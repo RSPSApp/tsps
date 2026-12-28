@@ -109,8 +109,12 @@ function banked(bank, item) {
 
 function holds(player, item) {
   const { Bank } = Common.core;
-  return player.getInventory().contains(item) || player.getEquipment().contains(item) ||
-    player.getBanks().some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && banked(bank, item));
+  if (player.getInventory().contains(item) || player.getEquipment().contains(item) ||
+    player.getBanks().some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && banked(bank, item))) return true;
+  // A trophy on a League hall pedestal still counts as held, so Take cannot duplicate it.
+  const query = { player, item, held: false };
+  Common.api.emitCustomEvent("league:trophy-held", query);
+  return query.held === true;
 }
 
 function earned(player, trophy) {
@@ -182,6 +186,14 @@ function claimTrophies({ player }) {
   return openTrophies(player);
 }
 
+/** Shattered Relics' tutor stands on a league world, where trophies can't be claimed: ours, not captured. */
+function claimOnLeagueWorld({ player, npcId }) {
+  if (openTrophies(player)) return true;
+  const { DialogueChainBuilder, NpcDialogue } = coreApi;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, npcId, "League trophies are claimed in the main game.")));
+  return true;
+}
+
 /** The Leagues Tutor's conversation ends in open_interface "League trophies". */
 function dialogueAction(event) {
   if (event.handled || event.action !== "open_interface" || event.target !== TROPHIES_TARGET || !isMainGame(event.player)) return;
@@ -249,11 +261,16 @@ function scrollFirsts({ player }) {
 
 /**
  * The board of League Firsts that stood in Lumbridge Castle on a league's own world (Wiki: League Firsts Board,
- * Info Board (Trailblazer Reloaded League), their map pins), by the world's league type.
+ * Info Board (Trailblazer Reloaded League) and (Raging Echoes League), their map pins), by the world's league type.
  * The 2020 board stood beside the Leagues Tutor (the Wiki page as of 28 October 2020); its exact tile and
  * rotation are ours: read from the west, so the castle wall is not in the way.
+ * The Raging Echoes one was read at 3223,3211 (rsprox 227/01718 and 227/02120); its rotation is ours.
  */
-const BOARDS = { 2: { id: 37482, x: 3225, y: 3212, rotation: 1 }, 4: { id: 49995, x: 3223, y: 3211, rotation: 0 } };
+const BOARDS = {
+  2: { id: 37482, x: 3225, y: 3212, rotation: 1 },
+  4: { id: 49995, x: 3223, y: 3211, rotation: 0 },
+  5: { id: 55874, x: 3223, y: 3211, rotation: 0 },
+};
 const SCENERY = 10;
 let coreApi = null;
 
@@ -296,6 +313,7 @@ module.exports = function attach(api) {
   api.onPlayerLogout(logout);
   api.onCustomEvent("league:account-points", accountPoints);
   api.onNpcInteraction(TUTOR, { "Claim-trophies": claimTrophies });
+  api.onNpcInteraction("League Tutor", { "Claim-trophies": claimOnLeagueWorld }); // Shattered Relics' (11233)
   api.onCustomEvent("npc-dialogue:action", dialogueAction);
   api.onObjectInteraction(SCROLL, { "League-statistics": scrollStatistics, "League-rankings": scrollRankings, "League-firsts": scrollFirsts });
   coreApi = api.core;
@@ -303,6 +321,7 @@ module.exports = function attach(api) {
   api.onObjectInteraction("Info Board", { Read: readBoard });
   api.onObjectInteraction("League Firsts Board", { Read: readBoard });
   api.onInterfaceActionButton(trophyItems, clickTrophy);
+  api.onCustomEvent("league:open-trophies", ({ player }) => openTrophies(player));
   api.onInterfaceActionButton(firstsDropdown, pickFirsts);
   api.registerCommand("leaguerecords", recordsCommand, api.core.PlayerRights.DEVELOPER,
     "Open a league record screen: ::leaguerecords <trophies|statistics|rankings|firsts>");

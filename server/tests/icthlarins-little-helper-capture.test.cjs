@@ -477,9 +477,9 @@ test('the door with the cat carried: the quest follows the pet system\'s answer'
   }
 });
 
-test('the door with the cat carried and no pet system: the cat stays in its slot', async (t) => {
+test('the door with the cat carried and its summons unanswered: the cat stays in its slot', async (t) => {
   const emit = PM.emitCustomEvent.bind(PM);
-  t.mock.method(PM, 'emitCustomEvent', (name, ...rest) => (name.startsWith('pets:') ? undefined : emit(name, ...rest)));
+  t.mock.method(PM, 'emitCustomEvent', (name, ...rest) => (name === 'pets:summon' ? undefined : emit(name, ...rest)));
   const f = await doorWithCarriedCat(t);
   assert.equal(f.slot(CAT_ITEM), 3);
   assert.equal(f.has(CAT_ITEM), 1);

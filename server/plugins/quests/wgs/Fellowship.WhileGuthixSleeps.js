@@ -1,5 +1,6 @@
 /** OSRS Wiki fellowship: mercenaries, spy, enriched seed, and seven heroes. */
-module.exports=function registerFellowship({api,stage,advance,held,give,val,play,hit,ATTRIBUTES}){
+const {talkMaySetOff}=require('../../world/LastClick');
+module.exports=function registerFellowship({api,stage,advance,held,give,val,play,hit,strike,ATTRIBUTES,mark=(p,k,v)=>p.setAttribute(k,v)}){
  const {Area,PrivateArea,Boundary,Location,HitDamage,HitMask,PrayerHandler,World}=api.core;
  const MERCENARIES_ATTRIBUTE='while-guthix-sleeps:mercenaries-defeated', RECRUITS_ATTRIBUTE='while-guthix-sleeps:recruits';
  const SEED_ATTRIBUTE='while-guthix-sleeps:seed-on-counter',FREE_SEED_ATTRIBUTE='while-guthix-sleeps:free-seed',HERB_PICKED_ATTRIBUTE='while-guthix-sleeps:herb-picked';
@@ -10,9 +11,12 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
  api.persistAttribute(HERB_PICKED_ATTRIBUTE, 0);
  const IDRIA=13540,WOOD_IDRIA=13542,THAERISK=13511,AKRISAE=13543,SILIF=13519;
  const MERCENARIES=[13535,13536,13537],SPY=13545,CAPTIVE=13546,OUTSIDER=13555,DRUID=13554;
+ // The cell is the barred room x 2988-2990, y 3344-3346, north of its gate at (2988, 3343); its prisoner is Surok from stage 620.
+ const SUROK=13548,IN_CELL_Y=3344,LOCKED_SOUND=2402;
  const TELEORB=29536,SEED=5300,ENRICHED_SEED=29538,ENRICHED_HERB=29530;
  const DYE=6955,LENS=4542,ROSE_LENS=6956,SERUM=29532,SUPER_SERUM=29531,SKETCH=29533;
- const PAPYRUS=970,CHARCOAL=973,COINS=995,DIBBER=5343;
+ const PAPYRUS=970,CHARCOAL=973,COINS=995;
+ const DOORWAY={x:3016,y:3259,z:0};
  const COUNTERS=[53285,53286,53287],PATCHES=[53290,53291,53292],CELL=53281,DRAWERS=[53306,53307];
  const FIRST=['Turael','Mazchna','Duradel','Cyrisus'],SECOND=['Ghommal','Harrallak Menarous','Sloane'];
  const RECRUIT_IDS=[13618,13620,13622,13559,13613,13615,13616];
@@ -32,13 +36,14 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
  function removeActors(p){for(const n of actors.get(p)||[])api.removeNpc(n);actors.delete(p);}
  function mapChange({player}){
   removeActors(player);sync(player);
-  const s=stage(player),l=player.getLocation(),spawns=[];
-  if((l.getX()>>6)===46&&(l.getY()>>6)===52&&s>=220&&s<=900){
+  // Told of a map square once, at its edge: the whole square counts, from whichever side it was entered.
+  const s=stage(player),l=player.getLocation(),spawns=[],inSquare=(x,y)=>(l.getX()>>6)===x&&(l.getY()>>6)===y;
+  if(inSquare(46,52)&&s>=220&&s<=900){
    spawns.push([IDRIA,2989,3343,0],[AKRISAE,2989,3342,0],[THAERISK,2990,3342,0],[SILIF,2990,3343,0]);
-   if(s>=250)spawns.push([s>=620?13548:CAPTIVE,2987,3343,0]);
+   if(s>=250)spawns.push([s>=620?SUROK:CAPTIVE,2989,3344,0]);
    if(s>=280&&s<320)spawns.push([DRUID,2963,3338,3]);
-  }else if(s===230&&l.getX()>=3070&&l.getX()<=3110&&l.getY()>=3220&&l.getY()<=3270)spawns.push([SPY,3096,3248,0],[OUTSIDER,3088,3251,0]);
-  else if(s===210&&l.getX()>=2630&&l.getX()<=2675&&l.getY()>=3475&&l.getY()<=3515)spawns.push([WOOD_IDRIA,2657,3504,0]);
+  }else if(s===230&&inSquare(48,50))spawns.push([SPY,3096,3248,0],[OUTSIDER,3088,3251,0]);
+  else if(s===210&&inSquare(41,54))spawns.push([WOOD_IDRIA,2657,3504,0]);
   if(spawns.length)actors.set(player,spawns.map(([id,x,y,z])=>api.spawnNpc({id,x,y,z,wanderRadius:0,owner:player,ownerOnly:true})));
  }
  class MercenaryBattle extends PrivateArea{
@@ -50,7 +55,7 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
     if(!n||n.getHitpoints()<=0||n.getArea?.()===null||(n.getIndex&&(n.getIndex()<0||World.getNpcs().get(n.getIndex())!==n))){p.setAttribute(MERCENARIES_ATTRIBUTE,val(p,MERCENARIES_ATTRIBUTE)|(1<<i));return;}
     if(i===2&&n.getHitpoints()<30){p.setAttribute(MERCENARIES_ATTRIBUTE,val(p,MERCENARIES_ATTRIBUTE)|4);api.removeNpc(n);this.enemies[i]=null;return;}
     n.getCombat().getLastAttack().reset();
-    if(this.ticks%5===0){const prayer=i===2?PrayerHandler.PROTECT_FROM_MAGIC:PrayerHandler.PROTECT_FROM_MELEE;hit(p,p.getPrayerActive()[prayer]?0:Math.floor(Math.random()*19));}
+    if(this.ticks%5===0){const prayer=i===2?PrayerHandler.PROTECT_FROM_MAGIC:PrayerHandler.PROTECT_FROM_MELEE;strike(p,p.getPrayerActive()[prayer]?0:Math.floor(Math.random()*19));}
     // Idria also fights; waiting for her is an explicit Wiki route.
     if(this.ticks%8===0)n.getCombat().getHitQueue().addPendingDamage([new HitDamage(8,HitMask.RED)]);
    });
@@ -74,7 +79,7 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
   if([SPY,OUTSIDER].includes(npcId)&&s===230){player.setAttribute(SPY_ALERT_ATTRIBUTE,World.getProcessCycle()+SPY_ALERT_TICKS);play(player,npcId,PREFIX+'capturing-a-spy-talking-to-a-'+(npcId===SPY?'shady-stranger':'suspicious-outsider'));return true;}
   if(npcId===CAPTIVE&&s>=250&&s<=310){
    if(s<300){play(player,npcId,PREFIX+'capturing-a-spy-talking-to-the-shady-stranger-after-the-truth-serum-breaks');return true;}
-   if(player.getLocation().getX()>=2988){player.sendMessage('Go inside the cell to speak privately with the stranger.');return true;}
+   if(player.getLocation().getY()<IN_CELL_Y){player.sendMessage('Go inside the cell to speak privately with the stranger.');return true;}
    let v='using-the-serum-talking-to-the-shady-stranger-while-inside-the-cell-with-the-serum';
    if(s===310)v+='-talking-to-the-shady-stranger-again-'+(val(player,SKETCHED_ATTRIBUTE)||held(player,SKETCH)?'after-sketching-the-suspect':held(player,PAPYRUS)&&held(player,CHARCOAL)?'with-the-materials-to-make-a-sketch':'without-the-materials-to-make-a-sketch');
    else if(!held(player,SUPER_SERUM)){player.sendMessage('Bring the super truth serum to the spy.');return true;}
@@ -116,7 +121,20 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
   }else if(s===310)v=npcId===IDRIA&&held(player,SKETCH)?'second-recruitment-talking-to-the-group-after-talking-to-the-spy':'using-the-serum-talking-to-'+who+'-before-making-the-sketch';
   else if(s===320)v='second-recruitment-talking-to-'+(npcId===AKRISAE?'akrisae-after-getting-the-second-recruitment-task-but-before-finishing-recruitment':'idria-after-getting-the-second-recruitment-task');
   else v='second-recruitment-talking-to-'+(npcId===IDRIA?'idria-after-recruiting-the-second-set-of-heroes':'the-akrisae-after-all-the-heroes-are-assembled');
-  play(player,npcId,PREFIX+v);return true;
+  play(player,npcId,PREFIX+v,v==='capturing-a-spy-talking-to-thaerisk-after-the-truth-serum-breaks'?steps=>withOffers(player,steps):undefined);return true;
+ }
+ /**
+  * Thaerisk's later talk, with the menu it says it has. The page ends it with "return to the initial options", which are those
+  * of the first talk after the teleorb: the seed until he has given it, the journey until it is used, and going on foot.
+  */
+ function withOffers(player,steps){
+  const first=require('../QuestRuntime').loadTranscripts(api)['While Guthix Sleeps'].variants[PREFIX+'capturing-a-spy-talking-to-the-group-after-planting-a-teleorb'];
+  const menu=first.find(step=>step.type==='choice'),has=(option,id)=>option.steps.some(step=>step.id===id);
+  const used=!!val(player,SARIM_ATTRIBUTE);
+  const options=menu.options.filter(option=>!(has(option,'z_F_Aq')&&val(player,FREE_SEED_ATTRIBUTE))&&!(has(option,'PZqoXK')&&used))
+   // With the seed he asks about the journey again: not once it is used.
+   .map(option=>used&&has(option,'z_F_Aq')?{...option,steps:option.steps.slice(0,option.steps.findIndex(step=>step.id==='z_F_Aq')+1)}:option);
+  return [...steps.filter(step=>step.type!=='jump'),...(options.length>1?[{...menu,options}]:[])];
  }
  function betty({player,npcId}){
   if(stage(player)<250||stage(player)>=280)return false;
@@ -134,21 +152,22 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
   if(s<280||s>=400)return;
   const endings=["Eh, you know what... I'm in!",'I would be glad to','It seems my years of waiting','Then I shall join you there.','I will need to make arrangements','I will join you there as soon as I', 'If by lending my axe'];
   const i=RECRUIT_IDS.indexOf(e.npcId);
-  if(i>=0&&text.startsWith(endings[i]))e.after=()=>{player.setAttribute(RECRUITS_ATTRIBUTE,val(player,RECRUITS_ATTRIBUTE)|(1<<i));sync(player);};
+  if(i>=0&&text.startsWith(endings[i]))e.after=()=>{mark(player,RECRUITS_ATTRIBUTE,val(player,RECRUITS_ATTRIBUTE)|(1<<i));sync(player);};
  }
- function action({player,stepId}){
+ function action(event){
+  const {player,stepId}=event;
   const s=stage(player);if(s<200||s>=400)return;
   if(stepId==='M-1iYQ'&&s===210){advance(player,220);mapChange({player});}
   if(stepId==='-nHiI-'&&s===220&&give(player,TELEORB))advance(player,230);
-  if(stepId==='uTUT10'&&!val(player,DRAYNOR_ATTRIBUTE)){player.setAttribute(DRAYNOR_ATTRIBUTE,1);player.moveTo(new Location(3093,3248,0));mapChange({player});}
+  if(stepId==='uTUT10'&&!val(player,DRAYNOR_ATTRIBUTE)&&talkMaySetOff(event)){mark(player,DRAYNOR_ATTRIBUTE,1);player.moveTo(new Location(3093,3248,0));mapChange({player});}
   if(stepId==='IEZmjv'&&s===240){advance(player,250);mapChange({player});}
-  if(stepId==='z_F_Aq'&&!val(player,FREE_SEED_ATTRIBUTE)&&give(player,SEED))player.setAttribute(FREE_SEED_ATTRIBUTE,1);
-  if(['PZqoXK','wgs-sarim-after-seed'].includes(stepId)&&!val(player,SARIM_ATTRIBUTE)){player.setAttribute(SARIM_ATTRIBUTE,1);player.moveTo(new Location(3013,3258,0));}
-  if(stepId==='1fOFAG'&&held(player,SEED)){player.getInventory().deleteNumber(SEED,1);player.setAttribute(SEED_ATTRIBUTE,1);sync(player);}
+  if(stepId==='z_F_Aq'&&!val(player,FREE_SEED_ATTRIBUTE)&&give(player,SEED))mark(player,FREE_SEED_ATTRIBUTE,1);
+  if(['PZqoXK','wgs-sarim-after-seed'].includes(stepId)&&!val(player,SARIM_ATTRIBUTE)&&talkMaySetOff(event)){mark(player,SARIM_ATTRIBUTE,1);player.moveTo(new Location(3013,3258,0));}
+  if(stepId==='1fOFAG'&&held(player,SEED)){player.getInventory().deleteNumber(SEED,1);mark(player,SEED_ATTRIBUTE,1);sync(player);}
   if(stepId==='PilX__'&&player.getInventory().getAmount(COINS)>=20&&player.getInventory().getFreeSlots()){player.getInventory().deleteNumber(COINS,20);player.getInventory().adds(DYE,1);}
   if(stepId==='btLOw_'&&held(player,ENRICHED_HERB))give(player,SERUM);
   if(stepId==='gZGuU3'&&s===300&&held(player,SUPER_SERUM)){player.getInventory().deleteNumber(SUPER_SERUM,1);advance(player,310);}
-  if(['_-H5WQ','SqlKov'].includes(stepId)&&s===310&&!held(player,SKETCH)&&held(player,PAPYRUS)&&held(player,CHARCOAL)){player.getInventory().deleteNumber(PAPYRUS,1);player.getInventory().deleteNumber(CHARCOAL,1);player.getInventory().adds(SKETCH,1);player.setAttribute(SKETCHED_ATTRIBUTE,1);}
+  if(['_-H5WQ','SqlKov'].includes(stepId)&&s===310&&!held(player,SKETCH)&&held(player,PAPYRUS)&&held(player,CHARCOAL)){player.getInventory().deleteNumber(PAPYRUS,1);player.getInventory().deleteNumber(CHARCOAL,1);player.getInventory().adds(SKETCH,1);mark(player,SKETCHED_ATTRIBUTE,1);}
   if(stepId==='IcllDi'&&s===310&&val(player,SKETCHED_ATTRIBUTE)&&!held(player,SKETCH))give(player,SKETCH);
   if(stepId==='jRTuWB'&&s===310&&held(player,SKETCH)){player.getInventory().deleteNumber(SKETCH,1);advance(player,320);}
   if(stepId==='sFonMo'&&s===340)advance(player,400);
@@ -162,7 +181,11 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
   const {player,itemId,target:npc}=event;
   if(itemId!==TELEORB||stage(player)!==230||![SPY,OUTSIDER].includes(npc.getId())||npc.getOwner?.()!==player)return false;
   event.handled=true;
-  if(npc.getId()===OUTSIDER||val(player,SPY_ALERT_ATTRIBUTE)>World.getProcessCycle()){player.sendMessage('This person is too alert for you to plant anything on them.');return true;}
+  if(npc.getId()===OUTSIDER||val(player,SPY_ALERT_ATTRIBUTE)>World.getProcessCycle()){
+   // Wiki (Transcript:While Guthix Sleeps, "Planting a teleorb on him"): a box. Ours: the alerted spy shows it too.
+   const {DialogueChainBuilder,StatementDialogue,EndDialogue}=api.core;
+   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0,'This person seems far too alert for you to be able to plant anything on them.')).add(new EndDialogue(1)));return true;
+  }
   if(Math.random()<0.15){hit(player,3);player.sendMessage('The stranger notices your attempt. Try again.');return true;}
   player.getInventory().deleteNumber(TELEORB,1);advance(player,240);player.sendMessage('You plant the teleorb on the stranger.');return true;
  }
@@ -171,28 +194,77 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
   if(itemId!==SUPER_SERUM||stage(player)!==300||target.getId()!==CAPTIVE||target.getOwner?.()!==player||!held(player,SUPER_SERUM))return false;
   e.handled=true;return talk({player,npcId:CAPTIVE});
  }
+ // The rose-tinted lens is Hand in the Sand's step, here too (varbit 1532 6→4, sound 2392, its box: rsprox.net 1698 t2800).
+ // Ours: a player who is not that far in it (only a set stage gets here without the quest) makes the lens here, with no box.
+ const HAND_LENS_STAGE=70;
+ function beforeHandLens(player){
+  const request={player,key:'hand_in_the_sand',stage:null};api.emitCustomEvent('quest:get-stage',request);
+  return (request.stage??0)<HAND_LENS_STAGE;
+ }
  function combine(e){
   const {player}=e;if(stage(player)<250||stage(player)>=320)return;
   const pair=(a,b)=>(e.usedItemId===a&&e.usedWithItemId===b)||(e.usedItemId===b&&e.usedWithItemId===a);
-  const recipe=pair(DYE,LENS)?[DYE,LENS,ROSE_LENS]:pair(ENRICHED_HERB,SERUM)?[ENRICHED_HERB,SERUM,SUPER_SERUM]:null;
+  const recipe=pair(DYE,LENS)&&beforeHandLens(player)?[DYE,LENS,ROSE_LENS]:pair(ENRICHED_HERB,SERUM)?[ENRICHED_HERB,SERUM,SUPER_SERUM]:null;
   if(!recipe)return;e.handled=true;for(const id of recipe.slice(0,2))if(!held(player,id))return;
   for(const id of recipe.slice(0,2))player.getInventory().deleteNumber(id,1);player.getInventory().adds(recipe[2],1);
  }
+ // The lens works from Betty's open doorway, three tiles from the counter (rsprox 226/1698 tick 2811). Ours: used from anywhere
+ // else, it walks there first, as in Hand in the Sand; live's player already stood there.
+ function lensDue(player,itemId,l){
+  return itemId===ROSE_LENS&&stage(player)>=250&&stage(player)<280&&val(player,SEED_ATTRIBUTE)===1
+   &&l.getX()>=3009&&l.getX()<=3017&&l.getY()>=3256&&l.getY()<=3263;
+ }
+ function routeToDoorway(event){
+  const{player,itemId,object}=event;if(player&&object&&lensDue(player,itemId,object.getLocation()))event.destination={...DOORWAY};
+ }
+ // The beam (rsprox 226/1698 ticks 2811-2819): eight flashes with a sound each, in client cycles [start, end], the seed on the
+ // counter glowing and the box without its continue; the seed is enriched 8 ticks later, when the box comes with it.
+ // Ours: the player stands still meanwhile, and a player moved off the doorway in some other way has to start again.
+ const BEAM={animation:'wgs_shining_light_on_seed',graphic:'wgs_shining_light_on_seed_spotanim',projectile:'wgs_shining_light_on_seed_projanim',counter:'wgs_snapdragon_desk_seed_enriched',sound:1359,ticks:8,
+  flashes:[[30,50],[60,80],[90,110],[120,130],[150,170],[180,200],[210,230],[240,260]]};
+ const BEAM_TEXT='You focus the beam of light onto the snapdragon seed.',beaming=new WeakSet();
+ const inDoorway=({x,y})=>x===DOORWAY.x&&y===DOORWAY.y,tileOf=p=>({x:p.getLocation().getX(),y:p.getLocation().getY()});
  function enrich({player,itemId,object}){
-  if(itemId!==ROSE_LENS||stage(player)<250||stage(player)>=280||val(player,SEED_ATTRIBUTE)!==1)return false;
-  const l=object.getLocation(),p=player.getLocation();if(l.getX()<3009||l.getX()>3017||l.getY()<3256||l.getY()>3263)return false;
-  if(p.getX()!==3012||p.getY()!==3258){player.sendMessage('Stand just inside the doorway to focus sunlight on the counter.');return true;}
-  player.setAttribute(SEED_ATTRIBUTE,2);sync(player);player.sendMessage('You focus the beam of light onto the snapdragon seed.');return true;
+  if(!lensDue(player,itemId,object.getLocation()))return false;
+  if(!inDoorway(tileOf(player))||beaming.has(player))return true;
+  const {Animation,Graphic,Projectile,CacheDefinitions,ItemStatementDialogue,TaskManager,CountdownTask}=api.core;
+  const sender=player.getPacketSender(),counter=object.getLocation();
+  beaming.add(player);
+  const hold=player.getMovementQueue().reset().setBlockMovement(true).getBlockMovementGeneration();
+  player.performAnimation(new Animation(CacheDefinitions.getSeqId(BEAM.animation)));
+  player.performGraphic(new Graphic(CacheDefinitions.getSpotanimId(BEAM.graphic)));
+  for(const [start,end] of BEAM.flashes){
+   new Projectile(player.getLocation(),counter,null,CacheDefinitions.getSpotanimId(BEAM.projectile),start,end,43,31,null).withAngle(0).withProgress(100).sendProjectile();
+   sender.sendSound(BEAM.sound,1,start);
+  }
+  sender.sendObjectAnimation(object,new Animation(CacheDefinitions.getSeqId(BEAM.counter)));
+  const box={};// the box's owner: only this beam's own box is closed when it ends early
+  sender.withChatboxOwner(box,()=>ItemStatementDialogue.send(player,ROSE_LENS,BEAM_TEXT,false));
+  // Keyed to nothing, so a click cannot cancel it and leave the player held.
+  TaskManager.submit(new CountdownTask({},BEAM.ticks,()=>beamDone(player,counter,hold,box)));
+  return true;
+ }
+ function beamDone(player,counter,hold,box){
+  const queue=player.getMovementQueue();
+  beaming.delete(player);if(queue.getBlockMovementGeneration()===hold)queue.setBlockMovement(false);
+  if(!player.isRegistered())return;
+  // The box has no continue, so an early end takes it down; a bank, a shop or a talk opened since stays.
+  if(!inDoorway(tileOf(player))||!held(player,ROSE_LENS)||!lensDue(player,ROSE_LENS,counter)){player.getPacketSender().closeChatboxFor(box);return;}
+  mark(player,SEED_ATTRIBUTE,2);sync(player);
+  const {DialogueChainBuilder,ItemStatementDialogue,EndDialogue}=api.core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,ROSE_LENS,BEAM_TEXT)).add(new EndDialogue(1)));
  }
  function takeSeed({player,objectId,definition}){
   objectId=definition?.id??objectId;
   if(!COUNTERS.includes(objectId)||val(player,SEED_ATTRIBUTE)!==2)return false;
-  if(give(player,ENRICHED_SEED)){player.setAttribute(SEED_ATTRIBUTE,3);player.getPacketSender().sendVarbit(1537,0);advance(player,270);}return true;
+  if(give(player,ENRICHED_SEED)){mark(player,SEED_ATTRIBUTE,3);player.getPacketSender().sendVarbit(1537,0);advance(player,270);}return true;
  }
  function plant({player,itemId,objectId}){
   objectId=api.core.ObjectDefinition.forPlayer(objectId,player)?.id??objectId;
   if(itemId!==ENRICHED_SEED||!PATCHES.includes(objectId)||stage(player)!==270)return false;
-  if(!held(player,DIBBER)&&!player.getAttribute('barbarian-training:farming')){player.sendMessage('You need a seed dibber to plant this seed.');return true;}
+  // A dibber, unless Otto's planting lesson is finished (Wiki, While Guthix Sleeps); Farming's own check, required at use: it loads core classes.
+  const {requireTool}=require('../../skills/farming/Patches.Farming.js');
+  if(!requireTool(player,'Seed dibber','You need a seed dibber to plant this seed.'))return true;
   player.getInventory().deleteNumber(ENRICHED_SEED,1);advance(player,280);sync(player);player.sendMessage('You plant the enriched snapdragon seed.');return true;
  }
  function harvest({ player, objectId, definition }) {
@@ -202,12 +274,30 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
    player.sendMessage('The herb is still growing.');
    return true;
   }
-  if (give(player, ENRICHED_HERB)) player.setAttribute(HERB_PICKED_ATTRIBUTE, 1);
+  if (give(player, ENRICHED_HERB)) mark(player,HERB_PICKED_ATTRIBUTE, 1);
   return true;
  }
  function inspect({player,objectId,definition}){objectId=definition?.id??objectId;if(!PATCHES.includes(objectId)||stage(player)<250)return false;player.sendMessage(stage(player)>=300?'The enriched snapdragon is ready to harvest.':stage(player)>=280?'The enriched snapdragon is growing.':'A specially prepared herb patch.');return true;}
  function drawers({player,objectId}){if(!DRAWERS.includes(objectId)||stage(player)<250)return false;give(player,PAPYRUS);give(player,CHARCOAL);return true;}
- function cell({player,objectId}){if(objectId!==CELL||stage(player)<220)return false;if(stage(player)<300){player.sendMessage('The gate is securely locked.');return true;}const l=player.getLocation();player.moveTo(new Location(l.getX()<2988?2989:2987,3343,0));return true;}
+ function cell({player,objectId}){
+  const s=stage(player);
+  if(objectId!==CELL||s<220)return false;
+  const outside=player.getLocation().getY()<IN_CELL_Y;
+  // Locked again once the quest is over, with this box and sound: rsprox.net 482 t2806-2808. Whoever is still inside is let out.
+  if(s<300||(s>=900&&outside)){
+   const {DialogueChainBuilder,StatementDialogue,EndDialogue}=api.core;
+   player.getPacketSender().sendSound(LOCKED_SOUND,1,0);
+   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0,'The gate is securely locked.')).add(new EndDialogue(1)));
+   return true;
+  }
+  player.moveTo(new Location(2988,outside?IN_CELL_Y:IN_CELL_Y-1,0));
+  return true;
+ }
+ // The prisoner is talked to through the bars from (2989, 3343): rsprox.net 482 t2896.
+ function reachThroughBars(event){
+  if(![CAPTIVE,SUROK].includes(event.npc?.getId?.())||event.npc.getOwner?.()!==event.player)return;
+  event.range=1;event.ignoreProjectileClip=true;
+ }
  function killed({npc,killer}){const p=npc.getOwner?.()||killer?.getAsPlayer?.(),i=MERCENARIES.indexOf(npc.getId());if(p&&i>=0&&battles.has(p))p.setAttribute(MERCENARIES_ATTRIBUTE,val(p,MERCENARIES_ATTRIBUTE)|(1<<i));}
  function logout({player}){removeActors(player);}
  api.registerArea(new McGruborArrival());
@@ -217,11 +307,13 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
  for(const name of ['Idria','Akrisae','Thaerisk','Shady stranger','Suspicious outsider','Druid'])api.onNpcInteraction(name,{'Talk-to':talk});
  api.onNpcInteraction('Betty',{'Talk-to':betty});
  for(const name of [...FIRST,...SECOND])api.onNpcInteraction(name,{'Talk-to':recruit});
+ api.onNpcRoute(reachThroughBars);
  api.onNpcDeath(killed);
  api.onItemOnNpc(plantOrb,{noted:false});
  api.onItemOnNpc(serumOnSpy,{noted:false});
  api.onItemOnItem(combine);
  api.onItemOnObject('Rose-tinted lens','Counter',enrich,{noted:false});
+ api.onObjectRoute(routeToDoorway);
  api.onItemOnObject('Enriched snapdragon seed','Herb patch',plant,{noted:false});
  api.onObjectInteraction('Counter',{'Take-from':takeSeed});
  api.onObjectInteraction('Herbs',{Pick:harvest,Inspect:inspect});

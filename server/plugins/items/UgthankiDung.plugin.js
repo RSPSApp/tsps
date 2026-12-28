@@ -87,7 +87,6 @@ const REFUSALS = [
   "I wouldn't pick that up for all the runes in Gielinor.",
   "I would rather wrestle a black dragon bare-handed.",
 ];
-const BANK_TABS = 10;
 
 let api;
 let core;
@@ -109,9 +108,7 @@ function ids() {
 }
 
 function owns(player, itemId) {
-  if (player.getInventory().getAmount(itemId) > 0) return true;
-  for (let tab = 0; tab < BANK_TABS; tab++) if (player.getBank?.(tab)?.contains?.(itemId)) return true;
-  return false;
+  return api.core.Bank.owns(player, itemId);
 }
 
 function questState(player, key) {

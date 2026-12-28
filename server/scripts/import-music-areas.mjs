@@ -45,7 +45,7 @@ const REGION_TILES = 64 * 64;
 
 /**
  * Music areas the Wiki's maps don't draw: whole 64x64 regions or tile rectangles
- * ([minX, minY, maxX, maxY], inclusive) on plane 0, painted under the Wiki's polygons, or over
+ * ([minX, minY, maxX, maxY], inclusive) on `plane` (0 when left out), painted under the Wiki's polygons, or over
  * them with `over`. Their tracks still need the Wiki's name for them.
  */
 export const UNMAPPED_AREAS = [
@@ -62,6 +62,12 @@ export const UNMAPPED_AREAS = [
   // Impulses plays beside an active crop circle; the server has only Zanaris' fixed one.
   // Ours: within 3 tiles of its centre.
   { tracks: ["Impulses"], rects: [[2424, 4443, 2430, 4449]], over: true },
+  // The Corporeal Beast's lair for everyone but high-level ironmen, 128 tiles south of the copy the
+  // Wiki maps, split at the passage as that one is (rsprox 234/00837 ticks 274 and 284).
+  { tracks: ["Shining Spirit"], rects: [[2944, 4224, 2971, 4287]], plane: 2 },
+  { tracks: ["Bane"], rects: [[2972, 4224, 3007, 4287]], plane: 2 },
+  // Fossil Island's Wyvern Cave, which the Wiki maps on plane 1; its floor is plane 0 (227/00091 tick 11453).
+  { tracks: ["Fossilised"], regions: [14495, 14496] },
 ];
 
 /** Music map pages whose tracks' own maps the buckets don't hold (the tracks embed the page). */
@@ -343,7 +349,7 @@ export function buildMusicAreas({ rows, tracks, unmapped = UNMAPPED_AREAS, mapPa
   }
   // Each unmapped region or rectangle as a square painted before every Wiki polygon, so a Wiki
   // area on it wins, or after them all when it is `over` them.
-  for (const { tracks: names, regions = [], rects = [], over = false } of unmapped) {
+  for (const { tracks: names, regions = [], rects = [], plane = 0, over = false } of unmapped) {
     const entries = names.map((name) => ({ name, page: name, id: byName.get(nameKey(name))?.id }));
     if (entries.some(({ id }) => id === undefined)) throw new Error(`unmapped area track not in the cache: ${names.join(", ")}`);
     entries.sort((a, b) => byText(a.name, b.name));
@@ -355,7 +361,7 @@ export function buildMusicAreas({ rows, tracks, unmapped = UNMAPPED_AREAS, mapPa
     ];
     for (const [minX, minY, maxX, maxY] of squares) {
       polygons.push({
-        key: `unmapped:${minX},${minY}`, plane: 0, size: over ? -Infinity : Infinity,
+        key: `unmapped:${minX},${minY}`, plane, size: over ? -Infinity : Infinity,
         rings: [[[minX, minY], [maxX + 1, minY], [maxX + 1, maxY + 1], [minX, maxY + 1]]], area: areas.get(key),
       });
     }

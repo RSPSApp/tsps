@@ -6,6 +6,7 @@ module.exports = function registerPalace({ api, stage, preparationAttribute, pro
   const residents = new WeakMap();
   const preparationTalkers = new WeakMap();
   let palaceArea;
+  const spawnedId = (npc) => npc.getRealId?.() ?? npc.getId?.();
   function addNpcToArea(npc) {
     if (npc && palaceArea && !palaceArea.hasMember(npc)) palaceArea.enter(npc);
   }
@@ -28,12 +29,13 @@ module.exports = function registerPalace({ api, stage, preparationAttribute, pro
     }
     for (const [id, x, y] of [[N.SAFALAAN_HALLOW_14, 3157, 7841], [N.EFARITAY_HALLOW, 3157, 7839],
       [N.IVAN_STROM_13, 3175, 7834], [N.SUGADINTI_VITUR, 3168, 7828]]) {
-      if (cast.some(npc => npc.getId?.() === id && !npc.isDestroyed?.())) continue;
+      // By the spawned id: once fed, Safalaan's own id is the transformed one.
+      if (cast.some(npc => spawnedId(npc) === id && !npc.isDestroyed?.())) continue;
       const npc = api.spawnNpc({ id, x, y, z: 1, wanderRadius: 0, owner: player, ownerOnly: true });
       if (npc) { npc.setScriptedMovement(true); npc.getMovementQueue().setBlockMovement(true); addNpcToArea(npc); cast.push(npc); }
     }
     const fed = player.getAttribute(preparationAttribute)?.stewFed;
-    const safalaan = cast.find(npc => npc.getId?.() === N.SAFALAAN_HALLOW_14 && !npc.isDestroyed?.());
+    const safalaan = cast.find(npc => spawnedId(npc) === N.SAFALAAN_HALLOW_14 && !npc.isDestroyed?.());
     safalaan?.setNpcTransformationId(fed ? N.SAFALAAN_HALLOW_12 : N.SAFALAAN_HALLOW_14);
 
     // RSProx 4288 records the required downstairs conversation pair on the z0

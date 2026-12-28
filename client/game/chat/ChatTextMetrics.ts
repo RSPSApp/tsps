@@ -41,6 +41,8 @@ export class ChatTextMetrics {
                         width += font ? font.measure("<") : 6;
                     } else if (tag === "gt") {
                         width += font ? font.measure(">") : 6;
+                    } else if (tag === "at") {
+                        width += font ? font.measure("@") : 6;
                     } else if (tag.startsWith("img=")) {
                         const iconId = Number.parseInt(tag.slice(4), 10);
                         if (Number.isFinite(iconId) && iconId >= 0) {

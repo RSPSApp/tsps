@@ -31,6 +31,7 @@
 const fs = require("fs");
 const path = require("path");
 const QuestRuntime = require("../quests/QuestRuntime");
+const { maySetOff, tileOf } = require("./LastClick");
 
 const NETWORK_QUEST = "Tree Gnome Village";
 const LAST_DESTINATION_ATTRIBUTE = "spirit-trees:last-destination";
@@ -182,13 +183,13 @@ function canUseNetwork(player, from) {
  * Opens the menu with every tree, greying out those the player can't travel to now. With `relic` (a
  * league relic's fairy mushroom, "spirit-trees:menu"), the same menu, as live opens it from the
  * mushroom (rsprox 234/3275); a pick goes to `relic.choose({ name, to })` (`to` the tile, "house" or
- * null for a greyed tree), which teleports its own way.
+ * null for a greyed tree), which teleports its own way. `at`: the tile the tree was asked on.
  */
-function openMenu(player, from, head, relic = null) {
+function openMenu(player, from, head, relic = null, at = tileOf(player)) {
   const grown = grownPatches(player);
   const choices = trees.map((tree) => ({ tree, to: destination(player, tree, grown) }));
   const labels = choices.map(({ tree, to }) => (to ? label(player, tree) : `${GREY}${label(player, tree)}</col>`));
-  player.setAttribute(MENU_ATTRIBUTE, { from: from?.name ?? null, head, choices, relic });
+  player.setAttribute(MENU_ATTRIBUTE, { from: from?.name ?? null, at, head, choices, relic });
   const sender = player.getPacketSender();
   sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]);
   player.setInterfaceId(MENU);
@@ -319,6 +320,7 @@ function goTo(player, choice, menu) {
   // A league area still locked refuses with its own line before the tree takes the player (Wiki,
   // Demonic_Pacts_League/Areas: such transport needs the destination unlocked); the house is open.
   if (Array.isArray(choice.to) && !core.TeleportHandler.destinationAllowed(player, new core.Location(...choice.to))) return;
+  if (menu.at && !maySetOff(player, { from: menu.at })) return;
   travel(player, choice.tree, choice.to);
 }
 
@@ -333,8 +335,8 @@ function talkToOption(event) {
   const { player, object } = event;
   const from = treeAt(object.getLocation());
   if (!canUseNetwork(player, from)) return;
-  const head = headOf(object);
-  speak(player, head, GREETING, () => openMenu(player, from, head));
+  const head = headOf(object), at = tileOf(player);
+  speak(player, head, GREETING, () => openMenu(player, from, head, null, at));
 }
 
 /** "Spirit Tree" is also the farming patches' name: only the listed trees (Poison Waste) are ours. */
@@ -353,7 +355,8 @@ function lastDestinationOption(event) {
   const head = headOf(object);
   const last = trees.find((tree) => tree.name === player.getAttribute(LAST_DESTINATION_ATTRIBUTE));
   if (!last) {
-    speak(player, head, FIRST_LAST_DESTINATION, () => openMenu(player, from, head));
+    const at = tileOf(player);
+    speak(player, head, FIRST_LAST_DESTINATION, () => openMenu(player, from, head, null, at));
     return;
   }
   goTo(player, { tree: last, to: destination(player, last, grownPatches(player)) }, { from: from?.name ?? null, head });
@@ -371,7 +374,8 @@ function lastDestinationFrom({ player }) {
   if (!canUseNetwork(player, null)) return;
   const last = trees.find((tree) => tree.name === player.getAttribute(LAST_DESTINATION_ATTRIBUTE));
   if (!last) {
-    speak(player, YOUNG_TREE_HEAD, FIRST_LAST_DESTINATION, () => openMenu(player, null, YOUNG_TREE_HEAD));
+    const at = tileOf(player);
+    speak(player, YOUNG_TREE_HEAD, FIRST_LAST_DESTINATION, () => openMenu(player, null, YOUNG_TREE_HEAD, null, at));
     return;
   }
   goTo(player, { tree: last, to: destination(player, last, grownPatches(player)) }, { from: null, head: YOUNG_TREE_HEAD });

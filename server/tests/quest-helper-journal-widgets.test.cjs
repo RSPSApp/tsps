@@ -134,3 +134,18 @@ test("only the evaluated quest's journal is added", () => {
   const snapshot = runtime.authoritative(player, {}, "cooks_assistant");
   assert.equal(snapshot.widgets, undefined, "no journal for a quest the runtime does not know");
 });
+
+test("chat text reaches the guide broken into live's lines, wherever the widget sits", async () => {
+  const { Server } = require("../dist/Server");
+  Server.installProductionPathResolver();
+  const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+  await CachePipeline.initialize(require("node:path").resolve(__dirname, ".."));
+  const { ChatTextLayout } = require("../dist/game/model/dialogues/ChatTextLayout");
+  const { runtime, player } = fixture();
+  runtime.wrapChat = (text) => ChatTextLayout.wrap(text);
+  const CHAT_LEFT_TEXT = (231 << 16) | 6;
+  const said = "Let me think... I believe it is on the top shelf of one of the bookcases in the library, because it is such an old book.";
+  const snapshot = runtime.authoritative(player, { widgets: [{ id: 231 << 16, staticChildren: [{ id: CHAT_LEFT_TEXT, text: said }] }] }, "clock_tower");
+  // The Giant Dwarf guide's own text (TheGiantDwarf.java, talkedToLibrarian).
+  assert.equal(findById(snapshot.widgets, CHAT_LEFT_TEXT).text, "Let me think... I believe it is on the top shelf of one of<br>the bookcases in the library, because it is such an old<br>book.");
+});

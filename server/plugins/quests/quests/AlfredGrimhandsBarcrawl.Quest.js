@@ -57,6 +57,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   const { lowerSkillByCurrent } = require("../../items/ConsumableEffects");
   const { registerQuest, questNamed } = require("../QuestRuntime");
   const { startDialogue } = require("../../npcs/NpcDialogues.plugin.js");
+  const { CONTACT_SELECTED, CONTACTS, answerContact } = require("../../interface/npccontact/Contacts.NpcContact");
 
   const CARD = ItemIdentifiers.BARCRAWL_CARD;
   const COINS = ItemIdentifiers.COINS;
@@ -832,10 +833,10 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
    * branch agrees; turning it off ends on "Vial smashing is now turned off.", as the Wiki's "stop smashing" branch has
    * it (no recording covers that branch). Toggle-vials sends both messages.
    */
-  function postCrawlSteps(player) {
+  function postCrawlSteps(player, greeting = "'Ello friend.") {
     if (player.getAttribute(AUTO_SMASH_ATTRIBUTE) === true) {
       return [
-        { npc: "'Ello friend. I see you're drinking like a barbarian - do you want to stop smashing your vials when you finish them?" },
+        { npc: `${greeting} I see you're drinking like a barbarian - do you want to stop smashing your vials when you finish them?` },
         {
           type: "choice",
           options: [
@@ -860,7 +861,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
       ];
     }
     return [
-      { npc: "'Ello friend. Do you want me to show you how to smash your vials when you finish drinking them?" },
+      { npc: `${greeting} Do you want me to show you how to smash your vials when you finish drinking them?` },
       {
         type: "choice",
         options: [
@@ -879,6 +880,11 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
         ],
       },
     ];
+  }
+
+  /** By NPC Contact (docs/npc-contact.md), which has him from the end of the crawl on: the same question about vials. */
+  function contactGuard({ player }) {
+    return quest.getStage(player) >= 2 ? { steps: postCrawlSteps(player, "'Ello again, wherever you are!") } : null;
   }
 
   /** Every guard line shows barbguard1_postcrawl's head, whatever form the guard has (rsprox capture, every line). */
@@ -1181,6 +1187,7 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   api.persistAttribute(AUTO_SMASH_ATTRIBUTE, false);
 
   api.onNpcInteraction(handleNpcInteraction);
+  api.onCustomEvent(CONTACT_SELECTED, answerContact.bind(null, api, CONTACTS.BARBARIAN_GUARD, contactGuard));
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:menu", barMenu);
   api.onNpcDialogueCondition(barmanCondition);
@@ -1200,7 +1207,8 @@ module.exports = function registerAlfredGrimhandsBarcrawlQuest(api) {
   api.onCustomEvent("player:varp-transmit", dropSetting);
   api.onCanLogout(holdLogout);
   api.onPlayerLogout(finishNow);
-  api.onCustomEvent("player:dying", stopOnDeath);
+  // From the death's first tick, not its animation some ticks later: the drink may not go on in between.
+  api.onCustomEvent("player:death-held", stopOnDeath);
 
   const internals = {
     BARS,

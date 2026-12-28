@@ -71,7 +71,7 @@ writing).
 the current cache's ids. Two runs over the same transcripts write the same file. Regenerate it
 to pick up new captures; hand-set values in `npc-combat-defs.json` keep winning.
 
-Of the 41 hand-set `deathTicks` with captures, 40 match; the 37 that are not the Hunllef's all do (33 before the kings' fix). The one that differs is meant to: the Crystalline Hunllef's Ranged form (9022) was captured at 6 ticks, its death animation to its removal, and is set to 3, the ticks to its death form, which the Gauntlet then leaves in the world 3 more (`docs/gauntlet.md`). The Dagannoth Kings' 5 had no capture
+Of the 42 hand-set `deathTicks` with captures, 40 match. The two that differ are meant to. The Whisperer (12204) was captured at 5, the tick the player leaves the Shadow Realm and loses sight of her, and is set to 6, when her kill count and loot come (`docs/whisperer.md`). The other: the Crystalline Hunllef's Ranged form (9022) was captured at 6 ticks, its death animation to its removal, and is set to 3, the ticks to its death form, which the Gauntlet then leaves in the world 3 more (`docs/gauntlet.md`). The Dagannoth Kings' 5 had no capture
 behind it and is now 2. Void Flare's was 2 against 15 captured deaths saying 3; the Yama recordings
 (4 kills, 37 flares killed, all removed 3 ticks after animation 12134) are the check it was waiting for, and it is now 3
 (`docs/yama.md`).

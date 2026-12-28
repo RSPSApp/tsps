@@ -191,7 +191,7 @@ for (const focus of ['entry', 'payment']) test(`Mimic retrieval feedback: ${focu
   const ordinaryLost = ordinaryIds.filter(id => !ordinaryKept.includes(id));
   assert.equal(ordinaryLost.length, 2);
   const ordinaryTask = beginDeath(ordinary);
-  for (let tick = 0; tick < 5; tick++) ordinaryTask.execute();
+  for (let tick = 0; tick < 20 && ordinaryTask.isRunning(); tick++) ordinaryTask.execute(); // until the respawn
   assert.equal(ordinaryTask.isStopped(), true);
   assert.deepEqual(errors, []);
   assert.deepEqual(ordinary.getInventory().getValidItems().map(item => item.getId()).sort((a,b) => a-b),
@@ -238,7 +238,7 @@ for (const focus of ['entry', 'payment']) test(`Mimic retrieval feedback: ${focu
   assert.equal(Lair.sessionOf(area).boss, Lair.sessionOf(area).casket);
   assert.deepEqual(PlayerDeathTask.getItemsToKeep(player), [], 'registered UIM keep hook');
   const task = beginDeath(player);
-  for (let tick = 0; tick < 5; tick++) task.execute();
+  for (let tick = 0; tick < 20 && task.isRunning(); tick++) task.execute(); // until the respawn
   assert.equal(task.isStopped(), true);
   assert.deepEqual(errors, [], 'death must not hide exceptions');
   const lot = player.getAttribute('mimic:retrieval');
@@ -327,7 +327,7 @@ for (const focus of ['entry', 'payment']) test(`Mimic retrieval feedback: ${focu
   assert.equal(require('../plugins/bosses/mimic/Challenge.Mimic').challenge({ player, npc: Lair.sessionOf(secondArea).casket }), true);
   assert.deepEqual(PlayerDeathTask.getItemsToKeep(player), []);
   const secondTask = beginDeath(player);
-  for (let tick = 0; tick < 5; tick++) secondTask.execute();
+  for (let tick = 0; tick < 20 && secondTask.isRunning(); tick++) secondTask.execute(); // until the respawn
   assert.equal(secondTask.isStopped(), true);
   const secondLot = player.getAttribute('mimic:retrieval');
   assert.ok(secondLot && !secondLot.paid);
@@ -390,7 +390,7 @@ for (const focus of ['entry', 'payment']) test(`Mimic retrieval feedback: ${focu
   const savedBeforeSafe = structuredClone(remainder), dispatches = dropDispatches;
   player.setLocation(new Location(3327, 4780, 0));
   const safeTask = beginDeath(player);
-  for (let tick = 0; tick < 5; tick++) safeTask.execute();
+  for (let tick = 0; tick < 20 && safeTask.isRunning(); tick++) safeTask.execute(); // until the respawn
   assert.equal(safeTask.isStopped(), true);
   assert.equal(dropDispatches, dispatches);
   assert.deepEqual(player.getAttribute('mimic:retrieval'), savedBeforeSafe);
@@ -398,7 +398,7 @@ for (const focus of ['entry', 'payment']) test(`Mimic retrieval feedback: ${focu
   player.getInventory().resetItems(); player.getEquipment().resetItems();
   player.setLocation(new Location(1645, 3570, 1));
   const unsafeTask = beginDeath(player);
-  for (let tick = 0; tick < 5; tick++) unsafeTask.execute();
+  for (let tick = 0; tick < 20 && unsafeTask.isRunning(); tick++) unsafeTask.execute(); // until the respawn
   assert.equal(unsafeTask.isStopped(), true);
   assert.equal(dropDispatches, dispatches + 1);
   assert.equal(player.getAttribute('mimic:retrieval'), null, 'later empty unsafe death loses the stored lot');
@@ -425,7 +425,7 @@ for (const focus of ['entry', 'payment']) test(`Mimic retrieval feedback: ${focu
   api.emitCustomEvent('npc-drops:generated', victory);
   assert.equal(victory.handled, true);
   assert.equal(simultaneous.getAttribute(State.LEDGER_ATTRIBUTE)[wonState.id].defeated, true);
-  for (let tick = 0; tick < 5; tick++) simultaneousTask.execute();
+  for (let tick = 0; tick < 20 && simultaneousTask.isRunning(); tick++) simultaneousTask.execute(); // until the respawn
   assert.equal(simultaneousTask.isStopped(), true);
   assert.ok(simultaneous.getAttribute('mimic:retrieval')?.items.some(row => row?.id === core.ItemIdentifiers.MIMIC));
   wonArea.leave(simultaneous, false);

@@ -160,12 +160,22 @@ function begin(session) {
   Seer.runToBody(session);
 }
 
+/**
+ * Wiki (Strategies): "Death Charge only works if you get the last hit on the body or head; it does not work on the tail".
+ * Neither dies through NPCDeathTask, which pays it for other monsters. Ours: it comes a tick after the killing hit. That task
+ * reads the last hitter then too: a thrall's hit goes on its owner's record only once it has landed.
+ */
+function payDeathCharge(npc) {
+  Shared.later(1, () => core.NPCDeathTask.payDeathCharge(npc, npc.getCombat().getLastDamager()));
+}
+
 /** A segment beaten: rubble, the cave's death, the barrier's flinch (or the path, the last). */
 function segmentDown(session, npc) {
   const fight = session.fight;
   const segment = fight.segments.find((entry) => entry.npc === npc);
   if (!segment || segment.down) return;
   segment.down = true;
+  payDeathCharge(npc);
   npc.setNpcTransformationId(Shared.NPC.RUBBLE);
   npc.getCombat().reset();
   session.animateLoc(segment.cave, Shared.SCENERY_SHAPE, segment.diag ? Shared.SEQ.BODY_DEATH_DIAG : Shared.SEQ.BODY_DEATH);
@@ -335,6 +345,7 @@ function defeat(session) {
   fight.killedAt = now();
   fight.generation += 1;
   fight.events = [];
+  payDeathCharge(head);
   head.getCombat().reset();
   head.performAnimation(new core.Animation(Shared.SEQ.KNOCKOUT));
   head.setNpcTransformationId(Shared.NPC.HEAD_DEFEATED);

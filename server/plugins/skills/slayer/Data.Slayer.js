@@ -196,11 +196,11 @@ function taskSlayerLevels(namedTaskNpcs) {
   const total = core.CacheDefinitions.getCounts().npcs;
   for (let id = 0; id < total; id++) {
     const type = core.CacheDefinitions.getNpc(id);
-    if (!type?.name || !(type.actions ?? []).includes("Attack") || npcParam(id, NPC_BOSS_PARAM) >= 0) continue;
+    if (!type?.name || !(type.actions ?? []).includes("Attack") || isBoss(id)) continue;
     const taskId = npcTaskId(id);
     if (taskId >= 0) add(taskId, id);
-    for (const [namedTask, names] of namedTaskNpcs) {
-      if (namedTask !== taskId && names.has(type.name)) add(namedTask, id);
+    for (const [namedTask, listed] of namedTaskNpcs) {
+      if (namedTask !== taskId && lists(listed, id, type.name)) add(namedTask, id);
     }
   }
   const levels = new Map();
@@ -229,6 +229,11 @@ function npcTaskId(npcId) {
   return npcParam(npcId, NPC_TASK_PARAM);
 }
 
+/** Whether the cache marks an NPC as a boss. */
+function isBoss(npcId) {
+  return npcParam(npcId, NPC_BOSS_PARAM) >= 0;
+}
+
 /** Whether an NPC (by its name) counts for a boss task. */
 function isBossNpc(bossId, npcName) {
   return get().bossNames.get(bossId)?.has(npcName) === true;
@@ -236,10 +241,15 @@ function isBossNpc(bossId, npcName) {
 
 /**
  * Whether a kill of this NPC counts for a task: its param 50 is the task's id, or it is one of
- * the task's named monsters (the sub-tasks whose monsters carry their parent's id).
+ * the task's listed monsters (the sub-tasks whose monsters carry their parent's id).
  */
 function npcCountsFor(taskId, npcId, npcName) {
-  return npcTaskId(npcId) === taskId || get().namedTaskNpcs.get(taskId)?.has(npcName) === true;
+  return npcTaskId(npcId) === taskId || lists(get().namedTaskNpcs.get(taskId), npcId, npcName);
+}
+
+/** Whether a task's listed monsters (`taskNpcs`: names, or ids where a name is shared) include this NPC. */
+function lists(listed, npcId, npcName) {
+  return listed?.has(npcName) === true || listed?.has(npcId) === true;
 }
 
 /**
@@ -251,7 +261,7 @@ function npcTaskIdsFor(npcId, npcName) {
   const tasks = new Set();
   const taskId = npcTaskId(npcId);
   if (taskId > 0) tasks.add(taskId);
-  for (const [task, names] of get().namedTaskNpcs) if (names.has(npcName)) tasks.add(task);
+  for (const [task, listed] of get().namedTaskNpcs) if (lists(listed, npcId, npcName)) tasks.add(task);
   return tasks;
 }
 
@@ -265,7 +275,7 @@ function isTaskMonster(npcId, npcName) {
   const key = `${npcId}:${npcName}`;
   let known = taskMonsters.get(key);
   if (known === undefined) {
-    known = npcTaskId(npcId) > 0 || [...get().namedTaskNpcs.values()].some((names) => names.has(npcName));
+    known = npcTaskId(npcId) > 0 || [...get().namedTaskNpcs.values()].some((listed) => lists(listed, npcId, npcName));
     taskMonsters.set(key, known);
   }
   return known;
@@ -300,6 +310,7 @@ module.exports = {
   get,
   masterForNpcName,
   npcTaskId,
+  isBoss,
   isBossNpc,
   npcCountsFor,
   npcTaskIdsFor,

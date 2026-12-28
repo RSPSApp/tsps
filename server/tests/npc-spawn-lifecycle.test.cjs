@@ -731,7 +731,7 @@ test("7294 Outer Fortis buffalo loads on its clear captured footprint and remain
 
 // #7457 item 1: this cache gives Ikniu the same idle sequence for walking, so wandering slides him.
 test("7457 Ikniu's authored idle-only spawn does not queue or walk random steps", t => {
-  const row = require("../data/definitions/npc-spawns.json").find(spawn => spawn.id === 14380);
+  const row = require("../data/definitions/npc-spawns.json").find(spawn => spawn.id === 14379); // shows as 14380
   const definition = CacheDefinitions.getNpc(row.id);
   assert.equal(definition.idleSeqId, 12304);
   assert.equal(CacheDefinitions.getSeqName(definition.idleSeqId), "vmq4_ikniu_idle");

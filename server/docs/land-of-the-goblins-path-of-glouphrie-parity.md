@@ -60,13 +60,13 @@ relog restoration are implemented and covered by the focused test.
 | 6 -> 8 -> 10 -> 12 | Tunnel, monolith pushes | tunnel object, owned monolith NPCs with Push/Reset |
 | 12 -> 14 | Unlock the strongroom gate, read the diary | gate key/pass, lectern chapters with captured diary-vision camera tracks |
 | 14 -> 16 | Sing the crystal chime, machine ready | bowl objects, seed/chime, three diary chapters |
-| 16 -> 18 -> 20 | Solve Yewnock's machine, reveal and kill Dumpling | native interface 848, random first-slot target + two-slot sum, Insert/Reset/Submit, Dumpling reveal camera tracks, owned creature |
-| 20 -> 22 -> 24 | Bolren, then Gianne jnr. | dialogue lines/choices, Longramble spawn |
-| 24 -> 26 -> 28 | Find Longramble, deliver toads/mint cake | Longramble transcript, trade actions |
+| 16 -> 18 -> 20 | Solve Yewnock's machine, reveal and kill Dumpling | machine 848 and exchanger 849 with the disc side panel 852, as recorded (rsprox 243/970523), Dumpling reveal camera tracks, owned creature |
+| 20 -> 22 -> 24 | Bolren, then Gianne jnr. | Gianne gives the coordinates at stage 24 (varbit 15288 = 26). The player's client then shows the single world spawn (12505) as Longramble (12466). |
+| 24 -> 26 -> 28 | Meet Longramble and hear him out | Dialogue advances the quest to stage 28. Trading tangled toad's legs for mint cake is optional. |
 | 26 -> 30 -> 32 -> 34 -> 36 | Spirit tree conversations | dying-tree Talk-to/variant sequence |
 | 36 -> 38 | Use the crystal chime on Incomitatus | `QJ5K9p`, capture camera track, tree object swap |
 | 38 -> 40 -> 42 | Thank the tree, enter the Poison Waste sewer | tree object, sewer entrance |
-| 42 -> 44 -> 46 | Sewer ladders, metal gate, Warped Depths, defeat three terrorbirds | real 49700/49701 ladders, boss-door zone, owned terrorbirds, heavy door install |
+| 42 -> 44 -> 46 | Sewer ladders, metal gate, Warped Depths, defeat three terrorbirds | real 49700/49701 ladders, pass-through gate 49889, owned terrorbirds, heavy door install |
 | 46 -> 48 -> 50 | Peek through the heavy door, final cutscene, Hazelmere, complete | heavy door, captured multi-move camera/fade track, actions `5N6PuB`/`Lv5xyo`, four lamps |
 
 Checks: monolith pushes/reset, one-time chests, disc conversion, strongroom gate,
@@ -106,12 +106,12 @@ migrations, including completed old saves.
   Sunlight/combat reversal is not simulated; `[goblin name]` is a name bit.
 - The storeroom is not instanced: the tree swap and monolith positions are world state; the
   singing bowl's Inspect/Sing-crystal forms follow each player's varbit 15289.
-- Yewnock's machine uses the real 848 interface and a random first-slot target plus a
-  two-slot sum, reset/submit/insert handling and disc return. Chest discs are a fixed set
-  and this server has no plugin hook for the client disc-picker, so discs are used on the
-  machine instead; the exchanger still splits discs into equivalent pairs.
-- The Poison Waste sewer uses its real entrance and five ladders; warped terrorbirds require
-  the crystal chime in the inventory to be attacked (Wiki), and the final action arrives at
-  Hazelmere's house. Warped tortoises and the full multi-chamber population are not added.
+- Yewnock's machine (848) and exchanger (849) open with the player's discs beside them (852), as in rsprox 243/970523 and
+  226/01694 (`pathofglouphrie/Machine.PathOfGlouphrie.js`). Ours: which discs the machine may ask for, "Nothing happens."
+  for a wrong set, and that closing the panel gives the discs back. Chest discs are a fixed set.
+- The Poison Waste sewer uses its real entrance and five ladders; warped creatures take
+  no damage without the crystal chime in the inventory (Wiki), and the final action arrives at
+  Hazelmere's house. The creatures living in the sewer are ordinary spawns (docs/slayer.md,
+  "Warped creatures").
 - Recorded camera/fade/minimap tracks play for the captured cutscenes; walk-in follower
   movement and non-captured actor animations remain transcript/stage driven.

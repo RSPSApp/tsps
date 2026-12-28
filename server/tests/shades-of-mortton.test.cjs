@@ -33,6 +33,7 @@ before(async () => {
   const api = {
     core,
     persistAttribute() {},
+    onServerShutdown() {},
     onItemAction: (name, actions) => { for (const [op, fn] of Object.entries(actions)) chain(hooks.objects, name + ':' + op, fn); },
     onObjectInteraction: (name, actions) => { for (const [op, fn] of Object.entries(actions)) chain(hooks.objects, `${name}:${op}`, fn); },
     onNpcHitModify: (fn) => hooks.npcHit.push(fn),
@@ -96,7 +97,7 @@ function fakePlayer(at = new Location(3485, 3321, 0)) {
     getBank: tab => p.banks[tab], getEquipment: () => ({getItems: () => [], getAmount: () => 0}),
     getLocation: () => p.location, moveTo(l) { p.location = l; },
     getInventory: () => p.inventory, sendMessage: (m) => p.messages.push(m), performAnimation() {},
-    getPacketSender: () => ({ sendSound() {}, sendInterfaceRemoval() {} }),
+    getPacketSender: () => ({ sendSound() {}, sendInterfaceRemoval() {}, sendVarbit() {}, sendTypedMessage: (type, m) => p.messages.push(m) }),
     getDialogueManager: () => ({
       startDialogues(builder) { for (const page of builder.getDialogues().values()) if (page.getText) p.pages.push(page.getText()); },
       reset() {},
@@ -119,7 +120,7 @@ test("the hillside's wooden doors: refused without a key; with one, \"You use yo
   const door = loc('shadelairentrancel', 3485, 3320);
   const p = fakePlayer();
   hooks.objects.get('Wooden doors:Open')({ player: p, object: door });
-  assert.ok(p.messages.includes('You need a key to open this door.'));
+  assert.ok(p.messages.includes('The door seems locked. Perhaps you need a key.'));
   p.inventory.add(new core.Item(key('bronze', 'bloodred'), 1));
   hooks.objects.get('Wooden doors:Open')({ player: p, object: door });
   assert.ok(p.messages.includes('You use your Shade key to unlock the door.'));
@@ -232,6 +233,14 @@ test('remains need wood good enough (Riyl: willow or better), and the quest step
   early.inventory.add(new core.Item(Common.objId('logs_pyre'), 1));
   hooks.itemOnObject({ player: early, object: new core.GameObject(Common.locId('temple_pyre'), new Location(3477, 3268, 0), 10, 0, null), itemId: Common.objId('logs_pyre'), handled: false });
   assert.equal(early.messages.at(-1), Common.message('needQuest'));
+});
+
+test('Build without pyre logs says so and leaves the pyre empty (rsprox.com b5bbd1948aff454991da6dec76adf5d9 t18867)', () => {
+  Pyres.pyres.clear();
+  const p = burner();
+  assert.equal(hooks.objects.get('Funeral Pyre:Build')({ player: p, object: pyre('temple_pyre') }), true);
+  assert.deepEqual(p.messages, ['You do not have any suitable pyre logs for building a funeral pyre here.']);
+  assert.equal(Pyres.pyres.size, 0);
 });
 
 test('the reward (Wiki): a key from the remains\' groups, else 21% coins', () => {
@@ -385,6 +394,7 @@ function realBurner() {
   p.getSession = () => ({ sendClientPacket() {}, write() {} });
   p.messages = [];
   p.sendMessage = (m) => p.messages.push(m);
+  p.getPacketSender().sendTypedMessage = (type, m) => p.messages.push(m);
   p.stage = 85;
   p.setUsername(`Burner ${++realBurners}`);
   const skills = p.getSkillManager();
@@ -630,7 +640,7 @@ test('a cremation reward stays private for 500 world cycles', async t => {
       if (position) for (const object of World.getObjects()) if (!priorObjects.has(object) && object.getLocation().equals(position) && !ownedObjects.includes(object)) ownedObjects.push(object);
       for (const object of ownedObjects) if (World.getObjects().includes(object)) core.ObjectManager.deregister(object,true);
       if(position && actors[0]) for(const npc of [...World.getNpcs(),...World.getAddNPCQueue(),...World.getRemoveNPCQueue()]) {
-        if (!priorNpcs.has(npc) && npc.getId()===Common.npcId(Common.data.pyres.spirit) && npc.getLocation().equals(position)
+        if (!priorNpcs.has(npc) && npc.getId()===Common.npcId(Common.data.pyres.spirit) && npc.getLocation().getDistance(position)<=1
           && npc.getPrivateArea()===actors[0].getPrivateArea() && !ownedNpcs.includes(npc)) ownedNpcs.push(npc);
       }
       for (const npc of ownedNpcs) {
@@ -710,11 +720,11 @@ test('a cremation reward stays private for 500 world cycles', async t => {
   assert.equal(PluginManager.emitObjectInteraction({player:owner,object:ready,objectId:ready.getId(),definition,clickType,handled:false}),true);
   function worldTurn() {
     for (const npc of [...World.getAddNPCQueue(),...World.getRemoveNPCQueue()]) if (!priorNpcs.has(npc)
-      && npc.getId()===Common.npcId(Common.data.pyres.spirit) && npc.getLocation().equals(position)
+      && npc.getId()===Common.npcId(Common.data.pyres.spirit) && npc.getLocation().getDistance(position)<=1
       && npc.getPrivateArea()===owner.getPrivateArea() && !ownedNpcs.includes(npc)) ownedNpcs.push(npc);
     World.process();
     for (const npc of World.getNpcs()) if (!priorNpcs.has(npc) && npc.getId()===Common.npcId(Common.data.pyres.spirit)
-      && npc.getLocation().equals(position) && npc.getPrivateArea()===owner.getPrivateArea() && !ownedNpcs.includes(npc)) ownedNpcs.push(npc);
+      && npc.getLocation().getDistance(position)<=1 && npc.getPrivateArea()===owner.getPrivateArea() && !ownedNpcs.includes(npc)) ownedNpcs.push(npc);
     for (const object of World.getObjects()) if (!priorObjects.has(object) && object.getLocation().equals(position) && !ownedObjects.includes(object)) ownedObjects.push(object);
   }
   for(let i=0;i<30 && !reward;i++) worldTurn();
@@ -1008,6 +1018,7 @@ describe('native Shade Catacombs exit', () => {
     const f = actor(t);
     await open(f);
     assert.deepEqual(position(f), OUTSIDE);
+    assert.ok(f.messages.some(({ text }) => text === 'You make your way back out of the Shade tombs.'));
   });
 
   for (const [x, toX] of [[3482, 3481], [3504, 3505]]) {

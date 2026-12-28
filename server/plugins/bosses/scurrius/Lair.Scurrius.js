@@ -18,6 +18,7 @@
  */
 const Common = require("./Common.Scurrius");
 const Fight = require("./Fight.Scurrius");
+const { died } = require("../../world/Landing");
 
 const { ANIM, MUSIC, SOUND } = Common;
 
@@ -95,9 +96,11 @@ function travel(player, steps, to, { anim = null, sound = null, onMove = null, a
   hideHud(player);
   fade(player, true);
   const alive = () => player.isRegistered?.() !== false;
+  let landed = false;
   Common.later(steps.minimap, () => alive() && sender.sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
   Common.later(steps.move, () => {
-    if (!alive()) return;
+    landed = alive() && !died(player);
+    if (!landed) return;
     player.moveTo(Common.location(to));
     onMove?.();
   });
@@ -106,7 +109,7 @@ function travel(player, steps, to, { anim = null, sound = null, onMove = null, a
     movement.setBlockMovement(false);
     sender.sendVarbit(MINIMAP_STATE_VARBIT, 0).sendVarbit(BUSY_VARBIT, 0);
     fade(player, false);
-    arrive?.();
+    if (landed) arrive?.();
   });
   Common.later(steps.close, () => alive() && sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID));
 }

@@ -28,7 +28,7 @@ let next = 0;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
-  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  require("./helpers/without-tutorial-island.cjs")();
   core = PM.getCoreApi();
   core.RegionManager.init();
   PM.emitServerStartup({});
@@ -74,6 +74,7 @@ function login(name) {
 function raider(prefix, [x, y, z]) {
   const client = login(`${prefix}${next++}`);
   const { player } = client;
+  PM.emitCustomEvent("account:skip-onboarding", { player }); // its name, looks and mode
   player.getSkillManager().setMaxLevels(core.Skill.HITPOINTS, 99, false).setCurrentLevel(core.Skill.HITPOINTS, 99, false);
   PM.emitCustomEvent("gravestones:met-death", { player });
   core.RegionManager.loadMapFiles(x, y, true);
@@ -599,6 +600,8 @@ test("the Fractured Archive: deaths 0 to 8 ticks apart wipe the party once, as a
 /** Guide prices holds the raider's own items (LOAD), and the inventory behind it is full of `FILLER`. */
 const FILLER = 1265;
 async function openWindow({ player, connection }) {
+  player.setNeedsPlacement(false); // never ticked since it was placed: that holds the click for one tick
+  player.getMovementQueue().setBlockMovement(false); // so does the raid's exit hold, which is not what this test is about
   for (const [groupId, childId] of [[387, 3], [464, 10]]) {
     await connection.dispatch([{ type: "widget_action", widgetId: (groupId << 16) | childId, groupId, childId, buttonNum: 1, opId: 1, slot: -1, itemId: -1 }]);
     connection.processTurnPackets();

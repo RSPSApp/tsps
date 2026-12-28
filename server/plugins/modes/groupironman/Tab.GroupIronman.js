@@ -30,7 +30,6 @@ const NO_SLOT = 0xffff;
 const OWNER_RANK = 126;
 const MEMBER_RANK = 0;
 const PRESTIGE_BIT = 1 << 28;
-const WORLD = 1; // as Clans.plugin.js: presence is single-world
 const RUNE_DAY_EPOCH_MS = Date.UTC(2002, 1, 27);
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SETTING = Object.freeze({ SIZE: 37, PRESTIGE: 39, HARDCORE_LOST: 40, LIVES: 41 });
@@ -95,6 +94,7 @@ function settingsSnapshot(group, record) {
 }
 
 function channelSnapshot(group) {
+  const world = Common.api.core.GameConstants.WORLD_NUMBER;
   return {
     key: group.id,
     updateNum,
@@ -102,7 +102,7 @@ function channelSnapshot(group) {
     talkRank: 0,
     kickRank: OWNER_RANK,
     users: group.members.filter((member) => member.online)
-      .map((member) => ({ name: member.name, rank: member.role === "leader" ? OWNER_RANK : MEMBER_RANK, world: WORLD })),
+      .map((member) => ({ name: member.name, rank: member.role === "leader" ? OWNER_RANK : MEMBER_RANK, world })),
   };
 }
 
@@ -191,6 +191,12 @@ function recordChanged(record) {
   });
 }
 
+/** "display-names:changed": the tab again, with the new name, for the player's logged-in group. */
+function renamed({ player }) {
+  const { group } = Common.groupOf(player);
+  if (group) recordChanged({ groupId: group.id });
+}
+
 /** "ironman:mode-changed": a player who became (or stopped being) a Group Ironman. */
 function modeChanged({ player }) {
   refresh(player);
@@ -237,5 +243,5 @@ function click(event) {
 
 module.exports = {
   GIM_CLAN, SETTING, TAB_VALUE, MESSAGE, NAME_BUTTON_LABEL,
-  settingsSnapshot, channelSnapshot, gimTab, changed, recordChanged, modeChanged, click,
+  settingsSnapshot, channelSnapshot, gimTab, changed, recordChanged, renamed, modeChanged, click,
 };

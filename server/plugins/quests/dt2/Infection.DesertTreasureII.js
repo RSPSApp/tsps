@@ -76,6 +76,9 @@ const SHRINE_LOCS = [49553, 49548];
 const CHECKPOINT_ATTRIBUTE = "desert-treasure-ii:infection-checkpoint";
 const SERUM_PROGRESS = 16;
 
+const { died, onTheWay } = require("../../world/Landing");
+const { sceneLayers } = require("../../world/AtmosphereOverlay");
+
 module.exports = function createInfection(api, ctx) {
   const { keys, inChapter, ghorrock, nextTicks } = ctx;
   /** player -> { value, lastRise, shown, retreating } (not saved: a relog starts clean). */
@@ -220,23 +223,29 @@ module.exports = function createInfection(api, ctx) {
     p.sendMessage(RETREAT_MESSAGE);
     p.performAnimation?.(new api.core.Animation(RETREAT_ANIM));
     p.getMovementQueue?.().reset?.();
+    const screen = sceneLayers(p);
+    let there = onTheWay(p);
     nextTicks(p, RETREAT.reset, () => {
       s.value = 0;
       send(p);
       hideHud(p);
-      ghorrock.fadeOut(p);
+      if (there()) screen.darken(() => ghorrock.fadeOut(p));
     });
     nextTicks(p, RETREAT.move, () => {
       // A teleport out during the fade ends the retreat there: it must not pull the player back.
       // `inside` changes as areas process, so a move earlier this tick is caught by its distance.
-      if (!inside.has(p) || movedAway(from, p.getLocation?.())) return;
+      if (died(p) || !inside.has(p) || movedAway(from, p.getLocation?.())) return;
       ctx.leaveTemple?.(p);
       const [x, y, dx, dy] = CHECKPOINTS[checkpoint(p)];
       p.getCombat?.()?.reset?.();
       p.moveTo(new api.core.Location(x, y, 0));
+      there = onTheWay(p); // asked anew: the retreat's own move is not the player leaving
       p.setPositionToFace?.(new api.core.Location(x + dx, y + dy, 0));
     });
-    nextTicks(p, RETREAT.fadeIn, () => ghorrock.fadeIn(p));
+    nextTicks(p, RETREAT.fadeIn, () => {
+      if (there()) screen.show(() => ghorrock.fadeIn(p));
+      else ghorrock.reopen(p, screen.black());
+    });
     nextTicks(p, RETREAT.hud, () => {
       s.retreating = false;
       if (inForest(p.getLocation?.())) inside.add(p);
@@ -294,6 +303,7 @@ module.exports = function createInfection(api, ctx) {
         process(p);
         if (inChapter(p, "vardorvis")) disturb(p);
       }
+      canAttack(attacker, target) { return ctx.canAttack?.(attacker, target); }
     }
     return new StranglewoodInfectionArea([new api.core.Boundary(BOUNDS[0], BOUNDS[1], BOUNDS[2], BOUNDS[3], 0)]);
   }

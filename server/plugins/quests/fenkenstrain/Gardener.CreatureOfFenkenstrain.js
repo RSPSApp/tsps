@@ -5,8 +5,8 @@
  */
 module.exports = function registerGardener(api, { state, common, quest }) {
   const { STAGE, FIELD } = state;
-  const { NPC, ITEM, LOC, SEQ, SOUND, held, heldAny, baseId, box, later, hold, release, at } = common;
-  const { Skill, Animation, GameObject, Location, ObjectManager, Task, TaskManager } = api.core;
+  const { NPC, ITEM, LOC, SEQ, SOUND, held, heldAny, baseId, box, later, holdFor, at } = common;
+  const { Skill, Animation, GameObject, Location, MapObjects, ObjectManager, CountdownTask, Task, TaskManager } = api.core;
 
   /** His grave in the Haunted Woods, where the head is (the dig tile is beside it, 3608,3490). */
   const GRAVE = [3608, 3491];
@@ -75,7 +75,7 @@ module.exports = function registerGardener(api, { state, common, quest }) {
     }
     npc.__skipDefaultRespawn = true;
     npc.setFollowing?.(player);
-    const guide = { npc, leaving: false, task: null, tile: null, previous: null };
+    const guide = { npc, leaving: false, found: false, task: null, tile: null, previous: null };
     guides.set(player, guide);
     guide.task = new (class extends Task {
       constructor() { super(1, player, false); }
@@ -94,6 +94,7 @@ module.exports = function registerGardener(api, { state, common, quest }) {
     if (guide.tile && !guide.tile.equals(here)) guide.previous = guide.tile;
     guide.tile = here;
     if (here.getZ() !== npc.getLocation().getZ() || here.getDistance(npc.getLocation()) > 64) return endGuide(player);
+    if (guide.found && !common.inChat(player)) return endGuide(player);
     if (guide.leaving) return;
     if (!onRoute(here)) return leave(player, guide);
     if (here.getDistance(npc.getLocation()) > CATCH_UP_DISTANCE) catchUp(player, guide);
@@ -133,11 +134,15 @@ module.exports = function registerGardener(api, { state, common, quest }) {
     if (state.get(player, FIELD.GARDENER_DIRECTIONS)) state.set(player, FIELD.GARDENER_DIRECTIONS, 0);
   }
 
-  /** The head is dug up with him there: his line as it comes up, gone as its box is continued (ticks 934, 937). */
+  /**
+   * The head is dug up with him there: his line as it comes up, gone as its box is continued (ticks 934, 937), or once
+   * no box is up when something else has closed it (6358fd9e ticks 10039-10053: another box first, then a walk).
+   */
   function atGrave(player) {
     const guide = guides.get(player);
     if (!guide) return null;
     guide.leaving = true;
+    guide.found = true;
     guide.npc.forceChat(LINES.GRAVE);
     return () => endGuide(player);
   }
@@ -157,11 +162,11 @@ module.exports = function registerGardener(api, { state, common, quest }) {
   // The shed (Doors.plugin opens it as a pass-through gate)
   // ------------------------------------------------------------------------------------------
 
-  /** The rusty key opens it once and goes into the lock (tick 1515); after that it opens freely (1524). */
+  /** The rusty key opens it once and goes into the lock (tick 1515); after that it opens freely (1524), after the quest too (rsprox.net 369 ticks 2619-2625, 3174-3177). */
   function shedDoor(event) {
     const { player, objectId } = event;
     if (objectId !== LOC.SHED_DOOR) return;
-    const unlocked = state.get(player, FIELD.UNLOCKED_SHED);
+    const unlocked = state.stage(player) >= STAGE.COMPLETE || state.get(player, FIELD.UNLOCKED_SHED);
     if (!unlocked && !held(player, ITEM.SHED_KEY)) {
       event.handled = true;
       player.sendMessage("The door is locked.");
@@ -179,28 +184,36 @@ module.exports = function registerGardener(api, { state, common, quest }) {
   // The broom cupboard and the canes
   // ------------------------------------------------------------------------------------------
 
-  function swap(object, id) {
-    const location = object.getLocation();
-    ObjectManager.deregister(object, true);
-    ObjectManager.register(new GameObject(id, new Location(location.getX(), location.getY(), location.getZ()),
-      object.getType(), object.getFace(), object.getPrivateArea?.() ?? null), true);
+  /** The cupboard while its doors move, so a second click on the same tick, by anyone, moves them once. */
+  const moving = new WeakSet();
+
+  /** The reach and its sound, and the doors a tick later, whatever becomes of the player. */
+  function swapCupboard(player, object, id, animation, sound) {
+    if (moving.has(object)) return;
+    moving.add(object);
+    player.performAnimation(new Animation(animation));
+    player.getPacketSender().sendSoundEffect(sound, 1, 0);
+    TaskManager.submit(new CountdownTask(null, 1, () => {
+      moving.delete(object);
+      const area = object.getPrivateArea?.() ?? null;
+      if (MapObjects.get(object.getId(), object.getLocation(), area) == null) return;
+      ObjectManager.replaceInPlace(object, new GameObject(id, object.getLocation().clone(), object.getType(), object.getFace(), area));
+    }));
   }
 
-  /** The reach, then the doors open a tick later (ticks 1517-1520). */
+  /** Ticks 1517-1520; rsprox.net 369 ticks 2794-2795. */
   function openCupboard(event) {
     const { player, objectId, object } = event;
     if (objectId !== LOC.CUPBOARD || !object) return false;
-    player.performAnimation(new Animation(SEQ.OPEN_HIGH_CUPBOARD));
-    player.getPacketSender().sendSoundEffect(SOUND.CUPBOARD_OPEN, 1, 0);
-    later(player, 1, () => swap(object, LOC.CUPBOARD_OPEN));
+    swapCupboard(player, object, LOC.CUPBOARD_OPEN, SEQ.OPEN_HIGH_CUPBOARD, SOUND.CUPBOARD_OPEN);
     return true;
   }
 
-  /** Ours: no capture shuts it; the doors close with no sound. */
+  /** rsprox.net 369 ticks 2724-2725. */
   function shutCupboard(event) {
-    const { objectId, object } = event;
+    const { player, objectId, object } = event;
     if (objectId !== LOC.CUPBOARD_OPEN || !object) return false;
-    swap(object, LOC.CUPBOARD);
+    swapCupboard(player, object, LOC.CUPBOARD, SEQ.CLOSE_HIGH_CUPBOARD, SOUND.CUPBOARD_CLOSE);
     return true;
   }
 
@@ -211,8 +224,7 @@ module.exports = function registerGardener(api, { state, common, quest }) {
       player.sendMessage("You search the cupboard but find nothing.");
       return true;
     }
-    if (!common.room(player)) return true;
-    player.getInventory().adds(ITEM.BRUSHES[0], 1);
+    common.giveOrDrop(player, ITEM.BRUSHES[0]); // on the ground for a full pack, one at every search (rsprox.net 369 ticks 2716, 2721)
     box(player, "You find a garden brush in the cupboard.", ITEM.BRUSHES[0]);
     return true;
   }
@@ -221,8 +233,7 @@ module.exports = function registerGardener(api, { state, common, quest }) {
     const { player, objectId } = event;
     if (objectId !== LOC.CANE_PILE) return false;
     if (player.getInventory().getFreeSlots() < 1) {
-      // Ours: the usual full-inventory line; no capture takes a cane with a full pack.
-      player.sendMessage("You don't have enough inventory space.");
+      box(player, "You don't have enough room in your inventory to take another cane."); // rsprox.net 369 tick 2577
       return true;
     }
     player.getInventory().adds(ITEM.CANE, 1);
@@ -286,14 +297,14 @@ module.exports = function registerGardener(api, { state, common, quest }) {
       player.sendMessage("Nothing interesting happens.");
       return true;
     }
-    if (common.busy(player)) return true;
-    const token = hold(player);
+    if (common.busy(player) || common.inChat(player)) return true; // a chat opened on the way here (ours)
     player.performAnimation(new Animation(SEQ.POKE));
     player.getPacketSender().sendSoundEffect(SOUND.BRUSHING, 1, 0);
-    later(player, BRUSH_STEPS, () => {
-      release(player, token);
+    holdFor(player, BRUSH_STEPS, () => {
+      if (!held(player, ITEM.BRUSHES[3])) return; // gone during the brushing (ours)
       player.sendMessage("You give the chimney a jolly good clean out.");
-      if (!at(location, ...MOULD_CHIMNEY) || held(player, ITEM.MOULD) || !common.room(player)) return;
+      // Wiki (Conductor mould): after the quest a lost mould cannot be had again.
+      if (!at(location, ...MOULD_CHIMNEY) || held(player, ITEM.MOULD) || state.stage(player) >= STAGE.COMPLETE || !common.room(player)) return;
       player.getInventory().adds(ITEM.MOULD, 1);
       box(player, "A lightning conductor mould falls down out of the chimney.", ITEM.MOULD);
     });

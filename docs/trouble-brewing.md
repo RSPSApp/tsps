@@ -18,3 +18,16 @@ Each team's base has a water pump (`brew_water_pump`, loc 15936): blue at 3807,2
 
 Your own team's bucket goes on to `plugins/world/WaterSources.plugin.js`, which fills every
 water source this way; Trouble Brewing claims the pump only to refuse a bowl or the other team.
+
+## Brewin' guides
+
+Eight guides lie around the minigame, six by the lobby and two in the arena. They are display copies (item 8990): the
+real guide (8989) is never on the ground in the recordings. From rsprox recording 1849 (ticks 432-434):
+
+- Take gives a real guide with `human_pickupfloor` (827) and synth 2582 at delay 30, and the copy stays.
+- A second Take during the two ticks of the pickup animation does nothing, as with the Brine Rat Cavern's rope. No recording shows
+  two guides taken that close together, so the pause is ours.
+- Telekinetic Grab is refused. The Wiki says grabbing one was a short-lived bug in March 2022; it gives no message, so
+  ours has none.
+
+The spawns come from `server/scripts/import-osrs-ground-spawns.mjs`.

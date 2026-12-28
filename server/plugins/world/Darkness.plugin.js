@@ -1,5 +1,6 @@
 const { Boundary } = require("../../src/main/typescript/elvarg/game/model/Boundary");
 const { ItemIds } = require("../../src/main/typescript/elvarg/util/IdEnums");
+const AtmosphereOverlay = require("./AtmosphereOverlay");
 
 const DARKNESS_TICKS_ATTRIBUTE = "darkness:no-light-ticks";
 // OSRS Wiki Light sources: warning after 9 seconds (15 ticks), insects after 18 (30 ticks),
@@ -32,10 +33,15 @@ const CARRIED_LIGHT_SOURCE_IDS = new Set([
   ItemIds.BULLSEYE_LANTERN_3, // lit bullseye lantern
   ItemIds.SAPPHIRE_LANTERN_3, // lit sapphire lantern
   ItemIds.EMERALD_LANTERN_2, // lit emerald lantern
+  ItemIds.JAR_OF_LIGHT, // "The jar also acts as a light source"
+  ItemIds.CLUE_COMPASS, // Raging Echoes; "This item also acts as a light source"
+  ItemIds.MINING_HELMET, // lit mining helmet (OSRS Wiki, Mining helmet: it needn't be worn for its light)
 ]);
 
+/** The capes the table lists. They light through the Skillcapes plugin's perk, so only isLightSource needs them. */
+const CAPE_LIGHT_SOURCE_IDS = new Set([ItemIds.FIREMAKING_CAPE, ItemIds.FIREMAKING_CAPE_T_, ItemIds.MAX_CAPE]);
+
 const EQUIPPED_LIGHT_SOURCE_IDS = new Set([
-  ItemIds.MINING_HELMET, // lit mining helmet
   // Charged abyssal lanterns (every log colour/type; unlit 26822 has no light).
   ItemIds.ABYSSAL_LANTERN_NORMAL_LOGS_,
   ItemIds.ABYSSAL_LANTERN_NORMAL_LOGS__2,
@@ -83,6 +89,55 @@ const MOS_LE_HARMLESS_CAVE_BOUNDS = [
 // and the Blocked tunnel to the Kalphite Lair (2710,5206). The cache world map has no area for it. The agility course
 // on the planes above is not covered.
 const DORGESH_KAAN_SOUTH_DUNGEON_BOUNDS = [new Boundary(2688, 2751, 5184, 5247, 0)];
+// The genie's cavern under the crevice west of Nardah (Wiki, Light source: "The genie's cavern west of Nardah"): the whole
+// cave, from the rope's foot at 3374,9305 to the genie at 3371,9320.
+const GENIE_CAVERN_BOUNDS = [new Boundary(3360, 3383, 9296, 9327, 0)];
+// The Lost Tribe tunnel maze and the Dorgeshuun mine under Lumbridge: rsprox.com 30e858e7 (rev 243) sets darkness_level 2
+// with a lit candle on entering the tunnel (tick 2995) and keeps it through the mine (3504-3706); rsprox.net rec 3182
+// (rev 232) sets 3 there without a light (tick 1178) and the insect warning (1193). Ours: the rectangle is Quest Helper's
+// tunnel and mine zones; the castle cellar (x <= 3219) and the swamp caves (y <= 9600) stay outside it. No fire: rec 3182's
+// player had built the Lumbridge swamp fire (my2arm_fire_lumb 1) and still got level 3 in the tunnel.
+const LOST_TRIBE_TUNNEL_BOUNDS = [new Boundary(3221, 3327, 9601, 9663, 0)];
+// Sophanem Dungeon (Wiki, Light sources: "Light source required"; Sophanem: it "requires a light source to traverse"),
+// as rsprox 3015 and 3016 (rev 231) keep darkness_level set in it: the maze, map square (33,68) plane 2 (the bank's
+// ladder lands at 2166,4409); the giant scarab's cavern, (35,67) plane 0; and the level the scarab traps drop to,
+// (37,66) plane 0. Climbing back to the bank (2799,5160) sends 0 (3015 line 8439): the bank is not dark.
+const SOPHANEM_DUNGEON_BOUNDS = [
+  new Boundary(2112, 2175, 4352, 4415, 2),
+  new Boundary(2240, 2303, 4288, 4351, 0),
+  new Boundary(2368, 2431, 4224, 4287, 0),
+];
+
+/**
+ * How lit a dark area is: each light source's brightness (Wiki, Light sources: "There are three levels
+ * of brightness, and these will stack (for example, the brightness of three candles is equivalent to
+ * the brightness of one bullseye lantern)... a brightness level above three makes no difference"),
+ * per carried or worn copy. The Firemaking cape (and the capes with its perk) and a built Fire of
+ * Eternal Light are 3.
+ */
+const BRIGHTNESS = new Map([
+  [ItemIds.LIT_TORCH, 1], [ItemIds.LIT_CANDLE, 1], [ItemIds.LIT_BLACK_CANDLE, 1],
+  [ItemIds.CANDLE_LANTERN_3, 1], [ItemIds.CANDLE_LANTERN_6, 1],
+  [ItemIds.OIL_LAMP_3, 2], [ItemIds.OIL_LANTERN_3, 2], [ItemIds.SAPPHIRE_LANTERN_3, 2],
+  [ItemIds.BULLSEYE_LANTERN_3, 3], [ItemIds.EMERALD_LANTERN_2, 3],
+  [ItemIds.BRUMA_TORCH, 2], [ItemIds.BRUMA_TORCH_2, 2], [ItemIds.BRUMA_TORCH_OFF_HAND_, 2],
+  [ItemIds.MINING_HELMET, 2],
+  [ItemIds.KANDARIN_HEADGEAR_1, 2], [ItemIds.KANDARIN_HEADGEAR_2, 2], [ItemIds.KANDARIN_HEADGEAR_3, 2], [ItemIds.KANDARIN_HEADGEAR_4, 2],
+  [ItemIds.JAR_OF_LIGHT, 3], [ItemIds.CLUE_COMPASS, 2],
+]);
+const FULL_BRIGHTNESS = 3;
+
+/**
+ * What the player sees in the dark, as live sends it (rsprox 3015, 3199 and Leagues VI 1156, 4053,
+ * 4066): varbit darkness_level (278) at 3 less the brightness, with its overlay in
+ * overlay_atmosphere (3 darkness_dark, 2 darkness_medium, 1 darkness_light, 0 none), and the minimap
+ * hidden (minimap_state 6719 at 2) at level 3 only. Leaving sets 0 and closes the overlay.
+ */
+const DARKNESS_LEVEL_VARBIT = 278;
+const MINIMAP_STATE_VARBIT = 6719;
+const MINIMAP_HIDDEN = 2;
+const DARKNESS_OVERLAYS = [null, 97, 98, 96];
+const DARKNESS_OVERLAY_FAMILY = [96, 97, 98];
 
 /**
  * Each dark area, with the varbit of a Fire of Eternal Light that lights it for good, if any (Wiki: Fire of
@@ -93,6 +148,9 @@ const DARK_AREAS = [
   { name: "Mole Hole", bounds: MOLE_HOLE_BOUNDS, fireVarbit: "my2arm_fire_mole" },
   { name: "Mos Le'Harmless Cave", bounds: MOS_LE_HARMLESS_CAVE_BOUNDS, fireVarbit: "my2arm_fire_horrors" },
   { name: "Dorgesh-Kaan South Dungeon", bounds: DORGESH_KAAN_SOUTH_DUNGEON_BOUNDS },
+  { name: "Genie's cavern", bounds: GENIE_CAVERN_BOUNDS },
+  { name: "Lost Tribe tunnel", bounds: LOST_TRIBE_TUNNEL_BOUNDS },
+  { name: "Sophanem Dungeon", bounds: SOPHANEM_DUNGEON_BOUNDS },
 ];
 
 let pluginApi;
@@ -111,6 +169,22 @@ function carriesFiremakingCape(player) {
   const request = { player, skill: "FIREMAKING", inventory: true, result: false };
   pluginApi?.emitCustomEvent("skillcape:has-perk", request);
   return request.result === true;
+}
+
+/** The summed brightness of what the player carries and wears, at most 3. */
+function brightness(player, excludedInventoryItem) {
+  if (carriesFiremakingCape(player)) return FULL_BRIGHTNESS;
+  let total = 0;
+  const count = (container, ids, excluded) => {
+    for (const item of container?.getItems?.() ?? []) {
+      if (item && item !== excluded && ids.has(item.getId())) total += BRIGHTNESS.get(item.getId()) ?? FULL_BRIGHTNESS;
+    }
+  };
+  count(player?.getInventory?.(), CARRIED_LIGHT_SOURCE_IDS, excludedInventoryItem);
+  const equipment = player?.getEquipment?.();
+  count(equipment, CARRIED_LIGHT_SOURCE_IDS);
+  count(equipment, EQUIPPED_LIGHT_SOURCE_IDS);
+  return Math.min(FULL_BRIGHTNESS, total);
 }
 
 function hasLightSource(player, excludedInventoryItem) {
@@ -198,7 +272,38 @@ function clearDarknessTimer(player) {
   }
 }
 
-function processDarkness(player, area) {
+/** The darkness level last sent to each player (0 or absent: none). */
+const shownLevel = new WeakMap();
+
+/** The level in `area`: 3 less the brightness, 0 with its fire built. */
+function darknessLevel(player, area) {
+  return fireLit(player, area) ? 0 : FULL_BRIGHTNESS - brightness(player);
+}
+
+/** Sends a changed level (the varbit, the minimap) and keeps its overlay in the atmosphere slot. */
+function showDarkness(player, level) {
+  const before = shownLevel.get(player) ?? 0;
+  if (before !== level) {
+    const sender = player.getPacketSender();
+    sender.sendVarbit(DARKNESS_LEVEL_VARBIT, level);
+    if ((before === FULL_BRIGHTNESS) !== (level === FULL_BRIGHTNESS)) {
+      sender.sendVarbit(MINIMAP_STATE_VARBIT, level === FULL_BRIGHTNESS ? MINIMAP_HIDDEN : 0);
+    }
+    if (level === 0) shownLevel.delete(player);
+    else shownLevel.set(player, level);
+  }
+  AtmosphereOverlay.hold(player, DARKNESS_OVERLAYS[level], DARKNESS_OVERLAY_FAMILY);
+}
+
+/** Out of the dark: no insects, no darkness on the screen. */
+function leaveDarkness(player) {
+  clearDarknessTimer(player);
+  showDarkness(player, 0);
+}
+
+/** A tick in the dark; `level` where a place has its own (the braziers in Enakhra's Temple). */
+function processDarkness(player, area, level = darknessLevel(player, area)) {
+  showDarkness(player, level);
   if (canSee(player, area)) {
     clearDarknessTimer(player);
     return;
@@ -234,7 +339,7 @@ function canAttackInDarkness(attacker, area) {
 function processDarknessAt(player) {
   const area = darkAreaAt(player.getLocation());
   if (area) processDarkness(player, area);
-  else clearDarknessTimer(player);
+  else leaveDarkness(player);
 }
 
 function canAttackInDarknessAt(attacker) {
@@ -260,6 +365,9 @@ function refuseAttackInDarkness(event) {
 
 function createDarkArea(api, dark) {
   class DarkArea extends api.core.Area {
+    /** The insects bite every tick. */
+    runsEveryTurnForBots() { return true; }
+
     constructor() {
       super(dark.bounds);
       this.dark = dark;
@@ -277,7 +385,7 @@ function createDarkArea(api, dark) {
 
     postLeave(mobile) {
       if (mobile.isPlayer()) {
-        clearDarknessTimer(mobile);
+        leaveDarkness(mobile.getAsPlayer());
       }
     }
   }
@@ -285,20 +393,32 @@ function createDarkArea(api, dark) {
   return new DarkArea();
 }
 
+/**
+ * An item on the Wiki's Light sources table, carried or worn. The combined max capes are not on it: of the Firemaking
+ * cape they keep only the warmth (Wiki: Max cape, Variants).
+ */
+const isLightSource = (itemId) => [CARRIED_LIGHT_SOURCE_IDS, EQUIPPED_LIGHT_SOURCE_IDS, CAPE_LIGHT_SOURCE_IDS].some((ids) => ids.has(itemId));
+
 module.exports = {
   name: "Darkness",
-  description: "Makes Lumbridge Swamp Caves, the Mole Hole, Mos Le'Harmless Cave and the Dorgesh-Kaan South Dungeon dark: without a lit light source you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there.",
+  description: "Makes Lumbridge Swamp Caves, the Mole Hole, Mos Le'Harmless Cave, the Dorgesh-Kaan South Dungeon, the genie's cavern near Nardah, the Sophanem Dungeon and the Lost Tribe tunnel and mine dark: the screen darkens by how bright your light sources are, and without a lit one the minimap goes, you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there.",
   hasLightSource,
+  isLightSource,
   darkAreaAt,
   canSee,
   canSeeAt,
   wouldLeaveInDark,
   refuseLastLight,
   LAST_LIGHT_DROP_MESSAGE,
+  processDarkness,
   processDarknessAt,
   canAttackInDarknessAt,
   CANT_SEE_TO_ATTACK_MESSAGE,
   clearDarknessTimer,
+  showDarkness,
+  leaveDarkness,
+  brightness,
+  darknessLevel,
   darknessTickMessage,
   takesDarknessDamage,
   DARKNESS_WARNING_TICKS,

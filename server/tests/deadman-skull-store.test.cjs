@@ -45,6 +45,8 @@ function shopper(t, points = 0) {
   const connection = new ClientConnection(transport);
   connection.player = player;
   PluginManager.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: false, profile: "deadman" });
+  // The two diary tasks of a first login pay 30 (deadman-completed-quests.test.cjs); these tests count from zero.
+  player.setAttribute("deadman:skull-points-earned", 0);
   if (points) PluginManager.emitCustomEvent("deadman:skull-points", { player, amount: points, source: "test" });
   t.after(() => player.setRegistered(false));
   const balance = () => { const q = { player, balance: null }; PluginManager.emitCustomEvent("deadman:skull-points-balance", q); return q.balance; };

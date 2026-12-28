@@ -1,8 +1,12 @@
 const Common = require('./Common.Leviathan');
-const { Fight } = require('./Fight.Leviathan');
+const { Encounter } = require('./Encounter.Leviathan');
+const Model = require('./Model.Leviathan');
+const { died, landing, onTheWay } = require('../../world/Landing');
 const Records = require('./Records.Leviathan');
 // Revision241 cache locations, independently checked for Travel actions.
 const CAMP_BOAT = 49212, ISLAND_BOAT = 49213, SCAR_STONE = 49209;
+/** The stones between the camp's shore and the rest of the Scar. */
+const STONES = { y: 6430, at: [2031, 2033], west: 2029, east: 2035, hop: { animation: 741, sound: 2461, soundDelay: 15, ticks: 2, startCycle: 30, endCycle: 45 } };
 const MINIMAP_STATE_VARBIT = 6719, MINIMAP_OFF = 2;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1, FADE_OVERLAY = 174, FADE_SCRIPT = 948, FADE_CYCLES = 50;
 const sessions = new Map();
@@ -31,24 +35,14 @@ function areaClass() {
   };
   return AreaClass;
 }
-class Session {
+class Session extends Encounter {
   constructor(player) {
-    this.player = player; this.awakened = false; this.ended = false; this.fight = null; this.perfectKills = 0;
-    this.previousNpcViewDistance = player.getNpcViewDistance();
-    player.setNpcViewDistance(Math.max(this.previousNpcViewDistance, Common.data.npcViewDistance));
-    this.area = new (areaClass())(); this.area.session = this;
+    super(player, new (areaClass())());
+    this.perfectKills = 0; this.area.session = this;
     const { sourceChunkX, sourceChunkY, width, height, planes } = Common.data.instance;
     for (const z of planes) for (let x = 0; x < width; x++) for (let y = 0; y < height; y++)
       this.area.setChunk(z, x, y, { sourceChunkX: sourceChunkX + x, sourceChunkY: sourceChunkY + y, sourcePlane: z, rotation: 0 });
-    this.tails = Common.data.tails.map(({ npc, tile, face }) => {
-      const tail = this.spawn(Common.ids.npcs[npc], tile);
-      if (tail) {
-        tail.setScriptedMovement(true);
-        tail.getMovementQueue().setBlockMovement(true);
-        tail.setFace(Common.core.Direction[face]);
-      }
-      return tail;
-    }).filter(Boolean);
+    this.spawnTails();
     // rsprox 227 (00100 tick 4743, 01751 tick 12491): on arrival the island rowboat is the
     // Escape/Quick-escape boat (49215); the kill turns it into the Travel boat (49214).
     Common.replaceLoc(this.area, Common.data.site.islandBoat, Common.ids.locs.boatEscape);
@@ -63,32 +57,6 @@ class Session {
   sealArena() {
     Common.replaceLoc(this.area, Common.data.site.handholds, Common.ids.locs.handholdsWall);
   }
-  tile(tile) { return Common.tile(this.area, tile); }
-  sourceTile(tile) { return Common.sourceTile(this.area, tile); }
-  spawn(id, tile) {
-    const at = this.tile(tile), npc = Common.api.spawnNpc({ id, x: at.getX(), y: at.getY(), z: at.getZ(), owner: this.player, ownerOnly: true, wanderRadius: 0 });
-    if (npc) { npc.__skipDefaultRespawn = true; this.area.add(npc); }
-    return npc;
-  }
-  biteTails() {
-    for (const tail of this.tails) {
-      const entry = Common.data.tails.find(entry => Common.ids.npcs[entry.npc] === tail.getId());
-      if (tail.isRegistered() && entry) Common.animate(tail, entry.bite);
-    }
-  }
-  start() {
-    if (this.ended || this.fight && !this.fight.over) return;
-    this.fight?.stop();
-    const fight = new Fight(this); this.fight = fight; fight.start();
-    const { Task, TaskManager } = Common.core;
-    TaskManager.submit(new (class extends Task {
-      constructor() { super(1, null, false); }
-      execute() {
-        if (fight.stopped || fight.session.ended || fight.session.fight !== fight) { this.stop(); return; }
-        fight.process();
-      }
-    })());
-  }
   scheduleRespawn(fight) {
     Common.later(Common.data.inferred.respawnTicks, () => {
       if (!this.ended && this.fight === fight) this.start();
@@ -97,6 +65,8 @@ class Session {
   end() {
     if (this.ended) return;
     this.ended = true; sessions.delete(this.player); this.fight?.stop();
+    // A shove's slide ends in here. Kept through a teleport out on its tick, it leaves the client in the wrong place for good.
+    if (this.player.getForceMovement()) this.player.setForceMovement(null);
     this.player.setNpcViewDistance(this.previousNpcViewDistance);
     for (const tail of this.tails) {
       if (tail.getPrivateArea() === this.area) this.area.remove(tail);
@@ -240,10 +210,10 @@ function quickEscape({ player, objectId }) {
  */
 function boatFromArena(event) {
   if (event.objectId !== Common.ids.locs.boatLeave) return;
-  const session = sessionOf(event.player);
-  if (!session) return;
+  // The fight's own floor says who stands in the arena: its west side reaches further out than the tile climbed onto.
+  const hazards = sessionOf(event.player)?.fight?.hazards;
+  if (!hazards?.floor.has(Model.key(hazards.playerTile()))) return;
   const at = event.player.getLocation();
-  if (session.sourceTile(at)[0] < Common.data.site.arenaArrival[0]) return;
   event.destination = { x: at.getX(), y: at.getY(), z: at.getZ() };
 }
 function leave(player) {
@@ -257,15 +227,48 @@ function guardian({ player }) {
   player.moveTo(Common.location(Common.data.site.guardianArrival));
   return true;
 }
-function cross({ player, objectId, location }) {
-  if (objectId !== SCAR_STONE || location?.y !== 6430 || location.z !== 0 ||
-      ![2031, 2033].includes(location.x) || !complete(player)) return false;
+/** Whether this is one of the two stones between the Scar's shores, for a player who has done with the quest that handles them until then. */
+const scarStone = ({ player, objectId, location }) => objectId === SCAR_STONE && !!location && location.y === STONES.y && location.z === 0 &&
+  STONES.at.includes(location.x) && complete(player);
+/** Whether a player stands on one of the stones, in the water: where a crossing cut short leaves them. */
+const onStone = (player) => {
   const at = player.getLocation();
-  if (at.getZ() !== 0 || Math.abs(at.getY() - 6430) > 2 || at.getX() < 2027 || at.getX() > 2037) return false;
-  // Finish on the verified shore, never on the blocked water between the two stones.
-  player.getMovementQueue().reset();
-  player.moveTo(new Common.core.Location(at.getX() <= 2032 ? 2035 : 2029, 6430, 0));
+  return at.getZ() === 0 && at.getY() === STONES.y && STONES.at.includes(at.getX());
+};
+/** The shore a player sets off from: neither stone can be walked to, so the click takes them to the last tile before the water. */
+const shoreOf = (player) => (player.getLocation().getX() <= STONES.at[0] ? STONES.west : STONES.east);
+function stonesFromShore(event) {
+  const at = event.object?.getLocation?.();
+  const location = at && { x: at.getX(), y: at.getY(), z: at.getZ() };
+  if (scarStone({ ...event, location })) event.destination = { x: onStone(event.player) ? event.player.getLocation().getX() : shoreOf(event.player), y: STONES.y, z: 0 };
+}
+/**
+ * rsprox 1703 ticks 5125 and 8248: one click hops 2029,6430 to 2035,6430 over both stones, two tiles every two ticks (seq 741,
+ * sound 2461, exact move 30 to 45). Only one who stands on the stone hops on. A click from a stone hops back to the shore beside it.
+ */
+function cross({ player, objectId, location }) {
+  if (!scarStone({ player, objectId, location })) return false;
+  const { ForceMovement, ForceMovementTask, Location, TaskManager } = Common.core;
+  const at = player.getLocation(), from = shoreOf(player), stranded = onStone(player);
+  if (!stranded && (at.getZ() !== 0 || at.getY() !== STONES.y || at.getX() !== from)) return false;
+  const { animation, sound, soundDelay, ticks, startCycle, endCycle } = STONES.hop, dx = (from === STONES.west) !== stranded ? 2 : -2;
+  const generation = hold(player);
+  const hop = (left) => {
+    const start = player.getLocation().clone(), landsAt = start.getX() + dx;
+    player.getPacketSender().sendSoundEffect(sound, 1, soundDelay, 0);
+    TaskManager.submit(landing(new ForceMovementTask(player, ticks,
+      new ForceMovement(start, new Location(dx, 0, 0), startCycle, endCycle, dx > 0 ? 1 : 3, animation)), player, onTheWay(player)));
+    Common.later(ticks, () => {
+      if (left > 1 && !died(player) && player.getLocation().getX() === landsAt && player.getLocation().getY() === STONES.y) hop(left - 1);
+      else if (player.isRegistered()) release(player, generation);
+    });
+  };
+  hop(stranded ? 1 : Math.abs(STONES.east - STONES.west) / 2);
   return true;
+}
+/** One who logs out part way over is saved on the shore beside them: there is no way off a stone on foot. */
+function ashore({ player }) {
+  if (onStone(player) && complete(player)) player.moveTo(new Common.core.Location(shoreOf(player), STONES.y, 0));
 }
 function recover({ player }) {
   if (!player.getAttribute(Common.INSIDE_ATTRIBUTE) || sessionOf(player)) return;
@@ -301,13 +304,15 @@ function attach(api) {
   api.persistAttribute(Common.INSIDE_ATTRIBUTE, false, { boundToPlace: true });
   api.onObjectInteraction('Rowboat', { Travel: travel, Escape: escape, 'Quick-escape': quickEscape });
   api.onObjectRoute(boatFromArena);
+  api.onObjectRoute(stonesFromShore);
   api.onObjectInteraction('Handholds', { Climb: climb });
   api.onObjectInteraction('Stepping Stone', { Cross: cross });
   api.onObjectInteraction('Scoreboard', { Read: readScoreboard });
   api.onBeforeObjectInteraction(readScoreboardParent);
-  api.onNpcInteraction('Catalytic Guardian', { 'Talk-to': guardian });
+  api.onNpcInteraction('Catalytic Guardian', { 'Talk-to': guardian, Travel: guardian });
   api.onPlayerLogin(recover);
+  api.onPlayerLogout(ashore);
   api.onPlayerDeath(death);
   api.onCustomEvent('gravestones:grave-location', grave);
 }
-module.exports = { attach, Session, sessionOf, travel, climb, leave, cross, escape, quickEscape, boatFromArena };
+module.exports = { attach, Session, sessionOf, travel, climb, leave, cross, escape, quickEscape, boatFromArena, stonesFromShore, ashore };

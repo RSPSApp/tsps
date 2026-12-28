@@ -20107,6 +20107,12 @@
       "immune_venom": false,
       "freeze_resistance": 0
     },
+    "12737": {
+      "name": "Armoured zombie",
+      "immune_poison": false,
+      "immune_venom": false,
+      "freeze_resistance": 0
+    },
     "12738": {
       "name": "Armoured zombie",
       "immune_poison": false,
@@ -20125,6 +20131,12 @@
       "immune_venom": false,
       "freeze_resistance": 0
     },
+    "12756": {
+      "name": "Armoured zombie",
+      "immune_poison": false,
+      "immune_venom": false,
+      "freeze_resistance": 0
+    },
     "12757": {
       "name": "Armoured zombie",
       "immune_poison": false,
@@ -20137,7 +20149,25 @@
       "immune_venom": false,
       "freeze_resistance": 0
     },
+    "12759": {
+      "name": "Armoured zombie",
+      "immune_poison": false,
+      "immune_venom": false,
+      "freeze_resistance": 0
+    },
+    "12760": {
+      "name": "Armoured zombie",
+      "immune_poison": false,
+      "immune_venom": false,
+      "freeze_resistance": 0
+    },
     "12761": {
+      "name": "Armoured zombie",
+      "immune_poison": false,
+      "immune_venom": false,
+      "freeze_resistance": 0
+    },
+    "12762": {
       "name": "Armoured zombie",
       "immune_poison": false,
       "immune_venom": false,

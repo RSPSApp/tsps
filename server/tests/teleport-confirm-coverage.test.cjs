@@ -31,6 +31,7 @@ const NOT_ASKED = new Map([
   ["plugins/quests/quests/LostCity.Quest.js", "the shed into Zanaris"],
   ["plugins/quests/quests/MyArmsBigAdventure.Quest.js", "the quest's boat trip"],
   ["plugins/quests/quests/Pandemonium.Quest.js", "the quest's own moves"],
+  ["plugins/quests/quests/TaleOfTheRighteous.Quest.js", "Archeio's and Pagida's trips, NPCs' teleports"],
   ["plugins/skills/construction/JewelleryBox.Construction.js", "house furniture"],
   ["plugins/skills/construction/Mounted.Construction.js", "house furniture"],
   ["plugins/skills/construction/Portals.Construction.js", "house portals"],

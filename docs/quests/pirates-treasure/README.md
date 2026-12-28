@@ -22,6 +22,16 @@ Community-reported completion accepted for scheduling (skip full manual replay).
 - **fixed** The journal was invented text; stages 1 and 2 now use the captured lines. Fixed on feat/pirates-treasure-capture.
 - **fixed** Luthas kept the player employed after "Thank you, I'll be on my way", Fill said "fill" for an exact tenth banana, Frank still offered the treasure after the rum, Wydin's door teleported the player, Wydin's crate gave the rum at once with no banana question, the gardener spawned at 2997,3382, and the dig, locked-chest and casket sounds and Gerrant's apron line were missing. Fixed on feat/pirates-treasure-capture.
 
+## Journal
+
+- **Recorded:** the quest taken, the job on the plantation, the rum hidden, the crate shipped, and Frank's key (revs 240-243).
+- **RuneScape 3's words** (RuneScape Wiki, "Transcript:Pirate's Treasure/Journal"), as no recording opens these pages: the crate
+  filled, the job at Wydin's store, the rum off Karamja, a lost key, the note, and the end. Its other pages have the recorded words
+  but for small differences, and Quest Helper looks for the first three. They count as ours until a recording shows them, and their
+  line breaks are ours.
+- **Not covered:** RuneScape 3's "I had some rum, but I lost it": a bottle lost after Wydin's crate is not saved, so the page goes
+  back to buying rum.
+
 ## Runs
 
 ### 2026-11-20 · agent · claude-opus-5-5 · capture alignment

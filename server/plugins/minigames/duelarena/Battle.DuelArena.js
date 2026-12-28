@@ -344,6 +344,7 @@ function clearCombat(player) {
   const { TimerKey } = Common.core;
   const combat = player.getCombat();
   combat.reset();
+  combat.setUnderAttack(null); // The fight is over: they can enter the next one at once.
   combat.getHitQueue().clear();
   player.setPoisonDamage(0);
   player.setVenomed(false);

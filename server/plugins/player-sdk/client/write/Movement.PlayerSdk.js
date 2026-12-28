@@ -37,9 +37,11 @@ class SdkWriteMovement {
     return this.send(Messages.interactionStop());
   }
 
-  /** Perform an emote by its index in the emote tab. */
+  /** Perform an emote by its index in the emote tab (data.cache.emotes() lists them by name and sprite). */
   sendEmote(index, loop = false) {
-    return this.send(Messages.emote(index, loop));
+    const emote = this.data.cache.emotes().find((entry) => entry.index === index);
+    if (!emote) throw new Error("An emote is its place in the emote tab (data.cache.emotes())");
+    return this.send(Messages.emote(index, loop, emote.loopFirst));
   }
 }
 

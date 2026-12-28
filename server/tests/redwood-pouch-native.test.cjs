@@ -40,6 +40,7 @@ test("a worn Redwood lantern prevents pouch decay outside Guardians of the Rift"
   const Game = require("../plugins/minigames/guardiansoftherift/Game.GuardiansOfTheRift");
   const Pouches = require("../plugins/skills/runecrafting/Pouches.Runecrafting");
   const obj = (name) => { const id = core.CacheDefinitions.getObjId(name); assert.ok(Number.isInteger(id), name); return id; };
+  t.mock.method(core.Misc, "getRandom", () => 1); // an intact pouch's wear is 0 to 3 an essence: 1 here
   const giant = obj("rcu_pouch_giant"), degraded = obj("rcu_pouch_giant_degrade"), essence = obj("blankrune_high");
   const redwood = obj("abyssal_lantern_redwood"), unlit = obj("abyssal_lantern"), cape = obj("skillcape_runecrafting");
   assert.equal(redwood, 26848, "active cache resolves the non-placeholder Redwood lantern");
@@ -56,8 +57,8 @@ test("a worn Redwood lantern prevents pouch decay outside Guardians of the Rift"
     }
     assert.equal(Game.isPlaying(p), false, "the actor is outside the Rift match");
     p.getInventory().add(new Item(giant, 1), true);
-    // 119 of the existing TSPS threshold is seeded as prior use; no journey claim.
-    p.setAttribute(Pouches.POUCHES_ATTRIBUTE, { giant: { amount: 0, type: 0, decay: 119 } });
+    // One short of the giant pouch's first step (200) is seeded as prior use; no journey claim.
+    p.setAttribute(Pouches.POUCHES_ATTRIBUTE, { giant: { amount: 0, type: 0, decay: 199 } });
     return p;
   }
   function equip(p, id, slot) {
@@ -86,7 +87,7 @@ test("a worn Redwood lantern prevents pouch decay outside Guardians of the Rift"
   assert.ok((ordinary.getEquipment().getItems()[Equipment.CAPE_SLOT]?.getId() ?? -1) <= 0);
   oneFill(ordinary);
   assert.equal(ordinary.getInventory().getAmount(degraded), 1, "without protection the boundary decays");
-  assert.equal(pouchState(ordinary).amount, 1); assertSynced(ordinary, 1, 2, 120);
+  assert.equal(pouchState(ordinary).amount, 1); assertSynced(ordinary, 1, 2, 200);
   const protectedPlayer = actor("pouchred"); equip(protectedPlayer, redwood, Equipment.SHIELD_SLOT);
   assert.ok((protectedPlayer.getEquipment().getItems()[Equipment.CAPE_SLOT]?.getId() ?? -1) <= 0);
   assert.equal(protectedPlayer.getSkillManager().getMaxLevel(Skill.FIREMAKING), 90);
@@ -96,22 +97,22 @@ test("a worn Redwood lantern prevents pouch decay outside Guardians of the Rift"
   oneFill(protectedPlayer);
   assert.equal(protectedPlayer.getInventory().getAmount(giant), 1, "the worn Redwood lantern prevents degradation");
   assert.equal(protectedPlayer.getInventory().getAmount(degraded), 0);
-  assert.deepEqual(pouchState(protectedPlayer), { amount: 1, type: 2, decay: 119 }); assertSynced(protectedPlayer, 1, 2, 119);
+  assert.deepEqual(pouchState(protectedPlayer), { amount: 1, type: 2, decay: 199 }); assertSynced(protectedPlayer, 1, 2, 199);
   assert.equal(protectedPlayer.getEquipment().getItems()[Equipment.SHIELD_SLOT].getId(), redwood);
   assert.deepEqual(Skill.values().map((skill) => protectedPlayer.getSkillManager().getExperience(skill)), xpBefore);
   action(protectedPlayer, giant, "Empty");
   assert.equal(protectedPlayer.getInventory().getAmount(essence), 1);
-  assert.deepEqual(pouchState(protectedPlayer), { amount: 0, type: 0, decay: 119 }); assertSynced(protectedPlayer, 0, 0, 119);
+  assert.deepEqual(pouchState(protectedPlayer), { amount: 0, type: 0, decay: 199 }); assertSynced(protectedPlayer, 0, 0, 199);
   assert.equal(EquipPacketListener.unequip(protectedPlayer, Equipment.SHIELD_SLOT), true);
   assert.equal(protectedPlayer.getInventory().getAmount(redwood), 1);
   action(protectedPlayer, giant, "Fill");
   assert.equal(protectedPlayer.getInventory().getAmount(degraded), 1, "decay resumes after the lantern is removed");
-  assert.equal(pouchState(protectedPlayer).amount, 1); assertSynced(protectedPlayer, 1, 2, 120);
+  assert.equal(pouchState(protectedPlayer).amount, 1); assertSynced(protectedPlayer, 1, 2, 200);
   const carried = actor("pouchcarry"); carried.getInventory().add(new Item(redwood, 1), true); oneFill(carried);
   assert.equal(carried.getInventory().getAmount(degraded), 1, "carried lantern does not provide the worn effect");
   const unlitPlayer = actor("pouchunlit"); equip(unlitPlayer, unlit, Equipment.SHIELD_SLOT); oneFill(unlitPlayer);
   assert.equal(unlitPlayer.getInventory().getAmount(degraded), 1, "unlit lantern does not provide the Redwood effect");
   const caped = actor("pouchcape"); equip(caped, cape, Equipment.CAPE_SLOT); oneFill(caped);
   assert.equal(caped.getInventory().getAmount(giant), 1, "the existing real cape perk remains effective");
-  assert.equal(pouchState(caped).decay, 119);
+  assert.equal(pouchState(caped).decay, 199);
 });

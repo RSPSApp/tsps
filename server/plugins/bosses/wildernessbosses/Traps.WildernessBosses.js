@@ -4,8 +4,9 @@
  * 12 from the bear's middle. Each shows fx_callisto_trap with sound 6908 and becomes the trap
  * loc (47146) a tick later; it lasts 30 ticks. A player who steps on one: "The bear trap
  * immobilizes you." (red), it springs (trap_bear01_activate, sound 6891), they are held for 3
- * ticks and take up to 15 the tick after, as the trap goes. When the bear dies every trap springs
- * (sound 6920) and is gone a tick later.
+ * ticks and take 10 to 14 the tick after, as the trap goes; half through Protect from Melee. One
+ * the bear's orb threw onto it takes that together with the orb's own damage. When the bear dies
+ * every trap springs (sound 6920) and is gone a tick later.
  */
 const Common = require("./Common.WildernessBosses");
 
@@ -18,12 +19,13 @@ const WAVE_EVERY_TICKS = 6;
 const LIFETIME_TICKS = 30;
 const RADIUS = 12;
 const HOLD_TICKS = 3;
-const MAX_DAMAGE = 15;
+const DAMAGE = Object.freeze({ min: 10, max: 14 });
 const MESSAGE = "<col=ef1020>The bear trap immobilizes you.</col>";
 const SCENERY_SHAPE = 10;
 
 let api = null;
 let core = null;
+let PrayerHandler = null;
 let playersIn = () => [];
 /** lair key -> { npc, active, traps: Map("x,y" -> { location, object }) } */
 const lairs = new Map();
@@ -121,12 +123,12 @@ function playerTick(player, lair) {
     .sendAreaSound(SOUND.spring, location.getX(), location.getY(), location.getZ(), 1, 0, 3));
   player.getMovementQueue().reset();
   player.getTimers().registers(core.TimerKey.FREEZE, HOLD_TICKS);
-  Common.later(1, () => {
-    remove(lair.key, trap);
-    if (player.isRegistered() && player.getHitpoints() > 0) {
-      const damage = Math.floor(Math.random() * (MAX_DAMAGE + 1));
-      player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, damage > 0 ? core.HitMask.RED : core.HitMask.BLUE)]);
-    }
+  Common.later(1, () => remove(lair.key, trap));
+  Common.later(trap.damageAfterTicks ?? 1, () => {
+    if (!Common.alive(player)) return;
+    const rolled = Common.randomBetween(DAMAGE.min, DAMAGE.max);
+    const damage = PrayerHandler.isActivated(player, PrayerHandler.PROTECT_FROM_MELEE) ? Math.floor(rolled / 2) : rolled;
+    player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED).markAttack()]);
   }, player);
 }
 
@@ -152,6 +154,7 @@ function clear(key, spring) {
 function attach(pluginApi, hooks) {
   api = pluginApi;
   core = pluginApi.core;
+  PrayerHandler = pluginApi.getPrayerHandler();
   playersIn = hooks.playersIn;
 }
 

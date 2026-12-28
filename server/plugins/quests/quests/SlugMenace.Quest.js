@@ -24,6 +24,9 @@
  *
  * Saves from the older plugin (its own stage numbers) are converted once at login (STAGE_FORMAT).
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function registerSlugMenaceQuest(api) {
   const {
     Animation,
@@ -144,7 +147,6 @@ module.exports = function registerSlugMenaceQuest(api) {
   const CAVE_ENTRY_TILE = { x: 2324, y: 5104, z: 0 }; // ticks 1728, 1750
   /** Back through the passage: the tile west of the wall, not the wall's own (issue #4211 point 4; tick 1741). */
   const WALL_RETURN_TILE = { x: 2700, y: 9689, z: 0 };
-  const DEAD_SLUG_TILE = { x: 2352, y: 5096, z: 0 }; // tick 1823
   const MAYOR_SCAN_RANGE = 8;
 
   const DOOR_ZONE = { minX: 2343, maxX: 2358, minY: 5094, maxY: 5100, levels: [0] };
@@ -354,7 +356,6 @@ module.exports = function registerSlugMenaceQuest(api) {
   const EMPOWER_RUNECRAFT_XP = 2;
 
   let quest;
-  let groundItems;
   const pendingShape = new WeakMap();
   const promptedDoorScan = new Set();
   const savantAfterJorral = new Set();
@@ -451,12 +452,17 @@ module.exports = function registerSlugMenaceQuest(api) {
     player.getPacketSender().sendVarbit(VARBIT_SCAN_MAYOR, value);
   }
 
+  /**
+   * From the report on all three have been spoken to, also where the quest was completed without its steps (a league, a
+   * command): the first one's varbit puts Jeb and his boat on the Fishing Platform in Holgart's place.
+   */
   function sendTrackVarps(player) {
     const sender = player.getPacketSender();
-    sender.sendVarbit(VARBIT_TRACK_1, trackSet(player, TRACK_HOLGART) ? 1 : 0);
-    sender.sendVarbit(VARBIT_TRACK_2, trackSet(player, TRACK_HOBB) ? 1 : 0);
-    sender.sendVarbit(VARBIT_TRACK_3, trackSet(player, TRACK_MALEDICT) ? 1 : 0);
-    sender.sendVarbit(VARBIT_ALLTRACK, tracks(player) & ALL_TRACKS);
+    const spoken = stage(player) >= STAGE_REPORTED ? ALL_TRACKS : tracks(player) & ALL_TRACKS;
+    sender.sendVarbit(VARBIT_TRACK_1, spoken & TRACK_HOLGART ? 1 : 0);
+    sender.sendVarbit(VARBIT_TRACK_2, spoken & TRACK_HOBB ? 1 : 0);
+    sender.sendVarbit(VARBIT_TRACK_3, spoken & TRACK_MALEDICT ? 1 : 0);
+    sender.sendVarbit(VARBIT_ALLTRACK, spoken);
   }
 
   function sendRuneVarps(player) {
@@ -670,10 +676,8 @@ module.exports = function registerSlugMenaceQuest(api) {
     if (stepId === COND_SPACE_ORB && SIR_TIFFY_NPC_IDS.has(npcId) && !hasAnyCommorb(player)) grantReplacementCommorb(player);
   }
 
-  function travel(player, route) {
-    const request = { player, route, handled: false };
-    api.emitCustomEvent("ferries:travel", request);
-    return request.handled;
+  function travel({ player, npc, startedOn }, route) {
+    api.emitCustomEvent("ferries:travel", { player, route, npc, startedOn, handled: undefined });
   }
 
   function handleDialogueAction(event) {
@@ -688,7 +692,7 @@ module.exports = function registerSlugMenaceQuest(api) {
       // The rowing trip (fade, seaslug_boat_travel, the arrival box) replaces the transcript's box.
       event.handled = true;
       event.end = true;
-      travel(player, stepId === MSG_TRAVEL_PLATFORM ? ROUTE_PLATFORM : ROUTE_WITCHAVEN);
+      travel(event, stepId === MSG_TRAVEL_PLATFORM ? ROUTE_PLATFORM : ROUTE_WITCHAVEN);
       return;
     }
     if (stepId === ACTION_RECEIVE_TRANSCRIPTION) {
@@ -1103,6 +1107,7 @@ module.exports = function registerSlugMenaceQuest(api) {
     player.performAnimation(new Animation(ANIM_SIDESTEP));
     player.getPacketSender().sendSound(SOUND_SQUEEZE, 1, 0);
     later(player, ticks, () => {
+      if (died(player)) return;
       player.performAnimation(new Animation(-1));
       player.moveTo(new Location(tile.x, tile.y, tile.z));
     });
@@ -1301,7 +1306,7 @@ module.exports = function registerSlugMenaceQuest(api) {
   function talkToJeb(event) {
     const { player, npcId } = event;
     if (!quest.isStarted(player)) return false;
-    startTranscript(api, player, npcId, PAGE, jebVariant(player));
+    startTranscript(api, player, npcId, PAGE, jebVariant(player), null, event.npc ?? null);
     return undefined;
   }
 
@@ -1316,17 +1321,6 @@ module.exports = function registerSlugMenaceQuest(api) {
   // ==========================================================================
   // The dead sea slug and the fight
   // ==========================================================================
-
-  function syncDeadSlug(player) {
-    const current = stage(player);
-    if (current < STAGE_REPORTED || current > STAGE_GLUE || quest.isComplete(player)) return;
-    if (current === STAGE_GLUE && hasFlag(player, FLAG.FIXED_PAGE)) return;
-    if (held(player, DEAD_SEA_SLUG_ITEM_ID) || held(player, SEA_SLUG_GLUE_ITEM_ID)) return;
-    const position = new Location(DEAD_SLUG_TILE.x, DEAD_SLUG_TILE.y, DEAD_SLUG_TILE.z);
-    if (!groundItems.getGroundItem(player.getUsername(), DEAD_SEA_SLUG_ITEM_ID, position, player.getPrivateArea())) {
-      groundItems.registerLocation(player, new Item(DEAD_SEA_SLUG_ITEM_ID, 1), position);
-    }
-  }
 
   /** The pickup: slug2_haveslug, and Savant calls about it once the chatbox is free (ticks 1824-1844). */
   function handleGroundItemPickup({ player, groundItemId }) {
@@ -1386,11 +1380,6 @@ module.exports = function registerSlugMenaceQuest(api) {
   // Lifecycle / journal / rewards
   // ==========================================================================
 
-  function handleStageChanged({ player, key }) {
-    if (key !== "the_slug_menace" || !player) return;
-    syncDeadSlug(player);
-  }
-
   function handleLogin({ player }) {
     if (!player) return;
     convertOldSave(player);
@@ -1399,7 +1388,6 @@ module.exports = function registerSlugMenaceQuest(api) {
     // gets it again.
     if (stage(player) === STAGE_TRANSLATED) armSavantAfterJorral(player);
     sendSlugVarps(player);
-    syncDeadSlug(player);
   }
 
   function handleLogout(event) {
@@ -1487,8 +1475,6 @@ module.exports = function registerSlugMenaceQuest(api) {
   api.persistAttribute(OLD_DOOR_REVEALED_ATTRIBUTE, 0);
   api.persistAttribute(OLD_MALEDICT_ASKED_ATTRIBUTE, 0);
 
-  groundItems = api.getItemOnGroundManager();
-
   quest = registerQuest(api, {
     key: "the_slug_menace",
     name: "The Slug Menace",
@@ -1512,7 +1498,9 @@ module.exports = function registerSlugMenaceQuest(api) {
 
   /** The hand-in clears varp 875 with the completion (tick 4991). */
   function handleCompleted({ player, key }) {
-    if (key === "the_slug_menace" && player) player.getPacketSender().sendConfig(PUZZLE_COMPLETE_VARP, 0);
+    if (key !== "the_slug_menace" || !player) return;
+    player.getPacketSender().sendConfig(PUZZLE_COMPLETE_VARP, 0);
+    sendTrackVarps(player);
   }
 
   api.onNpcDialogueVariant(selectVariant);
@@ -1521,7 +1509,6 @@ module.exports = function registerSlugMenaceQuest(api) {
   api.onCustomEvent("npc-dialogue:condition", handleChosenCondition);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
-  api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("quest:completed", handleCompleted);
   api.onCustomEvent("combat:damage-apply", handleDamageApply);
   api.onNpcInteraction("Holgart", { "Talk-to": talkToHolgart, Travel: travelWithHolgart });

@@ -1,0 +1,5 @@
+{
+  "item": "Quests/The Restless Ghost",
+  "note": "2026-12-26, branch fix/reclaims-check-graves: Father Urhney no longer replaces an Amulet of ghostspeak that waits in a grave, at Death's Office or with an item retrieval service, and says it is stored somewhere (Wiki transcript). A dropped one is still replaced. Ketla and her workbench (Desert Treasure II) check the same places before giving another blackstone fragment.",
+  "implementedIn": ["server/tests/quest-items-once.test.cjs"]
+}

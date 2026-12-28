@@ -1,4 +1,5 @@
-const { FriendsChatManager, FriendsChatRank, CHAT_FILTERS_ATTRIBUTE, FRIENDS_PANEL_ATTRIBUTE } = require("./FriendsChatManager");
+const { FriendsChatManager, FriendsChatRank, CHAT_FILTERS_ATTRIBUTE, CHAT_BUTTONS, FRIENDS_PANEL_ATTRIBUTE } = require("./FriendsChatManager");
+const SideTabOptions = require("./SideTabOptions");
 
 let pluginApi = null;
 
@@ -63,6 +64,27 @@ function showChangedDisplayName({ player }) {
 
 const FRIENDS_LIST_GROUP = 429; // friends
 
+/** A click on the Game, Channel or Clan button: saves the filter it sets (see FriendsChatManager.handleChatFilterClick). */
+function chatFilterButton({ player, buttonId, opId, action }) {
+  return FriendsChatManager.handleChatFilterClick(player, buttonId, opId ?? action);
+}
+
+/** The saved chat filters, once the game frame is up (see FriendsChatManager.restoreChatFilters). */
+function restoreChatFilters({ player }) {
+  FriendsChatManager.restoreChatFilters(player);
+}
+
+const FRIENDS_SIDE_TAB = 9;
+const OTHER_LIST_OPTION = 2;
+
+/** The tab stone's "Ignore List", or "Friends List" while that is shown (rsprox 241/911413 tick 152). */
+function stoneOption({ player, opId }) {
+  if (opId !== OTHER_LIST_OPTION) return false;
+  SideTabOptions.bringForward(player, FRIENDS_SIDE_TAB);
+  FriendsChatManager.showPanel(player, player.getAttribute(FRIENDS_PANEL_ATTRIBUTE) !== 1);
+  return true;
+}
+
 function restoreFriendsPanel({ player }) {
   FriendsChatManager.restorePanel(player);
 }
@@ -86,6 +108,9 @@ module.exports = {
     api.onCustomEvent("display-names:changed", showChangedDisplayName);
     api.persistAttribute(CHAT_FILTERS_ATTRIBUTE);
     api.persistAttribute(FRIENDS_PANEL_ATTRIBUTE, 0);
+    api.onInterfaceActionButton(CHAT_BUTTONS, chatFilterButton);
+    api.onInterfaceActionButton(SideTabOptions.stones(FRIENDS_SIDE_TAB), stoneOption);
+    api.onCustomEvent("player:bootstrap-complete", restoreChatFilters);
     api.onCustomEvent("player:bootstrap-complete", restoreFriendsPanel);
     api.onCustomEvent("gameframe:ready", restoreFriendsPanel);
     api.onCustomEvent("gameframe:tab-mounted", restoreFriendsPanelOnMount);

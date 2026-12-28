@@ -21,6 +21,7 @@ const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectAc
 const { CombatSpells } = require("../dist/game/content/combat/magic/CombatSpells");
 const { EquipPacketListener } = require("../dist/net/packet/impl/EquipPacketListener");
 const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
+const { ArceuusThralls } = require("../dist/game/content/combat/magic/ArceuusThralls");
 
 const RUN = Math.random().toString(36).slice(2, 6);
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "moons-tasks-"));
@@ -33,6 +34,8 @@ before(async () => {
   core = PM.getCoreApi();
   Items = core.ItemIdentifiers;
   core.RegionManager.init();
+  // The visible Moons' stats and immunities, which the startup gives the Moons that fight.
+  new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
   Common = require("../plugins/bosses/moonsofperil/Common.MoonsOfPeril");
   Cycle = require("../plugins/bosses/moonsofperil/Cycle.MoonsOfPeril");
   Progress = require("../plugins/achievements/combatachievements/Progress.CombatAchievements");
@@ -667,4 +670,151 @@ test("Fat of the Land: thirty Moons in one stay, through a logout but not past t
   client.player.moveTo(new core.Location(3222, 3218, 0));
   tick(client, 2);
   assert.equal(failures(client, "Fat of the Land").length, 0, "leaving after thirty is no failure");
+});
+
+// ------------------------------------------------------------------ damage that is no attack
+
+/** A player who attacks nothing of their own accord. */
+function bystander(t) {
+  const client = login(t);
+  client.player.setAutoRetaliate(false);
+  return client;
+}
+const wear = ({ player }, slot, item) => { player.getEquipment().setItem(core.Equipment[slot], item); core.BonusManager.update(player); };
+const suffering = (charges) => { const ring = new core.Item(Items.RING_OF_SUFFERING_R_, 1); ring.setMetaValue("ring-of-suffering:charges", charges); return ring; };
+/** What a ring of recoil or of suffering gives back of a hit. */
+const recoilOf = (damage) => Math.floor(damage / 10) + 1;
+
+/** What comes off the player's own Moon from here on, hit by hit (not what it does to itself). */
+function watchMoon(t, client, moon) {
+  const fight = fightOf(client, moon);
+  const lost = [];
+  const { damage } = fight;
+  t.mock.method(fight, "damage", function (amount) { lost.push(amount); damage.call(this, amount); });
+  return lost;
+}
+
+/** The hits that hurt of the Moon's next attack that does, taken on its glyph; every recoil has landed when this returns. */
+function struckBy(client, moon, { by = [client], each = () => {} } = {}) {
+  const { arena } = fightOf(client, moon);
+  const hits = [];
+  let quiet = 0, on = true;
+  PM.createApi("moons-tasks-struck").onCombatHitResolved(({ attacker, target, hit }) => {
+    if (on && attacker === arena.npc && target === client.player && hit.getTotalDamage() > 0) { hits.push(hit.getTotalDamage()); quiet = 0; }
+  });
+  for (let i = 0; i < 120 && (hits.length === 0 || quiet < 3); i++) {
+    if (hits.length === 0 && i % 12 === 0) {
+      phase(moon, FIRST_GLYPH[moon]);
+      for (const each of by) stand(each, moon, FIRST_GLYPH[moon]);
+    }
+    for (const { player } of by) player.setHitpoints(99);
+    quiet++;
+    each();
+    World.process();
+  }
+  on = false;
+  assert.ok(hits.length > 0, "the Moon's attack hurt");
+  return hits;
+}
+
+test("recoil and Vengeance come off the player's own Moon, once each", (t) => {
+  for (const [name, arm, back] of [
+    ["ring of recoil", (client) => wear(client, "RING_SLOT", new core.Item(Items.RING_OF_RECOIL, 1)), (hits) => hits.map(recoilOf)],
+    ["ring of suffering (r)", (client) => wear(client, "RING_SLOT", suffering(1000)), (hits) => hits.map(recoilOf)],
+    ["Vengeance", ({ player }) => player.setHasVengeance(true), ([first]) => [Math.max(1, Math.floor(first * 0.75))]],
+    ["neither", () => {}, () => []],
+  ]) {
+    const client = bystander(t);
+    enter(client, "eclipse");
+    arm(client);
+    const lost = watchMoon(t, client, "eclipse");
+    const hits = struckBy(client, "eclipse");
+    assert.deepEqual(lost, back(hits), `${name}: hits of ${hits}`);
+    World.getPlayers().remove(client.player);
+  }
+});
+
+test("a thrall's hits come off the player's own Moon", (t) => {
+  const client = bystander(t);
+  wield(client, Items.DRAGON_SCIMITAR);
+  const fight = enter(client, "eclipse");
+  phase("eclipse", 1);
+  stand(client, "eclipse", 1);
+  tick(client);
+  const { player } = client;
+  const applied = [];
+  PM.createApi("moons-tasks-thrall").onCustomEvent("combat:locked-damage", ({ target, hit }) => {
+    if (target === fight.arena.npc && hit.getOrigin() === "thrall") applied.push(hit.getDamage());
+  });
+  t.mock.method(core.Misc ?? require("../dist/util/Misc").Misc, "getRandom", (range) => range);
+  ArceuusThralls.summon(player, 10878, 6, 3, 8);
+  const lost = watchMoon(t, client, "eclipse");
+  let swings = 0;
+  for (let i = 0; i < 40 && applied.length < 2; i++) {
+    if (i % 12 === 0) phase("eclipse", 1);
+    if (i % 6 === 0) { hitOnce(client, "eclipse"); swings++; }
+    tick(client);
+  }
+  assert.ok(applied.length >= 2, "the thrall hit");
+  assert.deepEqual(applied.slice(0, 2), [3, 3]);
+  assert.equal(lost.length, swings + applied.length, "the player's hits and the thrall's, once each");
+});
+
+test("an attack comes off the player's own Moon once", (t) => {
+  const client = bystander(t);
+  wield(client, Items.DRAGON_SCIMITAR);
+  const fight = enter(client, "eclipse");
+  phase("eclipse", 1);
+  stand(client, "eclipse", 1);
+  tick(client);
+  const dealt = [];
+  PM.createApi("moons-tasks-once").onCombatHitResolved(({ attacker, hit }) => { if (attacker === client.player) dealt.push(hit.getTotalDamage()); });
+  while (dealt.reduce((sum, damage) => sum + damage, 0) === 0) { phase("eclipse", 1); hitOnce(client, "eclipse"); }
+  assert.equal(fight.hp, 500 - dealt.reduce((sum, damage) => sum + damage, 0));
+});
+
+test("each player's recoil comes off their own Moon alone, and nothing off one that a special has taken away", (t) => {
+  const ringed = bystander(t);
+  const other = bystander(t);
+  wear(ringed, "RING_SLOT", suffering(1000));
+  enter(other, "eclipse");
+  enter(ringed, "eclipse");
+  const [lost, others] = [ringed, other].map((client) => watchMoon(t, client, "eclipse"));
+  const hits = struckBy(ringed, "eclipse", { by: [ringed, other] });
+  assert.deepEqual([lost, others], [hits.map(recoilOf), []]);
+
+  const fight = fightOf(ringed, "eclipse");
+  t.mock.method(fight, "canHit", () => false);
+  const { HitDamage, HitMask } = core;
+  const hit = new HitDamage(9, HitMask.RED).markReflected().setOrigin("recoil").setSource(ringed.player);
+  fight.arena.npc.getCombat().getHitQueue().addPendingDamage([hit]);
+  tick(ringed);
+  assert.equal(lost.length, hits.length);
+  assert.equal(hit.getDamage(), 0, "and it shows a 0");
+});
+
+test("a Moon can't be poisoned or envenomed (Wiki infobox)", (t) => {
+  const client = bystander(t);
+  for (const moon of Common.MOONS) {
+    const { npc } = enter(client, moon).arena;
+    for (const venom of [false, true]) assert.equal(core.CombatFactory.poisonEntity(npc, 30, venom ? 2 : 1), false, `${moon}, ${venom ? "venom" : "poison"}`);
+    assert.equal(npc.isPoisoned(), false);
+  }
+});
+
+test("a run on recoil alone earns Back to Our Roots, and The Clone Zone at the Eclipse Moon", (t) => {
+  const client = bystander(t);
+  wield(client, Items.ABYSSAL_WHIP);
+  wear(client, "RING_SLOT", suffering(10000));
+  for (const moon of ["blood", "blue", "eclipse"]) {
+    const fight = enter(client, moon);
+    // Kept at its last hitpoint: the Blood Moon heals off what it deals.
+    struckBy(client, moon, { each: () => { if (!fight.killed) fight.setHp(1); } });
+    assert.equal(fight.killed, true, `the ${moon} moon is subdued`);
+    land(client);
+  }
+  for (const task of ["Back to Our Roots", "The Clone Zone"]) {
+    assert.equal(done(client, task), true, task);
+    assert.equal(failures(client, task).length, 0, task);
+  }
 });

@@ -35,7 +35,7 @@ let cycle = 70000;
 const told = new Map();
 /** player -> [cycle, x, y, private area] of each Hydra bone that fell for them. */
 const bones = new Map();
-/** [cycle, player, x, y] of each brimstone key put down. */
+/** [cycle, player, x, y] of each brimstone key put down with a kill's loot. */
 const keys = [];
 
 before(async () => {
@@ -48,14 +48,12 @@ before(async () => {
   core.RegionManager.loadMapFiles(1364, 10265);
   PM.emitServerStartup({});
   const api = PM.createApi("HydraAndBarrowsLinesTest");
-  api.onCustomEvent("npc-drops:place", ({ player, drops, location }) => {
-    if (drops.some((drop) => drop.itemId === KEY)) keys.push([cycle, player, location.getX(), location.getY()]);
-  });
   api.onCustomEvent("npc-drops:placed", ({ player, items }) => {
     told.get(player)?.push([cycle, "loot"]);
     for (const item of items) {
-      if (item.getItem().getId() !== HYDRA_BONES) continue;
       const at = item.getPosition();
+      if (item.getItem().getId() === KEY) keys.push([cycle, player, at.getX(), at.getY()]);
+      if (item.getItem().getId() !== HYDRA_BONES) continue;
       bones.get(player)?.push([cycle, at.getX(), at.getY(), item.getPrivateArea()]);
     }
   });

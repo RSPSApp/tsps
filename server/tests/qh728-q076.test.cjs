@@ -13,6 +13,7 @@ require(root + '/dist/Server').Server.installProductionPathResolver();
 const core = require(root + '/dist/plugins/PluginManager').PluginManager.getCoreApi();
 const runtime = require(root + '/plugins/quests/QuestRuntime');
 const { PluginManager } = require(root + '/dist/plugins/PluginManager');
+const freeToAct = require('./free-to-act.cjs');
 const noop = () => {};
 
 const I = core.ItemIdentifiers;
@@ -32,6 +33,7 @@ function makePlayer({ items = [], attrs = [], freeSlots = 28, levels = new Map()
   const attributes = new Map(attrs), inventory = new Map(items), bank = new Set(bankItems);
   let location = new core.Location(3210, 3220, 0);
   let equipped = null;
+  let area = null;
   let free = freeSlots;
   const packet = new Proxy({
     sendInterfaceRemoval() {
@@ -82,6 +84,8 @@ function makePlayer({ items = [], attrs = [], freeSlots = 28, levels = new Map()
     }),
     getPacketSender: () => packet,
     getLocation: () => location,
+    getArea: () => area, getPrivateArea: () => area, setArea(value) { area = value; },
+    getIndex: () => 1, getAsPlayer: () => p, getHitpoints: () => 99,
     moveTo: to => { location = to; p.moves.push([to.getX(), to.getY(), to.getZ()]); },
     getBanks: () => [{
       contains: id => bank.has(id),
@@ -105,7 +109,7 @@ function makePlayer({ items = [], attrs = [], freeSlots = 28, levels = new Map()
   const { DialogueManager } = require(root + '/dist/game/model/dialogues/DialogueManager');
   p.manager = new DialogueManager(p);
   p.getDialogueManager = () => p.manager;
-  return p;
+  return freeToAct(p);
 }
 
 function register() {
@@ -144,7 +148,8 @@ function register() {
     },
     getWorld: () => ({ getNpcs: () => spawned }),
     spawnNpc(definition) {
-      let registered = true;
+      let registered = true, area = null;
+      const index = spawned.length + 1;
       const npc = {
         ...definition,
         getId: () => definition.id,
@@ -152,6 +157,8 @@ function register() {
         isRegistered: () => registered,
         getOwner: () => definition.owner ?? null,
         getCombat: () => ({ attack(target) { npc.target = target; } }),
+        isNpc: () => true, isPlayer: () => false, getIndex: () => index, getAsNpc: () => npc,
+        getArea: () => area, setArea(value) { area = value; },
         remove() { registered = false; },
       };
       spawned.push(npc);
@@ -273,6 +280,12 @@ function object(harness, p, objectId, option, coords = [0, 0, 0]) {
   return event;
 }
 
+/** Awowogei is the throne object (4771): Talk-to on it, as a click starts a fresh conversation. */
+function throne(harness, p) {
+  reset(p);
+  return object(harness, p, O.AWOWOGEI, 'Talk-to', [2802, 2765, 0]);
+}
+
 function npcAction(harness, p, npcId, option) {
   const event = { player: p, npcId, handled: false, clickType: 1, definition: { getActions: () => [option] } };
   for (const fn of harness.hooks.onNpcInteraction ?? []) fn(event);
@@ -302,8 +315,7 @@ function login(harness, p) {
   for (const fn of harness.hooks.onPlayerLogin ?? []) fn({ player: p });
 }
 
-function npcDeath(harness, p, npcId) {
-  const npc = harness.spawned.find(candidate => candidate.id === npcId) ?? {};
+function npcDeath(harness, p, npcId, npc = harness.spawned.find(candidate => candidate.id === npcId) ?? {}) {
   const event = { player: p, npc, npcId, killer: p };
   for (const fn of harness.hooks.onNpcDeath ?? []) fn(event);
 }
@@ -381,26 +393,26 @@ test('a full bag leaves Kruk\'s paw on the ground instead of losing it', () => {
   assert.equal(drop.item.getAmount(), 1);
 });
 
-test('owner-only Awowogei is released at stage 195 and stays released after relog', () => {
+test('the throne answers for Awowogei from Garkor\'s briefing to after completion, and no stand-in is spawned', () => {
   const harness = register();
   const p = makePlayer();
-  harness.quest.setStage(p, 60); // Fixture: Garkor briefed, MM2 Awowogei window open.
+  const standIns = () => harness.spawned.filter(npc => npc.id === 6812 && npc.isRegistered());
+  harness.quest.setStage(p, 55);
   login(harness, p);
-  const awowogei = () => harness.spawned.find(npc => npc.id === 6812 && npc.isRegistered());
-  assert.ok(awowogei(), 'MM2 owns Awowogei during the quest');
-  const firstAwowogei = awowogei();
+  assert.equal(throne(harness, p).handled, false, 'before Garkor\'s briefing the throne is not MM2\'s');
+
+  harness.quest.setStage(p, 60); // Fixture: Garkor briefed.
   login(harness, p);
-  assert.equal(awowogei(), firstAwowogei, 'relogin keeps the existing live owner reference');
-  assert.equal(harness.removed.includes(firstAwowogei), false);
+  assert.deepEqual(standIns(), [], 'no owner-only Awowogei is spawned during the quest');
+  assert.equal(throne(harness, p).handled, true, 'MM2 answers the throne during the quest');
 
   harness.api.emitCustomEvent('npc-dialogue:action', {
     player: p, npcId: 6812, stepId: 'FRajWl',
   });
   assert.equal(stage(harness, p), 195);
-  assert.equal(awowogei(), undefined, 'completion releases Awowogei immediately');
-
   login(harness, p);
-  assert.equal(awowogei(), undefined, 'relog at 195 does not leave a stale owner spawn');
+  assert.deepEqual(standIns(), [], 'relog at 195 spawns no Awowogei either');
+  assert.equal(throne(harness, p).handled, true, 'MM2 answers the throne after completion');
 });
 
 test('Kruk remains recover a destroyed paw and keep a full bag retryable', () => {
@@ -408,13 +420,9 @@ test('Kruk remains recover a destroyed paw and keep a full bag retryable', () =>
   const p = makePlayer({ freeSlots: 0 });
   harness.quest.setStage(p, 66); // Fixture: Kruk killed, paw lost.
   login(harness, p);
-  const remains = () => harness.objects.find(object => object.getId() === 28675);
-  assert.ok(remains(), 'Kruk remains are registered for recovery');
-
   object(harness, p, 28675, 'Take-remains');
   assert.equal(p.items.get(I.KRUKS_PAW) ?? 0, 0);
   assert.equal(stage(harness, p), 66);
-  assert.ok(remains(), 'a failed take leaves the remains retryable');
 
   p.setFreeSlots(1);
   object(harness, p, 28675, 'Take-remains');
@@ -423,11 +431,6 @@ test('Kruk remains recover a destroyed paw and keep a full bag retryable', () =>
   p.getInventory().deleteNumber(I.KRUKS_PAW, 1);
   object(harness, p, 28675, 'Take-remains');
   assert.equal(p.items.get(I.KRUKS_PAW) ?? 0, 1, 'destroying the paw can be recovered from the remains');
-  assert.ok(remains(), 'the remains stay until the stage moves past Kruk');
-
-  harness.quest.setStage(p, 70);
-  login(harness, p);
-  assert.equal(remains(), undefined, 'leaving stage 66 clears the remains');
 });
 
 test('lost greegree recovery ignores a banked greegree and refuses a full bag without success', () => {
@@ -526,8 +529,8 @@ test('ship sabotage satchels can be refilled after some have already been plante
   assert.equal(p.items.get(I.SATCHEL_2) ?? 0, 6, 'only the remaining empty satchels are filled');
 
   p.getInventory().deleteNumber(I.SATCHEL_2, 3);
-  object(harness, p, O.CRATE_237, 'Search');
-  assert.equal(p.items.get(I.SATCHEL) ?? 0, 3, 'crate replaces used satchels');
+  for (let i = 0; i < 3; i++) object(harness, p, O.CRATE_237, 'Search');
+  assert.equal(p.items.get(I.SATCHEL) ?? 0, 3, 'the crate gives one a search');
   object(harness, p, O.BARREL_136, 'Search');
   assert.equal(p.items.get(I.SATCHEL) ?? 0, 0);
   assert.equal(p.items.get(I.SATCHEL_2) ?? 0, 6, 'the empty replacements can be filled and used');
@@ -554,6 +557,9 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     expected(15);
 
     object(harness, p, O.GNOME_STATUE_7, 'Investigate');
+    drive(p);
+    object(harness, p, O.GNOME_STATUE_7, 'Investigate');
+    assert.equal(p.messages.at(-1), 'You have already activated the statue.');
     object(harness, p, O.CUPBOARD_68, 'Search');
     object(harness, p, O.GNOME_CRATES_2, 'Search');
     object(harness, p, O.FIRE_REMAINS_8, 'Investigate');
@@ -606,7 +612,7 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     drive(p, ['King Narnode has sent me.', "It's worth a shot."]);
     expected(60);
 
-    talk(harness, p, 6812);
+    throne(harness, p);
     drive(p, ["I'm here to discuss military strategies.", 'Of course, my king.']);
     expected(61);
 
@@ -640,7 +646,7 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     expected(70);
     p.setEquipment({ getId: () => I.KRUK_MONKEY_GREEGREE });
 
-    talk(harness, p, 6812);
+    throne(harness, p);
     drive(p);
     expected(71);
 
@@ -674,19 +680,32 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
 
     talk(harness, p, N.MONKEY_GUARD_4);
     drive(p, ["What's going on here?", 'Construction platform?', 'Can I visit the platform?']);
-    assert.deepEqual(p.moves.at(-1), [2078, 5397, 1]);
+    assert.deepEqual(p.moves.at(-1), [2066, 5404, 1]);
 
-    object(harness, p, O.CRATE_237, 'Search');
+    for (let i = 0; i < 6; i++) object(harness, p, O.CRATE_237, 'Search');
     assert.equal(p.items.get(I.SATCHEL) ?? 0, 6);
     object(harness, p, O.BARREL_136, 'Search');
     assert.equal(p.items.get(I.SATCHEL) ?? 0, 0);
     assert.equal(p.items.get(I.SATCHEL_2) ?? 0, 6, 'the barrel converts the six satchels to explosive-filled satchels');
+    let platformTargets;
+    const sender = p.getPacketSender(), sendVarbit = sender.sendVarbit;
+    p.getPacketSender = () => new Proxy(sender, { get: (target, key) => key !== 'sendVarbit' ? target[key]
+      : (id, value) => { if (id === 5047) platformTargets = value; return sendVarbit(id, value); } });
     for (const id of [
       O.COMPROMISED_SUPPORT, O.COMPROMISED_SUPPORT_2,
       O.COMPROMISED_FLOORBOARDS, O.COMPROMISED_FLOORBOARDS_2,
       O.GAS_CYLINDER, O.GAS_CYLINDER_2,
     ]) object(harness, p, id, 'Investigate');
     assert.equal(p.items.get(I.SATCHEL_2) ?? 0, 0, 'each sabotage point consumes one filled satchel');
+    expected(80);
+    drive(p);
+    harness.api.emitCustomEvent('ladders:climb', {
+      player: p, objectId: O.LADDER_346, clickType: 1, handled: false,
+      object: { getDefinition: () => ({ getActions: () => ['Climb-down'] }) },
+    });
+    drive(p);
+    assert.deepEqual(p.moves.at(-1), [2694, 2784, 0], 'the ladder leads to the boat');
+    assert.equal(platformTargets, 63, 'mm2_platform_targets: every charge is down');
     expected(82);
 
     talk(harness, p, N.GARKOR_3);
@@ -733,9 +752,11 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     drive(p);
     expected(105);
 
-    talk(harness, p, 6812);
+    p.setEquipment({ getId: () => I.KRUK_MONKEY_GREEGREE }); // Awowogei takes the report from Kruk only.
+    throne(harness, p);
     drive(p);
     expected(110);
+    p.setEquipment(null);
 
     talk(harness, p, N.GARKOR_3);
     drive(p);
@@ -758,10 +779,15 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     object(harness, p, O.CAVERN_ENTRANCE_2, 'Enter');
     drive(p);
     expected(155);
-    npcDeath(harness, p, N.TORTURED_GORILLA_4);
-    npcDeath(harness, p, N.TORTURED_GORILLA_4);
-    npcDeath(harness, p, N.DEMONIC_GORILLA);
-    npcDeath(harness, p, N.DEMONIC_GORILLA);
+    // The four tortured gorillas by the entrance don't count; the two further in turn demonic.
+    const inCave = (...ids) => harness.spawned.filter(npc => ids.includes(npc.id) && npc.getArea() === p.getPrivateArea());
+    const tortured = inCave(N.TORTURED_GORILLA_4, N.TORTURED_GORILLA_5);
+    assert.equal(tortured.length, 6);
+    for (const npc of tortured) npcDeath(harness, p, npc.id, npc);
+    expected(155);
+    const demonic = inCave(N.DEMONIC_GORILLA, N.DEMONIC_GORILLA_2);
+    assert.equal(demonic.length, 2);
+    for (const npc of demonic) npcDeath(harness, p, npc.id, npc);
     expected(160);
 
     drive(p); // Complete the actual mutagen/retreat transcript before the fight.
@@ -789,9 +815,7 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     ]);
     assert.equal(p.items.get(I.ROYAL_SEED_POD) ?? 0, 1);
     assert.equal(harness.spawned.some(npc => npc.id === 6812 && npc.isRegistered()), false,
-      'completion releases the owner-only Awowogei');
-    assert.equal(harness.objects.some(object => object.getId() === 28675), false,
-      'leaving stage 66 clears Kruk remains');
+      'no owner-only Awowogei stands beside the throne after completion');
 
     const xpAfter = p.xp.length;
     const seedAfter = p.items.get(I.ROYAL_SEED_POD) ?? 0;

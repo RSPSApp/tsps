@@ -13,6 +13,8 @@ const WEAPON_OUTCOMES = {
 };
 const INPUTS = new Map([[686, "sword"], [6721, "scimitar"]]);
 const COINS = 995;
+// Transcript:Tindel Marchant.
+const NO_COINS = "Sorry my friend, but you don't seem to have enough money to cover my fee!";
 const DIALOGUE_PAGE = "Tindel Marchant";
 const BOTH_MENU_INTERFACE_ID = 219;
 const STANDARD_ACTIONS = new Map([["Yaf6pt", 686], ["S0wGie", 6721]]);
@@ -275,6 +277,11 @@ function clearStateOnDialogueStart(event) {
   clearPlayerState(event.player);
 }
 
+function sayLine(api, player, text) {
+  const { DialogueChainBuilder, NpcDialogue } = api.core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, NPC_ID, text)));
+}
+
 function handleItemOnNpc(api, event) {
   const npcId = event.npcId ?? event.target?.getId?.();
   if (npcId !== NPC_ID || !INPUTS.has(event.itemId)) return;
@@ -282,7 +289,12 @@ function handleItemOnNpc(api, event) {
   handledEvents.add(event);
   event.handled = true;
   const result = identify(event.player, event.itemId);
-  if (!result.ok) return;
+  if (!result.ok) {
+    // Only a stack of coins too large to grow leaves no room.
+    if (result.reason === "no-room") event.player.getInventory().full();
+    else sayLine(api, event.player, NO_COINS);
+    return;
+  }
   showOutcome(api, event, INPUTS.get(event.itemId), result.outcome);
   awardDiaryCredit(api, event.player, npcId, result, event.npc ?? event.target);
 }

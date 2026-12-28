@@ -1,0 +1,51 @@
+{
+  "player": {
+    "I am a mighty hero!": 614,
+    "Why can't you get it yourself?": 575,
+    "That sounds like a laugh!": 567,
+    "I'm up for it!": 567,
+    "I've got you the limpwurt roots!": 567,
+    "I seek the Staff of Armadyl.": 588,
+    "Lucien will give me a grand reward for it!": 588,
+    "You're right, it's time for my yearly bath.": 575,
+    "Ok! I'll help!": 567,
+    "Yes!": 567,
+    "Yes! Here it is.": 567,
+    "What's the reward?": 567,
+    "It's a living.": 588
+  },
+  "Lucien": {
+    "I seek a hero to go on an important mission!": 588,
+    "I require the Staff of Armadyl. It is in the deserted Temple of Ikov, near Hemenster, north east of here.": 589,
+    "Take care hero! There is a dangerous monster somewhere in the temple!": 615,
+    "The guardians of the Staff of Armadyl fear me!": 614,
+    "They have set up a magical barrier which even my power cannot overcome!": 611,
+    "It's not as easy as it sounds. The monster can only be killed with a weapon of ice. There are many other dangers.": 612,
+    "I shall give you a pendant. Without it you will not be able to enter the Chamber of Fear.": 589,
+    "Here is my pendant. Now, I cannot stay here much longer. Meet me in my house, across the river south-east from Edgeville. It is next to the so-called Grand Exchange.": 613,
+    "You have defeated me for now! I shall reappear in the North!": 615,
+    "Have you got the Staff of Armadyl yet?": 588,
+    "Muhahahhahahaha!": 614,
+    "I can feel the power of the staff running through me! I will be more powerful and they shall bow down to me!": 615,
+    "I suppose you want your reward? I shall grant you much power!": 568,
+    "I see you are the mercenary type.": 588,
+    "I will reward you well if you bring me the staff.": 567
+  },
+  "Winelda": {
+    "Good! Good! My potion is nearly ready! Bubble, bubble, toil and trouble!": 568,
+    "Now we shows them ours magic! Hold on tight!": 567
+  },
+  "Guardian of Armadyl": {
+    "Thou hast ventured deep into the tunnels, you have reached the temple of our master. It is many ages since a pilgrim has come here.": 590,
+    "We are the guardians of the staff, our fathers were guardians and our fathers' fathers before that. Why dost thou seek it?": 590,
+    "Thou art working for that spawn of evil?! Fool! You must be cleansed to save your soul!": 615,
+    "You have been cleansed!": 567,
+    "Lucien must not get hold of the staff! He would become too powerful!": 615,
+    "Hast thou come across the undead necromancer? It was he that raised an army of the undead against Varrock a generation ago. If you know where he is you can help us defeat him.": 591,
+    "So he is close by?": 567,
+    "He must be gaining in power again. If you can defeat him he will be banished from this plane for a while. You will need this pendant to attack him.": 612
+  },
+  "Fire Warrior of Lesarkus": {
+    "Your puny weapons do nothing against me human! Come back when you can give me a real fight!": 615
+  }
+}

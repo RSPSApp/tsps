@@ -86,7 +86,10 @@ and [Chasm of Tears](https://oldschool.runescape.wiki/w/Chasm_of_Tears).
   approaches for six or seven ticks, the player floats up (2046) and lands with
   the float-down animation (2047) after max(|dx|, |dy|) + 5 ticks (28 from
   y 9527, 30 from y 9529): 3224,9504 from the north ledge, 3224,9530 back from
-  the south. A second click is ignored while a crossing is pending. The chasm
+  the south. The lantern used on a creature more than 8 tiles away is refused ("too far away to
+  see you clearly"); from more than 10 the player walks to within 10 first. Attract walks to
+  within 8 and is not refused ([evidence](quests/tears-of-guthix/README.md#the-crossing-s-reach)).
+  A second click is ignored while a crossing is pending. The chasm
   rocks (6672 on the south shelf, 6673 by the north ledge) move the player to
   the tile beyond the rock (rock x ± 1), not a teleport to Juna's path. The
   static spawns now use the cache's `tog_light_creature_op` (5435), replacing
@@ -133,8 +136,7 @@ was immediately eligible to retry.
 Limits: the recordings pin the animations, message, landings, the six/seven-tick
 approach and the max(|dx|, |dy|) + 5 float; the glide is a straight-line
 ForceMovement, so its path has not been compared frame by frame with the
-recorded per-tile walk. The rock step does not play the 2050 climb animation
-yet. Non-PB drink chat wording and 0-tear exit drink behaviour were not present
+recorded per-tile walk. Non-PB drink chat wording and 0-tear exit drink behaviour were not present
 in either rev 243 capture (both runs set a new personal best), so only new-PB
 runs emit the `"Tears collected: N (new personal best)"` line. Live crosses Juna's
 tail as one two-tile step; here it is two single steps that land on the same tick.

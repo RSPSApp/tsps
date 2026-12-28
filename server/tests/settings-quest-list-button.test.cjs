@@ -83,3 +83,53 @@ test('quest list settings button searches All Settings for "Quest List"', (t) =>
   assert.equal(out.getVarbit(searching), 0);
   assert.equal(out.getVarbit(listening), 0);
 });
+
+const SEARCH_BAR = (134 << 16) | 11;
+
+/** A player whose search varbits, scripts and All Settings mounts are listed in `order`. */
+function watched(t, index) {
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const player = new Player(new PlayerSession(channel));
+  player.setIndex(index);
+  player.setUsername(`questset${index}`);
+  const out = player.getPacketSender();
+  const varbits = ['floater_is_searching', 'floater_search_listen_for_keyboard'].map((name) => core.CacheDefinitions.getVarbitId(name));
+  const settings = core.CacheDefinitions.getInterfaceId('settings');
+  const order = [];
+  const [script, mount, varbit] = [out.sendClientScript.bind(out), out.sendSubInterface.bind(out), out.sendVarbit.bind(out)];
+  t.mock.method(out, 'sendClientScript', (...a) => { order.push(`script:${a[0]}`); return script(...a); });
+  t.mock.method(out, 'sendSubInterface', (...a) => { if (a[1] === settings) order.push('mount'); return mount(...a); });
+  t.mock.method(out, 'sendVarbit', (...a) => { if (varbits.includes(a[0])) order.push(`varbit:${a[0]}=${a[1]}`); return varbit(...a); });
+  const click = (name, slot = -1) => {
+    const buttonId = typeof name === 'number' ? name : core.CacheDefinitions.getComponentId(name);
+    PluginManager.emitInterfaceActionClick({
+      player, buttonId, groupId: buttonId >>> 16, componentId: buttonId & 65535, action: 1, slot, itemId: -1, handled: false,
+    });
+  };
+  return { player, out, order, click, varbits };
+}
+
+test('All Settings opened over itself during a search ends the search, so a row is the setting shown', (t) => {
+  const { player, out, order, click, varbits: [searching, listening] } = watched(t, 732);
+  click('settings_side:settings_open');
+  click(SEARCH_BAR);
+  assert.equal(out.getVarbit(searching), 1, 'the search is on');
+  order.length = 0;
+
+  click('settings_side:settings_open');
+  assert.deepEqual(order, [`varbit:${searching}=0`, `varbit:${listening}=0`, 'script:2158', 'mount']);
+  // The client shows the category again, and its first row is what the click selects.
+  const category = player.getAttribute('settings-view');
+  const struct = [...core.CacheDefinitions.getEnumValues(422)].find(([key]) => key === category)[1];
+  const [, first] = Settings.settingsEnumEntries(Number(core.CacheDefinitions.getStructParams(Number(struct)).get(745)))[1];
+  click('settings:settings_clickzone', 1);
+  assert.equal(player.getAttribute('settings:selected'), Number(core.CacheDefinitions.getStructParams(Number(first)).get(1077)));
+});
+
+test('an ordinary reopen, with no search on, sends nothing for one', (t) => {
+  const { order, click } = watched(t, 733);
+  click('settings_side:settings_open');
+  order.length = 0;
+  click('settings_side:settings_open');
+  assert.deepEqual(order, ['mount']);
+});

@@ -111,6 +111,17 @@ function godItemCount(player, faction) {
   return count;
 }
 
+/**
+ * `Area.npcAggression` for the gods' followers: true attacks whatever the player's level, false never does, null is
+ * any other monster. One item of its god keeps a follower calm, but not a general or bodyguard (Wiki).
+ */
+function followerAggression(player, npc) {
+  const faction = factionForNpc(npc.getId());
+  if (!faction) return null;
+  if (npc.getId() === faction.general || faction.bodyguards.includes(npc.getId())) return true;
+  return godItemCount(player, faction) === 0;
+}
+
 /** The general's kill count: varp, attribute and the captured message. */
 function addGeneralKill(player, faction, npcName) {
   const kills = (Number(player.getAttribute(killsAttribute(faction.key))) || 0) + 1;
@@ -329,6 +340,7 @@ module.exports = {
   keepsEssence,
   isGodItem,
   godItemCount,
+  followerAggression,
   addGeneralKill,
   syncKills,
   later,

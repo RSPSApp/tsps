@@ -39,6 +39,7 @@ const Tasks = require("./Tasks.Slayer");
 const Choice = require("./Choice.Slayer");
 const Offer = require("./Offer.Slayer");
 const Rewards = require("./Rewards.Slayer");
+const { stillTalking } = require("../../npcs/StillTalking");
 
 /** Set when the player accepts Turael's offer to replace a task he wouldn't give. */
 const REPLACE_ATTRIBUTE = "slayer:replace-offered";
@@ -112,15 +113,16 @@ function assignmentLine(player, master) {
   const task = Tasks.current(player);
   if (task) return Tasks.stillHunting(player, task);
   if (waitingElsewhere(player, master)) return CHOICE_WAITING;
-  if (!Tasks.meetsMaster(player, master)) return tooWeak(master);
+  if (!Tasks.meetsMaster(player, master)) return tooWeak(player, master);
   const result = Tasks.assign(player, master);
   return result.line ?? result.refused;
 }
 
 /** Ours: the Wiki has no line for a player below a master's requirements. */
-function tooWeak(master) {
+function tooWeak(player, master) {
   const needs = [];
-  if (master.combat > 0) needs.push(`a combat level of ${master.combat}`);
+  const combat = Tasks.combatNeeded(player, master);
+  if (combat > 0) needs.push(`a combat level of ${combat}`);
   if (master.slayer > 1) needs.push(`a Slayer level of ${master.slayer}`);
   return `You're not yet experienced enough for my tasks. Come back when you have ${needs.join(" and ")}.`;
 }
@@ -149,7 +151,7 @@ function offerLater(player, master, npcId) {
 /** Mortimer's task choice, or his line when he has none to offer. */
 function offerChoice(player, master, definition, npcId) {
   if (!Tasks.meetsMaster(player, master)) {
-    say(player, definition, tooWeak(master));
+    say(player, definition, tooWeak(player, master));
     return;
   }
   // A new roll waits while a partner who would share it still has a task (Partner.Slayer.js).
@@ -202,7 +204,7 @@ function assignmentClick(event) {
 function assignmentSteps(player, master, praise) {
   const end = { type: "end" };
   if (waitingElsewhere(player, master)) return [{ npc: CHOICE_WAITING }, end];
-  if (!Tasks.meetsMaster(player, master)) return [{ npc: tooWeak(master) }, end];
+  if (!Tasks.meetsMaster(player, master)) return [{ npc: tooWeak(player, master) }, end];
   if (offersChoice(player, master)) return null;
   const result = Tasks.assign(player, master);
   if (!result.line) return [{ npc: result.refused }, end];
@@ -257,6 +259,7 @@ function swapAction(request, master) {
 
 /** The count typed for a swap: out of range says so and keeps the TzHaar task; else the swap and the talk's rest. */
 function swapCount(player, master, taskId, npcId, count) {
+  if (!stillTalking(player)) return;
   const max = Tasks.tzhaarBossMax(player);
   const amount = Math.floor(Number(count));
   if (!Number.isInteger(amount) || amount < 1 || amount > max) {
@@ -320,7 +323,8 @@ function playSteps(player, master, npc, npcId, build) {
     if (!steps) offered = true;
     return steps;
   };
-  const request = { player, npc, npcId, select, handled: false };
+  // Without an NPC, by NPC Contact say, the talk and its task end with a player who dies or leaves.
+  const request = { player, npc, npcId, select, whileTalking: !npc, handled: false };
   api.emitCustomEvent("npc-dialogue:start", request);
   if (offered) {
     Offer.open(player, master, npcId);
@@ -377,7 +381,7 @@ function assignmentEvent(request) {
     return;
   }
   if (!Tasks.meetsMaster(request.player, master)) {
-    request.line = tooWeak(master);
+    request.line = tooWeak(request.player, master);
     return;
   }
   // A remote assignment or a quest's: no line, the choice follows.
@@ -641,7 +645,7 @@ function mortimerAction(request, master) {
  */
 function taskChosen({ player, master, npcId }) {
   const definition = npcId != null ? core.NpcDefinition.forId(npcId) : null;
-  const request = { player, npcId, variant: "standard-dialogue", select: afterTaskChoice, handled: false };
+  const request = { player, npcId, variant: "standard-dialogue", select: afterTaskChoice, whileTalking: true, handled: false };
   if (definition) api.emitCustomEvent("npc-dialogue:start", request);
   if (request.handled) return;
   const task = Tasks.current(player);

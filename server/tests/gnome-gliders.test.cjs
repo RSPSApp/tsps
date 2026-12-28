@@ -2,6 +2,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const path = require("node:path");
+const freeToAct = require("./free-to-act.cjs");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
@@ -59,7 +60,7 @@ function createPlayer() {
     closeSubInterface: () => { log.push("close overlay"); return sender; },
     sendInterfaceRemoval: () => { log.push(`close ${interfaceId}`); interfaceId = -1; return sender; },
   };
-  return {
+  return freeToAct({
     log,
     getPacketSender: () => sender,
     getInterfaceId: () => interfaceId,
@@ -69,7 +70,7 @@ function createPlayer() {
     moveTo: (to) => { location = to; log.push(`land ${to.getX()},${to.getY()},${to.getZ()}`); },
     getLocation: () => location,
     getMovementQueue: () => ({ reset() {}, setBlockMovement: (blocked) => log.push(blocked ? "lock" : "unlock") }),
-  };
+  });
 }
 
 function pilot(name, x, y, z = 0, options = ["Glider", null, "Talk-to", null, null]) {

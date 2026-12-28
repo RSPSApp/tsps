@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/Thermonuclear smoke devil",
+  "note": "2026-12-27, branch fix/echo-smoke-devil-entry-box: entering the Echo's room, \"You enter the Smokey Cave.\" stands in a message box, without a continue through the fade and with one after it, as recorded (Leagues VI, rsprox 237/01161, 32 entries); a click on the way in closes it for good. Verified by server/tests/thermonuclear-smoke-devil.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/thermonuclear/Echo.ThermonuclearSmokeDevil.js",
+    "server/tests/thermonuclear-smoke-devil.test.cjs"
+  ]
+}

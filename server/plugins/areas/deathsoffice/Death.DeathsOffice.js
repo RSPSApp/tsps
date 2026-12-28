@@ -186,7 +186,7 @@ function openStylePicker(player) {
 
 function pickStyle(event) {
   const { player } = event;
-  if (!picking.delete(player)) return;
+  if (!picking.delete(player) || !Instance.inOffice(player)) return false;
   const angel = event.buttonId === uid(STYLE_PICKER.angel);
   player.getPacketSender().closeInterface(STYLE_PICKER_GROUP);
   const state = Common.state(player);

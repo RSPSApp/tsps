@@ -1,6 +1,7 @@
 // Mastering Mixology on the real engine: every plugin loaded, a real Player, real object_option packets, tick by
 // tick, and the packets the client is sent decoded back. No client ran. Used by the mixology-*.test.cjs files.
 const path = require("node:path");
+if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./helpers/isolated-plugin-runtime.cjs")("mixology");
 process.env.DISABLE_PLAYER_BOTS = "1";
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");

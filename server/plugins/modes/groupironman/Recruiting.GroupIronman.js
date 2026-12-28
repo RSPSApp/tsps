@@ -115,7 +115,12 @@ function invited(event) {
 
 function onNode(player) {
   const at = player.getLocation();
-  return at.getZ() === 0 && at.getX() >= NODE_BOX.minX && at.getX() <= NODE_BOX.maxX && at.getY() >= NODE_BOX.minY && at.getY() <= NODE_BOX.maxY;
+  return at?.getZ() === 0 && inNode(at);
+}
+
+/** The Node's islands on any floor: the house has one upstairs. */
+function inNode(at) {
+  return at != null && at.getX() >= NODE_BOX.minX && at.getX() <= NODE_BOX.maxX && at.getY() >= NODE_BOX.minY && at.getY() <= NODE_BOX.maxY;
 }
 
 function showApply(player, shown) {
@@ -143,5 +148,5 @@ function nodeArea(api) {
 
 module.exports = {
   APPLY_OPTION_SLOT, INVITE_CHAT_TYPE, STATUS, NODE_BOX, MESSAGE, lineText, statusOf, toggle, targetFlags, targetInvite, apply, invited,
-  onNode, nodeArea,
+  onNode, inNode, nodeArea,
 };

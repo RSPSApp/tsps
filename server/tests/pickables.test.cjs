@@ -21,6 +21,7 @@ Pickable.register({
     core: { WorldDefinition: { isMembersWorld: () => members } },
     getTaskManager: () => ({ submit: (task) => { task.setRunning(true); tasks.push(task); } }),
     onObjectInteraction: (name, actions) => actionsByName.set(name, actions),
+    onCustomEvent: () => {},
 });
 Sounds.sendSound = (_player, sound) => log.push(`sound ${sound.getId?.() ?? sound.id}`);
 ObjectManager.deregister = (object) => log.push(`remove ${object.getId()}`);
@@ -238,6 +239,7 @@ test('world:picked carries the plant\'s map region (a league\'s "Pick Wheat in C
         core: { WorldDefinition: { isMembersWorld: () => members } },
         getTaskManager: () => ({ submit: (task) => { task.setRunning(true); tasks.push(task); } }),
         onObjectInteraction: (name, actions) => actionsByName.set(name, actions),
+        onCustomEvent: () => {},
         emitCustomEvent: (name, event) => { if (name === 'world:picked') picked.push({ plant: event.plant, region: event.region, itemId: event.itemId }); },
     });
     const wheat = plant(15506, 'Wheat');

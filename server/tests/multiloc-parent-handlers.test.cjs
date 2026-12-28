@@ -227,7 +227,7 @@ test("Larry's transformed boat offers a voyage to the iceberg", async (t) => {
   assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY(), f.p.getLocation().getZ()], [2660, 3989, 1]);
 });
 
-test("the boat at Weiss returns to the coast near Rellekka: Cold War's ride, message, journey screen and the pier", async (t) => {
+test("the boat at Weiss returns to the coast near Rellekka: Larry's boat ride and the pier", async (t) => {
   const tile = [2843, 3967, 0];
   const seen = spy(t, "emitObjectInteraction");
   const opened = [];
@@ -235,14 +235,14 @@ test("the boat at Weiss returns to the coast near Rellekka: Cold War's ride, mes
     tile, quest: "making_friends_with_my_arm", stage: 200,
     prepare: (a) => {
       const sender = a.p.getPacketSender();
-      const sendInterface = sender.sendInterface.bind(sender);
-      t.mock.method(sender, "sendInterface", (id, ...rest) => (opened.push(id), sendInterface(id, ...rest)));
+      const sendSubInterface = sender.sendSubInterface.bind(sender);
+      t.mock.method(sender, "sendSubInterface", (uid, id, ...rest) => (opened.push(id), sendSubInterface(uid, id, ...rest)));
     },
     packet: { type: "object_option", id: 21177, x: tile[0], y: tile[1], clickType: 1, action: "Travel" },
   });
   assert.equal(seen[0].handled, true);
-  // rsprox 227/910597 ticks 21746-21757: the message on the click, the ship journey screen, about ten ticks, then arrival at (2706, 3735).
-  assert.ok(opened.includes(505), `the ship journey screen (peng_ship_journey) opened: ${opened}`);
+  // rsprox 227/910597 ticks 21746-21757: the ship under the my2arm_boatride overlay, then arrival at (2706, 3735).
+  assert.ok(opened.includes(110), `Larry's boat ride (my2arm_boatride) opened: ${opened}`);
   assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY(), f.p.getLocation().getZ()], [2706, 3735, 0]);
 });
 
@@ -355,7 +355,8 @@ test("The Path of Glouphrie: the heavy door stays the map's own, so each player 
     PM.emitPlayerLogin({ player: p, username: p.getUsername() });
     return { p, stage, child };
   });
-  assert.deepEqual((core.ObjectManager.objectsAt(at) ?? []).map((object) => object.getId()), [], "no copy replaces it");
+  // Stage 44's own option-less door (the fight) is that player's alone.
+  assert.deepEqual((core.ObjectManager.objectsAt(at) ?? []).filter((object) => !object.getOwner()).map((object) => object.getId()), [], "no copy replaces it");
   for (const { p, stage, child } of players) {
     assert.equal(MapObjects.getPrivateArea(p, HEAVY_DOOR, at)?.getId(), HEAVY_DOOR, `stage ${stage}`);
     assert.equal(core.ObjectDefinition.forPlayer(HEAVY_DOOR, p).id, child, `stage ${stage}`);

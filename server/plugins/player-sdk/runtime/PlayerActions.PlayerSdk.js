@@ -2,7 +2,7 @@
 
 const Messages = require("../client/write/Messages.PlayerSdk");
 const { toRegex, pickByName, isRegExp, cannotReach } = require("./Sdk.PlayerSdk");
-const { headingToward, FINE_UNITS_PER_TILE } = require("../client/navigation/SeaRoutes.PlayerSdk");
+const { aimAlong, headingToward, FINE_UNITS_PER_TILE } = require("../client/navigation/SeaRoutes.PlayerSdk");
 
 // The player SDK's high layer, shaped like rs-sdk's PlayerActions: whole actions ("walk there",
 // "bank these", "chop a tree") built from `sdk` clicks and waits. Every method resolves to
@@ -19,12 +19,21 @@ const GE_SETUP_CHILD = 34;
 const GE_CONFIRM_CHILD = 30;
 const GE_OFFER_ACTIONS_CHILD = 23;
 const GE_COLLECT_ALL_CHILD = 6;
+const GE_BACK_CHILD = 4;
+// An offer's two collection slots are children 2 and 3 of its details' collection (cache script 816).
+const GE_COLLECTION_CHILD = 24;
+const GE_COLLECTION_FIRST_SLOT = 2;
 const GE_SETUP_QUANTITY_SLOT = 7;
 const GE_SETUP_PRICE_SLOT = 12;
 const GE_BUY_SLOT = 3;
 const GE_SELL_SLOT = 4;
 const CHARACTER_DESIGN_GROUP = 679;
+/** tutorial_displayname, a new account's Set display name screen: its buttons by cache name and its status (varbit displayname_status, 4: the looked-up name is available). */
+const DISPLAY_NAME = { GROUP: 558, SUGGESTION: "tutorial_displayname:suggestion1", LOOK_UP: "tutorial_displayname:look_up_name", SET_NAME: "tutorial_displayname:set_name", STATUS_VARBIT: 5605, AVAILABLE: 4, ANSWER_TICKS: 4 };
 const MAX_WALK_LEGS = 60;
+// A crossing that did nothing on this many walks is planned round, until this many ticks (15 minutes) after the last of them.
+const REFUSED_TIMES = 2;
+const REFUSED_TICKS = 1500;
 // How near the next planned walk the player must stand to follow it without planning again.
 const FOLLOW_SLACK = 3;
 // Route planning in one game tick, all bots together: a search runs in slices of PLAN_SLICE tiles (a few ms each) and, once this
@@ -42,19 +51,26 @@ const PLAN_ACTIVE = 2;
 // A turn not touched for this many ticks is dropped from the line: every live turn touches its own each tick (waiting or searching), so
 // this is a script that stopped or is paused. A paused one rejoins at the back when it runs again.
 const PLAN_STALE_TICKS = 5;
-// A search that has used this much planning time without an answer goes to the back of the line: a short route (a few ms) is not
-// held behind a long or failing one (live 2026-12-20, 50 bots: a 5 ms route out of the Wizards' Tower basement waited minutes behind
-// searches of about 2 s each to places the bot could not reach).
+// A search that has used this much planning time without an answer is a long one: a short route (a few ms) is not held behind a long or
+// failing one (live 2026-12-20, 50 bots: a 5 ms route out of the Wizards' Tower basement waited minutes behind searches of about 2 s
+// each to places the bot could not reach). Long ones run to their end in order, one place always theirs. When they took turns instead,
+// every one of them was half done at once, each holding all the tiles it had searched (live 2026-12-23, 120 bots: 6 GB, out of memory).
 const PLAN_TURN_MS = 50;
 const planning = { tick: -1, ms: 0, line: [] };
 
+/** The turns that search now: the `active` oldest short ones and the oldest long one beside them, or with no short one waiting the `active` oldest long ones. */
+function searching(line, active) {
+  const short = line.filter((t) => !t.long).slice(0, active);
+  return [...line.filter((t) => t.long).slice(0, short.length ? 1 : active), ...short];
+}
+
 /**
  * One search (a generator of planTravel's slices) run within the bots' shared planning time: it waits for its turn in the line
- * (PLAN_ACTIVE run at once, the oldest first), then for this tick's share, a slice at a time. `sdk` needs read.tick and
+ * (PLAN_ACTIVE run at once, the oldest first; see `searching` for long ones), then for this tick's share, a slice at a time. `sdk` needs read.tick and
  * actions.waitForTicks. Returns the search's answer.
  */
 async function runPlanning(sdk, search, state = planning, { msPerTick = PLAN_MS_PER_TICK, active = PLAN_ACTIVE, stale = PLAN_STALE_TICKS, turnMs = PLAN_TURN_MS } = {}) {
-  const turn = { seen: sdk.client.read.tick(), used: 0 };
+  const turn = { seen: sdk.client.read.tick(), used: 0, long: false };
   state.line.push(turn);
   const waitTurn = async () => {
     for (;;) {
@@ -63,26 +79,27 @@ async function runPlanning(sdk, search, state = planning, { msPerTick = PLAN_MS_
       state.line = state.line.filter((t) => t === turn || tick - t.seen <= stale);
       // Dropped while its script was paused: back in the line, at the back, never run beside the line.
       if (!state.line.includes(turn)) state.line.push(turn);
-      if (state.line.indexOf(turn) < active) return;
+      if (searching(state.line, active).includes(turn)) return;
       await sdk.client.actions.waitForTicks(1);
     }
   };
   try {
     await waitTurn();
     for (;;) {
-      // Dropped from the line (its script was paused past PLAN_STALE_TICKS): it waits for a turn again.
-      if (!state.line.includes(turn)) await waitTurn();
-      // Its time used up and others waiting: to the back of the line, and on when its turn comes round again.
-      if (turn.used >= turnMs && state.line.length > active) {
-        turn.used = 0;
+      // Its time used up: a long search now, behind the long ones before it.
+      if (!turn.long && turn.used >= turnMs) {
+        turn.long = true;
         state.line = [...state.line.filter((t) => t !== turn), turn];
-        await waitTurn();
       }
-      while (state.tick === sdk.client.read.tick() && state.ms >= msPerTick) { await sdk.client.actions.waitForTicks(1); turn.seen = sdk.client.read.tick(); }
+      // Not its turn, or dropped from the line (its script was paused past PLAN_STALE_TICKS): it waits.
+      if (!searching(state.line, active).includes(turn)) await waitTurn();
+      // Beside short ones a long search leaves them half of the tick.
+      const share = turn.long && state.line.some((t) => !t.long) ? msPerTick / 2 : msPerTick;
+      while (state.tick === sdk.client.read.tick() && state.ms >= share) { await sdk.client.actions.waitForTicks(1); turn.seen = sdk.client.read.tick(); }
       if (state.tick !== sdk.client.read.tick()) Object.assign(state, { tick: sdk.client.read.tick(), ms: 0 });
       turn.seen = state.tick;
-      // Dropped while it waited for that tick: back to the top, where it waits for a turn.
-      if (!state.line.includes(turn)) continue;
+      // Dropped or passed while it waited for that tick: back to the top, where it waits for a turn.
+      if (!searching(state.line, active).includes(turn)) continue;
       const started = Date.now();
       const next = search.next();
       const spent = Date.now() - started;
@@ -96,9 +113,54 @@ async function runPlanning(sdk, search, state = planning, { msPerTick = PLAN_MS_
 }
 const BANK_NOTE_VARBIT = 3958;
 const DOOR_RETRIES = 3;
+// A lock is picked by chance, a try every few ticks from one click; a low level can need many.
+const PICK_LOCK = /^pick[- ]?lock$/i;
+const PICK_LOCK_TICKS = 150;
 // A transport lands within this of where the route says (boats and stairs place loosely).
 const TRANSPORT_ARRIVE_REACH = 2;
 const TRANSPORT_WAIT_TICKS = 30;
+// A hop of so few tiles is clicked again once the player has stood idle where it starts this long: the crossing before it still held the player and
+// the click was dropped (Isafdar's thickets), or it was tried and failed (its traps).
+const HOP_TILES = 4;
+const HOP_IDLE_TICKS = 5;
+const HOP_TRIES = 3;
+// A web is cut by chance, one try a click: the walk up to it and the try, before the next click.
+const SLASH_WEB = "Slash Web";
+const WEB_CUT_TICKS = 6;
+// A plant cut through is a stump for 7 ticks in the Kharazi Jungle and 11 before the Kendal's cave. A tree takes a chance every 4 ticks.
+const REGROW_TICKS = 15;
+const CUT_THROUGH_TICKS = 150;
+// The transport rows of the charter ships: a fare of hundreds of coins, so walkTo takes one only when the script asks (`charters`).
+const CHARTER_SHIPS = "charter_ships";
+// A charter ship: a move this long is the voyage, the map answers a picked port at once, and the passenger is held a tick or two on landing.
+const CHARTER_SHORTEST_TRIP = 20;
+const CHARTER_ANSWER_TICKS = 5;
+const CHARTER_LANDING_TICKS = 2;
+// The warning screen (cws_warning_13) over the hole into the Lumbridge Swamp Caves, where insects bite a player without a light to death.
+const DARK_CAVE_WARNING = 13;
+// Rows whose trip is asked for in a talk: the first trip to a new land, before its shuttle has a travel option. What to answer, the
+// trip itself first (scripts/shortest-path-corrections.json has the rows).
+const TRIPS_ASKED_FOR = new Map([
+  // The last two are his talk after X Marks the Spot, to a player he has not taken yet.
+  ["Talk-to Veos", ["That's great, can you take me there please?", "Where's that?", "I'd like to travel to Port Piscarilius, please.", "Can you take me somewhere?"]],
+  ["Talk-to Regulus Cento", ["Let's do it!"]],
+]);
+// A gate that opens as its guard's lines are read, with nothing asked (50% Luke's on Braindeath Island).
+const GATES_TALKED_THROUGH = new Set([10172]);
+const TRIP_TALK_TICKS = 60;
+// Such a trip, and any on a ship, may end short of the row's landing: on the ship's deck, a floor up behind the gangplank.
+const TRIP_DECK_REACH = 8;
+const SHIPS = "ships";
+const BOATS = "boats";
+const BOAT_WAIT_TICKS = 10; // past its own ticks: a boat that only says no is given up on soon after
+// The light sources the dark areas count (Darkness.plugin.js; Wiki: Light sources), by what a client knows of an item. These
+// light carried or worn: the lit torch, candles, lanterns, oil lamp and mining helmet, Kandarin headgear 1-4, the Bruma
+// torches, the Jar of Light and the clue compass. A lit bug lantern is none.
+const CARRIED_LIGHTS = new Set([594, 33, 32, 4531, 4534, 4524, 4539, 4550, 4702, 9065, 5013, 13137, 13138, 13139, 13140, 20720, 20721, 29777, 34030, 30363]);
+// So do the Firemaking capes and the max capes, each of which can be worn (their noted forms cannot).
+const LIGHT_CAPE = /^firemaking cape(\(t\))?$|max cape( \(l\))?$/i;
+// The charged abyssal lanterns, of every log, light only when worn.
+const WORN_ONLY_LIGHTS = { first: 26824, last: 26849 };
 // A travel leg is walked this many path tiles a click (inside the route finder's window).
 const WALK_STEP = 30;
 const WALK_STEP_TICKS = 40;
@@ -163,14 +225,71 @@ class PlayerActions {
     return this.sdk.client.read.findNearbyPlayer(target);
   }
 
-  _inv(target, accept = () => true) {
+  /**
+   * The inventory item to act on, the first in slot order that `accept` takes: a string is the whole name (case does not matter), so
+   * "Logs" never drops, alchs or gives away Oak logs; a RegExp as written, a number the id, and an entry its own slot. With `similar`
+   * (eating and wearing: "Prayer potion" for the dose held) a string no whole name fits takes a name that contains it.
+   */
+  _inv(target, accept = () => true, { similar = false } = {}) {
     if (target && typeof target === "object" && !isRegExp(target)) {
       const item = this.sdk.client.read.getInventoryItem(target.slot);
       return item && item.id === target.id ? item : null;
     }
     if (typeof target === "number") return this.sdk.client.read.getInventory().find((item) => item.id === target && accept(item)) ?? null;
-    const regex = toRegex(target);
-    return this.sdk.client.read.getInventory().find((item) => regex.test(item.name) && accept(item)) ?? null;
+    const items = this.sdk.client.read.getInventory().filter(accept);
+    return this._named(items, target)[0] ?? (similar ? this._named(items, toRegex(target))[0] : null) ?? null;
+  }
+
+  /**
+   * The inventory's items a sale or a deposit may take, in slot order: the one item asked for, never a similar name. A string is the whole name
+   * (case does not matter), a RegExp as written, a number the id (else that item's note, or the item of that note), and an entry its
+   * own id, its slot first. `_inv` picks the one item to use.
+   */
+  _held(target) {
+    const items = this.sdk.client.read.getInventory();
+    if (typeof target === "number") {
+      const same = items.filter((item) => item.id === target);
+      return same.length ? same : items.filter((item) => this._unnoted(item.id) === this._unnoted(target));
+    }
+    if (target && typeof target === "object" && !isRegExp(target)) {
+      const same = items.filter((item) => item.id === target.id);
+      return [...same.filter((item) => item.slot === target.slot), ...same.filter((item) => item.slot !== target.slot)];
+    }
+    return this._named(items, target);
+  }
+
+  /** The items a name asks for, never a similar one: a string is the whole name (case does not matter), a RegExp is as written. */
+  _named(items, target) {
+    if (isRegExp(target)) { const regex = toRegex(target); return items.filter((item) => regex.test(item.name)); }
+    const name = String(target ?? "").toLowerCase();
+    return items.filter((item) => String(item.name).toLowerCase() === name);
+  }
+
+  /** The item a note stands for (the cache's link), or the item itself. */
+  _unnoted(id) {
+    return this.core.ItemDefinition.forId(id)?.unNote?.() ?? id;
+  }
+
+  /** How many of these item ids the inventory holds. */
+  _countIds(...ids) {
+    return this.sdk.client.read.getInventory().filter((item) => ids.includes(item.id)).reduce((sum, item) => sum + item.count, 0);
+  }
+
+  /** A condition waited for: its value, or null when it did not come true in `ticks` (a stopped run still throws). */
+  async _within(ticks, condition) {
+    let value = null;
+    try {
+      return await this.sdk.client.actions.waitForCondition((sdk) => (value = condition(sdk) || null), ticks);
+    } catch (error) {
+      if (error?.name === "ExecutionStopped") throw error;
+      return value;
+    }
+  }
+
+  /** The shop clicks for `amount`, or the failure an action answers before clicking anything. */
+  _shopClicks(amount) {
+    if (!Number.isSafeInteger(amount) || amount < 1) return fail("bad_amount", `An amount is a whole number from 1, not ${amount}`);
+    try { return Messages.splitClicks(amount); } catch (error) { return fail("too_many_clicks", error.message); }
   }
 
   /** Whether the bank deposit box (interface bank_depositbox) is open. */
@@ -186,8 +305,7 @@ class PlayerActions {
   async _groupStorageOp(componentName, inventoryName, target, amount, verb) {
     const main = this.sdk.data.cache.interface("shared_bank");
     if (main == null || !this.sdk.client.read.isInterfaceOpen(main)) return fail("storage_closed", "The group storage is not open");
-    const regex = toRegex(target);
-    const item = this.sdk.client.read.getWidgetItems(this.sdk.data.cache.inv(inventoryName)).find((entry) => regex.test(entry.name));
+    const [item] = this._named(this.sdk.client.read.getWidgetItems(this.sdk.data.cache.inv(inventoryName)), target);
     if (!item) return fail("no_item", `No ${target} there`);
     const op = amount === 1 ? 2 : amount === 5 ? 3 : amount === 10 ? 4 : amount === -1 || amount === "all" ? 7 : 6;
     this.sdk.client.write.clickComponentWithOption(this.sdk.data.cache.component(componentName), op, item.slot, item.id);
@@ -293,6 +411,7 @@ class PlayerActions {
   /**
    * Wait for a background search, never standing still meanwhile: whenever the player stood on one tile for a tick, a walk click at
    * most MEANWHILE_STEP tiles toward `toward` (an underground tile counted where it lies under the surface). Its answer, or null.
+   * Upstairs they do stand still: past a building's edge the tiles are empty but not blocked, and a step out there has no way back.
    */
   async _whilePlanning(job, toward, deadline) {
     const fold = (y) => (y >= 6400 ? y - 6400 : y);
@@ -300,7 +419,7 @@ class PlayerActions {
     let last = null;
     while (!job.done && this.sdk.client.read.tick() < deadline) {
       const here = this.sdk.client.read.getPlayer();
-      if (toward && (!last || sameTile(last, here))) {
+      if (toward && here.z === 0 && (!last || sameTile(last, here))) {
         const dx = step(toward.x - here.x), dy = step(fold(toward.y) - fold(here.y));
         if (dx || dy) this.sdk.client.write.walk(here.x + dx, here.y + dy);
       }
@@ -312,8 +431,18 @@ class PlayerActions {
     return job.done ? job.value : null;
   }
 
-  async _travel(x, y, z, tolerance, deadline, { teleports = false, stopOnQuestion = false } = {}) {
-    const avoid = new Set();
+  async _travel(x, y, z, tolerance, deadline, { teleports = false, charters = false, stopOnQuestion = false } = {}) {
+    const avoid = new Set(charters ? [] : [CHARTER_SHIPS]);
+    // Crossings that did nothing on two walks lately: planned round, so a script's short walks do not each go back to try the same one.
+    // They are only a preference: with no way but one of them, it is tried again.
+    const refused = this.sdk.refusedCrossings ??= new Map();
+    const recalled = [...refused].filter(([, seen]) => seen.fails >= REFUSED_TIMES && seen.until > this.sdk.client.read.tick()).map(([key]) => key);
+    for (const key of recalled) avoid.add(key);
+    const didNothing = (key) => {
+      const seen = refused.get(key), now = this.sdk.client.read.tick();
+      refused.set(key, { fails: (seen?.until > now ? seen.fails : 0) + 1, until: now + REFUSED_TICKS });
+      avoid.add(key);
+    };
     const legs = []; // what was taken, for the result
     const taken = new Set();
     const done = (result) => { pending?.job.cancel(); return { ...result, legs }; };
@@ -345,6 +474,13 @@ class PlayerActions {
       return { from: run[0].from, to: run.at(-1).to, box };
     };
     const reset = () => { ahead = []; pending?.job.cancel(); pending = null; hops = []; };
+    // Stuck on a fresh plan: a door that stood open when it was planned can have been shut by someone since. Planned again once from each
+    // tile it gets stuck on; stuck there a second time, the way is not open.
+    const stuckOn = new Set();
+    const shutSince = (walked) => {
+      const { x: sx, y: sy, z: sz } = at(), key = `${sx},${sy},${sz}`;
+      return walked.reason === "stuck" && !stuckOn.has(key) && !!stuckOn.add(key);
+    };
     // The coarse planning failed or found nothing: the full plan, in one search (not the coarse map again).
     let coarseFailed = false;
     // A planning job's answer, or null when it threw: a bug or a bad row in the new paths falls back to the full plan; a stop goes on up.
@@ -382,7 +518,8 @@ class PlayerActions {
           }
         }
       }
-      if (!ahead.length && hops?.length) {
+      // `pending` is a hop already taken off `hops`: way still to go, though `hops` is empty.
+      if (!ahead.length && (hops?.length || pending)) {
         const { hop, job } = pending ?? hopJob(takeHop());
         pending = null;
         let found = await planned$(job, hop.to);
@@ -401,8 +538,23 @@ class PlayerActions {
           if (hops.length) pending = hopJob(takeHop());
         } else reset();
       }
-      if (!ahead.length && !hops?.length) {
-        const route = await this.planRoute(x, y, z, { avoid: [...avoid], exact: tolerance === 0, teleports, ...(coarseFailed ? { coarse: false } : {}) });
+      if (!ahead.length && !hops?.length && !pending) {
+        const plan = (keys) => this.planRoute(x, y, z, { avoid: keys, exact: tolerance === 0, teleports, ...(coarseFailed ? { coarse: false } : {}) });
+        let route = await plan([...avoid]);
+        if (route.result !== "planned" && recalled.length) {
+          for (const key of recalled.splice(0)) avoid.delete(key);
+          route = await plan([...avoid]);
+        }
+        if (route.result !== "planned" && !charters) {
+          // No other way: whether a charter ship goes there, so the script can decide to pay for it.
+          const sailing = await plan([...avoid].filter((k) => k !== CHARTER_SHIPS));
+          const ships = sailing.result === "planned" ? sailing.legs.map((leg) => leg.transport).filter((transport) => transport?.type === CHARTER_SHIPS) : [];
+          if (ships.length) {
+            return done(fail("needs_requirements", `The way to (${x}, ${y}, ${z}) is a charter ship to ${ships.map((ship) => `${ship.info} (${ship.items})`).join(", then to ")}: walkTo pays for it with { charters: true }`,
+              { needs: ships.map((ship) => ({ ...ship, unmet: ["walkTo's charters option"] })) }));
+          }
+          if (route.result !== "needs-requirements") route = sailing;
+        }
         if (route.result === "needs-requirements") {
           return done(fail("needs_requirements", `The way to (${x}, ${y}, ${z}) needs: ${route.needs.map((need) => `${need.menu} (${need.unmet.join(", ")})`).join("; ")}`, { needs: route.needs }));
         }
@@ -432,13 +584,13 @@ class PlayerActions {
         if (!landed) avoid.add(next.key);
         continue;
       }
-      if (!hops.length && !steps.some((leg) => leg.kind === "transport" || leg.kind === "teleport")) {
+      if (!hops.length && !pending && !steps.some((leg) => leg.kind === "transport" || leg.kind === "teleport")) {
         // Only walking left: walk the planned tiles to the end, then see where that left us.
         let stale = false;
         for (const walk of steps) {
           const walked = await this._walkTiles(walk.tiles, deadline);
           legs.push({ walk: walk.tiles.length - 1, to: walk.tiles.at(-1) });
-          if (!walked.success && !planned) { stale = true; break; }
+          if (!walked.success && (!planned || shutSince(walked))) { stale = true; break; }
           if (!walked.success) return done(walked);
         }
         if (stale) { reset(); continue; }
@@ -449,7 +601,7 @@ class PlayerActions {
       if (next.kind === "walk") {
         const walked = await this._walkTiles(next.tiles, deadline);
         legs.push({ walk: next.tiles.length - 1, to: next.tiles.at(-1) });
-        if (!walked.success && !planned) { reset(); continue; }
+        if (!walked.success && (!planned || shutSince(walked))) { reset(); continue; }
         if (!walked.success) return done(walked);
         ahead.shift();
         planned = false;
@@ -466,7 +618,11 @@ class PlayerActions {
       const crossed = await this._takeTransport(next, deadline, { stopOnQuestion });
       legs.push({ transport: next.transport.menu, ...(crossed.success ? {} : { failed: crossed.message }) });
       if (crossed.reason === "dialogue") return done(crossed);
-      if (!crossed.success) { avoid.add(next.key); reset(); } else { ahead.shift(); planned = false; }
+      if (crossed.success) refused.delete(next.key);
+      else if (this.sdk.client.read.tick() < deadline) didNothing(next.key);
+      else avoid.add(next.key); // out of time, which says nothing about the crossing
+      // Not where the route goes on from: planned again from there.
+      if (!crossed.success || crossed.short) reset(); else { ahead.shift(); planned = false; }
     }
     return done(fail("timeout", `Gave up travelling to (${x}, ${y}, ${z}) after ${MAX_WALK_LEGS} legs`));
     } finally {
@@ -509,14 +665,29 @@ class PlayerActions {
   }
 
   /** Click through what is only said (no choice to make) and return the question that follows, or null when none is asked. */
-  async _throughStatements() {
-    for (let i = 0; i < 10; i++) {
+  async _throughStatements(ticks = 10) {
+    for (let i = 0; i < Math.min(10, ticks); i++) {
       const dialog = this.sdk.client.read.getDialog();
       if (!dialog || dialog.kind === "options") return dialog ?? null;
       this.sdk.client.write.continueDialog();
       await this.sdk.client.actions.waitForTicks(1);
     }
     return this.sdk.client.read.getDialog();
+  }
+
+  /** Talk until the trip is made (`there`): click through what is said and give the first of `answers` on offer. Stops at any other question. */
+  async _askForTrip(answers, there, ticks) {
+    const { read, write, actions } = this.sdk.client;
+    const deadline = read.tick() + ticks;
+    while (read.tick() < deadline && !there()) {
+      const dialog = read.getDialog();
+      if (dialog?.kind === "options") {
+        const answer = answers.find((text) => dialog.options.includes(text));
+        if (!answer) return;
+        write.clickDialog(dialog.options.indexOf(answer));
+      } else if (dialog) write.continueDialog();
+      await actions.waitForTicks(1);
+    }
   }
 
   /** waitForCondition, false on its timeout; a stop or abort still throws. */
@@ -529,37 +700,241 @@ class PlayerActions {
     }
   }
 
+  /**
+   * Charter a ship (a `charter_ships` row; `info` is its port): pick the port on the crew's map, pay the fare the route counted, and
+   * cross the gangplank off the ship. `blocked` when the map does not offer the port (one not visited yet).
+   */
+  async _charterTo(transport, arrive, deadline) {
+    const { read, write, actions } = this.sdk.client;
+    const port = this.sdk.data.cache.charterPorts().find(({ name }) => name === transport.info || name.endsWith(` ${transport.info}`));
+    const list = read.componentId("chartering_menu_side:list_content");
+    if (!port || list == null) return fail("blocked", `No charter port named ${transport.info}`);
+    const clicked = actions.clickTransport(transport);
+    if (clicked.error) return fail("blocked", clicked.error);
+    const left = (ticks) => Math.min(ticks, Math.max(1, deadline - read.tick()));
+    const from = read.getPlayer();
+    const sailed = () => chebyshev(read.getPlayer(), from) > CHARTER_SHORTEST_TRIP;
+    const mapOpen = () => read.isInterfaceOpen(list >>> 16);
+    await this._waitUntil(() => mapOpen() || !!read.getDialog(), left(TRANSPORT_WAIT_TICKS));
+    if (mapOpen()) {
+      write.clickComponentWithOption(list, 1, port.index * 2);
+      await this._waitUntil(() => sailed() || read.getDialog()?.kind === "options", left(CHARTER_ANSWER_TICKS));
+      const yes = read.getDialog()?.options?.findIndex((option) => /^yes\.?$/i.test(option)) ?? -1;
+      if (yes >= 0) {
+        write.clickDialog(yes);
+        await this._waitUntil(sailed, left(TRANSPORT_WAIT_TICKS));
+      }
+    }
+    if (!sailed()) {
+      if (read.tick() >= deadline) return fail("timeout", `Ran out of time sailing to ${port.name}`, { clicked });
+      await this.dismissBlockingUI();
+      return fail("blocked", `${clicked.name} does not sail to ${port.name}`, { clicked });
+    }
+    // On the ship's deck, a floor above the dock, the screen fading back in: off it by its gangplank, which may land a few tiles from the row's.
+    const ashore = () => read.getPlayer().z === arrive.z;
+    for (let i = 0; i < 3 && !ashore(); i++) {
+      await actions.waitForTicks(CHARTER_LANDING_TICKS);
+      const plank = read.getNearbyLocs({ radius: 8 }).find((loc) => /^gangplank$/i.test(loc.name) && this._hasOption(loc, "Cross"));
+      if (!plank) break;
+      write.interactLoc(plank.x, plank.y, plank.id, "Cross");
+      await this._waitUntil(ashore, left(10));
+    }
+    return ok(`Sailed to ${port.name}`, { clicked });
+  }
+
+  /**
+   * Whether walkTo answers Yes to this warning screen by itself: not on a way from outside the Wilderness into it, nor into the dark
+   * swamp caves without a light source, carried or worn (an abyssal lantern only worn).
+   */
+  _agreesTo({ warning }, from, arrive) {
+    const { read, queries } = this.sdk.client;
+    if (queries.wildernessLevelAt(arrive.x, arrive.y) > 0 && queries.wildernessLevelAt(from.x, from.y) === 0) return false;
+    if (warning !== DARK_CAVE_WARNING) return true;
+    const cape = (item) => {
+      const known = this.sdk.data.item(item.id);
+      return LIGHT_CAPE.test(known?.name ?? "") && known.actions.includes("Wear");
+    };
+    const lights = (item) => CARRIED_LIGHTS.has(item.id) || cape(item);
+    const lightsWorn = (item) => lights(item) || (item.id >= WORN_ONLY_LIGHTS.first && item.id <= WORN_ONLY_LIGHTS.last);
+    return read.getInventory().some(lights) || read.getEquipment().some(lightsWorn);
+  }
+
+  /**
+   * Through a web: slashed until it falls apart, as a blade may fail to cut it, then walked across before it is whole again. One that
+   * somebody else has cut just now is walked through.
+   */
+  async _cutWeb(transport, arrive, deadline) {
+    const { read, write, actions } = this.sdk.client;
+    const from = { x: transport.from[0], y: transport.from[1] };
+    const between = (loc) => chebyshev(loc, from) + chebyshev(loc, arrive) <= chebyshev(from, arrive) + 1;
+    const web = () => read.getNearbyLocs({ radius: 4 }).find((loc) => loc.id === transport.id && loc.z === arrive.z && between(loc));
+    const left = (ticks) => Math.min(ticks, Math.max(1, deadline - read.tick()));
+    let clicked = null;
+    while (web()) {
+      if (read.tick() >= deadline) return fail("timeout", "Ran out of time cutting the web", { clicked });
+      clicked = actions.clickTransport(transport);
+      if (clicked.error) return fail("blocked", clicked.error);
+      await this._waitUntil(() => !web(), left(WEB_CUT_TICKS));
+    }
+    write.walk(arrive.x, arrive.y);
+    await actions.waitForSettle(left(10), arrive);
+    return chebyshev(read.getPlayer(), arrive) === 0 ? ok("Slashed the web", { clicked }) : fail("blocked", "Did not get through the web", { clicked });
+  }
+
+  /** Through a plant: waited for while it is a stump, then cut until the player is past it, however many tries that takes. */
+  async _cutThrough(transport, arrive, deadline) {
+    const { read, actions } = this.sdk.client;
+    const until = Math.min(deadline, read.tick() + CUT_THROUGH_TICKS);
+    const there = () => { const now = read.getPlayer(); return now.z === arrive.z && chebyshev(now, arrive) === 0; };
+    let downSince = null, clicked = null;
+    while (read.tick() < until) {
+      const click = actions.clickTransport(transport);
+      if (click.error) {
+        downSince ??= read.tick();
+        if (!click.down || read.tick() - downSince >= REGROW_TICKS) return fail("blocked", click.error);
+        await actions.waitForTicks(1);
+        continue;
+      }
+      downSince = null;
+      clicked = click;
+      const start = read.getPlayer();
+      const elsewhere = () => !there() && chebyshev(read.getPlayer(), start) > 1;
+      await this._waitUntil(() => there() || !!read.getDialog() || elsewhere(),
+        Math.min(TRANSPORT_WAIT_TICKS, Math.max(1, until - read.tick())));
+      if (there()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
+      if (read.getDialog()) {
+        await this.dismissBlockingUI();
+        return fail("blocked", `Not let through ${clicked.name}`, { clicked });
+      }
+      if (elsewhere()) return fail("blocked", `${clicked.option} ${clicked.name} led elsewhere`, { clicked });
+      // Told no (an axe above its level): no swing to wait on.
+      if ((read.getPlayer().animation ?? -1) < 0) return fail("blocked", `${clicked.name} is not being cut`, { clicked });
+    }
+    return fail(read.tick() >= deadline ? "timeout" : "blocked", `Did not get through ${clicked?.name ?? transport.menu}`, { clicked });
+  }
+
+  /**
+   * Once the player has stood idle on `tile` for HOP_IDLE_TICKS within `ticks`: "tried" when it was seen to move or act first, "still" when
+   * the click did nothing at all. Null as soon as `over`, or when it never stood idle.
+   */
+  async _idleAt(tile, over, ticks) {
+    const { read, actions } = this.sdk.client;
+    let since = null, tried = false;
+    for (const until = read.tick() + ticks; read.tick() < until; await actions.waitForTicks(1)) {
+      if (over()) return null;
+      const now = read.getPlayer();
+      since = now.z === tile.z && chebyshev(now, tile) === 0 && (now.animation ?? -1) < 0 ? since ?? read.tick() : null;
+      if (since == null) tried = true;
+      else if (read.tick() - since >= HOP_IDLE_TICKS) return tried ? "tried" : "still";
+    }
+    return null;
+  }
+
   /** Click a planned transport and wait to land near where it goes. */
   async _takeTransport({ transport, arrive }, deadline, { stopOnQuestion = false } = {}) {
-    // A short hop (a door, a wall) lands on its one tile; longer rides (boats, stairs) land loosely.
+    if (transport.type === CHARTER_SHIPS) return this._charterTo(transport, arrive, deadline);
+    if (transport.menu === SLASH_WEB) return this._cutWeb(transport, arrive, deadline);
+    const { CUT_THROUGH, WALK_INTO } = require("../client/navigation/Travel.PlayerSdk");
+    if (CUT_THROUGH.test(transport.menu)) return this._cutThrough(transport, arrive, deadline);
+    // A short hop (a door, a wall, a way walked into) lands on its one tile; longer rides (boats, stairs) land loosely.
     const from = { x: transport.from[0], y: transport.from[1], z: transport.from[2] };
-    const reach = from.z === arrive.z && chebyshev(from, arrive) <= TRANSPORT_ARRIVE_REACH ? 0 : TRANSPORT_ARRIVE_REACH;
+    const reach = WALK_INTO.test(transport.menu) || (from.z === arrive.z && chebyshev(from, arrive) <= TRANSPORT_ARRIVE_REACH) ? 0 : TRANSPORT_ARRIVE_REACH;
     const landed = () => {
       const now = this.sdk.client.read.getPlayer();
       return now.z === arrive.z && chebyshev(now, arrive) <= reach;
     };
-    const ride = Math.min(Math.max(1, deadline - this.sdk.client.read.tick()), (transport.ticks ?? 1) * 2 + TRANSPORT_WAIT_TICKS);
+    const onDeck = () => {
+      const now = this.sdk.client.read.getPlayer();
+      return transport.type === SHIPS && now.z > arrive.z && chebyshev(now, arrive) <= TRIP_DECK_REACH;
+    };
+    // Every wait and click here ends with the walk's own time: one more try is no more of it.
+    const budget = () => Math.max(0, deadline - this.sdk.client.read.tick());
+    const ride = () => Math.min(budget(), (transport.ticks ?? 1) * 2 + TRANSPORT_WAIT_TICKS);
+    const outOfTime = (clicked) => fail("timeout", `Ran out of time at ${transport.menu}`, { clicked });
+    let last;
     for (let click = 0; click < 2; click++) {
+      if (click && !budget()) return outOfTime(last);
       const clicked = this.sdk.client.actions.clickTransport(transport);
       if (clicked.error) return fail("blocked", clicked.error);
-      await this._waitUntil(() => landed() || !!this.sdk.client.read.getDialog(), ride);
+      last = clicked;
+      // A warning screen (Shantay Pass's desert) holds the click until it is answered. One this walk does not agree to is closed as before,
+      // and a script that means to go answers it (answerWarning).
+      const asks = () => this.sdk.client.queries.getWarning?.()?.question === true;
+      const over = () => landed() || onDeck() || !!this.sdk.client.read.getDialog() || asks();
+      let ends = this.sdk.client.read.tick() + ride();
+      const left = () => Math.max(0, ends - this.sdk.client.read.tick());
+      if (from.z === arrive.z && chebyshev(from, arrive) <= HOP_TILES && !clicked.opensFirst && !/^open$/i.test(clicked.option)) {
+        let dropped = false; // a click that did nothing is made once more; a second one is the way's answer
+        for (let tries = 1; tries < HOP_TRIES; tries++) {
+          const idle = await this._idleAt(from, over, left());
+          if (!idle || (idle === "still" && dropped) || !budget()) break;
+          dropped = idle === "still";
+          this.sdk.client.actions.clickTransport(transport);
+          ends = this.sdk.client.read.tick() + ride();
+        }
+      }
+      await this._waitUntil(over, left());
+      if (asks()) {
+        if (!this._agreesTo(this.sdk.client.queries.getWarning(), from, arrive)) {
+          await this.dismissBlockingUI({ timeoutTicks: Math.min(10, budget()) });
+          return fail("blocked", `${clicked.name} shows a warning that walkTo leaves to the script (answerWarning)`, { clicked });
+        }
+        if (!budget()) return outOfTime(clicked);
+        await this.sdk.client.actions.answerWarning(true);
+        await this._waitUntil(() => landed() || !!this.sdk.client.read.getDialog(), ride());
+      }
       if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
-      // With stopOnQuestion, what is only said first is clicked through, so a question after it (Femi's) stops the walk too.
-      const dialog = stopOnQuestion ? await this._throughStatements() : this.sdk.client.read.getDialog();
-      if (dialog?.kind === "options") return fail("dialogue", `${clicked.name} asks a question: answer it, then walk on`, { clicked, dialog });
-      if (dialog) {
-        await this.dismissBlockingUI();
+      if (onDeck()) return ok(`${clicked.option} ${clicked.name}`, { clicked, short: true });
+      const answers = TRIPS_ASKED_FOR.get(transport.menu);
+      if (answers) {
+        const there = () => chebyshev(this.sdk.client.read.getPlayer(), arrive) <= TRIP_DECK_REACH;
+        await this._askForTrip(answers, there, Math.min(TRIP_TALK_TICKS, budget()));
+        if (there()) return ok(`${clicked.option} ${clicked.name}`, { clicked, short: !landed() });
+      }
+      if (GATES_TALKED_THROUGH.has(transport.id)) {
+        await this._askForTrip([], landed, Math.min(TRIP_TALK_TICKS, budget()));
         if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
+      }
+      // With stopOnQuestion, what is only said first is clicked through, so a question after it (Femi's) stops the walk too.
+      const said = !!this.sdk.client.read.getDialog();
+      const dialog = stopOnQuestion ? await this._throughStatements(budget()) : this.sdk.client.read.getDialog();
+      if (dialog?.kind === "options") return fail("dialogue", `${clicked.name} asks a question: answer it, then walk on`, { clicked, dialog });
+      if (!budget()) return outOfTime(clicked);
+      if (said) {
+        if (dialog) await this.dismissBlockingUI({ timeoutTicks: Math.min(10, budget()) });
+        // "The ship sails to Corsair Cove...": the ship is under way behind its box.
+        if (transport.type === SHIPS) await this._waitUntil(() => landed() || onDeck(), ride());
+        // So is Larry's boat, behind "You navigate Larry's boat to the coast near Weiss...".
+        else if (transport.type === BOATS) await this._waitUntil(landed, Math.min(ride(), (transport.ticks ?? 1) + BOAT_WAIT_TICKS));
+        if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
+        if (onDeck()) return ok(`${clicked.option} ${clicked.name}`, { clicked, short: true });
+        if (!budget()) return outOfTime(clicked);
       }
       // An opened door leaves the player in front of it: step through.
       if (arrive.z === from.z && chebyshev(arrive, from) <= 1 && !clicked.opensFirst) {
         this.sdk.client.write.walk(arrive.x, arrive.y);
-        await this.sdk.client.actions.waitForSettle(5, arrive);
+        await this.sdk.client.actions.waitForSettle(Math.min(5, budget()), arrive);
         if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
       }
+      if (!budget()) return outOfTime(clicked);
+      if (clicked.opensFirst && await this._pickLock(clicked, deadline) === false) return fail("blocked", `Could not pick the lock of ${clicked.name}`, { clicked });
       if (!clicked.opensFirst) return fail("blocked", `Nothing happened after ${clicked.option} on ${clicked.name}`, { clicked });
     }
     return fail("blocked", `${transport.menu} did not open`);
+  }
+
+  /**
+   * The loc its Open found locked (the H.A.M. trapdoor), when it offers Pick-lock: picked until it no longer does. True once it is
+   * unlocked, false when the lock held, null when there is no lock to pick.
+   */
+  async _pickLock({ id, x, y }, deadline) {
+    const { read } = this.sdk.client;
+    const locked = () => read.getNearbyLocs({ radius: 4 }).find((loc) => loc.id === id && loc.x === x && loc.y === y
+      && (loc.options ?? []).some((option) => PICK_LOCK.test(option ?? "")));
+    const loc = locked();
+    if (!loc) return null;
+    await this.interactLoc(loc, loc.options.find((option) => PICK_LOCK.test(option ?? "")), { timeoutTicks: 5 });
+    return !!await this._waitUntil(() => !locked(), Math.min(PICK_LOCK_TICKS, Math.max(1, deadline - read.tick())));
   }
   // ---------------------------------------------------------------------------------------
   // Clicking things
@@ -590,7 +965,7 @@ class PlayerActions {
 module.exports = { PlayerActions, runPlanning, PLAN_ACTIVE, PLAN_MS_PER_TICK, PLAN_TURN_MS };
 
 // The helpers the topic files share with this class (they are the same bindings, not copies).
-Object.defineProperty(module.exports, "shared", { value: { ANVIL_LAYOUT, BANK_NOTE_VARBIT, CANT_REACH, CHARACTER_DESIGN_GROUP, DOOR_RETRIES, FINE_UNITS_PER_TILE, FOLLOW_SLACK, GE_BUY_SLOT, GE_COLLECT_ALL_CHILD, GE_CONFIRM_CHILD, GE_GROUP, GE_OFFER_ACTIONS_CHILD, GE_OFFER_SLOT_FIRST_CHILD, GE_SELL_SLOT, GE_SETUP_CHILD, GE_SETUP_PRICE_SLOT, GE_SETUP_QUANTITY_SLOT, GE_SIDE_ITEMS, HEADING_ANGLE, LOC_WALK_CANDIDATES, MAX_WALK_LEGS, Messages, PLAN_ACTIVE, PLAN_MS_PER_TICK, PLAN_SLICE, PLAN_STALE_TICKS, PLAN_TURN_MS, PlayerActions, SAIL_CHECK_TICKS, SAIL_MAX_REPLANS, SAIL_REACHED_TILES, SAIL_REPLAN_TICKS, SAIL_STALL_TICKS, SMITH_ALL_COMPONENT, TRANSPORT_ARRIVE_REACH, TRANSPORT_WAIT_TICKS, WALK_STEP, WALK_STEP_TICKS, cannotReach, chebyshev, fail, ge, headingToward, isRegExp, itemOptions, ok, pickByName, planning, runPlanning, sameTile, toRegex }, enumerable: false });
+Object.defineProperty(module.exports, "shared", { value: { ANVIL_LAYOUT, BANK_NOTE_VARBIT, CANT_REACH, CHARACTER_DESIGN_GROUP, DISPLAY_NAME, DOOR_RETRIES, FINE_UNITS_PER_TILE, FOLLOW_SLACK, GE_BACK_CHILD, GE_BUY_SLOT, GE_COLLECTION_CHILD, GE_COLLECTION_FIRST_SLOT, GE_COLLECT_ALL_CHILD, GE_CONFIRM_CHILD, GE_GROUP, GE_OFFER_ACTIONS_CHILD, GE_OFFER_SLOT_FIRST_CHILD, GE_SELL_SLOT, GE_SETUP_CHILD, GE_SETUP_PRICE_SLOT, GE_SETUP_QUANTITY_SLOT, GE_SIDE_ITEMS, HEADING_ANGLE, LOC_WALK_CANDIDATES, MAX_WALK_LEGS, Messages, PLAN_ACTIVE, PLAN_MS_PER_TICK, PLAN_SLICE, PLAN_STALE_TICKS, PLAN_TURN_MS, PlayerActions, SAIL_CHECK_TICKS, SAIL_MAX_REPLANS, SAIL_REACHED_TILES, SAIL_REPLAN_TICKS, SAIL_STALL_TICKS, SMITH_ALL_COMPONENT, TRANSPORT_ARRIVE_REACH, TRANSPORT_WAIT_TICKS, WALK_STEP, WALK_STEP_TICKS, cannotReach, aimAlong, chebyshev, fail, ge, headingToward, isRegExp, itemOptions, ok, pickByName, planning, runPlanning, sameTile, toRegex }, enumerable: false });
 
 // The methods of PlayerActions, by group and topic (docs/player-sdk.md, "Where the code lives").
 require("./Install.PlayerSdk").register("Actions", PlayerActions);

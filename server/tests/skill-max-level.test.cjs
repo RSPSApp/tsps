@@ -73,7 +73,8 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     const stage = event.player.attrs?.get?.('quest.eagles_peak.stage') ?? event.player.getAttribute?.('quest.eagles_peak.stage');
     event.unlocked = Number(stage) >= 35;
   };
-  const api = new Proxy({ core, emitCustomEvent: answerBoxTraps, spawnNpc() { return null; }, onServerStartup(handler) { startups.push(handler); } }, {
+  // World settings answer their default: the catch-all below would return a number for the Hunter speed.
+  const api = new Proxy({ core, emitCustomEvent: answerBoxTraps, getPluginConfig: (_key, fallback) => fallback, spawnNpc() { return null; }, onServerStartup(handler) { startups.push(handler); } }, {
     get(target, name) { return target[name] ?? ((...args) => hooks.push([name, ...args])); },
   });
   require("../plugins/skills/Hunter.plugin").register(api);
@@ -465,7 +466,7 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     const slow=hunter();send(slow);advance(101);
     assert.equal(slow.messages.at(-1),"Your falcon has left its prey. You see it heading back toward the falconer.");
     assert.equal(slow.experience.has(Skill.HUNTER),false,"lost prey gives no XP");
-    assert.equal(slow.equipment.get(core.Equipment.WEAPON_SLOT),I.FALCONERS_GLOVE_2);
+    assert.equal(slow.equipment.get(core.Equipment.WEAPON_SLOT),I.FALCONERS_GLOVE,"the glove is empty until Matthias fetches the falcon");
     api.emitCustomEvent=baseEmit;core.Projectile.prototype.sendProjectile=baseFlight;
 
     const crabId=[...Crabs.bases].find(([id])=>Crabs.species(new core.GameObject(id,q.getLocation(),10,0,null)).level===21)[0];
@@ -619,9 +620,12 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     assert.equal(Drift.experience(44,true),52.3);assert.equal(Drift.experience(47,false),46.2);assert.equal(Drift.experience(99,true),101.5);
     H.core.PrivateArea=class {constructor(){this.entities=[];}enter(p){p.setArea(this);}add(e){this.entities.push(e);e.setArea(this);}getObjects(){return this.entities.filter(e=>e instanceof core.GameObject);}leave(p){p.setArea(null);}destroy(){} };
     const anchors=[...Drift.bases].map(([id],i)=>new core.GameObject(id,new core.Location(i?3743:3746,i?10288:10295,1),10,0,null));
-    H.core.MapObjects.mapObjects=new Map([[0,anchors]]);H.core.RegionManager.loadMapFiles=()=>{};
+    const {MapObjectStore}=require("../dist/game/entity/impl/object/MapObjectStore");
+    H.core.MapObjects.mapObjects=new MapObjectStore();
+    for(const o of anchors){const at=o.getLocation();H.core.MapObjects.mapObjects.set(core.MapObjects.getHash(at.getX(),at.getY(),at.getZ()),[o]);}
+    H.core.RegionManager.loadMapFiles=()=>{};
     q.counts.clear();q.counts.set(I.DRIFT_NET,1);Drift.state(q).until=-1;Drift.enter(q);
-    const anchor=q.getPrivateArea().getObjects()[0];q.moveTo(anchor.getLocation().clone().add(0,1));
+    const anchor=q.getPrivateArea().getObjects().find(o=>o.getId()===anchors[0].getId());q.moveTo(anchor.getLocation().clone().add(0,1));
     Drift.setup({player:q,object:anchor});advance(2);
     const net=Drift.state(q).nets[anchor.getId()];assert.equal(net.count,0);
     const shoal=spawned.find(n=>n.getId()===core.NpcIdentifiers.FISH_SHOAL&&n.getLocation().getX()===3744);
@@ -671,7 +675,7 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
 
     // Tracking: the object the visible tracks lead to reveals the next set, and the last one hides the kebbit.
     const t = player(), tracked = [];
-    t.counts.set(I.NOOSE_WAND, 1); t.sendMessage = m => tracked.push(m);
+    t.equipment.set(core.Equipment.WEAPON_SLOT, I.NOOSE_WAND); t.sendMessage = m => tracked.push(m);
     const trailAt = ([x, y, z]) => new core.GameObject(1, new core.Location(x, y, z), 10, 0, null);
     const segmentOf = varbit => Tracking.data.segments.find(s => s.varbit === varbit);
     const burrow = trailAt(Tracking.data.segments.find(s => s.burrow && s.kebbit === "feldip_weasel").start);
@@ -1209,6 +1213,13 @@ test("as captured: a Sailing unlock box shows the level's pictures beside its te
     assert.ok(names.length === 1 || names.length === 2, `Sailing ${level}`);
     for (const name of names) assert.ok(Number.isInteger(objId(name)), `Sailing ${level}: ${name}`);
   }
+
+  // The hemp trawling net is at 76 since 7 January 2026 (Wiki, Hemp trawling net 15432802), not at 79.
+  const hemp = Object.keys(unlocks.Sailing).filter((level) => /hemp trawling net/i.test(JSON.stringify(unlocks.Sailing[level])));
+  assert.deepEqual(hemp, ["76"]);
+  assert.deepEqual(Object.keys(pictures.Sailing).filter((level) => pictures.Sailing[level].includes("sailing_skillguide_hemp_trawling_net")), ["76"]);
+  assert.deepEqual([unlocks.Sailing[79], pictures.Sailing[79]], [["You have unlocked: Gale catcher and Drumstick Isle."],
+    ["sailing_skillguide_gale_catcher", "sailing_skillguide_mooring_point"]], "Transcript:Sailing 15416882");
 
   const submit = core.TaskManager.submit, tasks = [];
   core.TaskManager.submit = (task) => tasks.push(task);
@@ -1853,7 +1864,7 @@ test("the cache Shrine of Ralos Bask action restores Prayer without reducing boo
     assert.equal(bask({ player }), true);
     assert.equal(player.skills.getCurrentLevel(Skill.PRAYER), Math.max(current, 70));
     const restored = current < 70;
-    assert.deepEqual(player.messages, [restored ? "You recharge your Prayer points." : "You already have full Prayer points."]);
+    assert.deepEqual(player.messages, [restored ? "You recharge your Prayer Points." : "You already have full Prayer Points."]);
     assert.deepEqual(player.animations, restored ? [645] : []);
     assert.equal(player.sent.filter(([type, id]) => type === "sendSoundEffect" && id === 2674).length, restored ? 1 : 0);
     if (restored) assert.equal(player.prayerPointDrain, 0, "praying clears the drain counter (b0ffb7704)");

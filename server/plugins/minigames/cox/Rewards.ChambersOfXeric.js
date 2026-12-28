@@ -141,11 +141,7 @@ function itemName(id) {
  * so a banked or worn Xeric's cape (or dark journal) was handed out again and again.
  */
 function owns(player, id) {
-  const searchTab = Shared.core().Bank.BANK_SEARCH_TAB_INDEX;
-  return player.getInventory().contains(id)
-    || (player.getEquipment?.().contains?.(id) ?? false)
-    || (player.getBanks?.() ?? []).some((bank, tab) => tab !== searchTab && bank?.contains?.(id))
-    || Storage.privatelyHeld(player, id);
+  return Shared.core().Bank.owns(player, id) || Storage.privatelyHeld(player, id);
 }
 
 /** The noted form of an item, if it has one. */
@@ -168,32 +164,56 @@ function give(raid, username, id, amount = 1) {
 
 // ---------------------------------------------------------------- completion
 
+/** Everyone the raid is still for: those inside, and those logged out who may come back to it. */
+function everyone(raid) {
+  return [...raid.players, ...(raid.absent?.values() ?? [])];
+}
+
+const beatTarget = (raid) => raid.challenge && raid.duration <= targetTicks(raid.scale);
+
+function targetMessage(player) {
+  player.sendMessage("Your team beat the challenge target time and you earned an extra 5000 points.");
+}
+
 function completed(raid) {
-  const raiders = [...raid.players];
-  const size = raid.scale;
-  const inTime = raid.challenge && raid.duration <= targetTicks(size);
-  for (const player of raiders) {
-    if (!inTime) continue;
-    player.sendMessage("Your team beat the challenge target time and you earned an extra 5000 points.");
-    raid.addPoints(player, POINTS.TARGET_BONUS);
+  const inTime = beatTarget(raid);
+  if (inTime) {
+    for (const player of raid.players) targetMessage(player);
+    for (const player of everyone(raid)) raid.addPoints(player, POINTS.TARGET_BONUS);
   }
   // rsprox 3389: the Timeboard notice comes after the target-time message, before the completion one.
   Timeboard.record(raid);
-  for (const player of raiders) {
-    player.getPacketSender().sendJingle(COMPLETE_JINGLE, 0);
-    // rsprox captures 843, 3389, 820 (a new best) and the two CM runs (not), word for word, closing tags included.
-    const previous = recordBest(player, raid);
-    const best = previous == null ? " (new personal best)</col>" : ` Personal best: </col><col=ff0000>${Shared.formatTicks(previous, player)}</col>`;
-    Shared.raidNotice(player, `<col=ef20ff>Congratulations - your raid is complete!</col><br>Team size: <col=ff0000>${teamSize(size)}</col> Duration:</col> <col=ff0000>${Shared.formatTicks(raid.duration, player)}</col>${best}`);
-    const attribute = raid.challenge ? Shared.ATTR.CHALLENGE_KILLS : Shared.ATTR.KILLS;
-    const count = (Number(player.getAttribute(attribute)) || 0) + 1;
-    player.setAttribute(attribute, count);
-    player.sendMessage(`Your completed Chambers of Xeric${raid.challenge ? " Challenge Mode" : ""} count is: <col=ff0000>${count}</col>.`);
-    // For content that asks how the raid went (a league's timed raid tasks).
-    Shared.api().emitCustomEvent("cox:completed", { player, challenge: raid.challenge === true, solo: size === 1, ticks: raid.duration, inTime });
-    Shared.api().emitCustomEvent("diary:task", { player, diary: "kourend", task: "complete-a-raid-in-the-chambers-of-xeric" });
-  }
+  for (const player of [...raid.players]) credit(raid, player, inTime);
   generate(raid, inTime);
+}
+
+/**
+ * Back in the raid after it was completed without them (Wiki: "logging out until the raid party has all left" is what
+ * takes a raider out of it): their count and messages, and the chest's light if their loot is in it.
+ */
+function returned(raid, player) {
+  const inTime = beatTarget(raid);
+  if (inTime) targetMessage(player);
+  credit(raid, player, inTime);
+  const name = player.getUsername();
+  if (rewardsOf(raid).get(name)?.length) lightChest(raid, player);
+}
+
+/** One raider's jingle, best, count and events. */
+function credit(raid, player, inTime) {
+  const size = raid.scale;
+  player.getPacketSender().sendJingle(COMPLETE_JINGLE, 0);
+  // rsprox captures 843, 3389, 820 (a new best) and the two CM runs (not), word for word, closing tags included.
+  const previous = recordBest(player, raid);
+  const best = previous == null ? " (new personal best)</col>" : ` Personal best: </col><col=ff0000>${Shared.formatTicks(previous, player)}</col>`;
+  Shared.raidNotice(player, `<col=ef20ff>Congratulations - your raid is complete!</col><br>Team size: <col=ff0000>${teamSize(size)}</col> Duration:</col> <col=ff0000>${Shared.formatTicks(raid.duration, player)}</col>${best}`);
+  const attribute = raid.challenge ? Shared.ATTR.CHALLENGE_KILLS : Shared.ATTR.KILLS;
+  const count = (Number(player.getAttribute(attribute)) || 0) + 1;
+  player.setAttribute(attribute, count);
+  player.sendMessage(`Your completed Chambers of Xeric${raid.challenge ? " Challenge Mode" : ""} count is: <col=ff0000>${count}</col>.`);
+  // For content that asks how the raid went (a league's timed raid tasks).
+  Shared.api().emitCustomEvent("cox:completed", { player, challenge: raid.challenge === true, solo: size === 1, ticks: raid.duration, inTime });
+  Shared.api().emitCustomEvent("diary:task", { player, diary: "kourend", task: "complete-a-raid-in-the-chambers-of-xeric" });
 }
 
 /** Team size as the completion message has it: "Solo", "24+ players" (captures); the rest by the Wiki's target-time bands. */
@@ -261,8 +281,13 @@ function uniqueBoosts(raiders) {
   return boosts;
 }
 
+/** The light over the chest: purple for a raider with a unique in it. */
+function lightChest(raid, player) {
+  player.getPacketSender().sendVarbit(Shared.VARBIT.REWARD_LIGHT, raid.uniqueNames?.has(player.getUsername()) ? LIGHT.PURPLE : LIGHT.WHITE);
+}
+
 function generate(raid, inTime) {
-  const raiders = [...raid.players];
+  const raiders = everyone(raid);
   const named = new Map(raiders.map((player) => [player.getUsername(), player]));
   const entrants = [...raid.original];
   const mode = raid.challenge ? 1 : 0;
@@ -318,10 +343,11 @@ function generate(raid, inTime) {
         special.push([name, ITEM.DUST]);
       }
     }
-    player.getPacketSender().sendVarbit(Shared.VARBIT.REWARD_LIGHT, uniques.has(name) ? LIGHT.PURPLE : LIGHT.WHITE);
   }
+  raid.uniqueNames = uniques;
+  for (const player of raid.players) lightChest(raid, player);
   if (special.length) {
-    for (const player of raiders) {
+    for (const player of raid.players) {
       Shared.raidMessage(player, "Special loot:");
       for (const [name, id] of special) Shared.raidNotice(player, `<col=ef20ff>${Shared.displayName(named.get(name))} -</col> <col=ff0000>${itemName(id)}</col>`);
     }
@@ -462,16 +488,18 @@ function takeAll({ player }) {
 
 function bankAll({ player }) {
   const raid = Raid.raidOf(player);
-  if (!raid) return true;
+  if (!raid || !Shared.core().Bank.takesDeliveries(player)) return true;
   claimPetLoot(player, raid);
-  const { Item, Bank } = Shared.core();
+  const { Item, Bank, ItemDefinition } = Shared.core();
   const items = rewardsOf(raid).get(player.getUsername()) ?? [];
   for (let index = items.length - 1; index >= 0; index--) {
     const entry = items[index];
-    const bank = player.getBank(Bank.getTabForItem(player, entry.id));
-    const banked = bank.getAddableAmount(new Item(entry.id, entry.amount));
+    // A bank holds the item itself, never its note, as an ordinary deposit does it.
+    const id = ItemDefinition.forId(entry.id).unNote();
+    const bank = player.getBank(Bank.getTabForItem(player, id));
+    const banked = bank.getAddableAmount(new Item(id, entry.amount));
     if (banked <= 0) continue;
-    bank.add(new Item(entry.id, banked), false);
+    bank.add(new Item(id, banked), false);
     if (entry.id === ITEM.TABLET) player.setAttribute(ATTR_TABLET, true);
     entry.amount -= banked;
     if (entry.amount <= 0) items.splice(index, 1);
@@ -562,6 +590,7 @@ module.exports = function registerCoxRewards(api) {
   api.persistAttribute(ATTR_TABLET);
   api.persistAttribute(ATTR_BEST);
   Raid.onComplete(completed);
+  Raid.onReturn(returned);
   Raid.onLeave(unclaimedLoot);
   api.onCustomEvent("collection-log:category-count", collectionLogCount);
   api.onCustomEvent("treasure-trails:unclaimed", ({ player, items }) =>

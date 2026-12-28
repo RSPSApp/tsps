@@ -133,19 +133,56 @@ test('Halgrive: declining either way leaves the quest unstarted', async (t) => {
   assert.equal(count(f, FEED), 0);
 });
 
-test('Halgrive: the quest starts with the feed line, and the feed comes in an item box (t199)', async (t) => {
+test('Halgrive: the quest starts with the feed, on the continue of the line that offers it', async (t) => {
   const f = actor(t, bare);
   let startedOn = null;
   const set = h.quest().setStage;
   t.mock.method(h.quest(), 'setStage', (player, value) => { startedOn ??= f.said.at(-1)?.text; return set(player, value); });
   const said = await talkTo(f, HALGRIVE, ["What's wrong?", 'Yes.']);
-  assert.equal(startedOn, 'Doctor Orbon should have something suitable. You should be able to find him in the chapel just north of here.');
+  assert.equal(startedOn, 'Please also take this poisoned sheep feed; we believe poisoning the sheep will minimise the risk of airborne contamination, and is of course also more humane to the sheep.');
   assert.equal(h.stage(f), 1);
   assert.equal(count(f, FEED), 1);
   assert.ok(texts(f).some((m) => /^You've started a new quest: .*Sheep Herder/.test(m)));
   assert.ok(said.some((s) => s === 'ItemStatementDialogue: The councillor gives you some poisoned sheep feed.'), said.join('\n'));
   assert.ok(said.at(-1).includes('There should be four in total.'));
   assert.ok(!said.some((s) => s.includes("Are you sure it's the plague?")), 'not asked before Biohazard (1003243, 1001677)');
+});
+
+/** Halgrive's start up to the line that offers the feed. */
+async function talkToFeedLine(f) {
+  const halgrive = h.spawn(f, HALGRIVE, [2616, 3297, 0]);
+  stand(f, 2615, 3297);
+  await h.talk(f, halgrive);
+  const picks = ["What's wrong?", 'Yes.'];
+  for (let i = 0; i < 40 && !h.shown(f)?.text.startsWith('Please also take this'); i++) {
+    if (h.shown(f)?.who === 'menu') await h.choose(f, picks.shift());
+    else await h.continueLine(f);
+  }
+  assert.ok(h.shown(f).text.startsWith('Please also take this'));
+}
+
+test('Halgrive: leaving at the feed line starts nothing, and the start can be taken again', async (t) => {
+  const f = actor(t, bare);
+  await talkToFeedLine(f);
+  turn(f, 5);
+  assert.deepEqual([h.stage(f), count(f, FEED)], [0, 0], 'the line is still open');
+  await f.connection.dispatch([{ type: 'move', worldX: 2613, worldY: 3297, modifierFlags: 0, run: false }]);
+  turn(f, 6);
+  assert.deepEqual([h.shown(f), h.stage(f), count(f, FEED)], [null, 0, 0]);
+  await talkToFeedLine(f);
+  await h.continueLine(f);
+  assert.deepEqual([h.stage(f), count(f, FEED), h.shown(f).text], [1, 1, 'The councillor gives you some poisoned sheep feed.']);
+  assert.deepEqual(f.messages.filter((m) => /started a new quest|gives you some poisoned/.test(m.text)).map((m) => m.tick), [f.tick, f.tick]);
+});
+
+test('Halgrive: starting with a full pack leaves one feed on the floor', async (t) => {
+  const f = actor(t, bare);
+  inventory(f).adds(1925, 28);
+  await talkToFeedLine(f);
+  await h.continueLine(f);
+  const floor = ground(f, FEED);
+  t.after(() => floor.forEach((item) => core.ItemOnGroundManager.deregister(item)));
+  assert.deepEqual([h.stage(f), floor.length, count(f, FEED)], [1, 1, 0]);
 });
 
 test('Halgrive: only a player who has finished Biohazard doubts the plague (1002073, 1003173)', async (t) => {
@@ -323,10 +360,9 @@ test('A sheep that cannot go on is nudged one tile, east before south (all 35 re
   assert.deepEqual(at(npc), [2594, 3357], 'south, one tile');
 });
 
-test('Left alone the sheep stands a while, then walks home by itself', async (t) => {
+test('Left alone the sheep stands until its "Baa", then walks home by itself (Wiki)', async (t) => {
   const f = actor(t);
-  let roll = 0.99;
-  t.mock.method(Math, 'random', () => roll);
+  t.mock.method(Math, 'random', () => 0.99);
   const npc = sheepAt(f, 6179, OPEN_GRASS);
   npc.getMovementCoordinator().setRadius(3);
   stand(f, OPEN_GRASS[0] - 1, OPEN_GRASS[1]);
@@ -334,28 +370,141 @@ test('Left alone the sheep stands a while, then walks home by itself', async (t)
   turn(f, 5);
   stand(f, OPEN_GRASS[0] - 5, OPEN_GRASS[1] - 5);
   turn(f, 30);
-  assert.deepEqual(at(npc), [OPEN_GRASS[0] + 4, OPEN_GRASS[1]], 'no walk home while the roll fails');
-  roll = 0.03;
+  assert.deepEqual(at(npc), [OPEN_GRASS[0] + 4, OPEN_GRASS[1]], 'no walk home before it');
+  baa(npc, 'BAAAAA!');
+  turn(f, 2);
+  assert.deepEqual(at(npc), [OPEN_GRASS[0] + 4, OPEN_GRASS[1]], 'nor on another cry');
+  baa(npc);
   turn(f);
-  roll = 0.99;
+  assert.deepEqual(at(npc), [OPEN_GRASS[0] + 3, OPEN_GRASS[1]], 'it sets off at once');
   turn(f, 8);
   assert.equal(npc.isScriptedMovement(), false);
   assert.deepEqual(at(npc), OPEN_GRASS);
 });
 
+test('A "Baa" on the run turns the sheep after its step; a new prod still wins (7cbe4841879e43c6845039d3b05af119 t57, t58)', async (t) => {
+  const f = actor(t);
+  t.mock.method(Math, 'random', () => 0.99);
+  const [x, y] = OPEN_GRASS;
+  const npc = sheepAt(f, 6179, OPEN_GRASS, [x - 6, y]);
+  npc.getMovementCoordinator().setRadius(3);
+  const walk = (ticks) => Array.from({ length: ticks }, () => { turn(f); return at(npc)[0] - x; });
+  stand(f, x - 1, y);
+  await prod(f, npc);
+  assert.deepEqual(walk(1), [1]);
+  baa(npc);
+  stand(f, x, y);
+  await prod(f, npc);
+  assert.deepEqual(walk(6), [2, 3, 4, 5, 5, 5], 'the prod after it holds: four tiles from it');
+
+  stand(f, x + 4, y);
+  await prod(f, npc);
+  const from = at(npc)[0] - x;
+  assert.deepEqual(walk(1), [from + 1]);
+  stand(f, x, y - 5);
+  baa(npc);
+  assert.deepEqual(walk(3), [from, from - 1, from - 2]);
+});
+
+test('The ambient chatter itself says the "Baa" that turns a herded sheep', async (t) => {
+  const { _test: chatter } = require('../plugins/npcs/NpcChatter.plugin');
+  t.mock.method(Math, 'random', () => 0.99);
+  const [x, y] = OPEN_GRASS;
+  const f = actor(t);
+  const npc = sheepAt(f, 6179, OPEN_GRASS, [x - 6, y]);
+  npc.getMovementCoordinator().setRadius(3);
+  stand(f, x - 1, y);
+  await prod(f, npc);
+  stand(f, x, y - 5); // out of its way home
+  chatter.live.add(npc); // its task has run since the server started
+  chatter.schedule.set(npc, { next: core.World.getProcessCycle() + 2, index: 0 });
+  const path = [];
+  for (let i = 0; i < 5; i++) { turn(f); path.push(at(npc)[0] - x); }
+  assert.deepEqual(npc.said.map(([, text]) => text), ['BAAAAA!', 'Baa']);
+  assert.deepEqual(path, [1, 2, 1, 0, -1], 'the step of its "Baa", then home');
+});
+
+test('A nudged sheep waits for the first open side, though another is free (2ffabf3c62dd482587cd002761c781e9 t28652 to t28655)', async (t) => {
+  t.mock.method(Math, 'random', () => 0.99);
+  const open = (tile, step) => core.RegionManager.canMovestart(loc(...tile), loc(tile[0] + step[0], tile[1] + step[1]), 1, 1, null);
+  const tile = [2609, 3342];
+  assert.deepEqual([[0, -1], [1, 0], [-1, 0]].map((step) => open(tile, step)), [false, true, true], 'control: blocked south, open east and west');
+  const f = actor(t);
+  const npc = sheepAt(f, 6179, tile), other = sheepAt(f, 6179, [2610, 3342]);
+  stand(f, 2609, 3343);
+  await prod(f, npc);
+  turn(f, 4);
+  assert.deepEqual(at(npc), tile, 'it waits for the sheep to its east');
+  other.setLocation(loc(2611, 3343));
+  turn(f);
+  assert.deepEqual(at(npc), [2610, 3342], 'and steps there once that one has left');
+  turn(f, 4);
+  assert.deepEqual(at(npc), [2610, 3342], 'one tile');
+});
+
+test('A sheep waits for whoever stands in its way, and finishes its four tiles once they have left (93ca230a5cb74b7a9a70a1184af3e23b t455 to t461)', async (t) => {
+  t.mock.method(Math, 'random', () => 0.99);
+  const [x, y] = OPEN_GRASS;
+  for (const tile of [1, 2, 4]) {
+    const f = actor(t), other = actor(t, { spot: [x + tile, y] });
+    const npc = sheepAt(f, 6179, OPEN_GRASS);
+    stand(f, x - 1, y);
+    await prod(f, npc);
+    const path = [];
+    for (let i = 0; i < 8; i++) {
+      turn(f);
+      path.push(at(npc)[0] - x);
+    }
+    assert.deepEqual([...new Set(path)].at(-1), tile - 1, `stops before the player: ${path}`);
+    assert.equal(at(npc)[1], y, 'and is not nudged aside');
+    stand(other, x, y - 4);
+    for (let i = tile; i <= 4; i++) { turn(f); assert.deepEqual(at(npc), [x + i, y]); }
+    turn(f, 3);
+    assert.deepEqual(at(npc), [x + 4, y], 'four tiles in all');
+    for (const sheep of f.sheep) core.World.getNpcs().remove(sheep);
+  }
+});
+
+test('A sheep held up by another player can be prodded another way, and still turns for home', async (t) => {
+  t.mock.method(Math, 'random', () => 0.99);
+  const [x, y] = OPEN_GRASS;
+  const f = actor(t);
+  actor(t, { spot: [x + 2, y] });
+  const npc = sheepAt(f, 6179, OPEN_GRASS, [x - 6, y]);
+  npc.getMovementCoordinator().setRadius(3);
+  stand(f, x - 1, y);
+  await prod(f, npc);
+  turn(f, 4);
+  assert.deepEqual(at(npc), [x + 1, y]);
+  stand(f, x + 1, y - 1);
+  await prod(f, npc);
+  turn(f, 6);
+  assert.deepEqual(at(npc), [x + 1, y + 4]);
+  stand(f, x, y + 4);
+  actor(t, { spot: [x + 2, y + 4] });
+  await prod(f, npc);
+  turn(f, 3);
+  assert.deepEqual(at(npc), [x + 1, y + 4]);
+  stand(f, x - 4, y - 4);
+  baa(npc);
+  turn(f, 3);
+  assert.ok(at(npc)[0] < x + 1, `on its way home, at ${at(npc)}`);
+});
+
+/** The sheep's ambient line, as NpcChatter announces it. */
+const baa = (npc, text = 'Baa') => h.PM.emitCustomEvent('npc:chatter', { npc, text });
+
 /** A loose sheep prodded once where it stands, then let go: `ticks` of its own walk. */
 async function letGo(t, f, npc) {
-  let roll = 0.99;
-  t.mock.method(Math, 'random', () => roll);
+  t.mock.method(Math, 'random', () => 0.99);
   const [x, y] = at(npc);
   const side = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => core.RegionManager.canMovestart(loc(x + dx, y + dy), loc(x, y), 1, 1, null));
   stand(f, x + side[0], y + side[1]);
   await prod(f, npc);
   turn(f, 5);
   assert.equal(npc.isScriptedMovement(), true);
-  roll = 0;
+  baa(npc);
   turn(f);
-  roll = 0.99;
   assert.equal(npc.isScriptedMovement(), false);
 }
 
@@ -607,20 +756,78 @@ test('The journal as recorded at each stage (t210, t253, t260, t1124, t1227)', a
     'I managed to herd all of the Diseased Sheep into a pen. I then safely disposed of them. I should return to Councillor Halgrive and let him know.');
 });
 
-test('Completion: everything lands on continuing the 100 coins line, once (t1301)', async (t) => {
+/** Halgrive's last two lines, as six rsprox.com recordings show them (157fad2b7c7049c39bd04be6af5c4207 t287 to t297). */
+const REIMBURSE = 'reimburse you the 100 gold', FURTHER = 'please accept this further 3000 coins as a reward.';
+async function talkToLastLine(f) {
+  const halgrive = h.spawn(f, HALGRIVE, [2616, 3297, 0]);
+  stand(f, 2615, 3297);
+  await h.talk(f, halgrive);
+  for (let i = 0; i < 4 && !h.shown(f)?.text.includes(REIMBURSE); i++) await h.continueLine(f);
+  assert.ok(h.shown(f).text.includes(REIMBURSE), h.shown(f).text);
+  await h.continueLine(f);
+  return halgrive;
+}
+const paid = (f) => [h.stage(f), count(f, COINS), f.player.getAttribute('quest.points') ?? 0, f.player.getInterfaceId() === 153];
+
+test('Completion: his 3,000 coins line waits to be read, and its continue pays', async (t) => {
+  const f = actor(t, { sheep: [BURNT, BURNT, BURNT, BURNT], items: [FEED], prod: false });
+  await talkToLastLine(f);
+  assert.ok(h.shown(f).text.includes(FURTHER), h.shown(f)?.text);
+  turn(f, 10);
+  assert.ok(h.shown(f).text.includes(FURTHER), 'still there ten ticks on');
+  assert.deepEqual([...paid(f), count(f, FEED)], [2, 0, 0, false, 1], 'nothing yet');
+  assert.equal(texts(f).filter((m) => m.includes(FURTHER)).length, 1);
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null);
+  assert.deepEqual([...paid(f), count(f, FEED)], [3, 3100, 4, true, 0]);
+});
+
+test('Completion: leaving at the 3,000 coins line pays nothing, and he can be asked again', async (t) => {
+  const leave = {
+    'walking off': (f) => f.connection.dispatch([{ type: 'move', worldX: 2613, worldY: 3297, modifierFlags: 0, run: false }]),
+    'a teleport': (f) => core.TeleportHandler.teleport(f.player, loc(3222, 3218), core.TeleportType.NORMAL, false),
+    'being moved': (f) => f.player.moveTo(loc(3222, 3218)),
+    death: (f) => f.player.appendDeath(),
+    'a logout': (f) => h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() }),
+  };
+  for (const [how, act] of Object.entries(leave)) {
+    const f = actor(t, { sheep: [BURNT, BURNT, BURNT, BURNT], prod: false });
+    await talkToLastLine(f);
+    await act(f);
+    turn(f, 8);
+    assert.deepEqual(paid(f).slice(0, 3), [2, 0, 0], how);
+  }
+  const f = actor(t, { sheep: [BURNT, BURNT, BURNT, BURNT], prod: false });
+  await talkToLastLine(f);
+  await leave['walking off'](f);
+  turn(f, 6);
+  await talkToLastLine(f);
+  await h.continueLine(f);
+  assert.deepEqual(paid(f), [3, 3100, 4, true]);
+});
+
+test('Completion: two continues in one tick on the last line pay once', async (t) => {
+  const f = actor(t, { sheep: [BURNT, BURNT, BURNT, BURNT], prod: false });
+  await talkToLastLine(f);
+  const press = { type: 'dialogue_continue', widgetId: 231 << 16, childIndex: -1 };
+  await f.connection.dispatch([press, press]);
+  turn(f, 3);
+  assert.deepEqual(paid(f), [3, 3100, 4, true]);
+});
+
+test('Completion: everything lands on the last continue, once', async (t) => {
   const f = actor(t, { sheep: [BURNT, BURNT, BURNT, DEAD], items: [FEED], prod: false, spot: [2615, 3297] });
   assert.ok((await talkTo(f, HALGRIVE)).at(-1).includes("Okay, I'll get to it."), 'not with one still to burn');
   f.player.setAttribute(DISPOSAL, disposal(BURNT, BURNT, BURNT, BURNT));
   const jingles = [];
   const sender = f.player.getPacketSender();
-  t.mock.method(sender, 'sendJingle', (id) => { jingles.push(id); return sender; });
+  t.mock.method(sender, 'sendJingle', (...args) => { jingles.push(args); return sender; });
   const experience = f.player.getSkillManager().getExperience(core.Skill.HUNTER);
   const said = await talkTo(f, HALGRIVE);
-  assert.ok(said.at(-1).includes('reimburse you the 100 gold'), said.join('\n'));
-  assert.ok(texts(f).some((m) => m.includes('please accept this further 3000 coins as a reward.')), 'kept in the chat history');
+  assert.ok(said.at(-2).includes(REIMBURSE) && said.at(-1).includes(FURTHER), said.join('\n'));
   assert.deepEqual([h.stage(f), count(f, COINS), count(f, FEED), f.player.getAttribute('quest.points')], [3, 3100, 0, 4]);
   assert.equal(f.player.getSkillManager().getExperience(core.Skill.HUNTER) - experience, 1000);
-  assert.deepEqual(jingles, [154]);
+  assert.deepEqual(jingles, [[154, 5869]]);
   assert.deepEqual(COLOURS.map(([, , bit]) => varbit(f, bit)), [0, 0, 0, 0]);
   assert.equal(f.player.getInterfaceId(), 153, 'the scroll is open');
   const model = f.calls.find((c) => c.name === 'sendItemOnInterfaces' && (c.args[0] >>> 16) === 153);

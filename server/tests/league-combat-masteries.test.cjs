@@ -669,6 +669,15 @@ test("the passives: saved runes, charges and ammunition; bigger heals; double ac
     return damage.getDamage();
   };
   assert.equal(incoming(six, 100), 85);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 13, 14, 20, 35, 50].map((base) => incoming(six, base)), [0, 1, 2, 3, 4, 5, 6, 6, 12, 12, 17, 30, 43],
+    "the 15% is rounded down, not the damage left (recorded)");
+  const capped = (base, health) => {
+    const damage = new HitDamage(base, HitMask.RED);
+    damage.capTo(health);
+    modifiers.incoming(six, damage);
+    return damage.getDamage();
+  };
+  assert.deepEqual([capped(40, 10), capped(11, 10), capped(20, 1)], [10, 10, 1], "taken off the roll, then capped to the health left");
   assert.equal(incoming(one, 100), 100);
   assert.equal(incoming(trailblazer, 100), 100);
 
@@ -766,7 +775,8 @@ test("Magic I and IV judge the undefended roll: a defender's damage reduction ap
   const max = core.DamageFormulas.sourceHitBounds(caster, CombatType.MAGIC, defender).maximum;
   assert.ok(Math.floor(max * 0.85) <= Math.floor(max * 0.9), "the reduced max roll would fail the 90% test");
   core.CombatFactory.applyHitTimeDefences(hit);
-  assert.equal(hit.getTotalDamage(), Math.floor(Math.floor(max * 1.5) * 0.85), "Magic I's +50% first, then the defender's -15% at impact");
+  const raised = Math.floor(max * 1.5);
+  assert.equal(hit.getTotalDamage(), raised - Math.floor(raised * 15 / 100), "Magic I's +50% first, then the defender's -15% at impact");
   caster.setHitpoints(50);
   hooks.onCombatHitResolved({ attacker: caster, target: defender, hit });
   assert.equal(caster.getHitpoints(), 50 + Math.floor(Math.floor(hit.getTotalDamage() * 0.1) * 1.2), "Magic IV heals 10% of the damage dealt");

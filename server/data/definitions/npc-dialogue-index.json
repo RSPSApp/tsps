@@ -38862,7 +38862,8 @@
         "going-to-entrana-placing-the-pouch-on-the-altar",
         "going-to-entrana-the-surprise",
         "going-to-entrana-talking-to-the-high-priest-again",
-        "investigating-the-surprise-returning-to-the-high-priest-in-entrana"
+        "investigating-the-surprise-returning-to-the-high-priest-in-entrana",
+        "investigating-the-surprise-talking-to-the-high-priest-again"
       ]
     },
     {
@@ -46935,7 +46936,8 @@
         "going-to-entrana-placing-the-pouch-on-the-altar",
         "going-to-entrana-the-surprise",
         "going-to-entrana-talking-to-the-high-priest-again",
-        "investigating-the-surprise-returning-to-the-high-priest-in-entrana"
+        "investigating-the-surprise-returning-to-the-high-priest-in-entrana",
+        "investigating-the-surprise-talking-to-the-high-priest-again"
       ]
     },
     {
@@ -143987,6 +143989,22 @@
         "hunting-the-birds-speaking-to-farmer-bea-again",
         "hunting-the-birds-after-crafting-some-wasp-darts-but-less-than-50",
         "hunting-the-birds-after-crafting-50-wasp-darts"
+      ]
+    }
+  ],
+  "1759": [
+    {
+      "page": "Transcript:Squire (Void Knights)",
+      "variants": [
+        "standard-dialogue-void-knight-outpost"
+      ]
+    }
+  ],
+  "1761": [
+    {
+      "page": "Transcript:Squire (Void Knights)",
+      "variants": [
+        "standard-dialogue-void-knight-outpost"
       ]
     }
   ]

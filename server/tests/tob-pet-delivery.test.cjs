@@ -24,7 +24,7 @@ function actor(t){
 function vault(t,group){
   const party=Parties.create(group[0].p);for(const f of group.slice(1)){party.apply(f.p);assert.equal(party.accept(f.p),true);}
   const raid=new Raid.Raid(party);for(const f of group)raid.member(f.p).roomStats("VERZIK").damage=100;
-  t.mock.method(Math,"random",()=>0);const room=raid.buildRoom("REWARDS");
+  t.mock.method(Math,"random",()=>0);for(const f of group)raid.member(f.p).tookPart=true;const room=raid.buildRoom("REWARDS");
   for(const f of group){raid.arrive(f.p,room);f.p.needsPlacement=false;f.p.getPacketSender().sendInterfaceRemoval();}
   t.after(()=>{if(Raid.raids.has(raid.id))raid.dispose();});return {raid,room};
 }

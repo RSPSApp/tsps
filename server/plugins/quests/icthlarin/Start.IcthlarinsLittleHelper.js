@@ -11,6 +11,8 @@
  * - The rock north-east of her tent (6621, its multiloc open from stage 2) leads in, the wall crack (6620,
  *   world/data/loc-teleports.json) back out.
  */
+const { died } = require("../../world/Landing");
+
 function createStart(api, state, common, { STAGE, VARBIT, JARS }) {
   const { Location, NpcIdentifiers, Skill } = api.core;
 
@@ -105,7 +107,7 @@ function createStart(api, state, common, { STAGE, VARBIT, JARS }) {
     common.lock(player, true);
     common.fade(player, common.FADE.TO_BLACK);
     common.later(player, 2, () => {
-      player.moveTo(new Location(...INSIDE_CITY));
+      if (!died(player)) player.moveTo(new Location(...INSIDE_CITY));
       common.later(player, 1, () => {
         common.lock(player, false);
         common.fade(player, common.FADE.FROM_BLACK, { close: 2 });

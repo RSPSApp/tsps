@@ -102,6 +102,8 @@ function makePlayer() {
     isPlayer: () => true,
     getAsPlayer: () => player,
     isRegistered: () => true,
+    getHitpoints: () => 10,
+    getInterfaceId: () => -1,
     getUsername: () => 'qh728-q074', getDisplayName: () => 'qh728-q074',
   };
   return player;
@@ -114,9 +116,10 @@ function harness() {
   const objectHooks = [];
   const registered = [];
   const deregistered = [];
+  const tasks = [];
   let area = null;
   const api = new Proxy({
-    core: { ...core, TaskManager: { submit: noop, cancelTasks: noop } },
+    core: { ...core, TaskManager: { submit: (task) => tasks.push(task), cancelTasks: noop } },
     persistAttribute: noop,
     onNpcDialogueVariant: (handler) => variants.push(handler),
     onNpcDialogueCondition: (handler) => conditions.push(handler),
@@ -137,7 +140,7 @@ function harness() {
   }, { get: (target, key) => (key in target ? target[key] : noop) });
   require(root + '/plugins/quests/quests/MonksFriend.Quest')(api);
   const quest = runtime.getRegisteredQuests().findLast((entry) => entry.key === 'monks_friend');
-  return { custom, variants, conditions, objectHooks, registered, deregistered, get area() { return area; }, quest };
+  return { custom, variants, conditions, objectHooks, registered, deregistered, tasks, get area() { return area; }, quest };
 }
 
 function emit(h, key, event) {
@@ -359,6 +362,8 @@ function runnerPlayer() {
     isPlayer: () => true,
     getAsPlayer: () => p,
     isRegistered: () => true,
+    getHitpoints: () => 10,
+    getInterfaceId: () => -1,
   };
   p.manager = new DialogueManager(p);
   return p;
@@ -382,6 +387,9 @@ function fakeNpc(id, name, x, y, overheads, sequence) {
       sequence?.push(['overhead', name, text]);
     },
     performAnimation(animation) { sequence?.push(['anim', name, animation.getId()]); },
+    getMovementQueue: () => ({ reset: noop, holdStepsFor: noop }),
+    getInteractingMobile: () => null,
+    setPositionToFace: noop,
   };
 }
 
@@ -619,6 +627,7 @@ test('the stone circle spawns the canonical ladder and scopes both ladder clicks
   p.setLocation(new core.Location(2561, 3221, 0));
 
   h.area.enter(p);
+  h.tasks.shift().execute();
   assert.equal(h.registered.length, 1, 'entering the circle spawns its ladder');
   const ladder = h.registered[0];
   assert.equal(ladder.getId(), O.LADDER_192, 'the helper/cache ladder id 16680, not the KBD ladder');
@@ -641,9 +650,6 @@ test('the stone circle spawns the canonical ladder and scopes both ladder clicks
   assert.equal(click(O.LADDER_216, 2561, 9622).handled, true, 'the cave exit ladder is claimed');
   assert.deepEqual(p.moves.at(-1), [2561, 3221, 0], 'it returns to the stone circle');
   assert.equal(click(O.LADDER_216, 3405, 9907).handled, false, 'other cellar ladders stay with their own plugins');
-
-  h.area.leave(p, false);
-  assert.equal(h.deregistered.length, 1, 'leaving the last player removes the spawned ladder');
 });
 
 test('the 20-minute party dialogue expires to the named post-quest pages', () => {

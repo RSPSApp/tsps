@@ -306,7 +306,10 @@ for (const league of LEAGUES) {
     // The NPC's own real combat method hits the real player.
     t.mock.method(AccuracyFormulasDpsCalc, "rollAccuracyCount", () => 1);
     t.mock.method(core.CombatFactory, "getHitDamage", () => new core.HitDamage(2, core.HitMask.RED));
+    // Its accuracy roll succeeds too: a real roll now and then misses, and a miss spoils nothing.
+    const random = t.mock.method(Math, "random", () => 0.999999);
     for (const hit of core.CombatFactory.getMethod(npc).hits(npc, f.player)) core.CombatFactory.executeHit(hit);
+    random.mock.restore();
     realBlow(t, f, npc);
     die(f, npc);
     assert.equal(completed(f).includes(task.id), false);

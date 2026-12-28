@@ -51,7 +51,11 @@ const pending = new WeakMap();
 function diaryDone(player) {
   const request = { player, diary: DIARY, tier: TIER, complete: null };
   api.emitCustomEvent("diary:is-complete", request);
-  return request.complete === true;
+  if (request.complete === true) return true;
+  // A game mode may drop the requirement (permanent Deadman).
+  const rule = { player, waived: false };
+  api.emitCustomEvent("elite-void:diary-waived", rule);
+  return rule.waived === true;
 }
 
 /** Preset (and other untradeable or unbankable) copies keep their restrictions, so they never convert. */

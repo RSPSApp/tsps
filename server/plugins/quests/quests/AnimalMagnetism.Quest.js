@@ -103,8 +103,6 @@ module.exports = function registerAnimalMagnetismQuest(api) {
   api.onInterfaceActionButton(devices.DEVICE_BUTTONS, devices.handleDevicesButton);
   api.onCustomEvent("interface:closed", items.interfaceClosed);
   api.onCanEquip(items.canEquip);
-  api.onCustomEvent("interface:close", scene.protect);
-  api.onCustomEvent("player:world-input", scene.protect);
   api.onPlayerLogin(loggedIn);
   api.onPlayerLogout(loggedOut);
 };

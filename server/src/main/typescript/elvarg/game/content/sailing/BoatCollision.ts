@@ -54,6 +54,11 @@ export function canOccupy(
     return true;
 }
 
+/** Whether the boat's hull, as it lies, covers a main-world tile. */
+export function hullCovers(boat: Boat, x: number, y: number): boolean {
+    return hullTiles(boat, boat.fineX, boat.fineY, boat.angle).has(packTile(x, y));
+}
+
 function packTile(x: number, y: number): number {
     return x * 0x8000 + y;
 }

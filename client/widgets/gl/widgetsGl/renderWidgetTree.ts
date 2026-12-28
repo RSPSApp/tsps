@@ -57,6 +57,7 @@ import { dropStaleClickTarget } from "./clickTypes";
 import { drawBeforeContextMenu, type GLRenderOpts } from "./glRenderOpts";
 import { drawLine, drawThickLine } from "./drawLines";
 import { renderArcWidget } from "./arcWidget";
+import { currentAnimatedModel, type AnimatedModel } from "./animatedModelMemo";
 import { drawScrollBar } from "./scrollbarDraw";
 import { drawWorldMapLabelGL, getWorldMapFlashTexture } from "./worldMapLabels";
 import { drawLockedAreas } from "../../../game/worldMap/WorldMapLockedAreas";
@@ -3528,31 +3529,29 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             // and redraw it until the frame or anything else it was drawn with changes.
             const sequenceFrame =
                 liveMovementFrame !== undefined ? liveMovementFrame : (w.modelFrame ?? 0) | 0;
+            // A model far taller than its widget is drawn as far as the screen goes. Across it stays
+            // near its widget, so the same model side by side (the snow's columns) is one picture.
+            const screenAbove = Math.max(512, Math.ceil((y + height / 2) / rootScaleY));
+            const screenBelow = Math.max(512, Math.ceil((glr.height - y - height / 2) / rootScaleY));
             const animatedKey =
                 (isAnimated || w.recycleModel === true) && !cacheKey && !isPlayerDesignPreview && !isPlayerModel &&
                 ((w as any).isPlayerChathead !== true ||
                     (!!appearanceKey && !appearanceKey.startsWith("npc:")))
                     ? `wa:${modelCacheId}:${sequenceId}:${sequenceFrame}:${rx}:${ry}:${rz}:${zoom}:${offX}:${offY}:o${
                           ortho ? 1 : 0
-                      }:${width}:${height}${cacheSuffix}`
+                      }:${width}:${height}:${screenAbove}:${screenBelow}${cacheSuffix}`
                     : null;
-            let animatedMemo: Map<
-                number,
-                { key: string; tex: any; offsetX: number; offsetY: number; w: number; h: number }
-            > = canvasAny2.__animatedModelMemo;
+            let animatedMemo: Map<number, AnimatedModel> = canvasAny2.__animatedModelMemo;
             if (!animatedMemo) {
                 animatedMemo = new Map();
                 canvasAny2.__animatedModelMemo = animatedMemo;
             }
-            const lastAnimated = animatedKey ? animatedMemo.get(w.uid) : undefined;
 
             // Check cache before expensive rendering
             const cached = cacheKey
                 ? modelCache.get(cacheKey)
-                : lastAnimated &&
-                    lastAnimated.key === animatedKey &&
-                    glr.getTexture(`wm:dyn:${w.uid}`) === lastAnimated.tex
-                  ? lastAnimated
+                : animatedKey
+                  ? currentAnimatedModel(glr, animatedMemo, w.uid, animatedKey)
                   : null;
 
             if (cached) {
@@ -3579,41 +3578,56 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             } else {
                 modelCacheMisses++;
                 // No cache hit - do expensive CPU model rendering
-                const res = opts.renderModelCanvas(
-                    modelId,
-                    {
-                        xan2d: rx,
-                        yan2d: ry,
-                        zan2d: rz,
-                        zoom2d: zoom,
-                        offsetX2d: offX,
-                        ambient: w.modelAmbient,
-                        contrast: w.modelContrast,
-                        lightX: w.modelLightX,
-                        lightY: w.modelLightY,
-                        lightZ: w.modelLightZ,
-                        offsetY2d: offY,
-                        orthographic: ortho,
-                        widget: w,
-                        sequenceId,
-                        sequenceFrame,
-                        interpolation,
-                        // Native UI models use cache face priorities/painter order.
-                        // Z rejection hides contents painted after translucent faces.
-                        depthTest: false,
-                    },
-                    // The model is drawn in logical pixels: a model bigger than its widget is cut
-                    // to the larger of the logical and drawn sizes.
-                    Math.max(width, logicalWidth | 0),
-                    Math.max(height, logicalHeight | 0),
-                );
+                const modelParams = {
+                    xan2d: rx,
+                    yan2d: ry,
+                    zan2d: rz,
+                    zoom2d: zoom,
+                    offsetX2d: offX,
+                    ambient: w.modelAmbient,
+                    contrast: w.modelContrast,
+                    lightX: w.modelLightX,
+                    lightY: w.modelLightY,
+                    lightZ: w.modelLightZ,
+                    offsetY2d: offY,
+                    orthographic: ortho,
+                    widget: w,
+                    sequenceId,
+                    sequenceFrame,
+                    interpolation,
+                    // Native UI models use cache face priorities/painter order.
+                    // Z rejection hides contents painted after translucent faces.
+                    depthTest: false,
+                    screenAbove: animatedKey ? screenAbove : undefined,
+                    screenBelow: animatedKey ? screenBelow : undefined,
+                    // An animated model's triangles go to the GPU: filling a full-screen one (the
+                    // smoke, the snow) in software took 50-100 ms a frame, ten frames a second.
+                    triangles: animatedKey ? glr.modelTriangles : undefined,
+                };
+                // The model is drawn in logical pixels: a model bigger than its widget is cut
+                // to the larger of the logical and drawn sizes.
+                const modelWidth = Math.max(width, logicalWidth | 0);
+                const modelHeight = Math.max(height, logicalHeight | 0);
+                const triangles = modelParams.triangles;
+                if (triangles) triangles.filled = false;
+                let res = opts.renderModelCanvas(modelId, modelParams, modelWidth, modelHeight);
+                let gpuTexture: ReturnType<GLRenderer["renderModelTexture"]>;
+                if (res && triangles?.filled) {
+                    gpuTexture = glr.renderModelTexture(`wm:dyn:${w.uid}`, triangles);
+                    if (!gpuTexture) {
+                        modelParams.triangles = undefined;
+                        res = opts.renderModelCanvas(modelId, modelParams, modelWidth, modelHeight);
+                    }
+                }
                 if (res) {
                     const can = res.canvas;
                     // Animated/dynamic model widgets must update a stable GPU texture each frame.
                     // Using a varying cache key here would leak textures and prevent animation updates.
                     const texKey = cacheKey ? cacheKey : `wm:dyn:${w.uid}`;
                     if (!cacheKey && !animatedKey) animatedMemo.delete(w.uid);
-                    const tex = cacheKey
+                    const tex = gpuTexture
+                        ? gpuTexture
+                        : cacheKey
                         ? glr.createTextureFromCanvas(texKey, can)
                         : glr.updateTextureFromCanvas(texKey, can);
 

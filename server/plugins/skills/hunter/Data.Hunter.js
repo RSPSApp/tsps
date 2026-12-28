@@ -33,12 +33,25 @@ function build(core) {
       fail: loc("hunting_boxtrap_failed"), animation: 5208, ...BOX },
     magic: { level: 71, item: I.MAGIC_BOX, lureRange: 2, idle: O.MAGIC_BOX, fail: O.MAGIC_BOX_FAILED, animation: 5212 },
     deadfall: { level: 23, idle: loc("hunting_deadfall_trap"), fail: loc("hunting_deadfall_boulder"), setting: loc("hunting_deadfall_setting"),
-      failing: loc("hunting_deadfall_failing"), animation: 5212, knife: true, logs: true, max: 2, layTicks: 1, keepsAnimation: true,
+      // A miss: the failing loc for 3 ticks, then the bare boulder (rsprox 242/911691 tick 8757, set again at 8774;
+      // 242/920303 tick 17415; 242/920514 tick 5150). All three are kebbits; no recording has a pyre fox's miss, and
+      // the cache has the one failing loc.
+      failing: loc("hunting_deadfall_failing"), failingTicks: 3, freeOnMiss: true, animation: 5212, knife: true, logs: true, max: 2, layTicks: 1, keepsAnimation: true,
       // What the catch completes comes before the dismantle lines (rsprox captures 1105, 1108, 1757: 22 of 23).
       successBeforeLines: true, layMessage: "You begin setting up a trap.", laySound: 2645, dismantle: 5212, trappingSound: 2631,
       // rsprox captures (20261112T001359 tick 36, rev 242; rsprox.net 1108 ticks 17710, 18947): Set-trap
       // without the logs or the knife; an untouched deadfall collapses with a game message (1108 tick 19220).
       refusal: "You need some logs and a knife to set a deadfall trap.",
+      limitMessage: "You can only have two deadfall traps set up at a time.", // rsprox 242/900298 tick 32
+      // Wiki (Deadfall): "a 75% chance to preserve the log". Recorded 22 of 30 times, as the trap stands and with no
+      // message (rsprox 242/900294, 900297, 900298).
+      keepLogChance: 0.75,
+      // Wiki (Deadfall, 23 September 2026): it uses logs in the log basket, the inventory's first.
+      basketLogs: true,
+      // Prey first heads for it 13 ticks after it stands (rsprox 242/900298 ticks 61 to 74, 242/900294 317 to 330, 242/911691
+      // 8669 to 8682); none of 60 seen being set closed before tick 14. It was 20 before the 19 August 2026 update, which the
+      // Wiki gives as 15 ticks cut to 8.
+      firstLureTicks: 13,
       collapse: ["The deadfall trap that you constructed has collapsed.", core.ChatType.GAME] },
     pit: { level: 31, idle: O.SPIKED_PIT, fail: O.COLLAPSED_TRAP, animation: 5212, knife: true, logs: true, layTicks: 1, laySound: 2639,
       dismantle: 5212, dismantleTicks: 1, dismantleSound: 2649, caughtSuffix: "!", refusal: "You need some logs and a knife to set a pitfall trap.",
@@ -50,7 +63,9 @@ function build(core) {
     swamp: { level: 29, ...sapling("swamp"), bait: I.GUAM_TAR, animation: 5215, ...NET },
     // Wiki (Net trap): "irit tar cannot be used as bait for tecu salamanders, nor is it possible to smoke the traps."
     tecu: { level: 79, ...sapling("mountain"), animation: 5215, ...NET, noBait: true, noSmoke: true },
-    monkey: { level: 60, idle: O.LARGE_BOULDER_2, fail: O.LARGE_BOULDER, animation: 7259, max: 1, inputs: [[I.BANANA, 1]] },
+    // The cache's own locs for it; no recording shows one. A miss leaves the bare boulder, free to set again (`freeOnMiss`).
+    monkey: { level: 60, idle: loc("hunting_monkeytrap_set"), setting: loc("hunting_monkeytrap_setting"), failing: loc("hunting_monkeytrap_failing"),
+      fail: loc("hunting_monkeytrap_unset"), freeOnMiss: true, animation: 7259, max: 1, inputs: [[I.BANANA, 1]] },
     rabbit: { level: 27, item: I.RABBIT_SNARE, idle: O.RABBIT_SNARE, fail: O.RABBIT_SNARE, animation: 5208 },
   };
   const creatures = [

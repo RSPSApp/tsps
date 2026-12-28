@@ -2,8 +2,9 @@
  * After a challenge (Wiki: TzHaar-Ket-Rak's_Challenges, Transcript:TzHaar-Ket-Rak; the lines and
  * their order are rsprox recordings, data/tzhaar-ket-rak.json):
  * - the last Jad's death counts the completion on the challenge's varp and prints the count, the
- *   duration and, the first time, the next challenge unlocked (or the Inferno it needs); the first
- *   sixth unlocks the JalRek-Jad metamorphosis (Pets.plugin.js reads the flag);
+ *   duration and, the first time, the next challenge unlocked (or the Inferno it needs; in a league
+ *   the first sixth unlocks the Infinite and the League-only ones); the first sixth unlocks the
+ *   JalRek-Jad metamorphosis (Pets.plugin.js reads the flag);
  * - back outside, the TokKul (inventory, or the floor when it can't hold it), and the tick after
  *   TzHaar-Ket-Rak's transcript line - "Now, a new challenge awaits." only when one was unlocked;
  * - a failure prints how long the player survived and how many Jads fell. Any kills pay the
@@ -25,14 +26,9 @@ const Scoreboard = require("./Scoreboard.TzHaarKetRak");
 const SECONDS_PER_TICK = 0.6;
 const STYLES = ["MELEE", "RANGED", "MAGIC"];
 
+/** Into the pack; what it has no room for, or a full stack can't take, lies at the player's feet. */
 function give(player, itemId, amount) {
-  const { core } = Common;
-  const inventory = player.getInventory();
-  if (inventory.contains(itemId) || inventory.getFreeSlots() > 0) {
-    inventory.adds(itemId, amount);
-    return;
-  }
-  core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, amount), player.getLocation().clone(), null);
+  player.getInventory().forceAdd(player, new Common.core.Item(itemId, amount));
 }
 
 /** The Elite Karamja Diary doubles the TokKul (Wiki: Karamja Diary). */
@@ -109,11 +105,18 @@ function lastJadDown(player, challenge) {
   let unlocked = false;
   if (count === 1 && number < Common.SIX) {
     const next = data.ordinals[number];
-    // In a league the third and up need no Inferno (Challenge.refusal).
-    unlocked = number + 1 < data.infernoChallenge || Common.defeatedZuk(player) || Common.inLeague(player);
+    // A league lets the third and up be entered without the Inferno (Challenge.refusal), but still says
+    // it is needed (rsprox 237/01141, Leagues VI; 227/00091 and 227/910484, Leagues V).
+    unlocked = number + 1 < data.infernoChallenge || Common.defeatedZuk(player);
     player.sendMessage(Common.message(unlocked ? "unlocked" : "needInferno", { next }));
+  } else if (count === 1 && number === Common.SIX && Common.inLeague(player)) {
+    // Recorded in leagues only (rsprox 227/01757, 227/910409, 237/01161).
+    unlocked = true;
+    player.sendMessage(Common.message("unlockedLeagueSixth"));
   }
-  const variant = number !== Common.SIX ? Dialogue.VARIANT.completed
+  // A first sixth with the metamorphosis unlocked before it gets the plain talk with the new challenge
+  // (227/01757, 237/01161); one that unlocks it gets the sixth's own (227/910409).
+  const variant = number !== Common.SIX || (unlocked && !firstSixth) ? Dialogue.VARIANT.completed
     : firstSixth ? Dialogue.VARIANT.sixthFirst : Dialogue.VARIANT.sixthAgain;
   challenge.result = { tokkul: tokkulFor(player, data.rewards[Math.min(number, Common.SIX) - 1]), unlocked, variant };
   // ponytail: no league ornament kit with the TokKul; give it when league cosmetics exist.
@@ -141,6 +144,12 @@ function tellOutside(player, lines, variant, fill) {
   });
 }
 
+/** The TokKul a challenge pays if it ends now: a won one's, else that of the challenge with as many Jads as were killed. */
+function owed(player, challenge) {
+  if (challenge.result) return challenge.result.tokkul;
+  return challenge.kills > 0 ? tokkulFor(player, Common.data.rewards[Math.min(challenge.kills, Common.SIX) - 1]) : 0;
+}
+
 /** An Infinite Challenge's end: the time and kills against the best, then the TokKul line. */
 function infiniteEnded(player, challenge, { logout }) {
   const { data } = Common;
@@ -160,7 +169,7 @@ function infiniteEnded(player, challenge, { logout }) {
     Scoreboard.infiniteRun(kills);
   }
   if (kills > 0) {
-    const tokkul = tokkulFor(player, data.rewards[Math.min(kills, Common.SIX) - 1]);
+    const tokkul = owed(player, challenge);
     give(player, Common.ids.objs.tokkul, tokkul);
     if (!logout) {
       tellOutside(player, lines, Dialogue.VARIANT.completed, { challenge: challenge.number, tokkul, npcLine: data.messages.goodAttempt });
@@ -193,7 +202,7 @@ function failed(player, challenge, { logout = false, died = false } = {}) {
     }
   }
   if (kills > 0) {
-    const tokkul = tokkulFor(player, data.rewards[kills - 1]);
+    const tokkul = owed(player, challenge);
     give(player, Common.ids.objs.tokkul, tokkul);
     if (!logout) {
       tellOutside(player, lines, Dialogue.VARIANT.completed, { challenge: challenge.number, tokkul, npcLine: data.messages.notBad });
@@ -221,4 +230,4 @@ function attach(api) {
   api.onPlayerLogin(onLogin);
 }
 
-module.exports = { attach, lastJadDown, completed, failed, refused, tasksFor, give };
+module.exports = { attach, lastJadDown, completed, failed, owed, refused, tasksFor, give };

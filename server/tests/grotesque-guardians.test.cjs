@@ -118,8 +118,9 @@ function fakePlayer(x = 1695, y = 4575) {
       contains: (id) => (player.items.get(id) ?? 0) > 0,
       deleteNumber: (id, n) => player.items.set(id, (player.items.get(id) ?? 0) - n),
     }),
-    getCombat: () => ({ reset: () => {}, getHitQueue: () => ({ addPendingDamage: (hits) => player.damage.push(...hits.map((h) => h.getDamage())) }) }),
-    getMovementQueue: () => ({ reset: () => {}, setBlockMovement: (value) => { player.blocked = value; } }),
+    getCombat: () => ({ reset: () => {}, holdFullStall: () => {}, getHitQueue: () => ({ addPendingDamage: (hits) => player.damage.push(...hits.map((h) => h.getDamage())) }) }),
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement: (value) => { player.blocked = value; } }),
+    delayFor: () => {},
   };
   return player;
 }
@@ -675,34 +676,31 @@ test('going through needs the task at the entrance; then up 5 ticks later, with 
   tasks = [];
 });
 
-test('the bell: the player strikes it, the bell loc swings with sound 3879, the statues come 4 ticks later; Ring says so, Quick-start does not', () => {
+// Both options tick by tick, in a whole world: grotesque-guardians-bell.test.cjs.
+test('the bell: the player strikes it, the bell loc swings with sound 3879, and ringing again while the Guardians wake does nothing', () => {
   const player = fakePlayer();
   const roof = new Roof.Roof(player);
   let started = 0;
   roof.players = () => [player];
+  roof.standGuardians = () => {};
   roof.start = () => { started += 1; };
   player.attributes[Roof.ROOF_ATTRIBUTE] = roof;
   tasks = [];
   const bell = { id: 31669 };
-  Roof.ringBell({ player, objectId: 31669, object: bell, option: 'Ring' });
+  // A click's option comes lower-cased.
+  Roof.ringBell({ player, objectId: 31669, object: bell, option: 'quick-start' });
   assert.deepEqual(player.anims, [Common.ids.seqs.ringBell]);
   assert.deepEqual(player.locAnims, [[bell, Common.ids.seqs.bell]], 'the swing is the bell loc\'s');
   assert.deepEqual(player.sounds, [[3879, 20]]);
-  assert.equal(player.boxes.length, 1);
+  assert.equal(player.boxes.length, 0, 'Quick-start has no message');
+  assert.equal(player.blocked, true, 'held');
   assert.equal(started, 0, 'not straight away');
-  Roof.ringBell({ player, objectId: 31669, object: bell, option: 'Ring' });
+  Roof.ringBell({ player, objectId: 31669, object: bell, option: 'ring' });
   assert.equal(player.anims.length, 1, 'ringing again while they wake does nothing');
-  assert.equal(tasks[0].getDelay?.() ?? tasks[0].delay, Common.data.bell.wakeTicks);
+  assert.equal(tasks.length, 1);
+  assert.equal(tasks[0].getDelay?.() ?? tasks[0].delay, Common.data.bell.quick.standTicks);
   flush();
   assert.equal(started, 1);
-
-  const quick = fakePlayer();
-  const quickRoof = new Roof.Roof(quick);
-  quickRoof.players = () => [quick];
-  quickRoof.start = () => {};
-  quick.attributes[Roof.ROOF_ATTRIBUTE] = quickRoof;
-  Roof.ringBell({ player: quick, objectId: 31669, object: bell, option: 'Quick-start' });
-  assert.equal(quick.boxes.length, 0, 'Quick-start has no message');
   tasks = [];
 });
 
@@ -1092,7 +1090,8 @@ test('the roof plays Tempest from the Guardians coming down until the statues ar
   const [x, , y] = Common.data.roof.bounds;
   assert.deepEqual(Music.tracksAt(x + 15, y + 15, 0, false), [518], "the roof's own tiles: Tempest from arrival");
   assert.equal(roof.area.getMusicTrack(player), Music.SILENCE_TRACK);
-  roof.start();
+  roof.standGuardians();
+  roof.start(Common.data.bell.quick);
   assert.equal(roof.area.getMusicTrack(player), 518, 'Tempest from the fight');
   roof.reset();
   assert.equal(roof.area.getMusicTrack(player), Music.SILENCE_TRACK, 'silence once the statues are back');

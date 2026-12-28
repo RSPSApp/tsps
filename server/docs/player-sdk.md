@@ -93,7 +93,8 @@ Names in the lists below describe operations. Use the grouped signatures in the
   and other transports this player meets the requirements of (legs of `walk` tiles and
   `transport`s; `needs-requirements` lists what the only ways need). `clickTransport(transport)`
   clicks a planned transport's loc or NPC. `isDoorTemporarilyBlocked` and `blockDoorTemporarily`
-  let `walkTo` route around a door that would not open, as in rs-sdk.
+  let `walkTo` route around a door that would not open, as in rs-sdk. A crossing (a shortcut, a boat) that did nothing on two walks
+  is planned round for the next 15 minutes while there is another way.
 - **Raw actions**, one client message each: `sendWalk`, `sendInteractLoc`,
   `sendInteractNpc`, `sendInteractPlayer`, `sendTalkToNpc`, `sendPickup`, `sendUseItem`,
   `sendUseEquipmentItem`, `sendDropItem`, `sendUseItemOnItem`, `sendUseItemOnLoc`,
@@ -126,11 +127,15 @@ open.
 
 Movement and interaction: `walkTo`, `openDoor`, `talkTo`, `interactNpc`, `interactLoc`,
 `pickpocketNpc`, `pickupItem`, `dropItem`, `useItemOnLoc`, `useItemOnNpc`.
-UI: `dismissBlockingUI`, `navigateDialog`, `waitForDialogClose`, `closeInterface`.
+UI: `dismissBlockingUI`, `navigateDialog`, `waitForDialogClose`, `closeInterface`, `answerWarning`.
 Bank and shop: `openBank` (the nearest loc or NPC in view offering *Bank*, whatever its name, or a bank chest's *Use*; the next
 one when the first cannot be reached; `depositBox: true` takes a deposit box last), `closeBank`, `depositItem`, `withdrawItem`, `openShop`,
 `closeShop`, `buyFromShop`, `sellToShop`. `openDepositBox` opens a bank deposit box; with it open `depositItem` and `depositAll` deposit
-into it. A Group Ironman opens the group storage from the open bank (`openGroupStorage`), then `depositToGroupStorage`,
+into it. These report what the client was shown, never that a click was sent: `withdrawItem` gives `withdrawn` of `requested`, `depositItem`
+`deposited`, and both fail when the item did not move. Wherever one of these picks an item to
+move (bank, deposit box, shop, group storage), a string is the item's whole name ("Logs" never takes Oak logs; a RegExp or an entry
+for anything wider). `sellToShop` sells and counts that one item id, and both shop actions refuse an amount that is not a whole number
+(`bad_amount`) or needs over 50 clicks (`too_many_clicks`) before the first. A Group Ironman opens the group storage from the open bank (`openGroupStorage`), then `depositToGroupStorage`,
 `withdrawFromGroupStorage` and `saveGroupStorage` (moves are kept only by Save, as in game); `sdk.client.queries.getGroupStorage()` lists it.
 A click the game answers with "I can't reach that!" fails with `reason: "cant_reach"` that tick (`waitForSettle` returns
 `result: "cant_reach"`), rather than waiting out the server's walk-to-interact. With the bank open, `equipItem` wears from the bank's side panel
@@ -140,6 +145,9 @@ Combat and equipment: `attack`, `attackPlayer`, `castSpell`, `castSpellOnPlayer`
 `activatePrayer`, `deactivatePrayer`, `deactivateAllPrayers`.
 Skills: `chopTree`, `mineRock`, `burnLogs`, `fletchLogs`, `craftLeather`, `smithAtAnvil` (the anvil's smithing grid: the product's
 component from the cache's layout, All of them), `craftJewelry`, `enchantItem`, `stringAmulet`.
+An action that uses, drops, casts on or offers an inventory item (`dropItem`, `useItemOnLoc`, `useItemOnNpc`, `useItemOnItem`, `enchantItem`,
+`offerTradeItems`, the skills above) also takes a string as the item's whole name: `dropItem("Logs")` leaves Oak logs alone, and a RegExp
+is for anything wider. `equipItem` and `eatFood` try the whole name first, then a name that contains it ("Prayer potion" for any dose).
 Groups: `sdk.client.read.getClan(clanType)` (the clan packets: 0 your clan, 1 your Group Ironman group, 2 a guest clan),
 `sdk.client.queries.getGroup()` (the group as its tab draws it: leader, who is online, prestige, Hardcore lives) and
 `sdk.client.queries.accountMode()` (the ironman varbit). Group chat arrives in `getChat` as type `clan` with the group's `channel`.
@@ -148,8 +156,15 @@ trade in one call: request, offer, check what the other side offers, accept both
 `serveTrades` (keep accepting trades that match a rule, for a bot that buys or sells).
 Grand Exchange, against tsps's own exchange (`plugins/interface/GrandExchange.plugin.js`):
 `openGE`, `searchGE`, `placeGEOffer`, `cancelGEOffer`, `collectGEOffer`, `collectGE`.
+`placeGEOffer` confirms only what it was asked for: a string is the whole name, a name two held items share is `ambiguous_item` (give the id),
+a noted stack sells as its item, and the setup screen must show the item, quantity and price before Confirm is clicked. After it,
+`not_placed` means the setup is still there, while `unconfirmed` and `unexpected_offer` (`reconcile: true`) mean read `getGEState().offers` before
+trying again. `collectGEOffer` and `collectGE` succeed when every part was seen leaving its slot, else `partial` or `not_collected` with the
+`collected` and `remaining` parts. `cancelGEOffer` says `outcome: "refunded"` or `"filled"` (it traded first).
+`getGEState()` is built from the packets: the offers come with the exchange or the collection box, so until one was opened since login
+`offersKnown` is false and the empty `offers` says nothing; closed, they stay as last sent (a completion is sent to a closed screen too).
 Onboarding: `skipTutorial`, which in tsps answers a new account's first-login screens (the
-character designer, Ironman setup, an unstarted league tutorial) as the MCP's `login` does.
+Set display name screen, the character designer, Ironman setup, an unstarted league tutorial) as the MCP's `login` does.
 Waits: `waitForSkillLevel`, `waitForInventoryItem`, `waitForIdle`.
 
 `walkTo(x, y, tolerance?, { z?, run?, timeoutTicks? })` goes anywhere a player can walk to. On
@@ -162,9 +177,14 @@ shared with `travel_to`. A way that needs what the player hasn't got (Agility fo
 quest for a boat) is not taken; when it is the only way, `walkTo` fails with
 `needs_requirements` and lists them. The result's `legs` say what was walked and taken. A
 transport that asks a question (a boat's fare) stops the walk with `dialogue`: answer it, then
-call `walkTo` again. A door or gate whose click asks one (Femi at the Tree Gnome Stronghold's gate) does the same
+call `walkTo` again. The first trips to Great Kourend and Varlamore are asked for in a talk, with Veos and Regulus Cento: `walkTo`
+gives the answers that ask for the trip, and stops with `dialogue` at any other question. A charter ship costs hundreds of coins, so it is taken only with `walkTo(..., { charters: true })`: that picks
+the port on the crew's map, pays the fare the route counted and crosses the gangplank. Without it, a goal only a ship reaches fails
+with `needs_requirements`, naming the ship and its fare. A door or gate whose click asks one (Femi at the Tree Gnome Stronghold's gate) does the same
 only with `walkTo(..., { stopOnQuestion: true })`, which also clicks through what is said before a question; without it
-the walk closes the question and goes another way, as it always has.
+the walk closes the question and goes another way, as it always has. A warning screen (Shantay Pass, a dark cellar) is
+answered Yes on the way, except one that leads from outside the Wilderness into it, and the one into the dark Lumbridge
+Swamp Caves without a light source (an abyssal lantern counts only worn): those are closed, and a script that means to go reads it with `queries.getWarning()` and answers it with `answerWarning()`.
 
 This is rs-sdk's whole `PlayerActions` set. Only its connection methods are left out, since
 there is no connection to manage. `bot` is open-ended: methods and modules are added
@@ -220,17 +240,17 @@ existing action first and test the result a player can observe.
 The clicks cover most skills; a bot still lacks what a player learns from the map and the wiki. Planned, in order, each from
 TSPS's own definitions (static) or the packets the client is sent:
 
-1. **Done:** `sdk.data.server.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables (combat rows also carry `needs`, the Slayer gear a monster asks for, from slayer-gear.json and slayer-finishers.json, and the witchwood icon and insulated boots CaveHorror.Slayer and Killerwatt.plugin enforce; Slayer task rows `replacesTasks`)
+1. **Done:** `sdk.data.server.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables (combat rows also carry `needs`, the Slayer gear a monster asks for, from slayer-gear.json and slayer-finishers.json, and the witchwood icon and insulated boots CaveHorror.Slayer and Killerwatt.plugin enforce; Slayer task rows `replacesTasks`; a row that makes more than one item an action says how many in `makes`, the least where the number is random, with the most in `makesMax`)
    (rows built by `scripts/player-sdk-skill-methods.cjs` and written to `plugins/player-sdk/data/skill-methods.json` by `scripts/player-sdk-data.cjs`; Prayer lists burying, the Chaos altar's offerings as `kind: "offer"` rows from `bone-altars.json`,
    and the Ectofuntus chain: grinding bonemeal at the loader, filling slime at the pool, worship; bull and giant bones, which TSPS buries only where they lie, carry `at: { ground: true }`; a pottery row's `at.menu` is the label its make menu shows, the wheel's "Set of cups" for an Unfired cup; Magic lists each combat spell's runes
-   as `inputs` and the normal and Ancient teleports from `SpellTeleports`, with `at: { spell, spellbook, teleport: { x, y, z } }`, the centre of the 5x5 square it lands in, null for Teleport to House, and `members` and `quests` as the game gates each cast; Crafting lists soft clay, clay used
+   as `inputs` and the normal and Ancient teleports from `SpellTeleports`, with `at: { spell, spellbook, teleport: { x, y, z } }`, the centre of the 5x5 square it lands in, null for Teleport to House, and `members` and `quests` as the game gates each cast (`members` on every row but the combat ones: a free world refuses it, for its skill, an item it takes or makes, or its place); Crafting lists soft clay, clay used
    with any container of water as `Pottery.Crafting.js` makes it, `xp: 0`; a gated row names its `quests`: Herblore's Druidic Ritual and its recipes', and the fletching recipes TSPS refuses without a quest, ogre arrows on Big Chompy Bird Hunting and brutal arrows on Zogre Flesh Eaters, and the smithing recipes: Blurite bar on The Knight's Sword, Lunar bar on Lunar Diplomacy, dart tips, claws and keel parts on their quests); `npcClusters("options", ["bank"])` finds NPCs by what they offer, and `npcClusters("nameOptions", ["guard:pickpocket"])` only the NPCs of a name that offer an option; a pickpocket row names its quest (the Digsite student, the elves) and, where the target claims only some NPCs of its name, their ids (`at.npcIds`: the H.A.M. storeroom guards); a rune behind Mysterious ruins says how its altar is entered (`at.entry`: the ruins, the tile beside them, a talisman or a tiara), and the Death rune names Mourning's End Part II; rune and pure essence are mining rows reached by a wizard's Teleport (`at.via`) after Rune Mysteries; a row names the non-quest gates the game checks in `unlocks` (Barbarian Training mixes, super antifire, Relicym's balm, broad arrows); `sdk.client.queries.unmetRequirements`
    checks skills, items, quests and varbits as `planTravel` checks a transport.
 2. **Teleports in `planTravel`: spells and home teleports done.** `planTravel(..., { teleports: true })` and `walkTo(..., { teleports:
    true })` start a route with a spell or home teleport the player can cast (runes, levels, spellbook, Wilderness level), imported from
    Shortest Path by `scripts/import-shortest-path.cjs`; off by default. Still to come: jewellery, tablets, fairy rings, spirit trees.
 3. **Done:** `sdk.client.queries.questStates()` (each quest's state from its var as sent, its requirements and start point from the
-   cache's quest row), `questPoints()`, `diaryStates()` (per tier: how many tasks are done, complete, claimed, and the task texts; the
+   cache's quest row, without Defence levels on the permanent Deadman world), `questPoints()`, `diaryStates()` (per tier: how many tasks are done, complete, claimed, and the task texts; the
    client is not sent which task is done) and `sdk.data.db.shops({ item })` (shops.json) with `npcClusters("shops")` for the keepers.
 
 ## How actions reach the game
@@ -625,8 +645,8 @@ cache answers any read. How that is built:
   `isWidgetHidden`, `getWidgetScripts`, `getVarp`, `getVarbit`. Varps and varbits are kept for good in `widgets.vars`; the agent MCP's per-call log
   (`client`) is emptied on each call and is not a source.
 - **Static layout (`static`, from the cache's gamevals):** `interfaceName(group)`, `interfaceComponents(group)`, `componentName(uid)`,
-  `componentId("bank:items")`. The cache holds names, not widget geometry or default text; the client draws geometry from its own cache, which a script
-  does not need.
+  `componentId("bank:items")`. `interfaceComponents` gives a component's own `text` too (a button's label the server never sends). Widget geometry is
+  not there: only `getQuestHelperSnapshot` carries an open interface's places, models, hidden flags and window title, because Quest Helper solves puzzles from them.
 - **Clicks on any widget:** `sendClickComponent`, `sendClickComponentWithOption`, `sendClickInterfaceOption`, `sendWidgetDrag`, `sendLocalTrigger` and
   the other click builders; `sdk.client.write.send(message)` is the generic fallback.
 
@@ -753,7 +773,7 @@ model tool names stay `<group>_<method>` with the group one of `read`, `queries`
 | Layer | Does | Never | Guard |
 |---|---|---|---|
 | **Script** (`plugins/bots/bot-scripts`) | Client actions only: reads, queries, clicks and waits on `sdk.client`, static facts from `sdk.data` | Touch a server or core module, give itself items, set itself up, call `sdk.plan` or `sdk.admin` | `bot-scripts-sdk-only`, `bot-scripts-no-server-hacks`, `bot-scripts-no-admin`, `bot-host-allowlist` (no server or core require) |
-| **Plan** (`sdk.plan`, `plans/*.json`) | Decides when anything happens: rows, `setup`, triggers, `onDeath`, `onKill`, `noBotDrops` (no currency from a bot-vs-bot kill), `retry` (what a failing script does next), parameters, briefings | Act as a bot, run inside a script | `plan-on-death`, `plan-on-kill`, `plan-no-bot-drops`, the plan tests |
+| **Plan** (`sdk.plan`, `plans/*.json`) | Decides when anything happens: rows, `setup`, triggers, `onDeath`, `onKill`, `noBotDrops` (no currency from a bot-vs-bot kill), `publicBotLoot`, `randomEvents`, `fullSpeed` (where the server treats bots apart), `retry` (what a failing script does next), parameters, briefings | Act as a bot, run inside a script | `plan-on-death`, `plan-on-kill`, `plan-no-bot-drops`, the plan tests |
 | **Host** (`Host.Bots.js`, `Bots.plugin.js`, `Control.Bots.js`) | Carries out what the plan asks through the allowlisted primitives: log in, log out, apply a setup, restore a loadout | Listen to game events of its own, refill or restock, decide when, write to a player's state beyond its ceiling | `bot-host-allowlist` |
 
 Guard tests for this split: `tests/bot-host-allowlist.test.cjs` (the host's events and primitives, the mutation ceiling that only goes down, no kill refill in the host, no server or core module in a script), `tests/plan-on-kill.test.cjs` and `tests/plan-on-death.test.cjs` (the plan runs it), `tests/player-sdk-client-purity.test.cjs` (`sdk.client` stays client-based). The tests make drift visible and make the plan the cheapest route; they cannot see logic put where they do not look. Details: [bot-deployment.md, "The host allowlist"](agents/bot-deployment.md#the-host-allowlist-what-the-bots-host-may-do).
@@ -894,8 +914,9 @@ a ceiling only goes down, and the files a script's reads go through hold none of
 * **Frames not decoded yet**: `REGION_REPLACEMENT` / `REGION_REPLACEMENT_COMPRESSED`, `LOC_ANIM`, `LOC_MERGE`, `MOVEMENT_POSITION`, `SOUND`.
 * **Hints, graphics and projectiles are recorded at the `PacketSender` method**, not decoded from bytes: content that sends one as a raw frame
   past the sender is not seen. Chat is complete: a line a recorded method sends is kept from the call, and every other chat frame (the
-  friends chat, clans, Group Ironman, private messages, which content sends raw) is decoded from the frame (`Frames.decodeChat`), as types
-  `channel`, `clan`, `private`, `private_out`, `game` or `typed`. The clan frames (`CLAN_SETTINGS_FULL` / `_DELTA`,
+  friends chat, clans, Group Ironman, private messages, trade and duel requests, which content sends raw) is decoded from the frame
+  (`Frames.decodeChat`), as types `channel`, `clan`, `public`, `private`, `private_out`, `request`, `game` or `typed` (a game line on
+  another chat type). The clan frames (`CLAN_SETTINGS_FULL` / `_DELTA`,
   `CLAN_CHANNEL_FULL` / `_DELTA`) are decoded into the mirror's clans (`Frames.applyClan`).
 * **A watched bot is flushed only once it has a world slot.** A plan's script starts as the bot is spawned, before the world adds it; a
   sync encoded then was for index 0, and the bot never decoded another (it never saw its foe). `PlayerSession.flushClient` now waits for

@@ -52,7 +52,8 @@ class LobbyParty {
     this.players = [];
     this.applicants = [];
     this.blocked = [];
-    this.settings = settingsOf(leader);
+    // The party's own board: a stored one changes only when its owner leads and edits it.
+    this.settings = settingsOf(leader).copy();
     this.createdAt = Shared.cycle();
     this.raid = null;
     this.addPlayer(leader);
@@ -90,7 +91,12 @@ class LobbyParty {
   /** Swap adjacent lobby rows, taking the new leader's settings if first place changes. */
   swap(first, second) {
     [this.players[first], this.players[second]] = [this.players[second], this.players[first]];
-    if (first === 0 || second === 0) this.settings = settingsOf(this.leader);
+    if (first === 0 || second === 0) this.settings = settingsOf(this.leader).copy();
+  }
+
+  /** `editor` changed the party's board: as its leader, they keep it as their own. */
+  saveBoard(editor) {
+    if (this.isLeader(editor)) editor.setAttribute(ATTR_SETTINGS, this.settings.copy());
   }
 
   memberList() {
@@ -136,17 +142,10 @@ class LobbyParty {
     return true;
   }
 
-  /** Removes a member; the next member leads (taking the old settings) if the leader left. */
+  /** Removes a member; the next member leads the party, board and all, if the leader left. */
   leave(player, clearOverlay) {
     if (!this.players.includes(player)) return false;
-    const wasLeader = this.isLeader(player);
     this.removePlayer(player);
-    if (wasLeader && this.leader && !this.insideRaid()) {
-      const inherited = settingsOf(this.leader);
-      inherited.load(this.settings.bitmaps);
-      inherited.kcRequirement = this.settings.kcRequirement;
-      this.settings = inherited;
-    }
     if (this.players.length === 0 && !this.insideRaid()) this.unlist();
     if (clearOverlay) sendEmptyPartyOverlay(player);
     return true;
@@ -219,6 +218,7 @@ function forget(player) {
 }
 
 module.exports = {
+  ATTR_SETTINGS,
   LobbyParty,
   lobbyParties,
   stateOf,

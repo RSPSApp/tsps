@@ -26,6 +26,7 @@ let onEmit = null;
 function api() {
     return {
         core: { ...core, BonusManager: { update() {} }, WeaponInterfaceManager: { assign() {} } },
+        persistAttribute() {},
         emitCustomEvent: (name, payload) => { events.push([name, payload]); onEmit?.(name, payload); },
         onItemAction: (name, actions) => itemActions.set(name, actions),
         onItemOnItem: (a, b, handler) => itemOnItem.push({ a, b, handler }),

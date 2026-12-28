@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
+const freeToAct = require("./free-to-act.cjs");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
@@ -27,6 +28,7 @@ Carpets.register({
   onCustomEvent: (_name, handler) => { hooks.line = handler; },
   onCanTeleport: (handler) => { hooks.canTeleport = handler; },
   onPlayerLogout: (handler) => { hooks.logout = handler; },
+  onServerShutdown() {},
   sendMultiChatboxPrompt: (player, title, ...pairs) => {
     player.prompt = { title, options: pairs.filter((entry) => typeof entry === "string"), pairs };
     return true;
@@ -44,7 +46,7 @@ function station(key) {
 
 function merchantAt(key) {
   const [x, y] = station(key).takeoff;
-  return { getLocation: () => new Location(x + 2, y + 1, 0) };
+  return { isRegistered: () => true, getSize: () => 1, getLocation: () => new Location(x + 2, y + 1, 0) };
 }
 
 function rugMerchant() {
@@ -70,6 +72,7 @@ function createPlayer({ coins = 0, ring = -1, at = [3310, 3108] } = {}) {
     setAttribute: (key, value) => attributes.set(key, value),
     sendMessage: (message) => log.push(`message ${message}`),
     getLocation: () => location,
+    getArea: () => null,
     setLocation: (to) => { location = to; },
     moveTo: (to) => { location = to; },
     setWalkingDirection() {},
@@ -93,7 +96,7 @@ function createPlayer({ coins = 0, ring = -1, at = [3310, 3108] } = {}) {
     getBanks: () => [],
     coins: () => coinCount,
   };
-  return player;
+  return freeToAct(player);
 }
 
 function runTask(task, limit = 200) {

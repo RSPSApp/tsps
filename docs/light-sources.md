@@ -33,7 +33,9 @@ Tests: `server/tests/light-sources.test.cjs`.
   and 17144).
 - **Below 65 Firemaking:** "You need a Firemaking level of 65 to light a mining helmet." as a game message (910228 tick
   17195).
-- Not captured: Extinguish on a helmet that is the last light in the dark.
+- Lit, it lights a dark area from the inventory as well as worn (Wiki: Mining helmet).
+- Extinguish on a carried helmet that is the last light in the dark does nothing, without a word, as for the torch and
+  the oil lamp: its line was not captured (Ours). Drop is refused with the line captured for the candle.
 
 ## The lamp oil still
 
@@ -57,11 +59,11 @@ does not fuel it (Wiki: Lamp oil; #7871).
 - The black candle lantern's lighting line and sound are the white one's (not captured).
 - The lit emerald lantern (9065 -> 9064) is put out with the candle lantern's lines ("You
   extinguish the lantern." spam, and its refusal as the last light): its own were not captured.
+- The lit bug lantern (7053 -> 7051) is put out with that spam line too. It gives no light in the dark (Wiki),
+  so it is never refused as the last light.
 - The oil, bullseye and sapphire lanterns use the candle lantern's refusal line; they share its
   "You extinguish the lantern." line, but their refusal was not captured.
 - The lit torch and the oil lamp refuse putting out the last light silently: their lines were not
   captured.
 - Drop refusal covers every carried light source (the Darkness plugin's carried list); only the
   candle was captured, and its line names no item.
-- Not sent: the `darkness_level` varbit (278) and the darkness overlay strength each light gives
-  in the caves (captured as 0 -> 1 -> 2 as lights go out).

@@ -21,7 +21,39 @@ exit from Marim and the hangar exit. Open findings are the pronoun placeholders 
 overwrite (#1647). The hangar sliding puzzle was added after those runs (see Findings); it has not
 been played in a client.
 
+## Journal
+
+`server/plugins/quests/monkeymadnessi/Journal.MonkeyMadnessI.js` lays the journal out by chapter, as live does.
+
+- **Recorded** (rev 243, one page, opened on landing on Ape Atoll): chapter 1 struck out, and chapter 2 with nothing under it.
+- **Quest Helper's texts** (MonkeyMadnessI.java), letter for letter: the five " - ..." items Zooknock asks for, struck out once he
+  has them, and "appear to have earnt Awowogei's favour.".
+- **RuneScape 3's words** (RuneScape Wiki, "Transcript:Monkey Madness/Journal", which tells chapter 1 in the recorded words): the
+  struck stories of chapters 2 and 3, the report to the King and the training. They count as ours until a recording shows them.
+- **Ours:** every other line that is still to do.
+
 ## Findings
+
+### 2026-12-23 · dead ends and talks
+
+- **fixed** A player who left the zoo's pen without the Monkey minder (a teleport, a death) could never be caught again, so
+  could not fetch another monkey. The Wiki says a teleport loses the monkey and sends the player back to the zoo for it.
+- **fixed** The rope at the foot of the hole under the crate (4728) lifted the player onto an empty upper floor. It now
+  leads up into the eastern building. **Second source only:** LostCity's rebuild of the 2004 quest (quest_mm.rs2).
+- **fixed** The rope in the mould's room (4889) led up into the eastern building too. The cache names it
+  mm_climbing_rope_bottom_western_warehouse, and LostCity's rebuild lands in the western building, beside its trapdoor
+  (2749,2768). No recording has the climb: both whole-quest recordings teleport out. That building's Bamboo Door
+  now says "The door is locked." and the trapdoor beside either rope "The trapdoor seems locked from the inside."
+  (LostCity); the way out is its ladders, the roof bridges and the temple's ladders.
+- **fixed** The arena's four trapdoors, the cracks below them and Bonzara's room went nowhere. The Wiki (Bonzara, Banana
+  plantation) says what they lead to and that the gnomes are gone once the player goes down; the landing tiles, the
+  messages and the 500 ticks an opened trapdoor stays open are LostCity's (mm_demon.rs2). **Ours:** a player who goes
+  back up before the demon is dead finds the squad and a fresh demon, as after a relog there.
+- **fixed** Glough only sold the way round the hangar's panel to a player inside the hangar, where he never is.
+- **fixed** The Jungle Demon did nothing until the player moved. The Wiki: it "will not move until you do, although it will
+  still attack you with Magic".
+- **fixed** Lumo's second talk opened as his third, and Garkor offered "I've lost the sigil." to a player holding it.
+- **open** Eight of Daero's lines are missing. They are missing from the generated `npc-dialogues.json`, so that is the importer's.
 
 ### 2026-12-22 · checked against a second whole-quest recording (rsprox.com, rev 243)
 
@@ -54,8 +86,7 @@ recording the quest was aligned with; B is independent. What changed:
 
 Open: an emptied tree was full again after 499 ticks (B 4877 to 5376), ours takes 500; B has two roof shakes 14 ticks
 apart (2884 and 2898), ours come 20 to 30 apart; the demon and the squad arrive on other tiles in B than in A, ours
-always use A's; the final battle's curtain rises 10 ticks after the landing in B and 6 in A;
-the quest journal is laid out by chapter in live (B 1948, one page: chapter 1 struck through), ours has no chapters.
+always use A's; the final battle's curtain rises 10 ticks after the landing in B and 6 in A.
 
 ### 2026-12-17 · aligned with a whole-quest capture (rsprox local 1003132, rev 243)
 

@@ -6,6 +6,7 @@
 // any other way. As rsprox 1002236 (rev 242, t9725-10290) and 1001646 (rev 241, t2880-3460) show.
 // Real Player, session and connection, the real plugins, cache and map: clicks are packets, each
 // tick runs as World.process does.
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -70,6 +71,7 @@ before(async () => {
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(LOC.ENTRANCE.x, LOC.ENTRANCE.y);
   core.RegionManager.loadMapFiles(LOC.SWENSEN_BOXES.x, LOC.SWENSEN_BOXES.y);
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));

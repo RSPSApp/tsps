@@ -9,6 +9,7 @@
  *   bits 9-16   the same eight lights fixed (6233-6240; 6241 spans them)
  *   bit 17      osf_bought2topaz (6242)
  *   bit 18      petracameraview (259)         the Goblin Cave camera has played (t3797)
+ *   bits 17, 19 again: the pillar and the directionals mended on an anvil (c5626bac t673, t696)
  *   bits 20-22  the pillar, directionals and ornament fixed into the vane (253, 254, 255)
  *   bits 23-24  osf_boughtopals (6243)        opals bought, 0-2 (t4629, t4649)
  *   bit 25      all_lights_fixed (256)        set with stage 130 (t4973)
@@ -99,6 +100,10 @@ const BIT = Object.freeze({
   FIXED: 9, // + light index 0-7
   BOUGHT_TOPAZ_2: 17,
   PETRA_CAMERA: 18,
+  // Live sets these two as the pillar and the directionals are mended on an anvil; the ornament sets none (c5626bac t673, t696).
+  // 17 is the bit of the second topaz bought too, its lights long done by then.
+  PILLAR_REPAIRED: 17,
+  DIRECTIONALS_REPAIRED: 19,
   VANE_PILLAR: 20,
   VANE_DIRECTIONALS: 21,
   VANE_ORNAMENT: 22,
@@ -171,7 +176,8 @@ function createState(api, quest, { lampsOwned = () => 0 } = {}) {
     if (stage >= STAGE.SCULPTURE) value |= 1 << BIT.PETRA_CAMERA;
     if (stage >= STAGE.LIGHTS_ON) value |= (0xff << BIT.TAKEN) | (0xff << BIT.FIXED) | (1 << BIT.ALL_LIGHTS);
     if (stage >= STAGE.VANE_FIXED) {
-      value |= (1 << BIT.VANE_PILLAR) | (1 << BIT.VANE_DIRECTIONALS) | (1 << BIT.VANE_ORNAMENT) | (1 << BIT.VANE_FIXED);
+      value |= (1 << BIT.VANE_PILLAR) | (1 << BIT.VANE_DIRECTIONALS) | (1 << BIT.VANE_ORNAMENT) | (1 << BIT.VANE_FIXED)
+        | (1 << BIT.PILLAR_REPAIRED) | (1 << BIT.DIRECTIONALS_REPAIRED);
     }
     if (stage >= STAGE.COMPLETE) value = (value & ~(3 << BIT.LAMPS_USED)) | (2 << BIT.LAMPS_USED);
     return value;

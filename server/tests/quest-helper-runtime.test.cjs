@@ -49,6 +49,12 @@ test('catalog and results echo browser session but engine sessions are private',
  assert.equal(f.calls[0].snapshot.questStates.cooks_assistant,'IN_PROGRESS');
  assert.deepEqual(f.runtime.authoritative(f.player,{},'another_quest').dialogueHistory,[]);
 });
+test('the helper sees an item whose id is 0 (Dwarf remains, Dwarf Cannon), and no empty slot',async()=>{
+ const f=fixture();
+ f.player.getInventory=()=>({getItems:()=>[{getId:()=>-1,getAmount:()=>0},{getId:()=>0,getAmount:()=>1},null,{getId:()=>1933,getAmount:()=>0}]});
+ await f.send({type:'catalog'});await f.send({type:'select',questKey:f.quest.key});await f.evaluate();
+ assert.deepEqual(f.calls[0].snapshot.inventory,[{id:0,quantity:1,slot:1}]);
+});
 test('unselected, duplicate and stale asynchronous evaluations cannot cross lifecycle',async()=>{
  const f=fixture();await f.evaluate();assert.equal(f.calls.length,0);await f.send({type:'select',questKey:f.quest.key});
  let release;f.setPending(new Promise(r=>release=r));const task=f.evaluate();await f.evaluate();assert.equal(f.calls.length,1);await f.send({type:'close'});

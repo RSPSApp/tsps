@@ -84,11 +84,13 @@ const tick = (n) => { for (let i = 0; i < n; i++) core.TaskManager.process(); };
 const locAt = (id, [x, y, z]) => MapObjects.get(id, new Location(x, y, z), null);
 const grimy = (p, id) => p.getInventory().getAmount(id);
 
-test('vine: search line, seq 2094 + sound 1957, the herb 10 ticks later in an objectbox; the vine empties and grows back after 99 ticks', (t) => {
+test('vine: search line, seq 2094 + sound 1957 a tick later, the herb 10 ticks after them in an objectbox; the vine empties and grows back after 99 ticks', (t) => {
   mockVineRolls(t, 0);
   const { p, seen } = searcher(t, 1, VINE);
   assert.equal(search(p, 2575, VINE).handled, true);
   assert.deepEqual(seen.spam, ['You search the vine...']);
+  assert.deepEqual([seen.anims, seen.sounds], [[], []], 'already beside the vine: the line first');
+  tick(1);
   assert.deepEqual(seen.anims, [2094]);
   assert.deepEqual(seen.sounds, [1957]);
   tick(9);
@@ -107,12 +109,12 @@ test('vine: search line, seq 2094 + sound 1957, the herb 10 ticks later in an ob
   assert.equal(locAt(2576, VINE) ?? null, null);
 });
 
-test('vine: a missed roll replays the sound, retries a tick later and finds it at 21 ticks', (t) => {
+test('vine: a missed roll replays the sound, retries a tick later and finds it 21 ticks after the first attempt', (t) => {
   const rolls = [0.95, 0];
   mockVineRolls(t, rolls);
   const { p, seen } = searcher(t, 1, VINE);
   search(p, 2575, VINE);
-  tick(10);
+  tick(11);
   assert.equal(grimy(p, core.ItemIdentifiers.GRIMY_SNAKE_WEED), 0);
   assert.deepEqual(seen.sounds, [1957, 1957]);
   assert.deepEqual(seen.anims, [2094]);

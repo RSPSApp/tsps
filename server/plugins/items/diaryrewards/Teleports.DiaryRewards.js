@@ -56,7 +56,7 @@ function syncOnLogin({ player }) {
 
 module.exports = function attachTeleports(api) {
   for (const family of Rewards.DATA.families) {
-    for (const { name, tier } of Rewards.tierNames(family.objs)) api.onItemAction(name, actionsFor(family, tier));
+    for (const { name, tier } of Rewards.tierNames(family)) api.onItemAction(name, actionsFor(family, tier));
   }
   api.onPlayerLogin(syncOnLogin);
 };

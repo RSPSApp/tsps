@@ -174,6 +174,11 @@ function setup() {
     sendMessage: (message) => messages.push(message),
     isRegistered: () => true,
     performAnimation() {},
+    // Standing still, alive: the orb's scan starts at once.
+    getMovementQueue: () => ({ didMovePreviousCycle: () => false }),
+    isDyingReturn: () => false,
+    isTeleportingReturn: () => false,
+    getHitpoints: () => 10,
     performGraphic() {},
     forceChat() {},
   };
@@ -442,12 +447,7 @@ test('Client of Kourend leaves Port Sarim Veos to X Marks and sails to Piscarili
   assert.equal(h.variant(N.VEOS), null, 'Port Sarim Veos stays with X Marks');
   assert.equal(h.variant(N.VEOS_4), null, 'the completed Port Sarim transform stays with X Marks');
 
-  h.setLocation(3054, 3245);
-  const sail = h.action(N.VEOS_4, 'WXJllC');
-  assert.equal(sail.handled, true);
-  assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()],
-    [1825, 3691, 0], 'the canonical sail action lands on the Piscarilius Veos tile');
-  assert.equal(h.varbits.get(4897), 1, 'the boat ride marks Zeah visited');
+  assert.equal(Boolean(h.action(N.VEOS_4, 'WXJllC').handled), false, "his first offer's trip is the ferries' step");
 
   h.setLocation(3054, 3245);
   h.choice(N.VEOS_4, "I'd like to travel to Port Piscarilius, please.");

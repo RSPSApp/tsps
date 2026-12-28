@@ -130,6 +130,12 @@ function playOwnHurtSound(player) {
   playHurtSound(player, hitSoundsType(player) === TYPE_A ? HURT_IDS.body0 : HURT_IDS.body1);
 }
 
+/** A 0 the player takes from themselves (a locator orb at 1 Hitpoint): their armour's block sound, for them alone. */
+function playOwnBlockSound(player) {
+  if (!core || !player?.isRegistered?.() || player.getNpcTransformationId() >= 0) return;
+  playOneOf(player, blockSoundIdsFor(core, player), BLOCK_DELAY.target);
+}
+
 function initialize(coreApi) {
   core = coreApi;
 }
@@ -179,10 +185,14 @@ function playResolvedHitSound({ attacker, target, hit }) {
  * 5,848 venom-only ticks carry a hurt voice, against 55,613 of 56,044 for ordinary damage.
  */
 function playReflectedHurtSound({ target, source, taken }) {
-  if (!core || !(taken > 0) || !target?.isPlayer?.() || !source) return;
+  if (!(taken > 0) || !target?.isPlayer?.() || !source) return;
   if (!source.isPlayer?.() && !source.isNpc?.()) return;
-  const player = target.getAsPlayer();
-  if (player.getNpcTransformationId() >= 0) return;
+  playHurtSoundFrom(source, target.getAsPlayer());
+}
+
+/** The struck player's hurt voice for damage outside an ordinary attack, heard by them and by the player it is from. */
+function playHurtSoundFrom(source, player) {
+  if (!core || player.getNpcTransformationId() >= 0) return;
   playHurtSoundForListeners(source, player, hitSoundsType(player) === TYPE_A ? HURT_IDS.body0 : HURT_IDS.body1);
 }
 
@@ -191,6 +201,8 @@ module.exports = {
   description: "Plays the hurt sound to players struck in combat, in the voice their Hit sounds setting chooses, and their armour's block sound for a 0.",
   hitSoundsType,
   playOwnHurtSound,
+  playOwnBlockSound,
+  playHurtSoundFrom,
   register(api) {
     api.persistAttribute(HIT_SOUNDS_ATTRIBUTE, null);
     api.onCustomEvent("settings:option-chosen", chooseHitSounds);

@@ -513,17 +513,19 @@ test('the dying event fires during the death animation, before respawning', t =>
   t.mock.method(victim, 'moveTo', () => order.push('respawn'));
   t.mock.method(PluginManager, 'emitCustomEvent', (name, event) => {
     if (name === 'window-items:hold') return void order.push('hold');
+    if (name === 'player:death-dangerous') return void order.push('judged');
+    if (name === 'player:death-held') return void order.push('held');
     assert.ok(name === 'player:death-began' || name === 'player:dying', name);
     assert.equal(event.player, victim);
     assert.equal(event.killer, killer);
     order.push(name === 'player:dying' ? 'dying' : 'began');
   });
   const task = new PlayerDeathTask(victim);
-  assert.deepEqual(order, ['began'], 'the death begins on the killing blow, before the animation');
+  assert.deepEqual(order, ['began', 'judged'], 'the death begins and is judged on the killing blow, before the animation');
   task.execute();
   // The message and jingle 90 wait for the respawn tick (0277f01c0; rsprox 426: animation 836 at tick 1131, the
   // message at 1135), so the animation tick holds only the animation and the dying event.
-  assert.deepEqual(order, ['began', 'hold', 'animation', 'dying']);
+  assert.deepEqual(order, ['began', 'judged', 'hold', 'held', 'animation', 'dying']);
 });
 
 test('ordinary death completes four ticks after animation, preserving final lifecycle order', t => {
@@ -591,7 +593,7 @@ test("a plugin's onPlayerBeforeDeath message replaces the death line on the resp
   t.mock.method(TaskManager, 'submit', submitted => { task = submitted; });
   victim.appendDeath();
   assert.ok(task, 'the death task was submitted');
-  for (let tick = 0; tick < 5; tick++) task.execute();
+  for (let tick = 0; tick < 20 && !order.includes('jingle:90'); tick++) task.execute();
   assert.deepEqual(order.slice(0, 2), ['message:You have been defeated!', 'jingle:90']);
   assert.ok(!order.includes('message:Oh dear, you are dead!'));
 });

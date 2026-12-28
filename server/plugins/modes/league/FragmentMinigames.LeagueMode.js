@@ -50,7 +50,13 @@ function likelierSafe(request) {
   if (level > 0) request.multiplier *= (100 + effect.mazeSafeChance[level - 1]) / 100;
 }
 
+/** Mother's Magic Fossils: a sulliuscep gives no mushrooms (the fragment's page). */
+function noMushrooms(request) {
+  if (Fragments.equippedLevel(request.player, effects().mothersMagicFossils.fragment) > 0) request.blocked = true;
+}
+
 module.exports = function attach(api) {
+  api.onCustomEvent("woodcutting:sulliuscep-mushroom", noMushrooms);
   api.onCustomEvent("minigame:chance", likelierSafe);
   api.onCustomEvent("minigame:points", morePoints);
   api.onCustomEvent("minigame:chance", likelier);

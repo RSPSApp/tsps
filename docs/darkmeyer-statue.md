@@ -22,7 +22,7 @@ of the bank. `Pray-at` recharges Prayer for blood. Handled in
 - Drained Prayer: animation 645, sound 2674, Prayer to its maximum, the Prayer drain counter reset
   (as altars do, docs/prayer-drain.md), the spam line; one tick later a red hit of 1-3 (uniform)
   with sound 518, delay 20. The hit isn't capped, so it can kill. Dead or dying players get nothing.
-- Full Prayer: the game message only.
+- Full Prayer: the game message only, with "Prayer Points" as the altars write it since revision 240.
 - `altars:prayed` is emitted with the restored points, as other altars do.
 - Logging out with a sacrifice still to land: the Logout button is refused ("You can't log out
   right now.") until the hit has landed, so it can still kill. A dropped connection takes the

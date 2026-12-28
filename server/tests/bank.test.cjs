@@ -626,6 +626,29 @@ test("clicking Release on a placeholder removes it; other options leave it", () 
   assert.deepEqual(Bank.layout(player), []);
 });
 
+test("withdrawing from a placeholder releases it in place, as Release does", () => {
+  const player = createPlayer();
+  for (const [id, amount] of [[TRIDENT, 1], [LAVA_BATTLESTAFF, 0], [MYSTIC_LAVA_STAFF, 1]]) {
+    player.getBank(0).add(new Item(id, amount), false);
+  }
+
+  Bank.withdraw(player, LAVA_BATTLESTAFF, 1, 1, 0);
+
+  assert.deepEqual(tabsOf(player), [[0, TRIDENT, 1], [0, -1, 0], [0, MYSTIC_LAVA_STAFF, 1]]);
+  assert.equal(player.getInventory().getFreeSlots(), 28, "nothing reaches the inventory");
+});
+
+test("withdrawing zero of a stack leaves the stack alone", () => {
+  const player = createPlayer();
+  player.getBank(0).add(new Item(LAVA_BATTLESTAFF, 7), false);
+  player.getBank(0).add(new Item(TRIDENT, 1), false);
+
+  Bank.withdraw(player, LAVA_BATTLESTAFF, 0, 0, 0);
+
+  assert.deepEqual(tabsOf(player), [[0, LAVA_BATTLESTAFF, 7], [0, TRIDENT, 1]]);
+  assert.equal(player.getInventory().getFreeSlots(), 28);
+});
+
 test("a bank item's op 11 examines it without withdrawing", () => {
   const player = createPlayer();
   player.getBank(0).add(new Item(TRIDENT, 1), false);
@@ -1163,6 +1186,7 @@ function bankerHarness() {
   const { OptionDialogue } = require('../dist/game/model/dialogues/entries/impl/OptionDialogue');
   const { NpcDialogue } = require('../dist/game/model/dialogues/entries/impl/NpcDialogue');
   const { DoubleItemStatementDialogue } = require('../dist/game/model/dialogues/entries/impl/DoubleItemStatementDialogue');
+  const { Location } = require('../dist/game/model/Location');
   const { ItemIdentifiers } = require('../dist/util/ItemIdentifiers');
   const { startDialogue } = require('../plugins/npcs/NpcDialogues.plugin');
   const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');
@@ -1171,6 +1195,7 @@ function bankerHarness() {
   const manager = new DialogueManager(player);
   player.getDialogueManager = () => manager;
   player.getAppearance = () => ({ isMale: () => true });
+  player.getLocation = () => new Location(3185, 3444, 0);
   const scripts = [];
   let chatbox = -1;
   const sender = new Proxy({}, { get: (_target, method) => (...args) => {
@@ -1187,7 +1212,8 @@ function bankerHarness() {
   let useNpc;
   const useObjects = [];
   const api = {
-    core: { Bank, PlayerStatus, Item, ItemIdentifiers, DialogueChainBuilder, OptionDialogue, NpcDialogue, DoubleItemStatementDialogue, World },
+    core: { Bank, PlayerStatus, Item, ItemIdentifiers, DialogueChainBuilder, OptionDialogue, NpcDialogue, DoubleItemStatementDialogue, World,
+      MapObjects: { stillStands: () => true } },
     onNpcInteraction: (name, handlers) => npc.set(name, handlers),
     onObjectInteraction: (name, handlers) => object.set(name, handlers),
     // The currency handler (unnoted items); banknotes have their own native test (banker-unnote.test.cjs).
@@ -1206,13 +1232,15 @@ function bankerHarness() {
   };
   require('../plugins/objects/BankBooths.plugin').register(api);
   const use = (id, route = 'Banker', slot = player.inventory.getItems().findIndex(item => item.getId() === id)) => {
-    const definition = { getName: () => route };
-    const event = { player, itemId: id, item: player.inventory.forSlot(slot), slot, itemSlot: slot,
-      npcId: 1633, target: { getDefinition: () => definition },
-      object: { getDefinition: () => definition }, handled: false };
-    if (route === 'Banker' || route === 'Man') useNpc?.(event);
+    const onNpc = route === 'Banker' || route === 'Man';
+    const definition = { getName: () => route, getInteractions: () => route === 'Tree' ? ['Chop down'] : ['Use', null, 'Collect'] };
+    const event = { player, itemId: id, item: player.inventory.forSlot(slot), slot, itemSlot: slot, handled: false,
+      ...(onNpc ? { npcId: 1633, target: { getDefinition: () => definition } }
+        : { object: { getId: () => 1, getLocation: () => null, getDefinition: () => definition } }) };
+    if (onNpc) useNpc?.(event);
     else for (const args of useObjects) {
-      if (typeof args[0] === 'function') args[0](event);
+      if (event.handled) break; // as PluginManager's hooks
+      if (typeof args[0] === 'function') { if (!args[1]?.noted && !args[1]?.fallback) args[0](event); }
       else if (args[0] === DEFINITIONS[id]?.name && args[1] === route) args[2](event);
     }
     return event;
@@ -1387,7 +1415,7 @@ test('currency exchange ignores unrelated NPCs, objects, items and stale item sl
   const h = bankerHarness();
   h.player.inventory.add(new Item(995, 2000), false);
   h.player.inventory.add(new Item(TRIDENT, 1), false);
-  for (const args of [[995, 'Man'], [995, 'Tree'], [TRIDENT, 'Bank booth'], [995, 'Banker', 1]]) {
+  for (const args of [[995, 'Man'], [995, 'Tree'], [995, 'Banker', 1]]) {
     assert.equal(h.use(...args).handled, false);
     assert.equal(h.manager.isActive(), false);
   }
@@ -1460,6 +1488,7 @@ test("price checking quantities and closing returns every item", () => {
   player.getStatus = () => status;
   player.setStatus = (value) => { status = value; };
   player.getMovementQueue = () => ({ reset() {} });
+  player.getHitpoints = () => 99;
   player.busy = () => false;
   const snapshots = [];
   const scripts = [];

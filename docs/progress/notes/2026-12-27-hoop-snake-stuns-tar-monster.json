@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-27, branch fix/hoop-snake-stuns-tar-monster: a rolled hoop snake stuns the Tar Bubbles it passes for 22 ticks (rsprox 231/708, 231/709, 231/710). The Tar Monster that comes out of them (7804) is not built. Verified by server/tests/hoop-snake.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/HoopSnake.plugin.js",
+    "server/tests/hoop-snake.test.cjs"
+  ]
+}

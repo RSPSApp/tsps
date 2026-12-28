@@ -1,7 +1,7 @@
 "use strict";
 
 const C = require("./Context.Hunter");
-const { H, ANIM, level, requireLevel, hasTool, nearby, active, available, roll, exchange, catchExchange, xp, begin, hide, chance } = C;
+const { H, ANIM, level, requireLevel, requireCatchLevel, hasTool, nearby, active, available, roll, exchange, catchExchange, xp, begin, hide, chance } = C;
 const tables = require("../data/impling-loot.json");
 const Matthias = require("./Matthias.Hunter");
 const { boostSkill } = require("../../items/ConsumableEffects");
@@ -26,7 +26,17 @@ const NO_JAR_MESSAGE = "You don't have an empty impling jar in which to keep an 
 // Wiki (Falconry): "Your falcon has left its prey. You see it heading back toward the falconer."
 // Matthias's transcript (npc-dialogues.json): the line that shows the falcon landing on the lent glove.
 const GLOVE_HAND_OUT = "The falconer gives you a large leather glove";
+// The same transcript's lines for a falcon fetched or handed back (Catching's dialogueReturn). Live gives the
+// bird on the tick its box opens (rsprox 1003091 t7912, 1002796 t12680).
+const FETCHED = "The falconer brings a bird over to land on your glove.";
+const HANDED_BACK = ["You give the falcon and glove back to Matthias.", "You give the falcon glove back to Matthias."];
+const MATTHIAS_VARIANTS = {
+  glove: "if-the-falconer-s-glove-is-equipped",
+  lost: "if-the-player-lost-the-falcon",
+};
 const LOST_PREY_MESSAGE = "Your falcon has left its prey. You see it heading back toward the falconer.";
+// On the tick a teleport out of the grounds lands, with the glove gone (rev 242 ee08cc19 t25259 and 46 more).
+const LEFT_GROUNDS_MESSAGE = "As you leave, Matthias' falcon flies back to him.";
 // The yellow arrow over the falcon with its catch (Wiki, Falconry; rsprox rev 242 ee08cc19 t17495,
 // rev 243 00650d2d t4967 / 920669 t5812): current_hint_arrow 5, a reset, the NPC arrow, overlay timer
 // script 5471, sound 528, and the spam catch line on the catch tick; 0, reset, sound 2581, and the spam
@@ -116,13 +126,16 @@ function hire({ player }) {
 
 /** Puts the glove and falcon on, taking the 500-coin fee unless invested; false (with the reason) when refused. */
 function lend(player) {
-  const I = H.core.ItemIdentifiers, E = H.core.Equipment;
+  const I = H.core.ItemIdentifiers;
   if (!requireLevel(player, Matthias.FALCONRY_LEVEL)) return false;
-  if ([E.WEAPON_SLOT, E.SHIELD_SLOT, E.HANDS_SLOT].some(slot => player.getEquipment().get(slot).getId() > 0)) {
+  if (Matthias.handsFull(player)) {
     player.sendMessage("Remove your weapon, shield and gloves before borrowing a falcon."); return false;
   }
   // Wiki (Falconry): an investor borrows falcons without the 500-coin fee.
-  if (!Matthias.invested(player) && !exchange(player, [[I.COINS, Matthias.FEE]], [])) { player.sendMessage("It costs 500 coins to borrow a falcon."); return false; }
+  const fee = Matthias.invested(player) ? [] : [[I.COINS, Matthias.FEE]];
+  if (!exchange(player, fee, [], false)) { player.sendMessage("It costs 500 coins to borrow a falcon."); return false; }
+  if (!Matthias.freeHands(player)) return false;
+  exchange(player, fee, []);
   gloves(player, I.FALCONERS_GLOVE_2);
   H.players.add(player);
   player.sendMessage("Matthias lends you a falcon. Catch a kebbit, then retrieve the falcon and its prey.");
@@ -142,6 +155,37 @@ function dialogueLend(event) {
   if (hasFalcon(event.player) || lend(event.player)) return;
   event.handled = true;
   event.end = true;
+}
+
+/**
+ * The glove is on without its falcon: it left its catch, or still sits on one. Live offers to fetch a bird in
+ * both (rsprox 1003091 t7883, 1003097 t12685: catches 43 and 18 ticks old); the Wiki's "holding a kebbit"
+ * transcript is in no recording.
+ */
+function lostFalcon(player) {
+  return player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId() === H.core.ItemIdentifiers.FALCONERS_GLOVE
+    && !flights.has(player) && !returning.has(player);
+}
+
+/** Which of Matthias's transcripts a Talk-to plays. Ours: a falcon still in the air counts as one on the glove. */
+function matthiasVariant({ player, definition }) {
+  if (definition?.getName?.() !== "Matthias" || !hasFalcon(player)) return null;
+  return lostFalcon(player) ? MATTHIAS_VARIANTS.lost : MATTHIAS_VARIANTS.glove;
+}
+
+/**
+ * Matthias's message boxes that fetch a falcon (free) or take the glove back. A falcon still on its catch stays
+ * there after the fetch and leaves on its own timer (rsprox 1003091: caught t7840, fetched t7912, gone t7941).
+ */
+function dialogueReturn(event) {
+  if (event.kind !== "message" || event.definition?.getName?.() !== "Matthias") return;
+  const { player } = event, text = String(event.text ?? "");
+  const fetched = text === FETCHED;
+  if (!fetched && !HANDED_BACK.includes(text)) return;
+  if (fetched ? !lostFalcon(player) : !hasFalcon(player)) { event.handled = true; event.end = true; return; }
+  event.box = { statement: true };
+  if (fetched) { falcons.delete(player); gloves(player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2); }
+  else cleanup({ player });
 }
 
 function spam(player, text) {
@@ -176,7 +220,7 @@ function catchFalcon(player, npc, def) {
     || player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId() !== I.FALCONERS_GLOVE_2) {
     player.sendMessage("Retrieve your falcon before sending it out again."); return;
   }
-  if (!requireLevel(player, def.level) || !nearby(player, npc, 8) || !available(npc)) return;
+  if (!requireCatchLevel(player, def.level, "this creature") || !nearby(player, npc, 8) || !available(npc)) return;
   player.getSkillManager().stopSkillable();
   H.players.add(player);
   // Flight runs independently of player movement (OSRS Wiki 19 Aug 2026 Summer Sweep Up). Live rolls the
@@ -218,14 +262,19 @@ function missFlight(from, to, player, arrival) {
   return returnCycles;
 }
 
-/** Wiki (Falconry): bones and fur always, plus a raw dashing kebbit from the dashing kebbit. */
+/**
+ * Wiki (Falconry): fur and bones always, plus a raw dashing kebbit from the dashing kebbit. In that order, so the last
+ * free slot takes the fur (rsprox.com 00650d2d t5164, t5191).
+ */
 function prey(def) {
-  return [H.core.ItemIdentifiers.BONES, def.fur, ...(def.meat === null ? [] : [def.meat])].map(itemId => ({ itemId, amount: 1, noted: false }));
+  return [def.fur, H.core.ItemIdentifiers.BONES, ...(def.meat === null ? [] : [def.meat])].map(itemId => ({ itemId, amount: 1, noted: false }));
 }
 
 /**
  * Wiki (Falconry, "Full inventory"): what doesn't fit is discarded, not dropped, and the falcon is
  * retrieved all the same. A bonecrusher takes the bones through `npc-drops:generated`, as for a kill.
+ * "Furs are only discarded if both the player's fur pouch and inventory are full" (19 August 2026), and an
+ * open meat pouch collects the raw dashing kebbit the same way.
  */
 function collect(player, npc, def) {
   const generated = { player, npc, npcId: def.npc, drops: prey(def), handled: false };
@@ -233,9 +282,18 @@ function collect(player, npc, def) {
   if (generated.handled) return true;
   let fur = false;
   for (const drop of generated.drops) {
-    if (catchExchange(player, [], [[drop.itemId, drop.amount]]) && drop.itemId === def.fur) fur = true;
+    const given = catchExchange(player, [], [[drop.itemId, drop.amount]]);
+    const pouched = !given && (drop.itemId === def.fur || drop.itemId === def.meat) && pouchTakes(player, drop);
+    if (drop.itemId === def.fur && (given || pouched)) fur = true;
   }
   return fur;
+}
+
+/** An open fur or meat pouch takes a fur or meat the inventory has no room for. */
+function pouchTakes(player, { itemId, amount }) {
+  const request = { player, itemId, amount, stored: 0, skill: H.core.Skill.HUNTER };
+  H.api.emitCustomEvent("storage:gather", request);
+  return request.stored > 0;
 }
 
 function retrieve({ player, npc }) {
@@ -256,6 +314,12 @@ function retrieve({ player, npc }) {
 function pointAtFalcon(state) {
   const sender = state.player.getPacketSender();
   const varbit = H.core.CacheDefinitions.getVarbitId(HINT_ARROW_VARBIT);
+  // A new catch takes the arrow from an abandoned one: 5 -> 0 -> 5 (rsprox 1003097 t12731).
+  for (const other of caught.values()) {
+    if (other === state || other.player !== state.player || !other.hinted) continue;
+    other.hinted = false;
+    if (varbit != null) sender.sendVarbit(varbit, 0);
+  }
   if (varbit != null) sender.sendVarbit(varbit, HINT_ARROW_NPC);
   sender.clearHintArrow();
   sender.sendEntityHint(state.falcon);
@@ -271,12 +335,18 @@ function clearFalconHint(state) {
   sender.clearHintArrow();
 }
 
-function removeFalcon(state) {
-  caught.delete(state.falcon); falcons.delete(state.player);
+/**
+ * Takes the falcon off its catch, back to the glove unless it flew off to Matthias (`lost`) or he already fetched
+ * another. Ours: retrieving an abandoned falcon still gives its catch, but no second bird.
+ */
+function removeFalcon(state, lost = false) {
+  const current = falcons.get(state.player) === state;
+  caught.delete(state.falcon);
+  if (current) falcons.delete(state.player);
   clearFalconHint(state);
   H.api.removeNpc(state.falcon);
   state.falcon.getPrivateArea()?.detach(state.falcon);
-  if (hasFalcon(state.player)) gloves(state.player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2);
+  if (current && !lost && hasFalcon(state.player)) gloves(state.player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2);
 }
 
 function catchNpc({ player, npc, npcId }) {
@@ -653,17 +723,69 @@ function equipment(event) {
   }
 }
 
-/** A glove kept through a crash still needs taking back off the grounds. */
+/**
+ * A falconer who logged out on the grounds still has the glove on (rsprox 243/920733 and 13 more). It is only ever
+ * worn: one in the inventory or the bank goes back to Matthias.
+ */
 function login({ player }) {
   if (hasFalcon(player)) gloved.add(player);
+  const I = H.core.ItemIdentifiers;
+  const isGlove = (item) => item && [I.FALCONERS_GLOVE, I.FALCONERS_GLOVE_2].includes(item.getId());
+  const inventory = player.getInventory();
+  if (inventory.getItems().some(isGlove)) {
+    for (const id of [I.FALCONERS_GLOVE, I.FALCONERS_GLOVE_2]) inventory.deleteNumber(id, inventory.getAmount(id));
+    inventory.refreshItems();
+  }
+  for (const [tab, bank] of player.getBanks().entries()) {
+    if (!bank || tab === H.core.Bank.BANK_SEARCH_TAB_INDEX) continue;
+    for (let slot = bank.getItems().length - 1; slot >= 0; slot--) {
+      if (isGlove(bank.getItems()[slot])) bank.removeSlot(slot);
+    }
+  }
+}
+
+function onGrounds(player) {
+  const p = player.getLocation();
+  return p.getZ() === 0 && p.getX() >= 2360 && p.getX() <= 2399 && p.getY() >= 3570 && p.getY() <= 3620;
+}
+
+/** Off the grounds the falcon goes back. Runs as a teleport lands, for the line on that tick, and every tick for the rest. */
+function leaveGrounds({ player }) {
+  if (!gloved.has(player)) return;
+  if (!hasFalcon(player)) gloved.delete(player);
+  else if (!onGrounds(player)) flyBack(player);
+}
+
+function flyBack(player) {
+  cleanup({ player });
+  player.sendMessage(LEFT_GROUNDS_MESSAGE);
+}
+
+/** Before a death sorts the player's items: the glove and falcon are Matthias'. The line is ours, as for walking out. */
+function died({ player }) {
+  if (hasFalcon(player)) flyBack(player);
+}
+
+/**
+ * A logout on the grounds keeps the glove on. A falcon on its catch leaves it with its line (rsprox 7d7d54a6 t456) and
+ * the glove stays empty, as in 243/923435. Ours: one in the air is back on the glove.
+ */
+function logout({ player }) {
+  if (!hasFalcon(player) || !onGrounds(player) || player.getHitpoints() <= 0) { cleanup({ player }); return; }
+  const inAir = flights.has(player) || returning.has(player);
+  cancelFlight(player);
+  returning.delete(player);
+  for (const state of [...caught.values()]) {
+    if (state.player !== player) continue;
+    player.sendMessage(LOST_PREY_MESSAGE);
+    removeFalcon(state, true);
+  }
+  if (inAir) gloves(player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2);
+  gloved.delete(player);
 }
 
 function process() {
-  for (const player of gloved) {
-    const p = player.getLocation();
-    if (!hasFalcon(player)) gloved.delete(player);
-    else if (p.getZ() !== 0 || p.getX() < 2360 || p.getX() > 2399 || p.getY() < 3570 || p.getY() > 3620) cleanup({ player });
-  }
+  for (const player of gloved) leaveGrounds({ player });
   const I = H.core.ItemIdentifiers;
   for (const [player, flight] of flights) {
     if (H.tick < flight.due) continue;
@@ -700,17 +822,17 @@ function process() {
   }
   for (const state of caught.values()) {
     if (H.tick < state.due && state.falcon.isRegistered()) continue;
-    if (H.tick >= state.due) state.player.sendMessage(LOST_PREY_MESSAGE);
-    removeFalcon(state);
+    const lost = H.tick >= state.due;
+    if (lost) state.player.sendMessage(LOST_PREY_MESSAGE);
+    removeFalcon(state, lost);
   }
 }
 
 function cleanup({ player }) {
   cancelFlight(player);
   returning.delete(player);
-  const state = falcons.get(player);
-  if (state) removeFalcon(state);
+  for (const state of [...caught.values()]) if (state.player === player) removeFalcon(state);
   if (hasFalcon(player)) gloves(player, -1);
 }
 
-module.exports = { catchNpc, hire, dialogueLend, retrieve, release, boost, registerMixes, makeMix, loot, rewards, equipment, login, process, cleanup };
+module.exports = { catchNpc, hire, dialogueLend, dialogueReturn, matthiasVariant, retrieve, release, boost, registerMixes, makeMix, loot, rewards, equipment, login, logout, leaveGrounds, died, process, cleanup };

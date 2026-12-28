@@ -86,7 +86,8 @@ New content registers a floor stack for the player it came from. Where it is reg
 Items in an open window are saved with the player: a trade offer, the price checker's items, a running Legacy Duel's
 stake and a Rat Pits bet. The snapshot has them back in the inventory with their metadata, as closing the window
 would; the live window is unchanged. Content that takes items out of the inventory and keeps them only in memory
-adds them on `persistence:window-items` `{ player, items }`. Items the saved inventory has no room for (it can fill
+adds them on `persistence:window-items` `{ player, items }`. The event is for saves only, never to give a live player
+their items: what holds them still has them. Items the saved inventory has no room for (it can fill
 up behind the price checker) are saved beside it in the `inventory:window-items` attribute, and
 `OpenWindowItems.plugin.js` gives them back a tick after the login, on the ground if there is still no room.
 An activity whose login clean-up takes its own items back emits `price-checker:remove-temporary-items`
@@ -99,7 +100,9 @@ Guild animator is with Shanomi, and the private King Black Dragon lair's fee is 
 `persistence:can-save` `{ players, allowed: true }` turns `allowed` false when one of the players can't be saved as they are.
 Content asks it before something changes hands, as a trade does: a Legacy Duel's stakes and a Rat Pits match's bets then go
 back to their owners, and Group Storage moves nothing. Nor does giving a bond, pulling a Christmas cracker, or a guest's tip
-or chest coins in a player-owned house.
+or chest coins in a player-owned house. Group Storage and a clan's coffer are files of their own: each keeps a journal of
+what it moved until the player's save is stored, and settles it as the server starts and at their login
+(`server/docs/group-storage.md`).
 
 A raid that fails for good takes what is in an open window with the rest of the player's items. `window-items:hold`
 `{ player }` moves the price checker's items and the player's own trade offer into the inventory, and what doesn't fit
@@ -140,7 +143,7 @@ While a shutdown runs, the world stands still and everyone is saved once, as the
 
 - The tick under way finishes first; then no tick runs (`GameEngine.run`), so nothing in the world changes.
 - Logins are refused with OSRS response 14, "The server is being updated.", also for a client already past its password. Packets change nothing: clicks wait for a turn, and a lost connection waits in the world.
-- Plugins' `onServerShutdown` hooks run before the save and must finish on the spot: no task or later tick follows.
+- Plugins' `onServerShutdown` hooks run before the save and must finish on the spot: no task or later tick follows. They leave a dying player alone: [deaths under way](#deaths-under-way) are finished after them.
 - After that save the backend holds any other save of a player (`PlayerPersistence.holdSaves`) until the process ends. A password change is refused; `updateOffline` still works.
 - A second signal or shutdown request is ignored.
 - If a character's save is refused for what it holds, their unsaved progress goes in a [recovery file](#recovery-files) and the shutdown goes on.
@@ -153,7 +156,21 @@ calls it off there, without a result, and gives each their own back; the ordinar
 
 A backend's `save` must return at once when `this.holdBack(player, reason)` is true, and `flush()` fails while a held save is missing.
 
-A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. A death or kill still running then counts for neither side. Content inside an instance must put a player right at their next login.
+A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. A monster's death still running then doesn't count. Content inside an instance must put a player right at their next login (`leaveOnLogin` in `Cave.ShellbaneGryphon`: outside, unless a quest makes its copy again). What a logout ends without a hook of its own isn't restored at login: Tele Block and Vengeance (`PlayerSave.applyToPlayer`). A trip that only a logout would finish lands on `api.onServerShutdown` (`Ferries`, `CharterShips`, `KeldagrimMinecarts`, `MagicCarpets`), and must leave the player fit to play on in case the shutdown is cancelled. Where nobody may be left standing, only the save says another tile, on `persistence:snapshot` (`KeldagrimMinecarts`: a rider on the rails is saved beside them). A quest step the player has already done or paid for is finished with `settleAtShutdown` (`plugins/quests/QuestShutdown.js`); an item a quest holds for the moment is added on `persistence:window-items`, so every save has it.
+
+Activities use the same two: a lit funeral pyre is finished and the experience for a boat part being fitted is given, while a pet rock on a pressure pad, a walking clockwork toy, a flatpack being made and the TokKul that leaving a TzHaar-Ket-Rak challenge would pay are in every save that keeps the player's current inventory. Where an activity lends a kit (Last Man Standing, a PvP Arena fight, the Gauntlet), the save holds the player's stored kit instead, and a rock left on a pad isn't in it.
+
+### Deaths under way
+
+A death takes several ticks, and none follow a stop, so `ShutdownDeaths.finish()` ends each one that takes items or a Hardcore status before the save. The wait before the animation is skipped: five steps at most, and one player's error doesn't touch another's.
+
+- **Killed by a player** (or a death that counts as one, `PlayerDeathTask.costsAsPvp`): the victim keeps everything, worn items worn. A cat that follows them stays, and a boat they are aboard is docked at the port it last left, with its cargo. The killer's loot would lie on the floor, which isn't saved. This is a maintainer decision. The kill, the death and a lost Hardcore status count, and the killer gets no loot, loot key, coins, emblem or crate. Content that pays for a kill asks `PlayerDeathTask.allowsLoot`; content that takes something from the victim first asks `PlayerDeathTask.costsNothing(player)`.
+- **Any other death** ends as usual: the grave or the retrieval service has what was lost. What it leaves on the floor for the player (supplies, an Ultimate Ironman's pile) goes back in the inventory; what has no room is given back at the next login (`Player.keepForNextLogin`). No bones are left.
+- **After either**, the player leaves the area they died in, as a logout would have them do (`Player.leaveAreaBehind`), so the next login has them at the respawn, not at a boss room's door.
+- **A safe death** (a minigame's, a duel's) is left as it is, and the activity's own shutdown hook and save rules apply: a stake goes back to each side.
+- **A death that can't be finished** (it stops on an error): the player is saved as they were before it (`PlayerSave.saveAs`), so a half-made drop neither doubles nor loses an item. The log names them.
+- A respawn that content makes in a later task doesn't come: the player is saved where they stand.
+- When the shutdown is called off, these deaths are over and the players play on.
 
 ## Recovery files
 
@@ -265,6 +282,7 @@ The SQLite backend writes on its own thread (`plugins/persistence/SaveWorker.Sql
 - **When the disk fails a player's save** (it is full, for example), the backend keeps it in memory: `load()` and `exists()` read it, their next stored save replaces it, and a shutdown writes it once more, never over a newer save. Players saved together (a trade) stay joined until one write of theirs is stored: a save of either takes the other's newest state along, also while the trade's own write is still on its way. When that state is refused, the save goes again with the other's last state that could be stored, so the trade stays whole and only the refused character gets a recovery file. A trade is never stored on one side: if one side's save for it can't be stored at all, neither is. The JSON backend keeps failed saves too, each on its own. A hard kill before then loses them.
 - **`flush()`** waits for the writer; shutdown awaits it. It reports a save the writer refused (failed validation) until that player's next save succeeds; the refused save writes nothing, so their previous save stays.
 - **If the writer dies,** a new one is started and gets every unanswered save again, stored in one transaction, so no older save stands beside a newer one. After three consecutive startup failures, `flush()` reports failure and queued snapshots stay in memory. The next save retries the worker. Disk writes never fall back to the game thread.
+- **When another process holds the database,** each opening waits for it, up to 5 seconds. A database the server still can't open, also on a Node without `node:sqlite`, stops the startup (`Could not open the player saves at …`, exit code 1), so the world doesn't go on with another backend's saves. To use the JSON backend, turn the `SqlitePlayerPersistence` plugin off. A browser host doesn't open the database at all.
 - **A hard kill** loses queued snapshots and online changes that have not yet triggered a save; a fast writer does not protect progress between autosaves.
 - **Saves are stored without indentation** (loading doesn't care), about half the size.
 
@@ -342,6 +360,10 @@ yarn saves:rollback --before ... --player "Some name"        # one player
 
 `tests/recovery-login.test.cjs`: characters kept out by a recovery file, through real logins.
 
+`tests/shutdown-mid-death.test.cjs`: deaths under way at a stop: every item of the victim and the killer, before and after.
+
 `tests/shutdown-recovery.test.cjs`: recovery files, and saves the disk failed, through the real shutdown.
+
+`tests/save-database-open-wait.test.cjs`: a start while another process holds the database, for a moment and for longer than the wait; several servers making a new one at once; a Node without SQLite; a browser host.
 
 `tests/player-save-unused-attributes.test.cjs`: attributes a world doesn't register, across server processes that share one SQLite database.

@@ -9,6 +9,7 @@
  * - every shade leaves its remains (Loar remains for a Loar shade...), as its only drop.
  */
 const Common = require("./Common.ShadesOfMortton");
+const { replaceRoll } = require("../../npcs/SlayerDrops.NpcDrops");
 
 /** Risen shades: npc -> { fought: the tick of its last fight, rising: { at (tick), tile } until its first attack is due }. */
 const risen = new Map();
@@ -106,8 +107,7 @@ function drops(event) {
   }
   const pair = pairOf(event?.npcId ?? event?.npc?.getId?.());
   if (!pair?.remains || !event.drops) return;
-  event.drops.length = 0;
-  event.drops.push({ itemId: pair.remains, amount: 1 });
+  replaceRoll(event.drops, [{ itemId: pair.remains, amount: 1 }]);
 }
 
 function died({ npc }) {

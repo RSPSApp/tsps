@@ -490,6 +490,7 @@ for (const [style, right] of [["magic", "PROTECT_FROM_MAGIC"], ["ranged", "PROTE
     if (style === "melee") standBeside(scene, client);
     attack(t, scene, style, client, 0);
     assert.equal(client.player.getHitpoints(), 99);
+    assert.deepEqual(failures(client, "Perfect Phosani's Nightmare"), [`You got hit by a ${style} attack off prayer.`]);
     kill(scene);
     assert.equal(has(client, "Perfect Phosani's Nightmare"), false);
     again(scene);
@@ -580,7 +581,8 @@ const FORBIDDEN = {
         const [sx, sy] = player === victim.player ? [dx, dy] : quadrants[scene.fight.flowers.safe];
         player.moveTo(scene.dream.tile([cx + sx, cy + sy, Common.data.arena.plane]));
       }
-      scene.until(() => !scene.fight.flowers || failures(victim, "Perfect Nightmare").length > 0);
+      const lost = () => ["Perfect Nightmare", "Perfect Phosani's Nightmare"].some((task) => failures(victim, task).length > 0);
+      scene.until(() => !scene.fight.flowers || lost());
     },
   },
   "her surge": {
@@ -639,6 +641,40 @@ for (const [what, { reason, act }] of Object.entries(FORBIDDEN)) {
     for (const client of scene.clients) assert.equal(has(client, "Perfect Nightmare"), false);
   });
 }
+
+for (const [what, { reason, act }] of Object.entries(FORBIDDEN)) {
+  test(`Perfect Phosani's Nightmare: ${what} loses it, and she says so once (rsprox 553 tick 2672, 554 tick 16507)`, (t) => {
+    const scene = dreamOf(t, { phosani: true });
+    scene.wake();
+    const [client] = scene.clients;
+    act(t, scene, client);
+    t.mock.restoreAll();
+    const line = failures(client, "Perfect Phosani's Nightmare");
+    assert.deepEqual(line, [`You ${reason}`]);
+    assert.deepEqual(failures(client, "Perfect Nightmare"), [], "The Nightmare's own task is not hers to lose");
+    // Out of the flowers: a hit from among the wrong ones heals her.
+    scene.until(() => !scene.fight.flowers, () => heal(client));
+    heal(client);
+    for (const npc of [...scene.fight.minions]) strike(client, npc, 99);
+    kill(scene);
+    assert.equal(has(client, "Perfect Phosani's Nightmare"), false);
+    assert.equal(failures(client, "Perfect Phosani's Nightmare").length, 1);
+  });
+}
+
+test("Perfect Phosani's Nightmare: her spores lose it as they infect, though the player attacks nothing until it wears off (rsprox 554 tick 16507)", (t) => {
+  const scene = dreamOf(t, { phosani: true });
+  scene.wake();
+  const [client] = scene.clients;
+  FORBIDDEN["her spores"].act(t, scene, client);
+  const [x, y, z] = Common.data.arena.arrival;
+  client.player.moveTo(scene.dream.tile([x + 3, y - 4, z]));
+  // Out of the way of the rifts she opens meanwhile.
+  scene.until(() => !scene.fight.drowsy.has(client.player), () => scene.fight.claws.forEach((run) => run.tiles.clear()));
+  assert.equal(client.player.getHitpoints(), 99, "nothing hurt them");
+  kill(scene);
+  assert.equal(has(client, "Perfect Phosani's Nightmare"), false);
+});
 
 test("Perfect Nightmare: a mistake by someone who then leaves still loses it", (t) => {
   const scene = dreamOf(t, { team: 2 });
@@ -810,6 +846,139 @@ test("A Long Trip: a point drained on the thrall's own tick is not part of its c
   cycle.mock.restore();
   scene.run(1);
   assert.equal(failures(client, "A Long Trip").length, 1);
+});
+
+// ------------------------------------------------------------------ thralls
+
+/** Magic 99, the Arceuus book, and the book and runes for any greater thrall. */
+function readyThralls({ player }) {
+  player.getSkillManager().setMaxLevels(core.Skill.MAGIC, 99, false).setCurrentLevel(core.Skill.MAGIC, 99, false);
+  player.setSpellbook(MagicSpellbook.ARCEUUS);
+  const { ItemIdentifiers, Item } = core;
+  for (const [name, amount] of [["BOOK_OF_THE_DEAD", 1], ["BLOOD_RUNE", 100], ["FIRE_RUNE", 100], ["COSMIC_RUNE", 100]]) {
+    player.getInventory().addItem(new Item(ItemIdentifiers[name], amount));
+  }
+}
+
+const breakShield = ({ fight, until }, client) => until(() => fight.stage === "totems", () => fight.stage === "shield" && strike(client, fight.boss, 500));
+
+/** Damage queued on `npc` from now on, each as { rolled, hit }: the hit holds what it did once it has landed. */
+function damageOn(t, npc) {
+  const queue = npc.getCombat().getHitQueue(), { addPendingDamage } = queue, queued = [];
+  t.mock.method(queue, "addPendingDamage", function (hits) {
+    for (const hit of hits) queued.push({ rolled: hit.getDamage(), hit });
+    return addPendingDamage.call(this, hits);
+  });
+  return queued;
+}
+
+for (const [kind, factor] of [["ghost", 2], ["skeleton", 1], ["zombie", 1]]) {
+  test(`a greater ${kind} thrall's hits come off her shield and charge a totem${factor > 1 ? " twice as fast" : ""}`, (t) => {
+    const scene = dreamOf(t);
+    const [client] = scene.clients, { player } = client, { fight } = scene;
+    scene.wake();
+    readyThralls(client);
+    assert.ok(ArceuusSpells.handleSpell(player, `resurrect greater ${kind}`));
+    scene.run(6);
+    const hits = t.mock.method(core.Misc, "getRandom", () => 3);
+    /** The thrall's first hit on `npc`, which its owner keeps hitting for nothing. */
+    const thrallHit = (npc, value) => {
+      const before = value();
+      scene.until(() => value() !== before, () => strike(client, npc, 0), 40);
+      return Math.abs(value() - before);
+    };
+    assert.equal(thrallHit(fight.boss, () => fight.shield), 3, "her shield");
+    assert.equal(fight.contribution.get(player).shield, 3, "it is their damage");
+    breakShield(scene, client);
+    const [totem] = fight.totems;
+    assert.equal(thrallHit(totem.npc, () => totem.charge), 3 * factor, "a totem");
+    hits.mock.restore();
+  });
+}
+
+test("a skeletal thrall's shot charges a totem once though a ghostly one has replaced it before it lands", (t) => {
+  const scene = dreamOf(t);
+  const [client] = scene.clients, { player } = client, { fight } = scene;
+  scene.wake();
+  readyThralls(client);
+  breakShield(scene, client);
+  const { npc } = fight.totems[0];
+  const at = npc.getLocation(), centre = fight.dream.tile(Common.data.arena.centre);
+  // Eight tiles from it, towards the middle: the thrall walks into its reach, 6, and shoots from there.
+  const towards = (from, to) => (to > from ? npc.getSize() - 1 + 8 : -8);
+  player.moveTo(at.transform(towards(at.getX(), centre.getX()), towards(at.getY(), centre.getY())));
+  const attacks = [];
+  PM.createApi("nightmare-recast-test").onCustomEvent("magic:thrall-attack", ({ player: owner, thrall, target }) => {
+    if (owner === player) attacks.push({ tick: fight.tick, id: thrall.getId(), tiles: thrall.calculateDistance(target) });
+  });
+  const shots = damageOn(t, npc);
+  const hits = t.mock.method(core.Misc, "getRandom", (most) => (most === 3 ? 3 : 0));
+  const keepHitting = () => strike(client, npc, 0);
+  assert.ok(ArceuusSpells.handleSpell(player, "resurrect greater skeleton"));
+  scene.until(() => attacks.length > 0, keepHitting, 40);
+  assert.equal(attacks[0].tiles, 6);
+  player.setAttribute("arceuus:thrall-until", 0); // the 10 seconds between casts have passed
+  assert.ok(ArceuusSpells.handleSpell(player, "resurrect greater ghost"));
+  const thrallShots = () => shots.filter(({ hit }) => hit.getOrigin() === "thrall");
+  scene.until(() => thrallShots().length > 0, keepHitting, 20);
+  assert.notEqual(attacks.at(-1).id, attacks[0].id, "the ghostly thrall attacks as the skeletal one's shot lands");
+  scene.until(() => thrallShots().length > 1, keepHitting, 20);
+  scene.run(1);
+  assert.deepEqual(thrallShots().map(({ rolled, hit }) => [rolled, hit.getDamage()]), [[3, 3], [3, 6]]);
+  hits.mock.restore();
+});
+
+test("a Leagues Guardian's melee charges a totem once beside a ghostly thrall that has attacked", (t) => {
+  const Guardian = require("../plugins/modes/leaguerelics/Guardian.LeagueRelics");
+  const scene = dreamOf(t);
+  const [client] = scene.clients, { player } = client, { fight } = scene;
+  t.after(() => Guardian.dismiss(player));
+  scene.wake();
+  readyThralls(client);
+  breakShield(scene, client);
+  const [{ npc }] = fight.totems;
+  player.moveTo(npc.getLocation().transform(-1, 1));
+  const damage = damageOn(t, npc);
+  assert.ok(ArceuusSpells.handleSpell(player, "resurrect greater ghost"));
+  const thrall = () => damage.filter(({ rolled, hit }) => hit.getOrigin() === "thrall" && rolled > 0 && rolled <= 3);
+  scene.until(() => thrall().length > 0, () => strike(client, npc, 0), 80);
+  assert.ok(Guardian.summon(player));
+  player.getCombat().attack(npc);
+  const guardian = () => damage.filter(({ rolled, hit }) => hit.getOrigin() === "thrall" && rolled >= 5); // 5 to 13
+  scene.until(() => guardian().length > 1, () => strike(client, npc, 0), 80);
+  scene.run(1);
+  assert.equal(Guardian.guardians.get(player).style, "melee", "what a totem is weakest to");
+  for (const { rolled, hit } of guardian()) assert.equal(hit.getDamage(), rolled);
+  for (const { rolled, hit } of thrall()) assert.equal(hit.getDamage(), rolled * 2, "the thrall's own is magic");
+});
+
+test("a Demonic Pacts Minion's hits come off her shield and charge a totem (Wiki: also where thralls can't hurt)", (t) => {
+  const Minion = require("../plugins/modes/leaguerelics/Minion.LeagueRelics");
+  const scene = dreamOf(t);
+  const [client] = scene.clients, { player } = client, { fight } = scene;
+  t.after(() => Minion.dismiss(player));
+  scene.wake();
+  Minion.summon(player);
+  const minionsHit = (npc) => {
+    player.moveTo(npc.getLocation().transform(-1, 1));
+    const damage = damageOn(t, npc);
+    const own = t.mock.method(core.CombatFactory, "addPendingHit", () => {}); // the player's own swings
+    scene.until(() => damage.some(({ rolled }) => rolled > 0), () => player.getCombat().attack(npc), 60);
+    scene.run(1);
+    own.mock.restore();
+    player.getCombat().reset();
+    scene.run(3);
+    return damage.reduce((sum, { rolled }) => sum + rolled, 0);
+  };
+  const dealt = minionsHit(fight.boss);
+  assert.ok(dealt >= 3);
+  assert.equal(fight.shieldMax - fight.shield, dealt, "her shield");
+  assert.equal(fight.contribution.get(player).shield, dealt, "it is its owner's damage");
+  breakShield(scene, client);
+  const [totem] = fight.totems;
+  const charged = minionsHit(totem.npc);
+  assert.ok(charged >= 3);
+  assert.equal(totem.charge, charged, "a totem, once: its melee is no magic");
 });
 
 // ------------------------------------------------------------------ Terrible Parent

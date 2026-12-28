@@ -63,7 +63,7 @@ function applyJusticiarDamage(entity, hitDamage, context = {}) {
 }
 
 module.exports = function registerJusticiarEffects(api) {
-  api.registerIncomingDamageModifier(applyJusticiarDamage);
+  api.registerIncomingDamageModifier(applyJusticiarDamage, { reducesRoll: true });
   api.onCustomEvent?.("equipment:effects", addSetText);
 };
 

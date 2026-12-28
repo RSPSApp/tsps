@@ -356,18 +356,20 @@ export class QuickPrayers {
                 // Prayers outside the preset go off quietly. A preset prayer that is already on stays on,
                 // as it does beside a prayer clicked on in the tab, rather than going off and on again:
                 // that would restart what it has built up, such as Preserve's 15-second warm-up (Wiki: Preserve).
-                const active = this.player.getPrayerActive();
-                for (let prayerId = 0; prayerId < active.length; prayerId++) {
-                    if (active[prayerId] && !bookIds.includes(prayerId)) {
-                        QuickPrayers.PRAYER_HANDLER.deactivatePrayer(this.player, prayerId, false);
-                    }
-                }
+                // They go off last: a set that takes over other prayers is charged on this tick, and one
+                // switched on from none is not (docs/prayer-drain.md, "The free tick").
                 this.player.getPacketSender().sendVarbit(
                     QuickPrayers.PRAYER_ALL_ACTIVE_VARBIT,
                     this.selectedPrayerMask(),
                 );
                 for (const prayerId of bookIds) {
                     QuickPrayers.activatePrayerPrayerId(this.player, prayerId);
+                }
+                const active = this.player.getPrayerActive();
+                for (let prayerId = 0; prayerId < active.length; prayerId++) {
+                    if (active[prayerId] && !bookIds.includes(prayerId)) {
+                        QuickPrayers.PRAYER_HANDLER.deactivatePrayer(this.player, prayerId, false);
+                    }
                 }
                 this.enabled = bookIds.every((prayerId) => QuickPrayers.isActivated(this.player, prayerId));
             }

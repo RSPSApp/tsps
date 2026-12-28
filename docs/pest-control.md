@@ -42,7 +42,8 @@ one stage a click (rsprox.net recordings 4014, 4020, 4023, 4025, rev 237):
   it, one log gone, and the loc one stage up (`_destroyed` -> `_damaged_2` -> `_damaged_1` ->
   `_fixed` for a gate, `_destroyed` -> `_damaged` -> `_fixed` for a barricade), 5 Crafting XP
   and `pest_activity_counter` up 8 (clicks at recordings 4020 tick 105, 4023 tick 58, 4025
-  ticks 259-791). No chat line.
+  ticks 259-791). No chat line. With an Imcando hammer, main or off-hand, worn or in the pack:
+  `pest_repair_imcando_hammer` (8918; rsprox.com 09750be93252494da2f9a660229b5d61 tick 209, revision 241, normal world 344).
 - No hammer: "You'll need a hammer to make any repairs!" (click at recording 4020 tick 99). No logs:
   "You'll need some logs to make any repairs!" (click at recording 4014 tick 570). Nothing changes.
 - Open or Close on a destroyed gate: "It's been totally destroyed!", and the gate stays as
@@ -143,6 +144,9 @@ and the pinned rev 243 cache:
 
 - **Lander combat-level refusal** (`09750be9` t122, `da2b210f` t97): opens a message box
   (`229`) with `"You need a combat level of <level> to use this lander."`.
+- **Lander refusal at 4,000 points** (Wiki, Pest Control: "the squire will not let you board a boat while
+  in possession of 4,000 points"): opens the same message box. No recording or transcript has the words, so
+  `"You can't board the lander while you have 4,000 commendation points."` is ours.
 - **Boarding the lander (`407`, `pest_lander_overlay`)** (`09750be9` t141, `4f31d74a` t303,
   `ef221014` t21, `de2c5eae` t21, `9855a47e` t24): no chat line is sent. Opening `407` sets
   `407:20` (`pest_lander_over_level`) to the boat tier name (`"Novice"`, `"Intermediate"`,
@@ -198,7 +202,8 @@ and the pinned rev 243 cache:
     followed by a message box (`229`):
     `"<col=000080>You now have <col=800000><total><col=000080> Void Knight Commendation points! You can speak to a Void Knight to exchange your points for rewards."`
     (reading the post-clamp total capped at 4,000). Ours: 20-minute survival wins were not
-    captured and reuse this reward dialogue.
+    captured and reuse this reward dialogue. Ours too: coins the inventory has no room for fall
+    at the player's feet on the jetty (every recorded win had room).
   - **Inactivity win** ([`4f31d74a` t711–712](https://rsprox.com/recordings/4f31d74ab669468ca4f8c49ec938373b/?from=710&to=714#t711)):
     plays jingle `145` and opens a message box (`229`):
     `"The knights noticed your lack of zeal in that battle and have not presented you with any points."`.

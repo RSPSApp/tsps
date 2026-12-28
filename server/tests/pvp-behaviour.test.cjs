@@ -108,6 +108,42 @@ test("retreats: a bot with no food gets away from a stronger player", async () =
   assert.ok(away, "moves 10+ tiles from where it was with the human behind it");
 });
 
+for (const scenario of ["teleports_out", "teleports_out_f2p"]) test(`teleports: out of food at a 100% chance it teleports away, and comes back restocked (${scenario})`, async () => {
+  const { ticks } = await results.get(scenario);
+  const post = [...SCENARIOS[scenario].bots[0].at, 0];
+  const gone = firstTick(ticks, (t) => t.tick > 20 && t[BOT].hp > 0 && distance(t[BOT].at, [3213, 3424, 0]) <= 5);
+  assert.ok(gone > 0, "lands in Varrock");
+  assert.ok(gone <= 20 + 18, `within a few seconds of its last food (${(gone - 20) * 0.6} s)`);
+  assert.ok(ticks.slice(20, gone + 1).every((t) => t[BOT].hp > 0), "alive");
+  const back = ticks.slice(gone).find((t) => distance(t[BOT].at, post) <= 30);
+  assert.ok(back && back[BOT].hp === back[BOT].maxHp && count(back[BOT].inventory) >= count(ticks[2][BOT].inventory) - 1, "back at its post with its kit");
+});
+
+test("reacts: attacked, a bot hits back within a few ticks, potions or not", async () => {
+  for (const scenario of ["edge_melee", "veteran_prays", "outmatched"]) {
+    const { ticks } = await results.get(scenario);
+    const hit = firstTick(ticks, (t) => t[HUMAN].target === BOT && t[HUMAN].sinceSwing === 0);
+    const back = firstTick(ticks, (t) => t.tick >= hit && t[BOT].sinceSwing != null && t[BOT].sinceSwing <= t.tick - hit + 5);
+    assert.ok(hit >= 0 && back >= 0 && back - hit <= 3, `${scenario}: attacked on tick ${hit}, hits back on ${back}`);
+  }
+});
+
+test("out of runes, a mage puts its staff away and fights on with the bow it carries", async () => {
+  const { ticks, items } = await results.get("out_of_runes");
+  const carries = (t, id) => t[BOT].inventory.some(([carried]) => carried === id);
+  const wields = (t, id) => t[BOT].equipment.some(([worn]) => worn === id);
+  // Before the runes are taken (tick 10) it casts with the staff, with all it casts with in its bag, and the bow in reserve.
+  assert.ok(wields(ticks[9], items.staff), "it starts with the staff");
+  for (const rune of items.runes) assert.ok(carries(ticks[9], rune), `it carries rune ${rune} before`);
+  assert.ok(carries(ticks[9], items.bow), "the bow is in its bag");
+  for (const rune of items.runes) assert.ok(!carries(ticks[10], rune), `rune ${rune} is gone`);
+  // With nothing to cast it draws the bow, once and for good, and swings with it.
+  const switched = firstTick(ticks, (t) => t.tick > 10 && t[BOT].hp > 0 && wields(t, items.bow));
+  assert.ok(switched > 10 && switched <= 10 + 12, `it draws the bow on tick ${switched}`);
+  assert.ok(ticks.slice(switched).every((t) => t[BOT].hp <= 0 || (wields(t, items.bow) && !wields(t, items.staff))), "the staff stays away");
+  const swings = ticks.filter((t) => t.tick > switched && t[BOT].hp > 0 && t[BOT].sinceSwing === 0).length;
+  assert.ok(swings >= 4, `${swings} attacks with the bow after its runes were gone`);
+});
 test("chatter: a bot talks in a fight, as a player types (no commands)", async () => {
   const { ticks } = await results.get("edge_melee");
   const said = ticks.flatMap((t) => t.said).filter((s) => s.name === BOT);

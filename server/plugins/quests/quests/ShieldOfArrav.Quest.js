@@ -294,6 +294,12 @@ module.exports = function registerShieldOfArravQuest(api) {
     player.setAttribute(GANG_ATTRIBUTE, value);
   }
 
+  /** `shield-of-arrav:default-gang` { player, gang: "phoenix" | "black-arm" }: the gang of a completion not played through, for one who has not picked. */
+  function defaultGang({ player, gang: name }) {
+    if (!player || gangChosen(player) || quest.isComplete(player)) return;
+    setGang(player, name === "phoenix" ? GANG_PHOENIX : GANG_BLACKARM);
+  }
+
   function giveItem(player, itemId, message) {
     if (player.getInventory().isFull()) {
       player.sendMessage("You need a free inventory space.");
@@ -1208,7 +1214,7 @@ module.exports = function registerShieldOfArravQuest(api) {
       if (!phoenixTask(killer) || joinedGang(killer) || quest.getStage(killer) !== STAGE_GANG_TASK) return;
       if (hasItem(killer, REPORT_ID)) return;
       // PH1234: the killer's alone, never public.
-      groundItems.registerLocation(killer, new Item(REPORT_ID, 1), location, killer.getPrivateArea(), { goesGlobal: false, despawnDelay: 200 });
+      groundItems.registerLocation(killer, new Item(REPORT_ID, 1), location, npc.getPrivateArea?.(), { goesGlobal: false, despawnDelay: 200 });
       killer.sendMessage("<col=ef1020>Untradeable drop: Intel report</col>");
       return;
     }
@@ -1238,6 +1244,7 @@ module.exports = function registerShieldOfArravQuest(api) {
   }
 
   function protectPhoenixCrossbows(event) {
+    if (event.source === "telegrab") return; // Wiki (Weaponsmaster): either gang can take them by the spell.
     if (event.groundItem?.getItem?.()?.getId?.() !== CROSSBOW_ID) return;
     const tile = event.groundItem.getPosition();
     if (tile.getZ() !== 1 || tile.getX() < 3242 || tile.getX() > 3253 || tile.getY() < 3380 || tile.getY() > 3390) return;
@@ -1315,6 +1322,10 @@ module.exports = function registerShieldOfArravQuest(api) {
     varpValue: (stage, player) => phoenixProgress(player),
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 124],
     questPoints: 1,
     otherRewards: ["An Antique Lamp", "600 Coins"],
     xpRewards: [],
@@ -1354,6 +1365,7 @@ module.exports = function registerShieldOfArravQuest(api) {
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcInteraction(handleNpcInteraction);
   api.onPlayerLogin(handleLogin);
+  api.onCustomEvent("shield-of-arrav:default-gang", defaultGang);
   api.onItemAction(readBook);
   api.onItemAction(inspectQuestItem);
   api.onItemAction(readCertificate);

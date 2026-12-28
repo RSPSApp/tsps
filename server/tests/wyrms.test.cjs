@@ -19,6 +19,7 @@ class FakeHit {
   }
   getTotalDamage() { return this.damage; }
   setTotalDamage(value) { this.damage = value; }
+  changeRolls(change) { this.damage = Math.floor(change(this.damage)); }
 }
 
 const real = PluginManager.getCoreApi();

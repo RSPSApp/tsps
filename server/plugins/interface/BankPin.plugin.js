@@ -17,6 +17,6 @@ module.exports = {
     Common.init(api);
     Keypad.attach(api);
     Settings.attach(api);
-    Guard.attach(api, { onForgotten: Settings.forgot });
+    Guard.attach(api, { onForgotten: Settings.deleteAfterDelay, onPending: Settings.askPending });
   },
 };

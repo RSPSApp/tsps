@@ -14,16 +14,10 @@ const ARRIVAL_ALLOWED_IDS = new Set(POLICY.arrivalAllowedIds);
 const REFUSED = "You cannot take weapons, armour or other forbidden items to Entrana.";
 const PAGE = "Monk of Entrana";
 const BOARDED = new WeakSet();
-const BOARD_ACTION = "b8yDey";
-const RETURN_ACTION = "lbXVJH";
 const SEARCH_CONDITION = "hmJbfY";
 const PORT_MONKS = new Set([1165, 1166, 1167]); // cache shipmonk1_c..3_c
 const ISLAND_MONKS = new Set([1168, 1169, 1170]); // cache shipmonk1_e..3_e
 const CONDITION_IDS = new Set([SEARCH_CONDITION, "pTEzrk", "Oio4-G", "2YlCt1", "1-jMaw", "Q8WkXt"]);
-
-function isMonk(npcId) {
-  return PORT_MONKS.has(npcId) || ISLAND_MONKS.has(npcId);
-}
 
 /** Wiki exceptions are exact names/families; robes/capes in general are not exempt. */
 function allowedEquipment(item) {
@@ -112,25 +106,6 @@ function answerCondition(api, { player, npcId, stepId }) {
   return ({ pTEzrk: reason === "saradomin", "Oio4-G": reason === "gear", "2YlCt1": reason === "jar", "1-jMaw": reason === "supply", Q8WkXt: allowed })[stepId];
 }
 
-function dialogueAction(api, event) {
-  if (event.handled || !isMonk(event.npcId)) return;
-  const { player, stepId } = event;
-  if (stepId === BOARD_ACTION && PORT_MONKS.has(event.npcId)) {
-    event.handled = true;
-    if (!admission(api, player).allowed) {
-      event.end = true;
-      player.sendMessage(REFUSED);
-      return;
-    }
-    BOARDED.add(player);
-    player.moveTo(new api.core.Location(2834, 3331, 1));
-    api.emitCustomEvent("entrana:boarded", { player });
-  } else if (stepId === RETURN_ACTION && ISLAND_MONKS.has(event.npcId)) {
-    event.handled = true;
-    player.moveTo(new api.core.Location(3048, 3231, 1));
-  }
-}
-
 /** Wiki (Sailing/Map): a player's own boat can't call at Entrana's port while they carry or wear a forbidden item. */
 function canLand(api, event) {
   if (event.dock.id !== "entrana" || !event.allow || admission(api, event.player).allowed) return;
@@ -155,8 +130,7 @@ module.exports = {
     api.onNpcDialogueVariant(selectVariant);
     api.onNpcDialogueCondition(answerCondition.bind(null, api));
     api.onCustomEvent("entrana:check-items", checkItems.bind(null, api));
-    api.onCustomEvent("npc-dialogue:action", dialogueAction.bind(null, api));
-    // Take-boat sails through the ferries plugin; its trip counts as this login's first search too.
+    // The ferries plugin sails both ways, asked or by Take-boat; its trip counts as this login's first search too.
     api.onCustomEvent("entrana:boarded", markBoarded);
     // The monks' search holds for the whole stay.
     // ...from the moment it passes: a boat, balloon or teleport bound for Entrana says so ("entrana:bound") and counts

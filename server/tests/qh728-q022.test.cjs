@@ -26,6 +26,10 @@ const MONK_VARBIT = 1467;
 const MONK = core.NpcIdentifiers.MONK_14; // 4563, resolved from spawn 6222
 const DEAD_MONK = core.NpcIdentifiers.COL_00FFFF_DEAD_MONK_COL; // 4564
 const HIGH_PRIEST = core.NpcIdentifiers.HIGH_PRIEST; // 4062
+const START_LINE = 'Yes, now pay attention. I need you to take a two-handed mithril sword and grind it down.';
+const ORB_LINE = "Wonderful! Here is the orb. Once you arrive, just place it on the altar in Entrana's church.";
+const PRIEST_LINE = 'No worshipper of Saradomin would ever do something like this!';
+const REPORT_LINE = "This is not good. That relic wasn't just for show!";
 const SIR_TIFFY = core.NpcIdentifiers.SIR_TIFFY_CASHIEN; // 4687
 
 const transcripts = [];
@@ -149,8 +153,12 @@ function setup(options = {}) {
     return event;
   };
   const action = (stepId, extra = {}) => fire('npc-dialogue:action', { player, stepId, handled: false, ...extra });
-  const hook = (hookName, npcId) =>
-    fire('npc-dialogue:hook', { player, npcId, hook: hookName, handled: false });
+  /** A line of the quest's page as it shows. */
+  const line = (text, variantName = '') => {
+    const event = fire('npc-dialogue:line', { player, text, step: {}, playing: { page: 'Devious Minds', variant: variantName } });
+    event.before?.();
+    return event;
+  };
   const variant = (npcId) => {
     for (const handler of variants) {
       const result = handler({ player, npcId });
@@ -201,7 +209,7 @@ function setup(options = {}) {
 
   return {
     quest, desertTreasure, player, items, attributes, messages, varbits, varbitSends, experience, transcripts,
-    at, action, hook, variant, condition, itemOnItem, itemOnObject, itemAction, searchDeadMonk,
+    at, action, line, variant, condition, itemOnItem, itemOnObject, itemAction, searchDeadMonk,
     login, completed,
   };
 }
@@ -210,26 +218,26 @@ function lastMainVarbit(h) {
   return [...h.varbitSends].reverse().find(([id]) => id === MAIN_VARBIT)?.[1];
 }
 
-test('fresh stage 0 start hook enters the quest wire at 10', () => {
+test('the monk asks for the weapon: the quest starts at wire 10', () => {
   const h = setup();
   h.at(0, { [core.ItemIdentifiers.MITHRIL_2H_SWORD]: 1, [core.ItemIdentifiers.BOW_STRING]: 1 });
-  h.hook('quest:devious-minds:start', MONK);
+  h.line(START_LINE);
   assert.equal(h.quest.getStage(h.player), 1);
   assert.equal(lastMainVarbit(h), 10);
 });
 
-test('start hook rejects missing Enter the Abyss with the other prerequisites complete', () => {
+test('the request starts nothing for a player missing Enter the Abyss with the other prerequisites complete', () => {
   const h = setup({ completed: ['wanted', 'troll_stronghold', 'dorics_quest'] });
   h.at(0);
-  h.hook('quest:devious-minds:start', MONK);
+  h.line(START_LINE);
   assert.equal(h.quest.getStage(h.player), 0);
   assert.equal(h.varbits.has(MAIN_VARBIT), false);
 });
 
-test('start hook rejects a player without the quest prerequisites and sends no start', () => {
+test('the request starts nothing without the quest prerequisites', () => {
   const h = setup({ completed: [] });
   h.at(0);
-  h.hook('quest:devious-minds:start', MONK);
+  h.line(START_LINE);
   assert.equal(h.quest.getStage(h.player), 0);
   assert.equal(h.varbits.has(MAIN_VARBIT), false);
 });
@@ -244,7 +252,7 @@ test('stage graph: every registered leg transmits the Quest Helper wire value an
   const largePouch = core.ItemIdentifiers.LARGE_POUCH;
 
   h.at(0, { [mithril]: 1, [string]: 1 });
-  h.hook('quest:devious-minds:start', MONK);
+  h.line(START_LINE);
   assert.equal(h.quest.getStage(h.player), 1);
   assert.equal(lastMainVarbit(h), 10);
 
@@ -265,6 +273,7 @@ test('stage graph: every registered leg transmits the Quest Helper wire value an
   assert.equal(h.items.get(bowSword), 0);
   assert.equal(h.varbits.get(MAIN_VARBIT), 20);
 
+  h.line(ORB_LINE);
   h.action('Iv_XNp'); // receive the delicate orb
   assert.equal(h.quest.getStage(h.player), 4);
   assert.equal(h.items.get(orb), 1);
@@ -278,17 +287,15 @@ test('stage graph: every registered leg transmits the Quest Helper wire value an
   assert.equal(h.items.get(core.ItemIdentifiers.LARGE_POUCH_3), 1);
   assert.equal(lastMainVarbit(h), 30);
 
-  h.itemOnObject(10638, core.ItemIdentifiers.LARGE_POUCH_3); // place the pouch on Entrana's altar
-  assert.equal(h.quest.getStage(h.player), 6);
-  assert.equal(h.items.get(core.ItemIdentifiers.LARGE_POUCH_3), 0);
+  // Placing the pouch and the theft need a real scene: devious-minds-capture.test.cjs.
+  h.quest.setStage(h.player, 6);
   assert.equal(lastMainVarbit(h), 40);
-  assert.equal(h.varbits.get(ALTAR_VARBIT), 1);
-  assert.equal(h.varbits.get(MONK_VARBIT), 1);
-
-  h.action('169WUP'); // last cutscene line
   assert.equal(h.varbits.get(ALTAR_VARBIT), 2);
+  assert.equal(h.varbits.get(MONK_VARBIT), 2);
 
   assert.equal(h.variant(HIGH_PRIEST), 'going-to-entrana-the-surprise');
+  h.line(PRIEST_LINE);
+  assert.equal(h.varbits.get(MONK_VARBIT), 1);
   assert.equal(h.quest.getStage(h.player), 7);
   assert.equal(lastMainVarbit(h), 50);
 
@@ -298,6 +305,7 @@ test('stage graph: every registered leg transmits the Quest Helper wire value an
   assert.equal(lastMainVarbit(h), 60);
 
   assert.equal(h.variant(HIGH_PRIEST), 'investigating-the-surprise-returning-to-the-high-priest-in-entrana');
+  h.line(REPORT_LINE);
   assert.equal(h.quest.getStage(h.player), 9);
   assert.equal(lastMainVarbit(h), 70);
 
@@ -306,7 +314,7 @@ test('stage graph: every registered leg transmits the Quest Helper wire value an
   assert.equal(h.quest.getStage(h.player), 10);
   assert.equal(lastMainVarbit(h), 80);
   assert.equal(h.quest.isComplete(h.player), true);
-  assert.deepEqual(h.experience, [['FLETCHING', 5000], ['RUNECRAFTING', 5000], ['SMITHING', 6500]]);
+  assert.deepEqual(h.experience, [['FLETCHING', 50], ['SMITHING', 6500], ['FLETCHING', 5000], ['RUNECRAFTING', 5000]]);
 });
 
 test('completion sends canonical wire 80, at or above the cache threshold', () => {
@@ -330,6 +338,7 @@ test('bow-sword hand-in resumes after logout before the orb receipt', () => {
   assert.equal(h.variant(MONK), 'starting-off-bringing-the-monk-the-bow-sword');
   h.action('5ln-VH'); // the canonical replay action is safe after the item was consumed
   assert.equal(h.items.get(core.ItemIdentifiers.BOW_SWORD), 0);
+  h.line(ORB_LINE);
   h.action('Iv_XNp');
   assert.equal(h.quest.getStage(h.player), 4);
   assert.equal(h.items.get(core.ItemIdentifiers.ORB), 1);
@@ -356,7 +365,7 @@ test('emptying the orb pouch refuses at full inventory and succeeds on retry', (
 test('colossal orb pouch Check and Empty preserve the pouch form', () => {
   const h = setup();
   const orb = core.ItemIdentifiers.ORB;
-  const basePouch = core.ItemIdentifiers.COLOSSAL_POUCH_3;
+  const basePouch = core.ItemIdentifiers.COLOSSAL_POUCH;
   const filledPouch = core.ItemIdentifiers.COLOSSAL_POUCH_5;
   h.at(4, { [orb]: 1, [basePouch]: 1 });
   h.itemOnItem(orb, basePouch);
@@ -382,10 +391,12 @@ test('Entrana High Priest stage-window handoff preserves both quests in producti
 
   h.quest.setStage(h.player, 6);
   assert.equal(h.variant(HIGH_PRIEST), 'going-to-entrana-the-surprise');
+  h.line(PRIEST_LINE);
   assert.equal(h.quest.getStage(h.player), 7, 'Devious Minds advances on its surprise conversation');
 
   h.quest.setStage(h.player, 8);
   assert.equal(h.variant(HIGH_PRIEST), 'investigating-the-surprise-returning-to-the-high-priest-in-entrana');
+  h.line(REPORT_LINE);
   assert.equal(h.quest.getStage(h.player), 9, 'Devious Minds advances on its report conversation');
 
   assert.equal(h.variant(HIGH_PRIEST), 'blood-diamond-talking-to-the-high-priest',
@@ -398,8 +409,8 @@ test('login replay keeps durable stage 10 and re-sends wire 80', () => {
   h.login();
   assert.equal(h.quest.getStage(h.player), 10);
   assert.equal(h.varbits.get(MAIN_VARBIT), 80);
-  assert.equal(h.varbits.get(MONK_VARBIT), 1);
-  assert.equal(h.varbits.get(ALTAR_VARBIT), 2);
+  assert.equal(h.varbits.get(MONK_VARBIT), 2);
+  assert.equal(h.varbits.get(ALTAR_VARBIT), 0, 'the altar is as it was once the quest is done');
 });
 
 test('login replay maps an older durable stage 5 save to wire 30 and altar 0', () => {
@@ -438,6 +449,7 @@ test('full inventory hand-in still receives the orb because the bow-sword frees 
   assert.equal(h.player.getInventory().isFull(), true);
   h.action('5ln-VH');
   assert.equal(h.items.get(bowSword), 0);
+  h.line(ORB_LINE);
   h.action('Iv_XNp');
   assert.equal(h.items.get(core.ItemIdentifiers.ORB), 1);
   assert.equal(h.quest.getStage(h.player), 4);
@@ -453,15 +465,4 @@ test('large-pouch Check/Empty remains on the quest item and restores the pouch l
   assert.equal(h.items.get(core.ItemIdentifiers.ORB), 1);
   assert.equal(h.items.get(core.ItemIdentifiers.LARGE_POUCH), 1);
   assert.equal(h.quest.getStage(h.player), 4);
-});
-
-test('colossal pouch survives the altar cutscene and is not deleted', () => {
-  const h = setup();
-  const colossalOrbPouch = core.ItemIdentifiers.COLOSSAL_POUCH_5;
-  h.at(5, { [colossalOrbPouch]: 1 });
-  h.itemOnObject(10638, colossalOrbPouch);
-  assert.equal(h.quest.getStage(h.player), 6);
-  assert.equal(h.items.get(colossalOrbPouch), 1);
-  assert.equal(h.varbits.get(ALTAR_VARBIT), 1);
-  assert.ok(h.messages.some((line) => line.includes('colossal pouch was so strong')));
 });

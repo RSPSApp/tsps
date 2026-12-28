@@ -77,3 +77,21 @@ test("a search dropped from the line while its script was paused waits for a tur
   assert.ok(ran.indexOf("a", dropped) > ran.indexOf("b"), "a waited behind b and c: " + ran.slice(dropped).join(""));
   assert.deepEqual(done.sort(), ["a", "b", "c"]);
 });
+
+test("many long searches keep only the running ones' tiles in memory: a paused one has had its first turn at most", async () => {
+  const { sdk, step } = clock();
+  const state = { tick: -1, ms: 0, line: [] };
+  let holding = 0, most = 0; const done = [];
+  // Each keeps what it has explored until it answers, as searchTravel's open and closed sets do.
+  const long = function* (name) {
+    for (let i = 0; i < 20; i++) { const until = Date.now() + 4; while (Date.now() < until); if (i === 5) most = Math.max(most, ++holding); yield; }
+    holding -= 1; return name;
+  };
+  const names = Array.from({ length: 8 }, (_, i) => "long" + i);
+  for (const name of names) runPlanning(sdk, long(name), state, { msPerTick: 40, turnMs: 8 }).then((v) => done.push(v));
+  let short = null;
+  for (let ticks = 0; ticks < 80 && done.length < 8; ticks++) await step(ticks === 10 ? () => { runPlanning(sdk, search("short", 1, 1, []), state, { msPerTick: 40, turnMs: 8 }).then(() => { short = done.length; }); } : undefined);
+  assert.equal(done.length, 8, "all answered");
+  assert.ok(most <= PLAN_ACTIVE, `${most} half-done long searches held at once`);
+  assert.ok(short !== null && short < 8, "a short one asked meanwhile is not held behind them all");
+});

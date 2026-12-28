@@ -28,8 +28,8 @@ Enchant clicks on `eluned_prif`: one with seeds and no coins, one recharging thr
   `chatsad1`, with a continue). Nothing is enchanted.
 - Closing the chant (walking off) stops it; seeds already enchanted stay enchanted.
 - The count of seeds charged is the saved attribute `teleport-crystal:recharges`.
-- A Teleport crystal (5) becomes (4) when used (`MourningsEndPartI.Quest.js`, which handles the
-  charged crystals' Lletya option).
+- A Teleport crystal (5) becomes (4) when used, and so on down to the seed
+  (`EternalTeleportCrystal.plugin.js`: the charged crystals' Lletya, Prifddinas and Toggle options).
 
 ## Ours
 
@@ -45,4 +45,3 @@ Enchant clicks on `eluned_prif`: one with seeds and no coins, one recharging thr
 - Talk-to with a seed ("Hey [player name], do you need me to re-enchant your teleport crystal?")
   and the Elven Scout's copy of it. Eluned's Talk-to variant is picked by Mourning's End Part I,
   Roving Elves and Song of the Elves, and no source says which comes first.
-- The charged crystals' Prifddinas and Toggle options.

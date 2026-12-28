@@ -283,6 +283,7 @@ function donateBond(event) {
   if (!item || !BOND_IDS.has(item.getId())) {
     return;
   }
+  event.handled = true;
   // Wiki: an untradeable bond cannot be donated.
   if (item.getId() !== TRADEABLE_BOND) {
     player.sendMessage("You cannot donate an untradeable bond.");
@@ -307,7 +308,6 @@ function donateBond(event) {
   pluginApi.emitCustomEvent("persistence:save", { players: [player, target], reason: "bond-transfer" });
   player.sendMessage(`You give ${target.getDisplayName()} a bond.`);
   target.sendMessage(`${player.getDisplayName()} gives you a bond.`);
-  event.handled = true;
 }
 
 /** Wiki: a traded bond becomes untradeable for whoever receives it. */

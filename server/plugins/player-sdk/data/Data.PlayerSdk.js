@@ -22,11 +22,12 @@ function displayName(key) {
   return key.toLowerCase().split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
 
-/** A spellbook as its name: "normal", "ancient" or "lunar". */
+/** A spellbook as its name: "normal", "ancient", "lunar" or "arceuus". */
 function spellbookName(core, book) {
   const { MagicSpellbook } = core;
   if (book === MagicSpellbook.ANCIENT) return "ancient";
   if (book === MagicSpellbook.LUNAR) return "lunar";
+  if (book === MagicSpellbook.ARCEUUS) return "arceuus";
   return "normal";
 }
 
@@ -64,6 +65,13 @@ function rangedRecord(core, itemId) {
     distance,
     longRange: core.WeaponProfiles.itemLongRangeDistance(itemId, weaponInterface, distance),
   });
+}
+
+/** A weapon's ticks between attacks on its normal styles (Rapid takes one less), as combat finds them; null for an item that is not one. */
+function weaponSpeed(core, itemId, definition) {
+  if (definition.getEquipmentType?.()?.getSlot?.() !== core.Equipment.WEAPON_SLOT) return null;
+  const weaponInterface = definition.getWeaponInterface?.();
+  return core.WeaponProfiles.itemAttackSpeed(itemId, weaponInterface, weaponInterface?.getSpeed?.() ?? null);
 }
 
 /** A CombatType as its name ("melee", "ranged", "magic"), or null. */
@@ -168,6 +176,18 @@ function build(core) {
           mapSceneId: loc.mapSceneId ?? -1, mapFunctionId: loc.mapFunctionId ?? -1, transforms: Array.isArray(loc.transforms) ? [...loc.transforms] : null,
           transformVarbit: loc.transformVarbit ?? -1, transformVarp: loc.transformVarp ?? -1 });
       },
+      /**
+       * The emote tab, in its order: `{ index, name, sprite, loopFirst }` each, from the enums the tab's own scripts name and draw
+       * an emote with (1000 and 1001). `loopFirst`: its first option is Loop, not Perform (4998 and 4999, scripts 4105 and 4106). `index` is what write.emote takes. Whether an emote is unlocked is not said: a locked one clicked
+       * answers with a message, as a player finds out.
+       */
+      emotes: () => {
+        const values = (id) => core.CacheDefinitions.getEnumValues(id);
+        const sprites = values(1001), loops = values(4999), loopLeads = values(4998);
+        const on = (flags, index) => Number(flags.get(index) ?? 0) === 1;
+        return [...values(1000)].map(([index, name]) => Object.freeze({ index: Number(index), name: String(name), sprite: Number(sprites.get(index) ?? -1), loopFirst: on(loops, index) && on(loopLeads, index) }))
+          .sort((a, b) => a.index - b.index);
+      },
       /** A varbit's bits in its varp, as the client's cache holds them: `{ varp, lsb, msb }`, or null. */
       varbitType: (id) => {
         if (!Number.isInteger(id) || id < 0) return null;
@@ -185,11 +205,12 @@ function build(core) {
      */
     combatLevel: (levels) => SkillManager.calculateCombatLevel(levels),
     /**
-     * An item's definition as a client knows it: `{ id, name, bonuses, twoHanded, equipSlot,
+     * An item's definition as a client knows it: `{ id, name, bonuses, twoHanded, stackable, equipSlot,
      * weaponInterface, value, actions, members }`. members is true for a members-only item;
      * actions are its inventory options ("Wield", "Eat"; null for an empty one); value is its Grand Exchange price; bonuses is the equipment stat line (stab, slash, crush, magic, ranged
      * attack; their defences; melee, ranged, magic strength; prayer); equipSlot is -1 for an item
-     * that is not worn; weaponInterface names a weapon's attack-style tab ("SHORTBOW"), else null; ranged is a ranged weapon's
+     * that is not worn; weaponInterface names a weapon's attack-style tab ("SHORTBOW"), else null; tradeable is whether players can trade it, onGrandExchange whether the Exchange takes it (burnt fish: only the first); attackSpeed is a weapon's ticks
+     * between attacks (a scimitar 4, a two-handed sword 7), else null; ranged is a ranged weapon's
      * ammunition and range, as the wiki lists them (`{ ammo, selfAmmo, distance, longRange }`: a shortbow fires bronze and iron
      * arrows), else null.
      */
@@ -202,16 +223,27 @@ function build(core) {
         name: definition.getName?.() ?? null,
         bonuses: definition.getBonuses?.() ?? [],
         twoHanded: definition.isDoubleHanded?.() === true,
+        stackable: definition.isStackable?.() === true,
+        tradeable: definition.isPlayerTradeable?.() === true,
+        onGrandExchange: definition.isTradeable?.() === true,
         equipSlot: definition.getEquipmentType?.()?.getSlot?.() ?? -1,
         weaponInterface: interfaces.get(definition.getWeaponInterface?.()) ?? null,
+        attackSpeed: weaponSpeed(core, itemId, definition),
         value: Number(definition.getGrandExchangeValue?.() ?? 0),
         actions: [...(core.CacheDefinitions.getItem(itemId)?.inventoryActions ?? [])],
         members: core.CacheDefinitions.getItem(itemId)?.isMembers === true,
         ranged: rangedRecord(core, itemId),
       } : null;
     },
-    /** Whether a wearer with these seven combat levels (attack ... magic) meets an item's wear requirements. */
-    canWearWithStats(stats, itemId) {
+    /**
+     * Whether a wearer with these seven combat levels (attack ... magic) meets an item's wear requirements. With `questDone(name)`,
+     * the quest it is worn after too (a rune platebody, a dragon scimitar); without it only the levels are judged.
+     * Part of a quest, or training, is not judged either: the game also asks for that before some items (hastae, the dragonfire
+     * shield, the comp ogre bow, the gadderhammer, the Recipe for Disaster weapons).
+     */
+    canWearWithStats(stats, itemId, questDone = null) {
+      const quest = questDone ? require("./DataServer.PlayerSdk").wearQuest(itemId) : null;
+      if (quest && !questDone(quest)) return false;
       return require("../../modes/pvp/Presets.PvpMode").canWearAtStats(stats, itemId);
     },
     /**
@@ -254,6 +286,14 @@ function combatSpellObject(name) {
   return tables.byName.get(name) ?? null;
 }
 
+/** The game's teleport spell of that name ("Varrock Teleport"; the standard and Ancient spellbooks), in the shape of a combat spell's costs. */
+function teleportSpellObject(name) {
+  const key = String(name ?? "").trim().toLowerCase();
+  const found = require("../runtime/Queries.PlayerSdk").coreApi().SpellTeleports?.getTeleportDestinations().find((spell) => spell.name === key);
+  if (!found) return null;
+  return { getSpellbook: () => found.spellbook, levelRequired: () => found.level, itemsRequired: () => found.runes, equipmentRequired: () => [] };
+}
+
 /** A game combat spell object's name (the SDK's use). */
 function combatSpellNameOf(spell) {
   gameData();
@@ -278,7 +318,7 @@ function gameData() {
 }
 
 module.exports = {
-  gameData, STYLES, combatSpellObject, combatSpellNameOf,
+  gameData, STYLES, combatSpellObject, teleportSpellObject, combatSpellNameOf,
   /** Every combat spell's name, as combatSpellObject knows them. */
   combatSpellNames: () => { gameData(); return [...tables.byName.keys()]; }, weaponInterfaceName, spellbookName, specialRecord, styleName,
 };

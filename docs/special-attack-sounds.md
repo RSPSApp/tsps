@@ -42,6 +42,7 @@ Delays are client cycles (20 ms).
 | Toxic blowpipe | 2696 (`THROW_DART`) only | 2696, then 800 @32 | Wiki Toxic blowpipe (`snake_hit`); RSProx 4121 |
 | Dark bow | 2700 (`SHOOT_BOW_QUIET`) | 3731, then 3733 for dragon arrows / 3736 otherwise | Wiki Dark bow; RSProx 273 (dragon arrows: 3731 + 3733, impacts 3737) |
 | Emberlight | 2500 (inherited normal attack) | 9319 @11, 9320 @28, 9321 @53 | Wiki Emberlight; RSProx 3333 |
+| Ursine chainmace | nothing (the special was missing) | 3869 area, then 2708 synth to both fighters with each bleed hit | RSProx 4095 (the target), 4096 (the attacker) |
 | Voidwaker | 2500 (inherited normal attack) | 5027, then 6182 @30: synth on an npc, area on a player | Wiki Voidwaker (demonbane cast + wardens' thunder); RSProx 1698 (npc), 242/900253 (player) |
 
 `RangedCombatMethod` gained a `fireSound()` hook so the magic longbow and Seercull can replace

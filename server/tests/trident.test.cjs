@@ -14,6 +14,7 @@ const Trident = require("../plugins/items/Trident.plugin");
 const actions = new Map();
 Trident.register({
   core: PluginManager.getCoreApi(),
+  persistAttribute() {},
   onItemAction: (name, itemActions) => actions.set(name, itemActions),
   onItemOnItem() {},
   onItemOnNpc() {},
@@ -568,4 +569,19 @@ test("global PvP Castle Wars remains safe while outdoor combat stays dangerous",
   assert.equal(staff.getMetaValue("test:origin"), "kept");
   assert.equal(outside.getCombat().getCastSpell(), null);
   assert.equal(opponent.getCombat().getHitQueue().isEmpty(), true);
+});
+
+// rsprox.com c3e724855b63454b9477ec92b5ecc275: t6011 (uncharged toxic), t7165 (charged swamp).
+// The other uncharged tridents aren't recorded: they follow the same rule, by item name.
+test("Check names an empty trident by its item and the swamp trident with a capital S", () => {
+  const check = (id, charges) => {
+    const trident = new Item(id, 1, charges ? { [Trident._test.TRIDENT_CHARGE_META_KEY]: charges } : undefined);
+    const { player, messages } = makePlayer(trident);
+    actions.get("Uncharged toxic trident").Check({ player, item: trident });
+    return messages;
+  };
+  assert.deepEqual(check(ItemIdentifiers.UNCHARGED_TOXIC_TRIDENT), ["Your Uncharged toxic trident has no charges."]);
+  assert.deepEqual(check(ItemIdentifiers.UNCHARGED_TRIDENT), ["Your Uncharged trident has no charges."]);
+  assert.deepEqual(check(ItemIdentifiers.TRIDENT_OF_THE_SWAMP, 2500), ["Your Trident of the Swamp has 2,500 charges."]);
+  assert.deepEqual(check(ItemIdentifiers.TRIDENT_OF_THE_SEAS, 2496), ["Your Trident of the seas has 2,496 charges."]);
 });

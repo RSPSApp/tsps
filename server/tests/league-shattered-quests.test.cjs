@@ -360,3 +360,17 @@ test("every quest Raging Echoes' areas complete is a registered quest, apart fro
   assert.deepEqual(names.filter((name) => !QuestRuntime.questNamed(name)), [], "league 5 names resolve");
   assert.ok(areas["8"].includes("Hazeel Cult") && !areas["8"].includes("Desert Treasure I"), "Fremennik carries Secrets of the North's subtree but not Desert Treasure I");
 });
+
+test("a character who already holds Camelot II and Troll III gets the waves and fires at login", (t) => {
+  const player = fresh("held-packs");
+  player.setProfile("league");
+  player.setAttribute("league:type", 3);
+  player.setAttribute(Unlocks._test.UNLOCKS_ATTRIBUTE, { skills: [], bosses: [], quests: ["Camelot II", "Troll III"] });
+  const api = require("../plugins/modes/league/Common.LeagueMode").api;
+  const sent = [];
+  const real = api.emitCustomEvent;
+  api.emitCustomEvent = (name) => sent.push(name);
+  t.after(() => { api.emitCustomEvent = real; });
+  Unlocks._test.login({ player });
+  assert.ok(sent.includes("knight-waves:auto-complete") && sent.includes("fire-pits:light-all"), sent.join());
+});

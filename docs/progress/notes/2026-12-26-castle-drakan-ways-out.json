@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-26, branch fix/castle-drakan-ways-out: after the quest, Castle Drakan's gates in Darkmeyer and its front door lead to each other (rsprox 4269, ticks 60 and 91), and the portal in Vampyrium's courtyard leads back to the castle's lobby (landing from Shortest Path, no recording). None of the three did anything, so a finished player could only leave Vampyrium by teleport. Not done: where the gates lead during the quest (rsprox 4288). Verified by server/tests/castle-drakan-portal.test.cjs. Task statuses unchanged."
+}

@@ -807,15 +807,17 @@ export class WidgetManager {
 
     /**
      * Device rect of a render-only change, when redrawing that box is enough to repaint the
-     * widget. Only plain IF3 rectangles and unrotated sprites are bounded by their box; text
-     * can overflow, models draw at their own size, arcs and rotated sprites extend beyond it,
-     * and containers have children to restore. Anything else falls back to a root.
+     * widget. Only plain IF3 rectangles, arcs (drawn as a picture of the box, renderArcWidget) and
+     * unrotated sprites are bounded by their box; text can overflow, models draw at their own
+     * size, rotated sprites extend beyond it, and containers have children to restore. Anything
+     * else falls back to a root.
      */
     private contentDirtyRect(w: WidgetNode): WidgetDirtyRect | undefined {
         const type = (w.type ?? -1) | 0;
-        if ((type !== 3 && type !== 5) || w.isIf3 === false) return undefined;
+        // The orbs' regeneration rings turn 50 times a second.
+        const arc = w.arcStart !== undefined || w.arcEnd !== undefined;
+        if ((type !== 3 && type !== 5 && !arc) || w.isIf3 === false) return undefined;
         if (w.contentType === 1338 || w.contentType === 1339) return undefined;
-        if (type === 3 && (w.arcStart !== undefined || w.arcEnd !== undefined)) return undefined;
         if (type === 5 && (w as any).spriteAngle) return undefined;
         if (Array.isArray(w.children) && w.children.length > 0) return undefined;
         if (w.uid !== undefined) {

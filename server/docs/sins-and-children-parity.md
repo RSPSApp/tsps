@@ -84,18 +84,22 @@ marker, so a new native stage 20/22 is never reinterpreted as old progress.
   later, and three ticks after that the screen fades in and the empty chatbox closes.
   Ours: a talk closed early (Esc) ends the scene the same way at stage 52, and at stage 52 the
   open door plays the scene again (also after a logout inside it); no capture shows either.
-- Darkmeyer bank/attack restrictions and the Hallowed Sepulchre/daeyalt
-  entrances are outside this quest's mandatory route.
+- Darkmeyer's rules for a human (bank, booths, the four shops, attacking the city's
+  vampyres, the corpse cart) are `Access.SinsOfTheFather.js`: the newcomer talks while
+  infiltrating, and undisguised before The Blood Moon Rises the one "slave pens" line
+  (rsprox 1141 ticks 474-476, Leagues VI; rsprox 3052 tick 2028). The city-wall bounds of
+  the cover rules and the banker who voices the newcomer talk at a booth are ours. The
+  Hallowed Sepulchre/daeyalt entrances are outside this quest's mandatory route.
 - Vanstrom uses the real stats, enrage, lightning, pets, darkness and orb
   mechanics; exact damage prayer interactions/animations are approximated.
 - Children's tail uses captured corners joined by a real RegionManager
-  collision route to the bandit door; it is still waypoint-based (spotted at
-  1 tile, fail past 14) rather than a client line-of-sight simulation.
+  collision route to the bandit door; his look-backs, what he sees and a failed
+  tail are in [the quest's page](../../docs/quests/children-of-the-sun/README.md#the-tail).
   The cell walls and gate use the captured personal scenery replacements.
-- Camera tracks use the captured move/look coordinates and reset ticks, but
+- Sins' camera tracks use the captured move/look coordinates and reset ticks, but
   dialogue-driven shot changes are scheduled by tick offset rather than bound
   to individual line confirmations, so a very fast/slow reader sees them at a
-  slightly different line.
+  slightly different line. Children's follow the lines.
 - Native MCP has been attempted: Sins reached native3 stage 6 and native4 stage 16 before the
   clipped crypt landing; Children reached native3 stage 6 and native4 is ongoing. Focused tests
   exercise the real plugin/dialogue handlers but do not substitute for full native acceptance.

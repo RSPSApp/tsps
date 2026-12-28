@@ -338,9 +338,7 @@ class DreadnothRoom extends Raid.Room {
       if (at.x < landing.getX() || at.x > landing.getX() + 4 || at.y < landing.getY() || at.y > landing.getY() + 4) continue;
       // Protect from Melee for the enraged slam (Wiki); what gets through heals it.
       if (Shared.isProtected(player, "melee")) continue;
-      const amount = Math.min(player.getHitpoints(), Shared.random(DAMAGE.SLAM / 2, DAMAGE.SLAM));
-      Shared.damage(player, amount);
-      dealt += amount;
+      dealt += Shared.damageNow(player, Shared.random(DAMAGE.SLAM / 2, DAMAGE.SLAM));
     }
     if (dealt > 0) this.heal(dealt);
   }

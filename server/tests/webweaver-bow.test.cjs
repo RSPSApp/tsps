@@ -29,6 +29,7 @@ before(async () => {
   require("../plugins/items/ItemDefinitionLoader.plugin").register({ log() {}, onPlayerLogin() {}, registerContentEndpoint() {} });
   Bow.register({
     core: { ...core, World: { getProcessCycle: () => cycle } },
+    persistAttribute() {},
     onItemOnItem: (handler) => { hooks.charge = handler; },
     onItemAction() {},
     registerRangedAmmoHandler: (handler) => { hooks.ammo = handler; },
@@ -398,9 +399,11 @@ test("a bow never paid for keeps that mark through Dismantle, so Craw's bow (u) 
   const crawActions = {};
   Weapons.register({
     core,
+    persistAttribute() {},
     onItemOnItem() {},
     onItemAction: (name, options) => { crawActions[name] = options; },
     onCustomEvent() {},
+    onSpecialAttackDisabled() {},
     registerRangedAmmoHandler() {},
     registerRangedCombatModifier() {},
     registerMeleeHitModifier() {},

@@ -211,6 +211,33 @@ test("relocking an open mountain view protects pending Withdraw-X, Withdraw-all 
   }
 });
 
+test("Bank-all outside the mountain banks notes left from the raid's chest as the items they stand for", (t) => {
+  const f = actor(t);
+  const plate = I.RUNE_PLATEBODY;
+  const note = core.ItemDefinition.forId(plate).getNoteId();
+  f.p.setAttribute("cox:private-storage", [{ id: note, amount: 3 }, { id: I.COINS, amount: 50 }]);
+  mountain(f);
+  click(f, 271, 10);
+  const bank = f.p.getBank(core.Bank.getTabForItem(f.p, plate));
+  assert.deepEqual([bank.getAmount(plate), bank.getAmount(note), bank.getAmount(I.COINS)], [3, 0, 50]);
+  assert.deepEqual(Storage.privateItems(f.p), [], "and the storage is empty");
+});
+
+test("an Ultimate Ironman's Bank-all outside leaves an old save's things in the storage, to be withdrawn by hand", (t) => {
+  const f = actor(t);
+  f.p.setAttribute("ironman:mode", "ultimate");
+  f.p.setAttribute("cox:private-storage", [{ id: I.COINS, amount: 50 }, { id: I.LOBSTER, amount: 2 }]);
+  mountain(f);
+  click(f, 271, 10);
+  assert.deepEqual(f.p.getBanks().flatMap((bank) => bank?.getValidItems() ?? []), [], "nothing in a bank they can't open");
+  assert.deepEqual(Storage.privateItems(f.p), [{ id: I.COINS, amount: 50 }, { id: I.LOBSTER, amount: 2 }]);
+  assert.deepEqual(f.messages, ["As an Ultimate Ironman, you cannot use the bank."]);
+  assert.equal(Storage.canEnter(f.p), false, "the raid still waits for an empty storage");
+  click(f, 271, 9);
+  assert.deepEqual([f.inv.getAmount(I.COINS), f.inv.getAmount(I.LOBSTER)], [50, 2]);
+  assert.equal(Storage.canEnter(f.p), true);
+});
+
 test("mountain no-PIN and unlocked access work, without adding a PIN rule to in-raid storage", (t) => {
   for (const unlocked of [false, true]) {
     const f = actor(t);

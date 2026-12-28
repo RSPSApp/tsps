@@ -6,15 +6,18 @@
  * filled one (33089) while it holds anything:
  *
  *   Check       an item box with the uses held, or "Your milk bucket is currently empty."
- *   Fill        pours buckets of its milk in (a warning first when empty, a count when several)
+ *   Fill        pours buckets of its milk in (a count when several, then a warning when empty)
  *   Empty       a discard warning, then the bucket is empty again
- *   milk on it  the same as Fill, with that milk
+ *   milk on it  the same as Fill, with that milk; noted milk gives noted empty buckets back
  *   chocolate dust (unnoted) on milk: one chocolatey milk, for one use
  *
- * Other plugins reach it through custom events (no recording of the bucket exists, so the
- * texts are the Wiki transcript's):
- *   "bottomless-milk:holds" { player, type, holds }   a bucket holding `type` is carried
- *   "bottomless-milk:spend" { player, type, item?, spent }   a quest takes one use
+ * Order, texts and sounds are rsprox.com recordings c5a8b14a8630465fb7eff1c279d8d404 (chocolatey
+ * milk, another kind refused, Empty) and 87d9e9d39b924716ac9dd6639105c82f (noted milk, ticks
+ * 1581-1603). Only the "is... full." line and the chocolate dust are the Wiki's alone.
+ *
+ * Other plugins reach it through custom events:
+ *   "bottomless-milk:holds" { player, type, item?, holds, uses }   a bucket holding `type` is carried, and the uses in all of them (or in `item` alone)
+ *   "bottomless-milk:spend" { player, type, item?, spent }   a quest or a dairy churn takes one use
  *   "bottomless-milk:fillable" { player, bucket, full }   dairy cows: a bucket that takes milk
  *   "bottomless-milk:add-milk" { player, bucket, added, full }   dairy cows: one more use
  */
@@ -22,6 +25,9 @@ const META_KEY = "bottomless-milk";
 const MAX_USES = 10000;
 const FILLED_NAME = "Bottomless milk bucket";
 const EMPTY_NAME = "Bottomless milk bucket (empty)";
+const POUR_SOUND = 2401;
+const DISCARD_SOUND = 4951;
+const NOTED_MESSAGE = "As you deposit noted buckets of milk into your bottomless milk bucket, you mysteriously receive noted empty buckets back.";
 
 let core;
 let FILLED_ID, EMPTY_ID, BUCKET_ID, MILK_ID, CHOCOLATE_DUST_ID, CHOCOLATEY_MILK_ID;
@@ -67,7 +73,9 @@ function setContents(item, count, type) {
 }
 
 const carried = (player, item) => player.getInventory().getItems().includes(item);
-const plural = (n, word) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
+/** The kind of milk an item is, noted or not. */
+const kindOf = (itemId) => core.ItemDefinition.unnotedId(itemId);
+const playSound = (player, id) => core.Sounds.sendSoundEffect(player, id, 1, 0, 0);
 
 function itemBox(player, itemId, text) {
   player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
@@ -75,10 +83,10 @@ function itemBox(player, itemId, text) {
   ));
 }
 
-/** Warning boxes on the bucket, then a two-option choice; `accept` runs on the first option. */
-function confirm(player, warning, title, yes, no, accept) {
+/** A warning box on the bucket, then a two-option choice; `accept` runs on the first option. */
+function confirm(player, bucketId, warning, title, yes, no, accept) {
   const chain = new core.DialogueChainBuilder();
-  chain.add(new core.ItemStatementDialogue(0, FILLED_ID, warning));
+  chain.add(new core.ItemStatementDialogue(0, bucketId, warning));
   chain.add(new core.OptionDialogue(1, {
     executeOption(option) {
       player.getDialogueManager().reset();
@@ -95,15 +103,16 @@ function check({ player, item }) {
     itemBox(player, EMPTY_ID, "Your milk bucket is currently empty.");
     return;
   }
-  itemBox(player, FILLED_ID, `Your bottomless milk bucket is currently holding ${plural(uses(item), "use")} of ${MILK_TYPES.get(type)}.`);
+  // "one use" here (c5a8b14a t208), but "a total of 1 uses" after a pour (t193).
+  const held = uses(item) === 1 ? "one use" : `${uses(item).toLocaleString("en-US")} uses`;
+  itemBox(player, FILLED_ID, `Your bottomless milk bucket is currently holding ${held} of ${MILK_TYPES.get(type)}.`);
 }
 
-/** The milk to pour into `bucket`: its own kind, or the first kind carried when it is empty. */
-function pourable(player, bucket, offered) {
+/** The milk Fill pours into `bucket`: its own kind, or the first kind carried when it is empty. */
+function pourable(player, bucket) {
   const inventory = player.getInventory();
   const own = milkType(bucket);
-  const kinds = offered !== undefined ? [offered] : [...MILK_TYPES.keys()];
-  const carriedKinds = kinds.filter((id) => inventory.getAmount(id) > 0);
+  const carriedKinds = [...MILK_TYPES.keys()].filter((id) => inventory.getAmount(id) > 0);
   if (!carriedKinds.length) {
     player.sendMessage("You don't have any milk to fill your bottomless milk bucket with.");
     return null;
@@ -114,69 +123,109 @@ function pourable(player, bucket, offered) {
   return null;
 }
 
-function fill(player, bucket, offered) {
-  if (!isBucket(bucket) || !carried(player, bucket)) return;
-  const type = pourable(player, bucket, offered);
-  if (type === null) return;
+/** Pours `milkId` (a milk or its note) in: how much when there are several, then the warning when empty. */
+function fill(player, bucket, milkId) {
   if (uses(bucket) >= MAX_USES) {
     player.sendMessage("Your bottomless milk bucket is... full.");
     return;
   }
-  if (milkType(bucket) === null) {
-    confirm(player,
-      "If this bucket is emptied later, <col=7f0000>ALL</col> remaining milk inside it will be <col=7f0000>LOST</col>.",
-      "Do you wish to proceed?", "Yes.", "No.", () => askAmount(player, bucket, type));
+  const most = Math.min(player.getInventory().getAmount(milkId), MAX_USES - uses(bucket));
+  if (most <= 1) {
+    warnThenPour(player, bucket, milkId, 1);
     return;
   }
-  askAmount(player, bucket, type);
+  player.setEnteredAmountAction({
+    execute: (count) => warnThenPour(player, bucket, milkId, Math.min(most, Math.floor(Number(count) || 0))),
+  });
+  player.getPacketSender().sendEnterAmountPrompt(`How much milk would you like to fill the bucket with? (1 - ${most})`);
 }
 
-function askAmount(player, bucket, type) {
-  if (player.getInventory().getAmount(type) > 1) {
-    player.setEnteredAmountAction?.({ execute: (count) => pour(player, bucket, type, Math.floor(Number(count) || 0)) });
-    player.getPacketSender().sendEnterAmountPrompt("How much milk would you like to fill the bucket with?");
+function warnThenPour(player, bucket, milkId, count) {
+  if (count < 1 || !carried(player, bucket)) return;
+  if (milkType(bucket) !== null) {
+    pour(player, bucket, milkId, count);
     return;
   }
-  pour(player, bucket, type, 1);
+  confirm(player, EMPTY_ID,
+    "If this bucket is emptied later, <col=7f0000>ALL</col> remaining milk inside it will be <col=7f0000>LOST</col>.",
+    "Do you wish to proceed?", "Yes.", "No.", () => pour(player, bucket, milkId, count));
 }
 
-function pour(player, bucket, type, wanted) {
+function pour(player, bucket, milkId, wanted) {
   if (!isBucket(bucket) || !carried(player, bucket)) return;
+  const type = kindOf(milkId);
   const own = milkType(bucket);
   if (own !== null && own !== type) return;
   const inventory = player.getInventory();
-  const count = Math.min(wanted, inventory.getAmount(type), MAX_USES - uses(bucket));
+  const count = Math.min(wanted, inventory.getAmount(milkId), MAX_USES - uses(bucket));
   if (count < 1) return;
-  inventory.deleteNumber(type, count);
-  inventory.adds(BUCKET_ID, count);
+  const noted = milkId !== type;
+  if (!noted) {
+    swapBuckets(inventory, milkId, count);
+  } else if (!swapNotes(inventory, milkId, count)) {
+    inventory.full();
+    return;
+  }
   setContents(bucket, uses(bucket) + count, type);
   inventory.refreshItems();
+  playSound(player, POUR_SOUND);
+  if (noted) player.sendMessage(NOTED_MESSAGE);
   const poured = count === 1 ? "a single bucket" : `${count.toLocaleString("en-US")} buckets`;
-  itemBox(player, FILLED_ID, `You fill your bottomless milk bucket with ${poured} of ${MILK_TYPES.get(type)}. Your bottomless milk bucket now contains a total of ${plural(uses(bucket), "use")}.`);
+  itemBox(player, FILLED_ID, `You fill your bottomless milk bucket with ${poured} of ${MILK_TYPES.get(type)}. Your bottomless milk bucket now contains a total of ${uses(bucket).toLocaleString("en-US")} uses.`);
+}
+
+/** Each empty bucket is left in its milk's slot (c5a8b14a t919: slots 6 and 7). */
+function swapBuckets(inventory, milkId, count) {
+  for (let slot = 0, left = count; slot < inventory.capacity() && left > 0; slot++) {
+    if (inventory.getItems()[slot]?.getId() !== milkId) continue;
+    inventory.setItem(slot, new core.Item(BUCKET_ID, 1));
+    left--;
+  }
+}
+
+/** Noted milk for noted empty buckets, in the slot it leaves (87d9e9d3 t1603: slot 15). False without room. */
+function swapNotes(inventory, milkId, count) {
+  const empties = new core.Item(core.ItemDefinition.forId(BUCKET_ID).getNoteId(), count);
+  const slot = inventory.getItems().findIndex((item) => item?.getId() === milkId);
+  const inPlace = count === inventory.getAmount(milkId) && !inventory.containsNumber(empties.getId());
+  if (!inPlace && inventory.getAddableAmount(empties) < count) return false;
+  inventory.deleteNumber(milkId, count);
+  if (inPlace) inventory.setItem(slot, empties);
+  else inventory.addItem(empties);
+  return true;
 }
 
 function empty({ player, item }) {
   if (item?.getId() !== FILLED_ID) return;
-  confirm(player,
+  confirm(player, FILLED_ID,
     "If you empty the bucket, you will <col=7f0000>DISCARD</col> all of the milk inside it. <col=7f0000>You will NOT reobtain this milk.</col>",
     "Proceed to discard the contents?",
     "Yes - I acknowledge I'll lose all milk within the bucket.", "No - don't proceed.", () => {
       if (!carried(player, item) || item.getId() !== FILLED_ID) return;
       setContents(item, 0);
       player.getInventory().refreshItems();
+      playSound(player, DISCARD_SOUND);
       itemBox(player, EMPTY_ID, "You discard the contents of your bottomless milk bucket.");
     });
 }
 
 function fillOption({ player, item }) {
-  fill(player, item);
+  if (!isBucket(item) || !carried(player, item)) return;
+  const type = pourable(player, item);
+  if (type !== null) fill(player, item, type);
 }
 
 function milkOnBucket(event) {
   const bucket = isBucket(event.usedItem) ? event.usedItem : event.usedWithItem;
   const milk = bucket === event.usedItem ? event.usedWithItemId : event.usedItemId;
-  if (!isBucket(bucket) || !MILK_TYPES.has(milk)) return;
+  if (!isBucket(bucket) || !MILK_TYPES.has(kindOf(milk))) return;
   event.handled = true;
+  const own = milkType(bucket);
+  if (own !== null && own !== kindOf(milk)) {
+    const name = core.ItemDefinition.forId(milk).getName().toLowerCase();
+    event.player.sendMessage(`Your bottomless milk bucket already contains a different type of milk. You cannot fill it with ${name}.`);
+    return;
+  }
   fill(event.player, bucket, milk);
 }
 
@@ -198,7 +247,12 @@ function holding(player, type) {
 }
 
 function holds(event) {
-  if (event?.player && holding(event.player, Number(event.type))) event.holds = true;
+  if (!event?.player) return;
+  const type = Number(event.type);
+  const buckets = event.player.getInventory().getItems().filter((item) => milkType(item) === type && (!event.item || item === event.item));
+  if (buckets.length === 0) return;
+  event.holds = true;
+  event.uses = buckets.reduce((total, bucket) => total + uses(bucket), 0);
 }
 
 /** A quest takes one use (Wiki: "a single charge will be used ... rather than emptying it"). */
@@ -250,14 +304,15 @@ module.exports = {
     api.onServerStartup(initialize.bind(null, api.core));
     api.onItemAction(FILLED_NAME, { Check: check, Fill: fillOption, Empty: empty });
     api.onItemAction(EMPTY_NAME, { Check: check, Fill: fillOption });
-    api.onItemOnItem("Bucket of milk", FILLED_NAME, milkOnBucket, { noted: false });
-    api.onItemOnItem("Bucket of milk", EMPTY_NAME, milkOnBucket, { noted: false });
-    api.onItemOnItem("Chocolatey milk", FILLED_NAME, milkOnBucket, { noted: false });
-    api.onItemOnItem("Chocolatey milk", EMPTY_NAME, milkOnBucket, { noted: false });
-    api.onItemOnItem("Milky mixture", FILLED_NAME, milkOnBucket, { noted: false });
-    api.onItemOnItem("Milky mixture", EMPTY_NAME, milkOnBucket, { noted: false });
-    api.onItemOnItem("Hangover cure", FILLED_NAME, milkOnBucket, { noted: false });
-    api.onItemOnItem("Hangover cure", EMPTY_NAME, milkOnBucket, { noted: false });
+    // No `noted` filter: noted milk pours too.
+    api.onItemOnItem("Bucket of milk", FILLED_NAME, milkOnBucket);
+    api.onItemOnItem("Bucket of milk", EMPTY_NAME, milkOnBucket);
+    api.onItemOnItem("Chocolatey milk", FILLED_NAME, milkOnBucket);
+    api.onItemOnItem("Chocolatey milk", EMPTY_NAME, milkOnBucket);
+    api.onItemOnItem("Milky mixture", FILLED_NAME, milkOnBucket);
+    api.onItemOnItem("Milky mixture", EMPTY_NAME, milkOnBucket);
+    api.onItemOnItem("Hangover cure", FILLED_NAME, milkOnBucket);
+    api.onItemOnItem("Hangover cure", EMPTY_NAME, milkOnBucket);
     api.onItemOnItem("Chocolate dust", FILLED_NAME, chocolateOnBucket, { noted: false });
     api.onCustomEvent("bottomless-milk:holds", holds);
     api.onCustomEvent("bottomless-milk:spend", spend);

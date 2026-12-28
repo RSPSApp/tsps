@@ -179,6 +179,25 @@ test('invalid, stale, remote, private and unauthenticated entity requests do not
   assert.equal(f.typed.length, 0);
 });
 
+test('an NPC aboard a boat can be examined from as far as the boat is seen', async (t) => {
+  const f = contextualExaminer(t, false);
+  const { BoatManager } = require('../dist/game/content/sailing/BoatManager');
+  const at = f.p.getLocation();
+  const half = 4 * 128;
+  const boat = BoatManager.spawnStatic(-1, {
+    type: 'test', configId: 4, templateChunkX: 0, templateChunkY: 0, sizeX: 8, sizeZ: 8, deckCentreX: half, deckCentreY: half, deckLevel: 0,
+    hull: { offsetX: 0, offsetY: 0, width: half, length: half }, walkableDeck: [{ x: 3, y: 3 }], boardingTile: { x: 3, y: 3 }, locs: [],
+  }, { fineX: (at.getX() + 30) * 128, fineY: at.getY() * 128, level: at.getZ(), angle: 0 });
+  t.after(() => BoatManager.dispose(boat));
+  f.npc.getLocation().setX(at.getX() + 30);
+  await f.examine();
+  assert.equal(f.typed.length, 0, 'ashore it is out of view');
+  f.npc.setLocation(new core.Location(boat.deckBaseX + 3, boat.deckBaseY + 3, 0));
+  BoatManager.getDeck(boat).enter(f.npc);
+  await f.examine();
+  assert.equal(f.typed.length, 1);
+});
+
 test('formula previews skip hit-time proc and encounter callbacks', (t) => {
   const f = contextualExaminer(t);
   const events = [];

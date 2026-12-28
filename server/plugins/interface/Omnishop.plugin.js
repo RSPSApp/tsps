@@ -8,6 +8,7 @@
  *
  * Shops plug in through custom events (the shop owns its currencies and descriptions):
  * - "omnishop:open" { player, shop } opens a shop by its DB row name (`mixology_rewards`).
+ * - "omnishop:drawn" { player, shop }: the interface and its events have just been sent.
  * - "omnishop:currency" { player, shop, currency, itemId, balance, set }: a currency's owner
  *   answers with `balance` and a `set(value)` function. A currency with no obj has no other
  *   source; one with an obj is that item in the inventory unless its owner claims it. A mixed
@@ -22,6 +23,8 @@
  * - "omnishop:bought" { player, shop, itemId, amount }: after a unit is paid for and given.
  * - "omnishop:purchase" { player, shop, stock, itemId, handled }: once a unit is paid for;
  *   `handled` means the owner gave something else (an unlock), so no item is handed over.
+ * - "omnishop:ordered" { player, shop, stock, units, total }: after one click's order, with how many
+ *   went through, and how many of that stock have been bought this session.
  * - "omnishop:units" { player, shop, stock, single }: a transaction-multiplier-0 row buys one
  *   unit an order; its owner sets `single` false where live buys the clicked amount (the
  *   Agility Arena Store's Agility XP, rsprox 75, 1863, 4308).
@@ -238,6 +241,12 @@ function component(name) {
   return cache().getComponentId(name);
 }
 
+/**
+ * Per player: units of each stock bought this session. Closing the shop doesn't clear it, as the trade's own XP
+ * closes it with the level-up pop-up (ours).
+ */
+const bought = new WeakMap();
+
 function openShop(player, name) {
   const rowId = typeof name === "number" ? name : cache().getDbRowId(name);
   const shop = rowId === null ? null : shopOf(rowId);
@@ -257,6 +266,7 @@ function openShop(player, name) {
   sender.sendInterfaceFlagsRange(component(COMPONENT.SIDE_ITEMS), 0, INVENTORY_SIZE,
     EVENT.OP1_TO_OP6 | EVENT.OP10 | EVENT.DEPTH1 | EVENT.DRAG_TARGET);
   sender.sendInterfaceFlagsRange(component(COMPONENT.SIDE_INFO), 0, 0, 1 << 1);
+  pluginApi.emitCustomEvent("omnishop:drawn", { player, shop: shop.name });
   return true;
 }
 
@@ -346,8 +356,18 @@ function singleUnit(player, shop, entry) {
 function buy(player, shop, entry, quantity) {
   const units = entry.single && singleUnit(player, shop, entry) ? 1
     : entry.maxPurchase > 0 ? Math.min(quantity, entry.maxPurchase) : quantity;
-  for (let unit = 0; unit < units; unit++) if (!buyOne(player, shop, entry)) break;
+  let bought = 0;
+  while (bought < units && buyOne(player, shop, entry)) bought++;
+  if (bought) ordered(player, shop, cache().getDbRowName(entry.row), bought);
   pluginApi.emitCustomEvent("persistence:save", { player, reason: "omnishop" });
+}
+
+/** "omnishop:ordered": one click's whole order, once it is through (the largest button is 50). */
+function ordered(player, shop, stock, units) {
+  const counts = bought.get(player) ?? {};
+  counts[stock] = (counts[stock] ?? 0) + units;
+  bought.set(player, counts);
+  pluginApi.emitCustomEvent("omnishop:ordered", { player, shop: shop.name, stock, units, total: counts[stock] });
 }
 
 function select(player, entry) {

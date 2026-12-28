@@ -4,7 +4,8 @@
  * rsprox captures: the user's revision 242 Gertrude's Cat run (GertrudesCat.bin, ticks 918-964:
  * a kitten's Stroke, Chase Vermin, Guess age and a refused Shoo away), rsprox.net 3219 (revision
  * 232: a kitten's accepted Shoo away, tick 23992-24012) and 3216 (an adult cat's menu and Stroke,
- * tick 5486). Words follow Transcript:Kitten and Transcript:Cat, without a catspeak amulet.
+ * tick 5486). Words follow the Wiki's cat transcripts; a player who understands cats hears each kind's own
+ * after a stroke and before "Shoo cat!" (CatTalk's STROKE and SHOO).
  *
  * - **Menu:** "Interact with kitten" (Stroke|Chase Vermin|Guess age|Shoo away); an adult cat's
  *   "Interact with cat" has no Guess age (3216).
@@ -17,7 +18,10 @@
  *   "You choose not to shoo away the cat." (spam). Yes: the player's "Shoo cat!" overhead, and a
  *   tick later "The cat has run away.", the cat's "Meeeooow!" with the `kittens_mew` sound, and
  *   the follower is gone.
+ *
+ * Ours: an adult cat stroked without catspeak gets the kitten's line, which names "that cat"; none is recorded.
  */
+const CatTalk = require("./CatTalk.Pets");
 let api, services;
 
 const BUSY_VARBIT = 12393; // busy
@@ -34,9 +38,7 @@ const SHOO_RUN_TICKS = 1;
 
 const STROKED = "You softly stroke your cat.";
 const PURR = "Purr...purr...";
-const KITTEN_STROKE_LINE = "That cat sure loves to be stroked.";
-/** Transcript:Cat, Interacting; rec 3216 tick 5492-5494. */
-const CAT_STROKE_LINES = { player: "Who's a good cat then?", cat: "Me! Me! Scratch me behind the ears." };
+const STROKE_LINE = "That cat sure loves to be stroked.";
 const WONDER = "I wonder how old you are...";
 const SHOO_PROMPT = "Are you sure you want to shoo away the cat?";
 const SHOO_REFUSED = "You choose not to shoo away the cat.";
@@ -75,13 +77,14 @@ function clearBusy(player, token) {
 }
 
 /** BUSY while the player watches a stroke or an age guess, cleared when it ends however it ends. */
-function busyChain(player, entries, token = setBusy(player)) {
+function busyChain(player, entries, token = setBusy(player), after = null) {
   const { DialogueChainBuilder, ActionDialogue } = api.core;
   const packets = player.getPacketSender();
   const created = entries.map((make, index) => make(index));
   created.push(new ActionDialogue(created.length, { execute: () => {
     packets.sendInterfaceRemoval();
     clearBusy(player, token);
+    after?.();
   } }));
   const chain = new DialogueChainBuilder();
   created.forEach((entry) => chain.add(entry));
@@ -99,6 +102,11 @@ function busyChain(player, entries, token = setBusy(player)) {
     }
   })());
 }
+
+/** One dialogue entry maker per spoken [who, words, face]. */
+const spoken = (npc, lines, face) => lines.map(([who, words, own = face]) => (index) => (who === "player"
+  ? new api.core.PlayerDialogue(index, words, own)
+  : new api.core.NpcDialogue(index, npc.getId(), words, undefined, own)));
 
 function stroke(player, npc, entry) {
   const info = services.catInfoOf(entry);
@@ -123,12 +131,10 @@ function stroke(player, npc, entry) {
     }
     npc.forceChat(PURR);
     player.getPacketSender().sendSoundEffect(PURR_SOUND, 1, 0);
-    const { PlayerDialogue, NpcDialogue } = api.core;
-    const lines = isKitten(info)
-      ? [(index) => new PlayerDialogue(index, KITTEN_STROKE_LINE, HAPPY_HEAD)]
-      : [(index) => new PlayerDialogue(index, CAT_STROKE_LINES.player, HAPPY_HEAD),
-        (index) => new NpcDialogue(index, npc.getId(), CAT_STROKE_LINES.cat, undefined, HAPPY_HEAD)];
-    busyChain(player, lines, token);
+    const lines = CatTalk.understands(player) ? CatTalk.STROKE[info.stage] : [["player", STROKE_LINE]];
+    // A wily or lazy cat only purrs (Wiki).
+    if (!lines.length) return clearBusy(player, token);
+    busyChain(player, spoken(npc, lines, HAPPY_HEAD), token);
   });
 }
 
@@ -172,11 +178,14 @@ function duration(totalMinutes) {
   return `${plural(hours, "hour")} ${minutes ? plural(minutes, "minute") : " 00 minutes"}`;
 }
 
-/** The kitten's age and time to adulthood from its growth count (one per 90 seconds; 120 to adult). */
-function ageText(state) {
+/** The kitten's age and time to adulthood, in minutes, from its growth count (one per 90 seconds; 120 to adult). */
+function kittenAge(state) {
   const growth = Math.max(0, Number(state?.growth) || 0);
-  const age = Math.floor(growth * 1.5);
-  const left = Math.floor(Math.max(0, services.kittenGrowth - growth) * 1.5);
+  return { age: Math.floor(growth * 1.5), left: Math.floor(Math.max(0, services.kittenGrowth - growth) * 1.5) };
+}
+
+function ageText(state) {
+  const { age, left } = kittenAge(state);
   return `After taking a good look at your kitten you guess that its age is: ${duration(age)}. And approximate time until fully adult: ${duration(left)}, assuming you look after it.`;
 }
 
@@ -191,19 +200,24 @@ function guessAge(player) {
 }
 
 function shooAway(player, withCurrentCat) {
+  const shoo = withCurrentCat(() => {
+    player.forceChat(SHOO);
+    // The follower then (a recall or growth in between replaces the NPC), as the menu's own choices do.
+    later(player, SHOO_RUN_TICKS, withCurrentCat((current) => {
+      player.sendMessage(RAN_AWAY);
+      current.forceChat(RUN_MEW);
+      player.getPacketSender().sendSoundEffect(MEW_SOUND, 1, 0);
+      services.shooCat(player, current);
+    }));
+  });
   api.sendMultiChatboxPrompt(
     player,
     SHOO_PROMPT,
-    "Yes I am.", withCurrentCat(() => {
+    "Yes I am.", withCurrentCat((cat, entry) => {
       player.getPacketSender().sendInterfaceRemoval();
-      player.forceChat(SHOO);
-      // The follower then (a recall or growth in between replaces the NPC), as the menu's own choices do.
-      later(player, SHOO_RUN_TICKS, withCurrentCat((current) => {
-        player.sendMessage(RAN_AWAY);
-        current.forceChat(RUN_MEW);
-        player.getPacketSender().sendSoundEffect(MEW_SOUND, 1, 0);
-        services.shooCat(player, current);
-      }));
+      if (!CatTalk.understands(player)) return shoo();
+      // With catspeak they have words first (3219 ticks 23995-24007); breaking them off keeps the cat.
+      busyChain(player, spoken(cat, CatTalk.SHOO[services.catInfoOf(entry).stage]), undefined, shoo);
     }),
     "No I'm not.", () => player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, SHOO_REFUSED),
   );
@@ -238,5 +252,7 @@ module.exports = {
   attach,
   open,
   playItemResponse,
-  _test: { ageText, duration, STROKED, PURR, KITTEN_STROKE_LINE, CAT_STROKE_LINES, WONDER, SHOO_PROMPT, SHOO_REFUSED, SHOO, RAN_AWAY, RUN_MEW },
+  duration,
+  kittenAge,
+  _test: { ageText, duration, STROKED, PURR, STROKE_LINE, WONDER, SHOO_PROMPT, SHOO_REFUSED, SHOO, RAN_AWAY, RUN_MEW },
 };

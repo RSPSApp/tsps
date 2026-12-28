@@ -22,12 +22,21 @@ export interface RefusedSave {
     refusal: string;
 }
 
+/** The saves can't be opened. Aborts the startup: the world would run on another backend, or none, with old or new characters. */
+export class SavesUnavailableError extends Error {
+    constructor(saves: string, public readonly cause: unknown) {
+        super(`Could not open the player saves at ${saves}: ${cause instanceof Error ? cause.message : cause}`);
+        this.name = "SavesUnavailableError";
+    }
+}
+
 export abstract class PlayerPersistence {
     /** The profiles, for the backends in plugins/persistence (which reach core through this class). */
     public static readonly MAIN_PROFILE: PlayerProfile = MAIN_PROFILE;
     /** A backend's key for a profile's save: see PlayerProfile.profileStorageKey. */
     public static readonly profileStorageKey = profileStorageKey;
     public static readonly SaveLinks = SaveLinks;
+    public static readonly SavesUnavailableError = SavesUnavailableError;
 
     private readonly requestedSaves = new Map<Player, Set<string>>();
     /** Players among the requested whose saves go in one write (requestSaveTogether); no player is in two sets. */

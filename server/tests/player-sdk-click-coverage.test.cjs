@@ -24,6 +24,7 @@ const EXCLUDED = {
   item_on_object: "sent as inventory_use_on (the same server handler; sdk.sendUseItemOnLoc)",
   item_on_ground: "sent as inventory_use_on (the same server handler; sdk.sendUseItemOnGroundItem)",
   bank_deposit_inventory: "sent as the Deposit inventory button's widget_action (sdk.sendBankDepositInventory)",
+  emote: "sent as the emote tab button's widget_action (sdk.sendEmote): the server's handler for this message knows no emote",
   pathfind: "the server answers it with the same walk as `move` (sdk.sendWalk)",
   teleport: "admin only (a teleport hack, not a player's click)", world_map_click: "admin only (a teleport from the world map)",
   item_spawner_search: "the server ignores it",

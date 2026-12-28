@@ -17,12 +17,9 @@ Deferred on 2026-10-23 as long/complex; no native playthrough recorded.
 
 ## Findings
 
-- **open** (2026-11-05, source audit of capture 1698) The plugin sends its internal checkpoint
-  values (10, 30, 40, 100, ...) directly as the `wgs` varbit (9653, varp 4092 bits 0-9). Capture
-  1698 records the native ladder `2, 3, 4, ..., 44, 410, 420, ..., 780`, so the client and Quest
-  Helper read non-native values between checkpoints. A stage-to-native map (as in The Blood Moon
-  Rises and Desert Treasure II) is still needed; it was not changed here because the quest has no
-  native playthrough to validate the mapping.
+- **fixed** (2026-12-24) The plugin sent its own checkpoints (10, 30, 40, 100, ...) as the `wgs` varbit (9653), so the
+  client and Quest Helper read them as other steps. `wgs/Progress.WhileGuthixSleeps.js` now works out live's stage and
+  its side flags from the saved progress (226/1698 up to 780, 226/1696 from there).
 - **fixed** (2026-12-01) Movario and Darve were invisible in Dorgesh-Kaan: nothing sent `wgs_movario_vis`
   (varbit 10809, varp 4227 bits 10-12), on which the cache's multis show them (3187/3188 in Dorgesh-Kaan at 1;
   13641/13642 and the cave goblins at the Chasm of Tears rim, and the rim rope 54074/54075, at 2). The plugin now sends

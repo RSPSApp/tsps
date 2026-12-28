@@ -19,6 +19,7 @@
  * and the trellis' top before the rats are caught, which climbs back down to the garden.
  */
 const { STAGE, ATTRIBUTE, VARBIT } = require("./State.Ratcatchers");
+const { died } = require("../../world/Landing");
 
 const BOUNDS = { minX: 2815, maxX: 2880, minY: 5056, maxY: 5119 };
 const GATES = [2848, 5064, 0];
@@ -110,6 +111,7 @@ module.exports = function attachMansion(api, { state, talk, cats, Scenes }) {
     Scenes.fade(player, true);
     Scenes.later(player, 3, () => {
       player.getMovementQueue().setBlockMovement(false);
+      if (died(player)) return;
       player.moveTo(new Location(...tile));
       arrived?.();
     });
@@ -250,6 +252,7 @@ module.exports = function attachMansion(api, { state, talk, cats, Scenes }) {
   function climbTrellis({ player, location }) {
     player.performAnimation(seq(REACH_SEQ));
     Scenes.later(player, 1, () => {
+      if (died(player)) return;
       player.moveTo(new Location(location.x, location.y - 1, 1));
       reach(player, 1);
       state.advance(player, STAGE.JIMMY_TASK, STAGE.AT_MANOR);
@@ -259,7 +262,7 @@ module.exports = function attachMansion(api, { state, talk, cats, Scenes }) {
   function climbDownTrellis({ player, location }) {
     player.performAnimation(seq(REACH_SEQ));
     if (state.stage(player) >= STAGE.MANOR_CLEARED) return escape(player);
-    Scenes.later(player, 1, () => player.moveTo(new Location(location.x, location.y + 2, 0)));
+    Scenes.later(player, 1, () => died(player) || player.moveTo(new Location(location.x, location.y + 2, 0)));
   }
 
   function openGates({ player }) {

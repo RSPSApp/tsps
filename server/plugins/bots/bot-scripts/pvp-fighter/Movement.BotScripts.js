@@ -2,16 +2,18 @@
 
 // Where the fighter stands: one walk click at a time, as a player clicks the map. Between hits it
 // steps (a ranged or magic fighter away from a melee opponent, a melee fighter around one), it wanders
-// in its hotspot while it looks for a fight, and it runs away when it has no food left: home on foot,
-// or a teleport once it is below level 20 and has run for a few seconds.
+// in its hotspot while it looks for a fight, and it runs away when it has no food left: a teleport, on the
+// spot or after a few seconds' run and once it is at level 20 or below, or home on foot.
 
 const Magic = require("./Magic.BotScripts");
 
 const WALK_CLICK_RANGE = 14;
 const RETREAT_STEP_TILES = 12;
 const RETREAT_TELEPORT_LEVEL = 20;
-const RETREAT_RUN_GRACE_MS = 5000;
+const RETREAT_RUN_MS = [3000, 5000];
 const RETREAT_CAST_RETRY_MS = 3000;
+const RETREAT_CAST_TRIES = 3;
+const RETREAT_CAST_HOLD_MS = 1200;
 const ROAM_RADIUS = 6;
 const RETURN_RANGE = 32;
 const RETURN_CLICKS = 5;
@@ -153,24 +155,24 @@ function shouldRetreat(sdk) {
 }
 
 /**
- * Begins a retreat: auto-retaliate off, and a roll (the `retreatChance` percent) for whether it will teleport
- * once it has run for a few seconds.
+ * Begins a retreat: auto-retaliate off, and a roll (the `retreatChance` percent) for whether it will teleport: half the time
+ * on the spot, else after a run of 3 to 5 seconds.
  */
 function beginRetreat(sdk, state, retreatChance, nowMs) {
   const me = sdk.client.read.self();
   state.retreat = {
     tryTeleport: Math.random() * 100 < retreatChance,
-    autoRetaliate: !!sdk.client.read.autoRetaliate(me),
-    runUntil: nowMs + RETREAT_RUN_GRACE_MS,
+    runUntil: nowMs + (Math.random() < 0.5 ? 0 : between(...RETREAT_RUN_MS)),
     castAt: 0,
+    casts: 0,
     from: null,
   };
-  if (state.retreat.autoRetaliate) sdk.client.write.setAutoRetaliate(false);
+  if (sdk.client.read.autoRetaliate(me)) sdk.client.write.setAutoRetaliate(false);
 }
 
 /**
  * One turn of a retreat. "running" while it gets away, "trapped" when it cannot move (it then fights),
- * "safe" once it is home (or teleported) with nobody on it.
+ * "safe" once it has teleported or is out of the Wilderness with nobody on it (or home, when it cannot teleport).
  */
 function retreat(sdk, state, foe, nowMs) {
   const me = sdk.client.read.self();
@@ -180,26 +182,30 @@ function retreat(sdk, state, foe, nowMs) {
   const home = state.home;
   const attacker = sdk.client.read.attacker(me);
   const level = sdk.client.queries.inWilderness(me) ? sdk.client.queries.wildernessLevelAt(here.x, here.y) : 0;
-  if (!attacker && (level === 0 || (home && distance(here, home) <= 1 && here.z === home.z))) {
-    if (plan.autoRetaliate) sdk.client.write.setAutoRetaliate(true);
+  // A click that did not take it away is tried again a few times. With no way to teleport, or none that works, it goes on foot.
+  if (plan.tryTeleport && (!Magic.wayOut(sdk) || (plan.casts >= RETREAT_CAST_TRIES && nowMs >= plan.castAt))) plan.tryTeleport = false;
+  if (!attacker && (level === 0 || (!plan.tryTeleport && home && distance(here, home) <= 1 && here.z === home.z))) {
     state.retreat = null;
     return "safe";
   }
-  if (plan.tryTeleport && level < RETREAT_TELEPORT_LEVEL && !sdk.client.read.teleblocked(me) && nowMs >= plan.runUntil && nowMs >= plan.castAt) {
+  if (plan.tryTeleport && level <= RETREAT_TELEPORT_LEVEL && nowMs >= plan.runUntil && nowMs >= plan.castAt && Magic.teleportAway(sdk)) {
     plan.castAt = nowMs + RETREAT_CAST_RETRY_MS;
-    if (Magic.teleportAway(sdk)) return "running";
+    plan.casts++;
+    return "running";
   }
+  // The click is on its way: a step now would be a second thought.
+  if (plan.casts && nowMs < plan.castAt - RETREAT_CAST_RETRY_MS + RETREAT_CAST_HOLD_MS) return "running";
   const stuck = plan.from && plan.from.x === here.x && plan.from.y === here.y && !!attacker;
   if (stuck || sdk.client.read.frozen(me) || sdk.client.queries.movementBlocked(me)) return "trapped";
   setRun(sdk, sdk.client.read.runEnergy(me) > 0);
   plan.from = here;
-  if (level < RETREAT_TELEPORT_LEVEL && !attacker && home) return walkToward(sdk, home.x, home.y, home.z), "running";
+  if (level <= RETREAT_TELEPORT_LEVEL && !attacker && home) return walkToward(sdk, home.x, home.y, home.z), "running";
   // Deep in the Wilderness it runs south, below the teleport line; lower down it runs from its pursuer.
   const pursuer = attacker ?? foe;
   const at = pursuer ? sdk.client.read.location(pursuer) : null;
   const dx = at ? Math.sign(here.x - at.x) : 1;
   const dy = at ? Math.sign(here.y - at.y) : 0;
-  const deep = level >= RETREAT_TELEPORT_LEVEL;
+  const deep = level > RETREAT_TELEPORT_LEVEL;
   walkToward(sdk, here.x + (deep ? 0 : (dx || (dy ? 0 : 1)) * RETREAT_STEP_TILES), here.y + (deep ? -RETREAT_STEP_TILES : dy * RETREAT_STEP_TILES));
   return "running";
 }

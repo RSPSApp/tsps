@@ -3,7 +3,7 @@ export function escapeBracketsOsrs(input: string): string {
     let extra = 0;
     for (let i = 0; i < len; i++) {
         const c = input.charCodeAt(i);
-        if (c === 60 /* < */ || c === 62 /* > */) extra += 3;
+        if (c === 60 /* < */ || c === 62 /* > */ || c === 64 /* @ */) extra += 3;
     }
     if (extra === 0) return input;
     const out: string[] = [];
@@ -12,21 +12,22 @@ export function escapeBracketsOsrs(input: string): string {
         const ch = input[i]!;
         if (ch === "<") out.push("<lt>");
         else if (ch === ">") out.push("<gt>");
+        else if (ch === "@") out.push("<at>");
         else out.push(ch);
     }
     return out.join("");
 }
 
 /**
- * Escaped text as pieces to draw one after another, with every `<lt>` and `<gt>` its own "<" or
- * ">" piece. The fonts read tags and text templates in what they draw, so a typed bracket drawn
- * apart from the text around it can never start one.
+ * Escaped text as pieces to draw one after another, with every `<lt>`, `<gt>` and `<at>` its own
+ * "<", ">" or "@" piece: typed text shows as typed.
  */
 export function splitEscapedBracketsOsrs(text: string): string[] {
     const pieces: string[] = [];
-    for (const piece of text.split(/(<lt>|<gt>)/)) {
+    for (const piece of text.split(/(<lt>|<gt>|<at>)/)) {
         if (piece === "<lt>") pieces.push("<");
         else if (piece === "<gt>") pieces.push(">");
+        else if (piece === "<at>") pieces.push("@");
         else if (piece.length > 0) pieces.push(piece);
     }
     return pieces;

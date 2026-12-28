@@ -3,6 +3,7 @@
  * portal's Leave takes the player to Civitas illa Fortis through a shadow fade, as recorded
  * (237/01098). Only the league's own portal loc, for its own characters.
  */
+const { aboard } = require("../../world/Landing");
 const Common = require("./Common.LeagueAreaUnlocks");
 
 const BUSY_VARBIT = 12393;
@@ -38,6 +39,7 @@ function leave({ player, object }) {
   fade(player, true);
   const offset = () => Math.floor(Math.random() * (2 * exit.to.spread + 1)) - exit.to.spread;
   const target = new core.Location(exit.to.x + offset(), exit.to.y + offset(), 0);
+  const stillHere = aboard(player);
   let tick = 0;
   core.TaskManager.submit(new (class extends core.Task {
     constructor() {
@@ -51,7 +53,7 @@ function leave({ player, object }) {
         return;
       }
       if (tick === exit.minimapTick) sender.sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_HIDDEN);
-      if (tick === exit.moveTick) {
+      if (tick === exit.moveTick && stillHere()) {
         player.moveTo(target);
         player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
       }

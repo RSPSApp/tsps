@@ -67,12 +67,16 @@ const boxed = (f, text) => f.boxes.find((d) => d.getText?.() === text);
 const copy = (f) => f.p.getArea();
 const inCopy = (f, x, y) => { const a = copy(f); return new core.Location(x - a.sourceX + a.getBaseX(), y - a.sourceY + a.getBaseY(), 0); };
 
-function useDoor(f, x, y) {
-  const object = new core.GameObject(DOOR_ID, inCopy(f, x, y), 10, 0);
-  const event = { player: f.p, object, objectId: DOOR_ID, location: object.getLocation(), clickType: 1, option: "Enter" };
-  PM.emitObjectInteraction(event);
+/** A click as ObjectActionPacketListener sends it: `location` is plain numbers, not a Location. */
+function click(f, object, clickType = 1, option) {
+  const at = object.getLocation();
+  const event = { player: f.p, object, definition: core.ObjectDefinition.forPlayer(object.getId(), f.p) ?? undefined,
+    objectId: object.getId(), location: { x: at.getX(), y: at.getY(), z: at.getZ() }, clickType, option, handled: false };
+  event.result = PM.emitObjectInteraction(event);
   return event;
 }
+
+const useDoor = (f, x, y) => click(f, new core.GameObject(DOOR_ID, inCopy(f, x, y), 10, 0), 1, "enter");
 
 const tile = (f) => {
   const area = copy(f);
@@ -136,7 +140,7 @@ test("the last door ends the section and starts the ambush at quest step 96", (t
 const BRONZE_AXE = 1351;
 const wait = (n = 5) => { for (let i = 0; i < n; i++) core.TaskManager.process(); };
 const locAt = (f, x, y, ids) => core.MapObjects.getObjectsAt(inCopy(f, x, y), copy(f)).find((o) => ids.includes(o.getId()));
-const interact = (f, object, clickType = 1) => PM.emitObjectInteraction({ player: f.p, object, objectId: object.getId(), location: object.getLocation(), clickType });
+const interact = (f, object, clickType = 1) => click(f, object, clickType).result;
 
 function maze(t) {
   const f = flee(t);
@@ -263,7 +267,7 @@ test("dying in the forest wakes the player at the start of their section with ev
   assert.equal(f.p.getHitpoints(), f.p.getSkillManager().getMaxLevel(core.Skill.HITPOINTS));
   assert.deepEqual(f.p.getInventory().getItems().filter(Boolean).map((i) => i.getId()).sort(), items, "items kept");
   assert.equal(beasts(f).filter((n) => n.isRegistered?.()).length, 3, "the section starts again");
-  PM.emitObjectInteraction({ player: f.p, object: new core.GameObject(61992, inCopy(f, 2928, 7892), 10, 1), objectId: 61992, location: inCopy(f, 2928, 7892), clickType: 1 });
+  click(f, new core.GameObject(61992, inCopy(f, 2928, 7892), 10, 1)).result;
   assert.equal(f.varbits.get(SECTION), 4, "and the way on still works");
 });
 
@@ -302,15 +306,74 @@ test("a beast next to the player knocks them down for 30-50, once per cooldown (
   assert.ok(hits[0] >= 30 && hits[0] <= 50, `damage ${hits[0]}`);
 });
 
+const where = (f) => { const at = copy(f).toSource(f.p.getLocation()); return [at.getX(), at.getY()]; };
+
+test("a caught runner is knocked three tiles back, a walker stays put (p2 8013, 8961)", (t) => {
+  // The recorded run: thrown from 2907,7916 to 2904,7916 (p2 line 8013), with the beast a step further east.
+  const f = cave(t);
+  tickScene(f, 1);
+  beasts(f)[0].moveTo(inCopy(f, 2908, 7915));
+  f.p.moveTo(inCopy(f, 2905, 7916));
+  f.p.moveTo(inCopy(f, 2907, 7916)); // two tiles in one tick, into reach: a run
+  tickScene(f, 1);
+  assert.deepEqual(where(f), [2904, 7916], "running into reach knocks three tiles back (knockback_50)");
+
+  const g = cave(t);
+  tickScene(g, 1);
+  const gat = copy(g).toSource(beasts(g)[0].getLocation());
+  g.p.moveTo(inCopy(g, gat.getX() - 2, gat.getY()));
+  tickScene(g, 1); // observed two tiles off; the beast steps in, no hit yet
+  const beforeWalk = [copy(g).toSource(g.p.getLocation()).getX(), copy(g).toSource(g.p.getLocation()).getY()];
+  g.p.moveTo(inCopy(g, beforeWalk[0] + 1, beforeWalk[1])); // one tile in one tick: a walk
+  tickScene(g, 1);
+  assert.deepEqual([copy(g).toSource(g.p.getLocation()).getX(), copy(g).toSource(g.p.getLocation()).getY()],
+    [beforeWalk[0] + 1, beforeWalk[1]], "walking into reach (knockback_30) does not move the player");
+});
+
+test("a knockback into the forest's walls stops on the last open tile", (t) => {
+  // The review's case: running east from 2904,7914 to 2906,7914 under the first beast (2907,7915); three tiles back
+  // would be 2903,7914, which the instance's map blocks, so the throw stops on 2904,7914.
+  const f = cave(t);
+  tickScene(f, 1);
+  assert.equal(copy(f).toSource(beasts(f)[0].getLocation()).getX(), 2907);
+  assert.equal(core.RegionManager.blocked(inCopy(f, 2903, 7914), copy(f)), true, "2903,7914 is a wall");
+  f.p.moveTo(inCopy(f, 2904, 7914));
+  f.p.moveTo(inCopy(f, 2906, 7914));
+  tickScene(f, 1);
+  assert.deepEqual(where(f), [2904, 7914]);
+});
+
+test("a beast that hears the player warns in red: running is 'quick movements', walking up is 'moving' (p2 7985, 8961)", (t) => {
+  const f = cave(t);
+  const quick = "<col=ff3045>A nearby maxilla beast hears your quick movements...</col>";
+  const moving = "<col=ff3045>A nearby maxilla beast hears you moving...</col>";
+  const beast = beasts(f)[0];
+  const at = copy(f).toSource(beast.getLocation());
+  tickScene(f, 1);
+  f.p.moveTo(inCopy(f, at.getX() - 5, at.getY()));
+  tickScene(f, 1);
+  f.p.moveTo(inCopy(f, at.getX() - 3, at.getY())); // a run: two tiles in a tick
+  tickScene(f, 1);
+  assert.equal(f.messages.filter((m) => m === quick).length, 1, "once as the beast starts after the player");
+  f.p.moveTo(inCopy(f, at.getX() - 3, at.getY() + 5));
+  tickScene(f, 2);
+  const walkFrom = copy(f).toSource(beasts(f)[0].getLocation());
+  f.p.moveTo(inCopy(f, walkFrom.getX() - 3, walkFrom.getY()));
+  tickScene(f, 2); // the second tick stands still, so the beast stops listening
+  f.p.moveTo(inCopy(f, walkFrom.getX() - 2, walkFrom.getY())); // a walk: one tile
+  tickScene(f, 1);
+  assert.ok(f.messages.includes(moving));
+});
+
 test("the cave entrance and exit carry the player through sections 4 and 5", (t) => {
   const f = cave(t);
   f.p.setAttribute(FOREST, { ...f.p.getAttribute(FOREST), section: 3 });
-  assert.equal(PM.emitObjectInteraction({ player: f.p, object: new core.GameObject(61992, inCopy(f, 2928, 7892), 10, 1), objectId: 61992, location: inCopy(f, 2928, 7892), clickType: 1 }), true);
+  assert.equal(click(f, new core.GameObject(61992, inCopy(f, 2928, 7892), 10, 1)).result, true);
   assert.equal(f.varbits.get(SECTION), 4);
   assert.deepEqual(tile(f), [2997, 7848]);
   assert.ok(f.messages.includes("You enter the cave..."));
   assert.equal(beasts(f).filter((n) => n.isRegistered?.()).length, 0, "the beasts stay behind");
-  PM.emitObjectInteraction({ player: f.p, object: new core.GameObject(61995, inCopy(f, 2993, 7866), 0, 3), objectId: 61995, location: inCopy(f, 2993, 7866), clickType: 1 });
+  click(f, new core.GameObject(61995, inCopy(f, 2993, 7866), 0, 3)).result;
   assert.equal(f.varbits.get(SECTION), 5);
   assert.deepEqual(tile(f), [2913, 7835]);
   assert.ok(f.messages.includes("You exit the cave..."));
@@ -418,7 +481,7 @@ const { PendingHit } = require("../dist/game/content/combat/hit/PendingHit");
 function nylocas(t) {
   const f = flee(t);
   f.p.setAttribute(FOREST, { ...f.p.getAttribute(FOREST), section: 4 });
-  PM.emitObjectInteraction({ player: f.p, object: new core.GameObject(61995, inCopy(f, 2993, 7866), 0, 3), objectId: 61995, location: inCopy(f, 2993, 7866), clickType: 1 });
+  click(f, new core.GameObject(61995, inCopy(f, 2993, 7866), 0, 3)).result;
   assert.equal(f.varbits.get(SECTION), 5);
   return f;
 }
@@ -467,6 +530,50 @@ test("a nylocas turns into its fighting form the tick after it lands, and only i
   assert.equal(landed(f.p, first, core.CombatFactory.RANGED_COMBAT), 0, "ranged does not");
   assert.equal(landed(f.p, ranged, core.CombatFactory.RANGED_COMBAT), 9, "ranged hurts the green one");
   assert.equal(landed(f.p, ranged, core.CombatFactory.MELEE_COMBAT), 0, "melee does not");
+});
+
+const SPINE = 33790;
+const spines = (f) => f.p.getInventory().getAmount(SPINE);
+const wield = (f, id, amount) => f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(id, amount));
+const wielded = (f) => f.p.getEquipment().getItems()[core.Equipment.WEAPON_SLOT]?.getId?.() ?? -1;
+
+test("the Dead venator gives fifty spines each time with its message, and says so when the bag is full", (t) => {
+  const f = nylocas(t);
+  const venator = locAt(f, 2903, 7836, [61970]);
+  assert.ok(venator, "the Dead venator is in the copy");
+  const harvested = "You harvest some spines from the dead venator. They look like they could do some damage when thrown around.";
+  for (const total of [50, 100]) {
+    assert.equal(click(f, venator, 1, "harvest-from").handled, true);
+    assert.equal(spines(f), total);
+  }
+  assert.equal(f.messages.filter((m) => m === harvested).length, 2, "p2 9858: one line a harvest");
+  f.p.getInventory().deleteNumber(SPINE, 100);
+  for (let i = 0; i < 28; i++) f.p.getInventory().adds(BRONZE_AXE, 1);
+  click(f, venator, 1, "harvest-from");
+  assert.equal(spines(f), 0);
+  assert.ok(f.messages.includes("You don't have enough inventory space."));
+});
+
+test("no spine leaves the nest, in the bag or in the hand (21002 -> 21004)", (t) => {
+  const f = nylocas(t);
+  f.p.getInventory().adds(SPINE, 48);
+  wield(f, SPINE, 30);
+  useDoor(f, 2912, 7852);
+  assert.deepEqual([spines(f), wielded(f)], [48, SPINE], "a refused door takes nothing");
+  tickScene(f, 100);
+  for (const npc of ny(f, [16234, 16235, 16236, 16237])) kill(f, npc);
+  useDoor(f, 2912, 7852);
+  assert.equal(f.varbits.get(SECTION), 6);
+  assert.deepEqual([spines(f), wielded(f)], [0, -1]);
+});
+
+test("leaving the nest keeps any other weapon in the hand", (t) => {
+  const f = nylocas(t);
+  wield(f, BRONZE_AXE, 1);
+  tickScene(f, 100);
+  for (const npc of ny(f, [16234, 16235, 16236, 16237])) kill(f, npc);
+  useDoor(f, 2912, 7852);
+  assert.equal(wielded(f), BRONZE_AXE);
 });
 
 // ---------------------------------------------------------------- follow-up (#8586): exits, the axe stump, 15604

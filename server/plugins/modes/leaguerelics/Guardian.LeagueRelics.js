@@ -73,6 +73,7 @@ function after(ticks, action) {
 /** One shot of a volley at `target`: its projectile, impact and hit, landing together. */
 function strike(player, guardian, target, random) {
   const look = DATA.styles[guardian.style];
+  const attackStyle = core.CombatType[guardian.style.toUpperCase()];
   const npc = guardian.npc;
   if (look.projectile) {
     const shape = DATA.projectileShape;
@@ -88,9 +89,11 @@ function strike(player, guardian, target, random) {
   const accurate = random() < Minion.hitChance(DATA.attackRoll, Minion.defenceRoll(target, guardian.style));
   const { minHit, maxHit } = statsFor(player);
   const damage = accurate ? minHit + Math.floor(random() * (maxHit - minHit + 1)) : 0;
+  const sameFight = target.getCombat().sameFight();
   const land = () => {
-    if (!target.isRegistered?.() || target.getHitpoints() <= 0) return;
+    if (!sameFight() || target.getHitpoints() <= 0) return;
     const hit = new core.HitDamage(damage, damage > 0 ? core.HitMask.RED : core.HitMask.BLUE).setSource(player).setOrigin("thrall")
+      .setAttackStyle(attackStyle)
       .onApplied((dealt) => target.getCombat().addDamage(player, dealt));
     target.getCombat().getHitQueue().addPendingDamage([hit]);
     target.getCombat().getLastAttack().reset();

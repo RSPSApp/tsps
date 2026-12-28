@@ -52,6 +52,8 @@
  * A chop before then plays Elder Katt's captured line, "Excuse me! You don't have permission to
  * touch those trees!" The trees outside the grove are not those eight tiles.
  */
+const { died } = require("../../world/Landing");
+
 module.exports = function registerRedReefQuest(api) {
   const { Equipment, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
   const { registerQuest, questClosed, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
@@ -329,6 +331,8 @@ module.exports = function registerRedReefQuest(api) {
   const LOBSTER_TILE = { x: 2847, y: 8938, z: 1 }; // captured add 15034, reachable
   // The quest seabed around the dive tile; used only to restore player_diving on login.
   const RED_REEF_SEABED_ZONE = { minX: 2820, maxX: 2900, minY: 8880, maxY: 8980, level: 1 };
+  const RUN_VARP = 173; // option_run
+  const SEABED_NO_RUN_MESSAGE = "The water prevents you from moving too fast.";
   // The six pirates as the recording adds them (its instance tiles less 9056,4896).
   const PIRATES = [
     { id: NpcIdentifiers.PIRATE_53, x: 2849, y: 2323 }, // 15021
@@ -371,6 +375,17 @@ module.exports = function registerRedReefQuest(api) {
 
   function sendDiving(player, value) {
     player.getPacketSender().sendVarbit(PLAYER_DIVING_VARBIT, value);
+  }
+
+  /**
+   * The run orb on the seabed: refused with a line and the orb stays off. rsprox 241/900144 (the
+   * reviewer's reading): orb click and the line in the same tick at 4815, 4820 and 4822, at 2846,8941,1.
+   */
+  function refuseRunOnSeabed(event) {
+    if (event.varpId !== RUN_VARP || event.handled || event.value === 0 || !inRedReefSeabed(event.player)) return;
+    event.handled = true;
+    event.player.sendMessage(SEABED_NO_RUN_MESSAGE);
+    event.player.getPacketSender().sendRunStatus();
   }
 
   /** Restore the client's diving bit from this player's actual quest location and stage. */
@@ -867,10 +882,16 @@ module.exports = function registerRedReefQuest(api) {
     if (!canDive(player) || !wearingDivingGear(player) || !aboardZenith(player)) return;
     Scenes.fade(player, true);
     Scenes.later(player, DIVE_TICKS, () => {
-      if (!canDive(player) || !aboardZenith(player)) return Scenes.fade(player, false);
+      if (died(player) || !canDive(player) || !aboardZenith(player)) return Scenes.fade(player, false);
       player.getArea().leave(player, false);
       player.moveTo(new Location(SEABED_DIVE_TILE.x, SEABED_DIVE_TILE.y, SEABED_DIVE_TILE.z));
       sendDiving(player, 1);
+      // rsprox 241/900144 tick 4664 (the reviewer's reading): player_diving 0->1 and option_run 1->0
+      // together; surfacing (tick 4917) leaves run off until the orb is clicked ashore (tick 5712).
+      if (player.isRunningReturn()) {
+        player.setRunning(false);
+        player.getPacketSender().sendRunStatus();
+      }
       ensureSpawns(player);
       Scenes.fade(player, false);
     });
@@ -1417,6 +1438,9 @@ module.exports = function registerRedReefQuest(api) {
   }
 
   class BethelArea extends api.core.Area {
+    /** Bethel waits, and sweeps every nineteenth tick. */
+    runsEveryTurnForBots() { return true; }
+
     /** Her greeting opens as the player reaches the top of the lighthouse (tick 1374). */
     postEnter(mobile) {
       if (!mobile.isPlayer?.() || !quest || quest.getStage(mobile) !== STAGE_PIRATES_DEAD) return;
@@ -1616,6 +1640,7 @@ module.exports = function registerRedReefQuest(api) {
   api.onCustomEvent("sailing:static-ship-boarding", handleShipBoarding);
   api.onCustomEvent("sailing:static-ship-boarded", handleShipBoarded);
   api.onCustomEvent("troubled-tortugans:floopa-house", answerFloopaHouse);
+  api.onCustomEvent("player:varp-transmit", refuseRunOnSeabed);
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerDeath(handlePlayerDeath);
   api.onCustomEvent("sailing:ship-sunk", handleShipSunk);

@@ -1,15 +1,10 @@
 "use strict";
 
 /**
- * Shared data for the Knight Waves Training Ground.
+ * Shared data for the Knight Waves Training Ground. Ticks are recording local 1003266's (revision 243).
  *
- * Waves (Wiki): Sir Bedivere, Sir Pelleas, Sir Tristram, Sir Palomedes, Sir Lucan, Sir Gawain,
- * Sir Kay, Sir Lancelot. Their cache NPC ids are 4361 down to 4354, the reverse of the numeric
- * order, and every one carries a full combat definition in monsters-complete.json.
- *
- * The room's walkable floor was read from the cache collision at plane 2: the large doors at
- * 2751,3507-3508 open onto it from the west, the dummies stand on its north edge at y 3514, and
- * the walls close it at x 2748/2768 and y 3497/3517.
+ * Waves (Wiki): Sir Bedivere, Sir Pelleas, Sir Tristram, Sir Palomedes, Sir Lucan, Sir Gawain, Sir Kay, Sir Lancelot.
+ * Their cache NPC ids are 4361 down to 4354, and every one carries a full combat definition in monsters-complete.json.
  */
 
 const WAVE_ATTRIBUTE = "knight-waves:wave";
@@ -17,50 +12,58 @@ const COMPLETE = 8;
 const KNIGHT_WAVES_STATE_VARBIT = 3909;
 const KINGS_RANSOM_KEY = "kings_ransom";
 
-/** The static map's first room tile beyond the two large doors (plane 2). */
-const ROOM = Object.freeze({ minX: 2753, maxX: 2766, minY: 3498, maxY: 3516, z: 2 });
-/** West of the large doors, beside the squire: where refusals and deaths put the player. */
-const OUTSIDE = Object.freeze({ x: 2750, y: 3507, z: 2 });
-/** The first free floor tile north of the room's centre. */
-const SPAWN = Object.freeze({ x: 2759, y: 3510, z: 2 });
+/** The training floor on the castle's own map, which only its copies are fought in (t348, t829). */
+const ROOM = Object.freeze({ minX: 2751, maxX: 2769, minY: 3496, maxY: 3518, z: 2 });
+const COPY = Object.freeze({ sourceChunk: [343, 437], size: 4, plane: 2 });
+/** Through the doors, either one (t829). */
+const INSIDE = Object.freeze([2753, 3507, 2]);
+/** West of the doors, beside the squire: the way out and the end (t965, t4322); a death wakes by the wall (t689). */
+const OUTSIDE = Object.freeze([2750, 3506, 2]);
+const DEATH = Object.freeze([2751, 3503, 2]);
+const SPAWN = Object.freeze([2758, 3508, 2]);
+const MERLIN_AT = Object.freeze([2750, 3505, 2]);
 /** Wiki infobox music: Camelot (track 104). */
 const MUSIC = 104;
 
 /**
- * Wiki wave table in fight order. `drains` combines the activity page's table with the
- * individual knights' pages (which also name Ranged and Magic); the amount is Wiki-documented
- * only for Sir Lancelot ("by 5 each"), and is applied to every knight.
+ * In fight order. A knight's accurate hit takes five from the stat, even when it does no damage: recorded for Bedivere
+ * (rsprox 1149), Pelleas, Tristram, Palomedes, Lucan and Kay; Gawain's and Lancelot's are the Wiki's.
  */
 const KNIGHTS = Object.freeze([
-  { id: 4361, name: "Sir Bedivere", drains: ["STRENGTH", "RANGED", "MAGIC"] },
+  { id: 4361, name: "Sir Bedivere", drains: ["STRENGTH"] },
   { id: 4360, name: "Sir Pelleas", drains: ["DEFENCE"] },
-  { id: 4359, name: "Sir Tristram", drains: ["STRENGTH", "RANGED", "MAGIC"] },
-  { id: 4358, name: "Sir Palomedes", drains: ["ATTACK", "RANGED", "MAGIC"] },
-  { id: 4357, name: "Sir Lucan", drains: ["DEFENCE", "ATTACK"] },
+  { id: 4359, name: "Sir Tristram", drains: ["STRENGTH"] },
+  { id: 4358, name: "Sir Palomedes", drains: ["ATTACK"] },
+  { id: 4357, name: "Sir Lucan", drains: ["DEFENCE"] },
   { id: 4356, name: "Sir Gawain", drains: ["ATTACK"] },
   { id: 4355, name: "Sir Kay", drains: ["DEFENCE"] },
   { id: 4354, name: "Sir Lancelot", drains: ["DEFENCE", "STRENGTH"] },
 ]);
-
-/** Wiki only gives Sir Lancelot's amount; the same five is used for every knight. */
 const DRAIN_PER_HIT = 5;
-/** Wiki: a knight despawns if the fight takes too long. The duration is not published; ours is five minutes. */
-const TIMEOUT_TICKS = 500;
+/** A knight leaves without a word about 1,000 ticks into his fight, and only a new visit brings him back. */
+const TIMEOUT_TICKS = 1000;
+/** The first knight comes two ticks after the player; the reward four after Lancelot falls (t4318-4322). */
+const FIRST_KNIGHT_TICKS = 2;
+const VICTORY_TICKS = 4;
+const MERLIN_STAYS_TICKS = 17;
 /** Wiki rewards: 20,000 XP in each of the four combat stats. */
 const REWARD_XP = 20_000;
 const REWARD_ATTRIBUTE = "knight-waves:rewards";
+/** The squire's rules heard once (varbit 3908). */
+const INSTRUCTED_ATTRIBUTE = "knight-waves:instructed";
+const INSTRUCTED_VARBIT = 3908;
 const CAMELOT_RESPAWN = "camelot";
 
 const MESSAGES = Object.freeze({
   // Transcript:Squire (Camelot), standard-dialogue-before-king-s-ransom.
   needKingsRansom: "You need to have completed the King's Ransom Quest to gain access to the Knight Waves.",
-  complete: "I'm afraid not, my liege. Once you have won, you cannot re-enter.",
-  meleeOnly: "Only melee combat is allowed in the Knight Waves Training Ground.",
-  noPrayer: "You can't use Prayer in the Knight Waves Training Ground.",
-  wave: (n, name) => `${name} steps forward. (Wave ${n} of ${COMPLETE})`,
-  finished: "You have defeated all eight knights of the Round Table.",
-  timeout: "The knight has waited long enough and returns to his post.",
-  reward: "You gain 20,000 experience in Attack, Strength, Defence and Hitpoints.",
+  follower: "Followers are not allowed in the Knight Waves. You'll need to put it away if you wish to enter.", // Wiki transcript
+  complete: "You have already completed the Knight Waves.", // t4349
+  enter: "Remember, only melee combat is allowed in here.", // t348
+  meleeOnly: "Only melee combat is permitted in this training ground.", // t1018
+  noPrayer: "Prayer isn't allowed during this hand to hand combat.", // t409
+  victory: "Well done, young adventurer. You truly are a worthy knight.", // t4322
+  reward: "You receive access to the prayers Chivalry and Piety and 20,000 XP in your Hitpoints, Strength, Attack, and Defence skills. You may also speak to Merlin to set your respawn point to Camelot.",
 });
 
 let api;
@@ -96,22 +99,7 @@ function knightAt(index) {
   return KNIGHTS[index] ?? null;
 }
 
-/** A tile in the room. */
-function roomLocation(x, y) {
-  return new core.Location(x, y, ROOM.z);
-}
-
-function outsideLocation() {
-  return new core.Location(OUTSIDE.x, OUTSIDE.y, OUTSIDE.z);
-}
-
-/** Whether the player is standing in the training room. */
-function inRoom(player) {
-  const location = player?.getLocation?.();
-  return !!location && location.getZ() === ROOM.z
-    && location.getX() >= ROOM.minX && location.getX() <= ROOM.maxX
-    && location.getY() >= ROOM.minY && location.getY() <= ROOM.maxY;
-}
+const tile = ([x, y, z]) => new core.Location(x, y, z);
 
 /** Answers `knight-waves:is-complete` for the prayer unlock gate. */
 function answerComplete(event) {
@@ -123,42 +111,11 @@ function answerProgress(event) {
   if (event?.player) event.progress = completed(event.player);
 }
 
-/** Submit a one-shot task, as the other minigames' `later` helpers do. */
-function later(ticks, action) {
-  const { Task, TaskManager } = core;
-  TaskManager.submit(new (class extends Task {
-    constructor() { super(Math.max(1, ticks), null, false); }
-    execute() { this.stop(); action(); }
-  })());
-}
-
 module.exports = {
-  WAVE_ATTRIBUTE,
-  COMPLETE,
-  KNIGHT_WAVES_STATE_VARBIT,
-  KINGS_RANSOM_KEY,
-  ROOM,
-  OUTSIDE,
-  SPAWN,
-  MUSIC,
-  KNIGHTS,
-  DRAIN_PER_HIT,
-  TIMEOUT_TICKS,
-  REWARD_XP,
-  REWARD_ATTRIBUTE,
-  CAMELOT_RESPAWN,
-  MESSAGES,
-  init,
-  kingsRansomComplete,
-  completed,
-  setCompleted,
-  knightAt,
-  roomLocation,
-  outsideLocation,
-  inRoom,
-  answerComplete,
-  answerProgress,
-  later,
+  WAVE_ATTRIBUTE, COMPLETE, KNIGHT_WAVES_STATE_VARBIT, INSTRUCTED_ATTRIBUTE, INSTRUCTED_VARBIT, KINGS_RANSOM_KEY,
+  ROOM, COPY, INSIDE, OUTSIDE, DEATH, SPAWN, MERLIN_AT, MUSIC, KNIGHTS, DRAIN_PER_HIT, TIMEOUT_TICKS, FIRST_KNIGHT_TICKS,
+  VICTORY_TICKS, MERLIN_STAYS_TICKS, REWARD_XP, REWARD_ATTRIBUTE, CAMELOT_RESPAWN, MESSAGES,
+  init, kingsRansomComplete, completed, setCompleted, knightAt, tile, answerComplete, answerProgress,
   get api() { return api; },
   get core() { return core; },
 };

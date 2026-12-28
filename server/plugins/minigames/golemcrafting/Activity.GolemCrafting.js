@@ -257,6 +257,9 @@ function startup() {
   }
   const { Area, Boundary } = core;
   class GolemCraftingArea extends Area {
+    /** A stroke takes four ticks. */
+    runsEveryTurnForBots() { return true; }
+
     process(mobile) { if (mobile.isPlayer()) process(mobile.getAsPlayer()); }
     postEnter(mobile) { if (mobile.isPlayer()) login({ player: mobile.getAsPlayer() }); }
     postLeave(mobile) { if (mobile.isPlayer()) cleanup({ player: mobile.getAsPlayer() }); }

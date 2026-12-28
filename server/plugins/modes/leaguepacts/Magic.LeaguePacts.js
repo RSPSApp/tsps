@@ -27,8 +27,9 @@
  *   pouch slot already holding it, else the inventory, else the floor (Common.giveRune). These
  *   runes do not chain into the rune pacts above.
  * - talent_percentage_magic_damage (registerMagicDamageBonusModifier): +N% magic damage, x3 with
- *   Tumeken's shadow wielded (its passive; x4 in the Tombs is not modelled); and (Wiki, 23 April 2026)
- *   each such node +10% accuracy in all styles, which General.LeaguePacts.js sums with the rest.
+ *   Tumeken's shadow's own spell (its passive, so not against a player; x4 in the Tombs is not modelled);
+ *   and (Wiki, 23 April 2026) each such node +10% accuracy in all styles, which General.LeaguePacts.js
+ *   sums with the rest.
  * - talent_water_spell_damage_high_hp (`combat:magic-max-hit`): water spells' max hit +20% x HP/max HP.
  * - talent_air_spell_damage_active_prayers (same): air spells' max hit +N% per active prayer.
  * - talent_earth_scale_defence_stat (same): earth spells' max hit +1 per N current Defence levels.
@@ -41,7 +42,8 @@
  *   `elemental-spells:weakness`, so a spell counted as the target's weakness doubles it too).
  * - talent_fire_hp_consume_for_damage (`magic:cast-committed`; onCombatHitDamage): a fire cast burns
  *   up to 6% of max hitpoints (never the last one) as a hitsplat on the caster; that cast's landed
- *   hitsplats deal twice the burn more.
+ *   hitsplats deal twice the burn more. A weapon that casts its own spell pays no cost, so it says so
+ *   with `league-pacts:weapon-cast` { player, spell } before it rolls the hit (the Fang of the hound).
  * - talent_water_spell_bouce_heal (onCombatHitResolved): a landed water spell heals 60% of its damage.
  * - talent_fire_spell_burn_bounce (onCombatHitResolved): a landed fire spell gives its target a burn
  *   (Burning claws' burn: 1 damage every 4 ticks, 10 in all, 5 at most at once), and the spell
@@ -212,15 +214,21 @@ function heal(player, amount) {
 
 // ------------------------------------------------------------------ damage and accuracy
 
-/** talent_percentage_magic_damage: permille of magic damage, tripled by Tumeken's shadow's passive. */
-function magicDamageBonus(entity, permille) {
+/**
+ * talent_percentage_magic_damage: permille of magic damage, tripled by Tumeken's shadow's passive, which is for the
+ * staff's own spell only and multiplies nothing against a player (docs/tumekens-shadow.md).
+ */
+function magicDamageBonus(entity, permille, spell) {
   if (!isPlayer(entity)) return permille;
   const percent = Common.effect(entity, "talent_percentage_magic_damage");
   if (!percent) return permille;
+  const I = core.ItemIdentifiers;
   const weaponId = weaponOf(entity)?.getId?.();
-  const shadow = weaponId === core.ItemIdentifiers.TUMEKENS_SHADOW
-    || weaponId === core.ItemIdentifiers.CORRUPTED_TUMEKENS_SHADOW ? SHADOW_DAMAGE_MULTIPLIER : 1;
-  return permille + percent * 10 * shadow;
+  const charged = weaponId === I.TUMEKENS_SHADOW || weaponId === I.CORRUPTED_TUMEKENS_SHADOW;
+  // Its own spell from the uncharged staff is the cast that spent the last charge.
+  const shadow = spell ? (charged || weaponId === I.TUMEKENS_SHADOW_UNCHARGED_) && castsPoweredStaff(entity, spell) : charged;
+  const multiplier = shadow && !core.hitTargetOf(entity)?.isPlayer?.() ? SHADOW_DAMAGE_MULTIPLIER : 1;
+  return permille + percent * 10 * multiplier;
 }
 
 
@@ -294,8 +302,25 @@ function endBurns(target) {
   for (const task of running) task.stop();
 }
 
+/** `combat:clear-burn` { target }: whatever puts out the target's other burns (Burns.plugin.js) ends this one too. */
+function clearBurns({ target }) {
+  endBurns(target);
+}
+
+/**
+ * "league-pacts:burn" { target, allow }: whether this burn takes hold of the target. Answered by content that has a
+ * reason to refuse it (the Moons of Peril, Wiki: immune to strong burns); nothing else is refused, as no page or
+ * recording says the pact's burn stops at any other monster.
+ */
+function burnAllowed(target) {
+  const query = { target, allow: true };
+  Common.api.emitCustomEvent("league-pacts:burn", query);
+  return query.allow !== false;
+}
+
 /** One burn: 1 damage every 4 ticks, 10 in all; a target holds 5 at most. Its damage is the caster's, so a burn's kill is theirs. */
 function applyBurn(attacker, target) {
+  if (!burnAllowed(target)) return;
   let running = burns.get(target);
   if (!running) burns.set(target, (running = new Set()));
   if (running.size >= MAX_BURNS) return;
@@ -330,7 +355,10 @@ function secondSpell(request) {
 }
 
 /** One bounce: the spell again, from the target it landed on to another. */
-function bounceTo(attacker, from, to, spell, context) {
+function bounceTo(attacker, from, to, parent) {
+  // The hitpoints burned are the cast's own hit's, even when that hit lands on the tick it was cast.
+  burnedCast.delete(attacker);
+  const spell = parent.getSpell(), context = parent.getSpellContext?.() ?? null;
   const combat = attacker.getCombat();
   const casting = combat.getCastSpell();
   // The rolls read the selected spell, which a manual cast has cleared by now.
@@ -339,7 +367,7 @@ function bounceTo(attacker, from, to, spell, context) {
   try {
     hit = new core.PendingHit(attacker, to, core.CombatFactory.MAGIC_COMBAT,
       // After-hit effects: the target gets the spell's impact or splash. The queue adds an NPC's own tick.
-      { delay: BOUNCE_TICKS - core.CombatFactory.hitProcessingDelay({ getTarget: () => to }), handleAfterHitEffects: true, ordinary: true },
+      { delay: BOUNCE_TICKS - core.CombatFactory.hitProcessingDelay({ getTarget: () => to }), handleAfterHitEffects: true, ordinary: true, derivedFrom: parent },
       undefined, context).setSpell(spell);
   } finally {
     combat.setCastSpell(casting);
@@ -361,7 +389,7 @@ function bounceSpell(attacker, target, hit) {
   for (const candidate of candidates) {
     if (bounced >= BOUNCES) break;
     if (!core.CombatFactory.canAttackSecondaryTarget(attacker, target, candidate, BOUNCE_RADIUS)) continue;
-    bounceTo(attacker, target, candidate, hit.getSpell(), hit.getSpellContext?.() ?? null);
+    bounceTo(attacker, target, candidate, hit);
     bounced++;
   }
 }
@@ -488,7 +516,9 @@ module.exports = function attach(pluginApi) {
   api.onCustomEvent("combat:magic-max-hit", maxHit);
   api.onCustomEvent("combat:hit-rolled", rolled);
   api.onCustomEvent("magic:cast-committed", castCommitted);
+  api.onCustomEvent("league-pacts:weapon-cast", castCommitted);
   api.onCustomEvent("league:pact-regenerated", regenerated);
+  api.onCustomEvent("combat:clear-burn", clearBurns);
   api.onCustomEvent("elemental-spells:element", elementOverride);
   api.onCustomEvent("elemental-spells:second-spell", secondSpell);
   api.onCombatHitDamage(hitDamage);

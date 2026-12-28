@@ -69,7 +69,7 @@ const failures = [];
 Thieving.register({
     core: { ...PluginManager.getCoreApi(), CombatFactory: combat, TaskManager: { submit: (task) => { task.setRunning(true); if (!task.clickMarker) submitted.push(task); } } },
     onCustomEvent: () => {},
-    persistAttribute() {}, onPlayerLogin() {}, onPlayerLogout() {}, onServerStartup() {},
+    persistAttribute() {}, onPlayerLogin() {}, onPlayerLogout() {}, onServerStartup() {}, onZoneEnter() {}, onZoneExit() {},
     onNpcDialogueVariant() {}, onNpcDialogueCondition() {}, onItemOnNpc() {},
     onNpcsInteraction: (names, actions) => names.forEach((name) => Object.keys(actions).forEach((action) => interactions.push([name, action]))),
     onNpcInteraction: (name, actions) => interactions.push([name, Object.keys(actions)[0]]),
@@ -505,6 +505,21 @@ test("a new click can't cancel a pending outcome or stun, and a lost stun never 
     assert.deepEqual(log, ["spam: You attempt to pick the man's pocket."]);
 });
 
+// rsprox.com 3bff7d1d321e45c3ad668aed1297a52e, ticks 2202-2272: a game message, once a click, and no attempt.
+test('in combat a pickpocket is refused with the recorded line and never starts', (t) => {
+    const who = player({ level: 99 });
+    const said = [];
+    who.sendMessage = (text) => said.push(text);
+    t.mock.method(combat, 'inCombat', (mobile) => mobile === who);
+    submitted.length = 0;
+    log.length = 0;
+    for (let click = 1; click <= 2; click++) {
+        Thieving._test.pickpocket({ player: who, npc: npc(), npcId: 0, definition: { getName: () => 'Man' } });
+        assert.deepEqual(said, Array(click).fill("You can't pickpocket during combat."));
+    }
+    assert.deepEqual([log, submitted], [[], []]);
+});
+
 test('a stun blocks pickpocketing for 8 of its 9 ticks', (t) => {
     const blocked = attempt(t, { who: player({ level: 1, stunLeft: 2 }) });
     assert.deepEqual([blocked.click, blocked.next], [[], []], 'two ticks of the stun left: no attempt');
@@ -695,6 +710,20 @@ test('loot: Master Farmer herb seeds follow Farming level; the workman pays coin
     const pick = (who, value) => rollLoot(who, workman, () => value);
     assert.equal(pick(player(), 0.2)[0].id, I.SPECIMEN_BRUSH, 'before the quest coins are 1/11');
     assert.equal(pick(player({ attributes: { 'quest.the_dig_site.stage': 2 } }), 0.2)[0].id, I.COINS, 'after it, 4/11');
+});
+
+test('loot: H.A.M. members hand over a piece of the robes one time in five during Death to the Dorgeshuun, after the clue roll', () => {
+    // Wiki (H.A.M. Member, note on the robes' rarity): 49/50 * (1/5 * 1/7 + 4/5 * 1/100) for each piece.
+    const { rollLoot } = Pickpocket._test;
+    const ham = DATA.targets.find((t) => t.key === 'ham');
+    const robes = [I.HAM_BOOTS, I.HAM_CLOAK, I.HAM_GLOVES, I.HAM_HOOD, I.HAM_LOGO, I.HAM_ROBE, I.HAM_SHIRT];
+    const draws = (...values) => () => values.shift();
+    const at = (stage) => player({ attributes: { 'quest.death_to_the_dorgeshuun.stage': stage } });
+    const piece = (who, value) => rollLoot(who, ham, draws(0.5, 0.19, value, 0))[0]?.id;
+    assert.deepEqual(new Set(robes.map((_, i) => piece(at(1), (i + 0.5) / robes.length))), new Set(robes), 'each piece as likely as another');
+    assert.equal(rollLoot(at(1), ham, draws(0.5, 0.21, 0.999))[0], undefined, 'four times in five the main table, whose last slot is nothing');
+    // Not started or over: the second draw is the main table's own.
+    for (const stage of [0, 2]) assert.equal(rollLoot(at(stage), ham, draws(0.5, 0.19, 0))[0].id, I.IRON_AXE, `stage ${stage}`);
 });
 
 test('stunTicks lasts exactly its ticks; stun in seconds is unchanged', () => {

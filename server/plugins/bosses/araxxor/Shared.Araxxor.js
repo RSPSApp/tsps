@@ -355,7 +355,7 @@ function poolDamage() {
 
 /** A venom hitsplat for `damage`, as the pools, drip and ball land. */
 function venomHit(core, damage) {
-  return new core.HitDamage(damage, core.HitMask.RED).setSplatTypes(VENOM_SPLAT, VENOM_SPLAT);
+  return new core.HitDamage(damage, core.HitMask.RED).markStatusDamage().setSplatTypes(VENOM_SPLAT, VENOM_SPLAT);
 }
 
 /** Straight-line walkability from (x0, y0) to (x1, y1), stepping like the engine (diagonal-first). */

@@ -3,7 +3,10 @@
 // else. Run: node --test tests/player-sdk-llm-tools.test.cjs
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+const { core } = require("./helpers/sdk-core.cjs");
+const { PluginManager } = require("../dist/plugins/PluginManager");
 const Tools = require("../plugins/player-sdk/llm/LlmTools.PlayerSdk");
+const { typesCommand } = require("../plugins/player-sdk/client/write/Messages.PlayerSdk");
 const DESCRIBED = require("../plugins/player-sdk/llm-tools.json");
 
 const GROUPS = ["read", "queries", "write", "actions"];
@@ -144,16 +147,32 @@ test("no policy gives a model the script's own reads, a raw message, logout or a
   assert.ok(defaults.has("read_self"), "the bot's own handle stays a read");
 });
 
+test("every line the server runs as a command is one commandLike refuses, whatever character it starts with", (t) => {
+  // What the server does with the line (ChatPacketListener.handleText), not a copy of its rule.
+  const ran = [];
+  t.mock.method(PluginManager, "emitCommand", (event) => { ran.push(event.base); return true; });
+  t.mock.method(PluginManager, "emitSocialPacket", () => true);
+  const player = { getHitpoints: () => 10, getUsername: () => "Bot One", getHostAddress: () => "", sendMessage() {} };
+  let commands = 0;
+  for (let code = 0; code < 0x10000; code++) {
+    const line = `${String.fromCharCode(code)}::item 995 1`;
+    ran.length = 0;
+    core.ChatPacketListener.handleText(player, line);
+    if (!ran.length) continue;
+    commands += 1;
+    assert.ok(Tools.commandLike(line), `a line starting with character ${code} runs as a command`);
+    assert.ok(typesCommand(line), `say counts a line starting with character ${code} as a command`);
+  }
+  assert.ok(commands > 30, `${commands} leading characters run a command`);
+});
+
 test("text a model sends can never become a '::' command, however it is wrapped", async () => {
-  // The server's rule (ChatPacketListener.handleText): strip < and >, trim, then "::" runs a command with the account's rights.
-  const chat = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "src", "main", "typescript", "elvarg", "net", "packet", "impl", "ChatPacketListener.ts"), "utf8");
-  assert.match(chat, /raw\.replace\(\/\[<>\]\/g, ""\)\.trim\(\)/, "the server's command rule changed: update LlmTools' commandLike to match it");
   const sdk = fakeSdk();
   const view = Tools.toolView(sdk);
   const tools = new Set(["write_say", "write_privateMessage", "write_clanChat", "write_textDialog", "actions_clickDialogByText"]);
   const attempts = [
     ["write_say", ["::item 995 1000"]], ["write_say", [":item"]], ["write_say", ["<::item 995 1000"]], ["write_say", [" <>::item"]],
-    ["write_say", ["<<>>::master"]], ["write_say", [">\t::tele 3093 3493"]], ["write_privateMessage", ["Mallory", "<::item 995 1"]],
+    ["write_say", ["<<>>::master"]], ["write_say", ["\u0001::item"]], ["write_privateMessage", ["Mallory", "<\u007f>::item"]], ["write_say", [">\t::tele 3093 3493"]], ["write_privateMessage", ["Mallory", "<::item 995 1"]],
     ["write_clanChat", [{ text: "<::item 995 1" }]], ["write_textDialog", [["ok", { deep: ["<::item"] }]]], ["actions_clickDialogByText", ["<::bank"]],
   ];
   for (const [name, args] of attempts) {

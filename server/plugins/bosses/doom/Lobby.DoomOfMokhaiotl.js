@@ -16,6 +16,7 @@
 
 const Shared = require("./Shared.DoomOfMokhaiotl");
 const Run = require("./Run.DoomOfMokhaiotl");
+const { died } = require("../../world/Landing");
 
 const { OBJECT, TILES } = Shared;
 const JUMP_ANIM = 12196;
@@ -25,12 +26,12 @@ function passThroughEntrance({ player, option }) {
   const request = { player, key: "the_final_dawn", complete: false };
   Shared.api().emitCustomEvent("quest:is-complete", request);
   if (request.complete !== true) return false;
-  Shared.fadeMove(player, () => player.moveTo(Shared.loc(TILES.LOBBY)));
+  Shared.fadeMove(player, () => died(player) || player.moveTo(Shared.loc(TILES.LOBBY)));
   return true;
 }
 
 function leaveLobby({ player }) {
-  Shared.fadeMove(player, () => player.moveTo(Shared.loc(TILES.RUINS)));
+  Shared.fadeMove(player, () => died(player) || player.moveTo(Shared.loc(TILES.RUINS)));
   return true;
 }
 
@@ -44,7 +45,7 @@ function jumpGap({ player }) {
   // Capture: the jump (12196) and "You jump the gap..." as the screen fades.
   player.performAnimation(new (Shared.core().Animation)(JUMP_ANIM));
   Shared.statement(player, "You jump the gap...");
-  Shared.fadeMove(player, () => Run.start(player));
+  Shared.fadeMove(player, () => died(player) || Run.start(player));
   return true;
 }
 

@@ -7,7 +7,7 @@
  *   after 66.6% and 33.3% in the Judge of Yama (Judge.Yama); phase 3 is PhaseThree.Yama.
  * - His stance follows the challenger's last style on him (Wiki): after melee he chases and his
  *   magic defence is -30; after magic or ranged he stands his ground with +60. Phase 3 has its own
- *   bonuses and keeps him in the centre.
+ *   bonuses and keeps him in the centre, until a Blue Moon spear's special attack frees him.
  * - A contract signed at the throne (Contracts.Yama) changes the numbers the fight runs on:
  *   `fight.rules`, the plain fight's from data with the contract's laid over them.
  * - The kill (captured): 12161 with spot 3284 and the flames give way; five ticks later the
@@ -59,6 +59,8 @@ class Fight {
     /** The tick of the hazard before the next special: one per special, none before a phase's first. */
     this.hazardAt = Infinity;
     this.pendingTransition = false;
+    /** Whether a Blue Moon spear's special attack freed him from the centre (phase 3). */
+    this.released = false;
     this.immunity = { fire: 0, shadow: 0 };
     this.glyphs = [];
     this.flares = [];
@@ -74,6 +76,8 @@ class Fight {
     this.hudShown = false;
     this.over = false;
     this.stopped = false;
+    /** Counts the kill, from Yama's fall until it is counted. */
+    this.countKill = null;
   }
 
   /** Runs `action` `ticks` ticks into the fight. */
@@ -152,6 +156,16 @@ class Fight {
     }
     this.nextAttackTick = this.tick + firstAttack;
     this.yama.getCombat().attack(this.player);
+  }
+
+  /**
+   * The Blue Moon spear's special attack takes the hold of phase 3 off him, and he chases the challenger (Wiki:
+   * Yama/Strategies). For the rest of the phase, as he does under a contract that has him pursue (ours: no recording).
+   */
+  release() {
+    if (this.stopped || this.over || this.phase !== 3) return;
+    this.released = true;
+    this.yama.getMovementQueue().setBlockMovement(false);
   }
 
   /** After the Judge: the next phase, from in front of the throne. */
@@ -313,11 +327,15 @@ class Fight {
     Hits.holdRun(this.player, false, Common.data.specials.meteor.noRun.varp);
     this.placeFlames(Common.data.fight.flames.open);
     const ticks = Common.core.World.getProcessCycle() - this.startTick;
-    this.at(kill.throneTicks, () => {
-      sender.sendVarbit(varbits.throneState, 0);
+    this.countKill = () => {
+      this.countKill = null;
       Contracts.fulfil(this);
       this.count(ticks);
       CombatAchievements.award(this, ticks);
+    };
+    this.at(kill.throneTicks, () => {
+      sender.sendVarbit(varbits.throneState, 0);
+      this.countKill?.();
       const throne = this.session.throne;
       throne?.performAnimation(new Common.core.Animation(kill.throneAnim));
       throne?.performGraphic(Hits.graphic(kill.throneSpot));
@@ -394,9 +412,13 @@ class Fight {
     this.session.fight = null;
   }
 
-  /** The fight ends without a kill (death, escape, the domain closing). */
+  /**
+   * The fight ends (death, escape, the domain closing). A Yama who has already fallen is a kill, also for a player who
+   * dies with him: it counts here if it has not yet (docs/npc-drops.md, "A kill as its player dies").
+   */
   stop() {
     if (this.stopped) return;
+    if (this.player.isRegistered?.()) this.countKill?.();
     this.stopped = true;
     this.events = [];
     // The hold of a landing or a fall goes with the events that would lift it.
@@ -415,7 +437,7 @@ class Fight {
   }
 }
 
-/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the Wiki's 200-tick tradeable lifetime). */
+/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the 200-tick monster-drop lifetime). */
 function lootOptions(player, itemId, area) {
   const request = { player, itemId, area, options: {} };
   Common.api.emitCustomEvent("npc-drops:ground-options", request);
@@ -468,7 +490,7 @@ function combatClass() {
     attackDistance(npc) {
       const fight = npc?.__yamaFight;
       if (!fight) return STANDING_REACH;
-      return fight.rules.pursues || (fight.phase < 3 && fight.stance === "melee") ? 1 : STANDING_REACH;
+      return fight.rules.pursues || fight.released || (fight.phase < 3 && fight.stance === "melee") ? 1 : STANDING_REACH;
     }
 
     type() {
@@ -495,6 +517,14 @@ function onYamaHit({ npc, hit }) {
   if (hit.isAccurate?.() === false) return;
   const stance = hit.getCombatType?.() === Common.core.CombatType.MELEE ? "melee" : "magic";
   if (stance !== fight.stance) fight.setStance(stance);
+}
+
+/** Wiki (Blue Moon spear): Yama counts as "indefinitely bound in his final phase" for the spear's special attack, also once freed. */
+function boundForGood(request) {
+  const fight = request.target?.__yamaFight;
+  if (fight?.phase !== 3) return;
+  request.bound = true;
+  request.release = () => fight.release();
 }
 
 /** Holds the kill's loot for the moment it lands in front of the throne. */
@@ -543,6 +573,7 @@ function attachFight(api) {
   api.onNpcBeforeDeath(onYamaDeathStart);
   api.onNpcHitModify(onYamaHit);
   api.onCustomEvent("npc-drops:generated", holdLoot);
+  api.onCustomEvent("combat:bound-for-good", boundForGood);
   api.onPlayerLogin(sendSuccessCount);
   api.onObjectInteraction("Flames", { Pass: pass, "Quick Pass": quickPass });
 }

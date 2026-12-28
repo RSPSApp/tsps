@@ -330,6 +330,11 @@ function onTrackPlayed(event) {
   }
 }
 
+/** `music:now-playing` { player, name }: the name of the track the player hears, as the Music tab shows it. */
+function answerNowPlaying(request) {
+  request.name = trackNames?.[nowPlayingTracks.get(request.player)] ?? null;
+}
+
 /** music_list_setup indexes db_find(music:hidden, false), not the sorted display names. */
 function selectMusicTrack(event) {
   const op = event.opId ?? event.action;
@@ -743,6 +748,7 @@ module.exports = {
     api.onInterfaceActionButton(PLAYLIST_DROPDOWN_UID, choosePlaylist);
     api.onCustomEvent("settings:setting-clicked", wipePlaylistSetting);
     api.onCustomEvent("audio:play-song", onTrackPlayed);
+    api.onCustomEvent("music:now-playing", answerNowPlaying);
     api.onCustomEvent("music:unlock-track", unlockTrack);
     require("./HolidayUnlocks.Music").attachHolidayUnlocks(api);
     api.onCustomEvent("quest:completed", onQuestCompleted);

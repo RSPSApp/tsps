@@ -11,6 +11,7 @@
 const DECISION_MS = 15000;
 const SEEK_RANGE = 16;
 const DEEP_LEVEL = 48;
+const TAKEN_TICKS = 8;
 const between = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 const distance = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 const lower = (name) => String(name ?? "").toLowerCase();
@@ -40,6 +41,16 @@ function botFightDue(sdk, state, fightsPerHour, nowMs) {
   return state.botFightDue;
 }
 
+/**
+ * Whether the game has just told it that this player is in a single-way fight with someone else. A client cannot see that a player
+ * is still held by whoever hit it last, so the refusal is how anyone finds out; it is worth another try after a few seconds.
+ */
+function taken(sdk, handle) {
+  const now = sdk.client.read.tick();
+  const line = `someone else is already fighting ${lower(sdk.client.read.name(handle))}.`;
+  return sdk.client.read.getChat({ types: ["game"], limit: 20 }).some((entry) => now - entry.tick < TAKEN_TICKS && lower(entry.text).endsWith(line));
+}
+
 /** The best target on screen, or null. */
 function pick(sdk, state, { profile, roster = [], fightsPerHour = null, nowMs }) {
   const me = sdk.client.read.self();
@@ -56,7 +67,7 @@ function pick(sdk, state, { profile, roster = [], fightsPerHour = null, nowMs })
     if (gap > SEEK_RANGE) continue;
     const attackingMe = sdk.client.read.target(handle) === me || sdk.client.read.attacker(me) === handle;
     if (!attackingMe && bots.has(lower(sdk.client.read.name(handle))) && !botsAllowed) continue;
-    if (!sdk.client.queries.canAttack(me, handle) || (!attackingMe && occupied(sdk, me, handle))) continue;
+    if (!sdk.client.queries.canAttack(me, handle) || (!attackingMe && occupied(sdk, me, handle)) || taken(sdk, handle)) continue;
     let score = 220 - gap * 5;
     if (sdk.client.queries.inWilderness(handle) && sdk.client.queries.wildernessLevel(handle) >= DEEP_LEVEL) score += 1000;
     if (gap <= (profile.chaseDistanceTiles ?? 8)) score += 18;
@@ -66,4 +77,4 @@ function pick(sdk, state, { profile, roster = [], fightsPerHour = null, nowMs })
   return best?.handle ?? null;
 }
 
-module.exports = { pick, alive, occupied };
+module.exports = { pick, alive, occupied, taken };

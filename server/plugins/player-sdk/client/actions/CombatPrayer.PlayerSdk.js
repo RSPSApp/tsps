@@ -67,7 +67,7 @@ class ActionsActionsCombatPrayer {
     }
   }
 
-  /** Cast a spell on an inventory item (alchemy, enchanting). */
+  /** Cast a spell on an inventory item (alchemy, enchanting): a string is its whole name, a RegExp as written. */
   async enchantItem(target, spell, { timeoutTicks = 5 } = {}) {
     const item = this._inv(target);
     if (!item) return fail("no_item", `No ${target} in the inventory`);

@@ -5,7 +5,8 @@
  *   White Wolf Mountain on track 4 (each needs its ticket, taken as the player boards), the
  *   Grand Exchange on track 3 (free). Any other cart: "You should take the cart at the front of
  *   the queue."; the wrong ticket: "You don't have an appropriate ticket for these carts."; the
- *   fourth row's tunnel is closed. The cart rolls out along its track, the screen fades, and the
+ *   fourth row's tunnel is closed, unless a quest answers `minecarts:closed-tunnel` with the
+ *   `entry` the ride leads to (Forgettable Tale...). The cart rolls out along its track, the screen fades, and the
  *   player is at the destination.
  * - Ice Mountain and White Wolf Mountain: Ride needs the ticket to Keldagrim ("You must purchase
  *   a ticket..."), taken as the screen fades.
@@ -15,11 +16,13 @@
  *   steps off beside it.
  * Riding, the player is held still, sits in a cart (the riding stance) and the client shows no
  * weapon, shield or boots (the worn items are untouched). One ride at a time. Logging out mid-ride finishes it (the save is at the
- * destination); a death ends it where the player is, with nothing more taken.
+ * destination), and so does a server stop; a death ends it where the player is, with nothing more taken. A save made
+ * on the rails (an autosave's, or a server stop's as the rider dies) has the player beside them: some of their tiles have no way off.
  * Any ride needs The Giant Dwarf started (the Wiki).
  * The station's carts are not in the map: they are placed here.
  */
 const Common = require("./Common.KeldagrimMinecarts");
+const { maySetOff, tileOf } = require("../LastClick");
 
 const CART_SHAPE = 10;
 /** ForceMovement directions 0-3 are compass indices (PlayerSession): a raw angle 0 is index 2. */
@@ -35,11 +38,13 @@ const TRAPDOOR_WAIT_TICKS = 10;
 const TRAPDOOR_REACH = 2;
 
 /** Players mid-ride -> their ride. */
-const rides = new WeakMap();
-/** Players asked by the trapdoor's conductor; they ride once the talk closes. */
-const trapdoorAsked = new WeakSet();
+const rides = new Map();
+/** Players asked by the trapdoor's conductor -> the tile they were asked on; they ride once the talk closes. */
+const trapdoorAsked = new WeakMap();
 /** A rider's tile after the last glide, taken up as the next one starts (or the ride lands). */
 const glidingTo = new WeakMap();
+/** Players on the station's rails, riding or fallen there -> the tile beside them: where they boarded, or step off. */
+const onRails = new WeakMap();
 let placedCarts = [];
 
 function riding(player) {
@@ -111,6 +116,10 @@ function glide(player, [, onto, [fromX, fromY, startCycle, toX, toY, endCycle, a
   glidingTo.set(player, onto);
 }
 
+function dying(player) {
+  return player.isDyingReturn?.() === true || player.getHitpoints?.() <= 0;
+}
+
 /** The last glide over: on its tile. */
 function settle(player) {
   const onto = glidingTo.get(player);
@@ -122,14 +131,19 @@ function settle(player) {
 
 /** Off the glide, wherever the ride puts the player instead. */
 function place(player, at) {
-  glidingTo.delete(player);
-  player.setForceMovement(null);
+  unglide(player);
   player.moveTo(tile(at));
+}
+
+function unglide(player) {
+  glidingTo.delete(player);
+  onRails.delete(player);
+  player.setForceMovement(null);
 }
 
 /**
  * Plays `steps` (tick -> actions) on the player's ticks from now, the player held still. `land`
- * puts a rider who logs out where the ride ends; `cleanup` runs however it ends.
+ * puts a rider who logs out, or whom a server stop saves, where the ride ends; `cleanup` runs however it ends.
  */
 function run(player, steps, { last, land, cleanup }) {
   const { Task, TaskManager } = Common.core;
@@ -150,7 +164,9 @@ function run(player, steps, { last, land, cleanup }) {
   };
   ride.fastForward = () => {
     if (ride.done) return;
+    if (dying(player)) return ride.abort();
     land();
+    Common.closeFade(player);
     finish();
   };
   ride.abort = () => {
@@ -169,7 +185,7 @@ function run(player, steps, { last, land, cleanup }) {
         ride.fastForward();
         return this.stop();
       }
-      if (player.isDyingReturn?.() === true || player.getHitpoints?.() <= 0) {
+      if (dying(player)) {
         ride.abort();
         return this.stop();
       }
@@ -200,6 +216,7 @@ function arrive(player, ticket = null) {
     Common.fade(player, true);
   });
   addStep(steps, arrival.landTick, () => {
+    onRails.set(player, tile(arrival.off));
     player.moveTo(tile(arrival.land));
   });
   addStep(steps, arrival.blankTick, () => hideWorn(player, true));
@@ -221,10 +238,15 @@ function arrive(player, ticket = null) {
 }
 
 /** Out of the station on `track`, its ticket taken as the player boards. */
-function depart(player, track) {
+function depart(player, track, entry = null) {
   if (riding(player)) return false;
   if (!takeTicket(player, track.ticket)) return false;
   const front = cartAt(track.front);
+  const land = () => {
+    if (!entry) return place(player, track.to);
+    unglide(player);
+    entry.land();
+  };
   const steps = new Map();
   let cartGone = false;
   const cartBack = () => {
@@ -233,6 +255,7 @@ function depart(player, track) {
     player.getPacketSender().sendObject?.(front);
   };
   addStep(steps, 0, () => {
+    onRails.set(player, player.getLocation().clone());
     player.moveTo(tile(track.front));
     hideWorn(player, true);
     player.getPacketSender().sendObjectRemoval?.(front);
@@ -242,15 +265,20 @@ function depart(player, track) {
   addStep(steps, track.fadeTick, () => Common.fade(player, true));
   addStep(steps, track.cartBackTick, cartBack);
   addStep(steps, track.landTick, () => {
-    place(player, track.to);
+    land();
     hideWorn(player, false);
   });
   addStep(steps, track.fadeInTick, () => Common.fade(player, false));
   addStep(steps, track.closeTick, () => Common.closeFade(player));
-  run(player, steps, {
+  const ride = run(player, steps, {
     last: track.closeTick,
-    land: () => place(player, track.to),
-    cleanup: cartBack,
+    // Logged out after landing, the player is where the ride left them already.
+    land: () => { if (!entry || ride.tick < track.landTick) land(); },
+    cleanup: () => {
+      cartBack();
+      // Not for one who left or died on the way; a rider landed by a server stop hears it in case the stop is called off.
+      if (entry && !dying(player) && player.isLoggingOut?.() !== true && player.isRegistered?.() !== false) entry.arrived();
+    },
   });
   return true;
 }
@@ -266,7 +294,9 @@ function rideHubCart(player, location) {
   const { messages, tracks } = Common.data;
   const track = tracks.find((entry) => entry.y === location.y);
   if (!track) return false;
-  if (track.closed) {
+  const asked = { player, entry: null };
+  if (track.closed) Common.api.emitCustomEvent("minecarts:closed-tunnel", asked);
+  if (track.closed && !asked.entry) {
     player.sendMessage(messages.closed);
     return true;
   }
@@ -279,7 +309,7 @@ function rideHubCart(player, location) {
     return true;
   }
   if (!startedGiantDwarf(player)) return true;
-  depart(player, track);
+  depart(player, track, asked.entry);
   return true;
 }
 
@@ -319,7 +349,7 @@ function inspectTrapdoor({ player, objectId }) {
     return true;
   }
   const start = { player, npcId: Common.ids.npcs.trapdoor, variant: TRAPDOOR_VARIANT, exact: true, handled: false };
-  trapdoorAsked.add(player);
+  trapdoorAsked.set(player, tileOf(player));
   Common.api.emitCustomEvent("npc-dialogue:start", start);
   if (!start.handled) trapdoorAsked.delete(player);
   return true;
@@ -334,10 +364,11 @@ function travelTrapdoor({ player, objectId }) {
 
 /** The trapdoor's conductor's question answered: "Yes please." rides as the talk closes. */
 function onChoice({ player, npcId, option }) {
-  if (npcId !== Common.ids.npcs.trapdoor || !trapdoorAsked.has(player)) return;
+  const from = trapdoorAsked.get(player);
+  if (npcId !== Common.ids.npcs.trapdoor || !from) return;
   trapdoorAsked.delete(player);
   if (option !== TRAPDOOR_YES || !startedGiantDwarf(player)) return;
-  waitForTalk(player, TRAPDOOR_WAIT_TICKS);
+  waitForTalk(player, from, TRAPDOOR_WAIT_TICKS);
 }
 
 function byTrapdoor(player) {
@@ -347,12 +378,12 @@ function byTrapdoor(player) {
 }
 
 /** The player's own line still showing: the ride waits for it, by the trapdoor, a few ticks at most. */
-function waitForTalk(player, left) {
+function waitForTalk(player, from, left) {
   Common.later(1, () => {
     if (player.isRegistered?.() === false || riding(player) || !byTrapdoor(player)) return;
     const talking = player.getDialogueManager?.()?.getCurrent?.() != null;
-    if (!talking) arrive(player);
-    else if (left > 0) waitForTalk(player, left - 1);
+    if (talking && left > 0) waitForTalk(player, from, left - 1);
+    else if (!talking && maySetOff(player, { from })) arrive(player);
   });
 }
 
@@ -368,8 +399,26 @@ function logout({ player }) {
   rides.get(player)?.fastForward();
 }
 
+/** A server stop saves the riders without a logout: they finish the ride first, free to play on if it is called off. */
+function finishEveryRide() {
+  for (const ride of [...rides.values()]) ride.fastForward();
+}
+
+/** "persistence:snapshot": only the save, so the ride goes on, and a death where the rider fell if the stop is called off. */
+function savedBesideRails({ player, save }) {
+  if (onRails.has(player)) save.setPosition(onRails.get(player).clone());
+}
+
+function deathOver({ player }) {
+  onRails.delete(player);
+}
+
 function attach(api) {
   api.onServerStartup(placeCarts);
+  api.onServerShutdown(finishEveryRide);
+  api.onCustomEvent("persistence:snapshot", savedBesideRails);
+  api.onCustomEvent("player:respawned", deathOver);
+  api.onCustomEvent("player:death-failed", deathOver);
   api.onObjectInteraction("Train cart", { Ride: rideCart });
   api.onObjectInteraction("Trapdoor", { Inspect: inspectTrapdoor, Travel: travelTrapdoor });
   api.onCustomEvent("npc-dialogue:choice", onChoice);

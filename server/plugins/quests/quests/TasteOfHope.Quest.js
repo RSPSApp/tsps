@@ -33,22 +33,26 @@
  *   (items lost on death) is an area trigger that a "No" answer cancels by
  *   teleporting the player back out; the abomination and Ranis fights are
  *   owner-only NPCs at the canonical tiles rather than instanced copies.
- * - The Ver Sinhaza roof route is wired as click-to-teleport between the vent,
- *   roof and jump-off obstacle tiles; the steam vents do not damage.
- * - Ranis cannot change appearance mid-fight: he keeps his combat form, turns
- *   invulnerable while his vyrewatch are alive, and the enrage phase is only
- *   gated by the final pair dying (the cache's faster enrage form has no
- *   server-side transform hook).
+ * - The Ver Sinhaza roof route is wired as click-to-teleport, each obstacle to its
+ *   own landing (ROOF_LANDINGS). Its three steam vents puff together every 14
+ *   ticks (rsprox-395 map_anims and sound); which tick of the cycle is ours. The
+ *   steam does not damage or refuse a climb: no recording shows one (the Wiki's
+ *   15-20 damage and knock-back are not wired).
+ * - Ranis changes form mid-fight through Ranis.TasteOfHope.js (combat, takeoff,
+ *   flying, landing, enrage): he casts Blood Barrage on the ground, throws blood
+ *   bombs in the air, and his last phase is the fast, weak enrage. The rates are ours
+ *   (the Wiki gives max hits and shapes, no recording of the fight exists).
  * - Veliaf Hurtz's canonical Rod of Ivandis hand-over is used in its own
  *   stage 120-134 window: Darkness of Hallowvale and In Aid of the Myreque
  *   yield the shared NPC to this quest's page-qualified transcript variant.
- * - Only the quest's four summoned vyrewatch and Ranis are gated behind the
- *   Ivandis flail / Rod of Ivandis; the city vyrewatch are not (no vampyre
- *   immunity exists in the combat core).
+ * - Ranis is gated behind the Ivandis flail here, and the quest's four summoned
+ *   vyrewatch behind the flail or the Rod of Ivandis, whatever the hit (spells
+ *   included); the city vyrewatch are the combat plugin's vampyrebane tier 3.
  * - Lvl-2 Enchant uses the standard spell cast with a quest-provided sickle
  *   recipe; an enchant emerald tablet is the canonical alternative.
- * - The epilogue cutscene, Stepping-stone safespot and Ranis' blood bombs/
- *   Blood Barrage are flavour only (narration and a hp-heal at the spy window).
+ * - The epilogue's corpse cutscene is not staged: its lines play as narration
+ *   in the hideout (no recording; the actors' tiles are unsourced). The watch
+ *   at the spy window still refills health, prayer and run (Wiki).
  */
 module.exports = function registerTasteOfHopeQuest(api) {
   const {
@@ -56,15 +60,23 @@ module.exports = function registerTasteOfHopeQuest(api) {
     Boundary,
     CountdownTask,
     Equipment,
+    Graphic,
     Item,
     ItemIdentifiers,
     Location,
     NpcIdentifiers,
     Skill,
     TaskManager,
+    ActionDialogue,
+    DialogueChainBuilder,
+    ItemStatementDialogue,
+    PlayerDialogue,
+    StatementDialogue,
+    World,
   } = api.core;
   const { registerQuest, startTranscript, refreshQuestList } = require("../QuestRuntime");
 
+  const SINS_PAGE = "Sins of the Father";
   const PAGE = "A Taste of Hope";
 
   const VARP_TASTE_OF_HOPE = 1736; // myreque_4_main_var
@@ -120,7 +132,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
     [STAGE_TRAP, 95],
     [STAGE_ABOMINATION, 100],
     [STAGE_ABANDONED, 110],
-    [STAGE_NEW_BASE, 115],
+    [STAGE_NEW_BASE, 120], // QH talk to Vertida (110 and 115 are still Safalaan)
     [STAGE_NOTES_RECEIVED, 120],
     [STAGE_NOTES_READ, 125],
     [STAGE_FLAIL, 130],
@@ -138,6 +150,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
     if (hasBit(player, BIT_NOTES_GIVEN)) return 90;
     if (hasBit(player, BIT_NOTES_TAKEN) || hasBit(player, BIT_DOOR_OPEN)) return 85;
     if (hasBit(player, BIT_POTION_CHECKED)) return 82;
+    if (hasBit(player, BIT_INSCRIPTION_READ)) return 81;
     if (hasBit(player, BIT_HOUSE_MET)) return 80;
     return 75;
   }
@@ -188,6 +201,11 @@ module.exports = function registerTasteOfHopeQuest(api) {
     15879,
     15885,
   ]);
+  // Sins of the Father's graveyard Vertida and Kael, who take the two replacement requests too. They stay out of the
+  // sets above, which also pick this page's talks.
+  const GRAVEYARD_VERTIDA_ID = 9547;
+  const GRAVEYARD_KAEL_ID = 9543;
+  const sellsFlails = (npcId) => VERTIDA_IDS.has(npcId) || npcId === GRAVEYARD_VERTIDA_ID;
   const RANIS_FIGHT_IDS = new Set([8244, 8245, 8246, 8247, 8248]);
   const VYREWATCH_FIGHT_IDS = new Set([8256, 8257, 8258, 8259]);
   const ABOMINATION_IDS = new Set([8260, 8261, 8262]);
@@ -221,11 +239,14 @@ module.exports = function registerTasteOfHopeQuest(api) {
   const OLD_NOTES_ITEM_ID = ItemIdentifiers.OLD_NOTES_29; // 22410
   const OLD_DIARY_ITEM_ID = ItemIdentifiers.OLD_DIARY; // 22411
   const FLAYGIANS_NOTES_ITEM_ID = ItemIdentifiers.FLAYGIANS_NOTES; // 22413
-  const CHAIN_ITEM_ID = ItemIdentifiers.CHAIN; // 22414
+  const CHAIN_ITEM_ID = ItemIdentifiers.CHAIN_2; // 32886
+  const FLAIL_CHAIN_IDS = [CHAIN_ITEM_ID, ItemIdentifiers.CHAIN]; // Saved quest chains (22414) still work.
   const TOME_OF_EXPERIENCE_ITEM_ID = ItemIdentifiers.TOME_OF_EXPERIENCE; // 22415
   const EMERALD_SICKLE_B_ITEM_ID = ItemIdentifiers.EMERALD_SICKLE_B_; // 22433
   const ENCHANTED_EMERALD_SICKLE_B_ITEM_ID = ItemIdentifiers.ENCHANTED_EMERALD_SICKLE_B_; // 22435
   const IVANDIS_FLAIL_ITEM_ID = ItemIdentifiers.IVANDIS_FLAIL; // 22398
+  const FLAIL_PARTS_MISSING = "You do not have the required items to create the Ivandis Flail. You need the Rod of " +
+    "Ivandis along with some chain and an enchanted emerald sickle.";
   const DRAKANS_MEDALLION_ITEM_ID = ItemIdentifiers.DRAKANS_MEDALLION; // 22400
 
   // ---------------------------------------------------------------------------
@@ -239,6 +260,23 @@ module.exports = function registerTasteOfHopeQuest(api) {
   const ROOF_JUMP_ID = 32553; // Roof, Jump-off
   const ROOF_UP_ID = 32554; // Roof, Climb-up
   const ROOF_DOWN_ID = 32555; // Roof, Climb-down
+  const ROOF_LOC_IDS = new Set([VENT_ID, ROOF_JUMP_ID, ROOF_UP_ID, ROOF_DOWN_ID]);
+  // Where each obstacle of the theatre roof leads, by its own tile: a vent or ledge onto that tile a floor up or down, the
+  // ridge (3661-3664 at 3237, floor 3) past the edge climbed. The tiles are the cache map's walkable ones and lie in Quest
+  // Helper's zones for the route; the player's own tile a floor away can be a blocked one. UNVERIFIED (no recording).
+  const ROOF_LANDINGS = Object.freeze({
+    "3642,3207,1": { x: 3643, y: 3207, z: 0 }, // off the rubble's wall
+    "3644,3214,1": { x: 3644, y: 3214, z: 2 }, // first vent, up
+    "3644,3213,2": { x: 3644, y: 3213, z: 1 }, // and back off
+    "3644,3225,2": { x: 3644, y: 3225, z: 1 }, // off the roof, northwards
+    "3644,3224,1": { x: 3644, y: 3224, z: 2 }, // and back up
+    "3641,3235,1": { x: 3641, y: 3235, z: 2 }, // second vent, up
+    "3640,3235,2": { x: 3640, y: 3235, z: 1 }, // and back off
+    "3660,3237,2": { x: 3661, y: 3237, z: 3 }, // onto the ridge from the west
+    "3665,3237,3": { x: 3666, y: 3237, z: 2 }, // and off it to the east, by the window
+    "3665,3237,2": { x: 3664, y: 3237, z: 3 }, // the way back, onto the ridge
+    "3660,3237,3": { x: 3659, y: 3237, z: 2 }, // and off it to the west
+  });
   const FOUNTAIN_OP_ID = 32557; // Broken Fountain, Inspect
   const FOUNTAIN_MULTI_ID = 32651; // null -> 32557/32558 by the stage varbit
   const SERAFINA_BED_ID = 32559; // Bed, Search
@@ -261,8 +299,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
   // Tiles
   // ---------------------------------------------------------------------------
 
-  const WALL_TOP_TILE = { x: 3642, y: 3207, z: 1 };
-  const HOUSE_STAIRS_LANDING = { x: 3593, y: 9670, z: 0 };
+  const WALL_TOP_TILE = { x: 3641, y: 3207, z: 1 }; // the ledge that leads to the vents: the roof loc fills 3642, and east of it is a closed room
+  const HOUSE_STAIRS_LANDING = { x: 3593, y: 9674, z: 0 }; // RSProx 395 tick 21742 (9670 is walled in behind the stairs)
   const SERAFINA_HOUSE_TILE = { x: 3594, y: 9674, z: 0 };
   const NEW_BASE_TILE = { x: 3600, y: 9615, z: 0 };
   const VERTIDA_NEW_BASE_TILE = { x: 3599, y: 9611, z: 0 };
@@ -295,6 +333,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
   const BIT_FLAIL_CREATED = 1 << 15;
   const BIT_SICKLE_TAKEN = 1 << 16;
   const BIT_CHAIN_TAKEN = 1 << 17;
+  const BIT_INSCRIPTION_READ = 1 << 18;
 
   const TOME_ATTRIBUTE = "quest.taste_of_hope.tome";
   // Boss fights survive a server restart (the world is not instanced): the hp
@@ -306,12 +345,30 @@ module.exports = function registerTasteOfHopeQuest(api) {
   const START_HOOK = "quest:taste-of-hope:start";
 
   let quest;
+  let ranisFight;
   const spawnedByPlayer = new Map();
   const fightByPlayer = new Map();
   const RANIS_FIGHT_RADIUS = 16; // ours
+  // The roof vents puff together every 14 ticks (rsprox-395-rev231: west, east and north spots plus sound 3142,
+  // 6 loops, range 8).
+  const STEAM_CYCLE_TICKS = 14;
+  const STEAM_SOUND = 3142;
+  const STEAM_SOUND_LOOPS = 6;
+  const STEAM_SOUND_RANGE = 8;
+  const STEAM_VENTS = Object.freeze([
+    { spot: new Graphic(1531), tile: new Location(3644, 3213, 1) }, // myq4_steam_west_spot
+    { spot: new Graphic(1532), tile: new Location(3644, 3225, 1) }, // myq4_steam_east_spot
+    { spot: new Graphic(1529), tile: new Location(3640, 3235, 1) }, // myq4_steam_spot
+  ]);
   const warningPending = new WeakSet();
-  const flailPurchasePending = new WeakSet();
+  const FLAIL_PROMPT = "Buy an Ivandis Flail for 20,000 coins?";
+  /** Said Yes with the coins and room: the player's "I'll take it." is followed by Vertida's item box, which hands the flail over (rsprox 1637 tick 2452). */
+  const flailBought = new WeakSet();
+  const FLAIL_BOX_STEP = "taste-of-hope:flail-bought";
+  const FLAIL_BOX_TEXT = "Vertida gives you an Ivandis Flail.";
   const lastImmuneMessage = new WeakMap();
+  /** A hit rolled at a vampyre it can't harm -> what tells its player so once it lands. */
+  const unharmed = new WeakMap();
 
   // ---------------------------------------------------------------------------
   // Small helpers
@@ -911,15 +968,38 @@ module.exports = function registerTasteOfHopeQuest(api) {
     return player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() !== IVANDIS_FLAIL_ITEM_ID;
   }
 
-  /** The canonical purchase prompt's "Yes." is the only step that hands over a flail. */
+  /**
+   * The canonical purchase prompt's "Yes." checks the coins and the room; the flail and the coins move
+   * together with Vertida's item box, as live does (rsprox 1637 tick 2452: the inventory update arrives
+   * with the box, not at Yes on tick 2450).
+   */
   function buyAnotherFlail(player) {
+    flailBought.delete(player);
     if (!held(player, COINS_ITEM_ID, 20000)) {
       player.sendMessage("You need 20,000 coins to buy another flail.");
       return;
     }
-    if (!give(player, IVANDIS_FLAIL_ITEM_ID, 1)) return;
+    if (freeSlots(player) < 1) {
+      player.sendMessage("You don't have enough inventory space.");
+      return;
+    }
+    flailBought.add(player);
+  }
+
+  /**
+   * Vertida's item box: hands the flail over for 20,000 coins. Ours: if the coins or the room are gone since Yes,
+   * the talk closes with no box and no trade (no recording shows that case; it only stops a free flail).
+   */
+  function handOverFlail(event) {
+    const { player } = event;
+    if (!held(player, COINS_ITEM_ID, 20000) || freeSlots(player) < 1) {
+      event.end = true;
+      return;
+    }
     player.getInventory().deleteNumber(COINS_ITEM_ID, 20000);
-    narrate(player, ["You buy an Ivandis flail from Vertida."]);
+    player.getInventory().adds(IVANDIS_FLAIL_ITEM_ID, 1);
+    event.text = FLAIL_BOX_TEXT;
+    event.box = { items: [IVANDIS_FLAIL_ITEM_ID] };
   }
 
   /** Answers Sins of the Father's question about the post-quest flail reclaim. */
@@ -928,13 +1008,35 @@ module.exports = function registerTasteOfHopeQuest(api) {
     request.needed = flailReclaimNeeded(request.player);
   }
 
+  /**
+   * Sins of the Father's talks list the flail and medallion requests with nothing under them, so this page's own
+   * answer to the same request plays instead: live sells the flail by these lines during Sins (rsprox 227/102).
+   */
+  function answerFromHere(event, variant, asked, answer) {
+    const { player, npcId } = event;
+    event.end = true;
+    startTranscript(api, player, npcId, PAGE, variant, (steps) => [
+      { player: String(event.option) },
+      ...answer(steps.find((step) => step.type === "choice").options.find((entry) => entry.text === asked).steps),
+    ]);
+  }
+
+  /** Ours (not captured): Yes without the coins gets the page's reply for that, not "Here you go". */
+  const FLAIL_UNPAID_STEPS = [
+    { player: "I don't have that much on me." },
+    { type: "line", speaker: "Vertida Sefalatis", text: "I'll be here when you do.", speaker_ids: [8220, 8221, 8222, 8223] },
+    { type: "end" },
+  ];
+
   function handleChoice(event) {
     const { player, npcId, option } = event;
     if (!player) return;
     const text = String(option ?? "");
-    if (flailPurchasePending.has(player)) {
-      flailPurchasePending.delete(player);
-      if (text === "Yes." && VERTIDA_IDS.has(npcId)) buyAnotherFlail(player);
+    if (event.prompt === FLAIL_PROMPT) {
+      // Told by the question itself, so a talk closed here leaves nothing behind.
+      if (text !== "Yes." || !sellsFlails(npcId)) return;
+      buyAnotherFlail(player);
+      if (!held(player, COINS_ITEM_ID, 20000)) event.steps = FLAIL_UNPAID_STEPS;
       return;
     }
     if (warningPending.has(player) && (text === "Yes." || text === "No.")) {
@@ -962,30 +1064,33 @@ module.exports = function registerTasteOfHopeQuest(api) {
       return;
     }
     if (text === "I need another flail" || text === "I need another flail.") {
-      if (!VERTIDA_IDS.has(npcId)) return;
-      const stage = quest.getStage(player);
-      if (stage < STAGE_SENT_TO_RANIS && !quest.isComplete(player)) return;
-      // The transcript asks again ("Buy an Ivandis Flail for 20,000 coins?")
-      // before any coins or item move, so defer the purchase to its Yes.
-      flailPurchasePending.add(player);
+      // This page's own talks ask the price question next; Sins of the Father's stop here.
+      if (sellsFlails(npcId) && event.playing?.page === SINS_PAGE) {
+        answerFromHere(event, "finishing-up-talking-to-vertida", "I need another flail", (steps) => steps);
+      }
       return;
     }
-    if (text === "Do you have another Drakan's medallion?") {
+    // Sins of the Father's page writes "Medallion".
+    if (text.toLowerCase() === "do you have another drakan's medallion?") {
       // The transcript's branch is a wiki gap (a "missing" step), so Kael's
       // hand-out is done here.
-      if (!KAEL_IDS.has(npcId) || !quest.isComplete(player)) return;
-      if (held(player, DRAKANS_MEDALLION_ITEM_ID)) {
-        player.sendMessage("You already have one.");
-        return;
+      if (!(KAEL_IDS.has(npcId) || npcId === GRAVEYARD_KAEL_ID) || !quest.isComplete(player)) return;
+      handOverMedallion(player);
+      if (event.playing?.page === SINS_PAGE) {
+        // Only "Of course.": the rest of this page's branch is a gap in the Wiki's transcript.
+        answerFromHere(event, "finishing-up-talking-to-kael", "Do you have another Drakan's medallion?",
+          (steps) => steps.filter((step) => step.type === "line"));
       }
-      if (freeSlots(player) < 1) {
-        player.sendMessage("You don't have enough inventory space.");
-        return;
-      }
-      give(player, DRAKANS_MEDALLION_ITEM_ID, 1);
-      narrate(player, ["Kael hands you another Drakan's medallion."]);
       return;
     }
+  }
+
+  function handOverMedallion(player) {
+    if (held(player, DRAKANS_MEDALLION_ITEM_ID)) {
+      player.sendMessage("You already have one.");
+      return;
+    }
+    if (give(player, DRAKANS_MEDALLION_ITEM_ID, 1)) narrate(player, ["Kael hands you another Drakan's medallion."]);
   }
 
   function defer(player, action) {
@@ -1035,6 +1140,10 @@ module.exports = function registerTasteOfHopeQuest(api) {
     const { player, stepId, kind } = event;
     if (!player || !stepId) return;
     if (IGNORED_ACTION_IDS.has(stepId)) return;
+    if (kind === "message" && stepId === FLAIL_BOX_STEP) {
+      handOverFlail(event);
+      return;
+    }
     switch (stepId) {
       case "O2i4uQ": // Garth's tale ends with Vanstrom and Ranis entering the theatre
         event.handled = true;
@@ -1126,6 +1235,18 @@ module.exports = function registerTasteOfHopeQuest(api) {
   function handleLine(event) {
     const { player, npcId, text } = event;
     if (!player || typeof text !== "string") return;
+    // Live shows the item box right after the player's line (rsprox 1637 ticks 2451-2452). The recording ends with
+    // the box still open (closed by a teleport at tick 2456), so the Wiki's "Here you go. Put it to good use" still
+    // follows it; `end` then drops the Wiki's full-inventory refusal, which belongs to the other branch.
+    if (text === "Sounds good to me. I'll take it." && sellsFlails(npcId) && flailBought.has(player)) {
+      flailBought.delete(player);
+      event.steps = [
+        { type: "message", id: FLAIL_BOX_STEP, text: FLAIL_BOX_TEXT },
+        { type: "line", speaker: "Vertida Sefalatis", text: "Here you go. Put it to good use", speaker_ids: [8220, 8221, 8222, 8223] },
+        { type: "end" },
+      ];
+      return;
+    }
     if (text.includes("He used us as bait")) {
       if (!SAFALAAN_IDS.has(npcId)) return;
       const stage = quest.getStage(player);
@@ -1213,6 +1334,10 @@ module.exports = function registerTasteOfHopeQuest(api) {
     if (fresh.ranis && savedHp > 0 && fresh.ranis.getHitpoints?.() > savedHp) {
       fresh.ranis.setHitpoints(savedHp);
     }
+    if (fresh.ranis) {
+      ranisFight.bindFight(player, fresh.ranis);
+      ranisFight.applyForm(player, fresh.ranis, savedPhase);
+    }
     if (savedPhase === 1 || savedPhase === 3) {
       spawnVyrewatchPair(
         player,
@@ -1245,10 +1370,12 @@ module.exports = function registerTasteOfHopeQuest(api) {
     const state = fightState(player);
     if (state.phase !== 0) return;
     state.phase = 1;
+    player.setAttribute(RANIS_PHASE_ATTRIBUTE, 1);
     spawnVyrewatchPair(player, [8256, 8257], [
       { x: RANIS_TILE.x - 1, y: RANIS_TILE.y, z: 0 },
       { x: RANIS_TILE.x + 1, y: RANIS_TILE.y, z: 0 },
     ]);
+    if (state.ranis) ranisFight.takeoff(player, state.ranis);
     defer(player, () =>
       startTranscript(
         api,
@@ -1264,10 +1391,12 @@ module.exports = function registerTasteOfHopeQuest(api) {
     const state = fightState(player);
     if (state.phase !== 2) return;
     state.phase = 3;
+    player.setAttribute(RANIS_PHASE_ATTRIBUTE, 3);
     spawnVyrewatchPair(player, [8258, 8259], [
       { x: RANIS_TILE.x - 1, y: RANIS_TILE.y, z: 0 },
       { x: RANIS_TILE.x + 1, y: RANIS_TILE.y, z: 0 },
     ]);
+    if (state.ranis) ranisFight.takeoff(player, state.ranis);
     defer(player, () =>
       startTranscript(
         api,
@@ -1291,6 +1420,39 @@ module.exports = function registerTasteOfHopeQuest(api) {
     hit.updateTotalDamage?.();
   }
 
+  /** Aloft while his vyrewatch fight for him: nothing reaches Ranis. */
+  function ranisAloft(player) {
+    const phase = fightByPlayer.get(player)?.phase;
+    return phase === 1 || phase === 3;
+  }
+
+  /**
+   * Ranis "can only be harmed by the Ivandis flail" (Wiki), his vyrewatch by the flail or the rod: what is in hand as a
+   * hit is rolled decides, and a hit that can't harm them pays no damage experience. It says so as it lands.
+   */
+  function ranisImmune(event) {
+    if (!event.attacker?.isPlayer?.()) return;
+    const player = event.attacker.getAsPlayer();
+    if (!wearingFlail(player)) unharmed.set(event.hit, tellFlailOnly);
+    else if (ranisAloft(player)) unharmed.set(event.hit, tellAirborne);
+    else return;
+    event.immune = true;
+  }
+
+  function vyrewatchImmune(event) {
+    if (!event.attacker?.isPlayer?.() || wearingFlailOrRod(event.attacker.getAsPlayer())) return;
+    unharmed.set(event.hit, immune);
+    event.immune = true;
+  }
+
+  function tellFlailOnly(player) {
+    player.sendMessage("Ranis can only be harmed by the Ivandis flail.");
+  }
+
+  function tellAirborne(player) {
+    player.sendMessage("Ranis is airborne - deal with his vyrewatch first!");
+  }
+
   function handleNpcHitModify(event) {
     const { npc, hit } = event;
     if (!npc || !hit) return;
@@ -1303,26 +1465,20 @@ module.exports = function registerTasteOfHopeQuest(api) {
       player.setAttribute(ABOMINATION_HP_ATTRIBUTE, Math.max(0, after));
       return;
     }
-    const isRanis = RANIS_FIGHT_IDS.has(npcId);
-    const isFightVyre = VYREWATCH_FIGHT_IDS.has(npcId);
-    if (!isRanis && !isFightVyre) return;
-    if (isRanis) {
-      if (!wearingFlail(player)) {
-        zeroHit(hit);
-        player.sendMessage("Ranis can only be harmed by the Ivandis flail.");
-        return;
-      }
-    } else if (!wearingFlailOrRod(player)) {
-      zeroHit(hit);
-      immune(player);
+    const tell = unharmed.get(hit);
+    if (tell) {
+      tell(player);
       return;
     }
-    if (!isRanis) return;
+    if (!RANIS_FIGHT_IDS.has(npcId)) return;
     const current = fightState(player);
+    // Only the player's own Ranis: another player's never becomes theirs.
+    if ((npc.getOwner?.() ?? player) !== player) return;
     if (current.ranis !== npc) current.ranis = npc;
-    if (current.phase === 1 || current.phase === 3) {
+    // Rolled before he took off.
+    if (ranisAloft(player)) {
       zeroHit(hit);
-      player.sendMessage("Ranis is airborne - deal with his vyrewatch first!");
+      tellAirborne(player);
       return;
     }
     const max = npc.getMaxHitpoints?.() ?? 400;
@@ -1343,6 +1499,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
       forgetSpawn(player, npc);
       if (state.vyrewatch.size === 0 && state.phase === 1) {
         state.phase = 2;
+        player.setAttribute(RANIS_PHASE_ATTRIBUTE, 2);
+        if (state.ranis) ranisFight.land(player, state.ranis);
         defer(player, () =>
           startTranscript(
             api,
@@ -1354,6 +1512,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
         );
       } else if (state.vyrewatch.size === 0 && state.phase === 3) {
         state.phase = 4;
+        player.setAttribute(RANIS_PHASE_ATTRIBUTE, 4);
+        if (state.ranis) ranisFight.land(player, state.ranis, true);
         defer(player, () =>
           startTranscript(
             api,
@@ -1366,6 +1526,21 @@ module.exports = function registerTasteOfHopeQuest(api) {
       }
       return;
     }
+  }
+
+  /** A blood bomb on one of his vyrewatch (Wiki: it can hit them too, and aid the fight). */
+  function hurtVyrewatch(player, npc, damage) {
+    const state = fightByPlayer.get(player);
+    if (!state?.vyrewatch.has(npc)) return;
+    const hp = npc.getHitpoints?.() ?? 0;
+    if (damage >= hp) {
+      npc.showHitsplat?.(Math.max(1, hp), { mine: 16, others: 17 });
+      handleVyrewatchDeath(player, npc);
+      api.removeNpc(npc);
+      return;
+    }
+    npc.setHitpoints(hp - damage);
+    npc.showHitsplat?.(damage, { mine: 16, others: 17 });
   }
 
   /** Whether a death now is one to Ranis: his fight is in the open courtyard. */
@@ -1386,6 +1561,17 @@ module.exports = function registerTasteOfHopeQuest(api) {
     defer(player, () => {
       startTranscript(api, player, RANIS_HUMAN_NPC_ID, PAGE, "the-taste-of-hope-a-speech-of-hope");
     });
+  }
+
+  /** Dying to Ranis ends the fight (live's instance starts anew); Kael restarts it from the speech. */
+  function handleRanisFightDeath({ player }) {
+    if (!player || !fightingRanis(player)) return;
+    clearRanisFight(player);
+    despawnKey(player, "ranis");
+    for (const id of VYREWATCH_FIGHT_IDS) despawnKey(player, `ranis_vyre_${id}`);
+    player.setAttribute(RANIS_HP_ATTRIBUTE, 0);
+    player.setAttribute(RANIS_PHASE_ATTRIBUTE, 0);
+    if (quest.getStage(player) === STAGE_FIGHT) quest.setStage(player, STAGE_SENT_TO_RANIS);
   }
 
   function handleNpcDeath(event) {
@@ -1432,6 +1618,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
       return;
     }
     if (stage < STAGE_HARPERT_PAID) {
+      // Being turned back is what sends the player to Harpert (Quest Helper's 20 -> 30), met mercenaries or not.
+      if (stage < STAGE_MERCS_SPOKEN) quest.setStage(player, STAGE_MERCS_SPOKEN);
       startTranscript(api, player, VYREWATCH_GUARD_NPC_ID, PAGE, "vampyric-espionage-attempting-to-climb-up-the-rubble-near-the-bank");
       return;
     }
@@ -1440,6 +1628,29 @@ module.exports = function registerTasteOfHopeQuest(api) {
       return;
     }
     startTranscript(api, player, HARPERT_CONTENT_NPC_ID, PAGE, "vampyric-espionage-attempting-to-climb-up-the-rubble-near-the-bank-after-paying-harpert");
+  }
+
+  /** Each cycle the vents puff where a player on their floor can see them. */
+  function puffVents({ player }) {
+    if (World.getProcessCycle() % STEAM_CYCLE_TICKS !== 0) return;
+    const here = player.getLocation();
+    for (const { spot, tile } of STEAM_VENTS) {
+      if (!tile.isViewableFrom(here)) continue;
+      const sender = player.getPacketSender();
+      sender.sendGraphic(spot, tile);
+      sender.sendAreaSound(STEAM_SOUND, tile.getX(), tile.getY(), tile.getZ(), STEAM_SOUND_LOOPS, 0, STEAM_SOUND_RANGE);
+    }
+  }
+
+  /** The roof route's vents and ledges (see ROOF_LANDINGS). */
+  function climbRoof(event) {
+    const { player, objectId, location } = event;
+    if (event.clickType !== 1 || !location || !ROOF_LOC_IDS.has(objectId)) return false;
+    const landing = ROOF_LANDINGS[`${location.x},${location.y},${location.z}`];
+    if (!landing) return false;
+    event.handled = true;
+    teleport(player, landing);
+    return true;
   }
 
   function lookThroughWindow(event) {
@@ -1487,30 +1698,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
       climbWall(event);
       return;
     }
-    if (objectId === VENT_ID && event.clickType === 1) {
-      event.handled = true;
-      const location = player.getLocation();
-      teleport(player, { x: location.getX(), y: location.getY(), z: Math.min(3, location.getZ() + 1) });
-      return;
-    }
-    if (objectId === ROOF_JUMP_ID && event.clickType === 1) {
-      event.handled = true;
-      const location = player.getLocation();
-      teleport(player, { x: location.getX(), y: location.getY(), z: Math.max(0, location.getZ() - 1) });
-      return;
-    }
-    if (objectId === ROOF_UP_ID && event.clickType === 1) {
-      event.handled = true;
-      const location = player.getLocation();
-      teleport(player, { x: location.getX(), y: location.getY(), z: Math.min(3, location.getZ() + 1) });
-      return;
-    }
-    if (objectId === ROOF_DOWN_ID && event.clickType === 1) {
-      event.handled = true;
-      const location = player.getLocation();
-      teleport(player, { x: location.getX(), y: location.getY(), z: Math.max(0, location.getZ() - 1) });
-      return;
-    }
+    if (climbRoof(event)) return;
     if (objectId === SERAFINA_DOOR_ID) {
       openSerafinaDoor(event);
       return;
@@ -1627,26 +1815,49 @@ module.exports = function registerTasteOfHopeQuest(api) {
       player.sendMessage("You fill the vial with water from the fountain.");
       return;
     }
-    if (objectId === SERAFINA_DOOR_ID && itemId === POTION_ITEM_ID) {
+    if (objectId === SERAFINA_DOOR_ID && (itemId === POTION_ITEM_ID || itemId === BLOOD_POTION_ITEM_ID)) {
       event.handled = true;
-      player.getInventory().deleteNumber(POTION_ITEM_ID, 1);
-      setBit(player, BIT_POTION_CHECKED);
-      syncSerafinaWire(player);
-      narrate(player, [
-        "You pour the potion over the door. The liquid sinks into the wood.",
-        "Faint writing appears: \"Blood is the price of victory.\"",
-      ]);
-      return;
+      const slot = event.itemSlot;
+      if (player.getInventory().get(slot)?.getId() !== itemId) return;
+      const ask = () => api.sendMultiChatboxPrompt(player, "Pour the potion into the slot?",
+        "Yes.", () => pourAtSerafinaDoor(player, slot, itemId), "No.", () => {});
+      if (itemId === POTION_ITEM_ID && !hasBit(player, BIT_POTION_CHECKED)) {
+        // 0df91603, ticks 4409–4419: reading the clue precedes the choice, even if declined.
+        setBit(player, BIT_INSCRIPTION_READ);
+        syncSerafinaWire(player);
+        player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+          new StatementDialogue(0, "You try to open the door but it is locked. There's a small slot next<br>to the door that looks like something could be poured into it. There's<br>also a small inscription on the door that reads:<br>'Blood is the price of victory.'"),
+          new ActionDialogue(1, { execute: () => {
+            player.getPacketSender().sendInterfaceRemoval();
+            ask();
+          } })));
+      } else {
+        ask();
+      }
     }
-    if (objectId === SERAFINA_DOOR_ID && itemId === BLOOD_POTION_ITEM_ID) {
-      event.handled = true;
-      player.getInventory().deleteNumber(BLOOD_POTION_ITEM_ID, 1);
-      setBit(player, BIT_POTION_CHECKED);
-      setBit(player, BIT_DOOR_OPEN);
-      syncSerafinaWire(player);
-      player.sendMessage("You pour the blood potion over the door. It swings open.");
-      return;
+  }
+
+  function pourAtSerafinaDoor(player, slot, itemId) {
+    // Both pours return the vial in place. Safalaan needs the first one (0df91603, ticks 4422–4460 and 4529).
+    const inventory = player.getInventory();
+    const potion = inventory.get(slot);
+    if (potion?.getId() !== itemId) return;
+    potion.setId(VIAL_ITEM_ID);
+    inventory.refreshItems();
+    const unlock = itemId === BLOOD_POTION_ITEM_ID;
+    setBit(player, BIT_POTION_CHECKED);
+    if (unlock) setBit(player, BIT_DOOR_OPEN);
+    syncSerafinaWire(player);
+    player.getPacketSender().sendSound(2401, 1, 0);
+    const chain = new DialogueChainBuilder();
+    if (unlock) {
+      player.getPacketSender().sendSound(2419, 1, 40);
+      chain.add(new StatementDialogue(0, "You pour the potion into the slot and hear a click as the door unlocks."));
+    } else {
+      chain.add(new StatementDialogue(0, "You pour the potion into the slot but nothing happens."),
+        new PlayerDialogue(1, "Hmmm. That doesn't seem right."));
     }
+    player.getDialogueManager().startDialogues(chain);
   }
 
   // ---------------------------------------------------------------------------
@@ -1715,23 +1926,35 @@ module.exports = function registerTasteOfHopeQuest(api) {
       player.sendMessage("You enchant the emerald sickle with the tablet.");
       return;
     }
-    if (pair.has(CHAIN_ITEM_ID) && (pair.has(ENCHANTED_EMERALD_SICKLE_B_ITEM_ID) || hasRodInPair(pair))) {
+    // Any two of the three parts: Quest Helper has the sickle used on the rod, 237/1140 the chain on the sickle.
+    const usedChain = FLAIL_CHAIN_IDS.find((id) => pair.has(id));
+    const parts = [usedChain, pair.has(ENCHANTED_EMERALD_SICKLE_B_ITEM_ID), hasRodInPair(pair)];
+    if (parts.filter(Boolean).length === 2) {
       event.handled = true;
-      if (!held(player, ENCHANTED_EMERALD_SICKLE_B_ITEM_ID) || !held(player, CHAIN_ITEM_ID) || !hasRod(player)) {
-        player.sendMessage("You need the chain, an enchanted emerald sickle (b) and the Rod of Ivandis.");
+      const chainId = usedChain ?? FLAIL_CHAIN_IDS.find((id) => held(player, id));
+      if (!hasFlailParts(player, chainId)) {
+        player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, FLAIL_PARTS_MISSING)));
         return;
       }
-      player.getInventory().deleteNumber(CHAIN_ITEM_ID, 1);
-      player.getInventory().deleteNumber(ENCHANTED_EMERALD_SICKLE_B_ITEM_ID, 1);
-      deleteRod(player);
-      player.getInventory().adds(IVANDIS_FLAIL_ITEM_ID, 1);
-      setBit(player, BIT_FLAIL_CREATED);
-      advance(player, STAGE_FLAIL);
-      narrate(player, [
-        "You join the enchanted sickle to the rod with the chain.",
-        "You have created the Ivandis flail.",
-      ]);
+      api.sendMultiChatboxPrompt(player, "Create the Ivandis Flail?", "Yes.", () => makeFlail(player, chainId), "No.", () => {});
     }
+  }
+
+  function hasFlailParts(player, chainId) {
+    return chainId !== undefined && held(player, chainId) && held(player, ENCHANTED_EMERALD_SICKLE_B_ITEM_ID) && hasRod(player);
+  }
+
+  // rsprox 237/1140 ticks 16422 (a part missing) and 16590-16592 (the question, then the flail in an item box).
+  function makeFlail(player, chainId) {
+    if (!hasFlailParts(player, chainId)) return;
+    player.getInventory().deleteNumber(chainId, 1);
+    player.getInventory().deleteNumber(ENCHANTED_EMERALD_SICKLE_B_ITEM_ID, 1);
+    deleteRod(player);
+    player.getInventory().adds(IVANDIS_FLAIL_ITEM_ID, 1);
+    setBit(player, BIT_FLAIL_CREATED);
+    advance(player, STAGE_FLAIL);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ItemStatementDialogue(0, IVANDIS_FLAIL_ITEM_ID, "You combine the components into the Ivandis Flail.")));
   }
 
   function provideSickleEnchantRecipe(request) {
@@ -1973,6 +2196,9 @@ module.exports = function registerTasteOfHopeQuest(api) {
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("ladders:climb", claimLadder);
   api.onNpcHitModify(handleNpcHitModify);
+  api.onPlayerProcess(puffVents);
+  api.onNpcImmune([...RANIS_FIGHT_IDS], ranisImmune);
+  api.onNpcImmune([...VYREWATCH_FIGHT_IDS], vyrewatchImmune);
   api.onNpcDeath(handleNpcDeath);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
@@ -1985,6 +2211,13 @@ module.exports = function registerTasteOfHopeQuest(api) {
   api.onItemAction("Tome of Experience", { Read: readTome });
   api.registerArea(new HideoutWarningArea([HIDEOUT_BOUNDS]));
   api.onPlayerLogin(handleLogin);
+  ranisFight = require("../tasteofhope/Ranis.TasteOfHope")(api, {
+    fightOf: (player) => fightByPlayer.get(player) ?? null,
+    hurtVyrewatch,
+    inFight: fightingRanis,
+    healed: (player, npc) => player.setAttribute(RANIS_HP_ATTRIBUTE, npc.getHitpoints()),
+  });
+  api.onCustomEvent("player:died", handleRanisFightDeath);
   require("./Retrieval.TasteOfHope")(api, { fighting: fightingRanis });
   api.onPlayerLogout(handleLogout);
 };

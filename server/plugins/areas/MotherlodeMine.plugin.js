@@ -17,6 +17,7 @@ const Veins = require("./motherlode/Veins.MotherlodeMine");
 const Machine = require("./motherlode/Machine.MotherlodeMine");
 const Rockfalls = require("./motherlode/Rockfalls.MotherlodeMine");
 const Crates = require("./motherlode/Crates.MotherlodeMine");
+const { died } = require("../world/Landing");
 
 /** The mine's map square, where the HUD shows. */
 const MINE_ZONE = { ...Mine.MINE, levels: [Mine.MINE.z] };
@@ -76,6 +77,7 @@ let core;
 
 /** Moves the player within the mine, keeping the ladders right for their level. */
 function moveTo(player, [x, y]) {
+  if (died(player)) return;
   player.moveTo(new Location(x, y, 0));
   player.getPacketSender().sendVarbit(Mine.VARBIT_UPPER_LEVEL, Mine.isUpperLevel(x, y) ? 1 : 0);
 }

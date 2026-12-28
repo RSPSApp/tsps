@@ -69776,20 +69776,19 @@
       ],
       "draynor-village-a-paint-job-acquiring-pastel-flowers-and-gregg-s-iou-from-gregg-reading-gregg-s-iou": [
         {
-          "type": "unavailable",
-          "id": "J1LSdB"
+          "type": "message",
+          "text": "I promise to pay the bearer on demand the sum of five (5) gold coins.",
+          "id": "filRTl"
         },
         {
-          "type": "unavailable",
-          "id": "E9f0KS"
+          "type": "message",
+          "text": "Signed,\nGregg The Rabbit",
+          "id": "LY46YH"
         },
         {
-          "type": "unavailable",
-          "id": "WSpBIm"
-        },
-        {
-          "type": "unavailable",
-          "id": "GcW-qC"
+          "type": "message",
+          "text": "P.S. Happy Easter :D",
+          "id": "pmmFoV"
         }
       ],
       "draynor-village-a-paint-job-acquiring-pastel-flowers-and-gregg-s-iou-from-gregg-using-gregg-s-iou-on-gregg": [
@@ -155783,120 +155782,119 @@
     "variants": {
       "unsectioned": [
         {
-          "type": "unavailable",
-          "id": "HMCGqb"
+          "type": "message",
+          "text": "...My ritual was a success! I have managed to subdue a lesser demon. I can channel its magic to master the forces of life and death - as long as its chains hold...",
+          "id": "BpwC3a"
         },
         {
-          "type": "unavailable",
-          "id": "60cIpK"
+          "type": "message",
+          "text": "...On my fortieth attempt, the process was partially successful. The rat's flesh continues to decay, but it regains the faculty for movement that it had in life. It is too early to say how many of its mental faculties have survived...",
+          "id": "KpYJkV"
         },
         {
-          "type": "unavailable",
-          "id": "P394PQ"
+          "type": "message",
+          "text": "...Close study of the undead rat's behaviour reveal that no behavioural patterns acquired in life survive the process, even if the brain is perfectly preserved. I will have to find a way to conjure the deceased spirit separately...",
+          "id": "3PXIRl"
         },
         {
-          "type": "unavailable",
-          "id": "RtzdRZ"
+          "type": "message",
+          "text": "...I have searched through the ruins of the refugee camp and found many personal items. I can use these to conjure the spirits of my deceased countrymen...",
+          "id": "uwLkoy"
         },
         {
-          "type": "unavailable",
-          "id": "Utymvn"
+          "type": "message",
+          "text": "...I used the portrait of my wife in the ritual, and I am sure the smoke formed fleetingly into the shape of her face. I could barely contain my tears to see her once again. She seemed in such pain...",
+          "id": "9uxgFZ"
         },
         {
-          "type": "unavailable",
-          "id": "bXxzFZ"
+          "type": "message",
+          "text": "...I have nearly perfected the formula: I can now conjure ghosts that persist for several hours. I am sure I can soon make them permanent...",
+          "id": "EiLIiE"
         },
         {
-          "type": "unavailable",
-          "id": "tbcYeO"
+          "type": "message",
+          "text": "...the ghosts have a recognisable form, but they are still non-corporeal. They seem to be in great distress, but they do not respond to anything I say....",
+          "id": "sUxZ12"
         },
         {
-          "type": "unavailable",
-          "id": "B7e1UN"
+          "type": "message",
+          "text": "...The ghosts are still screaming. They seem to be in pain, and want to be returned to true death. But when I have perfected my techniques they will thank me...",
+          "id": "CgdprV"
         },
         {
-          "type": "unavailable",
-          "id": "Gt-cnH"
+          "type": "message",
+          "text": "...Cried again today. Great weight in heart. I am causing so much pain to the souls I capture from the dead-world. But demon says they will thank me in the end...",
+          "id": "dAi-OF"
         },
         {
-          "type": "unavailable",
-          "id": "d0dI_e"
+          "type": "message",
+          "text": "...Had dream last night of great cabbage. Cabbage of Jas. Used by gods to create all life and magic. All runes have part of its power. So with runes I can control power above magic...",
+          "id": "WatPqB"
         },
         {
-          "type": "unavailable",
-          "id": "b5EvGE"
+          "type": "message",
+          "text": "...I searched the ruins of the camp again and have assembled a number of complete skeletons. As the flesh is all gone it will be more difficult to animate them than the rats...",
+          "id": "1NlzvP"
         },
         {
-          "type": "unavailable",
-          "id": "Th_1fZ"
+          "type": "message",
+          "text": "...I have managed to create a magical binding that can bond bones to another and create a completely, magically animated skeleton. Animating a creature with no internal anatomy proves difficult, however...",
+          "id": "AlgBjU"
         },
         {
-          "type": "unavailable",
-          "id": "zDeLnn"
+          "type": "message",
+          "text": "...have been able to bind the bones together. Demon says it will soon be time. Life force can be transferred...",
+          "id": "EyYccl"
         },
         {
-          "type": "unavailable",
-          "id": "KC9GTf"
+          "type": "message",
+          "text": "...I have succeeded in animating several of the skeletons, but without complete anatomies they cannot hold the spirits of my dead countrymen. Most will serve as guards, but I have selected two on which I will attempt to grow flesh...",
+          "id": "Ng_O23"
         },
         {
-          "type": "unavailable",
-          "id": "WesvY8"
+          "type": "message",
+          "text": "...Note to self: must stop thinking about cabbages...",
+          "id": "_sBtZw"
         },
         {
-          "type": "unavailable",
-          "id": "T3_Wmh"
+          "type": "message",
+          "text": "...My attempts at re-creating my dead countrymen's flesh were a partial success, but the flesh decays as soon as it appears. The creature is still not complete enough to house a spirit...",
+          "id": "cwcx4S"
         },
         {
-          "type": "unavailable",
-          "id": "eDfdNg"
+          "type": "message",
+          "text": "...Have made flesh grow on bones like cabbage from seed. All power come from cabbage. Zombies not useful...",
+          "id": "4I8TFW"
         },
         {
-          "type": "unavailable",
-          "id": "Ec5vaP"
+          "type": "message",
+          "text": "...With power custard have mastered life force. Souls of dead kinsmen scream and twist, but I can contain them into bodies, All hail Zamor Za Zaro Z ZZZ",
+          "id": "3ntTFe"
         },
         {
-          "type": "unavailable",
-          "id": "FbHXi1"
+          "type": "message",
+          "text": "...Cabbage cabbage cabcab cabbabbabbage egabac CABBAGE cbaaeg CCCC...",
+          "id": "RpyjWk"
         },
         {
-          "type": "unavailable",
-          "id": "bWFmA8"
+          "type": "message",
+          "text": "...hate dragons hate dragons hate dragons...",
+          "id": "cE9ZmJ"
         },
         {
-          "type": "unavailable",
-          "id": "Fu3Ep8"
+          "type": "message",
+          "text": "ELVARG!",
+          "id": "O_WAys"
         },
         {
-          "type": "unavailable",
-          "id": "zfMvd2"
+          "type": "message",
+          "text": "O cabbage, thou art sick!\nThe fire-breathing worm,\nThat flies in the night\nIn the howling storm",
+          "id": "74Pon6"
         },
         {
-          "type": "unavailable",
-          "id": "hGg7be"
-        },
-        {
-          "type": "unavailable",
-          "id": "_xDI3S"
-        },
-        {
-          "type": "unavailable",
-          "id": "r9yPmW"
-        },
-        {
-          "type": "unavailable",
-          "id": "SPk3ff"
-        },
-        {
-          "type": "unavailable",
-          "id": "g2qPqt"
-        },
-        {
-          "type": "unavailable",
-          "id": "DkChD5"
-        },
-        {
-          "type": "unavailable",
-          "id": "0odUQf"
+          "type": "message",
+          "text": "Has found out thy bed\nOf leafy joy\nAnd his dark secret love\nDoes thy life destroy.",
+          "id": "wK9Yi7"
         }
       ]
     },
@@ -155921,32 +155919,9 @@
       ],
       "obituaries": [
         {
-          "type": "unavailable",
-          "id": "4EXs_i"
-        },
-        {
-          "type": "unavailable",
-          "id": "yrNIKC"
-        },
-        {
-          "type": "unavailable",
-          "id": "eztpKC"
-        },
-        {
-          "type": "unavailable",
-          "id": "rYGtHm"
-        },
-        {
-          "type": "unavailable",
-          "id": "pGQMcO"
-        },
-        {
-          "type": "unavailable",
-          "id": "4QZBlC"
-        },
-        {
-          "type": "unavailable",
-          "id": "vOowiZ"
+          "type": "message",
+          "text": "Goblin-Died\nGiant Rat-Died\nUnicorn-Died\nVarrock Guard-Died\nVarrock Guard-Died\nVarrock Guard-Died\nBear-Died.",
+          "id": "GmJ9bV"
         }
       ],
       "classifieds": [

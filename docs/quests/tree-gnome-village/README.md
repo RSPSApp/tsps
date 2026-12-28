@@ -98,7 +98,6 @@ handlers.
 - The warlord's home is the tile beside the talking warlord; live's is his spawn tile (no NPC of ours steps onto
   another's).
 - Elkoy's line waits for the client's map to load in live (4 to 8 ticks after the guide box); here it is a fixed 4 or 5.
-- "You've started a new quest" is sent here; live's `last_quest_id` varbits are not (no quest sends them).
 
 ## Findings
 

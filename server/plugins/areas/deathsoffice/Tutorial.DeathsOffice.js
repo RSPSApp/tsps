@@ -29,8 +29,8 @@ const SPEAK_DELAY = 2;
 const GRAVESTONE_OBJ = "sirens_tome";
 const SELECT = "Select an option";
 
-/** Players whose death just made their first grave, until the death moves them. */
-const arriving = new Set();
+/** Players whose death just made their first grave, with the tick it did, until the death's respawn moves them. */
+const arriving = new Map();
 
 function heard(player) {
   return Number(player.getAttribute(HEARD_ATTRIBUTE)) || 0;
@@ -70,18 +70,29 @@ function skipsTutorial(player) {
 
 /**
  * The Gravestones plugin asks whether the office takes a first grave's owner. One a plugin skips (such as
- * a scripted bot) dies as a player who has met Death already: its grave, its respawn point.
+ * a scripted bot) dies as a player who has met Death already: its grave, its respawn point. A grave made without a death
+ * (a failed run of the Fractured Archive) has no respawn to take over: its timer starts at once.
  */
 function firstGrave(request) {
-  if (request.accepted || Common.state(request.player).ironman === "ultimate" || skipsTutorial(request.player)) return;
+  if (request.accepted || !request.player.isDyingReturn() || Common.state(request.player).ironman === "ultimate" || skipsTutorial(request.player)) return;
   request.accepted = true;
-  arriving.add(request.player);
+  arriving.set(request.player, Common.core().World.getProcessCycle());
 }
 
-/** The death's respawn goes to Death's Office instead. */
+/**
+ * The death's respawn goes to Death's Office instead. It is a respawn policy (`player:respawn`, or `player:respawned` when
+ * a death hook made the respawn itself: a quest's, a respawn point's), not a death hook: the death hooks (`onPlayerDeath`)
+ * stop at the first that takes the death, and the office, loading early, would end them for every listener that loads
+ * after it (a pet cat, a relic's cooldown, a delivery, a random event). Every death hook and `player:died` observer has
+ * run by then, and the office takes the player last, wherever the death's own respawn put them.
+ */
 function arriveAtDeath(event) {
   const { player } = event;
-  if (!arriving.delete(player) || event.handled) return;
+  // Only this death's own respawn, on the tick of the grave: not a later one (an escape crystal's `player:respawn`).
+  const cycle = arriving.get(player);
+  if (cycle === undefined) return;
+  if (cycle !== Common.core().World.getProcessCycle() || event.escape === true) return;
+  arriving.delete(player);
   event.handled = true;
   player.setAttribute(HEARD_ATTRIBUTE, null);
   Common.api().emitCustomEvent("gravestones:met-death", { player });
@@ -212,6 +223,16 @@ function exitAfterTutorial(player) {
   return request.location ?? Common.core().GameConstants.DEFAULT_LOCATION.clone();
 }
 
+/**
+ * The timer starts for a player who is not in the office: at a login (which brings back a player who was inside) and at
+ * a new death.
+ */
+function startTimer({ player }) {
+  if (!inTutorial(player) || Instance.inOffice(player) || arriving.has(player)) return;
+  if (player.getAttribute("deaths-office:inside") === true) return;
+  Common.api().emitCustomEvent("gravestones:tutorial-end", { player });
+}
+
 /** Leaving the office (the portal, or a teleport) ends the tutorial: the grave's timer starts. */
 function leftOffice(player) {
   if (inTutorial(player)) Common.api().emitCustomEvent("gravestones:tutorial-end", { player });
@@ -221,7 +242,11 @@ function attach(api) {
   Common.bind(api);
   api.persistAttribute(HEARD_ATTRIBUTE);
   api.onCustomEvent("gravestones:first-grave", firstGrave);
-  api.onPlayerDeath(arriveAtDeath);
+  api.onCustomEvent("player:death-began", ({ player }) => { arriving.delete(player); });
+  api.onCustomEvent("player:respawn", arriveAtDeath);
+  api.onCustomEvent("player:respawned", arriveAtDeath);
+  api.onCustomEvent("player:death-began", startTimer);
+  api.onPlayerLogin(({ player }) => startTimer({ player }));
   Death.setOverride({ talk, collect });
   Entrances.setExitGuard(keepInOffice);
   Entrances.setExitOverride(exitAfterTutorial);

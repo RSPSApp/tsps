@@ -56,11 +56,16 @@ function neverKept(event) {
 function lostOnDeath(event) {
   if (event.item.getId() === core.ItemIdentifiers.JAR_GENERATOR && !event.kept && event.shouldDropItems !== false) event.handled = true;
 }
+/** For the Items Kept on Death screen: `items:never-kept-on-death` { item, neverKept }. */
+function answerNeverKept(query) {
+  if (query.item?.getId?.() === core.ItemIdentifiers.JAR_GENERATOR) query.neverKept = true;
+}
 function register(api) {
   init(api);
   api.onItemAction("Jar generator", { "Impling-jar": impling, "Butterfly-jar": butterfly, Check: check });
   api.onShouldKeepItemOnDeath(neverKept);
   api.onPlayerDeathItemDrop(lostOnDeath);
+  api.onCustomEvent("items:never-kept-on-death", answerNeverKept);
 }
 module.exports = register;
 Object.assign(module.exports, { init, charges, owned, restricted, CHARGES_META, FULL_CHARGE });

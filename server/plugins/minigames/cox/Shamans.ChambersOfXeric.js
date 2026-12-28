@@ -132,7 +132,7 @@ class ShamansRoom extends Raid.Room {
   /** Damage that isn't a strike: the blob, the jump, a spawn. */
   hurtBy(player, amount) {
     if (amount > 0) this.hurt.add(player);
-    Shared.damage(player, amount);
+    Shared.bossHit(player, amount);
   }
 
   wake() {
@@ -292,7 +292,7 @@ class ShamansRoom extends Raid.Room {
       }
       if (!this.hurt.has(killer)) Achievements.complete(killer, "Shayzien Specialist");
     }
-    if (this.living().some((other) => other !== npc)) return;
+    if (this.completed || this.living().some((other) => other !== npc)) return;
     this.completed = true;
     Shared.later(this.raid, 5, () => {
       for (const blocker of this.blockers) this.explode(blocker, false, 3);

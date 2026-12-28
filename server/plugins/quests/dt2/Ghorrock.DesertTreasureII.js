@@ -10,10 +10,13 @@ const Common = require("../../bosses/dukesucellus/Common.DukeSucellus");
 const Model = require("../../bosses/dukesucellus/Model.DukeSucellus");
 const Preparation = require("../../bosses/dukesucellus/Preparation.DukeSucellus");
 const Hazards = require("../../bosses/dukesucellus/Hazards.DukeSucellus");
+const AtmosphereOverlay = require("../../world/AtmosphereOverlay");
+const { onTheWay } = require("../../world/Landing");
 
 const SOURCE_ORIGIN = [2872, 6336];
 const OVERLAY_ATMOSPHERE = (161 << 16) | 1;
 const FADE_OVERLAY = 174, FADE_SCRIPT = 948;
+const PRISON_DUSK = 97; // darkness_light
 const MAIN_MODAL_BACKGROUND_SCRIPT = 2524;
 const WHITE_FLASH = 16119285;
 const UNLOCK_SOUND = 2419, WRONG_CODE_SOUND = 2402, GATE_SOUND = 71;
@@ -53,6 +56,8 @@ const GATE_OPEN_TICKS = 2;
 /** dt2_ghorrock_chest_open: every prison chest shows it while its box is up, then shuts two ticks later (1703). */
 const CHEST_OPEN = 49117;
 const CHEST_OPEN_TICKS = 2;
+/** What one powder adds to the sleeping Duke's poison bar, of 200. */
+const POWDER_METER = 5;
 
 module.exports = function createGhorrock(api) {
   const core = () => api.core;
@@ -71,23 +76,49 @@ module.exports = function createGhorrock(api) {
   /**
    * 948 fades overlay_atmosphere to `colour` (black, or 1703's white flash at the knockout). Live's
    * DT2 fades are opaque (255) everywhere but inside Ghorrock Prison, which fades to 200 (rsprox
-   * 1703 [8966]-[10228]); those callers pass `opacity`.
+   * 1703 [8966]-[10228]); those callers pass `opacity`. Returns the fade's mount, for `reopen`.
    */
   function fadeOut(player, colour = 0, cycles = 50, opacity = 255) {
-    player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE, FADE_OVERLAY, 1,
+    return player.getPacketSender().mountSubInterface(OVERLAY_ATMOSPHERE, FADE_OVERLAY, 1,
       { postScripts: [{ scriptId: FADE_SCRIPT, args: [0, opacity, colour, 0, cycles] }] });
   }
   function fadeIn(player, colour = 0, cycles = 50, opacity = 255) {
-    player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE, FADE_OVERLAY, 1,
+    const sender = player.getPacketSender();
+    const mount = sender.mountSubInterface(OVERLAY_ATMOSPHERE, FADE_OVERLAY, 1,
       { postScripts: [{ scriptId: FADE_SCRIPT, args: [colour, 0, 0, opacity, cycles] }] });
-    later(player, Math.max(1, Math.ceil(cycles / 30)), () => player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE));
+    // Only this fade: Vardorvis' title takes the overlay on the tick this one is closed.
+    later(player, Math.max(1, Math.ceil(cycles / 30)), () => sender.closeSubInterfaceMount(mount));
+    return mount;
   }
-  /** Fade out, run `move` after `ticks`, then fade back in. */
+  /**
+   * A scene the player left (a teleport, a death) stops short of its own fade in: its `black`, the mount `fadeOut` returned,
+   * lifts all the same. What has taken the overlay since stays, another scene's fade too.
+   */
+  function reopen(player, black, colour = 0, cycles = 50, opacity = 255) {
+    if (AtmosphereOverlay.holds(player, black)) fadeIn(player, colour, cycles, opacity);
+  }
+  /**
+   * The dusk over the whole prison, from the tick its title closes to the stairs up to the asylum, which has none (1703,
+   * 9029 to 10228). Asked every tick: a fade or a title has the overlay first, and the dusk comes back as it closes.
+   */
+  function dusk(player, inPrison) {
+    AtmosphereOverlay.hold(player, inPrison ? PRISON_DUSK : null, [PRISON_DUSK]);
+  }
+  /**
+   * A scene's black, the first of its `sceneLayers`. `lift` opens the screen again: for a player still in the scene (`here`)
+   * unless somebody else's layer is there, for one who has left it only from the scene's own black.
+   */
+  function blackout(player, colour = 0, cycles = 50, opacity = 255) {
+    const screen = AtmosphereOverlay.sceneLayers(player, fadeOut(player, colour, cycles, opacity));
+    return { ...screen, lift: (here = true, from = opacity) => screen.lift(() => fadeIn(player, colour, cycles, from), here) };
+  }
+  /** Fade out, run `move` after `ticks` for a player who is still there, then fade back in. */
   function fadeMove(player, ticks, move, colour = 0, cycles = 50, opacity = 255) {
-    fadeOut(player, colour, cycles, opacity);
+    const stillComing = onTheWay(player), screen = blackout(player, colour, cycles, opacity);
     later(player, ticks, () => {
-      move();
-      fadeIn(player, colour, cycles, opacity);
+      const here = stillComing();
+      if (here) move();
+      screen.lift(here);
     });
   }
   function chain(player, entry, then) {
@@ -383,15 +414,19 @@ module.exports = function createGhorrock(api) {
   }
   /**
    * A poison on the sleeping Duke (1703, 219475-219566): anim 9401, the feeding's facing and roar (Common.fed) and the
-   * poison bar up by 125 of 200; full, he wakes the next tick.
+   * poison bar up by 125 of 200; full, he wakes the next tick. A powder is worth 5 (Wiki, the quest's page, rev
+   * 15401542: "each powder inflicts 5 damage to him"), one a tick, as the boss's.
    */
-  function feedDuke(prep, boss) {
+  function feedDuke(prep, boss, item = Common.data.items.poison) {
     const { items, normal, meters, messages } = Common.data;
     const player = prep.player;
-    if (player.getInventory().getAmount(items.poison) < 1) return false;
-    const result = Model.feed(prep.meter, normal.poison, normal.meter);
+    if (player.getInventory().getAmount(item) < 1) return false;
+    const powder = item !== items.poison;
+    if (powder && prep.lastPowderTick === prep.tick) return false;
+    const result = Model.feed(prep.meter, powder ? POWDER_METER : normal.poison, normal.meter);
     if (!result.consumed) return false;
-    player.getInventory().deleteNumber(items.poison, 1);
+    if (powder) prep.lastPowderTick = prep.tick;
+    player.getInventory().deleteNumber(item, 1);
     player.performAnimation(new (core().Animation)(9401));
     Common.fed(player, boss);
     prep.meter = result.meter;
@@ -466,7 +501,7 @@ module.exports = function createGhorrock(api) {
         later(player, 1, () => {
           player.getTimers().registers(core().TimerKey.FREEZE, timing.gazeFreeze);
           player.sendMessage(messages.gazeFrozen);
-          const hit = new (core().HitDamage)(Common.random(prep.stats.gaze), core().HitMask.RED);
+          const hit = new (core().HitDamage)(Common.random(prep.stats.gaze), core().HitMask.RED).markAttack();
           player.getCombat().getHitQueue().addPendingDamage([hit]);
         });
       }
@@ -483,7 +518,7 @@ module.exports = function createGhorrock(api) {
 
   return {
     LOCKS, WRONG_CODE, WHITE_FLASH, SOURCE_ORIGIN, tumblerHint,
-    later, sound, fadeOut, fadeIn, fadeMove, objectbox, doubleObjectbox, mesbox, confirm,
+    later, sound, fadeOut, fadeIn, reopen, dusk, blackout, fadeMove, objectbox, doubleObjectbox, mesbox, confirm,
     openLock, answerLock, passGate, showOpenChest,
     ArenaPrep, startArena, processArena, arenaObject, arenaGrind, feedDuke, wakeArena, arenaHit, arenaDeathAnimation, processGaze,
   };

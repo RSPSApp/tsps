@@ -3,10 +3,8 @@
 // Damage a Demonic Pacts relic deals outside an attack is credited to its owner through the real
 // hit queue, so a kill is theirs (loot, kill count, tasks): Flask of Fervour's explosions.
 const assert = require("node:assert/strict");
-const path = require("node:path");
 const { before, after, test } = require("node:test");
-require("../dist/Server").Server.installProductionPathResolver();
-const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const World = require("./helpers/boss-world.cjs"); // first: its saves are its own
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
@@ -18,17 +16,19 @@ let next = 2100;
 /** The hit queues' cycle, one a turn (HitQueue.process skips a cycle it has run). */
 let cycle = 1000000;
 const AT = [1605, 3076, 0]; // single-way combat
+const WILDERNESS = [3240, 3640]; // multi-way combat
 const FLASK_OF_FERVOUR = { 7: 3 };
+/** Every player's death as it begins: [who, their killer]. */
+const deaths = [];
+const nameOf = (player) => player?.getUsername() ?? null;
 
 before(async () => {
-  await CachePipeline.initialize(path.resolve(__dirname, ".."));
   GameConstants.setWorldProfile("league");
-  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
-  core = PM.getCoreApi();
-  core.RegionManager.init();
-  PM.emitServerStartup({});
+  let api;
+  ({ core, api } = await World.start([WILDERNESS], { questsDone: false }));
+  api.onCustomEvent("player:death-began", ({ player, killer }) => deaths.push([nameOf(player), nameOf(killer)]));
 });
-after(() => PM.emitServerShutdown({}));
+after(() => World.stop());
 
 function pactsCharacter(t, relics) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
@@ -83,6 +83,115 @@ test("Flask of Fervour: an explosion's kill of an untouched NPC is the flask own
   assert.equal(chicken.getHitpoints(), 0, "the explosion kills the chicken");
   assert.equal(killer, f.player, "its killer is the flask's owner");
 });
+
+/** A Demonic Pacts character in the world itself (World.tick), in the Wilderness, `east` tiles from the first. */
+function inWilderness(t, east, relics = {}) {
+  const player = World.player(t, [WILDERNESS[0] + east, WILDERNESS[1]]);
+  player.setProfile("league");
+  player.setAttribute("league:type", 6);
+  player.setAttribute("league:relics", relics);
+  return player;
+}
+
+/** The flask's real Activate. */
+async function activateFlask(player) {
+  const flask = core.ItemIdentifiers.FLASK_OF_FERVOUR;
+  player.getInventory().adds(flask, 1);
+  await World.clickItem(player, flask, "Activate");
+}
+
+test("Flask of Fervour: an explosion's kill of another player is the flask owner's", async (t) => {
+  const [owner, victim] = [inWilderness(t, 0, FLASK_OF_FERVOUR), inWilderness(t, 2)];
+  World.tick(2);
+  victim.setHitpoints(4);
+  for (const item of ["ABYSSAL_WHIP", "RUNE_SCIMITAR", "RUNE_2H_SWORD", "BRONZE_DAGGER"]) victim.getInventory().adds(core.ItemIdentifiers[item], 1); // three are kept
+  const addDamage = t.mock.method(victim.getCombat(), "addDamage");
+  deaths.length = 0;
+  await activateFlask(owner);
+  assert.ok(World.until(() => deaths.length > 0, 8), "an explosion kills them");
+  assert.deepEqual(deaths, [[nameOf(victim), nameOf(owner)]]);
+  assert.deepEqual(addDamage.mock.calls.map(({ arguments: [from, damage] }) => [nameOf(from), damage]), [[nameOf(owner), 4]], "for what they had left, once");
+  assert.ok(World.until(() => owner.messages.includes("Congratulations! Your highest killstreak is now 1."), 12), owner.messages.at(-1));
+  // The league's rule for a player's kill in the Wilderness (Wiki): the grave moves to the respawn point.
+  const grave = victim.getAttribute("gravestones:grave");
+  assert.ok(grave && !core.Wilderness.isInLocation(new core.Location(grave.x, grave.y, grave.z)), `the grave: ${JSON.stringify(grave)}`);
+});
+
+test("Flask of Fervour: an explosion counts for its owner only as far as it takes another player's hitpoints", async (t) => {
+  const [owner, shielded, healed] = [inWilderness(t, 0, FLASK_OF_FERVOUR), inWilderness(t, -2, FLASK_OF_FERVOUR), inWilderness(t, 3)];
+  const byOwner = [];
+  for (const player of [shielded, healed]) {
+    const { addDamage } = player.getCombat();
+    t.mock.method(player.getCombat(), "addDamage", function (from, damage) {
+      if (from === owner && damage > 0) byOwner.push([nameOf(player), damage]); // names: a failure prints them
+      return addDamage.call(this, from, damage);
+    });
+  }
+  World.tick(2);
+  World.wear(healed, "PHOENIX_NECKLACE");
+  healed.setHitpoints(25);
+  await activateFlask(owner);
+  await activateFlask(shielded); // its own flask makes every hit on them 0 for four ticks
+  // A hit just before the first explosion takes the wearer to 15: the necklace heals them, and what else was coming is dropped.
+  healed.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(10, core.HitMask.RED)]);
+  assert.ok(World.until(() => healed.getEquipment().get(core.Equipment.AMULET_SLOT).getId() <= 0, 3), "the necklace is used");
+  assert.deepEqual(byOwner, [], "the first explosion took nothing from either");
+  assert.ok(World.until(() => shielded.getHitpoints() < 99, 8), "the last one comes after the shield");
+  assert.deepEqual(byOwner.filter(([name]) => name === nameOf(shielded)), [[nameOf(shielded), 99 - shielded.getHitpoints()]], "and is the only one that counts");
+});
+
+const CALLISTO = 6609; // a Wilderness boss: his loot goes by who had hurt him as his last hitpoints went
+/** What `player` does to a boss beside them, and nothing else of theirs takes hitpoints from him. */
+const LONE_BLOWS = {
+  "a Flask of Fervour explosion": { league: 6, relics: FLASK_OF_FERVOUR, strike: activateFlask },
+  "a Thunder khopesh's bolt": {
+    league: 5,
+    async strike(player, boss) {
+      World.wear(player, 30388); // its own id: others share the name
+      World.fixDice(player, boss, [0, 0]); // the special's own two hits, which land three ticks before the bolt
+      World.armSpecial(player);
+      const attack = boss.getCurrentDefinition().getActions().indexOf("Attack") + 1;
+      await World.send(player, { type: "npc_option", index: boss.getIndex(), clickType: attack });
+      assert.ok(World.until(() => player.getSpecialPercentage() < 100, 12), player.messages.at(-1));
+      player.getCombat().reset();
+      World.tick(1);
+    },
+  },
+  "a Sunlight spear's Sol Slam": {
+    league: 5,
+    async strike(player) {
+      World.wear(player, "SUNLIGHT_SPEAR");
+      require("../plugins/modes/gridmaster/Weapons.GridMaster").setStacks(player, 20);
+      core.CombatSpecial.activate(player); // instant
+    },
+  },
+};
+for (const [what, { league, relics, strike }] of Object.entries(LONE_BLOWS)) {
+  test(`${what} that kills a Wilderness boss alone leaves its loot for who dealt it`, async (t) => {
+    const player = inWilderness(t, 0, relics);
+    player.setAttribute("league:type", league);
+    const boss = core.NPC.create(CALLISTO, new core.Location(WILDERNESS[0] + 1, WILDERNESS[1] + 1, 0));
+    core.World.getNpcs().add(boss);
+    t.after(() => { if (boss.isRegistered()) core.World.getNpcs().remove(boss); });
+    player.getLocalNpcs = () => (boss.isRegistered() ? [boss] : []);
+    World.tick(2);
+    boss.setHitpoints(5);
+    await strike(player, boss);
+    assert.equal(boss.getHitpoints(), 5, "the blow is still to come");
+    const { addPendingDamage } = boss.getCombat().getHitQueue();
+    t.mock.method(boss.getCombat().getHitQueue(), "addPendingDamage", function (hits) {
+      for (const hit of hits) if (hit.getSource() === player) hit.setDamage(40); // only the dice are fixed
+      return addPendingDamage.call(this, hits);
+    });
+    const loot = () => core.World.getItems().filter((each) => !each.isPendingRemoval() && each.getOwner() === player.getUsername())
+      .map((each) => each.getItem().getId());
+    assert.ok(World.until(() => boss.getHitpoints() === 0, 12), `the blow lands: ${player.messages.at(-1)}`);
+    assert.ok(World.until(() => !boss.isRegistered() || loot().length > 0, 20), "he falls");
+    World.tick(2);
+    assert.ok(loot().includes(core.ItemIdentifiers.BIG_BONES), `loot: ${loot()}`);
+    assert.ok(player.messages.some((line) => line.includes("Callisto kill count is: <col=ff0000>1<")), player.messages.at(-1));
+  });
+}
 
 /** A Goblin beside the player, through the real NPC and world. */
 function goblin(t, dx, dy) {

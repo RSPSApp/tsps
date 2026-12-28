@@ -4,15 +4,14 @@ The Eyes of Glouphrie's exchanger opens the cache's native interface 111 with
 side inventory 185. Select a disc in the side inventory and press **Insert coin**;
 up to three tokens totalling at most 35 points can be reserved. **Exchange** offers
 up to four discs of equal total value and can be pressed again to reroll.
-**Accept exchange** commits the trade. **Cancel exchange** clears the preview.
+**Accept exchange** commits the trade and closes the machine. **Cancel exchange** clears the preview.
 
 The [Wiki quest guide](https://oldschool.runescape.wiki/w/The_Eyes_of_Glouphrie)
 describes equal-value exchanges and the 35-point limit. It also establishes that
 Brimstail's random discs are neither circles nor red shapes, and that yellow circles
 cannot be obtained. His two initial fixed discs are unchanged; the later three-disc
-bundle and replacement bundles now draw from the 18 eligible shapes. Until the fixed
-16/30/48 panel is randomised, Brimstail offers another bundle whenever the carried
-disc value is below its 94-point total, including after a low roll or lost discs.
+bundle and replacement bundles now draw from the 18 eligible shapes. He finds another
+bundle each time he is asked ([the panels](eyes-of-glouphrie-panel.md)).
 Players need three free slots; existing discs need not be dropped or banked.
 
 ## Native interface
@@ -57,5 +56,6 @@ dialogue route also exercises replacement awards with controlled random draws.
 arguments through the real cache CS2 VM, checking the native selected disc and input/output
 widgets. No game client or rendered scene was opened for this change.
 
-The quest's fixed lock/control-panel values, retained unlocking disc and existing cutscene
-approximations remain separate work; this change does not assert full quest parity.
+The lock's and the panel's numbers, the unlocking disc and the panels' sounds are in
+[Oaknock's panels](eyes-of-glouphrie-panel.md). The quest's cutscenes have their own pages,
+`eyes-of-glouphrie-*.md`; this page does not assert full quest parity.

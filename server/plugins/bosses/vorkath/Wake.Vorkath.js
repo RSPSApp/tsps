@@ -14,6 +14,7 @@
  * on one of the 8 tiles one step out from her corners and the middles of her sides, mostly
  * the one nearest the player (either of two equally near ones).
  */
+const Area = require("./Area.Vorkath");
 const Shared = require("./Shared.Vorkath");
 const CombatAchievements = require("./CombatAchievements.Vorkath");
 const Specials = require("./Specials.Vorkath");
@@ -131,14 +132,14 @@ function denyWakeAttack(event) {
  * Her Slayer credit comes as her death animation starts (live, three kills on a Blue Dragons task: the task's count
  * and her Slayer XP on that tick, 6 ticks before her kill count line), not with her death event. The killer is
  * read on the killing tick, before the death task clears the damage record; "slayer:credit-kill" credits them
- * then and keeps the death event from crediting again.
+ * then and keeps the death event from crediting again. A Slayer key still comes with her loot (`lootLater`).
  */
 function vorkathFalling({ npc }) {
   if (!npc || !Shared.isAwakeNpc(npc)) return;
   const killer = npc.getCombat?.().getKiller?.(false) ?? null;
   if (!killer) return;
   later(1, () => {
-    const credit = () => api.emitCustomEvent("slayer:credit-kill", { player: killer, npc });
+    const credit = () => api.emitCustomEvent("slayer:credit-kill", { player: killer, npc, lootLater: true });
     const wait = core.NPCDeathTask.ticksUntilAnimation(npc);
     if (wait > 0) later(wait, credit);
     else credit();
@@ -166,8 +167,14 @@ function lootTile(base, player, isWalkable, random = Math.random) {
   return nearest[Math.floor(random() * nearest.length)];
 }
 
+/** On a tile beside her; outside the rocks for a player who has left alive, as her crater is gone by then (ours). */
 function placeLoot(where) {
   if (!Shared.isAwakeId(where.npcId) && !Shared.isAwakeNpc(where.npc)) return;
+  if (where.npc?.__vorkathCrater?.isDestroyed()) {
+    where.location = new core.Location(...Area.OUTSIDE_TILE);
+    where.area = null;
+    return;
+  }
   const base = where.npc?.getLocation?.();
   if (!base) return;
   const z = base.getZ();

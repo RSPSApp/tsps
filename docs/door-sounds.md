@@ -21,11 +21,12 @@ The shared door plugin chooses the click sound from the closed loc ID for both
 operations. The regression test checks that each map swap and the actor's synth
 reach their recipients on the same tick, and that stale clicks are silent.
 
-Recording 3052 shows an unattended middle-tier close. At (3619, 3381, 0), the
-Open click at tick 7073 produces the loc swap and synth at tick 7075. The reverse
-swap at tick 7574 has no door sound for the nearby recorder. The server still
-sends positioned sound 60 on that timed close. Audio for the upper-tier
-`darkm_rich_door` family and unattended lower-tier closes still needs captures.
+Left open, both kinds close by themselves without a sound: 39 such closes, 499 to 503 ticks
+after the door opened, are recorded with a player near (29 middle-tier, 10 lower-tier; revision
+231 recordings 402, 411, 418, 3050 and 3052 among them), and none sends a door sound. At
+(3619, 3381, 0) in 3052 the Open click at tick 7073 swaps the loc with its synth at 7075, and the
+reverse swap at 7574 is silent. The other doors keep the positioned sound on a timed close. Audio
+for the upper-tier `darkm_rich_door` family still needs captures.
 [rsprox capture database](https://rsprox.net/database).
 
 ## Fremennik Isles doors

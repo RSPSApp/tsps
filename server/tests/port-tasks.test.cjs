@@ -52,6 +52,8 @@ const PANDEMONIUM_LEDGER = { x: 3061, y: 2985, z: 0 };
 const PORT_SARIM_LEDGER = { x: 3028, y: 3194, z: 0 };
 const JEWELLERY_TASK = 20; // Port Sarim jewellery delivery: the Pandemonium to Port Sarim, 78 XP
 
+const nextTick = () => PluginManager.getCoreApi().TaskManager.process();
+
 function createPlayer(level = 99) {
   const attributes = new Map();
   const log = [];
@@ -179,6 +181,8 @@ test("the ledger table: a crate in both hands at the cargo port, then delivered 
   assert.equal(common.heldCrate(player), undefined, "nothing to collect at Port Sarim");
   hooks.objects["Ledger table"]["Take-cargo"]({ player, location: PANDEMONIUM_LEDGER });
   assert.equal(common.heldCrate(player), 32682);
+  assert.equal(player.dialogues.length, 0, "its box comes a tick later");
+  nextTick();
   assert.ok(player.log.includes("seq 832") && player.log.includes("sendVarbit 19575=1") && player.log.includes("sendVarbit 19134=1"));
   assert.ok(player.log.includes("sendVarbit 19590=1"), "port_task_last_cargo_taken: slot 0");
   player.log.length = 0;
@@ -190,6 +194,8 @@ test("the ledger table: a crate in both hands at the cargo port, then delivered 
   Math.random = () => 0.5; // a coin bag, no shark paint
   try {
     hooks.objects["Ledger table"]["Deposit-cargo"]({ player, location: PORT_SARIM_LEDGER });
+    assert.equal(player.log.some((line) => line.startsWith("xp ")), false, "paid a tick after the crate is set down");
+    nextTick();
   } finally {
     Math.random = random;
   }
@@ -203,6 +209,24 @@ test("the ledger table: a crate in both hands at the cargo port, then delivered 
     "its entry on the board is drawn again");
 });
 
+test("a last crate handed in on the tick the player leaves is paid for once, at the next login", () => {
+  const player = createPlayer();
+  let online = true;
+  player.isRegistered = () => online;
+  player.setAttribute(common.SLOTS_ATTRIBUTE, [{ id: JEWELLERY_TASK, taken: 1, delivered: 0 }]);
+  common.carry(player, 32682, 0);
+  hooks.objects["Ledger table"]["Deposit-cargo"]({ player, location: PORT_SARIM_LEDGER });
+  online = false;
+  nextTick();
+  const paid = () => player.log.filter((line) => line === "xp 78").length;
+  assert.equal(paid(), 0);
+  assert.deepEqual(common.slots(player)[0], { id: JEWELLERY_TASK, taken: 1, delivered: 1 }, "saved as handed in");
+  online = true;
+  for (let login = 0; login < 2; login++) for (const handler of hooks.login) handler({ player });
+  assert.equal(paid(), 1);
+  assert.equal(common.slots(player)[0], null);
+});
+
 test("Pandemonium's crate is only its box: 100 XP, no bag and no task message (rsprox 235/242)", () => {
   const player = createPlayer();
   player.setAttribute(common.SLOTS_ATTRIBUTE, [{ id: 599, taken: 1, delivered: 0 }]);
@@ -211,6 +235,7 @@ test("Pandemonium's crate is only its box: 100 XP, no bag and no task message (r
   Math.random = () => 0;
   try {
     hooks.objects["Ledger table"]["Deposit-cargo"]({ player, location: PANDEMONIUM_LEDGER });
+    nextTick();
   } finally {
     Math.random = random;
   }
@@ -232,6 +257,7 @@ test("the Prying Times delivery pays only Sailing XP, with no reward bag or shar
   Math.random = () => 0; // a reward bag and shark paint would both be paid if the task allowed them
   try {
     hooks.objects["Ledger table"]["Deposit-cargo"]({ player, location: PANDEMONIUM_LEDGER });
+    nextTick();
   } finally {
     Math.random = random;
   }
@@ -364,6 +390,7 @@ test("crewmates carrying crates: the ledger counts theirs, says they'll help, an
   } };
   try {
     hooks.objects["Ledger table"]["Take-cargo"]({ player, location: PANDEMONIUM_LEDGER });
+    nextTick();
     assert.equal(events[0][0], "port-tasks:slots-changed");
     const [name, taken] = events.find(([event]) => event === "port-tasks:cargo-taken") ?? [];
     assert.equal(name, "port-tasks:cargo-taken");
@@ -378,7 +405,14 @@ test("crewmates carrying crates: the ledger counts theirs, says they'll help, an
     player.setAttribute(common.SLOTS_ATTRIBUTE, [{ id: SCIMITARS, taken: 3, delivered: 0 }]);
     common.setCrewCargo(player, 0, { crate, amount: 2, boatSlot: 0 });
     player.log.length = 0;
-    hooks.objects["Ledger table"]["Deposit-cargo"]({ player, location: { x: 2577, y: 2840, z: 0 } });
+    const random = Math.random;
+    Math.random = () => 0.5; // a coin bag, no shark paint line in between
+    try {
+      hooks.objects["Ledger table"]["Deposit-cargo"]({ player, location: { x: 2577, y: 2840, z: 0 } });
+      nextTick();
+    } finally {
+      Math.random = random;
+    }
     const delivered = events.find(([event]) => event === "port-tasks:crew-delivered")?.[1];
     assert.deepEqual([delivered?.crate, delivered?.amount, delivered?.boatSlot], [crate, 2, 0]);
     const messages = player.log.filter((line) => line.startsWith("message "));

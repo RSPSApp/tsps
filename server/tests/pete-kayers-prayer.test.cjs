@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
+require("./helpers/isolated-plugin-runtime.cjs")("pete-kayers-prayer");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
@@ -18,11 +19,13 @@ const Dragonfire = require("../plugins/combat/DragonfireProtection");
 const Common = require("../plugins/minigames/petekayer/Common.PeteKayer");
 const Session = require("../plugins/minigames/petekayer/Session.PeteKayer");
 const { START_BUTTON, starters } = require("../plugins/minigames/petekayer/Menu.PeteKayer");
+const Completion = require("../plugins/minigames/petekayer/Completion.PeteKayer");
 
 const { data } = Common;
 const PETE = [3139, 3630];
 const BESIDE = [3139, 3631];
 const CHALLENGES = 3;
+const TALK_TO = 1;
 const QUICK_EXIT = 3;
 const PRAYER_INDEX = 0;
 const MEDIUM_INDEX = 6;
@@ -122,15 +125,22 @@ async function startPrayer(t, f) {
   const session = Session.sessionOf(f.p);
   assert.equal(session !== null, true, "the challenge is running");
   arrive(f);
+  clickAway(f);
   return session;
 }
 
-const BESIDE_PARTNER = [2783, 5919];
+/** Closes what Pete is saying, as walking off does. */
+function clickAway(f) {
+  if (f.sender.getChatboxGroupId() >= 0) f.sender.sendInterfaceRemoval();
+}
+
+const BESIDE_PARTNER = [2660, 5929];
 const pace = (session) => (session.endless ? data.prayer.fasterTicks : data.prayer.everyTicks);
 
 /** Runs to just after the partner's next attack, praying against it (or against nothing). */
 function nextAttack(f, session, protect = true) {
   const { PrayerHandler } = core;
+  clickAway(f);
   f.p.setLocation(session.area.at(BESIDE_PARTNER));
   do {
     ticks();
@@ -148,6 +158,25 @@ test("Pete's Challenges opens the menu, and Start does nothing without it or on 
   assert.equal(menuOpen(f), true);
   await pressStart(f, EXPERT_INDEX);
   assert.equal(inChallenge(f), false, "the final challenge is locked");
+});
+
+test("Start pressed twice at once, and on every tick after, starts one challenge", async (t) => {
+  const f = actor(t);
+  f.inv.setItem(0, new core.Item(core.ItemIdentifiers.COAL, 3));
+  await openMenu(t, f);
+  const widgetId = D().getComponentId(START_BUTTON);
+  const press = { type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, buttonNum: 1, opId: 1, slot: PRAYER_INDEX, itemId: -1 };
+  await f.c.dispatch([press, { ...press }]);
+  f.c.processTurnPackets();
+  const session = Session.sessionOf(f.p);
+  assert.equal(session !== null, true);
+  for (let i = 0; i < 4; i++) {
+    ticks();
+    await send(f, { ...press });
+    assert.equal(Session.sessionOf(f.p) === session, true);
+  }
+  Session.end(f.p);
+  assert.deepEqual([f.inv.getAmount(core.ItemIdentifiers.COAL), inChallenge(f)], [3, false]);
 });
 
 test("a challenge holds the player's things and stats, and gives them back at Pete's side", async (t) => {
@@ -213,7 +242,23 @@ test("poison, an unused Vengeance and a Tele Block wait outside, and nobody tele
   assert.equal(f.p.getPoisonDamage(), 6);
   assert.equal(f.p.hasVengeanceReturn(), true);
   assert.ok(f.p.getCombat().getTeleblockTimer().secondsRemaining() > 0);
-  assert.equal(f.sender.isSubInterfaceOpen(D().getInterfaceId("pvp_icons")), true, "the Wilderness block is back in its slot");
+});
+
+test("the scoreboard has the slot beside the minimap, leaves the Wilderness block alone, and goes with the challenge", async (t) => {
+  const f = actor(t);
+  const open = (name) => f.sender.isSubInterfaceOpen(D().getInterfaceId(name));
+  const slots = [];
+  const mount = f.sender.sendSubInterface;
+  f.sender.sendSubInterface = function (target, group, ...rest) {
+    if (group === D().getInterfaceId("pvptut_scoreboard_ui")) slots.push(target);
+    return mount.call(this, target, group, ...rest);
+  };
+  f.sender.sendSubInterface(D().getComponentId("toplevel_osrs_stretch:pvp_icons"), D().getInterfaceId("pvp_icons"), 1);
+  await startPrayer(t, f);
+  assert.deepEqual(slots, [D().getComponentId("toplevel_osrs_stretch:overlay_hud")]);
+  assert.deepEqual([open("pvptut_scoreboard_ui"), open("pvp_icons")], [true, true]);
+  Session.end(f.p);
+  assert.deepEqual([open("pvptut_scoreboard_ui"), open("pvp_icons")], [false, true]);
 });
 
 test("a fight stays locked until the basics are complete, whatever the client sends", async (t) => {
@@ -296,7 +341,8 @@ test("a save made in a challenge holds the player's own character, and needs no 
   assert.deepEqual([p.getEquipment().getItems()[worn].getId(), p.getEquipment().getItems()[worn].getMeta()], [Ids.ABYSSAL_WHIP, { note: "kept" }]);
   assert.deepEqual([p.getSkillManager().getCurrentLevel(Skill.PRAYER), p.getSkillManager().getMaxLevel(Skill.PRAYER)], [12, 31]);
   assert.equal(p.getSpellbook() === MagicSpellbook.LUNAR, true);
-  assert.deepEqual([p.getSpecialPercentage(), p.getRunEnergy(), p.getPoisonDamage(), p.hasVengeanceReturn()], [40, 33, 6, true]);
+  assert.deepEqual([p.getSpecialPercentage(), p.getRunEnergy(), p.getPoisonDamage()], [40, 33, 6]);
+  assert.equal(p.hasVengeanceReturn(), false, "ends on logging out, as anywhere else");
   assert.equal(Dragonfire.getDragonfireProtectionTier(p), Dragonfire.DragonfireProtectionTier.ANTIFIRE);
   assert.equal(save.attributes[Dragonfire.ATTR_DRAGONFIRE_TIER]?.tier, Dragonfire.DragonfireProtectionTier.ANTIFIRE, "the tier a login rebuilds it from");
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], data.exit);
@@ -309,7 +355,18 @@ function plain(p) {
   return save;
 }
 
+/** Holds the clock still: the antifire and Vengeance timers run on real seconds, and a busy machine takes some. */
+function holdClock(t) {
+  for (const clock of [performance, Date]) {
+    const at = clock.now();
+    const own = Object.getOwnPropertyDescriptor(clock, "now");
+    clock.now = () => at;
+    t.after(() => (own ? Object.defineProperty(clock, "now", own) : delete clock.now));
+  }
+}
+
 test("a save made in a challenge is the one made just before it, but for the tile", async (t) => {
+  holdClock(t);
   const f = actor(t);
   const { Item, ItemIdentifiers: Ids, Skill, WeaponInterfaceManager } = core;
   const skills = f.p.getSkillManager();
@@ -444,6 +501,91 @@ test("an item that reached the player in the arena is in the save as well, or in
   assert.deepEqual(bankOf(g), [[Ids.SHARK, 7]], "the running world's bank is untouched");
 });
 
+test("an Ultimate Ironman's waits for the next login instead when there's no room, as after a logout", async (t) => {
+  const { Item, ItemIdentifiers: Ids, ItemOnGroundManager } = core;
+  const NOTED_SHARK = core.ItemDefinition.forId(Ids.SHARK).getNoteId();
+  const f = actor(t);
+  f.p.setAttribute("ironman:mode", "ultimate");
+  for (let slot = 0; slot < 28; slot++) f.inv.setItem(slot, new Item(Ids.LOBSTER, 1));
+  await startPrayer(t, f);
+  f.inv.adds(Ids.COINS, 500);
+  f.inv.adds(NOTED_SHARK, 20);
+  f.p.keepForNextLogin([new Item(Ids.COAL, 1)]); // Waiting already: it must not come back twice.
+  const said = t.mock.method(f.p, "sendMessage", () => {});
+  PM.emitServerShutdown({ timestamp: Date.now() });
+  const { save } = written(f.p);
+  written(f.p); // Nor when a second save follows.
+  assert.equal(said.mock.callCount(), 0, "a save tells the player nothing");
+  assert.deepEqual(swordsBeside(f.p), [[Ids.COAL, 1]], "the running world's player is untouched");
+
+  const g = reloaded(t, save);
+  assert.equal(g.inv.getAmount(Ids.LOBSTER), 28);
+  assert.deepEqual(g.p.getBanks().flatMap((bank) => bank?.getValidItems() ?? []), [], "nothing in a bank they can't open");
+  assert.deepEqual(swordsBeside(g.p), [[Ids.COINS, 500], [NOTED_SHARK, 20], [Ids.COAL, 1]]);
+  g.inv.deleteNumber(Ids.LOBSTER, 1);
+  PM.emitPlayerLogin({ player: g.p, username: g.p.getUsername(), isNewAccount: false });
+  ticks(2);
+  const dropped = ItemOnGroundManager.ownedBy(g.p.getUsername());
+  t.after(() => dropped.forEach((ground) => ItemOnGroundManager.deregister(ground)));
+  assert.equal(g.inv.getAmount(Ids.COINS), 500, "into the free slot");
+  assert.deepEqual(dropped.map((ground) => [ground.getItem().getId(), ground.getItem().getAmount()]), [[NOTED_SHARK, 20], [Ids.COAL, 1]]);
+  assert.deepEqual(swordsBeside(g.p), [], "once");
+});
+
+test("the arena is a walled yard: everyone can reach each other, and nobody can walk out", async (t) => {
+  const f = actor(t);
+  const session = await startPrayer(t, f);
+  const key = ([x, y]) => `${x},${y}`;
+  const reached = new Set([key(data.arena.player)]);
+  const next = [data.arena.player];
+  while (next.length && reached.size < 1000) {
+    const [x, y] = next.pop();
+    const from = session.area.at([x, y]);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const to = [x + dx, y + dy];
+      if (reached.has(key(to)) || !core.RegionManager.canMove(from.getX(), from.getY(), from.getX() + dx, from.getY() + dy, 0, 1, 1, session.area)) continue;
+      reached.add(key(to));
+      next.push(to);
+    }
+  }
+  assert.ok(reached.size < 400, `${reached.size} tiles`);
+  const spots = [data.arena.opponent, data.arena.pete, ...Object.values(data.combo.cast), ...data.freeze.stages.flatMap(({ partners }) => partners)];
+  assert.deepEqual(spots.filter((spot) => !reached.has(key(spot))), []);
+});
+
+test("hitpoints and prayer points are back to full each tick", async (t) => {
+  const f = actor(t);
+  await startPrayer(t, f);
+  const skills = f.p.getSkillManager();
+  const points = () => [core.Skill.HITPOINTS, core.Skill.PRAYER].map((skill) => skills.getCurrentLevel(skill));
+  const full = points();
+  for (const skill of [core.Skill.HITPOINTS, core.Skill.PRAYER]) skills.setCurrentLevel(skill, 1, true);
+  ticks();
+  assert.deepEqual(points(), full);
+});
+
+test("the Pete in the arena doesn't start the conversation he has outside", async (t) => {
+  const f = actor(t);
+  arrive(f);
+  await send(f, { type: "npc_option", index: pete(t).getIndex(), clickType: TALK_TO });
+  for (let i = 0; i < 6 && f.sender.getChatboxGroupId() < 0; i++) {
+    core.TaskManager.processWalkTo(f.p.getIndex());
+    ticks();
+  }
+  assert.equal(f.sender.getChatboxGroupId() >= 0, true, "outside he talks");
+  f.sender.sendInterfaceRemoval();
+  const session = await startPrayer(t, f);
+  const tutor = [...session.npcs].find((npc) => npc !== session.partner);
+  f.p.setLocation(tutor.getLocation().transform(1, 0));
+  await send(f, { type: "npc_option", index: tutor.getIndex(), clickType: TALK_TO });
+  for (let i = 0; i < 6; i++) {
+    core.TaskManager.processWalkTo(f.p.getIndex());
+    ticks();
+  }
+  assert.equal(f.p.getDialogueManager().getCurrent().getText(), data.prayer.talk[1][1], "he explains the challenge again");
+  assert.equal(inChallenge(f), true);
+});
+
 test("the Pete in the arena leads out, and the arena's NPCs go with it", async (t) => {
   const f = actor(t);
   const session = await startPrayer(t, f);
@@ -517,7 +659,7 @@ test("stepping away puts an attack off and doesn't call it off", async (t) => {
   assert.equal(queue.hasPendingWork(), true);
 });
 
-test("the first completion's supplies wait for a total level of 750, and come once", async (t) => {
+test("the first completion's supplies are due from a total level of 750, and come once", async (t) => {
   const f = actor(t);
   const restore = D().getObjId("cert_blighted_4dose2restore");
   const finishOne = async () => {
@@ -525,13 +667,17 @@ test("the first completion's supplies wait for a total level of 750, and come on
     assert.equal(session.endless, false, "every visit counts to seven again");
     for (let i = 0; i < data.prayer.goal; i++) nextAttack(f, session);
     Session.end(f.p);
+    assert.equal(f.inv.getAmount(restore), 0, "nothing on the way out");
+    Completion.claim(f.p);
   };
   await finishOne();
   assert.equal(f.inv.getAmount(restore), 0, "below 750");
   const skills = f.p.getSkillManager();
   for (const skill of core.Skill.values()) if (skills.getTotalLevel() < data.claimTotalLevel) skills.setMaxLevels(skill, 99, false);
-  await finishOne();
+  assert.equal(Completion.due(f.p).length, 1, "it waited");
+  Completion.claim(f.p);
   assert.equal(f.inv.getAmount(restore), 20);
+  f.inv.delete(restore, 20);
   await finishOne();
-  assert.equal(f.inv.getAmount(restore), 20, "once");
+  assert.equal(f.inv.getAmount(restore), 0, "once");
 });

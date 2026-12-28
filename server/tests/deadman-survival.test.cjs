@@ -46,6 +46,22 @@ test("only a skulled Deadman character is refused the dive, the private fight an
   }
 });
 
+test("during combat a Deadman character is refused Death's Office", () => {
+  const { before } = world(true);
+  const fighting = (profile, sinceAttacked, sincePlayer, coming = false) => Object.assign(character(profile), {
+    getCombat: () => ({ getHitQueue: () => ({ hasIncomingPlayerHit: () => coming }), ticksSinceAttacked: () => sinceAttacked, ticksSinceAttackedByPlayer: () => sincePlayer }),
+  });
+  // [profile, ticks since attacked, ticks since a player's attack, a hit on its way, refused]
+  for (const [profile, attacked, byPlayer, coming, office] of [
+    ["deadman", 15, 15, false, true], ["deadman", 16, 16, false, false], ["deadman", 3, Infinity, false, true],
+    ["deadman", Infinity, Infinity, true, true], ["main", 1, 1, true, false],
+  ]) {
+    const click = { objectId: 1, definition: { getName: () => "Death's domain" }, player: fighting(profile, attacked, byPlayer, coming), handled: false };
+    for (const handler of before) handler(click);
+    assert.equal(click.handled, office);
+  }
+});
+
 test("an ordinary world attaches nothing", () => {
   const { custom, before } = world(false);
   assert.deepEqual([Object.keys(custom), before.length], [[], 0]);

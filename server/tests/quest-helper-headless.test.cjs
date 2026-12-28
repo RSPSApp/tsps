@@ -111,7 +111,7 @@ test('the client result is tapped without changing what the browser receives',as
 function scenePlayer(overrides={}) {
  const at={x:3206,y:3214,z:0,...overrides};
  return {
-  getLocation:()=>({getX:()=>at.x,getY:()=>at.y,getZ:()=>at.z}),getIndex:()=>7,getUsername:()=>'Fixture',
+  getLocation:()=>({getX:()=>at.x,getY:()=>at.y,getZ:()=>at.z}),getIndex:()=>7,getUsername:()=>'Fixture',getWeightKg:()=>12,
   getInventory:()=>({getItems:()=>[{getId:()=>1933,getAmount:()=>1}]}),getEquipment:()=>({getItems:()=>[]}),
   getFrameUpdater:()=>({interfaceTextMap:new Map([[65536,{currentState:'Hello'}]])}),
  };
@@ -139,6 +139,13 @@ test('the snapshot uses the client scene base and the bridge field names',()=>{
  assert.deepEqual(snapshot.skills,{HITPOINTS:{real:10,boosted:10,xp:1154}});
  assert.equal(snapshot.instanceTemplateChunks,undefined);
  assert.equal(snapshot.hintArrowNpcIndex,-1);
+ assert.equal(snapshot.weight,12);
+});
+
+test('a multi-NPC keeps its type id and gives the shown form as its composition',()=>{
+ const shown={...scene(),npcs:[{...scene().npcs[0],shownId:4626}]};
+ const [npc]=collectQuestHelperSnapshot(sceneDeps(()=>shown),scenePlayer()).npcs;
+ assert.deepEqual([npc.id,npc.transformedId],[2,4626]);
 });
 
 test('the scene base always contains the player tile',()=>{
@@ -165,6 +172,16 @@ test('every mapped widget survives the bridge protocol shape',()=>{
  const noUpdater=scenePlayer();
  noUpdater.getFrameUpdater=undefined;
  assert.deepEqual(collectQuestHelperSnapshot(sceneDeps(scene),noUpdater).widgets,[]);
+});
+
+test('an open puzzle screen shows the text, models and titles the cache gives it',()=>{
+ const looks={471:[[1,{x:0,y:-2,parent:0,text:'Balloon Controls'}]],588:[[1,{x:251,y:128,parent:null,model:27214}]],739:[[2,{x:0,y:0,parent:1,title:'Select Your Goblin'}]]};
+ const deps={...sceneDeps(()=>({npcs:[],objects:[],groundItems:[]})),interfaceLooks:group=>new Map(looks[group])};
+ const open=(...groups)=>{const player=scenePlayer();player.getPacketSender=()=>({getOpenSubInterfaces:()=>groups.map(groupId=>({groupId}))});player.getFrameUpdater=undefined;return collectQuestHelperSnapshot(deps,player).widgets;};
+ assert.deepEqual(open(),[]);
+ assert.deepEqual(open(470,471).map(widget=>[widget.id,widget.text]),[[471<<16|1,'Balloon Controls']],'470 is no puzzle');
+ assert.equal(open(588)[0].modelId,27214);
+ assert.deepEqual(open(739)[0].dynamicChildren,[{id:739<<16|2,index:1,text:'Select Your Goblin'}]);
 });
 
 test('an open text-less modal lists its root component (Dwarf Cannon repair, 409:0)',()=>{

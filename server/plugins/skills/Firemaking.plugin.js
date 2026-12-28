@@ -1,5 +1,8 @@
 const Logs = require("./firemaking/Logs.Firemaking");
 const Rest = require("./firemaking/Rest.Firemaking");
+const PoisonDynamite = require("./firemaking/PoisonDynamite.Firemaking");
+const Dynamite = require("./firemaking/Dynamite.Firemaking");
+const LitDynamite = require("./firemaking/LitDynamite.Firemaking");
 
 module.exports = {
   ...Logs,
@@ -7,9 +10,12 @@ module.exports = {
   config: {
     "Firemaking:tickRateMultiplier": require("./SkillActions").tickRateConfig("lighting retries and tending fires"),
   },
-  description: "Firemaking: lighting logs in the inventory or on the ground, Forester campfire tending and resting.",
+  description: "Firemaking: lighting logs in the inventory or on the ground, Forester campfire tending and resting, and dynamite, plain and poisoned.",
   register(api) {
     Logs.attach(api);
     Rest.attach(api);
+    PoisonDynamite.attach(api);
+    Dynamite.attach(api);
+    LitDynamite.attach(api);
   },
 };

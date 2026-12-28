@@ -116,6 +116,11 @@ function keepAlive(event) {
   player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 1, true);
 }
 
+/** The Items Kept on Death screen: a safe area. */
+function deathNotice(notice) {
+  if (T.isActive(notice.player)) notice.safe = true;
+}
+
 module.exports = function attach(api) {
   core = api.core;
   Items = core.ItemIdentifiers;
@@ -128,4 +133,5 @@ module.exports = function attach(api) {
   api.onCombatHitRoll(onCombatHitRoll);
   api.onCanGainExperience(capTraining);
   api.onPlayerBeforeDeath(keepAlive);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
 };

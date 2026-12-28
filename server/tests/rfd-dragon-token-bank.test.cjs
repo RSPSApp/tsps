@@ -209,7 +209,7 @@ function completeLegendsPrerequisites(p) {
   for (const key of ["family_crest", "heroes_quest", "lost_city", "merlins_crystal", "shield_of_arrav",
     "dragon_slayer_i", "shilo_village", "jungle_potion", "druidic_ritual", "underground_pass",
     "biohazard", "plague_city", "waterfall_quest"]) questOf(key).setStage(p, questOf(key).completionValue);
-  questOf("legends_quest").setStage(p, 5);
+  questOf("legends_quest").setStage(p, questOf("legends_quest").startedValue);
 }
 
 test("Inspect on Sir Amik refuses without the quest points or the Legends' prerequisites and starts no other quest", async t => {
@@ -364,12 +364,12 @@ test("the real pen door: the guards' leave and five rocks step the diver in and 
   f.p.setAttribute("recipe-for-disaster:pirate-rocks", 5);
   const door = { type: "object_option", id: 12468, x: 2975, y: 9514, clickType: 1 };
   assert.ok(core.MapObjects.getPrivateArea(f.p, door.id, new core.Location(door.x, door.y, 1)));
-  await councilSend(f, door);
+  await councilSend(f, door, 9); // the door holds the player (1172-1178, 1298-1303)
   // RFD-PiratePete tick 1172: one step in; on the sea bed.
   assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2975, 9515]);
   assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), true);
   assert.ok(f.messages.includes("With the rocks in your pocket you can quite easily land on the sea bed."));
-  await councilSend(f, door);
+  await councilSend(f, door, 9);
   assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2975, 9514]);
   assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), false);
   f.p.setAttribute("recipe-for-disaster:pirate-rocks", 0);
@@ -423,22 +423,28 @@ test("climbing the anchor with mudskipper hides loses them on the way up", async
   assert.ok(f.messages.includes("You return to port."));
 });
 
-// Review of #8169, finding 2: out and straight back in through the pen door; the exit's kick-off must not run inside.
-test("a quick out-and-in at the pen door keeps the weapon and sends no kick-off", async t => {
+// Review of #8169, finding 2: the exit's kick-off must not run inside the pen. Live holds the player for it (RFD-PiratePete
+// ticks 1298-1303, #8306), so a click straight back in does nothing, and one after the hold goes in without a kick-off.
+test("a quick out-and-in at the pen door kicks off outside, once, and lands inside", async t => {
   const f = diver(t, [2975, 9513, 1]);
   f.p.setAttribute("recipe-for-disaster:pirate-state", 2 | 8 | 32);
   f.p.setAttribute("recipe-for-disaster:pirate-stage", 80);
   f.p.setAttribute("recipe-for-disaster:pirate-rocks", 5);
-  f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.BRONZE_SWORD, 1));
+  f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.RUNE_SCIMITAR, 1));
   const door = { type: "object_option", id: 12468, x: 2975, y: 9514, clickType: 1 };
-  await councilSend(f, door);
+  const kickOffs = () => f.messages.filter(text => text === "You kick off from the sea bed and begin swimming again.").length;
+  await councilSend(f, door, 9);
   assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), true);
   await councilSend(f, door, 1);
   await councilSend(f, door, 8);
+  assert.equal(f.p.getLocation().getY(), 9514, "the click under the hold is ignored");
+  assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), false);
+  assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.RUNE_SCIMITAR), 1);
+  assert.equal(kickOffs(), 1);
+  await councilSend(f, door, 9);
   assert.equal(f.p.getLocation().getY(), 9515);
   assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), true);
-  assert.equal(f.p.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), core.ItemIdentifiers.BRONZE_SWORD);
-  assert.ok(!f.messages.includes("You kick off from the sea bed and begin swimming again."), JSON.stringify(f.messages));
+  assert.equal(kickOffs(), 1);
 });
 
 // Review of #8169, finding 3 (inferred: no recording dies underwater): a death leaves the sea as a teleport does.
@@ -454,3 +460,85 @@ test("dying in the crab pen loses the pocket rocks and the sea-bed flag", async 
   assert.equal(f.p.getAttribute("recipe-for-disaster:pirate-on-floor"), false);
   assert.ok(f.messages.includes("You have lost all of the rocks you had collected."));
 });
+
+
+for (const legendsStage of [0, 1, 2, 4, 5, 75]) {
+  test(`Sir Amik inspection accepts started Legends' Quest at stage ${legendsStage}`, async t => {
+    const f = councilActor(t);
+    completeLegendsPrerequisites(f.p);
+    questOf("legends_quest").setStage(f.p, legendsStage);
+    f.p.setAttribute("quest.points", 107);
+    await inspectGuest(f, sirAmik);
+    if (legendsStage === 0) {
+      assert.ok(f.messages.some(text => text.includes("Legends' Quest prerequisites")));
+      assert.equal(f.p.getDialogueManager().getCurrent(), undefined);
+      assert.ok(!f.p.getAttribute("recipe-for-disaster:amik-state"));
+    } else {
+      const lines = await readCouncil(f);
+      assert.match(lines[0] ?? "", /To protect this noble knight/);
+      assert.equal(f.p.getAttribute("recipe-for-disaster:amik-state"), 1);
+    }
+    assert.equal(questOf("legends_quest").getStage(f.p), legendsStage, 'inspection does not advance Legends');
+  });
+}
+
+test("started Legends does not bypass Sir Amik's completed-quest prerequisites", async t => {
+  const f = councilActor(t);
+  completeLegendsPrerequisites(f.p);
+  questOf("family_crest").setStage(f.p, 0);
+  f.p.setAttribute("quest.points", 107);
+  await inspectGuest(f, sirAmik);
+  assert.ok(f.messages.some(text => text.includes("Legends' Quest prerequisites")));
+  assert.equal(f.p.getDialogueManager().getCurrent(), undefined);
+  assert.ok(!f.p.getAttribute("recipe-for-disaster:amik-state"));
+});
+
+const COOK_ADVICE_PAGE = "Recipe for Disaster/Another Cook's Quest";
+const PIRATE_ADVICE_PAGE = 'Recipe for Disaster/Freeing Pirate Pete';
+const RFD_COOK_ID = 4626; // Cook, as named in both generated transcripts.
+function cookVariant(p) {
+  return PM.emitNpcDialogueVariant({player:p,npcId:RFD_COOK_ID,definition:core.NpcDefinition.forId(RFD_COOK_ID),
+    pages:[{page:COOK_ADVICE_PAGE,variants:['recipe-for-success']},{page:PIRATE_ADVICE_PAGE,variants:['starting-out-talking-to-the-cook','finishing-up-talking-to-the-cook']}]});
+}
+
+for(const rescuedFlags of [4,63]){
+  test(`Cook's full menu and Sir Amik recipe remain reachable after freeing Pirate Pete (flags ${rescuedFlags})`,async t=>{
+    const f=councilActor(t,{flags:rescuedFlags});
+    f.p.setAttribute('recipe-for-disaster:pirate-state',1023);
+    f.p.setAttribute('recipe-for-disaster:timebubble-exposition',true);
+    completeLegendsPrerequisites(f.p);f.p.setAttribute('quest.points',107);
+    await inspectGuest(f,sirAmik);await readCouncil(f);
+    const variant=cookVariant(f.p);
+    assert.deepEqual(variant,{page:COOK_ADVICE_PAGE,variant:'recipe-for-success'});
+    assert.equal(QuestRuntime.startTranscript(PM.createApi('RecipeForDisaster'),f.p,RFD_COOK_ID,variant.page,variant.variant),true);
+    const spoken=[];
+    async function menu(){
+      for(let i=0;i<90;i++){
+        const pending=core.MultiChatboxPrompt.getPending(f.p);if(pending)return pending.options;
+        const entry=f.p.getDialogueManager().getCurrent();if(!entry)return null;
+        if(entry.getText?.())spoken.push(entry.getText());
+        const group=f.p.getPacketSender().getChatboxGroupId();
+        await councilSend(f,{type:'dialogue_continue',widgetId:(group<<16)|([217,231].includes(group)?5:0),childIndex:-1},1);
+      }
+      assert.fail('Cook dialogue did not reach a menu');
+    }
+    async function choose(label){
+      const pending=core.MultiChatboxPrompt.getPending(f.p);
+      const slot=pending?.options.indexOf(label)+1;assert.ok(slot>0,`offered ${label}`);
+      await councilSend(f,{type:'dialogue_continue',widgetId:core.MultiChatboxPrompt.OPTIONS_WIDGET_ID,childIndex:slot},1);
+      return menu();
+    }
+    assert.deepEqual(await menu(),['Protecting the Dwarf','Protecting the Goblins','Protecting the Pirate','More...']);
+    const second=await choose('More...');assert.ok(second?.includes('Protecting the Lumbridge Guide'));
+    const third=await choose('More...');assert.ok(third?.includes('Protecting Sir Amik Varze'));
+    // Back through both pages, then forward again: navigation itself must not close the conversation.
+    assert.ok((await choose('Previous...'))?.includes('Protecting the Lumbridge Guide'));
+    assert.ok((await choose('Previous...'))?.includes('Protecting the Dwarf'));
+    await choose('More...');await choose('More...');
+    await choose('Protecting Sir Amik Varze');
+    assert.ok(spoken.some(line=>/blend together.*milk and some cream/i.test(line)),'Cook actually explains the recipe');
+    assert.ok(spoken.some(line=>/cornflour/i.test(line)),'the explanation is not just an empty menu option');
+    assert.equal(f.p.getAttribute('recipe-for-disaster:rescues'),rescuedFlags,'asking advice grants no rescue');
+    assert.equal(questOf('legends_quest').getStage(f.p),questOf('legends_quest').startedValue);
+  });
+}

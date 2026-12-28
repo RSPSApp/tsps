@@ -147,7 +147,7 @@ for (const [name, enter] of Object.entries(FIGHTS)) {
 
 const COPIES = [
   ["the Karamjan temple", [2943, 2894, 0], [2942, 2892, 0], "DragonSlayerIIKaramjaArea", null],
-  ["the Ungael laboratory", [2248, 4077, 0], [2248, 4077, 0], "DragonSlayerIIUngaelLabArea", "dragon-slayer-ii:vorkath-defeated"],
+  ["the Ungael laboratory", [2248, 4077, 0], [2247, 4078, 0], "DragonSlayerIIUngaelLabArea", "dragon-slayer-ii:vorkath-defeated"],
   ["the Shayzien Crypts", [1483, 3548, 0], [1483, 3548, 0], "DragonSlayerIIKourendCryptArea", "dragon-slayer-ii:kourend-crypt-ready"],
 ];
 for (const [name, entrance, exit, area, needs] of COPIES) {

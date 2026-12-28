@@ -19,6 +19,7 @@
  */
 
 const agilityWaived = require("../../skills/AgilityWaiver");
+const { died } = require("../../world/Landing");
 const Shared = require("./Shared.GuardiansOfTheRift");
 const Game = require("./Game.GuardiansOfTheRift");
 const Records = require("./Records.GuardiansOfTheRift");
@@ -89,6 +90,10 @@ function stepThrough(player, tile, visible) {
   Shared.sound(player, PORTAL_SOUND);
   Shared.later(2, () => {
     if (!player.isRegistered()) return;
+    if (died(player)) {
+      Shared.setVarbit(player, Shared.VARBIT.PORTAL_BOTTOM_VISIBLE, visible ? 0 : 1);
+      return overlay(player, false);
+    }
     Shared.spam(player, "You step through the portal and find yourself in another part of the temple.");
     player.moveTo(Shared.location(tile));
     if (Records.setting(player, "gotr_colourful_fade_disabled") !== 1) {

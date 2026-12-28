@@ -189,7 +189,7 @@ function combatClass(api) {
                   splashPlayer
                     .getCombat()
                     .getHitQueue()
-                    .addPendingDamage([new HitDamage(Misc.getRandom(EXPLOSION_MAX_HIT), HitMask.RED)]);
+                    .addPendingDamage([new HitDamage(Misc.getRandom(EXPLOSION_MAX_HIT), HitMask.RED).markAttack()]);
                 }
               }
             }

@@ -18,6 +18,8 @@
  * Wiki: until it ends or the player dies). A logout leaves the player outside the door (Wiki) with the
  * present's item back; dying costs the cat (Wiki).
  */
+const { died: fell } = require("../../world/Landing");
+
 function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
   const { Location, NpcIdentifiers, Misc, Skill, ForceMovement, TaskManager, CountdownTask } = api.core;
   const { createQuestScenes } = require("../QuestScenes");
@@ -398,7 +400,7 @@ function createPyramid(api, state, common, { STAGE, VARBIT, JARS }) {
       return true;
     }
     common.animate(player, "reach_for_ladder");
-    steps(player)(1, () => toTown(player));
+    steps(player)(1, () => !fell(player) && toTown(player));
     return true;
   }
 

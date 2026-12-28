@@ -441,6 +441,7 @@ function refuseTelegrab(event) {
 
 /** An open bag in the Wilderness takes what is picked up, unless it is a supply the player keeps out. */
 function pickUp(event) {
+  if (event.source === "telegrab") return;
   const { player } = event;
   const bag = bagFor(player);
   const item = event.groundItem.getItem();
@@ -542,7 +543,9 @@ function bankSlot(player, bag, slot, amount) {
     const moving = Math.min(stored.amount, left);
     const source = new core.Inventory(player);
     source.setItem(0, new Item(stored.id, moving, stored.meta));
-    if (core.PluginManager.emitCanBankItem(player, source.forSlot(0)) === false) continue;
+    // A stack is judged whole, as in the inventory; single items are judged one at a time.
+    const judged = new Item(stored.id, isStackable(stored.id) ? stored.amount : moving, stored.meta);
+    if (core.PluginManager.emitCanBankItem(player, judged) === false) continue;
     // Use the inventory transfer's note conversion, metadata, capacity and search rules without sending a staged inventory.
     source.switchItem(tab, source.forSlot(0).clone(), false, 0, false);
     const moved = moving - source.forSlot(0).getAmount();
@@ -632,8 +635,10 @@ function dropOnDeath(event) {
   if (killer && killer !== player) {
     pendingDeaths.set(player, { items: bagItems(event.item), location: event.location, area: event.area });
   } else {
+    // The Revenant Caves' death to no player loses them as one to a player does: food and potions are destroyed.
+    const pvp = PlayerDeathTask.costsAsPvp(player, killer);
     for (const { id, amount, meta } of bagItems(event.item)) {
-      if (!PlayerDeathTask.allowsLoot(player, killer, id)) continue;
+      if ((pvp && isSupply(id)) || !PlayerDeathTask.allowsLoot(player, killer, id)) continue;
       const item = new Item(id, amount, meta);
       fromBag.add(item);
       event.extraDrops.push(item);

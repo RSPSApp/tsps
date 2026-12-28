@@ -8,6 +8,7 @@
  */
 const Guild = require("./Common.WarriorsGuild");
 const Animator = require("./Animator.WarriorsGuild");
+const { died } = require("../../world/Landing");
 
 const ENTRY_TOKENS = 100;
 const TOKENS_PER_MINUTE = 10;
@@ -21,6 +22,11 @@ const RELEASED_TIER_ATTRIBUTE = "warriors-guild:released-tier";
 const LORELAI_ATTRIBUTE = "warriors-guild:basement-unlocked";
 /** The room a player is inside and its clock, kept current so any save (autosave, shutdown, logout) can resume it ({} when outside). */
 const ROOM_ATTRIBUTE = "warriors-guild:room";
+/** Both hosts' words for the cape: "You must keep your attack skillcape or max cape equipped to stay in the area." */
+const CAPE_OFF = {
+  top: "attempting-to-take-off-the-attack-cape-or-max-cape-while-in-the-room",
+  basement: "getting-kicked-out-after-unequipping-attack-cape-or-max-cape-while-in-the-room",
+};
 
 /**
  * Warriors' Guild varbits on varp 788 (rev 243 cache + rev 242/243 captures):
@@ -39,6 +45,8 @@ const BASEMENT_ROOM = [{ minX: 2905, maxX: 2941, minY: 9957, maxY: 9965 }, { min
 // Live (rev 242 4bdb1923 t752-753, t1964-1965): ladder 10042 down plays seq 828, teleporting +1t later.
 const LADDER_DOWN = { at: [2833, 3542, 0], to: [2907, 9968, 0], animation: 828 };
 const LADDER_UP = { at: [2906, 9968, 0], to: [2834, 3542, 0], animation: 828 };
+/** As the door opens for a cape wearer (rsprox 1451 tick 76, 1685 tick 269; normal world 367). */
+const LORELAI_FREE_ENTRY = "Lorelai recognizes your skillcape and allows you to enter without tokens.";
 
 const METALS = ["bronze", "iron", "steel", "black", "mithril", "adamant", "rune"];
 const DRAGON_TIER = METALS.length;
@@ -231,7 +239,9 @@ function climbLadder({ player, location }) {
   const ladder = [LADDER_DOWN, LADDER_UP].find(({ at }) => location.x === at[0] && location.y === at[1] && location.z === at[2]);
   if (!ladder) return false;
   player.performAnimation(new Guild.core.Animation(ladder.animation));
-  Guild.later(player, 1, () => player.moveTo(Guild.tile(...ladder.to)));
+  Guild.later(player, 1, () => {
+    if (!died(player)) player.moveTo(Guild.tile(...ladder.to));
+  });
 }
 
 function basementUnlocked(player) {
@@ -271,7 +281,8 @@ function useBasementDoor({ player, object, location }) {
       "You don't have enough Warrior Guild Tokens to enter the cyclopes enclosure yet, collect at least 100 then come back.");
     return true;
   }
-  enter(player, "basement", object, Guild.tile(BASEMENT_DOOR.x + 1, BASEMENT_DOOR.y, 0), DRAGON_TIER);
+  if (enter(player, "basement", object, Guild.tile(BASEMENT_DOOR.x + 1, BASEMENT_DOOR.y, 0), DRAGON_TIER)
+    && Guild.wearsAttackCape(player)) player.sendMessage(LORELAI_FREE_ENTRY);
   return true;
 }
 
@@ -348,7 +359,11 @@ function spendTime({ player }) {
     return;
   }
   state.arriving = 0;
-  if (state.free) return;
+  if (state.free) {
+    // The kill ends the fight, not the end of its death animation: another cyclops would have attacked by then.
+    if (!Guild.wearsAttackCape(player) && !Guild.core.CombatFactory.inCombat(player)) showOut(player, state);
+    return;
+  }
   if (state.graceTicks >= 0) {
     if (--state.graceTicks <= 0) {
       clearRoom(player);
@@ -375,12 +390,21 @@ function spendTime({ player }) {
   }
 }
 
-/** Whoever came in on their cape keeps it on while they stay. */
+/**
+ * Whoever came in on their cape keeps it on while they stay. Another cape may take its place, but unless that one is
+ * free too, its wearer is pulled out once out of combat (Wiki, Attack cape), in `spendTime`.
+ */
 function keepCapeOn(event) {
   const state = inside.get(event.player);
-  if (!state?.free || event.slot !== Guild.core.Equipment.CAPE_SLOT) return;
+  if (!state?.free || event.slot !== Guild.core.Equipment.CAPE_SLOT || event.replacement) return;
   event.allow = false;
-  Guild.playTranscript(api, event.player, host(state.room), "getting-kicked-out-after-unequipping-attack-cape-or-max-cape-while-in-the-room");
+  Guild.playTranscript(api, event.player, host(state.room), CAPE_OFF[state.room]);
+}
+
+function showOut(player, state) {
+  clearRoom(player);
+  player.moveTo(exitTile(state.room));
+  Guild.playTranscript(api, player, host(state.room), CAPE_OFF[state.room]);
 }
 
 /** Logging out inside a room keeps its clock and the defender it drops; nothing is charged or reset. */
@@ -418,7 +442,7 @@ function resumeRoom({ player }) {
 function dropDefenders({ player, npc, npcId, drops }) {
   const top = TOP_CYCLOPES.has(npcId);
   if (!top && !BASEMENT_CYCLOPES.has(npcId)) return;
-  // The exported table lists every defender as a plain drop; which one drops depends on the killer.
+  // The exported table lists every defender; which one drops depends on the killer.
   for (let i = drops.length - 1; i >= 0; i--) if (TIERS.has(drops[i].itemId)) drops.splice(i, 1);
   const state = inside.get(player);
   if (!state || state.room !== (top ? "top" : "basement") || npc.getLocation().getZ() !== player.getLocation().getZ()) return;
@@ -438,11 +462,10 @@ function defenderBoost(player, itemId) {
   return rules.reduce((value, rule) => (rule.pattern.test(name) ? value * rule.multiplier : value), 1);
 }
 
-/** Ranged and magic do nothing to the guild's cyclopes and animated armour. */
-function meleeOnly({ npc, hit }) {
-  if (!MELEE_ONLY.has(npc.getId())) return;
+/** Ranged and magic do nothing to the guild's cyclopes and animated armour (Wiki), so they pay no damage experience. */
+function meleeOnly(event) {
   const { CombatType } = Guild.core;
-  if (hit.getCombatType() === CombatType.RANGED || hit.getCombatType() === CombatType.MAGIC) hit.setTotalDamage(0);
+  if (event.combatType === CombatType.RANGED || event.combatType === CombatType.MAGIC) event.immune = true;
 }
 
 module.exports = function attachCyclopes(pluginApi) {
@@ -464,5 +487,5 @@ module.exports = function attachCyclopes(pluginApi) {
   api.onPlayerLogout(leaveRooms);
   api.onPlayerLogin(resumeRoom);
   api.onCustomEvent("npc-drops:roll", dropDefenders);
-  api.onNpcHitModify(meleeOnly);
+  api.onNpcImmune([...MELEE_ONLY], meleeOnly);
 };

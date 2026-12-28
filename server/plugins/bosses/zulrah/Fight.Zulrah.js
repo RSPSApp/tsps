@@ -22,6 +22,7 @@ const Shared = require("./Shared.Zulrah");
 const CombatAchievements = require("./CombatAchievements.Zulrah");
 const { PhaseCursor } = require("./Rotations.Zulrah");
 const { Hazards, envenom } = require("./Hazards.Zulrah");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const MAX_HIT = 41;
 const STEP_TICKS = 3;
@@ -156,6 +157,19 @@ function idleMethod() {
   };
 }
 
+const ROOM_FLOOR_TICKS = 18_000;
+const SCROLL_BOX_TICKS = 200;
+/** What a player drops by hand in the shrine lies the ordinary 300 ticks (rsprox_transcripts/234/00820.txt t12029). */
+const HAND_DROP_TICKS = 300;
+
+let scrollBoxSet = null;
+function scrollBoxIds() {
+  if (scrollBoxSet) return scrollBoxSet;
+  const { ItemIdentifiers } = Shared.core();
+  scrollBoxSet = new Set(Object.keys(ItemIdentifiers).filter((key) => key.startsWith("SCROLL_BOX_")).map((key) => ItemIdentifiers[key]));
+  return scrollBoxSet;
+}
+
 let ArenaClass = null;
 
 function arenaClass() {
@@ -172,6 +186,12 @@ function arenaClass() {
       return "Zulrah's shrine";
     }
 
+    /**
+     * Live: what a kill leaves on this room's floor lasts 18,000 ticks, tradeable or not, a scroll box 200
+     * (rsprox_transcripts/234/00820.txt t10668, 237/01161.txt t17089). What a player drops by hand is {@link onItemDropPolicy}'s.
+     */
+    groundItemDespawnDelay(itemId) { return scrollBoxIds().has(itemId) ? SCROLL_BOX_TICKS : ROOM_FLOOR_TICKS; }
+
     isMulti() {
       return true;
     }
@@ -183,6 +203,13 @@ function arenaClass() {
     }
   };
   return ArenaClass;
+}
+
+/** A stack a player drops by hand in the shrine keeps the ordinary lifetime; one with its own (a juggled clue) is left as it is. */
+function onItemDropPolicy(event) {
+  if (!(event.player?.getPrivateArea?.() instanceof arenaClass())) return;
+  if (event.ground?.despawnDelay != null) return;
+  event.ground = { ...event.ground, despawnDelay: HAND_DROP_TICKS };
 }
 
 const fights = new Map();
@@ -216,6 +243,8 @@ class ZulrahFight {
     this.startedAt = 0;
     this.teleport = null;
     this.stage = "waiting";
+    /** Zulrah had fallen when the fight ended: the cycle it ended on, until the kill is counted. */
+    this.fellBeforeEnd = null;
     this.task = null;
     fights.set(player, this);
   }
@@ -256,6 +285,9 @@ class ZulrahFight {
     }
     const npc = this.zulrah;
     npc.setStatRestoreTicks?.(STAT_RESTORE_TICKS);
+    // Only this player can hurt it, so a wait between their last hit and the end (for the tail to set off Vengeance,
+    // Wiki: Snake Rebound) doesn't cost them the kill.
+    npc.getCombat().keepDamageCredit?.();
     npc.setFlag?.("combat:no-retaliate");
     npc.setFlag?.("interaction:keep");
     npc.getMovementQueue().setBlockMovement(true);
@@ -494,7 +526,7 @@ class ZulrahFight {
     this.whip(player);
   }
 
-  /** Thrown back from Zulrah, stunned, and hit for 20-30 with venom. */
+  /** Thrown back from Zulrah, stunned, and hit for 20-30 with venom. It sets off Vengeance (Wiki: Snake Rebound). */
   whip(player) {
     const { Animation, CombatFactory, ForceMovement, ForceMovementTask, HitDamage, HitMask, Location, TaskManager } = Shared.core();
     const destination = this.knockbackTile(player);
@@ -507,9 +539,16 @@ class ZulrahFight {
     player.performAnimation(new Animation(ANIM.KNOCKBACK));
     player.setMobileInteraction?.(this.zulrah);
     CombatFactory.stun(player, TAIL.stunSeconds, true);
-    const damage = Math.min(Shared.randomInt(this.random, ...TAIL.damage), player.getHitpoints());
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
-    CombatAchievements.avoidableDamage(this, damage);
+    const hit = new HitDamage(Shared.randomInt(this.random, ...TAIL.damage), HitMask.RED).markMonsterHit();
+    hit.capTo(player.getHitpoints());
+    blockNow(player, hit);
+    const combat = player.getCombat();
+    // It skips the ordinary hit path, so it starts the logout timer itself.
+    hit.onApplied(() => combat.markHeldHit(this.zulrah));
+    combat.getHitQueue().addPendingDamage([hit]);
+    // Not cut to the player's hitpoints (Wiki, Vengeance: changed on 19 September 2013).
+    if (player.hasVengeanceReturn?.()) CombatFactory.handleVengeance(player, this.zulrah, hit.getUncappedDamage());
+    CombatAchievements.avoidableDamage(this, hit.getDamage());
     CombatFactory.poisonEntity(player, 6, 2);
   }
 
@@ -590,13 +629,15 @@ class ZulrahFight {
     this.stage = "won";
   }
 
-  /** The kill's ticks, from Zulrah rising to its death. */
+  /** The kill's ticks, from Zulrah rising to its death, also when the fight ended in between. */
   duration() {
-    return this.ticks - this.startedAt;
+    const sinceEnd = this.fellBeforeEnd === null ? 0 : Shared.core().World.getProcessCycle() - this.fellBeforeEnd;
+    return this.ticks - this.startedAt + sinceEnd;
   }
 
   end({ fromArea = false } = {}) {
     if (this.stage === "ended") return;
+    if (this.stage === "fight" && this.zulrah?.getHitpoints() <= 0) this.fellBeforeEnd = Shared.core().World.getProcessCycle();
     this.stage = "ended";
     this.task?.stop?.();
     fights.delete(this.player);
@@ -619,4 +660,4 @@ function start(player, options) {
   return fight;
 }
 
-module.exports = { ZulrahFight, fightOf, start, idleMethod, TAIL, PROJECTILE, ANIM, MAX_HIT, FORM_ID };
+module.exports = { ZulrahFight, fightOf, start, idleMethod, TAIL, PROJECTILE, ANIM, MAX_HIT, FORM_ID, onItemDropPolicy, _test: { arenaClass } };

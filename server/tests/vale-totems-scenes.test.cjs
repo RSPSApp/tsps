@@ -70,6 +70,7 @@ function fakeApi() {
   const core = PluginManager.getCoreApi();
   return {
     core: { ...core, TemplatedInstanceArea: FakeInstance },
+    onCustomEvent() {},
     spawnNpc: ({ id, x, y, z }) => {
       const npc = fakeNpc(id, new core.Location(x, y, z));
       npc.isNpc = true;

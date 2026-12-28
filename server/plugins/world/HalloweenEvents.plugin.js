@@ -5,6 +5,7 @@
 // Sources and remaining gaps: server/docs/halloween-2025-source.md.
 const Progress = require("./seasonal/Progress.HalloweenEvents");
 const Scene = require("./seasonal/Scene.HalloweenEvents");
+const Change = require("./seasonal/Change.SeasonalEvents");
 const Dialogue = require("./seasonal/Dialogue.HalloweenEvents");
 const Items = require("./seasonal/Items.HalloweenEvents");
 const Rewards = require("./seasonal/Rewards.HalloweenEvents");
@@ -13,21 +14,20 @@ const Cows = require("./seasonal/Cows.HalloweenEvents");
 const Sync = require("./seasonal/Sync.HalloweenEvents");
 
 function calendar(api, event) {
-  if (event.key !== Progress.BUNDLE) return;
+  if (event.key === Progress.BUNDLE) Change.change(api, event, "Halloween scene", () => setScene(api, event));
+}
+function setScene(api, event) {
   if (!event.active) {
     Cutscene.cancelAll(api);
     Dialogue.activate(event);
     Dialogue.cancelAll(api);
-    const closed = Scene.close(api);
-    if (!closed.handled) api.log("Halloween scene: " + closed.error);
-  } else {
-    const opened = Scene.open(api);
-    if (opened.handled) Dialogue.activate(event);
-    else api.log("Halloween scene: " + opened.error);
   }
+  const result = event.active ? Scene.open(api) : Scene.close(api);
+  if (result.handled && event.active) Dialogue.activate(event);
   Sync.all(api);
+  return result;
 }
-function shutdown(api) { calendar(api, { key: Progress.BUNDLE, active: false }); }
+function shutdown(api) { calendar(api, { key: Progress.BUNDLE, active: false, shutdown: true }); }
 function regionLoaded(api, event) {
   const result = Scene.replay(api, event);
   if (!result.handled) api.log("Halloween scene: " + result.error);

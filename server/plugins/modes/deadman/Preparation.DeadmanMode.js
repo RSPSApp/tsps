@@ -2,6 +2,8 @@
 
 // Stat-setting preparation locks; experience lives in Experience.DeadmanMode, PvP in Attack.DeadmanMode.
 const PROFILE = "deadman";
+/** The world list's type bit of a Deadman world (rsprox 241/911399: flags 536870913 with the members bit); an iteration's `worldType` can say more. */
+const DEADMAN_WORLD_FLAG = 1 << 29;
 const PROTECTION_END_ATTRIBUTE = "deadman:protection-end-online";
 const HOUR_MS = 60 * 60 * 1000;
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
@@ -137,6 +139,8 @@ module.exports = function attach(pluginApi) {
   api.onCustomEvent("skills:can-set-level", blockUnqualifiedStatSetting);
   api.onCustomEvent("presets:can-use", blockUnqualifiedPresets);
   api.setWorldProfile(PROFILE);
+  const { name, worldType = { label: "DEADMAN", activity: name } } = require("./Common.DeadmanMode").iteration(pluginApi);
+  api.setWorldType({ flags: DEADMAN_WORLD_FLAG, ...worldType });
   modeVarbit = api.core.CacheDefinitions.getVarbitId("deadman_mode");
   if (!Number.isInteger(modeVarbit) || modeVarbit < 0) throw new Error("Missing deadman_mode cache identity");
   api.persistAttribute(PROTECTION_END_ATTRIBUTE, protectionMs());

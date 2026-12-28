@@ -17,6 +17,8 @@
  *   still block.
  * - Completing the quest sets every rung (tick 1617), so the bridge stays repaired afterwards.
  */
+const { died } = require("../../world/Landing");
+
 const RUNG_VARBITS = [176, 177, 178];
 const BRIDGE_COMPLETE_VARBIT = 3928; // route_bridgecomplete, one bit per repaired rung
 const CLIMB_UP_ANIMATION = 828; // human_reachforladder
@@ -99,6 +101,7 @@ module.exports = function createMyrequeBridge(api, { quest, attribute, stageReac
     TaskManager.submit(new CountdownTask(player, 1, () => {
       busy.delete(player);
       player.getMovementQueue().setBlockMovement(false);
+      if (died(player)) return;
       if (up) player.sendMessage(message);
       player.moveTo(new Location(landing.x, landing.y, 0));
       if (up) enterBridge(player);

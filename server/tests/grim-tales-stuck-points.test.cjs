@@ -13,7 +13,7 @@ const LOCKED = "This door is locked.";
 const RUDE = "It would be rude to break into this house.";
 
 before(async () => {
-  await h.setup([[2900, 3473], [2921, 3424], [2275, 5530], [2148, 5528], [2862, 3511]]);
+  await h.setup([[2900, 3473], [2921, 3424], [2275, 5530], [2148, 5528], [2862, 3511], [2968, 3464]]);
   h.key = "grim_tales";
 });
 after(() => h.teardown());
@@ -84,7 +84,8 @@ test("the shrinking potion leaves the player where they can walk to the nails", 
   const f = actor(t, STAGE.PENDANT_ASKED, [2903, 3466, 0], { items: ["SHRINK_ME_QUICK"] });
   const itemId = id("SHRINK_ME_QUICK");
   const slot = f.player.getInventory().getSlotForItemId(itemId);
-  await h.converse(f, () => h.dispatch(f, { type: "inventory_action", slot, itemId, widgetId: 149 << 16, option: "Drink", optionIndex: 1 }));
+  await h.dispatch(f, { type: "inventory_action", slot, itemId, widgetId: 149 << 16, option: "Drink", optionIndex: 1 });
+  h.ticks(f, 35); // the scene, which shrink-me-quick.test.cjs plays
   const landed = f.player.getLocation();
   assert.ok(landed.getY() > 5500 && landed.getY() < 5560, `in the mouse hole: ${where(f)}`);
   assert.equal(h.core.RegionManager.blocked(landed, null), false, `standing in the open at ${where(f)}`);
@@ -175,4 +176,167 @@ test("Sylas thanks the player by name for the golden goblin", async (t) => {
   assert.ok(thanks, lines.join("\n"));
   assert.ok(thanks.toLowerCase().includes(`excellent work, ${f.player.getUsername().toLowerCase()}!`), thanks);
   assert.equal(h.stage(f), STAGE.GOBLIN_GIVEN);
+});
+
+// rsprox_transcripts/243/972856.txt: beard 24776 at 2968,3464, window 24774 at 2968,3467,2 (Talk-to, Climb-down), varbit 3710.
+test("Rupert's beard is climbed at the tower's foot, he talks at his window, and it leads down again", async (t) => {
+  const f = actor(t, 2, [2966, 3464, 0]);
+  const beard = () => f.calls.filter((call) => call.name === "sendVarbit" && call.args[0] === 3710).at(-1)?.args[1];
+  assert.equal(beard(), 0);
+  f.player.setAttribute("quest.grim_tales.bits", 1 | 2 | 4);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.equal(beard(), 2, "the beard is down");
+  await clickObject(f, { id: 24776, x: 2968, y: 3464 });
+  assert.deepEqual(where(f), [2969, 3467, 2], heard(f).join(" / "));
+  await h.converse(f, () => h.dispatch(f, { type: "object_option", id: 24774, x: 2968, y: 3467, clickType: 1 }));
+  assert.equal(h.quest().getStage(f.player), 3, "Rupert's story is told at the window");
+  assert.equal(beard(), 3);
+  await clickObject(f, { id: 24774, x: 2968, y: 3467 }, 3);
+  assert.deepEqual(where(f), [2968, 3464, 0]);
+  assert.equal(h.core.RegionManager.blocked(f.player.getLocation(), null), false);
+});
+
+test("the drain pipe leads up the beard only while it hangs", async (t) => {
+  for (const [stage, end] of [[3, [2969, 3467, 2]], [6, [2966, 3464, 0]], [STAGE.COMPLETE, [2966, 3464, 0]]]) {
+    const f = actor(t, stage, [2966, 3464, 0]);
+    f.player.setAttribute("quest.grim_tales.bits", 1 | 2 | 4);
+    await clickObject(f, { id: 24723, x: 2966, y: 3465 }, 3);
+    assert.deepEqual(where(f), end, `stage ${stage}: Rupert's window has no way down once he is free`);
+  }
+});
+
+test("only the selected Gricoller's can waters the beans", async (t) => {
+  const f = actor(t, 8, [2920, 3423, 0], { items: ["GRICOLLERS_CAN", "GRICOLLERS_CAN"] });
+  const itemId = id("GRICOLLERS_CAN");
+  const slot = 1;
+  const other = f.player.getInventory().forSlot(0);
+  other.setMetaValue("farming:water", 2);
+  const water = async () => {
+    await h.converse(f, async () => {
+      await h.dispatch(f, { type: "item_on_object", itemId, slot, widgetId: 149 << 16, objectId: BEANSTALK.id, x: BEANSTALK.x, y: BEANSTALK.y });
+      h.ticks(f, 6);
+    });
+  };
+  await water();
+  assert.equal(h.stage(f), 8, "a dry can waters nothing");
+  const can = f.player.getInventory().forSlot(slot);
+  can.setMetaValue("farming:water", 5);
+  await water();
+  assert.equal(h.stage(f), STAGE.GROWN);
+  assert.equal(can.getMetaValue("farming:water"), 4, "one dose");
+  assert.equal(other.getMetaValue("farming:water"), 2, "the first can stays untouched");
+});
+
+// Normal world 512, revision 243, fa746e61c0834004a78ca44d04ed3a17, ticks 11904–11911.
+async function plantBeans(t) {
+  const f = actor(t, 7, [2920, 3424, 0], { items: ["MAGIC_BEANS", "SEED_DIBBER", "WATERING_CAN_8_"] });
+  await h.dispatch(f, { type: "item_on_object", itemId: id("MAGIC_BEANS"), slot: 0, widgetId: 149 << 16,
+    objectId: BEANSTALK.id, x: BEANSTALK.x, y: BEANSTALK.y });
+  for (let i = 0; i < 5 && h.stage(f) === 7; i++) h.tick(f);
+  assert.equal(h.stage(f), 8);
+  assert.equal(f.player.getInventory().getAmount(id("MAGIC_BEANS")), 0);
+  return f;
+}
+
+test("bean planting animates with the mound change and shows the reminder four ticks later", async t => {
+  const f = await plantBeans(t);
+  assert.deepEqual(f.animations.filter(a => a.id === 6584), [{ tick: f.tick, id: 6584 }]);
+  assert.ok(f.calls.some(c => c.tick === f.tick && c.name === "sendVarbit" && c.args[0] === 3714 && c.args[1] === 1));
+  h.ticks(f, 3);
+  assert.equal(h.shown(f), null);
+  h.tick(f);
+  const line = "You plant the beans in the dry ground. Perhaps you should give<br>them some water as well.";
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229);
+  assert.equal(f.player.getDialogueManager().getCurrent().getText(), line);
+  assert.deepEqual(heard(f).filter(s => s.startsWith("You plant")), [line.replace("<br>", " ")]);
+});
+
+test("walking away after planting leaves the mound planted without a late reminder", async t => {
+  const f = await plantBeans(t);
+  await h.dispatch(f, { type: "move", worldX: 2919, worldY: 3424, modifierFlags: 0, run: false });
+  h.ticks(f, 5);
+  assert.equal(h.stage(f), 8);
+  assert.equal(h.shown(f), null);
+  assert.equal(heard(f).some(s => s.startsWith("You plant")), false);
+});
+
+test("the bean reminder cannot replace a newer dialogue", async t => {
+  const f = await plantBeans(t);
+  const other = new h.core.StatementDialogue(0, "Another conversation.");
+  f.player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(other));
+  h.ticks(f, 5);
+  assert.equal(f.player.getDialogueManager().getCurrent(), other);
+  assert.equal(heard(f).some(s => s.startsWith("You plant")), false);
+});
+
+// World 512 rev 243 fa746e61c0834004a78ca44d04ed3a17, t12404–12468.
+async function finalLine(t) {
+  const f = actor(t, 13, [2891, 3453, 0]);
+  const sylas = h.spawn(f, h.core.NpcIdentifiers.SYLAS, [2892, 3454, 0]);
+  const sender = f.player.getPacketSender();
+  f.positions = [];
+  const position = sender.sendInterfacePosition.bind(sender);
+  sender.sendInterfacePosition = (uid, x, y) => {
+    if (uid === ((153 << 16) | 5)) f.positions.push([x, y]);
+    return position(uid, x, y);
+  };
+  f.expressions = [];
+  const animate = sender.sendInterfaceAnimation.bind(sender);
+  sender.sendInterfaceAnimation = (uid, seq) => {
+    if (uid === ((231 << 16) | 2) || uid === ((217 << 16) | 2)) f.expressions.push(seq);
+    return animate(uid, seq);
+  };
+  await h.talk(f, sylas);
+  for (let i = 0; i < 13; i++) {
+    const line = h.shown(f);
+    assert.ok(line, heard(f).join(" / "));
+    if (line.text.startsWith("Anyway, I have removed")) return f;
+    await h.continueLine(f);
+  }
+  assert.fail("Sylas did not offer the helmet");
+}
+
+test("Sylas awards the wearable helmet on Continue, with Rupert's helmet on the scroll", async t => {
+  const f = await finalLine(t);
+  const count = () => f.player.getInventory().getAmount(11200);
+  assert.equal(h.stage(f), 13);
+  assert.equal(count(), 0);
+  await h.continueLine(f);
+  assert.equal(h.stage(f), STAGE.COMPLETE);
+  assert.equal(count(), 1);
+  assert.deepEqual(f.expressions, [567, 567, 569, 567, 568, 567, 569, 568, 575, 568, 567, 569, 570]);
+  h.ticks(f, 3);
+  const model = f.calls.filter(c => c.name === "sendItemOnInterfaces" && c.args[0] === ((153 << 16) | 5));
+  assert.deepEqual(f.positions, [[78, 128]]);
+  const last = f.calls.find(c => c.name === "sendString" && String(c.args[0]).startsWith("Anyway, I have removed"));
+  assert.equal(last.args[0], "Anyway, I have removed the potion now and you may<br>keep the helmet along with your rewards. Don't worry,<br>it's quite harmless and the helmet should help you in<br>your adventures.");
+  assert.deepEqual(model.map(c => c.args.slice(1)), [[11199, 400]]);
+  const lines = f.calls.filter(c => c.name === "sendString" && (c.args[1] >>> 16) === 153 &&
+    (c.args[1] & 65535) >= 9 && (c.args[1] & 65535) <= 15);
+  assert.deepEqual(lines.map(c => c.args[0]), ["1 Quest Point", "60,000 Woodcutting XP", "25,000 Agility & Thieving XP",
+    "15,000 Herblore XP", "10,000 Farming XP", "5,000 Hitpoints XP", "A Dwarven Helmet"]);
+  await h.dispatch(f, { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 });
+  assert.equal(count(), 1);
+});
+
+test("leaving Sylas's final line before Continue keeps the quest unfinished", async t => {
+  const f = await finalLine(t);
+  await h.dispatch(f, { type: "move", worldX: 2890, worldY: 3453, modifierFlags: 0, run: false });
+  h.ticks(f, 3);
+  assert.deepEqual(where(f), [2890, 3453, 0]);
+  assert.equal(h.shown(f), null);
+  await h.dispatch(f, { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 });
+  h.ticks(f, 2);
+  assert.equal(h.stage(f), 13);
+  assert.equal(f.player.getInventory().getAmount(11200), 0);
+});
+
+test("Sylas needs the helmet slot to remain free through Continue", async t => {
+  const f = await finalLine(t);
+  const inv = f.player.getInventory();
+  for (let i = 0; i < 28; i++) inv.add(new h.core.Item(1511, 1), false);
+  assert.equal(inv.getFreeSlots(), 0);
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 13);
+  assert.equal(inv.getAmount(11200), 0);
 });

@@ -32,6 +32,7 @@ module.exports = {
     load("Survival");
     load("Preparation");
     load("Safezones");
+    load("Hud");
     load("Loot");
     load("Attack");
     load("PjTimer");
@@ -59,6 +60,9 @@ module.exports = {
     load("Death");
     load("Gates");
     load("Drops");
+    load("GroundItems");
     load("Spells");
+    load("Deposits");
+    load("Quests");
   },
 };

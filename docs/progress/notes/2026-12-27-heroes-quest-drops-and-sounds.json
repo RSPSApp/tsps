@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Heroes' Quest",
+  "note": "2026-12-27, branch fix/heroes-quest-rsprox-parity: The fire feather lies 100 ticks and the ice gloves 200, never public; the firebird takes five ticks to die; it, the Ice Queen's punches and Grip's hits are heard, but not the two death cries recorded once each (https://rsprox.com/recordings/41b45f22d0cc4629a80c3d544dcaea0c/?from=1333&to=1399, ticks 1828-1842; https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=575&to=587). Verified by server/tests/heroes-quest-parity.test.cjs. Task statuses unchanged."
+}

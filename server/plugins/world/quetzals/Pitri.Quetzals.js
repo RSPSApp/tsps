@@ -91,8 +91,7 @@ function freeBlueprintDue(player) {
 
 /** Whether the player holds the item anywhere: carried, worn or banked. */
 function owns(player, id) {
-  return player.getInventory().contains(id) || Boolean(player.getEquipment?.()?.contains?.(id))
-    || (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(id));
+  return Common.core.Bank.owns(player, id);
 }
 
 /**

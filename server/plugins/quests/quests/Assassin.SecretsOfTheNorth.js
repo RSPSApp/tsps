@@ -254,7 +254,7 @@ module.exports = function createAssassin(ctx) {
       ctx.sound(player, SOUND.vial);
       if (!player.getLocation().equals(at)) return;
       const damage = randomInt(1, VIAL_MAX);
-      player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+      player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack()]);
       CombatFactory.poisonEntity(player, VIAL_POISON);
     });
   }

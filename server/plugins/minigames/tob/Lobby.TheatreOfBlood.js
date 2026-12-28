@@ -15,6 +15,7 @@
  * accepted at once. Without a group (or without that plugin) nothing changes.
  */
 
+const Entering = require("../../combat/EnteringInCombat");
 const Shared = require("./Shared.TheatreOfBlood");
 const Parties = require("./Parties.TheatreOfBlood");
 const Raid = require("./RaidState.TheatreOfBlood");
@@ -98,6 +99,11 @@ function enterVerSinhaza({ player }) {
   if (Raid.raidOf(player)) return;
   refreshHud(player);
   Shared.fade(player, 200);
+}
+
+/** "gameframe:ready": Play on the welcome screen sent the game window again, without the party panel and the town's dimming on it. */
+function showAfterPlay({ player }) {
+  if (Shared.inVerSinhaza(player.getLocation())) enterVerSinhaza({ player });
 }
 
 /** In a raid, inside or on the way in; a member still outside has the lobby's ways out of the party. */
@@ -637,6 +643,13 @@ function statementThenOverview(player, text) {
   ));
 }
 
+/** 231/409 t0: no party at login. Run after Raid.returnAfterLogout resolves a saved return. */
+function syncPartyOnLogin({ player }) {
+  if (!Parties.partyOf(player) && !Raid.raidOf(player)) {
+    player.getPacketSender().sendConfig(VARP.HAS_PARTY, -1);
+  }
+}
+
 function syncNoticeBoardFlag({ player }) {
   if (player.getAttribute(USED_NOTICE_BOARD_ATTRIBUTE)) {
     player.getPacketSender().sendVarbit(VARBIT.USED_NOTICE_BOARD, 1);
@@ -758,14 +771,20 @@ function askAboutCrystals(player, party) {
     });
 }
 
+/** The entrance's questions can be answered late: only from Ver Sinhaza, by someone still in that party. */
+function mayStillEnter(player, party) {
+  return Shared.inVerSinhaza(player.getLocation()) && Parties.partyOf(player) === party && !party.raid?.isInside(player);
+}
+
 function enterTheatre(player, party) {
+  if (!mayStillEnter(player, party) || Entering.refused(player)) return;
   if (party.raid) {
     party.raid.enter(player);
     return;
   }
   Shared.options(player, `Is your party ready? Members: ${party.members.length}. Mode: ${Shared.MODES[party.mode].name}.`,
     "Yes, let's go!", () => {
-      if (party.raid || !party.isLeader(player)) return;
+      if (!mayStillEnter(player, party) || party.raid || !party.isLeader(player) || Entering.refused(player)) return;
       if (party.mode === "hard" && !party.members.every(Stats.canPlayHard)) {
         player.sendMessage(HARD_LOCKED);
         return;
@@ -803,6 +822,7 @@ module.exports = function registerTheatreLobby(api) {
   api.onNpcInteraction("Mysterious Stranger", { "Talk-to": talkToStranger });
   api.onZoneEnter(Shared.VER_SINHAZA, enterVerSinhaza);
   api.onZoneExit(Shared.VER_SINHAZA, leaveVerSinhaza);
+  api.onCustomEvent("gameframe:ready", showAfterPlay);
   api.onPlayerLogout(logoutFromLobby);
   api.onCustomEvent("tob:let-go", letGo);
   api.onPlayerLogin(syncNoticeBoardFlag);
@@ -817,5 +837,5 @@ module.exports = function registerTheatreLobby(api) {
 Object.assign(module.exports, {
   ATTR, openOverview, openInformation, rowText, memberLine, clickListButton, clickInformation, resumeButton,
   LIST_ROW_UIDS, GROUPING_ACTIVITY, announceActivity,
-  useEntrance, refreshHud, leaveParty,
+  useEntrance, refreshHud, leaveParty, syncPartyOnLogin,
 });

@@ -12,6 +12,8 @@ const LOCKS = require("./data/emotes.json").locks;
  */
 const UNLOCKED_ATTRIBUTE = "emotes:unlocked";
 const UNLOCKABLE_VARBITS = new Set(Object.values(LOCKS).map((lock) => lock.varbit).filter(Boolean));
+/** Varbits every account has (the Premier Shield, once a Diango code), sent at login and never saved. */
+const GRANTED_VARBITS = Object.values(LOCKS).filter((lock) => lock.granted).map((lock) => lock.varbit);
 
 const EMOTES = [
     { sequence: 855, loop: 189 },
@@ -155,7 +157,7 @@ function unlockEmote(request) {
 }
 
 function restoreUnlocks({ player }) {
-    for (const varbit of unlockedVarbits(player)) {
+    for (const varbit of [...GRANTED_VARBITS, ...unlockedVarbits(player)]) {
         const id = api.core.CacheDefinitions.getVarbitId(varbit);
         if (id != null) player.getPacketSender().sendVarbit(id, 1);
     }
@@ -250,8 +252,8 @@ function performEmote({ player, slot, action }) {
     const lock = LOCKS[slot];
     if (lock && !isUnlocked(player, lock)) {
         if (lock.followUp) {
-            // Live opens a second box, naming where to get it, after the first is dismissed
-            // (the Stronghold of Security emotes, recorded in emotes.txt).
+            // A second box, naming where to get it, opens after the first is dismissed (the Stronghold of
+            // Security emotes). No indexed recording shows either box; both came from a contributor's own recording.
             const { DialogueChainBuilder, StatementDialogue, EndDialogue } = api.core;
             player.getDialogueManager().startDialogues(new DialogueChainBuilder()
                 .add(new StatementDialogue(0, lock.message))

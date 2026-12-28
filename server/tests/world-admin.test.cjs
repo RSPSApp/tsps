@@ -705,6 +705,12 @@ test("port: WORLD_ADMIN_PORT, else 49600 + WT_SLOT for worktrees slotted before 
   assert.equal(resolveAccess({ ...env, WT_SLOT: "" }).port, 49600);
 });
 
+test("a page opened to other machines is not called local", () => {
+  const { resolveAccess, localOnlyMessage } = require("../plugins/tools/worldadmin/Access.WorldAdmin");
+  assert.equal(localOnlyMessage(resolveAccess({ WORLD_ADMIN_BIND: "0.0.0.0", WORLD_ADMIN_TOKEN: TOKEN }), 49600), null);
+  assert.match(localOnlyMessage(resolveAccess({ WORLD_ADMIN_BIND: "::1", WORLD_ADMIN_TOKEN: TOKEN }), 49600), /-L 49600:\[::1\]:49600 /);
+});
+
 test("an empty or garbage token file is replaced by a fresh valid token", (t) => {
   const { resolveAccess } = require("../plugins/tools/worldadmin/Access.WorldAdmin");
   const { tokenFile } = tempServerDir(t);
@@ -728,6 +734,7 @@ test("random token when WORLD_ADMIN_TOKEN is unset; WORLD_ADMIN_BIND alone still
   assert.match(text, /WORLD_ADMIN_BIND.*WORLD_ADMIN_TOKEN/);
   assert.match(text, /127\.0\.0\.1/);
   assert.doesNotMatch(text, /listening on 0\.0\.0\.0/);
+  assert.match(text, new RegExp(`only opens on the machine the server runs on.*ssh -L ${port}:127\\.0\\.0\\.1:${port} `));
   // The token is never logged; the line names the token file relative to the server dir.
   assert.equal(text.includes(token), false);
   assert.match(text, /world config page: http:\/\/localhost:\d+\/\?token=<token from data\/definitions\/world-admin\.token>/);

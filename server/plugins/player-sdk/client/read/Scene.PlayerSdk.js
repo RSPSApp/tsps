@@ -8,7 +8,7 @@ const { ClientQueries, handles, players } = require("../../runtime/Queries.Playe
 
 // Installed on PlayerSDK by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class SdkReadScene {
-  /** NPCs the player can see within `radius` tiles: index, id, name, position, options, health. */
+  /** NPCs the player can see within `radius` tiles: index, id, shownId (the form a multi-NPC is drawn in), name, position, options, health. */
   getNearbyNpcs({ radius = DEFAULT_RADIUS } = {}) {
     const p = this.player();
     return this._withDistance(p, clientWorld(this.core, p, radius).npcs);

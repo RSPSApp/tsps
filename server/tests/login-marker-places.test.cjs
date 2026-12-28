@@ -6,6 +6,7 @@
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { GameConstants } = require("../dist/game/GameConstants");
 
 before(() => {
   // A checkout's world.local.json may switch plugins off; every default-on plugin is needed here.
@@ -74,7 +75,7 @@ const MARKERS = [
   ["a quest scene", "daddys-home:lecture-exit", [3240, 3395, 0], COPY, [3240, 3395, 0]],
   ["the Tempoross cove", "tempoross:inside", true, COPY, [3137, 2840, 0]],
   ["Dragon Slayer II's Karamja dungeon", "dragon-slayer-ii:karamja-instance-active", true, [2846, 9292, 0], [2942, 2892, 0]],
-  ["Dragon Slayer II's Ungael laboratory", "dragon-slayer-ii:ungael-lab-active", true, COPY, [2248, 4077, 0]],
+  ["Dragon Slayer II's Ungael laboratory", "dragon-slayer-ii:ungael-lab-active", true, COPY, [2247, 4078, 0]],
   ["Dragon Slayer II's Kourend crypt", "dragon-slayer-ii:kourend-crypt-active", true, [1503, 9931, 1], [1483, 3548, 0]],
   ["Dragon Slayer II's ship defence", "dragon-slayer-ii:assault-defense-active", true, COPY, [2640, 3697, 0]],
 ];
@@ -116,7 +117,9 @@ test("a player who only took some steps on the other world is still moved out", 
   const save = savedInside(t, key, true, COPY);
   const nearby = elsewhere(t, save, key, [COPY[0] + 5, COPY[1] - 9, 0]);
   assert.deepEqual(at(login(t, nearby)), [2280, 10016, 0]);
-  assert.deepEqual(at(login(t, elsewhere(t, save, key, [COPY[0], COPY[1], 1]))), [COPY[0], COPY[1], 1], "another plane is another place");
+  // Another plane is another place, so not the Kraken's exit; no copy is there, so home.
+  const home = GameConstants.DEFAULT_LOCATION;
+  assert.deepEqual(at(login(t, elsewhere(t, save, key, [COPY[0], COPY[1], 1]))), [home.getX(), home.getY(), home.getZ()]);
 });
 
 test("several worlds without it in a row keep the place the mark was saved at", (t) => {

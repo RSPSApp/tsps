@@ -6,6 +6,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const Common = require("./Common.Yama");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const BURN_VARBIT = 10964;
 const BURN_HITSPLAT_VARBIT = 10965;
@@ -65,8 +66,7 @@ function felt(player, amount, source) {
 
 /** What a protection prayer leaves of a hit: `share` of each roll, rounded down (docs/yama.md). */
 function throughPrayer(hit, share) {
-  for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * Math.max(0, share)));
-  hit.updateTotalDamage();
+  hit.multiplyRolls(Math.max(0, share));
 }
 
 /**
@@ -103,6 +103,7 @@ function strikeLands({ player, hit }) {
   if (!strike) return;
   let { source } = strike;
   if (strike.guard?.()) {
+    strike.soaked = true;
     for (const part of hit.getHits()) {
       part.setDamage(0);
       glyphSplat(part);
@@ -118,16 +119,21 @@ function strikeLands({ player, hit }) {
 /**
  * Damage no prayer or armour stops (the arena's hazards, the flares, glyphs of fire). `soaked`: a glyph
  * took it, so a 0 with the glyph's own splat. `splat`: `{ mine, others }`, a cache hitsplat of its own (the burn's).
- * `source`: see `felt`.
+ * `source`: see `felt`. `whole`: a death a contract deals, which nothing reduces.
  */
-function damage(player, amount, { soaked = false, splat = null, source } = {}) {
+function damage(player, amount, { soaked = false, splat = null, source, whole = false } = {}) {
   const { HitDamage, HitMask } = Common.core;
   const value = Math.max(0, Math.floor(amount));
-  felt(player, value, source);
   const part = new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE);
+  if (splat) part.markStatusDamage(); // the burn is no attack
+  else part.markAttack();
+  part.markMonsterHit(!whole);
   if (soaked) glyphSplat(part);
   else if (splat && value > 0) part.setSplatTypes?.(splat.mine, splat.others);
+  const dealt = blockNow(player, part).getDamage();
+  felt(player, dealt, source);
   player.getCombat().getHitQueue().addPendingDamage([part]);
+  return dealt;
 }
 
 /**
@@ -260,8 +266,14 @@ function shake(fight, { random = [5, 8], resetTicks }) {
   fight.at(resetTicks, () => sender.sendCameraReset());
 }
 
+/** "combat:npc-poison": the shared roll, a first hit of 6, is not his; his own attacks poison (Attacks.Yama). */
+function sharedPoison(event) {
+  if (event.attacker?.getId?.() === Common.data.npcs.yama) event.handled = true;
+}
+
 function attachHits(api) {
   api.onPlayerHitModify(strikeLands);
+  api.onCustomEvent("combat:npc-poison", sharedPoison);
 }
 
 module.exports = {

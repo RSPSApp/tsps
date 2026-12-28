@@ -480,6 +480,8 @@ test("the Lletya scout stops a player with items from fighting Arianwyn again", 
   const f = fixture(t);
   die(f, fight("Arianwyn"), LOST);
   moveTo(f, [2352, 3171, 0]);
+  AreaManager.process(f.player); // to the village under attack, where he waits
+  f.player.needsPlacement = false;
   AreaManager.process(f.player);
   tick();
   const arianwyn = f.player.getAttribute(`${SOTE}lletya-arianwyn-npc`);

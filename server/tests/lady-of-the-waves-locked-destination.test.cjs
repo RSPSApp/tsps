@@ -53,7 +53,7 @@ const shanks = { getName: () => 'Captain Shanks' };
 test('a locked port keeps the ticket and the rum, and the ship does not sail', (t) => {
   const f = passenger(t);
   refuse = true;
-  Lady._test.sail({ player: f.p, definition: shanks, kind: 'message', text: SARIM });
+  Lady._test.sail({ player: f.p, startedOn: f.p.getLocation().clone(), definition: shanks, kind: 'message', text: SARIM });
   assert.equal(f.p.getInventory().getAmount(Lady._test.SHIP_TICKET), 1, 'ticket kept');
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.KARAMJAN_RUM), 1, 'rum kept');
   assert.equal(f.p.getLocation().getX(), 2795, 'still on Karamja');
@@ -62,7 +62,7 @@ test('a locked port keeps the ticket and the rum, and the ship does not sail', (
 
 test('control: an open port takes the ticket and sails', (t) => {
   const f = passenger(t);
-  Lady._test.sail({ player: f.p, definition: shanks, kind: 'message', text: SARIM });
+  Lady._test.sail({ player: f.p, startedOn: f.p.getLocation().clone(), definition: shanks, kind: 'message', text: SARIM });
   assert.equal(f.p.getInventory().getAmount(Lady._test.SHIP_TICKET), 0);
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.KARAMJAN_RUM), 0, 'the dice game takes the rum');
   assert.equal(f.p.getLocation().getX(), SARIM_X);

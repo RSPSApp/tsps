@@ -26,7 +26,9 @@ const SCRIPTS = {
   ...require("./Kourend.Agility"),
   ...require("./Wilderness.Agility"),
   ...require("./Wyrmscraig.Agility"),
+  ...require("./Vampyrium.Agility"),
   karuulmPipe: require("./KaruulmPipe.Agility").karuulmPipe,
+  meiyerditchCave: require("./MeiyerditchCave.Agility").meiyerditchCave,
 };
 
 const ANIMATIONS = { ...Anim, ...builders.ShortcutAnim };
@@ -34,6 +36,7 @@ const MACROS = {
   climbOver: builders.climbOver,
   jump: builders.jump,
   hops: builders.hops,
+  stoneHops: builders.stoneHops,
   pipe: builders.pipe,
   tunnel: builders.tunnel,
   underwall: builders.underwall,
@@ -44,9 +47,6 @@ const MACROS = {
   ropeSwing: builders.ropeSwing,
   hurdle: builders.hurdle,
   climb,
-  /** Puts out every lit light the player carries (a fall into water). */
-  // Required when it runs: the item plugin pulls in the world/cooking plugins.
-  extinguishLights: () => ({ run: (context) => require("../../../items/LightSources.plugin").extinguishAll(context.player) }),
 };
 const ANIMATION_NAME = /^[A-Z][A-Z0-9_]*$/;
 const COORDINATES = {

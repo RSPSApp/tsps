@@ -64,6 +64,28 @@ test('Blisterwood stakes resolve as stackable self-ammunition with their capture
   assert.equal(WeaponProfiles.get(player).npcAttackAnimation, 7617);
 });
 
+test('Spines are thrown, as recorded: their own graphics, the stake\'s throw and the knife\'s sound, over 4 tiles', () => {
+  const { WeaponProfiles } = require('../dist/game/content/combat/WeaponProfile');
+  const { WeaponInterfaces } = require('../dist/game/content/combat/WeaponInterfaces');
+  const { FightType } = require('../dist/game/content/combat/FightType');
+  const { ItemDefinition } = require('../dist/game/definition/ItemDefinition');
+  const items = Array.from({ length: 14 }, () => ({ getId: () => -1 }));
+  items[3] = { getId: () => Items.SPINE, getDefinition: () => ItemDefinition.forId(Items.SPINE) };
+  let fightType = FightType.DART_RAPID;
+  const player = { getEquipment: () => ({ getItems: () => items }), getWeapon: () => WeaponInterfaces.DART, getFightType: () => fightType };
+  assert.equal(RangedWeapon.getFor(player), RangedWeapon.SPINE);
+  assert.equal(Ammunition.getFor(player), Ammunition.SPINE);
+  assert.equal(RangedWeapon.getSelfAmmo(Items.SPINE), Ammunition.SPINE);
+  assert.equal(Ammunition.SPINE.getStrength(), 26, 'ranged strength +26 (Wiki)');
+  assert.equal(Ammunition.SPINE.getProjectileId(), 3988);
+  const profile = WeaponProfiles.get(player);
+  assert.equal(profile.npcAttackAnimation, 7617);
+  assert.equal(profile.fireSound.getId(), 2707);
+  assert.equal(WeaponProfiles.attackDistance(player, 6), 4);
+  fightType = FightType.DART_LONGRANGE;
+  assert.equal(WeaponProfiles.attackDistance(player, 6), 6);
+});
+
 test('a shot refreshes the native equipment counter immediately, including the final arrow', () => {
   const { CombatFactory } = require('../dist/game/content/combat/CombatFactory');
   const { Equipment } = require('../dist/game/model/container/impl/Equipment');

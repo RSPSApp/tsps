@@ -149,6 +149,7 @@ function unmakeSave(name) {
 function chooseReset(player) {
   if (!pending(player)) return;
   const name = player.getUsername();
+  const logout = player.getAttribute(Common.DIED_LOGOUT_ATTRIBUTE);
   player.setAttribute(Common.LEAVING_ATTRIBUTE, "reset");
   forfeitGrave(player);
   // The life is over: nothing of it is written again, and its save keeps only the account.
@@ -157,14 +158,16 @@ function chooseReset(player) {
   player.requestLogout();
   // Counted once the save is unmade: a Reset that could not finish is chosen again at the next login.
   whenOffline(player, async () => {
-    if (await unmakeSave(name)) Common.recordReset(name);
+    if (!await unmakeSave(name)) return;
+    Common.recordReset(name);
+    Common.settleLogout(name, logout);
   });
 }
 
 /** The transferred save is the main character's now: nothing of the Hardcore death is left to choose. */
 function clearChoice(save) {
   const attributes = save.attributes ?? {};
-  for (const key of [Common.CHOICE_PENDING_ATTRIBUTE, Common.DEATH_OPTION_ATTRIBUTE, Common.DIED_DATE_ATTRIBUTE]) {
+  for (const key of [Common.CHOICE_PENDING_ATTRIBUTE, Common.DEATH_OPTION_ATTRIBUTE, Common.DIED_DATE_ATTRIBUTE, Common.DIED_LOGOUT_ATTRIBUTE]) {
     delete attributes[key];
   }
 }
@@ -176,6 +179,7 @@ function chooseTransfer(player) {
     player.sendMessage(Common.DATA.ours.transferTaken);
     return;
   }
+  const logout = player.getAttribute(Common.DIED_LOGOUT_ATTRIBUTE);
   player.setAttribute(Common.LEAVING_ATTRIBUTE, "transfer");
   forfeitGrave(player);
   // The character goes on as it is. Its Hardcore save keeps the choice pending until the copy is made, so a
@@ -188,6 +192,7 @@ function chooseTransfer(player) {
     if (await persistence().copyProfile(name, Common.HARDCORE_PROFILE, main, "hardcore-transfer")) {
       await persistence().updateOffline(name, clearChoice, "hardcore-transfer", main);
       await unmakeSave(name);
+      Common.settleLogout(name, logout);
     }
   });
 }

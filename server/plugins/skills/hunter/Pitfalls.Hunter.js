@@ -1,6 +1,6 @@
 "use strict";
 
-const C = require("./Context.Hunter"), { H, ANIM, requireLevel, hasTool, nearby, available, distance, begin, chance, hide } = C;
+const C = require("./Context.Hunter"), { H, ANIM, requireCatchLevel, hasTool, nearby, available, distance, begin, chance, hide } = C;
 const Traps = require("./Traps.Hunter");
 
 /*
@@ -81,10 +81,10 @@ function tease({ player, npc, npcId }) {
   const creature = H.data.creatures.find(c => c.npc === npcId && c.trap === "pit");
   if (!creature) return false;
   if (!hasTool(player, H.core.ItemIdentifiers.TEASING_STICK) && !hasTool(player, H.core.ItemIdentifiers.HUNTERS_SPEAR)) { player.sendMessage(NO_STICK); return true; }
-  if (!requireLevel(player, creature.level) || !nearby(player, npc) || !available(npc)) return true;
+  if (!requireCatchLevel(player, creature.level, fullName(npc, creature)) || !nearby(player, npc) || !available(npc)) return true;
   const state = { player, npc, creature, due: H.tick + CHASE_TICKS, attack: H.tick + BITE.first, radius: null };
   if (begin(player, 1, ANIM.TEASE, () => {
-    if (!available(npc) || !nearby(player, npc) || !requireLevel(player, creature.level)) return;
+    if (!available(npc) || !nearby(player, npc) || !requireCatchLevel(player, creature.level, fullName(npc, creature))) return;
     H.reserved.set(npc, state); teased.set(npc, state);
     const coordinator = npc.getMovementCoordinator?.();
     if (coordinator) { state.radius = coordinator.getRadius(); coordinator.setRadius(Math.max(state.radius, CHASE_RADIUS)); }
@@ -226,12 +226,17 @@ function jumpWith(state, player, trap, dir, jumpedAt) {
     later.push({ due: jumpedAt + REFUSAL_TICKS, run: () => { if (player.isRegistered()) player.sendMessage(text); } });
     return;
   }
-  if (!requireLevel(player, state.creature.level)) return;
+  if (!requireCatchLevel(player, state.creature.level, fullName(state.npc, state.creature))) return;
   const success = chance(player, state.creature, hasTool(player, H.core.ItemIdentifiers.HUNTERS_SPEAR) ? 0.05 : 0);
   // Walls on its side of the pit: the creature doesn't cross (no message: none is captured for this).
   const walk = route(state.npc, trap, dir, state.npc.getSize?.() ?? 1, !success);
   if (!walk) return;
   run(state, trap, dir, success, jumpedAt, walk);
+}
+
+/** "a sabre-toothed kyatt" (rsprox b92586b8 t1422). Ours for the other creatures: only the kyatt's refusal is captured. */
+function fullName(npc, creature) {
+  return `a ${String(H.core.CacheDefinitions.getNpc(npc.getId())?.name ?? creature.name ?? "creature").toLowerCase()}`;
 }
 
 /** "larupia" from "Spined larupia". Ours for the other creatures: only the larupia's line is captured. */
@@ -554,7 +559,7 @@ function bite({ player, npc, creature }) {
   const max = [H.core.NpcIdentifiers.SABRE_TOOTHED_KYATT,H.core.NpcIdentifiers.HORNED_GRAAHK].includes(creature.npc) ? 7 : 5;
   const protectedMelee = H.core.PrayerHandler.isActivated(player, H.core.PrayerHandler.PROTECT_FROM_MELEE);
   const damage = protectedMelee ? 0 : Math.floor(C.roll(0, max) * multiplier);
-  if (!protectedMelee) player.getCombat().getHitQueue().addPendingDamage([new H.core.HitDamage(damage, H.core.HitMask.RED)]);
+  if (!protectedMelee) player.getCombat().getHitQueue().addPendingDamage([new H.core.HitDamage(damage, H.core.HitMask.RED).markAttack()]);
   if (!player.getForceMovement() && !H.actions.has(player)) {
     const block = player.getBlockAnim?.();
     if (block >= 0) player.performAnimation(new H.core.Animation(block));

@@ -9,6 +9,8 @@
  */
 const Equipment = require("../../src/main/typescript/elvarg/game/model/container/impl/Equipment").Equipment;
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
+const BankCharges = require("./BankCharges");
+const { attackWeaponId } = require("../combat/effects/AttackWeapon");
 const { restricted, PRESET_TEXT } = require("./PoweredStaff");
 
 const MAX_CHARGES = 11000;
@@ -88,7 +90,7 @@ function onHitResolved({ attacker, target, hit }) {
     return;
   }
   const player = attacker.getAsPlayer();
-  if (!isWieldingCharged(player) || target?.isVenomed?.()) {
+  if (!chargedIds.has(attackWeaponId(hit, player)) || target?.isVenomed?.()) {
     return;
   }
   const helmId = Number(player.getEquipment().get(Equipment.HEAD_SLOT)?.getId?.() ?? -1);
@@ -213,6 +215,11 @@ function handleItemAction(event) {
   }
 }
 
+const BANK_CHARGES = {
+  group: 4334, attribute: "bank-charges:toxic-staff-of-the-dead", max: MAX_CHARGES, materials: [["ZULRAHS_SCALES", 1]],
+  read: charges, write: (item, count) => item.setMetaValue(CHARGES_META_KEY, count),
+};
+
 module.exports = {
   name: "ToxicStaffOfTheDead",
   description: "Charges the Toxic staff of the dead with Zulrah's scales, drains scales in combat and gives its hits a chance to envenom the target.",
@@ -237,6 +244,7 @@ module.exports = {
     api.persistAttribute(COMBAT_CHARGE_AT_ATTRIBUTE, null);
     api.onItemAction(handleItemAction);
     api.onItemOnItem(chargeStaff, { noted: false });
+    BankCharges.register(api, BANK_CHARGES);
     api.onCustomEvent("item:fill-charges", fillCharges);
     api.onCombatHitResolved(onHitResolved);
     api.onPlayerProcess(({ player }) => processCombatUpkeep(player));

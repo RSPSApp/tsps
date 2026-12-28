@@ -46,9 +46,15 @@ function rollClueBottles(player, base, random = Math.random) {
   }
 }
 
+/** "fishing:clue-bottles" { player, base }: a catch of another plugin's (a trawling net's) at its fish's base. */
+function rollForCatch({ player, base }) {
+  rollClueBottles(player, base);
+}
+
 function attach(pluginApi) {
   api = pluginApi;
   core = api.core;
+  api.onCustomEvent?.("fishing:clue-bottles", rollForCatch);
   const I = core.ItemIdentifiers;
   tiers = [
     { name: "beginner", tenths: 2, itemId: I.CLUE_BOTTLE_BEGINNER_ },

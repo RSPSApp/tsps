@@ -391,6 +391,8 @@ export class PrayerHandler {
             }
         }
 
+        // Read before the prayers this one replaces go off: a swap is charged (docs/prayer-drain.md, "The free tick").
+        const noneOn = !character.getPrayerActive().some(Boolean);
         switch (prayerId) {
             case PrayerHandler.THICK_SKIN:
             case PrayerHandler.ROCK_SKIN:
@@ -482,7 +484,7 @@ export class PrayerHandler {
                 Sounds.sendSound(player, activationSound);
             }
             PrayerHandler.startDrain(player);
-            player.markPrayerActivatedThisTick();
+            if (noneOn) player.markFreePrayerTick();
             player.notePrayerSwitched(prayerId, true);
             // Loaded lazily, as in canUse: PluginManager imports Player.
             require("../../plugins/PluginManager").PluginManager.emitCustomEvent("prayer:activated", { player, prayerId });
@@ -706,10 +708,10 @@ export class PrayerHandler {
             player.setPrayerRunOutDeferred(false);
         }
 
-        // A prayer activated this tick takes effect immediately (the
-        // protection/boost applies right away) but isn't charged until the
-        // following tick - this is what makes 1-tick prayer flicking free.
-        const activatedThisTick = player.consumePrayerActivatedThisTick();
+        // Prayers switched on from none work at once but are charged from the next
+        // tick on, which is what makes 1-tick flicking free. One switched on beside
+        // others, or in place of one, is charged with them on its own tick.
+        const freeTick = player.consumeFreePrayerTick();
 
         // Recordings 1764, 1852, 4152: Prayer shows 0 on one tick and every prayer
         // is switched off, with this message, on the next. After a Redemption heal the
@@ -727,7 +729,7 @@ export class PrayerHandler {
             PrayerHandler.stopDrain(player);
             return;
         }
-        if (activatedThisTick) {
+        if (freeTick) {
             return;
         }
 

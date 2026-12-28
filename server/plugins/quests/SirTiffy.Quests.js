@@ -36,7 +36,10 @@ function chooseCommonTopic(event) {
   if (!complete(player, RECRUITMENT_DRIVE)) return;
   const variant = commonVariant(player);
   if (option === "Something else.") {
-    event.end = startTranscript(pluginApi, player, npcId, PAGE, variant, undefined, event.npc);
+    // From Devious Minds' menu his common menu opens at once: he has greeted them already (RSProx local 1003239).
+    const fromMenu = (steps) => steps.slice(steps.findIndex((step) => step.type === "choice"));
+    const greeted = pages.some(({ page }) => page === "Devious Minds");
+    event.end = startTranscript(pluginApi, player, npcId, PAGE, variant, greeted ? fromMenu : undefined, event.npc);
     return;
   }
   if (option !== "Ask about buying armour" && option !== "Ask about buying armour." && option !== "Can I buy some armour?") return;

@@ -149,9 +149,10 @@ const seq = (name) => core.CacheDefinitions.getSeqId(name);
 const texts = (lines) => lines.filter((l) => l[0] !== 'options').map((l) => l[2]);
 
 test('Shilop and Wilough talk from the clicked boy\'s side, with their own heads (capture ticks 148-218)', async (t) => {
-  const f = fixture(t, [3220, 3431, 0]);
-  const shilop = f.npc(N().SHILOP, [3220, 3433, 0]);
-  const wilough = f.npc(N().WILOUGH, [3221, 3433, 0]);
+  const f = fixture(t, [3221, 3437, 0]);
+  // The stall between them: Shilop doesn't see his brother here (rsprox.com bc9ac9144ffa421585e144ea3511429f tick 944).
+  const shilop = f.npc(N().SHILOP, [3222, 3436, 0]);
+  const wilough = f.npc(N().WILOUGH, [3219, 3437, 0]);
   quest.setStage(f.p, 1);
   await f.clickNpc(shilop, 1);
   let lines = await f.talk([2]);
@@ -297,6 +298,23 @@ test('Fluffs: the reach, her swipe and hiss at 2, "Ouch!" overhead at 3, the hin
   assert.ok(!f.since(s).some((e) => e[1] === 'sendMessage' && String(e[2]).includes('Miaoww')), 'not a chat line');
 });
 
+for (const [food, stage, slot] of [['BUCKET_OF_MILK', 2, 7], ['SEASONED_SARDINE', 3, 2]]) {
+  test(`Fluffs takes the selected ${food} and leaves the spare (d1e95306 t589–597)`, async (t) => {
+    const f = fixture(t, [3307, 3513, 1]);
+    const fluffs = f.npc(N().GERTRUDES_CAT_2, [3306, 3513, 1]);
+    quest.setStage(f.p, stage);
+    const itemId = I()[food];
+    f.give(itemId);
+    f.give(I().LOGS, slot - 1);
+    f.give(itemId);
+    await f.send({ type: 'item_on_npc', targetIndex: fluffs.getIndex(), itemId, slot, widgetId: 149 << 16 });
+    f.step(3);
+    assert.equal(quest.getStage(f.p), stage + 1);
+    assert.equal(f.p.getInventory().get(0).getId(), itemId);
+    assert.equal(f.p.getInventory().get(slot).getId(), stage === 2 ? I().BUCKET : -1);
+  });
+}
+
 test('milk and the seasoned sardine: the reach, then the stage, the item and her "Mew!" a tick later, no chat message (ticks 449-480)', async (t) => {
   const f = fixture(t, [3307, 3513, 1]);
   const fluffs = f.npc(N().GERTRUDES_CAT_2, [3306, 3513, 1]);
@@ -318,14 +336,17 @@ test('milk and the seasoned sardine: the reach, then the stage, the item and her
   f.step(2);
   assert.equal(f.p.getInventory().getAmount(I().BUCKET_OF_MILK), 1);
   assert.equal(quest.getStage(f.p), 3);
-  // The sardine, seasoned with the Wiki's words.
+  // The sardine, seasoned as its box is continued.
   f.give(I().RAW_SARDINE); f.give(I().DOOGLE_LEAVES);
   const s = f.tick();
   await f.send({ type: 'inventory_use_on', slot: f.slot(I().DOOGLE_LEAVES), itemId: I().DOOGLE_LEAVES,
     target: { kind: 'inventory', slot: f.slot(I().RAW_SARDINE), itemId: I().RAW_SARDINE } });
   f.step();
+  assert.equal(f.dialogueText(), 'You rub the doogle leaves over the sardine.');
+  await f.cont();
+  f.step();
   assert.equal(f.p.getInventory().getAmount(I().SEASONED_SARDINE), 1);
-  assert.ok(f.since(s).some((e) => e[1] === 'sendMessage' && e[2] === 'You rub the doogle leaves all over the sardines.'));
+  assert.ok(f.since(s).some((e) => e[1] === 'sendMessage' && e[2] === 'Nothing interesting happens.'));
   await f.useOn(I().SEASONED_SARDINE, fluffs);
   f.step(2);
   assert.equal(quest.getStage(f.p), 4);
@@ -604,10 +625,10 @@ test('a banked kitten: the crate holds no second one', async (t) => {
   assert.equal(f.p.getInventory().getAmount(I().FLUFFS_KITTEN), 0);
 });
 
-test('paying Shilop: the coins and the stage go as the coins box shows; Shilop gives both directions (recording 1001963, ticks 9151-9178)', async (t) => {
-  const f = fixture(t, [3220, 3431, 0]);
-  const shilop = f.npc(N().SHILOP, [3220, 3433, 0]);
-  f.npc(N().WILOUGH, [3221, 3433, 0]);
+test('paying Shilop out of his brother\'s sight: the coins and the stage go as the coins box shows; Shilop gives both directions (recording 1001963, ticks 9151-9178)', async (t) => {
+  const f = fixture(t, [3221, 3437, 0]);
+  const shilop = f.npc(N().SHILOP, [3222, 3436, 0]);
+  f.npc(N().WILOUGH, [3219, 3437, 0]);
   quest.setStage(f.p, 1);
   f.give(I().COINS, 150);
   await f.clickNpc(shilop, 1);

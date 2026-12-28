@@ -57,7 +57,7 @@ broken piece costs 1,500,000 coins at an NPC.
   a PvM death nothing breaks and an unkept used piece goes to the grave; a player kill anywhere
   else breaks nothing. A kept piece stays as it is, and a death that keeps everything
   (an owner's or a developer's) breaks nothing. The Items Kept on Death preview follows this:
-  in the Wilderness it shows an unkept used piece as lost.
+  of a PvP death it shows an unkept used piece as lost.
 - **Trade:** new and broken pieces are tradeable, used ones are not (cache).
 
 ## Ours

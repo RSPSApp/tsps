@@ -20,12 +20,14 @@ covers something, this page says so.
 | `JewelleryBox`, `Mounted`, `SuperiorGarden`, `Lectern` | Teleport furniture, the spirit tree's spade rotation, and teleport tablets |
 | `Workshop`, `Workbench`, `Kitchen`, `Tea`, `Study`, `CombatRoom` | Tool stores, clockmaker's bench, repair stand, flatpacks, larders, shelves, barrels, kettles and tea, telescope, crystal ball, clock, adventure log, combat dummies |
 | `Heraldry` | Family-crest looks on oak/teak/gilded wall decorations and the round, square and kite shields |
-| `Bookcase`, `TipJar`, `Scrying`, `CapeHanger`, `Trophies` | Bookcases, tip jars, the scrying pool, the cape hanger, skill hall trophy displays |
+| `Bookcase`, `TipJar`, `Scrying`, `CapeHanger`, `Trophies`, `LeagueHall` | Bookcases, tip jars, the scrying pool, the cape hanger, skill hall trophy displays, League hall displays |
+| `DropWarning` | The question a guest gets before dropping an item |
 | `CombatRings` | Boxing, fencing and combat rings, ranging pedestals, racks, the balance beam |
 | `GamesRoom` with `Prizes`, `RangingGames`, `Hangman`, `ElementalBalance`, `AttackStone`, `Jester`, `TreasureHunt` | The games room |
-| `Menagerie` | Pet houses, the pet list, roaming pets, the desert habitat's cactus |
+| `Menagerie` | Pet houses, the pet list, roaming pets, the arena, the desert habitat's cactus |
 | `Dungeon`, `ThroneRoom` | Guards, traps, doors, treasure, oubliette; the throne room lever, trapdoors and cages, challenge mode |
 | `GoblinDecorations` | Christmas goblin kit on curtains, limestone/marble fireplaces, pools and spirit trees (rsprox 260/261; pools/trees by the same pattern) |
+| `QuestList`, `Fireplaces`, `Beehive` | Achievement gallery quest list Read, fireplace Light, garden beehive Release-bees |
 | `Ornaments` | League reward scrolls on the ornate pool, spirit trees, scrying pool, portal nexus and marble portals; Raging Echoes rugs and curtains are ordinary furniture |
 | `GardenPlants`, `Pumpkin`, `Topiary` | Building with water, the pumpkin's candy, clipping the topiary bush |
 | `MahoganyHomes` | Contractors, contracts, the clients' homes, the reward shop |
@@ -89,7 +91,13 @@ that room brings the window and the curtain back. A doorway
 facing an indoor room that has a wall on that edge is drawn as a wall outside building mode, and
 stays a door hotspot in building mode. An upstairs doorway with no room across it is that wall
 too: the empty plot is the blank chunk. A doorway onto a garden, or onto an empty ground-floor
-or basement plot, stays a doorway.
+or basement plot, stays a doorway. A garden's door space facing an indoor wall is not drawn as a
+wall: that would sit a second wall in front of the room's solid wall. Outside building mode a
+chapel window space is the house style's window, or that style's wall when the room across it is
+indoors. That drawn window or wall blocks movement across the edge. Those drawn walls are taken
+down before the room templates rebuild collision, so switching to building mode or removing the
+chapel leaves the neighbouring room's wall closed. Built chapel glass replaces that loc. Deleting
+the window space left a hole in the wall.
 
 Some furniture draws nothing on part of its hotspot. A hall's rug and stair spaces are one hotspot
 (the cache's `poh_hotspot` row `stair_hotspot`; the Wiki's Oak staircase and Opulent rug pages
@@ -116,8 +124,9 @@ and restores input itself.
 
 ### Teleports
 
-- **Jewellery boxes:** Teleport Menu opens interface 590 through its init script (1685: tier,
-  name, requirement bits); a pick is `resume_pausebutton` on 590:0 with the slot (captures). The
+- **Jewellery boxes:** Teleport Menu opens interface 590 after script 2524 (-1, -1), then its
+  init script (1685: tier, name, requirement bits); a pick is `resume_pausebutton` on 590:0 with
+  the slot (captures, 2966). The
   teleport lands on the third tick and sets varbit 2308 to slot + 1, which picks the box's
   multiloc and so names its quick-teleport op (last destination). Tiles are the jewellery's own
   (`plugins/items/Teleports.Jewellery.js`). Of the requirement bits (Tears of Guthix, Kourend,
@@ -148,18 +157,41 @@ and restores input itself.
   10600; confirm makes one tablet every 4 ticks (`poh_create_magic_tablet`, synth 228), each
   taking soft clay and runes (staves and the rune pouch count). Levels, runes and experience per
   tablet are the Wiki's (Magic tablet).
+  The three lecterns out in the world use the same menu, each on its own spellbook: Arceuus
+  (28802, enum 2628, dark essence blocks), Lunar Isle (40358, enum 3253) and the Ancient Pyramid
+  (40357, enum 3256). Varbit 10599 picks the menu's title and border (cs2 3584 and 3588): 0 house,
+  1 Ancient, 2 Lunar, 3 Arceuus. Each kind keeps its own last tablet and amount for Create-last.
+  The refusals are recorded on normal worlds, rev 231: the Lunar ones in rsprox.net
+  [3027](https://rsprox.net/download/3027), the Ancient ones in
+  [3017](https://rsprox.net/download/3017).
 
 ### Portal nexus
 
 Its interfaces are the live ones (rsprox captures; cache enums 1375 and 1377 and their structs
 give each destination's name, runes, Magic level and alternate). The player's slots are varbits
 `poh_nexus_tele_<n>` and `poh_nexus_left_click`; the interfaces work on their `_temp` copies.
+Guests in another player's house see and use the owner's destinations and left-click option
+(Wiki: Player-owned house, Guest access). Diary alternates still use the guest's own rewards.
+Live leaves the guest's own `poh_nexus_tele_<n>` and `poh_nexus_left_click` as they were
+(rsprox 229/02529, 229/02530, 236/03951); the loc op name and the Teleport Menu `_temp`
+copies carry the owner's. A guest who picks Configuration is refused with "This is not your
+portal to configure." and `poh_nexus_id` is set to the nexus tier (the same line as the
+exit portal).
 
 - **Teleport** goes to the left-click destination (the menu when there is none): the player
   faces the portal and leaves two ticks after arriving, with `poh_nexus_id` set (captures,
-  revisions 228-239).
-- **Teleport Menu** opens `telenexus_teleport` (17); a row teleports at once, and the second
-  list gives the Grand Exchange, Seers' Village and Yanille. Landings are the spell's: a standard
+  revisions 228-239). The saved choice is varbit `poh_nexus_left_click` (6653). The world
+  option text is a loc op override, not a cache rewrite: live house loads send the nexus
+  loc with `ops={0=Grand Exchange}` (rsprox 238/04248). Other ops keep their cache names, so
+  Configuration still works. With no left-click destination live hides the first option
+  (`opflags=0b11110`, no name: rsprox 230/02894 tick 3830, 02895 ticks 27 and 2386). After
+  Save & Close live resends the nexus with the new name (230/02894 ticks 927 and 1484).
+  Ours: if that destination is a diary alternate the player cannot use, the Teleport Menu
+  opens instead.
+- **Teleport Menu** opens `telenexus_teleport` (17) after script 2524 (-1, -1) (rsprox 2890,
+  2966, 4248, 4260); a row teleports at once, and the second
+  list gives the Grand Exchange, Seers' Village and Yanille. A pick uses the slots the menu
+  opened with; a destination the owner has since removed does not teleport. Landings are the spell's: a standard
   spellbook teleport lands anywhere in its 5x5 square (captures of Varrock, Lumbridge, Falador and
   the left-click Grand Exchange), as do the Grand Exchange and Seers' Village alternates; Yanille
   keeps its one captured tile. Framed portals in the portal chamber land the same way. Both ask
@@ -172,19 +204,37 @@ give each destination's name, runes, Magic level and alternate). The player's sl
   adventurers in the area.") and returns the player to the house. In building mode a pick is
   refused with "You cannot use the scrying function while in building mode." A Wilderness
   destination (Ghorrock, captured) gives only the adventurers line and no view (Wiki: Portal
-  nexus). Ours: sub 2 turns the mode off, the mode is kept across logins, "in the area" is 15
-  tiles, the line for one player reads "1 adventurer", and views other than Lumbridge, Falador,
-  the Grand Exchange, Seers' Village and Arceuus Library (captured view tiles) look from the
-  landing tile.
-- **Configuration** opens `telenexus` (19). Dragging a slot onto the portal makes it the
-  left-click destination and its options pick it or its alternate; Done saves (captured). A
-  destination dragged from the available list goes in the first free slot, dragging one slot onto
-  another swaps them, and a slot dropped on the available list empties until Confirm closes the
-  slots up (recording 230/02894). Dropping a destination without its runes in the inventory prints
+  nexus). The scrying player is hidden as the pool's view is, the side tabs close for the view
+  (2901 tick 552), and a death ends the view. Ours: sub 2 turns the mode off, the
+  mode is kept across logins, "in the area" is 15 tiles, the line for one player reads "1
+  adventurer", and views other than Lumbridge, Falador, the Grand Exchange, Seers' Village and
+  Arceuus Library (captured view tiles) look from the landing tile.
+- **Configuration** opens `telenexus` (19) after the same script 2524 (-1, -1) (2890, 4260).
+  Live then runs script 149 on `confirm_details` with inventory 619 so the cost panel can
+  draw the runes (4248 tick 27, 4260 tick 39).
+  Rev 238+ enables slotted and available rows 1-41 and the Teleport Menu rows 0-40 (4248, 4260);
+  rev 230 used 1-31 and 0-30. `cost_bounds` stays visible over the slotted list with only
+  its press script (2269 sets onClick 2657; live sends no IfSetHide for interface 19). A
+  press there still reaches the slotted row, so the row can be dragged (4248). Dragging a slot onto the portal makes it the
+  left-click destination and its options pick it or its alternate (4248 ticks 260-261).
+  Save & Close runs cache script 2659: if the slot sums match, the client closes and sends
+  the Done button in the same tick (230/02894 tick 3829, 02895 ticks 2371 and 2385). That
+  Done saves a reorder or left-click. A plain close discards (230/02894 ticks 777-779 and
+  4160-4162; 238/04248 ticks 396-399 is a close after the slots changed). Saving resends
+  the nexus loc with op1 set to that destination's name so the world option updates. If the
+  slots changed, the cost panel opens and Confirm saves. A destination dragged from the available list goes in the first free slot,
+  dragging one slot onto another swaps them (2890 ticks 137 and 143), and a slot dropped on the
+  available list empties until Confirm closes the slots up (recording 230/02894). Dropping a
+  destination without its runes in the inventory prints
   "To use X as a destination:" with a "You need 1000 x law runes." line per rune and changes no
-  slot (recording 238/04248; ours: only the runes short are listed). New destinations cost 1,000x
+  slot (recording 238/04248; ours: only the runes short are listed). Boat is available-list row
+  41; dropping it without runes prints the captured 2000 law, earth and water refusal (4260 tick
+  45). Adding Boat needs Pandemonium and Magic 67 (Wiki). New destinations cost 1,000x
   the spell's runes from the inventory on Done and need its Magic level, removing refunds
-  nothing, and a nexus holds 4, 8 or 41 (Wiki).
+  nothing, and a nexus holds 4, 8 or 41 (Wiki). Boat opens the boat selection and
+  Last Boat goes straight to a boat, the player's own even in another player's house; the player
+  leaves the house for its dock at once. Neither is in any local or public recording: the boats and
+  refusals are the Teleport to Boat spell's (Wiki). Scry Mode doesn't show them.
 - Older saves' destination lists on the nexus become the player's slots.
 - **Remove** (building mode) first opens a message box, "Warning: If you remove this nexus you
   will have to pay for your upgrades and teleports to be used again." (rsprox recording 2904 on
@@ -261,12 +311,12 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
     repair armour."; tick 884, Torag's hammers on the bench give "That can't be repaired.".
   - From the Wiki: the skill, experience and success chart (low/high) of each find and the
     furniture that repairs it (Broken arrow, Broken staff, Rusty sword, Damaged armour, Broken
-    armour), the results and their weights from the same pages' drop tables, and every result
+    armour, Whetstone: the whetstone, `poh_repair_2`, mends arrows, staves and swords), the results and their weights from the same pages' drop tables, and every result
     and break line (Transcript:Armour stand).
   - Not recorded: the seq and sound for anything but the bench's arrow (staves, swords, armour,
-    and every repair on the stand reuse them), the break line's plain message box, and the line
-    for a rusty sword on the bench (the code gives it the armour line). The Wiki also lists the
-    whetstone (`poh_repair_2`) for arrows, staves and swords; it does not repair them here.
+    and every repair on the whetstone and the stand reuse them), the break line's plain message
+    box, the line for a rusty sword on the bench (the code gives it the armour line), and what the
+    whetstone says to anything it can't mend (nothing of its own here).
 - **Larders, shelves:** "Select an option", four at a time with More... (captures; contents
   from the Wiki). The shelves' cup is from captures (the Wiki's table leaves it out).
 - **Barrels:** a beer glass on a barrel fills it, with the barrel's pour animation.
@@ -301,10 +351,14 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   `poh_wallchart_4`): Construction 40, a bolt of cloth and a S.T.A.S.H blueprint, 16 experience,
   `human_poh_build_wall` and synth 938 (rsprox.net rec 2804, rev 229, ticks 4949 and 5330). View
   opens the same STASH units chart as Watson's noticeboard (ticks 5337-5338; see
-  [treasure-trails.md](treasure-trails.md)). The blueprint is Watson's (500 coins, rec 2804
-  tick 5098); his sale is not wired yet.
+  [treasure-trails.md](treasure-trails.md)). Watson sells the blueprint (500 coins, rec 2804
+  ticks 5098-5100).
 - **Build menu names:** the furniture row's name, sentence-cased ("Spice Rack" is sent as
-  "Spice rack", "Oak Telescope" as "Oak telescope"; recs 271 and 2804).
+  "Spice rack", "Oak Telescope" as "Oak telescope"; recs 271 and 2804). Under it come the first four
+  materials. Pieces with more have live's own lines, `menuMaterials` in `furniture.json`: the spice rack
+  ("4 dose spice shaker", "of each colour", rec 271), the three rune cases ("Earth, Air, Fire", "and
+  Water runes", rsprox 229/2631 tick 24) and the dark altar ("5k Blood & Soul runes", rsprox 227/910377
+  tick 4071, Leagues V). The occult altars have more than four too; no recording shows their rows.
 - **Crystal ball, elemental sphere, crystal of power:** change an elemental staff's element;
   battlestaffs cost 100 and mystic staffs 1,000 runes of the new element (Wiki).
 - **Bookcases:** `poh_bookcase` (910) lists enum 5210's books and shows the found ones from
@@ -314,31 +368,89 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   save snapshots, failed additions and bank placeholders do not discover books. Login/Search
   also remember positive quantities already carried or banked by older saves; previously lost,
   unrecorded history cannot be reconstructed.
-  [Book on chemicals](https://oldschool.runescape.wiki/w/Book_on_chemicals?oldid=15282307),
-  [Translation book](https://oldschool.runescape.wiki/w/Translation_book?oldid=15282283) and
-  [Beaten book](https://oldschool.runescape.wiki/w/Beaten_book) become recoverable only after
-  The Dig Site, The Grand Tree and Elemental Workshop II respectively. Both the displayed
-  found state and Take enforce these requirements, including for older premature saved flags;
-  acquisition history itself is retained. Original recovery sources remain separate, including
-  the Exam Centre. These three requirements do not constitute an audit of every catalog entry.
+  Books whose Wiki page gives a condition become recoverable only once it is met (table below; all
+  161 pages read on 2026-12-23). Both the displayed found state and Take enforce these
+  requirements, including for older premature saved flags;
+  acquisition history itself is retained. Three books need no acquisition: the
+  [Construction guide](https://oldschool.runescape.wiki/w/Construction_guide?oldid=15282398) is in
+  every house's bookcase, and the
+  [Embalming manual](https://oldschool.runescape.wiki/w/Embalming_manual?oldid=15282364) is there
+  once Icthlarin's Little Helper is complete, and
+  [Dwarven lore](https://oldschool.runescape.wiki/w/Dwarven_lore?oldid=15282362) once Between a
+  Rock... is. Original recovery sources remain separate, including the Exam Centre. A book lost
+  while its quest still needs it comes from the quest:
+  - The Lost Tribe: the palace library shelf, before the book was read (ours) and again after the
+    quest ([recording 3222](https://rsprox.net/download/3222),
+    [Wiki](https://oldschool.runescape.wiki/w/Goblin_symbol_book?oldid=15319426)).
+  - Between a Rock...: Rolad, from his handing it over until the schematic in it is found (the
+    Dwarven lore page).
+  - Shadow of the Storm: the kiln, then Matthew from the book being shown to him until the summoning
+    (ours).
+
   Grand Exchange collection uses its committed receipt event, since it stages items on a copy
   before replacing the inventory or bank contents. A failed collection discovers nothing.
   `tests/poh-bookcase-discovery.test.cjs` exercises real shop purchase, native Drop/Take, the
-  existing Exam Centre quest source, all three registered quest gates, GE/Bank/pickup/trade
+  existing Exam Centre quest source, every quest, tutorial and tome gate, GE/Bank/pickup/trade
   transfers, item identity/metadata, partial/clamped additions, capacity and a save round trip.
   Capture 230/02922 also supplies Take's spam channel and sound 2582 with delay 5, and the
   full-inventory refusal; duplicate and capacity refusals do not play the Take sound.
   Search enables the captured Take/Check and Examine actions on every interactive catalog row;
   the range follows the cache enum so the actual client can transmit these clicks.
+
+  | Held back until | Books |
+  |---|---|
+  | Dwarf Cannon | [Instruction manual](https://oldschool.runescape.wiki/w/Instruction_manual?oldid=15282352) |
+  | The Dig Site | [Book on chemicals](https://oldschool.runescape.wiki/w/Book_on_chemicals?oldid=15282307) |
+  | The Golem | [Varmen's notes](https://oldschool.runescape.wiki/w/Varmen%27s_notes?oldid=15282345) |
+  | The Lost Tribe | [Goblin symbol book](https://oldschool.runescape.wiki/w/Goblin_symbol_book?oldid=15319426) |
+  | Desert Treasure I | [Translation](https://oldschool.runescape.wiki/w/Translation?oldid=15282330) |
+  | The Grand Tree | [Translation book](https://oldschool.runescape.wiki/w/Translation_book?oldid=15282283), [Glough's journal](https://oldschool.runescape.wiki/w/Glough%27s_journal?oldid=15368920) |
+  | Horror from the Deep | [Journal (Horror from the Deep)](https://oldschool.runescape.wiki/w/Journal_%28Horror_from_the_Deep%29?oldid=15282333), [Manual](https://oldschool.runescape.wiki/w/Manual?oldid=15282347) |
+  | Legends' Quest | [Binding book](https://oldschool.runescape.wiki/w/Binding_book?oldid=15355780) |
+  | Throne of Miscellania | [Ghrim's book](https://oldschool.runescape.wiki/w/Ghrim%27s_book?oldid=15297802) |
+  | Underground Pass | [History of Iban](https://oldschool.runescape.wiki/w/History_of_Iban?oldid=15313998) |
+  | Tribal Totem | [Guide book](https://oldschool.runescape.wiki/w/Guide_book?oldid=15301962) |
+  | Between a Rock... | [Dwarven lore](https://oldschool.runescape.wiki/w/Dwarven_lore?oldid=15282362) |
+  | Shadow of the Storm | [Demonic tome](https://oldschool.runescape.wiki/w/Demonic_tome?oldid=15282350) |
+  | Ratcatchers | [Book (Ratpits)](https://oldschool.runescape.wiki/w/Book_%28Ratpits%29?oldid=15282323) |
+  | Mourning's End Part II | [Edern's journal](https://oldschool.runescape.wiki/w/Edern%27s_journal?oldid=15282298) |
+  | Making History | [Journal (Making History)](https://oldschool.runescape.wiki/w/Journal_%28Making_History%29?oldid=15342881) |
+  | Swan Song | [Herman's book](https://oldschool.runescape.wiki/w/Herman%27s_book?oldid=15282371) |
+  | Cabin Fever | [Book o' Piracy](https://oldschool.runescape.wiki/w/Book_o%27_Piracy?oldid=15365438) |
+  | What Lies Below | [Dagon'hai history](https://oldschool.runescape.wiki/w/Dagon%27hai_history?oldid=15282325) |
+  | Lair of Tarn Razorlor | [Tarn's diary](https://oldschool.runescape.wiki/w/Tarn%27s_diary?oldid=15282360) |
+  | Eagles' Peak | [Bird book](https://oldschool.runescape.wiki/w/Bird_book?oldid=15314505), [Feathered journal](https://oldschool.runescape.wiki/w/Feathered_journal?oldid=15282353) |
+  | The Great Brain Robbery | [Prayer book](https://oldschool.runescape.wiki/w/Prayer_book?oldid=15383933) |
+  | In Aid of the Myreque | [Histories of the Hallowland](https://oldschool.runescape.wiki/w/Histories_of_the_Hallowland?oldid=15314006), [Modern day morytania](https://oldschool.runescape.wiki/w/Modern_day_morytania?oldid=15282313), [The sleeping seven](https://oldschool.runescape.wiki/w/The_sleeping_seven?oldid=15367227) |
+  | Elemental Workshop II | [Beaten book](https://oldschool.runescape.wiki/w/Beaten_book?oldid=15331583) |
+  | Another Slice of H.A.M. | [Goblin book](https://oldschool.runescape.wiki/w/Goblin_book?oldid=15282285) |
+  | Monkey Madness II | [Book of Spyology](https://oldschool.runescape.wiki/w/Book_of_Spyology?oldid=15370449) |
+  | Song of the Elves | [Ode to eternity](https://oldschool.runescape.wiki/w/Ode_to_eternity?oldid=15282278) |
+  | Aluft Gianne's cooking tutorial | [Gianne's cook book](https://oldschool.runescape.wiki/w/Gianne%27s_cook_book?oldid=15322048) |
+  | Blurberry's mixing tutorial | [Cocktail guide](https://oldschool.runescape.wiki/w/Cocktail_guide?oldid=15282259) |
+  | The tome has all four pages | [Tome of the Sun](https://oldschool.runescape.wiki/w/Tome_of_the_Sun?oldid=15378394), [Tome of the Moon](https://oldschool.runescape.wiki/w/Tome_of_the_Moon?oldid=15378396), [Tome of the Temple](https://oldschool.runescape.wiki/w/Tome_of_the_Temple?oldid=15378395) |
+
 - **Tip jars:** guests tip coins or platinum tokens (amount prompt ours); the owner sees the
   captured contents box and takes them to the inventory or bank; Setup shows and switches
   notifications and banking on logout. One balance per house; Ironmen can't tip (Wiki).
+  With money in it, no jar can be removed: "You can't remove the tip jar while there's money in it."
+  is a message box after Yes to "Really remove it?" (rsprox.net 254, rev 229) and at once for its
+  room in the house viewer (254, 2803), unless another room has a jar too (Wiki).
+- **During a scrying view** (pool or nexus) the side tabs are closed, as live closes them (rsprox 230/02901
+  tick 552), and the server takes nothing but Continue, talking, the lists that stay open and logging out;
+  nobody can target the player. A pool aimed at the Wilderness only counts the players there (Wiki:
+  Scrying pool). A logout, a lost connection or a server stop puts the player at the house's portal, and a
+  death is the house's.
 - **Scrying pool:** Scry offers the room's directed portals and the entrance, places the player
   at the destination with the captured overlay and "You view ..." ("You view the Yanille
   portal..." for the entrance), and when they continue says how many players are there ("You see
   no adventurers in the area.", "You see 2 adventurers in the area.") and brings them back to the
   pool (capture 2854). A Raging Echoes scrying pool returns them to the house entrance portal
-  instead (Wiki: Scrying pool). The live game hides the scrying player; tsps has no hidden players.
+  instead (Wiki: Scrying pool). The view tick hides the player and transforms them into NPC 716;
+  the next ticks stay hidden with the transform cleared, and returning unhides them (rsprox 2901
+  ticks 552, 555 and 557; 2899 ticks 1036 and 1056). The view tick also closes the side tabs
+  (2901 tick 552). Returning restores the hide and transform the player had before the view;
+  a death shows them.
 - **Garden plants:** furniture planted from a bagged plant (the `poh_sapling_*` objs: trees,
   plants, flowers and hedges) waters in, as rsprox captures show (rev 230-234, recordings 2856,
   3267, 3275). The pick plays `farming_watering` with
@@ -349,6 +461,12 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   Farming experience (Wiki: Pet house). Garden plants take no saw or hammer, only the watering
   can (Wiki: Formal garden, Hedging; rsprox recordings 911430, 923299 and 923725, rev 241 and 243,
   plant with neither); other furniture still asks for both.
+- **Hedging:** each formal-garden hedge draws three locs, end, corner and middle. The corner
+  hotspot `15372` draws the corner loc, the middle hotspot `15371` draws the middle loc, and the
+  end hotspot `15370` draws the end loc. A turned garden draws the piece with the hotspot face
+  plus the room rotation, so the hedge follows the fence. A built fence stays on the same tile, as
+  a wall shape beside the hedge. Live tall box hedges match that layout and those rotations
+  (rsprox 231/412 and 230/2857). The other six hedge types use the same layout in rsprox 230/2855.
 - **Superior garden builds with water:** the topiary bush, the Zen, Otherworldly and Volcanic themes,
   the spirit tree, the fairy ring and the two together also take the watering can alone and one charge
   from it (Wiki: Topiary bush, Theme space, Teleport space). They are hammered in, not watered:
@@ -390,16 +508,58 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   needs a recorded death of npc `vorkath` (`construction:topiary-vorkath-killed`); a kill count
   alone can't tell them apart. Ours: the refusal "You need to have killed <boss> to clip that shape.",
   owner-only reshaping, and None giving the plain bush back.
-- **Cape hanger:** cape and hood mount as their `poh_mounted_*` loc; Take, Admire and, for the
+- **Cape hanger:** while a cape hangs there, neither the gallery nor its room can be removed, as with
+  any furniture that holds items (Wiki: Costume room); the line is the other storage's, not captured.
+  Cape and hood mount as their `poh_mounted_*` loc; Take, Admire and, for the
   owner, the cape's options through `skillcape:operate` in the SkillCapes plugin. Untrimmed
   skillcapes show trimmed once the owner has two 99s (Wiki).
+- **League hall:** using a League trophy, banner or Relic Hunter set on the matching piece
+  stores it on the furniture and draws that item's `poh_leaguehall_*` loc (rsprox.net 687-691,
+  2632, 2635, rev 229). Inspect plays `vm_display_case_ponder`; Remove-trophy / Remove-banner /
+  Remove-outfit gives the item back. A filled piece asks to swap. The oak and mahogany trophy
+  cases Open to `*_open` and open `league_trophies` (447); View-trophies does the same, Close
+  shuts them (701, 702). The hall rug space also takes the Trailblazer rug (locs 41131-41154,
+  every tile at the room's rotation, rsprox 2635) and the Raging Echoes rug. A stored tier 3
+  outfit sets varbit 11757 so Relic unlock works, including on login. Removing the hall while
+  the Trailblazer rug is built is refused
+  (688 tick 3093). A filled pedestal, banner stand or outfit stand must be emptied before
+  the piece or the room can be removed. Spin-globe and statue Inspect are still unbuilt.
 - **Trophies:** the head and fishing spaces take teak/mahogany/gilded and oak/teak/mahogany
-  displays (upgrades keep the trophy). Trophies opens `poh_trophy_menu` (912) and
-  `poh_trophy_side` (911) with varps 261 (wood), 262 (shown), 263 (2 heads, 4 fish) and 264
-  (mounted bits). A stuffed item clicked in the side panel is mounted for good with its
-  experience (Wiki; the basilisk's Slayer 341 is captured), boss heads asking first about their
-  combat experience; Display shows a mounted one if the wood allows. Old-system trophies become
-  the display of their first wood showing that trophy.
+  displays (upgrades keep the trophy). Combat room and achievement gallery have no head stand;
+  stuffed heads go on the skill hall Head trophy space displays (loc 56110 teak, Trophies op).
+  Jagex, [Game Jam: POH Improvements](https://oldschool.runescape.wiki/w/Update:Game_Jam:_POH_Improvements)
+  (26 Feb 2025): in building mode, Trophies opens Mounted Trophies, then a stuffed head in the
+  inventory is mounted. Wiki [Head trophy space](https://oldschool.runescape.wiki/w/Head_trophy_space)
+  and [Teak display (head trophy)](https://oldschool.runescape.wiki/w/Teak_display_(head_trophy)).
+  Trophies opens `poh_trophy_menu` (912) and `poh_trophy_side` (911) with varps 261 (wood), 262
+  (shown), 263 (2 heads, 4 fish) and 264 (mounted bits). CS2 7851 copies inventory 93 onto
+  `poh_trophy_side:items`; 7854 names Mount and Examine on each copy; 7850 names Display and
+  Examine on the menu rows. Those scripts do not set transmit flags, so opening the menu also
+  enables op 1 and op 10 on the side-panel slots and the three tier lists. Mount reads the
+  clicked inventory slot. A stuffed item is mounted for good with its experience (Wiki; the
+  basilisk's Slayer 341 is captured), boss heads asking first about their combat experience;
+  Display shows a mounted one if the wood allows. Every menu row stays selectable: rsprox.net
+  2626 enables Display and Examine on the tier lists, and Examine on an unmounted head says
+  "<name>: Requires level # Construction." (Vorkath's head, tick 8609), including when the
+  player does not hold that head. The cache name "Vorkath's Head" is sent as "Vorkath's head".
+  Mounting an unstuffed head says "You'll need to get that stuffed by a professional
+  taxidermist before you can mount it." and another item says "You can't mount that." (2626).
+  A boss head then shows the item box "You can get 200 XP in Defence, Attack, Strength,<br>Ranged
+  and Magic for installing that head." and "Accept the combat XP?" with "Accept XP.",
+  "Decline XP" and "Cancel." (2626, Kalphite Queen head).
+  Accept mounts and grants the combat experience; Decline mounts for Construction only;
+  Cancel keeps the head and reopens the menu. The Alchemical Hydra head mounts only on a
+  gilded display; the Wiki gives the same 223 Construction and optional 200 in each combat
+  skill, and the cache row is level 82 with stuffed item 23079. Old-system trophies become the
+  display of their first wood showing that trophy. Using a stuffed head on the display is the
+  pre-2025 interaction and is not handled.
+  Talk-to on a mounted head uses the Wiki transcript of that head. The chathead is the cache
+  `poh_mounted_*` NPC for that wood (crawling hand teak 14158, kurask mahogany 14172, Kalphite
+  Queen 128, Vorkath 8026, hydra 8634, King Black Dragon left/middle/right 125/126/127). Those
+  defs carry the trophy models; the combat monsters do not. rsprox.net 4065 tick 256 Talk-to
+  on mounted Vorkath starts "A defeated dragon is a good dragon." Guests hear the owner's name.
+  Whether live refuses Trophies outside building mode is unrecorded; the loc still offers
+  Trophies, and the menu still opens.
 - **Clocks:** "It's Rune o'clock." (captures).
 - **Adventure logs:** the owner's log menu; Collection log opens the collection log.
 
@@ -409,14 +569,64 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   retaliates and never falls; Detach swaps back (captures). While it is attached, the NPC's
   Upgrade says "You should detach the sand bag first." and Remove says "You must detach the
   sand bag before you can remove this.", both on the click tick (rsprox.net recs 2765, 2767).
-- **Rings:** Climb-over (Walk-through for the pedestals' barrier) moves a tile across with the
-  captured animations and equipment refusals. Players inside the same ring can fight; one
-  beaten there is put outside at full health with their items (Wiki).
-- **Racks:** "What do you want to take?" with gloves, wooden sword and shield and the pugel by
-  tier (captures). These items don't leave the house.
+  Hitting it pays no experience (Wiki, Combat dummy, revision 14913427). Ours: nor does the cast,
+  a spell's base experience or Invocate's.
+- **Rings:** Climb-over (Walk-through for the pedestals' barrier) places the player on the tile
+  across and plays `human_get_over_combatring_nogloves` (3688), or `_redgloves` / `_bluegloves`
+  (3689 / 3690) when those boxing gloves are worn in the weapon slot. Live sends the destination,
+  exactmove delays 30/69 and sequence delay 30 on the tick after the click once the player is on
+  the rope (rsprox.net 2770 ticks 2035, 8174, 8198; 2772 ticks 3224, 3234, 3239; rev 229.1, world
+  367, 30 Mar 2025). The click tick faces the ring and the climb starts on the next tick (2770
+  ticks 8112-8113 face 1536 then climb east; 2772 ticks 1243-1244 face 1024 then climb north).
+  Exactmove angles are east 1536, west 512, north 1024 and
+  south 0 (2770 ticks 2035 and 8198; 2772 ticks 1244 and 1253). A corner step keeps the east or
+  west angle of its sideways part (2772 tick 3732). A south climb stores direction 2, because
+  PlayerSession sends a stored 0 as north 1024; the client then receives angle 0. Ours starts
+  that climb from the click tile, which may be beside the rope. Exit lands on the rope tile.
+  Gloves still in the pack keep the nogloves climb (2770 tick 8174).
+  The boxing ring refuses "You can't wear weapons or armour in the boxing ring (except boxing
+  gloves)." on the way in, and inside it Wear of anything else says "You can't equip any item
+  other than the boxing gloves in the boxing ring." (2770 tick 7062). The fencing ring refuses
+  "You can't wear any armour in the fencing ring." A teleport inside a combat ring says
+  "You can't teleport while in a combat ring." (2772 tick 3243, 2773 tick 706; Wiki: teleport
+  spells excepted). Climbing into a fencing or combat ring shows Attack, and climbing out clears
+  it (2772 ticks 901, 3224, 3234). Live sends that as player option 2. This client attacks on
+  slot 1 and trades on slot 2, so Attack is sent on slot 1; the menu then shows Attack, Follow
+  and Trade with, and a click attacks. Kick stays on slot 7. Players inside the same ring can fight.
+  The only public combat-room death is the balance beam in rsprox.net 2773 (rev 229.1, world 367,
+  30 Mar 2025): hitpoints reach 0 at tick 8616, ticks 8618-8622 have no packets, and tick 8623
+  sends "Oh dear, you are dead!" (`type=gamemessage`), jingle 90, sequence -1, a teleport from
+  the beam at (2010, 5733, 2) to the rail at (2014, 5734, 2), the pugel off the weapon slot, and
+  hitpoints and agility back to 99. An ordinary death plays `human_death` 836 three ticks after
+  0 hitpoints (rsprox.net 2508 tick 1708; 426 tick 1131); 2773 never sends 836. No public
+  recording dies on a boxing, fencing or combat-ring mat. Manual play confirmed that a combat-ring
+  death plays that ordinary `human_death` animation. A ring death uses the same seven-tick death,
+  message, jingle and stay in the house, plays 836 on the third tick, and is put on a tile beside
+  the ring; the beam's landing tile, missing 836 and pugel unequip stay on the beam. "You have
+  been defeated. Better luck next time!" is not in the public recordings and is not sent. A death
+  elsewhere in the house is an ordinary death that costs nothing: `human_death` three ticks after
+  0 hitpoints, then on the seventh the line, the jingle and the way out by the portal, with every
+  item kept and the stats restored (237/01087 ticks 1375-1382 and 2256-2263, 230/911189 ticks
+  297-304; `server/tests/poh-treasure-chest.test.cjs`). Content that takes a carried item on any
+  death asks `player:death-keeps-carried` first, so a Gnome Restaurant order and a stolen artefact
+  stay, as they do on leaving by the portal. A following cat still runs off, as on any death
+  (Wiki, Cat), and a looted Barrows run starts over, as the next dig would start it anyway.
+  Combat-ring burns on leave stay as the earlier burns fix.
+- **Boxing gloves:** Wear puts 7671 / 7673 in the weapon slot, takes off a shield (two-handed)
+  and anything in the glove slot, and sets ready 3677 and walk 3680 with run 824 (2770 tick 8177;
+  Wiki). An attack plays `human_boxing_jab` 3678 (2770 ticks 9738, 9761, 9765, 9769) and a block
+  plays `human_boxing_block` 3679 (2770 tick 9719). Other gloves cannot be worn over them (Wiki).
+  The engine still does not treat cache wearPos3 (hands) as a third worn slot, so putting ordinary
+  gloves on is refused in content while the boxing gloves are worn rather than by the equip path
+  itself.
+- **Racks:** "What do you want to take?" with gloves, "Wooden sword" and shield and the pugel by
+  tier (2773). These items don't leave the house.
+- **Not done:** boxing-ring and fencing-ring teleport refusals (no recording); ranging-pedestal
+  Walk-through exactmove (same climb path, unrecorded); combat magic inside a boxing ring.
 - **Balance beam:** Stand-on at an end wields the pugel ("Climbing on to beam.", captured
-  checks), Get-down jumps off. Pugel blows don't hurt; a landed one knocks the other player off
-  a third of the time (ours).
+  checks), Get-down jumps off. 2773 shows pugel hits reducing hitpoints and agility, and a
+  hitpoints-0 death on the beam; pugel blows here still deal no damage, and a landed one knocks
+  the other player off a third of the time (ours). The recorded death is the ring death above.
 
 ### Games room
 
@@ -428,9 +638,16 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
 - **Hangman:** the Wiki's words, single letters or up to five with Guess, a piece of armour
   (armour1-10) per wrong guess, turns, and the captured word and winner messages. The
   no-winner ending is ours.
-- **Elemental balance:** strike to surge spells move the orb 1-5 shades towards their element
-  (Wiki), shown as the cache's colour and brightness NPCs; runes from the inventory only.
-  Turning it white wins. How unbalanced it starts is ours.
+- **Elemental balance:** Activate plays area sound 975 range 5 and `elemental_orb_opens`, and
+  the orb is out on the same tick as "Offer the prize for this game?" (rsprox 2745 tick 2427).
+  Strike to surge spells move the orb 1-5 shades towards their element (Wiki), shown as the
+  cache's colour and brightness NPCs; runes from the inventory only. A shade that does not
+  balance it plays no sphere sound. Turning it white plays 973 and 974, `elemental_orb_closes`,
+  and "You have put the sphere in perfect balance!"; the orb despawns 3 ticks later (2746 ticks
+  9124-9127). Banish asks "Banish the sphere?" Yes|No; Yes plays 974 and `elemental_orb_closes`,
+  and the orb despawns 3 ticks later (2745 ticks 2444-2448). The close timer belongs to the
+  house, so a guest leaving does not leave the furniture hidden. A prize answer from a finished
+  round does not mark the next round. How unbalanced it starts is ours.
 - **Attack stones:** Set-up, Hit; the stone cracks by crush/stab/slash damage, "Fragments of stone
   hit you in the face!", "You shatter the stone!" (captures); 2.5% experience, none in Hitpoints
   (Wiki). Most damage wins.
@@ -441,10 +658,16 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
 
 ### Menagerie
 
-Using a pet on menagerie furniture stores it; the pet house's View lists the stored pets (enum
+Using a pet on menagerie furniture other than the arena stores it; the pet house's View lists the stored pets (enum
 985, varps 864, 1416 and 4718, cache scripts 639-643) and takes them back, and Toggle (varbit
 2013) lets them roam the menagerie outside building mode. Stored pets count as owned
-(`pets:held-elsewhere`).
+(`pets:held-elsewhere`). Roaming unique pets spawn the cache house NPC (`poh_*`, `isFollower`
+false): a follower NPC hides every option on a client whose follower index is not that NPC
+(`WorldMenuBuilder`, `check.ts`). The Pets plugin fills a missing `houseNpcId` from the cache
+gameval (`poh_` plus the follower name, with aliases such as `core_pet` → `poh_corepet` and
+`raids_olm_pet` → `poh_olm_pet`). Verified by `server/tests/menagerie-house-npc.test.cjs`:
+Lil' Zik stored from a real pet house roams as `poh_verzik_pet` (8336), not follower
+`verzik_pet` (8337).
 
 **Extras** (pet rocks, cats, dogs, fishbowls, toy cats, broavs, spooky chairs, Humphrey Dumphrey,
 the Mayor of Catherby and Archibald; `data/menagerie-extras.json` maps each item to the `poh_*`
@@ -470,10 +693,47 @@ rock emits `construction:menagerie-pet-picked-up`, which completes the Fremennik
 your Pet Rock from your POH Menagerie" (Wiki: "use your pet rock on a pet house, then retrieve it
 off the ground").
 
+While any pet is stored, neither menagerie room can be removed (a doorway, the house viewer or
+stairs): "You must remove all pets from the room before removing the room itself." (2793, rev 229,
+tick 62). Nor can the pet house: "You can't remove the pet house while there are pets in it." (2779
+tick 1122, 2793 tick 94). Both are message boxes before any question.
+
 With no pet house built, a pet used on other menagerie furniture gets "There does not appear to
 be a pet house to store pets in this house." (2777 ticks 3172-3173). Ours: "Your menagerie can't
 hold more than 12 of those pets." for a 13th extra in a nature house; no recording or Wiki line
 covers it.
+
+Roaming pets start on an open menagerie tile, including the room edge, and wander up to the
+farthest walk recorded from that spawn. rsprox 2779 (rev 229) tick 634 places K'ril at
+(2040, 5700), an empty tile, and ticks 1013-1045 walk Dagannoth Supreme Jr. from (2041, 5701)
+to (2047, 5697), six tiles away, before the house view shifts. The room wall may hide a larger
+radius. The 20-pet roam cap is still ours: no recording stores that many.
+
+Using a pet on a mat or the ring places the house NPC on that mat and sets the same pet-house
+bit as storing it, so View still lists it (2779 ticks 407-408 and 429-431 set varbit 4362 for
+K'ril; 2780 ticks 19 and 22; 2781 ticks 988 and 992). Arena pets stay on the mats and do not
+roam. Each arena extra keeps the list slot it was given, so taking back another extra of the
+same item leaves the arena pet on its mat. A list click on that arena slot takes the pet back
+and clears the bit. The next tick the pair
+face each other, speak and play their attack sequences, and each pet acts again every 4, 5 or
+6 ticks (2781 ticks 993-2936: Supreme 392 swings, K'ril 389, every gap 4-6). Supreme plays
+`DAGANNOTH_MEGANOTH_ATTACK_RANGE` (2855) and sound 1075; K'ril plays `GODWARS_ZAMORAK_ATTACK`
+(6948); the squirrel, rift guardian and phoenix play 7311, 7308 and 6811. Chompy chick, beaver,
+Lil' Zik and the pet rock send sequence -1. Overhead lines in those recordings include
+Supreme's `Skrrr!` set, K'ril's Zamorak lines, the squirrel's nut lines, the rift guardian's
+altar lines, Lil' Zik's Theatre lines and the rock's `!` and `:-#`. The rock's Wiki transcript
+also lists `?` and `:-(`, and the other pets' arena lines are those transcripts' "Battling
+another pet in the arena" sections, including the thermonuclear smoke devil's `Skrrr!` set.
+A pet whose transcript lists only `*slap*`, `Grrr!`, `Grrrr!` and `Grarrr!` uses that set.
+No hitsplat is sent.
+Pick-up returns the item on the tick, clears the pet-house bit and the other pet stops facing
+(2779 ticks 418 and 585-586, 2781 ticks 2938-2941). With roaming off, the arena answers "You can't spawn pets unless they're
+permitted to roam the house." (2781 ticks 29 and 977). With no pet house, 2777 ticks 3172-3173
+still refuse the pet. Loading the house again puts arena pets back on the mats; no recording
+reloads a house with pets still in the arena. A third pet is refused with "There are already
+two pets in the arena."; no recording uses a third. Talk-to on a roaming house pet is still
+the Pets follower path.
+Verified by `server/tests/menagerie-pet-arena.test.cjs`.
 
 The Pet list's Read opens `poh_petlist` (210) as rsprox captures 2581, 2777, 2782, 2793 and
 3121 send it: script 2524 (-1, -1), the modal, Examine (op10) on list slots 0 to the last slot
@@ -499,8 +759,12 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
 
 ### Dungeon and throne room
 
-- **Guards and guardians** stand in for their furniture as NPCs outside building mode and come
-  back when the house next loads; in challenge mode they attack guests nearby.
+- **Guards and guardians** stay as their furniture locs until challenge or PvP challenge mode
+  is on, then the loc goes and the NPC stands in (rsprox.net 2877 ticks 59 and 186, 2904 tick
+  2306). Ending the mode puts the loc back (2877 tick 471). In either mode they attack nearby
+  players, including the owner (Wiki: Dungeon; 2877 ticks 197-198, a combat-126 owner).
+  Each statue makes one monster, on its own tile: one Rocnar in an oubliette (rsprox.net 2874
+  ticks 1336-1347, rev 230).
 - **Doors and cages** open and close; in challenge mode they are locked to guests, who pick or
   force them at the Wiki's odds.
 - **Oubliette cage Build-in:** the floor sits inside the cage, so the cage's Build-in (op4) opens
@@ -509,7 +773,24 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   "Really remove it?" Yes/No, and Yes removes it like any Remove (rsprox captures 2872 ticks 176
   and 196, 2873, 2877; rev 230). Outside building mode it does nothing (ours: not captured).
 - **Traps** (challenge mode, Agility dodges) and oubliette floors hurt guests; damage the Wiki
-  doesn't give is ours.
+  doesn't give is ours. Other traps still spring only for guests.
+- **Teleport traps** spring for the owner and guests in challenge or PvP challenge mode
+  (rsprox.net 2885, rev 230.1, world 367 flags 1: the owner stepped the trap after "Challenge
+  mode is on." at ticks 254, 751 and 1732). A dodge gives 20 Agility experience, plays
+  `human_spike_trap_miss`, jumps to a side of the trap, opens `deserttreasure_pitfall` on the
+  stepped tile with synth 2469, and sends no chat line (2885 ticks 2857, 3912, 5064 and 5069).
+  Both tiles of a two-tile trap spring (5064 and 5069). A fail hangs in `desert_comedy_fall`
+  with `comedy_smoke_fall`, drops four ticks later into the oubliette, and lands with
+  `human_fall_from_sky` and synths 964 plus the floor sound (4166-4172); there is no chat line.
+  Challenge mode draws the trap as `poh_trap_5_hidden`; the pit returns to that hidden loc after
+  7 ticks (2864, 3919, 4174, 5071, 5076). Wiki Teleport trap: dodge chance 12% at Agility 1, 47%
+  at 50 and 82% at 99, linear, using the current level; 50/50 forwards or backwards; with
+  several oubliettes the most expensive, then the last built; with none, up to twenty tiles
+  away. The Dungeon page says the first-built oubliette on a tie, and Teleports says a random
+  dungeon tile with no oubliette; this follows the Teleport trap page. Each room saves
+  its place in the build order (`built`), which moving, rotating and furnishing it keep. Ours: rooms
+  from before that count as the oldest, and tie by the last in the house grid. No recording
+  covers a guest, a missing oubliette, or two oubliettes.
 - **Treasure chests** hold the owner's coins up to the chest's limit, added every 5 minutes;
   guests take them in challenge mode once the guardian is dead. From the user's rsprox capture
   (local rec 1001168, rev 230): a guest outside challenge mode reads "Guests can only open the
@@ -525,11 +806,85 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   mode it refuses with no loc change (rsprox.net recs 2902 tick 937, 2904 ticks 60 and 2315).
   The owner's Search on an open chest says the amount (ours: not recorded). The open loc keeps
   the chest's collision.
+- **Sitting:** Sit-on walks the player to the seat's front tile, then teleports them onto it
+  with `chair_sit` (delay 17) and an exactmove. The next tick plays the ready pose and swaps
+  the seat to its invisible loc. A walk click, or Sit-on on the seat already sat on, gets the
+  player up: teleport back, `chair_get_up`, exactmove, appearance, and the seat loc restored
+  (rsprox.net 257 ticks 464, 584 and 3394; 2860 tick 3727). The sit exactmove always glides from
+  the front onto the seat, and the get-up one from the seat back to the get-up tile. RSProx prints
+  POH tiles in template space but applies the world-space exactmove deltas to them, so in a rotated
+  room its `to1`/`to2` look off the seat; read the deltas instead (`T(old) - to2` is the start,
+  `T(old) - to1` the end, both from the new tile). Every seat is sat on from the tile south of it
+  at loc rotation 0, turning clockwise with the rotation, except dining benches (below): parlour
+  chairs (257 ticks 114, 526 and 701), thrones (2860 tick 6304), throne-room benches (2860 ticks
+  4132, 5130 and 5229) and garden benches (4276 tick 200; 2884 tick 15069). A corner chair (shape
+  11) uses `chair_sit_diagonal_right` / `chair_ready_diagonal_*` / `chair_get_up_diagonal_right`
+  and stands up onto the tile beside its front, north-east at rotation 2 and north-west at
+  rotation 1 (257 ticks 464 and 3560). Dining benches sit from the north-east diagonal at
+  rotation 0, draw `poh_diningchairs_*_inactive` on the tile north of the seat for one tick, then
+  delete it (275 ticks 7086-7087, 7168-7169, 8141-8146 and 11470-11476). Teak and gnome garden
+  benches sit on the clicked half (4276 ticks 183-190; 2884 ticks 15066-15094). An occupied seat says "Someone is already
+  sitting there!" (257 tick 5674). A refused building-mode toggle gets the player up in the
+  same tick (275 tick 11475). Wiki: seating space, chair space, throne space. Garden bench
+  faces 1 and 2, and dining faces other than 0, follow the recorded rotations. Marble and
+  obsidian garden benches keep Sit-on in the cache, so they sit the same way; the Wiki still
+  calls them decorative.
 - **Throne room:** thrones sit like chairs; the lever's Pull drops guests on a trapdoor floor
   into the oubliette ("The trapdoor opens!") or cages them for the owner to release, drop or
   expel (captured menus); its second op turns challenge mode on and off: "Challenge mode is
   on." then "Treasure: Coins x N", and "Challenge mode has ended." (rec 1001168 ticks 115, 209,
   242, a guest's view; ours: every occupant reads them, and no "Treasure:" line when empty).
+- **Throne room:** thrones sit like chairs; the lever's Pull works the floor trap. With a
+  trapdoor and an oubliette below, Pull says "The trapdoor opens!", swings the lever, and
+  turns the 2x2 floor into `deserttreasure_pitfall` for 7 ticks even when nobody is standing
+  on it (rsprox.net 2858 ticks 1431-1439). Live sends `human_pull_lever` and loc anim
+  `poh_lever_pull` on that same tick (2858 tick 1432; 2859 ticks 950 and 2019; 2873 tick
+  1139). The OSRS client starts the loc anim on the drawn lever at once, by wrapping it in
+  a `DynamicObject`. Ours sends both on that tick as well. The renderer starts a loc anim
+  by rebuilding loc geometry (`onLocAnim` in the WebGL and WebGPU clients), so the lever
+  can swing after the player pull. A cage or trapdoor loc change on the same tick can
+  restart that rebuild. The same delay is already noted for loc anims on a boat deck.
+  A guest on the trap plays `desert_comedy_fall` with `comedy_smoke_fall`, hangs for 6
+  ticks, drops onto the matching oubliette tile, and lands with `human_fall_from_sky`
+  (2858 ticks 2152-2161, 2873 ticks 1142-1151). Wiki:
+  Trapdoor. The open pit is this visit's look: it is not written into the house save, and
+  leaving or re-entering while it is open draws the floor shut. Without an oubliette, Pull
+  only says "You must build an oubliette below your throne room for the trapdoor to
+  function." (2858 tick 1142). A steel cage or magic cage
+  Pull raises the cage even when nobody is standing on the floor (2873 ticks 1247-1248).
+  Magic cages add `poh_magic_cage_lesser` or `poh_magic_cage_greater` and four
+  `poh_inviswall_active` walls; Release takes them off, while Drop into oubliette and
+  Expel from house leave the circle up (2873 ticks 1139-1142 and 1209; 2859 ticks 2269
+  and 2320). Each type-2 corner wall blocks only two edges, so the raised cage also seals
+  every floor edge whose neighbour is outside the 2x2; Release takes that seal off with the
+  walls. The circle is a 2x2 loc, drawn from its south-west tile so it sits on the
+  trapdoors. Live packets place that loc on the north-west tile (2873 tick 1139).
+  Release, Drop, Expel and a Teleport pick pull the lever again (2873 ticks 1142 and 1209;
+  2859 ticks 787, 2269 and 2320; 2857 tick 1899). Cancel on the steel cage closes the menu
+  and leaves the cage and anyone held as they were; no recording picks Cancel. A guest
+  held by a cage or the trapdoor is freed if they or the owner leave the house. Expel also
+  plays the house portal sound 984
+  (2859 ticks 2320 and 3180). The greater cage also offers Teleport to..., which opens
+  menu 187 titled "Teleport to..." with "(Previous)" then the destinations; Previous
+  reopens the lever menu, and a pick pulls the lever, plays 984 and takes the circle
+  off (2859 ticks 2380, 2511 and 3045). That April 2025 recording listed Varrock and
+  Camelot, the house's two directed portal-chamber portals, while its nexus held 17
+  destinations. Wiki (Greater magic cage, 27 February 2026) says the list now includes
+  portal nexus destinations. Ours lists those nexus landings too, including Troll
+  Stronghold, Weiss, and a diary alternate when the owner has claimed it. Wilderness
+  destinations stay on the list struck through; a pick says "You can't teleport people
+  to the Wilderness." and "It's not polite." on the next line, leaves the cage up, and
+  opens the list again. Boat destinations are left off. The rsprox.net archive has no
+  capture of that refusal or of a struck-through cage destination. Cage traps still hold guests
+  for the owner to release, drop, expel or teleport (captured menus). Challenge-mode while both modes are off opens "Select an option" /
+  "Challenge mode|PvP challenge mode" (rsprox.net 2877 ticks 183-186, 2860 ticks 128-131).
+  Challenge mode says "Challenge mode is on." then "Treasure: Coins x N" when the chests hold
+  coins (2904 tick 2306; rec 1001168 ticks 115, 209, 242, a guest's view). PvP challenge
+  mode says "PvP Challenge mode is on." (2860 tick 143) and, underground, sets Attack on other
+  players (2860 tick 208). That Attack is slot 1 on this client, the same slot the combat rings
+  use. Either mode ends on the next Challenge-mode click: "Challenge mode
+  has ended." (2877 tick 471, 2860 tick 138). Ours: every occupant reads the lines, and no
+  "Treasure:" line when empty.
 
 ### Mahogany Homes
 
@@ -754,6 +1109,25 @@ House's Cast, like its Outside and the house tablet, goes by the house portal in
 town (`construction:house-tablet`), so a league asks about that town rather than the spell's fixed
 Rimmington.
 
+Friend's house on a house portal opens script 109 "Enter name:" (`resume_p_namedialog`). A name
+that cannot be visited answers "That player is offline, or has privacy mode enabled." as chat
+type 4 (`type=engine`), with the comma (rsprox.net 2567 ticks 309, 327, 355, 476 and 495, rev
+229.1, world 367, names `07 corey` and `07_corey`; 2579 tick 1015, Pollnivneach portal 15479,
+name `asklg`). Neither capture records whether that player was online or what their private
+chat was. A visit that is allowed starts the house load: `minimap_state` 6719 goes 0 to 2 and
+synth 984 plays (2568 tick 1784, world 368, the same name `07 corey` after the 2567 refusals;
+2822 tick 435 name `grianndn`; 2529 and 2530 name `ttoz`; 3951 name `c5`). Those successes also
+do not record the host's private-chat setting. 2568 ticks 1785-1786 and 2822 ticks 436-437
+put the visitor in the house, and neither recording ever shows the named host as a player, so
+the owner need not be inside. An owner found online is refused with that same privacy line
+when `canReceivePrivateMessageFrom` is false, which is private chat Off, and is visited when
+private chat is On, or when it is Friends and the visitor is on the owner's friends list.
+The ignore list uses that same check; no visit capture covers Friends or the ignore list.
+A house in another town answers "Their house is in Rellekka." (272 tick 28, Yanille portal,
+name `z-kris`) or "Their house is in Prifddinas." (1579 tick 996, name `dono`). Ours, with no
+capture: an owner who does not own a house still gets "That house is unavailable or its owner
+is not accepting guests."
+
 The exit portal's Lock and Remove board advert (rsprox captures local 1001005, local 1001008 and
 248, rev 229): Lock answers on the click's tick in a message box, "Your house is now locked to all
 visitors." or "Visitors can now enter your house.", and sets `poh_house_locked`; a guest gets "You
@@ -761,6 +1135,35 @@ can only lock your own house." (message box). Remove board advert asks the board
 advert?" (Yes. / No.); Yes says "Your house is no longer being advertised.". A guest gets "This is
 not your portal to configure." and an owner with no advert up "You are not currently advertising
 your house." (both game messages).
+
+**A guest's drops** (`DropWarning.Construction.js`; rsprox.net recs 2529 and 2530, rev 229, the same
+guest and host on two logins): Drop in someone else's house asks first, in a message box: "Are you
+sure you want to put that down in \<owner>'s house? If you are expelled you will not be able to recover
+it.", then "Select an option" with "Put it down." and "Don't put it down.". The first drops the item
+(2529 ticks 2696-2700, 2530 ticks 1828-1834). Later drops in that house don't ask, after leaving and
+coming back too (2529 ticks 2718, 2838 and 2874), until the guest's next login (2530 tick 936).
+Walking away from the box keeps the item, and the next drop asks again (2530 ticks 936 and 1828).
+The owner's own drops don't ask. An item that has another warning too, such as the valuable item
+one, asks both in turn. Ours, not recorded: "Don't put it down." only closes the box, and a yes
+counts for that owner's house alone.
+
+**The owner logs out.** Live (rsprox.com
+[5b9207d6c0634e9f9c5525b89a48e311](https://rsprox.com/recordings/5b9207d6c0634e9f9c5525b89a48e311/?from=1255#t1255)
+tick 1255, rev 242, world 330 normal, house-party world) sends the guest a message box
+"The house owner has logged out.", then rebuilds them outside: the recorded guest lands at
+(2953, 3221, 0) by the Rimmington portal they entered from at tick 23. The Wiki's House party
+page says the same: if the house owner logs out, guests are kicked out. Kick and Expel Guests
+still take the guest out. No public recording contains "The house owner has expelled you."
+(rsprox.com and rsprox.net message searches, and the local transcripts, only have the guest-drop
+warning "If you are expelled you will not be able to recover it."), so that chat line is not sent.
+If the owner walks out of the
+house, guests stay (Wiki: Player-owned house, Guest access: "Guests will remain in a house if
+the host leaves."). Manual play confirmed the owner-logout box and the guest being taken out.
+The recording does not say whether the owner clicked Logout or lost the
+connection; this server uses the same path for both. Ours: guests land on the house portal
+tile (Rimmington 2954, 3224), the same exit as leaving, not the recorded nearby tiles; the
+message box is opened after the guest is moved out, because leaving the house closes the
+chatbox. Verified by `server/tests/construction-owner-logout.test.cjs`.
 
 A new house's save lists its garden's exit portal by hotspot only; loading a house now places
 such furniture, so the portal shows, and you arrive in front of it.
@@ -796,7 +1199,7 @@ pools, all spirit trees). The choice is saved on the house as `goblinDecorations
 including one that was built or loaded without it. Varbits `xmas20_curtain` / `xmas20_fireplace` / `xmas20_pool` /
 `xmas20_tree` follow whether that category is decorated. Decorating and removing then reload the
 house behind `poh_loading` with that style's loading jingle. Frozen pools keep Drink;
-Christmas-Spirit Tree keeps Travel. Not done: the decorate animation, lighting a decorated fireplace.
+Christmas-Spirit Tree keeps Travel. A decorated limestone fireplace Lights to `xmas20_poh_fireplace_2_lit` (rsprox 261 ticks 386-391). Not done: the decorate animation.
 
 League house kits (`Ornaments`): in building mode, the Trailblazer Reloaded rejuvenation pool
 scroll used on an ornate rejuvenation pool is consumed and restyles every ornate rejuvenation
@@ -821,20 +1224,37 @@ League item. Deleting the room gives that item back once per hotspot. The rug al
 goes on a hall or dungeon stair space. The rug's three locs follow the hotspot pieces: `56078`
 on the centre, `56077` on the edge, `56076` on the corner (rsprox 2610). A walled
 League curtain draws `poh_wall_deco_league05` (rsprox 258).
-Goblin decorations do not restyle League curtains. The Deadman rug stays out. The dungeon
-corridor and junction still have no rug space.
+Goblin decorations do not restyle League curtains. The dungeon corridor and junction still have
+no rug space.
+
+The Deadman rug is ordinary furniture on the same rug and stair spaces (Wiki: Deadman rug; cache
+row 5527 `poh_rug_deadman`). It is 28 Construction, 283 experience, 4 bolts of cloth and an
+Armageddon rug (item 29619). The cache rug hotspot lists it after the opulent rug and before the
+Raging Echoes rug; the stair hotspot lists it after the staircases and before the League rug.
+The League hall rug space does not take it (cache `league_rug_hotspot`). Building fills that
+room. Remove returns only the Armageddon rug. Wiki: deleting the room does not return it. The
+three locs follow the hotspot pieces: `54116` on the centre, `54115` on the edge, `54114` on the
+corner. Examine: "A rug adorned with the icon of Deadman." rsprox 229/00263 t4761-t4768: Remove
+returns item 29619 once and the menu lists the Deadman rug after the opulent rug, level 28, 4
+bolts of cloth and the Armageddon rug; rsprox 225/01579 t1026: locs 54114-54116 on rug spaces.
+Wiki: deleting the room does not return the rug; no recording shows that case.
 
 Pools of restoration to ornate rejuvenation (RejuvenationPool plugin) play `poh_pool_drink`
 when drunk from, with no message or sound (captures).
 
 Chapel lamps (`Altars`), from rsprox captures 230/2850, 227/86 and 227/572: Light on a torch or
 candlestick needs a tinderbox, says "You light the torch." (also for candlesticks), plays synth
-2596 and leaves the lit loc, which stays lit. Light or Re-light on an incense burner uses one clean
+2596 and leaves the lit loc, which goes out after 262 ticks (230/02850 t5357-5620, t5387-5649: steel
+torches at 99 Firemaking) or when building mode is turned on, which reloads the house (230/02850: a
+wooden torch lit at t6128, a steel candlestick at t6195 and a gold one at t6313 are unlit at t6165, t6282
+and t6386, after building mode went on at t6163, t6280 and t6384). Light or Re-light on an incense burner uses one clean
 marrentill: "You burn some marrentill in the incense burner." (spam), synth 2066, the lit loc, with
 `human_light_torch` for both. Neither gives experience. Refusals: "You can't light that in
 building mode.", "You need a tinderbox to light the fire." and "Incense burners must be lit with
 Marrentill.". Ours: the Wiki's Firemaking 30 for burners and its message, the order of the
-checks after building mode, and lit torches lasting until the house unloads.
+checks after building mode, and the torches' 262 ticks at every level and for the wooden torches and
+candlesticks. Lit incense burners are left lit when building mode goes on (no recording shows it), and the
+recordings show nothing for turning building mode off or for leaving and coming back, where nothing can be lit.
 
 Bedroom mirrors (`Bedroom`), from rsprox capture 229/2610 (building mode on): on the oak shaving
 stand and every dresser, Haircut opens the makeover interface on hair (the hairdressers' open,
@@ -924,6 +1344,22 @@ accepts either varbit if a quest ever sets it.
 
 ### Servants
 
+When the owner enters, the hired servant appears on a random open tile of a built room,
+including the basement and the upper floor. The pick chooses a built room and then a tile
+of that room, and retries a blocked tile, or an open tile with no step to a neighbour, a
+fixed number of times. The house tiles are not listed. Call Servant still brings the servant
+to the player, including when the owner is sitting on a chair. After that the servant wanders
+with a radius equal to the house width, so the spawn tile does not cap how far they walk.
+Wander destinations and wander steps stay on built rooms of the current floor, so a garden
+does not open onto the unbuilt filler. After a room edit in building mode, a servant left
+outside a built room, or on a blocked tile after a room is removed, is placed on a load tile
+again. A guest entering rebuilds the house too, and that rebuild leaves the servant where a
+call or carried goods put them, including on a seated owner's chair. Guiding a guest,
+carrying goods and a call keep the servant where that work puts them. A walk guide
+pauses the wander until the guest arrives or stops following, then wandering resumes from
+that tile. No recording shows a servant using the stairs while watched, so wandering stays
+on one floor.
+
 `Servants` speaks each servant's own lines, kept in `data/servants.json` by the cache name of
 the NPC (`poh_servant_dogsbody` Rick, `_waiter_woman` Maid, `_cook_woman` Cook,
 `_maitre_d_man` Butler, `_demon` Demon butler) and the situation. A situation a servant has
@@ -952,6 +1388,24 @@ Wiki:
   "Repeat last task?" with "<kind>: N x <item>" while the item is still where the task takes
   it from; else the servant's greeting (or "You rang" from the bell) and the menu
   "Serve... / Go to the bank... / Go to the sawmill... / Greet guests / You're fired".
+  Hiring pays on the continue of "You're hired!" and the hired line then closes on one
+  continue (rsprox 305 ticks 111-112). The Chief servant's "Can I hire a servant?" answers
+  match the Wiki transcript and recording 2947.
+- The Demonic pacts demon butler scroll (Wiki transcript) is Read, then "Read and consume
+  the scroll." consumes it and says "You may change the Demon Butlers appearance by talking
+  to them inside your Player Owned House." A Demon butler whose owner has read it offers
+  Outfits. The Wiki lists Outfits as a sixth house option; the chatbox prompt holds five, so
+  the menu pages as three and "More options...", then the rest and "Previous options...".
+  That paging is the usual chatbox rule; no butler capture shows it. Outfit lines are the
+  Wiki's, including "chaning" and "You wish is my command", with sir, madam or neither from
+  the player's pronouns. Chatheads are ours. The Leagues VI form is NPC
+  `poh_servant_demon_leagues_6` (15711). Unlock and the worn outfit are also sent as varbits
+  `league_6_butler_unlocked` and `poh_demon_butler_cosmetics` (1 while that form is worn; the
+  worn value is inferred from the two-bit varbit, not captured). The house NPC is spawned as
+  the base Demon butler and the saved outfit is a transformation, so Default appearance returns
+  it to 229. Outfit address uses the player's pronoun choice. The Wiki marks both last outfit
+  lines as the end of the dialogue; one continue of "You wish is my command" or "Of course not
+  sir. Whatever you require." changes the outfit and closes the chatbox.
 - Fetch: the player's line, the bank PIN if not yet entered, the servant's reply, then the
   pages "Wooden planks..Mahogany planks", "Soft clay..Cloth", "Gold leaf..Magic housing
   stone", each ending in "More..." (the last back to the first).
@@ -1000,13 +1454,55 @@ rev 230; 3897, rev 235; local 1001171, a guest):
 - Ours: the Shellbane Gryphon and Mad Angel menu labels (the Wiki's names; no capture lists
   them).
 
+Quest list (`QuestList`): Read on `poh_quest_list` opens `questdisplay` (473) and runs script
+5997 with the house owner's name, their quest points, and one digit per cache quest id
+(rsprox.net 2914 ticks 15-19, rev 230.1, world 367). Script 1412 colours 1 not started, 0
+started and 2 completed. The capture is the owner reading their own list: every digit is 2
+and the points are 321/321. The digits come from the server, so a guest sees the owner's
+progress. Wiki: [Quest list (Construction)](https://oldschool.runescape.wiki/w/Quest_list_(Construction)).
+Remove stays the usual furniture Remove. Manual play confirmed Read.
+
+Fireplaces (`Fireplaces`): Light on a clay, limestone or marble fireplace, including a
+goblin-decorated limestone or marble one, needs ordinary logs and a tinderbox. Building mode
+refuses with "You can't light the fire in building mode." (rsprox.net 261 ticks 84/86, rev
+229, world 367, activity `-`; 262 the same day). Using teak logs on the fireplace says "You don't have any normal logs to light a fire with."
+Light with no normal logs says the same line, and Light with normal logs but no tinderbox
+says "You need a tinderbox to light the fire." (live confirmation). Using a tinderbox on the
+fireplace still says "Only ordinary logs can be used to light the fireplace." (261). A successful
+Light plays `poh_fireplace_light`, consumes one ordinary logs, plays synth 2596, then about
+five ticks later spam "You light the fireplace.", draws the lit loc (plain loc + 1, or the
+decorated loc + 1) and gives 80 Firemaking (262 ticks 151-158 limestone 6782 to 6783; 261
+ticks 386-391 decorated 40774 to 40775). The tinderbox stays. Recorded burns lasted 107 and
+131 ticks; ours last 100-139 ticks (Wiki: 1-2 minutes). The Wiki furniture pages give 80
+Firemaking; the general Fireplace page's "equivalent to burning logs" (ordinary logs 40)
+disagrees with the recordings, and the recordings win. Clay lighting follows the same Light
+option and Wiki clay page; no separate clay Light capture. Wiki, not
+captured here: marble goes out in building mode; any fireplace goes out when the house is
+empty. A guest leaving while others remain keeps the fire. Manual play confirmed lighting.
+
+Beehive (`Beehive`): Release-bees on a Forestry garden beehive says "You release the bees...",
+plays `human_pickuptable`, spawns `forestry_poh_bees` on the player's tile and plays area
+sound 3046 range 3 (rsprox.net 2822 tick 459, rev 230, world 367, activity `-`, 9 Apr 2025).
+While the swarm is out, another Release-bees asks "The bees are still at large. Return them
+to their hive?" with "Return the bees." and "Leave the bees to roam." (tick 534). Return
+says "You guide the bees back to their hive." and despawns them (tick 589). Adjacent bees
+sting for 0 with `human_unarmedblock`, `forestry_poh_bees_attack`, synth 7529 and the
+overheads "Not the bees!" or "Ouch, that stings!" (ticks 464 and 469). The swarm despawns
+after 50 ticks (ticks 459-509). Across the four swarms in 2822, every one-tile crawl stayed
+within 4 tiles of the tile the swarm spawned on in that room; the first swarm reached 4 at
+tick 476. Jumps of 5 or more tiles happen as the player changes rooms, so they are not a
+roam distance. The bees spawn with wander radius 4. Examine
+"These bees don't look very happy." is the cache examine (tick 603). Wiki
+[Agitated bees](https://oldschool.runescape.wiki/w/Agitated_bees) also lists "Aah!", which
+2822 did not say. The sting cooldown is 5 ticks, matching the capture gap, and the swarm
+despawns when the house is empty. Building mode and a guest Release-bees are uncaptured and
+currently allowed. Manual play confirmed the swarm.
+
 ## Not done yet
 
-- The League hall (a Leagues-only room; the cache has its rows, `rooms.json` leaves it out).
-- The spice rack's build menu text: live shows "Spice rack|Teak plank: 3<br>Soft clay: 6<br>4 dose
-  spice shaker<br>of each colour" (captures). Ours lists the cache name and its first four materials.
+- League hall Spin-globe and statue Inspect.
 - Fish trophy experience the Wiki doesn't list (haddock and orangefin on teak use the
-  mahogany values), and the Alchemical Hydra head's.
+  mahogany values).
 
 ## Testing
 

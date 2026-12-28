@@ -15,6 +15,9 @@ const STEP_TABLES = ["anagram", "cipher", "coordinate", "cryptic", "emote", "fai
 // cache, but 619 on the Wiki and in every recording (rsprox 571 tick 2065 and 10 more).
 const ANSWERS = new Map([["cluehelper_challenge_question_old_crone", 619]]);
 const MAP_INTERFACES = require("./data/map-interfaces.json");
+// "Laidee Gnonock replaces Ghommal for the purpose of the master clue" (Wiki "Laidee Gnonock"); Ghommal's row
+// doesn't name Laidee.
+const STAND_INS = new Map([["cluehelper_cryptic_master_ghommal", "warguild_laidee_multi"]]);
 
 function coordinate(packed) {
   return { x: (packed >>> 14) & 16383, y: packed & 16383, z: packed >>> 28 };
@@ -54,13 +57,17 @@ function load(core, tier) {
     return [...found];
   }
   function target(row) {
+    const targets = values(row, "target").map(id => C.getDbRow(id));
     // "Combine the torn clue scroll parts" has no target.
-    if (value(row, "target") == null) return { targetRow: null, target: "none", location: null, description: "" };
-    const targetRow = C.getDbRow(value(row, "target"));
+    if (!targets.length) return { targetRow: null, target: "none", location: null, description: "" };
+    const [targetRow] = targets;
     const kind = tableName(targetRow).replace("cluehelper_target_", "");
     const location = coordinate(value(targetRow, "coord") ?? value(targetRow, "loc_coord"));
     const base = { targetRow: targetRow.id, target: kind, location, description: value(targetRow, "description", "") };
-    if (kind === "npc") return { ...base, npcIds: morphs([value(targetRow, "npc"), value(targetRow, "fallback_npc")]) };
+    // An NPC who stands in several places has a target for each, and may be another NPC there: Eluned in
+    // Prifddinas, Jardric after Dragon Slayer II.
+    if (kind === "npc") return { ...base, npcIds: morphs([...targets.flatMap(entry => [value(entry, "npc"), value(entry, "fallback_npc")]),
+      C.getNpcId(STAND_INS.get(C.getDbRowName(row.id)))]) };
     if (kind === "loc") return { ...base, locIds: [value(targetRow, "loc"), value(targetRow, "fallback_loc")].filter(id => id != null && id >= 0) };
     // Kill one of these NPCs for the step's key, then open the loc with it.
     if (kind === "key") return { ...base, locIds: values(targetRow, "loc"), npcIds: morphs(values(targetRow, "npcs")), keyItem: value(targetRow, "key") };
@@ -68,9 +75,12 @@ function load(core, tier) {
     if (kind === "kill") return { ...base, npcIds: morphs(values(targetRow, "npcs")) };
     return base;
   }
-  function outfit(row) {
-    const outfitRow = value(row, "outfit") == null ? null : C.getDbRow(value(row, "outfit"));
-    if (!outfitRow) return [];
+  /** A step's outfits, any one of which will do: six Barrows sets, two colours of Menaphite robes, one for the rest. */
+  function outfits(row) {
+    const listed = values(row, "outfit").map(id => outfit(C.getDbRow(id)));
+    return { equipment: listed[0] ?? [], ...(listed.length > 1 && { outfits: listed }) };
+  }
+  function outfit(outfitRow) {
     // One requirement per worn slot: any listed item, any item of the listed clue item group, or,
     // where the slot lists the cache's blank object ("and no boots"), nothing worn there at all.
     const blank = C.getObjId("blankobject");
@@ -137,10 +147,10 @@ function load(core, tier) {
       if (value(row, "difficulty") !== tier.difficulty) continue;
       const key = C.getDbRowName(row.id);
       const step = { row: row.id, key, family, text: value(row, "clue_text", ""), requirements: values(row, "requirements"), ...target(row) };
-      if (family === "emote") Object.assign(step, { emotes: values(row, "emote"), equipment: outfit(row),
+      if (family === "emote") Object.assign(step, { emotes: values(row, "emote"), ...outfits(row),
         stash: value(row, "hidey_hole_loc") == null ? null : { locId: value(row, "hidey_hole_loc"), location: coordinate(value(row, "hidey_hole_coord")) } });
       // Master's cryptics also name outfits ("Wear 3 Zamorakian items.", Sir Vyvin's white plate).
-      else if (value(row, "outfit") != null) step.equipment = outfit(row);
+      else if (value(row, "outfit") != null) Object.assign(step, outfits(row));
       if (family === "map") step.interfaceId = MAP_INTERFACES[key] == null ? null : C.getInterfaceId(MAP_INTERFACES[key]);
       if (family === "music") Object.assign(step, music(row));
       if (family === "coordinate") step.text = coordinateText(step.text);
@@ -217,4 +227,9 @@ function stepItems(step) {
   return [step.itemId, step.challenge?.itemId, ...(step.puzzle?.itemIds ?? []), step.light?.itemId, step.skill?.itemId].filter(id => id != null);
 }
 
-module.exports = { load, stepItems, coordinate, coordinateText, CLUE_ROW_PARAM, TRAIL_ITEM_GROUP_PARAM, STEP_TABLES };
+/** The outfits a step accepts, each a list of worn requirements. */
+function outfitsOf(step) {
+  return step.outfits ?? [step.equipment];
+}
+
+module.exports = { load, stepItems, outfitsOf, coordinate, coordinateText, CLUE_ROW_PARAM, TRAIL_ITEM_GROUP_PARAM, STEP_TABLES };

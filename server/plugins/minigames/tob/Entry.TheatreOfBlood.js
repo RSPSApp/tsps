@@ -4,6 +4,9 @@
  * for a save that finished its raid before Entry Mode joined the party raid (RaidState.*): the
  * notice board and the entrance now belong to the party's mode.
  */
+const { isPoweredStaffSpell } = require("../../items/PoweredStaff");
+const Entering = require("../../combat/EnteringInCombat");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 const RAIDS = new WeakMap();
 const NPC_RAIDS = new WeakMap();
 const PARTY_ATTRIBUTE = "tob:entry-party";
@@ -63,14 +66,27 @@ const BMR_ENCOUNTERS = [
   { room: 2, type: "wave" },
   { room: 2, type: "vasilias" },
 ];
-const BMR_WAVE = [
-  [10804,0,true],[10805,1,true],[10806,2,true],
-  [10781,1,false],[10782,2,false],[10781,1,false],[10782,2,false],[10784,1,true],[10785,2,true],
-  [10781,1,false],[10782,2,false],[10784,1,true],[10785,2,true],[10781,1,false],[10782,2,false],
-].map(([id,style,big],index) => {
-  const lane=index%3,rank=Math.floor(index/3),base=[[3288,4248],[3295,4253],[3303,4248]][lane];
-  return {id,style,big,tile:[base[0]+rank%3-1,base[1]+Math.floor(rank/3),0]};
-});
+// The quest has nylocas of its own (cache names myq6_theatre_nylocas_*), by style: melee, ranged, magic.
+const BMR_NYLO_SMALL = [15976, 15977, 15978];
+const BMR_NYLO_LARGE = [15979, 15980, 15981];
+// Where they come in (rsprox 4288): ten tiles west and east of the middle and fourteen south of it, never at the
+// player's own north side. A large one coming in from the east stands a tile further west.
+const BMR_LANES = { west: [3285,4248,0], east: [3305,4248,0], south: [3295,4234,0] };
+// The first ones come in five ticks after the room opens (rsprox 4288, ticks 26649 and 26654).
+const BMR_FIRST_ARRIVAL = 5;
+// The two waves as recorded (rsprox 4288, from ticks 26654 and 27007), as [ticks after the first, lane, nylo] with the
+// letters of the chart above. The ones a large nylo splits into are not listed. Only one run is recorded.
+const BMR_WAVES = [
+  [[0,"east","r"],[0,"west","m"],[0,"south","m"],[4,"east","m"],[4,"south","r"],[9,"west","a"],[13,"west","M"],
+    [17,"south","r"],[21,"east","R"],[25,"south","a"],[29,"west","A"],[29,"south","r"],[33,"east","M"]],
+  [[0,"east","r"],[0,"west","a"],[0,"south","m"],[4,"east","M"],[4,"south","r"],[12,"east","a"],[16,"south","m"],
+    [21,"west","R"],[35,"south","a"],[43,"south","m"],[47,"east","A"],[51,"east","r"],[55,"east","M"],[59,"west","r"],
+    [63,"west","m"],[67,"east","a"],[67,"south","R"],[93,"south","r"],[105,"east","A"],[109,"west","m"],[113,"west","a"],
+    [117,"west","M"],[117,"south","R"],[121,"east","A"]],
+].map(wave=>wave.map(([after,lane,spec])=>{
+  const {big,styles:[style]}=readNyloSpec(spec),[x,y,z]=BMR_LANES[lane];
+  return {after,id:(big?BMR_NYLO_LARGE:BMR_NYLO_SMALL)[style],style,big,tile:[big&&lane==="east"?x-1:x,y,z]};
+}));
 function readNyloSpec(spec) {
   const aggressive=spec.endsWith("!"),sequence=spec.replace(/!$/,"").split("/");
   return {aggressive,big:sequence[0]===sequence[0].toUpperCase(),styles:sequence.map(style=>NYLO_STYLE[style.toLowerCase()])};
@@ -84,7 +100,7 @@ function updateNyloExpiry(raid,npc,d) {
     return true;
   }
   if(raid.tick<d.expires)return false;
-  if(distance(npc.getLocation(),raid.player.getLocation())<2)damage(raid.player,8);
+  if(distance(npc.getLocation(),raid.player.getLocation())<2)bossHit(raid.player,8);
   if(d.big){d.exploding=true;d.despawnsAt=raid.tick+3;}
   else remove(raid,npc);
   return true;
@@ -124,8 +140,20 @@ const now = () => core.World.getProcessCycle();
 const roll = max => Math.floor(Math.random() * (max + 1));
 const alive = npc => npc && npc.getHitpoints() > 0;
 const distance = (a,b) => Math.max(Math.abs(a.getX()-b.getX()),Math.abs(a.getY()-b.getY()));
+/** The room's damage: a maze's, a rebound's, a pool's of poison. A boss's hit is `bossHit`. */
 function damage(player, amount) {
-  if (amount > 0 && player.getHitpoints() > 0) player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(amount, core.HitMask.RED)]);
+  if (amount <= 0 || player.getHitpoints() <= 0) return;
+  player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(amount, core.HitMask.RED)]);
+}
+/**
+ * `damage` that is a boss's or its fight's hit, which Block on Dinh's bulwark reduces (HitDamage.markMonsterHit). Returns
+ * what Block leaves of it, for what a boss gets by it.
+ */
+function bossHit(player, amount) {
+  if (amount <= 0 || player.getHitpoints() <= 0) return 0;
+  const hit = blockNow(player, new core.HitDamage(amount, core.HitMask.RED).markMonsterHit());
+  player.getCombat().getHitQueue().addPendingDamage([hit]);
+  return hit.getDamage();
 }
 function restore(player) {
   player.setHitpoints(player.getSkillManager().getMaxLevel(core.Skill.HITPOINTS));
@@ -184,9 +212,7 @@ function startRoom(raid) {
       raid.nextStyle=raid.tick+10;
     } else {
       raid.wave=1;
-      for(const {id,style,big,tile} of BMR_WAVE) {
-        spawn(raid,id,tile,{nylo:true,style,big,aggressive:true,expires:raid.tick+(big?52:53)});
-      }
+      raid.arrivals=[...BMR_WAVES[raid.bmrIndex===0?0:1]];
     }
   } else if (raid.room === 2) {
     raid.wave = 0;
@@ -279,7 +305,7 @@ function maiden(raid) {
       });
     }else {
       boss.performAnimation(new core.Animation(8091)); projectile(raid,1577);
-      later(raid,2,()=>{const hit=protection(p,2)?0:roll(20);damage(p,hit);if(raid.attacks%4===0)p.getSkillManager().decreaseCurrentLevel(core.Skill.STRENGTH,Math.ceil(hit/4),1);});
+      later(raid,2,()=>{const hit=bossHit(p,protection(p,2)?0:roll(20));if(raid.attacks%4===0)p.getSkillManager().decreaseCurrentLevel(core.Skill.STRENGTH,Math.ceil(hit/4),1);});
     }
   }
   if(raid.threshold<3 && boss.getHitpoints()/boss.getMaxHitpoints()<=[0.7,0.5,0.3][raid.threshold]) {
@@ -307,13 +333,13 @@ function bloat(raid) {
     const phase=Math.floor(raid.bloatStep/11),from=path[phase],to=path[(phase+1)%4];
     const step=raid.bloatStep%11;
     b.moveTo(new core.Location(Math.round(from[0]+(to[0]-from[0])*step/11),Math.round(from[1]+(to[1]-from[1])*step/11),0));
-    if(!behindBloatPillar(p,b))damage(p,protection(p,1)?2+roll(4):3+roll(7));
+    if(!behindBloatPillar(p,b))bossHit(p,protection(p,1)?2+roll(4):3+roll(7));
     if(health<0.9&&t%(health<0.6?4:6)===0) {
       const tiles=bloatHands(raid);for(const tile of tiles)graphic(p,1570+roll(3),tile);
-      later(raid,3,()=>{if(tiles.some(tile=>distance(p.getLocation(),tile)===0)){damage(p,15+roll(15));p.getMovementQueue().setBlockMovement(true);later(raid,3,()=>p.getMovementQueue().setBlockMovement(false));}});
+      later(raid,3,()=>{if(tiles.some(tile=>distance(p.getLocation(),tile)===0)){bossHit(p,15+roll(15));p.getMovementQueue().setBlockMovement(true);later(raid,3,()=>p.getMovementQueue().setBlockMovement(false));}});
     }
   }else if(cycle===42)b.performAnimation(new core.Animation(8082));
-  else if(cycle===72){if(!behindBloatPillar(p,b))damage(p,20+roll(20));b.performAnimation(new core.Animation(8080));}
+  else if(cycle===72){if(!behindBloatPillar(p,b))bossHit(p,20+roll(20));b.performAnimation(new core.Animation(8080));}
 }
 function bloatHands(raid) {
   const candidates=[];
@@ -375,6 +401,13 @@ function pillarTarget(raid,npc,d) {
   }
   return d.pillarTarget||raid.player;
 }
+/** The quest's wave: the nylocas whose time has come enter by their lane. */
+function sendArrivals(raid) {
+  while(raid.arrivals.length&&raid.tick>=BMR_FIRST_ARRIVAL+raid.arrivals[0].after) {
+    const {id,style,big,tile}=raid.arrivals.shift();
+    spawn(raid,id,tile,{nylo:true,style,big,aggressive:true,expires:raid.tick+(big?52:53)});
+  }
+}
 function nylocas(raid) {
   if(raid.boss) {
     if(raid.tick>=raid.nextStyle) {
@@ -385,9 +418,10 @@ function nylocas(raid) {
       raid.boss.setHitpoints(Math.min(hitpoints,raid.boss.getMaxHitpoints()));
       raid.player.getCombat().reset();raid.nextStyle=raid.tick+10;
     }
-    if(raid.tick%5===0){const s=NPC_RAIDS.get(raid.boss).style;damage(raid.player,protection(raid.player,s)?0:roll(15));}
+    if(raid.tick%5===0){const s=NPC_RAIDS.get(raid.boss).style;bossHit(raid.player,protection(raid.player,s)?0:roll(15));}
     return;
   }
+  if(raid.mode==="bmr")sendArrivals(raid);
   for(const npc of [...raid.npcs]) {
     const d=NPC_RAIDS.get(npc);if(!alive(npc)||!d?.nylo)continue;
     if(d.flashing&&raid.tick>=d.flashAt) {
@@ -404,11 +438,11 @@ function nylocas(raid) {
       approachNylocas(npc,target);
     }else if(raid.tick%3===0) {
       if(target===raid.player)attackNylocas(npc,target,d.style);
-      else {target.setHitpoints(target.getHitpoints()-1);if(!alive(target))damage(raid.player,30);}
+      else {target.setHitpoints(target.getHitpoints()-1);if(!alive(target))bossHit(raid.player,30);}
     }
   }
   if(raid.mode==="bmr") {
-    if(activeNylocas(raid)===0)roomComplete(raid);
+    if(!raid.arrivals.length&&activeNylocas(raid)===0)roomComplete(raid);
     return;
   }
   if(!raid.pillars.some(alive)){damage(raid.player,raid.player.getHitpoints());return;}
@@ -434,6 +468,16 @@ function allowDawnbringer(event) {
   const raid=RAIDS.get(event.attacker);
   if(raid&&raid.room===5&&raid.phase===0&&event.target===raid.boss)event.allow=true;
 }
+/**
+ * The Dawnbringer's own spell always hits Verzik's first phase, as in the party raid (Verzik.TheatreOfBlood.js:
+ * no splash in about 880 captured casts). A spellbook spell cast while it is wielded rolls as usual.
+ */
+function dawnbringerNeverSplashes(event) {
+  const raid=RAIDS.get(event.attacker);
+  if(!raid||raid.room!==5||raid.phase!==0||event.target!==raid.boss)return;
+  if(event.attacker.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId()!==core.ItemIdentifiers.DAWNBRINGER)return;
+  if(isPoweredStaffSpell(event.attacker.getCombat().getCastSpell?.()))event.forceAccurate=true;
+}
 function approachNylocas(npc,target) {
   const p=npc.getLocation(),t=target.getLocation(),size=npc.getSize(),targetSize=target.getSize();
   let x=p.getX(),y=p.getY();
@@ -454,11 +498,11 @@ function sotetseg(raid) {
   if(raid.threshold<2&&raid.boss.getHitpoints()/raid.boss.getMaxHitpoints()<=[2/3,1/3][raid.threshold]) {raid.threshold++;startMaze(raid);return;}
   if(raid.tick%4===0) {
     const p=raid.player,type=distance(p.getLocation(),raid.boss.getLocation())<=5?0:1+roll(1);
-    if(type===0) {raid.boss.performAnimation(new core.Animation(8138));damage(p,protection(p,0)?0:roll(25));}
+    if(type===0) {raid.boss.performAnimation(new core.Animation(8138));bossHit(p,protection(p,0)?0:roll(25));}
     else {
       const big=++raid.attacks%10===0;
       raid.boss.performAnimation(new core.Animation(8139));projectile(raid,big?1604:type===2?1606:1607);
-      later(raid,2,()=>damage(p,big?15:protection(p,type)?0:roll(20)));
+      later(raid,2,()=>bossHit(p,big?15:protection(p,type)?0:roll(20)));
     }
   }
 }
@@ -488,7 +532,7 @@ function xarpus(raid) {
     if(raid.tick%8===0){raid.look=roll(3);raid.player.sendMessage(`Xarpus turns to face the ${['north-east','north-west','south-west','south-east'][raid.look]} quadrant.`);}
   }else if(raid.tick%4===0) {
     const t=raid.player.getLocation(),tile=[t.getX(),t.getY(),t.getZ()];raid.boss.performAnimation(new core.Animation(8059));projectile(raid,1555);
-    later(raid,2,()=>{if(distance(raid.player.getLocation(),loc(tile))<=1)damage(raid.player,roll(15));addPool(raid,tile,ACID_POOL,0,3);});
+    later(raid,2,()=>{if(distance(raid.player.getLocation(),loc(tile))<=1)bossHit(raid.player,roll(15));addPool(raid,tile,ACID_POOL,0,3);});
   }
 }
 function quadrant(player,centre) { const p=player.getLocation();return p.getX()>=centre[0]?(p.getY()>=centre[1]?0:3):(p.getY()>=centre[1]?1:2); }
@@ -496,7 +540,7 @@ function phaseVerzik(raid,next) {
   raid.phase=next;raid.attacks=0;raid.redShield=0;raid.player.getCombat().reset();
   raid.boss.setNpcTransformationId(VERZIK_PHASES[next]).setMaxHitpoints(next===1?400:600).setHitpoints(next===1?400:600);
   raid.boss.moveTo(new core.Location(3167,4318,0));
-  if(next===1)for(const pillar of raid.pillars){if(pillar.hp>0&&distance(raid.player.getLocation(),loc(pillar.tile))<=1)damage(raid.player,10+roll(10));if(raid.objects.has(pillar.o))removeObject(raid,pillar.o);object(raid,COLLAPSED_PILLAR,pillar.tile);}
+  if(next===1)for(const pillar of raid.pillars){if(pillar.hp>0&&distance(raid.player.getLocation(),loc(pillar.tile))<=1)bossHit(raid.player,10+roll(10));if(raid.objects.has(pillar.o))removeObject(raid,pillar.o);object(raid,COLLAPSED_PILLAR,pillar.tile);}
   raid.player.sendMessage(next===1?"Verzik leaves her throne. Keep moving to avoid her bombs.":"Verzik transforms into a nylocas. Watch her attacks and special attacks.");
 }
 function spawnVerzikAdds(raid,red=false) {
@@ -515,7 +559,7 @@ function verzik(raid) {
       later(raid,3,()=>{
         const pos=p.getLocation();const cover=raid.pillars.find(pillar=>pillar.hp>0&&pos.getY()<pillar.tile[1]&&Math.abs(pos.getX()-pillar.tile[0])<=1);
         if(cover){if(--cover.hp===0){removeObject(raid,cover.o);object(raid,COLLAPSED_PILLAR,cover.tile);}}
-        else damage(p,protection(p,2)?roll(15):roll(45));
+        else bossHit(p,protection(p,2)?roll(15):roll(45));
       });
     }
     return;
@@ -524,10 +568,10 @@ function verzik(raid) {
     if(raid.tick%4===0) {
       const tile=p.getLocation().clone(),mage=b.getHitpoints()/b.getMaxHitpoints()<0.35;
       b.performAnimation(new core.Animation(8114));projectile(raid,mage?1591:1583);
-      later(raid,2,()=>{if(distance(p.getLocation(),tile)===0)damage(p,protection(p,mage?2:1)?roll(5):roll(18));});
-      if(distance(p.getLocation(),b.getLocation())<=4){damage(p,roll(20));p.moveTo(p.getLocation().transform(0,-2));}
+      later(raid,2,()=>{if(distance(p.getLocation(),tile)===0)bossHit(p,protection(p,mage?2:1)?roll(5):roll(18));});
+      if(distance(p.getLocation(),b.getLocation())<=4){bossHit(p,roll(20));p.moveTo(p.getLocation().transform(0,-2));}
       if(++raid.attacks%5===0) {
-        projectile(raid,1585);later(raid,2,()=>damage(p,p.getEquipment().contains(core.ItemIdentifiers.INSULATED_BOOTS)?roll(2):roll(20)));
+        projectile(raid,1585);later(raid,2,()=>bossHit(p,p.getEquipment().contains(core.ItemIdentifiers.INSULATED_BOOTS)?roll(2):roll(20)));
         spawnVerzikAdds(raid,raid.attacks%10===0);
       }
     }
@@ -538,27 +582,27 @@ function verzik(raid) {
   if(alive(raid.tornado)&&raid.tick%2===0) {
     const t=raid.tornado.getLocation(),dest=p.getLocation();raid.tornado.moveTo(t.transform(Math.sign(dest.getX()-t.getX()),Math.sign(dest.getY()-t.getY())));
     graphic(p,1602,raid.tornado.getLocation());
-    if(distance(t,dest)<=1){const amount=Math.floor(p.getHitpoints()/2);damage(p,amount);b.heal(amount);}
+    if(distance(t,dest)<=1)b.heal(bossHit(p,Math.floor(p.getHitpoints()/2)));
   }
   if(raid.tick%(enrage?5:7))return;
   if(++raid.attacks%5) {
     const type=distance(p.getLocation(),b.getLocation())<=4?0:1+roll(1);
     b.performAnimation(new core.Animation(type===0?8123:type===1?8125:8124));
     if(type!==0)projectile(raid,type===1?1593:1594);
-    later(raid,2,()=>damage(p,type===0?roll(30):protection(p,type)?roll(3):roll(20)));return;
+    later(raid,2,()=>bossHit(p,type===0?roll(30):protection(p,type)?roll(3):roll(20)));return;
   }
   const special=Math.floor(raid.attacks/5-1)%4;
   if(special===0) {
     const n=spawn(raid,NYLO_SMALL[roll(2)],[3160,4317,0],{explosive:true});
-    later(raid,8,()=>{if(alive(n)){if(distance(n.getLocation(),p.getLocation())<2)damage(p,roll(25));remove(raid,n);}});
+    later(raid,8,()=>{if(alive(n)){if(distance(n.getLocation(),p.getLocation())<2)bossHit(p,roll(25));remove(raid,n);}});
   }else if(special===1) {
     b.performAnimation(new core.Animation(8127));
-    for(let i=0;i<4;i++){const t=p.getLocation().clone();graphic(p,1601,t);later(raid,2+i,()=>{if(distance(p.getLocation(),t)===0){const web=spawn(raid,VERZIK_WEB,[t.getX(),t.getY(),0],{web:true});p.getMovementQueue().setBlockMovement(true);later(raid,5,()=>{if(alive(web))damage(p,20);remove(raid,web);p.getMovementQueue().setBlockMovement(false);});}});}
+    for(let i=0;i<4;i++){const t=p.getLocation().clone();graphic(p,1601,t);later(raid,2+i,()=>{if(distance(p.getLocation(),t)===0){const web=spawn(raid,VERZIK_WEB,[t.getX(),t.getY(),0],{web:true});p.getMovementQueue().setBlockMovement(true);later(raid,5,()=>{if(alive(web))bossHit(p,20);remove(raid,web);p.getMovementQueue().setBlockMovement(false);});}});}
   }else if(special===2) {
     const tile=[3160+roll(18),4310+roll(12),0];b.performAnimation(new core.Animation(8126));graphic(p,1595,loc(tile));
     raid.safe=raid.tick+7;p.sendMessage(`Stand on the yellow pool at ${tile[0]}, ${tile[1]}!`);
-    later(raid,7,()=>{if(distance(p.getLocation(),loc(tile))!==0)damage(p,30+roll(15));raid.safe=0;});
-  }else {projectile(raid,1598);later(raid,2,()=>damage(p,25));}
+    later(raid,7,()=>{if(distance(p.getLocation(),loc(tile))!==0)bossHit(p,30+roll(15));raid.safe=0;});
+  }else {projectile(raid,1598);later(raid,2,()=>bossHit(p,25));}
   for(const n of raid.npcs)if(NPC_RAIDS.get(n)?.explosive){const t=n.getLocation(),dest=p.getLocation();n.moveTo(t.transform(Math.sign(dest.getX()-t.getX()),Math.sign(dest.getY()-t.getY())));}
 }
 function process(raid) {
@@ -576,7 +620,10 @@ function process(raid) {
   const due=raid.effects.filter(e=>e.at<=raid.tick);raid.effects=raid.effects.filter(e=>e.at>raid.tick);for(const e of due)e.fn();
   for(const pool of [...raid.pools]) {
     if(pool.until&&raid.tick>=pool.until){removeObject(raid,pool.o);raid.pools.splice(raid.pools.indexOf(pool),1);continue;}
-    if(distance(raid.player.getLocation(),loc(pool.tile))===0){damage(raid.player,pool.amount);if(pool.heal&&alive(raid.boss))raid.boss.heal(pool.amount);}
+    if(distance(raid.player.getLocation(),loc(pool.tile))===0){
+      if(!pool.heal)damage(raid.player,pool.amount);
+      else {const dealt=bossHit(raid.player,pool.amount);if(alive(raid.boss))raid.boss.heal(dealt);}
+    }
   }
   [maiden,bloat,nylocas,sotetseg,xarpus,verzik][raid.room](raid);
   if(alive(raid.boss))raid.player.getPacketSender().sendVarbit(6448,Math.floor(100*(1-raid.boss.getHitpoints()/raid.boss.getMaxHitpoints())));
@@ -602,6 +649,7 @@ function enter({player,objectId}) {
   if(objectId!==RAID_ENTRANCE)return false;
   if(player.getAttribute(TREASURE_READY_ATTRIBUTE)){restoreCompletedRaid(player);return true;}
   if(!player.getAttribute(PARTY_ATTRIBUTE))return false;
+  if(Entering.refused(player))return true;
   // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
   const lock = { player, name: "Verzik Vitur", notify: true, locked: false };
   api.emitCustomEvent("league:boss-locked", lock);
@@ -692,16 +740,32 @@ function dealtDamage({player,target,hit}) {
     }
   }
   if(target===raid.boss&&raid.room===2&&type!==d.style){hit.setTotalDamage(0);target.heal(amount);damage(player,amount);}
-  if(target===raid.boss&&raid.room===1){if(amount>0)raid.attacks++;if((raid.tick-1)%74<42)hit.setTotalDamage(Math.floor(amount/2));}
-  if(target===raid.boss&&raid.room===4&&raid.look===quadrant(player,ROOMS[4].centre)){hit.setTotalDamage(0);damage(player,amount*2);}
+  if(target===raid.boss&&raid.room===1){if(amount>0)raid.attacks++;if((raid.tick-1)%74<42)hit.multiplyRolls(0.5);}
+  if(target===raid.boss&&raid.room===4&&raid.look===quadrant(player,ROOMS[4].centre)){hit.setTotalDamage(0);bossHit(player,amount*2);}
   if(raid.room===5&&target===raid.boss&&raid.redShield>raid.tick){hit.setTotalDamage(0);target.heal(amount);}
   if(d.purple){const weapon=player.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId();const name=core.ItemDefinition.forId(weapon??-1)?.getName?.()||"";if(/\(p\+*\)|tentacle|blowpipe/i.test(name)){hit.setTotalDamage(target.getHitpoints());}else hit.setTotalDamage(0);}
+}
+/**
+ * Pulsate or the Dawnbringer's own spell, by the hit and not the weapon worn when it lands (as in the party raid,
+ * Verzik.TheatreOfBlood.js: a weapon changed while the spell flies doesn't cap it).
+ */
+function dawnbringerHit(hit) {
+  if(hit.getCombatMethod?.()?.constructor?.name==="DawnbringerCombatMethod")return true;
+  const spell=hit.getSpell?.();
+  return isPoweredStaffSpell(spell)&&spell.spellId()===core.ItemIdentifiers.DAWNBRINGER;
+}
+function capSplats(hit,each,all){
+  let left=all;
+  for(const part of hit.getHits()){const damage=Math.min(part.getDamage(),each,left);if(damage<part.getDamage())part.setDamage(damage);left-=damage;}
+  hit.updateTotalDamage();
 }
 function modifyVerzikHit({npc,hit}) {
   const d=NPC_RAIDS.get(npc),raid=d?.raid;
   if(!raid||raid.room!==5||npc!==raid.boss)return;
-  if(raid.phase===0&&raid.player.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId()!==core.ItemIdentifiers.DAWNBRINGER)hit.setTotalDamage(Math.min(hit.getTotalDamage(),10));
-  if(raid.phase<2)hit.setTotalDamage(Math.min(hit.getTotalDamage(),Math.max(0,npc.getHitpoints()-npc.getCombat().getHitQueue().getQueuedDamage()-1)));
+  // As in normal mode (Verzik.TheatreOfBlood.js): the first phase limits each splat; the hitpoints she has left are shared by the whole hit.
+  const each=raid.phase===0&&!dawnbringerHit(hit)?10:Infinity;
+  const all=raid.phase<2?Math.max(0,npc.getHitpoints()-npc.getCombat().getHitQueue().getQueuedDamage()-1):Infinity;
+  if(each!==Infinity||all!==Infinity)capSplats(hit,each,all);
 }
 function verzikBeforeDeath(event) {
   const {npc}=event;
@@ -719,13 +783,17 @@ function npcDeath({npc}) {
 }
 function splitNylocas(raid,npc,d) {
   if(!d.big)return;
+  const quest=raid.mode==="bmr";
   for(let i=0;i<2;i++) {
     const style=roll(2),p=npc.getLocation(),pillarTarget=d.pillarTarget;
-    spawn(raid,(pillarTarget?NYLO_SMALL:NYLO_FIGHTING_SMALL)[style],[p.getX()+i,p.getY(),p.getZ()],{nylo:true,style,expires:raid.tick+53,pillarTarget});
+    // The quest's two stand on the large one's opposite corners (rsprox 4288, tick 26691: 3170,7970 and 3171,7971).
+    spawn(raid,(quest?BMR_NYLO_SMALL:pillarTarget?NYLO_SMALL:NYLO_FIGHTING_SMALL)[style],[p.getX()+i,p.getY()+(quest?i:0),p.getZ()],{nylo:true,style,expires:raid.tick+53,pillarTarget});
   }
 }
 function drops(event) {if(NPC_RAIDS.has(event.npc))event.handled=true;}
 function keepItems(event) {if(RAIDS.has(event.player))event.shouldDrop=false;}
+/** Wiki (The Blood Moon Rises): Hardcore Ironmen lose their status "if they die at any point during the quest". */
+function dangerous(death) {if(RAIDS.has(death.player))death.dangerous=true;}
 function died(event) {
   const raid=RAIDS.get(event.player);if(!raid)return;event.handled=true;
   raid.player.getCombat().reset();raid.dead=true;
@@ -788,11 +856,13 @@ module.exports=function registerEntryTheatreOfBlood(pluginApi) {
   api.onCustomEvent("npc-drops:generated",drops);
   api.onCustomEvent("tob:bmr-start",startBmr);
   api.onCustomEvent("combat-special:can-use",allowDawnbringer);
+  api.onCombatHitRoll(dawnbringerNeverSplashes);
   api.onShouldDropItemsOnDeath(keepItems);
+  api.onCustomEvent("player:death-dangerous",dangerous);
   api.onPlayerDeath(died);
   api.onItemAction(item);
   api.onPlayerLogin(login);
 };
 /** The player has a solo raid here: a completed one restored at login keeps them in its reward room. */
 module.exports.hasRaid=player=>RAIDS.has(player);
-module.exports._test={enter,ROOMS,NYLO_WAVES,BMR_ENCOUNTERS,BMR_WAVE,TREASURE_ENTRANCE_TILE,TREASURE_ROOM_ENTRY_TILE,REWARD_CHEST_TILE,readNyloSpec,firstNyloWaveAt,soloNyloPillarHitpoints,activeNylocas,updateNyloExpiry,typeIndex,quadrant,behindBloatPillar,bloatHands,dealtDamage,modifyVerzikHit,verzikBeforeDeath,npcDeath,spawnVerzikAdds,NPC_RAIDS,startMaze,maiden,roomComplete,nextWave,process,createArea,restoreCompletedRaid,RAIDS,xarpus,splitNylocas,approachNylocas,attackNylocas,allowDawnbringer,item,choosePillar,pillarTarget,startBmr,startRoom,passage,ensureEscapeCrystal};
+module.exports._test={enter,ROOMS,NYLO_WAVES,BMR_ENCOUNTERS,BMR_WAVES,TREASURE_ENTRANCE_TILE,TREASURE_ROOM_ENTRY_TILE,REWARD_CHEST_TILE,readNyloSpec,firstNyloWaveAt,soloNyloPillarHitpoints,activeNylocas,updateNyloExpiry,typeIndex,quadrant,behindBloatPillar,bloatHands,dealtDamage,modifyVerzikHit,verzikBeforeDeath,npcDeath,spawnVerzikAdds,NPC_RAIDS,startMaze,maiden,roomComplete,nextWave,process,createArea,restoreCompletedRaid,RAIDS,xarpus,splitNylocas,approachNylocas,attackNylocas,allowDawnbringer,dawnbringerNeverSplashes,item,choosePillar,pillarTarget,startBmr,startRoom,passage,ensureEscapeCrystal};

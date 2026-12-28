@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/group-ironman.test.cjs
 // GroupIronman.plugin.js with Grouping and GroupStorage: a group's mode and forming it, who may join,
 // Hardcore lives, what a leaver becomes, Unranked by way of the Lumbridge tutor, and new members'
-// wealth limits on trades and storage.
+// wealth limits on trades and storage; what a newcomer on The Node waits for until their group is formed.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -250,6 +250,40 @@ test("a Hardcore group loses a life at a dangerous or unsafe death and when some
   assert.ok(alice.log.messages.includes(message("hardcoreLost")));
 });
 
+test("a Hardcore group is told of a life lost to a member who left while away by their display name", () => {
+  const alice = account("alice", "group-hardcore");
+  const bob = account("bob", "group-hardcore");
+  const carl = account("carl", "group-hardcore");
+  formed(alice, bob, carl);
+  DisplayNames.set("bob", "New Name", Date.now(), 0);
+  bob.setDisplayName("New Name");
+  for (const leaver of [bob, carl]) {
+    group(leaver, "leave");
+    online = online.filter((player) => player !== leaver);
+    for (const handler of hooks.get("onPlayerLogout")) handler({ player: leaver });
+  }
+  GroupLeaving.settle(Date.now() + GroupLeaving.LEAVING_MS + 1000);
+  const told = (name, lives, livesWord) => assert.ok(alice.log.messages.includes(message("lifeLostLeaving", { name, lives, livesWord })), name);
+  told("New Name", 2, "lives");
+  told("carl", 1, "life");
+});
+
+test("a Hardcore group is told of a life lost to a leaver without a display name as the group names them", () => {
+  const alice = account("alice", "group-hardcore");
+  const bob = account("Bob_Smith", "group-hardcore");
+  const mixed = account("MIXED_case", "group-hardcore");
+  formed(alice, bob, mixed);
+  for (const leaver of [bob, mixed]) {
+    group(leaver, "leave");
+    online = online.filter((player) => player !== leaver);
+    for (const handler of hooks.get("onPlayerLogout")) handler({ player: leaver });
+  }
+  GroupLeaving.settle(Date.now() + GroupLeaving.LEAVING_MS + 1000);
+  const told = (name, lives, livesWord) => assert.ok(alice.log.messages.includes(message("lifeLostLeaving", { name, lives, livesWord })), name);
+  told("Bob Smith", 2, "lives");
+  told("MIXED case", 1, "life");
+  assert.ok(alice.log.messages.includes("MIXED case has left the group."), "the group's own line names them the same");
+});
 // --- Leaving -----------------------------------------------------------------------------------
 
 test("a leaver chooses: Ranked deletes their tradeables and leads a new group, Unranked keeps items, Regular stops being an Ironman", () => {
@@ -469,18 +503,24 @@ test("Group Ironmen reach The Node from Tutorial Island, the Lumbridge portal an
   const prompts = [];
   Common.api.sendMultiChatboxPrompt = (player, title, ...pairs) => { prompts.push({ player, title, pairs }); return true; };
   const answer = (option) => { const prompt = prompts.at(-1); prompt.pairs[prompt.pairs.indexOf(option) + 1](); };
-  alice.moveTo(new core.Location(Node.NODE_ARRIVAL.x, Node.NODE_ARRIVAL.y, 0));
-  portal(alice, "gim_portal");
+  const hana = newcomer("hana");
+  hana.moveTo(new core.Location(Node.NODE_ARRIVAL.x, Node.NODE_ARRIVAL.y, 0));
+  portal(hana, "gim_portal");
   assert.equal(prompts.at(-1).title, Node.MESSAGE.CHOOSE_MODE);
   answer("Stay on The Node.");
-  assert.deepEqual([at(alice), modeOf(alice)], [[Node.NODE_ARRIVAL.x, Node.NODE_ARRIVAL.y], "group"]);
-  portal(alice, "gim_portal");
+  assert.deepEqual([at(hana), modeOf(hana)], [[Node.NODE_ARRIVAL.x, Node.NODE_ARRIVAL.y], "group"]);
+  portal(hana, "gim_portal");
   answer("Become an Ironman.");
-  assert.deepEqual([at(alice), modeOf(alice)], [[Node.LUMBRIDGE_ARRIVAL.x, Node.LUMBRIDGE_ARRIVAL.y], "ironman"]);
+  assert.deepEqual([at(hana), modeOf(hana)], [[Node.LUMBRIDGE_ARRIVAL.x, Node.LUMBRIDGE_ARRIVAL.y], "ironman"]);
+
+  // Alice came from the mainland: she goes back as she came, with no choice.
+  const before = prompts.length;
+  portal(alice, "gim_portal");
+  assert.deepEqual([at(alice), modeOf(alice), prompts.length], [[Node.LUMBRIDGE_ARRIVAL.x, Node.LUMBRIDGE_ARRIVAL.y], "group", before]);
 
   // A group still forming is a group: no choice, for its leader or a member, until it's formed or left.
-  const dana = account("dana");
-  const erin = account("erin");
+  const dana = newcomer("dana");
+  const erin = newcomer("erin");
   emit("grouping:create", { player: dana });
   wait();
   group(dana, "invite", "erin");
@@ -501,14 +541,14 @@ test("Group Ironmen reach The Node from Tutorial Island, the Lumbridge portal an
   assert.equal(modeOf(erin), "hardcore");
 
   // Asked in no group, then in one by the answer: it stays theirs, forming or formed meanwhile.
-  const gus = account("gus");
+  const gus = newcomer("gus");
   portal(gus, "gim_portal");
   wait();
   group(dana, "invite", "gus");
   group(gus, "accept");
   answer("Become an Ironman.");
   assert.deepEqual([modeOf(gus), said(gus)], ["group", Node.MESSAGE.NOT_FORMED]);
-  const fay = account("fay");
+  const fay = newcomer("fay");
   portal(fay, "gim_portal");
   wait();
   group(dana, "invite", "fay");
@@ -518,6 +558,149 @@ test("Group Ironmen reach The Node from Tutorial Island, the Lumbridge portal an
   assert.deepEqual([modeOf(fay), said(fay)], ["group", Node.MESSAGE.FORMED_SINCE]);
   assert.equal(groupOf(fay)?.id, groupOf(dana).id, "still in the group");
   assert.equal(groupOf(dana).leaving.has(encoded("fay")), false, "no leave started");
+});
+
+/** Sent to The Node by Tutorial Island (which moves them itself). */
+function newcomer(name, mode) {
+  const player = account(name, mode);
+  emit("tutorial-island:destination", { player, location: null });
+  return player;
+}
+
+/** Stands on The Node, never having been anywhere else. */
+function onNode(name, mode) {
+  const { Node } = GroupIronman._test;
+  const player = newcomer(name, mode);
+  player.moveTo(new core.Location(Node.NODE_ARRIVAL.x, Node.NODE_ARRIVAL.y, 0));
+  return player;
+}
+
+test("a Group Ironman leaves The Node for the mainland once their group is formed, by a teleport as by its portal; those who have been there come and go", () => {
+  const { Newcomers, Node } = GroupIronman._test;
+  const LUMBRIDGE = new core.Location(3222, 3218, 0);
+  const allowed = (player, destination = LUMBRIDGE) => emit("teleport:can-start", { player, destination, allow: null }).allow !== false;
+  const respawn = (player) => emit("player:respawn", { player, killer: null, handled: false }).handled;
+
+  const alice = onNode("alice");
+  assert.equal(allowed(alice), false);
+  assert.equal(said(alice), Newcomers.MESSAGE.NO_GROUP);
+  assert.equal(allowed(alice, new core.Location(3100, 3030, 0)), true, "about The Node itself");
+  alice.moveTo(new core.Location(3100, 3030, 0));
+  assert.equal(respawn(alice), true);
+  assert.deepEqual([alice.getLocation().getX(), alice.getLocation().getY()], [Node.NODE_ARRIVAL.x, Node.NODE_ARRIVAL.y]);
+
+  const bob = onNode("bob");
+  wait();
+  group(alice, "invite", "bob");
+  group(bob, "accept");
+  for (const player of [alice, bob]) {
+    assert.equal(allowed(player), false);
+    assert.equal(said(player), Newcomers.MESSAGE.NOT_FORMED);
+  }
+  gim(alice, "form");
+  for (const player of [alice, bob]) assert.deepEqual([allowed(player), respawn(player)], [true, false], player.getUsername());
+
+  // A first death leads through Death's Office: its way out goes back to The Node.
+  const carl = onNode("carl");
+  const exit = (player) => { const { destination } = emit("deaths-office:exit", { player, destination: LUMBRIDGE }); return [destination.getX(), destination.getY()]; };
+  emit("player:death-announce", { player: carl });
+  carl.moveTo(new core.Location(3174, 5726, 0));
+  assert.deepEqual([allowed(carl), exit(carl)], [false, [Node.NODE_ARRIVAL.x, Node.NODE_ARRIVAL.y]]);
+  emit("deaths-office:left", { player: carl });
+  assert.equal(carl.getAttribute(Newcomers.DIED_ATTRIBUTE), false, "back");
+  assert.deepEqual(exit(bob), [LUMBRIDGE.getX(), LUMBRIDGE.getY()]);
+
+  // Other modes, and Group Ironmen already on the mainland or who have been there.
+  assert.equal(allowed(onNode("solo", "ironman")), true);
+  assert.equal(allowed(onNode("regular", null)), true);
+  const away = account("away");
+  away.moveTo(LUMBRIDGE.clone());
+  assert.deepEqual([allowed(away), respawn(away)], [true, false]);
+  Node.helmTeleport({ player: away });
+  assert.deepEqual([allowed(away), respawn(away)], [true, false], "came from the mainland");
+  const veteran = onNode("veteran");
+  veteran.setAttribute(Variants.EXPERIENCED_ATTRIBUTE, true);
+  assert.equal(allowed(veteran), true);
+  // An account from before Tutorial Island left its mark, logged out on The Node: free, and by the portal as it is.
+  const earlier = account("earlier");
+  earlier.moveTo(new core.Location(Node.NODE_ARRIVAL.x, Node.NODE_ARRIVAL.y, 0));
+  assert.deepEqual([allowed(earlier), respawn(earlier)], [true, false]);
+  Node.portal({ player: earlier, objectId: core.CacheDefinitions.getLocId("gim_portal") });
+  assert.deepEqual([earlier.getLocation().getX(), modeOf(earlier)], [Node.LUMBRIDGE_ARRIVAL.x, "group"]);
+
+  // Upstairs in The Node's house is The Node too.
+  const upstairs = onNode("upstairs");
+  upstairs.moveTo(new core.Location(3110, 3026, 1));
+  assert.equal(allowed(upstairs), false);
+  emit("player:death-announce", { player: upstairs });
+  assert.equal(respawn(upstairs), true);
+  assert.deepEqual([upstairs.getLocation().getX(), upstairs.getLocation().getY(), upstairs.getLocation().getZ()], [Node.NODE_ARRIVAL.x, Node.NODE_ARRIVAL.y, 0]);
+});
+
+test("a forming group's only member takes out what is stored; with another member in it, nobody new does", () => {
+  const { SHARE } = GroupIronman._test.Newcomers.MESSAGE;
+  const alice = onNode("alice");
+  const bob = onNode("bob");
+  const withdraw = (player) => { const { allowed, reason } = emit("group-storage:can-withdraw", { player, groupId: groupOf(player).id, items: [{ id: COINS, amount: 5 }], allowed: true, reason: null }); return [allowed, reason]; };
+  emit("grouping:create", { player: alice });
+  assert.equal(groupOf(alice).members.size, 1);
+  assert.deepEqual(withdraw(alice), [true, null]);
+  wait();
+  group(alice, "invite", "bob");
+  group(bob, "accept");
+  assert.deepEqual(withdraw(alice), [false, SHARE]);
+  group(bob, "leave");
+  assert.deepEqual(withdraw(alice), [true, null]);
+});
+
+test("on The Node nothing passes between members until the group is formed; a group on the mainland shares as it did", () => {
+  const { Newcomers } = GroupIronman._test;
+  const { SHARE } = Newcomers.MESSAGE;
+  const trade = (player, target) => {
+    const event = { player, target, allow: null };
+    for (const handler of hooks.get("onCanTrade")) handler(event);
+    return event.allow !== false;
+  };
+  const ask = (player, target) => {
+    const event = { player, target, handled: false };
+    for (const handler of hooks.get("onTradeRequest")) handler(event);
+    return !event.handled;
+  };
+  const dropOf = (owner) => ({ getOwner: () => owner.getUsername() });
+  const take = (player, owner) => {
+    const event = { player, groundItem: dropOf(owner), handled: false };
+    for (const handler of hooks.get("onGroundItemPickup")) handler(event);
+    const others = ["magic:can-telekinetic-grab", "ground-item:can-store"].map((name) => emit(name, { player, groundItem: dropOf(owner), allow: null }).allow !== false);
+    assert.deepEqual(others, [!event.handled, !event.handled]);
+    return !event.handled;
+  };
+  const storage = (player, way) => emit(`group-storage:can-${way}`, { player, groupId: groupOf(player).id, items: [{ id: COINS, amount: 5 }], allowed: true, reason: null });
+  const all = (player, other) => [trade(player, other), ask(player, other), take(player, other), storage(player, "deposit").allowed, storage(player, "withdraw").allowed];
+
+  const alice = onNode("alice");
+  const bob = onNode("bob");
+  assert.equal(trade(alice, bob), true, "in no group, the Ironman plugin answers");
+  wait();
+  group(alice, "invite", "bob");
+  group(bob, "accept");
+  for (const [player, other] of [[alice, bob], [bob, alice]]) {
+    assert.deepEqual(all(player, other), [false, false, false, false, false]);
+    assert.equal(said(player), SHARE);
+    assert.equal(storage(player, "withdraw").reason, SHARE);
+    assert.equal(take(player, player), true, "their own drop");
+  }
+  gim(alice, "form");
+  for (const [player, other] of [[alice, bob], [bob, alice]]) assert.deepEqual(all(player, other), [true, true, true, true, true]);
+
+  // Both on the mainland already, in a group still forming.
+  const carl = account("carl");
+  const dana = account("dana");
+  for (const player of [carl, dana]) player.moveTo(new core.Location(3222, 3218, 0));
+  wait();
+  group(carl, "invite", "dana");
+  group(dana, "accept");
+  assert.ok(groupOf(dana));
+  assert.deepEqual(all(carl, dana), [true, true, true, true, true]);
 });
 
 test("Tony's armour shows the group's size on the platebody, the Hardcore set for Hardcore; Maggie's bank is for new adventurers", () => {
@@ -764,6 +947,8 @@ test("the Group Ironman tab: Create Group on The Node, the creation panel while 
   const settings = Tab.settingsSnapshot(groupOf(alice) && emit("grouping:get", { player: alice }).group, recordOf(alice));
   assert.deepEqual(settings.members.map(({ name, rank, extraInfo }) => [name, rank, extraInfo]),
     [["alice", 126, 1 << 28], ["bob", 0, 1 << 28]], "the leader owns it; originals have the prestige star");
+  assert.deepEqual(Tab.channelSnapshot(emit("grouping:get", { player: alice }).group).users.map(({ name, world }) => [name, world]),
+    [["alice", 301], ["bob", 301]], "both on the client's own world (script 5257)");
   assert.equal(settings.ownerSlot, 0);
   assert.deepEqual(settings.settings.map(({ id, value }) => [id, value]), [[37, 2], [39, 1], [40, 0], [41, 0]]);
 
@@ -957,6 +1142,17 @@ test("group chat: a line on clan type 1 reaches the group's members online, as c
   assert.deepEqual(heard.get("bob")[0], core.encodeChatMessage("clan", "|hello group", "alice", "Iron Pals", alice.getIndex(), 41),
     "the text starts with the bar script 5501 looks for; the channel is the group's name");
   assert.ok(!line.includes("|Iron Pals"));
+  say(1, "a <3 b> <img=1>");
+  assert.deepEqual(heard.get("bob")[1], core.encodeChatMessage("clan", "|a <lt>3 b<gt> <lt>img=1<gt>", "alice", "Iron Pals", alice.getIndex(), 41),
+    "brackets are escaped, not stripped");
+  say(1, "@red@ @ 5");
+  assert.deepEqual(heard.get("bob")[2], core.encodeChatMessage("clan", "|<at>red<at> <at> 5", "alice", "Iron Pals", alice.getIndex(), 41),
+    "an @ is shown as typed");
+  alice.getDisplayName = () => "New Name";
+  alice.getChatIcons = () => [41];
+  say(1, "hi");
+  assert.deepEqual(heard.get("bob")[3], core.encodeChatMessage("clan", "|hi", "<img=41>New Name", "Iron Pals", alice.getIndex(), 41),
+    "the display name, with the chat icons in front");
   assert.equal(Chat.channelName({ name: "" }), "Group");
   assert.equal(say(0, "clan").handled, false, "clan type 0 is the clan's own");
 });
@@ -1115,7 +1311,7 @@ test("the rowboat at Tutorial Island's south end takes Group Ironmen to The Node
 test("the Ring of Life works for a Hardcore Group Ironman in the minigames of the 2 March 2022 update", () => {
   const inArea = (player, pluginName) => Object.assign(player, { getArea: () => (pluginName ? { pluginName } : null) });
   const escape = (player) => emit("ring-of-life:can-escape", { player, allowed: false }).allowed;
-  for (const plugin of ["TzhaarFightCaves", "Inferno", "MageTrainingArena", "Nightmare Zone", "PestControl"]) {
+  for (const plugin of ["TzhaarFightCaves", "Inferno", "KnightWaves", "MageTrainingArena", "Nightmare Zone", "PestControl"]) {
     assert.equal(escape(inArea(account(`hc-${plugin}`, "group-hardcore"), plugin)), true, plugin);
   }
   assert.equal(escape(inArea(account("ranked", "group"), "Inferno")), false, "Hardcore Group Ironmen only");
@@ -1133,6 +1329,8 @@ test("raids with outsiders: a Hardcore group's member is refused; a group with p
   const refused = check([alice, stranger]);
   assert.equal(refused.allowed, false);
   assert.equal(refused.reason, message("hardcoreOutsiders", { name: "alice", activity: "the Chambers of Xeric" }));
+  alice.setDisplayName("New Name");
+  assert.equal(check([alice, stranger]).reason, message("hardcoreOutsiders", { name: "New Name", activity: "the Chambers of Xeric" }));
 
   const carl = account("carl");
   const dana = account("dana");
@@ -1236,4 +1434,22 @@ test("a ranked leaver loses tradeables, reward caskets and untradeable forms of 
   assert.equal(lost("Dharok's helm 100"), true, "degraded Barrows");
   assert.equal(lost("Scroll box (easy)"), false, "scroll boxes are kept");
   assert.equal(lost("Fire cape"), false);
+});
+
+test("a rename redraws the group's tab for its members online, with the new name", () => {
+  const { Tab } = GroupIronman._test;
+  const alice = account("alice");
+  const bob = account("bob");
+  const stranger = account("stranger");
+  formed(alice, bob);
+  const drawn = [];
+  handlers.set("side-channels:refresh", [({ player }) => drawn.push([player.getUsername(),
+    Tab.settingsSnapshot(Common.groupOf(player).group, recordOf(player)).members.map((member) => member.name)])]);
+  DisplayNames.set("bob", "New Name", Date.now(), 0);
+  bob.setDisplayName("New Name");
+  emit("display-names:changed", { player: bob, previous: "bob", name: "New Name" });
+  assert.deepEqual(drawn.map(([name]) => name).sort(), ["alice", "bob"]);
+  for (const [, names] of drawn) assert.equal(names[1], "New Name");
+  emit("display-names:changed", { player: stranger, previous: "stranger", name: "Else" });
+  assert.equal(drawn.length, 2, "no group, nothing to redraw");
 });

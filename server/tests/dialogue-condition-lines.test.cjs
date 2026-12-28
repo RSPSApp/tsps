@@ -187,13 +187,14 @@ test("a repaired battleaxe that is lost comes back from Thurgo, not Santiri", as
   const ASK = ["Yes, I'm looking for a particular battleaxe."];
   const unrepaired = await converse(t, 2357, started, ASK);
   assert.deepEqual(held(unrepaired), [1, 0, 0]);
-  for (const [flag, axes] of [["axe-repaired", [0, 1, 0]], ["fixed-axe", [0, 0, 1]]]) {
+  // The sharpened axe, also for a fully restored one (Wiki, Dwarven battleaxe: its sapphires are added again).
+  for (const flag of ["axe-repaired", "fixed-axe"]) {
     const attributes = { ...started, [`quest.giant_dwarf.${flag}`]: true };
     const santiri = await converse(t, 2357, attributes, ASK);
     assert.equal(santiri.said.at(-1), "Then you'd better go back to your Imcando dwarf and find out!");
     assert.deepEqual(held(santiri), [0, 0, 0]);
     const thurgo = await converse(t, 4733, attributes, ["I've lost that axe you repaired for me."]);
-    assert.deepEqual(held(thurgo), axes);
+    assert.deepEqual(held(thurgo), [0, 1, 0], flag);
     assert.ok(!(await thurgo.talk())?.includes("I've lost that axe you repaired for me."), "one replacement");
   }
 });

@@ -93,7 +93,8 @@ function makePlayer() {
     getAttribute: key => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inventory,
-    getEquipment: () => ({ get: slot => {
+    getBanks: () => [],
+    getEquipment: () => ({ getAmount: id => ([...equipment.values()].includes(id) ? 1 : 0), get: slot => {
       const id = equipment.get(slot);
       return id === undefined ? null : { getId: () => id };
     } }),
@@ -358,7 +359,7 @@ function runImportedVariant(h, player, npcId, page, variant, choices = []) {
   return runRegisteredTranscript(h, player, npcId, handler, choices);
 }
 
-test('fresh stage 0 starts, makes the dirty blast and opens the banquet', () => {
+test('fresh stage 0 starts and opens the banquet', () => {
   const h = harness();
   try {
     const p = makePlayer();
@@ -379,15 +380,6 @@ test('fresh stage 0 starts, makes the dirty blast and opens the banquet', () => 
     assert.match(p.messages.at(-1) ?? '', /^You've started a new quest: <col=[0-9a-f]+>Recipe for Disaster<\/col>$/,
       'the start message (RFD-Start capture tick 218)');
     assert.equal(p.items.get(core.ItemIdentifiers.COINS), 100);
-
-    p.items.set(core.ItemIdentifiers.FRUIT_BLAST, 1);
-    p.items.set(core.ItemIdentifiers.ASHES, 1);
-    const dirty = { player: p, stepId: 'kMq9sJ', action: 'receive', handled: false };
-    custom(h, 'npc-dialogue:action').forEach(handler => handler(dirty));
-    assert.equal(dirty.handled, true);
-    assert.equal(p.items.get(core.ItemIdentifiers.FRUIT_BLAST) ?? 0, 0);
-    assert.equal(p.items.get(core.ItemIdentifiers.ASHES) ?? 0, 0);
-    assert.equal(p.items.get(core.ItemIdentifiers.DIRTY_BLAST), 1);
 
     for (const id of [core.ItemIdentifiers.EYE_OF_NEWT, core.ItemIdentifiers.GREENMANS_ALE,
       core.ItemIdentifiers.ROTTEN_TOMATO, core.ItemIdentifiers.DIRTY_BLAST]) p.items.set(id, 1);
@@ -1241,6 +1233,28 @@ test('Lumbridge Guide progress follows Aris, Traiborn, the enchantments, the cak
   }
 });
 
+test('a knife on bread is left to the steak sandwich menu for someone who knows it (rsprox 1636)', () => {
+  const h = harness();
+  const p = makePlayer();
+  const { BREAD, KNIFE, BREADCRUMBS } = core.ItemIdentifiers;
+  try {
+    const slice = h.itemOnItem.find(handler => handler.name === 'handlePirateFoodItems');
+    const use = (usedItemId = KNIFE, usedWithItemId = BREAD) => {
+      p.items.set(BREAD, 1);
+      p.items.set(BREADCRUMBS, 0);
+      const event = { player: p, usedItemId, usedWithItemId, handled: false };
+      slice(event);
+      return [event.handled, p.items.get(BREADCRUMBS)];
+    };
+    h.quest.setStage(p, 4);
+    assert.deepEqual(use(), [true, 1], 'freeing Pirate Pete, the sandwich unknown');
+    h.api.onCustomEvent('below-ice-mountain:knows-sandwich', request => { request.known = true; });
+    assert.deepEqual(use(), [false, 0], 'Below Ice Mountain asks which to make');
+    assert.deepEqual(use(BREAD, KNIFE), [true, 1], 'bread used on the knife stays the breadcrumbs, with Murphy\'s line');
+  } finally {
+    h.restoreTranscripts();
+  }
+});
 test('Pirate Pete QH stages and verified underwater varbits follow the rescue route', () => {
   const h = harness();
   const p = makePlayer();
@@ -1349,7 +1363,10 @@ test('Skrach QH milestones require the imported accepted Rantz choices and repla
     assertLatestVarbit(p, 1904, 110, 'Rantz explaining the balloon toad is 110 (capture tick 1306)');
 
     // The free ride: the flag once the boat lands at the Feldip Hills (capture tick 1073).
-    h.api.onCustomEvent('ferries:travel', (request) => { request.handled = true; });
+    h.api.onCustomEvent('ferries:travel', (request) => {
+      request.handled = true;
+      custom(h, 'ferries:departed').forEach((handler) => handler({ player: request.player, route: request.route }));
+    });
     const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'dialogueAction');
     const ride = { player: p, npcId: core.NpcIdentifiers.OGRE_BOAT, stepId: 'tOD_lg', handled: false };
     action(ride);
@@ -2488,18 +2505,12 @@ test('with Pirate Pete inspected, the first talk after the feast is still the Co
     assert.deepEqual(select({ player: p, npcId: core.NpcIdentifiers.COOK, pages }),
       { page: "Recipe for Disaster/Another Cook's Quest", variant: 'recipe-for-success' });
     const first = runImportedVariant(h, p, core.NpcIdentifiers.COOK, "Recipe for Disaster/Another Cook's Quest", 'recipe-for-success',
-      ['Protecting the Pirate', 'More...']);
+      ['Protecting the Pirate', 'Where do I get Breadcrumbs?', 'Thanks!', 'More...']);
     assert.ok(first.includes('With the foods, and that big portal thingy, and everything!'), JSON.stringify(first.slice(0, 8)));
     assert.equal(p.getAttribute('recipe-for-disaster:timebubble-exposition'), true);
-    // RFD-PiratePete ticks 129 and 1776: later talks are the pirate page's recipe talk until all four
-    // ingredients are carried, then "I have all the ingredients for fishcakes!".
+    // Later talks open the same menu; his recipe and ingredients are in rfd-cook-advice.test.cjs.
     assert.deepEqual(select({ player: p, npcId: core.NpcIdentifiers.COOK, pages }),
-      { page: 'Recipe for Disaster/Freeing Pirate Pete', variant: 'starting-out-talking-to-the-cook' },
-      'later talks keep the pirate page');
-    for (const id of [core.ItemIdentifiers.GROUND_COD, core.ItemIdentifiers.GROUND_KELP,
-      core.ItemIdentifiers.GROUND_GIANT_CRAB_MEAT, core.ItemIdentifiers.BREADCRUMBS]) p.items.set(id, 1);
-    assert.deepEqual(select({ player: p, npcId: core.NpcIdentifiers.COOK, pages }),
-      { page: 'Recipe for Disaster/Freeing Pirate Pete', variant: 'finishing-up-talking-to-the-cook' });
+      { page: "Recipe for Disaster/Another Cook's Quest", variant: 'recipe-for-success' });
   } finally {
     h.restoreTranscripts();
   }

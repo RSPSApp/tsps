@@ -20,6 +20,7 @@ const ATTRIBUTES = {
   lockedUntil: "bank-pin:locked-until",
   logoutAt: "bank-pin:logout-at",
   logoutHost: "bank-pin:logout-host",
+  settings: "bank-pin:settings",
 };
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -31,6 +32,8 @@ let ids = null;
 let clock = () => Date.now();
 /** Players who have entered their PIN this session. */
 const unlocked = new WeakSet();
+/** Players whose first PIN was set, or confirmed at the bank, this session: it isn't asked about again until the next login. */
+const wanted = new WeakSet();
 
 function componentUid(cache, iface, group, ref) {
   if (typeof ref === "number") return (group << 16) | ref;
@@ -124,12 +127,42 @@ function hostKey(player) {
   return crypto.createHmac("sha256", hostSecret).update(`bank-pin-host:${name}:${player.getHostAddress?.() ?? ""}`).digest("hex");
 }
 
+/**
+ * Saves written before the defaults were 3 days and "Lock after 5 minutes offline" left out a setting equal to the old
+ * default (bank-pin.json `oldDefaults`). `bank-pin:settings` marks a save this has been settled for: without it, a
+ * player with a PIN, or one coming, gets the old default for each setting the save doesn't hold. Runs at login.
+ */
+const SETTINGS_VERSION = 1;
+function settleOldSave(player) {
+  if (Number(get(player, "settings")) >= SETTINGS_VERSION) return;
+  if (get(player, "hash") || get(player, "pendingHash")) {
+    for (const [key, value] of Object.entries(data.oldDefaults)) if ((get(player, key) ?? null) === null) set(player, key, value);
+  }
+  set(player, "settings", SETTINGS_VERSION);
+}
+
+/** Whether the PIN stays unlocked for a few minutes offline; the default until the player picks. */
+const staysUnlocked = (player) => get(player, "stayUnlocked") ?? data.defaultStayUnlocked;
+
 function delayDays(player) {
   const days = Number(get(player, "delay"));
   return data.delays.includes(days) ? days : data.defaultDelay;
 }
 
-/** A pending PIN or deletion whose time has come takes effect. */
+/** Four of the same digit, or four in sequence up or down: no PIN can be set to these (Wiki, Bank PIN: Choosing a PIN). */
+function isSimple(pin) {
+  const steps = [1, 2, 3].map((i) => pin.charCodeAt(i) - pin.charCodeAt(i - 1));
+  return Math.abs(steps[0]) <= 1 && steps.every((step) => step === steps[0]);
+}
+
+/** The time until `at` as live words it: "6 days, 20 hours, 46 minutes" (rsprox 240/911360 t31). */
+function timeUntil(at) {
+  const minutes = Math.max(0, Math.floor((at - now()) / 60_000));
+  const parts = [[Math.floor(minutes / 1440), "day"], [Math.floor(minutes / 60) % 24, "hour"], [minutes % 60, "minute"]];
+  return parts.map(([count, unit]) => `${count} ${unit}${count === 1 ? "" : "s"}`).join(", ");
+}
+
+/** A pending PIN or deletion whose time has come takes effect. A deletion takes a change still waiting with it. */
 function settle(player) {
   const pendingAt = Number(get(player, "pendingAt")) || 0;
   if (pendingAt && now() >= pendingAt) {
@@ -141,6 +174,8 @@ function settle(player) {
   const deleteAt = Number(get(player, "deleteAt")) || 0;
   if (deleteAt && now() >= deleteAt) {
     set(player, "hash", "");
+    set(player, "pendingHash", "");
+    set(player, "pendingAt", 0);
     set(player, "deleteAt", 0);
     unlocked.delete(player);
     player.sendMessage?.(data.messages.removed);
@@ -149,6 +184,8 @@ function settle(player) {
 
 const hasPin = (player) => Boolean(get(player, "hash"));
 const pendingPin = (player) => (Number(get(player, "pendingAt")) || 0) > 0;
+/** A first PIN still coming: no PIN is in effect. */
+const pendingFirst = (player) => pendingPin(player) && !hasPin(player);
 const pendingDelete = (player) => (Number(get(player, "deleteAt")) || 0) > 0;
 const isUnlocked = (player) => unlocked.has(player);
 const unlock = (player) => unlocked.add(player);
@@ -173,7 +210,7 @@ function later(player, ticks, action) {
 }
 
 module.exports = {
-  init, setClock, setHostSecretFile, now, get, set, hash, hostKey, delayDays, settle, hasPin, pendingPin, pendingDelete, isUnlocked, unlock, lock, fill, later,
+  init, setClock, setHostSecretFile, now, get, set, hash, hostKey, settleOldSave, staysUnlocked, delayDays, isSimple, timeUntil, settle, hasPin, pendingPin, pendingFirst, pendingDelete, isUnlocked, unlock, lock, fill, later, wanted,
   ATTRIBUTES, MS_PER_DAY,
   get api() { return api; },
   get core() { return core; },

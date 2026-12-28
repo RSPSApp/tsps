@@ -8,7 +8,7 @@ const GEAR = require("./data/bounty-hunter-gear.json");
 const { pickTierKit, TIER_BANDS, TIER_PROFILE_IDS } = require("./TierLoadouts.PlanPvp");
 const { kitCombatLevel } = require("./Kits.PlanPvp");
 const { getPvpProfile } = require("./Profiles.PlanPvp");
-const { data } = require("./World.PlanPvp");
+const { data, once } = require("./World.PlanPvp");
 
 const TIERS = ["novice", "intermediate", "veteran"];
 const BH_BANDS = { "32-80": "novice", "81-100": "intermediate", "101-110": "veteran", "111-120": "veteran", "121-126": "veteran" };
@@ -36,18 +36,40 @@ function tierKit({ tier, band = null, build = null, style = null, profileId = nu
   return kit ? { kit: kit.id, profile, band: levels } : null;
 }
 
-/** The crater's gear: a kit's items swapped for their Bounty Hunter versions where the bot can wear them. */
+const GEAR_SOMETIMES = 0.25; // ours: how many kits take the versions a kit doesn't always get
+const GEAR_NAMES = once(() => new Map(Object.keys({ ...GEAR.always, ...GEAR.sometimes }).map((name) => [data().items[name], name])));
+
+/**
+ * The crater's gear: a kit's items swapped for Bounty Hunter versions the bot can wear (data/bounty-hunter-gear.json). One
+ * draw picks for the whole kit, so armour that comes in more than one set matches.
+ */
 function bountyHunterGear(kit) {
+  const { item, items, slots, canWearWithStats } = data();
+  const twoHanded = (id) => item(id)?.twoHanded === true;
+  const [draw, others] = [Math.random(), Math.random() < GEAR_SOMETIMES];
+  const ammunition = {};
   // The default plan adds coffer coins after the kit fills spare slots with food.
   kit.inventory = (kit.inventory ?? []).slice(0, 27);
-  const items = data().items;
-  const swap = (entry) => {
-    const name = Object.keys(GEAR).find((from) => items[from] === entry?.id);
-    const id = name ? items[GEAR[name]] : undefined;
-    return Number.isInteger(id) && data().canWearWithStats(kit.stats, id) ? { ...entry, id } : entry;
+  kit.equipment ??= [];
+  const shield = kit.equipment.some((entry) => item(entry.id)?.equipSlot === slots.shield);
+  const version = (entry, names = []) => {
+    const fitting = names.filter((name) => canWearWithStats(kit.stats, items[name]) &&
+      !(shield && twoHanded(items[name]) && !twoHanded(entry.id)));
+    return fitting[Math.floor(draw * fitting.length)];
   };
-  kit.equipment = (kit.equipment ?? []).map(swap);
-  kit.inventory = kit.inventory.map(swap);
+  const swap = (entry) => {
+    const from = GEAR_NAMES().get(entry.id);
+    const to = from && (version(entry, GEAR.always[from]) ?? (others ? version(entry, GEAR.sometimes[from]) : null));
+    Object.assign(ammunition, GEAR.ammunition[to]);
+    return to ? { ...entry, id: items[to] } : entry;
+  };
+  const load = (entry) => {
+    const to = Object.keys(ammunition).find((from) => items[from] === entry.id);
+    return to ? { ...entry, id: items[ammunition[to]] } : entry;
+  };
+  const [equipment, inventory] = [kit.equipment.map(swap), kit.inventory.map(swap)];
+  kit.equipment = equipment.map(load);
+  kit.inventory = inventory.map(load);
 }
 
 const noFood = (kit) => { kit.inventory = (kit.inventory ?? []).filter((entry) => !data().isFood(entry?.id)); };

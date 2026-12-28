@@ -119,6 +119,7 @@ function completeAllQuests(api, player) {
   const routing = routeRewards(api, player);
 
   try {
+    // The Enchanted Key is registered after Making History, so it is completed after it.
     for (const quest of QuestRuntime.getRegisteredQuests()) {
       try {
         // prompts: false: no reward choice pop-ups (The Fremennik Isles' combat XP).
@@ -129,18 +130,6 @@ function completeAllQuests(api, player) {
         console.error(`[quest command] completing ${quest.name} (${quest.key}) failed:`, error);
       }
     }
-    // `quest:complete-all-miniquests` { player, completed }: miniquests outside the quest registry
-    // finish themselves (rewards still routed) and push their names (Barbarian Training). After the
-    // quests, so a miniquest needing another quest sees it complete. The Enchanted Key is registered
-    // after Making History, so the loop above completes it in that order.
-    const miniquests = { player, completed: [] };
-    try {
-      api.emitCustomEvent("quest:complete-all-miniquests", miniquests);
-    } catch (error) {
-      errors.push("miniquests");
-      console.error("[quest command] completing the miniquests failed:", error);
-    }
-    completed += miniquests.completed.length;
   } finally {
     routing.restore();
   }
@@ -156,6 +145,20 @@ function completeAllQuests(api, player) {
     messages.push(`Completion errors: ${names}${errors.length > 5 ? `, and ${errors.length - 5} more` : ""}.`);
   }
   return messages;
+}
+
+/**
+ * One quest back to stage 0, for the command and the admin panel. A quest that hands something out (a port task's crate)
+ * clears it in onReset first, so the reset leaves nothing behind that its own flow can no longer reach; a failing hook is
+ * logged and the stage still resets.
+ */
+function resetQuest(player, quest) {
+  try {
+    quest.onReset?.(player);
+  } catch (error) {
+    console.error(`[quest command] resetting ${quest.name} (${quest.key}) failed:`, error);
+  }
+  setStage(player, quest, 0);
 }
 
 function resetAllQuests(player, quests) {
@@ -204,14 +207,7 @@ function questCommand({ player, parts }) {
       player.sendMessage(quest.isComplete(player) ? `${quest.name} is already complete.` : `${quest.name} can't be completed yet.`);
     }
   } else if (action === "reset") {
-    // A quest that hands something out (a port task's crate) clears it here, so the reset leaves
-    // nothing behind that its own flow can no longer reach.
-    try {
-      quest.onReset?.(player);
-    } catch (error) {
-      console.error(`[quest command] resetting ${quest.name} (${quest.key}) failed:`, error);
-    }
-    setStage(player, quest, 0);
+    resetQuest(player, quest);
   } else if (action !== null) {
     setStage(player, quest, Number(action));
   }
@@ -236,7 +232,7 @@ function adminQuestRequest(event) {
       return;
     }
     if (action === "complete") quest.complete(player);
-    else setStage(player, quest, 0);
+    else resetQuest(player, quest);
     event.message = describe(player, quest);
   }
   event.quests = quests.map(quest => ({ key: quest.key, name: quest.name,

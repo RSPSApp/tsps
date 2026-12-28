@@ -29,8 +29,8 @@ Newest first. One line each, linked to its issue or PR when there is one.
 - **fixed** Cupboard "junk" reply and Sir Vyvin catching the player were chat messages; live
   shows a statement box, and Sir Vyvin's line plus "Maybe you need to get Sir Vyvin further
   away from his cupboard..." (capture 105412). Open/shut anims and sounds and the pie eat sound added.
-- **open** Rough wall `62419` at (3032, 3388), "Climb": nothing happens on the server, and
-  `travel_to` blocks on it. The transport table lists it. Not a quest fault. Agility/travel_to.
+- **fixed** Rough wall `62419` at (3032, 3388), "Climb": nothing happened on the server, and
+  `travel_to` blocked on it. It is now the barehanded climb (52 Agility; `docs/agility-shortcuts.md`).
 - **open** Stepping stone `16533` (Draynor shore, stones at (3150, 3363) and (3153, 3363)):
   `travel_to` clicks x 3151, the server reports "unreachable" and "You can't reach that!". Agility/travel_to.
 - **open** `travel_to` calls can exceed a 90-second client timeout while still walking on the

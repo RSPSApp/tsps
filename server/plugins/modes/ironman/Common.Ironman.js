@@ -55,7 +55,10 @@ function message(key, values = {}) {
 function sendVarbits(player) {
   const sender = player.getPacketSender();
   sender.sendVarbit(data.varbits.mode, data.modes[modeOf(player)].varbit);
-  sender.sendVarbit(data.varbits.bankChestAccess, data.modes[modeOf(player)].chests ?? 0);
+  // "bank:chest-access" { player, value }: which chests stand by the banks (a Deadman world's are its own).
+  const chests = { player, value: data.modes[modeOf(player)].chests ?? 0 };
+  api.emitCustomEvent("bank:chest-access", chests);
+  sender.sendVarbit(data.varbits.bankChestAccess, chests.value);
   if (player.getAttribute(HARDCORE_DEAD_ATTRIBUTE)) {
     sender.sendVarbit(data.varbits.hardcoreDead, 1);
     sender.sendVarbit(data.varbits.downgradePermitted, 1);

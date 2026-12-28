@@ -14,7 +14,10 @@ const MAGIC_FILTER_MENU = (218 << 16) | 206;
 function createPlayer(saved = {}) {
   const log = [];
   const attributes = new Map(Object.entries(saved));
-  const sender = { sendVarbit: (id, value) => { log.push(`varbit ${id}=${value}`); return sender; } };
+  const sender = {
+    getVarbit: () => 0,
+    sendVarbit: (id, value) => { log.push(`varbit ${id}=${value}`); return sender; },
+  };
   return {
     log,
     getPacketSender: () => sender,
@@ -57,6 +60,12 @@ test("login sends the saved filters", () => {
   const player = createPlayer({ "tab-filters:prayer": 0b10001, "tab-filters:magic": 0b1000001 });
   restoreFilters({ player });
   assert.deepEqual(player.log, ["varbit 6574=1", "varbit 6578=1", "varbit 6605=1", "varbit 6548=1"]);
+});
+
+test("login sends filtering that was turned off", () => {
+  const player = createPlayer({ "tab-filters:prayer-off": true, "tab-filters:magic-off": true });
+  restoreFilters({ player });
+  assert.deepEqual(player.log, ["varbit 6579=1", "varbit 6718=1"]);
 });
 
 test("as captured: Tutorial Island hides spells the player lacks the level for, and leaving shows them", () => {

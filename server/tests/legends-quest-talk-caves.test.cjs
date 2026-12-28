@@ -214,6 +214,51 @@ test("Wiki: Confuse, Weaken or Curse cast on him before the demon is out; other 
   assert.equal(event.handled, false);
 });
 
+test("Confuse, Weaken and Curse clicked on him play the scene instead of starting a fight; any other spell, or a later stage, fights", async (t) => {
+  const { CombatSpells, Item, Skill } = L.core;
+  const RUNES = [554, 555, 556, 557, 558, 559];
+  const click = async (stage, spell) => {
+    const { f, npc } = shaman(t, { stage });
+    f.player.getSkillManager().setMaxLevels(Skill.MAGIC, 70).setCurrentLevel(Skill.MAGIC, 70, false);
+    for (const id of RUNES) f.player.getInventory().add(new Item(id, 100), false);
+    const fights = t.mock.method(f.player.getCombat(), "castSpellOn", () => {});
+    const { NPCOptionPacketListener } = require("../dist/net/packet/impl/NPCOptionPacketListener");
+    for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+    NPCOptionPacketListener.castSpell(f.player, npc.getIndex(), spell.spellId());
+    h.tick(f);
+    return { fought: fights.mock.callCount(), paid: RUNES.some((id) => f.player.getInventory().getAmount(id) < 100) };
+  };
+  for (const spell of [CombatSpells.CONFUSE, CombatSpells.WEAKEN, CombatSpells.CURSE]) {
+    assert.deepEqual(await click(STAGE.SACRED_WATER, spell), { fought: 0, paid: true });
+    assert.deepEqual(await click(STAGE.DEMON_FIRE, spell), { fought: 1, paid: false });
+  }
+  assert.deepEqual(await click(STAGE.SACRED_WATER, CombatSpells.WIND_STRIKE), { fought: 1, paid: false });
+});
+
+test("the scene's casts keep a fight's pace, and none is paid for once the demon is out", async (t) => {
+  const { CombatSpells, Item, Skill } = L.core;
+  const { NPCOptionPacketListener } = require("../dist/net/packet/impl/NPCOptionPacketListener");
+  const BODY_RUNE = 559;
+  const caster = (stage) => {
+    const { f, npc } = shaman(t, { stage });
+    f.player.getSkillManager().setMaxLevels(Skill.MAGIC, 70).setCurrentLevel(Skill.MAGIC, 70, false);
+    for (const id of [555, 557, BODY_RUNE]) f.player.getInventory().add(new Item(id, 100), false);
+    for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+    const curse = () => { NPCOptionPacketListener.castSpell(f.player, npc.getIndex(), CombatSpells.CURSE.spellId()); h.tick(f); };
+    return { f, npc, curse, paid: () => 100 - f.player.getInventory().getAmount(BODY_RUNE) };
+  };
+  const eager = caster(STAGE.SACRED_WATER);
+  for (let i = 0; i < 10; i++) eager.curse();
+  assert.equal(eager.paid(), 2, "ten clicks on ten ticks");
+
+  const late = caster(STAGE.BOOK_USED);
+  assert.ok(L.common.units.demon.summon(late.f.player, "octagram", null, { npc: late.npc }), "Nezikchened is out");
+  h.tick(late.f);
+  late.curse();
+  h.ticks(late.f, 3);
+  assert.equal(late.paid(), 0);
+});
+
 test("after the fight: the seeds box, three seeds only as the line after it is continued, and the recorded menus (t3621-3664)", async (t) => {
   const { f, npc } = shaman(t, { stage: STAGE.DEMON_FIRE });
   const said = await talk(f, npc, []);
@@ -524,6 +569,78 @@ test("Wiki, dark path: the glowing dagger is taken and Nezikchened summoned thro
   assert.deepEqual(again.f.says.map((s) => s.text), ["Foolish Vacu! Thou hast fallen for my tricks...", "Now, look upon my true face... and know thy doom!"]);
   assert.equal(summons.length, 2);
   assert.equal(L.messages(again.f).filter((text) => /sense of loss/.test(text)).length, 0, "the Demon unit's opening lines");
+});
+
+/** What the player wields. */
+const worn = (f) => f.player.getEquipment().getItems()[h.core.Equipment.WEAPON_SLOT].getId();
+const wield = (f, id) => f.player.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, new h.core.Item(id, 1));
+
+test("the glowing dagger, worn or in the pack, goes as Nezikchened comes, on Continue when worn and one tick later from the pack", async (t) => {
+  for (const how of ["worn", "in the pack"]) {
+    const { f, npc } = spirit(t, NPC.ECHNED_ZEKIN, { stage: STAGE.DAGGER, items: how === "worn" ? [] : [ITEM.GLOWING_DAGGER], attributes: { [ATTR.VIYELDI]: 1 } });
+    if (how === "worn") wield(f, ITEM.GLOWING_DAGGER);
+    const held = () => worn(f) === ITEM.GLOWING_DAGGER || L.count(f, ITEM.GLOWING_DAGGER) === 1;
+    await h.talk(f, npc);
+    // e3c9417b t1342/1352 and fa746e61 t7181/7193.
+    L.checkHead(f, "Echned Zekin", "Aha, I see you have completed your task. I'll take that dagger from you now.", 589);
+    await L.until(f, "Ahhhhh, yes...");
+    L.checkHead(f, "Echned Zekin", "Ahhhhh, yes... I feel my power returning. Now, to deal with thee...", 589);
+    assert.ok(held(), `${how}: past the box that says he takes it`);
+    const from = L.messages(f).length;
+    await h.continueLine(f);
+    // e3c9417b t1356 worn. fa746e61 t7198 Continue, t7199 pack removal and opening.
+    if (how === "in the pack") {
+      assert.ok(held());
+      assert.equal(L.common.findSpawn(f.player, NPC.NEZIKCHENED), null);
+      assert.deepEqual(L.messages(f).slice(from), []);
+      h.tick(f);
+    }
+    assert.deepEqual([held(), Boolean(L.common.findSpawn(f.player, NPC.NEZIKCHENED))], [false, true], how);
+    assert.deepEqual(L.messages(f).slice(from), ["A terrible fear comes over you...", "You feel a terrible sense of loss...", "Nezikchened: Perish, Vacu!", "A sense of loss and dread comes over you."], how);
+    assert.equal(h.shown(f), null);
+  }
+});
+
+test("ours: only the dagger that was offered is taken, from where it was", async (t) => {
+  const inventory = (f) => f.player.getInventory();
+  const ids = (f) => inventory(f).getItems().slice(0, 4).map((item) => item?.getId() ?? -1);
+  // The second of two goes to Ungadulu, as it was the one used.
+  const two = shaman(t, { stage: STAGE.DAGGER, items: [ITEM.DARK_DAGGER, ITEM.SKETCH, ITEM.DARK_DAGGER] });
+  await L.useOn(two.f, ITEM.DARK_DAGGER, two.npc, 2);
+  await L.until(two.f, "Use this spell on the spirit.");
+  assert.deepEqual(ids(two.f), [ITEM.DARK_DAGGER, ITEM.SKETCH, ITEM.HOLY_FORCE, -1]);
+  // fa746e61 t7198-7199: the packed copy offered to Echned leaves one tick after Continue.
+  const { f, npc } = spirit(t, NPC.ECHNED_ZEKIN, { stage: STAGE.DAGGER,
+    items: [ITEM.GLOWING_DAGGER, ITEM.SKETCH, ITEM.GLOWING_DAGGER], attributes: { [ATTR.VIYELDI]: 1 } });
+  await L.useOn(f, ITEM.GLOWING_DAGGER, npc, 2);
+  await L.until(f, "Ahhhhh, yes...");
+  await h.continueLine(f);
+  assert.equal(L.count(f, ITEM.GLOWING_DAGGER), 2);
+  h.tick(f);
+  assert.deepEqual(ids(f), [ITEM.GLOWING_DAGGER, ITEM.SKETCH, -1, -1]);
+  // Put elsewhere before the step that takes it.
+  const cases = [
+    [shaman, NPC.UNGADULU, ITEM.DARK_DAGGER, "The Shaman takes the dagger"],
+    [(tt, options) => spirit(tt, NPC.ECHNED_ZEKIN, options), NPC.ECHNED_ZEKIN, ITEM.GLOWING_DAGGER, "Ahhhhh, yes..."],
+  ];
+  for (const [make, id, dagger, before] of cases) {
+    const { f, npc } = make(t, { stage: STAGE.DAGGER, items: [dagger] });
+    await L.useOn(f, dagger, npc);
+    await L.until(f, before);
+    inventory(f).set(5, inventory(f).getItems()[0]);
+    inventory(f).set(0, new h.core.Item(-1, 0));
+    await h.continueLine(f);
+    h.ticks(f, 3);
+    assert.deepEqual([L.count(f, dagger), L.count(f, ITEM.HOLY_FORCE), h.shown(f), L.common.findSpawn(f.player, NPC.NEZIKCHENED) ?? null], [1, 0, null, null], String(id));
+  }
+});
+
+test("a worn dark dagger is one he sees: Echned asks why the player is back, and gives no second one", async (t) => {
+  const { f, npc } = spirit(t, NPC.ECHNED_ZEKIN, { stage: STAGE.DAGGER });
+  wield(f, ITEM.DARK_DAGGER);
+  const said = await call(f, "echned", npc, ["I have to be going..."]);
+  assert.equal(said[0], "Echned Zekin: Why do you return when your task is still incomplete?");
+  assert.deepEqual([L.count(f, ITEM.DARK_DAGGER), worn(f)], [0, ITEM.DARK_DAGGER]);
 });
 
 test("Echned says nothing before the recess is lit or after the spring fight, and other NPCs are not this unit's", async (t) => {

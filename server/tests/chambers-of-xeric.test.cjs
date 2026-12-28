@@ -25,6 +25,7 @@ const IceDemon = require('../plugins/minigames/cox/IceDemon.ChambersOfXeric');
 const Thieving = require('../plugins/minigames/cox/Thieving.ChambersOfXeric');
 const Tightrope = require('../plugins/minigames/cox/Tightrope.ChambersOfXeric');
 const Crabs = require('../plugins/minigames/cox/Crabs.ChambersOfXeric');
+const { withRolls } = require('./helpers/roll-hit.cjs');
 for (const unit of ['Resources', 'Tekton', 'Muttadiles', 'Vanguards', 'Vasa', 'Scavengers', 'Mystics', 'Shamans', 'Guardians', 'Vespula', 'Olm']) require(`../plugins/minigames/cox/${unit}.ChambersOfXeric`);
 
 /** NPCs the raid spawned. */
@@ -115,6 +116,8 @@ function fakePlayer(name, location = new Location(1234, 3566, 0)) {
       addExperiences() {},
     }),
     getInventory: () => fakeInventory(p.inventory),
+    getEquipment: () => ({ getAmount: () => 0 }),
+    getBanks: () => [],
     interfaceId: -1,
     getInterfaceId: () => p.interfaceId,
     getPacketSender() {
@@ -433,7 +436,9 @@ test('"Begin the raid." asks again whether the raid may start: someone who enter
   try {
     RaidUnit.startRaid({ player: leader });
     assert.equal(checks.at(-1).confirms, true, "the question that follows confirms, so a warning doesn't refuse");
-    raid.players.add(fakePlayer('Outsider'));
+    const outsider = fakePlayer('Outsider');
+    outsider.moveTo(leader.getLocation());
+    raid.players.add(outsider);
     leader.prompts.at(-1).args[1]();
     assert.equal(raid.stage, RaidModule.STAGE.WAITING, 'not begun');
     assert.equal(checks.length, 2, 'asked again at Begin');
@@ -553,15 +558,14 @@ test('scaling follows the Wiki DPS calculator (CM Tekton at 126 combat, 99 Hitpo
   assert.equal(Monsters.scale(7551, { size: 1, maxCombat: 126, maxHitpoints: 99 }).hitpoints, 800, 'the Olm head solo');
 });
 
-test('a Guardian hits 33 in Challenge Mode and 20 in Normal (Wiki), the rest as they were', () => {
+test('a Guardian hits 33 in Challenge Mode and 20 in Normal, Tekton 78 and 52 (Wiki)', () => {
   const solo = { size: 1, maxCombat: 126, maxHitpoints: 99 };
   assert.equal(Monsters.scale(7569, solo).maxHit, 20, 'Wiki: 20 Normal');
   assert.equal(Monsters.scale(7569, { ...solo, challenge: true }).maxHit, 33, 'Wiki: 33 Challenge Mode');
   // A guardian scaled by a party grows from 33, not from the 29 its Normal max hit would give.
   assert.equal(Monsters.scale(7569, { ...solo, size: 3, challenge: true }).maxHit, 35);
-  // Other monsters' derived max hits are untouched.
   assert.equal(Monsters.scale(7540, solo).maxHit, 52);
-  assert.equal(Monsters.scale(7540, { ...solo, challenge: true }).maxHit, 77);
+  assert.equal(Monsters.scale(7540, { ...solo, challenge: true }).maxHit, 78, 'Wiki, Tekton: 78 Challenge Mode');
 });
 
 test('the ice demon follows rsprox captures: the storm bar, the boulder flight, the burst pattern', () => {
@@ -717,10 +721,10 @@ test('a Challenge Mode raid loads every room without errors', () => {
   leader.getEquipment = () => ({ getItems: () => [] });
   const rolledHit = (value) => {
     const damage = { value, getDamage() { return this.value; }, setDamage(v) { this.value = v; } };
-    const hit = {
+    const hit = withRolls({
       getAttacker: () => leader, getCombatType: () => CombatType.RANGED, getSpell: () => null,
       getHits: () => [damage], updateTotalDamage() {}, getTotalDamage: () => damage.value,
-    };
+    });
     return { damage, hit };
   };
   const rolled = rolledHit(30);
@@ -732,6 +736,11 @@ test('a Challenge Mode raid loads every room without errors', () => {
   const unrolled = rolledHit(30);
   ice.modifyHit(demon, unrolled.hit);
   assert.equal(unrolled.damage.value, 10, 'a hitsplat nothing rolled still lands as a third');
+  const burn = rolledHit(3);
+  burn.hit.isStatusDamage = () => true;
+  burn.hit.getAttackWeapon = () => null;
+  ice.modifyHit(demon, burn.hit);
+  assert.equal(burn.damage.value, 3, 'a burn is no attack: it lands whole');
   // rsprox captures: Vasa's special runs 13 ticks from 7409 to lighting his next crystal.
   const vasa = raid.rooms.find((room) => room.key === 'VASA_NISTIRIO');
   vasa.vasa.isRegistered = () => true;
@@ -817,7 +826,8 @@ test('the Vanguards give the Wiki\'s combat XP bonus for each form in both modes
     check('risen');
     room.shuffle();
     assert.ok(room.vanguards.every((npc) => npc.getNpcTransformationId() === 7526), 'in their shells');
-    // They stand up 9-13 ticks later.
+    // They stand up 9-13 ticks later, once all are on their spots. Nothing walks in this test.
+    for (const npc of room.vanguards) npc.setLocation(room.spots[npc.__coxSpot].clone());
     ticks(13);
     assert.equal(room.stage, 'fighting');
     assert.deepEqual(room.vanguards.map((npc) => npc.getNpcTransformationId()).sort(), [7527, 7528, 7529]);
@@ -1331,10 +1341,10 @@ test('a Demonic Pacts Challenge Mode monster has +50% hitpoints and +25% Defence
 test("the Guardians' knock-back faces the way the raider is thrown (rsprox 3282 t6457, 820 t1690/t4235)", () => {
   const { GuardiansRoom } = require('../plugins/minigames/cox/Guardians.ChambersOfXeric');
   const { submit } = TaskManager;
-  const { animate, areaSound, damage } = Shared;
+  const { animate, areaSound, bossHit } = Shared;
   try {
     TaskManager.submit = () => {};
-    Object.assign(Shared, { animate() {}, areaSound() {}, damage() {} });
+    Object.assign(Shared, { animate() {}, areaSound() {}, bossHit() {} });
     for (const [dx, dy, direction] of [[0, 1, 0], [1, 0, 1], [0, -1, 2], [-1, 0, 3]]) {
       let movement;
       const player = { getLocation: () => new Location(3000 + dx, 5000 + dy), getMovementQueue: () => ({ reset() {} }), getCombat: () => ({ reset() {} }), setForceMovement: (value) => { movement = value; } };
@@ -1344,6 +1354,6 @@ test("the Guardians' knock-back faces the way the raider is thrown (rsprox 3282 
     }
   } finally {
     TaskManager.submit = submit;
-    Object.assign(Shared, { animate, areaSound, damage });
+    Object.assign(Shared, { animate, areaSound, bossHit });
   }
 });

@@ -4,12 +4,13 @@
  * Recolouring crystal equipment with the Elven Clan crystals from Lliann's Wares
  * (https://oldschool.runescape.wiki/w/Crystal_equipment).
  *
- * A crystal used on a crystal helm, body or legs, or on a corrupted blade of Saeldor or bow of
+ * A crystal used on a crystal helm, body or legs, on a crystal crown, or on a corrupted blade of Saeldor or bow of
  * Faerdhinen, asks "Are you sure you wish to recolour your <item>?" (Yes / No). Yes uses up the
  * crystal and turns the item into that clan's colour in the same slot, keeping its charges, with
  * animation 'human_xbow_enchant_arrowtip', graphic 'xbows_enchanting_tips_spot', sound 144 and an item
  * box of the new item and the crystal.
- * Armour's own colour is Meilyr's and the weapons' Hefin's, so those crystals turn any colour back.
+ * Armour's own colour is Meilyr's and the weapons' Hefin's, so those crystals turn any colour back. The crown has no
+ * colour of its own: each of its eight versions is a clan's (https://oldschool.runescape.wiki/w/Crystal_crown).
  * A crystal of the item's current colour does nothing (ours: no capture of it).
  */
 const CLANS = ["ithell", "iorwerth", "trahaearn", "cadarn", "crwys", "meilyr", "hefin", "amlodd"];
@@ -17,6 +18,7 @@ const ARMOUR = ["crystal_helmet", "crystal_chestplate", "crystal_platelegs"];
 const ARMOUR_BASE_CLAN = "meilyr";
 const WEAPONS = ["blade_of_saeldor_infinite", "bow_of_faerdhinen_infinite"];
 const WEAPON_BASE_CLAN = "hefin";
+const CROWN = "crystal_crown";
 /** Kept in the families so a Deadman piece can be recoloured; no crystal gives this colour. */
 const DEADMAN = "deadman";
 const RECOLOUR_SEQUENCE = "human_xbow_enchant_arrowtip";
@@ -30,13 +32,15 @@ let familyById = new Map();
 /** Clan crystal id -> clan. */
 let clanByCrystal = new Map();
 
-/** One family per item and state: clan -> id, the base colour under its own clan. */
-function addFamily(base, baseClan) {
+/** One family per item and state: clan -> id, the base colour (the version without a clan's name) under its own clan. */
+function addFamily(base, baseClan = null) {
   const obj = (name) => core.CacheDefinitions.getObjId(name);
   const family = new Map();
-  const baseId = obj(base);
-  if (baseId == null) return;
-  family.set(baseClan, baseId);
+  if (baseClan) {
+    const baseId = obj(base);
+    if (baseId == null) return;
+    family.set(baseClan, baseId);
+  }
   for (const clan of [...CLANS, DEADMAN]) {
     if (clan === baseClan) continue;
     const id = obj(`${base}_${clan}`);
@@ -53,6 +57,7 @@ function build() {
     addFamily(`${piece}_inactive`, ARMOUR_BASE_CLAN);
   }
   for (const weapon of WEAPONS) addFamily(weapon, WEAPON_BASE_CLAN);
+  addFamily(CROWN);
   for (const clan of CLANS) {
     const id = core.CacheDefinitions.getObjId(`prif_clan_crystal_${clan}`);
     if (id != null) clanByCrystal.set(id, clan);
@@ -115,7 +120,7 @@ function attach(pluginApi) {
 
 module.exports = {
   name: "CrystalRecolour",
-  description: "Crystal equipment recolours: the Elven Clan crystals recolour crystal armour and the corrupted blade of Saeldor and bow of Faerdhinen, keeping their charges.",
+  description: "Crystal equipment recolours: the Elven Clan crystals recolour crystal armour, the crystal crown and the corrupted blade of Saeldor and bow of Faerdhinen, keeping their charges.",
   members: true,
   register(pluginApi) {
     attach(pluginApi);

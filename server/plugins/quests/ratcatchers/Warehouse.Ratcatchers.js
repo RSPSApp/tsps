@@ -11,12 +11,13 @@
  * - **The fight:** the rat strikes first and then every 4 ticks, the cat 2 ticks after it. The two fights had the rat
  *   miss a cat 44 times in 63 and the cat miss the rat 38 times in 61. Ours, from that: a blow lands as the Rat Pits'
  *   accuracy does (attack against defence) and then rolls 0 to its maximum. The levels are the Wiki's (King rat; Cat,
- *   Combat stats, after Mod Ash). A fish through the hole heals the cat fully a tick later. The rat got one hitpoint
+ *   Combat stats, after Mod Ash). Food heals the cat before the next blow. The rat got one hitpoint
  *   back in one fight; ours: one every 100 ticks, for both.
  * - **Its end:** killed, "The rat is dead!" 2 ticks later and the cat back 3 after that. A cat told to be careful flees
  *   on its last hitpoint and one told not to hold back dies (Transcript:Ratcatchers; Wiki, Ratcatchers); the player can
  *   withdraw by the ladder or with Call follower (Wiki). Not recorded, so ours: their timing, taken from the win's.
  */
+const { died } = require("../../world/Landing");
 const { STAGE, ATTRIBUTE, VARBIT } = require("./State.Ratcatchers");
 
 const LADDER = { up: 11794, down: 11795, foot: [3267, 3379, 0], head: [3269, 3379, 1] };
@@ -100,7 +101,7 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
     request.handled = true;
     player.performAnimation(seq("human_pickupfloor"));
     Scenes.later(player, 1, () => {
-      if (!upstairs(player)) return;
+      if (died(player) || !upstairs(player)) return;
       Scenes.end(player, false);
       player.moveTo(new Location(...LADDER.foot));
     });
@@ -110,10 +111,11 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
 
   function poisonCheese(event) {
     const { player } = event;
-    if (!player) return;
-    event.handled = true;
-    player.getInventory().deleteNumber(ItemIdentifiers.CHEESE, 1);
-    player.getInventory().adds(ItemIdentifiers.POISONED_CHEESE, 1);
+    if (!player) return false;
+    const slot = event.usedItemId === ItemIdentifiers.CHEESE ? event.usedItemSlot : event.usedWithItemSlot;
+    const inventory = player.getInventory();
+    if (inventory.getItems()[slot]?.getId() !== ItemIdentifiers.CHEESE) return false;
+    inventory.setItem(slot, new Item(ItemIdentifiers.POISONED_CHEESE, 1)).refreshItems();
     player.sendMessage("You pour a tiny drop of rat poison on the cheese.");
     sound(player, SOUND.poison);
   }
@@ -133,8 +135,10 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
     if (itemId !== ItemIdentifiers.POISONED_CHEESE) {
       return talk.talk(player, JACK, "hooknosed-jack-before-poisoning-the-rat-holes-putting-anything-but-cheese-in-the-rat-hole");
     }
+    const inventory = player.getInventory();
+    if (inventory.getItems()[event.itemSlot]?.getId() !== itemId) return;
     busy.add(player);
-    player.getInventory().deleteNumber(ItemIdentifiers.POISONED_CHEESE, 1);
+    inventory.deleteAtSlot(event.itemSlot, 1);
     player.performAnimation(seq("human_pickupfloor"));
     player.sendMessage(PLACE);
     // Saved with the cheese it cost; the client hears of it with the player's line.
@@ -281,7 +285,7 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
         fight.scene.king = null;
         state.advance(player, STAGE.JACK_TOLD, STAGE.KING_RAT_KILLED);
         player.sendMessage(DEAD);
-        player.getPacketSender().sendJingle(JINGLE_KING_DEAD);
+        player.getPacketSender().sendJingle(JINGLE_KING_DEAD, 9333);
         sound(player, SOUND.purr);
         talk.speak(player, fight.cat.getId(), "hooknosed-jack-fighting-the-king-rat-after-defeating-the-king-rat", "Come here");
       });
@@ -366,10 +370,12 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
     } else player.getInventory().deleteNumber(itemId, 1);
     if (milk) player.getInventory().adds(ItemIdentifiers.BUCKET, 1);
     player.sendMessage(FED);
+    // 75de82ea56fc48e0b32bb926a1108aaa t4225-4226: the cat answers now, already healed for the next hit.
+    // Waiting a tick lets the queued strike kill the cat or make it flee first.
+    fight.catHp = fight.stats.hitpoints;
+    fight.cat.forceChat("Meoow!");
     Scenes.later(fight.scene, 1, () => {
       if (fights.get(player) !== fight || fight.finished) return;
-      fight.catHp = fight.stats.hitpoints;
-      fight.cat.forceChat("Meoow!");
       sound(player, SOUND.purr);
     });
     return true;

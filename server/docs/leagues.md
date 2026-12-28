@@ -21,6 +21,12 @@ world runs a league when its plugin config says so:
 "pluginConfig": { "league:type": 6 }
 ```
 
+A league world tells the client what it is, as live does (rsprox 227/63, 237/01098): script 876 says `LEAGUE WORLD`, and
+the gateway's world list and `/api/world-info` carry the seasonal type bit `0x40000000`, with the activity "Leagues VI".
+RuneLite keeps a separate XP session for it. The web client's XP Tracker has one session and restarts it when the world type or
+the name changes, so on a league world its counts start over once, at the first login after the update that added this.
+The gateway's jav_config says the same as the world list: param 3 (members) and param 5 (the world's flags).
+
 The league options are also on the [world config page](../../docs/world-configuration.md#world-config-page).
 
 (every league the cache names in enum 2670: 1 Twisted, 2 Trailblazer, 3 Shattered Relics, 4
@@ -119,7 +125,7 @@ An account can own several characters ([character slots](../../docs/character-sl
 | `league:areas` | `{ player } -> { league, areas: [the league's area ids], unlocked: [area ids], next: { slot, tasks } \| null, available }` | Area unlocks |
 | `league:area-at` | `{ x, y, player \| league, orBase? } -> { area: id \| null, name }` (`orBase`: the cache's areas for a league without its own) | Area unlocks |
 | `construction:starter-house` | `{ player, location } -> { location }` (the town's name a bought starter house is in: the league data's `house`, Brimhaven for Raging Echoes and Aldarin for Demonic Pacts) | Construction asks; Area unlocks answers |
-| `league:near-bank` | `{ player, distance? } -> { near }` (a bank loc or banker within `distance`, Shattered Relics' `bank.distance` unless given) | LeagueMode (NearBank) |
+| `league:near-bank` | `{ player, distance? } -> { near }` (a bank loc or banker within `distance`, Shattered Relics' `bank.distance` unless given; a player or a banker on a boat's deck is where the boat is) | LeagueMode (NearBank) |
 | `league:teleport-cast` | `{ player } -> { cast: { steps, lockTick, landTick } \| null }` (the league's area-teleport cast, `teleportCast`) | Area unlocks |
 | `league:relic-triggered` | `{ player, relic }` when a once-in-a-while relic fires (Undying Retribution, Last Stand) | Relics emits |
 | `player:death-announce` | `{ player }` on a death's respawn tick, just before "Oh dear, you are dead!" (also when a plugin says its own line) (core, PlayerDeathTask) | Last Stand listens |
@@ -141,8 +147,8 @@ relics are the first askers; nothing changes when nobody answers):
 
 | Event | Owner | Payload |
 | --- | --- | --- |
-| `ranged:ammo-saving` | core `CombatFactory.decrementAmmo`, the blowpipe, chinchompa and Dizana's quiver handlers | `{ player, itemId, amount, saved, extra }`: `saved` shots are neither broken nor dropped; `extra` shots are given back on top |
-| `combat:consume-charge` | the powered staves, the crystal and venator bows, scythe, crystal halberd, Arclight, warped sceptre, bone staff, revenant weapons, Webweaver bow, Tonalztics of Ralos and the abyssal tentacle | `{ player, itemId, skip, extra }`: `skip` keeps the charge; `extra` charges are given back on top |
+| `ranged:ammo-saving` | core `CombatFactory.decrementAmmo`, the blowpipe, chinchompa and Dizana's quiver handlers | `{ player, itemId, amount, saved, extra }`: `saved` shots are neither broken nor dropped; `extra` shots are given back on top. A blowpipe's dart and a shot from Dizana's quiver also carry `ownSpending`: no other ranged ammo handler is asked for them |
+| `combat:consume-charge` | the powered staves, the crystal and venator bows, the toxic blowpipe (`itemId` is the scale), scythe, crystal halberd, Arclight, warped sceptre, bone staff, revenant weapons, Webweaver bow, Tonalztics of Ralos and the abyssal tentacle | `{ player, itemId, skip, extra }`: `skip` keeps the charge; `extra` charges are given back on top |
 | `combat:bolt-proc-chance` | EnchantedBolts | `{ player, target, itemId, chance }` after the gear's and the special's multipliers |
 | `combat:status-apply` | core `CombatFactory.poisonEntity` (poison, venom), DragonfireProtection (dragonfire) | `{ target, kind, allow }`; `allow = false` and the status never takes |
 | `combat-special:cost` | core `CombatSpecial` (the energy check and the drain) | `{ player, specialId, cost, available, allow, phase }`; `phase` is "check" or "drain"; `allow` lets a short player use it |
@@ -158,6 +164,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `cooking:cooked`, `smithing:bar-for-ore`, `crafting:cut-gem`, `fletching:shafts` | Cooking, Smelting, Gems, Fletching | lookups: what a raw item, ore, uncut gem or log turns into and the XP |
 | `hunter:catch-chance`, `hunter:rewards`, `hunter:lure-interval`, `hunter:jar-kept` | Hunter | `{ player, npcId, chance }` in the shared roll; `{ player, kind, npcId, rewards, xp }` for a trap's catch; `{ player, kind, ticks }` between an idle trap's looks; `{ player, kept }` for an impling jar |
 | `thieving:loot`, `thieving:done`, `thieving:deplete-stall`, `thieving:stall-watch`; `pouchLimit` and `alwaysSucceeds` on `thieving:pickpocket-target` | Thieving | `{ player, npc, target, loot }` before the loot is handed over; `{ player, kind, npc \| object, succeeded, again }` after a pickpocket or theft (again repeats the click a tick later, while neither the player nor the NPC has moved); `{ player, object, handled }` before a stall empties; `thieving:stall-watch` `{ player, object, unseen }` before a theft's guard and owner check (`unseen` skips it) |
+| `revenant-caves:counts-as-pvp` | Revenant Caves | `{ player, pvp }` as a player dies in the caves: false makes it a PvM death with a grave, as in every league and for a bot (the bots plugin) |
 | `revenant-caves:fee`, `agility:mark-overlevel` | Revenant Caves, Agility | `{ player, fee }` before the entry fee is read; `{ player, applies }` when a lap's mark chance would be cut for out-levelling |
 | `thieving:roll` | Thieving locks, doors, chests, safes, the blackjack, Pyramid Plunder | `{ player, success }` after the roll; content may force it |
 | `agility:roll`, `agility:lap-reward`, `agility:mark`, `agility:mark-chance`, `agility:mark-taken` | Agility | `{ player, objectId, success }` after the obstacle roll; `{ player, course, count, xp }` before a lap is recorded; `{ player, location, items }` as a mark spawns; `{ player, course, chance }` before a lap's mark roll (after the overlevel cut); `{ player, course, completesLap, items }` as a course's own mark is picked up (with room for it): `completesLap` finishes a lap of that course, `items` go to the inventory (the floor when full) |
@@ -180,7 +187,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `farming:level-rules` | Farming, as a seed or sapling is planted, a seedling made or a scarecrow made or placed without the level | `{ player, kind, required, waived }`: `kind` is `plant`, `seedling` or `scarecrow`; set `waived` to let the player do it anyway |
 | `farming:check-health` | Farming, after a grown crop's health check | `{ player, crop, type, patch, experience }`: `experience` is the check's Farming XP |
 | `runecrafting:essence` | Runecrafting, at an altar that binds pure essence (the Ourania Altar and the combination runes too) or Kourend's dark essence fragments | `{ player, dark, pure }`: push item ids that bind there as pure essence would, or with `dark` as the fragments would |
-| `farming:harvests-per-action`, `farming:pick` | Farming | `{ player, patch, crop, harvests }` picks an action; `{ player, crop, patch, itemId, amount, experience, stored }` before a pick is handed over (`experience` is the pick's Farming XP; `stored` what a listener took itself, as the bank) |
+| `farming:harvests-per-action`, `farming:pick` | Farming | `{ player, patch, crop, harvests }` picks an action; `{ player, crop, patch, itemId, amount, experience, stored, sackRoom }` before a pick is handed over (`experience` is the pick's Farming XP; `stored` what a listener took itself, as the bank; `sackRoom` how many of the herb an open herb sack takes) |
 | `skills:produced` (extended) | the production skills | now with `kind` (the loop, as `skills:actions-per-cycle` names it) and, for leather and jewellery, `materials` (`[id, amount]` one product used) |
 | `construction:materials` | Construction, before a build's materials go | `{ player, buildable, materials }`: a listener may lower an amount |
 | `magic:enchant-pieces`, `magic:spell-batch` | the jewellery enchantments; the Lunar crafting spells | `{ player, spellName, itemId, pieces }` pieces a cast enchants, each with its XP; `{ player, spellName, batch }` items a cast converts |
@@ -195,6 +202,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `league:fragments-changed` | LeagueMode (Fragments) | `{ player }` after Equip, Unequip or Unequip all changes the fragment slots |
 | `cox:completed`, `mess:served`, `pets:morph-unlocked`, `magic:thrall-summoned` | Chambers of Xeric, The Mess, Pets (metamorphic/sanguine dust), Arceuus thralls | `{ player, challenge, solo, ticks, inTime }` per raider of a finished raid; `{ player, dish }` per serving; `{ player, itemId }` (the dust used); `{ player, npcId }` per thrall resurrected. Shattered Relics' tasks read them |
 | `woodcutting:nest-chance`, `woodcutting:nest-drop` | Woodcutting | `{ player, multiplier }`: a bird nest `multiplier` times as likely; `{ player, itemId, handled }` before a nest falls (handled: a listener took it) |
+| `woodcutting:roll-nest` | Woodcutting | `{ player, chance, position }`: rolls a bird nest for a tree another plugin cuts (Animal Magnetism's undead trees), at that chance and on that tile; the two events above apply |
 | `woodcutting:clue-nest` | Woodcutting (clue nests) | `{ player }` after a clue nest, or a scroll box and its empty nest, falls |
 | `farming:open-seed-vault` | Farming (the guild's seed vault) | `{ player, opened }`: the vault's menu from anywhere, behind the Bank PIN as at the guild |
 | `miscellania:rules` | Managing Miscellania | `{ player, ruler, royalTrouble, payMultiplier, outputMultiplier, approval, visiting }`: who rules the kingdom (the quests), what the workers' pay costs, how much they gather (clues as rolled), an approval held fixed, whether a catch-up away from the islands counts as a visit |
@@ -205,7 +213,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `quetzals:whistle-charge` | Quetzals (a whistle's flight, as it lands) | `{ player, itemId, kept }`: `kept` and the charge stays |
 | `treasure-trails:vessel-chance` | Woodcutting and Hunter (clue nests), Mining (geodes), Hunter's drift nets and aerial fishing (bottles) | `{ player, vessel, tier, multiplier }`: the vessel `multiplier` times as likely |
 | `treasure-trails:trail-length`, `treasure-trails:casket-rolls` | Treasure Trails (both trail kinds) | `{ player, tier, length, minimum, maximum }` as a trail starts; `{ player, tier, rolls, minimum, maximum }` as a casket opens; both kept within the tier's range |
-| `treasure-trails:casket-opened` | Treasure Trails' caskets | `{ player, tier }` after a casket's rewards are handed over (not the Mimic's) |
+| `treasure-trails:casket-opened` | Treasure Trails' caskets | `{ player, tier }` after a casket's rewards are handed over (not the Mimic's: a casket that becomes the Mimic sends `treasure-trails:casket-mimic` instead, which only Deadman's Skull Points hear) |
 | `treasure-trails:requirement-waived` | Treasure Trails | `{ player, kind, waived }`: `kind` "emote" (what to wear), "falo" (the item to show) or "charlie" (the item to bring) |
 | `slayer:task-only` | Melee pacts, before Thorns | `{ player, npc, refused }`: a monster that may only be fought on a Slayer task the player doesn't have |
 | `slayer:always-on-task` | Slayer, for a Slayer monster the task does not cover | `{ player, npc, npcId, name, onTask }`: counted as on task everywhere `slayer:on-task` is asked, and a kill gives its Slayer XP and superior chance without counting down the task (`offTask` on `slayer:task-kill`; keys only through `slayer:keys-anywhere`) |
@@ -697,6 +705,10 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   the four elemental weights at 3 (`runecrafting:ourania-weights`), the rest keeping their odds against each
   other (ours; the Wiki only says those runes are no longer received).
 
+- **Fragment effects elsewhere:** Seedy Business also keeps a seed sown in a plant pot
+  (`farming:sow-pot`), Hot On The Trail hears pyre logs alight at Mort'ton
+  (`shades-of-mortton:burning`), Mother's Magic Fossils stops a sulliuscep's mushrooms
+  (`woodcutting:sulliuscep-mushroom`) and Deeper Pockets adds its line after the rogue outfit's.
 - **Skilling effects** (`league/FragmentSkilling.LeagueMode.js`, data `skillingEffects`): the
   skilling fragments and Clued In. Praying Respects buries and scatters the remains a kill drops
   through Prayer's own `prayer:bury` (which now scatters demonic ashes too) at 50/100/200% of their
@@ -707,7 +719,7 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   Deeper Pockets doubles the loot through `thieving:loot`'s new `multiplier`, which Thieving's
   own handover multiplies with the rogue outfit's (a pouch's coins come directly; a clue never twice). Hot On The Trail gives
   the Wiki's tier of scroll box for the log lit (`firemaking:success`, and `league:log-burnt` for
-  Slash & Burn's logs) while the clue capacity allows another (`treasure-trails:can-receive`); logs
+  Slash & Burn's logs; Woodsman's and Infernal Gathering's burnt logs send it for the Burn tasks only) while the clue capacity allows another (`treasure-trails:can-receive`); logs
   the league predates give none (ours), and Wintertodt's bruma roots and kindling, fed to its
   brazier rather than lit, never do here. Golden Brick Road puts its coins beside a mark of grace
   (`agility:mark`). Grave Robber raises a coffin's hallowed marks, the Grand Hallowed Coffin's too
@@ -787,13 +799,14 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   itself stays incomplete. Demonic Pacts' area lists (`league:complete-quests`) complete their
   rescues the same way; their "Another Cook's Quest" is no rescue and is skipped. The Frozen Door
   and Enter the Abyss are registered miniquests, so Desert II and Temple Knight II complete them;
-  Architectural Alliance, which this server doesn't have, is skipped. The packs' other content
-  (Kourend favour, the Camelot training room's waves, Troll III's fire pits) isn't given.
+  Architectural Alliance, which this server doesn't have, is skipped. Camelot II also does the
+  eight Knight Waves and Troll III lights every fire pit (data `event`, sent again at login for a
+  held pack); Kourend favour isn't given.
 - **The Sage (NPC 11232):** a world running Shattered Relics spawns it at Catherby (2774, 3433,
   the Wiki's map; the main world's spawns don't have it). Talk-to plays its transcript. Its "Do I
   have any League items to collect?" (the transcript's two conditions and its "You receive an item
   from the Sage." action) and Collect-items hand over what the unlocked packs let a character
-  claim (Wiki /Unlocks): Gnome I the Karamjan monkey greegree, Elf I Iban's staff, Elf II a new
+  claim (Wiki /Unlocks): Gnome I the Karamjan monkey greegree and the M'speak amulet, Elf I Iban's staff, Elf II a new
   crystal bow or shield (a menu), Morytania II Drakan's medallion, Fairy I magic secateurs and a
   Dramen staff, Heroes ice gloves. Only what the character owns none of, carried, worn or banked
   (a bank placeholder doesn't count): a lost one can be collected again, as the transcript's "I'll
@@ -944,7 +957,7 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 | 7 | Reloaded | done (a pick from tiers 1 to 6) |
 | 8 | Executioner | done: the execute (never Yama or the Gemstone Crab) and the axe's 6 tiles of reach for its owner, 8 on Longrange (`onCombatAttackDistance` over the profile's 5, 7 on Longrange: its `longRangeFightType`; Trailblazer Reloaded's stays 5 and 7); the Gauntlet takes it in (`gauntlet:starting-kit`) |
 | 8 | Minion | partial: Blow summons the minion for 30 minutes with the recorded melee spawn and the client's buff timer (league_guardian_active, map_clock), Banish; it follows and fights its owner's NPC, or with none the NPC fighting its owner (never a player, Yama or the Gemstone Crab), every 3 ticks in the target's weakest style, attack roll 45,000, 3 to 10 +2 a unique Zamorak item fed to the whistle (up to five, the Wiki's list by id), each hit holding off the target's regeneration; a thrall's pursuit and reach (ours). Its look is the cache's debug_thrall_imp_melee / _ranged / _magic, transformed on a change of style: the models and bas live dresses league_guardian in (server-only columns). The whistle's Rules set league_guardian_aoe_disabled, _follow_disabled (honoured: it waits between fights), _pickup_items_disabled, _pickup_noted_disabled and league_guardian_pickup_value, saved and sent at login; Check says the time left (both unrecorded: lines ours). Auto-loot (Wiki): while the minion is out and Looting items is on, the owner's kill drops worth at least the threshold (Grand Exchange value of one) are taken from the floor through the ground pickup (a second looting bag stays, herbs and gems go to an open herb sack or gem bag when the noted setting is off; every pile that will not be noted, a fire feather say, is offered to the pickup hooks first so quest guards apply), noted by the noted setting, while the inventory has room, once every `npc-drops:generated` listener has run and the drops are placed (`npc-drops:placed`: a drop another plugin claims, or one that merged into a stack the player dropped earlier, is never looted; where and when are ours: no source says). Not the AoE (no source gives its reach), whose setting is stored for it; the Gauntlet takes it in (`gauntlet:starting-kit`) |
-| 8 | Flask of Fervour | done: explosions 1, 3 and 5 ticks on with the recorded impacts (237/01158), 30% to players the area lets the owner fight; the buff bar's cooldown varp as the map_clock tick it ends on (the clock + 301 on Activate, each cut, at login), now that core sends map_clock every tick |
+| 8 | Flask of Fervour | done: explosions 1, 3 and 5 ticks on with the recorded impacts (237/01158), 30% to players the area lets the owner fight, 10% to The Nightmare and Phosani's Nightmare (237/01156: 9 at base Prayer 92) and, on the word of the item's Wiki page and with the same figure (ours), to Skotizo, Vyrewatch Sentinels and the Chambers of Xeric Guardians, a quarter to the Alchemical Hydra while its shield holds, none to Yama, the Moons of Peril, the Fragment of Seren, tier 3 vampyres, the Great Olm (the relic's Wiki page; the item's says reduced) and the Nightmare's Sleepwalkers, Parasites and Husks, and what they take counts as the owner's damage for the kill; the buff bar's cooldown varp as the map_clock tick it ends on (the clock + 301 on Activate, each cut, at login), now that core sends map_clock every tick |
 
 Barbarian Gathering uses the cache sequences for tool-free mining and woodcutting
 (`13869 human_mining_demonic_pact` and `13870 human_woodcutting_demonic_pact`).
@@ -1098,8 +1111,9 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
 
 - **Specialist** (tier 8): every special costs 20% (`combat-special:cost`), rolls accuracy
   x2 while a special is active (the three accuracy modifiers), a special that misses refunds 10%
-  (`onPlayerDealtDamage`, one refund a missed `PendingHit`), and any NPC kill restores 15%
-  (`onNpcDeath`).
+  (`onPlayerDealtDamage`, one refund a failed accuracy roll of the special's own hits,
+  `PendingHit.isSpecialAttack`: not a spell or an extra hit that misses while a special is armed),
+  and any NPC kill restores 15% (`onNpcDeath`).
 - **Last Stand** (tier 8; the catalog's tier 6 copy is an alias): a lethal hit from any source
   (`onPlayerBeforeDeath`) leaves the player at 1 hitpoint, boosts Attack, Strength, Defence,
   Ranged and Magic to 255 and opens a 16-tick window in which every lethal hit again leaves 1,
@@ -1148,7 +1162,7 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   chance roll; the stall's level and inventory refusals stay); every other Thieving chance roll (blackjacking, H.A.M.
   trapdoor and cells, picklock and soul chests, locked, Ardougne Castle, Yanille dungeon and Port Sarim jail doors and
   the Chaos Druid Tower trap, Rogues' Den lobby safes, Fossil Island underwater searches, the Tombs of Amascut lobby
-  sack, the Abyss eyes, player-owned house dungeon door picks, dairy cow cowbells, Hallowed Sepulchre coffins, the Chambers of
+  sack, the Abyss eyes, player-owned house dungeon door picks, dairy cow cowbells, Dorgesh-Kaan's wire machine, Hallowed Sepulchre coffins, the Chambers of
   Xeric thieving chests, house robbery searches, Pyramid Plunder urns, doors, spear traps and chest swarms) asks `thieving:roll` (not the Rogues' Den maze
   safes or rolls inside quests); the Werewolf course goes through the
   Agility plugin's roll so it always succeeds; the Brimhaven Agility Arena's traps (darts, blades, spikes, pads)
@@ -1219,10 +1233,16 @@ Animal Wrangler's Hunter and cooking ones) do not.
   list. Jugs of wine are made all at once too (kind `wine`). The pheasant costume (kind
   `pheasant`) is not on the Wiki's list, so it is not batched, but the 25% extra product still
   applies. Guardians of the Rift's essence is not a Crafting loop here, so the Wiki's exclusion
-  holds.
+  holds. Grid Master's own Production Prodigy (the cache reward, not Trailblazer Reloaded's)
+  also makes headless arrows, regular arrows, bolts and gem-tipped bolts, darts and javelins,
+  capped at 10 times the usual a cycle (kinds `arrows`, `bolts`, `tipped`, `darts`, `javelins`;
+  `leagueBatch["5"]`, Grid Master's effect league); Trailblazer Reloaded's own batches no
+  ammunition. A batched dart click reports one line with the total made ("You finish making 100
+  darts."), while bolts keep one line per set.
 - **Production Master** (Raging Echoes tier 5): the same list all at once, plus arrow shafts,
   headless arrows, arrows, bolts and gem-tipped bolts, and darts (10 times the usual a cycle,
-  Wiki; darts and bolts by default fletch in one click, and that click makes 10 too), and amethyst
+  Wiki; darts and bolts by default fletch in one click, and that click makes 10 too; a batched
+  dart click reports one line with the total made, while bolts keep one line per set), and amethyst
   (10 December 2024), jugs of wine, and pies and pizzas (kinds `wine`, `pie`). No boost and no
   extra product.
 - **Friendly Forager** (Raging Echoes tier 2): the Forager's pouch, carried or worn, finds a
@@ -1281,16 +1301,19 @@ Animal Wrangler's Hunter and cooking ones) do not.
   (227/00067 to 00090, about 120 shop opens) show the cache's shop_main_init (script 1074) drawing a
   "Noted items" / "Toggle" button on `shopmain:note_button` (300:17) through script 2461, with the server's
   `if_setevents shopmain:note_button 1..10 [OP1]`. The script draws it only when its relic check (scripts
-  2288 and 3697, relic structs 1131 and 4716) finds the relic in the cache's league relic varps; this
-  server's relics are its own catalog or Grid Master's perks, which that check cannot see, so the server
-  runs script 2461 itself, with the button's events, each time a holder's shop interface is sent
+  2288 and 3697, relic structs 1131 and 4716) finds the relic in the cache's league relic varps; a
+  league's relics are this server's own catalog, which that check cannot see (Grid Master's perks it can), so the
+  server runs script 2461 itself, with the button's events, each time a holder's shop interface is sent
   (`shop:interface-drawn`: on opening and on every refresh, whose re-sent interface clears the client's
   events on it). Varbit `league_shop_noted_items_disabled` (17300),
   0 to start, is the state; a click flips it and says "You will now <col=ff3045>receive items in noted
   form</col> when buying from select shops." (on) or "You will <col=ff3045>no longer receive items in
   noted form</col> when buying from select shops." (off), then redraws the button with script 2460
   (227/00070 ticks 13406 and 13416), and the character keeps it. Which shops note
-  stays the relics' rule (coin shops; live says "select shops" and names none).
+  stays the relics' rule (coin shops; live says "select shops" and names none). Omnishops draw the same button
+  (`omnishop_main:note_button_layer`) where the client sees the relic itself, so on Grid Master; live enables
+  its op on opening (rsprox 821, 3276). No recording clicks it there or shows it change a purchase (the one bought,
+  aldarium, is always sold noted), so there it only flips the setting.
 - **Automatic alchemy and the spellbook tab:** only a clicked cast switches the side panel to the
   spellbook (`toplevel_sidebutton_switch` 6); Golden God's automatic recasts leave the open tab alone
   (Leagues V recordings 227/00075 and 00086: every switch within 3 ticks of a clicked cast, none in the
@@ -1335,8 +1358,8 @@ Animal Wrangler's Hunter and cooking ones) do not.
   works every hour (`periodMs`), hours spent offline included, each as much as a day at the full
   wage; at half price the coffers give up the usual tenth, at most 37,500 an hour, from 375,000
   held (Wiki "Pocket kingdom (item)"). Ours: the first hour counts from the first time the item's
-  kingdom is brought up to date (a day or so still owed by the daily rule when the relic is taken
-  is not paid), and like the daily cycle it is brought up to date when asked
+  kingdom is brought up to date (days still owed by the daily rule when the relic is taken are paid
+  first, as ordinary days), and like the daily cycle it is brought up to date when asked
   (a login, the item, a visit), not on a timer.
 
 ### The clue and Slayer relics
@@ -1409,10 +1432,14 @@ that live reads the completion rather than the cape is inferred, as both changed
   on live (human_fairy_vanish, fairy_flower_ring, synth 1098, the move 3 ticks later; level 20
   Wilderness, Wiki). Tool Leprechauns lists them in interface 187's menu (no recording: ours, as the
   trees'), each named after its nearest fairy ring (ours). Last-destination repeats the last with
-  the same cast. Unlocking it completes Tree Gnome Village (Wiki), as a league pack does.
+  the same cast; after a ring it lands on the ring's centre, as the ring did, though that tile is
+  solid to the movement queue (the relics' teleports otherwise land on the nearest open tile).
+  Unlocking it completes Tree Gnome Village (Wiki), as a league pack does.
 - **Globetrotter** (Trailblazer Reloaded tier 2): the pendant's Nexus goes to the spellbooks'
-  teleports (standard, ancient, lunar, Arceuus, and the house when the character owns one: not
-  a Last-destination, which could not enter it), its
+  teleports (standard, ancient, lunar, Arceuus) and the other landings the Wiki's table lists
+  (Seers' Village, the Grand Exchange, Yanille, the Troll Stronghold's entrance and Weiss), and to
+  the house when the character owns one, inside (not a Last-destination, which could not enter it)
+  or outside; its
   Jewellery to the ornate jewellery box's 27 destinations, up to level 20 Wilderness, 30 for a
   dragonstone piece's destination and its last destination (Wiki, 6 December 2023). No runes.
 - **Banker's Note** (Trailblazer Reloaded tier 3, Raging Echoes tier 6): an item used on the note
@@ -1544,15 +1571,21 @@ Tier 1 counts once the character chose its first relic.
   The Wiki and the recordings give no rate. 80% (Ava's assembler's) is the project owner's decision; Ava's accumulator's 72% was the
   alternative. Neither is sourced: `dizanas-quiver:ava-recovery`.
 - **Loot keys and Wilderness deaths** (Raging Echoes and Demonic Pacts, always): loot keys are disabled
-  (`loot-keys:disabled`), and a PvP death in the Wilderness is treated as a PvM one (Wiki Areas/Wilderness):
+  (`loot-keys:disabled`), and a PvP death in the Wilderness, or one that counts as such within 30 seconds of leaving it
+  ([items kept on death](../../docs/items-kept-on-death.md#leaving-the-wilderness)), is treated as a PvM one (Wiki Areas/Wilderness):
   the core asks `player-death:treat-as-pvm` before any item rule and, when answered, drops the killer, so kept items,
   Ironman loot, broken items and components all take the PvM branch and the lost items go to a gravestone; the league
   answers `gravestones:grave-location` for that death with the tile the player respawns on (`league:respawn-tile`: the
   `respawn-point:location` tile, or the league home when that area is locked), so the grave moves to the respawn point. PvM deaths and other worlds are unchanged.
+  The Items Kept on Death screen puts the same question with `preview` true, and so opens on that PvM death; Trailblazer
+  Reloaded, whose PvP deaths there lose nothing, answers it then too.
+  A Wilderness death more than 30 seconds after the last fight with a player is a PvM one in every league
+  ([items kept on death](../../docs/items-kept-on-death.md#long-after-the-last-fight)): the grave stays where the player died.
 - **Closed minigames** (Leagues II, IV, V and VI, always): Nightmare Zone, Last Man Standing and Bounty Hunter answer
   `minigame:closed` { player, minigame, closed } (`leagues.json` `minigamesOff`). Each league's Guide/Magic page on the Wiki names the
   last two, and so does Raging Echoes League/Areas/Wilderness. For Bounty Hunter the Ferox Enclave portal, the arena
   gates and Teleport to Target refuse; the crater's exits still work.
+  Where the Nightmare Zone is shut, Dominic Onion sells its reward points at 1 coin each (`nightmare-zone:point-price`).
 - **Sailing quests** (every league, always): no league has Sailing, so `quest:closed` { player, key, closed } keeps Pandemonium,
   Prying Times, Current Affairs, Troubled Tortugans, The Red Reef, Crab Quest and Fallen From Grace from being started. The
   Wiki's quest pages say so for the first five in Demonic Pacts; the other two start across the sea. Will and Anne give their
@@ -1826,10 +1859,17 @@ progress in `league:mastery-progress`.
 - **The passives** (`Passives.LeagueCombatMasteries.js`), live once any style reached the tier:
   1 a 95% roll keeps the runes (`magic:rune-saving`), the staff's charge (`combat:consume-charge`)
   and the ammunition (the ranged ammo handler claims the decrement, so nothing is used or
-  dropped); 2 every heal +20% (the core's new `stats:heal`, emitted by `Player.setHitpoints`
+  dropped; a blowpipe's dart and Dizana's quiver ask `ranged:ammo-saving`, a blowpipe's scale
+  `combat:consume-charge`; a chinchompa is always spent, as recorded);
+  2 every heal +20% (the core's new `stats:heal`, emitted by `Player.setHitpoints`
   whenever hitpoints rise: a raised heal reaches full hitpoints at most, an overheal keeps its own
-  target); 3 the three attack rolls x2 (the accuracy modifiers); 4 damage taken x0.85 (the
-  incoming-damage modifier); 5 Prayer restores x1.25 (the core's new `skills:restore`, emitted by
+  target); 3 the three attack rolls x2 (the accuracy modifiers); 4 damage taken -15% (the
+  incoming-damage modifier). The cut is rounded down, not the damage left, so 1 to 6 are not cut and
+  7 becomes 6. In Leagues V recordings of characters past tier 4, 6 and 12 stand out among 27,123
+  damaging hits (2,426 and 959, against 1,547 5s and 510 11s): 6 is what 6 and 7 become, 12 what 13
+  and 14 become. Rounding the damage down would double 5 and 11. Hits of a known size in Grid Master,
+  which has the same passive, agree: the bears' orb of 5, 20, 35 and 50 came as 5, 17, 30 and 43
+  (docs/wilderness-bosses.md); 5 Prayer restores x1.25 (the core's new `skills:restore`, emitted by
   `SkillManager.increaseCurrentLevel`, whose cap stays the caller's: prayer and restore potions,
   the Prayer plugin's bone restores, Doom's holy water and the Theatre's entry go
   through it; enchanted bolts, a few specials and the Falador shield set the level directly and
@@ -1913,7 +1953,9 @@ and `league:pact-effect` { player, effect } (an effect varbit's gameval name -> 
   `effect` [effect id, value]. The table names no varbit, and the ids are not the varbits' order,
   so the data's `effects` maps each of the 73 effect ids to the `talent_*` varbit its text
   describes; the recordings confirm 18 of them (237/01098, 01158). A node's value adds to its
-  effect's varbit (`talent_prayer_pen_all` 25 -> 50 -> 75). Each node costs one point. The node
+  effect's varbit (`talent_prayer_pen_all` 25 -> 50 -> 75; an NPC whose own content keeps its prayer asks for the share with `combat:npc-prayer-penetration`,
+  mostly through `plugins/combat/PrayerPenetration.js`: that share of every prayed hit lands, and the
+  accuracy roll is untouched). The combat masteries' 60% answers the same event. Each node costs one point. The node
   values are the numbers the texts show, and the Wiki's agree with every one.
 - **The screen**, as recorded (237/01098, 01102, 01149): View Demonic Pacts (656:32) closes the main
   modal, runs `league_border_pulse_stop` (3186) on the mastery highlight, mounts `talent_tree` (647)
@@ -2090,7 +2132,9 @@ animation and dart projectile follow those recordings.
 - **Fang of the hound** (`items/FangOfTheHound.plugin.js`, `specials/FangOfTheHound.SpecialAttack.js`):
   each landed hit has a 5% chance to cast Flames of Cerberus, a fire hit of base max 10 that needs
   no accuracy roll, raised by magic strength and the target's fire weakness, and a fire spell to the
-  element pacts. Ferocity (50%) is an instant hit, one a tick, that always casts it when it lands.
+  element pacts: the hitpoints-for-damage pact counts it as a cast (`league-pacts:weapon-cast`; ours, the
+  Wiki says only that it "benefits from pacts"), and the burn pact's bounces show the Flames where they
+  hit. Ferocity (50%) is an instant hit, one a tick, that always casts it when it lands.
 - **Nature's recurve** (`items/NaturesRecurve.plugin.js`, RangedData `NATURES_RECURVE`): fires
   arrows up to dragon; half its landed hits restore Hitpoints and Prayer by 10% of the damage,
   rounded up, never above 99 Hitpoints, and not from a pact echo.
@@ -2773,7 +2817,9 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
     is no use of it).
   - Crafting runes: a combination rune (Mist, Dust, Mud, Smoke, Steam, Lava), and 200 / 2500 essence
     whatever the rune. That is the new `rc-essence` kind, counting `runecrafting:success`'s `rolls` (a
-    combination craft its `runeAmount`, the essence it bound).
+    combination craft its `bound`, the essence that became runes). `exceptRunes` names runes the task does not
+    take: Demonic Pacts' 2500 says "Aether runes do not work". Its "Craft 100 Aether runes" is a `produce`, and its
+    combination rune can be an aether or a sunfire rune (Wiki).
   - The churn's butter: `produce`.
   - A piece of Crystal armour: CrystalSinging's new `crystal-singing:sung` { itemId, amount }. It is not
     `skills:produced`, which production relics would double.
@@ -3339,9 +3385,9 @@ passives left out above (clue-step progress), the boosted sources their own plug
 about, and Shattered Relics' rules (see its section). Each is its own item on the progress tracker.
 Of the relics, the ones this cache cannot carry are their own item (Not in this cache, above).
 
-The records have no POH league hall to stand in: its trophy case, pedestals and scroll need the
-house's league hall, which this server doesn't build yet, so the scroll's options answer only where
-the loc exists.
+The POH League hall's trophy case opens the same trophies screen as the Leagues Tutor
+(`league_trophies` 447). Pedestals hold a displayed trophy, which still counts as held so Take
+cannot duplicate it. The accomplishment scroll's options answer in that room.
 
 The cache's "League Skill Cape Shop" (652) is not a shop: its only script (3201) creates 22 tiny
 cape items and prints "Loading: <cape>" for each, a model preloader. Nothing sells through it, and
@@ -3476,7 +3522,22 @@ reported by the Colosseum and the Gauntlet.
 Some content makes an item without a skill's make-X loop and says so with `items:made` { player, itemId,
 amount }. It is not `skills:produced`, which production relics add to. Its makers: `SunfireWine.RalosRise.js`,
 `Saturate.ImbuedHeart.js`, `MagicFang.plugin.js`, `CelestialRing.ShootingStars.js` (the signet),
-`DragonShields.Smithing.js` and the divine rune pouch in `Items.TombsOfAmascut.js`.
+`DragonShields.Smithing.js`, the divine rune pouch in `Items.TombsOfAmascut.js`, Animal Wrangler's cooked catch
+(`AnimalWrangler.LeagueRelics.js`), the juniper charcoal emptied from a furnace (`Charcoal.Farming.js`), dynamite and its pot
+(`Dynamite.Firemaking.js`), and the bars and cooked fish of Infernal Gathering's pickaxe and harpoon
+(`InfernalGathering.LeagueRelics.js`, with Endless Harvest's extras). The tools' burnt logs are sent as
+`league:log-burnt` { player, itemId, amount, tasks: true }, as Woodsman's are, for the Burn tasks. The 5 November 2020
+update (Update:Revenant_Cave_Tweaks_and_Leagues_II_Fixes) made the cook, smelt and burn tasks track progress when the
+Trailblazer harpoon, axe or pickaxe effect triggers, and the 2020 relic page says the same; Reloaded carries it over (ours).
+The same update names "any of the standard Infernal tools", so the infernal axe, pickaxe and harpoon tell the tasks too, though
+they destroy what they process: the log burnt (`league:log-burnt`), the bar the ore would have made (`smithing:bar-for-ore`) and the
+cooked fish (`cooking:cooked`), each `items:made` of one. Raging Echoes' Lumberjack (burnt logs) and Power Miner (smelted bars)
+tell them as the Echo harpoon does (rsprox 227/910440 and 227/910486), and the Echo axe's burnt maple log moves the Burn task
+in rsprox 234/3275 (tick 5802); no recording shows the Echo pickaxe on a Smelt task (ours). The infernal axe's
+`league:log-burnt` carries `source: "infernal"`, which Hot On The Trail skips: the Wiki gives scroll boxes to logs burned when
+Firemaking and by Slash & Burn (ours for the axe). The only listener of `items:made` is the task counter, and the only other
+listener of `league:log-burnt` is that fragment. In Trailblazer
+(2020) tin ore becomes the bronze bar (the relic page), which no later league's page says (`tinBronzeLeagues`).
 
 - "Create 100 Jugs of Blessed Sunfire Wine" (leagues 5 and 6) counts each jug of sunfire wine as it is made, and
   not its blessing: the varbit `league_task_create_jugs_of_blessed_sunfire_wine` goes up on the tick of each jug
@@ -3488,4 +3549,4 @@ amount }. It is not `skills:produced`, which production relics add to. Its maker
 - "Catch a wild kebbit", "Catch a Pyre fox" and the sunlight and moonlight antelope tasks count the catch
   (`hunt`), not the raw meat, which no event names.
 - No trigger can fire yet for these, since nothing on the server makes the item: the Catherby and Ghorrock
-  teleport tablets, dynamite, juniper charcoal and the silklined herb sack.
+  teleport tablets and the silklined herb sack.

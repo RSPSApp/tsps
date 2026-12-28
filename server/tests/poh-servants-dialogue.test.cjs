@@ -86,10 +86,10 @@ function inHouse(t, servant, extra = []) {
   const house = Object.assign(Object.create(Instance.PlayerHouseInstance.prototype), {
     owner: f.p, save, isDestroyed: () => false, enter() {}, leave() {}, getPlayers: () => [f.p], getEntryLocation: () => location,
   });
-  const npc = { id: servant.id, getPrivateArea: () => house, getLocation: () => location, getMovementQueue: () => ({ reset() {} }),
-    moveTo() {}, setFollowing() {}, forceChat() {} };
+  const npc = { id: servant.id, getId() { return this.transformed ?? this.id; }, getPrivateArea: () => house, getLocation: () => location, getMovementQueue: () => ({ reset() {} }),
+    moveTo() {}, setFollowing() {}, forceChat() {}, setNpcTransformationId(id) { this.transformed = id === -1 ? undefined : id; } };
   t.mock.method(f.p, "getPrivateArea", () => house);
-  t.mock.method(PM, "spawnNpc", () => npc);
+  t.mock.method(PM, "spawnNpc", (spec) => { npc.id = spec.id; npc.transformed = undefined; return npc; });
   t.mock.method(PM, "removeNpc", () => {});
   Servants.enterServantHouse(f.p, house);
   return { ...f, save, house, npc };
@@ -129,10 +129,11 @@ test("hiring: the Butler's level refusal, the second-bedroom message box, the no
     "I regret that I cannot agree to begin my duties until I have been paid."]);
   f.p.getInventory().add(new core.Item(I.COINS, 6000));
   f.clear(); talkTo(f.p, npc, N.BUTLER + 1); f.next(); f.clear(); f.choose(3);
-  assert.deepEqual(lines(f), ["You're hired!", "Thank you, sir. I can start work immediately."]);
-  assert.equal(f.p.getInventory().getAmount(I.COINS), 6000, "paid once the line is continued");
-  f.next();
-  assert.equal(f.p.getInventory().getAmount(I.COINS), 1000);
+  assert.deepEqual(lines(f), ["You're hired!"]);
+  assert.equal(f.p.getInventory().getAmount(I.COINS), 6000, "not paid until You're hired! is continued");
+  f.clear(); f.next();
+  assert.deepEqual(lines(f), ["Thank you, sir. I can start work immediately."]);
+  assert.equal(f.p.getInventory().getAmount(I.COINS), 1000, "paid as the hired line appears (rsprox 305 tick 111)");
   assert.equal(f.varbits.get(TYPE), 6);
   assert.equal(f.varbits.get(PAY), 16, "a new servant has 16 points of work");
 });
@@ -346,4 +347,189 @@ test("a dinner waiting on the table takes no second dinner order: one charge, on
   assert.equal(f.p.getInventory().getAmount(I.SHRIMPS), 1);
   orderDinner();
   assert.equal(f.varbits.get(PAY), 12, "once eaten, dinner can be asked for again");
+});
+
+/** The Demon butler is back from fetching 5 planks for a player with one free slot, and holds the other 4. */
+function holdingPlanks(t) {
+  const f = inHouse(t, { id: N.DEMON_BUTLER, pay: 16 });
+  const inventory = f.p.getInventory();
+  f.p.getBank(0).add(new core.Item(I.PLANK, 5), false);
+  inventory.setItem(0, new core.Item(I.OAK_LOGS, 1));
+  inventory.setItem(1, new core.Item(I.LOGS + 1, 4));
+  inventory.setItem(2, new core.Item(I.COINS, 5000));
+  for (let slot = 3; slot < 27; slot++) inventory.setItem(slot, new core.Item(I.BRONZE_DAGGER, 1));
+  assert.equal(Servants.startServantTask(f.p, { kind: "fetch", itemId: I.PLANK, amount: 5 }), true);
+  returnNow(t, f);
+  assert.equal(f.save.servant.cargo.amount, 4);
+  assert.equal(f.varbits.get(PAY), 14);
+  return f;
+}
+const waiting = (count) => `<col=000080>Master, I have returned with what thou asked me to <col=000080>retrieve. As I see thy inventory is full, I shall wait with <col=000080>these ${count} items until thou art ready.`;
+const RETURNED = "<col=000080>Master, I have returned with what you asked me to <col=000080>retrieve.";
+
+test("a servant still holding goods answers an item used on it as it answers Talk-to: no order is taken until they are handed over", (t) => {
+  const f = holdingPlanks(t);
+  const inventory = f.p.getInventory();
+  for (const [slot, what] of [[0, "logs, for the sawmill"], [1, "a note"], [3, "an item for the bank"]]) {
+    f.clear(); useOn(f, slot);
+    assert.deepEqual(lines(f), [waiting(4)], what);
+    assert.deepEqual(f.messages, ["You don't have enough inventory space."], what);
+    f.next();
+    assert.deepEqual(f.log.at(-1).options, ["Take them back to the bank", "Thanks"], what);
+  }
+  for (let slot = 3; slot < 8; slot++) inventory.setItem(slot, new core.Item(-1, 0));
+  f.clear(); useOn(f, 0);
+  assert.deepEqual(lines(f), [RETURNED]);
+  assert.equal(inventory.getAmount(I.PLANK), 5, "with room, the goods are handed over");
+  assert.equal(inventory.getAmount(I.OAK_LOGS), 1, "and the item used stays");
+  assert.equal(f.varbits.get(PAY), 14, "no order was charged");
+  f.clear(); useOn(f, 0);
+  assert.deepEqual(lines(f), ["<col=000080>Dost thou wish me to take those logs to the sawmill and <col=000080>bring back the planks, Master?"]);
+  f.next(); f.choose(1); f.enter(1); f.next(); f.choose(1); f.next();
+  returnNow(t, f);
+  assert.equal(inventory.getAmount(I.OAK_PLANK), 1, "then takes the next order");
+});
+
+test("an order confirmed in a menu left open while the servant was away hands over the held goods instead of going unanswered", (t) => {
+  const f = holdingPlanks(t);
+  f.clear();
+  assert.equal(Servants.startServantTask(f.p, { kind: "sawmill", itemId: I.OAK_LOGS, amount: 1 }), false);
+  assert.deepEqual(lines(f), [waiting(4)]);
+  assert.equal(f.p.getInventory().getAmount(I.OAK_LOGS), 1);
+  assert.equal(f.p.getInventory().getAmount(I.COINS), 5000);
+});
+
+test("goods the bank has no room for are offered to it again before a new order, which is refused aloud while it is full", (t) => {
+  const f = holdingPlanks(t);
+  const bank = f.p.getBank(0);
+  const full = [t.mock.method(core.Bank.prototype, "getFreeSlots", () => 0), t.mock.method(bank, "getItems", () => [])];
+  f.clear(); talkTo(f.p, f.npc, N.DEMON_BUTLER); f.next(); f.choose(1); f.next();
+  returnNow(t, f);
+  assert.deepEqual(f.save.servant.cargo, { itemId: I.PLANK, amount: 4, bank: true, meta: null });
+  f.clear();
+  assert.equal(Servants.startServantTask(f.p, { kind: "sawmill", itemId: I.OAK_LOGS, amount: 1 }), false);
+  assert.deepEqual(lines(f), ["<col=000080>I fear there is no free space in your bank for that."]);
+  for (const mock of full) mock.mock.restore();
+  assert.equal(Servants.startServantTask(f.p, { kind: "sawmill", itemId: I.OAK_LOGS, amount: 1 }), true);
+  assert.equal(bank.getAmount(I.PLANK), 4);
+});
+
+test("hiring the Demon butler pays when the hired line appears and that line ends the conversation", (t) => {
+  const f = actor(t, { rooms: [[[...BEDROOMS()]]] });
+  const npc = { getPrivateArea: () => null, getLocation: () => f.p.getLocation() };
+  f.p.getInventory().add(new core.Item(I.COINS, 10000));
+  talkTo(f.p, npc, N.DEMON_BUTLER + 1); f.next(); f.clear(); f.choose(3);
+  assert.deepEqual(lines(f), ["You're hired!"]);
+  f.clear(); f.next();
+  assert.deepEqual(lines(f), ["<col=000080>I shall devote my every art to thy service, my Master."]);
+  assert.equal(f.p.getInventory().getAmount(I.COINS), 0);
+  assert.equal(f.save?.servant?.id ?? f.p.getAttribute("construction:house").servant.id, N.DEMON_BUTLER);
+});
+
+test("reading the Demonic pacts scroll unlocks Outfits, and the Demon butler can wear the Leagues VI form", (t) => {
+  const f = inHouse(t, { id: N.DEMON_BUTLER, pay: 16 });
+  f.p.getInventory().setItem(0, new core.Item(Ids.obj("league_6_butler_scroll"), 1));
+  Servants.readScroll({ player: f.p, itemId: Ids.obj("league_6_butler_scroll"), slot: 0 });
+  assert.deepEqual(lines(f), [
+    "Reading this scroll will allow you to change the appearance of your Demon Butler inside your Player Owned House to that of the Butler's Bell Demonic Servant from Leagues VI - Demonic Pacts.",
+    "Once read, the scroll will be consumed.",
+  ]);
+  f.next();
+  assert.deepEqual(f.log.at(-1).options, ["Read and consume the scroll.", "Close the scroll."]);
+  f.clear(); f.choose(1);
+  assert.equal(f.p.getInventory().getAmount(Ids.obj("league_6_butler_scroll")), 0);
+  assert.equal(f.p.getAttribute("construction:demon-butler-outfits"), true);
+  assert.deepEqual(lines(f), ["You may change the Demon Butlers appearance by talking to them inside your Player Owned House."]);
+  f.clear(); talkTo(f.p, f.npc, N.DEMON_BUTLER); f.next();
+  assert.deepEqual(f.log.at(-1).options, ["Serve...", "Go to the bank...", "Go to the sawmill...", "More options..."]);
+  f.clear(); f.choose(4);
+  assert.deepEqual(f.log.at(-1).options, ["Greet guests", "You're fired", "Outfits", "Previous options..."]);
+  f.clear(); f.choose(3);
+  assert.equal(lines(f)[0], "So, Alathazdrar, I've been thinking about your wardrobe.");
+  f.next();
+  assert.ok(lines(f).includes("<col=000080>My... wardrobe, sir?"));
+  f.clear(); f.choose(2);
+  assert.equal(lines(f).at(-1), "<col=000080>Of course not sir. Whatever you require.");
+  f.next();
+  assert.equal(f.save.servant.outfit, 1);
+  assert.equal(f.npc.id, N.DEMON_BUTLER, "the spawned servant stays the base Demon butler");
+  assert.equal(f.npc.getId(), Ids.npc("poh_servant_demon_leagues_6"));
+  assert.equal(f.varbits.get(Ids.varbit("league_6_butler_unlocked")), 1);
+  assert.equal(f.varbits.get(Ids.varbit("poh_demon_butler_cosmetics")), 1);
+  Servants.leaveServantHouse(f.p, f.house);
+  Servants.enterServantHouse(f.p, f.house);
+  assert.equal(f.npc.id, N.DEMON_BUTLER);
+  assert.equal(f.npc.getId(), Ids.npc("poh_servant_demon_leagues_6"), "re-entry wears the saved outfit as a transformation");
+  f.clear(); talkTo(f.p, f.npc, f.npc.getId()); f.next(); f.choose(4); f.clear(); f.choose(3); f.next(); f.choose(1); f.next();
+  assert.equal(f.save.servant.outfit, 0);
+  assert.equal(f.npc.getId(), N.DEMON_BUTLER, "Default appearance clears the transformation back to 229");
+  assert.equal(f.varbits.get(Ids.varbit("poh_demon_butler_cosmetics")), 0);
+});
+
+test("one continue of the last outfit line changes the Demon butler and closes the dialogue", (t) => {
+  const save = { rooms: [[[...BEDROOMS()]]], servant: { id: N.DEMON_BUTLER, pay: 16, outfit: 1 } };
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setIndex(next++);
+  p.setUsername("outfitclose" + p.getIndex());
+  p.setRegistered(true);
+  p.setAttribute("bot-skip-persistence", true);
+  t.after(() => p.setRegistered(false));
+  p.setLocation(new core.Location(2662, 3333, 0));
+  p.setAttribute("construction:house", save);
+  p.setAttribute("construction:demon-butler-outfits", true);
+  const location = p.getLocation();
+  const house = Object.assign(Object.create(Instance.PlayerHouseInstance.prototype), {
+    owner: p, save, isDestroyed: () => false, enter() {}, leave() {}, getPlayers: () => [p], getEntryLocation: () => location,
+  });
+  const npc = { id: N.DEMON_BUTLER, transformed: Ids.npc("poh_servant_demon_leagues_6"),
+    getId() { return this.transformed ?? this.id; }, getPrivateArea: () => house, getLocation: () => location,
+    getMovementQueue: () => ({ reset() {} }), moveTo() {}, setFollowing() {}, forceChat() {},
+    setNpcTransformationId(id) { this.transformed = id === -1 ? undefined : id; } };
+  t.mock.method(p, "getPrivateArea", () => house);
+  t.mock.method(PM, "spawnNpc", () => npc);
+  t.mock.method(PM, "removeNpc", () => {});
+  let choices = null;
+  t.mock.method(Core.api, "sendMultiChatboxPrompt", (player, title, ...pairs) => {
+    choices = pairs.filter(x => typeof x === "function");
+    return true;
+  });
+  Servants.enterServantHouse(p, house);
+  const cont = () => { choices = null; p.getDialogueManager().advance(); };
+  const choose = (n) => { const list = choices; choices = null; assert.ok(list, "a menu is open"); list[n - 1](p, n - 1, ""); };
+  const openOutfits = () => {
+    talkTo(p, npc, npc.getId());
+    cont();
+    choose(4);
+    choose(3);
+    cont();
+    cont();
+  };
+  openOutfits();
+  choose(1);
+  cont();
+  assert.equal(p.getDialogueManager().getCurrent()?.getText?.(), "<col=000080>You wish is my command sir.");
+  cont();
+  assert.equal(save.servant.outfit, 0);
+  assert.equal(npc.getId(), N.DEMON_BUTLER);
+  assert.equal(p.getDialogueManager().isActive(), false, "one continue of the classic-look line closes the dialogue");
+  assert.equal(p.getPacketSender().getChatboxGroupId(), -1);
+  openOutfits();
+  choose(2);
+  for (let i = 0; i < 7; i++) cont();
+  assert.equal(p.getDialogueManager().getCurrent()?.getText?.(), "<col=000080>Of course not sir. Whatever you require.");
+  cont();
+  assert.equal(save.servant.outfit, 1);
+  assert.equal(npc.getId(), Ids.npc("poh_servant_demon_leagues_6"));
+  assert.equal(p.getDialogueManager().isActive(), false, "one continue of the Leagues line closes the dialogue");
+  assert.equal(p.getPacketSender().getChatboxGroupId(), -1);
+});
+
+test("a male pronoun choice says sir even when the body type is female", (t) => {
+  const f = inHouse(t, { id: N.DEMON_BUTLER, pay: 16 });
+  f.p.getAppearance().look[0] = 1;
+  f.p.getAppearance().setPronouns(0);
+  f.p.setAttribute("construction:demon-butler-outfits", true);
+  talkTo(f.p, f.npc, N.DEMON_BUTLER); f.next(); f.choose(4); f.choose(3); f.next();
+  assert.ok(lines(f).includes("<col=000080>My... wardrobe, sir?"));
 });

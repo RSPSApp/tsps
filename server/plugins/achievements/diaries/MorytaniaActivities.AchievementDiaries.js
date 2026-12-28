@@ -34,8 +34,8 @@ const MORYTANIA = [
   { minX: 3780, maxX: 3840, minY: 2820, maxY: 2910, z: 0 },
   { minX: 2100, maxX: 2250, minY: 5050, maxY: 5150, z: 0 },
 ];
-/** Burgh de Rott's shore and both harpoon spots (npc-spawns.json 4476/4477). */
-const BURGH_DE_ROTT = { minX: 3460, maxX: 3550, minY: 3150, maxY: 3225, z: 0 };
+/** Burgh de Rott's shores, with every tile its spots move between (fishing-spot-sites.json, 4476/4477). */
+const BURGH_DE_ROTT = { minX: 3460, maxX: 3575, minY: 3150, maxY: 3225, z: 0 };
 const GUTHIX_BALANCE = new Set([7660, 7662, 7664, 7666]); // finished 4/3/2/1-dose
 
 let api = null;

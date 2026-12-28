@@ -296,3 +296,13 @@ test('Melzar the Mad sends a private hit and death cue without a generic attack 
   new NPCDeathTask(f.npc, true).execute();
   assert.deepEqual({ afterHit, afterDeath: sounds() }, { afterHit: [hit], afterDeath: [hit, death] });
 });
+
+test('Baby Roc sends one private cue per combat attack and hit (#4745)', (t) => {
+  const f = fighter(t, 762);
+  const cue = id => encodeSound(id, { loops: 1, delay: 0 });
+  const sounds = () => f.frames.filter(frame => frame[0] === cue(421)[0]);
+  NpcCombatSounds.attack(f.npc, f.player);
+  const attack = sounds();
+  CombatFactory.executeHit(new PendingHit(f.player, f.npc, CombatFactory.MELEE_COMBAT, 0));
+  assert.deepEqual([attack, sounds()], [[cue(421)], [cue(421), cue(424)]]);
+});

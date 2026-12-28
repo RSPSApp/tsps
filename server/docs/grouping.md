@@ -191,7 +191,7 @@ With no handler, the player is told "Group storage isn't available on this world
 
 | Event | Direction | Payload |
 | --- | --- | --- |
-| `grouping:changed` | emitted after every change | `{ type, profile, groupId, group, actor, target, players }`: `type` is `created`, `invited`, `joined`, `declined`, `invite-withdrawn`, `promoted`, `kicked`, `left`, `leaving`, `stayed`, `disbanded`, `online` or `offline`; `group` the snapshot after it (before it, for `disbanded`); `actor`/`target` account names; `players` every logged-in player whose view changed |
+| `grouping:changed` | emitted after every change | `{ type, profile, groupId, group, actor, target, targetName, players }`: `type` is `created`, `invited`, `joined`, `declined`, `invite-withdrawn`, `promoted`, `kicked`, `left`, `leaving`, `stayed`, `disbanded`, `online` or `offline`; `group` the snapshot after it (before it, for `disbanded`); `actor`/`target` account names; `targetName` the name the group shows for the target, also once they are out of it; `players` every logged-in player whose view changed |
 | `grouping:get` | request | `{ player }` → `group` (snapshot or null), `role`, `member` (their own entry, or null), `account` (their key, or null) |
 | `grouping:same-group` | request | `{ player, other }` (other: a player or a login name) → `same`, `ironman`; a leaving member still counts |
 | `grouping:can-end` | emitted before a group ends | `{ groupId, group, player, allowed, reason }`: `allowed: false` keeps it, and `reason` is said |

@@ -38,9 +38,13 @@ function mushroomCast() {
   return cast;
 }
 
-/** Its destination remembered for Last-destination, as go remembers its own. */
+/**
+ * A ring's destination remembered for Last-destination, as go remembers its own: `exact`, so it lands
+ * on the ring's centre as the ring did, not on the nearest tile the movement queue counts open (the
+ * ring's centre is solid to it, and the first open tile found is the south-west one).
+ */
 function remember(player, label, location, wildernessLevel) {
-  player.setAttribute(Teleports.lastAttribute(KEY), { label, x: location.getX(), y: location.getY(), z: location.getZ(), wildernessLevel });
+  player.setAttribute(Teleports.lastAttribute(KEY), { label, x: location.getX(), y: location.getY(), z: location.getZ(), wildernessLevel, exact: true });
 }
 
 /** The fairy ring dials, as a ring opens them, under the relic's rules. */

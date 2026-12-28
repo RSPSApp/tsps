@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
 const path = require('node:path');
+const freeToAct = require('./free-to-act.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -65,7 +66,7 @@ function harness(name) {
     sendMultiChatboxPrompt(p, title, ...pairs) { p.prompt = { title, options: pairs.filter((_, i) => i % 2 === 0), pairs }; return true; },
     spawnNpc(definition) {
       let location = new core.Location(definition.x, definition.y, definition.z), area = null;
-      const npc = { ...definition, animations: [], graphics: [], getId: () => definition.id, getIndex: () => npc.index,
+      const npc = { ...definition, animations: [], graphics: [], getId: () => definition.id, getIndex: () => npc.index, getSize: () => 1,
         index: nextIndex++, setForceMovement: movement => { npc.forceMovement = movement; }, getLocation: () => location, moveTo: to => { location = to; },
         getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; },
         getCurrentDefinition: () => core.NpcDefinition.forId(definition.id), isVisible: () => true,
@@ -95,7 +96,7 @@ function harness(name) {
     variant(p, npcId) { return (hooks.onNpcDialogueVariant ?? []).map(fn => fn({ player: p, npcId })).find(Boolean); },
     talk(p, npcId, npc = null) { p.prompt = null; const choice = h.variant(p, npcId); assert.ok(choice, `no variant for ${npcId}`); runtime.startTranscript(api, p, npcId, typeof choice === 'string' ? h.quest.name : choice.page, typeof choice === 'string' ? choice : choice.variant, undefined, npc); },
     line(p, npcId, text, step = undefined) { const event = { player: p, npcId, text, step }; h.emit('npc-dialogue:line', event); return event; },
-    action(p, npcId, stepId) { const event = { player: p, npcId, stepId }; h.emit('npc-dialogue:action', event); return event; },
+    action(p, npcId, stepId) { const event = { player: p, startedOn: p.getLocation(), npcId, stepId }; h.emit('npc-dialogue:action', event); return event; },
     object(p, objectId, location, clickType = 1, actions = ['Pass-through']) {
       const event = { player: p, objectId, location: new core.Location(location.x, location.y, location.z), clickType, definition: { getInteractions: () => actions } };
       for (const fn of hooks.onObjectInteraction ?? []) fn(event);
@@ -179,7 +180,7 @@ function player() {
     getCombat: () => ({ reset: noop, getHitQueue: () => ({ addPendingDamage: damage => { p.damage = damage; } }) }),
     getUsername: () => 'Parity', getDisplayName: () => 'Parity', getAppearance: () => ({ isMale: () => true }), setPositionToFace: noop, forceChat: noop,
     performAnimation: a => p.animations.push(a.getId()), performGraphic: noop, sendMessage: text => p.messages.push(text),
-  }; p.manager = new DialogueManager(p); return p;
+  }; p.manager = new DialogueManager(p); return freeToAct(p);
 }
 
 test('Temple of the Eye accepts, declines and recovers; real stage scale and amulet hand-over', () => {

@@ -5,6 +5,7 @@
  *   Alchemists, Graveyard and Telekinetic Teleports are their rooms' units);
  * - every room's Exit Teleport brings the player back to the hall.
  */
+const Entering = require("../../combat/EnteringInCombat");
 const Common = require("./Common.MageTrainingArena");
 
 /** Main hall doorway: loc animation3024 and the two tiles either side (rsprox1757). */
@@ -32,6 +33,7 @@ function magicLevel(player) {
 /** The Enchanters Teleport: Magic 7 (boostable, Wiki), and no clue scrolls or caskets. */
 function enterEnchanting({ player, objectId }) {
   if (objectId !== Common.ids.locs.enchantPortal) return false;
+  if (Entering.refused(player)) return true;
   const { level, arrive } = Common.data.enchanting;
   if (magicLevel(player) < level) {
     player.sendMessage(Common.message("level", { level, room: "Enchanting Chamber" }));

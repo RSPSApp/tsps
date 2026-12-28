@@ -104,13 +104,6 @@ function watch(viewer, raid, subject) {
   placeIn(viewer, raid, raid.room);
 }
 
-function stopWatching(player, raid) {
-  raid.spectators.delete(player);
-  player.getMovementQueue().setBlockMovement(false);
-  player.setUntargetable(false);
-  raid.closeHud(player);
-}
-
 /** The party reached another room: the spectators follow it. */
 function roomBuilt({ raid, room }) {
   for (const viewer of raid.spectators) placeIn(viewer, raid, room);
@@ -118,7 +111,7 @@ function roomBuilt({ raid, room }) {
 
 /** A spectator leaves the Theatre for the entrance outside. */
 function leave(viewer, raid) {
-  stopWatching(viewer, raid);
+  raid.stopWatching(viewer);
   if (viewer.getArea?.() === raid.area) raid.area.leave(viewer, false);
   viewer.moveTo(Shared.loc(Shared.OUTSIDE));
 }
@@ -200,4 +193,4 @@ module.exports = function registerTheatreSpectate(api) {
   api.onInterfaceActionButton(api.core.CacheDefinitions.getComponentId(SPECTATOR_EXIT_COMPONENT), exitSpectating);
 };
 
-Object.assign(module.exports, { mayWatch, watch, stopWatching, observe, recentRaid, raidOfName, roomBuilt, raidOver, exitSpectating, carriesAnything });
+Object.assign(module.exports, { mayWatch, watch, observe, recentRaid, raidOfName, roomBuilt, raidOver, exitSpectating, carriesAnything });

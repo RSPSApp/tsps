@@ -207,7 +207,7 @@ function createFight(api, ctx, cellarOf) {
     stagehand.speak(player, state, N.SIGMUND, [
       S.pick(DEFEATING, "Curse you"),
       S.run(() => {
-        stagehand.song(player, SONG_AFTER);
+        Scenes.song(player, SONG_AFTER);
         stagehand.at(player, state, 1, () => vanish(player, state));
       }),
       S.pick(DEFEATING, "What happened?"), S.pick(DEFEATING, "He must have had a ring of life!"),

@@ -8,11 +8,13 @@
  *   eats it a tick after its box (human_eat) and speaks 5 ticks after it; the marinated bones: he eats them
  *   with jingle 188 as the box is continued, retches (human_wretch) 2 ticks later and speaks after 9.
  * - The vessel for Tiadeche: "Tinsay studies it..." as its box is continued, then 4 ticks later the
- *   manual's box, with the manual and tbwt_tiadeche 4 -> 5.
+ *   manual's box, with the manual and tbwt_tiadeche 4 -> 5. He takes none from a player who has a
+ *   manual, nor once Tiadeche has his (ours).
  */
 module.exports = function attachTinsay(api, t) {
   const { STAGE, NPC, ITEM, KEY, TINSAY, TIADECHE } = t;
   const { Skill } = api.core;
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const IDS = new Set(NPC.TINSAY);
 
   const PAUSE_MESSAGE = "y3Vbh-";
@@ -41,6 +43,7 @@ module.exports = function attachTinsay(api, t) {
   const EMPTY_VESSEL = "yCJLDq";
   const LOADED_VESSEL = "4QFTNU";
   const VESSEL_BOXES = new Map([["e9Ifrf", ITEM.VESSEL], ["bOGzJV", ITEM.LOADED_VESSEL]]);
+  const STUDY_MESSAGE = "Csy5Gi";
   const MANUAL_BOX = "eoqtfS";
   const MANUAL = "421qSm";
   // His reward box teaches Karambwan cooking (rev 243, local 923128 tick 3087, also 923991).
@@ -58,11 +61,17 @@ module.exports = function attachTinsay(api, t) {
     ["ikziTk", [ITEM.BURNT_JOGRE_BONES, false]], ["OMlNu0", [ITEM.BURNT_RAW_PASTY_BONES, true]],
     ["coR50A", [ITEM.BURNT_COOKED_PASTY_BONES, true]], ["R2IY0e", [ITEM.MARINATED_UNBURNT_BONES, true]],
   ]);
+  const HAND_IT_HERE = "Well, hand it here then.";
+  /** His first two requests' items, by his progress; the Wiki already leaves the line out for the third. */
+  const ASKED_FOR = new Map([[TINSAY.BANANA, ITEM.SLICED_BANANA_RUM], [TINSAY.SANDWICH, ITEM.SEAWEED_SANDWICH]]);
   const DRINK_RUM = 1194; // human_drink_rum
   const EAT = 829; // human_eat
   const RETCH = 1196; // human_wretch
   const BONES_JINGLE = 188;
-  const MANUAL_DELAY = 4;
+  const STUDY_TICKS = 4;
+  const STUDIES = "Tinsay studies it for a moment then quickly sketches some crafting instructions.";
+  /** Vessels handed over whose manual has not come yet: player -> the exchange. */
+  const manualDue = new WeakMap();
 
   const VARIANT = {
     FIRST: "reaching-tinsay-talking-to-tinsay",
@@ -116,14 +125,22 @@ module.exports = function attachTinsay(api, t) {
     if (!player || !stepId) return;
     if (BONE_BOXES.has(stepId)) {
       const [itemId, taken] = BONE_BOXES.get(stepId);
+      if (!t.handsIn(event, itemId)) return;
       if (taken) t.take(player, itemId);
       event.box = { items: [itemId] };
       return;
     }
     if (VESSEL_BOXES.has(stepId)) {
       const itemId = VESSEL_BOXES.get(stepId);
+      if (!t.handsIn(event, itemId)) return;
+      if (!wantsVessel(player)) {
+        event.handled = event.end = true;
+        return;
+      }
       t.take(player, itemId);
-      event.box = { items: [itemId] };
+      manualDue.set(player, t.exchange(event, () => giveManual(player, itemId), () => t.give(player, itemId)));
+      event.box = { items: [itemId], pauseTicks: STUDY_TICKS };
+      event.after = () => player.sendMessage(STUDIES);
       return;
     }
     switch (stepId) {
@@ -132,42 +149,41 @@ module.exports = function attachTinsay(api, t) {
         event.handled = true; // sent by the pause after "Right ... what do you need?"
         return;
       case RUM_BOX:
+        if (!t.handsIn(event, ITEM.SLICED_BANANA_RUM)) return;
         t.take(player, ITEM.SLICED_BANANA_RUM);
         t.raise(player, KEY.TINSAY, TINSAY.SANDWICH);
         event.box = { items: [ITEM.SLICED_BANANA_RUM], pauseTicks: 4 };
         event.after = () => t.npcAnimation(npc, DRINK_RUM);
         return;
       case WHOLE_BANANA_BOX:
-        event.box = { items: [ITEM.BANANA_RUM] };
+        if (t.handsIn(event, ITEM.BANANA_RUM)) event.box = { items: [ITEM.BANANA_RUM] };
         return;
       case PONDER:
-        event.wait = (resume) => t.later(player, 4, resume);
+        event.wait = t.hold(event, 4);
         return;
       case DANCE:
         event.handled = true;
         return;
       case SANDWICH_BOX:
+        if (!t.handsIn(event, ITEM.SEAWEED_SANDWICH)) return;
         t.take(player, ITEM.SEAWEED_SANDWICH);
         t.raise(player, KEY.TINSAY, TINSAY.BONES);
         event.box = { items: [ITEM.SEAWEED_SANDWICH] };
         return;
       case STUFFED_MONKEY_BOX:
-        event.box = { items: [ITEM.STUFFED_MONKEY] };
+        if (t.handsIn(event, ITEM.STUFFED_MONKEY)) event.box = { items: [ITEM.STUFFED_MONKEY] };
         return;
       case EATS_SANDWICH:
-        event.wait = (resume) => {
-          t.later(player, 1, () => t.npcAnimation(npc, EAT));
-          t.later(player, 5, resume);
-        };
+        event.wait = t.hold(event, 5, t.inPause(event, 1, () => t.npcAnimation(npc, EAT)));
         return;
       case PERFECT_BONES_BOX:
+        if (!t.handsIn(event, ITEM.MARINATED_BONES)) return;
         t.take(player, ITEM.MARINATED_BONES);
         t.raise(player, KEY.TINSAY, TINSAY.DONE);
-        event.box = { items: [ITEM.MARINATED_BONES], pauseTicks: 9 };
+        event.box = { items: [ITEM.MARINATED_BONES], pauseTicks: 9, onPause: t.inPause(event, 2, () => t.npcAnimation(npc, RETCH)) };
         event.after = () => {
           t.npcAnimation(npc, EAT);
           player.getPacketSender().sendJingle(BONES_JINGLE, 0);
-          t.later(player, 2, () => t.npcAnimation(npc, RETCH));
         };
         return;
       case BURNT_BONES_BACK:
@@ -175,11 +191,12 @@ module.exports = function attachTinsay(api, t) {
         return;
       case MANUAL_BOX:
         // The manual and varp 321 4 -> 5 come as its box shows (local 1001562 tick 7761).
-        event.box = { items: [ITEM.CRAFTING_MANUAL], delayTicks: MANUAL_DELAY };
-        t.giveLater(player, MANUAL_DELAY, () => {
-          t.give(player, ITEM.CRAFTING_MANUAL);
-          if (t.state(player, KEY.TIADECHE) >= TIADECHE.ASKED_MANUAL) t.raise(player, KEY.TIADECHE, TIADECHE.HAS_MANUAL);
-        });
+        if (manualDue.get(player)?.settle()) event.box = { items: [ITEM.CRAFTING_MANUAL] };
+        else event.handled = event.end = true;
+        manualDue.delete(player);
+        return;
+      case STUDY_MESSAGE:
+        event.handled = true; // sent as the vessel's box was continued
         return;
       case MANUAL:
         event.handled = true; // came with the box
@@ -188,14 +205,36 @@ module.exports = function attachTinsay(api, t) {
         // The Wiki runs the two sentences together ("technique.You"); live breaks the line there.
         event.text = TRAINS_TEXT;
         event.box = { items: [ITEM.MARINATED_BONES] };
+        // The XP with the box (ec55f06b t3087).
+        if (progress(player) < TINSAY.CLAIMED) {
+          t.setState(player, KEY.TINSAY, TINSAY.CLAIMED);
+          t.addXp(player, Skill.COOKING, 5000);
+        }
         return;
       case COOKING_XP:
-        if (progress(player) < TINSAY.CLAIMED) {
-          t.addXp(player, Skill.COOKING, 5000);
-          t.setState(player, KEY.TINSAY, TINSAY.CLAIMED);
-        }
-        event.handled = true;
+        event.handled = true; // came with the box
     }
+  }
+
+  /** From Tiadeche's request until the manual is his, and only for a player with no manual, none anywhere and none being written. */
+  function wantsVessel(player) {
+    const tiadeche = t.state(player, KEY.TIADECHE);
+    return tiadeche >= TIADECHE.ASKED_MANUAL && tiadeche < TIADECHE.DONE && t.stage(player) < STAGE.COMPLETE
+      && !manualDue.get(player)?.open() && !ownsAnywhere(api, player, ITEM.CRAFTING_MANUAL);
+  }
+
+  /** For `vessel`, which comes back should the player have got hold of a manual in the meantime. */
+  function giveManual(player, vessel) {
+    t.give(player, ownsAnywhere(api, player, ITEM.CRAFTING_MANUAL) ? vessel : ITEM.CRAFTING_MANUAL);
+    if (t.state(player, KEY.TIADECHE) >= TIADECHE.ASKED_MANUAL) t.raise(player, KEY.TIADECHE, TIADECHE.HAS_MANUAL);
+  }
+
+  /** What he asked for goes straight into its box (fbeb42e0 t7502-7505, 7572-7575); his reply to the rest is the Wiki's. */
+  function line(event) {
+    const { player, npcId, text } = event;
+    if (!IDS.has(npcId) || !t.isPage(event) || text !== HAND_IT_HERE) return;
+    const asked = ASKED_FOR.get(progress(player));
+    if (asked && t.held(player, asked)) event.skip = true;
   }
 
   /** Items used on him: his hand-ins (as the matching "Have you found...?" talk), and the vessel for Tiadeche. */
@@ -207,9 +246,9 @@ module.exports = function attachTinsay(api, t) {
     const value = progress(player);
     const conditionsOnly = (steps) => steps.filter((step) => step?.type === "condition");
     if (itemId === ITEM.VESSEL || itemId === ITEM.LOADED_VESSEL) {
+      if (value >= TINSAY.DONE && !wantsVessel(player)) return;
       t.lastUsedItem.set(player, itemId);
       if (value >= TINSAY.DONE) {
-        if (t.state(player, KEY.TIADECHE) < TIADECHE.ASKED_MANUAL) return;
         t.play(player, npcId, VARIANT.LATER, conditionsOnly, npc);
       } else {
         t.play(player, npcId, VARIANT.FIRST, conditionsOnly, npc);
@@ -232,9 +271,11 @@ module.exports = function attachTinsay(api, t) {
     player.sendMessage("Tinsay pauses and then mutters to himself.");
   });
 
+  api.onNpcInteraction("Tinsay", { "Talk-to": t.talkTo(variant) });
   api.onNpcDialogueVariant(variant);
   api.onNpcDialogueCondition(condition);
-  api.onCustomEvent("npc-dialogue:action", action);
+  t.onTalk("npc-dialogue:line", line);
+  t.onTalk("npc-dialogue:action", action);
   api.onItemOnNpc(useOn);
   return { VARIANT };
 };

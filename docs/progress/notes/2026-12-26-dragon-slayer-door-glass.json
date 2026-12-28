@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Dragon Slayer I",
+  "note": "2026-12-26, branch fix/dragon-slayer-magic-door-glass. The magic door takes the selected silk, lobster pot and unfired bowl and leaves a beer glass in the slot of the poured Wizard's Mind Bomb. Normal world rev 243 https://rsprox.com/recordings/9105ee12712c45c9a9b914fc02b94c1b/?from=2871&to=2890#t2889 shows all four offerings at ticks 2872, 2877, 2883 and 2889. Verified by server/tests/dragon-slayer-offerings.test.cjs. Spare copies, retries and full backpack tested locally. Live clients unverified. All four task statuses unchanged.",
+  "implementedIn": ["server/plugins/quests/quests/DragonSlayer.Quest.js", "server/tests/dragon-slayer-offerings.test.cjs"]
+}

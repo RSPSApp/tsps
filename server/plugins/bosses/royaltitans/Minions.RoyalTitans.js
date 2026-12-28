@@ -30,7 +30,6 @@ const SPLASH_RADIUS = 1;
 const RECENT_CAST_TICKS = 6;
 
 let core = null;
-let attackMagicIndex = 0;
 let voidMageHelms = new Set();
 /** spellId -> CombatSpells name, so a cast resolves to its element and tier by name. */
 const spellNames = new Map();
@@ -195,8 +194,9 @@ function clearsRow(player, kind, spell = selectedSpell(player) ?? recentSpell(pl
   return tier === "surge" || tier === "wave" || tier === "blast";
 }
 
-function magicBonus(player) {
-  return player.getBonusManager().getAttackBonus()[attackMagicIndex] ?? 0;
+/** The magic attack bonus this cast counts: Tumeken's shadow multiplies its own spell only. */
+function magicBonus(player, target, spell) {
+  return core.BonusManager.against(player, target, spell).getAttackBonus()[core.BonusManager.ATTACK_MAGIC] ?? 0;
 }
 
 function wearingVoidMage(player) {
@@ -228,7 +228,7 @@ function elementalAccuracy(roll) {
     roll.forceAccurate = true;
     return;
   }
-  let chance = magicBonus(attacker) + Shared.ELEMENTAL_HIT_BONUS;
+  let chance = magicBonus(attacker, target, spell) + Shared.ELEMENTAL_HIT_BONUS;
   if (wearingVoidMage(attacker)) chance *= VOID_MAGE_SET_MULTIPLIER;
   chance = Math.max(Shared.ELEMENTAL_HIT_MIN, Math.min(100, chance));
   if (Math.random() * 100 >= chance) return;
@@ -242,6 +242,19 @@ function spellElementOf(player) {
   return spellElement(selectedSpell(player) ?? recentSpell(player));
 }
 
+/** No spell takes hitpoints off a row tile, not the one that clears it either: live shows no hitsplat on the tiles it puts out (rsprox 228/02283, 235/03402). */
+function rowTakesNothing(event) {
+  event.immune = true;
+}
+
+/**
+ * A spell at a row tile pays no experience, its own neither: in rsprox 228/02283 Magic doesn't change for the seven that
+ * put out three each (cast at t1345-1566), and does for the same spells at the elementals (t1428, 1503, 1506).
+ */
+function rowPaysNothing(award) {
+  if (award.target?.isNpc?.() && Shared.isRowHitbox(award.target.getId())) award.multiplier = 0;
+}
+
 /** Row tiles clear to strong-enough opposite-element spells; anything else hints and does nothing. */
 function rowClearingHit({ npc, hit }) {
   if (!Shared.isRowHitbox(npc.getId())) return;
@@ -251,15 +264,13 @@ function rowClearingHit({ npc, hit }) {
   const kind = npc.getId() === Shared.FIRE_ROW_ID ? "fire" : "ice";
   // The spell this hit carries, not whatever is selected as it lands.
   const spell = hit.getSpell?.() ?? selectedSpell(attacker) ?? recentSpell(attacker);
-  const opposite = clearsRow(attacker, kind, spell);
-  for (const part of hit.getHits()) part.setDamage(opposite ? 1 : 0);
-  hit.updateTotalDamage();
-  if (!opposite) {
+  if (!clearsRow(attacker, kind, spell)) {
     if (hintedHits.has(hit)) return;
     hintedHits.add(hit);
     attacker.sendMessage(kind === "fire" ? Shared.FIRE_HINT : Shared.ICE_HINT);
     return;
   }
+  hit.withoutHitsplat(); // none on the tiles it puts out, as recorded (rowTakesNothing)
   if (session?.rows.has(npc)) {
     require("./Specials.RoyalTitans").clearRowTile(session, npc, true);
   }
@@ -390,17 +401,19 @@ function explodeTrio(session, minion) {
   require("./Specials.RoyalTitans").areaSounds(Shared.SOUND.minionExplode, at.x, at.y, Shared.EXPLODE_SOUND_RANGE);
   session.players[0]?.getPacketSender().sendGlobalGraphic(
     new core.Graphic(Shared.MINION_EXPLODE_GFX[kind]), new core.Location(at.x, at.y, 0));
-  // The damage lands a tick after the explosion, on whoever is then within a tile of it (3398, 3402: 11
-  // of the 12 explosions followed by a player hitsplat have it 1 tick later).
-  // Plain damage, as before: no recording has Demonic Pacts against an elemental's explosion.
+  // The damage lands a tick after the explosion on whoever was within a tile of it as it went off, however far
+  // they are by then (2283 ticks 1620, 1667 and 1741, 3402 tick 1791; stepping up to it a tick late is safe, 3402
+  // tick 858). Plain damage: no recording has Demonic Pacts against an elemental's explosion.
+  const caught = session.players.filter((player) => {
+    if (!alive(player)) return false;
+    const pos = tileOf(player);
+    return Math.max(Math.abs(pos.x - at.x), Math.abs(pos.y - at.y)) <= 1;
+  });
   later(EXPLODE_LANDS_AFTER, () => {
     if (session.area?.isDestroyed?.()) return;
-    for (const player of session.players) {
-      if (!alive(player)) continue;
-      const pos = tileOf(player);
-      if (Math.max(Math.abs(pos.x - at.x), Math.abs(pos.y - at.y)) > 1) continue;
-      const damage = core.Misc.getRandom(Shared.EXPLODE_MAX);
-      if (damage <= 0) continue;
+    for (const player of caught) {
+      if (!alive(player) || !session.players.includes(player)) continue;
+      const damage = Shared.randomBetween(Shared.EXPLODE_MIN, Shared.EXPLODE_MAX);
       Shared.hitPlayer(null, player, damage);
       CombatAchievements.avoidableDamage(player, damage, "explode");
     }
@@ -442,12 +455,13 @@ function tickSession(session) {
 function attach(api) {
   core = api.core;
   const { ItemIdentifiers, CombatSpells } = core;
-  attackMagicIndex = api.getBonusManager().ATTACK_MAGIC;
   voidMageHelms = new Set([ItemIdentifiers.VOID_MAGE_HELM, ItemIdentifiers.VOID_MAGE_HELM_OR_]);
   for (const [name, spell] of Object.entries(CombatSpells)) {
     if (typeof spell?.spellId === "function") spellNames.set(spell.spellId(), name);
   }
   api.onCombatHitRoll(elementalAccuracy);
+  api.onNpcImmune([Shared.FIRE_ROW_ID, Shared.ICE_ROW_ID], rowTakesNothing);
+  api.onCustomEvent("combat:experience", rowPaysNothing);
   api.onNpcHitModify(rowClearingHit);
   api.onNpcDeath(minionDied);
   api.onCombatHitResolved(hitResolved);

@@ -12,7 +12,8 @@
  *   armour or materials; Leon d'Cour: only what is worn): the statue refuses anything else with
  *   Larxus's transcript line, and equipping armour or a weapon in the fight is refused (Wiki,
  *   Lesser Demon Champion).
- * Rules apply in the arena of a basement with that champion's challenge on.
+ * Rules apply in the arena of a basement with that champion's challenge on. No thrall rises anywhere in the
+ * basement, whichever champion is waiting (Wiki, Champions' Challenge).
  */
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
 const Common = require("./Common.ChampionsChallenge");
@@ -29,6 +30,8 @@ const CARRY_REFUSALS = Object.freeze({
 
 const WEAPON_MESSAGE = "You're not supposed to be using any weapons!";
 const ARMOUR_MESSAGE = "You're not supposed to be using any armour!";
+/** Live's line where no thrall can rise (rsprox 232/3153 t3846, elsewhere). */
+const THRALL_MESSAGE = "You can't resurrect a thrall here.";
 
 /**
  * The Lesser Demon refuses the materials used to make equipment as well as the equipment
@@ -145,10 +148,16 @@ function equipRule(event) {
   event.player.sendMessage(weapon ? WEAPON_MESSAGE : ARMOUR_MESSAGE);
 }
 
+/** `magic:can-resurrect-thrall`: asked before the cast, so a refusal costs nothing. */
+function noThralls(request) {
+  if (require("./Gallery.ChampionsChallenge").sessionOf(request.player)) request.refusal = THRALL_MESSAGE;
+}
+
 function attachRules(api) {
   api.onPrayerDisabled(noPrayer);
   api.onSpecialAttackDisabled(noSpecialAttack);
   api.onCanEquip(equipRule);
+  api.onCustomEvent("magic:can-resurrect-thrall", noThralls);
   // What the statue checked is what the fight is fought with.
   shutRemoteSupplies(api, (player) => fightOf(player) !== null);
 }

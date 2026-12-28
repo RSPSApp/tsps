@@ -12,6 +12,7 @@
  * his void flares 2, Duke Sucellus 0.7 when he wakes), as demonbane spells are.
  */
 const { asPlayer, weaponName, targetNpc, targetHasAttribute, addPercent } = require("./GearChecks.EquipmentEffects");
+const { attackWeaponName } = require("./AttackWeapon");
 const { inDemonicPacts } = require("../../items/EchoItems");
 
 const MELEE_PERCENT = new Map([
@@ -63,7 +64,15 @@ function imbuedSlayerActive(entity) {
  * spell (Wiki: Demonbane weapons). Read by content where demonbane matters beyond its bonus.
  */
 function isDemonbaneAttack(player, spell = player?.getCombat?.()?.getSelectedSpell?.()) {
-  const weapon = weaponName(player);
+  return isDemonbane(player, weaponName(player), spell);
+}
+
+/** Whether a player's hit, as it lands, was a demonbane attack: by the weapon and the spell it was made with. */
+function isDemonbaneHit(hit, player = hit?.getAttacker?.()) {
+  return isDemonbane(player, attackWeaponName(hit, player), hit?.getSpell ? hit.getSpell() : player?.getCombat?.()?.getSelectedSpell?.());
+}
+
+function isDemonbane(player, weapon, spell) {
   if (DEMONIC_PACTS_ONLY.has(weapon)) return !!pluginApi && inDemonicPacts(pluginApi, player);
   if (MELEE_PERCENT.has(weapon) || RANGED_PERCENT.has(weapon)) return true;
   return spell?.demonbane === true;
@@ -90,4 +99,5 @@ module.exports = function registerDemonbaneEffects(api) {
 };
 
 module.exports.isDemonbaneAttack = isDemonbaneAttack;
+module.exports.isDemonbaneHit = isDemonbaneHit;
 module.exports._test = { meleeDemonbane, rangedDemonbane, rangedDemonbaneDamage, addToSlayerBonus };

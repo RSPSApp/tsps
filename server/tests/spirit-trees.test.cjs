@@ -165,8 +165,8 @@ test("a trip started on the landing tick takes over: the first trip's box doesn'
   runTicks(visit, 2);
   visit.ticks.length = 0;
   visit.nextTick();
-  SpiritTrees._test.travelOption({ player: visit.player, object: tree(2488, 2850) });
-  choose(visit, 187, 3, 3);
+  visit.player.setAttribute("spirit-trees:last-destination", "Grand Exchange");
+  SpiritTrees._test.lastDestinationOption({ player: visit.player, object: tree(2486, 2850) });
   runTicks(visit, 1);
   assert.ok(!visit.ticks[1].some((line) => line.startsWith("item box")), "no box from the first trip");
   assert.equal(visit.player.getMovementQueue().isMovementBlocked(), true, "still held for the second trip");
@@ -233,7 +233,8 @@ test("a trip says whether it left one grown tree for another (Leagues: between t
   houseTreeBuilt = true;
   travelled.length = 0;
   const home = traveller([1900, 5700, 0]);
-  home.player.getPrivateArea = () => ({ owner: home.player });
+  const house = { owner: home.player };
+  home.player.getPrivateArea = () => house;
   SpiritTrees._test.travelOption({ player: home.player, object: tree(1900, 5701) });
   choose(home, 187, 3, 9);
   runTicks(home, 4);

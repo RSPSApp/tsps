@@ -2,7 +2,8 @@
  * Crafting (Wiki: Crafting; facts and capture ids in docs/crafting.md): sewing leather, hides
  * and the pheasant costume, cutting gems and amethyst, gold and silver jewellery, glassblowing,
  * pottery, spinning and weaving, battlestaves, limestone bricks, gems on silver sickles (b), and
- * the items made by using one item with a tool or another (crab armour, Broodoo shields and others).
+ * the items made by using one item with a tool or another (crab armour, Broodoo shields and others)
+ * and the Confliction gauntlets.
  * Each unit is in ./crafting/.
  */
 const Shared = require("./crafting/Shared.Crafting");
@@ -26,6 +27,7 @@ module.exports = {
     require("./crafting/Gems.Crafting")(api);
     require("./crafting/Snelms.Crafting")(api);
     require("./crafting/Assembly.Crafting")(api);
+    require("./crafting/ConflictionGauntlets.Crafting")(api);
     require("./crafting/Limestone.Crafting")(api);
     require("./crafting/Buttons.Crafting")(api);
     require("./crafting/Jewellery.Crafting")(api);

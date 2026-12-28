@@ -18,6 +18,7 @@
  *   takes the player out at once with the quest at its next step; a helmet that does not fit the
  *   inventory is dropped there (5751).
  */
+const { died } = require("../../world/Landing");
 const DATA = require("../data/between-a-rock.json");
 const CameraShake = require("../../interface/CameraShake.plugin");
 
@@ -228,7 +229,7 @@ function leap(player, from, to, angle, pan) {
   core.TaskManager.submit(new core.CountdownTask(player, 2, () => {
     if (!current()) return;
     player.setForceMovement(null);
-    player.moveTo(new Location(to[0], to[1], 0));
+    if (!died(player)) player.moveTo(new Location(to[0], to[1], 0));
   }));
   for (const [at, move, look, move2] of pan ?? []) {
     core.TaskManager.submit(new core.CountdownTask(player, at, () => {

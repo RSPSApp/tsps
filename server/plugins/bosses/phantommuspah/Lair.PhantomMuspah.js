@@ -8,6 +8,7 @@
  * it; a player saved inside comes back by the crevice, and a grave from a death there is left
  * outside it (Wiki).
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.PhantomMuspah");
 const Fight = require("./Fight.PhantomMuspah");
 const Corruption = require("./Corruption.PhantomMuspah");
@@ -30,6 +31,14 @@ const WARNING_EXPRESSIONS = [589, 575, 589, 554, 590, 575, 591, 589, 554, 589, 5
 /** Per player: their lair while they are in it. */
 const sessions = new Map();
 
+let scrollBoxSet = null;
+function scrollBoxIds() {
+  if (scrollBoxSet) return scrollBoxSet;
+  const { ItemIdentifiers } = Common.core;
+  scrollBoxSet = new Set(Object.keys(ItemIdentifiers).filter((key) => key.startsWith("SCROLL_BOX_")).map((key) => ItemIdentifiers[key]));
+  return scrollBoxSet;
+}
+
 let AreaClass = null;
 
 function areaClass() {
@@ -45,6 +54,12 @@ function areaClass() {
     getName() {
       return "Phantom Muspah's lair";
     }
+
+    /**
+     * Live: what lands on this room's floor lasts 18,000 ticks, tradeable or not, what a player drops by hand included
+     * (rsprox_transcripts/234/03282.txt, 235/03329.txt t2394); a scroll box 200 (235/03329.txt t3033, t3602).
+     */
+    groundItemDespawnDelay(itemId) { return scrollBoxIds().has(itemId) ? 200 : 18_000; }
 
     /** Secrets of the North, and More Than Meets the Eye while the Muspah is fought. */
     getMusicTrack() {
@@ -80,6 +95,7 @@ class Session {
     this.escape = null;
     /** Muspahs killed in this stay (Essence Farmer). */
     this.kills = 0;
+    this.floorAtDeath = null;
   }
 
   /** Every chunk of the lair's map square, planes 0 and 1, unturned (as captured). */
@@ -209,6 +225,7 @@ function enter(player) {
   player.setPositionToFace(player.getLocation().clone().add(-1, 0));
   Common.travel(player, lair.enterMessage, () => {
     if (session.ended) return;
+    if (died(player)) return session.end();
     session.area.enter(player);
     player.moveTo(session.tile(lair.arrival));
     player.setPositionToFace(session.tile(lair.arrival).clone().add(-1, 0));
@@ -240,7 +257,7 @@ function enterCrevice({ player, objectId }) {
 function escape({ player }) {
   if (!sessionOf(player)) return false;
   player.getMovementQueue().reset();
-  Common.travel(player, Common.data.lair.leaveMessage, () => leave(player));
+  Common.travel(player, Common.data.lair.leaveMessage, () => !died(player) && leave(player));
   return true;
 }
 
@@ -260,10 +277,19 @@ function onLogin({ player }) {
   player.moveTo(exitLocation());
 }
 
+/** "player:death-began", the player's last hitpoint: what lies on the lair's floor by then, and how much of it. */
+function floorAtDeath({ player }) {
+  const session = sessionOf(player);
+  if (!session) return;
+  session.floorAtDeath = new Map([...Common.core.World.getItems()]
+    .filter((ground) => ground.getPrivateArea() === session.area)
+    .map((ground) => [ground, ground.getItem().getAmount()]));
+}
+
 /**
  * A death ends the lair; the usual respawn takes the player out (and nothing can pull them back).
- * What fell on its floor (the supply pile, unclaimed loot) is carried out by the crevice first, as
- * the grave is, or it would go with the instance.
+ * What lay on its floor at the player's last hitpoint is carried out by the crevice first, as the grave is, or it
+ * would go with the instance. Loot that fell after it does go with it (docs/npc-drops.md, "A death with the boss").
  */
 function endOnDeath({ player }) {
   const session = sessionOf(player);
@@ -274,7 +300,13 @@ function endOnDeath({ player }) {
     // A stack picked up this tick is only marked pending until the next ground-item pass: it is in the inventory
     // already, and moving it to the exit as well gave it twice (Gallery.ChampionsChallenge skips these too).
     if (ground.isPendingRemoval?.() || ground.getPrivateArea() !== session.area) continue;
-    // The same stack, moved: it keeps the time it has lain there and its 200- or 300-tick life (Wiki: Drops).
+    if (ground.loot && session.floorAtDeath) {
+      const amount = session.floorAtDeath.get(ground);
+      if (!amount) continue;
+      // The lost kill's loot may have joined a stack that lay there: an earlier kill's, or the player's own.
+      ground.getItem().setAmount(Math.min(amount, ground.getItem().getAmount()));
+    }
+    // The same stack, moved: the room's time applies in the room, so outside it takes the ordinary time and its age starts again.
     manager.relocate(ground, exitLocation(), null);
   }
   session.end();
@@ -308,12 +340,14 @@ function attachLair(api) {
   api.onNpcInteraction(RAYMOND, { "Talk-to": talkToRaymond });
   api.onCustomEvent("npc-dialogue:line", onRaymondLine);
   api.onCustomEvent("gravestones:grave-location", graveOutside);
+  api.onCustomEvent("player:death-began", floorAtDeath);
   api.onPlayerDefeated(diedInLair);
   api.onPlayerDeath(endOnDeath);
 }
 
 module.exports = {
   attachLair, enter, leave, sessionOf, exitLocation, diedInLair,
+  _test: { areaClass },
   /** Tests: stands `player` in a lair whose area is `area`, without building it. */
   _setSession(player, area) { sessions.set(player, { player, area, end() { sessions.delete(player); } }); },
 };

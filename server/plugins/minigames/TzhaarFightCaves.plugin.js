@@ -10,6 +10,7 @@ const sessions = new WeakMap();
 const CombatAchievements = require("./tzhaar/CombatAchievements.TzhaarFightCaves");
 const Resurrection = require("./tzhaar/Resurrection.TzhaarFightCaves");
 const Monsters = require("./tzhaar/Monsters.TzhaarFightCaves");
+const Entering = require("../combat/EnteringInCombat");
 
 const ATTR_WAVE = "tzhaar:fight-cave-wave";
 const ATTR_ROTATION = "tzhaar:fight-cave-rotation";
@@ -193,6 +194,9 @@ function give(player, itemId, amount) {
 // Each run is its own private copy of the cave, built on first use once api.core exists.
 function createArea() {
   FightCaveArea ??= class extends core.PrivateArea {
+    /** Whatever opened it (a chat option runs as no plugin): the Hardcore and Ring of Life lists match it. */
+    pluginName = "TzhaarFightCaves";
+
     constructor() {
       super([new core.Boundary(BOUNDS.minX, BOUNDS.maxX, BOUNDS.minY, BOUNDS.maxY, 0)]);
     }
@@ -652,6 +656,7 @@ function setNextWave({ player, parts }) {
 }
 
 function enterCave({ player }) {
+  if (Entering.refused(player)) return true;
   const wave = Number(player.getAttribute(ATTR_START_WAVE) ?? 1);
   player.setAttribute(ATTR_START_WAVE, null);
   const session = startRun(player, wave, rotationAt(Date.now()), ENTRY);
@@ -824,6 +829,13 @@ function splitTzKek(player, session, npc) {
   spawn(session, player, Npcs.TZ_KEK_5, landing());
 }
 
+/** Wiki (Dynamite(p)): refused from the inventory and on a monster; one lit on the ground still works. */
+function refuseDynamite(request) {
+  if (request.way === "ground" || !inCave(request.player)) return;
+  request.allowed = false;
+  request.message = "It's probably dangerous to set dynamite in so much heat and fire.";
+}
+
 /** Playable encounter IDs, read without starting a run or rolling rewards. */
 function describeEncounters({ npcIds }) {
   for (let wave = 1; wave < FINAL_WAVE; wave++) for (const id of waveMonsters(wave)) npcIds.add(id);
@@ -861,6 +873,7 @@ module.exports = {
     pluginApi.onCustomEvent("slayer:task-kill", jadSlayerXp);
     pluginApi.onCustomEvent("slayer:on-task-match", onTaskMatch);
     pluginApi.onCustomEvent("player:bootstrap-complete", resumeIntro);
+    pluginApi.onCustomEvent("firemaking:dynamite", refuseDynamite);
     pluginApi.onCustomEvent("welcome-screen:skip", skipWelcomeScreen);
     pluginApi.onCustomEvent("bestiary:encounters", describeEncounters);
     pluginApi.registerCommand("fightcavewave", setNextWave, core.PlayerRights.DEVELOPER, "Set the next Fight Cave wave");

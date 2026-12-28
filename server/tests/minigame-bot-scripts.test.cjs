@@ -328,15 +328,24 @@ test("the minigames that bot scripts play know nothing about bots", () => {
   assert.deepEqual(offenders, []);
 });
 
+const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+  const full = path.join(dir, entry.name);
+  return entry.isDirectory() ? walk(full) : entry.name.endsWith(".js") ? [full] : [];
+});
+
 test("no minigame checks whether a player is a bot", () => {
-  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    return entry.isDirectory() ? walk(full) : entry.name.endsWith(".js") ? [full] : [];
-  });
   const offenders = walk(path.join(SERVER, "plugins", "minigames"))
     .filter((file) => /isPlayerBot|bot-fight-counts/.test(fs.readFileSync(file, "utf8")))
     .map((file) => path.relative(SERVER, file));
   assert.deepEqual(offenders, []);
+});
+
+test("a plugin that asks whether a player can answer leaves bots to the bots plugin", () => {
+  const asking = walk(path.join(SERVER, "plugins"))
+    .map((file) => [path.relative(SERVER, file), fs.readFileSync(file, "utf8")])
+    .filter(([, source]) => /emit(?:CustomEvent)?\(["']player:can-answer["']/.test(source));
+  assert.ok(asking.length > 0);
+  assert.deepEqual(asking.filter(([, source]) => /isPlayerBot/.test(source)).map(([file]) => file), []);
 });
 
 test("plugins freed of bot checks stay free of them", () => {

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Land of the Goblins",
+  "note": "2026-12-27, branch fix/dialogue-whole-boxes: High Priest Bighead says his whole recorded second commandment, \"'Always to slay enemies of Big High War God! Enemies must die!' This mean we slay other races who not believe.\" (public revision 226 recording 1694, tick 1115); the Wiki transcript stops after the first sentence. The dialogue export now carries the line whole (RSPSApp/osrsreboxed-db#268). Verified by server/tests/dialogue-whole-message-boxes.test.cjs. Task statuses unchanged."
+}

@@ -1,6 +1,6 @@
 /**
  * Farming: patches, growth, tools and storage, Tithe Farm, the Farming Guild and Hespori.
- * The parts live in ./farming/ (see Farming.md); Patches.Farming attaches every hook.
+ * The parts live in ./farming/ (see Farming.md); Patches.Farming attaches every hook but the charcoal furnaces'.
  */
 module.exports = {
   name: "Farming",
@@ -15,6 +15,7 @@ module.exports = {
   members: true,
   register(api) {
     require("./farming/Core.Farming").init(api);
+    require("./farming/Charcoal.Farming").attach(api); // before Patches, whose login draws what is near
     require("./farming/Patches.Farming").attach(api);
   },
 };

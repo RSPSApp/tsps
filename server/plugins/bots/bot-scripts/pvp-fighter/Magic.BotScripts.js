@@ -12,6 +12,7 @@ const FREEZE_SPELLS = Object.freeze({ standard: "Bind", veteran: "Snare", elite:
 const VENGEANCE_CHANCE = Object.freeze({ novice: 0.34, standard: 0.56, veteran: 0.78, elite: 0.92 });
 const VENGEANCE_RUNES = Object.freeze({ ASTRAL_RUNE: 4, DEATH_RUNE: 2, EARTH_RUNE: 10 });
 const TELEPORTS = Object.freeze(["Varrock Teleport", "Lumbridge Teleport", "Falador Teleport"]);
+const TELEPORT_TABLETS = Object.freeze(["VARROCK_TELEPORT", "LUMBRIDGE_TELEPORT", "FALADOR_TELEPORT"]);
 const IMMUNE_TICKS = 5;
 const FREEZE_TICKS = 32;
 const AUTOCAST_TRIES = 3;
@@ -47,22 +48,47 @@ function freezeTicksLeft(sdk, state, foe, nowMs) {
 /**
  * Its autocast back on when a switch dropped it (an ancient staff casts ice; a free-to-play kit its own spell). A staff that
  * refuses the spell ("You cannot autocast Ancient Magicks with that.", a Staff of the dead) is left alone after a few clicks.
+ * With no spell left that it can cast (out of runes), it fights on with another weapon. True when it clicked.
  */
-function keepAutocast(sdk, state) {
+function keepAutocast(sdk, state, combat = null) {
   const me = sdk.client.read.self();
   if (!sdk.client.queries.staffEquipped(me)) return false;
-  const wanted = sdk.client.read.spellbook(me) === "ancient" ? Gear.offensiveSpell(sdk) : state.autocast ?? null;
-  state.autocast ??= sdk.client.read.autocastSpell(me);
-  if (!wanted) return false;
+  const active = sdk.client.read.autocastSpell(me);
+  state.autocast ??= active;
+  const spell = sdk.client.read.spellbook(me) === "ancient" ? Gear.offensiveSpell(sdk) : state.autocast;
+  const wanted = spell && sdk.client.queries.canCast(me, spell) ? spell : null;
+  if (!wanted) return active ? leaveMagic(sdk, state, combat) : false;
+  if (state.leftStaff) {
+    state.leftStaff = false;
+    state.mainWeapon = Gear.weaponId(sdk);
+  }
   const tries = (state.autocastTries ??= {});
   const pair = `${Gear.weaponId(sdk)}:${wanted}`;
-  if (sdk.client.read.autocastSpell(me) === wanted) {
+  if (active === wanted) {
     delete tries[pair];
     return false;
   }
   if ((tries[pair] ?? 0) >= AUTOCAST_TRIES) return false;
   tries[pair] = (tries[pair] ?? 0) + 1;
   sdk.client.actions.setAutocast(wanted);
+  return true;
+}
+
+/**
+ * The server refuses an autocast with no runes on every attack ("You do not have enough Death Runes to cast this spell.") and
+ * drops the attack. As a player does: draw another weapon from the bag, which is its main weapon from now on, or with none turn
+ * the autocast off and hit with the staff.
+ */
+function leaveMagic(sdk, state, combat) {
+  const next = Gear.otherWeapon(sdk, combat);
+  if (next && Gear.equip(sdk, next.id)) {
+    Gear.equipStyleGear(sdk, next.style);
+    state.mainWeapon = next.id;
+    state.mainAmmo = null;
+    state.leftStaff = true;
+    return true;
+  }
+  sdk.client.write.autocastOff();
   return true;
 }
 
@@ -131,14 +157,24 @@ function maybeVengeance(sdk, state, foe, profile, { f2p, nowMs }) {
   return true;
 }
 
-/** A home teleport spell it can cast here; true when it cast. */
-function teleportAway(sdk) {
+/** The way it can teleport out with what it carries: `{ slot }` (a teleport tablet), `{ spell }` (runes and level), or null. */
+function wayOut(sdk) {
   const me = sdk.client.read.self();
-  if (!sdk.client.queries.canTeleport(me, null, 20)) return false;
+  const tablets = TELEPORT_TABLETS.map((key) => sdk.data.cache.items?.[key]).filter(Number.isInteger);
+  const slot = sdk.client.read.inventory(me).findIndex((entry) => tablets.includes(entry?.id));
+  if (slot >= 0) return { slot };
   const spell = TELEPORTS.find((name) => sdk.client.queries.canCast(me, name));
-  if (!spell) return false;
-  sdk.client.write.spellOnTarget(spell, null);
+  return spell ? { spell } : null;
+}
+
+/** Breaks its teleport tablet, or casts a teleport; true when it clicked. */
+function teleportAway(sdk) {
+  if (!sdk.client.queries.canTeleport(sdk.client.read.self(), null, 20)) return false;
+  const way = wayOut(sdk);
+  if (!way) return false;
+  if (way.spell) sdk.client.write.spellOnTarget(way.spell, null);
+  else sdk.client.write.useItem(way.slot, "Break");
   return true;
 }
 
-module.exports = { keepAutocast, maybeFreeze, maybeVengeance, teleportAway, freezeTicksLeft, freezeImmune, observeFreeze, meleeOpponent };
+module.exports = { keepAutocast, maybeFreeze, maybeVengeance, wayOut, teleportAway, freezeTicksLeft, freezeImmune, observeFreeze, meleeOpponent };

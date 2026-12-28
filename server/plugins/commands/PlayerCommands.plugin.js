@@ -63,11 +63,6 @@ function commandTail(raw, parts) {
   return raw.substring(parts[0].length).trim();
 }
 
-function parseIntArg(value) {
-  const parsed = Number.parseInt(value, 10);
-  return Number.isNaN(parsed) ? null : parsed;
-}
-
 function sendOnlinePlayers(player) {
   const connectedNames = [];
   for (const worldPlayer of World.getPlayers()) {
@@ -195,16 +190,6 @@ module.exports = {
       return true;
     }, undefined, "Purchase-claim information");
 
-    api.registerCommand("store", ({ player }) => {
-      player.getPacketSender().sendURL("http://www.deadlypkers.net");
-      return true;
-    }, undefined, "Open the store");
-
-    api.registerCommand("donate", ({ player }) => {
-      player.getPacketSender().sendURL("http://www.deadlypkers.net");
-      return true;
-    }, undefined, "Open the store");
-
     api.registerCommand("timeplayed", ({ player }) => {
       // The Character Summary's Time Played: the saved total plus this session.
       const time = { player, milliseconds: 0 };
@@ -263,29 +248,6 @@ module.exports = {
       return true;
     }, undefined, "Toggle experience lock");
 
-    api.registerCommand("thread", async ({ player, parts }) => {
-      if (parts.length !== 2) {
-        player.sendMessage("Please enter a valid command.");
-        return true;
-      }
-      const id = parseIntArg(parts[1]);
-      if (id === null) {
-        player.sendMessage("Please enter a valid command.");
-        return true;
-      }
-      try {
-        const url = new URL(`https://www.deadlypkers.net/server_data/fetch_thread_link.php?ID=${id}`);
-        const con = await fetch(url.toString());
-        const data = await con.text();
-        if (data) {
-          player.getPacketSender().sendURL(data);
-        }
-      } catch (error) {
-        console.error(error);
-      }
-      return true;
-    }, undefined, "Open a forum thread");
-
     api.registerCommand("title", ({ player, parts }) => {
       if (parts.length < 2) {
         player.sendMessage("Usage: ::title text");
@@ -342,7 +304,8 @@ module.exports = {
       if (!yellMessage.length) {
         return true;
       }
-      if (Misc.blockedWord(yellMessage)) {
+      // As in the chats: read without its brackets, and shown as typed.
+      if (Misc.blockedWord(yellMessage.replace(/[<>]/g, ""))) {
         return true;
       }
 
@@ -350,7 +313,7 @@ module.exports = {
         .map((icon) => `<img=${icon}>`)
         .join("");
       const prefix = yellPrefix(player);
-      const yell = `<col=7f0000>${prefix} ${sprite} ${player.getUsername()}: ${yellMessage}</col>`.trim();
+      const yell = `<col=7f0000>${prefix} ${sprite} ${player.getUsername()}: ${Misc.escapeTags(yellMessage)}</col>`.trim();
       World.getPlayers().forEach((p) => p?.sendMessage(yell));
 
       const delaySeconds = yellDelaySeconds(player);

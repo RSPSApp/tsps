@@ -152,6 +152,12 @@ function rollYield(player) {
   const itemId = roll < CAP_PERCENT ? I.SULLIUSCEP_CAP
     : roll < CAP_PERCENT + FUNGUS_PERCENT ? I.MORT_MYRE_FUNGUS
       : I.MUSHROOM;
+  if (itemId === I.MUSHROOM) {
+    // Content may keep the mushrooms out of the pack ("woodcutting:sulliuscep-mushroom", a league fragment).
+    const mushroom = { player, blocked: false };
+    api.emitCustomEvent("woodcutting:sulliuscep-mushroom", mushroom);
+    if (mushroom.blocked) return { itemId, amount: 0, main: false };
+  }
   return { itemId, amount: 1, main: true };
 }
 

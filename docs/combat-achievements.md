@@ -5,10 +5,12 @@ Combat Achievements live in `server/plugins/achievements/combatachievements/`. T
 ## What finishes a task
 
 - **Kill-count tasks finish themselves.** A task whose description is only a target and a count ("Kill the King Black Dragon 10 times.", "Open Obor's chest once.", "Kill a Black Dragon.") gets its target from the description. 160 tasks work this way. A kill counts for its monster when an NPC of that name dies with the player as killer. Content that isn't one NPC's death (Barrows chests, the Wintertodt, the Gauntlet, raids, the Fight Caves) is counted by its plugin through `combat-achievements:kill`.
-- **Fight rules derived from the descriptions.** For the phrasings the cache repeats, the rule comes from the description too: "Kill Vorkath in less than 54 seconds.", "... without a slayer task.", "Kill Skotizo without taking any damage.", "... without taking any damage from her.", "... with only magical attacks.", "... with the Protect from Melee prayer activated.", "... solo.", "... using only special attacks.", "... without equipping any weapon.", "... with a stab weapon." The description has to be exactly one of these. A fight is timed from the first hit either way to the death (`Fights.CombatAchievements.js`, `DerivedRules.CombatAchievements.js`); this covers 34 tasks.
+- **Desert Treasure II's own kills count for no task.** The quest's kill of Vardorvis, the Leviathan, Duke Sucellus and the Whisperer is in the kill count, but "the kills will not count towards their respective Combat Achievements" ([Desert Treasure II](https://oldschool.runescape.wiki/w/Desert_Treasure_II_-_The_Fallen_Empire)), and each Adept task asks for a kill after the quest. rsprox 1703 shows all four: "Your ... kill count is: 1" and the kill count varp, with no task message, task varbit or points. The quest's plugins add `quest: true` to `combat-achievements:kill`. The kills are saved in `combat-achievements:quest-kills`, so the first kill after the quest finishes Adept and the Master tasks need 50 besides the quest's. A character that already has a task keeps it, and a quest kill from before this has no such mark.
+- **An awakened kill of theirs is not one of these.** The four bosses' plugins count their kills by event and keep the awakened count themselves (rsprox 227/1751: Leviathan normal 52, awakened 1, normal 53). Saves from when the Leviathan's awakened kills were in this count are corrected at login: [leviathan.md](leviathan.md#kill-counts).
+- **Fight rules derived from the descriptions.** For the phrasings the cache repeats, the rule comes from the description too: "Kill Vorkath in less than 54 seconds.", "... without a slayer task.", "Kill Skotizo without taking any damage.", "... without taking any damage from her.", "... with only magical attacks.", "... with the Protect from Melee prayer activated.", "... solo.", "... using only special attacks.", "... without equipping any weapon.", "... with a stab weapon." The description has to be exactly one of these. A prayer counts when it is on as the NPC loses its last hitpoint, whatever took it: the player's hit, poison or somebody else. A fight is timed from the first hit either way to the death (`Fights.CombatAchievements.js`, `DerivedRules.CombatAchievements.js`); this covers 34 tasks.
 - **Hand-written fight rules** for a few bosses, in `combatachievements/tasks/<Unit>.CombatAchievements.js`: the Barrows brothers, Bryophyta, Obor, the Kalphite Queen (Prayer Smasher, Chitin Penetrator, Insect Deflection), the Giant Mole (Hard Hitter, Avoiding Those Little Arms, Why Are You Running?, Whack-a-Mole), the Dagannoth Kings and Vorkath (melee only, fists only, the zombified spawn without magic), the Crazy archaeologist (I'd Rather Not Learn: his Rain of Knowledge stamps the tick a book last landed on any player, since its damage never reaches the fight log).
 - **Whose kill it is.** A task about how a boss was fought goes to the player who got the kill: its killer, who also has the kill count and the loot (Wiki, Toppling the Diarchy: "Ensure you have kill credit on both Rex and the second Dagannoth king"). In the recordings, a task at a shared boss comes with the player's own kill count line. The rule still reads the whole fight, so one that depends on the other players (solo, Hoarder, Chitin Penetrator) sees them. Bosses that credit several players run their own plugins.
-- **Defence drains and Vengeance.** The fight tracker credits a drop in an NPC's Defence to the player in the hit that was resolving when it fell: a special attack's or a curse's on the player's hit, a worn item's on the NPC's hit (`fight.loweredDefenceLast()`). `fight.killedByVengeance()` reads whether damage of origin `"vengeance"` (`HitDamage.getOrigin`) took the NPC's last hitpoints, and whose it was. Chitin Penetrator and Insect Deflection use them; the black mask's and Broodoo shield's drains aren't on this server yet.
+- **Defence drains and Vengeance.** The fight tracker credits a drop in an NPC's Defence to the player in the hit that was resolving when it fell: a special attack's or a curse's on the player's hit, a worn item's on the NPC's hit (`fight.loweredDefenceLast()`). `fight.killedByVengeance()` reads whether damage of origin `"vengeance"` (`HitDamage.getOrigin`) took the NPC's last hitpoints, and whose it was. Chitin Penetrator and Insect Deflection use them; a Broodoo shield's drain lands after the tracker has looked at the hit, so it is told with `combat:defence-lowered`; the black mask's drain isn't on this server yet.
 - **Told after the kill's own lines.** A task is credited the moment its rule is met, but a kill's task lines, popups and `combat-achievements:completed` wait until its boss has told the kill count and the fight duration, and come before the loot, on the same tick (rsprox 227/910596 tick 2649, 241/911391 tick 1219). `Lines.CombatAchievements.js` holds them while an NPC's death is being dispatched (`npc-death:started` to `npc-death:finished`) and lets them go when the player's loot is rolled, so a new boss gets the order without doing anything. A boss with a line after its tasks emits `combat-achievements:tell` (the Phantom Muspah's duration, rsprox 227/910663 tick 799; the Royal Titans' "You are eligible to take loot from ...", 231/911269 tick 7267). One that ends outside a death, or tells its loot before its tasks, puts its kill between `combat-achievements:hold` and `combat-achievements:release`: Nex (count, duration, MVP line, tasks: 227/910541 tick 2184, 910376 tick 13266) and the Hueycoatl (count, duration, "The Hueycoatl dropped: ...", tasks: 234/03274 tick 7044, 237/04052 tick 192). The tier unlock line comes a tick after the task (227/910264 ticks 5210 and 5211). Echo kills and tasks finished outside a death are told at once. The Alchemical Hydra lies 10 ticks before it is taken away: its tasks about how it was fought are judged with the killing hit (`Fights.onFelled`, on `combat-achievements:felled`), its count and speed tasks as it goes (227/910504 ticks 11057 and 11067). A Barrows run's own tasks are told before the chest's other lines, and the ones for the chest count after it (227/910466 tick 16687, 237/04057 tick 4318).
 - **Content plugins finish their own tasks**, as diaries do with `diary:task`, from a `CombatAchievements.<Plugin>.js` unit in their folder:
 
@@ -33,13 +35,14 @@ Combat Achievements live in `server/plugins/achievements/combatachievements/`. T
 | King Black Dragon | Who Is the King Now? (kills in one rented lair) |
 | Corporeal Beast | Hot on Your Feet, Finding the Weak Spot |
 | Deranged archaeologist | I'd Rather Be Illiterate |
-| Demonic gorillas | Hitting Them Where It Hurts |
+| Greater demons | Not So Great After All: the killing hit is a demonbane weapon's (holy water and the purging staff included) or a demonbane spell's. Not another spell cast with such a weapon in hand, nor a cannonball or a dragonfire shield's fire |
+| Demonic gorillas | Hitting Them Where It Hurts, by the same rule |
 | Thermonuclear smoke devil | Hazard Prevention |
 | Lizardman shamans | Shayzien Protector (the Lizardman Temple's) |
 | Undead thralls | Sit Back and Relax (the total is saved with the player) |
 | The Nightmare | counts, Sleep Tight, the Solo and 5-Scale speed tasks (the team she woke to), Perfect Nightmare, A Long Trip, Terrible Parent, Explosion! |
 | Phosani's Nightmare | counts, both speed tasks, Perfect Phosani's Nightmare, Crush Hour, Dreamland Express, I Would Simply React, Can't Wake Up (five kills in one dream) |
-| Zulrah | count, speed (off a slayer task), Perfect Zulrah, Snake. Snake!? Snaaaaaake! |
+| Zulrah | count, speed (off a slayer task), Perfect Zulrah, Snake. Snake!? Snaaaaaake!, Snake Rebound |
 | Vorkath | speed (timed from her waking), Faithless Encounter, The Walk, Dodging the Dragon and Extended Encounter (kills in a row without leaving her area; her specials' damage) |
 | Yama | count, the three speed tasks (the last four kills' average, saved), Back so soon?, Shadow dancer, Fire fighter, Contract Choreographer, No toppings, no drinks, thanks and Contractually Unbound. See [yama.md](yama.md#combat-achievements) |
 | Araxxor | count, the three speed tasks (N kills in 10:00 in one stay), Perfect Araxxor (I and II), Relaxxor, Let it seep in, Araxyte Betrayal, Arachnid Lover, Swimming in Venom |
@@ -52,7 +55,7 @@ Combat Achievements live in `server/plugins/achievements/combatachievements/`. T
 | Shellbane gryphon | count, Dry Cleaning, Perfect Shellbane, Featherweight Fighter, Shellbane Speedrunner (ten kills in 12:30 of entering), Shellbane Survivor (25 in one stay) (`plugins/bosses/shellbane/CombatAchievements.ShellbaneGryphon.js`) |
 | Brutus | count, Beef vs Beef, Smarter than a Cow, Brutus Speed-Trialist (three ticks from his entry to the killing hit); the quest plugin reports his fight, the rules are in `combatachievements/tasks/`. See [ides-of-milk.md](ides-of-milk.md) |
 
-Echo boss kills (Leagues) finish only the fight tasks a recording shows them finishing: the Grotesque Guardians' speed tasks, Toppling the Diarchy and Rapid Succession ([dagannoth-kings.md](dagannoth-kings.md)) and Ghost Buster ([echo-cerberus.md](echo-cerberus.md)). An Echo Corrupted Hunllef kill finishes no speed task: 38 recorded kills, in 1:46 to 3:44, left an open Corrupted Gauntlet Speed-Runner (under 6:05) undone.
+Echo boss kills (Leagues) finish only the fight tasks a recording shows them finishing: the Grotesque Guardians' speed tasks, Toppling the Diarchy, Rapid Succession and A Frozen King ([dagannoth-kings.md](dagannoth-kings.md)) and Ghost Buster ([echo-cerberus.md](echo-cerberus.md)). An Echo Corrupted Hunllef kill finishes no speed task: 38 recorded kills, in 1:46 to 3:44, left an open Corrupted Gauntlet Speed-Runner (under 6:05) undone.
 
 That's 397 of the 655 tasks: Easy 27/41, Medium 40/64, Hard 42/89, Elite 107/166, Master 102/173, Grandmaster 79/122 (the Chambers of Xeric's 40 and the Theatre of Blood's 50 on the 305 before them). Most of the rest belong to content this server doesn't have yet (the Nightmare, the Desert Treasure II bosses) or need a boss's own mechanics reported (ToA's rooms, Doom's grubs).
 
@@ -143,13 +146,47 @@ Ours, with no capture or Wiki line to go by:
 - Hilts 1–4 need their tiers to wield too, by the Wiki's "rewards for the appropriate tiers are disabled and become unequippable until the new point requirement is met".
 - A teleport the current tier doesn't allow at all says the wield line of the first tier that has it.
 
+### A Slayer helmet's look
+
+Wiki: Transcript:Laidee Gnonock; Ghommal; the Tztok, Vampyric and Tzkal slayer helmets' pages. No recording was found of it.
+`combatachievements/SlayerHelmets.CombatAchievements.js`; the helmet itself changes in `SlayerHelmet.plugin.js`.
+
+- Laidee Gnonock and Ghommal give a plain Slayer helmet, imbued or not, the look of a boss: TzTok-Jad with the elite
+  rewards claimed, Verzik Vitur with the master's and, from Laidee only, TzKal-Zuk with the grandmaster's. It is free, by
+  their Combat Achievements talk or by using the helmet on them. An imbued helmet stays imbued, and a Nightmare Zone, Soul Wars or Emir's Arena one keeps its kind.
+- A tier whose points the player no longer has (its threshold rose) gives no look, and a Tzkal helmet no boost: "rewards for
+  the appropriate tiers are disabled" (Wiki, Combat Achievements).
+- Such a helmet also can't be put on while its tier's rewards aren't held (the same page: they "become unequippable until
+  the new point requirement is met"), from the inventory, the bank's worn-items panel or a preset. The refusal is the line
+  the Wiki quotes for Ghommal's hilt 5; for a helmet it is ours.
+- One already worn turns into the helmet it was made from at the next login and stays on, with "As you were no longer
+  eligible to wear your helm, it was reverted to its default state." (Wiki, Tzkal slayer helmet (i)). It keeps its imbue and
+  where that came from. One in the inventory or the bank keeps its look.
+- Without a plain helmet they say "You don't appear to have any regular Slayer Helmets in your inventory.". Any other item
+  used on them gets "What do you expect me to do with this?".
+- A Tzkal helmet shown to TzHaar-Ket-Keh boosts in the Inferno and the Fight Cave without a task ([inferno.md](inferno.md)).
+- **Ours:**
+  - the Wiki says a worn helmet turns back only of the imbued Tzkal one, when new tasks release. Here every form of the three
+    looks does, at a login;
+  - the menu has only the looks whose rewards are claimed (the transcript lists all three);
+  - the helmet changes as "There you go." opens, and not at all if he is gone, the player is dead or they are more than 5
+    tiles apart when the look is picked;
+  - a talk changes the first plain helmet carried, a helmet used on them that very one, also when it has been moved to
+    another slot since;
+  - while another tier waits to be claimed, both have only the claim talk (see above), and the option follows its one
+    option there. The Wiki's transcript of Laidee has both in his one menu;
+  - a helmet that already has a look gets no other: his transcript says "regular Slayer Helmets", though the Slayer helmet's
+    page has it that "Players may freely change this recolour at any time by speaking with Ghommal";
+  - Ghommal speaks Laidee's words and his option stands where Laidee's does: the Wiki has him offer it, but his
+    transcript has no words for it.
+
 Not modelled: taking off or dropping a held hilt or defender once its tier is lost (Wiki: defender 6), and the defender breaking on a PvP death.
 
 ## Not modelled
 
 - **Tasks for content this server doesn't have,** and the per-boss mechanics no plugin reports yet (see above).
-- **The other tier perks** (better clue chances, Slayer, GWD, cannon and Pest Control boosts and the slayer helmet recolours). They belong to their own plugins. The hilts are above.
-- **Replacing lost rewards** at Ghommal, and handing in an older hilt.
+- **The other tier perks** (better clue chances, Slayer, GWD, cannon and Pest Control boosts). They belong to their own plugins. The hilts and the Slayer helmet's looks are above.
+- **Replacing lost rewards** (Laidee's "Could I reclaim some rewards?" gives nothing yet), and handing in an older hilt.
 - **The Combat Achievements settings** (`ca_failure_notifications_enabled` and the rest) and failure messages.
 
 ## Reward claim parity (26 October 2026)
@@ -183,6 +220,6 @@ remain separate follow-ups; this phase does not certify the whole tracker item.
 
 Native worktree checks: the prepared QA account claimed Easy and then the remaining tiers through Ghommal’s complete canonical conversation, used its earned lamp for exactly5,000 Runecraft XP, and retained inventory/tier/XP state after relog. This uses a prepared completion-bit state, not a natural completion of655 tasks. The live walkthrough caught a lazy dialogue condition reading a cleared claim after the grant; its new regression fails before the fix and passes after it. The successful result is retained only until that condition is consumed, so the success text no longer becomes a false no-space warning. Codex re-review cleared it.
 
-Natural post-quest Laidee access is a separate data gap: the shipped generated spawn still uses an obsolete ID (13647), which resolves to an unnamed/no-option NPC on the active241 cache. Native unit tests use the correct cache named NPC; this PR does not certify that spawn. Repair through the canonical spawn generator is still needed; no generated JSON was hand-edited.
+Laidee's spawn (13647) is a multi-NPC on the current cache: Laidee takes the place of Ghommal in While Guthix Sleeps, once all seven of the fellowship are recruited (played on 24 December 2026, with the quest done).
 
 Final complete suite after the real dialogue regression and legacy thrall fixture update:8,670/8,670 pass,0 failures/skips (node --test --test-concurrency=4 tests/). All owned native QA worlds are stopped.

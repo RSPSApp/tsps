@@ -20,6 +20,7 @@
 module.exports = function registerGhostsAhoyQuest(api) {
   const { Skill, Equipment, Item, Animation, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
   const State = require("../ghostsahoy/State.GhostsAhoy");
   const Runedraw = require("../ghostsahoy/Runedraw.GhostsAhoy");
   const Shipwreck = require("../ghostsahoy/Shipwreck.GhostsAhoy");
@@ -810,6 +811,7 @@ module.exports = function registerGhostsAhoyQuest(api) {
         // Talk-to's "Let's go": the same voyage as Travel.
         event.handled = true;
         if (event.npcId !== NPC.GHOST_CAPTAIN) return;
+        if (!talkMaySetOff(event)) return;
         if (stepId === "d8PAqv" && !Voyage.atDragontooth(player)) {
           if (!held(player, ids.ECTO_TOKEN, 500)) return;
         }
@@ -1242,6 +1244,10 @@ module.exports = function registerGhostsAhoyQuest(api) {
     varbitId: QUESTVAR,
     startedValue: STAGE.STARTED,
     completionValue: STAGE.COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     questPoints: 2,
     xpRewards: [{ skillId: Skill.PRAYER.getIndex(), amount: 2400, label: "Prayer" }],
     rewardItemId: ids.ECTOPHIAL,

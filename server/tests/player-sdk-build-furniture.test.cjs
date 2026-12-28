@@ -80,3 +80,26 @@ test("buildRoom: too few coins or too low a level is refused with the game's rea
   assert.match(poor.result.message, /level|afford/i);
   assert.equal(count(bot, "Coins"), 100);
 });
+
+test("a piece made from the one before it: its row names that piece, and buildFurniture's option Upgrade makes it", async (t) => {
+  const { bot } = await inHouseWith(t, { skills: { construction: 60 },
+    inventory: [["Hammer", 1], ["Saw", 1], ["Oak plank", 10], ["Coins", 60000]] });
+  const rows = bot.sdk.data.server.skillMethods({ skill: "construction" });
+  const by = (key) => rows.find((row) => row.at?.furniture === key);
+  const oak = by("OAK_MAGIC_WARDROBE"), carved = by("CARVED_OAK_MAGIC_WARDROBE");
+  assert.equal(oak.at.upgrades, undefined, "the first of them is built on the empty space");
+  assert.equal(carved.at.upgrades, "OAK_MAGIC_WARDROBE");
+  const room = rows.find((row) => row.kind === "room" && row.name === "costume room");
+  const added = await bot.run(async (sdk) => sdk.client.actions.buildRoom(room.at.room.id), { maxTicks: 160 });
+  assert.equal(added.result?.success, true, JSON.stringify(added));
+  const space = /^magic wardrobe space$/i;
+  await bot.run(async (sdk) => sdk.client.actions.waitForCondition((s) => s.client.read.getNearbyLocs().some((loc) => /^magic wardrobe space$/i.test(loc.name)), 20), { maxTicks: 30 }); // the new room loads
+  const early = await bot.run(async (sdk) => sdk.client.actions.buildFurniture(space, carved.at.spaces[0].slot), { maxTicks: 60 });
+  assert.match(early.result.message ?? "", /upgrading the previous piece/, JSON.stringify(early.result));
+  const first = await bot.run(async (sdk) => sdk.client.actions.buildFurniture(space, oak.at.spaces[0].slot), { maxTicks: 60 });
+  assert.equal(first.result.success, true, JSON.stringify(first.result));
+  const second = await bot.run(async (sdk) => sdk.client.actions.buildFurniture(first.result.built, carved.at.spaces[0].slot, { option: "Upgrade" }), { maxTicks: 60 });
+  assert.equal(second.result.success, true, JSON.stringify(second.result));
+  assert.notEqual(second.result.built.id, first.result.built.id);
+  assert.equal(count(bot, "Oak plank"), 10 - oak.inputs[0].count - carved.inputs[0].count);
+});

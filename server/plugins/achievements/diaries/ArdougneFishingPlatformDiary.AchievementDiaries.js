@@ -1,9 +1,12 @@
 const DIARY = "ardougne";
 const TASK = "catch-any-fish-on-the-fishing-platform";
 const QUEST_KEY = "sea_slug";
+/** The tiles the platform's spots move between (fishing-spot-sites.json, id 1514). */
 const SPOTS = [
-  [2789, 3273],
   [2790, 3273],
+  [2790, 3276],
+  [2791, 3279],
+  [2791, 3280],
   [2794, 3283],
   [2795, 3279],
 ];

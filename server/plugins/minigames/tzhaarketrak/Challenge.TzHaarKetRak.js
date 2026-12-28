@@ -16,18 +16,20 @@
  *   nothing is lost on death.
  * - The Infinite Challenge (7; data `infinite`, rsprox 227/00227 and others) opens once the Sixth
  *   is completed: the Sixth's six Jads, each one killed replaced on its own tile 11 ticks after
- *   it falls, until the player dies (or leaves), which ends it as a failure does.
+ *   it falls, until the player dies (or leaves), which ends it as a failure does. In a league its
+ *   Jads attack every 6 ticks instead of 8 (data `infinite.leagueAttackTicks`).
  * - The League-only Challenge (8; Wiki, rsprox 237/1001311): the Jads come with a wave of Inferno
  *   creatures and each of the first five to die brings another (data `special.waves`); the fifth
  *   death heals the last Jad fully and doubles its attack rate.
  */
 const Common = require("./Common.TzHaarKetRak");
+const Entering = require("../../combat/EnteringInCombat");
 
 const CHALLENGE_ATTRIBUTE = "tzhaar-ket-rak:challenge";
 const DEFEATED_MESSAGE = "You have been defeated!";
 
 let ChallengeArea = null;
-let hooks = { lastJadDown() {}, completed() {}, failed() {}, refused() {} };
+let hooks = { lastJadDown() {}, completed() {}, failed() {}, owed: () => 0, refused() {} };
 
 /**
  * The tile beside the Jad's footprint nearest `from`: on its west or east side when `from` is
@@ -126,6 +128,7 @@ class Challenge {
       npc.setMaxHitpoints(hitpoints);
       npc.setHitpoints(hitpoints);
     }
+    if (this.infinite && Common.leagueOf(this.player)) npc.setCombatOverride({ attackSpeed: Common.data.infinite.leagueAttackTicks });
     this.spawned.push(npc);
     this.area.add(npc);
     npc.getCombat().setAttackDelay(attackDelay);
@@ -424,6 +427,7 @@ function start(player, number) {
     hooks.refused(player, number, reason);
     return null;
   }
+  if (Entering.refused(player)) return null;
   const { data } = Common;
   const challenge = new Challenge(player, number);
   player.setAttribute(CHALLENGE_ATTRIBUTE, challenge);
@@ -563,6 +567,13 @@ function leaveWorld({ player }) {
   if (challengeOf(player)) fail(player, { logout: true });
 }
 
+/** "persistence:window-items": a save has the TokKul that leaving now would pay, a server stop's too (no logout runs then). */
+function savedTokkul({ player, items }) {
+  const challenge = challengeOf(player);
+  const tokkul = challenge ? hooks.owed(player, challenge) : 0;
+  if (tokkul > 0) items.push(new Common.core.Item(Common.ids.objs.tokkul, tokkul));
+}
+
 function dealt({ player, target, hit }) {
   const challenge = challengeOf(player);
   // CombatType is a numeric enum: its reverse mapping gives the name.
@@ -580,6 +591,7 @@ function attach(api, handlers) {
   api.onObjectSecondClick(Common.ids.locs.exit, exitCave);
   api.onPlayerLogout(leaveWorld);
   api.onPlayerDisconnect(leaveWorld);
+  api.onCustomEvent("persistence:window-items", savedTokkul);
   api.onPlayerDealtDamage(dealt);
 }
 

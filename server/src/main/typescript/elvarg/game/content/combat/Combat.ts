@@ -19,6 +19,7 @@ import { World } from "../../World";
 import { Wilderness } from "../wilderness/Wilderness";
 import { hasGlobalWorldTag } from "../../definition/WorldDefinition";
 import { CombatConstants } from "./CombatConstants";
+import { GameConstants } from "../../GameConstants";
 import { CombatFactory, CanAttackResponse } from "./CombatFactory";
 import { CombatRange } from "./CombatRange";
 import { CrossFloor } from "../../CrossFloor";
@@ -75,6 +76,8 @@ export class Combat {
     private lastDamager: Player | null = null;
     /** When `addDamage` last recorded any. */
     private readonly lastRecorded = new TickStopwatch();
+    /** On a monster, the players who attacked it and when, the last to attack at the end (noteAttackMadeBy). */
+    private attackedBy: Map<Player, TickStopwatch> | null = null;
     /** Set by keepDamageCredit: the records age no further than the last damage. */
     private creditKept = false;
     /** The other fights that recorded this player (its damage, or it as their last target), so that leaving
@@ -85,6 +88,8 @@ export class Combat {
     private records: Set<Combat> | null = null;
     /** Set when this character leaves the world (forgetFights); damage it still deals is no longer recorded. */
     private leftWorld = false;
+    /** Which of this character's fights this is: endFight starts the next. */
+    private fight = 0;
     private readonly lastAttack = new TickStopwatch();
     /** Damage can delay healing without renewing another fighter\'s single-way tag. */
     private readonly lastDamage = new TickStopwatch();
@@ -99,15 +104,27 @@ export class Combat {
     private autoRetaliating = false;
     private attacker: Mobile | null = null;
     private dyingOpponent: Mobile | null = null;
+    /**
+     * The player this one last attacked where the PJ timer holds both, or a monster since (endHoldFor), and the cycle; -1
+     * when not held (holdWith).
+     */
+    private heldWith: Mobile | null = null;
+    private heldCycle = -1;
+    /** Cycle a monster's PJ hold on this character last ran out by itself, -1 when never. */
+    private monsterHoldExpiredCycle = -1;
     /** Cycle of the last hit an attacker landed on this character, -1 when combat was cleared. */
     private lastAttackedCycle = -1;
     /** Cycle of the last hit a player landed on this character (any damage, splashes included), -1 when never. */
     private lastAttackedByPlayerCycle = -1;
+    /** On a player, whose hit that was: they go on while the PJ timer holds others off (holdsOffPvp). Null once the fight is over. */
+    private lastPlayerToHit: Player | null = null;
     private specialAttackQueued = false;
     // A second bar click in the same turn can cancel a target acquired by the first.
     private homingPending = false;
     private method: CombatMethod | null = null;
     private castSpell: CombatSpell | null = null;
+    /** Whom the player clicked `castSpell` on; null for a spell that came another way (an autocast). */
+    private castTarget: Mobile | null = null;
     private autoCastSpell: CombatSpell | null = null;
     private autoCastDefensive = false;
     private previousCast: CombatSpell | null = null;
@@ -193,17 +210,57 @@ export class Combat {
      * 16, while every other PvP context keeps the old 10-tick hold.
      */
     public static pvpPjTimerMs(character: Mobile, pvpWorld: boolean = hasGlobalWorldTag("pvp")): number {
+        return this.pvpPjTimer(character, pvpWorld).ms;
+    }
+
+    /**
+     * The window, and whether it holds `both` players of a fight: the one who attacks as well, hit back or not
+     * (holdsOffPvp). Wiki (PJ timer): so in Wilderness single-way and singles-plus combat and on PvP worlds. Other
+     * places hold only the player who was attacked.
+     */
+    private static pvpPjTimer(character: Mobile, pvpWorld: boolean): { ms: number; both: boolean } {
         const location = character.getLocation();
-        if (!location) return this.PVP_TIMER_MS;
+        if (!location) return { ms: this.PVP_TIMER_MS, both: false };
         // Multi-combat has no PJ lock; leave its existing retarget hold alone.
-        if (Wilderness.isMulti(location.getX(), location.getY(), location.getZ())) return this.PVP_TIMER_MS;
-        const window = Wilderness.isGeographicPvp(location) ? this.WILDERNESS_PVP_TIMER_MS
+        if (Wilderness.isMulti(location.getX(), location.getY(), location.getZ())) return { ms: this.PVP_TIMER_MS, both: false };
+        const geographic = Wilderness.isGeographicPvp(location);
+        const window = geographic ? this.WILDERNESS_PVP_TIMER_MS
             : pvpWorld ? this.PVP_WORLD_TIMER_MS : this.PVP_TIMER_MS;
-        // `pvp:pj-timer` { character, ms }: a game mode's own single-way window (Deadman). Loaded
+        // `pvp:pj-timer` { character, ms, both }: a game mode's own single-way window (Deadman, Bounty Hunter). Loaded
         // lazily: PluginManager imports Player, which imports Combat.
-        const query = { character, ms: window };
+        const query = { character, ms: window, both: geographic || pvpWorld };
         require("../../../plugins/PluginManager").PluginManager.emitCustomEvent("pvp:pj-timer", query);
-        return query.ms;
+        return query;
+    }
+
+    /**
+     * This player attacks another where the PJ timer holds both (CombatFactory.holdAggressor). A hit that lands after
+     * they have turned on somebody else doesn't take the hold back to its target.
+     */
+    public holdWith(opponent: Mobile, landing = false): void {
+        if (landing && this.heldWith && this.heldWith !== opponent) return;
+        this.heldWith = opponent;
+        this.heldCycle = World.getProcessCycle();
+    }
+
+    /** This player swings at a monster: the hold ends, and a hit still on its way to a player doesn't start it again. */
+    public endHoldFor(monster: Mobile): void {
+        this.heldWith = monster;
+        this.heldCycle = -1;
+    }
+
+    /**
+     * Whether the PJ timer keeps `other` off this player for having attacked somebody else. Those they attacked may
+     * hit back, and whoever is already fighting this player goes on: their attacker, or the last player to hit them,
+     * for as long as the timer runs from that hit, a monster's hit since or not. It counts from the swing and starts
+     * again as each hit lands, as the attacked player's does.
+     */
+    public holdsOffPvp(other: Mobile): boolean {
+        if (this.heldCycle < 0 || this.heldWith === other || this.attacker === other || other.getCombat().getAttacker() === this.character) return false;
+        const timer = Combat.pvpPjTimer(this.character, hasGlobalWorldTag("pvp"));
+        const runsFrom = (cycle: number) => (World.getProcessCycle() - cycle) * GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE < timer.ms;
+        if (this.lastPlayerToHit === other && runsFrom(this.lastAttackedByPlayerCycle)) return false;
+        return timer.both && runsFrom(this.heldCycle);
     }
 
     public preserveMovementForTicks(ticks = 1): void {
@@ -356,6 +413,8 @@ export class Combat {
             return;
         }
         this.homingPending = false;
+        // A cast still waiting for the cooldown is for its own target, not for whoever the player fights back at next.
+        if (this.castTarget !== null && this.castTarget !== target) this.setCastSpell(null);
         const previousTarget = this.target;
         if (previousTarget !== target) {
             this.manualMovementUntilCycle = -1;
@@ -392,6 +451,7 @@ export class Combat {
     public castSpellOn(target: Mobile, spell: CombatSpell): void {
         if (!target || !spell) return;
         this.setCastSpell(spell);
+        this.castTarget = target;
         this.attack(target);
     }
 
@@ -410,7 +470,10 @@ export class Combat {
             const timerMs = this.attacker.isNpc() || this.character.isNpc()
                 ? Combat.PJ_TIMER_MS
                 : Combat.pvpPjTimerMs(this.character);
-            if (this.lastAttack.elapsedTime(timerMs)) this.clearAttacker();
+            if (this.lastAttack.elapsedTime(timerMs)) {
+                if (this.attacker.isNpc()) this.monsterHoldExpiredCycle = cycle;
+                this.clearAttacker();
+            }
         }
 
         // A plugin scripted this NPC's walk; it owns the movement queue and the
@@ -893,6 +956,21 @@ export class Combat {
         if (attacker.isPlayer()) this.damageMap?.get(attacker as Player)?.noteAttack();
     }
 
+    /**
+     * `attacker` attacked this monster: noted as the attack is made, not as it lands, and whatever it deals. A burn,
+     * recoil or thrall is no attack.
+     */
+    public noteAttackMadeBy(attacker: Mobile): void {
+        if (!attacker.isPlayer() || !this.character.isNpc()) return;
+        const player = attacker as Player;
+        const attackerCombat = Combat.of(player);
+        if (attackerCombat?.leftWorld && !player.isRegistered()) return;
+        attackerCombat?.noteRecordedIn(this);
+        // Taken out first: a map keeps insertion order, which has to be the order of each player's last attack.
+        this.attackedBy?.delete(player);
+        (this.attackedBy ??= new Map()).set(player, new TickStopwatch().reset());
+    }
+
     /** A character's own fight state; null for stand-ins without one. */
     private static of(character: Mobile): Combat | null {
         const combat = character.getCombat?.();
@@ -922,8 +1000,11 @@ export class Combat {
     private forgetIn(other: Combat): void {
         const character = this.character;
         if (other.damageMap?.delete(character as Player) && other.damageMap.size === 0) other.damageMap = null;
+        other.attackedBy?.delete(character as Player);
         if (other.lastDamager === character) other.lastDamager = null;
         if (other.lastAttackTarget === character) other.lastAttackTarget = null;
+        if (other.heldWith === character) other.heldWith = null; // the hold itself runs on
+        if (other.lastPlayerToHit === character) other.lastPlayerToHit = null;
         other.hitQueue.forgetSource(character);
         this.recordedIn?.delete(other);
         other.records?.delete(this);
@@ -940,6 +1021,29 @@ export class Combat {
     }
 
     /**
+     * For an effect that lands later than the hit or click it comes from (a Blood Sacrifice, a thrall's shot): taken
+     * from its target as it starts and asked before it does anything. False once the target has left the world or its
+     * fight has ended (endFight).
+     */
+    public sameFight(): () => boolean {
+        const fight = this.fight;
+        return () => this.fight === fight && this.character.isRegistered();
+    }
+
+    /**
+     * This character's fight ends while it stays in the world (a Canifis werewolf turning human): what is on its way
+     * to it is dropped, sameFight says no, and the damage done to it is forgotten. Not for a boss that changes phase,
+     * whose fight goes on.
+     */
+    public endFight(): void {
+        this.fight++;
+        this.reset();
+        this.setUnderAttack(null);
+        this.clearDamageMap();
+        this.hitQueue.clear();
+    }
+
+    /**
      * Who gets the kill is who would have had it at the last damage, however long ago that was: for a monster
      * finished by an item after waiting at 0 hitpoints, where no more damage can renew the records.
      */
@@ -949,7 +1053,12 @@ export class Combat {
 
     /** The age of a player's damage that DAMAGE_CACHE_TIMEOUT is held against, in milliseconds. */
     private creditAge(cached: HitDamageCache): number {
-        return cached.getStopwatch() - (this.creditKept ? this.lastRecorded.elapsed() : 0);
+        return this.agedSinceDamage(cached.getStopwatch());
+    }
+
+    /** `elapsed` milliseconds, less those since the last damage when credit is kept (keepDamageCredit). */
+    private agedSinceDamage(elapsed: number): number {
+        return elapsed - (this.creditKept ? this.lastRecorded.elapsed() : 0);
     }
 
     /** The player who damaged this character most recently, while that damage still counts. */
@@ -975,12 +1084,14 @@ export class Combat {
     /** Forgets recorded player damage; a fight that disengaged must not win a later kill. */
     public clearDamageMap(): void {
         this.damageMap = null;
+        this.attackedBy = null;
         this.creditKept = false;
     }
 
     /** Forgets one player's damage, so the dead do not win a later kill. */
     public removeDamager(player: Player): void {
         this.damageMap?.delete(player);
+        this.attackedBy?.delete(player);
     }
 
     public damageMapContains(player: Player): boolean {
@@ -1012,6 +1123,18 @@ export class Combat {
         return last;
     }
 
+    /**
+     * The player who attacked this monster last, for as long as damage would count: the last to make an attack, even
+     * one that dealt 0 while another player's arrow was still in the air (Wiki, Slayer/Experience table).
+     */
+    public getLastToAttack(): Player | null {
+        let last: Player | null = null;
+        for (const [player, made] of this.attackedBy ?? []) {
+            if (player.isRegistered() && this.agedSinceDamage(made.elapsed()) < CombatConstants.DAMAGE_CACHE_TIMEOUT) last = player;
+        }
+        return last;
+    }
+
     public getRecentDamagerEntries(): Array<{ player: Player; damage: number }> {
         return [...(this.damageMap ?? [])].flatMap(([player, cached]) =>
             player.isRegistered() && cached.getDamage() > 0 && this.creditAge(cached) < CombatConstants.DAMAGE_CACHE_TIMEOUT
@@ -1036,25 +1159,45 @@ export class Combat {
     public getAttacker(): Mobile | null { return this.attacker; }
     public setUnderAttack(attacker: Mobile | null): void {
         this.lastAttackedCycle = attacker ? World.getProcessCycle() : -1;
-        if (attacker?.isPlayer()) this.lastAttackedByPlayerCycle = World.getProcessCycle();
+        if (attacker?.isPlayer()) this.noteHitByPlayer(attacker as Player);
+        if (!attacker) {
+            this.heldWith = null;
+            this.heldCycle = -1;
+            this.lastPlayerToHit = null;
+        }
         this.applyAttacker(attacker);
+    }
+    private noteHitByPlayer(player: Player): void {
+        this.lastAttackedByPlayerCycle = World.getProcessCycle();
+        if (!this.character.isPlayer?.()) return;
+        this.lastPlayerToHit = player;
+        Combat.of(player)?.noteRecordedIn(this); // for forgetFights: a splash or a held hit is not linked elsewhere
     }
     /**
      * A hit from `attacker` came due but a full stall is holding it (HitQueue). It still counts as
      * being in combat for the logout timer, or an obstacle would let the target log out before
-     * the hit lands; the attacker, retaliation and the rest wait for the hit itself.
+     * the hit lands; the attacker, retaliation and the rest wait for the hit itself. Bare damage that is
+     * a monster's attack (HitDamage.countsAsAttack) marks it as it lands, with a null `attacker` when it names none.
      */
-    public markHeldHit(attacker: Mobile): void {
+    public markHeldHit(attacker: Mobile | null): void {
         this.lastAttackedCycle = World.getProcessCycle();
-        if (attacker.isPlayer()) this.lastAttackedByPlayerCycle = World.getProcessCycle();
+        if (attacker?.isPlayer()) this.noteHitByPlayer(attacker as Player);
     }
     /** Ticks since a player last hit this character, or Infinity when none has. */
     public ticksSinceAttackedByPlayer(): number {
         return this.lastAttackedByPlayerCycle < 0 ? Infinity : World.getProcessCycle() - this.lastAttackedByPlayerCycle;
     }
+    /** Ticks since a player's damage last hurt this character, an attack's or not (a recoil's), or Infinity when none has. */
+    public ticksSinceHurtByPlayer(): number {
+        return this.lastRecorded.elapsed() / GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE;
+    }
     /** Ticks since an attacker last hit this character, or Infinity when it was never hit or combat was cleared. */
     public ticksSinceAttacked(): number {
         return this.lastAttackedCycle < 0 ? Infinity : World.getProcessCycle() - this.lastAttackedCycle;
+    }
+    /** Ticks since a monster's PJ hold ran out by itself (its death or a combat reset is no expiry), or Infinity. */
+    public ticksSinceMonsterHoldExpired(): number {
+        return this.monsterHoldExpiredCycle < 0 ? Infinity : World.getProcessCycle() - this.monsterHoldExpiredCycle;
     }
     private clearAttacker(): void {
         // PJ expiry releases the attacker; it is not another hit or an explicit
@@ -1089,7 +1232,10 @@ export class Combat {
         }
     }
     public getCastSpell(): CombatSpell | null { return this.castSpell; }
-    public setCastSpell(spell: CombatSpell | null): void { this.castSpell = spell; }
+    public setCastSpell(spell: CombatSpell | null): void {
+        this.castSpell = spell;
+        this.castTarget = null;
+    }
     public getAutocastSpell(): CombatSpell | null { return this.autoCastSpell; }
     public setAutocastSpell(spell: CombatSpell | null): void {
         this.autoCastSpell = spell;
@@ -1254,7 +1400,7 @@ export class Combat {
         if (!this.character.isNpc()) return false;
         const npc = this.character.getAsNpc();
         const definition = npc.getCurrentDefinition();
-        const aggressionRange = definition.getAggressionRange(method.attackDistance(npc));
+        const aggressionRange = definition.getAggressionRange(method.aggressionReach?.(npc) ?? method.attackDistance(npc));
         const crossFloorRangedFight = method.type() !== CombatType.MELEE &&
             CrossFloor.canCross(npc.getLocation(), target.getLocation());
         const targetDistance = CombatRange.footprintDistance(
@@ -1445,6 +1591,7 @@ export class Combat {
         // the attack delay has elapsed): the monster attacking this player stops. Idempotent; nothing for any other target.
         if (this.character.isPlayer()) CombatFactory.releaseStandardAttackers(this.character, target);
         CombatFactory.interruptMonsterFight(this.character, target);
+        CombatFactory.holdAggressor(this.character, target);
         if (!bypass && !timing.keepDelay) {
             const speed = PluginManager.emitAttackSpeed(this.character, target, method.type(),
                 specialTraits?.attackSpeedTicks ?? method.attackSpeed(this.character));

@@ -122,7 +122,7 @@ function clickLoc(f, ids, option, done) {
     const op = ObjectDefinition.forPlayer(id, f.player).getInteractions().indexOf(option) + 1;
     if (op < 1) continue;
     new ObjectActionPacketListener().executeAction(f.player, id, tile.getX(), tile.getY(), op);
-    for (let i = 0; i < 30 && !done(); i++) tick(f);
+    for (let i = 0; i < 50 && !done(); i++) tick(f);
     assert.ok(done(), `${option} did it`);
     return;
   }

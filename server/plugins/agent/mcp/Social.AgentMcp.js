@@ -1,5 +1,5 @@
 // Friends, ignores, private messages and clan chat (the friends chat channel).
-const { CLAN_CHAT_ATTRIBUTE } = require("../../interface/FriendsChatManager");
+const { FriendsChatManager, CLAN_CHAT_ATTRIBUTE } = require("../../interface/FriendsChatManager");
 
 const FRIEND_RANKS = ["Friend", "Recruit", "Corporal", "Sergeant", "Lieutenant", "Captain", "General"];
 // The setup screen's rank choices, in order; a rank value is its index - 1 ("Anyone" is -1).
@@ -9,6 +9,8 @@ const CHANNEL_RANKS = [
 const SETUP_GROUP = 94;
 const SETUP_NAME = 10;
 const SETUP_RANK_COMPONENT = { entry: 13, talk: 16, kick: 19 };
+// The longest a join is waited for; the game answers it a tick after reading it.
+const JOIN_WAIT_TICKS = 5;
 const RELATION_ACTION = { add: "add_friend", remove: "remove_friend", ignore: "add_ignore", unignore: "remove_ignore" };
 
 module.exports = function registerSocialTools(ctx) {
@@ -44,6 +46,18 @@ module.exports = function registerSocialTools(ctx) {
   const act = async (username, messages) => {
     for (const message of messages) send(find(username), message);
     await sleepTicks(1);
+    const p = find(username);
+    return { ...social(p), ...status(p) };
+  };
+  // A join is only queued when it is read, so wait for its answer: in the channel, or the notice saying why not.
+  const join = async (username, name) => {
+    send(find(username), { type: "friends_chat_action", action: { action: "join", name } });
+    await sleepTicks(1);
+    for (let ticks = 1; ticks < JOIN_WAIT_TICKS; ticks++) {
+      const p = find(username);
+      if (FriendsChatManager.pendingJoins.get(p.getIndex()) !== p) break;
+      await sleepTicks(1);
+    }
     const p = find(username);
     return { ...social(p), ...status(p) };
   };
@@ -106,7 +120,7 @@ module.exports = function registerSocialTools(ctx) {
 
   tool(
     "clan_chat",
-    "Join a clan chat by its owner's name, leave it, kick a member (needs the kick rank), or say something in it.",
+    "Join a clan chat by its owner's name, leave it, kick a member (needs the kick rank), or say something in it. A join waits for the game's answer: `clanChat` is the channel you are in, and `messages` says why when you could not join.",
     {
       player,
       action: z.enum(["join", "leave", "kick", "say"]),
@@ -120,6 +134,7 @@ module.exports = function registerSocialTools(ctx) {
       }
       if (action === "leave") return act(username, [{ type: "friends_chat_action", action: { action } }]);
       if (!name) throw new Error(`${action} needs a name`);
+      if (action === "join") return join(username, name);
       return act(username, [{ type: "friends_chat_action", action: { action, name } }]);
     }
   );

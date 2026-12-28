@@ -4,6 +4,8 @@
  * names the item it shows. Every other transcript message is a game message, as captured. The texts are the
  * captured ones with the colour tags dropped; the transcript's text is matched the same way.
  */
+const STONE_PLAQUE = 606;
+
 const BOXES = new Map([
   ["You see a broken cart has been placed here. You suspect it's intended to keep people out.", null], // t672
   ["You think you could climb over the cart, but you see undead creatures gathered by the gates. A note attached to the cart reads: Danger: Deadly green mist! DO NOT ENTER IF YOU VALUE YOUR LIFE!", null], // t678
@@ -28,6 +30,7 @@ const BOXES = new Map([
   ["You see where to attach the rope very clearly. You secure the rope well.", 954], // t2547
   ["You see a small fissure in the granite that you might just be able to crawl through. You can see that a rope is attached nearby.", null], // t2553
   ["You see a small fissure in the granite that you might just be able to crawl through. You can see that a rope is attached nearby, would you like to climb down?", null], // t2559
+  ["You cleanly cut the plaque of letters away from the rock. You place it carefully into your inventory.", STONE_PLAQUE], // rsprox.com be4024c7 t1030
   ["You see that there is a narrow gap through into the darkness. You could try to wriggle through and see where it takes you.", null], // t2587
   ["You can see that there is something hidden behind some rocks. Do you want to have a look? It looks a bit dangerous as the ceiling doesn't look at all safe.", null], // t2635
   ["You start to slowly move the rocks to one side.", null], // t2642

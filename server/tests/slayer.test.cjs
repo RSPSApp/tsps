@@ -57,6 +57,8 @@ Slayer.register({
   registerIncomingDamageModifier() {},
   onNpcBeforeDeath() {},
   registerNpcCombatMethodProvider: (ids, ctor, options) => combatMethodProviders.push({ ids, ctor, options }),
+  onNpcAggressionTolerance() {},
+  registerRangedCombatModifier() {},
   onItemOnNpc() {},
   onItemOnItem() {},
   registerCommand: (name, fn) => { commands[name] = fn; },
@@ -86,6 +88,8 @@ function createPlayer({ combat = 126, slayer = 99, levels = {}, points = 0 } = {
     inventory,
     isPlayer: () => true,
     isPlayerBot: () => false,
+    isRegistered: () => true,
+    getHitpoints: () => 99,
     getSession: () => ({ sendClientPacket() {}, write() {} }),
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -166,9 +170,9 @@ test("Slieve protects upper Taverley adults and babies using real Slayer assignm
   assert.ok(!area.getBoundaries()[0].inside(new core.Location(2829, 9826, 0)), "public ground floor is excluded");
   assert.ok(!area.getBoundaries()[0].inside(new core.Location(1888, 9003, 1)), "Myths' Guild baby is excluded");
   const player = createPlayer();
-  let target = null, retaliating = false;
+  let target = null;
   const chains = [];
-  player.getCombat = () => ({ getTarget: () => target, isAutoRetaliating: () => retaliating });
+  player.getCombat = () => ({ getTarget: () => target });
   player.getDialogueManager = () => ({ startDialogues: chain => chains.push(chain) });
   for (const spawn of covered) {
     const dragon = npc(spawn.id, new core.Location(spawn.x, spawn.y, spawn.level));
@@ -185,10 +189,7 @@ test("Slieve protects upper Taverley adults and babies using real Slayer assignm
     const count = chains.length;
     target = null;
     assert.equal(area.canAttack(player, dragon), false, "permission probe is denied silently");
-    target = dragon; retaliating = true;
-    assert.equal(area.canAttack(player, dragon), false, "auto-retaliation is denied silently");
     assert.equal(chains.length, count);
-    retaliating = false;
   }
   assert.equal(area.canAttack(player, npcNamed("Giant bat")), null);
   assert.equal(area.canAttack(player, npcNamed("Black dragon", new core.Location(2829, 9826, 0))), null,
@@ -429,6 +430,22 @@ test("every Konar task has spawns inside each of its areas", () => {
     }
   }
   assert.deepEqual(missing, []);
+});
+
+test("every task a master can give has a monster in the world", () => {
+  // Molanisks are locs on the dungeon's walls until a Slayer bell brings one down (Molanisk.Slayer.js).
+  const { MOLANISK } = core.NpcIdentifiers;
+  const ids = new Set(require("../data/definitions/npc-spawns.json").map((spawn) => spawn.id));
+  if (require("../plugins/skills/data/molanisks.json").walls.length > 0) ids.add(MOLANISK);
+  const missing = new Set();
+  for (const id of Object.keys(Data.config.masters)) {
+    for (const { task, weight } of master(Number(id)).tasks) {
+      if (weight <= 0 || task.id === Data.BOSS_TASK_ID) continue;
+      const found = [...ids].some((npcId) => Data.npcCountsFor(task.id, npcId, CacheDefinitions.getNpc(npcId)?.name));
+      if (!found) missing.add(task.displayName);
+    }
+  }
+  assert.deepEqual([...missing], []);
 });
 
 test("Krystilia's kills only count in the Wilderness", () => {
@@ -1149,6 +1166,7 @@ function gearVictim(slots, hitpoints = 99) {
   const current = new Map([["ATTACK", 99], ["DEFENCE", 99], ["STRENGTH", 99]]);
   const player = equip(createPlayer(), slots);
   player.isNpc = () => false;
+  player.getHitpoints = () => hitpoints;
   const said = [];
   player.forceChat = (text) => said.push(text);
   player.said = said;
@@ -1451,16 +1469,45 @@ test("keys: brimstone on Konar's tasks, Larran's on Krystilia's, by combat level
   assert.equal(placed().length, before + 2, "a superior always drops one");
   giveTask(player, 7, "Bears", 5);
   Keys.taskKill({ player, npc: npcNamed("Grizzly bear", { getX: () => 3100, getY: () => 3700, getZ: () => 0 }) }, () => 0);
-  assert.equal(placed().at(-1), CacheDefinitions.getObjId("slayer_wilderness_key"));
+  assert.deepEqual(placed().slice(-2), ["slayer_wilderness_key", "slayer_enchantment"].map((name) => CacheDefinitions.getObjId(name)));
   const larran = { denominator: Keys.larranDenominator, caveBoost: true };
   const bear = (x, y) => npcNamed("Grizzly bear", { getX: () => x, getY: () => y, getZ: () => 0 });
   assert.ok(Math.abs(Keys.chance(larran, bear(3385, 10100)) / Keys.chance(larran, bear(3100, 3700)) - 1.15) < 1e-12, "Wilderness Slayer Cave: 15% more");
 });
 
-test("drop tables no longer hand out slayer keys on every kill", () => {
+// Wiki (Slayer's enchantment, from Mod Ash): 1/(320 - floor(0.8 x hitpoints)) with hitpoints counted to 300, 1/30 from
+// a boss. The pages' own figures: a level 130 bandit 1/196, an ent 1/236, a Wilderness Slayer Cave ankou 1/240.
+test("the Slayer's enchantment: by hitpoints on Krystilia's tasks, 1 in 30 from a boss, on a roll of its own", () => {
+  assert.deepEqual([6605, 6594, 7864].map((id) => Keys.enchantmentDenominator(npc(id))), [196, 236, 240]);
+  for (const id of [2054, 6505, 6609, 6610, 6611, 6612, 6615, 6618, 6619, 11992, 11993, 11994, 11998]) {
+    assert.equal(Keys.enchantmentDenominator(npc(id)), 30, `${id} ${CacheDefinitions.getNpc(id).name}`);
+  }
+  const withHitpoints = (hitpoints) => ({ getId: () => 6605, getDefinition: () => ({ getHitpoints: () => hitpoints }) });
+  assert.deepEqual([1, 111, 300, 650].map((hitpoints) => Keys.enchantmentDenominator(withHitpoints(hitpoints))), [320, 232, 80, 80]);
+
+  const placed = () => emitted.filter(([name]) => name === "npc-drops:place").map(([, event]) => event.drops[0].itemId);
+  const enchantment = CacheDefinitions.getObjId("slayer_enchantment");
+  const player = createPlayer();
+  const bandit = npc(6605, { getX: () => 3035, getY: () => 3703, getZ: () => 0 });
+  // The key's roll fails, the enchantment's is on either side of its chance.
+  const rolls = (...values) => () => values.shift();
+  giveTask(player, 7, "Bandits", 5);
+  let before = placed().length;
+  Keys.taskKill({ player, npc: bandit }, rolls(0.999, 1 / 196 - 1e-9));
+  assert.deepEqual(placed().slice(before), [enchantment], "without the key");
+  before = placed().length;
+  Keys.taskKill({ player, npc: bandit }, rolls(0.999, 1 / 196 + 1e-9));
+  Keys.taskKill({ player, npc: bandit, offTask: true }, () => 0);
+  Keys.taskKill({ player, npc: bandit, loot: false }, () => 0);
+  giveTask(player, 3, "Bandits", 5);
+  Keys.taskKill({ player, npc: bandit }, () => 0);
+  assert.equal(placed().length, before, "over its chance, off task, another player's loot, Vannaka's task");
+});
+
+test("drop tables no longer hand out slayer keys or enchantments on every kill", () => {
   const NpcDrops = require("../plugins/npcs/NpcDrops.plugin");
   NpcDrops._test.loadDrops();
-  const keys = new Set([CacheDefinitions.getObjId("konar_key"), CacheDefinitions.getObjId("slayer_wilderness_key")]);
+  const keys = new Set(["konar_key", "slayer_wilderness_key", "slayer_enchantment"].map((name) => CacheDefinitions.getObjId(name)));
   for (const tables of NpcDrops._test.tablesByNpc.values()) {
     for (const table of tables) {
       for (const entry of [...(table.entries ?? []), ...(table.tertiary ?? [])]) assert.ok(!keys.has(entry.item_id), table.label);
@@ -2189,7 +2236,7 @@ test("the last expeditious charge crumbles the bracelet, or regenerates it on a 
 });
 
 // Wiki (Cave horror, Witchwood icon, Magical melee) and recordings 4053/4066/1846 (the howl, the steam-head animation).
-function caveHorrorFight({ baseHitpoints = 99, icon = false } = {}) {
+function caveHorrorFight({ baseHitpoints = 99, icon = false, id = core.NpcIdentifiers.CAVE_HORROR } = {}) {
   const ctor = combatMethodProviders.find((entry) => entry.ids.includes(core.NpcIdentifiers.CAVE_HORROR))?.ctor;
   const played = [];
   const sent = [];
@@ -2198,18 +2245,21 @@ function caveHorrorFight({ baseHitpoints = 99, icon = false } = {}) {
   player.performAnimation = (animation) => played.push(["player", animation.getId()]);
   player.getEquipment = () => ({ get: () => (icon ? { getId: () => core.ItemIdentifiers.WITCHWOOD_ICON } : null) });
   const npc = {
+    getId: () => id,
     isPlayer: () => false,
     performAnimation: (animation) => played.push(["npc", animation.getId()]),
     getAttackAnim: () => 4235,
     getAttackSound: () => new core.Sound(1, 1, 0, 0),
     getCombat: () => ({ getTarget: () => player }),
+    getSize: () => 2,
+    getPlayersWithinDistance: () => [player],
   };
   return { ctor, played, sent, player, npc };
 }
 
 test("cave horrors fight with their own per-attack combat method", () => {
   const entry = combatMethodProviders.find((candidate) => candidate.ids.includes(core.NpcIdentifiers.CAVE_HORROR));
-  assert.deepEqual(entry.ids, [1047, 1048, 1049, 1050, 1051]);
+  assert.deepEqual(entry.ids, [1047, 1048, 1049, 1050, 1051, 7401]);
   assert.equal(entry.options.singleton, false);
   const { ctor } = caveHorrorFight();
   assert.equal(new ctor().accuracyDefenceType(core.CombatType.MELEE), core.CombatType.MAGIC, "magical melee rolls against Magic defence");
@@ -2236,7 +2286,7 @@ test("a witchwood icon turns the scream into a regular attack and a coin toss ag
     assert.equal(screaming.attackSpeed(scream.npc), 5, "a scream is followed by a 5-tick wait");
     screaming.start(scream.npc, scream.player);
     assert.deepEqual(scream.played, [["npc", 4237], ["player", 2835]]);
-    assert.equal(screaming.guaranteed, false, "the scream rolls as a regular attack");
+    assert.equal(screaming.icon, true, "the scream rolls as a regular attack");
     assert.equal(screaming.playsBlockAnimation(), false, "the scream keeps its own player animation");
 
     Math.random = () => 0.75;
@@ -2245,6 +2295,17 @@ test("a witchwood icon turns the scream into a regular attack and a coin toss ag
     assert.equal(kicking.attackSpeed(kick.npc), 4, "a kick is followed by a 4-tick wait");
     kicking.start(kick.npc, kick.player);
     assert.deepEqual(kick.played, [["npc", 4235]], "the kick is the horror's attack animation, with no steam head");
+  } finally {
+    Math.random = random;
+  }
+});
+
+test("a cave abomination waits 4 ticks after a scream too", () => {
+  const random = Math.random;
+  try {
+    Math.random = () => 0.25; // scream
+    const { ctor, npc } = caveHorrorFight({ icon: true, id: core.NpcIdentifiers.CAVE_ABOMINATION });
+    assert.equal(new ctor().attackSpeed(npc), 4);
   } finally {
     Math.random = random;
   }

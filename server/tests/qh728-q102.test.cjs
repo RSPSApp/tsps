@@ -69,6 +69,15 @@ function makePlayer(username = 'sea-slug-test') {
     getFreeSlots: () => (full ? 0 : 28 - [...items.values()].filter(amount => amount > 0).length),
     isFull: () => full || inventory.getFreeSlots() <= 0,
     full: () => messages.push('Not enough space in your inventory.'),
+    // The count-only fixture uses each item id as its slot.
+    getSlotForItemId: id => inventory.contains(id) ? id : -1,
+    get: id => inventory.contains(id) ? new core.Item(id, 1) : null,
+    setItem(id, item) {
+      inventory.deleteNumber(id);
+      inventory.adds(item.getId(), item.getAmount());
+      return inventory;
+    },
+    refreshItems: noop,
     getItems: () => [],
   };
   const sender = new Proxy({}, { get: (_target, prop) => (...args) => { log.push([String(prop), ...args]); return sender; } });
@@ -90,6 +99,7 @@ function makePlayer(username = 'sea-slug-test') {
     getPacketSender: () => sender,
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues: noop, handleResume: noop, reset: noop }),
     getLocation: () => location,
+    getMovementQueue: () => ({ didMovePreviousCycle: () => false }),
     moveTo: next => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
     performAnimation: animation => log.push(['performAnimation', animation.getId?.() ?? animation.id]),
     performGraphic: graphic => log.push(['performGraphic', graphic.getId?.() ?? graphic.id]),
@@ -181,6 +191,7 @@ function harness() {
         const to = FERRY_ROUTES[event.route]?.to;
         if (to) event.player.moveTo(new core.Location(...to));
         event.handled = true;
+        (events['ferries:departed'] ??= []).forEach(handler => handler({ player: event.player, route: event.route }));
       }
       (events[key] ??= []).forEach(handler => handler(event));
     },
@@ -225,6 +236,8 @@ const VAR_SEA_SLUG = 159;
 // the mainland Holgart is the spawn parent 5071, which the server resolves per player to 7324 or 7789.
 const PLATFORM_HOLGART = core.NpcIdentifiers.HOLGART_3;
 const MAINLAND_HOLGART = core.NpcIdentifiers.HOLGART_7;
+
+const REWARD_LINE = "Here, take these Oyster pearls as a reward. They're worth quite a bit and can be used to make lethal crossbow bolts.";
 
 function variant(h, player, npcId) {
   return h.variants.at(-1)({ player, npcId });
@@ -417,7 +430,7 @@ test('fresh stage 0 reaches completion through the mandatory Quest Helper legs',
 
   p.items.set(I.BROKEN_GLASS_2, 1);
   p.items.set(I.DAMP_STICKS, 1);
-  const glass = { player: p, usedItemId: I.BROKEN_GLASS_2, usedWithItemId: I.DAMP_STICKS, handled: false };
+  const glass = { player: p, usedItemId: I.BROKEN_GLASS_2, usedWithItemId: I.DAMP_STICKS, usedWithItemSlot: I.DAMP_STICKS, handled: false };
   h.itemOnItem.forEach(handler => handler(glass));
   assert.equal(glass.handled, true);
   assert.equal(p.items.get(I.BROKEN_GLASS_2), 1, 'the broken glass is kept (capture tick 276)');
@@ -490,7 +503,10 @@ test('fresh stage 0 reaches completion through the mandatory Quest Helper legs',
   assert.equal(h.trips.at(-1), 'sea-slug-witchaven', 'return to Witchaven');
 
   assert.equal(variant(h, p, N.CAROLINE), 'freeing-kennith-talking-to-caroline');
-  action(h, p, N.CAROLINE, 'U0muMo');
+  const pearls = { player: p, npcId: N.CAROLINE, step: { type: 'line', speaker: 'Caroline', text: REWARD_LINE }, text: REWARD_LINE, playing: { page: 'Sea Slug' } };
+  h.events['npc-dialogue:line'].forEach(handler => handler(pearls));
+  assert.equal(h.quest.getStage(p), 11, 'not while the line is up');
+  pearls.after();
   assert.equal(h.quest.getStage(p), 12, 'quest complete');
   assert.equal(h.quest.isComplete(p), true);
   assert.equal(wireValue(p), 12, 'completion is sent on varp 159 at the cache threshold');
@@ -498,6 +514,7 @@ test('fresh stage 0 reaches completion through the mandatory Quest Helper legs',
   assert.deepEqual(p.xp, [[core.Skill.FISHING, 7175]], '7175 Fishing XP');
 
   action(h, p, N.CAROLINE, 'U0muMo');
+  pearls.after();
   assert.equal(p.items.get(I.OYSTER_PEARLS), 1, 'the reward is granted once');
   assert.equal(p.xp.length, 1, 'the XP reward is granted once');
 });
@@ -791,7 +808,7 @@ test('natural torch route uses the damp sticks at the canonical tile and never c
 
   takeDampSticks(h, p);
   p.items.set(I.BROKEN_GLASS_2, 1);
-  const glass = { player: p, usedItemId: I.BROKEN_GLASS_2, usedWithItemId: I.DAMP_STICKS, handled: false };
+  const glass = { player: p, usedItemId: I.BROKEN_GLASS_2, usedWithItemId: I.DAMP_STICKS, usedWithItemSlot: I.DAMP_STICKS, handled: false };
   h.itemOnItem.forEach(handler => handler(glass));
   assert.equal(p.items.get(I.DRY_STICKS), 1, 'glass turns the player-owned sticks into dry sticks');
 

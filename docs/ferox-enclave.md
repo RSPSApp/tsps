@@ -42,7 +42,7 @@ Players can't attack each other inside the town or in its buffer, unless one of 
 `FreeForAll.FeroxEnclave.js`, from two captures (the portal there and back; Disable-XP, a walk through the arena, the Mysterious Portal) and the Wiki.
 
 **The portals:**
-- **"Enter"** (26645): a teleport to 3327, 4751 a tick after the click, fully restored, as at the pool but with prayers left on (Wiki).
+- **"Enter"** (26645): a teleport to 3327, 4751 a tick after the click, fully restored, as at the pool but with prayers left on (Wiki). It waits for another player's hit that is on its way (ours).
 - **The exit portal** (26646, "Exit"):
   - **on arrival:** you face it;
   - **a tick later:** `busy` = 1 and a teleport back to 3128, 3629, facing north;
@@ -61,6 +61,10 @@ Players can't attack each other inside the town or in its buffer, unless one of 
 - **PvP past the line (y ≥ 4761):** any player may attack any other, at any combat level, and nobody is skulled for it. The arena is not a `pvp` zone, so no Wilderness rules apply.
 - **Multi-combat:** the northern part, from y 4800, is a `multi-combat` zone in `world.json`. The capture shows the multi icon from there. Its full width is assumed, since only the middle was walked.
 - **Deaths are safe:** nothing is dropped, and any skull is kept (Wiki: since 2021). You come back outside the portal at Ferox (3128, 3629), restored. **Where you respawn is ours:** no capture or Wiki source says.
+  - **A Tele Block and a used ring of recoil:** a death here ends the one and gives the other its 40 points back, as an ordinary death in TSPS does. No source was found for what live does here, so the arena has no rule of its own for either. (A [Clan Wars battle](clan-wars.md) keeps both.)
+    - Tele Block: the [Wiki](https://oldschool.runescape.wiki/w/Tele_Block?oldid=15428560) counts dying among the ways to leave the Wilderness, which ends one, and since 2 March 2017 a safe area on a PvP world clears it. It doesn't mention this arena. It only matters on a PvP world: elsewhere the arena isn't PvP ground, so a block ends within a tick of being cast or carried in.
+    - Ring of recoil: the [Wiki](https://oldschool.runescape.wiki/w/Ring_of_recoil?oldid=15386824) counts the points per player, not per ring, and says nothing about a death.
+    - Recordings (24 December 2026): no recording on rsprox.net holds both a Tele Block (varbit 4163 or its messages) and a death, and none on rsprox.com holds a Tele Block's messages. Neither site gave one with the ring's Check on both sides of a death.
 - **Meteors:** they fall in the north for show.
   - **Captured:** each is projectile 660, rising from a launch tile to a point 3–4 tiles away (cycles 0→60, height 0→1000), then falling to a landing tile beyond it (60→120), with blast graphic 659 (delay 120) and area sound 594 at the launch tile. Nobody is hurt.
   - **Ours (approximate):** the launch area (x 3297–3317, y 4818–4828, as seen in the capture), one every 4 ticks, and the random direction.

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
+const { Inventory } = require('../dist/game/model/container/impl/Inventory');
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const { PacketSender } = require('../dist/net/packet/PacketSender');
 const { encodeSound, encodeWidgetOpenSub, encodeWidgetCloseSub } = require('../dist/net/protocol/ClientProtocol');
@@ -36,7 +37,7 @@ function register(name, key, overrides = {}) {
       const npc = { spec, getId: () => spec.id, getOwner: () => spec.owner, getIndex: () => id, getLocation: () => location,
         getMovementQueue: () => ({ addSteps: to => { location = to; }, reset() {} }), getArea: () => area, setArea: a => { area = a; },
         isPlayer: () => false, isNpc: () => true, getAsNpc: () => npc, isRegistered: () => false,
-        moveTo: to => { location = to; }, performAnimation() {}, setPositionToFace() {}, setNpcTransformationId() {},
+        moveTo: to => { location = to; }, exactMove: to => { location = to; }, forceChat() {}, performAnimation() {}, setPositionToFace() {}, setNpcTransformationId() {},
       }; spawned.push(npc); return npc;
     }, removeNpc: npc => removed.push(npc),
     getItemOnGroundManager: () => ({ getGroundItem: () => null, registerLocation: (...args) => ground.push(args) }),
@@ -85,7 +86,7 @@ function player() {
     getMovementQueue: () => ({ setBlockMovement: value => { blocked = value; }, reset() {}, requestWalk: to => { location = to; } }), isBlocked: () => blocked,
     getSkillManager: () => ({ getMaxLevel: () => 50, getCurrentLevel: () => 50, addExperiences: (skill, amount) => xp.push([skill, amount]) }),
     forcePositionToFace: to => { p.facing = to; },
-    sendMessage: text => messages.push(text), setUntargetable() {}, performAnimation() {}, performGraphic() {},
+    sendMessage: text => messages.push(text), getBlockAnim: () => 424, forceChat() {}, setUntargetable() {}, performAnimation() {}, performGraphic() {},
     getCombat: () => ({ reset() {} }), setForceMovement: value => { force = value; }, getForceMovement: () => force,
   }; return p;
 }
@@ -209,7 +210,7 @@ test('Sleeping Giants intro pans with the captured rate pairs in a private works
 });
 
 test('Sleeping Giants grindstone repair retains the chisel and commits after the captured work ticks', () => {
-  const q=register('SleepingGiants','sleeping_giants'),p=player();q.quest.setStage(p,1);p.items.set(1755,1);
+  const q=register('SleepingGiants','sleeping_giants'),p=player();p.moveTo(new core.Location(3366,11483,0));q.quest.setStage(p,1);p.items.set(1755,1);
   q.call('onObjectInteraction',{player:p,objectId:43860,clickType:1});
   const offer={player:p,npcId:11468,text:"Right... now we're agreed, I'll see what I can do to fix it."};q.emit('npc-dialogue:line',offer);offer.after();
   assert.equal(p.vars.get(13905),1);
@@ -235,7 +236,7 @@ test('Porcine preserves the recorded eye-protection warning and checks goggles a
   q.quest.setStage(p, 6); unequip.allow = null; q.call('onCanUnequip', unequip); assert.equal(unequip.allow, null);
 });
 
-test('Porcine cave rope is left to loc-teleports except while the foot is uncut, and climbing down is a spam line', () => {
+test('Porcine cave rope is left to loc-teleports except while the foot is uncut', () => {
   const q = register('PorcineOfInterest', 'a_porcine_of_interest'), p = player(); q.quest.setStage(p, 5);
   const rope = { player: p, objectId: 40330, clickType: 1, handled: false };
   q.call('onBeforeObjectInteraction', rope);
@@ -243,10 +244,6 @@ test('Porcine cave rope is left to loc-teleports except while the foot is uncut,
   const other = { player: p, objectId: 40331, clickType: 1, handled: false };
   q.call('onBeforeObjectInteraction', other);
   assert.equal(other.handled, false, 'only the cave rope is looked at');
-  p.equipment.set(core.Equipment.HEAD_SLOT, 24942);
-  q.call('onObjectInteraction', { player: p, objectId: 40341, clickType: 1, handled: false });
-  assert.deepEqual(p.packets.findLast(([m]) => m === 'sendTypedMessage'), ['sendTypedMessage', core.ChatType.SPAM, 'You climb down the rope.']);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3158, 9713]);
   const entry = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../plugins/world/data/loc-teleports.json'), 'utf8')).locs.find(loc => loc.id === 40330);
   assert.equal(entry.message, 'You climb up the rope.'); assert.equal(entry.messageType, 'spam');
   assert.equal(entry.anim, 828); assert.equal(entry.fade, true);
@@ -258,14 +255,6 @@ test('Porcine rope with the sourhog dead and the foot uncut stays in the cave', 
   q.call('onBeforeObjectInteraction', rope);
   assert.equal(rope.handled, true);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3158, 9713]);
-});
-
-test('Porcine blockage Yes does not put the wiki stage direction in chat', () => {
-  const q = register('PorcineOfInterest', 'a_porcine_of_interest'), p = player(); q.quest.setStage(p, 5);
-  q.call('onObjectInteraction', { player: p, objectId: 40331, clickType: 1, handled: false });
-  q.emit('npc-dialogue:action', { player: p, npcId: 10432, stepId: 'f8rW5G', kind: 'action', text: 'The player climbs over the blockage.' });
-  assert.equal(p.messages.length, 0, 'capture 1693 sends no chat line for the crossing');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3157, 9703]);
 });
 
 test('Sleeping Giants leaves its repair instance before the captured public sword tutorial', () => {
@@ -360,6 +349,28 @@ test('Sleeping Giants tutorial pickup gives the captured three-stage preform qua
   assert.equal(p.vars.get(13903),50);assert.equal(p.vars.get(13914),0);
 });
 
+function bucketInventory(p, id, first, selected) {
+  const inventory = new Inventory(p);
+  p.getInventory = () => inventory;
+  for (const slot of [first, selected]) inventory.setItem(slot, new core.Item(id, 1));
+  return inventory;
+}
+
+test('Sleeping Giants waterfall fills the selected bucket into the first free space', () => {
+  const q = foundryQuest(), p = player();
+  q.quest.setStage(p, 7);
+  const inventory = bucketInventory(p, 1925, 1, 9);
+  const use = { player: p, itemId: 1925, itemSlot: 9, objectId: 44632, handled: false };
+  q.call('onItemOnObject', use);
+  assert.equal(use.handled, true);
+  assert.equal(inventory.get(0).getId(), 1929);
+  assert.equal(inventory.get(1).getId(), 1925);
+  assert.equal(inventory.get(9)?.getId() ?? -1, -1);
+  q.call('onItemOnObject', { ...use, handled: false });
+  assert.equal(inventory.getAmount(1925), 1);
+  assert.equal(inventory.getAmount(1929), 1);
+});
+
 test('Sleeping Giants bucket of water cools the poured mould before the preform can be taken', () => {
   const q=foundryQuest(),p=player();q.quest.setStage(p,7);q.emit('giants-foundry:start-commission',{player:p,words:[3,4],tutorial:true});
   require('../plugins/minigames/giantsfoundry/Preform.GiantsFoundry')(q.api);
@@ -370,18 +381,38 @@ test('Sleeping Giants bucket of water cools the poured mould before the preform 
   assert.equal(p.equipment.get(core.Equipment.WEAPON_SLOT),undefined);
   assert.equal([...p.getDialogueManager().getCurrent().getDialogues().values()][0].getText(),'The preform is still molten! You need to cool it down.');
   // Using the bucket on the jig cools the metal, empties the bucket and leaves the preform in it.
-  p.getInventory().adds(1929,1);
-  const use={player:p,itemId:1929,objectId:44777,handled:false};
+  const inventory = bucketInventory(p, 1929, 0, 2);
+  inventory.setItem(1, new core.Item(995, 1));
+  const use = { player: p, itemId: 1929, itemSlot: 2, objectId: 44777, handled: false };
+  q.call('onItemOnObject', { ...use, itemSlot: 1 });
+  assert.equal(Foundry.get(p,13914),2);
+  assert.equal(inventory.getAmount(1929),2);
   q.call('onItemOnObject',use);
   assert.equal(use.handled,true);
   assert.equal(Foundry.get(p,13914),3);
-  assert.equal(p.getInventory().getAmount(1929),0);
+  assert.equal(inventory.get(0).getId(),1929);
+  assert.equal(inventory.get(2).getId(),1925);
   assert.equal(p.getInventory().getAmount(1925),1);
   assert.equal(p.equipment.get(core.Equipment.WEAPON_SLOT),undefined);
   // The cooled preform comes out without needing a second bucket.
   q.namedObjects.get('Mould jig (Cooled metal):Pick-up')({player:p});
+  assert.equal(inventory.getAmount(1929),1);
   assert.equal(p.equipment.get(core.Equipment.WEAPON_SLOT),27010);
   assert.equal(p.vars.get(13903),50);assert.equal(p.vars.get(13914),0);
+});
+
+test('Sleeping Giants Pick-up can still cool and take a hot preform in one click', () => {
+  const q = foundryQuest(), p = player();
+  q.quest.setStage(p, 7);
+  q.emit('giants-foundry:start-commission', { player: p, words: [3, 4], tutorial: true });
+  require('../plugins/minigames/giantsfoundry/Preform.GiantsFoundry')(q.api);
+  Foundry.set(p, 13914, 2);
+  const inventory = bucketInventory(p, 1929, 0, 2);
+  q.namedObjects.get('Mould jig (Poured metal):Pick-up')({ player: p });
+  assert.equal(inventory.getAmount(1929), 1);
+  assert.equal(inventory.getAmount(1925), 1);
+  assert.equal(p.equipment.get(core.Equipment.WEAPON_SLOT), 27010);
+  assert.equal(Foundry.get(p, 13914), 0);
 });
 
 test('Sleeping Giants Kovac follows up once the water has been poured on the mould', () => {

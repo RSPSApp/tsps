@@ -57,7 +57,7 @@ function sound(id, at, radius, delay = 0) {
 
 /** `source` is the shaman for its own attacks; its spawns' explosions name nobody. */
 function damage(player, amount, source = null) {
-  const hit = new core.HitDamage(amount, core.HitMask.RED);
+  const hit = new core.HitDamage(amount, core.HitMask.RED).markAttack();
   if (source) hit.setSource(source);
   player.getCombat().getHitQueue().addPendingDamage([hit]);
 }

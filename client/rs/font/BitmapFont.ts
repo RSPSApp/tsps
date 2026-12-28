@@ -329,11 +329,11 @@ export class BitmapFont {
     /**
      * Draw OSRS-markup text with optional per-character x offsets.
      *
-     * Handles <col>/<shad>/<lt>/<gt>
+     * Handles <col>/<shad>/<lt>/<gt>/<at>
      * as used by drawRandomAlphaAndSpacing (top-left hover text) and menu rendering.
      *
      * Notes:
-     * - Only a subset of tags are supported (enough for menu/hover text): col/color, shad, lt/gt, br.
+     * - Only a subset of tags are supported (enough for menu/hover text): col/color, shad, lt/gt/at, br.
      * - <img=> tags are not rendered here (we still advance the offset index to match spacing arrays).
      */
     drawMarkupWithXOffsets(
@@ -415,6 +415,8 @@ export class BitmapFont {
                         // Render a literal '>'
                         // eslint-disable-next-line no-param-reassign
                         // @ts-ignore - handled by local variable below
+                    } else if (tag === "at") {
+                        // Render a literal '@', below
                     } else if (tag.startsWith("col=") || tag.startsWith("color=")) {
                         const prefixLen = tag.startsWith("color=") ? 6 : 4;
                         let hex = tag.substring(prefixLen);
@@ -451,8 +453,8 @@ export class BitmapFont {
                         continue;
                     }
 
-                    // If we got here, tag was lt/gt; map to the literal character.
-                    const lit = tag === "gt" ? ">" : "<";
+                    // If we got here, tag was lt/gt/at; map to the literal character.
+                    const lit = tag === "gt" ? ">" : tag === "at" ? "@" : "<";
                     // Handle as a normal character draw below.
                     const code = (lit.charCodeAt(0) & 0xff) | 0;
                     if (this.kerning && prev !== -1) {

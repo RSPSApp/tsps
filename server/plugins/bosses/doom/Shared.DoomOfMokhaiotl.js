@@ -312,7 +312,7 @@ function fireBeam(run, damage) {
 function damage(target, amount, mask = "RED", splat = null) {
   const { HitDamage, HitMask } = core();
   if (!target || amount <= 0 || target.getHitpoints() <= 0) return null;
-  const hit = new HitDamage(Math.trunc(amount), HitMask[mask]);
+  const hit = new HitDamage(Math.trunc(amount), HitMask[mask]).markAttack();
   if (splat != null) hit.setSplatTypes(splat, splat);
   target.getCombat().getHitQueue().addPendingDamage([hit]);
   return hit;

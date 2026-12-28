@@ -188,7 +188,7 @@ test("the Rellekka tiara needs mine, bar and furnace in order, and resets on ano
 
 test("easy province actions: stronghold, oak, and tiara negatives", () => {
   reset();
-  T.onTrollStrongholdEnter({ player: player(2836, 10090, 2) });
+  T.onTrollStrongholdEnter({ player: player(2837, 10090, 2) });
   assert.equal(fired("enter-the-troll-stronghold"), 1);
 
   const lumberjack = player();

@@ -72,16 +72,18 @@
     "distance": 8
   },
 
-  "_sage": "The Sage (Wiki The_Sage_(Shattered_Relics_League)): NPC 11232 (Talk-to, Check-pets, Collect-items) at Catherby, 2774, 3433, the league's Leagues Tutor. No spawn is recorded and the main world's spawns don't have it, so a world running this league spawns it there. Talk-to plays its transcript; its \"Do I have any League items to collect?\" and Collect-items hand over `items`: per quest pack, what the Wiki's /Unlocks table says can be claimed from the Sage (Gnome I the Karamjan monkey greegree, Elf I Iban's staff, Elf II a crystal shield or a crystal bow, Morytania II Drakan's medallion, Fairy I magic secateurs and a Dramen staff, Heroes ice gloves), for every pack unlocked, its prerequisites too. An inner list is a choice of one. The Sage gives what the character owns none of (carried, worn or banked; the transcript: \"It doesn't look like you need any League items right now\"), so a lost one can be collected again, and one a quest's own reward gave (A Taste of Hope's medallion, Roving Elves' crystal bow or shield) isn't given twice. The crystal pair is the new crystal bow / shield Roving Elves gives.",
+  "_sage": "The Sage (Wiki The_Sage_(Shattered_Relics_League)): NPC 11232 (Talk-to, Check-pets, Collect-items) at Catherby, 2774, 3433, the league's Leagues Tutor. No spawn is recorded and the main world's spawns don't have it, so a world running this league spawns it there. Talk-to plays its transcript; its \"Do I have any League items to collect?\" and Collect-items hand over `items`: per quest pack, what the Wiki's /Unlocks table says can be claimed from the Sage (Gnome I the Karamjan monkey greegree and the M'speak amulet the Issues & Fixes post says it was missing, Elf I Iban's staff, Elf II a crystal shield or a crystal bow, Morytania II Drakan's medallion, Fairy I magic secateurs and a Dramen staff, Heroes ice gloves), for every pack unlocked, its prerequisites too. An inner list is a choice of one. The Sage gives what the character owns none of (carried, worn or banked; the transcript: \"It doesn't look like you need any League items right now\"), so a lost one can be collected again, and one a quest's own reward gave (A Taste of Hope's medallion, Roving Elves' crystal bow or shield) isn't given twice. The crystal pair is the new crystal bow / shield Roving Elves gives.",
   "_home": "Wiki Shattered Relics League: players begin on the outskirts of Catherby, by The Sage, and the home teleport of every spellbook is redirected to Catherby. The tile beside the Sage is this server's.",
   "home": [2772, 3433, 0],
 
+  "_tutor": "The League Tutor (11233, Talk-to/Trade/Claim-trophies) of a Shattered Relics world, just north of Catherby's candle shop (Wiki: League Tutor, map 2801,3444). No source gives its Talk-to lines under this name.",
+  "tutor": { "npc": 11233, "spawn": [2801, 3444, 0] },
   "sage": {
     "npc": 11232,
     "spawn": [2774, 3433, 0],
     "nearDistance": 8,
     "items": {
-      "Gnome I": [4031],
+      "Gnome I": [4031, 4021],
       "Elf I": [1409],
       "Elf II": [[4212, 4224]],
       "Morytania II": [22400],
@@ -183,7 +185,7 @@
       "experienceItems": [11679, 4447, 21262, 23072, 10586, 11157, 10889, 22415, 9656, 24690],
       "packs": {
         "Camelot I": { "cost": 6, "quests": ["Holy Grail", "Merlin's Crystal"] },
-        "Camelot II": { "cost": 27, "requires": ["Camelot I"], "quests": ["King's Ransom", "Holy Grail", "One Small Favour", "Murder Mystery", "Black Knights' Fortress", "Merlin's Crystal", "Shilo Village", "Rune Mysteries", "Jungle Potion", "Druidic Ritual"] },
+        "Camelot II": { "cost": 27, "requires": ["Camelot I"], "event": "knight-waves:auto-complete", "quests": ["King's Ransom", "Holy Grail", "One Small Favour", "Murder Mystery", "Black Knights' Fortress", "Merlin's Crystal", "Shilo Village", "Rune Mysteries", "Jungle Potion", "Druidic Ritual"] },
         "Champions": { "cost": 12, "quests": ["Dragon Slayer I", "Bone Voyage", "Romeo & Juliet", "The Dig Site"] },
         "Desert I": { "cost": 8, "quests": ["Icthlarin's Little Helper", "The Tourist Trap", "Gertrude's Cat"] },
         "Desert II": { "cost": 43, "requires": ["Desert I", "Troll I"], "quests": ["Desert Treasure I", "Contact!", "The Feud", "The Frozen Door", "Temple of Ikov", "Troll Stronghold", "The Tourist Trap", "The Dig Site", "Waterfall Quest", "Priest in Peril", "Icthlarin's Little Helper", "Prince Ali Rescue", "Death Plateau", "Gertrude's Cat"] },
@@ -217,7 +219,7 @@
         "Temple Knight II": { "cost": 26, "requires": ["Temple Knight I"], "quests": ["The Slug Menace", "Sea Slug", "Wanted!", "Recruitment Drive", "The Lost Tribe", "Priest in Peril", "Enter the Abyss", "Black Knights' Fortress", "Druidic Ritual", "Goblin Diplomacy", "Rune Mysteries"] },
         "Troll I": { "cost": 5, "quests": ["Troll Stronghold", "Death Plateau"] },
         "Troll II": { "cost": 19, "requires": ["Troll I"], "quests": ["My Arm's Big Adventure", "Eadgar's Ruse", "The Feud", "Jungle Potion", "Troll Stronghold", "Druidic Ritual", "Death Plateau"] },
-        "Troll III": { "cost": 57, "requires": ["Troll II", "Karamja I"], "quests": ["Making Friends with My Arm", "My Arm's Big Adventure", "Swan Song", "Cold War", "Romeo & Juliet", "Eadgar's Ruse", "The Feud", "Jungle Potion", "One Small Favour", "Garden of Tranquillity", "Troll Stronghold", "Druidic Ritual", "Death Plateau", "Shilo Village", "Rune Mysteries", "Creature of Fenkenstrain", "Priest in Peril", "The Restless Ghost"] }
+        "Troll III": { "cost": 57, "requires": ["Troll II", "Karamja I"], "event": "fire-pits:light-all", "quests": ["Making Friends with My Arm", "My Arm's Big Adventure", "Swan Song", "Cold War", "Romeo & Juliet", "Eadgar's Ruse", "The Feud", "Jungle Potion", "One Small Favour", "Garden of Tranquillity", "Troll Stronghold", "Druidic Ritual", "Death Plateau", "Shilo Village", "Rune Mysteries", "Creature of Fenkenstrain", "Priest in Peril", "The Restless Ghost"] }
       }
     }
   },
@@ -374,6 +376,11 @@
         "BRUMA_ROOT": "hard", "BRUMA_KINDLING": "hard", "ARCTIC_PINE_LOGS": "hard", "YEW_LOGS": "hard", "PURPLE_LOGS": "hard",
         "BLISTERWOOD_LOGS": "elite", "MAGIC_LOGS": "elite",
         "RED_LOGS": "master", "REDWOOD_LOGS": "master"
+      },
+      "_pyreWoods": "Burning pyre logs at Mort'ton counts too (the fragment's page), by the wood's tier above (shades-of-mortton:burning's `wood`).",
+      "pyreWoods": {
+        "logs": "beginner", "oak": "beginner", "willow": "easy", "teak": "easy", "maple": "medium", "mahogany": "medium",
+        "arctic_pine": "hard", "yew": "hard", "magic": "elite", "redwood": "master"
       }
     },
     "goldenBrickRoad": { "fragment": 45 },
@@ -442,6 +449,7 @@
     "sageInventoryFull": "You don't have enough inventory space for the Sage's items.",
     "fragmentFound": "You break the fragment open and find {name}.",
     "fragmentDuplicate": "You break the fragment open and find {name} again: it gains {xp} experience.",
+    "deeperPocketsStacked": "... and your Deeper Pockets Fragment quadruples it!",
     "fragmentsMastered": "You have mastered every fragment this could hold.",
     "skillMastered": "Congratulations! All {skill} Fragments have reached their maximum level. You will no longer receive this type of {category} Fragment.",
     "fragmentUsage": "Use ::fragment <id|harvesting|production|skilling|combat|misc> [tier].",

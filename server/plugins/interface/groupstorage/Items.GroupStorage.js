@@ -34,10 +34,13 @@ function isMembersItem(id) {
   return id >= 0 && id < core.CacheDefinitions.getCounts().items && core.CacheDefinitions.getItem(id).isMembers === true;
 }
 
+/** Whether the item carries data of its own; a fresh ensouled head's place goes with storing it, as at the bank. */
+const hasOwnData = (item) => Boolean((item.toPlainForm ? item.clone().toPlainForm() : item).getMeta?.());
+
 /** Why the item can't be moved in or out of storage here, or null. */
 function refusal(item, membersWorld) {
   const base = definition(item.getId()).unNote();
-  if (!definition(base).isTradeable() || item.getMeta?.()) return MESSAGE.NOT_STORABLE;
+  if (!definition(base).isTradeable() || hasOwnData(item)) return MESSAGE.NOT_STORABLE;
   if (!membersWorld && isMembersItem(base)) return MESSAGE.MEMBERS;
   return null;
 }
@@ -65,7 +68,7 @@ function deposit(work, slot, requested, membersWorld) {
   const stored = work.storage[target]?.amount ?? 0;
   // The clicked slot first, then the same item's other slots (unstackables sit one to a slot).
   const slots = [slot, ...work.inventory.keys()].filter((index, at, all) => all.indexOf(index) === at
-    && work.inventory[index]?.getId() === id && !work.inventory[index].getMeta?.());
+    && work.inventory[index]?.getId() === id && !hasOwnData(work.inventory[index]));
   let left = Math.min(requested, MAX_AMOUNT - stored);
   let moved = 0;
   for (const index of slots) {

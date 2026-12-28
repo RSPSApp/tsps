@@ -1,0 +1,4 @@
+{
+  "item": "Account types & game modes/Deadman Mode",
+  "note": "2026-12-27, branch fix/deadman-mimic-clue-points: on Deadman: Annihilation an elite or master casket that turns into the Mimic pays its clue Skull Points (30 or 55, five times that for the first of a tier) as it is opened (Wiki, Deadman: Annihilation/Points: \"30 points per Elite Clue Casket\"). It paid nothing before. The Mimic's own chest pays nothing more, and the League relics and fragment still don't roll for such a casket. Checked by server/tests/deadman-skull-points.test.cjs. Task statuses unchanged."
+}

@@ -223,6 +223,7 @@ export class MagicOnItemPacketListener {
     }
 
     if (!this.canGrabGroundItem(player, groundItem)) return;
+    if (ItemOnGroundManager.pickupHandled(player, groundItem, "telegrab", true)) return;
     if (!this.canReceiveGroundItem(player, ItemOnGroundManager.rewardItem(player, groundItem, "telegrab"))) {
       player.getInventory().full();
       return;
@@ -273,11 +274,24 @@ export class MagicOnItemPacketListener {
     });
   }
 
+  /**
+   * Whether the item has a Take option on the ground. One without it (a smouldering heart's only option is Crush) is out
+   * of the spell's reach too (Wiki: Smouldering heart, Bull bones, Worn journal); every item of the recorded casts has it.
+   */
+  private static canBeTaken(itemId: number): boolean {
+    const options = CacheDefinitions.getItem(itemId)?.groundActions;
+    return !options || options.includes("Take");
+  }
+
   /** Generic permission query shared by cast and arrival checks. */
   private canGrabGroundItem(player: any, groundItem: any): boolean {
     const denial = groundItem.pickupReplacement?.telegrabDenial;
     if (denial) {
       player.sendMessage(denial);
+      return false;
+    }
+    if (!MagicOnItemPacketListener.canBeTaken(groundItem.getItem().getId())) {
+      player.sendMessage("I can't use Telekinetic Grab on this object.");
       return false;
     }
     const request = { player, groundItem, allow: true };
@@ -316,6 +330,12 @@ export class MagicOnItemPacketListener {
       return;
     }
     if (!this.canGrabGroundItem(player, groundItem)) return;
+    // Room first: a pickup handler may count the item as taken.
+    if (!this.canReceiveGroundItem(player, ItemOnGroundManager.rewardItem(player, groundItem, "telegrab"))) {
+      player.getInventory().full();
+      return;
+    }
+    if (ItemOnGroundManager.pickupHandled(player, groundItem, "telegrab")) return;
     if (ItemOnGroundManager.transferToInventory(player, groundItem, "telegrab") <= 0) return;
     PluginManager.emitCustomEvent("magic:telekinetic-grab", { player, itemId: groundItemId, position });
   }
@@ -560,8 +580,9 @@ export class MagicOnItemPacketListener {
       }
       return ItemOnGroundManager.canSee(player, item);
     });
-    candidates.sort((a, b) => b.getPosition().getZ() - a.getPosition().getZ());
-    return candidates[0] ?? null;
+    // The highest floor first, and on it the stack that Take would pick up.
+    const top = Math.max(...candidates.map((item) => item.getPosition().getZ()));
+    return ItemOnGroundManager.ownFirst(player, candidates.filter((item) => item.getPosition().getZ() === top));
   }
 
   public castOnItem(player: any, spellId: number, itemId: number, slot: number, source?: unknown): boolean {

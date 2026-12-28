@@ -13,7 +13,7 @@ object DbTypes {
     const val TABLE_GROUP = 39
     const val STRING = 36
 
-    private val CP1252: Charset = Charset.forName("windows-1252")
+    internal val CP1252: Charset = Charset.forName("windows-1252")
     private const val END_COLUMNS = 255
 
     /** A column of a row (or a table's default): [values] holds one value per type for each field, in order. */

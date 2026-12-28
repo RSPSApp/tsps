@@ -124,6 +124,7 @@ function makeWorld() {
     onNpcDialogueCondition(handler) { PluginManager.npcDialogueConditionHooks.push({ pluginName: "MedallionTest", handler }); },
     onNpcDialogueVariant() {},
     onInterfaceActionButton() {},
+    onItemDropPolicy() {},
     onAnyNpcInteraction(actions) { anyNpc = actions; },
     onPlayerLogin() {},
     registerArea() {},

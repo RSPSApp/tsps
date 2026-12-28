@@ -62,6 +62,7 @@ export function run(argv, { log = console.log, now = new Date() } = {}) {
 
   const before = new Date(args.before).toISOString();
   const database = new DatabaseSync(databasePath);
+  database.exec("PRAGMA busy_timeout = 5000");
   try {
     const history = new SqliteSaveHistory(database);
     const players = args.player

@@ -292,8 +292,12 @@ function postquestDoor(event) {
     return false;
   player.getMovementQueue().reset();
   player.getCombat().reset();
-  player.moveTo(new Common.core.Location(...Common.data.site.outside));
   event.handled = true;
+  // LocTeleports plays the trip in live's ticks (rsprox 3285@19761): black on the click, there three ticks later, back two after that.
+  const [x, y, z] = door.tile;
+  const trip = { player, handled: false, entry: { id: door.id, x, y, z, to: door.to, animTick: 1, tick: 4, fade: true, fadeInTicks: 2 } };
+  Common.api.emitCustomEvent("loc-teleports:travel", trip);
+  if (!trip.handled) player.moveTo(new Common.core.Location(...door.to));
   return true;
 }
 function gate(event) {
@@ -342,9 +346,6 @@ function beforePlayerDeath({ player }) {
     Records.died(player);
   }
 }
-function disconnect({ player }) {
-  Common.sessionOf(player)?.end();
-}
 function login({ player }) {
   player.getPacketSender().sendConfig(Common.data.awakenedKillCountVarp, Common.count(player, Common.AWAKENED_KILLS));
   if (Common.api.displacedAttribute(player, Common.INSIDE)) Common.clearSupplies(player);
@@ -388,7 +389,6 @@ function attach(api) {
   api.onObjectInteraction("Pestle and mortar", { Take: preparationObject });
   api.onObjectInteraction("Pickaxe", { Take: preparationObject });
   api.onPlayerBeforeDeath(beforePlayerDeath);
-  api.onPlayerDisconnect(disconnect);
   api.onPlayerLogin(login);
   api.onCustomEvent("gravestones:grave-location", grave);
   api.onCustomEvent("combat-achievements:kill-count", counts);

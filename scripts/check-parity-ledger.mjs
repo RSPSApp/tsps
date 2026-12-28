@@ -91,7 +91,7 @@ function assertExactKeys(obj, allowed, label) {
   }
 }
 
-function readJsonStrict(filePath, label) {
+export function readJsonStrict(filePath, label) {
   const raw = readFileSync(filePath, 'utf8');
   if (raw.charCodeAt(0) === 0xfeff) {
     assert.fail(`${label}: file starts with a UTF-8 BOM (save as UTF-8 without BOM)`);
@@ -108,7 +108,7 @@ function maxAllowedIsoDate() {
   return tomorrow.toISOString().slice(0, 10);
 }
 
-function assertIsoDate(value, label, { allowFuture = false } = {}) {
+export function assertIsoDate(value, label, { allowFuture = false } = {}) {
   assert.ok(typeof value === 'string' && ISO_DATE_RE.test(value), `${label}: expected YYYY-MM-DD date`);
   const parsed = new Date(`${value}T00:00:00Z`);
   assert.ok(
@@ -121,7 +121,7 @@ function assertIsoDate(value, label, { allowFuture = false } = {}) {
   }
 }
 
-function assertSafeStrings(value, label) {
+export function assertSafeStrings(value, label) {
   if (typeof value === 'string') {
     for (const { label: patLabel, re } of FORBIDDEN_PATTERNS) {
       assert.ok(!re.test(value), `${label}: contains forbidden ${patLabel}`);

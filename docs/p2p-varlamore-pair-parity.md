@@ -55,6 +55,9 @@ Sources: Discord recordings `A_Ruff_Situation.bin` and
 revision 241. Raw binaries and full transcripts stay outside the repository;
 the plugin data contains canonical dialogue metadata and quest NPC route tiles.
 The separate puppy follow-up is documented in `docs/p2p-ruff-puppies-parity.md`.
+Talia's eight lines after the quest have their animations from here and from no public recording; their ticks in
+these captures were not noted, so they are unverified. The quest's own talks follow two public recordings since
+2026-12-26: [docs/quests/a-ruff-situation/README.md](quests/a-ruff-situation/README.md).
 
 The main quest now uses varp5742 / varbit15889 and the captured stages:
 `5 → 10 → 15 → 20 → 25 → 30 → 35 → 40 → 45 → 50 → 55 → 60 → 65 → 66 → 70 → 75 → 80 → 85 → 90 → 95 → 100 → 105 → 110 → 115 → 120`.

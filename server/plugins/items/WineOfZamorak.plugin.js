@@ -131,6 +131,7 @@ function afterTick(player, run) {
 
 /** Take by hand: punished and guarded; the wine comes away a tick later only when allowed. */
 function takeWine(event) {
+  if (event.source === "telegrab") return; // grabWine's, at the cast
   const { player, groundItem } = event;
   if (releasedTakes.has(groundItem)) return;
   const spawn = spawnOf(groundItem);

@@ -11,6 +11,7 @@
  *   inside logs in outside. A death's grave goes outside the rocks (Wiki: unprotected items go to
  *   a grave).
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.Vardorvis");
 const Scoreboard = require("./Scoreboard.Vardorvis");
 
@@ -40,6 +41,9 @@ function areaClass() {
     getName() {
       return "Vardorvis' ritual site";
     }
+
+    /** Live: everything that lands on this room's floor lasts 18,000 ticks, tradeable or not, a scroll box and what a player drops by hand included (rsprox_transcripts/235/03344.txt, 234/03285.txt t19379, t19398). */
+    groundItemDespawnDelay() { return 18_000; }
 
     allowSummonPet() {
       return false;
@@ -172,6 +176,7 @@ function enter(player, awakened) {
   player.getMovementQueue().reset();
   travel(player, site.enterMessage, () => {
     if (session.ended) return;
+    if (died(player)) return session.end();
     session.area.enter(player);
     player.moveTo(session.tile(site.arrival));
     player.setAttribute(Common.INSIDE_ATTRIBUTE, true);
@@ -213,6 +218,7 @@ function leave(player) {
   player.getMovementQueue().reset();
   Common.api.emitCustomEvent("boss-hud:hide", { player, fade: false, afterTicks: 0 });
   travel(player, null, () => {
+    if (session.ended || died(player) || !session.area.contains(player.getLocation())) return; // gone another way already
     player.moveTo(Common.toWorld(Common.data.site.outside));
     session.end();
   });
@@ -255,11 +261,15 @@ function recoverOnLogin({ player }) {
   player.moveTo(Common.toWorld(Common.data.site.outside));
 }
 
+/** Wiki (Vardorvis): 75% off the grave's fee until 5 kills, as at the other three Desert Treasure II bosses. */
+const DISCOUNTED_KILLS = 5;
+
 /** A death here leaves its grave outside the rocks. */
 function graveOutside(request) {
   if (!sessionOf(request.player)) return;
   const [x, y, z] = Common.data.site.outside;
   request.tile = { x, y, z };
+  if (Common.normalKills(request.player) < DISCOUNTED_KILLS) request.feeMultiplier = 0.25;
 }
 
 /**
@@ -286,4 +296,4 @@ function attachSite(api) {
   api.onCustomEvent("vardorvis:quest-enter", questEnter);
 }
 
-module.exports = { attachSite, enter, enterQuest, leave, sessionOf, diedAtSite, LOC_SHAPE };
+module.exports = { attachSite, enter, enterQuest, leave, sessionOf, diedAtSite, LOC_SHAPE, _test: { areaClass } };

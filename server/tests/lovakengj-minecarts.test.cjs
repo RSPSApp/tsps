@@ -6,6 +6,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, beforeEach, test } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -80,7 +81,7 @@ function fakePlayer(x = 1519, y = 3732, coins = 100) {
     }),
     coins: () => money,
   };
-  return player;
+  return freeToAct(player);
 }
 
 const station = (key) => Common.data.stations.find((s) => s.key === key);
@@ -145,7 +146,7 @@ test("the transcript's fare conditions and its \"interface opens\" action", () =
   assert.equal(ask('If the player does not have 20 coins in their inventory:', 19), true);
   assert.equal(ask('If the player has 20 coins in their inventory:', 19), false);
   assert.equal(Travel.answerCondition({ player, npcId: 1, text: 'If the player has 20 coins in their inventory:' }), null);
-  const action = { player, npcId: 7227, text: '(Lovakengj Minecart Network interface opens.)', handled: false };
+  const action = { player, startedOn: player.getLocation(), npcId: 7227, text: '(Lovakengj Minecart Network interface opens.)', handled: false };
   Travel.onAction(action);
   assert.equal(action.handled, true);
   flush();
@@ -256,9 +257,8 @@ test('native task order lets a death cancel the three-tick ride before respawn',
   core.TaskManager.process();
   core.TaskManager.process();
   assert.equal(player.isDyingReturn(), true, 'the death task is still pending after states 4, 3 and 2');
-  // The native death task completes at state 0, two further cycles after state 2.
-  core.TaskManager.process();
-  core.TaskManager.process();
+  // The native death task completes at state 0, the seventh cycle after the blow.
+  for (let i = 0; i < 10 && player.isDyingReturn(); i++) core.TaskManager.process();
   assert.equal(player.isDyingReturn(), false, 'the actual death task completed');
   const spawn = core.GameConstants.DEFAULT_LOCATION;
   assert.deepEqual(at(player), [spawn.getX(), spawn.getY()], 'the death respawn owns the final position');

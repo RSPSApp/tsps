@@ -41,7 +41,7 @@
  * logout plays again from its balcony, gate, forge or Dimintheis.
  */
 
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const DATA = require("../data/defender-of-varrock-scenes.json");
 
 const BASE_SCENE = "defender-of-varrock-base";
@@ -345,7 +345,12 @@ function createScenes(api, ctx) {
       state.done = true;
       playing.delete(player);
       for (const key of Object.keys(state.cast)) drop(state, key);
-      for (const object of state.locs.splice(0)) ObjectManager.deregister(object, true);
+      // What the copy itself has there (the first gate) is drawn again in its place.
+      for (const object of state.locs.splice(0)) {
+        const own = state.scene.area.getTemplateObject(object.getLocation(), object.getType());
+        if (own) ObjectManager.replaceInPlace(object, own);
+        else ObjectManager.deregister(object, true);
+      }
       const last = state.kind === "balcony-2";
       if (!last) castBase(player, state.scene);
       closeChat(player);
@@ -453,7 +458,7 @@ function createScenes(api, ctx) {
       Scenes.face(player, [D.stand[0], D.stand[1] + 1]);
       actor(state, "arrav", D.arrav);
       at(player, state, 2, () => {
-        // 3063-3070: the player walks up to Arrav; clicks are refused all the while (protect).
+        // 3063-3070: the player walks up to Arrav; clicks are refused all the while (holdSceneClicks).
         Scenes.camera(player, D.camera.move, D.camera.look);
         player.setWalkOnly?.("defender-of-varrock:dream", true);
         player.getMovementQueue().setBlockMovement(false);
@@ -639,14 +644,9 @@ function createScenes(api, ctx) {
     Scenes.cancel(player);
   }
 
-  /** A cutscene moves on from the continue of its own lines, so Escape and world clicks are kept from closing them. */
-  function protect(event) {
-    if (playing.has(event.player)) event.handled = true;
-  }
-
   api.onPlayerLogout(loggedOut);
-  api.onCustomEvent("player:world-input", protect);
-  api.onCustomEvent("interface:close", protect);
+  // A cutscene moves on from the continue of its own lines, so no other click closes one.
+  holdSceneClicks(api, (player) => playing.has(player));
 
   return {
     DATA, enterBase, leaveBase, inBase, source, adopt, zombieDied, mist, takeMist, castBase,

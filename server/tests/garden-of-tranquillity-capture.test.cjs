@@ -898,13 +898,15 @@ test('planting without a seed dibber, or the sapling without a spade, is refused
 });
 
 /** Fishes with a fixed sequence of rolls; returns the tick the cast started. */
-async function castWith(t, rolls, { full = false } = {}) {
+async function castWith(t, rolls, { full = false, banked = false, finish = false } = {}) {
   const f = fixture(t, [3083, 3503, 0]);
   setStage(f, 40);
   const g = garden();
   g.vset(f.p, 977, 2);
   g.vset(f.p, 966, 1);
   f.p.getInventory().add(new core.Item(307, 1));
+  if (banked) f.p.getBank(0).setItem(0, new core.Item(6465, 1));
+  if (finish) quest.complete(f.p);
   if (full) for (let i = 0; i < 27; i++) f.p.getInventory().add(new core.Item(1511 + (i % 2) * 2, 1));
   const queue = [...rolls];
   const sung = [];
@@ -946,6 +948,30 @@ test('fishing the well: the catch clears varbit 966 and shows the ring in an ite
   assert.ok(dropped, 'the ring is on the player\'s tile');
   ItemOnGroundManager.deregister(dropped);
   assert.ok(cast !== undefined);
+});
+
+test('a ring in the well when the quest is done: the reward gives none, and fishing it back gives the one ring', async (t) => {
+  const { f } = await castWith(t, [0.01], { finish: true });
+  assert.equal(quest.isComplete(f.p), true);
+  assert.equal(f.amount(6465) + f.amount(4202), 0, 'no second ring while one is in the well');
+  f.step(8);
+  assert.equal(f.varbit(966), 0);
+  assert.equal(f.amount(6465), 1, 'the fished ring is theirs');
+});
+
+test('a ring in the well and another in the bank: fishing it back does not make a second', async (t) => {
+  const { f } = await castWith(t, [0.01], { banked: true });
+  f.step(8);
+  assert.equal(f.varbit(966), 0);
+  assert.equal(f.amount(6465), 0, 'none in the pack');
+  assert.equal(f.p.getBank(0).getAmount(6465), 1, 'the banked one is the player\'s ring');
+});
+
+test('the reward gives the ring when none is in the well', async (t) => {
+  const f = fixture(t, [3083, 3503, 0]);
+  setStage(f, 40);
+  quest.complete(f.p);
+  assert.equal(f.amount(6465), 1);
 });
 
 /** Stage 40 beside Bernald's vines with `items`, varbit 988 at `bernald`. */
@@ -1502,6 +1528,100 @@ test('Elstan\'s "I have those marigolds for you." only while the player has mari
     assert.equal(first[0], 'options');
     assert.equal(first[1][0], held ? 'I have those marigolds for you.' : 'What did I agree to do for delphinium seeds?');
     assert.ok(!first[1].some((text) => /^If the player/.test(text)), 'no condition text as an option');
+  }
+});
+
+const GARDENER_OPTIONS = ['Would you look after my crops for me?', 'Can you give me any farming advice?', 'Can you sell me something?', 'That\'s all, thanks.'];
+/** Talks to a quest gardener at stage 40 (or `stage`); the lines up to and including the first menu, then `choices`. */
+async function gardenerTalk(t, name, { stage = 40, varbits = {}, items = [], bank = [], grown, choices = [] } = {}) {
+  const f = fixture(t, [3055, 3304, 0]);
+  setStage(f, stage);
+  for (const [id, value] of Object.entries(varbits)) garden().vset(f.p, Number(id), value);
+  for (const id of items) f.p.getInventory().add(new core.Item(id, 1));
+  for (const id of bank) f.p.getBank(0).add(new core.Item(id, 1), false);
+  if (grown) { garden().setTimer(f.p, `${grown}-accepted`, Date.now() - 1000); grownQuestCrop(f, grown); }
+  await f.clickNpc(f.npc(npcId(name), [3055, 3305, 0]), 1);
+  return { f, lines: await f.talk(choices) };
+}
+
+test('a gardener talked to again opens one menu, the quest\'s question first (ticks 1451, 1770, 3765, 4744, 5740)', async (t) => {
+  for (const [name, varbit, crop, waiting, ready] of [
+    ['lyra', 968, 'lyra', 'What did you ask me to do?', 'Okay, I\'ve grown those onions like you asked.'],
+    ['kragen', 971, 'kragen', 'What did you ask me to do?', 'Okay, I\'ve grown those cabbages like you asked.'],
+  ]) {
+    for (const grown of [undefined, crop]) {
+      const { lines } = await gardenerTalk(t, name, { varbits: { [varbit]: 1 }, grown });
+      assert.deepEqual(lines, [['options', [grown ? ready : waiting, ...GARDENER_OPTIONS]]], `${name}, ${grown ? 'grown' : 'growing'}`);
+    }
+  }
+  const elstan = await gardenerTalk(t, 'elstan', { varbits: { 967: 1 }, items: [6010] });
+  assert.deepEqual(elstan.lines, [['options', ['I have those marigolds for you.', ...GARDENER_OPTIONS]]], 'no reminder beside the marigolds');
+});
+
+test('the crops handed over from that menu give the seeds (ticks 4744, 5740)', async (t) => {
+  const lyra = await gardenerTalk(t, 'lyra', { varbits: { 968: 1 }, grown: 'lyra', choices: [1] });
+  assert.equal(lyra.lines[1][2], 'Okay, I\'ve grown those onions like you asked.');
+  assert.deepEqual([lyra.f.amount(core.ItemIdentifiers.ORCHID_SEED), lyra.f.amount(core.ItemIdentifiers.ORCHID_SEED_2), lyra.f.varbit(968)], [3, 3, 3]);
+  const kragen = await gardenerTalk(t, 'kragen', { varbits: { 971: 1 }, grown: 'kragen', choices: [1] });
+  assert.equal(kragen.lines[1][2], 'Okay, I\'ve grown those cabbages like you asked.');
+  assert.deepEqual([kragen.f.amount(core.ItemIdentifiers.SNOWDROP_SEED), kragen.f.varbit(971)], [4, 3]);
+});
+
+const REPLACED = () => [
+  ['elstan', 967, 4, 982, [core.ItemIdentifiers.DELPHINIUM_SEED], 'Can I have some more delphinium seeds?', 4],
+  ['lyra', 968, 3, [984, 986], [core.ItemIdentifiers.ORCHID_SEED, core.ItemIdentifiers.ORCHID_SEED_2], 'Can I have some more orchid seeds?', 3],
+  ['kragen', 971, 3, 983, [core.ItemIdentifiers.SNOWDROP_SEED], 'Can I have some more snowdrop seeds?', 4],
+];
+
+test('replacement seeds only for lost ones: not while carried, banked or planted (Wiki, Elstan and Lyra; Kragen ours)', async (t) => {
+  for (const [name, varbit, value, patches, seeds, question, amount] of REPLACED()) {
+    const planted = Object.fromEntries([patches].flat().map((id) => [id, 4]));
+    for (const [why, state] of [['carried', { items: seeds }], ['banked', { bank: seeds }], ['planted', { varbits: planted }]]) {
+      const { lines } = await gardenerTalk(t, name, { ...state, varbits: { [varbit]: value, ...state.varbits } });
+      assert.deepEqual(lines, [['options', GARDENER_OPTIONS]], `${name}, ${why}`);
+    }
+    const lost = await gardenerTalk(t, name, { varbits: { [varbit]: value }, choices: [1] });
+    assert.deepEqual(lost.lines[0], ['options', [question, ...GARDENER_OPTIONS]], `${name}, lost`);
+    for (const seed of seeds) assert.equal(lost.f.amount(seed), amount, `${name}'s seeds again`);
+  }
+});
+
+test('Bernald asks how the grapes are once his seeds are planted, and replaces lost ones (Wiki)', async (t) => {
+  const planted = await gardenerTalk(t, 'bernald', { varbits: { 988: 5, 987: 4 } });
+  assert.equal(planted.lines[0][2], 'How are your grapes coming along?');
+  assert.equal(planted.f.amount(core.ItemIdentifiers.VINE_SEED), 0);
+  const lost = await gardenerTalk(t, 'bernald', { varbits: { 988: 5 } });
+  assert.equal(lost.lines[0][2], 'Do you have any more Burthorpe Vine seeds?');
+  assert.equal(lost.f.amount(core.ItemIdentifiers.VINE_SEED), 4);
+});
+
+test('the farming advice in a later talk returns to that menu', async (t) => {
+  for (const [name, varbit, value, , , question] of REPLACED()) {
+    const { lines } = await gardenerTalk(t, name, { varbits: { [varbit]: value }, choices: [3] });
+    assert.equal(lines[1][2], 'Can you give me any farming advice?');
+    assert.deepEqual(lines.at(-1), ['options', [question, ...GARDENER_OPTIONS]], name);
+  }
+});
+
+test('a full pack gets each gardener\'s own refusal and nothing else (Wiki)', async (t) => {
+  const full = Array(28).fill(952);
+  const states = [...REPLACED().map(([name, varbit, value]) => [name, { [varbit]: value }, [1]]), ['bernald', { 988: 5 }, []]];
+  for (const [name, varbits, choices] of states) {
+    const { f, lines } = await gardenerTalk(t, name, { varbits, items: full, choices });
+    assert.match(lines.at(-1)[2], /^I would give you some/, `${name}: ${JSON.stringify(lines)}`);
+    assert.ok(lines.every(([kind, who]) => kind === 'options' || who === 'player' || who === npcId(name)), `${name} alone speaks`);
+    assert.equal(f.amount(952), 28);
+    for (const [id, value] of Object.entries(varbits)) assert.equal(f.varbit(Number(id)), value);
+  }
+});
+
+test('after the quest the gardeners have their Farming talk again, with no quest seeds (ours)', async (t) => {
+  for (const [name, varbit, value, , seeds, question] of [...REPLACED(), ['dantaera', 976, 0, 0, [], 'Do you know how I could grow a White Tree?']]) {
+    const { f, lines } = await gardenerTalk(t, name, { stage: 60, varbits: { [varbit]: value } });
+    const options = lines.filter((line) => line[0] === 'options').flatMap((line) => line[1]);
+    assert.ok(options.includes('Would you look after my crops for me?'), `${name}: ${JSON.stringify(lines)}`);
+    assert.ok(!options.includes(question), name);
+    for (const seed of seeds) assert.equal(f.amount(seed), 0);
   }
 });
 

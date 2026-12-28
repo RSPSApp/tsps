@@ -19,6 +19,7 @@ const KING = 5822, HEAD = 10842, CORPSE = 21622, CORPSE_NO_HEAD = 21623;
 const NORTH_BRIDGE = [21316, 2385, 10263], NORTH_BRIDGE_SOUTH_END = [21317, 2385, 10260], EAST_BRIDGE_WEST_END = [21319, 2394, 10258];
 const NORTH_LANDING = [2385, 10264, 1];
 const KILLS = "quest.the_fremennik_isles.troll-kills";
+const FRIS_QUEST = 3311;
 const SLAIN = "quest.the_fremennik_isles.king-slain";
 const REACH = 5776, HOLD_ALOFT = 5777, GAP_JUMP = 3067, JUMP_SOUND = 2465, ROAR = 3405;
 const FADE = 174;
@@ -62,8 +63,10 @@ function actor(t, { stage = 19, kills = 10, at = [2385, 10266, 1], slain = false
   player.setAttribute(KILLS, kills);
   if (slain) player.setAttribute(SLAIN, 1);
 
-  const f = { player, messages: [], anims: [], cameras: [], looks: [], chats: [], sounds: [], fades: [], jumps: [], start: 0 };
+  const f = { player, messages: [], anims: [], cameras: [], looks: [], chats: [], sounds: [], fades: [], jumps: [], wire: [], start: 0 };
   const sender = player.getPacketSender();
+  const varbit = sender.sendVarbit.bind(sender);
+  t.mock.method(sender, "sendVarbit", (id, value) => { if (id === FRIS_QUEST) f.wire.push(value); return varbit(id, value); });
   const typed = sender.sendTypedMessage.bind(sender);
   t.mock.method(sender, "sendMessage", (text) => { f.messages.push(text); return sender; });
   t.mock.method(sender, "sendTypedMessage", (type, text, ...rest) => { f.messages.push(text); return typed(type, text, ...rest); });
@@ -233,6 +236,8 @@ test("his corpse takes his place 5 ticks after his death animation starts, and n
   let died = null;
   t.mock.method(king, "performAnimation", (value) => { if (value.getId() === 5775) died = core.World.getProcessCycle(); animate(value); });
   kill(f);
+  until("live's value for his death", () => f.wire.at(-1) === 320);
+  assert.equal(corpse(f, CORPSE), null, "sent as he dies");
   until("his corpse", () => corpse(f, CORPSE));
   assert.equal(core.World.getProcessCycle() - died, 5);
   assert.deepEqual(corpse(f, CORPSE), f.source(king.getLocation().getX(), king.getLocation().getY()));
@@ -264,6 +269,7 @@ for (const [side, column] of [["west", 0], ["east", 1]]) {
     assert.equal(f.now() - from, 8);
     assert.deepEqual(f.cameras.at(-1), [from + 8, "reset"]);
     assert.equal(f.stage(), 20);
+    assert.equal(f.wire.at(-1), 325);
     tick(3);
     assert.deepEqual(f.at(), at, "no step");
   });

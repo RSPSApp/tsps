@@ -178,12 +178,27 @@ function saveFromCold(player) {
   Shared.api().emitCustomEvent("ring-of-life:activate", { player, activated: false });
 }
 
+/** The tick each player was last overcome by the cold. */
+const overcomeAt = new WeakMap();
+
 function overcome(player) {
-  const { HitDamage, HitMask } = Shared.core();
+  const { HitDamage, HitMask, World } = Shared.core();
+  overcomeAt.set(player, World.getProcessCycle());
   player.sendMessage("<col=ef1020>The cold of the Wintertodt has overcome you!");
   Shared.stopAction(player);
   const hitpoints = player.getHitpoints();
   if (hitpoints > 0) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(hitpoints, HitMask.RED)]);
+}
+
+/**
+ * What the cold does kills quicker than a blow in a fight: 1 tick to the death animation and 5 to the respawn
+ * (rsprox 233/00732), where other deaths take 3 and 7 (PlayerDeathTask.DEATH_DELAY_TICKS).
+ */
+function attach(api) {
+  api.onPlayerBeforeDeath((event) => {
+    const { World } = Shared.core();
+    if (World.getProcessCycle() - (overcomeAt.get(event.player) ?? -Infinity) <= 1) event.delay = 0;
+  });
 }
 
 /** Every 100 ticks: 8% plus 1% per warm item. */
@@ -220,5 +235,5 @@ function ateFood(player, itemId, restores) {
 
 module.exports = {
   ATTR_WARMTH, POTION_RESTORE, WARM_ITEM_NAMES, WARM_ITEM_IDS,
-  isWarm, warmItems, warmthOf, setWarmth, restore, warmthDamageFor, hitsplatFor, damageFor, hurt, tick, enter, leave, ateFood,
+  isWarm, warmItems, warmthOf, setWarmth, restore, warmthDamageFor, hitsplatFor, damageFor, hurt, tick, enter, leave, ateFood, attach,
 };

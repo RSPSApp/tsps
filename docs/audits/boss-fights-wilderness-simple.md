@@ -202,10 +202,10 @@ Nothing was changed: the figures the Wiki gives are all present.
 | Max hit | 22 melee/ranged, 30 knockback, 50–70 whirlwind | 22 (NPC definition and cap), 0–30, the Whirlwind table |
 | Attack speed | 5 ticks | 5 |
 | Special cadence | no figure given | every fourth attack (calibrated) |
-| Knockback | up to 30, unavoidable, ≥40 kg equipped counters it, 2-tick stun | same; the stun's counter-attack is new |
+| Knockback | up to 30, unavoidable, ≥40 kg equipped counters it, 2-tick stun | same, timed as recorded: [gryphons.md](../gryphons.md) |
 | Corrosive spit | 3–12 damage six times over 32 ticks, one tile dodges it, unequipping stops it, ~125 ranged defence floors it at 3 | `hits: 6`, `every: 5`, `min: 3`, `max: 12`, `fullDefence: 125` |
 | Whirlwind | one every 3 ticks up to 5, stacking, armed 6 ticks after the last, bursting 15 seconds later | `count: 5`, `every: 3`, `armTicks: 6`, `burstTicks: 25`, the damage/radius table |
-| Messages | the four recorded lines, plus the Wiki's `devastating`, `heavyEquipment`, `regains` | recorded strings now used |
+| Messages | the recorded lines, plus the Wiki's `devastating` | recorded strings now used; the knockback's are in [gryphons.md](../gryphons.md) |
 | Respawn | 20 ticks | `respawnTicks: 20` |
 
 ## Unverified / left alone
@@ -230,9 +230,6 @@ Nothing was changed: the figures the Wiki gives are all present.
   the corrosion splats at ticks 2526, 2533, 2539 and 2545 (about six apart) before the boss died,
   which fits six hits every 6 ticks better than the data's 5. `every: 5` is documented as coming
   from a Wiki capture, so it was left alone — worth re-checking against a longer recording.
-- **Shellbane knockback counter, remaining detail.** "Knock it back one tile" and "grants the player
-  one additional attack free of attack delay" are not modelled; only the damage, the shove and the
-  message are.
 - **Zalcano's attack interval** (`every: [8, 12]`), the glowing-rock move (45 ticks), the boulder
   count and the golem walk speed are calibrated estimates; the Wiki gives no intervals and 4057 was
   not measured for them. The red ball that summons a golem is not sent as a projectile (the spawn
@@ -245,7 +242,7 @@ three books, 31 damage and transcript lines, and the Crazy archaeologist's volle
 burst, 24 damage and `Ow!` death line — both the pure rules and the specials driven against fakes.
 
 `server/tests/shellbane-gryphon.test.cjs` gained the stun: an uncountered heavy knockback is thrown
-back with `regains`, and hitting the gryphon inside the window cancels it.
+back with `regains`, and clicking the gryphon inside the window cancels it.
 
 Run:
 

@@ -40,6 +40,8 @@ class Fight {
     /** The tick from which Dusk's next attack is another prison. */
     this.nextPrison = Infinity;
     this.lightningUntil = 0;
+    /** The tick of the fight Dusk first walks on (data.bell). */
+    this.duskWalks = 0;
     this.stopped = false;
     this.attacks = { dusk: 0, dawn: 0 };
     this.lastTrample = -Infinity;
@@ -160,9 +162,9 @@ class Fight {
     }
   }
 
-  /** He stays where he is while he takes in her essence and while a cell stands (_enrage, _prison). */
+  /** He stays where he is as he wakes, while he takes in her essence and while a cell stands (_bell, _enrage, _prison). */
   holdDusk() {
-    this.dusk.getMovementQueue?.().setBlockMovement?.(Boolean(this.enraging || this.prison || this.winding));
+    this.dusk.getMovementQueue?.().setBlockMovement?.(Boolean(this.tickCount < this.duskWalks || this.enraging || this.prison || this.winding));
   }
 
   /** Two tiles wider from here on, Dusk grows about his middle and stays on the roof (_duskGrows). */
@@ -179,6 +181,7 @@ class Fight {
   tick(players) {
     if (this.stopped) return;
     this.tickCount += 1;
+    if (this.tickCount === this.duskWalks) this.holdDusk();
     this.checkPhase();
     // Dawn finished, whoever is credited with her death (Kills.GrotesqueGuardians.js also calls it);
     // at 0 hitpoints she waits for the rock hammer first.

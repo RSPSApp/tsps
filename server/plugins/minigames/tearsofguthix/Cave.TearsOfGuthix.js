@@ -30,6 +30,7 @@
  * `onGoal`; leaving early (asking Juna, death, logout) drinks nothing and keeps nothing.
  */
 
+const { died } = require("../../world/Landing");
 const Streams = require("./Streams.TearsOfGuthix");
 
 const STONE_BOWL = 4704;
@@ -418,7 +419,7 @@ function finish(player) {
   player.getPacketSender().sendInterfaceRemoval();
   startWalk(player, game, player.getLocation().equals(tile(BY_TAIL)) ? [OUTSIDE] : WALK_OUT);
   later(WALK_OUT_TICKS, () => {
-    if (games.get(player) === game && inCave(player)) {
+    if (games.get(player) === game && inCave(player) && !died(player)) {
       game.scriptedWalk.length = 0;
       player.getMovementQueue().clearHeldStep();
       player.moveTo(tile(OUTSIDE));
@@ -504,6 +505,9 @@ function collectTick(player, game) {
 
 function createCave() {
   class TearsOfGuthixCave extends core.Area {
+    /** The time in the cave runs down and the streams fill the bowl every tick. */
+    runsEveryTurnForBots() { return true; }
+
     process(mobile) {
       const player = mobile.isPlayer() ? mobile.getAsPlayer() : null;
       const game = player && games.get(player);

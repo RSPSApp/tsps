@@ -14,7 +14,8 @@ module.exports = function attachItems(api) {
   const pages = bookPagesFromSpreads(manual.spreads);
 
   api.onItemAction("Book", { Read: (event) => {
-    if (event.itemId !== MANUAL) return;
+    // Other items are called Book too (the Shield of Arrav one): false leaves the click to theirs.
+    if (event.itemId !== MANUAL) return false;
     event.handled = true;
     event.player.performAnimation(new Animation(CacheDefinitions.getSeqId(READ_SEQ)));
     openBook(event.player, manual.title, pages);

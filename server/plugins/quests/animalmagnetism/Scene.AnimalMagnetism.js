@@ -17,7 +17,7 @@
  * answer to that was not recorded. hidelocops has no sender here.
  */
 const DATA = require("./data/scene.json");
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 
 const VARIANT = "the-alive-undead-chickens-returning-to-alice-catching-the-chicken";
 const SCENE = "animal-magnetism-chicken-chase";
@@ -49,15 +49,18 @@ function createScene(api, common) {
     for (const [name, value] of DATA.varps) sender.sendConfig(cache.getVarpId(name), on ? value : 0);
   }
 
+  // Normal world 6a2e12566b9e46298af1fce846130f3c, ticks 1199 and 1304.
+  const jingleLengthMs = { 235: 104000, 236: 5000 };
+
   /** Silence, then the jingle (1679 and 1833); the copy's own track is silence, so the farm's music stays off. */
   function music(player, jingle) {
     const session = player.getSession?.();
     if (typeof session?.setCurrentMusicTrack === "function") {
       session.setCurrentMusicTrack(DATA.silence);
-      player.getPacketSender().sendJingle(jingle);
-      return;
+    } else {
+      player.getPacketSender().sendSong(DATA.silence);
     }
-    player.getPacketSender().sendSong(DATA.silence).sendJingle(jingle);
+    player.getPacketSender().sendJingle(jingle, jingleLengthMs[jingle]);
   }
 
   function closeChat(player) {
@@ -205,14 +208,12 @@ function createScene(api, common) {
   }
 
   /**
-   * The chase moves on from the continue of its own lines: Escape or a click on the world that dropped the chat
-   * would leave the player in the copy with movement locked. Both are kept while a line is up.
+   * The chase moves on from the continue of its own lines: a click that dropped the chat would leave the player in
+   * the copy with movement locked.
    */
-  function protect(event) {
-    if (playing.has(event.player) && event.player.getDialogueManager().isActive()) event.handled = true;
-  }
+  holdSceneClicks(api, (player) => playing.has(player));
 
-  return { play, loggedOut, protect, isPlaying: (player) => playing.has(player), DATA, VARIANT, STAGE_AFTER: STAGE.CHICKENS };
+  return { play, loggedOut, isPlaying: (player) => playing.has(player), DATA, VARIANT, STAGE_AFTER: STAGE.CHICKENS };
 }
 
 module.exports = { createScene };

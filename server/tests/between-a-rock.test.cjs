@@ -181,6 +181,72 @@ test("the Dwarven lore book: Read opens its three spreads; at stage 40 opening r
   assert.equal(H.shown(f)?.text, "That certainly was an interesting read! You now have enough info for Dondakan. You should go back to him.");
 });
 
+const LOST = "Say, you wouldn't happen to have another copy of that book, would you?";
+
+test("Rolad replaces a Dwarven lore book lost before it was read, and only a lost one", async (t) => {
+  const f = H.actor(t, { stage: 40, at: [2863, 9876, 0] });
+  const npc = H.spawn(f, 4894, [2862, 9876, 0]);
+  await H.talk(f, npc);
+  assert.equal(H.shown(f)?.text, LOST);
+  assert.equal(amount(f, ITEMS.book), 1);
+  await H.finishChat(f);
+  await H.talk(f, npc);
+  assert.equal(H.shown(f)?.text, "Thanks again for that book, I really appreciate it.");
+  assert.equal(amount(f, ITEMS.book), 1);
+});
+
+for (const [stage, held] of [
+  [40, "Thanks again for that book, I really appreciate it."],
+  ...[50, 60, 70].map((stage) => [stage, "That was quite an interesting book you gave me."]),
+  [80, "You've been so helpful with that book, I was wondering, can you help me with something else as well?"],
+  [90, "You've been so helpful with that book, I was wondering, can you help me with something else as well?"],
+]) {
+  test(`stage ${stage}: Rolad gives no second book while one is banked or there is no room, and one once it is lost`, async (t) => {
+    const f = H.actor(t, { stage, at: [2863, 9876, 0] });
+    const npc = H.spawn(f, 4894, [2862, 9876, 0]);
+    const finish = async () => {
+      await H.finishChat(f);
+      if (H.shown(f)?.who !== "menu") return;
+      await H.choose(f, "You are rather a forgetful person, aren't you?");
+      await H.finishChat(f);
+    };
+    const inventory = f.player.getInventory(), bank = f.player.getBank(0);
+    bank.add(new H.core.Item(ITEMS.book, 1), false);
+    await H.talk(f, npc);
+    assert.equal(H.shown(f)?.text, held, "the book is in the bank");
+    assert.equal(amount(f, ITEMS.book), 0);
+    await finish();
+    bank.deleteNumber(ITEMS.book, 1);
+    while (inventory.getFreeSlots()) inventory.add(new H.core.Item(954, 1), false);
+    await H.talk(f, npc);
+    assert.equal(H.shown(f)?.text, held, "he does not say he gave a book that did not fit");
+    assert.equal(amount(f, ITEMS.book), 0);
+    await finish();
+    inventory.deleteNumber(954, 1);
+    await H.talk(f, npc);
+    assert.equal(H.shown(f)?.text, LOST);
+    assert.equal(amount(f, ITEMS.book), 1);
+  });
+}
+
+test("Rolad gives no second book while the base schematic torn from it is banked", async (t) => {
+  const f = H.actor(t, { stage: 80, at: [2863, 9876, 0] });
+  const npc = H.spawn(f, 4894, [2862, 9876, 0]);
+  f.player.getBank(0).add(new H.core.Item(ITEMS.base, 1), false);
+  await H.talk(f, npc);
+  assert.equal(H.shown(f)?.text, "I found your schematics! You wrote them down on one of the pages of that book you gave me!");
+  assert.equal(amount(f, ITEMS.book), 0);
+});
+
+test("the book Rolad puts in the pages' slot counts as found for the house bookcase", async (t) => {
+  const f = H.actor(t, { stage: 30, items: [4573], at: [2863, 9876, 0] });
+  const npc = H.spawn(f, 4894, [2862, 9876, 0]);
+  await H.talk(f, npc);
+  for (let i = 0; i < 12 && amount(f, ITEMS.book) === 0; i++) await H.continueLine(f);
+  assert.equal(amount(f, ITEMS.book), 1);
+  assert.deepEqual(f.player.getAttribute("construction:books-found"), [27], "enum 5210 slot 27");
+});
+
 test("tearing out the schematic: from stage 80 closing the book shows the picture, asks, and the base schematic takes the book's slot (ticks 2151-2170)", async (t) => {
   const f = H.actor(t, { stage: 80, items: [ITEMS.book], at: [3022, 3450, 0] });
   const slot = f.player.getInventory().getSlotForItemId(ITEMS.book);
@@ -460,6 +526,14 @@ test("the helmet off mid-leap: the player stays out and takes no fire damage", a
   assert.equal(H.callsNamed(f, "sendVarbit").filter((call) => call.args[0] === 12393).at(-1)?.args[1], 0, "not left busy");
 });
 
+test("In Between plays in Dondakan's mine after the quest, and not before (its cache hint)", async (t) => {
+  for (const [stage, track] of [[90, null], [100, 370]]) {
+    const f = H.actor(t, { stage, worn: [ITEMS.helmet], at: [2420, 4965, 0] });
+    H.tick(f);
+    assert.equal(f.player.getArea().getMusicTrack(f.player), track, `stage ${stage}`);
+  }
+});
+
 test("after the quest the helmet off leaves the mine; a login inside it, or in the cannon's cutscene area, is outside", async (t) => {
   const f = H.actor(t, { stage: 100, worn: [ITEMS.helmet], at: [2420, 4965, 0] });
   H.tick(f);
@@ -494,4 +568,66 @@ test("a visit ended without the helmet coming off (a teleport) takes its time wi
   assert.equal(H.shown(g), null, "the warning is gone");
   H.ticks(g, 5);
   assert.equal(Mine.timing(g.player), false);
+});
+
+test("the Avatar follows the gold ore carried at any time: blue and regenerating under six, level 125 at six, blue again below (Wiki)", async (t) => {
+  const f = H.actor(t, { stage: 90, worn: [ITEMS.helmet], items: Array(3).fill(ITEMS.goldOre), at: [2374, 4956, 0] });
+  Mine.startTimer(f.player);
+  await H.objectOption(f, 5979, [2373, 4956], 2);
+  H.ticks(f, 2);
+  const findAvatar = () => [...H.core.World.getNpcs()].find((npc) => npc && npc.getOwner?.() === f.player && npc.getId() >= 1227 && npc.getId() <= 1235);
+  for (let i = 0; i < 150 && !findAvatar(); i++) {
+    if (H.shown(f)) await H.continueLine(f);
+    else H.tick(f);
+  }
+  const avatar = findAvatar();
+  assert.ok(avatar, "the Avatar comes after the Being's last line");
+  assert.ok([1227, 1230, 1233].includes(avatar.getId()), `with three ore it comes blue (level 0), got ${avatar.getId()}`);
+  avatar.setHitpoints(50);
+  H.ticks(f, 2);
+  assert.equal(avatar.getHitpoints(), avatar.getMaxHitpoints(), "under six ore every hit regenerates at once");
+
+  // A multi-splat hit on the blue Avatar: each splat is cut to what is left, a miss stays 0, and the sum never kills it.
+  const { PendingHit } = require("../dist/game/content/combat/hit/PendingHit");
+  const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
+  avatar.setHitpoints(60);
+  const hit = new PendingHit(f.player, avatar, CombatFactory.MELEE_COMBAT, { delay: 0, hitAmount: 4, damage: 1, rollAccuracy: false });
+  [30, 30, 0, 20].forEach((damage, i) => hit.getHits()[i].setDamage(damage));
+  hit.updateTotalDamage();
+  const splats = avatar.manipulateHit(hit).getHits().map((splat) => splat.getDamage());
+  assert.deepEqual(splats, [30, 29, 0, 0], "cut splat by splat to 59, the miss still a miss");
+  assert.ok(splats.reduce((a, b) => a + b, 0) < 60);
+  H.ticks(f, 2);
+
+  // Hits resolved in the same tick are queued before any lands, and direct damage (a thrall, recoil, poison) never
+  // passes the hit hook: each splat is capped as it lands, so their sum can't kill an unharmable Avatar either.
+  const { HitDamage } = require("../dist/game/content/combat/hit/HitDamage");
+  const { HitMask } = require("../dist/game/content/combat/hit/HitMask");
+  let cycle = 1_000_000;
+  const sameTick = (...amounts) => {
+    const queue = avatar.getCombat().getHitQueue();
+    queue.addPendingDamage(amounts.map((amount) => new HitDamage(amount, HitMask.RED)));
+    queue.process(cycle++);
+  };
+  avatar.setHitpoints(avatar.getMaxHitpoints());
+  sameTick(avatar.getMaxHitpoints() - 50, avatar.getMaxHitpoints() - 50);
+  assert.ok(avatar.getHitpoints() >= 1, `blue: two same-tick hits leave it standing (${avatar.getHitpoints()})`);
+  H.ticks(f, 2);
+
+  f.player.getInventory().add(new H.core.Item(ITEMS.goldOre, 3), false);
+  H.ticks(f, 2);
+  assert.equal(avatar.getId(), avatar.getRealId() + 1, "six ore carried: the same form's level-125 strength");
+  assert.ok([1228, 1231, 1234].includes(avatar.getId()), `no longer blue, got ${avatar.getId()}`);
+  assert.equal(avatar.getHitpoints(), avatar.getMaxHitpoints(), "it kept its share of hitpoints (ours: it was full)");
+  avatar.setHitpoints(40);
+  H.ticks(f, 2);
+  assert.equal(avatar.getHitpoints(), 40, "with six ore carried the damage sticks");
+
+  f.player.getInventory().deleteNumber(ITEMS.goldOre, 3);
+  // The ore has just left the pack and the Avatar is still in its level-125 form until the next tick's change.
+  sameTick(20, 20);
+  assert.ok(avatar.getHitpoints() >= 1, `level 125 with the ore just dropped: two hits of 20 on 40 leave it standing (${avatar.getHitpoints()})`);
+  H.ticks(f, 2);
+  assert.equal(avatar.getId(), avatar.getRealId(), "dropping under six turns it blue again");
+  assert.equal(avatar.getHitpoints(), avatar.getMaxHitpoints(), "and it is regenerating again");
 });

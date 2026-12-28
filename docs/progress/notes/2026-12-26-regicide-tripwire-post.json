@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Regicide",
+  "note": "2026-12-26, branch fix/regicide-tripwire-post: Step-over on a tripwire's post now crosses the wire between the posts and a snag fires all four arrow traps (rsprox 230/2972 t20157-20162). Half of the posts fired only the two traps on their own side, and a player already on the wire was turned back to the side they came from. Verified by server/tests/regicide-isafdar.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/regicide/Isafdar.Regicide.js",
+    "server/tests/regicide-isafdar.test.cjs"
+  ]
+}

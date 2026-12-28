@@ -14,6 +14,8 @@
  * is the one owned least (ties: garb, hood, robe, boots). Wiki ("Bruma torch"): the torches
  * counted are those in the bank, inventory and the POH magic wardrobe.
  *
+ * Wiki ("Phoenix"): the phoenix is fifteen times more common at 200 million Firemaking experience.
+ *
  * A league's boosted drops ("drops:chance" { player, source: "Wintertodt", rules }) make a
  * unique that many times as likely: 1/150 at 5x is 5/150 (the Wiki's 1/30).
  */
@@ -70,6 +72,8 @@ const MAIN_TABLE_TOTAL = 25;
 const UNIQUE_CHANCE = {
   PHOENIX: 5000, DRAGON_AXE: 10000, TOME: 1000, WARM_GLOVES: 150, BRUMA_TORCH: 150, PYROMANCER: 150, BURNT_PAGE: 45,
 };
+const MAX_XP = 200000000;
+const MAX_XP_PHOENIX_BONUS = 15;
 const PYROMANCER_PIECES = ["PYROMANCER_GARB", "PYROMANCER_HOOD", "PYROMANCER_ROBE", "PYROMANCER_BOOTS"];
 const EXTRA_COPIES = 3;
 
@@ -165,10 +169,15 @@ function pyromancerPiece(player) {
   return best.id;
 }
 
+/** How many times as likely the player's Firemaking experience makes the phoenix. */
+function phoenixBonus(player) {
+  return player.getSkillManager().getExperience(Shared.core().Skill.FIREMAKING) >= MAX_XP ? MAX_XP_PHOENIX_BONUS : 1;
+}
+
 /** One search's reward: `{ id, amount, pet? }`. `boost(name)` is dropBoost's. */
 function roll(player, random = Math.random, boost = dropBoost(player)) {
   const I = ids();
-  if (oneIn(random, UNIQUE_CHANCE.PHOENIX)) return { id: I.PHOENIX, amount: 1, pet: true };
+  if (oneIn(random, UNIQUE_CHANCE.PHOENIX, phoenixBonus(player))) return { id: I.PHOENIX, amount: 1, pet: true };
   if (oneIn(random, UNIQUE_CHANCE.DRAGON_AXE, boostOf(boost, I.DRAGON_AXE))) return { id: I.DRAGON_AXE, amount: 1 };
   if (oneIn(random, UNIQUE_CHANCE.TOME, boostOf(boost, I.TOME_OF_FIRE_EMPTY_))) return { id: I.TOME_OF_FIRE_EMPTY_, amount: 1 };
   if (oneIn(random, UNIQUE_CHANCE.WARM_GLOVES, boostOf(boost, I.WARM_GLOVES))) {

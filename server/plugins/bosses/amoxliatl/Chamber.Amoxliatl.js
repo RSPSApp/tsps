@@ -7,9 +7,11 @@
  * out - ends it; a player saved inside comes back outside the door, and a death there leaves its
  * grave outside the door too (Wiki: "a grave outside the instance").
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.Amoxliatl");
 
 const CHUNK = 8;
+const HAND_DROP_TICKS = 300;
 const QUEST_KEY = "the_heart_of_darkness";
 
 /** Per player: their chamber while they are in it. */
@@ -30,6 +32,12 @@ function areaClass() {
     getName() {
       return "Amoxliatl's chamber";
     }
+
+    /**
+     * Live: what a kill leaves on this room's floor lasts 18,000 ticks, tradeable or not, a scroll box too
+     * (rsprox_transcripts/237/01140.txt t9909, a Leagues world). What a player drops by hand is {@link onItemDropPolicy}'s.
+     */
+    groundItemDespawnDelay() { return 18_000; }
 
     /** Her own chamber's copy: league tasks judge its tiles as map square 5446's (Common.LeagueTasks sourceTile). */
     countsAsSourceMap() {
@@ -225,6 +233,7 @@ function enterChamber(player, echoToken = null) {
   player.getMovementQueue().reset();
   Common.travel(player, () => {
     if (session.ended) return;
+    if (died(player)) return session.end();
     if (echoToken && (!validateEcho(player, echoToken) || !questComplete(player) || !player.getLocation().equals(origin) || player.getHitpoints() <= 0)) { session.end(); return; }
     const { arrival, arrivalFace, music, spawn } = Common.data;
     session.area.enter(player);
@@ -273,6 +282,7 @@ function questFight(request) {
   request.handled = true;
   Common.travel(request.player, () => {
     if (session.ended) return;
+    if (died(request.player)) return session.end();
     session.area.enter(request.player);
     const { music, spawn } = Common.data;
     request.player.moveTo(session.tile([1371, 4511, 0]));
@@ -292,7 +302,7 @@ function leave(player) {
 
 function leaveChamber(player) {
   player.getMovementQueue().reset();
-  Common.travel(player, () => leave(player));
+  Common.travel(player, () => !died(player) && leave(player));
 }
 
 /** Exit asks first. */
@@ -327,7 +337,15 @@ function graveOutside(request) {
   request.tile = { x, y, z };
 }
 
+/** What a player drops by hand in the chamber lies the ordinary 300 ticks (rsprox_transcripts/237/01140.txt t8579); a stack with its own lifetime keeps it. */
+function onItemDropPolicy(event) {
+  if (!(event.player?.getPrivateArea?.() instanceof areaClass())) return;
+  if (event.ground?.despawnDelay != null) return;
+  event.ground = { ...event.ground, despawnDelay: HAND_DROP_TICKS };
+}
+
 function attachChamber(api) {
+  api.onItemDropPolicy(onItemDropPolicy);
   api.persistAttribute(Common.INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onPlayerLogin(recoverOnLogin);
   api.onCustomEvent("gravestones:grave-location", graveOutside);
@@ -340,4 +358,4 @@ function attachChamber(api) {
   api.onObjectInteraction("Ice blockage", { Exit: exit, "Quick-exit": quickExit });
 }
 
-module.exports = { attachChamber, sessionOf, leave, _test: { get AreaClass() { return areaClass(); } } };
+module.exports = { attachChamber, sessionOf, leave, onItemDropPolicy, _test: { get AreaClass() { return areaClass(); } } };

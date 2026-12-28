@@ -10,9 +10,10 @@
  *   a tick later still, the dead vent 7 ticks after them (live recording, 11 lungs).
  */
 const Common = require("./Common.AbyssalSire");
-const { isDemonbaneAttack } = require("../../combat/effects/Demonbane.EquipmentEffects");
+const { isDemonbaneHit } = require("../../combat/effects/Demonbane.EquipmentEffects");
+const { attackWeaponName } = require("../../combat/effects/AttackWeapon");
 
-const HOLY_WATER = "Holy water";
+const HOLY_WATER = "holy water";
 /** Ticks between the tentacles message, so a fast weapon doesn't flood the chat. */
 const MESSAGE_TICKS = 5;
 
@@ -28,7 +29,10 @@ function setDamage(hit, damage) {
   hit.updateTotalDamage();
 }
 
+/** The top of the attack's own roll; one that rolled none (a fixed hit) has the player's maximum hit. */
 function maxHitOf(player, hit) {
+  const rolled = Math.max(0, ...hit.getHits().map((part) => part.getRolledMaximum?.() ?? 0));
+  if (rolled > 0) return rolled;
   const { DamageFormulas } = Common.core;
   return Math.max(0, DamageFormulas.sourceMaxHit(player, hit.getCombatType()) || 0);
 }
@@ -53,8 +57,7 @@ function lungHit({ npc, hit }) {
     return;
   }
   if (!hit.isAccurate()) return;
-  const weapon = attacker.getEquipment?.()?.getItems?.()?.[Common.core.Equipment.WEAPON_SLOT]?.getDefinition?.()?.getName?.();
-  if (isDemonbaneAttack(attacker) && weapon !== HOLY_WATER) {
+  if (isDemonbaneHit(hit, attacker) && attackWeaponName(hit, attacker) !== HOLY_WATER) {
     setDamage(hit, npc.getHitpoints());
     // Live shows the destroying hit as a max hit (hitsplat 43, all 11 recorded).
     const [first] = hit.getHits();

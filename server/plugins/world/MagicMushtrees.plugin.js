@@ -18,6 +18,8 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { maySetOff, tileOf } = require("./LastClick");
+const { aboard } = require("./Landing");
 
 const INTERFACE = 608;
 const MENU_ATTRIBUTE = "magic-mushtrees:from";
@@ -43,6 +45,9 @@ const ALREADY_THERE = "You are already at that Magic Mushtree.";
 /** Calibrated: no source gives the line. */
 const UNDISCOVERED = "You haven't discovered that Magic Mushtree yet.";
 const TREE_REACH = 3;
+
+/** The tile each player opened the menu on. */
+const openedOn = new WeakMap();
 
 let core = null;
 let mushtrees = [];
@@ -82,6 +87,7 @@ function useMushtree(event) {
   const here = mushtreeAt(object.getLocation());
   discover(player, here);
   player.setAttribute(MENU_ATTRIBUTE, here);
+  openedOn.set(player, tileOf(player));
   sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]);
   player.setInterfaceId(INTERFACE);
   sender.sendSubInterface(MAIN_MODAL, INTERFACE, 0);
@@ -97,6 +103,7 @@ function crawlTo(player, landing) {
   fade(player, true);
   const movement = player.getMovementQueue();
   movement.setBlockMovement(true).reset();
+  const stillAboard = aboard(player);
   let tick = 0;
   TaskManager.submit(new (class extends Task {
     constructor() { super(1, player, false); }
@@ -106,7 +113,7 @@ function crawlTo(player, landing) {
         this.stop();
         return;
       }
-      if (tick === MOVE_TICKS) player.moveTo(new Location(landing[0], landing[1], landing[2]));
+      if (tick === MOVE_TICKS && stillAboard()) player.moveTo(new Location(landing[0], landing[1], landing[2]));
       if (tick === FADE_IN_TICKS) {
         movement.setBlockMovement(false);
         fade(player, false);
@@ -140,7 +147,7 @@ function chooseMushtree(event) {
     return;
   }
   player.setAttribute(MENU_ATTRIBUTE, null);
-  crawlTo(player, mushtrees[index].landing);
+  if (maySetOff(player, { from: openedOn.get(player), menu: INTERFACE })) crawlTo(player, mushtrees[index].landing);
   // As captured: the interface closes once the fade has started.
   player.getPacketSender().closeSubInterface(MAIN_MODAL);
   player.getPacketSender().sendInterfaceScript(SCRIPT_RESTORE_INPUT);

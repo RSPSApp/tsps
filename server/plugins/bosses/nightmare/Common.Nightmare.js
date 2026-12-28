@@ -5,6 +5,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 /** Set while the player is in a dream, so a login there puts them back in the sanctuary. */
 const INSIDE_ATTRIBUTE = "nightmare:inside";
@@ -157,8 +158,7 @@ function strike(npc, player, style, maxHit, delay, { accurate = false, prayed = 
   CombatFactory.applyStyleDamage(hit, Math.max(0, Math.floor(maxHit)), { bypassProtectionPrayer: true });
   const factor = prayed ? prayed(style, protectedStyle(player)) : 1;
   if (factor !== 1) {
-    for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * factor));
-    hit.updateTotalDamage();
+    hit.multiplyRolls(factor);
   }
   player.getCombat().getHitQueue().addPendingHit(hit, World.getProcessCycle() + Math.max(0, delay));
   return hit;
@@ -183,10 +183,12 @@ function clearObject(fight, object) {
 function damage(target, amount, fight = null, allowedForPerfect = false) {
   const { HitDamage, HitMask } = core;
   const value = Math.max(0, Math.floor(amount));
+  const hit = blockNow(target, new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE).markAttack());
   if (fight?.phosani && !allowedForPerfect) {
-    require("./CombatAchievements.Nightmare").damageTaken(fight, target, value);
+    require("./CombatAchievements.Nightmare").damageTaken(fight, target, hit.getDamage());
   }
-  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE)]);
+  target.getCombat().getHitQueue().addPendingDamage([hit]);
+  return hit.getDamage();
 }
 
 function heal(target, amount) {
@@ -238,6 +240,13 @@ function updateAway(player, update, reason) {
  */
 const leaving = (player) => !away(player) && core.World?.getRemovePlayerQueue?.()?.includes(player) === true;
 
+/** Where a player's save puts them in the open world: where they stand, or outside Death's Office for one who is in there. */
+function savedTile(player) {
+  const query = { player, tile: null };
+  api.emitCustomEvent("deaths-office:outside", query);
+  return query.tile ?? player.getLocation().clone();
+}
+
 /**
  * Where a payee's loot lands, { where, area }. Inside the boss's instance `area` (`inside`), on the tile `here` in it.
  * Otherwise where they can pick it up, as the instance can't be entered again and goes when it empties: on their tile
@@ -246,10 +255,11 @@ const leaving = (player) => !away(player) && core.World?.getRemovePlayerQueue?.(
  * (where the area puts a player logging out), else where they stand. Neither the Wiki nor any recording covers this.
  */
 function lootSpot(player, area, { inside, here, logoutTile }) {
-  if (leaving(player)) return { where: inside ? toLocation(logoutTile) : player.getLocation().clone(), area: null };
+  if (leaving(player)) return { where: inside ? toLocation(logoutTile) : savedTile(player), area: null };
   if (inside) return { where: here, area };
   const own = away(player) ? null : player.getPrivateArea?.() ?? null;
-  return { where: player.getLocation().clone(), area: own && own !== area && !own.isDestroyed?.() ? own : null };
+  if (own && own !== area && !own.isDestroyed?.()) return { where: player.getLocation().clone(), area: own };
+  return { where: savedTile(player), area: null };
 }
 
 module.exports = {

@@ -206,7 +206,7 @@ function handIn(player, bounty) {
   return true;
 }
 
-/** The coins: in the inventory, or the bank when it has no room for them. */
+/** The coins: in the inventory, else the bank, else (ours) at their feet. */
 function payCoins(player, amount) {
   const { Item, Bank } = common.core();
   const inventory = player.getInventory();
@@ -214,7 +214,12 @@ function payCoins(player, amount) {
     inventory.add(new Item(COINS, amount), true);
     return;
   }
-  player.getBank(Bank.getTabForItem(player, COINS)).add(new Item(COINS, amount), true);
+  const bank = player.getBank(Bank.getTabForItem(player, COINS));
+  if (!Bank.takesDeliveries(player) || bank.getAddableAmount(new Item(COINS, amount)) < amount) {
+    inventory.forceAdd(player, new Item(COINS, amount));
+    return;
+  }
+  bank.add(new Item(COINS, amount), true);
   player.sendMessage("The coins have been sent to your bank.");
 }
 
@@ -270,5 +275,6 @@ module.exports = attach;
 module.exports.bountyOf = bountyOf;
 module.exports.onHarvest = onHarvest;
 module.exports.claim = claim;
+module.exports.payCoins = payCoins;
 module.exports.sendCounters = sendCounters;
 module.exports.COUNTER_VARBITS = COUNTER_VARBITS;

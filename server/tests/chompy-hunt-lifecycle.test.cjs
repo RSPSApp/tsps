@@ -37,23 +37,25 @@ const actors = (f, id) => [...core.World.getNpcs()].filter(n => n?.getOwner?.() 
 const birds = f => actors(f, core.NpcIdentifiers.CHOMPY_BIRD);
 const bait = f => actors(f, core.NpcIdentifiers.BLOATED_TOAD);
 
-test("bait waits 25 ticks, makes four independent 1/5 attempts, then bursts", t => {
+test("bait makes four independent 1/5 attempts, 24, 49, 74 and 99 ticks after it is placed, then bursts", t => {
   const f = setup(t);
   let rolls = 0;
   t.mock.method(Math, "random", () => { rolls++; return 0.2; });
   assert.ok(f.hunt.place(f.player));
   f.player.setLocation(new core.Location(3200, 3200));
   assert.equal(bait(f).length, 1);
-  tick(24);
+  tick(23);
   assert.equal(rolls, 0);
   assert.equal(birds(f).length, 0);
   for (let age = 25; age <= 100; age += 25) {
     tick(age === 25 ? 1 : 25);
-    assert.equal(rolls, age / 25, "one roll at each 25-tick boundary; exactly .2 fails");
+    assert.equal(rolls, age / 25, "one roll 25 ticks after the last; exactly .2 fails");
     assert.equal(birds(f).length, 0);
   }
-  assert.equal(bait(f).length, 0);
   assert.equal(f.expired.length, 1);
+  assert.equal(bait(f).length, 1, "the toad is still there to be seen bursting");
+  tick(1);
+  assert.equal(bait(f).length, 0);
   tick(100);
   assert.equal(rolls, 4, "expired bait has no fifth attempt");
 });
@@ -62,10 +64,11 @@ test("success at the fourth boundary is processed before the bait bursts", t => 
   const f = setup(t);
   t.mock.method(Math, "random", () => 0.2);
   f.hunt.place(f.player);
-  tick(99);
+  tick(98);
   t.mock.method(Math, "random", () => 0.199999);
   tick(1);
   assert.equal(birds(f).length, 1);
+  tick(1);
   assert.equal(bait(f).length, 0);
   const bird = birds(f)[0], origin = f.player.getLocation();
   const distance = Math.max(Math.abs(origin.getX() - bird.getLocation().getX()), Math.abs(origin.getY() - bird.getLocation().getY()));
@@ -84,8 +87,8 @@ test("#6281: a bird never lands on the sea off Rantz's coast", t => {
     f.player.setLocation(at);
     assert.ok(f.hunt.place(f.player));
     pick = 0;
-    tick(24);
-    // The 25th tick rolls (0 succeeds) and then picks a landing tile spread across the candidates.
+    tick(23);
+    // The next tick rolls (0 succeeds) and then picks a landing tile spread across the candidates.
     let calls = 0;
     t.mock.method(Math, "random", () => (calls++ === 0 ? 0 : i / 50));
     tick(1);
@@ -108,7 +111,7 @@ test("successful bait stops rolling and concurrent bait keeps its own birth tick
   tick(10);
   f.player.setLocation(new core.Location(2636, 2966));
   f.hunt.place(f.player);
-  tick(14);
+  tick(13);
   assert.equal(birds(f).length, 0);
   tick(1);
   const first = birds(f)[0];
@@ -118,14 +121,14 @@ test("successful bait stops rolling and concurrent bait keeps its own birth tick
   tick(1);
   assert.equal(birds(f).length, 2);
   assert.ok(birds(f).includes(first), "a second bait must not replace the first bird");
-  tick(65);
+  tick(66);
   assert.equal(f.attracted.length, 2, "neither successful bait rolls for a second bird");
   assert.equal(bait(f).length, 1, "the second bait has its own later expiry");
   assert.equal(birds(f).length, 2);
-  tick(24);
+  tick(29);
   assert.equal(birds(f).length, 2);
   tick(1);
-  assert.equal(f.hunt.ownsBird(f.player, first), false, "first bird expires 100 ticks after its own landing");
+  assert.equal(f.hunt.ownsBird(f.player, first), false, "first bird expires 106 ticks after its own landing");
 });
 
 test("distance does not suppress a placed bait and duplicate tiles are rejected across owners", t => {
@@ -163,7 +166,7 @@ test("logout removes transient actors and pending rolls without affecting anothe
   t.mock.method(Math, "random", () => 0);
   f.hunt.place(f.player);
   g.hunt.place(g.player);
-  tick(24);
+  tick(23);
   f.hunt.cleanup(f.player);
   tick(1);
   assert.equal(bait(f).length, 0);
@@ -228,7 +231,7 @@ test("destroying a private area removes its bait before it can roll again", t =>
   area.add(f.player);
   t.mock.method(Math, "random", () => 0);
   f.hunt.place(f.player);
-  tick(24);
+  tick(23);
   area.destroy();
   tick(1);
   assert.equal(bait(f).length, 0);

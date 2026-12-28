@@ -66,3 +66,35 @@ Not in the capture:
   Wiki `variants` keyed by the saved report (and Hazeel Cult's side): case 7 after Hazeel
   Cult with Hazeel, case 16 after Curse of the Empty Lord, case 17 after Observatory Quest,
   case 23 after In Aid of the Myreque and case 28 after Temple of Ikov.
+
+## The natural historians
+
+One stands in each section (6002-6005) and answers the quiz's questions in his lectures. A lecture gives no Kudos.
+
+- Code: `server/plugins/world/museum/NaturalHistorians.Museum.js`; where everyone stands is in
+  `server/plugins/world/data/natural-historian-lectures.json`.
+- Words: the Natural historian transcript in `npc-dialogues.json`.
+- Test: `server/tests/museum-natural-historians.test.cjs`.
+
+From the cache:
+
+- `vm_natural_historian_north`, `_south`, `_east` and `_west`: which historian belongs to which section.
+- `vm_natural_historian_cutscene` (6006) lectures, with one pose per animal (`vm_natural_historian_lizard_hop` and so on).
+- `vm_nathis_got_spiel` (3687): the introduction was heard. Recordings (such as local 2818, rev 230) log in with
+  the whole quiz done and this bit still 0, so neither the quiz nor Orlando sets it.
+
+From the OSRS Wiki ([transcript](https://oldschool.runescape.wiki/w/Transcript:Natural_historian)):
+
+- The introduction leads to the section's menu. Later talks start at "Hello again".
+- At "If you just follow me" the player and the historian move to a scene at that display case, with the visitors the
+  transcript names. He keeps repeating the animal's pose. The scene ends after the last line.
+- A player with a follower is refused.
+
+Ours (no recording has a talk with a natural historian):
+
+- One introduction counts for all four sections.
+- The fades, where everyone stands, which teacher and children come, and the private copy of the hall. The camera stays
+  as the player has it, and the animals in the cases stay still.
+- The player ends up where they asked. Closing the chat ends the lecture.
+- The side tabs are closed during a lecture, as in recorded cutscenes, and nothing can be dropped in one: the copy goes
+  with whatever lies on its floor.

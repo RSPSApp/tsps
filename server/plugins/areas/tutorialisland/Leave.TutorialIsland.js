@@ -1,6 +1,7 @@
 /**
  * Starting and leaving. New accounts start with the past-experience screen, as captured (the
- * display name and appearance screens before it are not part of this tutorial); the answer picks
+ * display name and appearance screens before it are DisplayName's and MakeOverMage's; the island
+ * only shows their text); the answer picks
  * the transcripts' "brand new" or "played before" lines later on. The island ends as captured:
  * the Magic Instructor sends you off with the Home Teleport, and arriving in Lumbridge clears
  * your items, gives the starter kit (`TutorialIsland:starterKit` replaces it) and finishes the tutorial. The Gielinor Guide also offers to
@@ -105,29 +106,24 @@ function starterKit() {
   return kit;
 }
 
-/** An Ultimate Ironman can't open the bank (Wiki: Tutorial Island), so overflow is dropped for them. */
-function canUseBank(player) {
-  const query = { player };
-  pluginApi.emitCustomEvent("ironman:mode", query);
-  return query.mode !== "ultimate";
-}
-
 /**
  * Gives the starter kit. What the inventory can't hold goes to the bank, un-noted as the bank
  * holds it. For a player who can't bank it is returned instead, to drop once they have arrived.
  */
 function giveStarterKit(player) {
   const inv = player.getInventory();
-  const banks = canUseBank(player);
+  const banks = T.canUseBank(player);
+  const kit = starterKit();
+  if (!banks) kit.push({ id: core.ItemIdentifiers.COINS, amount: T.takeBankCoins(player) });
   const toDrop = [];
-  for (const { id, amount } of starterKit()) {
+  for (const { id, amount } of kit) {
     const carried = inv.getAddableAmount(new core.Item(id, amount));
     if (carried > 0) inv.adds(id, carried);
     if (carried >= amount) continue;
     if (banks) player.getBank(0).adds(core.ItemDefinition.forId(id).unNote(), amount - carried);
     else toDrop.push({ id, amount: amount - carried });
   }
-  T.giveBankCoins(player);
+  if (banks) T.giveBankCoins(player);
   return toDrop;
 }
 
@@ -236,18 +232,18 @@ function onExperience({ player, action }) {
 
 /**
  * The experience screen can't be closed without an answer: it opens again. It also opens once
- * the character design is confirmed, as captured.
+ * the character design is confirmed, as captured. The display name screen gives way to the
+ * design, whose text replaces "Setting your name".
  */
 function onInterfaceClosed({ player, interfaceId }) {
-  const { experience, appearance } = T.data.interfaces;
-  if (interfaceId === experience || interfaceId === appearance) resumeExperience({ player });
+  const { experience, appearance, displayName } = T.data.interfaces;
+  if ([experience, appearance, displayName].includes(interfaceId)) resumeExperience({ player });
 }
 
 function resumeExperience({ player }) {
   if (T.progress(player) !== STEP.PAST_EXPERIENCE) return;
   T.later(1, () => {
-    if (T.progress(player) !== STEP.PAST_EXPERIENCE || player.getInterfaceId?.() === T.data.interfaces.appearance) return;
-    Interface.render(player, STEP.PAST_EXPERIENCE);
+    if (T.progress(player) === STEP.PAST_EXPERIENCE) Interface.render(player, STEP.PAST_EXPERIENCE);
   });
 }
 

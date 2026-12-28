@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/sorceress-s-garden.test.cjs
 const assert = require("node:assert/strict");
 const { test, beforeEach } = require("node:test");
+const freeToAct = require("./free-to-act.cjs");
 
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
@@ -78,7 +79,7 @@ function player({ level = 99, items = {}, name = "tester" } = {}) {
     getMovementQueue: () => ({ reset() {}, setBlockMovement() {} }),
     performGraphic: () => {},
   };
-  return p;
+  return freeToAct(p);
 }
 
 const xpOf = (p, skill) => p.xp.filter(([id]) => id === skill).reduce((sum, [, amount]) => sum + amount, 0);
@@ -205,6 +206,8 @@ function apprenticeNpc() {
     setPositionToFace() {},
     performGraphic() {},
     getLocation: () => new core.Location(3321, 3140, 0),
+    getSize: () => 1,
+    isRegistered: () => true,
   };
 }
 

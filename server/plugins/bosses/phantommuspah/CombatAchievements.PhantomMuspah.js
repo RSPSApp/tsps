@@ -6,6 +6,7 @@
  * kill-count line and the fight's length, where live prints them:
  * - Can't Escape: no step was taken with Run on. Turning Run on fails nothing by itself, only the
  *   first step after it (227/1762, 12 times of 12: on at tick 12986, stood until 12987, ran at 12988).
+ *   The line comes two ticks after that step (12990; 9 of 12, the others in docs/phantom-muspah.md).
  *   The Wiki has turning it on during the fight fail it too (revision 15118524).
  * - Walk Straight Pray True: nothing avoidable hurt the player: a cloud, a spike, the shockwave,
  *   the melee hit, a magic hit (Protect from Magic must be on before the orb is launched) or a
@@ -52,7 +53,7 @@ const swings = new WeakMap();
 /** A fight's record; none for the quest's Strange Creature, which isn't the boss. */
 function track(fight) {
   if (fight.session.quest) return null;
-  return { failed: new Set(), drains: new Set(), hurt: false, splats: new WeakSet(), surrounded: false };
+  return { failed: new Set(), drains: new Set(), hurt: false, splats: new WeakSet(), surrounded: false, ran: false };
 }
 
 /** Fails `task` for this fight, once, while it stands; with a reason the player is told. */
@@ -89,10 +90,17 @@ function ran(fight) {
 }
 
 /** Whether the player took a step with Run on; tasks run before players move, so it's last tick's there. */
-function watchRunning(fight) {
-  const { player } = fight;
+function steppedRunning({ player }) {
   const movement = player.getMovementQueue();
-  if (movement.didRunThisCycle() || (movement.didMoveThisCycle() && player.isRunningReturn())) ran(fight);
+  return movement.didRunThisCycle() || (movement.didMoveThisCycle() && player.isRunningReturn());
+}
+
+/** Every tick: a step with Run on is seen the tick after it, and told the tick after that (recorded). */
+function watchRunning(fight) {
+  const record = fight.achievements;
+  if (!record) return;
+  if (record.ran) ran(fight);
+  else record.ran = steppedRunning(fight);
 }
 
 /** Something drained the prayer shield. */
@@ -135,10 +143,13 @@ function otherDamage({ target, hit: splat }) {
   dealt(fight, false);
 }
 
-/** As it falls: the last step, and whether spikes stand on all the tiles around it, corners included. */
+/**
+ * As it falls: a step with Run on whose line isn't due yet still counts, and whether spikes stand on
+ * all the tiles around it, corners included.
+ */
 function fell(fight) {
   if (!fight.achievements) return;
-  watchRunning(fight);
+  if (fight.achievements.ran || steppedRunning(fight)) ran(fight);
   const [x, y] = fight.session.lairTile(fight.muspah.getLocation());
   const size = fight.muspah.getSize();
   const standing = new Set(fight.spikes.standing().map(({ tile }) => `${tile[0]},${tile[1]}`));

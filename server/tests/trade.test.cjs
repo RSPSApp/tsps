@@ -176,7 +176,7 @@ test("closing either trade screen cancels both offers by every interface-close r
       }
       for (const player of [alice, bob]) {
         const sender = new PacketSender(player);
-        sender.getVarbit = () => 0; // no cache here: the accept trade delay (205) is off
+        sender.getVarbit = (id) => (id === 13130 ? 1 : 0); // no cache here: a new account's settings, no accept trade delay
         player.getPacketSender = () => sender;
       }
       alice.getPacketSender()[route](alice.getInterfaceId());
@@ -198,7 +198,7 @@ test("closing either trade screen cancels both offers by every interface-close r
   for (const player of [alice, bob]) {
     const sender = new PacketSender(player);
     sender.sendString = () => sender;
-    sender.getVarbit = () => 0;
+    sender.getVarbit = (id) => (id === 13130 ? 1 : 0);
     player.getPacketSender = () => sender;
   }
   closed({ player: alice, interfaceId: 231 });
@@ -560,6 +560,7 @@ test('native trades preserve confirmation, settle once and still cancel through 
     player.setNeedsPlacement(false);
     // The inventory tab, as login mounts it: a trade must leave it alone.
     player.getPacketSender().sendSubInterface(INVENTORY_TAB, 149, 1);
+    player.getPacketSender().sendVarbit(13130, 1); // trade_delay_disabled, as login sends a new account
     const connection = new ClientConnection(channel); connection.player = player;
     test.after(() => { core.TaskManager.cancelTasks(player); player.setRegistered(false); session.flushPackets(); });
     return { player, session, connection, frames };

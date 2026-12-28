@@ -48,6 +48,20 @@ export class ItemDefinition {
     public static DEFAULT = new ItemDefinition();
     /** Every bank note's examine: the cache stores none, and the server sends this one text. */
     public static readonly NOTED_EXAMINE = "Swap this note at any bank for the equivalent item";
+    /**
+     * Items whose fresh form (an ensouled head where it dropped) becomes a plain item once it is banked or offered:
+     * the ids of both, and the meta key only the fresh one carries.
+     */
+    private static readonly plainForms = new Map<number, { id: number; metaKey: string }>();
+
+    public static setPlainForm(freshId: number, plainId: number, metaKey: string): void {
+        for (const id of [freshId, plainId]) this.plainForms.set(id, { id: plainId, metaKey });
+    }
+
+    public static getPlainForm(id: number): { id: number; metaKey: string } | undefined {
+        return this.plainForms.get(id);
+    }
+
     /** Player trading is unavailable until the required policy and complete definition load succeed. */
     public static playerTradeabilityReady: boolean = false;
 
@@ -393,7 +407,17 @@ export class ItemDefinition {
         return this.equipmentType;
     }
 
+    /** The item the bank holds for this one: a note's item, or a fresh item's plain form ({@link setPlainForm}). */
+    /**
+     * The id `itemId` has in a bank: a note's item, or the id itself. An item without a definition keeps its id
+     * (a custom item whose plugin was removed), so it is still there when the definition comes back.
+     */
+    public static unnotedId(itemId: number): number {
+        return this.forId(itemId).unNote() ?? itemId;
+    }
+
     public unNote(): number {
-        return this.noted && this.noteId >= 0 ? this.noteId : this.id;
+        if (this.noted && this.noteId >= 0) return this.noteId;
+        return ItemDefinition.plainForms.get(this.id)?.id ?? this.id;
     }
 }

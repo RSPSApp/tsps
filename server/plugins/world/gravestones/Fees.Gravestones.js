@@ -21,6 +21,12 @@ const Storage = require("./Storage.Gravestones");
  * tradeable new version of a used one (osrsreboxed-db `docs/untradeable-components.json`).
  */
 const COMPONENTS = require("../../../data/definitions/untradeable-components.json");
+/** What the guide risk value counts some untradeables as, by ItemIdentifiers name (`riskValues`). */
+const RISK_VALUES = require("../data/guide-risk-values.json");
+
+/** Ornamented item id -> its plain item and kit (`riskWorth`), for the ones COMPONENTS leaves out. */
+const KIT_PARTS = new Map(require("../../items/data/ornament-kits.json").kits
+  .map(({ result, base, kit }) => [result, kit > 0 ? [[base, 1], [kit, 1]] : [[base, 1]]]));
 
 const FREE_UNDER = 100000;
 const BANDS = [
@@ -47,6 +53,26 @@ const REPAIR_COST_NOT_WORTH = new Set([8842, 24182, 21898, 24135]);
  */
 const PARTS_NOT_WORTH = new Set([12791, 24416, 27086, 23946]);
 
+let riskIds = null;
+
+/**
+ * RISK_VALUES by item id, looked up on first use, when Common has the api: `recorded`, the value a recording shows, and
+ * `forms`, a charged or restyled untradeable -> the tradeable item it is without that.
+ */
+function riskValues() {
+  if (riskIds) return riskIds;
+  const { ItemIdentifiers } = Common.core();
+  const idOf = (name) => {
+    if (!Number.isInteger(ItemIdentifiers[name])) throw new Error(`guide-risk-values.json: unknown item ${name}`);
+    return ItemIdentifiers[name];
+  };
+  riskIds = {
+    recorded: new Map(Object.entries(RISK_VALUES.recorded).map(([name, worth]) => [idOf(name), worth])),
+    forms: new Map(Object.entries(RISK_VALUES.forms).map(([name, form]) => [idOf(name), idOf(form)])),
+  };
+  return riskIds;
+}
+
 function discount(fee, iron) {
   return iron ? Math.floor(fee / 2) : fee;
 }
@@ -71,16 +97,17 @@ function feeValue(id) {
  * values a faceguard as its helm and basilisk jaw, and keeps a breakable avernic defender in the
  * 1m to 10m band its cache value gives, not its hilt's (docs/gravestones.md, "Item values").
  */
-function untradeableValue(id, definition, seen = new Set()) {
+function untradeableValue(id, definition, seen = new Set(), risk = false) {
   let worth = Common.value(id);
   const repair = { itemId: id, cost: null };
   Common.api().emitCustomEvent("broken-items:repair-cost", repair);
   const breakable = repair.cost != null;
   if (breakable && !REPAIR_COST_NOT_WORTH.has(id) && repair.cost > worth) worth = repair.cost;
-  const parts = breakable || PARTS_NOT_WORTH.has(id) ? [] : COMPONENTS[id]?.components ?? [];
+  const made = risk ? riskParts(id, definition) : COMPONENTS[id]?.components ?? [];
+  const parts = breakable || PARTS_NOT_WORTH.has(id) ? [] : made;
   if (parts.length > 0 && !seen.has(id)) {
     seen.add(id);
-    const sum = parts.reduce((total, [part, quantity]) => total + partValue(part, seen) * quantity, 0);
+    const sum = parts.reduce((total, [part, quantity]) => total + partValue(part, seen, risk) * quantity, 0);
     seen.delete(id);
     if (sum > worth) worth = sum;
   }
@@ -88,9 +115,40 @@ function untradeableValue(id, definition, seen = new Set()) {
 }
 
 /** A part's fee value; an untradeable part follows its own parts, once each along the way. */
-function partValue(id, seen) {
+function partValue(id, seen, risk) {
   const definition = Common.definition(id);
-  return definition.isTradeable() ? feeValue(id) : untradeableValue(id, definition, seen);
+  return definition.isTradeable() ? feeValue(id) : untradeableValue(id, definition, seen, risk);
+}
+
+/**
+ * What the risk value counts an untradeable as: a charged or restyled item as its tradeable form, a used Barrows piece
+ * as its broken one, which a killer gets, and any other as its parts, or as its plain item and ornament kit. A stackable
+ * one has only its cache value: COMPONENTS has what one crafting action uses, not how many it makes (15 broad arrows).
+ */
+function riskParts(id, definition) {
+  if (definition.isStackable()) return [];
+  const { forms } = riskValues();
+  if (forms.has(id)) return [[forms.get(id), 1]];
+  if (COMPONENTS[id]) return COMPONENTS[id].components; // first: Echo Ahrim's pieces are Barrows ones with a kit
+  const { Barrows } = Common.core();
+  const base = Barrows.baseItemId(id);
+  return base == null ? KIT_PARTS.get(id) ?? [] : [[Barrows.stageItemId(base, 4), 1]];
+}
+
+/**
+ * What an untradeable lost whole adds to the Items Kept on Death screen's guide risk value: what a recording shows or,
+ * without one, what its fee value works out to from `riskParts`, or the price a death ranks it by (its Grand Exchange
+ * price, else its alchemy value) if that is more: blood money. A tradeable item adds the price a death ranks it by, but
+ * for coins, which the screen counts at face value. The fees leave a charged item at its cache value: a Scythe of vitur
+ * is 4,000,000 to a grave, and 954m to the player who loses it.
+ */
+function riskWorth(id) {
+  const recorded = riskValues().recorded.get(id);
+  if (recorded != null) return recorded;
+  const { Item, PlayerDeathTask } = Common.core();
+  const definition = Common.definition(id);
+  const ranked = Math.max(0, Number(PlayerDeathTask.keepValue(new Item(id, 1))) || 0);
+  return definition.isTradeable() ? ranked : Math.max(ranked, untradeableValue(id, definition, new Set(), true));
 }
 
 function isPaid(id) {
@@ -187,4 +245,4 @@ function payFromOne(player, fee) {
   return { source, message };
 }
 
-module.exports = { FREE_UNDER, feeValue, isPaid, graveFee, threshold, sendThresholds, officeFee, quote, pay, payFromOne };
+module.exports = { FREE_UNDER, feeValue, riskWorth, isPaid, graveFee, threshold, sendThresholds, officeFee, quote, pay, payFromOne };

@@ -9,6 +9,7 @@
 const Common = require("./Common.LeagueMode");
 const Fragments = require("./Fragments.LeagueMode");
 const { data, isShattered } = require("./Shattered.LeagueMode");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 /** Clue scroll entries in a drop table (NpcDrops' tertiary rows). */
 const CLUE_SCROLL = /^clue scroll \(/i;
@@ -76,6 +77,8 @@ function doubleLoot(request) {
   const percent = value(request.player, "deeperPockets");
   if (percent === null || !chance(percent)) return;
   request.multiplier = (Number(request.multiplier) || 1) * 2;
+  // Said after the rogue outfit's line when both double (the fragment's page).
+  request.stackedLine = data.messages.deeperPocketsStacked;
 }
 
 // ---- Hot On The Trail ----
@@ -88,15 +91,22 @@ function tierFor(logId) {
   return tiersByLog.get(logId) ?? null;
 }
 
-/** A burnt log may turn up a scroll box of its tier, when the player may hold another. */
-function logBurnt({ player, itemId }) {
+/** A burnt log may turn up a scroll box of its tier, when the player may hold another. The infernal axe's (`source`) is not burnt by hand. */
+function logBurnt({ player, itemId, source }) {
+  if (source === "infernal") return;
+  scrollBox(player, tierFor(itemId));
+}
+
+/** `shades-of-mortton:burning` { player, wood }: pyre logs alight count as logs burnt. */
+function pyreBurnt({ player, wood }) {
+  scrollBox(player, effects().hotOnTheTrail.pyreWoods[wood]);
+}
+
+function scrollBox(player, tier) {
   const percent = value(player, "hotOnTheTrail");
-  const tier = tierFor(itemId);
   if (percent === null || !tier || !chance(percent)) return;
-  const allowed = { player, tier, allowed: null };
-  Common.api.emitCustomEvent("treasure-trails:can-receive", allowed);
-  if (allowed.allowed === false) return;
-  const box = core().ItemIdentifiers[`SCROLL_BOX_${tier.toUpperCase()}_`];
+  const box = awardClue(Common.api, player, tier, core().ItemIdentifiers[`SCROLL_BOX_${tier.toUpperCase()}_`]);
+  if (box === null) return;
   player.getInventory().forceAdd(player, new (core().Item)(box, 1));
   player.sendMessage(data.messages.scrollBoxFound.replace("{tier}", tier));
 }
@@ -142,6 +152,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("thieving:loot", doubleLoot);
   api.onCustomEvent("firemaking:success", logBurnt);
   api.onCustomEvent("league:log-burnt", logBurnt);
+  api.onCustomEvent("shades-of-mortton:burning", pyreBurnt);
   api.onCustomEvent("agility:mark", markCoins);
   api.onCustomEvent("minigame:points", moreMarks);
   api.onCustomEvent("npc-drops:tertiary-chance", clueChance);

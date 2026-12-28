@@ -97,7 +97,7 @@ test("both rune types are needed: one kind alone charges nothing (Wiki)", () => 
     use(player, 1 + (runes.laws ? 0 : 1), 0);
     assert.deepEqual(sent.prompts, []);
     assert.equal(amuletIn(inventory).getId(), I.SAILORS_AMULET_INERT_);
-    assert.deepEqual(sent.messages, ["You need at least 1 law rune and 10 water runes to charge the amulet."]);
+    assert.deepEqual(sent.messages, ["You need one law rune and ten water runes to charge the sailors' amulet."]);
   }
 });
 

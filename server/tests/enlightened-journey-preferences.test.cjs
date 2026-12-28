@@ -56,6 +56,7 @@ function actor(t, { logs = 0, stored = 12, tinderbox = true, preference = null, 
   for (let n = 0; n < 4 && p.isNeedsPlacement(); n++) tick();
   assert.equal(p.isNeedsPlacement(), false); assert.equal(p.isRegistered(), true); assert.ok(p.getHitpoints() > 0);
   p.setAttribute(STAGE, stage); p.setAttribute(STOCK, { logs: stored }); p.setAttribute(PREFERENCE, preference);
+  p.getSkillManager().setCurrentLevel(core.Skill.FIREMAKING, 20, false); // the quest's own level, checked again at the balloon
   if (logs) p.getInventory().adds(core.ItemIdentifiers.LOGS, logs);
   if (tinderbox) p.getInventory().adds(core.ItemIdentifiers.TINDERBOX, 1);
   const messages = [], interfaces = [];

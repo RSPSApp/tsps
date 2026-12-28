@@ -6,7 +6,7 @@
 // boat's deck copies) with the loc frames the client was sent since its scene was built laid over it; ground stacks are the
 // ground-item frames. Names, options and levels come from the cache.
 
-const { clientScene, healthRatio, boatAt } = require("./ClientScene.PlayerSdk");
+const { PLAYER_INTERACTION_OFFSET, clientScene, healthRatio, boatAt, deckOf } = require("./ClientScene.PlayerSdk");
 const ClientView = require("./ClientView.PlayerSdk");
 const Scene = require("./Scene.PlayerSdk");
 
@@ -45,6 +45,22 @@ function locsAround(core, decoded, center, radius, region) {
   return found;
 }
 
+/**
+ * The locs of the boat's deck around the player, all on the level the player stands on. Everyone aboard stands on level 0 of the deck
+ * scene, where a click resolves too, while the client draws the deck's own objects (helm, sails, facilities) on the template's deck
+ * plane above it (BoatDeckArea.addLoc). Of two on one tile the upper is the one on deck.
+ */
+function deckLocsAround(core, decoded, here, radius, boat) {
+  const deckLevel = deckOf(boat.configId)?.deckLevel ?? 1;
+  const found = new Map();
+  for (let z = here.z; z <= Math.max(here.z, deckLevel); z++) {
+    for (const loc of locsAround(core, decoded, { x: here.x, y: here.y, z }, radius, boat.scene).values()) {
+      found.set(`${loc.x},${loc.y},${Scene.layerOf(loc.type)}`, { ...loc, z: here.z });
+    }
+  }
+  return [...found.values()];
+}
+
 /** The map objects a client draws around it, with the cache's names and options (those with neither, and not sent to it, are scenery). */
 function sceneObjects(core, p, radius) {
   const { ObjectDefinition } = core;
@@ -56,7 +72,7 @@ function sceneObjects(core, p, radius) {
   const world = decoded.region?.instance ? decoded.region : null;
   const locs = boat
     // A boat deck has two scenes: the sea around the boat's tile, and the deck around the player.
-    ? [...locsAround(core, decoded, { ...here.boat, z: 0 }, radius, world).values(), ...locsAround(core, decoded, here, radius, boat.scene).values()]
+    ? [...locsAround(core, decoded, { ...here.boat, z: 0 }, radius, world).values(), ...deckLocsAround(core, decoded, here, radius, boat)]
     : [...locsAround(core, decoded, here, radius, world).values()];
   const vars = require("../navigation/Doors.PlayerSdk").clientVars(p, core.World, core.CacheDefinitions);
   const objects = [];
@@ -95,18 +111,22 @@ function clientWorld(core, p, radius) {
   const scene = clientScene(core, p);
   const here = scene.self;
   if (!here) return { npcs: [], objects: [], groundItems: [], players: [], here: null };
-  const near = (at) => at.z === here.z && Math.abs(at.x - here.x) <= radius && Math.abs(at.y - here.y) <= radius;
+  // Aboard a boat two places are in view: the deck, and the sea around the boat.
+  const from = here.aboard && here.boat ? [here, here.boat] : [here];
+  const near = (at) => from.some((spot) => at.z === spot.z && Math.abs(at.x - spot.x) <= radius && Math.abs(at.y - spot.y) <= radius);
+  // `interactingIndex` is the index alone; players and NPCs are numbered apart, so `interactingPlayer` says which it is.
   const facedIndex = (entry) => (entry.rawFaces < 0 ? -1 : entry.rawFaces & 0xffff);
+  const facesPlayer = (entry) => entry.rawFaces >= PLAYER_INTERACTION_OFFSET;
 
   const vars = require("../navigation/Doors.PlayerSdk").clientVars(p, core.World, core.CacheDefinitions);
   const npcs = scene.npcs.filter(near).map((entry) => {
     const definition = npcDefinitionFor(core, entry.typeId, vars);
     const max = definition?.getHitpoints?.() || 1;
     return {
-      index: entry.index, id: entry.typeId, name: entry.name ?? definition?.getName?.(),
+      index: entry.index, id: entry.typeId, shownId: definition?.getId?.() ?? entry.typeId, name: entry.name ?? definition?.getName?.(),
       // The client knows a full bar until it is hit; a bar shows a fraction of the cache's maximum.
       hitpoints: entry.bar ? Math.round(healthRatio(entry) * max) : max, maxHitpoints: max, headIcon: entry.headIcon ?? -1,
-      combatLevel: definition?.getCombatLevel?.() ?? 0, interactingIndex: facedIndex(entry),
+      combatLevel: definition?.getCombatLevel?.() ?? 0, interactingIndex: facedIndex(entry), interactingPlayer: facesPlayer(entry),
       animation: entry.anim?.id ?? null, animationTick: entry.anim?.tick ?? null,
       chat: entry.chat?.text ?? null, chatTick: entry.chat?.tick ?? null,
       options: (definition?.getActions() ?? []).filter((action, slot) => action && Scene.opShown(entry.enabledOps, slot)), x: entry.x, y: entry.y, z: entry.z,
@@ -129,7 +149,7 @@ function clientWorld(core, p, radius) {
   const players = scene.players.filter((entry) => entry !== here && near(entry)).map((entry) => ({
     index: entry.index, name: entry.name, username: entry.name, combatLevel: entry.combat, x: entry.x, y: entry.y, z: entry.z,
     equipment: entry.worn, skull: entry.skull, overheadPrayer: entry.prayerIcon, animation: entry.anim?.id ?? null,
-    interactingIndex: facedIndex(entry), inCombat: !!entry.bar,
+    interactingIndex: facedIndex(entry), interactingPlayer: facesPlayer(entry), inCombat: !!entry.bar,
     ...(entry.bar ? { healthPercent: Math.round(100 * healthRatio(entry)) } : {}),
   }));
   const world = { npcs, groundItems: [...groundByKey.values()], players, here: { x: here.x, y: here.y, z: here.z } };

@@ -19,6 +19,7 @@
  *   sound or dialogue.
  */
 const Common = require("./Common.Quetzals");
+const { maySetOff, tileOf } = require("../LastClick");
 
 const MENU = "quetzal_menu";
 const FLIGHT_SOUND = 8501;
@@ -41,6 +42,8 @@ const PET_HOLD_TICKS = 5;
 
 const flights = new WeakSet();
 const petting = new WeakSet();
+/** The tile each player opened the map on. */
+const openedOn = new WeakMap();
 
 /** Regulus hands over the feed: the Fortis quetzal becomes Renu, waiting to be fed. */
 function introduce({ player }) {
@@ -78,6 +81,7 @@ function unlockOnLogin({ player }) {
 }
 
 function openMap({ player }) {
+  openedOn.set(player, tileOf(player));
   Common.openMenu(player, MENU);
   Common.later(player, 1, () => {
     if (player.getInterfaceId() === Common.menu(MENU).group) Common.busy(player, true);
@@ -131,6 +135,10 @@ function chooseSite(event) {
   const site = Common.clickedSite(event, MENU);
   if (site === undefined) return;
   if (!site || flights.has(event.player) || !canFly(event.player, site)) return;
+  if (!maySetOff(event.player, { from: openedOn.get(event.player), menu: Common.menu(MENU).group })) {
+    Common.closeMenu(event.player);
+    return;
+  }
   fly(event.player, site);
 }
 

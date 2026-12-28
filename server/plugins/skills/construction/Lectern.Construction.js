@@ -20,6 +20,10 @@ const { plainAmount, takePlain } = require("../../items/PoweredStaff");
 // have your mind occupied by the spells of the dead before using this lectern."; without essence,
 // a box with the block "You need some dark essence to use this lectern."; short of a rune, "You do
 // not have enough Mind Runes to cast this spell.". Neither refusal opens the interface.
+//
+// The Lunar Isle lectern (rsprox 231/03027, a normal world) refuses in the same way: off the Lunar
+// spellbook, "You must be using the Lunar spellbook to use this lectern." as a message and again in
+// the box; without clay, a box "You need some soft clay to use this lectern.".
 const TELETABS_INTERFACE = Ids.iface("teletabs_craft_if");
 const MAKE_BUTTONS = { 5: 1, 6: 5, 7: 10 };
 const MAKE_X = 8;
@@ -35,17 +39,44 @@ const CREATE_SOUND = new Sound(228, 1, 0, 0);
 const INTERVAL_TICKS = 4;
 const NO_CLAY = "You need some soft clay to use this lectern.";
 const NO_DARK_ESSENCE = "You need some dark essence to use this lectern.";
-const WRONG_SPELLBOOK = "You must be using the Arceuus spellbook to use this lectern.";
-const WRONG_SPELLBOOK_BOX = "You must have your mind occupied by the spells of the dead before using this lectern.";
 const TABLET_SPELLBOOK_VARBIT = Ids.varbit("tablet_spellbook");
-// The client's tablet_spellbook values (teletab_steelborder): 0 for the house's lecterns, 3 for Arceuus.
-const TABLET_SPELLBOOKS = { ARCEUUS: 3 };
 const TABLET_ATTRIBUTE = "construction:lectern-tablet";
 const AMOUNT_ATTRIBUTE = "construction:lectern-amount";
-// Wiki (Lectern (Arceuus)): Create-last remembers the last tablet and quantity "when using the same
-// type of lectern", so the Arceuus lectern keeps its own.
-const ARCEUUS_TABLET_ATTRIBUTE = "construction:arceuus-lectern-tablet";
-const ARCEUUS_AMOUNT_ATTRIBUTE = "construction:arceuus-lectern-amount";
+
+/**
+ * The lecterns out in the world, by the spellbook they need. `tabletSpellbook` is the client's
+ * tablet_spellbook value: cs2 3584 titles the interface "Ancient Teleport Tablets" (1), "Lunar
+ * Teleport Tablets" (2) or "Arceuus Teleport Tablets" (3), and 0 is the house's "Spell Tablets".
+ * Wiki (Lectern (Arceuus)): Create-last remembers the last tablet and quantity "when using the same
+ * type of lectern", so each keeps its own.
+ */
+const WORLD_LECTERNS = {
+  ANCIENT: {
+    name: "ancient",
+    tabletSpellbook: 1,
+    tabletAttribute: "construction:ancient-lectern-tablet",
+    amountAttribute: "construction:ancient-lectern-amount",
+    // Both, and the soft clay box: rsprox 3017 (rev 231, a normal world), ticks 3938 and 3950.
+    wrongSpellbook: "You must be using the Ancient spellbook to use this lectern.",
+    wrongSpellbookBox: "You must be using the Ancient spellbook to use this lectern.",
+  },
+  LUNAR: {
+    name: "lunar",
+    tabletSpellbook: 2,
+    tabletAttribute: "construction:lunar-lectern-tablet",
+    amountAttribute: "construction:lunar-lectern-amount",
+    wrongSpellbook: "You must be using the Lunar spellbook to use this lectern.",
+    wrongSpellbookBox: "You must be using the Lunar spellbook to use this lectern.",
+  },
+  ARCEUUS: {
+    name: "arceuus",
+    tabletSpellbook: 3,
+    tabletAttribute: "construction:arceuus-lectern-tablet",
+    amountAttribute: "construction:arceuus-lectern-amount",
+    wrongSpellbook: "You must be using the Arceuus spellbook to use this lectern.",
+    wrongSpellbookBox: "You must have your mind occupied by the spells of the dead before using this lectern.",
+  },
+};
 
 const TABLETS = new Map(Object.entries(LECTERN_DATA.tablets).map(([id, tablet]) => [Number(id), {
   ...tablet,
@@ -58,7 +89,7 @@ function lecternAt(event) {
   const furniture = house?.getFurnitureAt(event.location, event.objectId, event.object?.getType() ?? 10);
   const enumId = furniture && LECTERN_DATA.lecterns[furniture.buildableKey];
   if (enumId) return { enumId, tablets: [...CacheDefinitions.getEnumValues(enumId).values()], material: ItemIdentifiers.SOFT_CLAY, spellbook: null, runeSpellbook: MagicSpellbook.NORMAL,
-    tabletSpellbook: 0, tabletAttribute: TABLET_ATTRIBUTE, amountAttribute: AMOUNT_ATTRIBUTE };
+    name: "house", tabletSpellbook: 0, tabletAttribute: TABLET_ATTRIBUTE, amountAttribute: AMOUNT_ATTRIBUTE };
   const world = LECTERN_DATA.worldLecterns?.[event.objectId];
   if (!world) return null;
   return {
@@ -67,9 +98,7 @@ function lecternAt(event) {
     material: ItemIdentifiers[world.material],
     spellbook: MagicSpellbook[world.spellbook],
     runeSpellbook: MagicSpellbook[world.spellbook],
-    tabletSpellbook: TABLET_SPELLBOOKS[world.spellbook] ?? 0,
-    tabletAttribute: ARCEUUS_TABLET_ATTRIBUTE,
-    amountAttribute: ARCEUUS_AMOUNT_ATTRIBUTE,
+    ...WORLD_LECTERNS[world.spellbook],
     world: true,
   };
 }
@@ -183,15 +212,15 @@ function missingMaterial(player, lectern) {
 
 function wrongSpellbook(player, lectern) {
   if (!lectern.spellbook || player.getSpellbook() === lectern.spellbook) return false;
-  player.sendMessage(WRONG_SPELLBOOK);
+  player.sendMessage(lectern.wrongSpellbook);
   return true;
 }
 
-/** A world lectern's own conditions for a Study or Create-last: the spellbook (a message and a box), then the essence. */
+/** A world lectern's own conditions for a Study or Create-last: the spellbook (a message and a box), then the essence or clay. */
 function refused(player, lectern) {
   if (!lectern.world) return false;
   if (wrongSpellbook(player, lectern)) {
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, WRONG_SPELLBOOK_BOX)));
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, lectern.wrongSpellbookBox)));
     return true;
   }
   if (!player.getInventory().contains(lectern.material)) {
@@ -251,7 +280,7 @@ class TabletTask extends Task {
       takeRunes(player, lectern, tablet);
       player.getInventory().adds(this.itemId, 1);
       player.getSkillManager().addExperiences(Skill.MAGIC, tablet.experience);
-      api.emitCustomEvent("construction:tablet-made", { player, itemId: this.itemId, amount: 1, lectern: lectern.world ? "arceuus" : "house" });
+      api.emitCustomEvent("construction:tablet-made", { player, itemId: this.itemId, amount: 1, lectern: lectern.name });
       if (--this.remaining <= 0) return this.stop();
     }
     this.step++;
@@ -312,8 +341,10 @@ function closeLectern({ player }) {
 function attachLecterns(api) {
   api.persistAttribute(TABLET_ATTRIBUTE, 0);
   api.persistAttribute(AMOUNT_ATTRIBUTE, 1);
-  api.persistAttribute(ARCEUUS_TABLET_ATTRIBUTE, 0);
-  api.persistAttribute(ARCEUUS_AMOUNT_ATTRIBUTE, 1);
+  for (const { tabletAttribute, amountAttribute } of Object.values(WORLD_LECTERNS)) {
+    api.persistAttribute(tabletAttribute, 0);
+    api.persistAttribute(amountAttribute, 1);
+  }
   api.onObjectInteraction("Lectern", { Study: study, "Create-last": createLast });
   api.onInterfaceActionClick(interfaceClick);
   api.onCustomEvent("interface:close", closeLectern);

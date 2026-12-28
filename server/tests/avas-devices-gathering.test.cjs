@@ -512,7 +512,8 @@ test("the device burps instead in the places the Wiki lists", async (t) => {
       return house.getFurnitureAt({ x: at.getX(), y: at.getY(), z: at.getZ() }, object.getId(), object.getType())?.buildableKey === "OAK_CHAIR";
     });
     const at = chair.getLocation();
-    const [dx, dy] = (chair.getType() === 11 ? [[-1, -1], [-1, 1], [1, 1], [1, -1]] : [[0, -1], [-1, 0], [0, 1], [1, 0]])[chair.getFace() & 3];
+    // Parlour chairs sit from the cardinal front (rsprox.net 257 ticks 526 and 114).
+    const [dx, dy] = [[0, -1], [-1, 0], [0, 1], [1, 0]][chair.getFace() & 3];
     const front = at.transform(dx, dy);
     const definition = ObjectDefinition.forPlayer(chair.getId(), seated.p) ?? ObjectDefinition.forId(chair.getId());
     const option = definition.getInteractions().findIndex((name) => name?.toLowerCase() === "sit-on");
@@ -602,6 +603,45 @@ test("a cape's turn with Commune off finds nothing, and the next one with it on 
     f.p.setAttribute("skillcapes:accumulator-junk-off", false);
     ticks(f, TURN);
     assert.deepEqual(carried(f), [[obj("steel_arrow"), 1]], `${cape}`);
+  }
+});
+
+test("a cape's turn in a metal torso passes, and the next one without it finds again", (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const metal = Object.values(require("../plugins/items/data/avas-metallic-interference.json").interferes).flat().map(obj);
+  const wearing = (f, id) => f.worn.setItem(core.Equipment.BODY_SLOT, new core.Item(id, id > 0 ? 1 : 0));
+  for (const cape of ["skillcape_ranging", "skillcape_ranging_trimmed", "skillcape_max_worn"].map(obj)) {
+    for (const [upgraded, arrow] of [[false, "steel_arrow"], [true, "mithril_arrow"]]) {
+      const f = actor(t, { cape });
+      f.p.setAttribute("skillcapes:vorkath-head-upgrade", upgraded);
+      ticks(f, 1);
+      for (const torso of metal) {
+        wearing(f, torso);
+        find(f);
+        assert.deepEqual(carried(f), [], `cape ${cape} with torso ${torso}`);
+      }
+      assert.equal(magnets(f), 0);
+      assert.deepEqual(f.messages, [], "nothing is said about it");
+      wearing(f, metal[0]);
+      ticks(f, TURN - 1);
+      wearing(f, -1);
+      ticks(f, 1);
+      assert.deepEqual(carried(f), [[obj(arrow), 1]], `cape ${cape}: only the torso worn on the turn counts, and the timer kept running`);
+    }
+  }
+});
+
+test("a cape finds in the torsos the Wiki marks compatible, two of them recorded: rsprox 3329, t1853 and t2209", (t) => {
+  t.mock.method(Math, "random", () => 0);
+  // 26243 is the Virtus robe top and 28256 the Sanguine Torva platebody.
+  for (const torso of [26243, 28256, obj("bronze_platebody"), obj("bandos_chestplate")]) {
+    for (const cape of ["skillcape_ranging", "skillcape_max_worn"].map(obj)) {
+      const f = actor(t, { cape });
+      f.worn.setItem(core.Equipment.BODY_SLOT, new core.Item(torso, 1));
+      ticks(f, 1);
+      find(f);
+      assert.deepEqual(carried(f), [[obj("steel_arrow"), 1]], `cape ${cape} with torso ${torso}`);
+    }
   }
 });
 

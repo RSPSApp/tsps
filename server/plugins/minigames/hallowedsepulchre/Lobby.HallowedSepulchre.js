@@ -69,8 +69,15 @@ function talkTo({ player }) {
   Common.npcChat(player, npc, lines, () => {
     if (!flag(player, "tutorial")) setFlag(player, "tutorial", "hallowed_tutorial");
     if (flag(player, "shards")) return;
+    // Live keeps "received" apart from the tutorial (varbits 10445 and 10408). Ours: with no room for them they stay
+    // to be claimed, and the next talk gives them.
+    const shards = new Common.core.Item(Common.data.items.shard, SHARDS_GIVEN);
+    if (player.getInventory().getAddableAmount(shards) < SHARDS_GIVEN) {
+      player.sendMessage(Common.message("noSpace"));
+      return;
+    }
     setFlag(player, "shards", "hallowed_teleports_received");
-    player.getInventory().adds(Common.data.items.shard, SHARDS_GIVEN);
+    player.getInventory().add(shards);
     Common.itemBox(player, Common.data.items.shard, Common.message("strangerShards"));
   });
   return true;

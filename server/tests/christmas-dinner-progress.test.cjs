@@ -7,11 +7,12 @@ const {Player}=require('../dist/game/entity/impl/player/Player');
 const {PlayerSession}=require('../dist/net/PlayerSession');
 const Progress=require('../plugins/world/seasonal/Progress.ChristmasDinner');
 const source=require('../plugins/world/seasonal/data/christmas-2025-archive.json');
+const {appended}=require('./helpers/archive-bundle.cjs');
 let api,platter;
 before(async()=>{
   await CachePipeline.initialize(path.resolve(__dirname,'..'));api=PM.createApi('ChristmasDinnerTest');
   require('../plugins/world/DefinitionArchives.plugin').register(PM.createApi('DefinitionArchives'));
-  const request={bundles:[source.bundle]};PM.emitCustomEvent('definition-archives:install',request);assert.equal(request.handled,true);
+  const request={bundles:[appended(api.core,source.bundle)]};PM.emitCustomEvent('definition-archives:install',request);assert.equal(request.handled,true);
   platter=api.core.CacheDefinitions.getArchivedId('christmas-2025','obj','xmas25_serving_platter');
 });
 function player(){

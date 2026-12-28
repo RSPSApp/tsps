@@ -1,8 +1,10 @@
 import { ObjectDefinition } from "../../../game/definition/ObjectDefinition";
+import { ItemOnGroundManager } from "../../../game/entity/impl/grounditem/ItemOnGroundManager";
 import { MapObjects } from "../../../game/entity/impl/object/MapObjects";
 import { World } from "../../../game/World";
 import { Location } from "../../../game/model/Location";
 import { PluginManager } from "../../../plugins/PluginManager";
+import { ChatType } from "../../protocol/ClientProtocol";
 
 export class UseItemPacketListener {
   /** Plugins can veto any item-on-X use (e.g. members items on a free-to-play world). */
@@ -10,7 +12,30 @@ export class UseItemPacketListener {
     return itemIds.every((itemId) => PluginManager.emitCanUseItem(player, itemId, "use") !== false);
   }
 
-  public static itemOnItem(player: any, usedItemSlot: number, usedWithSlot: number): void {
+  /** Whether the slot still has the very item that was used. One just like it, moved there on the way, doesn't count. */
+  private static stillHeld(player: any, slot: number, item: any, itemId: number): boolean {
+    return player.getInventory().getItems()[slot] === item && item.getId() === itemId && item.getAmount() > 0;
+  }
+
+  /**
+   * No plugin took an item used on an NPC, a player or a floor item. Live sends this line on the engine channel, and for
+   * a few NPCs on the game's (plugins/npcs/NothingInteresting.plugin.js).
+   */
+  private static nothingInteresting(player: any): void {
+    player.getPacketSender().sendTypedMessage(ChatType.ENGINE, "Nothing interesting happens.");
+  }
+
+  /**
+   * The ids are what the client saw in the two slots. When either slot holds something else by the time the click is
+   * handled (the item was used up or moved in between), the click is dropped, as an item on an object is.
+   */
+  public static itemOnItem(
+    player: any,
+    usedItemSlot: number,
+    usedWithSlot: number,
+    usedItemId?: number,
+    usedWithItemId?: number
+  ): void {
     if (
       usedWithSlot < 0 ||
       usedItemSlot < 0 ||
@@ -22,19 +47,21 @@ export class UseItemPacketListener {
 
     const usedItem = player.getInventory().getItems()[usedItemSlot];
     const usedWithItem = player.getInventory().getItems()[usedWithSlot];
-    if (!usedItem || !usedWithItem || !this.canUse(player, usedItem.getId(), usedWithItem.getId())) {
-      return;
-    }
+    // An item used on its own slot is dropped by live, chop and all (rsprox local 1000464, tick 474).
+    if (usedItemSlot === usedWithSlot) return;
+    if (!(usedItem?.getId() >= 0) || !(usedWithItem?.getId() >= 0)) return;
+    if (usedItemId !== undefined && usedItem.getId() !== usedItemId) return;
+    if (usedWithItemId !== undefined && usedWithItem.getId() !== usedWithItemId) return;
+    if (!this.canUse(player, usedItem.getId(), usedWithItem.getId())) return;
 
     // Using one inventory item on another is an inventory item interaction, so it is a hard
     // interruption like the item options (osrs-docs: Entity Interactions - Interruptions): a chop,
     // a fishing spot or a queued walk-to ends before the use starts its own action (rsprox
     // captures: local 1000464 ticks 1057, 1278, 7250, logs used on a banker's note mid-chop, no
-    // log follows and the player clicks the tree again; 83, 86, 89, a knife on logs mid-chop). An
-    // item used on its own slot is dropped by live, chop and all (local 1000464, tick 474).
-    if (usedItemSlot !== usedWithSlot) player.clearPendingAction?.();
+    // log follows and the player clicks the tree again; 83, 86, 89, a knife on logs mid-chop).
+    player.clearPendingAction?.();
 
-    PluginManager.emitItemOnItem({
+    const handled = PluginManager.emitItemOnItem({
       player,
       usedItem,
       usedItemId: usedItem.getId(),
@@ -44,6 +71,9 @@ export class UseItemPacketListener {
       usedWithItemSlot: usedWithSlot,
       handled: false,
     });
+
+    // rsprox 269 tick 7952, 543 tick 1056, 712 tick 2117, 2783 tick 172, 3342 tick 4024.
+    if (!handled) player.sendMessage("Nothing interesting happens.");
   }
 
   public static itemOnObject(
@@ -111,20 +141,36 @@ export class UseItemPacketListener {
       return;
     }
 
-    const inventoryItem = Number.isInteger(inventorySlot)
-      ? player.getInventory().getItems()[inventorySlot!]
-      : player.getInventory().getItems().find((it: any) => it && it.getId() === inventoryItemId);
+    const slot = Number.isInteger(inventorySlot)
+      ? inventorySlot!
+      : player.getInventory().getItems().findIndex((it: any) => it?.getId() === inventoryItemId);
+    const inventoryItem = player.getInventory().getItems()[slot];
     if (!inventoryItem || inventoryItem.getId() !== inventoryItemId || !this.canUse(player, inventoryItemId)) {
       return;
     }
 
-    PluginManager.emitItemOnGroundItem({
-      player,
-      inventoryItem,
-      inventoryItemId,
-      groundItemId,
-      location: { x, y, z: player.getLocation().getZ() },
-      handled: false,
+    const position = new Location(x, y, player.getLocation().getZ());
+    const floorItem = ItemOnGroundManager.getVisibleGroundItem(player, groundItemId, position);
+    if (!floorItem) return;
+    player.getSkillManager().stopSkillable();
+
+    player.getMovementQueue().walkToGroundItem(position, () => {
+      // As for an object: a trade or another window that opened on the way ends the use.
+      if (player.busy()) return;
+      // Either item can be gone by now: used up, moved, or taken by somebody else. No other one on the tile takes its place.
+      if (!this.stillHeld(player, slot, inventoryItem, inventoryItemId) || !ItemOnGroundManager.canSee(player, floorItem)) return;
+      player.setPositionToFace(position);
+      const handled = PluginManager.emitItemOnGroundItem({
+        player,
+        inventoryItem,
+        inventoryItemId,
+        groundItem: floorItem,
+        groundItemId,
+        location: { x, y, z: position.getZ() },
+        handled: false,
+      });
+      // rsprox.com 2a829bf8edd8456d8be2fd037d3ea0a7 ticks 10492-10493 (revision 242, normal world 368).
+      if (!handled) this.nothingInteresting(player);
     });
   }
 
@@ -147,9 +193,9 @@ export class UseItemPacketListener {
       // As for an object: a trade, a teleport or a death on the way ends the use.
       if (player.busy()) return;
       // The use stops when the item is no longer in its slot.
-      if (player.getInventory().getItems()[slot]?.getId() !== itemId) return;
+      if (!this.stillHeld(player, slot, item, itemId)) return;
       player.setPositionToFace(target.getLocation());
-      PluginManager.emitItemOnPlayer({
+      const handled = PluginManager.emitItemOnPlayer({
         player,
         target,
         targetIndex,
@@ -159,6 +205,8 @@ export class UseItemPacketListener {
         slot,
         handled: false,
       });
+      // rsprox.com 04d3b813fcad449aaa8d0dda5b20a015 tick 806 (revision 241, normal world 305).
+      if (!handled) this.nothingInteresting(player);
     });
   }
 
@@ -199,10 +247,10 @@ export class UseItemPacketListener {
       // As for an object: a trade, a teleport or a death on the way ends the use.
       if (player.busy()) return;
       // Inventory rearrangement and NPC removal can happen while walking to the target.
-      if (player.getInventory().getItems()[slot] !== item || item.getId() !== itemId ||
-          item.getAmount() <= 0 || World.getNpcs().get(targetIndex) !== target || !target.canBeObservedBy(player)) return;
+      if (!this.stillHeld(player, slot, item, itemId) ||
+          World.getNpcs().get(targetIndex) !== target || !target.canBeObservedBy(player)) return;
       player.setPositionToFace(target.getLocation());
-      PluginManager.emitItemOnNpc({
+      const handled = PluginManager.emitItemOnNpc({
         player,
         target,
         definition: target.getCurrentDefinition(player),
@@ -214,6 +262,8 @@ export class UseItemPacketListener {
         slot,
         handled: false,
       });
+      // rsprox 1637 tick 4405; Leagues V: 90 tick 3707, 102 tick 3187, 1846 tick 7427, 1885 tick 1639.
+      if (!handled) this.nothingInteresting(player);
     }, routeEvent.range, routeEvent.ignoreProjectileClip === true, true);
   }
 

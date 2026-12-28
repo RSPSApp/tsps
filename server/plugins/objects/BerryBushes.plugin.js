@@ -4,14 +4,19 @@
  * https://oldschool.runescape.wiki/w/Cadava_bush_(wild)
  *
  * Each bush holds 2 berries. "Pick-from" takes one and steps the bush down a stage
- * (2 berries -> 1 berry -> empty); 200 ticks after a pick another berry grows back, one
- * stage at a time, until the bush is full again. An empty bush says "There are no berries
- * on this bush at the moment."
+ * (2 berries -> 1 berry -> empty); 200 ticks after its last pick starts the bush is full again, in one
+ * step: on rsprox.com e5a183a5aba34df6ae6c1ceb6ee0b4d3 (rev 242, world 309, ticks 2837-3063) three
+ * emptied cadava bushes go straight from empty to two berries, each 199 ticks after its last berry, which
+ * comes a tick after the pick starts. Ours: a redberry bush does the same.
+ * An empty bush says "There are no berries on this bush at the moment."
  *
  * As captured (rsprox recording 75, fai_varrock_redberrybush_2): the player faces the bush
  * and plays picking_low on the tick they arrive; a tick later come the berry and synth
  * sound 2581, with no chat message. A full inventory gets "Your inventory is too full to
  * pick the berries from the bush." instead.
+ *
+ * Caerula bushes, north of the Twilight Temple: each pick gives one berry and the bush never runs out (Wiki, Caerula bush,
+ * oldid=15173185). Ours, as no recording has one: the pick itself is a redberry bush's, and players don't wait for each other.
  *
  * The farming-patch bushes share these names but not these ids, so their picks fall through.
  *
@@ -28,7 +33,8 @@
  * berries says each of the four bushes regrows in 2 minutes (docs/quests/romeo-and-juliet/README.md).
  */
 const PICK_ANIMATION_NAME = "picking_low";
-const REGROW_TICKS = 200;
+/** From the last berry, which comes a tick after its pick starts: two minutes from that start, as recorded. */
+const REGROW_TICKS = 199;
 const EMPTY_MESSAGE = "There are no berries on this bush at the moment.";
 const FULL_INVENTORY_MESSAGE = "Your inventory is too full to pick the berries from the bush.";
 const TAILORED_BUSH_ID = 33183;
@@ -43,14 +49,14 @@ let bushes;
 let pickAnimation;
 /** Tile key -> { original, current, generation }, for bushes that are not full. */
 const bushStates = new Map();
-/** Tiles with a pick under way this tick, so one berry is not picked twice. */
+/** Tiles with a pick under way this tick, so one berry is not picked twice; for an endless bush, the player picking. */
 const picking = new Set();
 
 function tileKey(location) {
   return `${location.getX()},${location.getY()},${location.getZ()}`;
 }
 
-/** Bush name -> { stages: [2 berries, 1 berry, empty] loc ids, item }. */
+/** Bush name -> { stages: [2 berries, 1 berry, empty] loc ids, item }; `endless`: one stage, never empty. */
 function bushesByName() {
   const { ObjectIdentifiers, ItemIdentifiers } = core;
   bushes ??= new Map([
@@ -62,6 +68,7 @@ function bushesByName() {
       stages: [ObjectIdentifiers.CADAVA_BUSH, ObjectIdentifiers.CADAVA_BUSH_2, ObjectIdentifiers.CADAVA_BUSH_3],
       item: ItemIdentifiers.CADAVA_BERRIES,
     }],
+    ["Caerula bush", { stages: [ObjectIdentifiers.CAERULA_BUSH], item: ItemIdentifiers.CAERULA_BERRIES, endless: true }],
   ]);
   return bushes;
 }
@@ -77,6 +84,10 @@ function later(ticks, action) {
 function stageOf(bush, object) {
   const id = object?.getId?.();
   return bush.stages.indexOf(id);
+}
+
+function isEmpty(bush, stage) {
+  return !bush.endless && stage === bush.stages.length - 1;
 }
 
 function bushFor(event) {
@@ -97,7 +108,7 @@ function setStage(state, bush, stage) {
   state.current = next;
 }
 
-/** One berry grows back REGROW_TICKS after the latest pick, then one more every REGROW_TICKS. */
+/** The bush is full again REGROW_TICKS after the latest pick. */
 function scheduleRegrow(key, state, bush) {
   const generation = ++state.generation;
   later(REGROW_TICKS, () => regrow(key, generation, bush));
@@ -107,26 +118,26 @@ function regrow(key, generation, bush) {
   const state = bushStates.get(key);
   // A newer pick restarted the timer.
   if (!state || state.generation !== generation) return;
-  const stage = Math.max(0, stageOf(bush, state.current) - 1);
-  setStage(state, bush, stage);
-  if (stage === 0) bushStates.delete(key);
-  else scheduleRegrow(key, state, bush);
+  setStage(state, bush, 0);
+  bushStates.delete(key);
 }
 
 /** The pick's second tick: the berry, the sound, and the bush one stage emptier. */
 function finishPick(player, object, bush) {
   const key = tileKey(object.getLocation());
-  picking.delete(key);
-  if (!player.isRegistered()) return;
+  picking.delete(bush.endless ? player : key);
+  // The bush clicked is gone when it filled up again on this tick. Ours: that click takes nothing.
+  if (!player.isRegistered() || !core.MapObjects.stillStands(player, object.getId(), object.getLocation(), object)) return;
   const state = bushStates.get(key) ?? { original: object, current: object, generation: 0 };
   const stage = stageOf(bush, state.current);
-  if (stage < 0 || stage >= bush.stages.length - 1) return;
+  if (stage < 0 || isEmpty(bush, stage)) return;
   if (player.getInventory().getFreeSlots() <= 0) {
     player.sendMessage(FULL_INVENTORY_MESSAGE);
     return;
   }
   player.getInventory().adds(bush.item, 1);
   core.Sounds.sendSound(player, core.Sound.PICK);
+  if (bush.endless) return;
   bushStates.set(key, state);
   setStage(state, bush, stage + 1);
   scheduleRegrow(key, state, bush);
@@ -186,7 +197,7 @@ function pickFromBush(event) {
   if (!found) return false;
   const { player, object } = event;
   const { bush, stage } = found;
-  if (stage === bush.stages.length - 1) {
+  if (isEmpty(bush, stage)) {
     player.sendMessage(EMPTY_MESSAGE);
     return true;
   }
@@ -194,7 +205,7 @@ function pickFromBush(event) {
     player.sendMessage(FULL_INVENTORY_MESSAGE);
     return true;
   }
-  const key = tileKey(object.getLocation());
+  const key = bush.endless ? player : tileKey(object.getLocation());
   if (picking.has(key)) return true;
   picking.add(key);
   pickAnimation ??= new core.Animation(core.CacheDefinitions.getSeqId(PICK_ANIMATION_NAME) ?? -1);
@@ -206,12 +217,13 @@ function pickFromBush(event) {
 
 module.exports = {
   name: "BerryBushes",
-  description: "Wild redberry and cadava bushes near Varrock: Pick-from takes a berry, and bushes regrow one berry at a time.",
+  description: "Wild redberry and cadava bushes near Varrock: Pick-from takes a berry, and a bush is full again two minutes after its last pick. The caerula bushes by the Twilight Temple never run out.",
   register(api) {
     core = api.core;
     TaskManager = api.getTaskManager();
     api.onObjectInteraction("Redberry bush", { "Pick-from": pickFromBush });
     api.onObjectInteraction("Cadava bush", { "Pick-from": pickFromBush });
+    api.onObjectInteraction("Caerula bush", { "Pick-from": pickFromBush });
     api.persistAttribute(TAILORED_PICKED, 0);
     api.onPlayerLogin(restoreTailored);
     api.onCustomEvent("berry-bushes:fill-tailored", fillTailored);

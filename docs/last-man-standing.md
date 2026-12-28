@@ -46,12 +46,16 @@ in `server/plugins/minigames/lms/`, and its data in
 - Wiki entry rules for Competitive and High Stakes: a total level of 750 and 30 quest points, or
   1,500; Competitive only on members' worlds; no High Stakes for Ironmen; three forfeits in a day
   (logging out or a Desert Island rowboat, `br_boat_forfeit`) bar both for the rest of the day.
+  Ours: a forfeit counts for the day it is made on, and the day ends at 00:00 UTC.
 - High Stakes costs 500,000 from the coffer, taken as the game starts (a free entry first). It
   runs only with world config `LastManStanding:highStakes` (the captured world showed it struck
   through in Lisa's menu, as it is with the config off).
 - *Inferred:* the refusal lines (requirements, members, Ironmen, the fee, forfeits, High Stakes
   closed), the reward chest's claim and prize lines, the rowboat's question (the barrier's), and the
   upstairs waiting areas' extent.
+
+A waiting area can't be entered during combat with another player: until 16 ticks after their last attack, or while a hit is
+on its way (`server/plugins/combat/EnteringInCombat.js`; ours, live's answer isn't recorded).
 
 Everyone waits empty-handed: entering a waiting area stashes the player's things (as a game does),
 and leaving it through the barrier gives them back, as does the end of their game. Varbit
@@ -114,8 +118,9 @@ chest on Desert Island and of the safe zone on Wild Varrock (Wiki: anywhere, and
 zone); the fog's edge is square (the markers are); no points for dying within a minute of the
 start (captured at 48 ticks, the threshold isn't known); the ammo stacks from chests are 100.
 
-The player's own inventory, equipment, combat levels, spellbook, special and run energy are saved
-in `last-man-standing:stash` on arrival and restored on leaving. A save made mid-game (an autosave, a crash
+The player's own inventory, equipment, combat levels, spellbook, autocast spell (with defensive casting), special
+and run energy are saved in `last-man-standing:stash` on arrival and restored on leaving. A Spellbook Swap cast in
+a game ends with it, so it can't turn the player's own spellbook Lunar afterwards. A save made mid-game (an autosave, a crash
 or a restart) holds the player's own character, standing in the lobby (`Snapshot.LastManStanding.js`), so it
 does not depend on the plugin being on at the next login. Older mid-game saves still hold the stash, which is
 restored at login, together with whatever else the player carries that isn't one of the game's items. What doesn't fit
@@ -162,6 +167,11 @@ small worlds.
 - Captured responses not reproduced exactly: the arrival's full sidebar refresh, and the moment the
   death lines arrive (the core's death task runs on its own timing; the lines come as the player
   reaches the lobby, as captured, but that may be a tick or two off the capture's four ticks).
+
+## The skull and multi-combat icons
+
+A game's HUD takes over `pvp_icons` (90), the overlay with the skull, safe-zone and multi-combat icons. On the way back
+to the lobby the Wilderness plugin mounts it afresh (`pvp-icons:remount`), so the icons work again without a relog.
 
 ## The fog on screen
 

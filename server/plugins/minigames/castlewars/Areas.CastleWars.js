@@ -110,6 +110,9 @@ function defineAreas() {
   }
 
   class CastleWarsGameArea extends core.Area {
+    /** The respawn room gives two minutes, and a door is hit every few ticks. */
+    runsEveryTurnForBots() { return true; }
+
     constructor() {
       super(data.GAME_BOUNDS);
     }
@@ -333,7 +336,8 @@ function respawnInStartRoom(event) {
 }
 
 function keepItemsOnDeath(event) {
-  if (game.castleWarsAreas.has(event.player?.getArea?.()) || dyingInCastleWars.has(event.player)) {
+  // A relic may have called off the death that left the mark, so a preview goes by the place alone.
+  if (game.castleWarsAreas.has(event.player?.getArea?.()) || !event.preview && dyingInCastleWars.has(event.player)) {
     event.shouldDrop = false;
   }
 }
@@ -354,7 +358,7 @@ function describeSafePvp(event) {
   if (event.attacker?.getArea?.() !== game.gameArea || event.target?.getArea?.() !== game.gameArea) return;
   if (!game.inGameBounds(event.attacker.getLocation()) || !game.inGameBounds(event.target.getLocation())) return;
   const team = game.getTeamId(event.attacker), other = game.getTeamId(event.target);
-  if (game.getTeamData(team) && game.getTeamData(other) && team !== other) event.safe = true;
+  if (game.getTeamData(team) && game.getTeamData(other) && team !== other) Object.assign(event, { safe: true, place: "Castle Wars" });
 }
 
 /** Wiki (Boost Potion Share): this spell is disabled during Castle Wars. */

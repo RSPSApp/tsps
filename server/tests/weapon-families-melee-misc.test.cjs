@@ -126,6 +126,8 @@ test("Keris partisans, including the Theatre of Blood and Tombs of Amascut varia
     registerMeleeHitModifier: (fn) => { damage = fn; },
     registerMeleeAttackAccuracyModifier: (fn) => { accuracyModifiers.push(fn); },
     onNpcDeath() {},
+    registerBonusProvider() {},
+    onPlayerMapSquareChange() {},
     emitCustomEvent() {}, // nobody answers toa:in-tombs: outside the Tombs
   });
   const I = ItemIdentifiers;

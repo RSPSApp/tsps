@@ -59,14 +59,10 @@ Mid-teleport, held by a loc's delay, or while dying, the click is dropped. An ob
 from in reach on the same tick still runs, and the screen stays shut. A route with steps left is
 cancelled instead. These are recorded only in Leagues V (corroboration only: 228/02229
 t236-238, a passageway; 227/1000370 t25076-25080, dying; 227/1000561 t12352, the route); tsps
-follows them (`inDelayedAction` and `interactionDueNow` in `EquipmentStats.plugin.js`). Ours:
-tsps also drops the click during a forced move such as a ditch jump, which is not recorded. On
-one tick during the passageway, a mix of worn-items clicks got "Please finish what you're doing
-before opening this menu." (228/02229 t238, Leagues V, corroboration only). That capture can't
-tell which button sent it, so tsps sends nothing. A normal-world recording shows the same
-message when two worn-items buttons arrive on one tick: in 228/02246 t566 the Guide prices and
-Items kept on death clicks land together, Guide prices opens and the message is sent. tsps does
-not send it there yet.
+follows them (`inDelayedAction` in `WornItemsDelay.js`, shared by the three worn-items screens, and
+`interactionDueNow` in `EquipmentStats.plugin.js`). A player just placed (a login, a teleport, a
+respawn) is held on that tick only; the end of the tick clears it. Ours:
+tsps also drops the click during a forced move such as a ditch jump, which is not recorded.
 
 In tsps this is `Player.stopAction()`, which also ends every task keyed to the player, as a walk
 click does, so a make-X loop (a fletching Make-All) stops too. Live's make-X case is not recorded.
@@ -82,6 +78,26 @@ Refused with "You cannot open the price checker screen while in combat." while f
 something alive, then opened on a later click once the fight was over (240/1001355 t1964
 refused, t1969 opened). tsps uses the same in-combat rule as View equipment stats
 (`CombatFactory.inLiveCombat`). No capture shows whether opening it stops a walk or a route.
+
+During a delayed action the click is dropped without a word, as for the equipment stats: nothing
+opened when all three buttons were pressed in the passageway's delay (228/02229 t238, Leagues V,
+corroboration only). A scripted scene that holds the player counts, such as the knockout at Desert
+Treasure II's vault door. The countdown of Last Man Standing does not: it only keeps the player on the
+spot, and live answers other clicks (241/900122 t157 the autocast window, t765 gear). That check comes before the combat one, as it does for the stats. Guide prices
+tells Items kept on death that it opened (`worn-items:screen-opened`), as the equipment stats do.
+
+## Items kept on death (worn-items 387:5), refused
+
+"Please finish what you're doing before opening this menu." with sound 2277, the screen stays shut
+and the first one stays open, when Guide prices or the equipment stats open on the same tick, clicked
+first (228/02246 t518 and t566: Guide prices opens), and during a delayed action (228/02229 t238,
+Leagues V). All five recorded lines have this button on their tick. The other two buttons pressed
+second never send it (228/02246 t811, t823 and t827 after Items kept; t510 the stats then Guide
+prices). A tick later it opens. tsps follows this in `ItemsKeptOnDeath.plugin.js`.
+
+Two recorded refusals are not followed, because no cause shows in the recordings: one as a bank
+closed (236/911325 t4876: the click came with the bank open, and the bank shut) and one with no
+visible cause (237/01084 t2326). Items kept on death still opens in those cases.
 
 ## Other side-tab interfaces (recorded, not yet changed here)
 
@@ -110,6 +126,29 @@ refused, t1969 opened). tsps uses the same in-combat rule as View equipment stat
   before opening the settings menu." while another screen is open (229/00289 t110-111, with the
   house viewer open) and during a delayed action (228/02229, Leagues V, corroboration only).
 
+## The player's teleport: a full stop as the cast starts
+
+A teleport the player makes ends their route, their following, a make-X loop and a repeating skill on the tick it starts,
+before its first animation (`TeleportHandler.endActions`: every task keyed to the player, then
+`player:interaction-cleared` with the reason "teleport"). A refused cast ends nothing.
+
+- osrs-docs, Entity Interactions, Interruptions, lists a teleport the player invokes, with a click on Varrock Teleport as
+  the example. Its Queues page has a make-X loop end when an interface closes, as a teleport closes them.
+- I found no normal-world recording with a payout due during a cast.
+- The home and minigame teleports, with their 24 ticks, can't be cast at work: "You can't use that teleport at the moment."
+  Leagues V, corroboration only: rsprox.net 1718 t6948 and 75 t3210 (both revision 227) refuse the click of a player who is
+  fishing, and in 75 the catches go on. Ours: the same for chopping and mining at ordinary trees and rocks, Ent trunks and
+  the engorged bloodwood tree, and that these casts end a make-X loop on the click. A Motherlode Mine vein, a dense
+  runestone and a crashed star don't refuse them: the cast ends the mining.
+- Something new ends these casts until tick 21. osrs-docs, Queues, has the home teleport as a weak script, which a click on
+  a tile, an entity or an item removes; on rsprox.com `7feea696aa1a4ec4b9cf37adbb3c06f2` (revision 241, a normal world) a
+  click on a tree at t480, two ticks into the cast, resets the animation and the graphic on its own tick; the walk to the
+  tree starts on that tick too.
+- Not done: a spell on an item or on oneself, an emote, a window opened or closed and an item dragged don't end these casts.
+  Queues has the windows, the drag and an interaction with an item remove a weak script.
+
+Tests: `server/tests/teleport-ends-actions.test.cjs`.
+
 ## Not recorded yet
 
 The following still need deliberate captures:
@@ -123,3 +162,4 @@ The following still need deliberate captures:
 4. Call follower with a follower out.
 5. The Collection log, the diary and the CA overview while attacking or being hit.
 6. The same walk with the diary opened on each layout: modern, classic and fixed.
+7. A teleport spell cast during a Make-All with material left, and mid-chop, on a normal world; the home teleport clicked then.

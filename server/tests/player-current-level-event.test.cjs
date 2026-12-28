@@ -4,6 +4,7 @@ const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { Skill } = require('../dist/game/model/Skill');
+const { SkillManager } = require('../dist/game/content/skill/SkillManager');
 const { PluginManager } = require('../dist/plugins/PluginManager');
 
 function fixture(t) {
@@ -36,6 +37,23 @@ test('same effective values are silent, negative levels report clamped zero and 
   assert.equal(player.getHitpoints(), 10);
   assert.equal(skills.getMaxLevel(Skill.HITPOINTS), maximum);
   assert.equal(skills.getExperience(Skill.HITPOINTS), xp);
+});
+
+test('a rise that nobody caused says why: natural restoration and a level gained, but not a heal or a boost', t => {
+  const { player, skills, events } = fixture(t);
+  const causes = () => events.splice(0).map(({ skill, previous, current, cause }) => [skill, previous, current, cause]);
+  skills.setMaxLevels(Skill.HITPOINTS, 99, false).setCurrentLevel(Skill.HITPOINTS, 50, false);
+  skills.setMaxLevels(Skill.RANGED, 20, false).setCurrentLevel(Skill.RANGED, 18, false);
+  player.processStatRestoration(1); // starts both countdowns
+  events.length = 0;
+  player.processStatRestoration(1 + Player.STAT_RESTORE_TICKS);
+  assert.deepEqual(causes(), [[Skill.RANGED, 18, 19, 'regeneration'], [Skill.HITPOINTS, 50, 51, 'regeneration']]);
+  skills.addExperience(Skill.COOKING, SkillManager.getExperienceForLevel(3), false);
+  assert.deepEqual(causes(), [[Skill.COOKING, 1, 3, 'level-up']]);
+  player.heal(1);
+  skills.increaseCurrentLevelMax(Skill.RANGED, 4);
+  skills.decreaseCurrentLevel(Skill.RANGED, 1, 0);
+  assert.deepEqual(causes(), [[Skill.HITPOINTS, 51, 52, undefined], [Skill.RANGED, 19, 23, undefined], [Skill.RANGED, 23, 22, undefined]]);
 });
 
 test('actual Player healing and damage in the same tick expose both HP transitions exactly once', t => {

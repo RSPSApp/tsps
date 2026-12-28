@@ -45,9 +45,15 @@ function available(player) {
   const open=player.getInterfaceId();
   return open<=0||[core.CacheDefinitions.getInterfaceId('boardgames_challenge'),...Object.keys(GAMES).flatMap(game=>[Screen.optionsGroup(game),Screen.group(game)])].includes(open);
 }
+/** Whether someone is there to answer a challenge ("player:can-answer"). */
+function canAnswer(player) {
+  const query={player,canAnswer:true};
+  api.emitCustomEvent('player:can-answer',query);
+  return query.canAnswer;
+}
 function pairValid(a,b) {
   const aRoom=a&&Access.roomGame(a.getLocation()),bRoom=b&&Access.roomGame(b.getLocation());
-  return a!==b&&!Spectator.viewOf(a)&&!Spectator.viewOf(b)&&available(a)&&available(b)&&aRoom===bRoom&&a.getLocation().getZ()===b.getLocation().getZ()&&a.getLocation().getDistance(b.getLocation())<=16
+  return a!==b&&canAnswer(b)&&!Spectator.viewOf(a)&&!Spectator.viewOf(b)&&available(a)&&available(b)&&aRoom===bRoom&&a.getLocation().getZ()===b.getLocation().getZ()&&a.getLocation().getDistance(b.getLocation())<=16
     &&[[a,b],[b,a]].every(([p,q])=>{const pair=livePair(p);return !pair||pair.opponent===q;});
 }
 /**

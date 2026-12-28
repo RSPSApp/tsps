@@ -52,4 +52,7 @@ const Anim = Object.freeze({
   OBJECT_ROPE_SWING: 497,
 });
 
-module.exports = { Anim };
+/** When the player last slid down a Vampyrium shortcut (clock time, kept over a logout). */
+const LAST_SLIDE_ATTRIBUTE = "agility:vampyrium-slide-at";
+
+module.exports = { Anim, LAST_SLIDE_ATTRIBUTE };

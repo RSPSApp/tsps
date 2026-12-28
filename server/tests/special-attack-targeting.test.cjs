@@ -137,7 +137,9 @@ test("shared secondary permissions enforce policy, multicombat, immunity and due
     getTimers: () => ({ has: () => false }),
     getLocation: () => new Location(x, 10, 0),
     getSize: () => 1,
+    getArea: () => area,
   });
+  let area = null;
   const attacker = actor("player");
   const primary = actor("npc", 10);
   const candidate = actor("player");
@@ -155,6 +157,15 @@ test("shared secondary permissions enforce policy, multicombat, immunity and due
   multi.mock.mockImplementation(() => false);
   assert.equal(allowed(), false);
   multi.mock.mockImplementation(() => true);
+  const asked = [];
+  area = { canHitSecondary: (...pair) => { asked.push(pair); return false; } };
+  assert.equal(allowed(), false, "the area may keep an attack to its first target");
+  assert.deepEqual(asked, [[attacker, primary, candidate]]);
+  for (const answer of [true, null, undefined]) {
+    area.canHitSecondary = () => answer;
+    assert.equal(allowed(), true, "only false vetoes");
+  }
+  area = null;
   const immuneNpc = actor("npc");
   immuneNpc.getTimers = () => ({ has: (key) => key === TimerKey.ATTACK_IMMUNITY });
   assert.equal(allowed(immuneNpc), false);

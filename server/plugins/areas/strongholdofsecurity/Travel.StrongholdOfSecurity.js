@@ -26,6 +26,7 @@ const { StatementDialogue } = require("../../../src/main/typescript/elvarg/game/
 const { EndDialogue } = require("../../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/EndDialogue");
 const CountCheck = require("./CountCheck.StrongholdOfSecurity");
 const Data = require("./Data.StrongholdOfSecurity");
+const { died } = require("../../world/Landing");
 
 /** cws_warning_4: "Are you sure you want to climb down?" (579). */
 const LADDER_WARNING = 4;
@@ -72,6 +73,7 @@ function enter(event) {
 function descend(player, floor) {
   player.performAnimation(CLIMB);
   TaskManager.submit(new LaterTask(1, () => {
+    if (died(player)) return;
     const index = Data.FLOORS.indexOf(floor);
     player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, "You climb down the ladder to the next level.");
     player.moveTo(Data.toLocation(Data.FLOORS[index + 1].arrival));

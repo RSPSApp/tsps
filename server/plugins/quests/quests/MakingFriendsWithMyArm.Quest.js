@@ -19,11 +19,12 @@
  *   45    spoken to Boulder
  *   50    squeezed through the broken fence
  *   60    descended the hole into the cave
- *   65/70 crossed the water / stepping stone path made
+ *   65/70 past the narrow gap / stepping stone path made
  *   76    cave exit mined (the entrance loc transform turns clear at 76+)
  *   80    met Mother and heard the tribe out
- *   85    learned the Wise Old Man plan from My Arm outside
- *  110    asked the Wise Old Man for the favour
+ *   85    Mother heard the offers; My Arm is outside
+ *  110    learned the Wise Old Man plan from My Arm (Quest Helper: 85-105 My Arm, 110-115 the Wise Old Man)
+ *  115    asked the Wise Old Man for the favour
  *  120    he asked for a mahogany coffin and a reduced cadava potion
  *  122    coffin built
  *  127    potion received from the Apothecary
@@ -46,39 +47,60 @@
  * the loc/NPC ids.
  *
  * Gaps / approximations:
- *  - The instanced sneak through Weiss, the rockslide agility rolls, the swimming
- *    evade minigame and the boss AI are not simulated: object interactions move
- *    the player and advance the stage, and the "fails/succeeds to hide" prose
- *    conditions always answer that the player hid successfully.
- *  - Using the rope auto-climbs to the ledge; the cache's ropetrail multi only
- *    exposes its Climb option once varbit 6528 reaches a later value.
+ *  - The cliff obstacles follow the Wiki (Rockslide/Tree/Ledge (Weiss)):
+ *    ascending the rockslides, the rope and the ledge needs 68 Agility,
+ *    during the quest and after it alike (the pages give no other
+ *    condition), and pays its XP; the rope drops a failing player below the
+ *    first rockslide ("a moderate amount of damage") and the ledge just below
+ *    the roped tree ("a small amount"). The refusal is the Agility plugin's
+ *    standard shortcut line. The rope's fall deals up to 15 (the quest
+ *    page: "failing the rockslides can deal up to 15 damage"); the fall
+ *    chance (20% at 68, none from 88), the spread below 15 and the ledge's 5
+ *    are Ours.
+ *  - The Weiss sneak, the cave's thrown rocks, the stepping stones and the
+ *    hide window after the hole are the Throws unit (see its header for what
+ *    is Ours: no recording of this section exists). Caught players are put
+ *    out above the town with the transcript's box; their stage is kept.
+ *  - The bosses (Bosses unit): Don't Know What's and Mother's aimed boulder
+ *    that hits through prayer unless dodged (marked on the aimed tile as
+ *    it is thrown), Mother's prayer-draining stunning melee, no teleporting
+ *    out of the prison or Mother's hall while the Fire of Domination burns,
+ *    Mother immune while it burns and protecting against the last style
+ *    used, then only Magic (Wiki); his forms are one NPC transformed.
+ *    Ours: the boulder interval, reach and flight, the hall's bounds, the
+ *    drain and stun length, and no boulder at a stunned player.
  *  - Coffin construction is triggered by using a plank/cloth on the coffin multi
  *    (33332); the client shows the wiki hotspot transform from varbit 6536.
- *  - Wolfbone speaks with Burntmeat's chathead (the transcript variant is flat and
- *    Wolfbone has no static spawn in this build).
- *  - Wolfbone's burnt-meat reward for the post-quest note hand-in is not given
- *    (the transcript does not show it) and the reward scroll uses the runtime's
- *    standard wording rather than the quest's "You have Made Friends with My Arm!".
- *  - The fight with Mother starts by dousing the Fire of Domination; the prison
- *    escort upstairs is a move rather than a walk.
+ *  - Wolfbone's post-quest hand-in (rsprox rev 233/000739, the Wolfbone page;
+ *    the full inventory of burnt meat from the Wiki's Burnt meat page) is
+ *    recorded in varbit 6529 so it is given once.
+ *  - The prison escort upstairs is a move rather than a walk: the player goes
+ *    up alone (a click on the steps is the recorded loc teleport) and the gang
+ *    stays in the cells.
  */
 const Saws = require("../../items/Saws");
+const { createQuestScenes } = require("../QuestScenes");
 
 module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const {
     ActionDialogue,
     CacheDefinitions,
     DialogueChainBuilder,
+    ForceMovement,
+    ForceMovementTask,
+    HitDamage,
+    HitMask,
     ItemIdentifiers,
     Location,
     NpcDialogue,
     NpcIdentifiers,
     ObjectIdentifiers,
-    PrayerHandler,
     Skill,
-    StatementDialogue,
+    TaskManager,
   } = api.core;
-  const { refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
+  const Scenes = createQuestScenes(api);
+  const { loadTranscripts, refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
+  const { tileOf } = require("../../world/LastClick");
 
   // ==========================================================================
   // Ids
@@ -87,11 +109,6 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const PAGE = "Making Friends with My Arm";
   const LARRY_COAST_BOATS = new Set(["peng_boat_rell", "peng_boat_3ops"]);
   const LARRY_COAST_TILE = [2708, 3732];
-  // The boat at Weiss (the same boat as the iceberg's, standing at Weiss) takes anyone back to Rellekka (Wiki). Cold War's boat handler
-  // leaves this tile to us; the ride is Cold War's own (cold-war:sail): the message, the fade, the ship journey and the arrival at the
-  // pier, as rsprox 227/910597 ticks 21746-21757 shows it.
-  const WEISS_BOAT_TILE = [2843, 3967];
-  const RELLEKKA_BOAT_MESSAGE = "You navigate Larry's boat back to Rellekka...";
   // Recordings 1767 and 1768 show all three lines; their selection weights are not known.
   const LARRY_ICEBERG_LINES = [
     "Did I ever tell you about this one time...",
@@ -104,6 +121,9 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const VARBIT_MY2ARM_STATUS = 6528;
   // varp 1319 bits 18-19 "my2arm_client_coffin": 1 hotspot, 2 built, 3 occupied.
   const VARBIT_MY2ARM_CLIENT_COFFIN = 6536;
+  // varbit 6529 "my2arm_extrastrongholdreward": Wolfbone's burnt meat has been given.
+  const VARBIT_EXTRA_STRONGHOLD_REWARD = 6529;
+  const EJECTION_JINGLE = 274; // my2arm_ejection
 
   const MY_ARM_NPC_IDS = new Set([
     742, // myarm_fixed, the transform target of every quest My Arm spawn
@@ -130,10 +150,6 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     NpcIdentifiers.MOTHER_2, // 8426 (enthroned)
     8427, // my2arm_mother_multi_standing
   ]);
-  // Wiki (Mother; Protection prayers): he protects against the last style used until the Fire of Domination is
-  // out, then only against Magic ('Once he has switched to Protect From Magic, you have successfully put out the
-  // fire'). The fight here starts with the fire out, so he is the Protect from Magic form (headicons_prayer 2).
-  const MOTHER_BATTLE_MAGIC_NPC_ID = NpcIdentifiers.MOTHER_5; // 8430
   const SNOWFLAKE_NPC_ID = NpcIdentifiers.SNOWFLAKE; // 8431
   const SNOWFLAKE_NPC_IDS = new Set([
     SNOWFLAKE_NPC_ID,
@@ -168,6 +184,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   ]);
   const APOTHECARY_NPC_ID = NpcIdentifiers.APOTHECARY; // 5036
   const SQUIRREL_NPC_ID = NpcIdentifiers.SQUIRREL_9; // 8464
+  const WOLFBONE_NPC_ID = NpcIdentifiers.WOLFBONE; // 8424, the ambassador (chathead id in the captures)
 
   const CAVE_ENTRANCE_BLOCKED_OBJECT_ID = ObjectIdentifiers.CAVE_ENTRANCE_63; // 33193
   const CAVE_ENTRANCE_CLEAR_OBJECT_ID = ObjectIdentifiers.CAVE_ENTRANCE_64; // 33194
@@ -217,30 +234,51 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const REDUCED_CADAVA_POTION_ITEM_ID = ItemIdentifiers.REDUCED_CADAVA_POTION; // 22589
   const GOAT_DUNG_ITEM_ID = ItemIdentifiers.GOAT_DUNG; // 22590
   const WEISS_FIRE_NOTES_ITEM_ID = ItemIdentifiers.WEISS_FIRE_NOTES; // 22591
+  const BURNT_MEAT_ITEM_ID = ItemIdentifiers.BURNT_MEAT; // 2146
   const COFFIN_PLANK_COUNT = 5;
   const COFFIN_CONSTRUCTION_XP = 715;
   const FIREMAKING_REQUIREMENT = 66;
 
   // Landmarks (QuestHelper zone corners; the loc placements confirm them).
+  const SQUEEZE_ANIMATION = 1237;
+  const SQUEEZE_SOUND = 2489;
   const WEISS_ARRIVAL_LOCATION = new Location(2851, 3965, 0);
   const CLIFF2_LOCATION = new Location(2855, 3964, 0);
-  const CLIFF3_LOCATION = new Location(2856, 3962, 0);
-  const CLIFF4_LOCATION = new Location(2858, 3961, 0);
-  const CLIFF5_LOCATION = new Location(2858, 3958, 0);
+  // Both ends of each climb between the shore and the town, for a player who has already made the way through.
+  const CLIFF_CLIMBS = new Map([
+    [ObjectIdentifiers.ROCKSLIDE_50, [[2852, 3966], [2852, 3964]]],
+    [ObjectIdentifiers.ROCKSLIDE_51, [[2852, 3964], [2855, 3964]]],
+    [ROPETRAIL_MULTI_OBJECT_ID, [[2855, 3964], [2853, 3961]]],
+    [ROPE_TREE_MULTI_OBJECT_ID, [[2855, 3964], [2853, 3961]]],
+    [LEDGE_OBJECT_ID, [[2853, 3961], [2857, 3961]]],
+    [ObjectIdentifiers.ROCKSLIDE_52, [[2859, 3962], [2859, 3960]]],
+    [FALLEN_TREE_OBJECT_ID, [[2857, 3957], [2857, 3954]]],
+  ]);
   const ABOVE_WEISS_LOCATION = new Location(2858, 3952, 0);
   const SNEAK_LOCATION = new Location(2887, 3935, 0);
-  const CAVE_LOCATION = new Location(2705, 5795, 0);
-  const WATER_WEST_LOCATION = new Location(2714, 5781, 0);
-  const WATER_EAST_LOCATION = new Location(2733, 5781, 0);
+  const CAVE_LOCATION = new Location(2703, 5797, 0);
+  // Ours (no recording of the cave): its floor is six pieces, joined only by the gap and the water's edges. Each leads to the piece on
+  // its other side, by the axis it lies across: `near` is below or west of it, `far` above or east, from `farFrom` on
+  // (some of the edges are stood on themselves).
+  const CAVE_CROSSINGS = [
+    { axis: "y", line: 5794, farFrom: 5795, near: [2704, 5793], far: [2704, 5795] }, // the narrow gap
+    { axis: "x", line: 2710, farFrom: 2710, near: [2708, 5782], far: [2714, 5781] }, // the western shore
+    { axis: "x", line: 2730, farFrom: 2731, near: [2729, 5781], far: [2733, 5781] }, // the eastern shore
+    { axis: "y", line: 5792, farFrom: 5792, near: [2734, 5791], far: [2734, 5793] }, // the way on through the water
+    { axis: "y", line: 5808, farFrom: 5809, near: [2737, 5807], far: [2737, 5810] }, // the northern shore, by the cave exit
+  ];
+  const CAVE_SHORE_LOCATION = new Location(2859, 3968, 0);
+  const CAVE_FAR_SIDE_LOCATION = new Location(2854, 3941, 0);
+  const FENCE_WEST_LOCATION = new Location(2865, 3938, 0);
   const WEISS_TOWN_LOCATION = new Location(2870, 3936, 0);
-  const THRONE_ROOM_LOCATION = new Location(2868, 3933, 0);
+  const THRONE_ROOM_LOCATION = new Location(2869, 3935, 0); // ours, as Mother's: open floor, clear of the barrel and the fire
   const PRISON_LOCATION = new Location(2852, 10333, 0);
   const PRISON_ODD_MUSHROOM_LOCATION = new Location(2852, 10332, 0);
   const PRISON_SNOWFLAKE_LOCATION = new Location(2851, 10335, 0);
   const PRISON_MY_ARM_LOCATION = new Location(2849, 10333, 0);
   const PRISON_WOM_LOCATION = new Location(2855, 10333, 0);
   const DKW_LOCATION = new Location(2852, 10330, 0);
-  const MOTHER_BATTLE_LOCATION = new Location(2873, 3932, 0);
+  const MOTHER_BATTLE_LOCATION = new Location(2873, 3936, 0);
 
   const PRISON_ZONE = { minX: 2830, maxX: 2858, minY: 10320, maxY: 10355, levels: [0] };
 
@@ -252,11 +290,15 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const CONDITION_HAS_CADAVA = "k5V3WL";
   const CONDITION_NO_DUNG = "PPCT01";
   const CONDITION_HAS_DUNG = "weuXow";
+  const CONDITION_NO_NOTES = "2_tL34"; // Wolfbone page: player does not have the Weiss fire notes
+  const CONDITION_HAS_NOTES = "0dOB4X"; // Wolfbone page: player has a copy of the Weiss fire notes
 
   // Transcript action/message step ids.
   const ACTION_WOLFBONE_ROUTE = "NRWlS-";
   const ACTION_MY_ARM_ARRIVES = new Set(["ab1e9r", "kK1f5V"]);
   const ACTION_REACH_COAST = "fuVT-O";
+  // The hide's "[Box]" messages: "The trolls are coming - you'd better hide!" and the knock-out.
+  const HIDE_BOXES = new Set(["pKp_5u", "WoEEHl"]);
   const ACTION_SNOWFLAKE_LEAVES = "ghM57Z";
   const ACTION_HAND_BERRIES = "maJPZY";
   const ACTION_APOTHECARY_BREWS = new Set(["C_sOnO", "z20Cm6"]);
@@ -268,6 +310,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const ACTION_ANCIENT_DANCE = "zT2GfK";
   const ACTION_RECEIVE_NOTES = "pKPCCq";
   const ACTION_QUEST_COMPLETE = "d0d9eU";
+  const ACTION_RECEIVE_BURNT_MEAT = "BFYl2Z"; // Wolfbone page: receive a full inventory of burnt meat
 
   // Stages.
   const STAGE_STARTED = 5;
@@ -286,7 +329,8 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const STAGE_MINED = 76;
   const STAGE_MOTHER = 80;
   const STAGE_PLAN = 85;
-  const STAGE_WOM_ASKED = 110;
+  const STAGE_PLAN_TOLD = 110;
+  const STAGE_WOM_ASKED = 115;
   const STAGE_WOM_TASKS = 120;
   const STAGE_COFFIN_BUILT = 122;
   const STAGE_POTION = 127;
@@ -306,6 +350,16 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const STAGE_NOTES = 190;
   const STAGE_NOTES_READ = 195;
   const STAGE_COMPLETE = 200;
+  // What the client is sent where OSRS's value is not the stage's own. 5 is still the talk with Burntmeat, 10 My Arm on the roof,
+  // 20 Larry, 25 Larry again, 30 his boat: the cache stands My Arm on the roof (8412) for 5-24 and by the boat (8413) for 25-34.
+  // The cache's Tree by the ledge (33327) shows the rope from 45, where Quest Helper sends the player to Boulder; it has the broken
+  // fence from 50. Snowflake stands by her mother from 80, not 76. Quest Helper reads the notes at 195 and takes the player back
+  // to Snowflake at 196.
+  const SENT_STAGES = Object.freeze({
+    [STAGE_STARTED]: 10, [STAGE_MY_ARM]: 20, [STAGE_LARRY]: 25, [STAGE_LARRY_AGAIN]: 30,
+    [STAGE_ROPED]: 45, [STAGE_BOULDER]: 50, [STAGE_MINED]: 80,
+    [STAGE_NOTES]: 195, [STAGE_NOTES_READ]: 196,
+  });
 
   // Persisted sub-state.
   const COFFIN_BUILT_ATTRIBUTE = "making-friends-with-my-arm:coffin-built";
@@ -314,6 +368,8 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const PLAN_SEEN_ATTRIBUTE = "making-friends-with-my-arm:plan-seen";
   const CLIMB_WARNED_ATTRIBUTE = "making-friends-with-my-arm:climb-warned";
   const WATER_CROSSINGS_ATTRIBUTE = "making-friends-with-my-arm:water-crossings";
+  const FIRE_NOTES_DELIVERED_ATTRIBUTE = "making-friends-with-my-arm:fire-notes-delivered";
+  const STONES_ATTRIBUTE = "making-friends-with-my-arm:stepping-stones";
 
   // The four "what can My Arm offer Mother" answers chosen in one sitting.
   const motherOffers = new WeakMap();
@@ -379,6 +435,34 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     if (quest.getStage(player) < stage) quest.setStage(player, stage);
     syncCoffinVarbit(player);
     syncPrisonNpcs(player);
+    Throws.sync(player);
+    Bosses.sync(player);
+  }
+
+  const HIDE_VARIANT = "troll-diplomacy-home-invasion-descending-hole-after-evading-all-the-trolls";
+  const hideBranch = (id) => (steps) => steps.find((step) => step.id === id)?.steps ?? [];
+
+  /**
+   * Caught by the trolls (Throws): out of Weiss, above the town, with the
+   * transcript's box; when they caught the player in the cave after the hole,
+   * Icicle's "Got ya!" first. The stage is kept: the way in is the fence again.
+   */
+  function knockOut(player, caughtInCave) {
+    Throws.stop(player);
+    player.getPacketSender().sendJingle(EJECTION_JINGLE);
+    player.moveTo(ABOVE_WEISS_LOCATION.clone());
+    const failed = hideBranch(CONDITION_HID_FAILED);
+    startTranscript(api, player, SQUIRREL_NPC_ID, PAGE, HIDE_VARIANT,
+      caughtInCave ? failed : (steps) => failed(steps).filter((step) => step.type === "message"));
+  }
+
+  // The hide window's outcome (Throws), which the transcript's two branches after the hole ask about.
+  const hideOutcomes = new WeakMap(); // player -> true hid, false caught
+
+  function hideResolved(player, hid) {
+    hideOutcomes.set(player, hid);
+    if (hid) startTranscript(api, player, SQUIRREL_NPC_ID, PAGE, HIDE_VARIANT, hideBranch(CONDITION_HID_OK));
+    else knockOut(player, true);
   }
 
   function play(player, variant, npcId = MY_ARM_VOICE_NPC_ID) {
@@ -433,6 +517,18 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     player.setAttribute(WATER_CROSSINGS_ATTRIBUTE, value | 0);
   }
 
+  function stonesOf(player) {
+    return Number(player.getAttribute(STONES_ATTRIBUTE)) || 0;
+  }
+
+  function setStones(player, value) {
+    player.setAttribute(STONES_ATTRIBUTE, value | 0);
+  }
+
+  function fireNotesDelivered(player) {
+    return player.getAttribute(FIRE_NOTES_DELIVERED_ATTRIBUTE) === true;
+  }
+
   function resetRunState(player) {
     setCoffinBuilt(player, false);
     setPotionObtained(player, false);
@@ -440,6 +536,8 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     setPlanSeen(player, false);
     setClimbWarned(player, false);
     setWaterCrossings(player, 0);
+    setStones(player, 0);
+    player.setAttribute(FIRE_NOTES_DELIVERED_ATTRIBUTE, false);
     motherOffers.delete(player);
     clearTracked(player);
     syncCoffinVarbit(player);
@@ -496,6 +594,21 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     trackedNpcs.delete(player);
   }
 
+  const Throws = require("../makingfriends/Throws.MakingFriendsWithMyArm")(api, {
+    stageOf: (player) => quest.getStage(player),
+    STAGE_SNEAK, STAGE_WATER, STAGE_STONES, STAGE_MINED,
+    advanceTo, knockOut, stonesOf, setStones,
+    onHideResolved: hideResolved,
+    onStonePath: (player) => play(player, "troll-diplomacy-home-invasion-upon-creating-a-long-enough-stepping-stone-path"),
+  });
+  const Bosses = require("../makingfriends/Bosses.MakingFriendsWithMyArm")(api, {
+    stageOf: (player) => quest.getStage(player),
+    STAGE_DKW, STAGE_DKW_DEAD, STAGE_FIRE_OUT, STAGE_MOTHER_DEAD,
+    DKW_KEY: "mfwma:dont-know-what", MOTHER_KEY: "mfwma:mother",
+    bossOf: (player, key) => trackedNpcs.get(player)?.get(key) ?? null,
+  });
+  Bosses.attach();
+
   function syncPrisonNpcs(player) {
     if (!player) return;
     const stage = quest.getStage(player);
@@ -520,9 +633,15 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     } else {
       removeTracked(player, "mfwma:dont-know-what");
     }
-    if (stage >= STAGE_FIRE_OUT && stage < STAGE_MOTHER_DEAD) {
-      const mother = ensureTracked(player, "mfwma:mother", { id: MOTHER_BATTLE_MAGIC_NPC_ID, ...MOTHER_BATTLE_LOCATION, wanderRadius: 0 });
-      mother?.setPrayerActive(PrayerHandler.PROTECT_FROM_MAGIC, true);
+    if (stage >= STAGE_DKW_DEAD && stage < STAGE_MOTHER_DEAD) {
+      const id = Bosses.motherFormId(player);
+      const before = trackedNpcs.get(player)?.get("mfwma:mother");
+      if (before && before.getId() !== id) {
+        Bosses.transformMother(player, id); // style/fire form swap, hitpoints carried
+      } else if (!before) {
+        ensureTracked(player, "mfwma:mother", { id, ...MOTHER_BATTLE_LOCATION, wanderRadius: 0 });
+        Bosses.transformMother(player, id);
+      }
     } else {
       removeTracked(player, "mfwma:mother");
     }
@@ -534,6 +653,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
 
   /** My Arm's shared "the Wise Old Man plan" scene: the first telling, then the recap. */
   function planVariant(player) {
+    advanceTo(player, STAGE_PLAN_TOLD);
     if (!planSeen(player)) {
       setPlanSeen(player, true);
       return "the-wise-dead-man-talking-to-my-arm-snowflake-or-odd-mushroom";
@@ -573,6 +693,19 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   // NPC Talk-to handlers
   // ==========================================================================
 
+  /**
+   * Talking to Burntmeat before the hand-in (rsprox rev 233/000739): his own
+   * opener, then Wolfbone's page with Wolfbone's chathead on Wolfbone's lines.
+   */
+  function burntmeatOpener(steps) {
+    const opener = loadTranscripts(api)?.Burntmeat?.variants?.["standard-dialogue-after-making-friends-with-my-arm-and-delivering-fire-notes"]?.[0];
+    const voiced = (list) => list.map((step) => {
+      if (typeof step.npc === "string") return { type: "line", speaker: "Wolfbone", text: step.npc, speaker_ids: [WOLFBONE_NPC_ID] };
+      return Array.isArray(step.steps) ? { ...step, steps: voiced(step.steps) } : step;
+    });
+    return opener ? [opener, ...voiced(steps)] : voiced(steps);
+  }
+
   function talkToBurntmeat(event) {
     const { player, npcId } = event;
     if (npcId !== BURNTMEAT_NPC_ID) return false;
@@ -588,13 +721,43 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
       startTranscript(api, player, npcId, "Burntmeat", "standard-dialogue");
       return;
     }
-    if (quest.isComplete(player) && held(player, WEISS_FIRE_NOTES_ITEM_ID)) {
+    if (quest.isComplete(player)) {
       event.handled = true;
-      player.getInventory().deleteNumber(WEISS_FIRE_NOTES_ITEM_ID, 1);
-      startTranscript(api, player, npcId, "Burntmeat", "standard-dialogue-after-making-friends-with-my-arm-and-delivering-fire-notes");
+      if (fireNotesDelivered(player)) {
+        startTranscript(api, player, npcId, "Burntmeat", "standard-dialogue-after-making-friends-with-my-arm-and-delivering-fire-notes");
+      } else {
+        startTranscript(api, player, npcId, "Wolfbone", "standard-dialogue-after-making-friends-with-my-arm", burntmeatOpener);
+      }
       return true;
     }
     return false; // My Arm's Big Adventure loads after this plugin and answers him otherwise
+  }
+
+  /**
+   * Wolfbone's own talk after the quest (his page's post-quest variant; rsprox rev 233/000739), and once the fire notes
+   * are handed in his page's variant for after that.
+   */
+  function talkToWolfbone(event) {
+    const { player } = event;
+    if (!quest.isComplete(player)) return false;
+    event.handled = true;
+    // He is spawned as his multi (8423); the head is the ambassador form, as recorded.
+    const variant = fireNotesDelivered(player)
+      ? "standard-dialogue-after-quest-and-after-delivering-fire-notes"
+      : "standard-dialogue-after-making-friends-with-my-arm";
+    startTranscript(api, player, WOLFBONE_NPC_ID, "Wolfbone", variant);
+    return true;
+  }
+
+  /** The hand-in reward (Wiki, Burnt meat): the notes change hands for a full inventory of burnt meat. */
+  function giveBurntMeatReward(player) {
+    if (fireNotesDelivered(player) || !held(player, WEISS_FIRE_NOTES_ITEM_ID)) return;
+    const inventory = player.getInventory();
+    inventory.deleteNumber(WEISS_FIRE_NOTES_ITEM_ID, 1);
+    const free = inventory.getFreeSlots();
+    for (let i = 0; i < free; i++) inventory.adds(BURNT_MEAT_ITEM_ID, 1);
+    player.setAttribute(FIRE_NOTES_DELIVERED_ATTRIBUTE, true);
+    player.getPacketSender().sendVarbit(VARBIT_EXTRA_STRONGHOLD_REWARD, 1);
   }
 
   function talkToMyArm(event) {
@@ -618,6 +781,18 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     return true;
   }
 
+  const LARRY_PERMISSION_VARIANT = "starting-out-talking-to-larry-after-my-arm-arrives";
+
+  function handleLarryPermission(event) {
+    const { player, npcId, playing, step, text } = event;
+    if (npcId !== LARRY_RELLEKKA_NPC_ID || playing?.page !== PAGE || playing.variant !== LARRY_PERMISSION_VARIANT) return;
+    if (step?.speaker !== "Larry" || !text?.startsWith("You want my boat? Yes, yes, take my boat")) return;
+    // The transcript queues several lines at once. Wait until Larry actually lends the boat.
+    event.before = () => {
+      if (quest.getStage(player) === STAGE_LARRY) advanceTo(player, STAGE_LARRY_AGAIN);
+    };
+  }
+
   function talkToLarry(event) {
     const { player, npcId } = event;
     // "Larry" is shared (Mahogany Homes' Falador client 10418 loads after this plugin): a bare
@@ -630,15 +805,14 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     if (stage < STAGE_LARRY) {
       variant = "starting-out-talking-to-larry";
     } else if (stage < STAGE_LARRY_AGAIN) {
-      advanceTo(player, STAGE_LARRY_AGAIN);
-      variant = "starting-out-talking-to-larry-after-my-arm-arrives";
+      variant = LARRY_PERMISSION_VARIANT;
     } else if (stage >= STAGE_COFFIN) {
       variant = "troll-diplomacy-sailing-to-weiss"; // ferry the coffin back to Weiss
     } else if (stage < STAGE_ARRIVED) {
       advanceTo(player, STAGE_SAILED);
       variant = "troll-diplomacy-sailing-to-weiss";
     } else {
-      variant = "starting-out-talking-to-larry-after-my-arm-arrives";
+      variant = LARRY_PERMISSION_VARIANT;
     }
     event.handled = true;
     startTranscript(api, player, npcId, PAGE, variant);
@@ -646,8 +820,16 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
 
   function talkToBoulder(event) {
     const { player, npcId } = event;
-    if (npcId !== BOULDER_NPC_ID) return;
+    if (npcId !== BOULDER_NPC_ID) return false;
+    // His own page has only the talk after the quest ("Hey, friend of Snowflake!"). Between this quest's talk and its
+    // end no source has him say anything, so he stays silent there.
+    if (quest.isComplete(player)) return false;
     const stage = quest.getStage(player);
+    if (fightsBelow(player)) {
+      event.handled = true;
+      player.moveTo(backToTheFight(player)); // no source has what he says
+      return;
+    }
     if (stage < STAGE_ARRIVED || stage >= STAGE_BOULDER) return;
     event.handled = true;
     advanceTo(player, STAGE_BOULDER);
@@ -778,10 +960,6 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     const { player, stepId } = event;
     if (!player) return null;
     switch (stepId) {
-      case CONDITION_HID_FAILED:
-        return false;
-      case CONDITION_HID_OK:
-        return true;
       case CONDITION_NO_CADAVA:
         return !held(player, CADAVA_BERRIES_ITEM_ID);
       case CONDITION_HAS_CADAVA:
@@ -790,6 +968,14 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
         return !held(player, GOAT_DUNG_ITEM_ID);
       case CONDITION_HAS_DUNG:
         return held(player, GOAT_DUNG_ITEM_ID);
+      case CONDITION_NO_NOTES:
+        return !held(player, WEISS_FIRE_NOTES_ITEM_ID) || fireNotesDelivered(player);
+      case CONDITION_HAS_NOTES:
+        return held(player, WEISS_FIRE_NOTES_ITEM_ID) && !fireNotesDelivered(player);
+      case CONDITION_HID_FAILED: // "If the player fails to hide in time:"
+        return hideOutcomes.get(player) === false;
+      case CONDITION_HID_OK: // "If the player successfully hid in time:" (not caught, so far as anything decided)
+        return hideOutcomes.get(player) !== false;
       default:
         break;
     }
@@ -829,6 +1015,10 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   function handleTranscriptAction(event) {
     const { player, stepId } = event;
     if (!player || !stepId) return;
+    if (HIDE_BOXES.has(stepId)) {
+      event.box = { statement: true }; // a box in the transcript, not a chat line
+      return;
+    }
     if (stepId === ACTION_WOLFBONE_ROUTE) {
       startQuest(player);
       return;
@@ -886,6 +1076,11 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
       advanceTo(player, STAGE_NOTES);
       return;
     }
+    if (stepId === ACTION_RECEIVE_BURNT_MEAT) {
+      event.handled = true;
+      giveBurntMeatReward(player);
+      return;
+    }
     if (stepId === ACTION_QUEST_COMPLETE) {
       if (!quest.isComplete(player)) quest.complete(player);
       syncPrisonNpcs(player);
@@ -928,18 +1123,90 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     if (quest.getStage(player) < STAGE_WRECK) advanceTo(player, STAGE_WRECK);
   }
 
-  function climbRockslide(player, objectId) {
+  // The cliff obstacles ascending (Wiki: Rockslide (Weiss), Tree (Weiss),
+  // Ledge (Weiss)): 68 Agility (boostable) and these XP amounts, ascending
+  // only. The rope and ledge can be failed (Wiki prose: "moderate" and "small"
+  // damage); the chances and damage numbers below are Ours.
+  const CLIFF_AGILITY_XP = new Map([
+    [ObjectIdentifiers.ROCKSLIDE_50, 1.5],
+    [ObjectIdentifiers.ROCKSLIDE_51, 2.5],
+    [ObjectIdentifiers.ROCKSLIDE_52, 1.5],
+    [ROPETRAIL_MULTI_OBJECT_ID, 4],
+    [ROPE_TREE_MULTI_OBJECT_ID, 4],
+    [LEDGE_OBJECT_ID, 2],
+  ]);
+  const CLIFF_AGILITY_LEVEL = 68;
+  // Ours: a 20% fall at the 68 requirement, shrinking to none at 88, the Agility plugin's default for shortcuts
+  // that can fail (certain success at the requirement + 20).
+  const CLIFF_FAIL_AT_REQUIREMENT = 0.2, CLIFF_NEVER_FAIL_LEVEL = CLIFF_AGILITY_LEVEL + 20;
+  const cliffFails = (player) => Math.random() < CLIFF_FAIL_AT_REQUIREMENT
+    * Math.max(0, CLIFF_NEVER_FAIL_LEVEL - player.getSkillManager().getCurrentLevel(Skill.AGILITY))
+    / (CLIFF_NEVER_FAIL_LEVEL - CLIFF_AGILITY_LEVEL);
+  // Wiki (the quest page's items needed): "failing the rockslides can deal up to 15 damage". The rope's fall, below the
+  // first rockslide, is the long one; its spread from 1 to 15 and the ledge's "small amount" of 5 are Ours.
+  const ROPE_FALL_MAX_DAMAGE = 15, LEDGE_FALL_DAMAGE = 5;
+  const ropeFallDamage = () => 1 + Math.floor(Math.random() * ROPE_FALL_MAX_DAMAGE);
+  const ROPE_IDS = new Set([ROPETRAIL_MULTI_OBJECT_ID, ROPE_TREE_MULTI_OBJECT_ID]);
+
+  /** A failed climb (Wiki: no XP): down to the given climb's foot, with damage. No message is sourced. */
+  function cliffFall(player, footOf, damage) {
+    const [x, y] = CLIFF_CLIMBS.get(footOf)[0];
+    const hurt = Math.min(damage, Math.max(0, player.getHitpoints() - 1));
+    if (hurt > 0) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(hurt, HitMask.RED)]);
+    player.moveTo(new Location(x, y, 0));
+  }
+
+  /**
+   * The cliff path in either direction: the far end of the climb from where
+   * the player stands (CLIFF_CLIMBS pairs are [low, high]). Ascending the
+   * rockslides, rope and ledge needs 68 Agility and pays its XP; the rope
+   * and ledge can drop the player back down (Wiki).
+   */
+  function climbCliff(event) {
+    const { player, objectId } = event;
+    if (!player || !CLIFF_CLIMBS.has(objectId)) return false;
     const stage = quest.getStage(player);
-    if (stage < STAGE_ARRIVED) return;
-    if (objectId === ObjectIdentifiers.ROCKSLIDE_52) {
-      player.moveTo(CLIFF5_LOCATION);
-      return;
+    if (stage < STAGE_ARRIVED) return false;
+    const [low, high] = CLIFF_CLIMBS.get(objectId);
+    const at = player.getLocation();
+    const distance = ([x, y]) => Math.hypot(at.getX() - x, at.getY() - y);
+    const ascending = distance(low) <= distance(high);
+    if (stage < STAGE_MINED && ascending && !ropeTied(player)) {
+      const beyondRope = ROPE_IDS.has(objectId) || objectId === LEDGE_OBJECT_ID
+        || objectId === ObjectIdentifiers.ROCKSLIDE_52;
+      if (beyondRope) return false; // the rope comes first (Wiki route)
     }
-    if (!ropeTied(player) && !climbWarned(player)) {
+    event.handled = true;
+    const [dx, dy] = ascending ? high : low;
+    const xp = CLIFF_AGILITY_XP.get(objectId);
+    if (ascending && xp != null) {
+      if (player.getSkillManager().getCurrentLevel(Skill.AGILITY) < CLIFF_AGILITY_LEVEL) {
+        // The Agility plugin's standard shortcut refusal (Agility.plugin.js usable()).
+        player.sendMessage(`You need an Agility level of at least ${CLIFF_AGILITY_LEVEL} to attempt this.`);
+        return true;
+      }
+      if (ROPE_IDS.has(objectId) && cliffFails(player)) {
+        cliffFall(player, ObjectIdentifiers.ROCKSLIDE_50, ropeFallDamage()); // below the first rockslide
+        return true;
+      }
+      if (objectId === LEDGE_OBJECT_ID && cliffFails(player)) {
+        cliffFall(player, ROPETRAIL_MULTI_OBJECT_ID, LEDGE_FALL_DAMAGE); // just below the roped tree
+        return true;
+      }
+      player.getSkillManager().addExperiences(Skill.AGILITY, xp);
+    }
+    const duringQuest = stage < STAGE_MINED;
+    if (duringQuest && !ropeTied(player) && !climbWarned(player) && ROCKSLIDE_OBJECT_IDS.has(objectId)
+      && objectId !== ObjectIdentifiers.ROCKSLIDE_52) {
       setClimbWarned(player, true);
       play(player, "troll-diplomacy-talking-to-my-arm-attempting-to-climb-rockslide");
     }
-    player.moveTo(CLIFF2_LOCATION);
+    if (duringQuest && objectId === FALLEN_TREE_OBJECT_ID && ascending && !climbWarned(player)) {
+      setClimbWarned(player, true);
+      play(player, "troll-diplomacy-upon-climbing-up-all-the-rocks");
+    }
+    player.moveTo(new Location(dx, dy, 0));
+    return true;
   }
 
   function tieRope(player) {
@@ -952,52 +1219,124 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     player.getInventory().deleteNumber(ROPE_ITEM_ID, 1);
     setRopeTied(player, true);
     advanceTo(player, STAGE_ROPED);
-    player.moveTo(CLIFF3_LOCATION);
+    const [x, y] = CLIFF_CLIMBS.get(ROPETRAIL_MULTI_OBJECT_ID)[1];
+    player.moveTo(new Location(x, y, 0));
     player.sendMessage("You tie the rope to the tree and climb down to the ledge.");
+  }
+
+  /** Once the quest is done the gap is a step either way (rsprox.com recording 1767 ticks 477-478). */
+  function squeezeThroughFence(player) {
+    const west = player.getLocation().getX() <= FENCE_WEST_LOCATION.getX();
+    const from = west ? FENCE_WEST_LOCATION.clone() : new Location(FENCE_WEST_LOCATION.getX() + 1, FENCE_WEST_LOCATION.getY(), 0);
+    player.sendMessage("You squeeze through the fence.");
+    player.getPacketSender().sendSoundEffect(SQUEEZE_SOUND, 1, 0);
+    if (!player.getLocation().equals(from)) player.moveTo(from.clone());
+    TaskManager.submit(new ForceMovementTask(player, 1, new ForceMovement(from, new Location(west ? 1 : -1, 0), 0, 76, west ? 1 : 3, SQUEEZE_ANIMATION)));
   }
 
   function crossFence(player) {
     const stage = quest.getStage(player);
+    if (stage >= STAGE_COMPLETE) {
+      squeezeThroughFence(player);
+      return;
+    }
     if (stage < STAGE_BOULDER) {
       play(player, "troll-diplomacy-crossing-the-fence-before-talking-to-boulder", BOULDER_NPC_ID);
       return;
     }
     if (stage < STAGE_CAVE) advanceTo(player, STAGE_SNEAK);
     player.moveTo(SNEAK_LOCATION);
+    Throws.enterTown(player);
     player.sendMessage("You slip through the gap in the fence and creep along the edge of Weiss.");
   }
 
+  // RSProx 226/01634 and 232/03154 approach the hole from the ledge two tiles south.
+  function approachHole(event) {
+    if (event.objectId !== HOLE_OBJECT_ID || event.itemId !== undefined) return;
+    const x = Math.max(2853, Math.min(2855, event.sourceLocation.x));
+    event.destination = { x, y: 3941, z: 0 };
+  }
+
+  /** The tree stands up on the ledge, out of reach of the shore: from below it is used from the foot of its trail. */
+  function approachRopeTree(event) {
+    if (event.objectId !== ROPE_TREE_MULTI_OBJECT_ID || event.sourceLocation.y < CLIFF2_LOCATION.getY()) return;
+    event.destination = { x: CLIFF2_LOCATION.getX(), y: CLIFF2_LOCATION.getY(), z: 0 };
+  }
+
   function descendHole(player) {
+    if (quest.getStage(player) >= STAGE_MINED) {
+      walkThroughCave(player, CAVE_SHORE_LOCATION);
+      return;
+    }
     if (quest.getStage(player) < STAGE_SNEAK) return;
     advanceTo(player, STAGE_CAVE);
     player.moveTo(CAVE_LOCATION);
-    startTranscript(api, player, SQUIRREL_NPC_ID, PAGE, "troll-diplomacy-home-invasion-descending-hole-after-evading-all-the-trolls");
+    Throws.beginHide(player); // the trolls follow you down: the narrow gap, quickly (Wiki)
+    // The hide's outcome plays when it is decided (Throws): through the gap in time, or caught.
+    startTranscript(api, player, SQUIRREL_NPC_ID, PAGE, HIDE_VARIANT, (steps) => steps.filter((step) => step.type !== "condition"));
   }
 
-  function crossWater(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_CAVE) return;
-    const crossings = waterCrossings(player);
-    if (crossings === 0) {
+  /** The narrow gap or a water's edge: to the piece of floor on its other side, with what the quest makes of getting there. */
+  function crossCave(player, object) {
+    if (quest.getStage(player) < STAGE_CAVE) return;
+    const at = object.getLocation(), from = player.getLocation();
+    const crossing = CAVE_CROSSINGS.find(({ axis, line }) => (axis === "x" ? at.getX() : at.getY()) === line);
+    if (!crossing) return;
+    const [x, y] = (crossing.axis === "x" ? from.getX() : from.getY()) >= crossing.farFrom ? crossing.near : crossing.far;
+    player.moveTo(new Location(x, y, 0));
+    // Quest Helper has 60 for the cave's first part only, and goes on past the gap at 65.
+    advanceTo(player, STAGE_WATER);
+    if (crossing.line === 5794) Throws.crossedGap(player);
+    if (crossing.line === 5792 && y > 5792 && waterCrossings(player) === 0) {
       setWaterCrossings(player, 1);
-      advanceTo(player, STAGE_WATER);
-      player.moveTo(WATER_WEST_LOCATION);
       play(player, "troll-diplomacy-home-invasion-upon-walking-close-enough-to-the-cave-exit");
-      return;
     }
-    if (crossings === 1) {
-      setWaterCrossings(player, 2);
-      advanceTo(player, STAGE_STONES);
-      player.moveTo(WATER_EAST_LOCATION);
-      play(player, "troll-diplomacy-home-invasion-upon-creating-a-long-enough-stepping-stone-path");
-      return;
-    }
-    player.moveTo(player.getLocation().getX() > WATER_WEST_LOCATION.getX() + 10 ? WATER_WEST_LOCATION : WATER_EAST_LOCATION);
+  }
+
+  const inCave = new WeakSet();
+
+  /**
+   * The cleared cave comes out above the shore, by the town's fence. Recordings 91, 554, 1751 and 1767: two ticks at the entrance,
+   * the screen fades, the far side on the next tick, and the fade back on the one after.
+   */
+  function walkThroughCave(player, destination) {
+    if (inCave.has(player)) return;
+    inCave.add(player);
+    const from = player.getLocation().clone();
+    const waiting = () => player.getHitpoints() > 0 && player.getLocation().equals(from);
+    let faded = false;
+    Scenes.controls(player, true);
+    Scenes.later(player, 1, () => {
+      faded = waiting();
+      if (faded) Scenes.fade(player, true, 15);
+    });
+    Scenes.later(player, 2, () => {
+      if (waiting()) player.moveTo(destination.clone());
+      Scenes.controls(player, false);
+      inCave.delete(player);
+    });
+    Scenes.later(player, 3, () => faded && Scenes.fade(player, false));
+  }
+
+  const fightsBelow = (player) => quest.getStage(player) >= STAGE_PRISON && quest.getStage(player) < STAGE_MOTHER_DEAD;
+
+  /** Where the fight stood when the player left or died, its bosses new: "start the fight with Mother from the beginning" (Wiki). */
+  function backToTheFight(player) {
+    removeTracked(player, "mfwma:dont-know-what");
+    removeTracked(player, "mfwma:mother");
+    Bosses.reset(player); // a fresh Mother, protecting from melee again: "from the beginning" (Wiki)
+    syncPrisonNpcs(player);
+    Bosses.sync(player);
+    return (quest.getStage(player) < STAGE_DKW_DEAD ? PRISON_LOCATION : THRONE_ROOM_LOCATION).clone();
   }
 
   function mineCaveEntrance(player) {
+    if (fightsBelow(player)) {
+      walkThroughCave(player, backToTheFight(player));
+      return;
+    }
     if (quest.getStage(player) >= STAGE_MINED) {
-      player.sendMessage("The cave entrance is already clear.");
+      walkThroughCave(player, CAVE_FAR_SIDE_LOCATION);
       return;
     }
     play(player, "troll-diplomacy-talking-to-my-arm-attempting-to-mine-cave-entrance");
@@ -1023,13 +1362,6 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     player.sendMessage("You clear the rubble and My Arm strides in. The trolls take you to Mother.");
   }
 
-  function passFallenTree(player) {
-    player.moveTo(ABOVE_WEISS_LOCATION);
-    if (!climbWarned(player)) {
-      setClimbWarned(player, true);
-      play(player, "troll-diplomacy-upon-climbing-up-all-the-rocks");
-    }
-  }
 
   function takeBucket(player) {
     if (held(player, BUCKET_ITEM_ID) || held(player, BUCKET_OF_WATER_ITEM_ID)) {
@@ -1047,16 +1379,21 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     }
     player.getInventory().deleteNumber(BUCKET_ITEM_ID, 1);
     player.getInventory().adds(BUCKET_OF_WATER_ITEM_ID, 1);
-    if (quest.getStage(player) < STAGE_FIRE) advanceTo(player, STAGE_FIRE);
+    if (quest.getStage(player) === STAGE_DKW_DEAD) advanceTo(player, STAGE_FIRE);
     player.sendMessage("You fill the bucket with water.");
   }
 
+  /** The fire is put out from Mother's hall (160) until it is out (170); false when it is not yet or no longer that time. */
   function douseFire(player) {
-    if (!held(player, BUCKET_OF_WATER_ITEM_ID)) return;
+    const stage = quest.getStage(player);
+    if (stage < STAGE_DKW_DEAD || stage >= STAGE_FIRE_OUT) return false;
+    if (!held(player, BUCKET_OF_WATER_ITEM_ID)) return true;
     player.getInventory().deleteNumber(BUCKET_OF_WATER_ITEM_ID, 1);
     player.getInventory().adds(BUCKET_ITEM_ID, 1);
     advanceTo(player, STAGE_FIRE_OUT);
+    Bosses.onFireOut(player); // he switches to Protect From Magic: the fire is out (Wiki)
     player.sendMessage("You douse the Fire of Domination.");
+    return true;
   }
 
   function tryBuildCoffin(player) {
@@ -1135,10 +1472,18 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
       && quest.getStage(event.player) >= STAGE_ARRIVED;
   }
 
+  /** The coastal boat's Travel once Larry has lent it: his trip to Weiss. Before and after that it is Cold War's. */
+  function boardLentBoat(event) {
+    const { player } = event;
+    const stage = quest.getStage(player);
+    if (event.handled || stage < STAGE_LARRY_AGAIN || stage >= STAGE_ARRIVED) return;
+    event.handled = true;
+    talkToLarry({ player, npcId: LARRY_RELLEKKA_NPC_ID });
+  }
   function larryBoat(event, route) {
     if (!isLarryCoastBoat(event)) return false;
     event.handled = true;
-    api.emitCustomEvent("ferries:travel", { player: event.player, route });
+    api.emitCustomEvent("ferries:travel", { player: event.player, from: tileOf(event.player), route });
     return true;
   }
 
@@ -1150,47 +1495,22 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     if (!isLarryCoastBoat(event)) return false;
     event.handled = true;
     const { player } = event;
+    const from = tileOf(player);
     const line = LARRY_ICEBERG_LINES[Math.floor(Math.random() * LARRY_ICEBERG_LINES.length)];
     player.getDialogueManager().startDialogues(new DialogueChainBuilder()
       .add(new NpcDialogue(0, LARRY_RELLEKKA_NPC_ID, line))
-      .add(new ActionDialogue(1, { execute: () => api.emitCustomEvent("ferries:travel", { player, route: "larry-iceberg" }) })));
+      .add(new ActionDialogue(1, { execute: () => api.emitCustomEvent("ferries:travel", { player, from, route: "larry-iceberg" }) })));
   }
 
   function handleObjectInteraction(event) {
     const { player, objectId } = event;
     if (!player) return;
-    if (CacheDefinitions.getLocNames().get(objectId) === "peng_boat_ice"
-      && event.location?.x === WEISS_BOAT_TILE[0] && event.location?.y === WEISS_BOAT_TILE[1]) {
-      const ride = { player, toIceberg: false, handled: false };
-      // The message is shown on the click and again on the arrival (the recording), the second once the ride's fade back is over.
-      ride.after = () => StatementDialogue.send(player, RELLEKKA_BOAT_MESSAGE, false);
-      api.emitCustomEvent("cold-war:sail", ride);
-      if (!ride.handled) return;
-      event.handled = true;
-      StatementDialogue.send(player, RELLEKKA_BOAT_MESSAGE, false);
-      return;
-    }
     if (objectId === WRECKED_BOAT_OBJECT_ID) {
       event.handled = true;
       searchWreck(player);
       return;
     }
-    if (ROCKSLIDE_OBJECT_IDS.has(objectId)) {
-      event.handled = true;
-      climbRockslide(player, objectId);
-      return;
-    }
-    if (objectId === LEDGE_OBJECT_ID) {
-      event.handled = true;
-      if (ropeTied(player)) player.moveTo(CLIFF4_LOCATION);
-      else player.sendMessage("You can't reach the ledge from here.");
-      return;
-    }
-    if (objectId === FALLEN_TREE_OBJECT_ID) {
-      event.handled = true;
-      passFallenTree(player);
-      return;
-    }
+    if (climbCliff(event)) return;
     if (objectId === CAVE_ENTRANCE_BLOCKED_OBJECT_ID || objectId === CAVE_ENTRANCE_CLEAR_OBJECT_ID || objectId === CAVE_ENTRANCE_MULTI_OBJECT_ID) {
       event.handled = true;
       mineCaveEntrance(player);
@@ -1206,14 +1526,9 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
       descendHole(player);
       return;
     }
-    if (objectId === NARROW_GAP_OBJECT_ID) {
+    if (objectId === NARROW_GAP_OBJECT_ID || WATERS_EDGE_OBJECT_IDS.has(objectId) || objectId === WATERLINE_HINT_OBJECT_ID) {
       event.handled = true;
-      player.moveTo(CAVE_LOCATION);
-      return;
-    }
-    if (WATERS_EDGE_OBJECT_IDS.has(objectId) || objectId === WATERLINE_HINT_OBJECT_ID) {
-      event.handled = true;
-      crossWater(player);
+      crossCave(player, event.object);
       return;
     }
     if (objectId === CAVE_EXIT_BLOCKED_OBJECT_ID) {
@@ -1274,8 +1589,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
       return;
     }
     if (itemId === BUCKET_OF_WATER_ITEM_ID && objectId === FIRE_OF_DOMINATION_OBJECT_ID) {
-      event.handled = true;
-      douseFire(player);
+      event.handled = douseFire(player);
       return;
     }
     if (itemId === BUCKET_ITEM_ID && objectId === GOAT_POO_OBJECT_ID) {
@@ -1302,7 +1616,8 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
       player.sendMessage("Don't Know What collapses. You climb the steps to the throne room.");
       return;
     }
-    if (npcId === MOTHER_BATTLE_MAGIC_NPC_ID) {
+    const mother = trackedNpcs.get(player)?.get("mfwma:mother");
+    if (mother && mother.getId() === npcId) {
       advanceTo(player, STAGE_MOTHER_DEAD);
       player.sendMessage("Mother falls. Snowflake calls the trolls of Weiss to her.");
     }
@@ -1311,15 +1626,23 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   function handleLogin({ player }) {
     syncPrisonNpcs(player);
     syncCoffinVarbit(player);
+    player.getPacketSender().sendVarbit(VARBIT_EXTRA_STRONGHOLD_REWARD, fireNotesDelivered(player) ? 1 : 0);
+    Throws.restore(player);
+    Throws.sync(player);
+    Bosses.sync(player);
     refreshQuestList(player);
   }
 
   function handleLogout({ player }) {
+    Throws.stop(player);
+    Bosses.stop(player);
     clearTracked(player);
   }
 
   function handleZoneEnter({ player }) {
     syncPrisonNpcs(player);
+    Throws.sync(player);
+    Bosses.sync(player);
   }
 
   // ==========================================================================
@@ -1483,15 +1806,19 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   api.persistAttribute(PLAN_SEEN_ATTRIBUTE);
   api.persistAttribute(CLIMB_WARNED_ATTRIBUTE);
   api.persistAttribute(WATER_CROSSINGS_ATTRIBUTE);
+  api.persistAttribute(FIRE_NOTES_DELIVERED_ATTRIBUTE);
+  api.persistAttribute(STONES_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {
     key: "making_friends_with_my_arm",
     name: "Making Friends with My Arm",
     varpId: VARP_MY2ARM,
     varbitId: VARBIT_MY2ARM_STATUS,
+    varbitValue: (stage) => SENT_STAGES[stage] ?? stage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 2,
+    scrollTitle: "You have Made Friends with My Arm!",
     xpRewards: [
       { skillId: Skill.CONSTRUCTION.getIndex(), amount: 10000, label: "Construction" },
       { skillId: Skill.FIREMAKING.getIndex(), amount: 40000, label: "Firemaking" },
@@ -1511,7 +1838,9 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleTranscriptAction);
   api.onCustomEvent("npc-dialogue:choice", handleTranscriptChoice);
+  api.onCustomEvent("npc-dialogue:line", handleLarryPermission);
   api.onNpcInteraction("Burntmeat", { "Talk-to": talkToBurntmeat });
+  api.onNpcInteraction("Wolfbone", { "Talk-to": talkToWolfbone });
   api.onNpcInteraction("My Arm", { "Talk-to": talkToMyArm });
   api.onNpcInteraction("Larry", { "Talk-to": talkToLarry });
   api.onNpcInteraction("Boulder", { "Talk-to": talkToBoulder });
@@ -1521,7 +1850,11 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   api.onNpcInteraction("Wise Old Man", { "Talk-to": talkToWiseOldMan });
   api.onNpcInteraction("Apothecary", { "Talk-to": talkToApothecary });
   api.onObjectInteraction("Boat", { Weiss: sailToWeiss, Iceberg: sailToIceberg });
+  api.onCustomEvent("larry:coast-boat", boardLentBoat);
+  api.onObjectRoute(approachHole);
+  api.onObjectRoute(approachRopeTree);
   api.onObjectInteraction(handleObjectInteraction);
+  api.onCustomEvent("ladders:climb", climbCliff); // the rope: the ladders plugin would ask which way to climb
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemAction("Weiss fire notes", { Read: readNotes });
   api.onNpcDeath(handleNpcDeath);

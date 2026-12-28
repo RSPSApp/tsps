@@ -54,7 +54,9 @@ tick the first lands (end cycle / 30, rounded down).
 
 **Hit sizes.** In perfected armour, Leagues V's
 hits top out at 7 against the right prayer (Magic never above 7 in about 257 landed hits) and about
-35 without (the highest of about 100 landed was 34): the normal Corrupted Hunllef's perfected caps.
+35 without (the highest of about 100 landed was 34), close to the normal Corrupted Hunllef's perfected caps of
+8 and 35. Leagues V's fourth mastery tier takes 15% off damage taken; whether these players had it is not known.
+If they did, 7 was an 8 and 34 a 40.
 Leagues VI's are about 15% higher (8-9 and 39), which fits that player's pacts. Against the right
 prayer 75-77% of hits are 0, the rest spread evenly over 1-7; without, about half. The engine's
 single accuracy roll against these players lands 52-58%, so with the prayer a hit lands about as

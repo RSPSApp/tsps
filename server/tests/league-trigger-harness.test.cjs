@@ -620,6 +620,35 @@ const NEEDS_FALLBACK = new Set([
   "2/equip-a-dragon-chainbody-in-the-kharidian-desert:Dragon chainbody",
   "2/equip-a-neitiznot-faceguard:Neitiznot faceguard",
   "2/equip-an-expert-dragon-archer-chompy-hat:2995",
+  // Gear that needs part of a quest, a miniquest or a diary (quest-equipment.json's partial): hastae and the Dragon hunter lance Barbarian
+  // Training, the Crystal halberd the hard Western Provinces Diary, the Comp ogre bow Grish's lesson. Their own refusals:
+  // tests/quest-equipment-partial.test.cjs. Raging Echoes and Demonic Pacts drop the lance finished and ask no training for it.
+  "equip-a-mithril-weapon:Mithril hasta",
+  "equip-a-rune-weapon:Rune hasta",
+  "equip-an-adamant-weapon:Adamant hasta",
+  "equip-a-comp-ogre-bow:Comp ogre bow",
+  "equip-a-dragon-weapon:Dragon hasta",
+  "2/equip-a-mithril-weapon:Mithril hasta",
+  "2/equip-a-rune-weapon:Rune hasta",
+  "2/equip-an-adamant-weapon:Adamant hasta",
+  "2/equip-a-dragon-weapon:Dragon hasta",
+  "2/equip-a-crystal-halberd:Crystal halberd",
+  "3/equip-a-mithril-weapon:Mithril hasta",
+  "3/equip-an-adamant-weapon:Adamant hasta",
+  "3/equip-a-rune-weapon:Rune hasta",
+  "3/equip-a-dragon-weapon:Dragon hasta",
+  "3/equip-a-crystal-halberd:Crystal halberd",
+  "3/equip-a-dragon-hunter-lance:Dragon hunter lance",
+  "4/equip-a-mithril-weapon:Mithril hasta",
+  "4/equip-a-rune-weapon:Rune hasta",
+  "4/equip-an-adamant-weapon:Adamant hasta",
+  "4/equip-a-dragon-weapon:Dragon hasta",
+  "4/equip-a-crystal-halberd:Crystal halberd",
+  "4/equip-a-dragon-hunter-lance:Dragon hunter lance",
+  "5/equip-a-mithril-weapon:Mithril hasta",
+  "5/equip-a-rune-weapon:Rune hasta",
+  "5/equip-an-adamant-weapon:Adamant hasta",
+  "5/equip-a-dragon-weapon:Dragon hasta",
 ]);
 
 for (const league of LEAGUES) test(`harness: every plain equip task of ${league.name} completes when each of its items is worn by the real wear click`, async (t) => {

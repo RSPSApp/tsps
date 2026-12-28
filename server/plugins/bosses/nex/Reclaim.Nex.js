@@ -12,11 +12,14 @@
  */
 const Common = require("./Common.Nex");
 const { takeLost, UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
+const { heldNotice } = require("../itemretrieval/Service.ItemRetrieval");
 const { MAX_STACK_AMOUNT } = require("../../../src/main/typescript/elvarg/game/model/container/StackType");
 
 const FEE = 100000;
 const COINS = 995;
 const PAID_ATTRIBUTE = "nex:reclaim-paid";
+
+const RETRIEVED_LINE = "A magical chest has retrieved some of your items. You can collect them from it in the Ancient Prison.";
 
 /** player -> the process cycle of their last death in a chamber. */
 let deathCycle = new WeakMap();
@@ -64,6 +67,11 @@ function deathDrops(event) {
   for (const item of takeLost(event)) keep(player, item);
 }
 
+/** The Items Kept on Death screen while the chest holds something. */
+function deathNotice({ player, held }) {
+  if (hasItems(player)) held.push(heldNotice(RETRIEVED_LINE));
+}
+
 function retrievalItems(request) {
   for (const [itemId, amount] of stored(request.player)) request.items.push({ itemId, amount });
 }
@@ -101,7 +109,7 @@ function died({ player }) {
   require("./Chamber.Nex").recordDeath();
   player.setAttribute(Common.DEATHS_ATTRIBUTE, Common.count(player, Common.DEATHS_ATTRIBUTE) + 1);
   if (deathCycle.get(player) === Common.core.World.getProcessCycle() && hasItems(player)) {
-    player.sendMessage("<col=ef1020>A magical chest has retrieved some of your items. You can collect them from it in the Ancient Prison.</col>");
+    player.sendMessage(`<col=ef1020>${RETRIEVED_LINE}</col>`);
   }
 }
 
@@ -217,6 +225,7 @@ function attachReclaim(api) {
   api.onPlayerDeath(died);
   api.onCustomEvent(UNSAFE_DEATH_EVENT, ({ player }) => lose(player));
   api.onCustomEvent("item-retrieval:items", retrievalItems);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onCustomEvent("group-ironman:wipe-tradeables", wipeForGroupIronman);
   api.onObjectFirstClick(Common.data.objects.chest, claim);
 }

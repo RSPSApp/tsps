@@ -75,6 +75,7 @@ export type WorldMapStateHolder = {
     pendingWorldMapDragDisplayX: number | undefined;
     pendingWorldMapDragDisplayY: number | undefined;
     renderedWorldMapIcons: WorldMapRenderedIcon[];
+    worldMapViewport: WorldMapViewport | undefined;
     /** RuneLite plugin points drawn this frame, for their tooltip and click-to-jump. */
     renderedWorldMapPoints: RenderedWorldMapPoint[];
     hoveredWorldMapIcons: Map<string, WorldMapRenderedIcon>;

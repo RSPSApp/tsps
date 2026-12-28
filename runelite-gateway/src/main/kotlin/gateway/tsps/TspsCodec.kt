@@ -1,13 +1,17 @@
 package gateway.tsps
 
 import java.io.ByteArrayOutputStream
+import java.nio.charset.Charset
 
 /** One tsps server packet: its opcode and payload, length prefix removed. */
 class TspsPacket(val opcode: Int, val payload: ByteArray) {
     fun reader() = TspsReader(payload)
 }
 
-/** Big-endian reader for tsps payloads; strings are latin1, NUL-terminated. */
+/** The charset of the text tsps sends (ClientProtocol.ts, cp1252). */
+val CP1252: Charset = Charset.forName("windows-1252")
+
+/** Big-endian reader for tsps payloads; strings are cp1252, NUL-terminated. */
 class TspsReader(private val data: ByteArray, var offset: Int = 0) {
     val remaining: Int get() = data.size - offset
 
@@ -26,7 +30,7 @@ class TspsReader(private val data: ByteArray, var offset: Int = 0) {
     fun string(): String {
         val start = offset
         while (data[offset] != 0.toByte()) offset++
-        return String(data, start, offset++ - start, Charsets.ISO_8859_1)
+        return String(data, start, offset++ - start, CP1252)
     }
 
     /** A NUL-terminated UTF-8 string (PLAYER_OPTION's text). */

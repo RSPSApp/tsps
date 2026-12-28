@@ -9,6 +9,7 @@
  */
 const Common = require("./Common.Cooking");
 const { pauseForLevelUp, actionInterval, actionExperience, giveBonusItem } = require("../SkillActions");
+const FreeToPlay = require("../../modes/FreeToPlay.plugin");
 
 /** Ticks from the choice (or the arrival) to the first food, then to the second, then each after. */
 const FIRST_COOK_TICKS = 2;
@@ -470,6 +471,18 @@ function spitOnlyRefusal(itemId) {
   return Common.recipeWith(itemId, Common.gameval("obj", "spit_iron"))?.cookerRefusal ?? null;
 }
 
+/**
+ * Raw food: what a fire or range cooks into something to eat (or always burns, like an unwrapped oomlie), and the "Raw"
+ * meats no cooker takes until they are on a spit. Raw swamp paste and karambwanji cook into nothing edible.
+ */
+function isRawFood(itemId) {
+  if (!Common.core) return false;
+  const item = (id) => Common.core.CacheDefinitions.getItem(id);
+  const cookable = Common.cookables().get(itemId);
+  if (cookable) return cookable.alwaysBurns === true || (item(cookable.cooked)?.inventoryActions ?? []).includes("Eat");
+  return /^Raw /.test(item(itemId)?.name ?? "") && !Common.core.ItemDefinition.forId(itemId).isNoted();
+}
+
 /** The raw foods in the inventory this cooker takes, once each, in inventory order. */
 function carriedCookables(player, onFire) {
   const found = new Map();
@@ -845,6 +858,13 @@ function handleCook(event) {
 
   const cookable = cookableFor(event.itemId);
   const onFire = isFire(definition);
+  // A free food that cooks into a members' one, a potato: the line the item rule already gives for members' raw food.
+  const members = cookable ? null : Common.cookables().get(event.itemId);
+  if (members && !members.facility && !availableOnWorld(members) && suitsCooker(members, onFire)) {
+    event.handled = true;
+    FreeToPlay.refuseItem(event.player);
+    return;
+  }
   const refusal = cookable ? !onFire && cookable.rangeRefusal : spitOnlyRefusal(event.itemId);
   if (refusal) {
     event.handled = true;
@@ -949,7 +969,7 @@ function attachCookers(api) {
 }
 
 module.exports = Object.assign(attachCookers, {
-  isCookingActive, isCooker, isFire, atCooker, cookAnimationFor, canCookFood, COOKABLE_OBJECT_NAMES, FIRE_OBJECT_NAMES,
+  isCookingActive, isCooker, isFire, atCooker, cookAnimationFor, canCookFood, isRawFood, COOKABLE_OBJECT_NAMES, FIRE_OBJECT_NAMES,
   _test: {
     startCooking, offerCook, cookOne, isSuccess, successChance, stopBurnLevel, successMessage, burnMessage, cookAnimationFor,
     cookableFor, canCook, activeSessions, handleCook, handleCookClick, FIRE_LOC_GAMEVALS, SULPHUR_VENT_GAMEVALS,

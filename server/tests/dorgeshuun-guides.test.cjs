@@ -4,6 +4,7 @@
 // 239/04263; Mistag op3 in 232/03182 and 232/03187).
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
+const freeToAct = require('./free-to-act.cjs');
 
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
@@ -29,6 +30,7 @@ function player() {
   const p = {
     location: new Location(3231, 9611, 0), messages: [], types: [], log: [], alphas: [], blocked: false,
     isRegistered: () => true,
+    getLocation: () => p.location,
     sendMessage: (message) => { p.types.push("normal"); p.messages.push(message); },
     moveTo(l) { p.location = l; p.log.push('move'); },
     getMovementQueue: () => ({ setBlockMovement(b) { p.blocked = b; return this; }, reset() {} }),
@@ -43,7 +45,7 @@ function player() {
       closeSubInterface: () => p.log.push('close'),
     }),
   };
-  return p;
+  return freeToAct(p);
 }
 
 function ticks(count, p, log) {
@@ -98,7 +100,7 @@ test("recorded dialogue routes use the same timed crossing as quick travel", () 
   for (const [name, stepId, x, y] of routes) {
     const p = player();
     dttdDone.add(p);
-    const event = { player: p, stepId, kind: 'message', text: `${name} shows you the way through the tunnels.` };
+    const event = { player: p, startedOn: p.location, stepId, kind: 'message', text: `${name} shows you the way through the tunnels.` };
     custom['npc-dialogue:action'](event);
     assert.equal(event.handled, true, stepId);
     assert.deepEqual(p.log.splice(0), ['fade out'], stepId);
@@ -113,7 +115,7 @@ test("recorded dialogue routes use the same timed crossing as quick travel", () 
 test("water mill dialogue routes stay put before Death to the Dorgeshuun", () => {
   for (const [name, stepId] of [['Kazgar', 'ccERZh'], ['Mistag', '_mrum5']]) {
     const p = player();
-    const event = { player: p, stepId, kind: 'message', text: `${name} shows you the way through the tunnels.` };
+    const event = { player: p, startedOn: p.location, stepId, kind: 'message', text: `${name} shows you the way through the tunnels.` };
     custom['npc-dialogue:action'](event);
     assert.equal(event.handled, true, stepId);
     ticks(6, p, []);

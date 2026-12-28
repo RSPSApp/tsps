@@ -139,6 +139,7 @@ test("her ranged and magic hits splat with the 120-cycle shot, not a tick before
     core: { Projectile, CombatMethod: class {}, CombatType: {}, NpcIdentifiers: { ARAXXOR: 13668 } },
     getPrayerHandler: () => ({}),
     onNpcHitModify: () => {},
+    onPlayerDealtDamage: () => {},
     onCustomEvent: () => {},
     registerNpcCombatMethodProvider: () => {},
   });
@@ -286,6 +287,7 @@ test("spawned eggs are pinned: scripted movement and zero wander radius", () => 
   Minions.attach({
     core: fakeCore,
     onNpcHitModify: () => {},
+    onPlayerDealtDamage: () => {},
     onCustomEvent: () => {},
     registerNpcCombatMethodProvider: () => {},
     getBonusManager: () => null,
@@ -901,7 +903,7 @@ test("the mirrorback recoils melee only from melee distance", () => {
   const recoiled = [];
   const fakeCore = {
     CombatType: { MELEE: 0, RANGED: 1, MAGIC: 2 },
-    HitDamage: class { constructor(damage, mask) { this.damage = damage; this.mask = mask; } },
+    HitDamage: class { constructor(damage, mask) { this.damage = damage; this.mask = mask; } markAttack() { return this; } },
     HitMask: { RED: 1 },
     NpcIdentifiers: { EGG_10: 1, EGG_11: 2, EGG_12: 3, MIRRORBACK_ARAXYTE: 4, RUPTURA_ARAXYTE: 5, ACIDIC_ARAXYTE: 6 },
     CombatMethod: class {},
@@ -909,6 +911,7 @@ test("the mirrorback recoils melee only from melee distance", () => {
   Minions.attach({
     core: fakeCore,
     onNpcHitModify: () => {},
+    onPlayerDealtDamage: () => {},
     onCustomEvent: () => {},
     registerNpcCombatMethodProvider: () => {},
     getBonusManager: () => null,

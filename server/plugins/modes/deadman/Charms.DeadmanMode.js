@@ -27,7 +27,7 @@ function accuracy(entity, roll) {
 
 function incomingDamage(victim, hitDamage, context = {}) {
   if (!victim?.isPlayer?.() || !context.attacker?.isNpc?.() || !Common.holds(victim, VULNERABILITY)) return;
-  hitDamage.setDamage(Math.floor(hitDamage.getDamage() * INCOMING));
+  hitDamage.multiplyDamage(INCOMING);
 }
 
 function thrallMaxHit(request) {
@@ -54,7 +54,7 @@ module.exports = function attach(api) {
   api.registerMeleeAttackAccuracyModifier(accuracy);
   api.registerRangedAttackAccuracyModifier(accuracy);
   api.registerMagicAttackAccuracyModifier(accuracy);
-  api.registerIncomingDamageModifier(incomingDamage);
+  api.registerIncomingDamageModifier(incomingDamage, { reducesRoll: true });
   api.onCustomEvent("magic:thrall-max-hit", thrallMaxHit);
   api.onCombatHitResolved(hitResolved);
   api.registerRunEnergyDrainModifier(runDrain);

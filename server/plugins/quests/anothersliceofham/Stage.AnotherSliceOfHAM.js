@@ -78,6 +78,8 @@ module.exports = function createSliceStage(api) {
   function tick(state) {
     Scenes.later(state.scene, 1, () => {
       if (states.get(state.player) !== state) return;
+      // Killed or teleported out: the scene ends as the area notices, and nothing here moves the player again.
+      if (!state.scene.area?.contains(state.player.getLocation())) return tick(state);
       state.tick++;
       if (state.hidden) tickHide(state);
       if (state.talk && !watchTalk(state)) return;

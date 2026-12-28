@@ -68,7 +68,7 @@ function kill(t, { killerIsBot, victimIsBot }) {
   });
   victim.getCombat().addDamage(killer, 99);
   victim.setHitpoints(0);
-  for (let tick = 0; tick < 6; tick++) core.TaskManager.process();
+  for (let tick = 0; tick < 20 && victim.isDyingReturn(); tick++) core.TaskManager.process(); // until the respawn
   mock.mock.restore();
   const dropped = [...floor];
   t.after(() => dropped.forEach((item) => core.ItemOnGroundManager.deregister(item)));

@@ -7,11 +7,12 @@ Spook-a-thon Decoration Contest, while `EventScheduler` announces the
 
 ## Why this event
 
-The 2025 event is the most recent Halloween event with complete sources: its
-full transcript is already in `data/definitions/event-dialogues.json`
-("2025 Halloween event"), the active cache still holds its items, scenery and
-`hw25_*` varbits, and a cache from inside the event window is archived. The
-2026 event has no transcript in the dialogue catalogue yet.
+When it was built, the 2025 event was the most recent Halloween event with
+complete sources: its full transcript is already in
+`data/definitions/event-dialogues.json` ("2025 Halloween event"), the active cache
+still holds its items, scenery and `hw25_*` varbits, and a cache from inside the
+event window is archived. The 2026 event, added later, is in
+[halloween-2026-source.md](halloween-2026-source.md).
 
 ## Archived definitions
 

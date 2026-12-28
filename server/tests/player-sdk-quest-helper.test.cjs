@@ -38,7 +38,7 @@ test("the client mirror keeps the Quest Helper's catalog, results and errors, an
 
 // The round trip: actions.questHelper's frames go into the real runtime (a stand-in bridge), and what the runtime sends goes
 // back through the real plugin-message codec into the client mirror the reads answer from.
-function roundTrip({ bridgeError = null, stopAfter = Infinity, onTick = null, answer = null, varbits = {}, varps = {}, cache = null } = {}) {
+function roundTrip({ bridgeError = null, stopAfter = Infinity, onTick = null, answer = null, varbits = {}, varps = {}, cache = null, open = [] } = {}) {
   const state = fresh();
   let tick = 0;
   const quest = { key: "cooks_assistant", name: "Cook's Assistant", varpId: 29, getStage: () => 1, isStarted: () => true, isComplete: () => false, varpValue: (s) => s };
@@ -66,6 +66,7 @@ function roundTrip({ bridgeError = null, stopAfter = Infinity, onTick = null, an
   const sdk = { client: {
     read: {
       tick: () => tick,
+      getInterfaces: () => open.map((groupId) => ({ groupId })),
       getQuestHelper: () => ({ catalog: state.questHelper?.catalog ?? null, results: state.questHelper?.results ?? [], error: state.questHelper?.error ?? null }),
       getQuestHelperSnapshot: () => ({ varps: { ...varps }, varbits: { ...varbits }, inventory: [], equipment: [], localPlayer: { index: 1, name: "Bot", x: 3208, y: 3214, plane: 0 }, npcs: [], objects: [], groundItems: [], widgets: [], baseX: 3152, baseY: 3160, plane: 0, tick }),
     },
@@ -82,6 +83,29 @@ function roundTrip({ bridgeError = null, stopAfter = Infinity, onTick = null, an
   // Another run on the same player (a new SDK: each execute_code call, each script run) has a session of its own.
   return { actions: new PlayerActions(sdk), another: () => new PlayerActions(sdk), sent, evaluated, state, runtime, player, tick: () => tick, advance: (n) => { tick += n; } };
 }
+
+// The Forsaken Tower's old notes (291): Quest Helper reads them when the client loads them (WidgetLoaded), and else says "Read the old notes." for ever.
+test("actions.questHelper tells of the interfaces opened since the last ask that was answered, once each", async () => {
+  const open = [593];
+  let refuse = false;
+  const { actions, evaluated } = roundTrip({ open, answer: () => { if (refuse) throw new Error("bridge down"); } });
+  const told = () => evaluated.at(-1).events.map((event) => [event.type, event.groupId]);
+  await actions.questHelper("cooks_assistant");
+  assert.deepEqual(told(), [["widgetLoaded", 593]]);
+  open.push(291);
+  refuse = true;
+  assert.equal((await actions.questHelper("cooks_assistant")).success, false);
+  refuse = false;
+  await actions.questHelper("cooks_assistant", { events: [{ type: "gameTick" }] });
+  assert.deepEqual(told(), [["widgetLoaded", 291], ["gameTick", undefined]], "the ask that failed told it nothing; the caller's own events stay");
+  await actions.questHelper("cooks_assistant");
+  assert.deepEqual(told(), []);
+  open.pop();
+  await actions.questHelper("cooks_assistant");
+  open.push(291);
+  await actions.questHelper("cooks_assistant");
+  assert.deepEqual(told(), [["widgetLoaded", 291]], "opened again is loaded again");
+});
 
 test("actions.questHelper asks for the quest list, selects the quest and reads the step back from the packets", async () => {
   const { actions, sent, evaluated } = roundTrip();

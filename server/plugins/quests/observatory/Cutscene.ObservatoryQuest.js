@@ -3,7 +3,7 @@
  * when the player first climbs from the dungeon into the Observatory after handing over the lens
  * (RSProx capture 20261110T110141-5ab63b4, rev 242, ticks 1402-1588).
  *
- * - The climb fades the screen out a tick after the player reaches the stairs; three ticks later
+ * - The climb fades the screen out (a tick later when the player has just walked up); three ticks later
  *   the player is rebuilt into a copy of the Observatory (x 2432-2463, y 3136-3183, every plane,
  *   unturned) on 2438,3163 with the cutscene professor (5367) on 2439,3161 facing south, the
  *   "observatory telescope cutscene" track (368) playing, and the cutscene varbits set.
@@ -12,14 +12,15 @@
  *   professor scratches his head, walks round it, taps it with a hammer and goes upstairs; the
  *   player follows, he fits the lens ("Looking good."), walks round with a screwdriver and cheers.
  * - observatory_cutscene_seen (3838) is set as the last fade starts; three ticks later the player
- *   is on the real map at 2438,3163 and the screen fades back in.
+ *   is on the real map at 2438,3163, and the screen fades back in after it (a tick later in this capture; see
+ *   RETURN_FADE_TICKS).
  *
  * Every line's words come from the quest page's "entering-the-observatory" transcript; the
  * timeline (ticks from each segment's start: the scene's opening, then each continue) is the
  * capture's. A logout (or a server stop) inside it leaves the player at 2438,3163 with the scene
  * unseen, so the next climb plays it again.
  */
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 
 const PAGE = "Observatory Quest";
 const VARIANT = "entering-the-observatory";
@@ -31,9 +32,17 @@ const BOUNDS = [[2432, 2463, 3136, 3183, 0], [2432, 2463, 3136, 3183, 1], [2432,
 const EXIT = [2438, 3163, 0];
 const SCENE_EXIT_ATTRIBUTE = "observatory-quest:scene-exit";
 const MUSIC_TRACK = 368; // "observatory telescope cutscene" (Look to the Stars)
-/** Ticks from the climb to the fade, and from the fade to the rebuild (ticks 1414, 1415, 1418). */
-const FADE_DELAY = 1;
+/** Ticks from the fade, which starts with the climb, to the rebuild (ticks 1415, 1418). */
 const REBUILD_DELAY = 3;
+/**
+ * Live fades in once the client has built the map (map_build_complete), which this server is not told, so ours are the
+ * fewest ticks of six rsprox.com recordings (docs README has each): four after the copy opens (they take four to six) and
+ * two after the return (two to five). The revision 242 capture above was quicker: three and one. The camera is set a tick
+ * before the first. The release is three after the second in all six.
+ */
+const OPENING_FADE_TICKS = 4;
+const RETURN_FADE_TICKS = 2;
+const RELEASE_TICKS = 3;
 /** Set with cutscene_status on the rebuild tick and cleared on the exit tick (1418, 1584). */
 const SCENE_VARBITS = [["fov_clamp", 1], ["draw_distance_max_override", 1]];
 const SCENE_VARPS = [["option_areasounds_override", 30], ["areasounds_override", 1]];
@@ -70,8 +79,8 @@ const STEP = { title: 0, hi: 3, hiThere: 4, finishing: 5, interrupt: 6, thanks: 
  */
 const SEGMENTS = [
   [
-    { tick: 2, camera: [[2458, 3158, 1925], [2443, 3161, 75], FAST] },
-    { tick: 3, fade: "in", title: true },
+    { tick: OPENING_FADE_TICKS - 1, camera: [[2458, 3158, 1925], [2443, 3161, 75], FAST] },
+    { tick: OPENING_FADE_TICKS, fade: "in", title: true },
   ],
   [
     { tick: 0, cameraMove: [[2445, 3141, 1925], SLOW] },
@@ -126,7 +135,7 @@ const SEGMENTS = [
     { tick: 23, anim: ANIM.cheer },
     { tick: 26, camera: [[2438, 3166, 600], [2441, 3162, 25], SLOWER] },
     { tick: 33, seen: true, fade: "out" },
-    // The fade in a tick later and the release three after that are exit()'s.
+    // The fade in and the release after it are exit()'s.
     { tick: 36, exit: true },
   ],
 ];
@@ -140,6 +149,8 @@ module.exports = function createObservatoryCutscene(api, { onSeen }) {
   const Scenes = createQuestScenes(api, { onEnd: sceneEnded, recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
   /** player -> { professor, segment }, while the scene plays. */
   const playing = new Map();
+  // Its next part follows from the open line, so nothing but a continue may close one.
+  holdSceneClicks(api, (player) => playing.has(player));
 
   function steps() {
     const variant = loadTranscripts(api)?.[PAGE]?.variants?.[VARIANT];
@@ -177,12 +188,9 @@ module.exports = function createObservatoryCutscene(api, { onSeen }) {
     playing.set(player, state);
     // Held from the climb; cutscene_status and the minimap follow on the rebuild tick.
     player.getMovementQueue().reset().setBlockMovement(true);
-    Scenes.later(player, FADE_DELAY, () => {
-      if (playing.get(player) !== state) return;
-      Scenes.hold(player);
-      Scenes.fade(player, true);
-    });
-    Scenes.later(player, FADE_DELAY + REBUILD_DELAY, () => {
+    Scenes.hold(player);
+    Scenes.fade(player, true);
+    Scenes.later(player, REBUILD_DELAY, () => {
       if (playing.get(player) !== state) return;
       if (player.isRegistered?.() === false) {
         playing.delete(player);
@@ -307,18 +315,21 @@ module.exports = function createObservatoryCutscene(api, { onSeen }) {
     player.getDialogueManager().startDialogues(chain);
   }
 
-  /** Back on the real map, still faded out; the last events fade in and let go. */
+  /**
+   * Back on the real map, still faded out. The side tabs, the menus, the minimap and the camera are back on that tick
+   * (rsprox.com 6fda120d t1711; five more in the docs README); the light follows once the client would have its map, and the player is held until the fade is gone.
+   */
   function exit(player, state) {
     state.exiting = true;
     Scenes.end(player, false);
     player.moveTo(new Location(...EXIT));
-    Scenes.controls(player, true, true);
-    Scenes.later(player, 1, () => Scenes.fade(player, false));
-    Scenes.later(player, 4, () => {
+    player.getMovementQueue().setBlockMovement(true);
+    Scenes.later(player, RETURN_FADE_TICKS, () => Scenes.fade(player, false));
+    Scenes.later(player, RETURN_FADE_TICKS + RELEASE_TICKS, () => {
       if (playing.get(player) !== state) return;
       playing.delete(player);
       Scenes.closeFade(player);
-      Scenes.controls(player, false);
+      player.getMovementQueue().setBlockMovement(false);
     });
   }
 

@@ -41,7 +41,8 @@ thresholds and tutorial pages ([`ContentPatches`](src/main/kotlin/gateway/cache/
 It reads them from tsps's `/api/league-content` when a client starts loading the cache, so a tsps
 restart into another league needs no gateway restart; overrides that match the cache (Demonic
 Pacts) change nothing. It also serves the definitions a seasonal event installs from an older
-cache (the Christmas Dinner's Blue Moon Inn scenery and guests), read from tsps's
+cache (the Christmas Dinner's Blue Moon Inn scenery and guests) and the files a newer cache added
+(the 2026 Christmas event's people and items), read from tsps's
 `/api/definition-archives` the same way ([`ArchivedDefinitions`](src/main/kotlin/gateway/cache/ArchivedDefinitions.kt),
 [server/docs/definition-archives.md](../server/docs/definition-archives.md)). The startup log and
 each change print a `JS5:` line with what was patched.
@@ -53,8 +54,10 @@ to `runelite-gateway/keys/rsa.txt` to finish migrating without changing the modu
 
 Use a revision-243 client (verified with RuneLite 1.13.10 and RSProx 1.0.6). Update the gateway, target cache and seasonal archives together; a revision-242 client cannot connect after this upgrade.
 
-Gradle runs on any JDK 11+ and builds with a JDK 17 toolchain. The test client builds RSProx's
-revision-243 protocol module from a pinned commit into `runelite-gateway/build/rsprox` on first run.
+Install JDK 17 and git. JDK 17 builds and runs both the gateway and its tests. If `JAVA_HOME` points to
+another JDK, it must be 11 to 23, as Gradle 8.11 doesn't run on 24 or later; JDK 17 is still needed for
+the build. The first run clones RSProx at a pinned commit into `runelite-gateway/build/rsprox`; the test
+client builds its revision-243 protocol module from there, with JDK 17 too.
 
 ## Playing with RuneLite
 

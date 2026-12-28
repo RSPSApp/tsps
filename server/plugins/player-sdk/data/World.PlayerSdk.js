@@ -9,7 +9,7 @@ const { NPC_CLUSTER_KINDS, botWorld, clusterForms, generalStoreKeepers, location
 class QueriesDataWorld {
   /**
    * The nearest clusters of an NPC kind's spawns: "fishingSpots" (keyed by the fishing tool they
-   * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name), or "names" (any NPC, by lower-case name) or "options" (any NPC, by what it offers: "bank", "trade", "pickpocket") or "nameOptions" (any NPC, by its lower-case name and one thing it offers: "guard:pickpocket", the Guards that can be pickpocketed) or "shops" (shopkeepers, by the lower-case name of the shop they open: `sdk.data.db.shops`). `{ key, x, y, z, count, distance }` each, nearest first.
+   * take), "generalStoreKeepers" (key "keeper") or "combatLevels" (attackable NPCs, keyed by combat level) or "attackableNames" (the same, keyed by lower-case name), or "names" (any NPC, by lower-case name) or "ids" (any NPC, by its id: a skill method's `at.npcIds`) or "options" (any NPC, by what it offers: "bank", "trade", "pickpocket") or "nameOptions" (any NPC, by its lower-case name and one thing it offers: "guard:pickpocket", the Guards that can be pickpocketed) or "shops" (shopkeepers, by the lower-case name of the shop they open: `sdk.data.db.shops`). `{ key, x, y, z, count, distance }` each, nearest first.
    * An NPC that changes form with a varbit (Thessalia, quest NPCs) is found by every form a player could see, as the client draws it;
    * the fighting kinds ("attackableNames", "combatLevels", "slayerTask") count only the form a fresh account sees (not a quest boss).
    */
@@ -62,6 +62,15 @@ class QueriesDataWorld {
    */
   salvageSites() {
     return require("./DataServer.PlayerSdk").DataServer.salvageSites();
+  }
+
+  /** The ports of the charter ships' map, `{ index, name }` each, by row: the map's list shows port `index` on slot `index * 2`. */
+  charterPorts() {
+    const { CacheDefinitions } = this.core;
+    const table = CacheDefinitions.getDbTableId("chartering_destinations");
+    const column = table == null ? null : CacheDefinitions.getDbColumn(table, "chartering_destination_name");
+    if (column == null) return [];
+    return CacheDefinitions.getDbTableRows(table).map((row, index) => ({ index, name: row.string(column) }));
   }
 
   /** Whether a tile is water. */

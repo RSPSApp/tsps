@@ -38,6 +38,8 @@ function actor(t) {
   player.setLocation(new core.Location(3234, 3222, 0));
   player.needsPlacement = false;
   PluginManager.emitPlayerLogin({ player, username: player.getUsername(), isNewAccount: false, profile: "deadman" });
+  // The two diary tasks of a first login pay 30 (deadman-completed-quests.test.cjs); these tests count from zero.
+  player.setAttribute("deadman:skull-points-earned", 0);
   t.after(() => player.setRegistered(false));
   const balance = () => { const q = { player, balance: null }; PluginManager.emitCustomEvent("deadman:skull-points-balance", q); return q.balance; };
   return { player, balance };
@@ -85,6 +87,40 @@ test("a clue casket pays by tier and five times that for the first of a tier", (
   assert.equal(balance(), 395 + 25 + 5);
 });
 
+test("a casket that becomes the Mimic pays as it is opened, once; its chest pays nothing after", async (t) => {
+  const { player, balance } = actor(t);
+  const I = core.ItemIdentifiers;
+  player.setAttribute("mimic:opted-in", true);
+  player.setAttribute(require("../plugins/treasuretrails/trails/Tiers.TreasureTrails").completedAttribute({ name: "elite" }), 24); // the 25th elite casket is a sure first Mimic
+  player.getInventory().setItem(0, new core.Item(I.REWARD_CASKET_ELITE_, 1));
+  // Skull Points of the caskets alone: the reward items may fill Collection Log slots.
+  const paid = [];
+  const opened = [];
+  const emit = PluginManager.emitCustomEvent.bind(PluginManager);
+  t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
+    if (name === "deadman:skull-points" && event.source === "clue") paid.push(event.amount);
+    if (name === "treasure-trails:casket-opened") opened.push(event.tier);
+    return emit(name, event);
+  });
+  const connection = new ClientConnection({ kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
+  connection.player = player;
+  const click = async (itemId) => {
+    await connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, itemId, slot: 0, option: "Open", optionIndex: 1 }]);
+    connection.processTurnPackets();
+  };
+  await click(I.REWARD_CASKET_ELITE_);
+  const mimic = player.getInventory().getItems()[0];
+  assert.equal(mimic?.getId(), I.MIMIC, "setup: the casket became the Mimic");
+  assert.deepEqual(paid, [150], "the first elite casket");
+  assert.ok(balance() >= 150);
+  assert.deepEqual(opened, [], "the League rolls for an opened casket stay out of it");
+
+  require("../plugins/bosses/mimic/Shared.Mimic").markDefeated(player, require("../plugins/bosses/mimic/Shared.Mimic").rewardState(player, mimic).id);
+  await click(I.MIMIC);
+  assert.notEqual(player.getInventory().getItems()[0]?.getId?.(), I.MIMIC, "setup: the Mimic's chest is opened");
+  assert.deepEqual(paid, [150], "the same casket pays once");
+});
+
 test("a diary task pays by its tier, once, and a quest pays nothing", (t) => {
   const { player, balance } = actor(t);
   PluginManager.emitCustomEvent("diary:task", { player, diary: "varrock", task: "steal-from-the-tea-stall-in-varrock" });
@@ -107,4 +143,50 @@ test("caskets stop paying after 100 of a tier", (t) => {
   const casket = () => PluginManager.emitCustomEvent("treasure-trails:casket-opened", { player, tier: "master" });
   for (let i = 0; i < 150; i++) casket();
   assert.equal(balance(), 5720);
+});
+
+const kill = (player, name) => PluginManager.emitNpcDeath({ npc: { getCurrentDefinition: () => ({ getName: () => name }) }, killer: player });
+const BOSS_POINTS = require("../plugins/modes/deadman/data/boss-points.json");
+
+test("a boss pays its first-kill figure once and then its per-kill points; Barrows pays 5 a brother", (t) => {
+  const { player, balance } = actor(t);
+  const zulrah = BOSS_POINTS.Zulrah;
+  kill(player, "Zulrah");
+  assert.equal(balance(), zulrah.first);
+  kill(player, "Zulrah");
+  assert.equal(balance(), zulrah.first + zulrah.perKill);
+  const before = balance();
+  kill(player, "Dharok the Wretched");
+  kill(player, "Verac the Defiled");
+  kill(player, "Goblin");
+  kill(player, "Dawn");
+  assert.equal(balance() - before, BOSS_POINTS.Barrows.first + 5);
+});
+
+test("a boss pays nothing past its 100th kill", (t) => {
+  const { player, balance } = actor(t);
+  const zulrah = BOSS_POINTS.Zulrah;
+  for (let i = 0; i < 101; i++) kill(player, "Zulrah");
+  assert.equal(balance(), zulrah.first + 99 * zulrah.perKill);
+});
+
+test("the Grotesque Guardians pay on Dusk", (t) => {
+  const { player, balance } = actor(t);
+  kill(player, "Dusk");
+  assert.equal(balance(), BOSS_POINTS["Grotesque Guardians"].first);
+});
+
+test("the fights that end without an NPC death pay from their own kill events", (t) => {
+  const { player } = actor(t);
+  const emit = PluginManager.emitCustomEvent.bind(PluginManager);
+  const paid = [];
+  t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
+    if (name === "deadman:skull-points" && event.source === "boss") paid.push(event.amount);
+    return emit(name, event);
+  });
+  const rows = ["Nex", "The Hueycoatl", "The Nightmare", "Phosani's Nightmare"];
+  for (const monster of ["Nex", "Hueycoatl, The", "The Nightmare", "Phosani's Nightmare", "Zulrah"]) emit("combat-achievements:kill", { player, monster, count: 1 });
+  emit("doom:delve-defeated", { player, level: 7 });
+  emit("doom:delve-defeated", { player, level: 8 });
+  assert.deepEqual(paid, [...rows, "Doom of Mokhaiotl"].map((row) => BOSS_POINTS[row].first), "Zulrah pays on death, Doom from level 8");
 });

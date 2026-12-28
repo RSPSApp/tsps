@@ -13,6 +13,7 @@ const { Sound } = require("../../src/main/typescript/elvarg/game/Sound");
 const { Sounds } = require("../../src/main/typescript/elvarg/game/Sounds");
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
 const { Bank } = require("../../src/main/typescript/elvarg/game/model/container/impl/Bank");
+const { PlayerDeathTask } = require("../../src/main/typescript/elvarg/game/task/impl/PlayerDeath");
 const { Misc } = require("../../src/main/typescript/elvarg/util/Misc");
 const { NpcIdentifiers } = require("../../src/main/typescript/elvarg/util/NpcIdentifiers");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
@@ -30,10 +31,15 @@ const Rocky = require("./pets/Rocky.Pets");
 const RockGolem = require("./pets/RockGolem.Pets");
 const Phoenix = require("./pets/Phoenix.Pets");
 const CatInteract = require("./pets/CatInteract.Pets");
+const CatTalk = require("./pets/CatTalk.Pets");
 const Chase = require("./pets/Chase.Pets");
 const { chaseVermin } = Chase;
 
 const CURRENT_PET_ATTRIBUTE = "pets:current";
+// dog_update_dig_small, the dig live's adult dogs play; the Bloodhound's frames fit it.
+const DOG_DIG = 14499;
+// As far as an NPC can be clicked (NPCOptionPacketListener).
+const DIG_REACH_TILES = 24;
 /** The item of the follower the player logged out with; re-summoned on login. */
 const LAST_PET_ATTRIBUTE = "pets:last";
 /** Durable active follower, independent of physical inventory/bank item copies. */
@@ -1166,6 +1172,9 @@ function catInfoOf(pet) {
   return CAT_BY_ITEM.get(pet.itemId) ?? CAT_BY_NPC.get(pet.petId) ?? null;
 }
 
+/** A wily or lazy cat, whose talk turns on its mood (catMood). */
+const hasMood = (stage) => CAT_WILY_STAGES.has(stage) || CAT_LAZY_STAGES.has(stage);
+
 function getCatState(player) {
   const state = player.getAttribute?.(CAT_ATTRIBUTE);
   return state && typeof state === "object" && !Array.isArray(state) ? state : null;
@@ -1235,6 +1244,8 @@ function trackCatFollower(player, npc, pet) {
       state.attentionAt = now + CAT_ATTENTION_MS;
       state.attentionStage = 0;
     }
+  } else if (hasMood(state.stage) && !(state.attentionAt > Date.now())) {
+    state.attentionAt = Date.now() + CAT_ATTENTION_MS;
   }
   setCatState(player, state);
   scheduleCatTask(player);
@@ -1343,6 +1354,7 @@ function changeCatStage(player, npc, state, stage) {
   state.lazyRats = 0;
   state.lazyIn = 0;
   state.wilyIn = 0;
+  if (!(state.attentionAt > Date.now())) state.attentionAt = Date.now() + CAT_ATTENTION_MS;
   setCatState(player, state);
   replaceFollowerNpc(player, npc, npcId, itemId);
 }
@@ -1501,7 +1513,7 @@ function forgetCat({ player, itemId }) {
   stopCatTask(player);
 }
 
-/** "pets:cats" { player, cats }: every cat with the player, the follower ({ stage, npc }) before the carried ones ({ stage, itemId, npcId }). */
+/** "pets:cats" { player, cats }: every cat with the player, the follower ({ stage, npc }) before the carried ones ({ stage, itemId, npcId }). `banked` says if a bank tab holds one. */
 function answerCats(request) {
   const player = request?.player;
   if (!player) return;
@@ -1512,6 +1524,8 @@ function answerCats(request) {
     const info = item ? CAT_BY_ITEM.get(item.getId()) : null;
     if (info) request.cats.push({ stage: info.stage, itemId: item.getId(), npcId: getPetForItemId(item.getId())?.petId });
   }
+  request.banked = (player.getBanks?.() ?? []).some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && bank
+    && [...CAT_BY_ITEM.keys()].some((id) => bank.getAmount(id) > 0));
 }
 
 /** "pets:is-cat-food" { itemId, food }: whether a cat eats this fish. */
@@ -1733,11 +1747,40 @@ function strokeCat(player, npc) {
   return true;
 }
 
+/**
+ * A wily or lazy cat's hidden mood (Wiki: it falls when the cat gets no attention for long, as a kitten's does, and
+ * stroking or rat catching mends it). Ours: the kitten's clocks. It misses attention 18 minutes after a stroke or a
+ * catch (25 after a second stroke within a minute, or after it is called out with its clock run out) and minds 7 later.
+ */
+function catMood(player) {
+  const missedAt = Number(getCatState(player)?.attentionAt) || 0;
+  const neglected = Date.now() - missedAt;
+  if (!missedAt || neglected < 0) return "happy";
+  return neglected < CAT_ATTENTION_WARN_MS ? "content" : "unhappy";
+}
+
+/** What a cat's talk turns on: a kitten's second warnings, and a grown cat's last half hour before it is overgrown (ours). */
+function catNeeds(player) {
+  const state = getCatState(player);
+  const kitten = state?.stage === "kitten" || state?.stage === "hellkitten";
+  return {
+    hungry: kitten && state.hungerStage >= 2,
+    lonely: kitten && state.attentionStage >= 2,
+    growingFat: Boolean(state) && !kitten && Boolean(CAT_NEXT_STAGE[state.stage]) && state.growth >= CAT_ADULT_GROWTH - 20,
+  };
+}
+
+const ownsTrainingMedal = (player) => [ItemIdentifiers.CAT_TRAINING_MEDAL, ItemIdentifiers.CAT_TRAINING_MEDAL_2]
+  .some((itemId) => holdsPetItemOutsideHouse(player, itemId));
+
 /** A catch counts on the cat's own record; the total, for the player's praise at 10, 50 and 100 (Chase.Pets). */
 function countCatch(player, info) {
   const state = getCatState(player);
   if (!state || state.stage !== info.stage) return 0;
   state.ratsCaught = (Number(state.ratsCaught) || 0) + 1;
+  if (hasMood(info.stage)) {
+    state.attentionAt = Math.max(Number(state.attentionAt) || 0, Date.now() + CAT_STROKE_MS);
+  }
   setCatState(player, state);
   return state.ratsCaught;
 }
@@ -1783,7 +1826,7 @@ function onCatOwnerDeath({ player }) {
   const npc = player?.getAttribute?.(CURRENT_PET_ATTRIBUTE);
   if (!npc) return;
   const pet = getPetByNpcId(npc.getId?.());
-  if (!pet || pet.reclaimable !== false) return;
+  if (!pet || pet.reclaimable !== false || PlayerDeathTask.costsNothing(player)) return;
   despawnPetNpc(npc);
   player.setAttribute?.(CURRENT_PET_ATTRIBUTE, null);
   player.setAttribute?.(LAST_PET_ATTRIBUTE, null);
@@ -1892,6 +1935,7 @@ function despawnPetNpc(npc) {
       registered: false,
     };
   }
+  CatTalk.stop(npc);
 
   const addQueue = World.getAddNPCQueue();
   let removedFromAddQueue = false;
@@ -2017,8 +2061,8 @@ function drop(player, itemId, reward, { silent = false } = {}) {
     } else {
       player.getInventory().deleteNumber(pet.itemId, 1);
       Sounds.sendSound(player, Sound.DROP_ITEM);
-      if (!pet.puppy) player.sendMessage("You drop your pet..");
-      player.performAnimation(pet.puppy ? new Animation(-1) : INTERACTION_ANIM);
+      // Live clears the animation; bending down is the pick-up's (rsprox 265 tick 3583, 2783, 2785).
+      player.performAnimation(new Animation(-1));
       player.setPositionToFace(npc.getLocation());
     }
   } else if (reward) {
@@ -2063,7 +2107,7 @@ function pickup(player, npc, { auto = false } = {}) {
 
   if (player.getInventory().isFull()) {
     if (!auto) {
-      player.sendMessage("You don't have enough inventory space.");
+      player.sendMessage("You don't have enough inventory space to pick up your follower."); // rsprox 3153 tick 278
       return true;
     }
     // A logout cannot leave the follower behind: OSRS banks a pet with no inventory room.
@@ -2091,7 +2135,7 @@ function pickup(player, npc, { auto = false } = {}) {
     removeNpcQueueSize: World.getRemoveNPCQueue().length,
   });
 
-  if (!pet.puppy) player.sendMessage("You pick up your pet..");
+  // No chat line, here or on the drop: none in 95 recorded pick-ups of a follower, nor in about 80 drops (rsprox 265, 2783, 2785 and others).
   if (pet.puppy) player.getPacketSender().sendSoundEffect(2582, 1, 20);
   else Sounds.sendSound(player, PET_PICKUP_SOUND);
   // The physical item now represents the pet; snapshots must not also restore a follower.
@@ -2185,8 +2229,12 @@ function interact(player, npc, action = "Interact") {
   pluginApi?.emitCustomEvent?.("pets:interact", request);
   if (request.handled) return true;
 
-  // Cats get the OSRS Interact menu (Stroke / Chase Vermin / Guess age / Shoo away).
+  // Cats talk on Talk-to, and get the OSRS Interact menu (Stroke / Chase Vermin / Guess age / Shoo away) on Interact.
   if (catInfoOf(pet)) {
+    if (String(action).toLowerCase() === "talk-to") {
+      CatTalk.talk(player, npc);
+      return true;
+    }
     return CatInteract.open(player, npc, pet);
   }
 
@@ -2240,6 +2288,68 @@ function handlePetEmote(player, npc, pet) {
   return true;
 }
 
+/** The follower's "Dig" option, on the player's own following pet: the Bloodhound's (no other pet in the game has one). */
+function isDigOption(player, npc, definition, clickType) {
+  return player?.getAttribute(CURRENT_PET_ATTRIBUTE) === npc && npc.getOwner?.() === player
+    && String(definition?.getActions?.()?.[clickType - 1] ?? "").toLowerCase() === "dig";
+}
+
+/**
+ * The dig is on the player's own tile wherever the dog is (Transcript:Bloodhound), so the click takes no
+ * walk: it reaches as far as the client shows the pet, over walls and through a freeze.
+ */
+function reachForDig(event) {
+  if (!isDigOption(event.player, event.npc, event.definition, event.clickType)) return;
+  event.range = DIG_REACH_TILES;
+  event.ignoreProjectileClip = true;
+}
+
+/** Whether a clue scroll's step is dug up here: the pet stands in for the spade. */
+function digUpStep(player) {
+  const dig = { player, pet: true, allow: true };
+  pluginApi.emitCustomEvent("treasure-trails:pet-dig", dig);
+  return !dig.allow;
+}
+
+/**
+ * The dog at work, as live's dogs are recorded (rsprox 241/911415 t1319, 241/900102 t607, 242/920303
+ * t9684): put on its owner's tile, the dig and "Ruff ruff!" on the same tick. It follows again from there.
+ */
+function showPetDig(player, npc) {
+  const here = player.getLocation();
+  const elsewhere = npc.getPrivateArea() !== player.getPrivateArea() || npc.getLocation().getZ() !== here.getZ();
+  if (elsewhere) {
+    // Left behind on another floor or in another instance: it comes over as a recalled follower does.
+    replaceFollowerNpc(player, npc, npc.getId(), getPetByNpcId(npc.getId()).itemId, here.clone());
+    npc = player.getAttribute(CURRENT_PET_ATTRIBUTE);
+  } else if (!npc.getLocation().equals(here)) {
+    // A telejump keeps it in view: a moveTo drops it from every client for the tick, dig and line unseen.
+    npc.telejump(here.clone());
+    npc.setMobileInteraction(player);
+  }
+  npc.performAnimation(new Animation(pluginApi.core.CacheDefinitions.getSeqId("dog_update_dig_small") ?? DOG_DIG));
+  npc.forceChat("Ruff ruff!");
+}
+
+/** The Dig option: the dog digs whether or not anything is buried (Transcript:Bloodhound). */
+function digForClue(player, npc) {
+  showPetDig(player, npc);
+  if (!digUpStep(player)) player.sendMessage("Your dog can only dig loose soil, often found on the trail of treasure.");
+  return true;
+}
+
+/**
+ * Call follower digs too where a step is buried (Wiki "Call follower"), and says whether it did. A
+ * player with something open digs nothing, as their spade could not be clicked either.
+ */
+function digOnCall(player, npc) {
+  const definition = npc.getCurrentDefinition(player);
+  const clickType = (definition?.getActions?.() ?? []).indexOf("Dig") + 1;
+  if (!clickType || player.busy() || !digUpStep(player)) return false;
+  showPetDig(player, npc);
+  return true;
+}
+
 /** Which pet action a click maps to, from the NPC's cached options, then the click index. */
 function handlePetClick(event) {
   if (!event?.player || !event.npc || !getPetByNpcId(event.npcId)) {
@@ -2266,6 +2376,7 @@ function handlePetClick(event) {
   if (lower === "emote") {
     return handlePetEmote(event.player, event.npc, getPetByNpcId(event.npcId));
   }
+  if (isDigOption(event.player, event.npc, event.definition, event.clickType)) return digForClue(event.player, event.npc);
   if (action) return false;
   // The client injects Talk-to/Metamorphosis/Pick-up on pet definitions that predate them.
   if (event.clickType === 1) return interact(event.player, event.npc);
@@ -2408,6 +2519,7 @@ function fillSkillPetVariants({ ItemIdentifiers, NpcIdentifiers: Npcs }) {
   }
   SKILL_PET_VARIANTS.set(`npc:${Npcs.HERBIBOAR}`, PET_BY_NAME.get("HERBI"));
   SKILL_PET_VARIANTS.set(`npc:${Npcs.QUETZIN}`, PET_BY_NAME.get("QUETZIN"));
+  SKILL_PET_VARIANTS.set(`npc:${Npcs.WYRMSCRAIG_GOAT}`, PET_BY_NAME.get("MR_MCGROOT"));
   SKILL_PET_VARIANTS.set(`npc:${Npcs.CHINCHOMPA}`, PET_BY_NAME.get("GREY_CHINCHOMPA"));
   SKILL_PET_VARIANTS.set(`npc:${Npcs.CARNIVOROUS_CHINCHOMPA}`, PET_BY_NAME.get("RED_CHINCHOMPA"));
   SKILL_PET_VARIANTS.set(`npc:${Npcs.BLACK_CHINCHOMPA}`, PET_BY_NAME.get("BLACK_CHINCHOMPA"));
@@ -2459,6 +2571,53 @@ function addPhoenixForms({ CacheDefinitions }) {
   }
 }
 
+/**
+ * Roaming menagerie pets must be the cache's house NPCs (`poh_*`, isFollower false). Follower
+ * NPCs hide every option on any client whose follower index is not that NPC (the client
+ * `isFollower` menu check). Explicit houseNpcId rows stay; the rest are filled from the cache
+ * gameval, as Phoenix.Pets.js already maps `poh_phoenix_pet`.
+ */
+const HOUSE_NPC_ALIASES = {
+  venenatispet_legacy: "poh_venenatis_pet_legacy",
+  callistopet_legacy: "poh_callisto_pet_legacy",
+  core_pet: "poh_corepet",
+  corppet: "poh_corppet",
+  venenatispet: "poh_venenatis_pet",
+  callistopet: "poh_callisto_pet",
+  scorpiapet: "poh_scorpia_pet",
+  jadpet: "poh_jadpet",
+  bloodhoundpet: "poh_bloodhoundpet",
+  chompy_bird_pet: "poh_chompybird_pet",
+  raids_olm_pet: "poh_olm_pet",
+  skillpetwc: "poh_skillpetwc",
+};
+
+function fillHouseNpcIds({ CacheDefinitions }) {
+  const names = CacheDefinitions.getNpcNames();
+  for (const pet of PETS) {
+    if (Number.isInteger(pet.houseNpcId)) continue;
+    const followerName = names.get(pet.petId);
+    const candidates = [];
+    if (followerName) {
+      candidates.push("poh_" + followerName);
+      if (HOUSE_NPC_ALIASES[followerName]) candidates.push(HOUSE_NPC_ALIASES[followerName]);
+      if (followerName.startsWith("sarachnispet")) candidates.push("poh_menagerie_" + followerName);
+    }
+    let houseId = null;
+    for (const name of candidates) {
+      const id = CacheDefinitions.getNpcId(name);
+      if (Number.isInteger(id) && CacheDefinitions.getNpc(id)?.isFollower === false) {
+        houseId = id;
+        break;
+      }
+    }
+    if (houseId == null && CacheDefinitions.getNpc(pet.petId)?.isFollower === false) houseId = pet.petId;
+    if (!Number.isInteger(houseId)) continue;
+    pet.houseNpcId = houseId;
+    PET_BY_HOUSE_ID.set(houseId, pet);
+  }
+}
+
 /** The player's own active follower, free to change form now. */
 function isOwnFollower(player, npc) {
   return player?.getAttribute?.(CURRENT_PET_ATTRIBUTE) === npc && npc?.getOwner?.() === player
@@ -2497,10 +2656,12 @@ module.exports = {
     Recovery.attach(api, {pets: PETS, getOwnedPetItems, getPetForItemId, petFamily, getPetDisplayName, syncCollectionLog});
     Acquisition.attach(api);
     Dust.attach(api, {getPetByNpcId, petFamily, getMorphUnlocks, unlockMorphFamily});
-    Call.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, canSummonPetHere, replaceFollowerNpc});
+    Call.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, canSummonPetHere, replaceFollowerNpc, digOnCall});
     CatchUp.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, canSummonPetHere});
     Dialogue.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId});
     CatInteract.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId, getCatState, strokeCat, chaseVermin, shooCat, removing: isBeingRemoved, kittenGrowth: CAT_KITTEN_GROWTH});
+    CatTalk.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId, catMood, catNeeds, ownsMedal: ownsTrainingMedal,
+      kittenAge: (player) => CatInteract.kittenAge(getCatState(player)), duration: CatInteract.duration});
     Chase.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId, removing: isBeingRemoved, removeVermin, countCatch, afterCatch,
       catchChance: (stage) => CAT_RAT_CHANCE[stage] ?? 0.1, nameOf: (npc) => npc.getDefinition?.()?.getName?.() ?? ""});
     TaskClass = api.core?.Task ?? null;
@@ -2514,6 +2675,7 @@ module.exports = {
     addRockGolemForms(api.core);
     addPhoenixForms(api.core);
     addExtensionPets(api);
+    fillHouseNpcIds(api.core);
     api.persistAttribute(OWNED_ATTRIBUTE);
     api.persistAttribute(LAST_PET_ATTRIBUTE);
     api.persistAttribute(ACTIVE_PET_ATTRIBUTE, null);
@@ -2547,6 +2709,7 @@ module.exports = {
     api.onItemDropPolicy(onPetItemDropPolicy);
     api.onItemOnNpc(handleItemOnCat);
     api.onItemOnNpc(handleGullFeed);
+    api.onNpcRoute(reachForDig);
 
     const petNpcIds = Array.from(PET_BY_ID.keys());
     for (let clickType = 1; clickType <= 5; clickType++) {

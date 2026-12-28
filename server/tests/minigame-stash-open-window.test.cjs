@@ -33,6 +33,8 @@ function actor(t, at) {
 }
 
 async function press(f, [group, child]) {
+  f.player.setNeedsPlacement(false); // a teleport just placed it: that holds the click for one tick
+  f.player.getMovementQueue().setBlockMovement(false); // so does the game's countdown hold, which is not what these tests are about
   await f.connection.dispatch([{ type: "widget_action", widgetId: (group << 16) | child, groupId: group, childId: child, buttonNum: 1, opId: 1, slot: -1, itemId: -1 }]);
   f.connection.processTurnPackets();
 }
@@ -74,15 +76,21 @@ function startGame(fs) {
   return game;
 }
 
+// Walking to the barrier takes a few ticks. A window opened on the way drops the queued entry (as live does, #9104), so
+// the player stays outside with their own things; entering again once the window is shut works as usual.
 for (const delay of [0, 1, 2]) {
-  test(`Last Man Standing: Guide prices opened ${delay} ticks after the barrier's click`, async (t) => {
+  test(`Last Man Standing: Guide prices opened ${delay} ticks after the barrier's click keeps the player outside`, async (t) => {
     const f = actor(t, LOBBY);
     await barrier(f);
     h.ticks(f, delay);
     await guidePrices(f);
     h.ticks(f, 6);
+    assert.ok(!stashed(f), "still outside");
+    assert.equal(f.player.getInterfaceId(), PRICE_CHECKER, "the window stays open");
+    ownThingsOnly(f, "nothing was put aside");
+    await barrier(f);
+    h.ticks(f, 6);
     assert.ok(stashed(f), "in the waiting area");
-    assert.notEqual(f.player.getInterfaceId(), PRICE_CHECKER);
     assert.deepEqual(carried(f), [], "waiting empty-handed");
     await leaveWaiting(f);
     ownThingsOnly(f, "outside again");

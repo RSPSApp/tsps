@@ -385,3 +385,75 @@ test("starting a skill keeps a panel that persists through world interactions", 
   assert.equal(f.p.getInterfaceId(), groupId);
   assert.equal(sender.getSubInterfaceAt(target), panel);
 });
+
+test("Items Kept on Death waits for another worn-items screen of the tick, and for a delayed action", async (t) => {
+  const button = (childId) => ({ ...STATS_BUTTON, widgetId: (387 << 16) | childId, childId });
+  const PRICES = button(3), KEPT = button(5), LINE = "Please finish what you're doing before opening this menu.";
+  const f = actor(t), sounds = [];
+  t.mock.method(f.p.getPacketSender(), "sendSoundEffect", (id) => { sounds.push(id); return f.p.getPacketSender(); });
+  const lines = () => f.messages.filter((message) => message === LINE).length;
+  ticks(1);
+  // rsprox 228/02246 t566 (Guide prices) and, for the stats, the same rule.
+  for (const [first, screen] of [[PRICES, 464], [STATS_BUTTON, STATS_INTERFACE]]) {
+    const before = lines();
+    await send(f, first, KEPT);
+    assert.equal(f.p.getInterfaceId(), screen, "the first one stays open");
+    assert.equal(lines(), before + 1);
+    assert.equal(sounds.at(-1), 2277);
+    ticks(1);
+    await send(f, KEPT);
+    assert.equal(f.p.getInterfaceId(), 4, "a tick later it opens");
+    assert.equal(lines(), before + 1);
+    ticks(1);
+  }
+  await send(f, KEPT, PRICES);
+  assert.equal(f.p.getInterfaceId(), 464, "pressed first it gives way without a word (t811)");
+  assert.equal(lines(), 2);
+  await send(f, { type: "interface_close" });
+  ticks(1);
+  t.mock.method(f.p, "isLocked", () => true);
+  await send(f, KEPT);
+  assert.notEqual(f.p.getInterfaceId(), 4);
+  assert.equal(lines(), 3);
+});
+
+test("a delayed action holds all three worn-items screens, and Items Kept on Death alone says why", async (t) => {
+  // rsprox 228/02229 t238 (Leagues V): the stats, Guide prices and Items Kept clicks of one tick during the passageway's
+  // delay open nothing; the one line and sound 2277 come. Guide prices and the stats are dropped without a word.
+  const button = (childId) => ({ ...STATS_BUTTON, widgetId: (387 << 16) | childId, childId });
+  const PRICES = button(3), KEPT = button(5), LINE = "Please finish what you're doing before opening this menu.";
+  const f = actor(t), sounds = [];
+  t.mock.method(f.p.getPacketSender(), "sendSoundEffect", (id) => { sounds.push(id); return f.p.getPacketSender(); });
+  const lines = () => f.messages.filter((message) => message === LINE).length;
+  ticks(1);
+  f.p.getMovementQueue().setBlockMovement(true);
+  t.after(() => f.p.getMovementQueue().setBlockMovement(false));
+  await send(f, STATS_BUTTON, PRICES, KEPT);
+  assert.equal(f.p.getInterfaceId(), -1, "nothing opens");
+  assert.equal(lines(), 1);
+  assert.deepEqual(sounds.filter((id) => id === 2277), [2277]);
+  await send(f, PRICES);
+  assert.equal(f.p.getInterfaceId(), -1, "Guide prices alone: dropped");
+  assert.equal(lines(), 1, "and without a word");
+  f.p.getMovementQueue().setBlockMovement(false);
+  ticks(1);
+  await send(f, PRICES);
+  assert.equal(f.p.getInterfaceId(), 464, "straight after the delay Guide prices opens");
+  ticks(1);
+  await send(f, KEPT);
+  assert.equal(f.p.getInterfaceId(), 4, "and a tick later so does Items Kept on Death");
+  assert.equal(lines(), 1);
+});
+
+test("a player placed this tick can open the screens on the next one", async (t) => {
+  // A login, a teleport or a respawn sets the flag; the end of the tick clears it (Mobile.resetUpdating).
+  const f = actor(t);
+  ticks(1);
+  f.p.setNeedsPlacement(true);
+  await send(f, { ...STATS_BUTTON, widgetId: (387 << 16) | 5, childId: 5 });
+  assert.equal(f.p.getInterfaceId(), -1, "held on the tick it is placed");
+  ticks(1);
+  assert.equal(f.p.isNeedsPlacement(), false);
+  await send(f, { ...STATS_BUTTON, widgetId: (387 << 16) | 5, childId: 5 });
+  assert.equal(f.p.getInterfaceId(), 4, "open on the next tick");
+});

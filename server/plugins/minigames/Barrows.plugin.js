@@ -50,6 +50,7 @@ const { Sounds } = require("../../src/main/typescript/elvarg/game/Sounds");
 const { MOBILE_CLIENT_ATTRIBUTE } = require("../../src/main/typescript/elvarg/net/protocol/ClientProtocol");
 const { decodeRegionObjects, initRegionBuildingAnalysisCoreAccess } = require("../world/procedural/RegionBuildingAnalysisUtil.ProceduralRegionStream");
 const CameraShake = require("../interface/CameraShake.plugin");
+const awardClue = require("../treasuretrails/Award.ClueCapacity");
 
 const REGION_ID = 14231;
 const ATTRIBUTE = "barrows";
@@ -375,9 +376,12 @@ function syncTunnels(player, run) {
   for (const [id] of DOOR_LINKS) sender.sendVarbit(id, run.openDoors.includes(id) ? 0 : 1);
   sender.sendVarbit(CHEST_OPEN_VARBIT, run.chestOpen ? 1 : 0);
   sender.sendVarbit(LADDER_VISIBLE_VARBIT, 1);
+  // Hidden for this player, not only removed once: the map reloads on the way through the tunnels and would show all four again.
+  const { ObjectManager } = pluginApi.core;
   for (const ladder of getTunnelMap().ladders) {
-    if (roomAt(new Location(ladder.x, ladder.y)) === run.exitRoom) sender.sendObject(asObject(ladder));
-    else sender.sendObjectRemoval(asObject(ladder));
+    const at = new Location(ladder.x, ladder.y, ladder.z);
+    if (roomAt(at) === run.exitRoom) ObjectManager.showMapObjectFor(player, ladder.id, at);
+    else ObjectManager.hideMapObjectFor(player, ladder.id, at);
   }
 }
 
@@ -874,19 +878,16 @@ function chestBoost(player) {
 }
 
 /**
- * The chest's elite clue as Treasure Trails hands it out: none while the player can hold no more
- * of the tier, and a scroll box once boxes are unlocked (X Marks the Spot). The Wiki's Scroll box
+ * The chest's elite clue as Treasure Trails hands it out: none, with the tier's warning, while the player can hold
+ * no more of the tier, and a scroll box once boxes are unlocked (X Marks the Spot). The Wiki's Scroll box
  * (elite) lists the Barrows chest as a source.
  */
 function eliteClueForm(player, rewards) {
   const clue = rewards.find((item) => item.getId() === Items.CLUE_SCROLL_ELITE_);
   if (!clue) return rewards;
-  const allowed = { player, tier: "elite", allowed: null };
-  pluginApi.emitCustomEvent("treasure-trails:can-receive", allowed);
-  if (allowed.allowed === false) return rewards.filter((item) => item !== clue);
-  const form = { player, itemId: clue.getId(), box: false };
-  pluginApi.emitCustomEvent("treasure-trails:clue-item", form);
-  clue.setId(form.itemId);
+  const itemId = awardClue(pluginApi, player, "elite", clue.getId());
+  if (itemId === null) return rewards.filter((item) => item !== clue);
+  clue.setId(itemId);
   return rewards;
 }
 
@@ -993,15 +994,25 @@ function searchChest(player, clickType) {
   // Then the jingle (after the area's track), the reward window, the shaking, and the overlay closes.
   sender.sendJingle(LOOT_JINGLE);
   showRewards(player, rewards);
-  CameraShake.send(sender, "barrows", ...LOOTED_SHAKE);
+  shakeLooted(player);
   sender.closeInterface(OVERLAY_ID);
 }
 
-/** A looted run's tunnels shake again on each arrival in them; leaving them stills the camera. */
-function syncLootedShake(player, from, to) {
-  const sender = player.getPacketSender();
-  if (to === "tunnels") CameraShake.send(sender, "barrows", ...LOOTED_SHAKE);
-  else if (from === "tunnels") sender.sendCameraReset?.();
+/** The looted tunnels' shake, as the chest is looted and again on each arrival in them. */
+function shakeLooted(player) {
+  session(player).shaking = true;
+  CameraShake.send(player.getPacketSender(), "barrows", ...LOOTED_SHAKE);
+}
+
+/**
+ * Leaving the tunnels stills the camera, which otherwise shakes until the next login. Asked of the session, not of
+ * the run: the ladder and a death start a new run before the player is seen outside.
+ */
+function stillCamera(player) {
+  const state = sessions.get(player);
+  if (!state?.shaking) return;
+  state.shaking = false;
+  player.getPacketSender().sendCameraReset?.();
 }
 
 // ------------------------------------------------------------------ Combat Achievements
@@ -1204,10 +1215,11 @@ function processPlayer({ player }) {
     if (run && (phase === "crypt" || (phase === "tunnels" && state.phase !== "crypt" && state.phase !== "tunnels"))) {
       run.prayerTicks = PRAYER_DRAIN_TICKS + 1;
     }
-    if (phase === "tunnels" && run?.looted) {
+    if (phase !== "tunnels") stillCamera(player);
+    else if (run?.looted) {
       state.collapseTicks = COLLAPSE_TICKS + 1;
+      shakeLooted(player);
     }
-    if (run?.looted) syncLootedShake(player, state.phase, phase);
     state.phase = phase;
     syncMinimap(player, phase);
     if (phase === "outside") player.getPacketSender().closeInterface(OVERLAY_ID);
@@ -1293,6 +1305,7 @@ function leashBrother(player, state, npc, phase) {
 function cleanupPlayer({ player }) {
   if (sessions.get(player)?.crossing) player.removeFlag?.(IGNORE_CLIPPING_FLAG);
   if (sessions.has(player)) {
+    stillCamera(player);
     cleanupNpcs(player);
     sessions.delete(player);
   }
@@ -1319,7 +1332,7 @@ function crumbleWarnedLockpickOnDeath(event) {
  * death (the Death's Office tutorial on a first grave), so it is not used for this.
  */
 function crumbleKeptLockpicksOnDeath({ victim: player }) {
-  if (player?.isPlayer?.() && inTunnels(player)) crumbleWarnedLockpicks(player);
+  if (player?.isPlayer?.() && inTunnels(player) && !pluginApi.core.PlayerDeathTask.costsNothing(player)) crumbleWarnedLockpicks(player);
 }
 
 function playerDeath(event) {

@@ -5,7 +5,7 @@
  * servant's work in the house. Each servant speaks its own lines (data/servants.json); where a
  * servant has no line for a situation, the flow goes on without one.
  */
-const { api, PluginManager, World, Item, Skill, Bank, ItemDefinition, PathFinder, NpcIdentifiers: Npcs, ItemIdentifiers: Items,
+const { api, PluginManager, World, Item, Skill, Bank, ItemDefinition, PathFinder, Location, RegionManager, NpcIdentifiers: Npcs, ItemIdentifiers: Items,
   DialogueChainBuilder, NpcDialogue, PlayerDialogue, StatementDialogue, ActionDialogue, EndDialogue } = require("./Core.Construction");
 const Data = require("./Data.Construction");
 const Ids = require("./Ids.Construction");
@@ -13,6 +13,12 @@ const LINES = require("./data/servants.json");
 const SERVANT_TYPE_VARBIT = Ids.varbit("poh_servant_type");
 const SERVANT_PAY_VARBIT = Ids.varbit("poh_servant_pay");
 const SERVANT_LAST_TASK_VARBIT = Ids.varbit("poh_servant_lasttasktype");
+const BUTLER_UNLOCKED_VARBIT = Ids.varbit("league_6_butler_unlocked");
+const BUTLER_OUTFIT_VARBIT = Ids.varbit("poh_demon_butler_cosmetics");
+const BUTLER_OUTFIT_ATTRIBUTE = "construction:demon-butler-outfits";
+// House reskin of the Demon butler after the Demonic pacts scroll (cache poh_servant_demon_leagues_6).
+const DEMON_BUTLER_OUTFIT = Ids.npc("poh_servant_demon_leagues_6");
+const SCROLL = Ids.obj("league_6_butler_scroll");
 const Instance = require("./Instance.Construction");
 const House = require("./House.Construction");
 const Estate = require("./Estate.Construction");
@@ -81,6 +87,16 @@ function payLeft(servant) {
   return servant.pay;
 }
 function charge(servant, cost) { servant.pay = Math.max(0, payLeft(servant) - cost); }
+function outfitsUnlocked(player) { return player.getAttribute(BUTLER_OUTFIT_ATTRIBUTE) === true; }
+/** 1 while the hired Demon butler wears the Leagues VI outfit, else 0. The varbit is two bits; 1 is the natural reading of an unlocked alternate, not a captured value. */
+function butlerOutfit(player, save = House.houseStateFor(player)) {
+  return outfitsUnlocked(player) && definition(save)?.id === Npcs.DEMON_BUTLER && save.servant?.outfit === 1 ? 1 : 0;
+}
+function shownServantId(player, save = House.houseStateFor(player)) {
+  const def = definition(save);
+  if (!def) return undefined;
+  return butlerOutfit(player, save) ? DEMON_BUTLER_OUTFIT : def.id;
+}
 function persist(player) {
   const save = House.houseStateFor(player);
   player.setAttribute(Data.HOUSE_ATTRIBUTE, save);
@@ -88,6 +104,8 @@ function persist(player) {
   sender.sendVarbit(SERVANT_TYPE_VARBIT, definition(save)?.type ?? 0);
   sender.sendVarbit(SERVANT_PAY_VARBIT, definition(save) ? payLeft(save.servant) : 0);
   sender.sendVarbit(SERVANT_LAST_TASK_VARBIT, TASK_TYPES[save.servant?.lastTask?.kind] ?? 0);
+  sender.sendVarbit(BUTLER_UNLOCKED_VARBIT, outfitsUnlocked(player) ? 1 : 0);
+  sender.sendVarbit(BUTLER_OUTFIT_VARBIT, butlerOutfit(player, save));
 }
 
 // Every chathead the lines use, checked against the cache when the plugin loads.
@@ -154,16 +172,116 @@ function removeNpc(runtime) {
   const npc = runtime.npc;
   runtime.npc = undefined;
   if (runtime.guide?.guest.getFollowing() === npc) runtime.guide.guest.setFollowing(null);
-  runtime.guide = undefined;
+  endGuide(runtime);
   runtime.house.leave(npc, false);
   PluginManager.removeNpc(npc);
 }
+/** Built rooms of the house, one entry each. The house has at most 8x8 rooms on three floors. */
+function builtRooms(house) {
+  const found = [];
+  const floors = house?.save?.rooms;
+  if (!Array.isArray(floors)) return found;
+  for (let plane = 0; plane < floors.length; plane++) {
+    const floor = floors[plane];
+    if (!Array.isArray(floor)) continue;
+    for (let x = 0; x < floor.length; x++) {
+      const column = floor[x];
+      if (!Array.isArray(column)) continue;
+      for (let y = 0; y < column.length; y++) if (column[y]) found.push({ x, y, plane });
+    }
+  }
+  return found;
+}
+/**
+ * House entry: a built room, then one tile of that room. A blocked tile, or an open tile with
+ * no step to a neighbour, is retried a fixed number of times. The house tiles are not listed.
+ */
+const LOAD_TILE_TRIES = 24;
+const LOAD_STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+function canStepFrom(tile, house) {
+  if (RegionManager.blocked(tile, house)) return false;
+  for (const [dx, dy] of LOAD_STEPS) {
+    const next = new Location(tile.getX() + dx, tile.getY() + dy, tile.getZ());
+    if (RegionManager.canMovestart(tile, next, 1, 1, house)) return true;
+  }
+  return false;
+}
+function loadTile(player, house) {
+  if (!house?.allocation || typeof house.roomCorner !== "function") return player.getLocation();
+  const rooms = builtRooms(house);
+  if (!rooms.length) return player.getLocation();
+  for (let attempt = 0; attempt < LOAD_TILE_TRIES; attempt++) {
+    const room = rooms[Math.floor(Math.random() * rooms.length)];
+    const corner = house.roomCorner(room);
+    const tile = new Location(corner.getX() + Math.floor(Math.random() * 8), corner.getY() + Math.floor(Math.random() * 8), corner.getZ());
+    if (canStepFrom(tile, house)) return tile;
+  }
+  return player.getLocation();
+}
+/** Whether this tile is on a built room of the house. */
+function inBuiltRoom(house, location) {
+  const position = house?.getRoomPositionAt?.(location);
+  return Boolean(position && house.getRoom(position));
+}
+/**
+ * Wander radius is the house width, so the spawn tile does not cap how far the servant walks.
+ * Destinations and wander steps stay on built rooms of the spawn floor. The house grid alone
+ * would let a garden walk out onto the unbuilt filler.
+ */
+function roamHouse(npc, house, plane) {
+  const coordinator = npc?.getMovementCoordinator?.();
+  if (!coordinator || !house?.allocation || !house.gridSize || typeof house.roomCorner !== "function") return;
+  const span = house.gridSize * 8;
+  const corner = house.roomCorner({ x: 0, y: 0, plane });
+  coordinator.setRadius(span);
+  coordinator.setWanderBounds({
+    minX: corner.getX(), minY: corner.getY(),
+    maxX: corner.getX() + span - 1, maxY: corner.getY() + span - 1,
+  });
+  coordinator.setWanderTile((x, y, z) => z === plane && inBuiltRoom(house, { x, y, z }));
+}
+/**
+ * A room edit can leave the servant on a removed tile: blocked upstairs or in the basement,
+ * open filler on the ground floor. Put them back on a load tile after the house is rebuilt.
+ * Guiding, carrying goods, a call and a seated owner can stand on tiles this check would reject,
+ * so it does not run every tick.
+ */
+function keepServantInHouse(player, runtime) {
+  const npc = runtime.npc;
+  if (!npc || !runtime.house?.allocation || typeof runtime.house.getRoomPositionAt !== "function") return;
+  const at = npc.getLocation();
+  if (inBuiltRoom(runtime.house, at) && !RegionManager.blocked(at, runtime.house)) return;
+  const tile = loadTile(player, runtime.house);
+  npc.getMovementQueue().reset();
+  npc.moveTo(typeof tile.clone === "function" ? tile.clone() : tile);
+  wanderFrom(npc, runtime.house, tile);
+}
+function afterHouseRebuild(house) {
+  // Rooms are edited in building mode. A guest entering also rebuilds the house, and that
+  // rebuild must leave a called servant, or one holding goods, on the seated owner's tile.
+  if (!house?.buildingMode) return;
+  const owner = house.owner;
+  if (!owner) return;
+  const runtime = runtimes.get(owner);
+  if (runtime?.house === house) keepServantInHouse(owner, runtime);
+}
+/** Wander from this tile, including after a call or a move that can change floor. */
+function wanderFrom(npc, house, location) {
+  if (!npc || !location) return;
+  const at = typeof location.clone === "function" ? location.clone() : new Location(location.x, location.y, location.z);
+  npc.setSpawnPosition?.(at);
+  roamHouse(npc, house, at.z);
+}
 function spawn(player, runtime, location = player.getLocation()) {
   if (runtime.npc || runtime.absent || runtime.due !== undefined || !definition(runtime.house.save)) return;
-  const npc = PluginManager.spawnNpc({ id: runtime.house.save.servant.id, x: location.x, y: location.y, z: location.z, wanderRadius: 0 });
+  // Spawn the hired servant's own id. A saved Demon butler outfit is a transformation, so clearing it returns to 229.
+  const span = runtime.house.gridSize ? runtime.house.gridSize * 8 : 0;
+  const npc = PluginManager.spawnNpc({ id: definition(runtime.house.save).id, x: location.x, y: location.y, z: location.z, wanderRadius: span });
   if (!npc) return;
+  if (butlerOutfit(player, runtime.house.save)) npc.setNpcTransformationId(DEMON_BUTLER_OUTFIT);
   runtime.npc = npc;
   runtime.house.enter(npc);
+  wanderFrom(npc, runtime.house, location);
 }
 function cargoBank(player, id, meta) {
   const banks = player.getBanks().slice(0, Bank.BANK_SEARCH_TAB_INDEX).filter(Boolean);
@@ -210,7 +328,7 @@ function enterServantHouse(player, house) {
   if (old?.house === house) return;
   const runtime = { house, absent: !hasServantBeds(house.save) };
   runtimes.set(player, runtime);
-  spawn(player, runtime);
+  spawn(player, runtime, loadTile(player, house));
 }
 function callServant(player) {
   const runtime = ownerContext(player);
@@ -223,6 +341,7 @@ function callServant(player) {
   if (!runtime.npc) return;
   runtime.npc.getMovementQueue().reset();
   runtime.npc.moveTo(player.getLocation().clone());
+  wanderFrom(runtime.npc, runtime.house, player.getLocation());
   ownerTalk(player, runtime, true);
 }
 /**
@@ -312,7 +431,9 @@ function startServantTask(player, task) {
   if (!runtime || !servant || !def || runtime.due !== undefined || runtime.guide || runtime.meal) return false;
   if (!Number.isSafeInteger(task.amount) || task.amount < 1 || !Number.isSafeInteger(task.itemId) || task.itemId < 1) return false;
   if (!payFromMoneyBag(player)) return false;
-  if (servant.cargo) return false;
+  // The goods it still holds come first: the player's, or what the bank had no room for.
+  if (servant.cargo && !servant.cargo.bank) { handOver(player, runtime, true); return false; }
+  if (servant.cargo && !bankCargo(player)) { converse(player, [npcSays(def, "bankFull")]); return false; }
   if (PluginManager.emitCanBank(player) === false) return false;
   const inventory = player.getInventory(), input = ItemDefinition.forId(task.itemId);
   const id = input.unNote(), item = new Item(task.itemId, task.amount, task.meta);
@@ -398,11 +519,14 @@ function hire(event, def) {
     converse(player, [playerSays(has(save, "SERVANTS_MONEYBAG") ? "cannotPayMoneyBag" : "cannotPay"), npcSays(def, "cannotPay", head)]);
     return;
   }
-  converse(player, [playerSays("hired"), npcSays(def, "hired", head)], () => {
-    if (definition(save) || !hasServantBeds(save) || player.getInventory().getAmount(Items.COINS) < def.wage) return;
+  // Live pays on the continue of "You're hired!" and shows the hired line; one continue of that line closes (rsprox 305 ticks 111-112).
+  converse(player, [playerSays("hired")], () => {
+    if (!atNpc(event) || player.getPrivateArea() || definition(save) || !hasServantBeds(save)
+      || player.getInventory().getAmount(Items.COINS) < def.wage) return;
     player.getInventory().delete(Items.COINS, def.wage);
     save.servant = { id: def.id, pay: FULL_PAY };
     persist(player);
+    converse(player, [npcSays(def, "hired", head)]);
   });
 }
 function chiefTalk(event) {
@@ -478,21 +602,108 @@ function confirmFire(player, runtime) {
     "Yes", () => converse(player, [playerSays("fired"), npcSays(def, "fired")], () => { if (ownerContext(player) === runtime) fireServant(player); }),
     "No", () => {});
 }
-function mainMenu(player, runtime) {
+/** sir / madam / nothing, from the player's pronouns (0, 1, 2). */
+function address(player) {
+  const pronouns = player.getAppearance().getPronouns();
+  if (pronouns === 2) return "";
+  return pronouns === 1 ? "madam" : "sir";
+}
+function demonLine(text) { return `<col=000080>${text}`; }
+function outfitSays(runtime, text) {
+  return { npc: runtime.npc?.getId?.() ?? shownServantId(runtime.house.owner, runtime.house.save), lines: [[demonLine(text), "chatneu1"]] };
+}
+function outfitReply(player, withTitle, withoutTitle) {
+  const who = address(player);
+  return who ? withTitle(who) : withoutTitle;
+}
+/**
+ * Wiki Transcript:Demon butler, Outfits. Chatheads are ours. The blue tag is the Demon butler's
+ * recorded chat colour; the Wiki transcript has no colour. The menu past five options is paged
+ * as three and "More options...", the usual chatbox rule; no butler capture shows that page.
+ */
+function outfitTalk(player, runtime) {
+  if (!present(player, runtime) || definition(runtime.house.save)?.id !== Npcs.DEMON_BUTLER || !outfitsUnlocked(player)) return;
+  const head = runtime.npc.getId();
+  converse(player, [
+    { player: ["So, Alathazdrar, I've been thinking about your wardrobe.", "chatneu1"] },
+    { npc: head, lines: [[demonLine(outfitReply(player, (who) => `My... wardrobe, ${who}?`, "My... wardrobe,?")), "chatquiz1"]] },
+  ], () => { if (present(player, runtime)) outfitMenu(player, runtime); });
+}
+function outfitMenu(player, runtime) {
+  menu(player, "Select an option",
+    "Default appearance", () => chooseOutfit(player, runtime, 0),
+    "Leagues VI - Demonic Pacts", () => chooseOutfit(player, runtime, 1),
+    "Nevermind", () => declineOutfit(player, runtime));
+}
+function declineOutfit(player, runtime) {
+  if (!present(player, runtime)) return;
+  converse(player, [
+    { player: ["Actually, nevermind. You look fine as you are.", "chatneu1"] },
+    outfitSays(runtime, outfitReply(player, (who) => `Very good ${who}.`, "Very good.")),
+  ]);
+}
+function chooseOutfit(player, runtime, outfit) {
+  if (!present(player, runtime)) return;
+  if (butlerOutfit(player, runtime.house.save) === outfit) { declineOutfit(player, runtime); return; }
+  const wear = () => {
+    if (present(player, runtime)) {
+      runtime.house.save.servant.outfit = outfit;
+      persist(player);
+      runtime.npc.setNpcTransformationId?.(outfit === 1 ? DEMON_BUTLER_OUTFIT : -1);
+    }
+    // Wiki Transcript:Demon butler marks these last lines as the end of the dialogue.
+    // converse's onEnd is an ActionDialogue, which runs this and leaves the chatbox up.
+    player.getPacketSender().sendInterfaceRemoval();
+    player.getDialogueManager().reset();
+  };
+  if (outfit === 0) {
+    converse(player, [
+      { player: ["Would you mind chaning into a more classic look for me?", "chatquiz1"] },
+      outfitSays(runtime, outfitReply(player, (who) => `You wish is my command ${who}.`, "You wish is my command.")),
+    ], wear);
+    return;
+  }
+  const head = runtime.npc.getId();
+  converse(player, [
+    { player: ["Would you mind dressing up for me?", "chatquiz1"] },
+    { npc: head, lines: [[demonLine("Excuse me?"), "chatquiz1"]] },
+    { player: ["I was thinking maybe a suit jacket?", "chatneu1"] },
+    { npc: head, lines: [[demonLine("A suit jacket?"), "chatquiz1"]] },
+    { player: ["Yeah, and maybe do something with your horns?", "chatneu1"] },
+    { npc: head, lines: [[demonLine("My horns?!"), "chatshock1"]] },
+    { player: ["Is that a problem?", "chatquiz1"] },
+    { npc: head, lines: [[demonLine(`${outfitReply(player, (who) => `Of course not ${who}.`, "Of course not.")} Whatever you require.`), "chatneu1"]] },
+  ], wear);
+}
+function mainMenu(player, runtime, page = 0) {
   const def = definition(runtime.house.save);
   const act = (action) => () => { if (present(player, runtime)) action(); };
-  menu(player, "Select an option",
-    "Serve...", act(() => serveMenu(player, runtime)),
-    "Go to the bank...", act(() => bankMenu(player, runtime)),
-    "Go to the sawmill...", act(() => converse(player, [npcSays(def, "sawmill")])),
-    "Greet guests", act(() => converse(player, [playerSays("greet"), npcSays(def, "greet")], () => greetGuests(player, runtime))),
-    "You're fired", act(() => confirmFire(player, runtime)));
+  const options = [
+    ["Serve...", act(() => serveMenu(player, runtime))],
+    ["Go to the bank...", act(() => bankMenu(player, runtime))],
+    ["Go to the sawmill...", act(() => converse(player, [npcSays(def, "sawmill")]))],
+    ["Greet guests", act(() => converse(player, [playerSays("greet"), npcSays(def, "greet")], () => greetGuests(player, runtime)))],
+    ["You're fired", act(() => confirmFire(player, runtime))],
+  ];
+  if (def.id === Npcs.DEMON_BUTLER && outfitsUnlocked(player)) options.push(["Outfits", act(() => outfitTalk(player, runtime))]);
+  if (options.length <= 5) {
+    menu(player, "Select an option", ...options.flat());
+    return;
+  }
+  // Six options do not fit the chatbox prompt. Page them as other menus do.
+  if (page === 0) {
+    menu(player, "Select an option", ...options.slice(0, 3).flat(), "More options...", act(() => mainMenu(player, runtime, 1)));
+    return;
+  }
+  menu(player, "Select an option", ...options.slice(3).flat(), "Previous options...", act(() => mainMenu(player, runtime, 0)));
 }
 function greetGuests(player, runtime) {
   if (!present(player, runtime)) return;
   runtime.house.save.servant.greet = true;
   runtime.npc.setFollowing(null);
-  runtime.npc.moveTo(runtime.house.getEntryLocation());
+  const entry = runtime.house.getEntryLocation();
+  runtime.npc.moveTo(entry);
+  wanderFrom(runtime.npc, runtime.house, entry);
   persist(player);
 }
 function bankMenu(player, runtime) {
@@ -615,7 +826,10 @@ function offerMeal(player, runtime, meal) {
     "Something else", () => { if (still()) mainMenu(player, runtime); }));
 }
 
-/** Using an item on the servant: its question for that item, then the amount. */
+/**
+ * Using an item on the servant: its question for that item, then the amount. Ours: one who still holds the player's
+ * goods hands them over first, as on Talk-to (rsprox recording 309 tick 3558); no recording uses an item on it then.
+ */
 function itemOnServant(event) {
   const player = event.player, runtime = ownerContext(player);
   if (!runtime || event.target !== runtime.npc) return;
@@ -624,6 +838,7 @@ function itemOnServant(event) {
   if (!item || item.getId() !== event.itemId || runtime.due !== undefined || runtime.meal) return;
   const save = runtime.house.save, def = definition(save), input = item.getDefinition();
   if (payLeft(save.servant) === 0 && !payFromMoneyBag(player)) { demandWage(player, runtime); return; }
+  if (save.servant.cargo && !save.servant.cargo.bank) { handOver(player, runtime, true); return; }
   if (isBones(input.unNote())) { converse(player, [npcSays(def, "bones")]); return; }
   if (!carriable(player, item)) { player.sendMessage("Your servant cannot carry that item."); return; }
   const meta = Item.cloneMeta(item.getMeta()), itemId = event.itemId;
@@ -738,8 +953,17 @@ function guide(guest, runtime, outside) {
   if (guest.getPrivateArea() !== runtime.house || runtime.due !== undefined || runtime.guide || !runtime.npc || !runtime.house.owner
     || (payLeft(runtime.house.save.servant) === 0 && !payFromMoneyBag(runtime.house.owner)) || runtime.house.save.servant?.cargo) return;
   runtime.guide = { guest, outside };
+  // A wander step resets the route, so the existing walk would not reach the owner.
+  runtime.npc.setScriptedMovement(true);
   guest.setFollowing(runtime.npc);
   guest.sendMessage("Follow me, please.");
+}
+function endGuide(runtime) {
+  const npc = runtime.npc;
+  runtime.guide = undefined;
+  if (!npc) return;
+  npc.setScriptedMovement(false);
+  wanderFrom(npc, runtime.house, npc.getLocation());
 }
 /** Back from an errand: the money bag pays a wage that is due, then the servant hands over what it brought. */
 function returnFromErrand(player, runtime) {
@@ -775,6 +999,7 @@ function processServant(player) {
     else {
       runtime.npc.getMovementQueue().reset();
       runtime.npc.moveTo(player.getLocation().clone());
+      wanderFrom(runtime.npc, runtime.house, player.getLocation());
       offerMeal(player, runtime, meal);
     }
   }
@@ -792,18 +1017,39 @@ function processServant(player) {
   if (servant?.cargo && !servant.cargo.bank) runtime.npc?.setFollowing(player);
   if (runtime.guide && runtime.npc) {
     const { guest, outside } = runtime.guide;
-    if (guest.getPrivateArea() !== runtime.house || guest.getFollowing() !== runtime.npc) { runtime.guide = undefined; return; }
+    if (guest.getPrivateArea() !== runtime.house || guest.getFollowing() !== runtime.npc) { endGuide(runtime); return; }
     const target = outside ? runtime.house.getEntryLocation() : player.getLocation();
-    if (runtime.npc.getLocation().getZ() !== target.getZ()) { guest.sendMessage("The owner is on another floor."); guest.setFollowing(null); runtime.guide = undefined; return; }
+    if (runtime.npc.getLocation().getZ() !== target.getZ()) { guest.sendMessage("The owner is on another floor."); guest.setFollowing(null); endGuide(runtime); return; }
     if (runtime.npc.getLocation().getDistance(target) <= 1 && guest.getLocation().getDistance(runtime.npc.getLocation()) <= 2) {
       guest.setFollowing(null);
-      runtime.guide = undefined;
+      endGuide(runtime);
       if (outside) runtime.house.exitHouse(guest, Estate.houseExit(runtime.house.save));
     } else if (cycle % 2 === 0 && runtime.npc.getLocation().getDistance(guest.getLocation()) < 6) PathFinder.calculateWalkRoute(runtime.npc, target.x, target.y);
   }
 }
+function readScroll(event) {
+  const player = event.player;
+  if (event.itemId !== SCROLL) return false;
+  const slot = player.getInventory().getItems()[event.slot];
+  if (!slot || slot.getId() !== SCROLL) return true;
+  converse(player, [
+    { mesbox: "Reading this scroll will allow you to change the appearance of your Demon Butler inside your Player Owned House to that of the Butler's Bell Demonic Servant from Leagues VI - Demonic Pacts." },
+    { mesbox: "Once read, the scroll will be consumed." },
+  ], () => menu(player, "Select an option",
+    "Read and consume the scroll.", () => {
+      const held = player.getInventory().getItems()[event.slot];
+      if (!held || held.getId() !== SCROLL) return;
+      player.getInventory().delete(SCROLL, 1);
+      player.setAttribute(BUTLER_OUTFIT_ATTRIBUTE, true);
+      persist(player);
+      converse(player, [{ mesbox: "You may change the Demon Butlers appearance by talking to them inside your Player Owned House." }]);
+    },
+    "Close the scroll.", () => {}));
+  return true;
+}
 function talk(event) {
-  const def = SERVANTS.find(s => s.id === event.npcId || s.id + 1 === event.npcId);
+  const outfit = event.npcId === DEMON_BUTLER_OUTFIT;
+  const def = outfit ? SERVANTS.find(s => s.id === Npcs.DEMON_BUTLER) : SERVANTS.find(s => s.id === event.npcId || s.id + 1 === event.npcId);
   if (!def && event.npcId !== Npcs.CHIEF_SERVANT) return false;
   if (!atNpc(event)) return true;
   const player = event.player, house = player.getPrivateArea();
@@ -816,16 +1062,24 @@ function talk(event) {
   return true;
 }
 function login({ player }) {
+  // Do not call persist here: houseStateFor would create a house save for a player who has none.
+  const sender = player.getPacketSender();
   const saved = player.getAttribute(Data.HOUSE_ATTRIBUTE);
+  sender.sendVarbit(BUTLER_UNLOCKED_VARBIT, outfitsUnlocked(player) ? 1 : 0);
+  sender.sendVarbit(BUTLER_OUTFIT_VARBIT, saved?.servant ? butlerOutfit(player, saved) : 0);
   if (!saved?.servant) return;
   bankCargo(player);
   persist(player);
 }
 
 function attachServants(api) {
-  api.onNpcFirstClick([...SERVANTS.flatMap(s => [s.id, s.id + 1]), Npcs.CHIEF_SERVANT], talk);
+  api.persistAttribute(BUTLER_OUTFIT_ATTRIBUTE, false);
+  api.onNpcFirstClick([...SERVANTS.flatMap(s => [s.id, s.id + 1]), Npcs.CHIEF_SERVANT, DEMON_BUTLER_OUTFIT], talk);
   api.onItemOnNpc(itemOnServant);
+  api.onItemAction("Demonic pacts demon butler scroll", { Read: readScroll });
   api.onPlayerLogin(login);
+  // "construction:stays-in-house" { itemId, stays }: cups and drinks that cannot be taken out of the house (Tea answers for the kettles, teapots and leaves).
+  api.onCustomEvent("construction:stays-in-house", (request) => { if (HOUSE_ITEMS.includes(request.itemId)) request.stays = true; });
 }
 
-Object.assign(module.exports, { SERVANTS, hasServantBeds, leaveServantHouse, enterServantHouse, callServant, callServantFromOptions, payServant, startServantTask, fireServant, changeServantMoney, useServantFurniture, processServant, attachServants, talk, itemOnServant });
+Object.assign(module.exports, { SERVANTS, hasServantBeds, leaveServantHouse, enterServantHouse, afterHouseRebuild, callServant, callServantFromOptions, payServant, startServantTask, fireServant, changeServantMoney, useServantFurniture, processServant, attachServants, talk, itemOnServant, readScroll });

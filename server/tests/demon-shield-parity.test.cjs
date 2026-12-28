@@ -70,6 +70,8 @@ function player() {
   let location = new core.Location(3228, 3369, 0), area = null, transform = -1, running = false, forceMovement = null;
   const index = actorIndex++;
   const inventory = {
+    get(slot) { return { getId: () => [...items.keys()][slot] }; },
+    deleteAtSlot(slot, amount) { this.deleteNumber(this.get(slot).getId(), amount); },
     getAmount: (id) => items.get(id) || 0,
     contains: (id) => (items.get(id) || 0) > 0,
     adds: (id, amount) => items.set(id, (items.get(id) || 0) + amount),
@@ -483,7 +485,7 @@ test('Demon Slayer drain wire state stays 0 through Prysin, becomes 1 on pouring
   assert.equal(p.attributes.get('demon_slayer.drain'), undefined);
   q.call('onPlayerLogin', { player: p }); assert.equal(wireDrain(), 0);
   p.items.set(core.ItemIdentifiers.BUCKET_OF_WATER, 1);
-  q.call('onItemOnObject', { player: p, itemId: core.ItemIdentifiers.BUCKET_OF_WATER, objectId: 2843 });
+  q.call('onItemOnObject', { player: p, itemId: core.ItemIdentifiers.BUCKET_OF_WATER, itemSlot: 0, objectId: 2843 });
   assert.equal(p.attributes.get('demon_slayer.drain'), 2); assert.equal(wireDrain(), 1);
   q.call('onPlayerLogin', { player: p }); assert.equal(wireDrain(), 1, 'saved legacy flushed state remains compatible');
   // Captures 1704, 105628 and 105929: the key is taken from the mud, loc 17431 at (3225,9897), with sound 2582.

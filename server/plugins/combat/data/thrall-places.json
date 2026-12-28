@@ -1,0 +1,27 @@
+{
+  "_description": "Where thralls can't be resurrected: the OSRS Wiki's list (Thrall, Restrictions). A place is any of: boxes ([minX, minY, maxX, maxY], both ends inside, every plane unless 'plane' is given), outline (a polygon of [x, y] tile corners), areas (the getName() of the player's area), areaPlugins (the plugin a private area belongs to), npcs (a fight: one of these ids within fightRadius tiles of the player, in the same instance and not another player's own; those conditions are ours), boat (standing on a sailing boat). 'source' says where an outline comes from.",
+  "refusal": "You can't resurrect a thrall here.",
+  "_refusal": "Recorded in Ungael's crater (rsprox 227/910530 t16994) and the Prifddinas rabbit's cave (232/3153 t3846). The Wiki quotes it for the Chasm of Fire and the Fragment of Seren.",
+  "fightRadius": 40,
+  "places": [
+    { "name": "Castle Wars", "areas": ["Castle Wars", "Saradomin waiting room", "Zamorak waiting room"], "source": "plugins/minigames/castlewars/Areas.CastleWars.js; the open lobby is left out (ours)" },
+    { "name": "Chasm of Fire", "boxes": [[1400, 10040, 1470, 10110]], "source": "plugins/skills/data/slayer-areas.json; Yama's Domain is its own instance and stays open (Wiki)" },
+    { "name": "Clan Wars", "areas": ["Clan Wars"], "source": "plugins/minigames/clanwars/Match.ClanWars.js" },
+    { "name": "Galvek", "npcs": [8095, 8096, 8097, 8098], "source": "Dragon Slayer II's fight and its rematch" },
+    { "name": "Robert the Strong", "npcs": [8057], "source": "Dragon Slayer II's dream" },
+    { "name": "Vanstrom Klause", "npcs": [9569, 9570, 9571], "source": "Sins of the Father's fight" },
+    { "name": "Fragment of Seren", "npcs": [8917], "source": "Song of the Elves' fight and its rematch" },
+    { "name": "Lowerniel Drakan", "npcs": [16204, 16209, 16210, 16211], "source": "The Blood Moon Rises' fights" },
+    { "name": "Farming Guild", "boxes": [[1221, 3747, 1237, 3762], [1240, 3747, 1257, 3760], [1238, 3754, 1239, 3755], [1224, 3721, 1241, 3738], [1245, 3723, 1254, 3746], [1242, 3729, 1245, 3730], [1255, 3729, 1255, 3730], [1256, 3721, 1273, 3739], [1262, 3740, 1267, 3751]], "source": "the cache's walls (modes/data/league-tasks.json, farming-guild); Hespori's cave is elsewhere and stays open (Wiki)" },
+    { "name": "Grand Exchange", "outline": [[3139, 3473], [3144, 3468], [3163, 3468], [3163, 3467], [3167, 3467], [3167, 3468], [3187, 3468], [3187, 3476], [3190, 3479], [3190, 3497], [3196, 3503], [3196, 3504], [3198, 3506], [3198, 3508], [3189, 3517], [3171, 3517], [3168, 3514], [3161, 3514], [3158, 3517], [3143, 3517], [3139, 3513], [3139, 3495], [3142, 3492], [3142, 3485], [3139, 3482]], "source": "plugins/items/data/cannon-restrictions.json" },
+    { "name": "Jormungand's Prison", "boxes": [[2396, 10368, 2455, 10403], [2456, 10368, 2495, 10414]], "source": "ours: the single-way part, around the basilisks' and basilisk knights' spawns; the dagannoths' caves stay open (Wiki, Jormungand's Prison)" },
+    { "name": "Nightmare Zone", "areas": ["Nightmare Zone"], "source": "plugins/minigames/nightmarezone/Dream.NightmareZone.js" },
+    { "name": "Player-owned house", "areaPlugins": ["Construction"], "source": "plugins/skills/construction/Instance.Construction.js" },
+    { "name": "Soul Wars", "areas": ["Soul Wars"], "source": "plugins/minigames/soulwars/Match.SoulWars.js; the open lobby is left out (ours)" },
+    { "name": "Ungael crater", "boxes": [[2258, 4054, 2286, 4078]], "plane": 0, "source": "plugins/bosses/vorkath/Area.Vorkath.js" },
+    { "name": "Tombs of Amascut lobby", "boxes": [[3340, 9100, 3377, 9132]], "plane": 0, "source": "plugins/minigames/toa/Shared.TombsOfAmascut.js" },
+    { "name": "Theatre of Blood bank area", "boxes": [[3641, 3203, 3658, 3212]], "plane": 0, "source": "ours: the room of Ver Sinhaza's bankers, by the cache's walls" },
+    { "name": "Sailing boats", "boat": true },
+    { "name": "Guardians of the Rift", "boxes": [[3584, 9472, 3647, 9535]], "plane": 0, "source": "plugins/minigames/guardiansoftherift/Shared.GuardiansOfTheRift.js" }
+  ]
+}

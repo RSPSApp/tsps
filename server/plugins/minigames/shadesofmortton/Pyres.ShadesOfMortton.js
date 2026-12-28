@@ -1,18 +1,23 @@
 /**
- * The funeral pyres, as recorded (rsprox 227/01846 [10247]-[10272], 232/03118; shades-of-mortton.json
- * `pyres`):
+ * The funeral pyres, as recorded (rsprox.com ea2716803db74e4eaff10031ee015b01 t263-t284,
+ * 9e40ac5d69c94d94b0438fc9987bea4f t38-t62; shades-of-mortton.json `pyres`):
  * - pyre logs on an empty pyre (or its Build): "You put some logs on the pyre.", and it shows the
  *   wood; remains on the logs (or the pyre's Use): "You place the shade's remains on the logs.";
- * - Light: "You attempt to light the funeral pyre."; 3 ticks on the fire, the Prayer and
- *   Firemaking experience; 2 ticks later the Shade Spirit rises; 4 ticks after that the reward on
- *   the stone stand (private, gone after 500 ticks) with a puff of smoke, and the pyre is empty;
+ * - Light: "You attempt to light the funeral pyre."; 3 ticks on the fire over the pyre's middle tile, the Prayer
+ *   and Firemaking experience; 2 ticks later the Shade Spirit rises there with a sigh, facing the stand; 2 ticks
+ *   after that the reward on the stone stand (private, gone after 500 ticks) with a puff of smoke, and the pyre is
+ *   empty; the spirit goes 7 ticks later;
  * - Wiki: the Prayer experience by remains and wood, +50% Prayer (Morytania Hard) and +50% Firemaking
  *   (Morytania Elite), the Firemaking level each wood needs and gives, the wood each remains needs, 21% coins or
  *   else a key (the remains decide which).
- * The quest (quests/quests/ShadesOfMortton.Quest.js) hears "shades-of-mortton:pyre-logs" and
- * "shades-of-mortton:cremated" for its stages.
+ * - the client's loot tracker is told of the remains at the fire and of the reward under the same key as it comes;
+ * - varbit pyre_loc holds the number of the player's pyre from the logs to the fire.
+ * The quest (quests/quests/ShadesOfMortton.Quest.js) hears "shades-of-mortton:pyre-logs" and, at the fire,
+ * "shades-of-mortton:burning" for its stages.
  */
 const Common = require("./Common.ShadesOfMortton");
+const { hold } = require("../../interface/WindowItems");
+const { settleAtShutdown } = require("../../quests/QuestShutdown");
 
 const COINS = 995;
 const TINDERBOX = "tinderbox";
@@ -24,9 +29,19 @@ const pyres = new Map();
  * respawn point or a teleport's end) before it is given up.
  */
 const LEFT_DISTANCE = 64;
+/** The cache's pyre_loc, part of varp 340. */
+const VARBIT_PYRE_LOC = 10;
+/** The category live gives the loot tracker for burnt remains. */
+const LOOT_CATEGORY_CREMATION = 3;
 
 const p = () => Common.data.pyres;
 const tileKey = (object) => `${object.getLocation().getX()},${object.getLocation().getY()},${object.getLocation().getZ()}`;
+
+/** Tells the client which pyre is the player's (0: none). Only the recorded pyres' numbers are known. */
+function sendPyreNumber(player, key, held) {
+  const number = p().numbers[key];
+  if (number) player.getPacketSender().sendVarbit(VARBIT_PYRE_LOC, held ? number : 0);
+}
 
 /** wood -> { level, xp, logs, pyre, ready } from the cache's names. */
 let woodTable = null;
@@ -79,6 +94,13 @@ function swap(object, locId) {
   return next;
 }
 
+/** A recorded line of the pyres: a spam message. */
+function tell(player, name) {
+  player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, Common.message(name));
+}
+
+const play = (player, sound) => player.getPacketSender().sendSound(p().sounds[sound], 1, 0);
+
 function busy(player, object) {
   const use = pyres.get(tileKey(object));
   if (use && use.player !== player) {
@@ -95,9 +117,11 @@ function putLogs(player, object, wood) {
   player.getInventory().delete(wood.logs, 1);
   player.getInventory().refreshItems?.();
   player.performAnimation?.(new Common.core.Animation(p().anims.place));
-  player.sendMessage(Common.message("logsOn"));
+  tell(player, "logsOn");
+  play(player, "logs");
   const use = { player, wood, remains: null, burning: false, object: swap(object, wood.pyre) };
   pyres.set(tileKey(object), use);
+  sendPyreNumber(player, tileKey(object), true);
   watchUnlit(tileKey(object), use);
   Common.api.emitCustomEvent("shades-of-mortton:pyre-logs", { player });
 }
@@ -118,6 +142,7 @@ function watchUnlit(key, use) {
     if (pyres.get(key) !== use || use.burning) return false;
     if (!awayFrom(use.player, use.object.getLocation())) return true;
     pyres.delete(key);
+    sendPyreNumber(use.player, key, false);
     swap(use.object, Common.locId(EMPTY_PYRE));
     return false;
   });
@@ -130,7 +155,8 @@ function putRemains(player, object, remains) {
   player.getInventory().delete(remains.itemId, 1);
   player.getInventory().refreshItems?.();
   player.performAnimation?.(new Common.core.Animation(p().anims.place));
-  player.sendMessage(Common.message("remainsOn"));
+  tell(player, "remainsOn");
+  play(player, "remains");
   use.remains = remains;
   use.object = swap(object, use.wood.ready);
 }
@@ -158,7 +184,10 @@ function itemOnPyre(event) {
 /** Build (2024): the best pyre logs the player carries. */
 function build({ player, object }) {
   const carried = woods().filter((w) => player.getInventory().getAmount(w.logs) > 0);
-  if (!carried.length) return true;
+  if (!carried.length) {
+    player.sendMessage(Common.message("noPyreLogs"));
+    return true;
+  }
   putLogs(player, object, carried[carried.length - 1]);
   return true;
 }
@@ -180,9 +209,28 @@ function nearbyPlayers(location) {
   return [...(Common.core.World.getPlayers?.() ?? [])].filter((other) => other?.getLocation?.()?.getDistance?.(location) <= 15);
 }
 
-function graphicAt(id, location, viewers) {
-  const graphic = new Common.core.Graphic(id, 0, 0);
+function graphicAt(graphic, location, viewers) {
   for (const viewer of viewers) viewer.getPacketSender().sendGraphic?.(graphic, location);
+}
+
+/**
+ * Which way the stand lies from a pyre of each rotation (recorded for all four: 2 is rsprox.com
+ * ed8f50f43012463eaa6831e80b7f2fee t6599).
+ */
+const stands = ["NORTH", "EAST", "SOUTH", "WEST"];
+
+/** The pyre is 1 by 3 tiles: the fire and the spirit are on the middle one. */
+function middleOf(object) {
+  const at = object.getLocation();
+  const alongX = (object.getFace() & 1) === 1;
+  return new Common.core.Location(at.getX() + (alongX ? 1 : 0), at.getY() + (alongX ? 0 : 1), at.getZ());
+}
+
+function sigh(at) {
+  const { spirit, spiritRadius } = p().sounds;
+  for (const viewer of nearbyPlayers(at)) {
+    viewer.getPacketSender().sendAreaSound?.(spirit, at.getX(), at.getY(), at.getZ(), 1, 0, spiritRadius);
+  }
 }
 
 /** The stone stand nearest the pyre (the reward's place). */
@@ -239,14 +287,16 @@ function light({ player, object }) {
     return true;
   }
   use.burning = true;
-  player.sendMessage(Common.message("lighting"));
+  tell(player, "lighting");
   player.performAnimation?.(new Common.core.Animation(p().anims.light));
-  const at = object.getLocation();
+  const at = middleOf(object);
+  const litFrom = player.getLocation().clone();
   const { remains } = use;
   // Each step is this burn's own: a pyre given up on logout is no longer it.
   const key = tileKey(object);
   const current = () => pyres.get(key) === use;
-  // Paid once: at the fire, or when the burner leaves before it (forget).
+  // Once, with the remains in the loot tracker: at the fire, or when the burner leaves (forget) or the server stops
+  // (finishLit) before it.
   use.payExperience = () => {
     if (use.experienced) return;
     use.experienced = true;
@@ -255,19 +305,34 @@ function light({ player, object }) {
     const firemaking = wood.xp * (diaryDone(player, "elite") ? p().diaryBonus : 1);
     skills.addExperience(Common.core.Skill.PRAYER, prayer);
     skills.addExperience(Common.core.Skill.FIREMAKING, firemaking);
-    // "shades-of-mortton:burning" { player, remains, wood }: the fire has taken, the reward 6 ticks off ("...:cremated").
+    // "shades-of-mortton:burning" { player, remains, wood }: the fire has taken, the reward 4 ticks off ("...:cremated").
     Common.api.emitCustomEvent("shades-of-mortton:burning", { player, remains: remains.itemId, wood: wood.wood });
+    const source = { player, objId: remains.itemId, category: LOOT_CATEGORY_CREMATION };
+    Common.api.emitCustomEvent("loot-tracker:add-obj-source", source);
+    use.lootKey = source.key;
+  };
+  // The burner stands up, at the fire or as a server stop finishes the burn before it (finishLit). One who has left or
+  // is dying keeps the animation they are in.
+  use.standUp = () => {
+    if (player.getLocation().equals(litFrom) && !(player.getHitpoints?.() <= 0)) {
+      player.performAnimation?.(Common.core.Animation.DEFAULT_RESET_ANIMATION);
+    }
+    sendPyreNumber(player, key, false);
   };
   Common.later(p().fireTicks, () => {
     if (!current()) return;
-    graphicAt(p().graphics.fire, at, nearbyPlayers(at));
+    graphicAt(Common.core.Graphic.delayed(p().graphics.fire, p().graphics.fireDelay), at, nearbyPlayers(at));
+    use.standUp();
+    play(player, "fire");
     use.payExperience();
   });
   Common.later(p().fireTicks + p().spiritTicks, () => {
     if (!current()) return;
     const spirit = Common.core.NPC.create(Common.npcId(p().spirit), at.clone());
     spirit.__skipDefaultRespawn = true;
+    spirit.setFace(Common.core.Direction[stands[object.getFace() & 3]]);
     Common.core.World.getAddNPCQueue().push(spirit);
+    sigh(at);
     Common.later(p().spiritLeavesTicks, () => Common.core.World.getRemoveNPCQueue().push(spirit));
   });
   Common.later(p().fireTicks + p().spiritTicks + p().rewardTicks, () => {
@@ -277,7 +342,9 @@ function light({ player, object }) {
     // Cremation rewards remain private to the burner for five minutes (500 game cycles).
     Common.core.ItemOnGroundManager.registerLocation(player, new Common.core.Item(reward.id, reward.amount),
       stand, player.getPrivateArea(), { goesGlobal: false, despawnDelay: p().rewardDespawnTicks });
-    graphicAt(p().graphics.smoke, stand, nearbyPlayers(stand));
+    graphicAt(Common.core.Graphic.atHeight(p().graphics.smoke, p().graphics.smokeHeight), stand, nearbyPlayers(stand));
+    play(player, "smoke");
+    trackReward(use, reward);
     pyres.delete(key);
     swap(object, Common.locId(EMPTY_PYRE));
     Common.api.emitCustomEvent("shades-of-mortton:cremated", { player, remains: remains.itemId, wood: use.wood.wood, reward });
@@ -285,22 +352,53 @@ function light({ player, object }) {
   return true;
 }
 
+/** The reward in the loot tracker, under the remains it came from (payExperience has listed them). */
+function trackReward({ player, remains, lootKey }, reward) {
+  Common.api.emitCustomEvent("loot-tracker:add-obj", { player, objId: remains.itemId, key: lootKey, items: [[reward.id, reward.amount]] });
+}
+
+/**
+ * Finishes a burn at once, as its remains and logs are already used: the experience if not yet paid, the reward by
+ * `give(item)`, and the cremation for the quest and diary.
+ */
+function finishBurn(key, use, give) {
+  const { player } = use;
+  pyres.delete(key);
+  swap(use.object, Common.locId(EMPTY_PYRE));
+  use.payExperience?.();
+  const reward = raised(player, rewardFor(use.remains));
+  give(new Common.core.Item(reward.id, reward.amount));
+  trackReward(use, reward);
+  Common.api.emitCustomEvent("shades-of-mortton:cremated", { player, remains: use.remains.itemId, wood: use.wood.wood, reward });
+}
+
 /**
  * A pyre its burner leaves is emptied for the next player. An unlit one's logs and remains are lost, as unlit
- * remains despawn (Wiki: Funeral Pyre). A lit one has already used them, so its burn is finished at once: the
- * experience if not yet paid, the reward into the pack, and the cremation for the quest and diary (logout saves
- * after this hook).
+ * remains despawn (Wiki: Funeral Pyre). A lit one is finished, its reward into the pack (logout saves after this hook).
  */
 function forget({ player }) {
   for (const [key, use] of pyres) {
     if (use.player !== player) continue;
+    if (use.burning && use.remains) {
+      finishBurn(key, use, (item) => player.getInventory().forceAdd(player, item));
+      continue;
+    }
     pyres.delete(key);
     swap(use.object, Common.locId(EMPTY_PYRE));
-    if (!use.burning || !use.remains) continue;
-    use.payExperience?.();
-    const reward = raised(player, rewardFor(use.remains));
-    player.getInventory().forceAdd(player, new Common.core.Item(reward.id, reward.amount));
-    Common.api.emitCustomEvent("shades-of-mortton:cremated", { player, remains: use.remains.itemId, wood: use.wood.wood, reward });
+  }
+}
+
+/**
+ * A server stop runs no logout, so a lit pyre is finished before its save. The floor goes with the server: what the pack
+ * has no room for waits for the next login, or comes a tick later if the stop is called off. An unlit pyre stays as it is:
+ * its logs and remains are lost with the server, as at a logout.
+ */
+function finishLit(player) {
+  for (const [key, use] of pyres) {
+    if (use.player !== player || !use.burning) continue;
+    if (!use.experienced) use.standUp();
+    finishBurn(key, use, (item) => hold(player, [item]));
+    Common.later(1, () => Common.api.emitCustomEvent("window-items:return", { player }));
   }
 }
 
@@ -312,6 +410,7 @@ function attachPyres(api) {
     if (name) api.onObjectInteraction(name, { Use: use, Light: light });
   }
   api.onPlayerLogout(forget);
+  settleAtShutdown(api, finishLit);
 }
 
 module.exports = { attachPyres, itemOnPyre, build, use, light, rewardFor, woods, pyres };

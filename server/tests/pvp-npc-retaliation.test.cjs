@@ -157,11 +157,10 @@ for (const scenario of ["spare bolts", "no bolts", "frozen without food", "block
   });
 }
 
-test("a PKer re-engages a skeleton after losing its target with Auto Retaliate off", () => {
+test("a PKer has Auto Retaliate on (its script switches it on), and re-engages a skeleton after losing its target", () => {
   const bot = deployBot("max_range_tank", "elite");
   const npc = spawnNpc(core.NpcIdentifiers.SKELETON, bot);
   try {
-    assert.equal(bot.autoRetaliateReturn(), false);
     bot.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(-1, 0));
     bot.getEquipment().refreshItems();
     npc.setHitpoints(500); // one bolt can deal a skeleton's 29, and a dead one is nobody's target
@@ -172,7 +171,7 @@ test("a PKer re-engages a skeleton after losing its target with Auto Retaliate o
     assert.equal(bot.getCombat().getTarget() == null, true);
     for (let i = 0; i < 8 && bot.getCombat().getTarget() !== npc; i++) step();
     assert.equal(bot.getCombat().getTarget() === npc, true);
-    assert.equal(bot.autoRetaliateReturn(), false);
+    assert.equal(bot.autoRetaliateReturn(), true);
   } finally {
     stopBot(bot, npc);
   }

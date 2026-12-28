@@ -267,6 +267,7 @@ test("targeting: singles only what fights you; never through walls or at cannon-
   assert.notEqual(Firing.targetFor(cannon, p), behindWall, "the wall row blocks the shot");
   const kurask = core.NpcDefinition.forId(core.NpcIdentifiers.KURASK);
   assert.ok(Data.NO_CANNON_NPCS.includes(kurask.getName()), "Kurask by its cache name");
+  assert.ok(Data.NO_CANNON_NPCS.includes(core.NpcDefinition.forId(9293).getName()), "Basilisk Knight by its cache name");
 });
 
 test("the Mage Arena's battle mages and Kolodion are never targeted (Wiki)", () => {
@@ -979,7 +980,9 @@ test("6782: a cannon miss stays zero and never rolls the owner's worn weapon eff
   const weaponRoll = t.mock.method(core.CombatFactory, 'getHitDamage', () => { throw new Error('cannon rolled worn weapon'); });
   const weaponEffects = t.mock.method(PluginManager, 'emitCombatHitDamage', () => { throw new Error('cannon triggered worn weapon effect'); });
   t.mock.method(core.AccuracyFormulasDpsCalc, 'rollAccuracy', () => false);
+  p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.RUNE_SCIMITAR));
   Firing.shoot(cannon, p, npc);
+  assert.equal(npc.getCombat().getHitQueue().getPendingHitsFrom(p)[0].getAttackWeapon(), null, 'a cannonball names no weapon');
   runTicks(p, 2);
   assert.equal(weaponRoll.mock.calls.length, 0);
   assert.equal(weaponEffects.mock.calls.length, 0);

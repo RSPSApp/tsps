@@ -10,9 +10,11 @@
  *
  * Ancient fountainheads are water sources in their Regular (Neypotzli's entrance, Fortis temple
  * crypt) and Blue Moon (the Blue Moon's chamber, Kualti headquarters) versions
- * (https://oldschool.runescape.wiki/w/Ancient_fountainhead); the Blood Moon, Eclipse Moon and
- * Ruins of Mokhaiotl versions share the name and fill nothing. Ours: the fill line is the bare
- * "You fill the jug.", as at a pump.
+ * (https://oldschool.runescape.wiki/w/Ancient_fountainhead). Ours: the fill line is the bare
+ * "You fill the jug.", as at a pump. The Blood Moon's red and the Eclipse Moon's yellow liquid
+ * fill nothing: the player remarks on it, once per kind of container
+ * (https://oldschool.runescape.wiki/w/Transcript:Ancient_fountainhead). The Ruins of Mokhaiotl
+ * version is not in that transcript and does nothing.
  *
  * It lives in plugins/world so it loads after the quest and minigame plugins: their own
  * handlers for one particular source (Taste of Hope's dry fountain, The Mess's sink,
@@ -42,6 +44,8 @@ let api;
 let core;
 let FILLED_BY_EMPTY;
 let SOURCE_LOCS;
+let STAINED_LOCS;
+let STAINED_LINES;
 
 function defineContainers({ ItemIdentifiers: Items }) {
   FILLED_BY_EMPTY = new Map([
@@ -59,8 +63,40 @@ function defineContainers({ ItemIdentifiers: Items }) {
   ]);
 }
 
+// Container -> what the player says on using it on a red or yellow fountainhead.
+function defineStainedLines({ ItemIdentifiers: Items }) {
+  const line = (text, ...ids) => ids.map((id) => [id, text]);
+  STAINED_LINES = new Map([
+    ...line("I don't even want to know what a stew made with that water would taste like.", Items.BOWL),
+    ...line("I think that might stain the wood... Best not to do that.", Items.BUCKET),
+    ...line("I don't think I can make tea with that.", Items.EMPTY_CUP),
+    ...line("I don't think that's wine...", Items.JUG),
+    ...line("That water doesn't look great... Best not to do that.", Items.VIAL),
+    ...line("I don't think there are many plants that would appreciate that kind of water...",
+      Items.WATERING_CAN, Items.WATERING_CAN_1_, Items.WATERING_CAN_2_, Items.WATERING_CAN_3_,
+      Items.WATERING_CAN_4_, Items.WATERING_CAN_5_, Items.WATERING_CAN_6_, Items.WATERING_CAN_7_,
+      Items.WATERING_CAN_8_, Items.GRICOLLERS_CAN),
+    ...line("If I had that water in the middle of the desert it would probably end poorly.",
+      Items.WATERSKIN_0_, Items.WATERSKIN_1_, Items.WATERSKIN_2_, Items.WATERSKIN_3_),
+    ...line("I don't think a fish could survive in water like that.", Items.EMPTY_FISHBOWL),
+    ...line("I don't think this is what Gujuo intended for me to do with this.", Items.GOLD_BOWL),
+    ...line("This definitely isn't what Gujuo intended for me to do with this.", Items.BLESSED_GOLD_BOWL),
+    ...line("I don't even think the vyres would appreciate that water.", Items.BEER_GLASS),
+    ...line("I think that water might achieve the opposite of what I want.", Items.BLOODY_MOURNER_TOP),
+    ...line("The Moon Clan probably wouldn't be very happy with me if I did that.", Items.EMPTY_VIAL),
+  ]);
+}
+
 // Water sources by id, where other locs with the same name are not.
 function defineSourceLocs({ ObjectIdentifiers: Objects }) {
+  STAINED_LOCS = new Set([
+    // Blood Moon
+    Objects.ANCIENT_FOUNTAINHEAD_5,
+    Objects.ANCIENT_FOUNTAINHEAD_6,
+    // Eclipse Moon
+    Objects.ANCIENT_FOUNTAINHEAD_7,
+    Objects.ANCIENT_FOUNTAINHEAD_8,
+  ]);
   SOURCE_LOCS = new Set([
     // Regular
     Objects.ANCIENT_FOUNTAINHEAD,
@@ -93,8 +129,21 @@ function fillOne(player, emptyId, container, sound) {
   return true;
 }
 
+function say(player, line) {
+  const { DialogueChainBuilder, PlayerDialogue, EndDialogue } = core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+    .add(new PlayerDialogue(0, line))
+    .add(new EndDialogue(1)));
+}
+
 function fillFromWaterSource(event) {
   const { player, itemId, objectId, location } = event;
+  const refusal = STAINED_LOCS.has(objectId) && STAINED_LINES.get(itemId);
+  if (refusal) {
+    event.handled = true;
+    say(player, refusal);
+    return;
+  }
   const container = FILLED_BY_EMPTY.get(itemId);
   if (!container) return;
   const name = sourceName(player, objectId);
@@ -128,6 +177,7 @@ module.exports = {
     api = pluginApi;
     core = api.core;
     defineContainers(core);
+    defineStainedLines(core);
     defineSourceLocs(core);
     api.onItemOnObject(fillFromWaterSource, { noted: false });
   },

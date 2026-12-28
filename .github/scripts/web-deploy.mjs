@@ -183,11 +183,58 @@ export async function publishWebRelease(stage, root, commit, id, target, fetcher
     console.log(`Published hosted-world release ${manifest.releaseId}`);
 }
 
+// rsps.app/progress fetches this one file. The forum's own extension put it there, so it is only ever replaced:
+// a folder that isn't where we expect it is reported, never created.
+const PROGRESS = 'assets/extensions/rsps-world-auth/osrs-progress.json';
+
+export function publishProgress(source, root) {
+    const progress = JSON.parse(fs.readFileSync(source)), { categories } = progress;
+    if (!Array.isArray(categories) || !categories.length || !categories.every(category => Array.isArray(category.items))) throw Error('Invalid progress file');
+    // The page never reads an item's parity block, which says how far the item has been checked, so it stays in the repository.
+    for (const { items } of categories) for (const item of items) delete item.parity;
+    const bytes = Buffer.from(JSON.stringify(progress));
+    const pages = [`public/${PROGRESS}`, PROGRESS].filter(name => fs.existsSync(path.join(root, name)));
+    if (!pages.length) throw Error(`The progress page's file is not under ${root}`);
+    // One of the two names can be a link to the other: then only the real one is written. A link to anywhere else is refused below.
+    const real = name => fs.realpathSync(path.join(root, name)), own = name => path.join(fs.realpathSync(root), name);
+    const copies = pages.filter(name => !pages.some(other => other !== name && real(name) === own(other)));
+    // Each copy is replaced on its own: one that fails keeps its old file, and the other is still updated.
+    const failed = [];
+    for (const name of copies) {
+        try {
+            console.log(replacePage(destinationPath(root, name), bytes) ? `Updated ${name}` : `${name} is up to date`);
+        } catch (error) {
+            failed.push(`${name} was not updated: ${error.message}`);
+        }
+    }
+    if (failed.length) throw Error(failed.join('\n'));
+}
+
+function replacePage(target, bytes) {
+    if (digest(fs.readFileSync(target)) === digest(bytes)) return false;
+    const temporary = `${target}.uploading`;
+    fs.rmSync(temporary, { force: true });
+    // 'wx' only ever makes a new file, and everything after goes through that open file.
+    const file = fs.openSync(temporary, 'wx', 0o600);
+    try {
+        const owner = fs.lstatSync(target);
+        fs.writeFileSync(file, bytes);
+        fs.fchownSync(file, owner.uid, owner.gid);
+        fs.fchmodSync(file, 0o644);
+        fs.renameSync(temporary, target);
+    } finally {
+        fs.closeSync(file);
+        fs.rmSync(temporary, { force: true });
+    }
+    return true;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const [command, ...args] = process.argv.slice(2);
     if (command === 'prepare') prepareWebDeploy(...args);
     else if (command === 'check') checkWebDeploy(args[0], args[2], args[3]);
     else if (command === 'apply') applyWebDeploy(...args);
     else if (command === 'publish') await publishWebRelease(...args);
-    else throw Error('Usage: web-deploy.mjs <prepare|check|apply|publish> ...');
+    else if (command === 'progress') publishProgress(...args);
+    else throw Error('Usage: web-deploy.mjs <prepare|check|apply|publish|progress> ...');
 }

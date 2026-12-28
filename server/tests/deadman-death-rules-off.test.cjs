@@ -64,9 +64,11 @@ test("no Deadman hook is registered: the kept count, grave routing and Protect I
   assert.equal(PlayerDeathTask.getAmountToKeep(p), 3);
   assert.equal(PlayerDeathTask.getAmountToKeep(p, character(t)), 3, "a PvP death keeps three too (the Wilderness skull rules apply separately)");
   assert.equal(core.PrayerHandler.canUse(p, core.PrayerData.PROTECT_ITEM, false), true);
-  const rules = { player: p, killer: null, tradeablesToFloor: false, untradeablesToGrave: false };
+  const rules = { player: p, killer: null, tradeablesToFloor: false, untradeablesToGrave: null };
   PM.emitCustomEvent("gravestones:rules", rules);
-  assert.deepEqual([rules.tradeablesToFloor, rules.untradeablesToGrave], [false, false]);
+  assert.deepEqual([rules.tradeablesToFloor, rules.untradeablesToGrave], [false, null]);
+  p.setLocation(new core.Location(3190, 3270, 0));
+  assert.equal(PlayerDeathTask.isPvpDeath(p, character(t)), false, "the fields near Lumbridge are no PvP ground");
   const rule = { player: p, killer: null, playerKill: true, count: 3 };
   PM.emitCustomEvent("player-death:kept-count", rule);
   assert.equal(rule.count, 3);
@@ -86,8 +88,8 @@ test("a PvM death takes every lost item to the grave and a PvP death drops the t
   victim.getInventory().setItem(1, new core.Item(TOKKUL, 1));
   const pvp = die(t, victim, killer);
   assert.deepEqual(pvp.floor.filter(([, id]) => id !== core.ItemIdentifiers.BONES), [[killer, RUNE_SCIMITAR]]);
-  assert.deepEqual(pvp.grave, [], "an untradeable is not graved on a PvP death");
-  assert.equal(victim.getInventory().getAmount(TOKKUL), 1, "it comes back to the victim");
+  assert.deepEqual(pvp.grave, [TOKKUL], "an untradeable goes to the victim's grave");
+  assert.equal(victim.getInventory().getAmount(TOKKUL), 0, "and not back to the victim as well");
 });
 
 test("the lair, general and raid doors are not Deadman-gated", (t) => {

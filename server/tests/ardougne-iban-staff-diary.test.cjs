@@ -31,6 +31,7 @@ function fixture(t) {
   t.mock.method(player, 'sendMessage', (message) => messages.push(message));
   const api = {
     core,
+    onNpcInteraction() {},
     onNpcDialogueVariant(handler) { variants.push(handler); },
     onNpcDialogueCondition(handler) { conditions.push(handler); },
     onCustomEvent(name, handler) {

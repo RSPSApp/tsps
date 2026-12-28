@@ -14,7 +14,6 @@ const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 const ATTR_LOOT = "toa:loot";
 const LOOT_SLOTS = 6;
 const UNIQUE_CAP_PERCENT = 55;
-const POINTS_CAP = 64000;
 const DUNG_POINTS = 1500;
 /** Whether the player has had a Thread of Elidinis: after the first, it's 1/50 (Wiki). */
 const ATTR_THREAD = "toa:thread-obtained";
@@ -87,6 +86,7 @@ const REMNANT_SETS = [
 const REMNANT_LEVEL = 450;
 const REMNANT_PATH_LEVEL = 4;
 const KIT_LEVEL = 350;
+const KIT_POINTS = 1500;
 const ORNAMENT_LEVEL = 425;
 const PHALANX_LEVEL = 500;
 
@@ -162,19 +162,21 @@ function hasRewards(player) {
 
 /**
  * Wiki: 1% per 10,500 - 20 x RL total points, RL being the raid level up to 310, a third of it
- * from 310 to 430 and a sixth beyond; points capped at 64,000 and the chance at 55%.
+ * from 310 to 430 and a sixth beyond, up to 55%. `points` are the whole party's: the 64,000 limit is each raider's own
+ * ("as an individual", Jagex, 28 October 2022: Tombs of Amascut Drop Mechanics), kept as they earn them
+ * (RaidState.TOTAL_POINTS_CAP).
  */
 function uniqueChancePercent(points, raidLevel) {
   const rl = raidLevel <= 310 ? raidLevel
     : raidLevel <= 430 ? 310 + (raidLevel - 310) / 3
       : 350 + (raidLevel - 430) / 6;
-  return Math.min(UNIQUE_CAP_PERCENT, Math.min(POINTS_CAP, points) / (10500 - 20 * rl));
+  return Math.min(UNIQUE_CAP_PERCENT, points / (10500 - 20 * rl));
 }
 
-/** Wiki: 1% per 350,000 - 700 x RL total points, RL scaled at 400 and 550. */
+/** Wiki: 1% per 350,000 - 700 x RL total points, RL scaled at 400 and 550; the party's points, as for a unique. */
 function petChancePercent(points, raidLevel) {
   const rl = Math.min(400, raidLevel) + Math.max(0, Math.min(150, raidLevel - 400)) / 3;
-  return Math.min(POINTS_CAP, points) / (350000 - 700 * rl);
+  return points / (350000 - 700 * rl);
 }
 
 /** Wiki: the thread and the jewels go from their base rate to three times it with kill count. */
@@ -200,12 +202,7 @@ function notedId(id) {
 }
 
 function owns(player, id) {
-  const { Bank } = Shared.core();
-  if (player.getInventory().contains(id) || player.getEquipment().contains(id)) return true;
-  for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
-    if (player.getBank(tab)?.contains?.(id)) return true;
-  }
-  return false;
+  return Shared.core().Bank.owns(player, id);
 }
 
 /** The source the sarcophagus's unique roll names on "drops:chance". */
@@ -223,8 +220,33 @@ function uniqueBoost(player, I) {
   return rules.reduce((value, rule) => (names.some((name) => rule.pattern.test(name)) ? value * rule.multiplier : value), 1);
 }
 
+/** Loot rolled for a member who was logged out, by the Player they left as. */
+const heldLoot = new WeakSet();
+
+/** Moves the loot rolled while a member was logged out to the Player they came back as. */
+function takeHeldLoot(player, previous) {
+  if (!heldLoot.delete(previous)) return;
+  for (const attribute of [ATTR_LOOT, ATTR_SARCOPHAGUS, ATTR_THREAD]) player.setAttribute(attribute, previous.getAttribute(attribute));
+  if (lootOf(player).some((entry) => entry.id === Shared.core().ItemIdentifiers.TUMEKENS_GUARDIAN)) {
+    // Once they are standing with their party again.
+    Shared.later(player, 1, () => deliverPet(player));
+  }
+}
+
 /**
- * Rolls every player's chest for a finished raid. Returns { uniqueWinner, uniqueId, petWinner }.
+ * The pet appears at raid completion rather than waiting in the chest; Pets owns the duplicate policy and the follower
+ * spawn. Only the pet is rolled here: the rest of the loot reaches the collection log when it is claimed (logClaimed).
+ */
+function deliverPet(player) {
+  const { TUMEKENS_GUARDIAN } = Shared.core().ItemIdentifiers;
+  const pet = [{ id: TUMEKENS_GUARDIAN, amount: 1 }];
+  Shared.api().emitCustomEvent("npc-drops:roll", { player, drops: pet });
+  if (pet.length === 0) setLoot(player, lootOf(player).filter((entry) => entry.id !== TUMEKENS_GUARDIAN));
+}
+
+/**
+ * Rolls every player's chest for a finished raid, a member logged out for now included: theirs waits for their return
+ * (takeHeldLoot). Returns { uniqueWinner, uniqueId, petWinner }.
  * `raid.forcedLoot` ({ player, unique, pet }, set by ::toaskiptoreward) guarantees that player a
  * unique (`unique`: an item id, or true for one picked by the usual weights) and/or the pet.
  * Boosted (uniqueBoost), a raider's points count that many times towards the unique: the chance
@@ -233,7 +255,7 @@ function uniqueBoost(player, I) {
  */
 function rollRaidLoot(raid) {
   const I = Shared.core().ItemIdentifiers;
-  const players = raid.players.slice();
+  const players = raid.roll?.() ?? raid.players.slice();
   const pointsOf = (player) => raid.lootPoints(player);
   const raidLevel = raid.raidLevel;
   // Wiki (Mod Ash): the points of those who left still count towards the unique; if it's theirs,
@@ -288,14 +310,8 @@ function rollRaidLoot(raid) {
     const capped = loot.slice(0, player === petWinner ? LOOT_SLOTS - 1 : LOOT_SLOTS);
     if (player === petWinner) capped.push({ id: I.TUMEKENS_GUARDIAN, amount: 1 });
     setLoot(player, capped);
-    if (player === petWinner) {
-      // The pet appears at raid completion rather than waiting in the chest; Pets owns
-      // the duplicate policy and the follower spawn. Only the pet is rolled here: the rest of
-      // the loot reaches the collection log when it is claimed (logClaimed).
-      const pet = [{ id: I.TUMEKENS_GUARDIAN, amount: 1 }];
-      Shared.api().emitCustomEvent("npc-drops:roll", { player, drops: pet });
-      if (pet.length === 0) setLoot(player, lootOf(player).filter((entry) => entry.id !== I.TUMEKENS_GUARDIAN));
-    }
+    if (!raid.players.includes(player)) heldLoot.add(player);
+    else if (player === petWinner) deliverPet(player);
   }
   return { uniqueWinner, uniqueId, petWinner };
 }
@@ -305,15 +321,17 @@ function rollPlayer(raid, player, foundUnique, teamUnique) {
   const points = raid.lootPoints(player);
   const raidLevel = raid.raidLevel;
   const loot = [];
-  const add = (id, amount = 1) => {
+  // Kept unnoted in the chest, as live holds them; `noted` ones come out as notes (`Rewards.take`).
+  const add = (id, amount = 1, noted = false) => {
     if (loot.length >= LOOT_SLOTS || amount <= 0) return;
     const existing = loot.find((entry) => entry.id === id);
     if (existing) existing.amount += amount;
-    else loot.push({ id, amount });
+    else loot.push(noted ? { id, amount, noted } : { id, amount });
   };
   let remnantSlot = 0;
   if (raid.totalDeaths < 1) {
-    if (raidLevel >= KIT_LEVEL && !owns(player, I.MASORI_CRAFTING_KIT)) add(I.MASORI_CRAFTING_KIT);
+    // Wiki (Masori crafting kit): "at least 1500 points", and none for a player who has the kit or a Masori assembler.
+    if (raidLevel >= KIT_LEVEL && points >= KIT_POINTS && ![I.MASORI_CRAFTING_KIT, I.MASORI_ASSEMBLER, I.MASORI_ASSEMBLER_BROKEN_].some((id) => owns(player, id))) add(I.MASORI_CRAFTING_KIT);
     if (raidLevel >= ORNAMENT_LEVEL && !owns(player, I.MENAPHITE_ORNAMENT_KIT)) add(I.MENAPHITE_ORNAMENT_KIT);
     if (raidLevel >= REMNANT_LEVEL) {
       const remnant = REMNANT_SETS.find(([key, path, invocations]) =>
@@ -333,13 +351,13 @@ function rollPlayer(raid, player, foundUnique, teamUnique) {
     foundUnique = true;
   }
   if (points < DUNG_POINTS && !foundUnique) {
-    add(notedId(I.FOSSILISED_DUNG));
+    add(I.FOSSILISED_DUNG, 1, true);
   } else if (!foundUnique) {
     const factor = raidLevel < 300 ? 1 : 1.15 + 0.01 * ((raidLevel - 300) / 5);
     const table = commonTable(I);
     for (let roll = 0; roll < 3; roll++) {
       const [id, divisor, noted] = Shared.randomOf(table);
-      add(noted ? notedId(id) : id, divisor === 0 ? 1 : Math.max(1, Math.floor((points * factor) / divisor + 1e-9)));
+      add(id, divisor === 0 ? 1 : Math.max(1, Math.floor((points * factor) / divisor + 1e-9)), noted);
     }
   }
   const counts = Raid.killCounts(player);
@@ -371,6 +389,7 @@ module.exports = {
   ATTR_SARCOPHAGUS,
   LOOT_SLOTS,
   lootOf,
+  notedId,
   setLoot,
   hasLoot,
   sealedUnique,
@@ -378,6 +397,7 @@ module.exports = {
   logClaimed,
   hasRewards,
   destroyRewards,
+  takeHeldLoot,
   commonTable,
   uniqueTable,
   uniqueChancePercent,

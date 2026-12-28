@@ -13,8 +13,8 @@
  * quetzals_unlocked (client script 5015). The quetzal varps are saved as one snapshot and sent
  * again on login.
  *
- * Not modelled: Renu's colours from Regulus Cento (the Wiki's Renu page says he changes them, but
- * neither his transcript nor any recording has the choice's wording).
+ * Not modelled: Renu's colours from Regulus Cento. Once she is the player's his menu in Fortis has "I'd like to change
+ * Renu's appearance." (rsprox 243/923508 tick 409), but no recording picks it and his transcript has nothing after it.
  */
 const Common = require("./quetzals/Common.Quetzals");
 const Renu = require("./quetzals/Renu.Quetzals");

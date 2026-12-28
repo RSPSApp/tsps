@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Dragon Slayer II",
+  "note": "2026-12-26, branch fix/ds2-rowboat-landing: the first crossing to Lithkren lands on the shore (3583,3973) with the recorded fade (rsprox.net 711, normal world, after the quest), by the rowboat, by Dallas's talk and by Jardric's Travel. It put the player inside the fortress stairs (3559,4004), a blocked tile they could not walk off, and Jardric's Travel did nothing before that first landing. That the quest's own crossing is the same trip as the later one is inferred: no recording has it. Verified by server/tests/dragon-slayer-ii-lithkren-crossing.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DragonSlayerII.Quest.js",
+    "server/tests/dragon-slayer-ii-lithkren-crossing.test.cjs"
+  ]
+}

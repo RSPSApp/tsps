@@ -136,7 +136,6 @@ export class Misc {
     ".net",
     ".org",
     "<img",
-    "@cr",
     "<img=",
     ":tradereq:",
     ":duelreq:",
@@ -315,6 +314,31 @@ export class Misc {
     return out;
   }
 
+  /**
+   * What a player typed, as every chat and ::yell takes it in: a chat line stays one line (a control
+   * character becomes a space), trimmed, then cut to `maxLength` characters.
+   */
+  public static typedText(value: unknown, maxLength: number): string {
+    // eslint-disable-next-line no-control-regex
+    return String(value ?? "").replace(/[\x00-\x1f\x7f]/g, " ").trim().slice(0, maxLength);
+  }
+
+  /**
+   * A chat line as the server reads it for a command: it runs one when this starts with "::".
+   * Everything that asks whether a line is a command reads it here, so they all agree.
+   */
+  public static commandText(value: unknown): string {
+    return Misc.typedText(String(value ?? "").replace(/[<>]/g, ""), 80);
+  }
+
+  /**
+   * Typed text shows as typed: "<", ">" and "@" as the fonts draw them literally. Escape text a
+   * player typed once, last, after it is cut, filtered and sentence-cased.
+   */
+  public static escapeTags(text: string): string {
+    return text.replace(/[<>@]/g, (char) => (char === "<" ? "<lt>" : char === ">" ? "<gt>" : "<at>"));
+  }
+
   public static ucFirst(str: string): string {
     str = str.toLowerCase();
     if (str.length > 1) {
@@ -342,7 +366,7 @@ export class Misc {
         }
       }
     }
-    return s.replace("_", " ");
+    return s.replace(/_/g, " ");
   }
 
   public static getTotalAmount(j: number): string {
@@ -820,17 +844,18 @@ export class Misc {
     return null;
   }
 
+  /** The form two spellings of one login name share: capitals, and extra spaces or underscores, don't count. */
   public static formatNameForProtocol(name: string): string {
-    return name.toLowerCase().replace(/ /g, "_");
+    return Misc.formatDisplayName(name).toLowerCase().replace(/ /g, "_");
   }
 
-  /** A typed login name as shown in game: capitals kept, underscores as spaces. */
+  /** A typed login name as shown in game: capitals kept, each run of spaces and underscores as one space, none at the ends. */
   public static formatDisplayName(name: string): string {
-    return name.trim().replace(/_/g, " ");
+    return name.replace(/[ _]+/g, " ").trim();
   }
 
   public static formatName(name: string): string {
-    return Misc.fixName(name.replace(" ", "_"));
+    return Misc.fixName(name.replace(/ /g, "_"));
   }
 
   public static longToString(l: number | bigint): string {

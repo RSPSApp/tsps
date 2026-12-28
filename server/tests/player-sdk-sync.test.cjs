@@ -99,6 +99,32 @@ test("a watched bot's scene is what the server holds: its own tile, the players 
   }
 });
 
+test("the Quest Helper snapshot says who an NPC faces: itself, an NPC in it, and nobody it leaves out", () => {
+  const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
+  const me = player(0);
+  const other = player(2, 1);
+  const man = (dx, dy) => PM.spawnNpc({ id: 3106, x: AT.x + dx, y: AT.y + dy, z: 0, wanderRadius: 0 }, "PlayerSdkSyncTest");
+  const npc = man(-2, 2), second = man(-3, 2), far = man(-12, 2);
+  try {
+    ClientView.track(me, core.World);
+    const sdk = new PlayerSDK({ core, username: me.getUsername(), owner: me });
+    const faces = (target) => {
+      npc.setMobileInteraction(target);
+      tick(2);
+      return sdk.client.read.getQuestHelperSnapshot({ radius: 8 }).npcs.find((n) => n.index === npc.getIndex()).interactingIndex;
+    };
+    assert.equal(faces(me), 0x10000 + me.getIndex(), "this player, as the bridge encodes one");
+    assert.equal(faces(second), second.getIndex(), "an NPC in the snapshot");
+    // The bridge refuses the whole snapshot when it names an actor that is not in it.
+    assert.equal(faces(other), -1, "the snapshot holds no other player");
+    assert.equal(faces(far), -1, "an NPC out of its radius");
+    assert.equal(faces(null), -1);
+  } finally {
+    for (const n of [npc, second, far]) PM.removeNpc(n);
+    tick();
+  }
+});
+
 test("an idle bot is not re-synced every tick; anything that happens near it is sent the tick it happens", () => {
   const me = player(-30, 20);
   const other = player(-28, 20);

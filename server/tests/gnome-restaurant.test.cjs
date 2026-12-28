@@ -117,6 +117,8 @@ function player({ cooking = 99, items = {} } = {}) {
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
+    getEquipment: () => ({ getAmount: () => 0 }),
+    getBanks: () => [],
     getLocation: () => new core.Location(3222, 3218, 0),
     getDisplayName: () => "Cook",
     getUsername: () => "cook",

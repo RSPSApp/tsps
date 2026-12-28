@@ -285,7 +285,7 @@ function createBouncerFight(api, { quest, stages, legId, swordId, complete }) {
     let leg = null;
     Scenes.later(scene, 8, () => {
       player.getInventory().deleteNumber(legId, 1);
-      leg = ItemOnGroundManager.registerLocation(player, new Item(legId, 1), tile(LEG_LANDS), player.getPrivateArea(), { goesGlobal: false });
+      leg = Scenes.prop(ItemOnGroundManager.registerLocation(player, new Item(legId, 1), tile(LEG_LANDS), player.getPrivateArea(), { goesGlobal: false }));
       sender().sendSound(SOUND.LEG_DROP, 1, 0);
     });
     Scenes.later(scene, 10, () => hound.performAnimation(new Animation(ANIM.DOG_DEFEND)));

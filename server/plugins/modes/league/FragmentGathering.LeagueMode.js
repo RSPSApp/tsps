@@ -143,7 +143,8 @@ function gather(request) {
 
 /** `storage:room`: with every resource of Personal Banker's skills banked, a full inventory keeps gathering. */
 function room(request) {
-  if (!request.room && covers("personalBanker", request.skill) && alwaysBanks(request.player) && Common.bankHasRoom(request.player, request.itemId)) request.room = true;
+  const { player, itemId, skill } = request;
+  if (!request.room && covers("personalBanker", skill) && alwaysBanks(player) && Common.bankHasRoom(player, itemId, resources(player, skill))) request.room = true;
 }
 
 // ---- Farming: Certified Farmer, Seedy Business and the sets ----
@@ -254,6 +255,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("storage:room", room);
   api.onCustomEvent("farming:pick", pick);
   api.onCustomEvent("farming:plant-rules", planting);
+  api.onCustomEvent("farming:sow-pot", planting);
   api.onCustomEvent("mining:deplete-rock", keepRock);
   api.onCustomEvent("woodcutting:nest-chance", nestChance);
   api.onCustomEvent("woodcutting:nest-drop", nestDrop);

@@ -66,6 +66,7 @@ function player({ hands = null, amulet = null, protect = null, at = new Location
       getItems: () => inventory,
       refreshItems() {},
       delete(id, amount) { const i = inventory.find((x) => x?.getId() === id); i.amount -= amount; },
+      add(added) { inventory.push(added); },
       adds(id, amount) { inventory.push(item(id, amount)); },
       deleteAtSlot(slot) { inventory[slot] = null; },
       contains: (id) => inventory.some((x) => x?.getId() === id),
@@ -182,6 +183,7 @@ function combatHarness({ others = [] } = {}) {
     }
     getTotalDamage() { return this.damage; }
     setTotalDamage(damage) { this.damage = damage; }
+    changeRolls(change) { this.damage = Math.floor(change(this.damage)); }
     isAccurate() { return true; }
   }
   const projectile = (id, end) => ({ withProgress() { return this; }, sendProjectile: () => { log.push(`projectile ${id}`); ends.push(end); } });
@@ -534,7 +536,7 @@ function maledictusHarness({ players = [], order = null } = {}) {
 
 /** A dead maledictus: a 5x5 NPC whose south-west tile is (x, y), as rsprox_transcripts/235/03396.txt deletes it at (3239, 10201). */
 function deadBoss(entries, at = new Location(3239, 10201, 0)) {
-  return { getId: () => Maledictus.ID, getSize: () => 5, getLocation: () => at, getCombat: () => ({ getRecentDamagerEntries: () => entries }) };
+  return { getId: () => Maledictus.ID, getSize: () => 5, getLocation: () => at, getPrivateArea: () => null, getCombat: () => ({ getRecentDamagerEntries: () => entries }) };
 }
 
 function caver(name, at = new Location(3200, 10100, 0), amulet = null) {

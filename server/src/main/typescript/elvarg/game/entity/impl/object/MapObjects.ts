@@ -7,10 +7,11 @@ import { PrivateArea } from "../../../model/areas/impl/PrivateArea";
 import { PlayerRights } from "../../../model/rights/PlayerRights";
 import { ObjectManager } from "./ObjectManager";
 import { GameObject } from "./GameObject";
+import { MapObjectStore } from "./MapObjectStore";
 
 export class MapObjects {
 
-    public static mapObjects: Map<number, GameObject[]> = new Map<number, GameObject[]>();
+    public static mapObjects: MapObjectStore = new MapObjectStore();
     private static readonly ownerObjects = new WeakMap<Player, Map<number, GameObject[]>>();
 
     private static addOwnerObject(player: Player, object: GameObject): void {

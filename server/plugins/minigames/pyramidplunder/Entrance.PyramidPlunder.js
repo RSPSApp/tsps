@@ -17,6 +17,7 @@
  */
 
 const Common = require("./Common.PyramidPlunder");
+const { died } = require("../../world/Landing");
 
 /** Transcript actions that start a run (npc-dialogues.json, Guardian mummy). */
 const START_STEPS = new Set(["1Goj0e", "UxJQRF", "urxS_u"]);
@@ -50,7 +51,7 @@ function searchPanel(event, random = Math.random) {
   // Walked off, teleported or logged out while searching: the panel stays shut.
   const still = () => {
     const now = player.getLocation();
-    return now.getX() === from.x && now.getY() === from.y && now.getZ() === from.z && player.isRegistered?.() !== false;
+    return now.getX() === from.x && now.getY() === from.y && now.getZ() === from.z && player.isRegistered?.() !== false && !died(player);
   };
   const pull = (tick) => {
     player.performAnimation(new (Common.getCore().Animation)(Common.ids().anim.pick));

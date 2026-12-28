@@ -1,10 +1,16 @@
 {
   "config": "GridMaster:enabled",
   "_source": "Wiki 'Grid Master' and 'Update:Grid Master - Out Today!' (Starting Information); docs/gridmaster.md.",
-  "_featureFlag": "The client shows the grid only with bit 3 of varp feature_flags_cached (script 8216). The rest of that varp's value is unknown.",
+  "_featureFlag": "15 in all 217 Grid Master recordings of the varp (rsprox, revs 234 and 235, 787-3433). The client's scripts read three of the bits (8216): 0 for the perks (8285), 1 for the combat masteries (7651, 7652) and 3 for the grid.",
   "featureFlag": {
     "varp": "feature_flags_cached",
-    "bit": 3
+    "value": 15
+  },
+  "_perkFlags": "The client's spellbook, prayer, special attack, Slayer and shop screens ask script 8284 whether a relic is active. It looks the relic's struct up in the enum that varp event_league_relics names (5737 in the same 217 recordings) and tests that bit across the two varps (8291). 33546175 is a finished grid; each reward delivered in 3275 (ticks 1414, 2166, 3617) adds its bit.",
+  "perkFlags": {
+    "enumVarp": "event_league_relics",
+    "enum": 5737,
+    "varps": ["event_rewards_temp_9", "event_rewards_temp_10"]
   },
   "start": {
     "x": 3221,

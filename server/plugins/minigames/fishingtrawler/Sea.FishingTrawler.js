@@ -225,6 +225,17 @@ function refuseDeviceDrop(request) {
   if (dropRefusal(request.player)) request.refused = true;
 }
 
+/**
+ * A death at sea or in the wreck leaves a grave, but is safe for a Hardcore Ironman (Wiki, Ironman Mode), though not
+ * for a Hardcore group or on a Hardcore World.
+ */
+function safeForHardcore(death) {
+  const area = death.player.getArea?.();
+  if (!area || (area !== sea.boatArea && area !== sea.wreckArea)) return;
+  death.dangerous = false;
+  death.groupDangerous = true;
+}
+
 function attachSea(api) {
   Shared.bind(api);
   sea.boatArea = createBoatArea();
@@ -236,6 +247,7 @@ function attachSea(api) {
   api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   refuseHandDrops(api, dropRefusal);
   api.onPlayerLogin(recoverOnLogin);
+  api.onCustomEvent("player:death-dangerous", safeForHardcore);
 }
 
 module.exports = { attachSea, sea, atSea, launch, arrive, dock, tickSea, finish, onOver, swimAshore, climbBarrel, recoverOnLogin };

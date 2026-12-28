@@ -23,7 +23,15 @@ function bossBeforeDeath(event) {
   fight.bossDied();
 }
 
+/** For a player who has left alive the lair is gone as the loot falls: it lies by the altar, where the portals lead (ours). */
+function lootByAltar(event) {
+  if (event.npcId !== Common.DATA.npcs.boss || !event.npc?.__skotizoLair?.ended) return;
+  event.location = Common.toLocation(Common.DATA.exit.tile);
+  event.area = null;
+}
+
 module.exports = function attachKills(api) {
   api.persistAttribute(Common.KILLS_ATTRIBUTE, 0);
   api.onNpcBeforeDeath(bossBeforeDeath);
+  api.onCustomEvent("npc-drops:location", lootByAltar);
 };

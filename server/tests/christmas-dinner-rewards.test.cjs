@@ -2,6 +2,7 @@ const assert=require('node:assert/strict'),path=require('node:path');
 const {before,after,test}=require('node:test');
 // The claim commits through EventScheduler's events:grant-reward, which trusts only its window.
 const {setWindow}=require('./helpers/event-window.cjs');
+const {unlockLines}=require('./helpers/holiday-unlock-lines.cjs');
 require('../dist/Server').Server.installProductionPathResolver();
 const {CachePipeline}=require('../dist/game/cache/CachePipeline');
 const {PluginManager:PM}=require('../dist/plugins/PluginManager');
@@ -10,11 +11,12 @@ const {PlayerSession}=require('../dist/net/PlayerSession');
 const Progress=require('../plugins/world/seasonal/Progress.ChristmasDinner');
 const Rewards=require('../plugins/world/seasonal/Rewards.ChristmasDinner');
 const source=require('../plugins/world/seasonal/data/christmas-2025-archive.json');
+const {appended}=require('./helpers/archive-bundle.cjs');
 let api,platter,index=3100;
 before(async()=>{
   await CachePipeline.initialize(path.resolve(__dirname,'..'));api=PM.createApi('ChristmasDinnerRewardsTest');
   require('../plugins/world/DefinitionArchives.plugin').register(PM.createApi('DefinitionArchives'));
-  const request={bundles:[source.bundle]};PM.emitCustomEvent('definition-archives:install',request);assert.equal(request.handled,true);
+  const request={bundles:[appended(api.core,source.bundle)]};PM.emitCustomEvent('definition-archives:install',request);assert.equal(request.handled,true);
   require('../plugins/world/PlayerOnlineTimer.plugin').register(PM.createApi('PlayerOnlineTimer'));
   require('../plugins/world/HolidayRewards.plugin').register(PM.createApi('HolidayRewards'));
   platter=Progress.platterId(api);
@@ -63,6 +65,20 @@ test('planning sends no inventory to the client: only a committed claim does',t=
   t.mock.method(p.getPacketSender(),'sendItemContainer',(container,id)=>{sent.push(id);return p.getPacketSender();});
   assert.ok(plan(p));assert.deepEqual(sent,[],'a planning copy must not refresh the client');
   assert.equal(Rewards.claim(api,p,Progress.read(p).revision),true);assert.ok(sent.length>0,'the real commit refreshes');
+});
+test('the claim says what live says',t=>{
+ const older=Rewards.UNLOCKS.filter(symbol=>!Rewards.COSMETICS.includes(symbol));
+ // The video's player had the earlier events' items already; somebody new to them hears of each.
+ for(const [had,unlocks] of [[older,[]],[[],unlockLines(api.core.CacheDefinitions,older)]]){
+  const p=fixture(),messages=[],red=text=>`<col=ef1020>${text}</col>`;
+  p.setAttribute('holiday-rewards:unlocked',had);
+  t.mock.method(p.getPacketSender(),'sendMessage',message=>{messages.push(message);return p.getPacketSender();});
+  assert.equal(Rewards.claim(api,p,Progress.read(p).revision),true);
+  assert.deepEqual(messages,[...['Lovley jubbly bib','Christmas dinner','Beer belly sweater','Jad jumper'].map(name=>"You've received a holiday item: "+red(name)),
+    ...unlocks,
+    "You've completed the Christmas event: <col=081190>Christmas Din-Dins at the Blue Moon Inn</col>",
+    red('All current and previous Christmas event rewards have been unlocked at Diango in Draynor village.')]);
+ }
 });
 test('real inventory stack cap refuses the whole award until both noted partyhat sets fit',()=>{
   const p=fixture(),inventory=p.getInventory();inventory.setItem(1,new api.core.Item(13174,2147483646));

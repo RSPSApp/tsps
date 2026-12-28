@@ -6,6 +6,8 @@
  * Sections are data in SECTIONS: where the player arrives and what spawns, so a later section
  * adds an entry and its own handlers, not a new flow.
  */
+const calledOffDeath = require("./Death.TheBloodMoonRises");
+
 const STATE_ATTRIBUTE = "quest.the_blood_moon_rises.sotfa-forest";
 const IN_FOREST_VARBIT = 15604;
 const SECTION_VARBIT = 15605;
@@ -70,8 +72,10 @@ const DOORS = Object.freeze([
 ]);
 
 // Maxilla beasts (blind, 2x2; rsprox 4288, ticks 20604-20810): two patrol a line, one wanders; they cannot be
-// attacked. The player was never caught in the recording, so the chase and the knock-down are the Wiki's
-// (30-50 to a player who is too close); the hearing range, the reach and the cooldown are this module's choice.
+// attacked. A beast that hears the player charges with a red warning (Blood_moon_rises_p2.txt): running near one is
+// "quick movements" (lines 7985 and 8134, knocked back for 45 and 39 the tick after), walking up to one is "moving"
+// (line 8961, a player 2.5 tiles off, hit for 43). The hit is the Wiki's 30-50; the hearing ranges, the reach and the
+// cooldown are this module's choice (Ours).
 // Ticks (item 33793): after the diary, about half the cuts put one in the bag (rsprox 4288: none in the ~20 cuts
 // before the diary at 19982, then 14 in the 29 cuts after it, each on the cut's own tick) and so did 2 of 3
 // grabbed serpents, each with its message. A tick also turned up in the bag at 21061, on a lash, with no message
@@ -105,6 +109,11 @@ const SERPENT_MESSAGES = Object.freeze({
 // Spines (item 33790): 50 on the floor on arrival; nylocas come in from both sides in waves, grey (melee) and
 // green (ranged), and only a hit of their own style hurts them (the Wiki: as in the Theatre of Blood).
 const SPINE_ITEM = 33790, SPINE_COUNT = 50, SPINE_TILE = Object.freeze({ x: 2908, y: 7837 });
+// The nest's Dead venator gives fifty more on each harvest, with a message and the pick-up sound (Blood_moon_rises_p2.txt
+// lines 9858-10022: 50, 100, 150, 200 spines, synth 2582 each time).
+const DEAD_VENATOR = 61970;
+const SPINE_HARVEST_SOUND = 2582;
+const SPINE_HARVEST_MESSAGE = "You harvest some spines from the dead venator. They look like they could do some damage when thrown around.";
 const NYLOCAS = Object.freeze({ melee: { incoming: 16234, fighting: 16236 }, ranged: { incoming: 16235, fighting: 16237 } });
 const NYLOCAS_TURN_TICKS = 1;
 const NYLOCAS_WAVES = Object.freeze([ // [tick after arrival, style, x, y] (rsprox 4288: arrival 20845, adds 20857-20941)
@@ -121,7 +130,16 @@ const MAXILLA = Object.freeze([
   { x: 2917, y: 7905, wander: { minX: 2913, maxX: 2921, minY: 7904, maxY: 7909 } },
 ]);
 const MAXILLA_HEARS = 6;
+// Ours: a walking player is heard closer in (the one recorded case stood 2.5 tiles from the beast).
+const MAXILLA_HEARS_WALKING = 3;
+const MAXILLA_MESSAGES = Object.freeze({
+  running: "<col=ff3045>A nearby maxilla beast hears your quick movements...</col>",
+  walking: "<col=ff3045>A nearby maxilla beast hears you moving...</col>",
+});
 const MAXILLA_HIT = Object.freeze([30, 50]);
+// p2: the beast's attack (14180) knocks a running player back three tiles with knockback_50 (14396)
+// or a walking one in place with knockback_30 (14395), both with stunned_3cycle (3994) over the player.
+const MAXILLA_KNOCKBACK = Object.freeze({ attack: 14180, running: 14396, walking: 14395, stun: 3994 });
 const MAXILLA_COOLDOWN = 10;
 
 // Ancient feral vyres: two fight; when the first of them dies the other two come (rsprox 4288: vyre 2 goes at
@@ -290,7 +308,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     tellBox(player, TREE_MESSAGES.axe, BRONZE_AXE);
   }
 
-  function treeEvent(event) {
+  function propEvent(event) {
     const player = event.player;
     const scene = player && sceneOf(player);
     if (!scene || event.handled || event.clickType !== 1 || !event.object) return;
@@ -299,6 +317,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     else if (TREE_STUMP.includes(id)) { event.handled = true; climb(scene, event.object); }
     else if (id === AXE_STUMP) { event.handled = true; takeAxe(scene, event.object); }
     else if (id === ROPE_TREE_TIED) { event.handled = true; swing(scene); }
+    else if (id === DEAD_VENATOR) { event.handled = true; harvestVenator(player); }
   }
 
   function tickAxeStump(scene) {
@@ -471,6 +490,28 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     }
   }
 
+  /** Fifty spines from the Dead venator, as often as they are needed. */
+  function harvestVenator(player) {
+    const inventory = player.getInventory();
+    if (!hasRoom(inventory, SPINE_ITEM)) { player.sendMessage(TICK_MESSAGES.full); return; }
+    inventory.adds(SPINE_ITEM, SPINE_COUNT);
+    player.sendMessage(SPINE_HARVEST_MESSAGE);
+    player.getPacketSender().sendSound(SPINE_HARVEST_SOUND, 1, 0);
+  }
+
+  /** Spines stay in the nest: the pack and the hand are emptied of them (rsprox 4288: the door at 21002, gone at 21004). */
+  function takeSpines(player) {
+    const { BonusManager, Equipment, EquipPacketListener, Flag } = api.core;
+    const inventory = player.getInventory(), equipment = player.getEquipment();
+    const carried = inventory.getAmount(SPINE_ITEM);
+    if (carried > 0) inventory.deleteNumber(SPINE_ITEM, carried);
+    if (equipment.getItems()[Equipment.WEAPON_SLOT]?.getId?.() !== SPINE_ITEM) return;
+    equipment.setItem(Equipment.WEAPON_SLOT, new Item(-1, 0)).refreshItems();
+    EquipPacketListener.resetWeapon(player, true);
+    BonusManager.update(player);
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
+  }
+
   /** Every wave has come and none of them still stands. */
   function nylocasDefeated(scene) {
     const run = runOf(scene).nylocas;
@@ -513,13 +554,32 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
       const at = Scenes.toSource(player, beast.npc.getLocation());
       const dx = here.getX() - at.getX(), dy = here.getY() - at.getY();
       const near = Math.max(Math.abs(dx - 0.5), Math.abs(dy - 0.5));
+      const heard = noisy ? near <= MAXILLA_HEARS : moved === 1 && near <= MAXILLA_HEARS_WALKING;
+      // The warning comes as a beast starts after the player, not on every step of the chase.
+      if (heard && !beast.hearing) player.sendMessage(noisy ? MAXILLA_MESSAGES.running : MAXILLA_MESSAGES.walking);
+      beast.hearing = heard;
       if (near <= 1.5 && now - run.hitAt >= MAXILLA_COOLDOWN) {
         run.hitAt = now;
         const damage = MAXILLA_HIT[0] + Math.floor(Math.random() * (MAXILLA_HIT[1] - MAXILLA_HIT[0] + 1));
         player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED).setSource(beast.npc)]);
+        beast.npc.performAnimation?.(new api.core.Animation(MAXILLA_KNOCKBACK.attack));
+        player.performAnimation?.(new api.core.Animation(noisy ? MAXILLA_KNOCKBACK.running : MAXILLA_KNOCKBACK.walking));
+        player.performGraphicInSlot?.(2, api.core.Graphic.atHeight(MAXILLA_KNOCKBACK.stun, 124));
+        if (noisy) {
+          const stepX = Math.abs(dx) >= Math.abs(dy) ? Math.sign(dx) : 0;
+          const stepY = stepX ? 0 : Math.sign(dy);
+          // Up to three tiles back, stopping at the last one the instance's map lets the player step onto.
+          const ploc = player.getLocation();
+          let x = ploc.getX(), y = ploc.getY();
+          for (let step = 0; step < 3; step++) {
+            if (!api.core.RegionManager.canMove(x, y, x + stepX, y + stepY, ploc.getZ(), 1, 1, scene.area)) break;
+            x += stepX; y += stepY;
+          }
+          if (x !== ploc.getX() || y !== ploc.getY()) player.moveTo(new api.core.Location(x, y, ploc.getZ()));
+        }
         continue;
       }
-      if (noisy && near <= MAXILLA_HEARS) {
+      if (heard) {
         Scenes.walk(beast.npc, [at.getX() + Math.sign(dx), at.getY() + Math.sign(dy), 0]);
         continue;
       }
@@ -612,7 +672,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     const scene = open(player, [CAMP.x, CAMP.y, 0]);
     const manager = api.getItemOnGroundManager?.();
     if (manager?.registerLocation) {
-      manager.registerLocation(player, new Item(JOURNAL_ITEM, 1), Scenes.tileFor(player, [JOURNAL_TILE.x, JOURNAL_TILE.y, 0]));
+      Scenes.prop(manager.registerLocation(player, new Item(JOURNAL_ITEM, 1), Scenes.tileFor(player, [JOURNAL_TILE.x, JOURNAL_TILE.y, 0])));
     }
     return scene;
   }
@@ -644,17 +704,18 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
   /**
    * A death in the forest is not one: the player wakes at the start of the section they were in, in a fresh copy,
    * with everything they carried (the Wiki, Vampyrium: "respawn at predetermined checkpoints with all your items
-   * kept"). No recording shows a death here, so there is no message.
+   * kept"). It counts against a Hardcore all the same. No recording shows a death here, so there is no message.
    */
   function playerDied(event) {
     const player = event?.player;
     const scene = player && sceneOf(player);
     if (!scene || !state(player)?.started) return;
     event.preventDeath = true;
+    player.setHitpoints(player.getSkillManager().getMaxLevel(api.core.Skill.HITPOINTS));
+    calledOffDeath(api, player);
     player.getCombat()?.getHitQueue?.()?.clear?.();
     player.getCombat()?.reset?.();
     Scenes.end(player, false);
-    player.setHitpoints(player.getSkillManager().getMaxLevel(api.core.Skill.HITPOINTS));
     resume(player);
   }
 
@@ -676,13 +737,15 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     if (!current?.started || !scene || stage(player) !== STAGE.BLOOD_HUNT) return false;
     const id = event.definition?.id ?? event.objectId;
     if (!event.location) return false;
-    const at = Scenes.toSource(player, event.location);
+    // A click's `location` is a plain { x, y, z } (ObjectActionPacketListener).
+    const at = Scenes.toSource(player, new Location(event.location.x, event.location.y, event.location.z));
     const entry = DOORS.find((d) => d.id === id && d.x === at.getX() && d.y === at.getY());
     if (!entry) return false;
     event.handled = true;
     if (current.section !== entry.from) return true;
     if (entry.from === 1 && !vyresDefeated(scene)) { player.sendMessage(VYRES_REMAIN); return true; }
     if (entry.from === 5 && !nylocasDefeated(scene)) { player.sendMessage(NYLOCAS_REMAIN); return true; }
+    if (entry.from === 5) takeSpines(player);
     if (!entry.message) player.sendMessage(DELVE_MESSAGE);
     if (entry.to === 7) { finish(player); return true; }
     if (entry.message) player.sendMessage(entry.message);
@@ -708,7 +771,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
   api.onItemAction("Tick", { Remove: pluckTick });
   api.onObjectInteraction((event) => {
     if (event.handled || event.clickType !== 1 || !event.player) return;
-    if (!door(event)) treeEvent(event);
+    if (!door(event)) propEvent(event);
   });
   return { prepare, begin, resume, finish, door, state, sceneOf, SECTIONS, DOORS, IN_FOREST_VARBIT };
 };

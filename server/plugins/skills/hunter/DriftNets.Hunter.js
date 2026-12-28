@@ -43,14 +43,10 @@ function enter(player) {
   area.enter(player);
   player.moveTo(new H.core.Location(...INSIDE_TILE));
   H.core.RegionManager.loadMapFiles(3740, 10295);
-  for (const rows of H.core.MapObjects.mapObjects.values()) {
-    for (const o of rows) {
-      const l = o.getLocation();
-      if (l.getZ() !== 1 || l.getX() < 3730 || l.getX() > 3752 || l.getY() < 10285 || l.getY() > 10305) continue;
-      const clone = new H.core.GameObject(o.getId(), l.clone(), o.getType(), o.getFace(), area);
-      area.add(clone);
-      H.core.ObjectManager.register(clone, true);
-    }
+  for (const o of H.core.MapObjects.mapObjects.inArea(3730, 10285, 3752, 10305, 1)) {
+    const clone = new H.core.GameObject(o.getId(), o.getLocation().clone(), o.getType(), o.getFace(), area);
+    area.add(clone);
+    H.core.ObjectManager.register(clone, true);
   }
   const npcs = [];
   for (const [x, y] of [[3737,10299],[3738,10297],[3738,10300],[3739,10292],[3739,10295],[3741,10292],
@@ -284,7 +280,7 @@ function finish(player, id, net, mode) {
     net.rewards = remaining;
     if (remaining.length) { player.getInventory().full(); return; }
   } else if (mode === "bank") {
-    if (!bank(player, net.rewards)) return;
+    if (!H.core.Bank.takesDeliveries(player) || !bank(player, net.rewards)) return;
     for (const [itemId, amount] of net.rewards) H.api.emitCustomEvent("drift-net:caught", { player, itemId, amount });
   }
   delete state(player).nets[id];

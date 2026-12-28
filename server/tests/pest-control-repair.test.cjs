@@ -2,6 +2,7 @@
 // Repairing a Pest Control barricade or gate as live does (rsprox captures 4014/4020/4023/4025,
 // docs/pest-control.md): the refusal lines, pest_repair with synth 1728, one log and one stage
 // per click, 5 Crafting XP and 8 activity; a destroyed gate's Open/Close says it is destroyed.
+// Opened and destroyed gates and destroyed barricades let the player walk through, whatever their damage.
 "use strict";
 const assert = require("node:assert/strict");
 const { test, before } = require("node:test");
@@ -15,6 +16,7 @@ const { RegionManager } = require("../dist/game/collision/RegionManager");
 const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
 const { World } = require("../dist/game/World");
 const { Player } = require("../dist/game/entity/impl/player/Player");
+const { Location } = require("../dist/game/model/Location");
 const { Skill } = require("../dist/game/model/Skill");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { ItemIdentifiers } = require("../dist/util/ItemIdentifiers");
@@ -152,6 +154,104 @@ test("Open or Close on a destroyed gate says it has been totally destroyed", () 
     assert.equal(match.handleObject(player, gate.object, 1), true, "handled, not left to a default door");
     assert.equal(gate.open, open, "the gate does not move");
     assert.deepEqual(messages(sent), ["It's been totally destroyed!"]);
+  } finally {
+    if (!match.ended) match.finish(false, "test over");
+  }
+});
+
+/** Walks the player from one tile to the next with the real movement queue, and back; true when both arrive. */
+function walksThrough(player, from, to) {
+  const step = (start, end) => {
+    player.setLocation(new Location(start[0], start[1], 0));
+    player.setNeedsPlacement(false); // the tick after the teleport into the match
+    const queue = player.getMovementQueue();
+    queue.reset();
+    queue.addSteps(new Location(end[0], end[1], 0));
+    queue.process();
+    return player.getLocation().equals(new Location(end[0], end[1], 0));
+  };
+  const there = step(from, to);
+  assert.equal(step(to, from), there, "the same both ways");
+  return there;
+}
+
+/** The tile on the other side of the edge the map's wall stands on. */
+function across([x, y], face) {
+  const [dx, dy] = [[-1, 0], [0, 1], [1, 0], [0, -1]][face];
+  return [x + dx, y + dy];
+}
+
+function repairOnce(match, player, state) {
+  player.getInventory().resetItems();
+  player.getInventory().adds(ItemIdentifiers.HAMMER, 1);
+  player.getInventory().adds(ItemIdentifiers.LOGS, 1);
+  assert.equal(match.handleObject(player, state.object, 3), true);
+}
+
+for (const side of ["west", "south", "east"]) {
+  test(`the ${side} gate blocks while shut and lets the player through while open, damaged, repaired or destroyed`, () => {
+    const { player, match } = startMatch();
+    try {
+      const gate = [...match.structures.values()].filter((state) => state.kind === "gate" && state.group === side);
+      assert.equal(gate.length, 2);
+      const click = () => match.handleObject(player, gate[0].object, 1);
+      const damage = (amount) => { for (const leaf of gate) { leaf.damage = amount; match.replaceStructure(leaf); } };
+      const free = (expected, when) => {
+        for (const leaf of gate) {
+          const at = [leaf.baseLocation.getX(), leaf.baseLocation.getY()];
+          assert.equal(walksThrough(player, at, across(at, leaf.baseFace)), expected, when);
+        }
+      };
+      free(false, "shut");
+      click();
+      free(true, "open");
+      click();
+      for (const amount of [1, 2]) {
+        damage(amount);
+        free(false, `shut at damage ${amount}`);
+        click();
+        free(true, `open at damage ${amount}`);
+        click();
+        free(false, `shut again at damage ${amount}`);
+      }
+      damage(3);
+      free(true, "destroyed");
+      for (const leaf of gate) repairOnce(match, player, leaf);
+      free(false, "shut, repaired from destroyed");
+      click();
+      for (const leaf of gate) repairOnce(match, player, leaf);
+      free(true, "open, repaired");
+      click();
+      for (const leaf of gate) repairOnce(match, player, leaf);
+      assert.equal(gate[0].object.getId(), gate[0].fullId);
+      free(false, "shut, fully repaired");
+      click();
+      free(true, "open, fully repaired");
+    } finally {
+      if (!match.ended) match.finish(false, "test over");
+    }
+  });
+}
+
+test("a barricade blocks until it is destroyed, and again once repaired", () => {
+  const { player, match } = startMatch();
+  try {
+    const barricade = [...match.structures.values()].find((state) => state.kind === "barricade" && state.baseType === 0);
+    const at = [barricade.baseLocation.getX(), barricade.baseLocation.getY()];
+    const free = () => walksThrough(player, at, across(at, barricade.baseFace));
+    const damage = (amount) => { barricade.damage = amount; match.replaceStructure(barricade); };
+    assert.equal(free(), false, "whole");
+    for (let round = 0; round < 2; round++) {
+      damage(1);
+      assert.equal(free(), false, "damaged");
+      damage(2);
+      assert.equal(free(), true, "destroyed");
+      repairOnce(match, player, barricade);
+      assert.equal(free(), false, "repaired once");
+      repairOnce(match, player, barricade);
+      assert.equal(barricade.object.getId(), barricade.fullId);
+      assert.equal(free(), false, "fully repaired");
+    }
   } finally {
     if (!match.ended) match.finish(false, "test over");
   }

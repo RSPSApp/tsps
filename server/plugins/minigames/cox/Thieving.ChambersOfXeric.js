@@ -103,7 +103,8 @@ class ThievingRoom extends Raid.Room {
     const raiders = this.raid.scale;
     this.needed = raiders === 1 ? 30 : 16 * raiders;
     const thieving = [...this.raid.players].reduce((sum, player) => sum + Shared.baseLevel(player, "THIEVING"), 0);
-    this.pointsCap = Math.max(4500, Math.floor(thieving / 6) * 150);
+    // Not `pointsCap`: that is the room's combat points, which the raid sets as it starts.
+    this.grubPointsCap = Math.max(4500, Math.floor(thieving / 6) * 150);
   }
 
   /** Where the awake scavenger stands nobody walks (the tiles are marked its tiles as floor). */
@@ -216,7 +217,7 @@ class ThievingRoom extends Raid.Room {
         this.trough.object = Shared.replaceObject(this.map, this.trough.object ?? object, OBJECT.TROUGH_FULL);
       }
     });
-    const points = Math.max(0, Math.min(this.pointsCap - this.grubPoints, amount * POINTS_PER_GRUB));
+    const points = Math.max(0, Math.min(this.grubPointsCap - this.grubPoints, amount * POINTS_PER_GRUB));
     this.grubPoints += points;
     this.raid.addPoints(player, points);
   }

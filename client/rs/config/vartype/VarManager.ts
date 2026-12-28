@@ -225,12 +225,21 @@ export class VarManager {
      * to a logged-out player's vars, and the next login's values arrive as changes from 0.
      */
     resetForLogout(): void {
-        this.values.fill(0);
-        this.serverValues.fill(0);
-        // Long varps (rev 241: the GE offer price) and long varcs have no persistence either.
-        this.varpLongs.clear();
+        this.resetVarps();
+        // Long varcs have no persistence either.
         this.varcLongs.clear();
         this.clearTransientVarcs();
+    }
+
+    /**
+     * Every varp back to 0, varcs untouched: what live's VARP_RESET does at the start of each login.
+     * An automatic reconnect needs it too, as it is a new login that never passes the login screen.
+     */
+    resetVarps(): void {
+        this.values.fill(0);
+        this.serverValues.fill(0);
+        // Long varps (rev 241: the GE offer price).
+        this.varpLongs.clear();
     }
 
     set(values: Int32Array): void {

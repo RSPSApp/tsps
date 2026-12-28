@@ -28,6 +28,11 @@ revisions 242-243 on [rsprox.com](https://rsprox.com):
   puzzle. A right answer sends "You hear the doors' locking mechanism grind open." and doesn't
   cross. The next click does (236/03929 ticks 411-418).
 
+## Ladders
+
+- The four corner rooms each have a ladder on the map; a run shows only its own. The other three are hidden for that player
+  (`ObjectManager.hideMapObjectFor`), so they stay hidden when the map reloads on the way through the tunnels.
+
 ## Monsters
 
 - A crossing raises one monster next to the player's new tile on the crossing tick. In 330
@@ -84,6 +89,8 @@ revisions 242-243 on [rsprox.com](https://rsprox.com):
     3, 4, 4, 5 and the Wiki gives no numbers; ours: TSPS rolls 1–5 (exact bounds or any Hitpoints
     scaling are unrecorded). Leaving the tunnels clears the timer (ours: re-entering looted tunnels
     starts a fresh 50-tick countdown; no recording covers re-entry).
+  - **The shake ends on the way out:** a teleport out resets the camera (`237/04055`). Ours: so do the ladder and a
+    death there, which no recording covers; without it the screen shakes until the next login.
   - **Recorded difference:** door varbits 469–484 did not change on chest loot in `617bcca1`
     (ticks 1357–1565), `ebbf322b` (ticks 2944–2955), or 37 earlier loots across rev 226–237
     (where players also took no rockfall damage before leaving). The layout is re-rolled again

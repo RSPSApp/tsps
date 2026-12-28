@@ -8,6 +8,7 @@ import { CustomInterfaceRegistry } from "../game/interfaces/CustomInterfaceRegis
 import * as fs from "fs";
 import * as path from "path";
 import { GameConstants, WorldProfileConflictError } from "../game/GameConstants";
+import { SavesUnavailableError } from "../game/entity/impl/player/persistence/PlayerPersistence";
 import { PluginContext } from "./PluginContext";
 import { isMembersWorld, readWorldConfig } from "../game/definition/WorldDefinition";
 import {
@@ -413,7 +414,7 @@ export class PluginManager {
   private static spellCastHooks: PluginHook<PluginSpellCastEvent>[] = [];
   private static groundItemInteractionHooks: PluginHook<PluginGroundItemInteractionEvent>[] =
     [];
-  private static groundItemPickupHooks: PluginHook<PluginGroundItemInteractionEvent>[] = [];
+  private static groundItemPickupHooks: (PluginHook<PluginGroundItemInteractionEvent> & { atCast: boolean })[] = [];
   private static itemActionHooks: PluginHook<PluginItemActionEvent>[] = [];
   /** Named item actions registered with `fallback`: run when no other handler took the click. */
   private static itemActionFallbackHooks: PluginHook<PluginItemActionEvent>[] = [];
@@ -815,12 +816,12 @@ export class PluginManager {
   }
 
   public static emitPlayerLogin(event: PluginPlayerLoginEvent): void {
-    if (PluginManager.loginHooks.length === 0) {
-      return;
-    }
     for (const hook of PluginManager.loginHooks) {
       PluginManager.executeHook(hook, event, "login", "player_login");
     }
+    // Saved in a copied map that is gone, and no plugin's own login put them back: home, not the void.
+    // Required here, not at the top: whoever loads AreaManager first gets here before PrivateArea, its base class, is there.
+    require("../game/model/areas/impl/TemplatedInstanceArea").sendHomeIfStranded(event.player);
 
     // Do not flood login with non-visible replacement regions.
     // Visible replacements are sent during map-region packets.
@@ -1644,7 +1645,7 @@ export class PluginManager {
     return null;
   }
 
-  public static emitShouldDropItemsOnDeath(player: any, killer: any): boolean | null {
+  public static emitShouldDropItemsOnDeath(player: any, killer: any, preview = false): boolean | null {
     if (PluginManager.shouldDropItemsOnDeathHooks.length === 0) {
       return null;
     }
@@ -1652,6 +1653,7 @@ export class PluginManager {
       player,
       killer,
       shouldDrop: null,
+      preview,
     };
     for (const hook of PluginManager.shouldDropItemsOnDeathHooks) {
       PluginManager.executeHook(
@@ -1803,8 +1805,8 @@ export class PluginManager {
       : null;
   }
 
-  public static emitCanUnequip(player: any, slot: number, item: any): boolean | null {
-    const event: PluginCanUnequipEvent = { player, slot, item, allow: null };
+  public static emitCanUnequip(player: any, slot: number, item: any, replacement: any = null): boolean | null {
+    const event: PluginCanUnequipEvent = { player, slot, item, allow: null, replacement };
     for (const hook of PluginManager.canUnequipHooks) {
       PluginManager.executeHook(hook, event, "can_unequip", "can_unequip");
       if (event.allow !== null) {
@@ -2007,6 +2009,7 @@ export class PluginManager {
 
   public static emitGroundItemPickup(event: PluginGroundItemInteractionEvent): boolean {
     for (const hook of PluginManager.groundItemPickupHooks) {
+      if (event.casting && !hook.atCast) continue;
       PluginManager.executeHook(hook, event, "ground_item_pickup", "ground_item_pickup");
     }
     return event.handled === true;
@@ -2738,8 +2741,8 @@ export class PluginManager {
       }
       return api;
     } catch (err) {
-      // A conflicting deployment must reach Server.main's fatal bootstrap catch.
-      if (err instanceof WorldProfileConflictError) throw err;
+      // A conflicting deployment, or saves that can't be opened, must reach Server.main's fatal bootstrap catch.
+      if (err instanceof WorldProfileConflictError || err instanceof SavesUnavailableError) throw err;
       console.error(
         `[plugins] failed to initialize ${path.basename(candidate.pluginPath)}`,
         err
@@ -2781,6 +2784,7 @@ export class PluginManager {
       Barrows: require(`${combat}/Barrows`).Barrows,
       applyPrayerDrainModifiers: require(`${combat}/EquipmentEffects`).applyPrayerDrainModifiers,
       hitTargetOf: require(`${combat}/EquipmentEffects`).hitTargetOf,
+      withHitVictim: require(`${combat}/EquipmentEffects`).withHitVictim,
       CombatEquipment: require(`${combat}/CombatEquipment`).CombatEquipment,
       CombatRange: require(`${combat}/CombatRange`).CombatRange,
       CombatPosition: require(`${combat}/CombatPosition`).CombatPosition,
@@ -2851,6 +2855,8 @@ export class PluginManager {
       SecondsTimer: require(`${model}/SecondsTimer`).SecondsTimer,
       Sound: require("../game/Sound").Sound,
       Sounds: require("../game/Sounds").Sounds,
+      NpcCombatSounds: require("../game/definition/NpcCombatSounds").NpcCombatSounds,
+      EquipmentSounds: require("../game/definition/EquipmentSounds").EquipmentSounds,
       Location: require(`${model}/Location`).Location,
       Mobile: require("../game/entity/impl/Mobile").Mobile,
       ActorVisuals: require("../game/model/ActorVisuals").ActorVisuals,
@@ -4270,10 +4276,11 @@ export class PluginManager {
 
         registerGroundItemClickHook(clickType, itemIds, handler, "ground-item");
       },
-      onGroundItemPickup: (handler) => {
+      onGroundItemPickup: (handler, options) => {
         if (typeof handler !== "function") return;
         PluginManager.groundItemPickupHooks.push({
           ...hookProfile(handler),
+          atCast: options?.atCast === true,
           handler: (event) => {
             if (!event || event.handled || !event.player || !event.groundItem) return;
             handler(event);
@@ -4988,9 +4995,10 @@ export class PluginManager {
         require("../game/content/combat/EquipmentEffects").registerSpecialEnergyCostModifier(
           modifier
         ),
-      registerIncomingDamageModifier: (modifier) =>
+      registerIncomingDamageModifier: (modifier, options) =>
         require("../game/content/combat/EquipmentEffects").registerIncomingDamageModifier(
-          modifier
+          modifier,
+          options
         ),
       registerPrayerDrainModifier: (modifier) =>
         require("../game/content/combat/EquipmentEffects").registerPrayerDrainModifier(
@@ -5208,11 +5216,26 @@ export class PluginManager {
     return PluginManager.combatDamageProvider;
   }
 
-  public static applyBonusProviders(player: any, bonuses: number[]): void {
+  /** Whether a hit on `target` with `spell` counts other bonuses than the player's worn totals (`differsAgainst`). */
+  public static bonusesDifferAgainst(player: any, target: any | null, spell: any | null = null): boolean {
+    return PluginManager.bonusProviders.some((entry) => {
+      try {
+        return entry.provider.differsAgainst?.(player, target, spell) === true;
+      } catch (err) {
+        console.error(
+          `[plugins] bonus provider failed (${entry.pluginName})`,
+          err
+        );
+        return false;
+      }
+    });
+  }
+
+  public static applyBonusProviders(player: any, bonuses: number[], target: any | null = null, spell: any | null = null): void {
     if (!player || !Array.isArray(bonuses)) {
       return;
     }
-    const event: PluginBonusEvent = { player, bonuses };
+    const event: PluginBonusEvent = { player, bonuses, target, spell };
     for (const entry of PluginManager.bonusProviders) {
       try {
         entry.provider.apply(event);

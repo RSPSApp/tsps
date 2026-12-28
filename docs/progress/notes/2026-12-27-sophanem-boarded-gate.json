@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-27, branch parity/quests-sophanem-boarded-gate: Open on Sophanem's boarded-up west gate (3265,2784) answers with the recorded message box, \"The gates are securely boarded up. There's no way through.\" (rsprox 230/331 ticks 14796-14798); it answered nothing before. Verified by server/tests/locked-doors.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/LockedDoors.plugin.js",
+    "server/tests/locked-doors.test.cjs"
+  ]
+}

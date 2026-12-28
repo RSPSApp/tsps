@@ -30,11 +30,13 @@
  *   Back later (stage 60): straight into the fight (t5090-t5094). The champion dead: stage 62, the High Priest freed
  *   (11480), the door bcs_tomb_door_normal (t5757).
  *
- * Wiki only: the riddle is random per player (its words from the two recorded riddles' shape). Ours: a dart's damage
- * (1-10, "up to 10" on the Wiki; 9 recorded) and stun (four ticks; the capture's two stuns held the player three and
- * five); the escape door leaves the fight for the corridor; the freed High Priest stands where the fight left him.
+ * Wiki only: the riddle is random per player (its words from the two recorded riddles' shape). Its opening and closing
+ * sentences and its line breaks are rsprox 227/00101 t9699 (a Leagues V world, 749:3-13). A dart's
+ * hits were 5 to 10 and its stun three ticks in twelve of the thirteen (the next step came after five in the other) of two recordings
+ * (one is rsprox 227/00101, t9552-t9635). Ours: the escape door leaves the fight for the corridor; the freed High Priest stands where the fight left him.
  */
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+const { died } = require("../../world/Landing");
 const TEXTS = require("./data/texts.json");
 
 const RECOVERY_ATTRIBUTE = "quest.beneath_cursed_sands.tomb-exit";
@@ -84,26 +86,33 @@ const LANES = Object.freeze([
 ]);
 const DART_STEPS = 5;
 const DART_SEQ = 8687;
-const STUN_TICKS = 4;
-const WOODPLAQUE = { INTERFACE: 749, FIRST: 3, LINES: 11 };
+const STUN_TICKS = 3;
+/**
+ * woodplaque's lines (ms1..ms11) are p12_full (495) in a 404-pixel component; live breaks its lines between 396 and 398
+ * pixels: line 6 of the Scabaras plaque (texts.json, same component) is 396 wide, and the riddle's shortest overflow in
+ * rsprox 227/00101 t9699 is 399. 396 gives the riddle's eleven lines and every stored line of the four gods' plaques.
+ */
+const WOODPLAQUE = { INTERFACE: 749, FIRST: 3, LINES: 11, FONT: 495, WIDTH: 396 };
 const EMPTY_PLAQUE = "The plaque has four empty slots on it."; // t2563 (no dump step)
 
-/** The riddle's words for gods `order` (north to south), as the two recorded riddles put them. */
+/**
+ * The riddle's words for gods `order` (north to south), as the recorded riddles put them, between the opening and closing
+ * sentences rsprox 227/00101 t9699 (a Leagues V world) shows on the plaque.
+ */
 function riddleText(order, EMBLEMS) {
   const [n, cn, cs, s] = order.map((type) => EMBLEMS[type]);
-  return `To the one that arrived first, he offered ${cs.gift}. The one that was offered ${s.gift} came from just south of`
+  return "In the days that followed the great sacrifice, Osmumten was faced with the task of ruling without the guidance of"
+    + " his lord. From north and south the four avatars came, offering their support."
+    + ` To the one that arrived first, he offered ${cs.gift}. The one that was offered ${s.gift} came from just south of`
     + ` the ${cs.title}. The ${n.title} arrived just before the ${cn.title} and was offered ${n.gift}. The one who arrived`
     + ` third came from north of the ${s.title} but south of another. The one from the far south arrived last, just after`
-    + ` the one offered ${cn.gift}.`;
+    + ` the one offered ${cn.gift}.`
+    + " After receiving their gifts and offering their guidance, the avatars returned from whence they came. But where did"
+    + " they come from?";
 }
-function wrap(text, width = 60, lines = WOODPLAQUE.LINES) {
-  const out = [];
-  let line = "";
-  for (const word of text.split(" ")) {
-    if (line && (line.length + 1 + word.length) > width) { out.push(line); line = word; }
-    else line = line ? `${line} ${word}` : word;
-  }
-  if (line) out.push(line);
+/** The plaque's eleven lines: `text` broken as the client measures it (ChatTextLayout), blanks after. */
+function wrap(text, ChatTextLayout, lines = WOODPLAQUE.LINES) {
+  const out = ChatTextLayout.colouredLines(text, WOODPLAQUE.WIDTH, WOODPLAQUE.FONT);
   while (out.length < lines) out.push("");
   return out.slice(0, lines);
 }
@@ -172,7 +181,7 @@ function register(api, common, talk) {
     fade(player, true);
     common.later(player, 1, () => player.getPacketSender().sendVarbit(common.VARBIT.MINIMAP, 2));
     common.later(player, 2, () => {
-      if (tombs.get(player) !== state) return;
+      if (tombs.get(player) !== state || died(player)) return;
       common.closeChat(player);
       Scenes.end(player, false);
       player.moveTo(new Location(...TOMB.exit));
@@ -189,14 +198,9 @@ function register(api, common, talk) {
     };
   }
   /**
-   * Escape, or a click on the world, during the champion's scene keeps its line and its walk: the scene goes on only
-   * from the line's continue, so a dropped chat would leave the player held in the copy. Ours: no recording does it.
+   * The champion's scene goes on only from its line's continue, so its clicks are held.
    */
-  function keepScene(event) {
-    if (tombs.get(event.player)?.cutscene) event.handled = true;
-  }
-  api.onCustomEvent("interface:close", keepScene);
-  api.onCustomEvent("player:world-input", keepScene);
+  holdSceneClicks(api, (player) => tombs.get(player)?.cutscene === true);
   function tombEnded(player) {
     const state = tombs.get(player);
     if (!state) return;
@@ -281,7 +285,7 @@ function register(api, common, talk) {
     common.gfx(player, GFX.STUNNED, 124);
     common.anim(player, SEQ.BLOCK);
     common.sound(player, SOUND.STUNNED);
-    const damage = 1 + Math.floor(Math.random() * 10);
+    const damage = 5 + Math.floor(Math.random() * 6);
     player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED)]);
     player.getMovementQueue().reset().setBlockMovement(true);
     later(state, STUN_TICKS, () => {
@@ -598,7 +602,7 @@ function register(api, common, talk) {
       case LOC.DOOR_LOWER_OUTER: case LOC.DOOR_LOWER_INNER: case LOC.DOOR_UPPER_OUTER: case LOC.DOOR_NORMAL:
         door(player, state, objectId); break;
       case LOC.DOOR_ESCAPE: escape(player, state); break;
-      case LOC.RIDDLE_PLAQUE: openPlaque(player, wrap(riddleText(common.riddle(player), EMBLEMS))); break;
+      case LOC.RIDDLE_PLAQUE: openPlaque(player, wrap(riddleText(common.riddle(player), EMBLEMS), api.core.ChatTextLayout)); break;
       case LOC.EMBLEM_PLAQUE: emblemPlaque(player); break;
       case LOC.WALL_LEVER: wallLever(player); break;
       case LOC.KEY_URN: {

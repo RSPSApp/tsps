@@ -553,7 +553,7 @@ export class OverheadTextOverlay implements Overlay {
             if (match.index > lastIndex) {
                 const slice = text.substring(lastIndex, match.index);
                 const cleaned = this.stripFormatting(slice);
-                // A typed < or > comes as <lt> or <gt>, read once the tags are: it draws as itself.
+                // A typed <, > or @ comes as <lt>, <gt> or <at>, read once the tags are: it draws as itself.
                 for (const piece of splitEscapedBracketsOsrs(cleaned)) segments.push({ type: "text", text: piece });
             }
             const iconIdx = parseInt(match[1], 10);

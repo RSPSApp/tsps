@@ -50,9 +50,9 @@
  * transforms, varbits, placements) for all ids and tiles.
  *
  * Gaps / approximations:
- *  - The maze has no trap state here; the dirt tunnel is walkable end to end, so wrong
- *    paths cost nothing (no swamp gas, no pit) and the symbol rocks keep their default
- *    Look-at. The tunnel's darkness overlay is not drawn.
+ *  - The symbol rocks' Look-at is Misthalin.plugin.js's (the cave_goblin_markers picture, rsprox
+ *    rec 3182); the tunnel maze's traps are Maze.LostTribe.js (rsprox.net rec 3199: the ceiling
+ *    trap always evades there, so no damage case is simulated) and its darkness is Darkness.plugin.js.
  *  - 17 Mining, 13 Agility and 13 Thieving are checked at the start, and Sigmund's
  *    pickpocket re-checks 13 Thieving.
  *  - The H.A.M. trapdoor is opened by swapping 6434 -> 6435 (open trapdoor) for the
@@ -84,12 +84,14 @@ module.exports = function registerLostTribeQuest(api) {
     World,
   } = api.core;
   const questRuntime = require("../QuestRuntime");
+  const { ownsOnGround } = require("../OwnedItems.Quests");
   const { registerQuest, refreshQuestList, startTranscript } = questRuntime;
   const mining = require("../../skills/Mining.plugin.js");
 
   const treatyScene = require("../losttribe/Treaty.LostTribe")(api, completeTreaty);
   const cellarHole = require("../losttribe/Cellar.LostTribe")(api);
   const witnesses = require("../losttribe/Witness.LostTribe")(api);
+  const maze = require("../losttribe/Maze.LostTribe")(api);
 
   const PAGE = "The Lost Tribe";
 
@@ -125,7 +127,7 @@ module.exports = function registerLostTribeQuest(api) {
   const BOOKMARK_ATTRIBUTE = "quest.the_lost_tribe.bookmark"; // the symbol book's spread, 0..5
   const BIT_RETURNED_BROOCH = 1 << 0;
   const BIT_GREETED = 1 << 1;
-  const BIT_BOOKMARK = 1 << 2; // the symbol book was given (its page is BOOKMARK_ATTRIBUTE)
+  // 1 << 2 is set in older saves: the symbol book was given.
   const BIT_HOLE2 = 1 << 3;
 
   const SIGMUND_ID = NpcIdentifiers.SIGMUND_13; // 5322, Lumbridge Castle
@@ -446,10 +448,8 @@ module.exports = function registerLostTribeQuest(api) {
   function ensureBrooch(player) {
     if (quest.getStage(player) !== STAGE_FIND_BROOCH) return;
     if (held(player, ItemIdentifiers.BROOCH)) return;
-    const tile = new Location(BROOCH_TILE.x, BROOCH_TILE.y, 0);
-    const manager = api.getItemOnGroundManager();
-    if (manager.getGroundItem(player.getUsername(), ItemIdentifiers.BROOCH, tile)) return;
-    manager.registerLocation(player, new Item(ItemIdentifiers.BROOCH, 1), tile);
+    if (ownsOnGround(api, player, ItemIdentifiers.BROOCH)) return;
+    api.getItemOnGroundManager().registerLocation(player, new Item(ItemIdentifiers.BROOCH, 1), new Location(BROOCH_TILE.x, BROOCH_TILE.y, 0));
   }
 
   // ==========================================================================
@@ -920,13 +920,12 @@ module.exports = function registerLostTribeQuest(api) {
       return;
     }
     if (stepId === TAKE_BOOK_ACTION_ID) {
-      if (!hasBit(player, BIT_BOOKMARK)) {
+      if (!hasSymbolBook(player)) {
         // A full inventory keeps the book on the shelf: no "You take the book" box.
         if (!giveItem(player, ItemIdentifiers.GOBLIN_SYMBOL_BOOK)) {
           event.end = true;
           return;
         }
-        setBit(player, BIT_BOOKMARK);
       }
       return;
     }
@@ -1206,15 +1205,21 @@ module.exports = function registerLostTribeQuest(api) {
     playVariant(player, SIGMUND_ID, "property-recovery-opening-sigmund-s-chest");
   }
 
+  /** In the inventory or bank; a lost one can be taken again. */
+  const hasSymbolBook = (player) => api.core.Bank.owns(player, ItemIdentifiers.GOBLIN_SYMBOL_BOOK);
+
   /**
    * The first search takes the book; the take box is where live ends it (ticks 363-369). Live
-   * searched it straight after the Duke, without asking Reldo first.
+   * searched it straight after the Duke, without asking Reldo first. A book lost before it was read
+   * can be taken again (ours). After the quest the shelf gives a missing one with the same line and box
+   * (232/03222, ticks 4628-4640; Wiki, Goblin symbol book, oldid=15319426).
    */
   function searchGoblinBookcase(event) {
     const { player } = event;
     const stage = quest.getStage(player);
     event.handled = true;
-    if ((stage !== STAGE_FIND_RELDO && stage !== STAGE_FIND_BOOK) || hasBit(player, BIT_BOOKMARK)) {
+    const onShelf = stage === STAGE_FIND_RELDO || stage === STAGE_FIND_BOOK || stage >= STAGE_COMPLETE;
+    if (!onShelf || hasSymbolBook(player)) {
       // rsprox 20261112T152024-5ab63b4, ticks 370-374: any other search, the book already taken.
       player.sendMessage("You search the bookcase...");
       later(player, BOOKCASE_EMPTY_TICKS, () => player.sendMessage("You find nothing of interest."));
@@ -1301,6 +1306,7 @@ module.exports = function registerLostTribeQuest(api) {
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
     if (groundItemId !== ItemIdentifiers.BROOCH) return;
+    if (freeSlots(player) < 1) return; // no room: it stays on the floor, still to be found
     if (quest.getStage(player) === STAGE_FIND_BROOCH) quest.setStage(player, STAGE_SHOW_BROOCH);
   }
 
@@ -1462,6 +1468,8 @@ module.exports = function registerLostTribeQuest(api) {
     completionValue: STAGE_COMPLETE,
     varbitValue: nativeProgress,
     questPoints: 1,
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
     xpRewards: [{ skillId: Skill.MINING.getIndex(), amount: 3000, label: "Mining" }],
     rewardItemId: ItemIdentifiers.RING_OF_LIFE,
     // The scroll as live words it, with the brooch on it (rsprox.com 30e858e7 tick 4197, d00b6958 tick 1690).
@@ -1499,4 +1507,5 @@ module.exports = function registerLostTribeQuest(api) {
   api.onGroundItemPickup(handleGroundItemPickup);
   api.onCustomEvent("quest:stage-changed", sequelChanged);
   api.onPlayerLogin(handleLogin);
+  api.onPlayerLocationChange(maze.moved);
 };

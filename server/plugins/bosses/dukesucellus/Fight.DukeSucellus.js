@@ -276,8 +276,9 @@ class Fight {
     if (task.onTask)
       this.completedOnSlayerTask = true;
   }
+  /** His last hitpoint. A player who died just before him, and is still in the asylum, has the kill too (docs/npc-drops.md, "A kill as its player dies"). */
   fell() {
-    if (this.over || this.stopped || !this.active)
+    if (this.over || this.session.ended || !this.active)
       return;
     Hazards.clearAwakened(this);
     // Slayer's death handler may complete the assignment before won() runs.
@@ -325,10 +326,7 @@ class Fight {
     this.player.getPacketSender().sendConfig(Common.data.killCountVarp, count);
     this.duration(Common.BEST, ticks);
     Records.kill(ticks);
-    // Spotanim 85 on the loot tile and Prison Break with the kill count (91, 1751, 1827, 3285).
-    const loot = Common.data.graphics.loot;
-    Common.graphic(this.session, loot.id, Common.data.site.loot, 0, loot.height);
-    this.player.getPacketSender().sendSong(Common.data.music.kill);
+    this.showLoot();
     if (this.perfect)
       this.session.perfectKills++;
     if (this.coldFeetEligible)
@@ -360,10 +358,16 @@ class Fight {
     this.player.getPacketSender().sendConfig(Common.data.awakenedKillCountVarp, count);
     this.duration(Common.AWAKENED_BEST, this.finishedTicks);
     Common.api.emitCustomEvent('combat-achievements:complete', { player: this.player, task: 'Duke Sucellus Sleeper' });
+    this.showLoot();
+    Common.api.emitCustomEvent('boss-hud:hide', { player: this.player, fade: false, afterTicks: 0 });
+  }
+  /** Spotanim 85 on the loot tile and Prison Break with the kill count (91, 1751, 1827, 3285), for a player still there. */
+  showLoot() {
+    if (this.session.ended)
+      return;
     const loot = Common.data.graphics.loot;
     Common.graphic(this.session, loot.id, Common.data.site.loot, 0, loot.height);
     this.player.getPacketSender().sendSong(Common.data.music.kill);
-    Common.api.emitCustomEvent('boss-hud:hide', { player: this.player, fade: false, afterTicks: 0 });
   }
   stop() {
     Hazards.clearAwakened(this);
@@ -399,7 +403,7 @@ function playerAttack({ attacker, target }) {
 }
 function context({ player, npc, context }) {
   const f = fightOf(npc);
-  if (f?.over && f.boss === npc && !f.stopped && f.player === player && f.session.fight === f && !f.session.ended && npc.getHitpoints() <= 0)
+  if (f?.over && f.boss === npc && f.player === player && f.session.fight === f && npc.getHitpoints() <= 0)
     context.perfectKill = f.perfect;
 }
 /**
@@ -420,10 +424,20 @@ function slayerXp(kill) {
   if (f && f.boss === kill.npc)
     kill.xp = f.stats.slayerXp;
 }
+/** His loot tile; the asylum is gone once its player has left, so the loot then lies outside the gate. */
 function lootLocation(event) {
   const f = fightOf(event.npc);
-  if (f && f.boss === event.npc && !f.stopped && !f.session.ended && f.session.fight === f && event.player === f.player)
+  if (!f || f.boss !== event.npc || f.session.fight !== f || event.player !== f.player)
+    return;
+  const outside = new Common.core.Location(...Common.data.site.outside);
+  if (f.session.ended) {
+    event.location = outside;
+    event.area = null;
+  }
+  else {
     event.location = f.session.tile(Common.data.site.loot);
+    event.exit = outside;
+  }
 }
 function noDefaultCombat() {
   const { CombatMethod, CombatType } = Common.core;

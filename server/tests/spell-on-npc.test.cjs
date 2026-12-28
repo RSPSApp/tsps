@@ -224,6 +224,18 @@ test('spell-on-NPC validates target and spell, consumes once, and preserves comb
     attackable = true;
     assert.equal(NPCOptionPacketListener.castSpell(player, 0, 12345), true);
     assert.equal(combatCasts, 1, 'ordinary attackable NPC spell casts retain the combat path');
+
+    const claim = request => { request.scripted = request.npc === npc && request.spellId === 12345; };
+    const claims = PluginManager.customEventHooks.get('magic:npc-spell-route') ?? [];
+    PluginManager.customEventHooks.set('magic:npc-spell-route', [...claims, { pluginName: 'spell-on-npc-test', handler: claim }]);
+    try {
+      levelAndRunes = cooldownAndConsume = true;
+      const hooks = hookCalls;
+      assert.equal(NPCOptionPacketListener.castSpell(player, 0, 12345), true, 'a claimed spell is scripted on an attackable NPC');
+      assert.deepEqual([combatCasts, hookCalls], [1, hooks + 1]);
+    } finally {
+      PluginManager.customEventHooks.set('magic:npc-spell-route', claims);
+    }
   } finally {
     World.getNpcs = previous.npcs;
     CombatSpells.getCombatSpell = previous.getSpell;

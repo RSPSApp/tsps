@@ -18,6 +18,8 @@ const PRAYER_GROUP_ID = 541;
 const COMBAT_GROUP_ID = 593;
 // The autocast spell selector (Autocasting.AUTOCAST_INTERFACE) and its spell list.
 const AUTOCAST_GROUP_ID = 201;
+const EMOTE_GROUP_ID = 216;
+const EMOTE_CONTENTS_CHILD = 2;
 const AUTOCAST_CONTAINER_CHILD = 1;
 const COMBAT_STYLE_CHILDREN = [6, 10, 14, 18];
 const COMBAT_SPECIAL_ATTACK_CHILD = 57;
@@ -114,11 +116,21 @@ function inventoryItem(p, slot) {
   return item;
 }
 
-/** An inventory option by its label (Eat, Wield, Drop, Bury, ...). */
+/** An item's cache definition: its inventory options and their submenus. */
+const itemType = (core, itemId) => core.CacheDefinitions.getItem(itemId);
+
+/** An item's cache inventory actions (the five right-click slots, empty ones null). */
+const inventoryActions = (core, itemId) => itemType(core, itemId)?.inventoryActions ?? [];
+
+/**
+ * An inventory option by its label (Eat, Wield, Drop, Bury, ...) or its 1-based number. A client sends the label it shows, and item
+ * handlers read it ("Read", "Dig"), so a number is sent with the item's own label; a number the item has no option at goes as it is.
+ */
 function inventoryOption(p, slot, option) {
   const item = inventoryItem(p, slot);
+  const label = typeof option === "number" ? itemType(require("../../core/Core.PlayerSdk").core(), item.getId())?.inventoryActions?.[option - 1] : option;
   return typeof option === "number"
-    ? { type: "inventory_action", slot, itemId: item.getId(), widgetId: INVENTORY_ACTION_WIDGET_ID, optionIndex: option }
+    ? { type: "inventory_action", slot, itemId: item.getId(), widgetId: INVENTORY_ACTION_WIDGET_ID, optionIndex: option, ...(label ? { option: label } : {}) }
     : { type: "inventory_action", slot, itemId: item.getId(), widgetId: INVENTORY_ACTION_WIDGET_ID, option };
 }
 
@@ -127,7 +139,7 @@ function inventoryOption(p, slot, option) {
  * option's inventory widget op and the entry's 1-based index, as ClientProtocol decodes it.
  */
 function inventorySubOption(core, itemId, slot, option, subOption) {
-  const definition = core.CacheDefinitions.getItem(itemId);
+  const definition = itemType(core, itemId);
   const index = definition?.inventoryActions?.findIndex((label) => lower(label) === lower(option)) ?? -1;
   const widgetOp = INVENTORY_WIDGET_OPS[index];
   if (widgetOp === undefined) throw new Error(`Item ${itemId} has no inventory option ${option}`);
@@ -166,6 +178,14 @@ function unequip(p, equipmentSlot) {
   const item = sentItem(clientView().clientEquipment(p, world()), equipmentSlot);
   if (!item) throw new Error(`Nothing is worn in equipment slot ${equipmentSlot}`);
   return { type: "widget_action", ...widget(EQUIPMENT_GROUP_ID, EQUIPMENT_FIRST_CHILD + position), buttonNum: 1, itemId: item.getId() };
+}
+
+/** Remove a worn item from the bank's worn items panel (bankmain wornslot0-13): op 1, while the bank stays open. */
+function bankUnequip(core, equipmentSlot, itemId) {
+  const position = EQUIPMENT_SLOTS.indexOf(equipmentSlot);
+  if (position < 0) throw new Error(`No worn-equipment button for slot ${equipmentSlot}`);
+  const { Bank } = core;
+  return { type: "widget_action", ...widget(Bank.MAIN_INTERFACE_ID, Bank.WORN_SLOT_FIRST_CHILD + position), buttonNum: 1, itemId };
 }
 
 /** The prayer id for a name ("Protect from Melee", "PIETY", "protect_item") or an id. */
@@ -258,9 +278,9 @@ function walk(x, y, run) {
   return { type: "move", worldX: x, worldY: y, modifierFlags: 0, ...(run === undefined ? {} : { run: run === true }) };
 }
 
-/** Whether the server runs this chat line as a command: ChatPacketListener.handleText strips < and >, trims, and runs "::...". */
+/** Whether the server runs this chat line as a command, by its own reading (Misc.commandText). */
 function typesCommand(text) {
-  return String(text ?? "").replace(/[<>]/g, "").trim().startsWith("::");
+  return require("../../core/Core.PlayerSdk").core().Misc.commandText(text).startsWith("::");
 }
 
 function say(text) {
@@ -368,6 +388,14 @@ function bankWear(core, slot, itemId, option) {
   return { type: "widget_action", ...widget(Bank.SIDE_INTERFACE_ID, Bank.SIDE_WORN_CHILD), slot, itemId, buttonNum: 1, option };
 }
 
+/** Eat or Drink on the bank's side panel: op 9 on its inventory, which Bank.consumeFromSide handles. `slot` is the inventory slot. */
+function bankConsume(core, slot, itemId, option) {
+  const { Bank } = core;
+  return {
+    type: "widget_action", ...widget(Bank.SIDE_INTERFACE_ID, Bank.SIDE_ITEMS_CHILD), slot, itemId, buttonNum: Bank.SIDE_ITEM_OP, option,
+  };
+}
+
 function bankDepositInventory(core) {
   const { Bank } = core;
   return { type: "widget_action", ...widget(Bank.MAIN_INTERFACE_ID, Bank.DEPOSIT_INVENTORY_CHILD), buttonNum: 1 };
@@ -386,12 +414,15 @@ function shopSell(core, slot, itemId, amount) {
   return { type: "widget_action", ...widget(groupId, 0), slot, itemId, buttonNum: 1, option: `Sell ${amount}` };
 }
 
-/** Splits `amount` into the fixed click sizes an interface offers, largest first. */
+/** Splits `amount` into the fixed click sizes an interface offers, largest first. The clicks are counted before any is listed. */
 function splitClicks(amount, sizes = SHOP_AMOUNTS, max = 50) {
-  const out = [];
-  for (const size of sizes) while (amount >= size) { out.push(size); amount -= size; }
-  if (out.length > max) throw new Error(`That needs ${out.length} clicks; use a smaller amount`);
-  return out;
+  if (!Number.isSafeInteger(amount) || amount < 0) throw new Error(`An amount is a whole number, not ${amount}`);
+  let left = amount;
+  const counts = sizes.map((size) => { const clicks = Math.floor(left / size); left -= clicks * size; return clicks; });
+  if (left > 0) throw new Error(`${amount} cannot be made of clicks of ${sizes.join(", ")}`);
+  const total = counts.reduce((sum, clicks) => sum + clicks, 0);
+  if (total > max) throw new Error(`That needs ${total} clicks; use a smaller amount`);
+  return sizes.flatMap((size, index) => new Array(counts[index]).fill(size));
 }
 
 function tradeAction(action, slot = -1, quantity = 0, itemId) {
@@ -406,8 +437,12 @@ function setHeading(heading) {
   return { type: "set_heading", heading: heading & 15 };
 }
 
-function emote(index, loop = false) {
-  return { type: "emote", index, loop };
+/**
+ * An emote, by its place in the emote tab: the click on its picture, "Perform" or "Loop". The two swap places for an emote whose
+ * first option is Loop (`loopFirst` in data.cache.emotes()).
+ */
+function emote(index, loop = false, loopFirst = false) {
+  return { type: "widget_action", ...widget(EMOTE_GROUP_ID, EMOTE_CONTENTS_CHILD), slot: index, buttonNum: Boolean(loop) === loopFirst ? 1 : 2 };
 }
 
 function movementInput(seq, dx, dy, rotation, duration, active, running) {
@@ -483,8 +518,8 @@ module.exports = {
   INVENTORY_GROUP_ID, INVENTORY_ACTION_WIDGET_ID, PRAYER_GROUP_ID, COMBAT_GROUP_ID, EQUIPMENT_GROUP_ID,
   EQUIPMENT_SLOTS, VARP_COMBAT_STYLE, VARP_AUTO_RETALIATE, VARP_RUN, PLAYER_OPTIONS, SHOP_AMOUNTS,
   itemName, itemIdByName, npcOption, objectOption, groundItemOption, playerOption, inventoryItem, inventoryOption,
-  inventorySubOption, useItemOn, dropItem, unequip, prayerId, togglePrayer, specialAttack, combatStyle,
+  inventorySubOption, useItemOn, dropItem, unequip, bankUnequip, inventoryActions, prayerId, togglePrayer, specialAttack, combatStyle,
   setRun, setAutoRetaliate, spell, castSpell, autocast, autocastOff, walk, say, privateMessage, closeModal, continueDialogue,
-  chooseDialogueOption, creationMenuPick, furnitureMenuPick, roomMenuPick, CREATION_MENU_MAX_QUANTITY, enterAmount, enterText, clickComponent, bankWithdraw, bankDeposit, bankWear,
+  chooseDialogueOption, creationMenuPick, furnitureMenuPick, roomMenuPick, CREATION_MENU_MAX_QUANTITY, enterAmount, enterText, clickComponent, bankWithdraw, bankDeposit, bankWear, bankConsume,
   bankDepositInventory, shopBuy, shopSell, splitClicks, tradeAction, worldEntityOption, setHeading, emote,
 };

@@ -392,7 +392,7 @@ function rollDamage(hit, target, style, maxHit) {
   const { PrayerHandler } = core;
   const prayer = style === "MELEE" ? PrayerHandler.PROTECT_FROM_MELEE : PrayerHandler.PROTECT_FROM_MAGIC;
   if (target.isPlayer?.() && PrayerHandler.isActivated(target, prayer)) {
-    hit.setTotalDamage(Math.floor(hit.getTotalDamage() * PROTECTED_DAMAGE_FACTOR));
+    hit.multiplyRolls(PROTECTED_DAMAGE_FACTOR);
   }
 }
 
@@ -475,7 +475,7 @@ function energyBall(npc, target, state) {
     if (distance >= ENERGY_BALL_RANGE) return;
     const cap = Math.round(ENERGY_BALL_MAX * (ENERGY_BALL_RANGE - distance) / (ENERGY_BALL_RANGE - 1));
     const damage = core.Misc.randomInclusive(Math.floor(cap / 2), cap);
-    target.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+    target.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED).markAttack()]);
   });
 }
 
@@ -592,11 +592,20 @@ function createCombatMethod() {
 
 // ---- Hooks ----
 
-/** Only its own god spell hurts a follower (Wiki). */
-function godSpellOnly({ npc, hit }) {
-  const state = stateOf(npc);
+/** The followers' npcs, as they rise and as they fight. */
+function followerNpcIds() {
+  return MageArenaII.getFollowers().flatMap((follower) => [follower.npcId, follower.spawningId]);
+}
+
+/**
+ * Only its own god spell hurts a follower (Wiki), so nothing else pays damage experience. While a hit is rolled only its
+ * cast has the spell.
+ */
+function godSpellOnly(event) {
+  const state = stateOf(event.npc);
   if (!state) return;
-  if (hit.getSpell?.()?.spellId?.() !== state.follower.spellId) hit.setTotalDamage(0);
+  const spell = event.hit.getSpellContext?.()?.spell ?? event.hit.getSpell?.();
+  if (spell?.spellId?.() !== state.follower.spellId) event.immune = true;
 }
 
 /** Its remains only for an owner who doesn't already carry them. */
@@ -664,6 +673,11 @@ function loseOnDeath(event) {
   if (isRemains(event.item)) event.keep = false;
 }
 
+/** For the Items Kept on Death screen: `items:never-kept-on-death` { item, neverKept }. */
+function answerNeverKept(query) {
+  if (isRemains(query.item)) query.neverKept = true;
+}
+
 /** Wiki: remains are "always lost on death": destroyed, not left on the floor or in a grave. */
 function destroyOnDeath(event) {
   if (event.shouldDropItems === false) return;
@@ -682,7 +696,7 @@ module.exports = function registerFollowers(pluginApi) {
   core = api.core;
   const method = createCombatMethod();
   for (const follower of MageArenaII.getFollowers()) api.registerNpcCombatMethodProvider(follower.npcId, method, { singleton: false });
-  api.onNpcHitModify(godSpellOnly);
+  api.onNpcImmune(followerNpcIds(), godSpellOnly);
   api.onCustomEvent("npc-drops:roll", remainsDrop);
   api.onCustomEvent("npc-drops:location", dropOnMiddle);
   api.onNpcDeath(followerDied);
@@ -692,6 +706,7 @@ module.exports = function registerFollowers(pluginApi) {
   api.onCanBankItem(refuseBank);
   api.onShouldKeepItemOnDeath(loseOnDeath);
   api.onPlayerDeathItemDrop(destroyOnDeath);
+  api.onCustomEvent("items:never-kept-on-death", answerNeverKept);
   api.onCustomEvent("destroy-item:prompt", remainsDestroyPrompt);
 };
 

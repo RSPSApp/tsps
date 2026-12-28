@@ -20,6 +20,7 @@
  * Bones to Bananas' sound isn't captured: the Wiki's List of sound IDs gives 114 for both spells.
  * Death costs 10 Graveyard points (Wiki), handled by the shared safe-death policy.
  */
+const Entering = require("../../combat/EnteringInCombat");
 const Common = require("./Common.MageTrainingArena");
 
 const { PEACHES_UNLOCKED_ATTRIBUTE } = Common;
@@ -374,6 +375,7 @@ function updateOverlay(player) {
  */
 function enter({ player, objectId }) {
   if (objectId !== Common.ids.locs.graveyardPortal) return false;
+  if (Entering.refused(player)) return true;
   const { level, arrive } = Common.data.graveyard;
   if (player.getSkillManager().getCurrentLevel(Common.core.Skill.MAGIC) < level) {
     player.sendMessage(Common.message("level", { level, room: "Creature Graveyard" }));

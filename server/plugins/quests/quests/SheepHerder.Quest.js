@@ -15,6 +15,8 @@
  *
  * docs/quests/sheep-herder/README.md lists the evidence and what is still unrecorded.
  */
+const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
+
 module.exports = function registerSheepHerderQuest(api) {
   const {
     ActionDialogue,
@@ -26,9 +28,9 @@ module.exports = function registerSheepHerderQuest(api) {
     Item,
     ItemIdentifiers,
     Location,
-    NpcDialogue,
     NpcIdentifiers,
     ObjectIdentifiers,
+    RegionManager,
     Skill,
     Sounds,
     StatementDialogue,
@@ -50,6 +52,7 @@ module.exports = function registerSheepHerderQuest(api) {
 
   const VARP_SHEEP_HERDER = 60;
   const BUSY_VARBIT = 12393;
+  const MESSAGE_BOX_GROUP = 229; // messagebox
   const STAGE_STARTED = 1;
   const STAGE_DISPOSING = 2;
   const STAGE_COMPLETE = 3;
@@ -101,10 +104,11 @@ module.exports = function registerSheepHerderQuest(api) {
    */
   const NUDGE_ORDER = [[1, 0], [0, -1], [0, 1], [-1, 0]];
   /**
-   * After a prod the sheep stands until it wanders home. The recordings' sheep set off on 2-6% of the
-   * ticks they were left alone. Ours: one chance for every tick, in the middle of that.
+   * What a prodded sheep says before it turns for home (Wiki: one that goes "Baa" returns to its initial
+   * location), standing or still running: 32 of the 34 turns in six recordings of the herding follow one. It is
+   * the sheep's ambient line (NpcChatter, every 20 to 38 ticks); the herded sheep said it on 52 of 1,634 ticks.
    */
-  const RETURN_CHANCE = 1 / 25;
+  const HOMEWARD_LINE = "Baa";
   /** A sheep prodded within this many tiles of the gate, counting the step it is taking, jumps in (all 21 jumps). */
   const GATE = [2594, 3362];
   const JUMP_RANGE = 2;
@@ -123,7 +127,6 @@ module.exports = function registerSheepHerderQuest(api) {
 
   const START_FEED_LINE = "Please also take this poisoned sheep feed";
   const REWARD_LINE = "And in recognition of your service";
-  const REWARD_HEAD = 590; // chatneu3
   /** Asked only by the two accounts that had finished Plague City and Biohazard (1002073, 1003173). */
   const PLAGUE_DOUBT_LINES = ["Are you sure it's the plague?", "Well the mourners seemed convinced"];
   /** Player heads to Halgrive that differ from the same words elsewhere (chathead-animations.json keys on the words). */
@@ -168,6 +171,8 @@ module.exports = function registerSheepHerderQuest(api) {
   const jumping = new Set();
   /** Players held by a jump, a feeding or the incinerator: player -> { settle }. */
   const busy = new Map();
+  /** Players with a scene's last box open: they can move, but busy stays on. */
+  const reading = new WeakSet();
 
   // ==========================================================================
   // State
@@ -274,10 +279,6 @@ module.exports = function registerSheepHerderQuest(api) {
   /** Plays one short transcript variant of the quest page: the player's own lines, or none. */
   const speak = (player, variant) => startTranscript(api, player, BRUMTY_NPC_ID, PAGE, variant);
 
-  function messageBox(player, text) {
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
-  }
-
   function halgriveVariant(player, stage) {
     if (stage >= STAGE_COMPLETE) {
       // Song of the Elves has its own Halgrive conversations, during it and after it.
@@ -343,24 +344,24 @@ module.exports = function registerSheepHerderQuest(api) {
     if (!held(player, FEED_ITEM_ID)) player.getInventory().forceAdd(player, new Item(FEED_ITEM_ID, 1));
   }
 
-  /** The quest starts as Halgrive offers the feed (t199), not on the "Yes." before it. */
+  /**
+   * Continuing Halgrive's feed line starts the quest, on the tick the item box that hands the feed over opens
+   * (rsprox.com 93ca230a5cb74b7a9a70a1184af3e23b t258 to t263 and five more recordings).
+   */
   function startQuest(player) {
     if (quest.getStage(player) >= STAGE_STARTED) return;
     quest.setStage(player, STAGE_STARTED);
     player.sendMessage(questStartMessage(player, quest.name));
-    giveFeed(player);
   }
 
   /**
-   * Continuing his 100 coins line pays everything at once (t1301): the stage, the 3,100 coins, the
-   * experience and the scroll. His 3,000 coins line is sent on that tick too, so it stays in the chat
-   * history, but the scroll covers it before it can be read.
+   * Continuing his 3,000 coins line pays everything at once: the stage, the 3,100 coins, the experience and
+   * the scroll (rsprox.com 157fad2b7c7049c39bd04be6af5c4207 t292 to t297 and five more recordings).
    */
-  function finishQuest(player, npcId, line) {
+  function finishQuest(player) {
     if (!isDisposing(player) || !allSheepBurnt(player)) return;
     const feed = player.getInventory().getAmount(FEED_ITEM_ID);
     if (feed > 0) player.getInventory().deleteNumber(FEED_ITEM_ID, feed);
-    new NpcDialogue(0, npcId, line, "Councillor Halgrive", REWARD_HEAD).send(player);
     player.getPacketSender().sendInterfaceRemoval();
     quest.complete(player);
   }
@@ -369,8 +370,8 @@ module.exports = function registerSheepHerderQuest(api) {
     if (!HALGRIVE_NPC_IDS.has(request.npcId) || typeof request.text !== "string") return;
     const { player, text } = request;
     if (typeof request.step?.player === "string" && PLAYER_HEADS.has(text)) request.expression = PLAYER_HEADS.get(text);
-    if (text.startsWith(START_FEED_LINE)) request.before = () => startQuest(player);
-    else if (text.startsWith(REWARD_LINE)) request.before = () => finishQuest(player, request.npcId, text);
+    if (text.startsWith(START_FEED_LINE)) request.after = () => startQuest(player);
+    else if (text.startsWith(REWARD_LINE)) request.after = () => finishQuest(player);
     else if (PLAGUE_DOUBT_LINES.some((line) => text.startsWith(line)) && quest.getStage(player) < STAGE_STARTED) {
       request.skip = !otherQuest(player, "biohazard", "complete");
     }
@@ -406,22 +407,44 @@ module.exports = function registerSheepHerderQuest(api) {
   // Holding the player
   // ==========================================================================
 
-  /** Holds the player still. `settle` finishes what a logout would otherwise cut short. */
-  function hold(player, settle) {
+  const sendBusy = (player, value) => player.getPacketSender().sendVarbit(BUSY_VARBIT, value);
+
+  /**
+   * Holds the player still. `settle` finishes what a logout would otherwise cut short. The client is told
+   * a tick later, or at once when an arrive delay already held them (`delayed`): 157fad2b7c7049c39bd04be6af5c4207
+   * t81 and t82, t103 and t104, t215 and t216, against t207.
+   */
+  function hold(player, settle, delayed = false) {
     const state = { settle };
     busy.set(player, state);
     player.getMovementQueue().reset().setBlockMovement(true);
-    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    if (delayed) sendBusy(player, 1);
+    else TaskManager.submit(new CountdownTask(player, 1, () => {
+      if (busy.get(player) === state) sendBusy(player, 1);
+    }));
     return state;
   }
 
-  /** Whether `state` still held the player; they are free again either way. */
-  function release(player, state) {
+  /** Whether `state` still held the player; they can move again either way. `boxNext`: busyUntilRead turns busy off. */
+  function release(player, state, boxNext = false) {
     if (busy.get(player) !== state) return false;
     busy.delete(player);
     player.getMovementQueue().setBlockMovement(false);
-    player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    if (!boxNext) sendBusy(player, 0);
     return true;
+  }
+
+  /** Opens the box that ends a scene. Busy goes off as it closes (157fad2b7c7049c39bd04be6af5c4207 t85 to t89). */
+  function busyUntilRead(player, text) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
+    reading.add(player);
+  }
+
+  /** Its continue closes it, and so does any other click (31ae2e183e8f41c5b7bbb6367b949c67 t1455, the gate). */
+  function handleInterfaceClosed({ player }) {
+    if (!reading.has(player) || player.getPacketSender().getChatboxGroupId() === MESSAGE_BOX_GROUP) return;
+    reading.delete(player);
+    if (!busy.has(player)) sendBusy(player, 0);
   }
 
   // ==========================================================================
@@ -456,8 +479,13 @@ module.exports = function registerSheepHerderQuest(api) {
 
   const canStep = (npc, at, [dx, dy]) => npc.getMovementQueue().canWalkTo(at.transform(dx, dy), at);
 
+  /** Whether the map lets it step there. Somebody standing in the way only makes it wait (driveSheep). */
+  const isOpen = (npc, at, [dx, dy]) =>
+    RegionManager.canMovestart(at, at.transform(dx, dy), npc.getSize(), npc.getSize(), npc.getWalkClipArea());
+
+  /** An open side with somebody on it still counts: the sheep waits for it (2ffabf3c62dd482587cd002761c781e9 t28652 to t28655). */
   function nudgeDirection(player, npc, at) {
-    return NUDGE_ORDER.find((step) => !at.transform(...step).equals(player.getLocation()) && canStep(npc, at, step));
+    return NUDGE_ORDER.find((step) => !at.transform(...step).equals(player.getLocation()) && isOpen(npc, at, step));
   }
 
   /** Gives the sheep back to its own wandering, which walks it home when it is far from it. */
@@ -469,15 +497,26 @@ module.exports = function registerSheepHerderQuest(api) {
     const state = prodded.get(npc);
     if (!npc.isRegistered()) return releaseSheep(npc);
     // The first step is the tick after the prod.
-    if (World.getProcessCycle() === state.cycle) return;
+    const sinceProd = World.getProcessCycle() - state.cycle;
+    if (sinceProd === 0) return;
+    if (World.getProcessCycle() > state.homewardFrom) return releaseSheep(npc);
     if (state.left > 0 && canStep(npc, npc.getLocation(), state.step)) {
       state.left--;
       npc.getMovementQueue().reset();
       npc.getMovementQueue().walkStep(...state.step);
       return;
     }
-    state.left = 0;
-    if (Math.random() < RETURN_CHANCE) releaseSheep(npc);
+    // Somebody standing in its way only makes it wait: it goes on once they have left (93ca230a5cb74b7a9a70a1184af3e23b
+    // t458 to t461, with the player on its fourth tile, and nine more runs).
+    if (!isOpen(npc, npc.getLocation(), state.step)) state.left = 0;
+  }
+
+  /** On its "Baa" a standing sheep turns for home at once, a running one after the step it is taking (7cbe4841 t57, t58). */
+  function turnForHome({ npc, text }) {
+    const state = prodded.get(npc);
+    if (!state || text !== HOMEWARD_LINE) return;
+    if (state.left > 0) state.homewardFrom = World.getProcessCycle();
+    else releaseSheep(npc);
   }
 
   /** `pending` is the step it was already taking this tick: it still takes that one, then turns. */
@@ -501,7 +540,7 @@ module.exports = function registerSheepHerderQuest(api) {
       npc.setScriptedMovement(true);
       TaskManager.submit(task);
     }
-    Object.assign(state, { step, left: tiles, cycle: World.getProcessCycle() });
+    Object.assign(state, { step, left: tiles, homewardFrom: Infinity, cycle: World.getProcessCycle() });
   }
 
   const besideGate = (location) =>
@@ -526,9 +565,9 @@ module.exports = function registerSheepHerderQuest(api) {
         npc.setScriptedMovement(scripted);
         npc.setVisible(true);
       }));
-      if (!release(player, state)) return;
+      if (!release(player, state, true)) return;
       setProgress(player, index, PENNED);
-      messageBox(player, "The sheep obligingly jumps over the gate and into the enclosure!");
+      busyUntilRead(player, "The sheep obligingly jumps over the gate and into the enclosure!");
     }));
   }
 
@@ -570,7 +609,7 @@ module.exports = function registerSheepHerderQuest(api) {
       soundId: PROD_SOUND, source: npc, x: at.getX(), y: at.getY(), level: at.getZ(), loops: 1, radius: PROD_SOUND_RADIUS,
     });
     const ahead = pushDirection(player, at);
-    if (canStep(npc, at, ahead)) runSheep(npc, pending, ahead, PROD_TILES);
+    if (isOpen(npc, at, ahead)) runSheep(npc, pending, ahead, PROD_TILES);
     else runSheep(npc, pending, nudgeDirection(player, npc, at) ?? ahead, 1);
   }
 
@@ -600,7 +639,7 @@ module.exports = function registerSheepHerderQuest(api) {
       player.getPacketSender().sendInterfaceRemoval();
       npc.performAnimation(new Animation(SHEEP_DEATH_ANIM));
       TaskManager.submit(new CountdownTask(player, COLLAPSE_TICKS, () => {
-        if (release(player, state)) dropBones(player, npc, index);
+        if (release(player, state, true)) dropBones(player, npc, index);
       }));
     };
     player.getDialogueManager().startDialogues(
@@ -624,7 +663,7 @@ module.exports = function registerSheepHerderQuest(api) {
       goesGlobal: false,
       despawnDelay: BONES_DESPAWN_TICKS,
     });
-    messageBox(player, "You watch as the sheep collapses dead onto the floor.");
+    busyUntilRead(player, "You watch as the sheep collapses dead onto the floor.");
     api.emitCustomEvent("drops:received", { player, drops: [{ itemId: bones, amount: 1 }] });
     api.emitCustomEvent("loot-tracker:add-npc", { player, npcId: penned, items: [[bones, 1]] });
   }
@@ -668,15 +707,26 @@ module.exports = function registerSheepHerderQuest(api) {
       speak(player, "herding-the-sheep-using-sheep-bones-on-the-incinerator-while-that-sheep-is-in-the-pen");
       return;
     }
-    player.getInventory().deleteNumber(event.itemId, 1);
-    removeBankedBones(player, event.itemId);
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    afterArrival(api.core, player, () => burnBones(player, index, walkedUp));
+  }
+
+  /**
+   * Bones burn on the tick after the player reaches the incinerator plus live's arrive delay, or at once for a
+   * player already there (157fad2b7c7049c39bd04be6af5c4207: last step t205, bones in t207; clicked again there, t215).
+   */
+  function burnBones(player, index, walkedUp) {
+    const { bones } = SHEEP[index];
+    if (busy.has(player) || !held(player, bones) || player.isTeleportingReturn()) return;
+    player.getInventory().deleteNumber(bones, 1);
+    removeBankedBones(player, bones);
     player.sendMessage("You put the remains into the furnace.");
     player.performAnimation(new Animation(FURNACE_ANIM));
     player.getPacketSender().sendSound(FURNACE_SOUND, 1, 0);
     const burnt = () => {
       if (isDisposing(player)) setProgress(player, index, INCINERATED);
     };
-    const state = hold(player, burnt);
+    const state = hold(player, burnt, walkedUp);
     TaskManager.submit(new CountdownTask(player, BURN_TICKS, () => {
       if (!release(player, state)) return;
       burnt();
@@ -778,6 +828,7 @@ module.exports = function registerSheepHerderQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 5869,
     journalAsSent: true,
     buildJournal,
     onReward: grantReward,
@@ -790,10 +841,13 @@ module.exports = function registerSheepHerderQuest(api) {
   api.onNpcInteraction(handleNpcInteraction);
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnObject(handleItemOnObject, { noted: false });
+  ignoreInputWhenDue(api);
   api.onCustomEvent("door:toggle", guardPenGate);
+  api.onCustomEvent("npc:chatter", turnForHome);
   api.onCanEquip(canEquipSuit);
   api.onCustomEvent("equipment:changed", takeGlovesOff);
   api.onCustomEvent("quest:stage-changed", stageChanged);
+  api.onCustomEvent("interface:closed", handleInterfaceClosed);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onServerShutdown(handleShutdown);

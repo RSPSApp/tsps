@@ -151,6 +151,19 @@ The captures also confirm, unchanged: the Abyssal whip, the two-handed swords' s
   Turn and side-step animations without their own name use the walk.
 - **Dinh's bulwark's Pummel:** `human_dinhs_bulwark_crush` 7507 (Pummel is a crush attack; `_bash` is its special).
 
+## Cosmetic forms
+
+A weapon with an ornament kit, a dye or a paint is its plain weapon with another look (Wiki: Ornament kit). `plugins/items/CosmeticWeapons.plugin.js` makes every weapon in `plugins/items/data/ornament-kits.json` stand in for its plain one (`ItemAliases`), so it has the same special attack, cost, ranged weapon and weapon profile. An id with an entry of its own keeps it. Add a new form to the JSON, not to the specials.
+
+Item data (`item-gameplay.json`) is still per id: `tests/cosmetic-weapon-specials.test.cjs` compares every worn form with its plain item and names the differences the game itself has.
+
+Some forms have an animation of their own, because an animation can draw the held weapon itself (`replaceheldright`):
+
+- the ornamented godswords' specials: 7645, 7643, 7641 and 7639, one above the plain sword's (cache `ags/bgs/sgs/zgs_special_ornate_player`; Wiki, Armadyl godsword (or), Changes);
+- the Blazing blowpipe's shot: 10656 (cache `snakeboss_blowpipe_attack_ornament`; a live recording has a player shooting with it).
+
+Not done: the Rune crossbow (or) and the Heavy ballista (or) have animations in the cache too (`human_xbows_league03_attack`, `ballista02_attack` and `ballista02_special_attack`). No recording was found of a player using them, so both still play the plain weapon's.
+
 ## Arrow launch graphics
 
 The bow shows the arrow being drawn: the ammunition's `<ammo>_arrow_launch` spotanim (live OSRS with the twisted bow: `dragon_arrow_launch`, slot 1, height 96; the projectile `ii_dragon_arrow_normal_projanim` follows at cycle 41). Dragon arrows used `double_dragon_arrow_launch` (1111) for every bow, which drew two arrows: they now use `dragon_arrow_launch` (1116). The dark bow, which fires two, uses each arrow's `double_<ammo>_arrow_launch` (1104-1112) through its profile's `doubleStartGraphic`.

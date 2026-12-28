@@ -119,7 +119,7 @@ function player(stage = 0) {
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = { attrs, configs, varbits, log, xp, messages, inventory, equipment, index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inventory,
-    getEquipment: () => equipment, getPacketSender: () => packet, getDialogueManager: () => manager,
+    getEquipment: () => equipment, getBanks: () => [], getPacketSender: () => packet, getDialogueManager: () => manager,
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), getMaxLevel: () => 99, getCurrentLevel: () => 99 }),
     getMovementQueue: () => ({ isMovings: () => false, followX: -1, followY: -1, reset() { return this; }, addSteps(to) { location = to; return this; }, setBlockMovement() { return this; } }),
     getLocation: () => location, moveTo: to => { location = to; }, getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; },
@@ -412,7 +412,7 @@ test('q018 a dead guard stays dead, and Sigmund escapes instead of dying, once',
 test('q018 her body can be picked up again once it is lost, but not while it is in the bank', () => {
   const { h, p } = dttd(STAGE.BODY);
   let banked = true;
-  p.getBanks = () => [undefined, { contains: id => banked && id === I.ZANIK }];
+  p.getBanks = () => [undefined, { getAmount: id => banked && id === I.ZANIK ? 1 : 0 }];
   h.action(p, N.ZANIK_7, '8TfJKO');
   assert.equal(p.inventory.getAmount(I.ZANIK), 0);
   banked = false;

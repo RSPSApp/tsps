@@ -17,8 +17,11 @@ const { besideInventory, setBesideInventory } = require("../../interface/WindowI
 const ATTR_STORED = "tob:retrieval";
 const EMPTY_LINE = "The chest seems to be empty. If it did have any of your items, but you died before collecting them, they'll now be lost.";
 
+/** Recorded where the chest took a failed party's items (Wiki, Theatre of Blood). */
+const RETRIEVED_LINE = "A magical chest has retrieved some of your items. You can collect them from it outside the Theatre of Blood.";
+
 /** A raid's own deaths keep their items until it fails (storeAfterWipe), so no single death is inside. */
-const retrieval = createItemRetrieval({ attribute: ATTR_STORED, fee: 100000, states: { unpaid: 11, paid: 12 } });
+const retrieval = createItemRetrieval({ attribute: ATTR_STORED, fee: 100000, states: { unpaid: 11, paid: 12 }, retrieved: RETRIEVED_LINE });
 
 /**
  * Everything moves into the chest, replacing anything already there: carried, worn, in Guide prices, on offer in a trade or
@@ -65,4 +68,4 @@ module.exports = function registerTheatreRetrieval(api) {
   Shared.onObject(api, Shared.OBJECT.RETRIEVAL_CHEST, searchChest);
 };
 
-Object.assign(module.exports, retrieval, { ATTR_STORED, storeAfterWipe, searchChest });
+Object.assign(module.exports, retrieval, { ATTR_STORED, RETRIEVED_LINE, storeAfterWipe, searchChest });

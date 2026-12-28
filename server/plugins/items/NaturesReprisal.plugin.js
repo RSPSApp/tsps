@@ -71,6 +71,7 @@ function initialize(pluginApi) {
   EARTH_RUNE = I.EARTH_RUNE;
   staff = definePoweredStaff(api, {
     name: NAME,
+    called: NAME,
     chargesKey: CHARGES_KEY,
     maxCharges: MAX_CHARGES,
     pairs: [[CHARGED, UNCHARGED]],
@@ -145,10 +146,10 @@ function resolve(attacker) {
 /** Melee and Ranged attack like Magic does: a recorded projectile from up to 7 tiles, landing with it, one charge each. */
 function styleMethod(Base, look) {
   return new (class extends Base {
-    canAttack(character) {
+    canAttack(character, target) {
       const player = character.getAsPlayer();
-      if (charged(player)) return true;
-      player.sendMessage(NO_CHARGES);
+      if (!charged(player)) player.sendMessage(NO_CHARGES);
+      else if (!staff.refusesPlayer(player, target)) return true;
       player.getCombat().reset();
       return false;
     }

@@ -359,6 +359,17 @@ function isYrsa(npcId) {
   return npcId === core.NpcIdentifiers.YRSA || npcId === core.NpcIdentifiers.YRSA_2;
 }
 
+/** Yrsa's Makeover: the shoes her talk opens, with the transcript's own refusal before The Fremennik Trials. */
+const YRSA_REFUSAL = { page: "Yrsa", variant: "before-the-fremennik-trials-using-makeover-before-the-trials" };
+
+function yrsaMakeover({ player, npc, npcId }) {
+  const quest = { player, key: "fremennik_trials", complete: false };
+  api.emitCustomEvent("quest:is-complete", quest);
+  if (quest.complete) openMakeover(player, TYPE_SHOES);
+  else api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: YRSA_REFUSAL, exact: true, handled: false });
+  return true;
+}
+
 /**
  * Thessalia's Other-services (Transcript:Thessalia; league characters see her form that has the option, NPC 10478):
  * shoes, a haircut or a shave, and the Makeover Mage's screen, by the transcript's steps.
@@ -408,6 +419,7 @@ module.exports = {
   register(pluginApi) {
     init(pluginApi);
     pluginApi.onNpcInteraction("Thessalia", { Makeover: thessaliaMakeover, "Other-services": otherServices });
+    pluginApi.onNpcInteraction("Yrsa", { Makeover: yrsaMakeover });
     pluginApi.onCustomEvent("npc-dialogue:action", thessaliaAction);
     for (const name of HAIRDRESSER_NAMES) pluginApi.onNpcInteraction(name, { Haircut: haircut, Shave: shave });
     pluginApi.onNpcDialogueCondition(hairdresserCondition);

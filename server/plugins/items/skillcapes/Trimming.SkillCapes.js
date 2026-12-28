@@ -47,7 +47,9 @@ function trimOnLogin({ player }) {
 }
 
 /** An untrimmed cape picked up by a player with two 99s comes up trimmed. */
-function trimOnPickup({ player, groundItem }) {
+/** Wiki (Cape of Accomplishment): one brought by Telekinetic Grab stays untrimmed. */
+function trimOnPickup({ player, groundItem, source }) {
+  if (source === "telegrab") return;
   const item = groundItem?.getItem?.();
   if (!item || !TRIMMED_BY_ID.has(item.getId()) || Capes.count99s(player) < 2) return;
   item.setId(TRIMMED_BY_ID.get(item.getId()));

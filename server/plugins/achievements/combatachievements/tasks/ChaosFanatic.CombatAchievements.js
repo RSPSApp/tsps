@@ -5,7 +5,7 @@
  *   book lands on any player's tile, so a bystander's hit fails it for everyone.
  * - Praying to the Gods: "Kill the Chaos Fanatic 10 times without drinking any potion which
  *   restores prayer or leaving the Wilderness." His killer's kills are counted in a row; a
- *   prayer-restoring potion or leaving the Wilderness ("wilderness:left", Ferox Enclave included)
+ *   prayer-restoring potion (a Stat Restore Pot Share of one too) or leaving the Wilderness ("wilderness:left", Ferox Enclave included)
  *   starts the count over, and logging out doesn't (Wiki).
  * Chaos Fanatic Champion and Adept (10 and 25 kills) finish from the kill count.
  */
@@ -19,7 +19,7 @@ const PRAYING_KILLS_ATTRIBUTE = "combat-achievements:praying-to-the-gods-kills";
 
 /**
  * The Wiki's list (Praying to the Gods, "Strategy": only these), by the names "potions:drunk"
- * gives; a blighted super restore is a Super restore.
+ * and "potions:shared-dose" give; a blighted super restore is a Super restore.
  */
 const PRAYER_RESTORING_POTIONS = new Set([
   "Prayer potion", "Prayer regeneration potion", "Zamorak brew", "Super restore", "Sanfew serum",
@@ -57,6 +57,7 @@ module.exports = function attachChaosFanaticTasks(pluginApi, Fights) {
   api.persistAttribute(PRAYING_KILLS_ATTRIBUTE, 0);
   api.onNpcDeath(died);
   api.onCustomEvent("potions:drunk", drank);
+  api.onCustomEvent("potions:shared-dose", drank);
   api.onCustomEvent("wilderness:left", resetPrayingKills);
   Fights.onKill(NPC_NAME, {
     "Sorry, What Was That?": (fight) => fight.npc?.getAttribute?.(EXPLOSION_HIT_ATTRIBUTE) !== true,

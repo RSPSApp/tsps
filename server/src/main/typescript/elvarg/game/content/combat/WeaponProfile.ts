@@ -99,8 +99,12 @@ export class WeaponProfiles {
     }
 
     public static get(player: Player): WeaponCombatProfile | undefined {
-        const itemId = player.getEquipment().getItems()[Equipment.WEAPON_SLOT].getId();
-        const weaponProfile = this.byWeapon.get(player.getWeapon());
+        return this.forItem(this.equippedWeapon(player).getId(), player.getWeapon());
+    }
+
+    /** What `get` finds for the item's wielder, for an item not worn: its weapon type's profile, with the item's own over it. */
+    public static forItem(itemId: number, weapon: WeaponInterfaces | undefined): WeaponCombatProfile | undefined {
+        const weaponProfile = weapon ? this.byWeapon.get(weapon) : undefined;
         const itemProfile = ItemAliases.lookup(this.byItem, itemId);
         return itemProfile ? { ...weaponProfile, ...itemProfile } : weaponProfile;
     }
@@ -137,11 +141,15 @@ export class WeaponProfiles {
      * (ItemDefinition.ATTACK_SPEED_PARAM), then its weapon type's profile, then `fallback`.
      */
     public static attackSpeed(player: Player, fallback: number): number {
-        const weapon = this.equippedWeapon(player);
-        const cacheSpeed = weapon.getId() > 0 ? weapon.getDefinition().getAttackSpeed() : -1;
-        return ItemAliases.lookup(this.byItem, weapon.getId())?.attackSpeed
+        return this.itemAttackSpeed(this.equippedWeapon(player).getId(), player.getWeapon(), fallback);
+    }
+
+    /** An item's ticks between attacks, as attackSpeed finds it for the wielder. The player SDK reads it for an item not worn. */
+    public static itemAttackSpeed(itemId: number, weapon: WeaponInterfaces | undefined, fallback: number): number {
+        const cacheSpeed = itemId > 0 ? ItemDefinition.forId(itemId)?.getAttackSpeed() ?? -1 : -1;
+        return ItemAliases.lookup(this.byItem, itemId)?.attackSpeed
             ?? (cacheSpeed > 0 ? cacheSpeed : undefined)
-            ?? this.byWeapon.get(player.getWeapon())?.attackSpeed
+            ?? (weapon ? this.byWeapon.get(weapon)?.attackSpeed : undefined)
             ?? fallback;
     }
 
@@ -188,10 +196,7 @@ export class WeaponProfiles {
      * at 10) when the item's profile, as get merges it, has a Longrange fight type; `distance` when it has none (the salamanders).
      */
     public static itemLongRangeDistance(itemId: number, weapon: WeaponInterfaces | undefined, distance: number): number {
-        const weaponProfile = weapon ? this.byWeapon.get(weapon) : undefined;
-        const itemProfile = ItemAliases.lookup(this.byItem, itemId);
-        const profile = itemProfile ? { ...weaponProfile, ...itemProfile } : weaponProfile;
-        return profile?.longRangeFightType != null ? Math.min(MAX_ATTACK_RANGE, distance + LONGRANGE_EXTRA_TILES) : distance;
+        return this.forItem(itemId, weapon)?.longRangeFightType != null ? Math.min(MAX_ATTACK_RANGE, distance + LONGRANGE_EXTRA_TILES) : distance;
     }
 
     /** Melee reach: a profile's (halberds), or `fallback`. */
@@ -491,6 +496,17 @@ export class WeaponProfiles {
             hitDelays: [STANDARD_HIT],
             projectiles: [THROWN_PROJECTILE],
             fireSound: Sound.THROW_DART,
+        });
+        // The Spine is thrown as the stake is, with the throwing knife's sound; its 4 tiles are the cache's
+        // (rsprox 4288, tick 20966: sequence 7617, sound 2707, projectile 32/+5 a tile, 163 to 146).
+        this.register({
+            itemIds: [ItemIdentifiers.SPINE],
+            attackAnimation: 7617,
+            npcAttackAnimation: 7617,
+            longRangeFightType: FightType.DART_LONGRANGE,
+            hitDelays: [STANDARD_HIT],
+            projectiles: [THROWN_PROJECTILE],
+            fireSound: Sound.THROW_KNIFE,
         });
         // Wiki (Blackjack): 4-tick attack speed. The cache has no speed param for them, so the
         // blunt (warhammer) interface's 6 would apply.

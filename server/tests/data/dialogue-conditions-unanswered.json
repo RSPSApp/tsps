@@ -253,22 +253,6 @@
     "If the player has not paid Andras 1,000,000 coins for permanent access:": 1
    }
   },
-  "Andros Mai": {
-   "quest": {
-    "With at least one Vet'ion kill:": 1,
-    "With no Vet'ion kills:": 1
-   },
-   "items": {
-    "If the player does not have enough coins:": 1,
-    "If the player has enough coins:": 1,
-    "With both in the inventory:": 1,
-    "With only Viggora's chainmace in the inventory:": 1,
-    "With only the Claws of Callisto in the inventory:": 1
-   },
-   "state": {
-    "If the player has Viggora's chainmace or the Claws of Callisto:": 1
-   }
-  },
   "Another Slice of H.A.M.": {
    "scene": {
     "If that was the sixth artefact handed in:": 6,
@@ -348,6 +332,12 @@
     "If the player has two or more feathers stored:": 1
    }
   },
+  "Aranei bucket dealer": {
+   "scene": {
+    "If there are empty inventory slot(s):": 2,
+    "If there is no empty inventory slot(s):": 2
+   }
+  },
   "Archmage Sedridor": {
    "quest": {
     "If the player did not speak to the Mage of Zamorak about the abyssal incantation post-quest:": 1,
@@ -368,11 +358,6 @@
    "scene": {
     "If the player does not have items in Arno's collection:": 1,
     "If the player has items in Arno's Item Retrieval Service": 1
-   }
-  },
-  "Artur Hosidius": {
-   "scene": {
-    "If the player has lost Lunch by the Lancalliums:": 1
    }
   },
   "Assistant Marrow": {
@@ -494,8 +479,7 @@
   },
   "Banker (Darkmeyer)": {
    "items": {
-    "If the player does not have enough coins in their inventory or bank:": 1,
-    "If the player is not wearing Vyre noble clothing:": 1
+    "If the player does not have enough coins in their inventory or bank:": 1
    },
    "account": {
     "If the player has set up a bank PIN, an Authenticator and is playing on a Jagex Account:": 1
@@ -740,14 +724,6 @@
     "If the player is on a members world:": 1
    }
   },
-  "Bobawu": {
-   "refused": {
-    "If Monkey Madness II is not completed:": 1,
-    "If more than one lap has been completed:": 1,
-    "If no laps have been completed:": 1,
-    "If one lap has been completed:": 1
-   }
-  },
   "Bologa": {
    "own": {
     "If the player has at least level 50 Prayer while wearing a Zamorakian item and having 75,000 coins:": 1,
@@ -812,12 +788,8 @@
   },
   "Brundt the Chieftain": {
    "own": {
-    "If the player does not have at least 50,000 coins:": 1,
-    "If the player has at least 50,000 coins:": 1,
     "If the player has completed Mountain Daughter:": 1,
-    "If the player has lost V's shield:": 1,
-    "If the player has not completed Mountain Daughter:": 1,
-    "If the player still has V's shield:": 1
+    "If the player has not completed Mountain Daughter:": 1
    },
    "scene": {
     "If the player has completed Lunar Diplomacy:": 1,
@@ -1149,17 +1121,6 @@
     "Otherwise:": 1
    }
   },
-  "Cobado": {
-   "refused": {
-    "If the player does not have an orange on their head:": 1,
-    "If the player has an orange on their head and all of the Varlamore tokens, and has not received the reward yet:": 1,
-    "If the player has an orange on their head, the purple token but not all of the other tokens, and has not received the blueberry muffin:": 1,
-    "If the player has an orange on their head:": 1
-   },
-   "items": {
-    "If the player hasn't received the one coin yet:": 1
-   }
-  },
   "Cold War": {
    "scene": {
     "If missing the hammer:": 1,
@@ -1281,19 +1242,7 @@
     "If Protect from Melee is active:": 1
    }
   },
-  "Dark Mage": {
-   "items": {
-    "If the Iban staff has full 120 charges left:": 1,
-    "If the player has at least 200,000 coins in inventory:": 1,
-    "If the player has less than 100,000 coins:": 1
-   }
-  },
   "Dark Mage (Abyss)": {
-   "refused": {
-    "If the player already has a Colossal pouch:": 1,
-    "If the player does not have a free inventory space:": 1,
-    "If the player has a free inventory space:": 1
-   },
    "scene": {
     "When given a reward casket:": 1,
     "When given another clue scroll:": 1,
@@ -1377,22 +1326,6 @@
     "If the player selects herbs:": 1,
     "If the player selects logs:": 1,
     "If the player selects ore:": 1
-   }
-  },
-  "Derse Venator": {
-   "quest": {
-    "With at least one Callisto kill:": 1,
-    "With no Callisto kills:": 1
-   },
-   "items": {
-    "If the player does not have enough coins:": 1,
-    "If the player has enough coins:": 1,
-    "With both in the inventory:": 1,
-    "With only Craw's bow in the inventory:": 1,
-    "With only the Fangs of Venenatis in the inventory:": 1
-   },
-   "state": {
-    "If the player has Craw's bow or the Fangs of Venenatis:": 1
    }
   },
   "Desert Treasure II - The Fallen Empire": {
@@ -1538,17 +1471,6 @@
     "Before a certain event in While Guthix Sleeps:": 1
    }
   },
-  "Dream Mentor": {
-   "scene": {
-    "If the player does not have any free inventory space:": 2,
-    "If the player does not have at least 30,000 coins:": 1,
-    "If the player has a Lunar staff, but has lost any of their Lunar equipment:": 1,
-    "If the player has at least 1 free inventory space:": 2,
-    "If the player has at least 30,000 coins:": 1,
-    "If the player has enough money:": 1,
-    "If the player has lost their Lunar staff:": 1
-   }
-  },
   "Drew": {
    "own": {
     "If the player does not have any buckets of sand stored:": 1,
@@ -1634,16 +1556,6 @@
     "During The Giant Dwarf:": 1
    }
   },
-  "Dwarven Boatman (ore hauler)": {
-   "items": {
-    "If the player has 1 gold ore:": 1,
-    "If the player has no gold ore:": 1,
-    "If the player is wearing the Ring of Charos(a):": 1
-   },
-   "account": {
-    "If the player does not have sufficient bank space or is an Ultimate Ironman:": 1
-   }
-  },
   "Dwarven Ferryman": {
    "scene": {
     "If the player has fewer than 2 coins:": 1
@@ -1653,12 +1565,6 @@
    "scene": {
     "If the player is female:": 1,
     "If the player is male:": 1
-   }
-  },
-  "Eadgar": {
-   "items": {
-    "If the player does not have any logs:": 1,
-    "If the player has a set of logs:": 1
    }
   },
   "Eblis": {
@@ -1986,15 +1892,11 @@
     "If the player has a follower:": 1
    }
   },
-  "Forgettable Tale...": {
-   "items": {
-    "With 2 gp:": 1,
-    "With 20 gp:": 1,
-    "Without 2 gp:": 1,
-    "Without 20 gp:": 1
-   }
-  },
   "Fossegrimen": {
+   "scene": {
+    "If the player does not have an unenchanted lyre:": 1,
+    "If the player has an unenchanted lyre:": 1
+   },
    "quest": {
     "If the player has completed the Fremennik Easy Diary:": 1,
     "If the player has completed the Fremennik Elite Diary:": 1,
@@ -2003,7 +1905,6 @@
     "If the player has not completed any part of the Fremennik Diary:": 1
    },
    "items": {
-    "If the player has a raw manta ray:": 1,
     "If the player has an unenchanted lyre:": 1
    },
    "state": {
@@ -2068,9 +1969,6 @@
    }
   },
   "Garden of Tranquillity": {
-   "scene": {
-    "If the player has inventory space:": 1
-   },
    "quest": {
     "(If the player sided with Lucien:)": 1,
     "If the player has not yet seen the recording of the Draynor Bank Robbery:": 1,
@@ -2148,12 +2046,6 @@
     "If the player does not respond in time:": 1,
     "Upon spawning in for the player:": 1,
     "While waiting for a response by the player:": 1
-   }
-  },
-  "Geoff": {
-   "quest": {
-    "If the player has never trapped goats before:": 1,
-    "If the player has trapped goats before first speaking to Geoff:": 1
    }
   },
   "Ghommal": {
@@ -2249,24 +2141,6 @@
     "Trainer Nacklepen:": 1,
     "Wingstone:": 1,
     "Wurbel:": 1
-   }
-  },
-  "Gilbert": {
-   "items": {
-    "If the player already has a cape:": 1,
-    "If the player already has a flower crown:": 1,
-    "If the player already has a jumper:": 1,
-    "If the player already has a scarf:": 1,
-    "If the player already has a shirt:": 1
-   },
-   "account": {
-    "If the player completed the 2022 Pride event:": 1,
-    "If the player did not complete the 2022 Pride event:": 1,
-    "If the player has completed the 2024 Pride event": 1
-   },
-   "state": {
-    "If the player has already received a flower crown:": 1,
-    "If the player has not yet received a flower crown:": 1
    }
   },
   "Giles": {
@@ -2385,12 +2259,6 @@
    "state": {
     "If the player is not the group's leader:": 1,
     "If the player is the group's leader:": 1
-   }
-  },
-  "Guard (Mountain Camp)": {
-   "quest": {
-    "If the player has done The Fremennik Trials:": 1,
-    "If the player has not done The Fremennik Trials:": 1
    }
   },
   "Guard Vemmeldo": {
@@ -2527,22 +2395,10 @@
     "If you've lost the bearhead": 1
    }
   },
-  "Hameln the Jester": {
-   "items": {
-    "If the player doesn't have the parchment:": 1,
-    "If the player has the parchment:": 1
-   }
-  },
   "Harminia": {
    "state": {
     "If the player has achieved Champion rank but not Grand Champion rank:": 2,
     "If the player has achieved Grand Champion rank:": 2
-   }
-  },
-  "Haunted Mine": {
-   "quest": {
-    "After asking if there is another way into the mines:": 1,
-    "Before asking if there is any other way in:": 1
    }
   },
   "Helpful Spirit": {
@@ -2832,11 +2688,6 @@
     "If the bank has space:": 1
    }
   },
-  "Jorral": {
-   "scene": {
-    "If the player's inventory is full:": 2
-   }
-  },
   "Julia": {
    "chat": {
     "If Julia is distracting a wealthy citizen while being talked to": 1
@@ -2956,6 +2807,13 @@
     "If the player has completed Shield of Arrav:": 2
    }
   },
+  "King's Ransom": {
+   "own": {
+    "After showing all 3 pieces of evidence to the guard:": 1,
+    "If the player already has an animate rock scroll": 1,
+    "If the player has lost the scrap paper": 1
+   }
+  },
   "Knight of Varlamore (Kourend Castle)": {
    "quest": {
     "If the player completed In Search of Knowledge:": 1
@@ -3017,18 +2875,12 @@
    }
   },
   "Laidee Gnonock": {
-   "refused": {
-    "With a Slayer helmet:": 1,
-    "Without a Slayer helmet:": 1
-   },
    "scene": {
     "If the player does not have free inventory space:": 1,
     "If the player has one free inventory space:": 1
    },
    "state": {
-    "If the player has claimed the elite, master, or grandmaster rewards:": 1,
-    "If the player has claimed the rewards for any combat tier:": 1,
-    "If the player has unclaimed rewards:": 1
+    "If the player has claimed the rewards for any combat tier:": 1
    }
   },
   "Lammy Langle": {
@@ -3238,11 +3090,6 @@
    "items": {
     "If the player does not have any more open inventory spaces:": 1,
     "If the player has another open inventory space:": 1
-   }
-  },
-  "Lucien": {
-   "scene": {
-    "If the player doesn't have a Pendant of Lucien in their possession:": 2
    }
   },
   "Lumbridge Guide": {
@@ -3526,27 +3373,12 @@
     "With a full inventory:": 1
    }
   },
-  "Monkey Madness I": {
-   "scene": {
-    "If the player lost the 10th squad sigil:": 1
-   }
-  },
   "Morgiana": {
    "scene": {
     "After talking to Ali the Tea Seller:": 1
    },
    "chat": {
     "After talking to Ali the Tea Seller:": 1
-   }
-  },
-  "Morris": {
-   "quest": {
-    "After progressing far enough in Land of the Goblins:": 1
-   }
-  },
-  "Mourning's End Part II": {
-   "scene": {
-    "After the player has turned in all the items:": 1
    }
   },
   "Mr. Mordaut": {
@@ -3808,15 +3640,6 @@
    "quest": {
     "After a certain event in While Guthix Sleeps:": 1,
     "Before a certain event in While Guthix Sleeps:": 1
-   },
-   "items": {
-    "If the player does not have any free inventory space:": 2,
-    "If the player does not have at least 30,000 coins:": 1,
-    "If the player has a Lunar staff, but has lost any of their Lunar equipment:": 1,
-    "If the player has at least 1 free inventory space:": 2,
-    "If the player has at least 30,000 coins:": 1,
-    "If the player has enough money:": 1,
-    "If the player has lost their Lunar staff:": 1
    }
   },
   "Operator": {
@@ -3868,11 +3691,6 @@
     "If the player has plant pot smashing enabled:": 1
    }
   },
-  "Pandemonium": {
-   "items": {
-    "If the player lost the old cup:": 3
-   }
-  },
   "Pandur Hosidius": {
    "quest": {
     "If the player doesn't have enough Hosidius favour:": 1,
@@ -3905,12 +3723,6 @@
    "items": {
     "If the player has a Grand seed pod": 1,
     "If the player has a Mint cake": 1
-   }
-  },
-  "Perdu": {
-   "items": {
-    "If the player does have a parchment in their inventory:": 1,
-    "If the player does not have a parchment in their inventory:": 1
    }
   },
   "Perilous Moons": {
@@ -3949,22 +3761,6 @@
     "If the player has enough numulite:": 1,
     "If the player has not paid the entry fee:": 1,
     "If the player has paid the entry fee:": 1
-   }
-  },
-  "Phabelle Bile": {
-   "quest": {
-    "With at least one Venenatis kill:": 1,
-    "With no Venenatis kills:": 1
-   },
-   "items": {
-    "If the player does not have enough coins:": 1,
-    "If the player has enough coins:": 1,
-    "With both in the inventory:": 1,
-    "With only Thammaron's sceptre in the inventory:": 1,
-    "With only the Skull of Vet'ion in the inventory:": 1
-   },
-   "state": {
-    "If the player has Thammaron's sceptre or the Skull of Vet'ion:": 1
    }
   },
   "Pillory Guard": {
@@ -4027,11 +3823,6 @@
   "Prince Ali Rescue": {
    "scene": {
     "If the player has inventory space:": 2
-   },
-   "items": {
-    "If the player is carrying 101 or more coins:": 1,
-    "If the player is carrying 21-100 coins:": 1,
-    "If the player is carrying a pot of flour:": 1
    }
   },
   "Prince Itzla Arkan": {
@@ -4058,11 +3849,6 @@
   "Prying Times": {
    "scene": {
     "If the player drinks the \"grog\" whilst on a boat:": 1
-   }
-  },
-  "Purple Pewter Secretary": {
-   "own": {
-    "If the player is talking to the Purple Pewter Secretary and wearing H.A.M. robes:": 1
    }
   },
   "Quiz Master": {
@@ -4137,7 +3923,6 @@
   },
   "Recipe for Disaster/Another Cook's Quest": {
    "scene": {
-    "If the player has asked at least one question": 1,
     "If the player has inspected Evil Dave:": 1,
     "If the player has inspected Pirate Pete:": 1,
     "If the player has inspected Skrach Uglogwee:": 1,
@@ -4164,11 +3949,6 @@
     "If the player sided with Lucien in Temple of Ikov:": 1,
     "If the player sided with the Guardians of Armadyl in Temple of Ikov:": 1,
     "If the player sided with the cultists in Hazeel Cult:": 2
-   }
-  },
-  "Recipe for Disaster/Freeing the Mountain Dwarf": {
-   "items": {
-    "With a Ring of Charos(a) equipped": 1
    }
   },
   "Recruitment Drive": {
@@ -4329,17 +4109,6 @@
     "The gemstone crab is south west:": 1,
     "The gemstone crab is south:": 1,
     "While the gemstone crab is moving:": 1
-   },
-   "state": {
-    "If the gemstone crab is not nearby:": 1,
-    "The gemstone crab is nearby:": 1,
-    "The gemstone crab is north east:": 1,
-    "The gemstone crab is north west:": 1,
-    "The gemstone crab is north:": 1,
-    "The gemstone crab is south east:": 1,
-    "The gemstone crab is south west:": 1,
-    "The gemstone crab is south:": 1,
-    "While the gemstone crab is moving:": 1
    }
   },
   "Rune Mysteries": {
@@ -4468,12 +4237,6 @@
     "If the player inputs more than 1:": 1
    }
   },
-  "Selim": {
-   "items": {
-    "If the player has no sq'irkjuice in their inventory": 1,
-    "If the player has sq'irkjuice in their inventory": 1
-   }
-  },
   "Seravel": {
    "items": {
     "If the player has at least 25gp:": 2,
@@ -4498,11 +4261,6 @@
    "chat": {
     "If the player has already talked to the Servant:": 1,
     "If the player has not talked to the Servant previously:": 1
-   }
-  },
-  "Shades of Mort'ton": {
-   "chat": {
-    "If the player has chose one of the above options in this conversation": 1
    }
   },
   "Shadow of the Storm": {
@@ -4569,17 +4327,9 @@
     "If the player is in the Phoenix Gang:": 1
    }
   },
-  "Shilo Village": {
-   "scene": {
-    "Unknown condition:": 1
-   }
-  },
   "Shipwright Sally": {
    "items": {
     "If the player doesn't have enough coins:": 1
-   },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
    },
    "state": {
     "After choosing a boat:": 1,
@@ -4614,9 +4364,6 @@
   "Shipwright Sarah": {
    "items": {
     "If the player doesn't have enough coins:": 1
-   },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
    },
    "state": {
     "After choosing a boat:": 1,
@@ -4674,9 +4421,6 @@
    "items": {
     "If the player doesn't have enough coins:": 1
    },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
-   },
    "state": {
     "After choosing a boat:": 1,
     "If the player's chosen boat has items in cargo:": 2,
@@ -4693,9 +4437,6 @@
   "Shipwright Sigrun": {
    "items": {
     "If the player doesn't have enough coins:": 1
-   },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
    },
    "state": {
     "After choosing a boat:": 1,
@@ -4714,9 +4455,6 @@
    "items": {
     "If the player doesn't have enough coins:": 1
    },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
-   },
    "state": {
     "After choosing a boat:": 1,
     "If the player's chosen boat has items in cargo:": 2,
@@ -4733,9 +4471,6 @@
   "Shipwright Silrien": {
    "items": {
     "If the player doesn't have enough coins:": 1
-   },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
    },
    "state": {
     "After choosing a boat:": 1,
@@ -4754,9 +4489,6 @@
    "items": {
     "If the player doesn't have enough coins:": 1
    },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
-   },
    "state": {
     "After choosing a boat:": 1,
     "If the player's chosen boat has items in cargo:": 2,
@@ -4773,9 +4505,6 @@
   "Shipwright Soraya": {
    "items": {
     "If the player doesn't have enough coins:": 1
-   },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
    },
    "state": {
     "After choosing a boat:": 1,
@@ -4811,9 +4540,6 @@
    "items": {
     "If the player doesn't have enough coins:": 1
    },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
-   },
    "state": {
     "After choosing a boat:": 1,
     "If the player's chosen boat has items in cargo:": 2,
@@ -4830,9 +4556,6 @@
   "Shipwright Steve": {
    "items": {
     "If the player doesn't have enough coins:": 1
-   },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
    },
    "state": {
     "After choosing a boat:": 1,
@@ -4967,10 +4690,8 @@
     "If the player has not bought loot keys access yet:": 1,
     "If valuables were set to be dropped on the floor:": 1,
     "If valuables were set to be sent to loot keys:": 1,
-    "With 1 million coins in the inventory:": 1,
     "With at least one player kill in the wilderness:": 1,
-    "With no player kills in the wilderness:": 1,
-    "Without 1 million coins in the inventory:": 1
+    "With no player kills in the wilderness:": 1
    }
   },
   "Sleve McDichael": {
@@ -5253,11 +4974,6 @@
     "If Tenoch is the traitor:": 2
    }
   },
-  "Terry Balando": {
-   "scene": {
-    "If Desert Treasure I has been completed:": 1
-   }
-  },
   "The Ascent of Arceuus": {
    "quest": {
     "If the player has completed The Queen of Thieves:": 1,
@@ -5292,14 +5008,9 @@
     "If the player reclaims one medallion:": 1
    }
   },
-  "The Collector": {
-   "items": {
-    "If the player does not have a collection log in their inventory or bank:": 1,
-    "If the player has a collection log in their inventory or bank:": 1
-   }
-  },
   "The Curse of Arrav": {
    "scene": {
+    "If the player attempts to open the eastern door without speaking to Arrav:": 1,
     "If the player does not have a key:": 1,
     "If the player has already used the key:": 1,
     "If the player has asked another question:": 1,
@@ -5313,11 +5024,6 @@
    "state": {
     "If the player speaks to Elias after reading his message:": 1,
     "If the player speaks to Elias before receiving his message:": 1
-   }
-  },
-  "The Dig Site": {
-   "quest": {
-    "If the player's skill levels are lower than the quest requirements:": 1
    }
   },
   "The Feud": {
@@ -5368,7 +5074,6 @@
   },
   "The Fremennik Exiles": {
    "scene": {
-    "If the player has a raw manta ray:": 1,
     "If the player has an unenchanted lyre:": 1,
     "If the player has completed the Fremennik Easy Diary:": 1,
     "If the player has completed the Fremennik Elite Diary:": 1,
@@ -5414,6 +5119,23 @@
    "scene": {
     "If the player already has the parchment:": 1,
     "If the player doesn't have the parchment:": 1
+   }
+  },
+  "The Great Brain Robbery": {
+   "scene": {
+    "If the player fills the crate with 10 cats:": 1,
+    "If the player has all of the needed parts:": 1,
+    "If the player has all the required materials:": 1,
+    "If the player has built the false bottom:": 1,
+    "If the player has finished building the crate:": 1,
+    "If the player has ran out of nails whilst building the false bottom:": 1,
+    "If the player lights the fuse with a light source other than a tinderbox:": 1,
+    "If the player lights the fuse with a tinderbox:": 1,
+    "If the player reads the book:": 1,
+    "If the player recites the prayer whilst wearing the holy symbol:": 1,
+    "If the player recites the prayer with the book but is not wearing the holy symbol:": 1,
+    "If the player runs out of nails whilst building the crate:": 1,
+    "If the player stores anything other than a cat or a noted clockwork cat:": 1
    }
   },
   "The Knight's Sword": {
@@ -5854,12 +5576,6 @@
     "If the player has the supplies:": 5
    }
   },
-  "Wolfbone": {
-   "refused": {
-    "If the player does not have the Weiss fire notes:": 1,
-    "If the player has a copy of the Weiss fire notes:": 1
-   }
-  },
   "Woman (East Ardougne)": {
    "quest": {
     "After Song of the Elves:": 1
@@ -5915,11 +5631,6 @@
    },
    "account": {
     "If the player is on a PvP world:": 1
-   }
-  },
-  "Yadech Strongarm": {
-   "state": {
-    "If the player has no tokens to claim:": 1
    }
   },
   "Yama": {

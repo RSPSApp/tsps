@@ -181,14 +181,10 @@ test("the autocast set on a staff comes back at login", (t) => {
   assert.equal(relogged.getPacketSender().getVarbit(AUTOCAST_SET_VARBIT), 1);
 });
 
-// Two departures from live that this change leaves open. The suite stays green while they are, and each becomes a
-// plain test once its fix lands.
-
-// Wiki (Autocast): "The autocast setting is remembered, unless you equip a staff that cannot autocast the
-// chosen spell"; the 21 February 2019 update adds "Magical weapons which share the same spell selections will
-// now remember previously chosen spells for autocasting". So the staff that could cast the spell keeps its
-// choice while another staff is wielded. One recording of the scenario settles it.
-test("a staff that cannot autocast the chosen spell keeps the first staff's choice", { todo: true }, (t) => {
+// Update of 21 February 2019: "if you switch to, say, a Fire staff which cannot cast ancients, it correctly switches to
+// a melee mode, this then has changed the combat mode for all staves, so re-equipping that Ancient staff will not put it
+// back into autocast mode."
+test("a staff that cannot autocast the chosen spell ends the autocast for the first staff too", (t) => {
   const p = newPlayer(t);
   p.setSpellbook(core.MagicSpellbook.ANCIENT);
   wield(p, I.MASTER_WAND);
@@ -199,26 +195,8 @@ test("a staff that cannot autocast the chosen spell keeps the first staff's choi
   assert.equal(Autocasting.isActive(p), false, "the staff of fire casts no Ancient Magicks");
 
   wield(p, I.MASTER_WAND);
-  assert.equal(p.getCombat().getAutocastSpell(), CombatSpells.ICE_BARRAGE.getSpell(),
-    "the master wand remembers Ice Barrage");
-  assert.equal(Autocasting.isActive(p), true);
-});
-
-// Wiki (Autocast): the other exception is equipping a staff "within 12 seconds after attacking a player in a
-// PVP area" - a weapon switch there, with no fight running, leaves the setting alone.
-test("a weapon switch in the Wilderness leaves an autocast alone", { todo: true }, (t) => {
-  const p = newPlayer(t);
-  p.setLocation(new core.Location(3100, 3550, 0)); // level 20 Wilderness
-  wield(p, STAFF());
-  Autocasting.setAutocast(p, CombatSpells.FIRE_WAVE.getSpell());
-  assert.equal(Autocasting.isActive(p), true);
-
-  wield(p, BOW());
-  assert.equal(p.getPacketSender().getVarbit(AUTOCAST_SET_VARBIT), 0, "the bow shows no autocast");
-
-  wield(p, STAFF());
-  assert.equal(Autocasting.isActive(p), true, "the staff still autocasts Fire Wave");
-  assert.equal(p.getPacketSender().getVarbit(AUTOCAST_SET_VARBIT), 1);
+  assert.equal(p.getCombat().getAutocastSpell(), null);
+  assert.equal(Autocasting.isActive(p), false);
 });
 
 // The key used to be registered by persistAttribute(), which only runs while a save is written: a server that had

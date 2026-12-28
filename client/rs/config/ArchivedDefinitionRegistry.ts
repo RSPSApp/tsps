@@ -9,6 +9,7 @@ import { ObjType } from "./objtype/ObjType";
 import { SeqType } from "./seqtype/SeqType";
 import type { Type } from "./Type";
 import type { TypeConstructor } from "./TypeLoader";
+import { VarBitType } from "./vartype/bit/VarBitType";
 
 export type ArchivedDefinitionKind = "npc" | "loc" | "obj" | "seq";
 export interface ArchivedDefinitionRow {
@@ -20,11 +21,34 @@ export interface ArchivedDefinitionRow {
     crc: number;
     expectedCurrentCrc?: number;
 }
+/**
+ * Cache files a bundle carries whole, under the id live gives them: models and varbits its
+ * definitions name, and the enums, DB rows and client scripts that list its items. Nothing in them
+ * is rebound, so an id is either past the running cache's own or replaces a file whose checksum it
+ * names.
+ */
+export type ArchivedFileKind = "model" | "varbit" | "enum" | "dbrow" | "script";
+export interface ArchivedFileRow {
+    kind: ArchivedFileKind;
+    id: number;
+    symbol?: string;
+    dataBase64: string;
+    crc: number;
+    expectedCurrentCrc?: number;
+}
+/** A definition of the running cache that a bundle's own refer to as it is: a placeholder template, a morph's native look. */
+export interface ArchivedNativeRow {
+    kind: ArchivedDefinitionKind;
+    id: number;
+    crc: number;
+}
 export interface ArchivedDefinitionBundle {
     id: string;
     targetCache: Pick<CacheInfo, "name" | "game" | "revision">;
     sourceCache: CacheInfo;
     definitions: ArchivedDefinitionRow[];
+    files?: ArchivedFileRow[];
+    natives?: ArchivedNativeRow[];
 }
 export interface ArchivedDefinitionContext {
     cacheInfo: CacheInfo;
@@ -34,17 +58,43 @@ export interface ArchivedDefinitionContext {
         name: string;
         data?: Int8Array;
     };
+    /**
+     * The running cache's own file, undefined when it has none. The server checks each carried file
+     * against it. The client, which streams models and scripts as it needs them, leaves this out:
+     * its cache is the bundle's target cache, the one the server checked.
+     */
+    currentFile?(kind: ArchivedFileKind, id: number): Int8Array | undefined;
 }
 
 const constructors: Record<ArchivedDefinitionKind, TypeConstructor<Type>> = {
     npc: NpcType, loc: LocType, obj: ObjType, seq: SeqType,
 };
 const kinds: readonly ArchivedDefinitionKind[] = ["npc", "loc", "obj", "seq"];
+export const archivedFileKinds: readonly ArchivedFileKind[] = ["model", "varbit", "enum", "dbrow", "script"];
+const MIN_MODEL_BYTES = 18;
+type ArchivedFile = { readonly symbol?: string; readonly data: Int8Array; readonly source: ArchivedTypeSource };
 const targetKey = (kind: ArchivedDefinitionKind, id: number) => kind + ":" + id;
 const sourceKey = (bundle: string, kind: ArchivedDefinitionKind, id: number) => bundle + ":" + kind + ":" + id;
 const nameKey = (bundle: string, kind: ArchivedDefinitionKind, symbol: string) => bundle + ":" + kind + ":" + symbol;
 const validCrc = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
 const validId = (value: number) => Number.isInteger(value) && value >= 0 && value < 0xffff;
+const validFileId = (kind: ArchivedFileKind, id: number) => kind === "model" ? Number.isInteger(id) && id > 0 && id <= 0xffffff : validId(id);
+const validSymbol = (value: unknown): value is string => typeof value === "string" && /^[a-zA-Z0-9_]+$/.test(value);
+
+function decodePayload(dataBase64: unknown, crc: unknown): Uint8Array {
+    if (typeof dataBase64 !== "string" || dataBase64.length > 87384 ||
+        !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(dataBase64)) {
+        throw new Error("Invalid archived definition payload");
+    }
+    const data = Uint8Array.from(atob(dataBase64), character => character.charCodeAt(0));
+    if (!validCrc(crc) || crc32(data) !== crc) throw new Error("Archived source CRC checksum mismatch");
+    return data;
+}
+
+const noFiles = (): Record<ArchivedFileKind, Map<number, ArchivedFile>> =>
+    ({ model: new Map(), varbit: new Map(), enum: new Map(), dbrow: new Map(), script: new Map() });
+const noNames = (): Record<ArchivedDefinitionKind, Map<number, string>> =>
+    ({ npc: new Map(), loc: new Map(), obj: new Map(), seq: new Map() });
 
 /**
  * Validates complete bundles before replacing a cache-bound view. It never
@@ -55,6 +105,8 @@ export class ArchivedDefinitionRegistry {
     /** The same sources by kind and numeric id: every type load asks, so no key string is built. */
     private sourcesByKind = new Map<ArchivedDefinitionKind, Map<number, ArchivedTypeSource>>();
     private names = new Map<string, number>();
+    private files = noFiles();
+    private liveNames = noNames();
     private bundles: readonly ArchivedDefinitionBundle[] = [];
     private counts: Record<ArchivedDefinitionKind, number>;
     private readonly nativeCounts: Record<ArchivedDefinitionKind, number>;
@@ -83,6 +135,9 @@ export class ArchivedDefinitionRegistry {
         const counts = { ...this.nativeCounts };
         const bundleIds = new Set<string>();
         const decoded = new Map<string, { type: Type; bundle: string; row: ArchivedDefinitionRow }>();
+        const files = noFiles();
+        const liveNames = noNames();
+        const natives = new Set<string>();
 
         for (const bundle of bundles) {
             if (!bundle || typeof bundle.id !== "string" || !/^[a-z0-9][a-z0-9_-]*$/.test(bundle.id) || bundleIds.has(bundle.id)) {
@@ -110,7 +165,7 @@ export class ArchivedDefinitionRegistry {
                 if (row.kind === "seq" && !this.sequencesSupported) {
                     throw new Error("Archived sequences need the native sequence count");
                 }
-                if (typeof row.symbol !== "string" || !/^[a-zA-Z0-9_]+$/.test(row.symbol)) {
+                if (!validSymbol(row.symbol)) {
                     throw new Error("Invalid archived definition symbol");
                 }
                 const key = targetKey(row.kind, row.id);
@@ -119,12 +174,7 @@ export class ArchivedDefinitionRegistry {
                 if (sources.has(key) || sourceIds.has(original) || names.has(name)) {
                     throw new Error("Duplicate archived definition target, source or symbol");
                 }
-                if (typeof row.dataBase64 !== "string" || row.dataBase64.length > 87384 ||
-                    !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(row.dataBase64)) {
-                    throw new Error("Invalid archived definition payload");
-                }
-                const data = Uint8Array.from(atob(row.dataBase64), character => character.charCodeAt(0));
-                if (!validCrc(row.crc) || crc32(data) !== row.crc) throw new Error("Archived source CRC checksum mismatch");
+                decodePayload(row.dataBase64, row.crc);
                 if (row.id < this.nativeCounts[row.kind]) {
                     if (row.kind !== "obj") throw new Error("Archived definition collides with an existing native type");
                     const current = this.context.currentDefinition(row.kind, row.id);
@@ -142,15 +192,31 @@ export class ArchivedDefinitionRegistry {
                 sourceIds.set(original, row.id);
                 counts[row.kind] = Math.max(counts[row.kind], row.id + 1);
                 decoded.set(key, { type, bundle: bundle.id, row });
+                if (row.id === row.sourceId && row.expectedCurrentCrc === undefined) {
+                    liveNames[row.kind].set(row.id, row.symbol);
+                }
+            }
+            this.readFiles(bundle, sourceInfo, files);
+            for (const row of bundle.natives ?? []) {
+                if (!row || !kinds.includes(row.kind) || !validId(row.id) || row.id >= this.nativeCounts[row.kind] || !validCrc(row.crc)) {
+                    throw new Error("Invalid native definition reference");
+                }
+                const current = this.context.currentDefinition(row.kind, row.id);
+                if (!current.data || crc32(new Uint8Array(current.data)) !== row.crc) {
+                    throw new Error("Native " + row.kind + " " + row.id + " is not the one the bundle refers to");
+                }
+                natives.add(sourceKey(bundle.id, row.kind, row.id));
             }
         }
 
-        // All definition references are bound inside their source bundle. This
+        // All definition references are bound inside their source bundle, or to a native
+        // definition the bundle names. This
         // includes item/placeholder/template cycles, not only NPC/loc morphs.
         for (const [key, entry] of decoded) {
             const reference = (id: number) => {
                 if (id === -1) return id;
-                const target = sourceIds.get(sourceKey(entry.bundle, entry.row.kind, id));
+                const original = sourceKey(entry.bundle, entry.row.kind, id);
+                const target = sourceIds.get(original) ?? (natives.has(original) ? id : undefined);
                 if (target === undefined) throw new Error("Unresolved archived definition reference " + id);
                 return target;
             };
@@ -187,6 +253,10 @@ export class ArchivedDefinitionRegistry {
             Object.freeze(bundle.targetCache);
             bundle.definitions.forEach(Object.freeze);
             Object.freeze(bundle.definitions);
+            bundle.files?.forEach(Object.freeze);
+            Object.freeze(bundle.files);
+            bundle.natives?.forEach(Object.freeze);
+            Object.freeze(bundle.natives);
             Object.freeze(bundle);
         }
         this.bundles = Object.freeze(bundles);
@@ -202,6 +272,59 @@ export class ArchivedDefinitionRegistry {
         this.sourcesByKind = sourcesByKind;
         this.names = names;
         this.counts = counts;
+        this.files = files;
+        this.liveNames = liveNames;
+    }
+
+    private readFiles(bundle: ArchivedDefinitionBundle, cacheInfo: CacheInfo, files: Record<ArchivedFileKind, Map<number, ArchivedFile>>): void {
+        if (bundle.files === undefined) return;
+        if (!Array.isArray(bundle.files)) throw new Error("Archived files must be an array");
+        for (const row of bundle.files) {
+            if (!row || !archivedFileKinds.includes(row.kind) || !validFileId(row.kind, row.id)) {
+                throw new Error("Invalid archived file kind or id range");
+            }
+            if (row.symbol !== undefined && !validSymbol(row.symbol)) throw new Error("Invalid archived file symbol");
+            if (row.expectedCurrentCrc !== undefined && !validCrc(row.expectedCurrentCrc)) throw new Error("Invalid archived file checksum");
+            const label = "Archived " + row.kind + " " + row.id;
+            if (files[row.kind].has(row.id)) throw new Error(label + " is carried twice");
+            const bytes = decodePayload(row.dataBase64, row.crc);
+            if (!bytes.length || row.kind === "model" && bytes.length < MIN_MODEL_BYTES) throw new Error(label + " is truncated");
+            if (this.context.currentFile) {
+                const current = this.context.currentFile(row.kind, row.id);
+                if (current ? row.expectedCurrentCrc !== crc32(new Uint8Array(current)) : row.expectedCurrentCrc !== undefined) {
+                    throw new Error(label + " does not match the current cache file it was made for");
+                }
+            }
+            const source = Object.freeze({ cacheInfo, dataBase64: row.dataBase64 });
+            if (row.kind === "varbit") decodeArchivedType(VarBitType, row.id, source);
+            files[row.kind].set(row.id, Object.freeze({ symbol: row.symbol, data: new Int8Array(bytes.buffer), source }));
+        }
+    }
+
+    /** A carried file's bytes, which callers must not change. */
+    getFile(kind: ArchivedFileKind, id: number): Int8Array | undefined {
+        return this.files[kind].get(id)?.data;
+    }
+
+    /** The same file as a definition source, for the kinds a type loader decodes. */
+    getFileSource(kind: ArchivedFileKind, id: number): ArchivedTypeSource | undefined {
+        return this.files[kind].get(id)?.source;
+    }
+
+    fileIds(kind: ArchivedFileKind): number[] {
+        return [...this.files[kind].keys()];
+    }
+
+    /** Names of the carried files of a kind, by id. */
+    fileNames(kind: ArchivedFileKind): Map<number, string> {
+        const names = new Map<number, string>();
+        for (const [id, file] of this.files[kind]) if (file.symbol !== undefined) names.set(id, file.symbol);
+        return names;
+    }
+
+    /** Names of the added definitions that kept the id live gives them, by id. */
+    getLiveNames(kind: ArchivedDefinitionKind): ReadonlyMap<number, string> {
+        return this.liveNames[kind];
     }
 
     getSource(kind: ArchivedDefinitionKind, id: number): ArchivedTypeSource | undefined {

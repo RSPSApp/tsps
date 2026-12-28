@@ -59,15 +59,17 @@ const prompts = [];
 const realRandom = Math.random;
 
 /** Use the production registration wrapper: named pairs and noted filters are part of the API. */
-function itemUseHandlers(...args) {
-  const start = PluginManager.itemOnItemHooks.length;
+function productionHandlers(method, registered, args) {
+  const start = registered.length;
   try {
-    PluginManager.createApi("LeagueRelicFixture").onItemOnItem(...args);
-    return PluginManager.itemOnItemHooks.slice(start).map(hook => hook.handler);
+    PluginManager.createApi("LeagueRelicFixture")[method](...args);
+    return registered.slice(start).map(hook => hook.handler);
   } finally {
-    PluginManager.itemOnItemHooks.length = start;
+    registered.length = start;
   }
 }
+const itemUseHandlers = (...args) => productionHandlers("onItemOnItem", PluginManager.itemOnItemHooks, args);
+const itemOnObjectHandlers = (...args) => productionHandlers("onItemOnObject", PluginManager.itemOnObjectHooks, args);
 function materializeUsedItems(event) {
   event.usedItem ??= new core.Item(event.usedItemId, 1);
   event.usedWithItem ??= new core.Item(event.usedWithItemId, 1);
@@ -391,6 +393,42 @@ test("Barbarian Gathering: a second 50% chance, 10% Strength and Agility XP, and
   }
 });
 
+test("Abundance: coins past the bank's full stack go to the inventory", () => {
+  const { relic } = cases(ABUNDANCE);
+  toggle(relic, "league_relic_abundance_toggle_coins_inv"); // the bank first
+  relic.getBank(0).add(new core.Item(I.COINS, 2147483647 - 5), false);
+  emit("skills:experience-gained", { player: relic, skill: Skill.COOKING, experience: 10.5, multiplied: true });
+  assert.deepEqual([banked(relic, I.COINS), relic.getInventory().getAmount(I.COINS)], [2147483647 - 5, 21]);
+});
+
+// Nothing the relic pays may vanish: what neither the bank nor the inventory takes lands on the floor for the owner.
+test("Abundance: coins neither the bank nor the inventory can take fall to the floor, exactly what is left", (t) => {
+  const MAX = 2147483647;
+  const ground = [];
+  let owner = null;
+  t.mock.method(core.ItemOnGroundManager, "registers", (player, item) => ground.push([player === owner, item.getId(), item.getAmount()]));
+  const pay = (relic) => emit("skills:experience-gained", { player: relic, skill: Skill.COOKING, experience: 10.5, multiplied: true });
+  const total = (relic) => banked(relic, I.COINS) + relic.getInventory().getAmount(I.COINS);
+
+  // A full inventory with no coin stack, and a bank at the limit: all 21 fall.
+  const full = cases(ABUNDANCE).relic;
+  owner = full;
+  toggle(full, "league_relic_abundance_toggle_coins_inv");
+  full.getBank(0).add(new core.Item(I.COINS, MAX), false);
+  while (full.getInventory().getFreeSlots() > 0) full.getInventory().add(new core.Item(1205, 1), false);
+  pay(full);
+  assert.deepEqual([total(full), ground], [MAX, [[true, I.COINS, 21]]]);
+
+  // An inventory stack near the limit takes part of them: 5 stack, 16 fall, none twice.
+  ground.length = 0;
+  const near = cases(ABUNDANCE).relic;
+  owner = near;
+  toggle(near, "league_relic_abundance_toggle_coins_inv");
+  near.getBank(0).add(new core.Item(I.COINS, MAX), false);
+  near.getInventory().add(new core.Item(I.COINS, MAX - 5), false);
+  pay(near);
+  assert.deepEqual([near.getInventory().getAmount(I.COINS), ground], [MAX, [[true, I.COINS, 16]]]);
+});
 test("Abundance: a visible +10 to non-combat skills, 2 more XP a drop, and 2 coins an XP to the inventory (the bank when toggled)", () => {
   const who = cases(ABUNDANCE);
   const skills = (player) => player.getSkillManager();
@@ -1004,7 +1042,7 @@ function runecrafting() {
   const api = new Proxy({
     core,
     onObjectInteraction: (name, actions) => (altars[name] = { ...altars[name], ...actions }),
-    onItemOnObject: (hook) => itemOnObject.push(hook),
+    onItemOnObject: (...args) => itemOnObject.push(...itemOnObjectHandlers(...args)),
     emitCustomEvent: emit,
   }, { get: (target, key) => (key in target ? target[key] : () => {}) });
   require("../plugins/skills/Runecrafting.plugin").register(api);
@@ -1061,7 +1099,9 @@ test("Soul Harvest: soul shards make combination runes as pure essence does", ()
   const combine = (player) => {
     const inventory = ready(player, [I.SOUL_SHARD, 5], [I.PURE_ESSENCE, 1], [I.WATER_RUNE, 10], [I.WATER_TALISMAN, 1]);
     // Water runes on the air altar make mist runes.
-    const event = { player, objectId: core.ObjectIdentifiers.ALTAR_33, itemId: I.WATER_RUNE, handled: false };
+    const objectId = core.ObjectIdentifiers.ALTAR_33;
+    const object = new core.GameObject(objectId, player.getLocation(), 10, 0, null);
+    const event = { player, object, objectId, itemId: I.WATER_RUNE, handled: false };
     for (const hook of itemOnObject) hook(event);
     assert.equal(event.handled, true);
     return inventory;
@@ -1577,6 +1617,122 @@ test("Flask of Fervour: a real Moon of Peril (nameless parent id 13016, named on
   assert.equal(moon.taken, undefined);
   assert.deepEqual(nightmare.map((npc) => npc.taken), [undefined, undefined, undefined, undefined], "the Nightmare Husk, Parasite and Sleepwalker (and Phosani Parasite)");
   assert.ok(goblin.taken?.length > 0, "an ordinary NPC is struck");
+});
+
+/** Activates the flask beside real NPCs of these ids and a Goblin; `land` runs after each explosion. */
+function explodeBeside(t, ids, land = () => {}) {
+  const { NPC } = require("../dist/game/entity/impl/npc/NPC");
+  const who = cases(FLASK_OF_FERVOUR);
+  const tasks = [];
+  t.mock.method(core.TaskManager, "submit", (task) => tasks.push(task));
+  t.mock.method(core.CombatFactory, "validTarget", () => true);
+  t.mock.method(core.CombatFactory, "canAttackByPolicy", () => core.CanAttackResponse.CAN_ATTACK);
+  const here = who.relic.getLocation();
+  const at = new Location(here.getX() + 1, here.getY(), here.getZ());
+  const npcs = [...ids, core.NpcIdentifiers.GOBLIN].map((id) => {
+    const npc = new NPC(id, at);
+    npc.setHitpoints(500);
+    npc.taken = [];
+    const queue = npc.getCombat().getHitQueue();
+    const add = queue.addPendingDamage.bind(queue);
+    queue.addPendingDamage = (hits) => {
+      npc.taken.push(...hits.map((hit) => hit.getDamage()));
+      add(hits);
+    };
+    return npc;
+  });
+  who.relic.getLocalNpcs = () => npcs;
+  who.relic.getSkillManager().setMaxLevels(Skill.PRAYER, 99, false);
+  itemActions.get("Flask of fervour").Activate({ player: who.relic, handled: false });
+  tasks.filter((task) => task.getDelay() < 10).sort((a, b) => a.getDelay() - b.getDelay()).forEach((task, index) => {
+    task.execute();
+    land(index, npcs, who.relic);
+  });
+  const goblin = npcs.pop();
+  assert.deepEqual(goblin.taken, [59, 59, 59], "an ordinary NPC takes 60% of the base Prayer level");
+  return npcs;
+}
+
+for (const [name, ids, idle, source] of [
+  ["Phosani's Nightmare", [9416, 9417, 9418, 11153, 9419, 9420, 9421, 11155, 9422, 11154], [9423, 9424, 377],
+    "rsprox 237/01156 ticks 29567 and 29569"],
+  ["The Nightmare", [9425, 9426, 9427, 9428, 9429, 9430, 9431], [9432, 9433, 378],
+    "ours: as Phosani's"],
+]) {
+  test(`Flask of Fervour: every form of ${name} that fights takes 9, not 59 (${source})`, (t) => {
+    const npcs = explodeBeside(t, [...ids, ...idle]);
+    assert.deepEqual(npcs.map((npc) => npc.getDefinition().getName()), npcs.map(() => name));
+    assert.deepEqual(npcs.map((npc) => [npc.getId(), npc.taken]),
+      [...ids.map((id) => [id, [9, 9, 9]]), ...idle.map((id) => [id, []])]);
+  });
+}
+
+test("Flask of Fervour: Skotizo, Vyrewatch Sentinels and the Chambers' Guardians take 9, other tier 3 vampyres nothing (Wiki)", (t) => {
+  // Skotizo, two sentinels and both Guardians; then Vyrewatch, Ranis Drakan, a venator, an ancient feral vyre,
+  // Vanstrom Klause, Lowerniel Drakan, Damien Leucurte and the Wyrd.
+  const reduced = [7286, 9756, 9763, 7569, 7570], none = [3717, 8244, 15765, 16229, 9569, 16204, 9564, 16212];
+  const npcs = explodeBeside(t, [...reduced, ...none]);
+  assert.deepEqual(npcs.map((npc) => [npc.getId(), npc.taken]),
+    [...reduced.map((id) => [id, [9, 9, 9]]), ...none.map((id) => [id, []])]);
+});
+
+test("Flask of Fervour: a quarter to the Alchemical Hydra behind its shield, all of it once that is gone", (t) => {
+  const HydraCommon = require("../plugins/bosses/alchemicalhydra/Common.AlchemicalHydra");
+  const { Fight } = require("../plugins/bosses/alchemicalhydra/Fight.AlchemicalHydra");
+  const Lair = require("../plugins/bosses/alchemicalhydra/Lair.AlchemicalHydra");
+  const event = "league:flask-of-fervour-damage", before = custom[event];
+  t.after(() => { custom[event] = before; });
+  HydraCommon.init(PluginManager.createApi("FlaskHydraFixture"));
+  const register = { onCustomEvent: (name, handler) => { if (name === event) custom[event] = [handler]; } };
+  Lair.attach(new Proxy(register, { get: (target, key) => target[key] ?? (() => {}) }));
+  const fight = Object.assign(Object.create(Fight.prototype), { shielded: true, phase: 0 });
+  const answer = custom[event][0];
+  custom[event] = [(blast) => {
+    if (HydraCommon.isHydra(blast.npc)) blast.npc.__hydraFight = fight;
+    answer(blast);
+  }];
+  const [hydra] = explodeBeside(t, [8615], (index) => { if (index === 1) fight.shielded = false; });
+  assert.deepEqual(hydra.taken, [14, 14, 59]);
+});
+
+test("Flask of Fervour: the Great Olm's head and both claws take nothing", (t) => {
+  const ids = [7550, 7551, 7552, 7553, 7554, 7555];
+  const npcs = explodeBeside(t, ids);
+  assert.ok(npcs.every((npc) => npc.getDefinition().getName().startsWith("Great Olm")));
+  assert.deepEqual(npcs.slice(3).map((npc) => npc.getCurrentDefinition().isAttackable()), [true, true, true]);
+  assert.deepEqual(npcs.map((npc) => [npc.getId(), npc.taken]), ids.map((id) => [id, []]));
+});
+
+test("Flask of Fervour: what it deals comes off the Nightmare's shield and last hitpoints, and nothing while she can't be hurt", (t) => {
+  const NightmareCommon = require("../plugins/bosses/nightmare/Common.Nightmare");
+  const { Fight, attachFight } = require("../plugins/bosses/nightmare/Fight.Nightmare");
+  const api = PluginManager.createApi("FlaskNightmareFixture");
+  NightmareCommon.init(api);
+  attachFight(api);
+  const run = (stage) => {
+    const fight = Object.assign(Object.create(Fight.prototype), {
+      phosani: true, stage, state: "fighting", shield: 400, shieldMax: 400, hitpoints: 150, players: () => [], updateHud() {},
+      dream: { arenaTile: (at) => [at.getX(), at.getY()] },
+    });
+    const messages = [];
+    const splats = [];
+    explodeBeside(t, [11154], (index, [boss], player) => {
+      if (index === 0) {
+        boss.__nightmareFight = fight;
+        fight.boss = boss;
+        boss.setHitpointsLocked(true);
+        boss.isRegistered = () => true;
+        player.sendMessage = (text) => messages.push(text);
+      }
+      boss.getCombat().getHitQueue().process(5000 + index);
+      if (index === 2) splats.push(...boss.getTickHits().map((hit) => hit.getDamage()));
+    });
+    t.mock.restoreAll();
+    return { shield: fight.shield, hitpoints: fight.hitpoints, splats, messages };
+  };
+  assert.deepEqual(run("desperate"), { shield: 400, hitpoints: 123, splats: [9, 9, 9], messages: [] });
+  assert.deepEqual(run("shield"), { shield: 373, hitpoints: 150, splats: [9, 9, 9], messages: [] });
+  assert.deepEqual(run("sleepwalkers"), { shield: 400, hitpoints: 150, splats: [0, 0, 0], messages: [] });
 });
 
 /** The Agility plugin, attached to a test api: its ground-item taken hook and the marks it lays kept for the test. */
@@ -3139,7 +3295,7 @@ test("Minion: fights its owner's NPC every 3 ticks for 3 to its max, in the targ
   const target = {
     isNpc: () => true, isRegistered: () => true, isUntargetable: () => false, getHitpoints: () => 50,
     getDefinition: () => ({ getName: () => name }),
-    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: ([hit]) => hits.push(hit) }), addDamage() {}, getLastAttack: () => ({ reset: () => resets++ }) }),
+    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: ([hit]) => hits.push(hit) }), addDamage() {}, getLastAttack: () => ({ reset: () => resets++ }), sameFight: () => () => true }),
   };
   let resets = 0;
   t.mock.method(player, "getCombat", () => ({ getTarget: () => target }));

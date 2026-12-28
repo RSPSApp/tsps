@@ -361,6 +361,9 @@ function createCommon(api) {
   const { Area, Boundary } = api.core;
   if (Area && Boundary && typeof api.registerArea === "function") {
     class PassArea extends Area {
+      /** Iban's bolts fall by the tick. */
+      runsEveryTurnForBots() { return true; }
+
       process(actor) {
         if (!actor?.isPlayer?.()) return;
         const player = actor.getAsPlayer();

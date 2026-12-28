@@ -6,13 +6,9 @@
  */
 module.exports = function registerCastle(api, { state, common, quest }) {
   const { STAGE, FIELD } = state;
-  const { PAGE, NPC, CASTLE_NPCS, ITEM, LOC, SEQ, SOUND, held, heldAny, ownsRing, baseId, box, later } = common;
+  const { PAGE, GARDENER_PAGE, ROLOGARTH_PAGE, NPC, CASTLE_NPCS, ITEM, LOC, SEQ, SOUND, held, heldAny, ownsRing, baseId, ourTalk, box, later } = common;
   const { Skill, Animation, GameObject, Location } = api.core;
-  const { startTranscript, openBook, openLongScroll, bookPagesFromSpreads, giveReward } = require("../QuestRuntime");
-
-  const GARDENER_PAGE = "Gardener Ghost";
-  const ROLOGARTH_PAGE = "Lord Rologarth";
-  const OUR_PAGES = new Set([PAGE, GARDENER_PAGE, ROLOGARTH_PAGE]);
+  const { startTranscript, openBook, bookPagesFromSpreads, giveReward, questStartMessage } = require("../QuestRuntime");
 
   /** Speaker labels the transcripts give each castle NPC, and the name live shows on its lines. */
   const SPEAKERS = new Map([
@@ -41,29 +37,38 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     ["otherwise a sweep may find", "themselves losing their brush", "and livelyhood to the forces", "of gravity"],
   ]];
 
-  /** The conductor on the roof (3548,3536,2): repaired for as long as its box is up (ticks 1820-1824). */
+  /** The conductor on the roof (3548,3536,2). */
   const CONDUCTOR_TILE = [3548, 3536, 2];
+  /** From the repair to the lightning having melted it, its box continued or not (ticks 1820-1824; 90c11a14 2080-2084). */
+  const MELT_TICKS = 4;
+  /** How far the conductor is still in a player's scene. */
+  const SCENE_DISTANCE = 64;
+  /** Players who left the roof with the conductor whole in their scene: it is melted when they are back. */
+  const meltsOnReturn = new WeakMap();
 
-  /** player -> what started the conversation the bookcase/clock conditions ask about. */
+  const FLOOR_ONE = "inside-dr-fenkenstrain-s-tower-floornumber-uk-1";
+  /** player -> { where, object }: the clock or bookcase whose talk was opened last (they share a variant). */
   const pending = new WeakMap();
+  /** Read for that talk alone: whatever else is in the chat, now or later, has none. */
+  const opened = (event) => (event.playing?.variant === FLOOR_ONE ? pending.get(event.player) : null) ?? {};
   /** player -> the needle or thread handed over in the talk now running (the "speaks to him again" lines are for a later talk). */
   const givenThisTalk = new WeakMap();
 
   const stageOf = (player) => state.stage(player);
-  const isCastleNpc = (entity) => CASTLE_NPCS.has(baseId(entity));
-  const ourTalk = (event) => isCastleNpc(event.npc)
-    || (event.pages ?? []).some((page) => OUR_PAGES.has(page.page))
-    || pending.has(event.player);
 
   // ------------------------------------------------------------------------------------------
   // Which talk each person plays
   // ------------------------------------------------------------------------------------------
 
+  /** Whether a door's key is still to be given: not in its lock, and not kept anywhere. */
+  const needsKey = (player, itemId, unlocked) => !state.get(player, unlocked) && !common.keeps(player, itemId);
+
   function fenkenstrainVariant(player) {
     const stage = stageOf(player);
     if (stage === STAGE.NOT_STARTED) return "dr-fenkenstrain-talking-to-dr-fenkenstrain";
     if (stage === STAGE.PARTS) {
-      return heldAny(player, PART_ITEMS)
+      // Every part given but the talk cut short before he said so: it is that talk he still has to finish (ours).
+      return heldAny(player, PART_ITEMS) || allPartsGiven(player)
         ? "talking-to-dr-fenkenstrain-with-the-body-parts"
         : "dr-fenkenstrain-talking-to-dr-fenkenstrain-talking-to-dr-fenkenstrain-again";
     }
@@ -76,8 +81,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     if (stage === STAGE.CONDUCTOR_REPAIRED) return "talking-to-dr-fenkenstrain-after-using-the-conductor";
     if (stage === STAGE.CREATURE_LOOSE) {
       // Ours: no source says how a lost tower key comes back; his first talk, which hands it over, plays again.
-      const lostKey = !held(player, ITEM.TOWER_KEY) && !state.get(player, FIELD.UNLOCKED_TOWER);
-      return lostKey ? "talking-to-dr-fenkenstrain-after-using-the-conductor" : "talking-to-dr-fenkenstrain-after-using-the-conductor-talking-to-dr-fenkenstrain-again";
+      return needsKey(player, ITEM.TOWER_KEY, FIELD.UNLOCKED_TOWER) ? "talking-to-dr-fenkenstrain-after-using-the-conductor" : "talking-to-dr-fenkenstrain-after-using-the-conductor-talking-to-dr-fenkenstrain-again";
     }
     if (stage === STAGE.CREATURE_CONVINCED) return "convincing-dr-fenkenstrain-to-stop-his-experiments";
     return null;
@@ -97,7 +101,6 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     const id = baseId(event.npc);
     if (!CASTLE_NPCS.has(id)) return null;
     givenThisTalk.delete(player);
-    pending.delete(player);
     const stage = stageOf(player);
     if (id === NPC.FENKENSTRAIN) {
       const variant = fenkenstrainVariant(player);
@@ -128,7 +131,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     const { player } = event;
     const text = String(event.text ?? "").toLowerCase();
     const has = (itemId) => held(player, itemId);
-    const where = pending.get(player);
+    const { where } = opened(event);
     // The castle's floor-one variant (the clock and both bookcases share it).
     if (text.includes("winds the clock at the south-west")) return where === "clock" && !has(ITEM.LETTER);
     if (text.includes("winds the clock again with the letter")) return where === "clock" && has(ITEM.LETTER);
@@ -185,7 +188,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
 
   /** A chosen condition is the moment live hands each thing over (ticks 1392-1395, 1414-1416). */
   function handOver(event) {
-    if (!ourTalk(event) || baseId(event.npc) !== NPC.FENKENSTRAIN) return;
+    if (event.end || baseId(event.npc) !== NPC.FENKENSTRAIN) return;
     const { player } = event;
     const text = String(event.text ?? "").toLowerCase();
     const parts = [
@@ -227,9 +230,17 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   // Lines, boxes and actions
   // ------------------------------------------------------------------------------------------
 
+  /** The chat heads live shows on these pages' lines, by speaker and the transcript's words; the rest keep the default. */
+  const CHATHEADS = require("../data/creature-of-fenkenstrain-chatheads.json");
+  const oneLine = (text) => String(text).replace(/\s+/g, " ").trim();
+  function recordedHead(step) {
+    return typeof step?.player === "string" ? CHATHEADS.player[oneLine(step.player)] : CHATHEADS[step?.speaker]?.[oneLine(step?.text)];
+  }
+
   /** Each castle person's lines carry their own (multinpc) head and name, as live sends them. */
   function present(event) {
     const { player, step } = event;
+    if (ourTalk(event)) event.expression = recordedHead(step) ?? event.expression;
     const id = baseId(event.npc);
     const speaker = SPEAKERS.get(id);
     if (speaker && typeof step?.player !== "string" && speaker.labels.includes(step?.speaker)) {
@@ -239,14 +250,19 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     const text = String(event.text ?? "");
     if (id === NPC.FENKENSTRAIN && text.startsWith("Destroy it!!! Take the key to the Tower")) {
       // The stage as the line shows, the key as it is continued (ticks 1882, 1885).
-      event.before = () => {
+      const sendAfterCreature = () => {
         if (stageOf(player) === STAGE.CONDUCTOR_REPAIRED) quest().setStage(player, STAGE.CREATURE_LOOSE);
       };
+      let promised = false;
+      event.before = () => {
+        // Ours: with no room for the key neither comes, and he says it all again next time.
+        promised = player.getInventory().getFreeSlots() > 0;
+        if (promised) sendAfterCreature();
+      };
       event.after = () => {
-        // A full pack gets no key; his next talk hands it over (fenkenstrainVariant).
-        if (stageOf(player) === STAGE.CREATURE_LOOSE && !held(player, ITEM.TOWER_KEY) && common.room(player)) {
-          player.getInventory().adds(ITEM.TOWER_KEY, 1);
-        }
+        if (!needsKey(player, ITEM.TOWER_KEY, FIELD.UNLOCKED_TOWER) || (!promised && !common.room(player))) return;
+        sendAfterCreature();
+        giveReward(player, ITEM.TOWER_KEY, 1); // on the ground if the pack has filled up since the line showed
       };
       return;
     }
@@ -259,7 +275,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
 
   /** Book and box presentation, and the transcript's hand-outs, keyed by their words. */
   function act(event) {
-    if (!ourTalk(event)) return;
+    if (event.end || !ourTalk(event)) return;
     const { player } = event;
     const text = String(event.text ?? "");
     if (event.kind === "message") return presentMessage(event, player, text);
@@ -275,11 +291,8 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     };
     if (lower === "marble amulet") return give(ITEM.MARBLE_AMULET);
     if (lower === "obsidian amulet") return give(ITEM.OBSIDIAN_AMULET);
-    if (lower === "a letter") return give(ITEM.LETTER);
-    if (lower.startsWith("a shed key")) {
-      // "in their inventory or on the ground with no inventory space" (Wiki).
-      event.handled = true;
-      if (!held(player, ITEM.SHED_KEY)) giveReward(player, ITEM.SHED_KEY, 1);
+    if (lower === "a letter" || lower.startsWith("a shed key")) {
+      event.handled = true; // given with its box
       return;
     }
     if (lower === "the gardener ghost follows the player") {
@@ -290,7 +303,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   }
 
   function presentMessage(event, player, text) {
-    const where = pending.get(player);
+    const { where, object } = opened(event);
     const itemBox = (itemId) => { event.box = { items: [itemId] }; event.handled = true; };
     const statement = () => { event.box = { statement: true }; event.handled = true; };
     if (text.startsWith("Fenkenstrain uses the needle and thread")) return statement();
@@ -306,12 +319,20 @@ module.exports = function registerCastle(api, { state, common, quest }) {
       event.after = () => state.set(player, FIELD.SPOKEN_TO_GARDENER, 1);
       return;
     }
-    if (text.startsWith("The headless gardener hands you a rusty key")) return itemBox(ITEM.SHED_KEY);
+    if (text.startsWith("The headless gardener hands you a rusty key")) {
+      // Ours: nothing more is handed over while the first is kept, on the ground too, or once the shed is open.
+      if (!needsKey(player, ITEM.SHED_KEY, FIELD.UNLOCKED_SHED)) {
+        event.handled = true;
+        return;
+      }
+      // The key comes as its box opens (f7b90a48 tick 1545); "on the ground with no inventory space" (Wiki).
+      giveReward(player, ITEM.SHED_KEY, 1);
+      return itemBox(ITEM.SHED_KEY);
+    }
     if (text.startsWith("As you pull the book a hidden latch")) {
       // The latch and the compartment swinging open (ticks 473, 517): an item box on the north-east
       // bookcase, a message box on the north-west one.
       const tile = where === "west-bookcase" ? WEST_BOOKCASE : EAST_BOOKCASE;
-      const object = pendingObjects.get(player);
       if (object) player.getPacketSender().sendObjectAnimation(object, new Animation(SEQ.BOOKCASE_OPEN));
       player.getPacketSender().sendSoundEffect(SOUND.BOOKCASE, 1, 0);
       return tile === WEST_BOOKCASE ? statement() : itemBox(ITEM.JOURNAL);
@@ -320,17 +341,24 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     if (text.startsWith("You find an obsidian amulet")) return itemBox(ITEM.OBSIDIAN_AMULET);
     if (text.startsWith("The secret compartment is empty")) return statement();
     if (text.startsWith("This book") || text.startsWith("The book is appallingly dull")) return itemBox(ITEM.JOURNAL);
-    if (text.startsWith("As you wind the old clock")) return itemBox(ITEM.LETTER);
-    if (text.startsWith("The signpost has a note pinned onto it")) return statement();
+    if (text.startsWith("As you wind the old clock")) {
+      // The letter comes as its box opens, on the ground for a full pack (rsprox.net 369 tick 3623).
+      common.giveOrDrop(player, ITEM.LETTER);
+      return itemBox(ITEM.LETTER);
+    }
+    if (text.startsWith("The signpost has a note pinned onto it")) {
+      startAtSignpost(player);
+      event.text = SIGNPOST_NOTE;
+      return statement();
+    }
     if (text.startsWith("You've started a new quest")) {
-      // Reading the signpost's note starts the quest (Wiki; not in the capture, which started it with him).
-      startQuest(player);
+      event.handled = true; // said already, as the note opened
       return;
     }
   }
 
   function choose(event) {
-    if (!ourTalk(event)) return;
+    if (event.end || !ourTalk(event)) return;
     const { player } = event;
     const option = String(event.option ?? "");
     if (baseId(event.npc) === NPC.FENKENSTRAIN && option === "Grave-digging" && stageOf(player) === STAGE.NOT_STARTED) {
@@ -338,12 +366,31 @@ module.exports = function registerCastle(api, { state, common, quest }) {
       startQuest(player);
       return;
     }
-    if (option === SWEEPING_BOOK && pending.get(player) === "east-bookcase") {
-      pending.delete(player);
+    if (option === SWEEPING_BOOK && opened(event).where === "east-bookcase") {
       event.end = true;
       player.getPacketSender().sendInterfaceRemoval();
       openBook(player, SWEEPING_BOOK, bookPagesFromSpreads(SWEEPING_PAGES));
     }
+  }
+
+  /** Yes to the signpost: the quest is on the list and the note opens; the interview is still to come (062f9a69 tick 6576). */
+  function startAtSignpost(player) {
+    if (stageOf(player) !== STAGE.NOT_STARTED || state.readSignpost(player)) return;
+    state.set(player, FIELD.READ_SIGNPOST, 1);
+    quest().setStage(player, STAGE.NOT_STARTED); // the quest list follows the varbit
+    player.sendMessage(questStartMessage(player, PAGE));
+  }
+
+  const SIGNPOST_VARIANT = "reading-the-signpost-at-the-centre-of-canifis";
+  /** The transcript has the signpost's question in a step of its own, ahead of its answers (062f9a69 tick 6573). */
+  function signpostMenu(event) {
+    if (event.playing?.variant === SIGNPOST_VARIANT) event.prompt = `Start the ${PAGE} quest?`;
+  }
+
+  /** Whoever has read the signpost isn't offered "What job?" (062f9a69 tick 6714; with it f7b90a48 713, 90c11a14 611). */
+  function interviewMenu(event) {
+    if (baseId(event.npc) !== NPC.FENKENSTRAIN || stageOf(event.player) !== STAGE.NOT_STARTED || !state.readSignpost(event.player)) return;
+    event.options = event.options.filter((option) => option.text !== "What job?");
   }
 
   function startQuest(player) {
@@ -387,7 +434,10 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   // The first floor: bookcases, amulets, the clock and the letter
   // ------------------------------------------------------------------------------------------
 
-  const pendingObjects = new WeakMap();
+  function floorOneTalk(player, where, object) {
+    pending.set(player, { where, object });
+    startTranscript(api, player, NPC.FENKENSTRAIN_MODEL, PAGE, FLOOR_ONE);
+  }
 
   function searchBookcase(event) {
     const { player, objectId, location, object } = event;
@@ -395,17 +445,15 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     const west = common.at(location, ...WEST_BOOKCASE);
     const east = common.at(location, ...EAST_BOOKCASE);
     if (!west && !east) return false;
-    pending.set(player, west ? "west-bookcase" : "east-bookcase");
-    if (object) pendingObjects.set(player, object);
-    startTranscript(api, player, NPC.FENKENSTRAIN_MODEL, PAGE, "inside-dr-fenkenstrain-s-tower-floornumber-uk-1");
+    floorOneTalk(player, west ? "west-bookcase" : "east-bookcase", object);
     return true;
   }
 
   function windClock(event) {
     const { player, objectId } = event;
     if (objectId !== LOC.CLOCK) return false;
-    pending.set(player, "clock");
-    startTranscript(api, player, NPC.FENKENSTRAIN_MODEL, PAGE, "inside-dr-fenkenstrain-s-tower-floornumber-uk-1");
+    if (!state.get(player, FIELD.WOUND_CLOCK)) state.set(player, FIELD.WOUND_CLOCK, 1);
+    floorOneTalk(player, "clock");
     return true;
   }
 
@@ -422,29 +470,77 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     return true;
   }
 
-  /** The letter from the clock (Wiki, Transcript:Letter (Creature of Fenkenstrain)); ours: the long scroll it opens in. */
+  /**
+   * The letter from the clock, line by line as live fills its scroll, double spaces and all (rsprox.net 369 tick 3801).
+   */
+  const LETTER_TITLE = "Rologarric, ";
   const LETTER_LINES = [
-    "Rologarric,",
-    "I am writing to you, my brother, to ask for your aid, and to forgive me on behalf of all the poor souls that I have sacrificed to save my own neck. I have no doubt that my own soul lies forfeit, but I would wish to see you once again before I am cast into the eternal fire. You well know the history of our noble ancestors, who have stood against the wave of darkness covering all of Morytania, protecting the inhabitants of this castle by sheer force of personality. I, however, stand lacking in their all too dominating shadow. I have been weak, my brother, letting him rule in my stead.",
+    "I am writing to you, my brother, to ask for your aid,",
+    "and to forgive me on behalf of all the poor souls that I",
+    "have sacrificed to save my own neck. I have no doubt",
+    "that my own soul lies forfeit, but I would wish to see",
+    "you once again before I am cast into the eternal fire.",
+    "You well know the history of our noble ancestors, who",
+    "have stood against the wave of darkness covering all of",
+    "Morytania, protecting the inhabitants of this castle by",
+    "sheer force of personality.  I, however, stand lacking in",
+    "their all too dominating shadow.  I have been weak, my",
+    "brother, letting Him rule in my stead.",
     "",
-    "You know of whom I speak but dare not name - my 'doctor' of many years, the very same creature you sought to escape ten years ago. He advised me that the power in the South was rising, and soon our ancestral home would fall to the growing evil. He advised me to send a gift of tribute to the vampires, to satisfy their hunger for at least a while. I regret to say that I acceded to this request. I ordered a young girl out into the forest to pick mushrooms, knowing that I was sending her to her death, or worse, her undeath.",
+    "You know of whom I speak but dare not name - my",
+    "'doctor' of many years, the very same creature you",
+    "sought to escape ten years ago.  He advised me that",
+    "the power in the South was rising, and that soon our",
+    "ancestral home would fall to the growing evil. He",
+    "advised me to send a gift of tribute to the vampyres, to",
+    "satisfy their hunger for at least a while. I regret to say",
+    "that I acceded to this request. I ordered a young girl",
+    "out into the Forest to pick mushrooms, knowing that I",
+    "was sending her to her death, or worse, her undeath.",
     "",
-    "Of course, soon after my advisor told me that the vampires were again restive, and to send another 'gift' And of course, this I did, to ensure the safety of everyone in the castle.",
+    "Of course, soon after my advisor told me that the",
+    "vampyres were again restive, and to send another 'gift'.",
+    "And of course, this I did, to ensure the safety of",
+    "everyone in the castle.",
     "",
-    "But a vampire's hunger can never be sated. Every innocent soul I have sent into the Forest to their doom both strengthens their power and increases their hunger.",
+    "But a vampyre's hunger can never be sated.  Every",
+    "innocent soul I have sent into the Forest to their doom",
+    "both strengthens their power and increases their",
+    "hunger.",
     "",
-    "He knows this. I look into his eyes and see amusement. In his eyes I see the truth - that he must have struck a deal with them some time ago. He sold my people to them in exchange for... this castle.",
+    "He knows this.  I look into his eyes and see",
+    "amusement. In his eyes I see the truth - that he must",
+    "have struck a deal with them some time ago.  He sold",
+    "my people to them, in exchange for ... this castle.",
     "",
-    "I have sent them all to their doom, and now I fear my own.",
+    "I have sent them all to their doom, and now I fear my",
+    "own.",
     "",
     "Your brother,",
+    "",
     "Rologarth,",
+    "",
     "15th Lord of the North Coast",
   ];
+  const LETTER_SCROLL_GROUP = 70; // letterscroll
+  const LETTER_SCROLL = Object.freeze({ TITLE: 2, FIRST_LINE: 3, LAST_LINE: 102 });
+  const SCRIPT_MAIN_MODAL_OPEN = 2524;
+
+  const scrollUid = (child) => (LETTER_SCROLL_GROUP << 16) | child;
 
   function readLetter({ player, itemId }) {
     if (itemId !== ITEM.LETTER) return false;
-    openLongScroll(player, "", LETTER_LINES);
+    const sender = player.getPacketSender();
+    if (player.getInterfaceId() > 0) sender.sendInterfaceRemoval();
+    player.sendMessage("You read the letter.");
+    // Live's order: every text, then the script and the scroll. The client keeps them for a scroll that is not open yet.
+    player.getFrameUpdater().clearGroup(LETTER_SCROLL_GROUP);
+    sender.sendString(LETTER_TITLE, scrollUid(LETTER_SCROLL.TITLE));
+    for (let child = LETTER_SCROLL.FIRST_LINE; child <= LETTER_SCROLL.LAST_LINE; child++) {
+      sender.sendString(LETTER_LINES[child - LETTER_SCROLL.FIRST_LINE] ?? "", scrollUid(child));
+    }
+    sender.sendInterfaceScript(SCRIPT_MAIN_MODAL_OPEN, [-1, -1]);
+    sender.sendInterface(LETTER_SCROLL_GROUP);
     return true;
   }
 
@@ -467,17 +563,31 @@ module.exports = function registerCastle(api, { state, common, quest }) {
     }
     player.getInventory().deleteNumber(ITEM.CONDUCTOR, 1);
     quest().setStage(player, STAGE.CONDUCTOR_REPAIRED);
-    // Repaired, struck and melted again as its box goes (ticks 1820-1824).
+    // Repaired, struck and melted again.
     const sender = player.getPacketSender();
     const location = new Location(...CONDUCTOR_TILE);
     const face = object?.getFace?.() ?? 2;
     const repaired = new GameObject(LOC.CONDUCTOR_REPAIRED, location, 10, face, null);
+    const melt = () => sender.sendObject(new GameObject(LOC.CONDUCTOR_BROKEN, location, 10, face, null));
     sender.sendObject(repaired);
     sender.sendObjectAnimation(repaired, new Animation(SEQ.LIGHTNING));
     sender.sendSoundEffect(SOUND.LIGHTNING, 1, 0);
-    box(player, "You repair the lightning conductor not one moment too soon - a tremendous bolt of lightning melts the new lightning conductor, and power blazes throughout the castle, if only briefly.", null,
-      () => sender.sendObject(new GameObject(LOC.CONDUCTOR_BROKEN, location, 10, face, null)));
+    box(player, "You repair the lightning conductor not one moment too soon - a tremendous bolt of lightning melts the new lightning conductor, and power blazes throughout the castle, if only briefly.");
+    later(player, MELT_TICKS, () => (seesConductor(player) ? melt() : meltsOnReturn.set(player, melt)));
     return true;
+  }
+
+  function seesConductor(player) {
+    const here = player.getLocation();
+    return here.getZ() === CONDUCTOR_TILE[2] && here.getDistance(new Location(...CONDUCTOR_TILE)) <= SCENE_DISTANCE;
+  }
+
+  /** Back on the roof after leaving it before the conductor melted (ours: no recording leaves in those 4 ticks). */
+  function meltOnReturn({ player }) {
+    const melt = meltsOnReturn.get(player);
+    if (!melt || !seesConductor(player)) return;
+    meltsOnReturn.delete(player);
+    melt();
   }
 
   function conductorOnStand(event) {
@@ -515,6 +625,9 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   // The Canifis signpost
   // ------------------------------------------------------------------------------------------
 
+  const SIGNPOST_NOTE = "The signpost has a note pinned onto it. The note says:<br>'----Braindead Butler Wanted----<br>"
+    + "Gravedigging skills essential - Hunchback advantageous<br>See Dr Fenkenstrain at the castle NE of Canifis'";
+
   function readSignpost(event) {
     const { player, objectId } = event;
     if (objectId !== LOC.SIGNPOST) return false;
@@ -524,12 +637,12 @@ module.exports = function registerCastle(api, { state, common, quest }) {
       box(player, "The signpost has a note pinned onto it. The note says:<br>'AAARRGGGHHHHH!!!!!'");
       return true;
     }
-    if (stage > STAGE.NOT_STARTED) {
-      // Ours: the note as the Wiki gives it, without the start prompt.
-      box(player, "The signpost has a note pinned onto it. The note says:<br>'----Braindead Butler Wanted----<br>Gravedigging skills essential - Hunchback advantageous<br>See Dr Fenkenstrain at the castle NE of Canifis'");
+    if (stage > STAGE.NOT_STARTED || state.readSignpost(player)) {
+      // Ours: the note without the start prompt.
+      box(player, SIGNPOST_NOTE);
       return true;
     }
-    startTranscript(api, player, NPC.FENKENSTRAIN_MODEL, PAGE, "reading-the-signpost-at-the-centre-of-canifis");
+    startTranscript(api, player, NPC.FENKENSTRAIN_MODEL, PAGE, SIGNPOST_VARIANT);
     return true;
   }
 
@@ -549,7 +662,7 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   function forget({ player }) {
     pending.delete(player);
     givenThisTalk.delete(player);
-    pendingObjects.delete(player);
+    meltsOnReturn.delete(player);
   }
 
   api.onNpcDialogueVariant(selectVariant);
@@ -558,6 +671,8 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   api.onCustomEvent("npc-dialogue:line", present);
   api.onCustomEvent("npc-dialogue:action", act);
   api.onCustomEvent("npc-dialogue:choice", choose);
+  api.onCustomEvent("npc-dialogue:menu", signpostMenu);
+  api.onCustomEvent("npc-dialogue:menu", interviewMenu);
   api.onNpcInteraction("Dr Fenkenstrain", { Pickpocket: pickpocket });
   api.onObjectInteraction("Bookcase", { Search: searchBookcase });
   api.onObjectInteraction("Clock", { Wind: windClock });
@@ -568,7 +683,6 @@ module.exports = function registerCastle(api, { state, common, quest }) {
   api.onItemOnObject(conductorOnStand, { noted: false });
   api.onItemOnNpc(zombieHead);
   api.onCustomEvent("door:toggle", towerDoor);
+  api.onPlayerLocationChange(meltOnReturn);
   api.onPlayerLogout(forget);
-
-  return { pending };
 };

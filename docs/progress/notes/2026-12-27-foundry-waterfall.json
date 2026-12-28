@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Sleeping Giants",
+  "note": "2026-12-27, branch fix/foundry-selected-buckets. The waterfall consumes the selected empty bucket and adds water in the first free space. https://rsprox.com/recordings/5fbe0e5802594c26bc370ccee2875537/?from=2680&to=2703#t2688 shows slot 9 selected at 2688, cleared at 2690 with water in slot 0. Duplicate and stale slots tested locally. All four tasks unchanged. Live web and RuneLite unchecked.",
+  "implementedIn": [
+    "server/plugins/quests/quests/SleepingGiants.Quest.js",
+    "server/tests/p2p-skilling-parity.test.cjs"
+  ]
+}

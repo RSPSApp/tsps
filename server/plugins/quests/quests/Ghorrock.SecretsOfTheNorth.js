@@ -4,6 +4,7 @@
  * arrival cutscene (ticks 7101-7150), the assassin fight (Assassin unit), the puzzles toward the
  * prison key, and the crevice to the Strange Creature (Creature unit).
  */
+const { died } = require("../../world/Landing");
 const { createCombinationLock, createDirectionalLock } = require("../QuestPuzzleLocks");
 const { STAGE, DUNGEON, ATTRIBUTE } = require("./Stages.SecretsOfTheNorth");
 
@@ -208,7 +209,7 @@ module.exports = function createGhorrock(ctx) {
       // Afterwards the dungeon is the world's own (the Phantom Muspah's way in).
       scenes.fade(player, true);
       scenes.later(player, 2, () => {
-        player.moveTo(new Location(...ARRIVAL));
+        if (!died(player)) player.moveTo(new Location(...ARRIVAL));
         scenes.fade(player, false);
       });
       return true;

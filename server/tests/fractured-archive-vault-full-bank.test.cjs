@@ -85,6 +85,7 @@ test("with a full bank and a full inventory the rest is kept and given at the ne
   assert.equal(f.messages.at(-1), "Your bank couldn't hold all of your unclaimed rewards from the Archive; the rest will be given to you when you have space.");
   PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() });
   assert.deepEqual(f.p.getAttribute(Vault.HELD_ATTRIBUTE), [{ id: I.DRAGON_BONES, amount: 10 }], "still no room: still kept");
+  assert.equal(f.messages.at(-1), "You still have unclaimed rewards from the Archive waiting for bank or inventory space.");
   assert.equal(claimable(f.p), 1, "still owed");
   tab.resetItems?.();
   for (let slot = 0; slot < 28; slot++) f.inv.setItem(slot, new core.Item(-1, 0));

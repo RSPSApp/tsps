@@ -386,18 +386,20 @@ test("as captured: from inside the grounds the gate lets the player back out sou
 });
 
 
+// Recording local 1003265: during the investigation the gate is locked (t1078, stage 25); once Morgan has the player it
+// sends them back to the cell, four ticks after her "Back to jail!" (t2247-2251).
 // Wiki King's Ransom: a trapped grail box sends the player out; the Camelot/Sinclair
 // gates must still return them to the cell. Arthur returns only after receiving his disguise.
 const QUEST_DISGUISE_ATTRIBUTE = "quest.kings_ransom.disguise-given";
 const kingsRansom = () => require("../plugins/quests/QuestRuntime").questNamed("King's Ransom");
+const CELL = [1905, 4278];
 const recoveryStages = [
   { stage: 0, label: "before the quest", captive: false },
-  { stage: 35, label: "after the trial before capture", captive: false },
-  { stage: 40, label: "before the first statue capture", captive: false },
+  { stage: 25, label: "during the investigation", locked: true, captive: false },
+  { stage: 40, label: "before the first statue capture", locked: true, captive: false },
   { stage: 45, label: "first jailed", captive: true },
   { stage: 50, label: "Merlin briefed", captive: true },
-  { stage: 55, label: "Merlin escaped", captive: true },
-  { stage: 64, label: "before opening the cell", captive: true },
+  { stage: 60, label: "Merlin escaped", captive: true },
   { stage: 65, label: "cell open and grail riddle recovery", captive: true },
   { stage: 70, label: "grail obtained", grail: true, captive: true },
   { stage: 70, label: "lost grail recovery", captive: true },
@@ -421,14 +423,17 @@ for (const [index, row] of recoveryStages.entries()) {
     await f.connection.dispatch([{ type: "object_option", id, x, y: GATE_Y, clickType: 1 }]);
     assert.deepEqual(at(f.player), [x, GATE_Y], "native input remains queued");
     core.World.process();
-    assert.deepEqual(at(f.player), row.captive ? [1904, 4275] : [x, NORTH_Y], row.label);
-    assert.equal(isOpen(), !row.captive);
+    const passes = !row.captive && !row.locked;
+    assert.equal(isOpen(), passes);
+    if (row.captive) for (let turn = 0; turn < 5; turn++) core.World.process();
+    if (row.locked) assert.equal(f.player.getDialogueManager().getCurrent()?.getText(), "The gate is locked tight.");
+    assert.deepEqual(at(f.player), row.captive ? CELL : [x, passes ? NORTH_Y : GATE_Y], row.label);
     assert.equal(kingsRansom().getStage(f.player), row.stage, "gate recovery never rewinds progression");
     assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.ROPE), 1);
     assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.HOLY_GRAIL), row.grail ? 1 : 0,
       "gate recovery neither charges items nor grants a replacement grail");
-    assert.equal(f.sounds.filter(([, sound]) => sound === 69).length, row.captive ? 0 : 1);
-    assert.equal(f.player.hasFlag(MovementQueue.IGNORE_CLIPPING_FLAG), !row.captive);
+    assert.equal(f.sounds.filter(([, sound]) => sound === 69).length, passes ? 1 : 0);
+    assert.equal(f.player.hasFlag(MovementQueue.IGNORE_CLIPPING_FLAG), passes);
     assert.equal(core.TaskManager.hasWalkToTask(f.player.getIndex()), false);
     if (row.captive) assert.ok(f.player.getTeleportSerial() > serial, "real jail placement owner ran");
     for (let turn = 0; turn < 3; turn++) core.World.process();
@@ -436,6 +441,16 @@ for (const [index, row] of recoveryStages.entries()) {
     assert.equal(f.player.hasFlag(MovementQueue.IGNORE_CLIPPING_FLAG), false);
   });
 }
+
+test("King's Ransom: the locked gate still lets out who is inside", async (t) => {
+  settle();
+  const f = nativeActor(t, [2757, NORTH_Y], false);
+  kingsRansom().setStage(f.player, 25);
+  await f.connection.dispatch([{ type: "object_option", id: LEFT, x: 2757, y: GATE_Y, clickType: 1 }]);
+  for (let turn = 0; turn < 3; turn++) core.World.process();
+  assert.deepEqual(at(f.player), [2757, GATE_Y]);
+  settle();
+});
 
 for (const route of ["Camelot door toggle", "Camelot object dispatch", "Sinclair object dispatch"]) {
   test("King's Ransom recovery agrees across " + route, (t) => {
@@ -445,15 +460,17 @@ for (const route of ["Camelot door toggle", "Camelot object dispatch", "Sinclair
       kingsRansom().setStage(player, row.stage);
       player.setAttribute(QUEST_DISGUISE_ATTRIBUTE, row.disguise === true);
       const object = route.startsWith("Sinclair")
-        ? new core.GameObject(core.ObjectIdentifiers.STURDY_WOODEN_GATE, new core.Location(2757, GATE_Y, 0), 0, 1)
+        ? new core.GameObject(core.ObjectIdentifiers.GATE_177, new core.Location(2757, GATE_Y, 0), 0, 1)
         : locAt(LEFT, 2757, GATE_Y);
       const definition = core.ObjectDefinition.forPlayer(object.getId(), player);
       const event = { player, object, objectId: object.getId(), definition, clickType: 1,
         location: { x: 2757, y: GATE_Y, z: 0 }, handled: false };
       if (route.endsWith("toggle")) PluginManager.emitCustomEvent("door:toggle", event);
       else PluginManager.emitObjectInteraction(event);
-      if (row.captive || route.endsWith("toggle")) assert.equal(event.handled, row.captive, row.label);
-      assert.deepEqual(at(player), row.captive ? [1904, 4275] : [2757, GATE_Y], row.label);
+      const claimed = row.captive || (row.locked === true && !route.startsWith("Sinclair"));
+      if (claimed || route.endsWith("toggle")) assert.equal(event.handled, claimed, row.label);
+      if (row.captive) for (let turn = 0; turn < 5; turn++) core.World.process();
+      assert.deepEqual(at(player), row.captive ? CELL : [2757, GATE_Y], row.label);
       assert.equal(kingsRansom().getStage(player), row.stage);
     }
   });
@@ -479,20 +496,20 @@ test("the actual Keep grail trap deals five damage once and native Camelot Open 
   for (let turn = 0; turn < 8 && player.getInterfaceId() !== 390; turn++) core.World.process();
   assert.equal(player.getInterfaceId(), 390, "native Search reaches the actual table and opens the riddle");
   const serial = player.getTeleportSerial();
-  await f.connection.dispatch([{ type: "widget_action", widgetId: (390 << 16) | 9,
-    groupId: 390, childId: 9, opId: 1 }]);
-  core.World.process();
+  await f.connection.dispatch([{ type: "widget_action", widgetId: (390 << 16) | 10,
+    groupId: 390, childId: 10, opId: 1 }]);
+  for (let turn = 0; turn < 3; turn++) core.World.process();
   assert.equal(player.getHitpoints(), 94);
   assert.equal(player.getTeleportSerial(), serial + 1);
-  assert.deepEqual(at(player), [2611, 3220]);
+  assert.deepEqual(at(player), [2589, 3231]);
   assert.equal(kingsRansom().getStage(player), 65);
   // Only the journey back is seeded; the trap and following gate actions use native queued inputs.
   player.closeInterruptibleInterfaces();
   player.moveTo(new core.Location(2757, GATE_Y, 0));
   for (let turn = 0; turn < 3; turn++) core.World.process();
   await f.connection.dispatch([{ type: "object_option", id: LEFT, x: 2757, y: GATE_Y, clickType: 1 }]);
-  core.World.process();
-  assert.deepEqual(at(player), [1904, 4275]);
+  for (let turn = 0; turn < 6; turn++) core.World.process();
+  assert.deepEqual(at(player), CELL);
   assert.equal(player.getHitpoints(), 94, "gate recovery adds no damage");
   assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.ROPE), 1);
   assert.equal(kingsRansom().getStage(player), 65);

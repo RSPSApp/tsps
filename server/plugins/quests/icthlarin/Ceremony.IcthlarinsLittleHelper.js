@@ -15,7 +15,7 @@
  */
 function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, getQuest }) {
   const { Location, Item, NpcIdentifiers, ItemOnGroundManager, Graphic } = api.core;
-  const { CAMERA_RATES } = require("../QuestScenes");
+  const { CAMERA_RATES, holdSceneClicks } = require("../QuestScenes");
   const Scenes = pyramid.Scenes;
 
   const NPC = Object.freeze({
@@ -237,11 +237,9 @@ function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, getQ
   // The last flashback (t3298-t3333)
   // ---------------------------------------------------------------------------
 
-  /** Closing the chatbox in a scene doesn't end it: the scene's own lines do (both scenes hold the player). */
+  /** Only the scenes' own lines end them (both hold the player), so no other click closes one. */
   const inLastFlashback = new WeakSet();
-  function protectScene(event) {
-    if (playing.has(event.player) || inLastFlashback.has(event.player)) event.handled = true;
-  }
+  holdSceneClicks(api, (player) => playing.has(player) || inLastFlashback.has(player));
 
   function lastFlashback(player) {
     if (!pyramid.startPending(player, 3)) return;
@@ -269,8 +267,7 @@ function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, getQ
 
   /** "The flashback ends" (t3325): stage 25, out to the door, the last line. */
   function lastFlashbackEnds(player, event) {
-    inLastFlashback.delete(player);
-    if (stage(player) !== STAGE.ICTHLARIN_NEXT) return;
+    if (stage(player) !== STAGE.ICTHLARIN_NEXT) return void inLastFlashback.delete(player);
     state.setStage(player, STAGE.FINISH);
     common.sfx(player, "hypnotise");
     common.fade(player, common.FADE.FROM_PAST);
@@ -281,6 +278,7 @@ function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, getQ
     common.later(player, 2, () => {
       state.set(player, VARBIT.FLASHBACK, 0);
       pyramid.toTown(player);
+      inLastFlashback.delete(player);
       Scenes.controls(player, false);
       Scenes.restoreTabs(player);
       player.getPacketSender().sendCameraReset();
@@ -328,7 +326,7 @@ function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, getQ
 
   return {
     collectWater, bucketOnWater, useSuntrap, saltwaterOnSuntrap, sceneLeft, emptyBucket, ceremonySetup, eastDoor, sceneLine,
-    priestDied, priestDrops, protectScene, finish, clearQuestItems, handleAction, WATER, SUNTRAP, NPC,
+    priestDied, priestDrops, finish, clearQuestItems, handleAction, WATER, SUNTRAP, NPC,
   };
 }
 

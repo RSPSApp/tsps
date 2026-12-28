@@ -25,6 +25,7 @@ const { EquipmentRequirements } = require("../../src/main/typescript/elvarg/game
  */
 const { Ammunition, RangedWeapon } = require("../../src/main/typescript/elvarg/game/content/combat/ranged/RangedData");
 const { PluginManager } = require("../../src/main/typescript/elvarg/plugins/PluginManager");
+const BankCharges = require("./BankCharges");
 const { takeInto } = require("./TakeInto");
 
 const VARP = { AMOUNT: 4141, ITEM: 4142 };
@@ -164,13 +165,8 @@ function stored(player) {
   return value && Number(value.id) > 0 && Number(value.amount) > 0 ? { id: Number(value.id), amount: Number(value.amount) } : null;
 }
 
-function store(player, ammo, keepStack = false) {
-  const current = player.getAttribute(ATTRIBUTE);
-  if (keepStack && current && ammo && ammo.amount > 0 && Number(current.id) === ammo.id) {
-    current.amount = ammo.amount;
-  } else {
-    player.setAttribute(ATTRIBUTE, ammo && ammo.amount > 0 ? { id: ammo.id, amount: ammo.amount } : null);
-  }
+function store(player, ammo) {
+  player.setAttribute(ATTRIBUTE, ammo && ammo.amount > 0 ? { id: ammo.id, amount: ammo.amount } : null);
   sendSlot(player);
   pluginApi.getBonusManager().update(player);
 }
@@ -417,7 +413,7 @@ function fillFromInventory(event) {
   }
   inventory.deleteNumber(id, moved);
   inventory.refreshItems();
-  store(player, { id, amount: (ammo?.amount ?? 0) + moved }, true);
+  store(player, { id, amount: (ammo?.amount ?? 0) + moved });
   player.getPacketSender().sendSound?.(QUIVER_AMMO_SOUND, 1, 0);
   player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You put the ammo into Dizana's Quiver.");
   event.handled = true;
@@ -483,7 +479,7 @@ function fill(player) {
   const total = Math.min(MAX_AMOUNT, (ammo?.amount ?? 0) + worn.getAmount());
   const left = (ammo?.amount ?? 0) + worn.getAmount() - total;
   setWornAmmo(player, left > 0 ? { id: worn.getId(), amount: left } : null);
-  store(player, { id: worn.getId(), amount: total }, true);
+  store(player, { id: worn.getId(), amount: total });
 }
 
 function swap(player) {
@@ -507,7 +503,7 @@ function canWear(player, ammo) {
   const item = new (core().Item)(ammo.id, ammo.amount);
   const unmet = EquipmentRequirements.getUnmet(player, item.getDefinition());
   if (unmet != null) {
-    player.sendMessage(EquipmentRequirements.message(unmet, `your ${name(ammo.id)}`));
+    player.sendMessage(EquipmentRequirements.refusal(player, item.getDefinition(), unmet));
     return false;
   }
   askingEquipRules = true;
@@ -530,7 +526,7 @@ function remove(player) {
   }
   inventory.adds(ammo.id, moved);
   inventory.refreshItems();
-  store(player, { id: ammo.id, amount: ammo.amount - moved }, true);
+  store(player, { id: ammo.id, amount: ammo.amount - moved });
   return true;
 }
 
@@ -620,17 +616,19 @@ function checkAmmo(player, amountRequired, silent) {
   return false;
 }
 
-/** Fired quiver ammo breaks, drops where the target stood, or is recovered, as worn ammo does. */
+/**
+ * Fired quiver ammo breaks, drops where the target stood, or is recovered, as worn ammo does. It is taken when the shot
+ * is fired, like worn ammunition (CombatFactory.decrementAmmo); only the floor drop waits for the landing.
+ */
 function decrementAmmo(player, pos, amount, delayTicks = 0, target) {
   if (!firedAmmunition(player)) return false;
   const { Item, ItemOnGroundManager, Misc, Task, TaskManager } = core();
-  const stack = player.getAttribute(ATTRIBUTE);
-  const ammoId = stored(player).id;
+  const { id: ammoId, amount: held } = stored(player);
   const dropChance = 80 - PluginManager.rangedAmmoRecovery(player);
   // Content may keep some shots out of the roll altogether (a league relic), as the core asks for
   // worn ammunition. `extra`: shots given back on top (Demonic Pacts' Regenerate),
-  // added to the same stack.
-  const saving = { player, target, itemId: ammoId, amount, saved: 0, extra: 0 };
+  // added to the same stack. `ownSpending`: this handler claims the shot, so no other is asked for it.
+  const saving = { player, target, itemId: ammoId, amount, saved: 0, extra: 0, ownSpending: true };
   pluginApi.emitCustomEvent("ranged:ammo-saving", saving);
   const rolled = amount - Math.min(amount, Math.max(0, saving.saved | 0));
   const extra = Math.max(0, saving.extra | 0);
@@ -641,14 +639,15 @@ function decrementAmmo(player, pos, amount, delayTicks = 0, target) {
     if (roll < BREAK_CHANCE) used++;
     else if (roll < BREAK_CHANCE + dropChance) dropped++;
   }
-  const apply = () => {
-    const ammo = stored(player);
-    // Swapped or emptied mid-flight: leave the new contents alone.
-    if (!ammo || ammo.id !== ammoId || player.getAttribute(ATTRIBUTE) !== stack) return;
-    if (dropped > 0 && pos) ItemOnGroundManager.registerLocation(player, new Item(ammoId, dropped), pos);
-    const left = ammo.amount - used - dropped + extra;
-    // Emptied without a line, as worn ammo is (rsprox 227/00096:101682); the next attempt says so.
-    store(player, { id: ammoId, amount: left }, true);
+  const paid = Math.min(used + dropped, held);
+  const landed = Math.min(dropped, paid);
+  // Emptied without a line, as worn ammo is (rsprox 227/00096:101682); the next attempt says so.
+  store(player, { id: ammoId, amount: held - paid + extra });
+  if (landed <= 0 || !pos) return true;
+  // The arrow belongs to the scene it was fired in, even if its owner leaves before it lands.
+  const privateArea = player.getPrivateArea?.();
+  const land = () => {
+    if (!privateArea?.isDestroyed()) ItemOnGroundManager.registerFiredAmmo(player, new Item(ammoId, landed), pos, privateArea);
   };
   if (delayTicks > 0) {
     TaskManager.submit(new (class extends Task {
@@ -657,11 +656,11 @@ function decrementAmmo(player, pos, amount, delayTicks = 0, target) {
       }
       execute() {
         this.stop();
-        apply();
+        land();
       }
     })());
   } else {
-    apply();
+    land();
   }
   return true;
 }
@@ -686,17 +685,19 @@ function quiverBonuses({ player, bonuses }) {
   bonuses[RANGED_STRENGTH] += Number(ammoBonuses[RANGED_STRENGTH] ?? 0);
 }
 
-/** 1/3 of shots spend a charge; blessed quivers and self-charged bows (e.g. venator bow) never do (Wiki). */
-function spendCharge({ attacker, hit }) {
-  if (!attacker?.isPlayer?.()) return;
-  const player = attacker.getAsPlayer?.() ?? attacker;
+/**
+ * "combat:hit-queued" { player, hit }: 1/3 of shots spend a charge; blessed quivers and self-charged bows (e.g. venator
+ * bow) never do (Wiki). Spent when the shot is fired, before its ammunition is taken, so the last arrow counts too.
+ */
+function spendCharge({ player, hit }) {
   if (!hasSunfire(player)) return;
   const quiver = wornQuiverItem(player);
   if (!quiver || stageOf(quiver.getId()) !== "charged") return;
   if (hit?.getCombatType?.() !== core().CombatType.RANGED) return;
   const weaponId = player.getEquipment().getItems()[core().Equipment.WEAPON_SLOT]?.getId?.() ?? -1;
   const I = itemIdentifiers();
-  if (weaponId === I.VENATOR_BOW || weaponId === I.VENATOR_BOW_UNCHARGED_) return;
+  // The echo venator bow is the same bow (ItemAliases).
+  if ([I.VENATOR_BOW, I.VENATOR_BOW_UNCHARGED_].some((id) => core().ItemAliases.same(weaponId, id))) return;
   if (activeAmmoId(player) <= 0) return;
   if (core().Misc.getRandom(2) !== 0) return;
   const left = itemCharges(quiver) - 1;
@@ -753,8 +754,9 @@ function maxCapeDeathAmmo(event) {
   store(player, null);
 }
 
+/** By another player, or a death that costs what one does (PlayerDeathTask.costsAsPvp). */
 function killedByPlayer({ player, killer }) {
-  return Boolean(killer) && killer !== player && killer.isPlayer?.() === true;
+  return PlayerDeathTask.costsAsPvp(player, killer);
 }
 
 /**
@@ -773,7 +775,8 @@ function answerDeathCost(query) {
  * A Wilderness death's rules for a quiver it does not protect (Wiki, Dizana's quiver, Blessed Dizana's quiver, (mangled)).
  * Up to level 20 it breaks, and a player killer gets Perdu's repair cost. Above it an unlocked quiver is destroyed, and
  * a locked one is mangled, for 500,000 to the killer. A death to no player does the same to an unlocked quiver, without
- * the coins, and leaves a locked one alone, with its charges and ammo ((l); Death.BrokenItems keeps it).
+ * the coins, and leaves a locked one alone, with its charges and ammo ((l); Death.BrokenItems keeps it). Either way the
+ * broken quiver stays with its owner (staysWithOwner; Death.BrokenItems for a player's kill).
  * A blessed quiver has no charges to lose. One of the kept items does not break (Wiki,
  * Spindel/Strategies 15433868: the repair fee is due "if not a protected item in a PVP death"). Ours: it keeps its
  * charges and ammo too, also in a death to no player. The ammo still goes when an unprotected quiver is lost with it.
@@ -813,6 +816,35 @@ function deathItemDrop(event) {
   clearQuiverState(player, item);
 }
 
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: as deathItemDrop, an unlocked quiver is destroyed above level 20. */
+function answerLostToPvpKiller(query) {
+  const id = query?.item?.getId?.();
+  if (stageOf(id) && !isLocked(id) && Number(query.wildernessLevel) > 20) query.lost = true;
+}
+
+/**
+ * `items:never-kept-on-death` { item, playerKill, wildernessLevel, neverKept }: as deathItemDrop, a death to no player
+ * destroys an unlocked quiver above level 20, so it reaches no grave. A player's kill pays for it (`lost` above).
+ */
+function answerNeverKept(query) {
+  const id = query?.item?.getId?.();
+  if (!query.playerKill && stageOf(id) && !isLocked(id) && Number(query.wildernessLevel) > 20) query.neverKept = true;
+}
+
+/**
+ * `gravestones:pvm-stays` { player, item, wildernessLevel, stays }: up to level 20 Wilderness the quiver a death to no
+ * player breaks "will remain in the player's inventory" (Wiki, Dizana's quiver, revision 15376019). Ours: so does one
+ * that was broken before, or a second death would send to the grave what the first one left. On the Items Kept on Death
+ * screen it is still whole.
+ */
+function staysWithOwner(query) {
+  const I = itemIdentifiers();
+  const id = query?.item?.getId?.();
+  const level = Number(query.wildernessLevel);
+  const broken = [I.DIZANAS_QUIVER_BROKEN_, I.BLESSED_DIZANAS_QUIVER_BROKEN_, I.DIZANAS_QUIVER_L_BROKEN_, I.BLESSED_DIZANAS_QUIVER_L_BROKEN_].includes(id);
+  if (level > 0 && level <= 20 && (broken || stageOf(id))) query.stays = true;
+}
+
 /**
  * With Ammo-picking behaviour on, ground ammo matching the worn quiver's goes into it. Ours:
  * ammo that matches the worn ammo slot too goes there first (the Ranged combat tutor's pickup).
@@ -825,7 +857,7 @@ function pickupIntoQuiver(event) {
   takeInto(pluginApi, event, {
     room: () => (wornQuiver(player) && stored(player)?.id === groundItemId ? MAX_AMOUNT - stored(player).amount : 0),
     store: (amount) => {
-      store(player, { id: groundItemId, amount: stored(player).amount + amount }, true);
+      store(player, { id: groundItemId, amount: stored(player).amount + amount });
       return amount;
     },
   });
@@ -866,13 +898,23 @@ function wieldIntoQuiver(event) {
   }
   inventory.deleteAtSlot(from, moved, false);
   inventory.refreshItems();
-  store(player, { id, amount: ammo.amount + moved }, true);
+  store(player, { id, amount: ammo.amount + moved });
 }
 
 function login({ player }) {
   sendSlot(player);
   sendAvaVarbit(player);
 }
+
+const BANK_CHARGES = {
+  group: 4354, attribute: "bank-charges:dizanas-quiver", max: MAX_CHARGES, materials: [["SUNFIRE_SPLINTERS", 1]],
+  read: itemCharges,
+  /** Splinters from the bank count towards the blessing as those used on it do. */
+  write(item, charges) {
+    item.setMetaValue(BLESSING_META, Math.min(BLESSING_COST, blessingProgress(item) + charges - itemCharges(item)));
+    setItemCharges(item, charges);
+  },
+};
 
 module.exports = {
   name: "DizanasQuiver",
@@ -887,11 +929,15 @@ module.exports = {
     api.onCanEquip(wieldIntoQuiver);
     api.onInterfaceActionClick(slotClicked);
     api.onItemOnItem(itemOnItem, { noted: false });
-    api.onCombatHitResolved(spendCharge);
+    api.onCustomEvent("combat:hit-queued", spendCharge);
     api.onPlayerDeathItemDrop(deathItemDrop);
+    api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
+    api.onCustomEvent("items:never-kept-on-death", answerNeverKept);
+    api.onCustomEvent("gravestones:pvm-stays", staysWithOwner);
     api.onCustomEvent("broken-items:pvp-death", maxCapeDeathAmmo);
     api.onCustomEvent("broken-items:death-cost", answerDeathCost);
     api.onCustomEvent("item:fill-charges", fillCharges);
+    BankCharges.register(api, BANK_CHARGES);
     for (const quiver of QUIVER_NAMES) {
       api.onItemAction(quiver, { Open: openQuiver, Empty: emptyQuiver, Uncharge: uncharge, Check: checkQuiver });
       api.onItemOnObject(quiver, "Shrine of Ralos", blessAtShrine, { noted: false });

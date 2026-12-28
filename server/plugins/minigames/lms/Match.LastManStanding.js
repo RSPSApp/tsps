@@ -22,6 +22,7 @@
  * onKill(fn(game, killer, victim)), onDeath(fn(game, victim, where)).
  */
 const Common = require("./Common.LastManStanding");
+const { keptOnTheSpot } = require("../../interface/WornItemsDelay");
 const Stash = require("./Stash.LastManStanding");
 const Loadouts = require("./Loadouts.LastManStanding");
 const Profile = require("./Profile.LastManStanding");
@@ -311,7 +312,11 @@ class Game {
     const { countdownFrom, countdownEvery, timeDisplayEvery, gameTicks } = Common.data.timing;
     // The countdown: every player says the number, two ticks apart (captured).
     // Nobody moves until "GO!" (captured: a click before it only gets "I can't reach that!").
-    if (!this.begun) for (const player of this.alive) player.getMovementQueue().setBlockMovement(true).reset();
+    // Every other click is answered: gear goes on and the autocast window opens (rsprox 241/900122 t157, t765, t2153).
+    if (!this.begun) for (const player of this.alive) {
+      player.getMovementQueue().setBlockMovement(true).reset();
+      keptOnTheSpot(player, true);
+    }
     if (!this.begun && this.elapsed % countdownEvery === 1) {
       const left = countdownFrom - Math.floor(this.elapsed / countdownEvery);
       for (const player of this.alive) player.forceChat(left > 0 ? `${left}...` : "GO!");
@@ -319,6 +324,7 @@ class Game {
         this.begun = true;
         for (const player of this.alive) {
           player.getMovementQueue().setBlockMovement(false);
+          keptOnTheSpot(player, false);
           player.sendMessage(Common.message("begun"));
         }
       }
@@ -420,6 +426,7 @@ class Game {
     sender.closeSubInterface(Common.component("toplevel_osrs_stretch:pvp_icons"));
     clearCombat(player);
     player.getMovementQueue().setBlockMovement(false);
+    keptOnTheSpot(player, false);
     Common.core.PrayerHandler.deactivatePrayers(player);
     // Still in the arena: what doesn't fit goes to the lobby they are sent to, or waits for the next login.
     const lobby = lobbyTile();
@@ -429,6 +436,8 @@ class Game {
     if (how !== "logout") {
       if (player.getArea() === this.area) this.area.leave(player, false);
       player.moveTo(lobby);
+      // The skull, safe and multi-combat icons are the Wilderness plugin's again; a login mounts them itself.
+      Common.api.emitCustomEvent("pvp-icons:remount", { player });
     }
     // Captured: a death plays its song and jingle, and the lobby's song follows a tick later.
     if (how === "dead") {
@@ -456,6 +465,7 @@ function clearCombat(player) {
   const { TimerKey } = Common.core;
   const combat = player.getCombat();
   combat.reset();
+  combat.setUnderAttack(null); // The game's fight is over: they can wait for the next one at once (rsprox 241/900122).
   combat.getHitQueue().clear();
   player.setPoisonDamage(0);
   player.setVenomed(false);
@@ -516,10 +526,16 @@ function gameOf(player) {
 
 // ---------------------------------------------------------------- hooks
 
-/** Captured: the verdict and "Oh dear, you are dead!" come together as the player reaches the lobby. */
+/**
+ * Captured: the verdict and "Oh dear, you are dead!" come together as the player reaches the lobby.
+ * Every death starts here, and only one that begins in a game is the game's.
+ */
 function dyingStarts(event) {
   const game = gameOf(event.player);
-  if (!game) return;
+  if (!game) {
+    dying.delete(event.player);
+    return;
+  }
   dying.set(event.player, game);
   event.announce = false;
 }
@@ -536,8 +552,9 @@ function died(event) {
   game.died(player, killer);
 }
 
+/** A preview (the Items Kept on Death screen) goes by the game alone. */
 function keepItems(event) {
-  if (gameOf(event.player) || dying.has(event.player)) event.shouldDrop = false;
+  if (gameOf(event.player) || !event.preview && dying.has(event.player)) event.shouldDrop = false;
 }
 
 function noExperience(event) {

@@ -1,0 +1,100 @@
+{
+  "$comment": "The chat-head animations of Nature Spirit's talks, with Drezel and with Filliman Tarlock and the Nature Spirit, by exact transcript text, from the public recordings docs/quests/nature-spirit/README.md lists. `variants` holds those of words our transcript has in another talk too. Lines no recording shows are not here.",
+  "drezel": {
+    "player": {
+      "Hello again, Drezel. Is there anything that I can help you out with around here?": 555,
+      "Well, what is it, I may be able to help?": 588,
+      "Yes, I'll go and look for him.": 588,
+      "Don't worry, if he's there and he's still alive, I'll find him.": 589,
+      "Hello again!": 588,
+      "No not yet.": 588,
+      "Hello again! I'm helping Filliman, he plans to become a nature spirit. I have a spell to cast but first I need to be blessed. Can you bless me?": 590,
+      "You're so funny!": 605,
+      "But can you bless me?": 614,
+      "Many thanks!": 567,
+      "Not so bad!": 588,
+      "I serve Saradomin in other ways.": 588
+    },
+    "npc": {
+      "Well... there is something you could do for me if you're interested. Though it is quite dangerous.": 589,
+      "There's a man called Filliman who lives in Mort Myre. He comes by the temple from time to time but I haven't seen him recently. I was wondering if you could check in on him?": 557,
+      "I must warn you, it could be dangerous. Mort Myre is filled with ghasts!": 589,
+      "That's great! Many thanks!": 588,
+      "Now, please be aware of the ghasts, you cannot attack them, only Filliman knew how to take them on. Just run from them if you can. If you get lost, try to make your way back to the temple.": 591,
+      "Please take this food to Filliman, he'll likely appreciate it. His home is somewhere in the southern end of Mort Myre. I don't know the exact location I'm afraid.": 590,
+      "Have you managed to find Filliman yet?": 588,
+      "Please go and look for him, I would appreciate it!": 588,
+      "But you haven't sneezed!": 605,
+      "Very well my friend, prepare yourself for the blessings of Saradomin. Here we go!": 589,
+      "There you go my friend, you're now blessed. It's funny, now I look at you, there seems to be something of the faith about you. Anyway, good luck with your quest!": 591,
+      "How's life been treating you since you got blessed?": 567,
+      "It's funny, because when I look at you, there does seem to be something of the faith about you. Have you considered a life of service to Saradomin?": 569,
+      "Fair enough!": 567
+    }
+  },
+  "spirit": {
+    "player": {
+      "Ok, thanks.": 588,
+      "Hello?": 554,
+      "How long have you been a ghost?": 588,
+      "But it's true, you're a ghost... well, at least that is to say, you're sort of not alive anymore.": 589,
+      "Here take a look at this, perhaps you can see that you're utterly transparent now!": 589,
+      "That's because you're dead! Dead as a door nail.. Deader in fact... You bear a remarkable resemblance to worm bait! Err.. No offence...": 590,
+      "Here, I found this, maybe you can use it?": 588,
+      "How can I help?": 588,
+      "I might be interested, what's involved?": 588,
+      "Well, that does seem a bit vague.": 588,
+      "Blessed, what does that do?": 588,
+      "Hello again..": 588,
+      "Where did you put it?": 588,
+      "Yes, I have a fungus here that I picked.": 588,
+      "I think I've solved the puzzle!": 588,
+      "A silver sickle? What's that?": 588,
+      "Yes, here it is. What are you going to do with it?": 588,
+      "Yes, I've killed all three and their spirits have been released!": 589,
+      "I picked a fungus that grew when I cast the bloom spell.": 589
+    },
+    "npc": {
+      "Oh, I understand you! At last, someone who doesn't just mumble. I understand what you're saying!": 572,
+      "What?! Don't be preposterous! I'm not a ghost! How could you say something like that?": 611,
+      "Don't be silly, I can see you, I can see that tree. If I were dead, I wouldn't be able to see anything.. What you say just doesn't reflect the truth. You'll have to try harder to pull one over on me!": 613,
+      "Well, that is the most peculiar thing I've ever experienced. This mirror must somehow be dysfunctional. Strange how well it reflects the stagnant swamp behind me, but there is nothing of my own": 557,
+      "visage apparent.": 554,
+      "I think you might be right my friend, though I still feel very much alive. It is strange how I still come to be here and yet I've not turned into a Ghast.": 612,
+      "It must be a sign... Yes a sign... I must try to find out what it means. Now, where did I put my journal?": 611,
+      "My journal! That should help to collect my thoughts.": 567,
+      "It's all coming back to me now. It looks like I came to a violent and bitter end but that's not important now. I just have to figure out what I am going to do now?": 612,
+      "Will you help me to become a nature spirit? The directions for becoming one are a bit vague, I need three things but I know how to get one of them. Perhaps you can help collect the rest?": 613,
+      "Well, the book says, that I need, and I quote:- 'Something with faith', 'something from nature' and  'something of the 'spirit-to-become' freely given'. Hmm, I know how to get something from nature.": 613,
+      "Hmm, it does and I could understand if you didn't want to help. However, if you could perhaps at least get the item from nature, that would be a start. Perhaps we can figure out the rest as we go along.": 613,
+      "This spell needs to be cast in the swamp after you have been blessed. I'm afraid you'll need to go to the temple to the North and ask a member of the clergy to bless you.": 613,
+      "It is required if you're to cast this druid spell. Once you've cast the spell, you should find something from nature. Bring it back to me and then we'll try to figure out the other things we need.": 613,
+      "Oh, hello... Sorry, you've caught me at a bad time, it's just that I've had a sign you see and I need to find my journal.": 612,
+      "Well, if I knew that, I wouldn't still be looking for it. However, I do remember something about a knot? Perhaps I was meant to tie a knot or something?": 612,
+      "Thanks for the journal, I've been reading it. It looks like I came to a violent and bitter end but that's not really important. I just have to figure out what I am going to do now?": 613,
+      "Hello again! I don't suppose you've found out what the other components of the Nature spell are have you?": 589,
+      "Did you manage to get something from nature?": 588,
+      "Wonderful, the mushroom represents 'something from nature'. Now we need to work out what the other components of the spell are!": 590,
+      "Oh really.. Have you placed all the items on the stones? Ok, well, lets try! ~ The druid attempts to cast a spell. ~": 590,
+      "Aha, everything seems to be in place! You can come through now into the grotto for the final section of my transformation.": 569,
+      "Aha, yes, that seems right well done!": 588,
+      "Well, hello there again, I was just enjoying the grotto. Many thanks for your help, I couldn't have become a Spirit of nature without you.": 590,
+      "I must complete the transformation now. Just stand there and watch the show, apparently it's quite good!": 589,
+      "Hmmm, good, the transformation is complete. Now, my friend, in return for your assistance, I will help you to kill the Ghasts. First bring to me a silver sickle so that I can bless it for you.": 591,
+      "The sickle is the symbol and weapon of the Druid, you need to construct one of silver so that I can bless it, with its powers you will be able to defeat the Ghasts of Mort Myre.": 591,
+      "Have you brought me the silver sickle?": 588,
+      "My friend, I will bless it for you and you will then be able to accomplish great things. Now then, I must cast the enchantment. You can bless a new sickle by dipping it in the holy water of the grotto.": 591,
+      "Now you can go forth and make the swamp bloom. Collect natures bounty to fill a druids pouch. So armed will the Ghasts be bound to you until, you flee or they are defeated.": 591,
+      "Before I can make this grotto into an Altar of Nature, I need to be sure that the Ghasts will be kept at bay. Go forth into Mort Myre and slay three Ghasts. You'll be releasing their souls from Mort Myre.": 591,
+      "You'll need this in order to collect together natures bounty. When it contains items, it will bind the Ghast to you until you flee or it is defeated.": 590,
+      "Hello again my friend, have you defeated three Ghasts as I asked you?": 589,
+      "Many thanks my friend, you have completed your quest! I can now change this place into a holy sanctuary! And forever will it now be an Altar of Nature!": 591,
+      "Welcome to my Altar to Nature! Farewell my friend, and keep those Ghasts at bay!": 589
+    }
+  },
+  "variants": {
+    "finding-filliman-talking-to-filliman": {
+      "Ok thanks.": 554
+    }
+  }
+}

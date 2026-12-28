@@ -88,11 +88,19 @@ function logPart(request) {
   if (parts[0].logName === "finished") request.shownId = request.itemId;
 }
 
+/** "quest:equipment-waived": a finished item whose training sits in a region its league does not ask for (`noTraining`). */
+function waiveTraining(request) {
+  const league = Common.leagueOf(request.player);
+  if (league !== null && DATA.items.some(({ finished, leagues, noTraining }) => noTraining && leagues.includes(league)
+    && core.CacheDefinitions.getObjId(finished) === request.itemId)) request.waived = true;
+}
+
 module.exports = function attach(api) {
   core = api.core;
   api.onCustomEvent("npc-drops:roll", finishDrops);
   api.onCustomEvent("drops:rolled", finishDrops);
   api.onCustomEvent("collection-log:resolve", logPart);
+  api.onCustomEvent("quest:equipment-waived", waiveTraining);
 };
 
 module.exports.finishDrops = finishDrops;

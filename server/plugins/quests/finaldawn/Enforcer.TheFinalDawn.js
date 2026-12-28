@@ -283,7 +283,7 @@ function strike(fight, maxHit) {
 
 function trueDamage(player, amount, splat = null) {
   const { HitDamage, HitMask } = core;
-  const hit = new HitDamage(amount, amount > 0 ? HitMask.RED : HitMask.BLUE);
+  const hit = new HitDamage(amount, amount > 0 ? HitMask.RED : HitMask.BLUE).markAttack();
   if (splat != null) hit.setSplatTypes(splat, splat);
   player.getCombat().getHitQueue().addPendingDamage([hit]);
 }

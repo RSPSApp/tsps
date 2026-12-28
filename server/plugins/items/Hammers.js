@@ -10,8 +10,8 @@ function hammerIds(core) {
   return [I.HAMMER, I.IMCANDO_HAMMER, I.IMCANDO_HAMMER_OFF_HAND_];
 }
 
-function holdsHammer(core, player) {
-  const ids = hammerIds(core);
+/** One of `ids` carried, or wielded in either hand. */
+function holdsOne(core, player, ids) {
   const inventory = player.getInventory();
   if (ids.some((id) => inventory.getAmount(id) > 0)) return true;
   const equipment = player.getEquipment?.();
@@ -19,4 +19,13 @@ function holdsHammer(core, player) {
   return ids.some((id) => wielded.includes(id));
 }
 
-module.exports = { hammerIds, holdsHammer };
+function holdsHammer(core, player) {
+  return holdsOne(core, player, hammerIds(core));
+}
+
+/** Whether the work shows the Imcando hammer, which has animations of its own: either version, carried or wielded. */
+function holdsImcandoHammer(core, player) {
+  return holdsOne(core, player, hammerIds(core).filter((id) => id !== core.ItemIdentifiers.HAMMER));
+}
+
+module.exports = { hammerIds, holdsHammer, holdsImcandoHammer };

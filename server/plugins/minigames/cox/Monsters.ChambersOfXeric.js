@@ -19,9 +19,9 @@
  *   the right (mage) claw's Magic halved.
  * Not from a source: max hits grow with the scaled offence ((level + 9) ratio), as a max hit
  * follows effective strength; the Wiki gives them at the base scale only. Where the Wiki gives a
- * Challenge Mode max hit too (the Guardian: 20 Normal, 33 Challenge Mode), that value is the
- * mode's base, grown from the Challenge Mode base offence; deriving it from the Normal max hit
- * gave 29, as the Wiki's own DPS calculator does.
+ * Challenge Mode max hit too (the Guardian: 20 Normal, 33 Challenge Mode; the Vanguards: 18 and 27,
+ * 22 and 33), that value is the mode's base, grown from the Challenge Mode base offence; deriving it
+ * from the Normal max hit gave 29 for the Guardian, as the Wiki's own DPS calculator does.
  */
 
 // osrsreboxed-db's scripts/monsters/combat_xp_bonuses.py keeps these ids in TSPS_STATTED_IDS, so a change here needs the same change there.
@@ -41,11 +41,11 @@ const MONSTERS = [
   { name: "Muttadile (Small)", ids: [7562], hp: 250, stats: [150, 150, 138, 150, 1, 71, 48, 0, 0, 83, -5, 72, 50, 60, 0], maxHit: 28 },
   { name: "Scavenger beast", ids: [7548, 7549], hp: 30, stats: [120, 120, 45, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], maxHit: 13 },
   { name: "Skeletal Mystic", ids: [7604, 7605, 7606], hp: 160, stats: [140, 140, 187, 1, 140, 85, 50, 40, 0, 0, 155, 155, 75, 140, 115], maxHit: 0 },
-  { name: "Tekton (Normal)", ids: [7540, 7541, 7542, 7545], hp: 300, stats: [390, 390, 205, 1, 205, 64, 20, 0, 0, 0, 155, 165, 105, 0, 0], maxHit: 52 },
+  { name: "Tekton (Normal)", ids: [7540, 7541, 7542, 7545], hp: 300, stats: [390, 390, 205, 1, 205, 64, 20, 0, 0, 0, 155, 165, 105, 0, 0], maxHit: 52, maxHitChallenge: 78 },
   { name: "Tekton (Enraged)", ids: [7543, 7544], hp: 300, stats: [390, 390, 205, 1, 205, 64, 30, 0, 0, 0, 280, 290, 180, 0, 0], maxHit: 59 },
-  { name: "Vanguard (Magic)", ids: [7529], hp: 180, stats: [150, 150, 160, 150, 150, 0, 0, 40, 0, 0, 315, 340, 400, 110, 50], maxHit: 22 },
-  { name: "Vanguard (Melee)", ids: [7527, 7525, 7526], hp: 180, stats: [150, 150, 160, 150, 150, 20, 10, 0, 0, 0, 150, 150, 150, 20, 400], maxHit: 18 },
-  { name: "Vanguard (Ranged)", ids: [7528], hp: 180, stats: [150, 150, 160, 150, 150, 0, 0, 0, 0, 40, 55, 60, 100, 400, 300], maxHit: 22 },
+  { name: "Vanguard (Magic)", ids: [7529], hp: 180, stats: [150, 150, 160, 150, 150, 0, 0, 40, 0, 0, 315, 340, 400, 110, 50], maxHit: 22, maxHitChallenge: 33 },
+  { name: "Vanguard (Melee)", ids: [7527, 7525, 7526], hp: 180, stats: [150, 150, 160, 150, 150, 20, 10, 0, 0, 0, 150, 150, 150, 20, 400], maxHit: 18, maxHitChallenge: 27 },
+  { name: "Vanguard (Ranged)", ids: [7528], hp: 180, stats: [150, 150, 160, 150, 150, 0, 0, 0, 0, 40, 55, 60, 100, 400, 300], maxHit: 22, maxHitChallenge: 33 },
   { name: "Vasa Nistirio", ids: [7565, 7566, 7567], hp: 300, stats: [1, 1, 175, 230, 230, 0, 0, 0, 0, 100, 170, 190, 40, 400, 40], maxHit: 0 },
   { name: "Vespine soldier", ids: [7538, 7539], hp: 100, stats: [150, 150, 40, 1, 40, 0, -8, 0, 0, 0, 0, 0, 0, 30, 0], maxHit: 14 },
   { name: "Vespula", ids: [7530, 7531, 7532], hp: 200, stats: [150, 150, 88, 150, 88, 0, -8, 0, 0, 0, 0, 0, 0, 70, 60], maxHit: 14 },
@@ -145,7 +145,6 @@ function scale(id, raidInputs) {
 
 /**
  * The Wiki's max hit for the mode: its Challenge Mode value when it gives one, else its Normal one.
- * The Guardian is the only monster where the two do not follow the same formula (20 and 33).
  */
 function modeMaxHit(base, challenge) {
   return challenge && base.maxHitChallenge != null ? base.maxHitChallenge : base.maxHit;

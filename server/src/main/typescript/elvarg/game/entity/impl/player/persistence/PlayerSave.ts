@@ -233,8 +233,8 @@ export class PlayerSave {
     /**
      * Valid color index ranges per palette, derived from the real OSRS client
      * palettes (see client/rs/config/player/PlayerDesignColors.ts
-     * PLAYER_BODY_RECOLOR_TO_1 lengths: 30/29/29/6/13). Skin keeps all 13,
-     * the unlockable green/black/white/blue/purple included, since the
+     * PLAYER_BODY_RECOLOR_TO_1 lengths: 30/29/29/6/14). Skin keeps all 14,
+     * the unlockable green/black/white/blue/purple/red included, since the
      * designer offers them all. Clamping these to
      * narrower ranges silently rewrote players' shirt/pants colors on save,
      * so they came back wrong after relogging.
@@ -244,7 +244,7 @@ export class PlayerSave {
         [0, 28], // torso
         [0, 28], // legs
         [0, 5],  // feet
-        [0, 12], // skin
+        [0, 13], // skin
     ];
     /** The name as the player first typed it, capitals included; later logins keep it. */
     private displayName: string;
@@ -742,7 +742,7 @@ export class PlayerSave {
         colorIndices.forEach((colorIndex, idx) => {
             const [min, max] = PlayerSave.COLOR_RANGES[idx];
             const candidate = PlayerSave.toFiniteInt(raw[colorIndex], defaults[colorIndex]);
-            // An unknown skin (a native client's red, 13) is no nearby colour: it goes back to the default.
+            // An unknown skin (outside the palette) is no nearby colour: it goes back to the default.
             const unknownSkin = colorIndex === Appearance.SKIN_COLOUR && (candidate < min || candidate > max);
             sanitized[colorIndex] = unknownSkin ? defaults[colorIndex] : PlayerSave.clamp(candidate, min, max);
         });
@@ -770,7 +770,8 @@ export class PlayerSave {
         player.getCombat().setCastSpell(null);
         player.setAutoRetaliate(this.autoRetaliate);
         player.setAudioSettings(this.audioSettings);
-        player.setHasVengeance(this.hasVengeance);
+        // Vengeance is not restored: it ends on logging out (Wiki, Vengeance: "the effect will wear off upon logout").
+        // Older saves, made as the server stopped, may still hold it.
         player.getVengeanceTimer().start(this.lastVengeanceTimer);
         player.setRunning(this.running);
         player.setRunEnergy(this.runEnergy);
@@ -871,10 +872,21 @@ export class PlayerSave {
             }
         }
     }
+    /** States saved instead of the player as they are now (`saveAs`). */
+    private static readonly savedAs = new WeakMap<Player, PlayerSave>();
+
+    /** Every save of `player` from now on stores `save`, until this is called with null: a death that a server stop could not finish (ShutdownDeaths). */
+    static saveAs(player: Player, save: PlayerSave | null): void {
+        if (save) PlayerSave.savedAs.set(player, save);
+        else PlayerSave.savedAs.delete(player);
+    }
+
     static fromPlayer(player: Player): PlayerSave {
         if (!player) {
             return new PlayerSave();
         }
+        const instead = PlayerSave.savedAs.get(player);
+        if (instead) return instead;
         let playerSave = new PlayerSave();
 
         playerSave.displayName = player.getUsername();
@@ -895,7 +907,7 @@ export class PlayerSave {
         playerSave.autocastDefensive = swapping ? false : player.getCombat().isAutocastDefensive();
         playerSave.autoRetaliate = player.autoRetaliateReturn();
         playerSave.audioSettings = { ...player.getAudioSettings() };
-        playerSave.hasVengeance = player.hasVengeanceReturn();
+        playerSave.hasVengeance = false; // Ends on logging out (see applyToPlayer).
         playerSave.lastVengeanceTimer = player.getVengeanceTimer().secondsRemaining();
         playerSave.running = player.isRunningReturn();
         playerSave.runEnergy = player.getRunEnergy();

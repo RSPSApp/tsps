@@ -6,6 +6,23 @@
 const { BANK_GROUP } = require("../../runtime/Queries.PlayerSdk").shared;
 const { Messages, toRegex, track } = require("../../runtime/Sdk.PlayerSdk").shared;
 
+// The Grand Exchange as the client holds it (interfaces ge_offers and ge_collect, cache scripts 750-819). The offers are varps, seven
+// to a slot from GE_OFFER_VARPS: price, quantity, amount traded, coins moved, sell, state (0 empty, 5 finished) and item. What waits
+// in a slot is its own inventory.
+const GE_GROUP = 465;
+const GE_COLLECT_GROUP = 402;
+const GE_OFFER_VARPS = 7900;
+const GE_OFFER_VARPS_EACH = 7;
+const GE_STATE_FINISHED = 5;
+const GE_COLLECTION_INVENTORIES = [518, 519, 520, 521, 522, 523, 539, 540];
+const GE_SELECTED_SLOT_VARBIT = 4439; // 1-based; 0 is the screen of offers
+const GE_SELL_VARBIT = 4397;
+const GE_QUANTITY_VARBIT = 4396;
+const GE_PRICE_VARP = 5753;
+const GE_SELECTED_ITEM_VARP = 1151;
+const GE_SEARCH_SCRIPT = 750;
+const GE_SEARCH_CLOSE_SCRIPT = 138;
+
 // Installed on PlayerSDK by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class SdkReadExchange {
   /** Whether the bank is open. */
@@ -43,12 +60,40 @@ class SdkReadExchange {
     };
   }
 
-  /** The Grand Exchange as its client sees it: offer slots from their varps, or null outside it. */
+  /**
+   * The Grand Exchange as its client was sent it: `{ isOpen, collectionBoxOpen, searching, setup, offersKnown, offers, usableSlots }`.
+   * Each offer: `{ slot, type, itemId, item, quantity, price, finished, traded, collectable: [{ slot, itemId, item, quantity }] }`
+   * (`finished` with nothing `traded` was aborted). The offers come with the exchange or the collection box: until one was opened
+   * since login `offersKnown` is false and `offers` empty, which is not "no offers". Closed, they stay as last sent.
+   */
   getGEState() {
-    const p = this.player();
-    const event = { player: p, state: null };
-    this.emit?.("grand-exchange:read-state", event);
-    return event.state;
+    const { widgets, inventories } = track(this.player(), this.core.World);
+    const varp = (id) => widgets.vars.varps[id];
+    const name = (id) => (id > 0 ? Messages.itemName(this.core, id) : null);
+    const offers = [];
+    for (let slot = 0; slot < GE_COLLECTION_INVENTORIES.length; slot++) {
+      const at = GE_OFFER_VARPS + slot * GE_OFFER_VARPS_EACH;
+      if (!(varp(at + 5) > 0)) continue;
+      offers.push({
+        slot, type: varp(at + 4) === 1 ? "sell" : "buy", itemId: varp(at + 6), item: name(varp(at + 6)), quantity: varp(at + 1), price: varp(at),
+        finished: varp(at + 5) === GE_STATE_FINISHED, traded: varp(at + 2) ?? 0,
+        collectable: (inventories.get(GE_COLLECTION_INVENTORIES[slot])?.items ?? []).map((part) => ({ slot: part.slot, itemId: part.id, item: name(part.id), quantity: part.amount })),
+      });
+    }
+    const isOpen = widgets.mounts.has(GE_GROUP);
+    const selected = this.getVarbit(GE_SELECTED_SLOT_VARBIT) - 1;
+    const itemId = varp(GE_SELECTED_ITEM_VARP) ?? -1;
+    // An empty slot selected is being set up; one with an offer in it shows that offer's details.
+    const setup = isOpen && selected >= 0 && !offers.some((offer) => offer.slot === selected) ? {
+      slot: selected, type: this.getVarbit(GE_SELL_VARBIT) === 1 ? "sell" : "buy", itemId, item: name(itemId),
+      quantity: this.getVarbit(GE_QUANTITY_VARBIT), price: itemId > 0 ? varp(GE_PRICE_VARP) ?? null : null,
+    } : null;
+    const search = widgets.scripts.findLast(({ scriptId }) => scriptId === GE_SEARCH_SCRIPT || scriptId === GE_SEARCH_CLOSE_SCRIPT);
+    return {
+      isOpen, collectionBoxOpen: widgets.mounts.has(GE_COLLECT_GROUP), searching: isOpen && search?.scriptId === GE_SEARCH_SCRIPT, setup,
+      offersKnown: varp(GE_OFFER_VARPS + 5) !== undefined, offers,
+      usableSlots: this.data.cache.membersWorld() ? 8 : 3, // Wiki (Grand Exchange): eight for members, three on a free world
+    };
   }
 
   /** What the trade screens show: state, partner, both offers. */

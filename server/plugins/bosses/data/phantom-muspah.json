@@ -294,10 +294,10 @@
     "knock": {
       "anim": 1114,
       "cycles": 29,
-      "minDamage": 9,
-      "maxDamage": 15,
+      "minDamage": 11,
+      "maxDamage": 17,
       "heal": 0.75,
-      "$comment": "damage: estimate from the captures' 9-15"
+      "$comment": "damage: recorded as 10-15 in Leagues V and Grid Master, whose combat masteries take 15% off (docs/phantom-muspah.md). A homing spike knocks back with the same damage: estimate"
     },
     "growth": {
       "everyAttacks": 4,
@@ -322,10 +322,7 @@
         30
       ]
     ],
-    "soundRadius": 3,
-    "minDamage": 9,
-    "maxDamage": 15,
-    "$comment": "damage: estimate"
+    "soundRadius": 3
   },
   "clouds": {
     "disappearAnim": 9928,
@@ -717,11 +714,10 @@
     },
     "spikes": {
       "knock": {
-        "maxDamage": 14
+        "minDamage": 5,
+        "maxDamage": 8,
+        "$comment": "estimate: half of the Muspah's 11-17, as most of its maximum hits are (Wiki); the one knock-back in capture 1694 was a 6"
       }
-    },
-    "homing": {
-      "maxDamage": 14
     },
     "clouds": {
       "maxHit": 14

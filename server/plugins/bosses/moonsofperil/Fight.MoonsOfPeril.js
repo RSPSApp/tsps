@@ -2,12 +2,14 @@
  * One player's fight with a Moon (docs/moons-of-peril.md). The Moon is shared, its health is not:
  * each fighter has their own 500 hitpoints (pmoon_boss_hp and the boss HUD), their own curse
  * stacks (pmoon_boss_condition), and their own copy of a special's pieces. The Moon's NPC keeps its
- * hitpoints locked; a player's hits come off their Fight instead (onNpcHitModify).
+ * hitpoints locked; a player's hits come off their Fight instead (onNpcHitModify), and so do their recoil,
+ * Vengeance and thralls ("combat:locked-damage").
  */
 const Common = require("./Common.MoonsOfPeril");
 const CombatAchievements = require("./CombatAchievements.MoonsOfPeril");
 const Curses = require("./Curses.MoonsOfPeril");
 const Pieces = require("./Pieces.MoonsOfPeril");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 class Fight {
   constructor(arena, player) {
@@ -171,9 +173,10 @@ class Fight {
     const { HitDamage, HitMask } = Common.core;
     const value = Math.max(0, Math.floor(amount));
     if (!Common.alive(this.player)) return 0;
-    this.player.getCombat().getHitQueue().addPendingDamage([new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE)]);
-    if (value > 0 && !spared) CombatAchievements.hurtBySpecial(this);
-    return value;
+    const hit = blockNow(this.player, new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE).markAttack());
+    this.player.getCombat().getHitQueue().addPendingDamage([hit]);
+    if (hit.getDamage() > 0 && !spared) CombatAchievements.hurtBySpecial(this);
+    return hit.getDamage();
   }
 
   // ------------------------------------------------------------------ the end
@@ -198,6 +201,9 @@ class Fight {
       this.hud = false;
       Common.api.emitCustomEvent("boss-hud:hide", { player, fade: false, afterTicks: 0 });
     }
+    // The Neypotzli-wide HUD (Hud.MoonsOfPeril) re-settles: the fight's own close above must not
+    // leave it shut for a player still standing in Neypotzli.
+    Common.api.emitCustomEvent("moons-of-peril:fight-ended", { player });
   }
 }
 

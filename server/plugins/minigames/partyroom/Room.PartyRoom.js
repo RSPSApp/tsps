@@ -334,7 +334,7 @@ function releaseBalloons() {
 /** Pays for a drop and starts it. `lever` is the loc to move, when it was pulled at one. */
 function pullLever({ player, lever }) {
   // Ours: one drop at a time, and nothing to drop for an empty chest.
-  if (drop || balloons.size > 0) {
+  if (dropping()) {
     player.sendMessage("The balloons are still falling.");
     return false;
   }
@@ -491,6 +491,9 @@ function attach(pluginApi) {
   api.onCustomEvent("interface:opened", screen.interfaceOpened);
 }
 
+/** Whether a pulled lever's balloons are still falling or lying about. */
+const dropping = () => drop !== null || balloons.size > 0;
+
 /** What the tests use: the balloons by tile, and the chest screen. */
 const balloonCount = () => balloons.size;
 const expireBalloon = (key) => {
@@ -500,6 +503,6 @@ const expireBalloon = (key) => {
 const balloonKeys = () => [...balloons.keys()];
 
 module.exports = {
-  attach, balloonCount, balloonKeys, burst, confirm, expireBalloon, landingTiles, oddsOf, openShutChest, placeBalloon,
+  attach, balloonCount, balloonKeys, burst, confirm, dropping, expireBalloon, landingTiles, oddsOf, openShutChest, placeBalloon,
   leverMenu, pullLever, releaseBalloons, reset, screenOf: () => screen,
 };

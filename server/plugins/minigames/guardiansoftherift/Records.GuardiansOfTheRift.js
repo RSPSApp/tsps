@@ -49,8 +49,8 @@ function setPoints(player, elemental, catalytic) {
 const balanceChecked = new WeakSet();
 
 /**
- * Gives up to `amount` of an item, the inventory first and then the bank, and returns how many
- * each one took. A full bank refuses what it can't hold without saying so, so it is counted.
+ * Gives up to `amount` of an item, the inventory first and then the bank (an Ultimate Ironman has none),
+ * and returns how many each one took. A full bank refuses what it can't hold without saying so, so it is counted.
  */
 function giveOrBank(player, itemId, amount) {
   const { Item, Bank } = Shared.core();
@@ -62,7 +62,7 @@ function giveOrBank(player, itemId, amount) {
     inventory.refreshItems();
   }
   const given = { inventory: inventory.getAmount(itemId) - held, bank: 0 };
-  if (amount > given.inventory) {
+  if (amount > given.inventory && Bank.takesDeliveries(player)) {
     const bank = player.getBank(Bank.getTabForItem(player, itemId));
     const banked = bank.getAmount(itemId);
     bank.add(new Item(itemId, amount - given.inventory), false);
@@ -103,7 +103,13 @@ function pearls(player) {
 
 function addPearls(player, amount) {
   const value = Math.max(0, Math.trunc(Number(amount) || 0));
-  if (value > 0) giveOrBank(player, Shared.obj(Shared.ITEM.PEARL), value);
+  if (value > 0) {
+    const pearl = Shared.obj(Shared.ITEM.PEARL);
+    const given = giveOrBank(player, pearl, value);
+    // Ours: what neither has room for lies at their feet.
+    const left = value - given.inventory - given.bank;
+    if (left > 0) player.getInventory().forceAdd(player, new (Shared.core().Item)(pearl, left));
+  }
   return pearls(player);
 }
 

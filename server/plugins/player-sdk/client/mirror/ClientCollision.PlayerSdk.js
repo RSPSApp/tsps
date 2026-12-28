@@ -73,6 +73,18 @@ function straightCopy(region) {
   return copy;
 }
 
+/**
+ * For a player in an instance that is one straight copy of the map: `(x, y) => { x, y }`, the map's tile a tile past their scene copies,
+ * or null for one in the scene. Null (no function) in a patchwork, where nothing is known past the scene, and in the main world.
+ */
+function mapPastScene(player, api = core()) {
+  const scene = player ? ClientView.track(player, api.World).scene : null;
+  const copied = scene?.region?.instance ? straightCopy(scene.region) : null;
+  if (!copied) return null;
+  const { baseX, baseY } = baseOf(scene);
+  return (x, y) => (x >= baseX && x < baseX + SCENE_TILES && y >= baseY && y < baseY + SCENE_TILES ? null : { x: x - copied.x, y: y - copied.y });
+}
+
 const tileKey = (x, y, z) => `${x},${y},${z}`;
 
 /**
@@ -119,6 +131,11 @@ function mapLocsAt(api, palette, x, y, z) {
 
 /** The locs a client has on a tile, `{ id, type, face }`: the map's own, those it was sent in their layers' place. */
 function locsAt(player, x, y, z, api = core()) {
+  const source = mapPastScene(player, api)?.(x, y);
+  if (source) {
+    api.RegionManager.getClipping(source.x, source.y, z, null); // loads the region's map objects
+    return mapLocsAt(api, null, source.x, source.y, z);
+  }
   const scene = player ? ClientView.track(player, api.World).scene : null;
   const palette = scene?.region?.instance ? scene.region : null;
   const locs = new Map(mapLocsAt(api, palette, x, y, z).map((loc) => [Scene.layerOf(loc.type), loc]));
@@ -131,4 +148,4 @@ function locsAt(player, x, y, z, api = core()) {
   return [...locs.values()];
 }
 
-module.exports = { flagsFor, locsAt, sceneBase };
+module.exports = { flagsFor, locsAt, mapPastScene, sceneBase };

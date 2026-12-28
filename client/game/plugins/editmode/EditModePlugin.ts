@@ -1808,6 +1808,9 @@ export class EditModePlugin {
         const pasted = areaPasteEdits(contents, destination, host.hasWideTerrain?.() ?? true);
         // The heights along the north and east edge can lie in the next region. One without a map has none to set.
         const covered = new Set(pasted.filter(edit => edit.kind === "clear").map(edit => regionIdOf(edit.tileX, edit.tileY)));
+        for (const regionId of covered) {
+            if (host.isEditableMapRegion?.(regionId) === false) throw new Error(`Region ${regionId} has no map`);
+        }
         const edits = pasted.filter(edit => {
             const regionId = regionIdOf(edit.tileX, edit.tileY);
             return covered.has(regionId) || host.isEditableMapRegion?.(regionId) !== false;

@@ -247,6 +247,11 @@ async function borderPaste(): Promise<void> {
     assert.ok(editor.getConfig().edits.every((e) => e.tileX < 128 && e.tileY < 128));
     assert.ok(editor.undo());
 
+    // An area that itself reaches into a region without a map is refused before anything loads.
+    host.validateStampRegions = () => assert.fail("nothing to load");
+    assert.throws(() => editor.pasteArea(JSON.stringify(edge), { ...spot, tileX: 127 }), /Region 513 has no map/);
+    assert.deepEqual(editor.getConfig().edits, []);
+
     // A neighbour with a map that is not loaded yet: the paste waits for it, then changes everything at once.
     mapped.add(513);
     host.validateStampRegions = (ids: number[]) => {

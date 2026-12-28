@@ -105,6 +105,10 @@ Locs before a scene's camera are hidden from its owner, as live does: the uncle'
 
 ## Doors
 
+Elementary (897) is the music of each crime scene while it is investigated: Land's End at stages 4-6, from the end of Hudson's leave; the
+uncle's house at 16-20; upstairs at Captain Jensen's at 28-32; Edwards' house at 36-40; the hideout at 42 (rsprox 243/923220 and 243/923503).
+How far it reaches past the tiles those players walked is ours.
+
 The front door (50800, 1785,3520) opens on `wotw_hosidius_door_open` (50802) with sound 62, lets the player through and shuts two ticks later (4629-4632).
 The back door (50801, 1788,3527) is taken to work the same; it is not recorded. Both are in Doors.plugin.js `PASS_THROUGH_GATES`.
 Held open for the scene, the doorway is left without the blocking leaf (38848) it has while a player is carried through, or Betty could not come in.

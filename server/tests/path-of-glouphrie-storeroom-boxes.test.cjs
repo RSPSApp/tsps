@@ -70,6 +70,63 @@ test("Inspect on the singing bowl shows live's box, asks to make the chime, and 
   assert.deepEqual(madeUp(f), []);
 });
 
+/** Inspect, the bowl's box, then Yes: the song starts and the 5 ticks begin. */
+async function sing(t) {
+  const f = inStoreroom(t, [2793, 4255], 0, [CHIME_SEED]);
+  await h.clickObject(f, BOWL, [2793, 4256]);
+  await h.continueLine(f);
+  await h.choose(f, "Yes.");
+  assert.equal(f.player.getInventory().getAmount(CHIME), 1);
+  return f;
+}
+const tile = (f) => `${f.player.getLocation().getX()},${f.player.getLocation().getY()},${f.player.getLocation().getZ()}`;
+const chimeBox = (f) => h.shown(f)?.who === "ItemStatementDialogue";
+
+// rsprox 227/910295 t2039-t2044 (a Leagues V world, a Prifddinas bowl: seq 8459, sound 8, the same box 5 ticks on): walk
+// clicks at t2040 and t2041, and the player stays on their tile until the box.
+test("a walk click in the 5 ticks after the song does not move the player; the box comes, and they walk after", async (t) => {
+  const f = await sing(t);
+  const start = tile(f);
+  await f.connection.dispatch([{ type: "move", worldX: 2791, worldY: 4250, modifierFlags: 0, run: false }]);
+  for (let i = 0; i < 8 && !chimeBox(f); i++) {
+    h.tick(f);
+    assert.equal(tile(f), start, `held on the tile ${i + 1} ticks after the click`);
+  }
+  assert.ok(chimeBox(f), "the chime's box still comes");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "the hold is let go with the box");
+  h.ticks(f, 2);
+  assert.equal(tile(f), start, "the click made while held is not kept for later");
+  assert.ok(chimeBox(f));
+  await f.connection.dispatch([{ type: "move", worldX: 2791, worldY: 4250, modifierFlags: 0, run: false }]);
+  h.ticks(f, 2);
+  assert.notEqual(tile(f), start, "a walk after the box moves them");
+});
+
+test("moved off the tile in the 5 ticks (as a teleport or a respawn moves them), no chime box follows them", async (t) => {
+  const f = await sing(t);
+  h.tick(f);
+  f.player.moveTo(new h.core.Location(2791, 4250, 0));
+  h.ticks(f, 8);
+  assert.equal(h.shown(f), null, "no box where they were moved to");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "and they are not left held");
+});
+
+for (const [name, open, shown] of [
+  ["a box", (f) => f.player.getDialogueManager().startDialogues(
+    new h.core.DialogueChainBuilder().add(new h.core.StatementDialogue(0, "Something else."))),
+  { who: "StatementDialogue", text: "Something else.", npcId: undefined }],
+  ["a menu", (f) => h.MultiChatboxPrompt.showPrompt("test", f.player, "Something else?", ["One.", () => {}, "Two.", () => {}]),
+    { who: "menu", text: "One.|Two.", title: "Something else?" }],
+]) {
+  test(`${name} opened in the 5 ticks stays open: the chime's box does not replace it`, async (t) => {
+    const f = await sing(t);
+    h.tick(f);
+    open(f);
+    h.ticks(f, 8);
+    assert.deepEqual(h.shown(f), shown);
+  });
+}
+
 test("Inspect without a crystal seed shows the box and asks nothing", async (t) => {
   const f = inStoreroom(t, [2793, 4255], 0, []);
   await h.clickObject(f, BOWL, [2793, 4256]);

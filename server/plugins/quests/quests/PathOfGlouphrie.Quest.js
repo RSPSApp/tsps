@@ -54,7 +54,8 @@
  *   lost lamps can be reclaimed from Hazelmere; lamps already rubbed for XP are not.
  * - the storeroom chests, the singing bowl's Inspect and the crystal chime follow rsprox 1694 (main game, rev 226)
  *   t2968-t3032: item boxes with live's words, the bowl's Inspect box followed by "Use the bowl to create a crystal
- *   chime?" for a player holding the seed, and the chime's box 5 ticks after the song (seq 8459, sound 8).
+ *   chime?" for a player holding the seed, and the chime's box 5 ticks after the song (seq 8459, sound 8). Live holds
+ *   the player on the tile for those ticks (rsprox 227/910295 t2039-t2044, Leagues V): walk clicks do nothing.
  *   Ours (no recording): the boxes for a lost chest key, strongroom key or crystal seed found again. The chests'
  *   open/close animations, sounds and open-chest locs are not played.
  */
@@ -70,6 +71,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     ItemIdentifiers,
     ItemStatementDialogue,
     Location,
+    MultiChatboxPrompt,
     MapObjects,
     NpcIdentifiers,
     ObjectDefinition,
@@ -85,6 +87,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { aboard } = require("../../world/Landing");
 
   const PAGE = "The Path of Glouphrie";
   const GOLRIE_PAGE = "Golrie";
@@ -903,7 +906,10 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const CHIME_TEXT = "With the help of the crystal bowl, you sing a beautiful song and shape the crystals.";
   const CHIME_SING_SEQ = 8459;
   const CHIME_SING_SOUND = 8;
-  /** The chime's box comes 5 ticks after the song (t3027 -> t3032). */
+  /**
+   * The chime's box comes 5 ticks after the song (t3027 -> t3032). Live holds the player on their tile until then and
+   * ignores their clicks (rsprox 227/910295 t2039-t2044, a Leagues V world: two walk clicks, no step).
+   */
   const CHIME_BOX_DELAY = 5;
 
   function showBox(player, box) {
@@ -938,14 +944,25 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     advanceToMachineReady(player);
     player.performAnimation(new Animation(CHIME_SING_SEQ));
     Sounds.sendSound(player, new Sound(CHIME_SING_SOUND, 1, 0, 0));
+    // Held as live holds them; the box only for a player still there with nothing else open, as a death or a forced move
+    // can still take them, and another box or menu can still open.
+    const movement = player.getMovementQueue();
+    const hold = movement.reset().setBlockMovement(true).getBlockMovementGeneration();
+    const there = aboard(player);
     TaskManager.submit(
       new (class extends Task {
         constructor() {
           super(CHIME_BOX_DELAY, player, false);
         }
         execute() {
-          showBox(player, new ItemStatementDialogue(0, CRYSTAL_CHIME_ITEM_ID, CHIME_TEXT));
           this.stop();
+          const chatOpen = player.getDialogueManager().isActive() || !!MultiChatboxPrompt.getPending(player);
+          if (there() && !chatOpen) showBox(player, new ItemStatementDialogue(0, CRYSTAL_CHIME_ITEM_ID, CHIME_TEXT));
+        }
+        /** Lets go only of its own hold (a logout or task cancel ends the task here too). */
+        stop() {
+          if (movement.getBlockMovementGeneration() === hold) movement.setBlockMovement(false);
+          super.stop();
         }
       })()
     );

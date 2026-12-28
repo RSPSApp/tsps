@@ -1074,8 +1074,7 @@ module.exports = function attachGhetto(context) {
       ?? (entry.text === OPTION.OF_MYREQUE ? { text: entry.text, steps: option(baseMenu, OPTION.MYREQUE)?.steps ?? [] }
         : entry.text === OPTION.INSIST ? answered(entry) : entry));
     const atFiftyFour = insist.options.map((entry) => reuse(entry)
-      // The dump lost the player's line here (unavailable): the player says the option, as live (t773).
-      ?? (entry.text === OPTION.INTRODUCE ? { ...entry, steps: [{ player: entry.text }, ...spoken(entry.steps), back] } : entry));
+      ?? (entry.text === OPTION.INTRODUCE ? answered(entry) : entry));
     const top = { type: "choice", prompt: baseMenu.prompt ?? "", options: atFifty };
     citizen = {
       greeting: base.find((step) => step?.type === "random"),

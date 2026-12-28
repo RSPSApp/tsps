@@ -2709,7 +2709,7 @@ module.exports = {
     api.onCustomEvent("pets:rat-pits-cat-died", killRatPitsCat);
     api.onCustomEvent("pets:owns", answerOwnsPet);
     api.onCustomEvent("pets:definitions", answerPetDefinitions);
-      api.onCustomEvent("pets:house-npc", answerHouseNpc);
+    api.onCustomEvent("pets:house-npc", answerHouseNpc);
     api.onCustomEvent("pets:eligible", answerPetEligibility);
     api.onCustomEvent("pets:release", releasePet);
     api.onCustomEvent("pets:award", awardPetRequest);

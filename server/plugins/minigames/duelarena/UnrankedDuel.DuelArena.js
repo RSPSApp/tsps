@@ -31,6 +31,7 @@ const PARTNER_SCRIPT = 209;
 const BUILD_CHANGED_SCRIPT = 6213;
 const BUILD_CHANGED_HOLD = 5;
 const LOADOUTS_SHOWN_SCRIPT = 6200;
+const TARGET_UNAVAILABLE = "That player is currently busy.";
 
 /** Unranked challenges made: challenger -> { target, expires }. */
 const invites = new Map();
@@ -65,6 +66,8 @@ function invitedBy(player, target) {
 /** Challenge (player option 1 in the Emir's Arena), once the player has walked up. */
 function challenge(player, target) {
   if (busy(player) || busy(target) || !nearby(player, target)) return;
+  // Whoever the arena is shut to (Deadman) has no Challenge to answer with, for either duel.
+  if (Common.arenaClosed(target)) return player.sendMessage(TARGET_UNAVAILABLE);
   if (invitedBy(player, target)) return accept(player, target);
   if (onPvpArenaWorld()) return invite(player, target);
   // Their Legacy Duel request to this player: Challenge back answers it.

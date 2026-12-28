@@ -605,3 +605,47 @@ test("the second ids of Wizard blizzard, Short green guy, Drunk dragon and Choc 
     assert.deepEqual(results[1], results[0], name);
   }
 });
+
+// Issue 10616. The first roll picks the result out of 32 (Wiki: Poison chalice); later rolls are each skill's 1 to 3.
+const chaliceRolls = (first, rest = 0) => { let rolled = false; return () => (rolled ? rest : ((rolled = true), (first + 0.5) / 32)); };
+for (const [name, from, to, line, hitpoints, changes] of [
+  ["a lot better", 0, 8, "You feel a lot better.", 64, { THIEVING: 1 }],
+  ["a little strange", 9, 16, "You feel a little strange.", 50, { ATTACK: -1, STRENGTH: -1, DEFENCE: -1, CRAFTING: 1 }],
+  ["apricot", 17, 23, "It has a slight taste of apricot.", 50, {}],
+  ["some health", 24, 27, "It heals some health.", 54, {}],
+  ["a bit dodgy", 28, 29, "That tasted a bit dodgy. You feel a bit ill.", 46, {}],
+  ["very dodgy", 30, 30, "That tasted very dodgy. You feel very ill.", 11, { ATTACK: -1, STRENGTH: -1, DEFENCE: -1 }],
+  ["amazing", 31, 31, "Wow! That was amazing! You feel really invigorated.", 79, { ATTACK: 4, STRENGTH: 4, DEFENCE: 4 }],
+]) {
+  for (const roll of new Set([from, to])) test(`Poison chalice: ${name} (roll ${roll} of 32)`, async (t) => {
+    const f = actor(t, { hitpointsCurrent: 50 });
+    const names = ["ATTACK", "STRENGTH", "DEFENCE", "THIEVING", "CRAFTING"];
+    const was = Object.fromEntries(names.map((skill) => [skill, level(f, skill)]));
+    f.inv.setItem(3, new core.Item(I.POISON_CHALICE, 1));
+    t.mock.method(Math, "random", chaliceRolls(roll));
+    await drink(f, 3);
+    assert.deepEqual(f.spam, [line]);
+    assert.deepEqual(f.game, []);
+    assert.equal(slotId(f, 3), I.COCKTAIL_GLASS);
+    assert.deepEqual(f.animations, [829]);
+    assert.equal(f.p.getHitpoints(), hitpoints);
+    for (const skill of names) assert.equal(level(f, skill) - was[skill], changes[skill] ?? 0, skill);
+  });
+}
+
+test("Poison chalice: the worst result's hits are the talk page's, and no result kills", async (t) => {
+  for (const [before, after] of [[99, 50], [58, 9], [50, 11], [49, 10], [42, 3], [15, 6], [14, 5], [12, 3], [11, 11], [1, 1]]) {
+    const f = actor(t, { hitpointsCurrent: before });
+    f.inv.setItem(0, new core.Item(I.POISON_CHALICE, 1));
+    const random = t.mock.method(Math, "random", chaliceRolls(30, 0.99));
+    await drink(f, 0);
+    random.mock.restore();
+    assert.equal(f.p.getHitpoints(), after, `from ${before}`);
+    assert.equal(level(f, "ATTACK"), 96, "the most a skill loses is 3");
+  }
+  const f = actor(t, { hitpointsCurrent: 4 });
+  f.inv.setItem(0, new core.Item(I.POISON_CHALICE, 1));
+  t.mock.method(Math, "random", chaliceRolls(28));
+  await drink(f, 0);
+  assert.equal(f.p.getHitpoints(), 4, "5% of 99 would kill at 4");
+});

@@ -146,3 +146,46 @@ for (const lines of [0, 2]) test(`nearby relocation after ${lines} lines restart
   assert.equal(h.shown(f)?.npcId, NPC.IDRIS);
   logout(f);
 });
+
+for (const when of ["talk", "letter", "relocation"]) test(`Arianwyn retires on ${when} interruption and the road works again`, async (t) => {
+  const f = actor(t, "road", { stage: 13, items: [ITEM.IORWERTHS_MESSAGE] });
+  const walk = (worldX) => h.dispatch(f, { type: "move", worldX, worldY: 3297, modifierFlags: 0, run: false });
+  h.tick(f);
+  await walk(2599);
+  until(f, () => h.shown(f)?.npcId === NPC.ARIANWYN);
+  const [npc] = mine(f, NPC.ARIANWYN);
+  if (when === "letter") {
+    for (let i = 0; i < 20 && f.player.getInterfaceId() !== LETTER; i++) await h.continueLine(f);
+    assert.equal(f.player.getInterfaceId(), LETTER);
+  }
+  if (when === "relocation") move(f, [2599, 3297, 0]);
+  else h.core.World.getNpcs().remove(npc);
+  h.ticks(f, 4);
+  assert.equal(mine(f, NPC.ARIANWYN).length, 0);
+  assert.equal(h.shown(f), null);
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 }]);
+  await STAY.Escape(f);
+  h.ticks(f, 2);
+  assert.equal(h.shown(f), null);
+  assert.equal(h.stage(f), 13);
+  await walk(2603);
+  until(f, () => tile(f)[0] === 2603);
+  await walk(2599);
+  until(f, () => h.shown(f)?.npcId === NPC.ARIANWYN);
+  assert.ok(mine(f, NPC.ARIANWYN)[0] !== npc);
+});
+
+test("removing the King's Messenger invalidates his reply and brings a fresh delivery", async (t) => {
+  const f = actor(t, "road", { stage: 0 });
+  login(f);
+  until(f, () => h.shown(f), 1250);
+  const [npc] = mine(f, NPC.MESSENGER);
+  h.core.World.getNpcs().remove(npc);
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null);
+  assert.equal(h.stage(f), 0);
+  until(f, () => h.shown(f), 65);
+  assert.equal(mine(f, NPC.MESSENGER).length, 1);
+  for (let i = 0; i < 12 && h.stage(f) === 0; i++) await h.continueLine(f);
+  assert.equal(count(f, ITEM.KINGS_MESSAGE), 1);
+});

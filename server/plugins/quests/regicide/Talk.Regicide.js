@@ -498,7 +498,7 @@ function register(api, common) {
     reading.delete(player);
     // A teleport closes the window before it takes the player, so they are looked at once the click is done with.
     player.getPacketSender().afterInterfaceRemoval(() => {
-      if (stage(player) !== STAGE.SCROLL || !here()) return;
+      if (stage(player) !== STAGE.SCROLL || !here() || npc?.isRegistered() === false) return;
       if (npc) read.add(npc);
       if (!guard.clear(player)) return;
       play(player, NPC.ARIANWYN, V.ARIANWYN, npc, afterLetter);
@@ -627,11 +627,12 @@ function register(api, common) {
       : own.variant === V.BRIBE ? common.heldRabbit(player) : null;
     const item = id && common.offer(player, id);
     if (item) offered.set(player, item);
-    const valid = () => offered.get(player)?.valid() ?? true;
+    const valid = () => (offered.get(player)?.valid() ?? true)
+      && (npc?.getOwner?.() !== player || npc.isRegistered());
     const [step, scene] = select ? [] : SCENES.get(own.variant) ?? [];
     if (!scene) return guard.play(player, npcId, own, { select, npc, valid });
     const upTo = (list) => list.slice(0, list.findIndex(({ id }) => id === step));
-    return guard.play(player, npcId, own, { select: upTo, npc, then: () => scene(player, npc) });
+    return guard.play(player, npcId, own, { select: upTo, npc, valid, then: () => scene(player, npc) });
   }
 
   /** Plays a Regicide variant for an NPC outside Talk-to (a loc, an item used on it). */

@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Firemaking",
+  "note": "2026-12-28, branch fix/fire-line-first: \"The fire catches and the logs begin to burn.\" comes before the lines of whatever the fire completes, such as a diary task, as recorded (rsprox 227/00102 tick 5927, 227/00095 tick 4369). Before, it came after them. Verified by server/tests/firemaking.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/firemaking/Logs.Firemaking.js",
+    "server/tests/firemaking.test.cjs"
+  ]
+}

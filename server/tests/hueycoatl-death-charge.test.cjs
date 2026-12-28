@@ -229,3 +229,24 @@ test("of two thralls landing on the head in one tick, the one that beats it pays
   assert.deepEqual([energy(killer), energy(late)], [65, 50]);
   assert.equal(ArceuusSpells.hasDeathCharge(late), true, "the other keeps the charge");
 });
+
+test("a click on Attack is refused while the tail is sunk, and taken while it is up", async (t) => {
+  const session = fresh();
+  const player = await charged(t, SUMMIT, { cast: false });
+  const { fight } = session;
+  for (const { npc } of fight.segments) Fight.segmentDown(session, npc);
+  fight.head.setHitpoints(Shared.SHIELD_AT);
+  assert.ok(world.until(() => fight.tailUp, 60), "the tail came up");
+  const { tail } = fight;
+  tail.setNeedsPlacement(false);
+  const targeted = async () => {
+    player.getCombat().reset();
+    await attack(player, tail, 1);
+    world.tick(1);
+    return player.getCombat().getTarget() === tail;
+  };
+  assert.equal(await targeted(), true);
+  player.getCombat().reset();
+  assert.ok(world.until(() => !fight.tailUp, 60), "the tail sank");
+  assert.equal(await targeted(), false);
+});

@@ -45,6 +45,8 @@ const TAIL_STAY_TICKS = 36;
 const TAIL_SWAP_TICKS = 2;
 /** A sunk tail that hasn't shown again is hidden this many ticks after it starts sinking. */
 const TAIL_HIDE_TICKS = 2;
+/** The tail's menu options, one bit each (rsprox 237/04052, 237/04054): Attack while it shows, none from its sinking or breaking on. */
+const TAIL_OPTIONS = Object.freeze({ shown: 0b00010, gone: 0 });
 const UNSHIELD_MESSAGE_TICKS = 1;
 const UNSHIELD_TICKS = 3;
 const BROKEN_SINK_TICKS = 4;
@@ -267,6 +269,7 @@ function showTail(session, side, stay) {
   tail.moveTo(session.tile(side === "west" ? Shared.TAIL_WEST : Shared.TAIL_EAST));
   tail.setFaceAngle(Shared.TAIL_FACE[side]);
   tail.setTypeCustomisation(null);
+  tail.setEnabledOps(TAIL_OPTIONS.shown);
   tail.performAnimation(new core.Animation(Shared.SEQ.TAIL_APPEAR));
   fight.tailUp = fight.phase === "tail";
   schedule(session, TAIL_SLAM_TICKS, () => Attacks.slam(session, side), "tail");
@@ -295,6 +298,7 @@ function sinkTail(session, side) {
 function sink(session, tail) {
   const fight = session.fight;
   const shows = fight.tailShows;
+  tail.setEnabledOps(TAIL_OPTIONS.gone);
   tail.performAnimation(new core.Animation(Shared.SEQ.TAIL_DISAPPEAR));
   schedule(session, TAIL_HIDE_TICKS, () => {
     if (fight.tailShows === shows && tail.isRegistered()) hideTail(tail);
@@ -314,6 +318,7 @@ function breakTail(session) {
   fight.phase = "final-pending";
   fight.tailUp = false;
   tail.getCombat().reset();
+  tail.setEnabledOps(TAIL_OPTIONS.gone);
   tail.performAnimation(new core.Animation(Shared.SEQ.TAIL_BREAK));
   tail.setNpcTransformationId(Shared.NPC.TAIL_BROKEN);
   session.sound(Shared.TAIL_WEST, Shared.SOUND.TAIL_BREAK);

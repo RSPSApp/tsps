@@ -122,7 +122,7 @@ function fakePlayer({ levels = {}, zuk = false } = {}) {
     getSkillManager: () => ({ getMaxLevel: (skill) => levels[skill.getName()] ?? 1 }),
     getInterfaceId: () => player.interface,
     getPacketSender: () => ({
-      sendConfig: (id, v) => { player.varps[id] = v; },
+      sendConfig(id, v) { player.varps[id] = v; return this; },
       sendVarbit: (id, v) => { player.varbits[id] = v; },
       sendString: () => {},
       sendInterfaceRemoval: () => { player.interface = -1; },
@@ -131,7 +131,10 @@ function fakePlayer({ levels = {}, zuk = false } = {}) {
       sendInterfaceFlagsRange: () => {},
       sendSubInterface: (uid, id, type, { postScripts } = {}) => { player.fades.push([id, postScripts?.[0]?.args]); },
       closeSubInterface: () => { player.fades.push('closed'); },
+      sendSong() { return this; },
+      sendJingle() { return this; },
     }),
+    getSession: () => ({ setCurrentMusicTrack() {} }),
     setPositionToFace: (at) => { player.facing = at; },
     getMovementQueue: () => ({
       isMovementBlocked: () => player.blocked === true,

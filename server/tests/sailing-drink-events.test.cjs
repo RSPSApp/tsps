@@ -135,6 +135,13 @@ test('banana uses the cached Sailing transform and logout restores only its own 
  const f=captain(t);apply(f,'banana_daiquiri');assert.equal(f.p.getNpcTransformationId(),c.CacheDefinitions.getNpcId('sailing_charting_drink_crate_banana_daiquiri_transmog'));
  f.p.setNpcTransformationId(c.CacheDefinitions.getNpcId('coins_transmog'));PM.emitPlayerLogout({player:f.p,username:f.p.getUsername()});assert.equal(f.p.getNpcTransformationId(),c.CacheDefinitions.getNpcId('coins_transmog'));
 });
+test('Unmorph ends the banana daiquiri and the reddest rum',t=>{
+ for(const key of ['banana_daiquiri','reddest_rum']){
+  const f=captain(t);apply(f,key);assert.ok(f.p.getNpcTransformationId()>0,key);
+  assert.equal(PM.emitInterfaceActionClick({player:f.p,buttonId:136<<16,action:-1,groupId:136,childId:0,handled:false}),true);
+  assert.ok(!(f.p.getNpcTransformationId()>0),key);assert.equal(f.p.getPacketSender().isChatboxInterface(136),false);
+ }
+});
 test('all65 bottles have an explicit mechanical or intentionally flavour-only handler',()=>{
  const npc=new Set(Object.keys(common.DATA?.spots??{}));
  const data=require('../plugins/skills/sailing/data/charting.json');

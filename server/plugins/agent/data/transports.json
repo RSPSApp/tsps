@@ -5,7 +5,7 @@
     "commit": "ede6ea3ada70bd5b19c54fa6c69afe6836ed0524",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "06ea89bc4f72296f00f04f613dca10aea43302f8ef1c350c61c0fff8919770bc"
+      "sha256": "afd3a7335ece81fe8efc4374777c89a65e6c6fddad5a25e15ebfb4477373f872"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -8178,7 +8178,7 @@
       [[3047,4699,3],[3047,4696,3],"Jump Gap",10859,"30 Agility",null,null,null,null,4],
       [[3045,4696,3],[3364,2830,0],"Enter Doorway",10855,"30 Agility"],
       [[2485,2898,0],[2489,2898,0],"Climb-down Rocks",31759,"30 Agility",null,null,null,"176=10"],
-      [[2489,2898,0],[2485,2898,0],"Climb-down Rocks",31758,"30 Agility",null,null,null,"176=10"],
+      [[2489,2898,0],[2485,2898,0],"Climb-up Rocks",31758,"30 Agility",null,null,"6076=1","176=10"],
       [[2925,2951,0],[2925,2950,0],"Cross Stepping stones",23645,"30 Agility",null,null,null,null,2],
       [[2925,2949,0],[2925,2950,0],"Cross Stepping stones",23645,"30 Agility",null,null,null,null,2],
       [[2925,2950,0],[2925,2949,0],"Cross Stepping stones",23646,"30 Agility",null,null,null,null,2],
@@ -8980,7 +8980,7 @@
       [[2837,10128,0],[2837,10143,0],"Travel Dwarven Ferryman",4896,null,"COINS=2",null,null,null,5],
       [[2855,10145,0],[2863,10133,0],"Travel Dwarven Ferryman",4897,null,"COINS=2",null,null,null,5],
       [[2368,3486,0],[2357,3641,0],"Travel Kathy Corkat",4298,null,"COINS=50",null,"2098<200",null,10,"Piscatoris"],
-      [[2368,3486,0],[2357,3641,0],"Travel Kathy Corkat",4298,null,null,null,"2098=200",null,10,"Piscatoris"],
+      [[2368,3486,0],[2357,3641,0],"Travel Kathy Corkat",4298,null,null,null,"2098>199",null,10,"Piscatoris"],
       [[2357,3641,0],[2368,3486,0],"Travel Kathy Corkat",4299,null,null,null,null,null,10,"Gnome Stronghold"],
       [[1773,2961,0],[1877,2975,0],"Travel Rowboat",58635,null,null,null,"18351=1",null,5],
       [[1877,2975,0],[1773,2961,0],"Travel Rowboat",58634,null,null,null,"18351=1",null,5],

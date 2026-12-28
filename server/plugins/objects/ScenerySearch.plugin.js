@@ -21,6 +21,16 @@
  * difference. The plain sacks (loc `sacks`, local 1000075, 1001339): "There's nothing
  * interesting in these sacks." on arrival.
  *
+ * Shelves with a line of their own answer it in a message box on the handler tick, with no "You search
+ * the books...": the 17 kinds of Old Bookshelf in the Wise Old Man's house in Draynor (22 shelves, 12
+ * downstairs and 10 upstairs; rsprox 3202 and 3209, revision 232, world 367, search 21 of them; 1768,
+ * revision 227, a Leagues V world: the plain ones "The bookshelf contains lots of antiquarian
+ * books.", the tall2 ones a little toy horsie, the tall3 ones a few tinderboxes, the one with the sphinx
+ * a curious feline statue), and the dwarves' bookcase (dwarf_keldagrim_bookcase; rsprox 3188, revision
+ * 232, in a Dorgesh-Kaan house at 2735,5357): "You have no business looking through other people's
+ * bookcases!". The same loc stands in the Keldagrim Library (x 2857-2865, y 10221-10228, both floors),
+ * the city's public library (Wiki, Keldagrim Library), so the library's keep the generic search.
+ *
  * Wydin's stock-room crates in Port Sarim (potato_crate, cabbage_crate), rsprox 233/00465 ticks
  * 7190-7405: on arrival "There are a lot of potatoes in the crate."; four ticks later the chatmenu
  * "Do you want to take a potato?" Yes./No. Yes gives one potato with "You take a potato.",
@@ -79,6 +89,38 @@ const BOOK_SHELVES = ["fai_varrock_shelf_books", "fai_varrock_shelves_books"];
 const COOP_EGG = "You search the coop and find an egg.";
 const COOP_FULL = "You search the coop and find an egg but you don't have room to take it.";
 const SACKS_NOTHING = "There's nothing interesting in these sacks.";
+const ANTIQUARIAN_BOOKS = "The bookshelf contains lots of antiquarian books.";
+const TOY_HORSIE = "The bookshelf contains lots of antiquarian books,<br>and a little toy horsie.";
+const TINDERBOXES = "The bookshelf contains lots of antiquarian books,<br>and also a few tinderboxes.";
+/** The Keldagrim Library, both floors: the city's public library, not somebody's bookcases (Wiki, Keldagrim Library). */
+const KELDAGRIM_LIBRARY = Object.freeze({ minX: 2857, minY: 10221, maxX: 2865, maxY: 10228 });
+/**
+ * Shelves whose search is a line of their own (see the header), by loc gameval: the line, or `{ text, except }`
+ * when some placements of the loc are not that shelf: `except` lists the areas (any floor) whose placements
+ * keep the generic search.
+ */
+const OWN_BOOK_LINES = {
+  bookshelf_old_tall_double: ANTIQUARIAN_BOOKS,
+  wom_bookshelf_old_tall_double: ANTIQUARIAN_BOOKS,
+  wom_bookshelf_old_tall_double2: ANTIQUARIAN_BOOKS,
+  bookshelf_old_short_movedin: ANTIQUARIAN_BOOKS,
+  bookshelf_old_tall_movedin: ANTIQUARIAN_BOOKS,
+  bookshelf_old_tall_movedin2: ANTIQUARIAN_BOOKS,
+  bookshelf_old_short_movedin2: ANTIQUARIAN_BOOKS,
+  bookshelf_old_short3_movedin2: ANTIQUARIAN_BOOKS,
+  bookshelf_old_tall_movedin3: ANTIQUARIAN_BOOKS,
+  bookshelf_old_short2_movedin3: ANTIQUARIAN_BOOKS,
+  bookshelf_old_short3_movedin3: ANTIQUARIAN_BOOKS,
+  bookshelf_old_tall2_movedin: TOY_HORSIE,
+  bookshelf_old_tall2_movedin2: TOY_HORSIE,
+  bookshelf_old_tall2_movedin3: TOY_HORSIE,
+  bookshelf_old_tall3_movedin2: TINDERBOXES,
+  bookshelf_old_tall3_movedin3: TINDERBOXES,
+  bookshelf_old_short_withsphinx: "The bookcase contains lots of antiquarian books,<br>and a curious feline statue.",
+  dwarf_keldagrim_bookcase: { text: "You have no business looking through other people's bookcases!", except: [KELDAGRIM_LIBRARY] },
+};
+/** OWN_BOOK_LINES by loc id, as `{ text, except }`, built on first use. */
+let ownBookLines;
 const CRATE_SEARCH = require("./data/crate-search.json");
 
 /** Ticks from the "lot of" line to the take question (rsprox 233/00465 ticks 7315-7319, 7398-7404). */
@@ -342,7 +384,21 @@ function searchMudMound({ player }) {
     new DoubleItemStatementDialogue(0, ItemIdentifiers.JOURNAL_PAGE, ItemIdentifiers.ANCIENT_ARMOUR, MUD_MOUND_FIND)));
 }
 
-function searchBooks({ player }) {
+/** The shelf's own line, or null where it searches as any bookcase (its loc has none, or not at this place). */
+function ownBookLine(objectId, object) {
+  ownBookLines ??= new Map(Object.entries(OWN_BOOK_LINES).map(([name, line]) =>
+    [locId(name), typeof line === "string" ? { text: line, except: [] } : line]));
+  const own = ownBookLines.get(objectId);
+  if (!own) return null;
+  const at = object?.getLocation();
+  const excepted = at && own.except.some(({ minX, minY, maxX, maxY }) =>
+    at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY);
+  return excepted ? null : own.text;
+}
+
+function searchBooks({ player, objectId, object }) {
+  const own = ownBookLine(objectId, object);
+  if (own) return void mesbox(player, own);
   const { Task, TaskManager, ChatType } = core;
   const line = BOOKS_NOTHING[Math.floor(Math.random() * BOOKS_NOTHING.length)];
   TaskManager.submit(new (class extends Task {

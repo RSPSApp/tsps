@@ -43,6 +43,10 @@ const PROTECTION_SETTING = 295;
 const PROTECTION_NO_ASK_VARBIT = 98; // settings_warning_confirmation_farming_protection
 const NOTED_TEXT = "The leprechaun exchanges your items for banknotes.";
 const NOTED_ONE_TEXT = "The leprechaun exchanges your item for a banknote.";
+const NOTHING_TO_DEPOSIT = "You didn't have anything to deposit.";
+const ALL_DEPOSITED = "You deposit all of your items.";
+const SOME_NOT_DEPOSITED = "Some of your items couldn't be deposited.";
+const NONE_DEPOSITED = "None of your items could be deposited.";
 const COMPOST_NAMES = ["", "Compost", "Supercompost", "Ultracompost", "Rotten tomato"];
 const ROTTEN_TOMATO_TIER = 4;
 // Rev 241 gamevals human_push and human_pickuptable, with the sounds captured on the bin (recording 1858).
@@ -576,7 +580,13 @@ function humidified({ player }) {
 function toolCapacity(name) {
     return TOOL_CAPACITY[name] ?? (/^Watering can|^Gricoller's can$/.test(name) ? 1 : 0);
 }
-function storeTool(player, slot, maximum = Infinity) {
+/** The name a leprechaun stores an item under: its unnoted form's. */
+function toolName(itemId) {
+    const definition = core.CacheDefinitions.getItem(itemId);
+    return core.CacheDefinitions.getItem(definition.noteTemplate >= 0 ? definition.note : itemId).name;
+}
+/** `quiet`: Deposit-all says one line for the lot (depositAllTools), not one per item. */
+function storeTool(player, slot, maximum = Infinity, quiet = false) {
     const inventory = player.getInventory(), item = inventory.forSlot(slot);
     if (!item || item.getId() < 0) return false;
     const definition = core.CacheDefinitions.getItem(item.getId());
@@ -588,7 +598,8 @@ function storeTool(player, slot, maximum = Infinity) {
     const farm = Patches.farmFor(player), tools = farm.tools;
     if (/secateurs/i.test(name) && Object.entries(tools).some(([key, count]) => count > 0
         && +key !== id && /secateurs/i.test(core.CacheDefinitions.getItem(+key).name))) {
-        player.sendMessage("Withdraw your stored secateurs before storing a different kind."); return true;
+        if (!quiet) player.sendMessage("Withdraw your stored secateurs before storing a different kind.");
+        return true;
     }
     const used = Object.entries(tools).reduce((sum, [key, count]) => {
         const other = core.CacheDefinitions.getItem(+key).name;
@@ -596,13 +607,37 @@ function storeTool(player, slot, maximum = Infinity) {
             : /secateurs/i.test(name) ? /secateurs/i.test(other) ? count : 0 : other === name ? count : 0);
     }, 0);
     const amount = Math.min(inventory.getAmount(item.getId()), capacity - used, maximum);
-    if (amount <= 0) { player.sendMessage("I cannot store any more of those."); return true; }
+    if (amount <= 0) { if (!quiet) player.sendMessage("I cannot store any more of those."); return true; }
     if (capacity === 1) {
         (farm.toolMeta ??= {})[id] = core.Item.cloneMeta(item.getMeta());
         inventory.deleteAtSlot(slot);
     } else inventory.deleteNumber(item.getId(), amount);
     tools[id] = (tools[id] ?? 0) + amount;
     return true;
+}
+/**
+ * Deposit-all, from the leprechaun's option or his store's button (rsprox 4221, rev 238, normal world 367): every tool
+ * that fits is stored with no line per item, then one line for the lot. Other items carried don't count.
+ * - "You didn't have anything to deposit." when no tool was carried (ticks 104 and 148);
+ * - "You deposit all of your items." when every tool carried was stored (ticks 1201 and 1226);
+ * - "Some of your items couldn't be deposited." when tools are left over (ticks 327 and 1191, with noted buckets past
+ *   the store's 1,000);
+ * - "None of your items could be deposited." when none fitted (ticks 344 and 353).
+ */
+function depositAllTools(player) {
+    const inventory = player.getInventory(), storable = (item) => item && item.getId() >= 0 && toolCapacity(toolName(item.getId())) > 0;
+    let carried = false, stored = false;
+    for (let slot = 0; slot < inventory.capacity(); slot++) {
+        const item = inventory.forSlot(slot);
+        if (!storable(item)) continue;
+        carried = true;
+        const id = item.getId(), before = inventory.getAmount(id);
+        storeTool(player, slot, Infinity, true);
+        if (inventory.getAmount(id) < before) stored = true;
+    }
+    if (!carried) player.sendMessage(NOTHING_TO_DEPOSIT);
+    else if (!inventory.getValidItems().some(storable)) player.sendMessage(ALL_DEPOSITED);
+    else player.sendMessage(stored ? SOME_NOT_DEPOSITED : NONE_DEPOSITED);
 }
 function farmingItemOnNpc(event) {
     const { player, target, itemId: id } = event;
@@ -734,7 +769,7 @@ function farmingNpc(event) {
         core.PluginManager.emitCustomEvent("bank-pin:guard", pin);
         if (pin.locked) return;
         if (action === "deposit-all") {
-            for (let slot = 0; slot < player.getInventory().capacity(); slot++) storeTool(player, slot);
+            depositAllTools(player);
             return;
         }
         if (action === "talk-to") offerAutoSwitch(player, npc);
@@ -1196,4 +1231,4 @@ function removeOneProduce(player, event, item, name) {
     return true;
 }
 
-Object.assign(module.exports, { gardenerTalkAction, gardenerQuestions, cropRewards, binValue, binAction, useBottomless, farmingItemPair, growSeedlings, waterContainers, humidified, farmingItemOnNpc, farmingNpc, leprechaunDialogueAction, leprechaunDialogueCondition, farmingItemAction, storeTool, takeBinStep, settingClicked, settingsLogin, setBarbarianStage, setAutoSmashPots });
+Object.assign(module.exports, { gardenerTalkAction, gardenerQuestions, cropRewards, binValue, binAction, useBottomless, farmingItemPair, growSeedlings, waterContainers, humidified, farmingItemOnNpc, farmingNpc, leprechaunDialogueAction, leprechaunDialogueCondition, farmingItemAction, storeTool, depositAllTools, takeBinStep, settingClicked, settingsLogin, setBarbarianStage, setAutoSmashPots });

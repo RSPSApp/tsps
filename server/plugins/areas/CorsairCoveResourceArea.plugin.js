@@ -22,14 +22,18 @@
  *   out (the mine side is unrecorded). Without the quest the shortcut's own Dragon Slayer I check answers.
  * - The caves between the area's surface and its mine, down (ds2_ogre_cave_entrance_2, 31766) and
  *   up (ds2_ogre_corsair_dungeon_exit_to_feldip, 31806), give the same mesbox (ours: unrecorded;
- *   RuneLite's transports mark 31766 with 6076=1). Down catches a player who came up the Feldip rocks.
+ *   RuneLite's transports mark 31766 with 6076=1). Down catches a player who is up there without it
+ *   (the Map of alacrity lands beside the Feldip rocks).
+ * - The Agility rocks up from the Feldip hunter area (ds2_corsair_shortcut_bottom, 31758) give the same
+ *   mesbox to a player who has the quest. Wiki (Rocks (Corsair Cove Resource Area)): "You must talk to
+ *   Haris to gain access to the resource area before you can use the shortcut." The box is ours: no
+ *   recording climbs without permission (rsprox 230/00355's player has it). Without the quest the
+ *   shortcut's own Dragon Slayer I check answers. The rocks down stay open, a way out.
  * - Walking north past Haris (the gap at x 2481-2483, y 2878-2879; rsprox 795 ticks 85-88 walk
  *   2481,2875 -> 2482,2881) turns the player back south with his transcript line for it,
  *   "Hey! I didn't say you could go in there!". How live stops the player is not recorded (no
  *   capture walks there without permission; the cache has no loc on varbit 6076), so the
  *   turn-back is ours.
- * The Agility rocks from the Feldip hunter area keep their own Dragon Slayer I requirement
- * (agility-shortcuts.json); nothing says they need Haris too.
  */
 
 const QUEST = "Dragon Slayer I";
@@ -39,6 +43,7 @@ const PERMISSION_ATTRIBUTE = "corsair-cove:resource-entry";
 const CAVE = "ds2_ogre_corsair_dungeon_exit_to_feldip";
 const CAVE_DOWN = "ds2_ogre_cave_entrance_2";
 const PILLAR = "ds2_ogre_corsair_dungeon_shortcut";
+const ROCKS_UP = "ds2_corsair_shortcut_bottom";
 /** The pillar loc's y (1981,8996); its south end is the dungeon, its north end the mine. */
 const PILLAR_Y = 8996;
 
@@ -103,14 +108,17 @@ function enterGap({ player }) {
     .add(new core.EndDialogue(1)));
 }
 
-function gateDungeon(event) {
+/** The ways in other than past Haris: the dungeon's pillars, the caves and the rocks up from the hunter area. */
+function gateWaysIn(event) {
   const id = event.object?.getId?.() ?? event.objectId;
   const cache = core.CacheDefinitions;
   const pillar = id === cache.getLocId(PILLAR);
-  if (!pillar && id !== cache.getLocId(CAVE) && id !== cache.getLocId(CAVE_DOWN)) return;
+  const rocks = id === cache.getLocId(ROCKS_UP);
+  if (!pillar && !rocks && id !== cache.getLocId(CAVE) && id !== cache.getLocId(CAVE_DOWN)) return;
   const { player } = event;
   if (permitted(player)) return;
-  if (pillar && (!questDone(player) || player.getLocation().getY() >= PILLAR_Y)) return;
+  if ((pillar || rocks) && !questDone(player)) return;
+  if (pillar && player.getLocation().getY() >= PILLAR_Y) return;
   event.handled = true;
   player.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
     .add(new core.StatementDialogue(0, UNWORTHY))
@@ -119,7 +127,7 @@ function gateDungeon(event) {
 
 module.exports = {
   name: "CorsairCoveResourceArea",
-  description: "Haris's Corsair Cove Resource Area: entry after Dragon Slayer I and his permission, past him or over the dungeon's pillars.",
+  description: "Haris's Corsair Cove Resource Area: entry after Dragon Slayer I and his permission, past him, over the dungeon's pillars or up the Feldip rocks.",
   members: false,
   _test: { PERMISSION_ATTRIBUTE, GAP, TURNED_BACK, STOPPED_LINE, UNWORTHY, GRANTED_LINE },
   register(pluginApi) {
@@ -130,6 +138,6 @@ module.exports = {
     api.onCustomEvent("npc-dialogue:line", onLine);
     api.onPlayerLogin(restore);
     api.onZoneEnter(GAP, enterGap);
-    api.onBeforeObjectInteraction(gateDungeon);
+    api.onBeforeObjectInteraction(gateWaysIn);
   },
 };

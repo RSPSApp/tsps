@@ -3365,6 +3365,33 @@ test('a Stymphike tartare eaten outside Vampyrium rots and is not eaten', t => {
   assert.equal(p.getInventory().getItems()[second].getId(), rotten, 'every tartare in the pack rots');
 });
 
+test('leaving Vampyrium with Stymphike tartares in the pack rots them; one taken from a bank elsewhere keeps', t => {
+  const { STYMPHIKE_TARTARE, ROTTEN_STYMPHIKE_TARTARE } = core.ItemIdentifiers;
+  const p = player(t);
+  const step = () => PM.emitPlayerProcess({ player: p });
+  const held = id => p.getInventory().getAmount(id);
+  p.moveTo(new core.Location(3222, 3218, 0));
+  step();
+  inventoryItem(p, STYMPHIKE_TARTARE);
+  step();
+  step();
+  assert.equal(held(STYMPHIKE_TARTARE), 1, 'got outside: it keeps');
+  p.moveTo(new core.Location(2529, 7837, 0));
+  inventoryItem(p, STYMPHIKE_TARTARE);
+  step();
+  enter(p);
+  step();
+  assert.equal(held(STYMPHIKE_TARTARE), 2, 'the lair is Vampyrium too');
+  const messages = [];
+  t.mock.method(p, 'sendMessage', text => { messages.push(text); });
+  p.moveTo(new core.Location(3222, 3218, 0));
+  ticks(2); // the lair closes behind the player
+  step();
+  assert.equal(held(STYMPHIKE_TARTARE), 0);
+  assert.equal(held(ROTTEN_STYMPHIKE_TARTARE), 2);
+  assert.ok(!messages.some(text => /rotten/.test(text)), 'without a message');
+});
+
 test('a polished medal outside Vampyrium falls apart with no effect', t => {
   const p = player(t);
   p.moveTo(new core.Location(3222, 3218, 0));

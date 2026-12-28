@@ -1,0 +1,10 @@
+{
+  "item": "Bosses/Nex",
+  "note": "2026-12-27: The Ancient Barrier turns a player back with the recorded line and chat head until Ashuelot Reis has been spoken to in the safe room (rsprox 234/806). A granted Frozen Door completion brings her into that room at the barrier; an unfinished miniquest at story value 0 passes.",
+  "implementedIn": [
+    "server/plugins/bosses/nex/Chamber.Nex.js",
+    "server/plugins/bosses/nex/Instance.Nex.js",
+    "server/plugins/quests/quests/FrozenDoor.Quest.js",
+    "server/tests/frozen-door.test.cjs"
+  ]
+}

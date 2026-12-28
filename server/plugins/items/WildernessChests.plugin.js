@@ -24,14 +24,18 @@
  *   place when a hard clue is already held). Since 28 January 2026 the Medium Wilderness diary must be complete
  *   for any loot (the Wiki). The captures' own player had the loot go somewhere other than the inventory (no
  *   inventory update on the loot tick); the Wiki says an open looting bag takes it, which is not modelled.
+ * - On the loot tick every castle rogue (wilderness_rogue, 6603) near the thief says "Someone's stealing from us, get
+ *   them!", and only that; they come for the thief from the next tick, facing them then (rsprox 462 ticks 184-185,
+ *   seven rogues, the first stab at 187; 463 ticks 20-21, four, where the thief ran off unhit). The ordinary rogues
+ *   (526) outside do not. Every rogue that shouted stood within five tiles of the thief, and the ones further off
+ *   stayed put (ours: five tiles, the furthest recorded shouter).
  * - Every step is checked again when it lands (still there, alive, the chest still closed, still room), and
  *   whether the loot fits is decided before the roll, by a rule that does not depend on it, so a refusal can
  *   never reveal what the chest would have given.
  *
- * Not modelled: the rogues turning aggressive ("Someone's stealing from us, get them!" in the captures; this
- * makes the chest much safer than live), the looting bag, the Muddy chest's reset, the plural wording for the
- * items the captures do not show (only coal and law runes do), and the Wiki's unspecified behaviour when the
- * Medium diary is not complete (here: nothing happens past the line "The chest is empty.", our wording).
+ * Not modelled: the looting bag, the Muddy chest's reset, the plural wording for the items the captures do not show
+ * (only coal and law runes do), and the Wiki's unspecified behaviour when the Medium diary is not complete (here:
+ * nothing happens past the line "The chest is empty.", our wording).
  */
 const awardClue = require("../treasuretrails/Award.ClueCapacity");
 
@@ -51,6 +55,8 @@ const ROGUES_FREE_SLOTS = 2;
 
 const ANIM = { LOCKED_CHEST: 537, OPEN_CHEST: 536 };
 const SOUND = { TRAP: 2400, TRAP_HIT: 518, DISABLE: 2402, OPEN: 52 };
+const ROGUES_SHOUT = "Someone's stealing from us, get them!";
+const ROGUES_ALERT_RADIUS = 5;
 
 const MUDDY_RARE_CHANCE = 3 / 40;
 const HARD_CLUE_CHANCE = 1 / 99;
@@ -302,8 +308,28 @@ function searchRoguesChest(event, random = Math.random) {
     player.getSkillManager().addExperiences(core.Skill.THIEVING, ROGUES_THIEVING_XP);
     restock(object);
     credit(player, ROGUES_TASK);
+    alertRogues(player);
   });
   return true;
+}
+
+/**
+ * The castle's rogues near the thief shout as the chest is looted, and attack the next tick: the loot task runs before
+ * the NPCs' turns, so attacking now would have them face, walk and hit on the loot tick itself.
+ */
+function alertRogues(player) {
+  const rogue = core.CacheDefinitions.getNpcId("wilderness_rogue");
+  const shouters = [];
+  for (const npc of core.World.getNpcsNear(player.getLocation(), ROGUES_ALERT_RADIUS, player.getPrivateArea())) {
+    if (npc.getId() !== rogue || npc.getHitpoints() <= 0) continue;
+    npc.forceChat(ROGUES_SHOUT);
+    shouters.push(npc);
+  }
+  if (!shouters.length) return;
+  later(player, 1, () => {
+    if (!alive(player)) return;
+    for (const npc of shouters) if (npc.getHitpoints() > 0) npc.getCombat().attack(player);
+  });
 }
 
 /** A chest's option; false (not one of these chests, or outside the Wilderness) lets other handlers have it. */

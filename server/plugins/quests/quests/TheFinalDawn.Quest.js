@@ -93,6 +93,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     GameObject,
     Graphic,
     Item,
+    ItemDefinition,
     ItemIdentifiers,
     ItemStatementDialogue,
     Location,
@@ -103,7 +104,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     StatementDialogue,
     TaskManager,
   } = api.core;
-  const { registerQuest, startTranscript, loadTranscripts, refreshQuestList } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, loadTranscripts, refreshQuestList, giveReward } = require("../QuestRuntime");
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createQuestLockpicking } = require("../QuestLockpicking");
@@ -372,6 +373,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const BRANCH_ITEM = ItemIdentifiers.BRANCH_4; // 30945
   const ALANS_BONES_ITEM = ItemIdentifiers.ALANS_BONES; // 30973
   const BONES_ITEM = ItemIdentifiers.BONES; // 526
+  const BIG_BONES_ITEM = ItemIdentifiers.BIG_BONES; // 532
   const COOKED_MEAT_ITEM = ItemIdentifiers.COOKED_MEAT; // 2142
   const RAW_MEAT_IDS = new Set([
     ItemIdentifiers.RAW_BEEF, // 2132
@@ -500,6 +502,22 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const SAFEHOUSE_PLANT_OBJECT = 56470;
   const SAFEHOUSE_SAND_POT_OBJECT = 56472;
   const SAFEHOUSE_STAIRS_OBJECT = 52630;
+  // What happens in the house is told in item boxes and, with nothing to show, message boxes, each with its sound on the
+  // same tick (rsprox 232/3128 ticks 974-1151, a normal world; 237/1162 ticks 8552-8752, Leagues, the same).
+  const BASEMENT_KEY_ITEM = api.core.CacheDefinitions.getObjId("vmq4_basement_key");
+  const COINS_PICTURE = api.core.CacheDefinitions.getObjId("coins_5"); // the pile the opened purse's box draws
+  const PURSE_COINS = 5;
+  const PURSE_OPEN_SOUND = 10473;
+  const PURSE_FILL_SOUND = 2584;
+  const BRANCH_CUT_SOUND = 10468;
+  const BLACKJACK_BIND_SOUND = 3769;
+  const WINDOW_FORCE_ANIM = 3685; // human_throw_away
+  const WINDOW_FORCE_SOUND = 2097; // 10 client cycles late
+  const JANUS_SEARCH_ANIM = 827; // human_pickupfloor
+  const SAFEHOUSE_INSPECTIONS = new Map([
+    [SAFEHOUSE_PLANT_OBJECT, "This plant doesn't seem to be quite as healthy as the others. It has a few dead branches sprouting from it."],
+    [SAFEHOUSE_SAND_POT_OBJECT, "This plant pot has been filled with sand."],
+  ]);
   // Teumo's basement (Cam Torum, region ~1463-1471, 9560-9573).
   const TEUMO_SHELF_OBJECTS = new Set([56487, 56489]); // vmq4_teumo_basement_shelf[_op]
   const TEUMO_STAIRS_OBJECT = 56476; // vmq4_teumo_house_stairs_down
@@ -773,6 +791,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const ACTION_ATTALA_DEPARTS = "CyoNQR";
   const ACTION_WAVES_ENDS = "QwN4C2";
   const ACTION_DESCEND = "Lv4I-P";
+  /** The house's transcript messages that show an item. Ours: the branch and Alan's bones, which no recording has. */
+  const MESSAGE_ITEMS = new Map([
+    [ACTION_SACK_GIVEN, EMPTY_SACK_ITEM],
+    ["G1-QRD", BRANCH_ITEM],
+    ["eybo3x", MAKESHIFT_BLACKJACK_ITEM],
+    ["7FvRb5", BASEMENT_KEY_ITEM],
+    ["ULlVbf", ALANS_BONES_ITEM],
+  ]);
   const ACTION_DOORS_OPEN = "Harl6K";
   const METZLI_FIGHT_LINE = "Time to finish this.";
   const ACTION_COMPLETE = "P0uE8w";
@@ -865,6 +891,24 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
     player.getInventory().adds(itemId, 1);
     return true;
+  }
+
+  function showItem(player, itemId, text, sound) {
+    if (sound) player.getPacketSender().sendSoundEffect(sound, 1, 0);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)));
+  }
+
+  function showStatement(player, text) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
+  }
+
+  /** A gesture, and what comes of it a tick later. Ours: not for a player who is gone or has moved by then. */
+  function gesture(player, animation, ready, action) {
+    const from = player.getLocation().clone();
+    player.performAnimation(new Animation(animation));
+    Scenes.later(player, 1, () => {
+      if (player.isRegistered() && player.getLocation().equals(from) && ready()) action();
+    });
   }
 
   function questActive(player) {
@@ -1923,10 +1967,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
   function searchJanus(event) {
     if (npcIdOf(event) !== JANUS_UNCONSCIOUS_ID) return false;
     const { player } = event;
-    if (quest.getStage(player) !== STAGE_JANUS || !hasBit(player, BIT_JANUS_CAPTURED)) return false;
-    play(player, JANUS_UNCONSCIOUS_ID, "home-invasion-interrogating-janus");
-    setStage(player, STAGE_BASEMENT_KEY);
-    whenIdle(player, () => restoreInterrogationControls(player));
+    const ready = () => quest.getStage(player) === STAGE_JANUS && hasBit(player, BIT_JANUS_CAPTURED);
+    if (!ready()) return false;
+    // 3128 ticks 1151-1152, 1162 ticks 8751-8752.
+    gesture(player, JANUS_SEARCH_ANIM, ready, () => {
+      play(player, JANUS_UNCONSCIOUS_ID, "home-invasion-interrogating-janus");
+      setStage(player, STAGE_BASEMENT_KEY);
+      whenIdle(player, () => restoreInterrogationControls(player));
+    });
     return true;
   }
 
@@ -1981,7 +2029,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (GUARD_DOG_IDS.has(npcId)) {
       const stage = quest.getStage(player);
       if (stage < STAGE_REPORTED || stage > STAGE_JANUS) return;
-      if (itemId !== BONES_ITEM && itemId !== COOKED_MEAT_ITEM && itemId !== ALANS_BONES_ITEM && !RAW_MEAT_IDS.has(itemId)) {
+      if (![BONES_ITEM, BIG_BONES_ITEM, COOKED_MEAT_ITEM, ALANS_BONES_ITEM].includes(itemId) && !RAW_MEAT_IDS.has(itemId)) {
         return;
       }
       if (hasBit(player, BIT_DOG_CALMED)) return;
@@ -1989,9 +2037,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
       player.getInventory().deleteNumber(itemId, 1);
       setBit(player, BIT_DOG_CALMED);
       if (stage >= STAGE_HOME) setStage(player, STAGE_DOG);
-      play(player, GUARD_DOG_ID, itemId === ALANS_BONES_ITEM
-        ? "home-invasion-giving-the-dog-bones-giving-the-dog-alan-s-bones"
-        : "home-invasion-giving-the-dog-bones");
+      if (itemId === ALANS_BONES_ITEM) {
+        play(player, GUARD_DOG_ID, "home-invasion-giving-the-dog-bones-giving-the-dog-alan-s-bones");
+        return;
+      }
+      // Live's words for bones (1162 tick 8568) and big bones (3128 tick 989), not the Wiki's. Ours: the same for meat.
+      const treat = ItemDefinition.forId(itemId).getName().toLowerCase();
+      showItem(player, itemId, `The dog takes the ${treat}. He quickly calms down and gives your hand a little lick.`);
       return;
     }
     if (npcId === GALNA_ID && itemId === BEER_ITEM && quest.getStage(player) === STAGE_TEUMO) {
@@ -2013,7 +2065,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       player.getInventory().deleteNumber(EMPTY_COIN_PURSE_ITEM, 1);
       player.getInventory().adds(SANDY_COIN_PURSE_ITEM, 1);
       if (stage === STAGE_PURSE_OPEN) setStage(player, STAGE_PURSE_SAND);
-      player.sendMessage("You fill the coin purse with sand from the plant pot.");
+      showItem(player, SANDY_COIN_PURSE_ITEM, "You fill the coin purse with sand from the plant pot.", PURSE_FILL_SOUND);
       return;
     }
     if (objectId === SAFEHOUSE_PLANT_OBJECT && itemId === KNIFE_ITEM) {
@@ -2022,8 +2074,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       // blackjack is made. Wiki: the cut, the refusal and the second try are all item boxes with the branch.
       const stage = quest.getStage(player);
       if (stage < STAGE_PURSE_SAND || stage > STAGE_TRAP) return;
-      const box = (text) => player.getDialogueManager().startDialogues(
-        new DialogueChainBuilder().add(new ItemStatementDialogue(0, BRANCH_ITEM, text)));
+      const box = (text, sound) => showItem(player, BRANCH_ITEM, text, sound);
       if ([BRANCH_ITEM, MAKESHIFT_BLACKJACK_ITEM].some((id) => ownsAnywhere(api, player, id))) {
         box("You've already cut a dead branch from the plant.");
         return;
@@ -2034,7 +2085,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       }
       player.getInventory().adds(BRANCH_ITEM, 1);
       if (stage === STAGE_PURSE_SAND) setStage(player, STAGE_TRAP);
-      box("You cut a dead branch from the plant.");
+      box("You cut a dead branch from the plant.", BRANCH_CUT_SOUND);
       return;
     }
     if (itemId === CANVAS_PIECE_ITEM && TEMPLE_PAINTING_OBJECTS.has(objectId)) {
@@ -2071,7 +2122,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
       player.getInventory().deleteNumber(BRANCH_ITEM, 1);
       player.getInventory().deleteNumber(SANDY_COIN_PURSE_ITEM, 1);
       player.getInventory().adds(MAKESHIFT_BLACKJACK_ITEM, 1);
-      player.sendMessage("You bind the sand-filled purse to the end of the springy branch, creating a makeshift blackjack.");
+      showItem(player, MAKESHIFT_BLACKJACK_ITEM,
+        "You bind the sand-filled purse to the end of the springy branch, creating a makeshift blackjack.", BLACKJACK_BIND_SOUND);
       return;
     }
     if (pair.has(KNIFE_BLADE_ITEM) && pair.has(ANCIENT_ROOTS_ITEM)) {
@@ -2146,11 +2198,16 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const { player, itemId } = event;
     if (itemId !== SANDY_COIN_PURSE_ITEM && itemId !== COIN_PURSE_ITEM) return;
     event.handled = true;
+    if (!held(player, itemId)) return;
     player.getInventory().deleteNumber(itemId, 1);
     player.getInventory().adds(EMPTY_COIN_PURSE_ITEM, 1);
-    if (itemId === COIN_PURSE_ITEM) player.sendMessage("You open the coin purse and find a few coins inside.");
-    else player.sendMessage("You empty the sand from the coin purse.");
-    if (quest.getStage(player) === STAGE_UPSTAIRS) {
+    const first = quest.getStage(player) === STAGE_UPSTAIRS; // opening the purse is what ends this stage
+    if (itemId === SANDY_COIN_PURSE_ITEM) showItem(player, EMPTY_COIN_PURSE_ITEM, "You empty the sand from the coin purse."); // the Wiki's box
+    else if (first) {
+      giveReward(player, COINS_ITEM, PURSE_COINS); // ours: with no room they fall at the player's feet
+      showItem(player, COINS_PICTURE, "You open the coin purse and find a few coins inside.", PURSE_OPEN_SOUND);
+    } else showItem(player, EMPTY_COIN_PURSE_ITEM, "You open the coin purse, but there is nothing inside."); // ours: a purse taken again for a lost one
+    if (first) {
       setStage(player, STAGE_PURSE_OPEN);
       ensureSafehouseTopObjects(player);
     }
@@ -2639,7 +2696,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
    */
   function rattleFrontDoors(player) {
     player.getPacketSender().sendSoundEffect(LOCKED_SOUND, 1, 0);
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, FRONT_DOORS_LOCKED)));
+    showStatement(player, FRONT_DOORS_LOCKED);
   }
 
   function handleObject(event) {
@@ -2650,13 +2707,24 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (stage < STAGE_VIBIA || stage > STAGE_TRAVEL) return;
       event.handled = true;
       if (stage === STAGE_VIBIA) {
-        setStage(player, STAGE_WINDOW);
-        player.sendMessage("You manage to force open the window cover. Inside the room you see a dog roaming around.");
+        // 3128 ticks 973-974, 1162 ticks 8551-8552.
+        player.getPacketSender().sendSoundEffect(WINDOW_FORCE_SOUND, 1, 10);
+        gesture(player, WINDOW_FORCE_ANIM, () => quest.getStage(player) === STAGE_VIBIA, () => {
+          setStage(player, STAGE_WINDOW);
+          showStatement(player, "You manage to force open the window cover. Inside the room you see a dog roaming around.");
+        });
       } else {
         // The window is the only way in from the street, so it stays one for a player who left the house.
         if (stage === STAGE_WINDOW) setStage(player, STAGE_HOME);
         player.moveTo(new Location(1651, 3094, 0));
       }
+      return;
+    }
+
+    const inspection = SAFEHOUSE_INSPECTIONS.get(objectId);
+    if (inspection) {
+      event.handled = true;
+      showStatement(player, inspection);
       return;
     }
 
@@ -3797,6 +3865,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   function handleAction(event) {
     const { player, npcId, stepId } = event;
+    if (MESSAGE_ITEMS.has(stepId)) event.box = { items: [MESSAGE_ITEMS.get(stepId)] };
     switch (stepId) {
       case ACTION_MEETING_OPENS:
         if (!SERVIUS_IDS.has(npcId)) return;

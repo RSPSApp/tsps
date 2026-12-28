@@ -21,8 +21,10 @@ import type { SceneChunkCache } from "../../render/loader/SceneChunkCache";
  * 33: combine the shared HD ground and shoreline layout with Real Weather coverage and wind.
  * 34: combine native actor tile surface metadata with Real Weather coverage and wind.
  * 35: combine foreground loc chunk seeding and animation offsets with weather geometry.
+ * 36: upper ground and roofs flagged to show from below (0x8) draw with the ground on every plane, not only plane 1.
+ * 37: an animated multiloc follows the ground when the variant it shows does, not its map parent.
  */
-export const CACHE_FORMAT = 35;
+export const CACHE_FORMAT = 37;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).

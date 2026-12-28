@@ -64,7 +64,6 @@ What live does, and where it comes from:
 
 Ours, because nothing records it:
 
-- A left-alone sheep starts home on 1 tick in 25 (recorded: 2-6% of ticks).
 - A penned sheep is back at its start after 50 ticks. The recordings only show that it takes no longer.
 - Without suit and cattleprod, the suit is asked for first (the order of the RuneScape 3 transcript).
 - An incinerated colour, or a prod outside the quest, moves the sheep but never pens it.
@@ -72,9 +71,9 @@ Ours, because nothing records it:
 
 - **open** The penned sheep shows about 125 ms after the loose one goes; live swaps them in one tick. The
   client builds the first pose of any newly shown NPC in the background, so this isn't the quest's own.
-- **open** Live's sheep turn for home after saying "Baa", also before their 4 tiles are done: all ten that turned on
-  the run had said it 0 to 2 ticks before (e.g. 7cbe4841 t57 and t58), and the Wiki says a sheep that goes "Baa"
-  returns to its first location. Ours roll 1 in 25 on each tick they take no step.
+- **fixed** A prodded sheep turns for home when it says "Baa" (the Wiki, and 32 of the 34 turns in six recordings), at
+  once if it stands and after the step it is taking if it still runs (7cbe4841 t57 and t58). The line is the ambient one
+  of [NPC chatter](../../npc-chatter.md), every 20 to 38 ticks; with that plugin off a prodded sheep stays where it is.
 - **fixed** The quest rating box opens under the scroll ([quest completion](../../quest-completion.md)).
 
 ## Runs

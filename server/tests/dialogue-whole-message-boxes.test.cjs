@@ -31,6 +31,25 @@ for (const [page, speaker, text] of [
   });
 }
 
+// rsprox 226/1703: Desert Treasure II lines whose Wiki wording differs from the box by a word or phrase
+// (Kasonde's two "Well they don't..." boxes: tests/dt2-kasonde-recorded-lines.test.cjs).
+for (const [speaker, recorded, wiki] of [
+  // tick 888
+  ['Terry Balando', 'archaeologists in the world had no knowledge on Zaros', 'has no knowledge'],
+  // tick 1738
+  ['Barus', 'Sadly, that means some details have been lost to time.', 'that does mean'],
+  // tick 4145
+  ['Kasonde', "At the ritual site... you didn't find what you were looking for.", "you we're looking for"],
+  // tick 18004
+  ['Azzanadra', 'Allow me to grant you an upgraded version with some offensive and defensive enchantments.', 'Allow me to upgrade it'],
+]) {
+  test(`${speaker} says "${recorded}" in Desert Treasure II`, () => {
+    const lines = [...said(data['Desert Treasure II - The Fallen Empire'], speaker)];
+    assert.ok(lines.some((line) => line.includes(recorded)));
+    assert.ok(!lines.some((line) => line.includes(wiki)), 'Wiki wording no longer said');
+  });
+}
+
 function* boxes(value) {
   if (Array.isArray(value)) {
     for (const child of value) yield* boxes(child);
@@ -45,4 +64,20 @@ test('Efaritay shows you some old coins in The Blood Moon Rises', () => {
   const texts = [...boxes(data['The Blood Moon Rises'])];
   assert.ok(texts.includes('Efaritay shows you some old coins.'));
   assert.ok(!texts.includes('Efaritay shows you some hallowed marks.'), 'Wiki wording no longer shown');
+});
+
+function* npcLines(value) {
+  if (Array.isArray(value)) {
+    for (const child of value) yield* npcLines(child);
+  } else if (value && typeof value === 'object') {
+    if (typeof value.npc === 'string') yield value.npc;
+    for (const child of Object.values(value)) yield* npcLines(child);
+  }
+}
+
+// rsprox 234/787 (Grid Master world 679) tick 1957: the Wilderness Diary hard reward line, without the Wiki's typos.
+test('the Lesser Fanatic says Wine of Zamorak is telegrabbed from spawns in banknote form', () => {
+  const lines = [...npcLines(data['Lesser Fanatic'])];
+  assert.ok(lines.includes('You can also telegrab Wine of Zamorak from spawns in the Wilderness in banknote form, and control which Obelisk you want to travel to.'));
+  assert.ok(!lines.some((line) => line.includes('spanws') || line.includes('banknote for,')), 'Wiki typos no longer said');
 });

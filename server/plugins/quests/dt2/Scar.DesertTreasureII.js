@@ -573,9 +573,18 @@ module.exports = function createScar(api, ctx) {
 
   /** The quest kill counts as the boss's first kill: live sends the same line and varp 3968 as Leviathan.plugin. */
   function announceLeviathanKill(p) {
-    const kills = (Math.trunc(Number(p.getAttribute("leviathan:kills"))) || 0) + 1;
+    const own = (Math.trunc(Number(p.getAttribute("leviathan:kills"))) || 0) + 1;
+    let announced = false;
+    const announce = (kills) => {
+      announced = true;
+      sendBossKillCount(p, `Your Leviathan kill count is: <col=ff0000>${kills}</col>.`);
+    };
+    // In the kill count, in no task.
+    const request = { player: p, monster: "Leviathan, The", count: own, announce, quest: true };
+    api.emitCustomEvent("combat-achievements:kill", request);
+    const kills = Number.isInteger(request.total) ? request.total : own;
+    if (!announced) announce(kills);
     p.setAttribute("leviathan:kills", kills);
-    sendBossKillCount(p, `Your Leviathan kill count is: <col=ff0000>${kills}</col>.`);
     p.getPacketSender().sendConfig(LEVIATHAN_LAIR.killsVarp, kills);
   }
 
@@ -612,7 +621,6 @@ module.exports = function createScar(api, ctx) {
     const npc = spawnOwned(p, area, id, lairTile(area, LEVIATHAN_LAIR.boss), true);
     npc.__dt2Leviathan = true;
     npc.__dt2LeviathanResting = true;
-    npc.setAttribute?.("combat-achievements:quest-kill", true); // in the kill count, in no task
     npc.setPositionToFace?.(lairTile(area, LEVIATHAN_LAIR.bossFacing));
     return npc;
   }

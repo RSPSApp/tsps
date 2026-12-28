@@ -371,13 +371,13 @@ function register(api, common) {
       return true;
     }
     // Wiki (Yommi totem): a totem grown after the pole was replaced "cannot be used to replace the evil
-    // totem pole again". Ours: likewise while the summoned demon still stands.
-    if (stage < STAGE.TOTEM || stage >= STAGE.REPLACED || common.findSpawn(player, NPC.NEZIKCHENED)) {
+    // totem pole again". Ours: likewise while the summoned demon or one of his heroes still fights.
+    if (stage < STAGE.TOTEM || stage >= STAGE.REPLACED || common.units.demon?.active(player)) {
       common.message(player, TEXT.NOTHING);
       return true;
     }
     common.mesbox(player, TEXT.POLE_SUMMON, () => {
-      if (!common.has(player, ITEM.YOMMI_TOTEM) || common.findSpawn(player, NPC.NEZIKCHENED)) return;
+      if (!common.has(player, ITEM.YOMMI_TOTEM) || common.units.demon?.active(player)) return;
       common.advance(player, STAGE.DEMON_TOTEM);
       // He stands three tiles north of the pole (t8014); the Demon unit places him from the pole's tile.
       common.units.demon?.summon?.(player, "totem", tile);

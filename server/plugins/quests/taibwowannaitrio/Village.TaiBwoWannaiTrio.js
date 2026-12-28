@@ -17,7 +17,7 @@
  *   17172-17175, 03030 ticks 1419-1423); from the door's tile itself it is all one tick (03030 tick 1453).
  *
  * Statue, as 03030 tick 2110-2115 shows after the quest: the player kneels (human_pray), the line is a
- * filterable one ("You recharge your Prayer points.") and sound 2674 plays. It then follows the prayer altars
+ * filterable one ("You recharge your Prayer points."; "Points" since revision 240) and sound 2674 plays. It then follows the prayer altars
  * (Altars.plugin.js): at full Prayer it only says so, the Prayer drain is reset and the altar events go out.
  * The refusal before is 930036 tick 5805. Ours: that the statue needs Tinsay's repair to be done (the captures'
  * players had finished the quest or had not met the brothers).
@@ -177,7 +177,7 @@ module.exports = function attachVillage(api, t) {
 
   /**
    * The statue answers as the prayer altars do (Altars.plugin.js): a dying player gets nothing, full Prayer only
-   * says so ("You already have full Prayer points.", 230/02850), otherwise the kneel, sound 2674 and the filterable
+   * says so ("You already have full Prayer points.", 230/02850; "Points" since revision 240), otherwise the kneel, sound 2674 and the filterable
    * line (03030 t2110-2115), Prayer to full, the drain counter reset (Wiki: Prayer) and the altar events.
    */
   function prayAtStatue(player, event) {
@@ -186,7 +186,7 @@ module.exports = function attachVillage(api, t) {
     const before = skills.getCurrentLevel(Skill.PRAYER);
     const max = skills.getMaxLevel(Skill.PRAYER);
     if (before >= max) {
-      player.sendMessage("You already have full Prayer points.");
+      player.sendMessage("You already have full Prayer Points.");
       return;
     }
     player.performAnimation(new api.core.Animation(seq("human_pray", FALLBACK_PRAY)));
@@ -194,7 +194,7 @@ module.exports = function attachVillage(api, t) {
     skills.setCurrentLevels(Skill.PRAYER, max);
     skills.updateSkill(Skill.PRAYER);
     player.setPrayerPointDrain(0);
-    player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You recharge your Prayer points.");
+    player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You recharge your Prayer Points.");
     const at = event.object.getLocation();
     api.emitCustomEvent("altar:prayed", { player, objectId: event.objectId, location: at });
     api.emitCustomEvent("altars:prayed", { player, location: { x: at.getX(), y: at.getY(), z: at.getZ() }, restored: max - before });

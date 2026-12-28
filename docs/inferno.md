@@ -52,7 +52,9 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
   Ket and Xil stack in the east as live's do. Replayed over the recordings' 56 splits it lands 46/56
   with the pillars, the player's tile and the recorded occupancy fed in (43/56 without them). The trio
   faces the player as an entity every run tick - live's `facing player=` blocks - so the client turns
-  them as the player moves, and they keep that facing while they walk.
+  them as the player moves, and they keep that facing while they walk. With its whole chain
+  blocked it takes the first tile anyway, unless that is inside a support or the wall (nothing could reach it there
+  and the wave would never end): then the corpse's own tile.
 - **Jal-Zek's revive** is one tick: the line "Jal-Zek uses his power to trigger the rebirth of a
   fallen foe.", animation 7611, `zanik_resurrection` (1095, range 10) and the spawn at the tile it
   faces. Its next attack is 8 ticks out, and it holds the corpse facing until one tick before it.

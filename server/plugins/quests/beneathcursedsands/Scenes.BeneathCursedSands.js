@@ -66,7 +66,7 @@ const GUARD_SCENE = {
   camera: { move: [3338, 2722, 390], look: [3343, 2732, 90] },
   strikeCamera: { move: [3341, 2721, 440], look: [3340, 2735, 140], rates: { rate: 3, rate2: 0 }, lookRates: { rate: 2, rate2: 0 } },
   headguard: [11528, 3340, 2729], guard2: [11524, 3339, 2729], guard1: [11523, 3340, 2730], maisa: [11476, 3334, 2736],
-  maisaStrike: [3339, 2731, 0], walk: [3342, 2727, 0],
+  maisaStrike: [3339, 2731, 0], guard2Stand: [3339, 2730, 0], walk: [3342, 2727, 0],
   blocked: { id: 44009, x: 3357, y: 2711, type: 10, face: 0 },
   exit: [3344, 2726, 0],
 };
@@ -352,7 +352,7 @@ function createScenes(api, common, talk) {
    * H9ZpS7 (t572-t579): Maisa throws from where she stands (seq 929, sound 2707) as the line is continued; two ticks
    * later the hit sound and she walks up to the guards; the first guard dies on the third (seq 836, sound 512), the
    * camera moves on the fourth, he goes on the fifth, the guards turn to her, and her line on the
-   * seventh.
+   * seventh, as the other guard steps up beside her and stays (rsprox 227/00101 t8997).
    */
   function maisaStrikes(player) {
     const state = playing.get(player);
@@ -375,7 +375,10 @@ function createScenes(api, common, talk) {
       Scenes.face(state.cast.headguard, [3339, 2731]);
       Scenes.face(state.cast.guard2, [3339, 2732]);
     });
-    at(player, state, 7, () => say(player, NPC.MAISA_ARMED, slice(V.GUARD_SCENE, STEP.MAISA_KILLS, STEP.FIGHT)));
+    at(player, state, 7, () => {
+      Scenes.walk(state.cast.guard2, GUARD_SCENE.guard2Stand);
+      say(player, NPC.MAISA_ARMED, slice(V.GUARD_SCENE, STEP.MAISA_KILLS, STEP.FIGHT));
+    });
   }
   /** V9HUjH: stage 18 and the fight, in the copy (t582-t583). */
   function guardFight(player, restart = false) {
@@ -389,7 +392,7 @@ function createScenes(api, common, talk) {
         open(player, state, GUARD_SCENE, guardRules());
         for (const [id, x, y, face] of CITIZEN_NOOPS) actor(state, null, [id, x, y], face);
         actor(state, "headguard", GUARD_SCENE.headguard, "SE");
-        actor(state, "guard2", GUARD_SCENE.guard2, "SE");
+        actor(state, "guard2", [GUARD_SCENE.guard2[0], ...GUARD_SCENE.guard2Stand.slice(0, 2)], "SE");
         actor(state, "maisa", [11476, ...GUARD_SCENE.maisaStrike.slice(0, 2)], "SE");
         Scenes.loc(state.scene, GUARD_SCENE.blocked, 0);
         at(player, state, 2, () => fade(player, false));
@@ -431,13 +434,15 @@ function createScenes(api, common, talk) {
     swing();
   }
   /**
-   * The head guard falls (t929); called as he is removed, two ticks later: on the next the other guard falls, stage
-   * 20 and the fade (t932), the aftermath's copy two after that (t934).
+   * The head guard falls; called two ticks later, when his death is settled: on the next the other guard falls, with
+   * his scream where he stands, stage 20 and the fade, the aftermath's copy two after that. He lies where he fell
+   * until that copy takes him, five ticks after his fall (rsprox 227/00101 t9015, t9019, t9020).
    */
   function guardDefeated(player, state) {
     state.fight.over = true;
     at(player, state, 1, () => {
       common.anim(state.cast.guard2, SEQ.DEATH);
+      areaSound(player, SOUND.HUMAN_DEATH, [3339, 2730]);
       common.advance(player, STAGE.GUARD_DEFEATED);
       Scenes.hold(player);
       emptyBox(player);
@@ -887,7 +892,11 @@ function createScenes(api, common, talk) {
   api.onNpcDeath((event) => {
     const npc = event.npc;
     for (const [player, state] of playing) {
-      if (state.fight?.guard === npc && !state.fight.over) return guardDefeated(player, state);
+      if (state.fight?.guard === npc && !state.fight.over) {
+        // A tick longer than the aftermath's copy is away: the copy, or whatever else ends the scene, takes him.
+        event.remains = { ticks: 4 };
+        return guardDefeated(player, state);
+      }
       if (state.fight?.akh === npc) return akhDefeated(player, state);
     }
   });

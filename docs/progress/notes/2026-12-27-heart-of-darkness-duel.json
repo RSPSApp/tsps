@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Heart of Darkness",
+  "note": "2026-12-27, branch fix/heart-of-darkness-duel: After leaving the fourth trial unfinished, accepting the upstairs prompt or speaking to Janus again restarts the duel with Prince Itzla. Leaving removes the opponent but keeps stage 44, so the start of the fight must also accept that stage. The Wiki documents the duel. The retry follows the existing staircase and journal behaviour, without a recording of this interruption. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/hod/Tower.TheHeartOfDarkness.js",
+    "server/tests/heart-of-darkness-third-trial.test.cjs"
+  ]
+}

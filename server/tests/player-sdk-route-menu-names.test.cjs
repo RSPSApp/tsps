@@ -24,6 +24,22 @@ for (const [altar, from, to] of [
   });
 }
 
+// The source calls the lower Corsair Cove rock "Climb-down" too: the walk clicked the rock on top of the cliff and went round.
+test("a walk goes up the Corsair Cove rocks by the lower one", async (t) => {
+  const bot = await scenario(t, {
+    at: [2492, 2898, 0], skills: { agility: 60 }, quests: { "Dragon Slayer I": "complete" }, attributes: { "corsair-cove:resource-entry": true },
+    varbits: { corsair_cove_resource_entry: 1 }, // as a login sends it
+  });
+  const { result, why } = await bot.run(async (sdk) => ({
+    walked: await sdk.client.actions.walkTo(2484, 2896, 1, { z: 0 }), at: sdk.client.read.getPlayer(),
+  }), { maxTicks: 60 });
+  assert.equal(why, null);
+  assert.equal(result.walked.success, true, JSON.stringify(result.walked).slice(0, 300));
+  assert.ok(Math.max(Math.abs(result.at.x - 2484), Math.abs(result.at.y - 2896)) <= 1, JSON.stringify([result.at.x, result.at.y]));
+  assert.match(JSON.stringify(result.walked), /Climb-up Rocks/);
+  assert.doesNotMatch(JSON.stringify(result.walked), /failed/);
+});
+
 const click = (s, menu, id, from, to) => Travel.createTravel(s.core).resolveClick(s.player, { type: "transports", from, to, menu, id });
 
 test("the row's own object, with one way through as its only option, is clicked by that option", async (t) => {
@@ -32,7 +48,7 @@ test("the row's own object, with one way through as its only option, is clicked 
 });
 
 test("an option that is no way through, or goes the other way, is still not clicked", async (t) => {
-  // Trollheim's boulder is roped, not pushed. The row names Feldip's lower rocks (Climb-up); the upper ones beside them go down.
+  // Trollheim's boulder is roped, not pushed. This names Feldip's lower rocks (Climb-up); the upper ones beside them go down.
   const s = await scenario(t, { at: [2764, 3666, 0] });
   assert.match(click(s, "Use Rope -> Boulder", 5842, [2764, 3666, 0], [2766, 3663, 0]).error, /options: Push/);
   const rocks = await scenario(t, { at: [2489, 2898, 0] });

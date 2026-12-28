@@ -1,6 +1,6 @@
 {
   "item": "Quests/The Fremennik Isles",
-  "note": "2026-12-28, branch fix/jester-chest-menu: King Sorvott's jester chest opens (synth 52) and offers the missing costume pieces in a menu, one item box per piece; the menu returns after each take while several pieces remain, a single remaining piece is taken straight to its box, a full pack answers \"You have no space in your bag.\", and holding the whole costume answers \"I have the complete jester's costume.\". Verified by server/tests/fremennik-isles-bork-and-chest.test.cjs (13 pass; with the plugin put back to main the six chest cases fail, 7 pass). Task statuses unchanged.",
+  "note": "2026-12-28, branch fix/jester-chest-menu: King Sorvott's jester chest opens (synth 52) and offers the missing costume pieces in a menu, one item box per piece; the menu returns after each take while several pieces remain, a single remaining piece is taken straight to its box, a full pack answers \"You have no space in your bag.\", and holding the whole costume answers \"I have the complete jester's costume.\". Verified by server/tests/fremennik-isles-bork-and-chest.test.cjs (16 pass; with the plugin put back to the previous head the three new chest cases fail, 13 pass). Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/quests/TheFremennikIsles.Quest.js",
     "server/tests/fremennik-isles-bork-and-chest.test.cjs"

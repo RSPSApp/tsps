@@ -1845,29 +1845,37 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return JESTER_PIECES.filter((id) => !api.core.Bank.owns(player, id));
   }
 
-  /** Swap the chest scenery in place (the recorded loc change). */
+  /**
+   * Swap the chest scenery in place (the recorded loc change). Every swap to the open form
+   * (re)starts the nine-tick close on the chest itself, not the player: live shuts it nine ticks
+   * after it was last shown open whatever the player does next (243/970784 t3022-3031 box still up;
+   * 231/3027 t3923 menu still up), so walking away or logging out cannot leave it open for everyone.
+   */
   function replaceJesterChest(player, object, newId) {
     if (!(object instanceof GameObject)) return;
+    const previous = jesterChests.get(player);
     const location = object.getLocation();
     const replacement = new GameObject(newId, new Location(location.getX(), location.getY(), location.getZ()), object.getType(), object.getFace(), object.getPrivateArea() ?? null);
     ObjectManager.deregister(object, true);
     ObjectManager.register(replacement, true);
     jesterChests.set(player, replacement);
+    if (newId === JESTER_CHEST_OPEN) {
+      const { CountdownTask, TaskManager } = api.core;
+      if (previous && previous !== replacement) TaskManager.cancelTasks(previous);
+      TaskManager.cancelTasks(replacement);
+      TaskManager.submit(new CountdownTask(replacement, JESTER_CHEST_CLOSE_TICKS, () => {
+        if (jesterChests.get(player) === replacement) replaceJesterChest(player, replacement, JESTER_CHEST);
+      }));
+    }
   }
 
-  function closeJesterChestLater(player) {
-    const { CountdownTask, TaskManager } = api.core;
-    TaskManager.submit(new CountdownTask(player, JESTER_CHEST_CLOSE_TICKS, () => {
-      if (player.isRegistered?.() === false) return;
-      replaceJesterChest(player, jesterChests.get(player), JESTER_CHEST);
-    }));
-  }
-
-  /** One piece from the open chest (rsprox 3027): its own item box, then the chest's next word. */
+  /** One piece from the open chest (rsprox 3027): its own item box, then the chest's next word. A pick only acts while still beside the chest and still lacking the piece. */
   function takeJesterPiece(player, pieceId) {
+    const chestLocation = jesterChests.get(player)?.getLocation?.();
+    if (chestLocation && !player.getLocation().isWithinDistance(chestLocation, 2)) return;
+    if (!missingJesterPieces(player).includes(pieceId)) return;
     if ((player.getInventory().getFreeSlots?.() ?? 1) < 1) {
       player.sendMessage("You have no space in your bag.");
-      closeJesterChestLater(player);
       return;
     }
     player.getInventory().adds(pieceId, 1);
@@ -1885,12 +1893,10 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     const missing = missingJesterPieces(player);
     if (missing.length && (player.getInventory().getFreeSlots?.() ?? 1) < 1) {
       player.sendMessage("You have no space in your bag.");
-      closeJesterChestLater(player);
       return;
     }
     if (!missing.length) {
       player.sendMessage("I have the complete jester's costume.");
-      closeJesterChestLater(player);
       return;
     }
     if (missing.length === 1) {
@@ -1919,7 +1925,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     const missing = missingJesterPieces(player);
     if (!missing.length) {
       player.sendMessage("I have the complete jester's costume.");
-      closeJesterChestLater(player);
       return;
     }
     if (missing.length === 1) {
@@ -2033,8 +2038,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
 
   function handleObjectInteraction(event) {
     const { objectId } = event;
-    if (objectId === JESTER_CHEST) {
-      if (objectOption(event) === "Open") openJesterChest(event);
+    if (objectId === JESTER_CHEST || objectId === JESTER_CHEST_OPEN) {
+      const option = objectOption(event);
+      if ((objectId === JESTER_CHEST && option === "Open") || (objectId === JESTER_CHEST_OPEN && option === "Search")) openJesterChest(event);
       return;
     }
     const bridge = bridges.at(objectId);

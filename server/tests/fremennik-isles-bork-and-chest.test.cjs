@@ -233,8 +233,10 @@ test("one free slot takes one piece, then the bag is full (rsprox 3027 t3780-378
 // The chest also replaces a lost costume: it gives whichever of the four pieces the player lacks (Wiki: "If the jester
 // outfit is lost, a player can retrieve another one from the chest behind King Gjuki Sorvott IV's throne").
 function jesterChest(f) {
-  const chest = { getId: () => JESTER_CHEST_ID(), getLocation: () => f.p.getLocation() };
-  return () => PM.emitObjectInteraction({ player: f.p, object: chest, objectId: JESTER_CHEST_ID(), definition: { getActions: () => ["Open"], getInteractions: () => ["Open"], getName: () => "Chest" }, clickType: 1, location: f.p.getLocation(), handled: false });
+  const at = f.p.getLocation();
+  const tile = new core.Location(at.getX(), at.getY(), at.getZ());
+  const chest = { getId: () => JESTER_CHEST_ID(), getLocation: () => tile };
+  return () => PM.emitObjectInteraction({ player: f.p, object: chest, objectId: JESTER_CHEST_ID(), definition: { getActions: () => ["Open"], getInteractions: () => ["Open"], getName: () => "Chest" }, clickType: 1, location: tile, handled: false });
 }
 const jesterIds = () => [I.SILLY_JESTER_HAT, I.SILLY_JESTER_TOP, I.SILLY_JESTER_TIGHTS, I.SILLY_JESTER_BOOTS];
 const jesterCounts = (f) => jesterIds().map((id) => f.inv.getAmount(id));
@@ -523,6 +525,46 @@ test("a registered Neitiznot stump checks current Woodcutting before making a sh
     assert.equal(taskCount(p), 1, "repeat crafting cannot duplicate the task key");
     assert.equal(completionCounts.get(p), 1, "repeat crafting emits no second completion");
   }
+});
+
+test("clicking the open chest searches it again (rsprox 3027 t4562-4564)", (t) => {
+  const f = actor(t, 4);
+  const open = jesterChest(f);
+  open();
+  takeAllJesterPieces(f);
+  f.inv.delete(I.SILLY_JESTER_HAT, 1);
+  f.inv.delete(I.SILLY_JESTER_TOP, 1);
+  const chest = { getId: () => 21300, getLocation: () => f.p.getLocation() };
+  PM.emitObjectInteraction({ player: f.p, object: chest, objectId: 21300, definition: { getActions: () => ["Search"], getInteractions: () => ["Search"], getName: () => "Chest" }, clickType: 1, location: f.p.getLocation(), handled: false });
+  assert.deepEqual(core.MultiChatboxPrompt.getPending(f.p)?.options, ["Take the jester's hat.", "Take the jester's top."], "the open chest offers its pieces again");
+});
+
+test("a pick made after being moved away from the chest gives nothing", (t) => {
+  const f = actor(t, 4);
+  jesterChest(f)();
+  assert.ok(core.MultiChatboxPrompt.getPending(f.p), "the menu is open");
+  f.p.moveTo(new core.Location(2500, 3800, 0));
+  pickJesterPiece(f, "Take the jester's hat.");
+  assert.equal(f.inv.getAmount(I.SILLY_JESTER_HAT), 0, "no piece from far away");
+  assert.equal(f.p.getDialogueManager().getCurrent?.(), undefined);
+});
+
+test("the open chest shuts nine ticks later even walked away from, menu still up (243/970784 t3022-3031)", (t) => {
+  const { RegionManager, ObjectManager, GameObject, Location } = core;
+  RegionManager.loadMapFiles(2500, 3800);
+  const f = actor(t, 4);
+  const tile = new Location(2500, 3800, 0);
+  const chest = new GameObject(JESTER_CHEST_ID(), tile, 10, 1, null);
+  ObjectManager.register(chest, true);
+  t.after(() => { for (const object of [...ObjectManager.objectsAt(tile)]) ObjectManager.deregister(object, true); });
+  const idsAt = () => [...ObjectManager.objectsAt(tile)].map((object) => object.getId());
+  f.p.setLocation(new Location(2500, 3802, 0));
+  PM.emitObjectInteraction({ player: f.p, object: chest, objectId: JESTER_CHEST_ID(), definition: { getActions: () => ["Open"], getInteractions: () => ["Open"], getName: () => "Chest" }, clickType: 1, location: tile, handled: false });
+  assert.ok(core.MultiChatboxPrompt.getPending(f.p), "the menu is open");
+  assert.ok(idsAt().includes(21300), `chest open: ${idsAt()}`);
+  f.p.moveTo(new Location(2600, 3800, 0));
+  for (let i = 0; i < 9; i++) core.TaskManager.process();
+  assert.ok(idsAt().includes(21299) && !idsAt().includes(21300), `chest shut again: ${idsAt()}`);
 });
 
 test("a banked costume is owned: the jester chest gives no second set", (t) => {

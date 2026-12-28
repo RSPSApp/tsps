@@ -295,9 +295,10 @@ test("Search for traps plays the captured sequence and gives the loot on the six
   assert.ok(shownIds(object).includes(ROGUES_CHEST), `restocked 34 ticks after the loot (capture 462: 184 to 218): ${shownIds(object)}`);
 });
 
-// rsprox 462 (rev 233, world 367) ticks 182-187: on the loot tick every castle rogue (wilderness_rogue) within five tiles
-// of the thief says the line and comes for them; the plain rogues (526) and the castle rogues further off do not.
-test("the castle rogues near the thief shout and come for them as the chest is looted", async (t) => {
+// rsprox 462 (rev 233, world 367) ticks 184-185 and 463 ticks 20-21: on the loot tick every castle rogue
+// (wilderness_rogue) within five tiles of the thief says the line and does nothing else; the next tick they face the
+// thief. The plain rogues (526) and the castle rogues further off do not react.
+test("the castle rogues near the thief shout as the chest is looted and come for them the next tick", async (t) => {
   const f = actor(t, { thieving: 99 });
   completeTier(f, "medium");
   t.mock.method(Math, "random", () => 0.001);
@@ -308,7 +309,7 @@ test("the castle rogues near the thief shout and come for them as the chest is l
     core.World.getNpcs().add(npc);
     t.after(() => core.World.getNpcs().remove(npc));
     const forceChat = npc.forceChat.bind(npc);
-    npc.forceChat = (text) => { said.push([clock, npc, text]); return forceChat(text); };
+    npc.forceChat = (text) => { said.push({ clock, npc, text }); return forceChat(text); };
     return npc;
   };
   const near = spawn("wilderness_rogue", WILD[0] + 3, WILD[1] + 2);
@@ -320,9 +321,14 @@ test("the castle rogues near the thief shout and come for them as the chest is l
   assert.ok(start !== undefined, `the search begins: ${JSON.stringify(f.messages)}`);
   while (clock < start + 6) tick(f);
   assert.equal(textAt(f, "You find some nature runes inside."), start + 6);
-  assert.deepEqual(said, [[start + 6, near, "Someone's stealing from us, get them!"]]);
-  assert.equal(near.getCombat().getTarget(), f.player, "the rogue comes for the thief");
-  assert.deepEqual([far.getCombat().getTarget(), plain.getCombat().getTarget()], [null, null]);
+  assert.equal(said.length, 1, "one rogue shouts");
+  assert.ok(said[0].npc === near, "the rogue within five tiles shouts");
+  assert.deepEqual([said[0].clock, said[0].text], [start + 6, "Someone's stealing from us, get them!"]);
+  assert.ok(near.getCombat().getTarget() === null, "on the loot tick the rogue only shouts");
+  tick(f);
+  assert.ok(near.getCombat().getTarget() === f.player, "the next tick the rogue comes for the thief");
+  assert.ok(far.getCombat().getTarget() === null && plain.getCombat().getTarget() === null, "the others stay put");
+  assert.equal(said.length, 1, "no second shout");
 });
 
 test("the Rogues' chest uses the Hard table once the Hard diary is done, and for Elite completers", async (t) => {

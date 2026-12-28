@@ -25,9 +25,10 @@
  *   for any loot (the Wiki). The captures' own player had the loot go somewhere other than the inventory (no
  *   inventory update on the loot tick); the Wiki says an open looting bag takes it, which is not modelled.
  * - On the loot tick every castle rogue (wilderness_rogue, 6603) near the thief says "Someone's stealing from us, get
- *   them!" and comes for them: facing them the next tick and stabbing two ticks after that (rsprox 462 ticks 184-187,
- *   seven rogues; 463 tick 20, four). The ordinary rogues (526) outside do not. Every rogue that shouted stood within
- *   five tiles of the thief, and the ones further off stayed put (ours: five tiles, the furthest recorded shouter).
+ *   them!", and only that; they come for the thief from the next tick, facing them then (rsprox 462 ticks 184-185,
+ *   seven rogues, the first stab at 187; 463 ticks 20-21, four, where the thief ran off unhit). The ordinary rogues
+ *   (526) outside do not. Every rogue that shouted stood within five tiles of the thief, and the ones further off
+ *   stayed put (ours: five tiles, the furthest recorded shouter).
  * - Every step is checked again when it lands (still there, alive, the chest still closed, still room), and
  *   whether the loot fits is decided before the roll, by a rule that does not depend on it, so a refusal can
  *   never reveal what the chest would have given.
@@ -312,14 +313,23 @@ function searchRoguesChest(event, random = Math.random) {
   return true;
 }
 
-/** The castle's rogues near the thief shout and attack as the chest is looted. */
+/**
+ * The castle's rogues near the thief shout as the chest is looted, and attack the next tick: the loot task runs before
+ * the NPCs' turns, so attacking now would have them face, walk and hit on the loot tick itself.
+ */
 function alertRogues(player) {
   const rogue = core.CacheDefinitions.getNpcId("wilderness_rogue");
+  const shouters = [];
   for (const npc of core.World.getNpcsNear(player.getLocation(), ROGUES_ALERT_RADIUS, player.getPrivateArea())) {
     if (npc.getId() !== rogue || npc.getHitpoints() <= 0) continue;
     npc.forceChat(ROGUES_SHOUT);
-    npc.getCombat().attack(player);
+    shouters.push(npc);
   }
+  if (!shouters.length) return;
+  later(player, 1, () => {
+    if (!alive(player)) return;
+    for (const npc of shouters) if (npc.getHitpoints() > 0) npc.getCombat().attack(player);
+  });
 }
 
 /** A chest's option; false (not one of these chests, or outside the Wilderness) lets other handlers have it. */

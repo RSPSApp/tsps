@@ -6,8 +6,9 @@
  *   tolerant of such a player; a player in the full disguise is left alone;
  * - once it is done nobody, disguised or not, except a player who carries a garlic cocktail.
  *
- * Recorded: the full disguise is left alone (rsprox 231/3050, 231/3053), a piece taken off is answered at once
- * (231/411 tick 685) and putting it back on doesn't end the fight (ticks 697-702). After the quest: the Wiki only.
+ * Recorded: the full disguise is left alone (rsprox 231/3050, 231/3053), a piece taken off is answered on that tick
+ * (237/1141 tick 320, a Leagues VI world), and a player out of it is attacked (231/411 tick 685), also after putting
+ * it on in the fight (ticks 697-702). After the quest: the Wiki only.
  *
  * Only the sentinels of the open world: one in a private area follows its own scene. The disguise is the one
  * Darkmeyer's bank and shops ask for (Access.SinsOfTheFather.js): an unscented piece does not count.

@@ -239,8 +239,8 @@ function createCommon(api) {
   const take = (player, id, amount = 1) => { inventory(player).delete(id, amount); };
   const slotOf = (player, id) => inventory(player).getItems().findIndex((item) => item?.getId() === id);
   const inSlot = (player, slot, id) => inventory(player).getItems()[slot]?.getId() === id;
-  // The same object may be moved out and back between two ticks. Invalidate at the
-  // move packet, and also check identity at the actual hand-over (drop, bank, etc.).
+  // Check identity at hand-over and before a second packet can put the same item
+  // back. The first drag may have been rejected or rearranged a different container.
   const clicks = new WeakMap(), tracked = new WeakMap();
   function offer(player, id, slot = slotOf(player, id)) {
     const item = inventory(player).getItems()[slot];
@@ -255,9 +255,10 @@ function createCommon(api) {
     if (packet.type === "inventory_move" || packet.type === "widget_drag") {
       const from = packet.from ?? packet.sourceSlot, to = packet.to ?? packet.targetSlot;
       const items = inventory(player).getItems();
-      if (from === to || !items[from] || !items[to] || items[from].getId() < 0) return;
-      tracked.delete(items[from]);
-      tracked.delete(items[to]);
+      for (const item of [items[from], items[to]]) {
+        const token = tracked.get(item);
+        if (token && !token.valid()) tracked.delete(item);
+      }
     } else if (inputs.has(packet.itemId) && ["inventory_use_on", "item_on_object", "item_on_npc"].includes(packet.type)) {
       clicks.set(player, offer(player, packet.itemId, packet.slot));
     }

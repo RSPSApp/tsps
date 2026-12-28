@@ -185,3 +185,35 @@ for (const replacement of [false, true]) test(`an offered item cannot be moved a
     assert.equal(h.stage(shot), 11);
   }
 });
+
+for (const action of ["open", "bank swap", "rejected drag", "pack swap and return"]) {
+  test(`limestone while banking: ${action}`, async (t) => {
+    const f = actor(t, "furnace", [ITEM.LIMESTONE, ITEM.JUG]);
+    const bank = f.player.getBank(0), coins = 995, coal = 453;
+    for (const id of [coins, coal]) bank.add(new core.Item(id, 1), false);
+    await onLoc(f, 0, LOC.FURNACE);
+    assert.ok(said(f, "You put the limestone in the furnace."));
+    bank.open();
+    const drag = async (widget, sourceItemId, targetItemId) => {
+      await f.connection.dispatch([{
+        type: "widget_drag", sourceWidgetId: widget, targetWidgetId: widget,
+        sourceSlot: 0, targetSlot: 1, sourceItemId, targetItemId,
+      }]);
+      f.connection.processTurnPackets();
+    };
+    const side = (15 << 16) | 3;
+    if (action === "bank swap") await drag((12 << 16) | 12, coins, coal);
+    if (action === "rejected drag") await drag(side, coal, ITEM.JUG);
+    const moved = action === "pack swap and return";
+    if (moved) {
+      await drag(side, ITEM.LIMESTONE, ITEM.JUG);
+      assert.deepEqual(pack(f), [ITEM.JUG, ITEM.LIMESTONE]);
+      await drag(side, ITEM.JUG, ITEM.LIMESTONE);
+    }
+    assert.deepEqual(bank.getItems().slice(0, 2).map((item) => item.getId()), action === "bank swap" ? [coal, coins] : [coins, coal]);
+    assert.deepEqual(pack(f), [ITEM.LIMESTONE, ITEM.JUG]);
+    h.ticks(f, 5);
+    assert.deepEqual(pack(f), [moved ? ITEM.LIMESTONE : ITEM.QUICKLIME, ITEM.JUG]);
+    assert.equal(said(f, "You retrieve a block of quicklime."), !moved);
+  });
+}

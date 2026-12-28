@@ -65,6 +65,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     Animation,
     Area,
     Boundary,
+    CountdownTask,
     GameObject,
     DialogueChainBuilder,
     DoubleItemStatementDialogue,
@@ -803,7 +804,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     }
     if (stepId === TREE_CHIME_ACTION_ID) {
       event.handled = true;
-      healTree(player);
+      healTree(event);
       return;
     }
     if (stepId === LAMPS_MULTIPLE_MESSAGE_ID || stepId === LAMP_SINGLE_MESSAGE_ID) {
@@ -854,11 +855,49 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   // Spirit tree, singing bowl and the storeroom
   // ==========================================================================
 
-  function healTree(player) {
-    playCamera(player, [TREE_CAMERA_TRACK], 8);
-    if (quest.getStage(player) < STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_CHIMED);
-    setBit(player, BIT_TREE_HEALED);
-    ensureBirds(player);
+  // rsprox 226/1694 t3866-3890 and 243/970523, in ticks from the view of the dying tree: the chime is struck, the tree
+  // comes back to life and stands healed, and only then does the quest move on. Live plays it in a copy of the map; here the
+  // three trees are sent to the player alone, as the map's own tree is everyone's.
+  const TREE_TILE = new Location(2338, 3110, 0);
+  const TREE_ANIM_TILE = new Location(2337, 3109, 0);
+  const TREE_MAP_LOC = 49598; // drawn dying or healed from each player's own quest stage
+  const TREE_DEAD_LOC = 49593; // pog_spirit_tree_dead_noop
+  const TREE_ANIM_LOC = 49597; // pog_spirit_tree_anim
+  const TREE_ALIVE_LOC = 49596; // pog_spirit_tree_alive_noop
+  const CHIME_STRIKE_SEQ = 10433; // pog_striking_crystal_chime
+  const CHIME_STRIKE_SOUND = 7524; // pog_chime_strike
+  const TREE_HEAL_TICKS = 24;
+
+  /** The healing scene; the talk waits for it and goes on with the tree's thanks (`event.wait`). */
+  function healTree(event) {
+    const { player } = event;
+    let resume = null;
+    event.wait = (goOn) => { resume = goOn; };
+    const tree = (id, tile = TREE_TILE) => new GameObject(id, tile.clone(), 10, 0, null);
+    const sender = player.getPacketSender();
+    playCamera(player, [TREE_CAMERA_TRACK], TREE_HEAL_TICKS);
+    sender.sendObject(tree(TREE_DEAD_LOC));
+    Scenes.later(player, 3, () => {
+      player.performAnimation(new Animation(CHIME_STRIKE_SEQ));
+      Sounds.sendSound(player, new Sound(CHIME_STRIKE_SOUND, 1, 0, 0));
+    });
+    Scenes.later(player, 8, () => {
+      sender.sendObjectRemoval(tree(TREE_DEAD_LOC));
+      sender.sendObject(tree(TREE_ANIM_LOC, TREE_ANIM_TILE));
+    });
+    Scenes.later(player, 19, () => {
+      sender.sendObjectRemoval(tree(TREE_ANIM_LOC, TREE_ANIM_TILE));
+      sender.sendObject(tree(TREE_ALIVE_LOC));
+    });
+    // Its own task: the end of the camera cancels the scene's.
+    TaskManager.submit(new CountdownTask(player, TREE_HEAL_TICKS, () => {
+      if (player.isRegistered?.() === false) return;
+      if (quest.getStage(player) < STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_CHIMED);
+      setBit(player, BIT_TREE_HEALED);
+      sender.sendObject(tree(TREE_MAP_LOC));
+      ensureBirds(player);
+      resume?.();
+    }));
   }
 
   function handleTreeTalk(event) {

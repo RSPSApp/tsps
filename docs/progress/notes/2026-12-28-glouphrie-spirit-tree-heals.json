@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Path of Glouphrie",
+  "note": "2026-12-28, branch fix/glouphrie-spirit-tree-heals: using the crystal chime on the Poison Waste's spirit tree now plays the healing. The player strikes the chime (animation 10433, sound 7524) three ticks in, the dying tree becomes the animated one at eight and the healed one at nineteen, and the quest moves on at 24; the tree thanks the player after that. Before, the tree was healed at once and the thanks came straight away. Sources: main-game recordings rsprox 226/1694 (ticks 3866-3890) and 243/970523 (ticks 5659-5683). Live plays it in a copy of the map; here the trees are sent to that player alone, so nobody else's tree changes. Still not as live: the fades before and after, the player's fixed tile and the Healin' Feelin' track. Verified by server/tests/path-of-glouphrie-tree.test.cjs and remaining-goblin-glouphrie-parity.test.cjs. Not tested in game. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/PathOfGlouphrie.Quest.js",
+    "server/tests/path-of-glouphrie-tree.test.cjs",
+    "server/tests/remaining-goblin-glouphrie-parity.test.cjs"
+  ]
+}

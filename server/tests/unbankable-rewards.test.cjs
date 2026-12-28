@@ -72,6 +72,20 @@ for (const [where, box] of [["the bank", false], ["a deposit box", true]]) {
   });
 }
 
+for (const [where, box] of [["the bank", false], ["a deposit box", true]]) {
+  test(`${where}: with the first lamp in a locked slot, the line is said for the next one`, async (t) => {
+    const it = at(t, box, [LAMP, BOOK, LOBSTER, LAMP]);
+    core.PluginManager.emitCustomEvent("bank:set-deposit-locks", { player: it, locks: 0b1 });
+    await depositAll(it, box);
+    assert.deepEqual([carried(it, LAMP), carried(it, BOOK), carried(it, LOBSTER)], [2, 1, 0]);
+    assert.deepEqual(it.messages, [SOME]);
+    it.messages.length = 0;
+    core.PluginManager.emitCustomEvent("bank:set-deposit-locks", { player: it, locks: 0b1011 });
+    await depositAll(it, box);
+    assert.deepEqual(it.messages, [], "every slot locked: nothing is asked for");
+  });
+}
+
 test("a lamp banked before comes out, and does not go back", async (t) => {
   const it = at(t, false, [LOBSTER], [LAMP]);
   assert.equal(banked(it, LAMP), 1);

@@ -55,6 +55,9 @@ const REFUSED = "A magical force prevents you from banking this item!";
 const SOME_REFUSED = "Some of your items cannot be stored in the bank.";
 const ALL_REFUSED = "Your items cannot be stored in the bank.";
 
+/** The Deposit inventories that have had their line. */
+const told = new WeakSet();
+
 const refused = (item) => Object.hasOwn(UNBANKABLE, item?.getId?.());
 
 function refuseBanking(event) {
@@ -65,9 +68,11 @@ function refuseBanking(event) {
     event.player.sendMessage(REFUSED);
     return;
   }
-  const { items } = event.deposit; // what is banked already counts too
-  if (items.find(refused) !== event.item) return;
-  event.player.sendMessage(items.every(refused) ? ALL_REFUSED : SOME_REFUSED);
+  // Said for the first one asked about: an item in a locked slot isn't, the lock keeps it.
+  if (told.has(event.deposit)) return;
+  told.add(event.deposit);
+  // What is banked already counts too.
+  event.player.sendMessage(event.deposit.items.every(refused) ? ALL_REFUSED : SOME_REFUSED);
 }
 
 module.exports = {

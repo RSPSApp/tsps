@@ -414,3 +414,16 @@ test("a lost connection in the middle of it: the world removes the player and no
   for (let i = 0; i < 12; i++) worldTick(f);
   assert.equal(units(f), left);
 });
+
+test("building ended and started again on the tick of an attempt keeps the 4 ticks between attempts", async (t) => {
+  rolls(t, () => 0);
+  const f = actor(t, { resources: 100 });
+  const at = [];
+  for (let i = 0; i < 24; i++) {
+    const was = xp(f);
+    if (i === 0 || i % 4 === 3) await f.connection.dispatch([STATS_BUTTON, wallClick()]);
+    h.tick(f);
+    if (xp(f) > was) at.push(i);
+  }
+  assert.deepEqual(at, [3, 7, 11, 15, 19, 23]);
+});

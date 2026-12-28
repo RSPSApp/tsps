@@ -418,5 +418,7 @@ test("Jormungand's Prison: the dagannoth are in multi-combat, the way in and the
   const dagannoth = tiles(true, 7259, 7260), basilisks = tiles(false, 417, 9293);
   assert.deepEqual([dagannoth.length, basilisks.length], [62, 32]);
   const wayIn = [[2461, 10417], [2457, 10415], [2455, 10405], [2447, 10402], [2454, 10393], [2456, 10385]];
-  check([...dagannoth, ...basilisks, ...wayIn.map(([x, y]) => [x, y, 0, false, "Jormungand's Prison, the way in"])]);
+  // The caves go on below the spawns: a dagannoth walks out of the central one's mouth (rsprox 227/1862 ticks 9647-9655).
+  const lowerEnds = [[2452, 10425], [2452, 10426], [2452, 10427], [2480, 10424]].map(([x, y]) => [x, y, 0, true, "Jormungand's Prison, a cave's lower end"]);
+  check([...dagannoth, ...lowerEnds, ...basilisks, ...wayIn.map(([x, y]) => [x, y, 0, false, "Jormungand's Prison, the way in"])]);
 });

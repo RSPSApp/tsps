@@ -1536,7 +1536,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (veliaf) area.enter(veliaf);
     player.setAttribute(FIRST_BLOOD_AREA_ATTRIBUTE, area);
     player.moveTo(new Location(2712, 7840, 0));
-    const fight = { mode: "first-blood", area, boss, player, allies: [vanescula, veliaf].filter(Boolean),
+    const fight = { mode: "first-blood", area, boss, player, veliaf, allies: [vanescula, veliaf].filter(Boolean),
       thresholdHp: 2550, thresholdStarted: false, damageUnlocked: false, lungesDodged: 0,
       lastCycle: -1, ending: false, finished: false };
     drakanEncounters.set(area, fight);

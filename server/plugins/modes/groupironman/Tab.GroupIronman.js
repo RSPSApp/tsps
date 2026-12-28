@@ -191,6 +191,12 @@ function recordChanged(record) {
   });
 }
 
+/** "display-names:changed": the tab again, with the new name, for the player's logged-in group. */
+function renamed({ player }) {
+  const { group } = Common.groupOf(player);
+  if (group) recordChanged({ groupId: group.id });
+}
+
 /** "ironman:mode-changed": a player who became (or stopped being) a Group Ironman. */
 function modeChanged({ player }) {
   refresh(player);
@@ -237,5 +243,5 @@ function click(event) {
 
 module.exports = {
   GIM_CLAN, SETTING, TAB_VALUE, MESSAGE, NAME_BUTTON_LABEL,
-  settingsSnapshot, channelSnapshot, gimTab, changed, recordChanged, modeChanged, click,
+  settingsSnapshot, channelSnapshot, gimTab, changed, recordChanged, renamed, modeChanged, click,
 };

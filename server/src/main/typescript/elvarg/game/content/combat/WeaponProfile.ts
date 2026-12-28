@@ -99,8 +99,12 @@ export class WeaponProfiles {
     }
 
     public static get(player: Player): WeaponCombatProfile | undefined {
-        const itemId = player.getEquipment().getItems()[Equipment.WEAPON_SLOT].getId();
-        const weaponProfile = this.byWeapon.get(player.getWeapon());
+        return this.forItem(this.equippedWeapon(player).getId(), player.getWeapon());
+    }
+
+    /** What `get` finds for the item's wielder, for an item not worn: its weapon type's profile, with the item's own over it. */
+    public static forItem(itemId: number, weapon: WeaponInterfaces | undefined): WeaponCombatProfile | undefined {
+        const weaponProfile = weapon ? this.byWeapon.get(weapon) : undefined;
         const itemProfile = ItemAliases.lookup(this.byItem, itemId);
         return itemProfile ? { ...weaponProfile, ...itemProfile } : weaponProfile;
     }
@@ -192,10 +196,7 @@ export class WeaponProfiles {
      * at 10) when the item's profile, as get merges it, has a Longrange fight type; `distance` when it has none (the salamanders).
      */
     public static itemLongRangeDistance(itemId: number, weapon: WeaponInterfaces | undefined, distance: number): number {
-        const weaponProfile = weapon ? this.byWeapon.get(weapon) : undefined;
-        const itemProfile = ItemAliases.lookup(this.byItem, itemId);
-        const profile = itemProfile ? { ...weaponProfile, ...itemProfile } : weaponProfile;
-        return profile?.longRangeFightType != null ? Math.min(MAX_ATTACK_RANGE, distance + LONGRANGE_EXTRA_TILES) : distance;
+        return this.forItem(itemId, weapon)?.longRangeFightType != null ? Math.min(MAX_ATTACK_RANGE, distance + LONGRANGE_EXTRA_TILES) : distance;
     }
 
     /** Melee reach: a profile's (halberds), or `fallback`. */

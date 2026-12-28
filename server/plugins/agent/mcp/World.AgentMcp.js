@@ -24,12 +24,92 @@ function inventorySubOp(core, itemId, slot, option, subOption) {
   };
 }
 
+/**
+ * With the bank open its side panel covers the inventory tab. Return the panel's own click for an option it shows:
+ * Eat/Drink (op 9 on its inventory, Bank.consumeFromSide) or Wield/Wear/Equip (its worn view, Bank.equipFromSide).
+ */
+function bankPanelOption(core, p, slot, itemId, option) {
+  const { Bank } = core;
+  if (!Bank?.isOpen?.(p)) return null;
+  const actions = core.CacheDefinitions.getItem(itemId)?.inventoryActions ?? [];
+  const index = actions.findIndex((label) => String(label ?? "").toLowerCase() === String(option).toLowerCase());
+  if (index < 0) return null;
+  const label = actions[index];
+  if (index === 0 && /^(eat|drink)$/i.test(label ?? "")) {
+    const hideId = core.CacheDefinitions.getVarbitId?.("bank_hidesideops");
+    if (hideId != null && p.getPacketSender?.()?.getVarbit?.(hideId) === 1) return null;
+    return {
+      type: "widget_action", widgetId: (Bank.SIDE_INTERFACE_ID << 16) | Bank.SIDE_ITEMS_CHILD,
+      groupId: Bank.SIDE_INTERFACE_ID, childId: Bank.SIDE_ITEMS_CHILD, slot, itemId, buttonNum: Bank.SIDE_ITEM_OP, option: label,
+    };
+  }
+  if (/^(wield|wear|equip)$/i.test(label ?? "")) {
+    return {
+      type: "widget_action", widgetId: (Bank.SIDE_INTERFACE_ID << 16) | Bank.SIDE_WORN_CHILD,
+      groupId: Bank.SIDE_INTERFACE_ID, childId: Bank.SIDE_WORN_CHILD, slot, itemId, buttonNum: 1, option: label,
+    };
+  }
+  return null;
+}
+
+/** A free-to-play world's client shows a members item as a "Members object": it can only be used, dropped or examined. */
+function isMembersObject(core, definition) {
+  return definition.isMembers === true && core.WorldDefinition?.isMembersWorld?.() === false;
+}
+
+/**
+ * An inventory item's right-click menu as the client lays it out: the cache's options 1-3, Use, its options 4-5 (the 5th is
+ * Drop unless the item names another), Examine. On a free-to-play world a members item keeps only Drop, and not even that
+ * when the item has no Drop of its own (a rune pouch's Destroy): the server finds no such option and ignores the click.
+ * `subOptions` are an option's submenu entries (a glory's Rub). Null when the cache has no definition.
+ */
+function inventoryMenu(core, itemId) {
+  const definition = core.CacheDefinitions?.getItem(itemId);
+  if (!definition) return null;
+  const membersObject = isMembersObject(core, definition);
+  const cached = definition.inventoryActions ?? [];
+  const drop = cached.find((label) => String(label).toLowerCase() === "drop");
+  const actions = membersObject ? [null, null, null, null, drop] : cached;
+  const own = (from, to) => actions.slice(from, to)
+    .map((label, offset) => ({ label: typeof label === "string" ? label.trim() : "", index: from + offset }))
+    .filter(({ label }) => label);
+  const entries = [...own(0, 3), { label: "Use" }, ...own(3, 5), { label: "Examine" }];
+  const subOptions = {};
+  for (const { label, index } of entries) {
+    const sub = index === undefined || membersObject ? [] : (definition.subops?.[index] ?? []).filter(Boolean);
+    if (sub.length) subOptions[label] = sub;
+  }
+  return { options: entries.map(({ label }) => label), ...(Object.keys(subOptions).length ? { subOptions } : {}) };
+}
+
+/** Throws for an option the item's menu lacks: the server drops such a click without a word. */
+function checkInventoryOption(core, itemId, option) {
+  const menu = inventoryMenu(core, itemId);
+  if (!menu) return;
+  const definition = core.ItemDefinition.forId(itemId);
+  const name = definition.getName();
+  const wanted = String(option).toLowerCase();
+  if (wanted === "use") throw new Error(`Use picks up ${name} to use on something: use use_item.`);
+  if (menu.options.some((entry) => entry.toLowerCase() === wanted)) return;
+  // The server equips an item with an equipment slot by any of these, whatever its cache options say.
+  if (/^(wield|wear|equip|hold)$/.test(wanted) && definition.getEquipmentType?.()?.getSlot?.() >= 0
+    && !isMembersObject(core, core.CacheDefinitions.getItem(itemId))) return;
+  throw new Error(`${name} has no "${option}" option; options: ${menu.options.join(", ")}`);
+}
+
 module.exports = function registerWorldTools(ctx) {
   const {
     core, tool, z, player, find, send, items, tile, settle, status, sleepTicks, takeMessages, takeClient, area,
     nearby, nearest, npcClick, inventorySlot, MAX_WAIT_TICKS, movementBlocked,
   } = ctx;
   const { World, Skill, BoatManager, BOAT_VIEW_DISTANCE, RegionManager, MapObjects, ObjectDefinition } = core;
+  // A single click is only sent; what it did shows ticks later, so these tools wait for it as interact does.
+  const WAITS = "Then waits until the player is idle or a dialogue, input box or interface opens, and returns result, the player's status fields and new game messages.";
+  const maxTicks = z.number().int().min(1).max(MAX_WAIT_TICKS).default(20);
+  const clickAndSettle = async (username, message, ticks) => ({
+    ...send(find(username), message),
+    ...(await settle(username, ticks)),
+  });
 
   /** Read-only mirror of WorldEntitySync's visibility/root-range/plane filter. */
   const worldEntities = (p) => {
@@ -67,7 +147,7 @@ module.exports = function registerWorldTools(ctx) {
 
   tool(
     "observe",
-    "Snapshot of a player: position, area, visible world entities (boats/ships), stats, inventory, equipment, nearby NPCs/objects/ground items, game messages and client updates (varbits, varps, interface opens/closes/hides) since the last call. Pass varbits/varps to read their current values, and widgets (packed group << 16 | child) to read the last text sent to each widget.",
+    "Snapshot of a player: position, area, visible world entities (boats/ships), stats, inventory (each item with its right-click `options`, top to bottom, and `subOptions` for an option with a submenu), equipment, nearby NPCs/objects/ground items, game messages and client updates (varbits, varps, interface opens/closes/hides) since the last call. Pass varbits/varps to read their current values, and widgets (packed group << 16 | child) to read the last text sent to each widget.",
     {
       player, radius: z.number().int().min(1).max(32).default(15),
       varbits: z.array(z.number().int().min(0)).max(50).default([]),
@@ -98,7 +178,7 @@ module.exports = function registerWorldTools(ctx) {
         skills: Object.fromEntries(Skill.values().map((skill) => [skill.getName(), {
           level: skills.getCurrentLevel(skill), max: skills.getMaxLevel(skill), xp: skills.getExperience(skill),
         }])),
-        inventory: items(p.getInventory()),
+        inventory: items(p.getInventory()).map((entry) => ({ ...entry, ...inventoryMenu(core, entry.id) })),
         equipment: items(p.getEquipment()),
         ...nearby(p, radius),
         messages: takeMessages(p),
@@ -169,7 +249,7 @@ module.exports = function registerWorldTools(ctx) {
 
   tool(
     "interact",
-    "Click an option on the nearest NPC, object or ground item with this name, then wait until the player is idle (done walking, fighting and skilling) or a dialogue/interface opens. E.g. target \"Guard\" option \"Attack\", \"Tree\"/\"Chop down\", \"Bones\"/\"Take\". Returns what was clicked, result (idle/dialogue/interface/timeout), position, hitpoints, busy reasons and new game messages.",
+    "Click an option on the nearest NPC, object or ground item with this name, then wait until the player is idle (done walking, fighting and skilling) or a dialogue, input box or interface opens. E.g. target \"Guard\" option \"Attack\", \"Tree\"/\"Chop down\", \"Bones\"/\"Take\". Returns what was clicked, result (idle/dialogue/input/interface/timeout), position, hitpoints, busy reasons and new game messages.",
     {
       player, target: z.string().min(1), option: z.string().min(1),
       radius: z.number().int().min(1).max(32).default(15),
@@ -190,57 +270,62 @@ module.exports = function registerWorldTools(ctx) {
 
   tool(
     "npc_option",
-    "Click a menu option (e.g. Talk-to, Attack, Pickpocket) on an NPC by its index from observe.",
-    { player, index: z.number().int(), option: z.string() },
-    ({ player: username, index, option }) => {
+    `Click a menu option (e.g. Talk-to, Attack, Pickpocket) on an NPC by its index from observe. ${WAITS}`,
+    { player, index: z.number().int(), option: z.string(), maxTicks },
+    ({ player: username, index, option, maxTicks }) => {
       const p = find(username);
       const npc = World.getNpcs().get(index);
       if (!npc) throw new Error(`No NPC at index ${index}`);
-      return send(p, npcClick(p, npc, option));
+      return clickAndSettle(username, npcClick(p, npc, option), maxTicks);
     }
   );
 
   tool(
     "object_option",
-    "Click a menu option (e.g. Chop down, Open, Climb-up) on an object at a tile.",
-    { player, id: z.number().int(), x: z.number().int(), y: z.number().int(), option: z.string() },
-    ({ player: username, id, x, y, option }) =>
-      send(find(username), { type: "object_option", id, x, y, action: option })
+    `Click a menu option (e.g. Chop down, Open, Climb-up) on an object at a tile. ${WAITS}`,
+    { player, id: z.number().int(), x: z.number().int(), y: z.number().int(), option: z.string(), maxTicks },
+    ({ player: username, id, x, y, option, maxTicks }) =>
+      clickAndSettle(username, { type: "object_option", id, x, y, action: option }, maxTicks)
   );
 
   tool(
     "ground_item_option",
-    "Click a menu option (default Take) on a ground item.",
-    { player, itemId: z.number().int(), x: z.number().int(), y: z.number().int(), option: z.string().default("Take") },
-    ({ player: username, itemId, x, y, option }) =>
-      send(find(username), { type: "ground_item_action", itemId, x, y, option })
+    `Click a menu option (default Take) on a ground item. ${WAITS}`,
+    { player, itemId: z.number().int(), x: z.number().int(), y: z.number().int(), option: z.string().default("Take"), maxTicks },
+    ({ player: username, itemId, x, y, option, maxTicks }) =>
+      clickAndSettle(username, { type: "ground_item_action", itemId, x, y, option }, maxTicks)
   );
 
   tool(
     "inventory_option",
-    "Click a menu option (e.g. Eat, Wield, Drop, Bury) on an inventory item, chosen by item name or slot. "
+    "Click a menu option (e.g. Eat, Wield, Drop, Bury) on an inventory item, chosen by item name or slot: one of the item's `options` in observe's inventory (Use is use_item). "
+      + "With the bank open, Eat/Drink and Wield/Wear use the bank side panel's own clicks. "
       + "With subOption, click that entry of the option's submenu (e.g. option Rub, subOption Air Altar), "
-      + "sent as the client's sub-op widget packet.",
+      + `sent as the client's sub-op widget packet. ${WAITS}`,
     {
       player, option: z.string(),
       item: z.string().optional().describe("Item name, e.g. Shrimps; the first matching slot is used"),
       slot: z.number().int().min(0).max(27).optional(),
       subOption: z.string().optional().describe("Submenu entry under option, by its cache label"),
+      maxTicks,
     },
-    ({ player: username, item: name, slot, option, subOption }) => {
+    ({ player: username, item: name, slot, option, subOption, maxTicks }) => {
       const p = find(username);
       if (name !== undefined) slot = inventorySlot(p, name);
       if (slot === undefined) throw new Error("item or slot is required");
       const item = p.getInventory().getItems()[slot];
       if (!item || item.getId() < 0) throw new Error(`Inventory slot ${slot} is empty`);
-      if (subOption !== undefined) return send(p, inventorySubOp(core, item.getId(), slot, option, subOption));
-      return send(p, { type: "inventory_action", slot, itemId: item.getId(), widgetId: 3214, option });
+      checkInventoryOption(core, item.getId(), option);
+      const message = subOption !== undefined ? inventorySubOp(core, item.getId(), slot, option, subOption)
+        : bankPanelOption(core, p, slot, item.getId(), option)
+          ?? { type: "inventory_action", slot, itemId: item.getId(), widgetId: 3214, option };
+      return clickAndSettle(username, message, maxTicks);
     }
   );
 
   tool(
     "use_item",
-    "Use an inventory item on something, then wait until the player is idle or a dialogue/interface opens. By name: item \"Tinderbox\" with targetItem \"Logs\" (another inventory item) or target \"Fire\" (nearest NPC, object or ground item). Raw form: slot plus on=inventory/npc/loc/ground/player with targetSlot or id (+ x, y).",
+    "Use an inventory item on something, then wait until the player is idle or a dialogue, input box or interface opens. By name: item \"Tinderbox\" with targetItem \"Logs\" (another inventory item) or target \"Fire\" (nearest NPC, object or ground item). Raw form: slot plus on=inventory/npc/loc/ground/player with targetSlot or id (+ x, y).",
     {
       player,
       item: z.string().optional().describe("Inventory item name to use"),
@@ -306,7 +391,7 @@ module.exports = function registerWorldTools(ctx) {
 
   tool(
     "wait_ticks",
-    "Wait some game ticks (0.6s each), then return position, hitpoints, busy reasons, any open dialogue/interface and new game messages.",
+    "Wait some game ticks (0.6s each), then return position, hitpoints, busy reasons, any open dialogue, input box or interface and new game messages.",
     { player, ticks: z.number().int().min(1).max(MAX_WAIT_TICKS).default(3) },
     async ({ player: username, ticks }) => {
       find(username);

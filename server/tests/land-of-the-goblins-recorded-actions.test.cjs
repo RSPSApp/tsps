@@ -66,6 +66,30 @@ async function walk(f, [x, y]) {
   await f.connection.dispatch([{ type: "move", worldX: x, worldY: y, modifierFlags: 0, run: false }]);
 }
 
+test("black mushrooms: into the pack, or with a full one at the player's feet, for them alone and 200 ticks (rsprox 1694 t918-925)", async (t) => {
+  const f = actor(t, { stage: POTION_STAGE, at: [2578, 9845, 0] });
+  const ground = core.ItemOnGroundManager;
+  const pickOne = async () => {
+    await f.connection.dispatch([{ type: "object_option", id: 6311, x: 2577, y: 9845, clickType: 1 }]);
+    until(f, () => h.shown(f)?.text === "You pick a mushroom.");
+    await h.continueLine(f);
+  };
+  f.player.getInventory().add(new core.Item(I.LOBSTER, 28), false);
+  await pickOne();
+  assert.equal(count(f, I.BLACK_MUSHROOM), 0);
+  assert.equal(animations(f, 832).length, 1);
+  assert.deepEqual(lines(f), [["game", "You pick a mushroom."]], "the box's own line and no other");
+  const [mushroom, ...others] = ground.ownedBy(f.player.getUsername());
+  assert.equal(others.length, 0);
+  assert.deepEqual([mushroom.getItem().getId(), mushroom.getPosition().getX(), mushroom.getPosition().getY()], [I.BLACK_MUSHROOM, 2578, 9845]);
+  assert.deepEqual([mushroom.getgoesGlobal(), mushroom.getDespawnDelay()], [false, 200]);
+  f.player.getInventory().deleteNumber(I.LOBSTER, 1);
+  await pickOne();
+  assert.equal(count(f, I.BLACK_MUSHROOM), 1);
+  assert.deepEqual(ground.ownedBy(f.player.getUsername()), [mushroom]);
+  ground.deregister(mushroom);
+});
+
 const pick = { type: "object_option", id: BUSH, x: BUSH_TILE[0], y: BUSH_TILE[1], clickType: 1 };
 
 test("berries: the picking animation, then the berries a tick later", async (t) => {

@@ -229,7 +229,7 @@ function climbDown(event) { return climb(event, "down"); }
 
 function climbEither(event) {
   if (!House.houseFor(event.player)) return false;
-  api.sendMultiChatboxPrompt(event.player, "Climb up or down the stairs?", "Climb up.", () => climbUp(event), "Climb down.", () => climbDown(event));
+  api.sendMultiChatboxPrompt(event.player, "Climb up or down the stairs?", "Climb up the stairs.", () => climbUp(event), "Climb down the stairs.", () => climbDown(event));
   return true;
 }
 

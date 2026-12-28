@@ -42,7 +42,7 @@ const rejoining = new Map();
  */
 const raidDeaths = new WeakSet();
 /** Let go by the raid and not yet moved out (the fade's tick). */
-const leaving = new WeakSet();
+const leaving = new WeakMap();
 /** Room key -> Room subclass; the room units fill this in. */
 const roomTypes = new Map();
 
@@ -148,6 +148,19 @@ class Room {
 
   /** One of the room's NPCs died; `killer` is a player or null. */
   onNpcDeath() {}
+
+  /**
+   * The server reports no death that is nobody's kill (NPCDeathTask): felled by what a ring of recoil or Vengeance
+   * returned, with no raider's own hit in the last 60 seconds. The room hears of it the tick after the body is gone, or
+   * its way on would stay shut.
+   */
+  hearUncreditedDeaths() {
+    for (const npc of this.npcs) {
+      if (!npc.__coxDying || npc.isRegistered()) continue;
+      this.npcs.delete(npc);
+      this.onNpcDeath(npc, null);
+    }
+  }
 
   /** One of the room's NPCs is about to die; true keeps it alive. */
   beforeNpcDeath() {
@@ -390,7 +403,7 @@ class Raid {
     // Another raid may still have to put them outside: that move doesn't take them anywhere else.
     const onWay = leaving.has(player) ? () => true : onTheWay(player);
     // Held still, something else has them: the Ectophial's pour, before its teleport.
-    const coming = () => onWay() && !taken(player) && player.getMovementQueue?.().isMovementBlocked?.() !== true;
+    const coming = () => onWay() && !taken(player) && player.getForceMovement?.() == null && player.getMovementQueue?.().isMovementBlocked?.() !== true;
     if (!this.map) {
       this.build();
       this.firstIn = player;
@@ -587,7 +600,10 @@ class Raid {
     if (this.destroyed) return false;
     this.ticks++;
     for (const player of [...this.players]) this.trackRoom(player);
-    for (const room of this.rooms) room.tick();
+    for (const room of this.rooms) {
+      room.hearUncreditedDeaths();
+      room.tick();
+    }
     for (const hook of tickHooks) hook(this);
     if (this.ticks % TIMER_REFRESH === 0) {
       for (const player of this.players) player.getPacketSender().sendVarbit(Shared.VARBIT.TIMER, this.ticksSinceStart());
@@ -786,6 +802,36 @@ class Raid {
 
   // ---------------------------------------------------------------- leaving
 
+  /** Only cancel a task that started on this raid's map. */
+  stopMovement(player) {
+    const start = player.getForceMovement?.()?.getStart();
+    if (start && this.map?.contains?.(start)) player.setForceMovement(null);
+  }
+
+  /** Recover items picked up after removal before releasing the place-bound login marker. */
+  keepRaidItems(player) {
+    if (raidOf(player)) return;
+    this.takeBack(player, player.getLocation().clone());
+    player.setAttribute(Shared.ATTR.INSIDE, null);
+  }
+
+  /** Let go on the raid's map: until they are off it, a save still has the login put them out without its supplies. */
+  markUntilOut(player) {
+    if (this.map?.contains?.(player.getLocation())) player.setAttribute(Shared.ATTR.INSIDE, true);
+  }
+
+  /** The fade's move out to Mount Quidamortem, unless something else has moved them off the map; whether it did. */
+  putOut(player) {
+    this.keepRaidItems(player);
+    movedOut(player);
+    this.stopMovement(player);
+    this.hideRaidHud(player);
+    if (!this.map?.contains?.(player.getLocation())) return false;
+    this.map.leave(player, false);
+    player.moveTo(Shared.loc(Shared.OUTSIDE));
+    return true;
+  }
+
   /**
    * Out through the steps, or kicked: back to Mount Quidamortem. A death under way finishes first, as
    * the raid's safe death at the floor's respawn, and then the player goes (as a logout waits for one).
@@ -797,12 +843,9 @@ class Raid {
     if (logout) {
       player.moveTo(Shared.loc(Shared.OUTSIDE));
     } else {
+      this.markUntilOut(player);
       Shared.fadeMove(player, () => {
-        movedOut(player);
-        if (this.map?.contains?.(player.getLocation())) this.map.leave(player, false);
-        player.moveTo(Shared.loc(Shared.OUTSIDE));
-        Shared.sound(player, LEAVE_SOUND);
-        this.hideRaidHud(player);
+        if (this.putOut(player)) Shared.sound(player, LEAVE_SOUND);
       });
     }
     this.afterSomeoneLeft(player, logout);
@@ -822,9 +865,12 @@ class Raid {
 
   /** The area noticed a raider leaving (a logout, or a move it didn't make itself). */
   playerLeftArea(player, logout) {
+    this.stopMovement(player);
     if (!this.players.has(player)) {
       // Let go by the raid but not yet moved out (the fade): a logout saves them outside, not on the map.
-      if (leaving.delete(player) && logout && this.map?.contains?.(player.getLocation())) player.moveTo(Shared.loc(Shared.OUTSIDE));
+      if (!leaving.delete(player)) return;
+      if (!logout) this.keepRaidItems(player);
+      else if (this.map?.contains?.(player.getLocation())) player.moveTo(Shared.loc(Shared.OUTSIDE));
       return;
     }
     // Before the raid begins anyone can walk in again, but only its leader can begin it: they are put back as well.
@@ -848,7 +894,7 @@ class Raid {
     if (!logout) player.setAttribute(Shared.ATTR.INSIDE, null);
     // Until the move out, a death is still the raid's.
     if (!logout) {
-      leaving.add(player);
+      leaving.set(player, this);
       if (player.isFinishingDeath?.() === true) raidDeaths.add(player);
     }
     // Out of the raid: stats go back to base. Not on a logout: the raider may rejoin, and login resets them if not.
@@ -912,12 +958,8 @@ class Raid {
     for (const player of [...this.players]) {
       if (reason === "no-leader") player.sendMessage("As there is no one else eligible to kick players from this channel, the raid has been destroyed.");
       this.removePlayer(player, false);
-      Shared.fadeMove(player, () => {
-        movedOut(player);
-        if (this.map?.contains?.(player.getLocation())) this.map.leave(player, false);
-        player.moveTo(Shared.loc(Shared.OUTSIDE));
-        this.hideRaidHud(player);
-      });
+      this.markUntilOut(player);
+      Shared.fadeMove(player, () => this.putOut(player));
     }
     for (const room of this.rooms) room.cleanup();
     Shared.later(this, BUILD_DELAY, () => {

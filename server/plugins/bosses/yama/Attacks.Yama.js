@@ -195,24 +195,23 @@ function fallingSpecial(fight, spec, element, onHit) {
       Glyphs.blocked(fight, element);
       return;
     }
-    const value = Hits.randomInt(spec.minHit ?? 0, spec.maxHit);
-    Hits.damage(player, value, { source: element });
+    const dealt = Hits.damage(player, Hits.randomInt(spec.minHit ?? 0, spec.maxHit), { source: element });
     // Captured: 14 of 14, both elements.
-    if (value > 0) fight.at(1, () => Hits.poison(player, Common.data.attacks.poison.damage));
-    onHit?.(value);
+    if (dealt > 0) fight.at(1, () => Hits.poison(player, Common.data.attacks.poison.damage));
+    onHit?.(dealt);
   });
 }
 
 function rockfall(fight) {
   const spec = Common.data.specials.rockfall;
-  fallingSpecial(fight, spec, "fire", (value) => {
-    if (value > 0) fight.at(1, () => Hits.burn(fight, spec.burn));
+  fallingSpecial(fight, spec, "fire", (dealt) => {
+    if (dealt > 0) fight.at(1, () => Hits.burn(fight, spec.burn));
   });
 }
 
 function spike(fight) {
   const spec = Common.data.specials.spike;
-  fallingSpecial(fight, spec, "shadow", (value) => Hits.drainPrayer(fight.player, value * spec.prayerDrainShare));
+  fallingSpecial(fight, spec, "shadow", (dealt) => Hits.drainPrayer(fight.player, dealt * spec.prayerDrainShare));
 }
 
 // ------------------------------------------------------------------ phase 2 specials
@@ -273,10 +272,9 @@ function stomp(fight) {
       Glyphs.blocked(fight, "shadow");
       return;
     }
-    const value = Hits.randomInt(0, spec.maxHit);
-    Hits.damage(player, value, { source: "shadow" });
+    const dealt = Hits.damage(player, Hits.randomInt(0, spec.maxHit), { source: "shadow" });
     Hits.root(player, spec.rootTicks);
-    Hits.drainPrayer(player, value * spec.prayerDrainShare);
+    Hits.drainPrayer(player, dealt * spec.prayerDrainShare);
   });
 }
 

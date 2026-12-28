@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Magic",
+  "note": "2026-12-27, branch fix/dark-lure-recast: Dark Lure says why a second cast within 10 seconds is refused, with the recorded line (rsprox 227/00137, 227/00519, 227/01791, all Leagues V), and is refused on a monster it is still active on (Wiki, Dark Lure), instead of starting its 61.2 seconds over. Whatever else stops the attack is said instead, once: while someone else is fighting that monster, the recorded \"Someone else is fighting that.\" (227/00137 tick 46). The second refusal comes when the cast is due, so a caster too far away walks up first. Verified by server/tests/arceuus-dark-lure.test.cjs. Limits: the wording of the second refusal is TSPS's, as no recording shows it; not tried in a client. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/content/combat/magic/CombatSpells.ts",
+    "server/tests/arceuus-dark-lure.test.cjs"
+  ]
+}

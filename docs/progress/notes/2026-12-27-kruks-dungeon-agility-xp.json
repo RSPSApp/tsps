@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Monkey Madness II",
+  "note": "2026-12-27, branch parity/quests-kruk-dungeon-agility-xp: in Kruk's Dungeon the wall support, rocky ledge, pillar jumps, pressure pads and log each give 5 Agility experience two ticks after the last move (the pads one tick after the dive), and a pillar jump and the wall support hold the player until it, and the next pillar jump comes 4 ticks after the last however early it is clicked (rsprox 241/900138, main world). The squeeze gives none, as recorded. The vines, gaps and a failed crossing are not recorded and give none. Verified by server/tests/mm2-kruk-dungeon-native.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/monkeymadnessii/Dungeon.MonkeyMadnessII.js",
+    "server/tests/mm2-kruk-dungeon-native.test.cjs"
+  ]
+}

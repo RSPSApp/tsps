@@ -1,0 +1,9 @@
+{
+  "item": "Pets/Skilling pets",
+  "note": "2026-12-27, branch fix/quetzin-200m: at 200 million experience in the skill, Quetzin (Hunter, from expert and master hunters' loot sacks) and the phoenix (Firemaking, from the Wintertodt reward cart) are fifteen times more common, as the Wiki says of both. Verified by server/tests/pet-200m-rates.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/hunter/Rumours.Hunter.js",
+    "server/plugins/minigames/wintertodt/Rewards.Wintertodt.js",
+    "server/tests/pet-200m-rates.test.cjs"
+  ]
+}

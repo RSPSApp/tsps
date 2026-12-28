@@ -101,6 +101,24 @@ test("a conversation out of turn moves nothing and says where the player stands"
   }
 });
 
+test("restarting Jack's talk at the handover box keeps the spare vial", async (t) => {
+  const f = actor(t, { stage: 11, at: JACK, items: [I.CAT_ANTIPOISON, I.CAT_ANTIPOISON] });
+  const jack = h.spawn(f, N.HOOKNOSED_JACK, [3271, 3400, 0]);
+  await h.talk(f, jack);
+  for (let i = 0; i < 10 && h.shown(f)?.text !== "Yes, I've got it right here."; i++) await h.continueLine(f);
+  assert.equal(h.shown(f)?.text, "Yes, I've got it right here.");
+  assert.equal(amount(f, I.CAT_ANTIPOISON), 2);
+  assert.ok(!wires(f).includes(75));
+  await h.continueLine(f);
+  assert.equal(h.shown(f)?.text, "You hand the vial of cat anti-poison to Jack.");
+  assert.equal(wires(f).at(-1), 75);
+  assert.equal(amount(f, I.CAT_ANTIPOISON), 1);
+  f.lines = await h.converse(f, () => h.talk(f, jack));
+  assert.equal(amount(f, I.CAT_ANTIPOISON), 1);
+  silent(f, "You hand the vial");
+  assert.equal(h.stage(f), 12);
+});
+
 test("the antipoison handed over before the talk was dropped is not asked for again", async (t) => {
   const f = await meet(t, N.HOOKNOSED_JACK, { stage: 11, at: JACK, attributes: { "quest.ratcatchers.mark": 75 } });
   assert.equal(h.stage(f), 12);

@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-28, fix/sailing-drink-unmorph: Two crate drinks turn the player into something and show the Unmorph button. Pressing it did nothing: the transformation rings (Easter ring, Crate ring and so on) use the same button and claimed the press even for a player wearing none of them. The rings now pass the press on when the player has no ring form. When a drink's form ends (Unmorph, moving, logout, death) the player is human again; before, the form of an earlier drink or a ring was put back and stayed with no button to end it. Verified by `sailing-drink-events`, the ring and greegree test files and the dialogue conditions check (452 passed, 0 failed) and the sailing hazard and sea charting test files (138 passed, 0 failed). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/TransformationRings.plugin.js",
+    "server/plugins/skills/sailing/charting/DrinkScenes.Charting.js",
+    "server/tests/sailing-drink-events.test.cjs"
+  ]
+}

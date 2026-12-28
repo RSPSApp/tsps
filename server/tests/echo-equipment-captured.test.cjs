@@ -569,6 +569,7 @@ test("Raging Echoes khopesh rolls two 150% hits then a 225% base bolt; other mod
     assert.equal(Damage.calculateMaxMeleeHit(p, false), base);
     assert.equal(Damage.calculateMaxMeleeHit(p, true), Math.floor(base * (type === 5 ? 1.5 : 1)), "explicit preview sees selected melee traits before activation");
     const target = new NPC(BLACK_DEMON, new core.Location(3201, 3200));
+    target.setRegistered(true);
     target.setHitpoints(1000);
     p.setSpecialActivated(true);
     assert.equal(Damage.calculateMaxMeleeHit(p), Math.floor(base * (type === 5 ? 1.5 : 1)), "default active keeps special traits");

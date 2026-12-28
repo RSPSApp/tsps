@@ -36,7 +36,10 @@ function init(pluginApi) {
   };
   data = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "leagues.json"), "utf8"));
   // A world whose plugin config names a league runs it: every login is the league character.
-  if (worldLeague() !== null) api.setWorldProfile(LEAGUE_PROFILE);
+  if (worldLeague() === null) return;
+  api.setWorldProfile(LEAGUE_PROFILE);
+  const { label, flags } = data.worldType;
+  api.setWorldType({ label, flags, activity: league(worldLeague()).name.split(" - ")[0] });
 }
 
 /** The league this world runs (pluginConfig `league:type`), or null for a plain world. */
@@ -108,15 +111,15 @@ function later(player, ticks, action) {
   }));
 }
 
-function bankHasRoom(player, itemId) {
-  const container = player.getBank(core.Bank.getTabForItem(player, itemId));
-  return container.getFreeSlots() > 0 || container.contains(itemId);
+/** Whether the bank would take all `amount` of this item: a free slot or its placeholder, or a stack of it that stays within the item limit. */
+function bankHasRoom(player, itemId, amount = 1) {
+  return player.getBank(core.Bank.getTabForItem(player, itemId)).getAddableAmount(new core.Item(itemId, amount)) >= amount;
 }
 
-/** Puts an item straight in the bank, a note as its item, when it has room; false leaves it to the caller. */
+/** Puts an item straight in the bank, a note as its item, when it has room for all of it; false banks none and leaves it to the caller. */
 function bank(player, itemId, amount) {
   const id = core.ItemDefinition.forId(itemId)?.unNote?.() ?? itemId;
-  if (amount <= 0 || !bankHasRoom(player, id)) return false;
+  if (amount <= 0 || !bankHasRoom(player, id, amount)) return false;
   player.getBank(core.Bank.getTabForItem(player, id)).add(new core.Item(id, amount), true);
   return true;
 }

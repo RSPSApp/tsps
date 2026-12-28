@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Dream Mentor",
-  "note": "2026-12-24, Once the dream has been entered, varbit 3625 (dream_cutscene_seen) is set and kept: a dreamer who died or left by the lectern is sent by Quest Helper to the brazier and Cyrisus again, not to make a second potion. Cyrisus offers the dream wherever he has wandered by the brazier; past four tiles from it he sent the player to the Oneiromancer, and the quest could not go on. rsprox.com 5ec3ef854ec5496cb5149b778364657c sets the varbit at t3869, as the first dream begins, and accounts that finished the quest log in with it set; no recording of a second dream was found. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/DreamMentor.Quest.js",
-    "server/tests/dream-mentor-cave.test.cjs"
-  ]
-}

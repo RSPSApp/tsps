@@ -76,9 +76,9 @@ with a genuine carried or banked ring at both the dialogue offer and purchase co
 the canonical ring-specific conversation is enabled. Bank search results and stale
 contents without a ring are not ownership. Its existing Feel/Dig/chest operations
 still require the physical Enchanted key: remove it from the ring first. This does
-not implement the separate Enchanted Key miniquest. Velrak, the slashed-book recovery
-and ancestral ground respawn also recognize stored ownership; their existing rules
-for physical bank copies are unchanged. Brass and weapon-store door messages prefer
+not implement the separate Enchanted Key miniquest. Velrak and the slashed-book recovery
+also recognize stored ownership; their existing rules for physical bank copies are
+unchanged. The ancestral key is a floor item of the shrine's, there for anyone to telegrab. Brass and weapon-store door messages prefer
 a carried physical key when both forms are present.
 
 The original nine cases in `tests/steel-key-ring-native.test.cjs` exercise decoded

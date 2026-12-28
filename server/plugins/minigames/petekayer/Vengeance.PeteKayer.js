@@ -8,6 +8,7 @@
 const Common = require("./Common.PeteKayer");
 const Session = require("./Session.PeteKayer");
 const Completion = require("./Completion.PeteKayer");
+const Blows = require("./Blows.PeteKayer");
 const Guard = require("./Guard.PeteKayer");
 const Talk = require("./Talk.PeteKayer");
 const { withDoses } = require("../../items/ItemCopies");
@@ -26,7 +27,6 @@ const SOUTH = 6;
 const sessions = new WeakMap();
 
 const npcId = (name) => Common.core.CacheDefinitions.getNpcId(name);
-const between = ([low, high]) => low + Math.floor(Math.random() * (high - low + 1));
 const stageOf = (session) => vengeance.stages[session.stage - 1] ?? vengeance.extended;
 
 function vengeanceSession(player) {
@@ -52,7 +52,7 @@ function startStage(session, stage) {
 /** The stage's opponent, fresh, against a player with full hitpoints, prayer points and kit. */
 function bringIn(session) {
   if (session.foe) Session.despawn(session, session.foe.npc);
-  session.foe = { npc: Session.opponent(session, stageOf(session).foe, data.arena.opponent), prayer: null, falls: null, down: 0, made: 0, follows: false, landing: null };
+  session.foe = { npc: Session.opponent(session, stageOf(session).foe, data.arena.opponent), prayer: null, falls: null, down: 0, made: 0, follows: false, landing: null, outfit: vengeance.extended.starts };
   sessions.set(session.foe.npc, session);
   session.foe.due = session.tick + vengeance.firstTicks;
   Object.assign(session, { rebound: null, special: null, blow: null });
@@ -132,7 +132,7 @@ function upcoming({ foe }, stage) {
 function fight(session, stage) {
   const { player, foe, pete, tick } = session;
   const attack = upcoming(session, stage);
-  if (attack.form) wear(foe.npc, attack.form);
+  if (attack.outfit) change(foe, attack.outfit);
   const [at, to] = [foe.npc.getLocation(), player.getLocation()];
   if (stage.dare && !Session.nextTo(session, at, to)) {
     if (tick % vengeance.dareEvery === 0) foe.npc.forceChat(stage.dare);
@@ -140,14 +140,16 @@ function fight(session, stage) {
     return;
   }
   if (stage.special && attack.heavy && foe.due - tick === vengeance.warnTicks) pete.forceChat(overhead.now);
-  const near = !isHandToHand(attack) || Session.inReach(session, at, to);
-  const step = near ? null : Session.stepTowards(session, foe.npc, (tile) => pete.getLocation().equals(tile));
-  // He strikes on the tick he steps up, as the engine's own NPCs do: a tick later, a player who keeps moving is out of reach again.
-  if (tick >= foe.due && (near || (step !== null && Session.inReach(session, step, to)))) strike(session, stage, attack);
+  const reaches = Blows.closeIn(session, foe.npc, attack, (tile) => pete.getLocation().equals(tile));
+  if (tick >= foe.due && reaches) strike(session, stage, attack);
 }
 
-/** The Voidwaker's damage is magic, but it has to reach. */
-const isHandToHand = (attack) => attack.reach === true || attack.style === "MELEE";
+/** Kasper changes for his next blow right after the last: a tick half-changed, where the cache has that, and then wholly. */
+function change(foe, outfit) {
+  const { form, from } = vengeance.extended.outfits[outfit];
+  wear(foe.npc, from[foe.outfit] ?? form);
+  foe.outfit = outfit;
+}
 
 function wear(npc, form) {
   if (npc.getId() !== npcId(form)) npc.setNpcTransformationId(npcId(form));
@@ -155,11 +157,8 @@ function wear(npc, form) {
 
 function strike(session, stage, attack) {
   const { player, foe, tick } = session;
-  const { Animation, Graphic, Projectile } = Common.core;
-  foe.npc.performAnimation(new Animation(attack.anim));
-  if (attack.spot) foe.npc.performGraphic(new Graphic(attack.spot));
-  if (attack.projectile) Projectile.createProjectile(foe.npc, player, attack.projectile, 41, 60, 43, 36).sendProjectile();
-  const rolled = between(attack.high && Math.random() < attack.highChance ? attack.high : attack.damage);
+  Blows.show(foe.npc, player, attack);
+  const rolled = Blows.roll(attack.high && Math.random() < attack.highChance ? attack.high : attack.damage);
   foe.landing = { attack, rolled };
   foe.made = foe.follows ? 0 : foe.made + 1;
   foe.follows = Boolean(stage.follow) && !attack.heavy && rolled >= vengeance.highFrom;
@@ -171,14 +170,10 @@ function strike(session, stage, attack) {
 /** A blow lands as it is made, and what was thrown a tick later. Vengeance that is up by then rebounds it. */
 function land(session) {
   const { player, foe } = session;
-  const { CombatFactory, Graphic } = Common.core;
   const { attack, rolled } = foe.landing;
   foe.landing = null;
-  const dealt = Session.deal(player, rolled, attack.style);
-  if (attack.impact) player.performGraphic(new Graphic(attack.impact));
-  if (dealt <= 0 || !player.hasVengeanceReturn()) return;
-  CombatFactory.handleVengeance(player, foe.npc, dealt);
-  if (!attack.heavy || stageOf(session).real) return;
+  const rebounded = Blows.land(player, foe.npc, attack, rolled);
+  if (!rebounded || !attack.heavy || stageOf(session).real) return;
   session.rebound = session.tick;
   settle(session);
 }

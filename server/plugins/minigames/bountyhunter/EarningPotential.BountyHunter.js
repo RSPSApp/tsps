@@ -78,7 +78,8 @@ function leftArena({ player }) {
   inArena.delete(player);
 }
 
-function targetKilled({ killer }) {
+function targetKilled({ killer, victim }) {
+  if (core.PlayerDeathTask.costsNothing(victim)) return; // No crate, so the potential stays.
   const tier = crateTier(getEp(killer));
   if (!tier) return;
   killer.setAttribute(EP_ATTRIBUTE, 0);

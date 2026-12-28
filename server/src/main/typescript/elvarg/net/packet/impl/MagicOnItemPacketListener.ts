@@ -580,8 +580,9 @@ export class MagicOnItemPacketListener {
       }
       return ItemOnGroundManager.canSee(player, item);
     });
-    candidates.sort((a, b) => b.getPosition().getZ() - a.getPosition().getZ());
-    return candidates[0] ?? null;
+    // The highest floor first, and on it the stack that Take would pick up.
+    const top = Math.max(...candidates.map((item) => item.getPosition().getZ()));
+    return ItemOnGroundManager.ownFirst(player, candidates.filter((item) => item.getPosition().getZ() === top));
   }
 
   public castOnItem(player: any, spellId: number, itemId: number, slot: number, source?: unknown): boolean {

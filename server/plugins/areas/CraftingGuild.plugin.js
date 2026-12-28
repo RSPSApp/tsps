@@ -6,6 +6,7 @@
  *   with his Wiki transcript's lines. Leaving is never stopped.
  * - The bank chest and deposit box: only for players who have done the hard Falador Diary or
  *   have 99 Crafting.
+ * - The two Master Crafters without a cape: their own greetings, whenever no quest has them say something else.
  *
  * The refusals for too low a Crafting level and for the bank have no capture.
  */
@@ -15,9 +16,12 @@ const REQUIRED_LEVEL = 40;
 const BANK_LEVEL = 99;
 const NO_APRON_VARIANT = "when-trying-to-enter-the-guild-without-wearing-a-brown-apron-or-crafting-cape";
 const WELCOME_VARIANT = "when-trying-to-enter-the-guild-whilst-wearing-a-brown-apron-or-crafting-cape";
+const YOUNGEST_VARIANT = "young-capeless-master-crafter";
+const MID_AGE_VARIANT = "capeless-master-crafter";
 /** The guild is south of the door; its tile, under the porch, is outside. */
 const OUTSIDE_FROM_Y = 3289;
 const WALK_ANIMATION = 819;
+const BANK_REFUSAL = "Only those who have completed the hard Falador Diary or have 99 Crafting may use this.";
 const APRONS = /^(?:brown|golden) apron$/i;
 
 let api;
@@ -40,6 +44,13 @@ function dressedForIt(player) {
 
 function masterCrafterSays(player, variant) {
   api.emitCustomEvent("npc-dialogue:start", { player, npcId: core.NpcIdentifiers.MASTER_CRAFTER, variant, handled: false });
+}
+
+/** Wiki, Master Crafter: 5811 is the mid-age one and 5812 the youngest; only the eldest (5810) wears the cape the page's default talk is about. */
+function capelessVariant({ npcId }) {
+  const { MASTER_CRAFTER_2, MASTER_CRAFTER_3 } = core.NpcIdentifiers;
+  if (npcId === MASTER_CRAFTER_2) return MID_AGE_VARIANT;
+  return npcId === MASTER_CRAFTER_3 ? YOUNGEST_VARIANT : null;
 }
 
 const DOOR_BLOCKER_ID = 38848; // inviswall
@@ -125,8 +136,15 @@ function canBank(player) {
 
 function useBank(event) {
   if (canBank(event.player)) return false;
-  event.player.sendMessage("Only those who have completed the hard Falador Diary or have 99 Crafting may use this.");
+  event.player.sendMessage(BANK_REFUSAL);
   return true;
+}
+
+/** "bank:booth-closed": an item used on the chest is refused as its options are. */
+function refuseItems(request) {
+  if (!request.item || request.objectId !== core.CacheDefinitions.getLocId("diary_guild_bankchest") || canBank(request.player)) return;
+  request.closed = true;
+  request.message = BANK_REFUSAL;
 }
 
 module.exports = {
@@ -140,6 +158,9 @@ module.exports = {
     api.onObjectFirstClick(CacheDefinitions.getLocId("craftingguilddoor"), openDoor);
     api.onObjectFirstClick(CacheDefinitions.getLocId("diary_guild_bankchest"), useBank);
     api.onObjectSecondClick(CacheDefinitions.getLocId("diary_guild_bankchest"), useBank);
+    api.onCustomEvent("bank:booth-closed", refuseItems);
     api.onObjectFirstClick(CacheDefinitions.getLocId("diary_guild_deposit_box"), useBank);
+    // The first variant answered wins, so this one is added after every quest's.
+    api.onCustomEvent("plugins:loaded", () => api.onNpcDialogueVariant(capelessVariant));
   },
 };

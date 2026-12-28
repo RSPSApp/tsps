@@ -41,7 +41,7 @@ module.exports = function createKuamRoom(api, course, ids) {
     const fight = { leye: null, weapons: new Map() };
     fights.set(player, fight);
     WEAPONS.forEach((_, index) => layWeapon(player, fight, index));
-    course.say(player, introLines(), () => spawnLeye(player));
+    course.speak(player, introLines(), () => spawnLeye(player));
   }
 
   function layWeapon(player, fight, index) {
@@ -80,7 +80,7 @@ module.exports = function createKuamRoom(api, course, ids) {
     const index = fight?.weapons.get(event.groundItem);
     if (index === undefined) return;
     fight.weapons.delete(event.groundItem);
-    course.later(event.player, 1, () => {
+    course.laterInside(event.player, 1, () => {
       if (fights.get(event.player) === fight) layWeapon(event.player, fight, index);
     });
   }
@@ -105,8 +105,19 @@ module.exports = function createKuamRoom(api, course, ids) {
     event.npc.getCombat?.()?.reset?.();
     player.getCombat?.()?.reset?.();
     player.sendMessage(FAILED);
-    const lines = course.lines(course.variant(V_LEYE)).map((line) => ({ npc: LEYE, text: line.text }));
-    course.fail(player, lines);
+    course.fail(player, leyeLines());
+  }
+
+  function leyeLines() {
+    return course.lines(course.variant(V_LEYE)).map((line) => ({ npc: LEYE, text: line.text }));
+  }
+
+  /** A Talk-to in the fight: his line in the transcript. No public recording talks to him. */
+  function talkToLeye(event) {
+    const { player } = event;
+    if (!course.inRoom(player, ROOM) || !fights.get(player)?.leye) return course.refuse(event);
+    course.say(player, leyeLines());
+    return true;
   }
 
   function death(event) {
@@ -121,7 +132,7 @@ module.exports = function createKuamRoom(api, course, ids) {
 
   function talk(event) {
     const { player } = event;
-    if (!course.inRoom(player, ROOM) || !fights.has(player)) return false;
+    if (!course.inRoom(player, ROOM) || !fights.has(player)) return course.refuse(event);
     if (course.isPassed(player, ROOM)) {
       // Ours: no capture talks to him after the fight; the passed line again.
       course.say(player, course.passLines(Math.min(course.passedCount(player), 3)).map((text) => ({ npc: NPC, text })));
@@ -131,19 +142,12 @@ module.exports = function createKuamRoom(api, course, ids) {
     return true;
   }
 
-  function playerDied({ player }) {
-    // Death hands back the kept items first (PlayerDeath); the room's weapons stay in the grounds.
-    if (!course.inRoom(player, ROOM)) return;
-    course.clearItems(player);
-    course.abandon(player);
-  }
-
   course.defineRoom(ROOM, { enter, clear });
   api.onNpcInteraction("Sir Kuam Ferentse", { "Talk-to": talk });
+  api.onNpcInteraction("Sir Leye", { "Talk-to": talkToLeye });
   api.onGroundItemPickup(retakeWeapon);
   api.onNpcBeforeDeath(beforeDeath);
   api.onNpcDeath(death);
-  api.onPlayerDeath(playerDied);
 
   return { fights, bladed };
 };

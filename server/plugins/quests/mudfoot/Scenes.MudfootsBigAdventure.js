@@ -17,6 +17,7 @@
  * mba_mudfoot_vis holds (the Wiki: "If you leave the fight area, you will need to retrieve Mudfoot ...").
  */
 const { createQuestScenes } = require("../QuestScenes");
+const PrayerPenetration = require("../../combat/PrayerPenetration");
 
 const FACE = { NW: 0, N: 1, NE: 2, W: 3, E: 4, SW: 5, S: 6, SE: 7 };
 
@@ -502,7 +503,7 @@ module.exports = function createMudfootScenes(api, common, deps) {
     if (!FIGHTS[state.kind]?.prays) return;
     const type = hit?.getCombatType?.();
     const protects = state.protecting === PROTECT.MELEE ? CombatType.MELEE : state.protecting === PROTECT.MISSILES ? CombatType.RANGED : null;
-    if (protects !== null && type === protects && !hit.bypassesProtectionPrayer?.()) {
+    if (protects !== null && type === protects && !hit.bypassesProtectionPrayer?.() && !PrayerPenetration.cut(api, npc, hit)) {
       for (const part of hit.getHits()) part.setDamage(0);
       hit.updateTotalDamage();
       if (attacker === state.mudfoot && !state.prayedShouted) {

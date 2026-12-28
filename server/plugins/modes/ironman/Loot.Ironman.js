@@ -4,7 +4,8 @@
  *   "You're an Ironman, so you can't take items that other players have dropped." Unowned world
  *   spawns are fine.
  * - A kill another player damaged gives no drop: "As an Ironman, you don't get loot if other
- *   players helped you kill the monster." (bar what its plugin keeps, such as Scurrius' clues)
+ *   players helped you kill the monster." (bar what its plugin keeps, such as Scurrius' clues, or a share by
+ *   damage of a Chaos Temple zombie pirate's loot)
  * - Attacking an npc another player has damaged warns once: "As an Ironman, you might not receive
  *   kill-credit for this monster."
  * - A Slayer kill another player helped with counts for the task, for half its Slayer experience at most.
@@ -17,7 +18,8 @@
  * A Group Ironman's group mates aren't "other players" here (Wiki, Group Ironman Mode): their drops
  * can be picked up, a kill only group mates helped with still drops (to whoever the killer is, the
  * top damager), and a group mate killed in the Wilderness can be looted. Anyone outside the group
- * helping still means no loot.
+ * helping still means no loot. A monster whose loot is shared by damage may count a group together
+ * (`ironman:top-damager`).
  */
 const Common = require("./Common.Ironman");
 
@@ -46,9 +48,9 @@ function cannotTake(event) {
   return true;
 }
 
-/** Whether a player outside their group damaged what this Ironman killed. */
-function helped(player, damagers) {
-  return (damagers ?? []).some((other) => other && other !== player && !Common.groupMate(player, other));
+/** The players outside their group who damaged what this Ironman killed. */
+function helpersOf(player, damagers) {
+  return (damagers ?? []).filter((other) => other && other !== player && !Common.groupMate(player, other));
 }
 
 /**
@@ -57,23 +59,44 @@ function helped(player, damagers) {
  * the task counted down; eleven more in 91, 96, 550, 555, 1768 and 1788).
  */
 function slayerShare(event) {
-  if (Common.isIron(event.player) && helped(event.player, event.damagers)) event.share = Math.min(event.share, 0.5);
+  if (Common.isIron(event.player) && helpersOf(event.player, event.damagers).length > 0) event.share = Math.min(event.share, 0.5);
 }
 
 /**
  * A shared kill's loot is lost, except what the monster's plugin keeps for Ironmen
- * (`ironman:shared-kill-keeps` { player, npc, npcId, drops, keep }: item ids pushed onto `keep`).
+ * (`ironman:shared-kill-keeps` { player, npc, npcId, drops, helpers, keep }: item ids pushed onto `keep`; a listener may
+ * change `drops` too, such as to the Ironman's share of them).
  */
 function rolledDrops(event) {
   const { player, drops, damagers } = event;
   if (!Common.isIron(player)) return;
-  if (!helped(player, damagers)) return;
-  const request = { player, npc: event.npc, npcId: event.npcId, drops, keep: [] };
+  const helpers = helpersOf(player, damagers);
+  if (helpers.length === 0) return;
+  const request = { player, npc: event.npc, npcId: event.npcId, drops, helpers, keep: [] };
   Common.api.emitCustomEvent("ironman:shared-kill-keeps", request);
   const kept = drops.filter((drop) => request.keep.includes(drop.itemId));
   if (kept.length === drops.length) return;
   drops.splice(0, drops.length, ...kept);
   restrictionMessage(player, "sharedKill");
+}
+
+/**
+ * "ironman:top-damager" { entries, player }: whose loot a kill is when the members of an Ironman group count together.
+ * `entries` ([{ player, damage }]) come in the order of each player's first hit; `player` becomes the one with the most
+ * damage of the group, or of the player on their own, with the most together. A tie goes to whoever hit first, as for any
+ * kill (Combat.getKiller).
+ */
+function topDamager(request) {
+  const sides = [];
+  for (const entry of request.entries) {
+    const side = sides.find(({ members }) => Common.groupMate(members[0].player, entry.player));
+    if (side) {
+      side.members.push(entry);
+      side.damage += entry.damage;
+    } else sides.push({ members: [entry], damage: entry.damage });
+  }
+  const most = (list) => list.reduce((top, next) => (next.damage > top.damage ? next : top));
+  if (sides.length > 0) request.player = most(most(sides).members).player;
 }
 
 function restrictionMessage(player, key) {
@@ -121,6 +144,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("magic:can-telekinetic-grab", telegrab);
   api.onCustomEvent("ground-item:can-store", telegrab);
   api.onCustomEvent("npc-drops:roll", rolledDrops);
+  api.onCustomEvent("ironman:top-damager", topDamager);
   api.onCustomEvent("slayer:kill-share", slayerShare);
   api.onCanAttack(attacking);
   api.onPlayerDeathItemDrop(playerLoot);

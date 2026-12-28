@@ -58,12 +58,21 @@ function makeHarness({ completed = ['roving_elves', 'big_chompy_bird_hunting', '
   let location = new core.Location(2352, 3170, 0);
   let inventoryFull = false;
   const persisted = new Map();
+  let interfaceId = -1;
+  /** The NPCs the player sees (the device's shot is judged against them). */
+  const localNpcs = [];
 
   const sender = new Proxy({
     sendConfig(id, value) { configs.set(id, value); return sender; },
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendJingle(id) { jingles.push(id); return sender; },
-    sendInterfaceRemoval() { return sender; },
+    sendInterfaceRemoval() {
+      const closed = interfaceId;
+      interfaceId = -1;
+      if (closed >= 0) api.emitCustomEvent('interface:closed', { player, interfaceId: closed });
+      return sender;
+    },
+    sendInterface(id) { interfaceId = id; return sender; },
   }, { get: (target, key) => (key in target ? target[key] : () => sender) });
 
   const inventoryApi = {
@@ -92,7 +101,14 @@ function makeHarness({ completed = ['roving_elves', 'big_chompy_bird_hunting', '
     getAttribute: (key) => attributes.get(key),
     setAttribute(key, value) { attributes.set(key, value); },
     getInventory: () => inventoryApi,
-    getEquipment: () => ({ get: (slot) => equipment.get(slot) ?? null }),
+    getEquipment: () => ({
+      get: (slot) => equipment.get(slot) ?? null,
+      getItems: () => Array.from({ length: 14 }, (_, slot) => equipment.get(slot) ?? { getId: () => -1 }),
+    }),
+    getInterfaceId: () => interfaceId,
+    getLocalNpcs: () => localNpcs,
+    performAnimation: noop,
+    setPositionToFace: noop,
     getSkillManager: () => ({
       addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]),
       getMaxLevel: (skill) => skillLevels.get(skill.getName?.().toUpperCase()) ?? 99,
@@ -106,6 +122,7 @@ function makeHarness({ completed = ['roving_elves', 'big_chompy_bird_hunting', '
     getUsername: () => 'qh728-q078',
     getIndex: () => 1,
     getPrivateArea: () => null,
+    getSize: () => 1,
     isRegistered: () => true,
     isPlayer: () => true,
     isPlayerBot: () => false,
@@ -214,7 +231,7 @@ function makeHarness({ completed = ['roving_elves', 'big_chompy_bird_hunting', '
   return {
     api, player, quest, persisted, attributes, inventory, equipment, configs, varbits, messages, xp, jingles,
     spawned, removed, fire, action, choice, hook, itemOnItem, itemOnObject, itemOnNpc, object,
-    variant, condition, talk, die, login,
+    variant, condition, talk, die, login, localNpcs,
     setFull(value) { inventoryFull = value; },
     give(id, amount = 1) { inventory.set(id, (inventory.get(id) ?? 0) + amount); },
     take(id, amount = 1) { inventoryApi.deleteNumber(id, amount); },
@@ -326,6 +343,17 @@ test('mandatory handler route reaches completion and transmits varp 517 as the n
   h.give(2243, 1); // premade toad crunchies are a Quest Helper alternate
   h.choice(N.GNOME_5, 'You said about toad crunchies and being tickled.');
   assert.equal(h.attributes.get('quest.mournings_end_part_i.gnome'), 1);
+  assert.equal(h.itemOnNpc(I.BROKEN_DEVICE, N.GNOME_5).handled, false, 'not before he is tickled and told that it is all here');
+  h.give(I.FEATHER, 1);
+  assert.equal(h.itemOnNpc(I.FEATHER, N.GNOME_5).handled, true);
+  for (const text of [
+    "Alright... alright! I'm beaten! Bring me some soft leather and some magic logs and I'll see what I can do.",
+    "Well let me up off of this rack and I'll get started, I can't do anything while I'm all tied up.",
+  ]) {
+    const line = { player: h.player, npcId: N.GNOME_5, step: {}, text };
+    h.api.emitCustomEvent('npc-dialogue:line', line);
+    line.after(); // read on from
+  }
   assert.equal(h.itemOnNpc(I.BROKEN_DEVICE, N.GNOME_5).handled, true);
   const release = transcripts.findLast((entry) => entry.variant === 'earning-their-trust-it-s-a-deal-releasing-the-gnome');
   assert.ok(release, 'release transcript');
@@ -344,8 +372,24 @@ test('mandatory handler route reaches completion and transmits varp 517 as the n
   for (const [toad, npcId, varbit] of sheep) {
     h.give(toad, 1);
     assert.equal(h.itemOnItem(toad, I.FIXED_DEVICE).handled, true);
-    assert.equal(h.itemOnNpc(I.FIXED_DEVICE, npcId).handled, true);
+    assert.equal(h.itemOnNpc(I.FIXED_DEVICE, npcId).handled, false, 'the device used on a sheep dyes nothing');
+    assert.equal(h.varbits.get(varbit) ?? 0, 0);
+    // Wiki: wield the loaded device, pick Aim and Fire in Combat Options, aim at the sheep and press the red button.
+    const at = h.player.getLocation();
+    const sheepAt = new core.Location(at.getX() + 1, at.getY(), at.getZ());
+    h.localNpcs.splice(0, h.localNpcs.length, {
+      getLocation: () => sheepAt, getSize: () => 1, isRegistered: () => true, getIndex: () => 1, isPlayer: () => false,
+      canBeObservedBy: () => true, getContentId: () => npcId, performGraphic: () => {},
+    });
+    h.take(I.FIXED_DEVICE);
+    h.wear(core.Equipment.WEAPON_SLOT, I.FIXED_DEVICE);
+    for (const name of ['combat_interface:0', 'mourning_gun:right', 'mourning_gun:fire']) {
+      const widgetId = core.CacheDefinitions.getComponentId(name);
+      h.fire('player:widget-action', { packet: { widgetId, groupId: widgetId >>> 16 } });
+    }
     assert.equal(h.varbits.get(varbit), 1);
+    h.equipment.delete(core.Equipment.WEAPON_SLOT);
+    h.give(I.FIXED_DEVICE, 1);
   }
   assert.equal(h.quest.getStage(h.player), 8);
 

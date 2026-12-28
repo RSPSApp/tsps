@@ -191,7 +191,7 @@ function later(ticks, owner, execute) {
 /** Damage that no prayer or roll touches, with the given hitmask, from `source` (its killer, if it kills). */
 function damagePlayer(player, amount, mask, source) {
   if (!alive(player) || amount <= 0) return;
-  const hit = new (core().HitDamage)(amount, mask);
+  const hit = new (core().HitDamage)(amount, mask).markMonsterHit();
   hit.setSource?.(source);
   player.getCombat().getHitQueue().addPendingDamage([hit]);
 }
@@ -484,8 +484,9 @@ function createMethod(MetallicDragonCombatMethod) {
       const max = maxHitLabelled(character, bolt.label);
       // Capped at the player's hitpoints, as the roll would be: the heal is the damage dealt (Wiki).
       if (max !== null) {
-        const rolled = hit.isAccurate() ? core().Misc.randomInclusive(0, max) : 0;
-        hit.setTotalDamage(Math.min(rolled, Math.max(0, target.getHitpoints?.() ?? rolled)));
+        hit.setTotalDamage(hit.isAccurate() ? core().Misc.randomInclusive(0, max) : 0);
+        hit.getHits()[0].capTo(target.getHitpoints?.() ?? Infinity);
+        hit.updateTotalDamage();
       }
       hit.markProtectionBypassed();
       if (hit.isAccurate()) show();

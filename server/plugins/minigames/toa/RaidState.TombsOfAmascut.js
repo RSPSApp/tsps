@@ -93,6 +93,9 @@ function areaClass() {
   const { PrivateArea, Boundary } = Shared.core();
   const { TOMBS_REGION, TOMBS_PLANES } = Shared;
   AreaClass = class TombsOfAmascutArea extends PrivateArea {
+    /** Whatever opened it (a chat option runs as no plugin): Deadman knows a raid by it. */
+    pluginName = "TombsOfAmascut";
+
     constructor(raid) {
       super(TOMBS_PLANES.map((z) =>
         new Boundary(TOMBS_REGION.minX, TOMBS_REGION.maxX, TOMBS_REGION.minY, TOMBS_REGION.maxY, z)));
@@ -417,6 +420,15 @@ class Room {
     return this.raid.damageFactor(this.pathLevel());
   }
 
+  /**
+   * The same with the path level's part on top of the cap instead of under it: the fire and the other elements in Akkha's
+   * room, Ba-Ba's boulders and her rock in a party. On live Kephri's fireball and Zebak's volley stay under the one cap
+   * (docs/tombs-of-amascut.md, "The cap on damage").
+   */
+  damageFactorPastCap() {
+    return this.raid.damageFactor(0) + (pathFactor(this.pathLevel()) - 1);
+  }
+
   maxHit(base) {
     return Math.floor(base * this.damageFactor());
   }
@@ -560,6 +572,8 @@ class Room {
     if (isEnd) raid.sendContributions();
     for (const player of this.roomPlayers()) {
       raid.revive(player);
+      // Every boss kill, the Wardens' too, and no puzzle: before the kill's points and messages.
+      if (this.def.boss && player.isFinishingDeath?.() !== true) restoreAfterBoss(player);
       if (this.def.puzzle) Shared.jingle(player, Shared.JINGLE.PUZZLE_DONE);
       if (!this.inChallenge(player) && this.def.challenge) player.moveTo(Shared.loc(this.def.challenge));
       if (!isEnd) {
@@ -650,7 +664,7 @@ class Room {
   spawnOsmumten() {
     const { NpcIdentifiers } = Shared.core();
     for (const player of this.roomPlayers()) Shared.jingle(player, Shared.JINGLE.OSMUMTEN);
-    this.osmumten = this.spawn(NpcIdentifiers.OSMUMTEN, this.def.osmumten, { scale: false });
+    this.osmumten = this.spawn(NpcIdentifiers.OSMUMTEN, this.def.osmumten, { scale: false, face: this.def.osmumten.face });
     this.osmumten?.performAnimation(new (Shared.core().Animation)(OSMUMTEN_SPAWN_ANIMATION));
     this.osmumten?.getMovementQueue().setBlockMovement(true);
   }
@@ -883,14 +897,26 @@ class Raid {
     return Math.min(2.5, 1 + 0.004 * this.settings.raidLevel + (pathFactor(pathLevel) - 1));
   }
 
+  /**
+   * The combat level live shows over a scaled NPC, a fit (not a known formula) to 450 `level_change` samples at raid
+   * levels 150-750: the type's level x (1 + 0.15 x the hitpoints' rise + 0.0014 per raid level + 0.5 x the path's rise +
+   * 1% per invocation). Within 1 of 60% of the samples and 0.5% of 84%. A puzzle room's NPCs take no path level.
+   */
+  showCombatLevel(npc, pathLevel) {
+    const definition = npc.getCurrentDefinition?.();
+    const level = definition?.getCombatLevel?.();
+    const base = definition?.getHitpoints?.();
+    if (!level || !base) return;
+    const path = npc.__toaRoom?.def?.puzzle ? 0 : pathLevel;
+    const factor = 1 + 0.15 * (roundHitpoints(base * this.hitpointFactor(path)) / base - 1)
+      + 0.0014 * this.settings.raidLevel + 0.5 * (pathFactor(path) - 1) + 0.01 * (this.settings.activeCount ?? 0);
+    npc.setTypeCustomisation?.({ combatLevel: Math.floor(level * factor) });
+  }
+
   scale(npc, pathLevel) {
     const base = npc.getDefinition()?.getHitpoints?.() ?? npc.getHitpoints();
-    let hitpoints = base * this.hitpointFactor(pathLevel);
-    // The Wiki DPS calculator's rounding: to 10 above 300, to 5 above 100, none below.
-    if (hitpoints > 300) hitpoints = Math.round(hitpoints / 10) * 10;
-    else if (hitpoints > 100) hitpoints = Math.round(hitpoints / 5) * 5;
-    else hitpoints = Math.round(hitpoints);
-    hitpoints = Math.max(1, hitpoints);
+    const hitpoints = roundHitpoints(base * this.hitpointFactor(pathLevel));
+    this.showCombatLevel(npc, pathLevel);
     npc.setMaxHitpoints(hitpoints);
     npc.setHitpoints(hitpoints);
     // Wiki: accuracy and the defence roll also rise 2% per 5 raid levels (base x (1 + level / 250)).
@@ -1011,6 +1037,10 @@ class Raid {
     for (const path of open.slice(0, raises)) {
       this.pathLevels[Shared.PATH_BY_KEY[path.key].index]++;
       this.broadcast(`You hear a mysterious rumbling coming from the Path of ${path.name}.</col>`);
+    }
+    // Live plays it once with the raises (synth 1678, 3 of 3 raising boss kills).
+    if (raises > 0 && open.length > 0) {
+      for (const player of this.players) player.getPacketSender().sendSound?.(RUMBLING_SOUND.id, RUMBLING_SOUND.loops, RUMBLING_SOUND.delay);
     }
     this.sendPathLevels();
   }
@@ -1345,6 +1375,7 @@ class Raid {
         // A death begun during the fade is the raid's too, wherever the move puts it.
         if (player.isFinishingDeath?.() === true) tombsDeaths.add(player);
         if (player.getArea?.() === this.area) this.area.leave(player, false);
+        if (completed && player.isFinishingDeath?.() !== true) restoreStats(player); // a death restores them itself
         player.moveTo(Shared.loc({ x: Shared.LOBBY_RETURN.x + Shared.random(0, 2), y: Shared.LOBBY_RETURN.y + Shared.random(0, 1) }));
         arrived?.();
       });
@@ -1755,6 +1786,13 @@ function styleMethod(style) {
   return method;
 }
 
+/** The Wiki DPS calculator's rounding: to 10 above 300, to 5 above 100, none below. */
+function roundHitpoints(hitpoints) {
+  if (hitpoints > 300) return Math.round(hitpoints / 10) * 10;
+  if (hitpoints > 100) return Math.round(hitpoints / 5) * 5;
+  return Math.max(1, Math.round(hitpoints));
+}
+
 function pathFactor(level) {
   return level > 0 ? 1 + 0.08 + 0.05 * (level - 1) : 1;
 }
@@ -1851,6 +1889,7 @@ const FAIL_DEATH_WAIT_TICKS = 10;
 /** 227/00554 tick 11748; one recording, the only wipe with locusts on a raid that retries. */
 const WIPE_HONEY_LOCUSTS = 2;
 const FADE_ARRIVAL_TICKS = 4;
+const RUMBLING_SOUND = { id: 1678, loops: 20, delay: 90 };
 /** What's noted when a player logs out, in case the raid is gone when they return. */
 const ATTR_LOGOUT = "toa:logout";
 const PUZZLE_POINTS = { SCABARAS: 300, APMEKEN: 450, CRONDIS: 400 };
@@ -1919,6 +1958,41 @@ function takeBack(player) {
 }
 
 /**
+ * Leaving after a completed raid puts every level back at its base, boosted or lowered, on the tick in the lobby: 35 of 35
+ * exits in 14 rsprox.net recordings (223/00014 4567-4570, main game: Attack 106 to 82, Defence 98 to 75; 234/03280
+ * 6865-6868: Hitpoints 97 to 81, Prayer 98 to 99). The one recorded abandon (227/00581 3915) had every level at its base,
+ * so the other ways out are left as they were.
+ */
+function restoreStats(player) {
+  const skills = player.getSkillManager();
+  for (const skill of Shared.core().Skill.values()) {
+    const base = skills.getRestingLevel(skill);
+    if (skills.getCurrentLevel(skill) !== base) skills.setCurrentLevels(skill, base);
+  }
+}
+
+/**
+ * What live gives back on a boss's completion tick (12 boss and 3 Wardens kills over the three
+ * private recordings): special attack and run energy to full, poison and venom cured, and every
+ * level that is below its base back to it (hitpoints, prayer, a drained magic or ranged). Boosts
+ * stay: 125s from smelling salts and a prayer of 105 went through unchanged.
+ */
+function restoreAfterBoss(player) {
+  const { Skill, CombatSpecial } = Shared.core();
+  player.setSpecialPercentage(100);
+  CombatSpecial.updateBar(player);
+  const skills = player.getSkillManager();
+  for (const skill of Skill.values()) {
+    const base = skills.getRestingLevel(skill);
+    if (skills.getCurrentLevel(skill) < base) skills.setCurrentLevels(skill, base);
+  }
+  player.setPoisonDamage(0);
+  player.setVenomed(false);
+  player.setRunEnergy(100);
+  player.getPacketSender().sendRunEnergy();
+}
+
+/**
  * A logout that turned out to be a death (Wiki, Death mechanics: on a rejoin "counted as a death", or a wipe): one in the
  * tombs is always dangerous for Hardcore players. An eject is a safe death and says nothing here. `noted`: the logout's
  * ATTR_LOGOUT, whose `id` settles it once.
@@ -1954,6 +2028,7 @@ function begin(leader) {
 }
 
 module.exports = {
+  restoreAfterBoss,
   ATTR_KILL_COUNTS,
   STAGE,
   ATTR_RAID,

@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Misthalin Mystery",
+  "note": "2026-12-27, branch fix/misthalin-rainwater-bucket. The rainwater barrel consumes the selected bucket and ignores a stale slot at the filling step. https://rsprox.com/recordings/1e4dc952dc41473aa5ef5bafb10beb20/?from=571&to=577#t573 shows slot 4 selected at tick 573 and filled at 575. Duplicate buckets and stale slots tested locally. Earlier gaps remain unverified and output placement is unchanged. All four tasks unchanged. Live web and RuneLite unchecked.",
+  "implementedIn": ["server/plugins/quests/quests/MisthalinMystery.Quest.js", "server/tests/misthalin-mystery-parity.test.cjs"]
+}

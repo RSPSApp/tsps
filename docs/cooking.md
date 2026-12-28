@@ -312,6 +312,9 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
   on a baked potato at 39 (40 XP), then on the potato with butter cheese at 47 (40), chilli con
   carne at 41 (15), egg and tomato at 51 (45), mushroom & onion at 64 (55) or tuna and corn at
   68 (10). Every step is 2 ticks. The chilli and tuna bowls come back empty.
+- A free world bakes no potato: a potato is free, but a
+  [baked potato](https://oldschool.runescape.wiki/w/Baked_potato) is members' (Wiki). Used on a range there it says "To use this
+  item please login to a members' server.", as members' raw food does. Ours: no recording shows a free world refusing one.
 - Chocolate cake ([Chocolate cake](https://oldschool.runescape.wiki/w/Chocolate_cake),
   [Money making guide/Making chocolate cake](https://oldschool.runescape.wiki/w/Money_making_guide/Making_chocolate_cake)):
   a chocolate bar or chocolate dust on a cake at 50 (30 XP); both are used up, and it is

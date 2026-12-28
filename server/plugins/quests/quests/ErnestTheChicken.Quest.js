@@ -505,11 +505,11 @@ module.exports = function registerErnestTheChickenQuest(api) {
     });
   }
 
-  function feedFountain(player, poisoned) {
-    const item = poisoned ? POISONED_FOOD : FISH_FOOD;
-    if (!hasItem(player, item) || actions.has(player)) return;
+  function feedFountain({ player, itemId, itemSlot }) {
+    const poisoned = itemId === POISONED_FOOD;
+    if (actions.has(player) || player.getInventory().get(itemSlot)?.getId() !== itemId) return;
     const token = {}; actions.set(player, token);
-    player.getInventory().deleteNumber(item, 1);
+    player.getInventory().deleteAtSlot(itemSlot, 1);
     player.performAnimation(new Animation(881));
     player.getPacketSender().sendSoundEffect(SOUND_FOOD_POUR, 1, 0);
     player.sendMessage(`You pour the ${poisoned ? "poisoned " : ""}fish food into the fountain.`);
@@ -524,17 +524,6 @@ module.exports = function registerErnestTheChickenQuest(api) {
       actions.delete(player);
       player.sendMessage(poisoned ? "... then die and float to the surface." : "Now they seem hungrier than ever!");
     });
-  }
-
-  function useFishFoodOnFountain(player) { feedFountain(player, false); }
-  function usePoisonedFoodOnFountain(player) { feedFountain(player, true); }
-
-  function poisonFishFood(player) {
-    if (!hasItem(player, POISON) || !hasItem(player, FISH_FOOD)) return;
-    player.getInventory().deleteNumber(FISH_FOOD, 1);
-    player.getInventory().deleteNumber(POISON, 1);
-    player.getInventory().adds(POISONED_FOOD, 1);
-    player.sendMessage("You poison the fish food.");
   }
 
   /**
@@ -888,7 +877,13 @@ module.exports = function registerErnestTheChickenQuest(api) {
   function handleItemOnItem(event) {
     const ids = [event.usedItemId, event.usedWithItemId];
     if (!ids.includes(POISON) || !ids.includes(FISH_FOOD)) return;
-    poisonFishFood(event.player);
+    const inventory = event.player.getInventory();
+    if (inventory.get(event.usedItemSlot)?.getId() !== event.usedItemId ||
+        inventory.get(event.usedWithItemSlot)?.getId() !== event.usedWithItemId) return;
+    inventory.deleteAtSlot(event.usedItemSlot, 1);
+    inventory.deleteAtSlot(event.usedWithItemSlot, 1);
+    inventory.adds(POISONED_FOOD, 1);
+    event.player.sendMessage("You poison the fish food.");
     event.handled = true;
   }
 
@@ -905,11 +900,8 @@ module.exports = function registerErnestTheChickenQuest(api) {
       return;
     }
     if (objectId === FOUNTAIN) {
-      if (itemId === FISH_FOOD) {
-        useFishFoodOnFountain(player);
-        event.handled = true;
-      } else if (itemId === POISONED_FOOD) {
-        usePoisonedFoodOnFountain(player);
+      if (itemId === FISH_FOOD || itemId === POISONED_FOOD) {
+        feedFountain(event);
         event.handled = true;
       } else {
         player.sendMessage("Something in the water bites you.");
@@ -988,6 +980,9 @@ module.exports = function registerErnestTheChickenQuest(api) {
     otherRewards: ["An Antique Lamp"],
     scrollItemId: ItemIdentifiers.FEATHER,
     completionJingleId: 153,
+    completionJingleLengthMs: 9955,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     rewardItemLabel: "500 Coins",
     // rsprox 106205 [12458]: the scroll lists the lamp, then the coins.
     rewardOrder: ["xp", "other", "item"],

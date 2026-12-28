@@ -302,7 +302,7 @@ function register(api, common, kit) {
     if (common.isBusy(player)) return;
     if (!across(player, GATES.lock, object).north) return pullLever(player, object);
     common.anim(player, SEQ.PUSH);
-    common.later(player, 1, () => common.mesbox(player, TEXT.LOCK_OPEN));
+    common.after(player, 1, () => common.mesbox(player, TEXT.LOCK_OPEN));
   }
 
   function searchLockGate({ player, object }) {

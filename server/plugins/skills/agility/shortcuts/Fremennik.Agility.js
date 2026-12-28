@@ -61,15 +61,31 @@ module.exports = {
    * and 4616). Capture HorrorFromTheDeep (rev 243): the player goes from the spot on their side.
    * Once Horror from the Deep's planks are on both halves (varbits 36 and 37), it is a sidestep
    * walk to the tile past the far spot, with the balancing sound (ticks 351 and 362). Before that
-   * the player dives the gap spot to spot (tick 328: exactmove cycles 30-49,
-   * `agilityarena_dive_player` delay 20) and lands on the same tick, with the jump sound a tick
-   * later. A failed dive still lands, and the hit comes 3 ticks after the dive.
+   * the player jumps the gap spot to spot, landing on the same tick. A good jump is
+   * `human_steppingstonejump` (delay 30, exactmove cycles 58-70): 2 ticks later they step on to the
+   * tile past the spot, with the jump sound, and the XP comes 2 ticks after that (rsprox.com
+   * 5d4fad13f5f447e281cab63cdba12507 ticks 14048-14052, 062f9a696a544b7aaf2d622c1e1929ff ticks
+   * 3388-3392). A bad one is `agilityarena_dive_player` (delay 20, cycles 30-49), the sound a tick
+   * later and the hit 3 ticks after the dive, on the spot (HorrorFromTheDeep tick 328,
+   * bddf481588aa420ea6249abd7f2f843b ticks 1221-1224). Every recording goes east; west mirrors it.
    */
   rellekkaBrokenBridge: ({ westEnd, eastEnd }) => {
     const repaired = ({ player }) => BRIDGE_PLANK_VARBITS.every((id) => player.getPacketSender().getVarbit(id) === 1);
     const fromEast = ({ pos }) => pos.x >= eastEnd[0];
+    const landingOf = (context) => (fromEast(context) ? westEnd : eastEnd);
+    const jump = (context) => {
+      const landing = landingOf(context);
+      return [
+        { move: landing, anim: ShortcutAnim.STEPPING_STONE_JUMP, delay: 30, speed: [58, 70], ticks: 0 },
+        { tele: landing, preserveForceMovement: true },
+        { wait: 2 },
+        { sound: BASALT_JUMP_SOUND },
+        { walk: [[landing[0] + (fromEast(context) ? -1 : 1), landing[1]]] },
+        { wait: 1 },
+      ];
+    };
     const dive = (context) => {
-      const landing = fromEast(context) ? westEnd : eastEnd;
+      const landing = landingOf(context);
       return [
         { move: landing, anim: ShortcutAnim.BRIDGE_DIVE, delay: 20, speed: [30, 49], ticks: 0 },
         { tele: landing, preserveForceMovement: true },
@@ -81,7 +97,7 @@ module.exports = {
       route: (context) => [...(fromEast(context) ? eastEnd : westEnd), context.obj.z],
       canFail: (context) => !repaired(context),
       steps: (context) => {
-        if (!repaired(context)) return dive(context);
+        if (!repaired(context)) return jump(context);
         const { pos } = context;
         const east = fromEast(context);
         const dx = east ? -1 : 1;

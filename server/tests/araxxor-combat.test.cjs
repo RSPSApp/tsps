@@ -139,6 +139,7 @@ test("her ranged and magic hits splat with the 120-cycle shot, not a tick before
     core: { Projectile, CombatMethod: class {}, CombatType: {}, NpcIdentifiers: { ARAXXOR: 13668 } },
     getPrayerHandler: () => ({}),
     onNpcHitModify: () => {},
+    onPlayerDealtDamage: () => {},
     onCustomEvent: () => {},
     registerNpcCombatMethodProvider: () => {},
   });
@@ -286,6 +287,7 @@ test("spawned eggs are pinned: scripted movement and zero wander radius", () => 
   Minions.attach({
     core: fakeCore,
     onNpcHitModify: () => {},
+    onPlayerDealtDamage: () => {},
     onCustomEvent: () => {},
     registerNpcCombatMethodProvider: () => {},
     getBonusManager: () => null,
@@ -909,6 +911,7 @@ test("the mirrorback recoils melee only from melee distance", () => {
   Minions.attach({
     core: fakeCore,
     onNpcHitModify: () => {},
+    onPlayerDealtDamage: () => {},
     onCustomEvent: () => {},
     registerNpcCombatMethodProvider: () => {},
     getBonusManager: () => null,

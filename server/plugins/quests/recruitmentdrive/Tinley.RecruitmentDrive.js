@@ -22,7 +22,7 @@ module.exports = function createTinleyRoom(api, course, ids) {
 
   function enter(player) {
     waits.delete(player);
-    course.say(player, course.lines(course.variant(V_ENTER)).map((line) => ({ npc: NPC, text: line.text })));
+    course.speak(player, course.lines(course.variant(V_ENTER)).map((line) => ({ npc: NPC, text: line.text })));
   }
 
   function clear(player) {
@@ -33,7 +33,7 @@ module.exports = function createTinleyRoom(api, course, ids) {
 
   function talk(event) {
     const { player } = event;
-    if (!course.inRoom(player, ROOM)) return false;
+    if (!course.inRoom(player, ROOM)) return course.refuse(event);
     if (course.isPassed(player, ROOM)) {
       // Ours: no capture talks to him after the room is passed; the passed line again.
       course.say(player, course.passLines(Math.min(course.passedCount(player), 3)).map((text) => ({ npc: NPC, text })));
@@ -49,13 +49,15 @@ module.exports = function createTinleyRoom(api, course, ids) {
     // The count starts on the continue's tick (597). Ours: a line closed some other way (a walk
     // click) starts nothing; the next talk gives the clue again.
     course.say(player, course.lines(course.variant(V_TALK)).map((line) => ({ npc: NPC, text: line.text })),
-      () => startCounting(player, wait));
-    course.whenChatClear(player, () => {
-      if (waits.get(player) !== wait || wait.counting || wait.stopped) return;
-      waits.delete(player);
-      player.getPacketSender().sendVarbit(COUNT_VARBIT, 0);
-    });
+      () => startCounting(player, wait), () => forget(player, wait));
     return true;
+  }
+
+  /** The clue was not heard to its end, or something moved the player out of the count: he gives it again. */
+  function forget(player, wait) {
+    if (waits.get(player) !== wait || wait.stopped) return;
+    clear(player);
+    player.getPacketSender().sendVarbit(COUNT_VARBIT, 0);
   }
 
   function startCounting(player, wait) {
@@ -75,7 +77,7 @@ module.exports = function createTinleyRoom(api, course, ids) {
         course.fail(player, [{ npc: NPC, text: course.failLine() }]);
         return;
       }
-      course.later(player, 1, step);
+      course.later(player, 1, step, () => forget(player, wait));
     };
     step();
   }

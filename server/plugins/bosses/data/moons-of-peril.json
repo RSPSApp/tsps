@@ -54,6 +54,10 @@
       { "x": [1408, 1471], "y": [9600, 9663], "z": 1 }
     ],
     "$bounds": "The caverns (plane 0) and the antechamber (plane 1); Cam Torum is outside them",
+    "notHud": [
+      { "x": [1462, 1482], "y": [9556, 9575], "z": 0 }
+    ],
+    "$notHud": "Inside the caverns' bounds but no HUD: Teumo's basement under Cam Torum (its walls in the cache run x 1462-1473, y 9563-9575; stairs up at 1468,9573) and the cave east of it, as far as rec 3128 walks there without the HUD (1482,9556 at tick 1582, west to 1470,9562 at 1594, with no overlay open at ticks 1587-1595). Rec 3128 (rev 232, world 367) is at stage 36 from tick 0 and enters the basement at tick 1403 without the HUD; its first HUD open is at 1672 in Neypotzli",
     "fizzle": "The resources from Neypotzli fizzle to dust as they are severed from its magic.",
     "resources": ["RAW_BREAM", "COOKED_BREAM", "RAW_MOSS_LIZARD", "COOKED_MOSS_LIZARD", "MOONLIGHT_GRUB", "MOONLIGHT_GRUB_PASTE", "SULPHUROUS_ESSENCE"],
     "potions": ["MOONLIGHT_POTION_4_", "MOONLIGHT_POTION_3_", "MOONLIGHT_POTION_2_", "MOONLIGHT_POTION_1_"],
@@ -181,6 +185,8 @@
     "countMessage": "Your Lunar Chest count is: <col=ff0000>{count}</col>.",
     "takeMessage": "You take the items from the chest.",
     "bankMessage": "You deposit your items into the bank.",
+    "sealed": "It's sealed tightly shut.",
+    "$sealed": "message box on Claim before Perilous Moons is complete (rsprox 1693 tick 3408)",
     "noMoons": "You need to subdue at least one of the Moons before you can claim a reward.",
     "$noMoons": "estimate (not captured)",
     "uniqueChance": 56,
@@ -315,6 +321,7 @@
       "channelAnim": 11000,
       "sigilsGo": 43,
       "retreat": 45,
+      "$retreat": "the focus goes back to 0 on this tick too (capture, 7 of 7: rsprox 1693 tick 2946, normal world; 3276 ticks 29975 and 30131; 1104 ticks 24554, 25958, 26114 and 26270)",
       "remove": 49
     },
     "rain": {
@@ -393,6 +400,7 @@
       "failMax": 28,
       "removeAt": 52,
       "backAt": 55,
+      "focusBackAt": 56, "$focusBackAt": "capture: pmoon_boss_current_focus back to 4, 5 freezes of 5 (rsprox 1693 tick 2767, normal world; 3276 tick 30375; 1104 ticks 24270, 26766 and 26958)",
       "appearAnim": 11011,
       "crackAnim": 11032,
       "retrieveMessage": "You retrieve your weapon from within the cracked ice.",

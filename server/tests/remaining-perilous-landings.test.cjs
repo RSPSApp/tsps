@@ -42,8 +42,9 @@ function player() {
   const attrs = new Map(), items = new Map();
   let loc = new core.Location(1440, 9620, 1);
   const inv = { getAmount: id => items.get(id) ?? 0, getFreeSlots: () => 28, adds(id, n) { items.set(id, (items.get(id) ?? 0) + n); }, deleteNumber(id, n) { items.set(id, (items.get(id) ?? 0) - n); } };
-  const sender = new Proxy({ sendVarbit() { return sender; }, sendConfig() { return sender; }, sendInterfaceRemoval() { return sender; } }, { get: (t, k) => t[k] ?? (() => sender) });
-  const p = { attrs, items, messages: [], getAttribute: k => attrs.get(k), setAttribute: (k, v) => attrs.set(k, v), getInventory: () => inv,
+  const sender = new Proxy({ sendVarbit() { return sender; }, sendConfig() { return sender; }, sendInterfaceRemoval() { return sender; },
+    sendString(text) { p.strings.push(text); return sender; } }, { get: (t, k) => t[k] ?? (() => sender) });
+  const p = { attrs, items, messages: [], strings: [], getAttribute: k => attrs.get(k), setAttribute: (k, v) => attrs.set(k, v), getInventory: () => inv,
     getLocation: () => loc, moveTo: to => { loc = to; }, sendMessage: m => p.messages.push(m), getPacketSender: () => sender,
     getSkillManager: () => ({ getMaxLevel: () => 99 }), getEquipment: () => ({ get: () => null }),
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; } }), setUntargetable() {}, isRegistered: () => true,
@@ -111,10 +112,15 @@ test('every new landing is a walkable cache tile', () => {
   }
 });
 
-test('wrong-stage entrances do not move the player and 1493,9579 remains walk-through', () => {
+test('wrong-stage entrances do not move the player; the 1493,9579 passage is blocked', () => {
   const h = harness(), p = player();
   h.quest.setStage(p, 6); gate(h, p, O.ENTRANCE_15, 1439, 9600, 1); assert.deepEqual(pos(p), [1440, 9620, 1]);
-  h.quest.setStage(p, 27); gate(h, p, O.ENTRANCE_17, 1493, 9579); assert.deepEqual(pos(p), [1440, 9620, 1]);
+  // rsprox 1693 ticks 3414-3423: a message box, and the player stays where they are.
+  h.quest.setStage(p, 29);
+  const event = gate(h, p, O.ENTRANCE_17, 1493, 9579);
+  assert.equal(event.handled, true);
+  assert.deepEqual(pos(p), [1440, 9620, 1]);
+  assert.ok(p.strings.includes("You look through the passage and see that it's blocked. There won't be any way for you to get through."));
 });
 
 test('cache placements, boss visibility areas and PathFinder show every arena is reachable and returnable', () => {
@@ -195,7 +201,7 @@ test('shop Squeeze-through 51005 is a captured two-way transition and the real o
   assert.equal(door.getDefinition().getInteractions()[0], 'Squeeze-through');
 
   let objectHook;
-  const api = { core, persistAttribute() {}, onObjectInteraction(fn) { if (typeof fn === 'function') objectHook = fn; }, onItemOnObject() {}, onObjectRoute() {}, onCustomEvent() {}, onPlayerLogin() {}, onBeforeObjectInteraction() {}, emitCustomEvent() {} };
+  const api = { core, persistAttribute() {}, onObjectInteraction(fn) { if (typeof fn === 'function') objectHook = fn; }, onItemOnObject() {}, onObjectRoute() {}, onCustomEvent() {}, onPlayerLogin() {}, onPlayerLogout() {}, onBeforeObjectInteraction() {}, emitCustomEvent() {} };
   require('../plugins/world/LocTeleports.plugin').register(api);
   const p = player();
   p.performAnimation = animation => { p.animation = animation.getId(); };

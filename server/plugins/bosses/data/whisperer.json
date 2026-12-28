@@ -315,9 +315,9 @@
     },
     "columnSpawn": 2450,
     "soulImpact": {
+      "normal": 2468,
       "shadow": 2469,
-      "slot": 2,
-      "failedBoss": 2469
+      "slot": 2
     }
   },
   "sounds": {

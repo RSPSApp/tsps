@@ -37,7 +37,6 @@ module.exports = function registerRibbitingTaleQuest(api) {
     Animation, Boundary, ChatTextLayout, CountdownTask, DialogueChainBuilder, ActionDialogue,
     ChatType, GameObject, Graphic, Location, ObjectManager, PrivateArea,
     StatementDialogue, Task, TaskManager,
-    Equipment,
     ItemIdentifiers,
     NpcIdentifiers,
     ObjectIdentifiers,
@@ -124,21 +123,6 @@ module.exports = function registerRibbitingTaleQuest(api) {
 
   const LOVE_LETTER_ITEM_ID = ItemIdentifiers.LOVE_LETTER; // 28986
   const PLUSHY_ITEM_ID = ItemIdentifiers.PLUSHY; // 28987
-  const BRONZE_AXE_ITEM_ID = ItemIdentifiers.BRONZE_AXE; // 1351
-  const AXE_ITEM_IDS = [
-    ItemIdentifiers.BRONZE_AXE,
-    ItemIdentifiers.IRON_AXE,
-    ItemIdentifiers.STEEL_AXE,
-    ItemIdentifiers.BLACK_AXE,
-    ItemIdentifiers.MITHRIL_AXE,
-    ItemIdentifiers.ADAMANT_AXE,
-    ItemIdentifiers.RUNE_AXE,
-    ItemIdentifiers.DRAGON_AXE,
-    ItemIdentifiers.INFERNAL_AXE,
-    ItemIdentifiers._3RD_AGE_AXE,
-    ItemIdentifiers.CRYSTAL_AXE,
-    ItemIdentifiers.DRAGON_FELLING_AXE,
-  ];
 
   // Null-named multilocs on varbit 9844; the resolved ids are the identifiers.
   const LILY_PAD_MULTILOC_ID = 50891; // -> 50890 / 50892 (LILY_PAD_2)
@@ -146,7 +130,6 @@ module.exports = function registerRibbitingTaleQuest(api) {
   const BED_MULTILOC_ID = 52978; // -> 50894 / 50893 (BED_219)
   const DUNG_MULTILOC_ID = 52979; // -> 50897 / 50898 (CAPYBARA_DUNG_2) / 50899
   const CHEST_OBJECT_ID = ObjectIdentifiers.CHEST_246; // 50895
-  const LOGS_OBJECT_ID = ObjectIdentifiers.LOGS; // 5581
 
   // Captures 1102, 1695, 105696 and 106075 all spawn him here, then he walks to the player.
   const CUTHBERT_SPAWN_TILE = { x: 1689, y: 2979, z: 0 };
@@ -165,7 +148,6 @@ module.exports = function registerRibbitingTaleQuest(api) {
   const LOOT_TRACKER_NPC_SCRIPT = 7191; // loottracker_register_source_npc: npc, the kill's key, count, -1
   /** From his end (stage 28) to his health bar's fade out. */
   const CUTHBERT_BAR_TICKS = 4;
-  const LOCUS_LOGS_TILE = { x: 1683, y: 2975, z: 0 };
 
   const PATCH_UNLOCKED_ATTRIBUTE = "ribbiting-tale:patch-unlocked";
   const MARCELLUS_GREETED_ATTRIBUTE = "ribbiting-tale:marcellus-greeted";
@@ -483,13 +465,6 @@ module.exports = function registerRibbitingTaleQuest(api) {
 
   const held = (player, itemId, amount = 1) =>
     player.getInventory().getAmount(itemId) >= amount;
-
-  function wearingAxe(player) {
-    const weapon = player.getEquipment().get(Equipment.WEAPON_SLOT);
-    return Boolean(weapon && AXE_ITEM_IDS.includes(weapon.getId?.()));
-  }
-
-
 
   function meetsRequirements(player) {
     if (player.getSkillManager().getMaxLevel(Skill.WOODCUTTING) < WOODCUTTING_REQUIREMENT) {
@@ -1190,24 +1165,6 @@ module.exports = function registerRibbitingTaleQuest(api) {
     startTranscript(api, player, CUTHBERT_COMBAT_NPC_ID, PAGE, "peace-talks-planting-without-evidence");
   }
 
-  /** The quest's own "Logs" at the Locus Oasis; the id is also scenery elsewhere. */
-  function handleLogs(event) {
-    const { player, location } = event;
-    if (!location || location.x !== LOCUS_LOGS_TILE.x || location.y !== LOCUS_LOGS_TILE.y
-      || (location.z ?? 0) !== LOCUS_LOGS_TILE.z) {
-      return;
-    }
-    event.handled = true;
-    if (held(player, BRONZE_AXE_ITEM_ID) || wearingAxe(player)) return;
-    if (player.getInventory().isFull()) {
-      player.sendMessage("You need some free inventory space to take the axe.");
-      return;
-    }
-    player.getInventory().adds(BRONZE_AXE_ITEM_ID, 1);
-    player.getPacketSender().sendSoundEffect(2733, 1, 0);
-    StatementDialogue.send(player, "You take a bronze axe from the logs.");
-  }
-
   // ==========================================================================
   // Login
   // ==========================================================================
@@ -1394,6 +1351,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
     scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: SCROLL_ITEM_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 5869,
     buildJournal,
     onReward: grantReward,
   });
@@ -1412,7 +1370,6 @@ module.exports = function registerRibbitingTaleQuest(api) {
   api.onObjectClick([BED_MULTILOC_ID, ObjectIdentifiers.BED_219], 1, handleBed);
   api.onObjectClick([DUNG_MULTILOC_ID, ObjectIdentifiers.CAPYBARA_DUNG_2], 1, handleDung);
   api.onObjectClick(CHEST_OBJECT_ID, 1, handleChest);
-  api.onObjectClick(LOGS_OBJECT_ID, 1, handleLogs);
   api.onNpcClick([...MARCELLUS_NPC_IDS, CUTSCENE_MARCELLUS_NPC_ID], 1, handleMarcellusTalk);
   api.onNpcClick([NpcIdentifiers.FROG_12, NpcIdentifiers.FROG_16, 13402, 13404], 1, handleUnnamedFrog);
   api.onNpcDeath(handleNpcDeath);

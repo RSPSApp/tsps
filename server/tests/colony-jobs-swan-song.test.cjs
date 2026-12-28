@@ -42,10 +42,13 @@ test("each object the jobs use is the map's own, on the varbit the quest sends",
 
 test("the jobs' varbits follow Franklin's walls and Arnold's fish", (t) => {
   const f = h.actor(t, {
-    at: [2344, 3674, 0], stage: 65, done: [],
+    at: [2312, 3696, 0], stage: 65, done: [],
     attributes: { "quest.swan_song.franklin-met": 1, "quest.swan_song.arnold-met": 1 },
   });
   for (const [id, amount] of [[LOGS, 1], [TINDERBOX, 1], [HAMMER, 1], [IRON_BAR, 5], [NET, 1]]) f.player.getInventory().adds(id, amount);
+  // Wiki (Fresh monkfish): catching one takes level 62 Fishing.
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.FISHING, 62);
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.FISHING, 62, false);
   const sent = (varbit) => f.calls.findLast((c) => c.name === "sendVarbit" && c.args[0] === varbit)?.args[1];
   const use = (itemId, { id, x, y }) => PluginManager.emitItemOnObject({
     player: f.player, itemId, ...mapObject(id, x, y), handled: false,
@@ -64,9 +67,14 @@ test("the jobs' varbits follow Franklin's walls and Arnold's fish", (t) => {
     assert.deepEqual(WALLS.map(sent), WALLS.map((_, other) => Number(other <= index)));
   });
   assert.equal(sent(FRANKLIN), 4);
+  h.tick(f);
   const click = { player: f.player, ...mapObject(SPOT.id, SPOT.x, SPOT.y), clickType: 1, handled: false };
   PluginManager.emitObjectInteraction(click);
   assert.equal(click.handled, true);
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0; // the first cast brings something
+  h.ticks(f, 6);
   assert.equal(f.player.getInventory().getAmount(FRESH_MONKFISH), 1);
 });
 

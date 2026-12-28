@@ -91,7 +91,13 @@ that room brings the window and the curtain back. A doorway
 facing an indoor room that has a wall on that edge is drawn as a wall outside building mode, and
 stays a door hotspot in building mode. An upstairs doorway with no room across it is that wall
 too: the empty plot is the blank chunk. A doorway onto a garden, or onto an empty ground-floor
-or basement plot, stays a doorway.
+or basement plot, stays a doorway. A garden's door space facing an indoor wall is not drawn as a
+wall: that would sit a second wall in front of the room's solid wall. Outside building mode a
+chapel window space is the house style's window, or that style's wall when the room across it is
+indoors. That drawn window or wall blocks movement across the edge. Those drawn walls are taken
+down before the room templates rebuild collision, so switching to building mode or removing the
+chapel leaves the neighbouring room's wall closed. Built chapel glass replaces that loc. Deleting
+the window space left a hole in the wall.
 
 Some furniture draws nothing on part of its hotspot. A hall's rug and stair spaces are one hotspot
 (the cache's `poh_hotspot` row `stair_hotspot`; the Wiki's Oak staircase and Opulent rug pages
@@ -225,8 +231,10 @@ exit portal).
   41; dropping it without runes prints the captured 2000 law, earth and water refusal (4260 tick
   45). Adding Boat needs Pandemonium and Magic 67 (Wiki). New destinations cost 1,000x
   the spell's runes from the inventory on Done and need its Magic level, removing refunds
-  nothing, and a nexus holds 4, 8 or 41 (Wiki). Using Teleport to Boat or Last Boat from the
-  nexus is not in any local or public recording, so a pick still has no landing.
+  nothing, and a nexus holds 4, 8 or 41 (Wiki). Boat opens the boat selection and
+  Last Boat goes straight to a boat, the player's own even in another player's house; the player
+  leaves the house for its dock at once. Neither is in any local or public recording: the boats and
+  refusals are the Teleport to Boat spell's (Wiki). Scry Mode doesn't show them.
 - Older saves' destination lists on the nexus become the player's slots.
 - **Remove** (building mode) first opens a message box, "Warning: If you remove this nexus you
   will have to pay for your upgrades and teleports to be used again." (rsprox recording 2904 on
@@ -303,12 +311,12 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
     repair armour."; tick 884, Torag's hammers on the bench give "That can't be repaired.".
   - From the Wiki: the skill, experience and success chart (low/high) of each find and the
     furniture that repairs it (Broken arrow, Broken staff, Rusty sword, Damaged armour, Broken
-    armour), the results and their weights from the same pages' drop tables, and every result
+    armour, Whetstone: the whetstone, `poh_repair_2`, mends arrows, staves and swords), the results and their weights from the same pages' drop tables, and every result
     and break line (Transcript:Armour stand).
   - Not recorded: the seq and sound for anything but the bench's arrow (staves, swords, armour,
-    and every repair on the stand reuse them), the break line's plain message box, and the line
-    for a rusty sword on the bench (the code gives it the armour line). The Wiki also lists the
-    whetstone (`poh_repair_2`) for arrows, staves and swords; it does not repair them here.
+    and every repair on the whetstone and the stand reuse them), the break line's plain message
+    box, the line for a rusty sword on the bench (the code gives it the armour line), and what the
+    whetstone says to anything it can't mend (nothing of its own here).
 - **Larders, shelves:** "Select an option", four at a time with More... (captures; contents
   from the Wiki). The shelves' cup is from captures (the Wiki's table leaves it out).
 - **Barrels:** a beer glass on a barrel fills it, with the barrel's pour animation.
@@ -346,7 +354,11 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   [treasure-trails.md](treasure-trails.md)). Watson sells the blueprint (500 coins, rec 2804
   ticks 5098-5100).
 - **Build menu names:** the furniture row's name, sentence-cased ("Spice Rack" is sent as
-  "Spice rack", "Oak Telescope" as "Oak telescope"; recs 271 and 2804).
+  "Spice rack", "Oak Telescope" as "Oak telescope"; recs 271 and 2804). Under it come the first four
+  materials. Pieces with more have live's own lines, `menuMaterials` in `furniture.json`: the spice rack
+  ("4 dose spice shaker", "of each colour", rec 271), the three rune cases ("Earth, Air, Fire", "and
+  Water runes", rsprox 229/2631 tick 24) and the dark altar ("5k Blood & Soul runes", rsprox 227/910377
+  tick 4071, Leagues V). The occult altars have more than four too; no recording shows their rows.
 - **Crystal ball, elemental sphere, crystal of power:** change an elemental staff's element;
   battlestaffs cost 100 and mystic staffs 1,000 runes of the new element (Wiki).
 - **Bookcases:** `poh_bookcase` (910) lists enum 5210's books and shows the found ones from
@@ -449,6 +461,12 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   Farming experience (Wiki: Pet house). Garden plants take no saw or hammer, only the watering
   can (Wiki: Formal garden, Hedging; rsprox recordings 911430, 923299 and 923725, rev 241 and 243,
   plant with neither); other furniture still asks for both.
+- **Hedging:** each formal-garden hedge draws three locs, end, corner and middle. The corner
+  hotspot `15372` draws the corner loc, the middle hotspot `15371` draws the middle loc, and the
+  end hotspot `15370` draws the end loc. A turned garden draws the piece with the hotspot face
+  plus the room rotation, so the hedge follows the fence. A built fence stays on the same tile, as
+  a wall shape beside the hedge. Live tall box hedges match that layout and those rotations
+  (rsprox 231/412 and 230/2857). The other six hedge types use the same layout in rsprox 230/2855.
 - **Superior garden builds with water:** the topiary bush, the Zen, Otherworldly and Volcanic themes,
   the spirit tree, the fairy ring and the two together also take the watering can alone and one charge
   from it (Wiki: Topiary bush, Theme space, Teleport space). They are hammered in, not watered:
@@ -551,6 +569,8 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   retaliates and never falls; Detach swaps back (captures). While it is attached, the NPC's
   Upgrade says "You should detach the sand bag first." and Remove says "You must detach the
   sand bag before you can remove this.", both on the click tick (rsprox.net recs 2765, 2767).
+  Hitting it pays no experience (Wiki, Combat dummy, revision 14913427). Ours: nor does the cast,
+  a spell's base experience or Invocate's.
 - **Rings:** Climb-over (Walk-through for the pedestals' barrier) places the player on the tile
   across and plays `human_get_over_combatring_nogloves` (3688), or `_redgloves` / `_bluegloves`
   (3689 / 3690) when those boxing gloves are worn in the weapon slot. Live sends the destination,
@@ -560,9 +580,10 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   ticks 8112-8113 face 1536 then climb east; 2772 ticks 1243-1244 face 1024 then climb north).
   Exactmove angles are east 1536, west 512, north 1024 and
   south 0 (2770 ticks 2035 and 8198; 2772 ticks 1244 and 1253). A corner step keeps the east or
-  west angle of its sideways part (2772 tick 3732). Ours starts that climb from the click tile,
-  which may be beside the rope. Exit lands on the rope tile. Gloves still in the pack keep the
-  nogloves climb (2770 tick 8174).
+  west angle of its sideways part (2772 tick 3732). A south climb stores direction 2, because
+  PlayerSession sends a stored 0 as north 1024; the client then receives angle 0. Ours starts
+  that climb from the click tile, which may be beside the rope. Exit lands on the rope tile.
+  Gloves still in the pack keep the nogloves climb (2770 tick 8174).
   The boxing ring refuses "You can't wear weapons or armour in the boxing ring (except boxing
   gloves)." on the way in, and inside it Wear of anything else says "You can't equip any item
   other than the boxing gloves in the boxing ring." (2770 tick 7062). The fencing ring refuses
@@ -583,9 +604,14 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   message, jingle and stay in the house, plays 836 on the third tick, and is put on a tile beside
   the ring; the beam's landing tile, missing 836 and pugel unequip stay on the beam. "You have
   been defeated. Better luck next time!" is not in the public recordings and is not sent. A death
-  elsewhere in the house is the existing safe house death: items stay, stats return, and the
-  player leaves by the portal (`server/tests/poh-treasure-chest.test.cjs`). Combat-ring burns on
-  leave stay as the earlier burns fix.
+  elsewhere in the house is an ordinary death that costs nothing: `human_death` three ticks after
+  0 hitpoints, then on the seventh the line, the jingle and the way out by the portal, with every
+  item kept and the stats restored (237/01087 ticks 1375-1382 and 2256-2263, 230/911189 ticks
+  297-304; `server/tests/poh-treasure-chest.test.cjs`). Content that takes a carried item on any
+  death asks `player:death-keeps-carried` first, so a Gnome Restaurant order and a stolen artefact
+  stay, as they do on leaving by the portal. A following cat still runs off, as on any death
+  (Wiki, Cat), and a looted Barrows run starts over, as the next dig would start it anyway.
+  Combat-ring burns on leave stay as the earlier burns fix.
 - **Boxing gloves:** Wear puts 7671 / 7673 in the weapon slot, takes off a shield (two-handed)
   and anything in the glove slot, and sets ready 3677 and walk 3680 with run 824 (2770 tick 8177;
   Wiki). An attack plays `human_boxing_jab` 3678 (2770 ticks 9738, 9761, 9765, 9769) and a block
@@ -612,9 +638,16 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
 - **Hangman:** the Wiki's words, single letters or up to five with Guess, a piece of armour
   (armour1-10) per wrong guess, turns, and the captured word and winner messages. The
   no-winner ending is ours.
-- **Elemental balance:** strike to surge spells move the orb 1-5 shades towards their element
-  (Wiki), shown as the cache's colour and brightness NPCs; runes from the inventory only.
-  Turning it white wins. How unbalanced it starts is ours.
+- **Elemental balance:** Activate plays area sound 975 range 5 and `elemental_orb_opens`, and
+  the orb is out on the same tick as "Offer the prize for this game?" (rsprox 2745 tick 2427).
+  Strike to surge spells move the orb 1-5 shades towards their element (Wiki), shown as the
+  cache's colour and brightness NPCs; runes from the inventory only. A shade that does not
+  balance it plays no sphere sound. Turning it white plays 973 and 974, `elemental_orb_closes`,
+  and "You have put the sphere in perfect balance!"; the orb despawns 3 ticks later (2746 ticks
+  9124-9127). Banish asks "Banish the sphere?" Yes|No; Yes plays 974 and `elemental_orb_closes`,
+  and the orb despawns 3 ticks later (2745 ticks 2444-2448). The close timer belongs to the
+  house, so a guest leaving does not leave the furniture hidden. A prize answer from a finished
+  round does not mark the next round. How unbalanced it starts is ours.
 - **Attack stones:** Set-up, Hit; the stone cracks by crush/stab/slash damage, "Fragments of stone
   hit you in the face!", "You shatter the stone!" (captures); 2.5% experience, none in Hitpoints
   (Wiki). Most damage wins.
@@ -754,8 +787,9 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   at 50 and 82% at 99, linear, using the current level; 50/50 forwards or backwards; with
   several oubliettes the most expensive, then the last built; with none, up to twenty tiles
   away. The Dungeon page says the first-built oubliette on a tie, and Teleports says a random
-  dungeon tile with no oubliette; this follows the Teleport trap page. The save keeps no room
-  build order, so an equal-cost tie uses the last oubliette in the house grid. No recording
+  dungeon tile with no oubliette; this follows the Teleport trap page. Each room saves
+  its place in the build order (`built`), which moving, rotating and furnishing it keep. Ours: rooms
+  from before that count as the oldest, and tie by the last in the house grid. No recording
   covers a guest, a missing oubliette, or two oubliettes.
 - **Treasure chests** hold the owner's coins up to the chest's limit, added every 5 minutes;
   guests take them in challenge mode once the guardian is dead. From the user's rsprox capture
@@ -821,7 +855,9 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   Magic cages add `poh_magic_cage_lesser` or `poh_magic_cage_greater` and four
   `poh_inviswall_active` walls; Release takes them off, while Drop into oubliette and
   Expel from house leave the circle up (2873 ticks 1139-1142 and 1209; 2859 ticks 2269
-  and 2320). The circle is a 2x2 loc, drawn from its south-west tile so it sits on the
+  and 2320). Each type-2 corner wall blocks only two edges, so the raised cage also seals
+  every floor edge whose neighbour is outside the 2x2; Release takes that seal off with the
+  walls. The circle is a 2x2 loc, drawn from its south-west tile so it sits on the
   trapdoors. Live packets place that loc on the north-west tile (2873 tick 1139).
   Release, Drop, Expel and a Teleport pick pull the lever again (2873 ticks 1142 and 1209;
   2859 ticks 787, 2269 and 2320; 2857 tick 1899). Cancel on the steel cage closes the menu
@@ -1188,20 +1224,37 @@ League item. Deleting the room gives that item back once per hotspot. The rug al
 goes on a hall or dungeon stair space. The rug's three locs follow the hotspot pieces: `56078`
 on the centre, `56077` on the edge, `56076` on the corner (rsprox 2610). A walled
 League curtain draws `poh_wall_deco_league05` (rsprox 258).
-Goblin decorations do not restyle League curtains. The Deadman rug stays out. The dungeon
-corridor and junction still have no rug space.
+Goblin decorations do not restyle League curtains. The dungeon corridor and junction still have
+no rug space.
+
+The Deadman rug is ordinary furniture on the same rug and stair spaces (Wiki: Deadman rug; cache
+row 5527 `poh_rug_deadman`). It is 28 Construction, 283 experience, 4 bolts of cloth and an
+Armageddon rug (item 29619). The cache rug hotspot lists it after the opulent rug and before the
+Raging Echoes rug; the stair hotspot lists it after the staircases and before the League rug.
+The League hall rug space does not take it (cache `league_rug_hotspot`). Building fills that
+room. Remove returns only the Armageddon rug. Wiki: deleting the room does not return it. The
+three locs follow the hotspot pieces: `54116` on the centre, `54115` on the edge, `54114` on the
+corner. Examine: "A rug adorned with the icon of Deadman." rsprox 229/00263 t4761-t4768: Remove
+returns item 29619 once and the menu lists the Deadman rug after the opulent rug, level 28, 4
+bolts of cloth and the Armageddon rug; rsprox 225/01579 t1026: locs 54114-54116 on rug spaces.
+Wiki: deleting the room does not return the rug; no recording shows that case.
 
 Pools of restoration to ornate rejuvenation (RejuvenationPool plugin) play `poh_pool_drink`
 when drunk from, with no message or sound (captures).
 
 Chapel lamps (`Altars`), from rsprox captures 230/2850, 227/86 and 227/572: Light on a torch or
 candlestick needs a tinderbox, says "You light the torch." (also for candlesticks), plays synth
-2596 and leaves the lit loc, which stays lit. Light or Re-light on an incense burner uses one clean
+2596 and leaves the lit loc, which goes out after 262 ticks (230/02850 t5357-5620, t5387-5649: steel
+torches at 99 Firemaking) or when building mode is turned on, which reloads the house (230/02850: a
+wooden torch lit at t6128, a steel candlestick at t6195 and a gold one at t6313 are unlit at t6165, t6282
+and t6386, after building mode went on at t6163, t6280 and t6384). Light or Re-light on an incense burner uses one clean
 marrentill: "You burn some marrentill in the incense burner." (spam), synth 2066, the lit loc, with
 `human_light_torch` for both. Neither gives experience. Refusals: "You can't light that in
 building mode.", "You need a tinderbox to light the fire." and "Incense burners must be lit with
 Marrentill.". Ours: the Wiki's Firemaking 30 for burners and its message, the order of the
-checks after building mode, and lit torches lasting until the house unloads.
+checks after building mode, and the torches' 262 ticks at every level and for the wooden torches and
+candlesticks. Lit incense burners are left lit when building mode goes on (no recording shows it), and the
+recordings show nothing for turning building mode off or for leaving and coming back, where nothing can be lit.
 
 Bedroom mirrors (`Bedroom`), from rsprox capture 229/2610 (building mode on): on the oak shaving
 stand and every dresser, Haircut opens the makeover interface on hair (the hairdressers' open,
@@ -1291,6 +1344,22 @@ accepts either varbit if a quest ever sets it.
 
 ### Servants
 
+When the owner enters, the hired servant appears on a random open tile of a built room,
+including the basement and the upper floor. The pick chooses a built room and then a tile
+of that room, and retries a blocked tile, or an open tile with no step to a neighbour, a
+fixed number of times. The house tiles are not listed. Call Servant still brings the servant
+to the player, including when the owner is sitting on a chair. After that the servant wanders
+with a radius equal to the house width, so the spawn tile does not cap how far they walk.
+Wander destinations and wander steps stay on built rooms of the current floor, so a garden
+does not open onto the unbuilt filler. After a room edit in building mode, a servant left
+outside a built room, or on a blocked tile after a room is removed, is placed on a load tile
+again. A guest entering rebuilds the house too, and that rebuild leaves the servant where a
+call or carried goods put them, including on a seated owner's chair. Guiding a guest,
+carrying goods and a call keep the servant where that work puts them. A walk guide
+pauses the wander until the guest arrives or stops following, then wandering resumes from
+that tile. No recording shows a servant using the stairs while watched, so wandering stays
+on one floor.
+
 `Servants` speaks each servant's own lines, kept in `data/servants.json` by the cache name of
 the NPC (`poh_servant_dogsbody` Rick, `_waiter_woman` Maid, `_cook_woman` Cook,
 `_maitre_d_man` Butler, `_demon` Demon butler) and the situation. A situation a servant has
@@ -1319,6 +1388,24 @@ Wiki:
   "Repeat last task?" with "<kind>: N x <item>" while the item is still where the task takes
   it from; else the servant's greeting (or "You rang" from the bell) and the menu
   "Serve... / Go to the bank... / Go to the sawmill... / Greet guests / You're fired".
+  Hiring pays on the continue of "You're hired!" and the hired line then closes on one
+  continue (rsprox 305 ticks 111-112). The Chief servant's "Can I hire a servant?" answers
+  match the Wiki transcript and recording 2947.
+- The Demonic pacts demon butler scroll (Wiki transcript) is Read, then "Read and consume
+  the scroll." consumes it and says "You may change the Demon Butlers appearance by talking
+  to them inside your Player Owned House." A Demon butler whose owner has read it offers
+  Outfits. The Wiki lists Outfits as a sixth house option; the chatbox prompt holds five, so
+  the menu pages as three and "More options...", then the rest and "Previous options...".
+  That paging is the usual chatbox rule; no butler capture shows it. Outfit lines are the
+  Wiki's, including "chaning" and "You wish is my command", with sir, madam or neither from
+  the player's pronouns. Chatheads are ours. The Leagues VI form is NPC
+  `poh_servant_demon_leagues_6` (15711). Unlock and the worn outfit are also sent as varbits
+  `league_6_butler_unlocked` and `poh_demon_butler_cosmetics` (1 while that form is worn; the
+  worn value is inferred from the two-bit varbit, not captured). The house NPC is spawned as
+  the base Demon butler and the saved outfit is a transformation, so Default appearance returns
+  it to 229. Outfit address uses the player's pronoun choice. The Wiki marks both last outfit
+  lines as the end of the dialogue; one continue of "You wish is my command" or "Of course not
+  sir. Whatever you require." changes the outfit and closes the chatbox.
 - Fetch: the player's line, the bank PIN if not yet entered, the servant's reply, then the
   pages "Wooden planks..Mahogany planks", "Soft clay..Cloth", "Gold leaf..Magic housing
   stone", each ending in "More..." (the last back to the first).
@@ -1378,8 +1465,10 @@ Remove stays the usual furniture Remove. Manual play confirmed Read.
 Fireplaces (`Fireplaces`): Light on a clay, limestone or marble fireplace, including a
 goblin-decorated limestone or marble one, needs ordinary logs and a tinderbox. Building mode
 refuses with "You can't light the fire in building mode." (rsprox.net 261 ticks 84/86, rev
-229, world 367, activity `-`; 262 the same day). Using teak logs or a tinderbox on the
-fireplace says "Only ordinary logs can be used to light the fireplace." (261). A successful
+229, world 367, activity `-`; 262 the same day). Using teak logs on the fireplace says "You don't have any normal logs to light a fire with."
+Light with no normal logs says the same line, and Light with normal logs but no tinderbox
+says "You need a tinderbox to light the fire." (live confirmation). Using a tinderbox on the
+fireplace still says "Only ordinary logs can be used to light the fireplace." (261). A successful
 Light plays `poh_fireplace_light`, consumes one ordinary logs, plays synth 2596, then about
 five ticks later spam "You light the fireplace.", draws the lit loc (plain loc + 1, or the
 decorated loc + 1) and gives 80 Firemaking (262 ticks 151-158 limestone 6782 to 6783; 261
@@ -1387,8 +1476,7 @@ ticks 386-391 decorated 40774 to 40775). The tinderbox stays. Recorded burns las
 131 ticks; ours last 100-139 ticks (Wiki: 1-2 minutes). The Wiki furniture pages give 80
 Firemaking; the general Fireplace page's "equivalent to burning logs" (ordinary logs 40)
 disagrees with the recordings, and the recordings win. Clay lighting follows the same Light
-option and Wiki clay page; no separate clay Light capture. Not recorded, so not given a
-made-up line: Light with no logs or no tinderbox (the click consumes nothing). Wiki, not
+option and Wiki clay page; no separate clay Light capture. Wiki, not
 captured here: marble goes out in building mode; any fireplace goes out when the house is
 empty. A guest leaving while others remain keeps the fire. Manual play confirmed lighting.
 
@@ -1413,9 +1501,6 @@ currently allowed. Manual play confirmed the swarm.
 ## Not done yet
 
 - League hall Spin-globe and statue Inspect.
-- Fireplace Light with missing logs or a missing tinderbox has no recorded refusal line.
-- The spice rack's build menu text: live shows "Spice rack|Teak plank: 3<br>Soft clay: 6<br>4 dose
-  spice shaker<br>of each colour" (captures). Ours lists the cache name and its first four materials.
 - Fish trophy experience the Wiki doesn't list (haddock and orangefin on teak use the
   mahogany values).
 

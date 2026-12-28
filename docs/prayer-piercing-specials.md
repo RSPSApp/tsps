@@ -30,7 +30,8 @@ player's Protect from Melee, so it keeps the `ignoreProtectionPrayer` trait alon
 
 The trait covers player prayers. NPC prayers (the demonic gorillas, for example) yield only to
 a hit whose roll hook marked it, so each of the two specials registers an `onCombatHitRoll`
-handler that sets `bypassProtectionPrayer` on its own melee special hits.
+handler that sets `bypassProtectionPrayer` on its own melee special hits. A league's prayer penetration
+lets only its share of the hit through, by `plugins/combat/PrayerPenetration.js`.
 
 The [Demonic gorilla](https://oldschool.runescape.wiki/w/Demonic_gorilla) page still says its
 prayers "cannot be bypassed with special attacks". The update is newer and names these two

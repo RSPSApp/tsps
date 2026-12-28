@@ -30,6 +30,7 @@ after(() => PM.emitServerShutdown({}));
 
 // Through the real scheduler: the rewards go through events:grant-reward, which trusts only its window.
 const { setWindow } = require("./helpers/event-window.cjs");
+const { unlockLines, unlockSaid } = require("./helpers/holiday-unlock-lines.cjs");
 function setActive(active) { setWindow(PM, "halloween-2025", active); }
 
 function fixture(t, at = new core.Location(3189, 3274, 0)) {
@@ -49,7 +50,7 @@ function fixture(t, at = new core.Location(3189, 3274, 0)) {
     player.setRegistered(false);
     core.TaskManager.cancelTasks(player.getIndex());
   });
-  return { player, connection, messages };
+  return { player, connection, messages, boxes: [] };
 }
 
 /** The player-update tick is not run here: place a moved player and list the NPCs it would send. */
@@ -72,7 +73,7 @@ async function resume(f, choice) {
   f.connection.processTurnPackets();
 }
 
-/** Runs the conversation to its end, answering each option menu from `choices` (1-based). */
+/** Runs the conversation to its end, answering each option menu from `choices` (1-based); its text boxes go to `f.boxes`. */
 async function converse(f, choices = []) {
   const queue = [...choices], seen = [];
   for (let step = 0; step < 200; step++) {
@@ -81,6 +82,7 @@ async function converse(f, choices = []) {
     const pending = MultiChatboxPrompt.getPending(f.player);
     if (!f.player.getDialogueManager().getCurrent() && !pending) return;
     if (pending) seen.push(pending.options.join(" | "));
+    else if (f.player.getPacketSender().isChatboxInterface(229)) f.boxes.push(f.player.getDialogueManager().getCurrent().getText());
     await resume(f, pending ? (queue.shift() ?? 1) : undefined);
   }
   assert.fail("dialogue did not finish; menus: " + seen.slice(0, 12).join(" // "));
@@ -217,6 +219,8 @@ test("the whole Spook-a-thon runs through native dialogue, once per account", as
   await talk(f, diango, [1]);
   assert.equal(stage(f), STAGE.DECORATED, "no lantern without three Halloween items");
   assert.deepEqual(extrasSaid(f.messages), HALLOWEEN_EXTRAS, "unlocked with the earlier items, partway through the event");
+  const itemLines = unlockLines(core.CacheDefinitions, sceneData.previousRewards), firstLine = f.messages.indexOf(itemLines[0]);
+  assert.deepEqual(f.messages.slice(firstLine, firstLine + itemLines.length + 1), [...itemLines, HALLOWEEN_EXTRAS[0]]);
   assert.deepEqual(extraVarbits(f.player), EXTRA_VARBITS.map(() => 1));
   assert.deepEqual(skinUnlocks(), [true, true, true], "the Makeover Mage's Halloween skin colours (Wiki, Makeover)");
   assert.equal(mansionOffered(t, f.player), true);
@@ -239,6 +243,7 @@ test("the whole Spook-a-thon runs through native dialogue, once per account", as
   await talk(f, fred, [1]);
   assert.equal(stage(f), STAGE.COMPLETE);
   assert.deepEqual(extrasSaid(f.messages), HALLOWEEN_EXTRAS, "announced once");
+  assert.deepEqual(unlockSaid(f.messages), itemLines, "each once, and none for what Fred hands over");
   for (const symbol of ["hw25_grim_reaper_top", "hw25_grim_reaper_bottoms", "hw25_grim_reaper_gloves", "hw25_chair_obj_reward"]) {
     assert.equal(f.player.getInventory().getAmount(core.CacheDefinitions.getObjId(symbol)), 1, symbol);
   }
@@ -411,7 +416,7 @@ test("judging with a full inventory waits for space, then rewards exactly once",
   for (let slot = 0; slot < 26; slot++) f.player.getInventory().setItem(slot, new core.Item(core.ItemIdentifiers.LOGS, 1));
   await talk(f, fred, [1]);
   assert.equal(stage(f), STAGE.JUDGED);
-  assert.ok(f.messages.includes("You need 2 free inventory slots to receive your Halloween event rewards."), f.messages.slice(-3).join(" | "));
+  assert.equal(f.boxes.at(-1), "You need <col=ff0000>2</col> free inventory slots to receive your Halloween event rewards.");
   f.player.getInventory().resetItems();
   await talk(f, fred, [1]);
   assert.equal(stage(f), STAGE.COMPLETE);
@@ -526,5 +531,5 @@ test("rewards that stack onto held stacks are not counted as missing slots", asy
   for (let slot = 4; slot < 25; slot++) f.player.getInventory().setItem(slot, new core.Item(core.ItemIdentifiers.LOGS, 1));
   await talk(f, fred, [1]);
   assert.equal(stage(f), STAGE.JUDGED);
-  assert.ok(f.messages.includes("You need 1 free inventory slot to receive your Halloween event rewards."), f.messages.slice(-2).join(" | "));
+  assert.equal(f.boxes.at(-1), "You need <col=ff0000>1</col> free inventory slot to receive your Halloween event rewards.");
 });

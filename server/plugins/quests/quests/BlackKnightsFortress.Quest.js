@@ -545,7 +545,13 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
     const { player } = event;
     event.handled = true;
     if (quest.getStage(player) !== STAGE_SABOTAGE || !hasItem(player, CABBAGE_ITEM_ID) || scenes.has(player)) { event.end = true; return; }
-    player.getInventory().deleteNumber(CABBAGE_ITEM_ID, 1);
+    const inventory = player.getInventory();
+    const slot = event.step?.cabbageSlot;
+    if (slot === undefined) inventory.deleteNumber(CABBAGE_ITEM_ID, 1);
+    else {
+      if (inventory.get(slot)?.getId() !== CABBAGE_ITEM_ID) { event.end = true; return; }
+      inventory.deleteAtSlot(slot, 1);
+    }
     const state = { area: new SabotageScene(player), returnTile: player.getLocation().clone(), returning: false };
     scenes.set(player, state);
     player.setAttribute(SCENE_ATTRIBUTE, 1);
@@ -730,7 +736,9 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
       if (stage !== STAGE_SABOTAGE) {
         playVariant(pluginApi, player, FORTRESS_WITCH_NPC_ID, BKF_PAGE, V_CABBAGE_BEFORE);
       } else if (player.getInventory().getAmount(CABBAGE_ITEM_ID) > 0) {
-        playVariant(pluginApi, player, FORTRESS_WITCH_NPC_ID, BKF_PAGE, V_CABBAGE_NORMAL);
+        // Keep the clicked slot on this play's throw action, never on the shared transcript.
+        playVariant(pluginApi, player, FORTRESS_WITCH_NPC_ID, BKF_PAGE, V_CABBAGE_NORMAL,
+          steps => steps.map(step => step.id === "lUsX9u" ? { ...step, cabbageSlot: event.itemSlot } : step));
       }
       event.handled = true;
       return;
@@ -768,6 +776,9 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
     varpId: VARP_BLACK_KNIGHTS_FORTRESS,
     startedValue: STAGE_INVESTIGATE,
     completionValue: STAGE_COMPLETE,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     questPoints: 3,
     // The scroll as rev 242 sends it (tick 1113): the broken cauldron, then "2 Antique Lamps" before the coins.
     otherRewards: ["2 Antique Lamps"],

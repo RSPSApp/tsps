@@ -5216,11 +5216,11 @@ export class PluginManager {
     return PluginManager.combatDamageProvider;
   }
 
-  /** Whether a hit on `target` counts other bonuses than the player's worn totals (`differsAgainst`). */
-  public static bonusesDifferAgainst(player: any, target: any): boolean {
+  /** Whether a hit on `target` with `spell` counts other bonuses than the player's worn totals (`differsAgainst`). */
+  public static bonusesDifferAgainst(player: any, target: any | null, spell: any | null = null): boolean {
     return PluginManager.bonusProviders.some((entry) => {
       try {
-        return entry.provider.differsAgainst?.(player, target) === true;
+        return entry.provider.differsAgainst?.(player, target, spell) === true;
       } catch (err) {
         console.error(
           `[plugins] bonus provider failed (${entry.pluginName})`,
@@ -5231,11 +5231,11 @@ export class PluginManager {
     });
   }
 
-  public static applyBonusProviders(player: any, bonuses: number[], target: any | null = null): void {
+  public static applyBonusProviders(player: any, bonuses: number[], target: any | null = null, spell: any | null = null): void {
     if (!player || !Array.isArray(bonuses)) {
       return;
     }
-    const event: PluginBonusEvent = { player, bonuses, target };
+    const event: PluginBonusEvent = { player, bonuses, target, spell };
     for (const entry of PluginManager.bonusProviders) {
       try {
         entry.provider.apply(event);

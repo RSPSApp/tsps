@@ -150,6 +150,36 @@ for (const [name, set, clear] of [
   });
 }
 
+/** An NPC in the world, as content that moves one by script has it. */
+function target(t) {
+  const npc = NPC.create(3106, new Location(X, Y, 0));
+  assert.ok(World.getNpcs().add(npc));
+  npc.setRegistered(true);
+  npc.setCurrentHitpoints?.(50);
+  npc.setHitpoints(50);
+  t.after(() => {
+    npc.getCombat().getHitQueue().clear();
+    World.getNpcs().remove(npc);
+  });
+  World.process();
+  return npc;
+}
+for (const [name, move, lands] of [
+  ["glides on (rsprox 237/1168: the burrowed Doom of Mokhaiotl, hit as it runs)", (npc) => npc.exactMove(new Location(X, Y - 4, 0)), true],
+  ["is placed elsewhere", (npc) => npc.moveTo(new Location(X, Y - 4, 0)), false],
+]) {
+  test(`an NPC that ${name}: the hit due on that tick ${lands ? "lands" : "does not land"}`, (t) => {
+    const npc = target(t);
+    const before = npc.getHitpoints();
+    hit(player(t, X + 3), npc, 1);
+    nextTick(() => move(npc));
+    World.process();
+    World.process();
+    assert.equal(before - npc.getHitpoints(), lands ? DAMAGE : 0);
+    assert.equal(npc.getLocation().getY(), Y - 4);
+  });
+}
+
 test("a player just added to the world is not crossing anything", () => {
   assert.equal(new Player(null, new Location(X, Y, 0)).isCrossing(), false);
 });

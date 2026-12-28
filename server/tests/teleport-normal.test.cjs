@@ -17,6 +17,7 @@ function recordingPlayer() {
     const log = (entry) => ticks[ticks.length - 1].push(entry);
     const player = {
         getMovementQueue: () => ({
+            resetFollow: () => {},
             setBlockMovement: (blocked) => {
                 log(blocked ? 'locked' : 'free');
                 return { reset: () => {} };
@@ -24,6 +25,8 @@ function recordingPlayer() {
             reset: () => {},
         }),
         getSkillManager: () => ({ stopSkillable: () => {} }),
+        getIndex: () => 1,
+        interactionCleared: () => {},
         getPacketSender: () => ({
             sendInterfaceRemoval: () => {},
             sendVarbit: (id, value) => log(`varbit ${id}=${value}`),

@@ -13,6 +13,9 @@
  *   reach it as they reach any magic hit. A fire weakness (the shared `elemental-spells:weakness`, so
  *   gear that changes it counts) adds its percentage of the base max hit, rounded down, as
  *   Weakness.ElementalSpells.js does for the fire spells it knows by spellbook id.
+ * - Ours: "benefits from pacts" (Wiki, which names none) read as every pact on a fire spell's cast or
+ *   hit, so the pact that burns the caster's hitpoints for damage counts it as a cast
+ *   (`league-pacts:weapon-cast`), and the pact's bounces show the Flames on each target they hit.
  * - Ours: "every hit" read as every melee hit with the fang that passes its accuracy roll (the
  *   special's "if it hits"), rolled when the hit is queued; a hit is the fang's when it was rolled
  *   with the fang wielded. The cast's hitsplat earns the usual Hitpoints XP only.
@@ -70,6 +73,8 @@ function spell() {
   });
   // A fire spell to the element pacts (Magic.LeaguePacts elementOf): the Wiki says it benefits from pacts.
   flamesSpell.pactElement = "fire";
+  // The impact follows the target's size, for hits dealt as plain magic hits (the fire pact's bounces).
+  flamesSpell.getProjectileVisual = (_context, target) => ({ target, endCycleOffset: 0, queued: false, impact: flamesGraphic(target) });
   return flamesSpell;
 }
 
@@ -117,6 +122,7 @@ function flamesHit(player, target, delay) {
 
 function castFlames(player, target, delay) {
   if (target.getHitpoints() <= 0) return;
+  pluginApi.emitCustomEvent("league-pacts:weapon-cast", { player, spell: spell() });
   core.CombatFactory.addPendingHit(flamesHit(player, target, delay));
 }
 
@@ -169,5 +175,5 @@ module.exports = {
     api.onCustomEvent("combat:magic-max-hit", weakness);
     api.onItemAction("Fang of the hound", { Inspect: inspect });
   },
-  _test: { inspect, flamesHit, weakness, hitDamage, dealt, spell, method, flamesGraphic, BASE_MAX_HIT },
+  _test: { inspect, castFlames, flamesHit, weakness, hitDamage, dealt, spell, method, flamesGraphic, BASE_MAX_HIT },
 };

@@ -63,6 +63,8 @@ function setup() {
   }, { get(target, key) { return key in target ? target[key] : () => sender; } });
 
   const inventory = {
+    get(slot) { return { getId: () => [...items.keys()][slot] }; },
+    deleteAtSlot(slot, amount) { this.deleteNumber(this.get(slot).getId(), amount); },
     getAmount: (id) => items.get(id) ?? 0,
     contains: (id) => (items.get(id) ?? 0) > 0,
     adds(id, amount = 1) {
@@ -118,6 +120,7 @@ function setup() {
   let teleporting = false;
   const movement = {
     reset() { return this; },
+    resetFollow() {},
     setBlockMovement() { return this; },
     handleRegionChange() {},
     isMovementBlocked: () => false,
@@ -135,6 +138,8 @@ function setup() {
     getEquipment: () => ({ get: () => (weapon ? { getId: () => weapon } : null) }),
     getPacketSender: () => sender,
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues(chain) { dialogueStarts.push(chain); }, reset() {} }),
+    getIndex: () => 1,
+    interactionCleared() {},
     getSkillManager: () => ({
       getCurrentLevel: (skill) => levels.get(skill) ?? 99,
       setCurrentLevel: (skill, level) => { levels.set(skill, level); },
@@ -189,7 +194,9 @@ function setup() {
     return event;
   };
   const craft = () => {
-    const event = { player, usedItemId: I.KNIFE, usedWithItemId: I.DRAMEN_BRANCH, handled: false };
+    const slots = [...items.keys()];
+    const event = { player, usedItemId: I.KNIFE, usedItemSlot: slots.indexOf(I.KNIFE),
+      usedWithItemId: I.DRAMEN_BRANCH, usedWithItemSlot: slots.indexOf(I.DRAMEN_BRANCH), handled: false };
     for (const handler of itemOnItem) handler(event);
     return event;
   };

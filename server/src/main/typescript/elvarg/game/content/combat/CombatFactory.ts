@@ -558,6 +558,7 @@ export class CombatFactory {
     private static applyResolvedHitDamage(target: Mobile, resolvedHit: PendingHit): void {
         const hits = resolvedHit.getHits();
         for (const hit of hits) if (hit.getSource() == null) hit.setSource(resolvedHit.getAttacker());
+        for (const hit of hits) hit.setAttackSplats(hits);
         const delays = resolvedHit.getHitDelays();
         if (!delays || delays.length <= 1 || delays.length !== hits.length) {
             target.getCombat().getHitQueue().addPendingDamage(hits);
@@ -591,10 +592,14 @@ export class CombatFactory {
     /**
      * A target teleported this tick, out of reach until it is placed. Not an NPC moved in view without the jump
      * flag (NPC.teleportInView): clients walk it over the tick, and live lets it be fought on the way (the Abyssal
-     * Sire's walks: attacked and hit mid-walk in the rev 243 recording; Wiki, Poll 84: hits on it then are halved).
+     * Sire's walks: attacked and hit mid-walk in the rev 243 recording; Wiki, Poll 84: hits on it then are halved), nor
+     * one that glides there (NPC.exactMove): live, the burrowed Doom of Mokhaiotl is hit as it runs (rsprox 237/1168: on
+     * 42 of the 75 ticks it moves; 84 of 156 over five recordings).
      */
     static beingPlaced(target: Mobile): boolean {
-        return target.isNeedsPlacement() && !(target.isNpc() && target.getAsNpc().isTeleportingWithoutJump?.() === true);
+        if (!target.isNeedsPlacement()) return false;
+        const npc = target.isNpc() ? target.getAsNpc() : null;
+        return !(npc?.isTeleportingWithoutJump?.() === true || npc?.getExactMove?.() != null);
     }
 
     /**
@@ -831,6 +836,27 @@ export class CombatFactory {
         }
     }
 
+    /**
+     * Wiki (PJ timer): in PvP "when one player is attacked by another player, both players start" the timer, but "if a
+     * player in a single-way area attacks another player in a multi-combat area, the attacker's PJ timer is not set
+     * until the attacked player attacks back". A swing at a monster ends it (Jagex, PJ Timer Beta & Chat Changes,
+     * 1 December 2021): "if Player A should attack the NPC themselves in this time, the PJ Timer will be removed".
+     */
+    public static holdAggressor(attacker: Mobile, target: Mobile, landing = false): void {
+        if (attacker.isPlayer() && target.isNpc() && !landing) attacker.getCombat().endHoldFor?.(target);
+        if (!attacker.isPlayer() || !target.isPlayer() || attacker === target || AreaManager.inMulti(target)) return;
+        attacker.getCombat().holdWith?.(target, landing);
+    }
+
+    /** The PJ timer keeps `attacker` off a player for having attacked somebody else, hit back or not. */
+    private static isHeldAggressor(attacker: Mobile, target: Mobile): boolean {
+        if (!target.isPlayer()) return false;
+        // A thrall fights for its owner. In singles-plus a monster on the aggressor goes on (docs/single-combat.md).
+        const owner = attacker.isNpc() ? attacker.getAsNpc().getOwner() : null;
+        if (owner === target || (attacker.isNpc() && owner == null && AreaManager.inSinglesPlus(target))) return false;
+        return target.getCombat().holdsOffPvp?.(owner ?? attacker) === true;
+    }
+
     /** Target/area ownership checks safe to run before pursuit; no ammo or runes are consumed. */
     public static canAttackPermission(
         attacker: Mobile,
@@ -933,6 +959,7 @@ export class CombatFactory {
                     (CombatFactory.isBeingAttacked(target) && target.getCombat().getAttacker() != attacker && lockedBy(target) &&
                         !(superiorOfTarget && releasedStandardTag(target)) &&
                         !(singlesPlusPvp && CombatFactory.isMonsterOn(target.getCombat().getAttacker(), target))) ||
+                    CombatFactory.isHeldAggressor(attacker, target) ||
                     !(singlesPlusPvp
                         ? target.getCombat().getHitQueue().isEmptyBut(attacker, (by) => CombatFactory.isMonsterOn(by, target))
                         : hitQueueFree(target, attacker))
@@ -1153,6 +1180,8 @@ export class CombatFactory {
         }
 
         if (attacker.isPlayer()) {
+            // Ours: a hit that no swing of theirs made (their cannon's, a utility special's) ends their PJ hold as a swing does.
+            if (target.isNpc?.()) attacker.getCombat?.()?.endHoldFor?.(target);
             PluginManager.emitPlayerDealtDamage({
                 player: attacker.getAsPlayer(),
                 target,
@@ -1321,7 +1350,10 @@ export class CombatFactory {
                 const fired = resolvedHit.getFiredRangedShot?.() ?? null;
 
                 if (combatType == CombatType.MELEE) {
-                    const meleeWeapon = playerAttacker.getEquipment().get(Equipment.WEAPON_SLOT);
+                    const swung = resolvedHit.getAttackWeapon?.();
+                    const meleeWeapon = swung === undefined
+                        ? playerAttacker.getEquipment().get(Equipment.WEAPON_SLOT)
+                        : swung ?? undefined;
                     applyPoison = Misc.getRandom(CombatPoisonData.getMeleeRollRange(meleeWeapon)) === 0;
                     poisonType = CombatPoisonData.getPoisonType(meleeWeapon);
                 } else if (combatType == CombatType.RANGED) {
@@ -1404,6 +1436,7 @@ export class CombatFactory {
             target.getCombat().markHeldHit(attacker);
         } else if (!bystander) {
             target.getCombat().setUnderAttack(attacker);
+            CombatFactory.holdAggressor(attacker, target, true);
             CombatFactory.handleRetaliation(attacker, target, magicSplash && attacker.isPlayer());
         }
         target.getCombat().addDamage(attacker, damage);
@@ -1413,10 +1446,11 @@ export class CombatFactory {
     public static rewardExp(player: Player, hit: PendingHit) {
         const hitDamage = Number.isFinite(hit.getTotalDamage()) ? hit.getTotalDamage() : 0;
         const hitSkills = hit.getSkills();
+        const paysMagic = (hit.getCombatMethod?.()?.experienceType?.() ?? hit.getCombatType()) === CombatType.MAGIC;
         // Defensive autocast should split hit XP between Magic and Defence.
         // Non-defensive magic keeps legacy magic-only hit XP behavior.
         const defensiveMagicSplit =
-            hit.getCombatType() === CombatType.MAGIC &&
+            paysMagic &&
             hitSkills.length > 1 &&
             hitSkills.includes(Skill.MAGIC.getIndex()) &&
             hitSkills.includes(Skill.DEFENCE.getIndex()) &&
@@ -1432,15 +1466,11 @@ export class CombatFactory {
         const OSRS_DAMAGE_XP = 4 * CombatFactory.combatXpMultiplier(target, player);
         // A spell's base XP is paid once per cast by MagicCombatMethod.hits (a splash
         // gets only that), so each target's hit adds just its per-damage Magic XP.
-        if (hit.getCombatType() === CombatType.MAGIC) {
-            // The hit is queued before MagicCombatMethod.finished() moves the
-            // active cast into previousCast, so the first cast of a session
-            // must read castSpell or it would award no Magic XP at all.
-            if ((player.getCombat().getCastSpell() ?? player.getCombat().getPreviousCast()) != null) {
-                if (hit.isAccurate() && !defensiveMagicSplit) {
-                    CombatFactory.awardCombatExperience(player, target, Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 2);
-                }
-            }
+        // A special attack's magic hit has no spell and pays the same (Wiki, Combat: "2 experience per damage in
+        // Magic combat style"), whether or not a spell was cast before it. A special whose hit is another style's
+        // says so itself (experienceType).
+        if (paysMagic && hit.isAccurate() && !defensiveMagicSplit) {
+            CombatFactory.awardCombatExperience(player, target, Skill.MAGIC, (hitDamage * OSRS_DAMAGE_XP) / 2);
         }
 
         // Don't add any exp to other skills if total damage is 0.
@@ -1452,7 +1482,7 @@ export class CombatFactory {
         CombatFactory.awardCombatExperience(player, target, Skill.HITPOINTS, (hitDamage * OSRS_DAMAGE_XP) / 3);
 
         // Magic xp was already added
-        if (hit.getCombatType() === CombatType.MAGIC) {
+        if (paysMagic) {
             if (!defensiveMagicSplit) {
                 return;
             }
@@ -2362,7 +2392,7 @@ export class CombatFactory {
             if (landed > 0 && landing) {
                 // The dropped shots keep the stack's meta: preset ammo (PvP presets) stays untradeable on the floor
                 // and comes back as preset ammo, owner-only like any untradeable ground item.
-                ItemOnGroundManager.registerLocation(player, new Item(ammoId, landed, firedMeta), landing, privateArea);
+                ItemOnGroundManager.registerFiredAmmo(player, new Item(ammoId, landed, firedMeta), landing, privateArea);
             }
         };
 

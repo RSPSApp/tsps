@@ -1224,8 +1224,11 @@ module.exports = function registerMisthalinMysteryQuest(api) {
       player.sendMessage("You have already filled the bucket.");
       return;
     }
-    player.getInventory().deleteNumber(BUCKET_ITEM_ID, 1);
-    player.getInventory().adds(BUCKET_OF_WATER_ITEM_ID, 1);player.performAnimation(new Animation(832));
+    const inventory = player.getInventory();
+    if (inventory.get(event.itemSlot)?.getId() !== BUCKET_ITEM_ID) return;
+    inventory.deleteAtSlot(event.itemSlot, 1);
+    inventory.adds(BUCKET_OF_WATER_ITEM_ID, 1);
+    player.performAnimation(new Animation(832));
     startTranscript(
       api,
       player,
@@ -1960,6 +1963,9 @@ module.exports = function registerMisthalinMysteryQuest(api) {
     xpRewards: [{ skillId: Skill.CRAFTING.getIndex(), amount: 600, label: "Crafting" }],
     scrollItemId: KILLER_KNIFE_ITEM_ID,
     completionJingleId: 153,
+    completionJingleLengthMs: 9955,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     rewardItemLabel: "An Uncut Ruby",
     otherRewards: ["An Uncut Emerald", "An Uncut Sapphire"],
     buildJournal,

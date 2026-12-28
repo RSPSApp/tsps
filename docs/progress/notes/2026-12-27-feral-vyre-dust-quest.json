@@ -1,0 +1,8 @@
+{
+  "item": "Economy, trading & banking/Item drops",
+  "note": "2026-12-27, branch fix/feral-vyre-dust-quest: ancient feral vyres drop vampyre dust only once the killer has completed The Blood Moon Rises (Wiki: Ancient feral vyre); guaranteed rows now follow a completed quest as the main rows do. Verified by server/tests/npc-drops-main-pool.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/NpcDrops.plugin.js",
+    "server/tests/npc-drops-main-pool.test.cjs"
+  ]
+}

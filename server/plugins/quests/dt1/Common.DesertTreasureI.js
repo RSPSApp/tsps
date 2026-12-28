@@ -84,5 +84,8 @@ module.exports = function createDesertTreasureICommon(api) {
     return item;
   }
 
-  return { later, whenFree, fade, closeFade, inZone, forceUnequip };
+  /** The spell of a magic hit: its cast's while the hit is still being rolled, when getSpell() has none yet. */
+  const spellOf = (hit) => hit?.getSpellContext?.()?.spell ?? hit?.getSpell?.() ?? null;
+
+  return { later, whenFree, fade, closeFade, inZone, forceUnequip, spellOf };
 };

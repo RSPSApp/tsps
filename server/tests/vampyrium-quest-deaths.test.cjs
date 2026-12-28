@@ -87,7 +87,10 @@ test("a death to the Wyrd wakes the player outside the old lab, and its entrance
     assert.ok(!f.player.getAttribute(`${Q}wyrd-area`));
     await h.dispatch(f, { type: "object_option", id: 61254, x: 3543, y: 3257, clickType: 1 });
     h.ticks(f, 8);
-    assert.ok(f.messages.some((m) => m.tick > f.tick - 8 && /Wyrd breaks free/.test(m.text)), "the Wyrd attacks");
+    // The fight starts again with a new Wyrd. It breaks free with no game message on live (rsprox 239/4288 tick 27784).
+    const fight = f.player.getAttribute(`${Q}wyrd-area`);
+    const wyrd = fight && h.core.World.getNpcs().search((n) => n.getId() === h.core.NpcIdentifiers.WYRD_8 && n.getArea?.() === fight);
+    assert.ok(fight && fight.isDestroyed() !== true && wyrd?.getOwner?.() === f.player, "the Wyrd attacks again");
   }
   die(f);
   const ivan = h.core.World.getNpcs().search((n) => n.getId() === 15851 && n.getOwner() === f.player);

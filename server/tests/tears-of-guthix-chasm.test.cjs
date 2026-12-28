@@ -210,6 +210,23 @@ test("at 9 and 10 tiles the player is refused without a step, at 8 the creature 
   }
 });
 
+test("a creature on the chasm's outermost tiles answers the lantern: the menu for one at y 9530 (1696 t1220-1226)", (t) => {
+  const s = lanternScene(t, "togedge1", [3230, 9529], [3232, 9530], 900);
+  s.tick(null, s.use);
+  assert.deepEqual(s.menu(), MENU, "t1220");
+  s.tick([3233, 9529]);
+  s.tick([3233, 9528], () => s.pick(INTO));
+  assert.deepEqual(s.messages, [ATTRACT_LINE]);
+  for (const [name, from, at] of [["togedge2", [3230, 9529], [3232, 9530]], ["togedge5", [3212, 9526], [3212, 9531]], ["togedge3", [3236, 9524], [3239, 9522]], ["togedge4", [3224, 9504], [3229, 9503]]]) {
+    for (const click of ["use", "attract"]) {
+      const edge = lanternScene(t, name + click, from, at);
+      edge.tick(null, edge[click]);
+      for (let i = 0; i < 3; i++) edge.tick();
+      assert.deepEqual(edge.messages, [ATTRACT_LINE], `${click} on ${at}`);
+    }
+  }
+});
+
 test("a walk click on the way drops the lantern's use", (t) => {
   const s = lanternScene(t, "togturn", [3236, 9524], [3222, 9517]);
   s.tick(null, s.use);
@@ -440,18 +457,93 @@ test("the attracted light creature comes to the player and carries them across, 
   assert.equal(npc.isScriptedMovement(), false, "and drifts again");
 });
 
-test("a player who walks away before the float is left alone", (t) => {
-  const { NPC } = require("../dist/game/entity/impl/npc/NPC");
+/** The values of `busy` sent to `p`, with the tick each came on. */
+function busySent(t, p) {
+  const id = core.CacheDefinitions.getVarbitId("busy");
+  assert.equal(id, 12393);
+  const sent = [], sender = p.getPacketSender(), send = sender.sendVarbit.bind(sender);
+  const clock = { tick: 0 };
+  t.mock.method(sender, "sendVarbit", (varbit, value) => { if (varbit === id) sent.push([clock.tick, value]); return send(varbit, value); });
+  return { sent, run(times) { for (let i = 0; i < times; i++) { clock.tick++; tickTasks(1); } } };
+}
+
+test("the player is held and busy from the creature's approach to the tick after the landing (242/911949 t19492-19528)", (t) => {
+  const { p } = player(t, "togheld1", 3231, 9527);
+  p.getInventory().adds(LIT_LANTERN, 1);
+  const npc = new NPC(LIGHT_CREATURE, new core.Location(3228, 9522, 2));
+  const { sent, run } = busySent(t, p);
+  assert.equal(PM.emitNpcInteraction(npcEvent(p, npc)), true);
+  for (let i = 0; i < 6; i++) {
+    assert.equal(p.getMovementQueue().isMovementBlocked(), true, `held ${i} ticks into the approach`);
+    run(1);
+  }
+  assert.deepEqual(sent, [[1, 1]], "busy a tick after the message");
+  run(29);
+  assert.equal(p.getMovementQueue().isMovementBlocked(), true);
+  assert.deepEqual(sent, [[1, 1]]);
+  run(1);
+  assert.deepEqual(sent, [[1, 1], [36, 0]], "19492 to 19528");
+  assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("a player taken elsewhere before the float is let go, and so is the creature", (t) => {
   const { p } = player(t, "togleave1", 3231, 9527);
   p.getInventory().adds(LIT_LANTERN, 1);
   const npc = new NPC(LIGHT_CREATURE, new core.Location(3228, 9522, 2));
+  const { sent, run } = busySent(t, p);
   assert.equal(PM.emitNpcInteraction(npcEvent(p, npc)), true);
-  tickTasks(2);
+  run(2);
   p.setLocation(new core.Location(3233, 9527, 2));
-  tickTasks(10);
+  run(10);
   assert.notEqual(p.getAnimation()?.getId(), 2046);
+  assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+  assert.deepEqual(sent, [[1, 1], [3, 0]]);
   assert.equal(npc.isScriptedMovement(), false, "the creature drifts off again");
   assert.equal(PM.emitNpcInteraction(npcEvent(p, npc)), true, "and can be attracted again");
+});
+
+test("a death during the approach keeps its own hold when the creature leaves", (t) => {
+  const { p } = player(t, "togdeath1", 3231, 9527);
+  p.getInventory().adds(LIT_LANTERN, 1);
+  const npc = new NPC(LIGHT_CREATURE, new core.Location(3228, 9522, 2));
+  const { sent } = busySent(t, p);
+  assert.equal(PM.emitNpcInteraction(npcEvent(p, npc)), true);
+  tickTasks(2);
+  p.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0);
+  p.appendDeath();
+  tickTasks(3);
+  assert.equal(npc.isScriptedMovement(), false, "the creature drifts off");
+  assert.equal(p.getMovementQueue().isMovementBlocked(), true, "the dying stay put");
+  assert.deepEqual(sent.map(([, value]) => value), [1, 0], "and are no longer busy");
+  tickTasks(6);
+  assert.equal(p.getMovementQueue().isMovementBlocked(), false, "free at the respawn");
+});
+
+test("a death mid-float takes busy off with the float, before the respawn", (t) => {
+  const { p } = player(t, "togdeath2", 3231, 9527);
+  p.getInventory().adds(LIT_LANTERN, 1);
+  const npc = new NPC(LIGHT_CREATURE, new core.Location(3231, 9526, 2));
+  const { sent, run } = busySent(t, p);
+  assert.equal(PM.emitNpcInteraction(npcEvent(p, npc)), true);
+  run(3 + 8);
+  p.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0);
+  p.appendDeath();
+  run(1);
+  assert.notEqual(p.getLocation().getY(), 3218, "not yet respawned");
+  assert.deepEqual(sent.map(([, value]) => value), [1, 0]);
+});
+
+test("a logout on the way across, in the approach or the float, takes busy off", (t) => {
+  for (const [name, ticks] of [["togbusyout1", 1], ["togbusyout2", 11]]) {
+    const { p } = player(t, name, 3231, 9527);
+    p.getInventory().adds(LIT_LANTERN, 1);
+    const { sent, run } = busySent(t, p);
+    assert.equal(PM.emitNpcInteraction(npcEvent(p, new NPC(LIGHT_CREATURE, new core.Location(3231, 9526, 2)))), true);
+    run(ticks);
+    PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+    // Other plugins' logout handlers send 0 as well.
+    assert.deepEqual([sent[0]?.[1], sent.at(-1)[1]], [1, 0], name);
+  }
 });
 
 test("a logout mid-float saves the player on the far side and frees the creature", (t) => {

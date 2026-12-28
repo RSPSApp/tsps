@@ -64,7 +64,7 @@ function actor(t, { tile, stage: value = 0, items = [], attributes = {}, done = 
   const f = h.actor(t, { at: tile, stage: value, done, attributes });
   for (const [id, amount] of items) f.player.getInventory().add(new h.core.Item(id, amount ?? 1), false);
   const sender = f.player.getPacketSender();
-  for (const name of ["mountSubInterface", "sendCameraReset", "sendCameraMoveTo", "sendCameraLookAt", "sendJingle", "sendAreaSound", "sendClientScript", "closeSubInterface", "sendTabInterface"]) {
+  for (const name of ["mountSubInterface", "sendCameraReset", "sendCameraMoveTo", "sendCameraLookAt", "sendJingle", "sendInterfacePosition", "sendAreaSound", "sendClientScript", "closeSubInterface", "sendTabInterface"]) {
     const original = sender[name].bind(sender);
     sender[name] = (...args) => { f.calls.push({ tick: f.tick, name, args }); return original(...args); };
   }
@@ -514,23 +514,31 @@ const PACKED = [1, 4, 0, 3, 2].reduce((acc, w, i) => acc | (w << (i * 3)), 0); /
 const DENATH_ORDER = ["Agrith-Naar", "Camerinthum", "Caldar", "Tarren", "Nahudu"]; // t1714-t1736
 const BOOK_ORDER = [...DENATH_ORDER].reverse(); // t2175-t2198
 
-test("t1607-1636: the book: Matthew's object box, stage 70 with 'Don't worry'; his 'Are you prepared' then nine ticks to Denath's call and stage 80", async (t) => {
+test("t1607-1636: the book: Matthew's object box, stage 70 with 'Don't worry'; then Denath's call and stage 80", async (t) => {
   const f = actor(t, { tile: IN_ROOM, stage: S.GOLEM, items: [[I.DEMONIC_TOME, 1], [I.SILVERLIGHT_2, 1], [I.DEMONIC_SIGIL, 1]], attributes: { [A.WORDS]: PACKED } });
   const matthew = cast(f, N.MATTHEW);
-  const said = await play(f, () => h.talk(f, matthew));
+  const said = await play(f, () => h.talk(f, matthew), [], { idleTicks: 3 });
   assert.ok(said.includes("ItemStatementDialogue: Matthew quickly reads the book then hands it back to you.") || said.includes("StatementDialogue: Matthew quickly reads the book then hands it back to you."), said.join("\n"));
   assert.equal(stage(f), S.BOOK);
   assert.equal(count(f, I.DEMONIC_TOME), 1, "he hands it back");
-  clear(f);
-  await play(f, () => h.talk(f, matthew), [], { idleTicks: 3 });
-  assert.equal(stage(f), S.BOOK);
   const from = f.said.length;
-  h.ticks(f, 8);
+  h.ticks(f, 9);
   await play(f, null, [], { idleTicks: 3 });
   const call = f.said.slice(from).map((line) => `${line.who}: ${line.text}`);
   assert.equal(stage(f), S.RITUAL, call.join("\n"));
   assert.ok(call.includes("Denath: It is time for the ritual to commence!"), call.join("\n"));
   assert.ok(f.messages.some((m) => /unlocked a new music track: .*Incantation/.test(m.text)), "the Incantation track");
+});
+
+test("t1625-1636: for one who left before the call, Matthew's 'Are you prepared' brings it, 11 ticks after that line", async (t) => {
+  const f = actor(t, { tile: IN_ROOM, stage: S.BOOK, items: [[I.DEMONIC_TOME, 1], [I.SILVERLIGHT_2, 1], [I.DEMONIC_SIGIL, 1]], attributes: { [A.WORDS]: PACKED } });
+  h.ticks(f, 20);
+  assert.equal(stage(f), S.BOOK, "control: not by itself");
+  const said = await play(f, () => h.talk(f, cast(f, N.MATTHEW)), [], { idleTicks: 3 });
+  assert.match(said[0], /Are you prepared for the ritual\?/);
+  assert.equal(stage(f), S.BOOK);
+  h.ticks(f, 9);
+  assert.equal(stage(f), S.RITUAL);
 });
 
 // Ours: no recording or Wiki page shows a lost tome.
@@ -782,8 +790,7 @@ test("t2049-2053 and t2124-2135: with all four arrived the room holds the eight;
   // T2133-2134: the player's "Yes.", then the line with its break as the chatbox shows it.
   const gulp = yes.indexOf("Matthew: *gulp* Okay, here we go...");
   assert.ok(gulp > 0 && yes[gulp - 1] === "PLAYER: Yes.", yes.join("\n"));
-  // Live's "*gulp*<br><br>Okay..." (t2134); the engine's chat layout drops the empty line between.
-  assert.ok(f.calls.some((c) => c.name === "sendString" && c.args[0] === "*gulp*<br>Okay, here we go..."),
+  assert.ok(f.calls.some((c) => c.name === "sendString" && c.args[0] === "*gulp*<br><br>Okay, here we go..."),
     JSON.stringify(f.calls.filter((c) => c.name === "sendString" && String(c.args[0]).includes("gulp")).map((c) => c.args[0])));
   assert.equal(stage(f), S.READY);
 });
@@ -832,7 +839,7 @@ function landHit(attacker, target, damage) {
   target.getCombat().getHitQueue().addPendingHit(hit, 0);
 }
 
-test("t2709 and the Wiki: the last hitpoint off with the player out of melee: 'Silverlight's power can't affect...' and back to 12", async (t) => {
+test("t2709 and e188f12e t267-t294: the last hitpoint off with the player out of melee: 'Silverlight's power can't affect...' and back to 9", async (t) => {
   const f = secondActor(t, S.READY);
   await play(f, () => itemOption(f, I.DEMONIC_SIGIL, "Chant"), BOOK_ORDER, { idleTicks: 10 });
   const demon = [...h.core.World.getNpcs()].find((n) => n?.getOwner?.() === f.player && n.getRealId() === N.AGRITH_NAAR);
@@ -843,13 +850,13 @@ test("t2709 and the Wiki: the last hitpoint off with the player out of melee: 'S
   demon.setHitpoints(3);
   landHit(f.player, demon, 3);
   h.ticks(f, 3);
-  assert.equal(demon.getHitpoints(), 12);
+  assert.equal(demon.getHitpoints(), 9);
   assert.ok(demon.isRegistered(), "he lives on");
   assert.deepEqual(texts(f).filter((text) => text.startsWith("Silverlight")), ["Silverlight's power can't affect Agrith-Naar from this far away."]);
   assert.equal(stage(f), S.SUMMONED);
 });
 
-test("t2760-2786: the kill: Darklight in its place, the boxes with it, the skill menus, stage 125 on the wire, 10,000 XP in the skill once", async (t) => {
+async function finishFight(t, skill, picks) {
   const f = secondActor(t, S.READY);
   await play(f, () => itemOption(f, I.DEMONIC_SIGIL, "Chant"), BOOK_ORDER, { idleTicks: 10 });
   const demon = [...h.core.World.getNpcs()].find((n) => n?.getOwner?.() === f.player && n.getRealId() === N.AGRITH_NAAR);
@@ -857,7 +864,7 @@ test("t2760-2786: the kill: Darklight in its place, the boxes with it, the skill
   f.player.getInventory().deleteNumber(I.SILVERLIGHT_2, 1);
   clear(f);
   const raw = (skill) => Number(f.player.getSkillManager().skills.experience[skill.getIndex()]);
-  const before = raw(h.core.Skill.STRENGTH);
+  const before = raw(skill);
   // Beside him (his tile and size from the server, he may have stepped).
   const d = demon.getLocation(), size = demon.size?.() ?? demon.getSize?.() ?? 1;
   f.player.moveTo(new h.core.Location(d.getX(), d.getY() + size, d.getZ()));
@@ -865,11 +872,35 @@ test("t2760-2786: the kill: Darklight in its place, the boxes with it, the skill
   assert.ok(h.core.CombatRange.canReach(demon, h.core.CombatFactory.MELEE_COMBAT, f.player),
     `control: in melee (him ${d.getX()},${d.getY()} size ${size}, player ${f.player.getLocation().getX()},${f.player.getLocation().getY()})`);
   demon.setHitpoints(4);
-  const said = await play(f, () => landHit(f.player, demon, 4), ["--- More ---", "--- Previous ---", "* Strength *"], { idleTicks: 12 });
+  const said = await play(f, () => landHit(f.player, demon, 4), picks, { idleTicks: 12 });
+  return { f, raw, before, said };
+}
+
+// Normal worlds e188f12e1a404689a9a9a723708f8d32 t314 and db1de8c79abf40dcbc4a6e81251646b3 t14484.
+test("More > Ranged shows the sigil and the chosen XP, independently of other players", async (t) => {
+  const { f, raw, before } = await finishFight(t, h.core.Skill.RANGED, ["--- More ---", "* Ranged *"]);
+  assert.equal(raw(h.core.Skill.RANGED) - before, 10000);
+  assert.equal(quest().complete(f.player), false);
+  const scroll = (fixture) => fixture.calls.filter(c => c.name === "sendString" && c.args[0] &&
+    c.args[1] >= ((153 << 16) | 9) && c.args[1] <= ((153 << 16) | 15)).map(c => c.args[0]);
+  assert.deepEqual(scroll(f), ["1 Quest Point", "10,000 Ranged XP", "Darklight"]);
+  const other = actor(t, { tile: [2721, 4911, 0], stage: S.COMPLETE,
+    attributes: { "quest.shadow_of_the_storm.reward": h.core.Skill.STRENGTH.getIndex() } });
+  quest().announceCompletion(other.player);
+  assert.deepEqual(scroll(other), ["1 Quest Point", "10,000 Strength XP", "Darklight"]);
+  const model = (153 << 16) | 5;
+  const packets = name => f.calls.filter(c => c.name === name && c.args[0] === model).map(c => c.args.slice(1));
+  assert.deepEqual(packets("sendItemOnInterfaces"), [[6748, 400]]);
+  assert.deepEqual(packets("sendInterfacePosition"), [[78, 128]]);
+  assert.deepEqual(f.calls.filter(c => c.name === "sendJingle" && c.args[0] === 152).map(c => c.args), [[152, 6325]]);
+});
+
+test("t2760-2786: the kill: Darklight in its place, the boxes with it, the skill menus, stage 125 on the wire, 10,000 XP in the skill once", async (t) => {
+  const { f, raw, before, said } = await finishFight(t, h.core.Skill.STRENGTH, ["--- More ---", "--- Previous ---", "* Strength *"]);
   assert.equal(f.player.getEquipment().getItems()[h.core.Equipment.WEAPON_SLOT]?.getId(), I.DARKLIGHT);
-  assert.deepEqual(said.slice(0, 3), [
+  // The second box takes the first's place by itself (after-the-fight, fight-end), so a reader this quick continues that one.
+  assert.deepEqual(said.slice(0, 2), [
     "ItemStatementDialogue: As you strike the final blow, Silverlight is drenched with Agrith-Naar's foul-smelling ichor!",
-    "ItemStatementDialogue: You try to wipe Silverlight clean, but Agrith-Naar's blood has fused with the blade. You heft the sword and sense that it has become more powerful.",
     "StatementDialogue: You feel the power flowing up into your arm. You can direct it into any combat skill...",
   ]);
   assert.ok(said.includes("MENU[Select a skill to advance]: * Hitpoints *|* Magic *|* Ranged *|--- Previous ---"), said.join("\n"));
@@ -1129,16 +1160,21 @@ test("t785-811: Denath's menu in the escort's talk leaves out the question just 
 });
 
 
-// --- A chat closed mid-cutscene (the review's case: an inventory item op ends the chat) -------------
+// --- A chat closed mid-cutscene (an inventory item op is held in a scene; the game's own close is not) -------------
 
 /** The side tabs: closed as the scene starts and mounted again as it ends (ours t716-774, t1741-1790, t2200-2227). */
 function tabCalls(f) {
   return { closed: f.calls.filter((c) => c.name === "closeSubInterface").length, mounted: f.calls.filter((c) => c.name === "sendTabInterface").length };
 }
 
-async function eatMidScene(f) {
+async function closeMidScene(f) {
+  const line = h.shown(f)?.text;
   await itemOption(f, I.SHARK, "Eat");
-  h.ticks(f, 8);
+  assert.equal(count(f, I.SHARK), 1, "held");
+  assert.equal(h.shown(f)?.text, line, "its line stays");
+  f.player.getDialogueManager().reset();
+  f.player.getPacketSender().sendInterfaceRemoval();
+  h.ticks(f, 16);
 }
 
 function assertSceneOver(f) {
@@ -1155,7 +1191,7 @@ test("the escort: the tabs close and come back; a chat closed at Dave's 'Master!
     until: () => f.said.some((s) => String(s.text).startsWith("Master! This person wants to join us!")) });
   assert.ok(tabCalls(f).closed > 0, "the tabs closed");
   assert.equal(varbit(f, 542), 1, "control: mid-scene");
-  await eatMidScene(f);
+  await closeMidScene(f);
   assertSceneOver(f);
   assert.ok(tabCalls(f).mounted > 0, "the tabs back");
   assert.equal(stage(f), S.IN_GROUP);
@@ -1169,7 +1205,7 @@ test("the first ritual's closing: a chat closed at 'Oh my gods!' still ends it (
     until: () => f.said.some((s) => String(s.text) === "Oh my gods!") });
   assert.equal(varbit(f, 542), 1, "control: mid-scene");
   assert.ok(tabCalls(f).closed > 0, "the tabs closed");
-  await eatMidScene(f);
+  await closeMidScene(f);
   assertSceneOver(f);
   assert.ok(tabCalls(f).mounted > 0, "the tabs back");
   assert.equal(stage(f), S.RITUAL_DONE);
@@ -1184,7 +1220,7 @@ test("the summoning: a chat closed at 'How dare you summon me?' still ends it: M
     until: () => f.said.some((s) => String(s.text) === "How dare you summon me?") });
   assert.equal(varbit(f, 542), 1, "control: mid-scene");
   assert.ok(tabCalls(f).closed > 0, "the tabs closed");
-  await eatMidScene(f);
+  await closeMidScene(f);
   assertSceneOver(f);
   assert.ok(tabCalls(f).mounted > 0, "the tabs back");
   assert.equal(stage(f), S.SUMMONED);
@@ -1293,7 +1329,7 @@ test("only the owner's blow ends it: another player killing the owner's Agrith-N
   assert.notEqual(f.player.getEquipment().getItems()[h.core.Equipment.WEAPON_SLOT]?.getId(), I.DARKLIGHT);
 });
 
-test("the fight through the real combat loop: Fire Blast from range, Telekinetic Grab under Protect from Magic, and he stays put (the Wiki)", async (t) => {
+test("the fight through the real combat loop: Fire Blast from range, Telekinetic Grab under Protect from Magic; he stays put (the Wiki) until it lands, and then goes after them (e188f12e t23-t30)", async (t) => {
   const f = secondActor(t, S.READY);
   await play(f, () => itemOption(f, I.DEMONIC_SIGIL, "Chant"), BOOK_ORDER, { idleTicks: 10 });
   const demon = [...h.core.World.getNpcs()].find((n) => n?.getOwner?.() === f.player && n.getRealId() === N.AGRITH_NAAR);
@@ -1315,8 +1351,17 @@ test("the fight through the real combat loop: Fire Blast from range, Telekinetic
   f.player.moveTo(new h.core.Location(2719, 4910, 2));
   h.tick(f);
   demon.getCombat().attack(f.player);
-  fightTicks(12);
+  const tile = (mobile) => [mobile.getLocation().getX(), mobile.getLocation().getY()];
+  for (let i = 0; i < 14 && tile(f.player)[1] === 4910; i++) {
+    assert.deepEqual(tile(demon), home, "he has not moved");
+    fightTicks(1);
+  }
   assert.ok(projectiles.includes(143), `Telekinetic Grab under Protect from Magic: ${projectiles}`);
-  assert.ok(h.core.CombatRange.canReach(demon, h.core.CombatFactory.MELEE_COMBAT, f.player), "pulled into melee");
-  assert.deepEqual([demon.getLocation().getX(), demon.getLocation().getY()], home, "he never moves");
+  assert.deepEqual(tile(f.player), [home[0] + 1, home[1]], "pulled under him");
+  // One who fights back holds him where he stands (red X, Combat.holdsRedX).
+  f.player.setAutoRetaliate(false);
+  f.player.getCombat().reset();
+  let moved = false;
+  for (let i = 0; i < 12; i++) { fightTicks(1); moved ||= String(tile(demon)) !== String(home); }
+  assert.ok(moved, "he steps off them");
 });

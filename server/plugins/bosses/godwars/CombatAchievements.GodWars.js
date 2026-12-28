@@ -29,8 +29,6 @@ const Common = require("./Common.GodWars");
 let Gear;
 let isDemonbaneHit;
 
-/** The thralls that fight in melee: lesser, superior and greater zombified (ArceuusSpells). */
-const ZOMBIFIED_THRALLS = new Set([10884, 10885, 10886]);
 /** The Wiki's Salamander weapon group. */
 const SALAMANDER = /salamander$|^swamp lizard$/;
 
@@ -104,9 +102,9 @@ function lifeOf(npc) {
     lives.set(npc, {
       // The general's attacks, and the player's on it.
       attacked: false, usedSpecial: false, attackedDirectly: false, targeted: false,
-      // [{ by, style }] taken in a private chamber, each kind once; player name -> what their damage was made of,
-      // and whether their thrall fights in melee. Names, so a general nobody kills holds no player who left.
-      hurts: [], dealt: new Map(), meleeThralls: new Map(),
+      // [{ by, style }] taken in a private chamber, each kind once; player name -> what their damage was made of.
+      // Names, so a general nobody kills holds no player who left.
+      hurts: [], dealt: new Map(),
       // Settled by the killing hit.
       over: false, immobilised: false, bodyguardsDead: false, finishedWithDemonbane: false, unhurtKills: 0,
     });
@@ -195,11 +193,6 @@ function hitQueued({ player, target, hit }) {
   for (const splat of hit.getHits()) splats.set(splat, mark);
 }
 
-/** A player's thralls all hit alike, and a new one only attacks after the last one's hits have landed. */
-function thrallAttacks({ player, thrall, target }) {
-  if (hasGeneral(target)) lifeOf(target).meleeThralls.set(player.getUsername(), ZOMBIFIED_THRALLS.has(thrall.getId()));
-}
-
 /** Damage a general takes: whose, and whether it was all of one kind so far. The last of it is the killing hit. */
 function damageLanded({ target, hit }) {
   if (!hasGeneral(target)) return;
@@ -212,7 +205,8 @@ function damageLanded({ target, hit }) {
     const name = dealer.getUsername();
     const dealt = life.dealt.get(name) ?? { melee: true, demonbaneSpells: true, salamander: true };
     // Without a mark it is no attack of the player's: recoil, Vengeance, a burn, a cannonball or a thrall's hit.
-    dealt.melee &&= mark?.melee ?? (hit.getOrigin() === "thrall" && life.meleeThralls.get(name) === true);
+    // A thrall's names its own style: a new thrall can attack while the last one's shot is still in the air.
+    dealt.melee &&= mark?.melee ?? (hit.getOrigin() === "thrall" && hit.getAttackStyle() === Common.core.CombatType.MELEE);
     dealt.demonbaneSpells &&= mark?.demonbaneSpell ?? false;
     dealt.salamander &&= mark?.salamander ?? false;
     life.dealt.set(name, dealt);
@@ -273,7 +267,6 @@ function attachCombatAchievements(api) {
   api.onPlayerDealtDamage(hitQueued);
   api.onCombatHitResolved(hurtInChamber);
   api.onCustomEvent("combat:attack-started", attackStarted);
-  api.onCustomEvent("magic:thrall-attack", thrallAttacks);
   api.onCustomEvent("combat:damage-applied", damageLanded);
   api.onNpcDeath(generalDied);
 }

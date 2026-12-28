@@ -14,15 +14,18 @@ travel: travel_to
 # The Lost Tribe
 
 Fresh run from Sigmund to the treaty cutscene and the ring of life, against the user's start-to-finish capture
-(#4071, #4175). It was run on the fix branch (then on `ac3564d7c`; since rebased onto `5303576e4`). Unchecked: the maze's traps (none are modelled),
-the Cook, Bob and Father Aereck as the witness (Hans was this account's), and the brooch-for-helmet exchange.
+(#4071, #4175). It was run on the fix branch (then on `ac3564d7c`; since rebased onto `5303576e4`). Unchecked: the
+Cook, Bob and Father Aereck as the witness (Hans was this account's), and the brooch-for-helmet exchange. The maze's
+traps (Maze.LostTribe.js, rsprox.net rec 3199) and the tunnel darkness (Darkness.plugin.js) have since been modelled.
 Checked again on 2026-12-22 against ten rsprox.com recordings, by test and not in a client
 ([below](#rsprox-com-recordings)).
 
 ## Findings
 
-- **open** The tunnel's darkness overlay (`darkness_level`, overlays 96/97 and the minimap) isn't drawn. Darkness
-  only runs Lumbridge Swamp Caves' insect timer. The dark-cave warning before the hole is done.
+- **fixed** The tunnel's darkness overlay (`darkness_level`, overlays 96/97 and the minimap) wasn't drawn. The
+  tunnel and mine are a Darkness.plugin.js dark area now: level 2 with a lit candle
+  (30e858e7 ticks 2995/3504), level 3 and insects without a light (rec 3182 ticks 1178/1193).
+  Traps too (rec 3199): ceiling evades with a boulder, floors drop the player at 3231,9579.
 - **open** Duke Horacio can wander onto the tile of his room's closed door (3210,3220,1). From there he can't be
   reached ("I can't reach that!") until the door is opened. This is NPC wander collision, not quest code.
 - **fixed** The client was always told that Hans saw the goblin (varbit 537 stayed 0), so Quest Helper sent

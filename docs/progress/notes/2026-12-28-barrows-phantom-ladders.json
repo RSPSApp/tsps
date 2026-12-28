@@ -1,0 +1,7 @@
+{
+  "item": "Minigames/Barrows",
+  "note": "2026-12-28, branch fix/barrows-phantom-ladders: the three ladders that do not lead out of the run stay hidden when the map reloads. They were removed once, so walking far enough for a reload showed all four again. Verified by server/tests/barrows-run.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/barrows-run.test.cjs"
+  ]
+}

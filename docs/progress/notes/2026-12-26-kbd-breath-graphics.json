@@ -1,0 +1,4 @@
+{
+  "item": "Bosses/King Black Dragon",
+  "note": "2026-12-26, branch fix/kbd-breath-graphics: the normal King Black Dragon's icy breath now flies as projectile 395 (dragon_ranged_ice_attack) and its shocking breath as 396 (dragon_ranged_lightning_attack); the two were swapped. The cache's names say so, and Vorkath's icy breath is 395 in rsprox 227/127; no recording of the King's own special breaths was found. Verified by server/tests/king-black-dragon.test.cjs. Task statuses unchanged."
+}

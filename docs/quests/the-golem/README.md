@@ -19,16 +19,24 @@ SHA-256 `027e1914...2fd858`; the start at tick 26, the repairs at 36-63, the let
 completion at 1438, then the post-quest talk at 1444). Ticks below are the capture's. A second run, local
 recording 1001607 (revision 241), agrees wherever both recorded the same step.
 
+Four more whole runs, all on normal worlds of rsprox.com, agree with it; ticks after an id are that recording's:
+
+| Recording | Revision, date | Start | Completion |
+| --- | --- | --- | --- |
+| [`2f3fc822`](https://rsprox.com/recordings/2f3fc822b4a345fd88cc7589a334cd2e/?from=16803&to=17840) | 241, 2026-10-27 | 16828 | 17829 |
+| [`db46b082`](https://rsprox.com/recordings/db46b08213964334883a408cc92786b7/?from=680&to=1570) | 243, 2026-12-11 | 688 | 1564 |
+| [`27244c35`](https://rsprox.com/recordings/27244c3571ca431f87a34e7dd54baf61/?from=7093&to=8070) | 243, 2026-12-19 | 7119 | 8019 |
+| [`f1a43838`](https://rsprox.com/recordings/f1a43838868e42339fcbd3f91e5d80e9/?from=1500&to=2360) | 243, 2026-12-20 | 1510 | 2355 |
+
 The plugin is `server/plugins/quests/quests/TheGolem.Quest.js`. Black dye (the pestle on a black mushroom)
 is Land of the Goblins' plugin, for every player. The phoenix feather is the pickpocketing data's
 (`server/plugins/skills/data/pickpocketing.json`). The words are the Wiki's "The Golem" and "Curator Haig
 Halen" transcripts. osrsreboxed-db's `capture-sources.json` adds this capture's start prompt and Elissa's
 "Sorry, I need to go.", and its `runtime-bindings.json` puts the curator's Fossil Island menu back under its
-option. Where the capture words a message differently, the Wiki's wording is kept (see "Recorded
-differences").
+option. Where a recording words a message differently, its words are used.
 
 Checked by `server/tests/the-golem-capture.test.cjs` (real Player, packets, plugins, cache and map),
-`the-golem-reading.test.cjs`, `the-golem-study-case.test.cjs`, the Golem cases in
+`the-golem-exits.test.cjs` (leaving the talks and timed steps half-way), `the-golem-reading.test.cjs`, `the-golem-study-case.test.cjs`, the Golem cases in
 `golem-storm-quest-parity.test.cjs`, and in game over the agent MCP.
 
 ## Stages (varbit 346 golem_a, varp 437)
@@ -54,7 +62,7 @@ The completion threshold is the cache's quest DB row (10).
 | 348 golem_clay | 1-4, one per soft clay (38, 48, 55, 63) | NPC 6277: 0-1 broken 5134, 2-3 damaged 5135, 4 repaired 5136 |
 | 349-351 statuettes A-C | 0 faces right, 1 left; A and B turned to 1 (1180, 1184) | 6303-6305 -> 6307 right, 6308 left |
 | 352 statuette D | 1 inserted facing left (1102), 2 turned right (1174) | 6306 -> 6309 empty (no Turn), 6308 left, 6307 right |
-| 353 golem_head_open | 1 the implement (1430), 0 as the completion scroll closes (1442) | |
+| 353 golem_head_open | 1 the implement (1430), 0 by itself (below) | |
 | 354 golem_throne_gems | 1 the gems taken (1230) | 6300 -> 6301 throne, 6302 no gems |
 | 355 golem_retrieved_statuette | 1 the statuette out of the case (677) | 24626 -> 24627 Study/Open, 24550 Study only |
 | 356 golem_seen_underground | 1 on the first climb down, the landing tick (129) | |
@@ -63,6 +71,9 @@ The temple door 6310 is 6363 "Open" below stage 5 and 6364 "Enter" from stage 5 
 
 ## Facts the plugin relies on
 
+- **The lines' heads.** The head animation of every line the runs below play, by speaker, for this page only, checked
+  box by box with the row breaks in `the-golem-capture.test.cjs`. Live breaks "Damage... severe... / task...
+  incomplete..." and "New instructions... / Updating program..." itself. Lines no recording plays keep the default head.
 - **Chatheads.** Every golem line has the multi-NPC 6277 as its head, and the name of the form it shows:
   "Broken clay golem" (25, 30), "Damaged clay golem" at two and three clays (51, 58), "Clay golem" once
   repaired (65 onwards).
@@ -70,15 +81,16 @@ The temple door 6310 is 6363 "Open" below stage 5 and 6364 "Enter" from stage 5 
   clay. The fourth box is followed by the golem's lines. Before the start: "Maybe you should ask the golem
   first!" (Wiki).
 - **The letter** (113-117): a world spawn at 3479,3092 (Wiki, `ground-items.json`), as is the strange
-  implement at 2713,4913. Read sets golem_b 1 and shows interface 220; read before the quest starts it moves
-  nothing (ours: no recording reads it then).
+  implement at 2713,4913. Read sets golem_b 1 and shows interface 220, with busy (varbit 12393) set until it
+  closes, before the quest starts too (rsprox.com `2f3fc822` tick 16812, `27244c35` ticks 7100-7105).
 - **Stairs**: Climb-down 6373 from 3491,3090 lands on 2721,4886 (129); Climb-up 6372 lands on 3491,3090
   (1127). No animation.
 - **Elissa** (338-388): her first two menus end with "Sorry, I need to go.", which ends the talk with that
   line. The letter option is in her first menu.
 - **The bookcase** 6292 at 3366,3332, approached from 3366,3333 (467): "You search the bookcase..." one tick
   after arriving, then two ticks later either the notes and an item box (470, 479) or, with the notes held,
-  "You already have Varmen's expedition notes, so you find nothing of interest." (475). The Dig Site's
+  "You already have Varmen's expedition notes, so you find nothing of interest." (475). The same after the quest, for a player who carries none (rsprox.net 3232, 1454-1456).
+  The Dig Site's
   bookcase 17320 beside it is that plugin's.
 - **Elissa after the quest** (1931-1941): "What do you do here? | What is this place? | Sorry, I need to go."
 - **The notes** (486-498): Read sets golem_b 3 and opens book 392, "The Ruins of Uzer".
@@ -86,7 +98,11 @@ The temple door 6310 is 6363 "Open" below stage 5 and 6364 "Enter" from stage 5 
   the statuette is placed (stage 4); Dig Site, Bone Voyage and Shield of Arrav ask `the-golem:curator-step`. "Talk about Fossil
   Island." leads to "I've got some questions regarding Fossil Island." and its own menu (561-576).
 - **Pickpocket** (649-651): animation 881, synth sound 2581 with delay 10, the key and an item box. No XP.
-  Before stage 3: "The curator doesn't seem to have anything of value." (Wiki).
+  Before stage 3 he only gives "The curator doesn't seem to have anything of value." (Wiki; no public recording). From then
+  on, with nothing to take, the same animation, no sound, and "You attempt to pick the curator's pocket, but he doesn't
+  have anything of note." (rsprox.com `db46b082` tick 1063 with this quest's key held; `8904ca58` tick 1079 with the quest
+  complete, just after Ethically Acquired Antiquities' storeroom key; inferred between the two). His menu has the statuette
+  option first, or second after "Talk about Fossil Island." (558; `db46b082` 1033).
 - **The case** 24626 (665-761): Study opens vm_timeline 534 with model 25576, then 25568 with the stolen line
   (670, 680). Open with the key gives the statuette and varbit 355 at once, and the item box two ticks later
   (676-679). The key on the emptied case gives another the same way (758-761). The statuette on the golem
@@ -100,14 +116,24 @@ The temple door 6310 is 6363 "Open" below stage 5 and 6364 "Enter" from stage 5 
   out lands on 2721,4911,0 with the same spam message (1250).
 - **The throne** (1230): the hammer used with a chisel carried gives two each of ruby, emerald and sapphire,
   animation 881, synth sound 2581, and an item box with a ruby.
+- **First free slot**: the dye, the pen and the program don't keep the slot of what they were made from: what is used up
+  goes, and they land in the first free one (`2f3fc822` 16953 and 17806, `27244c35` 7969).
+- **The black mushroom** (1283): animation 832, sound 2581 and an item box; every pick gives one (Wiki: "Pick a second for
+  Shadow of the Storm"). With a full pack it falls at the player's feet, with the same animation, sound and box, for them
+  alone and for 200 ticks, and the next pick goes into a freed slot all the same (rsprox.net 1694, ticks 918-925, the same
+  loc in the Goblin Cave). `BlackMushrooms.Quests.js` serves both places.
 - **Black dye and the pen** (1309, 1388): the mushroom crushed into a carried vial is an item box with the
-  dye. The feather on the dye becomes the pen in an item box, and the dye is kept (1388, and local 1001607).
-- **The program** (1405-1406): one tick after the pen on papyrus, the papyrus becomes the program in an item
-  box reading "You write on the papyrus:<br>YOUR TASK IS DONE". The pen is kept.
-- **The implement** (1429-1430): "You insert the key and the golem's skull hinges open." (game message).
+  dye, "You crush the mushroom and create some black dye." The feather on the dye becomes the pen in an item box, and the dye is kept (1388, and local 1001607).
+- **The program** (1406): with the click (rsprox.com `db46b082` 1470, `f1a43838` 2281), the papyrus becomes the
+  program in an item box reading "You write on the papyrus:<br>YOUR TASK IS DONE". The pen is kept.
+- **The implement** (1429-1430): "You insert the key and the golem's skull hinges open." (game message). The skull
+  shuts by itself 11 ticks later, "The golem's skull shuts automatically.", the program carried or not (rsprox.com
+  `db46b082` ticks 1527-1538), or once a talk, box or window that is up by then has closed (1544-1566), the
+  quest journal's floating one among them. The program on the
+  shut skull: "You can't see a way to put the instructions in the golem's skull." (1538).
 - **Completion** (1434-1442): the program plays synth sound 1849 and three lines. Continuing the last takes the
-  program and completes: 1 quest point, 1,000 Crafting and 1,000 Thieving XP, the scroll with the statuette
-  at 78,126. Closing the scroll shuts the skull with "The golem's skull shuts automatically."
+  program and completes: 1 quest point, 1,000 Crafting and 1,000 Thieving XP, jingle 152 ("quest complete 1"), the
+  scroll with the statuette at zoom 400 on 78,126 (rsprox.com `db46b082` 1564). The skull shuts as the scroll closes.
 - **Rewards and unlocks** (Wiki): the carpet between Shantay Pass and Uzer opens with completion
   (`MagicCarpets.plugin.js`; the capture rides it at 1485-1505). The quest is required for Shadow of the
   Storm, the Medium Desert Diary and Recipe for Disaster.
@@ -118,33 +144,39 @@ Captured at stages 2 (100, 135, 333, 522), 3 (689), 4 (1121), 6 (1209) and 7 (12
 lines. The lines for stage 1, golem_b 2 before the notes are read, stage 3 before the statuette is taken,
 stage 5 and the completed quest are ours: no capture opens the journal there.
 
+## Leaving half-way
+
+Ours (no public recording). A talk, a menu or a box with something behind it counts only for a living player on the
+tile it opened on, in the same copy of the map and with no teleport begun since. Moved away, dead or gone, they get
+nothing from the line, option or box still on their screen: no stage, item, reward, next line or menu. Another feature's
+box over a line or a box of the quest's takes its own Continue: the talk is over, and nothing else is closed. The
+bookcase's find and the statuette's box, two ticks after the click, come only to a player who is still there, begins no
+teleport and has had nothing else open since; what is open stays. The statuette is theirs already. `server/tests/the-golem-exits.test.cjs` leaves every
+talk of the quest's page at each line and menu by a move, a teleport spell and tablet, death, a logout, a walk, Escape,
+the run orb, an emote, a copy of the map and six kinds of box over it.
+
 ## Recorded differences
 
-The Wiki's wording is kept; the capture says:
-
-- Pickpocketing the curator: "You pick the curator's pocket and steal a key." (651, and local 1001607). The
-  Wiki's "You steal a tiny key." is used.
-- Crushing the mushroom: "You crush the mushroom and create some black dye." (1309, and local 1001607). The
-  Wiki's "You crush the mushroom and pour the juice into a vial." is used.
-- "Damage... severe... task... incomplete..." with a lower-case "task" (25). The Wiki's capital is kept.
-- Three obvious slips in the Wiki transcript are corrected to the capture (as Rum Deal's start prompt was):
-  the start prompt's "Yes."/"No." (Wiki "Yes"/"No", tick 26), Elissa's "I wrote"/"That" (Wiki "AI wrote",
-  a lower-case "that", ticks 375-376), and "The golem's skull shuts automatically." (Wiki "golems", tick 1442).
-- The curator's menu lists the statuette option second (558). The Wiki's order, fourth, is kept.
+- The Wiki transcript's slips are corrected to the recordings: the start prompt's "Yes."/"No." (Wiki "Yes"/"No", tick
+  26), Elissa's "I wrote"/"That" (Wiki "AI wrote", a lower-case "that", ticks 375-376), and "The golem's skull shuts
+  automatically." (Wiki "golems", tick 1442).
 - Entering the throne room, live sends the music unlock before "You step into the portal." (1195); ours after
   (the region music system).
+- Live sets busy (varbit 12393) under every talk and box from its second tick (`27244c35` 7113-7125); ours only under the
+  letter, the notes and the display case.
 
 ## Not covered
 
 - Ours (no source): the Crafting refusals for the repair and the program, the full-inventory refusal at the
-  throne, the curator's line once the key has been taken, the skull shutting a tick after the implement
-  when no program is carried (Wiki: it shuts; the delay is not recorded), Elissa's letter option hidden until
-  the letter is read, the letter read before the start moving nothing, and the key giving no statuette once
-  one is in its alcove.
+  throne, Elissa's letter option hidden until the letter is read and the quest started, and the key giving no
+  statuette once one is in its alcove.
 - Black dye's Empty option does nothing; no recording empties it.
-- The quest-history varbits (last_quest_*, last_started_*, last_completed_*) live sends are not sent by
-  QuestRuntime for any quest.
-- Picking a black mushroom with one held shows the box and gives none (unchanged; not recorded).
+- No public recording: "No." at the start, clay before the start, the golem at stages 1 and 5 and after the quest, Elissa's
+  other questions, "Well, I, er, just want it.", the case without the key or with the statuette taken, a second statuette
+  in an alcove, a turn once they are locked, the throne, the pen before the skeleton is seen, the mushroom without a vial.
+  They play the Wiki's words, or the capture's where it has them (above).
+- Ours: the notes, the key and the statuette are handed out again only to a player who owns none in the pack, the bank, on
+  the ground, in a grave or at Death's Office.
 
 ## Runs
 

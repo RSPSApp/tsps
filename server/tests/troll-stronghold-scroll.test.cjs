@@ -37,7 +37,7 @@ test("Dunstan's heirloom: the jingle, the scroll's talisman and its three lines"
   await h.continueLine(f);
   assert.equal(h.quest().isComplete(f.player), true);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.LAW_TALISMAN), 1);
-  assert.deepEqual(sent.filter(([name]) => name === "sendJingle"), [["sendJingle", 152, 0]]);
+  assert.deepEqual(sent.filter(([name]) => name === "sendJingle"), [["sendJingle", 152, 6325]]);
   assert.deepEqual(sent.filter(([name, uid]) => name === "sendInterfacePosition" && uid === MODEL).map(([, , ...at]) => at), [[78, 128]]);
   assert.deepEqual(f.calls.filter(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === MODEL)
     .map(({ args }) => args.slice(1)), [[core.ItemIdentifiers.LAW_TALISMAN, 400]]);

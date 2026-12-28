@@ -132,3 +132,70 @@ test("failed feathers spend the ten and keep the tip", async (t) => {
   assert.ok(said(f).includes("You fail to attach the feathers to the dart tip."));
   assert.deepEqual([has(f, "FEATHER"), has(f, "PROTOTYPE_DART_TIP"), has(f, "PROTOTYPE_DART"), h.stage(f)], [10, 1, 0, 14]);
 });
+
+// ---- Coloured feathers (Wiki, Prototype dart: a recipe for each kind, ten of one kind)
+
+const COLOURED = ["YELLOW_FEATHER", "ORANGE_FEATHER", "RED_FEATHER", "BLUE_FEATHER", "BROWN_FEATHER", "BLACK_FEATHER", "STRIPY_FEATHER", "GRYPHON_FEATHER", "STYMPHIKE_FEATHER"];
+const REVERSED = COLOURED.filter((kind) => kind !== "GRYPHON_FEATHER");
+function withFeathers(t, stacks, roll = 0) {
+  const f = enter(t, { stage: 14, items: ["PROTOTYPE_DART_TIP"] });
+  for (const [kind, amount] of Object.entries(stacks)) f.player.getInventory().adds(h.core.ItemIdentifiers[kind], amount);
+  train(f, "FLETCHING", 10);
+  t.mock.method(Math, "random", () => roll);
+  return f;
+}
+
+test("ten of any coloured feather make the dart, and only the kind used is spent", async (t) => {
+  for (const kind of COLOURED) {
+    const f = withFeathers(t, { FEATHER: 12, [kind]: 12 });
+    await useOnItem(f, kind, "PROTOTYPE_DART_TIP");
+    await play(f);
+    assert.deepEqual([kind, has(f, kind), ...dartState(f)], [kind, 2, null, 12, 0, 1, 15]);
+  }
+  for (const kind of REVERSED) {
+    const f = withFeathers(t, { FEATHER: 12, [kind]: 12 });
+    await useOnItem(f, "PROTOTYPE_DART_TIP", kind);
+    await play(f);
+    assert.deepEqual([kind, has(f, kind), ...dartState(f)], [kind, 2, null, 12, 0, 1, 15]);
+  }
+});
+
+test("a failed try spends ten of the coloured feather used, and no others", async (t) => {
+  const f = withFeathers(t, { FEATHER: 10, RED_FEATHER: 20 }, 0.999);
+  await useOnItem(f, "RED_FEATHER", "PROTOTYPE_DART_TIP");
+  await play(f);
+  assert.ok(said(f).includes(FEATHERS_FAIL));
+  assert.deepEqual([has(f, "RED_FEATHER"), ...dartState(f)], [10, null, 10, 1, 0, 14]);
+});
+
+test("two kinds do not add up to ten, and a kind dropped at the second box ends the dart with nothing spent", async (t) => {
+  const mixed = withFeathers(t, { RED_FEATHER: 5, BLUE_FEATHER: 5 });
+  await useOnItem(mixed, "RED_FEATHER", "PROTOTYPE_DART_TIP");
+  h.ticks(mixed, 3);
+  assert.ok(said(mixed).includes("You need 10 feathers to fletch the prototype dart."));
+  assert.deepEqual([has(mixed, "RED_FEATHER"), has(mixed, "BLUE_FEATHER"), ...dartState(mixed)], [5, 5, null, 0, 1, 0, 14]);
+
+  const dropped = withFeathers(t, { FEATHER: 10, RED_FEATHER: 10 });
+  await useOnItem(dropped, "RED_FEATHER", "PROTOTYPE_DART_TIP");
+  await play(dropped, [], ({ text }) => text === SECOND_BOX);
+  assert.equal(h.shown(dropped)?.text, SECOND_BOX);
+  dropped.player.getInventory().deleteNumber(h.core.ItemIdentifiers.RED_FEATHER, 1);
+  await play(dropped);
+  assert.deepEqual([has(dropped, "RED_FEATHER"), ...dartState(dropped)], [9, null, 10, 1, 0, 14]);
+});
+
+test("the tip used on gryphon feathers does nothing (Wiki, Gryphon feather)", async (t) => {
+  const f = withFeathers(t, { GRYPHON_FEATHER: 10 });
+  await useOnItem(f, "PROTOTYPE_DART_TIP", "GRYPHON_FEATHER");
+  await play(f);
+  assert.deepEqual([has(f, "GRYPHON_FEATHER"), ...dartState(f)], [10, null, 0, 1, 0, 14]);
+});
+
+test("Al Shabim counts ten of one coloured feather as his feathers, and not ten of two kinds", (t) => {
+  const missing = (stacks) => {
+    const f = enter(t, { stage: 12, items: ["TECHNICAL_PLANS", "BRONZE_BAR", "HAMMER"] });
+    for (const [kind, amount] of Object.entries(stacks)) f.player.getInventory().adds(h.core.ItemIdentifiers[kind], amount);
+    return h.PM.emitNpcDialogueCondition({ player: f.player, npcId: AL_SHABIM, text: "If the player is missing the feathers:" });
+  };
+  assert.deepEqual([missing({ STRIPY_FEATHER: 10 }), missing({ RED_FEATHER: 5, BLUE_FEATHER: 5 })], [false, true]);
+});

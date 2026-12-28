@@ -168,7 +168,7 @@ test("the rug and curtain menus list the League rows, greyed until the materials
   const f = owner(t);
   const rugs = openMenu(t, f, PARLOUR, "RUG");
   assert.equal(leagueRow(rugs, 5528)[5], 0, "the League rug is listed greyed without the item");
-  assert.equal(rugs.menuRowIds.includes(DEADMAN_ROW), false);
+  assert.equal(rugs.menuRowIds.includes(DEADMAN_ROW), true);
   f.player.getPacketSender().sendInterfaceRemoval();
 
   f.inventory.add(new core.Item(RUG_ITEM), false);
@@ -179,7 +179,7 @@ test("the rug and curtain menus list the League rows, greyed until the materials
   giveMaterials(f.inventory, "LEAGUE_RUG");
   const withRug = openMenu(t, f, PARLOUR, "RUG");
   assert.equal(leagueRow(withRug, 5528)[5], 1, "the rug and cloth make the row buildable");
-  assert.equal(withRug.menuRowIds.includes(DEADMAN_ROW), false);
+  assert.equal(withRug.menuRowIds.includes(DEADMAN_ROW), true);
   f.player.getPacketSender().sendInterfaceRemoval();
 
   const curtains = openMenu(t, f, PARLOUR, "CURTAINS");
@@ -356,7 +356,7 @@ test("a hall stair space offers the League rug, which draws on the rug tiles", (
   const f = owner(t, { rooms: { "4,6": { roomKey: "SKILL_HALL_UP", rotation: 0, furniture: {} } } });
   const menu = openMenu(t, f, HALL, "SKILL_HALL_STAIRS_UP");
   assert.equal(leagueRow(menu, 5528)[5], 0, "the stair League rug is listed greyed without the item");
-  assert.equal(menu.menuRowIds.includes(DEADMAN_ROW), false);
+  assert.equal(menu.menuRowIds.includes(DEADMAN_ROW), true);
   f.player.getPacketSender().sendInterfaceRemoval();
 
   giveMaterials(f.inventory, "HALL_LEAGUE_RUG");

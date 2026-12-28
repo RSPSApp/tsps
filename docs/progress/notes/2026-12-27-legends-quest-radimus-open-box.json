@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Legends' Quest",
+  "note": "2026-12-27, branch fix/legends-quest-rsprox-parity: Talk-to on Radimus Erkle after the fourth training claim is taken over only while his last line is the open chatbox. Over any other chatbox, such as the claim's own, the click goes the usual way and he answers at once, as live does between two claims (rsprox.com fa746e61 t8632, t8679); before, the first click was swallowed. A bank, prompt or make menu over the line still completes nothing. Verified by server/tests/legends-quest-exits.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/legendsquest/TalkGuild.LegendsQuest.js",
+    "server/plugins/quests/legendsquest/Talk.LegendsQuest.js",
+    "server/tests/legends-quest-exits.test.cjs"
+  ]
+}

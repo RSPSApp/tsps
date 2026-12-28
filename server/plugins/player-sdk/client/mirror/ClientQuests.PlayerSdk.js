@@ -36,10 +36,18 @@ function questRows(core) {
   return { rows, nameOfRow: new Map(rows.map(({ quest, row }) => [row.rowId, quest.name])) };
 }
 
+/** Whether the client is on the permanent Deadman world, by the world flags it was sent (scripts 1138, 6942 and 2237). */
+function permanentDeadman(core, vars) {
+  const flags = vars.varps[core.CacheDefinitions.getVarpId("map_flags_cached")] ?? 0;
+  const bit = (n) => (flags >> n & 1) === 1;
+  return bit(29) && !bit(30) && !bit(26) && !(bit(25) && !bit(23) && bit(4));
+}
+
 /**
  * Every quest as the quest list and its overview show it: `{ name, state, members, difficulty, requirements, startNpc, start }`.
  * `state` is "not_started", "in_progress" or "complete": the quest's var as sent, against the cache row's start and end states.
- * `requirements` is in `unmetRequirements`' shape (`skills` by name, `quests` by name) plus `questPoints` and `combat`.
+ * `requirements` is in `unmetRequirements`' shape (`skills` by name, `quests` by name) plus `questPoints` and `combat`;
+ * on the permanent Deadman world the list leaves Defence levels out (script 5992).
  * `query`: `name` (one quest), `state` (only quests in it).
  */
 function questStates(core, vars, query = {}) {
@@ -47,6 +55,7 @@ function questStates(core, vars, query = {}) {
   const { rows, nameOfRow } = questRows(core);
   const skillName = new Map(Object.keys(core.Skill).filter((key) => typeof core.Skill[key]?.getIndex === "function")
     .map((key) => [core.Skill[key].getIndex(), key.toLowerCase()]));
+  const noDefence = permanentDeadman(core, vars);
   const out = [];
   for (const { quest, row } of rows) {
     if (query.name && quest.name !== query.name) continue;
@@ -58,7 +67,10 @@ function questStates(core, vars, query = {}) {
     if (query.state && state !== query.state) continue;
     const skills = {};
     const stats = row.requirement_stats ?? [];
-    for (let i = 0; i + 1 < stats.length; i += 2) skills[skillName.get(stats[i]) ?? String(stats[i])] = stats[i + 1];
+    for (let i = 0; i + 1 < stats.length; i += 2) {
+      if (noDefence && stats[i] === core.Skill.DEFENCE.getIndex()) continue;
+      skills[skillName.get(stats[i]) ?? String(stats[i])] = stats[i + 1];
+    }
     const coord = first(row.startcoord);
     const npc = first(row.startnpc);
     out.push({

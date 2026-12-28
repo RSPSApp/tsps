@@ -1142,6 +1142,8 @@ function string(value: string): Buffer {
 /** Chatbox channels a game message can go to (the cache's chat types, as rsprox names them). */
 export const ChatType = {
   GAME: 0,
+  /** The engine's own answers, such as "Nothing interesting happens." (rsprox `type=engine`; RuneLite ENGINE). */
+  ENGINE: 4,
   /** Autochat: a phrase the sender's client repeats; the chatbox colours it as "Auto chat". */
   AUTOTYPER: 90,
   /** Autochat from a player with a mod crown. */
@@ -1239,6 +1241,19 @@ const LEGACY_CHAT_COLOURS: Record<string, string> = {
   whi: "ffffff", bla: "000000", lre: "ff9040", dre: "800000", dbl: "000080",
   or1: "ffb000", or2: "ff7000", or3: "ff3000", gr1: "c0ff00", gr2: "80ff00", gr3: "40ff00",
 };
+
+/**
+ * The name a private message shows for `player`, with the same `<img=N>` chat icons
+ * public chat puts in front of the name. Live MESSAGE_PRIVATE carries that crown as
+ * `chatCrownType`; MESSAGE_PRIVATE_ECHO has no crown, so the outgoing line stays the
+ * recipient's name alone.
+ */
+export function privateMessageFrom(player: { getDisplayName?: () => string; getChatIcons?: () => readonly number[] } | null | undefined): string {
+  const icons = (player?.getChatIcons?.() ?? [])
+    .map((icon) => `<img=${icon}>`)
+    .join("");
+  return `${icons}${player?.getDisplayName?.() ?? ""}`;
+}
 
 export function encodeChatMessage(
   messageType: "game" | "public" | "private_in" | "private_out" | "channel" | "clan" | "trade" | "server",
@@ -2938,9 +2953,9 @@ export function encodePlayJingle(jingleId: number, delay = 0): Buffer {
 
 /** MidiSongV2 fades, in client cycles (20 ms). */
 export type SongFades = { fadeOutDelay: number; fadeOutSpeed: number; fadeInDelay: number; fadeInSpeed: number };
-/** What live sends for a region change (RSProx's MidiSongV2 defaults; every region change in the rsprox captures). */
+/** What live sends from one song to another (RSProx's MidiSongV2 defaults). */
 export const SONG_FADE_DEFAULTS: SongFades = { fadeOutDelay: 0, fadeOutSpeed: 60, fadeInDelay: 60, fadeInSpeed: 0 };
-/** What live sends with the current track right before a jingle. */
+/** What live sends with a song after silence, and with the silence right before a jingle. */
 export const SONG_NO_FADES: SongFades = { fadeOutDelay: 0, fadeOutSpeed: 0, fadeInDelay: 0, fadeInSpeed: 0 };
 
 export function encodePlaySong(trackId: number, fades: SongFades = SONG_FADE_DEFAULTS): Buffer {

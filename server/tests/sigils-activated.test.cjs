@@ -83,9 +83,21 @@ test("Finality: the next special rolls accurate within 12 seconds, an ordinary a
   assert.equal(roll(), false, "used up");
 });
 
-test("Porcupine reflects 4 to the attacker of a hit taken for 25 seconds", (t) => {
+/** Trains Attack, Strength, Defence and Hitpoints to `level` (combat level 80 at 70, 81 at 71). */
+function train(player, level) {
+  const { Skill } = require("../dist/game/model/Skill");
+  const { SkillManager } = require("../dist/game/content/skill/SkillManager");
+  const skills = player.getSkillManager();
+  for (const skill of [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.HITPOINTS]) {
+    skills.setExperience(skill, SkillManager.getExperienceForLevel(level));
+    skills.setMaxLevel(skill, level).setCurrentLevel(skill, level, false);
+  }
+}
+
+test("Porcupine reflects to the attacker of a hit taken for 25 seconds: 2 up to combat level 80, 4 from 81", (t) => {
   at(t, 100);
   const { player, use } = actor(t, "the Porcupine");
+  train(player, 71);
   const queued = [];
   const attacker = { isPlayer: () => false, isNpc: () => true, getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => queued.push(...hits.map((h) => (assert.equal(h.getSource(), player), h.getDamage()))) }) }) };
   t.mock.method(core.CombatFactory, "canReceiveRecoil", () => true);
@@ -98,6 +110,14 @@ test("Porcupine reflects 4 to the attacker of a hit taken for 25 seconds", (t) =
   assert.deepEqual(queued, [4], "a landed hit only, nothing for a blocked one");
   hitMe(3, 2);
   assert.deepEqual(queued.splice(1), [4, 4], "each hitsplat of a special");
+  train(player, 70);
+  assert.equal(player.getSkillManager().getCombatLevel(), 80);
+  hitMe(7);
+  assert.deepEqual(queued.splice(1), [2], "combat level 80");
+  train(player, 71);
+  assert.equal(player.getSkillManager().getCombatLevel(), 81);
+  hitMe(7);
+  assert.deepEqual(queued.splice(1), [4], "combat level 81");
   at(t, 100 + 44);
   hitMe(7);
   assert.deepEqual(queued, [4], "ended");

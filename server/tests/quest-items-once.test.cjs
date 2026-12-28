@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/quest-items-once.test.cjs
 // Quest items given again when they are lost: A Tail of Two Cats' recipe, from Unferth's bookcase to someone with none
-// anywhere, and Eadgar's replacement fake man, for someone not carrying one. Real Player, packets, plugins, cache and
+// anywhere, Eadgar's replacement fake man, for someone not carrying one, Ketla's blackstone fragment and Father Urhney's
+// Amulet of ghostspeak, for someone who owns none. Real Player, packets, plugins, cache and
 // map through the quest harness.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
@@ -10,7 +11,7 @@ const BOOKCASE = [2917, 3559];
 let I;
 
 before(async () => {
-  await h.setup([[2924, 3565], [2891, 3676]]);
+  await h.setup([[2924, 3565], [2891, 3676], [2645, 6440], [3147, 3175]]);
   I = h.core.ItemIdentifiers;
 });
 after(() => h.teardown());
@@ -170,4 +171,85 @@ test("with a full pack the fake man lands on the ground, once", async (t) => {
   assert.equal(dropped.length, 1);
   const at = dropped[0].getPosition(), here = f.player.getLocation();
   assert.deepEqual([at.getX(), at.getY()], [here.getX(), here.getY()]);
+});
+
+// ---- Desert Treasure II: the blackstone fragment, from Ketla's workbench after the quest and from Ketla during it
+
+const LASSAR = "desert-treasure-ii:lassar", ON_BENCH = "There's a Blackstone Fragment on the workbench.";
+const lassar = (t, stage) => {
+  h.key = "desert_treasure_ii";
+  const f = h.actor(t, { stage, at: [2646, 6440, 0], done: [], attributes: { [LASSAR]: { entered: true, cameTo: true, ringShown: true, blackstone: true, ropeTied: true } } });
+  for (let i = 0; i < 2; i++) { h.PM.emitPlayerProcess({ player: f.player }); h.tick(f); }
+  return f;
+};
+const ketlaGives = (f) => h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, npcId: h.core.NpcIdentifiers.KETLA, stepId: "5mQjA2" });
+
+for (const [where, put] of Object.entries(ELSEWHERE).filter(([where]) => where !== "worn")) {
+  test(`no second blackstone fragment, plain or glowing, for one ${where}, and another once it is lost`, async (t) => {
+    for (const owned of [I.BLACKSTONE_FRAGMENT, I.BLACKSTONE_FRAGMENT_2]) {
+      const after = lassar(t, 12);
+      const remove = put(after, owned);
+      t.after(remove);
+      await h.clickObject(after, 49486, [2645, 6440]);
+      assert.equal(h.shown(after), null, "the workbench has nothing");
+      ketlaGives(after);
+      assert.equal(count(after, I.BLACKSTONE_FRAGMENT_2), 0, "nor does Ketla");
+      remove();
+      await h.clickObject(after, 49486, [2645, 6440]);
+      assert.equal(h.shown(after)?.title, ON_BENCH);
+      await h.choose(after, "Take it.");
+      assert.equal(count(after, I.BLACKSTONE_FRAGMENT_2), 1);
+    }
+    const during = lassar(t, 7);
+    const remove = put(during, I.BLACKSTONE_FRAGMENT_2);
+    t.after(remove);
+    await h.clickObject(during, 49486, [2645, 6440]);
+    assert.equal(h.shown(during), null, "nor the workbench during the quest");
+    ketlaGives(during);
+    assert.equal(count(during, I.BLACKSTONE_FRAGMENT_2), 0, "nor Ketla during the quest");
+    remove();
+    ketlaGives(during);
+    assert.equal(count(during, I.BLACKSTONE_FRAGMENT_2), 1);
+  });
+}
+
+// ---- The Restless Ghost: Father Urhney's Amulet of ghostspeak
+
+const LOST_AMULET = "I've lost the Amulet of Ghostspeak.";
+const STORED = "You come here wasting my time... Has it even occurred to you that you've got it stored somewhere? Now GO AWAY!";
+const urhney = (t, stage) => {
+  h.key = "the_restless_ghost";
+  const f = h.actor(t, { stage, at: [3147, 3175, 0], done: [] });
+  f.urhney = h.spawn(f, h.core.NpcIdentifiers.FATHER_URHNEY, [3147, 3174, 0]);
+  return f;
+};
+const askUrhney = async (f) => {
+  f.player.getPacketSender().sendInterfaceRemoval();
+  return (await h.converse(f, () => h.talk(f, f.urhney), [LOST_AMULET])).join("\n");
+};
+
+for (const [where, put] of Object.entries(ELSEWHERE).filter(([where]) => !["worn", "on the ground"].includes(where))) {
+  test(`Urhney gives no second amulet for one ${where}, and another once it is lost`, async (t) => {
+    for (const stage of [2, 5]) {
+      const f = urhney(t, stage);
+      const remove = put(f, I.GHOSTSPEAK_AMULET);
+      t.after(remove);
+      assert.ok((await askUrhney(f)).includes(STORED));
+      assert.equal(count(f, I.GHOSTSPEAK_AMULET), 0);
+      remove();
+      assert.ok(!(await askUrhney(f)).includes(STORED));
+      assert.equal(count(f, I.GHOSTSPEAK_AMULET), 1);
+    }
+  });
+}
+
+test("Urhney gives another amulet for one dropped (Wiki: the drop trick) and for an enchanted one", async (t) => {
+  const dropped = urhney(t, 5);
+  t.after(ELSEWHERE["on the ground"](dropped, I.GHOSTSPEAK_AMULET));
+  await askUrhney(dropped);
+  assert.equal(count(dropped, I.GHOSTSPEAK_AMULET), 1);
+  const enchanted = urhney(t, 5);
+  enchanted.player.getInventory().add(new h.core.Item(I.GHOSTSPEAK_AMULET_2, 1), false);
+  await askUrhney(enchanted);
+  assert.equal(count(enchanted, I.GHOSTSPEAK_AMULET), 1);
 });

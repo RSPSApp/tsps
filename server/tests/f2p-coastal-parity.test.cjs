@@ -6,6 +6,7 @@ const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const { getRegisteredQuests } = require('../plugins/quests/QuestRuntime');
+const { Inventory } = require('../dist/game/model/container/impl/Inventory');
 const { MAX_STACK_AMOUNT } = require('../dist/game/model/container/StackType');
 const core = PluginManager.getCoreApi();
 before(async () => {
@@ -78,6 +79,8 @@ function player() {
   let location = new core.Location(3228, 3369, 0), area = null, transform = -1, running = false;
   const index = actorIndex++;
   const inventory = {
+    get(slot) { return { getId: () => [...items.keys()][slot] }; },
+    deleteAtSlot(slot, amount) { this.deleteNumber(this.get(slot).getId(), amount); },
     getAmount: (id) => items.get(id) || 0,
     getAddableAmount: (item) => {
       assert.equal(item.getId(), core.ItemIdentifiers.COINS, 'this mock only models coin capacity');
@@ -178,13 +181,13 @@ test("Pirate's Treasure crate packing uses the captured message boxes and Luthas
 
   // Without Luthas's employment the crate refuses the banana (rsprox 4287).
   p.items.set(1963, 1);
-  q.call('onItemOnObject', { player: p, objectId: crate, itemId: 1963 });
+  q.call('onItemOnObject', { player: p, objectId: crate, itemId: 1963, itemSlot: 0 });
   assert.deepEqual(p.messages, ['The crate is completely empty.', 'Why would I want to do that?']);
   assert.equal(p.items.get(1963), 1);
 
   // A single banana is a message box, not game chat.
   p.attributes.set('pirates-treasure.employment', 1);
-  q.call('onItemOnObject', { player: p, objectId: crate, itemId: 1963 });
+  q.call('onItemOnObject', { player: p, objectId: crate, itemId: 1963, itemSlot: 0 });
   assert.equal(p.attributes.get('pirates-treasure.bananas'), 1);
   const boxes = () => p.packets.filter(([method, , uid]) => method === 'sendString' && uid === ((229 << 16) | 3))
     .map(([, text]) => text);
@@ -287,6 +290,65 @@ test('Prince Ali three beers progress30→31→40, rescue needs Keli tied, and H
   assert.equal(q.quest.getStage(p), 100); assert.equal(p.items.get(2418), 1); assert.equal(p.items.get(2419), 0);
   q.emit('npc-dialogue:action', { player: p, npcId: core.NpcIdentifiers.CHANCELLOR_HASSAN, stepId: 'ctDkjC' });
   assert.equal(q.quest.getStage(p), 110); assert.equal(p.items.get(995), 700); assert.equal(p.items.get(2418), 0);
+});
+
+// f5089c30 t3582–3586: rope in slot 5, then varp 273 changes from 40 to 50 as slot 5 clears.
+function keliRopes() {
+  const q = register('PrinceAliRescue', 'prince_ali_rescue'), p = player();
+  q.quest.setStage(p, 40);
+  const inventory = new Inventory(p);
+  p.getInventory = () => inventory;
+  const rope = core.ItemIdentifiers.ROPE;
+  for (const slot of [0, 5]) inventory.setItem(slot, new core.Item(rope, 1));
+  const tie = slot => q.call('onItemOnNpc', { player: p, npcId: core.NpcIdentifiers.LADY_KELI,
+    itemId: rope, slot, item: inventory.get(slot) });
+  return { q, p, inventory, rope, tie };
+}
+
+test('Prince Ali: tying Keli spends the selected rope on tick three even after another click', () => {
+  const { q, p, inventory, rope, tie } = keliRopes();
+  tie(5);
+  tie(0);
+  q.tick(2);
+  assert.equal(inventory.getAmount(rope), 2);
+  assert.equal(q.quest.getStage(p), 40);
+  q.tick(1);
+  assert.equal(inventory.forSlot(5).getId(), -1);
+  assert.equal(inventory.forSlot(0).getId(), rope);
+  assert.equal(q.quest.getStage(p), 50);
+});
+
+test('Prince Ali: removing the selected rope during the delay leaves the other rope for a retry', () => {
+  const { q, p, inventory, rope, tie } = keliRopes();
+  tie(5);
+  q.tick(1);
+  inventory.deleteAtSlot(5, 1);
+  q.tick(2);
+  assert.equal(inventory.forSlot(0).getId(), rope);
+  assert.equal(q.quest.getStage(p), 40);
+  tie(0);
+  q.tick(3);
+  assert.equal(inventory.getAmount(rope), 0);
+  assert.equal(q.quest.getStage(p), 50);
+});
+
+test('Prince Ali: swapping the two ropes during the delay does not spend the replacement', () => {
+  const { q, p, inventory, rope, tie } = keliRopes();
+  tie(5);
+  const selected = inventory.get(5);
+  inventory.setItem(5, inventory.get(0));
+  inventory.setItem(0, selected);
+  q.tick(3);
+  assert.equal(inventory.getAmount(rope), 2);
+  assert.equal(q.quest.getStage(p), 40);
+});
+
+test('Prince Ali: the dialogue path still ties Keli without a selected slot', () => {
+  const { q, p, inventory, rope } = keliRopes();
+  q.emit('npc-dialogue:action', { player: p, npcId: core.NpcIdentifiers.LADY_KELI, stepId: 'aw4xu7' });
+  q.tick(3);
+  assert.equal(inventory.getAmount(rope), 1);
+  assert.equal(q.quest.getStage(p), 50);
 });
 
 const reachLine = (q, p, npcId, text) => {

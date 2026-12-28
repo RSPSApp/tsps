@@ -18,6 +18,7 @@
  */
 const Shared = require("./Shared.Araxxor");
 const CombatAchievements = require("./CombatAchievements.Araxxor");
+const { attackWeaponName } = require("../../combat/effects/AttackWeapon");
 
 let api = null;
 let core = null;
@@ -321,15 +322,16 @@ function explodeRuptura(npc) {
   });
 }
 
-/** Wielded weapon name, "" when unarmed. */
-function weaponName(player) {
-  const weapon = player?.getEquipment?.().getWeapon?.();
-  return weapon && weapon.getId?.() >= 0 ? weapon.getDefinition?.()?.getName?.() ?? "" : "";
+/** Each player's hit on a minion, as it was made -> its guaranteed max hit, or null. */
+const guaranteed = new WeakMap();
+
+function noteMax({ player, target, hit }) {
+  if (Object.values(Shared.MINION_ID).includes(target?.getId?.())) guaranteed.set(hit, maxHitVsAraxyte(player, hit));
 }
 
 /** Wiki's bypass list for the Mirrorback's deflection: halberd, crossbow, ballista. */
-function instantKillWeapon(player) {
-  const lowered = weaponName(player).toLowerCase();
+function instantKillWeapon(player, hit = null) {
+  const lowered = attackWeaponName(hit, player);
   return INSTANT_KILL_WEAPONS.some((entry) => lowered.includes(entry));
 }
 
@@ -350,7 +352,7 @@ function crushStyle(player) {
 function maxHitVsAraxyte(player, hit) {
   const type = hit.getCombatType?.();
   if (type === core.CombatType.MAGIC) return null;
-  const lowered = weaponName(player).toLowerCase();
+  const lowered = attackWeaponName(hit, player);
   if (type === core.CombatType.RANGED) {
     if (!lowered.includes("crossbow") && !lowered.includes("ballista")) return null;
     return core.DamageFormulas.calculateMaxRangedHit(player);
@@ -371,7 +373,7 @@ function modifyHit(event) {
   const hits = hit.getHits?.() ?? [];
   if (hits.length === 0) return;
   if (isMinion && attacker?.isPlayer?.()) {
-    const max = maxHitVsAraxyte(attacker.getAsPlayer(), hit);
+    const max = guaranteed.has(hit) ? guaranteed.get(hit) : maxHitVsAraxyte(attacker.getAsPlayer(), hit);
     if (max != null && max > 0) {
       for (let index = 0; index < hits.length; index++) {
         hits[index].setDamage(index === 0 ? max : 0);
@@ -381,7 +383,7 @@ function modifyHit(event) {
   }
   if (id !== Shared.MINION_ID.mirrorback || !attacker?.isPlayer?.()) return;
   const player = attacker.getAsPlayer();
-  if (instantKillWeapon(player)) return;
+  if (instantKillWeapon(player, hit)) return;
   const type = hit.getCombatType?.();
   if (type === core.CombatType.MAGIC || type === core.CombatType.RANGED) return;
   // Wiki: only melee "within melee distance" recoils. A tile between the player and the
@@ -506,6 +508,7 @@ function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
   BonusManager = pluginApi.getBonusManager();
+  pluginApi.onPlayerDealtDamage(noteMax);
   pluginApi.onNpcHitModify(modifyHit);
   pluginApi.onCustomEvent("combat:damage-apply", mirrorbackHitSound);
   pluginApi.registerNpcCombatMethodProvider(

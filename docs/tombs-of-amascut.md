@@ -64,6 +64,14 @@ These follow the wiki's *Tombs of Amascut* mechanics:
 - **NPC hitpoints:** base × (1 + 0.4% per raid level) × party factor × path-level factor. The party factor is +90% for each of players two and three, then +60% each. Results are rounded as the Wiki's DPS calculator does: to 10 above 300 HP, to 5 above 100, and not below that. (OpenRune #274's Zebak checkpoints, 580 / 930 / 1,280 solo at raid level 0 / 150 / 300 and 1,760 for two at 150, come out the same.)
 - **NPC accuracy and defence:** attack and defence rolls × (1 + raid level / 250), applied to the roll rather than the Defence level, so drains still bite.
 - **NPC damage:** the same raid-level and path-level factors, capped at 2.5×.
+- **The cap on damage:** the Wiki caps what the raid level adds (+150%, reached at 375) and doesn't say whether the path level's part counts under that cap or on top of it. The recordings differ by attack, so each is here as recorded:
+  - Every recording that decides this is from Leagues V or Grid Master, and every player who recorded had the mastery that takes 15% off damage taken (`server/docs/leagues.md`, [phantom-muspah.md](phantom-muspah.md)). The boulders and elements don't show it: of those players' own 52 boulders at the cap 50 fit as they are and 29 after such a cut, and no whole number gives an element of 36 or 41 after it. The rock does.
+  - On top: Akkha's elements and fire, Ba-Ba's rolling boulders, and her rock in a party (`Room.damageFactorPastCap`).
+    - An element does 12 to 16 times the factors: 17 of 17 hits where the two readings differ fit (01751, 01759, 01762, 01838, 01852, 00581), 7 of 17 under one cap; `01852` 27643 has 41 at path level 5.
+    - A boulder does 13 to 17 times them: 123 of 128 hits at the cap, with all five values at each path level from 3 to 6, and all 18 below it. Under one cap 13 to 17 could never do more than 42; 48 of the 128 did. The other five, and five more under 10, are what the raider had left. Two in ordinary worlds, 39 at raid level 345 and 42 at 355, both fit at path levels 1 and 4 (39 also at 5); their path levels aren't known. At raid levels 700 and 750, which only the temporary worlds reach, the raid level's part is 3.0 (00101 20814, 234/00844).
+    - The rock does 25 times them, 67 to 70 at path levels 3 to 6; less the 15% that is the recorded 57, 58, 59 and 60 (15 hits, `01838` 1532, `01852` 28238 and 24004, `00581` 8204). In the same way all 79 hits on raiders behind cover are 3 times the factors (7, and 6 at raid level 300, path level 6), which ours don't take. That the 15% is in these numbers is inferred: no recording has the uncovered rock in an ordinary world.
+  - Under one cap: Kephri's fireball (144 of 148 hits of 40 and more are whole numbers times 2.5; 60, 57, 55 and 52 at path level 4) and Zebak's volley (97 of 122 hits at path level 3 are whole numbers times 2.5, rounded; with the path level on top 52).
+  - Not known, and left under one cap: Akkha's ordinary hits (of 103, 43 fit on top and 41 under one cap), Ba-Ba's melee and slam (61, `01838` 1536, 62, `01852` 31998, and 69, `01852` 24118, are more than the 60 they can do here), her rock at one raider alone, Zebak's roar.
 - **Damage taken, Deadly Prayers and Quiet Prayers** see every hit, the raid's own included (fireballs, orbs, falling rocks), not only its monsters' ordinary ones:
   - Damage taken counts the hitpoints lost, whatever took them, poison included. In 227/01753, 01757, 01844 and 00554, 868 of 1,037 rises of the counter match to the point; the rest share their tick with food, a bite or regeneration.
   - Deadly Prayers drains a fifth of each of the raid's hits, rounded down (01753: 25 costs 5, 47 costs 9, 50 costs 10). Poison (01753 ticks 4512 to 4632) and a player's own damage (Wiki) cost nothing. Live also spares Akkha's own attacks and some melee hits (01844 tick 2264: 52 for nothing); here those still drain.
@@ -144,6 +152,8 @@ Checked against OpenRune-Server #274, which was built against a live capture, wi
 - A blood barrage heals him twice the damage it deals.
 - A special still queued when he enrages is dropped.
 
+**From captures:** one blood cast in three is the clouds and the other two the barrage, the cycle starting anywhere (8 public and private fights). A boulder special already under way at the enrage still ends in its roar, however many enraged attacks come first.
+
 **From OpenRune, where the Wiki gives no figures:**
 
 | What | Value |
@@ -164,6 +174,16 @@ Checked against OpenRune-Server #274, which was built against a live capture, wi
 2. It bursts (2186/2185) at height 750 on a helper NPC, `SPOTANIM_ZEBAK_RANGED01_NPC` (11744), spawned for 3 ticks so it is centred on the split point. A tile graphic's height is one byte, so it can't sit that high.
 3. The fragments (2181/2187) drop from 700 to 90 over 90 cycles, arcing at 127.
 
+**Quicker from path level 4** (public and our own kills at paths 0-5; the attack interval is separate):
+
+| | Path 0-3 | Path 4+ |
+| --- | --- | --- |
+| Rise (starts at 60, or 30 enraged) ends at cycle | 120 | 90 |
+| Burst | T+4 | T+3 |
+| Fragment flight and impact graphic delay | 90 | 60 |
+| Split / impact sound delay | 120 / 90 | 90 / 60 |
+| Hit | T+8 | T+6 |
+
 **Enraged** (below 25%) he becomes `TOA_ZEBAK_ENRAGED` (11732), with the enraged attack animations (9622/9623 melee, 9626/9627 ranged) and the enraged rising projectiles (2177/2179). RuneLite names them for the enrage; OpenRune uses the enraged melee only.
 
 **Not done:** acid that ramps up the longer you stand in it (the Wiki describes it; neither source gives numbers).
@@ -180,15 +200,18 @@ Checked against a main-game rev 243 solo Expert raid (one kill each) and the pub
 - **A volatile baboon walks over other NPCs** and explodes when it is **one tile from a player**, not on a fuse. Live's 6-20 ticks from spawn are how long the walk took (7 samples, 3 rooms); ours was stopped by its own thralls and blew up at spawn+42 in one room, more than twice live's maximum. The flag is the outside-entity-collision one (`NPC.WALK_THROUGH_ENTITIES_FLAG`); live's thralls stack on each other too, so they get it as well. **That trigger is a rule from live play, not a measurement in these captures**, which show the gap at the blast (1 to 3 tiles end to end) and not what arms it - walk time and a fuse both fit. A capture with the player standing still and then running away, noting the gap on the tick `npc_mandrill_explode` (9756) starts, would settle it.
 - **Its blast is the game's 3x3 explosion**: a temporary NPC (11745) one tile south-west of the volatile carrying graphic 2249, graphic 131 on the volatile's own tile, and the sound as an area sound of range 6, five client cycles late. Ours drew two map graphics on one tile and played a per-player sound with no delay. [234/03280 tick 1141 and six more explosions]
 - **The room's sounds are area sounds**, with live's radii: a thrall arrives at range 4 (not 6), the pool's drip at range 4, the summon at 6, and the neutralise confirmation trails the pour by 30 client cycles. Sending a sound to each player already in range sent 20 of 195 pool drips in the one capture; the packet's own radius is what live uses.
-- **A baboon's shot flies at the tile** the player stood on, with an arc of 32/128 (ranged) or 50/128 (magic) of a tile and magic's angle of 15, and the second thrower throws its own 2243. Ours locked on to the player and curved onto wherever they walked, with the engine's arc. Live's ranged end height is 146 quarter units, which has no quarter value; the code sends 36 (144 on the wire), two units short.
+- **Baboon projectiles home on the player**: every live send of 2242, 2243, 2247 and 2248 names one (1,379 across public and rev 243 rooms). Arc 32/128 (ranged) or 50/128 (magic). By tiles d, a thrown one ends max(80, 67 + 4d) cycles after the send and a bolt max(50, 37 + 5d); throwers and mages shoot from 5 tiles, the shaman from 7 with its own 2248; the second thrower throws 2243. The ranged end height is 146 on the wire.
 - **A magic attack that lands sounds at the victim's tile** (158, or 227 for a splash), range 4, delayed by the flight that is still to come. Ours sent nothing but the engine's generic splash.
-- **A spawn faces one of eight ways.** Live varies the same tile from wave to wave (34 adds, 8 angles); ours had two, by row.
+- **A spawn faces the player it goes for**, to the nearest of eight directions (117 of 118 adds, rev 243), holds for two ticks (first step three ticks after the add) and first attacks at +2 at the earliest. Cursed baboons face south (18 of 18). Thralls are not held.
+- **A volatile stops beside a player and blows where it stopped**: 9756 two or three ticks after the step that got it there (31 of 31), the blast two ticks after that. Ours plays 9756 two ticks after the step.
+- **A pool hits with the venom splat** (type 5) each tick a player stands in it, not the ordinary damage splat.
+- **Live's message colours** are `@mes_hl_blu@` (Sight), `@mes_hl_pur@` (sense) and `@mes_hl_gre@` (a fix). Venom pools use rotations 0-2.
 - **The path has its own track**: `Test of Companionship` (741) from its challenge start and `toa_ambience` (730) before and after it - 730 in 41 of 41 live starts, then 741 within 0-3 ticks (+0 9, +1 7, +2 23, +3 2), and 730 back over the three ticks after the completion (+0 15, +1 13, +2 13; 19 public rev 223-239 captures). Ours left the ambience playing throughout, on the reading that a puzzle room has no track; the same captures show the Path of Scabaras on its own 738, so the room supplies its track the way the boss rooms do.
 - **A dead baboon's body waits three ticks** on its death animation, not two: 9755 to the `del` is +3 in 37 of 37 live baboon deaths. The room's end was already measured on the last corpse's removal; the corpse itself left a tick early, so the whole completion was a tick early against the kill. [deathTicks 3 for 11709-11718, the room's baboons; 37 live deaths]
 - **The room ends on the last baboon's removal tick**: the despawn animation, the `del` and "Challenge complete" are 271, 274 and 277. Starting the count at 0 hitpoints put the line two ticks early, because this server's death animation begins a tick after the hit where live's begins three later. [234/03280, and 6154/6157 in the same room of 234/03280]
 
 
-**Still to measure:** whether a **cursed** baboon also walks over other baboons (live has cursed+volatile overlaps only), the pool damage's base and factor at a known raid level, and a volatile's fuse with the player standing still.
+**Still to measure:** whether a **cursed** baboon also walks over other baboons (live has cursed+volatile overlaps only), the pool damage's base and factor at a known raid level, and the colour of the failure lines.
 
 ### Ba-Ba (Ape-ex Predator)
 
@@ -197,28 +220,35 @@ Checked against a main-game rev 243 solo Expert raid (one kill each) and the pub
 - **A boulder's box is the three columns its model covers.** The east edge used two, leaving its third column safe.
 - **A boulder a player's shot will destroy stops colliding**, as live's does: all three contacts in this run came from a boulder the player had already shot, and none of live's 10 boulder kills has one, with the player standing inside the dying boulder's box at +2 or +3 in six of them. The collision is skipped once the party's shots still in the air add up to its hitpoints. Live has no sample of the player inside that box at launch or launch + 1, so *from the launch* is the player's own rule rather than a measurement. A weak boulder dies to any hit (25 of 25), which is what makes one shot enough in practice.
 - **A block rolls seven waves**, not ten: 20 blocks of exactly seven across nine public fights, and a block is 46 ticks long against our 62.
-- **She jumps out of the block on screen**: `telejump` to her throne keeps her in view and keeps that tick's 9748 animation. A plain `moveTo` dropped her from every client for a tick, so she vanished for 1 then 4 ticks and the jump was never played.
+- **She leaps to her throne** as a 30-cycle exact move, facing (3812,5408), with 9748 (6 of 6). Her leap crushes each pile of rubble.
 - **Two baboons in a solo raid**, on one tick (352, 564); public parties of 3 to 8 get 2 to 6. Ours spawned exactly one, and the count now follows the party.
 - **The baboon and rockfall clocks run through a boulder phase.** The script's short-circuit froze them for its whole length, so the first pair came at challenge+110 instead of live's +38.
 - **Every countdown is a due cycle**, not a number counted down in the room's tick. A count armed in the attack phase was decremented by the same cycle's room phase, so each one lost its first tick and landed a tick early: the rock throw at +6 against live's +7 (3 of 3 main game, 25 of 31 public), the slam's landing at +4 against its shadows +5 (51 of 51), and the rockfall at +5 against the mark +6 (6 of 6 main game). The same change covers the baboon pair's clock, the rubble's, and the one clock armed inside the room's own tick - the stomp under her, which is 2 ticks and unmeasured; live's footstep count for it does not pin the two ticks down.
-- **The room's sounds are there**: the spawn scene's six (delays 9 to 109 cycles), the boulder wall's travel each wave (5960, 90 cycles), the rockfall's impact (6014, 150), her own defend on every hit (6017, range 10, 46 times in one kill), the baboon's shot (871, range 5), the slam's rings (3737, four times, 0/30/60/90, range 10) and the slam's landing (5972, range 7).
+- **The room's sounds**: the spawn scene's six (delays 9 to 109), the boulder wall's travel each wave (5960, 90) and the rockfall's impact (6014; 90 at path 2 and up, 150 below) are synth sounds; her defend (6017, range 10), the baboon's shot (871, range 5), the slam's rings (3737, range 10) and landing (5972, range 7) are area sounds. A player behind cover also hears 3947 (9 of 9).
 - **The slam's landing covers a solid block out to its penultimate ring**, corners included; ours skipped every diagonal, so the four corners never showed an impact. Its outer ring is only the four cardinal tips: live's delay-18 graphics are 2 to 4 tiles there over 23 public slams and never a corner (3 of the 4 tips in a live rev 243 Expert capture at 356, the south one off the floor), where ours filled the whole 7x7 border. Rings 1 and 2 stay solid squares. Whether a ring-3 corner takes damage goes with its graphic here, and no live sample has a player hit on one.
-- **A rock that lands behind cover draws 1605 on the player and 1463 on the cover** - `tob_sotetseg_sharedattack_impact` and `earthsurge_impact` - 3 of 3; ours put 1463 on the player every time.
+- **A rock that lands behind cover draws 1605 on the player**, with no height, and 1463 on the cover. On rubble the pile is an NPC: it wears 1463 at height 50 and a splat of 12 (type 17), keeps its health bar up, and a spent pile goes a tick later. The 12 is what live shows; the pile still loses the Wiki's 10.
+- **She stands through her spawn** (until +6), then runs when far. Her health bar is 21.
+- **Rockfalls play 9743** on her, off her swing cadence (16 of 16). The first comes about 16 ticks in and about 18 after a boulder phase (14-18 and 15-21 over three raids).
+- **The scream's exact move** starts 5 cycles in, faces east and ends at 30 x (half the tiles to the wall, clamped to 1-4) (82 of 82).
+- **Her baboons** wait four ticks after the add, shoot first at +6, strike a sarcophagus every 4 ticks, and their 2243 homes and ends 80 + 3 x tiles cycles after the send.
+- **A slam turns her** to a tile about ten off toward her target; the exact tile is a fit.
 - **The boulder knockback's `human_knockdown` (7210) carries a delay of 20** on the push tick (1 of 1); ours sent it with none. **A rolling boulder spawns facing west**, as every live add does (`spawnangle=west`); ours spawned it facing south, which on a round model is probably invisible.
 - **Her own track plays from the challenge start, over the raid's ambience**: `Ape-ex Predator` (740) while her challenge runs and `toa_ambience` (730) before and after. Live plays 730 from the walk in (41 of 41 starts) and 740 within 0-3 ticks of "Challenge started: Ba-Ba." (+0 6, +1 18, +2 12, +3 5; live's 314 then 315 in the reference capture), then 730 again over the three ticks after the completion (+0 13, +1 10, +2 18; 19 public rev 223-239 captures). The ambience is named out loud rather than left to the map's music area, which for this arena is already her own track: null leaves it running from the entry, and tsps sent `toa_boss_baba` at 397 for a 460 start (and `toa_boss_kephri`/`toa_boss_zebak` the same way).
 - **Her lines are client colour tags** (`@mes_hl_mag@`, `@mes_hl_red@`), not `<col=ff289d>` / `<col=ff3045>`; the changed ones are the rock throw, the scream and the pit.
 - **"I'm in a rush" fails on the sixth boulder destroyed**, which is what its own line says ("More than five rolling boulders were destroyed."); ours failed on the fifth.
 - **The Perfect Ba-Ba line names the player**, as the other raid rooms' do - "<name> didn't pray against a melee attack.". Live's Perfect Crondis line is "<name> lost water from their container" (227/00553, 227/00554), and the Theatre's Perfect lines name the player the same way; the second-person ones belong to solo bosses. No capture here carries a Perfect Ba-Ba line, so the wording follows the raid rooms' pattern and is not a measurement.
-- **Re-engagement after a block** goes to the player she was fighting rather than a fresh random one, a tick after the block ends; when that swing lands is her attack speed's, and no sample separates the two.
-- **Only melee interrupts the boulder throwing**, and she is targetable in the digging body from her first throw of the block, the leap aside - live's digging form carries the Attack option (`enabled_ops 0b11111`) - and a melee hit is what ends a block. Magic and ranged fire, the Voidwaker's special among them, leaves her in the digging body with the boulders still rolling. The old rule made her untargetable for the whole block, so not even the melee that should end it could land. **This one is a rule from live play, not a measurement in these captures**, which show the Attack option but no attack input against a running block and none mid-leap: a block that survives a magic hit, and one click during the jump, would settle both halves.
-- **Her aggro is the descent** - again a rule from live play rather than a measurement here. The click that teleports a player down to the arena is also the tick live sends "Challenge started: Ba-Ba.", and a player still on the upper platform is never her target: she takes the nearest player who is down there and drops a target who leaves. Both main-game captures descend on the challenge tick, so the click and the arena cannot be separated by them; a capture where the player stays up top through that tick, or descends late, would.
+- **Re-engagement after a block** goes to the player she was fighting rather than a fresh random one, else the nearest.
+- **Only melee interrupts the boulder throwing**, and one attack does it, hit or zero: the Wiki says "If Ba-Ba is attacked with Melee, she will stop throwing boulders and start attacking players again early." In 75 public blocks, 23 ended early; all 19 melee swings seen in blocks ended theirs on the next tick, five of them with a zero, while 1,355 hits on her during blocks, ranged and magic among them, did not by themselves. Boulders already rolling carry on and a wave already thrown still lands (3 of 3). She is targetable in the digging body from her first throw of the block, the leap aside.
+- **Her aggro is the descent**: only a player down in the arena is ever her target. She spawns facing (3812,5408), turns to them and takes her first step at +6 (22 of 22).
+- **While she throws boulders she never turns to a player**, hit or not: she faces (3822,5408) from a tick after the digging form to the end of the block (6 of 6).
+- **After a boulder phase she turns to a player at once** (6 of 6), but swings no sooner than +5 and steps no sooner than +7, whether or not anyone is attacking her.
 - **The Mind the Gap pit**: a boulder that reaches a player standing on the wall column (x=3798) in a gap row pushes him one tile past it, and three ticks later comes "@mes_hl_red@You're pushed straight into a deep pit! Ouch!</col>" with a hit for exactly his remaining hitpoints and the hit's sound. Nothing is animated - live plays no fall animation - and the fall itself is silent. Ours fired from up to six tiles out (the capture's own surviving case, standing at 3803), killed a tick later, played a `PIT_FALL` animation live never plays, used a colour that is in none of the server's own entries, and played no sound. From further east the push is clamped to the wall and nothing happens. The scream always ends on the wall column (75 of 75 knockbacks), so it can no longer kill by itself - the boulder that arrives while the player stands there does. [rev 243 solo Expert 345: contact at 525, pushed at 530, the line and the hit at 533, death at 534]
 - **Her death is the coffin form** (11779) from the killing hit, and the room is over on the removal tick: live's `del` and "Challenge complete" share a tick, four ticks after the death animation (hit 568, animation 569, both 573 in a live rev 243 Expert capture; animation to `del` +4 in about 20 public kills). Ours waited two on the animation and then completed on a count of its own, three ticks after the hit - two early. `deathTicks` 4 for 11778-11781 puts the removal on live's tick, and the completion follows her body's removal rather than a timer; her room's own baboons (11781) wait 4 on the same 9755 the Path of Apmeken's baboons wait 3 on. Her first block ends in her own body (11778, at 409 in a rev 243 Expert raid) and her second in the coffin form (11779, at 514), in which she stays to her death; the same order is in four public captures (234/03280, 234/00844, 235/03429, 227/00553).
 - **She routefinds**: her chase is the engine's route finder's (`Combat.SMART_PATHING_FLAG`), rebuilt every tick, so a rubble pile, a baboon or the boulder wall standing in her lane is walked round instead of stopping the one-checkpoint chase against it - the same flag the Path of Apmeken's soldier scarab carries. **This one is not measured here**: no capture separates the two, because every step of her recorded chases is on the straight lane to the player and nothing stood in it. A fight with a rubble pile, a baboon or the boulder wall between her and the player would settle it.
 
 **Left out of this pass:** the hostile baboon's own hit sound (5977, live's single sample) belongs in `npc-combat-sounds.json`, whose rows are mined from the public corpus; a run of its generator over the captures available here rebuilds a smaller table than the committed one, so the row is not hand-added and the generator or its corpus is the thing to look at first. The barriers' crossing animation and the completion's duration form are the shared layer's and are verified here, not changed. "Mind the Gap" beyond one row and a rock throw that is not followed by a block wait on a recording.
 
-**Still to measure:** whether the player inside a doomed boulder's box at launch + 1 takes a contact (no live sample has him there at launch or launch + 1, so the launch-tick rule is the player's); whether a ring-3 corner of the slam takes damage with its graphic (no live sample has a player on one); the stomp under her (2 ticks here, no live sample); whether the `endtime=180` rock throw exists outside Leagues (every main-game throw was the 210-cycle flight); a second Mind-the-Gap sample at another row (the rows either side of 5408 are untested), a boulder contact's damage at a known raid level (the single live hit is 39 at level 345 against our 14-21 window - a lead, not a rule), and whether the second block at a threshold is its own 9748 after the first block's 9751.
+**Still to measure:** whether the player inside a doomed boulder's box at launch + 1 takes a contact (no live sample has him there at launch or launch + 1, so the launch-tick rule is the player's); whether a ring-3 corner of the slam takes damage with its graphic (no live sample has a player on one); the stomp under her (2 ticks here, no live sample); whether the `endtime=180` rock throw exists outside Leagues (every main-game throw was the 210-cycle flight); a second Mind-the-Gap sample at another row (the rows either side of 5408 are untested), and whether the second block at a threshold is its own 9748 after the first block's 9751.
 
 ## Path of Scabaras and Kephri
 
@@ -276,20 +306,18 @@ stopping two short, inside its spit's reach rather than outside it.
 **Every countdown the room arms ran one tick short.** A countdown is armed during a tick (in a task
 or in combat) and the room's own tick then counts it down in that same tick, so a setting of 54
 produced 53: the eggs' 15-tick fuse went off on the 14th and the first spit 4 ticks after spawning
-instead of 5. Now a sleep of 54 lasts 54 ticks and a sleep of 51 lasts 51, which means both
-intermissions run **three** ticks long against live's 51/48 — that is the fitted 54/51 and nothing
-else; the countdown is no longer part of it. Countdowns a handler re-arms after firing already
-measured right and are unchanged. The sleep lengths themselves are untouched: live's thirteen
-captured sleeps are 51/60, 54/51 and 51/48 with no Medic! at all, so a variable nobody has named
-drives them (the room plays 54/51, its four-capture fit). The first swarm is not part of that: live
+instead of 5. Now a sleep of 54 lasts 54 ticks and a sleep of 51 lasts 51. Countdowns a handler re-arms after firing already
+measured right and are unchanged. The sleep lengths follow More Overlords, not Medic!: 54 then 51 without it (25 of 25 first sleeps, 23 of
+25 second ones), 51 then 48 with it (22 of 22 first sleeps; 15 of 22 second ones, the other 7 last 60,
+cause unknown). The first swarm is not part of that: live
 spawns it six ticks into the sleep at both downings (rel 80 with the down at 74, 207 with it at 200),
 so the sleep's length does not move it and the room now arms six for both.
 
 **The room's thirteen sounds.** Her auto is a synth 6435; the fall of the fireball is 5896 at her
 centre within 12 tiles, its impact 6475 once per event at the tile it lands on (range 6 — the room
 sent it once per AoE tile, 441 against live's 48); 6592 on each hit she takes and 6596 on each hit a
-scarab takes (range 10 each); 6462 the swarm's heal (range 8 at the swarm, 9 at her centre, 30
-client cycles out in all 43 sends) and 6427 the soldier's (range 9); 6446 on each
+scarab takes (range 10 each); 6462 both for a swarm reaching her (at the swarm's tile, range 8, no
+delay) and with each soldier heal (at her centre, range 9, 30 client cycles late) and 6427 the soldier's (range 9); 6446 on each
 egg landing (range 7); 6483 the throw (a synth 70 cycles out); 6436 and 6479 an egg exploding or
 killed (range 5); 6480 one per dung tile (range 10, 17 client cycles out and ten apart); 6442 the
 dump-throw at her centre (range 9) and a synth 3201 on the thrown player; 6482 the arcane scarab's
@@ -321,10 +349,10 @@ raised her hitpoints silently.
 samples), with no death animation at all and a positioned 6479 where it stood; the engine's death
 task kept the body for three ticks. Their 15-tick fuse was one tick short but is right now.
 
-**The second intermission's overlords come in live's order:** the arcane scarab on the downing
-tick, the spitter a tick later and the soldier two after (live rel 200/201/202; the first
-intermission is spitter then soldier, 74/75). The soldier heals every 5 ticks, not 6 (14 samples),
-and its first heal comes 7 ticks after it spawns.
+**The overlords depend on More Overlords.** Without it the first sleep brings the spitter alone and the
+second the soldier, then the arcane a tick later (25 of 25 fights). With it they are spitter and soldier,
+then arcane, spitter and soldier (22 of 22). The soldier heals every 5 ticks (14 samples), the first 7
+ticks after it spawns.
 
 **Swarm spawns are bands, not three tiles.** 62 swarms in the capture stand on 22 tiles: five along
 the east wall (y 5402-5406), four along the west (5402-5405), and the north and south rows as the
@@ -360,9 +388,9 @@ every style, the way the Nightmare's sleepwalkers do.
 went out with. Live's are 0 on her rising and falling fireball (44 and 41 sends) and on a bomber (8),
 30 on the soldier's heal (14) and 96 on both eggs (21 and 13); the spitter's 2152 is 64.
 
-**The arcane scarab relocates without blinking.** A `moveTo` drops an NPC from every view for the
-tick it moves, which is why the arcane vanished and reappeared each time it relocated; a `telejump`
-keeps it in view, with its 6482.
+**The arcane scarab relocates without blinking.** A `moveTo` drops an NPC from every view for the tick
+it moves, so it uses a `telejump`, with its 6482. It takes off with 9598 (78 public samples to one
+9597), and the hit that kills it starts no relocation.
 
 **A thrown player is busy.** Live sets `busy` (12393) on the throw tick and clears it the tick after
 at four of its six throws (rel 308->309, 387->388, 399->400, 442->443; 29->31 and 167->169 take two),
@@ -397,32 +425,41 @@ was - every tile walked over counts, running included, which is a reading rather
 live treats a run across it is not measured either (the live raid kept for reference drew no sum puzzle,
 and the public captures' activation signal needs decoding).
 
-**Against the Wiki.** The Wiki gives no tick figures for any of the above; the capture is followed
-where the two could differ, and the sleep lengths are the one place the capture disagrees with this
-room's own earlier fit (see above).
+**Player hits on the healing swarms always deal their maximum.** Every damaging hit on a living swarm
+is its full 10 (888 of 889) and all 104 zero splats on swarms come after the killing hit.
+
+**Fireballs and exploding scarabs hit on the explosion's own tick**, on the tile the player ended the
+previous tick on (about 50 samples, none a tick later). Nothing is drawn or damaged under her 5x5
+(0 of 20,500 shadows and explosions).
+
+**Agile scarabs run and keep their distance.** All 555 recorded steps are runs; they stand 5-6 tiles from
+their target, back off from 4 or closer, close in from 7 or further, and spit every 4 ticks all the
+while, moving or not. The room drives them itself: with the engine's combat a throw or a dung slide
+placed the player and they never attacked again. Their spit flies 50 client cycles plus 5 a tile. The
+exact thresholds are fitted.
+
+**Timing.** The first auto after waking is 7 ticks after it (43 of 102; never sooner). A swarm takes its
+first step 3 ticks after spawning (140 of 140) and one that reaches her is removed 3 ticks after its
+absorb animation.
+
+**Against the Wiki.** The Wiki gives no tick figures for any of the above; the captures are followed
+where the two could differ.
 
 **Left out, with the reason.**
 
 - *The player does not turn to the Continue object after clicking it.* Live sends a tile facing at
   the object's own tile (with its `sizez`), for every object click in the game. A generic
   interaction change, not this room's.
-- *The fireball's damage tick.* Live never landed a fireball on the recorded player (0 of 48
-  explosions), so the hit's offset from the explosion is not in the sample; the room's explosion + 1
-  is left as it is. Needs a live kill standing still in three fireballs.
 - *A throw to the north-west's facing.* Live's `exactmove` facing is recorded for every direction but
   (-,+) (0 north and north-east, 512 east and south-east, 1024 south and south-west, 1536 west and
   north-west); the last is the pattern's and needs a recording standing north-west of her.
 - *The flying scarab's death variants.* Live plays one of four (`9597`-`9600`); the capture has two
   samples (`death02`, `death03`) and none repeats, so nothing says whether they are random, per
   scarab or per phase. Needs ten kills in one fight.
-- *The jingle and the silence before it, `found_gem`'s absence among them.* The generic music
-  manager owns those; what a room owns is its own track, which both rooms here now supply.
-- *The minimap toggle at the room's end.* `minimap_toggle` is its own packet and the server does not
-  send it anywhere yet.
-- *The two sleep lengths.* The room still plays its fitted 54/51 against live's 51/48 in this raid, so
-  both intermissions run three ticks long. Live's thirteen captured sleeps are 51/60, 54/51 and 51/48
-  with no Medic! at all, so a variable nobody has named drives them; a no-Medic capture that measured
-  a whole intermission end to end would say which.
+- *A second sleep of 60 with More Overlords.* The room plays 48; what selects 60 is unknown.
+- *Autos between specials across a sleep* (7 in all six private cases against this room's 5, but 2 to 10
+  in public runs), and *the first exploding scarab's tick* (live 4-9 ticks into a sleep, here always 8;
+  live also throws one a tick or two after a wake if it is due).
 - *The rockfall's third sound, 4459.* In `227/01845` it sits on one fixed tile in all five of its
   events while 6575 and 6556 follow the falling tile, and in three other captures it spreads over two
   or three fixed tiles, so the room's "the next falling tile" is a guess. Needs a capture that names
@@ -434,12 +471,18 @@ Kephri." (live 706 -> 707) until the fight completes, and `toa_path_scabaras` (7
 Scabaras from its own challenge start (live 601). Outside their challenge both name `toa_ambience` (730)
 rather than leaving it to the area, because a room's own map area already plays its track - an untouched
 tsps run started `toa_boss_kephri` on the entry, five ticks before the challenge - so the ambience has to
-be asked for. The completion jingle and the silence before it stay the generic manager's.
+be asked for. A ToA jingle is preceded by silence (147), as live (`sendJingle`'s `silenceFirst`).
+
+Thralls: their hits skip the hit-modify hook, so the shield's own splat (Kephri 18, the Warden 53) is set as the
+damage applies; no thrall turns to the Wardens' core. Agile scarabs are outside entity collision.
 
 ## Path of Crondis and Zebak: the trap's pose, the roar's sounds and the jugs
 
 Measured on 46 Path of Crondis rooms and 2 Zebak fights of the public rsprox.net archive plus the local
 captures of this raid; the ids are the cache's.
+
+**Room graphics** (the Crondis acid clouds, Zebak's dust and splashes, and the other rooms') are sent out to 32
+tiles: live sends the clouds up to 31 from the player, the engine's default is 15.
 
 **Path of Crondis.** A spear trap hurts one row: its own, from the spear tile to two tiles past it (spear+0..+2),
 on the three ticks after the spear shows (the plugin's `since` 4, 5, 6), and at most once an activation (the
@@ -495,9 +538,23 @@ What is left:
 
 **Zebak.** The roar's pools stay the iteration's fixed tiles plus a few at random: at 1431 of the
 reference raid the first roar's six sounded pools are exactly the table's, and the tiles east of its rocks
-are wet a tick later by the pools' own spread (1432, and 1561 for the second roar). Its thirteen sounds are
+are wet a tick later by the pools' own spread (1432, and 1561 for the second roar). Its sounds are
 the scream's seven (5860 5836 5845 5904 5838 5851 5863, at their own delays) and three tremors at
-+3/+5/+7, each at delay 1 beside the hydra's 4089 on its own tick; tsps played two of the thirteen.
++3/+5/+7, each at delay 1. Live also sends the hydra's 4089 with each tremor, with `loops=0`, which is silent;
+the shared sound path would play it, so it is not sent. The first auto after the roar is 11 ticks on (5 of 5).
+
+- **Behind the rocks.** The three tiles east of every rock have acid within 4 ticks of the rock landing (122 of
+  122 rocks, public and local), while the island is 30-60% covered: the pools' spread is not left to chance
+  there. A pool otherwise spreads to four of its neighbours (live: 3-4 each, fewer when taken); Upset Stomach's
+  5x5 keeps the old 1 in 3, unmeasured.
+- A wave washes away the acid it passes over (390 of 417 tiles gone after six wave specials).
+- Each rock flies 90, 120 or 150 cycles on its own, in both specials; jugs and pools 150. The fixed pools are
+  projectile 1555, the random extras 2194.
+- The roar's dust is delayed 1 + the Manhattan distance from (3926, 5408) (279 of 279 tiles), covers acid
+  tiles, and starts at x 3927.
+- A jug rolls from the tick after a wave reaches its tile. A broken jug splashes with 2496 (range 10); one
+  rolling into the water with 5869 (range 2) and graphic 68 at height 10.
+- Rocks, jugs and Zebak himself end with an empty bar, not one hitpoint.
 
 - The tidal wave slides: a row is added on its start row facing the way it travels, moves by teleport a
   tile a tick and never plays a walk, and turns bloody only on a bleeding player's own splatter, never
@@ -513,27 +570,25 @@ the scream's seven (5860 5836 5845 5904 5838 5851 5863, at their own delays) and
 - A jug's 5 shows on the tick it takes it, on the rock it rolls into and on every jug the first wave of
   either roar catches (`hit id=17 value=5` at the wave, `del` the tick after); the queue's pending damage
   landed after the jug had left the world and was dropped, which is why neither showed.
-- The second rock special throws on its own tick and lands its rocks, jugs and pools together at R+5,
-  where the first waits a tick, lands every rock but the last at R+4 (two of three at 1426, one of two in
-  `235/03431`) and the last with the jugs and pools at R+6.
+- The second rock special throws on its own tick, the first a tick later.
   His throw projectiles start 100/128ths into their tile, as live's do.
 - The tidal-wave special throws its jugs and pools on its own tick with 9624 and 5908 (1374 and 1480 of
   the reference raid; a tick later in the older captures) and they land on the tail-call tick itself five
   ticks on, not the one after it; blood spells start at
   S+40 and no special pauses their countdown; his barrage heal shows the amount he actually regained.
-- The roar's quick rocks land on T+4; `later()` registered inside another tick's callback runs a tick
+- `later()` registered inside another tick's callback runs a tick
   after the numbers suggest, which is why the block had drifted. Everything the roar does after itself -
   the dust, the three waves' hits, the crumble, the clear and the special's end - is anchored on the
   roar's own tick rather than on the special's start, so the second roar is 26 ticks in rather than 33.
-- A rock worn to nothing keeps its place at 1 hitpoint so its third 50 shows and the crumble (7717) and
+- A rock worn to nothing keeps its place at 0 hitpoints so the crumble (7717) and
   break graphic (2191) have something to play on. Both it and a jug show their damage as live's own
   splat id 17.
 - His hit sound carries ten tiles, not fourteen; he holds one facing at the arena from his add tick
   instead of a compass point, as live does; and the dead form is set on the completion's tick. Both
   bodies then stay until the players leave: live's `del` comes with each player's own exit (1717 after
   `opnpc3` at 1714, with the old instance's coordinates; 204 after 200 in `235/03431`).
-- The roar's dust covers the island's walkable floor rather than the bounding box around it. The filter
-  is what the room controls; live's 275 tiles is the count it aims at, untested against the real map.
+- The roar's dust covers the island's walkable floor rather than the bounding box around it (live: 279
+  tiles with two rocks).
 
 **Open, and left alone until it is settled.** NPC transformations do not appear on the wire in our own
 capture at all: no type change in 4,759 ticks against live's 183, the palm's stages only at the cull
@@ -611,6 +666,8 @@ full-inventory line, which no capture shows.
   itself - the line, the form and 9779 - comes the tick after that hit (2231 -> 2232; the heal 2234, the vanish 2236 and
   the hop 2237). Writing 0 hitpoints does not re-enter the fall: a flag marks the transition, so the death still comes
   from the last blow.
+- **His next target** after a special is the player closest to his centre tile; of several as close, the one with the
+  highest single defence bonus, half as much again with Dinh's bulwark on, then the first in the party (Wiki, Mod Ash).
 - **A full attack cycle after the memory blast.** He reappears and attacks 6 ticks later (one cycle), where the room
   attacked 1-2 ticks later, which is the "too fast after a special" a player feels.
 - **His hit reaction** is `toa_akkha_defend_01` (5688) as an area sound of range 10 at his feet, once per hitsplat that
@@ -618,8 +675,16 @@ full-inventory line, which no capture shows.
   blocked to a 0 sends none: 0 of 30 such ticks). Both captures carry it on the hit
   tick as an area sound and never as a synth on the attacker, so the shared combat-sound table never sends it for him:
   the miner's scoped list keeps it for the other NPC that makes it and leaves it to the room.
-- **Wording and ordering:** the trailing orbs materialise *around* you, and the shadows line goes out a tick after the
+- **Wording and ordering:** the trailing orbs materialise *behind* you, and *around* you with Feeling Special. All nine
+  recorded fights with "around" (`227/00553`, `00554`, `01751`, `01753`, `01757`, `01762`, Leagues V) have memory blasts 2
+  ticks apart, the 32 others with 4 ticks say "behind", as does the main game's `223/00014`. `243/930108` says "around" (2046
+  and 2140) and its memory from 2080 to 2102 fits only the 2-tick blasts. The shadows line goes out a tick after the
   crossing hit (live 4 of 4).
+- **The detonation** goes off 8 ticks after "You have been marked for detonation!" at path levels 0 and 1, 6 at level 3 and
+  4 at levels 4 and 5: 40 of 40 in `227/00581`, `01753`, `01759`, `01838`, `01844`, `01845` and `01852`, all Leagues V. The
+  white tint lasts as long (245, 185 and 125 cycles) in 38 of them; the two with Double Trouble (`01753` 4891 and 4998) have
+  other tints. The Wiki has it faster every two path levels, capping at four, without numbers; the 6 ticks at level 2 are
+  ours, as no recording has it. He attacks again 6 ticks after the special at every level.
 - **Thresholds:** a roll is no more than the hitpoints he has above the next threshold as the attack is made, and pays
   XP for that (1751 with 25, 31, 4 and 47 left is paid for exactly those; the same in 844, 1753, 1757, 1759, 3280, 3429
   and 3431, and no swing there pays for more). It is cut again as it lands if other hits have used up the room, and he
@@ -628,11 +693,25 @@ full-inventory line, which no capture shows.
   lands at 5823). All the hits of one player's attack share the room (ours: no recording has a multi-hit attack crossing a
   threshold); other players' attacks have their own. A thrall's hit stops at the threshold too (1759, 930108 and 1838: 23
   crossings, none past it).
-- **Immunity:** what is rolled at Akkha in a shaded quadrant, in the style he prays against, or on the tick he reaches a
+- **Immunity:** (a league's prayer penetration lets its share through his prayer, not through the rest; ours) what is rolled at Akkha in a shaded quadrant, in the style he prays against, or on the tick he reaches a
   threshold is a 0 that pays no damage XP (`onNpcImmune`; 192 "currently immune" ticks in ten recordings,
   none with XP). "Akkha is currently immune to your attacks" goes to the attacker as the attack is made (recording 14
   shadows 2312, swing and line 2316; 1753 swing and line 1158, shadows 1159), never twice within 6 ticks (581 ticks 7615, 7621,
   7627). An immune shadow says so on the swing too (1753 tick 9213).
+- **Fire** (all of it from Leagues V, rev 227: no main-game recording has anybody burning): a hit by the fire quadrant says
+  "You have been set alight!" and brings five flames, 1, 4, 7, 10 and 13 ticks later, a burn a tick after each, and "The fire
+  around you goes out." at 15 (`01757` 30277-30292). Every flame sets those beside alight on its own tick: "Someone has set
+  you alight!" to them, and "You have set someone alight!" at each flame with somebody burning beside to the one who burns
+  (`01845` 1793-1806, `01838` 1060-1073). Beside is where the two stood before that tick's steps (`00581` 7707). A caught fire
+  goes on from the flame it was caught from: five flames from the first, a tick later, and 6 - n from a later one, two ticks
+  later (`01852` 31318-31329, `00581` 5142-5149; 17 of 18, the eighteenth raider died on that tick, `01753` 5014). Another hit
+  starts five flames anew, line and all (`01753` 4953, `01762` 19877 and 19878). All these lines are on the filtered channel
+  (105, 47 of 47). The fire of somebody who leaves the raid is over at once (ours): until their screen has faded they still
+  stand in the room, but nobody can catch it from them any more.
+- **A burn** does 2 or 3, times the raid's factors, with the +150% cap on the raid level's part alone: 4 or 6 at raid level 310
+  and path level 0, 4 or 7 at 300 and 3, 5 or 7 at 500 and 1, 5 or 8 at 500 to 555 and 3 to 5 (121 burns). The Wiki has 5.
+  Below raid level 300 there is no recording. A raider whose fire is out can catch another at once, but never the same one
+  twice; both are ours, no recording shows either.
 - **Stay Vigilant** keeps his style when he has not attacked since the last special: an auto landed is what lets the next
   special switch him, and the special still runs either way. It is latent here, not demonstrable: the room only runs a
   special once its autos are spent, so the no-attack case cannot arise. Live's specials are not gated on landing autos,
@@ -645,8 +724,17 @@ full-inventory line, which no capture shows.
   silently. The style switch's 5585 is an area sound of range 14 at him, and the blast's 5727 goes out once a tick
   however many shadows slam together (13 blasts in a live kill, one sound each).
 - **His enrage hops are telejumps**: the model stays in view and swaps with the shadow beside it in the same update,
-  instead of dropping out for a tick. The fake beside him is telejumped with it, where live's shadows do not move at
-  all - the room's own model of the swap, disclosed rather than measured.
+  instead of dropping out for a tick. The shadow he swaps with vanishes and telejumps with him, as live's does.
+- **He wanders the arena until the challenge starts** (ordinary NPC wandering, the farthest 14 tiles out), and chases
+  through the route finder, a tick behind the player's tile: 779 of 784 live steps fit it, 636 a naive step.
+- **Facing.** A living shadow faces out from its corner; in the final stand Akkha and the fakes face in, and never a
+  player. Immune shadows keep their tint through the memory and lose their health bar as another is dispelled.
+- **The restore in the final stand** shows as a heal splat, and the ranged and magic sounds and the magic impact land
+  30 client cycles after the projectile is sent.
+- **NPC combat levels** (every room): live sends a level over its scaled NPCs. Ours is a fit to 450 live samples, not a
+  known formula: the type's level x (1 + 0.15 x the hitpoints' rise + 0.0014 per raid level + 0.5 x the path level's
+  rise + 1% per invocation), within 0.5% of 84% of them. Puzzle rooms' NPCs take no path level.
+- **The Path of Het's seal** takes the miner's own hitsplat, and the shake and swing lines are on the filtered channel.
 - **Bars:** type 19 at width 100 on every form of his and type 12 at width 70 on his shadows, from the shared bar table.
 - **He decides before he moves.** 0 of 1,399 auto-attacks across 20 recordings land on a tick he stepped, and a tick he
   swings he does not move, so a player who leaves his old tile is never hit: one live kill holds 42 ticks of that kiting
@@ -672,9 +760,8 @@ full-inventory line, which no capture shows.
 - **His music.** The arena's own map area is `toa_boss_akkha` (739), so it used to start with the entry; live runs
   `toa_ambience` (730) there until the challenge and brings his track in two ticks after it starts (730 throughout
   1804-1829, 739 from 1832 for a start at 1830, 730 again at 2279 after the kill). The room returns both through
-  `getMusicTrack`, naming the ambience rather than returning null, and the Path of Het puzzle returns null and keeps
-  the area's own `toa_path_het` (732). The other four arenas' rooms need the same ambience-before-the-start line, which
-  is theirs to add, not this patch's.
+  `getMusicTrack`, naming the ambience rather than returning null, and the Path of Het puzzle plays `toa_path_het` (732)
+  while it is on and the ambience around it.
 - **The room's lines use the client's own tags** - `@mes_hl_mag@`, `@mes_hl_pur@`, `@mes_hl_gre@`, `@mes_hl_red@` - as
   the rest of the raid does, so the colour follows the player's chat settings, and the trail orb's spawn sound 5722 is an
   area sound of range 4 at the orb rather than a synth on the player.
@@ -698,7 +785,7 @@ red zero the engine draws when a hit's damage is zeroed. What is rolled at the f
 or at a siphon with ranged or magic, is a 0 from the roll (`onNpcImmune`; Wiki). A shot already on its way as the skulls go out
 lands in full: 19 recordings from 227 to 243 show damage 2 or 3 ticks after the skulls, 101 swings 13069 and 13122 with the
 XP for the 13 and 29 that land, 930108 for 9 and 7. Only 14 (rev 223) has a 0 (4109). No thrall attacks the Warden while the
-skulls are out, or a siphon (930108). A burn does hurt a siphon: the Wiki says so of the Eclipse atlatl's set effect. The combat masteries' 60% prayer penetration lets 60% of an attack made during the skulls through, with XP for that: in Leagues V 101, 1753 and 1852 land 13 to 36 (the 60% is the Wiki's; the shots are too few to measure it).
+skulls are out, or a siphon (930108). A burn does hurt a siphon: the Wiki says so of the Eclipse atlatl's set effect. The combat masteries' 60% prayer penetration lets 60% of an attack made during the skulls through, with XP for that: in Leagues V 101, 1753 and 1852 land 13 to 36 (the 60% is the Wiki's; the shots are too few to measure it). Demonic Pacts' prayer penetration pacts let their own share through the same way.
 
 The splat goes on each **part** of the hit. What `onNpcHitModify` hands over is the `PendingHit` wrapper, which has
 neither `setSplatTypes` nor `isMaxHit` - its `HitDamage` parts do - so setting it on the wrapper was a silent no-op
@@ -745,13 +832,11 @@ from that, which is why the tile a player learned to block from did nothing unti
   that would appear beside a player never comes at all - the player takes the 3 and no skull reaches the Warden.
 - **An orb moves the way live's do.** Every one of live's 1,017 steps is a teleport with its `exact_move`
   (`delay2=30`), not a walk, so each step glides the skull from tile to tile.
-- **The tick an orb is added, it stays on its trough tile.** Live's add carries its own `exact_move` one tile
-  outward, and the server's tile does not move with it; so a player blocking one bursts it at **add + 1** (6 of 6
-  skulls blocked as they spawn) and an orb that gets through reaches its Warden at **add + 9** (123 of 123). Letting
-  the orb step on its add tick made both of those a tick early.
-- **The client's glide out of the trough** is live's too: a skull's add tick carries an `exactMove` over 30 cycles
-  whose end is offset to its first step while the server keeps it on the spawn tile, so a fresh skull slides off the
-  trough instead of appearing on it for a tick before its first step.
+- **The tick an orb is added, it stays on its trough tile**, so a player blocking one bursts it at **add + 1** (6 of 6
+  skulls blocked as they spawn) and an orb that gets through reaches its Warden at **add + 9** (123 of 123).
+- **The client's glide out of the trough** is live's: the add carries an `exactMove` over 30 cycles from one tile back
+  in the trough onto the spawn tile, straight outward (218 of 218), west at angle 512 and east at 1536. An orb keeps
+  that angle on every step and faces the tile it goes to.
 - **Failing to block is a miss, not damage.** The other 1153 skulls in the corpus reach a Warden, play the same 9735
   and touch nobody: there is no 3-splat, and the only feedback is the Warden's charge bar and the energy ball that
   fills it.
@@ -782,18 +867,31 @@ had 3N-3, and its wire ran a tick short of even that.
 - **Insanity's branch (2N-2) has no sample at all** - no capture has Insanity on - so it keeps the file's own value.
 - Against the Wiki: the Energy Siphon page describes the mechanic but gives no tick count.
 
-**The failed set's shockwave.** One damaging tick per player standing on a tile the wave covers, two ticks after the
-set expires. Live's 130 sets that damage anybody at all are single-hit in **122** of them; tsps caught a standing
-player twice in one wave because damage rode the ring each tile sat in. The rings still travel visibly, but the
-damage no longer rides them. The tiles are the room's own 142 (x 3926-3946, y 5157-5165), so the arena's north band
-takes nothing - exactly as before, when the damage rode those same tiles.
+**The failed set's shockwave** travels out from (3936, 5161). Each tile is struck as the wave reaches it, its
+graphic's delay (30 cycles and 6 a tile) in whole ticks after the set expires, so **+1 to +3**, on whoever stands there
+then, as the floor slam does: 17 damage at +2 and 71 at +1 on live, and 10 of 10 players who had stepped off in time
+took nothing. It covers a fan of **147 tiles less the set's own siphon tiles** (nine rows from y 5157, x 3932-3940,
+widening to 3926-3946). It hits for 8 a siphon left, scaled (17 at raid level 290), and 32 under Insanity (71 at
+310): one sample each, one siphon left in both.
 
-- **Unresolved, and left as one sample:** the tick itself is **+2 in three sets of the rev-243 raid and -1 in the
-  rev-223 Entry raid**, two main-game recordings that disagree, which is not a rule. The rev-243 number is what is
-  implemented.
-- **The damage base is left alone.** The one sample behind "raise 11 to live's 19" may point the wrong way: with base 11 tsps's
-  wire already delivered 26 where live delivered 19, and a tsps transcript prints every siphon as blue (no
-  transformations), so how many were actually left standing is unreadable there. Insanity's 33 is unverified too.
+**A floor slam** rolls a base of 12-20 and scales it (22 of 22 hits at raid level 290 are one of floor(12..19 x 2.16);
+20 rests on two public hits).
+
+**The siphons' bar** is live's headbar **0** (30 wide): full from the tick after a siphon appears, empty (red) on the
+hit and the tick after, then removed. A siphon draws no hitpoints bar of its own.
+
+**The energy ball (P1)** is settled a tick before its splats: the graphic, the landing sound (delay 15) and the damage
+roll go out on shot + 13 from where everyone stands then, and the splats on shot + 14, so a player can eat for them.
+It does nothing only if the obelisk fell at shot + 11 or sooner (9 of 9; every ball with a fall at + 12 or later hit).
+
+**The enrage** restores a fifth of the Warden's hitpoints with heal splat **6** on her, and its tick is its own: no
+slam and no aura goes over the Warden's 9684 or Amascut's 2231.
+
+**Sounds.** The room sends the ones live sends with the Wardens' sequences (special 9667, waking 9663, death 9662,
+stagger 9680, unpositioned, at their delays) and with the obelisk: its fall (6131, and 6191 along the trail), opening
+(6182, 6256, 6234, 6135 at range 9), the beams (a whistle 6128 a tick before, then 6145 and a ten-part thunder at both
+ends of each line), the windmill (6092 a turn), the skull bombs (6260, 6055, 6266), plus the ranged bolt's impact
+(6257) and the core's landing (6201). The trail sounds on the west side are mirrored from the three recorded east ones.
 
 **The pyramid special (P1).** The pieces land, their loaded forms follow a tick later, the strike animation is 4
 ticks in, the leave goes out at 8 with `toa_wardens_magic_ceiling_lights_despawn_01` (6077) **once per pyramid** -
@@ -837,34 +935,31 @@ the rubble tile at the end of anim + 5", 56 of 67 boulders hit there against 11 
 on and 86 off. The `11 of 11 at +4` this section used to cite were the **12:0 block splats of Zebak's Phantom**
 landing on Ba-Ba's animation ticks, not her own hits. The Insanity pair (3 ticks) has no sample and is untouched.
 
-**Elidinis' Warden's reach is 4 tiles off its footprint.** It fired from up to 30 tiles with no distance test,
-hitting every player in a 26x24 arena from wherever it stood. The measure that matches live is **Chebyshev distance
-from the edge of its 5x5 footprint**, which is what the engine's own `CombatRange` bounds use: **1,023 Elidinis
-attacks over 20 recordings are edge 1 x8, 2 x829, 3 x116, 4 x67 and 5 x2, never more** (the two 5s are end-of-tick
-tiles, most likely a same-tick step). From its south-west tile those same launches read 4-8, mode 6 - the anchor the
-old reach of 10 was measured on, which was really 6-10 off the edge.
+**The moving Warden has no range.** Live Elidinis throws from 9 and 12 tiles off its footprint; an earlier count of 1,023 attacks that never went beyond
+5 read the end-of-tick tiles of players who stayed close, so it showed no limit. It walks after its
+target only in the two ticks before its next attack (the fourth and fifth of six), a tile a tick, and only while the
+target is more than 4 tiles off the footprint; at the start it walks out the same way until within 4. Tumeken as the
+moving Warden is unrecorded here and does the same. Which way a diagonal step bends is not settled.
 
-- **It follows a player out.** Live steps 2 tiles away to edge 6 and the Warden walks two tiles in and fires from
-  edge 4. No pursuit was written for it: `attackDistance()` is the reach the engine's own follow closes to, so a
-  target outside 4 gets walked in, and the room's two-tile `pursue()` gate is what live's two stations show. The
-  previous pass read the same stations as "live does not pursue" and left the reach at 10 from the south-west tile.
-- **The 5s are unexplained but bounded:** two attacks in 1,023 land at edge 5, which no reach explains unless they
-  are a same-tick step's end tile. Nothing fires past that.
+**The phantoms** are added turned in to the floor, facing (3936, 5161) (54 of 54), and make their first attack a whole
+interval after the add. The exposed Warden faces its core for as long as the core is out.
+
+**The thunder of the enrage** strikes 9 tiles a tick until the set that starts a tick ahead of the second row, and 20
+from then on. Live's counts vary from tick to tick (9, 9, 5; 22, 17, 15) by a rule the recordings don't settle.
 
 **The slam cycle.** The first slam after a siphon set comes **9 ticks** on, and a set's ending chooses what it is
 counted from: from the release (9681) of a failed set, 9 in 4 of 4 - and 6 of 6 in the public archive - and from the
 stagger (9680) of a destroyed one, 9 in 133 of 133 over 18 recordings. Both were a tick early: the countdown is armed
 from a `later` and the room's own turn takes a tick off in the same cycle, so each arm now carries that tick back.
 The same arm puts the phase's own first slam at **+9** from the room starting, which is live's 21 from the phase-two
-kill (12 of them the handover) against tsps's 20.
+kill (12 of them the handover).
 
 - **The skulls are sent on the slam cycle, one tick before the next slam**, not on the threshold crossing that starts
   them: live's last slam to its `charge01` (9682) is the slam interval less one - **+3 at speed 4, +4 at 5, +6 at
   7** - in about 100 measured sends (4 of 4 in the rev-243 main-game kill, and 16 of 16, 28 of 28 and 10 of 10 in
   three of the public rooms). The send takes the next slam's slot; the room no longer slams on it.
-- **What already matched, and still does**: the failed set's shockwave hits at release + 2 (live 2894, 3072, 3168),
-  and the slam's own damage rolls on the tick its graphic reaches the tile, read against the player's tile at the
-  end of the previous tick. Neither is a defect, and neither was touched.
+- The slam's own damage rolls on the tick its graphic reaches the tile, read against the player's tile at the end of
+  the previous tick.
 
 **Overclocked.** Slam speed is 7 normally, 4 with Overclocked 2 (10 slams of 10 on live) and 3 under Insanity; with
 Overclocked **alone** tsps says 5, which is the Wiki's number (its invocation table: one tick faster, 5 ticks per
@@ -877,18 +972,30 @@ nulled, and the same object carries the phase's own leg graphic. What is left is
 stands 15 tiles from where the player was, exactly the NPC view distance tsps used to cull at - so the arena's view
 distance is the fix, not a line in the room.
 
+**A Warden killed as its core goes back.** A hit can still land on the core as it turns back, 3 ticks before the
+kneeling Warden rises. If that hit kills it, it stays down: the other one has been restored.
+
+**Penetration.** An obelisk hit turns the protection prayers off, with "You've been injured and can't use protection prayers!"
+(a plain game message), and takes 30% of the current Defence, rounded down: 124 to 87 (`227/00553` 11013), 116 to 82 (`01753`
+7126 and 7297; `01759` 4894 and 10952), 117 to 82 (`01852`, seven times) and 107 to 75 (24587). A hit comes before anything
+else that moves the level on the same tick: smelling salts, which give 25 back, at `01852` 19994 (82 to 58 to 83, five ticks
+after another hit) and 25020 (117 to 82 to 107), and a level of the slow recovery at `01759` 7275 (116 to 83). That is 16 of
+16 hits, all Leagues V: no main-game recording has the invocation on, and the Wiki says "lower defence level" without a
+number. All 16 also take 30% of the current Prayer points, rounded down, which the Wiki doesn't name: 85 to 60 (`00553`
+11013). With Deadly Prayers its fifth of the damage goes on top, the 30% being of the points before it: 69 to 43 by a hit of
+32 (`01753` 7126). No other skill falls. Of the 16, 11 are skull bombs, 3 the windmill (`01759` 4894, `01852` 20245 and 24909)
+and 2 the beams (`00553` 11013, `01852` 25020); that lightning does the same is ours. Two of its strikes one tick apart, and
+one that does no damage, aren't recorded: ours takes both levels at each.
+
 **Left out of this section, with the reason:**
 
 | What | Why |
 | --- | --- |
 | shield splat 54 (3794 hits, rev 227 only) | absent from rev 243 and rev 223; adding it would invent a splat from one revision |
-| the shockwave at expiry -1 | one main-game sample against three; two raids disagreeing is not a rule |
-| the failed siphons' damage base (11 against 19) | one live hurt value, and tsps's own wire already lands higher; a clean sample is needed |
 | the group siphon countdown (N >= 9) | every group set in the corpus ends before its wave fires |
-| the phase-three first slam's remaining tick | the room's own +9 is in (21 from the phase-two kill, live's number); the capture's "Warden's add to first slam" reads +4 against live's +6, and one of those two ticks is the room's, which is now fixed, while the other sits in where the NPC's add reaches the wire - one fresh capture settles it |
+| the final Warden's add a tick later than live's | the handover fades and teleports, so the add reaches the wire 16 ticks after the kill against live's 15; the first slam is on live's +21 |
 | `_flash01` (2230) | 3 events in one kill, no rule |
-| the Warden's and the obelisk's hit sounds, and the room's other sound forms | the shared sound path, not this room |
-| the victory track at the kill | live plays `toa_victory` (731) at kill+0..2; it is the generic music manager's track and the room's own track still stands at the kill, so this needs the manager's hold, not a line here |
+| the Warden's defend sounds (6591, 6595) | the engine's shared path, not this room |
 
 ## Simplifications
 
@@ -942,6 +1049,7 @@ The first version was written without access to the Wiki or the cache, so it fol
   - A bite bleeds 1 time in 4 instead of hitting: 5–10 at once, then 1–8 on each tick spent moving, for 10 ticks. These numbers are OpenRune's; the Wiki only says moving makes it worse.
 - **Crondis puzzle:**
   - The palm needs 175 water, plus 125 for each extra player.
+  - The boss HUD counts the water from 0/175, and the palm's water bar is over it every other tick, empty until watered (private captures).
   - A crocodile bites for 18, plus 3 for each acid or spear hit in the last 30 seconds, up to 36.
   - Crocodiles go for anyone carrying water nearby, then a watered palm, then someone without a container who hit them.
     A player holding an *empty* container is safe, as the Wiki says: in a local solo capture of the room, with the palm dry
@@ -965,10 +1073,14 @@ The first version was written without access to the Wiki or the cache, so it fol
   - A palm bite is 2–5 from a solo palm in that capture: of its 31 bites the splats read 2 ten times, 3 seven, 4 nine
     and 5 five. The public rooms' eight solo bites are 3, 4 and 5, so 3–5 is the floor the archive itself shows; the
     party figures below stay a fit.
+  - A failed attempt leaves the water container in the inventory, emptied, and the pair on the floor where it lies. In a solo
+    capture (rev 243) the container stays through the reset and goes only as the raid is left; the next attempt's 16 trap
+    hits spill nothing, where all 23 taken with water in the first one did (the container read 13 % just before it failed).
   - From OpenRune: crocodiles enter from one of three sides, a wave comes every 46–50 ticks, and they wake 4 ticks after spawning.
 - **Invocations:**
-  - On a Diet blocks all food, honey locusts included.
-  - Dehydration blocks every potion that restores health, Guthix rests included.
+  - On a Diet blocks all food, honey locusts and Guthix rest included, but not Saradomin brews (Wiki, Changes: hotfix of
+    26 August 2022).
+  - Dehydration blocks nectar, ambrosia, Saradomin brews and Guthix rests.
   - The help invocations cut supplies to 66%, 33% and 10%.
 - **Supplies:** the helpful spirit's chaos pack is rolled (1–8 nectar, 0–6 tears, 0–2 salts, with rare ambrosia and adrenaline), and the power pack has 1 liquid adrenaline. A supply used on the bag goes back in (from OpenRune).
 - **The Wardens' void art:** the map keeps the collapsed floor's "Void" pieces (45726–45738) on plane 2, above the final arena. OSRS builds the room without them. The final room hides them, so they no longer show before the floor starts falling.
@@ -1042,6 +1154,7 @@ As before the ready-up count change, Begin starts the fight if every remaining m
 - **The clock** (6580) is sent on every tick of a raid: `[0, true]` from the entry until the first path is chosen, then counting whole ticks from that tick - the timer's start, "The timer has started!", and the tick `TOA_KICKED_FROM_RAID` goes to 1 - and then, from the win until the party leaves, the run's total with the flag `true` on every tick. That one base is also what the total completion time, the personal bests and the speed tasks are measured from. One raid enters at 64, sends `[0, true]` from 70 to 80, starts its timer at 84 and reads 4 at 88, 517 at its Path of Scabaras start (601), then `[3214, true]` 55 times from 3298 to 3357, four ticks before the exit: 3214 = 3298 - 84, printed as `32:08`. tsps sent 6580 only with the HUD, at room changes (19 sends in a whole raid), so the client's clock was corrected in jumps rather than kept. [rev 243, the timer at 84, the counter at 88 and 601, the frozen 3214 from 3298]
 - **Damage** goes to a running total and to the challenge's own counter on every hit; live writes both 875 times in one raid. The challenge's counter starts again from 0 at each challenge start - at Ba-Ba it goes 0, 56, 58, 98 while the total goes 815, 871, 873, 913. `TOA_KICKED_FROM_RAID` (3211) is 1 from the timer's start until the way out, and is re-sent with the HUD to a player who joins or logs back in after it. [rev 243, Ba-Ba's start at 314; the timer at 84 in one raid and 144 in the other]
 - **Leaving** - either exit - writes `TOA_KICKED_FROM_RAID` 0, zeroes the two damage totals and puts `TOA_MYCONTROLLER` (varp 3603) to -1: live's four writes. The room's two counters (14374/14375) are left to the next challenge start, as live leaves them. Live writes the lobby's controller id (227933) after a completion; that id is not one the cache the plugin reads offers, so both paths send -1. [rev 243, the completion at tick 3361 and the abandon at 569]
+- **Levels after a finished raid** go back to their base, boosted or lowered, on the tick the raider stands in the lobby: 35 of 35 exits in 14 rsprox.net recordings, with skills outside combat as well (`223/00014` 4567-4570, main game: Attack 106 to 82, Defence 98 to 75; `234/03280` 6865-6868: Hitpoints 97 to 81, Prayer 98 to 99, Cooking 83 to 71). None of them left with Hitpoints below the base: ours restores those too. Whoever is killed on the way out gets their levels back with the respawn. Run energy and special attack were full at every exit, so ours leaves them alone. The one recorded abandon (`227/00581` 3915) had every level at its base, and an escape crystal or a logout isn't recorded: those ways out change no level.
 - **The party** follows the exit's reason: a completed run keeps it (the overlay reopens with its names and the board still lists the row, `TOA_CLIENT_PARTYSTATUS` 14345 staying 1) and an abandoned run clears it (14345 goes back to 0 and the overlay reopens with eight dashes). Every other way out - a teleport away, a logout that cannot rejoin, a failed run - is an abandon's. While a teammate is still in the vault, the entrance refuses anyone who has already left the finished raid, so nobody walks back into it and no new run starts until the last raider is out; that refusal's wording is tsps's own, as no capture shows it. [rev 243, ticks 3358-3374 against 566-572]
 - **Abandoning** asks in a message box, not a chat line: box 229 with `busy` 1, the `ad2800` emphasis on "abandon the raid" and "will not", and "Click here to continue"; the two-option menu ("Abandon the raid?", "Yes, abandon the raid." / "No, I want to stay.") opens on that click, not over the box - a multi prompt clears whatever dialogue it is opened on, so opening both at once shows the menu and loses the warning. `busy` comes down as the box closes, by its continue or by walking away from it; live keeps it until four ticks after the choice. [rev 243, box at 562, menu at 564, `busy` 0 at 570]
 - **A wipe** spends an attempt and the room resets: the attempts line's number is `<col=ef1020>`, "You will respawn when your party completes or fails the challenge." goes out only while somebody else is still standing (2/2 party captures, 0/2 solo), and the screen is black for 5 ticks before the HUD returns. [rev 243, the death at 539, the wipe's messages at 541, the screen back at 546]
@@ -1050,7 +1163,7 @@ As before the ready-up count change, Begin starts the fight if every remaining m
 
 ### The chest and the bosses' drops
 
-- **The reward chest** sends only the slots it holds (`update_inv_full` for `toa_chests` 811 carries the filled slots alone; tsps sent all six, two of them empty), swaps its loc for `toa_vault_chest_open02` (44788) on the open tick and back as the interface closes, on a chest that holds something (an empty one only says so), plays `chest_open` (52) at a 20-cycle delay and `found_gem` (2655) - live sends both on the open's own tick and leaves the spacing to the delay; tsps puts the find on the next tick - opens the main modal (`toplevel_mainmodal_open`, 2524) before the interface, and puts `TOA_PERSONAL_CONTRIBUTION` (varp 3606) back to 0 as it rolls. [rev 243, the click at 3321 and the open at 3333]
+- **The reward chest** sends only the slots it holds (`update_inv_full` for `toa_chests` 811 carries the filled slots alone; tsps sent all six, two of them empty), swaps its loc for `toa_vault_chest_open02` (44788) on the open tick and back as the interface closes, on a chest that holds something (an empty one only says so), plays `chest_open` (52) at a 20-cycle delay and `found_gem` (2655) - both on the open's own tick, a tick after the player's `human_pickuptable` (832, delay 10) on the click - opens the main modal (`toplevel_mainmodal_open`, 2524) before the interface, and puts `TOA_PERSONAL_CONTRIBUTION` (varp 3606) back to 0 as it rolls. [rev 243, the click at 3321 and the open at 3333]
 - **The chest's lines** are the game's own loot notification, not a ToA copy: the chest hands its stacks to the generic feature (`drops:received` in `ValueWarnings.plugin.js`, which prints "Valuable drop: 46 x Dragonstone (485,208 coins)" past the player's own threshold setting and "Untradeable drop: ..." for what has no price). Live's announced totals bottom out at 76,516 coins over 11 lines in 4 captures, so its threshold sits at or below that; the player's setting decides. The lines go out once, as the loot is first opened: a chest reopened after a partial take, or collected later at the lobby, announces nothing. [rev 243, tick 3334]
 - **A boss's capture book and its trophy** are the room's drop, once: the book for whoever has not read it, the trophy for the fight's top damager, owner-only and never public, with the loot tracker's entry (`loottracker_add_drop_npc`, live's own dead form of each boss: 11795 for Het's, 11722 for Scabaras', 11779 for Apmeken's, 11733 for Crondis') and the "Untradeable drop" line. The generated NPC tables carry both as always-drops, which is why a tsps kill dropped each twice - four objects where live sends one.
 - **Ground drops** stay the recipient's, as live's `neverturnpublic` does, and are not announced twice.
@@ -1059,12 +1172,20 @@ As before the ready-up count change, Begin starts the fight if every remaining m
 
 - **The party overlay** (773) is the lobby's HUD: it closes on the entry tick into the tombs and is reopened on the way back - once each per raid. tsps left it up over the raid's own HUD.
 - **The party board** (772/774) writes `TOA_CLIENT_PARTYSTATUS` alone. Varp 3603 is `TOA_MYCONTROLLER`, the client's raid controller, which live fills with instance ids; the board used to write it as a party flag.
-- **The invocation board is not stored between sessions**, because live's is not either: the same account, with the same saved presets, found a brand-new party's board at 26 invocations and 355 points in one raid and at 0 and 0 in another, reaching 26 only after loading a preset. [rev 243 captures, ticks 27 and 83-88]
+- **The invocation board is kept with the save** (`toa:invocation-settings`): a new party starts with the invocations last set. The party works on its own copy, and a stored board changes only when its owner leads the party and edits it, so a handover leaves the next leader's alone. Live filled a new party's board at its creation in 3 of 3 private recordings. The one public sample that found a new board empty on an account that had presets fits an empty board having been the last one set; a logout between two parties on live hasn't been recorded.
+- **Room changes** (`Shared.fadeMove`): fade out, `busy` (12393) up; `minimap_state` (6719) 2 a tick later; the move on the third tick; the fade in, minimap and `busy` released on the fourth; the HUD on the sixth.
+- **Music around the rooms:** the Nexus names `toa_ambience` (730, its map track is a boss's, which restarted it on the way out), the Path of Crondis and Path of Het puzzles play their path track only while the puzzle is on, and `toa_victory` (731) plays from the Wardens' fall and in the burial chamber. ToA's jingles are preceded by silence.
+- **The Nexus doors** of unfinished paths are selectable again on every return.
+- **Osmumten** faces west in Ba-Ba's and Kephri's rooms, east in Akkha's and Zebak's, and north below the Wardens. Live's per-room ids (11830-11834) are multinpcs that show 11689/11690, which tsps spawns directly.
+- **Walk the Path's rumbling** plays synth 1678 (20 loops, delay 90) with a raise.
+- **"(noted)" commons** are held unnoted in the chest, as live's container has them, and noted as they move to the inventory (the noted form on taking is the Wiki's; no recording takes one).
+- **A boss kill restores** (the Wardens' too, not a puzzle) special attack and run energy, cures poison and venom, and lifts every level below its base back to it; boosted levels stay. [12 boss and 3 Wardens kills, three private recordings]
+- **The Cache of runes** opens into death, blood or soul runes, each as likely: 500-1,000 (6 in 10), 1,000-1,500 (3 in 10) or 3,000 (1 in 10) (Wiki, as of 25 June 2025). No recording opens one.
 - **The Nexus deposit pot** (`toa_pottery_bankdeposit`, 49583) arrives with the helpful spirit on (3547,5154), shape 10 turned twice, and its Deposit option opens `bank_depositbox` (192). Neither the pot nor the box occurred anywhere in a tsps raid, so a party could not bank mid-run. [rev 243, tick 1173, the box at 1184]
 - **The spirit's supplies** are one click on the spirit. The first meeting shows its message box, "The spirit looks at you without saying a word. However, as you approach, he offers you some items.", with `ITT_MET_TRADER` (14462) going to 1, and the packs open on that box's continue; after that a click opens the packs in the next tick. tsps showed the box and then needed a second click on the spirit. [public captures: the box and the packs on its continue in two of them; rev 243, ticks 1179-1180, an account that had met the spirit]
 - **An invocation preset's** overwrite prompt is live's, word for word: "You already have a preset saved to this slot." with "Save and overwrite this preset." and "Cancel." [rev 243, tick 3396]
 
-**Left out of this pass:** the supply packs' roll ranges (one offer's sample - the packs are still the file's own ranges), the deathless-Expert reward that hands out `avas_assembler_ornament_kit` (27372) instead of the Masori kit (the item the cache calls `masori_crafting_kit` is not in the dump, so it is a data-side fix), the lobby's NPCs (no `npc-spawns.json` rows; the data is generated), each room's own track (the hook now exists - `Room.getMusicTrack`, which `TombsOfAmascutArea.getMusicTrack` asks - but no room has filled it in yet, and the Wardens' victory track is not wired either), and `preload_keyframeset` (1846), which has no core hook to call it.
+**Left out of this pass:** the supply packs' roll ranges (one offer's sample - the packs are still the file's own ranges), the deathless-Expert reward that hands out `avas_assembler_ornament_kit` (27372) instead of the Masori kit (the item the cache calls `masori_crafting_kit` is not in the dump, so it is a data-side fix), the lobby's NPCs (no `npc-spawns.json` rows; the data is generated), and `preload_keyframeset` (1846), which has no core hook to call it.
 
 ## Verification
 

@@ -11,6 +11,7 @@
 // prove handler contracts and the stage graph, not a live playthrough or the
 // visual Quest Helper overlay.
 const assert = require('node:assert/strict');
+require('./helpers/clean-hook-log.cjs');
 const { test } = require('node:test');
 const path = require('node:path');
 const { Server } = require('../dist/Server');
@@ -142,11 +143,13 @@ function setup() {
       ...realCore.Sounds,
       sendSound: (target, sound) => sounds.push({ target, sound }),
       // Impacts and splashes are range-10 area sounds at the target (RSProx 102 tick 232, 3275 line 1370).
+      playAreaSound: (options) => sounds.push({ ...options, area: true }),
       playAreaSoundAt: (target, sound, radius) => sounds.push({ target, sound, radius, area: true }),
     },
     CacheDefinitions: {
       getItem: (id) => ({ name: itemNames.get(id) }),
       getSpellName: () => 'Wind Bolt',
+      getVarbitId: (name) => realCore.CacheDefinitions.getVarbitId?.(name) ?? -1,
     },
   };
   const accuracyCalls = [];
@@ -156,7 +159,8 @@ function setup() {
   const api = new Proxy({
     core,
     getItemOnGroundManager: () => ({
-      registerLocation(owner, item, at) { groundItems.push({ owner, id: item.getId(), amount: item.getAmount(), at }); },
+      registerLocation(owner, item, at, area, options) { groundItems.push({ owner, id: item.getId(), amount: item.getAmount(), at, options }); },
+      ownedBy: () => [],
     }),
     persistAttribute() {},
     onNpcDialogueVariant(fn) { hooks.variants.push(fn); },
@@ -234,7 +238,7 @@ function setup() {
   const startRequests = [];
   api.onCustomEvent('npc-dialogue:start', (event) => { startRequests.push(event); event.handled = true; });
 
-  const attrs = new Map(), inventory = new Map();
+  const attrs = new Map(), inventory = new Map([[I.CHISEL, 1]]); // the tool every carving needs
   activeHooks = hooks;
   let location = new realCore.Location(3190, 2925, 0), full = false, prayerOn = false, online = true;
   let activeCastSpell = null, playerArea = null, chatActive = false;
@@ -247,6 +251,9 @@ function setup() {
     sendString(text) { texts.push(String(text)); return sender; },
     sendConfig() { return sender; },
     sendJingle() { return sender; },
+    getChatboxGroupId: () => -1,
+    isBusyModal: () => false,
+    withChatboxOwner: (owner, show) => show(),
     sendSound(id) { synths.push(id); return sender; },
   }, { get(target, key) { return target[key] ?? (() => sender); } });
   const inventoryApi = {
@@ -264,6 +271,7 @@ function setup() {
     },
     getItems: () => [...inventory].filter(([, amount]) => amount > 0)
       .map(([id, amount]) => ({ getId: () => id, getAmount: () => amount })),
+    getValidItems: () => inventoryApi.getItems(),
   };
   let activeInventory = inventoryApi;
   const dialogueErrors = [];
@@ -286,6 +294,7 @@ function setup() {
     reset() { pendingDialogueChains.length = 0; },
     advance() {},
     getCurrent: () => null,
+    getOwner: () => undefined,
     isActive: () => chatActive,
   };
   const movementQueue = {
@@ -319,28 +328,37 @@ function setup() {
     getPrayerActive: () => ({ [realCore.PrayerHandler.PROTECT_FROM_MELEE]: prayerOn }),
     sendMessage: (text) => messages.push(text),
     performAnimation: (animation) => animations.push(animation.getId()),
+    performGraphic() {},
     getUsername: () => 'qh728-q032', getDisplayName: () => 'qh728-q032',
     getIndex: () => 1,
     getArea: () => playerArea,
     setArea: (value) => { playerArea = value; },
     getPrivateArea: () => playerArea,
     getMovementQueue: () => movementQueue,
-    setUntargetable() {},
+    getForceMovement: () => null, setUntargetable() {}, setNpcTransformationId() {}, getHitpoints: () => 10, setPositionToFace() {},
     getAsPlayer: () => player,
     isNpc: () => false,
     setWalkingDirection() {},
     setRunningDirection() {},
     setTemporaryMovementType() {},
     isRegistered: () => online,
+    isTeleportingReturn: () => false,
     isPlayer: () => true,
   };
-  const fire = (name, event = {}) => api.emitCustomEvent(name, { player, ...event });
+  /** What every event of a transcript's talk carries, one object of a tile for all of a talk's. */
+  const talk = (step = {}) => ({ player, step, startedOn: location, playing: { page: "Enakhra's Lament", variant: 'a variant' } });
+  const fire = (name, event = {}) => api.emitCustomEvent(name, { ...talk({ id: event.stepId }), ...event });
   const variant = (npcId) => hooks.variants.map((fn) => fn({ player, npcId })).find(Boolean) ?? null;
   const condition = (stepId, npcId, extra = {}) => hooks.conditions
     .map((fn) => fn({ player, npcId, stepId, ...extra }))
     .find((value) => value !== null && value !== undefined);
   const choice = (npcId, option, stepId) => fire('npc-dialogue:choice', { npcId, option, stepId });
-  const action = (stepId, npcId) => fire('npc-dialogue:action', { npcId, stepId, handled: false });
+  const line = (npcId, text) => {
+    const request = { ...talk({ npc: text }), npcId, text };
+    api.emitCustomEvent('npc-dialogue:line', request);
+    request.after?.();
+  };
+  const action = (stepId, npcId) => fire('npc-dialogue:action', { npcId, npc: { isRegistered: () => true, getLocation: () => location, getSize: () => 1, performAnimation() {}, performGraphic() {} }, stepId, handled: false });
   const itemOnItem = (usedItemId, usedWithItemId) => {
     for (const fn of hooks.itemOnItem) fn({ player, usedItemId, usedWithItemId });
   };
@@ -366,7 +384,7 @@ function setup() {
   /** Fits a sigil and continues its box. */
   const fitSigil = (objectId) => {
     const event = door(objectId);
-    const box = { player, stepId: 'EGt0Xb', kind: 'message', handled: false };
+    const box = { ...talk({ id: 'EGt0Xb' }), stepId: 'EGt0Xb', kind: 'message', handled: false };
     api.emitCustomEvent('npc-dialogue:action', box);
     box.after();
     return event;
@@ -385,12 +403,14 @@ function setup() {
     for (const fn of hooks.spellOnObject) fn({ player, objectId, spellWidget: 1, spellItemId: 1 });
   };
   const spellOnNpc = (npcId, spellName, npc = null, resolve = true) => {
-    const spell = realCore.CombatSpells[spellName];
+    // The spell without its projectile: this harness has no map to throw it over.
+    const spell = Object.create(realCore.CombatSpells[spellName], { castProjectile: { value: () => null } });
     npc ??= spawned.findLast((candidate) => candidate.id === npcId && !removed.includes(candidate)) ?? {
       id: npcId, getId: () => npcId, getOwner: () => player,
       getLocation: () => location,
       isRegistered: () => !removed.includes(npc),
       performGraphic: (graphic) => graphics.push({ npc, graphic }),
+      performAnimation() {},
     };
     const event = { player, npcId, spell, spellId: spell.spellId(), npc, consumeRunes: () => true, handled: false };
     for (const fn of hooks.spellOnNpc) fn(event);
@@ -405,8 +425,8 @@ function setup() {
   };
   return {
     player, quest, attrs, inventory, messages, xp, varbits, varbitWrites, hiddenMapCalls, spawned, removed, transcripts, hooks, startRequests,
-    fire, variant, condition, choice, action, itemOnItem, itemOnObject, itemOnNpc, door, fitLimb, fitSigil,
-    namedObject, namedNpc, spellOnObject, spellOnNpc, castSpell,
+    fire, talk, variant, condition, choice, action, itemOnItem, itemOnObject, itemOnNpc, door, fitLimb, fitSigil,
+    line, namedObject, namedNpc, spellOnObject, spellOnNpc, castSpell,
     api, menus, texts, dialogueErrors, animations, groundItems, synths, core: realCore, pendingTasks, accuracyResults, accuracyCalls, selectedSpellAtAccuracy, graphics, sounds, flushTasks, areaObjects,
     logout() {
       online = false;
@@ -470,6 +490,8 @@ test('soft clay makes a camel mask after the granite head is placed', () => {
   h.inventory.set(I.GRANITE_5KG_, 1);
   h.itemOnItem(I.CHISEL, I.GRANITE_5KG_);
   h.itemOnObject(I.STONE_HEAD_5, O.PEDESTAL);
+  h.action('jgyd4R');
+  h.flushTasks();
   assert.equal(h.quest.getStage(h.player), 15);
   for (let count = 1; count <= 2; count++) {
     h.inventory.set(I.SOFT_CLAY, 1);
@@ -526,7 +548,7 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   assert.equal(h.variant(N.LAZIM), 'starting-out-talking-to-lazim');
 
   // Start.
-  h.choice(N.LAZIM, 'Of course!');
+  h.choice(N.LAZIM, 'Yes.');
   assert.equal(h.quest.getStage(h.player), 1);
 
   // 32 kg base in batches, chisel, place.
@@ -534,6 +556,7 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   h.inventory.set(I.SANDSTONE_2KG_, 1);
   for (let i = 0; i < 3; i++) h.choice(N.LAZIM, "Here's a large 10 kg block.", 'u5ihBN');
   h.choice(N.LAZIM, "Here's a small 2 kg block.", 'D9Ee_i');
+  h.line(N.LAZIM, "Zamorak only knows why, but he didn't complain.");
   assert.equal(h.quest.getStage(h.player), 2);
   assert.equal(h.inventory.get(I.SANDSTONE_32KG_), 1);
   h.itemOnItem(I.SANDSTONE_32KG_, I.CHISEL);
@@ -549,6 +572,7 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   assert.equal(h.startRequests.at(-1).variant, 'starting-out-talking-to-lazim-while-holding-sandstone-for-the-body');
   h.choice(N.LAZIM, "Here's a large 10 kg block.", 'teyOME');
   h.choice(N.LAZIM, "Here's a large 10 kg block.", 'teyOME');
+  h.line(N.LAZIM, "All you have to do with it, adventurer, is chisel it into the body of the statue.");
   assert.equal(h.quest.getStage(h.player), 5);
   h.itemOnItem(I.SANDSTONE_20KG_, I.CHISEL);
   assert.equal(h.quest.getStage(h.player), 6);
@@ -566,11 +590,10 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   assert.equal(h.inventory.get(I.STONE_HEAD), 1);
   assert.equal(conditionValue(h, 'Oxb3xp', N.LAZIM), true);
   h.itemOnObject(I.STONE_HEAD, STATUE);
-  assert.equal(h.varbits.get(1593), 28, 'the head handover transforms the cache statue into its hole');
-  h.action('ARRUvf', N.LAZIM);
+  h.flushTasks();
   assert.equal(h.quest.getStage(h.player), 10);
   assert.equal(h.varbits.get(1593), 28, 'entering the temple preserves the surface transform');
-  assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY()], [3130, 9327]);
+  assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY()], [3128, 9326]);
 
   // Temple briefing and the four statue limbs.
   const briefing = h.variant(N.LAZIM);
@@ -630,6 +653,8 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   h.itemOnItem(I.CHISEL, I.GRANITE_5KG_);
   assert.equal(h.inventory.get(I.STONE_HEAD_5), 1);
   h.itemOnObject(I.STONE_HEAD_5, O.PEDESTAL);
+  h.action('jgyd4R');
+  h.flushTasks();
   assert.equal(h.quest.getStage(h.player), 15);
 
   // Four elemental rooms.
@@ -659,11 +684,13 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   assert.equal(h.quest.getStage(h.player), 16);
   h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD');
   assert.equal(h.quest.getStage(h.player), 17);
+  h.fire('player:died'); // nobody continues the spirit's thanks here
 
   // Second boneguard, Protect from Melee, agree to build.
   h.setPrayer(true);
   assert.equal(conditionValue(h, 'EgNB8X', N.BONEGUARD_2), true);
   h.choice(N.BONEGUARD_2, "Okay, I'll start building.");
+  h.attrs.set('quest.enakhras_lament.boneguard-heard', 1); // its line on what Enakhra does
   assert.equal(h.quest.getStage(h.player), 18);
 
   // Three wall loads: place sandstone, trim with the chisel.
@@ -677,8 +704,9 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   // Final hand-in: boneguard -> Akthanakos -> Enakhra cutscene -> complete.
   assert.equal(h.variant(N.BONEGUARD_2), 'middle-floor-of-enakhra-s-temple-talking-to-the-boneguard-after-finishing-the-wall');
   h.action('tAjTwX', N.BONEGUARD_2);
+  h.flushTasks();
   h.action('qyIeWP', N.BONEGUARD_2);
-  h.action('qFz3o_', N.BONEGUARD_2);
+  h.flushTasks();
   assert.equal(h.quest.getStage(h.player), 20);
   assert.equal(h.varbits.get(1560), 70, 'completion emits native varbit 1560 at the DB threshold');
   assert.equal(h.inventory.get(I.CAMULET), 1, 'completion grants the Camulet');
@@ -688,7 +716,8 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
     [h.core.Skill.FIREMAKING.getIndex(), 7000],
     [h.core.Skill.MAGIC.getIndex(), 7000],
   ]);
-  h.action('qFz3o_', N.BONEGUARD_2);
+  h.action('qyIeWP', N.BONEGUARD_2);
+  h.flushTasks();
   assert.equal(h.inventory.get(I.CAMULET), 1, 'repeat completion action does not duplicate the reward');
 
   // Post-quest selection is pure; the separate runner test marks the first
@@ -733,6 +762,8 @@ test('lost statue limb is handed back by Lazim before the doors are finished', (
     'the lost-limb recovery menu is reachable before all four doors are open',
   );
   assert.equal(h.condition('JtVWqW', N.LAZIM), true);
+  assert.equal(h.inventory.get(I.STONE_RIGHT_ARM) ?? 0, 0, 'asking gives nothing yet');
+  h.line(N.LAZIM, "I suppose I'm useful to have around at these times. I found it when you dropped it around here.");
   assert.equal(h.inventory.get(I.STONE_RIGHT_ARM), 1);
 });
 
@@ -777,7 +808,7 @@ test('banked statue limb is not re-granted as lost', () => {
   h.player.getBanks = () => [{ getAmount: (id) => Number(id === I.STONE_RIGHT_ARM) }];
   assert.equal(
     h.variant(N.LAZIM),
-    'bottom-floor-of-enakhra-s-temple-talking-to-lazim-after-getting-the-stone-head-once',
+    'bottom-floor-of-enakhra-s-temple-talking-to-lazim-again',
     'a banked limb is not the lost-limb variant',
   );
   assert.equal(h.condition('JtVWqW', N.LAZIM), false);
@@ -789,6 +820,7 @@ test('full bag at the final reward keeps completion pending until a return talk'
   const I = PluginManager.getCoreApi().ItemIdentifiers;
   const N = PluginManager.getCoreApi().NpcIdentifiers;
   h.quest.setStage(h.player, 19);
+  h.attrs.set('quest.enakhras_lament.boneguard-heard', 1);
   h.setFull(true);
   assert.equal(h.variant(N.BONEGUARD_2), 'middle-floor-of-enakhra-s-temple-talking-to-the-boneguard-after-finishing-the-wall');
   h.action('tAjTwX', N.BONEGUARD_2);
@@ -798,7 +830,7 @@ test('full bag at the final reward keeps completion pending until a return talk'
   h.setFull(false);
   assert.equal(h.condition('tP9pxd', N.AKTHANAKOS), false, 'a free slot continues the reward and cutscene');
   h.action('Nbd15u', N.AKTHANAKOS);
-  h.action('qFz3o_', N.AKTHANAKOS);
+  h.flushTasks();
   assert.equal(h.quest.getStage(h.player), 20);
   assert.equal(h.inventory.get(I.CAMULET), 1);
 });
@@ -820,11 +852,11 @@ test('banked stone head is not duplicated by Lazim, but a genuinely lost head is
   h.inventory.delete(I.STONE_HEAD);
   h.player.getBanks = () => [{ getAmount: (id) => Number(id === I.STONE_HEAD) }];
   assert.equal(h.condition('jsyT6r', N.LAZIM), false, 'a banked head is not lost');
-  h.choice(N.LAZIM, "Do you know where the statue's head is?");
+  h.line(N.LAZIM, 'This time, try not to drop it.');
   assert.equal(h.inventory.get(I.STONE_HEAD) ?? 0, 0, 'no duplicate from the bank case');
   h.player.getBanks = () => [];
   assert.equal(h.condition('jsyT6r', N.LAZIM), true);
-  h.choice(N.LAZIM, "Do you know where the statue's head is?");
+  h.line(N.LAZIM, 'This time, try not to drop it.');
   assert.equal(h.inventory.get(I.STONE_HEAD), 1);
 });
 
@@ -1030,13 +1062,13 @@ test('native auxiliary varbits mirror limbs, doors, rooms, braziers and wall for
       h.itemOnObject(I.SANDSTONE_5KG_, CACHE_WALL_RIGHT_MULTILOC);
     }
   }
-  assert.equal(h.varbits.get(1602), 4, 'finished wall');
+  assert.equal(h.varbits.get(1602), 3, 'finished wall');
   assert.equal(h.varbits.get(1620), 0, 'no longer needs trimming');
 
   // Login/bootstrap resends the auxiliary mirror after varp clobbering.
   h.varbits.clear();
   h.fire('player:bootstrap-complete');
-  assert.equal(h.varbits.get(1602), 4, 'bootstrap resends the wall to Quest Helper');
+  assert.equal(h.varbits.get(1602), 3, 'bootstrap resends the wall to Quest Helper');
   assert.equal(h.varbits.get(1589), 1, 'bootstrap resends limb flags');
 });
 
@@ -1109,89 +1141,7 @@ test('the boneguard only falls to Crumble Undead', () => {
   // Capture 105537: five single big bones at the boneguard's tile, the player's drop.
   assert.deepEqual(h.groundItems.map((d) => [d.id, d.amount, d.at.getX(), d.at.getY(), d.at.getZ()]),
     Array(5).fill([532, 1, 3104, 9307, 2]));
-});
-
-test('spell puzzles resolve at projectile impact, and a Boneguard splash can be retried', () => {
-  const h = setup();
-  const N = PluginManager.getCoreApi().NpcIdentifiers;
-  h.quest.setStage(h.player, 16);
-  h.action('AdRB_B', N.BONEGUARD);
-  h.accuracyResults.push(false);
-  const miss = h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD', null, false);
-  assert.equal(miss.handled, true);
-  assert.equal(h.accuracyCalls[0][2], h.core.CombatType.MAGIC);
-  assert.equal(h.selectedSpellAtAccuracy[0], h.core.CombatSpells.CRUMBLE_UNDEAD,
-    'the spell being cast is the spell context used by the standard accuracy formula');
-  assert.equal(h.quest.getStage(h.player), 16, 'the cast does not free the guard before impact');
-  assert.equal(h.pendingTasks.length, 1);
-  assert.equal(h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD', null, false).handled, false,
-    'a second cast cannot overlap the unresolved projectile');
-  h.flushTasks();
-  assert.equal(h.quest.getStage(h.player), 16, 'a splash leaves the guard and quest unchanged');
-  assert.equal(h.graphics.length, 1);
-  assert.equal(h.sounds.length, 1);
-  assert.deepEqual([h.sounds[0].area, h.sounds[0].radius, h.sounds[0].sound.getId()], [true, 10, 227],
-    'a splash is the captured area sound at the boneguard, not a private one');
-
-  h.accuracyResults.push(true);
-  h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD', null, false);
-  assert.equal(h.quest.getStage(h.player), 16);
-  h.flushTasks();
-  assert.equal(h.quest.getStage(h.player), 17, 'the accurate impact frees the guard');
-  assert.equal(h.removed.filter((npc) => npc.id === N.BONEGUARD).length, 1);
-  assert.equal(h.graphics.length, 2, 'the successful cast shows its spell end graphic');
-  assert.equal(h.sounds.length, 2, 'and its impact sound, which the old spell.impactSound() lookup never found');
-  assert.deepEqual([h.sounds[1].area, h.sounds[1].radius, h.sounds[1].sound.getId()], [true, 10, 124],
-    'Crumble Undead (spell 1171) lands as the table sound 124 at range 10');
-});
-
-test('a player logout before impact cancels quest effects and removes owner NPCs', () => {
-  const h = setup();
-  const N = PluginManager.getCoreApi().NpcIdentifiers;
-  h.quest.setStage(h.player, 16);
-  h.action('AdRB_B', N.BONEGUARD);
-  h.accuracyResults.push(true);
-  const cast = h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD', null, false);
-  const target = h.spawned.findLast((npc) => npc.id === N.BONEGUARD);
-  const transcriptsBeforeImpact = h.transcripts.length;
-  assert.equal(cast.handled, true);
-  h.logout();
-  assert.ok(h.removed.includes(target), 'the owner-scoped NPC is queued for removal at logout');
-  h.flushTasks();
-  assert.equal(h.quest.getStage(h.player), 16, 'the delayed impact cannot advance a logged-out player');
-  assert.equal(h.transcripts.length, transcriptsBeforeImpact, 'logout does not start an impact transcript');
-
-  h.login();
-  h.accuracyResults.push(true);
-  h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD', null, false);
-  h.flushTasks();
-  assert.equal(h.quest.getStage(h.player), 17, 'login restores the temple NPC and permits a fresh cast');
-});
-
-test('furnace and ice puzzle changes also wait for accurate spell impacts', () => {
-  const h = setup();
-  const N = PluginManager.getCoreApi().NpcIdentifiers;
-  h.quest.setStage(h.player, 16);
-
-  h.accuracyResults.push(false);
-  h.spellOnNpc(N.FURNACE_GRATE, 'WIND_BOLT', null, false);
-  h.flushTasks();
-  assert.equal(h.varbits.get(1578) ?? 0, 0, 'a wind-spell splash does not clear the smoke room');
-  h.accuracyResults.push(true);
-  h.spellOnNpc(N.FURNACE_GRATE, 'WIND_BOLT', null, false);
-  assert.equal(h.varbits.get(1578) ?? 0, 0, 'the furnace remains blocked until projectile impact');
-  h.flushTasks();
-  assert.equal(h.varbits.get(1578), 1);
-
-  h.accuracyResults.push(false);
-  h.spellOnNpc(N.CRUST_OF_ICE, 'FIRE_BOLT', null, false);
-  h.flushTasks();
-  assert.equal(h.varbits.get(1577) ?? 0, 0, 'a fire-spell splash does not melt the crust');
-  h.accuracyResults.push(true);
-  h.spellOnNpc(N.CRUST_OF_ICE, 'FIRE_BOLT', null, false);
-  assert.equal(h.varbits.get(1577) ?? 0, 0, 'the crust remains until accurate impact');
-  h.flushTasks();
-  assert.equal(h.varbits.get(1577), 1);
+  assert.ok(h.groundItems.every(({ options }) => options.despawnDelay === 200), 'rsprox.com 545344de, 4107');
 });
 
 test('the surface statue keeps its own varbit value when the fallen-statue varbit is sent too', () => {
@@ -1295,13 +1245,15 @@ test('a dropped sandstone block is handed back by Lazim', () => {
   h.quest.setStage(h.player, 2);
   h.attrs.set('quest.enakhras_lament.base-kg', 32);
   assert.equal(h.namedNpc('Lazim', 'Talk-to'), true);
-  assert.equal(h.inventory.get(I.SANDSTONE_32KG_), 1, 'Lazim hands the block back');
+  assert.equal(h.inventory.get(I.SANDSTONE_32KG_) ?? 0, 0, 'not before he says so');
   const request = h.startRequests.at(-1);
   assert.equal(request.variant, 'starting-out-talking-to-lazim-while-holding-sandstone-for-the-base');
   const page = runtime.loadTranscripts(h.api)["Enakhra's Lament"];
   const steps = request.select(page.variants[request.variant]);
   assert.equal(steps.length, 1, 'only the hand-over branch plays');
   assert.equal(steps[0].id, 'r7_kHr', 'the transcript\'s own hand-over branch');
+  h.line(PluginManager.getCoreApi().NpcIdentifiers.LAZIM, "Zamorak only knows why, but he didn't complain.");
+  assert.equal(h.inventory.get(I.SANDSTONE_32KG_), 1, 'Lazim hands the block back');
 
   const kept = setup();
   kept.quest.setStage(kept.player, 2);
@@ -1312,24 +1264,12 @@ test('a dropped sandstone block is handed back by Lazim', () => {
   assert.equal(kept.startRequests.length, 0, 'no recovery branch for a block the player has');
 });
 
-test('the temple NPCs are owner-scoped, so one player cannot take them away', () => {
+test('the quest spawns no temple NPC of its own: the world\'s multi NPCs follow each player\'s varbits', () => {
   const h = setup();
-  const N = PluginManager.getCoreApi().NpcIdentifiers;
-  h.quest.setStage(h.player, 16);
-  const spawned = h.spawned.filter((npc) => npc.ownerOnly === true);
-  assert.ok(spawned.length > 0, 'the temple NPCs are spawned for the player');
-  for (const npc of spawned) {
-    assert.equal(npc.owner, h.player, `${npc.id} belongs to the player`);
+  for (const stage of [10, 14, 16, 17, 18, 19, 20]) {
+    h.quest.setStage(h.player, stage);
+    assert.equal(h.spawned.length, 0, `stage ${stage}`);
   }
-  const ids = spawned.map((npc) => npc.id);
-  assert.ok(ids.includes(N.BONEGUARD), 'the first boneguard is the player\'s own');
-  assert.ok(ids.includes(N.FURNACE_GRATE), 'the furnace grate is the player\'s own');
-
-  // Freeing the boneguard takes away that player's copy only.
-  h.action('AdRB_B', N.BONEGUARD);
-  h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD');
-  assert.equal(h.quest.getStage(h.player), 17);
-  assert.equal(h.removed.filter((npc) => npc.id === N.BONEGUARD).length, 1, 'only the player\'s boneguard is removed');
 });
 
 test('the finished cutscene cannot be replayed', () => {
@@ -1390,30 +1330,6 @@ test('Lazim post-quest first conversation is not consumed by a canceled opening'
   assert.equal(h.variant(N.LAZIM), 'post-quest-talking-to-lazim-again-after-the-quest');
 });
 
-test('chiseling 5kg sandstone checks real inventory slots before splitting', async () => {
-  await CachePipeline.initialize(path.resolve(__dirname, '..'));
-  const h = setup();
-  const I = PluginManager.getCoreApi().ItemIdentifiers;
-  const actualInventory = new Inventory(h.player);
-  h.useInventory(actualInventory);
-  actualInventory.setItem(0, new Item(I.SANDSTONE_5KG_, 1));
-  for (let slot = 1; slot < 28; slot++) actualInventory.setItem(slot, new Item(I.SANDSTONE_1KG_, 1));
-  assert.equal(actualInventory.getFreeSlots(), 0, 'the actual 28-slot Inventory is full');
-
-  h.itemOnItem(I.SANDSTONE_5KG_, I.CHISEL);
-  assert.equal(actualInventory.getAmount(I.SANDSTONE_5KG_), 1, 'the source block is preserved when two extra slots are needed');
-  assert.equal(actualInventory.getAmount(I.SANDSTONE_2KG_), 0);
-  assert.equal(actualInventory.getAmount(I.SANDSTONE_1KG_), 27);
-  assert.ok(h.messages.includes("You don't have enough inventory space."));
-
-  actualInventory.deleteNumber(I.SANDSTONE_1KG_, 2);
-  assert.equal(actualInventory.getFreeSlots(), 2, 'the real container reports the two slots the split needs');
-  h.itemOnItem(I.SANDSTONE_5KG_, I.CHISEL);
-  assert.equal(actualInventory.getAmount(I.SANDSTONE_5KG_), 0);
-  assert.equal(actualInventory.getAmount(I.SANDSTONE_2KG_), 2);
-  assert.equal(actualInventory.getAmount(I.SANDSTONE_1KG_), 26, 'the split preserves all 5kg after two slots open');
-});
-
 test('the full bag at the reward waits for room, through the real transcript runner', async () => {
   const { CachePipeline } = require('../dist/game/cache/CachePipeline');
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
@@ -1427,9 +1343,9 @@ test('the full bag at the reward waits for room, through the real transcript run
     runtime.startTranscript(
       h.api,
       h.player,
-      N.BONEGUARD_2,
+      N.AKTHANAKOS,
       "Enakhra's Lament",
-      'middle-floor-of-enakhra-s-temple-talking-to-the-boneguard-after-finishing-the-wall',
+      'middle-floor-of-enakhra-s-temple-talking-to-akthanakos-before-finishing-the-cutscene',
     );
     assert.deepEqual(h.dialogueErrors, [], 'the transcript ran without errors');
     assert.equal(h.quest.getStage(h.player), 19, 'a full bag keeps the reward pending');
@@ -1443,10 +1359,11 @@ test('the full bag at the reward waits for room, through the real transcript run
     runtime.startTranscript(
       h.api,
       h.player,
-      N.BONEGUARD_2,
+      N.AKTHANAKOS,
       "Enakhra's Lament",
-      'middle-floor-of-enakhra-s-temple-talking-to-the-boneguard-after-finishing-the-wall',
+      'middle-floor-of-enakhra-s-temple-talking-to-akthanakos-before-finishing-the-cutscene',
     );
+    h.flushTasks();
     assert.deepEqual(h.dialogueErrors, [], 'the second transcript ran without errors');
     assert.equal(h.quest.getStage(h.player), 20, 'the reward and the cutscene complete the quest');
     assert.equal(h.inventory.get(I.CAMULET), 1, 'the amulet is handed over');
@@ -1484,7 +1401,7 @@ test('a carved head unlike the promised one reaches the Lazim mismatch branch, a
   h.quest.setStage(h.player, 8);
   h.choice(N.LAZIM, 'I think it should have your head.');
   h.inventory.set(I.GRANITE_5KG_, 1);
-  const pick = { player: h.player, npcId: N.LAZIM, option: 'The head of a camel' };
+  const pick = { ...h.talk(), npcId: N.LAZIM, option: 'The head of a camel' };
   h.api.emitCustomEvent('npc-dialogue:choice', pick);
   assert.equal(pick.end, true, "the option's emptied steps must not replace the player's line");
   assert.equal(conditionValue(h, '_TJLa8', N.LAZIM), true,

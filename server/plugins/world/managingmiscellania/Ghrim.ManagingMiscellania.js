@@ -20,6 +20,7 @@ const Common = require("./Common.ManagingMiscellania");
 const Interface = require("./Interface.ManagingMiscellania");
 const { CONTACT_SELECTED, CONTACTS, answerContact } = require("../../interface/npccontact/Contacts.NpcContact");
 const { stillTalking } = require("../../npcs/StillTalking");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const PAGE = "Advisor Ghrim";
 const AFTER_ROYAL_TROUBLE = "standard-dialogue-after-completing-royal-trouble";
@@ -121,7 +122,8 @@ function collect(player) {
   const lines = [];
   for (const [key, count] of collected) {
     if (key === "clue") {
-      for (let i = 0; i < count; i++) deliverClue(player);
+      // The first clue past the cap ends them: one warning for a collection (ours).
+      for (let i = 0; i < count; i++) if (!deliverClue(player)) break;
       continue;
     }
     player.getBank(Bank.getTabForItem(player, key)).add(new Item(key, count), false);
@@ -138,7 +140,7 @@ function collect(player) {
   return true;
 }
 
-/** An easy clue goes through the clue system's own capacity and scroll-box rules. */
+/** The easy clue the player would get now, for the space it needs: null, without a warning, past the clue system's cap. */
 function clueItemId(player) {
   const api = Common.getApi();
   const can = { player, tier: "easy", allowed: null };
@@ -149,13 +151,15 @@ function clueItemId(player) {
   return clue.itemId;
 }
 
+/** An easy clue goes through the clue system's own capacity, warning and scroll-box rules. False past the cap. */
 function deliverClue(player) {
-  const itemId = clueItemId(player);
-  if (itemId == null) return;
+  const itemId = awardClue(Common.getApi(), player, "easy", Common.items().TRAIL_CLUE_EASY_SIMPLE001);
+  if (itemId === null) return false;
   const { Bank, Item } = Common.getCore();
   const bank = player.getBank(Bank.getTabForItem(player, itemId));
   const item = new Item(itemId, 1);
   if (bank.getAddableAmount(item) >= 1) bank.add(item, false);
+  return true;
 }
 
 // --- Dialogue
@@ -165,7 +169,8 @@ function onDialogueCondition(event) {
   switch (event.stepId) {
     // His book can't be had by NPC Contact (Wiki: Advisor Ghrim), so he doesn't offer it there.
     case COND.lacksBook: return event.npc === null ? false : null;
-    case COND.nothingToCollect: return isUltimate(event.player) || hasNothing(event.player);
+    // hasNothing first: it pays the owed days, and the rating he gives next counts them.
+    case COND.nothingToCollect: return hasNothing(event.player) || isUltimate(event.player);
     case COND.bankFull: return !isUltimate(event.player) && shortFor(event.player) !== null;
     case COND.bankHasRoom: return isUltimate(event.player) || shortFor(event.player) === null;
     default: return null;

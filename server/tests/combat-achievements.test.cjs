@@ -104,7 +104,7 @@ test("the tasks come from the cache: 655 in six tiers, thresholds as captured li
   assert.equal(Data.monsterNamed("King Black Dragon").tasks.find((task) => task.description === "Kill the King Black Dragon 25 times.").killCount, 25);
   assert.equal(Data.monsterNamed("DK: Rex").killVarps[0], 1508, "total_rex_kills");
   assert.equal(Data.monsterForNpc("Dagannoth Rex"), Data.monsterNamed("DK: Rex"));
-  assert.equal(Data.monsterForNpc("The Leviathan"), Data.monsterNamed("Leviathan, The"));
+  assert.equal(Data.monsterForNpc("The Leviathan"), null, "the Leviathan's plugin reports the kill: an awakened one is another count");
   assert.ok(Data.monsterNamed("Leviathan, The"));
   assert.equal(Data.monsterForNpc("The Nightmare"), null, "the Nightmare counts by her fight's report");
   assert.equal(Data.monsterForNpc("Black dragon"), Data.monsterNamed("Black Dragons"));
@@ -343,10 +343,9 @@ test("fights: a rule reads how the monster died", () => {
   player.isSpecialActivated = () => false;
   player.getEquipment = () => ({ getItems: () => [] });
   // As the game sends them: CombatType is a numeric enum (0 is MELEE), and a resolved hit's damage
-  // is still queued, so the dragon has its hitpoints left when the killing blow resolves.
-  let queued = 0;
-  const npc = { isNpc: () => true, isPlayer: () => false, getHitpoints: () => 30,
-    getCombat: () => ({ getHitQueue: () => ({ getQueuedDamage: () => queued }) }),
+  // is still queued, so the dragon loses its hitpoints after the hit resolves.
+  let hitpoints = 30;
+  const npc = { isNpc: () => true, isPlayer: () => false, getHitpoints: () => hitpoints,
     getCurrentDefinition: () => ({ getName: () => "King Black Dragon" }) };
   const hit = { getCombatType: () => 0, getTotalDamage: () => 30 };
   Fights.onKill("King Black Dragon", {
@@ -354,8 +353,9 @@ test("fights: a rule reads how the monster died", () => {
     "Hide Penetration": (fight) => fight.onlyMelee("stab"),
   });
   Fights.onDealt({ player, target: npc, hit });
-  queued = 30;
   Fights.onHitResolved({ attacker: player, target: npc, hit });
+  hitpoints = 0;
+  Fights.damageApplied({ target: npc, hit: { getHealthLost: () => 30 } });
   Fights.onNpcDeath({ npc, killer: player, damagers: [player] });
   assert.equal(Progress.isComplete(player, named("Claw Clipper").id), true);
   assert.equal(Progress.isComplete(player, named("Hide Penetration").id), true);

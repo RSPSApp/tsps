@@ -55,6 +55,8 @@ let api = null;
 class HesporiArea extends core.PrivateArea {
     constructor() { super([new core.Boundary(1216, 1279, 10048, 10111, 0)]); }
     isMulti() { return true; }
+    /** The fight's track; before and after it the cave keeps the Farming Guild's (234/03282 ticks 160, 217, 268). */
+    getMusicTrack(player) { return fightTrack(player); }
     process(mobile) { if (mobile.isPlayer?.()) hesporiProcess({ player: mobile.getAsPlayer() }); }
     postLeave(mobile, logout) {
         if (logout && mobile.isPlayer?.() && ECHO_FIGHTS.has(mobile.getAsPlayer())) mobile.setLocation(EXIT.clone());
@@ -141,6 +143,9 @@ function flowers(fight) {
     fight.phase++;
     Achievements.flowersAppeared(fight);
 }
+const fightTrack = (player) => (FIGHTS.has(player) ? FIGHT_TRACK : null);
+/** "hespori:quest-music" { player, trackId }: the wild Hespori's island asks what it plays (227/00101 ticks 24661, 24732). */
+function answerQuestMusic(request) { request.trackId = fightTrack(request.player); }
 // The wild quest Hespori shares the farming boss's attacks and flower shields.
 function challengeHespori(event) {
     if (FIGHTS.has(event.player)) { event.handled = true; return; }
@@ -157,6 +162,7 @@ function challengeHespori(event) {
 // the patch, the fight's sound playing; a defeated Hespori's patch is dug clear with the loot.
 const HARVEST_TILE = new core.Location(1246, 10085, 0);
 const HARVEST_SOUND = 4059;
+const FIGHT_TRACK = 601; // A Thorn in My Side
 function harvestHespori(player, patch) {
     const state = Patches.stateFor(player, patch);
     if (state.hesporiLoot) {
@@ -337,7 +343,9 @@ class HesporiCombat extends core.CombatMethod {
             // Wiki: Protect from Missiles caps each spore at 2 (8+8 -> 2+2) and Protect from
             // Magic caps the wave at 3; it is a cap, not a quarter of the roll.
             const capped = prayer ? Math.min(damage, ranged ? 2 : 3) : damage;
-            hit.setTotalDamage(Math.min(target.getHitpoints(), capped));
+            hit.setTotalDamage(capped);
+            hit.getHits()[0].capTo(target.getHitpoints());
+            hit.updateTotalDamage();
             return hit;
         });
     }
@@ -425,7 +433,11 @@ function hesporiHit(event) {
 function hesporiDamage(event) {
     const fight = NPC_FIGHTS.get(event.target);
     if (fight?.echo) { echoDamage(fight, event); return; }
-    if (fight?.flowers.includes(event.target) && !fight.quest) event.hit.setTotalDamage(event.target.getHitpoints());
+    if (fight?.flowers.includes(event.target) && !fight.quest) {
+        // One attack takes the flower's hitpoints once, on its first splat, hit or miss; the other splats take none.
+        let share = event.target.getHitpoints();
+        event.hit.changeRolls(() => { const taken = share; share = 0; return taken; });
+    }
 }
 /**
  * Settled as the attack starts. While a flower is awake, an attack on the Hespori does nothing and the
@@ -444,7 +456,9 @@ function echoDamage(fight, event) {
     }
     if (!echo.isAwake(target)) return;
     const left = Math.max(0, target.getHitpoints() - target.getCombat().getHitQueue().getQueuedDamage());
-    hit.setTotalDamage(echo.prays(target, hit.getCombatType()) ? Math.min(left, flowers.prayedDamage) : left);
+    // The damage is for the whole attack: the first splat takes it, the others none (setTotalDamage would give every splat all of it).
+    let share = echo.prays(target, hit.getCombatType()) ? Math.min(left, flowers.prayedDamage) : left;
+    hit.changeRolls(() => { const taken = share; share = 0; return taken; });
     // The flower's prayer is settled here, so the engine's protection pass leaves it.
     hit.markImpactProtectionApplied?.();
 }
@@ -592,6 +606,11 @@ function finishQuestHespori(fight) {
     for (const flower of fight.flowers) core.World.getRemoveNPCQueue().push(flower);
     FIGHTS.delete(fight.player);
     core.PluginManager.emitCustomEvent("hespori:quest-defeated", { player: fight.player });
+}
+/** "npc-drops:claim": the quest Hespori pays no loot, so its death rolls nothing, a Deadman sigil included. */
+function questHesporiClaim(claim) {
+    const fight = NPC_FIGHTS.get(claim.npc);
+    if (fight?.quest && fight.boss === claim.npc) claim.handled = true;
 }
 function questHesporiDeath({ npc }) {
     const fight = NPC_FIGHTS.get(npc);
@@ -864,4 +883,4 @@ const attachAchievements = (pluginApi) => Achievements.attach(pluginApi, fightOf
 
 Object.assign(module.exports, { attachAchievements, attachEcho, startEcho, echoDamageApply, ECHO_FIGHTS });
 
-Object.assign(module.exports, { describeEncounters, formatFightTicks, VINES_MESSAGE, warningInterfaceChanged, reentryAction, questHesporiDeath, challengeHespori, harvestHespori, HesporiCombat, hesporiNpcPoison, hesporiHitRoll, hesporiCanAttack, hesporiImmune, hesporiThrallAttack, hesporiHit, hesporiDamage, hesporiInput, hesporiProcess, keepQuestHesporiEngaged, hesporiLoot, hesporiLogout, hesporiDeathDrop, hesporiDeathDrops, loseArnosItems, hesporiPlayerDeath, hesporiNpc, hesporiCave, wipeForGroupIronman });
+Object.assign(module.exports, { describeEncounters, formatFightTicks, VINES_MESSAGE, warningInterfaceChanged, reentryAction, questHesporiDeath, questHesporiClaim, answerQuestMusic, challengeHespori, harvestHespori, HesporiCombat, hesporiNpcPoison, hesporiHitRoll, hesporiCanAttack, hesporiImmune, hesporiThrallAttack, hesporiHit, hesporiDamage, hesporiInput, hesporiProcess, keepQuestHesporiEngaged, hesporiLoot, hesporiLogout, hesporiDeathDrop, hesporiDeathDrops, loseArnosItems, hesporiPlayerDeath, hesporiNpc, hesporiCave, wipeForGroupIronman });

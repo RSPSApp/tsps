@@ -59,7 +59,7 @@ function canStart(request) {
     if (found.record.variant === "hardcore") {
       request.allowed = false;
       const key = request.entrant ? "hardcoreOutsidersYou" : "hardcoreOutsiders";
-      request.reason = Common.message(key, { name: player.getUsername(), activity });
+      request.reason = Common.message(key, { name: player.getDisplayName?.() ?? player.getUsername(), activity });
       return;
     }
     if (found.record.prestige && !prestige.has(found.group.id)) prestige.set(found.group.id, { group: found.group, player });

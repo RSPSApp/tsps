@@ -11,6 +11,7 @@
  * below, under the keys the older plugin saved, so saves carry over.
  */
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const createTalks = require("./Talk.LegendsQuest");
 
 const PAGE = "Legends' Quest";
 const KEY = "legends_quest";
@@ -314,11 +315,11 @@ function createOwnLocs(api, later) {
 
 function createCommon(api) {
   const {
-    DialogueChainBuilder, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue, NpcDialogue,
-    PlayerDialogue, ActionDialogue, EndDialogue, TaskManager, CountdownTask, Animation, Graphic, Location, Item,
-    GameObject, HitDamage, HitMask, ChatType, ItemOnGroundManager,
+    StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue, NpcDialogue, PlayerDialogue, ActionDialogue, TaskManager, CountdownTask, Animation, Graphic, Location, Item,
+    GameObject, HitDamage, HitMask, ChatType, ItemOnGroundManager, WeaponInterfaceManager, Flag,
   } = api.core;
-  const { startTranscript, giveReward } = require("../QuestRuntime");
+  const { giveReward } = require("../QuestRuntime");
+  const talks = createTalks(api);
 
   let quest = null;
   let runnerReady = false;
@@ -349,6 +350,28 @@ function createCommon(api) {
     const inv = inventory(player);
     return typeof inv.getFreeSlots === "function" ? inv.getFreeSlots() : inv.isFull() ? 0 : 28;
   }
+  /** One of the item as the player hands it over: from the pack, the slot it was used from first, or as worn. Null without. */
+  function offered(player, itemId, slot = -1) {
+    for (const container of [inventory(player), player.getEquipment()]) {
+      const items = container.getItems(), is = (item) => item?.getId() === itemId;
+      const at = container === inventory(player) && is(items[slot]) ? slot : items.findIndex(is);
+      if (at >= 0) return { container, slot: at, item: items[at] };
+    }
+    return null;
+  }
+  const stillOffered = (offer) => Boolean(offer) && offer.container.getItems()[offer.slot] === offer.item;
+  /** Takes what was `offered`, or puts `toId` in its place: that very item, still where it was. False when it is not. */
+  function takeOffered(player, offer, toId = -1) {
+    if (!stillOffered(offer)) return false;
+    const worn = offer.container === player.getEquipment();
+    offer.container.set(offer.slot, (worn && toId !== ITEM.GLOWING_DAGGER) || toId < 0 ? new Item(-1, 0) : new Item(toId, 1));
+    offer.container.refreshItems();
+    if (!worn) return true;
+    WeaponInterfaceManager.assign(player);
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
+    if (toId >= 0 && toId !== ITEM.GLOWING_DAGGER) give(player, toId);
+    return true;
+  }
   /** Swaps an item in its own slot, as live's inventory updates do. */
   function replaceInSlot(player, fromId, toId, amount) {
     const inv = inventory(player);
@@ -361,60 +384,41 @@ function createCommon(api) {
   }
 
   // ---- chatbox ------------------------------------------------------------------------------
-  /** Plays a variant of the quest's transcript page. */
-  function play(player, npcId, variant, select, npc = null) {
-    return startTranscript(api, player, npcId, PAGE, variant, select, npc);
+  /** Plays a variant of the quest's transcript page (Talk.LegendsQuest.js, as every chatbox here). */
+  function play(player, npcId, variant, select, npc = null, page = PAGE) {
+    return talks.play(player, npcId, { page, variant }, { npc, select });
   }
   /**
    * Plays chatbox entries in order: `{ text }` messagebox, `{ item, text }` objectbox,
-   * `{ items: [a, b], text }` objectbox_double, `{ npc, text, expression }`, `{ player: text, expression }`,
+   * `{ items: [a, b], text }` objectbox_double, `{ npc, text, name?, expression }`, `{ player: text, expression }`,
    * `{ run: (player) => {} }` a step run when the chain reaches it (it does not wait for a click).
    * `then(player)` runs when the last entry is continued.
    */
   function chain(player, entries, then) {
-    const builder = new DialogueChainBuilder();
     const manager = player.getDialogueManager();
-    let index = 0;
-    for (const entry of entries) {
+    talks.show(player, entries.map((entry) => (index) => {
       if (entry.run) {
         // The manager stops on an action; step past it unless it opened something of its own.
-        const step = new ActionDialogue(index++, { execute: () => {
+        const step = new ActionDialogue(index, { execute: () => {
           entry.run(player);
-          if (manager.getCurrent?.() === step) manager.advance();
+          if (manager.getCurrent() === step) manager.advance();
         } });
-        builder.add(step);
+        return step;
       }
-      else if (entry.items) builder.add(new DoubleItemStatementDialogue(index++, entry.items[0], entry.items[1], entry.text));
-      else if (entry.item !== undefined) builder.add(new ItemStatementDialogue(index++, entry.item, entry.text));
-      else if (entry.npc !== undefined) builder.add(new NpcDialogue(index++, entry.npc, entry.text, undefined, entry.expression));
-      else if (entry.player !== undefined) builder.add(new PlayerDialogue(index++, entry.player, entry.expression));
-      else builder.add(new StatementDialogue(index++, entry.text));
-    }
-    // The closing step takes the last box down once it has run, unless it opened something new
-    // (a step left current keeps the chatbox, and with it the "Click here to continue", on screen).
-    const close = (entry) => {
-      if (manager.getCurrent?.() !== entry) return;
-      manager.reset();
-      player.getPacketSender().sendInterfaceRemoval();
-    };
-    if (then) {
-      const action = new ActionDialogue(index++, { execute: () => { then(player); close(action); } });
-      builder.add(action);
-    }
-    if (EndDialogue) builder.add(new EndDialogue(index));
-    manager.startDialogues(builder);
+      if (entry.items) return new DoubleItemStatementDialogue(index, entry.items[0], entry.items[1], entry.text);
+      if (entry.item !== undefined) return new ItemStatementDialogue(index, entry.item, entry.text);
+      if (entry.npc !== undefined) return new NpcDialogue(index, entry.npc, entry.text, entry.name, entry.expression);
+      if (entry.player !== undefined) return new PlayerDialogue(index, entry.player, entry.expression);
+      return new StatementDialogue(index, entry.text);
+    }), then);
   }
   const mesbox = (player, text, then) => chain(player, [{ text }], then);
   const itemBox = (player, item, text, then) => chain(player, [{ item, text }], then);
   const doubleBox = (player, items, text, then) => chain(player, [{ items, text }], then);
   /** A titled option menu: `options` is `[[text, (player) => {}], ...]`. */
-  function menu(player, title, options) {
-    player.getDialogueManager().reset?.();
-    const pairs = [];
-    for (const [text, action] of options) pairs.push(text, () => action(player));
-    api.sendMultiChatboxPrompt(player, title, ...pairs);
-  }
-  const closeChat = (player) => player.getPacketSender().sendInterfaceRemoval();
+  const menu = talks.menu;
+  /** Closes the quest's own chatbox, if one is up. */
+  const closeChat = talks.stop;
 
   // ---- timing -------------------------------------------------------------------------------
   /** Runs `fn` `ticks` ticks from now, unless the player has logged out by then. */
@@ -425,6 +429,8 @@ function createCommon(api) {
       fn(player);
     }));
   }
+  /** `later` for what gives, takes or advances: not for a player who has died, been moved or stepped away by then. */
+  const after = talks.after;
   /** A world change undone on the world's clock: it runs whether or not the player is still logged in. */
   function worldLater(ticks, fn) {
     TaskManager.submit(new CountdownTask({ unit: "legends-quest:world" }, ticks, fn));
@@ -546,9 +552,9 @@ function createCommon(api) {
     setQuest: (handle) => { quest = handle; },
     quest: () => quest,
     stage, advance, complete, attr, setAttr, hasFlag, setFlag,
-    has, hasAny, wearing, carries, take, give, freeSlots, replaceInSlot,
-    play, chain, mesbox, itemBox, doubleBox, menu, closeChat,
-    later, worldLater, run, isBusy, busy,
+    has, hasAny, wearing, carries, take, give, freeSlots, replaceInSlot, offered, stillOffered, takeOffered,
+    talks, play, chain, mesbox, itemBox, doubleBox, menu, closeChat,
+    later, after, worldLater, run, isBusy, busy,
     anim, gfx, tileGfx, sound, message, spam, moveTo, at, hit, shout, fade,
     ownsAnywhere, ownLocs, privateItem, spawn, findSpawn, despawn, questComplete,
   };

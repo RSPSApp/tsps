@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Mountain Daughter",
-  "note": "2026-12-24, Asleif's corpse lies in the Kendal's lair as a standing ground item and is back 7 ticks after it is taken; before, it was laid down for each player as they came in and gone 300 ticks later, so a long talk and fight left nothing to pick up until they left the cave and came back. rsprox.com ef167fcf0e574c6e8a2779b2f3f738b0 t747-t756, a9ef97797f5b42799d7db87cf93980b7 t718-t725 and 3ac3fac39b014acebf189be44eec969e t15021-t15033 show it back 8, 6 and 7 ticks after it went. Verified by server/tests/mountain-daughter-kendal.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/MountainDaughter.Quest.js",
-    "server/tests/mountain-daughter-kendal.test.cjs"
-  ]
-}

@@ -1,0 +1,9 @@
+{
+  "item": "Minigames/Vale Totems",
+  "note": "2026-12-27, branch fix/quest-scenes-server-stop: a server stop during one of the miniquest's scenes saves the player at the scene's exit, as a logout does; they logged in at the home tile. Verified by server/tests/shutdown-quest-steps.test.cjs. Limits: TSPS's own rule; not tried in a client. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ValeTotems.Quest.js",
+    "server/plugins/quests/valetotems/Scenes.ValeTotems.js",
+    "server/tests/shutdown-quest-steps.test.cjs"
+  ]
+}

@@ -81,6 +81,8 @@ const NO_CANNON_NPCS = [
   "Basilisk Knight",
   // Their superiors share the "leafy" attribute (Wiki infoboxes), so only leaf-bladed weapons, broad ammo and Magic Dart hurt them.
   "Spiked Turoth", "King kurask",
+  // Wiki (Sand Snake, revision 15386615): "The dwarf multicannon cannot be used against the sand snake."
+  "Sand Snake",
 ];
 
 /** Is (dx, dy) from the centre inside the polygon (even-odd rule on tile centres)? */

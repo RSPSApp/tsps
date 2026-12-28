@@ -260,9 +260,12 @@ function createMaledictus(api, core, { inCaves, surge }) {
 
   // ---------------------------------------------------------------- death and loot
 
+  /** Read again on the next tick, with every hit of this one counted, just before the death's own task clears the record. */
   function rememberDamagers({ npc }) {
     if (npc?.getId?.() !== ID) return;
-    damagers.set(npc, npc.getCombat().getRecentDamagerEntries());
+    const read = () => damagers.set(npc, npc.getCombat().getRecentDamagerEntries());
+    read();
+    later(1, read);
   }
 
   function announce(watchers, player, itemId, amount) {
@@ -272,23 +275,30 @@ function createMaledictus(api, core, { inCaves, surge }) {
     for (const watcher of watchers) watcher.sendMessage(line);
   }
 
-  /** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the Wiki's 200-tick tradeable lifetime). */
+  /** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the 200-tick monster-drop lifetime). */
   function lootOptions(player, itemId, area) {
     const request = { player, itemId, area, options: {} };
     api.emitCustomEvent("npc-drops:ground-options", request);
     return request.options;
   }
 
-  function give(watchers, player, itemId, amount, noted = false, bucket = null, at = null) {
+  /** `at` and `area`: where the boss fell, for what lies there; anything else lies under the player. */
+  function give(watchers, player, itemId, amount, noted = false, bucket = null, at = null, area = undefined) {
     const noteId = core.ItemDefinition.forId(itemId).getNoteId();
     const id = noted && noteId >= 0 ? noteId : itemId;
     const stackable = id !== itemId || core.ItemDefinition.forId(id).isStackable();
     const where = at ?? player.getLocation().clone();
-    if (stackable) core.ItemOnGroundManager.registerLocation(player, new core.Item(id, amount), where, undefined, lootOptions(player, id));
-    else for (let i = 0; i < amount; i++) core.ItemOnGroundManager.registerLocation(player, new core.Item(id, 1), where, undefined, lootOptions(player, id));
+    if (stackable) core.ItemOnGroundManager.registerLocation(player, new core.Item(id, amount), where, area, lootOptions(player, id, area));
+    else for (let i = 0; i < amount; i++) core.ItemOnGroundManager.registerLocation(player, new core.Item(id, 1), where, area, lootOptions(player, id, area));
     api.emitCustomEvent("collection-log:obtain", { player, itemId, amount });
     if (bucket && amount > 0) bucket.push([id, amount]);
     announce(watchers, player, itemId, amount);
+  }
+
+  function isIron(player) {
+    const query = { player, mode: "none" };
+    api.emitCustomEvent("ironman:mode", query);
+    return query.mode !== "none";
   }
 
   function dropLoot({ npc }) {
@@ -319,10 +329,16 @@ function createMaledictus(api, core, { inCaves, surge }) {
     surge.grant(top);
     const valued = [{ itemId: unique, amount: 1 }, ...rolled.map((drop) => ({ itemId: drop.itemId, amount: drop.amount }))];
     api.emitCustomEvent("drops:received", { player: top, source: NAME, drops: valued }); // the loot notifications setting
-    give([], top, unique, 1, false, topTracked, lootAt);
+    const area = npc.getPrivateArea();
+    give([], top, unique, 1, false, topTracked, lootAt, area);
     for (const drop of rolled) {
-      give([], top, drop.itemId, drop.amount, drop.noted === true || (avarice && avariceNotes(drop)), topTracked, lootAt);
+      give([], top, drop.itemId, drop.amount, drop.noted === true || (avarice && avariceNotes(drop)), topTracked, lootAt, area);
     }
+    // One Deadman sigil roll a kill, the top damager's, as any kill's (docs/deadman-sigils.md).
+    const sigil = { player: top, npc, npcId: ID, drops: [] };
+    api.emitCustomEvent("sigils:kill-drops", sigil);
+    for (const drop of sigil.drops) give([], top, drop.itemId, drop.amount, false, topTracked, lootAt, area);
+    api.emitCustomEvent("sigils:dropped", sigil);
     const supplies = (player, bucket) => {
       give(watchers, player, BLIGHTED_RESTORE, 1, false, bucket);
       give(watchers, player, BLIGHTED_FOOD[Math.floor(Math.random() * BLIGHTED_FOOD.length)], 2, false, bucket);
@@ -332,7 +348,8 @@ function createMaledictus(api, core, { inCaves, surge }) {
     const others = rest.filter((player) => player.isRegistered());
     if (others.length === 0) supplies(top, topTracked);
     api.emitCustomEvent("loot-tracker:add-npc", { player: top, npcId: ID, items: topTracked });
-    for (const player of others) {
+    // "The Iron account will still only receive a drop if they are the MvP" (Wiki, Revenants, 25 March 2026).
+    for (const player of others.filter((other) => !isIron(other))) {
       const restTracked = [];
       supplies(player, restTracked);
       api.emitCustomEvent("loot-tracker:add-npc", { player, npcId: ID, items: restTracked });

@@ -63,13 +63,14 @@ module.exports = function registerAncientGodswordSpecialAttack(api) {
       const count = teleports.get(target), instance = target.getPrivateArea?.();
       const left = () => target.isPlayer()
         && (teleports.get(target) !== count || target.getPrivateArea?.() !== instance);
+      const sameFight = target.getCombat().sameFight();
       TaskManager.submit(new (class extends Task {
         constructor() {
           super(sacrifice.delayTicks);
         }
 
         execute() {
-          if (!featureActive() || !attacker.isRegistered() || !target.isRegistered() || attacker.getHitpoints() <= 0 || target.getHitpoints() <= 0
+          if (!featureActive() || !attacker.isRegistered() || !sameFight() || attacker.getHitpoints() <= 0 || target.getHitpoints() <= 0
             || (target.isNpc() && target.isUntargetable?.())) { // out of reach (the Gemstone Crab burrowing): nothing lands, so nothing heals
             this.stop();
             return;

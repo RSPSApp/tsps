@@ -54,6 +54,7 @@
  */
 
 const Shared = require("./Shared.Gauntlet");
+const PrayerPenetration = require("../../combat/PrayerPenetration");
 const Items = require("./Items.Gauntlet");
 const GauntletMap = require("./Map.Gauntlet");
 const Resources = require("./Resources.Gauntlet");
@@ -199,10 +200,12 @@ function protects(player, style) {
   return PrayerHandler.isActivated(player, prayer);
 }
 
+/** A Hunllef's hit that no prayer or armour stops: its stomp, tornadoes and floor. */
 function damage(target, amount) {
   const { HitDamage, HitMask } = Shared.core();
   if (!target || target.getHitpoints() <= 0) return;
-  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.max(0, Math.trunc(amount)), amount > 0 ? HitMask.RED : HitMask.BLUE)]);
+  const hit = new HitDamage(Math.max(0, Math.trunc(amount)), amount > 0 ? HitMask.RED : HitMask.BLUE).markMonsterHit();
+  target.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 
 /** A combat style key for a hit's combat type. */
@@ -667,6 +670,11 @@ class HunllefFight {
 
   // -------------------------------------------------------------- the player's hits
 
+  /** Whether its prayer is up against this hit. */
+  prays(hit) {
+    return styleOf(hit.getCombatType?.()) === this.protecting;
+  }
+
   /**
    * Hits it protects against do nothing, unless the hit bypasses protection prayers (prayer
    * penetration); every 6th other hit changes what it protects against.
@@ -675,9 +683,9 @@ class HunllefFight {
     const style = styleOf(hit.getCombatType?.());
     if (style === this.protecting) {
       this.wrongStyleHits++;
-      // Ours: a penetrating hit on its prayer still counts as a wrong-style hit and does not
-      // switch its prayer (no source covers penetration against the Hunllef).
-      if (hit.bypassesProtectionPrayer?.()) return;
+      // Ours: a penetrating hit on its prayer (a league's share of one too) still counts as a wrong-style hit and does not
+      // switch its prayer. The share itself is live's: 90% makes a 32 a 28 (rsprox 237/1158).
+      if (hit.bypassesProtectionPrayer?.() || PrayerPenetration.cut(Shared.api(), this.npc, hit)) return;
       for (const part of hit.getHits()) part.setDamage(0);
       hit.updateTotalDamage();
       return;

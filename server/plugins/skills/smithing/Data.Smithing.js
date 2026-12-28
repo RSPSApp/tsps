@@ -83,7 +83,7 @@ function productsByBar() {
         bars: barsUsed,
         amount: Number(amounts.get(slot.item) ?? 1),
         xp: productXp.get(slot.item) ?? (xpPerBar.get(bar) ?? 0) * barsUsed,
-        members: slot.members === true,
+        members: slot.members === true || CacheDefinitions.getItem(slot.item).isMembers === true,
         quest: slot.quest,
       };
     }));
@@ -114,6 +114,7 @@ function bluriteProducts() {
     amount: entry.amount,
     xp: entry.xp,
     phrase: entry.phrase,
+    members: true,
     quest: "the_knights_sword",
   }));
 }

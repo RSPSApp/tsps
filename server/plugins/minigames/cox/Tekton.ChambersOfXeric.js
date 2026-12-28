@@ -42,6 +42,9 @@
  *   warhammer special to make contact always lands as a damaging successful hit (only one of
  *   several landing on the same tick); later ones act as normal. One of those that fails to hit still drains 5% of his Defence, and
  *   a Bandos godsword that fails drains 10 levels in its usual order.
+ * - Each swing rolls against the defence bonus of its own style, not the best of the three. Wiki
+ *   (Tekton): his attack styles are stab, slash and crush. Which animation is which is read from
+ *   the animations' names (tekton_attack_stab, tekton_slash, tekton_hammer_crush), not measured.
  * Tiles: his spawn, the fire and the exit crystal 30017 (2x2) are checked for all three versions
  *   against 820 and 3285 (west), 3389 (north), 843 (east). The spark spots are checked only for
  *   the west version (820, the only capture with an anvil visit); the others are unverified.
@@ -60,6 +63,12 @@ const ANIM = {
   RISE: [7474, 7487], STANCE: [7478, 7488], TO_ANVIL: 7475,
   STAB: [7482, 7493], SLASH: [7483, 7494], CRUSH: [7484, 7492],
 };
+/** His swings: the animation, the defence bonus it rolls against and the ticks to landing. */
+const SWING_STYLES = [
+  { anim: ANIM.STAB, bonus: "ATTACK_STAB", lands: 1 },
+  { anim: ANIM.SLASH, bonus: "ATTACK_SLASH", lands: 2 },
+  { anim: ANIM.CRUSH, bonus: "ATTACK_CRUSH", lands: 1 },
+];
 const SOUND = { STEP: 2720, SPARK: 155, SPARK_HIT: 156 };
 const SPARK = { PROJECTILE: 660, GFX: 659, MIN: 10, MAX: 20, EVERY: 4, PER_RAIDER: 2, END: 60, END_PER_TILE: 5 };
 /** Swings before he goes back to the anvil: the first time, and after each repair. */
@@ -125,6 +134,7 @@ class TektonRoom extends Raid.Room {
     this.tekton?.setStatRestoreTicks(STAT_RESTORE_TICKS);
     // Wiki: "He is also immune to binding effects, should the spell somehow land on him."
     this.tekton?.setFlag?.("combat:unfreezable");
+    Shared.ownWalk(this.tekton);
     this.home = this.tekton?.getLocation().clone();
     this.safeTile = this.tile(SAFE_TILES[variant].x, SAFE_TILES[variant].y);
     this.sparkTiles = SPARK_TILES[variant].map((spot) => this.tile(spot.x, spot.y));
@@ -225,10 +235,14 @@ class TektonRoom extends Raid.Room {
     }
     this.tekton.setPositionToFace(this.target.getLocation());
     if (this.reachable().includes(this.target)) return this.plant();
-    if (!this.tekton.getMovementQueue().isMovings()) {
-      Shared.core().PathFinder.calculateEntityRoute(this.tekton, this.target);
-      if (!this.tekton.getMovementQueue().isMovings() && ++this.searching > 3) return this.retreat();
-    }
+    // He follows a raider who walks on (820 t2704-2707); three ticks without a step and he gives up.
+    const at = this.target.getLocation();
+    const walking = this.tekton.getMovementQueue().isMovings();
+    this.searching = walking ? 0 : this.searching + 1;
+    if (this.searching > 3) return this.retreat();
+    if (walking && at.equals(this.routedTo)) return undefined;
+    this.routedTo = at.clone();
+    Shared.core().PathFinder.calculateEntityRoute(this.tekton, this.target);
     return undefined;
   }
 
@@ -241,7 +255,24 @@ class TektonRoom extends Raid.Room {
     this.wait = this.enraged ? TIMING.FIRST_SWING_ENRAGED : TIMING.FIRST_SWING;
     this.form(FORM.FIGHTING, FORM.ENRAGED_FIGHTING);
     this.anim(ANIM.STANCE, 30);
-    this.solid(true);
+    this.standSolid();
+  }
+
+  under(location) {
+    const x = location.getX() - this.tekton.getLocation().getX();
+    const y = location.getY() - this.tekton.getLocation().getY();
+    return x >= 0 && x < SIZE && y >= 0 && y < SIZE;
+  }
+
+  /** On the tick he plants himself, a raider at his edge and all (820 t2790); one further in walks out first, or it shuts them in (ours). */
+  standSolid() {
+    if (this.block) return;
+    const { RegionManager } = Shared.core();
+    const shutIn = (at) => this.under(at) && ![[-1, 0], [1, 0], [0, -1], [0, 1]].some(([x, y]) => {
+      const next = at.transform(x, y);
+      return !this.under(next) && RegionManager.canMovestart(at, next, 1, 1, this.map);
+    });
+    if (!this.raiders().some((player) => shutIn(player.getLocation()))) this.solid(true);
   }
 
   /** A solid block where he stands while fighting (no walking under him). */
@@ -257,15 +288,16 @@ class TektonRoom extends Raid.Room {
   }
 
   fight() {
+    this.standSolid();
     if (--this.wait > 0) return undefined;
     const reachable = this.reachable();
     if (reachable.length === 0) return this.retreat();
     if (!reachable.includes(this.target)) this.target = Shared.randomOf(reachable);
-    const style = Shared.random(0, 2);
-    this.anim([ANIM.STAB, ANIM.SLASH, ANIM.CRUSH][style]);
+    const style = SWING_STYLES[Shared.random(0, 2)];
+    this.anim(style.anim);
     const facing = this.facingTowards(this.target.getLocation());
     this.tekton.setPositionToFace(this.target.getLocation());
-    Shared.later(this.raid, style === 1 ? 2 : 1, () => this.swing(facing));
+    Shared.later(this.raid, style.lands, () => this.swing(facing, style));
     this.swings++;
     this.wait = TIMING.SWING;
     if (this.enraged && this.swings === SWINGS.ENRAGED) this.calmDown();
@@ -289,7 +321,7 @@ class TektonRoom extends Raid.Room {
   }
 
   /** The swing lands on the side he faces and the side to his right. */
-  swing(facing) {
+  swing(facing, style) {
     if (!this.alive()) return;
     const sides = [facing, FACINGS[(FACINGS.indexOf(facing) + 1) % 4]];
     const npc = this.tekton;
@@ -301,21 +333,18 @@ class TektonRoom extends Raid.Room {
       const y = player.getLocation().getY() - at.getY();
       const side = y === -1 ? "south" : y === size ? "north" : x === -1 ? "west" : "east";
       if (!sides.includes(side)) continue;
+      swinging = { npc, bonus: style.bonus };
       const hit = Shared.strike(npc, player, "melee", maxHit, 0, { prayerMultiplier: 0.5 });
+      swinging = null;
       if (hit.getTotalDamage() > 0) this.hurt.add(player);
     }
   }
 
   /** Raiders under him as he walks take 1-3. */
   stomp() {
-    const at = this.tekton.getLocation();
-    const size = this.tekton.getSize();
     for (const player of this.raiders()) {
-      const x = player.getLocation().getX() - at.getX();
-      const y = player.getLocation().getY() - at.getY();
-      if (x < 0 || x >= size || y < 0 || y >= size) continue;
-      this.hurt.add(player);
-      Shared.damage(player, Shared.random(1, 3));
+      if (!this.under(player.getLocation())) continue;
+      if (Shared.bossHit(player, Shared.random(1, 3)) > 0) this.hurt.add(player);
     }
   }
 
@@ -328,11 +357,11 @@ class TektonRoom extends Raid.Room {
     this.tekton.setNpcTransformationId(FORM.WALKING);
   }
 
+  /** Straight to his anvil, which he turns to the tick after he gets there (820 t2666-2680). */
   returnHome() {
-    if (this.wait > 0 && --this.wait === 0) Shared.core().PathFinder.calculateWalkRoute(this.tekton, this.home.getX(), this.home.getY());
-    if (this.wait > 0 || this.tekton.getMovementQueue().isMovings()) return;
+    if (this.wait > 0 && --this.wait > 0) return;
     if (!this.tekton.getLocation().equals(this.home)) {
-      Shared.walkStraight(this.tekton, this.home);
+      if (!this.tekton.getMovementQueue().isMovings()) Shared.walkStraight(this.tekton, this.home);
       return;
     }
     this.state = "anvil";
@@ -386,7 +415,7 @@ class TektonRoom extends Raid.Room {
       for (const raider of this.raiders()) {
         if (raider.getLocation().getDistance(to) > 1) continue;
         this.hurt.add(raider);
-        Shared.damage(raider, Shared.random(SPARK.MIN, SPARK.MAX));
+        Shared.bossHit(raider, Shared.random(SPARK.MIN, SPARK.MAX));
       }
     });
   }
@@ -466,6 +495,16 @@ function tektonCombat(api) {
   };
 }
 
+/** The swing whose hits are being rolled; the rolls are made at once, inside the strike. */
+let swinging = null;
+
+/** A swing rolls against the raider's defence bonus for its own style; core takes the best of his three. */
+function swingDefence(roll) {
+  if (!swinging || roll.attacker !== swinging.npc) return;
+  const { AccuracyFormulasDpsCalc, BonusManager } = Shared.core();
+  roll.defenceRoll = AccuracyFormulasDpsCalc.defenseMeleeRoll(roll.target, BonusManager[swinging.bonus]);
+}
+
 /** The fire at the way in: crossing it puts you on its other side. */
 function crossFire(event) {
   const room = Raid.raidOf(event.player)?.roomAt(event.player.getLocation());
@@ -512,6 +551,7 @@ module.exports = function registerCoxTekton(api) {
   api.onCombatHitRoll(guaranteeFirstSpecial);
   api.onCombatHitDamage(landGuaranteedSpecial);
   api.onCustomEvent("combat-special:missed-drain", missedDrain);
+  api.onCustomEvent("combat:defence-roll", swingDefence);
 };
 
-Object.assign(module.exports, { TektonRoom, anvilHeal, SWINGS, guaranteeFirstSpecial, landGuaranteedSpecial, missedDrain });
+Object.assign(module.exports, { TektonRoom, anvilHeal, SWINGS, SWING_STYLES, guaranteeFirstSpecial, landGuaranteedSpecial, missedDrain });

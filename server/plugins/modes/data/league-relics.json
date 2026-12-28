@@ -207,13 +207,21 @@
     },
     "cornerCutter": { "league": 5, "key": "corner-cutter", "lapCount": 2, "lapXpMultiplier": 1.25, "markCoins": 10000, "doubled": 2, "courseItems": { "prifddinas": "CRYSTAL_SHARD", "agility-pyramid": "PYRAMID_TOP" }, "minigames": ["hallowed-sepulchre", "brimhaven-vouchers"], "greaves": 50002, "runXpBase": 10, "_runXpBase": "Grid Master (Wiki, Sage's greaves): 10 + floor(level * 2/3).", "runXp": { "4": [2, 3], "5": [66, 100] }, "_runXp": "Per league, as a fraction of the Agility level: Wiki 'Trickster' (2/3rds) and 'Sage's greaves' (Floor(level*0.66) in Raging Echoes). Either league's Sage gives lost greaves back (Sage.LeagueRelics.js).", "runXpTicks": 10, "runStepTiles": 2 },
     "dodgyDeals": { "league": 5, "key": "dodgy-deals", "pouchLimitMultiplier": 3, "radius": 5 },
-    "_productionComment": "The production relics (docs/leagues.md). Wiki numbers unless marked ours: 'all at once' is up to 28 a cycle (the inventory's slots: ours) and the ammunition kinds 10 (Production Master, Wiki); the +12 is invisible (it counts where the skills check their level; the Wiki does not say); the extra product is the same amount the action made; the fletching 'chisel' group also cuts kebbit and antler bolts and wolfbone arrowtips, batched with the bolt tips (ours); the Forager's pouch keeps its own herbs (live shares the herb sack's), pays the herb's cleaning XP for a find (the Wiki: 'a small amount'), and its Herblore perks need only the relic, not the pouch carried (the Raging Echoes page does not tie them to it).",
+    "_productionComment": "The production relics (docs/leagues.md). Wiki numbers unless marked ours: 'all at once' is up to 28 a cycle (the inventory's slots: ours) and the ammunition kinds 10 (Production Master and Grid Master's Production Prodigy, Wiki); the +12 is invisible (it counts where the skills check their level; the Wiki does not say); the extra product is the same amount the action made; the fletching 'chisel' group also cuts kebbit and antler bolts and wolfbone arrowtips, batched with the bolt tips (ours); the Forager's pouch keeps its own herbs (live shares the herb sack's), pays the herb's cleaning XP for a find (the Wiki: 'a small amount'), and its Herblore perks need only the relic, not the pouch carried (the Raging Echoes page does not tie them to it).",
     "productionProdigy": {
       "league": 4, "key": "production-prodigy", "skills": ["CRAFTING", "SMITHING", "HERBLORE", "FLETCHING", "COOKING"], "levelBoost": 12, "extraChance": 0.25, "maxActions": 28,
       "batch": {
         "SMITHING": ["smelt", "smith", "cannonballs"], "FLETCHING": ["logs", "shields", "stringing", "chisel", "boltTips"], "HERBLORE": ["clean", "mix"], "COOKING": ["cook", "wine"],
         "CRAFTING": ["leather", "jewellery", "battlestaves", "pottery", "gems", "glassblowing", "spinning"]
-      }
+      },
+      "_leagueBatch": "Grid Master's Production Prodigy (Wiki and the reward's own text, which is the cache's relic 1116) also makes headless arrows, regular arrows, bolts, gem-tipped bolts, darts and javelins, capped at 10 times the regular amount per action. It applies to Grid Master's effect league (5, Raging Echoes, the league whose numbers its perks take); Trailblazer Reloaded's own Production Prodigy has no ammunition.",
+      "leagueBatch": { "5": {
+        "batch": {
+          "SMITHING": ["smelt", "smith", "cannonballs"], "FLETCHING": ["logs", "shields", "stringing", "chisel", "boltTips", "arrows", "bolts", "tipped", "darts", "javelins"], "HERBLORE": ["clean", "mix"], "COOKING": ["cook", "wine"],
+          "CRAFTING": ["leather", "jewellery", "battlestaves", "pottery", "gems", "glassblowing", "spinning"]
+        },
+        "capped": { "arrows": 10, "bolts": 10, "tipped": 10, "darts": 10, "javelins": 10 }
+      } }
     },
     "productionMaster": {
       "league": [2, 5], "key": "production-master", "maxActions": 28,
@@ -439,9 +447,12 @@
     "flaskOfFervour": {
       "league": 6, "key": "flask-of-fervour", "toolName": "Flask of fervour", "tool": "FLASK_OF_FERVOUR",
       "cooldownTicks": 300, "cooldownCutPerTenDamage": 1, "_cooldownCut": "0.6s (one tick) off the cooldown for every 10 damage of one hit (Wiki).",
-      "explosions": 3, "explosionTicks": [1, 3, 5], "radius": 3, "prayerFraction": 0.6, "pvpPrayerFraction": 0.3, "immuneTicks": 4, "spared": ["Yama", "Blood Moon", "Blue Moon", "Eclipse Moon", "Enraged Blood Moon", "Enraged Blue Moon", "Enraged Eclipse Moon", "Fragment of Seren"],
-      "sparedIds": [9446, 9447, 9448, 9449, 9450, 9451, 9452, 9453, 9454, 9455, 9466, 9467, 9468, 9469, 9470],
-      "_sparedIds": "The Nightmare and Phosani Nightmare Sleepwalkers, Parasites and Husks (Wiki: no damage). By id, as the cache gives the names Sleepwalker, Parasite and Husk to NPCs of other content too.",
+      "explosions": 3, "explosionTicks": [1, 3, 5], "radius": 3, "prayerFraction": 0.6, "pvpPrayerFraction": 0.3, "immuneTicks": 4, "spared": ["Yama", "Blood Moon", "Blue Moon", "Eclipse Moon", "Enraged Blood Moon", "Enraged Blue Moon", "Enraged Eclipse Moon", "Fragment of Seren", "Great Olm", "Great Olm (Left claw)", "Great Olm (Right claw)", "Ranis Drakan", "Vyrewatch", "Venator", "Blood-starved venator", "Ancient feral vyre", "Vanstrom Klause", "Lowerniel Drakan", "Damien Leucurte"],
+      "_spared": "Wiki. Vampyres of tier 3 or higher take nothing whatever the player wields (the item's page), but the Vyrewatch Sentinel is on its list of reduced ones. The Great Olm: the relic's page (oldid 15286428) says no damage, the item's page (oldid 15231324) reduced damage without a figure; no recording shows it.",
+      "reduced": ["The Nightmare", "Phosani's Nightmare", "Skotizo", "Vyrewatch Sentinel"], "reducedIds": [7569, 7570], "reducedPrayerFraction": 0.1,
+      "_reduced": "237/01156 ticks 29567 and 29569: two explosions take 9 each from Phosani's Nightmare, at base Prayer 92, where every other NPC of the recording takes 67 (60% of it, and that player's pact bonus). It beats the relic's Wiki page (no damage); the item's page says reduced damage for both Nightmares, without a figure. Ours: The Nightmare as Phosani's, and 10% of the level, as one figure at one level is all there is. The item's page lists Skotizo (whatever his altars do), the Vyrewatch Sentinel and the Chambers of Xeric Guardians (`reducedIds`: that name is shared) as reduced too, again without a figure; ours: the same 10%. The Alchemical Hydra, reduced until it is lured over the right vent, answers `league:flask-of-fervour-damage` with its own shield (75% less).",
+      "sparedIds": [9446, 9447, 9448, 9449, 9450, 9451, 9452, 9453, 9454, 9455, 9466, 9467, 9468, 9469, 9470, 16212],
+      "_sparedIds": "The Nightmare and Phosani Nightmare Sleepwalkers, Parasites and Husks (Wiki: no damage). By id, as the cache gives the names Sleepwalker, Parasite and Husk to NPCs of other content too. 16212: the Wyrd of The Blood Moon Rises, a tier 3 vampyre (Wiki); other NPCs share that name as well.",
       "_explosionTicks": "237/01158: the impacts land 1, 3 and 5 ticks after the Activate tick.",
       "impactDelays": [20, 30, 40], "_impactDelays": "237/01158: each explosion's impact map_anims, on the 8 lines out from the player's tile, at 1, 2 and 3 tiles with these client-cycle delays.",
       "animation": "vengeance_spell_anim_nostalling", "graphic": "leagues_6_sigil_of_life", "impact": "leagues_6_sigil_of_life_impact", "sound": 165,

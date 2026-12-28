@@ -426,10 +426,9 @@ export class Bank extends ItemContainer {
                 // the tab, so take no more than this one holds.
                 amount = Math.min(amount, stack.getAmount());
 
-                // Delete placeholder.
+                // Release a placeholder; a stack that still holds items stays.
                 if (amount <= 0) {
-                    player.getBank(itemTab).getItems()[slot].setId(-1);
-                    player.getBank(itemTab).sortItems().refreshItems();
+                    Bank.releasePlaceholder(player, itemTab, slot);
                     return;
                 }
 

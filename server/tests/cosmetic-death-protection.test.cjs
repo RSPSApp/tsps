@@ -51,6 +51,8 @@ function fakePlayer({ items, waived = false, skulled = false, location = EDGEVIL
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
     getEquipment: () => equipment,
+    getMovementQueue: () => ({}),
+    getHitpoints: () => 99,
     getSkullTimer: () => (skulled ? 100 : 0),
     getSkullType: () => 0,
     getSkillManager: () => ({ getMaxLevel: () => 99, getCurrentLevel: () => 99 }),

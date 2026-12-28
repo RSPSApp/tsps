@@ -245,9 +245,9 @@ function axe(id, requiredLevel, tier, animationId, extra = {}) {
 }
 
 // OSRS Wiki axe list. `tier` indexes the CUT_CHANCE rows: 3rd age, crystal and infernal axes cut
-// like dragon, gilded like rune and blessed like mithril. Felling axes cut like their standard
-// counterpart; Forester's rations enable their extra XP and reduced log yield. Animation ids are
-// RuneLite's WOODCUTTING_* constants; blessed has none of its own and uses mithril's.
+// like dragon and gilded like rune. Felling axes cut like their standard counterpart; Forester's
+// rations enable their extra XP and reduced log yield. Animation ids are the swings that hold each
+// axe (the cache's human_woodcutting_*); one out of charges holds its charged self.
 // Listed worst to best: a player uses the last axe here they hold and can use.
 const AXES = [
   axe(ItemIds.BRONZE_FELLING_AXE, 1, 0, 10064, { felling: true }),
@@ -274,15 +274,15 @@ const AXES = [
   axe(ItemIds.DRAGON_AXE_OR_, 61, 7, 24), // human_woodcutting_trailblazer_axe_no_infernal
   axe(ItemIds.DRAGON_AXE_OR__3, 61, 7, 11940), // human_woodcutting_trailblazer_reloaded_axe_no_infernal
   axe(ItemIds.INFERNAL_AXE_UNCHARGED_, 61, 7, 2117, { requiredFiremaking: 85 }),
-  axe(ItemIds.INFERNAL_AXE_UNCHARGED__2, 61, 7, 8778, { requiredFiremaking: 85 }),
-  axe(ItemIds.INFERNAL_AXE_UNCHARGED__4, 61, 7, 8778, { requiredFiremaking: 85 }),
+  axe(ItemIds.INFERNAL_AXE_UNCHARGED__2, 61, 7, 12026, { requiredFiremaking: 85 }), // human_woodcutting_trailblazer_axe
+  axe(ItemIds.INFERNAL_AXE_UNCHARGED__4, 61, 7, 11939, { requiredFiremaking: 85 }), // human_woodcutting_trailblazer_reloaded_axe
   axe(ItemIds.CRYSTAL_AXE_INACTIVE_, 71, 7, 8324, { requiredAgility: 50 }),
   axe(ItemIds.CRYSTAL_FELLING_AXE_INACTIVE_, 71, 7, 10072, { requiredAgility: 50, felling: true }),
   axe(ItemIds.CRYSTAL_FELLING_AXE, 71, 7, 10072, { requiredAgility: 50, felling: true }),
   axe(ItemIds.CRYSTAL_AXE, 71, 7, 8324, { requiredAgility: 50 }),
   axe(ItemIds.INFERNAL_AXE, 61, 7, 2117, { requiredFiremaking: 85, speed: 0.3 }),
-  axe(ItemIds.INFERNAL_AXE_OR_, 61, 7, 8778, { requiredFiremaking: 85, speed: 0.3 }),
-  axe(ItemIds.INFERNAL_AXE_OR__3, 61, 7, 8778, { requiredFiremaking: 85, speed: 0.3 }),
+  axe(ItemIds.INFERNAL_AXE_OR_, 61, 7, 12026, { requiredFiremaking: 85, speed: 0.3 }),
+  axe(ItemIds.INFERNAL_AXE_OR__3, 61, 7, 11939, { requiredFiremaking: 85, speed: 0.3 }),
   // The league's Echo axe (Wiki): a crystal axe with no requirement.
   axe(ItemIds.ECHO_AXE, 1, 7, 8324),
   // Trailblazer Reloaded's Infernal Gathering axe (custom item 50003, Wiki): the same, with no requirement.
@@ -682,6 +682,7 @@ const TREES = [
   },
   {
     name: "burnt tree",
+    members: true,
     objectNames: ["Burnt tree"],
     action: "Chop down",
     requiredLevel: 1,
@@ -1427,13 +1428,15 @@ function depleteTree(player, treeObject, tree) {
   return true;
 }
 
-// Skip held axes marked members-only on free worlds.
-function choppingAxeEligible(axe) {
-  // Before register (a fixture calling the helpers directly) there is no world to ask: every axe counts.
+/** Whether this world lets the item through: a free one leaves members' axes and logs alone. */
+function usableHere(itemId) {
+  // Before register (a fixture calling the helpers directly) there is no world to ask: everything counts.
   if (!pluginApi) return true;
   const { WorldDefinition, CacheDefinitions } = pluginApi.core;
-  return WorldDefinition.isMembersWorld() || CacheDefinitions.getItem(axe.id)?.isMembers !== true;
+  return WorldDefinition.isMembersWorld() || !(itemId >= 0) || CacheDefinitions.getItem(itemId)?.isMembers !== true;
 }
+
+const choppingAxeEligible = (axe) => usableHere(axe.id);
 
 /** The current tree, including an unchanged loc lazily copied into a template scene. */
 function treeAt(id, location, privateArea, type, face) {
@@ -1458,6 +1461,11 @@ function treeAt(id, location, privateArea, type, face) {
 }
 
 function startWoodcutting(player, treeObject, tree, activeSessions) {
+  // Two magic trees stand on free land, by the Mage Training Arena; the Wiki calls them members' too. The words are ours.
+  if (!usableHere(tree.logId)) {
+    player.sendMessage("You need to be on a members' world to chop down this tree.");
+    return false;
+  }
   const request = { player, object: treeObject, allow: true };
   pluginApi.emitCustomEvent("woodcutting:validate-tree", request);
   if (!request.allow) return false;
@@ -1812,6 +1820,11 @@ function interruptForInteraction({ player }) {
   stopWoodcutting(activeSessionsRef, player, false);
 }
 
+/** The long home teleport can't be cast mid-chop, and the chop goes on (HomeTeleportSequence). */
+function refuseHomeTeleport(cast) {
+  if (activeSessionsRef.has(cast.player)) cast.refused = true;
+}
+
 /** An accepted emote replaces chopping while keeping the new emote animation. */
 function interruptForEmote({ player }) {
   stopWoodcutting(activeSessionsRef, player, false);
@@ -1896,6 +1909,7 @@ module.exports = {
     api.onCustomEvent("level-up:popup-opened", pauseWoodcutting);
     api.onCustomEvent("player:emote", interruptForEmote);
     api.onCustomEvent("player:interaction-cleared", interruptForInteraction);
+    api.onCustomEvent("home-teleport:cast", refuseHomeTeleport);
     api.persistAttribute(LOGS_CHOPPED_ATTRIBUTE, 0);
     api.onPlayerLogin(sendLogsChopped);
     api.onCustomEvent("woodcutting:logs-chopped", answerLogsChopped);

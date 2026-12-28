@@ -54,6 +54,7 @@ function fakeApi() {
     persistAttribute() {},
     onPlayerLogin: (handler) => hooks.login.push(handler),
     onPlayerLogout() {},
+    onServerShutdown() {},
     onPlayerMapSquareChange() {},
     onItemOnNpc() {},
     onServerStartup() {},
@@ -226,20 +227,31 @@ test("the access gate opens site 1 only during the quest and every site after it
   assert.equal(request(OTHER_SITE), true);
 });
 
-test("Ranulph refuses the start without Children of the Sun and level 20 Fletching", () => {
+/** rsprox 1098 (Leagues VI) ticks 21869-21873: the player's "Hello.", Ranulph's busy line, then the refusal's message box. */
+function assertRefused(player) {
+  assert.equal(quest.getStage(player), 0);
+  const refusal = player.dialogues.at(-1);
+  assert.deepEqual(refusal.map((entry) => [entry.constructor.name, entry.getText()]), [
+    ["PlayerDialogue", "Hello."],
+    ["NpcDialogue", "Oh, sorry! I was lost in thought. You gave me quite the start! You see, I'm rather busy at the moment. Can you come back later?"],
+    ["StatementDialogue", "You do not meet all of the requirements to start the Vale Totems miniquest."],
+  ]);
+  assert.equal(refusal[1].expression, 573, "chatshock3, as recorded");
+  assert.equal(hooks.prompts.filter((prompt) => prompt.player === player).length, 0, "no start prompt");
+}
+
+test("as captured: Ranulph refuses the start below level 20 Fletching, and without Children of the Sun", () => {
   const complete = (payload) => { if (payload.key === "children_of_the_sun") payload.complete = true; };
   hooks.custom.get("quest:is-complete").unshift(complete);
   try {
     const low = createPlayer({ fletching: 19 });
     talk(low);
-    assert.equal(quest.getStage(low), 0);
-    assert.match(low.dialogues.at(-1)[0].getText(), /Fletching level of 20/);
+    assertRefused(low);
 
     const noPrerequisite = createPlayer();
     hooks.custom.get("quest:is-complete").shift();
     talk(noPrerequisite);
-    assert.equal(quest.getStage(noPrerequisite), 0);
-    assert.match(noPrerequisite.dialogues.at(-1)[0].getText(), /Alina/);
+    assertRefused(noPrerequisite);
   } finally {
     if (hooks.custom.get("quest:is-complete")[0] === complete) hooks.custom.get("quest:is-complete").shift();
   }

@@ -52,6 +52,34 @@ Ours: each guard's stretch and the three ticks at its ends; the sight, which is 
 the two ahead of him along the walkway (it covers every "semi-safespot" on the map and leaves its
 safespots, apart from the vine's two bank tiles on y 5409, free); and the landing beside the boat's guard.
 
+### Agility experience in Kruk's Dungeon
+
+rsprox captures (241/900138, main world, ticks 9-147): the wall support, the rocky ledge, each
+jump onto a pillar, the pressure pad and the log each give 5 Agility experience. It comes as the player is let
+go, two ticks after the last move; a pad pays one tick after the dive, a tick before the player is let go. A jump onto a
+pillar lets the player go the same way, and a walk click on that tick steps on the next; the next jump, clicked on that
+tick or a tick later, comes 4 ticks after the last (ticks 42-62 and 73-97). The squeeze (ticks 116-118) gives none,
+and neither does walking off the last pillar (ticks 99-105). The Wiki has no figure for any of them.
+
+Not recorded, so they give nothing here: the vines (swing and walk-on), the gaps, the slopes of the tank route,
+the monkeybars and a failed crossing.
+
+### Looking into the holes of Kruk's Dungeon
+
+Wiki (Hole): `Look-in` tells whether other players are in that hole's section, `Look-in-all` looks into every section. It
+gives no list of sections: the four caverns, and holes 4 and 5 sharing one, are from the collision map. Recorded:
+
+- `Look-in`, nobody: "You peek down and see no adventurers inside this section of the caverns." (rsprox 241/900138 tick
+  163, main world, hole 2; rsprox 237/1156 tick 22637, a Leagues world, hole 1).
+- `Look-in`, one player: "You peek down and see one adventurer inside this section of the caverns." Only in two recordings
+  that are not in the shared set, so it can't be looked up there (revision 243, main worlds, hole 2).
+- `Look-in-all`, one player: "You peek down and see one adventurer inside one of the caverns." (rsprox 237/1156 tick 22639,
+  hole 1, two ticks after the `Look-in` there saw none).
+
+Ours, no recording shows them: "You peek down and see no adventurers inside any of the caverns." for an empty
+`Look-in-all`; for two or more players, "2 adventurers inside this section of the caverns" (`Look-in`) and "2 adventurers
+inside the caverns" (`Look-in-all`), so the digits and the `Look-in-all` ending are both ours.
+
 ### Kruk's form and Glough's laboratory (Chapter III)
 
 The trapdoor takes any greegree off, and greegrees work again by the monkeybars ([docs](../../greegrees.md)).
@@ -107,6 +135,7 @@ inside count; the cave's static gorillas stay for everyone else and after the qu
 tiles of the static gorillas of the same cave), that what is left outside goes when both pairs are beaten, and that a
 player who leaves, logs out or dies is put in a fresh copy that holds only what is still to be beaten (the kills are
 saved). A logout is saved at the real cavern's landing. A death puts the grave (and, for an Ultimate Ironman, the drops) outside the instance, on the tile at the cavern's entrance where the rope leads out (Wiki, Quick guide: the gravestone stands outside the instance next to Garkor; the exact tile is ours), where a player at this stage can walk to it. A Hardcore Ironman's death there is an ordinary one. A save made at the real cavern at this point of the quest is put into a copy at the next login.
+Once Glough is beaten, the cavern's Enter is the recorded teleport to the real cavern, with its demonic gorillas, and no copy is made.
 
 ### Glough (Chapter V)
 

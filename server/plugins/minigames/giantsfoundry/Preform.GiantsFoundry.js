@@ -171,27 +171,26 @@ function isMouldJig(player, objectId) {
 }
 
 /** Throws the bucket of water over the poured metal: the bucket empties and the jig cools. */
-function throwWater(player) {
+function throwWater(player, slot) {
+  const inventory = player.getInventory();
+  if (slot === undefined) inventory.delete(Shared.ITEM.BUCKET_OF_WATER, 1);
+  else inventory.deleteAtSlot(slot, 1);
   Shared.set(player, Shared.VARBIT.MOULD_STATE, JIG.COOLED);
-  player.getInventory().delete(Shared.ITEM.BUCKET_OF_WATER, 1);
-  player.getInventory().adds(Shared.ITEM.BUCKET, 1);
-  player.getInventory().refreshItems();
+  inventory.adds(Shared.ITEM.BUCKET, 1);
+  inventory.refreshItems();
   Shared.animate(player, ANIM_THROW_WATER);
   spam(player, MESSAGE.WATER_THROWN);
 }
 
-/**
- * Using the bucket on the jig cools the poured metal so it can be taken out: the Wiki's quest
- * walkthrough says "use a bucket of water to cool the sword". The captures only used Pick-up with
- * the bucket held, so using it on the jig takes the same line and animation without the pickup.
- */
+/** Direct use cools the metal without taking it out (rsprox 0a5a5e4d, ticks 14393–14404). */
 function coolMould(event) {
   const { player, itemId } = event;
   if (event.handled || itemId !== Shared.ITEM.BUCKET_OF_WATER || !isMouldJig(player, event.objectId)) return;
   if (!Shared.questComplete(player)) return;
   if (Shared.get(player, Shared.VARBIT.MOULD_STATE) !== JIG.POURED) return;
   event.handled = true;
-  throwWater(player);
+  if (player.getInventory().get(event.itemSlot)?.getId() !== Shared.ITEM.BUCKET_OF_WATER) return;
+  throwWater(player, event.itemSlot);
 }
 
 /** Takes the poured preform from the jig, working out its difficulty, quality and stages. */
@@ -276,14 +275,13 @@ function keepPreformWorn(event) {
   event.allow = false;
 }
 
-/** A preform worn outside the cave (an old save) goes back into storage, and so does a lost one. */
+/**
+ * A lost preform goes back into storage, and so does one still worn: a server stop saves the player without the logout
+ * that stores it.
+ */
 function checkLogin({ player }) {
   recoverPreform(player);
-  if (Shared.wornPreform(player) && !Shared.inRoom(player.getLocation())) store(player);
-  else if (Shared.wornPreform(player)) {
-    holdStance(player);
-    openHud(player);
-  }
+  storeOnLeave(player);
 }
 
 module.exports = function attachPreform(api) {

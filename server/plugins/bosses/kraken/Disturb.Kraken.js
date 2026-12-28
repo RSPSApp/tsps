@@ -38,8 +38,10 @@ const THROW_PROJECTILE_PROGRESS = 32;
 const TENTACLE_RISE_AFTER_IMPACT = 2;
 const BOSS_RISE_AFTER_TENTACLES = 2;
 const RISE_ATTACK_DELAY = 1;
-/** Estimate (no capture yet): disturbing the boss early does nothing. */
-const BOSS_DISTURB_TOO_EARLY = "Nothing happens.";
+/** 110 of 110 recorded throws, on the tick of the throw animation (RSProx 237/1150, 237/1151, Leagues VI). */
+const THROW_MESSAGE = "You throw the fishing explosive into the whirlpool...";
+/** The boss's whirlpool disturbed with all four tentacles still down: 10 of 10 lines in the same two recordings. */
+const BOSS_DISTURB_TOO_EARLY = "There was no response.";
 
 function sameArea(player, npc) {
   return player?.getPrivateArea?.() === npc?.getPrivateArea?.();
@@ -167,29 +169,26 @@ function wakePending(target) {
 }
 
 /** Fishing explosive on the large whirlpool. Cave krakens still only surface via Disturb. */
-function explosive({ player, target, item, itemId, slot }) {
+function explosive(event) {
+  const { player, target, item, itemId, slot } = event;
   const { BOSS, BOSS_WHIRLPOOL } = Shared.ids();
   const { Animation, Graphic, Projectile, ItemIdentifiers } = Shared.core();
   const { FISHING_EXPLOSIVE, FISHING_EXPLOSIVE_2 } = ItemIdentifiers;
   if (itemId !== FISHING_EXPLOSIVE && itemId !== FISHING_EXPLOSIVE_2) return;
   if (!target?.isNpc?.() || !Shared.alive(target) || !Shared.alive(player)) return;
   if (!sameArea(player, target)) return;
-  if (target.getId?.() !== BOSS_WHIRLPOOL) {
-    if (Shared.surfacedFor(target.getId?.()) != null || Shared.isMagicOnlyId(target.getId?.())) {
-      player.sendMessage("Nothing interesting happens.");
-      return true;
-    }
-    return;
-  }
-  if (wakePending(target)) return true;
+  if (target.getId?.() !== BOSS_WHIRLPOOL) return;
+  event.handled = true;
+  if (wakePending(target)) return;
   const inventory = player.getInventory();
-  if (!item || inventory.get(slot) !== item || item.getId() !== itemId || item.getAmount() < 1) return true;
+  if (!item || inventory.get(slot) !== item || item.getId() !== itemId || item.getAmount() < 1) return;
 
   const startingRoom = target.getPrivateArea?.();
   const startingArea = player.getArea();
   const wake = { player, startingArea, tentaclesUp: false };
   pendingWakes.set(target, wake);
   inventory.deleteAtSlot(slot, 1);
+  player.sendMessage(THROW_MESSAGE);
   const endCycles = Projectile.arrivalCycles(player, target, THROW_END_BASE_CYCLES, THROW_CYCLES_PER_TILE);
   player.performAnimation(new Animation(THROW_ANIM));
   player.performGraphic(Graphic.atHeight(THROW_SPOTANIM, THROW_SPOTANIM_HEIGHT));
@@ -218,7 +217,6 @@ function explosive({ player, target, item, itemId, slot }) {
       }
     });
   });
-  return true;
 }
 
 function npcRoute(event) {

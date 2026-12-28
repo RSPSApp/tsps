@@ -58,6 +58,12 @@ test("Annihilation protects for 1 hour and guards its own zones, Tempoross, Wint
   assert.ok(query.remainingMilliseconds > 59 * 60 * 1000 && query.remainingMilliseconds <= 60 * 60 * 1000, String(query.remainingMilliseconds));
 });
 
+test("an Annihilation login sends the guarded mode too (rsprox 236/3915)", (t) => {
+  const p = character(t);
+  PM.emitPlayerLogin({ player: p, username: p.getUsername(), isNewAccount: false });
+  assert.equal(p.getPacketSender().getVarbit(12425), 1);
+});
+
 test("Annihilation also closes Pest Control, Temple Trekking, library turn-ins and pickpocketing in safezones", (t) => {
   const p = character(t);
   const sent = [];

@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/The Forgotten Four",
+  "note": "2026-12-27, branch fix/leviathan-awakened-count: an awakened Leviathan kill raises only the awakened count (rsprox 227/1751: normal 52, awakened 1, normal 53). Before, it also raised the normal count that the kill message, the scoreboard, the collection log, the boss page, Leviathan Adept and Master, the smoke quartz chance and the gravestone discount use, and could finish the speed tasks. The awakened kills older saves hold in the normal count come off it once, at login; tasks and quartz already received stay. Verified by server/tests/leviathan-awakened-count.test.cjs and server/tests/leviathan-rewards.test.cjs. Task statuses unchanged. Not looked at in a client.",
+  "implementedIn": [
+    "server/plugins/bosses/leviathan/Rewards.Leviathan.js",
+    "server/tests/leviathan-awakened-count.test.cjs"
+  ]
+}

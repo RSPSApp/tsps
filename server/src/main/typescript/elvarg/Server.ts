@@ -13,6 +13,7 @@ import { GameBuilder } from "./game/GameBuilder";
 import { GameConstants } from "./game/GameConstants";
 import { CachePipeline } from "./game/cache/CachePipeline";
 import { World } from "./game/World";
+import { ShutdownDeaths } from "./game/task/impl/ShutdownDeaths";
 import { ObjectManager } from "./game/entity/impl/object/ObjectManager";
 import { NetworkBuilder } from "./net/NetworkBuilder";
 import { NetworkConstants } from "./net/NetworkConstants";
@@ -246,6 +247,8 @@ export class Server {
         `[shutdown] ${reason} received. Persisting ${onlinePlayers} online players...`
       );
       PluginManager.emitServerShutdown({ timestamp: Date.now() });
+      // After the hooks: they leave a dying player alone, and would carry one who has just respawned to the end of a trip.
+      ShutdownDeaths.finish();
       const saved = World.savePlayers("shutdown");
       GameConstants.PLAYER_PERSISTENCE.holdSaves();
       // Last-played times are written lazily (Accounts.touchLastPlayed).
@@ -312,6 +315,7 @@ export class Server {
   private static resumeWorld(): void {
     Server.shuttingDown = false;
     GameConstants.PLAYER_PERSISTENCE.resumeSaves();
+    ShutdownDeaths.resume();
   }
 
   public static async main(args: string[]): Promise<void> {

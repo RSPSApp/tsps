@@ -76,7 +76,8 @@ test("without the audience the south door has the guard stop the player", (t) =>
 test("once the guard has let a hero pass, the doors walk them in and out", (t) => {
   const p = player(t, OUTSIDE_SOUTH);
   quests().questNamed("Heroes' Quest").complete(p, { experience: false });
-  open(p, SOUTH_DOOR, FACE_SOUTH); // the guard's "Then you may pass."
+  open(p, SOUTH_DOOR, FACE_SOUTH);
+  for (let i = 0; i < 4; i++) p.getDialogueManager().advance(); // to the guard's "Then you may pass."
   p.getPacketSender().sendInterfaceRemoval();
   open(p, SOUTH_DOOR, FACE_SOUTH);
   settle(p);

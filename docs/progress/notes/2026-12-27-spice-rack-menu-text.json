@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-27, branch fix/spice-rack-menu-text: The build menu text of the spice rack (rsprox 229/271), the three rune cases (229/2631) and the dark altar (227/910377) is the recorded one, naming every material. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/House.Construction.js",
+    "server/plugins/skills/construction/data/furniture.json",
+    "server/tests/construction-stash-chart.test.cjs"
+  ]
+}

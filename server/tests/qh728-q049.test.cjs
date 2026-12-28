@@ -9,6 +9,7 @@ const path = require('node:path');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
+const { Inventory } = require('../dist/game/model/container/impl/Inventory');
 const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManager');
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
@@ -136,12 +137,15 @@ function harness(extraPlugins = []) {
         fn({ player, npcId, hook: 'quest:getting-ahead:start' }));
     },
     itemOnObject(player, itemId, objectId, x, y) {
-      const event = { player, itemId, objectId, location: new core.Location(x, y, 0), handled: false };
+      const event = { player, itemId, itemSlot: player.getInventory().getSlotForItemId(itemId), objectId, location: new core.Location(x, y, 0), handled: false };
       (hooks.onItemOnObject ?? []).forEach(fn => fn(event));
       return event;
     },
     itemOnItem(player, usedItemId, usedWithItemId) {
-      const event = { player, usedItemId, usedWithItemId, handled: false };
+      const inventory = player.getInventory();
+      const event = { player, usedItemId, usedWithItemId, handled: false,
+        usedItemSlot: inventory.getSlotForItemId(usedItemId),
+        usedWithItemSlot: inventory.getSlotForItemId(usedWithItemId) };
       (hooks.onItemOnItem ?? []).forEach(fn => fn(event));
       return event;
     },
@@ -298,7 +302,7 @@ test('Getting Ahead wire contract and fresh stage 0 -> Mary', () => {
 });
 
 test('Getting Ahead flour pour, overnight, and stage-8 login recovery', () => {
-  const h = harness(), p = player();
+  const h = harness(), p = inventoryPlayer();
   h.quest.setStage(p, STAGE.mary);
   p.inventory.adds(I.POT_OF_FLOUR, 1);
 
@@ -333,8 +337,15 @@ test('Getting Ahead flour pour, overnight, and stage-8 login recovery', () => {
   assert.equal(q.varbits.get(VARBIT), STAGE.trail);
 });
 
+function inventoryPlayer() {
+  const p = player();
+  p.inventory = new Inventory(p);
+  p.getInventory = () => p.inventory;
+  return p;
+}
+
 test('Getting Ahead fake-head creation consumes the Quest Helper items', () => {
-  const h = harness(), p = player();
+  const h = harness(), p = inventoryPlayer();
   h.quest.setStage(p, STAGE.maryFake);
   p.inventory.adds(I.KNIFE, 1);
   p.inventory.adds(I.SOFT_CLAY, 1);
@@ -371,12 +382,12 @@ test('Getting Ahead fake-head creation consumes the Quest Helper items', () => {
 });
 
 test('Getting Ahead remakes a lost shown head at the next craft stage', () => {
-  const h = harness(), p = player();
+  const h = harness(), p = inventoryPlayer();
 
   // Stage 22: the clay head was shown and then lost. The same knife + soft-clay
   // recipe must still make the clay head needed for the fur-head step.
   h.quest.setStage(p, STAGE.clayShown);
-  p.items.clear();
+  p.inventory.resetItems();
   p.prompt = null;
   p.inventory.adds(I.KNIFE, 1);
   p.inventory.adds(I.SOFT_CLAY, 1);
@@ -396,7 +407,7 @@ test('Getting Ahead remakes a lost shown head at the next craft stage', () => {
 
   // Stage 26: the fur head was shown and lost, and no clay head is left.
   h.quest.setStage(p, STAGE.furShown);
-  p.items.clear();
+  p.inventory.resetItems();
   p.prompt = null;
   p.inventory.adds(I.KNIFE, 1);
   p.inventory.adds(I.SOFT_CLAY, 1);
@@ -417,7 +428,7 @@ test('Getting Ahead remakes a lost shown head at the next craft stage', () => {
 
   // Stage 30: the bloody head was shown and lost.
   h.quest.setStage(p, STAGE.bloodyShown);
-  p.items.clear();
+  p.inventory.resetItems();
   p.prompt = null;
   p.inventory.adds(I.FUR_HEAD, 1);
   p.inventory.adds(I.RED_DYE, 1);
@@ -430,7 +441,7 @@ test('Getting Ahead remakes a lost shown head at the next craft stage', () => {
   // Negatives: no head crafting after mounting, and each recipe stays closed
   // before its helper window.
   h.quest.setStage(p, STAGE.mounted);
-  p.items.clear();
+  p.inventory.resetItems();
   p.prompt = null;
   p.inventory.adds(I.KNIFE, 1);
   p.inventory.adds(I.SOFT_CLAY, 1);
@@ -443,17 +454,17 @@ test('Getting Ahead remakes a lost shown head at the next craft stage', () => {
   assert.notEqual(h.itemOnItem(p, I.FUR_HEAD, I.RED_DYE).handled, true, 'no bloody head after mounting');
 
   h.quest.setStage(p, STAGE.clayMade);
-  p.items.clear();
+  p.inventory.resetItems();
   p.prompt = null;
   p.inventory.adds(I.CLAY_HEAD, 1);
   p.inventory.adds(I.FUR, 1);
   assert.notEqual(h.itemOnItem(p, I.CLAY_HEAD, I.FUR).handled, true, 'fur before the clay head is shown');
-  p.items.clear();
+  p.inventory.resetItems();
   p.prompt = null;
   p.inventory.adds(I.FUR_HEAD, 1);
   p.inventory.adds(I.RED_DYE, 1);
   assert.notEqual(h.itemOnItem(p, I.FUR_HEAD, I.RED_DYE).handled, true, 'dye before the fur head is shown');
-  p.items.clear();
+  p.inventory.resetItems();
   p.prompt = null;
   p.inventory.adds(I.KNIFE, 1);
   p.inventory.adds(I.CLAY, 1);

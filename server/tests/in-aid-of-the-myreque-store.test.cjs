@@ -399,7 +399,10 @@ test("the furnace chimney at 205: 2 steel bars, hammer_steel, 1980 = 1 and 210, 
   assert.match(lastText(seen, MESBOX), /^There's a large hole in the chimney/);
   proceed(p);
   assert.equal(menu(p).title, "Fix the chimney?");
+  p.setLocation(new core.Location(3527, 3211, 0));
   choose(p, "Yes.");
+  assert.deepEqual(seen.sounds, [], "first the walk to the chimney");
+  tick(4);
   assert.deepEqual(seen.sounds, [[2099, 0], [2099, 20], [2099, 40]]);
   tick(2);
   assert.equal(varbit(p, V.FURNACE), 1);
@@ -416,7 +419,10 @@ test("fuel at 210: 'Refuel the furnace?' Yes. -> coal gone, m2_fillcoal, a tick 
   assert.equal(lastText(seen, MESBOX), "The furnace has been repaired now. However, it needs some fuel before it can be used.");
   proceed(p);
   assert.equal(menu(p).title, "Refuel the furnace?");
+  p.setLocation(new core.Location(3526, 3209, 0));
   choose(p, "Yes.");
+  assert.deepEqual(seen.anims, [], "first the walk to the grate");
+  tick(4);
   assert.deepEqual(seen.anims, [832]);
   assert.equal(p.getInventory().getAmount(I.COAL), 0);
   assert.deepEqual(seen.sounds, [[1709, 0]]);

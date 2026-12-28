@@ -272,7 +272,7 @@ function process(fight) {
   }
   // A death the contract deals (no run energy, a lethal explosion) takes what the challenger has
   // each tick until they are dead: food eaten as it lands doesn't save them.
-  if ((fight.forfeited || fight.lethalBlast) && player.getHitpoints() > 0) Hits.damage(player, player.getHitpoints());
+  if ((fight.forfeited || fight.lethalBlast) && player.getHitpoints() > 0) Hits.damage(player, player.getHitpoints(), { whole: true });
 }
 
 /** Divine Severance: a protection prayer goes off once it has been on for its ticks, however it came on. */

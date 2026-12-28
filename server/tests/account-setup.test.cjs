@@ -248,7 +248,7 @@ test("an account setup changes the character's looks: gender, kits and colours",
     [{ gender: "robot" }, /gender is male, female/],
     [{ kits: { tail: 1 } }, /kits has hair, beard/],
     [{ kits: [1, 2] }, /list has 7 values/],
-    [{ colors: { skin: 99 } }, /colors\.skin is a whole number 0-12/],
+    [{ colors: { skin: 99 } }, /colors\.skin is a whole number 0-13/],
     [{ hair: 1 }, /unknown hair/],
   ]) assert.throws(() => planSetup({ appearance }, core), error);
 });

@@ -26,7 +26,9 @@ Resistance/Titanium, Aggression/Rampage and Fortification/Rampart can all be att
 
 ### Monster drops
 
-Every monster out in the world can drop a sigil (Deadman worlds only). Raids, minigames and events don't drop them (no Inferno, Colosseum, Chambers of Xeric, Pest Control, Wintertodt and so on). The Wilderness counts, revenants and the Wilderness bosses included (they place their own loot, so they ask for the sigil themselves). Other kills that take their loot over the same way (Kraken, the Maggot King, Zalcano, the Shellbane Gryphon and Clan Wars were read, not run) do not drop one yet.
+Every monster out in the world can drop a sigil (Deadman worlds only). Raids, minigames and events don't drop them (no Inferno, Colosseum, Chambers of Xeric, Pest Control, Wintertodt and so on). The Wilderness counts, revenants and the Wilderness bosses included (they place their own loot, so they ask for the sigil themselves).
+
+The other bosses that hand out loot of their own ask for it too (`sigils:kill-drops`, then `sigils:dropped` for the announcement): Zalcano and her golems, Nex, the Nightmare and Phosani's Nightmare, the Hueycoatl, the Revenant maledictus, and the Maggot King as his corpse is harvested. A kill makes one roll, for the player who did the most (ours, as for every other kill; the Hueycoatl's is the top damager among those who qualify for loot, as the others' are, while its Big bones stay with the top damager overall). A golem rolls by its own 14 hitpoints, like any monster. Two more kills that place their own loot ask too: a juvenile vampyre the Guthix balance cures to death, and the Mimic in its arena, whose sigil lies by it because the casket pays the rest. The quest Hespori pays no loot, so it rolls none. Araxxor's and the Royal Titans' sigil lies by the corpse, beside a Slayer key, so it is not lost with a Destroy or a Sacrifice (each Royal Titan is a kill of its own, so a pair of titans makes two rolls), and public Scurrius's stays in the most damaging player's loot. The Kraken and the Shellbane Gryphon roll like any monster: their own code only stops the loot of a private room that is already gone, and of a kill off task, which gives nothing at all. Clan Wars is a minigame, so its monsters drop none. The Doom of Mokhaiotl (loot per delve level, held until claimed) and the Moons of Peril (loot from a chest) drop none yet.
 
 Each kill makes two rolls (the whole drop design below is **ours**: the Wiki gives no formula):
 
@@ -71,7 +73,7 @@ Reborn, Apocalypse and Armageddon have neither.
 
 A duplicate sigil (one the player has attuned, or a second copy held) sells back **at its purchase price** when it is used on the Deadman's
 skull or sold on the Skull Store's side panel (Wiki: "Duplicate sigils can be sold back to the skull shop by using them on the deadman's skull").
-The free starting sigil (`deadman:grant-starter-sigil`) does not sell back. Not built: the choice that would send it (no player gets one yet), reclaiming a lost skull from the Emblem Trader, the skull's Unlocks, Swap and Breach Check options, the archaic emblem exchange, and points for a casket that turns into the Mimic. Caskets pay for the first 100 of a tier.
+The free starting sigil (`deadman:grant-starter-sigil`) does not sell back. Not built: the choice that would send it (no player gets one yet), reclaiming a lost skull from the Emblem Trader, the skull's Unlocks, Swap and Breach Check options, and the archaic emblem exchange. Caskets pay for the first 100 of a tier; one that turns into the Mimic counts as it is opened (`treasure-trails:casket-mimic`), and its chest pays nothing more.
 
 ## The sigils
 
@@ -143,7 +145,7 @@ and differ (Aggression has no damage taken penalty here). `sigils/Effects.Sigils
   Pious Protection 35% less with the matching protection prayer, 5% more with a wrong one.
 - Accuracy (the attack roll): Deft Strikes +30% and Meticulousness +75% against monsters; Adroit 1% per missing hitpoint, 2% at or below 20 hitpoints.
 - Speed: Swashbuckler, Gunslinger, Arcane Swiftness take 1 tick off a melee, ranged or magic base attack speed above 4 (rapid counts on top; Gunslinger not for the crystal bow, Bow of faerdhinen or Morrigan's throwing axe).
-- Activated (`sigils/Activated.Sigils.js`; Activate and Check on the attuned item): Specialised Strikes (12 s, next special 10 energy cheaper, then 10 s cooldown), Porcupine (25 s, 4 damage back to the attacker of each landed hit taken, 1 minute cooldown; the 81+ worlds' figure, 2 on lower ones), Finality (12 s, next special attack accurate, 10 s cooldown). Timed by game ticks; the cooldown starts when the effect is used up or ends.
+- Activated (`sigils/Activated.Sigils.js`; Activate and Check on the attuned item): Specialised Strikes (12 s, next special 10 energy cheaper, then 10 s cooldown), Porcupine (25 s, damage back to the attacker of each landed hit taken, 1 minute cooldown: 2 up to combat level 80 and 4 from 81. The Wiki gives these per world bracket; going by the wearer's own combat level is **ours**, since one world here holds every level), Finality (12 s, next special attack accurate, 10 s cooldown). Timed by game ticks; the cooldown starts when the effect is used up or ends.
 - Not built: the starter sigils' procs, Rigorous Ranger/Meticulous Mage (ammo and rune saving, flat accuracy), Barrows, Fortification (needs the defence bonus, not the roll), Lightbearer
   (special regeneration), Binding. Precision, Rampart, Resilience and Binding have no Annihilation row on the Wiki.
 

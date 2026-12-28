@@ -1,14 +1,21 @@
 /**
  * Shared Taverley Dungeon key doors, Velrak's canonical dusty-key hand-out and the suits of
  * armour guarding the Cauldron of Thunder's prison door.
+ *
+ * The key doors are as rsprox 5fbe0e5802594c26bc370ccee2875537 (rev 243) has them: the jail key used on Velrak's cell
+ * (t655), Open from inside it (t693-694) and Open on the dusty gate (t775-776). Each is walked through and shuts behind
+ * the player (PASS_THROUGH_GATES in objects/Doors.plugin.js). Not recorded: the other cell, taken to be the same loc's
+ * same door, and the gate from the dragons' side.
  */
 const { hasKey, ownsStoredKey } = require("../items/KeyAvailability");
 const { toldLately, noteRefusal } = require("../world/GuardRefusals");
+const { createTalks } = require("../world/ScopedTalks");
 const DOORS = [
-  { id: 'DOOR_99', key: 'JAIL_KEY', tile: [2931, 9690, 0], inside: [2931, 9689, 0], freeExit: true },
-  { id: 'DOOR_99', key: 'JAIL_KEY', tile: [2931, 9694, 0], inside: [2931, 9695, 0], freeExit: true },
-  { id: 'GATE_57', key: 'DUSTY_KEY', tile: [2924, 9803, 0], inside: [2923, 9803, 0], freeExit: false },
+  { id: 'DOOR_99', key: 'JAIL_KEY', tile: [2931, 9690, 0], inside: [2931, 9689, 0], freeExit: true, unlocks: 'You unlock the door.' },
+  { id: 'DOOR_99', key: 'JAIL_KEY', tile: [2931, 9694, 0], inside: [2931, 9695, 0], freeExit: true, unlocks: 'You unlock the door.' },
+  { id: 'GATE_57', key: 'DUSTY_KEY', tile: [2924, 9803, 0], inside: [2923, 9803, 0], freeExit: false, unlocks: 'You unlock the gate.' },
 ];
+const LOCKS_BEHIND_MESSAGE = 'The door locks shut behind you.';
 /**
  * Live (rsprox 3250 rev 233, 3279 rev 234): each Open on the prison door while a suit still
  * stands wakes the suit nearest the player instead of opening it - the suit loc is removed,
@@ -43,6 +50,11 @@ const SUIT_STEP_OUT_TICKS = 3;
 /** Tile key -> the awake suit NPC; its loc is gone until the NPC dies or stands down. */
 const awakeSuits = new Map();
 const VELRAK_PAGE = 'Velrak the explorer';
+/** The transcript's words -> live's (5fbe0e58 t660, t664). His chat heads are in quests/data/chathead-animations.json. */
+const VELRAK_LINES = new Map([
+  ["Thank you for rescuing me! It isn't very comfy in this cell.", "Thank you for rescuing me! It isn't very comfy in this cell!"],
+]);
+const VELRAK_OPTIONS = new Map([['Do I get a reward for freeing you?', 'Do I get a reward?']]);
 const DUSTY_KEY_RECEIPT = 'sM-0Hv';
 
 function at(location, [x, y, z]) {
@@ -51,30 +63,62 @@ function at(location, [x, y, z]) {
     && (location?.getZ?.() ?? location?.z) === z;
 }
 
+const locationOf = event => event.location ?? event.object?.getLocation?.();
+
 function doorAt(core, event) {
-  const location = event.location ?? event.object?.getLocation?.();
-  return DOORS.find(door => event.objectId === core.ObjectIdentifiers[door.id] && at(location, door.tile));
+  return DOORS.find(door => event.objectId === core.ObjectIdentifiers[door.id] && at(locationOf(event), door.tile));
+}
+
+/** The door whose open leaf was clicked: it stands inside for the two ticks another player's opening lasts, with an Open of its own. */
+function openLeafAt(core, event) {
+  if (event.objectId !== core.ObjectIdentifiers.GATE) return undefined;
+  return DOORS.find(door => at(locationOf(event), door.inside));
+}
+
+/** Whether the player is on the inner side of a cell's door: its doorway, or a tile beside the open leaf. */
+function leavesCell(door, player) {
+  const [, doorY] = door.tile, [, insideY] = door.inside;
+  return door.freeExit && (player.getLocation().getY() - doorY) * (insideY - doorY) > 0;
+}
+
+/** Out of a cell without a key; false for a door that needs one from where the player stands. */
+function letOut(door, player) {
+  if (!leavesCell(door, player)) return false;
+  player.sendMessage(LOCKS_BEHIND_MESSAGE);
+  return true;
+}
+
+function unlock(api, door, player) {
+  player.sendMessage(door.unlocks);
+  // `taverley-dungeon:key-door` { player, key }: a locked door opened with its key (a league's "Unlock a gate
+  // in Taverley Dungeon using the Dusty Key"); key is the identifier, "DUSTY_KEY".
+  api.emitCustomEvent('taverley-dungeon:key-door', { player, key: door.key });
 }
 
 function checkDoorKey(api, event) {
   const core = api.core;
   if (event.handled) return;
-  const door = doorAt(core, event);
-  if (!door) return;
-  if (door.freeExit && at(event.player.getLocation(), door.inside)) return;
-  if (hasKey(api, event.player, core.ItemIdentifiers[door.key])) {
-    // `taverley-dungeon:key-door` { player, key }: a locked door opened with its key (a league's "Unlock a gate
-    // in Taverley Dungeon using the Dusty Key"); key is the identifier, "DUSTY_KEY".
-    api.emitCustomEvent('taverley-dungeon:key-door', { player: event.player, key: door.key });
-    return;
-  }
+  const leaf = openLeafAt(core, event);
+  // Through another player's opening as through the door: out of a cell, or with the key.
+  if (leaf && (leavesCell(leaf, event.player) || hasKey(api, event.player, core.ItemIdentifiers[leaf.key]))) return;
+  const door = leaf ?? doorAt(core, event);
+  if (!door || letOut(door, event.player)) return;
+  if (hasKey(api, event.player, core.ItemIdentifiers[door.key])) return unlock(api, door, event.player);
   event.player.sendMessage('The door is locked.');
   event.handled = true;
 }
 
+/** A key used on its door is answered before the tick's movement, as Open is, so they step through on that tick. */
+function routeKey(api, event) {
+  const door = event.itemId === undefined ? undefined : doorAt(api.core, event);
+  if (door && event.itemId === api.core.ItemIdentifiers[door.key]) event.operateBeforeMovement = true;
+}
+
+/** The pass-through gates open on `door:open` without asking checkDoorKey. */
 function useKey(api, event) {
   const door = doorAt(api.core, event);
   if (!door || event.itemId !== api.core.ItemIdentifiers[door.key]) return;
+  if (!letOut(door, event.player)) unlock(api, door, event.player);
   const request = { ...event, handled: false };
   api.emitCustomEvent('door:open', request);
   if (request.handled) event.handled = true;
@@ -93,6 +137,20 @@ function answerVelrak(api, event) {
   if (event.text === 'Without having a dusty key in the inventory:') return !held;
   if (event.text === 'With a dusty key in the inventory:') return held;
   return null;
+}
+
+/** His Talk-to, with an owner. */
+function talkToVelrak(core, talks, event) {
+  if (event.npcId === core.NpcIdentifiers.VELRAK_THE_EXPLORER) talks.play(event);
+}
+
+function wordVelrak(event) {
+  if (event.playing?.page === VELRAK_PAGE) event.text = VELRAK_LINES.get(event.text) ?? event.text;
+}
+
+function wordVelraksMenu(event) {
+  if (event.playing?.page !== VELRAK_PAGE) return;
+  event.options = event.options.map(option => ({ ...option, text: VELRAK_OPTIONS.get(option.text) ?? option.text }));
 }
 
 function giveDustyKey(api, event) {
@@ -257,8 +315,16 @@ module.exports = {
     api.onCustomEvent('door:toggle', checkDoorKey.bind(null, api));
     api.onCustomEvent('door:toggle', wakeSuit.bind(null, api));
     api.onItemOnObject(useKey.bind(null, api), { noted: false });
+    api.onObjectRoute(routeKey.bind(null, api));
     api.onNpcDialogueCondition(answerVelrak.bind(null, api));
-    api.onCustomEvent('npc-dialogue:action', giveDustyKey.bind(null, api));
+    api.onCustomEvent('npc-dialogue:line', wordVelrak);
+    api.onCustomEvent('npc-dialogue:menu', wordVelraksMenu);
+    // Velrak's talk ends for a player who dies, teleports or is moved away, or whose chat another box takes (ours: no
+    // public recording continues it).
+    const talks = createTalks(api, [VELRAK_PAGE]);
+    talks.listen('npc-dialogue:action', giveDustyKey.bind(null, api));
+    talks.holdAll();
+    api.onNpcInteraction(talkToVelrak.bind(null, api.core, talks));
   },
   _test: { awakeSuits, createBlackDragonArea },
 };

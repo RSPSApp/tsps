@@ -4,8 +4,8 @@ Implemented in `server/plugins/combat/effects/Vampyrebane.EquipmentEffects.js` (
 
 ## Sources
 
-Wiki pages read for this: https://oldschool.runescape.wiki/w/Vampyre, https://oldschool.runescape.wiki/w/Vampyrebane_weapons, https://oldschool.runescape.wiki/w/Silver_weaponry, https://oldschool.runescape.wiki/w/Efaritay%27s_aid, https://oldschool.runescape.wiki/w/Vyrewatch.
-The osrs-captures index only holds Vyrewatch Sentinel attacks from one Leagues recording (560), so there is no main-game capture of an immune hit.
+Wiki pages read for this: https://oldschool.runescape.wiki/w/Vampyre, https://oldschool.runescape.wiki/w/Vampyre_(attribute), https://oldschool.runescape.wiki/w/Vampyrebane_weapons, https://oldschool.runescape.wiki/w/Silver_weaponry, https://oldschool.runescape.wiki/w/Efaritay%27s_aid, https://oldschool.runescape.wiki/w/Vyrewatch.
+Recorded immune hits: an elder maul special on Damien (rsprox 226/1637), Bandos godsword specials on Lowerniel Drakan (rsprox 239/4272 and 239/4288) and punches on Vanstrom Klause in Darkness of Hallowvale (rsprox 243/923740 and 243/923787), all 0.
 
 ## Rules
 
@@ -13,7 +13,7 @@ The osrs-captures index only holds Vyrewatch Sentinel attacks from one Leagues r
 | --- | --- | --- |
 | 1 | Feral vampyre, vampyre juvenile | Every weapon, full damage. Silverlight and Darklight add 10%. |
 | 2 | Vampyre juvinate | Silver weapons, silver bolts and the tier 3 weapons only. Anything else deals 0. |
-| 3 | Vyrewatch, Vyrewatch Sentinel, venator, blood-starved venator, ancient feral vyre | Blisterwood sickle, Ivandis flail, blisterwood flail, hallowed flail, sunspear and blisterwood stake only (their existing accuracy and damage bonuses). Silver does not count. |
+| 3 | Vyrewatch, Vyrewatch Sentinel, venator, blood-starved venator, ancient feral vyre, Ranis Drakan, Damien (9564), Vanstrom Klause, Lowerniel Drakan, the Wyrd | Blisterwood sickle, Ivandis flail, blisterwood flail, hallowed flail, sunspear and blisterwood stake only (their existing accuracy and damage bonuses). Silver does not count. |
 
 Efaritay's aid (ring slot): tier 1 gets +10% damage from every weapon and +15% accuracy for silver weapons; tier 2 non-silver weapons deal half damage, silver and tier 3 weapons get +15% accuracy and +10% damage; tier 3 weapons get +15% accuracy and +10% damage (regular weapons still deal 0).
 

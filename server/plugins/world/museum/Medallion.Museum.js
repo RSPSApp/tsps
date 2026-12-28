@@ -116,6 +116,8 @@ function fillRubies(line) {
 /** "Yes - I know I can't get them back.": the carried rubies, up to what is owed, are his for good. */
 function payRubies(choice) {
   const { player, npcId, option } = choice;
+  // Another plugin has ended the talk (The Golem's, for a player who was moved away): nothing is paid.
+  if (choice.end) return;
   if (npcId !== ids.curator || option !== PAY_OPTION) return;
   const paid = Math.min(rubiesCarried(player), owedOf(player));
   if (paid <= 0) return;

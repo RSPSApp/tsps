@@ -16,7 +16,8 @@
  * - leaving the chamber (the door after a kill, a teleport, death, a dropped connection) ends it,
  *   the Hydra and its pools, currents and fires with it; a player whose connection drops inside
  *   comes back outside;
- * - the Hydra only takes damage from a player on a hydra Slayer task.
+ * - the Hydra only takes damage from a player on a hydra Slayer task;
+ * - the dungeon's extreme heat burns in the chamber too, without the boots or the diary's reward (Wiki).
  */
 const Common = require("./Common.AlchemicalHydra");
 const { Fight, logHitpointsChange } = require("./Fight.AlchemicalHydra");
@@ -154,6 +155,8 @@ function defineAreaClass() {
     process(mobile) {
       if (mobile === this.lair.player) {
         this.lair.tick();
+        // The dungeon's hot floor (KaruulmSlayerDungeon.plugin.js) runs on in here.
+        Common.api.emitCustomEvent("karuulm-dungeon:heat", { player: mobile.getAsPlayer() });
         return;
       }
       if (mobile !== this.lair.hydra) return;
@@ -325,6 +328,11 @@ function directHydraHit({ target, hit }) {
   if (fight) hit.setDamage(fight.reduce(hit.getDamage()));
 }
 
+/** The Flask of Fervour's explosion is halted by the shield too (Wiki: normal damage once it is lured over the correct vent). */
+function flaskOnHydra(blast) {
+  if (Common.isHydra(blast.npc)) blast.damage = blast.npc.__hydraFight?.reduce(blast.damage) ?? blast.damage;
+}
+
 /** The logout button in the chamber: refused (Wiki); the combat refusal, when it applies, is left to show. */
 function holdLogout(event) {
   const { player } = event;
@@ -353,6 +361,7 @@ function attach(api) {
   api.onCustomEvent("gravestones:grave-location", graveOutside);
   api.onNpcHitModify(hydraHit);
   api.onCustomEvent("combat:damage-apply", directHydraHit);
+  api.onCustomEvent("league:flask-of-fervour-damage", flaskOnHydra);
   api.onCustomEvent("combat:hit-queued", absorbedHit);
   api.onCustomEvent("skills:current-level-changed", logHitpointsChange);
   api.onCanLogout(holdLogout);

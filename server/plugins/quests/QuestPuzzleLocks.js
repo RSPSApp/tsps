@@ -14,6 +14,7 @@ const DIRECTIONAL_MAX = 10;
 
 const COMBINATION_DATASET_NUMERIC = 2339;
 const COMBINATION_DATASET_ALPHABETIC = 2340;
+const COMBINATION_DATASET_SYMBOLIC = 3414; // dbrow combination_lock_dataset_symbolic
 const DIRECTION_UP = 0;
 const DIRECTION_RIGHT = 1;
 const DIRECTION_DOWN = 2;
@@ -48,7 +49,8 @@ function directionalLockAmount(solution) {
   return packed * 10 + solution.length;
 }
 
-function createLock(api, group, expected, openInterface, onSolved, failureMessage = "That doesn't seem to work.") {
+function createLock(api, group, expected, openInterface, onSolved, failureMessage = "That doesn't seem to work.",
+  reopenOnFailure = false) {
   const pending = new WeakMap();
 
   function currentInterface(player) {
@@ -87,16 +89,17 @@ function createLock(api, group, expected, openInterface, onSolved, failureMessag
     if (!Number.isInteger(amount) || amount !== expected) {
       player.sendMessage(failureMessage);
       finish(player, state, false, { removeInterface: true });
+      if (reopenOnFailure) open(player, { reset: false });
       return;
     }
     finish(player, state, true, { removeInterface: true });
   }
 
-  function open(player) {
+  function open(player, options) {
     cancel(player, { removeInterface: true });
     const state = { action: null, finished: false, onSolved };
     pending.set(player, state);
-    openInterface(player);
+    openInterface(player, options);
     const action = { acceptsZero: true, execute: (amount) => handleAmount(player, state, amount) };
     state.action = action;
     player.setEnteredAmountAction(action);
@@ -112,14 +115,18 @@ function createLock(api, group, expected, openInterface, onSolved, failureMessag
   return { open, cancel };
 }
 
-/** `failureMessage` is the wrong-code line the content's own source gives, when it differs. */
-function createCombinationLock(api, { digits, datasetRow, onSolved, failureMessage }) {
+/**
+ * `failureMessage` is the wrong-code line the content's own source gives, when it differs.
+ * `reopenOnFailure` reopens the lock in the same tick after a wrong code with its dials kept where the player
+ * left them (6963's reset argument 0), as recorded for Castle Drakan's lockbox (rsprox 4288 lines 103644, 112961).
+ */
+function createCombinationLock(api, { digits, datasetRow, onSolved, failureMessage, reopenOnFailure = false }) {
   if (!Number.isInteger(datasetRow) || datasetRow < 0) {
     throw new Error("combination lock datasetRow must be a non-negative integer");
   }
   if (typeof onSolved !== "function") throw new Error("combination lock onSolved must be a function");
   const expected = combinationLockAmount(digits);
-  return createLock(api, COMBINATION_GROUP, expected, (player) => {
+  return createLock(api, COMBINATION_GROUP, expected, (player, { reset = true } = {}) => {
     const sender = player.getPacketSender();
     sender.sendInterface(COMBINATION_GROUP);
     sender.sendInterfaceScript(COMBINATION_SCRIPT, [
@@ -127,10 +134,10 @@ function createCombinationLock(api, { digits, datasetRow, onSolved, failureMessa
       COMBINATION_LOCK,
       digits.length,
       datasetRow,
-      1,
+      reset ? 1 : 0,
       -1,
     ]);
-  }, onSolved, failureMessage);
+  }, onSolved, failureMessage, reopenOnFailure);
 }
 
 function createDirectionalLock(api, { solution, onSolved }) {
@@ -150,6 +157,7 @@ module.exports = {
   DIRECTIONAL_GROUP,
   COMBINATION_DATASET_NUMERIC,
   COMBINATION_DATASET_ALPHABETIC,
+  COMBINATION_DATASET_SYMBOLIC,
   DIRECTION_UP,
   DIRECTION_RIGHT,
   DIRECTION_DOWN,

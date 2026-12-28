@@ -68,12 +68,13 @@ function addSpells({ core, add, methods, itemName, named, membersItem, runesOf, 
       uses: recipe.ingredients.map(([item, count]) => one(item, count)), makes: itemName(recipe.barId), skills: { Smithing: Superheat.smithingLevelFor(recipe) },
       quests: recipe.quest ? [recipe.quest] : [], members: recipe.members === true });
   }
+  const { freeEnchantItems } = require("../plugins/modes/FreeToPlay.plugin").defineData(core);
   for (const enchant of require("../plugins/skills/Spells.EnchantJewellery").enchantSpells()) {
     for (const [from, to] of enchant.results) {
       // Museum.plugin refuses the ruby necklace until the clean necklace is on show and The Dig Site is done.
       const taught = to === core.ItemIds.DIGSITE_PENDANT_5_ ? { quests: ["the_dig_site"], unlocks: ["digsite_pendant"] } : {};
       normal({ name: enchant.data.name, level: enchant.data.level, xp: enchant.data.xp, runes: runesOf(enchant.itemsRequired()), cast: "item", at: { on: itemName(from) },
-        uses: [one(from)], makes: itemName(to), members: enchant.members === true || membersItem(from), ...taught });
+        uses: [one(from)], makes: itemName(to), members: freeEnchantItems.get(enchant.data.name) !== from, ...taught });
     }
   }
   const bolts = require("../plugins/skills/data/bolt-enchanting.json");

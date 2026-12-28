@@ -530,8 +530,12 @@ function containment(fight) {
     const base = fight.boss.getLocation();
     const [minX, minY, maxX, maxY] = [base.getX() - 1, base.getY() - 1, base.getX() + 3, base.getY() + 3];
     const z = base.getZ();
-    const { Location } = Common.core;
-    for (const [x, y] of ring(minX, minY, maxX, maxY)) fight.effects.placeLoc(Common.data.objects.containment, new Location(x, y, z), spec.clearTicks);
+    const { Location, RegionManager } = Common.core;
+    for (const [x, y] of ring(minX, minY, maxX, maxY)) {
+      // Never in the scenery's place: clearing the icicle would take the altar, the chamber's only way out, with it.
+      const tile = new Location(x, y, z);
+      if (!RegionManager.blocked(tile, fight.arena.area)) fight.effects.placeLoc(Common.data.objects.containment, tile, spec.clearTicks);
+    }
     for (let x = 0; x < 3; x++) {
       for (let y = 0; y < 3; y++) fight.effects.placeLoc(Common.data.objects.blocker, base.transform(x, y), spec.clearTicks);
     }

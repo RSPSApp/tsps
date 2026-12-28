@@ -26,6 +26,10 @@ export class ItemOnGroundManager {
     // with a 300-tick total lifetime for revealable items.
     public static readonly PUBLIC_REVEAL_DELAY: number = 100
     public static readonly DESPAWN_DELAY: number = 300
+    /** Fired ammunition and thrown weapons: rsprox_transcripts/243/920587.txt adds adamant arrows with reveal=100, despawn=200. */
+    public static readonly FIRED_AMMO_DESPAWN_DELAY: number = 200
+    /** What a monster's drop lasts in the open world (NpcDrops' MONSTER_DROP_DESPAWN_TICKS). */
+    public static readonly MONSTER_DROP_DESPAWN_DELAY: number = 200
     /** The reach for an item taken from a neighbouring tile (see playReachAnimation). */
     private static readonly TABLE_TAKE_SEQUENCE = "human_pickuptable_walkmerge";
     // World cycle whose ground-item pass has finished. Until then, an item that has
@@ -62,7 +66,7 @@ export class ItemOnGroundManager {
     }
     
 
-    /** World cycles (the client's tick numbers) at which this stack was created,
+    /** World cycles (the client's tick numbers) at which this stack was created or last topped up,
      * goes public (0 if never) and despawns (0 if never), per {@link ItemOnGround.process}. */
     public static getTiming(item: ItemOnGround): { createdTick: number; privateUntilTick: number; expiresTick: number } {
         const cycle = World.getProcessCycle();
@@ -73,7 +77,7 @@ export class ItemOnGroundManager {
         return {
             createdTick,
             privateUntilTick: item.getState() === State.SEEN_BY_PLAYER && item.getgoesGlobal()
-                ? tick(createdTick + this.PUBLIC_REVEAL_DELAY) : 0,
+                ? tick(createdTick + item.getTick() - item.getPrivateTick() + this.PUBLIC_REVEAL_DELAY) : 0,
             expiresTick: item.respawns() || item.isStaticSpawn() ? 0 : tick(createdTick + item.getDespawnDelay()),
         };
     }
@@ -133,10 +137,10 @@ export class ItemOnGroundManager {
      * stack, not `item`, which never reaches the floor (issue 6832: a laid bird snare's merged stack outlived it).
      */
     public static register(item: ItemOnGround, keepLifetime = false): ItemOnGround {
-        const areaDelay = item.getPrivateArea()?.groundItemDespawnDelay?.();
+        const areaDelay = item.getPrivateArea()?.groundItemDespawnDelay?.(item.getItem().getId());
         if (item.despawnDelay == null && areaDelay != null) item.setDespawnDelay(areaDelay);
         // Check for merge with existing stackables.. A moved stack stays its own: a merge would restart the
-        // other stack's timer and could make an owner-only stack public.
+        // other stack's timer.
         if (!keepLifetime && item.getItem().getDefinition().isStackable()) {
             const merged = this.merge(item);
             if (merged) {
@@ -170,12 +174,28 @@ export class ItemOnGroundManager {
                 continue;
             }
 
+            // Dropped arrows and fired ones never join: rsprox_transcripts/242/920096.txt adds a kill's 5 at tick 7620
+            // beside the 2 fired since 7613, and 1 fired at tick 9352 beside a kill's 5 from 9295.
+            if (item_.firedAmmo !== item.firedAmmo) continue;
+
             if (!item_.hasSameOperationPolicy(item)) continue;
 
             // Stacks from different owners never merge, private or public: ownership decides
             // who may take the item (an Ironman may only take its own), so one player's drop
             // must not join another player's stack.
             if (item_.getOwner() !== item.getOwner()) {
+                continue;
+            }
+
+            // Nor does a fresh drop join its owner's pile that everyone can see already, or anyone could take it at
+            // once: rsprox_transcripts/243/923975.txt adds 40 coins at tick 1125 beside 120 from tick 984, and the
+            // two go apart, at 1324 and 1183.
+            if (item_.getState() !== item.getState()) {
+                continue;
+            }
+
+            // An owner-only stack that never turns public must not join one that will, or it would be shown with it.
+            if (item_.getState() === State.SEEN_BY_PLAYER && item_.getgoesGlobal() !== item.getgoesGlobal()) {
                 continue;
             }
 
@@ -190,7 +210,6 @@ export class ItemOnGroundManager {
                 if (recurring || incomingRecurring) {
                     if (!recurring || !incomingRecurring
                         || item_.getRespawnTimer() !== item.getRespawnTimer()
-                        || item_.getState() !== item.getState()
                         || item_.getgoesGlobal() !== item.getgoesGlobal()
                         || item_.isAgingPaused() !== item.isAgingPaused()
                         || item_.getRespawnAmount() + item.getRespawnAmount() > MAX_STACK_AMOUNT) continue;
@@ -203,7 +222,7 @@ export class ItemOnGroundManager {
                 if (recurring) item_.mergeRespawnAmount(item);
                 item_.setOldAmount(oldAmount);
                 if (item.givers) item_.givers = GameConstants.PLAYER_PERSISTENCE.joinGivers(item_.givers, item.givers);
-                item_.restartLifetime();
+                item_.topUpLifetime();
                 ItemOnGroundManager.perform(item_, OperationType.ALTER);
                 return item_;
             }
@@ -230,16 +249,27 @@ export class ItemOnGroundManager {
             const item = this.getGroundItemById(stackId, player);
             return item && matches(item) ? item : null;
         }
-        // Different owners' stacks of one item stay apart: prefer the clicker's own, then an unowned one (a
-        // static spawn), so an Ironman's Take picks up what it may take before a main's public pile.
-        return World.getItems().find((item) => matches(item) && this.isOwner(player.getUsername(), item))
-            ?? World.getItems().find((item) => matches(item) && !item.getOwner())
-            ?? World.getItems().find(matches) ?? null;
+        return this.ownFirst(player, World.getItems().filter(matches));
+    }
+
+    /**
+     * Different owners' stacks of one item stay apart: prefer the clicker's own, then an unowned one (a
+     * static spawn), so an Ironman's Take picks up what it may take before a main's public pile.
+     */
+    public static ownFirst(player: Player, stacks: ItemOnGround[]): ItemOnGround | null {
+        return stacks.find((item) => this.isOwner(player.getUsername(), item))
+            ?? stacks.find((item) => !item.getOwner()) ?? stacks[0] ?? null;
     }
 
     public static canOperate(player: Player, groundItem: ItemOnGround, operation: number): boolean {
         return World.getItems().includes(groundItem) && groundItem.getPosition().getZ() === player.getLocation().getZ() && this.canSee(player, groundItem)
             && groundItem.isOperationEnabled(player, operation);
+    }
+
+    /** The stack an inventory item is used on: any the player sees, whatever options it has. */
+    public static getVisibleGroundItem(player: Player, itemId: number, position: Location): ItemOnGround | null {
+        return this.ownFirst(player, World.getItems().filter((item) => item.getItem().getId() === itemId
+            && Location.isSameTile(item.getPosition(), position) && this.canSee(player, item)));
     }
 
     public static pickup(player: Player, groundItem: ItemOnGround): void {
@@ -408,30 +438,45 @@ export class ItemOnGroundManager {
     /** `goesGlobal: false` keeps the stack owner-only; `despawnDelay` replaces {@link DESPAWN_DELAY}; `public` shows it to everyone at once;
      * `loot` marks a kill's loot, which its owner keeps on leaving the world soon after (NpcDrops). */
     public static registerLocation(player: Player, item: Item, position: Location, privateArea = player.getPrivateArea(),
-        options: { goesGlobal?: boolean; despawnDelay?: number; public?: boolean; enabledOps?: number; loot?: boolean } = {}): ItemOnGround {
+        options: { goesGlobal?: boolean; despawnDelay?: number; public?: boolean; enabledOps?: number; loot?: boolean; firedAmmo?: boolean } = {}): ItemOnGround {
         let i = new ItemOnGround(options.public ? State.SEEN_BY_EVERYONE : State.SEEN_BY_PLAYER, player.getUsername(), position, item, options.goesGlobal ?? true,
             -1, privateArea);
         if (options.enabledOps != null) i.setEnabledOps(options.enabledOps);
         if (options.despawnDelay != null) i.setDespawnDelay(options.despawnDelay);
+        i.firedAmmo = options.firedAmmo === true;
         const pile = this.register(this.cameFrom(player, i));
         if (options.loot && pile) pile.loot = { cycle: World.getProcessCycle(), exit: pile.loot?.exit ?? null };
         return pile;
+    }
+
+    /** Fired ammunition that lands on the floor; an instance with its own floor lifetime keeps that. */
+    public static registerFiredAmmo(player: Player, item: Item, position: Location, privateArea: PrivateArea | null): ItemOnGround {
+        const despawnDelay = privateArea?.groundItemDespawnDelay?.() ?? this.FIRED_AMMO_DESPAWN_DELAY;
+        return this.registerLocation(player, item, position, privateArea, { despawnDelay, firedAmmo: true });
     }
 
     /**
      * Moves a floor stack to `position` (out of an instance that is closing) as the same stack: its owner,
      * visibility, lifetime and the ticks it has already lain there carry over, so the move neither restarts
      * its despawn nor its owner-only time (Wiki: Drops). It arrives as an ordinary stack in `privateArea`.
+     * A room's own time applies in the room: a stack that has it and moves where the room does not give it
+     * takes the ordinary time there (200 for a monster's drop or fired ammunition, 300 otherwise) and its age starts again.
      */
     public static relocate(item: ItemOnGround, position: Location, privateArea: PrivateArea | null = null): ItemOnGround {
         this.deregister(item);
         const moved = new ItemOnGround(item.getState(), item.getOwner(), position, item.getItem(), item.getgoesGlobal(),
             -1, privateArea, false, item.pickupReplacement);
-        moved.setDespawnDelay(item.getDespawnDelay());
+        const itemId = item.getItem().getId();
+        const roomDelay = item.getPrivateArea()?.groundItemDespawnDelay?.(itemId) ?? null;
+        const roomsTime = roomDelay != null && item.getDespawnDelay() === roomDelay
+            && (privateArea?.groundItemDespawnDelay?.(itemId) ?? null) !== roomDelay;
+        moved.setDespawnDelay(!roomsTime ? item.getDespawnDelay()
+            : item.loot || item.firedAmmo ? this.MONSTER_DROP_DESPAWN_DELAY : this.DESPAWN_DELAY);
         moved.setEnabledOps(item.getEnabledOps());
-        moved.setTick(item.getTick());
-        moved.agedCycle = item.getAgedCycle();
+        if (roomsTime) moved.restartLifetime();
+        else moved.copyAge(item);
         moved.givers = item.givers;
+        moved.firedAmmo = item.firedAmmo;
         this.register(moved, true);
         return moved;
     }
@@ -448,16 +493,16 @@ export class ItemOnGroundManager {
         this.register(this.cameFrom(player, new ItemOnGround(State.SEEN_BY_EVERYONE, player.getUsername(), player.getLocation().clone(), item, false, -1, player.getPrivateArea())));
     }
 
+    /**
+     * The stack of `id` on this tile that `owner` can count as theirs: their own, or one nobody owns. Another player's
+     * is never returned, public or not: an untradeable one stays hidden from `owner` (Wiki: Drops) and an Ironman can't
+     * take any (Wiki: Ironman Mode), so a quest would leave them with nothing. Without an `owner`: any public stack.
+     */
     public static getGroundItem(owner: string | null, id: number, position: Location, privateArea: PrivateArea | null): ItemOnGround | null {
         let iterator = World.getItems().values();
         for (let item of iterator) {
             if (item == null || item.isPendingRemoval()) {
                 continue;
-            }
-            if (item.getState() === State.SEEN_BY_PLAYER) {
-                if (!owner || !this.isOwner(owner, item)) {
-                    continue;
-                }
             }
             if (id !== item.getItem().getId()) {
                 continue;
@@ -466,6 +511,9 @@ export class ItemOnGroundManager {
                 continue;
             }
             if (item.getPrivateArea() !== privateArea) {
+                continue;
+            }
+            if (owner ? item.getOwner() && !this.isOwner(owner, item) : item.getState() === State.SEEN_BY_PLAYER) {
                 continue;
             }
             return item;

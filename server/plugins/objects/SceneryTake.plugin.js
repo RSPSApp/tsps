@@ -8,6 +8,10 @@
  * carried; a click on the tick the net arrives does nothing, so clicking every tick gives a net
  * every other tick. Ours: with a full inventory, the spade's line.
  *
+ * Molch Island's king worm (loc `aerial_fishing_king_worm`): the Wiki (King worm (scenery), revision
+ * 15330140) gives one worm a take and says it "does not disappear after being picked up". No recording
+ * of it was found, so its timing, animation, sound and full-inventory line are the net's (ours).
+ *
  * The spade in Rimmington mine (loc `rimmington_mining_spade`), rsprox 233/00468 ticks 247-249:
  * human_pickuptable, the spade, synth 2733 and the loc's empty version
  * (`rimmington_mining_no_spade`) on one tick, with no message. With a full inventory, only "You
@@ -20,7 +24,7 @@
  * stands at Battlefront and in Civitas illa Fortis (the Wiki), and is handled the same there; rsprox
  * 237/01105 shows its empty version in Civitas.
  *
- * The barrels, nets and the sack of data/take-from.json act on the tick after the arrival, without the
+ * The barrels, nets, logs and the sack of data/take-from.json act on the tick after the arrival, without the
  * arrive delay (rsprox.net 3024: the last step on tick 4662, the rotten apple on 4663).
  */
 const { afterArrival, isDelayed, ignoreInputWhenDue } = require("./ArriveDelay");
@@ -37,23 +41,27 @@ let core;
 /** Loc id -> its row in data/take-from.json. */
 let rows = null;
 
-/** Players whose net is on its way, until the end of the tick it arrives. */
+/** Players whose net or king worm is on its way, until the end of the tick it arrives. */
 const reaching = new WeakSet();
 /** Tiles whose spade is taken and not back yet. */
 const takenSpades = new Set();
 
 const tileKey = (location) => `${location.getX()},${location.getY()},${location.getZ()}`;
 
-function takeNet(event) {
+/** Takes `itemId` from the loc named `loc`, which stays. */
+function takeStaying(event, loc, itemId) {
   const { player } = event;
-  if (event.objectId !== core.CacheDefinitions.getLocId("net")) return false;
+  if (event.objectId !== core.CacheDefinitions.getLocId(loc)) return false;
   if (reaching.has(player) || isDelayed(core, player)) return;
   if (player.getInventory().getFreeSlots() < 1) return void player.sendMessage(NO_ROOM);
-  afterArrival(core, player, () => reachForNet(player));
+  afterArrival(core, player, () => reachFor(player, itemId));
 }
 
-/** The animation now; the net on the next tick, and no new take until the tick after. */
-function reachForNet(player) {
+const takeNet = (event) => takeStaying(event, "net", core.ItemIdentifiers.SMALL_FISHING_NET);
+const takeKingWorm = (event) => takeStaying(event, "aerial_fishing_king_worm", core.ItemIdentifiers.KING_WORM);
+
+/** The animation now; the item on the next tick, and no new take until the tick after. */
+function reachFor(player, itemId) {
   reaching.add(player);
   player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId("human_pickupfloor")));
   let delivered = false;
@@ -62,7 +70,7 @@ function reachForNet(player) {
       if (delivered) return void this.stop();
       delivered = true;
       if (!player.isRegistered() || player.getInventory().getFreeSlots() < 1) return void this.stop();
-      player.getInventory().adds(core.ItemIdentifiers.SMALL_FISHING_NET, 1);
+      player.getInventory().adds(itemId, 1);
       core.Sounds.sendSound(player, core.Sound.PICK_UP_ITEM);
     }
 
@@ -114,10 +122,15 @@ function rowFor(objectId) {
   return rows.get(objectId);
 }
 
-/** The item this scenery keeps back from a player who has one: the row's own, or any pickaxe Mining knows. */
+/** The cache's category of axes, battleaxes and greataxes: the Wiki's "Axe" attack type. A banknote has none. */
+const AXE_CATEGORY = 35;
+
+/** The item this scenery keeps back from a player who has one: the row's own, any axe, or any pickaxe Mining knows. */
 function alreadyHas(api, player, { unless }, itemId) {
   if (unless === "carried") return player.getInventory().contains(itemId);
-  return unless === "pickaxe" && [...player.getInventory().getValidItems(), ...player.getEquipment().getValidItems()].some((item) => {
+  const items = [...player.getInventory().getValidItems(), ...player.getEquipment().getValidItems()];
+  if (unless === "axe") return items.some((item) => core.CacheDefinitions.getItem(item.getId())?.category === AXE_CATEGORY);
+  return unless === "pickaxe" && items.some((item) => {
     const request = { player, itemId: item.getId(), pickaxe: null };
     api.emitCustomEvent("mining:pickaxe", request);
     return request.pickaxe !== null;
@@ -149,6 +162,7 @@ function takeFrom(api, { player, object, objectId }) {
   if (row.empty && Math.random() * row.empty.oneIn < 1) emptyFor(player, object, row.empty);
   if (row.animation) player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId(row.animation)));
   player.getInventory().adds(itemId, 1);
+  if (row.sound) player.getPacketSender().sendSoundEffect(row.sound, 1, 0);
   if (row.taken) say(player, row, row.taken, itemId);
 }
 
@@ -162,11 +176,12 @@ function emptyFor(player, object, { loc, ticks, line }) {
 
 module.exports = {
   name: "SceneryTake",
-  description: "Taking small fishing nets, which stay for the next taker, the spade in Rimmington mine and its other places, which comes back 77 ticks after it is taken, and what barrels, nets and a sack hold: the Lady Zay's apples and tar, Piscatoris's seaweed, Cam Torum's pickaxes and the knife by the Mage Arena.",
+  description: "Taking small fishing nets and Molch Island's king worm, which stay for the next taker, the spade in Rimmington mine and its other places, which comes back 77 ticks after it is taken, and what barrels, nets, logs and a sack hold: the Lady Zay's apples and tar, Piscatoris's seaweed, Cam Torum's pickaxes, the bronze axe on logs and the knife by the Mage Arena.",
   register(api) {
     core = api.core;
     ignoreInputWhenDue(api);
     api.onObjectInteraction("<col=ff9040>Small fishing net</col>", { Take: takeNet });
+    api.onObjectInteraction("<col=ff9040>King worm</col>", { Take: takeKingWorm });
     api.onObjectInteraction("Spade", { Take: takeSpade });
     for (const [name, option] of TAKE_FROM_CLICKS) api.onObjectInteraction(name, { [option]: takeFrom.bind(null, api) });
   },

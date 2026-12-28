@@ -19,7 +19,10 @@
 function createFremennikTrialsState(api) {
   const { ItemIdentifiers, NpcIdentifiers, Location, Skill } = api.core;
   const QuestRuntime = require("../QuestRuntime");
-  const { startTranscript } = QuestRuntime;
+  const { taken } = require("../../world/Landing");
+  const { away, staying, playTalk } = require("./Talk.FremennikTrials");
+  const { inChat, sceneChat } = require("./Chat.FremennikTrials");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
 
   const PAGE = "The Fremennik Trials";
   const VARP = 347;
@@ -88,8 +91,10 @@ function createFremennikTrialsState(api) {
   let quest = null;
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
-  /** Carried, worn or banked; a bank placeholder is not the item. */
-  const owns = (player, itemIds) => api.core.Bank.owns(player, itemIds);
+  /** Still the player's (carried, worn, banked, in a grave, at Death's Office or an item retrieval service), but not on the ground. */
+  const owns = (player, itemIds) => [].concat(itemIds).some((itemId) => ownsAnywhere(api, player, itemId, { ground: false }));
+  /** That, or lying where the player dropped it. */
+  const ownsStill = (player, itemId) => ownsAnywhere(api, player, itemId);
   const give = (player, itemId, amount = 1) => player.getInventory().adds(itemId, amount);
   const take = (player, itemId, amount = 1) => player.getInventory().deleteNumber(itemId, amount);
   /** A trial's one-off reward: what does not fit in the inventory goes on the floor (QuestRuntime giveReward). */
@@ -176,8 +181,13 @@ function createFremennikTrialsState(api) {
     player.getInventory().getValidItems().length > 0 || player.getEquipment().getValidItems().length > 0;
 
   /** Plays one of this quest's variants for `npcId` (optionally only the steps `select` keeps). */
-  function play(player, npcId, variant, select) {
-    return startTranscript(api, player, npcId, PAGE, variant, select);
+  function play(player, npcId, variant, select, npc) {
+    return playTalk(api, player, npcId, PAGE, variant, select, npc);
+  }
+
+  /** The same for a talk that comes by itself after a door, a climb or a scene: not over a chat that is open by then. */
+  function playNext(player, npcId, variant, select) {
+    return !inChat(player) && play(player, npcId, variant, select);
   }
 
   /** The steps with `id` anywhere in a variant's tree (a branch replayed on its own). */
@@ -203,6 +213,44 @@ function createFremennikTrialsState(api) {
       if (player.isRegistered?.() === false) return;
       callback();
     }));
+  }
+
+  /** The same, unless a death, a teleport or any other move has taken the player meanwhile. A walk is no matter. */
+  function laterStaying(player, ticks, callback) {
+    const here = staying(player);
+    later(player, ticks, () => { if (here()) callback(); });
+  }
+
+  /** The same, for a step that ends when the player leaves the tile too. */
+  function laterHere(player, ticks, callback) {
+    const from = player.getLocation().clone();
+    laterStaying(player, ticks, () => { if (from.equals(player.getLocation())) callback(); });
+  }
+
+  /** Lets go of a player a scene held. A death or a teleport under way holds them itself, and lets go itself; a forced move does not. */
+  function release(player) {
+    if (!taken(player)) player.getMovementQueue().setBlockMovement(false);
+  }
+
+  /** Runs `fn` every tick until it answers false, or the player leaves the game. */
+  function everyTick(player, fn) {
+    const task = new api.core.Task(1, false);
+    task.execute = () => { if (player.isRegistered?.() === false || fn() === false) task.stop(); };
+    api.core.TaskManager.submit(task);
+  }
+
+  /** Stops the scene's animation, a looping one with it. A death, a teleport or a forced move under way has its own by now. */
+  function stopAnimation(player) {
+    if (!away(player)) player.performAnimation(new api.core.Animation(-1));
+  }
+
+  /**
+   * A scene of the player's, by `inScene(player)`: `watch(player)` also runs on the tick its chat closes or changes, before
+   * a click can reach what took its place, and a level-up waits for its end, as it does for a talk's.
+   */
+  function watchScene(inScene, watch) {
+    api.onCustomEvent("interface:closed", ({ player }) => { if (player) watch(player); });
+    api.onCustomEvent("skill-level-up:hold", (request) => { if (request.player && inScene(request.player)) request.hold = true; });
   }
 
   const registry = {
@@ -237,8 +285,9 @@ function createFremennikTrialsState(api) {
     SWENSEN_FAVOR,
     get quest() { return quest; },
     setQuest(value) { quest = value; },
-    held, owns, give, giveReward, take, skill, freeSlots, swapInSlot, readAttribute, trialState, setTrialState, flag, setFlag,
-    votesFor, nativeProgress, completeTrial, inBox, inRellekka, carryingAnything, play, stepsById, later,
+    held, owns, ownsStill, give, giveReward, take, skill, freeSlots, swapInSlot, readAttribute, trialState, setTrialState, flag, setFlag,
+    votesFor, nativeProgress, completeTrial, inBox, inRellekka, carryingAnything, play, playNext, stepsById, later,
+    staying, laterStaying, laterHere, release, everyTick, inChat, sceneChat, stopAnimation, watchScene,
     registry,
     chainVariant(fn) { registry.chain.push(fn); },
     variant(npcIds, fn) {

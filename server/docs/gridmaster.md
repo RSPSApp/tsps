@@ -75,7 +75,10 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 - **The Sage** (Sage): in the Lumbridge courtyard; hands back the Dramen staff, claimed relics'
   items, the corrupted shark and unread skill scrolls, and item rewards can be claimed beside them.
 - **Perks**: 17 are league relics of the same name (modes/leaguerelics); Perks has Bottomless Brew,
-  Exposure, Minimum Potential, Rune Saviour and Spiky Aura.
+  Exposure, Minimum Potential, Rune Saviour and Spiky Aura. Perk settings that differ by league use
+  Raging Echoes' (effect league 5): Grid Master's Production Prodigy also batches headless arrows,
+  arrows, bolts and gem-tipped bolts, darts and javelins, capped at 10 times the usual a cycle (the
+  cache reward's own text, Wiki).
 - **Reward items**: the three skill scrolls (Scrolls); the Battlehat, Thousand-Dragon Ward and
   Sunlit bracers (Items); the corrupted shark (items/data/food.json); the Gloves of the Damned
   (core Barrows); the Thunder khopesh, the dogsword and the Sunlight spear's stacks and Sol Slam (Weapons); the Devil's element
@@ -116,8 +119,9 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 - **Sunlit bracers and bloodbark**: the bracers double a Blood spell's base heal; bloodbark's scale is a modifier, so its
   extra is added undoubled (`stats:heal-doubled` carries what the bracers added, `stats:heal-modifier` marks the top-up).
 - **The khopesh bolt** is centred on a large target's centre tile (rsprox 3267 tick 297) and shows its strike on every victim
-  of the 3x3 (rsprox 91). **Sol Slam** leaves an NPC another player is fighting alone in single-way land (no recording of a
-  slam outside ToB); its prayer bonus is `floor(max x (100 + 3 x prayer) / 100)`.
+  of the 3x3 (rsprox 91). What it takes counts as its caller's damage, so a bolt that is stopped counts nothing.
+  **Sol Slam** leaves an NPC another player is fighting alone in single-way land (no recording of a slam outside ToB);
+  its prayer bonus is `floor(max x (100 + 3 x prayer) / 100)`.
 - **The dogsword** is a god item for all five factions: Bandos, Armadyl, Saradomin, Zamorak and Zaros (`godwars.json`;
   Wiki: all God Wars Dungeon factions).
 - **The dogsword's Woof!**: 1 in 100 specials (ours) shout it, with the town dogs' bark (652).

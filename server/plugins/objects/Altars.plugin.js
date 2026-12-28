@@ -76,12 +76,12 @@ function handleAncientAltar(player) {
   return true;
 }
 
-function handlePrayerAltar(player, fullMessage = "You already have full Prayer points.") {
+function handlePrayerAltar(player) {
   const skillManager = player.getSkillManager();
   const currentPrayer = skillManager.getCurrentLevel(Skill.PRAYER);
   const maxPrayer = skillManager.getMaxLevel(Skill.PRAYER);
   if (currentPrayer >= maxPrayer) {
-    player.sendMessage(fullMessage);
+    player.sendMessage("You already have full Prayer Points.");
     return true;
   }
 
@@ -93,7 +93,8 @@ function handlePrayerAltar(player, fullMessage = "You already have full Prayer p
   player.setPrayerPointDrain(0);
   // Spam (filtered) chat: all 56 recorded recharges, revisions 227 to 237 (rsprox_transcripts/233/03242.txt:5471, a
   // normal world, after oploc1 on chaosaltar). "You already have full Prayer points." stays a game message (230/02850).
-  player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You recharge your Prayer points.");
+  // Live wrote "Prayer points" in both up to revision 237 and writes "Prayer Points" since 240 (240/911348, 241/900065).
+  player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You recharge your Prayer Points.");
   return true;
 }
 
@@ -306,7 +307,7 @@ function prayAtDarkmeyerStatue({ player, objectId, location: at }, random = Math
   const before = skills.getCurrentLevel(Skill.PRAYER);
   const max = skills.getMaxLevel(Skill.PRAYER);
   if (before >= max) {
-    player.sendMessage("You already have full Prayer points.");
+    player.sendMessage("You already have full Prayer Points.");
     return true;
   }
   player.performAnimation(PRAY_AT_ALTAR_ANIMATION);
@@ -354,9 +355,9 @@ function settleSacrificeOnLogout({ player }) {
   skills.setCurrentLevel(Skill.HITPOINTS, Math.max(1, skills.getCurrentLevel(Skill.HITPOINTS) - damage), true);
 }
 
-/** Shrines restore Prayer as altars do; the Woodcutting Guild's full-Prayer line, as captured. */
+/** Shrines restore Prayer as altars do. */
 function prayAtShrine({ player }) {
-  return handlePrayerAltar(player, "You already have full Prayer Points.");
+  return handlePrayerAltar(player);
 }
 
 /** Venerate: a menu of the three books other than the current one, with the Magic tab opened. */

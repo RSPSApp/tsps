@@ -168,6 +168,8 @@ Not done: the Rune crossbow (or) and the Heavy ballista (or) have animations in 
 
 The bow shows the arrow being drawn: the ammunition's `<ammo>_arrow_launch` spotanim (live OSRS with the twisted bow: `dragon_arrow_launch`, slot 1, height 96; the projectile `ii_dragon_arrow_normal_projanim` follows at cycle 41). Dragon arrows used `double_dragon_arrow_launch` (1111) for every bow, which drew two arrows: they now use `dragon_arrow_launch` (1116). The dark bow, which fires two, uses each arrow's `double_<ammo>_arrow_launch` (1104-1112) through its profile's `doubleStartGraphic`.
 
+Every player's launch graphic goes in slot 1 (arrows, darts, knives, thrownaxes), so it shows along with a spell's impact in slot 0, and a special's own launch takes its place there. Three are recorded in slot 0: the ogre bow's (243), the training arrows' (806) and the venator bow's (2289).
+
 ## Not covered yet
 
 - **Bladed staffs (Jab, Swipe, Fend):** no capture. They keep the staff animations they had (401 / 406).

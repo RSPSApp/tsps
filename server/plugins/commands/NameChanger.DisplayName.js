@@ -86,7 +86,7 @@ function openNameChanger({ player }) {
   if (subtitles != null) sender.sendVarbit(subtitles, 1);
   const wait = rules.cooldownLeft(player, now);
   sender.sendInterface(INTERFACE_ID);
-  sender.sendString(wait > 0 ? rules.daysText(wait) : "Now", FREE_CHANGE_UID);
+  sender.sendString(wait > 0 ? rules.daysText(wait) : "Now!", FREE_CHANGE_UID);
   sender.sendString("0", EXTRA_CHANGES_UID);
   return true;
 }

@@ -1217,7 +1217,12 @@ function bankerHarness() {
     onNpcInteraction: (name, handlers) => npc.set(name, handlers),
     onObjectInteraction: (name, handlers) => object.set(name, handlers),
     // The currency handler (unnoted items); banknotes have their own native test (banker-unnote.test.cjs).
-    onItemOnNpc: (handler, filter) => { if (filter?.noted !== true) useNpc = handler; },
+    // In order, until one handles it, as the server does: a banker's currency, then his line for anything else.
+    onItemOnNpc: (handler, filter) => {
+      if (filter?.noted === true) return;
+      const before = useNpc;
+      useNpc = (event) => { before?.(event); if (!event.handled) handler(event); };
+    },
     onItemOnObject: (...args) => useObjects.push(args),
     onButtonClick() {}, onInterfaceActionClick() {},
     onCustomEvent: (name, handler) => custom.set(name, handler),

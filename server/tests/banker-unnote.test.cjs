@@ -129,6 +129,59 @@ test("an unnoted item that isn't currency: the banker's line, nothing taken (tic
   assert.equal(f.inv.getAmount(I.RAKE), 1);
 });
 
+/** Puts another NPC in the banker's place. */
+function serveBy(t, f, id) {
+  const npc = core.NPC.create(id, new core.Location(HOME[0] + 2, HOME[1], 0));
+  core.World.getNpcs().remove(f.banker);
+  core.World.getNpcs().add(npc);
+  t.after(() => core.World.getNpcs().remove(npc));
+  f.banker = npc;
+  return npc.getDefinition().getName();
+}
+
+test("the bankers with a name of their own do as a banker does, and speak under it", async (t) => {
+  // Wiki (Bank note): a note used on a banker becomes its item. Each of these has a banker's Bank and Collect.
+  for (const [obj, name] of [["ahoy_ghost_banker", "Ghost banker"], ["elid_banker", "Nardah Banker"], ["gnomebanker", "Gnome banker"], ["swan_arnold", "Arnold Lydspor"],
+    ["roguesden_banker", "Emerald Benedict"], ["magearena_banker", "Gundai"], ["duel_fadli", "Fadli"], ["tzhaar_banker2", "TzHaar-Ket-Yil"], ["warguild_banker", "Jade"],
+    ["lunar_moonclan_monk_man", "Sirsal Banker"], ["pest_squire_bank_2", "Squire"]]) {
+    const id = core.CacheDefinitions.getNpcId(obj);
+    const f = actor(t);
+    assert.equal(serveBy(t, f, id), name, obj);
+    setUp(f, I.WOOL, 3, 16, 2);
+    await use(f, 16);
+    assert.equal(pending(f)?.title, "Un-note the banknotes?", name);
+    await answer(f, 1);
+    drain(f);
+    assert.equal(f.inv.getAmount(I.WOOL), 3, name);
+
+    const money = actor(t);
+    serveBy(t, money, id);
+    setUp(money, I.WOOL, 1, 16, 2);
+    money.inv.setItem(16, new core.Item(I.COINS, 3000));
+    await use(money, 16);
+    assert.equal(money.p.getDialogueManager().getCurrent()?.getTitle?.(), "Exchange your coins for platinum tokens?", name);
+
+    const other = actor(t);
+    serveBy(t, other, id);
+    setUp(other, I.WOOL, 1, 16, 2);
+    await use(other, 0);
+    assert.ok(other.lines.includes("Hand me a banknote, and I'll try to convert it to an item."), `${name}: ${other.lines.join(" / ")}`);
+    assert.ok(other.lines.includes(name), `the line is ${name}'s`);
+    assert.equal(other.inv.getAmount(I.RAKE), 25);
+  }
+});
+
+test("the bankers who charge, and the group storage tutor, are left alone", async (t) => {
+  for (const obj of ["rc_zmi_banker", "lotr_banker", "gim_tutor_shared_storage"]) {
+    const f = actor(t);
+    serveBy(t, f, core.CacheDefinitions.getNpcId(obj));
+    setUp(f, I.WOOL, 3, 16, 2);
+    await use(f, 16);
+    assert.equal(pending(f), null, obj);
+    assert.equal(f.inv.getAmount(note(I.WOOL)), 3, obj);
+  }
+});
+
 // Booths and chests. Wiki (Bank note): "'using' it on a bank booth, bank chest, or banker will convert the note to its
 // item equivalent"; 1645 tick 107 uses a wool note on this booth, but walks off before it answers.
 const BOOTH = { id: 10583, x: 3186, y: 3444 };

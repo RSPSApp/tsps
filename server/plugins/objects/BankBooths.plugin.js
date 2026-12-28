@@ -153,6 +153,19 @@ function isBankObject(event) {
   return options.includes("Bank") || (use && collect) || (BANK_OBJECT_NAMES.has(definition?.getName?.()) && (use || collect));
 }
 
+const npcDefinition = (event) => event.definition ?? event.target?.getDefinition?.();
+
+/** Bankers who charge to open the bank: no source says whether they exchange notes, or for how much, so they are left alone. */
+const CHARGING_BANKERS = new Set(["Eniola", "Odovacar"]);
+
+/** A banker, by that name or one of their own (Gnome banker, Nardah Banker, Jade): an NPC with a banker's Bank and Collect. */
+function isBanker(event) {
+  const definition = npcDefinition(event);
+  const name = definition?.getName?.();
+  const options = definition?.getActions?.() ?? [];
+  return name === "Banker" || (options.includes("Bank") && options.includes("Collect") && !CHARGING_BANKERS.has(name));
+}
+
 const banksForItems = (event, definition) => isBankObject(event) || definition?.getName?.() === "Banker"
   || (event.target && definition?.getActions?.()?.includes?.("Bank"));
 
@@ -177,7 +190,7 @@ function bankSays(api, event, text, expression) {
   const { DialogueChainBuilder, NpcDialogue, StatementDialogue } = api.core;
   const npcId = event.npcId ?? event.target?.getId?.() ?? api.core.CacheDefinitions.getNpcId("banker1_new");
   event.player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-    .add(event.object ? new StatementDialogue(0, text) : new NpcDialogue(0, npcId, text, "Banker", expression)));
+    .add(event.object ? new StatementDialogue(0, text) : new NpcDialogue(0, npcId, text, npcDefinition(event)?.getName?.() ?? "Banker", expression)));
 }
 
 /**
@@ -269,12 +282,15 @@ function confirmExchange(api, event, slot) {
 }
 
 function useCurrencyOnBanker(api, event) {
-  if ((event.definition ?? event.target?.getDefinition?.())?.getName?.() !== "Banker") return;
+  if (!isBanker(event)) return;
   const { COINS, PLATINUM_TOKEN } = api.core.ItemIdentifiers;
-  if (event.itemId === COINS || event.itemId === PLATINUM_TOKEN) {
-    confirmExchange(api, event, event.slot);
-    return;
-  }
+  if (event.itemId === COINS || event.itemId === PLATINUM_TOKEN) confirmExchange(api, event, event.slot);
+}
+
+/** Any other unnoted item, after every item's own use on that banker (a quest's item for Arnold Lydspor). */
+function useItemOnBanker(api, event) {
+  const { COINS, PLATINUM_TOKEN } = api.core.ItemIdentifiers;
+  if (!isBanker(event) || event.itemId === COINS || event.itemId === PLATINUM_TOKEN) return;
   // rsprox_transcripts/226/01645.txt (tick 4882, a Mort myre pear): any other unnoted item gets the banker's line.
   event.handled = true;
   // Recorded with chatsad2 (611, DialogueExpression.VERY_SAD): rsprox 226/01645 tick 4882, 234/03299.
@@ -291,7 +307,7 @@ function unnoteCount(inventory, slot) {
 const NO_ROOM = "You don't have any inventory space.";
 
 function unnoteOnBanker(api, event) {
-  if ((event.definition ?? event.target?.getDefinition?.())?.getName?.() === "Banker") unnote(api, event, event.slot);
+  if (isBanker(event)) unnote(api, event, event.slot);
 }
 
 /** A booth or a chest exchanges notes as its banker does (Wiki: Bank note). Ours: with no room, his words in a plain box. */
@@ -370,7 +386,7 @@ function exchangeRunePouchNote(api, event, slot) {
 }
 
 function useRunePouchNoteOnBanker(api, event) {
-  if ((event.definition ?? event.target?.getDefinition?.())?.getName?.() === "Banker") exchangeRunePouchNote(api, event, event.slot);
+  if (isBanker(event)) exchangeRunePouchNote(api, event, event.slot);
 }
 
 function useRunePouchNoteOnBankObject(api, event) {
@@ -415,6 +431,7 @@ module.exports = {
     api.onItemOnObject(useCurrencyOnBankObject.bind(null, api), { noted: false });
     api.onItemOnObject(unnoteOnBankObject.bind(null, api), { noted: true });
     // After every item's own use there (Dream Mentor, a fish crate).
+    api.onItemOnNpc(useItemOnBanker.bind(null, api), { noted: false, fallback: true });
     api.onItemOnObject(useItemOnBankObject.bind(null, api), { noted: false, fallback: true });
     api.onButtonClick(bankButton.bind(null, api));
     api.onInterfaceActionClick(bankInterfaceAction.bind(null, api));

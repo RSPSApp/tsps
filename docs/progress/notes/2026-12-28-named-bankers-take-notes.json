@@ -1,0 +1,10 @@
+{
+  "item": "Economy, trading & banking/Banks & tabs",
+  "note": "2026-12-28, fix/named-bankers-take-notes: bankers with a name of their own (Gnome banker, Nardah Banker, Jade and others with Bank and Collect) take notes, coins and platinum tokens and answer any other item, as a Banker does (Wiki, Bank note). Eniola and Odovacar, who charge, are left alone. Verified by tests that use items on eleven of them. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/BankBooths.plugin.js",
+    "server/tests/banker-unnote.test.cjs",
+    "server/tests/bank.test.cjs",
+    "docs/bank.md"
+  ]
+}

@@ -179,6 +179,7 @@ function enter(player, awakened) {
     if (died(player)) return session.end();
     session.area.enter(player);
     player.moveTo(session.tile(site.arrival));
+    Common.music(player, "site");
     player.setAttribute(Common.INSIDE_ATTRIBUTE, true);
     session.setExit(false);
     require("./Fight.Vardorvis").spawnBoss(session);
@@ -220,6 +221,8 @@ function leave(player) {
   travel(player, null, () => {
     if (session.ended || died(player) || !session.area.contains(player.getLocation())) return; // gone another way already
     player.moveTo(Common.toWorld(Common.data.site.outside));
+    // Left mid-fight: his track doesn't follow the player out.
+    Common.music(player, "site");
     session.end();
   });
   return true;

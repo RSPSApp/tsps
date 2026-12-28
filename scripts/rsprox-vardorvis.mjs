@@ -45,7 +45,7 @@ for await (const raw of rl) {
   if (line.startsWith("[player_info")) { section = "player"; firstPlayerSeen = false; continue; }
   if (line.startsWith("[npc_info")) { section = "npc"; continue; }
   if (section === "player") {
-    const p = /player=\(index=\d+, name=([^,]+), coord=\((\d+), (\d+), (\d+)\)\)(?:, newcoord=\((\d+), (\d+), (\d+)\))?/.exec(line);
+    const p = /player=\((?:index=\d+, )?name=([^,]+), coord=\((\d+), (\d+), (\d+)\)\)(?:, newcoord=\((\d+), (\d+), (\d+)\))?/.exec(line);
     if (p && !firstPlayerSeen && /^\[(idle|walk|run|teleport|add)\]/.test(line)) {
       firstPlayerSeen = true;
       localName ??= p[1];
@@ -103,6 +103,8 @@ for (let i = 0; i < ticks.length; i++) {
     const desc = darts.map((d, n) => {
       const prev = ticks[idx.get(d.n) - 1];
       const p = prev?.p ?? d.p;
+      // A dart before the transcript has shown the player's tile.
+      if (!p) return "player's tile not seen";
       const rel = d.cracks.map(([x, y, delay]) => `${x - p[0]},${y - p[1]}@${delay}`).join(" ");
       const land = d.b && p ? `${d.b[0] - p[0]},${d.b[1] - p[1]}` : "?";
       const from = prev?.b && p ? `${prev.b[0] - p[0]},${prev.b[1] - p[1]}` : "?";
@@ -169,7 +171,10 @@ if (process.argv.includes("--check")) {
     const first = !prev.events.includes("dart");
     const start = [prev.b[0] - p[0], prev.b[1] - p[1]];
     const land = [d.b[0] - p[0], d.b[1] - p[1]];
-    const want = crackTrail(start, land, first).map(([x, y, delay]) => `${x},${y}@${delay}`);
+    // A later dart does not crack a tile an earlier dart of the same dash cracked.
+    const cracked = new Set();
+    for (let k = i - 1; k >= 0 && ticks[k].events.includes("dart"); k--) for (const [x, y] of ticks[k].cracks) cracked.add(`${x},${y}`);
+    const want = crackTrail(start, land).filter(([x, y]) => !cracked.has(`${x + p[0]},${y + p[1]}`)).map(([x, y, delay]) => `${x},${y}@${delay}`);
     const got = d.cracks.map(([x, y, delay]) => `${x - p[0]},${y - p[1]}@${delay}`);
     const subset = got.length > 0 && got.every((c) => want.includes(c));
     const kind = subset && got.length === want.length ? "exact" : subset ? "edge" : "other";

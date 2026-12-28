@@ -30,6 +30,7 @@ const { reachableTiles } = require("../../bosses/Reachable.Bosses");
   const refinery = require("../bmr/Refinery.TheBloodMoonRises")(api, stage);
   require("../bmr/FinalCastleDeposit.TheBloodMoonRises")(api);
   require("../bmr/CastleMap.TheBloodMoonRises")(api);
+  require("../bmr/Unbankable.TheBloodMoonRises")(api);
   const boxes = require("../bmr/CastleBoxes.TheBloodMoonRises")(api);
   const PAGE = "The Blood Moon Rises";
   // The courtyard trip is the quest's instance scene: a save while it plays (a server stop) comes back to the hideout.

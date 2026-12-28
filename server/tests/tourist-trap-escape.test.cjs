@@ -296,6 +296,7 @@ for (const [way, cart, at, first, corner, last] of [
     assert.deepEqual([seen.get(36).at, seen.get(37).at], [last, null]);
     assert.deepEqual(sounds(f, 3214).map((call) => [call.tick - jumped, call.args[1], call.args[2]]), [[8, 21, 30]]);
     assert.equal(f.player.getPrivateArea(), null);
+    assert.deepEqual(f.calls.filter((call) => call.name === "sendVarbit" && call.args[0] === 12393 && call.args[1] !== 0), [], "never busy");
   });
 }
 

@@ -64,7 +64,7 @@ function createCartRide(api) {
       { sound: CART_SOUND, loops: 21, delay: 30 }, ...moves, { fade: "out" }, { wait: 3 },
       { run: () => Scenes.end(player, false) },
       { tele: landing }, { msg: { mesbox: text } }, { fade: "in" }, { wait: 2 },
-    ], { busyVarbit: true });
+    ]); // no busy varbit: no recorded ride changes it
   }
 
   return { ride };

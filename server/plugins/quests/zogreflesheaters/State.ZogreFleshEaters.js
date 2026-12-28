@@ -14,6 +14,7 @@ const VARBITS = Object.freeze({
   SHOWN_PORTRAIT: 494,
   SITHIK_TRANSFORMED: 495, // 1 an ogre, 2 a man again once Grish has the news (tick 2328)
   BLOCKING_BARRICADE: 496, // 1 crushed: the multiloc barricade shows "Crushed barricade" (Climb-over)
+  MAKE_CURE_DISEASE: 498, // Sithik has told of the cure (rsprox 243/975313 tick 1422)
   MAKE_BRUTAL_ARROW: 499,
   MAKE_COMP_OGRE_BOW: 500,
   SOLD_BALM: 502,

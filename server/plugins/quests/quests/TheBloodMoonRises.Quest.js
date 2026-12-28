@@ -63,6 +63,9 @@ const { reachableTiles } = require("../../bosses/Reachable.Bosses");
   const LAB_BASIN_VARBIT = 15534;
   const REFINER_SLOT_VARBIT = 15544;
   const LAB_BASIN_TARGET = 53;
+  // The throne room and the gallery chest, as rsprox 4288 changes them (lines 49349-50120 and 68241). Accounts that had finished
+  // the castle log in with 3 and 1 (2, 4267-4270).
+  const CASTLE_PUZZLE_VARBITS = Object.freeze({ throneRoom: 15508, galleryChest: 15512 });
   const CASTLE_LAB_NOTES = ItemIdentifiers.LAB_NOTES;
   // castle_drakan_poem_scroll: live drops it on this dining-room tile when the castle loads
   // there (rsprox recording 4288, tick 3124). Read is in items/ReadingBooks.plugin.js.
@@ -120,6 +123,8 @@ const { reachableTiles } = require("../../bosses/Reachable.Bosses");
   const CASTLE_DUNGEON_STAIRS = Object.freeze({ id: 61208, x: 3147, y: 7585, z: 0 });
   const CASTLE_LOBBY_LANDING = Object.freeze({ x: 3150, y: 7717, z: 0 });
   const CASTLE_ROOM_ATTRIBUTE = "quest.the_blood_moon_rises.castle-room";
+  /** { room: 1 been there, 2 nothing left }: bmr/CastleRooms.TheBloodMoonRises.js. */
+  const CASTLE_ROOMS_ATTRIBUTE = "quest.the_blood_moon_rises.castle-rooms";
   const CASTLE_FLOOR_ATTRIBUTE = "quest.the_blood_moon_rises.castle-floor";
   const CASTLE_FACING_ATTRIBUTE = "quest.the_blood_moon_rises.castle-facing";
   // castle_drakan_world_map_floor (15489) follows the map square: bmr/CastleMap.TheBloodMoonRises.js.
@@ -283,6 +288,7 @@ const { reachableTiles } = require("../../bosses/Reachable.Bosses");
   const CASTLE_VENATOR_COMBAT = Object.freeze({ maxHit: 21, attackSpeed: 5 });
   require("../bmr/VenatorScreech.TheBloodMoonRises")({ api, venatorIds: CASTLE_VENATOR_IDS });
   const { CASTLE_ROOM, CASTLE_DOOR_TRANSITIONS } = require("../bmr/CastleDoors.TheBloodMoonRises")(ItemIdentifiers);
+  const castleRooms = require("../bmr/CastleRooms.TheBloodMoonRises")(CASTLE_ROOM);
   // Where the prisoners' scene leaves the player, inside the cell room (rsprox 4288 ticks 6531-6580).
   const CASTLE_PRISON_TILE = Object.freeze({ x: 2570, y: 7395, z: 0 });
   const CASTLE_EMBLEM_IDS = Object.freeze([ItemIdentifiers.DRAKAN_EMBLEM, ItemIdentifiers.DRAKAN_EMBLEM_2,
@@ -4189,6 +4195,36 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       player.getAttribute(CASTLE_SHRINE_ATTRIBUTE) ? 1 : 0);
   }
 
+  /** The rooms of a save from before they were kept, by what its puzzles say was taken. */
+  function castleRoomsFromStory(player) {
+    const story = castleStory(player), key = story.newMoon ?? {}, clock = player.getAttribute(CLOCK_ATTRIBUTE) ?? {};
+    const symbol = player.getAttribute(BASIN_PUZZLE_ATTRIBUTE)?.symbol, solid = player.getAttribute(SOLID_KEY_ATTRIBUTE) ?? {};
+    const taken = [[CASTLE_ROOM.DINING, clock.emblem], [CASTLE_ROOM.THRONE, player.getAttribute(THRONE_PUZZLE_ATTRIBUTE)?.keyClaimed],
+      [CASTLE_ROOM.SOUTH_OF_THRONE, clock.west?.installed], [CASTLE_ROOM.VANESCULA_STUDY, clock.east?.installed],
+      [CASTLE_ROOM.EMBLEM_ROOM, clock.firstEmblemClaimed], [CASTLE_ROOM.EXPLOSIVE_ROOM, story.vanesculaWallBlown],
+      [CASTLE_ROOM.VENATOR_ROOM, story.thirdEmblemClaimed], [CASTLE_ROOM.GALLERY, player.getAttribute(GALLERY_CHEST_ATTRIBUTE)?.key],
+      [CASTLE_ROOM.LARDER, key.kitchenChestUnlocked], [CASTLE_ROOM.KITCHEN, key.leftCrestClaimed],
+      [CASTLE_ROOM.BASEMENT_VENATOR, key.rightCrestClaimed], [CASTLE_ROOM.STUDY, key.newMoonKeyClaimed],
+      [CASTLE_ROOM.BASEMENT_PRISON, story.gibbousKeyClaimed], [CASTLE_ROOM.ORNATE_KNIFE, story.gibbous.knifeClaimed],
+      [CASTLE_ROOM.VENATOR_LIBRARY, story.gibbous.mysteriousBookClaimed], [CASTLE_ROOM.RANIS_PARLOUR, story.gibbous.skullClaimed],
+      [CASTLE_ROOM.VENATOR_PUZZLE, story.gibbous.caseItems?.includes("hourglass")], [CASTLE_ROOM.DISPLAY_ROOM, story.gibbous.gildedKeyClaimed],
+      [CASTLE_ROOM.IVAN_ROOM, story.bookPuzzleComplete], [CASTLE_ROOM.SECRET_ROOM, story.fullMoonKeyClaimed],
+      [CASTLE_ROOM.BOTTLE_ROOM, symbol], [CASTLE_ROOM.ABOVE_STUDY, solid.shield], [CASTLE_ROOM.SOLID_KEY_ROOM, solid.key],
+      [CASTLE_ROOM.LABORATORY, player.getAttribute(REFINER_ATTRIBUTE)?.total === LAB_BASIN_TARGET], [CASTLE_ROOM.STOCKPILE_STORAGE, story.stockpileDestroyed]];
+    return castleRooms.emptied({}, ...taken.filter(([, done]) => done).map(([room]) => room));
+  }
+
+  function saveCastleRooms(player, change) {
+    const rooms = change(player.getAttribute(CASTLE_ROOMS_ATTRIBUTE) ?? castleRoomsFromStory(player));
+    player.setAttribute(CASTLE_ROOMS_ATTRIBUTE, rooms);
+    for (const [varp, value] of castleRooms.values(rooms)) player.getPacketSender().sendConfig(varp, value);
+  }
+
+  /** Taken: what was left in the room (CastleRooms.EMPTIED_BY). */
+  function castleRoomEmptied(player, ...rooms) {
+    if (stage(player) === STAGE.CASTLE) saveCastleRooms(player, (kept) => castleRooms.emptied(kept, ...rooms));
+  }
+
   function syncCastleRoom(player, facing, duringSiege = false) {
     if (!player || (stage(player) !== STAGE.CASTLE && !(duringSiege && stage(player) === STAGE.SIEGE))) return;
     const room = Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) || CASTLE_ROOM.LOBBY;
@@ -4196,6 +4232,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.setAttribute(CASTLE_ROOM_ATTRIBUTE, room);
     player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, floor);
     player.getPacketSender().sendVarbit(CASTLE_LAST_ROOM_VARBIT, room);
+    saveCastleRooms(player, (kept) => castleRooms.entered(
+      room !== CASTLE_ROOM.LOBBY && kept[CASTLE_ROOM.LOBBY] ? castleRooms.emptied(kept, CASTLE_ROOM.LOBBY) : kept, room));
     const story = castleStory(player);
     player.getPacketSender().sendVarbit(CASTLE_VANESCULA_WALL_VARBIT, story.vanesculaWallBlown ? 1 : 0);
     player.getPacketSender().sendVarbit(CASTLE_VANESCULA_EMBLEM_VARBIT, story.vanesculaEmblemPlaced
@@ -4301,6 +4339,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         castleStory(player).bookPuzzleComplete || bookPuzzle.solved ? 2 : bookPuzzle.prepared ? 1 : 0);
     }
     syncCastleKeyVarbits(player);
+    syncGalleryChestVarbit(player);
     syncCastleClocks(player);
     syncCastleBookKey(player);
     syncCastleGibbousKey(player);
@@ -4438,6 +4477,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (solved) {
       const story = castleStory(player);
       player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, bookPuzzleComplete: true });
+      castleRoomEmptied(player, CASTLE_ROOM.IVAN_ROOM);
       player.getPacketSender().sendVarbit(CASTLE_GILDED_BOOKCASE_VARBIT, 2);
       player.getPacketSender().sendInterfaceRemoval();
       // rsprox 4288, tick 11386: the click, and the book of the houses is gone.
@@ -4486,7 +4526,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (!player) return;
     const gibbous = castleStory(player).gibbous;
     if (stage(player) !== STAGE.CASTLE ||
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) < 76 ||
+      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) < 72 ||
       Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== CASTLE_ROOM.RANIS_PARLOUR ||
       !castleStory(player).ranisParlourEmblemPlaced || gibbous.caseItems?.includes("skull") ||
       hasItem(player, ItemIdentifiers.ORNATE_SKULL)) return;
@@ -4611,8 +4651,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const gibbous = castleStory(player).gibbous;
     if (stage(player) !== STAGE.CASTLE || !gibbous.firstGemPlaced || !gibbous.secondGemPlaced) return;
     if (gibbous.caseItems?.includes("hourglass") || ownsAny(player, ItemIdentifiers.ORNATE_HOURGLASS)) return;
-    castleKeyGiveBox(player, ItemIdentifiers.ORNATE_HOURGLASS,
-      "You search the mounted head and find an ornate hourglass. You take it.");
+    if (castleKeyGiveBox(player, ItemIdentifiers.ORNATE_HOURGLASS,
+      "You search the mounted head and find an ornate hourglass. You take it.")) castleRoomEmptied(player, CASTLE_ROOM.VENATOR_PUZZLE);
   }
 
   function handleCastleGibbousObjects(event) {
@@ -4647,6 +4687,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       if (castleKeyGiveBox(player, ItemIdentifiers.ORNATE_KNIFE,
         "You search the crate and find an ornate knife. You take it.")) {
         updateGibbousStory(player, { knifeClaimed: true });
+        castleRoomEmptied(player, CASTLE_ROOM.ORNATE_KNIFE);
       }
       return;
     }
@@ -4836,6 +4877,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (hasItem(player, ItemIdentifiers.GILDED_KEY)) return;
     if (castleKeyGiveBox(player, ItemIdentifiers.GILDED_KEY, "You search the display case and find a gilded key. You take it.")) {
       updateGibbousStory(player, { gildedKeyClaimed: true });
+      castleRoomEmptied(player, CASTLE_ROOM.DISPLAY_ROOM);
     }
   }
 
@@ -4924,6 +4966,9 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const story = castleStory(player);
     player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, newMoon: { ...(story.newMoon ?? {}), ...changes } });
     syncCastleKeyVarbits(player);
+    const emptied = [["kitchenChestUnlocked", CASTLE_ROOM.LARDER], ["leftCrestClaimed", CASTLE_ROOM.KITCHEN],
+      ["rightCrestClaimed", CASTLE_ROOM.BASEMENT_VENATOR], ["newMoonKeyClaimed", CASTLE_ROOM.STUDY]].filter(([name]) => changes[name]);
+    if (emptied.length) castleRoomEmptied(player, ...emptied.map(([, room]) => room));
   }
 
   function castleKeyGive(player, itemId, message) {
@@ -5701,6 +5746,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (!giveInventoryItem(player, ItemIdentifiers.DRAKAN_EMBLEM_3,
       "Make room in your inventory before taking the emblem.")) return;
     player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, thirdEmblemClaimed: true });
+    castleRoomEmptied(player, CASTLE_ROOM.VENATOR_ROOM);
     player.getPacketSender().sendVarbit(CASTLE_THIRD_EMBLEM_RECEPTACLE_VARBIT, 0);
     player.getPacketSender().sendVarbit(CASTLE_THIRD_EMBLEM_FOUND_VARBIT, 1);
     boxes.box(player, "You take the emblem from the receptacle.", [ItemIdentifiers.DRAKAN_EMBLEM_3]);
@@ -5889,7 +5935,13 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       x === 2471 && y === 7384 && z === 0) {
       if ((player.getInventory?.()?.getFreeSlots?.() ?? 1) < 1) return;
       updateGibbousStory(player, { skullClaimed: true });
+      castleRoomEmptied(player, CASTLE_ROOM.RANIS_PARLOUR);
       player.sendMessage("You pick up the ornate skull from the floor.");
+      return;
+    }
+    if (player && event?.groundItemId === ItemIdentifiers.EXPLOSIVE_BARREL && stage(player) === STAGE.CASTLE &&
+      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.EXPLOSIVE_ROOM && x === 2439 && y === 7388 && z === 0) {
+      if ((player.getInventory?.()?.getFreeSlots?.() ?? 1) >= 1) castleRoomEmptied(player, CASTLE_ROOM.EXPLOSIVE_ROOM);
       return;
     }
     if (player && stage(player) === STAGE.CASTLE && z === 0 &&
@@ -5919,6 +5971,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       x === 2573 && y === 7395 && z === 0 && castleStory(player).prisonersFound) {
       const story = castleStory(player);
       player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, gibbousKeyClaimed: true });
+      castleRoomEmptied(player, CASTLE_ROOM.BASEMENT_PRISON);
       player.sendMessage("You pick up the gibbous moon key from the bench.");
       return;
     }
@@ -5927,6 +5980,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       z !== CASTLE_LIBRARY.z || !castleStory(player).bookPuzzleComplete) return;
     const story = castleStory(player);
     player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, fullMoonKeyClaimed: true });
+    castleRoomEmptied(player, CASTLE_ROOM.SECRET_ROOM);
     player.sendMessage("You take the full moon key from the table.");
   }
 
@@ -6025,7 +6079,9 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       !story.defeated.includes("ranis-sanguidae")) {
       spawnCastleActor(player, "ranis-sanguidae", CASTLE_NPC.SANGUIDAE, [2488, 7403], true);
     }
-    if (progress >= 76 && room === CASTLE_ROOM.RANIS_PARLOUR && story.ranisParlourEmblemPlaced) {
+    // The parlour needs an emblem and nothing else, and the skull is taken on the way to Veliaf's gallery
+    // (Quest Helper's CastleDrakan route) or after the prison (rsprox 4288 tick 10720).
+    if (progress >= 72 && room === CASTLE_ROOM.RANIS_PARLOUR && story.ranisParlourEmblemPlaced) {
       spawnCastleActor(player, "ranis-parlour-crow-west", CASTLE_NPC.CROW, [2475, 7385]);
       spawnCastleActor(player, "ranis-parlour-crow-east", CASTLE_NPC.CROW, [2469, 7382]);
       syncCastleRanisParlourSkull(player);
@@ -7763,6 +7819,14 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       const value = state.started ? (state.pulled?.[index] ? 2 : 1) : 0;
       player.getPacketSender().sendVarbit(varbit, value);
     });
+    // 0 not begun, 1 the busts are to be pulled, 2 the half moon key is to be taken, 3 done.
+    player.getPacketSender().sendVarbit(CASTLE_PUZZLE_VARBITS.throneRoom,
+      state.keyClaimed ? 3 : state.solved ? 2 : state.started ? 1 : 0);
+  }
+
+  function syncGalleryChestVarbit(player) {
+    if (!player || stage(player) !== STAGE.CASTLE) return;
+    player.getPacketSender().sendVarbit(CASTLE_PUZZLE_VARBITS.galleryChest, player.getAttribute(GALLERY_CHEST_ATTRIBUTE)?.solved ? 1 : 0);
   }
 
   function syncThroneBustsOnLogin({ player }) {
@@ -7959,6 +8023,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       if (castleKeyGiveBox(player, ItemIdentifiers.MYSTERIOUS_BOOK,
         "You search the bookcase and find an oddly weighted book. You take it.")) {
         updateGibbousStory(player, { mysteriousBookClaimed: true });
+        castleRoomEmptied(player, CASTLE_ROOM.VENATOR_LIBRARY);
       }
       return;
     }
@@ -8139,6 +8204,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       if (state.solved && !hasKey && ["search", "take", "investigate"].includes(throneOption)) {
         if (!giveInventoryItem(player, ItemIdentifiers.HALF_MOON_KEY, "Make room before taking the half moon key.")) return;
         player.setAttribute(THRONE_PUZZLE_ATTRIBUTE, { ...state, keyClaimed: true });
+        castleRoomEmptied(player, CASTLE_ROOM.THRONE);
+        syncThroneBustVarbits(player);
         boxes.box(player, "You search the throne and find a key with the symbol of a half moon on it. You take it.", [ItemIdentifiers.HALF_MOON_KEY]); // p1 line 55928
         return;
       }
@@ -8273,6 +8340,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     // The castle's own symbol is castle_drakan_ancient_symbol (33737; rsprox 4288 line 136258), not the older quest's 11181.
     if (!giveInventoryItem(player, ItemIdentifiers.ANCIENT_SYMBOL_3, "You don't have enough inventory space.")) return;
     player.setAttribute(BASIN_PUZZLE_ATTRIBUTE, { ...state, symbol: true });
+    castleRoomEmptied(player, CASTLE_ROOM.BOTTLE_ROOM);
     // Plays "You search the altar and find an ancient symbol. You take it." (4288 line 136242; its step hook adds the box).
     startTranscript(api, player, 0, PAGE, "escape-from-castle-drakan-basin-puzzle-searching-the-altar-after-the-puzzle");
   }
@@ -8320,6 +8388,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (!giveInventoryItem(player, ItemIdentifiers.SOLID_KEY,
       "Make room in your inventory before taking the solid key.")) return;
     player.setAttribute(SOLID_KEY_ATTRIBUTE, { ...state, key: true });
+    castleRoomEmptied(player, CASTLE_ROOM.SOLID_KEY_ROOM);
     boxes.box(player, "You search the mounted shield and find a solid looking key. You take it.", [ItemIdentifiers.SOLID_KEY]); // p1 line 85224
   }
 
@@ -8347,6 +8416,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       }
       if (!giveInventoryItem(player, ItemIdentifiers.ANCIENT_SHIELD, "You don't have enough inventory space.")) return;
       player.setAttribute(SOLID_KEY_ATTRIBUTE, { ...state, shield: true });
+      castleRoomEmptied(player, CASTLE_ROOM.ABOVE_STUDY);
       boxes.box(player, "You search the crate and find an ancient shield. You take it.", [ItemIdentifiers.ANCIENT_SHIELD]); // p1 line 84045
       return;
     }
@@ -8460,6 +8530,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     }
     if (!giveInventoryItem(player, ItemIdentifiers.DRAKAN_EMBLEM_2, "Make room in your inventory before taking the Drakan emblem.")) return;
     player.setAttribute(CLOCK_ATTRIBUTE, { ...state, solved: true, emblem: true });
+    castleRoomEmptied(player, CASTLE_ROOM.DINING);
     player.getPacketSender().sendSound(2582, 1, 0);
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,
       ItemIdentifiers.DRAKAN_EMBLEM_2, "You search the fireplace and find an emblem of House Drakan. You take it.")));
@@ -8495,18 +8566,21 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       if (!giveInventoryItem(player, ItemIdentifiers.DRAKAN_EMBLEM,
         "Make room in your inventory before taking the Drakan emblem.")) return;
       player.setAttribute(CLOCK_ATTRIBUTE, { ...state, firstEmblemClaimed: true });
+      castleRoomEmptied(player, CASTLE_ROOM.EMBLEM_ROOM);
       boxes.box(player, "You search the crate and find an emblem of House Drakan. You take it.", [ItemIdentifiers.DRAKAN_EMBLEM]); // p1 line 58358
       return;
     }
     if (event.objectId === 61752 && x === 2323 && y === 7386) {
       event.handled = true;
       if (!giveInventoryItem(player, ItemIdentifiers.SMALL_CLOCK_HAND, "Make room in your inventory before taking the small clock hand.")) return;
+      castleRoomEmptied(player, CASTLE_ROOM.SOUTH_OF_THRONE);
       boxes.box(player, "You search the shelves and find a small clock hand. You take it.", [ItemIdentifiers.SMALL_CLOCK_HAND]); // p1 line 56166
       return;
     }
     if (event.objectId === 61751 && x === 2466 && y === 7370) {
       event.handled = true;
       if (!giveInventoryItem(player, ItemIdentifiers.LARGE_CLOCK_HAND, "Make room in your inventory before taking the large clock hand.")) return;
+      castleRoomEmptied(player, CASTLE_ROOM.VANESCULA_STUDY);
       boxes.box(player, "You search the crate and find a large clock hand. You take it.", [ItemIdentifiers.LARGE_CLOCK_HAND]); // p1 line 59306
       return;
     }
@@ -8557,6 +8631,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const solution = ["right", "down", "right", "left", "left"];
     if (state.step >= solution.length) {
       player.setAttribute(GALLERY_CHEST_ATTRIBUTE, { ...state, solved: true });
+      syncGalleryChestVarbit(player);
       player.sendMessage("The chest's arrow mechanism clicks open. Search it for the crescent moon key.");
       return;
     }
@@ -8571,6 +8646,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       }
       const step = current.step + 1;
       player.setAttribute(GALLERY_CHEST_ATTRIBUTE, { ...current, step, solved: step === solution.length });
+      syncGalleryChestVarbit(player);
       if (step === solution.length) {
         player.sendMessage("The chest's arrow mechanism clicks open. Search it for the crescent moon key.");
       } else {
@@ -8599,6 +8675,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     }
     if (!giveInventoryItem(player, ItemIdentifiers.CRESCENT_MOON_KEY, "Make room in your inventory before taking the crescent moon key.")) return;
     player.setAttribute(GALLERY_CHEST_ATTRIBUTE, { ...state, key: true });
+    castleRoomEmptied(player, CASTLE_ROOM.GALLERY);
     boxes.box(player, "You unlock the chest and find a key with the symbol of a crescent moon on it. You take it.", [ItemIdentifiers.CRESCENT_MOON_KEY]); // p1 line 64066
   }
 
@@ -9093,6 +9170,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       return;
     }
     player.setAttribute(REFINER_ATTRIBUTE, { ...state, destroyed: true });
+    castleRoomEmptied(player, CASTLE_ROOM.STOCKPILE_STORAGE);
     const story = castleStory(player);
     player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, stockpileDestroyed: true });
     startTranscript(api, player, 0, PAGE, "escape-from-castle-drakan-destroying-the-blood-stockpile");
@@ -9197,6 +9275,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     // The overflow shows the sum for a moment before the reset, both on one tick (4288 tick 14167).
     if (poured > LAB_BASIN_TARGET) player.getPacketSender().sendVarbit(LAB_BASIN_VARBIT, poured);
     player.getPacketSender().sendVarbit(LAB_BASIN_VARBIT, total);
+    if (total === LAB_BASIN_TARGET) castleRoomEmptied(player, CASTLE_ROOM.LABORATORY);
     boxes.box(player, poured > LAB_BASIN_TARGET
       ? `You pour the potion into the basin, but it violently overflows and the panel next to it updates to read 0/${LAB_BASIN_TARGET} HP.`
       : total === LAB_BASIN_TARGET
@@ -9721,6 +9800,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.persistAttribute(PREP_COMPLETE);
   api.persistAttribute(THRONE_PUZZLE_ATTRIBUTE);
   api.persistAttribute(CASTLE_ROOM_ATTRIBUTE);
+  api.persistAttribute(CASTLE_ROOMS_ATTRIBUTE);
   api.persistAttribute(CASTLE_FLOOR_ATTRIBUTE);
   api.persistAttribute(CASTLE_FACING_ATTRIBUTE);
   api.persistAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE);

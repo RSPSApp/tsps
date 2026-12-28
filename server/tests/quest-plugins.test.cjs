@@ -2301,7 +2301,8 @@ test('Blood Moon Gibbous lockbox opens on the code its 426 symbols make, and the
   assert.equal(items.get(33729), 1, 'the solved display case lets the player reclaim a lost gilded key');
 });
 
-test('Blood Moon Ranis parlour door drops a recoverable skull for the display case', () => {
+// The parlour opens with an emblem, so a player can be here before Veliaf (72, 74) or after the prison (76).
+for (const nativeStage of [72, 74, 76]) test(`Blood Moon Ranis parlour door drops a recoverable skull for the display case (stage ${nativeStage})`, () => {
   const { api, handlers } = mockApi();
   const spawned = [], drops = [], items = new Map();
   api.spawnNpc = spec => {
@@ -2316,7 +2317,7 @@ test('Blood Moon Ranis parlour door drops a recoverable skull for the display ca
   const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests()
     .filter(entry => entry.key === 'the_blood_moon_rises').at(-1);
   const attributes = new Map([
-    ['quest.the_blood_moon_rises.castle-native-stage', 76],
+    ['quest.the_blood_moon_rises.castle-native-stage', nativeStage],
     ['quest.the_blood_moon_rises.castle-room', 36],
     ['quest.the_blood_moon_rises.castle-floor', 2],
     ['quest.the_blood_moon_rises.castle-story', {
@@ -2357,6 +2358,7 @@ test('Blood Moon Ranis parlour door drops a recoverable skull for the display ca
   assert.deepEqual([player.location.getX(), player.location.getY(), player.location.getZ()], [2485, 7404, 0],
     'the captured reverse door returns to Ranis Hall');
   attributes.set('quest.the_blood_moon_rises.castle-room', 38);
+  attributes.set('quest.the_blood_moon_rises.castle-native-stage', 76); // the case takes items after the prison
   const placeItem = handlers.itemOnObject.find(handler => handler.name === 'handleCastleDisplayCaseItem');
   placeItem({ player, itemId: 33741, objectId: 61672, location: { x: 2497, y: 7374, z: 0 }, handled: false });
   items.set(33740, 1);
@@ -4944,7 +4946,7 @@ test('Blood Moon Chapel Library lever opens the Servants Quarters portal after t
   const player = {
     getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
-    getPacketSender: () => ({ sendVarbit: (id, value) => varbits.set(id, value) }),
+    getPacketSender: () => ({ sendConfig() {}, sendVarbit: (id, value) => varbits.set(id, value) }),
     moveTo: location => moved.push([location.getX(), location.getY(), location.getZ()]),
     sendMessage: message => messages.push(message),
   };
@@ -6005,7 +6007,7 @@ test('Blood Moon laboratory places the recorded notes on entry and opens their c
     getPrivateArea: () => null,
     getLocation: () => ({ getX: () => 2502, getY: () => 7400, getZ: () => 0 }),
     moveTo() {},
-    getPacketSender: () => ({ sendVarbit() {}, sendInterface: id => sent.push(['interface', id]),
+    getPacketSender: () => ({ sendConfig() {}, sendVarbit() {}, sendInterface: id => sent.push(['interface', id]),
       sendString: (value, uid) => sent.push(['string', value, uid]) }),
     sendMessage() {},
   };
@@ -15705,7 +15707,7 @@ test('Blood Moon lobby staircase updates its floor before the ground-floor dinin
  let location=new api.core.Location(2327,7362,1);
  const player={getAttribute:key=>attrs.get(key),setAttribute:(key,value)=>attrs.set(key,value),
   getLocation:()=>location,moveTo:next=>{location=next;},getInventory:()=>({contains:()=>false}),
-  getPacketSender:()=>({sendVarbit:(id,value)=>bits.set(id,value)}),sendMessage(){}};
+  getPacketSender:()=>({sendConfig(){},sendVarbit:(id,value)=>bits.set(id,value)}),sendMessage(){}};
  api.emitCustomEvent=(name,event)=>{emitted.push({name,event});if(name==='ladders:climbDown')location=event.destination;};
  const stairs=handlers.custom.get('ladders:climb').find(handler=>handler.name==='handleCastleLobbyStairs');
  const down={player,object:{getLocation:()=>new api.core.Location(2315,7370,1)},objectId:61608,clickType:1,handled:false};

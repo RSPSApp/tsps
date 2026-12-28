@@ -69,7 +69,7 @@ function ironmanKeeps(request) {
   request.keep.push(...request.drops.map((drop) => drop.itemId));
 }
 
-/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the Wiki's 200-tick tradeable lifetime). */
+/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the 200-tick monster-drop lifetime). */
 function lootOptions(player, itemId, area) {
   const request = { player, itemId, area, options: {} };
   Common.api.emitCustomEvent("npc-drops:ground-options", request);
@@ -123,6 +123,8 @@ function reward(fight, players, placeOf = (player) => ({ where: player.getLocati
         return drop.itemId === ItemIdentifiers.BONES ? won.length > 0 : true;
       });
     }
+    // One Deadman sigil roll a kill, the MVP's, as any kill's is the top damager's.
+    if (player === mvp) Common.api.emitCustomEvent("sigils:kill-drops", { player, npc: fight.boss, npcId, drops });
     // The kill is counted by the fight's own count(); this roll only logs the loot.
     if (fight.boss) rewarding.set(fight.boss, new Set(eligible));
     try {
@@ -130,6 +132,7 @@ function reward(fight, players, placeOf = (player) => ({ where: player.getLocati
     } finally {
       if (fight.boss) rewarding.delete(fight.boss);
     }
+    Common.api.emitCustomEvent("sigils:dropped", { drops });
     // Each player's loot lands where they stand (rsprox 3389: three kills, three tiles, each the
     // player's last walked tile; 3346 686), not on a fixed tile.
     const { where, area } = placeOf(player);

@@ -120,7 +120,8 @@ function hurtBySpecial({ player }) {
 function attacked(fight, hit, { clone = false } = {}) {
   const { player } = fight;
   const melee = hit.getCombatType?.() === Common.core.CombatType.MELEE;
-  const weapon = weaponName(weapons.get(hit) ?? wornWeapon(player));
+  fight.lastWeapon = weapons.get(hit) ?? wornWeapon(player);
+  const weapon = weaponName(fight.lastWeapon);
   if (!(melee && weapon.startsWith(ROOTS_WEAPON)) && failRun(player, "Back to Our Roots")) {
     fail(player, "Back to Our Roots", REASONS.roots);
   }
@@ -135,7 +136,7 @@ function subdued(fight) {
   const tasks = [];
   if (!fight.usedSupplies) tasks.push("Fortified");
   const own = OWN_WEAPON[moon];
-  if (weaponName(wornWeapon(player)) === own.name) tasks.push("Betrayal");
+  if (weaponName(fight.lastWeapon ?? wornWeapon(player)) === own.name) tasks.push("Betrayal");
   else fail(player, "Betrayal", REASONS.betrayal(own.told));
   if (fight.specialsBegun < 2) tasks.push("High Hitter");
   if (moon === "eclipse" && !fight.attackedMoon) tasks.push("The Clone Zone");

@@ -501,9 +501,12 @@ test("a two-handed melee hit has a 5% chance of a Ranged echo; not on a special 
   const echoes = () => emitted.filter(([name]) => name === "league:pact-ranged-echo");
   wield(holder, ITEMS.godsword);
   randoms([0.04]);
-  hooks.onCombatHitResolved({ attacker: holder, target, hit: landed(core.CombatType.MELEE, [splat(4)]) });
+  const swing = landed(core.CombatType.MELEE, [splat(4)]);
+  hooks.onCombatHitResolved({ attacker: holder, target, hit: swing });
   assert.equal(echoes().length, 1);
-  assert.deepEqual({ ...echoes()[0][1] }, { player: holder, target, source: "melee" });
+  const { hit, ...echo } = echoes()[0][1];
+  assert.deepEqual(echo, { player: holder, target, source: "melee" });
+  assert.ok(hit === swing, "the echo follows from the hit");
   // "When hitting": a 0-damage hit is no landed hit (the pact text), so it never echoes.
   randoms([0]);
   hooks.onCombatHitResolved({ attacker: holder, target, hit: landed(core.CombatType.MELEE, [splat(0)]) });

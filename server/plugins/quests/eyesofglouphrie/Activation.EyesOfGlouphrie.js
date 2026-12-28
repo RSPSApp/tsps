@@ -34,7 +34,7 @@ function createActivation(api, { reveals, finish, cut }) {
     Scenes.fade(player, true); // 2286
     yield 4;
     stage.curtain(run); // 2290
-    sender.sendJingle(JINGLE_WORKING);
+    sender.sendJingle(JINGLE_WORKING, 107000);
     yield 4;
     const scene = stage.open(run, "activation", CAVE, CAVE_BOUNDS, FIRST_AT); // 2294
     yield 2;
@@ -73,7 +73,7 @@ function createActivation(api, { reveals, finish, cut }) {
     yield brimstail("Eek!", 571);
     yield me("What on earth!?", 554); // 2320
     Scenes.face(host, [2406, 9819, 0]); // 2322
-    sender.sendJingle(JINGLE_REVEALED);
+    sender.sendJingle(JINGLE_REVEALED, 13000);
     for (const { move, look } of ON_IZZIE) Scenes.camera(player, move, look, DRIFT);
     yield brimstail("Izzie! No! There's something very wrong going on here...", 597);
     yield 1;

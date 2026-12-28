@@ -33,10 +33,15 @@ const CARRIED_LIGHT_SOURCE_IDS = new Set([
   ItemIds.BULLSEYE_LANTERN_3, // lit bullseye lantern
   ItemIds.SAPPHIRE_LANTERN_3, // lit sapphire lantern
   ItemIds.EMERALD_LANTERN_2, // lit emerald lantern
+  ItemIds.JAR_OF_LIGHT, // "The jar also acts as a light source"
+  ItemIds.CLUE_COMPASS, // Raging Echoes; "This item also acts as a light source"
+  ItemIds.MINING_HELMET, // lit mining helmet (OSRS Wiki, Mining helmet: it needn't be worn for its light)
 ]);
 
+/** The capes the table lists. They light through the Skillcapes plugin's perk, so only isLightSource needs them. */
+const CAPE_LIGHT_SOURCE_IDS = new Set([ItemIds.FIREMAKING_CAPE, ItemIds.FIREMAKING_CAPE_T_, ItemIds.MAX_CAPE]);
+
 const EQUIPPED_LIGHT_SOURCE_IDS = new Set([
-  ItemIds.MINING_HELMET, // lit mining helmet
   // Charged abyssal lanterns (every log colour/type; unlit 26822 has no light).
   ItemIds.ABYSSAL_LANTERN_NORMAL_LOGS_,
   ItemIds.ABYSSAL_LANTERN_NORMAL_LOGS__2,
@@ -87,6 +92,21 @@ const DORGESH_KAAN_SOUTH_DUNGEON_BOUNDS = [new Boundary(2688, 2751, 5184, 5247, 
 // The genie's cavern under the crevice west of Nardah (Wiki, Light source: "The genie's cavern west of Nardah"): the whole
 // cave, from the rope's foot at 3374,9305 to the genie at 3371,9320.
 const GENIE_CAVERN_BOUNDS = [new Boundary(3360, 3383, 9296, 9327, 0)];
+// The Lost Tribe tunnel maze and the Dorgeshuun mine under Lumbridge: rsprox.com 30e858e7 (rev 243) sets darkness_level 2
+// with a lit candle on entering the tunnel (tick 2995) and keeps it through the mine (3504-3706); rsprox.net rec 3182
+// (rev 232) sets 3 there without a light (tick 1178) and the insect warning (1193). Ours: the rectangle is Quest Helper's
+// tunnel and mine zones; the castle cellar (x <= 3219) and the swamp caves (y <= 9600) stay outside it. No fire: rec 3182's
+// player had built the Lumbridge swamp fire (my2arm_fire_lumb 1) and still got level 3 in the tunnel.
+const LOST_TRIBE_TUNNEL_BOUNDS = [new Boundary(3221, 3327, 9601, 9663, 0)];
+// Sophanem Dungeon (Wiki, Light sources: "Light source required"; Sophanem: it "requires a light source to traverse"),
+// as rsprox 3015 and 3016 (rev 231) keep darkness_level set in it: the maze, map square (33,68) plane 2 (the bank's
+// ladder lands at 2166,4409); the giant scarab's cavern, (35,67) plane 0; and the level the scarab traps drop to,
+// (37,66) plane 0. Climbing back to the bank (2799,5160) sends 0 (3015 line 8439): the bank is not dark.
+const SOPHANEM_DUNGEON_BOUNDS = [
+  new Boundary(2112, 2175, 4352, 4415, 2),
+  new Boundary(2240, 2303, 4288, 4351, 0),
+  new Boundary(2368, 2431, 4224, 4287, 0),
+];
 
 /**
  * How lit a dark area is: each light source's brightness (Wiki, Light sources: "There are three levels
@@ -103,6 +123,7 @@ const BRIGHTNESS = new Map([
   [ItemIds.BRUMA_TORCH, 2], [ItemIds.BRUMA_TORCH_2, 2], [ItemIds.BRUMA_TORCH_OFF_HAND_, 2],
   [ItemIds.MINING_HELMET, 2],
   [ItemIds.KANDARIN_HEADGEAR_1, 2], [ItemIds.KANDARIN_HEADGEAR_2, 2], [ItemIds.KANDARIN_HEADGEAR_3, 2], [ItemIds.KANDARIN_HEADGEAR_4, 2],
+  [ItemIds.JAR_OF_LIGHT, 3], [ItemIds.CLUE_COMPASS, 2],
 ]);
 const FULL_BRIGHTNESS = 3;
 
@@ -128,6 +149,8 @@ const DARK_AREAS = [
   { name: "Mos Le'Harmless Cave", bounds: MOS_LE_HARMLESS_CAVE_BOUNDS, fireVarbit: "my2arm_fire_horrors" },
   { name: "Dorgesh-Kaan South Dungeon", bounds: DORGESH_KAAN_SOUTH_DUNGEON_BOUNDS },
   { name: "Genie's cavern", bounds: GENIE_CAVERN_BOUNDS },
+  { name: "Lost Tribe tunnel", bounds: LOST_TRIBE_TUNNEL_BOUNDS },
+  { name: "Sophanem Dungeon", bounds: SOPHANEM_DUNGEON_BOUNDS },
 ];
 
 let pluginApi;
@@ -370,10 +393,17 @@ function createDarkArea(api, dark) {
   return new DarkArea();
 }
 
+/**
+ * An item on the Wiki's Light sources table, carried or worn. The combined max capes are not on it: of the Firemaking
+ * cape they keep only the warmth (Wiki: Max cape, Variants).
+ */
+const isLightSource = (itemId) => [CARRIED_LIGHT_SOURCE_IDS, EQUIPPED_LIGHT_SOURCE_IDS, CAPE_LIGHT_SOURCE_IDS].some((ids) => ids.has(itemId));
+
 module.exports = {
   name: "Darkness",
-  description: "Makes Lumbridge Swamp Caves, the Mole Hole, Mos Le'Harmless Cave, the Dorgesh-Kaan South Dungeon and the genie's cavern near Nardah dark: the screen darkens by how bright your light sources are, and without a lit one the minimap goes, you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there.",
+  description: "Makes Lumbridge Swamp Caves, the Mole Hole, Mos Le'Harmless Cave, the Dorgesh-Kaan South Dungeon, the genie's cavern near Nardah, the Sophanem Dungeon and the Lost Tribe tunnel and mine dark: the screen darkens by how bright your light sources are, and without a lit one the minimap goes, you are warned, then bitten by insects every tick, and cannot attack; your last light cannot be dropped there.",
   hasLightSource,
+  isLightSource,
   darkAreaAt,
   canSee,
   canSeeAt,

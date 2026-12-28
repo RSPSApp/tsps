@@ -1,3 +1,5 @@
+import { MAP_FLAGS_DEADMAN_WORLD, VARP_MAP_FLAGS_CACHED } from "../../common/vars";
+
 const PVP_LAYOUT_SCRIPT = 386;
 const PVP_LEVEL_SCRIPT = 388;
 const PVP_RANGE_UID = (90 << 16) | 49;
@@ -22,6 +24,9 @@ type VarManagerLike = {
  *
  * The server hides the level row outside the original Wilderness. PvP worlds still
  * show their combat range there; cache script 387 adds the 15-level bonus.
+ *
+ * A Deadman world is left alone: script 386 has its own layout for one, with the combat bracket and
+ * the time left on a player's protection, and hides the range while protected.
  */
 export function applyWildernessHudLayout(
     widgetManager: WidgetManagerLike,
@@ -35,6 +40,11 @@ export function applyWildernessHudLayout(
         return false;
     }
 
+    const mapFlags = varManager.getVarp(VARP_MAP_FLAGS_CACHED);
+    if ((mapFlags & MAP_FLAGS_DEADMAN_WORLD) !== 0) {
+        return false;
+    }
+
     const range = widgetManager.getWidgetByUid(PVP_RANGE_UID);
     const level = widgetManager.getWidgetByUid(PVP_LEVEL_UID);
     if (!range || !level) {
@@ -42,7 +52,7 @@ export function applyWildernessHudLayout(
     }
 
     // Keep the server's level visibility; PvP worlds have a range even without a level.
-    const pvpWorld = (varManager.getVarp(3717) & (1 << 2)) !== 0;
+    const pvpWorld = (mapFlags & (1 << 2)) !== 0;
     if (!pvpWorld && (level.hidden || !level.text)) {
         range.hidden = true;
         widgetManager.invalidateWidget(range, "wilderness-hud");

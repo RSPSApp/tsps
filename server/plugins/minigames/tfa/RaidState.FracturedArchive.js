@@ -88,6 +88,9 @@ function areaClass() {
   const { PrivateArea, Boundary } = Shared.core();
   const { ARCHIVE_BOXES, ARCHIVE_PLANES } = Shared;
   AreaClass = class FracturedArchiveArea extends PrivateArea {
+    /** Whatever opened it (a chat option runs as no plugin): Deadman knows a raid by it. */
+    pluginName = "FracturedArchive";
+
     constructor(raid) {
       super(ARCHIVE_BOXES.flatMap((box) => ARCHIVE_PLANES.map((z) => new Boundary(box.minX, box.maxX, box.minY, box.maxY, z))));
       this.raid = raid;

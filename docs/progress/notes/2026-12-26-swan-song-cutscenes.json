@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Swan Song",
+  "note": "2026-12-26, branch fix/swan-song-rsprox-parity: Herman's tales of the Wise Old Man and the final battle play as cutscenes, tick for tick as an RSProx recording of the whole quest has them (revision 243). \"Yes, I missed it. Show me the battle again.\" plays the battle; it did nothing before. The queen is still fought on the real map, where live has her in the cutscene's copy. Tested against the recording's data; not watched in a client.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Scenes.SwanSong.js",
+    "server/tests/swan-song-cutscenes.test.cjs"
+  ]
+}

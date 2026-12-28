@@ -272,3 +272,118 @@ test("Stockpiling lets a full inventory holding the noted stack keep harvesting;
   PM.emitCustomEvent("storage:room", room);
   assert.equal(room.room, true);
 });
+
+/** One real pick of a grown guam patch by a character holding `charms` and an open herb sack, with `free` slots left. */
+function pickGuam(t, { charms, stored = 0, free = 0, sack = "OPEN_HERB_SACK", noted = 0 }) {
+  const Patches = require("../plugins/skills/farming/Patches.Farming");
+  const Data = require("../plugins/skills/farming/Data.Farming");
+  const { GRIMY_GUAM_LEAF: herb, ...I } = core.ItemIdentifiers;
+  const crop = Data.CROPS.get("GUAM");
+  const patch = Data.CACHE.patches.find((entry) => entry.type === "HERB" && (entry.x !== 2826 || entry.y !== 3694));
+  const p = character(t);
+  p.setLocation(new core.Location(patch.x, patch.y, patch.z));
+  for (const skill of [core.Skill.HERBLORE, core.Skill.FARMING]) p.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevels(skill, 99, false);
+  const inventory = p.getInventory();
+  for (const charm of charms) inventory.add(new core.Item(charm), false);
+  const held = new core.Item(I[sack]);
+  if (stored) held.setMetaValue("farming:stored", { [herb]: stored });
+  inventory.setItem(inventory.getValidItems().length, held);
+  const note = core.ItemDefinition.forId(herb).getNoteId();
+  if (noted) inventory.add(new core.Item(note, noted), false);
+  while (inventory.getFreeSlots() > free) inventory.add(new core.Item(I.BUCKET), false);
+  Object.assign(Patches.stateFor(p, patch), { weeds: 0, crop: crop.key, stage: crop.stages, status: "grown", checked: true, lives: 5, nextAt: Number.MAX_SAFE_INTEGER });
+  const picks = [];
+  t.mock.method(PM, "emitCustomEvent", ((emit) => (name, event) => {
+    if (name === "farming:harvested" && event.player === p) picks.push(event);
+    return emit(name, event);
+  })(PM.emitCustomEvent.bind(PM)));
+  const ground = core.World.getItems().length;
+  Patches.harvest(p, patch);
+  const got = {
+    amount: picks[0]?.amount, times: picks[0]?.experience / crop.harvest, sacked: (held.getMetaValue("farming:stored") ?? {})[herb] ?? 0,
+    herbs: inventory.getAmount(herb), notes: inventory.getAmount(note), ground: core.World.getItems().length - ground,
+  };
+  t.mock.restoreAll();
+  return got;
+}
+
+test("Accumulation's extra herbs count the room in an open herb sack, none lost or doubled", (t) => {
+  const only = [ACCUMULATION];
+  assert.deepEqual(pickGuam(t, { charms: only }), { amount: 3, times: 3, sacked: 3, herbs: 0, notes: 0, ground: 0 }, "a full inventory: all three in the sack");
+  assert.deepEqual(pickGuam(t, { charms: only, stored: 28 }), { amount: 2, times: 2, sacked: 30, herbs: 0, notes: 0, ground: 0 }, "room for two in the sack alone");
+  assert.deepEqual(pickGuam(t, { charms: only, stored: 29, free: 1 }), { amount: 2, times: 2, sacked: 30, herbs: 1, notes: 0, ground: 0 }, "one in the sack, one in the inventory");
+  assert.deepEqual(pickGuam(t, { charms: only, stored: 30, free: 1 }), { amount: 1, times: 1, sacked: 30, herbs: 1, notes: 0, ground: 0 }, "a full sack adds nothing");
+  assert.deepEqual(pickGuam(t, { charms: only, stored: 30, sack: "OPEN_SILKLINED_HERB_SACK" }), { amount: 3, times: 3, sacked: 33, herbs: 0, notes: 0, ground: 0 }, "a silklined sack holds 100");
+  assert.deepEqual(pickGuam(t, { charms: only, free: 1, sack: "HERB_SACK" }), { amount: 1, times: 1, sacked: 0, herbs: 1, notes: 0, ground: 0 }, "a closed sack takes none");
+});
+
+test("Stockpiling's noted herbs stay out of the sack while the inventory has room for the note", (t) => {
+  const both = [ACCUMULATION, STOCKPILING];
+  assert.deepEqual(pickGuam(t, { charms: both, free: 1 }), { amount: 3, times: 3, sacked: 0, herbs: 0, notes: 3, ground: 0 });
+  assert.deepEqual(pickGuam(t, { charms: both, noted: 4 }), { amount: 3, times: 3, sacked: 0, herbs: 0, notes: 7, ground: 0 }, "a full inventory with the note's stack");
+  assert.deepEqual(pickGuam(t, { charms: both }), { amount: 3, times: 3, sacked: 3, herbs: 0, notes: 0, ground: 0 }, "no room for a note: the herbs go in the sack");
+});
+
+test("Accumulation's extra coal goes into an open coal bag before the inventory", (t) => {
+  const { COAL, OPEN_COAL_BAG, BUCKET } = core.ItemIdentifiers;
+  const mine = ({ charms = [ACCUMULATION], stored = 0, free = 0 }) => {
+    const p = character(t);
+    const inventory = p.getInventory();
+    for (const id of [...charms, OPEN_COAL_BAG]) inventory.add(new core.Item(id), false);
+    if (stored) p.setAttribute("storage-items:coal-bag", [[COAL, stored]]);
+    while (inventory.getFreeSlots() > free) inventory.add(new core.Item(BUCKET), false);
+    const paid = [];
+    t.mock.method(p.getSkillManager(), "addExperiences", (_skill, xp) => paid.push(xp));
+    const request = { player: p, itemId: COAL, amount: 1, stored: 0, skill: core.Skill.MINING, xp: 50 };
+    PM.emitCustomEvent("storage:gather", request);
+    const bag = p.getAttribute("storage-items:coal-bag")?.[0]?.[1] ?? 0;
+    const note = core.ItemDefinition.forId(COAL).getNoteId();
+    return { yield: request.stored, bag, coal: inventory.getAmount(COAL), notes: inventory.getAmount(note), xp: paid.reduce((sum, xp) => sum + xp, 0) };
+  };
+  assert.deepEqual(mine({}), { yield: 1, bag: 3, coal: 0, notes: 0, xp: 100 }, "a full inventory: all three in the bag");
+  assert.deepEqual(mine({ stored: 25, free: 5 }), { yield: 1, bag: 27, coal: 1, notes: 0, xp: 100 }, "the bag's last two, then the inventory");
+  assert.deepEqual(mine({ stored: 27, free: 1 }), { yield: 0, bag: 27, coal: 0, notes: 0, xp: 0 }, "a full bag: the last slot is the skill's own coal's");
+  assert.deepEqual(mine({ charms: [ACCUMULATION, STOCKPILING], free: 1 }), { yield: 1, bag: 1, coal: 0, notes: 2, xp: 100 }, "noted extras go into the inventory");
+  assert.deepEqual(mine({ charms: [ACCUMULATION, STOCKPILING] }), { yield: 1, bag: 3, coal: 0, notes: 0, xp: 100 }, "no room for a note: the bag");
+});
+
+/**
+ * One gather of 1 `itemId` by `skill`, as Mining, Fishing and Woodcutting send it, with `container` carried (an open one takes
+ * it), `stored` of `family` already in it and `free` inventory slots left; the skill's own delivery of what its yield did not
+ * go into a container is done here. Returns plain numbers: the container's, the pack's and the experience paid.
+ */
+function gatherInto(t, { container, family, itemId, skill, stored = 0, free, xp = 50 }) {
+  const p = character(t);
+  const inventory = p.getInventory();
+  inventory.add(new core.Item(ACCUMULATION), false);
+  if (container) inventory.add(new core.Item(container), false);
+  if (stored) p.setAttribute(`storage-items:${family}`, [[itemId, stored]]);
+  while (inventory.getFreeSlots() > free) inventory.add(new core.Item(core.ItemIdentifiers.BUCKET), false);
+  const paid = [];
+  t.mock.method(p.getSkillManager(), "addExperiences", (_skill, amount) => paid.push(amount));
+  const request = { player: p, itemId, amount: 1, stored: 0, skill, xp };
+  PM.emitCustomEvent("storage:gather", request);
+  if (request.stored < 1) inventory.add(new core.Item(itemId, 1), false);
+  const held = (p.getAttribute(`storage-items:${family}`)?.[0]?.[1] ?? 0) - stored;
+  return { yield: request.stored, container: held, pack: inventory.getAmount(itemId), xp: paid.reduce((sum, amount) => sum + amount, 0) };
+}
+
+test("Accumulation's extra mined gems go into an open gem pouch, which takes Mining's gems only", (t) => {
+  const { OPEN_GEM_POUCH, GEM_POUCH, UNCUT_OPAL: gem } = core.ItemIdentifiers;
+  const mine = (options) => gatherInto(t, { container: OPEN_GEM_POUCH, family: "gem-pouch", itemId: gem, skill: core.Skill.MINING, ...options });
+  assert.deepEqual(mine({ free: 0 }), { yield: 1, container: 3, pack: 0, xp: 100 }, "a full pack: all three in the pouch");
+  assert.deepEqual(mine({ free: 2 }), { yield: 1, container: 3, pack: 0, xp: 100 }, "free slots stay free while the pouch has room");
+  assert.deepEqual(mine({ free: 1, stored: 4 }), { yield: 1, container: 1, pack: 1, xp: 50 }, "a pouch with room for one: the rest goes to the pack");
+  assert.deepEqual(gatherInto(t, { container: GEM_POUCH, family: "gem-pouch", itemId: gem, skill: core.Skill.MINING, free: 1 }), { yield: 0, container: 0, pack: 1, xp: 0 }, "a closed pouch takes none");
+  assert.deepEqual(gatherInto(t, { container: OPEN_GEM_POUCH, family: "gem-pouch", itemId: gem, skill: core.Skill.WOODCUTTING, free: 1 }), { yield: 0, container: 0, pack: 1, xp: 0 }, "and only Mining's");
+});
+
+test("Accumulation's extra fish go into an open fish barrel, and logs into an open log basket", (t) => {
+  const { OPEN_FISH_BARREL, RAW_SHARK, OPEN_LOG_BASKET, LOGS } = core.ItemIdentifiers;
+  const fish = (options) => gatherInto(t, { container: OPEN_FISH_BARREL, family: "fish-barrel", itemId: RAW_SHARK, skill: core.Skill.FISHING, ...options });
+  const logs = (options) => gatherInto(t, { container: OPEN_LOG_BASKET, family: "log-basket", itemId: LOGS, skill: core.Skill.WOODCUTTING, ...options });
+  assert.deepEqual(fish({ free: 0 }), { yield: 1, container: 3, pack: 0, xp: 100 }, "a full pack: all three in the barrel");
+  assert.deepEqual(fish({ free: 1, stored: 27 }), { yield: 1, container: 1, pack: 1, xp: 50 }, "the barrel's last slot, then the pack");
+  assert.deepEqual(logs({ free: 0 }), { yield: 1, container: 3, pack: 0, xp: 100 }, "a full pack: all three in the basket");
+  assert.deepEqual(logs({ free: 2, stored: 27 }), { yield: 1, container: 1, pack: 2, xp: 100 }, "the basket's last slot, then the pack");
+});

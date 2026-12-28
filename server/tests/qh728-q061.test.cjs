@@ -36,6 +36,11 @@ runtime.startTranscript = (...args) => {
   return startTranscript(...args);
 };
 
+/** The quest's own talks start through NpcDialogues' named playback. */
+const recordTalks = () => PM.createApi("Q061Talks").onCustomEvent("npc-dialogue:start", ({ npcId, variant }) => {
+  if (variant?.page) transcripts.push({ npcId, page: variant.page, variant: variant.variant });
+});
+
 const STAGE_KEY = "quest.in_aid_of_the_myreque.stage";
 const PAGE = "In Aid of the Myreque";
 let core, I, N;
@@ -44,6 +49,7 @@ let next = 9400;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  recordTalks();
   core = PM.getCoreApi();
   I = core.ItemIdentifiers;
   N = core.NpcIdentifiers;
@@ -445,7 +451,7 @@ function askForKey(f) {
   until(f.p, "Drezel gives you a key.");
 }
 
-test("a full bag does not lose Drezel's key: it lands under the player, and he replaces a key that is not held", (t) => {
+test("a full bag does not lose Drezel's key: it lands under the player, and he replaces it once it is nowhere", (t) => {
   const f = actor(t, STAGE.IVAN_DELIVERED, MAUSOLEUM);
   fill(f.p, 28);
   askForKey(f);
@@ -455,8 +461,13 @@ test("a full bag does not lose Drezel's key: it lands under the player, and he r
     && item.getPosition().getX() === MAUSOLEUM[0] && item.getPosition().getY() === MAUSOLEUM[1] && item.getOwner?.() === f.p.getUsername());
   assert.equal(floor.length, 1, "the key is on the floor, not lost");
   f.p.getDialogueManager().reset();
-  // Not held, so Drezel's lost-key lines hand another (the escort test covers the same at 350).
+  // While it lies there it is not lost, so Drezel hands out no second one.
   f.p.getInventory().deleteNumber(I.BRONZE_DAGGER, 1);
+  talk(f.p, drezel(f));
+  assert.notEqual(text(f.p), "I've lost my library key.", "on the floor");
+  f.p.getDialogueManager().reset();
+  // Once it is gone, his lost-key lines hand another (the escort test covers the same at 350).
+  core.ItemOnGroundManager.deregister(floor[0]);
   talk(f.p, drezel(f));
   assert.equal(text(f.p), "I've lost my library key.");
   until(f.p, "Thanks for that!");
@@ -479,22 +490,17 @@ test("a lost Temple library key is reclaimed from Drezel before the library open
   assert.equal(amount(f.p, I.TEMPLE_LIBRARY_KEY), 1, "no second key");
 });
 
-test("completed players are offered post-quest Drezel lost-key recovery", (t) => {
-  // Only Priest in Peril marked complete, so Drezel plays the Drezel page's base post-quest variant
-  // (with Nature Spirit complete too, Nature Spirit picks its own post-quest variant, which has no
-  // lost-key branch). The wolfbane is held, else Priest in Peril's lost-dagger branch comes first.
-  const f = actor(t, STAGE.COMPLETE, MAUSOLEUM, { prerequisites: false });
-  meetRequirements(f.p, ["priest_in_peril"]);
+test("completed players have Drezel's own talk after the quest, not the lost library key", (t) => {
+  // Nature Spirit, which the quest needs, has his post-quest variant, and that has no lost-key branch. The wolfbane is
+  // held, else Priest in Peril's lost-dagger branch comes first.
+  const f = actor(t, STAGE.COMPLETE, MAUSOLEUM);
   give(f.p, I.WOLFBANE);
   assert.equal(talk(f.p, drezel(f)), true);
-  // The Drezel page's "If the player has lost their temple library key" branch (P91CrU / 7Z6IoI).
-  for (let i = 0; i < 30 && amount(f.p, I.TEMPLE_LIBRARY_KEY) === 0 && (current(f.p) || menu(f.p)); i++) {
-    const lost = menu(f.p)?.options.find((option) => /library key/i.test(option));
-    if (menu(f.p) && !lost) break;
-    if (lost) choose(f.p, lost);
-    else cont(f.p);
-  }
-  assert.equal(amount(f.p, I.TEMPLE_LIBRARY_KEY), 1, "Drezel replaces a lost library key after completion");
+  const lines = [];
+  for (let i = 0; i < 30 && current(f.p) && !menu(f.p); i++) { lines.push(text(f.p)); cont(f.p); }
+  assert.ok(lines.length > 0 || menu(f.p), "Drezel's page plays");
+  assert.ok(!lines.includes("I've lost my library key."), lines.join(" | "));
+  assert.equal(amount(f.p, I.TEMPLE_LIBRARY_KEY), 0);
 });
 
 test("Drezel hands no library key before In Aid reaches it", (t) => {
@@ -655,6 +661,10 @@ test("fresh stage 0 reaches completion through the units' handlers, every live s
   }
   reached(110);
   finish(p);
+  // The rubbish went into the pack; the player drops it, and the full buckets, to have room for the repairs.
+  for (const item of p.getInventory().getItems().slice()) {
+    if (/ nails$|^Broken glass$|^Rock$|^Bucket of rubble$/i.test(item?.getDefinition?.()?.getName?.() ?? "")) p.getInventory().deleteNumber(item.getId(), item.getAmount());
+  }
   click(p, 12779, "Climb-up", [3490, 9632, 1]);
   tick();
   assert.equal(p.getLocation().getZ(), 0, "back up in the inn");
@@ -728,10 +738,19 @@ test("fresh stage 0 reaches completion through the units' handlers, every live s
   reached(205);
   give(p, I.HAMMER);
   give(p, I.STEEL_BAR, 2);
-  repair(12805, "Fix the chimney?");
+  // The player steps up to the furnace first, and the work starts four ticks after the answer.
+  const furnace = (title) => {
+    at(3526, 3210, 0);
+    click(p, 12805, "Inspect", [3527, 3209, 0]);
+    until(p, title);
+    choose(p, "Yes.");
+    tick(8);
+    p.getDialogueManager().reset?.();
+  };
+  furnace("Fix the chimney?");
   reached(210);
   give(p, I.COAL);
-  repair(12805, "Refuel the furnace?");
+  furnace("Refuel the furnace?");
   assert.equal(varbit(p, VARBIT.FURNACE), 2, "fuelled");
 
   // --- The blood tithe (220-280): the furnace lit, the Castle Drakan scene, the three chats, the fight.
@@ -820,7 +839,7 @@ test("fresh stage 0 reaches completion through the units' handlers, every live s
   talk(p, ivan);
   until(p, "Very well. I'm ready, lead the way.");
   cont(p);
-  tick();
+  p.getPacketSender().flushAfterInterfaceRemoval(); // the end of the turn
   assert.equal(p.getInterfaceId(), 53, "the route map");
 
   // --- The swamp (315): route 2, the ambush copy, three juvinates down, the second leg to Paterdomus.
@@ -831,6 +850,9 @@ test("fresh stage 0 reaches completion through the units' handlers, every live s
   const juvinates = ownedNpcs(p, 4443);
   assert.equal(juvinates.length, 4, "the ambush");
   for (const juvinate of juvinates.slice(0, 3)) { juvinate.setHitpoints(0); juvinate.appendDeath(); }
+  tick();
+  until(p, "You manage to escape from the rest");
+  cont(p);
   for (let i = 0; i < 14 && p.getLocation().getX() !== 3432; i++) tick();
   assert.deepEqual(tile(p).slice(0, 2), [3432, 3484], "outside Paterdomus");
   until(p, "Not a problem. I need to chat to Drezel");

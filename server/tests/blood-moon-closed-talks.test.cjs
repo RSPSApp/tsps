@@ -122,8 +122,8 @@ const TALKS = {
       const f = besieged(t, "bridge", [3168, 7855, 1]);
       f.player.setAttribute(`${Q}siege-defence`, null);
       await h.dispatch(f, { type: "object_option", id: h.core.ObjectIdentifiers.DOORS_46, x: 3167, y: 7860, clickType: 1 });
-      until(f, () => at(f) === "2975,7687,0");
-      f.player.setAttribute(`${Q}siege-defence`, { ...f.player.getAttribute(`${Q}siege-defence`), integrity: 0, qualified: true });
+      until(f, () => at(f) === "2975,7682,0");
+      f.player.setAttribute(`${Q}siege-defence`, { ...f.player.getAttribute(`${Q}siege-defence`), shots: 3, qualified: true, hp: Array(8).fill(0) });
       until(f, () => text(f));
       return f;
     },
@@ -180,10 +180,17 @@ async function toGathering(f) {
   until(f, () => text(f));
 }
 
-/** The fight is on: the Wyrd has broken free and attacked. Its attacks are its area's own, so it has no combat target. */
+/**
+ * The fight is on: the Wyrd has broken free and come after the player. It sends no message (live sends none), and its
+ * attacks are its area's own, so it has no combat target. Until the fight runs it stands on its spawn tile, (2972, 7455), with no
+ * route; once it runs it routes after the player (this file's turns run the NPCs' areas, not their steps).
+ */
 function wyrdAttacks(f) {
-  const free = f.messages.findLastIndex((m) => /Wyrd breaks free/.test(m.text));
-  return free >= 0 && f.messages.slice(free + 1).some((m) => /^The Wyrd (hurls|punches|gathers|draws)/.test(m.text));
+  const area = f.player.getArea?.();
+  const wyrd = area && mine(f).find((n) => n.getId() === h.core.NpcIdentifiers.WYRD_8 && n.getArea?.() === area);
+  if (!wyrd) return false;
+  const l = wyrd.getLocation();
+  return l.getX() !== 2972 || l.getY() !== 7455 || wyrd.getMovementQueue().size() > 0;
 }
 
 for (const [name, talk] of Object.entries(TALKS)) {

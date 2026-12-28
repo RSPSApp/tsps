@@ -29,6 +29,7 @@ before(async () => {
   core = PluginManager.getCoreApi();
   Travel.register(PluginManager.createApi("KharedstsMemoirsReadCheckTest"));
   require("../plugins/quests/quests/DepthsOfDespair.Quest")(PluginManager.createApi("MemoirsHosidiusPageTest"));
+  require("../plugins/quests/quests/AscentOfArceuus.Quest")(PluginManager.createApi("MemoirsArceuusPageTest"));
 });
 
 test("Hosidius page uses the recorded objectbox through real inventory use, once in either direction", (t) => {
@@ -54,6 +55,30 @@ test("Hosidius page uses the recorded objectbox through real inventory use, once
     assert.equal(inventory.getAmount(core.ItemIdentifiers.LUNCH_BY_THE_LANCALLIUMS), 1, "a repeated page stays in inventory");
     assert.equal(sent.mesboxes.length, 1, "the success box is not repeated");
     assert.equal(Travel._test.memoirCharges(player, inventory.getItems()[0]), 20);
+  }
+});
+
+// Wiki, Book of the Dead: 250 charges "if all five of the pages ... have been added", so the book takes the pages too.
+test("every page goes into the Book of the Dead as into the memoirs, in either direction, with the page's box", (t) => {
+  const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacketListener");
+  for (const book of [BOOK_OF_THE_DEAD, MEMOIRS]) for (const reverse of [false, true]) {
+    const { player, sent } = actor(t);
+    const inventory = player.getInventory();
+    inventory.setItem(0, new core.Item(book, 1));
+    Travel._test.setMemoirCharges(player, inventory.getItems()[0], 0);
+    for (const [index, page] of Travel._test.MEMOIRS_PAGES.entries()) {
+      inventory.setItem(1, new core.Item(page.itemId, 1));
+      UseItemPacketListener.itemOnItem(player, reverse ? 0 : 1, reverse ? 1 : 0);
+      const label = `${page.label} on ${book}`;
+      assert.equal(inventory.getAmount(page.itemId), 0, `${label}: the page goes in`);
+      assert.equal(Travel._test.memoirPageUnlocked(player, page), true, `${label}: its city is open`);
+      assert.equal(Travel._test.memoirCharges(player, inventory.getItems()[0]), 20 * (index + 1), `${label}: 20 charges`);
+      const box = player.getDialogueManager().getCurrent();
+      assert.ok(box instanceof core.ItemStatementDialogue, `${label}: the page's box`);
+      assert.deepEqual([box.getItemId(), box.getText()], [page.itemId, "You add an entry to Kharedst's Memoirs."]);
+      player.getDialogueManager().reset();
+    }
+    assert.equal(sent.mesboxes.length, 5);
   }
 });
 

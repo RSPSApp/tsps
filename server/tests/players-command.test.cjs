@@ -108,3 +108,8 @@ test("::staff shows connected human staff with every rank, refreshes on reopen, 
   assert.equal(texts.size, 211, "title plus at most the native journal's 210 rows");
   assert.match(texts.get((119 << 16) | 220), /More staff/);
 });
+
+test("no command opens an outside website", () => {
+  const { handlers } = register();
+  assert.deepEqual(["store", "donate", "thread"].filter((name) => handlers.has(name)), []);
+});

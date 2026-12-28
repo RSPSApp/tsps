@@ -96,23 +96,79 @@ instance the Wiki Echo profile (840 HP, Attack/Strength/Defence 300, Magic 252, 
 and the cache's Echo model, name and level (its leagues_echo_bosses row). Normal definitions are not
 modified ([echo-bosses.md](echo-bosses.md)).
 
-Its fight is `plugins/bosses/kingblackdragon/Echo.KingBlackDragon.js` (Wiki: King Black Dragon (Echo), Black dragon (Echo)).
-It never melees and breathes every 4 ticks (3 when enraged), one of six breaths chosen at random (equal odds: ours):
-standard dragonfire (the normal 65/50 breath tables, antifire tiers and messages are kept; the Wiki gives no Echo cap),
-explosive dragonfire (a shot at the player's tile that lands 4 ticks later as an X-shaped 3x3 blast of 12-18), shocking
-breath (a cross on the tile for 3 ticks that drains 7 from every stat each tick spent in it), icy breath (freezes 10
-ticks if the player is still on the tile), toxic breath (envenoms on contact and splashes droplets up to 4 tiles away that
-envenom while stood on, 15 ticks) and corrupting dragonfire (switches the prayers off). At half hitpoints four Echo black
-dragons (190 hitpoints, level 227, dragonfire and melee) rise near the corners (ours: 6 tiles off its spawn) and the dragon
-takes no damage until they are dead; its explosive and shocking breaths hurt them for 15-20 in a 3x3. When the last dies it
-enrages: attack speed 3, the blast 5x5, the shock 12 ticks, toxic breath twice (10 droplets). Ours: the odds, the flight
-times (explosive 4, shock 2, ice 2, toxic 3), the droplets' 15 ticks, the corrupting breath's shot, every graphic (the breath
-projectiles' ids drawn on the ground) and the dragons' breath. No recording shows the Echo.
+The [Wiki fight description](https://oldschool.runescape.wiki/w/King_Black_Dragon_(Echo)#Mechanics)
+and [Echo black dragon](https://oldschool.runescape.wiki/w/Black_dragon_(Echo)) guide the shared
+Raging Echoes and Demonic Pacts controller in `plugins/bosses/kingblackdragon/Echo.KingBlackDragon.js`.
+The King never melees. It breathes every four ticks, then every three once enraged.
 
-Its normal loot drops as from a normal kill; completion emits one Echo event for the
-Echo equipment roll and progression.
-No normal KC/achievement callback is added here. The lair does not respawn another
-boss in the same encounter. Leaving, death, logout and shutdown destroy the private
-actors and clear pending damage. Disconnected players recover beside the spider room's lever.
+| Breath | Target | Effect |
+| --- | --- | --- |
+| Standard | Player | Normal dragonfire protection, damage tables and messages |
+| Corrupting | Player | Pink dragonfire switches prayers off on impact |
+| Explosive | Launch tile | An X across 3x3 tiles deals 12-18 damage, expanding to 5x5 in enrage |
+| Shocking | Launch tile | A five-tile cross drains 7 from each skill including Hitpoints per tick for 3 ticks, rising to 12 ticks in enrage |
+| Icy | Launch tile | An ice block appears on the tile. A player still there freezes for 10 ticks |
+| Toxic | Launch tile | The centre and four nearby droplets leave venom pools. Enrage covers the Wiki's ten tiles with nine droplets plus the centre |
+
+At half health four level-227 black dragons with 190 HP appear. Their south-west tiles are
+(2283,4705), (2262,4704), (2262,4688) and (2284,4688) on plane zero. The private lair keeps
+the map coordinates even if the player lures the King away. While any brood member lives, the King
+takes 0 from new attacks and from direct damage such as burns, recoil and thralls. An attack
+already in the air when they rise still lands: the [fight video](https://www.youtube.com/watch?v=vzsl6vDgRM8)
+shows a 45 on the King with the brood already up. Explosions and shocks can still hit
+the brood for 15-20 within a 3x3 around each affected tile. The last death triggers enrage.
+The brood's estimated 13-tile breath range lets all four dragons reach the middle from their
+corners. Beyond that range or without a clear shot they move. With the player under it or within
+halberd range, 2 tiles, a dragon stops using dragonfire and walks up to melee (Wiki), which is
+how players stack them. Its melee hits up to 21, as an ordinary black dragon's with the same
+Attack, Strength and Defence does; the Wiki gives no number for the Echo ones. The King's range
+remains eight tiles.
+Shots keep their launch deadline and use the phase at impact for their area, duration and spread.
+
+**Timing and placement.** Counting launch as tick one, the breath lands on tick four (90 client cycles)
+or tick three in enrage (60 cycles). Toxic droplets land two ticks after the first impact in either
+phase. The Wiki allows up to four tiles of spread. The current approximation samples distinct
+open tiles in the tighter 5x5 square seen around the impact. Each pool lasts 150 ticks from its
+own landing, refreshes on another landing and clears on defeat or exit. The Wiki describes two
+eruptions in enrage. The controller models their combined coverage as one simultaneous spread.
+Flight times, pool lifetime and corner coordinates are inferred from gameplay observations.
+
+**Standing damage.** The [Thousand-dragon ward](https://oldschool.runescape.wiki/w/Thousand-dragon_ward)
+prevents venom status while the venom attack still deals damage. [Player accounts](https://www.reddit.com/r/2007scape/comments/1h7wdu7/echo_kbd_sucks_for_melee/)
+also identify the floor as dangerous with the ward equipped. The amount is inferred from
+[Araxxor's recorded pool hits](araxxor.md). An occupied tile deals 4-5 damage with venom
+hitsplat 5 once per tick, even if another splash refreshes it. Venom protection applies separately.
+For shock, the Wiki's all-stat drain is interpreted to include 7 Hitpoints through the hit queue.
+The video shows avoidance, so neither damage value is measured from it.
+
+The King is the attacker for the explosion, each occupied shock pulse and each occupied pool
+tick. These are fixed hits that bypass protection prayers. The usual combat hooks handle
+Thorns, shield reflect and recoil. Skill drains and venom status apply separately,
+and these hits skip the shared poison roll that NPC 239's other hits make. This pact
+interaction is inferred from the attacks belonging to the King, without an Echo hit recording.
+
+**Visual matches.** The [fight video](https://www.youtube.com/watch?v=vzsl6vDgRM8) is a visual reference.
+The supplied frames and the `osrs-243_2026-12-09` cache gamevals suggest
+dragon fire 393, toxic 394, ice 395, lightning 396 and corrupting 1471 with impact 1473.
+The cross uses lightning_tile_blue 2429 each tick. Its four frames take 6 + 6 + 6 + 4 client
+cycles (440 ms), leaving 160 ms before the next pulse on a regular tick. Both renderers only
+extend repeated graphics for tick jitter when their duration spans at least a server tick.
+Ice uses barrage 369 and the blast uses 131.
+Toxic uses Araxxor droplet 2924, splash 2923 and acid pool object 54148. No Echo fight packet capture
+confirms the matches or timing. Equal breath weights, the exact freeze duration and damage ranges,
+and the brood's dragonfire protection table remain approximations.
+
+Each kill drops normal loot and emits one Echo completion for equipment and progression.
+The player keeps the same room and ground loot. Each returning King requires a fresh orb
+check and gets a new encounter timer, full health and a clean arena. If an attack already in
+the air kills the King while its brood lives, the living dragons leave with it. No normal kill credit
+or achievement callback is added here.
+
+The [Echo fight description](https://oldschool.runescape.wiki/w/King_Black_Dragon_(Echo))
+does not give a respawn interval. As an estimate, the Echo uses the private King's 16-tick
+base delay and the same `npc:respawn-ticks` hook. The [league adjustment](npc-respawns.md)
+makes this four ticks after despawn in Raging Echoes and Demonic Pacts. Leaving, death,
+logout and shutdown cancel the timer and clear the fight. Disconnected players recover
+beside the spider room's lever.
 
 Source: [Echo King Black Dragon](https://oldschool.runescape.wiki/w/King_Black_Dragon_(Echo)).

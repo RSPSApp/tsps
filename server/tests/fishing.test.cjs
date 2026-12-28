@@ -780,6 +780,38 @@ async function withRandom(value, body) {
   }
 }
 
+// rsprox 241/911491 t74-75 (the player at 2844,3430, the spot south of them): the box and the animation reset, then the turn.
+test("the tick after the full pack's box the player lets go of the spot and looks at its tile", async () => {
+  const { core, fisher, spot, start, ticks } = await fishingLoop();
+  const { ItemIdentifiers: I, NpcIdentifiers: N } = core;
+  await withRandom(0.02, () => {
+    const full = () => {
+      const p = fisher({ items: [[I.LOBSTER_POT], ...new Array(26).fill([I.LOGS])] });
+      const npc = spot(N.FISHING_SPOT_10, 8);
+      p.interacting = npc; // as the click leaves it
+      start(p, npc, "Cage");
+      for (let i = 0; i < 20 && !p.statements.length; i++) ticks(1);
+      assert.equal(p.statements.length, 1);
+      assert.deepEqual([p.interacting, p.faced], [npc, []], "still on the spot as the box opens");
+      return p;
+    };
+    const p = full();
+    ticks(1);
+    assert.deepEqual([p.interacting, p.faced], [null, [[2900, 3120, 0]]]);
+    ticks(3);
+    assert.equal(p.faced.length, 1, "once");
+    const other = full(), target = {};
+    other.interacting = target;
+    ticks(1);
+    assert.deepEqual([other.interacting, other.faced], [target, []], "a new target is left alone");
+    const again = full(), same = again.interacting;
+    again.slots[27] = null; // a fish dropped and the same spot clicked, both on the tick of the box
+    start(again, same, "Cage");
+    ticks(1);
+    assert.deepEqual([again.interacting, again.faced], [same, []], "the same spot clicked again is kept");
+  });
+});
+
 test("a reward modifier can add one fish without duplicating a trophy or the catch event", async () => {
   let catches = 0;
   const { core, Fishing, fisher, amount } = await fishingLoop({ emitCustomEvent(name, request) {

@@ -90,7 +90,7 @@ The audit probe can't see past these hooks' own checks, so they appear unhandled
 - Loot tables on the Wiki, not added because they can't be reached: Simple, Elaborate and Ornate
   lockbox, Cache of runes, Castle wars supply crate, Hunters' loot sack (supplies),
   Nasty surprise, Trinket of advanced weaponry, Free to play starter pack.
-- Quest, event or discontinued items: Airtight pot, Nitrous oxide, Catspeak amulet(e), Bone seeds,
+- Quest, event or discontinued items: Airtight pot, Nitrous oxide, Bone seeds,
   Documents, Box of chocolate strawberries, Deadman starter pack, Bounty crate 24329, Bounty supply
   crate 30576, Capt' arnav's chest, Icy chest, Egg box, Lockbox 33761, Mysterious book.
 - Clue steps: 223 `Casket (easy/medium/hard/elite)` and `Puzzle box` ids that no plugin gives out.

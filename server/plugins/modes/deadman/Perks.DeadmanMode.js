@@ -7,7 +7,10 @@
  * - no Hitpoints level to wear a Nightmare staff (5 August 2026);
  * - Elite Void upgrades without the Hard Western Provinces diary (26 March 2025);
  * - God Wars kill count kept on leaving (21 January 2026);
- * - four times the Pest Control points, and 30,000 coins a pyramid top instead of 10,000 (12 March 2025).
+ * - four times the Pest Control points, and 30,000 coins a pyramid top instead of 10,000 (12 March 2025);
+ * - quests without their Defence level, as "1 Defence accounts can now complete King's Ransom" (27 August 2025) and the
+ *   client's own quest list have it (cache scripts 417 and 5992: kind 1, the permanent world).
+ * The client also locks PK Skull Prevention here (script 2520), so it is off.
  */
 const PROFILE = "deadman";
 const CONFIG = "DeadmanMode:enabled";
@@ -27,6 +30,9 @@ module.exports = function attach(api) {
   });
   api.onCustomEvent("prayer:defence-level", (query) => {
     if (participant(query.player) && UNLOCKED_PRAYERS.has(query.prayer)) query.waived = true;
+  });
+  for (const waiver of ["quest:defence-waived", "skull-prevention:waived"]) api.onCustomEvent(waiver, (query) => {
+    if (participant(query.player)) query.waived = true;
   });
   api.onCustomEvent("equipment:skill-requirement", (query) => {
     if (participant(query.wearer) && query.skill === api.core.Skill.HITPOINTS

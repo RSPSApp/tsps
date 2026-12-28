@@ -24,6 +24,7 @@
 const Shared = require("./Shared.CorporealBeast");
 const Attacks = require("./Attacks.CorporealBeast");
 const DarkCore = require("./DarkCore.CorporealBeast");
+const { attackWeaponName, attackBonusType } = require("../../combat/effects/AttackWeapon");
 
 const RESPAWN_TICKS = 50;
 const SIZE = 5;
@@ -105,15 +106,14 @@ function inLeagueSix(attacker) {
   return Number(query.league) === 6;
 }
 
-/** Half damage from melee and ranged, unless a Corpbane weapon is used to stab or King's barrage fires. */
-function halved(attacker, combatType) {
-  const { CombatType, Equipment } = Shared.core();
+/** Half damage from melee and ranged, unless the hit was a Corpbane weapon's stab or a King's barrage shot. */
+function halved(attacker, combatType, hit = null) {
+  const { CombatType } = Shared.core();
   if (combatType === CombatType.MAGIC) return false;
-  const weapon = attacker.getEquipment?.().getItems?.()[Equipment.WEAPON_SLOT];
-  const name = weapon && weapon.getId() >= 0 ? weapon.getDefinition?.()?.getName?.() ?? "" : "";
+  const name = attackWeaponName(hit, attacker);
   if (combatType === CombatType.RANGED) return !(RANGED_CORPBANE.test(name) && inLeagueSix(attacker));
   if (combatType !== CombatType.MELEE) return true;
-  const stab = attacker.getFightType?.()?.getBonusType?.() === STAB;
+  const stab = attackBonusType(hit, attacker) === STAB;
   return !(stab && CORPBANE.test(name));
 }
 
@@ -122,7 +122,7 @@ function onHit({ npc, hit }) {
   if (!isCorp(npc)) return;
   const attacker = hit.getAttacker?.();
   if (!attacker?.isPlayer?.()) return;
-  if (halved(attacker, hit.getCombatType())) {
+  if (halved(attacker, hit.getCombatType(), hit)) {
     hit.multiplyRolls(0.5);
   }
   const damage = Math.min(hit.getTotalDamage(), npc.getHitpoints());

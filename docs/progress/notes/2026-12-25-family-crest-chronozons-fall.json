@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Family Crest",
-  "note": "2026-12-25, branch fix/family-crest-rsprox-parity: Johnathon's crest piece lies on Chronozon's tile on the tick he starts to die, and he goes and leaves his ashes six ticks after that; the piece came with the ashes, five ticks after the animation began. His attack (397) and death (398) are heard. The Blasts a player has hit him with count for that life of his only (ours). Recordings 8a4df274 ticks 2828-2835, 4e067f43 ticks 4295-4302 (revision 243) and 969d5633 ticks 10314-10375 (revision 242), normal worlds. Verified by server/tests/family-crest-parity.test.cjs and server/tests/npc-recorded-sounds.test.cjs. Task statuses unchanged."
-}

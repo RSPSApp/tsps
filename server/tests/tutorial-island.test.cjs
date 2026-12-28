@@ -49,13 +49,14 @@ function tutorialPlayer(progress, x = 3102, y = 3095) {
   const player = new Player(null);
   player.setUsername("tutorial");
   player.setLocation(new core.Location(x, y, 0));
-  const sent = { messages: [], varps: new Map(), varbits: new Map(), scripts: [], interfaces: [] };
+  const sent = { messages: [], varps: new Map(), varbits: new Map(), scripts: [], interfaces: [], texts: [] };
   const sender = new Proxy({}, {
     get: (_, key) => (...args) => {
       // Unset vars read 0: Adam (311) resolves his name through a varbit transform from rev 242.
       if (key === "getVarbit" || key === "getVarp") return 0;
       if (key === "getChatboxGroupId") return -1; // no chatbox tracking here
       if (key === "sendMessage") sent.messages.push(args[0]);
+      else sent.texts.push(...args.filter((arg) => typeof arg === "string"));
       if (key === "sendConfig") sent.varps.set(args[0], args[1]);
       if (key === "sendVarbit") sent.varbits.set(args[0], args[1]);
       if (key === "sendClientScript") sent.scripts.push(args);
@@ -366,18 +367,27 @@ test("the past-experience answer sets its option defaults, saved like a Settings
   assert.equal(returning.varbits.has(13772) || returning.varbits.has(6091) || returning.varbits.has(4180), false);
 });
 
-test("a new account skips welcome and waits for appearance and account setup before Past Experience", async t => {
+test("a new account skips welcome, sets its name, designs its character and finishes account setup before Past Experience", async t => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const nameScreen = require("./helpers/name-screen.cjs");
+  const { DisplayNames } = require("../dist/game/entity/impl/player/DisplayNames");
+  process.env[DisplayNames.FILE_ENV] = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-names-")), "display-names.json");
+  DisplayNames.reset();
+  // New on every world, whatever saves other tests left behind.
+  t.mock.method(core.GameConstants.PLAYER_PERSISTENCE, "exists", () => false);
   const { player, sent } = tutorialPlayer(undefined, 3094, 3104);
   player.setAttribute(PROGRESS, undefined);
   const roots = [];
   const subs = [];
   let interfaceId = -1;
+  const opened = [];
   const base = player.getPacketSender();
   const sender = new Proxy({}, {
     get: (_, key) => (...args) => {
       if (key === "sendRootInterface") roots.push(args[0]);
       if (key === "sendSubInterface") subs.push(args[1]);
-      if (key === "sendInterface") interfaceId = args[0];
+      if (key === "sendInterface") { interfaceId = args[0]; opened.push(args[0]); }
       if (key === "sendInterfaceRemoval") {
         const closed = interfaceId;
         interfaceId = -1;
@@ -388,17 +398,39 @@ test("a new account skips welcome and waits for appearance and account setup bef
     },
   });
   player.getPacketSender = () => sender;
-  player.setInterfaceId = (id) => { interfaceId = id; };
+  player.setInterfaceId = (id) => { interfaceId = id; opened.push(id); };
   player.getInterfaceId = () => interfaceId;
 
-  PluginManager.emitPlayerLogin({ player, username: "tutorial", isNewAccount: true });
+  PluginManager.emitPlayerLogin({ player, username: "tutorial", isNewAccount: true, isNewLoginAccount: true });
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(roots, [], "no welcome screen (378)");
+  // As captured (rsprox local 1002400 ticks 0-56): the display name screen comes first.
+  assert.equal(interfaceId, 558, "the Set display name screen opens");
+  PluginManager.emitPlayerProcess({ player });
+  assert.ok(sent.scripts.some(([id, text]) => id === 1974 && String(text).includes("Setting your name")));
+  assert.notEqual(interfaceId, 929, "the experience screen waits for the name");
+
+  // Closed with no name set, it comes back, without the experience screen in between.
+  opened.length = 0;
+  sender.sendInterfaceRemoval();
+  ticks(1);
+  assert.equal(interfaceId, 558);
+  assert.ok(!opened.includes(929), `no experience screen meanwhile: ${opened}`);
+
+  sent.scripts.length = 0;
+  player.getEnteredSyntaxAction().execute("Tutor Name");
+  click(player, nameScreen.uid("look_up_name"));
+  ticks(2);
+  click(player, nameScreen.uid("set_name"));
+  // Closed during Set name's two ticks: the name is set and the design follows, not a blank name screen.
+  ticks(1);
+  sender.sendInterfaceRemoval();
+  ticks(2);
+  assert.equal(player.getDisplayName(), "Tutor Name");
   assert.ok(subs.includes(679), "the character design opens");
   assert.equal(interfaceId, 679);
   assert.ok(!sent.messages.some((text) => text.includes("::mm")), "no ::mm hint");
-
-  PluginManager.emitPlayerProcess({ player });
+  ticks(1);
   assert.ok(sent.scripts.some(([id, text]) => id === 1974 && String(text).includes("Setting your appearance")));
   assert.notEqual(interfaceId, 929, "the experience screen waits for the design");
 
@@ -696,7 +728,7 @@ test("arriving in Lumbridge gives the OSRS starter kit unless the world sets its
   assert.equal(ultimate.getBank(0).getAmount(ABYSSAL_WHIP), 0, "an Ultimate Ironman's overflow isn't banked");
   assert.equal(amount(ultimate, ABYSSAL_WHIP), 28);
   assert.deepEqual(dropped.map((g) => [g.getItem().getId(), g.getItem().getAmount()]).sort((a, b) => a[0] - b[0] || a[1] - b[1]),
-    [[COINS, 100], [ABYSSAL_WHIP + 1, 2]], "dropped at their feet as stacks: the whips noted");
+    [[COINS, 100 + 25], [ABYSSAL_WHIP + 1, 2]], "dropped at their feet as stacks: the whips noted, the coins with the tutorial's 25");
   for (const g of dropped) assert.ok(core.Location.isSameTile(g.getPosition(), ultimate.getLocation()), "where they arrived");
   for (const g of dropped) core.ItemOnGroundManager.deregister(g);
 
@@ -707,8 +739,8 @@ test("arriving in Lumbridge gives the OSRS starter kit unless the world sets its
   console.warn = () => {};
   try { PluginManager.emitPlayerProcess({ player: huge }); } finally { console.warn = warn; }
   const hugeDrops = [...core.World.getItems().values()].filter((g) => g && !g.isPendingRemoval() && g.getOwner() === "tutorial-uim-huge");
-  assert.deepEqual(hugeDrops.map((g) => [g.getItem().getId(), g.getItem().getAmount()]), [[COINS, 2147483647]],
-    "an amount above the stack limit is skipped; the limit itself is allowed");
+  assert.deepEqual(hugeDrops.map((g) => [g.getItem().getId(), g.getItem().getAmount()]), [[COINS, 2147483647], [COINS, 25]],
+    "an amount above the stack limit is skipped; the limit itself is allowed, and the tutorial's coins lie beside it");
   for (const g of hugeDrops) core.ItemOnGroundManager.deregister(g);
 
   kit = [];
@@ -977,6 +1009,42 @@ test("the tutorial bank booth gives its 25 coins once, however often it is click
   booth();
   booth();
   assert.equal(coinsEverywhere(), 25, "no more coins from clicking again");
+});
+
+// The Wiki has the coins banked for everyone; an Ultimate Ironman could never take them out.
+test("an Ultimate Ironman gets the tutorial's 25 coins in hand on arrival, whenever they chose the mode", () => {
+  const at = new core.Location(3122, 3124, 0);
+  const booth = (player) => {
+    const object = new core.GameObject(core.ObjectIdentifiers.BANK_BOOTH_7, at, 10, 0, null);
+    PluginManager.emitObjectInteraction({ player, object, objectId: core.ObjectIdentifiers.BANK_BOOTH_7, clickType: 1, location: at, handled: false });
+  };
+  const { COINS } = core.ItemIdentifiers;
+  const banked = (player) => player.getBanks().reduce((sum, bank) => sum + (bank?.getAmount(COINS) ?? 0), 0);
+  const ultimate = (player) => player.setAttribute("ironman:mode", "ultimate");
+  const ways = {
+    "without the booth": ultimate,
+    "after the booth": (player) => { booth(player); assert.equal(banked(player), 25); ultimate(player); },
+    "after dragging the booth's coins to a tab of their own": (player) => {
+      booth(player);
+      core.Bank.moveToTab(player, 0, COINS, 1);
+      assert.deepEqual([player.getBank(0).getAmount(COINS), player.getBank(1).getAmount(COINS)], [0, 25]);
+      ultimate(player);
+    },
+    "before the booth": (player) => { ultimate(player); booth(player); booth(player); assert.equal(banked(player), 0); },
+  };
+  const arrive = (play) => {
+    const { player, sent } = tutorialPlayer(510, 3122, 3123);
+    play(player);
+    player.setAttribute(PROGRESS, 680);
+    player.setLocation(new core.Location(3222, 3218, 0));
+    PluginManager.emitPlayerProcess({ player });
+    assert.equal(progress(player), 1000);
+    return { inHand: amount(player, COINS), banked: banked(player) };
+  };
+  for (const [when, play] of Object.entries(ways)) {
+    assert.deepEqual(arrive(play), { inHand: 25, banked: 0 }, when);
+  }
+  assert.deepEqual(arrive(booth), { inHand: 0, banked: 25 }, "anyone else");
 });
 
 test("a new league or Grid Master character never starts the tutorial", () => {

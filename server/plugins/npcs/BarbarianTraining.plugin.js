@@ -32,8 +32,8 @@
  * progress: taught, an oak-log bow fire, then acknowledgement (cache varbit brut_fire, same
  * 1/2/3 stages). It does not change Logs' lighting permissions. Once Otto is told, he also
  * explains pyre ships ("I have completed firemaking with a bow. What follows this?", cache
- * varbit brut_craft_ship = 1): with both, the whirlpool into the Ancient Cavern opens
- * (world/data/loc-teleport-sync.json, Wiki: Ancient Cavern). Chewed bones on a pyre ship
+ * varbit brut_craft_ship = 1): after it the whirlpool takes the player into the Ancient Cavern,
+ * before it down the river (barbariantraining/Whirlpool.BarbarianTraining.js). Chewed bones on a pyre ship
  * (skills/firemaking/BarbarianPyres' "barbarian-pyre:built", any logs) after that lesson make it
  * 2, and "I've created a pyre ship!" (the transcript's "Firemaking - Speaking to Otto after
  * creating a pyre ship") makes it 3: the training done. Mangled bones do not count (Wiki).
@@ -41,6 +41,7 @@
 
 const Hastae = require("./barbariantraining/Hastae.BarbarianTraining");
 const Miniquest = require("./barbariantraining/Miniquest.BarbarianTraining");
+const Whirlpool = require("./barbariantraining/Whirlpool.BarbarianTraining");
 
 const STATE_ATTRIBUTE = "barbarian-training";
 /**
@@ -174,6 +175,7 @@ function state(player) {
   current.spear = stage(current.spear);
   current.hasta = stage(current.hasta);
   current.introduced = current.introduced === true;
+  current.triedPool = current.triedPool === true;
   if (saved !== current) player.setAttribute(STATE_ATTRIBUTE, current);
   return current;
 }
@@ -255,6 +257,7 @@ function sync(player) {
   const sender = player.getPacketSender();
   for (const [section, varbit] of Object.entries(VARBITS)) sender.sendVarbit(varbit, current[section]);
   sendMiniquest(player);
+  sender.sendVarbit(Whirlpool.TRIED_VARBIT, current.triedPool ? 1 : 0);
 }
 
 function loggedIn({ player }) {
@@ -266,6 +269,22 @@ function setStage(player, section, value) {
   player.getPacketSender().sendVarbit(VARBITS[section], value);
   sectionMoved(player);
 }
+
+/** The whirlpool's view of the training: the pyre-ship lesson, and brut_tried_pool, saved with the stages. */
+const WHIRLPOOL_TRAINING = {
+  taught: (player) => state(player).pyreShips >= TASKED,
+  tried: (player) => state(player).triedPool,
+  setTried(player) {
+    state(player).triedPool = true;
+    player.getPacketSender().sendVarbit(Whirlpool.TRIED_VARBIT, 1);
+  },
+};
+/** The whirlpool's handlers (Whirlpool.BarbarianTraining), made at registration. */
+let whirlpool;
+const diveIn = (event) => whirlpool.diveIn(event);
+const routeToWhirlpool = (event) => whirlpool.routeToWhirlpool(event);
+const holdWhirlpoolLogout = (event) => whirlpool.holdLogout(event);
+const finishWhirlpoolDiveOnLogout = (event) => whirlpool.finishDiveOnLogout(event);
 
 /** "barbarian-training:farming-stage": skills/farming changed a barbarian Farming stage. */
 function farmingStage(request) {
@@ -945,6 +964,7 @@ function attach(pluginApi) {
   core = api.core;
   api.persistAttribute(STATE_ATTRIBUTE, {});
   hastae = Hastae.createHastae(api, { play, ask, near, restricted, canConvertSpears, learnedHastae });
+  whirlpool = Whirlpool.createWhirlpool(api, WHIRLPOOL_TRAINING);
   quest = Miniquest.register(api, { read: sectionStages, stage: miniquestStage, write: writeSections });
   api.onCustomEvent("barbarian-training:complete", completeQuietly);
   api.onCustomEvent("barbarian-training:firemaking-complete", firemakingComplete);
@@ -955,6 +975,10 @@ function attach(pluginApi) {
   api.onCustomEvent("firemaking:success", madeBowFire);
   api.onCustomEvent("barbarian-pyre:built", builtPyre);
   api.onObjectInteraction(BED, { Search: searchBed });
+  api.onBeforeObjectInteraction(diveIn);
+  api.onObjectRoute(routeToWhirlpool);
+  api.onCanLogout(holdWhirlpoolLogout);
+  api.onPlayerLogout(finishWhirlpoolDiveOnLogout);
   api.onCustomEvent("fishing:success", caughtFish);
   api.onCustomEvent("fishing:unlocked", answerFishingUnlock);
   api.onCustomEvent("shop:stock-visible", stockVisible);
@@ -974,5 +998,5 @@ module.exports = {
   dependsOn: ["NpcDialogues", "Farming", "TreasureTrails"],
   register: attach,
   _test: { hastae: () => hastae, STATE_ATTRIBUTE, VARBITS, TOPIC, TASKED, DONE, TOLD, LEARNED, ROD_TAKEN, ROD_NO_SPACE, state, topics, topicLines, answerUnlock, answerBarehand, talkToOtto,
-    searchBed, caughtFish, madePotion, setStage, builtPyre, stockVisible, ALCHEMY_SHOP, MINIQUEST_VARBIT, loggedIn, INTRO },
+    searchBed, caughtFish, madePotion, setStage, builtPyre, stockVisible, ALCHEMY_SHOP, MINIQUEST_VARBIT, loggedIn, INTRO, WHIRLPOOL_TRAINING },
 };

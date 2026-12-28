@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-26, branch fix/dt2-boss-bars-leave: the boss health bar (hpbar_hud) in the quest's fights with Duke Sucellus and with Kasonde in the Stranglewood's temple follows the fight and goes with it, as in rsprox 1703 (revision 226, world 367, an ordinary members' world). The awake Duke's bar (12195) has his hitpoints on every tick, down to 0 with his last hit (10946 to 11230); it stood at its full number through the whole fight. He has 360 hitpoints, as that bar shows him with (360 of 360 at 10935, and each hit goes down from there); he had the 330 of the Wiki's quest form (revision 15432780), which gives no source for it. It fades with the kill count, 4 ticks after his death animation, and is gone 4 ticks later (11231, 11235, 11239); it stayed for good. Kasonde's (12262) reaches 0 with his last hit (4132) and fades 4 ticks after he turns, gone 4 ticks later (4133, 4137, 4141); it kept his last hitpoints and faded as he turned. Both go at once with a player who leaves the asylum or the temple, by whatever way; no recording leaves either fight, so that is ours, as with the Ancient Guardian's. Only their own bar is hidden: another boss's stays. Checked by server/tests/dt2-boss-bars.test.cjs with the player's own attacks.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DesertTreasureII.Quest.js",
+    "server/tests/dt2-boss-bars.test.cjs"
+  ]
+}

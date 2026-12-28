@@ -20,11 +20,64 @@ Fresh route with real dog routes, three puppies and a stuffed dog crafted from d
 - **fixed** Baraek's paid-fur dialogue gave neither fur nor payment; the fix is merged and verified live (100 → 80 coins, +1 fur). [#1238](https://github.com/RSPSApp/tsps/pull/1238)
 - **open (unconfirmed)** After the den route ended, the stray dog walked off her den tile while the player waited. She was reachable again, and her Interact then started the cook route. Not confirmed as a bug; check the den end state if a rerun shows her missing from the den.
 
+## As recorded
+
+Two recordings of the whole quest are public, both revision 243 on normal worlds by accounts that had done Gertrude's Cat:
+[A](https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=1971&to=3482#t1971) (2026-12-12, world 566, ticks
+1971 to 3482) and [B](https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/?from=300&to=1780#t300) (2026-12-22,
+world 426, ticks 300 to 1780). Where they differ it says so.
+The code is `server/plugins/quests/quests/ARuffSituation.Quest.js`, with the parts named below in `server/plugins/quests/ruff/`.
+
+**Boxes.** A shows 255 chat boxes with words and B 254, the same but for one line only A's player clicked for (A t2320); three of
+them come twice, so 252 and 251 without the repeats. Each repeat is a talk the player closed and began again: by a click on the dog (A t2587
+and t2589, B t925 and t927), by a walk and a click on the goblins' puppy (A t2946 and t2948, B t1266 and t1269), and by a walk and a click
+on the dog (A t3259 and t3271, B t1547 and t1560). All of A's, in order, are in `server/tests/helpers/a-ruff-situation-lines.cjs`
+with interface, head, animation, name and words.
+The same bark has other heads from talk to talk, so the dog's lines are looked up by talk (`barks` in the quest's data file). Talia's
+introduction sets varbit 15911 as she asks for someone worldly (A t2043).
+
+**Two lines are not the player's.** "It bigger before." and "Picklenose not lie! Dog bigger before." are Picklenose's (head 16521). The Wiki's
+transcript gives them to the player and `npc-dialogues.json`, which comes from osrsreboxed-db, repeats it; the quest corrects those two
+steps until it is mended there.
+
+**Heads with no public recording.** Talia's eight lines after the quest keep the animations main had. They come from the private captures
+[the pair page](../../p2p-varlamore-pair-parity.md) names, whose ticks for these lines are not known: unverified. Every other line of
+a variant neither recording plays has the transcript's words and the default presentation, but a whole sentence of four words or more
+that one of them also has, by the same side.
+
+**The den.** Each thing is one box, and what it shows a second one, which sets its flag (A t2327 to t2360, B t666 to t697).
+
+**The sniff.** "The stray dog sniffs the air..." is an ordinary box with "Click here to continue", and stage 80 comes with its Continue: A shows it at
+t2971 and continues it at t2974, B shows it at t1290, continues it at t1292 and has the stage at t1293.
+
+**The dog who follows.** Varps 447 and 448 name her from stage 55 until the goblins are gone at 70 (A t2601 to t2944), with neither 15897
+nor 15898 set. While a pet is out they stay the pet's, for the client gives a pet its menu only while they name it (ours: neither
+recording has a pet out). She barks at the bank every six ticks and mutters in her den every ten. The goblins go four ticks into their dark, and the
+talk goes on two ticks after (A t2940 to t2946, B t1260 to t1266). Their puppy is picked up as its line is continued, and is in the pack a tick later.
+
+**Limits of this part.** The guided walks, other private scenes, combat, hand-in and public shelter are still main's.
+A player who leaves the talk after the third rescue is at stage 105. Clicking the dog then only gives her two reminder lines, and Talia
+starts the walk to the shelter again, so the route does not stall. The uninterrupted route test credits both kills directly.
+The goblin waiting spot (15898), waiting puppies at 45 and 100, the Varrock limit, ordinary bank dog 16494 and cat equipment dialogue remain open.
+The second outlaw has 13 HP in osrsreboxed-db instead of the recorded 20 (A3193, B1505).
+The generated dialogue also inherits the spelling “apprencticeship”. Both data corrections belong in osrsreboxed-db.
+
+**Ours, with no public recording:**
+
+- Scoped dialogue checks movement and replacement windows before continuing. Adoption and pet release have separate handlers.
+- The craft choice checks the grain and fur objects in their clicked slots. The stuffed dog consumes those slots immediately.
+  Grain only triggers the pouch menu. Shared Leather Crafting takes four furs by id two ticks later and can spend different copies.
+  Moving the same object away and back between checks is invisible.
+- The words of every refusal, reminder and talk the two runs did not have are the Wiki's.
+- A dismissed dog waits in her den with varbit 15897 set: the name (`dogq_stray_follower`) and the cache's NPC 16503 suggest it.
+- At stage 66 the goblins resume after the gift. Before the fourth tick of the fade, interruption leaves the gift resumable. Once the goblins have left, the puppy is available.
+  A replacement fade retains its own mount. The delayed pickup checks the talk again before granting the puppy.
+
 ## Runs
 
 ### 2026-10-30 · agent · claude-haiku-5-5
 
-- **Source:** full start-to-finish run on the `Tester` account from `upstream/main` `f4d1ea6cb`, after the 2026-10-25 pass. The quest's own file had not changed since that pass; this run was made because shared transcript and chatbox code changed on 2026-10-30.
+- **Source:** full start-to-finish run from `upstream/main` `f4d1ea6cb`, after the 2026-10-25 pass. The quest's own file had not changed since that pass; this run was made because shared transcript and chatbox code changed on 2026-10-30.
 - **Start:** fresh (varbit 15889 = 0, varp 5742 = 0, empty inventory).
 - **Setup declared:** coins (100), grain, needle, thread and bear fur for the stuffed dog. Bear fur was supplied rather than taken from a grizzly drop.
 - **Stages:** 0 → 5 (Talia) → 10 (Gertrude's "Gertrude.") → 15 (Gertrude's lost dogs) → 20 (dog leads) → 25 (den) → 30–35 (three den inspections) → 40 (cook scene) → 50 (first puppy) → 55 → 60 (goblin plan) → 65 (stuffed dog) → 75 (goblin trade, second puppy) → 80 (third search) → 85 (outlaw scene) → 90 (both outlaws killed) → 95 (rescue) → 120 (shelter handover).

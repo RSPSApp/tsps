@@ -40,6 +40,27 @@ export function clampDragTarget(
     return { x, y };
 }
 
+/** Sets draggedOnWidget: the topmost widget under the cursor that can take the dragged one. */
+export function updateDropTarget(
+    frame: WidgetInputFrame,
+    widgetManager: WidgetManager,
+    widgetInteraction: WidgetInteractionController,
+): void {
+    const { mx, my } = frame;
+    widgetInteraction.lastDragHitX = mx;
+    widgetInteraction.lastDragHitY = my;
+    widgetInteraction.draggedOnWidget = findDropTarget(
+        frame.allRoots,
+        mx,
+        my,
+        frame.visibleMap,
+        frame.getStaticChildren,
+        (widget: any) => (widgetManager?.getWidgetFlags?.(widget) ?? widget?.flags ?? 0) | 0,
+        widgetInteraction.clickedWidget.uid,
+        frame.getInterfaceParentRoots,
+    );
+}
+
 export function processWidgetDragInput(
     deps: WidgetInputControllerDeps,
     frame: WidgetInputFrame,
@@ -47,7 +68,7 @@ export function processWidgetDragInput(
     widgetInteraction: WidgetInteractionController,
     isHolding: boolean,
 ): void {
-    const { mx, my, allRoots, visibleMap, getStaticChildren, getInterfaceParentRoots } = frame;
+    const { mx, my } = frame;
     // Drag handling - drag only initiates for widgets with drag capability
     if (widgetInteraction.clickedWidget && isHolding && widgetInteraction.isWidgetDraggable(widgetInteraction.clickedWidget)) {
         // OSRS counts drag dead time in 20ms client cycles, not render frames; counting
@@ -312,27 +333,10 @@ export function processWidgetDragInput(
                 } catch {}
             }
 
-            // Track draggedOnWidget - the widget under the cursor that can receive drops.
-            // This is updated every frame while dragging, checking widgets under mouse.
-            //
-            // PERF: Only recalculate when mouse has actually moved
-            if (mx !== widgetInteraction.lastDragHitX || my !== widgetInteraction.lastDragHitY) {
-                widgetInteraction.lastDragHitX = mx;
-                widgetInteraction.lastDragHitY = my;
-
-                // PERF: Use optimized findDropTarget instead of collecting all hits
-                const getFlags = (widget: any) =>
-                    (widgetManager?.getWidgetFlags?.(widget) ?? widget?.flags ?? 0) | 0;
-                widgetInteraction.draggedOnWidget = findDropTarget(
-                    allRoots,
-                    mx,
-                    my,
-                    visibleMap,
-                    getStaticChildren,
-                    getFlags,
-                    w.uid,
-                    getInterfaceParentRoots,
-                );
+            // Looked up again each client cycle, not only as the cursor moves: a list that scrolls
+            // under a cursor held still puts another row beneath it.
+            if (dragEventDue || mx !== widgetInteraction.lastDragHitX || my !== widgetInteraction.lastDragHitY) {
+                updateDropTarget(frame, widgetManager, widgetInteraction);
             }
 
             if (dragEventDue) {

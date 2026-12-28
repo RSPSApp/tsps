@@ -13,8 +13,8 @@
  * - The Icelords' pen door (21167) opens from the first kill (t3535); the chasm (21035) is the way out: "You escape
  *   back to the surface." on 2630,4013,1 (t3567-3576). Before the kill: "The Ice Lords prevent your escape."
  * - The penguin bongos: the leather on a mahogany plank (t3254, seq 5140), at an unboosted 30 Crafting (the Wiki); made the
- *   tick after the click with 25 Crafting XP (normal-world 243/930053, click t3254, made t3255); the instruments outside the suit: "You must
- *   be wearing the penguin suit to play these." (t2156). The clockwork book opens its page (503, t603).
+ *   tick after the click with 25 Crafting XP (normal-world 243/930053, click t3254, made t3255). Play on the instruments
+ *   is Instruments.ColdWar.js's. The clockwork book opens its page (503, t603).
  */
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const Crafting = require("../../skills/crafting/Shared.Crafting");
@@ -48,7 +48,7 @@ const COURSE_CAM_LOOK = [2644, 4042, 300];
 const COURSE_CAM_MOVE_RATES = { rate: 1, rate2: 90 };
 const COURSE_CAM_LOOK_RATES = { rate: 90, rate2: 90 };
 
-module.exports = function createWorld(api, ids, state, suit, scenes, talk, course) {
+module.exports = function createWorld(api, ids, state, suit, scenes, talk, course, instruments) {
   const { Animation, Graphic, Location } = api.core;
   const { NPC, ITEM, LOC, SEQ, GFX, IF } = ids;
   const { Scenes } = scenes;
@@ -360,9 +360,9 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
       player.getPacketSender().sendInterface(IF.BOOK);
       return;
     }
-    if ((itemId === ITEM.COWBELLS || itemId === ITEM.BONGOS) && event.option === "Play") {
+    if (instruments.isInstrument(itemId) && event.option === "Play") {
       event.handled = true;
-      if (!suit.transformed(player)) player.sendMessage("You must be wearing the penguin suit to play these.");
+      instruments.play(player, itemId);
     }
   }
 

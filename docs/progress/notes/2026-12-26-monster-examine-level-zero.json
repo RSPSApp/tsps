@@ -1,0 +1,12 @@
+{
+  "item": "Core engine/Plugin runtime",
+  "note": "2026-12-26, branch fix/monster-examine-level-zero: the Bestiary and Monster Examine plugins leave the combat level out for a creature that has none (0): on its card, in the details window, in the Find messages and in the map title. They used to read 'Level 0'. Ours: both windows are custom. Verified by server/tests/bestiary.test.cjs and client/tests/bestiary-interface.test.ts. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/interface/Bestiary.entry.js",
+    "server/plugins/interface/bestiary/Catalog.Bestiary.js",
+    "server/plugins/interface/bestiary/Layout.Bestiary.js",
+    "server/plugins/interface/monsterexamine/Facts.MonsterExamine.js",
+    "server/tests/bestiary.test.cjs",
+    "client/tests/bestiary-interface.test.ts"
+  ]
+}

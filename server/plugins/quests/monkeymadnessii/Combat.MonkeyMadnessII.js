@@ -332,7 +332,9 @@ function attach(api, { lifecycle, contains, sceneFor }) {
   /** A hit from an attempt that has ended (a retreat, a death, the player gone) does nothing. */
   function incoming({ player, hit }) {
     if (!attacks.has(hit)) return;
-    if (!live(attacks.get(hit), player)) hit.setTotalDamage(0);
+    if (live(attacks.get(hit), player)) return;
+    for (const splat of hit.getHits()) splat.cancel();
+    hit.updateTotalDamage();
   }
 
   /** Every hit the player makes on him counts towards the spell's push or pull, misses too. */

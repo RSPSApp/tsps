@@ -339,6 +339,11 @@ function allowWeapons(request) {
   if (bh.inArena(request.attacker) && bh.inArena(request.target)) request.allowed = true;
 }
 
+/** Only a player who was attacked is held, not the one attacking (Wiki, PJ timer: not applied in Bounty Hunter). */
+function holdOnlyTheAttacked(query) {
+  if (bh.isArenaTile(query.character?.getLocation?.())) query.both = false;
+}
+
 /** An arena fight counts as a Wilderness fight (loot keys, PvP statistics). */
 function allowArenaKill(request) {
   if (bh.isArenaTile(request.killer?.getLocation?.()) && bh.isArenaTile(request.victim?.getLocation?.())) request.allowed = true;
@@ -398,6 +403,7 @@ module.exports = function attachArea(pluginApi, state) {
   api.onCustomEvent("phoenix-necklace:eligible", blockPhoenixNecklace);
   api.onCustomEvent("loot-keys:eligible-kill", allowArenaKeys);
   api.onCustomEvent("pvp:wilderness-fight", allowArenaKill);
+  api.onCustomEvent("pvp:pj-timer", holdOnlyTheAttacked);
   api.onCustomEvent("player-death:pvp-ground", claimPvpGround);
   api.onCustomEvent("gravestones:rules", noGraves);
   api.onCustomEvent("player:respawn", respawnInLobby);

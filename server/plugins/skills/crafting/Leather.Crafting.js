@@ -179,6 +179,24 @@ function handleNeedleOnLeather(event) {
   });
 }
 
+/**
+ * "crafting:sew-menu" { player, needleId, recipes, maxAmount, refuse? }: another plugin's hide sews as leather does (menu,
+ * pace, animation, reel). A recipe is { itemId, needs: [[id, amount]], level, xp, made, label? }; for a choice that
+ * cannot be made, `refuse(recipe)` tells the player why in the plugin's own way and returns true.
+ */
+function openSewMenu({ player, needleId, recipes, maxAmount, refuse }) {
+  Shared.stopCrafting(player);
+  Shared.openMakeMenu(player, {
+    title: LEATHER_MENU_TITLE,
+    mode: LEATHER_MENU_MODE,
+    items: recipes,
+    maxAmount,
+    choose: (recipe, amount) => {
+      if (!refuse?.(recipe)) startLeatherCrafting(player, recipe, amount, needleId);
+    },
+  });
+}
+
 // ------------------------------------------------------------------ Hunters' Guild pouches
 
 let pouchTable = null;
@@ -418,6 +436,7 @@ module.exports = function attach(api) {
   api.onItemOnItem(handleNeedleOnLeather, { noted: false });
   api.onItemOnItem(handleNeedleOnFur, { noted: false });
   api.onCustomEvent("crafting:sew-pouch", answerSewPouch);
+  api.onCustomEvent("crafting:sew-menu", openSewMenu);
   api.onCustomEvent("crafting:use-thread", useThreadRequest);
   api.onItemOnItem(handleCombine, { noted: false });
 };

@@ -5,7 +5,7 @@ const AIR_GUITAR_UNLOCKED_ATTRIBUTE = "music:air-guitar-unlocked";
 const MUSIC_UNLOCK_VARPS = [
   20, 21, 22, 23, 24, 25, 298, 311, 346, 414, 464, 598, 662, 721,
   906, 1009, 1338, 1681, 2065, 2237, 2950, 3418, 3575, 4066, 4411,
-  4944, 5238,
+  4944, 5238, 6014,
 ];
 
 function trackIds(trackNames) {

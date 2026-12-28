@@ -10,6 +10,8 @@
  * Wiki: https://oldschool.runescape.wiki/w/Tombs_of_Amascut
  */
 
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
+
 const state = { api: null, core: null };
 
 function bind(api) {
@@ -72,6 +74,7 @@ const VARBIT = {
   MET_TRADER: 14462,
   /** The client's busy flag, up while a message box or a cinematic holds the player. */
   BUSY: 12393,
+  MINIMAP_STATE: 6719,
   /** TOA_KICKED_FROM_RAID: 1 from the timer start, 0 at every exit. */
   KICKED_FROM_RAID: 3211,
   /** Smelling salts' time left, in 25-tick steps, and whether liquid adrenaline is working. */
@@ -134,6 +137,8 @@ const HEALTH_BAR = {
   KEPHRI_OVERLORD: { id: 17, width: 60 },
   /** Akkha, every form. */
   AKKHA: { id: 19, width: 100 },
+  /** Ba-Ba, every form. */
+  BABA: { id: 21, width: 140 },
   /** Zebak, both forms. */
   ZEBAK: { id: 20, width: 120 },
   /** Kephri's enrage form. */
@@ -154,10 +159,11 @@ const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY_GROUP = 174;
 /** Every recording: script 948 over 50 cycles, the move 4 ticks after, 2 more until it's gone. */
 const FADE_CYCLES = 50;
-const FADE_MOVE_TICKS = 4;
+const FADE_MOVE_TICKS = 3;
 const FADE_CLEAR_TICKS = 2;
+const MINIMAP_HIDDEN = 2;
 /** A wipe's retry: live's fade out at 541 and back in at 546 (rev 243 capture). */
-const FADE_WIPE_TICKS = 5;
+const FADE_WIPE_TICKS = 4;
 
 /** Interface event masks (if_setevents). */
 const EVENT = {
@@ -215,7 +221,7 @@ const ROOMS = {
       { minX: 3957, minY: 5404, maxX: 3960, maxY: 5414 },
       { minX: 3952, minY: 5406, maxX: 3957, maxY: 5410 },
     ],
-    osmumten: { x: 3928, y: 5408, z: 0 },
+    osmumten: { x: 3928, y: 5408, z: 0, face: 4 },
   },
   SCABARAS_PUZZLE: {
     key: "SCABARAS_PUZZLE", name: "Test of Isolation", path: "SCABARAS", puzzle: true,
@@ -229,7 +235,7 @@ const ROOMS = {
     spawn: { x: 3535, y: 5408, z: 0 }, spread: { x: 0, y: 2 },
     challenge: { x: 3544, y: 5408, z: 0 },
     bounds: { minX: 3543, minY: 5400, maxX: 3559, maxY: 5416, z: 0 },
-    osmumten: { x: 3558, y: 5408, z: 0 },
+    osmumten: { x: 3558, y: 5408, z: 0, face: 3 },
   },
   HET_PUZZLE: {
     key: "HET_PUZZLE", name: "Test of Strength", path: "HET", puzzle: true,
@@ -245,7 +251,7 @@ const ROOMS = {
     spawn: { x: 3696, y: 5407, z: 1 }, spread: { x: 0, y: 0 },
     challenge: { x: 3689, y: 5408, z: 1 },
     bounds: { minX: 3670, minY: 5395, maxX: 3691, maxY: 5419, z: 1 },
-    osmumten: { x: 3673, y: 5407, z: 1 },
+    osmumten: { x: 3673, y: 5407, z: 1, face: 4 },
   },
   APMEKEN_PUZZLE: {
     key: "APMEKEN_PUZZLE", name: "Test of Companionship", path: "APMEKEN", puzzle: true,
@@ -260,7 +266,7 @@ const ROOMS = {
     spawn: { x: 3792, y: 5408, z: 0 }, spread: { x: 0, y: 0 },
     challenge: { x: 3800, y: 5408, z: 0 },
     bounds: { minX: 3796, minY: 5399, maxX: 3823, maxY: 5418, z: 0 },
-    osmumten: { x: 3817, y: 5408, z: 0 },
+    osmumten: { x: 3817, y: 5408, z: 0, face: 3 },
   },
   WARDENS_P1: {
     key: "WARDENS_P1", name: "Amascut's Promise", boss: "The Wardens", wardens: true,
@@ -413,19 +419,32 @@ function fade(player, out) {
 /**
  * Fades out, runs `action` while the screen is black, then fades back in. `after` runs as the fade
  * goes (the raid's HUD takes its place, 227/01852 ticks 10801-10807); without it the overlay closes.
- * `ticks` is how long the screen stays black: 4 as every room change has it, 5 for the retry after
- * a wipe (a two-minute failure's fade out at 541 and back in at 546 in the rev 243 capture).
+ * The move is `ticks` after the fade out and the fade back in a tick after the move, with the
+ * minimap blacked out from the tick after the fade out and `busy` held until the fade in (live's
+ * exits: fade T, minimap T+1, rebuild T+3, fade in T+4, HUD T+6). `ticks` is 3 as every room
+ * change has it, 4 for the retry after a wipe (a two-minute failure's fade out at 541 and back in
+ * at 546 in the rev 243 capture).
  */
 function fadeMove(player, action, after = null, ticks = FADE_MOVE_TICKS) {
   fade(player, true);
+  setVarbit(player, VARBIT.BUSY, 1);
+  later(player, 1, () => setVarbit(player, VARBIT.MINIMAP_STATE, MINIMAP_HIDDEN));
   later(player, ticks, () => {
     action();
-    fade(player, false);
-    later(player, FADE_CLEAR_TICKS, () => {
-      if (after) after();
-      else player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+    later(player, 1, () => {
+      fade(player, false);
+      setVarbit(player, VARBIT.MINIMAP_STATE, 0);
+      setVarbit(player, VARBIT.BUSY, 0);
+      later(player, FADE_CLEAR_TICKS, () => {
+        if (after) after();
+        else player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+      });
     });
   });
+}
+
+function setVarbit(player, id, value) {
+  player.getPacketSender().sendVarbit(id, value);
 }
 
 /** The captured messages' "Join him..." / "Join her...". */
@@ -468,7 +487,7 @@ function setHealthBar(npc, bar) {
 }
 
 function jingle(player, id) {
-  player.getPacketSender().sendJingle(id, 0);
+  player.getPacketSender().sendJingle(id, 0, { silenceFirst: true });
 }
 
 /** A graphic with an explicit delay (client cycles) and height; Graphic's own overloads guess. */
@@ -480,17 +499,38 @@ function gfx(id, { delay = 0, height = 0 } = {}) {
   return graphic;
 }
 
+/** Live sends a room's tile graphics out to 31 tiles (Path of Crondis' clouds), past the engine's 15. */
+const GRAPHIC_RANGE = 32;
+
 function graphicAt(viewer, id, location, { delay = 0, height = 0 } = {}) {
-  viewer.getPacketSender().sendGlobalGraphic(gfx(id, { delay, height }), location);
+  viewer.getPacketSender().sendGlobalGraphic(gfx(id, { delay, height }), location, GRAPHIC_RANGE);
 }
 
-/** The room's own damage: it has no attacker, so it carries the raid's mark (Raid.damageTaken). */
+/**
+ * The room's own damage: it has no attacker, so it carries the raid's mark (Raid.damageTaken). A path's puzzle, a trap
+ * or a fall; a boss's hit is `bossHit`.
+ */
 function damage(target, amount) {
   const { HitDamage, HitMask } = core();
   if (!target || amount <= 0 || target.getHitpoints() <= 0) return;
   const hit = new HitDamage(Math.trunc(amount), HitMask.RED);
   hit.__toaRoom = true;
   target.getCombat().getHitQueue().addPendingDamage([hit]);
+}
+
+/**
+ * `damage` that is a boss's or its fight's hit, which Block on Dinh's bulwark reduces (HitDamage.markMonsterHit). Returns
+ * what Block leaves of it, for what a boss gets by it: more than the target has left, if it is. `carried`: a tick of the
+ * burn or bleed it left on them (HitDamage.markStatusDamage).
+ */
+function bossHit(target, amount, { carried = false } = {}) {
+  const { HitDamage, HitMask } = core();
+  if (!target || amount <= 0 || target.getHitpoints() <= 0) return 0;
+  const hit = blockNow(target, new HitDamage(Math.trunc(amount), HitMask.RED).markMonsterHit());
+  hit.__toaRoom = true;
+  if (carried) hit.markStatusDamage();
+  target.getCombat().getHitQueue().addPendingDamage([hit]);
+  return hit.getDamage();
 }
 
 /**
@@ -721,6 +761,7 @@ module.exports = {
   gfx,
   graphicAt,
   damage,
+  bossHit,
   kill,
   escapeCrystalId,
   highlight,

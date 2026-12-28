@@ -47,7 +47,7 @@ test('the arrows cycle a body part through its selectable kits, and a colour thr
   clickDesign({ player, buttonId: button(15) });
   assert.equal(state.look[1], heads[heads.length - 1], 'head left wraps');
   clickDesign({ player, buttonId: button(62) });
-  assert.equal(state.look[12], 12, 'skin left wraps to purple, the last open colour');
+  assert.equal(state.look[12], 12, 'skin left wraps to purple, the last open colour without red');
 });
 
 const SKIN_LEFT = button(62), SKIN_RIGHT = button(63);
@@ -68,7 +68,22 @@ test('hw15_skincols opens black and white only; each unlock opens its own colour
   state.look[12] = 0;
   assert.deepEqual(skins(player, state, SKIN_LEFT, 4), [12, 10, 9, 7]);
   const all = designer([0, 0, 18, 26, 33, 36, 42, 10, 0, 0, 0, 0, 7], { [HW07]: true, [HW15]: true, [HW17]: true });
-  assert.deepEqual(skins(all.player, all.state, SKIN_RIGHT, 6), [8, 9, 10, 11, 12, 0]);
+  assert.deepEqual(skins(all.player, all.state, SKIN_RIGHT, 6), [8, 9, 10, 11, 12, 0], 'Halloween unlocks do not open red');
+});
+
+const RED = 'appearance:league-6-red-skin';
+
+test('league_6_red_skin_unlocked opens red after purple, and a locked red steps off', () => {
+  const locked = designer([0, 0, 18, 26, 33, 36, 42, 10, 0, 0, 0, 0, 12]);
+  assert.deepEqual(skins(locked.player, locked.state, SKIN_RIGHT, 1), [0], 'without the unlock, purple wraps to 0');
+  locked.state.look[12] = 13;
+  assert.deepEqual(skins(locked.player, locked.state, SKIN_RIGHT, 1), [0], 'a saved locked red steps to 0');
+  locked.state.look[12] = 13;
+  assert.deepEqual(skins(locked.player, locked.state, SKIN_LEFT, 1), [12], 'a saved locked red steps to purple');
+  const open = designer([0, 0, 18, 26, 33, 36, 42, 10, 0, 0, 0, 0, 12], { [RED]: true });
+  assert.deepEqual(skins(open.player, open.state, SKIN_RIGHT, 2), [13, 0]);
+  open.state.look[12] = 0;
+  assert.deepEqual(skins(open.player, open.state, SKIN_LEFT, 1), [13]);
 });
 
 test('a kept locked skin colour steps to its open neighbour, as in the browser designer', () => {
@@ -88,7 +103,9 @@ test('a completed Halloween event unlocks every Halloween skin colour and shows 
   assert.deepEqual([HW07, HW15, HW17].map((key) => state.attributes[key]), [true, true, true]);
   const ids = ['hw07_skincols', 'hw15_skincols', 'hw17_skincols'].map((name) => CacheDefinitions.getVarbitId(name));
   assert.deepEqual(ids, [4803, 4804, 6007], 'the cache varbits');
-  assert.deepEqual(state.varbits, ids.map((id) => [id, 1]));
+  assert.equal(CacheDefinitions.getVarbitId('league_6_red_skin_unlocked'), 13334);
+  assert.deepEqual(state.varbits, [...ids.map((id) => [id, 1]), [13334, 0]], 'Halloween does not unlock red');
+  assert.equal(state.attributes[RED], undefined);
 });
 
 test('body type B takes the first female kit of each part; Confirm closes the designer', () => {

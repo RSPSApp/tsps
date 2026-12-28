@@ -48,19 +48,14 @@ const open = (f) => f.player.getInterfaceId() === SCROLL;
 const close = (f) => h.dispatch(f, { type: "widget_action", widgetId: CLOSE, groupId: SCROLL, childId: 16, buttonNum: 1 });
 const lines = (f) => [0, 1, 2, 3, 4, 5, 6].map((i) => f.calls.filter(({ name, args }) => name === "sendString" && args[1] === FIRST_LINE + i).at(-1)?.args[0]);
 
-/** The id of every jingle in the packets the client was sent. */
-function jingles(f) {
-  const any = Buffer.from(encodePlayJingle(0, 0)), idAt = any.length - 5;
-  return f.packets.filter((p) => p.length === any.length && p.subarray(0, idAt).equals(any.subarray(0, idAt))).map((p) => p.readUInt16BE(idAt));
-}
-
 test("the scroll opens with live's model and lines as the last line is continued, before anything else is said", async (t) => {
   const f = await complete(t);
   assert.deepEqual([h.stage(f), open(f), h.shown(f)], [COMPLETE, true, null]);
   assert.deepEqual(lines(f), ["1 Quest Point", "1,500 Mining XP", "8,000 Coins", "A Memoir Page", "", "", ""]);
   assert.deepEqual(f.calls.filter(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === MODEL).map(({ args }) => args.slice(1, 3)), [[CRYSTAL, 400]]);
   assert.deepEqual(f.positions, [[MODEL, 78, 128]]);
-  assert.deepEqual(jingles(f), [QUEST_COMPLETE_3]);
+  const jingle = Buffer.from(encodePlayJingle(QUEST_COMPLETE_3, 5869));
+  assert.deepEqual(f.packets.filter((p) => p[0] === jingle[0]), [jingle]);
   const inventory = f.player.getInventory();
   assert.deepEqual([inventory.getAmount(COINS), inventory.getAmount(PAGE), inventory.getAmount(CRYSTAL)], [8000, 1, 0]);
 });

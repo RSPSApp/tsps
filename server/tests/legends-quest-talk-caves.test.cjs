@@ -571,6 +571,78 @@ test("Wiki, dark path: the glowing dagger is taken and Nezikchened summoned thro
   assert.equal(L.messages(again.f).filter((text) => /sense of loss/.test(text)).length, 0, "the Demon unit's opening lines");
 });
 
+/** What the player wields. */
+const worn = (f) => f.player.getEquipment().getItems()[h.core.Equipment.WEAPON_SLOT].getId();
+const wield = (f, id) => f.player.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, new h.core.Item(id, 1));
+
+test("the glowing dagger, worn or in the pack, goes as Nezikchened comes, on Continue when worn and one tick later from the pack", async (t) => {
+  for (const how of ["worn", "in the pack"]) {
+    const { f, npc } = spirit(t, NPC.ECHNED_ZEKIN, { stage: STAGE.DAGGER, items: how === "worn" ? [] : [ITEM.GLOWING_DAGGER], attributes: { [ATTR.VIYELDI]: 1 } });
+    if (how === "worn") wield(f, ITEM.GLOWING_DAGGER);
+    const held = () => worn(f) === ITEM.GLOWING_DAGGER || L.count(f, ITEM.GLOWING_DAGGER) === 1;
+    await h.talk(f, npc);
+    // e3c9417b t1342/1352 and fa746e61 t7181/7193.
+    L.checkHead(f, "Echned Zekin", "Aha, I see you have completed your task. I'll take that dagger from you now.", 589);
+    await L.until(f, "Ahhhhh, yes...");
+    L.checkHead(f, "Echned Zekin", "Ahhhhh, yes... I feel my power returning. Now, to deal with thee...", 589);
+    assert.ok(held(), `${how}: past the box that says he takes it`);
+    const from = L.messages(f).length;
+    await h.continueLine(f);
+    // e3c9417b t1356 worn. fa746e61 t7198 Continue, t7199 pack removal and opening.
+    if (how === "in the pack") {
+      assert.ok(held());
+      assert.equal(L.common.findSpawn(f.player, NPC.NEZIKCHENED), null);
+      assert.deepEqual(L.messages(f).slice(from), []);
+      h.tick(f);
+    }
+    assert.deepEqual([held(), Boolean(L.common.findSpawn(f.player, NPC.NEZIKCHENED))], [false, true], how);
+    assert.deepEqual(L.messages(f).slice(from), ["A terrible fear comes over you...", "You feel a terrible sense of loss...", "Nezikchened: Perish, Vacu!", "A sense of loss and dread comes over you."], how);
+    assert.equal(h.shown(f), null);
+  }
+});
+
+test("ours: only the dagger that was offered is taken, from where it was", async (t) => {
+  const inventory = (f) => f.player.getInventory();
+  const ids = (f) => inventory(f).getItems().slice(0, 4).map((item) => item?.getId() ?? -1);
+  // The second of two goes to Ungadulu, as it was the one used.
+  const two = shaman(t, { stage: STAGE.DAGGER, items: [ITEM.DARK_DAGGER, ITEM.SKETCH, ITEM.DARK_DAGGER] });
+  await L.useOn(two.f, ITEM.DARK_DAGGER, two.npc, 2);
+  await L.until(two.f, "Use this spell on the spirit.");
+  assert.deepEqual(ids(two.f), [ITEM.DARK_DAGGER, ITEM.SKETCH, ITEM.HOLY_FORCE, -1]);
+  // fa746e61 t7198-7199: the packed copy offered to Echned leaves one tick after Continue.
+  const { f, npc } = spirit(t, NPC.ECHNED_ZEKIN, { stage: STAGE.DAGGER,
+    items: [ITEM.GLOWING_DAGGER, ITEM.SKETCH, ITEM.GLOWING_DAGGER], attributes: { [ATTR.VIYELDI]: 1 } });
+  await L.useOn(f, ITEM.GLOWING_DAGGER, npc, 2);
+  await L.until(f, "Ahhhhh, yes...");
+  await h.continueLine(f);
+  assert.equal(L.count(f, ITEM.GLOWING_DAGGER), 2);
+  h.tick(f);
+  assert.deepEqual(ids(f), [ITEM.GLOWING_DAGGER, ITEM.SKETCH, -1, -1]);
+  // Put elsewhere before the step that takes it.
+  const cases = [
+    [shaman, NPC.UNGADULU, ITEM.DARK_DAGGER, "The Shaman takes the dagger"],
+    [(tt, options) => spirit(tt, NPC.ECHNED_ZEKIN, options), NPC.ECHNED_ZEKIN, ITEM.GLOWING_DAGGER, "Ahhhhh, yes..."],
+  ];
+  for (const [make, id, dagger, before] of cases) {
+    const { f, npc } = make(t, { stage: STAGE.DAGGER, items: [dagger] });
+    await L.useOn(f, dagger, npc);
+    await L.until(f, before);
+    inventory(f).set(5, inventory(f).getItems()[0]);
+    inventory(f).set(0, new h.core.Item(-1, 0));
+    await h.continueLine(f);
+    h.ticks(f, 3);
+    assert.deepEqual([L.count(f, dagger), L.count(f, ITEM.HOLY_FORCE), h.shown(f), L.common.findSpawn(f.player, NPC.NEZIKCHENED) ?? null], [1, 0, null, null], String(id));
+  }
+});
+
+test("a worn dark dagger is one he sees: Echned asks why the player is back, and gives no second one", async (t) => {
+  const { f, npc } = spirit(t, NPC.ECHNED_ZEKIN, { stage: STAGE.DAGGER });
+  wield(f, ITEM.DARK_DAGGER);
+  const said = await call(f, "echned", npc, ["I have to be going..."]);
+  assert.equal(said[0], "Echned Zekin: Why do you return when your task is still incomplete?");
+  assert.deepEqual([L.count(f, ITEM.DARK_DAGGER), worn(f)], [0, ITEM.DARK_DAGGER]);
+});
+
 test("Echned says nothing before the recess is lit or after the spring fight, and other NPCs are not this unit's", async (t) => {
   for (const stage of [STAGE.HEART_CRYSTAL, STAGE.DEMON_SPRING]) {
     const { f, npc } = spirit(t, NPC.ECHNED_ZEKIN, { stage });

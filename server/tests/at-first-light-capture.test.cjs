@@ -697,7 +697,7 @@ test("public recording 8c29c7615c86406f91d07e457a63a1a6 t1691: the trimmed fur's
   assert.equal(f.player.getInterfaceId(), 153);
   const of = (name) => sent.filter((call) => call[0] === name).map((call) => call.slice(2));
   const MODEL = (153 << 16) | 5;
-  assert.deepEqual(of("sendJingle").map(([id]) => id), [152]);
+  assert.deepEqual(of("sendJingle"), [[152, 6325]]);
   assert.deepEqual(of("sendItemOnInterfaces").filter(([uid]) => uid === MODEL), [[MODEL, I.TRIMMED_FUR, 400]]);
   assert.deepEqual(of("sendInterfacePosition").filter(([uid]) => uid === MODEL), [[MODEL, 78, 128]]);
   const line = (child) => of("sendString").findLast(([, uid]) => uid === ((153 << 16) | child))?.[0];

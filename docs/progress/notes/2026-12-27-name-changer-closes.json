@@ -1,0 +1,7 @@
+{
+  "item": "Client & interfaces/Login & world selection",
+  "note": "2026-12-27, branch fix/name-changer-closes: the Name Changer closes after a changed name; it stayed on its spinner (#10839). Verified by server/tests/display-name.test.cjs. Not looked at in a running client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/commands/NameChanger.DisplayName.js"
+  ]
+}

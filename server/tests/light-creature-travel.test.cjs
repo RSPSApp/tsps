@@ -59,7 +59,7 @@ function player(t, name, wgs, [x, y, z = 2], { lantern = true, league = null } =
     const send = on[method].bind(on);
     on[method] = (...args) => { const entry = format(...args); if (entry) log.push(entry); return send(...args); };
   };
-  spy(sender, "sendVarbit", (id, value) => [4606, 6719, 10827].includes(id) && `varbit ${id}=${value}`);
+  spy(sender, "sendVarbit", (id, value) => [4606, 6719, 10827, 12393].includes(id) && `varbit ${id}=${value}`);
   spy(sender, "sendSong", (id, fades) => `song ${id} ${fades?.fadeOutSpeed}`);
   spy(sender, "sendSound", (id) => `sound ${id}`);
   spy(sender, "sendCameraReset", () => "camera reset");
@@ -81,6 +81,8 @@ const useLantern = (p, npc) => PM.emitItemOnNpc({ player: p, target: npc, npcId:
   item: { getId: () => LANTERN }, itemId: LANTERN, slot: 0, interfaceId: 149 << 16, definition: definition(), handled: false });
 const menu = (p) => core.MultiChatboxPrompt.getPending(p);
 const pick = (p, option) => core.MultiChatboxPrompt.handleInterfaceActionClick({ player: p, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, slot: option });
+
+const busy = (entries) => entries.filter((entry) => entry.startsWith("varbit 12393"));
 
 /** Lantern on the creature, "into", and on to the tick of the last step over the drop. */
 function overTheDrop(p, npc) {
@@ -182,7 +184,7 @@ test("the way down plays as recorded, tick for tick", (t) => {
   const { p, since } = player(t, "ltdown", 900, [3226, 9529]);
   const npc = creature(3226, 9527);
   overTheDrop(p, npc);
-  since();
+  assert.deepEqual(busy(since()), ["varbit 12393=1"]);
   const seen = {};
   const step = (n) => { tick(); const entries = since(); if (entries.length) seen[n] = entries; };
   step(1); step(2);
@@ -213,7 +215,8 @@ test("the way down plays as recorded, tick for tick", (t) => {
   assert.deepEqual(seen[5], ["fade 0,0,0,255,50"]);
   assert.deepEqual(seen[21], ["fade 0,255,0,0,50"], "17 ticks into the fall");
   assert.deepEqual(seen[24], ["varbit 4606=0", "animation -1", "camera reset", "sound 1792"]);
-  assert.deepEqual(seen[26], ["varbit 6719=0", "fade 0,0,0,255,50"], "wgs_temple_instance stays 0 after the quest (234/3308)");
+  assert.deepEqual(seen[26], ["varbit 6719=0", "varbit 12393=0", "fade 0,0,0,255,50"],
+    "busy goes off with the screen (227/552 t14251, 227/1754 t19448); wgs_temple_instance stays 0 after the quest (234/3308)");
   assert.deepEqual(Object.keys(seen).map(Number), [1, 2, 3, 4, 5, 21, 24, 26], "and nothing else, no line on a later descent");
   assert.equal(p.getDialogueManager().isActive(), false);
   assert.equal(quest("while_guthix_sleeps").getStage(p), 900);
@@ -254,7 +257,7 @@ test("the quest's first descent has no menu, Movario's light spell and the playe
   tick();
   since();
   tick();
-  assert.deepEqual(since().filter((entry) => entry.startsWith("varbit")), ["varbit 6719=0", "varbit 10827=1"], "wgs_temple_instance (6902)");
+  assert.deepEqual(since().filter((entry) => entry.startsWith("varbit")), ["varbit 6719=0", "varbit 12393=0", "varbit 10827=1"], "wgs_temple_instance (6902)");
   assert.equal(p.getDialogueManager().isActive(), true, "their line comes with the screen");
   tick(2);
   assert.equal(p.getMovementQueue().isMovementBlocked(), false);
@@ -269,7 +272,7 @@ test("before Movario agrees the creature is refused", (t) => {
 test("a logout on the way down is saved on the ledge they left, never over the drop or in the fall", (t) => {
   for (const [name, wgs, start, ticks] of [["ltout1", 900, [3226, 9529], 0], ["ltout2", 900, [3224, 9504], 1],
     ["ltout3", 720, [3224, 9504], 10], ["ltout4", 710, [3226, 9529], 10]]) {
-    const { p } = player(t, name, wgs, start);
+    const { p, since } = player(t, name, wgs, start);
     const npc = creature(3224, start[1] < 9515 ? 9506 : 9527);
     if (wgs === 710) {
       useLantern(p, npc);
@@ -279,6 +282,8 @@ test("a logout on the way down is saved on the ledge they left, never over the d
     if (p.getArea()) PM.callArea(p.getArea(), "leave", p, true); // as Player.onLogout does, before the hooks
     PM.emitPlayerLogout({ player: p, username: p.getUsername() });
     assert.deepEqual(at(p), [...start, 2], name);
+    const sent = busy(since()); // other plugins' logout handlers send 0 as well
+    assert.deepEqual([sent[0], sent.at(-1)], ["varbit 12393=1", "varbit 12393=0"], name);
     assert.equal(p.getMovementQueue().isMovementBlocked(), false);
     assert.equal(p.getAttribute("music:hold") ?? null, null);
     assert.equal(npc.isScriptedMovement(), false, `${name}: the creature is free`);
@@ -311,6 +316,7 @@ test("a death on the way leaves the grave on the ledge they left, and the dead d
   const seen = new Set();
   for (let i = 0; i < 30; i++) { tick(); seen.add(at(dead.p).join()); }
   assert.deepEqual([...seen], ["3226,9529,2", "3222,3218,0"], "back on the ledge, then the ordinary respawn");
+  assert.deepEqual(busy(dead.since()), ["varbit 12393=1", "varbit 12393=0"], "not busy without the fall");
   assert.equal(dead.p.getMovementQueue().isMovementBlocked(), false);
   assert.equal(npc.isScriptedMovement(), false);
 });
@@ -331,7 +337,7 @@ test("taken out of the fall, the player gets the screen, minimap, camera and mov
   p.moveTo(new core.Location(3222, 3218, 0));
   tick();
   const entries = since();
-  for (const entry of ["varbit 4606=0", "varbit 6719=0", "camera reset"]) assert.ok(entries.includes(entry), entry);
+  for (const entry of ["varbit 12393=0", "varbit 4606=0", "varbit 6719=0", "camera reset"]) assert.ok(entries.includes(entry), entry);
   assert.equal(p.getMovementQueue().isMovementBlocked(), false);
   tick(30);
   assert.deepEqual(at(p), [3222, 3218, 0], "and stays where they were taken");

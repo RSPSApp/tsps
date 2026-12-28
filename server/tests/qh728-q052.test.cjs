@@ -1,10 +1,9 @@
 // The Great Brain Robbery (q052) registered-dispatch contract.
 // From server/: node --test tests/qh728-q052.test.cjs
 //
-// Fixture start: fresh stage 0. Every stage below is reached by dispatching the
-// registered NPC/object/item/dialogue handlers and the transcript's own condition
-// and action ids; only travel, combat damage and supplies are fixture-set. This
-// proves the handler graph, not a live playthrough or the Quest Helper overlay.
+// The registered handlers on their own, with the transcript's condition ids: what each answers
+// at a supplied stage. The steps themselves, talk by talk on a real player, are
+// tests/great-brain-robbery-capture.test.cjs.
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { Server } = require('../dist/Server');
@@ -311,205 +310,6 @@ function setup({ mockRescueStatus = true, registerRecipeForDisaster = false } = 
   };
 }
 
-function startQuest(h) {
-  h.setLocation(3681, 2963, 0);
-  h.playerLogin();
-  h.npc(core.NpcIdentifiers.BROTHER_TRANQUILITY, 'Talk-to');
-  assert.equal(h.transcripts.at(-1).variant, 'starting-off');
-  h.action('rsYDSe');
-  assert.equal(h.quest.getStage(h.player), 1);
-}
-
-test('fresh stage 0 reaches the Barrelchest hand-in through the registered handler graph', () => {
-  const h = setup();
-  const I = core.ItemIdentifiers;
-  const O = core.ObjectIdentifiers;
-  const N = core.NpcIdentifiers;
-  const E = core.Equipment;
-
-  startQuest(h);
-
-  // Statue, flooded stairs and peephole.
-  h.put(I.HAMMER, 1);
-  h.put(I.PLANK, 8);
-  h.put(I.BRONZE_NAILS, 38);
-  h.equip(E.HEAD_SLOT, I.FISHBOWL_HELMET);
-  h.equip(E.CAPE_SLOT, I.DIVING_APPARATUS);
-  h.dispatchObject(O.STATUE_76, 'Pull', new core.Location(3795, 2844, 0));
-  // The climb down the hole: harmony-tunnel.test.cjs.
-  h.dispatchObject(O.STAIRS_101, 'Repair', new core.Location(3829, 9254, 1));
-  assert.equal(h.transcripts.at(-1).variant, 'starting-off-exploring-the-island-before-investigating-the-statue-interacting-with-the-stairs-while-underwater');
-  h.condition('ifiDXn');
-  assert.equal(h.inventory.getAmount(I.PLANK), 4);
-  // The climb and the ladder to the library: great-brain-robbery-map-objects.test.cjs.
-  h.dispatchObject(O.PEEPHOLE, 'Peer-through', new core.Location(3817, 2844, 0));
-  h.condition('MRxv-w');
-  assert.equal(h.quest.getStage(h.player), 2);
-
-  // Report, fetch and read the prayer book, then ward the gas.
-  h.setLocation(3786, 2824, 0);
-  h.npc(N.BROTHER_TRANQUILITY, 'Talk-to');
-  assert.equal(h.transcripts.at(-1).variant, 'reporting-back-to-brother-tranquility');
-  h.action('HRJL7U');
-  assert.equal(h.quest.getStage(h.player), 3);
-  assert.equal(h.player.getLocation().getX(), 3681);
-  h.setLocation(3049, 3483, 0);
-  h.dispatchObject(O.BOOKCASE_4, 'Search', new core.Location(3049, 3483, 0));
-  assert.equal(h.transcripts.at(-1).variant, 'finding-the-book-of-prayers');
-  assert.equal(h.answer('xbT4_u'), true);
-  h.action('DjDfxn');
-  assert.equal(h.quest.getStage(h.player), 4);
-  assert.equal(h.inventory.getAmount(I.PRAYER_BOOK_2), 1);
-  assert.equal(h.itemAction('Prayer book', I.PRAYER_BOOK_2, 'Read'), true);
-  assert.equal(h.attributes.get('quest.great_brain_robbery.book-read'), true);
-  h.setLocation(3681, 2963, 0);
-  h.npc(N.BROTHER_TRANQUILITY, 'Talk-to');
-  assert.equal(h.transcripts.at(-1).variant, 'reporting-back-to-brother-tranquility-talking-to-brother-tranquility-at-mos-le-harmless');
-  assert.equal(h.answer('pQtKI-'), false);
-  assert.equal(h.answer('2fPj_D'), true);
-  h.equip(E.AMULET_SLOT, I.HOLY_SYMBOL);
-  h.npc(N.BROTHER_TRANQUILITY, 'Talk-to');
-  assert.equal(h.answer('XVf9lp'), true);
-  h.action('RzcjDw');
-  assert.equal(h.quest.getStage(h.player), 5);
-  assert.equal(h.itemAction('Prayer book', I.PRAYER_BOOK_2, 'Recite-prayer'), true);
-  assert.equal(h.answer('x-JYH8'), true);
-  h.action('9qzrXT');
-  h.setLocation(3786, 2824, 0);
-  h.npc(N.BROTHER_TRANQUILITY, 'Talk-to');
-  assert.equal(h.transcripts.at(-1).variant, 'at-harmony-island-cursed-with-poison-gas-talking-to-brother-tranquility-after-reciting-the-prayer');
-  h.action('UoQUsd');
-  assert.equal(h.quest.getStage(h.player), 7);
-
-  // Fenkenstrain, Rufus, crate, cats, whistle and shipping order.
-  h.setLocation(3548, 3554, 2);
-  h.npc(N.DR_FENKENSTRAIN, 'Talk-to');
-  assert.equal(h.quest.getStage(h.player), 8);
-  h.equip(E.RING_SLOT, I.RING_OF_CHAROS);
-  h.setLocation(3507, 3494, 0);
-  h.npc(N.RUFUS_2, 'Talk-to');
-  assert.equal(h.answer('66qPLS'), false);
-  h.condition('VqdO2N');
-  h.condition('zAYiRc');
-  assert.equal(h.quest.getStage(h.player), 9);
-  assert.equal(h.inventory.getAmount(I.CRATE_PART), 6);
-  assert.equal(h.inventory.getAmount(I.WOLF_WHISTLE), 1);
-  h.setLocation(3550, 3554, 2);
-  h.dispatchObject(O.CRATE_202, 'Build', new core.Location(3550, 3554, 2));
-  assert.equal(h.quest.getStage(h.player), 10);
-  assert.equal(h.inventory.getAmount(I.CRATE_PART), 0);
-  h.dispatchObject(O.CRATE_198, 'Add-bottom', new core.Location(3550, 3554, 2));
-  h.condition('VDkh8H');
-  assert.equal(h.quest.getStage(h.player), 11);
-  h.put(I.WOODEN_CAT, 10);
-  h.itemOnObject(I.WOODEN_CAT, O.CRATE_199, new core.Location(3550, 3554, 2));
-  h.condition('1WI7yE');
-  assert.equal(h.quest.getStage(h.player), 12);
-  assert.equal(h.inventory.getAmount(I.WOODEN_CAT), 0);
-  assert.equal(h.itemAction('Wolf whistle', I.WOLF_WHISTLE, 'Blow'), true);
-  h.condition('rUSl3k');
-  h.action('0ckhw5');
-  assert.equal(h.quest.getStage(h.player), 13);
-  assert.equal(h.inventory.getAmount(I.SHIPPING_ORDER), 1);
-  assert.equal(h.inventory.getAmount(I.WOLF_WHISTLE), 0);
-  h.itemOnObject(I.SHIPPING_ORDER, O.CRATE_228, new core.Location(3550, 3554, 2));
-  h.action('A61QHe');
-  assert.equal(h.quest.getStage(h.player), 14);
-
-  // Doctor on Harmony, fuse and keg, door, Sorebones and the operation.
-  h.setLocation(3681, 2963, 0);
-  h.npc(N.BROTHER_TRANQUILITY, 'Talk-to');
-  h.action('JfLzr7');
-  assert.equal(h.quest.getStage(h.player), 15);
-  h.setLocation(3785, 9225, 0);
-  h.npc(N.DR_FENKENSTRAIN, 'Talk-to');
-  assert.equal(h.transcripts.at(-1).variant, 'talking-to-dr-fenkenstrain-at-harmony-island');
-  h.setLocation(3791, 2873, 0);
-  h.dispatchObject(O.LOCKER_6, 'Search', new core.Location(3791, 2873, 0));
-  h.condition('zfNp3_');
-  h.action('5iPKK_');
-  assert.equal(h.inventory.getAmount(I.FUSE_2), 1);
-  h.setLocation(3801, 2870, 0);
-  h.ground(I.KEG);
-  h.condition('NlnahY');
-  h.action('I3miMQ');
-  assert.deepEqual([h.inventory.getAmount(I.KEG_2), h.inventory.getAmount(I.KEG)], [1, 0], 'the deck keg gives the one to carry');
-  h.put(I.TINDERBOX, 1);
-  h.setLocation(3805, 2844, 0);
-  assert.equal(h.doorToggle(22119).handled, true, 'the monastery entrance stays shut before the blast');
-  h.itemOnItem(I.FUSE_2, I.KEG_2);
-  assert.equal(h.transcripts.at(-1).variant, 'retrieving-the-items-for-dr-fenkenstrain-lighting-the-fuse');
-  assert.equal(h.answer('tX9fK6'), true, 'the keg goes on the door before the fuse');
-  h.itemOnObject(I.KEG_2, 22119, new core.Location(3805, 2844, 0));
-  h.itemOnObject(I.FUSE_2, 22119, new core.Location(3805, 2844, 0));
-  h.itemOnObject(I.TINDERBOX, 22492, new core.Location(3803, 2844, 0));
-  assert.equal(h.answer('tX9fK6'), false);
-  assert.equal(h.answer('CnQmqi'), false);
-  h.action('LvauA0');
-  for (let i = 0; i < 8; i++) core.TaskManager.process();
-  assert.equal(h.quest.getStage(h.player), 16);
-  assert.equal(h.varbits.get(3393), 5, 'the entrance transforms into the blasted opening');
-  assert.equal(h.doorToggle(22119).handled, true, 'the quest owns passage through the blasted entrance');
-  assert.equal(h.doorToggle(O.DOOR_446, new core.Location(3817, 2841, 0)).handled, false,
-    'the unrelated secret-room doors are not blocked as the monastery entrance');
-  h.varbits.delete(3393);
-  h.playerLogin();
-  assert.equal(h.varbits.get(3393), 5, 'login restores the blasted entrance transform');
-  assert.equal(h.inventory.getAmount(I.FUSE_2), 0);
-  assert.equal(h.inventory.getAmount(I.KEG_2), 0);
-
-  h.setLocation(3815, 2843, 0);
-  for (let i = 0; i < 4; i++) {
-    h.death(N.SOREBONES);
-    const drop = h.dropped.at(-1).item;
-    h.put(drop.getId(), drop.getAmount());
-  }
-  assert.equal(h.inventory.getAmount(I.CRANIAL_CLAMP), 1);
-  assert.equal(h.inventory.getAmount(I.BRAIN_TONGS), 1);
-  assert.equal(h.inventory.getAmount(I.BELL_JAR), 3);
-  assert.equal(h.inventory.getAmount(I.SKULL_STAPLE), 30);
-  h.setLocation(3785, 9225, 0);
-  h.npc(N.DR_FENKENSTRAIN, 'Talk-to');
-  assert.equal(h.transcripts.at(-1).variant, 'retrieving-the-items-for-dr-fenkenstrain-retrieving-the-items-for-dr-fenkenstrain-checking-the-requirements');
-  assert.equal(h.answer('5XpYrd'), true);
-  h.condition('5XpYrd');
-  assert.equal(h.quest.getStage(h.player), 17);
-  assert.equal(h.inventory.getAmount(I.HAMMER), 0);
-
-  // Good news, Mi-Gor, Barrelchest and the final hand-in.
-  h.setLocation(3786, 2824, 0);
-  h.npc(N.BROTHER_TRANQUILITY, 'Talk-to');
-  assert.equal(h.quest.getStage(h.player), 18);
-  // Mi-Gor in the player's own monastery: story-varbits-great-brain-robbery.test.cjs.
-  h.npc(N.MI_GOR, 'Confront', new core.Location(3813, 2844, 0));
-  h.action('ib-nyK');
-  assert.ok(h.spawned.some((npc) => npc.id === N.BARRELCHEST && !npc.removed), 'Barrelchest is spawned');
-  h.setLocation(3815, 2844, 0);
-  h.death(N.BARRELCHEST);
-  assert.equal(h.quest.getStage(h.player), 19);
-  const anchor = h.dropped.at(-1).item;
-  assert.equal(anchor.getId(), I.BARRELCHEST_ANCHOR_2, 'the Barrelchest drops the broken anchor (brain_broken_anchor), as #8070 made it');
-  h.setLocation(3786, 2824, 0);
-  h.npc(N.BROTHER_TRANQUILITY, 'Talk-to');
-  assert.equal(h.quest.getStage(h.player), 20);
-  assert.equal(h.quest.isComplete(h.player), true);
-  assert.equal(h.inventory.getAmount(I.BLESSED_LAMP), 1);
-  assert.deepEqual(
-    h.xpGained.map((entry) => [entry.skill, entry.amount]),
-    [[core.Skill.PRAYER, 6000], [core.Skill.CRAFTING, 3000], [core.Skill.CONSTRUCTION, 2000]]
-  );
-  assert.equal(h.varbits.get(980) ?? h.configs.get(980), 130, 'completion sends native varp 980 = 130');
-
-  // Post-quest talk offers the cross-page transport, and repeat hand-in grants no lamp.
-  h.npc(N.BROTHER_TRANQUILITY, 'Talk-to');
-  assert.equal(h.transcripts.at(-1).variant, 'post-quest-dialogue-talking-to-brother-tranquility');
-  h.action('F6MVz8');
-  core.TaskManager.process();
-  assert.equal(h.player.getLocation().getX(), 3678, 'rsprox 3030 tick 5297');
-  h.npc(N.BROTHER_TRANQUILITY, 'Talk-to');
-  assert.equal(h.inventory.getAmount(I.BLESSED_LAMP), 1);
-});
-
 test('start transcript gates on native skill and prerequisite requirements', () => {
   const h = setup();
   assert.equal(h.answer('zsGywr'), false);
@@ -553,39 +353,6 @@ test('a worn Medallion of the Deep replaces the fishbowl and diving apparatus', 
   assert.equal(h.answer('STglHL'), true, 'the canonical necklace counts as both pieces of breathing equipment');
 });
 
-test('the gas knockout action returns the player to Harmony granary', () => {
-  const h = setup();
-  h.setLocation(3795, 2825, 0);
-  const event = h.action('l0AWhd');
-  assert.equal(event.handled, true);
-  assert.deepEqual(
-    [h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()],
-    [3786, 2824, 0],
-    'the transcript says the player wakes inside the windmill granary; this is its Harmony NPC tile',
-  );
-});
-
-test('a full-bag completion keeps the blessed lamp pending until the next Tranquility talk', () => {
-  const h = setup();
-  const I = core.ItemIdentifiers;
-  h.stage(19);
-  for (let itemId = 2000; itemId < 2028; itemId++) assert.equal(h.put(itemId, 1), true);
-  assert.equal(h.inventory.isFull(), true);
-  h.npc(core.NpcIdentifiers.BROTHER_TRANQUILITY, 'Talk-to');
-  assert.equal(h.quest.getStage(h.player), 20);
-  assert.equal(h.attributes.get('great-brain-robbery:pending-lamp-reward'), true);
-  assert.equal(h.inventory.getAmount(I.BLESSED_LAMP), 0);
-  assert.equal(h.dropped.some(({ item }) => item.getId() === I.BLESSED_LAMP), false,
-    'the lamp is not dropped and lost by the generic completion reward path');
-
-  h.inventory.deleteNumber(2000, 1);
-  h.npc(core.NpcIdentifiers.BROTHER_TRANQUILITY, 'Talk-to');
-  assert.equal(h.inventory.getAmount(I.BLESSED_LAMP), 1, 'the post-quest talk reclaims the lamp');
-  assert.equal(h.attributes.get('great-brain-robbery:pending-lamp-reward'), false);
-  h.npc(core.NpcIdentifiers.BROTHER_TRANQUILITY, 'Talk-to');
-  assert.equal(h.inventory.getAmount(I.BLESSED_LAMP), 1, 'the pending reward clears after one claim');
-});
-
 test('Sorebones repeats the first missing implement when a drop was not collected', () => {
   const h = setup();
   const I = core.ItemIdentifiers;
@@ -611,22 +378,6 @@ test('saved compact stages replay to the canonical varp 980 scale', () => {
   h.configs.clear();
   h.playerLogin();
   assert.equal(h.configs.get(980), 130, 'old stage-20 saves replay as native completion');
-});
-
-test('a full bag does not swallow the shipping order at the whistle hand-in', () => {
-  const h = setup();
-  const I = core.ItemIdentifiers;
-  h.stage(12);
-  h.attributes.set('quest.great_brain_robbery.cats', 10);
-  h.put(I.WOLF_WHISTLE, 1);
-  for (let id = 1000; id < 1030 && !h.inventory.isFull(); id++) h.put(id, 1);
-  assert.equal(h.inventory.isFull(), true);
-  h.equip(core.Equipment.RING_SLOT, I.RING_OF_CHAROS);
-  h.itemAction('Wolf whistle', I.WOLF_WHISTLE, 'Blow');
-  h.action('0ckhw5');
-  assert.equal(h.inventory.getAmount(I.WOLF_WHISTLE), 0);
-  assert.equal(h.inventory.getAmount(I.SHIPPING_ORDER), 1, 'the freed whistle slot receives the order');
-  assert.equal(h.quest.getStage(h.player), 13);
 });
 
 test('Rufus replaces a lost shipping order before the doctor is sent', () => {
@@ -674,6 +425,7 @@ test('quest map objects are isolated when players log in at different saved stag
     setAttribute: (key, value) => otherAttributes.set(key, value),
     getPacketSender: () => otherSender,
     getUsername: () => 'qh728-q052-other',
+    getLocation: () => new core.Location(3681, 2963, 0),
   };
   h.loginAs(otherPlayer);
 
@@ -723,7 +475,7 @@ test('the blessed lamp Pray-over grants 5,000 XP once and consumes the lamp', ()
   const reopened = h.lastXpReward;
   assert.ok(reopened);
   const message = reopened.onConfirm(core.Skill.PRAYER, 'Prayer');
-  assert.match(message, /5,000 Prayer/);
+  assert.match(message, /5,000 experience in Prayer!$/);
   assert.equal(h.inventory.getAmount(I.BLESSED_LAMP), 0);
   assert.equal(h.slots[slot], null);
   assert.equal(h.xpGained.length, before + 1);

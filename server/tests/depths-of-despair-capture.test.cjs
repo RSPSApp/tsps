@@ -21,7 +21,7 @@ const DROP_SOUND = 2739;
 let I;
 before(async () => {
   h.key = KEY;
-  await h.setup([[1650, 3825], [1620, 3795], [1780, 3570], [1644, 3448], [1646, 9848], [1711, 9820], [1690, 9801], [1680, 9750]], { definitions: true });
+  await h.setup([[1650, 3825], [1620, 3795], [1780, 3570], [1644, 3448], [1646, 9848], [1711, 9820], [1690, 9801], [1680, 9750], [1621, 3673]], { definitions: true });
   I = h.core.ItemIdentifiers;
 });
 after(() => h.teardown());
@@ -981,6 +981,64 @@ test("the family after the chest and after the quest: Artur home, thanks all rou
   assert.ok(!(await talk(kept, talkTo(kept, LORD))).some(([line]) => line === GIVEN), "one in the bank is not lost");
 });
 
+// Wiki, Lunch by the Lancalliums and Transcript:Artur Hosidius: after A Kingdom Divided Lord Kandur is gone and the king gives it.
+test("after A Kingdom Divided the king (11137) replaces a lost Lunch by the Lancalliums, once, and Artur at home does too", async (t) => {
+  const PAGE = I.LUNCH_BY_THE_LANCALLIUMS, PROMISE = "Before you go, my father would have wanted you to have this.";
+  const fillers = (amount) => Array.from({ length: amount }, () => [I.BUCKET]);
+  const kingdom = (f) => h.quest("a_kingdom_divided").setStage(f.player, h.quest("a_kingdom_divided").completionValue);
+  const meet = (id, tile, items = [[I.BOOK_OF_THE_DEAD]]) => {
+    const f = actor(t, { tile: [tile[0], tile[1] - 1, tile[2]], stage: S.COMPLETE, items });
+    kingdom(f);
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    return { f, npc: h.spawn(f, id, tile) };
+  };
+  const says = async ({ f, npc }) => (await talk(f, () => h.talk(f, npc))).map(([line]) => line);
+  const king = (items) => meet(11137, [1621, 3673, 1], items);
+  const promised = (said) => said.some((line) => line.endsWith(PROMISE));
+
+  for (const id of [11137, ARTUR_AT_HOME]) {
+    const lost = id === 11137 ? king() : meet(id, HOUSE[id]);
+    const said = await says(lost);
+    assert.ok(said[0].startsWith("PLAYER: Hello there Artur."), said[0]);
+    assert.deepEqual([promised(said), count(lost.f, PAGE)], [true, 1], String(id));
+    assert.deepEqual([promised(await says(lost)), count(lost.f, PAGE)], [false, 1], "carried: not offered again");
+    lost.f.player.getInventory().deleteNumber(PAGE, 1);
+    lost.f.player.getBank(0).add(new h.core.Item(PAGE, 1), false);
+    assert.deepEqual([promised(await says(lost)), count(lost.f, PAGE)], [false, 0], "banked");
+  }
+  const worn = king([]);
+  worn.f.player.getEquipment().setItem(h.core.Equipment.SHIELD_SLOT, new h.core.Item(I.BOOK_OF_THE_DEAD, 1));
+  assert.deepEqual([promised(await says(worn)), count(worn.f, PAGE)], [true, 1], "a worn Book");
+
+  // Put into the book by using it on it.
+  const added = king([[I.BOOK_OF_THE_DEAD], [PAGE]]);
+  await h.dispatch(added.f, { type: "inventory_use_on", slot: slotOf(added.f, PAGE), itemId: PAGE,
+    target: { kind: "inventory", slot: slotOf(added.f, I.BOOK_OF_THE_DEAD), itemId: I.BOOK_OF_THE_DEAD } });
+  assert.equal(count(added.f, PAGE), 0, "in the book");
+  added.f.player.getDialogueManager().reset();
+  const told = await says(added);
+  assert.deepEqual([told[0]?.startsWith("PLAYER: Hello there Artur."), promised(told), count(added.f, PAGE)], [true, false, 0], "already in the book");
+  assert.equal(promised(await says(king([]))), false, "no book to put it in");
+
+  const dropped = king([[I.BOOK_OF_THE_DEAD], ...fillers(27)]);
+  dropped.f.player.getInventory().forceAdd(dropped.f.player, new h.core.Item(PAGE, 1));
+  dropped.f.player.getInventory().deleteNumber(I.BUCKET, 1);
+  assert.deepEqual([promised(await says(dropped)), count(dropped.f, PAGE)], [false, 0], "on the floor");
+
+  const full = king([[I.BOOK_OF_THE_DEAD], ...fillers(27)]);
+  assert.deepEqual([promised(await says(full)), count(full.f, PAGE)], [true, 0]);
+  assert.ok(texts(full.f).includes("You need a free inventory slot to take the memoir page."));
+  full.f.player.getInventory().deleteNumber(I.BUCKET, 1);
+  assert.deepEqual([promised(await says(full)), count(full.f, PAGE)], [true, 1], "with room, later");
+
+  const gone = king();
+  await h.talk(gone.f, gone.npc);
+  while (!h.shown(gone.f).text.endsWith(PROMISE)) await h.continueLine(gone.f);
+  await gone.f.connection.dispatch([{ type: "interface_close" }]);
+  h.ticks(gone.f, 2);
+  assert.equal(count(gone.f, PAGE), 0, "the talk closed on his promise");
+});
+
 // --- The chat boxes ------------------------------------------------------------------------------------------
 
 /**
@@ -1129,10 +1187,10 @@ test("A t2544, B t1274: the reward scroll: jingle 152, the Accord at zoom 400 on
   const f = actor(t, { tile: beside(LORD), stage: S.ACCORD, items: [[I.ROYAL_ACCORD_OF_TWILL]] });
   const sender = f.player.getPacketSender(), jingles = [], places = [];
   const jingle = sender.sendJingle.bind(sender), place = sender.sendInterfacePosition.bind(sender);
-  t.mock.method(sender, "sendJingle", (...args) => { jingles.push(args[0]); return jingle(...args); });
+  t.mock.method(sender, "sendJingle", (...args) => { jingles.push(args); return jingle(...args); });
   t.mock.method(sender, "sendInterfacePosition", (...args) => { places.push(args); return place(...args); });
   await talk(f, talkTo(f, LORD));
-  assert.deepEqual([jingles, places], [[152], [[(SCROLL << 16) | 5, 78, 128]]]);
+  assert.deepEqual([jingles, places], [[[152, 6325]], [[(SCROLL << 16) | 5, 78, 128]]]);
   const rows = new Map(f.calls.filter((c) => c.name === "sendString").map((c) => [c.args[1], c.args[0]]));
   assert.equal(rows.get((SCROLL << 16) | 4), "You have completed The Depths of Despair!");
   assert.deepEqual([9, 10, 11, 12, 13].map((child) => rows.get((SCROLL << 16) | child)), ["1 Quest Point", "4,000 Coins", "1,500 Agility XP", "A Memoir Page", ""]);

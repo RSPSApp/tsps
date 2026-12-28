@@ -26,7 +26,7 @@
  * action step that started it.
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const { startTranscript } = require("../QuestRuntime");
 
 const PAGE = "Fight Arena";
@@ -714,6 +714,9 @@ module.exports = function createFightArenaScenes(api, hooks) {
     sender.sendVarbit(gameval("varbit", RELEASES.bouncer.varbit), player.getAttribute(BOUNCER_SEEN_ATTRIBUTE) === 1 ? 1 : 0);
   }
 
+  // A pen opens on the continue of the line before it (`line`): anything that closed that line first, Escape or an object
+  // click, left the player held in the scene until a relog.
+  holdSceneClicks(api, active);
   api.persistAttribute(SCORPION_SEEN_ATTRIBUTE, 0);
   api.persistAttribute(BOUNCER_SEEN_ATTRIBUTE, 0);
 

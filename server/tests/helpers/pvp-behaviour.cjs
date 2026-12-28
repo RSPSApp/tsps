@@ -30,7 +30,7 @@ const HUMAN_STRONG = {
  * `bots` are deployed on pvp_fighter with these parameters at `at` (the plan row's `setup` too, when
  * given); `humans` stand where they are put and, with `fights`, attack the nearest bot when not
  * fighting. `emptyInventory` empties the bots' inventories on their second tick (once their kit is on); `noFood` takes only the food
- * (on the twentieth), `noRunes` the runes.
+ * (on the twentieth), `noRunes` the runes. `humansLast` gives the humans their hitpoints back every tick, for a fight that goes on to the end.
  */
 const SCENARIOS = {
   edge_melee: {
@@ -71,21 +71,24 @@ const SCENARIOS = {
     bots: [{ at: [3100, 3690], params: { profile: "standard", kit: "main_whip", hotspot: "roaming", retreatChance: 100 } }],
     humans: [{ at: [3102, 3692], setup: HUMAN_STRONG, fights: true }],
   },
-  // Its food gone at level 14: it teleports out, and once left alone the plan puts it back where it was, restocked.
+  // Its food gone at level 17: it teleports out, and once left alone the plan puts it back where it was, restocked.
+  // They must be fighting by the tick its food goes: a bot left alone then is just restocked where it stands. Their combat levels are
+  // 15 apart (107 and 122), so both have to stand at level 15 or deeper, wherever the bot wanders; the f2p pair (76 and 85) may stand at 14.
   teleports_out: {
-    seed: 11, ticks: 160, noFood: true,
-    bots: [{ at: [3100, 3630], params: { profile: "standard", kit: "main_whip", hotspot: "roaming", retreatChance: 100 } }],
-    humans: [{ at: [3102, 3632], setup: HUMAN_STRONG, fights: true }],
+    seed: 13, ticks: 160, noFood: true,
+    bots: [{ at: [3100, 3650], params: { profile: "standard", kit: "main_whip", hotspot: "roaming", retreatChance: 100 } }],
+    humans: [{ at: [3102, 3652], setup: HUMAN_STRONG, fights: true }],
   },
   teleports_out_f2p: {
     seed: 11, ticks: 160, noFood: true,
     bots: [{ at: [3100, 3630], params: { profile: "standard", kit: "f2p_rune_tank", hotspot: "roaming", retreatChance: 100 } }],
     humans: [{ at: [3102, 3632], setup: HUMAN_MELEE, fights: true }],
   },
-  // A mage with one cast left: it fights on with what else it carries.
+  // A mage whose runes run out: the ancient staff casts Ice Barrage with water, blood and death runes, and with none it fights on with the
+  // dark bow it carries. (A kit with no staff carries no runes: there is nothing to run out of.) The human lasts: a bot's special can kill one.
   out_of_runes: {
-    seed: 7, ticks: 60, noRunes: true,
-    bots: [{ at: [3100, 3800], params: { profile: "standard", kit: "med_tribrid_ags", hotspot: "roaming" } }],
+    seed: 7, ticks: 60, noRunes: true, humansLast: true,
+    bots: [{ at: [3100, 3800], params: { profile: "elite", kit: "elite_ancients_dbow", hotspot: "roaming" } }],
     humans: [{ at: [3102, 3802], setup: HUMAN_STRONG, fights: true }],
   },
 };
@@ -234,16 +237,19 @@ async function play(name) {
     .filter(({ d }) => d <= 12)
     .sort((a, b) => a.d - b.d)[0]?.bot ?? null;
 
+  // What Ice Barrage costs besides the staff's elements: taking these from the bag is what leaves the staff with nothing to cast.
+  const CASTING_RUNES = [core.ItemIdentifiers.WATER_RUNE, core.ItemIdentifiers.BLOOD_RUNE, core.ItemIdentifiers.DEATH_RUNE];
   const ticks = [];
   for (let tick = 0; tick < scenario.ticks; tick++) {
     // After its first ticks, when its account's setup has given it its kit.
     if (scenario.emptyInventory && tick === 2) for (const bot of bots) bot.getInventory().resetItems().refreshItems();
-    const taken = scenario.noFood && tick === 20 ? (id) => gameData().isFood(id) : scenario.noRunes && tick === 10 ? (id) => / rune$/i.test(core.ItemDefinition.forId(id).getName()) : null;
+    const taken = scenario.noFood && tick === 20 ? (id) => gameData().isFood(id) : scenario.noRunes && tick === 10 ? (id) => CASTING_RUNES.includes(id) : null;
     if (taken) for (const bot of bots) {
       const inventory = bot.getInventory();
       inventory.getItems().forEach((item, slot) => { if (item?.getId() > 0 && taken(item.getId())) inventory.getItems()[slot] = new core.Item(-1, 0); });
       inventory.refreshItems();
     }
+    if (scenario.humansLast) for (const { player } of humans) player.setHitpoints(player.getSkillManager().getMaxLevel(core.Skill.HITPOINTS));
     for (const { player, fights } of humans) {
       if (!fights || player.getHitpoints() <= 0 || player.getCombat().getTarget()) continue;
       const foe = player.getCombat().getAttacker?.() ?? nearestBot(player);
@@ -256,7 +262,8 @@ async function play(name) {
     for (const { player } of humans) seen[player.getUsername()] = look(player, false);
     ticks.push(seen);
   }
-  return { scenario: name, seed: scenario.seed, bots: usernames, humans: humans.map(({ player }) => player.getUsername()), ticks };
+  const items = { runes: CASTING_RUNES, staff: core.ItemIdentifiers.ANCIENT_STAFF, bow: core.ItemIdentifiers.DARK_BOW };
+  return { scenario: name, seed: scenario.seed, items, bots: usernames, humans: humans.map(({ player }) => player.getUsername()), ticks };
 }
 
 if (require.main === module) {

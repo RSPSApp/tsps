@@ -130,6 +130,12 @@ function playOwnHurtSound(player) {
   playHurtSound(player, hitSoundsType(player) === TYPE_A ? HURT_IDS.body0 : HURT_IDS.body1);
 }
 
+/** A 0 the player takes from themselves (a locator orb at 1 Hitpoint): their armour's block sound, for them alone. */
+function playOwnBlockSound(player) {
+  if (!core || !player?.isRegistered?.() || player.getNpcTransformationId() >= 0) return;
+  playOneOf(player, blockSoundIdsFor(core, player), BLOCK_DELAY.target);
+}
+
 function initialize(coreApi) {
   core = coreApi;
 }
@@ -195,6 +201,7 @@ module.exports = {
   description: "Plays the hurt sound to players struck in combat, in the voice their Hit sounds setting chooses, and their armour's block sound for a 0.",
   hitSoundsType,
   playOwnHurtSound,
+  playOwnBlockSound,
   playHurtSoundFrom,
   register(api) {
     api.persistAttribute(HIT_SOUNDS_ATTRIBUTE, null);

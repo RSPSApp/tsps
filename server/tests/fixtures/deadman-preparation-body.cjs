@@ -21,6 +21,9 @@ const lockRegression = process.env.DMM_PREPARATION_LOCK_REGRESSION === "1";
 if (lockRegression) assert.ok(["main", "deadman"].includes(scenario));
 const profile = conflict ? "deadman" : scenario;
 process.env.DISABLE_PLAYER_BOTS = "1";
+const keepLoginName = require(path.join(SERVER, "tests/helpers/name-screen.cjs"));
+const NAME_INTERFACE = 558;
+async function worldTicks(count) { for (let i = 0; i < count; i++) { core.World.process(); await new Promise(setImmediate); } }
 process.env.TSPS_ACCOUNTS_FILE = path.join(directory, "accounts.json");
 process.env.TSPS_DISPLAY_NAMES_FILE = path.join(directory, "display-names.json");
 process.env.PLAYER_SAVE_DATABASE_PATH = path.join(directory, "players.sqlite");
@@ -177,6 +180,8 @@ async function enter(name, password = PASSWORD) {
   actors.add(result.player);
   assert.equal(result.player.getProfile(), profile);
   assert.equal(result.player.isRegistered(), true);
+  const GUARDED_MODE = 12425; // deadman_guarded_mode, 1 at every recorded Deadman login
+  assert.equal(result.player.getPacketSender().getVarbit(GUARDED_MODE), profile === "deadman" ? 1 : 0, "guarded mode");
   return result.player;
 }
 
@@ -320,12 +325,13 @@ if (profile === "deadman" && !conflict) test("ordinary Doomsayer removal input c
     };
   }
   async function remove(actor, option) {
-    // A fresh ordinary login opens the designer, then the tutorial-off initial mode choice.
-    // Finish both through their actual widget input routes before attempting an NPC action.
+    // A fresh ordinary login opens the display name screen, the designer, then the tutorial-off initial mode choice.
+    // Finish them through their actual widget input routes before attempting an NPC action.
     const DESIGNER_INTERFACE = 679;
     const DESIGNER_CONFIRM = 74; // Existing MakeOverMage cache component and native designer precedent.
     const initialLook = [...actor.getAppearance().getLook()];
     const initialProtection = protection(actor);
+    if (actor.getInterfaceId() === NAME_INTERFACE) await keepLoginName(actor, { send: (message) => send(actor, message), ticks: worldTicks });
     if (actor.getInterfaceId() === DESIGNER_INTERFACE) {
       assert.equal(actor.getAppearance().getCanChangeAppearance(), true, "setup: initial designer is active");
       await send(actor, { type: "widget_action", widgetId: (DESIGNER_INTERFACE << 16) | DESIGNER_CONFIRM,
@@ -479,12 +485,13 @@ async function sendLockInput(actor, packet) {
 }
 
 async function finishLockOnboarding(actor) {
-    // A fresh ordinary login opens the designer, then the tutorial-off initial mode choice.
-    // Finish both through their actual widget input routes before attempting an NPC action.
+    // A fresh ordinary login opens the display name screen, the designer, then the tutorial-off initial mode choice.
+    // Finish them through their actual widget input routes before attempting an NPC action.
     const DESIGNER_INTERFACE = 679;
     const DESIGNER_CONFIRM = 74; // Existing MakeOverMage cache component and native designer precedent.
     const initialLook = [...actor.getAppearance().getLook()];
     const initialProtection = protection(actor);
+    if (actor.getInterfaceId() === NAME_INTERFACE) await keepLoginName(actor, { send: (message) => sendLockInput(actor, message), ticks: worldTicks });
     if (actor.getInterfaceId() === DESIGNER_INTERFACE) {
       assert.equal(actor.getAppearance().getCanChangeAppearance(), true, "setup: initial designer is active");
       await sendLockInput(actor, { type: "widget_action", widgetId: (DESIGNER_INTERFACE << 16) | DESIGNER_CONFIRM,

@@ -398,7 +398,7 @@ function killedByPlayer(player, killer) {
  */
 function onDeath({ player, killer }) {
   const fee = entryFee(player);
-  if (fee === 0 || !feePaid(player)) return;
+  if (fee === 0 || !feePaid(player) || core.PlayerDeathTask.costsNothing(player)) return;
   const location = player.getLocation();
   const byPlayer = killedByPlayer(player, killer);
   const inside = inCaves(location);

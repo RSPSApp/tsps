@@ -91,7 +91,8 @@ Echo death model: Dusk's and Definitely Not Dusk's 60407 (`league_6_gg_dusk_deat
 Guardians' own line and record) comes the tick he dies; 7 ticks later the statues return, "Your
 Grotesque Guardians (Echo) kill count is: N" with the time (the same as the duration), and the
 Guardians' loot on his middle tile (1697, 4575). A player who leaves in those 7 ticks has the kill then, and
-all its loot by the way up to the roof, or at the next login after a logout (ours, no recording shows it). Killing Dawn or Definitely Not Dusk first gives
+all its loot by the way up to the roof, or at the next login after a logout (ours, no recording shows it). A login on the roof itself, after a server
+stop, puts the player outside the roof entrance, where its exit leads. Killing Dawn or Definitely Not Dusk first gives
 nothing.
 
 ## Loot against the recordings

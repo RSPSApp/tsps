@@ -245,9 +245,9 @@ function axe(id, requiredLevel, tier, animationId, extra = {}) {
 }
 
 // OSRS Wiki axe list. `tier` indexes the CUT_CHANCE rows: 3rd age, crystal and infernal axes cut
-// like dragon, gilded like rune and blessed like mithril. Felling axes cut like their standard
-// counterpart; Forester's rations enable their extra XP and reduced log yield. Animation ids are
-// RuneLite's WOODCUTTING_* constants; blessed has none of its own and uses mithril's.
+// like dragon and gilded like rune. Felling axes cut like their standard counterpart; Forester's
+// rations enable their extra XP and reduced log yield. Animation ids are the swings that hold each
+// axe (the cache's human_woodcutting_*); one out of charges holds its charged self.
 // Listed worst to best: a player uses the last axe here they hold and can use.
 const AXES = [
   axe(ItemIds.BRONZE_FELLING_AXE, 1, 0, 10064, { felling: true }),
@@ -274,15 +274,15 @@ const AXES = [
   axe(ItemIds.DRAGON_AXE_OR_, 61, 7, 24), // human_woodcutting_trailblazer_axe_no_infernal
   axe(ItemIds.DRAGON_AXE_OR__3, 61, 7, 11940), // human_woodcutting_trailblazer_reloaded_axe_no_infernal
   axe(ItemIds.INFERNAL_AXE_UNCHARGED_, 61, 7, 2117, { requiredFiremaking: 85 }),
-  axe(ItemIds.INFERNAL_AXE_UNCHARGED__2, 61, 7, 8778, { requiredFiremaking: 85 }),
-  axe(ItemIds.INFERNAL_AXE_UNCHARGED__4, 61, 7, 8778, { requiredFiremaking: 85 }),
+  axe(ItemIds.INFERNAL_AXE_UNCHARGED__2, 61, 7, 12026, { requiredFiremaking: 85 }), // human_woodcutting_trailblazer_axe
+  axe(ItemIds.INFERNAL_AXE_UNCHARGED__4, 61, 7, 11939, { requiredFiremaking: 85 }), // human_woodcutting_trailblazer_reloaded_axe
   axe(ItemIds.CRYSTAL_AXE_INACTIVE_, 71, 7, 8324, { requiredAgility: 50 }),
   axe(ItemIds.CRYSTAL_FELLING_AXE_INACTIVE_, 71, 7, 10072, { requiredAgility: 50, felling: true }),
   axe(ItemIds.CRYSTAL_FELLING_AXE, 71, 7, 10072, { requiredAgility: 50, felling: true }),
   axe(ItemIds.CRYSTAL_AXE, 71, 7, 8324, { requiredAgility: 50 }),
   axe(ItemIds.INFERNAL_AXE, 61, 7, 2117, { requiredFiremaking: 85, speed: 0.3 }),
-  axe(ItemIds.INFERNAL_AXE_OR_, 61, 7, 8778, { requiredFiremaking: 85, speed: 0.3 }),
-  axe(ItemIds.INFERNAL_AXE_OR__3, 61, 7, 8778, { requiredFiremaking: 85, speed: 0.3 }),
+  axe(ItemIds.INFERNAL_AXE_OR_, 61, 7, 12026, { requiredFiremaking: 85, speed: 0.3 }),
+  axe(ItemIds.INFERNAL_AXE_OR__3, 61, 7, 11939, { requiredFiremaking: 85, speed: 0.3 }),
   // The league's Echo axe (Wiki): a crystal axe with no requirement.
   axe(ItemIds.ECHO_AXE, 1, 7, 8324),
   // Trailblazer Reloaded's Infernal Gathering axe (custom item 50003, Wiki): the same, with no requirement.
@@ -1820,6 +1820,11 @@ function interruptForInteraction({ player }) {
   stopWoodcutting(activeSessionsRef, player, false);
 }
 
+/** The long home teleport can't be cast mid-chop, and the chop goes on (HomeTeleportSequence). */
+function refuseHomeTeleport(cast) {
+  if (activeSessionsRef.has(cast.player)) cast.refused = true;
+}
+
 /** An accepted emote replaces chopping while keeping the new emote animation. */
 function interruptForEmote({ player }) {
   stopWoodcutting(activeSessionsRef, player, false);
@@ -1904,6 +1909,7 @@ module.exports = {
     api.onCustomEvent("level-up:popup-opened", pauseWoodcutting);
     api.onCustomEvent("player:emote", interruptForEmote);
     api.onCustomEvent("player:interaction-cleared", interruptForInteraction);
+    api.onCustomEvent("home-teleport:cast", refuseHomeTeleport);
     api.persistAttribute(LOGS_CHOPPED_ATTRIBUTE, 0);
     api.onPlayerLogin(sendLogsChopped);
     api.onCustomEvent("woodcutting:logs-chopped", answerLogsChopped);

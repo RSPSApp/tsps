@@ -371,7 +371,7 @@ test("Chronozon's crest fragment stays the killer's for 200 ticks and is taken w
   assert.equal(stack.isPendingRemoval(), true);
 });
 
-test("Chronozon's crest fragment left on the floor despawns after 200 ticks, not the 300 of other untradeables", t => {
+test("Chronozon's crest fragment left on the floor despawns after 200 ticks, not the 300 default", t => {
   const f = actor(t, { stage: 10, pickaxe: null, at: [3086, 9933] });
   const [stack] = killChronozon(t, f);
   assert.ok(stack);

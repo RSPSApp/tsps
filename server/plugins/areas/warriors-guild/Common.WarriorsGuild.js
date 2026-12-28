@@ -87,12 +87,14 @@ function baseLevel(player, skill) {
   return player.getSkillManager().getMaxLevel(skill);
 }
 
-/** Runs `action` after `ticks` game ticks (bound to `owner` so it stops on logout). */
+/** Runs `action` after `ticks` game ticks (bound to `owner` so it stops on logout). Returns the task. */
 function later(owner, ticks, action) {
-  core.TaskManager.submit(new (class extends core.Task {
+  const task = new (class extends core.Task {
     constructor() { super(ticks, owner ?? undefined, false); }
     execute() { this.stop(); action(); }
-  })());
+  })();
+  core.TaskManager.submit(task);
+  return task;
 }
 
 /** Calls `action` every tick until it returns true. */

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Sins of the Father",
+  "note": "2026-12-27, branch fix/buried-alive-book: Read on the Buried Alive scroll (22424, from Slepe) opens the handwritten scroll with the Wiki's text, set out as in the Wiki's picture of it. No recording shows this read. Hameln the Jester hands it out (note 2026-12-27-hameln-parchment). Verified by server/tests/reading-books.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/items/data/reading-scrolls.json",
+    "server/tests/reading-books.test.cjs"
+  ]
+}

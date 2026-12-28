@@ -29,6 +29,13 @@ This keeps the upper floor at Sunset Coast (`1512, 2986`, plane 1) eligible for 
 The native transparent terrain overlay remains unchanged; existing floor meshes supply the
 surface. `Hide roofs` still removes geometry above the player's logical plane.
 
+Ground, scenery and roofs whose map plane carries flag `0x8` ("visible from below") draw with
+the ground and are never removed, on every plane. The flag is read from the tile's own map
+plane, also where a bridge moved it down one. This is the rule of the original client
+(`Scene.setTileMinPlaneFromSettings`) and RuneLite's GPU plugin (`SceneUploader`). It keeps the
+mountain tops at `2329, 3121` and the swamp hut roofs at `3529, 3311` when `Hide roofs` is on.
+`client/tests/terrain-visible-below.test.ts` covers every combination of flags and bridges.
+
 `client/tests/webgpu-roof-on-deck.test.ts` exercises the installed cache's bridge scene,
 emitted upper-floor mesh, actual height lookup and both roof producers. It also covers
 native planes 0–3, non-bridge columns, spectator targets and the existing boat-deck control.
@@ -312,7 +319,7 @@ default when an adapter is available, with automatic WebGL fallback otherwise.
   `--enable-unsafe-webgpu`), boots the dev client at the worktree port, fails on any console
   error or `[webgpu]`/validation error, and captures a screenshot (`SMOKE_SCREENSHOT` names it).
   - Renderer + frames: `node client/tests/webgpu-smoke.browser.cjs`
-  - World (terrain/doors/locs/actors): `CLIENT_URL='http://localhost:3101/?username=<name>&password=<pass>' SMOKE_EXPECT_WORLD=1 node client/tests/webgpu-smoke.browser.cjs`
+  - World (terrain/doors/locs/actors): `CLIENT_URL='http://localhost:3101/?username=<name>&password=<pass>' SMOKE_EXPECT_WORLD=1 node client/tests/webgpu-smoke.browser.cjs` (the login in the address works on a local page only)
   - Fallback: `SMOKE_RENDERER=webgl ...` asserts the WebGL backend still comes up.
   - 117 HD on: add `SMOKE_ENABLE_HD=1 SMOKE_EXPECT_HD=1` (enables `osrsClient.hdPlugin` at
     runtime); combine with `SMOKE_RENDERER=webgl` for the WebGL reference.

@@ -38,6 +38,8 @@ const SETS = [
   cup: Ids.obj(`poh_${cup}cup_empty`), tea: Ids.obj(`poh_${cup}cup_tea`), milky: Ids.obj(`poh_${cup}cup_tea_milky`),
 }));
 const TEA_CUPS = SETS.flatMap(set => [set.tea, set.milky]);
+/** What tea is made with. Wiki (Kettle, Teapot, Tea leaves, Pot of tea): each disappears when its holder leaves the house. */
+const TEA_THINGS = new Set([KETTLE, FULL_KETTLE, HOT_KETTLE, TEA_LEAVES, ...SETS.flatMap(set => [set.empty, set.leaves, ...set.pots])]);
 
 /** furniture -> { boiled } for kettles on stoves */
 const kettles = new WeakMap();
@@ -158,6 +160,7 @@ function attachTea(api) {
     api.onObjectInteraction(name, { "Take-kettle": takeKettle });
   }
   api.onItemOnItem(brew);
+  api.onCustomEvent("construction:stays-in-house", (request) => { if (TEA_THINGS.has(request.itemId)) request.stays = true; });
 }
 
 Object.assign(module.exports, { attachTea, leftWithTea });

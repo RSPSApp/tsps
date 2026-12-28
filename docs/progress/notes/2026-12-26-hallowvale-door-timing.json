@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Darkness of Hallowvale",
+  "note": "2026-12-26, branch fix/hallowvale-door-timing: the ghetto's locked door, the Myreque hideout's wall and the two reward doors open on the tick the player steps through, two after they reach the door, with the line and the sound (rsprox 395 at 13250-13254, 15744-15748, 19651-19655 and 21143-21147). They opened a tick before the step and were shut a tick after it. The first unlock with the key opens on the tick of the continue click itself. Verified by server/tests/darkness-of-hallowvale-door-timing.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/hallowvale/Ghetto.DarknessOfHallowvale.js",
+    "server/tests/darkness-of-hallowvale-door-timing.test.cjs"
+  ]
+}

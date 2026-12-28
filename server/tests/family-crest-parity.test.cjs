@@ -331,11 +331,11 @@ test("8a4df274 t2952, 4e067f43 t4419: jingle 152, and the gauntlets on the scrol
   const { f } = await reach(t, STEPS.find(([name]) => name === "the reward"));
   const sender = f.player.getPacketSender(), jingles = [], places = [];
   const jingle = sender.sendJingle.bind(sender), place = sender.sendInterfacePosition.bind(sender);
-  sender.sendJingle = (...args) => { jingles.push(args[0]); return jingle(...args); };
+  sender.sendJingle = (...args) => { jingles.push(args); return jingle(...args); };
   sender.sendInterfacePosition = (...args) => { places.push(args); return place(...args); };
   await h.continueLine(f);
   assert.equal(f.player.getInterfaceId(), 153, "the scroll is up");
-  assert.deepEqual(jingles, [152]);
+  assert.deepEqual(jingles, [[152, 6325]]);
   const model = (153 << 16) | 5;
   assert.deepEqual(f.calls.filter((c) => c.name === "sendItemOnInterfaces" && c.args[0] === model).map((c) => c.args), [[model, I.STEEL_GAUNTLETS, 400]]);
   assert.deepEqual(places.filter(([uid]) => uid === model), [[model, 73, 128]]);
@@ -742,6 +742,20 @@ test("a lost piece handed to a full pack lies at the player's feet, and is not l
 });
 
 // --- Johnathon's cure ---------------------------------------------------------------------------------------
+
+// 8a4df274 t2260-2261: slot 6 clears as Johnathon recovers. Add spares on both sides.
+test("Johnathon takes the selected potion even in a full pack of identical cures", async (t) => {
+  const itemId = I.SUPERANTIPOISON_4_;
+  const f = actor(t, { at: beside(NPC.JOHNATHON), stage: S.JOHNATHON, items: Array(28).fill(itemId) });
+  const npc = h.spawn(f, ...NPC.JOHNATHON);
+  for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+  await f.connection.dispatch([{ type: "item_on_npc", targetIndex: npc.getIndex(), itemId, slot: 6, widgetId: 149 << 16 }]);
+  for (let i = 0; i < 20 && !h.shown(f); i++) h.tick(f);
+  assert.equal(h.stage(f), S.CURED);
+  assert.equal(h.shown(f)?.text, "Ooooh... thank you... Wow! That's completely cured me!");
+  assert.equal(count(f, itemId), 27);
+  assert.equal(f.player.getInventory().get(6).getId(), -1);
+});
 
 /** The potions of the Wiki's Poison page, by their cache names: every dose of each, and not their noted or other copies. */
 const CURES = { "Antipoison": 4, "Superantipoison": 4, "Antidote+": 4, "Antidote++": 4, "Sanfew serum": 4, "Anti-venom": 4, "Anti-venom+": 4,

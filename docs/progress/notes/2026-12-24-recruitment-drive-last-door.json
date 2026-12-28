@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Recruitment Drive",
-  "note": "2026-12-24, branch review/recruitment-drive-r2: a run that ends at an exit door fades 2 ticks after the doorway and puts the player by Sir Tiffy 3 ticks later, with the room's varbits kept until he speaks (rsprox.com 6b87f4f9a07440109b34a2a519bc0eb6 t1822-1831 and 7e4359b12abe4d389fde4551c579c757 t9913-9918, both Sir Spishyus' door). Before, the fade came at 3 ticks, the move at 6, and the varbits went at 1. Ours: Sir Ren's and Miss Cheevers' doors do the same."
-}

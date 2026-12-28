@@ -39,7 +39,7 @@ before(async () => {
 after(() => PM.emitServerShutdown({}));
 
 let nextIndex = 1;
-function fixture(t, display = "HEAD_DISPLAY_TEAK", displayId = TEAK_DISPLAY) {
+function fixture(t, display = "HEAD_DISPLAY_TEAK", displayId = TEAK_DISPLAY, level = 99) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true,
     send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const player = new Player(new PlayerSession(channel));
@@ -57,9 +57,9 @@ function fixture(t, display = "HEAD_DISPLAY_TEAK", displayId = TEAK_DISPLAY) {
     }
   });
   player.getSkillManager()
-    .setMaxLevels(core.Skill.CONSTRUCTION, 99, false)
-    .setExperiences(core.Skill.CONSTRUCTION, core.SkillManager.getExperienceForLevel(99), false)
-    .setCurrentLevel(core.Skill.CONSTRUCTION, 99, false)
+    .setMaxLevels(core.Skill.CONSTRUCTION, level, false)
+    .setExperiences(core.Skill.CONSTRUCTION, core.SkillManager.getExperienceForLevel(level), false)
+    .setCurrentLevel(core.Skill.CONSTRUCTION, level, false)
     .setMaxLevels(core.Skill.SLAYER, 99, false)
     .setExperiences(core.Skill.SLAYER, core.SkillManager.getExperienceForLevel(99), false)
     .setCurrentLevel(core.Skill.SLAYER, 99, false);
@@ -144,6 +144,38 @@ test("Mount on a stuffed crawling hand consumes it and shows the head", async (t
   assert.equal(drawn(f), CRAWLING_HAND_TEAK);
   assert.equal(f.player.getSkillManager().getExperience(core.Skill.CONSTRUCTION), construction + 31);
   assert.equal(f.player.getSkillManager().getExperience(core.Skill.SLAYER), slayer + 261);
+});
+
+// Decision approved 2026-11-15: trophy rows are furniture costing planks and nails (a saw-and-hammer build), so the
+// crystal saw's +3 counts for mounting too, and a charge goes only when the boost was needed.
+test("the crystal saw's +3 mounts a stuffed head, spending a charge only when the boost was needed", async (t) => {
+  const I = core.ItemIdentifiers;
+  const { chargesLeft } = require("../plugins/items/CrystalSaw.plugin")._test;
+  const { level } = require("../plugins/skills/construction/Trophies.Construction")._test.byKey.get(0);
+  const mountAt = async (constructionLevel, saw) => {
+    const f = fixture(t, undefined, undefined, constructionLevel);
+    for (const id of [I.HAMMER, saw, STUFFED_CRAWLING_HAND]) f.player.getInventory().add(new core.Item(id), false);
+    await clickTrophies(f);
+    await send(f, { type: "widget_action", widgetId: SIDE_ITEMS, groupId: 911, childId: 0,
+      buttonNum: 1, slot: 2, itemId: STUFFED_CRAWLING_HAND });
+    return { ...f, mounted: drawn(f) === CRAWLING_HAND_TEAK, kept: f.player.getInventory().contains(STUFFED_CRAWLING_HAND) };
+  };
+  const refusal = [`You need a Construction level of ${level} to mount that.`];
+
+  const plain = await mountAt(level - 3, I.SAW);
+  assert.deepEqual([plain.mounted, plain.kept, plain.messages], [false, true, refusal]);
+
+  const boosted = await mountAt(level - 3, I.CRYSTAL_SAW);
+  assert.deepEqual([boosted.mounted, boosted.kept], [true, false], "mounted with the boost");
+  assert.equal(chargesLeft(boosted.player), 27, "the boost was needed: one charge");
+
+  const enough = await mountAt(level, I.CRYSTAL_SAW);
+  assert.deepEqual([enough.mounted, enough.kept], [true, false]);
+  assert.equal(chargesLeft(enough.player), 28, "the level already met it: no charge");
+
+  const short = await mountAt(level - 4, I.CRYSTAL_SAW);
+  assert.deepEqual([short.mounted, short.kept, short.messages], [false, true, refusal], "+3 only");
+  assert.equal(chargesLeft(short.player), 28);
 });
 
 test("an unstuffed head asks for the taxidermist, and another item cannot be mounted (rsprox.net 2626)", async (t) => {

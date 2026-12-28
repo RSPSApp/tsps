@@ -1,0 +1,8 @@
+{
+  "item": "Leagues/Relics",
+  "note": "2026-12-26, branch fix/league-auto-bank-full-stack: relics and Shattered Relics fragments that send items to the bank bank them only when all of them fit. A bank stack near 2,147,483,647 took what it could and the rest was lost, though the relic said it was banked and paid the XP. What doesn't fit now goes where a full bank already sent it (the inventory, the ground, the log instead of its arrow shafts; Production Prodigy makes no extra product). A full inventory no longer keeps gathering when the bank has room for only one of a doubled resource. Checked by the four league test files' bank-limit cases (league-relic-effects-gathering, league-relic-effects-production, league-relics-demonic-pacts, league-fragments-gathering). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/leaguerelics/Common.LeagueRelics.js",
+    "server/plugins/modes/league/Common.LeagueMode.js"
+  ]
+}

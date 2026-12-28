@@ -211,7 +211,7 @@ function pickUpFromTable(player) {
 function depositHeld({ player }) {
   const boat = heldBoat(player);
   const crate = portTasks.heldCrate(player);
-  if (!boat || crate === undefined) return;
+  if (!boat || crate === undefined || portTasks.settingDown(player) !== undefined) return;
   if (cargo.store(boat, crate, 1) !== 1) {
     player.sendMessage("Your cargo hold is too full to hold any more cargo.");
     return;

@@ -1837,7 +1837,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     if (papersInFolder(killer) + killer.getInventory().getAmount(PAPER_ITEM_ID) >= PAPERS_NEEDED) return;
     const location = npc.getLocation?.() ?? npc.getSpawnLocation?.();
     if (!location) return;
-    api.getItemOnGroundManager().registerLocation(killer, new Item(PAPER_ITEM_ID, 1), location);
+    api.getItemOnGroundManager().registerLocation(killer, new Item(PAPER_ITEM_ID, 1), location, npc.getPrivateArea?.());
     killer.sendMessage(RAT_PAPER_DROP_MESSAGE);
   }
 
@@ -1916,6 +1916,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     completionJingleId: 152,
+    completionJingleLengthMs: 6325,
     questPoints: 1,
     xpRewards: [
       { skillId: Skill.RUNECRAFTING.getIndex(), amount: 8000, label: "Runecraft" },

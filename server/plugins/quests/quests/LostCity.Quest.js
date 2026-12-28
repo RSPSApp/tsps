@@ -464,8 +464,11 @@ module.exports = function registerLostCityQuest(api) {
       return;
     }
     // RSProx 105426/106212: same-tick swap, no animation, no XP.
-    player.getInventory().deleteNumber(DRAMEN_BRANCH_ITEM_ID, 1);
-    player.getInventory().adds(DRAMEN_STAFF_ITEM_ID, 1);
+    const inventory = player.getInventory();
+    const branchSlot = event.usedItemId === DRAMEN_BRANCH_ITEM_ID ? event.usedItemSlot : event.usedWithItemSlot;
+    if (inventory.get(branchSlot)?.getId() !== DRAMEN_BRANCH_ITEM_ID) return;
+    inventory.deleteAtSlot(branchSlot, 1);
+    inventory.adds(DRAMEN_STAFF_ITEM_ID, 1);
     if (quest.getStage(player) === STAGE_TREE_CHOPPED) quest.setStage(player, STAGE_STAFF_MADE);
     player.sendMessage("You carve the branch into a staff.");
     event.handled = true;
@@ -723,6 +726,7 @@ module.exports = function registerLostCityQuest(api) {
     xpRewards: COMPLETION_XP.map(([skill, amount, label]) => ({ skillId: skill.getIndex(), amount, label })),
     scrollItemId: DRAMEN_STAFF_ITEM_ID,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 9955,
     // The scroll as sent on rsprox.com 577cff7c3c554709a8a85bb1017992dc t2688 (revision 243).
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],

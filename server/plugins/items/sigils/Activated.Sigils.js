@@ -4,7 +4,7 @@
  * The activated sigils of Deadman: Annihilation (Wiki: Sigil of Specialised Strikes / the Porcupine / Finality; docs/deadman-sigils.md).
  * An attuned one has Activate (and Check) on the item:
  * - Specialised Strikes: 12 seconds, the next special attack costs 10 less (only one costing more than 10); then a 10 second cooldown.
- * - Porcupine: 25 seconds, 4 damage back to the attacker of every hit taken (the Wiki's 81+ worlds; 2 on lower ones); then a 1 minute cooldown.
+ * - Porcupine: 25 seconds, 2 or 4 damage back to the attacker of every hit taken (`recoilOf`); then a 1 minute cooldown.
  * - Finality: 12 seconds, the next special attack is guaranteed to hit; then a 10 second cooldown.
  * Timing is in game ticks (`World.getProcessCycle`, 0.6 s each: 12 s = 20, 25 s = 42, 10 s = 17, 60 s = 100); the effect ends when it is used up or after its time, the cooldown starts then.
  */
@@ -17,7 +17,6 @@ const TICK_SECONDS = 0.6;
 const ticks = (seconds) => Math.round(seconds / TICK_SECONDS);
 const seconds = (count) => Math.ceil(count * TICK_SECONDS);
 let clock = () => 0;
-const RECOIL = 4;
 const CHEAPER = 10;
 /** username -> { key: { until, ready } } (game ticks): a relog keeps the cooldown.
  * ponytail: in memory, a server restart forgets it; persist on the player if that matters. */
@@ -30,6 +29,9 @@ function slot(player, key) {
   return (all[key] ??= { until: 0, ready: 0 });
 }
 const active = (player, key, now = clock()) => slot(player, key).until > now;
+/** Wiki (Sigil of the Porcupine, Annihilation): 2 on the 3-60 and 61-80 worlds, 4 on the 81-95 and 96+ ones. We have one world for
+ * every level, so the wearer's own combat level decides (ours). */
+const recoilOf = (player) => (player.getSkillManager().getCombatLevel() <= 80 ? 2 : 4);
 /** Used up: the effect ends and the cooldown starts now. */
 function end(player, key, now = clock()) {
   const s = slot(player, key);
@@ -96,13 +98,14 @@ module.exports = function attach(api) {
     if (swinging.delete(attacker)) end(attacker, "finality");
   });
 
-  // Porcupine: 4 back at the attacker for each hit taken, as it lands (after prayers; claws too).
+  // Porcupine: 2 or 4 back at the attacker for each hit taken, as it lands (after prayers; claws too).
   api.onCombatHitResolved(({ attacker, target, hit }) => {
     if (!target?.isPlayer?.() || !attacker || !worn(target, "Sigil of the Porcupine") || !active(target, "porcupine")) return;
     const landed = (hit?.getHits?.() ?? []).filter((part) => part.getDamage() > 0).length;
     if (!landed || !core.CombatFactory.canReceiveRecoil(attacker)) return;
+    const recoil = recoilOf(target);
     attacker.getCombat().getHitQueue().addPendingDamage(Array.from({ length: landed }, () =>
-      new core.HitDamage(RECOIL, core.HitMask.RED).markReflected().setOrigin("recoil").setSource(target)));
+      new core.HitDamage(recoil, core.HitMask.RED).markReflected().setOrigin("recoil").setSource(target)));
   });
 };
 Object.assign(module.exports, { SIGILS, state });

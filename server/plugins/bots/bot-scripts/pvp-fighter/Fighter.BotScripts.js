@@ -226,6 +226,7 @@ function turn(sdk, state, options) {
     // Back up, it wears its kit again: what it had drawn in this fight is not its main weapon any more.
     state.mainWeapon = null;
     state.mainAmmo = null;
+    state.mainShield = null;
     state.drawnFrozen = null;
     state.leftStaff = false;
     return "dead";
@@ -242,6 +243,8 @@ function turn(sdk, state, options) {
   keepRetaliating(sdk, state, nowMs);
   // An attack that could not reach while it was frozen is gone on the server: clicked again the moment it can move.
   again = Magic.keepAutocast(sdk, state, combat) || again || thawed;
+  // Its opponent gone (dead, teleported, out of sight), a weapon drawn for it goes back in the bag; in a fight `maybeSpec` does this.
+  if (!foe && Special.switchBack(sdk, state, combat, nowMs)) again = true;
 
   // No food: it runs (or, out of danger, waits for the plan to restock it). Once it has got home (or out of the Wilderness) with
   // nobody on it, it stays put, auto-retaliate on, until food is back or someone attacks: it does not start a retreat every turn.

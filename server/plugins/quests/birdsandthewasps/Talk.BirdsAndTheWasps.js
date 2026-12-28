@@ -67,8 +67,9 @@ const MAIN_TIPS = "Do you have any hunting tips for me?";
 const TIPS_BACK = "Actually, let's talk about something else.";
 const LOOP_TIPS_BACK = "Let's talk about something else.";
 
-function createTalk(api, common, { scenes, items }) {
-  const { loadTranscripts, giveReward, questStartMessage, startTranscript } = require("../QuestRuntime");
+function createTalk(api, common, { scenes, items, guard }) {
+  const { loadTranscripts, giveReward, questStartMessage } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { PAGE, STAGE, NPC, ITEM, VARBITS, has } = common;
   const BEAS = new Set([NPC.BEA_SPAWN, NPC.BEA, NPC.BEA_DONE]);
   const DEALERS = new Set([NPC.DEALER_SPAWN, NPC.DEALER]);
@@ -143,10 +144,12 @@ function createTalk(api, common, { scenes, items }) {
     }
   }
 
+  /** A box in the bank, a grave or at Death's Office is not lost: he has no second one for it. Ours: no public recording asks. */
+  const boxKept = (player) => ownsAnywhere(api, player, ITEM.BEE_BOX);
   function dealerTalk(player) {
     const stage = common.stage(player);
     if (stage === STAGE.BEES) return V.DEALER;
-    if (stage === STAGE.BOX) return has(player, ITEM.BEE_BOX) ? V.DEALER_AGAIN : V.DEALER_LOST;
+    if (stage === STAGE.BOX) return boxKept(player) ? V.DEALER_AGAIN : V.DEALER_LOST;
     return null;
   }
 
@@ -247,10 +250,7 @@ function createTalk(api, common, { scenes, items }) {
     const text = String(request.text ?? "");
     // The page playing, not the first page listed for the NPC: "Sounds good to me." is chathap1 on the quest's
     // page (1666) and chatneu1 on Bea's own (1834).
-    // startTranscript's playback names its one page and variant in `pages` instead of `playing`.
-    const only = request.pages?.length === 1 && request.pages[0].variants?.length === 1
-      ? { page: request.pages[0].page, variant: request.pages[0].variants[0] } : null;
-    const playing = request.playing ?? only;
+    const { playing } = request;
     const page = playing?.variant === V.POST_QUEST ? BEA_PAGE.page : playing?.page ?? PAGE;
     const anim = LINES.byPage[`${page}|${own ? "player" : "npc"}|${text}`] ?? LINES.lines[`${own ? "player" : "npc"}|${text}`];
     if (Number.isInteger(anim)) request.expression = anim;
@@ -287,7 +287,7 @@ function createTalk(api, common, { scenes, items }) {
       case "The dealer shoves the box into your hands.":
       case "The dealer shoves a box into your hands.":
         event.box = { items: [ITEM.BEE_BOX] };
-        if ((stage === STAGE.BEES || stage === STAGE.BOX) && !has(player, ITEM.BEE_BOX)) {
+        if ((stage === STAGE.BEES || stage === STAGE.BOX) && !boxKept(player)) {
           giveReward(player, ITEM.BEE_BOX, 1);
           common.advance(player, STAGE.BOX);
           items.track(player);
@@ -336,7 +336,7 @@ function createTalk(api, common, { scenes, items }) {
 
   /** The darts prompt the player answered, so the hand-over knows which darts it takes. */
   function choice(event) {
-    if (!group(event.npcId)) return;
+    if (event.end || !group(event.npcId)) return;
     if (/^Trade in \d+/.test(String(event.prompt ?? ""))) lastTrade.set(event.player, event.prompt);
   }
 
@@ -365,10 +365,7 @@ function createTalk(api, common, { scenes, items }) {
     if (isTrade && notice.via === "other" && main) return loopMain(MAIN_DARTS);
     if (isTrade && notice.via === "other") {
       notice.handled = true;
-      const sender = notice.player.getPacketSender();
-      const open = sender.getChatboxGroupId?.() ?? -1;
-      if (open >= 0) sender.closeInterface(open);
-      notice.player.getDialogueManager().reset();
+      guard.release(notice.player);
       return;
     }
     if (isMain && notice.via === "other" && main) return loopMain(chosen === LOOP_DARTS ? MAIN_DARTS : chosen);
@@ -383,13 +380,13 @@ function createTalk(api, common, { scenes, items }) {
   // Clicks
   // ---------------------------------------------------------------------------
 
-  /** A conversation started from a click: the resume points pick up mid-variant. */
+  /** A Talk-to: false for the dealer while the quest has no words for him. The resume points pick up mid-variant. */
   function talk(player, npc, npcId) {
-    const chosen = beaTalk(player);
+    const chosen = BEAS.has(npcId) ? beaTalk(player) : dealerTalk(player);
     if (!chosen) return false;
-    if (typeof chosen === "string") return startTranscript(api, player, npcId, PAGE, chosen, undefined, npc);
-    if (chosen.page) return startTranscript(api, player, npcId, chosen.page, chosen.variant, undefined, npc);
-    return startTranscript(api, player, npcId, PAGE, chosen.variant, chosen.select, npc);
+    // After the quest it is her own page's one talk.
+    if (chosen.page) return guard.play(player, npcId, { npc });
+    return guard.play(player, npcId, { npc, page: PAGE, variant: chosen.variant ?? chosen, select: chosen.select });
   }
 
   let shopId = null;
@@ -404,8 +401,12 @@ function createTalk(api, common, { scenes, items }) {
 
   function npcInteraction(event) {
     const { player, npcId, clickType } = event;
-    if (!BEAS.has(npcId) && !BEAS.has(event.npc?.getId?.())) return;
     const action = event.definition?.getActions?.()[clickType - 1];
+    if (action === "Talk-to" && !event.handled && (BEAS.has(npcId) || DEALERS.has(npcId))) {
+      event.handled = talk(player, event.npc, npcId);
+      return;
+    }
+    if (!BEAS.has(npcId) && !BEAS.has(event.npc?.getId?.())) return;
     if (action === "Trade" && common.stage(player) >= STAGE.COMPLETE) {
       event.handled = true;
       openShop(player);
@@ -414,16 +415,8 @@ function createTalk(api, common, { scenes, items }) {
     if (action === "Swap-darts" && common.stage(player) >= STAGE.COMPLETE) {
       event.handled = true;
       // Her answer to the option, without the player's question.
-      startTranscript(api, player, NPC.BEA_DONE, PAGE, V.POST_QUEST, (raw) => raw.find((step) => step.type === "choice")
-        ?.options.find((entry) => entry.text === MAIN_DARTS)?.steps.slice(1), event.npc);
-      return;
-    }
-    if (action === "Talk-to") {
-      const chosen = beaTalk(player);
-      if (chosen && typeof chosen === "object" && chosen.select) {
-        event.handled = true;
-        talk(player, event.npc, npcId);
-      }
+      guard.play(player, NPC.BEA_DONE, { npc: event.npc, page: PAGE, variant: V.POST_QUEST, select: (raw) => raw.find((step) => step.type === "choice")
+        ?.options.find((entry) => entry.text === MAIN_DARTS)?.steps.slice(1) });
     }
   }
 

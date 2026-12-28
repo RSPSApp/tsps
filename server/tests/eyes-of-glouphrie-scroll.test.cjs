@@ -23,7 +23,7 @@ async function kingsTalk(t, until, items = []) {
   f.jingles = [];
   const place = sender.sendInterfacePosition.bind(sender), jingle = sender.sendJingle.bind(sender);
   sender.sendInterfacePosition = (...args) => { f.placed.push(args); return place(...args); };
-  sender.sendJingle = (...args) => { f.jingles.push(args[0]); return jingle(...args); };
+  sender.sendJingle = (...args) => { f.jingles.push(args); return jingle(...args); };
   await h.talk(f, h.spawn(f, NARNODE, NARNODE_AT));
   for (let i = 0; i < 60 && !h.shown(f)?.text.startsWith(until); i++) await h.continueLine(f);
   assert.ok(h.shown(f)?.text.startsWith(until), `reached "${until}"`);
@@ -55,5 +55,5 @@ test("the completion scroll: the disc, its zoom and place, the reward lines and 
   const lines = f.calls.filter((c) => c.name === "sendString" && c.args[1] >>> 16 === SCROLL && (c.args[1] & 0xffff) >= FIRST_LINE);
   assert.deepEqual(lines.map((c) => c.args[0]).filter(Boolean),
     ["You are awarded:", "2 Quest Points", "12,000 Magic XP", "6,000 Runecraft XP", "2,500 Woodcutting XP", "250 Construction XP", "A Crystal Seed"]);
-  assert.deepEqual(f.jingles, [152]);
+  assert.deepEqual(f.jingles, [[152, 6325]]);
 });

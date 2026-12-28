@@ -1,0 +1,4 @@
+{
+  "item": "Quests/A Ruff Situation",
+  "note": "2026-12-27, branch fix/ruff-situation-rsprox-parity: A pet put down before the craft or while the stray dog follows keeps follower varps 447 and 448, and so its menu, through the goblin trade and after. The quest no longer writes its dog over them while a pet is out (ours: neither recording has a pet out). No status change."
+}

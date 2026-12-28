@@ -1038,7 +1038,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
     return object?.getDefinition?.()?.getName?.() === "Fire";
   }
 
-  function makeAlcoChunks(player, liquorId) {
+  function makeAlcoChunks(event) {
+    const { player } = event;
     if (quest.isComplete(player)) {
       player.sendMessage("You don't need to make any more.");
       return;
@@ -1052,8 +1053,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
       player.sendMessage("You don't need to make any more.");
       return;
     }
-    player.getInventory().deleteNumber(PINEAPPLE_CHUNKS, 1);
-    player.getInventory().deleteNumber(liquorId, 1);
+    player.getInventory().deleteAtSlot(event.usedItemSlot, 1);
+    player.getInventory().deleteAtSlot(event.usedWithItemSlot, 1);
     player.getInventory().adds(ALCO_CHUNKS, 1);
   }
 
@@ -1104,7 +1105,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
     }
     if (itemId === TROLL_THISTLE && isFireObject(event.object)) {
       event.handled = true;
-      player.getInventory().deleteNumber(TROLL_THISTLE, 1);
+      player.getInventory().deleteAtSlot(event.itemSlot, 1);
       player.getInventory().adds(DRIED_THISTLE, 1);
       player.performAnimation(new api.core.Animation(DRY_ANIMATION));
       player.getPacketSender().sendSound(DRY_SOUND, 1, 0);
@@ -1121,7 +1122,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
       (usedWithItemId === PINEAPPLE_CHUNKS && LIQUOR_ITEM_IDS.has(usedItemId));
     if (pineOnLiquor) {
       event.handled = true;
-      makeAlcoChunks(player, LIQUOR_ITEM_IDS.has(usedItemId) ? usedItemId : usedWithItemId);
+      makeAlcoChunks(event);
       return;
     }
     if (pair(TROLL_THISTLE, RANARR_POTION_UNF)) {
@@ -1136,7 +1137,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
     }
     if (pair(DRIED_THISTLE, PESTLE_AND_MORTAR)) {
       event.handled = true;
-      player.getInventory().deleteNumber(DRIED_THISTLE, 1);
+      player.getInventory().deleteAtSlot(usedItemId === DRIED_THISTLE ? event.usedItemSlot : event.usedWithItemSlot, 1);
       player.getInventory().adds(GROUND_THISTLE, 1);
       player.performAnimation(new api.core.Animation(GRIND_ANIMATION));
       player.getPacketSender().sendSound(HERB_SOUND, 1, 0);
@@ -1145,11 +1146,12 @@ module.exports = function registerEadgarsRuseQuest(api) {
     }
     if (pair(GROUND_THISTLE, RANARR_POTION_UNF)) {
       event.handled = true;
-      mixTruthPotion(player);
+      mixTruthPotion(event);
     }
   }
 
-  function mixTruthPotion(player) {
+  function mixTruthPotion(event) {
+    const { player } = event;
     const stage = quest.getStage(player);
     if (stage < STAGE_NEEDS_POTION) {
       // The player's own thought, not a message (Wiki dialogue data).
@@ -1166,8 +1168,8 @@ module.exports = function registerEadgarsRuseQuest(api) {
       player.sendMessage(`You need a Herblore level of ${HERBLORE_LEVEL} to mix this potion.`); // our words
       return;
     }
-    player.getInventory().deleteNumber(GROUND_THISTLE, 1);
-    player.getInventory().deleteNumber(RANARR_POTION_UNF, 1);
+    player.getInventory().deleteAtSlot(event.usedItemSlot, 1);
+    player.getInventory().deleteAtSlot(event.usedWithItemSlot, 1);
     player.getInventory().adds(TROLL_POTION, 1);
     player.getSkillManager().addExperiences(Skill.HERBLORE, TRUTH_POTION_XP);
     player.performAnimation(new api.core.Animation(MIX_ANIMATION));
@@ -1360,6 +1362,7 @@ module.exports = function registerEadgarsRuseQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 6325,
     rewardItemLabel: "The Trollheim Teleport Spell",
     buildJournal,
     onReward: grantReward,

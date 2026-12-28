@@ -69,7 +69,6 @@ module.exports = function registerEyeOfAyakSpecialAttack(api) {
     start(character, target) {
       const player = character.getAsPlayer();
       CombatSpecial.drain(character, DRAIN);
-      staffOf(player)?.useCharge();
       character.performAnimation(SPECIAL_ANIMATION);
       character.performGraphic(new Graphic(PLAYER_GRAPHIC));
       target.performGraphic(new Graphic(TARGET_GRAPHIC));
@@ -88,6 +87,11 @@ module.exports = function registerEyeOfAyakSpecialAttack(api) {
       } finally {
         combat.setCastSpell(previous);
       }
+    }
+
+    /** The charge goes once the hit is rolled: the last one turns the staff into the uncharged one, which has no special. */
+    finished(character) {
+      staffOf(character.getAsPlayer())?.useCharge();
     }
 
     handleAfterHitEffects(hit) {

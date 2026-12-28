@@ -143,7 +143,7 @@ While a shutdown runs, the world stands still and everyone is saved once, as the
 
 - The tick under way finishes first; then no tick runs (`GameEngine.run`), so nothing in the world changes.
 - Logins are refused with OSRS response 14, "The server is being updated.", also for a client already past its password. Packets change nothing: clicks wait for a turn, and a lost connection waits in the world.
-- Plugins' `onServerShutdown` hooks run before the save and must finish on the spot: no task or later tick follows.
+- Plugins' `onServerShutdown` hooks run before the save and must finish on the spot: no task or later tick follows. They leave a dying player alone: [deaths under way](#deaths-under-way) are finished after them.
 - After that save the backend holds any other save of a player (`PlayerPersistence.holdSaves`) until the process ends. A password change is refused; `updateOffline` still works.
 - A second signal or shutdown request is ignored.
 - If a character's save is refused for what it holds, their unsaved progress goes in a [recovery file](#recovery-files) and the shutdown goes on.
@@ -156,9 +156,21 @@ calls it off there, without a result, and gives each their own back; the ordinar
 
 A backend's `save` must return at once when `this.holdBack(player, reason)` is true, and `flush()` fails while a held save is missing.
 
-A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. A death or kill still running then counts for neither side. Content inside an instance must put a player right at their next login. What a logout ends without a hook of its own isn't restored at login: Tele Block and Vengeance (`PlayerSave.applyToPlayer`). A trip that only a logout would finish lands on `api.onServerShutdown` (`Ferries`, `CharterShips`, `KeldagrimMinecarts`, `MagicCarpets`), and must leave the player fit to play on in case the shutdown is cancelled. Where nobody may be left standing, only the save says another tile, on `persistence:snapshot` (`KeldagrimMinecarts`: a rider on the rails is saved beside them). A quest step the player has already done or paid for is finished with `settleAtShutdown` (`plugins/quests/QuestShutdown.js`); an item a quest holds for the moment is added on `persistence:window-items`, so every save has it.
+A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. A monster's death still running then doesn't count. Content inside an instance must put a player right at their next login (`leaveOnLogin` in `Cave.ShellbaneGryphon`: outside, unless a quest makes its copy again). What a logout ends without a hook of its own isn't restored at login: Tele Block and Vengeance (`PlayerSave.applyToPlayer`). A trip that only a logout would finish lands on `api.onServerShutdown` (`Ferries`, `CharterShips`, `KeldagrimMinecarts`, `MagicCarpets`), and must leave the player fit to play on in case the shutdown is cancelled. Where nobody may be left standing, only the save says another tile, on `persistence:snapshot` (`KeldagrimMinecarts`: a rider on the rails is saved beside them). A quest step the player has already done or paid for is finished with `settleAtShutdown` (`plugins/quests/QuestShutdown.js`); an item a quest holds for the moment is added on `persistence:window-items`, so every save has it.
 
-Activities use the same two: a lit funeral pyre is finished, and a pet rock on a pressure pad or a walking clockwork toy is in every save that keeps the player's current inventory. Where an activity lends a kit (Last Man Standing, a PvP Arena fight, the Gauntlet), the save holds the player's stored kit instead, and a rock left on a pad isn't in it.
+Activities use the same two: a lit funeral pyre is finished and the experience for a boat part being fitted is given, while a pet rock on a pressure pad, a walking clockwork toy, a flatpack being made and the TokKul that leaving a TzHaar-Ket-Rak challenge would pay are in every save that keeps the player's current inventory. Where an activity lends a kit (Last Man Standing, a PvP Arena fight, the Gauntlet), the save holds the player's stored kit instead, and a rock left on a pad isn't in it.
+
+### Deaths under way
+
+A death takes several ticks, and none follow a stop, so `ShutdownDeaths.finish()` ends each one that takes items or a Hardcore status before the save. The wait before the animation is skipped: five steps at most, and one player's error doesn't touch another's.
+
+- **Killed by a player** (or a death that counts as one, `PlayerDeathTask.costsAsPvp`): the victim keeps everything, worn items worn. A cat that follows them stays, and a boat they are aboard is docked at the port it last left, with its cargo. The killer's loot would lie on the floor, which isn't saved. This is a maintainer decision. The kill, the death and a lost Hardcore status count, and the killer gets no loot, loot key, coins, emblem or crate. Content that pays for a kill asks `PlayerDeathTask.allowsLoot`; content that takes something from the victim first asks `PlayerDeathTask.costsNothing(player)`.
+- **Any other death** ends as usual: the grave or the retrieval service has what was lost. What it leaves on the floor for the player (supplies, an Ultimate Ironman's pile) goes back in the inventory; what has no room is given back at the next login (`Player.keepForNextLogin`). No bones are left.
+- **After either**, the player leaves the area they died in, as a logout would have them do (`Player.leaveAreaBehind`), so the next login has them at the respawn, not at a boss room's door.
+- **A safe death** (a minigame's, a duel's) is left as it is, and the activity's own shutdown hook and save rules apply: a stake goes back to each side.
+- **A death that can't be finished** (it stops on an error): the player is saved as they were before it (`PlayerSave.saveAs`), so a half-made drop neither doubles nor loses an item. The log names them.
+- A respawn that content makes in a later task doesn't come: the player is saved where they stand.
+- When the shutdown is called off, these deaths are over and the players play on.
 
 ## Recovery files
 
@@ -347,6 +359,8 @@ yarn saves:rollback --before ... --player "Some name"        # one player
 `tests/save-rollback.test.cjs`: `::rollback` of players who are online, in a trade, a fight, a death, a staked duel or a rat pit match, through real connections.
 
 `tests/recovery-login.test.cjs`: characters kept out by a recovery file, through real logins.
+
+`tests/shutdown-mid-death.test.cjs`: deaths under way at a stop: every item of the victim and the killer, before and after.
 
 `tests/shutdown-recovery.test.cjs`: recovery files, and saves the disk failed, through the real shutdown.
 

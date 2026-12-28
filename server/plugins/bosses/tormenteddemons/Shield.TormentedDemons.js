@@ -2,7 +2,8 @@
 
 /**
  * A tormented demon's defences against the player (Wiki: Tormented Demon/Strategies):
- * - its protection prayer stops the style it protects against. Every 150 damage it takes it
+ * - its protection prayer stops the style it protects against, but for a league's prayer
+ *   penetration: that share of the hit lands, cut by the shield as any other. Every 150 damage it takes it
  *   switches to the style it was last hit with, and doesn't attack for 6 ticks;
  * - its fire shield cuts damage by 20%, except from demonbane and abyssal weapons and demonbane
  *   spells. It drops a tick after the player's first attack and after every fire bomb, and
@@ -19,8 +20,9 @@
  */
 
 const Shared = require("./Shared.TormentedDemons");
-const { isDemonbaneAttack } = require("../../combat/effects/Demonbane.EquipmentEffects");
-const { weaponName } = require("../../combat/effects/GearChecks.EquipmentEffects");
+const PrayerPenetration = require("../../combat/PrayerPenetration");
+const { isDemonbaneHit } = require("../../combat/effects/Demonbane.EquipmentEffects");
+const { attackWeaponName, isLingering } = require("../../combat/effects/AttackWeapon");
 
 const { SEQ, SPOT, SOUND, PRAYER_SWAP_DAMAGE, PRAYER_SWAP_STALL, DEFENCELESS_TICKS, SHIELD_DAMAGE_PERCENT, UNSHIELDED_ATTACK_SPEED } = Shared;
 
@@ -64,8 +66,9 @@ function unshieldedBonus(player, combatType, speed = usualSpeed(player)) {
   return speed > 4 ? speed * speed - 16 : 0;
 }
 
-function pierces(player) {
-  return isDemonbaneAttack(player) || weaponName(player).startsWith("abyssal");
+/** The shield takes nothing off demonbane and abyssal weapons' hits, nor off a burn (rsprox 227/1756: burns of 1). */
+function pierces(hit, player) {
+  return isLingering(hit) || isDemonbaneHit(hit, player) || attackWeaponName(hit, player).startsWith("abyssal");
 }
 
 /** The shield drops: on the tick after the first attack, and after every fire bomb. */
@@ -172,22 +175,29 @@ function swapPrayer(fight, style) {
   npc.getCombat().extendAttackDelay(PRAYER_SWAP_STALL);
 }
 
+/** Whether the demon's prayer is up against this hit. */
+function prays(npc, hit) {
+  return Shared.isDemon(npc) && Shared.prayerOf(npc) === Shared.styleOf(hit.getCombatType());
+}
+
 /** A hit landing on the demon: prayer, shield and the unshielded bonus, then the prayer count. */
 function onHitModify({ npc, hit }) {
   if (!Shared.isDemon(npc) || !hit) return;
   const fight = Shared.fightOf(npc);
   const attacker = hit.getAttacker?.();
   const player = attacker?.isPlayer?.() ? attacker.getAsPlayer() : null;
-  const entry = (player && fight.launches.get(player)?.shift()) ?? { shielded: fight.shield !== "down", bonus: 0 };
+  // Status damage (a burn) is no attack: it leaves the entry of the attack still to land.
+  const entry = (player && !hit.isStatusDamage?.() && !hit.isUnrolled?.() ? fight.launches.get(player)?.shift() : null) ?? { shielded: fight.shield !== "down", bonus: 0 };
   const style = Shared.styleOf(hit.getCombatType());
-  const prayed = Shared.prayerOf(npc) === style;
+  const prayed = prays(npc, hit);
   let amounts;
-  if (prayed) {
-    amounts = hit.getHits().map((_, i) => (i === 0 ? Math.floor(entry.bonus / 3) : 0));
+  const bonus = prayed ? Math.floor(entry.bonus / 3) : entry.bonus;
+  if (prayed && !PrayerPenetration.cut(Shared.api(), npc, hit)) {
+    amounts = hit.getHits().map((_, i) => (i === 0 ? bonus : 0));
   } else {
-    const cut = entry.shielded && !(player && pierces(player));
+    const cut = entry.shielded && !(player && pierces(hit, player));
     if (cut) hit.changeRolls((rolled) => (rolled * SHIELD_DAMAGE_PERCENT) / 100);
-    amounts = hit.getHits().map((part, i) => part.getDamage() + (i === 0 ? entry.bonus : 0));
+    amounts = hit.getHits().map((part, i) => part.getDamage() + (i === 0 ? bonus : 0));
   }
   setDamage(hit, amounts);
   const total = amounts.reduce((sum, value) => sum + value, 0);
@@ -200,6 +210,7 @@ function onHitModify({ npc, hit }) {
 function attach(api) {
   api.onCombatHitRoll(onHitRoll);
   api.onAttackTiming(onAttackTiming);
+  PrayerPenetration.cutQueued(api, prays);
   api.onNpcHitModify(onHitModify);
 }
 

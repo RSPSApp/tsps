@@ -50,18 +50,9 @@ function createStagehand(api, script) {
 
   const sound = (player, id, delay = 0) => sender(player).sendSoundEffect(id, 1, delay, 255);
   const jingle = (player, id) => {
-    song(player, SILENCE);
+    Scenes.song(player, SILENCE);
     sender(player).sendJingle(id);
   };
-
-  /** In a scene the track is its area's, which the music tab would otherwise put back. */
-  function song(player, id) {
-    const scene = playing.get(player)?.scene;
-    if (scene) scene.rules.musicTrack = id;
-    const session = player.getSession?.();
-    if (typeof session?.setCurrentMusicTrack === "function") session.setCurrentMusicTrack(id);
-    else sender(player).sendSong(id);
-  }
 
   const unlockMusic = (player, trackId) => api.emitCustomEvent("music:unlock-track", { player, trackId });
   const mapAnim = (player, id, [x, y, z = 0]) => sender(player).sendGraphic(new Graphic(id), Scenes.tileFor(player, [x, y, z]));
@@ -235,7 +226,7 @@ function createStagehand(api, script) {
   }
 
   return {
-    Scenes, cinematic, sound, jingle, song, unlockMusic, mapAnim, areaSound, anim, locAnim, projectile, closeChat,
+    Scenes, cinematic, sound, jingle, unlockMusic, mapAnim, areaSound, anim, locAnim, projectile, closeChat,
     begin, open, at, blackout, actor, solid, remove, speak, heldLine, leave, free, loggedOut, protect,
     get: (player) => playing.get(player) ?? null,
     isPlaying: (player) => playing.has(player),

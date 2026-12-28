@@ -14,7 +14,16 @@ travel: travel_to (walks skipped)
 # The Feud
 
 Rebuilt from a whole-quest recording (revision 243, recording 243/930113, ticks 179 to 5925, and the town after
-it to tick 6390). What it lacks comes from the OSRS Wiki (the quest page, its transcript, and the pages of its items,
+it to tick 6390; plain ticks below are its). That recording can no longer be downloaded: its ticks, and those of 243/922339 and
+243/923116, are quoted from the original port and were not read again. Compared since with public recordings of revision 243:
+[32902c15](https://rsprox.com/recordings/32902c15687f460da50b2f0ee1fc422e) (the whole quest),
+[286705da](https://rsprox.com/recordings/286705da8ec644fab64464fb0646a753) (from stage 7) and
+[fbaa54ea](https://rsprox.com/recordings/fbaa54ea908c4aa683981e972b6369d3) (from stage 10), and in parts
+[9a73aee7](https://rsprox.com/recordings/9a73aee775e04ed2b06b18d8efcc25be) (the third pocket, a failed charm),
+[31fc40d3](https://rsprox.com/recordings/31fc40d3fe4b4b9091796079efe93855) (the first two pockets),
+[92150fad](https://rsprox.com/recordings/92150fad96c5444f91a2877889aa4589) (the gangs, the first pocket),
+[6952933b](https://rsprox.com/recordings/6952933b25c347328eddd6818c1dc87c) (the second pocket) and
+[9f684417](https://rsprox.com/recordings/9f684417d73b4711b52816200cbd62cf) (the gangs). What it lacks comes from the OSRS Wiki (the quest page, its transcript, and the pages of its items,
 NPCs and [Blackjacking](https://oldschool.runescape.wiki/w/Blackjacking)). Anything with neither source is marked
 **Ours** below and in the code.
 
@@ -51,15 +60,21 @@ NPCs and [Blackjacking](https://oldschool.runescape.wiki/w/Blackjacking)). Anyth
 - **Pickpockets, the urchin, the knock-out:** recording t1877-2333. Wiki: the knock-out's chance (80 to 240 of 256 by
   level), and that a pocket always fails before the operator asks for it. Ours: the urchin finds a villager within 10 tiles; a lured one follows for 25 ticks (243/922339
   and 243/923116 show 9 to over 50, by no rule found); a villager,
-  thug or bandit within 15 tiles that can see you stops a knock-out.
+  thug or bandit within 15 tiles that can see you stops a knock-out; and that the waking words go by the villager,
+  from four wakings ("My head hurts." from 6139, fbaa54ea t2021; "Ow, my poor head." from 6140, 9a73aee7 t998; "Ouch, my head."
+  from 6141, 32902c15 t31282 and 286705da t121). The first pocket has 3 coins, the others 5, each from the villager's own tile.
+  The arrow over the distracted villager stays 15 ticks, and varbit 329 says which of the three villagers it is. Wiki: only he
+  can be picked then, and the urchin has to be asked again once the moment has passed; ours: that it lasts as long as the arrow.
 - **The mayor's villa:** recording t2635-3224, with the safe's sequence, its jam on the seventh turn and its reset.
   Wiki: the "Fibonacci" note in the bed. Ours: what an empty bed says; that turns closer than three ticks are ignored
   (the recording's own rhythm).
 - **The traitor, the hag, the snake, the dung, the beer:** recording t3290-4541. Wiki: the charm's chance (100 to 230 of
-  256 by Agility). The dung appears 26 ticks after the sauce is poured (t4313 to t4339).
-- **The leaders and their champions:** recording t4547-5104. Each fighter is the player's own, and leaves with them; the
-  leader sends him again. Wiki: he waits five minutes. Ours: that the
-  champion does too, as the Wiki only says it of the Tough Guy.
+  256 by Agility). The dung appears 26 ticks after the sauce is poured (t4313 to t4339). With a basket in the pack a
+  failed charm is a step to the tile south of the snake and a box two ticks later (32902c15 t32121, 9a73aee7 t1786). Without one
+  the tune plays and the snake attacks: that rests on t4143 alone, and no public recording has it.
+- **The leaders and their champions:** recording t4547-5104. Each fighter is the player's own, comes up one or two tiles from
+  them, and leaves with them; the leader sends him again. Wiki: he waits five minutes. Ours: that the champion does too, as
+  the Wiki only says it of the Tough Guy, and that the tile is any such one at random.
 - **The mayor and the reward:** recording t5331-5932. Wiki: 15,000 Thieving experience, one quest point, an oak
   blackjack, a desert disguise and 500 coins.
 - **The snake charm's Play:** recording t3816-4083: eight pages, a note each, a tick a page when played, and
@@ -87,8 +102,12 @@ NPCs and [Blackjacking](https://oldschool.runescape.wiki/w/Blackjacking)). Anyth
 
 Newest first. One line each, linked to its issue or PR when there is one.
 
+- **fixed** Found beside three public recordings on 2026-12-25: a talk or act went on for a player who had been moved away; a
+  lost fighter was not always sent again; the first pocket, the arrow, the safe, the cactus, the charm, the poison, the
+  fighters' places, the jingle, the scroll, the disguise's slot, some words and the chat heads differed from live; any villager could be picked
+  after the urchin's distraction, at any time, and asked again too soon he wanted his money; the two fighters' swings were silent.
 - **fixed** Lure never set stage 10, found by the maintainer's review of [#9007](https://github.com/RSPSApp/tsps/pull/9007).
-- **open** Any villager can be picked after the urchin's distraction; the Wiki says the one under the arrow.
+- **open** Live leaves the hint arrow's varbit (14192) set when a fighter dies; ours clears the arrow.
 - **open** Only the camel at 3342,2962 eats at the trough, and both stand still; in the recording they wander.
 - **fixed** Found by the review of [#9007](https://github.com/RSPSApp/tsps/pull/9007): leaving the talk after the second receipt
   ended the quest at stage 4; gang members lost their combat values on respawn; a second red hot sauce; the flute's buttons

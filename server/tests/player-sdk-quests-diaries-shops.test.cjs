@@ -30,6 +30,29 @@ test("questStates: the quest list's state and the overview's requirements, from 
   assert.equal(result.points, 1, "Cook's Assistant's quest point");
 });
 
+test("questStates: Defence levels are left out on the permanent Deadman world only, by the world flags sent (scripts 5992, 6942)", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  bot.sdk.client.read.getPlayer();
+  const FOUR = { "Between a Rock...": 30, "King's Ransom": 65, "Lunar Diplomacy": 40, "Rag and Bone Man II": 20 };
+  const worlds = [
+    ["permanent Deadman (rsprox 241/911399)", 536870913, false],
+    ["Annihilation's world type bits (rsprox 236/03915)", 0x24000000, true],
+    ["a seasonal Deadman world", 0x60000001, true],
+    ["an event world with the Deadman bit", (1 << 29) | (1 << 25) | (1 << 4), true],
+    ["a league (rsprox 227/00070)", 1073741825, true],
+    ["an ordinary members world", 1, true],
+    ["no flags", 0, true],
+  ];
+  for (const [world, flags, asked] of worlds) {
+    bot.player.getPacketSender().sendConfig(3717, flags);
+    const quests = bot.sdk.client.queries.questStates();
+    const defence = Object.fromEntries(quests.filter((quest) => quest.requirements.skills.defence).map((quest) => [quest.name, quest.requirements.skills.defence]));
+    assert.deepEqual(defence, asked ? FOUR : {}, world);
+    const between = quests.find((quest) => quest.name === "Between a Rock...").requirements.skills;
+    assert.deepEqual([between.smithing, between.mining], [50, 40], world);
+  }
+});
+
 test("openQuestJournal: the quest list's Read journal, by the quest's name, until its words are on screen", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0], quests: { "Cook's Assistant": 1 } });
   const { result } = await bot.run(async (sdk) => {

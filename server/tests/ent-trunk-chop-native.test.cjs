@@ -80,6 +80,26 @@ test('the killer chops the Ent trunk with a crystal axe', async (t) => {
   assert.ok(f.messages.some((message) => message.startsWith('The ent carcass yields:')), JSON.stringify(f.messages));
 });
 
+test('a teleport ends the chopping as it starts, not at the landing', async (t) => {
+  const f = harness(t, core.ItemIdentifiers.CRYSTAL_AXE);
+  const ent = killEnt(f);
+  t.mock.method(Math, 'random', () => 0);
+  await f.send({ type: 'npc_option', index: ent.getIndex(), clickType: 1 });
+  const xp = () => f.player.getSkillManager().getExperience(core.Skill.WOODCUTTING);
+  const before = xp();
+  for (let i = 0; i < 6; i++) f.tick();
+  assert.ok(xp() > before, 'the trunk pays');
+  const paid = xp();
+  assert.equal(require("../plugins/combat/HomeTeleportSequence").startHomeTeleport(core, f.player, new core.Location(3222, 3218, 0)), null);
+  for (let i = 0; i < 6; i++) f.tick();
+  assert.ok(xp() > paid, "a home teleport is refused, and the chopping goes on");
+  const had = xp(), from = f.player.getLocation().clone();
+  core.TeleportHandler.teleport(f.player, new core.Location(3213, 3424, 0), core.TeleportType.NORMAL, false);
+  assert.ok(f.player.getLocation().equals(from), 'still casting');
+  for (let i = 0; i < 8; i++) f.tick();
+  assert.equal(xp(), had);
+});
+
 // Wiki (Ent): "Completing the medium Wilderness Diary increases the chance of successfully chopping
 // ents in the Wilderness by 15%". At level 1 with a bronze axe the chance is 13/256 (0.0508); x1.15
 // is 0.0584, so a roll of 0.055 misses without the diary and lands with it.

@@ -38,6 +38,9 @@ const CONDITIONS = {
   "If the player has hitpoints experience disabled:": [HITPOINTS_XP_OFF_ATTRIBUTE, true],
 };
 
+/** `bank_chest_access` at every Deadman login (rsprox 241/911399, 236/3915): the Deadman chests by the banks. */
+const DEADMAN_CHESTS = 1;
+
 let api;
 let core;
 const pendingToggle = new WeakMap();
@@ -99,6 +102,36 @@ function chooseToggle({ player, npcId, option }) {
   if (option === "Yes." && toggle && player.getProfile?.() === PROFILE) player.setAttribute(toggle[0], toggle[1]);
 }
 
+function chestAccess(request) {
+  if (request.player.getProfile?.() === PROFILE) request.value = DEADMAN_CHESTS;
+}
+
+/** A Deadman chest's "Open", its left click (Wiki, Deadman chest, Trivia). */
+function openChest({ player }) {
+  if (player.getProfile?.() !== PROFILE) return false;
+  player.sendMessage("You can't open this chest in Deadman.");
+  return true;
+}
+
+/**
+ * A Deadman chest's "Toggle XP" (Wiki, Update:Permanent Deadman: World 345 Improvements: "use a Deadman chest to toggle
+ * off Combat XP, or just Hitpoints XP individually"). No source shows its menu: Nigel's prompts, and his answers without
+ * "Talk to me again" (ours).
+ */
+function toggleAtChest({ player }) {
+  if (player.getProfile?.() !== PROFILE) return false;
+  const ask = (kind, attribute) => () => {
+    const off = player.getAttribute(attribute) !== true;
+    api.sendMultiChatboxPrompt(player, `${off ? "Disable" : "Enable"} ${kind} experience gains?`, "Yes.", () => {
+      player.setAttribute(attribute, off);
+      player.sendMessage(off ? `You will no longer gain ${kind} experience.` : `You will now gain ${kind} experience again.`);
+    }, "No.", () => {});
+  };
+  api.sendMultiChatboxPrompt(player, "Would you like to adjust earning combat experience or hitpoints experience?",
+    "Combat experience.", ask("combat", COMBAT_XP_LOCKED_ATTRIBUTE), "Hitpoints experience.", ask("hitpoints", HITPOINTS_XP_OFF_ATTRIBUTE));
+  return true;
+}
+
 module.exports = function attach(pluginApi) {
   if (pluginApi.getPluginConfig("DeadmanMode:enabled", false) !== true) return;
   api = pluginApi;
@@ -109,6 +142,8 @@ module.exports = function attach(pluginApi) {
   api.onNpcDialogueCondition(nigelCondition);
   api.onCustomEvent("npc-dialogue:menu", noteToggle);
   api.onCustomEvent("npc-dialogue:choice", chooseToggle);
+  api.onCustomEvent("bank:chest-access", chestAccess);
+  api.onObjectInteraction("Deadman chest", { Open: openChest, "Toggle XP": toggleAtChest });
 };
 Object.assign(module.exports, {
   multiplierFor, COMBAT_XP_LOCKED_ATTRIBUTE, HITPOINTS_XP_OFF_ATTRIBUTE,

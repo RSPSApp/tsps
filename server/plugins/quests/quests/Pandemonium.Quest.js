@@ -72,6 +72,7 @@ module.exports = function registerPandemoniumQuest(api) {
   const PortTasks = require("../../skills/sailing/porttasks/Common.PortTasks");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { aboard, onTheWay } = require("../../world/Landing");
+  const { journalLines } = require("../pandemonium/Journal.Pandemonium");
   const { createTalkGuard, holdsChat, closeChat } = require("../pandemonium/Talk.Pandemonium");
 
   // NPCs (cache ids; NpcIdentifiers comments).
@@ -2361,128 +2362,7 @@ module.exports = function registerPandemoniumQuest(api) {
   // ==========================================================================
 
   function buildJournal(player, questHandle) {
-    const stage = questHandle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>I returned to Steve and he introduced me to Old Grog, a</str>",
-        "<str>privateer hunting Will and Anne. Old Grog agreed to let me</str>",
-        "<str>join him once I get more experience out at sea.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    if (stage >= STAGE_JIM_DONE) {
-      return [
-        "<str>I sailed to Port Sarim and collected Jim's Cargo before</str>",
-        "<str>delivering it to The Pandemonium. I should now check back in</str>",
-        "with <col=800000>Steve</col> and see if he has an update on Will and Anne.",
-      ];
-    }
-    if (stage >= STAGE_CARGO_DELIVERED) {
-      return [
-        "<str>I sailed to Port Sarim and collected Jim's Cargo before</str>",
-        "<str>delivering it to The Pandemonium.</str>",
-        "",
-        "I should let <col=800000>Jim</col> know.",
-      ];
-    }
-    if (stage >= STAGE_PANDEMONIUM) {
-      return [
-        "<str>For my first adventure on my new Raft, Junior Jim</str>",
-        "<str>suggested I pick up some Cargo from Port Sarim for him.</str>",
-        "<str>I sailed there and collected the Cargo.</str>",
-        "",
-        "I should now deliver it to the <col=800000>Port Master</col> on",
-        "<col=800000>The Pandemonium</col>.",
-      ];
-    }
-    if (stage >= STAGE_LOG_GIVEN) {
-      return [
-        "<str>Junior Jim traded the Cup I found for a Raft, helped me</str>",
-        "<str>build a Cargo Hold on it and gave me a Captain's Log.</str>",
-        "",
-        "I should board my <col=800000>Raft</col> at The Pandemonium and sail",
-        "to <col=800000>Port Sarim</col> to collect Jim's Cargo.",
-      ];
-    }
-    if (stage >= STAGE_HOLD_BUILT) {
-      return [
-        "<str>Junior Jim traded the Cup I found for a Raft and helped me</str>",
-        "<str>build a Cargo Hold on it.</str>",
-        "",
-        "I should speak to <col=800000>Jim</col> again about heading out to sea.",
-      ];
-    }
-    if (stage >= STAGE_CUP_GIVEN) {
-      return [
-        "<str>I traded the Cup I found in exchange for a Raft.</str>",
-        "",
-        "I should gather a <col=800000>hammer</col> and a <col=800000>saw</col>,",
-        "board my Raft and build a <col=800000>Cargo Hold</col>.",
-      ];
-    }
-    if (stage >= STAGE_SENT_TO_JIM) {
-      return [
-        "<str>Steve told me I'd need a Boat of my own and directed me to</str>",
-        "<str>Junior Jim on the docks of The Pandemonium.</str>",
-        "",
-        "I should speak to <col=800000>Junior Jim</col>.",
-      ];
-    }
-    if (stage >= STAGE_RIBS_DONE) {
-      return [
-        "<str>At Steve's suggestion I spoke with Ribs, the previous owner</str>",
-        "<str>of the Map. He believed the Medallion taken by Will and Anne</str>",
-        "<str>to be cursed.</str>",
-        "",
-        "I should discuss this with <col=800000>Steve</col>.",
-      ];
-    }
-    if (stage >= STAGE_SENT_TO_RIBS) {
-      return [
-        "<str>I spoke to Steve Beanie, who told me Will and Anne stole a</str>",
-        "<str>Map from The Pandemonium and it led them to the Medallion.</str>",
-        "",
-        "He suggested I discuss the Map with <col=800000>Ribs</col>.",
-      ];
-    }
-    if (stage >= STAGE_SALVAGED) {
-      return [
-        "<str>I manned the Salvaging Hook and collected a Cup and a</str>",
-        "<str>Medallion. Will and Anne betrayed me and pushed me overboard,</str>",
-        "<str>but I washed up on a nearby island.</str>",
-        "",
-        "I should discuss my situation with <col=800000>Steve Beanie</col>.",
-      ];
-    }
-    if (stage >= STAGE_ARRIVED) {
-      return [
-        "<str>I joined Will and Anne on their Boat and sailed them to a</str>",
-        "<str>spot east of the Karamja Shipyard to gather some salvage.</str>",
-        "",
-        "I should man the <col=800000>Salvaging Hook</col> when ready.",
-      ];
-    }
-    if (stage >= STAGE_SAILING) {
-      return [
-        "<str>I joined Will and Anne on their Boat and they asked me to</str>",
-        "<str>sail them to a spot east of the Karamja Shipyard to gather</str>",
-        "<str>some salvage.</str>",
-      ];
-    }
-    if (stage >= STAGE_STARTED) {
-      return [
-        "<str>I spoke to Will and Anne on the Port Sarim docks. They</str>",
-        "<str>offered me a job and asked me to join them on their Boat to</str>",
-        "<str>discuss the details.</str>",
-        "",
-        "I should let them know when I'm ready to board the Boat.",
-      ];
-    }
-    return [
-      "I can start this quest by talking to <col=800000>Will</col> and",
-      "<col=800000>Anne</col> on the docks of <col=800000>Port Sarim</col>.",
-    ];
+    return journalLines(questHandle.getStage(player));
   }
 
   function grantReward(player) {
@@ -2516,7 +2396,9 @@ module.exports = function registerPandemoniumQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [77, 127],
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 6325,
     buildJournal,
+    journalAsSent: true,
     onReward: grantReward,
     onReset(player) {
       resetCargo(player);

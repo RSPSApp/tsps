@@ -1398,8 +1398,10 @@ module.exports = function registerSleepingGiantsQuest(api) {
     const { player, itemId, objectId } = event;
     if (objectId === WATERFALL_OBJECT_ID && itemId === BUCKET_ITEM_ID) {
       event.handled = true;
-      player.getInventory().deleteNumber(BUCKET_ITEM_ID, 1);
-      player.getInventory().adds(BUCKET_OF_WATER_ITEM_ID, 1);
+      const inventory = player.getInventory();
+      if (inventory.get(event.itemSlot)?.getId() !== BUCKET_ITEM_ID) return;
+      inventory.deleteAtSlot(event.itemSlot, 1);
+      inventory.adds(BUCKET_OF_WATER_ITEM_ID, 1);
       player.performAnimation?.(new Animation(9401));
       player.getPacketSender().sendSound?.(2609, 1, 0);
       const spam = api.core.ChatType?.SPAM;
@@ -1542,6 +1544,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 5869,
     journalAsSent: true,
     buildJournal,
     onReward: grantRewards,

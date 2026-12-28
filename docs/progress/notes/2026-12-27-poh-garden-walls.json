@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-27, branch cursor/poh-garden-walls-ace1: outside building mode an empty chapel window space is the house style's window, or that style's wall when the neighbouring room is indoors, and that drawn window or wall blocks movement across the edge. Switching to building mode or removing the chapel leaves the neighbouring room's wall closed. Built chapel glass still draws on a window facing a garden. A garden door space facing an indoor solid wall is no longer drawn as a second wall in front of that wall. Verified by server/tests/construction-garden-walls.test.cjs. Not watched in a client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Instance.Construction.js",
+    "server/tests/construction-garden-walls.test.cjs",
+    "docs/construction.md"
+  ]
+}

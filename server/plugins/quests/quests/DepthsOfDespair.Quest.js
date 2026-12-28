@@ -53,7 +53,7 @@
  */
 module.exports = function registerDepthsOfDespairQuest(api) {
   const { giveReward } = require("../QuestRuntime");
-  const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const { ownsAnywhere, memoirPageLost, ownsMemoirBook } = require("../OwnedItems.Quests");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   const { forced, stopRun } = require("../../skills/agility/StopRun.Agility");
   const { afterArrival } = require("../../objects/ArriveDelay");
@@ -126,9 +126,11 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     NpcIdentifiers.ELENA_HOSIDIUS_3, // 11034 - house 11144 resolves here
   ]);
   const CHAMBER_ARTUR_NPC_ID = NpcIdentifiers.ARTUR_HOSIDIUS_2; // 7899, in both recordings
+  const KING_ARTUR_NPC_ID = NpcIdentifiers.KING_ARTUR_HOSIDIUS; // 10977, on the castle balcony after A Kingdom Divided (spawn 11137)
   const ARTUR_NPC_IDS = new Set([
     NpcIdentifiers.ARTUR_HOSIDIUS, // 7898 - the 7925 house transform
     CHAMBER_ARTUR_NPC_ID,
+    KING_ARTUR_NPC_ID,
   ]);
   const BUTLER_NPC_ID = NpcIdentifiers.BUTLER_JARVIS; // 7900
   const OLIVIA_NPC_ID = NpcIdentifiers.CHEF_OLIVIA; // 7901
@@ -149,8 +151,8 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   const MEMOIRS_ITEM_IDS = new Set([
     ItemIdentifiers.KHAREDSTS_MEMOIRS, // 21760
     ItemIdentifiers.KHAREDSTS_MEMOIRS_2, // 21761
+    ItemIdentifiers.BOOK_OF_THE_DEAD, // 25818, the memoirs after A Kingdom Divided
   ]);
-  const MEMOIRS_ITEM_ID = ItemIdentifiers.KHAREDSTS_MEMOIRS; // 21760
   const COMPLETION_JINGLE_ID = 152;
   const COINS_ITEM_ID = ItemIdentifiers.COINS; // 995
 
@@ -216,9 +218,8 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   /** The lost-page branch only applies before the page is recorded in the memoir; a page kept anywhere is not lost. */
   function lostLunchPage(player) {
     return quest.getStage(player) >= STAGE_COMPLETE &&
-      !pageAddedToMemoir(player) &&
-      !ownsAnywhere(api, player, LANCALLIUMS_PAGE_ITEM_ID) &&
-      ownsAnywhere(api, player, MEMOIRS_ITEM_ID);
+      memoirPageLost(api, player, LANCALLIUMS_PAGE_ITEM_ID, pageAddedToMemoir(player)) &&
+      ownsMemoirBook(api, player);
   }
 
   function tileOf(value) {
@@ -365,10 +366,12 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     if (npcId === GALANA_NPC_ID) {
       return at(LIBRARY_ZONE) ? selectGalanaVariant(player) : null;
     }
+    // Wiki (Lunch by the Lancalliums): after A Kingdom Divided the king replaces the page, and Lord Kandur is gone.
+    if (npcId === KING_ARTUR_NPC_ID) return akdComplete(player) ? KING_AFTER_VARIANT : null;
     if (ARTUR_NPC_IDS.has(npcId)) {
       if (chamber.isArtur(player, npc)) return selectChamberArturVariant(player);
       if (!at(HOSIDIUS_HOUSE_ZONE)) return null;
-      return akdComplete(player) ? "standard-dialogue-after-the-completion-of-a-kingdom-divided" : selectHomeArturVariant(player);
+      return akdComplete(player) ? KING_AFTER_VARIANT : selectHomeArturVariant(player);
     }
     return null;
   }
@@ -384,6 +387,8 @@ module.exports = function registerDepthsOfDespairQuest(api) {
         return !held(player, ROYAL_ACCORD_ITEM_ID);
       case "AsCy-M":
         return held(player, ROYAL_ACCORD_ITEM_ID);
+      case KING_LOST_PAGE_CONDITION:
+        return lostLunchPage(player);
       default:
         return null;
     }
@@ -436,6 +441,10 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   ];
   const HAND_IN_VARIANT = "finishing-up-returning-to-lord-hosidius";
   const HAND_IN_STEP = "2AuI1C"; // Congratulations! Quest complete!
+  // Artur's talk after A Kingdom Divided: "If the player has lost Lunch by the Lancalliums:" and what he then hands over.
+  const KING_AFTER_VARIANT = "standard-dialogue-after-the-completion-of-a-kingdom-divided";
+  const KING_LOST_PAGE_CONDITION = "wfupMp";
+  const KING_LOST_PAGE_STEP = "u5xOqW";
   const LOST_PAGE_LINE = /^I assume you're after that reward I promised you/;
 
   function handleDialogueLine(event) {
@@ -501,6 +510,11 @@ module.exports = function registerDepthsOfDespairQuest(api) {
   }
 
   function handleAction(event) {
+    if (event.stepId === KING_LOST_PAGE_STEP) {
+      event.handled = true;
+      if (talks.holds(event)) giveLostPage(event.player);
+      return;
+    }
     if (event.stepId !== HAND_IN_STEP) return;
     event.handled = true;
     event.end = true;
@@ -762,6 +776,7 @@ module.exports = function registerDepthsOfDespairQuest(api) {
     rewardItemId: LANCALLIUMS_PAGE_ITEM_ID,
     // The scroll as live sends it (A tick 2544, B tick 1274): "quest complete 1", the Accord and four lines.
     completionJingleId: COMPLETION_JINGLE_ID,
+    completionJingleLengthMs: 6325,
     scrollItemId: ROYAL_ACCORD_ITEM_ID,
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],

@@ -34,6 +34,7 @@ function setup() {
     NpcDialogue: class extends Dialogue { get text() { return this.args[1]; } get npc() { return this.args[0]; } },
     PlayerDialogue: class extends Dialogue { get text() { return this.args[0]; } },
     ActionDialogue: class extends Dialogue { run() { this.args[0].execute(); } },
+    StatementDialogue: class extends Dialogue { get text() { return this.args[0]; } },
     OptionDialogue: class extends Dialogue { get options() { return this.args.slice(1); } pick(n) { this.args[0].executeOption(n); } },
     EndDialogue: Dialogue,
   };
@@ -48,7 +49,7 @@ function player({ hunter = 99, unlocked = true, held = [] } = {}) {
     setAttribute: (k, v) => attributes.set(k, v),
     sendMessage: (m) => sent.messages.push(m),
     getPacketSender: () => ({ sendInterfaceRemoval: () => {} }),
-    getSkillManager: () => ({ getMaxLevel: () => hunter, getCurrentLevel: () => hunter, addExperiences: (skill, xp) => { p.xp = (p.xp ?? 0) + xp; } }),
+    getSkillManager: () => ({ getMaxLevel: () => hunter, getCurrentLevel: () => hunter, getExperience: () => 0, addExperiences: (skill, xp) => { p.xp = (p.xp ?? 0) + xp; } }),
     getDialogueManager: () => ({ startDialogues: (chain) => sent.dialogues.push(chain) }),
     getInventory: () => ({
       contains: (id) => (items.get(id) ?? 0) > 0,
@@ -92,6 +93,24 @@ test("a hunter who is too low-level refuses with Teco's captured line", () => {
   assert.equal(said(), "I don't think you'd be able to hunt the creatures on my list. Rumour has it you're not the most experienced hunter.");
   assert.equal(sent.dialogues.at(-1).entries[0].npc, NPC.TECO);
   assert.deepEqual(Rumours.state(p).assignments, {});
+});
+
+// rsprox 1695 (rev 226, normal world 367), Hunter 99: Rumour on Wolf at tick 5307, his line at 5311 (chatneu2), the box at 5314.
+test("Wolf without At First Light says he may not share, then the box names the quest", () => {
+  C.H.api.emitCustomEvent = (name, payload) => { if (name === "quest:is-complete") payload.complete = payload.key !== "at_first_light"; };
+  const p = player({ hunter: 99 });
+  Rumours.assign(p, 5, NPC.WOLF);
+  const [line, box] = sent.dialogues.at(-1).entries;
+  assert.equal(line.text, "Sorry, but I don't have permission to share information with you.");
+  assert.equal(line.npc, NPC.WOLF);
+  assert.equal(line.args[3], 589, "chatneu2");
+  assert.equal(box.constructor.name, "StatementDialogue");
+  assert.equal(box.text, "You need to complete At First Light in order to access Master Tier Hunters' Rumours.");
+  assert.deepEqual(Rumours.state(p).assignments, {});
+
+  const low = player({ hunter: 90 });
+  Rumours.assign(low, 5, NPC.WOLF);
+  assert.equal(said(), "I don't think you'd be able to hunt the creatures on my list. Rumour has it you're not the most experienced hunter.");
 });
 
 test("a new player is sent to Verity before getting a rumour", () => {

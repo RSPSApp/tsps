@@ -78,17 +78,60 @@ test("an unlit light does not count, a lit one does", async (t) => {
   assert.ok(lit.at.y > 6400);
 });
 
-// Darkness.plugin.js: a mining helmet and a charged abyssal lantern light a dark place only when worn, a bug lantern never.
-for (const [name, id] of [["Mining helmet", 5013], ["Abyssal lantern (normal logs)", 26824]]) {
-  test(`${name}: a light that works only when worn does not count in the pack`, async (t) => {
-    const packed = await intoTheCave(t, [{ item: id, amount: 1 }]);
-    assert.equal(packed.walked.success, false, JSON.stringify(packed.walked).slice(0, 400));
-    assert.ok(packed.at.y < 6400);
-    const worn = await intoTheCave(t, [], [{ item: id, amount: 1 }]);
-    assert.equal(worn.walked.success, true, JSON.stringify(worn.walked).slice(0, 400));
-    assert.ok(worn.at.y > 6400);
+// Darkness.plugin.js: these light a dark place from the pack as well as worn. None but the helmet's has an Extinguish option.
+for (const [name, id, wearable = true] of [["Mining helmet", 5013], ["Kandarin headgear 1", 13137], ["Bruma torch", 20720],
+  ["Jar of Light", 34030, false], ["Clue compass", 30363], ["Firemaking cape", 9804], ["Max cape", 13342]]) {
+  test(`${name}: a light in the pack${wearable ? ", and worn" : ""}`, async (t) => {
+    const held = [{ item: id, amount: 1 }];
+    for (const [inventory, equipment] of wearable ? [[held, []], [[], held]] : [[held, []]]) {
+      const result = await intoTheCave(t, inventory, equipment);
+      assert.equal(result.walked.success, true, JSON.stringify(result.walked).slice(0, 400));
+      assert.ok(result.at.y > 6400, `still outside at ${result.at.x},${result.at.y}`);
+    }
   });
 }
+
+// A charged abyssal lantern lights a dark place only when worn.
+test("Abyssal lantern: a light that works only when worn does not count in the pack", async (t) => {
+  const packed = await intoTheCave(t, [{ item: 26824, amount: 1 }]);
+  assert.equal(packed.walked.success, false, JSON.stringify(packed.walked).slice(0, 400));
+  assert.ok(packed.at.y < 6400);
+  const worn = await intoTheCave(t, [], [{ item: 26824, amount: 1 }]);
+  assert.equal(worn.walked.success, true, JSON.stringify(worn.walked).slice(0, 400));
+  assert.ok(worn.at.y > 6400);
+});
+
+// The bot keeps its own list, as a client could: every item of the cache, carried and worn, against the server's rule.
+test("the bot's light check agrees with the server's rule, item by item", async (t) => {
+  const bot = await scenario(t, { at: SWAMP_HOLE });
+  const { result } = await bot.run(async (sdk) => {
+    const Darkness = require("../plugins/world/Darkness.plugin");
+    const { PlayerActions } = require("../plugins/player-sdk/runtime/PlayerActions.PlayerSdk");
+    const container = (items) => ({ getItems: () => items });
+    const wrong = [];
+    let lights = 0;
+    for (let id = 1; id < 40000; id++) {
+      if (!sdk.data.item(id)) continue;
+      for (const where of ["pack", "worn"]) {
+        const pack = where === "pack" ? [id] : [];
+        const worn = where === "worn" ? [id] : [];
+        const items = (ids) => ids.map((held) => ({ getId: () => held }));
+        // A cape's perk is asked of its slot, so the worn item sits there.
+        const equipment = [];
+        for (const item of items(worn)) equipment[1] = item;
+        const server = Darkness.hasLightSource({ getInventory: () => container(items(pack)), getEquipment: () => container(equipment) });
+        const read = { getInventory: () => pack.map((held) => ({ id: held })), getEquipment: () => worn.map((held) => ({ id: held })) };
+        const client = { read, queries: { wildernessLevelAt: () => 0 } };
+        const agrees = PlayerActions.prototype._agreesTo.call({ sdk: { client, data: sdk.data } }, { warning: 13 }, {}, {});
+        if (server) lights++;
+        if (server !== agrees) wrong.push(`${id} ${sdk.data.item(id).name} ${where}: server ${server}, bot ${agrees}`);
+      }
+    }
+    return { wrong, lights };
+  }, { maxTicks: 50 });
+  assert.ok(result.lights > 100, `the server's rule answered for ${result.lights} lights`);
+  assert.deepEqual(result.wrong, []);
+});
 
 test("a lit bug lantern is no light, carried or worn", async (t) => {
   assert.equal((await intoTheCave(t, [{ item: 7053, amount: 1 }])).walked.success, false);

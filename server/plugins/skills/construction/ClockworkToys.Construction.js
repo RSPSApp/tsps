@@ -1,6 +1,6 @@
 "use strict";
 
-const { Animation, ChatType, CountdownTask, Item, ItemOnGroundManager, PluginManager, RegionManager, Skill, Sounds, Task, TaskManager } = require("./Core.Construction");
+const { Animation, Bank, ChatType, CountdownTask, Item, ItemOnGroundManager, PluginManager, RegionManager, Skill, Sounds, Task, TaskManager } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
 
@@ -19,8 +19,8 @@ const House = require("./House.Construction");
 // - The varbit shows its owner the poh_toy_*_1op form, whose Pick-up takes the toy straight back
 //   (unwound, area sound 941 at the toy); everyone else sees the 0op form with no options.
 // Ours: how long a walk lasts (uniform over the captured 3-75 ticks), when the doll turns and
-// pauses, the mouse's diagonal choice, turning at walls, and a toy whose owner logs out or
-// leaves going back to their inventory, where every save has a walking toy.
+// pauses, the mouse's diagonal choice, turning at walls, and a toy whose owner logs out, leaves or
+// has their things put aside going back to their inventory, where every save has a walking toy.
 const TOYS = [
   { kind: "soldier", unwound: "poh_toy_soldier_unwound", wound: "poh_toy_soldier_wound", npc: "poh_toy_soldier",
     stepSound: true, startDelay: 0, ahead: true, diagonal: false, turnChance: 0, pauseChance: 0, fall: "poh_toy_soldier_fallover" },
@@ -202,13 +202,19 @@ function settle(npc, task) {
     { goesGlobal: false, despawnDelay: GROUND_TICKS });
 }
 
-/** Ours: an owner who logs out or leaves gets the toy back in their inventory. */
+/**
+ * Ours: an owner who logs out, leaves or has their things put aside gets the toy back in their inventory. With a full one
+ * the bank keeps it, or it lies at their feet (an Ultimate Ironman has no bank).
+ */
 function returnToOwner(npc) {
   const entry = forget(npc);
   if (!entry) return;
   const { toy, owner } = entry;
+  const item = new Item(toy.unwoundId, 1);
+  const bank = owner.getBank(Bank.getTabForItem(owner, item.getId()));
   if (owner.getInventory().getFreeSlots() > 0) owner.getInventory().adds(toy.unwoundId, 1);
-  else ItemOnGroundManager.registerLocation(owner, new Item(toy.unwoundId, 1), owner.getLocation().clone(), owner.getPrivateArea());
+  else if (bank.getAddableAmount(item) > 0 && Bank.takesDeliveries(owner)) bank.add(item, false);
+  else ItemOnGroundManager.registerLocation(owner, item, owner.getLocation().clone(), owner.getPrivateArea());
 }
 
 function pickUp({ player, npc }) {
@@ -228,7 +234,7 @@ function pickUp({ player, npc }) {
   return true;
 }
 
-function ownerLogout({ player }) {
+function returnAll({ player }) {
   for (const [npc, entry] of [...released]) if (entry.owner === player) returnToOwner(npc);
 }
 
@@ -242,7 +248,8 @@ function attachClockworkToys(api) {
   for (const name of ["Toy soldier (wound)", "Toy doll (wound)", "Toy mouse (wound)"]) api.onItemAction(name, { Release: release });
   api.onItemAction("Clockwork suit", { Wind: wind, Release: release });
   api.onNpcsInteraction(["Toy Soldier", "Toy Doll", "Toy Mouse", "Penguin suit"], { "Pick-up": pickUp });
-  api.onPlayerLogout(ownerLogout);
+  api.onPlayerLogout(returnAll);
+  api.onCustomEvent("belongings:put-aside", returnAll);
   api.onCustomEvent("persistence:window-items", savedToys);
 }
 

@@ -279,10 +279,10 @@ class ClansTest {
     fun `clan chat lines go to the clan channel packet by type`() {
         val social = Social { sent += it }
         assertTrue(social.chat(TspsChatMessage("hi", 41, "<img=1>Ann", "PWJ", 1)))
-        assertTrue(social.chat(TspsChatMessage("yo", 44, "Bob", "PWJ", 2)))
+        assertTrue(social.chat(TspsChatMessage("yo", 44, "<img=42>Bob", "PWJ", 2)))
         val (own, guest) = sent.map { it as MessageClanChannel }
         assertEquals(listOf<Any>(0, "Ann", 2, "hi"), listOf(own.clanType, own.name, own.chatCrownType, own.message))
-        assertEquals(listOf<Any>(-1, "Bob", 0, "yo"), listOf(guest.clanType, guest.name, guest.chatCrownType, guest.message))
+        assertEquals(listOf<Any>(-1, "Bob", 8, "yo"), listOf(guest.clanType, guest.name, guest.chatCrownType, guest.message))
         assertTrue(own.worldMessageCounter != guest.worldMessageCounter)
     }
 

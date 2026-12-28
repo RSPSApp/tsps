@@ -34,6 +34,7 @@ before(async () => {
 after(() => setActive(false));
 // Through the real scheduler: the reward goes through events:grant-reward, which trusts only its window.
 const { setWindow } = require('./helpers/event-window.cjs');
+const { unlockLines, unlockSaid } = require('./helpers/holiday-unlock-lines.cjs');
 function setActive(active) { setWindow(PM, Data.EVENT_KEY, active); }
 function fixture(name = 'bdaytest') {
   const p = new Player(null);
@@ -139,6 +140,7 @@ test('rewards are all or nothing with a full inventory, given once, and the jug 
   assert.deepEqual(p.getAttribute('emotes:unlocked'), EMOTES, 'any birthday event unlocks these (Wiki)');
   assert.deepEqual(messages.filter(m => m.includes('an emote')),
     ['Smooth dance', 'Crazy dance', 'Party'].map(name => `You've unlocked an emote: <col=ef1020>${name}</col>`));
+  assert.deepEqual(unlockSaid(messages), unlockLines(core.CacheDefinitions, Data.PREVIOUS_REWARDS), "the four handed over get no line");
   assert.equal(inventory.getAmount(I.HALF_FULL_WINE_JUG_2), 5);
   assert.deepEqual(p.getAttribute('events:completions'), [Data.EVENT_KEY], 'the grant records its once-per-account completion');
 });
@@ -146,13 +148,15 @@ test('rewards are all or nothing with a full inventory, given once, and the jug 
 test('a save rewarded before EventScheduler kept completions is imported on login and never rewarded again', (t) => {
   setActive(true);
   t.after(() => setActive(null));
-  const { p } = fixture('bdaylegacy');
+  const { p, messages } = fixture('bdaylegacy');
   const I = core.ItemIdentifiers;
   Progress.markComplete(api, p);
   Progress.markRewarded(p);
   Rewards.importClaim(api, { player: p });
   Rewards.importClaim(api, { player: p });
   assert.deepEqual(p.getAttribute('emotes:unlocked'), EMOTES);
+  assert.ok(p.getAttribute('holiday-rewards:unlocked').length > Data.PREVIOUS_REWARDS.length);
+  assert.deepEqual(messages, [], 'nothing is announced at login');
   assert.deepEqual(p.getAttribute('events:completions'), [Data.EVENT_KEY]);
   Rewards.grant(api, { player: p });
   assert.equal(p.getInventory().getAmount(I._25TH_ANNIVERSARY_HELMET), 0);
@@ -174,7 +178,7 @@ test('a rolled-back save whose completion is recorded settles its progress inste
 });
 
 test('a full inventory at the reward step: Diango keeps the cosmetics after the window, with no second set', () => {
-  const { p } = fixture('bdaydiango');
+  const { p, messages } = fixture('bdaydiango');
   const names = core.CacheDefinitions.getObjNames(), inventory = p.getInventory(), I = core.ItemIdentifiers;
   const unlocked = () => p.getAttribute('holiday-rewards:unlocked') ?? [];
   for (let slot = 0; slot < 28; slot++) inventory.setItem(slot, new core.Item(I.BRONZE_DAGGER, 1));
@@ -188,6 +192,7 @@ test('a full inventory at the reward step: Diango keeps the cosmetics after the 
   PM.emitPlayerLogin({ player: p, username: p.getUsername() });
   assert.equal(Progress.rewarded(p), true, 'the closed window settles it');
   assert.deepEqual(p.getAttribute('events:completions'), [Data.EVENT_KEY], 'settling records the completion outside the window');
+  assert.deepEqual(unlockSaid(messages), [], 'no list of items at login');
   for (const name of Data.REWARDS) assert.ok(unlocked().includes(names.get(I[name])), name + ' claimable from Diango');
   // A reopened window cannot hand out a second set on top of Diango's.
   for (let slot = 0; slot < 28; slot++) inventory.setItem(slot, new core.Item(-1, 0));

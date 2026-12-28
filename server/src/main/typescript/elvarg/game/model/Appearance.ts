@@ -15,19 +15,21 @@ export class Appearance {
     static readonly BEARD = 7;
     static readonly GENDER = 0;
     static readonly PRONOUNS_ATTRIBUTE = "appearance:pronouns";
-    /** The skin palette's length (client PLAYER_BODY_RECOLOR_TO_1[4]); the cache's red (13) isn't in it. */
-    static readonly SKIN_COLOUR_COUNT = 13;
+    /** The skin palette's length (client PLAYER_BODY_RECOLOR_TO_1[4]), red (13) included. */
+    static readonly SKIN_COLOUR_COUNT = 14;
     /**
      * The skin colours behind a Halloween unlock, as the cache's [proc,makeover_unlockedcolour]
      * gates them (0-7 and 12 are open to everyone). Each unlock is a saved attribute, shown to the
      * client as its varbit. By the Wiki (Makeover) they need "a Halloween event ... completed since
-     * release of the respective colour".
+     * release of the respective colour". Red is not one of these: a Halloween unlock must not open it.
      */
     static readonly SKIN_UNLOCKS: ReadonlyArray<{ attribute: string; varbit: string; colours: readonly number[] }> = [
         { attribute: "appearance:hw07-skin-colours", varbit: "hw07_skincols", colours: [8] }, // green
         { attribute: "appearance:hw15-skin-colours", varbit: "hw15_skincols", colours: [9, 10] }, // black, white
         { attribute: "appearance:hw17-skin-colours", varbit: "hw17_skincols", colours: [11] }, // blue
     ];
+    /** Red (13): the cache gates it on league_6_red_skin_unlocked, set by handing the demonic skin contract to the Makeover Mage. */
+    static readonly RED_SKIN_UNLOCK = { attribute: "appearance:league-6-red-skin", varbit: "league_6_red_skin_unlocked", colours: [13] };
 
     canChangeAppearance = false;
     headHint = -1;
@@ -114,7 +116,8 @@ export class Appearance {
     /** Whether this player may choose a skin colour; out-of-palette values never are. */
     isSkinColourUnlocked(colour: number): boolean {
         if (!Number.isInteger(colour) || colour < 0 || colour >= Appearance.SKIN_COLOUR_COUNT) return false;
-        const unlock = Appearance.SKIN_UNLOCKS.find((entry) => entry.colours.includes(colour));
+        const unlock = Appearance.SKIN_UNLOCKS.find((entry) => entry.colours.includes(colour))
+            ?? (Appearance.RED_SKIN_UNLOCK.colours.includes(colour) ? Appearance.RED_SKIN_UNLOCK : undefined);
         return !unlock || this.player.getAttribute(unlock.attribute) === true;
     }
 

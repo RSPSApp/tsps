@@ -59,7 +59,9 @@ function later(ticks, action) {
 }
 
 /** Live's order at login: settings, status, then the channel with its intro line (rsprox 3886, 763). */
-function login({ player }) {
+function login({ player, ownAccount }) {
+  // A bot that only shares its name with an account (`ownAccount` false) is not that clan's member.
+  if (ownAccount === false) return;
   Formation.startSession(player);
   Contents.restoreOffer(player);
   Hall.recoverCoffer(player);
@@ -123,6 +125,11 @@ function describeChannel(request) {
   };
 }
 
+/** "display-names:changed" ({ player }). */
+function renamed({ player }) {
+  if (player) Core.renamed(player);
+}
+
 function logout({ player }) {
   Formation.endSession(player);
   Contents.playerGone(player);
@@ -176,6 +183,14 @@ function clickYourClan(event) {
   event.handled = true;
 }
 
+/** The channel user a name means: the one shown with it, else the account it belongs to (just renamed). */
+function channelUserNamed(channel, name) {
+  const shown = core.DisplayNames.key(name);
+  const account = core.DisplayNames.resolve(name);
+  return channel.users.find((user) => core.DisplayNames.key(user.player.getDisplayName()) === shown)
+    ?? channel.users.find((user) => core.DisplayNames.key(user.player.getUsername()) === account);
+}
+
 /** A channel user's right-click ops (clan_sidepanel_op), by name: slots shift as people leave. */
 function channelAction(event) {
   const { player, packet } = event;
@@ -183,8 +198,7 @@ function channelAction(event) {
   event.handled = true;
   const channel = Core.channelOf(player);
   const own = channel && Core.memberOf(channel.clan, Core.accountOf(player));
-  const wanted = packet.name.toLowerCase();
-  const target = channel?.users.find((user) => user.name.toLowerCase() === wanted);
+  const target = channel && channelUserNamed(channel, packet.name);
   if (!own || !target || target.player === player) return;
   const { clan } = channel;
   if (packet.action === "kick") {
@@ -215,7 +229,7 @@ function channelAction(event) {
     player.sendMessage("You are not a high enough rank to ban players.");
     return;
   }
-  Management.addBan(player, clan, target.name);
+  Management.addBan(player, clan, target.player.getUsername());
 }
 
 function chat(event) {
@@ -244,7 +258,7 @@ function chat(event) {
   // filters (script 5501) and RuneLite file such a line under the group, so a clan's never has one.
   const text = FriendsChatManager.cleanMessage(packet.text, MAX_MESSAGE_LENGTH)?.replace(/^[|\s]+/, "");
   if (!text || !FriendsChatManager.allowChat(player, text)) return;
-  const line = (type) => core.encodeChatMessage("clan", core.Misc.escapeTags(text), player.getUsername(), channel.clan.name, player.getIndex(), type);
+  const line = (type) => core.encodeChatMessage("clan", core.Misc.escapeTags(text), FriendsChatManager.chatName(player), channel.clan.name, player.getIndex(), type);
   const forMembers = line(CLAN_CHAT_MESSAGE_TYPE);
   const forGuests = line(GUEST_CHAT_MESSAGE_TYPE);
   for (const user of channel.users) {
@@ -418,7 +432,7 @@ function createClanCommand({ player, parts }) {
 /** Skips the invite, for testing: adds an online player to the commander's clan. */
 function addMemberCommand({ player, parts }) {
   const clan = Core.clanOf(player);
-  const target = Core.onlinePlayer(parts.slice(1).join(" ").trim().replace(/_/g, " ").toLowerCase());
+  const target = Core.playerNamed(parts.slice(1).join(" "));
   if (!clan || !target) {
     player.sendMessage(clan ? "That player is not online." : "You are not in a clan.");
     return true;
@@ -457,7 +471,7 @@ function attachUnits(api) {
   Contents.init(api, Hall.hallOf);
   Contents.setScheduler(later);
   Settings.init(api.core, later);
-  Management.init(Settings.open);
+  Management.init(api.core, Settings.open);
   Guests.init(api.core, later, Settings.openAsGuest, Screens.interestNames, Settings.runeDateText);
   Broadcasts.init(api.core, api.emitCustomEvent);
   Hall.init(api);
@@ -472,6 +486,8 @@ module.exports = {
   register(api) {
     attachUnits(api);
     api.onCustomEvent("player:bootstrap-complete", login);
+    api.onCustomEvent("display-names:changed", renamed);
+    api.onServerStartup(Core.settleStoredBans);
     api.onServerStartup(Hall.settleStoredCoffers);
     api.onPlayerLogout(logout);
     api.onCustomEvent("clans:release-guest", releaseGuest);

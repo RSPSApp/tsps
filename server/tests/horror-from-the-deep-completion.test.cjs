@@ -14,7 +14,7 @@ test("the scroll and the jingle are the recorded ones", async (t) => {
   f.calls.length = f.sent.length = 0;
   h.quest().complete(f.player);
   // 5d4fad13 tick 15096: midi_jingle 152, if_setobject 153:5 3849 zoom 400, if_setposition 78,128 and these lines.
-  assert.deepEqual(f.sent.filter(({ name }) => name === "sendJingle").map(({ args }) => args[0]), [152]);
+  assert.deepEqual(f.sent.filter(({ name }) => name === "sendJingle").map(({ args }) => args), [[152, 6325]]);
   const SCROLL = 153;
   assert.deepEqual(f.calls.find(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === ((SCROLL << 16) | 5)).args.slice(1), [H.idOf("RUSTY_CASKET"), 400]);
   assert.deepEqual(f.sent.find(({ name }) => name === "sendInterfacePosition").args, [(SCROLL << 16) | 5, 78, 128]);

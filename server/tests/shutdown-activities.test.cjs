@@ -22,8 +22,9 @@ const QuestRuntime = require("../plugins/quests/QuestRuntime");
 const { pyres } = require("../plugins/minigames/shadesofmortton/Pyres.ShadesOfMortton");
 const { rocks } = require("../plugins/areas/WaterbirthPressureDoors.plugin.js")._test;
 const Foundry = require("../plugins/minigames/giantsfoundry/Shared.GiantsFoundry");
+const Challenge = require("../plugins/minigames/tzhaarketrak/Challenge.TzHaarKetRak");
 
-let core, engine, exit, I, LOGS, REMAINS;
+let core, engine, exit, I, LOGS, REMAINS, House, maxHouse, beginVisit;
 let next = 0;
 
 before(async () => {
@@ -37,6 +38,9 @@ before(async () => {
   core.ObjectDefinition.init();
   core.RegionManager.init();
   PM.emitServerStartup({});
+  House = require("../plugins/skills/construction/House.Construction"); // reads the cache as it loads
+  ({ maxHouse } = require("../plugins/skills/construction/MaxHouse.Construction"));
+  ({ beginVisit } = require("../plugins/skills/sailing/Shipyard.Sailing"));
   engine = new GameEngine();
   engine.scheduleNextRun = () => {}; // ticks are driven by hand
 });
@@ -96,7 +100,7 @@ function connect(name, save) {
 async function enter({ at, items = {}, quests = {} }) {
   const client = connect(`activity${next++}`, null);
   const { player } = client;
-  for (const skill of [core.Skill.HITPOINTS, core.Skill.FIREMAKING, core.Skill.PRAYER, core.Skill.SMITHING]) {
+  for (const skill of [core.Skill.HITPOINTS, core.Skill.FIREMAKING, core.Skill.PRAYER, core.Skill.SMITHING, core.Skill.CONSTRUCTION, core.Skill.SAILING]) {
     player.getSkillManager().setExperience(skill, core.SkillManager.getExperienceForLevel(80)).setMaxLevels(skill, 80, false).setCurrentLevel(skill, 80, false);
   }
   PM.emitCustomEvent("account:skip-onboarding", { player });
@@ -174,6 +178,7 @@ async function stopCalledOff(t, { name, player }) {
 /** What the next login would have, without a stop. */
 const saved = ({ name }) => { saves().save([...World.getPlayers()].find((player) => player?.getUsername() === name), "autosave"); return saves().load(name); };
 const savedCount = (client, id) => saved(client).getInventory().filter((item) => item.getId() === id).length;
+const savedAmount = (client, id) => saved(client).getInventory().filter((item) => item.getId() === id).reduce((sum, item) => sum + item.getAmount(), 0);
 
 const fill = ({ player }) => { while (player.getInventory().getFreeSlots() > 0) player.getInventory().add(new core.Item(I.BUCKET, 1), false); };
 /** A deadly hit has landed and the death is under way. */
@@ -435,4 +440,177 @@ test("a preform in hand: a stop called off leaves it there", async (t) => {
   await stopCalledOff(t, client);
   await ticks(3);
   assert.deepEqual(preform(client), [true, 0, true]);
+});
+
+// ---------------------------------------------------------------------------------------------- flatpacks
+
+const conXp = ({ player }) => player.getSkillManager().getExperience(core.Skill.CONSTRUCTION);
+const OAK_CHAIR = { category: 0, row: 4, planks: 2, xp: 120 }; // the workbench's armchairs, its fourth
+const flatpacks = (client) => count(client, I.OAK_CHAIR_2);
+const clickWidget = (client, message) => client.connection.dispatch([{ groupId: message.widgetId >>> 16, childId: message.widgetId & 0xffff, buttonNum: 1, itemId: -1, ...message }]);
+
+/** At the workbench at home, with chairs picked: planks used and experience given, the flatpacks still to come. */
+async function makeChairs(amount = 1) {
+  const client = await enter({ at: [2953, 3222, 0], items: { [I.OAK_PLANK]: OAK_CHAIR.planks * amount, [I.HAMMER]: 1, [I.SAW]: 1 } });
+  const { player } = client;
+  maxHouse({ player });
+  await ticks(2);
+  const bench = House.houseFor(player).furnitureObjects.find((object) => object.getDefinition().getName() === "Workbench");
+  client.xp = conXp(client);
+  for (let left = amount - 1; left >= 0; left--) {
+    await clickLoc(client, { id: bench.getId(), x: bench.getLocation().getX(), y: bench.getLocation().getY() }, "Work-at");
+    await until(() => player.getInterfaceId() === 397, "the bench is open", 40);
+    await clickWidget(client, { type: "widget_action", widgetId: (397 << 16) | 2, slot: OAK_CHAIR.category * 3 });
+    await clickWidget(client, { type: "dialogue_continue", widgetId: (458 << 16) | 2, childIndex: OAK_CHAIR.row });
+    await until(() => count(client, I.OAK_PLANK) === OAK_CHAIR.planks * left, "the planks are used");
+  }
+  assert.deepEqual([flatpacks(client), conXp(client) - client.xp], [0, OAK_CHAIR.xp * amount]);
+  return client;
+}
+
+test("two flatpacks being made: a stop gives both", async () => {
+  const client = await makeChairs(2);
+  const back = await stopAndLogIn(client);
+  assert.deepEqual([flatpacks(back), count(back, I.OAK_PLANK), conXp(back) - client.xp], [2, 0, OAK_CHAIR.xp * 2]);
+});
+
+test("a flatpack being made: with a full pack it lies at its maker's feet at the next login", async () => {
+  const client = await makeChairs();
+  fill(client);
+  const back = await stopAndLogIn(client);
+  assert.deepEqual([flatpacks(back), onFloor(back, I.OAK_CHAIR_2), onFloor(back)], [0, 1, 1]);
+});
+
+test("a flatpack being made: every save has the one, and a stop called off leaves it coming once", async (t) => {
+  const client = await makeChairs();
+  assert.equal(savedAmount(client, I.OAK_CHAIR_2), 1);
+  await stopCalledOff(t, client);
+  assert.equal(flatpacks(client), 0);
+  await ticks(10);
+  assert.deepEqual([flatpacks(client), savedAmount(client, I.OAK_CHAIR_2), onFloor(client)], [1, 1, 0]);
+});
+
+// ---------------------------------------------------------------------------------------------- a boat part
+
+const OAK_HULL = { xp: 238, args: [0xa0, 0x81, 0x01, 0] }; // Build's argument is the hull's row, 8272, as a zigzag varint
+const hull = ({ player }) => player.getSailing().boats[0].parts.hull;
+
+/** In the shipyard with an oak hull picked: the materials used and the hull on, the experience still to come. */
+async function swapHull() {
+  const client = await enter({ at: [3058, 2980, 0], items: { [I.OAK_HULL_PARTS]: 10, [I.IRON_NAILS]: 300, [I.SWAMP_TAR]: 20 } });
+  const { player } = client;
+  core.Sailing.giveBoat(player, "skiff", "the_pandemonium");
+  beginVisit(player, core.Sailing.getDock("the_pandemonium"), 0);
+  await ticks(6);
+  await clickLoc(client, { id: core.CacheDefinitions.getLocId("sailing_shipyard_schematics"), x: 2082, y: 2724 }, "Modify");
+  await until(() => player.getInterfaceId() === 939, "the schematics are open");
+  client.xp = conXp(client);
+  await client.connection.dispatch([{ type: "local_trigger", widgetId: (939 << 16) | 17, childIndex: 0, itemId: -1, opcodeParam: 0, argsData: OAK_HULL.args }]);
+  await until(() => hull(client) === 1, "the hull is on");
+  assert.deepEqual([count(client, I.IRON_NAILS), conXp(client)], [0, client.xp]);
+  return client;
+}
+
+test("a boat part being fitted: a stop gives its experience", async () => {
+  const client = await swapHull();
+  const back = await stopAndLogIn(client);
+  assert.deepEqual([hull(back), conXp(back) - client.xp], [1, OAK_HULL.xp]);
+});
+
+for (const [what, then] of [
+  ["the fitting going on", () => ticks(10)],
+  ["a logout on the tick of the next stop", (client) => client.connection.dispatch([{ type: "logout" }])],
+]) {
+  test(`a boat part being fitted: a stop called off and ${what} give its experience once`, async (t) => {
+    const client = await swapHull();
+    await stopCalledOff(t, client);
+    await then(client);
+    assert.equal(conXp(client) - client.xp, OAK_HULL.xp);
+    assert.equal(conXp(await stopAndLogIn(client)) - client.xp, OAK_HULL.xp);
+  });
+}
+
+// ---------------------------------------------------------------------------------------------- TzHaar-Ket-Rak's Challenges
+
+const TOKKUL = [80, 190]; // for one Jad and for two
+const tokkul = (client) => count(client, I.TOKKUL);
+const wins = ({ player }) => player.getAttribute("tzhaar-ket-rak:challenge-1-completions") ?? 0;
+/** By the entrance of the Inferno, whose arena the challenges use: where a login puts anyone it finds in there. */
+const outside = ({ player }) => player.getLocation().getDistance(new core.Location(2495, 5113)) <= 3;
+
+/** In a challenge with `kills` of its Jads down; with all of them it is won, and the player still in the arena. */
+async function fightJads(number, kills) {
+  const client = await enter({ at: [2544, 5111, 0] });
+  for (let i = 1; i < number; i++) client.player.setAttribute(`tzhaar-ket-rak:challenge-${i}-completions`, 1);
+  client.player.setAttribute("inferno:completions", 1); // the third challenge and up
+  const challenge = Challenge.start(client.player, number);
+  await until(() => challenge.jads.length > 0, "the Jads are in", 30);
+  for (const { npc } of challenge.jads.slice(0, kills)) npc.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(npc.getHitpoints(), core.HitMask.RED)]);
+  await until(() => challenge.kills === kills, "down");
+  assert.deepEqual([Challenge.challengeOf(client.player), tokkul(client)], [challenge, 0]);
+  return client;
+}
+
+test("a won TzHaar-Ket-Rak challenge: a stop pays its TokKul", async () => {
+  const back = await stopAndLogIn(await fightJads(1, 1));
+  assert.deepEqual([wins(back), tokkul(back), outside(back)], [1, TOKKUL[0], true]);
+});
+
+for (const [what, number, kills] of [["one of two Jads down", 2, 1], ["two of the Infinite Challenge's Jads down", 7, 2]]) {
+  test(`a TzHaar-Ket-Rak challenge with ${what}: a stop pays for them, as a logout does`, async () => {
+    const stopped = await fightJads(number, kills);
+    assert.equal(tokkul(await stopAndLogIn(stopped)), TOKKUL[kills - 1]);
+  });
+}
+
+test("a TzHaar-Ket-Rak challenge with no Jad down: a stop pays nothing", async () => {
+  assert.equal(tokkul(await stopAndLogIn(await fightJads(1, 0))), 0);
+});
+
+for (const [what, prepare, stack] of [["with a full pack", fill, 0], ["on a full stack", ({ player }) => player.getInventory().adds(I.TOKKUL, 2147483647), 2147483647]]) {
+  test(`a won TzHaar-Ket-Rak challenge: ${what} its TokKul lies at the player's feet at the next login`, async () => {
+    const client = await fightJads(1, 1);
+    prepare(client);
+    const back = await stopAndLogIn(client);
+    const [pile, ...others] = World.getItems().filter((item) => item.getOwner() === back.name);
+    assert.deepEqual([tokkul(back), pile?.getItem().getId(), pile?.getItem().getAmount(), others.length], [stack, I.TOKKUL, TOKKUL[0], 0]);
+    assert.deepEqual([pile.getPosition().toString(), outside(back)], [back.player.getLocation().toString(), true]);
+  });
+}
+
+for (const [way, end] of [
+  ["staying to the end", async (client) => { await until(() => !Challenge.challengeOf(client.player), "back outside"); return client; }],
+  ["a logout", async ({ name, player }) => { await leave(player); await saves().flush(); return connect(name, saves().load(name)); }],
+  ["a stop", stopAndLogIn],
+]) {
+  test(`a won TzHaar-Ket-Rak challenge: with room for 50 more on the stack, ${way} pays all of its TokKul, the rest on the floor`, async () => {
+    const winner = await fightJads(1, 1);
+    winner.player.getInventory().adds(I.TOKKUL, 2147483597);
+    const client = await end(winner);
+    const piles = World.getItems().filter((item) => item.getOwner() === client.name).map((item) => [item.getItem().getId(), item.getItem().getAmount(), item.getPosition().toString()]);
+    assert.deepEqual([tokkul(client), piles], [2147483647, [[I.TOKKUL, 30, client.player.getLocation().toString()]]]);
+    assert.equal(Challenge.challengeOf(client.player) ?? null, null);
+  });
+}
+
+for (const [what, before] of [["", async () => {}], [" with the player dying", kill]]) {
+  test(`a won TzHaar-Ket-Rak challenge${what}: every save has its TokKul, and a stop called off pays it once`, async (t) => {
+    const client = await fightJads(1, 1);
+    await before(client);
+    assert.equal(savedAmount(client, I.TOKKUL), TOKKUL[0]);
+    await stopCalledOff(t, client);
+    assert.equal(tokkul(client), 0);
+    await until(() => !Challenge.challengeOf(client.player), "back outside");
+    await ticks(5);
+    assert.deepEqual([wins(client), tokkul(client), savedAmount(client, I.TOKKUL), onFloor(client)], [1, TOKKUL[0], TOKKUL[0], 0]);
+  });
+}
+
+test("a TzHaar-Ket-Rak challenge with one of two Jads down: a stop called off lets the player fight on for the full TokKul", async (t) => {
+  const client = await fightJads(2, 1);
+  await stopCalledOff(t, client);
+  const challenge = Challenge.challengeOf(client.player);
+  challenge.jads[0].npc.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(challenge.jads[0].npc.getHitpoints(), core.HitMask.RED)]);
+  await until(() => !Challenge.challengeOf(client.player), "won and back outside");
+  assert.deepEqual([tokkul(client), savedAmount(client, I.TOKKUL)], [TOKKUL[1], TOKKUL[1]]);
 });

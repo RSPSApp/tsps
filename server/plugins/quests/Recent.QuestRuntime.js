@@ -30,6 +30,12 @@ function putFirst(player, list, id) {
   save(player, list, [id, ...idsIn(player, list).filter((other) => other !== id)].slice(0, list.varbits.length));
 }
 
+/** Progress within one saved stage, without starting or completing the quest. */
+function markProgress(api, player, quest) {
+  const id = questMetadata(quest, api.core.CacheDefinitions)?.id?.[0];
+  if (Number.isInteger(id)) putFirst(player, RECENT, id);
+}
+
 function remove(player, list, id) {
   const ids = idsIn(player, list);
   if (ids.includes(id)) save(player, list, ids.filter((other) => other !== id));
@@ -65,6 +71,7 @@ module.exports = function attachRecentQuests(api) {
   api.onCustomEvent("quest:stage-changed", onStageChanged.bind(null, api));
   api.onPlayerLogin(onLogin);
 };
+module.exports.markProgress = markProgress;
 module.exports.RECENT = RECENT;
 module.exports.STARTED = STARTED;
 module.exports.COMPLETED = COMPLETED;

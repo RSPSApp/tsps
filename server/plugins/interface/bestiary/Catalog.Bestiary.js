@@ -54,7 +54,7 @@ function groupedEntries(rows, animationFor) {
     names.get(key).push(row);
   }
   const entries = []; let groupId = rows.reduce((max, row) => Math.max(max, row.id + 1), 0) + 1;
-  const entry = row => ({ id: row.id + 1, name: row.name, detail: String(row.level), npc: row.id, terms: String(row.id),
+  const entry = row => ({ id: row.id + 1, name: row.name, detail: row.level > 0 ? `(Level-${row.level})` : '', npc: row.id, terms: String(row.id),
     animation: animationFor(row.id), panel: { stats: `NPC ID ${row.id}` } });
   for (const variants of names.values()) {
     if (variants.length === 1) { entries.push(entry(variants[0])); continue; }

@@ -472,7 +472,7 @@ test("the reward: jingle 152, the goutweed at zoom 400 and its place, and the th
   await play(f, ["?Ask general questions."]);
   const SCROLL = 153;
   const text = (child) => f.watch.of("sendString").findLast(({ args }) => args[1] === ((SCROLL << 16) | child))?.args[0];
-  assert.deepEqual(f.watch.of("sendJingle").map(({ args }) => args[0]), [152]);
+  assert.deepEqual(f.watch.of("sendJingle").map(({ args }) => args), [[152, 6325]]);
   assert.deepEqual(f.watch.of("sendItemOnInterfaces").at(-1).args.slice(0, 3), [(SCROLL << 16) | 5, id("GOUTWEED"), 400]);
   assert.deepEqual(f.watch.of("sendInterfacePosition").at(-1).args, [(SCROLL << 16) | 5, 78, 128]);
   assert.equal(text(4), "You have completed Eadgar's Ruse!");
@@ -481,4 +481,32 @@ test("the reward: jingle 152, the goutweed at zoom 400 and its place, and the th
   assert.deepEqual(lines, ["You are awarded:", "1 Quest Point", "11,000 Herblore XP", "The Trollheim Teleport Spell"]);
   assert.equal(herblore(f) - xp, 11000);
   assert.deepEqual([h.stage(f), pack(f)], [110, []]);
+});
+
+// The clicks and products are from ecddac52 t1277, t2651-2661. Spare copies are a local regression case.
+for (const [used, target, product] of [
+  ["PINEAPPLE_CHUNKS", "VODKA", "ALCO_CHUNKS"],
+  ["PESTLE_AND_MORTAR", "DRIED_THISTLE", "GROUND_THISTLE"],
+  ["DRIED_THISTLE", "PESTLE_AND_MORTAR", "GROUND_THISTLE"],
+  ["GROUND_THISTLE", "RANARR_POTION_UNF_", "TROLL_POTION"],
+]) {
+  test(`${used} on ${target} keeps earlier copies in the pack`, async t => {
+    const f = player(t, { stage: product === "ALCO_CHUNKS" ? 30 : 80, at: BY_FIRE, attributes: { [PETE]: 3 },
+      items: [used, target, used, target] });
+    await h.dispatch(f, { type: "inventory_use_on", itemId: id(used), slot: 2,
+      target: { kind: "inventory", itemId: id(target), slot: 3 } });
+    const pair = [used, target].map(name => name === "PESTLE_AND_MORTAR" ? id(name) : -1);
+    pair[pair.indexOf(-1)] = id(product);
+    assert.deepEqual(f.player.getInventory().getItems().slice(0, 4).map(item => item.getId()), [id(used), id(target), ...pair]);
+  });
+}
+
+test("drying a thistle consumes the one used on the fire and fills the first free slot", async t => {
+  const f = player(t, { stage: 80, at: FIRE.at, items: ["TROLL_THISTLE", "TROLL_THISTLE"] });
+  const inv = f.player.getInventory();
+  inv.swap(1, 7);
+  await h.dispatch(f, { type: "item_on_object", objectId: 3769, x: FIRE.tile[0], y: FIRE.tile[1],
+    itemId: id("TROLL_THISTLE"), slot: 7, widgetId: 149 << 16 });
+  h.ticks(f, 10);
+  assert.deepEqual([0, 1, 7].map(slot => inv.get(slot).getId()), [id("TROLL_THISTLE"), id("DRIED_THISTLE"), -1]);
 });

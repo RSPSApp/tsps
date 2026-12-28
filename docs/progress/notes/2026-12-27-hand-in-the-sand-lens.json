@@ -1,0 +1,5 @@
+{
+  "item": "Quests/The Hand in the Sand",
+  "note": "2026-12-27, branch fix/hand-in-sand-lens-ingredients. Betty's juice and dye recipes consume the clicked ingredients. Dyeing replaces the selected lantern lens in place. https://rsprox.com/recordings/16c1d6cf2fa84959841941cf644cad53/?from=1445&to=1460#t1458 shows juice, dye and lens at ticks 1446, 1452 and 1458. Spare copies and both click orders covered in hand-in-the-sand-rsprox-parity.test.cjs. Live web and RuneLite rendering unchecked. All four task statuses unchanged.",
+  "implementedIn": ["server/plugins/quests/quests/HandInTheSand.Quest.js", "server/tests/hand-in-the-sand-rsprox-parity.test.cjs"]
+}

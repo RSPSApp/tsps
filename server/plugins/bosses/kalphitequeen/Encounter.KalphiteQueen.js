@@ -490,7 +490,7 @@ function awardConditionalDrops({ killer, npc }) {
     drops.push(core.ItemIdentifiers.KQ_HEAD_TATTERED_);
   }
   for (const itemId of drops) {
-    core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, 1), npc.getLocation());
+    core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, 1), npc.getLocation(), npc.getPrivateArea());
   }
 }
 

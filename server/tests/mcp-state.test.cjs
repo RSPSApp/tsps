@@ -60,7 +60,7 @@ test('status and the registered observe handler report the actual movement-queue
   players.set('qa', player());
   const blockedStatus = context.status(players.get('qa'));
   assert.equal(blockedStatus.movementBlocked, true);
-  assert.deepEqual(blockedStatus.busy, ['moving']);
+  assert.deepEqual(blockedStatus.busy, ['moving', 'held']); // a movement lock is the game holding the player
   assert.equal((await observe()).movementBlocked, true);
 
   blocked = false;

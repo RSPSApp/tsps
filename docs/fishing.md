@@ -362,9 +362,10 @@ of Xeric and Leechfin are excluded; those do not run through this loop.
   extra. Big net junk (seaweed, boots, gloves, oysters, caskets) also uses a flake and can double (Wiki: non-fish catches are eligible); Rada's blessing stays fish-only. Park finds are left out.
 - Only flakes in the inventory count. The Wiki does not say a tackle box feeds them, so those are
   not used.
-- The flakes have no message; the blessing keeps "Rada's blessing enabled you to catch an extra
-  fish." No recording shows the flake consumption outside Leagues Tempoross, so the numbers are
-  the Wiki's.
+- The bonus line names the source of the extra catch. On [normal world 661, revision 243](https://rsprox.com/recordings/3c43869978184a5ba675e87baf9eec13/?from=9926&to=9938#t9932),
+  the shark line is followed by “The spirit flakes enabled you to catch an extra fish.” at tick
+  9932. Both are filterable. At tick 9938 a single shark costs a flake without the bonus line.
+  A blessing bonus keeps “Rada's blessing enabled you to catch an extra fish.”
 
 ## Not covered
 

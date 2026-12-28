@@ -147,7 +147,7 @@ test("the completion scroll has the bowl's recorded size and place, the reward l
   assert.equal(f.player.getSkillManager().getExperience(h.core.Skill.CRAFTING) - crafting, 1000);
   const model = (153 << 16) | 5;
   assert.deepEqual(f.calls.findLast(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === model)?.args, [model, I.STONE_BOWL, 400]);
-  assert.deepEqual(sent, [["sendJingle", 152, 0], ["sendInterfacePosition", model, 78, 128]]);
+  assert.deepEqual(sent, [["sendJingle", 152, 6325], ["sendInterfacePosition", model, 78, 128]]);
   const line = (child) => f.calls.findLast(({ name, args }) => name === "sendString" && args[1] === ((153 << 16) | child))?.args[0];
   assert.deepEqual([4, 8, 9, 10, 11, 12].map(line), ["You have completed Tears of Guthix!", "You are awarded:", "1 Quest Point", "1,000 Crafting XP", "Access to the Tears of Guthix", ""]);
 });

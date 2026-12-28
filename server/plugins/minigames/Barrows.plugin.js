@@ -50,6 +50,7 @@ const { Sounds } = require("../../src/main/typescript/elvarg/game/Sounds");
 const { MOBILE_CLIENT_ATTRIBUTE } = require("../../src/main/typescript/elvarg/net/protocol/ClientProtocol");
 const { decodeRegionObjects, initRegionBuildingAnalysisCoreAccess } = require("../world/procedural/RegionBuildingAnalysisUtil.ProceduralRegionStream");
 const CameraShake = require("../interface/CameraShake.plugin");
+const awardClue = require("../treasuretrails/Award.ClueCapacity");
 
 const REGION_ID = 14231;
 const ATTRIBUTE = "barrows";
@@ -375,9 +376,12 @@ function syncTunnels(player, run) {
   for (const [id] of DOOR_LINKS) sender.sendVarbit(id, run.openDoors.includes(id) ? 0 : 1);
   sender.sendVarbit(CHEST_OPEN_VARBIT, run.chestOpen ? 1 : 0);
   sender.sendVarbit(LADDER_VISIBLE_VARBIT, 1);
+  // Hidden for this player, not only removed once: the map reloads on the way through the tunnels and would show all four again.
+  const { ObjectManager } = pluginApi.core;
   for (const ladder of getTunnelMap().ladders) {
-    if (roomAt(new Location(ladder.x, ladder.y)) === run.exitRoom) sender.sendObject(asObject(ladder));
-    else sender.sendObjectRemoval(asObject(ladder));
+    const at = new Location(ladder.x, ladder.y, ladder.z);
+    if (roomAt(at) === run.exitRoom) ObjectManager.showMapObjectFor(player, ladder.id, at);
+    else ObjectManager.hideMapObjectFor(player, ladder.id, at);
   }
 }
 
@@ -874,19 +878,16 @@ function chestBoost(player) {
 }
 
 /**
- * The chest's elite clue as Treasure Trails hands it out: none while the player can hold no more
- * of the tier, and a scroll box once boxes are unlocked (X Marks the Spot). The Wiki's Scroll box
+ * The chest's elite clue as Treasure Trails hands it out: none, with the tier's warning, while the player can hold
+ * no more of the tier, and a scroll box once boxes are unlocked (X Marks the Spot). The Wiki's Scroll box
  * (elite) lists the Barrows chest as a source.
  */
 function eliteClueForm(player, rewards) {
   const clue = rewards.find((item) => item.getId() === Items.CLUE_SCROLL_ELITE_);
   if (!clue) return rewards;
-  const allowed = { player, tier: "elite", allowed: null };
-  pluginApi.emitCustomEvent("treasure-trails:can-receive", allowed);
-  if (allowed.allowed === false) return rewards.filter((item) => item !== clue);
-  const form = { player, itemId: clue.getId(), box: false };
-  pluginApi.emitCustomEvent("treasure-trails:clue-item", form);
-  clue.setId(form.itemId);
+  const itemId = awardClue(pluginApi, player, "elite", clue.getId());
+  if (itemId === null) return rewards.filter((item) => item !== clue);
+  clue.setId(itemId);
   return rewards;
 }
 
@@ -1331,7 +1332,7 @@ function crumbleWarnedLockpickOnDeath(event) {
  * death (the Death's Office tutorial on a first grave), so it is not used for this.
  */
 function crumbleKeptLockpicksOnDeath({ victim: player }) {
-  if (player?.isPlayer?.() && inTunnels(player)) crumbleWarnedLockpicks(player);
+  if (player?.isPlayer?.() && inTunnels(player) && !pluginApi.core.PlayerDeathTask.costsNothing(player)) crumbleWarnedLockpicks(player);
 }
 
 function playerDeath(event) {

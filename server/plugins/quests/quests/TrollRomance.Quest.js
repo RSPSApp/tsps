@@ -574,20 +574,20 @@ module.exports = function registerTrollRomanceQuest(api) {
         player.sendMessage("You need a cake tin to store the wax in.");
         return;
       }
-      player.getInventory().deleteNumber(SWAMP_TAR_ITEM_ID, 1);
-      player.getInventory().deleteNumber(BUCKET_OF_WAX_ITEM_ID, 1);
-      player.getInventory().deleteNumber(CAKE_TIN_ITEM_ID, 1);
-      player.getInventory().adds(WAX_ITEM_ID, 1);
+      const inventory = player.getInventory();
+      inventory.deleteAtSlot(event.usedItemSlot, 1);
+      inventory.deleteAtSlot(event.usedWithItemSlot, 1);
+      inventory.deleteNumber(CAKE_TIN_ITEM_ID, 1);
+      inventory.adds(WAX_ITEM_ID, 1);
       player.sendMessage("You make some sled wax.");
       return;
     }
     if (!pair(WAX_ITEM_ID, SLED_ITEM_ID)) return;
     event.handled = true;
-    const waxFirst = usedItemId === WAX_ITEM_ID;
     const inventory = player.getInventory();
-    // The tin the wax was in comes back where the wax was.
-    inventory.setItem(waxFirst ? event.usedItemSlot : event.usedWithItemSlot, new Item(CAKE_TIN_ITEM_ID, 1));
-    inventory.setItem(waxFirst ? event.usedWithItemSlot : event.usedItemSlot, new Item(WAXED_SLED_ITEM_ID, 1));
+    // The finished sled goes in the earlier slot even when it held the wax (8fa6a718 t1570).
+    inventory.setItem(Math.min(event.usedItemSlot, event.usedWithItemSlot), new Item(WAXED_SLED_ITEM_ID, 1));
+    inventory.setItem(Math.max(event.usedItemSlot, event.usedWithItemSlot), new Item(CAKE_TIN_ITEM_ID, 1));
     inventory.refreshItems();
     player.performAnimation(new Animation(WAXING_ANIMATION_ID));
     Sounds.sendSound(player, new Sound(WAXING_SOUND_ID, 1, 0, 0));
@@ -628,6 +628,7 @@ module.exports = function registerTrollRomanceQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: QUEST_COMPLETE_JINGLE_ID,
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: grantReward,
   });

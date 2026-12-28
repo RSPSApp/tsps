@@ -50,7 +50,7 @@ const db = {
 };
 
 async function main(): Promise<void> {
-    assert.ok(CACHE_FORMAT >= 35, "squares cached before the combined loc chunk and weather layout use a different format");
+    assert.ok(CACHE_FORMAT >= 38, "squares cached before floor decorations were fitted to their tile's ground use a different format");
     const key = cacheKey(info, watchtower, "");
     assert.notEqual(cacheKey(info, { ...watchtower, hdMaterials: true }, ""), key,
         "compact and 117 HD geometry occupy different cache entries");
@@ -66,7 +66,7 @@ async function main(): Promise<void> {
     assert.equal(cacheKey(info, { ...watchtower, weatherGround: false }, ""), key);
     assert.equal(cacheKey(info, { ...watchtower, farOnly: true, roofCutawayGeometry: true, weatherGround: true }, ""),
         cacheKey(info, { ...watchtower, farOnly: true }, ""));
-    const staleKeys = [5, 6, 7, 8, 20, 21, 22, 23, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34].map((format) => key.replace(`/v${CACHE_FORMAT}|`, `/v${format}|`));
+    const staleKeys = [5, 6, 7, 8, 20, 21, 22, 23, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37].map((format) => key.replace(`/v${CACHE_FORMAT}|`, `/v${format}|`));
     for (const staleKey of staleKeys) {
         assert.notEqual(staleKey, key);
         assert.notEqual(cachePrefix(staleKey), cachePrefix(key));
@@ -82,6 +82,16 @@ async function main(): Promise<void> {
         assert.equal(stores.meta.has(staleKey), false);
     }
     assert.deepEqual((await readSquare(key))?.data, fresh.data, "the rebuilt square is the one served");
+
+    // Of a square's builds with runtime changes only the last is kept; the unchanged one, and other
+    // squares' changed builds, stay.
+    const changed = (x: number, newId: number) => ({
+        ...watchtower, mapX: x >> 6, locOverrides: new Map([[`${x},3410,0,1`, { newId }]]),
+    });
+    const [felled, regrown, other] = [changed(2600, 1), changed(2600, 2), changed(2700, 1)].map((input) => cacheKey(info, input, ""));
+    for (const stored of [other, felled, regrown]) await writeSquare(stored, { data: { stored }, reads: [] } as any);
+    assert.equal(await readSquare(felled), undefined, "the square's earlier changed build is replaced");
+    for (const kept of [key, other, regrown]) assert.ok(await readSquare(kept), kept);
     console.log("map-square-cache-format: ok");
 }
 

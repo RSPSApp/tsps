@@ -1281,6 +1281,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     scrollItemPosition: [78, 128],
     rewardText: ["1 Quest Point", "1,000 Slayer XP", `${SLAYER_POINTS_REWARD} Slayer Reward Points`, "Some Reinforced Goggles"],
     completionJingleId: 152, // quest complete 1
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: grantRewards,
   });

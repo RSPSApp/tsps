@@ -237,12 +237,22 @@ class Fight {
       this.hazards.spawnPathfinder();
       Common.message(this.player, "@mes_hl_pnk@The Leviathan focuses on you intensely...</col>");
     });
-    // The hit that brings it down to a fifth makes it roar as well, unless a volley is just ending: the sound comes
-    // twice in 301 of 311 recorded enrages and the quest's (rsprox 226/01703 tick 8569), once in 227/01751 tick 13093.
-    if (this.tick > this.volleyEndsAt) Common.sound(this.player, "roar", Common.data.sounds.roarDelay);
-    this.roar();
+    if (this.awakened) {
+      // The awakened boss roars in the same order as at a volley's end: the hit's roar sound with the loop's end and
+      // the rocks, the roar itself a tick later, the first orb six ticks after the rocks (5 of 5: rsprox 227/01751
+      // ticks 12819 and 13093, 234/00788 23399 and 23663, 234/03285 17983).
+      Common.sound(this.player, "roar", Common.data.sounds.roarDelay);
+      Common.animate(this.boss, "orbEnd");
+      this.quake();
+      this.at(1, () => this.roar(false));
+    } else {
+      // The hit that brings it down to a fifth makes it roar as well, unless a volley is just ending: the sound comes
+      // twice in the ordinary boss's and the quest's (rsprox 226/01703 tick 8569).
+      if (this.tick > this.volleyEndsAt) Common.sound(this.player, "roar", Common.data.sounds.roarDelay);
+      this.roar();
+    }
     this.nextEnrageDebris = this.tick + 8;
-    this.nextAttack = this.tick + 5;
+    this.nextAttack = this.tick + (this.awakened ? 6 : 5);
   }
   afterDamage(taken, rear) {
     if (!this.alive() || !taken || !this.stunnedUntil) return;

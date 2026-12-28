@@ -130,6 +130,8 @@ test("killing the dungeon's birds does nothing for The Path of Glouphrie; its ow
   assert.deepEqual(own().map((npc) => npc.getId()).sort(), QUEST_BIRDS);
   for (const bird of own()) kill(player, bird);
   assert.equal(quest().getStage(player), 46);
+  ticks(4);
+  assert.equal(Boolean(player.getPrivateArea()), true, "the final scene has begun by itself, in its copy of the guards' room");
 });
 
 test("without a crystal chime in the inventory a warped creature takes no damage; with one it dies, on task", async (t) => {
@@ -151,7 +153,8 @@ test("without a crystal chime in the inventory a warped creature takes no damage
     assert.equal(player.getCombat().getTarget(), npc, "the player is fighting it");
     assert.equal(npc.getHitpoints(), full, "no chime, no damage, from the player or their thrall");
     player.getInventory().setItem(0, new core.Item(I.CRYSTAL_CHIME, 1));
-    ticks(300, () => { player.setHitpoints(99); return npc.isRegistered(); });
+    // Ordinary rolls have taken over 300 ticks for the tortoise's 200 hitpoints; the wait ends as it dies.
+    ticks(1000, () => { player.setHitpoints(99); return npc.isRegistered(); });
     assert.equal(npc.isRegistered(), false, "it dies");
     assert.equal(slayerXp(player) - before, id === TORTOISE ? 200 : 150);
     assert.equal(left(), 49);

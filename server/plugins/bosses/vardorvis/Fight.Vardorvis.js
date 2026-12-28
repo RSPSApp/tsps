@@ -70,6 +70,13 @@ class Fight {
     this.leftAxeCentre = false;
   }
 
+  /** His hurt sound where he stands, once a tick he takes damage (live: on most such ticks). */
+  hurt(hit) {
+    if (this.hurtTick === this.tick || !(hit?.getTotalDamage?.() > 0)) return;
+    this.hurtTick = this.tick;
+    Common.areaSound(this.player, Common.data.boss.hurtSound, this.boss.getLocation(), 0, Common.data.boss.hurtSoundRange);
+  }
+
   /** Only damage actually taken during this fight can spoil its loot bonus. */
   recordDamage(amount) {
     if (amount <= 0 || this.over || this.stopped || this.session.ended || this.session.fight !== this) return;
@@ -97,7 +104,7 @@ class Fight {
 
   specialsOpen() {
     const { clock } = Common.data;
-    return this.boss.getHitpoints() < (this.awakened ? clock.awakenedSpecialsBelow : clock.specialsBelow);
+    return Common.thresholdHp(this) < (this.awakened ? clock.awakenedSpecialsBelow : clock.specialsBelow);
   }
 
   /** The first hit on him: the barrier, the clock, and after the player. */
@@ -107,6 +114,8 @@ class Fight {
     this.engaged = true;
     this.startCycle = Common.core.World.getProcessCycle();
     Barrier.raise(this.session);
+    // Live: "Blood Rush" from the first hit, "Strangled" again with the kill (rsprox 3285, 1156).
+    Common.music(this.player, "fight");
     this.nextAttack = this.tick + clock.firstAttackTicks;
     this.nextDash = this.tick + this.dashEvery();
     this.axesDue = this.tick + (this.awakened ? clock.firstAttackTicks + clock.enragedAxeTicks : clock.firstAxesTicks);
@@ -149,7 +158,13 @@ class Fight {
   fightTick() {
     this.scaleStats();
     if (!this.enraged && this.boss.getHitpoints() <= this.boss.getMaxHitpoints() * Common.data.clock.enrageShare) this.enraged = true;
-    if (this.boss.getInteractingMobile?.() !== this.player && !this.strangling && !this.dashing) this.boss.setMobileInteraction(this.player);
+    // The engine drops an NPC's target on a tick it is being placed, as after every dash
+    // (CombatFactory.validTarget); without this he stood where he landed until hit again.
+    if (!this.strangling && !this.dashing) {
+      const combat = this.boss.getCombat();
+      if (combat.getTarget?.() !== this.player) combat.attack(this.player);
+      if (this.boss.getInteractingMobile?.() !== this.player) this.boss.setMobileInteraction(this.player);
+    }
     if (this.tick >= this.axesDue) this.axeTime();
     // An attack falling while he holds the player in the strangle is skipped; his clock keeps time.
     if (this.tick >= this.nextAttack && this.strangling) this.nextAttack += Common.data.clock.attackTicks;
@@ -189,6 +204,15 @@ class Fight {
     return dx + dy === 1;
   }
 
+  /** More than a tile off the player, east-west or north-south. */
+  farOff() {
+    const { size } = Common.data.boss;
+    const at = this.boss.getLocation();
+    const p = this.player.getLocation();
+    const gap = (tile, from) => Math.max(from - tile, 0, tile - (from + size - 1));
+    return Math.max(gap(p.getX(), at.getX()), gap(p.getY(), at.getY())) >= 2;
+  }
+
   /** His attack: a queued strangle, a strangle ahead of an axe set, the dash, or a slash. */
   attackSlot() {
     const { clock, strangle } = Common.data;
@@ -204,11 +228,17 @@ class Fight {
       Strangle.start(this);
       return;
     }
-    if (!this.inReach()) return;
+    // The special does not wait for him to reach the player (captured).
     if (this.tick >= this.nextDash) {
       this.lastSpecial = "dash";
       this.nextDash = this.tick + this.dashEvery();
       Dash.start(this);
+      return;
+    }
+    if (!this.inReach()) {
+      // Only as the attack falls due; else he runs on and slashes when he gets there.
+      if (this.tick === this.nextAttack && this.farOff() && Math.random() < Common.data.dash.catchUpChance
+        && Dash.catchUp(this)) this.nextAttack = this.tick + 1;
       return;
     }
     this.melee();
@@ -285,6 +315,8 @@ class Fight {
     const { player, session } = this;
     const ticks = Common.core.World.getProcessCycle() - this.startCycle;
     const awakened = this.awakened;
+    // Before the kill's messages, so a task's jingle resumes it. The quest plays its own.
+    if (!this.quest && !session.ended) Common.music(player, "site");
     if (this.quest) {
       // rsprox 1703 [3759]: the quest kill counts, with no fight duration; the quest takes it from here.
       const own = Common.count(player, Common.KILLS_ATTRIBUTE) + 1;
@@ -449,6 +481,7 @@ function slayerEligible(request) {
 function hitResolved({ attacker, target, hit }) {
   const fight = fightOf(target);
   if (fight && attacker === fight.player) fight.engage();
+  if (fight) fight.hurt(hit);
   const own = fightOf(attacker);
   if (own && hit?.__vardorvisLifesteal && target === own.player) Common.lifesteal(attacker, hit.getTotalDamage());
 }

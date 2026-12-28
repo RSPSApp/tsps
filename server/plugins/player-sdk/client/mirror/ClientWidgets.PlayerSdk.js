@@ -106,6 +106,12 @@ function readVars(buffer, at) {
   return { values: out, next: at };
 }
 
+/** The varps, then the varbits a packet carries, told as if each was sent by itself (a varbit changes its varp: ClientView's setVar). */
+function setVars(state, varps, varbits) {
+  const set = state.setVar ?? ((kind, id, value) => { state.widgets.vars[kind][id] = value; });
+  for (const [kind, values] of [["varps", varps], ["varbits", varbits]]) for (const [id, value] of Object.entries(values)) set(kind, Number(id), value);
+}
+
 /** The inventories a script packet ends with: each replaces the client's copy of that inventory (its owner group stays). */
 function readScriptInventories(state, buffer, at) {
   const count = buffer[at++] ?? 0;
@@ -152,8 +158,7 @@ function apply(state, frame, tick = 0) {
       // The packet also carries the varps and varbits the interface opens with, and widgets to hide.
       const varps = readPairs(p, 7, true);
       const bits = readPairs(p, varps.next, true);
-      for (const [id, value] of Object.entries(varps.values)) { widgets.vars.varps[id] = value; state.client.varps[id] = value; }
-      for (const [id, value] of Object.entries(bits.values)) { widgets.vars.varbits[id] = value; state.client.varbits[id] = value; }
+      setVars(state, varps.values, bits.values);
       let cursor = bits.next;
       const hidden = p[cursor++];
       for (let i = 0; i < hidden; i++) { state.hidden.set(p.readInt32BE(cursor), true); cursor += 4; }
@@ -202,9 +207,7 @@ function apply(state, frame, tick = 0) {
       widgets.scripts.push({ tick, scriptId: p.readInt32BE(0), args: read.args, when: "now" });
       const varps = readVars(p, read.next);
       const bits = readVars(p, varps.next);
-      const set = state.setVar ?? ((kind, id, value) => { widgets.vars[kind][id] = value; });
-      for (const [id, value] of Object.entries(varps.values)) set("varps", id, value);
-      for (const [id, value] of Object.entries(bits.values)) set("varbits", id, value);
+      setVars(state, varps.values, bits.values);
       readScriptInventories(state, p, bits.next);
       break;
     }

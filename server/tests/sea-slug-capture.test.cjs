@@ -72,6 +72,17 @@ test("Witchaven's Holgart speaks with his spawn's head 5071, before and after th
   assert.deepEqual(summary(after), [["PLAYER", 567, null], ["Holgart", 589, 5071], ["PLAYER", 554, null], ["Holgart", 588, 5071]]);
 });
 
+test("coming back with the paste: Holgart takes it and mends the boat; with only tar he does not (Wiki)", async (t) => {
+  const I = h.core.ItemIdentifiers;
+  const back = actor(t, "holgart", 2, { items: [I.SWAMP_TAR, I.SWAMP_PASTE] });
+  assert.deepEqual((await play(back)).map(([, text]) => text), ["Hello Holgart.",
+    "Hello m'hearty. Did you manage to make some swamp paste?", "Yes, I have some here.", "Superb, this looks great."]);
+  assert.deepEqual([I.SWAMP_PASTE, I.SWAMP_TAR].map((id) => back.player.getInventory().getAmount(id)), [0, 1]);
+  const tar = actor(t, "holgart", 2, { items: [I.SWAMP_TAR] });
+  assert.equal((await play(tar))[2][1], "I'm afraid not.");
+  assert.equal(tar.player.getInventory().getAmount(I.SWAMP_TAR), 1);
+});
+
 test("Kennith speaks with his spawn's head 5065 in all three talks (t453-468, t735-753, t778-793)", async (t) => {
   const N = (animation) => ["Kennith", animation, 5065];
   const P = (animation) => ["PLAYER", animation, null];

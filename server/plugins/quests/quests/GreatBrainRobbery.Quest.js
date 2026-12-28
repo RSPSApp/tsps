@@ -1229,7 +1229,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       if (!player) return;
       // It lies under his middle.
       if (event.location) {
-        const { location } = event;
+        const location = locationOf(event.location);
         drop(player, new Item(BROKEN_ANCHOR_ITEM_ID, 1), new Location(location.getX() + 1, location.getY() + 1, location.getZ()), "Barrelchest anchor");
       }
       if (quest.getStage(player) === STAGE_BOSS) {

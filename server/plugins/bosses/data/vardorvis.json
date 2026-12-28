@@ -23,10 +23,13 @@
     "awakenerOrb": 28334,
     "fade": { "minimapTicks": 1, "moveTicks": 2, "inTicks": 4, "closeTicks": 6 }
   },
+  "music": { "site": 764, "fight": 761 },
   "boss": {
     "tile": [1128, 3417, 0],
     "face": "NORTH_WEST",
     "size": 2,
+    "hurtSound": 7139,
+    "hurtSoundRange": 9,
     "meleeAnim": 10340,
     "respawnTicks": 19,
     "killTicks": 4,
@@ -77,6 +80,7 @@
     "riseSpots": [2516, 2517, 2518],
     "fallSpots": [2513, 2514, 2515],
     "sidePattern": [0, 2, 0, 1, 0, 2, 0, 2, 0, 1, 0, 2, 0],
+    "pillars": [[1124, 3416], [1124, 3420], [1127, 3413], [1127, 3423], [1131, 3413], [1131, 3423], [1134, 3416], [1134, 3420]],
     "riseSounds": [7088, 3906],
     "fallSound": 7155,
     "fallTicks": 1
@@ -86,7 +90,7 @@
     "anchors": [[1123, 3417], [1123, 3422], [1128, 3422], [1133, 3422], [1133, 3417], [1133, 3412], [1128, 3412], [1123, 3412]],
     "count": {
       "normal": [[690, 1, 0], [231, 2, 1], [0, 3, 0]],
-      "awakened": [[1380, 2, 0], [462, 3, 1], [0, 4, 0]],
+      "awakened": [[1380, 2, 0], [1000, 3, 0], [0, 4, 0]],
       "extraChance": 0.6
     },
     "tendrilAnim": 10364,
@@ -95,6 +99,7 @@
     "throwTicks": 3,
     "inset": 2,
     "steps": [2, 2, 2, 1],
+    "reach": [1, 2, 4, 6, 8, 9],
     "spinAnim": 10366,
     "staticAnim": 10336,
     "sound": 7078,
@@ -123,12 +128,13 @@
       "ranged": { "projectile": 2521, "scream": 2550, "impact": 2552, "sound": 3539, "prayer": "PROTECT_FROM_MISSILES" },
       "magic": { "projectile": 2520, "scream": 2549, "impact": 2551, "sound": 277, "prayer": "PROTECT_FROM_MAGIC" }
     },
-    "projectile": { "start": 15, "end": 90, "angle": 8, "progress": 0, "startHeight": 124, "endHeight": 96 },
+    "projectile": { "start": 15, "end": 90, "angle": 8, "progress": 0, "startHeight": 31, "endHeight": 24 },
     "impact": { "delay": 90, "height": 124 }
   },
   "dash": {
     "anim": 10341,
     "sound": 7154,
+    "catchUpChance": 0.27,
     "darts": { "normal": [[500, 1], [130, 2], [0, 3]], "awakened": [[1000, 1], [260, 2], [0, 3]] },
     "sides": [[[-2, -1], [-2, 0]], [[1, -1], [1, 0]], [[-1, 1], [0, 1]], [[-1, -2], [0, -2]]],
     "warningSpot": 2510,

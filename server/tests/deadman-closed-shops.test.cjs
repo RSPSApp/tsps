@@ -176,6 +176,37 @@ test("Emir's Arena offers a Deadman character no Challenge or Load-outs and sign
   }
 });
 
+test("a main character cannot challenge a Deadman character in Emir's Arena, on a normal or a PvP Arena world", (t) => {
+  const { _test: arena } = require("../plugins/minigames/DuelArena.plugin");
+  const UnrankedDuel = require("../plugins/minigames/duelarena/UnrankedDuel.DuelArena");
+  WORLD_ZONE_BOUNDARIES.duel.push({ inside: () => true });
+  t.after(() => {
+    WORLD_ZONE_BOUNDARIES.duel.pop();
+    UnrankedDuel._test.invites.clear();
+    delete PM.pluginConfigCache["DuelArena:pvpArenaWorld"];
+  });
+  for (const pvpArenaWorld of [false, true]) {
+    PM.pluginConfigCache["DuelArena:pvpArenaWorld"] = pvpArenaWorld;
+    for (const [profile, open] of [["main", true], ["deadman", false]]) {
+      const label = `${profile}, PvP Arena world ${pvpArenaWorld}`;
+      UnrankedDuel._test.invites.clear();
+      const { player } = character(t, "main", [3367, 3265]);
+      const { player: target } = character(t, profile, [3368, 3265]);
+      const said = [];
+      t.mock.method(player, "sendMessage", (text) => { said.push(text); return player; });
+      arena.updateMenu({ player });
+      // The click on Challenge, with the walk up to the target already done.
+      t.mock.method(player.getMovementQueue(), "walkToEntity", (_, arrived) => arrived());
+      const route = { player, target, option: 1, handled: false };
+      arena.routeChallenge(route);
+      assert.equal(route.handled, true, label);
+      const asked = core.MultiChatboxPrompt.getPending(player) != null || UnrankedDuel._test.invites.has(player);
+      assert.equal(asked, open, label);
+      assert.deepEqual(said, open ? [] : ["That player is currently busy."], label);
+    }
+  }
+});
+
 test("the Rat Pits can be walked into and left on Deadman, but no match is offered or begun", (t) => {
   const Common = require("../plugins/minigames/ratpits/Common.RatPits");
   for (const [profile, open] of [["deadman", false], ["main", true]]) {

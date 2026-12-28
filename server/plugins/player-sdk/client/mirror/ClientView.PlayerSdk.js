@@ -100,6 +100,7 @@ const COUNT_BOX_SCRIPT = 108;
 const SEARCH_BOX_SCRIPT = 750;
 const INPUT_BOX_SCRIPTS = new Set([COUNT_BOX_SCRIPT, 109, 110, SEARCH_BOX_SCRIPT]);
 
+/** `varbits` of the first log is null: until one is taken, what was sent is `widgets.vars.varbits` itself (a login sends thousands). */
 const emptyClientLog = () => ({ varbits: {}, varps: {}, interfaces: [], graphics: [], interactionModes: [] });
 
 /** Who a projectile flies at, as its packet has it: a player's index below nought, an NPC's above, each one off; null for a tile. */
@@ -147,9 +148,11 @@ function push(list, entry, max) {
 let varStamp = 0;
 function setVar(state, kind, id, value) {
   state.widgets.vars[kind][id] = value;
-  (state.widgets.vars.stamp ??= { varps: {}, varbits: {} })[kind][id] = ++varStamp;
-  state.client[kind][id] = value;
-  if (kind === "varbits") foldVarbit(state.widgets.vars, id, value);
+  if (state.client[kind]) state.client[kind][id] = value;
+  const stamp = (state.widgets.vars.stamp ??= { varps: {}, varbits: {} });
+  if (kind === "varps") stamp.varps[id] = ++varStamp;
+  else if (foldVarbit(state.widgets.vars, id, value)) delete stamp.varbits[id];
+  else stamp.varbits[id] = ++varStamp;
 }
 
 /** A varbit is bits of a varp: where, from the cache. */
@@ -157,13 +160,14 @@ function varbitLayout(id, cache = core?.CacheDefinitions) {
   try { return cache?.getVarbit?.(id) ?? null; } catch { return null; }
 }
 
-/** A varbit sent to the client also changes the varp it lives in, as on the client. */
+/** A varbit sent to the client also changes the varp it lives in, as on the client. False when its bits are too few for the value. */
 function foldVarbit(vars, id, value) {
   const layout = varbitLayout(id);
-  if (!layout) return;
+  if (!layout) return true;
   const mask = (2 ** (layout.endBit - layout.startBit + 1)) - 1;
   const base = vars.varps[layout.baseVar] ?? 0;
   vars.varps[layout.baseVar] = (base & ~(mask << layout.startBit)) | ((value & mask) << layout.startBit);
+  return ((vars.varps[layout.baseVar] >> layout.startBit) & mask) === value;
 }
 
 /** A varbit as the client has it: cut out of its varp when the varp is known (the cache says where), else as it was sent. */
@@ -178,7 +182,7 @@ function varbitOf(vars, id, cache) {
 function newState() {
   return {
     // The agent MCP's per-call views: emptied by takeMessages / takeClient.
-    messages: [], client: emptyClientLog(),
+    messages: [], client: { ...emptyClientLog(), varbits: null },
     animatedAtValue: -Infinity, consumed: null, vengeanceCastAt: -Infinity, vengeanceSpentAt: -Infinity,
     // The SDK's mirror.
     chat: [], chatSeen: 0, chatSerial: 0, senderCalls: 0, clans: {},
@@ -597,7 +601,7 @@ function takeMessages(player, World) {
 /** What the client was told since the last call, leaving out empty parts (the agent MCP's per-call view). */
 function takeClient(player, World) {
   const state = track(player, World);
-  const log = state.client;
+  const log = { ...state.client, varbits: state.client.varbits ?? { ...state.widgets.vars.varbits } };
   state.client = emptyClientLog();
   return Object.fromEntries(Object.entries(log).filter(([, value]) => Object.keys(value).length > 0));
 }

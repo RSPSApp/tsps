@@ -68,6 +68,19 @@ function chopChance(player, axe) {
   return Math.min(1, 0.55 + Shared.level(player, "WOODCUTTING") * 0.004 + axe.speed);
 }
 
+/**
+ * A chopped root goes to the player, or its kindling when content fletches it on the way
+ * ("wintertodt:root-chopped", Raging Echoes' Echo axe). The root's line, then the kindling's: ours.
+ */
+function takeRoot(player) {
+  const root = { player, fletched: false };
+  Shared.api().emitCustomEvent("wintertodt:root-chopped", root);
+  give(player, root.fletched ? Shared.ITEM.BRUMA_KINDLING : Shared.ITEM.BRUMA_ROOT);
+  Shared.spam(player, "You get a bruma root.");
+  Shared.addXp(player, "WOODCUTTING", XP.ROOT * Shared.level(player, "WOODCUTTING"));
+  if (root.fletched) kindlingMade(player);
+}
+
 function chop(event) {
   const { player } = event;
   if (!Round.isActive()) {
@@ -95,9 +108,7 @@ function chop(event) {
     if (ticks % chopTicks !== 0) return true;
     Shared.animate(player, axe.animationId);
     if (Math.random() >= chopChance(player, axe)) return true;
-    give(player, Shared.ITEM.BRUMA_ROOT);
-    Shared.spam(player, "You get a bruma root.");
-    Shared.addXp(player, "WOODCUTTING", XP.ROOT * Shared.level(player, "WOODCUTTING"));
+    takeRoot(player);
     if (!isFull(player)) return true;
     player.sendMessage("Your inventory is too full to hold any more roots.");
     return false;
@@ -107,12 +118,16 @@ function chop(event) {
 
 // ------------------------------------------------------------------ kindling
 
+function kindlingMade(player) {
+  Shared.spam(player, "You carefully fletch the root into a bundle of kindling.");
+  Shared.addXp(player, "FLETCHING", XP.KINDLING * Shared.level(player, "FLETCHING"));
+}
+
 function fletchOne(player) {
   const slot = slotOf(player, Shared.ITEM.BRUMA_ROOT);
   if (slot < 0 || !player.getInventory().contains(Shared.ITEM.KNIFE)) return false;
   player.getInventory().setItem(slot, newItem(Shared.ITEM.BRUMA_KINDLING)).refreshItems();
-  Shared.spam(player, "You carefully fletch the root into a bundle of kindling.");
-  Shared.addXp(player, "FLETCHING", XP.KINDLING * Shared.level(player, "FLETCHING"));
+  kindlingMade(player);
   return true;
 }
 

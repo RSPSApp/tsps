@@ -144,6 +144,8 @@ function endBusyTalk(player) {
   Common.later(1, () => {
     if (player.getPacketSender().getChatboxGroupId() >= 0 || !busyTalks.delete(player)) return;
     Common.setBusy(player, false);
+    // The cleared overlay of a won challenge's ending goes with his talk (rsprox 227/00223, 227/00228, 237/01141).
+    Common.closeFade(player);
   });
 }
 
@@ -168,7 +170,10 @@ function openMenu(player) {
   const menu = Common.ids.menu;
   sender.sendInterfaceRemoval();
   // His talk closed for the menu, whose own busy follows.
-  if (busyTalks.delete(player)) Common.setBusy(player, false);
+  if (busyTalks.delete(player)) {
+    Common.setBusy(player, false);
+    Common.closeFade(player);
+  }
   sender.sendInterface(menu);
   sender.sendClientScript(MENU_SCRIPT, 1, MENU_TITLE, labels.join("|"));
   sender.sendInterfaceFlagsRange((menu << 16) | MENU_OPTIONS_CHILD, 0, labels.length - 1, PAUSE_BUTTON_EVENTS);

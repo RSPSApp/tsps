@@ -90,6 +90,15 @@ function check({ player, item }) {
   return true;
 }
 
+/** Inventory Options submenu: Toggle (Change-Style belongs to ItemStyles). */
+function options(event) {
+  if (String(event.subOption ?? "").toLowerCase() === "toggle") {
+    toggle(event);
+    return true;
+  }
+  return false;
+}
+
 /** "Toggle", on charged and uncharged pickaxes alike. */
 function toggle({ player }) {
   const on = !autoSmelting(player);
@@ -153,8 +162,8 @@ function attach(pluginApi) {
 
   api.persistAttribute(AUTO_SMELT_ATTRIBUTE, true);
   api.onItemAction("Infernal pickaxe", { Check: check, Toggle: toggle });
-  api.onItemAction("Infernal pickaxe (or)", { Check: check, Toggle: toggle });
-  api.onItemAction("Infernal pickaxe (uncharged)", { Toggle: toggle });
+  api.onItemAction("Infernal pickaxe (or)", { Check: check, Toggle: toggle, Options: options });
+  api.onItemAction("Infernal pickaxe (uncharged)", { Toggle: toggle, Options: options });
 
   InfernalTools.registerRecharge(api, {
     name: "infernal pickaxe", unchargedByCharged, sourceIds: [ItemIds.SMOULDERING_STONE, ItemIds.DRAGON_PICKAXE],

@@ -77,11 +77,17 @@ for (const reopen of [false, true]) {
     assert.equal(f.player.getLocation().getZ(), 0);
     assert.equal(h.stage(f), TRIAL_4);
 
-    const beforeRestart = f.calls.length;
+    // The harness records only its RECORDED sender methods in f.calls, and the camera packets are not
+    // among them, so spy on the sender directly, as heart-of-darkness-cutscenes.test.cjs does.
+    const sender = f.player.getPacketSender();
+    const cameras = [];
+    for (const [name, label] of [["sendCameraMoveTo", "from"], ["sendCameraLookAt", "at"]]) {
+      const real = sender[name];
+      sender[name] = function (...args) { cameras.push([label, args[0], args[1], args[2]]); return real.apply(this, args); };
+    }
     await climb(f);
-    const restartCalls = f.calls.slice(beforeRestart);
-    assert.ok(restartCalls.some((call) => call.name === "sendCameraMoveTo" && call.args[0] === 1640 && call.args[1] === 3215 && call.args[2] === 500), "the restart climb sets the fourth-trial camera up again");
-    assert.ok(restartCalls.some((call) => call.name === "sendCameraLookAt" && call.args[0] === 1640 && call.args[1] === 3224 && call.args[2] === 20), "the restart climb aims the camera at Janus's lines");
+    assert.ok(cameras.some((entry) => entry[0] === "from" && entry[1] === 1640 && entry[2] === 3215 && entry[3] === 500), "the restart climb sets the fourth-trial camera up again");
+    assert.ok(cameras.some((entry) => entry[0] === "at" && entry[1] === 1640 && entry[2] === 3224 && entry[3] === 20), "the restart climb aims the camera at Janus's lines");
     let janusCount = 0;
     h.core.World.getNpcs().forEach((npc) => { if (npc?.__questSceneOwner === f.player && npc.getId() === JANUS) janusCount++; });
     assert.equal(janusCount, 1, "the restart stages Janus once, not twice");

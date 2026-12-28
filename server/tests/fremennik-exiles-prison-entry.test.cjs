@@ -206,7 +206,7 @@ test("typhor aftermath: Escape and a world click cannot close its talk", (t) => 
   const close = { player, handled: false };
   PM.emitCustomEvent("interface:close", close);
   assert.equal(close.handled, true, "Escape is held mid-aftermath");
-  const click = { player, handled: false };
+  const click = { player, packet: { type: "move" }, handled: false };
   PM.emitCustomEvent("player:world-input", click);
   assert.equal(click.handled, true, "a world click is held mid-aftermath");
   ticks(4);

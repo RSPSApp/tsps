@@ -1,0 +1,5 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-28, fix/ship-hull-one-tick-apart: after a hull or keel is swapped in the shipyard, the sidepanel shows the new maximum hitpoints with the rebuild and the boat's hitpoints a tick later, instead of both at once. Sources, all normal worlds: rsprox 243/920886 ticks 9436-9438, 243/920786 ticks 9984-9986, 243/970517 ticks 1241-1243 (a keel), 242/912172 ticks 6066-6068, 241/900028 ticks 471-473. Task statuses unchanged. Verification: see PR.",
+  "implementedIn": []
+}

@@ -66,6 +66,7 @@ import {
     modelRoofTile,
     isModelFaceTransparent,
 } from "../buffer/SceneBuffer";
+import { canFitFloorDecoration, fitFloorDecoration } from "../loc/FloorDecorationFit";
 import { LocAnimatedGroup } from "../loc/LocAnimatedGroup";
 import { SceneLocEntity } from "../loc/SceneLocEntity";
 import { getSceneLocs, isDoorLoc, isDoorLocType, isLowDetail, isRoofLocModelType } from "../loc/SceneLocs";
@@ -1434,6 +1435,10 @@ export function addLocEntities(
                 hdGroundColor: ground,
                 hdFaceProfile: faceProfile,
                 weatherCanopy,
+                // The drawn variant decides, not the map parent the entity was made from: the
+                // Sophanem pyramid doors' parents follow the ground and their doors hold the
+                // slope already, so they were sloped twice.
+                contourGround: locType.contourGroundType > 0 ? ContourGroundType.VERTEX : ContourGroundType.CENTER_TILE,
                 entity: animatedEntity,
                 preparedOrigin: preparedSequence !== undefined ? {
                     tileX: (sceneLocEntity.sceneX - (sizeX << 6)) >> 7,
@@ -1497,13 +1502,15 @@ export function addLocEntities(
             if (!model) {
                 continue;
             }
+            const { sceneLoc, decoratedFloor } = sceneLocEntity;
             const target = isDoor ? doorSceneModels : sceneModels;
             target.push({
                 ...sceneLocEntity,
                 hdGroundColor: ground,
                 hdFaceProfile: faceProfile,
                 weatherCanopy,
-                model,
+                model: decoratedFloor && canFitFloorDecoration(faceProfile)
+                    ? fitFloorDecoration(model, sceneLoc.x, sceneLoc.y, centerHeight, decoratedFloor) : model,
                 groundConforming: locType.contourGroundType > 0,
                 sceneHeight: centerHeight,
                 lowDetail,

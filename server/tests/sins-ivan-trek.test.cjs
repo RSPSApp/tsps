@@ -219,7 +219,8 @@ test("the trek plays the four captured events in their own copies and ends in Bu
   assert.ok(box.getText().startsWith("You'll either need an axe equipped"));
   assert.equal(amount(f, ITEM.logs), 3, "no log is used");
   await h.continueLine(f);
-  f.player.getInventory().add(new core.Item(ITEM.hammer, 1), false);
+  // The Imcando hammer repairs it as a hammer does (Wiki).
+  f.player.getInventory().add(new core.Item(core.ItemIdentifiers.IMCANDO_HAMMER, 1), false);
 
   for (const [index, bridge] of [13834, 13835, 13836].entries()) {
     await click(f, bridge, [2090, 5039]);

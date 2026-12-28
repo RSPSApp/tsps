@@ -137,7 +137,8 @@ class Social(private val send: (OutgoingGameMessage) -> Unit) {
         const val GIM_CLAN = 1
         const val GROUP_LINE_MARK = "|"
         const val GUEST_CLAN = -1
-        const val WORLD = 1
+        /** The one world here, as the client's own jav_config has it (tsps's GameConstants.WORLD_NUMBER). */
+        const val WORLD = 301
         const val WORLD_NAME = "tsps"
         val ICON = Regex("""<img=\d+>""")
     }

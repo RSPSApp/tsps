@@ -152,7 +152,12 @@ const CROP_LOW = { POTATO: 101, ONION: 105, CABBAGE: 107, TOMATO: 112, SWEETCORN
     BARLEY: 103, HAMMERSTONE: 104, ASGARNIAN: 108, KRANDORIAN: 121, WILDBLOOD: 128 };
 // Post-August-2026 low/high parameters published by each frag's Wiki yield calculator.
 const CORAL_CTS = { ELKHORN_CORAL: [85, 182], PILLAR_CORAL: [25, 180], UMBRAL_CORAL: [-50, 178] };
-function saveLifeChance(crop, level, secateurs = false, cape = false, diary = 0, attas = false) {
+/**
+ * Wiki (Grape seed, the "with sulphurous fertiliser" yield charts, revised from October 2026): a vine treated with sulphurous
+ * fertiliser has its upper value multiplied by 1.2 after the boosts, floored (170 to 204, with magic secateurs 186 to 223,
+ * with Attas too 195 to 234), and the lower value unchanged.
+ */
+function saveLifeChance(crop, level, secateurs = false, cape = false, diary = 0, attas = false, sulphurous = false) {
     let low, high;
     if (crop.type === "HERB") { low = HERB_LOW[crop.key]; high = 80; }
     else if (CORAL_CTS[crop.key]) { [low, high] = CORAL_CTS[crop.key]; }
@@ -175,7 +180,8 @@ function saveLifeChance(crop, level, secateurs = false, cape = false, diary = 0,
         + (cape && crop.type === "HERB" ? rates.farmingCapeMultiplier : 0);
     const boost = (value) => Math.floor((Math.floor(value * (1 + items)) + diary) * (attas ? 1 + rates.attasMultiplier : 1));
     level = Math.max(1, Math.min(99, level));
-    const chance = (1 + Math.floor((boost(low) * (99 - level) + boost(high) * (level - 1)) / 98 + 0.5)) / rates.denominator;
+    const top = sulphurous && crop.type === "GRAPES" ? Math.floor(boost(high) * 6 / 5) : boost(high);
+    const chance = (1 + Math.floor((boost(low) * (99 - level) + top * (level - 1)) / 98 + 0.5)) / rates.denominator;
     return Math.max(0, Math.min((rates.denominator - 1) / rates.denominator, chance));
 }
 function activeAnima(farm, at) {

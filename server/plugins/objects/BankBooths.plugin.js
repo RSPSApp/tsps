@@ -363,13 +363,22 @@ function ownsRunePouch(api, player) {
     || player.getBanks().some((bank, index) => bank && index !== api.core.Bank.BANK_SEARCH_TAB_INDEX && held(bank));
 }
 
+/** Carried or banked, open or closed: LootingBag answers. */
+function ownsLootingBag(api, player) {
+  const request = { player, owned: false };
+  api.emitCustomEvent("looting-bag:owned", request);
+  return request.owned === true;
+}
+
+/** The Rune pouch note, and the Looting bag note, which its Wiki page has exchanged at the same places. */
 function exchangeRunePouchNote(api, event, slot) {
   const { player, itemId } = event;
-  const { RUNE_POUCH_NOTE, RUNE_POUCH } = api.core.ItemIdentifiers;
+  const { RUNE_POUCH_NOTE, RUNE_POUCH, LOOTING_BAG_NOTE, LOOTING_BAG } = api.core.ItemIdentifiers;
   const inventory = player.getInventory();
-  if (itemId !== RUNE_POUCH_NOTE || !Number.isInteger(slot) || inventory.forSlot(slot)?.getId() !== itemId) return false;
+  const bagNote = itemId === LOOTING_BAG_NOTE;
+  if ((itemId !== RUNE_POUCH_NOTE && !bagNote) || !Number.isInteger(slot) || inventory.forSlot(slot)?.getId() !== itemId) return false;
   event.handled = true;
-  if (ownsRunePouch(api, player)) {
+  if (bagNote ? ownsLootingBag(api, player) : ownsRunePouch(api, player)) {
     player.sendMessage("You already have one of those.");
     return true;
   }
@@ -379,7 +388,7 @@ function exchangeRunePouchNote(api, event, slot) {
     return true;
   }
   inventory.deleteAtSlot(slot, 1, false);
-  inventory.add(new api.core.Item(RUNE_POUCH, 1), false);
+  inventory.add(new api.core.Item(bagNote ? LOOTING_BAG : RUNE_POUCH, 1), false);
   inventory.refreshItems();
   player.sendMessage("You exchange the promissory note.");
   return true;

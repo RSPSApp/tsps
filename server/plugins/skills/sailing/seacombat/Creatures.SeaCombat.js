@@ -3,7 +3,7 @@
 //   aggressive one (its definition's: krakens and every shark but the bull shark, as the Wiki
 //   says) that a player's boat comes near,
 //   takes the boat as its target. It never fights the player aboard: it attacks the boat. Someone
-//   ashore it only fights back (DeckCombat.SeaCombat.js).
+//   ashore it only fights back (DeckCombat.SeaCombat.js); a bull shark follows them along the shore.
 // - It comes over the water to its reach of the hull (data/sea-combat.json `reach`), faces the
 //   boat and attacks every attack speed ticks: its attack animation and sound, then a tick later
 //   (rsprox: the osprey's 13233 at 777, the hit on the boat at 778) a hit on the boat: a roll
@@ -24,6 +24,11 @@ const { boatType, playSound, playSoundAtSea } = require("../SailingContent.Saili
 const AGGRESSION_RANGE = 8;
 /** How far behind a boat may leave a creature before it gives up (ours). */
 const GIVE_UP_DISTANCE = 20;
+/**
+ * How near someone ashore a bull shark follows. rsprox: of its steps with a player that near, 75 of 78 are toward them, and one
+ * lay still six tiles off for ten ticks first (243/970850 ticks 443-455).
+ */
+const FOLLOW_RANGE = 5;
 /** How far a kraken fires, middle to middle (rsprox: 33 of 158 attacks at 13, none further while it lay still). */
 const SHOT_RANGE = 13;
 /** A kraken's projectile (rsprox): 5 cycles a tile, never landing before 60. Heights in 4ths of the packet's (59, 146). */
@@ -43,6 +48,8 @@ const CHAINED_TICKS = 8;
 
 /** npc -> its fight with a boat: `{ boat, player, nextAttackTick }`. */
 const fights = new Map();
+/** The creatures (bull sharks) following someone ashore. */
+const following = new Set();
 /** npc -> the ticks a chainshot slows it: `{ from, until }`. */
 const chained = new WeakMap();
 let attached = false;
@@ -63,6 +70,7 @@ function engage(npc, player) {
   if (!boat) return;
   const fight = fights.get(npc);
   if (fight && fight.boat === boat) return;
+  following.delete(npc);
   fights.set(npc, { boat, player, nextAttackTick: now() + 1 });
   // Its walk is this unit's while it fights: over the water, and not back to its spawn.
   npc.setScriptedMovement?.(true);
@@ -72,6 +80,11 @@ function engage(npc, player) {
 
 function release(npc) {
   if (!fights.delete(npc)) return;
+  letGo(npc);
+}
+
+/** Its walk is its own again. */
+function letGo(npc) {
   npc.setScriptedMovement?.(false);
   npc.setFlag?.(IGNORE_CLIPPING_FLAG, false);
   npc.getMovementQueue().reset();
@@ -228,6 +241,45 @@ function tick() {
     attack(npc, fight);
   }
   aggression();
+  follow();
+}
+
+/** Whether a creature may follow someone ashore: a bull shark, alive and with nobody to fight. */
+function canFollow(npc) {
+  if (!common.creatureOf(npc)?.follows || !npc.isRegistered() || npc.getHitpoints() <= 0 || fights.has(npc)) return false;
+  const combat = npc.getCombat();
+  return !combat.getTarget() && !combat.getAttacker();
+}
+
+/**
+ * A bull shark near someone ashore swims toward them until the shore stops it, and waits there while they stay (rsprox
+ * 243/975110 ticks 137-159, 243/976035 ticks 9776-9901). It does not attack them (Wiki).
+ */
+function follow() {
+  const nearest = new Map();
+  for (const player of common.core().World.getPlayers()) {
+    if (!player || boatOf(player)) continue;
+    const at = player.getLocation();
+    for (const npc of player.getLocalNpcs()) {
+      if (npc.getLocation().getZ() !== at.getZ() || !canFollow(npc)) continue;
+      const distance = common.distanceToNpc(at, npc);
+      if (distance <= FOLLOW_RANGE && distance < (nearest.get(npc)?.distance ?? Infinity)) nearest.set(npc, { at, distance });
+    }
+  }
+  for (const npc of [...following]) {
+    if (nearest.has(npc)) continue;
+    following.delete(npc);
+    letGo(npc);
+  }
+  for (const [npc, { at, distance }] of nearest) {
+    if (!following.has(npc)) {
+      following.add(npc);
+      npc.setScriptedMovement(true);
+      npc.setFlag(IGNORE_CLIPPING_FLAG, true);
+      npc.getMovementQueue().reset();
+    }
+    if (distance > 1 && !heldBack(npc)) step(npc, at.getX(), at.getY());
+  }
 }
 
 /** Aggressive creatures near a player's boat take it on (Wiki: they never become tolerant). */
@@ -298,4 +350,4 @@ module.exports.fightOf = fightOf;
 module.exports.tick = tick;
 module.exports.rollHit = rollHit;
 module.exports.step = step;
-module.exports._test = { fights, step, sailable, AGGRESSION_RANGE, GIVE_UP_DISTANCE };
+module.exports._test = { fights, step, sailable, AGGRESSION_RANGE, GIVE_UP_DISTANCE, FOLLOW_RANGE };

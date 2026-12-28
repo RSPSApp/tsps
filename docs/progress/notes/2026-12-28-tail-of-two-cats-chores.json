@@ -1,0 +1,8 @@
+{
+  "item": "Quests/A Tail of Two Cats",
+  "note": "2026-12-28, branch fix/tail-of-two-cats-chores: after the full Sphinx cutscene, a player with no room for the chore list keeps the Sphinx conversation instead of starting the chores without it, as the skipped cutscene already did; the teleport option leaves them by the Sphinx. Bob's holiday scene unlocks the music track Bob's on Holiday (rsprox 243/921226 tick 509). The scenes themselves are still told as text. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TailOfTwoCats.Quest.js",
+    "server/tests/tail-of-two-cats-memory.test.cjs"
+  ]
+}

@@ -278,6 +278,7 @@ class ColosseumRun {
     else Rewards.start(this);
     this.area.enter(player);
     player.moveTo(Shared.loc(Shared.ARENA_START));
+    Shared.api().emitCustomEvent("surge-potion:reset", { player });
     // Capture (R1 t15-22): the teleport faces up the column at Minimus, then a forced walk -
     // one tile a tick at walk speed, clicks locked out by the busy modal from the entrance click -
     // ends at (1824, 3101) on the same tick his second greeting clears the lock.
@@ -820,6 +821,7 @@ class ColosseumRun {
     EchoSol.release(this);
     const player = this.player;
     player.setAttribute(ATTR_RUN, null);
+    Shared.api().emitCustomEvent("surge-potion:reset", { player });
     if (reason === "death") {
       Sol.playerDied(this);
       Scoreboard.died(this);

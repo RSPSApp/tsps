@@ -1,6 +1,6 @@
 /** Tapoyauik's route, icon puzzle and quest Amoxliatl; RSProx 1695 / OSRS Wiki. */
 const CameraShake = require("../../interface/CameraShake.plugin");
-const { died } = require("../../world/Landing");
+const { died, staying } = require("../../world/Landing");
 
 module.exports = function ruins(shared) {
   const { api, S, NPC, Scenes, play, after, advance, held, stage, stopFollowing, heldStatement } = shared;
@@ -8,6 +8,12 @@ module.exports = function ruins(shared) {
   const ObstacleRunner = require('../../skills/agility/ObstacleRunner.Agility');
   const STATE_ATTRIBUTE = 'the-heart-of-darkness:ruins';
   const PICKAXE = 1265, BARREL = 54517, ROCKS = 54501, DOOR = 55355, CHAIN = 55375, CHAIN_TOP = 54527;
+  // Mining the blockage (RSProx 1695 ticks 4228-4236, main game; RSProx 1140 ticks 7106-7114 agrees): the swing with its
+  // line as the player gets there; eight ticks on the second line, the swing stopped, the rocks' tile turned to the empty
+  // MINED_LOC and sound 3600 (1695 t4236, 1140 t7114). The wait ends for a player who has left the tile, teleported, died
+  // or lost the pickaxe by then.
+  const MINE_ANIMATION = 625, MINE_TICKS = 8, MINED_SOUND = 3600, MINED_LOC = 29733, ROCKS_TILE = [1689, 9633, 2];
+  const MINE_START = 'You swing your pickaxe at the rocks...', MINE_DONE = '...and successfully mine them away.';
   const LEVERS = [55365, 55366, 55367, 55368], MURALS = [55361, 55362, 55363, 55364];
   const URNS = [55356, 55357, 55358, 55359], ICONS = [29885, 29888, 29887, 29886];
   /** vmq3_ruins_<element>_urn_empty, in URNS order; shown for EMPTY_URN_TICKS after the icon is taken (RSProx 1140 ticks 7410-7507). */
@@ -153,17 +159,27 @@ module.exports = function ruins(shared) {
     player.getInventory().adds(PICKAXE, 1); box(player, 'You take a pickaxe from the barrel.', [PICKAXE]); return true;
   }
 
+  function bestPickaxe(player) {
+    const request = { player, pickaxe: null };
+    api.emitCustomEvent('mining:best-pickaxe', request);
+    return request.pickaxe;
+  }
+
   function rocks({ player, objectId, definition }) {
     if ((objectId ?? definition?.id) !== ROCKS || stage(player) !== S.RUINS) return false;
     if (mining.has(player)) return true;
-    const request = { player, pickaxe: null };
-    api.emitCustomEvent('mining:best-pickaxe', request);
-    if (!request.pickaxe) { player.sendMessage('You need a pickaxe to mine these rocks.'); return true; }
+    if (!bestPickaxe(player)) { player.sendMessage('You need a pickaxe to mine these rocks.'); return true; }
     if (player.getSkillManager().getMaxLevel(Skill.MINING) < 55) return true;
-    mining.add(player); player.performAnimation(new Animation(625));
-    Scenes.later(player, 3, () => {
+    const there = staying(player), at = player.getLocation().clone();
+    mining.add(player); player.performAnimation(new Animation(MINE_ANIMATION)); player.sendMessage(MINE_START);
+    Scenes.later(player, MINE_TICKS, () => {
       mining.delete(player);
-      if (stage(player) !== S.RUINS || !player.isRegistered()) return;
+      if (stage(player) !== S.RUINS || !player.isRegistered() || !there() || !player.getLocation().equals(at) || !bestPickaxe(player)) return;
+      player.sendMessage(MINE_DONE);
+      player.performAnimation(new Animation(-1));
+      const sender = player.getPacketSender();
+      sender.sendObject(new api.core.GameObject(MINED_LOC, new Location(...ROCKS_TILE), 10, 0, Scenes.get(player)?.area ?? null));
+      sender.sendSound(MINED_SOUND, 0, 0);
       advance(player, S.MINED); stopFollowing(player);
       naguaScene(player);
     });

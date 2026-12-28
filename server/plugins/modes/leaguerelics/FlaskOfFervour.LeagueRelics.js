@@ -6,8 +6,8 @@
  * a bleed), with the recording's line, animation, graphic and sound; for the next 2.4 seconds (four ticks) every hit on the
  * player is 0 (`combat:damage-apply`), and three explosions (1, 3 and 5 ticks after, 237/01158)
  * each deal 60% of the base Prayer level as a typeless hit to every attackable NPC within three
- * tiles, spared the NPCs the Wiki says take no damage (Yama, the Moons of Peril, the Fragment of Seren, the Great Olm's head and claws, the Nightmare's Sleepwalkers, Parasites and Husks), 10%
- * to The Nightmare and Phosani's Nightmare (237/01156: see `_reduced` in the data), and 30% of it to every player there the area lets the owner fight (PvP),
+ * tiles, spared the NPCs the Wiki says take no damage (Yama, the Moons of Peril, the Fragment of Seren, the Great Olm's head and claws, vampyres of tier 3, the Nightmare's Sleepwalkers, Parasites and Husks), 10%
+ * to The Nightmare and Phosani's Nightmare (237/01156), Skotizo, Vyrewatch Sentinels and the Chambers' Guardians (see `_reduced` in the data), and 30% of it to every player there the area lets the owner fight (PvP),
  * each with the recording's impact graphics on the 8 lines out to three tiles. Then three minutes
  * of cooldown, a tick (0.6 seconds) shorter for every 10 damage one of the player's hits deals;
  * Activate or Check meanwhile says how long is left ("on cooldown for another N seconds!",
@@ -94,11 +94,13 @@ function isNamed(player, npc, names) {
     || names.includes(npc.getCurrentDefinition?.(player)?.getName?.());
 }
 
-/** Spared by name or id. */
+/** Listed by name or id. */
+function isListed(player, npc, names, ids) {
+  return isNamed(player, npc, names) || ids.includes(npc.getId?.()) || ids.includes(npc.getCurrentDefinition?.(player)?.getId?.());
+}
+
 function isSpared(player, npc) {
-  return isNamed(player, npc, effect.spared)
-    || effect.sparedIds.includes(npc.getId?.())
-    || effect.sparedIds.includes(npc.getCurrentDefinition?.(player)?.getId?.());
+  return isListed(player, npc, effect.spared, effect.sparedIds);
 }
 
 function enemiesAround(player) {
@@ -143,8 +145,11 @@ function explode(player) {
   const prayer = player.getSkillManager().getMaxLevel(core.Skill.PRAYER);
   impacts(player);
   for (const npc of enemiesAround(player)) {
-    const fraction = isNamed(player, npc, effect.reduced) ? effect.reducedPrayerFraction : effect.prayerFraction;
-    strike(player, npc, Math.floor(prayer * fraction));
+    const reduced = isListed(player, npc, effect.reduced, effect.reducedIds);
+    const blast = { player, npc, damage: Math.floor(prayer * (reduced ? effect.reducedPrayerFraction : effect.prayerFraction)) };
+    // A boss whose defence depends on its fight lowers `damage` itself (the Alchemical Hydra's shield).
+    api.emitCustomEvent("league:flask-of-fervour-damage", blast);
+    strike(player, npc, blast.damage);
   }
   for (const other of playersAround(player)) strike(player, other, Math.floor(prayer * effect.pvpPrayerFraction));
 }

@@ -1,0 +1,7 @@
+{
+  "item": "Minigames/Warriors' Guild",
+  "note": "2026-12-28, fix/warriors-guild-basement-attack-cape-line: when Lorelai's basement door opens for free for an Attack or max cape wearer, the game message \"Lorelai recognizes your skillcape and allows you to enter without tokens.\" is sent with it. Before, the tokens were skipped without a word. Sources: rsprox 1451 (rev 224) tick 76 and 1685 (rev 226) tick 269, both normal world 367, in a max cape. Kamfreena's top-floor door is unchanged: no recording shows a cape wearer there. Verification: see PR.",
+  "implementedIn": [
+    "server/tests/warriors-guild-cyclopes-parity.test.cjs"
+  ]
+}

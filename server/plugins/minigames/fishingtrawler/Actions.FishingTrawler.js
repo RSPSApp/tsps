@@ -15,6 +15,7 @@
 
 const Shared = require("./Shared.FishingTrawler");
 const Sea = require("./Sea.FishingTrawler");
+const { holdsHammer } = require("../../items/Hammers");
 
 let hullSpots = null;
 let rails = null;
@@ -182,7 +183,7 @@ function fixRail({ player, objectId }) {
   if (!side) return false;
   const voyage = voyageFor(player);
   if (!voyage) return true;
-  if (!Shared.carries(player, Shared.ids().items.hammer)) {
+  if (!holdsHammer(Shared.core(), player)) {
     player.sendMessage(Shared.message("noHammer"));
     return true;
   }

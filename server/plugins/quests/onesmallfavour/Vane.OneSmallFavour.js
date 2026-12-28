@@ -13,6 +13,8 @@
  * The roof: this cache has no upper end for the ladder at 2715,3472,1 or lower end for the trapdoor above it, so the
  * climb between them is linked here.
  */
+const { hammerIds, holdsHammer, holdsImcandoHammer } = require("../../items/Hammers");
+
 module.exports = function attachVane(api, osf) {
   const { STAGE, BIT, ITEM, LOC, state, has, owns, add, take } = osf;
   const { Location, Animation, Item, ObjectDefinition, Skill } = api.core;
@@ -30,6 +32,7 @@ module.exports = function attachVane(api, osf) {
   const B = "heading-back-to-complete-the-favours-farsight-weather-vane-";
   const SMITHING_ANIMATION = 898; // human_smithing (t6086)
   const HAMMER_ANIMATION = 1755; // human_hammer_hit, with brassclash2 (1976) delayed 15; the box a tick later (t5915, t6157)
+  const IMCANDO_HAMMER_ANIMATION = 8915; // the cache's human_hammer_hit_imcando_hammer
   const HAMMER_SOUND = 1976;
   const REACH_ANIMATION = 828; // human_reachforladder
   const VANE_ANIMATION = 1733; // the vane's loc animation as it is fixed, with fix_weathervane (1725) (t6168)
@@ -50,7 +53,7 @@ module.exports = function attachVane(api, osf) {
     });
   }
   function hammer(player, then) {
-    player.performAnimation(new Animation(HAMMER_ANIMATION));
+    player.performAnimation(new Animation(holdsImcandoHammer(api.core, player) ? IMCANDO_HAMMER_ANIMATION : HAMMER_ANIMATION));
     player.getPacketSender().sendSound(HAMMER_SOUND, 255, 15);
     afterwards(player, then);
   }
@@ -147,7 +150,7 @@ module.exports = function attachVane(api, osf) {
   function onItemOnObject(event) {
     const { player, itemId } = event;
     const stage = state.getStage(player);
-    if (itemId === ITEM.HAMMER && isVane(event)) {
+    if (hammerIds(api.core).includes(itemId) && isVane(event)) {
       if (stage !== STAGE.VANE_SEARCHED) return false;
       event.handled = true;
       if (working(player)) return true;
@@ -160,7 +163,7 @@ module.exports = function attachVane(api, osf) {
       if (stage < STAGE.VANE_PARTS) return false;
       event.handled = true;
       if (working(player)) return true;
-      if (!has(player, ITEM.HAMMER)) {
+      if (!holdsHammer(api.core, player)) {
         player.sendMessage("You need a hammer to work the metal with."); // the game's anvil refusal
         return true;
       }
@@ -181,7 +184,7 @@ module.exports = function attachVane(api, osf) {
       // The mended part is in the broken one's own slot, the one clicked, in all six repairs.
       const inventory = player.getInventory(), slot = event.itemSlot;
       afterwards(player, () => {
-        if (tooLow() || !has(player, ITEM.HAMMER) || !has(player, broken.bar) || inventory.getItems()[slot]?.getId() !== broken.broken) return;
+        if (tooLow() || !holdsHammer(api.core, player) || !has(player, broken.bar) || inventory.getItems()[slot]?.getId() !== broken.broken) return;
         take(player, broken.bar, 1);
         inventory.setItem(slot, new Item(broken.fixed, 1)).refreshItems();
         if (broken.repaired !== undefined) {

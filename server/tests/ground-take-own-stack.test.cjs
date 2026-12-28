@@ -100,6 +100,7 @@ test("another player takes the public pile, not the fresh drop its owner added o
   const coins = ({ player }) => player.getInventory().getAmount(COINS);
   const old = ItemOnGroundManager.registers(owner.player, new core.Item(COINS, 120));
   for (let i = 0; i < 120; i++) old.process();
+  World.processCycle = World.getProcessCycle() + 1; // on the very tick it turns public, a drop would still join it
   assert.equal(old.getState(), State.SEEN_BY_EVERYONE);
   const fresh = ItemOnGroundManager.registers(owner.player, new core.Item(COINS, 40));
   await take(other);

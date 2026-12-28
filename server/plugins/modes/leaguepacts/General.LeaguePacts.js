@@ -60,9 +60,9 @@
  * - 24 `talent_spec_for_free`: value% of specials drain no energy (`combat-special:cost`, drain).
  * - 40 `talent_prayer_pen_all`: value% (at most 100) of what a protection prayer would block gets
  *   through. A target whose prayer the core keeps (PrayerHandler) takes that share of the part the
- *   prayer would take off (the rest still reduced as the core reduces it); for
- *   one whose plugin keeps it (demonic gorillas ask the hit's bypass) the hit bypasses the prayer on
- *   value% of rolls - the same damage on average. Not against players (ours, see PvP above).
+ *   prayer would take off (the rest still reduced as the core reduces it); one whose plugin keeps it
+ *   (demonic gorillas, the Judge of Yama) asks `combat:npc-prayer-penetration` and takes value% of the
+ *   hit. The accuracy roll is untouched. Not against players (ours, see PvP above).
  * - 57 `talent_max_accuracy_roll_from_range`: 5% of attacks, +5% a tile of distance (edge to edge,
  *   as combat reach counts it), roll the maximum attack roll against a random defence roll
  *   (onCombatHitRoll, once per attack); a failed max roll leaves the ordinary roll. Not against
@@ -128,6 +128,8 @@ const maxAccuracyProc = new WeakMap();
 const distanceSpecCycle = new WeakMap();
 /** Attacker -> target whose protection prayer its last roll got through, for the damage share. */
 const penetrating = new WeakMap();
+/** Hits a boss's own prayer let through on request -> the percent that goes through. */
+const throughNpcPrayer = new WeakMap();
 /** Attacker -> the combat type of its last max hit from range (76). */
 const styleSwap = new WeakMap();
 /** Players with a prayer restore task running (61). */
@@ -350,14 +352,9 @@ function protects(target, combatType) {
 
 function penetrate(roll, percent) {
   if (roll.bypassProtectionPrayer) return;
-  const share = Math.min(100, percent);
-  if (protects(roll.target, roll.combatType)) {
-    roll.bypassProtectionPrayer = true;
-    if (share < 100) penetrating.set(roll.attacker, roll.target);
-  } else if (share >= 100 || chance(share)) {
-    // A prayer the core does not keep (a plugin's): the hit bypasses it on that share of rolls.
-    roll.bypassProtectionPrayer = true;
-  }
+  if (!protects(roll.target, roll.combatType)) return;
+  roll.bypassProtectionPrayer = true;
+  if (percent < 100) penetrating.set(roll.attacker, roll.target);
 }
 
 function penetratedDamage({ attacker, target, damage }) {
@@ -368,6 +365,25 @@ function penetratedDamage({ attacker, target, damage }) {
   const reduced = core.CombatFactory.protectionPrayerFactor(attacker, target);
   const factor = percent / 100 + (1 - percent / 100) * reduced;
   damage.setDamage(Math.floor(damage.getDamage() * factor));
+}
+
+/**
+ * "combat:npc-prayer-penetration" { attacker, target, hit, combatType, share, cutByAsker }: a boss whose content prays
+ * against `hit`. The share is cut here as the hit is queued, unless the boss cuts it (combat/PrayerPenetration).
+ */
+function npcPrayer(request) {
+  const percent = Math.min(100, value(request.attacker, PRAYER_PENETRATION));
+  if (percent <= 0) return;
+  request.share = Math.max(request.share, percent / 100);
+  if (!request.cutByAsker) throughNpcPrayer.set(request.hit, percent);
+}
+
+/** "combat:hit-queued": the share is cut from the final damage, before its XP. */
+function cutNpcPrayer({ hit }) {
+  const percent = throughNpcPrayer.get(hit);
+  if (percent === undefined) return;
+  throughNpcPrayer.delete(hit);
+  hit.multiplyRolls(percent / 100);
 }
 
 /** Whether a maximum attack roll beats a random defence roll (the core's roll: attack > defence). */
@@ -497,6 +513,8 @@ module.exports = function attach(pluginApi) {
   api.onCustomEvent("combat-special:cost", specialCost);
   api.onCombatHitRoll(hitRoll);
   api.onCombatHitDamage(penetratedDamage);
+  api.onCustomEvent("combat:npc-prayer-penetration", npcPrayer);
+  api.onCustomEvent("combat:hit-queued", cutNpcPrayer);
   api.onCustomEvent("combat:hit-rolled", hitRolled);
   api.onCustomEvent("league:login", login);
   api.onCustomEvent("league:pact-unlocked", changed);

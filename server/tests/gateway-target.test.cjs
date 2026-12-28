@@ -54,6 +54,14 @@ test("the world list carries the world type's flags and activity", () => {
   }
 });
 
+test("the official client's own world is the number the server sends for everyone here", () => {
+  const { GameConstants } = require("../dist/game/GameConstants");
+  assert.match(javConfig(), new RegExp(`^param=12=${GameConstants.WORLD_NUMBER}$`, "m"));
+  const list = GatewayTarget.resolve(GatewayTarget.WORLD_LIST_PATH, PORT).body;
+  assert.equal(list.readUInt16BE(4), 1, "one world");
+  assert.equal(list.readUInt16BE(6), GameConstants.WORLD_NUMBER);
+});
+
 test("jav_config's members and world flag params are the world list's (params 3 and 5)", (t) => {
   const { GameConstants } = require("../dist/game/GameConstants");
   const params = () => ["3", "5"].map((id) => new RegExp(`^param=${id}=(.*)$`, "m").exec(javConfig())[1]);

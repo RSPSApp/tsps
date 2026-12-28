@@ -222,6 +222,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `slayer:helmet` | SlayerHelmet, Slayer's protective equipment, when no mask or helmet is worn | `{ player, worn }`: set `worn` to `imbued` or `plain` for that helmet's on-task boosts and protection |
 | `slayer:superior-spawned`, `slayer:superior-rewards` | Slayer's superiors | `{ player, npc, superior }`; `{ player, npc, normalId, drops, uniqueBoost, extraRolls }` as a superior drops: more rolls on the normal monster's table, a higher unique chance, drops of its own |
 | `slayer:reward-cost` | Slayer's reward shop | `{ player, kind, cost, bit?, itemId? }` for an unlock, extension, cancel, block or purchase; never below 0 |
+| `slayer:task-combat` | Slayer, for each task a master could give | `{ player, task, min, max }`: the combat levels it is given between; turning combat checks off lifts only `min`. Demonic Pacts sets both from its [Wiki task table](https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Guide/Slayer) (`slayerTaskCombat` in leagues.json) |
 | `slayer:task-available` | Slayer, for each task, boss task and Konar area a master could give | `{ player, master, task, bossId, area, wilderness, counts(npcId, name), available }`: set `available` false to leave it out (a league's locked areas) |
 | `fairy-rings:destinations`, `spirit-trees:destinations` | FairyRings, SpiritTrees | `{ list }` -> `{ code, name, location }` for every ring with a destination; `{ player, list }` -> `{ name, location }` for the trees the player could travel to now |
 | `construction:jewellery-box-destinations` | Construction's jewellery box | `{ player, list }` -> `{ label, location, wildernessLevel }` for the ornate box's destinations (its jewellery's Wilderness level: 30 for dragonstone pieces) |
@@ -957,7 +958,7 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 | 7 | Reloaded | done (a pick from tiers 1 to 6) |
 | 8 | Executioner | done: the execute (never Yama or the Gemstone Crab) and the axe's 6 tiles of reach for its owner, 8 on Longrange (`onCombatAttackDistance` over the profile's 5, 7 on Longrange: its `longRangeFightType`; Trailblazer Reloaded's stays 5 and 7); the Gauntlet takes it in (`gauntlet:starting-kit`) |
 | 8 | Minion | partial: Blow summons the minion for 30 minutes with the recorded melee spawn and the client's buff timer (league_guardian_active, map_clock), Banish; it follows and fights its owner's NPC, or with none the NPC fighting its owner (never a player, Yama or the Gemstone Crab), every 3 ticks in the target's weakest style, attack roll 45,000, 3 to 10 +2 a unique Zamorak item fed to the whistle (up to five, the Wiki's list by id), each hit holding off the target's regeneration; a thrall's pursuit and reach (ours). Its look is the cache's debug_thrall_imp_melee / _ranged / _magic, transformed on a change of style: the models and bas live dresses league_guardian in (server-only columns). The whistle's Rules set league_guardian_aoe_disabled, _follow_disabled (honoured: it waits between fights), _pickup_items_disabled, _pickup_noted_disabled and league_guardian_pickup_value, saved and sent at login; Check says the time left (both unrecorded: lines ours). Auto-loot (Wiki): while the minion is out and Looting items is on, the owner's kill drops worth at least the threshold (Grand Exchange value of one) are taken from the floor through the ground pickup (a second looting bag stays, herbs and gems go to an open herb sack or gem bag when the noted setting is off; every pile that will not be noted, a fire feather say, is offered to the pickup hooks first so quest guards apply), noted by the noted setting, while the inventory has room, once every `npc-drops:generated` listener has run and the drops are placed (`npc-drops:placed`: a drop another plugin claims, or one that merged into a stack the player dropped earlier, is never looted; where and when are ours: no source says). Not the AoE (no source gives its reach), whose setting is stored for it; the Gauntlet takes it in (`gauntlet:starting-kit`) |
-| 8 | Flask of Fervour | done: explosions 1, 3 and 5 ticks on with the recorded impacts (237/01158), 30% to players the area lets the owner fight, 10% to The Nightmare and Phosani's Nightmare (237/01156: 9 at base Prayer 92), none to Yama, the Moons of Peril, the Fragment of Seren, the Great Olm (the relic's Wiki page; the item's says reduced) and the Nightmare's Sleepwalkers, Parasites and Husks, and what they take counts as the owner's damage for the kill; the buff bar's cooldown varp as the map_clock tick it ends on (the clock + 301 on Activate, each cut, at login), now that core sends map_clock every tick |
+| 8 | Flask of Fervour | done: explosions 1, 3 and 5 ticks on with the recorded impacts (237/01158), 30% to players the area lets the owner fight, 10% to The Nightmare and Phosani's Nightmare (237/01156: 9 at base Prayer 92) and, on the word of the item's Wiki page and with the same figure (ours), to Skotizo, Vyrewatch Sentinels and the Chambers of Xeric Guardians, a quarter to the Alchemical Hydra while its shield holds, none to Yama, the Moons of Peril, the Fragment of Seren, tier 3 vampyres, the Great Olm (the relic's Wiki page; the item's says reduced) and the Nightmare's Sleepwalkers, Parasites and Husks, and what they take counts as the owner's damage for the kill; the buff bar's cooldown varp as the map_clock tick it ends on (the clock + 301 on Activate, each cut, at login), now that core sends map_clock every tick |
 
 Barbarian Gathering uses the cache sequences for tool-free mining and woodcutting
 (`13869 human_mining_demonic_pact` and `13870 human_woodcutting_demonic_pact`).
@@ -1233,10 +1234,16 @@ Animal Wrangler's Hunter and cooking ones) do not.
   list. Jugs of wine are made all at once too (kind `wine`). The pheasant costume (kind
   `pheasant`) is not on the Wiki's list, so it is not batched, but the 25% extra product still
   applies. Guardians of the Rift's essence is not a Crafting loop here, so the Wiki's exclusion
-  holds.
+  holds. Grid Master's own Production Prodigy (the cache reward, not Trailblazer Reloaded's)
+  also makes headless arrows, regular arrows, bolts and gem-tipped bolts, darts and javelins,
+  capped at 10 times the usual a cycle (kinds `arrows`, `bolts`, `tipped`, `darts`, `javelins`;
+  `leagueBatch["5"]`, Grid Master's effect league); Trailblazer Reloaded's own batches no
+  ammunition. A batched dart click reports one line with the total made ("You finish making 100
+  darts."), while bolts keep one line per set.
 - **Production Master** (Raging Echoes tier 5): the same list all at once, plus arrow shafts,
   headless arrows, arrows, bolts and gem-tipped bolts, and darts (10 times the usual a cycle,
-  Wiki; darts and bolts by default fletch in one click, and that click makes 10 too), and amethyst
+  Wiki; darts and bolts by default fletch in one click, and that click makes 10 too; a batched
+  dart click reports one line with the total made, while bolts keep one line per set), and amethyst
   (10 December 2024), jugs of wine, and pies and pizzas (kinds `wine`, `pie`). No boost and no
   extra product.
 - **Friendly Forager** (Raging Echoes tier 2): the Forager's pouch, carried or worn, finds a
@@ -1947,7 +1954,9 @@ and `league:pact-effect` { player, effect } (an effect varbit's gameval name -> 
   `effect` [effect id, value]. The table names no varbit, and the ids are not the varbits' order,
   so the data's `effects` maps each of the 73 effect ids to the `talent_*` varbit its text
   describes; the recordings confirm 18 of them (237/01098, 01158). A node's value adds to its
-  effect's varbit (`talent_prayer_pen_all` 25 -> 50 -> 75). Each node costs one point. The node
+  effect's varbit (`talent_prayer_pen_all` 25 -> 50 -> 75; an NPC whose own content keeps its prayer asks for the share with `combat:npc-prayer-penetration`,
+  mostly through `plugins/combat/PrayerPenetration.js`: that share of every prayed hit lands, and the
+  accuracy roll is untouched). The combat masteries' 60% answers the same event. Each node costs one point. The node
   values are the numbers the texts show, and the Wiki's agree with every one.
 - **The screen**, as recorded (237/01098, 01102, 01149): View Demonic Pacts (656:32) closes the main
   modal, runs `league_border_pulse_stop` (3186) on the mastery highlight, mounts `talent_tree` (647)

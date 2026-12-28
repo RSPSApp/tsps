@@ -21,7 +21,7 @@ let core;
 before(async () => {
   h.key = "sins_of_the_father";
   await h.setup([[3601, 9612], [3729, 3318], [3720, 3357], [3707, 3188], [3627, 3330], [3612, 3363], [3662, 3347],
-    [3618, 3378], [3696, 3181]]);
+    [3618, 3378], [3696, 3181]], { definitions: true });
   core = h.core;
 });
 after(() => h.teardown());
@@ -295,6 +295,15 @@ test("the fight: fire wall, Veliaf, Damien's attacks every five ticks and a fire
   const poison = { attacker: damien, target: f.player, severity: 30, venomous: false, handled: false };
   h.PM.emitCustomEvent("combat:npc-poison", poison);
   assert.equal(poison.severity, 20);
+});
+
+test("in the fight Damien takes damage from the Ivandis flail and none from a whip", async (t) => {
+  const f = await intoFight(t);
+  const damien = one(f, 9564);
+  const whip = h.swing(f, damien, core.ItemIdentifiers.ABYSSAL_WHIP);
+  assert.ok(whip.length, "the whip swung");
+  assert.deepEqual(whip.filter((damage) => damage > 0), []);
+  assert.ok(h.swing(f, damien, core.ItemIdentifiers.IVANDIS_FLAIL).some((damage) => damage > 0));
 });
 
 test("Damien's death: 86 two ticks later, the scented set in an item box, then Veliaf speaks up (88)", async (t) => {

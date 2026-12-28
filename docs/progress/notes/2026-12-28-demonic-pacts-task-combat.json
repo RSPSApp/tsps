@@ -1,0 +1,11 @@
+{
+  "item": "Leagues/Demonic Pacts",
+  "note": "2026-12-28, branch fix/demonic-pacts-task-combat: Slayer tasks are given between the league's own combat levels (Wiki Demonic_Pacts_League/Guide/Slayer, revision 15217791): 41 tasks stop above a maximum whatever the combat checks are set to, and ten have a minimum the cache does not hold. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/leagues.json",
+    "server/plugins/modes/league/Passives.LeagueMode.js",
+    "server/plugins/skills/slayer/Tasks.Slayer.js",
+    "server/tests/slayer-demonic-pacts.test.cjs",
+    "server/tests/slayer-culling-spree-offer.test.cjs"
+  ]
+}

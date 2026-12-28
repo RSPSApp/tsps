@@ -1333,6 +1333,15 @@ module.exports = function registerSwanSongQuest(api) {
     }
   }
 
+  /** "bank:booth-closed": an item used on Arnold while his bank is shut gets the same refusal as its Bank option. */
+  function refuseArnoldItems(request) {
+    const { player, npc, item } = request;
+    if (!item || npc?.getId?.() !== ARNOLD_NPC_ID || !colonyQuestRunning(player)) return;
+    request.closed = true;
+    request.answered = true;
+    play(player, ARNOLD_NPC_ID, "inside-the-colony-attempting-bank-with-arnold");
+  }
+
   /** An item used on the colony's deposit box gets the same refusal as its Deposit option. */
   function handleDepositBoxItem(event) {
     const { player, definition, location } = event;
@@ -1880,6 +1889,7 @@ module.exports = function registerSwanSongQuest(api) {
   api.onNpcDeathAnimation(handleTrollDeath);
   api.onObjectInteraction(handleObjectInteraction);
   api.onBeforeNpcInteraction(handleArnoldServices);
+  api.onCustomEvent("bank:booth-closed", refuseArnoldItems);
   api.onBeforeObjectInteraction(handleColonyServicesObject);
   api.onCustomEvent("npc:added", configureTunnelWom);
   api.onZoneEnter(COLONY_ZONE, handleZoneEnter);

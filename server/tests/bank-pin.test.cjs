@@ -336,6 +336,49 @@ test('wrong entries: a lockout after two, three and four, kept over logout; a ri
   assert.equal(Common.get(player, 'failures'), 0);
 });
 
+test('the anticracker count: 1, then 2 with the countdown box and no Continue, 0 on the right PIN and the keypad reopens (rsprox-2973)', () => {
+  const player = withPin('1234');
+  const open = () => Settings.canBank({ player, allow: null, source: 'open' });
+  open();
+  enter(player, '9999');
+  assert.equal(player.varbits[1011], 1, 'first wrong entry sends count 1 (tick 22)');
+  assert.equal(player.strings[(229 << 16) | 4], 'Click here to continue', 'the first box has a Continue');
+  open();
+  enter(player, '9999');
+  assert.equal(player.varbits[1011], 2, 'second wrong entry sends count 2 (tick 31)');
+  assert.match(player.strings[(229 << 16) | 3], /please wait before continuing\.\.\. 9<\/col>/, 'the countdown box at 9');
+  assert.equal(player.strings[(229 << 16) | 4], '', 'no Continue during the lockout');
+  assert.ok(!player.messages.some((m) => m.startsWith('You have entered your PIN incorrectly')), 'no plain lockout line');
+  time += 10_000;
+  tick(30);
+  assert.ok(player.amount, 'the keypad reopens by itself when the countdown ends (tick 51)');
+  enter(player, '1234');
+  assert.equal(player.varbits[1011], 0, 'a right PIN sends count 0 (tick 56)');
+  assert.equal(Common.get(player, 'failures'), 0);
+});
+
+test('the anticracker count resets on activatePin and the kept count is sent at login', () => {
+  const player = withPin('1234');
+  Common.set(player, 'failures', 2);
+  player.varbits = {};
+  Settings.activatePin(player, '5678');
+  assert.equal(player.varbits[1011], 0, 'activatePin sends count 0');
+  assert.equal(Common.get(player, 'failures'), 0);
+  Common.set(player, 'failures', 3);
+  player.varbits = {};
+  Settings.login({ player });
+  assert.equal(player.varbits[1011], 3, 'login sends the kept count (rsprox-782)');
+});
+
+test('a wrong settings PIN leaves the box up: the settings are not redrawn that tick', () => {
+  const player = withPin('1234');
+  Settings.show(player);
+  click(player, u().settings.changePin);
+  enter(player, '0001');
+  assert.equal(player.strings[(229 << 16) | 3], Common.data.messages.wrong, 'the wrong-entry box is shown');
+  assert.notEqual(player.interface, Common.ids.groups.settings, 'settings not redrawn over the box');
+});
+
 test('change and delete need the current PIN and wait for the recovery delay; delete asks yes or no', () => {
   const player = withPin('1234');
   Settings.show(player);

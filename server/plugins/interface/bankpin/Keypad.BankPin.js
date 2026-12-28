@@ -19,8 +19,10 @@ const WRONG_SOUND = 2277;
 const EXIT_ANSWER = 12345;
 const FORGOTTEN_ANSWER = 54321;
 
-/** Players with the keypad open -> what it is for: { onPin, onForgotten, onCancel }. */
+/** Players with the keypad open -> what it is for: { onPin, onForgotten, onCancel, title, instruction }. */
 const open = new WeakMap();
+/** Players whose last entry started a lockout: the countdown keeps their pending keypad to reopen it. */
+const lockoutPending = new WeakSet();
 
 function lockedSeconds(player) {
   const until = Number(Common.get(player, "lockedUntil")) || 0;
@@ -45,33 +47,71 @@ function show(player, title, onPin, { onForgotten = null, instruction = Common.d
   sender.sendString(title, uids.keypad.title);
   sender.sendString(instruction, uids.keypad.instruction);
   sender.sendInterfaceDisplayState(uids.keypad.forgotten, !onForgotten);
-  open.set(player, { onPin, onForgotten, onCancel });
+  open.set(player, { onPin, onForgotten, onCancel, title, instruction });
   player.setEnteredAmountAction({
     acceptsZero: true,
     execute: (amount) => {
       const pending = open.get(player);
       if (!pending) return;
-      open.delete(player);
       player.getPacketSender().sendInterfaceRemoval();
       if (amount === FORGOTTEN_ANSWER) {
+        open.delete(player);
         if (pending.onForgotten) return pending.onForgotten();
         return pending.onCancel?.();
       }
       if (amount === EXIT_ANSWER || !Number.isInteger(amount) || amount < 0 || amount > MAX_PIN) {
+        open.delete(player);
         pending.onCancel?.();
         return;
       }
       pending.onPin(String(amount).padStart(4, "0"));
+      // A lockout countdown (check) keeps this pending entry: its end reopens the keypad.
+      if (!lockoutPending.delete(player)) open.delete(player);
     },
   });
   return true;
 }
 
-/** True for the player's PIN; otherwise the failure is counted, and a lockout may start. */
+/** The lockout countdown box (229, no Continue), counting down as live sends it. */
+function countdownBox(player, seconds) {
+  Common.core.StatementDialogue.send(player, Common.fill(Common.data.messages.lockoutWait, { seconds }), false);
+}
+
+/** Reopen the keypad a lockout countdown was holding, once the lockout has expired. */
+function reopenKeypad(player) {
+  const pending = open.get(player);
+  if (!pending) return;
+  if (lockedSeconds(player) > 0) {
+    Common.later(player, 2, () => reopenKeypad(player));
+    return;
+  }
+  lockoutPending.delete(player);
+  show(player, pending.title, pending.onPin, { onForgotten: pending.onForgotten, instruction: pending.instruction, onCancel: pending.onCancel });
+}
+
+/** The countdown: the shown number drops every two ticks, then the keypad reopens (rsprox-2973 ticks 31-51). */
+function scheduleCountdown(player, shown) {
+  Common.later(player, 2, () => {
+    if (shown > 0) {
+      countdownBox(player, shown - 1);
+      scheduleCountdown(player, shown - 1);
+    } else {
+      reopenKeypad(player);
+    }
+  });
+}
+
+/**
+ * True for the player's PIN (the anticracker count goes back to 0 first, as live sends it
+ * before "correctly entered"); otherwise the failure count is sent, the red message box
+ * (229) with synth 2277 shows, and a lockout may start its countdown box instead.
+ */
 function check(player, pin) {
   if (Common.hash(player, pin) === Common.get(player, "hash")) {
     Common.set(player, "failures", 0);
     Common.set(player, "lockedUntil", 0);
+    lockoutPending.delete(player);
+    player.getPacketSender().sendVarbit(ANTICRACKER_VARBIT, 0);
     return true;
   }
   const failures = (Number(Common.get(player, "failures")) || 0) + 1;
@@ -79,15 +119,17 @@ function check(player, pin) {
   const { lockout, messages } = Common.data;
   const steps = Object.keys(lockout).map(Number).sort((a, b) => a - b);
   const step = steps.filter((count) => failures >= count).pop();
-  // As live (rsprox-2973 tick 22; also rsprox-1432, rsprox-1614): the anticracker varbit,
-  // a red message box (229) with synth 2277, not a plain game message.
-  player.getPacketSender().sendVarbit(ANTICRACKER_VARBIT, 1);
-  Common.core.StatementDialogue.send(player, messages.wrong);
-  player.getPacketSender().sendSoundEffect(WRONG_SOUND, 1, 0);
+  player.getPacketSender().sendVarbit(ANTICRACKER_VARBIT, failures);
   if (step !== undefined) {
     const seconds = lockout[step];
     Common.set(player, "lockedUntil", Common.now() + seconds * 1000);
-    player.sendMessage(Common.fill(messages.lockedOut, { seconds }));
+    lockoutPending.add(player);
+    countdownBox(player, seconds - 1);
+    player.getPacketSender().sendSoundEffect(WRONG_SOUND, 1, 0);
+    scheduleCountdown(player, seconds - 1);
+  } else {
+    Common.core.StatementDialogue.send(player, messages.wrong);
+    player.getPacketSender().sendSoundEffect(WRONG_SOUND, 1, 0);
   }
   return false;
 }
@@ -104,4 +146,4 @@ function attach(api) {
   api.onCustomEvent("interface:closed", closed);
 }
 
-module.exports = { attach, show, check, lockedSeconds, isOpen: (player) => open.has(player), EXIT_ANSWER, FORGOTTEN_ANSWER };
+module.exports = { attach, show, check, lockedSeconds, isOpen: (player) => open.has(player), EXIT_ANSWER, FORGOTTEN_ANSWER, ANTICRACKER_VARBIT };

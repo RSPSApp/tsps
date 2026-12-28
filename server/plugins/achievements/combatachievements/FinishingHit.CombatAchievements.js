@@ -6,7 +6,7 @@
  *
  *   const finisher = FinishingHit.watch(api, (npc) => npc.getId() === HESPORI);
  *   finisher.of(npc) // once it has no hitpoints left:
- *   // { player, special, weapon: "Dragon claws", boltEffect, last }, or null for damage that isn't
+ *   // { player, hit (its PendingHit), special, weapon: "Dragon claws", boltEffect, last }, or null for damage that isn't
  *   // from a player's attack (a thrall, poison, Vengeance)
  *
  * The Arkan blade's special burns as it hits, and that burn is its last hit (Wiki, Hesporisn't,
@@ -57,7 +57,7 @@ function watch(api, watches) {
     const arkan = attack.special === ARKAN_SPECIAL;
     const lastHit = attack.hits.at(-1) === hit;
     own.forEach((splat, index) => splats.set(splat, {
-      attack, boltEffect: boltEffects.has(hit), last: !arkan && lastHit && index === own.length - 1,
+      attack, hit, boltEffect: boltEffects.has(hit), last: !arkan && lastHit && index === own.length - 1,
     }));
     if (arkan && hit.isAccurate() && hit.getTotalDamage() > 0) burning.set(target, { attack, until: now() + FIRST_BURN_TICKS });
   }
@@ -75,7 +75,7 @@ function watch(api, watches) {
     const from = splats.get(hit) ?? firstBurn(target, hit);
     if (target.getHitpoints() > 0) return;
     const { player, special, weapon } = from?.attack ?? {};
-    finished.set(target, from ? { player, special, weapon, boltEffect: from.boltEffect, last: from.last } : null);
+    finished.set(target, from ? { player, hit: from.hit ?? null, special, weapon, boltEffect: from.boltEffect, last: from.last } : null);
   }
 
   api.onCustomEvent("combat-special:performed", ({ player, itemId }) => performed.set(player, { tick: now(), itemId }));

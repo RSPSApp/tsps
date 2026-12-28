@@ -102,6 +102,8 @@ for (const reopen of [false, true]) {
     } else {
       await h.converse(f, () => {}, ["Yes."]);
     }
+    // A staged fourth trial starts the duel behind its recorded two-tick fade (RSProx 1140 6779-6781).
+    for (let i = 0; i < 4 && !(actorOf(f, OPPONENT) && actorOf(f, OPPONENT) !== first); i++) h.tick(f);
     const prince = actorOf(f, OPPONENT);
     assert.ok(prince && prince !== first, "a new opponent appears");
     assert.ok(prince.getCombat().getTarget() === f.player, "the prince targets the returning player");

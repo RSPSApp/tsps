@@ -666,6 +666,14 @@ module.exports = function tower(shared) {
     if (active(notice.player)?.fourthWaiting) notice.onGoodbye = () => releaseFourthTrial(notice.player);
   }
 
+  // Escape at the opening menu closes it without picking "Goodbye.", so the release above never
+  // runs there; without it the player stays held under the scene camera and a later Talk-to can
+  // never walk to Janus to start the duel. Closing the menu ends the opening talk the same way.
+  function releaseOnMenuClose({ player }) {
+    const scene = active(player);
+    if (scene?.fourthWaiting && !scene.duel && api.core.MultiChatboxPrompt?.getPending?.(player)) releaseFourthTrial(player);
+  }
+
   function startDuel(player) {
     const scene = active(player);
     if (!scene || scene.duel) return;
@@ -731,6 +739,7 @@ module.exports = function tower(shared) {
     // The fourth trial's opening talk goes on only from its lines until the duel, so no click
     // may close one and leave the player held under the scene camera.
     holdSceneClicks(api, (player) => { const scene = active(player); return !!scene?.fourthWaiting && !scene.duel && !api.core.MultiChatboxPrompt?.getPending?.(player); });
+    api.onCustomEvent('interface:close', releaseOnMenuClose);
     api.onObjectInteraction('Chest', { Open: chest });
     api.onObjectInteraction('Gate', { 'Pick-lock': pickLock });
     api.onObjectInteraction('Medical box', { 'Take-from': medical, 'Take-many': medicalMany });

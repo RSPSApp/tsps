@@ -123,6 +123,7 @@ for (const [objName, changes, house] of [
   ['venenatis_pet', 0, 'poh_venenatis_pet'], ['venenatis_pet', 1, 'poh_venenatis_pet_legacy'],
   ['jad_pet', 0, 'poh_jadpet'], ['molepet', 0, 'poh_mole_pet'],
   ['kqpet_walking', 0, 'poh_kq_pet_walking'], ['kqpet_walking', 1, 'poh_kq_pet_flying'],
+  ['vetion_pet', 0, 'poh_vetion_pet'], ['vetion_pet', 1, 'poh_vetion_pet_2'],
   ['corepet', 0, 'poh_corepet'], ['corepet', 1, 'poh_corppet'],
 ]) {
   test(`${objName} after ${changes} Metamorphosis roams as ${house} and Pick-up gives it back`, async t => {
@@ -150,7 +151,7 @@ for (const [objName, form, icon] of [
   ['kqpet_walking', 'kq_pet_flying', 'kqpet_flying'], ['kqpet_walking', 'kq_pet_walking', 'kqpet_walking'],
   ['corepet', 'corp_pet', 'corppet'], ['venenatis_pet', 'venenatispet_legacy', 'venenatis_pet_legacy'],
   ['callisto_pet', 'callistopet_legacy', 'callisto_pet_legacy'],
-  ['vetion_pet', 'poh_vetion_pet', 'vetion_pet'], ['vetion_pet', 'poh_vetion_pet_2', 'vetion_pet2'],
+  ['vetion_pet', 'vetionpet', 'vetion_pet'], ['vetion_pet', 'vetionpet_2', 'vetion_pet2'],
   ['jad_pet', 'jadpet_inferno', 'jad_pet_inferno'], ['infernopet', 'zuk_pet', 'infernopet_zuk'],
   ['skillpetfish', 'skillpet_fish_tempoross', 'skillpetfish_tempoross'],
   ['sarachnispet', 'sarachnispet_orange', 'sarachnispet_orange'], ['sarachnispet', 'sarachnispet_blue', 'sarachnispet_blue'],
@@ -213,3 +214,50 @@ test('a Kalphite Princess never changed is dropped walking, and Metamorphosis ta
   await pick(f, follower, 'Pick-up');
   assert.equal(inventory.getAmount(itemId), 1);
 });
+
+// A follower NPC offers its options to its owner alone; a menagerie NPC (poh_*) offers them to everyone.
+test('every pet in the table follows as a cache follower, never as a menagerie NPC', () => {
+  const request = {pets: []};
+  PM.emitCustomEvent('pets:definitions', request);
+  const cache = core.CacheDefinitions;
+  const wrong = request.pets.filter(pet => cache.getNpc(pet.petId)?.isFollower !== true
+    || cache.getNpcNames().get(pet.petId).startsWith('poh_')).map(pet => [pet.enumName, pet.petId]);
+  assert.deepEqual(wrong, []);
+});
+
+/** The follower that a drop of the item puts out. */
+async function dropPet(f, itemId) {
+  await send(f, {type: 'inventory_action', itemId, slot: f.p.getInventory().getSlotForItemId(itemId), widgetId: 149 << 16, option: 'Drop', optionIndex: 5});
+  return f.p.getAttribute('pets:current');
+}
+
+test("Vet'ion Jr. follows as vetionpet, changes both ways and talks", async t => {
+  const f = actor(t), cache = core.CacheDefinitions, itemId = cache.getObjId('vetion_pet');
+  f.p.getInventory().add(new core.Item(itemId), true);
+  const follower = await dropPet(f, itemId), name = () => cache.getNpcNames().get(follower.getId());
+  assert.equal(name(), 'vetionpet');
+  await pick(f, follower, 'Talk-to');
+  assert.ok(f.p.getDialogueManager().dialogues.size > 0, 'a talk starts');
+  await pick(f, follower, 'Metamorphosis');
+  assert.equal(name(), 'vetionpet_2');
+  await pick(f, follower, 'Metamorphosis');
+  assert.equal(name(), 'vetionpet');
+  await pick(f, follower, 'Pick-up');
+  assert.equal(f.p.getInventory().getAmount(itemId), 1);
+});
+
+// Saves from before name the menagerie NPC: 5536 or 5537 was both the follower and the choice.
+for (const [saved, house, follows] of [
+  [5536, 'poh_vetion_pet', 'vetionpet'], [5537, 'poh_vetion_pet_2', 'vetionpet_2'],
+]) {
+  test(`a saved choice of ${saved} drops ${follows} and roams as ${house}`, async t => {
+    const cache = core.CacheDefinitions, itemId = cache.getObjId('vetion_pet');
+    const f = await storeOnHouse(t, 'vetion_pet', player => player.setAttribute('pets:variant', {[`item:${itemId}`]: saved}));
+    const roaming = f.h.getNpcs().find(n => n.isRegistered());
+    assert.equal(cache.getNpcNames().get(roaming.getId()), house);
+    await pick(f, roaming, 'Talk-to');
+    assert.ok(f.p.getDialogueManager().dialogues.size > 0, 'a talk starts in the house');
+    await pick(f, roaming, 'Pick-up');
+    assert.equal(cache.getNpcNames().get((await dropPet(f, itemId)).getId()), follows);
+  });
+}

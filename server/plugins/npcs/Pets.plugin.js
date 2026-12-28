@@ -167,8 +167,9 @@ const PETS = [
   { enumName: "SNAKELING", petId: NpcIdentifiers.SNAKELING_7, morphId: NpcIdentifiers.SNAKELING_8, itemId: ItemIdentifiers.PET_SNAKELING, familyItemId: ItemIdentifiers.PET_SNAKELING, dialogue: 162 },
   { enumName: "MAGMA_SNAKELING", petId: NpcIdentifiers.SNAKELING_8, morphId: NpcIdentifiers.SNAKELING_9, itemId: ItemIdentifiers.PET_SNAKELING_2, familyItemId: ItemIdentifiers.PET_SNAKELING, dialogue: 169 },
   { enumName: "TANZANITE_SNAKELING", petId: NpcIdentifiers.SNAKELING_9, morphId: NpcIdentifiers.SNAKELING_7, itemId: ItemIdentifiers.PET_SNAKELING_3, familyItemId: ItemIdentifiers.PET_SNAKELING, dialogue: 176 },
-  { enumName: "VETION_JR", petId: 5536, morphId: 5537, itemId: 13179, dialogue: 183 },
-  { enumName: "VETION_JR_REBORN", petId: 5537, morphId: 5536, itemId: 13179, dialogue: 189 },
+  // Cache vetionpet and vetionpet_2 follow (Metamorphosis); 5536 and 5537 are the menagerie's poh_ NPCs.
+  { enumName: "VETION_JR", petId: 5559, houseNpcId: 5536, morphId: 5560, itemId: 13179, dialogue: 183 },
+  { enumName: "VETION_JR_REBORN", petId: 5560, houseNpcId: 5537, morphId: 5559, itemId: 13179, dialogue: 189 },
   { enumName: "SCORPIAS_OFFSPRING", petId: 5561, morphId: 0, itemId: 13181, dialogue: 195 },
   {
     enumName: "TZREK_JAD",

@@ -65,10 +65,10 @@ function owner(t) {
 /** Every Slayer helmet with Disassemble that the plugin takes apart, and what it gives. */
 function helmets() {
   const { FORMS, RECOLOURS } = SlayerHelmet._test, parts = PARTS.map(name => core.ItemIdentifiers[name]);
-  return FORMS.flatMap(form => [null, ...RECOLOURS.filter(colour => colour.disassemble !== false)].map(colour => ({
+  return FORMS.flatMap(form => [null, ...RECOLOURS].map(colour => ({
     id: CacheDefinitions.getObjId(colour ? colour.item(form.helm) : form.helm),
     gives: [form.mask ? CacheDefinitions.getObjId(form.mask) : core.ItemIdentifiers.BLACK_MASK, ...parts,
-      ...(colour?.head ? [CacheDefinitions.getObjId(colour.head)] : [])],
+      ...(colour?.head || colour?.returns ? [CacheDefinitions.getObjId(colour.head ?? colour.returns)] : [])],
   })));
 }
 const sorted = ids => [...ids].sort((a, b) => a - b);

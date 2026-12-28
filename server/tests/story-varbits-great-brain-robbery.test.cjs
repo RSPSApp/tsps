@@ -5,9 +5,10 @@
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { diver, throughDoor: door, confront, tile } = require("./helpers/great-brain-robbery.cjs")(h);
 
 const MAIN = 980; // varp
-const V = { steps: 3385, prayers: 3386, fenk: 3388, doorMessage: 3389, crate: 3390, harmlessCrate: 3391, cats: 3392,
+const V = { intro: 3383, flood: 3384, words: 3387, wall: 3404, operation: 3408, lampUsed: 3409, steps: 3385, prayers: 3386, fenk: 3388, doorMessage: 3389, crate: 3390, harmlessCrate: 3391, cats: 3392,
   clamp: 3396, tongs: 3397, hammer: 3398, jars: 3399, staples: 3400, statue: 3401, monks: 3407, wallbreaker: 3410 };
 const Q = "quest.great_brain_robbery.";
 const DOOR = 22119;
@@ -26,7 +27,7 @@ const login = (f) => {
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
 };
 function actor(t, options) {
-  const f = h.actor(t, { done: [], at: OUTSIDE, ...options });
+  const f = diver(t, { at: OUTSIDE, ...options });
   login(f);
   h.ticks(f, 2);
   return f;
@@ -48,31 +49,35 @@ function use(f, itemId, id, [x, y, z]) {
 }
 const queued = (id, f) => [...h.core.World.getAddNPCQueue(), ...h.core.World.getNpcs()]
   .filter((npc) => npc?.getId?.() === id && npc.getOwner?.() === f.player);
-/** Clicks the monastery's door where the player is and walks through it. */
-async function door(f) {
-  const own = f.player.getPrivateArea()?.fromMap(new h.core.Location(3805, 2844, 0));
-  await h.dispatch(f, { type: "object_option", id: DOOR, x: own?.getX() ?? 3805, y: own?.getY() ?? 2844, clickType: 1 });
-  h.ticks(f, 6);
-}
 const at = (f) => { const p = f.player.getLocation(); return [p.getX(), p.getY(), p.getZ()]; };
 
 test("a login sends every value the saved progress comes to, old saves too", (t) => {
   const f = actor(t, { stage: 0 });
+  const spied = { intro: 2, statue: 2 }, prayed = { ...spied, prayers: 1 };
+  const shipped = { ...prayed, fenk: 5, harmlessCrate: 1, cats: 10 };
+  const operated = { ...shipped, operation: 1, monks: 1, clamp: 1, tongs: 1, hammer: 1, jars: 3, staples: 30 };
+  // RSProx 20261225T122747-4522a0d: 10 (tick 1158), 20 (1303), 30 (1380), 50 (1627), 60 (1656), 70 (2691), 80 (2976 with
+  // the doctor's list), 90 (3393 with all of it), 100 (3403), 110 (3431), 120 (3619) and 130 (3670).
   const cases = [
-    [1, 10, {}],
-    [2, 20, { statue: 2 }],
-    [4, 40, { statue: 2 }],
-    [6, 50, { statue: 2, prayers: 1 }],
-    [8, 60, { statue: 2, prayers: 1, fenk: 2 }],
-    [9, 60, { statue: 2, prayers: 1, fenk: 3, crate: 1 }],
-    [10, 60, { statue: 2, prayers: 1, fenk: 3, crate: 2 }],
-    [11, 60, { statue: 2, prayers: 1, fenk: 3, crate: 3 }],
-    [12, 60, { statue: 2, prayers: 1, fenk: 3, crate: 4, cats: 10 }],
-    [13, 60, { statue: 2, prayers: 1, fenk: 3, crate: 5, cats: 10 }],
-    [14, 70, { statue: 2, prayers: 1, fenk: 5, harmlessCrate: 1 }],
-    [15, 70, { statue: 2, prayers: 1, fenk: 5, harmlessCrate: 1 }],
-    [16, 90, { statue: 2, prayers: 1, fenk: 5, harmlessCrate: 1 }],
-    [18, 110, { statue: 2, prayers: 1, fenk: 5, harmlessCrate: 1, monks: 1 }],
+    [1, 10, { intro: 2 }],
+    [2, 20, spied],
+    [3, 30, spied],
+    [4, 30, spied],
+    [5, 40, spied],
+    [6, 50, prayed],
+    [7, 60, prayed],
+    [8, 60, { ...prayed, fenk: 2 }],
+    [9, 60, { ...prayed, fenk: 3, crate: 1 }],
+    [10, 60, { ...prayed, fenk: 4, crate: 2 }],
+    [11, 60, { ...prayed, fenk: 4, crate: 3 }],
+    [12, 60, { ...prayed, fenk: 4, crate: 4, cats: 10 }],
+    [13, 60, { ...prayed, fenk: 5, crate: 5, cats: 10 }],
+    [14, 70, shipped],
+    [15, 70, shipped],
+    [16, 80, shipped],
+    [17, 100, operated],
+    [18, 110, operated],
+    [19, 120, { ...operated, wall: 2, wallbreaker: 1 }],
   ];
   for (const [stage, value, expected] of cases) {
     h.quest().setStage(f.player, stage);
@@ -81,11 +86,11 @@ test("a login sends every value the saved progress comes to, old saves too", (t)
     login(f);
     assert.deepEqual([main(f), story(f)], [value, expected], `at a login at stage ${stage}`);
   }
-  // rsprox 3311: a finished account's two whole varps, less brain_secret_wall_state and brain_lamp_used.
+  // rsprox 3311: a finished account's two whole varps, less brain_lamp_used.
   f.player.setAttribute(`${Q}stairs-fixed`, true);
   h.quest().setStage(f.player, 20);
   assert.equal(main(f), 130);
-  assert.deepEqual(story(f), { steps: 1, prayers: 1, fenk: 5, doorMessage: 1, harmlessCrate: 1, statue: 2, monks: 1 });
+  assert.deepEqual(story(f), { steps: 1, prayers: 1, fenk: 5, doorMessage: 1, harmlessCrate: 1, statue: 2, monks: 1, wall: 2 });
 });
 
 test("reading the prayer book is the guide's step on from stage 4", async (t) => {
@@ -117,10 +122,11 @@ test("the ship's deck has a tinderbox that comes back (rsprox 231/03032)", () =>
 
 test("the tinderbox from the ship's deck lights the fuse at the door", async (t) => {
   const f = actor(t, { stage: 15, items: [I.KEG_2, I.FUSE_2, I.TINDERBOX_3] });
-  use(f, I.KEG_2, DOOR, [3805, 2844, 0]);
-  use(f, I.FUSE_2, DOOR, [3805, 2844, 0]);
+  for (const [itemId, ticks] of [[I.KEG_2, 4], [I.FUSE_2, 12]]) {
+    await h.converse(f, () => { use(f, itemId, DOOR, [3805, 2844, 0]); h.ticks(f, ticks); });
+  }
   await h.converse(f, async () => { use(f, I.TINDERBOX_3, 22492, [3803, 2844, 0]); h.tick(f); });
-  h.ticks(f, 8);
+  h.ticks(f, 14);
   assert.equal(h.stage(f), 16, heard(f));
   assert.equal(amount(f, I.TINDERBOX_3), 1);
 });
@@ -151,8 +157,9 @@ test("the doctor's list moves the guide on, and he takes the implements as they 
   assert.deepEqual([...given(), amount(f, I.SKULL_STAPLE), h.stage(f)], [1, 0, 1, 3, 30, 2, 16]);
   give(f, I.BRAIN_TONGS);
   const last = await talk();
+  h.ticks(f, 8); // the operation
   assert.equal(h.stage(f), 17, last);
-  assert.deepEqual([main(f), varbit(f, "monks"), ...given()], [100, 1, 0, 0, 0, 0, 0]);
+  assert.deepEqual([main(f), varbit(f, "monks"), ...given()], [100, 1, 1, 1, 1, 3, 30], "he keeps them until the quest is over");
 });
 
 test("the fight is in the player's own monastery, which waits for them while the Barrelchest is out", async (t) => {
@@ -165,7 +172,7 @@ test("the fight is in the player's own monastery, which waits for them while the
   assert.deepEqual([inside.getX(), inside.getY()], [3806, 2844]);
   const [migor] = queued(547, f);
   assert.ok(migor?.getPrivateArea() === area, "Mi-Gor inside");
-  h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, npcId: migor.getId(), stepId: "ib-nyK", handled: false });
+  await confront(f);
   const [boss] = queued(600, f);
   assert.ok(boss?.getPrivateArea() === area, "the Barrelchest inside");
   assert.equal(varbit(f, "wallbreaker"), 1);
@@ -180,7 +187,7 @@ test("the fight is in the player's own monastery, which waits for them while the
   assert.equal(queued(600, f).length, 1);
 
   h.PM.emitNpcDeath({ npc: boss, npcId: 600, killer: f.player, player: f.player, location: boss.getLocation() });
-  assert.deepEqual([h.stage(f), main(f), varbit(f, "wallbreaker")], [19, 120, 0]);
+  assert.deepEqual([h.stage(f), main(f), varbit(f, "wallbreaker")], [19, 120, 1]);
   const anchor = [...h.core.World.getItems()].find((item) => item.getPrivateArea?.() === area);
   assert.equal(anchor?.getItem().getId(), I.BARRELCHEST_ANCHOR_2, "the anchor lies in the instance");
   await door(f);
@@ -199,7 +206,9 @@ test("the ladder from the tunnel leads to the same fight", async (t) => {
   assert.equal(area?.usesTemplateMap(), true, "up into the instance");
   const [migor] = queued(547, f);
   assert.ok(migor?.getPrivateArea() === area, "Mi-Gor inside");
-  h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, npcId: migor.getId(), stepId: "ib-nyK", handled: false });
+  f.player.moveTo(area.fromMap(tile(3812, 2844))); // round by the library's doors
+  f.player.setNeedsPlacement(false);
+  await confront(f);
   await climb(22164, 3819, 2843);
   assert.deepEqual([at(f)[1] > 9000, f.player.getPrivateArea() ?? null, area.isDestroyed()], [true, null, false]);
   await climb(22372, 3831, 9254);

@@ -1,0 +1,33 @@
+{
+  "meta": {
+    "about": "The marble gargoyle, greater abyssal demon and night beast in combat (docs/superior-slayer-monsters.md). Times are in game ticks, projectile start and end in client cycles, heights in packet units. rsprox.net recordings are named by number; all of these are of Leagues worlds, which show the same attacks the Wiki describes.",
+    "marbleGargoyle": "Recordings 1143 and 4092: both ordinary attacks play 7811 with sound 428, every 4 ticks. The arrow of rock (1313) lands at cycle 46 plus 10 a tile, the hit showing on that cycle's tick rounded down. The ball (7815, 1453) lands 4 ticks on and the next attack is 7 ticks after it. Trapped: 1312, sound 168 and the message at once (4092 ticks 3605, 6705, 6821; 1150 tick 10032); the player tries to walk on every tick after it and first can on the ninth (1150 ticks 10033-10041, 4092 ticks 6822-6830), so 8 ticks held (freezeTicks counts the tick it lands on). ordinaryWeights are the ordinary attacks between two balls in 23 gaps, 1 to 5 of them (normal worlds, rsprox.com c21671fd69f945a7b511e8c898a66845, 06d830d66c0b475c88eeb720c1191620 and a14df37e5c9349cfa672a18ab7cac7f5; Leagues V, rsprox.net 1754). Max hits: Wiki, 26 melee, 30 ranged, 38 the ball. Ours: meleeChance.",
+    "greaterAbyssalDemon": "Recording 96 ticks 6689-6705: the four hits come a tick apart, the first a tick after an ordinary attack and the next ordinary attack 4 ticks after the last. Each: spot 409, sounds 2398 and 276. Wiki: every one lands, only Protect from Melee stops them. Ours: ordinary (three before the recorded one).",
+    "nightBeast": "Recording 1171: the cast (2731, 130) every 4 ticks, ending at cycle 46 plus 10 a tile; the special at ticks 338, 341 and 344, 5 ticks after the attack before it and 4 before the next, each nine 130s to the 3x3 round the player, landing 3 ticks on. Wiki: the first attack is always magic, the cast hits up to 8, the special takes a third of the player's current hitpoints. Ours: ordinary (at least five before the recorded one)."
+  },
+  "marbleGargoyle": {
+    "range": 10,
+    "meleeChance": 0.5,
+    "anim": 7811,
+    "sound": 428,
+    "ranged": {"id": 1313, "start": 0, "end": 46, "perTile": 10, "angle": 20, "progress": 0, "startHeight": 220, "endHeight": 124, "max": 30},
+    "ordinaryWeights": {"1": 4, "2": 7, "3": 7, "4": 4, "5": 1},
+    "ball": {"anim": 7815, "id": 1453, "start": 30, "end": 120, "angle": 0, "progress": 0, "startHeight": 220, "endHeight": 124, "nextAttack": 7, "max": 38, "freezeTicks": 9, "graphic": 1312, "sound": [168, 10]},
+    "message": "You have been trapped in stone!"
+  },
+  "greaterAbyssalDemon": {
+    "ordinary": [3, 6],
+    "sound": 276,
+    "teleports": 4,
+    "range": 10,
+    "graphic": 409,
+    "teleportSound": 2398
+  },
+  "nightBeast": {
+    "range": 10,
+    "anim": 2731,
+    "magic": {"id": 130, "start": 20, "end": 46, "perTile": 10, "angle": 16, "progress": 64, "startHeight": 172, "endHeight": 124, "max": 8},
+    "ordinary": [5, 8],
+    "special": {"volleys": 3, "pause": 5, "between": 3, "end": 90, "endHeight": 0, "share": 3}
+  }
+}

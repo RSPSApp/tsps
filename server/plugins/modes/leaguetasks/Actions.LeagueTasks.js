@@ -131,6 +131,7 @@
  */
 const Common = require("./Common.LeagueTasks");
 const Complete = require("./Complete.LeagueTasks");
+const { attackWeaponId } = require("../../combat/effects/AttackWeapon");
 
 const CATSPEAK = ["Catspeak amulet", "Catspeak amulet(e)"];
 
@@ -506,8 +507,9 @@ function chopped({ player, logId, logAmount = 1 }) {
   if (player) count(player, "produce", itemName(logId), logAmount);
 }
 
-function crafted({ player, runeId, rolls, amountPerEssence }) {
-  if (player) count(player, "produce", itemName(runeId), (Number(rolls) || 1) * (Number(amountPerEssence) || 1));
+/** A combination craft makes one rune of each essence it `bound`; a bind that failed made none. */
+function crafted({ player, runeId, rolls, amountPerEssence, combination, bound }) {
+  if (player) count(player, "produce", itemName(runeId), combination ? Number(bound) || 0 : (Number(rolls) || 1) * (Number(amountPerEssence) || 1));
 }
 
 function hunted({ player, npcId, catches = 1 }) {
@@ -951,7 +953,7 @@ function didDeed(name, event) {
 /**
  * `hit { min, spells?, weapons?, npcs? }`: one hit a player lands on an NPC of at least `min` damage (its total,
  * as the hitsplats show it), with one of the spells (by the `cast` kind's names) or wielding one of the
- * weapons (cache ids) if named: "In a single hit deal at least 66 damage ... using elemental spells",
+ * weapons (cache ids) it was made with if named: "In a single hit deal at least 66 damage ... using elemental spells",
  * "Hit 150 damage or more with the Keris Partisan". `npcs` (names) limits the target; `min` 0 takes a splash.
  */
 function hitLanded({ attacker, target, hit }) {
@@ -969,7 +971,7 @@ function hitLanded({ attacker, target, hit }) {
   const ahead = Math.max(0, queued - rolled);
   const damage = Math.min(rolled, Math.max(0, (Number(target.getHitpoints?.()) || 0) - ahead));
   const spell = spellName(hit?.getSpell?.());
-  const weapon = player.getEquipment?.().getItems?.()[Common.core.Equipment.WEAPON_SLOT]?.getId?.();
+  const weapon = attackWeaponId(hit, player);
   countTasks(player, type, tasks.filter((task) => damage >= Number(task.trigger.min)
     && (!task.trigger.spells || task.trigger.spells.includes(spell))
     && (!task.trigger.weapons || task.trigger.weapons.includes(weapon))
@@ -1139,11 +1141,12 @@ module.exports = function attach(api) {
   // A Lunar spell by its name ("spellbook swap"), as the `cast` kind names it.
   api.onCustomEvent("magic:lunar-cast", ({ player, name }) => player && name && count(player, "cast", name));
   // Essence crafted into runes, whatever the rune (`rc-essence`): the essence the craft used.
-  // A combination craft counts the essence it bound (`runeAmount` less a runic extract's runes), not what a failed bind lost.
-  api.onCustomEvent("runecrafting:success", ({ player, rolls, combination, runeAmount, extractRunes }) => {
+  // A combination craft counts the essence it bound, not what a failed bind lost. `exceptRunes`: runes a task doesn't take.
+  api.onCustomEvent("runecrafting:success", ({ player, runeId, rolls, combination, bound }) => {
     const type = player ? Common.leagueOf(player) : null;
-    const essence = combination ? Number(runeAmount) - (Number(extractRunes) || 0) : Number(rolls);
-    if (type !== null) countTasks(player, type, indexOf(type).events.get("rc-essence"), Math.max(0, essence || 0));
+    if (type === null) return;
+    const tasks = indexOf(type).events.get("rc-essence")?.filter((task) => !task.trigger.exceptRunes?.some((rune) => key(rune) === key(itemName(runeId))));
+    countTasks(player, type, tasks, Math.max(0, Number(combination ? bound : rolls) || 0));
   });
   api.onCustomEvent("magic:item-spell-cast", cast);
   api.onCustomEvent("firemaking:success", burnt);

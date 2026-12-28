@@ -41,6 +41,8 @@ module.exports = function registerQuestHelperTools(ctx) {
         real: manager.getMaxLevel(skill), boosted: manager.getCurrentLevel(skill), xp: manager.getExperience(skill),
       };
     }
+    // The helper's own skill enum calls it RUNECRAFT; asking for it without an answer left such quests with no sidebar.
+    if (skills.RUNECRAFTING && !skills.RUNECRAFT) skills.RUNECRAFT = skills.RUNECRAFTING;
     return skills;
   };
 

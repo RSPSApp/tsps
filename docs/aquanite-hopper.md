@@ -1,9 +1,23 @@
 # Aquanite hopper
 
-The Aquanite hopper (item 32879) is a ranged off-hand (shield slot). The Wiki's recipe (an aquanite
-tendon and a mithril bar at Smithing 60) is not implemented. Its effect is in
+The Aquanite hopper (item 32879) is a ranged off-hand (shield slot). It is made at an anvil
+(`server/plugins/skills/smithing/AquaniteHopper.Smithing.js`). Its effect is in
 `server/plugins/combat/effects/AquaniteHopper.EquipmentEffects.js`, registered by
 `EquipmentEffects.plugin.js`.
+
+## Making one (Wiki: Aquanite hopper, Transcript:Aquanite tendon)
+
+- An aquanite tendon (32876) used on an anvil, with a mithril bar and a hammer carried: 60 Smithing
+  (boostable), 350 XP, 7 ticks, members only. It shows both parts with "You begin shaping the
+  mithril into a hopper.", then the hopper with "You attach the tendon to the line of hooks ...".
+- **Inspect** on the tendon shows "This tendon is very springy and stretchy." beside it, then the
+  player says what it could be used for.
+- I found no recording of either (rsprox.net by item number and words, rsprox.com by words), so these
+  are ours: the hammering (`human_smithing` at once and again 4 ticks later, as the zombie axe's
+  repair), the first box staying up meanwhile and walking off, an item click or fighting back stopping
+  it with nothing used up (both as the godsword's; the zombie axe's repair holds the player instead), and
+  the words for a missing bar, hammer or level. The dragon forge, the Chasm of Fire's anvil and
+  The Tourist Trap's experimental one make none, as the Wiki's Anvil page keeps each to things of its own.
 
 ## Effect (Wiki: Aquanite hopper)
 

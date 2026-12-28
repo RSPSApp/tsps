@@ -84,4 +84,4 @@ function attach(api) {
   api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
 }
 
-module.exports = { attach, REFUSAL, DROPPED_AT };
+module.exports = { attach, REFUSAL, DROPPED_AT, KINDS, ALTAR };

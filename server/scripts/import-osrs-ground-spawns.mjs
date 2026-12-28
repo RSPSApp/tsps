@@ -51,7 +51,6 @@ const OWNED_EXACT = new Map([
   ["532:1478:9497:1", "MeatAndGreet.Quest.js post-Alpha private scene"],
   ["1351:1683:2975:0", "RibbitingTale.Quest.js takes the axe from the Locus logs loc"],
   ["2349:1466:9573:0", "TheFinalDawn.Quest.js Teumo's basement barrels"],
-  ["946:1646:3095:0", "TheFinalDawn.Quest.js safehouse loot"],
   ["307:1331:3330:0", "ShadowsOfCustodia.Quest.js definition provider"],
   ["245:3018:10353:0", "WineOfZamorak.plugin.js Deep Wilderness Dungeon wine"],
   // Its 7-tick respawn is taken from the Deep Wilderness Dungeon page and captures (4abb2bfb7).
@@ -142,9 +141,14 @@ const VERSION_REASONS = new Set(["ambiguous-item-id", "missing-positive-infobox-
 // Wiki tiles that live recordings place one tile away (a normal-world recording beats the Wiki,
 // docs/quests/clock-tower/README.md): the white cog is added on 2577,9655 in rsprox 242/912009 (tick 10872, five
 // more adds and the pickup at 11471), 242/912116 and 242/912233, the Wiki lists it on 2578,9655.
-// Keyed by the source row, valued by the tile the spawn takes; the legacy definition moves with it.
+// Keyed by the source row, valued by the tile (and plane, where that differs) the spawn takes; the legacy definition moves with it.
 const CAPTURE_CONFIRMED_TILES = new Map([
   ["20:2578:9655:0", { x:2577, y:9655 }],
+  // The feathered journal and the two coin piles in the Eagles' Peak cave lie on plane 3, where players are; the Wiki
+  // lists plane 0, which is empty (rsprox 230/02820, 230/02821, 242/912100, 243/921668).
+  ["10179:2004:4983:0", { x:2004, y:4983, plane:3 }],
+  ["995:2017:4949:0", { x:2017, y:4949, plane:3 }],
+  ["995:2020:4948:0", { x:2020, y:4948, plane:3 }],
   // The Salvager Overlook's east tower has a cabbage and, one tile east of it, a potato, in all eight recordings of the room
   // (rsprox 242/920562). The Wiki lists them on 1645,3285 and 1645,3284.
   ["1965:1645:3285:0", { x:1645, y:3284 }],
@@ -158,9 +162,13 @@ const CAPTURE_CONFIRMED_TILES = new Map([
 ]);
 // Respawn timers that a live recording measures where the infobox says 100 (a normal-world recording
 // beats the Wiki, docs/quests/clock-tower/README.md): in rsprox 242/912009 the blue cog taken at tick 11143
-// is back at 11234 and the rat poison taken at 11377 is back at 11468, 91 ticks each. The black, red and
-// white cogs have no measured pair and keep the infobox timer.
+// is back at 11234 and the rat poison taken at 11377 is back at 11468, 91 ticks each. Other worlds took 85 to 95
+// ticks, the two a tick apart at most in any one run (presumably scaled with the players online). The black cog's 91 is
+// inferred: no recording times it in the world of the 91s, but it took the blue one's number in both that do time it, 89
+// in rsprox.com 36efc1fd9cb24b5da3ae15375a5dbe61 (ticks 604-693, blue 481-570) and 94 in d26d02cf88f94aa1a61b1f17e6565043
+// (ticks 1031-1125, blue 914-1008). The red and white cogs have no measured pair and keep the infobox timer.
 const CAPTURE_CONFIRMED_RESPAWNS = new Map([
+  ["21:2613:9639:0", 91],
   ["22:2574:9633:0", 91],
   ["24:2564:9662:0", 91],
 ]);
@@ -396,7 +404,7 @@ export function importSpawns(source, existing) {
     return id === undefined ? row : { ...row, id, wikiId: row.id };
   }).map(row => {
     const tile = CAPTURE_CONFIRMED_TILES.get(rowKey(row));
-    const moved = tile ? { ...row, ...tile, wikiTile:{ x:row.x, y:row.y } } : row;
+    const moved = tile ? { ...row, ...tile, wikiTile:{ x:row.x, y:row.y, ...(tile.plane === undefined ? {} : { plane:row.plane }) } } : row;
     const respawn = CAPTURE_CONFIRMED_RESPAWNS.get(rowKey(row));
     return respawn ? { ...moved, infobox_respawn_ticks: respawn, wikiRespawnTicks: row.infobox_respawn_ticks } : moved;
   }) };
@@ -405,7 +413,10 @@ export function importSpawns(source, existing) {
     return id === undefined ? d : { ...d, id };
   }).map(d => {
     const tile = CAPTURE_CONFIRMED_TILES.get(definitionKey(d));
-    return tile ? { ...d, location:{ ...d.location, ...tile } } : d;
+    if (!tile) return d;
+    // A source row calls the floor "plane"; a definition's location calls it "z".
+    const { plane = d.location.z, ...at } = tile;
+    return { ...d, location:{ ...d.location, ...at, z:plane } };
   });
   existing = existing.map(d => {
     const respawn = UNTIMED_SPAWN_RESPAWNS.get(definitionKey(d));

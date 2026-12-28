@@ -3,7 +3,7 @@
 /**
  * Protective Slayer equipment (data/slayer-gear.json, from the Wiki):
  * - A monster that punishes the unprotected (banshees without earmuffs, dust devils without a
- *   facemask...) lands its hit, at its unprotected max, and drains stats. Wall beasts only
+ *   facemask...) lands its hit, at its unprotected max, and drains stats (a fever spider diseases). Wall beasts only
  *   grab the unprotected (WallBeast.Slayer.js).
  * - Kurask and turoth only take damage from leaf-bladed weapons, broad ammunition and Magic Dart.
  * - A harpie bug swarm is only harmed with a lit bug lantern worn, a warped creature with the crystal
@@ -12,6 +12,7 @@
  * Content may give a Slayer helmet's protection without one ("slayer:helmet", a league relic).
  */
 const GEAR = require("../data/slayer-gear.json");
+const { attackWeaponName } = require("../../combat/effects/AttackWeapon");
 
 let core = null;
 let api = null;
@@ -121,6 +122,10 @@ function hitResolved({ attacker, target }) {
   if (!monster) return;
   drain(target, monster);
   if (monster.forceChat) target.forceChat?.(monster.forceChat);
+  // Its attacks come faster than disease steps, so a repeat leaves the running clock be.
+  if (monster.disease && target.getHitpoints() > 0) {
+    api?.emitCustomEvent("disease:inflict", { player: target, value: monster.disease, keepClock: true });
+  }
 }
 
 function drain(player, monster) {
@@ -140,24 +145,22 @@ function drain(player, monster) {
   }
 }
 
-/** Whether this attack can hurt a kurask or turoth. */
+/** Whether this attack can hurt a kurask or turoth, by the weapon, ammunition or spell it was made with. */
 function hurtsImmune(player, hit) {
   const { CombatType, Equipment, CombatSpells } = core;
   const type = hit.getCombatType?.();
-  const item = (slot) => {
-    const entry = player.getEquipment().getItems()[slot];
-    return entry && entry.getId() > 0 ? String(core.ItemDefinition.forId(entry.getId())?.getName?.() ?? "") : "";
-  };
   if (type === CombatType.MAGIC) {
-    const spell = player.getCombat().getSelectedSpell?.() ?? player.getCombat().getPreviousCast?.();
+    const spell = hit.getSpell?.() ?? player.getCombat().getSelectedSpell?.() ?? player.getCombat().getPreviousCast?.();
     return GEAR.immune.spells.some((name) => CombatSpells[name] === spell);
   }
   if (type === CombatType.RANGED) {
-    const ammo = item(Equipment.AMMUNITION_SLOT).toLowerCase();
+    const fired = hit.getFiredRangedShot?.();
+    const shot = fired ? fired.ammo : player.getEquipment().getItems()[Equipment.AMMUNITION_SLOT];
+    const ammo = shot && shot.getId() > 0 ? String(core.ItemDefinition.forId(shot.getId())?.getName?.() ?? "").toLowerCase() : "";
     return GEAR.immune.ammo.some((word) => ammo.includes(word));
   }
-  const weapon = item(Equipment.WEAPON_SLOT);
-  return GEAR.immune.weapons.some((prefix) => weapon.startsWith(prefix));
+  const weapon = attackWeaponName(hit, player);
+  return GEAR.immune.weapons.some((prefix) => weapon.startsWith(prefix.toLowerCase()));
 }
 
 /** The item a monster needs worn to be harmed (GEAR.needsWorn), by its name. */

@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Dragon Slayer II",
-  "note": "2026-12-24, branch fix/quests-dragon-slayer-ii: story varbits 6106-6108 and 6113-6141, reachable locator orb spots, Bob's dream in its own rooms, the crypt's busts and inscription, Ungael's lever, the vault scene and the leaders in order. Tested on a real player; no recording plays the quest, so the steps follow Quest Helper and the cache. Open: Bob before the dream (#9884), the tomb's first Inspect (#9885), Robert the Strong's special attack, a staged leaders' meeting. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/dragonslayerii/StoryVarbits.DragonSlayerII.js",
-    "server/plugins/quests/quests/DragonSlayerII.Quest.js",
-    "server/tests/story-varbits-dragon-slayer-ii.test.cjs"
-  ]
-}

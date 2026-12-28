@@ -124,7 +124,7 @@ keeps stage 10.
   - the journal before the start and after completion;
   - stage 50 without the potion;
   - Romeo giving another antique lamp (it follows the Wiki; see below);
-  - the last-started and last-completed quest varbits and the quest rating (no quest sends them;
+  - the last-started and last-completed quest varbits (no quest sends them;
     quest points and the completed count are sent);
   - hidelocops.
 - **open** Using an item on any NPC gets no reply; no fallback exists in the engine.

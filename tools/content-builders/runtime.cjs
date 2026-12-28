@@ -119,7 +119,7 @@ function claimDrops(api, event) {
     if (!active || c.kind !== 'npc' || event.handled || event.npcId !== c.id || !event.killer) return;
     event.handled = true;
     const drops = [], table = c.drops;
-    if (table.mode === 'borrow') api.emitCustomEvent('npc-drops:roll-table', { player: event.killer, npcId: table.sourceId, drops });
+    if (table.mode === 'borrow') api.emitCustomEvent('npc-drops:roll-table', { player: event.killer, npcId: table.sourceId, location: event.npc.getLocation(), drops });
     if (table.mode === 'custom') {
         const amount = row => row.min + Math.floor(Math.random() * (row.max - row.min + 1));
         for (const row of table.rows) if (row.weight === 0) drops.push({ itemId: row.itemId, amount: amount(row) });

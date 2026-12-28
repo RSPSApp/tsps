@@ -274,7 +274,7 @@ test("spottier cape trade takes 2 dashing kebbit furs and 800 coins, with no Hun
   assert.equal(poor.player.getInventory().getAmount(Y.DASHING_KEBBIT_FUR), 2);
 });
 
-test("Asyff's and Pellem's Custom Fur Clothing dialogues open the spottier cape service; Nia's doesn't", (t) => {
+test("Asyff's, Pellem's and Nia's Custom Fur Clothing dialogues open the spottier cape service", (t) => {
   const f = serviceFixture(t, asyff);
   let started = 0;
   t.mock.method(f.player, "getDialogueManager", () => ({ startDialogues: () => { started++; } }));
@@ -283,8 +283,10 @@ test("Asyff's and Pellem's Custom Fur Clothing dialogues open the spottier cape 
     f.api.emitCustomEvent("npc-dialogue:action", event);
     return event.handled;
   };
-  assert.equal(open(core.NpcIdentifiers.NIA), false, "Nia keeps her own service");
-  assert.equal(started, 0);
+  // Wiki, Nia: "She also runs a Custom Fur Clothing exchange."
+  assert.equal(open(core.NpcIdentifiers.NIA), true);
+  assert.equal(started, 1);
+  started = 0;
   // Pellem runs the same service from 46 Hunter (Wiki, Pellem: "Players must have 46 Hunter to be able to use any
   // of Pellem's services"), as his own dialogue transcript's Custom Fur Clothing action shows.
   f.player.getSkillManager().setMaxLevel(core.Skill.HUNTER, 45);
@@ -296,6 +298,18 @@ test("Asyff's and Pellem's Custom Fur Clothing dialogues open the spottier cape 
   assert.equal(started, 1);
   assert.equal(open(core.NpcIdentifiers.ASYFF), true);
   assert.equal(started, 2);
+});
+
+test("only Asyff's own spottier cape counts for the diary: the task names the Fancy Dress Seller", (t) => {
+  for (const [crafter, counts] of [["Asyff", true], ["Pellem", false], ["Nia", false]]) {
+    const f = serviceFixture(t, asyff);
+    add(f.player, Y.DASHING_KEBBIT_FUR, 2);
+    add(f.player, core.ItemIdentifiers.COINS, 800);
+    const cape = Y.RECIPES.find((recipe) => recipe.output.id === Y.SPOTTIER_CAPE);
+    assert.equal(Y.tradeRecipe(f.api, f.player, cape, crafter), true);
+    assert.equal(f.player.getInventory().getAmount(Y.SPOTTIER_CAPE), 1);
+    assert.equal(f.emitted.some((e) => e.name === Y.SPOTTIER_CAPE_TRADED_EVENT), counts, crafter);
+  }
 });
 
 test("Asyff's Fur Clothing option opens the made-to-order trade", (t) => {

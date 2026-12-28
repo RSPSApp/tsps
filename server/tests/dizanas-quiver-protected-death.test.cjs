@@ -124,7 +124,7 @@ test("an unprotected locked quiver breaks up to level 20, and above it is mangle
 
 test("an unprotected quiver is lost in a Wilderness death to no player too", (t) => {
   const shallow = die(t, SHALLOW, null, I.DIZANAS_QUIVER, { skulled: true });
-  assert.ok([...shallow.ids, ...shallow.grave].includes(I.DIZANAS_QUIVER_BROKEN_), "broken at level 11");
+  assert.deepEqual([shallow.ids, shallow.grave], [[I.DIZANAS_QUIVER_BROKEN_], []], "broken in the inventory at level 11");
   const deep = die(t, DEEP, null, I.DIZANAS_QUIVER, { skulled: true });
   assert.deepEqual([deep.ids, deep.grave], [[], []], "destroyed at level 30");
   for (const { ammo, floor } of [shallow, deep]) assert.deepEqual([ammo, floor], [null, [[I.DRAGON_ARROW, 500]]], "its ammo drops, and no coins");

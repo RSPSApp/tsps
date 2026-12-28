@@ -298,6 +298,23 @@ test('Fluffs: the reach, her swipe and hiss at 2, "Ouch!" overhead at 3, the hin
   assert.ok(!f.since(s).some((e) => e[1] === 'sendMessage' && String(e[2]).includes('Miaoww')), 'not a chat line');
 });
 
+for (const [food, stage, slot] of [['BUCKET_OF_MILK', 2, 7], ['SEASONED_SARDINE', 3, 2]]) {
+  test(`Fluffs takes the selected ${food} and leaves the spare (d1e95306 t589–597)`, async (t) => {
+    const f = fixture(t, [3307, 3513, 1]);
+    const fluffs = f.npc(N().GERTRUDES_CAT_2, [3306, 3513, 1]);
+    quest.setStage(f.p, stage);
+    const itemId = I()[food];
+    f.give(itemId);
+    f.give(I().LOGS, slot - 1);
+    f.give(itemId);
+    await f.send({ type: 'item_on_npc', targetIndex: fluffs.getIndex(), itemId, slot, widgetId: 149 << 16 });
+    f.step(3);
+    assert.equal(quest.getStage(f.p), stage + 1);
+    assert.equal(f.p.getInventory().get(0).getId(), itemId);
+    assert.equal(f.p.getInventory().get(slot).getId(), stage === 2 ? I().BUCKET : -1);
+  });
+}
+
 test('milk and the seasoned sardine: the reach, then the stage, the item and her "Mew!" a tick later, no chat message (ticks 449-480)', async (t) => {
   const f = fixture(t, [3307, 3513, 1]);
   const fluffs = f.npc(N().GERTRUDES_CAT_2, [3306, 3513, 1]);

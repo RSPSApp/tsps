@@ -76,9 +76,9 @@ test('final Drakan roll rejects parallel, short, oversized, wrong-plane, and out
   assert.deepEqual(f.moved, []);
 });
 
-test('final Drakan can roll on the first appearance using the eventual attack axis only once', () => {
-  const f = setup({ warning: 'lunge-appearances', lungeCueIndex: 0, lungeIndex: 1, lungeCycles: 0 });
-  // The sequence turns from east through south to west, so north/south is safe.
+test('final Drakan can roll as soon as the afterimages appear, across the attacking side, only once', () => {
+  const f = setup({ warning: 'lunge-appearances', lungeDirection: 'west' });
+  // The afterimages turn to attack from the west, so north/south is safe.
   const { event, result } = click(f, { x: 2502, y: 7841, z: 3 });
   assert.equal(result, true);
   assert.equal(event.handled, true);

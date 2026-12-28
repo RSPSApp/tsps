@@ -3,7 +3,7 @@
  *
  * The words come from the "Roving Elves" transcript page; this plugin supplies the
  * variant selector for Islwyn and Eluned, the prose-condition answers, the start
- * hook, the tomb entry, the seed pickup and Eluned's enchant hand-over, and the
+ * hook, the tomb's way out, the seed pickup and Eluned's enchant hand-over, and the
  * seed planting by the Chalice of Eternity. The consecration seed drop itself
  * comes from npc-drops.json (4205 with the Roving Elves requirement).
  *
@@ -24,11 +24,14 @@
  * Rewards (OSRS Wiki + cache row 122): 1 Quest point, 10,000 Strength XP and a
  * used crystal bow or crystal shield with 500 charges, chosen in the transcript.
  *
+ * Glarial's Tomb and the Waterfall Dungeon are the Waterfall Quest plugin's, for
+ * this quest as for any player with the pebble: the pebble on the tombstone
+ * refuses anyone carrying or wearing a restricted item ("You place the pebble in
+ * the gravestone's small indent but nothing happens.", Wiki Transcript:Waterfall
+ * Quest), and the raft, ropes, ledge door, key and doors lead to the Chalice of
+ * Eternity's raised room, where the seed is planted.
+ *
  * Gaps:
- *  - Glarial's Tomb restricted-items rule is not enforced; entry just needs the
- *    pebble (item on the tombstone) and the quest started.
- *  - The Waterfall Dungeon travel (raft/rope/doors) is not modelled, matching the
- *    Waterfall Quest plugin; the seed is planted in place in the throne room.
  *  - Ilfeen's chant price follows the Wiki table, shared by bows and shields:
  *    bow 900,000 then 180,000 less each time, shield 750,000 then 150,000 less,
  *    both floored at the fifth chant. The transcript only has the first-time
@@ -63,6 +66,9 @@ module.exports = function registerRovingElvesQuest(api) {
     NpcIdentifiers.ELUNED_3, // 8767
   ]);
   const ILFEEN_NPC_IDS = new Set([NpcIdentifiers.ILFEEN, NpcIdentifiers.ILFEEN_2]); // 8676, 8769
+  /** Islwyn in Prifddinas, with his own page's talk; the crystal equipment he sells there is this quest page's. */
+  const CITY_ISLWYN_NPC_IDS = new Set([NpcIdentifiers.ISLWYN_4, NpcIdentifiers.ISLWYN_8]); // 8819, 9146
+  for (const id of CITY_ISLWYN_NPC_IDS) ISLWYN_NPC_IDS.add(id);
   const OWNED_NPC_IDS = new Set([...ISLWYN_NPC_IDS, ...ELUNED_NPC_IDS, ...ILFEEN_NPC_IDS]);
 
   const VARP_ROVING_ELVES = 402; // "roving_elves_quest"
@@ -73,7 +79,6 @@ module.exports = function registerRovingElvesQuest(api) {
   const STAGE_PLANTED = 5;
   const STAGE_COMPLETE = 6;
 
-  const GLARIALS_PEBBLE_ITEM_ID = ItemIdentifiers.GLARIALS_PEBBLE; // 294
   const OLD_SEED_ITEM_ID = ItemIdentifiers.CONSECRATION_SEED; // 4205, no Plant option
   const ENCHANTED_SEED_ITEM_ID = ItemIdentifiers.CONSECRATION_SEED_2; // 4206, Plant option
   const SPADE_ITEM_ID = ItemIdentifiers.SPADE; // 952
@@ -101,10 +106,8 @@ module.exports = function registerRovingElvesQuest(api) {
   const ISLWYN_SHIELD_MESSAGE_ID = "KfYNb9";
   const STRENGTH_XP = 10000; // cache row 122 stat_xp_awarded [2, 100000]
 
-  const GLARIALS_TOMBSTONE_OBJECT_ID = ObjectIdentifiers.GLARIALS_TOMBSTONE; // 1992
   const TOMB_LADDER_OBJECT_ID = ObjectIdentifiers.LADDER_218; // 17387, generic id shared by many ladders
   const TOMB_LADDER_TILE = { x: 2556, y: 9844, z: 0 }; // cache placement inside Glarial's Tomb
-  const TOMB_ENTRY_TILE = { x: 2556, y: 9845, z: 0 };
   const TOMB_EXIT_TILE = { x: 2557, y: 3445, z: 0 };
   // quest-helper's throne room zone around the Chalice (2603,9910).
   const CHALICE_CAVERN_ZONE = { minX: 2599, maxX: 2608, minY: 9901, maxY: 9916, levels: [0] };
@@ -221,9 +224,10 @@ module.exports = function registerRovingElvesQuest(api) {
 
   function grantReward(player) {
     player.getSkillManager().addExperiences(Skill.STRENGTH, STRENGTH_XP);
-    const shield = chosenRewardItemId(player) === CRYSTAL_SHIELD_ITEM_ID;
+    const itemId = chosenRewardItemId(player);
+    const shield = itemId === ItemIdentifiers.CRYSTAL_SHIELD;
     // The partly used form and its saved count, as CrystalBowAndShield.plugin.js keeps them.
-    const reward = new Item(shield ? ItemIdentifiers.CRYSTAL_SHIELD : ItemIdentifiers.CRYSTAL_BOW, 1);
+    const reward = new Item(itemId, 1);
     reward.setMetaValue(shield ? "crystal-shield" : "crystal-bow", { charges: REWARD_CHARGES });
     // What does not fit lands under the player, as every quest reward does (QuestRuntime.giveReward).
     player.getInventory().forceAdd(player, reward);
@@ -231,13 +235,13 @@ module.exports = function registerRovingElvesQuest(api) {
 
   function chosenRewardItemId(player) {
     const choice = Number(player.getAttribute(REWARD_CHOICE_ATTRIBUTE));
-    if (choice === REWARD_CHOICE_SHIELD) return CRYSTAL_SHIELD_ITEM_ID;
-    if (choice === REWARD_CHOICE_BOW) return CRYSTAL_BOW_ITEM_ID;
+    if (choice === REWARD_CHOICE_SHIELD) return ItemIdentifiers.CRYSTAL_SHIELD;
+    if (choice === REWARD_CHOICE_BOW) return ItemIdentifiers.CRYSTAL_BOW;
     const bankedShield = (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(CRYSTAL_SHIELD_ITEM_ID)
       || (bank?.getAmount?.(CRYSTAL_SHIELD_ITEM_ID) ?? 0) > 0);
     return held(player, CRYSTAL_SHIELD_ITEM_ID) || bankedShield
-      ? CRYSTAL_SHIELD_ITEM_ID
-      : CRYSTAL_BOW_ITEM_ID;
+      ? ItemIdentifiers.CRYSTAL_SHIELD
+      : ItemIdentifiers.CRYSTAL_BOW;
   }
 
   // ==========================================================================
@@ -287,10 +291,48 @@ module.exports = function registerRovingElvesQuest(api) {
 
   function selectVariant({ npcId, player }) {
     if (!player) return null;
+    if (CITY_ISLWYN_NPC_IDS.has(npcId)) return questComplete(player, "song_of_the_elves") ? CITY_ISLWYN_TALK : null;
     if (ISLWYN_NPC_IDS.has(npcId)) return islwynVariant(player);
     if (ELUNED_NPC_IDS.has(npcId)) return elunedVariant(player);
     if (ILFEEN_NPC_IDS.has(npcId)) return ilfeenVariant(player);
     return null;
+  }
+
+  const CITY_ISLWYN_TALK = { page: "Islwyn", variant: "after-song-of-the-elves" };
+  const BUSY_ISLWYN = { page: "Islwyn", variant: "during-regicide" };
+  const SALES = { page: "Roving Elves", variant: "post-quest-talking-to-islwyn" };
+  const SALES_QUESTION = "Actually, I wanted to talk about crystal equipment.";
+  const CITY_SALES = ["I'd like to buy a bow.", "I'd like to buy a shield."];
+  const HALBERD_OPTION = "I'd like to buy a halberd.";
+
+  const optionSteps = (steps, text) => steps?.find((step) => step.type === "choice")?.options.find((option) => option.text === text)?.steps;
+
+  function islwynTalk({ player, npc, npcId }, variant, select) {
+    const request = { player, npc, npcId, variant, exact: true, select };
+    api.emitCustomEvent("npc-dialogue:start", request);
+    return request.handled === true;
+  }
+
+  /** Islwyn's "Trade" (Wiki: "a right-click trade option for purchasing crystal equipment"): his talk's menu of it. */
+  function tradeWithIslwyn(event) {
+    if (!ISLWYN_NPC_IDS.has(event.npcId)) return false;
+    if (!quest.isComplete(event.player)) return islwynTalk(event, BUSY_ISLWYN);
+    const menuOnly = (steps) => steps?.filter((step) => step.type === "choice");
+    // In Prifddinas his own page's menu: the quest page's answers send the player to the forest and to Arianwyn.
+    if (CITY_ISLWYN_NPC_IDS.has(event.npcId)) return islwynTalk(event, CITY_ISLWYN_TALK, menuOnly);
+    return islwynTalk(event, SALES, (steps) => menuOnly(optionSteps(steps, SALES_QUESTION)));
+  }
+
+  /** His city page only has the answers for a player without the coins; the quest page's option has both. */
+  function handleCityPurchase(event) {
+    if (!CITY_ISLWYN_NPC_IDS.has(event.npcId) || event.playing?.page !== CITY_ISLWYN_TALK.page) return;
+    if (!quest.isComplete(event.player) || !CITY_SALES.includes(event.option)) return;
+    event.end = islwynTalk(event, SALES, (steps) => optionSteps(optionSteps(steps, SALES_QUESTION), event.option));
+  }
+
+  /** Ours: he doesn't offer the halberd yet. The Wiki sells it after the hard Western Provinces diary; his talk only has the refusal. */
+  function hideHalberd(notice) {
+    if (CITY_ISLWYN_NPC_IDS.has(notice.npcId)) notice.options = notice.options.filter((option) => option.text !== HALBERD_OPTION);
   }
 
   /** Prose conditions on the Roving Elves/Ilfeen pages this plugin owns. */
@@ -424,14 +466,7 @@ module.exports = function registerRovingElvesQuest(api) {
   // Tomb entry / seed planting / Moss Guardian
   // ==========================================================================
 
-  /** The pebble opens the tomb; the player appears by the ladder inside. */
-  function handlePebbleOnTombstone(event) {
-    const { player, itemId, objectId } = event;
-    if (itemId !== GLARIALS_PEBBLE_ITEM_ID || objectId !== GLARIALS_TOMBSTONE_OBJECT_ID) return;
-    if (quest.getStage(player) < STAGE_STARTED || quest.isComplete(player)) return;
-    event.handled = true;
-    player.moveTo(new Location(TOMB_ENTRY_TILE.x, TOMB_ENTRY_TILE.y, TOMB_ENTRY_TILE.z));
-  }
+  // The pebble on the tombstone is the Waterfall Quest's, restrictions and all.
 
   /** The tomb ladder climbs back up beside the tombstone (no map link exists). */
   function claimTombLadder(request) {
@@ -481,13 +516,17 @@ module.exports = function registerRovingElvesQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.STRENGTH.getIndex(), amount: STRENGTH_XP, label: "Strength" }],
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
     scrollItemId: chosenRewardItemId,
-    rewardItemLabel: "Crystal bow or crystal shield",
-    otherRewards: ["Ability to wield crystal equipment"],
+    scrollItemZoom: 400,
+    scrollItemPosition: [77, 127],
+    otherRewards: ["Access to Crystal Equipment"],
     buildJournal,
     onReward: grantReward,
   });
 
+  api.onNpcInteraction("Islwyn", { Trade: tradeWithIslwyn });
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
@@ -495,8 +534,9 @@ module.exports = function registerRovingElvesQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleStageLine);
   api.onCustomEvent("npc-dialogue:line", handleChantQuote);
   api.onCustomEvent("npc-dialogue:choice", handleRewardChoice);
+  api.onCustomEvent("npc-dialogue:choice", handleCityPurchase);
+  api.onCustomEvent("npc-dialogue:menu", hideHalberd);
   api.onCustomEvent("ladders:climb", claimTombLadder);
-  api.onItemOnObject(handlePebbleOnTombstone, { noted: false });
   api.onItemAction(handleItemAction);
   api.onPlayerLogin(handleLogin);
 };

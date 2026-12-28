@@ -643,8 +643,9 @@ module.exports = function registerSeaSlugQuest(api) {
   function handleGlassOnSticks(event) {
     const { player } = event;
     const inventory = player.getInventory();
-    inventory.deleteNumber(ItemIdentifiers.DAMP_STICKS, 1);
-    inventory.adds(DRY_STICKS_ITEM_ID, 1);
+    const slot = event.usedItemId === ItemIdentifiers.DAMP_STICKS ? event.usedItemSlot : event.usedWithItemSlot;
+    if (inventory.get(slot)?.getId() !== ItemIdentifiers.DAMP_STICKS) return;
+    inventory.setItem(slot, new api.core.Item(DRY_STICKS_ITEM_ID, 1)).refreshItems();
     player.performAnimation?.(new Animation(DRYING_SEQ, DRYING_DELAY));
     player.performGraphic?.(Graphic.delayed(DRYING_GRAPHIC, DRYING_DELAY));
     player.getPacketSender().sendSound(DRYING_SOUND, 1, DRYING_DELAY);
@@ -677,7 +678,8 @@ module.exports = function registerSeaSlugQuest(api) {
       return;
     }
     player.sendMessage("You rub together the dry sticks and the sticks catch alight.");
-    if (!held(player, UNLIT_TORCH_ITEM_ID)) {
+    const torchSlot = inventory.getSlotForItemId(UNLIT_TORCH_ITEM_ID);
+    if (torchSlot < 0) {
       // The transcript's no-torch branch dies out; keep the sticks so the player
       // can still light the torch after Bailey replaces it.
       player.sendMessage("The sticks smoke momentarily then die out.");
@@ -687,8 +689,7 @@ module.exports = function registerSeaSlugQuest(api) {
     // The dry sticks stay in the pack: only the torch changes (capture tick 297).
     player.sendMessage("You place the smoulding twigs to your torch.");
     player.sendMessage("Your torch lights.");
-    inventory.deleteNumber(UNLIT_TORCH_ITEM_ID, 1);
-    inventory.adds(LIT_TORCH_ITEM_ID, 1);
+    inventory.setItem(torchSlot, new api.core.Item(LIT_TORCH_ITEM_ID, 1)).refreshItems();
     player.getPacketSender().sendSound(TORCH_LIT_SOUND, 1, 0);
     advance(player, STAGE_SPOKEN_TO_KENT, STAGE_LIT_TORCH);
     event.handled = true;
@@ -786,6 +787,7 @@ module.exports = function registerSeaSlugQuest(api) {
     scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: SCROLL_ITEM_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 5869,
     buildJournal,
     onReward: grantReward,
   });

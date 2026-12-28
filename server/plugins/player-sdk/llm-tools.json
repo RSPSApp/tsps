@@ -30,8 +30,8 @@
     "section": "Waits and composed clicks (the SDK's own)"
   },
   "actions_buildFurniture": {
-    "signature": "sdk.client.actions.buildFurniture(space, slot, { timeoutTicks = 20 } = {})",
-    "description": "In your own house in building mode: Build on the nearest `space` (a hotspot, such as /chair space/i, or a loc {x, y, id}), then pick row `slot` (1-based, as the furniture menu lists it). Waits until the piece stands there.",
+    "signature": "sdk.client.actions.buildFurniture(space, slot, { option = \"Build\", timeoutTicks = 20 } = {})",
+    "description": "In your own house in building mode: Build on the nearest `space` (a hotspot, such as /chair space/i, or a loc {x, y, id}), then pick row `slot` (1-based, as the furniture menu lists it). Waits until the piece stands there. `option` \"Upgrade\" on a standing piece makes the next one from it (a furniture row's `at.upgrades`).",
     "section": "Skilling"
   },
   "actions_buildRoom": {
@@ -155,8 +155,8 @@
     "section": "Banks and shops"
   },
   "actions_dismissBlockingUI": {
-    "signature": "sdk.client.actions.dismissBlockingUI()",
-    "description": "Close whatever stands in the way: dialogues are clicked through, modals closed.",
+    "signature": "sdk.client.actions.dismissBlockingUI({ timeoutTicks = 10 } = {})",
+    "description": "Close whatever stands in the way: dialogues are clicked through, modals closed, a tick each, for at most `timeoutTicks`.",
     "section": "Getting about"
   },
   "actions_dropItem": {
@@ -236,7 +236,7 @@
   },
   "actions_openBank": {
     "signature": "sdk.client.actions.openBank({ timeoutTicks = 30, depositBox = false, tries = 3 } = {})",
-    "description": "Open the nearest bank, walking to it, as a player picks what offers it: any loc in view with a *Bank* option (a booth, a bank chest) or a bank chest's *Use* (Ferox Enclave, Castle Wars), or any NPC with a *Bank* option, whatever its name (a banker, Emerald Benedict, Jade, Fadli...): the nearest first, the next when one answers \"I can't reach that!\". With `depositBox`, a bank deposit box is the last one tried (`kind: \"deposit_box\"`: depositItem and depositAll work there, nothing can be withdrawn).",
+    "description": "Open the nearest bank, walking to it, as a player picks what offers it: any loc in view with a *Bank* option (a booth, a bank chest) or a bank chest's *Use* (Ferox Enclave, Castle Wars), or any NPC with a *Bank* option, whatever its name (a banker, Emerald Benedict, Jade, Fadli...): the nearest first, the next when one answers \"I can't reach that!\" or has nobody working at it. With `depositBox`, a bank deposit box is the last one tried (`kind: \"deposit_box\"`: depositItem and depositAll work there, nothing can be withdrawn).",
     "section": "Banks and shops"
   },
   "actions_openDepositBox": {
@@ -331,7 +331,7 @@
   },
   "actions_skipTutorial": {
     "signature": "sdk.client.actions.skipTutorial({ randomizeAppearance = true } = {})",
-    "description": "Make a new character's first steps: accept a random design if the designer is open.",
+    "description": "Make a new character's first steps: keep its own name on the Set display name screen, then accept a random design if the designer is open.",
     "section": "Getting about"
   },
   "actions_smithAtAnvil": {
@@ -661,7 +661,7 @@
   },
   "queries_planSail": {
     "signature": "sdk.client.queries.planSail(x, y, { tolerance = 2 } = {})",
-    "description": "A route over open water from the boat this player is aboard to within `tolerance` tiles of (x, y), the whole hull kept off the land (a wider berth first, a narrower one where a channel needs it; SeaRoutes.PlayerSdk.js): `{ result: \"planned\", waypoints: [{ x, y }], length, clearance }`, `{ result: \"no-route\", reason }` or `{ result: \"not-aboard\" }`. actions.sailTo steers along it.",
+    "description": "A route over open water from the boat this player is aboard to within `tolerance` tiles of (x, y), the whole hull kept off the land (a wider berth first, a narrower one where a channel needs it; SeaRoutes.PlayerSdk.js): `{ result: \"planned\", waypoints: [{ x, y }], length, clearance }`, `{ result: \"no-route\", reason }` or `{ result: \"not-aboard\" }`. actions.sailTo steers along it. It keeps out of reefs, storms and the sea's other hazards, as the map draws them, unless no other way is found, and goes round the places where aggressive sea creatures live when that is not far longer.",
     "section": "queries"
   },
   "queries_planTravel": {
@@ -686,7 +686,7 @@
   },
   "queries_questStates": {
     "signature": "sdk.client.queries.questStates(query = {})",
-    "description": "The quest list and its overviews: `{ name, state, members, difficulty, requirements, startNpc, start }` per quest. `state` is \"not_started\", \"in_progress\" or \"complete\" (the quest's var as sent, against the cache row's states); `requirements` (`skills` by name, `quests` by name, `questPoints`, `combat`) is in `unmetRequirements`' shape; `start` is the overview's \"Show on Map\" point. `query`: `name` (one quest), `state` (only quests in it).",
+    "description": "The quest list and its overviews: `{ name, state, members, difficulty, requirements, startNpc, start }` per quest. `state` is \"not_started\", \"in_progress\" or \"complete\" (the quest's var as sent, against the cache row's states); `requirements` (`skills` by name, `quests` by name, `questPoints`, `combat`) is in `unmetRequirements`' shape, without Defence levels on the permanent Deadman world; `start` is the overview's \"Show on Map\" point. `query`: `name` (one quest), `state` (only quests in it).",
     "section": "queries"
   },
   "queries_routeExists": {
@@ -1424,6 +1424,11 @@
     "description": "Turn autocast off through the combat tab's autocast selector (one click).",
     "section": "write"
   },
+  "write_bankConsume": {
+    "signature": "sdk.client.write.bankConsume(slot)",
+    "description": "Eat or Drink an inventory slot from the open bank's side panel: the bank stays open.",
+    "section": "write"
+  },
   "write_bankDeposit": {
     "signature": "sdk.client.write.bankDeposit(slot, amount = 1)",
     "description": "Deposit an inventory slot into the bank.",
@@ -1437,6 +1442,11 @@
   "write_bankDepositInventory": {
     "signature": "sdk.client.write.bankDepositInventory()",
     "description": "Click Deposit inventory in the bank.",
+    "section": "write"
+  },
+  "write_bankUnequip": {
+    "signature": "sdk.client.write.bankUnequip(equipmentSlot)",
+    "description": "Remove a worn item from the open bank's worn items panel: the bank stays open.",
     "section": "write"
   },
   "write_bankWear": {

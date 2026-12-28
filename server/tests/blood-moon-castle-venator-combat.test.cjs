@@ -52,7 +52,8 @@ test("the basement Venator has 160 hitpoints, swings every 5 ticks and hits up t
 
   assert.ok(swings.length >= 6, `the Venator kept attacking (swings at ${swings.join(", ")})`);
   const gaps = swings.slice(1).map((value, i) => value - swings[i]);
-  assert.ok(gaps.every((gap) => gap === 5), `every swing is 5 ticks after the last: ${gaps.join(", ")}`);
+  // A screech takes a swing's place and the next swing comes 8 ticks after it (13 between swings), as live has it.
+  assert.ok(gaps.every((gap) => gap === 5 || gap === 13), `every swing is 5 ticks after the last, or 13 across a screech: ${gaps.join(", ")}`);
   assert.ok(hits.length > 0, "the Venator hit the player");
   assert.ok(Math.max(...hits) <= 21, `no hit above 21: ${hits.join(", ")}`);
   assert.ok(Math.max(...hits) > 1, `its hits are not capped at 1: ${hits.join(", ")}`);

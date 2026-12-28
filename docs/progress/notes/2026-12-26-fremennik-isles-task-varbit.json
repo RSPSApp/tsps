@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Fremennik Isles",
+  "note": "2026-12-26, branch fix/fremennik-isles-varbit-3312: varbit 3312 (fris_task) carries live's value through the whole quest (rsprox 243/970784): 3 from Thorkel's request for mithril ore until the first report to Slug, 1 from there until the tax bag, 29 from the full bag until the second report, 1 until the player goes into the troll caves, and ten trolls counting down from there. It was 0 in all of those parts but the last, and ten from the oaths on. The values for coal and tin are in no recording and stay 0. Verified by server/tests/fremennik-isles-stage-values.test.cjs and server/tests/fremennik-isles-cave-entry.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheFremennikIsles.Quest.js",
+    "server/plugins/quests/fremennikisles/CaveEntry.FremennikIsles.js",
+    "server/tests/fremennik-isles-stage-values.test.cjs"
+  ]
+}

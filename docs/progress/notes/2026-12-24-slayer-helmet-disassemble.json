@@ -1,7 +1,0 @@
-{
-  "item": "Skills/Slayer",
-  "note": "2026-12-24, branch fix/slayer-helmet-disassemble: Disassemble takes the clicked Slayer helmet apart, and any other in the pack stays in its slot. Verified by server/tests/slayer-helmet-disassemble.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/slayer-helmet-disassemble.test.cjs"
-  ]
-}

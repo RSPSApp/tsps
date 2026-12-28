@@ -10,11 +10,11 @@ const { Location } = require("../dist/game/model/Location");
 const Drops = require("../plugins/npcs/NpcDrops.plugin");
 const { buildDrops } = require("../plugins/interface/monsterexamine/Drops.MonsterExamine");
 
-const { rollTable, rollOnce, tablesByNpc, loadDrops, withoutOtherLocations, withoutOtherPlayers } = Drops.__internals;
+const { rollTable, rollOnce, tablesByNpc, loadDrops, withoutOtherLocations, withoutOtherPlayers, withSouthWestTile } = Drops.__internals;
 const COINS = 995, FIRE_RUNE = 554, LAW_RUNE = 563, DRAGON_TIPS = 19582, RUNE_HASTA = 11377, RUNE_SPEAR = 1247;
 const LUMBRIDGE = new Location(3222, 3218, 0), CEMETERY = new Location(2975, 3750, 0), STRONGHOLD = new Location(2330, 5210, 0);
 const customEvents = new Map();
-let quests = {}, smithing = null;
+let quests = {}, started = {}, smithing = null;
 
 before(() => {
   CachePipeline.initialize();
@@ -24,6 +24,7 @@ before(() => {
     onCustomEvent: (name, handler) => customEvents.set(name, handler),
     emitCustomEvent: (name, event) => {
       if (name === "quest:is-complete" && event.key in quests) event.complete = quests[event.key];
+      if (name === "quest:is-started" && event.key in started) event.started = started[event.key];
       if (name === "barbarian-training:sections-complete" && event.sections.join() === "smithing") event.complete = smithing;
     },
   }, { get: (target, key) => (key in target ? target[key] : () => {}) });
@@ -55,6 +56,35 @@ test("a dragon drops coins before Monkey Madness II, dragon javelin tips after i
     const after = eligible(id);
     assert.deepEqual([slots(before), slots(after), before.main_max_roll], [size, size, size], id);
     assert.deepEqual([weights(before, DRAGON_TIPS), weights(after, DRAGON_TIPS)], [[], [tips]], id);
+  }
+});
+
+test("an ancient feral vyre drops vampyre dust only after The Blood Moon Rises, a vyrewatch always", () => {
+  const VAMPYRE_DUST = 3325;
+  const drops = (id) => rollTable(tableOf(id), player, npcAt(LUMBRIDGE)).filter((drop) => drop.itemId === VAMPYRE_DUST).length;
+  quests = { the_blood_moon_rises: false };
+  assert.deepEqual([drops("ancient_feral_vyre"), drops("vyrewatch")], [0, 1]);
+  quests = { the_blood_moon_rises: true };
+  assert.deepEqual([drops("ancient_feral_vyre"), drops("vyrewatch")], [1, 1]);
+});
+
+test("a monkey leaves its bones until Tai Bwo Wannai Trio is started, its corpse from then on", () => {
+  const MONKEY_BONES = 3183, MONKEY_CORPSE = 3166;
+  const remains = () => rollTable(tableOf("monkey_monster"), player, npcAt(LUMBRIDGE)).map((drop) => drop.itemId).filter((id) => id === MONKEY_BONES || id === MONKEY_CORPSE);
+  started = { tai_bwo_wannai_trio: false };
+  assert.deepEqual(remains(), [MONKEY_BONES]);
+  started = { tai_bwo_wannai_trio: true };
+  assert.deepEqual(remains(), [MONKEY_CORPSE]);
+  // A free world never leaves the members-only corpse: bones, whatever the quest says.
+  const world = require("../dist/game/definition/WorldDefinition");
+  const original = world.isMembersWorld;
+  world.isMembersWorld = () => false;
+  try {
+    assert.deepEqual(remains(), [MONKEY_BONES]);
+    started = { tai_bwo_wannai_trio: false };
+    assert.deepEqual(remains(), [MONKEY_BONES]);
+  } finally {
+    world.isMembersWorld = original;
   }
 });
 
@@ -181,5 +211,50 @@ test("a top-floor cyclops's defenders take nothing from its other drops, and the
   const { rows } = buildDrops(request.source, (itemId) => `Item ${itemId}`);
   for (const defender of [BRONZE_DEFENDER, RUNE_DEFENDER]) {
     near(rows.find((row) => row.icon === defender)._rate, 2 / 100, `defender ${defender}`);
+  }
+});
+
+const SEA_SNAKES = [["sea_snake_hatchling", 60], ["sea_snake_young", 60], ["giant_sea_snake", 59]];
+const sharedItems = (name) => new Set(require("../data/definitions/npc-drop-subtables.json")[name].entries.map((row) => row.item_id));
+
+test("a sea snake's herb and seed slots are 44 coins, except to a player on its south-west tile", (t) => {
+  t.mock.method(Math, "random", seeded(1101));
+  const herbs = sharedItems("herb"), seeds = sharedItems("uncommonSeed"), kills = 20_000;
+  const at = (location) => ({ ...player, getLocation: () => location });
+  const under = new Location(3222, 3218, 0), beside = new Location(3221, 3218, 0), above = new Location(3222, 3218, 1);
+  for (const [id, coins] of SEA_SNAKES) {
+    const table = tableOf(id), npc = npcAt(LUMBRIDGE);
+    assert.equal(slots(withSouthWestTile(table, at(under), npc.getLocation())), 128, id);
+    for (const [tile, expected] of [[under, [coins - 19, 5, 14]], [beside, [coins, 0, 0]], [above, [coins, 0, 0]]]) {
+      const seen = [0, 0, 0];
+      for (let kill = 0; kill < kills; kill++) {
+        const drops = rollTable(table, at(tile), npc);
+        if (drops.some((drop) => drop.itemId === COINS && drop.amount === 44)) seen[0]++;
+        if (drops.some((drop) => herbs.has(drop.itemId))) seen[1]++;
+        if (drops.some((drop) => seeds.has(drop.itemId))) seen[2]++;
+      }
+      seen.forEach((count, index) => assert.ok(expected[index] === 0 ? count === 0 : Math.abs(count / kills - expected[index] / 128) < 0.012,
+        `${id} at ${tile}: ${seen.map((n) => n / kills * 128)} of 128 for ${expected}`));
+    }
+  }
+});
+
+test("the drop viewer lists a sea snake's herbs and seeds under their condition", () => {
+  const herbs = sharedItems("herb"), seeds = sharedItems("uncommonSeed");
+  for (const [id, coins] of SEA_SNAKES) {
+    const [npcId] = [...tablesByNpc].find(([, tables]) => tables[0].table_id === id);
+    const request = { npcId, npc: npcAt(LUMBRIDGE), player };
+    customEvents.get("npc-drops:describe")(request);
+    const { rows } = buildDrops(request.source, (itemId) => `Item ${itemId}`);
+    const secret = rows.filter((row) => herbs.has(row.icon) || seeds.has(row.icon));
+    assert.equal(secret.length, herbs.size + seeds.size, id);
+    for (const row of secret) {
+      assert.equal(row.group, "conditional", `${id}: ${row.name}`);
+      assert.match(row.terms, /Only for a player standing on its south-west tile as it dies, in place of some of the coins\./);
+    }
+    // The Wiki rounds the seeds' own rates, so they add up to a little less than one.
+    const shown = secret.reduce((sum, row) => sum + row._rate, 0);
+    assert.ok(Math.abs(shown - 19 / 128) < 0.001, `${id}, herbs and seeds: ${shown}`);
+    assert.deepEqual(rows.filter((row) => row.icon === COINS && /\bx44\b/.test(row.detail)).map((row) => row._rate), [coins / 128], id);
   }
 });

@@ -2,6 +2,7 @@
 
 const Progress=require('./Progress.ChristmasDinner');
 const EventEnding=require('./EventEnding');
+const Room=require('./Room.SeasonalEvents');
 const TITLE='Christmas Din-Dins at the Blue Moon Inn';
 const COSMETICS=Object.freeze(['xmas25_bib','xmas25_christmas_dinner','xmas25_beer_belly_sweater','xmas25_contest_jumper']);
 // Wiki 2025 Christmas event (Rewards) and Partyhat set: two noted partyhat sets,
@@ -66,6 +67,13 @@ function eligibleForRares(api,player){
   const request={player};api.emitCustomEvent('player:lifetime-seconds',request);
   return typeof request.seconds==='number'&&Number.isFinite(request.seconds)&&request.seconds>=RARE_PLAY_SECONDS;
 }
+function owed(api,player){
+  const rewards=COSMETICS.map(symbol=>({symbol,id:itemId(api,symbol),amount:1}));
+  if(eligibleForRares(api,player))for(const symbol of RARES)rewards.push({symbol,id:itemId(api,symbol),amount:2});
+  return rewards;
+}
+/** The noted rares whose stack can't take two more: free slots don't help those. */
+function fullStacks(api,player){return Room.shortage(api,player,owed(api,player))?.stacks??[];}
 function plan(api,player,revision){
   const state=Progress.read(player),inventory=player.getInventory();
   if(!player.isRegistered()||player.getHitpoints()<=0||state.phase!=='ready'||state.revision!==revision||
@@ -75,8 +83,7 @@ function plan(api,player,revision){
   // The copy is bound to the player: never refresh it, or the client sees a
   // platter-less inventory the server never committed.
   copy.deleteAtSlot(slot,1,false);
-  const rewards=COSMETICS.map(symbol=>({symbol,id:itemId(api,symbol),amount:1}));
-  if(eligibleForRares(api,player))for(const symbol of RARES)rewards.push({symbol,id:itemId(api,symbol),amount:2});
+  const rewards=owed(api,player);
   for(const row of rewards){
     const item=new api.core.Item(row.id,row.amount);
     if(copy.getAddableAmount(item)!==row.amount)return null;
@@ -85,6 +92,11 @@ function plan(api,player,revision){
   return {items:copy.getItems(),rewards};
 }
 
+/** The items received, then the earlier events' that only now wait at Diango. */
+function announceRewards(api,player,rewards,unlocked){
+  EventEnding.received(api,player,rewards.slice(0,COSMETICS.length).map(row=>row.id));
+  EventEnding.unlocked(api,player,unlocked.filter(symbol=>!COSMETICS.includes(symbol)));
+}
 function claim(api,player,revision){
   // This plan keeps the event's own gates (progress, the platter, 12 free slots, rares
   // eligibility); EventScheduler's grant re-plans on the live inventory, takes the platter,
@@ -92,7 +104,7 @@ function claim(api,player,revision){
   const next=plan(api,player,revision);if(!next)return false;
   const grant={player,eventKey:EVENT_KEY,completion:EVENT_KEY,
     rewards:next.rewards.map(row=>({itemId:row.id,amount:row.amount})),
-    take:[{itemId:Progress.platterId(api),amount:1}],unlock:[...UNLOCKS]};
+    take:[{itemId:Progress.platterId(api),amount:1}],unlock:[...UNLOCKS],announce:announceRewards.bind(null,api,player,next.rewards)};
   api.emitCustomEvent('events:grant-reward',grant);
   if(grant.granted!==true){
     // The completion is recorded but the progress is not (a rolled-back save): the rewards were
@@ -108,7 +120,6 @@ function claim(api,player,revision){
   }
   if(!Progress.complete(api,player,revision))throw new Error('Christmas completion changed during synchronous reward commit');
   // As live's own ending of it shows: https://www.youtube.com/watch?v=zMOOL1CZhhk at 6:28.
-  EventEnding.received(api,player,next.rewards.slice(0,COSMETICS.length).map(row=>row.id));
   EventEnding.completed(player,{holiday:'Christmas',title:TITLE});
   return true;
 }
@@ -119,4 +130,4 @@ function importClaim(api,{player}){
   if(state.phase==='complete')api.emitCustomEvent('events:record-completion',{player,completion:EVENT_KEY});
 }
 
-module.exports={EVENT_KEY,importClaim,COSMETICS,RARES,UNLOCKS,REQUIRED_FREE_SLOTS,RARE_PLAY_SECONDS,eligibleForRares,plan,claim,show,close};
+module.exports={EVENT_KEY,importClaim,COSMETICS,RARES,UNLOCKS,REQUIRED_FREE_SLOTS,RARE_PLAY_SECONDS,eligibleForRares,fullStacks,plan,claim,show,close};

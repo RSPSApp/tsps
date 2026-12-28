@@ -150,7 +150,9 @@ test("the lever asks Challenge mode or PvP challenge mode, then PvP lets players
   guest.p.setNeedsPlacement(false);
   Dungeon.processOccupant(owner.p, house);
   Dungeon.processOccupant(guest.p, house);
-  assert.ok(owner.sent.some((entry) => entry.option === 2 && entry.op === "Attack"));
+  // Live dungeon PvP sets Attack. This client attacks on slot 1 and trades on slot 2.
+  assert.ok(owner.sent.some((entry) => entry.option === 1 && entry.op === "Attack"));
+  assert.equal(owner.sent.some((entry) => entry.option === 2 && entry.op === "Attack"), false);
   assert.equal(CombatFactory.canAttackByPolicy(owner.p, guest.p), CanAttackResponse.CAN_ATTACK);
   click(owner, lever, 2);
   assert.deepEqual(messages(owner).slice(-1), ["Challenge mode has ended."]);

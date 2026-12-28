@@ -1,0 +1,9 @@
+{
+  "item": "Consumables/Prayer restoration",
+  "note": "2026-12-27, branch fix/altar-prayer-points: altar messages read 'Prayer Points', as live has written them since revision 240 (rsprox 240/911348, 241/900065). Verified by server/tests/altar-recharge-spam.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/Altars.plugin.js",
+    "server/plugins/quests/taibwowannaitrio/Village.TaiBwoWannaiTrio.js",
+    "server/tests/altar-recharge-spam.test.cjs"
+  ]
+}

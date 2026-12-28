@@ -24,6 +24,7 @@ Cooking.register(new Proxy({
   emitCustomEvent: (name, request) => {
     if (name === "quest:is-complete") request.complete = true;
     if (name === "skills:actions-per-cycle") hooks.actions?.(request);
+    if (name === "skills:produced") hooks.produced?.(request);
   },
   onObjectInteraction: (name, actions) => { hooks.object[name] = actions; },
   onItemOnObject: (handler, filter) => hooks.itemOnObject.push({ handler, filter }),
@@ -742,6 +743,42 @@ test("potato topping bowls and kebab mix: the Wiki's levels, XP, knives and retu
     assert.equal(p.getInventory().getAmount(obj("bowl_empty")), bowl ? 1 : 0, `${product} from ${usedWith}: bowl`);
     assert.deepEqual(p.xp, xp ? [xp] : [], product);
   }
+});
+
+test("kebab mix on pitta bread makes an ugthanki kebab for 40 XP, or a bad one below level 37 (Wiki: Ugthanki kebab)", (t) => {
+  const GOOD = 1885, BAD = 1883;
+  let roll = 0;
+  t.mock.method(Math, "random", () => roll);
+  // [Cooking level, the last roll that makes a good one, the first that doesn't], in 256ths: 118 at 1, 492 at 99.
+  for (const [level, good, bad] of [[1, 118, 119], [18, 183, 184], [36, 252, 253], [37, 255, null], [99, 255, null]]) {
+    for (const [value, product, xp] of [[good, GOOD, [40]], [bad, BAD, []]]) {
+      if (value === null) continue;
+      roll = value / 256;
+      const p = maker(level, [[obj("bowl_oniontomugthanki"), 1], [obj("pitta_bread"), 1]]);
+      const produced = [];
+      hooks.produced = (event) => produced.push(event.itemId);
+      assert.equal(useItems(p, "bowl_oniontomugthanki", "pitta_bread").handled, true);
+      ticks(1);
+      delete hooks.produced;
+      const label = `level ${level}, roll ${value}`;
+      assert.deepEqual([GOOD, BAD].map((id) => p.getInventory().getAmount(id)), product === GOOD ? [1, 0] : [0, 1], label);
+      assert.deepEqual(p.xp, xp, label);
+      assert.deepEqual(produced, product === GOOD ? [GOOD] : [], `${label}: content that counts what Cooking makes`);
+      for (const used of ["bowl_oniontomugthanki", "pitta_bread", "bowl_empty"]) assert.equal(p.getInventory().getAmount(obj(used)), 0, used);
+    }
+  }
+});
+
+test("several kebabs ask how many and roll each one", (t) => {
+  const rolls = [0, 0.99, 0];
+  t.mock.method(Math, "random", () => rolls.shift() ?? 0);
+  const p = maker(1, [[obj("bowl_oniontomugthanki"), 3], [obj("pitta_bread"), 3]]);
+  useItems(p, "pitta_bread", "bowl_oniontomugthanki");
+  assert.deepEqual(p.sent.menu.getItems(), [1885]);
+  p.sent.menu.execute(1885, 3);
+  ticks(6);
+  assert.deepEqual([1885, 1883].map((id) => p.getInventory().getAmount(id)), [2, 1]);
+  assert.deepEqual(p.xp, [40, 40]);
 });
 
 test("a worn Fletching knife is the knife for tuna and corn only (Wiki: Tuna and corn)", () => {

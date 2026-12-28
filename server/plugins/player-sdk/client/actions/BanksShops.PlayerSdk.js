@@ -5,6 +5,10 @@
 
 const { BANK_NOTE_VARBIT, CANT_REACH, fail, isRegExp, ok } = require("../../runtime/PlayerActions.PlayerSdk").shared;
 
+const UNMANNED = Symbol("unmanned");
+/** Whether the game has said, since `since`, that a booth is closed (Jack's on Lunar Isle, until Dream Mentor). */
+const unmanned = (chat, since) => chat.some((line) => line.serial > since && /^There doesn't seem to be anyone working at this booth\.$/.test(line.text));
+
 // Installed on PlayerActions by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class ActionsActionsBanksShops {
   /**
@@ -67,7 +71,7 @@ class ActionsActionsBanksShops {
   /**
    * Open the nearest bank, walking to it, as a player picks what offers it: any loc in view with a *Bank* option (a booth, a bank
    * chest) or a bank chest's *Use* (Ferox Enclave, Castle Wars), or any NPC with a *Bank* option, whatever its name (a banker,
-   * Emerald Benedict, Jade, Fadli...): the nearest first, the next when one answers "I can't reach that!". With `depositBox`, a bank
+   * Emerald Benedict, Jade, Fadli...): the nearest first, the next when one answers "I can't reach that!" or has nobody working at it. With `depositBox`, a bank
    * deposit box is the last one tried (`kind: "deposit_box"`: depositItem and depositAll work there, nothing can be withdrawn).
    */
   async openBank({ timeoutTicks = 30, depositBox = false, tries = 3 } = {}) {
@@ -86,9 +90,9 @@ class ActionsActionsBanksShops {
       if (target.kind === "loc") this.sdk.client.write.interactLoc(entry.x, entry.y, entry.id, entry.options.find((option) => /^(bank|use)$/i.test(option)));
       else this.sdk.client.write.interactNpc(entry.index, "Bank");
       try {
-        const opened = await this.sdk.client.actions.waitForCondition((sdk) => sdk.client.read.isBankOpen() || (this._cantReach(since) ? CANT_REACH : null), timeoutTicks);
-        if (opened !== CANT_REACH) return ok("Opened the bank", { kind: "bank", at: entry });
-        last = fail("cant_reach", "I can't reach that!", { at: entry });
+        const opened = await this.sdk.client.actions.waitForCondition((sdk) => sdk.client.read.isBankOpen() || (this._cantReach(since) ? CANT_REACH : unmanned(sdk.client.read.getChat?.({ types: ["game"], limit: 10 }) ?? [], since) ? UNMANNED : null), timeoutTicks);
+        if (opened !== CANT_REACH && opened !== UNMANNED) return ok("Opened the bank", { kind: "bank", at: entry });
+        last = opened === UNMANNED ? fail("unmanned", "Nobody is working at this booth", { at: entry }) : fail("cant_reach", "I can't reach that!", { at: entry });
       } catch {
         return fail("timeout", "The bank did not open (a PIN?)", { at: entry });
       }

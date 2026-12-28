@@ -25,6 +25,8 @@ const MAKE_MENU_MODE = 0;
  */
 const DOUGH_TIMING = [1, 1, 2];
 const NO_SPACE_FOR_DOUGH_MESSAGE = "You don't have enough inventory space to make any dough.";
+/** A potato on an empty bowl (rsprox_transcripts/239/4288.txt tick 21756): the bowl wants water first. */
+const STEW_NEEDS_WATER_MESSAGE = "I need some water before I can start making stew.";
 /** Half made bowls. The cache gameval of the chocolate one is shared, so these stay numeric. */
 const BOWL_HALVES = [9559, 9561, 9558, 9563];
 
@@ -100,6 +102,14 @@ function canMake(player, recipe) {
 }
 
 /**
+ * Whether this one comes out as the row's `failed` product, which gives no XP: the ugthanki kebab's smelling one, for
+ * its `chance` of success [low, high] (Wiki: Ugthanki kebab, Mod Ash's 46% at level 1 to a certainty from 37).
+ */
+function comesOutBad(player, recipe) {
+  return recipe.failed !== undefined && Math.random() >= Common.successChance(...recipe.failed.chance, Common.level(player));
+}
+
+/**
  * One item: the ingredients go, the product (and any emptied containers) come, with any XP.
  * `usedId` is the item used on the other, for a row whose lines depend on it.
  */
@@ -126,7 +136,8 @@ function makeOne(player, recipe, preferredSlot = -1, usedId = -1) {
       if (count > 1) inventory.deleteNumber(id, count - 1);
     } else inventory.deleteNumber(id, count);
   }
-  const product = new Item(recipe.productId, 1);
+  const bad = comesOutBad(player, recipe);
+  const product = new Item(bad ? recipe.failed.productId : recipe.productId, 1);
   const returnAll = () => { for (const { id, count } of recipe.returns) inventory.addItem(new Item(id, count)); };
   if (recipe.spill) {
     // The emptied pot takes the freed slot and the product drops when no room is left (rev 243 recording).
@@ -140,6 +151,7 @@ function makeOne(player, recipe, preferredSlot = -1, usedId = -1) {
   const lines = recipe.linesByUsed?.get(usedId) ?? recipe.lines ?? (recipe.message ? [recipe.message] : []);
   for (const line of lines) Common.spam(player, line);
   if (recipe.gameMessage) player.sendMessage(recipe.gameMessage);
+  if (bad) return true;
   Common.addXp(player, recipe.xp);
   Common.api.emitCustomEvent("skills:produced", { player, skill: Skill.COOKING, itemId: recipe.productId, amount: 1, xp: recipe.xp, kind: "make" });
   return true;
@@ -270,6 +282,12 @@ function useItemOnItem(event) {
   if (water) {
     event.handled = true;
     offerDough(player, water);
+    return;
+  }
+  const pair = [usedItemId, usedWithItemId];
+  if (pair.includes(Common.gameval("obj", "bowl_empty")) && pair.includes(Common.gameval("obj", "potato"))) {
+    event.handled = true;
+    player.sendMessage(STEW_NEEDS_WATER_MESSAGE);
     return;
   }
   const matches = Common.recipesMatching(usedItemId, usedWithItemId)

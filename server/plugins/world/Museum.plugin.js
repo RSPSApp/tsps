@@ -47,6 +47,7 @@ const runtime = require("../quests/QuestRuntime");
 const FossilDisplays = require("./museum/FossilDisplays.Museum");
 const MuseumMap = require("./museum/Map.Museum");
 const Kudos = require("./museum/Kudos.Museum");
+const ArriveDelay = require("../objects/ArriveDelay");
 
 const KUDOS_ATTRIBUTE = "museum:kudos";
 const STATE_ATTRIBUTE = "museum:state";
@@ -453,19 +454,62 @@ function sendReportVarbits(player, key) {
   for (const varbit of reportVarbits([key])) sender.sendVarbit(varbit, reportVarbitValue(reported, varbit));
 }
 
-function takeFind({ player, objectId }) {
+/**
+ * Take on the specimen rocks: a find at once, then one every 4 ticks until the pack is full or the player does
+ * something else (rsprox 243/923136 ticks 685-779 and 243/921773 ticks 18736-18831, rev 243, normal worlds; the Wiki's
+ * 14 March 2019 change). A new click takes one straight away, so clicking is faster. The pile at the Digsite
+ * itself has the same loc but no finds (rsprox 232/3230 tick 504; Wiki, Dig Site specimen rocks).
+ */
+function takeFind({ player, objectId, location }) {
   if (!OBJECT.SPECIMEN_ROCKS.has(objectId)) return false;
+  if (isDigsitePile(location)) {
+    player.sendMessage("Nothing interesting happens.");
+    return true;
+  }
+  ArriveDelay.afterArrival(api.core, player, () => startTaking(player));
+  return true;
+}
+
+function startTaking(player) {
   if (!isQuestComplete(player, DIG_SITE_KEY)) {
     player.sendMessage("You need to have completed The Dig Site to clean finds here.");
-    return true;
+    return;
   }
-  if (player.getInventory().isFull()) {
-    player.sendMessage("You have no space in your inventory.");
-    return true;
+  const inventory = player.getInventory();
+  const now = api.core.World.getProcessCycle();
+  // The automatic take of this tick has already run when a click arrives: live gives one find a tick at most.
+  const takenNow = lastTaken.get(player) === now;
+  if (inventory.isFull()) {
+    if (!takenNow) showFullPack(player);
+    return;
   }
+  player.getSkillManager().stopSkillable();
+  // The arrive delay holds back the first find only: the next comes 4 ticks after the op began (243/923136 ticks 688, 691, 695).
+  const walkedUp = ArriveDelay.isDelayed(api.core, player);
+  const valid = () => !inventory.isFull();
+  if (!takenNow) giveFind(player);
+  if (valid()) repeatAction(player, TAKING_TICKS - (walkedUp ? 1 : 0), TAKING_TICKS, valid, () => giveFind(player));
+}
+
+function giveFind(player) {
+  const { Animation, CacheDefinitions, World } = api.core;
+  lastTaken.set(player, World.getProcessCycle());
+  spam(player, "You sort through the pile of finds and take a random rock. Now to clean it!");
+  player.performAnimation(new Animation(CacheDefinitions.getSeqId("human_pickupfloor")));
   player.getInventory().adds(ITEM.UNCLEANED_FIND, 1);
-  player.performAnimation(new api.core.Animation(api.core.CacheDefinitions.getSeqId("human_pickuptable")));
-  return true;
+  player.getPacketSender().sendSoundEffect(TAKE_SOUND, 1, 0, 1);
+}
+
+/** The item box of a click with a full pack (rsprox 227/910368 tick 32344, rev 227, a Leagues V world; no normal-world recording). */
+function showFullPack(player) {
+  const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, ITEM.UNCLEANED_FIND,
+    "You sort through the pile of finds...they all look a bit like rocks to you. You don't have space so you don't take one.")));
+}
+
+function isDigsitePile(location) {
+  const x = location?.getX?.() ?? location?.x, y = location?.getY?.() ?? location?.y;
+  return x === DIGSITE_PILE.x && y === DIGSITE_PILE.y;
 }
 
 function takeTools({ player, objectId }) {
@@ -499,6 +543,10 @@ function answerHasKit(request) {
 // The first result comes 5 ticks after the first swing, then one every 6 (rsprox 923136 ticks
 // 785, 790, 796, 802; 921773 ticks 18846, 18851, 18857, 18863).
 const CLEANING_FIRST_TICKS = 5, CLEANING_TICKS = 6;
+const TAKING_TICKS = 4;
+/** The pile of loc 24557 at the Digsite itself. */
+const DIGSITE_PILE = { x: 3356, y: 3415 };
+const TAKE_SOUND = 2581; // pick
 /**
  * Each result's line (rsprox 923136, 921773: about 170 results). Every one is spam except the five
  * unique finds, which are game messages; the crumble line is spam too.
@@ -530,12 +578,14 @@ const CLEANING_TOOLS = [
   { message: "You clean the find with your rock pick.", seq: "vm_player_use_rockpick", spotanim: "vm_rockpick_dust_spotanim", sound: 3593 },
   { message: "You clean the find with your brush.", seq: "vm_player_use_specimen_brush", spotanim: "vm_specimen_brush_dust_spotanim", sound: 3594 },
 ];
-const cleaningActions = new WeakMap();
+/** Each player's running take or cleaning loop. */
+const museumActions = new WeakMap();
+/** The world cycle of each player's last take from the specimen rocks. */
+const lastTaken = new WeakMap();
 
-function cancelCleaning({ player }) {
-  cleaningActions.get(player)?.cancel();
+function cancelAction({ player }) {
+  museumActions.get(player)?.cancel();
 }
-
 
 function atSpecimenTable(player, object, location) {
   if (!location) return false;
@@ -563,8 +613,6 @@ function startCleaning({ player, object, location }) {
   if (!has(player, ITEM.UNCLEANED_FIND)) return;
   player.getSkillManager().stopSkillable();
   player.getPacketSender().sendInterfaceRemoval();
-  const origin = player.getLocation().clone();
-  const area = player.getPrivateArea();
   const animate = () => {
     const { Animation, CacheDefinitions, ChatType, Graphic } = api.core;
     const tool = CLEANING_TOOLS[Math.floor(Math.random() * CLEANING_TOOLS.length)];
@@ -573,31 +621,44 @@ function startCleaning({ player, object, location }) {
     player.performAnimation(new Animation(CacheDefinitions.getSeqId(tool.seq)));
     player.getPacketSender().sendSoundEffect(tool.sound, 1, 0, 1);
   };
-  const valid = () => player.isRegistered() && player.getHitpoints() > 0 && player.getSkill() === action
-    && player.getPrivateArea() === area && player.getLocation().equals(origin)
-    && atSpecimenTable(player, object, location) && hasCleaningTools(player) && has(player, ITEM.UNCLEANED_FIND);
+  const valid = () => atSpecimenTable(player, object, location) && hasCleaningTools(player) && has(player, ITEM.UNCLEANED_FIND);
+  animate();
+  repeatAction(player, CLEANING_FIRST_TICKS, CLEANING_TICKS, valid, () => {
+    resolveFind(player);
+    if (valid()) animate();
+  }, () => player.performAnimation(api.core.Animation.DEFAULT_RESET_ANIMATION));
+}
+
+/**
+ * Runs `act` after `firstTicks`, then every `everyTicks`, as the player's current skill action. It ends without another
+ * `act` once `valid` is false, the player moves, dies, leaves or starts something else; `ended` runs if nothing replaced it.
+ */
+function repeatAction(player, firstTicks, everyTicks, valid, act, ended = () => {}) {
+  const origin = player.getLocation().clone();
+  const area = player.getPrivateArea();
+  const running = () => player.isRegistered() && player.getHitpoints() > 0 && player.getSkill() === action
+    && player.getPrivateArea() === area && player.getLocation().equals(origin) && valid();
   const task = new (class extends api.core.Task {
-    constructor() { super(CLEANING_FIRST_TICKS, player, false); }
+    constructor() { super(firstTicks, player, false); }
     execute() {
-      this.setDelay(CLEANING_TICKS);
-      if (!valid()) return this.stop();
-      resolveFind(player);
-      if (valid()) animate(); else this.stop();
+      this.setDelay(everyTicks);
+      if (!running()) return this.stop();
+      act();
+      if (!running()) this.stop();
     }
-    onTick() { if (!valid()) this.stop(); }
+    onTick() { if (!running()) this.stop(); }
     stop() {
       super.stop();
-      if (cleaningActions.get(player) === action) cleaningActions.delete(player);
+      if (museumActions.get(player) === action) museumActions.delete(player);
       if (player.getSkill() === action) {
         player.setSkill(null);
-        player.performAnimation(api.core.Animation.DEFAULT_RESET_ANIMATION);
+        ended();
       }
     }
   })();
   const action = { cancel: () => task.stop() };
-  cleaningActions.set(player, action);
+  museumActions.set(player, action);
   player.setSkill(action);
-  animate();
   api.core.TaskManager.submit(task);
 }
 
@@ -1182,7 +1243,7 @@ module.exports = {
     pluginApi.onCustomEvent(KUDOS_EVENT, answerGetKudos);
     pluginApi.onCustomEvent(AWARD_KUDOS_EVENT, answerAwardKudos);
     pluginApi.onCustomEvent(HAS_KIT_EVENT, answerHasKit);
-    pluginApi.onCustomEvent("player:interaction-cleared", cancelCleaning);
+    pluginApi.onCustomEvent("player:interaction-cleared", cancelAction);
     pluginApi.onCustomEvent("npc-dialogue:menu", startMinasConversation);
     pluginApi.onCustomEvent("npc-dialogue:menu", titleClerkMenu);
     pluginApi.onCustomEvent("npc-dialogue:condition", recordMinasCondition);
@@ -1193,6 +1254,7 @@ module.exports = {
     pluginApi.onCustomEvent("magic:enchant-item-policy", blockUndiscoveredRubyNecklaceEnchant);
     pluginApi.onNpcDialogueCondition(answerMinasCondition);
     pluginApi.onNpcDialogueCondition(answerArtefactCondition);
+    ArriveDelay.ignoreInputWhenDue(pluginApi);
     pluginApi.onObjectInteraction("Dig Site specimen rocks", { Take: takeFind });
     pluginApi.onObjectInteraction("Tools", { Take: takeTools });
     pluginApi.onObjectInteraction("Specimen table", { Clean: cleanTable });

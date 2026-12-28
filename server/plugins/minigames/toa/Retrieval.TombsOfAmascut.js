@@ -31,6 +31,7 @@ const retrieval = createItemRetrieval({
   fee: ({ fee }) => fee,
   // The one service whose paid state comes first in the cache's list (227/01753 t5103, 243/980001 t723).
   states: { unpaid: 39, paid: 38 },
+  retrieved: RETRIEVED_LINE,
   // The fee was set by what the lot held: an unpaid one is the fee for what is left.
   wiped: setFee,
 });

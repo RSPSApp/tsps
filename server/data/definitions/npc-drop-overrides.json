@@ -16,6 +16,7 @@
  },
  "tables": {
   "abyssal_sire": {"addTertiary": [{"item_id": 13262, "name": "Abyssal orphan", "quantity": [1, 1], "weight": 1, "out_of": 2560, "rarity": 0.000390625, "section": "Tertiary", "notes": ["1/2,560 per Abyssal Sire kill; 5/128 when using an unsired on the Font of Consumption."]}], "why": "The Abyssal orphan pet, which the dump leaves out (activity pets, 2026-10-04)."},
+  "buffalo": {"removeItems": [29388], "why": "The token drops only from the buffalo by 1614,3092, for gloves that keep nettles off, on its day (Wiki: Token (Varlamore)): plugins/areas/varlamoretokens/Sources.VarlamoreTokens.js. The dump's 1/128 is assumed."},
   "yama": {"removeSections": ["Contract"], "why": "The Wiki page's Contract section lists what each of Yama's contracts rewards; a normal kill drops none of it (Wiki: Yama, Contracts)."}
  },
  "subtables": {}

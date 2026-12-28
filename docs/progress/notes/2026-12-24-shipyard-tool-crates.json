@@ -1,9 +1,0 @@
-{
-  "item": "Skills/Sailing",
-  "note": "2026-12-24, branch fix/shipyard-tool-crates: the shipyard's Crate of saws and Crate of hammers give nothing to a player who carries that tool already, with the Wiki's item box (Transcript:Crate of saws, Transcript:Crate of hammers). Before, they gave another each time. Verified by server/tests/sailing.test.cjs. Not recorded: no capture takes from a crate while carrying the tool. Existing task statuses are unchanged; docs/sailing-osrs-reference.md.",
-  "implementedIn": [
-    "server/plugins/skills/sailing/Shipyard.Sailing.js",
-    "server/tests/sailing.test.cjs",
-    "docs/sailing-osrs-reference.md"
-  ]
-}

@@ -1,0 +1,11 @@
+{
+  "item": "Quests/Perilous Moons",
+  "note": "2026-12-27, branch fix/perilous-moons-chest-passage: Claim on the Lunar Chest before Perilous Moons is complete now shows the message box \"It's sealed tightly shut.\" and claims nothing; subdued Moons are kept (rec 1693 tick 3408, stage 29). Pass-through on the 51377 passage at 1493,9579 now shows the message box \"You look through the passage and see that it's blocked. There won't be any way for you to get through.\" and the player stays put (rec 1693 ticks 3414-3423, stage 29). Before this, the chest opened mid-quest and the passage did nothing. Ours: both texts are used at every stage; the recording shows them at stage 29 only. Not tested in game.",
+  "implementedIn": [
+    "server/plugins/bosses/moonsofperil/Chest.MoonsOfPeril.js",
+    "server/plugins/bosses/data/moons-of-peril.json",
+    "server/plugins/quests/quests/PerilousMoons.Quest.js",
+    "server/tests/moons-of-peril-scoreboard.test.cjs",
+    "server/tests/remaining-perilous-landings.test.cjs"
+  ]
+}

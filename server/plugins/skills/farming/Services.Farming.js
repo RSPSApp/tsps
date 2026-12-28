@@ -43,6 +43,10 @@ const PROTECTION_SETTING = 295;
 const PROTECTION_NO_ASK_VARBIT = 98; // settings_warning_confirmation_farming_protection
 const NOTED_TEXT = "The leprechaun exchanges your items for banknotes.";
 const NOTED_ONE_TEXT = "The leprechaun exchanges your item for a banknote.";
+const NOTHING_TO_DEPOSIT = "You didn't have anything to deposit.";
+const ALL_DEPOSITED = "You deposit all of your items.";
+const SOME_NOT_DEPOSITED = "Some of your items couldn't be deposited.";
+const NONE_DEPOSITED = "None of your items could be deposited.";
 const COMPOST_NAMES = ["", "Compost", "Supercompost", "Ultracompost", "Rotten tomato"];
 const ROTTEN_TOMATO_TIER = 4;
 // Rev 241 gamevals human_push and human_pickuptable, with the sounds captured on the bin (recording 1858).
@@ -576,7 +580,13 @@ function humidified({ player }) {
 function toolCapacity(name) {
     return TOOL_CAPACITY[name] ?? (/^Watering can|^Gricoller's can$/.test(name) ? 1 : 0);
 }
-function storeTool(player, slot, maximum = Infinity) {
+/** The name a leprechaun stores an item under: its unnoted form's. */
+function toolName(itemId) {
+    const definition = core.CacheDefinitions.getItem(itemId);
+    return core.CacheDefinitions.getItem(definition.noteTemplate >= 0 ? definition.note : itemId).name;
+}
+/** `quiet`: Deposit-all says one line for the lot (depositAllTools), not one per item. */
+function storeTool(player, slot, maximum = Infinity, quiet = false) {
     const inventory = player.getInventory(), item = inventory.forSlot(slot);
     if (!item || item.getId() < 0) return false;
     const definition = core.CacheDefinitions.getItem(item.getId());
@@ -588,7 +598,8 @@ function storeTool(player, slot, maximum = Infinity) {
     const farm = Patches.farmFor(player), tools = farm.tools;
     if (/secateurs/i.test(name) && Object.entries(tools).some(([key, count]) => count > 0
         && +key !== id && /secateurs/i.test(core.CacheDefinitions.getItem(+key).name))) {
-        player.sendMessage("Withdraw your stored secateurs before storing a different kind."); return true;
+        if (!quiet) player.sendMessage("Withdraw your stored secateurs before storing a different kind.");
+        return true;
     }
     const used = Object.entries(tools).reduce((sum, [key, count]) => {
         const other = core.CacheDefinitions.getItem(+key).name;
@@ -596,13 +607,37 @@ function storeTool(player, slot, maximum = Infinity) {
             : /secateurs/i.test(name) ? /secateurs/i.test(other) ? count : 0 : other === name ? count : 0);
     }, 0);
     const amount = Math.min(inventory.getAmount(item.getId()), capacity - used, maximum);
-    if (amount <= 0) { player.sendMessage("I cannot store any more of those."); return true; }
+    if (amount <= 0) { if (!quiet) player.sendMessage("I cannot store any more of those."); return true; }
     if (capacity === 1) {
         (farm.toolMeta ??= {})[id] = core.Item.cloneMeta(item.getMeta());
         inventory.deleteAtSlot(slot);
     } else inventory.deleteNumber(item.getId(), amount);
     tools[id] = (tools[id] ?? 0) + amount;
     return true;
+}
+/**
+ * Deposit-all, from the leprechaun's option or his store's button (rsprox 4221, rev 238, normal world 367): every tool
+ * that fits is stored with no line per item, then one line for the lot. Other items carried don't count.
+ * - "You didn't have anything to deposit." when no tool was carried (ticks 104 and 148);
+ * - "You deposit all of your items." when every tool carried was stored (ticks 1201 and 1226);
+ * - "Some of your items couldn't be deposited." when tools are left over (ticks 327 and 1191, with noted buckets past
+ *   the store's 1,000);
+ * - "None of your items could be deposited." when none fitted (ticks 344 and 353).
+ */
+function depositAllTools(player) {
+    const inventory = player.getInventory(), storable = (item) => item && item.getId() >= 0 && toolCapacity(toolName(item.getId())) > 0;
+    let carried = false, stored = false;
+    for (let slot = 0; slot < inventory.capacity(); slot++) {
+        const item = inventory.forSlot(slot);
+        if (!storable(item)) continue;
+        carried = true;
+        const id = item.getId(), before = inventory.getAmount(id);
+        storeTool(player, slot, Infinity, true);
+        if (inventory.getAmount(id) < before) stored = true;
+    }
+    if (!carried) player.sendMessage(NOTHING_TO_DEPOSIT);
+    else if (!inventory.getValidItems().some(storable)) player.sendMessage(ALL_DEPOSITED);
+    else player.sendMessage(stored ? SOME_NOT_DEPOSITED : NONE_DEPOSITED);
 }
 function farmingItemOnNpc(event) {
     const { player, target, itemId: id } = event;
@@ -734,7 +769,7 @@ function farmingNpc(event) {
         core.PluginManager.emitCustomEvent("bank-pin:guard", pin);
         if (pin.locked) return;
         if (action === "deposit-all") {
-            for (let slot = 0; slot < player.getInventory().capacity(); slot++) storeTool(player, slot);
+            depositAllTools(player);
             return;
         }
         if (action === "talk-to") offerAutoSwitch(player, npc);
@@ -748,7 +783,7 @@ function farmingNpc(event) {
     // exists where a patch does, so never claim an NPC with no patch nearby.
     if (!patches.length) return;
     const gardened = gardenedPatches(player, npc, definition);
-    const named = event.anyPatch ? [] : directedPatches(npc, gardened, definition, action);
+    const named = directedPatches(npc, gardened, definition, action);
     const relevant = (named.length ? named : gardened).filter(p => {
         const s = Patches.farmFor(player).patches[Data.patchKey(p)];
         const c = s?.crop && Data.CROPS.get(s.crop);
@@ -759,9 +794,7 @@ function farmingNpc(event) {
     event.handled = true;
     if (action === "talk-to") {
         // Talk-to is the gardener's menu (Gardeners.Farming); its questions come back to gardenerTalkAction.
-        const mine = gardenedPatches(player, npc, definition);
-        const grown = mine.filter(p => grownTree(player, p));
-        Gardeners.talk(player, npc, definition, { chop: grown.length > 0, lookAfter: grown.length < mine.length });
+        Gardeners.talk(player, npc, definition, gardenerQuestions(player, npc, definition));
         return;
     }
     if (!relevant.length) {
@@ -828,6 +861,12 @@ function grownTree(player, p) {
     const state = Patches.stateFor(player, p);
     const crop = state.crop && Data.CROPS.get(state.crop);
     return !!crop && state.status === "grown" && (Data.WOOD_TREES.has(crop.type) || crop.type === "FRUIT_TREE");
+}
+/** What the gardener's menu asks (Gardeners.menu): to chop a tree of theirs that has grown, to look after any other patch. */
+function gardenerQuestions(player, npc, definition) {
+    const mine = gardenedPatches(player, npc, definition);
+    const grown = mine.filter(p => grownTree(player, p));
+    return { chop: grown.length > 0, lookAfter: grown.length < mine.length };
 }
 const COMPASS = { north: "northern", south: "southern", east: "eastern", west: "western",
     "north-west": "northwestern", "north-east": "northeastern", "south-west": "southwestern", "south-east": "southeastern" };
@@ -934,15 +973,6 @@ function gardenerTalkAction(event) {
     if (ask.length === 1) { Gardeners.play(player, npc, event.definition, lookAfterSteps(player, npc, ask[0], event.definition)); return; }
     Gardeners.play(player, npc, event.definition, [{ npc: reachOf(npc, event.definition)?.which ?? "I might - which one were you thinking of?" }, { type: "choice",
         options: patchLabels(npc, ask, event.definition).map(([text, p]) => ({ text, steps: [{ type: "action", action: LOOK_AFTER_ACTION, target: Data.patchKey(p) }] })) }]);
-}
-/** The talk's "Would you look after my crops for me?" during Fairytale I: the first Pay option, about any of their patches. */
-function gardenerProtection(event) {
-    if (event.action !== "farming:gardener-protect" || !event.npc) return;
-    const pay = event.definition?.getActions()?.findIndex(isGardenerPayment);
-    if (!(pay >= 0)) return;
-    const request = { ...event, clickType: pay + 1, anyPatch: true, handled: false };
-    farmingNpc(request);
-    event.handled = request.handled;
 }
 function gardenerSays(player, npc, text) {
     player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.NpcDialogue(0, npc.getContentId?.(player) ?? npc.getId(), text)));
@@ -1201,4 +1231,4 @@ function removeOneProduce(player, event, item, name) {
     return true;
 }
 
-Object.assign(module.exports, { gardenerTalkAction, cropRewards, binValue, binAction, useBottomless, farmingItemPair, growSeedlings, waterContainers, humidified, farmingItemOnNpc, farmingNpc, leprechaunDialogueAction, leprechaunDialogueCondition, gardenerProtection, farmingItemAction, storeTool, takeBinStep, settingClicked, settingsLogin, setBarbarianStage, setAutoSmashPots });
+Object.assign(module.exports, { gardenerTalkAction, gardenerQuestions, cropRewards, binValue, binAction, useBottomless, farmingItemPair, growSeedlings, waterContainers, humidified, farmingItemOnNpc, farmingNpc, leprechaunDialogueAction, leprechaunDialogueCondition, farmingItemAction, storeTool, depositAllTools, takeBinStep, settingClicked, settingsLogin, setBarbarianStage, setAutoSmashPots });

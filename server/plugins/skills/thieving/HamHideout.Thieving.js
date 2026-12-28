@@ -143,10 +143,12 @@ function fade(player, out) {
   player.getPacketSender().sendSubInterface(FADE_OVERLAY_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
 }
 
-/** The third concussion: bundled out a tick after the blow, with the stun's line. */
-function bundleOut(player) {
+/**
+ * Struck unconscious: held a tick after the blow (`struck`), the fall and fade two ticks on, moved `to` four after
+ * that and awake there on the next tick (`woke`). `cleared` runs once, on waking or when the sequence is cut short.
+ */
+function knockedOut(player, to, { struck: whenStruck, woke, cleared = () => {} }) {
   const start = player.getLocation().clone();
-  const landing = random() < JAIL_SHARE ? JAIL : OUTSIDE;
   const movement = player.getMovementQueue();
   let faded = false;
   let awake = false;
@@ -155,32 +157,41 @@ function bundleOut(player) {
     faded = false;
   };
   const steps = new Map([
-    [1, () => { spam(player, MESSAGE.BUNDLED); movement.setBlockMovement(true).reset(); }],
+    [1, () => { whenStruck(); movement.setBlockMovement(true).reset(); }],
     [1 + FALL_TICKS, () => { animate(player, FALL_ANIMATION); fade(player, true); faded = true; }],
     [1 + MOVE_TICKS, () => {
-      if (player.getLocation().equals(start)) player.moveTo(new core.Location(...landing));
+      if (player.getLocation().equals(start)) player.moveTo(new core.Location(...to));
     }],
     [1 + WAKE_TICKS, () => {
       awake = true;
       movement.setBlockMovement(false);
-      setThief(player, 0);
+      cleared();
       animate(player, null); // up off the floor
       fade(player, false);
-      player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, MESSAGE.WAKE)));
+      woke();
     }],
     [3 + WAKE_TICKS, closeFade],
   ]);
   // Moved some other way before the move (a teleport), or dead: the sequence ends there. However it ends, the
-  // player may move again, the screen comes back and the count is cleared.
+  // player may move again and the screen comes back.
   later(player, steps, {
     holds: (tick) => tick > 1 + MOVE_TICKS || player.getLocation().equals(start),
     onStop: () => {
       movement.setBlockMovement(false);
       if (awake) return closeFade();
-      setThief(player, 0);
+      cleared();
       if (faded) fade(player, false);
       closeFade();
     },
+  });
+}
+
+/** The third concussion: bundled out a tick after the blow, with the stun's line; the count is cleared however it ends. */
+function bundleOut(player) {
+  knockedOut(player, random() < JAIL_SHARE ? JAIL : OUTSIDE, {
+    struck: () => spam(player, MESSAGE.BUNDLED),
+    woke: () => player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, MESSAGE.WAKE))),
+    cleared: () => setThief(player, 0),
   });
 }
 
@@ -322,6 +333,9 @@ module.exports = function attach(pluginApi) {
   pluginApi.onObjectInteraction("Door", { "Pick-lock": pickJailLock });
   pluginApi.onCustomEvent("player:world-input", cancel);
 };
+/** Shared with the Ogre coffins (OgreCoffins.Thieving.js). */
+module.exports.chartChance = chartChance;
+module.exports.knockedOut = knockedOut;
 module.exports._test = {
   chartChance, struck, pickJailLock, openJailDoor, leftHideout, LOCK_CHARTS, MESSAGE, JAIL, OUTSIDE,
   setRandom(fn) { random = fn ?? Math.random; },

@@ -359,10 +359,6 @@ function enterChambers(event) {
     return true;
   }
   party.raid ??= new Raid(party);
-  if (party.raid.stage !== 0) {
-    player.sendMessage("The raid has already been started.");
-    return true;
-  }
   if (!party.isLeader(player) && !party.raid.players.size && channel.rankOf(player) < channel.ranks.General) {
     Shared.statement(player, "Only Generals and above may enter the raid before the party leader.");
     return true;
@@ -381,8 +377,7 @@ function leftChannel({ player, channelKey }) {
   const party = Parties.partyForChannel(channelKey);
   if (!party) return;
   const loggedOut = player.isLoggingOut?.() === true;
-  // Not coming in any more, and their place is free.
-  if (party.raid?.firstIn === player) party.raid.firstIn = null;
+  party.raid?.firstInGone(player);
   if (party.raid?.players.has(player)) {
     // Logged out in the fade on their way in: the raid's map never saw them, so nothing has told the raid yet.
     if (loggedOut) party.raid.playerLeftArea(player, true);

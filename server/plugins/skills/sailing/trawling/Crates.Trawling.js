@@ -153,7 +153,7 @@ function useAtBank(event) {
   empty({ ...event, atBank: true });
 }
 
-/** The bank panel's Empty: the fish go into the bank. */
+/** The bank panel's and the deposit box's Empty: the fish go into the bank. */
 function emptyIntoBank(event) {
   const { player, item, slot, op } = event;
   const kind = op === BANK_OP && crateAt(player, item, slot);
@@ -161,6 +161,7 @@ function emptyIntoBank(event) {
   event.handled = true;
   const { Bank, Item } = common.core();
   const count = countIn(item, kind);
+  if (common.api().emitCanBankItem(player, new Item(kind.fish, count)) === false) return;
   const bank = player.getBank(Bank.getTabForItem(player, kind.fish));
   const moved = Math.min(count, bank.getAddableAmount(new Item(kind.fish, count)));
   if (moved <= 0 && count > 0) {
@@ -168,6 +169,7 @@ function emptyIntoBank(event) {
     return;
   }
   bank.add(new Item(kind.fish, moved), false);
+  event.deposited = moved > 0;
   setLeft(player, kind, slot, count - moved);
   if (Bank.isOpen(player)) {
     player.getBank(player.isSearchingBank() ? Bank.BANK_SEARCH_TAB_INDEX : player.getCurrentBankTab()).refreshItems();

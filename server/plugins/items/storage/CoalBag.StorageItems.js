@@ -33,10 +33,11 @@ const family = {
   bankBulk: (player) => {
     if (Storage.emptyToBank(player, family, { bulk: true }) > 0) sayLeft(player);
   },
-  /** The bank op fills while the inventory has coal (rsprox 243/923607 t6412); its label follows (Events.StorageItems.js). */
-  bankFills: (player) => player.getInventory().contains(Storage.core.ItemIdentifiers.COAL),
-  /** The deposit box has the same op (rsprox 227/910554 t296). */
-  depositBox: true,
+  /**
+   * The bank op fills while the inventory has coal (rsprox 243/923607 t6412); its label follows (Events.StorageItems.js).
+   * Not in the deposit box: "Coal bags can no longer be filled from the Bank Deposit Box interface." (Wiki, 30 September 2020)
+   */
+  bankFills: (player, depositBox) => !depositBox && player.getInventory().contains(Storage.core.ItemIdentifiers.COAL),
 };
 
 /** The Smithing cape's perk (the max cape's too), asked of the SkillCapes plugin. */
@@ -88,9 +89,9 @@ function sayLeft(player) {
   player.sendMessage(left > 0 ? contains(left, true) : MESSAGE.NOW_EMPTY);
 }
 
-/** The bank's and deposit box's op: Fill with coal in the inventory, Empty without. */
-function bankUse(player) {
-  if (!family.bankFills(player)) return emptyToBank(player);
+/** The bank's op: Fill with coal in the inventory, Empty without. The deposit box's is always Empty. */
+function bankUse(player, depositBox) {
+  if (!family.bankFills(player, depositBox)) return emptyToBank(player);
   fill({ player });
   Storage.refreshBank(player);
 }

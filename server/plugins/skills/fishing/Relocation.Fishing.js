@@ -2,7 +2,9 @@
  * Fishing spots move. Wiki (Fishing spots): "they move to a nearby location after a hidden timer
  * expires. Most spots take a minimum of 250 ticks (2.5 minutes) and a maximum of 530 ticks (5.3
  * minutes) to move", sacred and infernal eel spots 100-300 ticks and anglerfish spots 8-830
- * (`moveTicks` on their tools); spots whose tool is `stationary`, or that move themselves (`spot`:
+ * (`moveTicks` on their tools). Rum Deal's squid spots have no tool, and wait longer (`moveTicks` on their
+ * site): of the stays on film one ended within 334 ticks and one lasted 1,085 (1440 and 3034); a quest unit
+ * fishes them. Spots whose tool is `stationary`, or that move themselves (`spot`:
  * the minnow platform), never move here.
  *
  * Where a spot can go comes from rsprox captures (plugins/skills/data/fishing-spot-sites.json, made by
@@ -108,7 +110,7 @@ function track(npc, names, random = Math.random) {
   const at = npc.getLocation();
   const site = siteFor(npc.getId(), at.getX(), at.getY(), at.getZ());
   if (!site) return;
-  const moveTicks = moveTicksFor(toolsOf(npc));
+  const moveTicks = site.moveTicks ?? moveTicksFor(toolsOf(npc));
   if (!moveTicks) return;
   tracked.set(npc, { site, moveTicks, due: site.still ? Infinity : rollDue(moveTicks, random) });
 }

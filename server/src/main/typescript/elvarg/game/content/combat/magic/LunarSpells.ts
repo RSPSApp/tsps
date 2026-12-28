@@ -22,6 +22,7 @@ import { ARCEUUS_LOCKED_MESSAGE, arceuusLocked, lockingQuest, spellbookOpen } fr
 import { DialogueOption } from "../../../model/dialogues/DialogueOption";
 import { PluginManager } from "../../../../plugins/PluginManager";
 import { CacheDefinitions } from "../../../cache/CacheDefinitions";
+import { hasGlobalWorldTag } from "../../../definition/WorldDefinition";
 import { Wilderness } from "../../wilderness/Wilderness";
 import { AreaManager } from "../../../model/areas/AreaManager";
 
@@ -123,6 +124,12 @@ const HEAL_GROUP_COOLDOWN_TICKS = 150;
 const DREAM_HEAL_TICKS = 33;
 /** Energy Transfer costs the caster 10 Hitpoints (Wiki). */
 const ENERGY_TRANSFER_HITPOINTS = 10;
+/**
+ * Ticks a target must have been out of combat on a PvP or Deadman world. "Out of combat for 15 seconds" is the length
+ * announced on 2 November 2018 (Wiki, Update:Poll Blog: Bounty Hunter and PvP Changes); the update that added the rule
+ * on 22 November names none.
+ */
+const ENERGY_TRANSFER_COMBAT_TICKS = 25;
 
 /**
  * Wiki (Dream Mentor, Rewards): the quest gives "the ability to use" these seven Lunar spells; the rest of the book
@@ -229,6 +236,8 @@ const groupTeleportPlace = (name: string) => name === "tele group ice plateau" ?
 /** Lunar spells that can be fulfilled by the current server primitives. */
 export class LunarSpells {
     public static readonly CASTS = CASTS;
+    /** What the item spells work on, and the spells Dream Mentor teaches: read by the skill catalogue (scripts/player-sdk-spells.cjs). */
+    public static readonly MATERIALS = { PIES, WATER_CONTAINERS, UNSTRUNG, PLANKS, HUNTER_KIT, DREAM_MENTOR_SPELLS };
     /** Spells cast straight from the spellbook (op 1, Cast). */
     private static readonly SELF = new Map<string, LunarSpell>([
         ["vengeance", spell("vengeance", 112)],
@@ -298,7 +307,7 @@ export class LunarSpells {
         }));
     }
 
-    /** A self-cast from the spellbook; `option` is the clicked op (Spellbook Swap's quick books are 2-4). */
+    /** A self-cast from the spellbook; `option` is the clicked op (Spellbook Swap's quick books are 2-4, NPC Contact's 2 and 3). */
     public static handleSelf(player: Player, name: string | undefined, option = 1): boolean {
         let key = name?.trim().toLowerCase() ?? "";
         if (key === "npc contact") key = "astral contact";
@@ -320,7 +329,7 @@ export class LunarSpells {
             case "humidify": return this.castHumidify(player, spell);
             case "hunter kit": return this.castHunterKit(player, spell);
             case "magic imbue": return this.castMagicImbue(player, spell);
-            case "astral contact": return this.castNpcContact(player, spell);
+            case "astral contact": return this.castNpcContact(player, spell, option);
             case "string jewellery": return this.castStringJewellery(player, spell);
         }
         return false;
@@ -596,6 +605,12 @@ export class LunarSpells {
         // Wiki (Energy Transfer): it can't be cast in single-way combat PvP areas, nor from multi onto a player
         // standing in single-way Wilderness.
         if (key === "energy transfer" && (this.inSingleWayPvp(player) || this.inSingleWayPvp(target))) return false;
+        // Wiki (Energy Transfer, 22 November 2018): nor "on targets who have recently been in combat on PvP worlds".
+        // The line is ours, but for "on this world" (Mod Ash, 3 August 2021, cited on the Wiki's Deadman Mode page).
+        if (key === "energy transfer" && (hasGlobalWorldTag("pvp") || this.recentCombatByRule(target)) && this.recentlyInCombat(target)) {
+            player.sendMessage("You can't cast that on someone who has recently been in combat on this world.");
+            return true;
+        }
         // Wiki (Vengeance Other): "unable to cast" it "in a single-combat area inside the Wilderness" (the house half
         // is Construction's spell-disabled hook). The Wilderness itself, levelled: not a PvP zone elsewhere.
         if (key === "vengeance other" && (this.singleWayByRule(player) || (this.inSingleWayPvp(player) &&
@@ -846,6 +861,19 @@ export class LunarSpells {
         return (player.getPrivateArea() ?? null) === (target.getPrivateArea?.() ?? null);
     }
 
+    /** Attacked, or swung at anything, in the last 15 seconds. */
+    private static recentlyInCombat(player: Player): boolean {
+        const combat = player.getCombat();
+        return Math.min(combat.ticksSinceAttacked(), combat.ticksSinceSwing()) < ENERGY_TRANSFER_COMBAT_TICKS;
+    }
+
+    /** "magic:recent-combat-restricted": a world rule that keeps Energy Transfer off this player after a fight (Deadman). */
+    private static recentCombatByRule(player: Player): boolean {
+        const request = { player, restricted: false };
+        PluginManager.emitCustomEvent("magic:recent-combat-restricted", request);
+        return request.restricted;
+    }
+
     /** Standing on single-way PvP ground (the Wilderness or another PvP zone, outside its safe spots). */
     private static inSingleWayPvp(player: Player): boolean {
         return this.singleWayByRule(player) || (Wilderness.isIn(player) && !AreaManager.inMulti(player));
@@ -886,9 +914,9 @@ export class LunarSpells {
     /**
      * NPC Contact as live casts it (rsprox 4045, rev 237): the animation, graphic and sound on the click, then 7 ticks
      * later the runes and XP go and the contact list (lunar_contact_npc) opens. Walking in between doesn't stop it.
-     * The list and the contacts are plugins/interface/NpcContact.plugin.js's.
+     * The list and the contacts are plugins/interface/NpcContact.plugin.js's, which `option` tells to skip the list.
      */
-    private static castNpcContact(player: Player, spell: LunarSpell): boolean {
+    private static castNpcContact(player: Player, spell: LunarSpell, option: number): boolean {
         // Ours: a second click while the first cast is pending is ignored, so one list costs one cast's runes.
         if (NPC_CONTACT_PENDING.has(player) || !spell.castable(player)) return true;
         NPC_CONTACT_PENDING.add(player);
@@ -911,7 +939,7 @@ export class LunarSpells {
                 NPC_CONTACT_PENDING.delete(player);
                 if (ended || !spell.canCast(player, true)) return;
                 player.getSkillManager().addExperiences(Skill.MAGIC, spell.data.experience);
-                PluginManager.emitCustomEvent("magic:npc-contact", { player });
+                PluginManager.emitCustomEvent("magic:npc-contact", { player, option });
             }
         });
         return true;

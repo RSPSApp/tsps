@@ -15,12 +15,31 @@ travel: travel_to
 
 A fresh playthrough from the Boy north of Taverley to quest complete passed: every stage (1 → 7) was reached, the rewards match the quest data, and the repeat talk and relog were checked. Open items are listed below.
 
+## Recordings
+
+Public recordings, all on normal worlds, named by their first eight characters below:
+
+| Recording (rsprox.com) | Revision, world | The quest |
+| --- | --- | --- |
+| [bbe608fb79bc4b9f86aa8fd4676cd7f4](https://rsprox.com/recordings/bbe608fb79bc4b9f86aa8fd4676cd7f4/?from=306&to=506#t306) | 243, 506 | the whole quest, t306-975 |
+| [ef3ac9a6ee9245f6afdce40dcc6918ac](https://rsprox.com/recordings/ef3ac9a6ee9245f6afdce40dcc6918ac/?from=278&to=478#t278) | 243, 388 | the whole quest, t278-927 |
+| [b02447e64d874180a1f24c071b9dc04f](https://rsprox.com/recordings/b02447e64d874180a1f24c071b9dc04f/?from=5567&to=5767#t5567) | 242, 309 | t5567-6046: the start to a catch with the ball |
+| [cc7613ae157e49439c48f565a249da63](https://rsprox.com/recordings/cc7613ae157e49439c48f565a249da63/?from=18019&to=18219#t18019) | 242, 439 | t18019-18606: the same |
+| [4dfe341f46a8418e9538f71cb8ec6564](https://rsprox.com/recordings/4dfe341f46a8418e9538f71cb8ec6564/?from=441&to=641#t441) | 242, 317 | t441-1084: the same, with two catches |
+| [b1bf9de76c2a4a679dc6cdd82a1ae867](https://rsprox.com/recordings/b1bf9de76c2a4a679dc6cdd82a1ae867/?from=718&to=918#t718) | 241, 394 | t718-1010: the start to the magnet |
+| [bf3f07c44f3d4c619a55ff8593ae3984](https://rsprox.com/recordings/bf3f07c44f3d4c619a55ff8593ae3984/?from=17258&to=17458#t17258) | 242, 601 | t17258-17438: the start to the back door |
+
+[rsprox.net 3246](https://rsprox.net/download/3246) (public, revision 233, world 367) is after the quest: the Boy's words then (t347), the potted plant with the key held (t679-682), the gate in Void knight gloves (t2312, t2497) and its shock without (t2504-2505), the basement boxes, the shut cupboard with the magnet held (t3158-3159) and the garden's back door (t5480).
+
 ## Findings
 
 Newest first. One line each, linked to its issue or PR when there is one.
 
-- **closed** Nora patrols and catches players in the garden (#1763). No recording shows a catch: the row and timing are from rsprox 2963, 3246 and 3249 and the lines, teleport and lost ball from the Wiki, while looking only the way she walks is inferred. A simulated route around the hedges reaches the fountain from any point of her patrol, walking or running.
-- **open** The Diary ground spawn (2408, at 2903,3471) has `respawn: 30` in `ground-items.json`. After it is taken it reappears 30 ticks later, so a player can carry several. The quest consumes all diaries on completion, so nothing breaks, but live OSRS behaviour is unverified; check against an RSProx capture before changing the spawn.
+- **fixed** (2026-12-25, against the recordings above) The start's message, the chat heads, the message boxes, what ends a chatbox of the quest, the pot, the cupboard, dropped cheese and its sounds, the fountain before the diary, the gate's gloves and shock, the change from form to form, the end of the fight, second balls, the catch and the reward scroll. The numbers are in the comments of `WitchsHouse.Quest.js` and in `witchs-house-capture.test.cjs`.
+- **open** (our choices, not recorded) What ends a chatbox of the quest; the ball and the shed key lost however a catch ends (a teleport, a death, a forced move or a logout as well as her own teleport), and no catch of a player whom one of those already has; no next form for a player who leaves the shed, dies or is in a forced move on the killing tick; a ball, magnet or shed key in the bank, a grave or Death's Office counted as had; the kill of a player who leaves while the wolf's body lies there; cheese dropped in the mouse's room anywhere but on 2903,3466.
+- **open** The mouse leaves after a while (Wiki); no public recording has it, so ours stays until the magnet, another cheese or a logout.
+- **open** The Diary comes back 21 or 22 ticks after it is taken, and the ball 91 to 93 (recordings above); `ground-items.json` has 30 and 100.
+- **closed** Nora patrols and catches players in the garden (#1763). The row was first read from rsprox 2963, 3246 and 3249; the public recordings above have four catches. A simulated route around the hedges reaches the fountain from any point of her patrol, walking or running.
 - **closed** After completion the front door (2861) refused everyone. As the Wiki says, the house now opens again once Grim Tales is started, for a player with the door key, and the garden stays closed: rsprox 3246 (both quests done) has "This door is locked." without the key (tick 954), the way in with it (tick 1039) and "You have already returned the boy's ball." at the back door (tick 5480). The refusal before Grim Tales starts keeps "It would be rude to break into this house."; live's line there is not recorded.
 - **open** Not checked by this run: the Boy's below-level-10 combat variant, the other shapeshifter death paths, the cupboard/box full-inventory paths, and reading the diary before the mouse step.
 - **gone** (other code) `PlayerBots.plugin.js` failed to load in a fresh worktree (`Cannot find module 'standardwebhooks'`); the plugin has since been removed. Not quest code.

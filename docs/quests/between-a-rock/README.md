@@ -121,14 +121,15 @@ cannon, the landing and the first thoughts), `Schematics.BetweenARock.js` (the p
   pickaxe box, Khorvak (agent MCP); track 4 to White Wolf Mountain (vision clip).
 - **Result:** stage 110 after Dondakan's last line, the rune pickaxe with its box; the Avatar's death
   sets 100 and lands the player at 2824,10171 with the helmet in the inventory.
-- **Not checked:** a fresh start-to-finish run, the furnace and anvil in game (unit-tested), the gold
-  boatman.
+- **Not checked:** a fresh start-to-finish run, the furnace and anvil in game (unit-tested). The boatman who
+  ships the ore came later: [docs/keldagrim.md](../../keldagrim.md#the-ore-boatman).
 
 ## Not covered
 
 - The capture's three Avatar fights picked strength, magic and magic for a player whose best skill
-  is Magic; the code keeps the Wiki's highest-stat rule. The Avatar's regeneration without enough
-  gold is not simulated.
+  is Magic; the code keeps the Wiki's highest-stat rule. Its strength follows the gold ore carried at any
+  time (Wiki): blue (level 0) and regenerating all its hitpoints under six, so it cannot be killed; level
+  125 from six; level 75 from fifteen. Keeping its share of hitpoints on a change is ours.
 - The Being's chance to speak while gold is mined is ours (one ore in two).
 - "No." to the golden helmet's question is ours: the capture never answers it (its prompts at 2344
   and 2350 were walked or talked away from), so on Smith it goes on to the smithing interface.
@@ -138,4 +139,4 @@ cannon, the landing and the first thoughts), `Schematics.BetweenARock.js` (the p
 - The puzzle's tolerance (6 pixels) is the smallest that fits the capture's solve.
 - The furnace's first two messages differ from the capture in `npc-dialogues.json` ("You heat the
   gold bar" vs "...", "to a liquid state" vs "into a liquid state").
-- The boots haggling's amount input, and the gold boatman's banking.
+- The boots haggling's amount input.

@@ -10,6 +10,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
 process.env.DISABLE_PLAYER_BOTS = "1";
+require("./helpers/clean-hook-log.cjs");
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
@@ -17,6 +18,9 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
+
+// Its star may be due, and a landing writes the server's own save.
+require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
 
 const SPAWNS = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../data/definitions/npc-spawns.json"), "utf8"));
 
@@ -28,6 +32,7 @@ before(async () => {
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
   core.RegionManager.init();
+  PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
 
@@ -78,7 +83,7 @@ function actor(t, x, y, z = 0) {
   wrap("sendMessage", (text) => ["message", text]);
   wrap("sendVarbit", (id, value) => ["varbit", id, value]);
   wrap("sendSound", (id) => ["sound", id]);
-  wrap("sendJingle", (id) => ["jingle", id]);
+  wrap("sendJingle", (id, length) => ["jingle", id, length]);
   wrap("sendItemOnInterfaces", (_uid, id) => ["item", id]);
   wrap("sendObjectAnimation", (object, animation) => ["locanim", animation?.getId?.() ?? animation?.id]);
   wrap("sendTypedMessage", (type, text) => (type === 114 ? ["line", String(text).split("|").slice(1).join("|")] : ["box", text]));
@@ -435,7 +440,7 @@ test("The Hand in the Sand plays as the revision 242 run, stage 0 to 160", async
     "I've brought what you wanted, what are you going to do?",
     "Ahh excellent, let's have those! Watch and learn...",
   ]);
-  assert.ok(rows.some(([kind, id]) => kind === "jingle" && id === 114));
+  assert.deepEqual(rows.filter(([kind, id]) => kind === "jingle" && id === 114), [["jingle", 114, 21102]]);
   assert.ok(rows.some(([kind, id]) => kind === "locanim" && id === 3037));
   assert.ok(rows.some(([kind, id]) => kind === "sound" && id === 1591));
   const firstBox = indexOf(rows, ([kind, text]) => kind === "box" && text.startsWith("The Wizard chants"));
@@ -470,14 +475,15 @@ test("The Hand in the Sand plays as the revision 242 run, stage 0 to 160", async
   // The 120 ring's Zavistic has walked off by now, so this ring's own comes first: find the one after the cutscene.
   const after = continued(secondBox);
   const back = after + indexOf(rows.slice(after), ([kind, id]) => kind === "spawn" && id === 881);
-  assert.deepEqual(rows[back], ["spawn", 881, 2597, 3086], "Zavistic beside the bell again (t8635)");
+  // Live's strolls about it meanwhile, so no tile of his own.
+  assert.ok(Math.max(Math.abs(rows[back][2] - BELL.x), Math.abs(rows[back][3] - BELL.y)) <= 4, `Zavistic by the bell, at ${rows[back].slice(2)}`);
   assert.equal(rows.when[back] - rows.when[continued(secondBox)], 10, "back at the bell 10 ticks after the second box");
   assert.equal(rows.when[indexOf(rows, ([kind, id]) => kind === "jingle" && id === 114)] - rows.when[continued(learn)], 3,
     "the copy and its jingle 3 ticks into the scene (t8596)");
   assert.deepEqual(rows.filter(([kind, , text]) => kind === "say" && text === "My sand! My lovely sand!").map(([, id, , own]) => [id, own]),
     [[5382, true]], "the cutscene's own Bert cries it overhead; the world's Bert says nothing");
   assert.ok(lines(rows).includes("There, the sand pit will now magically refill. No more work for Bert!"));
-  assert.deepEqual(at(f), [2598, 3086, 0]);
+  assert.deepEqual(at(f), [2598, 3084, 0], "the player where they rang");
   assert.equal(amount(f, ITEM.EARTH_RUNE) + amount(f, ITEM.BUCKET_OF_SAND), 0);
 
   // t8785-8828: Mazion's head (150).
@@ -493,7 +499,7 @@ test("The Hand in the Sand plays as the revision 242 run, stage 0 to 160", async
   assert.equal(stage(f), 160);
   assert.equal(varbit(f, 1535), 2);
   assert.equal(varbit(f, 1536), 1);
-  assert.ok(rows.some(([kind, id]) => kind === "jingle" && id === 152));
+  assert.deepEqual(rows.filter(([kind, id]) => kind === "jingle" && id === 152), [["jingle", 152, 6325]]);
   assert.equal(amount(f, ITEM.HEAD), 0);
 });
 
@@ -567,11 +573,11 @@ test("a logout in the sandpit cutscene saves the player at the bell, the step to
     tick(f);
   }
   assert.ok(f.log.some(([kind, id]) => kind === "jingle" && id === 114), "the cutscene began");
-  assert.deepEqual(f.p.getAttribute("hand-in-the-sand:scene-exit"), [2598, 3086, 0], "the bell is saved as the way out");
+  assert.deepEqual(f.p.getAttribute("hand-in-the-sand:scene-exit"), [2598, 3084, 0], "the tile by the bell is saved as the way out");
   // The core's logout: the player leaves the scene's area, then the plugins' logout hooks.
   f.p.getArea().leave(f.p, true);
   PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
-  assert.deepEqual(at(f), [2598, 3086, 0], "saved beside the bell");
+  assert.deepEqual(at(f), [2598, 3084, 0], "saved beside the bell");
   assert.equal(f.p.getAttribute("hand-in-the-sand:scene-exit") ?? null, null, "nothing left to recover");
   assert.equal(stage(f), 130);
   assert.equal(amount(f, ITEM.EARTH_RUNE), 5);

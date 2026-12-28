@@ -227,6 +227,9 @@ itself (logs end up in `server.log` and journald):
 [world-admin] world config page: http://localhost:49600/?token=<token from data/definitions/world-admin.token>
 ```
 
+With the root `yarn start` the line starts with `[local-panel]` instead. While the page only opens
+on the server's own machine, the next line says so and gives the SSH tunnel command.
+
 Open `http://localhost:<port>/?token=<token from that file>` in a browser. The token is
 generated once and kept in the gitignored `data/definitions/world-admin.token`, so the link
 (and the page's cookie) stays valid across restarts until that file is deleted: treat the link

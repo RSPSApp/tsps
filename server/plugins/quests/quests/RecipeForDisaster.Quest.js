@@ -4,7 +4,7 @@
  */
 module.exports = function registerRecipeForDisasterQuest(api) {
   const { CombatType, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
-  const { registerQuest, QUEST_POINTS_ATTRIBUTE, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, QUEST_POINTS_ATTRIBUTE, refreshQuestList, loadTranscripts, questStartMessage, restoreAtCompletion } = require("../QuestRuntime");
   const CameraShake = require("../../interface/CameraShake.plugin");
 
   const PAGE = "Recipe for Disaster/Another Cook's Quest";
@@ -130,8 +130,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   const AWOWOGEI_MONKEYS_BRIEFED = 4096;
   /** Tchiki nuts picked from the bush (hundred_ilm_nuts 20, RFD-KingAwowogei tick 4213). */
   const AWOWOGEI_TCHIKI_TAKEN = 8192;
-  /** A red banana being pulled down (hundred_ilm_red_banana_tree 2, ticks 4081-4084). */
+  /** Using the rope on the red banana tree, until the banana is down. */
   const AWOWOGEI_PICKING = new WeakSet();
+  /** South-west of the tree (15580 at 2696,2785, two wide), where it is pulled down. */
+  const RED_BANANA_TREE_PULL_TILE = [2696, 2784];
   const ORDINARY_BANANAS = [ItemIdentifiers.BANANA, ItemIdentifiers.BANANA_2];
   const ORDINARY_NUTS = [ItemIdentifiers.MONKEY_NUTS, ItemIdentifiers.MONKEY_NUTS_2];
   const START_HOOK = "quest:recipe-for-disaster:start";
@@ -1822,6 +1824,17 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         "I think I'll leave it.", () => player.sendMessage("You leave the fishcake for now.")) })));
   }
   /**
+   * Wiki transcript (Freeing King Awowogei, "Eating stuffed snake"): Eat asks first; No just closes. It names no
+   * stage, so it always asks, as the cooked jubbly's recorded prompt does.
+   */
+  function confirmSnakeEat(request) {
+    if (request.itemId !== ItemIdentifiers.STUFFED_SNAKE) return;
+    request.held = true;
+    api.sendMultiChatboxPrompt(request.player, "Are you sure you want to eat the cooked snake?",
+      "Yes", () => request.eat(),
+      "No", () => {});
+  }
+  /**
    * Hides only come from the sea bed, and the Wiki says they "will disappear" on surfacing (no recording
    * surfaces with any). Main's line is kept for the message.
    */
@@ -2053,6 +2066,14 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     });
   }
 
+  // Use the two clicked slots. Extra ingredients (Pirate Pete's fishcake) have no selected slot.
+  function takeIngredient(event, id) {
+    const inventory = event.player.getInventory();
+    const slot = event.usedItemId === id ? event.usedItemSlot : event.usedWithItemId === id ? event.usedWithItemSlot : undefined;
+    if (slot === undefined) inventory.deleteNumber(id, 1);
+    else inventory.deleteAtSlot(slot, 1);
+  }
+
   function isItemPair(event, first, second) {
     return (event.usedItemId === first && event.usedWithItemId === second)
       || (event.usedItemId === second && event.usedWithItemId === first);
@@ -2072,6 +2093,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function handlePirateFoodItems(event) {
     const { player } = event;
     if (stage(player) < STAGE_OPENING_COMPLETE || stage(player) >= STAGE_COMPLETE || hasFlag(player, 4)) return;
+    const inventory = player.getInventory();
     // Someone who knows the steak sandwich is asked which to make, by Below Ice Mountain (rsprox 1636). Bread used on the
     // knife is still the breadcrumbs' own, with Murphy's line.
     if (event.usedItemId === ItemIdentifiers.KNIFE && isItemPair(event, ItemIdentifiers.BREAD, ItemIdentifiers.KNIFE)) {
@@ -2089,8 +2111,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     for (const [ingredient, tool, output, line] of recipes) {
       if (!isItemPair(event, ingredient, tool)) continue;
       event.handled = true;
-      player.getInventory().deleteNumber(ingredient, 1);
-      player.getInventory().adds(output, 1);
+      takeIngredient(event, ingredient);
+      inventory.adds(output, 1);
       const grinding = tool === ItemIdentifiers.PESTLE_AND_MORTAR;
       player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, line);
       if (grinding) player.getPacketSender().sendSoundEffect(2608, 1, 0, 255);
@@ -2109,8 +2131,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         player.sendMessage("The recipe calls for ground cod, ground kelp, ground giant crab meat and breadcrumbs.");
         return;
       }
-      for (const id of pieces) player.getInventory().deleteNumber(id, 1);
-      player.getInventory().adds(ItemIdentifiers.RAW_FISHCAKE, 1);
+      for (const id of pieces) takeIngredient(event, id);
+      inventory.adds(ItemIdentifiers.RAW_FISHCAKE, 1);
       const { startTranscript } = require("../QuestRuntime");
       startTranscript(api, player, NpcIdentifiers.COOK, PIRATE_PAGE, "finishing-up-combining-the-ingredients");
     }
@@ -2119,14 +2141,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function handleAction(event) {
     const { player, stepId, action } = event;
     if (event.handled || stage(player) === 0) return;
-    if (stepId === "kMq9sJ" && action === "receive") {
-      if (!has(player, ItemIdentifiers.FRUIT_BLAST) || !has(player, ItemIdentifiers.ASHES) || !hasSpace(player)) return;
-      player.getInventory().deleteNumber(ItemIdentifiers.FRUIT_BLAST, 1);
-      player.getInventory().deleteNumber(ItemIdentifiers.ASHES, 1);
-      player.getInventory().adds(ItemIdentifiers.DIRTY_BLAST, 1);
-      event.handled = true;
-      return;
-    }
     // "You both gather around the cauldron": live ends the conversation here and plays the explosion as a scene.
     if (GOBLIN_COOK_IDS.has(event.npcId) && stepId === "fASNA-") {
       if (charcoalHeld(player) === null) return;
@@ -2373,16 +2387,17 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   // RFD-EvilDave capture (2026-12-16, ticks 1232-3160): every hell-rat the cat catches leaves its ashes
   // (others see them after 100 ticks) and one spice of 1-4 doses, owner-only, both for 200 ticks, with
   // no game message. Wiki (Hell-Rat): before Doris has been spoken to it leaves only the ashes.
-  function dropDaveSpice({ player, verminName, location }) {
+  function dropDaveSpice({ player, vermin, verminName, location }) {
     if (verminName !== "Hell-Rat" || !location) return;
+    const area = vermin?.getPrivateArea?.() ?? null; // the rat's, wherever the cat's owner is by now
     api.getItemOnGroundManager().registerLocation(player, new api.core.Item(ItemIdentifiers.ASHES, 1), location.clone(),
-      player.getPrivateArea(), { despawnDelay: 200 });
+      area, { despawnDelay: 200 });
     if (stage(player) < STAGE_OPENING_COMPLETE || !(Number(player.getAttribute(DAVE_STATE_ATTRIBUTE)) & 2)) return;
     const spice = DAVE_SPICES[Math.floor(Math.random() * DAVE_SPICES.length)];
     const dose = 1 + Math.floor(Math.random() * spice.ids.length);
     const { Item, Location } = api.core;
     api.getItemOnGroundManager().registerLocation(player, new Item(spice.ids[spice.ids.length - dose], 1),
-      new Location(location.getX(), location.getY(), location.getZ()), player.getPrivateArea(),
+      new Location(location.getX(), location.getY(), location.getZ()), area,
       { goesGlobal: false, despawnDelay: 200 });
   }
 
@@ -2633,6 +2648,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   function openRescueScroll(player, scroll) {
     const sender = player.getPacketSender();
     const uid = (child) => (153 << 16) | child;
+    restoreAtCompletion(api, player);
     sender.sendJingle(152, 0); // quest complete 1
     sender.sendInterfaceRemoval();
     sender.sendInterfaceScript(2524, [-1, -1]);
@@ -2964,26 +2980,19 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       && [usedItemId, usedWithItemId].includes(ItemIdentifiers.ASHES)) {
       event.handled = true;
       const { startTranscript } = require("../QuestRuntime");
-      startTranscript(api, player, NpcIdentifiers.COOK, PAGE, "d-j-vu-using-ashes-on-a-fruit-blast");
+      // Normal worlds 2a1242bd t224 and eccb0e89 t3365: the lower input slot holds
+      // the drink while the player is speaking, whichever ingredient was there.
+      const { usedItemSlot, usedWithItemSlot } = event;
+      const inventory = player.getInventory();
+      if (inventory.get(usedItemSlot)?.getId() !== usedItemId
+        || inventory.get(usedWithItemSlot)?.getId() !== usedWithItemId) return;
+      inventory.setItem(Math.min(usedItemSlot, usedWithItemSlot), new api.core.Item(ItemIdentifiers.DIRTY_BLAST, 1))
+        .setItem(Math.max(usedItemSlot, usedWithItemSlot), new api.core.Item(-1, 0)).refreshItems();
+      startTranscript(api, player, NpcIdentifiers.COOK, PAGE, "d-j-vu-using-ashes-on-a-fruit-blast",
+        steps => steps.filter(step => step.id !== "kMq9sJ"));
       return;
     }
-    const fruitCuts = new Map([
-      [ItemIdentifiers.PINEAPPLE, ItemIdentifiers.PINEAPPLE_CHUNKS],
-      [ItemIdentifiers.LEMON, ItemIdentifiers.LEMON_SLICES],
-      [ItemIdentifiers.ORANGE, ItemIdentifiers.ORANGE_SLICES],
-    ]);
-    const fruit = usedItemId === ItemIdentifiers.KNIFE ? usedWithItemId
-      : usedWithItemId === ItemIdentifiers.KNIFE ? usedItemId : null;
-    if (fruitCuts.has(fruit)) {
-      event.handled = true;
-      if (!hasSpace(player)) {
-        player.sendMessage("You need an empty inventory slot to cut that fruit.");
-        return;
-      }
-      player.getInventory().deleteNumber(fruit, 1);
-      player.getInventory().adds(fruitCuts.get(fruit), 1);
-      return;
-    }
+    // Leave knife use to Gnome Cooking so players still choose how to cut the fruit.
     const shaker = ItemIdentifiers.COCKTAIL_SHAKER;
     if (![usedItemId, usedWithItemId].includes(shaker)) return;
     event.handled = true;
@@ -3704,8 +3713,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     for (const [first, second, results, done, sound, message, game] of recipes) {
       if (!isItemPair(event, first, second)) continue;
       event.handled = true;
-      player.getInventory().deleteNumber(first, 1);
-      player.getInventory().deleteNumber(second, 1);
+      takeIngredient(event, first);
+      takeIngredient(event, second);
       for (const result of results) player.getInventory().adds(result, 1);
       setAmikThingsDone(player, done);
       if (game) player.sendMessage(message);
@@ -3716,7 +3725,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     }
     if (isItemPair(event, ItemIdentifiers.DRAMEN_BRANCH, ItemIdentifiers.PESTLE_AND_MORTAR)) {
       event.handled = true;
-      player.getInventory().deleteNumber(ItemIdentifiers.DRAMEN_BRANCH, 1);
+      takeIngredient(event, ItemIdentifiers.DRAMEN_BRANCH);
       player.getInventory().adds(ItemIdentifiers.CINNAMON, 1);
       player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You grind the branch into powder.");
       player.getPacketSender().sendSoundEffect(2608, 1, 0, 255);
@@ -3905,7 +3914,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const derived = briefed ? 20 : state & 64 ? 10 : 0;
     return Math.max(saved === 15 ? 20 : saved, derived);
   }
-  function syncAwowogeiQuestVarbits(player) {
+  function syncAwowogeiQuestVarbits(player, pulling = false) {
     const state = awowogeiState(player);
     const freed = awowogeiQuestStage(player) >= 50;
     const sender = player.getPacketSender();
@@ -3918,7 +3927,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     sender.sendVarbit(1917, freed ? 0 : state & AWOWOGEI_SNAKE_FOUND ? 10 : 0);
     // hundred_ilm_red_banana_tree: 1 once told of the tree (726), 2 while a banana is pulled down,
     // 3 once one has been (4081-4084, 4098-4101); it stays 3 after the hand-in.
-    sender.sendVarbit(1918, AWOWOGEI_PICKING.has(player) ? 2
+    sender.sendVarbit(1918, pulling ? 2
       : state & AWOWOGEI_RED_TREE_FOUND ? 3 : state & 16 ? 1 : 0);
   }
   function setAwowogeiStage(player, value) {
@@ -4161,21 +4170,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         return;
       }
       if (!hasSpace(player)) return player.sendMessage("You do not have space in your inventory for that item.");
-      // Ticks 4081-4084: the gorilla pulls the tree down (seqs 3479 and 3478, sound 1032), the tree
-      // is 2, and the banana comes three ticks later.
-      AWOWOGEI_PICKING.add(player);
-      player.performAnimation(new api.core.Animation(3479));
-      player.getPacketSender().sendSound(1032, 1, 0);
-      syncAwowogeiQuestVarbits(player);
-      api.core.TaskManager.submit(new api.core.CountdownTask(player, 3, () => {
-        AWOWOGEI_PICKING.delete(player);
-        if (player.isRegistered?.() === false) return;
-        if (hasSpace(player) && !has(player, ItemIdentifiers.RED_BANANA)) {
-          player.getInventory().adds(ItemIdentifiers.RED_BANANA, 1);
-          player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, awowogeiState(player) | AWOWOGEI_RED_TREE_FOUND);
-        }
-        syncAwowogeiQuestVarbits(player);
-      }));
+      pullRedBananaTree(player, event.object);
       return;
     }
     const objectDefinition = event.object?.getDefinition?.();
@@ -4206,6 +4201,43 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       }
       cookStuffedSnake(player);
     }
+  }
+
+  /**
+   * The gorilla pulls the tree down (RFD-KingAwowogei ticks 4080-4084 and 4097-4101; rsprox.com 545344de ticks
+   * 1459-1463): a tick after the use they step to the tree's south-west and it bends with them (seq 3478 on the tree,
+   * 3479 on the player, rope and all) while hundred_ilm_red_banana_tree is 2; the banana comes three ticks later.
+   */
+  function pullRedBananaTree(player, tree) {
+    const { Animation, CountdownTask, Location, TaskManager } = api.core;
+    const queue = player.getMovementQueue();
+    const [x, y] = RED_BANANA_TREE_PULL_TILE;
+    AWOWOGEI_PICKING.add(player);
+    // Released only while the hold is still ours: a death or another scene may have taken its own since.
+    const hold = queue.reset().setBlockMovement(true).getBlockMovementGeneration();
+    const serial = player.getTeleportSerial();
+    const stays = () => player.isRegistered() && player.getHitpoints() > 0 && player.getTeleportSerial() === serial;
+    const letGo = () => {
+      AWOWOGEI_PICKING.delete(player);
+      if (queue.getBlockMovementGeneration() === hold) queue.setBlockMovement(false);
+      syncAwowogeiQuestVarbits(player);
+    };
+    TaskManager.submit(new CountdownTask(player, 1, () => {
+      if (!stays()) return letGo();
+      const at = player.getLocation();
+      if (at.getY() === y && at.getX() === x + 1) queue.stepWhileHeld(-1, 0);
+      player.setPositionToFace(new Location(x, y + 1, 0));
+      syncAwowogeiQuestVarbits(player, true);
+      player.performAnimation(new Animation(3479));
+      player.getPacketSender().sendObjectAnimation(tree, new Animation(3478)).sendSound(1032, 1, 0);
+      TaskManager.submit(new CountdownTask(player, 3, () => {
+        if (stays() && equippedMonkey(player, GORILLA_GREEGREE_IDS) && hasSpace(player) && !has(player, ItemIdentifiers.RED_BANANA)) {
+          player.getInventory().adds(ItemIdentifiers.RED_BANANA, 1);
+          player.setAttribute(AWOWOGEI_STATE_ATTRIBUTE, awowogeiState(player) | AWOWOGEI_RED_TREE_FOUND);
+        }
+        letGo();
+      }));
+    }));
   }
 
   /**
@@ -4250,6 +4282,14 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const playerLocation = event.player.getLocation();
     const objectLocation = event.object?.getLocation?.();
     if (!objectLocation) return;
+    if (isBananaTree) {
+      // Only the two tiles south of it are walkable. Live ends on 2697,2784 from the east and from the north
+      // (545344de ticks 1455-1458), and uses the pull tile itself from there (RFD-KingAwowogei tick 4096).
+      const [x, y] = RED_BANANA_TREE_PULL_TILE;
+      const south = playerLocation.getX() <= x && playerLocation.getY() <= y;
+      event.destination = { x: south ? x : x + 1, y, z: 0 };
+      return;
+    }
     const definition = event.object.getDefinition?.();
     const size = Math.max(definition?.getSizeX?.() ?? 1, definition?.getSizeY?.() ?? 1);
     const reach = Math.max(
@@ -4259,8 +4299,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       playerLocation.getY() - (objectLocation.getY() + size - 1),
       0
     );
-    // This shore tree's footprint blocks every adjacent route mask. Once the
-    // player reaches its footprint, use the current tile for the interaction.
+    // The rock is used from the tile the player has come to beside it.
     if (reach <= 2) event.destination = { x: playerLocation.getX(), y: playerLocation.getY(), z: playerLocation.getZ() };
   }
 
@@ -5279,7 +5318,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     setAwowogeiBits(player, AWOWOGEI_SNAKE_FOUND);
     const { ItemOnGroundManager, Item } = api.core;
     const at = event.npc?.getLocation?.() ?? player.getLocation();
-    ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.SNAKE_CORPSE, 1), at);
+    ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.SNAKE_CORPSE, 1), at, event.npc?.getPrivateArea?.());
   }
 
   /** The drop table's "Always" corpse is the one handleBigSnakeDeath gives; left in, a kill drops two (#8321). */
@@ -5801,6 +5840,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onItemAction("Spicy stew", { Smell: handleDaveStewSmell });
   api.onNpcDeath(handlePirateCrabDeath);
   api.onCustomEvent("food:confirm", confirmFishcakeEat);
+  api.onCustomEvent("food:confirm", confirmSnakeEat);
   api.onCustomEvent("player:died", handlePirateDied);
   api.onNpcDeath(handleAmikCombatDrop);
   api.onGroundItemPickup(handleAmikPickup);

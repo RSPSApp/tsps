@@ -2,6 +2,7 @@
 // Tai Bwo Wannai Trio's journal: every line Quest Helper compares is there from its part-step on, and not before.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 const { lines, open } = require("./helpers/quest-journal.cjs").questJournal("tai_bwo_wannai_trio");
 
 const BLUE = "<col=000080>", RED = "<col=800000>";

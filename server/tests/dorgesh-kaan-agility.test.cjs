@@ -23,6 +23,9 @@ const { NPCOptionPacketListener } = require("../dist/net/packet/impl/NPCOptionPa
 const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacketListener");
 const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+const MithGrapple = require("../plugins/skills/agility/MithGrapple.Agility");
+
+MithGrapple.breakChance = 0; // no grapple breaks but where a test says so (catherby-grapple.test.cjs)
 
 const CABLE = 22569;
 const LADDER = 22564;

@@ -28,9 +28,14 @@
  *   and cutscene_force_sidepanel on at take-off, off as the controls hand back (ticks 1640, 2099).
  * - Enlightened Journey's own flight to Taverley ("balloon-transport:quest-flight") flies the same
  *   controls without opening a route or giving XP; a landing is told to the quest
- *   ("balloon-transport:flight-landed") once the player is moved, a crash
+ *   ("balloon-transport:flight-landed") on the tick a route would open, three before the player is moved, a crash
  *   ("balloon-transport:flight-crashed") as the screen fades back in, and a route's crashSites can
  *   name where each screen's crash comes down.
+ * - A death, a teleport or any other move away calls the flight off, at the controls and on every tick of its way down:
+ *   the controls, the black screen and the music go and the side tabs come back, wherever the player then is. What the
+ *   landing gave a tick after the controls closed (the quest's stage, or the route and its XP) stays given; called off
+ *   before that, nothing is. The logs are gone, as after a crash. Ours: no public recording shows one.
+ * - While the flight has the player, Escape, world clicks, the run orb and the side tabs do nothing.
  *
  * The routes' screens are plugins/world/data/balloon-routes.json, every one captured: the Crafting
  * Guild's in rsprox 226/01702, Taverley's, the Grand Tree's, Castle Wars' and Varrock's in the
@@ -40,6 +45,8 @@ const fs = require("fs");
 const path = require("path");
 const Common = require("./Common.BalloonTransport");
 const Storage = require("./Storage.BalloonTransport");
+const { taken } = require("../Landing");
+const { holdSceneClicks } = require("../../quests/QuestScenes");
 
 const FLIGHT_INTERFACE = "zep_interface";
 const SIDE_INTERFACE = "zep_interface_side";
@@ -96,6 +103,12 @@ const CLOSED_TABS = [
   { slot: 87, group: 116 },
   { slot: 88, group: 216 },
 ];
+/** The groups whose clicks wait while a flight has the player: every side tab it closes, the quest list and the spellbooks. */
+const QUEST_LIST = 399;
+const SPELLBOOK = 218;
+const HELD_GROUPS = new Set([COMBAT_TAB.group, PRAYER_TAB.group, SPELLBOOK, QUEST_LIST, ...CLOSED_TABS.map(({ group }) => group)]);
+/** The option Examine arrives as. */
+const EXAMINE_OP = 10;
 const SUCCESS = { closeAt: 0, routeAt: 1, landAt: 4, fadeInAt: 5, overlayAt: 8 };
 const BLACK_OUT = [0, 0, 0, 0, 0];
 const FADE_IN = [0, 0, 0, 255, 50];
@@ -103,8 +116,8 @@ const FADE_IN = [0, 0, 0, 255, 50];
 let routes = null;
 /** Players at the controls -> their flight. */
 const flights = new Map();
-/** Players with the Entrana bail box up: its continue, or an Escape, clears the fade overlay. */
-const bailBoxes = new WeakSet();
+/** Players with the Entrana bail box up -> the fade overlay it left mounted, which its continue or an Escape clears. */
+const bailBoxes = new WeakMap();
 /** Delayed quest launches are invalidated by logout, even if the same player reconnects. */
 const pendingQuestFlights = new WeakMap();
 
@@ -207,7 +220,7 @@ function reopenSideTabs(player) {
  */
 function takeOff(player, station, logs, source, { opensRoute = true } = {}) {
   const route = data().routes[station.key];
-  if (!route || inFlight(player)) return false;
+  if (!route || inFlight(player) || taken(player)) return false;
   if (!Storage.pay(player, station, logs, source)) return false;
   Storage.tellPaid(player, station, source);
   const flight = { station, route, opensRoute, screen: 0, dist: 0, height: route.startHeight, sandbags: START.sandbags, logs: START.logs, queue: [], waiting: 0, done: false };
@@ -228,26 +241,27 @@ function takeOff(player, station, logs, source, { opensRoute = true } = {}) {
   sender.sendSound(MOVE_SOUND, 1, 0);
   setVarbit(player, MINIMAP_STATE, MINIMAP_OFF);
   for (const name of CUTSCENE_VARBITS) setVarbit(player, name, 1);
-  const movement = player.getMovementQueue();
-  movement.reset();
-  movement.setBlockMovement(true);
+  hold(player, flight);
+  flight.serial = player.getTeleportSerial?.();
   tickLoop(player, flight);
   return true;
 }
 
-/** One move a tick at most, clicks queued (the recordings' cadence). */
+/**
+ * The flight's own clock, until it is over. At the controls one move a tick at most, clicks queued (the recordings'
+ * cadence); after them its `steps`, by ticks since the controls closed. Each tick first makes sure the player is still in it.
+ */
 function tickLoop(player, flight) {
   const { Task, TaskManager } = Common.core;
   TaskManager.submit(new (class extends Task {
     constructor() {
-      super(1, player, false);
+      super(1, null, false);
     }
 
     execute() {
-      if (flight.done || !player.isRegistered()) {
-        this.stop();
-        return;
-      }
+      if (flights.get(player) !== flight) return this.stop();
+      if (!aboard(player, flight)) return callOff(player, flight);
+      if (flight.done) return flight.steps[++flight.age]?.();
       if (flight.waiting > 0) flight.waiting--;
       if (flight.waiting === 0 && flight.queue.length) move(player, flight, flight.queue.shift());
     }
@@ -310,16 +324,36 @@ function closeControls(player) {
 }
 
 /**
- * The controls are done, but the flight stays the player's until it has set them down: no other
- * flight starts meanwhile, and its delayed steps (`owns`) stand down if the player dies or leaves.
+ * The controls are done, but the flight stays the player's until its last step: no other flight starts meanwhile.
+ * `steps`: what happens how many ticks after this one.
  */
-function end(player, flight) {
+function comeDown(player, flight, steps) {
   flight.done = true;
+  flight.age = 0;
+  flight.steps = steps;
+  closeControls(player);
+  fade(player, flight, BLACK_OUT);
 }
 
-function owns(player, flight) {
-  return flights.get(player) === flight && player.isRegistered?.() !== false
-    && player.isDyingReturn?.() !== true && (player.getHitpoints?.() ?? 1) > 0;
+/** The flight's fade, remembered so that only this one is ever closed: a later trip's own is left alone. */
+function fade(player, flight, args) {
+  Common.fade(player, args);
+  flight.overlay = player.getPacketSender().getSubInterfaceAt(Common.OVERLAY_ATMOSPHERE_UID);
+}
+
+function closeOverlay(player, overlay) {
+  if (overlay) player.getPacketSender().closeSubInterfaceMount(overlay);
+}
+
+/** Whether the player is still where the flight has them. */
+function aboard(player, flight) {
+  return player.isRegistered() && !taken(player) && player.getTeleportSerial?.() === flight.serial;
+}
+
+/** The flight's own move. */
+function setDown(player, flight, tile) {
+  player.moveTo(Common.tile(tile));
+  flight.serial = player.getTeleportSerial?.();
 }
 
 /** The flight is over: the player may fly again. */
@@ -327,68 +361,114 @@ function finish(player, flight) {
   if (flights.get(player) === flight) flights.delete(player);
 }
 
-function release(player) {
-  player.getMovementQueue().setBlockMovement(false);
+function hold(player, flight) {
+  const movement = player.getMovementQueue();
+  movement.reset();
+  movement.setBlockMovement(true);
+  flight.held = true;
+  flight.hold = movement.getBlockMovementGeneration?.();
+}
+
+/** The player may move again. A death, a teleport or whoever else has taken hold of them since lets go in its own time. */
+function release(player, flight) {
+  if (!flight.held) return;
+  flight.held = false;
+  const movement = player.getMovementQueue();
+  if (movement.getBlockMovementGeneration?.() === flight.hold) movement.setBlockMovement(false);
+}
+
+/** The minimap and the side tabs come back. */
+function restoreScreen(player, flight, logout = false) {
+  if (flight.restored) return;
+  flight.restored = true;
+  if (!logout) reopenSideTabs(player);
   setVarbit(player, MINIMAP_STATE, 0);
   for (const name of CUTSCENE_VARBITS) setVarbit(player, name, 0);
 }
 
-/** The captured landing: black, the route at T+1, the arrival at T+4, the fade back at T+5. */
+/** While true the flight's song plays on, whatever area the player stands in. */
+function holdMusic(player, held) {
+  player.setAttribute(Common.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE, held);
+}
+
+/** Something else has the player: the flight lets go of them on this tick. What a landing has given stays given. */
+function callOff(player, flight, logout = false) {
+  finish(player, flight);
+  if (!flight.done) closeControls(player);
+  else if (!logout) closeOverlay(player, flight.overlay);
+  restoreScreen(player, flight, logout);
+  release(player, flight);
+  holdMusic(player, false);
+}
+
+/** What the landing gives: the route with its 2,000 Firemaking XP, or the quest's own stage. */
+function give(player, { opensRoute, station }) {
+  if (!opensRoute) return Common.api.emitCustomEvent("balloon-transport:flight-landed", { player, station: station.key });
+  Common.openRoute(player, station);
+  player.getSkillManager().addExperience(Common.core.Skill.FIREMAKING, Common.data.unlockXp, true);
+}
+
+/**
+ * The captured landing: black; at T+1 the side tabs, and the route or the quest's stage; the arrival at T+4, the fade
+ * back at T+5. As its overlay closes the area's music starts and the player may move (rsprox bcc1c3e9 tick 2695, where
+ * `busy` ends too, 55eb9510 tick 2198, 0dd7e0e5 tick 1647, 077a870d tick 12086, ff1f4e0f tick 7366).
+ */
 function land(player, flight) {
-  end(player, flight);
-  closeControls(player);
-  Common.fade(player, BLACK_OUT);
   const { station } = flight;
   const open = (logout = false) => {
     if (flight.opened) return;
     flight.opened = true;
-    if (!logout) reopenSideTabs(player);
-    release(player);
-    if (!flight.opensRoute) return;
-    Common.openRoute(player, station);
-    player.getSkillManager().addExperience(Common.core.Skill.FIREMAKING, Common.data.unlockXp, true);
+    restoreScreen(player, flight, logout);
+    give(player, flight);
   };
   flight.arrive = (logout = false) => {
     if (flight.arrived) return;
     open(logout);
     flight.arrived = true;
     player.sendMessage(flight.route.arrive);
-    player.moveTo(Common.tile(station.land));
-    Common.api.emitCustomEvent("balloon-transport:flight-landed", { player, station: station.key });
+    setDown(player, flight, station.land);
   };
-  Common.later(SUCCESS.routeAt, () => owns(player, flight) && open());
-  Common.later(SUCCESS.landAt, () => owns(player, flight) && flight.arrive());
-  Common.later(SUCCESS.fadeInAt, () => owns(player, flight) && Common.fade(player, FADE_IN));
-  Common.later(SUCCESS.overlayAt, () => {
-    if (owns(player, flight)) Common.closeFade(player);
-    finish(player, flight);
+  holdMusic(player, true);
+  comeDown(player, flight, {
+    [SUCCESS.routeAt]: () => open(),
+    [SUCCESS.landAt]: () => flight.arrive(),
+    [SUCCESS.fadeInAt]: () => fade(player, flight, FADE_IN),
+    [SUCCESS.overlayAt]: () => {
+      holdMusic(player, false);
+      closeOverlay(player, flight.overlay);
+      release(player, flight);
+      finish(player, flight);
+    },
   });
 }
 
-/** Coming down off the route (Wiki): the logs are gone, nothing opens. `crashed` is told on. */
-function comeDown(player, flight, message, site, crashed) {
-  end(player, flight);
-  closeControls(player);
-  Common.fade(player, BLACK_OUT);
-  player.sendMessage(message);
+/** Set down without having landed: the tile, the side tabs and the player's own steps back. */
+function arriveAt(player, flight, site) {
   flight.arrive = (logout = false) => {
     if (flight.arrived) return;
     flight.arrived = true;
-    if (!logout) reopenSideTabs(player);
-    release(player);
-    player.moveTo(Common.tile(data().crashSites[site]));
+    restoreScreen(player, flight, logout);
+    release(player, flight);
+    setDown(player, flight, data().crashSites[site]);
   };
-  Common.later(SUCCESS.routeAt, () => owns(player, flight) && flight.arrive());
-  // Told as the screen fades back in: a conversation started on the teleport's tick is cleared.
-  Common.later(SUCCESS.landAt, () => {
-    if (!owns(player, flight)) return;
-    Common.fade(player, FADE_IN);
-    if (crashed) Common.api.emitCustomEvent("balloon-transport:flight-crashed", { player, station: flight.station.key, screen: flight.screen, site });
+}
+
+/** Coming down off the route (Wiki): the logs are gone, nothing opens. */
+function crashAt(player, flight, site) {
+  arriveAt(player, flight, site);
+  comeDown(player, flight, {
+    [SUCCESS.routeAt]: () => flight.arrive(),
+    // Told as the screen fades back in: a conversation started on the teleport's tick is cleared.
+    [SUCCESS.landAt]: () => {
+      fade(player, flight, FADE_IN);
+      Common.api.emitCustomEvent("balloon-transport:flight-crashed", { player, station: flight.station.key, screen: flight.screen, site });
+    },
+    [SUCCESS.overlayAt]: () => {
+      closeOverlay(player, flight.overlay);
+      finish(player, flight);
+    },
   });
-  Common.later(SUCCESS.overlayAt, () => {
-    if (owns(player, flight)) Common.closeFade(player);
-    finish(player, flight);
-  });
+  player.sendMessage(CRASHED);
 }
 
 /**
@@ -396,27 +476,33 @@ function comeDown(player, flight, message, site, crashed) {
  * a tick later the tile, the tabs, the fade in and the message box, its continue clearing the overlay.
  */
 function landOnEntrana(player, flight) {
-  end(player, flight);
-  closeControls(player);
-  Common.fade(player, BLACK_OUT);
-  flight.arrive = (logout = false) => {
-    if (flight.arrived) return;
-    flight.arrived = true;
-    if (!logout) reopenSideTabs(player);
-    release(player);
-    player.moveTo(Common.tile(data().crashSites.entrana));
-  };
-  Common.later(1, () => {
-    if (owns(player, flight)) {
+  arriveAt(player, flight, "entrana");
+  comeDown(player, flight, {
+    [SUCCESS.routeAt]: () => {
       flight.arrive();
-      Common.fade(player, FADE_IN);
-      bailBoxes.add(player);
-      messageBox(player, BAILED, () => {
-        bailBoxes.delete(player);
-        Common.closeFade(player);
-      });
-    }
-    finish(player, flight);
+      fade(player, flight, FADE_IN);
+      finish(player, flight);
+      bailBoxes.set(player, flight.overlay);
+      messageBox(player, BAILED, () => clearBailBox(player));
+      watchBailBox(player, player.getDialogueManager().getCurrent?.());
+    },
+  });
+}
+
+function clearBailBox(player) {
+  const overlay = bailBoxes.get(player);
+  bailBoxes.delete(player);
+  closeOverlay(player, overlay);
+}
+
+/** The box can also go without its continue or Escape (the run orb), or its reader (a teleport, a death): the overlay goes too. */
+function watchBailBox(player, box, serial = player.getTeleportSerial?.()) {
+  if (!box) return;
+  Common.later(1, () => {
+    if (!bailBoxes.has(player) || !player.isRegistered()) return;
+    const reading = player.getDialogueManager().getCurrent() === box && !taken(player) && player.getTeleportSerial?.() === serial;
+    if (reading) watchBailBox(player, box, serial);
+    else clearBailBox(player);
   });
 }
 
@@ -437,14 +523,9 @@ function messageBox(player, text, then) {
 function crash(player, flight) {
   const { route, screen } = flight;
   if (screen === 0) return landOnEntrana(player, flight);
-  comeDown(player, flight, CRASHED, route.crashSites?.[screen] ?? route.crashSite, true);
+  crashAt(player, flight, route.crashSites?.[screen] ?? route.crashSite);
 }
 
-/** Bail: over Entrana it lands safely; past it the balloon crashes. */
-function bail(player, flight) {
-  if (flight.screen === 0) landOnEntrana(player, flight);
-  else crash(player, flight);
-}
 
 const CRASHED = "The balloon crashes.";
 const BAILED = "You bail, but land safely on Entrana.";
@@ -454,27 +535,28 @@ function controlClick(event) {
   const group = event.groupId ?? (buttonId >>> 16);
   if (group !== cache().getInterfaceId(SIDE_INTERFACE)) return;
   const flight = flights.get(event.player);
-  if (!flight || flight.done) return;
+  if (!flight || flight.done || !aboard(event.player, flight)) return;
   const child = event.childId ?? (buttonId & 0xffff);
   const name = [...Object.keys(CONTROLS), BAIL].find((button) => (component(`${SIDE_INTERFACE}:${button}`) & 0xffff) === child);
   if (!name) return;
   event.handled = true;
-  if (name === BAIL) return bail(event.player, flight);
+  if (name === BAIL) return crash(event.player, flight); // over Entrana it lands safely; past it the balloon crashes
   flight.queue.push(name);
   if (flight.waiting === 0) move(event.player, flight, flight.queue.shift());
 }
 
 /**
- * Logging out at the controls loses the logs (Wiki); the player was never moved off Entrana. Mid
- * landing, they're set down at once, so the save is where the flight was taking them.
+ * Logging out at the controls loses the logs (Wiki); the player was never moved off Entrana. On
+ * the way down they're set down at once, so the save is where the flight was taking them, unless a death or a teleport
+ * has them.
  */
 function logout({ player }) {
   pendingQuestFlights.delete(player);
+  bailBoxes.delete(player);
   const flight = flights.get(player);
   if (!flight) return;
-  if (flight.done) flight.arrive?.(true);
-  end(player, flight);
-  finish(player, flight);
+  if (flight.done && !taken(player) && player.getTeleportSerial?.() === flight.serial) flight.arrive(true);
+  callOff(player, flight, true);
 }
 
 /**
@@ -493,35 +575,44 @@ function questFlight({ player, station: key, logs, source, canStart }) {
   Common.later(1, () => {
     if (pendingQuestFlights.get(player) !== attempt) return;
     pendingQuestFlights.delete(player);
-    if (player.isRegistered() && (!canStart || canStart())) {
+    if (player.isRegistered() && !taken(player) && (!canStart || canStart())) {
       takeOff(player, station, logs, source, options) || takeOff(player, station, logs, other, options);
     }
   });
 }
 
+/** A server stop saves everyone without a logout: the flights end as for one. */
+function landEveryone() {
+  for (const player of [...flights.keys()]) logout({ player });
+}
+
 /**
- * At the controls Escape and world clicks do nothing: closing zep_interface would leave the player held with the flight
- * still on. Ours: no recording closes them mid-flight. A bail box's Escape still clears the fade it left mounted.
+ * From take-off until the landing's overlay closes (live: `busy`), or a crash has set the player down. Closing zep_interface
+ * at the controls would leave them held with the flight still on, and a talk begun on Entrana would follow them. Ours: no
+ * public recording tries a click meanwhile.
  */
-function holdControls(event) {
-  const { player } = event;
-  const flight = flights.get(player);
-  if (flight && !flight.done) {
-    event.handled = true;
-    return;
-  }
-  if (bailBoxes.has(player)) {
-    bailBoxes.delete(player);
-    Common.closeFade(player);
-  }
+const isHeld = (player) => flights.get(player)?.held === true;
+
+/** The side tabs wait too, those that close no chat among them. The controls' own side panel is the flight's. */
+function holdTabs(event) {
+  const { type, groupId, buttonNum } = event.packet ?? {};
+  if (type === "widget_action" && buttonNum !== EXAMINE_OP && HELD_GROUPS.has(groupId) && isHeld(event.player)) event.handled = true;
+}
+
+/** A bail box's Escape or walk clears the fade it left mounted. */
+function leaveBailBox({ player }) {
+  if (!isHeld(player)) clearBailBox(player);
 }
 
 function attach(api) {
-  api.onCustomEvent("interface:close", holdControls);
-  api.onCustomEvent("player:world-input", holdControls);
+  holdSceneClicks(api, isHeld);
+  api.onCustomEvent("player:widget-action", holdTabs);
+  api.onCustomEvent("interface:close", leaveBailBox);
+  api.onCustomEvent("player:world-input", leaveBailBox);
   api.onInterfaceActionClick(controlClick);
   api.onPlayerLogout(logout);
+  api.onServerShutdown(landEveryone);
   api.onCustomEvent("balloon-transport:quest-flight", questFlight);
 }
 
-module.exports = { attach, takeOff, controlClick, holdControls, logout, questFlight, inFlight, hasRoute, data, CONTROLS, ROWS, COLUMNS };
+module.exports = { attach, takeOff, controlClick, logout, landEveryone, questFlight, inFlight, hasRoute, data, CONTROLS, ROWS, COLUMNS };

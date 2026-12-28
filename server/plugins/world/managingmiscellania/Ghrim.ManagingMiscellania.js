@@ -18,11 +18,14 @@
 
 const Common = require("./Common.ManagingMiscellania");
 const Interface = require("./Interface.ManagingMiscellania");
+const { CONTACT_SELECTED, CONTACTS, answerContact } = require("../../interface/npccontact/Contacts.NpcContact");
+const { stillTalking } = require("../../npcs/StillTalking");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const PAGE = "Advisor Ghrim";
 const AFTER_ROYAL_TROUBLE = "standard-dialogue-after-completing-royal-trouble";
 /** Transcript step anchors (npc-dialogues.json, Advisor Ghrim). */
-const COND = { nothingToCollect: "XLIotr", bankFull: "yRsN6h", bankHasRoom: "O7CPft" };
+const COND = { nothingToCollect: "XLIotr", bankFull: "yRsN6h", bankHasRoom: "O7CPft", lacksBook: "2bJa5p" };
 const ACTION = {
   continuesFaring: "Cv2DrM", seeManage: "a5Xk0V", resourcesCollected: "gppDQ5", nothingCollectedManage: "749o3v",
 };
@@ -62,11 +65,11 @@ function onLogout({ player }) {
   pending.delete(player);
 }
 
-/** Bank slots the collection needs beyond what the bank has free. */
-function spaceShort(player, collected) {
+/** Bank slots the collection needs beyond what the bank has free, and the stacks too near their limit to take their share. */
+function shortage(player, collected) {
   const { Bank, Item } = Common.getCore();
   let needed = 0;
-  let capped = 0;
+  const capped = [];
   // The tabs share one capacity, so the main tab's free slots are the bank's.
   const free = player.getBank(0).getFreeSlots();
   for (const [key, count] of collected) {
@@ -74,9 +77,22 @@ function spaceShort(player, collected) {
     if (itemId == null) continue;
     const bank = player.getBank(Bank.getTabForItem(player, itemId));
     if (!bank.contains(itemId)) needed++;
-    if (bank.getAddableAmount(new Item(itemId, count)) < count) capped++;
+    else if (bank.getAddableAmount(new Item(itemId, count)) < count) capped.push(itemId);
   }
-  return Math.max(0, needed - free, capped);
+  return { slots: Math.max(0, needed - free), capped };
+}
+
+/** What keeps the collection out of the bank, in Ghrim's sentence "you will need ... in your bank"; null when it fits. */
+function spaceShort(player, collected) {
+  const { slots, capped } = shortage(player, collected);
+  const parts = [];
+  if (slots > 0) parts.push(`${slots} more free space${slots === 1 ? "" : "s"}`);
+  // Ours: more free space doesn't help a stack at its limit.
+  if (capped.length > 0) {
+    const names = capped.map((id) => Common.getCore().ItemDefinition.forId(id).getName().toLowerCase());
+    parts.push(`${names.length === 1 ? "a smaller stack" : "smaller stacks"} of ${names.join(", ").replace(/, ([^,]*)$/, " and $1")}`);
+  }
+  return parts.length > 0 ? parts.join(" and ") : null;
 }
 
 /**
@@ -101,12 +117,13 @@ function collect(player) {
   const kingdom = Common.catchUp(player);
   if (!kingdom || kingdom.points <= 0) return false;
   const collected = pendingFor(player, kingdom);
-  if (spaceShort(player, collected) > 0) return false;
+  if (spaceShort(player, collected) !== null) return false;
   const { Bank, Item } = Common.getCore();
   const lines = [];
   for (const [key, count] of collected) {
     if (key === "clue") {
-      for (let i = 0; i < count; i++) deliverClue(player);
+      // The first clue past the cap ends them: one warning for a collection (ours).
+      for (let i = 0; i < count; i++) if (!deliverClue(player)) break;
       continue;
     }
     player.getBank(Bank.getTabForItem(player, key)).add(new Item(key, count), false);
@@ -123,7 +140,7 @@ function collect(player) {
   return true;
 }
 
-/** An easy clue goes through the clue system's own capacity and scroll-box rules. */
+/** The easy clue the player would get now, for the space it needs: null, without a warning, past the clue system's cap. */
 function clueItemId(player) {
   const api = Common.getApi();
   const can = { player, tier: "easy", allowed: null };
@@ -134,13 +151,15 @@ function clueItemId(player) {
   return clue.itemId;
 }
 
+/** An easy clue goes through the clue system's own capacity, warning and scroll-box rules. False past the cap. */
 function deliverClue(player) {
-  const itemId = clueItemId(player);
-  if (itemId == null) return;
+  const itemId = awardClue(Common.getApi(), player, "easy", Common.items().TRAIL_CLUE_EASY_SIMPLE001);
+  if (itemId === null) return false;
   const { Bank, Item } = Common.getCore();
   const bank = player.getBank(Bank.getTabForItem(player, itemId));
   const item = new Item(itemId, 1);
   if (bank.getAddableAmount(item) >= 1) bank.add(item, false);
+  return true;
 }
 
 // --- Dialogue
@@ -148,16 +167,19 @@ function deliverClue(player) {
 function onDialogueCondition(event) {
   if (!isGhrim(event.definition) && event.npcId !== undefined && !isGhrimId(event.npcId)) return null;
   switch (event.stepId) {
-    case COND.nothingToCollect: return isUltimate(event.player) || hasNothing(event.player);
-    case COND.bankFull: return !isUltimate(event.player) && shortFor(event.player) > 0;
-    case COND.bankHasRoom: return isUltimate(event.player) || shortFor(event.player) === 0;
+    // His book can't be had by NPC Contact (Wiki: Advisor Ghrim), so he doesn't offer it there.
+    case COND.lacksBook: return event.npc === null ? false : null;
+    // hasNothing first: it pays the owed days, and the rating he gives next counts them.
+    case COND.nothingToCollect: return hasNothing(event.player) || isUltimate(event.player);
+    case COND.bankFull: return !isUltimate(event.player) && shortFor(event.player) !== null;
+    case COND.bankHasRoom: return isUltimate(event.player) || shortFor(event.player) === null;
     default: return null;
   }
 }
 
 function shortFor(player) {
   const kingdom = Common.catchUp(player);
-  return kingdom ? spaceShort(player, pendingFor(player, kingdom)) : 0;
+  return kingdom ? spaceShort(player, pendingFor(player, kingdom)) : null;
 }
 
 function isGhrimId(npcId) {
@@ -171,8 +193,7 @@ function onDialogueLine(request) {
     request.text = request.text.replace("[number]", String(Common.approvalPercent(Common.favour(request.player))));
   }
   if (request.text.includes("[amount] more free space[s]")) {
-    const short = shortFor(request.player);
-    request.text = request.text.replace("[amount] more free space[s]", `${short} more free space${short === 1 ? "" : "s"}`);
+    request.text = request.text.replace("[amount] more free space[s]", shortFor(request.player) ?? "0 more free spaces");
   }
 }
 
@@ -198,10 +219,12 @@ function onDialogueAction(request) {
     request.steps = DISTRIBUTING_EFFORT;
   } else if (request.stepId === ACTION.resourcesCollected) {
     request.handled = true;
-    if (!bankRefused(request.player)) collect(request.player);
+    if (!stillTalking(request.player, request.npc)) request.end = true;
+    else if (!bankRefused(request.player)) collect(request.player);
   } else if (!request.handled && request.action === "open_interface" && request.target === MANAGE_TARGET) {
     request.handled = true;
-    Interface.open(request.player);
+    if (!stillTalking(request.player, request.npc)) request.end = true;
+    else Interface.open(request.player, request.npc === null);
   }
 }
 
@@ -225,12 +248,45 @@ function onDialogueChoice({ player, npc, npcId, option }) {
   })());
 }
 
+const pageVariant = (player) => ({ page: PAGE, variant: Common.royalTrouble(player) ? AFTER_ROYAL_TROUBLE : BEFORE_ROYAL_TROUBLE });
+
+/**
+ * By NPC Contact (docs/npc-contact.md): his greeting, then his page's two questions about the kingdom. His last line is the
+ * RuneScape Wiki's Transcript:NPC_Contact, as the Old School one stops at the option.
+ */
+function contacted({ player, near }) {
+  const greeting = [
+    { player: "Good day Ghrim!" },
+    { npc: "What? Who is this?" },
+    { player: "Aha, you've gone crazy, Ghrim. I am your alternate personality... Ghrom!" },
+  ];
+  if (near) return { steps: [...greeting, { npc: "Very amusing, Your Royal Highness. I can see you talking." }, { player: "Oops." }] };
+  return {
+    variant: pageVariant(player),
+    select(steps) {
+      const { options } = steps.find((step) => step.type === "choice");
+      return [
+        ...greeting,
+        { npc: "...Is that you, Your Royal Highness?" },
+        { player: "Er... yes, it is. I'm using magic to communicate with you." },
+        { npc: "Very amusing, Your Royal Highness. How can I help you?" },
+        { type: "choice", options: [
+          ...options.filter(({ text }) => KINGDOM_QUESTIONS.has(text)),
+          { text: "That's all, thanks.", steps: [
+            { player: "That's all, thanks." },
+            { npc: "Very well, your Royal Highness. If you have any further problems, please talk to me in person." },
+          ] },
+        ] },
+      ];
+    },
+  };
+}
+
 function answerKingdomQuestion(player, npc, npcId, option) {
-  const variant = Common.royalTrouble(player) ? AFTER_ROYAL_TROUBLE : BEFORE_ROYAL_TROUBLE;
   const select = (steps) => steps.find((step) => step.type === "choice")
     ?.options?.find((entry) => entry.text === option)?.steps ?? [];
   Common.getApi().emitCustomEvent("npc-dialogue:start", {
-    player, npc, npcId, variant: { page: PAGE, variant }, select, handled: false,
+    player, npc, npcId, variant: pageVariant(player), select, handled: false,
   });
 }
 
@@ -243,8 +299,8 @@ function collectOption({ player }) {
     return true;
   }
   const short = shortFor(player);
-  if (short > 0) {
-    player.sendMessage(`You will need ${short} more free space${short === 1 ? "" : "s"} in your bank to hold all the items your subjects have collected.`);
+  if (short !== null) {
+    player.sendMessage(`You will need ${short} in your bank to hold all the items your subjects have collected.`);
     return true;
   }
   collect(player);
@@ -277,6 +333,7 @@ module.exports = function registerGhrim(api) {
   api.onCustomEvent("npc-dialogue:action", onDialogueAction);
   api.onCustomEvent("npc-dialogue:choice", onDialogueChoice);
   api.onNpcInteraction(PAGE, { Collect: collectOption });
+  api.onCustomEvent(CONTACT_SELECTED, answerContact.bind(null, api, CONTACTS.ADVISOR_GHRIM, contacted));
   api.onCustomEvent("miscellania:collect", collectRequest);
   api.onCustomEvent("miscellania:check", checkRequest);
   api.onPlayerLogout(onLogout);

@@ -2,8 +2,9 @@
 
 Arceuus utility spell (80 Magic; death, blood and soul rune; 90 XP). Code:
 `ArceuusSpells.startDeathCharge` / `useDeathCharge` (`ArceuusSpells.ts`), the kill hook in
-`NPCDeathTask.ts`. Tests: `server/tests/magic-stance-bonuses.test.cjs`,
-`server/tests/rite-of-vile-transference.test.cjs`.
+`NPCDeathTask.payDeathCharge`. Tests: `server/tests/magic-stance-bonuses.test.cjs`,
+`server/tests/rite-of-vile-transference.test.cjs`, `server/tests/hueycoatl-death-charge.test.cjs`,
+`server/tests/death-charge-kill-credit.test.cjs`.
 
 ## Confirmed behaviour
 
@@ -24,6 +25,20 @@ Live main-game cast and fade (rsprox recording 4102, revision 237), and recasts 
 - Wiki (Death Charge): 15% special energy once per cast, only when the creature dies within 16
   tiles of the caster; a full bar still spends the charge.
   <https://oldschool.runescape.wiki/w/Death_Charge>
+
+## Who gets it
+
+Wiki (Death Charge): the player who "dealt the killing blow", and "In a multicombat scenario, the restoration effect is
+triggered for the last player to queue a hit against the creature before it died". For every monster here that is the last
+player whose damage was recorded on it (`Combat.getLastDamager`):
+
+- Of two players' attacks landing in one tick, the one queued last counts, also when the other took the last hitpoints and
+  nothing was left for it to take.
+- A thrall's damage is recorded for its owner as it lands, after the players' own attacks of that tick, so its owner gets the
+  energy even when another player's own hit took the last hitpoints. By the Wiki that player should, if theirs was queued after the
+  thrall's. A burn's is recorded as it ticks, before them.
+- A miss doesn't count, nor an attack still in the air when the monster is beaten, nor one made later that landed earlier. By the
+  Wiki's words they may on live.
 
 ## Rite of vile transference
 
@@ -47,10 +62,31 @@ and kill graphics become the cache's `death_charge_upgrade_cast_spotanim` (3288)
 `death_charge_end_upgrade_spotanim` (3289). The `active` varbit stays at 1 until the second kill or
 the fade. Yama's Dossier counts a read rite as owned, so it gives chasm teleport scrolls instead.
 
+## Monsters that never set it off
+
+The Wiki's Death Charge page lists monsters whose death "will not trigger the effect". `NPCDeathTask` asks
+`death-charge:kill` before the charge is used, and these are refused: Amoxliatl's ice blocks, Ba-Ba's boulders,
+Vasa Nistirio's glowing crystal and the Great Olm's hands (`SpellExemptNpcs.plugin.js`, by
+`plugins/combat/data/spell-exempt-npcs.json`), and every sea creature (Sailing). Ours: such a kill leaves the
+charge active for the next one.
+
+The rest of the page's list isn't in that file, because in their fights here they never pay out: the Nightmare's
+totems don't die, and the Moons of Peril, Zebak's jugs, the Wardens' obelisk and Energy Siphons and the Abyssal
+Sire's respiratory systems end without that question being asked.
+
+## Bosses that don't die
+
+A boss part that is beaten without dying (it turns to rubble, or lies stunned) never reaches `NPCDeathTask`, so its fight
+calls `NPCDeathTask.payDeathCharge` itself where the source says the spell works.
+
+- **The Hueycoatl** (Wiki, [Strategies](https://oldschool.runescape.wiki/w/The_Hueycoatl/Strategies): "Death Charge only works
+  if you get the last hit on the body or head; it does not work on the tail"): each body segment and the head pay whoever
+  landed the last hit, a thrall's owner included. Breaking the tail pays nothing. Ours: the energy comes a tick after the killing
+  hit, since these parts have no death to wait for, and breaking the tail leaves the charge for the next kill. Who counts
+  as the last hitter is the same as for every other monster ([Who gets it](#who-gets-it)).
+
 ## Not covered
 
-- The Wiki's list of creatures that never trigger it (Moons of Peril, Nightmare totems, ...), the
-  16-tile rule's PvP and last-hitter cases.
 - No recording casts the upgraded spell. Its cast and restore messages are the plain spell's, and
   `arceuus_death_charge_active` is 2 bits wide but is only ever sent as 0 or 1 here (Ours). The
   red-skull graphics are named by the cache, not recorded.

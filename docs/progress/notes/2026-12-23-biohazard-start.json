@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Biohazard",
-  "note": "2026-12-23, branch fix/biohazard-rsprox-parity: the quest starts, with \"You've started a new quest: Biohazard\", as Elena names Jerico; it started on \"Yes.\", two lines earlier, with no message. All six public rsprox.com recordings (revisions 242 and 243, normal worlds) agree. Verified by server/tests/biohazard-start.test.cjs. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/Biohazard.Quest.js"
-  ]
-}

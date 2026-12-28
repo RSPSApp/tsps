@@ -8,6 +8,7 @@
 const Common = require("./Common.VolcanicMine");
 const Game = require("./Game.VolcanicMine");
 const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
+const { heldNotice } = require("../../bosses/itemretrieval/Service.ItemRetrieval");
 
 /** Ticks after the death for the line: once the player is back on their feet. */
 const MESSAGE_TICKS = 8;
@@ -51,6 +52,11 @@ function deathDrops(event) {
   }
   if (Game.gameOf(player)) return;
   if (stored(player)) player.setAttribute(Common.data.attributes.stored, null);
+}
+
+/** The Items Kept on Death screen while Pete holds something. */
+function deathNotice({ player, held }) {
+  if (stored(player)) held.push(heldNotice(Common.message("retrieved")));
 }
 
 function retrievalItems(request) {
@@ -113,6 +119,7 @@ function attachRetrieval(api) {
   api.persistAttribute(Common.data.attributes.stored);
   api.onCustomEvent(UNSAFE_DEATH_EVENT, ({ player }) => player.setAttribute(Common.data.attributes.stored, null));
   api.onCustomEvent("item-retrieval:items", retrievalItems);
+  api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onCustomEvent("group-ironman:wipe-tradeables", wipeForGroupIronman);
   api.onPlayerBeforeDeath(beforeDeath);
   api.onPlayerDeathDrops(deathDrops);

@@ -31,8 +31,7 @@ In 7b489d53:
 
 - "Wait... What's happening... Eek!" is one line in the transcript; live says "Eek!" three ticks later, as Izzie changes.
 - What live sends on those ticks and is not sent here: the draw distance and area-sound overrides of a cutscene, and the hidden location
-  menus (`hidelocops`), which the shared scenes leave out; the `busy` varbit (12393), on through the whole scene (dcbee996 2235-2336,
-  458c9b60 2566-2669, 7f956b11 12412-12518); and the recent-quest varps, 6230 to 6234 on the press (dcbee996 2286, 458c9b60 2617,
-  0854cee5 2708) and 6230 again with 36 (dcbee996 2330, 458c9b60 2663).
+  menus (`hidelocops`), which the shared scenes leave out; and the `busy` varbit (12393), on through the whole scene (dcbee996 2235-2336,
+  458c9b60 2566-2669, 7f956b11 12412-12518).
 - **Ours:** the machine works from the press on. A tablet or a teleport spell is refused while the scene plays (no
   public recording shows one tried); being moved by the server, a death or a logout stops it, and it is not played again.

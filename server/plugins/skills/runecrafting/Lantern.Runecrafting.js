@@ -28,23 +28,25 @@ const runes = (percent, kind = "runes") => `The fire produced from this lantern 
 
 /**
  * `level`: Firemaking; `name`: the logs in "with # logs" (and in the lit item's name, bar `item`); `short`: in "You need six #", which live words
- * without "logs" for four of the dyed ones; `runes`: percent of bonus runes, of `only` that rune when set.
+ * without "logs" for four of the dyed ones; `runes`: percent of bonus runes, of `only` that rune when set. In Guardians of the Rift,
+ * `talismans`: percent added to the chance of a portal talisman; `energy`: percent chance to double a gain of energy, and
+ * percent added to a game's most energy (Wiki; the Inspect text only says "increases"). Either puts `spotanim` on the player.
  */
 const FUELS = [
-  { logs: "LOGS", lit: "ABYSSAL_LANTERN_NORMAL_LOGS_", level: 1, name: "logs", item: "normal logs", inspect: talismans(10) },
-  { logs: "BLUE_LOGS", lit: "ABYSSAL_LANTERN_BLUE_LOGS_", level: 1, name: "blue logs", short: "blue", inspect: talismans(10) },
-  { logs: "RED_LOGS", lit: "ABYSSAL_LANTERN_RED_LOGS_", level: 1, name: "red logs", short: "red", inspect: talismans(10) },
-  { logs: "WHITE_LOGS", lit: "ABYSSAL_LANTERN_WHITE_LOGS_", level: 1, name: "white logs", inspect: talismans(10) },
-  { logs: "PURPLE_LOGS", lit: "ABYSSAL_LANTERN_PURPLE_LOGS_", level: 1, name: "purple logs", short: "purple", inspect: talismans(10) },
-  { logs: "GREEN_LOGS", lit: "ABYSSAL_LANTERN_GREEN_LOGS_", level: 1, name: "green logs", short: "green", inspect: talismans(10) },
-  { logs: "OAK_LOGS", lit: "ABYSSAL_LANTERN_OAK_LOGS_", level: 15, name: "oak logs", inspect: energy(5) },
+  { logs: "LOGS", lit: "ABYSSAL_LANTERN_NORMAL_LOGS_", level: 1, name: "logs", item: "normal logs", talismans: 10, spotanim: "gotr_abyssal_lantern_normal_spotanim", inspect: talismans(10) },
+  { logs: "BLUE_LOGS", lit: "ABYSSAL_LANTERN_BLUE_LOGS_", level: 1, name: "blue logs", short: "blue", talismans: 10, spotanim: "gotr_abyssal_lantern_normal_blue_spotanim", inspect: talismans(10) },
+  { logs: "RED_LOGS", lit: "ABYSSAL_LANTERN_RED_LOGS_", level: 1, name: "red logs", short: "red", talismans: 10, spotanim: "gotr_abyssal_lantern_normal_red_spotanim", inspect: talismans(10) },
+  { logs: "WHITE_LOGS", lit: "ABYSSAL_LANTERN_WHITE_LOGS_", level: 1, name: "white logs", talismans: 10, spotanim: "gotr_abyssal_lantern_normal_white_spotanim", inspect: talismans(10) },
+  { logs: "PURPLE_LOGS", lit: "ABYSSAL_LANTERN_PURPLE_LOGS_", level: 1, name: "purple logs", short: "purple", talismans: 10, spotanim: "gotr_abyssal_lantern_normal_purple_spotanim", inspect: talismans(10) },
+  { logs: "GREEN_LOGS", lit: "ABYSSAL_LANTERN_GREEN_LOGS_", level: 1, name: "green logs", short: "green", talismans: 10, spotanim: "gotr_abyssal_lantern_normal_green_spotanim", inspect: talismans(10) },
+  { logs: "OAK_LOGS", lit: "ABYSSAL_LANTERN_OAK_LOGS_", level: 15, name: "oak logs", energy: 5, spotanim: "gotr_abyssal_lantern_oak_spotanim", inspect: energy(5) },
   { logs: "WILLOW_LOGS", lit: "ABYSSAL_LANTERN_WILLOW_LOGS_", level: 30, name: "willow logs", runes: 5, inspect: runes(5) },
-  { logs: "MAPLE_LOGS", lit: "ABYSSAL_LANTERN_MAPLE_LOGS_", level: 45, name: "maple logs", inspect: talismans(20) },
-  { logs: "YEW_LOGS", lit: "ABYSSAL_LANTERN_YEW_LOGS_", level: 60, name: "yew logs", inspect: energy(10) },
+  { logs: "MAPLE_LOGS", lit: "ABYSSAL_LANTERN_MAPLE_LOGS_", level: 45, name: "maple logs", talismans: 20, spotanim: "gotr_abyssal_lantern_maple_spotanim", inspect: talismans(20) },
+  { logs: "YEW_LOGS", lit: "ABYSSAL_LANTERN_YEW_LOGS_", level: 60, name: "yew logs", energy: 10, spotanim: "gotr_abyssal_lantern_yew_spotanim", inspect: energy(10) },
   { logs: "BLISTERWOOD_LOGS", lit: "ABYSSAL_LANTERN_BLISTERWOOD_LOGS_", level: 62, name: "blisterwood logs", runes: 20, only: "BLOOD_RUNE", inspect: runes(20, "blood runes") },
   { logs: "MAGIC_LOGS", lit: "ABYSSAL_LANTERN_MAGIC_LOGS_", level: 75, name: "magic logs", runes: 10, inspect: runes(10) },
   // Recorded: rsprox local 1002414 tick 5270.
-  { logs: "REDWOOD_LOGS", lit: "ABYSSAL_LANTERN_REDWOOD_LOGS_", level: 90, name: "redwood logs", runes: 5,
+  { logs: "REDWOOD_LOGS", lit: "ABYSSAL_LANTERN_REDWOOD_LOGS_", level: 90, name: "redwood logs", runes: 5, energy: 5, spotanim: "gotr_abyssal_lantern_redwood_spotanim",
     inspect: "The fire from this lantern increases your elemental and catalytic energy gained by 5% (When helping the Guardians of the Rift), increases your runes crafted by 5% and your pouches will no longer degrade." },
 ];
 
@@ -136,19 +138,19 @@ function inspect({ player, item }) {
 // ------------------------------------------------------------------ bonus runes
 
 /**
- * The percent of bonus `runeId` runes the player's lit lantern gives, worn or carried (Wiki). None on a free world: a
- * carried lantern is never clicked, so FreeToPlay's item gate doesn't see it.
+ * What burns in the player's lit lantern, worn or carried (Wiki); a list, as items can be spawned. Empty on a free world:
+ * a carried lantern is never clicked, so FreeToPlay's item gate doesn't see it.
  */
+function litFuels(player) {
+  if (!byLit || !core.WorldDefinition.isMembersWorld()) return [];
+  return [player.getEquipment?.(), player.getInventory?.()]
+    .flatMap((container) => container?.getItems?.() ?? [])
+    .flatMap((item) => byLit.get(item?.getId()) ?? []);
+}
+
+/** The percent of bonus `runeId` runes the player's lit lantern gives. */
 function runePercent(player, runeId) {
-  if (!core.WorldDefinition.isMembersWorld()) return 0;
-  let best = 0;
-  for (const container of [player.getEquipment?.(), player.getInventory?.()]) {
-    for (const item of container?.getItems?.() ?? []) {
-      const fuel = item && byLit?.get(item.getId());
-      if (fuel?.runes && (!fuel.only || core.ItemIdentifiers[fuel.only] === runeId)) best = Math.max(best, fuel.runes);
-    }
-  }
-  return best;
+  return Math.max(0, ...litFuels(player).map((fuel) => (fuel.runes && (!fuel.only || core.ItemIdentifiers[fuel.only] === runeId) ? fuel.runes : 0)));
 }
 
 /** `{ amount, extra }` for `made` runes: the bonus runes, and whether the remainder's chance gave one of them. */
@@ -170,14 +172,27 @@ function announce(player, rolled) {
 }
 
 /**
- * "runecrafting:lantern-bonus" { player, runeId, runes, amount }: for content that binds its own essence at an
- * altar (Guardians of the Rift). Sets `amount` to the bonus runes to add and sends the line.
+ * "runecrafting:lantern-bonus" { player, runeId, runes, amount, announce }: for content that binds its own essence at an
+ * altar (Guardians of the Rift). Sets `amount` to the bonus runes to add, and `announce` to what sends the line once the
+ * craft goes through.
  */
 function answerBonus(request) {
   if (!request?.player) return;
   const rolled = roll(request.player, request.runeId, request.runes);
   request.amount = rolled.amount;
-  announce(request.player, rolled);
+  request.announce = () => announce(request.player, rolled);
+}
+
+/**
+ * "runecrafting:lantern-rift" { player, talismans, talismanSpotanim, energy, spotanim }: sets what the player's lit
+ * lantern does in Guardians of the Rift, and the graphic each of the two shows (FUELS).
+ */
+function answerRift(request) {
+  if (!request?.player) return;
+  for (const { talismans = 0, energy = 0, spotanim } of litFuels(request.player)) {
+    if (talismans > (request.talismans ?? 0)) Object.assign(request, { talismans, talismanSpotanim: spotanim });
+    if (energy > (request.energy ?? 0)) Object.assign(request, { energy, spotanim });
+  }
 }
 
 function attach(api) {
@@ -188,6 +203,7 @@ function attach(api) {
   api.onItemOnItem(useLogs, { noted: false });
   for (const fuel of FUELS) api.onItemAction(`Abyssal lantern (${fuel.item ?? fuel.name})`, { Extinguish: extinguish, Inspect: inspect });
   api.onCustomEvent("runecrafting:lantern-bonus", answerBonus);
+  api.onCustomEvent("runecrafting:lantern-rift", answerRift);
 }
 
 module.exports = { attach, roll, announce, bonusFor, runePercent, FUELS, BONUS_MESSAGE };

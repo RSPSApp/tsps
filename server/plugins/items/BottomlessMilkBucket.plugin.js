@@ -16,8 +16,8 @@
  * 1581-1603). Only the "is... full." line and the chocolate dust are the Wiki's alone.
  *
  * Other plugins reach it through custom events:
- *   "bottomless-milk:holds" { player, type, holds }   a bucket holding `type` is carried
- *   "bottomless-milk:spend" { player, type, item?, spent }   a quest takes one use
+ *   "bottomless-milk:holds" { player, type, item?, holds, uses }   a bucket holding `type` is carried, and the uses in all of them (or in `item` alone)
+ *   "bottomless-milk:spend" { player, type, item?, spent }   a quest or a dairy churn takes one use
  *   "bottomless-milk:fillable" { player, bucket, full }   dairy cows: a bucket that takes milk
  *   "bottomless-milk:add-milk" { player, bucket, added, full }   dairy cows: one more use
  */
@@ -247,7 +247,12 @@ function holding(player, type) {
 }
 
 function holds(event) {
-  if (event?.player && holding(event.player, Number(event.type))) event.holds = true;
+  if (!event?.player) return;
+  const type = Number(event.type);
+  const buckets = event.player.getInventory().getItems().filter((item) => milkType(item) === type && (!event.item || item === event.item));
+  if (buckets.length === 0) return;
+  event.holds = true;
+  event.uses = buckets.reduce((total, bucket) => total + uses(bucket), 0);
 }
 
 /** A quest takes one use (Wiki: "a single charge will be used ... rather than emptying it"). */

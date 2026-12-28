@@ -80,6 +80,18 @@ function answerDeathCost(query) {
   else if ((deep && form.kind === "unlocked") || form.brokenId != null) query.cost = Common.repairCost(entry);
 }
 
+/**
+ * `broken-items:broken-form` { itemId, wildernessLevel, brokenId }: the form that is left of an item a PvP death at that
+ * Wilderness level breaks: mangled for a locked one above level 20, else broken. `brokenId` stays null for one that has none.
+ */
+function answerBrokenForm(query) {
+  const found = Common.lookup(query.itemId);
+  if (!found) return;
+  const { entry, form } = found;
+  const deep = entry.lockable && Number(query.wildernessLevel) > DEEP_WILDERNESS_LEVEL;
+  query.brokenId = (deep && form.kind === "locked" ? form.mangledId : null) ?? form.brokenId ?? null;
+}
+
 /** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: as breakOnPvpDeath, an unlocked item that could be locked is lost there. */
 function answerLostToPvpKiller(query) {
   const found = query?.item ? breakable(query.item) : null;
@@ -146,6 +158,7 @@ function attach(api) {
   api.onCustomEvent("player-death:stays-worn", stayWorn);
   api.onPlayerDeathItemDrop(breakOnPvpDeath);
   api.onCustomEvent("broken-items:death-cost", answerDeathCost);
+  api.onCustomEvent("broken-items:broken-form", answerBrokenForm);
   api.onCustomEvent("broken-items:repair-cost", answerRepairCost);
   api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
   api.onCustomEvent("gravestones:pvp-stays", staysWithOwner);

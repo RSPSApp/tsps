@@ -65,7 +65,7 @@ Not checked: a gilded altar's message with no burner lit. Recording 2850's altar
 
 "Chaos altar" had no Pray-at handler. It now restores Prayer as other altars do, as captured:
 - `human_pray` and synth 2674;
-- "You recharge your Prayer points.", or "You already have full Prayer points." when Prayer is full.
+- "You recharge your Prayer Points.", or "You already have full Prayer Points." when Prayer is full. The capture writes "Prayer points"; live has written "Prayer Points" since revision 240 (rsprox 241/900065).
 
 The Yanille Agility Dungeon's trapdoor altar (412 `trappedchaosaltar`) has the same name; praying at it
 drops the player into the pit below (`server/plugins/objects/Altars.plugin.js`).

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/A Ruff Situation",
+  "note": "2026-12-27, branch fix/ruff-situation-rsprox-parity: \"The stray dog sniffs the air...\" is an ordinary box that waits for its Continue, and stage 80 comes with it, as both recordings have it (A t2971 to t2974, B t1290 to t1293). It closed by itself after three ticks before. No status change."
+}

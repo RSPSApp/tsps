@@ -53,6 +53,11 @@ test("the generated files hold no hand edits: each override changes something th
   assert.deepEqual(dead, [], "the dump maps these tables itself now: remove them from the overrides");
   for (const name of Object.keys(overrides.subtables)) assert.equal(subtables[name], undefined, `${name} is in the dump now`);
   for (const [id, change] of Object.entries(overrides.tables)) {
+    for (const item of change.removeItems ?? []) {
+      const rows = (tables) => [...(tables.entries ?? []), ...(tables.tertiary ?? [])].filter((entry) => entry.item_id === item);
+      assert.ok(rows(dump.tables[id]).length > 0, `${id} has no ${item} in the dump now`);
+      for (const loaded of [..._test.tablesByNpc.values()].flat().filter((table) => table.table_id === id)) assert.deepEqual(rows(loaded), [], `${id} rolls no ${item}`);
+    }
     for (const section of change.removeSections ?? []) {
       assert.ok(dump.tables[id].entries.some((entry) => entry.section === section), `${id} has no ${section} section in the dump now`);
     }

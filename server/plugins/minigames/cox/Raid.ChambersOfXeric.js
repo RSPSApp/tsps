@@ -74,8 +74,15 @@ function leads(raid, player) {
   return Raid.raidOf(player) === raid && raid.party.isLeader(player);
 }
 
+/** The raid begins with everyone in: whoever is still on their way gets there first, or doesn't, and the leader asks again. */
 function beginRaid(raid, player) {
-  if (raid.stage !== Raid.STAGE.WAITING || !leads(raid, player) || !mayStart(raid, player, false)) return;
+  if (raid.stage !== Raid.STAGE.WAITING || !leads(raid, player)) return;
+  const { arriving } = raid;
+  if (arriving) {
+    player.sendMessage(`You can't begin the raid yet: ${Shared.displayName(arriving)} is still on their way in.`);
+    return;
+  }
+  if (!mayStart(raid, player, false)) return;
   raid.start();
   if (raid.stage !== Raid.STAGE.STARTED) return;
   Shared.api().emitCustomEvent("group-pvm:started", { players: [...raid.players], activity: "the Chambers of Xeric" });
@@ -223,13 +230,24 @@ function damagePoints(event) {
 }
 
 function noTeleporting(event) {
-  if (!inside(event.player)) return;
+  if (!inside(event.player) && !Raid.reloading.has(event.player)) return;
   event.player.sendMessage("You cannot teleport from the Chambers of Xeric.");
   event.allow = false;
 }
 
+/**
+ * Wiki (Imp-in-a-box): the imp refuses to bank anything from the chambers, the first room included. So from the moment
+ * the raid takes the player in until they are moved out; the mountain outside is not the chambers. Our wording.
+ */
+function refuseImp(event) {
+  if (event.source !== "imp-in-a-box" || !(Raid.raidOf(event.player) || Raid.leaving.has(event.player))) return;
+  event.player.sendMessage("The imp refuses to bank from the Chambers of Xeric.");
+  event.allow = false;
+}
+
 function inLobby(player) {
-  return inside(player)?.stage === Raid.STAGE.WAITING;
+  // Between two raids at a Reload too: what is dropped there would go with the old one.
+  return Raid.reloading.has(player) || inside(player)?.stage === Raid.STAGE.WAITING;
 }
 
 function tidyUntilStarted(event) {
@@ -284,7 +302,7 @@ function returnOnLogin({ player }) {
   Shared.raidMessage(player, "Your party could not be re-found.");
 }
 
-/** A raid NPC died: its room hears of it. */
+/** A raid NPC died and somebody has the kill: its room hears of it (Room.hearUncreditedDeaths for the rest). */
 function roomNpcDied(event) {
   const room = event.npc?.__coxRoom;
   if (!room || room.raid.destroyed) return;
@@ -295,7 +313,9 @@ function roomNpcDied(event) {
 /** A raid NPC about to die: its room may keep it alive (Vanguards out of balance, phases). */
 function roomNpcDying(event) {
   const room = event.npc?.__coxRoom;
-  if (room && !room.raid.destroyed && room.beforeNpcDeath(event.npc)) event.preventDeath = true;
+  if (!room || room.raid.destroyed) return;
+  if (room.beforeNpcDeath(event.npc)) event.preventDeath = true;
+  else event.npc.__coxDying = true;
 }
 
 /** rsprox captures: what the raid's monsters drop is everyone's at once (timeUntilPublic 0). */
@@ -371,7 +391,19 @@ function showPointsAfterPlay({ player }) {
   if (raid?.map.contains(player.getLocation())) raid.showPoints(player);
 }
 
+// A shutdown can save the new location before the ejection fade or area processing runs.
+function onRaidRelocation({ player, location }) {
+  const leaving = Raid.leaving.get(player);
+  if (!leaving && !player.getForceMovement?.()) return;
+  const raid = leaving ?? Raid.raidOf(player);
+  if (!raid?.map || raid.map.contains(location)) return;
+  leaving?.keepRaidItems(player);
+  // Tasks run before area processing. Stop a Guardian push even during an exit fade.
+  raid.stopMovement(player);
+}
+
 module.exports = function registerCoxRaid(api) {
+  api.onPlayerLocationChange(onRaidRelocation);
   Shared.bind(api);
   api.persistAttribute(Shared.ATTR.INSIDE, undefined, { boundToPlace: true });
   api.onInterfaceActionButton(uid(TAB.REFRESH), refreshTab);
@@ -395,6 +427,7 @@ module.exports = function registerCoxRaid(api) {
   api.onPlayerLogout(({ player }) => Raid.raidDeaths.delete(player));
   api.onPlayerDealtDamage(damagePoints);
   Raid.onRaidArea("canTeleport", noTeleporting);
+  api.onCanBank(refuseImp);
   api.onItemDropPolicy(tidyUntilStarted);
   api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   api.onPlayerLogin(returnOnLogin);

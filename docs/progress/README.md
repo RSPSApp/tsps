@@ -64,15 +64,73 @@ one note per file, named `YYYY-MM-DD-short-slug.json` in lower case:
 ```
 
 `implementedIn` is optional: paths to add to the item's list, which conflicts the same way.
-Task statuses, `taskDetails` and `parity` are still edited in `osrs-progress.json`.
+`parity` is optional too: see [Evidence in a note](#evidence-in-a-note). Task statuses and
+`taskDetails` are still edited in `osrs-progress.json`.
 `node scripts/check-content-progress.mjs` validates waiting notes too, and runs on every PR
 that touches `docs/progress/`.
 
 Anyone can collect the waiting notes, in a small PR of its own every so often:
-`node scripts/collect-progress-notes.mjs` appends them to `devNotes` in file-name order and
+`node scripts/collect-progress-notes.mjs` applies them to their items in file-name order and
 deletes the files (`--check` only validates). Don't collect in a content PR. Until then a
 note is on main but not in `osrs-progress.json`, so anything that reads only that file,
 including the website, doesn't show it.
+
+### Evidence in a note
+
+When a PR follows a recording, list it under `parity` in the note file as well as in the text.
+The collection then adds it to the item's [parity block](#parity-block); text alone ends up only
+in `devNotes`, where nothing can count it.
+
+```json
+{
+  "item": "Quests/Sea Slug",
+  "note": "2026-12-24, branch fix/sea-slug-rating-prompt: the rating prompt opens with the completion scroll (rsprox.com 82ae8a2e56814a0a9da1d437506f487b t920). Verified by server/tests/sea-slug-reward.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-journal-rewards-and-completion",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:82ae8a2e56814a0a9da1d437506f487b",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-10",
+            "worldActivity": "normal world 505",
+            "qualifiesForTargetMode": true,
+            "covered": ["The rating prompt opens with the completion scroll (t920)."]
+          }
+        ],
+        "notes": "The rating prompt now opens as recorded.",
+        "uncovered": ["Closing the prompt without an answer: no public recording found."],
+        "removeUncovered": ["Live opens the quest rating prompt (interface 983) with the completion scroll; this quest does not send it on main."]
+      }
+    ]
+  }
+}
+```
+
+An aspect needs its `id` and at least one other field. Except for `removeUncovered`, the fields are
+the ledger's own ([schema](../parity/README.md)):
+
+- `id`: an aspect of the item's block. To add an aspect, use a new `id` and give its `name`.
+- `rsprox`: recordings in the ledger's form. One the aspect already lists gains the new `covered`
+  lines; its other facts must match what is listed, and an existing `excerptRef` stays.
+- `notes`: text to add after the aspect's `notes`.
+- `uncovered`: gaps to add. `removeUncovered`: gaps this PR closes, copied exactly.
+- `state`: what the evidence supports. It never lowers a state. Edit the block itself to lower one,
+  or for `known-divergence` and `stale`: a note that sets either is refused, on a new aspect too.
+- `audit`: `{ref, date}`, only for an audit. It sets `provenance` to `audited`; otherwise an aspect
+  that gains a recording becomes `seeded-from-pr`, unless it was audited before.
+
+The checks apply each note in memory and run the ledger's rules on the result, so a note that would
+make the block invalid fails on its own PR. An item with a recording must also have only existing
+paths in `implementedIn`: remove a dead one in `osrs-progress.json`. A note that adds a missing path
+to such an item is refused, even without `parity`. A note that cites a recording in its text, for an
+item with none in its block, gets a warning.
+
+If a collection stops before it has deleted the files, run it again: evidence that is already in the
+block is recognised and not applied twice.
 
 ## Parity block
 
@@ -98,12 +156,16 @@ counted progress. Do not store hand-entered percentages or change weights to inc
 the score. The checker validates structure; it does not certify gameplay completeness
 or reproduce the site's category/overall aggregation.
 
-The maintainer can use the **merged main** version of this file as the website's
-`osrs-progress.json` input. An automatic update should copy the reviewed file and use
-the site's existing calculation/rendering code, after checking that consumer's schema
-and weighted aggregation. This PR does not configure a website deployment or sync job.
-Do not automatically overwrite repository assessments with a later website snapshot;
-reconcile changes with their source evidence, preserving newer repository deliveries.
+Every deploy of main copies this file over the one rsps.app/progress reads
+(`publishProgress` in `.github/scripts/web-deploy.mjs`), so a merged status shows there
+after the next deploy. Only the items' `parity` blocks are left out, because the page doesn't
+read them; if it ever shows them, `publishProgress` has to keep them. The copy is written
+without line breaks. The page's own code still does the scoring and rendering. If the
+copy fails, the previous file stays and the Deploy log says so; where the site has two
+copies, each is replaced on its own, the log names the one that failed, and the two differ
+until the next deploy that works. Don't edit the website's copy: the next deploy replaces
+it. Do not overwrite repository assessments with an older website snapshot; reconcile
+changes with their source evidence, preserving newer repository deliveries.
 
 ## Post-import deliveries to reconcile
 

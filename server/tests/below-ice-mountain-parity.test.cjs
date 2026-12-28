@@ -74,6 +74,8 @@ function setup({ nativeSpawns = false } = {}) {
     getPacketSender: () => sender, getFrameUpdater: () => null, sendMessage(message) { messages.push(message); },
     getInventory: () => ({ getAmount: id => inventory.get(id) ?? 0, isFull: () => false,
       forceAdd(owner, item) { inventory.set(item.getId(), (inventory.get(item.getId()) ?? 0) + item.getAmount()); },
+      get(slot) { return { getId: () => [...inventory.keys()][slot] }; },
+      deleteAtSlot(slot, count) { this.deleteNumber(this.get(slot).getId(), count); },
       deleteNumber(id, count) { inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - count)); },
       adds(id, count) { inventory.set(id, (inventory.get(id) ?? 0) + count); }, refreshItems() {} }),
     getEquipment: () => ({ refreshItems() {} }), getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
@@ -125,7 +127,7 @@ test('sandwich recipe requires learning; knife on bread makes it at once, or off
   const h = setup(), I = h.core.ItemIdentifiers, recipe = h.hooks.items.find(x => x.second === 'Bread').fn;
   h.quest.setStage(h.player, 1); h.attrs.set(MARLEY, 5);
   for (const id of [I.KNIFE, I.BREAD, I.COOKED_MEAT]) h.inventory.set(id, 2);
-  const event = () => ({ player: h.player, usedItemId: I.KNIFE, usedWithItemId: I.BREAD });
+  const event = () => ({ player: h.player, usedItemId: I.KNIFE, usedItemSlot: 0, usedWithItemId: I.BREAD, usedWithItemSlot: 1 });
   assert.equal(recipe(event()), false);
   h.line(h.core.NpcIdentifiers.COOK_2, 'Then, you take some bread. I recommend making it fresh.').after();
   assert.equal(h.varbits.get(12064), 10);

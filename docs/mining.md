@@ -374,6 +374,13 @@ Leagues world) has `You just found a Sapphire!` while mining coal rocks, and the
 `You just found an Emerald!`, `a Ruby!` and `a Diamond!` too. That find line is the only message. When neither
 the inventory nor an open gem bag has room, the gem is dropped.
 
+The gem discovery line is filterable spam. Normal-world revision 243 captures show the line and
+the uncut gem arriving together for [sapphire](https://rsprox.com/recordings/d7b6a1d8aebe4f58b65c6c1bc12135bb/?from=4750&to=4764#t4762),
+[emerald](https://rsprox.com/recordings/d7b6a1d8aebe4f58b65c6c1bc12135bb/?from=1011&to=1025#t1023),
+[ruby](https://rsprox.com/recordings/d61678ec178543938e7709e258ebda14/?from=418&to=432#t430)
+and [diamond](https://rsprox.com/recordings/c492dcff95d14ee585ea90771acc8749/?from=22355&to=22369#t22367).
+The ruby tick also shows the Motherlode Mine sack notification as an ordinary game message.
+
 ## Mining Guild members' area
 
 The part of the Mining Guild behind the two inner doors ([Wiki](https://oldschool.runescape.wiki/w/Mining_Guild)) is
@@ -402,8 +409,8 @@ The amalgamations of the Scar essence mine are in [scar-essence-mine.md](scar-es
 
 ## Not done
 
-- Runite rocks in the Wilderness also take 6 minutes instead of 12 (Wiki Runite rocks); only the Mining Guild's
-  members' area shortens a respawn so far.
+- Runite rocks in the Wilderness: the Wiki disagrees with itself. Runite rocks' info box gives 6 minutes there as in the
+  Mining Guild; its own text, Runite ore and Lava Maze runite mine give 12, which is ours. A recording would settle it.
 - The live respawn timers read one tick less than the Wiki times for the long rocks (mithril 199, recording 3285);
   ours send the Wiki's tick count.
 - One skilling timer for Mining, Woodcutting and Fishing (`plugins/skills/SkillingTimer.js`, as the Wiki's Tick
@@ -448,7 +455,7 @@ The amalgamations of the Scar essence mine are in [scar-essence-mine.md](scar-es
   the rocks' `There is currently no ore available in this rock.` and sound 2661 (ours). The level the ash amount reads is
   the current one, without the celestial ring's invisible +4 (the Wiki doesn't say).
 - Calcified rocks: the world-hop debuff (`Your pickaxe keeps slipping on the rocks as it's still wet from the last
-  deposit.`) and the Varlamore red token are not modelled.
+  deposit.`) is not modelled. The red token they can give is in [varlamore-tokens.md](varlamore-tokens.md).
 - Not mineable yet, each needing its own area or mechanic: the Tai Bwo Wannai gem rocks, the Fossil Island boulders,
   the Volcanic Mine's blocked chamber and the Easter egg rock. `tests/mining-parity.test.cjs` checks every cache loc
   with a Mine option by name, and `tests/mining-every-mine-option.test.cjs` clicks Mine on every loc the map places;

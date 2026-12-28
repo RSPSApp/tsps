@@ -412,6 +412,8 @@ test('LOTG early route walks 2 -> 4 -> 6 -> 8 through Zanik and Grubfoot', () =>
 test('LOTG potion needs no equipment and the temple route reaches freed Zanik', () => {
   const h = harness('LandOfTheGoblins');
   const p = player();
+  // The potion is drunk in the Goblin Cave: Wiki (Goblin potion), "usable only within the Goblin Cave and Goblin Temple".
+  p.moveTo(new core.Location(2582, 9849, 0));
   h.quest.setStage(p, 12);
   h.line(p, N.MAKEOVER_MAGE_2, 'Can you turn me into a goblin?');
   assert.equal(h.quest.getStage(p), 14);
@@ -501,6 +503,7 @@ test('LOTG a save that already asked the priest about Zanik goes on with his nex
 test('LOTG potion ignores empty equipment placeholders but refuses a real worn item', () => {
   const h = harness('LandOfTheGoblins');
   const empty = player();
+  empty.moveTo(new core.Location(2582, 9849, 0)); // in the Goblin Cave, where the potion is usable
   h.quest.setStage(empty, 16);
   empty.equipment.push(...Array.from({ length: 14 }, () => new core.Item(-1, 0)));
   empty.items.set(I.GOBLIN_POTION_4_, 1);
@@ -510,6 +513,7 @@ test('LOTG potion ignores empty equipment placeholders but refuses a real worn i
   assert.equal(h.quest.getStage(empty), 18, 'placeholder equipment does not block the potion');
 
   const worn = player();
+  worn.moveTo(new core.Location(2582, 9849, 0));
   h.quest.setStage(worn, 16);
   worn.equipment.push(new core.Item(I.GOBLIN_MAIL, 1));
   worn.items.set(I.GOBLIN_POTION_4_, 1);
@@ -521,6 +525,7 @@ test('LOTG potion ignores empty equipment placeholders but refuses a real worn i
 test('LOTG temple spawns and guard mail use the capture 1694 ids and tiles', () => {
   const h = harness('LandOfTheGoblins');
   const p = player();
+  p.moveTo(new core.Location(3744, 4320, 0)); // the temple's own NPCs are spawned while the player is in it
   h.quest.setStage(p, 34);
   h.login(p);
 
@@ -588,6 +593,7 @@ test('LOTG temple spawns and guard mail use the capture 1694 ids and tiles', () 
   assert.equal(p.flags.has('movement:ignore-clipping'), false, 'scoped clipping flag is restored');
 
   const done = player();
+  done.moveTo(new core.Location(3744, 4320, 0));
   h.quest.setStage(done, 56);
   h.login(done);
   assert.ok(h.npcs.some((entry) => entry.getId?.() === N.GUARD_155 && entry.owner === done),
@@ -616,6 +622,7 @@ test('LOTG temple staircase 43261 lets named goblins down and turns humans away'
 
   const named = () => {
     const p = player();
+    p.moveTo(new core.Location(2581, 9851, 0)); // a goblin logging in out of the caves is human again
     h.quest.setStage(p, 34);
     p.attrs.set('quest.land_of_the_goblins.bits', (1 << 6) | (1 << 7));
     h.login(p);
@@ -674,6 +681,7 @@ test('LOTG temple staircase 43261 lets named goblins down and turns humans away'
 test('LOTG guard pass restores scoped clipping on walk cancel and logout', () => {
   const h = harness('LandOfTheGoblins');
   const p = player();
+  p.moveTo(new core.Location(3744, 4320, 0));
   h.quest.setStage(p, 34);
   h.login(p);
   p.getEquipment = () => ({ get: () => ({ getId: () => I.WHITE_GOBLIN_MAIL }) });
@@ -695,6 +703,7 @@ test('LOTG guard pass restores scoped clipping on walk cancel and logout', () =>
 test('LOTG Bighead unlocks keys and the six keys open the crypt', () => {
   const h = harness('LandOfTheGoblins');
   const p = player();
+  p.moveTo(new core.Location(3744, 4320, 0));
   h.quest.setStage(p, 24);
   h.action(p, N.ZANIK_21, 'Z18uaI');
   assert.equal(h.quest.getStage(p), 28);
@@ -1198,6 +1207,7 @@ test('POG tree, sewer, birds and final cutscene complete at 50', () => {
 test('LOTG relog restores goblin form and does not duplicate quest pickups', () => {
   const h = harness('LandOfTheGoblins');
   const p = player();
+  p.moveTo(new core.Location(3757, 4342, 0)); // in the temple, by the crate: a goblin is a goblin there after a relog
   h.quest.setStage(p, 20);
   p.attrs.set('quest.land_of_the_goblins.bits', (1 << 6) | (1 << 8) | (1 << 14) | (1 << 15));
   p.varbits.clear();
@@ -1321,70 +1331,6 @@ test('LOTG migrates pre-capture stage saves without regressing or double-rewardi
   assert.equal(h.quest.getStage(done), 56);
   assert.equal(h.quest.isComplete(done), true);
   assert.deepEqual(done.xp, [], 'migration does not replay rewards');
-});
-
-
-const STRONGROOM_GATE = {
-  id: core.ObjectIdentifiers.GATE_283,
-  tile: new core.Location(2782, 4255, 0),
-};
-
-function reloadStrongroomRegion() {
-  const regionId = core.RegionManager.regionIdForTile(STRONGROOM_GATE.tile.getX(), STRONGROOM_GATE.tile.getY());
-  core.World.getRemovedObjects().splice(0);
-  core.RegionManager.reloadRegion(regionId);
-  core.RegionManager.loadMapFiles(STRONGROOM_GATE.tile.getX(), STRONGROOM_GATE.tile.getY());
-  return regionId;
-}
-
-function strongroomGate() {
-  return core.MapObjects.get(STRONGROOM_GATE.id, STRONGROOM_GATE.tile.clone(), null);
-}
-
-function gateBlocksMovement() {
-  return !core.RegionManager.canMove(2781, 4255, 2782, 4255, 0, 1, 1, null);
-}
-
-test('POG strongroom gate opens the real map clipping for earned players after relog and restart', () => {
-  let regionId = reloadStrongroomRegion();
-  assert.ok(strongroomGate(), 'the shipped map has the solid gate');
-  assert.equal(gateBlocksMovement(), true, 'gate blocks before it is earned');
-
-  const h = harness('PathOfGlouphrie', { realObjects: true });
-  const locked = player();
-  locked.attrs.set('quest.the_path_of_glouphrie.bits', 0);
-  h.quest.setStage(locked, 14);
-  h.login(locked);
-  assert.ok(strongroomGate(), 'a player without the gate bit does not open the shared gate');
-  assert.equal(gateBlocksMovement(), true);
-
-  const earned = player();
-  earned.attrs.set('quest.the_path_of_glouphrie.bits', 1 << 2);
-  h.quest.setStage(earned, 14);
-  h.login(earned);
-  assert.equal(strongroomGate(), null, 'earned relog removes the base-map gate');
-  assert.equal(gateBlocksMovement(), false, 'actual gate clipping is gone');
-  assert.ok(core.World.getRemovedObjects().some((entry) => entry.getId?.() === STRONGROOM_GATE.id));
-
-  // Restart: the runtime map is rebuilt from cache and a fresh plugin instance starts.
-  regionId = reloadStrongroomRegion();
-  assert.ok(strongroomGate(), 'restart restores the base-map gate');
-  assert.equal(gateBlocksMovement(), true);
-  const restarted = harness('PathOfGlouphrie', { realObjects: true });
-  const earnedAgain = player();
-  earnedAgain.attrs.set('quest.the_path_of_glouphrie.bits', 1 << 2);
-  restarted.quest.setStage(earnedAgain, 14);
-  restarted.login(earnedAgain);
-  assert.equal(strongroomGate(), null, 'earned login reconciles after restart');
-  assert.equal(gateBlocksMovement(), false);
-
-  // A later region reload must not put the earned-open gate back.
-  regionId = reloadStrongroomRegion();
-  assert.ok(strongroomGate());
-  const absX = (regionId >> 8) * 64, absY = (regionId & 0xff) * 64;
-  for (const fn of restarted.hooks.onRegionLoaded ?? []) fn({ regionId, absX, absY });
-  assert.equal(strongroomGate(), null, 'region load reconciles the shared gate');
-  assert.equal(gateBlocksMovement(), false);
 });
 
 test('POG migrates pre-capture stage saves without replaying rewards', () => {

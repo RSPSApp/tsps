@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Tourist Trap",
-  "note": "2026-12-24, branch fix/tourist-trap-book-boxes: searching Captain Siad's bookcase opens an item box with the sailing book, and his ramble about his days as a salty sea dog a message box, as recorded; both were chat lines. Verified by server/tests/tourist-trap-boxes.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TouristTrap.Quest.js"
-  ]
-}

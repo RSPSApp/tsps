@@ -35,6 +35,7 @@ import { applyGlobalNpcHeadIcons, applyNpcSpecificHeadIcon } from "./sync/NpcHea
 import { createNpcEcs, type NpcGraphicsEcs } from "./ecs/createNpcEcs";
 import { initializeWidgetItemModel } from "../widgets/WidgetItemModel";
 import { LISTENED_CLAN_TYPE, OWN_CLAN_TYPE } from "../common/social/Clans";
+import { setClanMotifEnumLoader, setLocalClanOutfit } from "../common/social/ClanMotif";
 import type { MinimapGeometry, SceneGeometry } from "./scene/SceneGeometry";
 import { vec3 } from "gl-matrix";
 import { closeOpenModal, hasOpenModal } from "./widgets/input/widgetKeyboardInput";
@@ -375,6 +376,7 @@ import {
     shouldFadeOutLoginMusicForTransition,
     shouldStartScheduledLoginMusic,
 } from "./login";
+import { takeUrlLogin } from "./login/urlLogin";
 import { NpcMovementSync } from "./movement/NpcMovementSync";
 import { ContinuousMovement, type ContinuousMovementRefusal } from "./movement/ContinuousMovement";
 import { PlayerMovementSync } from "./movement/PlayerMovementSync";
@@ -586,6 +588,9 @@ function invalidateWidgetContent(manager: WidgetManager | undefined, w: any, sou
         manager.invalidateWidgetRender(w, source);
     }
 }
+
+// Taken before anything loads, so the address is clean even when loading fails.
+let urlLogin = takeUrlLogin();
 
 export class OsrsClient {
     private static readonly CLIENT_TICK_MS = 20;
@@ -1447,7 +1452,10 @@ export class OsrsClient {
                 const constructionOpen = this.widgetManager?.rootInterface === 458 ||
                     [...(this.widgetManager?.interfaceParents.values() ?? [])]
                         .some((parent) => parent.group === 458);
-                if (this.isLoggedIn() && constructionOpen &&
+                // A phone's text field takes letters and Backspace itself: they go where its caret is.
+                const editsField = !!(event.target as HTMLElement | null)?.dataset?.mobileChatInput &&
+                    (event.key.length === 1 || event.key === "Backspace");
+                if (this.isLoggedIn() && constructionOpen && !editsField &&
                     (event.key.length === 1 || ["Enter", "Backspace", "Escape", "Tab", "PageUp", "PageDown"].includes(event.key))) {
                     this.inputManager.onKeyDown(event, true);
                     this.widgetInputController.handleConstructionKeyboardInput();
@@ -1644,6 +1652,7 @@ export class OsrsClient {
         this.mobileChatKeyboard = new MobileChatKeyboard({
             inputManager: this.inputManager,
             varManager: this.varManager,
+            getSearchText: () => this.customInterfaces?.getSearchText(),
         });
     }
 
@@ -1690,7 +1699,7 @@ export class OsrsClient {
             getSeqFrameLoader: () => this.seqFrameLoader,
             getBasTypeLoader: () => this.basTypeLoader,
             getSkeletalSeqLoader: () => this.skeletalSeqLoader,
-            varManager: this.varManager,
+            getVarManager: () => this.varManager,
             widgetManager: this.widgetManager,
             playerEcs: this.playerEcs,
             getControlledPlayerServerId: () => this.controlledPlayerServerId,
@@ -2669,9 +2678,7 @@ export class OsrsClient {
         this.initWidgetInputController();
         this.initWidgetTransmitProcessor();
         this.initNotificationDisplay();
-        this.cs2Vm.context.showMobileKeyboard = (hint, keyboardType) => {
-            this.mobileChatKeyboard.show(hint, keyboardType);
-        };
+        this.cs2Vm.context.showMobileKeyboard = (text) => this.mobileChatKeyboard.show(text);
         this.cs2Vm.context.hideMobileKeyboard = () => this.mobileChatKeyboard.hide();
         // iOS permits keyboard focus in a user activation before the frame loop runs the script.
         const keyboardButtons = new KeyboardButtonProbe((id) => this.cs2Vm.context.loadScript(id));
@@ -3579,6 +3586,11 @@ export class OsrsClient {
                 ) {
                     return;
                 }
+                if (message.channel === "teleport:destination") {
+                    const { x, y, level } = message.data;
+                    if ([x, y, level].every(Number.isInteger)) this.renderer?.prepareTeleport(x as number, y as number, level as number);
+                    return;
+                }
                 const renderer=this.renderer as any;
                 receiveActorVisual(message,renderer?.gfxManager??renderer?.actors?.getActorGfxManager?.());
             });
@@ -3799,6 +3811,7 @@ export class OsrsClient {
                 context.affinedClanSettings = new Map([...clans.settings].filter(([type]) => type !== LISTENED_CLAN_TYPE));
                 context.affinedClanChannels = new Map([...clans.channels].filter(([type]) => type !== LISTENED_CLAN_TYPE));
                 context.clanVars = clans.vars;
+                setLocalClanOutfit(clans.settings.get(OWN_CLAN_TYPE)?.parameters?.get(11) ?? 0);
                 markClanSettingsTransmit();
                 markClanChannelTransmit();
             });
@@ -5687,6 +5700,17 @@ export class OsrsClient {
         }
         const appearance = new PlayerAppearance(gender, colors, kits, equip, headIcons, payload?.npcTransformationId);
         appearance.pronouns = Number.isInteger(payload?.pronouns) ? payload.pronouns : gender;
+        const overrides = payload?.colorTextureOverrides;
+        if (Array.isArray(overrides)) {
+            for (let slot = 0; slot < overrides.length; slot++) {
+                const override = overrides[slot];
+                if (!override) continue;
+                appearance.colorTextureOverrides[slot] = {
+                    colors: Array.isArray(override.colors) ? override.colors : null,
+                    textures: Array.isArray(override.textures) ? override.textures : null,
+                };
+            }
+        }
         if (Number(payload?.jawItem) >= 0) appearance.compositionItems.set(11, payload.jawItem | 0);
         return appearance;
     }
@@ -6275,6 +6299,7 @@ export class OsrsClient {
         }
         if (this.loginState.canAttemptLogin()) {
             this.loginState.loginWithToken = false;
+            this.loginState.virtualKeyboardVisible = false;
             this.updateGameState(GameState.CONNECTING);
             this.sendLoginRequest();
         } else {
@@ -6974,21 +6999,14 @@ export class OsrsClient {
     }
 
     /**
-     * Attempt auto-login if credentials were provided via URL params (?username=X&password=Y).
+     * Attempt auto-login if a local page was opened with URL params (?username=X&password=Y).
      * Called after loading completes.
      */
     private tryAutoLogin(): void {
         try {
-            const params = new URLSearchParams(window.location.search);
-            const username = params.get("username");
-            const password = params.get("password");
-            if (!username || !password) return;
-
-            // Clear URL params to prevent re-login on refresh
-            const url = new URL(window.location.href);
-            url.searchParams.delete("username");
-            url.searchParams.delete("password");
-            window.history.replaceState({}, "", url.toString());
+            if (!urlLogin) return;
+            const { username, password } = urlLogin;
+            urlLogin = undefined;
 
             // Keep URL-param auto-login on the active environment's default server.
             const serverAddress = getDefaultServerAddress();
@@ -7503,6 +7521,7 @@ export class OsrsClient {
             // Initialize Huffman and loaders (indices already loaded)
             initPlayerSyncHuffman(this.cacheSystem);
             this.loaderFactory = getCacheLoaderFactory(cache.info, this.cacheSystem);
+            setClanMotifEnumLoader(this.loaderFactory.getEnumTypeLoader());
 
             this.textureLoader = new GearTextureLoader(this.loaderFactory.getTextureLoader());
             this.modelLoader = this.loaderFactory.getModelLoader();
@@ -7567,7 +7586,14 @@ export class OsrsClient {
 
             // Phase 6: Loading sounds (audio systems)
             await showPhase(55, "Loading sounds...");
-            this.soundEffectLoader = new SoundEffectLoader(cache.info, this.cacheSystem, audioDecoder);
+            this.soundEffectLoader = new SoundEffectLoader(
+                cache.info,
+                this.cacheSystem,
+                audioDecoder,
+                this.js5
+                    ? (indexId, archiveId) => this.js5!.requestGroup(indexId, archiveId, true)
+                    : undefined,
+            );
             this.soundEffectSystem = this.soundEffectLoader.available()
                 ? new SoundEffectSystem(this.soundEffectLoader)
                 : undefined;
@@ -8866,6 +8892,10 @@ export class OsrsClient {
 
         if (block.typeCustomisation) {
             this.applyNpcTypeCustomisation(serverId, block.typeCustomisation);
+        }
+
+        if (block.enabledOps !== undefined && ecsId !== undefined) {
+            this.npcEcs.setEnabledOps(ecsId, block.enabledOps);
         }
 
         if (Array.isArray(block.baseAnimations) && ecsId !== undefined) {

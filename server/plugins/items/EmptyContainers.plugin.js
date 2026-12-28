@@ -12,6 +12,9 @@
 // - Pot of cornflour (chickenquest_pot_cornflour) asks first: chatmenu "Are you sure you want to empty that pot?"
 //   Yes|No. No closes it; Yes closes it, sends "You empty the contents of the pot on the floor." as a game message
 //   with no sound, and the empty pot goes to the first free slot (20261111T230428, ticks 156-164).
+// - Dynamite pot, dynamite and dynamite(p): ours, as a pot of flour. The cache and the Wiki give each an Empty and no
+//   recording found shows it.
+// - Bucket of bloodwood sap: ours, as a bucket of milk. I found no recording of it on rsprox.net or rsprox.com.
 // Potions and other vials empty in Potions.plugin.js; sacks and baskets in farming/Services.Farming.js.
 
 const BUCKET_FLOOR_MESSAGE = "You empty the contents of the bucket on the floor.";
@@ -28,10 +31,14 @@ const EMPTYABLE_CONTAINERS = [
   { name: "Bucket of sand", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: BUCKET_SAND_EMPTY_SOUND },
   { name: "Bucket of milk", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
   { name: "Bucket of slime", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
+  { name: "Bucket of bloodwood sap", empty: "bucket_empty", message: BUCKET_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
   { name: "Compost", empty: "bucket_empty", message: "You empty the bucket of compost." },
   { name: "Supercompost", empty: "bucket_empty", message: "You empty the bucket of supercompost." },
   { name: "Ultracompost", empty: "bucket_empty", message: "You empty the bucket of ultracompost." },
   { name: "Pot of flour", empty: "pot_empty", message: POT_FLOOR_MESSAGE, sound: POT_FLOUR_EMPTY_SOUND },
+  { name: "Dynamite pot", empty: "pot_empty", message: POT_FLOOR_MESSAGE, sound: POT_FLOUR_EMPTY_SOUND },
+  { name: "Dynamite", empty: "pot_empty", message: POT_FLOOR_MESSAGE, sound: POT_FLOUR_EMPTY_SOUND },
+  { name: "Dynamite(p)", empty: "pot_empty", message: POT_FLOOR_MESSAGE, sound: POT_FLOUR_EMPTY_SOUND },
   { name: "Jug of water", empty: "jug_empty", message: "You empty the contents of the jug on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Bowl of water", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Damiana water", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },

@@ -141,12 +141,16 @@ function resolveRecipe(entry) {
     animation: null,
     sound: recipe.sound ? sound(recipe.sound) : null,
     message: recipe.message ?? null,
+    // Replaces `message` when a batch makes one item, for lines with singular wording.
+    messageOne: recipe.messageOne ?? null,
     missingTool: recipe.missingTool ?? null,
     // A recipe that stays in its menu without all its materials says this when chosen, between its
     // `missingItems` (capture ZogreFleshEaters.bin tick 3255: the comp ogre bow without wolf bones, in
     // objectbox_double with the achey logs and the wolf bones).
     missingMessage: recipe.missingMessage ?? null,
     missingItems: (recipe.missingItems ?? []).map(itemId),
+    // Said when too few of a material are held to make even one.
+    shortMessage: recipe.shortMessage ?? null,
     label: recipe.label ?? null,
     instantVarbit: recipe.instantVarbit ?? null,
     maxSets: recipe.maxSets ?? CREATION_ALL_SENTINEL,
@@ -307,20 +311,21 @@ function fullBatches(player, recipe) {
 }
 
 /**
- * Fewer than a set of a one-for-one recipe (feathers on 7 unfinished bolts): as many as are held, live's "You fletch 7
- * bolts." (rsprox_transcripts/227/01749.txt tick 2824, a Leagues V world). With more than a set held it is what is
- * left after the full sets (37 arrow shafts: two sets of 15, then 7). 0 when only full sets are held or the recipe
- * isn't one-for-one.
+ * Fewer than a set of a recipe: as many as the materials cover. One-for-one (feathers on 7 unfinished bolts), live's "You
+ * fletch 7 bolts." (rsprox_transcripts/227/01749.txt tick 2824, a Leagues V world). A material may also take several for
+ * each item made (Wiki, Flighted ogre arrow: 4 feathers per arrow shaft, 0.9 XP per arrow). With more than a set held it
+ * is what is left after the full sets (37 arrow shafts: two sets of 15, then 7). 0 when only full sets are held or a
+ * material isn't a whole number for each item.
  */
 function partialSize(player, recipe) {
-  if (!(recipe.amount > 1) || recipe.amountMax !== recipe.amount || !recipe.materials.every((material) => material.amount === recipe.amount)) return 0;
-  const held = Math.min(...recipe.materials.map((material) => heldAmount(player, material)));
+  if (!(recipe.amount > 1) || recipe.amountMax !== recipe.amount || !recipe.materials.every((material) => material.amount % recipe.amount === 0)) return 0;
+  const held = Math.min(...recipe.materials.map((material) => Math.floor(heldAmount(player, material) / (material.amount / recipe.amount))));
   return held > 0 ? held % recipe.amount : 0;
 }
 
 function scaledRecipe(recipe, made) {
   return { ...recipe, amount: made, amountMax: made, xp: (recipe.xp * made) / recipe.amount,
-    materials: recipe.materials.map((material) => ({ ...material, amount: made })) };
+    materials: recipe.materials.map((material) => ({ ...material, amount: (material.amount / recipe.amount) * made })) };
 }
 
 /** Batches the player can make: full sets, and a last partial one. */
@@ -418,8 +423,12 @@ function consumePlan(player, plan) {
   return inputs;
 }
 
-function formatMessage(message, amount) {
-  return message.replace("{amount}", String(amount));
+function formatMessage(message, amount, recipe = null) {
+  let text = message.replace("{amount}", String(amount));
+  for (const [index, material] of (recipe?.materials ?? []).entries()) {
+    text = text.replace(`{material${index}}`, String(material.amount));
+  }
+  return text;
 }
 
 function afterBowstringSaving(player, recipe, plan) {
@@ -435,16 +444,36 @@ function afterBowstringSaving(player, recipe, plan) {
   return reduced;
 }
 
-/** One batch: checks, materials out, product in, XP, animation, sound and message. */
-function makeBatch(player, wholeRecipe, via, provenance = null) {
+/** A batch's chat line, with `messageOne` when it made one item. */
+function sendBatchMessage(player, recipe, amount) {
+  const message = amount === 1 && recipe.messageOne ? recipe.messageOne : recipe.message;
+  if (message) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, formatMessage(message, amount, recipe));
+}
+
+/**
+ * The total `batches` sets of a fixed-yield recipe make: full sets, and the last partial set when
+ * the action reaches it (darts report this total on the first set, before its XP).
+ */
+function plannedBatchTotal(player, recipe, batches) {
+  if (batches <= 0) return 0;
+  const full = fullBatches(player, recipe);
+  if (batches <= full) return batches * recipe.amount;
+  return full * recipe.amount + partialSize(player, recipe);
+}
+
+/**
+ * One batch: checks, materials out, product in, XP, animation, sound and message. Returns the amount
+ * made, or 0. `messageAmount` overrides the chat line's amount; null silences this set's line.
+ */
+function makeBatch(player, wholeRecipe, via, provenance = null, messageAmount = undefined) {
   if (fletchingLevel(player) < wholeRecipe.level) {
     player.sendMessage(`You need a Fletching level of at least ${wholeRecipe.level} to do this.`);
-    return false;
+    return 0;
   }
-  if (!hasTools(player, wholeRecipe) || batchesAvailable(player, wholeRecipe) <= 0) return false;
+  if (!hasTools(player, wholeRecipe) || batchesAvailable(player, wholeRecipe) <= 0) return 0;
   const recipe = fullBatches(player, wholeRecipe) > 0 ? wholeRecipe : scaledRecipe(wholeRecipe, partialSize(player, wholeRecipe));
   const plan = materialPlan(player, recipe, via);
-  if (!plan.complete) return false;
+  if (!plan.complete) return 0;
   const amount = recipe.amountMax > recipe.amount
     ? recipe.amount + Math.floor(Math.random() * (recipe.amountMax - recipe.amount + 1))
     : recipe.amount;
@@ -452,13 +481,13 @@ function makeBatch(player, wholeRecipe, via, provenance = null) {
   // refuses rather than making part and losing the rest of the output.
   if (!canGrantAfterConsumption(player, recipe.outputId, recipe.amountMax, plan.inputs)) {
     player.sendMessage("You don't have enough inventory space.");
-    return false;
+    return 0;
   }
   const inputs = consumePlan(player, afterBowstringSaving(player, recipe, plan.inputs));
   player.getInventory().addItem(new core.Item(recipe.outputId, amount));
   animate(player, recipe);
   if (recipe.sound) core.Sounds.sendSound(player, recipe.sound);
-  if (recipe.message) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, formatMessage(recipe.message, amount));
+  if (messageAmount !== null) sendBatchMessage(player, recipe, messageAmount ?? amount);
   const xp = recipe.xpEach != null ? recipe.xpEach * amount : recipe.xp;
   if (xp > 0) {
     player.getSkillManager().addExperiences(core.Skill.FLETCHING,
@@ -474,7 +503,7 @@ function makeBatch(player, wholeRecipe, via, provenance = null) {
   };
   api.emitCustomEvent("fletching:made", { player, itemId: recipe.outputId, group: recipe.group, amount, ...action });
   api.emitCustomEvent("skills:produced", { player, skill: core.Skill.FLETCHING, itemId: recipe.outputId, amount, xp, kind: recipe.group, ...action });
-  return true;
+  return amount;
 }
 
 /**
@@ -549,11 +578,18 @@ function createTask(player, recipe, batches, via, provenance) {
       const delayKnifeSaving = this.remaining === batches && recipe.outputId === core.ItemIdentifiers.ARROW_SHAFT;
       this.nextTick = this.ticks + interval(player, recipe, delayKnifeSaving);
       const actions = actionsPerCycle(player, recipe);
+      // Darts report the action's total on the first set, before its XP (rsprox 234/3276 tick 7869).
+      const dartTotal = recipe.group === "darts"
+        ? plannedBatchTotal(player, recipe, Math.min(actions, this.remaining, batchesAvailable(player, recipe)))
+        : null;
+      let firstSet = dartTotal !== null;
       for (let done = 0; done < actions; done++) {
-        if (!makeBatch(player, recipe, via, provenance)) {
+        const messageAmount = dartTotal === null ? undefined : firstSet ? dartTotal : null;
+        if (!makeBatch(player, recipe, via, provenance, messageAmount)) {
           stopFletching(player, done === 0);
           return;
         }
+        firstSet = false;
         if (--this.remaining <= 0 || batchesAvailable(player, recipe) <= 0) {
           stopFletching(player);
           return;
@@ -658,7 +694,9 @@ function handlePair(player, usedId, usedWithId) {
     const everyCopy = (inventory, id) => inventory.getAmount(id);
     const onlyPreset = choices.some((recipe) => hasTools(player, recipe) && recipe.materials.every((material) =>
       heldAmount(player, material, everyCopy) >= material.amount));
+    const short = choices.find((recipe) => hasTools(player, recipe) && recipe.shortMessage);
     if (onlyPreset) player.sendMessage(PRESET_TEXT);
+    else if (short) player.sendMessage(short.shortMessage);
     return true;
   }
   const via = usedId;
@@ -670,8 +708,15 @@ function handlePair(player, usedId, usedWithId) {
       stopFletching(player);
       // The instant path (darts and bolts by default) makes as many as content asks for in the one click.
       const actions = actionsPerCycle(player, recipe);
+      // Darts report the action's total on the first set, before its XP (rsprox 234/3276 ticks 7869, 8069, 8087).
+      const dartTotal = recipe.group === "darts"
+        ? plannedBatchTotal(player, recipe, Math.min(actions, batchesAvailable(player, recipe)))
+        : null;
+      let firstSet = dartTotal !== null;
       for (let done = 0; done < actions && batchesAvailable(player, recipe) > 0; done++) {
-        if (!makeBatch(player, recipe, via, provenance)) break;
+        const messageAmount = dartTotal === null ? undefined : firstSet ? dartTotal : null;
+        if (!makeBatch(player, recipe, via, provenance, messageAmount)) break;
+        firstSet = false;
       }
       return true;
     }

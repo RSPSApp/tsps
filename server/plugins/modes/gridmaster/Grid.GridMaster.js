@@ -111,6 +111,29 @@ function xpMultiplier(player) {
   return 1 + (Common.DATA.xpBasePercent + extra) / 100;
 }
 
+/** Slots claimed but not delivered yet. Not saved: a login in between sends every claimed perk. */
+const undelivered = new WeakMap();
+
+/** The delivered perks as the client's scripts test them: each relic struct's bit, 32 to a varp. */
+function perkFlags(player) {
+  const { enum: enumId, varps } = Common.DATA.perkFlags;
+  const bitOf = Common.core.CacheDefinitions.getEnumValues(enumId);
+  const values = varps.map(() => 0);
+  const { slots } = grid();
+  for (const [slot, taken] of Object.entries(state(player).claimed)) {
+    if (undelivered.get(player)?.has(Number(slot))) continue;
+    const reward = slots[slot]?.[taken - 1];
+    const bit = reward?.relic ? bitOf.get(reward.relic) : undefined;
+    if (bit !== undefined) values[bit >> 5] |= 1 << (bit % 32);
+  }
+  return values;
+}
+
+function sendPerkFlags(player) {
+  const { varps } = Common.DATA.perkFlags;
+  perkFlags(player).forEach((value, index) => player.getPacketSender().sendConfig(Common.core.CacheDefinitions.getVarpId(varps[index]), value));
+}
+
 /** Everything the client's grid scripts read. */
 function variables(saved) {
   const { tiles } = grid();
@@ -125,11 +148,13 @@ function variables(saved) {
 function sync(player) {
   const { CacheDefinitions } = Common.core;
   const sender = player.getPacketSender();
-  const { varp, bit } = Common.DATA.featureFlag;
+  const { featureFlag, perkFlags: perks } = Common.DATA;
   const saved = state(player);
   const values = variables(saved);
   sender.sendVarbit(CacheDefinitions.getVarbitId("bingo_tutorial"), tutorial(player).stage);
-  sender.sendConfig(CacheDefinitions.getVarpId(varp), 1 << bit);
+  sender.sendConfig(CacheDefinitions.getVarpId(featureFlag.varp), featureFlag.value);
+  sender.sendConfig(CacheDefinitions.getVarpId(perks.enumVarp), perks.enum);
+  sendPerkFlags(player);
   sender.sendInterfaceFlagsRange(ORB_COMPONENT, 0, 0, FLAG_SCRIPT_TRIGGER);
   sender.sendVarbit(CacheDefinitions.getVarbitId("bingo_initial_setup_done"), 1);
   sender.sendVarbit(CacheDefinitions.getVarbitId("bingo_icon_flash"), saved.flash || tutorial(player).stage === 2 ? 1 : 0);
@@ -253,9 +278,11 @@ function unlockKind(reward) {
   return reward.xpAllStats || / XP Lamp$/.test(reward.name) ? "experience" : "relic";
 }
 
-/** Five ticks after the claim: the message box, and the grid back. */
-function deliver(player, reward) {
+/** Five ticks after the claim: the perk's bit, the message box, and the grid back (rsprox 3275 ticks 1409 and 1414). */
+function deliver(player, slot, reward) {
   if (player.isRegistered?.() === false) return;
+  undelivered.get(player)?.delete(slot);
+  if (reward.relic) sendPerkFlags(player);
   const text = claimedText(reward);
   player.getPacketSender().sendMessage(text);
   open(player);
@@ -287,10 +314,12 @@ function claim(player, slot, choice) {
     Common.api.emitCustomEvent("league:complete-quests", { player, quests, items: false, announce: false });
   }
   Common.api.emitCustomEvent("gridmaster:reward-claimed", { player, slot, reward });
+  if (!undelivered.has(player)) undelivered.set(player, new Set());
+  undelivered.get(player).add(slot);
   sync(player);
   const sender = player.getPacketSender();
   sender.closeSubInterface(FLOATER_UID);
-  Common.unlock(player, unlockKind(reward), () => deliver(player, reward));
+  Common.unlock(player, unlockKind(reward), () => deliver(player, slot, reward));
   return true;
 }
 

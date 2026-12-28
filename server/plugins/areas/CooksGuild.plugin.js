@@ -158,6 +158,15 @@ function openBankDoor(event) {
   return true;
 }
 
+/** "bank:booth-closed": an item used on those booths is refused as their options are. */
+function refuseItems(request) {
+  if (!request.item || !request.object || core.WorldDefinition.isMembersWorld()) return;
+  const at = request.object.getLocation();
+  if (!BANK_BOOTHS.some(([x, y, z]) => at.getX() === x && at.getY() === y && at.getZ() === z)) return;
+  request.closed = true;
+  request.message = BANK_FREE_WORLD_REFUSAL;
+}
+
 /** On a free-to-play world the bank room's booths refuse, as its door does. */
 function gateBankBooths(event) {
   if (core.WorldDefinition.isMembersWorld()) return;
@@ -178,5 +187,6 @@ module.exports = {
     api.onObjectFirstClick(core.CacheDefinitions.getLocId("chefdoor"), openDoor);
     api.onObjectFirstClick(core.CacheDefinitions.getLocId("fai_varrock_cook_guild_door"), openBankDoor);
     api.onBeforeObjectInteraction(gateBankBooths);
+    api.onCustomEvent("bank:booth-closed", refuseItems);
   },
 };

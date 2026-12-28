@@ -5,13 +5,14 @@ import { VertexBuffer } from "../buffer/VertexBuffer";
 import { prepareMapTriangleCorners } from "../buffer/MapTriangleCorners";
 import { objSurfaceHeightAt } from "../../rs/scene/ObjSurfaceHeights";
 import { CollisionMap } from "../../rs/scene/CollisionMap";
-import { MapGeometryUpload, mapGeometrySources } from "../MapGeometryUpload";
+import { MapGeometryUpload, mapGeometrySources, type MapUploadBudget } from "../MapGeometryUpload";
 import type { MapSquare } from "../../game/MapManager";
 import type { Frustum } from "../../game/Frustum";
 import { getMapSquareId } from "../../rs/map/MapFileIndex";
 import { Scene } from "../../rs/scene/Scene";
 import { hdSceneryPassMatches, type DrawRange } from "../DrawRange";
-import { SCENERY_CULL_BLOCK, sceneryBatchVisibility, sceneryBlockVisibility, sceneryRangeVisible } from "../SceneryVisibility";
+import { SCENERY_CULL_BLOCK, sceneryBatchVisibility, sceneryBlockVisibility, sceneryRangeInArea, sceneryRangeVisible } from "../SceneryVisibility";
+import { mapSquareInArea } from "../MapAreas";
 import { LocAnimated, type LocFrameSoundHandler } from "../loc/LocAnimated";
 import { LocAnimationUpdater, type LocAnimationGeometry } from "../loc/LocAnimationUpdater";
 import { hasSunkenLocs, sunkenRangeIndices } from "../loc/SunkenLocs";
@@ -111,6 +112,8 @@ export interface SceneryDrawContext {
     camera: Frustum;
     shadow?: Frustum;
     fillTerrainGaps?: boolean;
+    /** The only map area to draw (MapAreas.ts); undefined draws all of them. */
+    area?: number;
     roofCutaway?: RoofCutaway<WebGPUMapSquare>;
 }
 
@@ -330,7 +333,7 @@ export class WebGPUMapSquare implements MapSquare {
     private static readonly pendingGeometry = new Map<RenderMapData,
         { device: GPUDevice; upload: MapGeometryUpload<GPUBuffer> }>();
 
-    static prepareLoad(device: GPUDevice, data: RenderMapData): boolean {
+    static prepareLoad(device: GPUDevice, data: RenderMapData, budget?: MapUploadBudget): boolean {
         prepareMapTriangleCorners(data);
         let pending = this.pendingGeometry.get(data);
         if (!pending) {
@@ -350,7 +353,7 @@ export class WebGPUMapSquare implements MapSquare {
             this.pendingGeometry.set(data, pending);
         }
         try {
-            return pending.upload.step();
+            return pending.upload.step(budget);
         } catch (error) {
             this.cancelPreparedLoad(data);
             throw error;
@@ -1043,6 +1046,7 @@ export class WebGPUMapSquare implements MapSquare {
                 return !!range && range[1] > 0 && range[2] > 0 &&
                     hdSceneryPassMatches(range, alpha, hdBlendReady, hdEnabled) &&
                     roofRangeVisible(range, batch.planes?.[i] ?? 0, roofPlaneLimit, roofMask) &&
+                    (visibility.area === undefined || sceneryRangeInArea(range, baseX, baseZ, visibility.area)) &&
                     sceneryRangeVisible(range, baseX, baseZ, visibility.tileX, visibility.tileZ, visibility.distance,
                         visibility.lodDistance, false, visibility.camera, visibility.shadow);
             });
@@ -1090,6 +1094,8 @@ export class WebGPUMapSquare implements MapSquare {
         const roofMask = visibility.roofCutaway?.getMask(this);
 
         const baseX = this.getRenderBaseTileX(), baseZ = this.getRenderBaseTileY();
+        const squareInArea = visibility.area === undefined || this.worldEntity ? 1 : mapSquareInArea(visibility.area, baseX, baseZ);
+        if (squareInArea < 0) return;
         // Read by a bundle only when it records, and not kept: one of each per call.
         const descriptor: GPURenderBundleEncoderDescriptor = {
             colorFormats: depth ? [] : [resources.extensionActive
@@ -1120,6 +1126,7 @@ export class WebGPUMapSquare implements MapSquare {
                     hdSceneryPassMatches(range, alpha, hdBlendReady, hdEnabled) &&
                     (!range.hdTerrainGap || visibility.fillTerrainGaps === true && !this.worldEntity) &&
                     roofRangeVisible(range, planes?.[i] ?? 0, roofPlaneLimit, roofMask) &&
+                    (squareInArea === 1 || sceneryRangeInArea(range, baseX, baseZ, visibility.area!)) &&
                     (this.worldEntity || sceneryRangeVisible(range, baseX, baseZ,
                         visibility.tileX, visibility.tileZ, visibility.distance, visibility.lodDistance,
                         batch.lod, visibility.camera, visibility.shadow, contained || blockVisibility === 1));

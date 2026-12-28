@@ -363,6 +363,7 @@ Transcript:Junior Jim).
   4. next tick, rebuilds the boat from its new template column and plays sounds 2104 and 2103 (delay 15);
   5. 4 ticks after the build, fades back in, gives the Construction XP and reopens the message box, now with "Click here to continue". Continuing closes it and the fade overlay.
 - The message names the part: "the hull of", "the keel of" and "the trim of your boat", but "the helm on", "the mast and sails on", "the flag on" and "the brazier on your boat" (rsprox 908, 934, 937, 3461).
+- A new hull or keel leaves the boat undamaged, also a keel that adds no hitpoints; new sails don't (rsprox.com, normal worlds: 7fcb1387b9424ebf9195eef3778122fa, rev 242, t6066, 70 of 80 to 95 of 95; e648697243264f219a2878e7c2640553, rev 242, t17764, 85 to 95 of 95; c397a48a0a214ac1be3a218ffbbd5bb1, rev 243, t541, still 90 of 110). The Wiki dates it to 3 December 2025; the rev 235 recordings above are older and keep the damage (934: 104 of 135 to 149 of 180). Live sends the new maximum a tick after the build and the hitpoints a tick later; ours sends both a tick after. Ours: a lower tier heals too.
 - An unpainted trim follows the hull: the hull swap moves the per-boat trim varbit with it. Lower tiers can be built too (downgrades).
 - Every build gives XP, upgrade or downgrade: the stat packets after the 4-tick fade carry exactly the Wiki's value (sloop hull tier 4 1,380, keel 1,211, sails 139, helm 960; rsprox 937).
 
@@ -689,8 +690,13 @@ can be reclaimed from the hold when lost, without an earlier deposit. The new re
 path checks inventory, every bank tab and equipment; both captain's-log versions count
 as owned, and diving gear is checked per part. Existing withdrawals of explicitly stored
 copies retain their behavior. A full inventory and the existing current-duck-at-sea veto
-still refuse without consuming stored state. This change does not add the separate
-right-click Take all operation.
+still refuse without consuming stored state. There is no "Take all":
+the Wiki's Sea charting page mentions a right-click "Take all" for these tools, but the
+revision 243 client doesn't have one. Script 8877, which draws the tools (943:18), gives
+each only option 1, "Take"; no hold object and no other part of the window has it; and live
+enables only that option (`if_setevents_v2` com=943:18, 0 to 4, `[OP1]`: rsprox.com
+`de12e37fd309499aaeb451714b86cd9c` tick 322, normal world 378, and
+`f4cc2ba806c445faa5322ec1ed829fe5` tick 379, normal world 426).
 
 Active revision-242 script 9138 confirms the unlocks: captain's log always; spyglass needs
 varbit 18314 >= 50; duck also 18282 >= 40; crowbar also 18317 >= 20; diving gear also

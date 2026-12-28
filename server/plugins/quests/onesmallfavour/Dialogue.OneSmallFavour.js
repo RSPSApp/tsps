@@ -11,8 +11,8 @@
  * so those options go the same way.
  */
 module.exports = function attachDialogue(api, osf) {
-  const { STAGE, NPC, ITEM, PAGE, state, has, add, take, amount } = osf;
-  const { startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { STAGE, NPC, ITEM, PAGE, state, has, owns, ownedCount, add, take, amount, talks } = osf;
+  const { questStartMessage } = require("../QuestRuntime");
 
   const A = "the-various-favours-are-asked-";
   const B = "heading-back-to-complete-the-favours-";
@@ -44,6 +44,7 @@ module.exports = function attachDialogue(api, osf) {
 
   function variantFor(player, npcId, stage) {
     const holds = (itemId, count = 1) => has(player, itemId, count);
+    const lost = (itemId) => !owns(player, itemId);
     if (stage <= 0) return npcId === NPC.YANNI ? "starting-up-speaking-to-yanni-salika" : null;
 
     if (npcId === NPC.YANNI) {
@@ -54,14 +55,14 @@ module.exports = function attachDialogue(api, osf) {
     if (NPC.FORESTERS.has(npcId)) {
       const ask = `${A}asking-jungle-forester-for-red-mahogany`;
       if (stage === STAGE.STARTED) return ask;
-      if (stage < STAGE.BRIAN) return holds(ITEM.BLUNT_AXE) ? `${ask}-returning-to-the-jungle-forester-without-completing-the-favour`
-        : `${ask}-returning-to-the-jungle-forester-after-losing-the-blunt-axe`;
+      if (stage < STAGE.BRIAN) return lost(ITEM.BLUNT_AXE) ? `${ask}-returning-to-the-jungle-forester-after-losing-the-blunt-axe`
+        : `${ask}-returning-to-the-jungle-forester-without-completing-the-favour`;
       if (stage < STAGE.WITNESS) return `${ask}-returning-to-the-jungle-forester-without-completing-the-favour`;
       // Brian's box hands the axe over before its continue moves 265 to 270; a player who closed it there still holds the axe.
       if (stage === STAGE.WITNESS || stage === STAGE.SHARP_AXE) return holds(ITEM.SHARPENED_AXE) ? `${B}jungle-forester-with-the-sharpened-axe`
         : `${ask}-returning-to-the-jungle-forester-without-completing-the-favour`;
-      if (stage === STAGE.MAHOGANY) return holds(ITEM.RED_MAHOGANY_LOG) ? `${B}jungle-forester-with-the-red-mahogany`
-        : `${B}jungle-forester-losing-the-red-mahogany-logs`;
+      if (stage === STAGE.MAHOGANY) return lost(ITEM.RED_MAHOGANY_LOG) ? `${B}jungle-forester-losing-the-red-mahogany-logs`
+        : `${B}jungle-forester-with-the-red-mahogany`;
       return null;
     }
     if (npcId === NPC.SHANKS) {
@@ -73,7 +74,7 @@ module.exports = function attachDialogue(api, osf) {
       if (stage === STAGE.AXE || stage === STAGE.SHANKS) return `${A}asking-brian-to-sharpen-the-axe`;
       if (stage < STAGE.WITNESS) return `${A}asking-brian-to-sharpen-the-axe-returning-to-brian-without-completing-the-favour`;
       if (stage === STAGE.WITNESS) return `${B}brian-before-getting-the-axe`;
-      if (stage === STAGE.SHARP_AXE) return holds(ITEM.SHARPENED_AXE) ? `${B}brian-with-the-axe` : `${B}brian-without-the-axe`;
+      if (stage === STAGE.SHARP_AXE) return lost(ITEM.SHARPENED_AXE) ? `${B}brian-without-the-axe` : `${B}brian-with-the-axe`;
       return null;
     }
     if (NPC.AGGIES.has(npcId)) {
@@ -130,15 +131,15 @@ module.exports = function attachDialogue(api, osf) {
           : `${B}horkiv-getting-the-chicken-cages-without-any-pigeon-cages`;
       }
       if (stage === STAGE.CHICKEN_CAGES) {
-        return holds(ITEM.CHICKEN_CAGE, 5) ? `${B}horkiv-with-all-the-chicken-cages`
+        return cagesMissing(player) === 0 ? `${B}horkiv-with-all-the-chicken-cages`
           : `${B}horkiv-getting-the-chicken-cages-without-some-of-the-chicken-cages`;
       }
       return null;
     }
     if (npcId === NPC.APOTHECARY) {
       const ask = `${A}asking-the-apothecary-for-medicine`;
-      if (stage === STAGE.HORVIK) return ask;
-      if (stage === STAGE.TINCTURE || stage === STAGE.POT_SMASHED) {
+      if (stage === STAGE.HORVIK || stage === STAGE.TINCTURE) return ask;
+      if (stage === STAGE.POT_SMASHED) {
         return `${ask}-speaking-to-the-apothecary-after-refusing-to-go-to-barbarian-village`;
       }
       if (stage > STAGE.POT_SMASHED && stage < STAGE.POT_LIDS) return `${ask}-returning-to-the-apothecary-without-the-airtight-pot`;
@@ -146,7 +147,7 @@ module.exports = function attachDialogue(api, osf) {
         return holds(ITEM.AIRTIGHT_POT) ? `${B}apothecary-with-an-airtight-pot` : `${ask}-returning-to-the-apothecary-without-the-airtight-pot`;
       }
       if (stage === STAGE.SALTS) {
-        return holds(ITEM.BREATHING_SALTS) ? `${B}apothecary-with-breathing-salts` : `${B}apothecary-without-breathing-salts`;
+        return lost(ITEM.BREATHING_SALTS) ? `${B}apothecary-without-breathing-salts` : `${B}apothecary-with-breathing-salts`;
       }
       return null;
     }
@@ -156,8 +157,8 @@ module.exports = function attachDialogue(api, osf) {
         return `${A}tassie-s-request-returning-to-tassie-without-completing-the-favour`;
       }
       if (stage === STAGE.HAMMERSPIKE_YIELDS) return `${B}tassie`;
-      // Ours: the lesson again (and its clay) for a player with no lid, pot or salts left; the Wiki has no line for it.
-      if (stage === STAGE.POT_LIDS && ![ITEM.UNFIRED_POT_LID, ITEM.POT_LID, ITEM.AIRTIGHT_POT, ITEM.SOFT_CLAY].some((id) => holds(id))) {
+      // Ours: the lesson again (and its clay) for a player with no lid, pot or clay left; the Wiki has no line for it.
+      if (stage === STAGE.POT_LIDS && ![ITEM.UNFIRED_POT_LID, ITEM.POT_LID, ITEM.AIRTIGHT_POT].some((id) => owns(player, id)) && !holds(ITEM.SOFT_CLAY)) {
         return `${B}tassie`;
       }
       return null;
@@ -214,7 +215,7 @@ module.exports = function attachDialogue(api, osf) {
       if (stage === STAGE.VANE_PARTS) return osf.vanePartsLost(player) ? `${vane}losing-the-parts` : `${vane}retrieving-the-parts`;
       if (stage === STAGE.VANE_FIXED) return `${B}farsight-after-repairing-the-weather-vane`;
       if (stage === STAGE.REPORT) {
-        return holds(ITEM.WEATHER_REPORT) ? `${B}farsight-with-the-weather-report` : `${B}farsight-after-losing-the-weather-report`;
+        return lost(ITEM.WEATHER_REPORT) ? `${B}farsight-after-losing-the-weather-report` : `${B}farsight-with-the-weather-report`;
       }
       return null;
     }
@@ -228,8 +229,8 @@ module.exports = function attachDialogue(api, osf) {
           : `${A}asking-wizard-cromperty-for-a-spell-returning-to-wizard-cromperty-without-completing-the-favour`;
       }
       if (stage >= STAGE.SCROLL && stage < STAGE.PETRA_FREED) {
-        return holds(ITEM.ANIMATE_ROCK_SCROLL) ? `${B}wizard-cromperty-with-the-animate-rock-scroll`
-          : `${B}wizard-cromperty-after-losing-the-animate-rock-scroll`;
+        return lost(ITEM.ANIMATE_ROCK_SCROLL) ? `${B}wizard-cromperty-after-losing-the-animate-rock-scroll`
+          : `${B}wizard-cromperty-with-the-animate-rock-scroll`;
       }
       return null;
     }
@@ -237,11 +238,11 @@ module.exports = function attachDialogue(api, osf) {
       const ask = `${A}asking-tindel-marchant-for-iron-oxide`;
       if (stage === STAGE.CROMPERTY) return ask;
       if (stage >= STAGE.TINDEL && stage < STAGE.COMFY_MATTRESS) {
-        return holds(ITEM.STODGY_MATTRESS) ? `${ask}-returning-to-tindel-marchant-without-completing-the-favour`
-          : `${ask}-returning-to-tindel-marchant-after-losing-the-mattress`;
+        return lost(ITEM.STODGY_MATTRESS) ? `${ask}-returning-to-tindel-marchant-after-losing-the-mattress`
+          : `${ask}-returning-to-tindel-marchant-without-completing-the-favour`;
       }
       if (stage === STAGE.COMFY_MATTRESS) return `${B}tindel-with-the-feathered-mattress`;
-      if (stage === STAGE.IRON_OXIDE) return holds(ITEM.IRON_OXIDE) ? `${B}tindel-with-the-iron-oxide` : `${B}tindel-after-losing-the-iron-oxide`;
+      if (stage === STAGE.IRON_OXIDE) return lost(ITEM.IRON_OXIDE) ? `${B}tindel-after-losing-the-iron-oxide` : `${B}tindel-with-the-iron-oxide`;
       return null;
     }
     if (NPC.RANTZ.has(npcId)) {
@@ -249,7 +250,7 @@ module.exports = function attachDialogue(api, osf) {
       if (stage >= STAGE.RANTZ && stage < STAGE.LIGHTS_ON) return `${A}asking-rantz-the-ogre-for-a-mattress-returning-to-rantz-without-completing-the-favour`;
       if (stage === STAGE.LIGHTS_ON) return `${B}rantz-after-helping-with-the-gnome-glider`;
       if (stage === STAGE.COMFY_MATTRESS) {
-        return holds(ITEM.COMFY_MATTRESS) ? `${B}rantz-with-the-comfy-mattress` : `${B}rantz-after-losing-the-comfy-mattress`;
+        return lost(ITEM.COMFY_MATTRESS) ? `${B}rantz-after-losing-the-comfy-mattress` : `${B}rantz-with-the-comfy-mattress`;
       }
       return null;
     }
@@ -267,10 +268,15 @@ module.exports = function attachDialogue(api, osf) {
     return null;
   }
 
+  /** Players whose Talk-to is being looked at -> whether this quest's page is what it plays: the first plugin to name a section wins. */
+  const choosing = new WeakMap();
+
   function selectVariant(event) {
     const { player } = event;
     if (!player || passing.has(player)) return null;
-    return variantFor(player, idOf(event), state.getStage(player));
+    const variant = variantFor(player, idOf(event), state.getStage(player));
+    if (variant && choosing.has(player)) choosing.set(player, true);
+    return variant;
   }
 
   // ==========================================================================
@@ -305,7 +311,7 @@ module.exports = function attachDialogue(api, osf) {
     ["b6-Anp", (p) => !has(p, ITEM.BLUNT_AXE)],
     ["-e5oRH", (p) => !has(p, ITEM.STEEL_BAR, 3)],
     ["mqzK4R", (p) => has(p, ITEM.STEEL_BAR, 3)],
-    ["ICVUtB", (p) => !has(p, ITEM.HERBAL_TINCTURE)],
+    ["ICVUtB", (p) => !owns(p, ITEM.HERBAL_TINCTURE)],
     ["q6QSGi", coinsBelow(10)], ["ikhDn6", coinsAtLeast(10)],
     ["88K3dn", coinsBelow(500)], ["a5al5_", coinsAtLeast(500)],
     ["sxngz5", (p) => !has(p, ITEM.STODGY_MATTRESS)], ["mdWr29", (p) => !has(p, ITEM.STODGY_MATTRESS)],
@@ -338,8 +344,14 @@ module.exports = function attachDialogue(api, osf) {
       .replace("[X]", String(100 * missing));
   }
 
+  /** The option for too few cages, "[a single/X] pigeon cage[s]", and the player's line on it, "[number] pigeon cages". */
+  function fillFew(text, cages) {
+    return text.replace(/\[(?:a single\/X|number)\] pigeon cage(?:\[s\]|s)/, cages === 1 ? "a single pigeon cage" : `${cages} pigeon cages`);
+  }
+
+  /** The cages Seth still lacks, wherever the player has put the others. */
   function cagesMissing(player) {
-    return Math.max(0, 5 - amount(player, ITEM.CHICKEN_CAGE));
+    return Math.max(0, 5 - ownedCount(player, ITEM.CHICKEN_CAGE));
   }
 
   function answerCondition(event) {
@@ -382,6 +394,25 @@ module.exports = function attachDialogue(api, osf) {
     const { player } = notice;
     if (!player) return;
     const options = notice.options ?? [];
+    const apothecary = notice.npcId === NPC.APOTHECARY && findOption(options, "Talk about One Small Favour.");
+    if (apothecary) {
+      const steps = apothecaryFavour(apothecary.steps, state.getStage(player));
+      if (steps) notice.options = options.map((option) => (option === apothecary ? { ...option, steps } : option));
+      return;
+    }
+    // Cromperty's "Chat." is a choice only beside the essence claim, which his own unit takes out without the Ardougne
+    // Diary's reward: 7f3bb30e t3442-t3451 goes straight on.
+    if (isPage(notice.playing?.page) && NPC.CROMPERTY.has(notice.npcId) && options.length === 1 && options[0].text === "Chat.") {
+      notice.direct = true;
+      return;
+    }
+    // Sanfew's menu has the dwarf only once he has been asked about dwarves (e7f12737 t1911-t1923, fc1f7ab9 t1892-t1904).
+    const dwarf = notice.npcId === NPC.SANFEW && findOption(options, "A dwarf I know wants to become an initiate.");
+    if (dwarf) {
+      if (notice.chosen === "Do you accept dwarves?") askedOfDwarves.add(notice.playing);
+      if (!askedOfDwarves.has(notice.playing)) notice.options = options.filter((option) => option !== dwarf);
+      return;
+    }
     const released = findOption(options, "I've released Petra, she should have returned.");
     if (released && notice.npcId === NPC.FARSIGHT) {
       const stage = state.getStage(player);
@@ -398,15 +429,59 @@ module.exports = function attachDialogue(api, osf) {
     const cageOption = options.find((option) => String(option.text).includes("pigeon cage[s] and [X] gold"));
     if (cageOption) {
       const missing = cagesMissing(player);
+      quotedCages.set(notice.playing, missing);
       notice.options = options.map((option) => (option === cageOption ? fillWith(option, (text) => fillCages(text, missing)) : option));
+      return;
+    }
+    const fewOption = options.find((option) => String(option.text).includes("[a single/X] pigeon cage[s]"));
+    if (fewOption) {
+      const cages = amount(player, ITEM.PIGEON_CAGE);
+      notice.options = options.map((option) => (option === fewOption ? fillWith(option, (text) => fillFew(text, cages)) : option));
       return;
     }
     const gemOption = options.find((option) => String(option.text).includes("[opal/jade/red topaz]"));
     if (gemOption) {
       const gem = osf.gemWanted(player);
       if (!gem) return;
+      pendingGem.set(notice.playing, gem); // keep the offer with this playback, even if another light needs a gem later
       notice.options = options.map((option) => (option === gemOption ? fillGem(option, gem) : option));
     }
+  }
+
+  /** Talks in which Sanfew has been asked whether he accepts dwarves. */
+  const askedOfDwarves = new WeakSet();
+
+  /**
+   * The Apothecary's breathing salts. At 62 he is asked after them alone, "for Horvik", and gets them out again: the pot is
+   * smashed only on the line that sets 63 (e7f12737 t1406-t1433, after a talk left at t1406). An empty box with no continue
+   * stands for a tick where he turns to look for them, picks them up and stumbles (t1385, t1400, t1404).
+   */
+  function apothecaryFavour(steps, stage) {
+    if (stage !== STAGE.HORVIK && stage !== STAGE.TINCTURE) return null;
+    const played = [];
+    for (const step of steps ?? []) {
+      played.push(step);
+      const emptyBox = APOTHECARY_PAUSES.get(step.id ?? step.text);
+      if (emptyBox) played.push({ type: "action", id: emptyBox });
+    }
+    if (stage === STAGE.HORVIK) return played;
+    const looking = played.findIndex((step) => String(step.text).startsWith("Oh, yes, breathing salts...erm"));
+    return looking < 0 ? null : [{ player: "What about the breathing salts for Horvik?" }, ...played.slice(looking)];
+  }
+
+  /** The empty box for a tick, and the talk after it if it is still the one waiting. */
+  function emptyBox(event, animation) {
+    const { player, npc } = event;
+    const dialogues = player.getDialogueManager();
+    const sender = player.getPacketSender();
+    event.handled = true;
+    event.wait = (resume) => {
+      const waiting = dialogues.getCurrent();
+      const owner = dialogues.getOwner() ?? {}, going = talks.going(event); // the talk's own box
+      if (animation) npc?.performAnimation?.(new api.core.Animation(animation, 30));
+      sender.withChatboxOwner(owner, () => api.core.StatementDialogue.send(player, "", false));
+      osf.later(player, 1, () => { if (going() && dialogues.getCurrent() === waiting && sender.getChatboxOwner() === owner) resume(); });
+    };
   }
 
   function fillWith(value, fill) {
@@ -463,7 +538,6 @@ module.exports = function attachDialogue(api, osf) {
   function handOver(event) {
     const { player, npc, option } = event;
     const npcId = event.npcId;
-    event.end = true;
     passing.add(player);
     try {
       const request = {
@@ -475,8 +549,9 @@ module.exports = function attachDialogue(api, osf) {
           return DECLINES.has(option) ? [] : steps;
         },
       };
+      talks.endAt(event);
+      event.end = true;
       api.emitCustomEvent("npc-dialogue:start", request);
-      if (!request.handled) player.getPacketSender().sendInterfaceRemoval();
     } finally {
       passing.delete(player);
     }
@@ -521,18 +596,26 @@ module.exports = function attachDialogue(api, osf) {
         return;
       }
     }
-    if (NPC.GNORMADIUM.has(npcId) && option === "Okay, here's 500 coins, I'll buy one.") {
-      pendingGem.set(player, osf.gemWanted(player));
-      return;
-    }
     if (npcId === NPC.TINDEL && option === "Okay, here's 100 coins for another mattress..." && !has(player, ITEM.COINS, 100)) {
-      event.end = true;
+      talks.endAt(event);
       player.sendMessage(NOT_ENOUGH_COINS);
       return;
     }
+    // The page has no step for it: his words are that another costs 100 coins.
+    if (NPC.CROMPERTY.has(npcId) && option === "Ok, here you go!" && stage >= STAGE.SCROLL) {
+      if (owns(player, ITEM.ANIMATE_ROCK_SCROLL)) return talks.endAt(event);
+      if (!take(player, ITEM.COINS, 100)) {
+        talks.endAt(event);
+        player.sendMessage(NOT_ENOUGH_COINS);
+        return;
+      }
+      add(player, ITEM.ANIMATE_ROCK_SCROLL);
+      return;
+    }
     if (npcId === NPC.FARSIGHT && option === "Ok, I'll pay for them!") {
+      if (!osf.vanePartsLost(player)) return talks.endAt(event); // all found meanwhile: nothing to pay for
       if (!take(player, ITEM.COINS, 1000)) {
-        event.end = true;
+        talks.endAt(event);
         player.sendMessage(NOT_ENOUGH_COINS);
         return;
       }
@@ -559,13 +642,20 @@ module.exports = function attachDialogue(api, osf) {
     [NPC.HAMMERSPIKE, "Ok then, fair enough....I'll leave her alone",
       STAGE.GANG_THREE, STAGE.HAMMERSPIKE_YIELDS],
     // t7571: Horvik takes the tincture and the salts with this line (two slots emptied, 240 to 245).
-    [NPC.HORVIK, "Great! Let's have a look at them then!", STAGE.SALTS, STAGE.MEDICINE, (player) => {
-      take(player, ITEM.HERBAL_TINCTURE, 1);
-      take(player, ITEM.BREATHING_SALTS, 1);
-    }],
+    [NPC.HORVIK, "Great! Let's have a look at them then!", STAGE.SALTS, STAGE.MEDICINE,
+      (player) => has(player, ITEM.BREATHING_SALTS) && take(player, ITEM.HERBAL_TINCTURE, 1) && take(player, ITEM.BREATHING_SALTS, 1)],
     [NPC.JOHANHUS, "Good...I have things to do and I've had enough of people messing me about.", STAGE.CAGES_DELIVERED, STAGE.JIMMY_FREED],
     [NPC.PETRA, "Oh, right, yes, well I guess I'd better go back there", STAGE.SECOND_CAST, STAGE.PETRA_FREED],
     [NPC.SHANKS, "Well...the choice is yours! Do like me and never do favours", STAGE.AXE, STAGE.SHANKS],
+  ];
+
+  /** arhein_met, which Current Affairs sets on "The name's Arhein. ..." and saves. */
+  const ARHEIN_MET_VARBIT = 18283;
+  /** To a player he hasn't met, Arhein introduces himself before the menu (a21ec6db t7439-t7455). */
+  const ARHEIN_INTRODUCTION = [
+    { player: "Hello! Who are you?" },
+    { type: "line", speaker: "Arhein", speaker_ids: [NPC.ARHEIN],
+      text: "The name's Arhein. I'm a local merchant. I have a variety of useful goods to sell here, and I also use my ship to deliver various items further afield." },
   ];
 
   /** Lines that hand something over (the transcript says so in words, with no step of its own). */
@@ -581,6 +671,11 @@ module.exports = function attachDialogue(api, osf) {
     const npcId = idOf(event);
     const text = String(event.text ?? "");
     const stage = state.getStage(player);
+    if (npcId === NPC.ARHEIN && text === "Hello again!" && player.getPacketSender().getVarbit(ARHEIN_MET_VARBIT) === 0) {
+      event.text = "Hello there!";
+      event.steps = ARHEIN_INTRODUCTION;
+      return;
+    }
     const after = event.after;
     const then = (action) => {
       event.after = () => {
@@ -588,13 +683,18 @@ module.exports = function attachDialogue(api, osf) {
         action();
       };
     };
+    // Tindel thanks the player one line before the payment box. Check on both continues.
+    if (npcId === NPC.TINDEL && text === "Okay, here's 100 coins for another mattress...") {
+      then(() => { if (!has(player, ITEM.COINS, 100)) shortOfCoins(event); });
+      return;
+    }
     for (const [npcs, line, from, to, effect] of LINE_STAGES) {
       if (!text.startsWith(line) || !is(npcs, npcId) || stage > from) continue;
       // Lines are built ahead of being shown (up to the next line with an `after`), so the stage is checked on the
       // continue, when advance re-reads it; the scene a stage line plays is set up only when it applies now.
       then(() => {
         if (state.getStage(player) !== from) return;
-        effect?.(player);
+        if (effect?.(player) === false) return endTalk(player);
         state.advance(player, from, to);
       });
       if (stage === from) osf.onStageLine?.(event, to);
@@ -617,13 +717,13 @@ module.exports = function attachDialogue(api, osf) {
       event.before = () => { before?.(); osf.later(player, 1, () => osf.gangLaugh?.(player, event.npc)); };
     }
     for (const [npcs, line, itemId, when] of LINE_GIFTS) {
-      if (text.startsWith(line) && is(npcs, npcId) && when(stage) && !has(player, itemId)) {
-        then(() => add(player, itemId));
+      if (text.startsWith(line) && is(npcs, npcId) && when(stage) && !owns(player, itemId)) {
+        then(() => { if (when(state.getStage(player)) && !owns(player, itemId)) add(player, itemId); });
         return;
       }
     }
     if (text.includes("[opal/jade/red topaz]")) {
-      const gem = pendingGem.get(player) ?? osf.gemWanted(player);
+      const gem = pendingGem.get(event.playing) ?? osf.gemWanted(player);
       if (gem) event.text = text.replace("[opal/jade/red topaz]", gem);
     }
     osf.onLine?.(event, npcId, stage);
@@ -636,8 +736,9 @@ module.exports = function attachDialogue(api, osf) {
   /**
    * Body animations live plays with a line: `show` as the line appears, `continue` as the player continues past it
    * (the box after it). Tindel's quarrel (t4118-4136, anger1-4 on whoever speaks), the Apothecary picking up the salts
-   * and stumbling (t2154, t2157), Farsight compiling the report (t6205).
+   * and stumbling are behind his empty boxes (EMPTY_BOXES), Farsight compiling the report (t6205).
    */
+  const COMPILING = 909; // human_mapping
   const LINE_ANIMATIONS = [
     [NPC.TINDEL, "I'm not paying you 100 coins for that stinky mattress.", "player", 1743, "show"],
     [NPC.TINDEL, "Okay, then I won't.", "player", 1744, "show"],
@@ -646,31 +747,42 @@ module.exports = function attachDialogue(api, osf) {
     [NPC.TINDEL, "Get out!", "npc", 1745, "show"],
     [NPC.TINDEL, "GLADLY!", "player", 1746, "show"],
     [NPC.TINDEL, "Grrrr!", "npc", 1746, "show"],
-    [NPC.APOTHECARY, "Yep, here they are....", "npc", 827, "continue"],
-    [NPC.APOTHECARY, "Oh blimey...I've dropped the pot and smashed it!", "npc", 846, "show"],
-    [NPC.FARSIGHT, "Oh, thanks so much...you can't believe how helpful it is", "npc", 909, "continue"],
+    [NPC.FARSIGHT, "Oh, thanks so much...you can't believe how helpful it is", "npc", COMPILING, "continue"],
   ];
+  /** What the Apothecary does behind each empty box, by the step it follows and by the box. */
+  const APOTHECARY_PAUSES = new Map([
+    ["No problem, pleased to help.", "osf:empty-box"],
+    ["Yep, here they are....", "osf:empty-box-pick-up"],
+    ["qbL14u", "osf:empty-box-stumble"],
+  ]);
+  const PICK_UP_SALTS = 827, STUMBLE = 846;
+  const EMPTY_BOXES = new Map([["osf:empty-box", null], ["osf:empty-box-pick-up", PICK_UP_SALTS], ["osf:empty-box-stumble", STUMBLE]]);
   const GANG_LAUGH_CUE = "Good...I mean great! Come back when Sanfew has";
 
   const pendingGem = new WeakMap();
+  const quotedCages = new WeakMap();
   const item = (id) => ({ items: [id] });
   const pair = (a, b) => ({ items: [a, b] });
   const STATEMENT = { statement: true };
 
   /**
    * Message steps by id: the box live showed (objectbox with its item, objectbox_double, or messagebox) and what the
-   * step does. `stage: [from, to]` moves varp 416 when the box is continued, as the capture does.
+   * step does. `stage: [from, to]` moves varp 416 when the box is continued, as the capture does, and what the box
+   * `takes` and `hands` over goes with it: a box closed before its continue leaves the quest and the pack as they were
+   * (e7f12737 t527 and t1375, c5626bac t909, t1014, t1894, t2315 and t2622). `take` and `give` go as the box shows. A thing
+   * given is one the player has nowhere; got back since the talk began, it is neither given nor paid for. A tool (`tool`) need
+   * only be carried, and clay (`more`) is given whatever they have.
    */
   const MESSAGES = new Map([
-    ["RzuWDD", { box: item(ITEM.BLUNT_AXE), give: ITEM.BLUNT_AXE, stage: [STAGE.STARTED, STAGE.AXE] }],
-    ["ZnDUL6", { box: item(ITEM.HERBAL_TINCTURE), give: ITEM.HERBAL_TINCTURE, stage: [STAGE.HORVIK, STAGE.TINCTURE] }],
+    ["RzuWDD", { box: item(ITEM.BLUNT_AXE), hands: ITEM.BLUNT_AXE, stage: [STAGE.STARTED, STAGE.AXE] }],
+    ["ZnDUL6", { box: item(ITEM.HERBAL_TINCTURE), hands: ITEM.HERBAL_TINCTURE, stage: [STAGE.HORVIK, STAGE.TINCTURE] }],
     ["qbL14u", { box: item(ITEM.BREATHING_SALTS) }],
     // From 80 as well: a tea bought or brewed before Sanfew's recipe still serves once he has told it.
     // t3297: the tea leaves the inventory as this box is continued, with 86; its action step (30_mgi) comes after.
     ["AL3iNH", { box: item(ITEM.GUTHIX_REST_3), stage: [STAGE.SANFEW, STAGE.TEA_GIVEN], onContinue: (player) => osf.takeGuthixRest(player) }],
     ["QVgWFx", { box: item(ITEM.STODGY_MATTRESS), give: ITEM.STODGY_MATTRESS, now: [STAGE.CROMPERTY, STAGE.TINDEL] }],
     ["XDJxj8", { box: item(ITEM.STODGY_MATTRESS), pay: 100, give: ITEM.STODGY_MATTRESS }],
-    ["S8UwpK", { pay: 10, give: ITEM.CHISEL }],
+    ["S8UwpK", { pay: 10, give: ITEM.CHISEL, tool: true }],
     ["khx7U0", { box: item(ITEM.COMFY_MATTRESS), take: ITEM.STODGY_MATTRESS, give: ITEM.COMFY_MATTRESS, now: [STAGE.LIGHTS_ON, STAGE.COMFY_MATTRESS] }],
     ["AjI0FX", { box: item(ITEM.COMFY_MATTRESS), take: ITEM.STODGY_MATTRESS, pay: 200, give: ITEM.COMFY_MATTRESS }],
     ["bkR9OA", { box: pair(ITEM.COMFY_MATTRESS, ITEM.IRON_OXIDE), take: ITEM.COMFY_MATTRESS, give: ITEM.IRON_OXIDE,
@@ -679,11 +791,14 @@ module.exports = function attachDialogue(api, osf) {
     // t5284: the oxide becomes the scroll in its slot, with 145, as the second box is continued; an Escape before it
     // keeps the oxide and stage 140.
     ["TVeRFq", { box: item(ITEM.IRON_OXIDE) }],
-    ["Bza02G", { box: item(ITEM.ANIMATE_ROCK_SCROLL), stage: [STAGE.IRON_OXIDE, STAGE.SCROLL],
-      onContinue: (player) => { if (take(player, ITEM.IRON_OXIDE, 1)) add(player, ITEM.ANIMATE_ROCK_SCROLL); } }],
-    ["J0bzxQ", { box: item(ITEM.WEATHER_REPORT), give: ITEM.WEATHER_REPORT, stage: [STAGE.VANE_FIXED, STAGE.REPORT] }],
-    ["uMblPY", { box: item(ITEM.WEATHER_REPORT), take: ITEM.WEATHER_REPORT, stage: [STAGE.REPORT, STAGE.REPORT_SHOWN] }],
-    ["r-WDZ7", { box: item(ITEM.SOFT_CLAY), give: ITEM.SOFT_CLAY, now: [STAGE.HAMMERSPIKE_YIELDS, STAGE.POT_LIDS] }],
+    ["Bza02G", { box: item(ITEM.ANIMATE_ROCK_SCROLL), takes: [ITEM.IRON_OXIDE, 1], hands: ITEM.ANIMATE_ROCK_SCROLL,
+      stage: [STAGE.IRON_OXIDE, STAGE.SCROLL] }],
+    // He writes as the box shows and once more as he hands the report over (c5626bac t905, t909).
+    ["J0bzxQ", { box: item(ITEM.WEATHER_REPORT), hands: ITEM.WEATHER_REPORT, stage: [STAGE.VANE_FIXED, STAGE.REPORT],
+      onContinue: (_player, event) => { event.npc?.performAnimation?.(new api.core.Animation(COMPILING)); } }],
+    ["uMblPY", { box: item(ITEM.WEATHER_REPORT), takes: [ITEM.WEATHER_REPORT, 1], stage: [STAGE.REPORT, STAGE.REPORT_SHOWN] }],
+    // 7f3bb30e t5320: a second one for a player who carries some.
+    ["r-WDZ7", { box: item(ITEM.SOFT_CLAY), give: ITEM.SOFT_CLAY, more: true, now: [STAGE.HAMMERSPIKE_YIELDS, STAGE.POT_LIDS] }],
     ["CNZzA5", { box: item(ITEM.SOFT_CLAY) }],
     ["HwUNbQ", { box: item(ITEM.AIRTIGHT_POT) }],
     ["RWoHyM", { box: STATEMENT }],
@@ -696,13 +811,14 @@ module.exports = function attachDialogue(api, osf) {
     ["fdhnse", { box: STATEMENT }],
     ["mLqEi5", { box: STATEMENT }],
     ["do1_2-", { box: item(ITEM.CHICKEN_CAGE) }],
-    ["QI-MkK", { box: item(ITEM.CHICKEN_CAGE), stage: [STAGE.CHICKEN_CAGES, STAGE.CAGES_DELIVERED] }],
-    ["unKHdm", { box: item(ITEM.SHARPENED_AXE), give: ITEM.SHARPENED_AXE, stage: [STAGE.WITNESS, STAGE.SHARP_AXE] }],
-    ["pQ4G8_", { box: item(ITEM.RED_MAHOGANY_LOG), stage: [STAGE.WITNESS, STAGE.MAHOGANY] }],
+    ["QI-MkK", { box: item(ITEM.CHICKEN_CAGE), takes: [ITEM.CHICKEN_CAGE, 5], stage: [STAGE.CHICKEN_CAGES, STAGE.CAGES_DELIVERED] }],
+    ["unKHdm", { box: item(ITEM.SHARPENED_AXE), hands: ITEM.SHARPENED_AXE, stage: [STAGE.WITNESS, STAGE.SHARP_AXE] }],
+    ["pQ4G8_", { box: item(ITEM.RED_MAHOGANY_LOG), takes: [ITEM.SHARPENED_AXE, 1], hands: ITEM.RED_MAHOGANY_LOG, stage: [STAGE.WITNESS, STAGE.MAHOGANY] }],
     ["0DCnZC", { box: item(ITEM.RED_MAHOGANY_LOG), pay: 200, give: ITEM.RED_MAHOGANY_LOG }],
     ["-A_EOB", { box: item(ITEM.STEEL_KEY_RING) }],
     ["YJ8qFw", { box: pair(ITEM.ANTIQUE_LAMP, ITEM.ANTIQUE_LAMP) }],
-    ["HBrQGQ", { box: STATEMENT }],
+    // The note in blue on lines of its own (fc1f7ab9 t2800).
+    ["HBrQGQ", { box: STATEMENT, text: (text) => text.replace(/(It reads,) ?('.*Cromp\.\.\.) ?(\.\.rently.*)$/, "$1 <br><col=0000ff>$2 <br><col=0000ff>$3") }],
     ["NHdEV4", { box: STATEMENT }],
     ["p9lJYE", { box: STATEMENT }],
     ["_rAzFg", { box: STATEMENT }],
@@ -720,6 +836,11 @@ module.exports = function attachDialogue(api, osf) {
     ["uR5HcX", { box: { items: [ITEM.COINS] }, gem: true }],
   ]);
 
+  function shortOfCoins(event) {
+    talks.endAt(event);
+    event.player.sendMessage(NOT_ENOUGH_COINS);
+  }
+
   function handleMessage(event) {
     const { player, stepId } = event;
     if (!player || !onPage(event)) return;
@@ -728,42 +849,49 @@ module.exports = function attachDialogue(api, osf) {
     if (!entry) return;
     if (entry.gem) return sellGem(event);
     if (entry.run) {
-      const missing = cagesMissing(player);
-      if (!entry.run(player)) {
-        event.text = NOT_ENOUGH_COINS;
-        return;
-      }
+      const missing = quotedCages.get(event.playing);
+      quotedCages.delete(event.playing);
+      if (!missing || missing !== cagesMissing(player)) return talks.endAt(event);
+      if (!has(player, ITEM.PIGEON_CAGE, missing)) return talks.endAt(event);
+      if (!entry.run(player, missing)) return shortOfCoins(event);
       event.text = fillCages(String(event.text), missing);
     }
-    if (entry.pay && !take(player, ITEM.COINS, entry.pay)) {
-      event.text = NOT_ENOUGH_COINS;
-      return;
-    }
-    if (entry.take) take(player, entry.take, 1);
-    if (entry.give && !has(player, entry.give)) add(player, entry.give);
+    const held = entry.give && !entry.more && (entry.tool ? has : owns)(player, entry.give);
+    if (held && !entry.now) return talks.endAt(event);
+    if (!held && entry.take && !has(player, entry.take)) return talks.endAt(event); // gone since the talk began: nothing is given for it
+    if (entry.pay && !take(player, ITEM.COINS, entry.pay)) return shortOfCoins(event);
+    if (entry.take && !held) take(player, entry.take, 1);
+    if (entry.give && !held) add(player, entry.give);
     if (entry.chat) player.sendMessage(entry.chat);
     if (entry.now) state.advance(player, entry.now[0], entry.now[1]);
     if (entry.box) event.box = { ...entry.box };
+    if (entry.text) event.text = entry.text(String(event.text));
     if (entry.stage) {
       const [from, to] = entry.stage;
       const after = event.after;
       event.after = () => {
         after?.();
-        if (state.getStage(player) >= from && state.getStage(player) < to) entry.onContinue?.(player);
+        const stage = state.getStage(player);
+        if (stage < from || stage >= to) return;
+        // What it takes was there when the talk began; gone since, the talk ends with nothing changed.
+        if (entry.takes && !take(player, ...entry.takes)) return endTalk(player);
+        if (entry.onContinue?.(player, event) === false) return endTalk(player);
+        if (entry.hands && !owns(player, entry.hands)) add(player, entry.hands);
         state.advance(player, from, to);
       };
     }
   }
 
+  /** Ends the talk from inside one of its steps: no more of it plays. */
+  const endTalk = (player) => talks.end(player);
+
   /** Gnormadium's sale (t4629): 500 coins for the gem the player needs, counted against his supply of it. */
   function sellGem(event) {
     const { player } = event;
-    const gem = pendingGem.get(player) ?? osf.gemWanted(player);
-    pendingGem.delete(player);
-    if (!gem || !take(player, ITEM.COINS, 500)) {
-      event.text = NOT_ENOUGH_COINS;
-      return;
-    }
+    const gem = pendingGem.get(event.playing);
+    pendingGem.delete(event.playing);
+    if (!gem || !osf.needsGem(player, gem)) return talks.endAt(event);
+    if (!take(player, ITEM.COINS, 500)) return shortOfCoins(event);
     osf.countGemBought(player, gem);
     add(player, ITEM.UNCUT[gem]);
     event.text = String(event.text).replace("[opal/jade/red topaz]", gem);
@@ -775,39 +903,37 @@ module.exports = function attachDialogue(api, osf) {
     if (event.kind === "message") return handleMessage(event);
     const { player, stepId } = event;
     if (!player || !onPage(event)) return;
+    if (EMPTY_BOXES.has(stepId)) {
+      emptyBox(event, EMPTY_BOXES.get(stepId));
+      return;
+    }
     switch (stepId) {
       case "xC0PO1": // Brian keeps the axe (t925)
-        take(player, ITEM.BLUNT_AXE, 1);
+        if (!take(player, ITEM.BLUNT_AXE, 1)) return endTalk(player);
         state.advance(player, STAGE.AXE, STAGE.BRIAN);
         return;
       case "bR3mg_": // Horvik takes the bars (t2053)
-        take(player, ITEM.STEEL_BAR, 3);
+        if (!take(player, ITEM.STEEL_BAR, 3)) return endTalk(player);
         state.advance(player, STAGE.SETH, STAGE.HORVIK);
         return;
       case "30_mgi": // the tea is taken with the box before it (AL3iNH)
         return;
       case "rEm3R4": { // Horvik's cages (t7581-7582)
-        const swaps = Math.min(5, amount(player, ITEM.PIGEON_CAGE));
-        take(player, ITEM.PIGEON_CAGE, swaps);
-        add(player, ITEM.CHICKEN_CAGE, swaps);
+        if (!take(player, ITEM.PIGEON_CAGE, 5)) return endTalk(player);
+        add(player, ITEM.CHICKEN_CAGE, 5);
         state.advance(player, STAGE.MEDICINE, STAGE.CHICKEN_CAGES);
         return;
       }
-      case "0hbmgc": // Seth takes the cages (t7701)
-        take(player, ITEM.CHICKEN_CAGE, 5);
+      case "0hbmgc": // Seth takes the cages with the box before it (QI-MkK)
+      case "f0A05v": // the forester takes the sharpened axe and gives the log with the box before them (pQ4G8_)
+      case "tY7TjH":
         return;
       case "HIa9CW": // Brian's spare sharpened axe
-        if (!has(player, ITEM.SHARPENED_AXE)) add(player, ITEM.SHARPENED_AXE);
-        return;
-      case "f0A05v": // the forester takes the sharpened axe (t8280)
-        take(player, ITEM.SHARPENED_AXE, 1);
-        return;
-      case "tY7TjH":
-        if (!has(player, ITEM.RED_MAHOGANY_LOG)) add(player, ITEM.RED_MAHOGANY_LOG);
+        if (!owns(player, ITEM.SHARPENED_AXE)) add(player, ITEM.SHARPENED_AXE);
         return;
       case "_KicpJ":
         event.handled = true;
-        osf.reward(player);
+        if (!osf.reward(player)) endTalk(player);
         return;
       default:
         osf.onAction?.(event);
@@ -815,8 +941,7 @@ module.exports = function attachDialogue(api, osf) {
   }
 
   /** The Wiki's "(Continues in ...)" for Horvik's partial cage swap: each missing cage for a pigeon cage and 100 coins. */
-  function swapCages(player) {
-    const missing = cagesMissing(player);
+  function swapCages(player, missing) {
     if (!take(player, ITEM.PIGEON_CAGE, missing)) return false;
     if (!take(player, ITEM.COINS, 100 * missing)) {
       add(player, ITEM.PIGEON_CAGE, missing);
@@ -845,8 +970,8 @@ module.exports = function attachDialogue(api, osf) {
     const { player } = event;
     if (state.getStage(player) !== STAGE.NOT_STARTED) return;
     if (!meetsRequirements(player)) {
+      talks.endAt(event);
       event.end = true;
-      player.getPacketSender().sendInterfaceRemoval();
       player.sendMessage(REQUIREMENTS_MESSAGE);
       return;
     }
@@ -862,29 +987,49 @@ module.exports = function attachDialogue(api, osf) {
     if (passing.has(player)) return false;
     const variant = variantFor(player, [...NPC.RANTZ][0], state.getStage(player));
     if (!variant) return false;
-    startTranscript(api, player, event.definition?.getId?.() ?? event.npcId, PAGE, variant, null, event.npc ?? null);
+    talks.play(player, idOf(event), variant, event.npc ?? null);
     return true;
   }
+
+  /**
+   * A Talk-to that plays the quest's page is started with an owner, so that its boxes are told from anyone else's and it can be
+   * ended for good (Talk.OneSmallFavour.js). One that would play another page is left as it is: nothing of it has started.
+   */
+  function ownTalk(event) {
+    const { player, npc, npcId, clickType, definition } = event;
+    if (event.handled || !player || definition?.getActions?.()?.[clickType - 1] !== "Talk-to" || !PARTNERS.has(definition.getName())) return;
+    if (passing.has(player) || !variantFor(player, idOf(event), state.getStage(player))) return;
+    choosing.set(player, false);
+    const request = { player, npc, npcId, handled: false, select: (steps) => (choosing.get(player) ? steps : []) };
+    if (talks.start(request)) event.handled = true;
+    choosing.delete(player);
+  }
+  const PARTNERS = new Set(["Yanni Salika", "Jungle forester", "Captain Shanks", "Brian", "Aggie", "Johanhus Ulsbrecht", "Fred the Farmer", "Seth Groats",
+    "Horvik", "Apothecary", "Tassie Slipcast", "Hammerspike Stoutbeard", "Dwarf gang member", "Sanfew", "Captain Bleemadge", "Arhein",
+    "Phantuwti Fanstuwi Farsight", "Tindel Marchant", "Wizard Cromperty", "Gnormadium Avlafrim"]);
 
   /** The blunt axe used on Bob (t767): his one line sends the player to Brian. The axe stays. */
   function axeOnBob(event) {
     const npcId = event.npcId ?? event.target?.getId?.();
     if (npcId !== NPC.BOB || event.itemId !== ITEM.BLUNT_AXE) return;
     event.handled = true;
-    startTranscript(api, event.player, npcId, PAGE, `${A}asking-brian-to-sharpen-the-axe-using-the-blunt-axe-on-bob-optional`, null, event.target ?? null);
+    talks.play(event.player, npcId, `${A}asking-brian-to-sharpen-the-axe-using-the-blunt-axe-on-bob-optional`, event.target ?? null);
   }
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:menu", adjustMenu);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
-  api.onCustomEvent("npc-dialogue:line", handleLine);
-  api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:hook", handleHook);
+  // Through the talks' guard: silent for a player who has been moved away from the talk (Quest.js, osf.talks).
+  osf.talks.listen("npc-dialogue:menu", adjustMenu);
+  osf.talks.listen("npc-dialogue:choice", handleChoice);
+  osf.talks.listen("npc-dialogue:line", handleLine);
+  osf.talks.listen("npc-dialogue:action", handleAction);
+  osf.talks.listen("npc-dialogue:hook", handleHook);
   api.onNpcInteraction("Rantz", { "Talk-to": talkRantz });
   // At 280 with a lamp dropped or lost, Yanni gives it back (Rewards.returnLamps); otherwise his own talk.
   api.onNpcInteraction("Yanni Salika", { "Talk-to": (event) => !passing.has(event.player) && osf.returnLamps(event.player) });
   api.onItemOnNpc(axeOnBob);
+  // Once every plugin is in, so that one with an answer of its own to these NPCs comes first, whatever it is.
+  api.onServerStartup?.(() => api.onNpcInteraction(ownTalk));
 
   Object.assign(osf, { variantFor, pendingPart, handOver, swapCages, MESSAGES, CHOICE_STAGES, LINE_STAGES, LINE_GIFTS, LINE_ANIMATIONS });
 };

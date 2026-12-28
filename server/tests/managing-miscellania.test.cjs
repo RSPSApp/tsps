@@ -350,6 +350,38 @@ test('a capped real bank stack keeps the entire collection and points until it f
   assert.equal(Ghrim.collect(p), false);
 });
 
+test('Ghrim names the stack at its limit, not free space, and both when both are short', t => {
+  install();
+  const { Item } = core, { MAPLE_LOGS, COAL } = Common.items();
+  const p = bankCollectionPlayer(t, [[COAL, 1], [MAPLE_LOGS, 595]]);
+  const said = [];
+  p.sendMessage = (text) => said.push(text);
+  const npcId = core.NpcIdentifiers.ADVISOR_GHRIM;
+  const tells = (needs) => {
+    const line = { player: p, npcId, text: "I'm afraid you will need [amount] more free space[s] in your bank to hold all the items your subjects have collected." };
+    Ghrim.onDialogueLine(line);
+    assert.equal(line.text, `I'm afraid you will need ${needs} in your bank to hold all the items your subjects have collected.`);
+    said.length = 0;
+    Ghrim.collectOption({ player: p });
+    assert.deepEqual(said, [`You will need ${needs} in your bank to hold all the items your subjects have collected.`]);
+    assert.equal(Common.kingdomOf(p).points, 762);
+  };
+  const bank = p.getBank(0);
+  bank.add(new Item(MAPLE_LOGS, 2147483647 - 594), false);
+  tells('a smaller stack of maple logs');
+  const perTab = core.Bank.MAX_SLOTS / core.Bank.BANK_SEARCH_TAB_INDEX;
+  for (let tab = 0; tab < core.Bank.BANK_SEARCH_TAB_INDEX; tab++) {
+    p.getBank(tab).setItems(Array.from({ length: perTab }, (_, i) => (tab + i === 0 ? new Item(MAPLE_LOGS, 2147483647) : new Item(10000 + tab * perTab + i, 1))));
+  }
+  tells('1 more free space and a smaller stack of maple logs');
+  bank.setItem(1, new Item(COAL, 2147483647));
+  tells('smaller stacks of coal and maple logs');
+  bank.setItem(1, new Item(COAL, 2147483646));
+  bank.setItem(0, new Item(MAPLE_LOGS, 2147483647 - 595));
+  assert.equal(Ghrim.collect(p), true, 'room for exactly the collection');
+  assert.deepEqual([bank.getAmount(COAL), bank.getAmount(MAPLE_LOGS)], [2147483647, 2147483647]);
+});
+
 test('collection counts the bank space every real tab shares and ignores free search-result slots', t => {
   install();
   const p = bankCollectionPlayer(t, [[Common.items().MAPLE_LOGS, 595], [Common.items().COAL, 1]]);
@@ -357,7 +389,7 @@ test('collection counts the bank space every real tab shares and ignores free se
   for (let tab = 0; tab < core.Bank.BANK_SEARCH_TAB_INDEX; tab++) {
     p.getBank(tab).setItems(Array.from({ length: perTab }, (_, i) => new core.Item(10000 + tab * perTab + i, 1)));
   }
-  assert.ok(Ghrim.spaceShort(p, Ghrim.pendingFor(p, Common.kingdomOf(p))) > 0);
+  assert.equal(Ghrim.spaceShort(p, Ghrim.pendingFor(p, Common.kingdomOf(p))), '2 more free spaces');
   const spare = p.getBank(1);
   spare.setItem(0, new core.Item(-1, 0));
   assert.equal(Ghrim.collect(p), false, 'two new resources require two slots');

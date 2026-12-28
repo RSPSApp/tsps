@@ -93,6 +93,15 @@ async function main(): Promise<void> {
     assert.equal(refusedRelogin.scheduled, false, "a refused automatic relogin is back on the login screen, so 4000 ends it");
     assert.equal(refusedRelogin.failed, true);
 
+    // Issue 10370: a refused player is on the login screen. A connection that drops there repeats no login
+    // and leaves the refusal on the screen; one that drops before the server answers is still retried.
+    for (const [who, responses] of [["first login", [refused]], ["automatic relogin", [ok, refused]]] as const) {
+        const dropped = await reconnects(1006, [...responses]);
+        assert.equal(dropped.scheduled, false, `a refused ${who} isn't sent again when the connection drops`);
+        assert.equal(dropped.failed, false, `a refused ${who} keeps its message`);
+    }
+    assert.equal((await reconnects(1006, [])).scheduled, true, "an unanswered login is sent again");
+
     assert.equal((await reconnects(4002, [ok])).scheduled, true);
     assert.equal((await reconnects(4001, [ok])).scheduled, true);
 }

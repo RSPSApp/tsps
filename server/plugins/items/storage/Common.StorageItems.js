@@ -101,8 +101,7 @@ function isNoted(id) {
  * `keepsContentsWhenDropped` (with `followsOnDeath`: the contents stay in its storage when it drops, rather than
  * dropping beside it), `emptiedOnPvpDeath` (a PvP death empties it even when it is kept) and `emptyOnDeathVarbit` (its
  * "Always empty ... on death" setting). `bankBulk` opts a family into the bank's Empty containers
- * button; it can also supply a handler for a container with more than one store. `depositBox`: its bank op works in
- * the deposit box too.
+ * button; it can also supply a handler for a container with more than one store.
  */
 function register(family) {
   FAMILIES.set(family.key, { usable: () => false, followsOnDeath: false, openNames: [], worn: false, ...family });

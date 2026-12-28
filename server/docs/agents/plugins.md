@@ -45,6 +45,10 @@ back to the caller. Leave a request alone when your plugin does not own the acti
   onboarding. Emit `account:creation-complete` with `{ player }` after releasing your modal.
   Tutorial Island, the welcome screen, and tutorial-off Ironman setup then resume normally.
   Honor `account:skip-onboarding` for clients such as the headless agent.
+- `account:initial-name` { player, login, then, handled } comes before a new character's first design:
+  set `handled` and call `then` when the designer may open. The Set display name screen
+  ([display names](../../../docs/display-names.md#a-new-accounts-name-screen-captured)) answers it, and
+  `account:creation-pending` while its name is still to be set.
 - `player:input` { player, packet, handled } comes first for every packet of a player in the world, whatever its kind;
   `handled` drops it. A view of another place (`plugins/world/ViewLock.js`) uses it to take nothing but what ends the view.
   For a scene's clicks use `holdSceneClicks` (`QuestScenes.js`).
@@ -202,6 +206,16 @@ happens." (Cooking's "You can't cook that." on a fire or range).
 `onItemOnNpc(handler, { fallback: true })` does the same for an item used on an NPC: a repairer's
 "Sorry friend, but I can't do anything with that." for an item no quest or repair took.
 
+An item used on an NPC, a player or an item on the floor that no handler took gets "Nothing interesting happens." from
+core. An `onItemOnNpc`, `onItemOnPlayer` or `onItemOnGroundItem` handler that did or said anything sets
+`event.handled = true`, or that line follows; one that has no use for the item at this point returns before it sets
+that, or the player reads nothing at all. Core walks the player to the floor item before `onItemOnGroundItem` runs, so
+its handlers don't walk themselves. They act on `event.groundItem`, the stack that was clicked, and don't look one up by
+its id and tile: another can lie there by then.
+
+Core sends that line on the engine's channel, as live does for most NPCs. An NPC recorded with it on the game's channel
+goes into the list in `plugins/npcs/NothingInteresting.plugin.js`, with the recording.
+
 `onObjectInteraction(name, actions, { fallback: true })` sorts after every object handler
 registered without it, whatever the load order: a family's plain answer that any plugin's own
 handler for the same name still beats (ScenerySearch's bookcases and sacks). Return false to
@@ -297,11 +311,13 @@ members items) must export `members: true`. When world.json enables `plugins.Fre
 Commands are rights-checked by the core, never by the handler. Pass the lowest rank that
 may run the command as the third argument to `registerCommand`; rights ids are ordered
 (none < moderator < administrator < owner < developer) so everyone above it passes too.
-Omit it and any player may run it.
+A command every player may run passes `PlayerRights.NONE`. Always pass a rank: the core
+still lets anyone run a command with none (or an `undefined`/`null` one), but
+`tests/static-checks.test.cjs` fails a new one, so an open command is always a choice.
 
 ```js
-api.registerCommand("npc", spawnNpc, PlayerRights.OWNER); // owner and developer
-api.registerCommand("players", listPlayers);              // anyone
+api.registerCommand("npc", spawnNpc, PlayerRights.OWNER);        // owner and developer
+api.registerCommand("players", listPlayers, PlayerRights.NONE);  // anyone
 ```
 
 Give commands a description as the fourth argument. The Commands interface reads the live

@@ -1,6 +1,6 @@
 const { GameConstants } = require("../../src/main/typescript/elvarg/game/GameConstants");
 const { World } = require("../../src/main/typescript/elvarg/game/World");
-const { encodeChatMessage, encodeFriendsChatSnapshot } = require("../../src/main/typescript/elvarg/net/protocol/ClientProtocol");
+const { encodeChatMessage, encodeFriendsChatSnapshot, privateMessageFrom } = require("../../src/main/typescript/elvarg/net/protocol/ClientProtocol");
 const { Misc } = require("../../src/main/typescript/elvarg/util/Misc");
 const { DisplayNames } = require("../../src/main/typescript/elvarg/game/entity/impl/player/DisplayNames");
 const { PlayerPunishment } = require("../../src/main/typescript/elvarg/util/PlayerPunishment");
@@ -297,7 +297,9 @@ class FriendsChatManager {
         const text = Misc.escapeTags(Misc.sentenceCase(this.cleanMessage(rawText, 160)));
         if (!text || !recipient?.getRelations?.().canReceivePrivateMessageFrom(sender))
             return false;
-        recipient.getSession().sendClientPacket(encodeChatMessage("private_in", text, sender.getDisplayName(), "", sender.getIndex(), 3));
+        // Incoming lines carry the sender's chat icons, as live MESSAGE_PRIVATE's chatCrownType.
+        // The echo has no crown: the recipient's icons stay off the sender's "To" line.
+        recipient.getSession().sendClientPacket(encodeChatMessage("private_in", text, privateMessageFrom(sender), "", sender.getIndex(), 3));
         sender.getSession().sendClientPacket(encodeChatMessage("private_out", text, recipient.getDisplayName(), "", recipient.getIndex(), 6));
         return true;
     }
@@ -486,7 +488,7 @@ class FriendsChatManager {
             return {
                 name: online?.getDisplayName() ?? shownName(display, display),
                 previousName: DisplayNames.previousNameOf(display),
-                world: visible ? 1 : 0,
+                world: visible ? GameConstants.WORLD_NUMBER : 0,
                 rank: relations.getFriendRank(encoded),
                 isOnline: visible,
             };
@@ -510,7 +512,7 @@ class FriendsChatManager {
                     .filter((member) => !this.offlinePlayerIds.has(member.getIndex()))
                     .map((member) => ({
                     name: member.getDisplayName(),
-                    world: 1,
+                    world: GameConstants.WORLD_NUMBER,
                     rank: this.memberRank(channel.profile, member),
                 }))
                     .sort((a, b) => a.name.localeCompare(b.name)),
@@ -978,6 +980,10 @@ class FriendsChatManager {
      */
     static cleanMessage(value, maxLength) {
         return Misc.typedText(value, maxLength);
+    }
+    /** The name a clan or group line shows: chat icons, then the display name, as in a private message. */
+    static chatName(player) {
+        return privateMessageFrom(player);
     }
     static allowChat(player, text) {
         if (PlayerPunishment.muted(player.getUsername()) || PlayerPunishment.IPMuted(player.getHostAddress())) {

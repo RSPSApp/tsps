@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Biohazard",
-  "note": "2026-12-23, branch fix/biohazard-rsprox-parity: After the quest Elena asks about the king once; from then on she gives the Wiki's other talk, in which she wishes she knew more. Whether she has had her answer is saved with the player. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/Biohazard.Quest.js",
-    "server/tests/biohazard-talks.test.cjs",
-    "docs/quests/biohazard/README.md"
-  ]
-}

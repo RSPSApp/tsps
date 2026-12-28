@@ -6,6 +6,7 @@ const { died } = require("../../world/Landing");
 module.exports = function registerDragonSlayerQuest(api) {
   const { Skill, Item, Location, Animation, Graphic, GameObject, ForceMovement, TaskManager, CountdownTask, TemplatedInstanceArea, DialogueChainBuilder, Area, Boundary, ChatType, CombatSpells, CombatType, MagicCombatMethod, PendingHit, Projectile, ActionDialogue, StatementDialogue, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { closeSideTabs, reopenSideTabs, holdSceneClicks } = require("../QuestScenes");
+  const { settleAtShutdown } = require("../QuestShutdown");
   const { registerQuest, startTranscript, getRegisteredQuests, loadTranscripts, questStartMessage } = require("../QuestRuntime");
 
   const GUILDMASTER_NPC_ID = NpcIdentifiers.GUILDMASTER;
@@ -294,15 +295,38 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (stage === STAGE_REPAIR_1 || stage === STAGE_REPAIR_2) return 3;
     return stage;
   }
+  /**
+   * The quest's varbits from the save, as [id, value] in the order they are sent. All of them are bits of
+   * varp dragonquestvar (177): 1832 bit 2, 3741 bit 6, 1835-1837 bits 8-10, 3742-3746 bits 11-15,
+   * 3747-3750 bits 17-20, 3751 bit 21, 3752 bit 22, 18306 bit 24 (cache rev 243).
+   */
+  function questVarbits(player) {
+    const stage = quest.getStage(player);
+    return [
+      [1832, oracleState(player) >= 2 ? 1 : 0], [SHORTCUT_VARBIT, player.getAttribute(ATTR_SHORTCUT) === true ? 1 : 0],
+      [3751, player.getAttribute(ATTR_NED_ASKED) === true ? 1 : 0],
+      [3752, saved(player, NED_KNOWS_ATTRIBUTE)], [18306, saved(player, EXPLAINED_ATTRIBUTE)],
+      ...OFFERING_VARBITS.map((id, bit) => [id, (offerings(player) >> bit) & 1]),
+      ...SHIP_VARBITS.map((id, bit) => [id, stage < STAGE_CRANDOR && stage >= [STAGE_REPAIR_1, STAGE_REPAIR_2, STAGE_REPAIR_3][bit] ? 1 : 0]),
+      ...[0, 1, 2, 3, 4].map((bit) => [3742 + bit, (saved(player, INSTRUCTIONS_ATTRIBUTE) >> bit) & 1]),
+    ];
+  }
   function syncState({player}) {
     unlockShortcutAfterLeaving(player);
-    const stage = quest.getStage(player), sender = player.getPacketSender();
-    sender.sendVarbit(1832, oracleState(player) >= 2 ? 1 : 0).sendVarbit(SHORTCUT_VARBIT, player.getAttribute(ATTR_SHORTCUT) === true ? 1 : 0)
-      .sendVarbit(3751, player.getAttribute(ATTR_NED_ASKED) === true ? 1 : 0)
-      .sendVarbit(3752, saved(player, NED_KNOWS_ATTRIBUTE)).sendVarbit(18306, saved(player, EXPLAINED_ATTRIBUTE));
-    OFFERING_VARBITS.forEach((id, bit) => sender.sendVarbit(id, (offerings(player) >> bit) & 1));
-    SHIP_VARBITS.forEach((id, bit) => sender.sendVarbit(id, stage < STAGE_CRANDOR && stage >= [STAGE_REPAIR_1, STAGE_REPAIR_2, STAGE_REPAIR_3][bit] ? 1 : 0));
-    for (let bit = 0; bit < 5; bit++) sender.sendVarbit(3742 + bit, (saved(player, INSTRUCTIONS_ATTRIBUTE) >> bit) & 1);
+    const sender = player.getPacketSender();
+    for (const [id, value] of questVarbits(player)) sender.sendVarbit(id, value);
+  }
+  /**
+   * A headless Quest Helper snapshot carries only the quest's registered varp (176); the bridge reads any
+   * other varp as 0 without asking for it. The guide reads varp 177 directly (VarplayerRequirement on
+   * DRAGONQUESTVAR: the Crandor shortcut bit 6, the asked-about bits 11-15, the used-offering bits 17-20),
+   * so without this it missed the shortcut and the offerings, and read every question as already asked
+   * (a clear bit). The runtime packs these varbits into varp 177 (cache layout). The in-client panel is
+   * sent the same values: the runtime applies this to its snapshots too.
+   */
+  function projectHelperState(request) {
+    if (!request?.player) return;
+    for (const [id, value] of questVarbits(request.player)) request.varbits[id] = value | 0;
   }
 
 
@@ -674,6 +698,14 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (!scene || player.getArea() === scene) return;
     scene.release(); scene.destroy();
     // The journey or the route map.
+    player.getPacketSender().sendInterfaceRemoval();
+  }
+  /** A server stop: the copy goes with the server, so the player is saved where a logout leaves them. */
+  function leaveSceneAtShutdown(player) {
+    const scene = scenes.get(player);
+    if (!scene || player.getArea() !== scene) return;
+    scene.leave(player, false);
+    player.moveTo(scene.returnTile);
     player.getPacketSender().sendInterfaceRemoval();
   }
   function cleanup({player}) {
@@ -1240,7 +1272,14 @@ module.exports = function registerDragonSlayerQuest(api) {
       if (stage < STAGE_OZIACH || oracleState(player) < 2 || !hasItem(player, itemId)) return;
       const bit = OFFERINGS.indexOf(itemId);
       if (offerings(player) & (1 << bit)) { player.sendMessage("You have already put that into the opening in the door."); return; }
-      player.getInventory().deleteNumber(itemId, 1);
+      const inventory = player.getInventory();
+      const slot = event.itemSlot;
+      if (inventory.get(slot)?.getId() !== itemId) return;
+      if (itemId === ITEM.wizardMindBomb) {
+        inventory.setItem(slot, new Item(ItemIdentifiers.BEER_GLASS, 1)).refreshItems();
+      } else {
+        inventory.deleteAtSlot(slot, 1);
+      }
       player.setAttribute(OFFERINGS_ATTRIBUTE, offerings(player) | (1 << bit));
       player.getPacketSender().sendVarbit(OFFERING_VARBITS[bit], 1);
       player.sendMessage([
@@ -1691,7 +1730,9 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (scenes.has(player) || actions.has(player)) return;
     const entering = player.getLocation().getX() < 2846;
     if (entering && quest.getStage(player) < STAGE_OZIACH) { player.sendMessage("You have no reason to enter the dragon's lair."); return; }
-    if (entering && !saved(player, ELVARG_KILLED_ATTRIBUTE)) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:false});
+    // Killed once and for all: a completed quest counts too, as it can be completed without the kill marked (an account setup, an old save).
+    const meetsElvarg = entering && quest.getStage(player) < STAGE_COMPLETE && !saved(player, ELVARG_KILLED_ATTRIBUTE);
+    if (meetsElvarg) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:false});
     // rev242 capture ticks 3488, 3493, 3547: every crossing, on the filterable spam channel.
     player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You climb over the low wall.");
     // The wall is two tiles long (rev242: clicked at 2846,9636 and 2846,9635); cross on the clicked row.
@@ -1704,7 +1745,7 @@ module.exports = function registerDragonSlayerQuest(api) {
     // RSProx 900232 (rev 242): climb_wall starts with seq 839 on entry (3488) and exit (3493).
     player.getPacketSender().sendSoundEffect(CLIMB_WALL_SOUND, 1, 30);
     // Live moves the player as the jump starts, and Elvarg breathes the next tick (rev242 ticks 3488-3489).
-    if (entering && !saved(player, ELVARG_KILLED_ATTRIBUTE)) later(token, 1, () => {
+    if (meetsElvarg) later(token, 1, () => {
       if (actions.get(player) === token) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:true, entering:true});
     });
     later(token, 4, () => {
@@ -1712,7 +1753,7 @@ module.exports = function registerDragonSlayerQuest(api) {
       actions.delete(player); player.setForceMovement(null); player.getMovementQueue().setBlockMovement(false);
       if (died(player)) return;
       player.moveTo(end);
-      if (entering && !saved(player, ELVARG_KILLED_ATTRIBUTE)) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:true});
+      if (meetsElvarg) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:true});
       else if (!entering) api.emitCustomEvent("elvarg:leave", {player});
     });
   }
@@ -2041,6 +2082,9 @@ module.exports = function registerDragonSlayerQuest(api) {
     varpValue: wireStage,
     startedValue: STAGE_GUILDMASTER,
     completionValue: STAGE_COMPLETE,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [75, 125],
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.STRENGTH.getIndex(), amount: 18650, label: "Strength" },
@@ -2072,6 +2116,7 @@ module.exports = function registerDragonSlayerQuest(api) {
   api.onPlayerLogin(syncState);
   api.onPlayerMapSquareChange(handleMapSquareChange);
   api.onPlayerLogout(cleanup);
+  settleAtShutdown(api, leaveSceneAtShutdown);
   api.onCustomEvent("player:died", handleDied);
   holdSceneClicks(api, (player) => scenes.has(player));
   api.onPlayerDisconnect(cleanup);
@@ -2101,4 +2146,5 @@ module.exports = function registerDragonSlayerQuest(api) {
   api.onObjectFirstClick(LOC.crandorShortcut, handleCrandorShortcutClick);
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("npc-drops:context", withholdWormbrainMap);
+  api.onCustomEvent("quest-helper:project-state", projectHelperState);
 };

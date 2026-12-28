@@ -1,0 +1,7 @@
+{
+  "item": "Minigames/TzHaar-Ket-Rak's Challenges",
+  "note": "2026-12-26, branch fix/infinite-jad-speed: in a league the Infinite Challenge's JalTok-Jads attack every 6 ticks after a magic or ranged attack, as in rsprox 227/00227, 00229, 00232 and 00233 (Leagues V, 173 of 173 gaps); they attacked every 8. Outside leagues they keep the Wiki's 8, as no recording of a normal world shows the challenge. The First to Sixth and the League-only Challenge keep 8, also recorded in leagues. Checked by server/tests/tzhaar-ket-rak-entry.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/tzhaarketrak/Challenge.TzHaarKetRak.js"
+  ]
+}

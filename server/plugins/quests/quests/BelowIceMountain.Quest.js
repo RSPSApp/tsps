@@ -175,6 +175,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
   // Member sub-states.
   const MEMBER_NONE = 0;
   const MEMBER_IN_PROGRESS = 5;
+  const MARLEY_FED = 35;
   const MEMBER_RECRUITED = 40;
 
   // Persisted attributes.
@@ -306,6 +307,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
   const mining = new WeakMap();
   const storyScenes = new Map();
   const offeredDrinks = new WeakMap();
+  const marleyMeals = new WeakMap();
   let quest;
 
   // ==========================================================================
@@ -491,7 +493,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
     if (state < MEMBER_RECRUITED && held(player, STEAK_SANDWICH_ITEM_ID)) {
       return "marley-the-thief-returning-to-marley";
     }
-    if (state === 35) return "marley-the-thief-returning-to-marley";
+    if (state === MARLEY_FED) return "marley-the-thief-returning-to-marley";
     if (state < MEMBER_RECRUITED) return "marley-the-thief-talking-to-marley-talking-to-marley-again";
     return "marley-the-thief-returning-to-marley-talking-to-marley-at-ice-mountain";
   }
@@ -848,12 +850,14 @@ module.exports = function registerBelowIceMountainQuest(api) {
     const area = player.getPrivateArea();
     player.getDialogueManager().reset();
     StatementDialogue.send(player, "", false);
-    TaskManager.submit(new CountdownTask(player, ticks, () => {
+    const resume = new CountdownTask(player, ticks, () => {
       if (player.isRegistered?.() === false || player.getPrivateArea() !== area) return;
       beforeResume?.();
       startTranscript(api, player, npcId, PAGE, variant, (steps) => [...prefix, ...(sceneTail(steps, tailStepId) ?? [])]);
-    }));
+    });
+    TaskManager.submit(resume);
     event.handled = true;
+    return resume;
   }
 
   function startRpsScene(event) {
@@ -1330,7 +1334,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
         setMemberState(player, MARLEY_ATTRIBUTE, 40); checkAllRecruited(player);
         recruitExit(player, MARLEY_NPC_ID, "marley-the-thief-returning-to-marley", text, 3, 5);
       });
-      if (memberState(player, MARLEY_ATTRIBUTE) === 35 && ["Hey Marley. I've managed to get your Steak sandwich.", "Ah, just in time for my afternoon snack. Pass it over."].includes(text)) event.skip = true;
+      if (memberState(player, MARLEY_ATTRIBUTE) === MARLEY_FED && ["Hey Marley. I've managed to get your Steak sandwich.", "Ah, just in time for my afternoon snack. Pass it over."].includes(text)) event.skip = true;
     }
     // 742: recipe learned as the first recipe line is continued; the second keeps its old hook.
     if (npcId === COOK_NPC_ID && (text.startsWith("To start, you need") || text.startsWith("Then, you take some bread."))) after(() => {
@@ -1410,7 +1414,9 @@ module.exports = function registerBelowIceMountainQuest(api) {
       bite();
       TaskManager.submit(new CountdownTask(player, 2, bite));
       TaskManager.submit(new CountdownTask(player, 4, bite));
-      pauseSceneAction(event, "marley-the-thief-returning-to-marley", 6, null, [], ACTION_MARLEY_HANDOVER);
+      const resume = pauseSceneAction(event, "marley-the-thief-returning-to-marley", 6,
+        () => marleyMeals.delete(player), [], ACTION_MARLEY_HANDOVER);
+      marleyMeals.set(player, resume);
       return;
     }
     if (stepId === BAG_WALK_STEP) {
@@ -1535,9 +1541,11 @@ module.exports = function registerBelowIceMountainQuest(api) {
     if (stepId === ACTION_MARLEY_HANDOVER) {
       if (npcId !== MARLEY_NPC_ID) return;
       event.handled = true;
+      // Restarting the conversation runs this action again even when the offer lines were skipped.
+      if (memberState(player, MARLEY_ATTRIBUTE) >= MARLEY_FED) return;
       if (held(player, STEAK_SANDWICH_ITEM_ID)) {
         player.getInventory().deleteNumber(STEAK_SANDWICH_ITEM_ID, 1);
-        setMemberState(player, MARLEY_ATTRIBUTE, 35);
+        setMemberState(player, MARLEY_ATTRIBUTE, MARLEY_FED);
         event.steps = [{ type: "message", text: "You give the steak sandwich to Marley.", id: "below-ice-mountain:sandwich" }, { type: "action", id: MARLEY_EATS_STEP }];
       }
       return;
@@ -1751,7 +1759,20 @@ module.exports = function registerBelowIceMountainQuest(api) {
     defeatGuardian(player);
   }
 
+  // Talk-to at 1342, 1344 and 1346 in 47c392ab leaves the blank box up until 1347.
+  function protectMarleyMeal(input) {
+    const { player, packet } = input;
+    if (!marleyMeals.get(player)?.isRunning()) return;
+    let index;
+    if (packet.type === "npc_option" && packet.clickType === 1) index = packet.index;
+    else if (packet.type === "item_on_npc") index = packet.targetIndex;
+    else if (packet.type === "inventory_use_on" && packet.target.kind === "npc") index = packet.target.id;
+    else return;
+    if (api.core.World.getNpcs().get(index)?.getContentId(player) === MARLEY_NPC_ID) input.handled = true;
+  }
+
   function handlePlayerLogout({ player }) {
+    marleyMeals.delete(player);
     inCutscene.delete(player); // a new login starts with the client's own state
     const npc = guardians.get(player);
     if (npc) {
@@ -1943,11 +1964,15 @@ module.exports = function registerBelowIceMountainQuest(api) {
     return quest.isComplete(player) || memberState(player, MARLEY_ATTRIBUTE) >= 10;
   }
 
-  function makeSandwich(player, amount = 1) {
+  function makeSandwich(player, amount = 1, selected) {
     const inventory = player.getInventory();
     if (!knowsSandwich(player) || !held(player, KNIFE_ITEM_ID) || !held(player, BREAD_ITEM_ID) || !held(player, COOKED_MEAT_ITEM_ID)) return;
-    inventory.deleteNumber(BREAD_ITEM_ID, 1);
-    inventory.deleteNumber(COOKED_MEAT_ITEM_ID, 1);
+    // Direct use targets one ingredient. A make-menu batch has no selected slot.
+    if (selected && inventory.get(selected.slot)?.getId() !== selected.id) return;
+    for (const id of [BREAD_ITEM_ID, COOKED_MEAT_ITEM_ID]) {
+      if (selected?.id === id) inventory.deleteAtSlot(selected.slot, 1);
+      else inventory.deleteNumber(id, 1);
+    }
     inventory.adds(STEAK_SANDWICH_ITEM_ID, 1);
     setFlag(player, SANDWICH_MADE_ATTRIBUTE, true);
     player.performAnimation(new Animation(8938));
@@ -1964,8 +1989,11 @@ module.exports = function registerBelowIceMountainQuest(api) {
     if (!pair.has(KNIFE_ITEM_ID) || !pair.has(BREAD_ITEM_ID) && !pair.has(COOKED_MEAT_ITEM_ID)) return false;
     if (!held(player, KNIFE_ITEM_ID)) return false;
     event.handled = true;
+    const selected = usedItemId === KNIFE_ITEM_ID
+      ? { id: usedWithItemId, slot: event.usedWithItemSlot }
+      : { id: usedItemId, slot: event.usedItemSlot };
     if (pair.has(COOKED_MEAT_ITEM_ID)) {
-      makeSandwich(player);
+      makeSandwich(player, 1, selected);
       return true;
     }
     if (!held(player, BREAD_ITEM_ID)) return true;
@@ -1979,7 +2007,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
         event.handled = false; // nothing to make: the ordinary knife-on-bread answer stands
         return false;
       }
-      makeSandwich(player);
+      makeSandwich(player, 1, selected);
       return true;
     }
     // Bread used on the knife preserves its ordinary breadcrumbs action.
@@ -2203,6 +2231,9 @@ module.exports = function registerBelowIceMountainQuest(api) {
     scrollItemId: STEAK_SANDWICH_ITEM_ID,
     journalAsSent: true,
     completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     // The capture's scroll wraps this reward over two rows and lists nothing else (2253).
     otherRewards: ["Access to the Ruins of", "Camdozaal"],
     buildJournal,
@@ -2235,6 +2266,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
   api.onCustomEvent("interface:closed", handleRewardClosed);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handlePlayerLogout);
+  api.onCustomEvent("player:world-input", protectMarleyMeal);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction(handleRamarnoTalk);

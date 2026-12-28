@@ -660,7 +660,7 @@ class OlmRoom extends Raid.Room {
         player.performGraphic(Shared.gfx([1346, 1344, 1342][type], { height: 64 }));
         if (Shared.isProtected(player, styles[type])) return;
         this.perfect = false;
-        Shared.damage(player, Math.min(99, Math.floor(player.getHitpoints() / 2)));
+        Shared.bossHit(player, Math.min(99, Math.floor(player.getHitpoints() / 2)));
       });
     });
   }
@@ -691,10 +691,8 @@ class OlmRoom extends Raid.Room {
       let total = 0;
       for (const player of this.raiders()) {
         if (player.getLocation().equals(first) || player.getLocation().equals(second)) continue;
-        const damage = Shared.random(15, 25);
-        total += damage;
+        total += Shared.bossHit(player, Shared.random(15, 25));
         this.perfect = false;
-        Shared.damage(player, damage);
         player.sendMessage("Your health is sapped!");
         player.performGraphic(Shared.gfx(147, { height: 124 }));
         Shared.animate(player, 424);
@@ -794,7 +792,7 @@ class OlmRoom extends Raid.Room {
       Shared.sound(player, 740);
       const manager = player.getSkillManager();
       for (const skill of skills) manager.setCurrentLevel(skill, Math.max(1, manager.getCurrentLevel(skill) - 2), true);
-      Shared.later(this.raid, 1, () => Shared.damage(player, 5));
+      Shared.later(this.raid, 1, () => Shared.bossHit(player, 5));
     };
     const pulse = () => {
       if (this.raid.destroyed || this.dead) {
@@ -870,7 +868,7 @@ class OlmRoom extends Raid.Room {
           for (const player of this.raiders()) {
             if (!player.getLocation().equals(tile)) continue;
             this.perfect = false;
-            Shared.damage(player, Shared.random(8, 10));
+            Shared.bossHit(player, Shared.random(8, 10));
             player.sendMessage("You leap away from the flame, getting slightly scorched in the process.");
             Shared.animate(player, 1114);
             player.moveTo(new Location(tile.getX(), tile.getY() + dy, 0));
@@ -904,7 +902,7 @@ class OlmRoom extends Raid.Room {
       for (const player of this.raiders()) {
         if (player.getLocation().getY() !== y) continue;
         this.perfect = false;
-        Shared.damage(player, Shared.random(50, 65));
+        Shared.bossHit(player, Shared.random(50, 65));
       }
       this.busy.delete("fireWall");
     });
@@ -1023,7 +1021,7 @@ class OlmRoom extends Raid.Room {
         Shared.areaSound(this.viewers(), 3821, tile, { range: 3 });
         for (const player of this.raiders()) {
           if (!player.getLocation().equals(tile)) continue;
-          Shared.damage(player, Shared.random(15, 20));
+          Shared.bossHit(player, Shared.random(15, 20));
           player.sendMessage("The falling crystal shatters into you.");
         }
       });
@@ -1075,7 +1073,7 @@ class OlmRoom extends Raid.Room {
           const distance = player.getLocation().getDistance(tile);
           if (distance > 4) continue;
           this.perfect = false;
-          Shared.damage(player, Math.min(60, 15 * (5 - distance)));
+          Shared.bossHit(player, Math.min(60, 15 * (5 - distance)));
         }
       }
       this.busy.delete("crystalBombs");
@@ -1124,7 +1122,7 @@ class OlmRoom extends Raid.Room {
             }
           }
           this.perfect = false;
-          Shared.damage(player, Shared.random(17, 34));
+          Shared.bossHit(player, Shared.random(17, 34));
           player.sendMessage("The crystal beneath your feet grows rapidly and shunts you to the side.");
           Shared.animate(player, 1114);
           if (around.length) player.moveTo(Shared.randomOf(around));
@@ -1165,7 +1163,7 @@ class OlmRoom extends Raid.Room {
         Shared.areaSound(this.viewers(), 3887, bolt.tile, { range: 3 });
         for (const player of this.raiders()) {
           if (!player.getLocation().equals(bolt.tile)) continue;
-          Shared.damage(player, Shared.random(5, 13));
+          Shared.bossHit(player, Shared.random(5, 13));
           player.sendMessage("<col=ff0000>You've been electrocuted to the spot!</col>");
           player.sendMessage("<col=ff3045>You've been injured and can't use protection prayers!</col>");
           for (const prayer of [PrayerHandler.PROTECT_FROM_MAGIC, PrayerHandler.PROTECT_FROM_MELEE, PrayerHandler.PROTECT_FROM_MISSILES]) {
@@ -1237,13 +1235,13 @@ class OlmRoom extends Raid.Room {
         this.perfect = false;
         Shared.areaSound(this.viewers(), 200, from, { range: 3 });
         primary.moveTo(destination);
-        Shared.later(this.raid, 1, () => Shared.damage(primary, damage));
+        Shared.later(this.raid, 1, () => Shared.bossHit(primary, damage));
         if (secondary) {
           Shared.areaSound(this.viewers(), 200, destination, { range: 3 });
           secondary.moveTo(from);
           primary.performGraphic(Shared.gfx(1039));
           secondary.performGraphic(Shared.gfx(1039));
-          Shared.later(this.raid, 1, () => Shared.damage(secondary, damage));
+          Shared.later(this.raid, 1, () => Shared.bossHit(secondary, damage));
           primary.sendMessage(`Yourself and ${Shared.displayName(secondary)} have swapped places!`);
           secondary.sendMessage(`Yourself and ${Shared.displayName(primary)} have swapped places!`);
         } else {
@@ -1465,6 +1463,8 @@ class OlmRoom extends Raid.Room {
 
   /** The last claw down: the head falls 4 ticks later, goes at 6, crystals from 10, and it rises across the chamber at 38. */
   switchSides() {
+    // Each of two claws felled together finds the other gone; the fight still moves on by one phase.
+    if (this.transitioning) return;
     this.transitioning = true;
     Shared.later(this.raid, TIMING.HEAD_FALL, () => {
       this.animate(this.objects.head, ANIM.HEAD_FALL);
@@ -1507,8 +1507,8 @@ class OlmRoom extends Raid.Room {
         Shared.areaSound(this.viewers(), 1021, tile, { range: 4 });
         for (const player of this.raiders()) {
           const distance = player.getLocation().getDistance(tile);
-          if (distance === 0) Shared.damage(player, Shared.random(16, 25));
-          else if (distance === 1) Shared.damage(player, Shared.random(10, 16));
+          if (distance === 0) Shared.bossHit(player, Shared.random(16, 25));
+          else if (distance === 1) Shared.bossHit(player, Shared.random(10, 16));
         }
       });
     };

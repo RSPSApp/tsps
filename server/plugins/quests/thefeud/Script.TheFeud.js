@@ -7,7 +7,9 @@
  * - `rejoin` replaces the pages' "same as above" jumps with the menu live shows there.
  * - PATCHES holds the lines recording 243/930113 words differently from the Wiki.
  */
-const { startTranscript, loadTranscripts } = require("../QuestRuntime");
+const { loadTranscripts } = require("../QuestRuntime");
+/** Apart from chathead-animations.json: its "player" lines are every quest's, and a few of these common ones differ here. */
+const CHATHEADS = require("../data/the-feud-chatheads.json");
 
 const PAGE = "The Feud";
 const RUN_ID = "the-feud:run";
@@ -32,9 +34,6 @@ const PATCHES = new Map([
   // 3274
   ["Now, your final task is one of the upmost importance. It has come to my attention that there is a traitor in our midst.",
     "Now, your final task is one of the utmost importance. It has come to my attention that there is a traitor in our midst."],
-  // 1187
-  ["Maybe if I got both gangs a camel, I could use the mutual good will to find out what happened to Ali's nephew.",
-    "Maybe if I got both gangs a camel, I could use the mutual goodwill to find out what happened to Ali's nephew."],
   // 4833
   ["What do you mean by fix the mess I created?", "What do you mean by 'fix the mess I created'?"],
   ["Ok I'll get to it.", "Okay, I'll get to it."], // 4831
@@ -115,7 +114,7 @@ function spoken(text, steps, said = text) {
   return { text, steps: typeof first?.player === "string" ? steps : [playerSays(said), ...(steps ?? [])] };
 }
 
-module.exports = function createScript(api) {
+module.exports = function createScript(api, stay) {
   const variant = (name, page = PAGE) => {
     const record = loadTranscripts(api)?.[page];
     const steps = record?.variants?.[name] ?? (name === "steps" ? record?.steps : undefined); // a page of one talk
@@ -145,11 +144,14 @@ module.exports = function createScript(api) {
     };
     const dress = (list) => mapSteps(list, (step) => own(step) ?? (step.pick
       ? { ...step, pick: (who, action) => dress(step.pick(who, action) ?? []) } : undefined));
-    return startTranscript(api, player, contentId, PAGE, "getting-started", () => dress(steps), npc ?? null);
+    return stay.begin({ player, npc: npc ?? null, npcId: contentId, variant: { page: PAGE, variant: "getting-started" }, select: () => dress(steps) });
   }
 
+  /** Plays a page's variant as it stands. */
+  const asWritten = ({ player, npc, npcId }, name) => stay.begin({ player, npc: npc ?? null, npcId, variant: { page: PAGE, variant: name } });
+
   /** Boxes and player lines with nobody spoken to (searching the house, the money pot). */
-  const alone = (player, npcId, steps) => startTranscript(api, player, npcId, PAGE, "getting-started", () => steps, null);
+  const alone = (player, npcId, steps) => stay.begin({ player, npc: null, npcId, variant: { page: PAGE, variant: "getting-started" }, select: () => steps });
 
   /** "npc-dialogue:action": this file's own steps. */
   function handleAction(event) {
@@ -168,10 +170,17 @@ module.exports = function createScript(api) {
   }
 
   function handleLine(request) {
-    if (Number.isInteger(request.step?.head)) request.speakerId = request.step.head;
+    const { step, playing } = request;
+    if (Number.isInteger(step?.head)) request.speakerId = step.head;
+    if (playing?.page !== PAGE) return;
+    const text = textOf(step).replace(/\s+/g, " ").trim();
+    const animation = typeof step.player === "string"
+      ? CHATHEADS[`player to ${request.definition?.getName?.()}`]?.[text] ?? CHATHEADS.player[text]
+      : CHATHEADS[step.speaker]?.[text];
+    if (animation !== undefined) request.expression = animation;
   }
 
-  return { variant, branches, play, alone, handleAction, handleLine };
+  return { variant, branches, play, asWritten, alone, handleAction, handleLine };
 };
 Object.assign(module.exports, {
   PAGE, RUN_ID, BOX_ID, PATCHES, END, npcSays, playerSays, menu, run, pick, wait, statement, box, openShop, mapSteps, replace,

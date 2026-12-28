@@ -254,9 +254,9 @@ const CRUMBLE_MIN_MAGIC_BONUS = -64;
  */
 function crumbleAlwaysHits(roll) {
   if (roll.target?.getId?.() !== Shared.SPAWN_ID || !roll.attacker?.isPlayer?.()) return;
-  const spellId = roll.attacker.getCombat?.().getCastSpell?.()?.spellId?.() ?? null;
-  if (spellId !== core.CombatSpells.CRUMBLE_UNDEAD.spellId()) return;
-  const bonus = roll.attacker.getBonusManager?.().getAttackBonus?.()[core.BonusManager.ATTACK_MAGIC] ?? 0;
+  const spell = roll.attacker.getCombat?.().getCastSpell?.() ?? null;
+  if (spell?.spellId?.() !== core.CombatSpells.CRUMBLE_UNDEAD.spellId()) return;
+  const bonus = core.BonusManager.against(roll.attacker, roll.target, spell).getAttackBonus()[core.BonusManager.ATTACK_MAGIC] ?? 0;
   if (bonus > CRUMBLE_MIN_MAGIC_BONUS) roll.forceAccurate = true;
 }
 

@@ -1,8 +1,0 @@
-{
-  "item": "Quests/What Lies Below",
-  "note": "2026-12-24, branch fix/what-lies-below-rsprox-parity: A player moved or teleported to another tile of the library fight's own copy while the room grows dark after Zaff's farewell is no longer held there for good. Once a death or teleport has run its course, the scene ends on the matching tile of the library, and the screen, the side tabs, the camera and the controls come back without the message. Our choice: no public recording shows it. Verified by server/tests/what-lies-below-recordings.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/WhatLiesBelow.Quest.js",
-    "server/tests/what-lies-below-recordings.test.cjs"
-  ]
-}

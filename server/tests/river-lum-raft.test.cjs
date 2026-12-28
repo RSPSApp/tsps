@@ -12,6 +12,9 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
+const MithGrapple = require("../plugins/skills/agility/MithGrapple.Agility");
+
+MithGrapple.breakChance = 0; // no grapple breaks but where a test says so (catherby-grapple.test.cjs)
 
 const RAFT = [3252, 3179];
 const ROPE = 17034;

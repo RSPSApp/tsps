@@ -1,8 +1,0 @@
-{
-  "item": "Quests/A Kingdom Divided",
-  "note": "2026-12-24, branch fix/quests-akd-fuggy: Fuggy can be asked about the councillor once Tomas Lawry is sent away, as recorded, and the inspected receipt and Tomas' departure are kept after a relog. Verified by server/tests/akd-deeper-lode.test.cjs. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/AKingdomDivided.Quest.js",
-    "server/tests/akd-deeper-lode.test.cjs"
-  ]
-}

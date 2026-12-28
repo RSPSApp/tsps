@@ -166,14 +166,12 @@ function useItemOnBarricade(event) {
   const { TINDERBOX, EXPLOSIVE_POTION, BUCKET_OF_WATER } = core.ItemIdentifiers;
   if (itemId === EXPLOSIVE_POTION) {
     blowUp(player, target, slot);
+    event.handled = true;
   } else if (itemId === TINDERBOX) {
-    burnBarricade({ player, npc: target });
+    event.handled = burnBarricade({ player, npc: target });
   } else if (itemId === BUCKET_OF_WATER) {
-    extinguishBarricade({ player, npc: target });
-  } else {
-    return;
+    event.handled = extinguishBarricade({ player, npc: target });
   }
-  event.handled = true;
 }
 
 module.exports = function attachCastleWarsBarricades(api, castleWars) {

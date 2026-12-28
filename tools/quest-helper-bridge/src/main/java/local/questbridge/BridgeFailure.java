@@ -47,6 +47,10 @@ public final class BridgeFailure extends RuntimeException {
     d.addProperty("code", code);
     d.addProperty("method", method);
     d.addProperty("message", getMessage());
+    // What the engine was missing; BridgeEngine moves it into the result's requests.
+    var asked = requests.deepCopy();
+    if (request != null) asked.add(request);
+    if (!asked.isEmpty()) d.add("requests", asked);
     return d;
   }
 }

@@ -148,10 +148,13 @@ test("Feed gives the sleeping Duke a poison before a powder, and he wakes with a
   assert.ok(feedOption(boss) > 0, "he has the option");
   await clickFeed(duke);
   assert.deepEqual([arena.meter, count(f, I.ARDER_MUSCA_POISON), count(f, I.ARDER_POWDER)], [POISON, 1, 1]);
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.HITPOINTS, 99, false); // the asylum's gas
   await clickFeed(duke);
   assert.deepEqual([arena.meter, count(f, I.ARDER_MUSCA_POISON), count(f, I.ARDER_POWDER)], [METER, 0, 1]);
   assert.equal(boss.__dt2SucellusAwake, true);
   assert.equal(said(f, "Nothing interesting happens."), 0);
+  await useOn(duke, I.ARDER_POWDER);
+  assert.deepEqual([said(f, "Nothing interesting happens."), count(f, I.ARDER_POWDER)], [1, 1], "awake, he has no use for it");
 });
 
 test("the two powders feed him too, 5 of his 200 each, by Feed or used on him; with neither he gets nothing", async (t) => {
@@ -190,16 +193,21 @@ const SHOUTS = [
   ["Some fighter you are!", "Finally, a proper challenger!"],
   ["Really? Is that it?", "Good! Now keep it up!"],
 ];
-test("the Mysterious Figure's six shouts come in turn, worded by her hitpoints as she says them", async (t) => {
+const figureOf = (f) => [...h.core.World.getNpcs()].find((npc) => npc?.__dt2FinalFigure && npc.getOwner() === f.player);
+/** The player in the temple, with her there to fight. */
+function lastFight(t) {
   const f = login(t, [3200, 3200, 0], {});
   f.player.setAttribute(dt2("medallions-placed"), 7);
   f.player.setAttribute(dt2("medallions-found"), 15);
   for (const key of ["final-cell-active", "final-cell-chest", "final-figure-started"]) f.player.setAttribute(dt2(key), true);
   f.player.moveTo(new h.core.Location(3104, 9262, 0));
   world(f, 4);
-  const figure = [...h.core.World.getNpcs()].find((npc) => npc?.__dt2FinalFigure && npc.getOwner() === f.player);
+  const figure = figureOf(f);
   assert.ok(figure, "she is there");
   figure.pauseRegeneration(); // a hitpoint back between the setting and the shout would make 120 into 121
+  return { f, figure };
+}test("the Mysterious Figure's six shouts come in turn, worded by her hitpoints as she says them", async (t) => {
+  const { f, figure } = lastFight(t);
   const known = new Set(SHOUTS.flat());
   const shouts = [];
   const forceChat = figure.forceChat.bind(figure);
@@ -211,4 +219,183 @@ test("the Mysterious Figure's six shouts come in turn, worded by her hitpoints a
     world(f);
   }
   assert.deepEqual(shouts, Array.from({ length: 14 }, (_, i) => SHOUTS[i % 6][i < 8 ? 0 : 1]));
+});
+
+// Her prayer (rsprox 226/01703, t16447-17203): the icons of headicons_prayer are 0 melee, 1 ranged, 2 magic.
+const MELEE = "melee", RANGED = "ranged", CAST = "a cast", AUTOCAST = "an autocast";
+const ICON = { [MELEE]: 0, [RANGED]: 1, [CAST]: 2, [AUTOCAST]: 2 };
+const COMBAT = ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC", "HITPOINTS"];
+const NO_XP = ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "HITPOINTS"]; // a spell pays Magic for the cast itself
+
+/** A duel with her in which every hit of the player's is seen: `accurate` decides their accuracy rolls. */
+function duel(t) {
+  const { core } = h, { f, figure } = lastFight(t);
+  const d = { f, figure, accurate: true, icons: [], queued: [] };
+  const { player } = f, { Equipment: E, Item } = core;
+  const roll = t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", (attacker) => attacker !== player || d.accurate);
+  t.after(() => roll.mock.restore());
+  const sender = player.getPacketSender(), send = sender.sendNpcHeadIconSpecific;
+  sender.sendNpcHeadIconSpecific = function (npc, slot, sheet, icon) {
+    if (npc === figureOf(f)) d.icons.push(icon);
+    return send.apply(this, arguments);
+  };
+  const add = core.CombatFactory.addPendingHit;
+  const queue = t.mock.method(core.CombatFactory, "addPendingHit", function (hit) {
+    const before = NO_XP.map((name) => player.getSkillManager().getExperience(core.Skill[name]));
+    add.call(core.CombatFactory, hit);
+    if (hit.getAttacker() !== player) return;
+    const paid = NO_XP.some((name, i) => player.getSkillManager().getExperience(core.Skill[name]) > before[i]);
+    d.queued.push({ hit, paid, made: hit.getTotalDamage() });
+  });
+  t.after(() => queue.mock.restore());
+  player.setAutoRetaliate(false); // only the clicked attacks
+  for (const rune of ["AIR_RUNE", "FIRE_RUNE", "WRATH_RUNE"]) player.getInventory().adds(I[rune], 5000);
+  d.tick = () => {
+    for (const name of COMBAT) player.getSkillManager().setMaxLevel(core.Skill[name], 99).setCurrentLevel(core.Skill[name], 99, false);
+    world(f);
+  };
+  d.wield = (style) => {
+    player.getEquipment().setItem(E.WEAPON_SLOT, { [MELEE]: new Item(I.ABYSSAL_WHIP), [RANGED]: new Item(I.RUNE_KNIFE, 1000) }[style] ?? new Item(I.STAFF_OF_FIRE));
+    core.WeaponInterfaceManager.assign(player);
+    core.BonusManager.update(player);
+    player.getCombat().setAutocastSpell(style === AUTOCAST ? core.CombatSpells.getCombatSpellByName("Fire Surge") : null);
+  };
+  return d;
+}
+/** Clicks her once and waits for the attack; the hit is on its way. */
+async function attack(d, style) {
+  const { f } = d, target = figureOf(f), from = d.queued.length;
+  f.player.getCombat().reset();
+  d.wield(style);
+  const widget = h.core.CacheDefinitions.getSpellByName("Fire Surge");
+  await f.connection.dispatch([style === CAST
+    ? { type: "spell_on_npc", targetIndex: target.getIndex(), spellWidget: widget.widgetId, spellChild: -1, spellItemId: widget.itemId }
+    : { type: "npc_option", index: target.getIndex(), clickType: 2 }]);
+  for (let i = 0; i < 40 && d.queued.length === from; i++) d.tick();
+  assert.equal(d.queued.length, from + 1, `${style}: one hit was made`);
+  f.player.getCombat().reset();
+  return d.queued.at(-1);
+}
+/** Until it has landed: what it took of her. */
+function landed(d, { hit }) {
+  const target = figureOf(d.f), before = target.getHitpoints();
+  for (let i = 0; i < 12 && target.getCombat().getHitQueue().hasPendingWork(); i++) d.tick();
+  assert.ok(!target.getCombat().getHitQueue().hasPendingWork());
+  return before - target.getHitpoints();
+}
+async function hit(d, style) {
+  const made = await attack(d, style);
+  return { lost: landed(d, made), made: made.made, paid: made.paid };
+}
+async function hurts(d, style) {
+  const { lost, made, paid } = await hit(d, style);
+  assert.ok(lost > 0 && lost === made && paid, `${style} lands in full and pays (${made} made, ${lost} lost)`);
+}
+const PRAYED = { lost: 0, made: 0, paid: false };
+/** Brings her prayer up against `style`. */
+async function pray(d, style) {
+  for (let i = 0; i < 3; i++) await hit(d, style);
+  assert.equal(d.icons.at(-1), ICON[style]);
+}
+
+for (const [prayed, styles] of [[MELEE, [MELEE]], [RANGED, [RANGED]], [CAST, [CAST, AUTOCAST]]]) {
+  test(`the Mysterious Figure's prayer after three hits by ${prayed} stops that style alone`, async (t) => {
+    const d = duel(t);
+    for (let i = 0; i < 3; i++) {
+      assert.deepEqual(d.icons, []);
+      await hurts(d, prayed);
+    }
+    assert.deepEqual(d.icons, [ICON[prayed]]);
+    for (const style of styles) assert.deepEqual(await hit(d, style), PRAYED, style);
+    const others = [MELEE, RANGED, CAST, AUTOCAST].filter((each) => !styles.includes(each));
+    for (const style of others) {
+      assert.deepEqual(d.icons, [ICON[prayed]], "two hits do not turn it");
+      await hurts(d, style);
+    }
+    assert.deepEqual(d.icons, others.length === 3 ? [ICON[prayed], ICON[others[2]]] : [ICON[prayed]]);
+  });
+}
+
+test("three autocast spells bring up the Mysterious Figure's Magic prayer", async (t) => {
+  const d = duel(t);
+  for (let i = 0; i < 3; i++) await hurts(d, AUTOCAST);
+  assert.deepEqual(d.icons, [2]);
+  assert.deepEqual(await hit(d, CAST), PRAYED);
+});
+
+test("the Mysterious Figure's prayer turns at the third hit it does not stop: a miss counts, a splash and a stopped hit do not", async (t) => {
+  const d = duel(t);
+  // t16447-16467: 13, 23, two splashes and 28, then the Magic prayer.
+  await hurts(d, CAST);
+  await hurts(d, CAST);
+  d.accurate = false;
+  for (let i = 0; i < 2; i++) assert.equal((await hit(d, CAST)).lost, 0);
+  d.accurate = true;
+  assert.deepEqual(d.icons, []);
+  await hurts(d, CAST);
+  assert.deepEqual(d.icons, [2]);
+  // t16939-16954: a stopped hit, then three that are not.
+  assert.deepEqual(await hit(d, CAST), PRAYED);
+  await hurts(d, RANGED);
+  await hurts(d, RANGED);
+  assert.deepEqual(d.icons, [2]);
+  await hurts(d, RANGED);
+  assert.deepEqual(d.icons, [2, 1]);
+  // t17028-17038: three punches that all miss turn it to Melee.
+  d.accurate = false;
+  for (let i = 0; i < 3; i++) {
+    assert.deepEqual(d.icons, [2, 1]);
+    assert.equal((await hit(d, MELEE)).lost, 0);
+  }
+  assert.deepEqual(d.icons, [2, 1, 0]);
+});
+
+test("a spell on its way as the Mysterious Figure's Magic prayer comes up is stopped as it lands", async (t) => {
+  const d = duel(t);
+  await hurts(d, CAST);
+  await hurts(d, CAST);
+  const third = await attack(d, CAST);
+  const { CombatFactory, PendingHit } = h.core;
+  const later = new PendingHit(d.f.player, d.figure, third.hit.getCombatMethod(), { damage: 20, delay: 6, rollAccuracy: false });
+  CombatFactory.addPendingHit(later);
+  assert.equal(later.getTotalDamage(), 20, "no prayer yet as it is made");
+  assert.equal(landed(d, third), third.made, "only the third takes hitpoints");
+  assert.deepEqual(d.icons, [2]);
+});
+
+test("the Mysterious Figure's prayers judge damage no weapon made by its own style, and a burn by none; neither turns them", async (t) => {
+  const d = duel(t);
+  const { CombatFactory, CombatMethod, CombatType, PendingHit } = h.core;
+  const extra = (style, damage, options) => {
+    const method = new (class extends CombatMethod { type() { return CombatType[style]; } })();
+    const made = new PendingHit(d.f.player, d.figure, method, { damage, delay: 0, rollAccuracy: false, experience: false, handleAfterHitEffects: false, ...options });
+    CombatFactory.addPendingHit(made);
+    return landed(d, { hit: made });
+  };
+  for (let i = 0; i < 4; i++) {
+    assert.equal(extra("RANGED", 7, { noWeapon: true }), 7);
+    assert.equal(extra("MELEE", 7, { statusDamage: true }), 7);
+  }
+  assert.deepEqual(d.icons, []);
+  await pray(d, RANGED);
+  assert.equal(extra("RANGED", 7, { noWeapon: true }), 0);
+  assert.equal(extra("MELEE", 7, { noWeapon: true }), 7);
+  assert.equal(extra("RANGED", 7, { statusDamage: true }), 7);
+});
+
+test("the Mysterious Figure prays against nothing when the player comes back, and can be beaten with two styles", async (t) => {
+  const d = duel(t);
+  await pray(d, CAST);
+  d.f.player.moveTo(new h.core.Location(3200, 3200, 0));
+  world(d.f, 3);
+  assert.ok(!figureOf(d.f), "she is gone with the player");
+  d.f.player.moveTo(new h.core.Location(3104, 9262, 0));
+  world(d.f, 4);
+  assert.notEqual(figureOf(d.f), d.figure);
+  d.figure = figureOf(d.f);
+  await hurts(d, CAST);
+  d.figure.setHitpoints(60);
+  for (let i = 0; i < 60 && figureOf(d.f)?.getHitpoints() > 0; i++) await hit(d, Math.floor(i / 3) % 2 ? MELEE : CAST);
+  world(d.f, 10);
+  assert.equal(d.f.player.getAttribute(dt2("final-figure-defeated")), true);
 });

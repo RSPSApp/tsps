@@ -1,15 +1,25 @@
 {
-  "$comment": "NPC Contact's contacts by the cache's npc_contact contact_id (dbtable 130, read by plugins/interface/NpcContact.plugin.js; docs/npc-contact.md). npc is the NPC gameval whose conversation the contact opens. With no variant it is the NPC's own Talk-to, as rsprox captures show for the Slayer masters (1698, 4056, 1146: Turael, Mazchna, Duradel, Nieve answer \"'Ello, and what are you after then?\"). variant (optional) names a transcript variant to play instead; none is used yet, because the Wiki astral-contact variants (Honest Jimmy, Murphy, Cyrisus) branch on conditions and cycled menus nothing answers (docs/npc-contact.md).",
+  "$comment": "NPC Contact's contacts by the cache's npc_contact contact_id (dbtable 130, read by plugins/interface/NpcContact.plugin.js; docs/npc-contact.md). npc is the gameval whose head speaks. A plugin of the contact's own content answers (magic:npc-contact-selected). alternate is who has taken over from them (NpcContact.plugin.js, REPLACED). near is a Slayer master's one line to a player who could walk over (https://oldschool.runescape.wiki/w/Transcript:Astral_Contact); from further away the masters' own Talk-to opens, as rsprox captures show (1698, 4056, 1146). others are NPCs of the same name who aren't the contact.",
   "contacts": {
-    "6": { "npc": "slayer_master_1_tureal" },
-    "7": { "npc": "slayer_master_2_mazchna" },
-    "8": { "npc": "slayer_master_3" },
-    "9": { "npc": "slayer_master_4" },
-    "10": { "npc": "slayer_master_nieve" },
-    "11": { "npc": "slayer_master_5_duradel" },
-    "18": { "npc": "slayer_master_7" },
-    "20": { "npc": "slayer_master_8" },
-    "22": { "npc": "slayer_master_9_active" },
-    "23": { "npc": "slayer_master_mortimer_vis" }
+    "1": { "npc": "honest_jimmy" },
+    "2": { "npc": "handsand_bert_2ops" },
+    "3": { "npc": "castlewars_judge_model" },
+    "4": { "npc": "misc_advisor_ghrim_2ops" },
+    "5": { "npc": "rcu_zammy_mage2", "others": ["upassmage_1op", "upassmage_2ops"] },
+    "6": { "npc": "slayer_master_1_tureal", "alternate": "slayer_master_1_aya", "near": "You could just talk to me, you know - I am standing right here." },
+    "7": { "npc": "slayer_master_2_mazchna", "alternate": "slayer_master_2_achtryn_vis", "near": "You could just talk to me, you know - I am standing right here." },
+    "8": { "npc": "slayer_master_3", "near": "You could just talk to me, you know - I am standing right here." },
+    "9": { "npc": "slayer_master_4", "near": "You could just talk to me, you know - I am standing right here." },
+    "10": { "npc": "slayer_master_nieve", "alternate": "slayer_master_steve", "near": "You could just talk to me, you know - I am standing right here." },
+    "11": { "npc": "slayer_master_5_duradel", "alternate": "slayer_master_5_kuradal", "near": "You could just talk to me, you know - I am standing right here." },
+    "12": { "npc": "murphy" },
+    "13": { "npc": "dream_cyrisus_melee" },
+    "15": { "npc": "shayzien_crime_controller" },
+    "18": { "npc": "slayer_master_7", "near": "Oi, I'm just over here - come and talk to me properly." },
+    "19": { "npc": "barbguard1_postcrawl" },
+    "20": { "npc": "slayer_master_8", "near": "Bringer of death, why do you insist on using such magic when I'm right next to you? Come and talk to me." },
+    "21": { "npc": "con_contractor_1op" },
+    "22": { "npc": "slayer_master_9_active", "near": "You could just talk to me, you know - I am standing right here." },
+    "23": { "npc": "slayer_master_mortimer_vis", "near": "I may be a skeleton, but I still have feelings! Come talk to me face to... face." }
   }
 }

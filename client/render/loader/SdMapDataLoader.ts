@@ -30,6 +30,7 @@ import { collectObjSurfaceHeights } from "../../rs/scene/ObjSurfaceHeights";
 import { LocLoadType } from "../../rs/scene/SceneBuilder";
 import { preparedLocSequence } from "../../rs/scene/LocPacketAnimation";
 import { SceneTile } from "../../rs/scene/SceneTile";
+import type { SceneTileModel } from "../../rs/scene/SceneTileModel";
 import { getIdFromTag } from "../../rs/scene/entity/EntityTag";
 import { LocEntity } from "../../rs/scene/entity/LocEntity";
 import { TextureLoader } from "../../rs/texture/TextureLoader";
@@ -65,6 +66,7 @@ import {
     modelRoofTile,
     isModelFaceTransparent,
 } from "../buffer/SceneBuffer";
+import { canFitFloorDecoration, fitFloorDecoration } from "../loc/FloorDecorationFit";
 import { LocAnimatedGroup } from "../loc/LocAnimatedGroup";
 import { SceneLocEntity } from "../loc/SceneLocEntity";
 import { getSceneLocs, isDoorLoc, isDoorLocType, isLowDetail, isRoofLocModelType } from "../loc/SceneLocs";
@@ -86,7 +88,7 @@ import { NpcGeometryData } from "./NpcGeometryData";
 import { type LocGeometryData, type MinimapIcon, SdMapData } from "./SdMapData";
 import { SdMapLoaderInput } from "./SdMapLoaderInput";
 import { hdTerrainGapFilter } from "../../game/plugins/hd/HdSceneArea";
-import { simplifyFarModel } from "./FarScene";
+import { getForcedGroundTerrainTile, simplifyFarModel } from "./FarScene";
 import { compactFarMap, mapTransferables } from "./FarMapData";
 
 /** Heights per level, then each tile's surface kind per level (game/scene/TileSurface.ts). */
@@ -233,8 +235,8 @@ function loadWaterMaskTextureData(scene: Scene): Uint8Array {
                 markWater(level, x, y, tile);
 
                 if (level === 0) {
-                    if ((scene.tileRenderFlags[1]?.[x]?.[y] & 0x8) !== 0) {
-                        markWater(0, x, y, scene.tiles[1]?.[x]?.[y]);
+                    for (let above = 1; above < scene.levels; above++) {
+                        markWater(0, x, y, getForcedGroundTerrainTile(scene, above, x, y));
                     }
                     const linked = getBridgeLinkedBelow(tile);
                     markWater(0, x, y, linked);
@@ -313,7 +315,7 @@ function loadWaterMaskTextureData(scene: Scene): Uint8Array {
     return waterMaskTextureData;
 }
 
-function buildTerrainPickData(
+export function buildTerrainPickData(
     scene: Scene,
     borderSize: number,
     maxLevel: number,
@@ -339,7 +341,7 @@ function buildTerrainPickData(
         tile: SceneTile | undefined,
         drawPlane: number,
         heightPlane: number = drawPlane,
-        includeHidden: boolean = true,
+        only?: SceneTileModel["faces"],
     ): void => {
         const tileModel = tile?.tileModel;
         if (!tileModel) return;
@@ -370,12 +372,14 @@ function buildTerrainPickData(
                 planes.push(packed & 0xff);
             }
         };
+        if (only) {
+            addFaces(only);
+            return;
+        }
         addFaces(tileModel.faces);
         // Invisible faces (transparent overlays such as bridge decks) are not
         // rendered but stay click-testable, like every face of a drawn tile.
-        if (includeHidden && tileModel.hiddenFaces.length > 0) {
-            addFaces(tileModel.hiddenFaces);
-        }
+        addFaces(tileModel.hiddenFaces);
     };
 
     const startX = borderSize;
@@ -388,10 +392,15 @@ function buildTerrainPickData(
             for (let y = startY; y < endY; y++) {
                 const bridgeColumn = (scene.tileRenderFlags[1][x][y] & 0x2) !== 0;
                 const heightPlane = bridgeColumn ? level + 1 : level;
-                if (level === 0 && (scene.tileRenderFlags[1][x][y] & 0x8) !== 0) {
+                const forcedGround = getForcedGroundTerrainTile(scene, level, x, y);
+                const forcedModel = forcedGround?.tileModel;
+                if (forcedModel) {
                     // Only what is drawn: an invisible layer above the floor (the bear caves'
                     // 0xff00ff overlay on plane 1) must not catch the click meant for the floor.
-                    addTile(scene.tiles[1][x]?.[y], level, bridgeColumn ? 2 : 1, false);
+                    addTile(forcedGround, 0, heightPlane, forcedModel.faces);
+                    // Someone standing on an invisible upper floor still clicks it from its own plane.
+                    if (heightPlane > 1) addTile(forcedGround, level, heightPlane, forcedModel.hiddenFaces);
+                    continue;
                 }
 
                 const tile = scene.tiles[level][x]?.[y];
@@ -405,10 +414,6 @@ function buildTerrainPickData(
                     if (linked) addTile(linked, level, 0);
                     continue;
                 }
-                if (level === 1 && (scene.tileRenderFlags[1][x][y] & 0x8) !== 0) {
-                    continue;
-                }
-
                 addTile(tile, level, heightPlane);
                 if (level === 0) {
                     const linked = getBridgeLinkedBelow(tile);
@@ -1430,6 +1435,10 @@ export function addLocEntities(
                 hdGroundColor: ground,
                 hdFaceProfile: faceProfile,
                 weatherCanopy,
+                // The drawn variant decides, not the map parent the entity was made from: the
+                // Sophanem pyramid doors' parents follow the ground and their doors hold the
+                // slope already, so they were sloped twice.
+                contourGround: locType.contourGroundType > 0 ? ContourGroundType.VERTEX : ContourGroundType.CENTER_TILE,
                 entity: animatedEntity,
                 preparedOrigin: preparedSequence !== undefined ? {
                     tileX: (sceneLocEntity.sceneX - (sizeX << 6)) >> 7,
@@ -1493,13 +1502,15 @@ export function addLocEntities(
             if (!model) {
                 continue;
             }
+            const { sceneLoc, decoratedFloor } = sceneLocEntity;
             const target = isDoor ? doorSceneModels : sceneModels;
             target.push({
                 ...sceneLocEntity,
                 hdGroundColor: ground,
                 hdFaceProfile: faceProfile,
                 weatherCanopy,
-                model,
+                model: decoratedFloor && canFitFloorDecoration(faceProfile)
+                    ? fitFloorDecoration(model, sceneLoc.x, sceneLoc.y, centerHeight, decoratedFloor) : model,
                 groundConforming: locType.contourGroundType > 0,
                 sceneHeight: centerHeight,
                 lowDetail,

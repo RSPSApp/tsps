@@ -60,6 +60,10 @@ const resizeHandle = child(pane, { isDraggable: true, transparency: 255, eventHa
 assert.equal(at(pane, resizeHandle), false, "a finger does not resize a window");
 assert.equal(at(pane, { ...resizeHandle, transparency: 75 }), false, "nor one a tap has just faded in");
 assert.equal(at(pane, book, resizeHandle), "afterMove", "nor does a handle take the finger from what it covers");
+// clan_ranktitles_draw (4311): a title fades in the backing behind it, another child, with the same script.
+const title = { onDrag: [4314], eventHandlers: { onMouseRepeat: { scriptId: 244, intArgs: [-2147483645, 265, 200, -1] } } };
+assert.equal(at(list, child(list, title)), "afterHold", "a clan rank title is picked up from its list");
+assert.equal(at(pane, child(pane, title)), "afterMove", "and where nothing scrolls");
 // osm_hotkey_settings_new_draw_actions_list: a row is dragged by an invisible rectangle over it.
 assert.equal(at(pane, child(pane, { type: RECTANGLE, isDraggable: true, transparency: 255 })), "afterMove", "a hotkey row drags");
 // bolt_pouch_create_entry fades its bolts too: an item drags whatever its hover script.

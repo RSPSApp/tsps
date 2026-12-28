@@ -14,8 +14,11 @@ module.exports = function registerPortal({ api, Scenes }) {
   const ARRIVAL_GRAPHIC = 3808; // blood_teleport_spawn
   const travelling = new WeakSet();
 
-  /** Takes the player through to `landing`; `arrived` runs once they can walk again. */
-  return function enterPortal(player, landing, arrived) {
+  /**
+   * Takes the player through to `landing`; `arrived` runs once they can walk again. `first` is the tile they pass on
+   * the tick before (null: none, for the way back to the castle).
+   */
+  return function enterPortal(player, landing, arrived, first = FIRST_LANDING) {
     if (travelling.has(player)) return;
     travelling.add(player);
     const sender = player.getPacketSender();
@@ -24,7 +27,7 @@ module.exports = function registerPortal({ api, Scenes }) {
     sender.sendClientScript(SWIRL.open, part(1), part(2), SWIRL.model, SWIRL.colour, -1, -1);
     sender.sendSoundEffect(SWIRL.sound, 1, 0);
     let landed = false;
-    Scenes.later(player, 1, () => !died(player) && player.moveTo(new Location(FIRST_LANDING.x, FIRST_LANDING.y, FIRST_LANDING.z)));
+    if (first) Scenes.later(player, 1, () => !died(player) && player.moveTo(new Location(first.x, first.y, first.z)));
     Scenes.later(player, 2, () => {
       if (died(player)) return;
       landed = true;

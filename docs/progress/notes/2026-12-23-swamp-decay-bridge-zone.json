@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Nature Spirit",
-  "note": "2026-12-23, branch fix/mort-myre-ghasts-decay-rsprox-parity: Coming into the map zone by Mort Myre's southern bridge starts a swamp decay timer, or starts a running one again, and the strike comes 201 ticks on, as in rsprox.net 1635 t26-227 and 1638 t4388-4589 and rsprox.com f2d78b6760e1404bb83717557c94b738 t11236-11437, e4757109cfba4f7b90d7db9c82e2833d t1832-2033 and 59a6ff70e49b49f29d121f34b536292e t1812-2013; before, a running timer went on. Verified by server/tests/swamp-decay-chill.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/areas/SwampDecay.plugin.js",
-    "server/tests/swamp-decay-chill.test.cjs"
-  ]
-}

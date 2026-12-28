@@ -875,7 +875,7 @@ module.exports = function attach(api, Events) {
     const table = members
       ? [[1194, I.LAMP, 1], [580, I.UNCUT_RUBY_2, 4], [631, I.UNCUT_DIAMOND_2, 3], [569, I.CHAOS_RUNE, between(19, 25)],
         [555, I.LAW_RUNE, between(7, 10)], [1225, I.GRIMY_TOADFLAX_2, 6], [5656 * 7 / 50, I.GRIMY_SNAPDRAGON_2, 4],
-        [49, I.MITHRIL_ARROWTIPS, between(45, 50)], [65, I.UGTHANKI_KEBAB, 2]]
+        [49, I.MITHRIL_ARROWTIPS, between(45, 50)], [65, I.UGTHANKI_KEBAB_3, 2]]
       : [[306, I.LAMP, 1], [108, I.UNCUT_RUBY_2, 4], [100, I.UNCUT_DIAMOND_2, 3], [110, I.CHAOS_RUNE, between(19, 25)],
         [134, I.LAW_RUNE, between(7, 10)]];
     let roll = Math.random() * table.reduce((sum, entry) => sum + entry[0], 0);

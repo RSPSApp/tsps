@@ -157,6 +157,8 @@ test('Pandemonium source ledger returns the actual hand crate without a local bo
   assert.equal(p.getInventory().getAmount(task.crate), 0);
   objectOption(p, table, 'Deposit-cargo');
   answerDeposit(p, 1);
+  assert.equal(common.heldCrate(p), task.crate, 'the crate leaves the hands a tick after the click');
+  core.TaskManager.process();
   assert.equal(common.heldCrate(p), undefined, 'the source table is a safe place to set down the crate');
   assert.deepEqual(common.slots(p)[2], { id: task.id, taken: 0, delivered: 0 });
   assert.equal(p.getAttribute(common.CARRIED_SLOT_ATTRIBUTE), -1);
@@ -184,6 +186,7 @@ test('source return preserves other task slots and cargo in the crew and hold', 
   common.carry(p, task.crate, 1);
   objectOption(p, table, 'Deposit-cargo');
   answerDeposit(p, 1);
+  core.TaskManager.process();
   assert.equal(common.heldCrate(p), undefined);
   assert.deepEqual(common.slots(p)[0], other);
   assert.deepEqual(common.slots(p)[1], { id: task.id, taken: 1, delivered: 0 });
@@ -453,11 +456,13 @@ test("'Yes, and don't ask again.' sets varbit 18137; with it set the crate goes 
   common.carry(p, task.crate, 0);
   objectOption(p, table, 'Deposit-cargo');
   answerDeposit(p, 2);
+  core.TaskManager.process();
   assert.equal(p.getPacketSender().getVarbit(ledger.DEPOSIT_WARNING_VARBIT), 1);
   assert.equal(common.heldCrate(p), undefined);
   assert.equal(common.slots(p)[0].taken, 1);
   common.carry(p, task.crate, 0);
   objectOption(p, table, 'Deposit-cargo');
+  core.TaskManager.process();
   assert.equal(common.heldCrate(p), undefined, 'no question once dismissed');
   assert.equal(common.slots(p)[0].taken, 0);
   const current = p.getDialogueManager().getCurrent();
@@ -506,6 +511,8 @@ test('Take-cargo with crates of two held tasks here asks which, in slot order, a
   assert.deepEqual(common.slots(p).slice(0, 2).map(slot => slot.taken), [0, 1]);
   assert.deepEqual(seen.seqs, [832]);
   assert.deepEqual(seen.sounds, [2739]);
+  assert.deepEqual(seen.typed, [], 'the box comes a tick later');
+  core.TaskManager.process();
   assert.deepEqual(seen.typed, [[core.ChatType.MESBOX, `You pick up a ${common.crateName(second.crate)}.`]], 'the box is echoed to chat');
 });
 

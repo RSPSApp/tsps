@@ -1,6 +1,8 @@
 import { createGL, createProgram } from "./gl-utils";
 import { WIDGET_CUBIC_SCALING, WIDGET_UI_SCALING, type WidgetUiScalingMode } from "./uiScaling";
 import { WIDGET_XBR_SCALING } from "./uiXbrScaling";
+import { ModelTriangleRenderer } from "./ModelTriangleRenderer";
+import { ModelTriangles } from "../../ui/model/ModelTriangles";
 
 type Texture = { tex: WebGLTexture; w: number; h: number };
 
@@ -72,6 +74,10 @@ export class GLRenderer {
     private readonly textureBatchTextures: Texture[] = [];
     private readonly textureBatchSamplers = new Int32Array(8);
     private readonly textureBatchSizes = new Float32Array(16);
+
+    /** What a model to draw with renderModelTexture is put in; undefined once the GPU has failed to. */
+    modelTriangles: ModelTriangles | undefined = new ModelTriangles();
+    private modelTriangleRenderer?: ModelTriangleRenderer;
 
     constructor(canvas: HTMLCanvasElement) {
         const gl = createGL(canvas);
@@ -1018,6 +1024,31 @@ void main(){
         const t: Texture = { tex, w: texWidth, h: texHeight };
         this.textures.set(key, t);
         return t;
+    }
+
+    /**
+     * Draws a model's triangles into `key`'s texture (created or resized to the model's picture),
+     * as uploading its software-drawn picture would leave it. Undefined when the GPU cannot.
+     */
+    renderModelTexture(key: string, triangles: ModelTriangles): Texture | undefined {
+        const existing = this.textures.get(key);
+        // Everything queued draws to the screen, and with the texture as it was.
+        this.flush();
+        const texture: Texture = existing?.tex ? existing : { tex: this.gl.createTexture()!, w: 0, h: 0 };
+        try {
+            this.modelTriangleRenderer ??= new ModelTriangleRenderer(this.gl);
+            if (texture.tex && this.modelTriangleRenderer.render(texture, triangles, this.width, this.height)) {
+                this.textures.set(key, texture);
+                return texture;
+            }
+        } catch (error) {
+            console.warn("[GLRenderer] interface models are drawn in software:", error);
+        }
+        this.modelTriangles = undefined;
+        if (texture !== existing) this.gl.deleteTexture(texture.tex);
+        // Emptied by a failed draw: an upload of any size replaces it.
+        else texture.w = texture.h = 0;
+        return undefined;
     }
 
     getTexture(key: string) {

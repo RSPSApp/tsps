@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Sins of the Father",
+  "note": "2026-12-27, branch fix/hameln-parchment: Hameln the Jester hands over the Buried Alive scroll (22424) and uses the Wiki's own talks for after starting and after completing the quest. \"You don't look like locals.\" in the quest's talk with him runs on into the after-starting talk (rsprox 227/910303). No recording shows the handout. Verified by server/tests/dialogue-handouts-talk.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/DialogueHandouts.plugin.js",
+    "server/plugins/quests/quests/SinsOfTheFather.Quest.js",
+    "server/tests/dialogue-handouts-talk.test.cjs"
+  ]
+}

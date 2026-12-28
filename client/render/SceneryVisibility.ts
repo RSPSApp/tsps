@@ -1,5 +1,6 @@
 import { Frustum } from "../game/Frustum";
 import { DrawRange } from "./DrawRange";
+import { mapAreaAt } from "./MapAreas";
 
 const box = [[0, 0, 0], [0, 0, 0]];
 interface SceneryCullBounds {
@@ -59,6 +60,13 @@ function sceneryBlockBounds(ranges: readonly DrawRange[], block: number): Scener
     }
     const from = block * SCENERY_CULL_BLOCK;
     return (cached.blocks[block] ??= rangeBounds(ranges, from, Math.min(ranges.length, from + SCENERY_CULL_BLOCK)));
+}
+
+/** Whether a range stands in the area drawn (MapAreas.ts). One that records no place stays. */
+export function sceneryRangeInArea(range: DrawRange, baseX: number, baseZ: number, area: number): boolean {
+    const { chunk, bounds } = range;
+    if (chunk) return mapAreaAt(baseX + chunk[0], baseZ + chunk[1]) === area;
+    return !bounds || mapAreaAt(baseX + (bounds[0] + bounds[3]) / 2, baseZ + (bounds[2] + bounds[5]) / 2) === area;
 }
 
 export function sceneryRangeVisible(range: DrawRange, baseX: number, baseZ: number,

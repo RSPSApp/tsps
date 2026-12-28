@@ -42,6 +42,7 @@ function playerWithCoins(amount) {
   const player = {
     messages,
     dialogues,
+    getLocation: () => new Location(3209, 3221, 2),
     getMovementQueue: () => ({ walkToEntity: (_target, arrive) => arrive() }),
     setPositionToFace() {},
     busy: () => false,

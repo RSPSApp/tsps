@@ -105,7 +105,9 @@ function repairSqShield(player, source) {
 
 // --- Visage shields.
 
+/** The visage shield the player carries the parts of; both shields are members' (Wiki). */
 function visageShieldFor(player) {
+  if (!Core.WorldDefinition.isMembersWorld()) return null;
   return visageShields().find((shield) => carries(player, [shield.visage, Core.ItemIdentifiers.ANTI_DRAGON_SHIELD])) ?? null;
 }
 
@@ -233,4 +235,4 @@ module.exports = function attach(api) {
   api.onItemOnItem(halvesByHand, { noted: false });
 };
 
-Object.assign(module.exports, { smithAtAnvil, useOnAnvil, isForge, canUseForge, useOnShieldMachine, SHIELD_MACHINE, repairSqShield });
+Object.assign(module.exports, { smithAtAnvil, useOnAnvil, carries, presetOnly, give, anvilSource, isForge, canUseForge, useOnShieldMachine, SHIELD_MACHINE, repairSqShield });

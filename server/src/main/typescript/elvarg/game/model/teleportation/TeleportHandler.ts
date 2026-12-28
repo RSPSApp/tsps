@@ -111,7 +111,8 @@ class TeleportTask extends Task {
  *   2. `confirm(player, destination, go, wildernessLevel, { item, refused })`: content may ask first (the boat-at-sea
  *      warning, All Settings 471); `go` runs at once when nothing asks, else on the player's yes.
  *   3. Inside `go`: use the item up (a charge, the tablet, the runes), then `teleport` (or the teleport's own
- *      movement, such as the home-teleport cast or the ectophial's pour).
+ *      movement, such as the home-teleport cast or the ectophial's pour; that one calls `announceDestination` once
+ *      it can't be called off, so the client loads the map in time: docs/teleport-loading.md).
  *
  *   if (!TeleportHandler.checkReqs(player, target, WILDERNESS_LEVEL)) return;
  *   TeleportHandler.confirm(player, target, (carried) => {
@@ -164,8 +165,18 @@ export class TeleportHandler {
             Sounds.sendSound(player, sound);
         }
         if (options.busy) player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+        TeleportHandler.announceDestination(player, targetLocation);
         TaskManager.submit(new TeleportTask(player, targetLocation, teleportType, onArrival, onMiddle));
         player.getClickDelay().reset();
+    }
+
+    /**
+     * Lets the player's client build the map at the destination before they land. For a teleport that can no longer be
+     * called off: `teleport` does it as it starts, a cast of its own (HomeTeleportSequence) once it is locked in.
+     */
+    public static announceDestination(player: Player, destination: Location): void {
+        // Test doubles of the sender have only the methods their test looks at.
+        player.getPacketSender().sendTeleportDestination?.(destination);
     }
 
     /**
@@ -214,8 +225,21 @@ export class TeleportHandler {
             ?? items.find((carried) => carried.getId() === itemId) ?? false;
     }
 
-    public static onTeleporting(player: Player, closeInterfaces: boolean = true): void {
+    /**
+     * What the player was doing ends as their teleport starts, a full stop as `Player.stopAction` is: every task keyed
+     * to them (a make-X loop, a route to a loc or an NPC), whom they follow, and a repeating action held outside the task
+     * keys (a chop, a catch, a smelt). osrs-docs, Entity Interactions - Interruptions, lists a teleport the player makes; its Queues page
+     * has a make-X loop end whenever an interface closes, as a teleport closes them.
+     */
+    public static endActions(player: Player): void {
         player.getSkillManager().stopSkillable();
+        TaskManager.cancelTasks(player.getIndex());
+        player.getMovementQueue().resetFollow();
+        player.interactionCleared("teleport");
+    }
+
+    public static onTeleporting(player: Player, closeInterfaces: boolean = true): void {
+        this.endActions(player);
         if (closeInterfaces) player.getPacketSender().sendInterfaceRemoval(true);
         player.getCombat().reset();
     }

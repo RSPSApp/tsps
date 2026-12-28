@@ -404,15 +404,17 @@ module.exports = function registerGardenOfDeathQuest(api) {
     if (pending.has(player)) {
       return;
     }
-    const token = {};
+    const token = {}, cutting = new Animation(2275);
     pending.set(player, token);
-    player.performAnimation(new Animation(2275));
+    player.performAnimation(cutting);
     player.getPacketSender().sendSoundEffect(2440, 1, 0);
     later(token, 3, () => {
       if (pending.get(player) !== token) {
         return;
       }
       pending.delete(player);
+      // It ends with the line (rsprox.com 68af9cfd t7318-7321, 55232d01 t726-729, 25ba13c3 t3932-3935).
+      player.cancelOwnedAnimation(cutting);
       advance(player, 24);
       statement(player, "You cut through the vines.");
     });
@@ -864,7 +866,9 @@ module.exports = function registerGardenOfDeathQuest(api) {
   api.persistAttribute(WORDS_ATTRIBUTE, "");
   api.persistAttribute(SEEN_WORDS_ATTRIBUTE, "");
   api.persistAttribute(FULLY_TRANSLATED_ATTRIBUTE, 0);
-  quest = registerQuest(api, { key: QUEST_KEY, name: PAGE, varpId: VARP_ID, varbitId: VARBIT_ID, startedValue: 2, completionValue: 56, questPoints: 1, scrollItemId: TABLETS[0], scrollItemZoom: SCROLL_ITEM_ZOOM, scrollItemPosition: SCROLL_ITEM_POSITION, xpRewards: [{ skillId: Skill.FARMING.getIndex(), amount: 10000, label: "Farming" }], buildJournal, journalAsSent: true, onReward: player => player.getSkillManager().addExperiences(Skill.FARMING, 10000) });
+  quest = registerQuest(api, { key: QUEST_KEY, name: PAGE, varpId: VARP_ID, varbitId: VARBIT_ID, startedValue: 2, completionValue: 56, questPoints: 1,
+    completionJingleId: 153, completionJingleLengthMs: 9955,
+    scrollItemId: TABLETS[0], scrollItemZoom: SCROLL_ITEM_ZOOM, scrollItemPosition: SCROLL_ITEM_POSITION, xpRewards: [{ skillId: Skill.FARMING.getIndex(), amount: 10000, label: "Farming" }], buildJournal, journalAsSent: true, onReward: player => player.getSkillManager().addExperiences(Skill.FARMING, 10000) });
   api.onNpcDialogueCondition(condition);
   api.onCustomEvent("npc-dialogue:hook", start);
   api.onCustomEvent("npc-dialogue:action", action);

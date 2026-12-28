@@ -182,6 +182,12 @@ export class Projectile {
     }
 
 
+    /** The same flight with another travel graphic (a white Magic Dart). */
+    public withProjectileId(projectileId: number): Projectile {
+        this.projectileId = projectileId;
+        return this;
+    }
+
     /** Sets the arc's slope at launch: higher is steeper (Zebak's falling fragments use 127). */
     public withAngle(angle: number): Projectile {
         this.angle = Math.max(0, Math.min(255, Math.trunc(angle)));

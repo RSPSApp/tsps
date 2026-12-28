@@ -1069,8 +1069,7 @@ test('Ramarno builds the mace from all three pieces and 1,500 shards, then smelt
 test('a pickaxe barrel hands out a bronze pickaxe only to a player carrying none', async t => {
   const f = actor(t), bronze = core.ItemIdentifiers.BRONZE_PICKAXE;
   const row = locate(/^camdozaal_pickaxe_barrel$/);
-  const messages = [], send = f.player.sendMessage;
-  f.player.sendMessage = function(text) { messages.push(text); return send.call(this, text); };
+  const box = () => f.player.getDialogueManager().getCurrent()?.getText?.();
   await clickObject(f, row, 'Take-pickaxe');
   assert.equal(f.player.getInventory().getAmount(bronze), 1);
   assert.equal(f.player.getDialogueManager().getCurrent()?.getText?.(), 'You take a pickaxe from the barrel.');
@@ -1079,11 +1078,17 @@ test('a pickaxe barrel hands out a bronze pickaxe only to a player carrying none
   f.player.getInventory().adds(core.ItemIdentifiers.RUNE_PICKAXE, 1);
   await clickObject(f, row, 'Take-pickaxe');
   assert.equal(f.player.getInventory().getAmount(bronze), 0, 'any carried pickaxe refuses');
-  assert.equal(messages.at(-1), 'You already have a pickaxe. Best leave these ones here in case someone else needs one.');
-  f.player.getInventory().deleteNumber(core.ItemIdentifiers.RUNE_PICKAXE, 1);
+  assert.equal(box(), 'You already have a pickaxe. Best leave these ones here in case someone else needs one.');
+  f.player.getDialogueManager().reset();
+  f.player.getInventory().adds(obj('camdozaal_barronite_deposit'), f.player.getInventory().getFreeSlots());
+  await clickObject(f, row, 'Take-pickaxe');
+  assert.equal(box(), 'You need one free inventory space to take a pickaxe.', 'a full inventory comes first (the Wiki\'s transcript)');
+  f.player.getDialogueManager().reset();
+  f.player.getInventory().resetItems();
   f.player.getInventory().adds(obj('camdozaal_barronite_deposit'), f.player.getInventory().getFreeSlots());
   await clickObject(f, row, 'Take-pickaxe');
   assert.equal(f.player.getInventory().getAmount(bronze), 0, 'a full inventory takes nothing');
+  assert.equal(box(), 'You need one free inventory space to take a pickaxe.');
 });
 
 test('Camdozaal rewards fill their collection log slots: crushed deposits, the mace and the repaired hammer', async t => {

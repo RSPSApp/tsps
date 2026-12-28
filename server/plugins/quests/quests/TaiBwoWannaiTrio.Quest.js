@@ -13,12 +13,16 @@
  *   Tinsay     his three requests and the manual;
  *   Tamayu     the potion, the spears, the Shaikahan hunts and the monkey skin;
  *   Crafting   the vessel, the burnt and marinated jogre bones, the spears and the sandwich;
- *   Village    the tribal statue and the bamboo hut doors.
+ *   Village    the tribal statue and the bamboo hut doors;
+ *   Talk       the guard every talk goes through: one that has lost its player is over.
  * The stages are the native tbwt_main varp (320); State.TaiBwoWannaiTrio.js lists them.
  */
 const { settleAtShutdown } = require("../QuestShutdown");
 const createState = require("../taibwowannaitrio/State.TaiBwoWannaiTrio");
 const { buildJournal } = require("../taibwowannaitrio/Journal.TaiBwoWannaiTrio");
+
+/** The jingle, the model's zoom and its place on the scroll: fbeb42e0 t8101, ec55f06b t2986, f4b5faa8 t3179. */
+const COMPLETION_JINGLE = 153;
 
 module.exports = function registerTaiBwoWannaiTrioQuest(api) {
   const { registerQuest, refreshQuestList } = require("../QuestRuntime");
@@ -87,6 +91,10 @@ module.exports = function registerTaiBwoWannaiTrioQuest(api) {
     questPoints: 2,
     xpRewards: [],
     scrollItemId: t.ITEM.RAW_KARAMBWAN,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 9955,
     // The scroll as live shows it (local 1001562 tick 8101, 75 tick 5054): the brothers' XP, which they
     // hand out after the quest; the 2,000 coins came with Timfraku's box and aren't listed.
     otherRewards: ["5,000 Fishing XP", "5,000 Cooking XP", "2,500 Attack XP", "2,500 Strength XP"],
@@ -94,7 +102,17 @@ module.exports = function registerTaiBwoWannaiTrioQuest(api) {
     journalAsSent: true,
   });
 
-  api.onCustomEvent("npc-dialogue:line", line);
+  /**
+   * "fishing:unlocked" (Fishing.plugin.js): the vessel works from Lubufu's apprenticeship on (Wiki, the quest page:
+   * "You can now catch raw karambwan"). A complete quest counts too, for one completed without his talk.
+   */
+  function answerFishingUnlock(request) {
+    if (!request?.player || request.unlock !== "karambwan_vessel") return;
+    request.allowed = t.state(request.player, KEY.LUBUFU) >= t.LUBUFU.APPRENTICE || t.quest.isComplete(request.player);
+  }
+
+  t.onTalk("npc-dialogue:line", line);
+  api.onCustomEvent("fishing:unlocked", answerFishingUnlock);
   api.onPlayerLogout(logout);
   settleAtShutdown(api, t.flushPending);
   api.onPlayerLogin(login);
@@ -107,6 +125,9 @@ module.exports = function registerTaiBwoWannaiTrioQuest(api) {
     Crafting: require("../taibwowannaitrio/Crafting.TaiBwoWannaiTrio")(api, t),
     Village: require("../taibwowannaitrio/Village.TaiBwoWannaiTrio")(api, t),
   };
+  // Last, so it sees each line with the words the units leave it.
+  require("../taibwowannaitrio/Heads.TaiBwoWannaiTrio")(api, t);
+  t.talks.holdAll();
   // The tests reach the units' helpers through the registered quest.
   t.quest.state = t;
 };

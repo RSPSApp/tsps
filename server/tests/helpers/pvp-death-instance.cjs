@@ -1,5 +1,6 @@
 // A PvP death whose killer goes into an instance before it ends: real logins, world ticks, deaths and a real instance.
-// Shared by pvp-drops-victim-area.test.cjs and deadman-blood-money-area.test.cjs.
+// Shared by pvp-drops-victim-area.test.cjs and deadman-blood-money-area.test.cjs; deadman-wilderness-escape.test.cjs uses
+// its logins.
 process.env.DISABLE_PLAYER_BOTS = "1";
 process.env.NODE_ENV = "test";
 require("./isolated-plugin-runtime.cjs")("pvp-drops-area");
@@ -103,4 +104,4 @@ function lies(floor, owner, expected) {
   }
 }
 
-module.exports = { start, kill, lies };
+module.exports = { start, enter, ticks, kill, lies };

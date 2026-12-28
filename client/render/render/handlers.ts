@@ -47,7 +47,11 @@ export function onMobileLoginKeyDown(host: WebGLOsrsRendererHost, event: Keyboar
     if (state.currentLoginField === 0) {
         state.currentLoginField = 1;
         syncMobileLoginInput(host, true);
+        return;
     }
+    // The password field's key is "go": Enter on a desktop. The keyboard closes once the login is sent.
+    host.osrsClient.submitLoginFromKeyboard();
+    syncMobileLoginInput(host, false);
 }
 
 export function onMobileLoginInputFocus(host: WebGLOsrsRendererHost): void {

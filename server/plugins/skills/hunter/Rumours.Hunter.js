@@ -9,6 +9,8 @@ const pendingSacks = new WeakMap();
 const SACK_OPEN_SOUND = 59;
 // Wiki (Quetzin): the expert and master sacks both roll the pet at 1 in 1,000.
 const QUETZIN_SACK_CHANCE = 1000;
+/** Wiki (Quetzin), citing the news post of 12 August 2026: fifteen times more common at 200 million Hunter experience. */
+const MAX_XP = 200000000, MAX_XP_PET_BONUS = 15;
 function state(player) {
   let s = player.getAttribute(ATTRIBUTE);
   if (!s || typeof s !== "object" || Array.isArray(s)) player.setAttribute(ATTRIBUTE, s = { assignments: {}, active: null, completed: 0, outfit: 0 });
@@ -36,6 +38,8 @@ function eligible(player, task) {
     && (!["CHINCHOMPA","CARNIVOROUS_CHINCHOMPA","EMBERTAILED_JERBOA"].includes(task.npc) || C.questComplete(player,"eagles_peak"))
     && (task.npc !== "SWAMP_LIZARD" || C.questComplete(player,"priest_in_peril"))
     && (task.npc !== "HERBIBOAR" || C.questComplete(player,"bone_voyage") && player.getSkillManager().getMaxLevel(H.core.Skill.HERBLORE) >= 31)
+    // Wiki (Hunters' Rumours): the goats ask for the quest and for the Sailing level that reaches Wyrmscraig.
+    && (task.npc !== "WYRMSCRAIG_GOAT" || C.questComplete(player,"sheep_herder") && player.getSkillManager().getMaxLevel(H.core.Skill.SAILING) >= 62)
     && (Number.isInteger(N[task.npc]) || task.npc === "RAZOR_BACKED_KEBBIT");
 }
 // The six hunters' first names, in masters() order. They sign the status message ("Aco was the source of the rumour.").
@@ -51,6 +55,11 @@ const OFFERS = [
 ];
 const TOO_LOW = "I don't think you'd be able to hunt the creatures on my list. Rumour has it you're not the most experienced hunter.";
 const NEEDS_VERITY = "Looks like you could do with talking to Verity first, given you're new to this whole business.";
+// The master tier (masters() index 5, Wolf) needs At First Light.
+const MASTER = 5;
+const NO_PERMISSION = "Sorry, but I don't have permission to share information with you.";
+const NEEDS_AT_FIRST_LIGHT = "You need to complete At First Light in order to access Master Tier Hunters' Rumours.";
+const CHATNEU2 = 589;
 /** How the hunters word the part: fur, claws, hooves, wings, horn and tail are captured; feathers, ear and tooth follow the same pattern (unverified). */
 function partPhrase(itemName) {
   const name = itemName.toLowerCase();
@@ -72,14 +81,25 @@ function say(player, npcId, text) {
 }
 function target(task) {
   const part = H.core.ItemDefinition.forId(H.core.ItemIdentifiers[task.part]).getName();
-  return { creature: task.name.toLowerCase(), part: partPhrase(part) };
+  // Only the goat has a proper name in it (Transcript:Guild Hunter Teco: "a slightly different Wyrmscraig goat").
+  const creature = task.npc === "WYRMSCRAIG_GOAT" ? task.name : task.name.toLowerCase();
+  return { creature, part: partPhrase(part) };
+}
+/**
+ * Wolf without At First Light (rsprox 1695, normal world 367, Hunter 99: Rumour at tick 5307, his line at 5311 with
+ * chatneu2, the box at 5314). Ours: below level 91 as well, he gives the level refusal first.
+ */
+function refuseWithoutAtFirstLight(player, npcId) {
+  const { DialogueChainBuilder, NpcDialogue, StatementDialogue, EndDialogue } = H.core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new NpcDialogue(0, npcId, NO_PERMISSION, undefined, CHATNEU2), new StatementDialogue(1, NEEDS_AT_FIRST_LIGHT), new EndDialogue(2)));
 }
 /** "Rumour" on a guild hunter: hand in a found part (the next click offers another), else offer or remind. */
 function assign(player, index, npcId = masters()[index][0]) {
   const s = state(player), master = masters()[index], current = s.assignments[index];
   if (!s.unlocked) { say(player, npcId, NEEDS_VERITY); return; }
-  if (player.getSkillManager().getMaxLevel(H.core.Skill.HUNTER) < master[1]
-    || index === 5 && !C.questComplete(player,"at_first_light")) { say(player, npcId, TOO_LOW); return; }
+  if (player.getSkillManager().getMaxLevel(H.core.Skill.HUNTER) < master[1]) { say(player, npcId, TOO_LOW); return; }
+  if (index === MASTER && !C.questComplete(player,"at_first_light")) { refuseWithoutAtFirstLight(player, npcId); return; }
   if (current) {
     const task = tasks[current.task], part = H.core.ItemIdentifiers[task.part];
     s.active = index;
@@ -199,7 +219,7 @@ function rollPart({player,npcId,method,creature}) {
   const part=H.core.ItemIdentifiers[task.part],I=H.core.ItemIdentifiers;
   if(tasks.some(t=>player.getInventory().contains(I[t.part])))return;
   const category=method==="herbiboar"?"herbiboar": ["orange","red","black","swamp","tecu"].includes(method)?"net":method;
-  const rates={bird:[20,40,38],box:[50,100,94],butterfly:[40,80,76],deadfall:[15,30,28],falconry:[10,20,18],net:[25,50,46],pit:[15,30,28],tracking:[15,30,28],herbiboar:[7,14,12]};
+  const rates={bird:[20,40,38],box:[50,100,94],butterfly:[40,80,76],deadfall:[15,30,28],falconry:[10,20,18],net:[25,50,46],pit:[15,30,28],tracking:[15,30,28],herbiboar:[7,14,12],goat:[48,96,90]};
   const rate=rates[category];if(!rate)return;
   const outfit=C.outfit(player),pity=a.count>=rate[outfit?2:1];
   if(!pity&&Math.random()>=(outfit?1.05:1)/rate[0])return;
@@ -275,7 +295,11 @@ function open({player,itemId}) {
     if([I.GUILD_HUNTER_HEADWEAR,I.GUILD_HUNTER_TOP,I.GUILD_HUNTER_LEGS,I.GUILD_HUNTER_BOOTS].includes(id))s.outfit++;}
   pending.delete(itemId);
   H.api.emitCustomEvent("hunter:sack-opened",{player,tier}); // a league's "Open an Adept Hunter's Loot Sack"
-  if(['expert','master'].includes(tier))H.api.emitCustomEvent("hunter:success",{player,skill:H.core.Skill.HUNTER,npcId:H.core.NpcIdentifiers.QUETZIN,method:"rumour-sack",petChance:QUETZIN_SACK_CHANCE});
+  if(['expert','master'].includes(tier)){
+    // Pets applies the 200M bonus only to a rate it works out from petBase, so a finished petChance carries its own.
+    const petChance=QUETZIN_SACK_CHANCE/(player.getSkillManager().getExperience(H.core.Skill.HUNTER)>=MAX_XP?MAX_XP_PET_BONUS:1);
+    H.api.emitCustomEvent("hunter:success",{player,skill:H.core.Skill.HUNTER,npcId:H.core.NpcIdentifiers.QUETZIN,method:"rumour-sack",petChance});
+  }
   return true;
 }
 /** `hunter:rumours-completed` { player, completed }: how many rumours the player has finished. */

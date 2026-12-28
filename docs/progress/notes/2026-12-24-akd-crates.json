@@ -1,8 +1,0 @@
-{
-  "item": "Quests/A Kingdom Divided",
-  "note": "2026-12-24, branch fix/quests-akd-crates: the shack's crates ask before the climb and no longer need the bed searched first; the tatty note opens as live's (rsprox 970867). Verified by server/tests/akd-shack-crates.test.cjs. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/AKingdomDivided.Quest.js",
-    "server/tests/akd-shack-crates.test.cjs"
-  ]
-}

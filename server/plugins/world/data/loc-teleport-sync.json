@@ -110,9 +110,17 @@
         {"totalLevel": 500, "refuse": {"message": "You need a skill total of 500 and a set of Zamorak robes equipped to go upstairs."}},
         {"wornAny": [[1035, 1033], [10460, 10468]], "refuse": {"npc": 8400, "say": "You better dress appropriately, if you want to go up there!"}}
       ]},
-    {"name": "brain_underwater_falloff_stairs", "x": 3788, "y": 9254, "z": 0, "source": "https://oldschool.runescape.wiki/w/The_Great_Brain_Robbery",
+    {"name": "brain_underwater_falloff_stairs", "x": 3788, "y": 9254, "z": 0, "source": "https://oldschool.runescape.wiki/w/The_Great_Brain_Robbery and https://oldschool.runescape.wiki/w/Pet (revision 15436726, 'Going underwater')",
       "requires": [
-        {"wornAny": [[7534, 7535], [32386]], "refuse": {"message": "You cannot go diving without your diving helmet and diving apparatus!"}}
+        {"wornAny": [[7534, 7535], [32386]], "refuse": {"message": "You cannot go diving without your diving helmet and diving apparatus!"}},
+        {"noPet": "following", "refuse": {"message": "You cannot go diving with that follower."}},
+        {"noPet": "pack", "refuse": {"message": "You cannot go diving with that follower in your bag."}}
+      ]},
+    {"name": "brain_underwater_falloff_repaired_stairs", "x": 3827, "y": 9254, "z": 0, "source": "ours: as the stairs at the other end, since the ladder from the library leads here without the diving gear",
+      "requires": [
+        {"wornAny": [[7534, 7535], [32386]], "refuse": {"message": "You cannot go diving without your diving helmet and diving apparatus!"}},
+        {"noPet": "following", "refuse": {"message": "You cannot go diving with that follower."}},
+        {"noPet": "pack", "refuse": {"message": "You cannot go diving with that follower in your bag."}}
       ]},
     {"name": "desert_trasure_back_door_skew", "x": 3233, "y": 2888, "z": 0, "source": "https://oldschool.runescape.wiki/w/Ancient_Pyramid (the outside entrance to Level 4 can only be used after the quest) and Transcript:Desert_Treasure_I ('Trying to use the passage')",
       "requires": [
@@ -123,6 +131,8 @@
     {"name": "molch_temple_lizard_dwelling2", "source": "the box of the two recorded dwellings; no refusal", "mesbox": "You cautiously lower youself into the lizardman dwelling."},
     {"name": "molch_temple_lizard_dwelling3", "source": "rsprox.com, rev 243, 9405d6837b8244138374f753124a1f84@7296-7305; no refusal", "mesbox": "You cautiously lower youself into the lizardman dwelling."},
     {"name": "molch_temple_lizard_dwelling4", "source": "the box of the two recorded dwellings; no refusal", "mesbox": "You cautiously lower youself into the lizardman dwelling."},
+    {"name": "cof_gibbet_lift_down", "source": "rsprox 3285 (rev 234, world 679, a Grid Master world), t3879-3881 at 1437,10094 and the later descents; 773 (rev 233, world 312) the same. The box opens with no Continue on the fade-out tick and again, with it, with the fade back in: the rows' hand-set mesboxAgain. No refusal", "mesbox": "You step inside the gibbet.<br>The chain creaks as you descend further into the Chasm."},
+    {"name": "cof_gibbet_lift_up", "source": "rsprox 3285 (rev 234, world 679, a Grid Master world), t3913-3915; 773 (rev 233, world 312), t77-79. The box opens with no Continue on the fade-out tick and again, with it, with the fade back in: the rows' hand-set mesboxAgain. No refusal", "mesbox": "You step inside the gibbet.<br>The chain creaks as you ascend towards the surface."},
     {"name": "elid_crevice_clickzone", "source": "https://oldschool.runescape.wiki/w/Crevice_(Spirits_of_the_Elid)",
       "requires": [
         {"tied": 954, "refuse": {"mesbox": "That looks too steep to safely climb down with just your bare hands."}}
@@ -132,10 +142,13 @@
       "requires": [
         {"item": 22093, "refuse": {"message": "You need the ancient key to open the Mithril door."}}
       ]},
-    {"name": "ancient_cavern_whirlpool", "x": 2510, "y": 3506, "z": 0, "source": "https://oldschool.runescape.wiki/w/Ancient_Cavern",
+    {"name": "darkm_castle_door_outside", "source": "rsprox 4269 (rev 239): a player who had finished the quest goes straight through; during it the way belongs to the quest (4288). Nothing is said yet to a player who has not finished it, as no recording shows one.",
       "requires": [
-        {"varbit": 3759, "atLeast": 3, "refuse": {"message": "You must learn barbarian firemaking from Otto before diving into the Ancient Cavern."}},
-        {"varbit": 3764, "atLeast": 1, "refuse": {"message": "You must speak to Otto about pyre ships before diving into the Ancient Cavern."}}
+        {"quest": "the_blood_moon_rises", "refuse": {}}
+      ]},
+    {"name": "myq6_castle_drakan_doors", "source": "rsprox 4269 (rev 239): a player who had finished the quest goes straight through; during it the way belongs to the quest (4288). Nothing is said yet to a player who has not finished it, as no recording shows one.",
+      "requires": [
+        {"quest": "the_blood_moon_rises", "refuse": {}}
       ]},
     {"name": "prif_wall_gate_left", "source": "https://oldschool.runescape.wiki/w/Prifddinas (All methods of entering the city require completion of Song of the Elves); TSPS wording for the refusal",
       "requires": [

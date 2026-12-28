@@ -58,10 +58,18 @@ From 1703 and Quest Helper (`DesertTreasureII.java:518-521`). Ids are rev 241's.
 
 Newest first.
 
+- **fixed** (2026-12-28) The Mysterious Figure's last fight: her prayer goes by the style of the hit itself, as recorded (1703
+  [16447]-[17195]); it went by the fight type of the weapon in hand. Every third hit she isn't praying against turns her prayer to
+  that hit's style, a miss too; a splash and a hit her prayer meets don't count. She prays against nothing when the player comes
+  back. The Voidwaker's special is judged as magic. Ours: hits of different styles count together, and damage no weapon made (a
+  dragonfire shield's) meets the prayer but isn't counted.
 - **fixed** (2026-12-23) The Stranglewood temple: a teleport tablet broken as Kasonde's cutscene starts
   ends the cutscene. Its argument, camera and interface used to follow the player to where they landed,
   and its doors were placed in the copy of the temple that was gone. A death just before the argument
   ends it too; the argument used to stay open after the respawn. The next visit plays the cutscene and the fight. Not recorded.
+- **fixed** (2026-12-24) The Catalytic Guardian's ride back into the Scar takes the player 3 ticks after the screen fades, without the
+  title (1703 ticks 8235-8238, by the talk; Travel does the same). It took 16 ticks, like the first ride (4856-4872).
+  A player who leaves during the first ride was never in the Scar: the Guardian's next talk is the first one again, with the title.
 - **fixed** (2026-12-22) Seven faults in the four chapters.
   - Graves: a death in a private room of the quest leaves its grave where that room lets out (Wiki, Grave,
     rev 15352580: "either at the spot the player died or outside the instance"). It went to Lumbridge. The

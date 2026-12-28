@@ -32,6 +32,7 @@ before(async () => {
   require("../plugins/items/ItemDefinitionLoader.plugin").register({ log() {}, onPlayerLogin() {}, registerContentEndpoint() {} });
   Weapons.register({
     core: { ...core, World: { getProcessCycle: () => cycle } },
+    persistAttribute() {},
     onItemOnItem: (handler) => { hooks[handler.name === "chargeWithEther" ? "charge" : handler.name] = handler; },
     onItemAction: (name, options) => { actions[name] = options; },
     onCustomEvent: (name, handler) => { hooks[name] = handler; },

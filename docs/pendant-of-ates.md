@@ -27,6 +27,5 @@ Sources: the Wiki pages Pendant of Ates, Frozen tear and Statue (Ates).
 
 ## Not built
 
-- The bank's change-charges option (Wiki, 12 March 2025).
 - Plain Rub (without picking a destination): the cache gives the option a submenu, so the client always sends a destination.
 - Wilderness behaviour beyond the standard level-20 teleport limit.

@@ -55,7 +55,7 @@ test('Alrena handover is atomic, repeat safe, and a cancelled talk spends nothin
 test('Edmond instruction unlocks exactly four conserved bucket exchanges', () => {
   const {player, inv} = fixture(2), I = core.ItemIdentifiers;
   give(inv, I.BUCKET_OF_WATER, 5);
-  const water = () => itemOnObject({player, itemId: I.BUCKET_OF_WATER, objectId: core.ObjectIdentifiers.MUD_PATCH_2, location: {x:2566,y:3331,z:0}});
+  const water = () => itemOnObject({player, itemId: I.BUCKET_OF_WATER, itemSlot: inv.getSlotForItemId(I.BUCKET_OF_WATER), objectId: core.ObjectIdentifiers.MUD_PATCH_2, location: {x:2566,y:3331,z:0}});
   water(); assert.equal(inv.getAmount(I.BUCKET_OF_WATER), 5);
   line({player, npcId:core.NpcIdentifiers.EDMOND_2, text:"I've already tried digging down to them but the soil is rock hard. You'll need to pour on several buckets of water to soften it up. I reckon four buckets should do it."});
   assert.equal(quest.getStage(player), 3);
@@ -127,7 +127,7 @@ test('barrel is location scoped, and Elena requires the cell unlock with its key
 test('water and barrel handlers leave unrelated objects and missing supplies alone', () => {
  const {player,inv}=fixture(3),I=core.ItemIdentifiers,O=core.ObjectIdentifiers;
  give(inv,I.BUCKET_OF_WATER);
- const e={player,itemId:I.BUCKET_OF_WATER,objectId:O.MUD_PATCH_2,location:{x:3000,y:3331,z:0}};
+ const e={player,itemId:I.BUCKET_OF_WATER,itemSlot:inv.getSlotForItemId(I.BUCKET_OF_WATER),objectId:O.MUD_PATCH_2,location:{x:3000,y:3331,z:0}};
  itemOnObject(e);assert.equal(e.handled,undefined);assert.equal(inv.getAmount(I.BUCKET_OF_WATER),1);
  itemOnObject({...e,location:{x:2566,y:3331,z:0}});
  assert.equal(quest.getStage(player),4);
@@ -141,10 +141,10 @@ test('grill requires attempted opening before accepting one rope and publishes n
  // The pre-attempt branch starts the existing transcript; isolate the actual opening and accepted handover here.
  named.get('Grill').Open({player,objectId:11422,location});
  ticks(1);assert.equal(vars.get(1786),1);
- itemOnObject({player,itemId:I.ROPE,objectId:11422,location});assert.equal(quest.getStage(player),8);
+ itemOnObject({player,itemId:I.ROPE,itemSlot:0,objectId:11422,location});assert.equal(quest.getStage(player),8);
  ticks(3);
  assert.equal(quest.getStage(player),9);assert.equal(inv.getAmount(I.ROPE),0);assert.equal(vars.get(1787),1);
- itemOnObject({player,itemId:I.ROPE,objectId:11422,location});assert.equal(quest.getStage(player),9);
+ itemOnObject({player,itemId:I.ROPE,itemSlot:0,objectId:11422,location});assert.equal(quest.getStage(player),9);
  // The pull is Edmond's scene now (capture ticks 268-301); the stage moves at its end.
  const pull={player,npcId:core.NpcIdentifiers.EDMOND_2,stepId:'oCU2uO',handled:false};
  action(pull);assert.equal(pull.handled,true);assert.equal(pull.end,true);assert.equal(quest.getStage(player),9);

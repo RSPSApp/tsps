@@ -157,7 +157,14 @@ export function withSeqHandItems(
     replace(EquipmentSlot.SHIELD, seq.leftHandItem);
     replace(EquipmentSlot.WEAPON, seq.rightHandItem);
     if (equip[EquipmentSlot.SHIELD] === app.equip[EquipmentSlot.SHIELD] && equip[EquipmentSlot.WEAPON] === app.equip[EquipmentSlot.WEAPON]) return app;
-    return new PlayerAppearance(app.gender, app.colors, app.kits, equip, app.headIcons,undefined,app.firstPersonArmsOnly,app.visualClockKey);
+    const held = new PlayerAppearance(app.gender, app.colors, app.kits, equip, app.headIcons,undefined,app.firstPersonArmsOnly,app.visualClockKey);
+    app.colorTextureOverrides.forEach((override, slot) => {
+        if (!override) return;
+        // A replaced hand item must not keep the worn weapon or shield retextures.
+        if ((slot === EquipmentSlot.WEAPON || slot === EquipmentSlot.SHIELD) && held.equip[slot] !== app.equip[slot]) return;
+        held.colorTextureOverrides[slot] = override;
+    });
+    return held;
 }
 
 /** The appearance with an active action sequence's held items, after its start delay. */

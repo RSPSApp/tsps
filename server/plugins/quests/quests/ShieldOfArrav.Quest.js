@@ -1214,7 +1214,7 @@ module.exports = function registerShieldOfArravQuest(api) {
       if (!phoenixTask(killer) || joinedGang(killer) || quest.getStage(killer) !== STAGE_GANG_TASK) return;
       if (hasItem(killer, REPORT_ID)) return;
       // PH1234: the killer's alone, never public.
-      groundItems.registerLocation(killer, new Item(REPORT_ID, 1), location, killer.getPrivateArea(), { goesGlobal: false, despawnDelay: 200 });
+      groundItems.registerLocation(killer, new Item(REPORT_ID, 1), location, npc.getPrivateArea?.(), { goesGlobal: false, despawnDelay: 200 });
       killer.sendMessage("<col=ef1020>Untradeable drop: Intel report</col>");
       return;
     }
@@ -1322,6 +1322,10 @@ module.exports = function registerShieldOfArravQuest(api) {
     varpValue: (stage, player) => phoenixProgress(player),
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 124],
     questPoints: 1,
     otherRewards: ["An Antique Lamp", "600 Coins"],
     xpRewards: [],

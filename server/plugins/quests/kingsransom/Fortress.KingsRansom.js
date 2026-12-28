@@ -5,6 +5,7 @@
 const { STAGE } = require("./State.KingsRansom");
 const { says, playerSays } = require("./Script.KingsRansom");
 const { BASEMENT, within } = require("./Talk.KingsRansom");
+const { questDefenceWaived } = require("../QuestRuntime");
 
 const SCENE = "kings-ransom-arthur";
 /** bksecretdoor (2341) is pushed from this row on the way out, and from the row south of it on the way in. */
@@ -21,11 +22,15 @@ const VIEW = [[1867, 4237, 325], [1867, 4232, 275], { rate: 232, rate2: 100 }];
 const GUARD_REACH = 8;
 
 module.exports = function createFortress(api, state, script, Scenes, blackArmour) {
-  const { ItemIdentifiers: I, Location, NpcIdentifiers: N, ObjectIdentifiers: O, World } = api.core;
+  const { Equipment, ItemIdentifiers: I, Location, NpcIdentifiers: N, ObjectIdentifiers: O, World } = api.core;
   const GRANITE = [I.GRANITE_500G_, I.GRANITE_2KG_, I.GRANITE_5KG_, I.GRANITE_500G__2, I.GRANITE_2KG__2, I.GRANITE_5KG__2];
   const say = (player, ...steps) => script.alone(player, N.KING_ARTHUR, steps);
   const carries = (player, id) => player.getInventory().getAmount(id) > 0;
   const wearsRingOfStone = (player) => player.getEquipment().getItems().some((item) => item?.getId?.() === I.RING_OF_STONE);
+  /** Where quests need no Defence, a black wizard hat and priest gown pass for the armour (Wiki, Deadman Mode, 27 August 2025). */
+  const ROBES = [[Equipment.HEAD_SLOT, I.WIZARD_HAT], [Equipment.BODY_SLOT, I.PRIEST_GOWN], [Equipment.LEG_SLOT, I.PRIEST_GOWN_3]];
+  const blackRobes = (player) => questDefenceWaived(api, player)
+    && ROBES.every(([slot, id]) => player.getEquipment().get(slot)?.getId?.() === id);
   const granite = (player) => GRANITE.find((id) => carries(player, id)) ?? null;
 
   /**
@@ -36,7 +41,7 @@ module.exports = function createFortress(api, state, script, Scenes, blackArmour
     const { player } = request;
     const stage = state.stage(player);
     if (player.getLocation().getY() >= WALL_Y) return; // the way out is anybody's
-    if (request.handled || stage < STAGE.CROMPERTY || stage >= STAGE.ARTHUR_FREED || blackArmour(player)) return;
+    if (request.handled || stage < STAGE.CROMPERTY || stage >= STAGE.ARTHUR_FREED || blackArmour(player) || blackRobes(player)) return;
     request.handled = true;
     const knight = World.getNpcsNear(player.getLocation(), GUARD_REACH, player.getPrivateArea())
       .find((npc) => npc.getId() === N.BLACK_KNIGHT_4 && npc.getHitpoints() > 0);

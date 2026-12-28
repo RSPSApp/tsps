@@ -1781,6 +1781,12 @@ test('the AkRek take the recorded train around the blob, Ket picked by the playe
     splitAt([2277, 5353], [2274, 5354], { blocked: [[2276, 5354]] }),
     { ket: [0, 1], xil: [1, 1], mej: [2, 2] },
   );
+  // Dead against the north side of the west support, the player round its south: the Ket's one tile is inside the support, where
+  // nothing could reach it. It stays on the corpse's own tile.
+  assert.deepEqual(
+    splitAt([2258, 5352], [2259, 5347], { blocked: [[2258, 5351]] }),
+    { ket: [0, 0], xil: [1, 0], mej: [2, 1] },
+  );
   // A 1x1 monster on the Xil's corner sends it one step along its chain, onto the Mej's tile (stacking).
   assert.deepEqual(
     splitAt([2266, 5338], [2263, 5338], { occupied: [[2266, 5338]] }),

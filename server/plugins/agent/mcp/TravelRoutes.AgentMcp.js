@@ -165,7 +165,10 @@ function stepsFrom(x, y, z, { getFlag, transportsAt, doorAt = () => null, usable
     if (!usable(transport)) continue;
     const [tx, ty, tz] = transport.to;
     const span = chebyshev({ x, y: foldUnderground(y) }, { x: tx, y: foldUnderground(ty) });
-    out.push({ x: tx, y: ty, z: tz, cost: Math.max(1, transport.ticks ?? span, span <= 1 ? DOOR_COST : 0), via: transport });
+    // A door is a step across on one floor. A ladder or staircase (another floor, or straight up or down) is not one,
+    // though its folded span can be 0 or 1.
+    const door = tz === z && chebyshev({ x, y }, { x: tx, y: ty }) === 1;
+    out.push({ x: tx, y: ty, z: tz, cost: Math.max(1, transport.ticks ?? span, door ? DOOR_COST : 0), via: transport });
   }
   return out;
 }

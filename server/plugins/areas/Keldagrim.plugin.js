@@ -3,7 +3,7 @@
  * and the city, the city's house stairs, and the ferrymen across the river (2 coins, through
  * their Wiki transcript or the Travel option). The way in from Rellekka is in Rellekka.plugin.js
  * and the Blast Furnace stairs are in minigames/BlastFurnace.plugin.js. The Keldagrim tasks are
- * in keldagrim/Tasks.Keldagrim.js.
+ * in keldagrim/Tasks.Keldagrim.js, and the boatman who ships gold ore in keldagrim/OreBoatman.Keldagrim.js.
  *
  * Tiles are Offline_Scape's (RSPS); the locs are the cache's. The cave entrance leads to the
  * Dwarven Boatman on the river's near bank; talking to him starts The Giant Dwarf and the boat
@@ -12,6 +12,7 @@
 
 const { loadTranscripts } = require("../quests/QuestRuntime");
 const { talkMaySetOff } = require("../world/LastClick");
+const OreBoatman = require("./keldagrim/OreBoatman.Keldagrim");
 
 /** Loc id -> where it takes you. */
 let PASSAGES = new Map();
@@ -186,6 +187,7 @@ module.exports = {
     api.onNpcDialogueVariant(ferrymanVariant);
     api.onNpcDialogueCondition(ferrymanCondition);
     api.onCustomEvent("npc-dialogue:action", ferrymanCrosses);
+    OreBoatman.attach(api);
   },
   // Deferred to the next pass, after the quests, so that a quest's own variant for Santiri, Saro or the rowdy
   // dwarf answers before the tasks' (first answer wins); the rest of Keldagrim keeps its place and needs no quest.

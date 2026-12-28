@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Land of the Goblins",
-  "note": "2026-12-24, Aggie offers \"Can you make black or white dye?\" from the priests' keys on (live menu at stage 34) and tells of the Hemenster Whitefish. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/LandOfTheGoblins.Quest.js",
-    "server/tests/land-of-the-goblins-recorded-lines.test.cjs"
-  ]
-}

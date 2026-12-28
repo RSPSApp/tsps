@@ -142,11 +142,12 @@ Added with the command above: 84 spawns on the island and in the Wyrmscraig Cave
 
 The existing Mad Angel matched and wasn't doubled. All of them that fight have drop tables and stats.
 
-- **Standing still:** the fishing spots (as existing ones) and the broken golem (no walk animation).
+- **Not wandering:** the broken golem (no walk animation) and the fishing spots, which jump between tiles instead ([fishing.md](fishing.md), "Spot movement"); the cavern's lava eel spot stays where it is.
 - **Sandy looking out of the window (6537):** a revision 242 run of The Hand in the Sand (rsprox local 1002235, tick 8266) adds him on the desk Sandy's own tile, 2788,3176, when `handsand_sandy_multi` turns them; the row stood a tile west.
 - **Mortimer:** live spawns the parent `slayer_master_mortimer` (4462), which transforms on `ffg` into the post-quest version with Assignment and Trade (16175), and wanders one tile around 2590, 8614 (rsprox captures). The client animates an NPC from its parent: 4462 has `mortimer_idle` and a walk animation, while 16175 has none, so spawned as 16175 he stood in the default pose and couldn't walk.
 - **Mountain trolls:** the Wiki lists 936–942 and 16330–16332 under one version, identical in the cache; the script used 936, which existing spawns use.
-- **Not covered by spawns:** dialogue, the two shops, Mortimer's Slayer assignments, goat hunting and golem crafting.
+- **The goats** (16298): the script had placed 16302, the retired goat of the mainland, which has no options. The Wiki's version for the island is 16298, and in the cache that one has Prod. A rev 243 recording described in #10149 saw the 21 return to or keep within 3 tiles of home (`wanderRadius` 3): 12 homes are where goats came back, and match the Wiki's; 5 are the middle of a full 7 by 7 range, which moved 2564,2187 and 2580,2196 (the Wiki has 2564,2186 and 2576,2194); of 4 it saw part of the range, which moved 2582,2192 (2581,2191). Those three rows have `#10149` as their `source`. Geoff never moved from 2577,2202, facing south.
+- **Not covered by spawns:** dialogue, the two shops, Mortimer's Slayer assignments and golem crafting.
 
 ## Varlamore (surface)
 
@@ -210,10 +211,11 @@ The Wiki pins every tile a spot was ever seen on, not one pin a spot, and its Lo
 | Tlati Rainforest | 3418 x2 | 14521 |
 | Vatrachos Island | 1510 x4 | 15075 |
 | Wintumber Island | 15078 x5 | 15078 x2 |
+| Wyrmscraig | 1510 x2, 4476 x2 | 16336 x2, 16335 x2 |
 
 - **Tiles only:** spots at Land's End, Hosidius, Corsair Cove, Piscatoris, the Fishing Guild, the Fishing Platform, Burgh de Rott and Camdozaal (one each), Rellekka (two), Shilo Village (three) and Port Piscarilius (five) stood where no recording has one, and took recorded tiles.
-- **Not settled:** Shipwreck Cove's Big Net spot, Vatrachos Island and Wintumber Island were in view whole for under a minute, the river at (1447, 3331) for 6 ticks, Mistrock never (its pin at (1370, 2843) stayed out of view; the two spots seen stood side by side) and the Summer Shore only in parts (three logins each saw three spots). One of the Great Conch's river tiles, (3213, 2422), was never in view.
-- **Left as they are:** places on no recording (named in [fishing.md](fishing.md)), among them Tal Teklan, the Stalker Den and Wyrmscraig, whose cache names give them types of their own (14523, 14522, 16335 and 16336); Laguna Aurorae's six lantern spots; and Aldarin's special spot 13912 (option Net), whose catch nothing we have shows.
+- **Not settled:** Shipwreck Cove's Big Net spot, Vatrachos Island and Wintumber Island were in view whole for under a minute, the river at (1447, 3331) for 6 ticks, Mistrock never (its pin at (1370, 2843) stayed out of view; the two spots seen stood side by side) and the Summer Shore only in parts (three logins each saw three spots). One of the Great Conch's river tiles, (3213, 2422), was never in view. Wyrmscraig's come from one contributor's recording, described in [#10202](https://github.com/RSPSApp/tsps/issues/10202).
+- **Left as they are:** places on no recording (named in [fishing.md](fishing.md)), among them Tal Teklan and the Stalker Den, whose cache names give them types of their own (14523 and 14522); Laguna Aurorae's six lantern spots; and Aldarin's special spot 13912 (option Net), whose catch nothing we have shows.
 
 ## Varlamore's underground
 
@@ -264,7 +266,7 @@ The fix to the version pairing above, on the 60 spawns it affected (32 Wiki page
 
 ## Shipwrights
 
-Each Sailing port's shipwright is its own cache NPC, named by its dock (`sailing_shipwright_<dock>`, 15363-15377). RSProx recordings (revisions 231-238) add them on one tile each, facing one way, and never walk them, so the rows stand still there: Sam (Port Sarim, north), Sally (Musa Point, south), Sophie (Catherby, west), Steve (Brimhaven, south), Spencer (Port Piscarilius, west), Sennia (Civitas illa Fortis, north-west), Sigrun (Rellekka, south), Silas (Aldarin, south), Soraya (Corsair Cove, north), Sylvia (Red Rock, south), Silrien (Prifddinas, west) and Sasha (Land's End, north). Sennia and Silas moved from their Wiki tiles to the captured ones (1779, 3125 to 1780, 3125; 1446, 2965 to 1444, 2969). Sasha, Scott and Sornik already stood on their captured tiles; Sasha gained her captured facing. Shipwright Sarah (Port Khazard, 15367) has no recording and no coordinates on the Wiki, so she has no spawn.
+Each Sailing port's shipwright is its own cache NPC, named by its dock (`sailing_shipwright_<dock>`, 15363-15377). RSProx recordings (revisions 231-243) add them on one tile each, facing one way, and never walk them, so the rows stand still there: Sam (Port Sarim, north), Sally (Musa Point, south), Sophie (Catherby, west), Steve (Brimhaven, south), Sarah (Port Khazard, north), Spencer (Port Piscarilius, west), Sennia (Civitas illa Fortis, north-west), Sigrun (Rellekka, south), Silas (Aldarin, south), Soraya (Corsair Cove, north), Sylvia (Red Rock, south), Silrien (Prifddinas, west) and Sasha (Land's End, north). Sennia and Silas moved from their Wiki tiles to the captured ones (1779, 3125 to 1780, 3125; 1446, 2965 to 1444, 2969). Sasha, Scott and Sornik already stood on their captured tiles; Sasha gained her captured facing. Shipwright Sarah (Port Khazard, 15367) has no coordinates on the Wiki. Every recording that shows her has her at 2662, 3155 facing north, such as 243/922360 and 243/923112, whose players recover a boat with her (ticks 401 and 3736).
 
 ## Tool Leprechauns (#8163)
 
@@ -591,16 +593,22 @@ tick of its first `add` there. Recordings are normal worlds unless marked.
   spawn is the centre of the dog's whole roaming area and its `wanderRadius` (25-45) half the longer side, so neither
   matches a Wiki pin or the default. The bare visible dogs (the even ids) must not be added: they can't hide once rescued.
   Tiles, ranges and recordings: [wandering-dogs.md](wandering-dogs.md).
+- **Twilight's Promise:** five multinpc parents, set from rsprox.com 7c529e18b1744143a8164121b6fd38dc and
+  c01f812a6820446b8548e7fba08ddf07 (revision 243). Added: Servius at the Teomat (13382) at 1453,3172, facing north
+  (`direction` 6; ticks 2269 and 2660). Walking about, each radius reaching every tile seen: Metzli at the temple (13376)
+  1698,3086 and at the Teomat (13377) 1450,3194, Nel (13388) 1747,3120 (on x 1745 in f767aa458f0b47af80738e5efb4eedd6, tick
+  8343), all `wanderRadius` 2, and Mezan (13396) 1804,9521, `wanderRadius` 1. See
+  [Twilight's Promise](quests/twilights-promise/README.md).
 
 ## Queen Zyanyi and Servius in the Sunrise Palace
 
 The rows hold the multinpc parents of *The Final Dawn* (varbit 16663), so each player sees them where their quest has them.
-Tiles and directions are the recordings' and nobody walks.
+Tiles and directions are the recordings' and nobody walks but Itzla.
 
 | Where | Stages | Rows | From |
 |---|---|---|---|
 | The top floor | 3-24 | Queen (14293) 1673,3156 north; Servius (14376) 1671,3157 east; Ikniu (14378) 1671,3156 north-east; Kualti 14381 at 1675,3160 west, 14382 at 1672,3155 north, 14383 at 1674,3155 north, 14384 at 1671,3160 east | rsprox 232/3128, 237/1162 |
-| The throne | 68, the quest complete | Queen (14295) 1680,3174 south; Ikniu (14379) 1675,3175 south-east; Kualti 14385 at 1683,3169 west, 14386 at 1683,3174 south, 14387 at 1678,3169 east, 14388 at 1678,3174 south | rsprox 237/4101 |
+| The throne | 68, the quest complete | Queen (14295) 1680,3174 south; Ikniu (14379) 1675,3175 south-east; Kualti 14385 at 1683,3169 west, 14386 at 1683,3174 south, 14387 at 1678,3169 east, 14388 at 1678,3174 south; Itzla (14285) 1680,3170 west, `wanderRadius` 1 (he walks 1681 to 1679 at ticks 379-381; the centre and radius are ours) | rsprox 237/4101 |
 | The Teomat | 68 | Servius (14312) 1451,3172 | the Wiki's tile; not recorded |
 
 - Servius on the ground floor (14054) has his own varbit (16668): 1 from the end of *The Heart of Darkness* until stage 3, then 0 for good.

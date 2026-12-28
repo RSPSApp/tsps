@@ -64,7 +64,7 @@ test("the quest completes a tick after the landing, with live's scroll", async (
   assert.ok(now("sendConfig").some(([id, value]) => id === 147 && value === 6));
   assert.ok(now("sendConfig").some(([id, value]) => id === 101 && value === 3));
   assert.deepEqual(done(f).map(({ tick }) => tick), [f.tick]);
-  assert.deepEqual(f.jingles, [{ tick: f.tick, args: [153, 0] }]);
+  assert.deepEqual(f.jingles, [{ tick: f.tick, args: [153, 9955] }]);
   assert.deepEqual(f.xp().map((xp, i) => xp - f.before[i]), [1500, 1500]);
   assert.deepEqual(now("sendItemOnInterfaces"), [[MODEL, core.ItemIdentifiers.DRAMEN_STAFF, 400]]);
   assert.deepEqual(f.positions, [{ tick: f.tick, args: [MODEL, 78, 128] }]);

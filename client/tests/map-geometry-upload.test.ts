@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { MapGeometryUpload, mapGeometrySources } from "../render/MapGeometryUpload";
+import { MapGeometryUpload, mapGeometrySources, mapUploadBudget } from "../render/MapGeometryUpload";
 import { WebGPUMapSquare } from "../render/webgpu/WebGPUMapSquare";
 import { WebGPUInstances } from "../render/webgpu/instances";
 import { getMapSquareId } from "../rs/map/MapFileIndex";
@@ -68,6 +68,24 @@ test("large map geometry copies across frames in bounded, byte-identical chunks"
     assert.deepEqual((ready.get(d.indices) as any).bytes, new Uint8Array(d.indices.buffer));
     upload.dispose();
     assert.ok(f.buffers.every((b) => !b.released), "published buffers belong to the map");
+});
+
+test("a held scene uploads at the policy's pace, a drawn one at the walking pace", (t) => {
+    t.mock.method(performance, "now", () => 0);
+    const held = mapUploadBudget(true), drawn = mapUploadBudget(false);
+    assert.equal(drawn.bytes, MapGeometryUpload.FRAME_BYTES);
+    assert.ok(held.bytes >= 8 * MiB && held.copyMs > drawn.copyMs && held.applyMs > drawn.applyMs);
+    const steps = (budget: typeof held) => {
+        const f = gpu(), d = data();
+        const upload = new MapGeometryUpload(mapGeometrySources(d), (s) => f.device.createBuffer({ size: s.data.byteLength }),
+            (b, bytes, offset) => f.device.queue.writeBuffer(b, offset, bytes), (b: any) => b.destroy());
+        let count = 1;
+        while (!upload.step(budget)) count++;
+        assert.deepEqual((upload.take().get(d.vertices) as any).bytes, d.vertices);
+        return count;
+    };
+    assert.equal(steps(held), 1, "a 6 MB square is there in one frame");
+    assert.equal(steps(drawn), 4);
 });
 
 test("an expensive upload yields after its current chunk and never exposes unfinished buffers", (t) => {
@@ -169,7 +187,7 @@ test("queued WebGL maps reject stale settings before copying and release only th
     const d = data(), untouched = data();
     let valid = false;
     const queue: any[] = [d];
-    const host = { app, pendingLocUpdates: new Set(), isValidMapData: () => valid,
+    const host = { app, sceneFrameHold: { isHolding: false }, pendingLocUpdates: new Set(), isValidMapData: () => valid,
         mapsToLoad: { peekFront: () => queue[0], shift: () => queue.shift() } } as any;
     try {
         assert.equal(takePreparedQueuedMap(host), d, "invalid data reaches the caller's batch cleanup and rejection");

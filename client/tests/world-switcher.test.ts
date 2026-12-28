@@ -74,6 +74,16 @@ const onNewYork = { serverAddress: "new-york.example", serverSecure: true, serve
     assert.deepEqual(withHidden.worlds.map((world) => world.index), [0, 1, 2, 3, 4, -1]);
     assert.equal(withHidden.worlds[5].activity, "Hidden");
 
+    // The world we are on keeps the members bit beside its type bits (Hardcore, Deadman, a league), listed or not.
+    const members = (flags: number | undefined, where: typeof onNewYork) =>
+        switcherWorlds(list, { ...where, serverWorldFlags: flags }).worlds.map((world) => world.properties);
+    for (const type of [0x800, 0x20000000, 0x40000000]) {
+        assert.deepEqual(members(type, onNewYork), [1, type | 1, 1, 1, 1]);
+        assert.deepEqual(members(type, elsewhere), [1, 1, 1, 1, 1, type | 1]);
+    }
+    assert.deepEqual(members(0, onNewYork), [1, 1, 1, 1, 1]);
+    assert.deepEqual(members(undefined, elsewhere), [1, 1, 1, 1, 1, 1]);
+
     // WORLDLIST_SORT: a column, its direction, and the column that settles ties.
     const ids = (column: number, descending: boolean, second = 0, secondDescending = false) =>
         sortWorlds(worlds, column, descending, second, secondDescending).map((world) => world.id);

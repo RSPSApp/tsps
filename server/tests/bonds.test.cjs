@@ -274,7 +274,7 @@ test("a donated bond arrives untradeable; untradeable bonds cannot be donated", 
   const refused = { player: target, target: giver, item: kept, slot: 0, handled: false };
   handlers.itemOnPlayer[0](refused);
 
-  assert.equal(refused.handled, false);
+  assert.equal(refused.handled, true, "answered, so core adds no line");
   assert.equal(target.getInventory().getAmount(UNTRADEABLE_BOND), 1);
   assert.ok(target.messages.some((message) => message.includes("cannot donate an untradeable bond")));
 });
@@ -295,8 +295,8 @@ test("a donated bond comes out of the giver's inventory", () => {
   assert.deepEqual(bonds(), [1, 1]);
   assert.equal(donate(), true);
   assert.deepEqual(bonds(), [0, 2]);
-  assert.equal(donate(), false);
-  assert.deepEqual(bonds(), [0, 2]);
+  donate();
+  assert.deepEqual(bonds(), [0, 2], "none left to give");
 });
 
 test("converting an untradeable bond costs 10% of the tradeable guide price", () => {

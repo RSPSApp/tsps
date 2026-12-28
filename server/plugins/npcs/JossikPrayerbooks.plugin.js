@@ -1,5 +1,6 @@
 /** Jossik's salvaged prayerbooks: Wiki Jossik; cache horror_prayerbooks (302), scripts 1251/1253.
  * Recording 4255 rev239 tick66 opens Rewards with if1..if6 before interface302.
+ * He stands still, turned to the player, for as long as it is open (4255 ticks 62-95, rsprox.com c3e72485 tick 6310).
  * Page assembly is separate; owned completed books establish completion for future reclaims.
  */
 const QuestRuntime = require("../quests/QuestRuntime");
@@ -13,6 +14,8 @@ const BOOKS = [[3839, 3840], [3843, 3844], [3841, 3842], [12607, 12608], [12609,
 const BUTTONS = [3, 4, 5, 6, 7, 8].map(child => (INTERFACE << 16) | child);
 const pending = new WeakMap();
 const sessions = new WeakMap();
+/** The Jossik each player with the prayerbooks open is seen by. */
+const watchers = new WeakMap();
 let api;
 
 function questComplete(player) {
@@ -49,35 +52,54 @@ function eligible(player) {
 function samePlace(player, context) {
   return player.getPrivateArea() === context.area && player.getLocation().equals(context.location);
 }
-function open(player) {
+function open(player, npc) {
   if (!eligible(player)) return;
   refresh(player);
   player.getPacketSender().sendInterface(INTERFACE);
+  letGo(player);
+  if (npc) {
+    npc.getMovementQueue().reset();
+    npc.setMobileInteraction(player);
+    watchers.set(player, npc);
+  }
   sessions.set(player, { location: player.getLocation().clone(), area: player.getPrivateArea() });
 }
-function rewards({ player }) {
+/** He turns away and walks on, unless he has turned to someone else since. */
+function letGo(player) {
+  const npc = watchers.get(player);
+  watchers.delete(player);
+  if (npc?.getInteractingMobile() === player) npc.setMobileInteraction(null);
+}
+function closed({ player, interfaceId }) {
+  if (interfaceId === INTERFACE) letGo(player);
+}
+function rewards({ player, npc }) {
   if (!eligible(player)) return false;
-  open(player);
+  open(player, npc);
   return true;
 }
 function dialogueAction(event) {
   if (event.handled || event.npcId !== api.core.NpcIdentifiers.JOSSIK || event.action !== "open_interface" || event.target !== TARGET) return;
   event.handled = true;
   event.end = true;
-  const { player } = event;
+  const { player, npc } = event;
   if (!eligible(player)) return;
   const context = { location: player.getLocation().clone(), area: player.getPrivateArea() };
   pending.set(player, context);
   api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
     if (pending.get(player) !== context) return;
     pending.delete(player);
-    if (!samePlace(player, context) || player.getDialogueManager().isActive() || player.getInterfaceId() >= 0) return;
-    open(player);
+    if (!samePlace(player, context) || player.getForceMovement() != null || player.getDialogueManager().isActive() || player.getInterfaceId() >= 0) return;
+    open(player, npc);
   }));
 }
 function interrupted({ player }) {
   pending.delete(player);
   sessions.delete(player);
+}
+function loggedOut(event) {
+  interrupted(event);
+  letGo(event.player);
 }
 function firstBook({ player, itemId }) {
   const index = BOOKS.findIndex(([damaged]) => damaged === itemId);
@@ -140,7 +162,8 @@ module.exports = {
     pluginApi.onCustomEvent("jossik:book-completed", bookCompleted);
     pluginApi.onCustomEvent("player:interaction-cleared", interrupted);
     pluginApi.onCustomEvent("player:world-input", interrupted);
-    pluginApi.onPlayerLogout(interrupted);
+    pluginApi.onCustomEvent("interface:closed", closed);
+    pluginApi.onPlayerLogout(loggedOut);
     pluginApi.onInterfaceActionButton(BUTTONS, chooseBook);
   },
 };

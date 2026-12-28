@@ -288,6 +288,11 @@ function tookOther({ player, by = player, hotspot }) {
   if (session && session.net.hotspot !== hotspot) stop(by, false);
 }
 
+/** Their teleport takes the net out of their hands as it starts; eating goes on beside it. */
+function interactionCleared({ player, reason }) {
+  if (reason === "teleport") stop(player, false);
+}
+
 const NET_NAMES = ["Rope trawling net", "Linen trawling net", "Hemp trawling net", "Cotton trawling net"];
 
 function attach(api) {
@@ -299,6 +304,7 @@ function attach(api) {
   api.onCustomEvent("sailing:left", left);
   api.onCustomEvent("sailing:guest-left", left);
   for (const event of HANDS_TAKEN_EVENTS) api.onCustomEvent(event, tookOther);
+  api.onCustomEvent("player:interaction-cleared", interactionCleared);
   api.onPlayerLogout(left);
 }
 

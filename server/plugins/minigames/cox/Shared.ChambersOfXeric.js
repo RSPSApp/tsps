@@ -11,6 +11,8 @@
  * Wiki: https://oldschool.runescape.wiki/w/Chambers_of_Xeric
  */
 
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
+
 const state = { api: null, core: null };
 
 function bind(api) {
@@ -111,6 +113,7 @@ const SCRIPT = {
   FADE_OUT: 1512,
   FADE_IN: 1513,
   FADE: 948,
+  HIDE_TARGET_HUD: 2249,
 };
 
 /** The board lists 40 parties; the party page 100 raiders. */
@@ -147,11 +150,16 @@ const ATTR = {
 /** rsprox captures: the points overlay (513) opens on toplevel_osrs_stretch:overlay_atmosphere. */
 const OVERLAY_UID = (161 << 16) | 1;
 const MAIN_MODAL_UID = (161 << 16) | 16;
+/** rsprox 2528: the plain fade's overlay, in the points overlay's place, and the combat target's HUD hidden with it. */
+const FADE_OVERLAY = 174;
+const TARGET_HUD = 303;
 
 const EVENT = { OP1: 1 << 1, OP2: 1 << 2, OP3: 1 << 3, OP4: 1 << 4, OP5: 1 << 5, CONTINUE: 1 << 0 };
 
 /** Items that only exist inside the chambers and are dropped on leaving (unverified ranges). */
 function isRaidItem(id) {
+  // Weak, regular and strong raid antipoisons, all doses (shared storage enum 1666).
+  if (id >= 25754 && id <= 25765) return true;
   if (id === 20899) return false; // the dark journal is kept
   return (id >= 20799 && id <= 20801) || (id >= 20853 && id <= 20996) || (id >= 21036 && id <= 21042);
 }
@@ -261,6 +269,15 @@ function fadeMove(player, action) {
     sender.sendClientScript(SCRIPT.FADE, 0, 255, 0, 0, 15);
     sender.sendClientScript(SCRIPT.FADE_IN);
   });
+}
+
+/** rsprox 2528, on the way into a raid: to black over `cycles` client cycles. The points overlay takes its place inside. */
+function fadeToBlack(player, cycles) {
+  const sender = player.getPacketSender();
+  sender.sendSubInterface(OVERLAY_UID, FADE_OVERLAY, 1);
+  sender.sendClientScript(SCRIPT.FADE, 0, 255, 0, 0, cycles);
+  sender.sendInterfaceDisplayState((TARGET_HUD << 16) | 5, true);
+  sender.sendClientScript(SCRIPT.HIDE_TARGET_HUD, (TARGET_HUD << 16) | 1);
 }
 
 function sound(player, id, delay = 0) {
@@ -431,16 +448,28 @@ function areaSound(viewers, id, location, { loops = 1, delay = 0, range = 10 } =
   }
 }
 
-/** A graphic on a tile, shown to every given viewer. */
-function graphicAt(viewers, id, location, options) {
-  for (const viewer of viewers) viewer.getPacketSender().sendGlobalGraphic(gfx(id, options), location);
+/** A graphic on a tile, shown once to every raider near enough to see it, also from the next room: one viewer's sender reaches them all. */
+function graphicAt([viewer], id, location, options) {
+  viewer?.getPacketSender().sendGlobalGraphic(gfx(id, options), location);
 }
 
-/** Unblockable damage. */
+/** Unblockable damage: a puzzle's, a trap's, a pool's of poison. A boss's hit is `bossHit`. */
 function damage(target, amount) {
   const { HitDamage, HitMask } = core();
   if (!target || amount <= 0 || target.getHitpoints() <= 0) return;
   target.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.trunc(amount), HitMask.RED)]);
+}
+
+/**
+ * `damage` that is a boss's or its fight's hit, which Block on Dinh's bulwark reduces (HitDamage.markMonsterHit). Returns
+ * what Block leaves of it, for what a boss gets by it: more than the target has left, if it is.
+ */
+function bossHit(target, amount) {
+  const { HitDamage, HitMask } = core();
+  if (!target || amount <= 0 || target.getHitpoints() <= 0) return 0;
+  const hit = blockNow(target, new HitDamage(Math.trunc(amount), HitMask.RED).markMonsterHit());
+  target.getCombat().getHitQueue().addPendingDamage([hit]);
+  return hit.getDamage();
 }
 
 function isProtected(player, style) {
@@ -482,6 +511,16 @@ function walkStraight(npc, location) {
   movement.setBlockMovement?.(false);
   movement.reset();
   movement.addSteps(location);
+}
+
+/**
+ * A boss its room walks and attacks for (Tekton, Vasa). Hitting it gives it no target: with one, the core
+ * combat clears its walk on every tick that target is in reach. It walks over whoever stands in its way
+ * (820: Tekton onto raiders' tiles, as at t2790, t2919 and t3019; 3285: Vasa at t15772 and t15781).
+ */
+function ownWalk(npc) {
+  npc?.setFlag("combat:no-retaliate");
+  npc?.setFlag(core().NPC.WALK_THROUGH_ENTITIES_FLAG);
 }
 
 const styleMethods = new Map();
@@ -611,8 +650,8 @@ module.exports = {
   bind, core, api,
   OUTSIDE, MOUNT_QUIDAMORTEM, OBJECT, NPC, INTERFACE, VARBIT, VARP, SCRIPT, BOARD_ROWS, MAX_RAIDERS,
   MAX_POINTS, PARTY_SKILLS, ATTR, OVERLAY_UID, MAIN_MODAL_UID, EVENT,
-  LAYOUT_POOL, LAYOUT_NAMES, isRaidItem, restoreStats, loc, inBox, onMount, cycle, later, repeat, statement, options, raidNotice, spam, raidMessage, fadeMove, sound,
+  LAYOUT_POOL, LAYOUT_NAMES, isRaidItem, restoreStats, loc, inBox, onMount, cycle, later, repeat, statement, options, raidNotice, spam, raidMessage, fadeMove, fadeToBlack, sound,
   channelOf, channelByKey, joinChannel, leaveChannel, formatTicks, displayName,
-  balanceWalk, crossFire, random, randomOf, shuffle, gfx, graphicAt, areaSound, healSplat, damage, isProtected, projectile, besideFootprint, walkStraight, styleMethod, strike,
+  balanceWalk, crossFire, ownWalk, random, randomOf, shuffle, gfx, graphicAt, areaSound, healSplat, damage, bossHit, isProtected, projectile, besideFootprint, walkStraight, styleMethod, strike,
   onObjectIds, replaceObject, action, stopAction, level, baseLevel, addXp, has, wielding, give, animate, axeOf, pickaxeOf,
 };

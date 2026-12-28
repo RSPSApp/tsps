@@ -285,12 +285,17 @@ function escapeArrival(lair) {
   return arrival;
 }
 
+/** Whether a player can step off the tile: the northern area has one (3360, 10297) that is open but walled in on every side. */
+function canLeave(x, y, z) {
+  return [[0, -1], [-1, 0], [1, 0], [0, 1]].some(([dx, dy]) => core.RegionManager.canMove(x, y, x + dx, y + dy, z, 1, 1, null));
+}
+
 /** Pick an open tile in the landing area; if it is fully blocked, use the nearest open safe area. */
 function randomOpenTile(box) {
   const tiles = [];
   for (let x = box[0]; x <= box[2]; x++) {
     for (let y = box[1]; y <= box[3]; y++) {
-      if (Common.open(x, y, box[4])) tiles.push(new core.Location(x, y, box[4]));
+      if (Common.open(x, y, box[4]) && canLeave(x, y, box[4])) tiles.push(new core.Location(x, y, box[4]));
     }
   }
   if (tiles.length === 0) {
@@ -300,7 +305,7 @@ function randomOpenTile(box) {
     for (const alternative of Common.ESCAPE.arrivals) {
       for (let x = alternative[0]; x <= alternative[2]; x++) {
         for (let y = alternative[1]; y <= alternative[3]; y++) {
-          if (!Common.open(x, y, alternative[4])) continue;
+          if (!Common.open(x, y, alternative[4]) || !canLeave(x, y, alternative[4])) continue;
           const distance = Math.max(Math.abs(x - centerX), Math.abs(y - centerY));
           if (distance < nearestDistance) {
             nearestDistance = distance;
@@ -345,6 +350,7 @@ function enterEscapeCaves(event) {
     Common.later(1, () => {
       if (!Common.canTravel(player)) return;
       player.moveTo(Common.randomTile(entrance.arrive));
+      player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
       claim(player, EscapeCaves.area());
       EscapeCaves.enteredFromSurface(player);
     }, player);
@@ -352,7 +358,7 @@ function enterEscapeCaves(event) {
   return true;
 }
 
-/** The Escape Caves' ways out: a crawl (or a climb), out a tick later. */
+/** The Escape Caves' ways out: a crawl (or a climb), out a tick later, where it ends (rsprox 3338, all 13 crossings). */
 function exitEscapeCaves(event) {
   const exit = ESCAPE_EXITS.get(eventKey(event));
   if (!exit || event.objectId !== exit.id) return false;
@@ -360,7 +366,9 @@ function exitEscapeCaves(event) {
   player.getMovementQueue().reset();
   player.performAnimation(new core.Animation(exit.animation));
   Common.later(1, () => {
-    if (Common.canTravel(player)) player.moveTo(Common.randomTile(exit.to));
+    if (!Common.canTravel(player)) return;
+    player.moveTo(Common.randomTile(exit.to));
+    player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
   }, player);
   return true;
 }
@@ -384,7 +392,7 @@ function mapSquareChanged({ player }) {
  * fight, which is a PvM one (`wilderness:pvp-death`).
  */
 function playerDied({ player, killer }) {
-  if (!feePaid(player) || !killer?.isPlayer?.()) return;
+  if (!feePaid(player) || !killer?.isPlayer?.() || core.PlayerDeathTask.costsNothing(player)) return;
   if (player.getAttribute(Common.VISITED_ATTRIBUTE) !== true) return;
   const query = { player, pvp: true };
   api.emitCustomEvent("wilderness:pvp-death", query);

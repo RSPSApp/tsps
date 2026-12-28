@@ -26,6 +26,9 @@ module.exports = function registerCreatureOfFenkenstrainQuest(api) {
 
   const KEY = "creature_of_fenkenstrain";
   const VARBIT_QUEST_LIST = 13715; // creatureoffenkenstrain, varp 3403 bits 2-5
+  const SCROLL_RING_ZOOM = 400;
+  const SCROLL_RING_POSITION = [78, 128];
+  const COMPLETION_JINGLE = 152;
 
   let quest;
   const state = createState(api, () => quest);
@@ -43,11 +46,16 @@ module.exports = function registerCreatureOfFenkenstrainQuest(api) {
     `${RED}${RED}creature${BLUE}.`,
   ];
   const GAVE_SEWING = "I brought Fenkenstrain a needle and 5 quantities of thread.";
+  const TO_THE_INTERVIEW = [
+    `${BLUE}I read a note on the signpost in ${RED}Canifis${BLUE}. ${RED}Dr Fenkenstrain${BLUE} is`,
+    `${BLUE}looking for a butler at the ${RED}castle${BLUE} to the north-east.`,
+  ];
   const struck = (lines) => lines.map((line) => `<str>${line}`);
 
   function buildJournal(player, handle) {
     const stage = handle.getStage(player);
-    if (stage <= STAGE.NOT_STARTED) return [];
+    // Ours: no recording opens the journal between the signpost and the interview.
+    if (stage <= STAGE.NOT_STARTED) return state.readSignpost(player) ? TO_THE_INTERVIEW : [];
     if (stage === STAGE.PARTS) {
       const part = (field, line) => (state.get(player, field) ? `<str>${line}` : line);
       return [
@@ -86,13 +94,15 @@ module.exports = function registerCreatureOfFenkenstrainQuest(api) {
   }
 
   function publish({ player, key }) {
-    if (key !== undefined && key !== KEY) return;
+    // The Great Brain Robbery takes the doctor away, and both of his values move with it.
+    if (key === "great_brain_robbery") player.getPacketSender().sendVarbit(VARBIT_QUEST_LIST, state.questListValue(state.stage(player), player));
+    else if (key !== undefined && key !== KEY) return;
     state.publish(player);
   }
 
   /** Quest Helper keys on varp 399 (and the parts' varbits in varp 400): give a headless guide both. */
   function projectHelperState(request) {
-    request.varps[state.VARP_FENK_QUEST] = state.questVarp(state.stage(request.player));
+    request.varps[state.VARP_FENK_QUEST] = state.questVarp(state.stage(request.player), request.player);
     request.varps[state.VARP_FENK_STATE] = state.stateValue(request.player);
   }
 
@@ -108,7 +118,8 @@ module.exports = function registerCreatureOfFenkenstrainQuest(api) {
     key: KEY,
     name: "Creature of Fenkenstrain",
     varbitId: VARBIT_QUEST_LIST,
-    varbitValue: (stage) => state.questListValue(stage),
+    varbitValue: state.questListValue,
+    startedEarly: state.readSignpost,
     startedValue: STAGE.PARTS,
     completionValue: STAGE.COMPLETE,
     questPoints: 2,
@@ -120,6 +131,11 @@ module.exports = function registerCreatureOfFenkenstrainQuest(api) {
     },
     rewardItemId: ItemIdentifiers.RING_OF_CHAROS,
     rewardItemLabel: "The Ring of Charos",
+    // The scroll's ring and jingle as live sends them (f7b90a48 tick 2097).
+    scrollItemZoom: SCROLL_RING_ZOOM,
+    scrollItemPosition: SCROLL_RING_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 6325,
     buildJournal,
   });
 
@@ -127,6 +143,7 @@ module.exports = function registerCreatureOfFenkenstrainQuest(api) {
   require("../fenkenstrain/Castle.CreatureOfFenkenstrain")(api, context);
   const guide = require("../fenkenstrain/Gardener.CreatureOfFenkenstrain")(api, context);
   require("../fenkenstrain/Graves.CreatureOfFenkenstrain")(api, { ...context, guide });
+  common.guardTalks();
 
   api.onCustomEvent("quest:stage-changed", publish);
   api.onPlayerLogin(login);

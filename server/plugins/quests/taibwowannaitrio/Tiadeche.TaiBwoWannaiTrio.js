@@ -9,7 +9,8 @@
  *   after the continue.
  * - Accepting his first catch: "Tiadeche hands you his first catch!" is an item box of the raw Karambwan,
  *   which comes with it. Left before his request, the next talk is "Can we return to the village now?".
- * - The manual handed over: jingle 189 as its box is continued.
+ * - The manual handed over: jingle 189 as its box is continued. Left before "I will meet you in the village...", the next
+ *   talk (ours, as Tinsay's) starts again at "Will you return to the village now?".
  */
 module.exports = function attachTiadeche(api, t) {
   const { STAGE, NPC, ITEM, KEY, TIADECHE } = t;
@@ -40,6 +41,7 @@ module.exports = function attachTiadeche(api, t) {
   const OCTOPUS_POT = 1193; // human_octopus_pot
   const MANUAL_JINGLE = 189;
 
+  const RETURN_NOW = "Will you return to the village now?";
   const BEFORE_WANTS = "Your father requests that you return to the village.";
   const BEFORE_REQUEST = "And that is?";
 
@@ -65,6 +67,15 @@ module.exports = function attachTiadeche(api, t) {
     if (value === TIADECHE.TRAPPED) return VARIANT.TRAPPED;
     t.raise(player, KEY.TIADECHE, TIADECHE.MET);
     return VARIANT.FIRST;
+  }
+
+  /** Talk-to with the manual already his: the end of that talk, for a player who left it early. */
+  function talk({ player, npc }) {
+    const npcId = npc?.getId?.();
+    if (!IDS.has(npcId) || progress(player) !== TIADECHE.DONE || t.stage(player) >= STAGE.COMPLETE) return false;
+    const manual = t.findStep((step) => step?.id === HAS_MANUAL)?.steps ?? [];
+    const goodbye = manual.slice(manual.findIndex((step) => step?.player === RETURN_NOW));
+    return t.play(player, npcId, VARIANT.LATER, (steps) => [...steps.filter((step) => step?.id === ANOTHER_CATCH_CONDITION), ...goodbye], npc);
   }
 
   function condition({ player, stepId }) {
@@ -105,18 +116,19 @@ module.exports = function attachTiadeche(api, t) {
     if (!player || !stepId) return;
     switch (stepId) {
       case EMPTY_VESSEL_BOX:
-        t.take(player, ITEM.VESSEL);
-        event.box = { items: [ITEM.VESSEL] };
+        // He gives it back at the end of the talk, so it stays with the player, who may leave before that.
+        if (t.handsIn(event, ITEM.VESSEL)) event.box = { items: [ITEM.VESSEL] };
         return;
       case EMPTY_VESSEL_BACK:
-        t.give(player, ITEM.VESSEL);
         event.handled = true;
         return;
       case KARAMBWANJI_BOX:
+        if (!t.handsIn(event, ITEM.RAW_KARAMBWANJI)) return;
         t.take(player, ITEM.RAW_KARAMBWANJI);
         event.box = { items: [ITEM.RAW_KARAMBWANJI] };
         return;
       case LOADED_VESSEL_BOX:
+        if (!t.handsIn(event, ITEM.LOADED_VESSEL)) return;
         t.take(player, ITEM.LOADED_VESSEL);
         t.raise(player, KEY.TIADECHE, TIADECHE.TRAPPED);
         event.box = { items: [ITEM.LOADED_VESSEL] };
@@ -134,20 +146,22 @@ module.exports = function attachTiadeche(api, t) {
         event.handled = true; // came with the box
         return;
       case MANUAL_BOX:
+        if (!t.handsIn(event, ITEM.CRAFTING_MANUAL)) return;
         t.take(player, ITEM.CRAFTING_MANUAL);
         t.raise(player, KEY.TIADECHE, TIADECHE.DONE);
         event.box = { items: [ITEM.CRAFTING_MANUAL] };
         event.after = () => player.getPacketSender().sendJingle(MANUAL_JINGLE, 0);
         return;
       case TRAINS:
+        // Varp 321 6 -> 7 and the XP with the box (ec55f06b t3030).
+        if (progress(player) < TIADECHE.CLAIMED) {
+          t.setState(player, KEY.TIADECHE, TIADECHE.CLAIMED);
+          t.addXp(player, Skill.FISHING, 5000);
+        }
         event.box = { items: [ITEM.RAW_KARAMBWAN] };
         return;
       case FISHING_XP:
-        if (progress(player) < TIADECHE.CLAIMED) {
-          t.addXp(player, Skill.FISHING, 5000);
-          t.setState(player, KEY.TIADECHE, TIADECHE.CLAIMED);
-        }
-        event.handled = true;
+        event.handled = true; // came with the box
         return;
       default:
         if (CONTINUES.has(stepId)) event.handled = true;
@@ -172,15 +186,20 @@ module.exports = function attachTiadeche(api, t) {
     event.handled = true;
   }
 
-  t.pauseAfter("Tiadeche", "As you say, Bwana.", 12, ({ player, npc }) => {
+  t.pauseAfter("Tiadeche", "As you say, Bwana.", 12, (event) => {
+    const { player, npc } = event;
+    const going = t.talks.going(event);
     player.sendMessage("Tiadeche attempts to use the Karambwan vessel.");
-    t.later(player, 2, () => t.npcAnimation(npc, OCTOPUS_POT));
+    t.later(player, 2, () => {
+      if (going()) t.npcAnimation(npc, OCTOPUS_POT);
+    });
   });
 
+  api.onNpcInteraction("Tiadeche", { "Talk-to": t.talkTo(variant, talk) });
   api.onNpcDialogueVariant(variant);
   api.onNpcDialogueCondition(condition);
-  api.onCustomEvent("npc-dialogue:line", line);
-  api.onCustomEvent("npc-dialogue:action", action);
+  t.onTalk("npc-dialogue:line", line);
+  t.onTalk("npc-dialogue:action", action);
   api.onItemOnNpc(useOn);
   return { VARIANT };
 };

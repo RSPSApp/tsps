@@ -33,12 +33,16 @@ const serialiseItem = (item) => validItem({ id: item?.getId?.(), amount: item?.g
 const keyItems = (key) => (key?.getMetaValue?.(KEY_DATA)?.items ?? []).filter(validItem);
 const createKey = (items, index = 0) => new Item(KEY_IDS[Math.max(0, Math.min(MAX_KEYS - 1, index))], 1, { [KEY_DATA]: { items: items.map(serialiseItem).filter(Boolean) } });
 const reindexKey = (key, index) => new Item(KEY_IDS[Math.max(0, Math.min(MAX_KEYS - 1, index))], 1, key?.getMeta?.());
-/** "loot-keys:disabled" { player, disabled }: a world mode may turn loot keys off (Raging Echoes, Demonic Pacts, Deadman). */
-const lootKeysDisabled = (player) => {
+/**
+ * "loot-keys:disabled" { player, disabled, skullyVariant? }: a world mode may turn loot keys off (Raging Echoes, Demonic
+ * Pacts, Deadman), and name the variant of Skully's transcript in which he says so.
+ */
+const lootKeysStatus = (player) => {
   const request = { player, disabled: false };
   pluginApi?.emitCustomEvent("loot-keys:disabled", request);
-  return request.disabled === true;
+  return request;
 };
+const lootKeysDisabled = (player) => lootKeysStatus(player).disabled === true;
 const hasEnabledLootKeys = (player) => player?.getAttribute?.(ENABLED_ATTRIBUTE) === true && !lootKeysDisabled(player);
 // Legacy saves only wrote this boolean after buying keys (including disabling them).
 const hasUnlockedLootKeys = (player) => player?.getAttribute?.(UNLOCK_ATTRIBUTE) === true ||
@@ -365,8 +369,26 @@ function setFloorValue(player) {
 
 const KEYS_OFF = "That isn't available on this world.";
 
+/** Never sells what the mode turned off: he says so in his own words where his transcript has them. */
+function skullyRefuses(api, { player, npc, npcId }) {
+  const { disabled, skullyVariant } = lootKeysStatus(player);
+  if (disabled !== true) return false;
+  const talk = { player, npc, npcId, variant: { page: "Skully", variant: skullyVariant }, exact: true, handled: false };
+  if (skullyVariant) api.emitCustomEvent("npc-dialogue:start", talk);
+  if (!talk.handled) player.sendMessage(KEYS_OFF);
+  return true;
+}
+
+/** Skully's enchantment for 1,000,000 coins; false when nothing was sold. */
+function buyLootKeys(player) {
+  if (lootKeysDisabled(player) || LootKeys.hasUnlockedLootKeys(player)) return false;
+  if (player.getInventory().getAmount(ItemIdentifiers.COINS) < UNLOCK_COST) return false;
+  player.getInventory().delete(ItemIdentifiers.COINS, UNLOCK_COST);
+  LootKeys.setLootKeysEnabled(player, true);
+  return true;
+}
+
 function openSkullyPrompt(api, player) {
-  if (lootKeysDisabled(player)) return player.sendMessage(KEYS_OFF); // never sell what the mode turned off
   const enabled = LootKeys.hasEnabledLootKeys(player);
   const settings = LootKeys.getSettings(player);
   api.sendMultiChatboxPrompt(
@@ -379,8 +401,7 @@ function openSkullyPrompt(api, player) {
       } else if (!LootKeys.hasUnlockedLootKeys(player) && player.getInventory().getAmount(ItemIdentifiers.COINS) < UNLOCK_COST) {
         player.sendMessage("You need 1,000,000 coins to unlock Loot Keys.");
       } else {
-        if (!LootKeys.hasUnlockedLootKeys(player)) player.getInventory().delete(ItemIdentifiers.COINS, UNLOCK_COST);
-        LootKeys.setLootKeysEnabled(player, true);
+        if (!buyLootKeys(player)) LootKeys.setLootKeysEnabled(player, true);
         player.sendMessage("You will now receive Loot keys for Wilderness and Bounty Hunter player kills.");
       }
     },
@@ -392,6 +413,63 @@ function openSkullyPrompt(api, player) {
     "What are Loot Keys?", () => player.sendMessage("Loot Keys hold a defeated player's dropped items in one inventory slot. Open them at a Loot Chest."),
     "Never mind", () => {}
   );
+}
+
+/**
+ * An Ironman gets Skully's own transcript for them ("I know you Iron people are weird about taking other people's
+ * stuff"). Its menu shows two differences here: what was claimed is not counted, so that question is left out; and one
+ * who has the enchantment is offered the settings (his ordinary transcript's question) in place of buying it again.
+ */
+const SKULLY_IRONMAN = { page: "Skully", variant: "ironman-dialogue" };
+const SKULLY_ACCESS = "Can I have access to the chest?";
+const SKULLY_CLAIMED = "How much loot have I claimed?";
+const SKULLY_SETTINGS = "Can I change how these loot keys work?";
+const SETTINGS_STEP = "loot-keys-settings";
+const isSkully = (npcId) => pluginApi.core.CacheDefinitions.getNpc(npcId)?.name === "Skully";
+
+function skullyMenu(menu) {
+  if (!isSkully(menu.npcId) || !menu.options.some((option) => option.text === SKULLY_CLAIMED)) return;
+  menu.options = menu.options.filter((option) => option.text !== SKULLY_CLAIMED).map((option) =>
+    option.text === SKULLY_ACCESS && LootKeys.hasUnlockedLootKeys(menu.player)
+      ? { text: SKULLY_SETTINGS, steps: [{ player: SKULLY_SETTINGS }, { type: "action", action: SETTINGS_STEP }] } : option);
+}
+
+function skullyCondition({ player, npcId, text }) {
+  if (!isSkully(npcId)) return null;
+  const paid = player.getInventory().getAmount(ItemIdentifiers.COINS) >= UNLOCK_COST;
+  if (text === "With 1 million coins in the inventory:") return paid;
+  if (text === "Without 1 million coins in the inventory:") return !paid;
+  return null;
+}
+
+function skullyAction(api, event) {
+  if (!isSkully(event.npcId)) return;
+  if (event.action === SETTINGS_STEP) {
+    event.handled = event.end = true;
+    openSkullyPrompt(api, event.player);
+  } else if (event.action === "give" && event.text === "1 million coins") {
+    event.handled = true;
+    event.end = !buyLootKeys(event.player);
+  }
+}
+
+function talkToSkully(api, event) {
+  if (skullyRefuses(api, event)) return true;
+  const talk = { player: event.player, npc: event.npc, npcId: event.npcId, variant: SKULLY_IRONMAN, exact: true, handled: false };
+  if (isIronman(event.player)) api.emitCustomEvent("npc-dialogue:start", talk);
+  if (!talk.handled) openSkullyPrompt(api, event.player);
+  return true;
+}
+
+/** Skully's "Settings" (Wiki, Loot key): the same settings as his talk, for a player who has bought the enchantment. */
+const SKULLY_NOT_BOUGHT = { page: "Skully", variant: "standard-dialogue-using-settings-option-without-loot-keys-access" };
+
+function skullySettings(api, event) {
+  const { player, npc, npcId } = event;
+  if (skullyRefuses(api, event)) return true;
+  if (LootKeys.hasUnlockedLootKeys(player)) openSkullyPrompt(api, player);
+  else api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: SKULLY_NOT_BOUGHT, exact: true, handled: false });
+  return true;
 }
 
 // Loot Chest
@@ -620,7 +698,10 @@ module.exports = {
       }
     });
     api.onItemAction((event) => checkOrDestroy(api, event));
-    api.onNpcInteraction("Skully", { "Talk-to": ({ player }) => { openSkullyPrompt(api, player); return true; } });
+    api.onNpcDialogueCondition(skullyCondition);
+    api.onCustomEvent("npc-dialogue:menu", skullyMenu);
+    api.onCustomEvent("npc-dialogue:action", skullyAction.bind(null, api));
+    api.onNpcInteraction("Skully", { "Talk-to": talkToSkully.bind(null, api), Settings: skullySettings.bind(null, api) });
     api.onRegionLoaded(installFeroxChest);
     api.onObjectInteraction(CHEST_NAME, { Loot: ({ player }) => openKeySelection(api, player) });
     api.onItemOnObject("Loot key", CHEST_NAME, useKeyOnChest);

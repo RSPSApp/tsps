@@ -9,7 +9,11 @@ const dialogueActions = [];
 const clicks = [];
 Makeover.register({
   core: {
-    Appearance: { PRONOUNS_ATTRIBUTE: "appearance:pronouns", SKIN_UNLOCKS: [] },
+    Appearance: {
+      PRONOUNS_ATTRIBUTE: "appearance:pronouns",
+      SKIN_UNLOCKS: [],
+      RED_SKIN_UNLOCK: { attribute: "appearance:league-6-red-skin", varbit: "league_6_red_skin_unlocked" },
+    },
   },
   log() {},
   persistAttribute() {},
@@ -20,6 +24,8 @@ Makeover.register({
   onInterfaceActionButton(uid, handler) { clicks.push([uid, handler]); },
   onNpcInteraction(name, actions) { talks.set(name, actions); },
   onNpcDialogueCondition() {},
+  onNpcDialogueVariant() {},
+  onItemAction() {},
   registerCommand() {},
   getCombatFactory: () => ({ inCombat: () => false }),
 });

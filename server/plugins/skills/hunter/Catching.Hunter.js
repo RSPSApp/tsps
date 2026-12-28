@@ -126,13 +126,16 @@ function hire({ player }) {
 
 /** Puts the glove and falcon on, taking the 500-coin fee unless invested; false (with the reason) when refused. */
 function lend(player) {
-  const I = H.core.ItemIdentifiers, E = H.core.Equipment;
+  const I = H.core.ItemIdentifiers;
   if (!requireLevel(player, Matthias.FALCONRY_LEVEL)) return false;
-  if ([E.WEAPON_SLOT, E.SHIELD_SLOT, E.HANDS_SLOT].some(slot => player.getEquipment().get(slot).getId() > 0)) {
+  if (Matthias.handsFull(player)) {
     player.sendMessage("Remove your weapon, shield and gloves before borrowing a falcon."); return false;
   }
   // Wiki (Falconry): an investor borrows falcons without the 500-coin fee.
-  if (!Matthias.invested(player) && !exchange(player, [[I.COINS, Matthias.FEE]], [])) { player.sendMessage("It costs 500 coins to borrow a falcon."); return false; }
+  const fee = Matthias.invested(player) ? [] : [[I.COINS, Matthias.FEE]];
+  if (!exchange(player, fee, [], false)) { player.sendMessage("It costs 500 coins to borrow a falcon."); return false; }
+  if (!Matthias.freeHands(player)) return false;
+  exchange(player, fee, []);
   gloves(player, I.FALCONERS_GLOVE_2);
   H.players.add(player);
   player.sendMessage("Matthias lends you a falcon. Catch a kebbit, then retrieve the falcon and its prey.");
@@ -259,14 +262,19 @@ function missFlight(from, to, player, arrival) {
   return returnCycles;
 }
 
-/** Wiki (Falconry): bones and fur always, plus a raw dashing kebbit from the dashing kebbit. */
+/**
+ * Wiki (Falconry): fur and bones always, plus a raw dashing kebbit from the dashing kebbit. In that order, so the last
+ * free slot takes the fur (rsprox.com 00650d2d t5164, t5191).
+ */
 function prey(def) {
-  return [H.core.ItemIdentifiers.BONES, def.fur, ...(def.meat === null ? [] : [def.meat])].map(itemId => ({ itemId, amount: 1, noted: false }));
+  return [def.fur, H.core.ItemIdentifiers.BONES, ...(def.meat === null ? [] : [def.meat])].map(itemId => ({ itemId, amount: 1, noted: false }));
 }
 
 /**
  * Wiki (Falconry, "Full inventory"): what doesn't fit is discarded, not dropped, and the falcon is
  * retrieved all the same. A bonecrusher takes the bones through `npc-drops:generated`, as for a kill.
+ * "Furs are only discarded if both the player's fur pouch and inventory are full" (19 August 2026), and an
+ * open meat pouch collects the raw dashing kebbit the same way.
  */
 function collect(player, npc, def) {
   const generated = { player, npc, npcId: def.npc, drops: prey(def), handled: false };
@@ -274,9 +282,18 @@ function collect(player, npc, def) {
   if (generated.handled) return true;
   let fur = false;
   for (const drop of generated.drops) {
-    if (catchExchange(player, [], [[drop.itemId, drop.amount]]) && drop.itemId === def.fur) fur = true;
+    const given = catchExchange(player, [], [[drop.itemId, drop.amount]]);
+    const pouched = !given && (drop.itemId === def.fur || drop.itemId === def.meat) && pouchTakes(player, drop);
+    if (drop.itemId === def.fur && (given || pouched)) fur = true;
   }
   return fur;
+}
+
+/** An open fur or meat pouch takes a fur or meat the inventory has no room for. */
+function pouchTakes(player, { itemId, amount }) {
+  const request = { player, itemId, amount, stored: 0, skill: H.core.Skill.HUNTER };
+  H.api.emitCustomEvent("storage:gather", request);
+  return request.stored > 0;
 }
 
 function retrieve({ player, npc }) {

@@ -26,6 +26,7 @@
  * the uncharged staff into 10,000 demon tears, after a Yes / No.
  */
 
+const BankCharges = require("./BankCharges");
 const { definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, hitDelayFor, NOWHERE } = require("./PoweredStaff");
 
 const CHARGES_KEY = "eye-of-ayak-charges";
@@ -332,6 +333,20 @@ function equipmentChanged({ player }) {
   syncWornCharges(player);
 }
 
+/** Topped up with what it holds already: demon tears or runes. */
+const BANK_CHARGES = {
+  group: 5187, attribute: "bank-charges:eye-of-ayak", max: MAX_CHARGES,
+  materials: (item) => (materialOf(item) === TEARS
+    ? [["DEMON_TEAR", 1]]
+    : [["DEATH_RUNE", DEATH_RUNES_PER_CHARGE], ["CHAOS_RUNE", CHAOS_RUNES_PER_CHARGE]]),
+  read: (item) => staff.chargesOf(item),
+  write(item, charges) {
+    const material = materialOf(item) ?? RUNES;
+    staff.setCharges(item, charges);
+    item.setMetaValue(MATERIAL_KEY, material);
+  },
+};
+
 module.exports = {
   name: "EyeOfAyak",
   description: "Eye of Ayak: powered staff charged with demon tears or runes, with Check, Uncharge and Dismantle, casting every 3 ticks.",
@@ -347,6 +362,7 @@ module.exports = {
     staff = defineEye();
     pluginApi.registerCombatMethodResolver(staff.resolver);
     pluginApi.onCustomEvent("item:fill-charges", fillCharges);
+    BankCharges.register(pluginApi, BANK_CHARGES);
     pluginApi.onCustomEvent("powered-staff:spell", staff.answerSpell);
     pluginApi.onItemAction("Eye of Ayak", { Check: checkCharges, Uncharge: uncharge });
     pluginApi.onItemAction("Eye of Ayak (uncharged)", { Charge: chargeOption, Dismantle: dismantle });

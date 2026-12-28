@@ -88,8 +88,8 @@ export class FrameRecorder {
     private sessionNext = 0;
     private sessionCount = 0;
     private lastSessionSample = -Infinity;
-    /** The recording kept from a visit that ended without the page closing, until saved or discarded. */
-    crashed?: { savedAt: number; hidden: boolean; trace: () => Trace };
+    /** The recording kept from a visit that ended without the page closing, until `discard` drops it, stored copy included. */
+    crashed?: { savedAt: number; hidden: boolean; trace: () => Trace; discard: () => Promise<void> };
 
     // Simulation runs on its own timer, between animation callbacks.
     noteTicks(count: number, ms: number) {

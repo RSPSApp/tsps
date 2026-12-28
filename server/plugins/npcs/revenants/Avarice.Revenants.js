@@ -62,7 +62,8 @@ function showSurgeSkull(player, surged) {
  * Ends the surge once its time is up or the amulet is off (Wiki: "Taking the amulet off will remove the buff"), warns
  * as it runs out, and keeps the skull in step: a login, a death or another skull may have put the white one back.
  * The warnings, and the last line with the skull changing on the same tick, are captured as the time ran out (rsprox
- * 3395, tick 1471). The amulet coming off uses the same line, which hasn't been checked against a recording.
+ * 3395, tick 1471). The amulet coming off ends it at once here, with the same line; rsprox 3396 (a Grid Master world)
+ * gives 30 seconds to put it back on first (docs/revenants.md, Follow-ups).
  */
 function keepSurge({ player }) {
   const until = Number(player.getAttribute(SURGE_ATTRIBUTE) ?? 0);
@@ -88,6 +89,18 @@ function keepSurge({ player }) {
 function restoreSurge({ player }) {
   if (player.getAttribute(SURGE_ATTRIBUTE) && !surgeActive(player)) player.setAttribute(SURGE_ATTRIBUTE, undefined);
   keepSurge({ player });
+}
+
+/**
+ * Check on the worn amulet (Wiki: it "can be checked to show the Surge's time remaining"). Captured in rsprox 3394, tick
+ * 236 (rev 235, a Grid Master world): "26 mins" with 25 min 9.5 s left (the end is in varp 3347), so the minutes are
+ * rounded up. "1 min" is ours, after the warning's. Without a surge no source has an answer, so the click stays unhandled.
+ */
+function checkSurge({ player }) {
+  const left = Number(player.getAttribute(SURGE_ATTRIBUTE) ?? 0) - Date.now();
+  if (!(left > 0)) return false;
+  const minutes = Math.ceil(left / MINUTE_MS);
+  player.sendMessage(`You have less than ${minutes} min${minutes === 1 ? "" : "s"} of Forinthry surge left.`);
 }
 
 /** Whether the amulet's bonus applies: worn, in the caves, against a revenant. */
@@ -128,6 +141,7 @@ module.exports = function attachAvarice(api) {
   api.onPlayerProcess(keepSurge);
   api.onPlayerLogin(restoreSurge);
   api.onCustomEvent("equipment:changed", keepSurge);
+  api.onItemAction("Amulet of avarice", { Check: checkSurge });
   // Wiki (Amulet of avarice): "The effects of the amulet do not stack with the Slayer helmet (i)": like a salve, it
   // stands in for the helmet's on-task bonus against revenants.
   api.onCustomEvent("slayer-helmet:superseded", (query) => { if (applies(query.player)) query.superseded = true; });

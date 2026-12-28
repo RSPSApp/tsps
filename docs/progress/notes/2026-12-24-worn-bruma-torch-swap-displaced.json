@@ -1,8 +1,0 @@
-{
-  "item": "Bosses/Wintertodt",
-  "note": "2026-12-24, branch fix/bruma-torch-worn-swap: Swap on a worn bruma torch with something in the other hand now sends that item to the first free slot of the pack, with its own equip sound (rsprox 233/03263 tick 106); a stack joins its own kind, and a pack without room refuses with \"You don't have enough free inventory space to do that.\" and moves nothing. This replaces the earlier note's \"with something in the other hand the worn torch stays where it is\". Verified by server/tests/wintertodt-torch-swap.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/wintertodt/Supplies.Wintertodt.js",
-    "server/tests/wintertodt-torch-swap.test.cjs"
-  ]
-}

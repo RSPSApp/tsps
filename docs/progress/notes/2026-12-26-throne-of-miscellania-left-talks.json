@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Throne of Miscellania",
+  "note": "2026-12-26, branch fix/throne-of-miscellania-rsprox-parity: every talk before the quest is complete ends, and moves nothing on, once the player dies, teleports, is moved, logs out, or has a window, a prompt or another chatbox opened over it. Ours: no public recording continues such a talk. The guard is the quest's own (server/plugins/quests/throneofmiscellania/Talk.ThroneOfMiscellania.js). Each closes its own box alone, so what opens as that closes stays. Prince Brand's \"[Random option]\" plays its next topic with the pick (ours: his courtship is unrecorded), and the heirs' menu follows King Vargas's last line with the same click (rsprox.com recording f239706f20b8484bb5f80e85bd0a026c (rev 243, normal world 459, 2026-12-20), tick 1431). Verified by server/tests/throne-of-miscellania-talks-left.test.cjs and throne-of-miscellania-every-talk.test.cjs. Limits: no client play; talks after the quest are the page's own.",
+  "implementedIn": [
+    "server/plugins/quests/throneofmiscellania/Talk.ThroneOfMiscellania.js",
+    "server/tests/throne-of-miscellania-talks-left.test.cjs",
+    "server/tests/throne-of-miscellania-every-talk.test.cjs"
+  ]
+}

@@ -755,6 +755,8 @@ export class MovementQueue {
                 this.syncWildernessStateForMovedPlayer();
                 // Live OSRS: only a tick that covered two tiles is a run tick; a lone step is a walk.
                 this.drainRunEnergy(stepsMoved);
+                // Not a step a scene takes for them (stepWhileHeld, setScriptedRun).
+                if (!heldStep && !this.scriptedRun) this.player?.endHeldPose();
             }
         }
 
@@ -795,6 +797,14 @@ export class MovementQueue {
         }
         if (this.isDynamicallyOccupied(next, source)) {
             return false;
+        }
+        // A wander step stays on the tiles the coordinator allows. A path route is left alone,
+        // so a guide or a follow can still use the route finder.
+        if (this.character.isNpc() && !this.wasRouteEvaluated()) {
+            const coordinator = this.character.getAsNpc()?.getMovementCoordinator?.();
+            if (coordinator && !coordinator.allowsWanderTile(next.getX(), next.getY(), next.getZ())) {
+                return false;
+            }
         }
         // The "full" flag is collision like a wall's: a diagonal step needs both tiles it
         // cuts past free as well, so a player can't slip between two Castle Wars barricades
@@ -1717,7 +1727,9 @@ export class MovementQueue {
         routeRange = ignoreProjectileClip ? range : 1,
         // A one-tile reach with the corners in it (PluginNpcRouteEvent.reachDiagonal). The route
         // still aims at a side tile; only what counts as arrived changes.
-        reachDiagonal = false
+        reachDiagonal = false,
+        // The sight check of a longer range, for a caller whose own differs: the walk stops where the op will work.
+        sees = () => RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation(), entity)
     ) {
         let mobility = this.getMobility();
         // Frozen players still interact with what they reach from their tile (see below),
@@ -1767,7 +1779,7 @@ export class MovementQueue {
                     : PathFinder.reachedEntity(this.player, entity))
                 : targetValid() && (PathFinder.reachedEntity(this.player, entity) ||
                   (this.player.getLocation().isWithinDistance(entity.getLocation(), range) &&
-                  (ignoreProjectileClip || RegionManager.canProjectileAttack(this.player, this.player.getLocation(), entity.getLocation(), entity))))
+                  (ignoreProjectileClip || sees())))
         );
         if (reached()) {
             this.player.setMobileInteraction(entity);

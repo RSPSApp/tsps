@@ -44,10 +44,10 @@ cycle, tornadoes, floor and two-part death: [echo-corrupted-hunllef.md](echo-cor
 the Hespori's fourteen praying flowers, vine wave and harvest: [echo-hespori.md](echo-hespori.md);
 Cerberus' eight-attack style cycles, lava spray, howl with its three rows of souls and half-health
 summon: [echo-cerberus.md](echo-cerberus.md)).
-**The Echo King Black Dragon fights as the Wiki describes** (`plugins/bosses/kingblackdragon/Echo.KingBlackDragon.js`, [king-black-dragon.md](king-black-dragon.md)): no melee,
-six breaths, four Echo black dragons at half health with the dragon invulnerable until they die, then an enrage. No
-recording of it exists, so how often each breath comes, the flight times and every graphic are ours. The
-recordings found were not searched exhaustively, so others may exist too. Each boss's module and page says what it keeps.
+**The Echo King Black Dragon** uses six breaths and summons four black dragons at half health.
+It blocks damage while they live and enrages when the last dies. The [fight notes](king-black-dragon.md#the-echo-king-black-dragon)
+separate Wiki mechanics from video timing, cache visual matches and remaining approximations.
+No Echo KBD packet capture was available.
 
 Source: [Echo bosses and echo equipment](https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Echo_bosses_and_echo_equipment)
 and each linked boss page.

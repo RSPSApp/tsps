@@ -16,6 +16,10 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { Skill } = require("../dist/game/model/Skill");
 const { GameConstants } = require("../dist/game/GameConstants");
 
+test("a league world tells the client it is one, as live's Leagues VI worlds do (rsprox 237/01098)", () => {
+  assert.deepEqual(GameConstants.WORLD_TYPE, { label: "LEAGUE WORLD", flags: 1 << 30, activity: `Leagues ${["", "I", "II", "III", "IV", "V", "VI"][worldLeague]}` });
+});
+
 test("League task modules are discovered through one plugin", () => {
   const files = PluginManager.discoverPluginFiles(path.resolve(__dirname, "../plugins/modes"), 5);
   assert.deepEqual(files.map(file => path.basename(file)).filter(name => name.startsWith("League")), ["LeagueMode.plugin.js"]);
@@ -49,6 +53,7 @@ before(async () => {
     persistAttribute() {},
     getPluginConfig: (key, fallback) => (key === "league:type" ? worldLeague : fallback),
     setWorldProfile: (profile) => GameConstants.setWorldProfile(profile),
+    setWorldType: (type) => GameConstants.setWorldType(type),
     getSkillManager: () => require("../dist/game/content/skill/SkillManager").SkillManager,
     registerCommand: (name, handler) => (hooks[`command:${name}`] = handler),
     onInterfaceActionButton: (ids, handler) => {

@@ -21,8 +21,11 @@ function player({ x = 3100, y = 3930, z = 0, cape = -1, spellId = null, attribut
   const attrs = new Map(Object.entries(attributes));
   const messages = [];
   const moved = [];
+  const varps = [];
   return {
     messages,
+    varps,
+    getPacketSender: () => ({ sendConfig: (id, value) => varps.push([id, value]) }),
     moved,
     isPlayer: () => true,
     getAttribute: (key) => attrs.get(key),
@@ -43,26 +46,31 @@ function battleMage(id) {
   return { isNpc: () => true, getId: () => id };
 }
 
+/** A hit of the spell `spellId`; without one, of a weapon. */
+const hitOf = (spellId = null) => ({ getSpell: () => (spellId == null ? null : { spellId: () => spellId }) });
+
 test("god spell casts count only inside the arena, on a battle mage, with the god spell", () => {
   const caster = player({ spellId: 1192 });
-  spells.hitResolved({ attacker: caster, target: battleMage(1610) });
-  spells.hitResolved({ attacker: caster, target: battleMage(1611) });
+  spells.hitResolved({ attacker: caster, target: battleMage(1610), hit: hitOf(1192) });
+  spells.hitResolved({ attacker: caster, target: battleMage(1611), hit: hitOf(1192) });
   assert.equal(caster.getAttribute(ZAMORAK.counter), 2, "any battle mage charges the spell");
+  spells.hitResolved({ attacker: caster, target: battleMage(1610), hit: hitOf() });
+  assert.equal(caster.getAttribute(ZAMORAK.counter), 2, "a weapon's hit doesn't, with the spell still selected");
 
   const outside = player({ x: 3090, y: 3956, spellId: 1192 });
-  spells.hitResolved({ attacker: outside, target: battleMage(1610) });
+  spells.hitResolved({ attacker: outside, target: battleMage(1610), hit: hitOf(1192) });
   assert.equal(outside.getAttribute(ZAMORAK.counter), undefined);
 
   const wrongTarget = player({ spellId: 1192 });
-  spells.hitResolved({ attacker: wrongTarget, target: battleMage(1614) });
+  spells.hitResolved({ attacker: wrongTarget, target: battleMage(1614), hit: hitOf(1192) });
   assert.equal(wrongTarget.getAttribute(ZAMORAK.counter), undefined);
 
   const wrongSpell = player({ spellId: 1181 });
-  spells.hitResolved({ attacker: wrongSpell, target: battleMage(1610) });
+  spells.hitResolved({ attacker: wrongSpell, target: battleMage(1610), hit: hitOf(1181) });
   assert.equal(wrongSpell.getAttribute(ZAMORAK.counter), undefined);
 
   const npcCaster = { isPlayer: () => false };
-  spells.hitResolved({ attacker: npcCaster, target: battleMage(1610) });
+  spells.hitResolved({ attacker: npcCaster, target: battleMage(1610), hit: hitOf(1192) });
 });
 
 test("the 100th cast unlocks the spell, announces it once and caps the counter", () => {
@@ -80,6 +88,31 @@ test("the 100th cast unlocks the spell, announces it once and caps the counter",
 
   assert.equal(spells.awardCast(caster, ZAMORAK), false, "the counter stops at 100");
   assert.equal(caster.messages.length, 1, "the unlock is announced once");
+});
+
+// RSProx 235/3344: guthmage (269) goes 0, 1 ... 99 with the casts; the 100th sends 100 and then 1000 on its tick (4457).
+test("each cast that counts sends the spell's counter, and the 100th sends 100 and then 1000", () => {
+  for (const [god, varp] of [[1190, 268], [1191, 269], [1192, 270]].map(([id, varp]) => [spells.GODS.find((it) => it.spellId === id), varp])) {
+    const caster = player();
+    spells.awardCast(caster, god);
+    spells.awardCast(caster, god);
+    assert.deepEqual(caster.varps, [[varp, 1], [varp, 2]], god.name);
+    caster.setAttribute(god.counter, 99);
+    caster.varps.length = 0;
+    spells.awardCast(caster, god);
+    assert.deepEqual(caster.varps, [[varp, 100], [varp, 1000]], god.name);
+    spells.awardCast(caster, god);
+    assert.equal(caster.varps.length, 2, "an unlocked spell counts no further");
+  }
+});
+
+// RSProx 3199, 3457 and 3467: a player with all three spells is sent 1000 for each at login.
+test("a login sends the three counters: 1000 for an unlocked spell, the casts so far for another", () => {
+  const logins = [];
+  require("../plugins/minigames/magearena/Spells.MageArena.js")(new Proxy({ core, onPlayerLogin: (handler) => logins.push(handler) }, { get: (target, key) => (key in target ? target[key] : () => {}) }));
+  const back = player({ attributes: { "mage-arena:charge:saradomin": 100, "mage-arena:charge:guthix": 42 } });
+  for (const login of logins) login({ player: back });
+  assert.deepEqual(back.varps, [[268, 1000], [269, 42], [270, 0]]);
 });
 
 test("a locked god spell is cancelled outside the arena; inside or unlocked it is not", () => {

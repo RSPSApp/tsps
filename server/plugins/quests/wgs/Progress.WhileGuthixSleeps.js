@@ -17,6 +17,8 @@ module.exports=function registerProgress({api,quest,stage,held,val,ATTRIBUTES}){
  /** Live's stage for a saved one. */
  function native(s,p){
   if(!p||s>=900)return s>=900?900:s;
+  // The inner base (500) and the cell key (510) are flags beside stage 490 here.
+  if(s>=490&&s<500)return owns(p,CELL_KEY)?510:val(p,A('inner-base'))?500:490;
   if(s>=490||LATER[s])return LATER[s]??s;
   if(s>=400)return val(p,A('catacomb-open'))?480:val(p,TILE)?470:465;
   if(s>=310)return val(p,A('spy-sketched'))?420:44;
@@ -28,7 +30,7 @@ module.exports=function registerProgress({api,quest,stage,held,val,ATTRIBUTES}){
   if(s>=100){
    const bed=val(p,A('bed-chest')),wires=val(p,A('wires'));
    if(bed)return bed>=5?21:bed===4?20:bed>=2?19:18;
-   return val(p,A('bookcase-open'))?16:val(p,A('stairs-safe'))?15:wires>=7?14:wires||val(p,DOOR)>=2?13:val(p,DOOR)?12:val(p,A('door-rune'))?11:10;
+   return val(p,A('bookcase-open'))?16:val(p,A('stairs-safe'))?15:wires>=6?14:wires||val(p,DOOR)>=2?13:val(p,DOOR)?12:val(p,A('door-rune'))?11:10;
   }
   if(s>=40){
    const trail=val(p,A('broav-trail'));
@@ -41,6 +43,7 @@ module.exports=function registerProgress({api,quest,stage,held,val,ATTRIBUTES}){
  function flags(p){
   const s=stage(p),on=(key,bit)=>(bit===undefined?val(p,A(key)):val(p,A(key))&bit)?1:0;
   const shirt=val(p,A('shirt-paid')),wires=val(p,A('wires')),inBase=s>=100&&s<200;
+  const leverPath=p.getAttribute(A('lever-path')),next=Array.isArray(leverPath)?leverPath[wires]:wires;
   const recruits=val(p,A('recruits')),orbs=val(p,A('elemental-orbs')),blocks=val(p,A('elemental-blocks'));
   const rocks=val(p,A('uncovered-braziers')),emptied=val(p,BRAZIERS)|orbs,searched=val(p,TABLES);
   const catacombs=s>=490;
@@ -48,8 +51,8 @@ module.exports=function registerProgress({api,quest,stage,held,val,ATTRIBUTES}){
    [10756,shirt>=2||s>=100||val(p,A('broav-trail'))?4:shirt?2:0],            // wgs_washerman
    [10961,on('rune-chest')],[10799,on('stairs-safe')],[10798,val(p,A('bed-chest'))>=3?1:0],[10758,on('painting-open')],
    // The lit wire leads to the next bookcase, and goes out once its lever is pulled.
-   ...[0,1,2,3,4,5,6].map(i=>[10763+i,inBase&&wires===i&&(wires||val(p,DOOR)>=2)?1:0]),
-   [10797,wires>=7?1:0],
+   ...[0,1,2,3,4,5,6].map(i=>[10763+i,inBase&&wires<6&&next===i&&(wires||val(p,DOOR)>=2)?1:0]),
+   [10797,wires>=6?1:0],
    [10856,wires||val(p,DOOR)?[0,1,2,5,3,4][val(p,A('door-rune'))]:0],
    [10841,on('draynor-teleport')],[10842,on('sarim-teleport')],[10853,on('free-seed')],[10847,on('farm-chat')],
    ...RECRUITS.map((id,i)=>[id,recruits&(1<<i)?1:0]),

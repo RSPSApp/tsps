@@ -28,6 +28,7 @@
  * Dismantle ask on the destroy prompt first; Thammaron's Dismantle shows its objectbox before that.
  */
 
+const BankCharges = require("./BankCharges");
 const { definePoweredStaff, restricted, PRESET_TEXT, ETHER_PROMPT, UNCHARGE_SOUND, askFirst, dismantleForEther, ANYWHERE } = require("./PoweredStaff");
 
 const CHARGES_KEY = "accursed-sceptre-charges";
@@ -392,6 +393,13 @@ function defineSceptres() {
   autocasting = definePoweredStaff(api, config([[I.ACCURSED_SCEPTRE_A_, I.ACCURSED_SCEPTRE_AU_], [I.THAMMARONS_SCEPTRE_A_, I.THAMMARONS_SCEPTRE_AU_]], "accursed_sceptre"));
 }
 
+const BANK_CHARGES = {
+  ...BankCharges.SHARED.WILDERNESS_WEAPONS, max: MAX_CHARGES, materials: [["REVENANT_ETHER", 1]],
+  items: ["THAMMARONS_SCEPTRE", "THAMMARONS_SCEPTRE_A_", "ACCURSED_SCEPTRE", "ACCURSED_SCEPTRE_A_"],
+  read: (item) => variantOf(item.getId()).chargesOf(item),
+  write: (item, charges) => variantOf(item.getId()).setCharges(item, charges),
+};
+
 module.exports = {
   name: "AccursedSceptre",
   description: "Accursed sceptre and Thammaron's sceptre: powered-staff casting on revenant ether charges, Wilderness NPC bonus, Check, Swap and Uncharge.",
@@ -410,6 +418,7 @@ module.exports = {
     pluginApi.registerCombatMethodResolver({ resolve: resolveSceptre });
     pluginApi.onCustomEvent("powered-staff:spell", answerSpell);
     pluginApi.onCustomEvent("item:fill-charges", fillCharges);
+    BankCharges.register(pluginApi, BANK_CHARGES);
     pluginApi.onCustomEvent("combat:magic-max-hit", boostMaxHit);
     pluginApi.onCustomEvent("combat:magic-attack-roll-modify", boostAccuracy);
     pluginApi.onCustomEvent("magic:cast-committed", spellCast);

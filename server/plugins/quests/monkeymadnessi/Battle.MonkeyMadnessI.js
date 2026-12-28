@@ -124,6 +124,8 @@ module.exports = function createBattle(api, common, { scenes, beaten, dead }) {
     });
     at(INTRO.land, () => player.moveTo(tileOf(PLAYER_TILE)));
     at(INTRO.curtain, () => {
+      // The teleport's last pose ends here, not on the landing (rsprox.com 317dacf489ae4a2db13f59e894d3a491, tick 8761).
+      player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
       battle.staged = true;
       Scenes.fade(player, false);
       rumble(RUMBLE.arena);

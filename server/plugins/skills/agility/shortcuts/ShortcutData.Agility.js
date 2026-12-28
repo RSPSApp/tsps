@@ -28,6 +28,7 @@ const SCRIPTS = {
   ...require("./Wyrmscraig.Agility"),
   ...require("./Vampyrium.Agility"),
   karuulmPipe: require("./KaruulmPipe.Agility").karuulmPipe,
+  meiyerditchCave: require("./MeiyerditchCave.Agility").meiyerditchCave,
 };
 
 const ANIMATIONS = { ...Anim, ...builders.ShortcutAnim };
@@ -35,6 +36,7 @@ const MACROS = {
   climbOver: builders.climbOver,
   jump: builders.jump,
   hops: builders.hops,
+  stoneHops: builders.stoneHops,
   pipe: builders.pipe,
   tunnel: builders.tunnel,
   underwall: builders.underwall,

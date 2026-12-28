@@ -22,7 +22,8 @@
  * not apply here.
  */
 
-const { promptShards, chargesWith, shardRoom, SHARD_NAME } = require("./CrystalShards");
+const BankCharges = require("./BankCharges");
+const { promptShards, chargesWith, shardRoom, SHARD_NAME, CHARGES_PER_SHARD } = require("./CrystalShards");
 
 const BOW_CHARGES_META = "crystal-bow";
 const SHIELD_CHARGES_META = "crystal-shield";
@@ -158,6 +159,12 @@ function attach(pluginApi) {
   }
 }
 
+const BANK_CHARGES = {
+  ...BankCharges.SHARED.CRYSTAL_BOW_HALBERD_SHIELD, max: MAX_CHARGES, step: CHARGES_PER_SHARD, materials: [["CRYSTAL_SHARD", 1]],
+  items: ["CRYSTAL_BOW", "CRYSTAL_SHIELD"],
+  read: charges, write: (item, count) => setCharges(item, chargedById.get(item.getId()), count),
+};
+
 module.exports = {
   name: "CrystalBowAndShield",
   description: "Crystal bow and crystal shield charges: Check, one charge per bow shot and per hit the shield takes, crystal shards up to 20,000, and the inactive form when empty.",
@@ -168,6 +175,7 @@ module.exports = {
     api.onItemAction("Crystal shield", { Check: check });
     api.registerIncomingDamageModifier((entity, hitDamage) => onIncomingDamage(entity, hitDamage));
     api.registerRangedAmmoHandler({ checkAmmo, decrementAmmo });
+    BankCharges.register(api, BANK_CHARGES);
     for (const name of ["Crystal bow", "Crystal bow (inactive)", "Crystal shield", "Crystal shield (inactive)"]) {
       api.onItemOnItem(SHARD_NAME, name, addShards, { noted: false });
     }

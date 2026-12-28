@@ -30,6 +30,11 @@ rsprox.com recordings on normal worlds, revision 243. All five agree wherever th
 - **The look around.** Clicking the machine before it is broken opens a box, and `eyeglo_machine_seen` (2516) is set when
   the box is continued (dcbee996 tick 515). The bowl's `eyeglo_bowl_seen` (2515) is set as its box opens (487). None of the
   recordings inspects the machine panel on the wall, and Brimstail is content without it.
+- **Brimstail's bowl of water** (Take-bowl on the table by the entrance, 17235) is not that bowl, and changes nothing. It opens the message
+  box "You reach over to pick up the bowl of water..." once the player is beside the table, and clicking the table again closes the
+  box and opens it anew ([0854cee5](https://rsprox.com/recordings/0854cee583594b4780c42e46a87c517e/?from=2279&to=2309#t2284) ticks 2286 and
+  2287, at 27). That player never continues the box, so what Brimstail says next is the Wiki's (Transcript:Brimstail) and has the default chat
+  head; that it is the same at every stage is inferred.
 - **Inferred:** the machine first and the bowl second make 2 as well (every recording takes the bowl first); a look before the
   quest starts shows the same box and is not kept; after "Actually, I'm a bit busy right now." the quest stays at 2.
 - The values live passes through for a few ticks are sent too: 9 in the [mind link](eyes-of-glouphrie-mind-link.md), 10 to 12 in Hazelmere's
@@ -37,7 +42,6 @@ rsprox.com recordings on normal worlds, revision 243. All five agree wherever th
   [the machine starts](eyes-of-glouphrie-activation.md). Of these only 9 is kept over a login.
 - Brimstail's talk between the sabotage and the first look at the damage is in no public recording; it keeps 20.
 - **Also on those ticks in dcbee996 and not sent here:** the `busy` varbit (12393; 488-495, 507-515, 533-647, 1613-1626, 1637-1648, 1665-1709,
-  1890-1901 and 2666-2731); the recent-quest varps (6230 twice at 515, 1648 and 1901, with 6231 to 6234 at 1901; 6230, 6231, 6237, 6238 and
-  6239 at 2729); and at 2729 varps 3992, 904 and 456, the saw's charges (varbit 2514, 28), the run energy filled to 10,000 and the quest
-  rating prompt (interface 983). The machine's numbers and panels on 1648 and 1901 (varps 844, 845, 848 and 849, sound 2419) are in
+  1890-1901 and 2666-2731); the recent-quest varps (6230 twice at 515, 1648 and 1901, with 6231 to 6234 at 1901; 6230, 6231, 6237 and
+  6238 at 2729); and at 2729 varps 3992 and 904 and the saw's charges (varbit 2514, 28). The machine's numbers and panels on 1648 and 1901 (varps 844, 845, 848 and 849, sound 2419) are in
   [their own page](eyes-of-glouphrie-panel.md).

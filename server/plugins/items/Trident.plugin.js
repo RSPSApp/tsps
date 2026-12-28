@@ -21,6 +21,7 @@
  * "Trident of the Swamp" (rsprox.com c3e724855b63454b9477ec92b5ecc275 t7165, t8694-t8702).
  */
 
+const BankCharges = require("./BankCharges");
 const { definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, hitDelayFor } = require("./PoweredStaff");
 
 const TRIDENT_CHARGE_META_KEY = "trident-charges";
@@ -456,6 +457,18 @@ function enhance(event) {
   api.emitCustomEvent("trident:enhanced", { player, itemId });
 }
 
+/** What a charge of each trident costs, from the bank (docs/bank-configure-charges.md). */
+const BANK_CHARGES = [
+  ["seas", 4326, TRIDENT_MAX_CHARGES, ["COINS", COINS_PER_CHARGE]],
+  ["seas-e", 4327, ENHANCED_MAX_CHARGES, ["COINS", COINS_PER_CHARGE]],
+  ["swamp", 4330, TRIDENT_MAX_CHARGES, ["ZULRAHS_SCALES", 1]],
+  ["swamp-e", 4331, ENHANCED_MAX_CHARGES, ["ZULRAHS_SCALES", 1]],
+].map(([name, group, max, own]) => ({
+  group, attribute: `bank-charges:trident-${name}`, max,
+  materials: [["DEATH_RUNE", 1], ["CHAOS_RUNE", 1], ["FIRE_RUNE", FIRE_RUNES_PER_CHARGE], own],
+  read: getCharges, write: setCharges,
+}));
+
 module.exports = {
   name: "Trident",
   description: "Adds the tridents of the seas and the swamp, with charging, uncharging, powered-staff casting and the swamp trident's chance to venom.",
@@ -483,6 +496,7 @@ module.exports = {
     initialize(pluginApi);
     pluginApi.onItemOnNpc(enhance);
     pluginApi.onItemOnItem(chargeWithResources, { noted: false });
+    BankCharges.register(pluginApi, BANK_CHARGES);
     for (const name of [
       "Trident of the Seas", "Trident of the Seas (full)", "Trident of the Seas (o)", "Trident of the Seas (full) (o)",
       "Trident of the Seas (e)", "Trident of the Seas (e) (o)",

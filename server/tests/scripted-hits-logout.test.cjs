@@ -130,6 +130,13 @@ test("poison, venom and a boss's poison splats don't hold it", (t) => {
   assert.equal(refusal(), null);
 });
 
+test("nor do the raids' boss hits, which are marked for Dinh's bulwark alone: leaving a raid has rules of its own", () => {
+  for (const raid of ['tob/Shared.TheatreOfBlood', 'toa/Shared.TombsOfAmascut', 'cox/Shared.ChambersOfXeric']) {
+    plugin(`minigames/${raid}`).bossHit(it, 5);
+    doesNotHold();
+  }
+});
+
 test("nor do a trap, a rebound, the player's own damage or a bystander's", (t) => {
   const npc = monster(t, 'CHAOS_FANATIC');
   queue(red());

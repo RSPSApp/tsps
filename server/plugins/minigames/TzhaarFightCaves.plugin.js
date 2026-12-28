@@ -829,6 +829,13 @@ function splitTzKek(player, session, npc) {
   spawn(session, player, Npcs.TZ_KEK_5, landing());
 }
 
+/** Wiki (Dynamite(p)): refused from the inventory and on a monster; one lit on the ground still works. */
+function refuseDynamite(request) {
+  if (request.way === "ground" || !inCave(request.player)) return;
+  request.allowed = false;
+  request.message = "It's probably dangerous to set dynamite in so much heat and fire.";
+}
+
 /** Playable encounter IDs, read without starting a run or rolling rewards. */
 function describeEncounters({ npcIds }) {
   for (let wave = 1; wave < FINAL_WAVE; wave++) for (const id of waveMonsters(wave)) npcIds.add(id);
@@ -866,6 +873,7 @@ module.exports = {
     pluginApi.onCustomEvent("slayer:task-kill", jadSlayerXp);
     pluginApi.onCustomEvent("slayer:on-task-match", onTaskMatch);
     pluginApi.onCustomEvent("player:bootstrap-complete", resumeIntro);
+    pluginApi.onCustomEvent("firemaking:dynamite", refuseDynamite);
     pluginApi.onCustomEvent("welcome-screen:skip", skipWelcomeScreen);
     pluginApi.onCustomEvent("bestiary:encounters", describeEncounters);
     pluginApi.registerCommand("fightcavewave", setNextWave, core.PlayerRights.DEVELOPER, "Set the next Fight Cave wave");

@@ -485,9 +485,16 @@ function activate({ player, itemId }) {
   return true;
 }
 
+/**
+ * A trap lying on the ground is laid as it is taken: whoever may not take it may not lay it either. Ours for traps;
+ * live answers an Ironman so for another player's logs, on Take, Light and a tinderbox alike (recording 1613).
+ */
 function groundActivate({ player, groundItem, groundItemId }) {
   const kind = Object.keys(H.data.traps).find(key => H.data.traps[key].item === groundItemId);
   if (!kind) return false;
+  const permission = { player, groundItem, allow: true };
+  H.api.emitCustomEvent("ground-item:can-store", permission);
+  if (!permission.allow) return true;
   lay(player, kind, groundItem.getPosition(), null, groundItem);
   return true;
 }

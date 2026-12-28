@@ -31,10 +31,8 @@ and then asks his four ordinary questions (the menu is seen in 44d8e050 and 4489
 [47cb7ca3](https://rsprox.com/recordings/47cb7ca3962f4eb3be3ced2916a2cf40/?from=618&to=628#t620) the scroll is closed and he says
 that line at t620, and the player teleports away at t626 without continuing it).
 
-Live opens its quest rating prompt (983) in the chatbox beside the scroll; ours has none. All five also refill the player's run energy to
-100% on that tick, and send song 147 (silence, no fades) just before the jingle; ours leaves the energy as it is and sends the area's own
-track there. `busy` (12393) stays on from the talk through the scroll to the questions (read in 44d8e050 and 4489e72b); ours sends none.
-These are left to the code every quest shares. Two players closed the scroll with its own button and two with
+The rating box beside the scroll, the refilled run energy and the silence before the jingle are every quest's ([quest completion](../../quest-completion.md)).
+`busy` (12393) stays on from the talk through the scroll to the questions (read in 44d8e050 and 4489e72b); ours sends none. Two players closed the scroll with its own button and two with
 the rating prompt's; no public recording walks away from it, and ours then says nothing. The line's head is 554, as on live.
 Covered by `server/tests/tale-of-the-righteous-scroll.test.cjs`.
 
@@ -167,7 +165,7 @@ while standing at it for up to four ticks after it opened. The first tile inside
 | [be1e80f4](https://rsprox.com/recordings/be1e80f43c344a03bb0a57572c8a9f60/?from=484&to=495#t491) | t486 | t490, 1542,3570 | t491 |
 | [47cb7ca3](https://rsprox.com/recordings/47cb7ca3962f4eb3be3ced2916a2cf40/?from=412&to=422#t418) | t413 | t417, 1541,3571 | t418 |
 
-Live also sets `busy` (12393) while the line is up, and sends the recent-quests varp 6230; ours does neither. The player's head animation is 589 on both. No public recording
+Live also sets `busy` (12393) while the line is up; ours doesn't. The player's head animation is 589 on both. No public recording
 shows a player who does not stay, so the rest is ours:
 
 - A player who dies, logs out, is teleporting or is moved out of the room before the line comes has seen nothing, and sees it on the next visit.
@@ -205,8 +203,7 @@ six: 1 at [t12806](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b
 Leaving a talk before one of these lines changes nothing. The step to 12 is not in the table: it comes after a line, behind a fade
 ("Duffy's team leaves for the cave", above). Covered by `server/tests/tale-of-the-righteous-stages.test.cjs`.
 
-Not sent here: varbit 4, which live sends as the prison's crystals are all clean, and the recent-quests varps (6230 to 6236), which live changes on
-these ticks.
+Varbit 4 is sent here as the prison's crystals are all clean (see below).
 
 `server/tests/tale-of-the-righteous-mining-xp.test.cjs` covers actual
 ClientConnection/World entry and Mine/Push, base-level and pickaxe refusals,
@@ -238,7 +235,35 @@ t4898 the cast on arrival and t4901 the landing on 1625,3807, beside Archeio. Th
 not known, and the cast from her talk is taken from Archeio's.
 Covered by `server/tests/tale-of-the-righteous-teleports.test.cjs`.
 
-On live the prison is an instance of its own with a device and crystals; ours is the ordinary map, without them.
+On live the prison is an instance of its own with a device and crystals; ours builds the same private copy (see below).
+
+## Public recordings: the Tower of Magic prison
+
+Five recordings on normal worlds (revision 243) solve the prison the same way and agree:
+[44d8e050](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=674&to=795) ticks 674-795,
+[4bbd86b7](https://rsprox.com/recordings/4bbd86b7a66f4eca88f06a02cae7c9a8/?from=9532&to=9662) ticks 9532-9662,
+[2cb95ba6](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=949&to=1081) ticks 949-1081,
+[4489e72b](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=2081&to=2180) ticks 2081-2180 and
+[6a25e3c8](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b8/?from=13153&to=13276) ticks 13153-13276.
+
+Pagida's teleport lands at 1588,10199 in a built copy: the Strange Device (7598) at 1577,10199 with four invisible
+blockers (26209) under it, crystals cyan (31957) at 1574,10203, magenta (31958) at 1581,10203, yellow (31959) at
+1574,10196 and white (31960) already clean at 1581,10196, and closed gates (31953/31954) at 1577-1578,10209.
+Pushing (2572, scrape 1396) walks the device one tile a click, stopping at 1574 and 1580. Attacking it beams from
+the device to the crystal beyond: magic (waterstrike 94) from the north cleanses the yellow, melee (firestrike
+100, a weapon in hand) from the south the cyan, ranged (earthstrike 97) from the south at the east end the
+magenta. On the swing tick the beam goes out with its impact spotanim (95/101/98, height 20) on the crystal and
+its area sound (212/161/133, range 10), both delayed 60 cycles; the crystal changes two ticks later (44d8e050
+t706/708, t714/716, t770/772). The last cleanse sends varbit 6358 = 4, "The cell gates
+spring open." and iron_door_open (71), and the open gates (31955/31956) replace the closed ones; one recording
+(4489e72b t2180) then refuses an attack with "You have no reason to do that anymore." No recording attacks out of
+order, pushes north or south, or clicks a crystal or a closed gate: those are ours (see the unit's header). The
+melee weapon rule is judged on the swing tick. Items dropped in the copy move to the shared prison ground when it
+closes (portal, teleport, death or logout), keeping their owner and lifetime, and a death in it leaves the grave
+there. Until the player collects them the prison is the ordinary map, as the Quidamortem cave does; the skeleton
+stays shut until the crystals are clean.
+Read on the dusty note from the south-west skeleton opens Transcript:Dusty note's words in the long scroll; no
+recording reads it, so the presentation is ours. Covered by `server/tests/tale-of-the-righteous-prison.test.cjs`.
 
 Recordings 243/923028 (ticks 2957-2961, 2983) and 243/923982 (ticks 10294-10298,
 10357) give the action presentation. Mine sends "You swing your pickaxe at the

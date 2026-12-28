@@ -1,0 +1,124 @@
+{
+  "sourceChunk": [376, 408], "size": 13, "bounds": [3032, 3063, 3284, 3303, 0], "player": [3044, 3296, 0],
+  "ticks": { "open": 2, "out": 2, "back": 5 },
+  "crows": {
+    "cast": {
+      "marika": { "name": "Marika", "npc": "hw24_marika_cutscene", "at": [3043, 3296], "face": [3045, 3292] },
+      "crow1": { "npc": "hw24_crow", "at": [3057, 3289], "face": [3043, 3296] },
+      "crow2": { "npc": "hw24_crow", "at": [3056, 3294] },
+      "crow3": { "npc": "hw24_crow", "at": [3048, 3288] },
+      "crow4": { "npc": "hw24_crow", "at": [3051, 3291] },
+      "crow5": { "npc": "hw24_crow", "at": [3051, 3295] }
+    },
+    "talk": 20,
+    "cues": [
+      { "tick": 3, "camera": [[3061, 3284, 600], [3045, 3292, 400], 232, 0] },
+      { "tick": 4, "fadeIn": true, "sounds": [[9776, 0]] },
+      { "tick": 7, "actor": "marika", "face": [3057, 3289], "sounds": [[9785, 15]] },
+      { "tick": 7, "actor": "player", "face": [3057, 3289] },
+      { "tick": 9, "actor": "crow1", "seq": "hw24_crow_launch" },
+      { "tick": 10, "actor": "crow2", "seq": "hw24_crow_launch", "camera": [[3054, 3292, 600], [3045, 3292, 400], 5, 0] },
+      { "tick": 11, "actor": "crow3", "seq": "hw24_crow_launch" },
+      { "tick": 12, "actor": "crow1", "gone": true },
+      { "tick": 12, "actor": "crow4", "seq": "hw24_crow_launch" },
+      { "tick": 13, "actor": "crow2", "gone": true },
+      { "tick": 13, "actor": "crow5", "seq": "hw24_crow_launch" },
+      { "tick": 14, "stage": 32, "scarecrow": "hw24_crow_group_land", "sounds": [[2058, 5], [9775, 2]] },
+      { "tick": 14, "actor": "crow3", "gone": true },
+      { "tick": 14, "actor": "marika", "face": [3045, 3292] },
+      { "tick": 14, "actor": "player", "face": [3045, 3292] },
+      { "tick": 15, "actor": "crow4", "gone": true },
+      { "tick": 16, "actor": "crow5", "gone": true }
+    ]
+  },
+  "pete": {
+    "cast": {
+      "marika": { "name": "Marika", "npc": "hw24_marika_cutscene", "at": [3043, 3296], "face": [3045, 3292] },
+      "pete": { "name": "Postie Pete", "npc": "hw24_postie_pete", "at": [3045, 3289], "face": [3043, 3296] }
+    },
+    "talk": 7,
+    "cues": [
+      { "tick": 3, "jingle": 148, "camera": [[3047, 3288, 400], [3043, 3295, 200], 232, 100] },
+      { "tick": 4, "fadeIn": true, "actor": "player", "face": "pete" },
+      { "tick": 5, "actor": "pete", "walk": [3044, 3290] },
+      { "tick": 5, "actor": "player", "face": [3044, 3290] },
+      { "tick": 5, "actor": "marika", "face": [3044, 3290] },
+      { "tick": 6, "actor": "pete", "walk": [3043, 3291] },
+      { "tick": 7, "actor": "pete", "walk": [3043, 3292], "camera": [[3050, 3295, 400], [3043, 3295, 200], 5, 0] },
+      { "tick": 9, "actor": "pete", "walk": [3043, 3293] },
+      { "tick": 11, "actor": "pete", "walk": [3043, 3294] },
+      { "tick": 12, "actor": "pete", "walk": [3043, 3295] }
+    ],
+    "packets": { "talk": 1, "cues": [{ "tick": 0, "actor": "marika", "seq": "human_pickupfloor", "sounds": [[2437, 0]] }] },
+    "field": { "talk": 3, "cues": [{ "tick": 0, "actor": "pete", "face": [3052, 3295] }] },
+    "lines": {
+      "Thank you!": [{ "tick": 1, "actor": "pete", "face": "marika" }, { "tick": 1, "actor": "marika", "face": "pete" }],
+      "You're making me blush.": [{ "tick": 0, "actor": "pete", "face": "marika" }],
+      "Aww, that's why": [{ "tick": 0, "camera": [[3044, 3290, 400], [3043, 3295, 200], 5, 0] }],
+      "Wait, wait!": [{ "tick": 0, "actor": "pete", "seq": "postie_pete_tele", "delay": 5, "say": "Now, how's this thing work again...?", "sounds": [[9812, 0]] }],
+      "Oh, he's gone": [{ "tick": 0, "actor": "pete", "gone": true }],
+      "You have to be quick": [{ "tick": 0, "actor": "marika", "face": "player" }]
+    },
+    "right": ["Perfect timing!", "Thank you!", "You're making me blush."],
+    "leaves": 40
+  },
+  "cat": {
+    "cast": {
+      "marika": { "name": "Marika", "npc": "hw24_marika_cutscene", "at": [3043, 3296], "face": [3045, 3292] },
+      "cat": { "name": "Ghost Cat", "npc": "hw24_ghost_cat", "at": [3043, 3291], "face": [3043, 3296] }
+    },
+    "talk": 4,
+    "cues": [
+      { "tick": 3, "camera": [[3047, 3288, 400], [3043, 3295, 200], 232, 100] },
+      { "tick": 4, "fadeIn": true, "actor": "cat", "seq": "hw24_cat_spawn" }
+    ],
+    "hiss": {
+      "talk": 8,
+      "cues": [
+        { "tick": 1, "actor": "cat", "face": [3045, 3292] },
+        { "tick": 2, "actor": "cat", "seq": "cat_archback", "delay": 10, "say": "Hiss!", "scarecrow": "hw24_crow_group_takeoff", "sounds": [[9818, 10], [9798, 31]] },
+        { "tick": 3, "actor": "marika", "face": [3043, 3291] },
+        { "tick": 5, "camera": [[3050, 3295, 400], [3043, 3295, 200], 5, 0] },
+        { "tick": 6, "actor": "cat", "walk": [3043, 3295] },
+        { "tick": 8, "scarecrow": "hw24_crow_group_land", "sounds": [[9775, 2]] }
+      ]
+    },
+    "gestures": {
+      "talk": 40,
+      "cues": [
+        { "tick": 0, "step": [1, -1], "times": 8 },
+        { "tick": 0, "actor": "marika", "face": "cat" },
+        { "tick": 3, "actor": "cat", "face": [3043, 3296], "say": "MeoooOoOoOooOoooOOOoo", "sounds": [[9811, 0]] },
+        { "tick": 6, "actor": "marika", "seq": "human_pickupfloor", "sounds": [[2437, 0]] },
+        { "tick": 8, "step": [1, 0], "times": 1 },
+        { "tick": 8, "actor": "cat", "seq": "cat_rollingover", "sounds": [[9810, 4], [9773, 24], [9808, 32], [9799, 44], [9802, 51], [9813, 60]] },
+        { "tick": 11, "actor": "marika", "seq": "emote_cry", "sounds": [[9772, 16], [9772, 32], [9772, 48], [9772, 64]] },
+        { "tick": 13, "actor": "cat", "seq": "cat_lay_down", "sounds": [[9793, 4], [9807, 14]] },
+        { "tick": 14, "actor": "cat", "seq": "cat_sleep_ready" },
+        { "tick": 17, "actor": "cat", "seq": "cat_get_up", "sounds": [[9791, 0]] },
+        { "tick": 20, "actor": "marika", "seq": "emote_jump_with_joy", "sounds": [[9804, 4], [9777, 35]] },
+        { "tick": 22, "actor": "cat", "seq": "cat_leap", "sounds": [[9784, 0], [9783, 40], [9803, 48]] },
+        { "tick": 24, "actor": "marika", "seq": "human_pickupfloor", "sounds": [[2437, 0]] },
+        { "tick": 26, "actor": "cat", "seq": "cat_rollingover", "sounds": [[9810, 4], [9773, 24], [9808, 32], [9799, 44], [9802, 51], [9813, 60]] },
+        { "tick": 28, "actor": "marika", "seq": "emote_blow_kiss", "sounds": [[9787, 18], [9790, 25]] },
+        { "tick": 30, "actor": "cat", "seq": "cat_paw", "sounds": [[9786, 4], [9794, 55]] },
+        { "tick": 32, "actor": "cat", "seq": "hw24_cat_despawn" },
+        { "tick": 36, "actor": "marika", "seq": "emote_wave", "sounds": [[9780, 16], [9780, 32], [9780, 48]] }
+      ]
+    },
+    "lines": {
+      "I can see something.": [{ "tick": 0, "actor": "player", "face": "cat" }],
+      "It looks like a ghost?": [{ "tick": 0, "actor": "player", "face": "cat" }],
+      "A ghost cat?": [{ "tick": 0, "actor": "player", "face": "cat" }],
+      "Is it a cat?": [{ "tick": 0, "actor": "marika", "face": [3043, 3291], "sounds": [[339, 0]] }],
+      "MeoOoo": [{ "tick": 0, "sounds": [[9811, 0]] }],
+      "Marika!": [{ "tick": 0, "sounds": [[9811, 0]] }],
+      "Is it you?": [{ "tick": 0, "actor": "marika", "face": "cat" }, { "tick": 0, "actor": "cat", "face": "marika" }],
+      "No! Not you!": [{ "tick": 0, "actor": "marika", "face": "player" }],
+      "Are you the one": [{ "tick": 0, "actor": "marika", "face": "cat" }],
+      "No... For my loved": [{ "tick": 0, "actor": "marika", "face": "player" }]
+    },
+    "right": ["Is it you?"],
+    "leaves": 57
+  }
+}

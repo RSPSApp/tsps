@@ -11,6 +11,17 @@ const { END, npcSays, playerSays, run, pick } = S;
 
 const THIEVING_XP = 8;
 const POCKET_LEVEL = 30;
+/** The Wiki's Rocky page: the pet's base chance a pocket. */
+const PET_BASE = 257211;
+/** The first pocket has 3 coins (rsprox.com 32902c15, t30716; 31fc40d3, t3036; 92150fad, t1230), and each after it 5. */
+const FIRST_POCKET = 3, POCKET = 5;
+/**
+ * The arrow over the villager, however soon the pocket is picked (rsprox.com 32902c15: t30842 to 30857, picked at 30849).
+ * Ours: that he can be picked for as long; the Wiki only says the urchin has to be asked again once the moment has passed.
+ */
+const ARROW_TICKS = 15;
+const CURRENT_HINT_ARROW = 14192;
+const VILLAGER_HINT = 7; // rsprox.com 32902c15, t30842
 const PICK_TICKS = 3; // the click at t1894, the pocket at t1897
 const CAUGHT_SAYS = 2; // t1927
 const CAUGHT_THREATENS = 4; // t1929
@@ -27,15 +38,22 @@ const URCHIN_REACH = 10;
 const ONLOOKER_REACH = 15;
 /** The Wiki's knock-out chart, the same for every target: 80/240 out of 256. */
 const KNOCK_OUT_CHART = [80, 240];
+/**
+ * What each kind of villager says on waking: rsprox.com fbaa54ea, t2021 (6139); 9a73aee7, t998 (6140); 32902c15, t31282 and
+ * 286705da, t121 (6141). Ours, from those four: that it goes by the kind.
+ */
+const WAKING_WORDS = Object.freeze(["My head hurts.", "Ow, my poor head.", "Ouch, my head."]);
 const URCHIN_LINES = Object.freeze(["Hey you, camel features! Come here.", "???"]);
 const VILLAGER_LINES = Object.freeze(["I know your game, guttersnipe.", "You won't fool anyone with that trick again."]);
 
-module.exports = function createVillagers(api, ids, state, script, scenes) {
+module.exports = function createVillagers(api, ids, state, script, scenes, stay) {
   const { core } = api;
   const { NPC, SEQ, SOUND, SPOTANIM } = ids;
   /** npc -> the player who knocked it out. */
   const unconscious = new Map();
   const pocketing = new WeakSet();
+  /** player -> the villager the urchin has for them, and until when: { villager, until }. */
+  const distracted = new WeakMap();
   let random = Math.random;
 
   const isVillager = (npc, player) => NPC.VILLAGERS.has(npc.getContentId?.(player) ?? npc.getId());
@@ -43,9 +61,12 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
   const spam = (player, text) => player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, text);
   const animate = (actor, id, delay = 0) => actor.performAnimation(new core.Animation(id, delay));
   const sound = (player, id, delay = 0) => player.getPacketSender().sendSound(id, 1, delay);
-  /** Still at the villager when a delay ends: a teleport in between ends it. */
-  const near = (player, npc) => player.getHitpoints() > 0 && player.getLocation().isWithinDistance(npc.getLocation(), 3);
+  /** As far as a walk may take the player from an attempt still under way, and from the villager as it ends. */
+  const REACH = 3;
+  const near = (player, npc) => player.getLocation().isWithinDistance(npc.getLocation(), REACH);
   const isUnconscious = (npc) => unconscious.has(npc);
+  /** feud_closest_villager: which of the three villagers it is (rsprox.com 32902c15, t30839: 1; 286705da, t36: 2). */
+  const kindOf = (npc) => Math.max(1, NPC.VILLAGER_KINDS.indexOf(npc.getId()) + 1);
 
   function nearestVillager(player, from, reach) {
     let nearest = null, best = reach + 1;
@@ -61,57 +82,81 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
 
   // ------------------------------------------------------------------------------------------- Pickpocketing
 
+  const now = () => core.World.getProcessCycle();
+  const skilled = (player) => player.getSkillManager().getCurrentLevel(core.Skill.THIEVING) >= POCKET_LEVEL;
+  const payout = (stage, out) => !out && stage === STAGE.POCKET_JOB ? FIRST_POCKET : POCKET;
+  const room = (player, amount) => player.getInventory().getAddableAmount(new core.Item(ids.ITEM.COINS, amount)) === amount;
+  /** The Wiki's quest page: only the villager the urchin has distracted, and only while it lasts. */
+  const isDistracted = (player, npc) => distracted.get(player)?.villager === npc && now() < distracted.get(player).until;
+
   function pickpocket(event) {
     const { player, npc } = event;
     if (!isVillager(npc, player)) return false;
     event.handled = true;
     if (pocketing.has(player)) return;
     if (player.getTimers().has(core.TimerKey.STUN)) return spam(player, "You're stunned!");
-    if (player.getSkillManager().getCurrentLevel(core.Skill.THIEVING) < POCKET_LEVEL) {
+    if (!skilled(player)) {
       return script.alone(player, event.npcId, [S.statement(`You need level ${POCKET_LEVEL} thieving to pick the villager's pocket.`)]);
     }
-    const inventory = player.getInventory();
-    if (inventory.getFreeSlots() < 1 && inventory.getAmount(ids.ITEM.COINS) < 1) return inventory.full();
     const stage = state.getStage(player);
     // The Wiki's quest page: it always fails until the Operator asks for it; after that pocket it needs a trick.
     const out = isUnconscious(npc);
-    const works = out || stage === STAGE.POCKET_JOB || stage === STAGE.DISTRACTED;
+    if (!room(player, payout(stage, out))) return player.getInventory().full();
     player.setPositionToFace(npc.getLocation());
     pocketing.add(player);
-    if (works) {
-      player.getMovementQueue().reset();
-      player.getMovementQueue().setBlockMovement(true); // held from t1895 to t1897
-      scenes.later(player, PICK_TICKS, () => {
-        player.getMovementQueue().setBlockMovement(false);
-        if (near(player, npc)) picked(player, npc, out);
+    const there = stay.act(player, { reach: REACH, boxes: false });
+    if (out && stage > STAGE.KNOCKED_OUT && stage < STAGE.COMPLETE) { // one pocket is all the Operator asked for (rsprox.com 286705da, t116)
+      return void scenes.later(player, 1, () => {
+        pocketing.delete(player);
+        if (there()) player.sendMessage("You fail to pick the villager's pocket.");
       });
     }
-    else caught(player, npc);
+    const works = out || stage === STAGE.POCKET_JOB || (stage === STAGE.DISTRACTED && isDistracted(player, npc));
+    if (works) {
+      const steps = player.getMovementQueue();
+      steps.reset();
+      steps.setBlockMovement(true); // held from t1895 to t1897
+      // Onto the villager's tile, in all three pockets (rsprox.com 32902c15, t30714, t30847 and t31276; 286705da, t43 and t113).
+      scenes.later(player, 1, () => {
+        steps.setBlockMovement(false);
+        if (there()) steps.reset().addSteps(npc.getLocation());
+      });
+      scenes.later(player, 2, () => { if (there()) steps.setBlockMovement(true); });
+      scenes.later(player, PICK_TICKS, () => {
+        steps.setBlockMovement(false);
+        if (there() && near(player, npc)) picked(player, npc, out);
+      });
+    }
+    else caught(player, npc, there);
     scenes.later(player, works ? PICK_TICKS : CAUGHT_HITS, () => pocketing.delete(player));
   }
 
   function picked(player, npc, out) {
     if (!alive(npc)) return;
+    // Both as they are now: a boost can have run out since the click, and the last slot been filled.
+    if (!skilled(player)) return void player.sendMessage(`You need level ${POCKET_LEVEL} thieving to pick the villager's pocket.`);
+    const amount = payout(state.getStage(player), out);
+    if (!room(player, amount)) return void player.getInventory().full();
     animate(player, out ? SEQ.PICKPOCKET_UNCONSCIOUS : SEQ.PICKPOCKET);
     sound(player, SOUND.PICK);
     player.sendMessage("You pick the villager's pocket.");
-    // 3, 5 and 5 coins in the recording, always 5 on the Wiki.
-    player.getInventory().adds(ids.ITEM.COINS, 5);
+    player.getInventory().adds(ids.ITEM.COINS, amount);
     if (!out) player.getSkillManager().addExperiences(core.Skill.THIEVING, THIEVING_XP);
+    api.emitCustomEvent("pets:skilling-roll", { player, skill: core.Skill.THIEVING, petBase: PET_BASE, handled: false });
     if (out) return void state.advance(player, STAGE.KNOCKED_OUT, STAGE.POCKET_THREE);
-    if (state.advance(player, STAGE.DISTRACTED, STAGE.POCKET_TWO)) player.getPacketSender().clearHintArrow();
-    else state.advance(player, STAGE.POCKET_JOB, STAGE.POCKET_ONE);
+    if (!state.advance(player, STAGE.DISTRACTED, STAGE.POCKET_TWO)) state.advance(player, STAGE.POCKET_JOB, STAGE.POCKET_ONE);
   }
 
   /** t1925-1931. */
-  function caught(player, npc) {
+  function caught(player, npc, there) {
     scenes.later(player, CAUGHT_SAYS, () => {
+      if (!there()) return;
       player.sendMessage("You fail to pick the villager's pocket.");
       npc.forceChat("I know your tricks, thief.");
     });
-    scenes.later(player, CAUGHT_THREATENS, () => npc.forceChat("You won't get my purse."));
+    scenes.later(player, CAUGHT_THREATENS, () => there() && npc.forceChat("You won't get my purse."));
     scenes.later(player, CAUGHT_HITS, () => {
-      if (!alive(npc) || !near(player, npc)) return;
+      if (!alive(npc) || !there() || !near(player, npc)) return;
       npc.setPositionToFace(player.getLocation());
       animate(npc, SEQ.VILLAGER_PUNCH);
       animate(player, SEQ.PLAYER_STUNNED);
@@ -125,7 +170,7 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
 
   // ------------------------------------------------------------------------------------------- The distraction
 
-  /** Stage 7 (t1942-1964). */
+  /** Stage 7 (t1942-1964), and 8 again when the moment has passed (the Wiki). */
   function distraction(event) {
     const steps = script.variant("picking-another-pocket-talking-to-a-street-urchin");
     const urchin = event.npc;
@@ -133,13 +178,25 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
       pick((player) => {
         const villager = nearestVillager(player, urchin.getLocation(), URCHIN_REACH);
         if (!villager) return [npcSays("Listen, you're crazy. I can't see anyone to distract."), END];
-        state.set(player, "closestVillager", 1);
+        state.set(player, "closestVillager", kindOf(villager));
         return [npcSays("Okay, I see them. Here I go!"), run((who) => {
-          if (!state.advance(who, STAGE.POCKET_ONE, STAGE.DISTRACTED)) return;
+          if (!state.advance(who, STAGE.POCKET_ONE, STAGE.DISTRACTED) && state.getStage(who) !== STAGE.DISTRACTED) return;
+          const moment = { villager, until: now() + ARROW_TICKS };
+          distracted.set(who, moment);
           urchin.forceChat(URCHIN_LINES[0]);
           villager.setPositionToFace(urchin.getLocation());
           villager.forceChat("Excuse me?");
-          who.getPacketSender().sendEntityHint(villager);
+          const sender = who.getPacketSender();
+          state.varbit(who, CURRENT_HINT_ARROW, VILLAGER_HINT);
+          sender.sendEntityHint(villager);
+          const generation = sender.getHintArrowGeneration();
+          scenes.later(who, ARROW_TICKS, () => {
+            if (distracted.get(who) !== moment) return; // asked again meanwhile: the arrow is the new one's
+            distracted.delete(who);
+            if (sender.getHintArrowGeneration() !== generation) return;
+            sender.clearHintArrow();
+            state.varbit(who, CURRENT_HINT_ARROW, 0);
+          });
         })];
       })];
   }
@@ -150,16 +207,21 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
     return [
       playerSays("Hey there!"), npcSays("Hi! Do you want to go rob some more people? I could do with some more money."),
       playerSays("Okay, let's do it again."),
-      S.wait((player, resume) => {
+      S.wait((player, resume, talk) => {
         const villager = nearestVillager(player, urchin.getLocation(), URCHIN_REACH);
         if (!villager) return resume();
-        state.set(player, "closestVillager", 2);
+        state.set(player, "closestVillager", kindOf(villager));
         state.set(player, "urchinAgain", 0);
         const exchange = (at) => { urchin.forceChat(URCHIN_LINES[at]); villager.forceChat(VILLAGER_LINES[at]); };
         exchange(0);
-        scenes.later(player, 2, () => { exchange(1); resume(); });
+        const going = stay.going(talk);
+        scenes.later(player, 2, () => {
+          if (!going()) return;
+          exchange(1);
+          resume();
+        });
       }),
-      pick((player) => (state.get(player, "closestVillager") === 2
+      pick((player) => (!state.get(player, "urchinAgain") && state.get(player, "closestVillager")
         ? [playerSays("I think I need to try a different tactic. Sorry, kid!"), npcSays("Well do you need any information then?"), hooks.urchinAgain()]
         : [npcSays("There doesn't seem to be anyone around to rob at the moment. Perhaps we can try again later."), END])),
     ];
@@ -216,6 +278,7 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
     if (!ready(event)) return event.handled === true;
     const { player, npc } = event;
     if (isUnconscious(npc)) return void player.sendMessage("I can't do that. They're unconscious.");
+    if (!skilled(player)) return void player.sendMessage(`You need a Thieving level of at least ${POCKET_LEVEL} to do this.`); // Blackjacking.Thieving's words
     if (onlooker(player, npc)) return void player.sendMessage("Perhaps I shouldn't do this just yet. I think someone will see me.");
     npc.setFollowing(null);
     npc.getMovementQueue().reset();
@@ -230,7 +293,9 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
     unconscious.set(npc, player);
     npc.getMovementQueue().setBlockMovement(true);
     state.varbit(player, VARBIT.SAPPED, 1);
+    const there = stay.act(player, { reach: REACH, boxes: false });
     scenes.later(player, 1, () => {
+      if (!there()) return;
       player.sendMessage("You smack the villager over the head and render them unconscious.");
       npc.forceChat("Zzzzzz");
       player.getSkillManager().addExperiences(core.Skill.THIEVING, THIEVING_XP);
@@ -244,7 +309,7 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
     if (!unconscious.delete(npc)) return;
     npc.getMovementQueue().setBlockMovement(false);
     animate(npc, SEQ.WAKE);
-    npc.forceChat("Ouch, my head.");
+    npc.forceChat(WAKING_WORDS[kindOf(npc) - 1]);
   }
 
   const hooks = { urchinAgain: null };

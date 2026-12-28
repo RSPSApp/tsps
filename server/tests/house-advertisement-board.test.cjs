@@ -1,5 +1,7 @@
 // The house advertisement board: advertising, the listing rows, removal and entering from a row.
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { before, test } = require('node:test');
 require('../dist/Server').Server.installProductionPathResolver();
@@ -292,6 +294,40 @@ test('a guest can enter an advertised house its owner has not opened', async (t)
   assert.deepEqual(guest.messages, []);
 });
 
+test('a renamed owner is listed and visited by display name, or by the held earlier one', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'house-names-'));
+  const { DisplayNames } = core, before = process.env[DisplayNames.FILE_ENV];
+  process.env[DisplayNames.FILE_ENV] = path.join(dir, 'display-names.json');
+  DisplayNames.reset();
+  t.after(() => {
+    if (before === undefined) delete process.env[DisplayNames.FILE_ENV]; else process.env[DisplayNames.FILE_ENV] = before;
+    DisplayNames.reset();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const owner = actor(t, 'advlogin');
+  const rename = (name, holdMs) => { DisplayNames.set('advlogin', name, Date.now(), holdMs); owner.player.setDisplayName(name); };
+  rename('First Name', 0);
+  rename('Second Name', 60_000);
+  advertise(owner);
+  House.enterHouse(owner.player, false);
+  const house = House.houseFor(owner.player);
+  const visitor = actor(t, 'advvisitor');
+  await enterRow(visitor, 'Second Name');
+  assert.ok(House.houseFor(visitor.player) === house, 'entered from the row');
+  for (const [name, expected] of [['first name', house], ['advlogin', null]]) {
+    const friend = actor(t, `adv${expected ? 'held' : 'login'}guest`);
+    const id = require('../plugins/skills/construction/Estate.Construction').HOUSE_LOCATIONS.find(place => place.id === YANILLE).portal;
+    const location = friend.player.getLocation();
+    PluginManager.emitObjectInteraction({ player: friend.player, object: new GameObject(id, location, 10, 0, null),
+      definition: ObjectDefinition.forId(id), objectId: id, clickType: 4,
+      location: { x: location.getX(), y: location.getY(), z: location.getZ() }, handled: false });
+    await friend.connection.dispatch([{ type: 'dialogue_input', value: name }]);
+    friend.connection.processTurnPackets();
+    for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
+    assert.ok(House.houseFor(friend.player) === expected, `${name}: ${friend.messages}`);
+  }
+});
+
 async function enterRow(who, name) {
   boardClick(who.player, 1);
   assert.ok(rows(who).some(([, text]) => text.startsWith(`${name}|`)), `${name} is listed`);
@@ -328,9 +364,12 @@ test("a house whose owner's privacy shuts the viewer out stays listed but cannot
   House.enterHouse(owner.player, false);
   owner.player.getRelations().setChatModes(0, 2, 0); // private chat off
   const viewer = actor(t, 'advprivview');
+  const typed = [];
+  t.mock.method(viewer.player.getPacketSender(), 'sendTypedMessage', (type, text) => { typed.push([type, text]); });
   await enterRow(viewer, 'advprivate');
   assert.equal(House.houseFor(viewer.player), null);
-  assert.deepEqual(viewer.messages, ['That player is offline, or has privacy mode enabled.']);
+  assert.deepEqual(typed, [[4, 'That player is offline, or has privacy mode enabled.']]);
+  assert.deepEqual(viewer.messages, []);
 });
 
 // rsprox_transcripts/229/00247.txt: the open board reloads every 50 ticks from opening (hourglass -1, then

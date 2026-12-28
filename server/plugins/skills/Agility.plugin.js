@@ -1,11 +1,13 @@
 const { actionExperience } = require("./SkillActions");
 const { LAST_SLIDE_ATTRIBUTE } = require("./agility/Constants.Agility");
 const ObstacleRunner = require("./agility/ObstacleRunner.Agility");
+const MithGrapple = require("./agility/MithGrapple.Agility");
 const { COURSES } = require("./agility/courses/Courses.Agility");
 const Pyramid = require("./agility/courses/AgilityPyramid.Agility");
 const { SHORTCUTS } = require("./agility/shortcuts/Shortcuts.Agility");
 const { LAPS_ATTRIBUTE: ARENA_LAPS_ATTRIBUTE } = require("../minigames/brimhavenagilityarena/Shared.BrimhavenAgilityArena");
 const KaruulmPipe = require("./agility/shortcuts/KaruulmPipe.Agility");
+const MeiyerditchCave = require("./agility/shortcuts/MeiyerditchCave.Agility");
 
 /** Attribute holding { course, index } for the lap in progress. */
 const PROGRESS_ATTRIBUTE = "agility.progress";
@@ -415,6 +417,52 @@ function lapCountsText(player) {
     + `<br>Miscellaneous Course:<br><br>${OTHER_LAP_ROWS.map(row).join("")}`;
 }
 
+/** Bobawu, who counts the Ape Atoll laps (Transcript:Bobawu), by his talk and by his "Lap-count". */
+const BOBAWU_PAGE = "Bobawu";
+const BOBAWU_COURSE = "ape-atoll";
+const BOBAWU_QUESTION = "How many laps have I done?";
+const BOBAWU_QUEST = "monkey_madness_ii";
+/** Step id -> whether that answer is for a player with this many laps; the last three are the option's own. */
+const BOBAWU_ANSWERS = new Map([
+  ["yaqAXC", (laps) => laps === 0], ["5-bzmV", (laps) => laps === 1], ["Vddj4X", (laps) => laps > 1],
+  ["xbhZqu", (laps) => laps === 0], ["xY5Ruz", (laps) => laps === 1], ["Xv2ATp", (laps) => laps > 1],
+]);
+/** Both his "How many laps have I done?" and his "What can you offer me?" turn a player away before Monkey Madness II. */
+const BOBAWU_REFUSALS = new Set(["o64StY", "ln4NaQ"]);
+
+const apeAtollLaps = (player) => getLaps(player)[BOBAWU_COURSE] | 0;
+const talksAsBobawu = (playing) => playing?.page === BOBAWU_PAGE;
+
+function countsLapsFor(player) {
+  const quest = { player, key: BOBAWU_QUEST, complete: false };
+  pluginApi.emitCustomEvent("quest:is-complete", quest);
+  return quest.complete === true;
+}
+
+function bobawuCondition({ player, stepId, playing }) {
+  if (!player || !talksAsBobawu(playing)) return null;
+  if (BOBAWU_REFUSALS.has(stepId)) return !countsLapsFor(player);
+  return BOBAWU_ANSWERS.get(stepId)?.(apeAtollLaps(player)) ?? null;
+}
+
+function bobawuLine(event) {
+  if (!talksAsBobawu(event.playing) || !String(event.text).includes("[number] laps")) return;
+  event.text = event.text.replace("[number]", apeAtollLaps(event.player).toLocaleString("en-US"));
+}
+
+/** The option's transcript has no answer for a player he does not count for: that is his talk's. */
+function bobawuLapCount({ player, npc, npcId }) {
+  const request = countsLapsFor(player)
+    ? { player, npc, npcId, variant: { page: BOBAWU_PAGE, variant: "lap-count" }, exact: true }
+    : { player, npc, npcId, variant: { page: BOBAWU_PAGE, variant: "without-a-greegree-equipped" }, exact: true, select: lapAnswer };
+  pluginApi.emitCustomEvent("npc-dialogue:start", request);
+  return request.handled === true;
+}
+
+function lapAnswer(steps) {
+  return steps.find((step) => step.type === "choice")?.options.find((option) => option.text === BOBAWU_QUESTION)?.steps.slice(1);
+}
+
 function viewLaps({ player }) {
   const sender = player.getPacketSender();
   // toplevel_mainmodal_open [-1, -1] comes first in both captures (rec 3247 tick 1985, rec 3248 tick 728).
@@ -787,9 +835,14 @@ function attemptObstacle(player, context, entry) {
       return;
     }
   }
-  if (obstacle.confirm && !context.confirmed) {
-    confirmObstacle(player, context, entry, obstacle.confirm);
-    return;
+  if (!context.confirmed) {
+    // Content may ask first ("agility:confirm": Karuulm's heat warning).
+    const request = { player, objectId, location: context.obj, confirm: obstacle.confirm ?? null };
+    pluginApi.emitCustomEvent("agility:confirm", request);
+    if (request.confirm) {
+      confirmObstacle(player, context, entry, request.confirm);
+      return;
+    }
   }
   // `forceFail` gives the failure the player gets whatever they roll (Ape Atoll without a greegree).
   const forced = obstacle.forceFail?.(context) ?? null;
@@ -811,7 +864,13 @@ function attemptObstacle(player, context, entry) {
   if (startMessage) {
     ObstacleRunner.sendMessage(player, startMessage);
   }
-  ObstacleRunner.run(context, steps, {
+  // The grapple may break as it is untied: where a script's steps say (`context.untieGrapple`), or as the crossing ends.
+  let untied = obstacle.method !== "grapple";
+  const untieGrapple = () => {
+    if (!untied) MithGrapple.untie(core, player);
+    untied = true;
+  };
+  ObstacleRunner.run({ ...context, untieGrapple }, steps, {
     render: success ? obstacle.render : fail?.render ?? obstacle.render,
     // Course obstacles, and shortcuts whose entry says `busy` (captured with BUSY on).
     busyVarbit: obstacle.course != null || obstacle.busy === true,
@@ -822,6 +881,7 @@ function attemptObstacle(player, context, entry) {
       if (!completed) obstacle.onCancel?.(player);
       finishObstacle(player, obstacle, success, completed, fail, lapStart);
       if (completed && success) {
+        untieGrapple();
         // A shortcut's own name (agility-shortcuts.json's, "Stepping stone (Shilo Village)"); a course obstacle has none.
         const event = { player, objectId, location: context.obj, shortcut: obstacle.course ? null : obstacle.name ?? null };
         if (obstacle.method) event.method = obstacle.method;
@@ -854,18 +914,29 @@ function attemptObstacle(player, context, entry) {
 
 /**
  * A shortcut whose message box comes first (`confirm`): the crossing starts when the player continues
- * it, from where they then stand, and is checked again then. Closing the box (walking off) drops it.
+ * it, and is checked again then. Closing the box (walking off) drops it, and the answer counts only
+ * while the player is still at the obstacle.
+ * With a `question` the box leads to its `yes` and `no` options, and only `yes` crosses.
  */
-function confirmObstacle(player, context, entry, { mesbox }) {
-  const chain = new core.DialogueChainBuilder();
-  chain.add(new core.StatementDialogue(0, mesbox));
-  chain.add(new core.ActionDialogue(1, { execute: () => {
+function confirmObstacle(player, context, entry, { mesbox, question, yes, no }) {
+  const close = () => {
     player.getDialogueManager().reset();
     player.getPacketSender().sendInterfaceRemoval();
+  };
+  const from = player.getLocation().clone();
+  const area = player.getPrivateArea?.() ?? null;
+  const cross = () => {
+    close();
+    if (!player.getLocation().equals(from) || (player.getPrivateArea?.() ?? null) !== area) return;
     if (ObstacleRunner.isBusy(player)) return;
     const fresh = context.object ? objectContext(player, context.object) : tileContext(player, entry);
     attemptObstacle(player, { ...fresh, confirmed: true }, entry);
-  } }));
+  };
+  const chain = new core.DialogueChainBuilder();
+  chain.add(new core.StatementDialogue(0, mesbox));
+  chain.add(question
+    ? new core.OptionDialogue(1, { executeOption: (option) => (Number(option) === 1 ? cross() : close()) }, yes, no).setTitle(question)
+    : new core.ActionDialogue(1, { execute: cross }));
   player.getDialogueManager().startDialogues(chain);
 }
 
@@ -1036,6 +1107,7 @@ module.exports = {
     ItemOnGroundManager = api.getItemOnGroundManager();
     ObstacleRunner.init(api);
     KaruulmPipe.init(api);
+    MeiyerditchCave.init(api);
 
     api.persistAttribute(PROGRESS_ATTRIBUTE);
     api.persistAttribute(LAPS_ATTRIBUTE);
@@ -1044,6 +1116,9 @@ module.exports = {
     api.persistAttribute(LAST_SLIDE_ATTRIBUTE, 0);
     api.persistAttribute(Pyramid.PYRAMID_TOP_ATTRIBUTE, false);
     api.onNpcInteraction("Grace", { "View Laps": viewLaps, "Toggle Counter": toggleLapCounter });
+    api.onNpcInteraction("Bobawu", { "Lap-count": bobawuLapCount });
+    api.onNpcDialogueCondition(bobawuCondition);
+    api.onCustomEvent("npc-dialogue:line", bobawuLine);
     api.onCustomEvent("npc-dialogue:action", openLapCounterFromDialogue);
     api.onObjectRoute(routeToObstacle);
     api.onObjectFirstClick([...OBSTACLES_BY_OBJECT.keys()], operateObstacle);
@@ -1065,6 +1140,7 @@ module.exports = {
     api.onCustomEvent("agility:course-find-taken", courseFindTaken);
     api.onCustomEvent("agility:roll-mark", rollMarkForContent);
     api.onCustomEvent("interface:closed", KaruulmPipe.boxClosed);
+    api.onCustomEvent("interface:closed", MeiyerditchCave.lineClosed);
 
     api.log("registered", {
       courses: COURSES.length,

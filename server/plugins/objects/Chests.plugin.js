@@ -33,6 +33,8 @@ const MORE_PAIRS = [
   // The Observatory dungeon's, Chests.ObservatoryQuest.js answers their Search
   ["qip_obs_keep_chest_closed", "qip_obs_keep_chest_open"], // 25391, 25392
   ["shutdungeonchest", "opendungeonchest"], // 2191, 2194
+  // 5162, 5163: the mausoleum's (rsprox.net 370 ticks 3934-3939); Graves.CreatureOfFenkenstrain.js answers its Search
+  ["fenk_chest_closed", "fenk_chest_open"],
   ["sote_trinket_chest", "sote_trinket_chest_open"], // 35835, 35836: Lletya; MourningsEndPartII.Quest.js answers its Search
 ];
 /**

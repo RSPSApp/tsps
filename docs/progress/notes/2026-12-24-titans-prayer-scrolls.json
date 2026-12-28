@@ -1,8 +1,0 @@
-{
-  "item": "Bosses/Royal Titans",
-  "note": "2026-12-24, branch fix/titans-prayer-scrolls: Branda's Mystic vigour and Eldric's Deadeye prayer scroll are no longer rolled for a claimant who has read theirs (Wiki). Verified by server/tests/royal-titans-primary-rolls.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/bosses/royaltitans/Corpse.RoyalTitans.js",
-    "server/tests/royal-titans-primary-rolls.test.cjs"
-  ]
-}

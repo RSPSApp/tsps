@@ -1,11 +1,11 @@
 "use strict";
 const {metadata}=require('../QuestList.QuestRuntime');
 const normalize=value=>String(value).toLowerCase().replace(/[^a-z0-9]/g,'');
-/** Cache DB requirements, checked against authoritative unboosted player state. */
-function createEligibility({cache,Skill,getQuests,tutorialAvailable=()=>true}) {
+/** Cache DB requirements, checked against authoritative unboosted player state. `defenceWaived`: a game mode asks no quest's Defence level. */
+function createEligibility({cache,Skill,getQuests,tutorialAvailable=()=>true,defenceWaived=()=>false}) {
  return player=>{
   const all=metadata(cache),quests=getQuests(),manager=player.getSkillManager?.();
-  const skills=Skill?.values()||[];
+  const skills=Skill?.values()||[],noDefence=defenceWaived(player);
   const completed=new Set(quests.filter(q=>q.isComplete(player)).map(q=>all.get(normalize(q.name))?.rowId).filter(id=>id!==undefined));
   const names=new Map([...all.values()].map(row=>[row.rowId,String(row.displayname?.[0]||'Required quest')]));
   const combat=manager?.getCombatLevel?.(),points=Number(player.getAttribute('quest.points'))||0;
@@ -21,6 +21,7 @@ function createEligibility({cache,Skill,getQuests,tutorialAvailable=()=>true}) {
     for(let i=0;i<values.length;i+=2){
      const id=Number(values[i]),level=Number(values[i+1]);
      const skill=skills.find(s=>s.getClientId()===id),actual=skill?manager?.getMaxLevel?.(skill):undefined;
+     if(noDefence&&skill&&skill===Skill.DEFENCE)continue;
      if(!Number.isFinite(level)||!Number.isFinite(actual)||actual<level)out.push(`${skill?.getName?.()||'Skill'} ${level} (you: ${actual??'unknown'})`);
     }
    };

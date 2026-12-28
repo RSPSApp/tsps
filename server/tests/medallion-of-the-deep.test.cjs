@@ -309,20 +309,30 @@ test("preset copies are refused, by the raccoon and in the assembly", async (t) 
 
 test("Port Roberts' silver stall: the fifth fragment with a theft, besides the silver", async (t) => {
   const f = player(t, SILVER_STALL.from, { levels: { THIEVING: 99 } });
+  // A Market Guard looks at the stall for ten ticks in thirty: these thefts fit in the twenty after he moves on.
+  const { guardAt } = require("../plugins/skills/thieving/PortRobertsMarket.Thieving.js");
+  const watched = () => Boolean(guardAt({ getId: () => SILVER_STALL.id }));
+  for (const there of [true, false]) for (let i = 0; i < 30 && watched() !== there; i++) h.tick(f);
+  const steal = async () => {
+    await h.dispatch(f, { type: "object_option", id: SILVER_STALL.id, x: SILVER_STALL.at[0], y: SILVER_STALL.at[1], clickType: 2 });
+    h.ticks(f, 3);
+  };
   // Room for the silver alone: the fragment waits for the next theft.
   fill(f, 1);
   const line = "You find a mysterious piece of a medallion tucked away between all the silver!";
-  await click(f, SILVER_STALL, 2); h.ticks(f, 6);
+  await steal();
   assert.equal(f.player.getInventory().getFreeSlots(), 0, told(f));
   assert.equal(f.held(fragment(5)), 0);
   assert.ok(!f.lines().includes(line));
+  h.ticks(f, 5); // the same click's next theft finds the pack full, and ends the stealing
   f.player.getInventory().deleteNumber(LOG, 3);
-  await click(f, SILVER_STALL, 2); h.ticks(f, 6);
-  assert.equal(f.held(fragment(5)), 1);
+  await steal();
+  assert.equal(f.held(fragment(5)), 1, told(f));
   assert.equal(logged(f, fragment(5)), 1);
   assert.equal(f.player.getInventory().getFreeSlots(), 1, "and the stall's own loot");
   assert.equal(f.lines().filter((text) => text === line).length, 1);
-  await click(f, SILVER_STALL, 2); h.ticks(f, 6);
+  h.ticks(f, 5); // and its next theft gives silver alone
+  assert.equal(f.player.getInventory().getFreeSlots(), 0, told(f));
   assert.equal(f.held(fragment(5)), 1);
   assert.equal(f.lines().filter((text) => text === line).length, 1);
 });

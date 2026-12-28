@@ -69,9 +69,39 @@ More from the same recordings:
 
 No capture holds a permission edit, ban, kick, mute, rename or title edit. Those follow the cache's
 scripts and the Wiki: `ACTIVECLANCHANNEL_KICKUSER` and friends now send `CLAN_CHANNEL_ACTION`, and
-Rank Titles has the client pass varps 3023-3027 (`clan_editing_0-4`, which mirror settings 1-5) to
-the server as the screen's scripts change them. All their refusals and prompts are ours. Ranks 96-104
-and 124 keep their default titles: their settings have no `clan_editing` varp in the dump.
+Rank Titles has the client pass varps 3023-3027 (`clan_editing_0-4`, which mirror settings 1-5) and
+733, 736 and 737 (settings 102-104, ranks 96-124) to the server as the screen's scripts change them.
+Script 4311, which `clans_ranktitles` (695) runs on load, offers a drag and the Save button only
+while varbit 12200 (`clan_editing_permitted`) is 1; otherwise Save is the grey `---` and the help
+text is the read-only line (script 174). That varbit is bit 31 of varp 3026 (`clan_editing_3`),
+which also holds three title indices, so opening Rank Titles sends the title varps first and then
+sets 12200 from the Edit rank titles permission (setting 16, Administrator by default:
+[Clan Settings](https://oldschool.runescape.wiki/w/Clan_Settings)). Dragging writes titles with
+`set_varbit` (script 4305), which leaves bit 31 alone. A member below that rank still opens the
+screen, read-only, as Hall settings does. Script 4307 builds 28 hierarchy rows on `695:6`
+(enum 3795's count minus 2). Script 4313 applies a drop only when the drag target is one of
+those row backgrounds, child index equal to the slot. This client also records a drop on a
+widget with bit 20 (`DRAG_ON`), a drag handler, a draggable widget, or an op. `695:6` has no
+cache flags and the scripts do not set them, so opening Rank Titles sends bit 20 on rows 0-27
+and a drop aimed at a rank lands on that row's background. Script 4314 places the
+dragged title on `695:3` and scrolls `695:6` only while the title is over the left column and
+within 15px of that list's top or bottom. The client reports the drag position relative to the
+parent named by bits 17-19. A title-list child is four parents below `695:3`, and a hierarchy
+child is three, so opening the screen sets depth 4 on each title background script 4311 drags
+(child 0-264) and depth 3 on each hierarchy background it drags (child 0-27), together with
+the drop bit. Script 4307 also creates a rectangle, text and icon above each background.
+Those children get no depth: a depth makes this client take the press, and they have no drag
+script, so the drop never runs. With depth 0 the position is relative to the list the title
+came from, the ghost is drawn on the left of the screen, and the hierarchy scrolls while a
+title is aimed at an upper rank. No recording shows the live packet; the masks are what the
+cache scripts and the client check require. `CC_CREATE` gives each dynamic child its own uid.
+The Wiki and the
+[2021 clans guide](https://oldschool.runescape.wiki/w/Update:A_Guide_to_the_Clans_System) say titles
+are dragged onto a rank, swapped between ranks, and kept with Save; Guest, Administrator, Deputy
+Owner and Owner cannot be renamed. Slot 26 of enum 3795 is Deputy Owner (rank 125), so a drop
+there leaves the title unchanged. All refusal lines are ours: no capture has them. The default
+title pack of a new clan is not in the archive or on the Wiki, so it is not guessed here. Rank 0
+stays Recruit (enum 3797 index 24), which script 4302 reads from setting 1 bits 0-9.
 
 ## How tsps carries it
 
@@ -156,13 +186,17 @@ Built:
 - Interests (691): the list toggles on the server, Save stores setting 7 (rsprox 3886 has 65535), Settings
   and the board show them, and the board's filters mark wanted, unwanted or neither through varps 807 and 808.
 - Outfit (694): `script4432` answers with the edited value, stored in setting 11, which the Settings
-  button draws. Cloaks and vexilla take its colour: the Clerk hands out that variant, and a new motif or a login swaps what a member carries and wears. No capture shows the motif's icons on the items, so they don't appear.
+  button draws. Cloaks and vexilla take its colour: the Clerk hands out that variant, and a new motif or a login swaps what a member carries and wears. The two motif icons are enum 3821 textures, sent as appearance retextures on the shown cloak and vexillum and drawn on the local inventory icons. Joining, leaving, being kicked or disbanding resends that appearance. A worn vexillum uses the two-handed `dh_vex_*` gait (ready 9018, walk 9017, run 9019, stand turn 9018, walk back 9017, walk left 9021, walk right 9020). Wiki equipped images show that front hold. Kourend protesters use the same idle, walk, back, left and right seqs; they do not run, so player run 9019 is the cache seq. Public RSProx has no worn-vexillum player capture. Attack and block stay the BANNER seqs 1428 and 1429.
 - Events (703, 704): list, Edit mode, create, save, delete, rank to view, up to 10 and 30 days. The
   form's values are ours to choose: the cache's dropdown components have no script here that fills
   them, so lists are chatbox options, and date, world and duration are prompts.
 - Hall settings (692): lock and player cap, enforced at the portal; the theme is saved. The Home World
   toggle saves nothing, since tsps has one world.
 - Rank Titles for every rank: ranks 96-124 use varps 733, 736 and 737, shared with a quest's names.
+  Opening the screen sends the title varps, then sets varbit 12200 from Edit rank titles, so the
+  cache's script lets an authorised member drag a title and press Save. It also marks hierarchy
+  backgrounds 0-27 as drop targets and drag sources, and title backgrounds 0-264 as drag sources,
+  which scripts 4313 and 4311 need before a dragged title can land on a rank.
 
 These screens have no recording anywhere in the archive, so all of it is from the cache's scripts.
 

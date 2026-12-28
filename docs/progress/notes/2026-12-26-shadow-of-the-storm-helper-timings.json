@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Shadow of the Storm",
+  "note": "2026-12-26, branch fix/shadow-of-the-storm-rsprox-parity: Denath calls the ritual by himself 11 ticks after Matthew's \"Thank goodness!\" line (rsprox.com db1de8c79abf40dcbc4a6e81251646b3 t13747-13758; in 6fda120df59944eb819955286a075c63 t3286-3298 he waits for an open line to close). A helper does not arrive while a talk is open (6fda120d t4376, t4418; db1de8c7 t14098, t14151). Both wait for any other chat, window, shove or teleport too (ours). The golem arrives 20 ticks after it is asked (6fda120d t4465-4485, db1de8c7 t14193-14213). Badden's 32 and Reen's 22 are unchanged: an open talk hides their own time in these recordings, which 20 would fit as well. The walking copies are gone 3 ticks after the stairs from wherever they set off."
+}

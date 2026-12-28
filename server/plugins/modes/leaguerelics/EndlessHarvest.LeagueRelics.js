@@ -81,7 +81,7 @@ function bankedLine(request, itemId) {
 
 /** `storage:room`: the bank's room counts for the relic's own skills, so a full inventory keeps gathering. */
 function room(request) {
-  if (!request.room && harvested(request.skill) && active(request.player) && banks(request.player) && Common.bankHasRoom(request.player, request.itemId)) request.room = true;
+  if (!request.room && harvested(request.skill) && active(request.player) && banks(request.player) && Common.bankHasRoom(request.player, request.itemId, effect.multiplier)) request.room = true;
 }
 
 /** A rock or tree stands while a character of an endless league (Demonic Pacts) gathers from it. */

@@ -266,6 +266,14 @@ function burnImmune(event) {
   if (creature && !["Osprey", "Albatross", "Frigatebird", "Tern"].includes(creature.name)) event.immune = true;
 }
 
+/**
+ * "death-charge:kill": no sea creature's death gives the special attack energy (Wiki, Death Charge). A dying one may
+ * already wear its corpse's id.
+ */
+function sparkKill(event) {
+  if (common.creatureOf(event.npc) || common.corpseOf(event.npc)) event.allowed = false;
+}
+
 /** The creatures' per-tick work, hooked once however often the unit attaches (tests attach again). */
 function startTicking(api) {
   if (attached) return;
@@ -277,6 +285,7 @@ function attach(api) {
   common.init(api);
   api.onCustomEvent("sea-combat:creature-attacked", attacked);
   api.onCustomEvent("combat:burn-immune", burnImmune);
+  api.onCustomEvent("death-charge:kill", sparkKill);
   api.onCombatHitResolved(hitResolved);
   startTicking(api);
 }

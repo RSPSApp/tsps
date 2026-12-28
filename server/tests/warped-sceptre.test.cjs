@@ -20,6 +20,7 @@ let canEquipHandler;
 WarpedSceptre.register({
     emitCustomEvent: () => {},
   core: PluginManager.getCoreApi(),
+  persistAttribute() {},
   onServerStartup: (handler) => handler(),
   onPlayerLogout() {},
   onCanEquip: (handler) => { canEquipHandler = handler; },

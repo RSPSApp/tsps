@@ -107,12 +107,15 @@ function penetrateDamage({ attacker, target, combatType, damage }) {
 /** Hits a boss's own prayer let through on request -> the share that goes through. */
 const throughNpcPrayer = new WeakMap();
 
-/** "combat:npc-prayer-penetration" { attacker, target, hit, combatType, share }: a boss whose content prays against `hit`. */
+/**
+ * "combat:npc-prayer-penetration" { attacker, target, hit, combatType, share, cutByAsker }: a boss whose content prays
+ * against `hit`. The share is cut here as the hit is queued, unless the boss cuts it (combat/PrayerPenetration).
+ */
 function npcPrayer(request) {
   const passive = Common.passiveEffect(request.attacker, 6);
   if (!passive) return;
   request.share = Math.max(request.share, passive.penetration);
-  throughNpcPrayer.set(request.hit, passive.penetration);
+  if (!request.cutByAsker) throughNpcPrayer.set(request.hit, passive.penetration);
 }
 
 /** "combat:hit-queued": the share is cut from the final damage, before its XP. */

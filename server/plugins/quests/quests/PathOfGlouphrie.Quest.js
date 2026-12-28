@@ -35,8 +35,8 @@
  *   1694 anchors and 2x2/1x1 sizes, persist their positions per player, push one tile
  *   away from the player, and validate room clipping/other monoliths. Each chest is
  *   gated on the captured position/order and the previous chest; Reset restores the
- *   anchors without relooting. Unlocking the strongroom removes the shared base-map
- *   gate instead of swapping it, and login/region load reconcile that earned state.
+ *   anchors without relooting. The strongroom gate opens for the player who may pass and
+ *   shuts behind them (Doors.plugin), so every player unlocks it for themselves.
  * - the chests hand out the Quest Helper shape sets. Yewnock's machine and exchanger are in
  *   pathofglouphrie/Machine.PathOfGlouphrie.js.
  * - Bolrie's diary uses the real 854 chapter widgets 5/9/13 in order, with each chapter's
@@ -45,20 +45,33 @@
  * - the Poison Waste sewer uses the real entrance, five pipe ladders and metal gates. Live moves
  *   the fight to a copy of the last chamber; here it is in the chamber itself, behind the gate
  *   everyone uses (Doors.plugin). The player's own three terrorbirds spawn there, with ids of
- *   their own; the creatures living in the sewer are ordinary spawns (npc-spawns.json).
+ *   their own, and the heavy door has no option for that player until they are dead; the creatures living in the sewer are ordinary spawns (npc-spawns.json), and its tar and gas jets are
+ *   the dungeon's own (plugins/areas/PoisonWasteDungeon.plugin.js), for everyone.
  * - the crystal chime is required in the inventory to damage the terrorbirds: a rule of every
  *   warped creature (plugins/skills/data/slayer-gear.json, needsCarried).
  *   Recorded camera/fade tracks play for the diary vision, Dumpling reveal, spirit tree
  *   and final cutscene, and the final action teleports to Hazelmere's house. Unused or
  *   lost lamps can be reclaimed from Hazelmere; lamps already rubbed for XP are not.
+ * - the storeroom chests, the singing bowl's Inspect and the crystal chime follow rsprox 1694 (main game, rev 226)
+ *   t2968-t3032: item boxes with live's words, the bowl's Inspect box followed by "Use the bowl to create a crystal
+ *   chime?" for a player holding the seed, and the chime's box 5 ticks after the song (seq 8459, sound 8). Live holds
+ *   the player on the tile for those ticks (rsprox 227/910295 t2039-t2044, Leagues V): walk clicks do nothing.
+ *   Ours (no recording): the boxes for a lost chest key, strongroom key or crystal seed found again. The chests'
+ *   open/close animations, sounds and open-chest locs are not played.
  */
 module.exports = function registerPathOfGlouphrieQuest(api) {
   const {
+    ActionDialogue,
+    Animation,
     Area,
     Boundary,
     GameObject,
+    DialogueChainBuilder,
+    DoubleItemStatementDialogue,
     ItemIdentifiers,
+    ItemStatementDialogue,
     Location,
+    MultiChatboxPrompt,
     MapObjects,
     NpcIdentifiers,
     ObjectDefinition,
@@ -66,11 +79,15 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     ObjectManager,
     RegionManager,
     Skill,
+    Sound,
+    Sounds,
+    StatementDialogue,
     Task,
     TaskManager,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { aboard } = require("../../world/Landing");
 
   const PAGE = "The Path of Glouphrie";
   const GOLRIE_PAGE = "Golrie";
@@ -180,13 +197,15 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const STOREROOM_TUNNEL_ENTRY_OBJECT_ID = ObjectIdentifiers.TUNNEL_59; // 49619
   const STOREROOM_TUNNEL_EXIT_OBJECT_ID = ObjectIdentifiers.TUNNEL_61; // 49623
   const STRONGROOM_GATE_OBJECT_ID = ObjectIdentifiers.GATE_283; // 49657
-  const STRONGROOM_GATE_OPEN_OBJECT_ID = ObjectIdentifiers.GATE_284; // 49658
   const MACHINE_OBJECT_ID = ObjectIdentifiers.YEWNOCKS_MACHINE_2; // 49662
   const EXCHANGER_OBJECT_ID = ObjectIdentifiers.YEWNOCKS_EXCHANGER; // 49663
   const LECTERN_OBJECT_ID = ObjectIdentifiers.LECTERN_16; // 49673
   // The map's multiloc 49909 (1521,4319,1 and 1393,4383,1), by VARBIT_POG_STAGE: Peek up to 46, Open from 47.
   const HEAVY_DOOR_PEEK_OBJECT_ID = ObjectIdentifiers.HEAVY_DOOR_10; // 49600
   const HEAVY_DOOR_OPEN_OBJECT_ID = ObjectIdentifiers.HEAVY_DOOR_9; // 49599
+  // The form without options (pog_hatch_open_door_noop) that live puts there for the terrorbird fight.
+  const HEAVY_DOOR_FIGHT_OBJECT_ID = ObjectIdentifiers.HEAVY_DOOR_11; // 49601
+  const HEAVY_DOOR_TILE = new Location(1521, 4319, 1);
   const HAZELMERE_HOUSE_TILE = new Location(2678, 3086, 1);
   const SEWER_ENTRANCE_OBJECT_ID = ObjectIdentifiers.SEWER_ENTRANCE; // 49868
   const SEWER_LADDER_UP_OBJECT_ID = 49700; // pog_sewer_pipe_side_ladder
@@ -299,6 +318,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const STOREROOM_LANDING = new Location(2789, 4243, 0);
   const TUNNEL_BACK_LANDING = new Location(2544, 9570, 0);
   const GATE_TILE = new Location(2782, 4255, 0);
+  const GATE_UNLOCK_SOUND = 2419;
   const CUTE_CREATURE_TILE = new Location(2541, 3169, 0);
   // rsprox 1694 tick 4075: where the three stand in the recording's copy of the chamber.
   const TERRORBIRD_TILES = [
@@ -336,12 +356,12 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const WARPED_DEPTHS_ZONE = { minX: 1495, maxX: 1525, minY: 4305, maxY: 4350, levels: [1] };
 
   let quest;
-  let gateUnlocked = false;
   const cuteByPlayer = new Map();
   const evilByPlayer = new Map();
   const monolithsByPlayer = new Map();
   const monolithSafeTiles = new WeakMap();
   const birdsByPlayer = new Map();
+  const fightDoorByPlayer = new Map();
   const Scenes = createQuestScenes(api);
   const discs = require("../glouphrie/Discs.EyesOfGlouphrie")(api);
   const machine = require("../pathofglouphrie/Machine.PathOfGlouphrie")(api, { discs, mayOperate: mayOperateMachine, onSolved: activateMachine });
@@ -879,12 +899,36 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     playVariant(player, HAZELMERE_NPC_ID, TREE_CHIME_VARIANT);
   }
 
+  // rsprox 1694 t3022-t3032 (main game, rev 226).
+  const BOWL_INSPECT_TEXT = "It's a beautiful and elegant-looking crystal bowl, much like the one in Brimstail's cave. " +
+    "Every now and again you're sure you can hear the bowl resonate with sounds echoing around the cave.";
+  const CHIME_PROMPT = "Use the bowl to create a crystal chime?";
+  const CHIME_TEXT = "With the help of the crystal bowl, you sing a beautiful song and shape the crystals.";
+  const CHIME_SING_SEQ = 8459;
+  const CHIME_SING_SOUND = 8;
+  /**
+   * The chime's box comes 5 ticks after the song (t3027 -> t3032). Live holds the player on their tile until then and
+   * ignores their clicks (rsprox 227/910295 t2039-t2044, a Leagues V world: two walk clicks, no step).
+   */
+  const CHIME_BOX_DELAY = 5;
+
+  function showBox(player, box) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(box));
+  }
+
+  /** Inspect shows the bowl's box; a player holding the seed is then asked to make the chime (t3022-t3026). */
   function handleBowlInspect(event) {
     if (event.objectId !== SINGING_BOWL_PARENT_OBJECT_ID) return false;
     const { player } = event;
     setBit(player, BIT_BOWL_EXAMINED);
     sendVarbit(player, VARBIT_BOWL_EXAMINED, 1);
-    player.sendMessage("The singing bowl hums faintly. Perhaps a crystal seed could be sung into it.");
+    const chain = new DialogueChainBuilder().add(new StatementDialogue(0, BOWL_INSPECT_TEXT));
+    if (held(player, CRYSTAL_CHIME_SEED_ITEM_ID)) {
+      chain.add(new ActionDialogue(1, {
+        execute: () => api.sendMultiChatboxPrompt(player, CHIME_PROMPT, "Yes.", () => makeChime(player), "No.", () => {}),
+      }));
+    }
+    player.getDialogueManager().startDialogues(chain);
     return true;
   }
 
@@ -898,7 +942,30 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     setBit(player, BIT_CHIME);
     sendVarbit(player, VARBIT_BOWL_CHIME, 1);
     advanceToMachineReady(player);
-    player.sendMessage("You sing to the crystal seed and it forms into a crystal chime.");
+    player.performAnimation(new Animation(CHIME_SING_SEQ));
+    Sounds.sendSound(player, new Sound(CHIME_SING_SOUND, 1, 0, 0));
+    // Held as live holds them; the box only for a player still there with nothing else open, as a death or a forced move
+    // can still take them, and another box or menu can still open.
+    const movement = player.getMovementQueue();
+    const hold = movement.reset().setBlockMovement(true).getBlockMovementGeneration();
+    const there = aboard(player);
+    TaskManager.submit(
+      new (class extends Task {
+        constructor() {
+          super(CHIME_BOX_DELAY, player, false);
+        }
+        execute() {
+          this.stop();
+          const chatOpen = player.getDialogueManager().isActive() || !!MultiChatboxPrompt.getPending(player);
+          if (there() && !chatOpen) showBox(player, new ItemStatementDialogue(0, CRYSTAL_CHIME_ITEM_ID, CHIME_TEXT));
+        }
+        /** Lets go only of its own hold (a logout or task cancel ends the task here too). */
+        stop() {
+          if (movement.getBlockMovementGeneration() === hold) movement.setBlockMovement(false);
+          super.stop();
+        }
+      })()
+    );
   }
 
   function handleBowlSing(event) {
@@ -943,8 +1010,22 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       return true;
     }
     if (hasBit(player, bit)) {
+      // A chest key kept from before the chest took it goes now: the guide sends whoever holds one back here.
+      if (key === GOLDEN_CHEST && held(player, CHEST_KEY_ITEM_ID)) player.getInventory().deleteNumber(CHEST_KEY_ITEM_ID, 1);
+      // A key lost before it was used is in its chest again: without it there is no way on.
+      const lostKey = key === KEY_CHEST && !hasBit(player, CHEST_BITS[GOLDEN_CHEST]) ? CHEST_KEY_ITEM_ID
+        : key === GOLDEN_CHEST && !hasBit(player, BIT_GATE) ? STRONGROOM_KEY_ITEM_ID : null;
+      if (lostKey && !ownsAnywhere(player, lostKey)) {
+        if (player.getInventory().getFreeSlots() < 1) {
+          player.sendMessage("You need more inventory space.");
+          return true;
+        }
+        player.getInventory().adds(lostKey, 1);
+        showBox(player, new ItemStatementDialogue(0, lostKey, "You search the chest and find a key.")); // ours: no recording has it
+        return true;
+      }
       // Golden storeroom chest: QH says the crystal chime can be replaced here after loss.
-      if (key === "2789,4258" &&
+      if (key === GOLDEN_CHEST &&
           !ownsAnywhere(player, CRYSTAL_CHIME_SEED_ITEM_ID) &&
           !ownsAnywhere(player, CRYSTAL_CHIME_ITEM_ID)) {
         if (player.getInventory().getFreeSlots() < 1) {
@@ -952,7 +1033,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
           return true;
         }
         player.getInventory().adds(CRYSTAL_CHIME_SEED_ITEM_ID, 1);
-        player.sendMessage("You search the chest and find some old elven artefacts.");
+        showBox(player, new ItemStatementDialogue(0, CRYSTAL_CHIME_SEED_ITEM_ID, "You search the chest and find a crystal seed.")); // ours: no recording has it
         return true;
       }
       player.sendMessage("The chest is empty.");
@@ -963,16 +1044,32 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       return true;
     }
     const loot = CHEST_LOOT.get(key);
-    if (player.getInventory().getFreeSlots() < loot.length) {
+    // The golden chest is unlocked with the chest key, which is used up: the strongroom key comes in its slot
+    // (rsprox 1694 t3010: slot 21, 28573 -> 28574).
+    const keyUsed = key === GOLDEN_CHEST;
+    if (keyUsed && !held(player, CHEST_KEY_ITEM_ID)) {
+      player.sendMessage("The chest is locked; you need a key."); // ours: no recording has it
+      return true;
+    }
+    if (player.getInventory().getFreeSlots() + (keyUsed ? 1 : 0) < loot.length) {
       player.sendMessage("You need more inventory space.");
       return true;
     }
+    if (keyUsed) player.getInventory().deleteNumber(CHEST_KEY_ITEM_ID, 1);
     for (const itemId of loot) player.getInventory().adds(itemId, 1);
     setBit(player, bit);
-    player.sendMessage("You search the chest and find some old elven artefacts.");
+    showBox(player, new DoubleItemStatementDialogue(0, loot[0], loot[1], CHEST_FIND_TEXT.get(key) ?? DISCS_FOUND_TEXT));
     return true;
   }
 
+  const KEY_CHEST = "2785,4261";
+  const GOLDEN_CHEST = "2789,4258";
+  // Live's item boxes, the first two things found shown (rsprox 1694 t2968, t2989, t2995, t3010, t3019).
+  const DISCS_FOUND_TEXT = "You search the chest and find some crystalline discs.";
+  const CHEST_FIND_TEXT = new Map([
+    [KEY_CHEST, "You picklock the chest and find a key and a book inside."],
+    [GOLDEN_CHEST, "You unlock the chest and find a key and a crystal seed inside."],
+  ]);
   const CHEST_LOOT = new Map([
     ["2791,4249", [RED_CIRCLE_ITEM_ID, RED_TRIANGLE_ITEM_ID, RED_SQUARE_ITEM_ID]],
     ["2788,4262", [GREEN_SQUARE_ITEM_ID, ORANGE_SQUARE_ITEM_ID, YELLOW_TRIANGLE_ITEM_ID]],
@@ -984,30 +1081,20 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     ],
   ]);
 
-  function strongroomGateObjects() {
-    RegionManager.loadMapFiles(GATE_TILE.getX(), GATE_TILE.getY());
-    const gateHash = MapObjects.getHash(GATE_TILE.getX(), GATE_TILE.getY(), GATE_TILE.getZ());
-    return [...(MapObjects.mapObjects.get(gateHash) ?? [])].filter(
-      (object) =>
-        object.getId() === STRONGROOM_GATE_OBJECT_ID ||
-        object.getId() === STRONGROOM_GATE_OPEN_OBJECT_ID
-    );
+  /**
+   * Whether the player may pass: those inside leave freely, those outside once they have unlocked it. It opens for them and
+   * shuts again (Doors.plugin), so the next player unlocks it too.
+   */
+  function mayPassGate(player) {
+    if (hasBit(player, BIT_GATE) || player.getLocation().getX() < GATE_TILE.getX()) return true;
+    unlockGate(player);
+    return false;
   }
 
-  /** Removes the shared base-map gate and its wall clipping. Safe to call repeatedly. */
-  function removeStrongroomGate() {
-    const objects = strongroomGateObjects();
-    if (gateUnlocked && objects.length === 0) return;
-    // The gate is a base-map loc, so it is not in ObjectManager.objectsAt (which only holds
-    // runtime objects). Pull it out of MapObjects and deregister it: that removes its wall
-    // clipping, sends the DESPAWN removal to nearby scenes, and records it in
-    // World.getRemovedObjects so ObjectManager.onRegionChange re-sends the removal on scene
-    // rebuilds (the same pattern DesertTreasureI uses for its ice cave).
-    for (const object of objects) ObjectManager.deregister(object, true);
-    MapObjects.clear(GATE_TILE, -1);
-    gateUnlocked = true;
-  }
-
+  /**
+   * The first click, or the key used on the gate, unlocks it and uses the key up; the next Open goes through (rsprox 1694
+   * t3047: 12 to 14, slot 21 emptied, the box and the sound; t3051: the second Open).
+   */
   function unlockGate(player) {
     if (!held(player, STRONGROOM_KEY_ITEM_ID)) {
       player.sendMessage("The gate is locked; you need a key.");
@@ -1017,23 +1104,17 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       player.sendMessage("The way to the gate is still blocked by a monolith.");
       return;
     }
-    const alreadyEarned = hasBit(player, BIT_GATE);
-    if (!alreadyEarned) {
-      setBit(player, BIT_GATE);
-      sendVarbit(player, VARBIT_GOLRIE_RETURN, 1);
-      if (quest.getStage(player) < STAGE_DIARY_READ) quest.setStage(player, STAGE_DIARY_READ);
-    }
-    // Reconcile the shared world to the earned state: the live map may have been rebuilt
-    // since the key was used (login/region reload), which put the solid gate back.
-    removeStrongroomGate();
-    player.sendMessage(alreadyEarned ? "The strongroom gate is already open." : "You unlock the strongroom gate.");
+    player.getInventory().deleteNumber(STRONGROOM_KEY_ITEM_ID, 1);
+    setBit(player, BIT_GATE);
+    sendVarbit(player, VARBIT_GOLRIE_RETURN, 1);
+    if (quest.getStage(player) < STAGE_DIARY_READ) quest.setStage(player, STAGE_DIARY_READ);
+    Sounds.sendSound(player, new Sound(GATE_UNLOCK_SOUND, 1, 0, 0));
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ItemStatementDialogue(0, STRONGROOM_KEY_ITEM_ID, "You use the key to unlock the gate.")));
   }
 
   function handleGateToggle(event) {
-    if (event.objectId !== STRONGROOM_GATE_OBJECT_ID) return;
-    const { player } = event;
-    if (!held(player, STRONGROOM_KEY_ITEM_ID)) return;
-    unlockGate(player);
+    if (event.objectId !== STRONGROOM_GATE_OBJECT_ID || mayPassGate(event.player)) return;
     event.handled = true;
   }
 
@@ -1163,7 +1244,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     }
     if (objectId === STRONGROOM_GATE_OBJECT_ID) {
       if (itemId !== STRONGROOM_KEY_ITEM_ID) return;
-      unlockGate(player);
+      event.handled = true;
+      if (mayPassGate(player)) api.emitCustomEvent("door:open", { player, object: event.object, handled: false });
       return;
     }
     if (objectId === MACHINE_OBJECT_ID) {
@@ -1585,6 +1667,26 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     return BIRD_BITS.reduce((count, bit) => count + (hasBit(player, bit) ? 1 : 0), 0);
   }
 
+  /**
+   * During the fight (stage 44) the player alone sees the heavy door without options, as in live's copy of the chamber
+   * (rsprox 1694 t4075, 970523 t6003). The map's own door is back once the three are dead: it starts the final scene here.
+   */
+  function showFightDoor(player) {
+    if (quest.getStage(player) !== STAGE_WARPED_DEPTHS || fightDoorByPlayer.has(player)) return;
+    const door = new GameObject(HEAVY_DOOR_FIGHT_OBJECT_ID, HEAVY_DOOR_TILE.clone(), 0, 0, null).setOwner(player);
+    fightDoorByPlayer.set(player, door);
+    ObjectManager.register(door, true);
+  }
+
+  function removeFightDoor(player, { quiet = false } = {}) {
+    const door = fightDoorByPlayer.get(player);
+    if (!door) return;
+    fightDoorByPlayer.delete(player);
+    ObjectManager.deregister(door, true);
+    const own = quiet ? null : MapObjects.getType(HEAVY_DOOR_TILE.clone(), 0, null);
+    if (own) player.getPacketSender().sendObject(own);
+  }
+
   function handleHeavyDoor(event) {
     const { player } = event;
     // A map multiloc is clicked by its own id and shows the child its varbit picks.
@@ -1672,6 +1774,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     if (count >= TERRORBIRD_TILES.length) {
       const stage = quest.getStage(owner);
       if (stage >= STAGE_TREE_CHIMED && stage < STAGE_COMPLETE) quest.setStage(owner, STAGE_BIRDS_DEAD);
+      removeFightDoor(owner);
       owner.sendMessage("The last terrorbird falls. The heavy door to the east is unguarded.");
     }
   }
@@ -1695,6 +1798,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
         api.removeNpc(entry.npc);
       }
     }
+    removeFightDoor(player, { quiet: true });
     const birds = birdsByPlayer.get(player);
     if (birds) {
       birdsByPlayer.delete(player);
@@ -1715,6 +1819,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     const stage = quest.getStage(player);
     if (stage === STAGE_SEWER) quest.setStage(player, STAGE_WARPED_DEPTHS);
     if (stage < STAGE_BIRDS_DEAD) ensureBirds(player);
+    showFightDoor(player);
   }
 
   /** Old 1..12 stages -> captured even stages; idempotent by version. */
@@ -1756,7 +1861,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     migrateSave(player);
     migrateRedeemedLamps(player);
     const stage = quest.getStage(player);
-    if (hasBit(player, BIT_GATE)) removeStrongroomGate();
     refreshQuestList(player);
     syncVarbits(player);
     if (stage >= STAGE_STARTED && stage < STAGE_MACHINE_ACTIVATED) ensureCuteCreature(player);
@@ -1765,18 +1869,12 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     }
     if (stage >= STAGE_GOLRIE_TOLD && stage < STAGE_MACHINE_ACTIVATED && stage >= STAGE_STOREROOM) ensureMonoliths(player);
     if (stage >= STAGE_TREE_CHIMED && stage < STAGE_BIRDS_DEAD) ensureBirds(player);
+    showFightDoor(player);
   }
 
   function handleLogout({ player }) {
     finishCutscene(player);
     despawnQuestNpcs(player);
-  }
-
-  function handleRegionLoaded({ absX, absY }) {
-    if (!gateUnlocked) return;
-    if (GATE_TILE.getX() < absX || GATE_TILE.getX() >= absX + 64) return;
-    if (GATE_TILE.getY() < absY || GATE_TILE.getY() >= absY + 64) return;
-    removeStrongroomGate();
   }
 
   quest = registerQuest(api, {
@@ -1787,6 +1885,10 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     varbitValue: (stage) => LIVE_STAGES.get(stage) ?? stage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     questPoints: 2,
     xpRewards: [],
     scrollItemId: ItemIdentifiers.CRYSTAL_CHIME,
@@ -1846,5 +1948,4 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   api.onZoneEnter(WARPED_DEPTHS_ZONE, handleWarpedDepthsZone);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
-  api.onRegionLoaded(handleRegionLoaded);
 };

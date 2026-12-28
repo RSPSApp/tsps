@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Dragon Slayer II",
-  "note": "2026-12-23, branch fix/ds2-camorra-tomb-inspect: Camorra's tomb offers Inspect on a first visit (quest varbit 6105 is 20 once Amelia has told, also after a login; it was 4, where the tomb has no option). Verified by server/tests/dragon-slayer-ii-tomb.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/dragon-slayer-ii-tomb.test.cjs"
-  ]
-}

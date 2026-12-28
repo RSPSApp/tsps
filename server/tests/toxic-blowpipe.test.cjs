@@ -9,6 +9,7 @@ Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { Location } = require("../dist/game/model/Location");
 const { Equipment } = require("../dist/game/model/container/impl/Equipment");
+const { BonusManager } = require("../dist/game/model/equipment/BonusManager");
 const { WeaponInterfaces } = require("../dist/game/content/combat/WeaponInterfaces");
 const { PendingHit } = require("../dist/game/content/combat/hit/PendingHit");
 const { ItemIdentifiers } = require("../dist/util/ItemIdentifiers");
@@ -192,6 +193,7 @@ function pipePlayer(pipe, extra = []) {
   const messages = [];
   const scripts = [];
   const inventory = fakeInventory([pipe, ...extra]);
+  const bonuses = new BonusManager();
   const packetSender = {
     sendChatboxInterface: () => packetSender,
     sendClientScript: (...args) => { scripts.push(args); return packetSender; },
@@ -206,7 +208,7 @@ function pipePlayer(pipe, extra = []) {
     getEquipment: () => ({ get: () => null, getItems: () => [] }),
     getWeapon: () => -1,
     getUpdateFlag: () => ({ flag: () => {} }),
-    getBonusManager: () => ({ attackBonus: [], defenceBonus: [], otherBonus: [] }),
+    getBonusManager: () => bonuses,
     sendMessage: (message) => messages.push(message),
     getPacketSender: () => packetSender,
   };
@@ -342,6 +344,7 @@ function confirmPlayer(pipe, extra = []) {
   const attributes = new Map();
   const messages = [];
   const inventory = fakeInventory([pipe, ...extra]);
+  const bonuses = new BonusManager();
   const player = {
     inventory,
     messages,
@@ -349,7 +352,7 @@ function confirmPlayer(pipe, extra = []) {
     getEquipment: () => ({ get: () => null, getItems: () => [] }),
     getWeapon: () => -1,
     getUpdateFlag: () => ({ flag: () => {} }),
-    getBonusManager: () => ({ attackBonus: [], defenceBonus: [], otherBonus: [] }),
+    getBonusManager: () => bonuses,
     sendMessage: (message) => messages.push(message),
     getAttribute: (key) => attributes.get(key) ?? -1,
     setAttribute: (key, value) => attributes.set(key, value),

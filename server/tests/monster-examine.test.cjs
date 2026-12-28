@@ -231,3 +231,14 @@ test('clues form a semantic folder without hiding unrelated tertiary rewards', (
   assert.equal(rows.find(row => row.icon === 13501).parentId, undefined);
   assert.equal(clues.panel.rate, '');
 });
+
+test('a unique that ends every main roll says so, and a pre-roll is never called a separate roll', () => {
+  const crown = { item_id: 1, name: 'Crown', quantity: 1, pre_roll: true, weight: 1, out_of: 75 };
+  const amulet = { ...crown, item_id: 2, name: 'Amulet', separate_roll: true, out_of: 16 };
+  const texts = (table) => buildDrops({ table: { main_max_roll: 8, entries: [crown, amulet], ...table } }, names).rows.map(row => row.panel.source);
+  for (const [table, replaced] of [[{ rolls: 2, pre_roll_replaces_rolls: true }, 'both main rolls'],
+    [{ rolls: 3, pre_roll_replaces_rolls: true }, 'all main rolls'], [{ rolls: 2 }, 'a main roll'], [{}, 'a main roll']]) {
+    const expected = `Rolled before the main drops; a success replaces ${replaced}.`;
+    assert.deepEqual(texts(table), [expected, expected]);
+  }
+});

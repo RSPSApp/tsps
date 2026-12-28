@@ -195,7 +195,7 @@ From the Wiki only: no rsprox recording has a piece inspected or two pieces used
 - `"wilderness:rules"` (Wilderness plugin): its area rules, for an area of its own on PvP ground.
 - `"npc-drops:claim"`, `"npc-drops:place"` and `entryFilter`/`npc` on `"npc-drops:roll-table"` (NpcDrops).
 - NPC flags: `"combat:no-regen"` keeps an NPC from healing 10% a tick after 20 seconds unattacked (Vet'ion's immune phases would otherwise undo the fight).
-- Single combat: an always-multi NPC (a boss's hellhound or spiderling) no longer ties up whoever it fights, so a player a hound is biting may still attack its master in a singles lair, and nobody else may.
+- Single combat: an always-multi NPC (a boss's hellhound or spiderling) no longer ties up whoever it fights, so a player a hound is biting may still attack its master in a singles lair, and nobody else may. Nor do its hits on their way to them (a chaotic death spawn's shot).
 - Client: a plane-1 tile drawn from plane 0 (tile flag 8) is click-tested only where it is drawn. Callisto's Den and Hunter's End have an invisible (0xff00ff) layer above the floor that caught every click a tile off.
 - The old core `Vetion`, `Venenatis` and `VetionHellhound` classes and their combat methods were never used and are gone; so is the old Callisto plugin. The Chaos Elemental, Chaos Fanatic, Crazy archaeologist and King Black Dragon plugins now take core classes from `api.core` (their fights are unchanged).
 

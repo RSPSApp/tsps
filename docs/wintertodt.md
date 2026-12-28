@@ -226,7 +226,7 @@ Lighting, fixing and feeding all take 3 ticks. A player who stands there starts 
 - Brew'ma mixes every pair at once when you use either ingredient on them. Live then opens a two-item box ("Brew'ma quickly mixes two Rejuvenation potions."), seen once; tsps does not yet.
 - Drink restores 30% warmth: anim 829, synth 2401, "You drink some of your potion." and "You have 3 doses of potion left." on the spam channel (capture). The last dose says "You have finished your potion.", as other potions do; it isn't captured.
 
-**Bruma torch:** "Swap" in the pack turns it into the off-hand torch and back, in the same slot (rsprox 233/00727 tick 4439). On a worn torch it moves the torch to the other hand (update post "Slayer Partners", 14 August 2024, and its clip "Slayer Partners (4).gif"). What that hand held goes to the first free slot of the pack, with its own equip sound (rsprox 233/03263 tick 106: a dragon axe, synth 2229). Ours, as no source shows it: a pack without room for it refuses the swap as it does an equip ("You don't have enough free inventory space to do that.", rsprox 227/00075 tick 12292), and a move into an empty hand plays no sound.
+**Bruma torch:** "Swap" in the pack turns it into the off-hand torch and back, in the same slot (rsprox 233/00727 tick 4439). On a worn torch it moves the torch to the other hand (update post "Slayer Partners", 14 August 2024, and its clip "Slayer Partners (4).gif"). What that hand held goes to the first free slot of the pack, with its own equip sound (rsprox 233/03263 tick 106: a dragon axe, synth 2229). Ours, as no source shows it: a pack without room for it refuses the swap as it does an equip ("You don't have enough free inventory space to do that.", rsprox 227/00075 tick 12292), and a move into an empty hand plays no sound. Also ours: Swap does nothing at 0 Hitpoints, and a worn torch stays in its hand while a trade is open.
 
 **Dropping:** roots, kindling, herbs and potions shatter instead of landing (Near-Reality).
 
@@ -253,13 +253,13 @@ The hitsplat (75 to yourself, 76 to others) displays `max(1, floor((warmthLoss +
 
 **Below 10%:** a worn ring of life activates, as it does at 10% Hitpoints (Wiki,
 [Wintertodt](https://oldschool.runescape.wiki/w/Wintertodt): "A ring of life will activate if warmth drops
-below 10%."). `Warmth.hurt` asks the RingOfLife plugin through `ring-of-life:activate`; it destroys the ring,
-teleports the wearer to their respawn point (leaving the prison, so the round's points are lost) and sends
+below 10%."). `Warmth.hurt` asks the RingOfLife plugin through `ring-of-life:activate`; it teleports the wearer to
+their respawn point (leaving the prison, so the round's points are lost), and as they land destroys the ring and sends
 "Your ring of life saves you and is destroyed in the process." Tele Block still stops it. Exactly 10% does not
 activate it, and a hit that takes warmth to 0 is the death below. The Wiki does not say whether warmth is
 restored on activation; the meter resets on leaving the prison. No capture shows it at the Wintertodt, so the message
-and teleport are the ring's ordinary ones; the message's wording is recorded (an ordinary save,
-`rsprox_transcripts/224/01503.txt:11757`). A worn Defence cape takes the same path as in combat; the Wiki's Wintertodt page does not mention it. The phoenix necklace's warmth restore is not implemented here.
+and teleport are the ring's ordinary ones, both recorded (a locator orb's damage,
+`rsprox_transcripts/224/01503.txt:11757`, a normal world). A worn Defence cape takes the same path as in combat; the Wiki's Wintertodt page does not mention it. The phoenix necklace's warmth restore is not implemented here.
 
 **At 0:** "<col=ef1020>The cold of the Wintertodt has overcome you!" and a hit for all your hitpoints (capture). It is an ordinary, unsafe death.
 

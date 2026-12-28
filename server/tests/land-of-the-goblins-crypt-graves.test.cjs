@@ -107,6 +107,9 @@ test("the first grave asks nothing: a step back, the name six ticks after arrivi
     until(f, () => f.player.getPacketSender().getVarbit(FORM_VARBIT) === 0, 2); // 1923
     assert.ok(f.tick - risen <= 1, "a tick after the rise");
     assert.deepEqual([graphics, animated(f, HUMAN_AGAIN).length, sounds(f, HUMAN_AGAIN_SOUND).length], [[graphic], 1, 1]);
+    const human = f.tick;
+    until(f, () => f.player.heldPose === null, 5);
+    assert.equal(f.tick - human, 3, "1923 to 1926");
   }
 });
 

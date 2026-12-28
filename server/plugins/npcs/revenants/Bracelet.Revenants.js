@@ -6,6 +6,7 @@
  */
 const { ITEMS } = require("./Data.Revenants");
 const Revenants = require("./Common.Revenants");
+const BankCharges = require("../../items/BankCharges");
 
 const MAX_CHARGES = 16_000;
 const DISMANTLE_ETHER = 250;
@@ -179,6 +180,17 @@ function answerLostToPvpKiller(query) {
   if (query.item.getId() === ITEMS.BRACELET_CHARGED) query.lost = true;
 }
 
+/** The bank's Configure-Charges (docs/bank-configure-charges.md). */
+const BANK_CHARGES = {
+  group: 4347, attribute: "bank-charges:bracelet-of-ethereum", max: MAX_CHARGES, materials: [["REVENANT_ETHER", 1]],
+  read: charges,
+  write(item, amount, player) {
+    const before = charges(item);
+    setCharges(item, amount);
+    charged(player, item, before);
+  },
+};
+
 let pluginApi = null;
 
 module.exports = function attachBracelet(api) {
@@ -196,6 +208,7 @@ module.exports = function attachBracelet(api) {
   api.onShouldKeepItemOnDeath(neverKept);
   api.onPlayerDeathItemDrop(braceletDeathDrop);
   api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
+  BankCharges.register(api, BANK_CHARGES);
 };
 
 Object.assign(module.exports, {

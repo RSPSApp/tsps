@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Mountain Daughter",
-  "note": "2026-12-23, branch fix/mountain-daughter-rsprox-parity: the rope, rockslide, tall tree, clump of rocks, plank and the fall off the stones run tick for tick as recorded (exact moves, animations with their delays, sounds, the rope and plank drawn for everyone near), and each lets go of a player who teleports, dies, logs out or has the scene cancelled. The guard at the rockslide speaks: his lines were asked from the wrong transcript page. Before the quest he refuses the way in, in his own words to an outerlander and to a Fremennik, and lets a player who came in by the rope climb out (the transcript has both; no recording found). Verified by server/tests/mountain-daughter-crossings.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/mountaindaughter/Crossings.MountainDaughter.js",
-    "server/plugins/quests/quests/MountainDaughter.Quest.js"
-  ]
-}

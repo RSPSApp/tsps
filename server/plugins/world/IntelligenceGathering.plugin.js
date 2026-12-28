@@ -16,6 +16,7 @@
  */
 
 const MEETINGS = require("./data/gang-meetings.json");
+const { CONTACT_SELECTED, CONTACTS, answerContact } = require("../interface/npccontact/Contacts.NpcContact");
 
 const GINEA = 6895;
 const INFORMATION = 27230;
@@ -38,6 +39,9 @@ const SPAWN_OFFSETS = [
 /** Transcript message step: "Captain Ginea exchanges your [x] intelligence documents...". */
 const DELIVER_STEP = "Vefpv_";
 const DELIVERING_VARIANT = "delivering-intelligence";
+/** Her Talk-to once the player has offered to help, whose first option is all NPC Contact gets from her. */
+const HELPING_VARIANT = "standard-dialogue-subsequent-dialogue";
+const MEETINGS_OPTION = "Do you know of any meetings now?";
 
 let api;
 let core;
@@ -198,6 +202,17 @@ function answerCondition({ npcId, text }) {
   return null;
 }
 
+/** By NPC Contact (docs/npc-contact.md) she reports the next meeting at once, without being asked. */
+function contacted() {
+  return {
+    variant: HELPING_VARIANT,
+    select(steps) {
+      const { options } = steps.find((step) => step.type === "choice");
+      return options.find((option) => option.text === MEETINGS_OPTION).steps.filter((step) => step.player !== MEETINGS_OPTION);
+    },
+  };
+}
+
 function onDialogueLine(event) {
   if (event.npcId !== GINEA || typeof event.text !== "string") return;
   const info = status();
@@ -219,6 +234,7 @@ function attach(pluginApi) {
   pluginApi.onNpcDialogueVariant(onDialogueVariant);
   pluginApi.onNpcDialogueCondition(answerCondition);
   pluginApi.onCustomEvent("npc-dialogue:line", onDialogueLine);
+  pluginApi.onCustomEvent(CONTACT_SELECTED, answerContact.bind(null, pluginApi, CONTACTS.CAPTAIN_GINEA, contacted));
   pluginApi.onItemOnNpc(onItemOnNpc);
   pluginApi.onCustomEvent("npc-dialogue:action", onDialogueAction);
   pluginApi.onServerShutdown(despawn);

@@ -148,7 +148,9 @@ test("Production Prodigy: +12 in its five skills, its activities all at once, a 
   assert.equal(actions(who.relic, Skill.COOKING, "cook"), 28);
   assert.equal(actions(who.relic, Skill.COOKING, "wine"), 28, "jugs of wine too");
   assert.equal(actions(who.relic, Skill.COOKING, "pie"), 1, "pies are Production Master's, not the Prodigy's");
-  assert.equal(actions(who.relic, Skill.FLETCHING, "arrows"), 1, "arrows are Production Master's, not the Prodigy's");
+  for (const kind of ["arrows", "bolts", "tipped", "darts", "javelins"]) {
+    assert.equal(actions(who.relic, Skill.FLETCHING, kind), 1, `${kind} are Production Master's or Grid Master's, not the Prodigy's`);
+  }
   assert.equal(actions(who.relic, Skill.CRAFTING, "weaving"), 1, "weaving is not on the Wiki's list");
   const plain = { ingredients: [{ id: obj("guamvial"), count: 1 }, { id: obj("eye_of_newt"), count: 1 }] };
   const stackable = { ingredients: [{ id: obj("antidote++4"), count: 1 }, { id: obj("snakeboss_scale"), count: 20 }] };

@@ -19038,9 +19038,11 @@ test('Tenzing sells climbing boots after Death Plateau, including during Troll S
   const { api, handlers, quest, player, items } = questScene('DeathPlateau');
   const { TENZING } = api.core.NpcIdentifiers;
   const { COINS, CLIMBING_BOOTS } = api.core.ItemIdentifiers;
+  const deathPlateau = { variant: handlers.variant.at(-1), condition: handlers.condition.at(-1) };
+  require('../plugins/quests/quests/TrollStronghold.Quest')(api); // Death Plateau asks whether this quest is under way
   quest.setStage(player, quest.completionValue);
-  assert.deepEqual(handlers.variant.at(-1)({ player, npcId: TENZING }), { page: 'Tenzing', variant: 'after-death-plateau' });
-  const condition = text => handlers.condition.at(-1)({ player, npcId: TENZING, text });
+  assert.deepEqual(deathPlateau.variant({ player, npcId: TENZING }), { page: 'Tenzing', variant: 'after-death-plateau' });
+  const condition = text => deathPlateau.condition({ player, npcId: TENZING, text });
   const action = event => handlers.custom.get('npc-dialogue:action').forEach(handler => handler(event));
   for (const stepId of ['FgkYXO', '7mwtJo']) {
     items.set(COINS, 24);
@@ -19055,7 +19057,8 @@ test('Tenzing sells climbing boots after Death Plateau, including during Troll S
     assert.equal(items.get(CLIMBING_BOOTS), 1);
   }
   player.setAttribute('quest.troll_stronghold.stage', 10);
-  assert.equal(handlers.variant.at(-1)({ player, npcId: TENZING }), null, 'active Troll Stronghold keeps its dialogue');
+  assert.equal(deathPlateau.variant({ player, npcId: TENZING }), null, 'active Troll Stronghold keeps its dialogue');
+  assert.equal(handlers.variant.at(-1)({ player, npcId: TENZING }), 'getting-started-talking-to-tenzig');
   assert.equal(condition('If the player has 12 gp:'), true, 'its purchase uses the same coin check');
 });
 

@@ -139,7 +139,7 @@ function clearStaticLocs(session) {
 function setTileLoc(session, x, y, id) {
   if (session.area.isDestroyed()) return;
   const key = Shared.tileKey(x, y);
-  // A landed titan's tile holds its blocking loc (same slot): a wall loc there would replace it,
+  // A landing titan's tile holds its blocking loc, lava or ice (same slot): a wall loc there would replace it,
   // and clearing the wall would then leave the tile open.
   if (session.titanTiles?.has(key)) return;
   const current = session.tileLocs.get(key);
@@ -193,7 +193,7 @@ function startRow(npc, target) {
       if (pos && formed.has(Shared.tileKey(pos.x, pos.y)) && Shared.minionKind(minion.getId()) !== kind) destroyElemental(session, minion);
     }
     for (const [x, y] of spots) {
-      // No wall stands where a titan has landed.
+      // No wall stands where a titan lands, nor on its lava or ice.
       if (session.titanTiles?.has(Shared.tileKey(x, y))) continue;
       // Fire and ice cancel out: where the other element's row stands, that tile despawns
       // and this one never appears (captured).
@@ -268,6 +268,12 @@ function removeRowTile(session, hitbox, cleared) {
   const { kind, x, y } = hitbox.getAttribute(Shared.ROW_ATTRIBUTE);
   tileGraphic(session, x, y, Shared.ROW_DESPAWN_GFX[kind]);
   areaSounds((cleared ? Shared.SOUND.rowDespawn : Shared.SOUND.rowExpire)[kind], x, y, Shared.ROW_SOUND_RANGE);
+  dropRowTile(session, hitbox);
+}
+
+/** A row tile gone without a sight or sound of its own. */
+function dropRowTile(session, hitbox) {
+  const { x, y } = hitbox.getAttribute(Shared.ROW_ATTRIBUTE);
   session.rows.delete(hitbox);
   if (hitbox.isRegistered()) core.World.getRemoveNPCQueue().push(hitbox);
   const still = rowsAt(session, x, y)[0];
@@ -455,6 +461,27 @@ function teleportTitans(trigger, turned = core.World.getProcessCycle()) {
   }
 }
 
+/**
+ * The three rows a titan is about to land on, side columns included, are its own from its teleport: the walls there go at
+ * once, without their despawn graphic, and none forms there again (captured: all 17 teleports with a wall there, every tile
+ * of it). A wall left on the tiles of the lava or ice would take them with it when it went.
+ */
+function reserveLanding(session, fromY) {
+  session.titanTiles ??= new Set();
+  const reserved = new Set();
+  for (let x = Shared.BLAST_AREA.minX; x <= Shared.BLAST_AREA.maxX; x++) {
+    for (let y = fromY; y < fromY + Shared.SIZE; y++) {
+      const at = arenaSpot(session, x, y);
+      reserved.add(Shared.tileKey(at.x, at.y));
+    }
+  }
+  for (const hitbox of [...session.rows]) {
+    const row = hitbox.getAttribute(Shared.ROW_ATTRIBUTE);
+    if (row && reserved.has(Shared.tileKey(row.x, row.y))) dropRowTile(session, hitbox);
+  }
+  for (const key of reserved) session.titanTiles.add(key);
+}
+
 /** The teleport itself: shout, animation and the arrival grid, landing 2 ticks later. */
 function startTeleport(session, npc) {
   const now = core.World.getProcessCycle();
@@ -467,6 +494,7 @@ function startTeleport(session, npc) {
   for (let x = Shared.BLAST_AREA.minX; x <= Shared.BLAST_AREA.maxX; x++) {
     for (let y = fromY; y < fromY + Shared.SIZE; y++) arenaTileGraphic(session, x, y, grid);
   }
+  reserveLanding(session, fromY);
   npc.setAttribute(Shared.LAND_AT_ATTRIBUTE, now + Shared.TELEPORT_LAND_TICKS);
   // The first blast comes 10 ticks after the last titan's teleport, for both together.
   for (const titan of [session.branda, session.eldric]) {
@@ -614,18 +642,6 @@ function landTitan(session, npc) {
   npc.moveTo(new core.Location(staticTile.x, staticTile.y, staticTile.z));
   // Static for the rest of the fight: nothing moves it again, not even a player beneath it.
   npc.getMovementQueue().setBlockMovement(true).reset();
-  // Its 3x3 is its own: walls standing there go, and none forms there again (setTileLoc).
-  const footprint = [];
-  for (let dx = 0; dx <= 2; dx++) {
-    for (let dy = 0; dy <= 2; dy++) footprint.push([staticTile.x + dx, staticTile.y + dy]);
-  }
-  const reserved = new Set(footprint.map(([x, y]) => Shared.tileKey(x, y)));
-  for (const hitbox of [...session.rows]) {
-    const row = hitbox.getAttribute(Shared.ROW_ATTRIBUTE);
-    if (row && reserved.has(Shared.tileKey(row.x, row.y))) removeRowTile(session, hitbox, false);
-  }
-  if (!session.titanTiles) session.titanTiles = new Set();
-  for (const key of reserved) session.titanTiles.add(key);
   npc.performAnimation(new core.Animation(Shared.animationsFor(npc.getId()).spawn));
   if (branda) npc.performGraphic(new core.Graphic(Shared.BRANDA_CAST_GFX.spawn));
   const floorTiles = [[staticTile.x - 1, staticTile.y], [staticTile.x + 3, staticTile.y]];

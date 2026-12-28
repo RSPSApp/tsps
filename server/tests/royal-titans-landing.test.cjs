@@ -1,17 +1,18 @@
 // Run after `yarn build`: node --test tests/royal-titans-landing.test.cjs
 // A titan teleporting onto the arena throws whoever stands on its five columns clear, and its lava or ice shuts nobody in.
-// Ticks and tiles from rsprox 231/911269 (7073, 7406), 235/03398 (1691) and 235/03402 (1188). Real players who walk by
+// Ticks and tiles from rsprox 231/911269 (7073, 7406), 235/03398 (1691) and 235/03402 (971, 1188). Real players who walk by
 // clicks, every plugin loaded, a real instance.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const World = require("./helpers/boss-world.cjs");
 
-let core, Area, Shared, Specials, CombatAchievements;
+let core, Area, Shared, Specials, CombatAchievements, startRow;
 before(async () => {
   ({ core } = await World.start([[2911, 9567]]));
   Area = require("../plugins/bosses/royaltitans/Area.RoyalTitans");
   Shared = require("../plugins/bosses/royaltitans/Shared.RoyalTitans");
   Specials = require("../plugins/bosses/royaltitans/Specials.RoyalTitans");
+  ({ startRow } = Specials);
   CombatAchievements = require("../plugins/bosses/royaltitans/CombatAchievements.RoyalTitans");
 });
 after(() => World.stop());
@@ -118,6 +119,55 @@ test("a wall where the throw ends: from Branda's west strip to 2911,9566, as rec
   }
   assert.equal(land(t, f, "branda").tile, "2911,9566");
 });
+
+/** The tiles of the lava or ice either side of a titan that are open. */
+function openSides(session, who) {
+  const fromY = (who === "branda" ? Shared.BRANDA_STATIC : Shared.ELDRIC_STATIC)[1];
+  const open = [];
+  for (const x of [2909, 2913]) for (let y = fromY; y < fromY + 3; y++) {
+    const tile = Shared.instanceTile(session.area, x, y, 0);
+    if (!core.RegionManager.blocked(new core.Location(tile.x, tile.y, 0), session.area)) open.push(`${x},${y}`);
+  }
+  return open;
+}
+
+for (const [who, rows, beside] of [["branda", [9571, 9572], [2909, 9570]], ["eldric", [9562, 9563], [2913, 9564]]]) {
+  for (const [state, ahead] of [["standing", 10], ["still forming", 2]]) {
+    test(`walls ${state} where ${who} lands go as the teleport starts, and never open the sides`, async (t) => {
+      const f = fight(t);
+      const { session, it } = f;
+      const pass = (ticks) => World.tick(ticks, () => { it.setHitpoints(99); });
+      for (const npc of [session.branda, session.eldric]) npc.setHitpoints(Shared.TELEPORT_THRESHOLD);
+      World.tick(1);
+      const start = core.World.getProcessCycle() + 15;
+      session[who].setAttribute(Shared.TELEPORT_AT_ATTRIBUTE, start);
+      pass(15 - ahead - 1);
+      let y;
+      const roll = Shared.randomBetween;
+      const rolls = t.mock.method(Shared, "randomBetween", (min, max) => y ?? roll(min, max));
+      for (y of [...rows, 9567]) startRow(session.branda);
+      rolls.mock.restore();
+      const walls = () => [...new Set([...session.rows].map((hitbox) => Number(at(session, hitbox).split(",")[1])))].sort();
+      pass(ahead);
+      assert.deepEqual(walls(), state === "standing" ? [...rows.filter((row) => row < 9567), 9567, ...rows.filter((row) => row > 9567)] : [], "before the teleport");
+      pass(1);
+      assert.ok(session[who].getAttribute(Shared.LAND_AT_ATTRIBUTE), "the teleport has started");
+      assert.ok(!landed(session, who));
+      assert.deepEqual(walls(), state === "standing" ? [9567] : [], "only the wall elsewhere is left");
+      pass(2);
+      assert.ok(landed(session, who));
+      for (let i = 0; i < 50; i++) { // past the walls' 40 ticks
+        assert.deepEqual(openSides(session, who), [], `${i} ticks after the landing`);
+        if (i === 5) assert.deepEqual(walls(), [9567], "the wall elsewhere stands");
+        pass(1);
+      }
+      assert.deepEqual(walls(), []);
+      assert.equal(await walk(f, ...beside), beside.join());
+      const inward = beside[1] + (who === "branda" ? 1 : -1);
+      assert.equal(await walk(f, beside[0], inward), beside.join(), "no way in beside the titan");
+    });
+  }
+}
 
 test("the landing's strips are the recorded way round", (t) => {
   const f = fight(t);

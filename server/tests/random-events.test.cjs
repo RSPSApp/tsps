@@ -72,7 +72,7 @@ function harness(t, members = true) {
   t.mock.method(Math, 'random', () => random);
   t.mock.method(Item.prototype, 'getDefinition', function () {
     return { isStackable: () => STACKABLE.has(this.getId()), getName: () => ITEM_NAMES[this.getId()] ?? `Item ${this.getId()}`,
-      isTradeable: () => !UNTRADEABLE.has(this.getId()) };
+      isPlayerTradeable: () => !UNTRADEABLE.has(this.getId()) };
   });
   const hooks = {}, npcs = [], prompts = [], drops = [], objects = [], interfaces = [];
   const custom = new Map();

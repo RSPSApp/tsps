@@ -243,3 +243,80 @@ test("its first ranged/magic attack does a quarter, until a 5+ tick attack hits 
   land(npc, slow, core.CombatType.RANGED, [10], { shielded: false, bonus: 20, speed: 6 });
   assert.equal(Shared.fightOf(npc).slowUnshieldedHit, true);
 });
+
+/** An attack landing with the entry its launch stored (unlike land, which stores one first). */
+function landStored(npc, player, combatType, damages) {
+  const hit = fakeHit(player, combatType, damages);
+  Shield._test.onHitModify({ npc, hit });
+  return hit.total();
+}
+
+/** A real demon, with the shield's hook as its hit modifier, praying `prayer`, and a real player whose elder maul attack is launched at it. */
+function launched(t, prayer) {
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const npc = core.NPC.create(13599, new Location(4110, 4400, 0));
+  npc.manipulateHit = (hit) => { Shield._test.onHitModify({ npc, hit }); return hit; };
+  t.mock.method(npc, "isRegistered", () => true);
+  const player = new Player(null);
+  Shared.setPrayer(npc, prayer);
+  const fight = Shared.fightOf(npc);
+  // An elder maul attack launched at the unshielded demon: shield spent, +20 on landing.
+  fight.shield = "spent";
+  fight.launches.set(player, [{ cycle: 0, shielded: false, bonus: 20, speed: 6 }]);
+  const damage = [];
+  t.mock.method(npc.getCombat().getHitQueue(), "addPendingDamage", (hits) => damage.push(...hits.map((hit) => hit.getDamage())));
+  t.after(() => core.TaskManager && require("../dist/game/task/TaskManager").TaskManager.cancelTasks(npc));
+  return { npc, player, fight, damage };
+}
+
+/** The melee attack lands: 10 rolled + 20 bonus, the shield already spent. */
+function landLaunched({ npc, player, fight }, prayer) {
+  const hit = fakeHit(player, core.CombatType.MELEE, [10]);
+  Shield._test.onHitModify({ npc, hit });
+  assert.equal(hit.total(), 30, `attack, demon praying ${prayer}`);
+  assert.equal(fight.launches.get(player).length, 0);
+}
+
+function burnBetween(t, prayer) {
+  const { TaskManager } = require("../dist/game/task/TaskManager");
+  const handlers = new Map();
+  require("../plugins/combat/Burns.plugin").register(new Proxy({
+    core,
+    onCustomEvent: (name, fn) => handlers.set(name, fn),
+    emitCustomEvent: (name, payload) => handlers.get(name)?.(payload),
+  }, { get: (object, key) => (key in object ? object[key] : () => {}) }));
+  const f = launched(t, prayer);
+  handlers.get("combat:burn")({ attacker: f.player, target: f.npc, damage: 10 });
+  for (let i = 0; i < 5; i++) TaskManager.process();
+  return f;
+}
+
+// The burn is ranged: 1 against a magic prayer, no splat against a ranged one; never the attack's +20 (a third of it: 6).
+test("a burn between an attack's launch and its landing leaves the attack its entry (demon praying magic)", (t) => {
+  const f = burnBetween(t, "magic");
+  assert.deepEqual(f.damage, [1]);
+  assert.equal(f.fight.launches.get(f.player).length, 1, "the attack still has its entry");
+  landLaunched(f, "magic");
+});
+
+test("a burn between an attack's launch and its landing leaves the attack its entry (demon praying ranged)", (t) => {
+  const f = burnBetween(t, "ranged");
+  assert.deepEqual(f.damage, []);
+  assert.equal(f.fight.launches.get(f.player).length, 1, "the attack still has its entry");
+  landLaunched(f, "ranged");
+});
+
+// Dynamite(p) builds its blast as LitDynamite.Firemaking.js does: a fixed damage, no roll, no experience.
+for (const prayer of ["magic", "ranged"]) {
+  test(`a dynamite blast between an attack's launch and its landing leaves the attack its entry (demon praying ${prayer})`, (t) => {
+    const f = launched(t, prayer);
+    const method = core.CombatFactory.getMethod(f.player);
+    const blast = f.npc.manipulateHit(new core.PendingHit(f.player, f.npc, method, {
+      damage: 3, delay: 0, rollAccuracy: false, experience: false, handleAfterHitEffects: false,
+    }));
+    // Unarmed, so a melee blast that neither prayer blocks; the spent shield cuts a fifth: 3 lands as 2.
+    assert.equal(blast.getTotalDamage(), 2, "the blast is its own 3 through the shield, not the attack's +20");
+    assert.equal(f.fight.launches.get(f.player).length, 1, "the attack still has its entry");
+    landLaunched(f, prayer);
+  });
+}

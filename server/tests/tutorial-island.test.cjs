@@ -367,18 +367,27 @@ test("the past-experience answer sets its option defaults, saved like a Settings
   assert.equal(returning.varbits.has(13772) || returning.varbits.has(6091) || returning.varbits.has(4180), false);
 });
 
-test("a new account skips welcome and waits for appearance and account setup before Past Experience", async t => {
+test("a new account skips welcome, sets its name, designs its character and finishes account setup before Past Experience", async t => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const nameScreen = require("./helpers/name-screen.cjs");
+  const { DisplayNames } = require("../dist/game/entity/impl/player/DisplayNames");
+  process.env[DisplayNames.FILE_ENV] = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "tutorial-names-")), "display-names.json");
+  DisplayNames.reset();
+  // New on every world, whatever saves other tests left behind.
+  t.mock.method(core.GameConstants.PLAYER_PERSISTENCE, "exists", () => false);
   const { player, sent } = tutorialPlayer(undefined, 3094, 3104);
   player.setAttribute(PROGRESS, undefined);
   const roots = [];
   const subs = [];
   let interfaceId = -1;
+  const opened = [];
   const base = player.getPacketSender();
   const sender = new Proxy({}, {
     get: (_, key) => (...args) => {
       if (key === "sendRootInterface") roots.push(args[0]);
       if (key === "sendSubInterface") subs.push(args[1]);
-      if (key === "sendInterface") interfaceId = args[0];
+      if (key === "sendInterface") { interfaceId = args[0]; opened.push(args[0]); }
       if (key === "sendInterfaceRemoval") {
         const closed = interfaceId;
         interfaceId = -1;
@@ -389,17 +398,39 @@ test("a new account skips welcome and waits for appearance and account setup bef
     },
   });
   player.getPacketSender = () => sender;
-  player.setInterfaceId = (id) => { interfaceId = id; };
+  player.setInterfaceId = (id) => { interfaceId = id; opened.push(id); };
   player.getInterfaceId = () => interfaceId;
 
-  PluginManager.emitPlayerLogin({ player, username: "tutorial", isNewAccount: true });
+  PluginManager.emitPlayerLogin({ player, username: "tutorial", isNewAccount: true, isNewLoginAccount: true });
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(roots, [], "no welcome screen (378)");
+  // As captured (rsprox local 1002400 ticks 0-56): the display name screen comes first.
+  assert.equal(interfaceId, 558, "the Set display name screen opens");
+  PluginManager.emitPlayerProcess({ player });
+  assert.ok(sent.scripts.some(([id, text]) => id === 1974 && String(text).includes("Setting your name")));
+  assert.notEqual(interfaceId, 929, "the experience screen waits for the name");
+
+  // Closed with no name set, it comes back, without the experience screen in between.
+  opened.length = 0;
+  sender.sendInterfaceRemoval();
+  ticks(1);
+  assert.equal(interfaceId, 558);
+  assert.ok(!opened.includes(929), `no experience screen meanwhile: ${opened}`);
+
+  sent.scripts.length = 0;
+  player.getEnteredSyntaxAction().execute("Tutor Name");
+  click(player, nameScreen.uid("look_up_name"));
+  ticks(2);
+  click(player, nameScreen.uid("set_name"));
+  // Closed during Set name's two ticks: the name is set and the design follows, not a blank name screen.
+  ticks(1);
+  sender.sendInterfaceRemoval();
+  ticks(2);
+  assert.equal(player.getDisplayName(), "Tutor Name");
   assert.ok(subs.includes(679), "the character design opens");
   assert.equal(interfaceId, 679);
   assert.ok(!sent.messages.some((text) => text.includes("::mm")), "no ::mm hint");
-
-  PluginManager.emitPlayerProcess({ player });
+  ticks(1);
   assert.ok(sent.scripts.some(([id, text]) => id === 1974 && String(text).includes("Setting your appearance")));
   assert.notEqual(interfaceId, 929, "the experience screen waits for the design");
 

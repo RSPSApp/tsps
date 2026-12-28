@@ -421,7 +421,7 @@ class NylocasRoom extends Raid.Room {
     const at = Shared.tileOf(nylo);
     const hits = (NYLO_HITS[this.raid.mode] ?? NYLO_HITS.normal)[state.size];
     for (const player of this.fighters()) {
-      if (Shared.distanceTo(nylo, player.getLocation()) <= NYLO.explodeReach) Shared.damage(player, Shared.random(1, hits.explode));
+      if (Shared.distanceTo(nylo, player.getLocation()) <= NYLO.explodeReach) Shared.bossHit(player, Shared.random(1, hits.explode));
     }
     if (state.size === "small") {
       Shared.graphicAt(this.area, GRAPHIC.detonate[state.style], at);
@@ -499,7 +499,10 @@ class NylocasRoom extends Raid.Room {
     player.performGraphic(Shared.gfx(GRAPHIC.ROCK, { delay: FLIGHT.rock.delay + FLIGHT.rock.duration }));
     Shared.areaSound(this.area, player, SOUND.ROCK, FLIGHT.rock.delay + FLIGHT.rock.duration);
     this.later(ticks, () => {
-      if (this.reaches(player)) Shared.damage(player, last ? player.getHitpoints() : Shared.random(1, COLLAPSE.max));
+      if (!this.reaches(player)) return;
+      // The last support's is the room's end, which nothing reduces.
+      if (last) Shared.damage(player, player.getHitpoints());
+      else Shared.bossHit(player, Shared.random(1, COLLAPSE.max));
     });
   }
 
@@ -643,7 +646,7 @@ class NylocasRoom extends Raid.Room {
       const share = MAGIC_BOUNCE.perTile * Math.min(tiles, MAGIC_BOUNCE.furthest) - MAGIC_BOUNCE.less;
       const dealt = Math.min(MAGIC_BOUNCE.most, Math.floor((damage * share) / 100));
       this.later(Shared.projectile(this.area, first, other, PROJECTILE.magic.boss, FLIGHT.magic), () => {
-        if (this.isStarted() && this.fighters().includes(other)) Shared.damage(other, dealt);
+        if (this.isStarted() && this.fighters().includes(other)) Shared.bossHit(other, dealt);
       });
     }
   }

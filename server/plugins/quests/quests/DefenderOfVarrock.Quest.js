@@ -1976,10 +1976,8 @@ module.exports = function registerDefenderOfVarrockQuest(api) {
       { skillId: Skill.SMITHING.getIndex(), amount: 15000, label: "Smithing" },
       { skillId: Skill.HUNTER.getIndex(), amount: 15000, label: "Hunter" },
     ],
-    otherRewards: [
-      "Access to Zemouregal's Base",
-      "5 Kudos and an antique lamp from Historian Minas",
-    ],
+    otherRewards: ["Zemouregal's Base Access"],
+    rewardOrder: ["other", "xp"], // rsprox 226/1636 tick 3878
     buildJournal,
     onReward: grantReward,
   });

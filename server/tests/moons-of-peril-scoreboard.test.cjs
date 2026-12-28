@@ -27,6 +27,8 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'moons-scoreboard-'));
 const hooks = { objects: {}, npcs: {}, deaths: [], itemOnNpc: [], persisted: new Map(), custom: [] };
 let INTERFACE, cache;
 let index = 1;
+/** Answers quest:is-complete for perilous_moons; the sealed-chest test turns it off. */
+let questDone = true;
 
 before(() => {
   CachePipeline.initialize();
@@ -43,7 +45,10 @@ before(() => {
     onPlayerDeath: (handler) => hooks.deaths.push(handler),
     registerArea() {},
     onCustomEvent() {},
-    emitCustomEvent(name, payload) { hooks.custom.push({ name, payload }); },
+    emitCustomEvent(name, payload) {
+      if (name === 'quest:is-complete' && payload.key === 'perilous_moons') payload.complete = questDone;
+      hooks.custom.push({ name, payload });
+    },
   };
   Common.init(api);
   attachChest(api);
@@ -97,6 +102,19 @@ test('a new reader sees the cache title and zeros', (t) => {
   assert.deepEqual(p.sent.interfaces, [INTERFACE]);
   assert.equal(text(p, 'title_text'), 'Perilous Moons Statistics');
   for (const name of ['pkc_content', 'pd_content', 'gkc_content', 'gd_content']) assert.equal(text(p, name), '0');
+});
+
+test('before Perilous Moons is complete the Lunar Chest is sealed: a message box, nothing claimed', (t) => {
+  const p = realPlayer(t);
+  questDone = false;
+  try {
+    claim(p, ['blood']);
+  } finally {
+    questDone = true;
+  }
+  assert.ok([...p.sent.texts.values()].includes("It's sealed tightly shut."), 'rsprox 1693 tick 3408 message box');
+  assert.equal(Common.isDead(p, 'blood'), true, 'the subdued Moon is kept');
+  assert.ok(!p.sent.messages.some((m) => m.includes('Lunar Chest count')), 'no chest counted');
 });
 
 test('each Lunar Chest Claim counts, for the player and the world; a Claim with no Moon subdued does not', (t) => {

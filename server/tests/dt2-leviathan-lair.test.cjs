@@ -80,7 +80,8 @@ function harness() {
       },
     },
   };
-  const api = { core, sendMultiChatboxPrompt: () => {} };
+  const events = [];
+  const api = { core, sendMultiChatboxPrompt: () => {}, emitCustomEvent: (name, event) => events.push([name, event]) };
   const scar = createScar(api, {});
 
   const sender = new Proxy({}, {
@@ -131,7 +132,7 @@ function harness() {
       }
     }
   }
-  return { scar, player, area, source, tick, configs, varbits, messages, dialogues, animations, registered, replaced,
+  return { scar, player, area, source, tick, events, configs, varbits, messages, dialogues, animations, registered, replaced,
     setCycle: (value) => { cycle = value; }, getCycle: () => cycle };
 }
 
@@ -163,6 +164,8 @@ test("the quest kill sends the Leviathan kill-count varp 3968 (1703:162716)", ()
   h.scar.announceLeviathanKill(h.player);
   assert.equal(h.configs.get(3968), 1);
   assert.equal(h.player.getAttribute("leviathan:kills"), 1);
+  assert.deepEqual(h.events.map(([name, { monster, count, quest }]) => [name, monster, count, quest]),
+    [["combat-achievements:kill", "Leviathan, The", 1, true]], "counted, but for no task");
 });
 
 test("Persten rows out over the second hop: box and fade, Persten, then the box to continue (1703:163925-164083)", () => {

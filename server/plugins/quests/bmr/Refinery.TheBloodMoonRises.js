@@ -10,11 +10,12 @@ module.exports = function registerRefinery(api, getQuestStage) {
     return (inventory.getFreeSlots?.() ?? 1) > 0;
   }
   const {
-    Area, Boundary, Equipment, GameObject, HitDamage, HitMask, ItemIdentifiers: I,
+    Area, Boundary, GameObject, HitDamage, HitMask, ItemIdentifiers: I,
     Location, NpcIdentifiers: N, ObjectIdentifiers: O, TemplatedInstanceArea, ObjectManager,
   } = api.core;
   const { startTranscript } = require("../QuestRuntime");
   const mining = require("../../skills/Mining.plugin");
+  const { attackWeaponId } = require("../../combat/effects/AttackWeapon");
 
   const PAGE = "The Blood Moon Rises";
   const START_EVENT = "bmr:refinery-start";
@@ -200,12 +201,17 @@ module.exports = function registerRefinery(api, getQuestStage) {
     spawnResident(area, N.MALE_SLAVE, 3179, 7461);
     spawnResident(area, N.FEMALE_SLAVE, 3180, 7461);
   }
+  // Each orb comes with a red line naming its sentinel: "A vyrewatch sentinel" while both stand, "The vyrewatch
+  // sentinel" once one is left (Blood_moon_rises_p1.txt ticks 2116 and 2241; rsprox_transcripts/239/04288.txt).
   function spawnOrb(area) {
     const [x, y] = ORB_TILES[area.orbIndex++ % ORB_TILES.length];
     const object = new GameObject(BLOOD_ORB, roomTile(area, x, y), 10, 0, area);
     ObjectManager.register(object, true);
     area.orbs.push({ object, expires: area.ticks + ORB_LIFETIME, pulse: area.ticks });
     orbOwners.set(object, area);
+    const sentinels = [...area.cast.values()].filter(npc =>
+      npc.getId() === N.VYREWATCH_SENTINEL_17 || npc.getId() === N.VYREWATCH_SENTINEL_18).length;
+    area.player.sendMessage(`@mes_hl_red@${sentinels > 1 ? "A" : "The"} vyrewatch sentinel summons a magical blood orb!</col>`);
   }
   function distanceTo(player, object) {
     const p = player.getLocation(), o = object.getLocation();
@@ -443,8 +449,7 @@ module.exports = function registerRefinery(api, getQuestStage) {
     const player = hit?.getAttacker?.();
     const area = player && sessions.get(player);
     if (!area || ![...area.cast.values()].includes(npc)) return;
-    const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
-    if (weapon && VYREWEAPONS.has(weapon.getId())) return;
+    if (VYREWEAPONS.has(attackWeaponId(hit, player))) return;
     hit.setTotalDamage(0);
     if (!area.flailWarned) {
       area.flailWarned = true;

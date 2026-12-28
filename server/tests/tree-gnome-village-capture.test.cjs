@@ -585,3 +585,24 @@ test("left behind, or his target dropped, the warlord walks home and fights agai
   await world();
   assert.ok(targets(fighter, player));
 });
+
+test("the warlord's orbs lie by him in the open world, also for a challenger who has gone into an instance", async (t) => {
+  for (const gone of [false, true]) {
+    const { f, player, fighter, world } = await challenge(t, [2457, 3302]);
+    const fell = fighter.getLocation().clone();
+    fighter.getMovementQueue().setBlockMovement(true);
+    fighter.getCombat().addDamage(player, 5000);
+    fighter.setHitpoints(0);
+    await world();
+    const room = gone ? new h.core.PrivateArea([new h.core.Boundary(2437, 2477, 3282, 3322, 0)]) : null;
+    room?.enter(player);
+    for (let i = 0; i < 15 && fighter.isRegistered(); i++) await world();
+    assert.equal(stage(f), 8, "beaten");
+    const orbs = [...h.core.World.getItems()].filter((pile) => pile.getItem().getId() === I.ORBS_OF_PROTECTION && pile.getOwner() === player.getUsername());
+    assert.equal(orbs.length, 1, "one set");
+    assert.ok(orbs[0].getPrivateArea() === null, gone ? "gone" : "there");
+    assert.ok(orbs[0].getPosition().equals(fell), `at ${orbs[0].getPosition()}`);
+    assert.ok(player.getPrivateArea() === room, "still in there");
+    room?.leave(player, false);
+  }
+});

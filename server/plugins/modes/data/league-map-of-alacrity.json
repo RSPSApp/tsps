@@ -108,7 +108,7 @@
     {"name": "Darkmeyer: Wall climb", "level": 63, "x": 3673, "y": 3375, "z": 0, "shortcut": "Wall (Darkmeyer, outer)", "note": "the outer wall's end outside Darkmeyer, the less favourable side: the Wiki's pin is the walls' shared tile on the walkway"},
     {"name": "Darkmeyer: Wall rocks", "level": 86, "x": 3565, "y": 3379, "z": 0, "quest": "Sins of the Father", "shortcut": "Rocks (Darkmeyer)", "note": "the climb's end nearest the pin"},
     {"name": "Mausoleum: Bridge jump", "level": 69, "x": 3503, "y": 3558, "z": 0, "shortcut": "Bridge (Mausoleum)"},
-    {"name": "Meyerditch lab: Cave", "level": 74, "x": 3555, "y": 9789, "z": 0, "shortcut": "Cave (Meiyerditch Laboratories medium) (3)", "note": "the nearest end of the two medium caves"},
+    {"name": "Meyerditch lab: Cave", "level": 74, "x": 3555, "y": 9788, "z": 0, "shortcut": "Cave (Meiyerditch Laboratories medium) (3)", "note": "the nearest end of the two medium caves"},
     {"name": "Meyerditch lab: Cave (advanced)", "level": 93, "x": 3539, "y": 9772, "z": 0, "shortcut": "Cave (Meiyerditch Laboratories advanced)"},
     {"name": "Nature grotto: Bridge", "level": 1, "x": 3441, "y": 3329, "z": 0, "shortcut": "Bridge (Nature Grotto)", "note": "the bridge's south end"},
     {"name": "Mort myre: Stepping stone", "level": 50, "x": 3417, "y": 3325, "z": 0, "shortcut": "Stepping stone (Mort Myre Swamp)"},

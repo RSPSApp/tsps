@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-26, branch cursor/poh-fireplace-cage-outfit-ace1: a raised throne-room cage seals every outer edge of its 2x2 floor, so a player cannot walk through a greater magic circle, lesser circle or steel cage; Release removes that seal with the walls. Fireplace Light with no normal logs says \"You don't have any normal logs to light a fire with.\", Light with logs but no tinderbox says \"You need a tinderbox to light the fire.\", and other logs get the normal-logs line. A tinderbox used on the fireplace keeps the rsprox.net 261 line. Tests: construction-throne-cages, construction-furniture-interactions. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/ThroneRoom.Construction.js",
+    "server/plugins/skills/construction/Fireplaces.Construction.js",
+    "server/tests/construction-throne-cages.test.cjs",
+    "server/tests/construction-furniture-interactions.test.cjs"
+  ]
+}

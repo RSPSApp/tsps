@@ -2,8 +2,8 @@
 
 // Bot script: fights a boss as a player does, trip after trip (boss-fighter/). It walks to the lair, fights, prays,
 // dodges, eats and loots by what its client shows, leaves when supplies run low, restocks at a bank and goes back.
-// What a boss does comes from `sdk.data`; how this script takes it on is a table in boss-fighter/data/. How well the player fights is the skill parameter. The gear, the food
-// and the bank it draws on are the account's own: a new bot's come from its plan.
+// What a boss does comes from `sdk.data`; how this script takes it on is a table in boss-fighter/data/. How well the player
+// fights is the skill parameter. The gear, the food and what is in the bank are the account's own: a new bot's come from its plan.
 
 const Fight = require("./boss-fighter/Fight.BotScripts");
 const Supplies = require("./boss-fighter/Supplies.BotScripts");

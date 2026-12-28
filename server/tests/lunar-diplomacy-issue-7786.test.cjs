@@ -65,6 +65,25 @@ test("item 1: the parrot's lines carry its own head", (t) => {
   assert.equal(line.speakerId, 3853);
 });
 
+test("the captain's parrot is drawn with its own head and animation, 7, as recorded (rsprox 243/975238)", (t) => {
+  const { p } = actor(t, [2224, 3796, 2], { stage: 30 });
+  const sender = p.getPacketSender();
+  const heads = [];
+  const sendHead = sender.sendNpcHeadOnInterface.bind(sender);
+  t.mock.method(sender, "sendNpcHeadOnInterface", (id, uid) => { heads.push({ id }); return sendHead(id, uid); });
+  const sendAnimation = sender.sendInterfaceAnimation.bind(sender);
+  t.mock.method(sender, "sendInterfaceAnimation", (uid, animation) => {
+    if (uid === (231 << 16 | 2) && heads.length) heads.at(-1).animation = animation;
+    return sendAnimation(uid, animation);
+  });
+  const captain = new core.NPC(core.NpcIdentifiers.CAPTAIN_BENTLEY, new core.Location(2224, 3797, 2));
+  captain.setRegistered(true);
+  PM.emitNpcInteraction({ player: p, npc: captain, npcId: captain.getId(), clickType: 1, handled: false });
+  const dialogues = p.getDialogueManager();
+  for (let i = 0; i < 12 && dialogues.isActive() && !core.MultiChatboxPrompt.getPending(p); i++) dialogues.advance();
+  assert.deepEqual(heads.filter(({ id }) => id === 3853).map(({ animation }) => animation), [7, 7]);
+});
+
 test("item 6: the wallchart's sigil is faced on its wall, north of the tile the player stands on", (t) => {
   const { p, turn } = actor(t, [2222, 3790, 2], { stage: STAGE_SYMBOLS });
   const object = { getId: () => 17017, getLocation: () => new core.Location(2222, 3790, 2), getDefinition: () => null };

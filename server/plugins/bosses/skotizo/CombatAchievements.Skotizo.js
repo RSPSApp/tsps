@@ -11,11 +11,11 @@
  */
 const Common = require("./Common.Skotizo");
 const { Fight } = require("./Fight.Skotizo");
+const { attackWeaponName, landsTooLate } = require("../../combat/effects/AttackWeapon");
 
 const MONSTER = "Skotizo";
 
 const hasDemonbane = (player) => Common.DATA.demonbaneWeapons.includes(Common.weaponName(player));
-const isChinchompa = (player) => /chinchompa/i.test(Common.weaponName(player));
 
 /** Counts the kill; `announce(kills)` tells the player the count before any task finishes. */
 function killed(player, ownKills, announce) {
@@ -51,12 +51,12 @@ function hitResolved({ target, hit }) {
   if (fight instanceof Fight && !fight.stopped && target === fight.player && hit.getTotalDamage() > 0) fight.stats.damageTaken += hit.getTotalDamage();
 }
 
-/** The player's blows, before they land: demonbane weapons worn, and the last one's weapon. */
+/** The player's blows, before they land: demonbane weapons worn or attacked with, and the last one's weapon. */
 function hitModify({ npc, hit }) {
   const fight = npc?.__skotizoLair?.fight;
   if (!fight || fight.stopped || hit?.getAttacker?.() !== fight.player) return;
-  if (hasDemonbane(fight.player)) fight.stats.demonbaneSeen = true;
-  if (npc === fight.boss) fight.stats.lastHitChinchompa = isChinchompa(fight.player);
+  if (hasDemonbane(fight.player) || Common.madeWith(hit, Common.DATA.demonbaneWeapons)) fight.stats.demonbaneSeen = true;
+  if (npc === fight.boss && !landsTooLate(hit, npc)) fight.stats.lastHitChinchompa = attackWeaponName(hit).includes("chinchompa");
 }
 
 function answerKillCount({ player, counts }) {

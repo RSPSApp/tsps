@@ -22,7 +22,7 @@ const DECORATED_LIMESTONE_LIT = 40775;
 const BEEHIVE = 47481;
 const BEES = 9504;
 const LOGS = 1511;
-const TEAK = 8790;
+const TEAK = 6333;
 const TINDERBOX = 590;
 
 let core, House, Instance, MultiChatboxPrompt;
@@ -188,7 +188,7 @@ test("Light in building mode is refused (rsprox 261 tick 86, 262 tick 1 of the l
   assert.ok(house.furnitureObjects.some((object) => object.getId() === LIMESTONE));
 });
 
-test("teak logs or a tinderbox used on a fireplace need ordinary logs (rsprox 261 ticks 5443-5603)", (t) => {
+test("teak logs used on a fireplace get the normal-logs refusal; a tinderbox keeps the recorded line", (t) => {
   const { player, seen, house } = ownerInHouse(t, [
     [[5, 5], { roomKey: "PARLOUR", rotation: 0, furniture: { FIREPLACE: "STONE_FIREPLACE" } }],
   ]);
@@ -198,9 +198,30 @@ test("teak logs or a tinderbox used on a fireplace need ordinary logs (rsprox 26
   player.getInventory().add(new core.Item(TINDERBOX, 1), true);
   useItem(player, fireplace, TINDERBOX);
   assert.deepEqual(seen.messages, [
-    "Only ordinary logs can be used to light the fireplace.",
+    "You don't have any normal logs to light a fire with.",
     "Only ordinary logs can be used to light the fireplace.",
   ]);
+});
+
+test("Light without normal logs or without a tinderbox says the live refusal and consumes nothing", (t) => {
+  const { player, seen, house } = ownerInHouse(t, [
+    [[5, 5], { roomKey: "PARLOUR", rotation: 0, furniture: { FIREPLACE: "STONE_FIREPLACE" } }],
+  ]);
+  const fireplace = drawn(house, LIMESTONE);
+  click(player, fireplace, "Light");
+  assert.deepEqual(seen.messages, ["You don't have any normal logs to light a fire with."]);
+  player.getInventory().add(new core.Item(TEAK, 1), true);
+  player.getInventory().add(new core.Item(TINDERBOX, 1), true);
+  click(player, fireplace, "Light");
+  assert.equal(seen.messages.at(-1), "You don't have any normal logs to light a fire with.");
+  assert.equal(player.getInventory().getAmount(TEAK), 1);
+  player.getInventory().delete(TEAK, 1);
+  player.getInventory().delete(TINDERBOX, 1);
+  player.getInventory().add(new core.Item(LOGS, 1), true);
+  click(player, fireplace, "Light");
+  assert.equal(seen.messages.at(-1), "You need a tinderbox to light the fire.");
+  assert.equal(player.getInventory().getAmount(LOGS), 1);
+  assert.ok(house.furnitureObjects.some((object) => object.getId() === LIMESTONE));
 });
 
 test("a decorated limestone fireplace lights to its lit Christmas loc (rsprox 261 ticks 386-391)", (t) => {

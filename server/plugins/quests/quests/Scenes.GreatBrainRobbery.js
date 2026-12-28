@@ -10,6 +10,7 @@
  */
 const createHold = require("./Hold.GreatBrainRobbery");
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+const { settleAtShutdown } = require("../QuestShutdown");
 
 const STILL = { rate: 232, rate2: 0 };
 const SLOW = { rate: 1, rate2: 0 };
@@ -48,7 +49,7 @@ const SHIPPING_ORDER_LINE = "Herrre is the shipping orderrr.";
  * steps; `catsPlanned(player)` and `inspected(player)` move the quest on; `handOver(player)` swaps the whistle for the order.
  */
 module.exports = function createScenes(api, { recoveryAttribute, play, catSteps, catsPlanned, handOver, inspected }) {
-  const { Animation, DialogueChainBuilder, Graphic, ItemStatementDialogue } = api.core;
+  const { Animation, DialogueChainBuilder, Graphic, ItemStatementDialogue, Location } = api.core;
   /** What a scene still has to do for the quest, however it ends. */
   const owed = new WeakMap();
 
@@ -276,6 +277,19 @@ module.exports = function createScenes(api, { recoveryAttribute, play, catSteps,
   api.onCustomEvent("npc-dialogue:line", onLine);
   api.onPlayerLogout(({ player }) => {
     letGo(player);
+  });
+
+  /** A server stop: the copy goes with the server, so the player is saved where a logout leaves them, with what they were owed. */
+  settleAtShutdown(api, (player) => {
+    if (!inScene(player)) return pay(player);
+    const exit = Scenes.get(player)?.exit;
+    letGo(player);
+    if (player.getHitpoints() <= 0) return; // their death goes on
+    Scenes.end(player, false);
+    Scenes.controls(player, false);
+    player.getPacketSender().sendCameraReset(); // in its last fade the scene is over, but the camera is not back yet
+    if (exit) player.moveTo(new Location(...exit));
+    player.getPacketSender().sendInterfaceRemoval();
   });
 
   return { Scenes, inScene, cats, onAction };

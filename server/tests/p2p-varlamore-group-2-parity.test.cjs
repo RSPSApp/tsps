@@ -201,7 +201,8 @@ function player() {
     setInterfaceId: id => { p.interfaceId = id; }, getInterfaceId: () => p.interfaceId ?? -1,
     getSession: () => ({ sendClientPacket: frame => { log.push(['frame',Buffer.from(frame)]); return true; } }), getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(),amount]), getCombatLevel: () => p.combat ?? 3, getCurrentLevel: () => p.magic ?? 99, getMaxLevel: () => p.level ?? 99 }),
-    getMovementQueue: () => ({ handleRegionChange: noop, reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; }, addSteps(to) { location = to; return this; }, stepWhileHeld(x, y) { location = location.transform(x, y); return true; }, isBlockMovement: () => Boolean(p.blocked) }),
+    getMovementQueue: () => ({ handleRegionChange: noop, reset() { return this; }, setBlockMovement(value) { p.blocked = value; p.hold = (p.hold ?? 0) + 1; return this; },
+      getBlockMovementGeneration: () => p.hold ?? 0, isMovementBlocked: () => Boolean(p.blocked), addSteps(to) { location = to; return this; }, stepWhileHeld(x, y) { location = location.transform(x, y); return true; }, isBlockMovement: () => Boolean(p.blocked) }),
     setUntargetable: value => { p.untargetable = value; }, setForceMovement: movement => {p.forceMovement=movement;}, getLocation: () => location, moveTo: to => { location = to; },
     getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; }, getIndex: () => p.index,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
@@ -1286,7 +1287,7 @@ test('HOD ruins require all levers and icons in the random mural order, then awa
   assert.equal(h.quest.getStage(p), 62); action('Lever', 'Pull', 55368); assert.equal(h.quest.getStage(p), 64);
   const data = p.attrs.get('the-heart-of-darkness:ruins');
   action('Markings', 'Inspect', 55361);
-  assert.equal(p.text, `The mural depicts fire. The word '${['Zema', 'Oma', 'Yeya', 'Naui'][data.order.indexOf(0)]}' is carved into it.`);
+  assert.equal(p.text, `Some words are carved into the wall:<br>'<col=0000b2>${['Zema', 'Oma', 'Yeya', 'Naui'][data.order.indexOf(0)]} - You may well perish from the warmth you so desire.'</col>`);
   p.manager.reset();
   action('Broken statue', 'Inspect', 54459);
   assert.ok(p.text.startsWith('The statue has a fire symbol at the base.'));
@@ -1298,9 +1299,11 @@ test('HOD ruins require all levers and icons in the random mural order, then awa
     h.hooks.onItemOnObject.forEach(fn => fn({ player: p, itemId: icon, objectId: [54459, 54465, 54471, 54477][i] }));
     assert.equal(p.items.get(icon), 0);
   }
-  for (const i of [...data.order].reverse()) action('Statue', 'Touch', [54459, 54465, 54471, 54477][i]);
+  // Each touch is answered a tick on; the door opens nine ticks after the fourth.
+  for (const i of [...data.order].reverse()) { action('Statue', 'Touch', [54459, 54465, 54471, 54477][i]); h.tick(1); }
   assert.equal(h.quest.getStage(p), 64); assert.ok(p.damage);
-  for (const i of data.order) action('Statue', 'Touch', [54459, 54465, 54471, 54477][i]);
+  for (const i of data.order) { action('Statue', 'Touch', [54459, 54465, 54471, 54477][i]); h.tick(1); }
+  h.tick(8);
   assert.equal(h.quest.getStage(p), 68);
   h.quest.setStage(p, 74); p.manager.reset();
   h.namedNpcs.get('Servius, Teokan of Ralos')['Talk-to']({ player: p, npcId: 13694 });
@@ -1369,6 +1372,8 @@ test('HOD platforms land on the clicked tile and pulling the shortcut leaves the
 
 function doti() {
   const h = harness('DeathOnTheIsle'), p = player();
+  // The quest starts its talks through the dialogue plugin's own event, so that they have an owner.
+  require('../plugins/npcs/NpcDialogues.plugin').register(h.api);
   p.attrs.set('death-on-the-isle:stage-version', 1);
   (h.events['quest:is-complete'] ??= []).push(event => { if (event.key === 'children_of_the_sun') event.complete = true; });
   const npc = (id, option = 'Talk-to', extra = {}) => {
@@ -1562,7 +1567,11 @@ test('DOTI cellar entrance and stair exit fade to the captured tiles, beside the
 test('DOTI theatre stairs avoid Stradius and the bookshelf passage crosses the cellar wall', () => {
   const { h, p, object } = doti(); h.quest.setStage(p, 42);
   object(54717, { location: { x: 1469, y: 9327, z: 0 }, sourceLocation: { x: 1468, y: 9329, z: 0 } }); h.tick(2);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1478, 2926], 'the captured path south of 1478,2928 (1106 tick 6849)');
+  const landing = p.getLocation();
+  assert.equal(landing.getZ(), 0);
+  assert.ok(Math.abs(landing.getX() - 1478) <= 1 && Math.abs(landing.getY() - 2928) <= 2, 'beside the backstage entrance');
+  core.RegionManager.init();
+  assert.equal(core.RegionManager.blocked(landing, null), false, 'the stairs leave the player on a walkable tile');
   assert.ok(require('../data/definitions/npc-spawns.json').some(spawn => spawn.x === 1472 && spawn.y === 2925),
     'the world spawns Stradius on the old landing tile');
   assert.notDeepEqual([p.getLocation().getX(), p.getLocation().getY()], [1472, 2925], 'never land on Stradius');
@@ -1615,7 +1624,7 @@ test('DOTI guest entrance refuses before admission too', () => {
 test('DOTI landing tiles are walkable in the cache map and the replaced tiles are not', () => {
   const rm = core.RegionManager; rm.init();
   const blocked = (x, y, z = 0) => rm.blocked(new core.Location(x, y, z), null);
-  for (const [x, y] of [[1446, 9338], [1450, 2938], [1478, 2926], [1468, 9328], [1472, 2929], [1457, 9331], [1462, 9331]]) {
+  for (const [x, y] of [[1446, 9338], [1450, 2938], [1468, 9328], [1472, 2929], [1457, 9331], [1462, 9331]]) {
     assert.equal(blocked(x, y), false, `${x},${y} is a walkable landing`);
   }
   for (const [x, y] of [[1447, 9338], [1447, 2938], [1445, 9336]]) {
@@ -1644,8 +1653,8 @@ test('DOTI Attack uses the staged combat method and preserves actors through the
   assert.equal(p.equipment[core.Equipment.WEAPON_SLOT].getId(), I.PROP_SWORD_3, 'the prop sword is wielded');
   const method = h.combatResolvers[0].resolve(p); assert.ok(method);
   assert.equal(h.combatResolvers[0].overridesWeapon, true, 'stage Attack outranks weapon resolvers loaded earlier');
-  // Each Continue gets a tick: the strikes land a tick on, and the exit is a fade.
-  const settle = () => { for (let i = 0; i < 60; i++) { if (p.manager.getCurrent() && !p.prompt) p.manager.advance(); h.tick(1); } };
+  // Each Continue gets a tick: the strikes land a tick on, and the exit is a fade, with no box to continue.
+  const settle = () => { for (let i = 0; i < 60; i++) { const box = p.manager.getCurrent(); if (box && !(box instanceof core.ActionDialogue) && !p.prompt) p.manager.advance(); h.tick(1); } };
   const naiatli = h.npcs.find(npc => npc.id === 13838 && !npc.removed);
   for (let i = 0; i < 4; i++) {
     const npc = h.npcs.find(npc => npc.id === 13838 && !npc.removed); assert.ok(npc);

@@ -6,7 +6,7 @@ Scenery that hands out an item:
 - Molch Island's king worm (loc `aerial_fishing_king_worm` 34648, Take), in the same plugin.
 - The spade in Rimmington mine (loc `rimmington_mining_spade`, Take), in the same plugin. The loc also stands at Battlefront and in Civitas illa Fortis.
 - The chicken coops (locs `chicken_coop_empty`, `chicken_coop_bare` and `chicken_coop_bare2`, all named "Coop", Search) at the Lumbridge and Falador farms, in `server/plugins/objects/ScenerySearch.plugin.js`.
-- Barrels, nets and a sack, one row each in `server/plugins/objects/data/take-from.json`, also in the SceneryTake plugin.
+- Barrels, nets, a sack and logs with a bronze axe on them, one row each in `server/plugins/objects/data/take-from.json`, also in the SceneryTake plugin.
 
 ## The arrive delay
 
@@ -76,6 +76,20 @@ From rsprox 232/03179 (ticks 15055-15186):
 - **The pickaxe barrel:** the Wiki (Barrel (Cam Torum), revision 15319238). The boxes are those of its sister, the Ruins of Camdozaal's barrel (Transcript:Barrel (Ruins of Camdozaal), revision 14365397), and so is the animation, 832.
 - **The sack:** the Wiki (Sack (Wilderness), revision 15209290): the knife is only in this one, "if they do not have one in their inventory", and the other sacks yield nothing.
 - **Ours:** I found the nets, the pickaxe barrel and the outcome of a search of these sacks in no recording on rsprox.net or rsprox.com (searched by object number, item and words). Two players click this sack (rsprox.net 4155 tick 1810 and 3344 tick 4138), but a click on the web beside it replaces theirs in the same tick. So the sack's lines follow the coops' and the crates' ("You search the sack and find a knife.", "You search the sack but find nothing.", "You search the sack and find a knife but you don't have room to take it."), and a full inventory gets the spade's line at the Lady Zay's barrels and the nets.
+
+## Logs with a bronze axe
+
+The loc `log_withaxe` (5581, Take-axe) stands at ten places in the cache: Fred's farm and Groats' farm by Lumbridge, Draynor Village, Seers' Village, the Feldip Hills, Prifddinas, the Avium Savannah, Auburnvale (1366, 3362), another spot in Varlamore (1350, 3298) and the Great Conch (3127, 2414). The Wiki (Logs (bronze axe), revision 15371887) also lists Neitiznot, where the cache has the empty logs (`log_withoutaxe`, no option). From rsprox 226/1695:
+
+| Tick | What the server sends |
+| --- | --- |
+| The take (tick 8997) | the axe (1351), sound 2733, the empty logs (`log_withoutaxe`) for everybody and the box "You take a bronze axe from the logs.", with no animation |
+| 49 ticks later (tick 9046) | the axe is back on the logs |
+
+- **An axe worn or in the inventory:** the box "You already have an axe." (rsprox 241/911405 tick 697). The Wiki counts anything with the "Axe" attack type, the zombie axe included, which is the cache's item category 35.
+- **Ours:** a full inventory gets the spade's line, in a box.
+- **No ground axes beside them:** `server/data/definitions/ground-items.json` had one at each Lumbridge farm, which are removed. The Wiki (Bronze axe, revision 15400133) lists those as logs, not item spawns.
+- The logs in Bryophyta's lair (32536) are the lair's own (docs/edgeville-dungeon.md).
 
 ## Not covered
 

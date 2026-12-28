@@ -310,3 +310,48 @@ test('each fade blanks its message and hides the health bar', async (t) => {
   assert.deepEqual(f.hidden.map(([tick, hide]) => [tick - f.pick, hide]).filter(([tick]) => tick >= 0), [[0, true], [6, true]]);
   Challenge.end(f.player);
 });
+
+/** The ticks between each Jad's attacks over `ticks` ticks of challenge `number`, for a character of `league` (0: none). */
+function attackGaps(t, number, league, ticks = 40) {
+  const Common = require('../plugins/minigames/tzhaarketrak/Common.TzHaarKetRak');
+  const emit = Common.api.emitCustomEvent;
+  t.mock.method(Common.api, 'emitCustomEvent', function (name, payload) {
+    if (name === 'league:profile') payload.league = league || null;
+    else emit.call(this, name, payload);
+  });
+  const f = h.actor(t, { at: [...OUTSIDE, 0], attributes: {
+    'tzhaar-ket-rak:met': true, 'inferno:completions': 1, 'admin:infinite-health': true,
+    [Common.completionsAttribute(5)]: 1, [Common.completionsAttribute(6)]: 1,
+  } });
+  const challenge = Challenge.start(f.player, number);
+  assert.equal(challenge?.number, number);
+  for (let i = 0; i < 30 && !challenge.jads.length; i++) h.tick(f);
+  assert.equal(challenge.jads.length, 6);
+  const attacks = challenge.jads.map(({ npc }) => {
+    const seen = [];
+    const perform = npc.performAnimation.bind(npc);
+    npc.performAnimation = (animation) => {
+      if ([7592, 7593].includes(animation?.getId?.())) seen.push(f.tick);
+      return perform(animation);
+    };
+    return seen;
+  });
+  // The harness's tick leaves out the NPCs' turn, which World.process gives them before the players'.
+  for (let i = 0; i < ticks; i++) {
+    h.tick(f);
+    for (const { npc } of challenge.jads) npc.process();
+  }
+  Challenge.end(f.player);
+  assert.ok(attacks.every((seen) => seen.length >= 3), `each Jad attacks (${attacks.map((seen) => seen.length)})`);
+  return [...new Set(attacks.flatMap((seen) => seen.slice(1).map((at, i) => at - seen[i])))];
+}
+
+// Leagues V recordings 227/00227, 00229, 00232 and 00233: 6 on every gap of the Infinite Challenge, 8 in the others.
+test("the Infinite Challenge's Jads attack every 6 ticks in a league and every 8 elsewhere; the Sixth's keep 8", (t) => {
+  new (require('../dist/game/definition/loader/impl/NpcDefinitionLoader').NpcDefinitionLoader)().load();
+  assert.deepEqual(attackGaps(t, 7, 5), [6], 'Infinite, in a league');
+  t.mock.restoreAll();
+  assert.deepEqual(attackGaps(t, 7, 0), [8], 'Infinite, elsewhere');
+  t.mock.restoreAll();
+  assert.deepEqual(attackGaps(t, 6, 5), [8], 'the Sixth, in a league');
+});

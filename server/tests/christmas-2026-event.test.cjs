@@ -836,7 +836,8 @@ test("only the dogs' own den gives A Ruff Situation its clue", t => {
     const shown = object => core.ObjectDefinition.forPlayer(object.getId(), f.player);
     const bed = tileObjects(x, y).find(object => shown(object)?.getName() === "Rough bedding");
     PM.emitObjectInteraction({ player: f.player, object: bed, objectId: bed.getId(), definition: shown(bed), clickType: 1, option: "Inspect", location: { x, y, z: 0 }, handled: false });
-    tick(4);
+    // A box, and what it shows once that is continued.
+    if (f.player.getDialogueManager().isActive()) f.player.getDialogueManager().advance();
     return f.player.getAttribute("quest.a_ruff_situation.inspected") ?? 0;
   };
   assert.equal(inspect(3219, 3402), 0);

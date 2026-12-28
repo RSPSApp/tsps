@@ -972,6 +972,11 @@ export class Player extends Mobile {
         return this.deathTask?.isRunning() === true;
     }
 
+    /** The latest death, over or not (ShutdownDeaths finishes one that a server stop cuts short). */
+    getDeathTask(): PlayerDeathTask | null {
+        return this.deathTask;
+    }
+
     /**
      * Whether a player queued for removal must wait for their death to finish, so that what is saved is the death's
      * outcome. Every way out waits (a lost connection, a kick, an update). A death that never ends holds them for
@@ -1440,6 +1445,9 @@ export class Player extends Mobile {
         const previous = this.audioSettings[varpId];
         if (!this.setAudioSetting(varpId, value)) return false;
         const next = this.audioSettings[varpId];
+        // The Music plugin answers its own two varps: it reads the mode as last sent to know which one a playlist
+        // click left, and sends the settings back with the bits the server owns.
+        if (varpId !== Music.MODE_VARP && varpId !== Music.SETTINGS_VARP) this.getPacketSender().noteClientVarp(varpId, next);
         if (next !== previous) {
             PluginManager.emitCustomEvent("audio:setting-changed", { player: this, varpId, previous, value: next });
         }

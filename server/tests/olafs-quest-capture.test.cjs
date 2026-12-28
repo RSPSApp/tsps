@@ -312,7 +312,7 @@ test("repeated falls at the first section: keeping the barrel and ropes, holding
     tick(f);
     assert.deepEqual(said(f, "You slip and fall off the slippery, rotten walkway!").map(([at, kind]) => [at - t0, kind]), [[1, "game"]]);
     assert.ok(f.forced.includes(t0 + 1), `exact move at T0+1: ${JSON.stringify(f.forced)}`);
-    assert.equal(f.forcedDirection, 2, "facing north, angle 1024");
+    assert.equal(f.forcedDirection, 0, "facing north: direction 0 is sent as angle 1024");
     assert.deepEqual(xyz(f), [2721, 10170, 0], "(2721,10168) -> (2721,10170)");
     assert.ok(at(f.anims, t0 + 1).some(([, id]) => id === 6124), JSON.stringify(f.anims));
     // the player's clicks do nothing while it plays

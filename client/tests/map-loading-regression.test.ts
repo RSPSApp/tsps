@@ -106,6 +106,7 @@ async function instanceRebuildKeepsTheSceneUntilTheSwap(): Promise<void> {
             clearMinimapImageUrls() {},
             rehomeNpcs(refreshMapId?: number) { host.rehomed = (host.rehomed ?? 0) + 1; host.refreshedMapId = refreshMapId; },
         },
+        earlyScene: { clear() {} },
         addedLocs: new Map(), locOverrides: new Map(), locSpawns: new Map(),
         instanceActive: false, instanceTemplateChunks: null, instanceLocRebuildTimer: null,
         instanceBuildSeq: 0, instanceAppliedBuild: 0, pendingInstanceScene: null,
@@ -769,7 +770,10 @@ for (const key of [
 session.mapsToLoad = new Denque();
 session.locOverrides.set("3200,3200,0,-1", { newId: LOC_OVERRIDE_REMOVED, matchType: 0 });
 session.addedLocs.set("3199,3200,0,0", { locId: 778, x: 3199, y: 3200, level: 0, shape: 0, rotation: 1 });
+let earlyCleared = 0;
+session.earlyScene = { clear() { earlyCleared++; } };
 clearSessionCaches(session);
+assert.equal(earlyCleared, 1, "a teleport's early squares belong to the session that cast it");
 assert.equal(session.locOverrides.size, 0);
 assert.equal(session.addedLocs.size, 0, "reconnect must remove the previous session's open door");
 

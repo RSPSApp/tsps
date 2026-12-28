@@ -430,11 +430,15 @@ class VerzikRoom extends Raid.Room {
     }
   }
 
-  /** Hurts a player with one of her attacks: anything but a prayed spider-form attack fails the task. */
-  hurt(player, amount, attack, mask) {
-    if (amount <= 0) return;
-    Shared.damage(player, amount, mask);
+  /**
+   * Hurts a player with one of her attacks: anything but a prayed spider-form attack fails the task.
+   * `bossHit: false`: her pools' poison, and a death she deals outright. Returns what `Shared.bossHit` does.
+   */
+  hurt(player, amount, attack, mask, { bossHit = true } = {}) {
+    if (amount <= 0) return 0;
+    const dealt = bossHit ? Shared.bossHit(player, amount, mask) : Shared.damage(player, amount, mask);
     this.raid.failTask("Perfect Verzik", `${Shared.displayName(player)} was hit by Verzik Vitur's ${attack}.`);
+    return dealt;
   }
 
   // -------------------------------------------------------------- phase 1
@@ -820,7 +824,7 @@ class VerzikRoom extends Raid.Room {
     }
     for (const player of this.fighters()) {
       if (!this.pools.has(key(Shared.tileOf(player)))) continue;
-      this.hurt(player, Shared.random(...POOL.damage), "pool of poison", "GREEN");
+      this.hurt(player, Shared.random(...POOL.damage), "pool of poison", "GREEN", { bossHit: false });
       // Severity, not the hit: the pool's 4 sets the poison varp 0 -> 16, 5 x 4 - 4 (rsprox_transcripts/227/01852.txt:83927).
       CombatFactory.poisonEntity(player, POOL.poison * 5 - 4);
     }
@@ -952,12 +956,11 @@ class VerzikRoom extends Raid.Room {
       let total = 0;
       for (const player of this.fighters()) {
         if (Shared.distanceTo(player, centre) > P2.bloodReach) continue;
-        const damage = Shared.random(0, this.damages.blood);
-        const dealt = prayed.has(player) ? Math.floor(damage / 2) : damage;
-        if (dealt <= 0) continue;
+        const rolled = Shared.random(0, this.damages.blood);
+        const damage = prayed.has(player) ? Math.floor(rolled / 2) : rolled;
+        if (damage <= 0) continue;
         player.performGraphic(Shared.gfx(GRAPHIC.BLOOD_LAND));
-        this.hurt(player, dealt, "blood spell");
-        total += dealt;
+        total += this.hurt(player, damage, "blood spell");
       }
       Shared.heal(this.verzik, Math.floor(total / 2));
     });
@@ -1476,7 +1479,8 @@ class VerzikRoom extends Raid.Room {
     const { Skill } = Shared.core();
     player.performGraphic(Shared.gfx(GRAPHIC.BLAST_HIT, { height: 96 }));
     if (ball.lethal) {
-      this.hurt(player, ball.passes === 0 ? player.getHitpoints() : GREEN.hard[ball.passes], "green ball");
+      if (ball.passes === 0) this.hurt(player, player.getHitpoints(), "green ball", "RED", { bossHit: false });
+      else this.hurt(player, GREEN.hard[ball.passes], "green ball");
       return;
     }
     const level = player.getSkillManager().getMaxLevel(Skill.HITPOINTS);
@@ -1513,8 +1517,7 @@ class VerzikRoom extends Raid.Room {
       this.despawn(tornado);
       target.performGraphic(Shared.gfx(GRAPHIC.TORNADO_HIT));
       Shared.areaSound(this.area, target, SOUND.TORNADO_HIT);
-      const damage = Math.max(TORNADO.min, Math.floor(target.getHitpoints() / 2));
-      this.hurt(target, damage, "tornado");
+      const damage = this.hurt(target, Math.max(TORNADO.min, Math.floor(target.getHitpoints() / 2)), "tornado");
       if (this.dotsWindow) this.dotsWindow.hurt = true;
       Shared.heal(this.verzik, damage * TORNADO.heal);
       target.sendMessage("Verzik Vitur saps your health and powers up!");

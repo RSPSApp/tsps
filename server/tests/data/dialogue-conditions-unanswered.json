@@ -360,11 +360,6 @@
     "If the player has items in Arno's Item Retrieval Service": 1
    }
   },
-  "Artur Hosidius": {
-   "scene": {
-    "If the player has lost Lunch by the Lancalliums:": 1
-   }
-  },
   "Assistant Marrow": {
    "items": {
     "If the player does not have the required logs": 1
@@ -484,8 +479,7 @@
   },
   "Banker (Darkmeyer)": {
    "items": {
-    "If the player does not have enough coins in their inventory or bank:": 1,
-    "If the player is not wearing Vyre noble clothing:": 1
+    "If the player does not have enough coins in their inventory or bank:": 1
    },
    "account": {
     "If the player has set up a bank PIN, an Authenticator and is playing on a Jagex Account:": 1
@@ -1477,15 +1471,6 @@
     "Before a certain event in While Guthix Sleeps:": 1
    }
   },
-  "Dream Mentor": {
-   "scene": {
-    "If the player does not have at least 30,000 coins:": 1,
-    "If the player has a Lunar staff, but has lost any of their Lunar equipment:": 1,
-    "If the player has at least 30,000 coins:": 1,
-    "If the player has enough money:": 1,
-    "If the player has lost their Lunar staff:": 1
-   }
-  },
   "Drew": {
    "own": {
     "If the player does not have any buckets of sand stored:": 1,
@@ -1905,14 +1890,6 @@
     "After The Blood Moon Rises:": 1,
     "Before The Blood Moon Rises:": 1,
     "If the player has a follower:": 1
-   }
-  },
-  "Forgettable Tale...": {
-   "items": {
-    "With 2 gp:": 1,
-    "With 20 gp:": 1,
-    "Without 2 gp:": 1,
-    "Without 20 gp:": 1
    }
   },
   "Fossegrimen": {
@@ -2416,12 +2393,6 @@
     "If The Fremennik Trials has been completed:": 1,
     "If The Fremennik Trials hasn't been completed:": 1,
     "If you've lost the bearhead": 1
-   }
-  },
-  "Hameln the Jester": {
-   "items": {
-    "If the player doesn't have the parchment:": 1,
-    "If the player has the parchment:": 1
    }
   },
   "Harminia": {
@@ -3669,13 +3640,6 @@
    "quest": {
     "After a certain event in While Guthix Sleeps:": 1,
     "Before a certain event in While Guthix Sleeps:": 1
-   },
-   "items": {
-    "If the player does not have at least 30,000 coins:": 1,
-    "If the player has a Lunar staff, but has lost any of their Lunar equipment:": 1,
-    "If the player has at least 30,000 coins:": 1,
-    "If the player has enough money:": 1,
-    "If the player has lost their Lunar staff:": 1
    }
   },
   "Operator": {
@@ -4726,10 +4690,8 @@
     "If the player has not bought loot keys access yet:": 1,
     "If valuables were set to be dropped on the floor:": 1,
     "If valuables were set to be sent to loot keys:": 1,
-    "With 1 million coins in the inventory:": 1,
     "With at least one player kill in the wilderness:": 1,
-    "With no player kills in the wilderness:": 1,
-    "Without 1 million coins in the inventory:": 1
+    "With no player kills in the wilderness:": 1
    }
   },
   "Sleve McDichael": {
@@ -5612,12 +5574,6 @@
    "scene": {
     "If the player does not have the supplies:": 5,
     "If the player has the supplies:": 5
-   }
-  },
-  "Wolfbone": {
-   "refused": {
-    "If the player does not have the Weiss fire notes:": 1,
-    "If the player has a copy of the Weiss fire notes:": 1
    }
   },
   "Woman (East Ardougne)": {

@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/yama-loot-lifetime.test.cjs
 // Yama's loot lands on his loot tile from Fight.dropLoot, not through NpcDrops' placeDrops, so it asks NpcDrops for the
-// monster-drop ground options ("npc-drops:ground-options"): Wiki (Drops), tradeable drops last 200 ticks, untradeable 300.
+// monster-drop ground options ("npc-drops:ground-options"): 200 ticks, tradeable or not.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before, afterEach } = require("node:test");
@@ -41,7 +41,7 @@ afterEach(() => {
   for (const item of [...World.getItems()]) ItemOnGroundManager.deregister(item);
 });
 
-test("Yama's loot tile: tradeable loot lasts 200 ticks, an untradeable drop 300", (t) => {
+test("Yama's loot tile: loot lasts 200 ticks, tradeable or not", (t) => {
   t.mock.method(core.TaskManager, "submit", () => {});
   const player = new Player(null);
   player.setUsername("yama-loot");
@@ -61,7 +61,7 @@ test("Yama's loot tile: tradeable loot lasts 200 ticks, an untradeable drop 300"
   assert.equal(on(SHARK).length, 2);
   assert.deepEqual(on(SHARK).map((item) => item.getDespawnDelay()), [200, 200]);
   assert.equal(on(COINS)[0].getDespawnDelay(), 200);
-  assert.equal(on(ECUMENICAL_KEY)[0].getDespawnDelay(), 300, "untradeable: the Wiki's 3 minutes");
+  assert.equal(on(ECUMENICAL_KEY)[0].getDespawnDelay(), 200);
 });
 
 test("each contract's Read is registered on its item's cache name", () => {

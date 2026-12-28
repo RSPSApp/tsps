@@ -199,10 +199,12 @@ function protects(player, style) {
   return PrayerHandler.isActivated(player, prayer);
 }
 
+/** A Hunllef's hit that no prayer or armour stops: its stomp, tornadoes and floor. */
 function damage(target, amount) {
   const { HitDamage, HitMask } = Shared.core();
   if (!target || target.getHitpoints() <= 0) return;
-  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.max(0, Math.trunc(amount)), amount > 0 ? HitMask.RED : HitMask.BLUE)]);
+  const hit = new HitDamage(Math.max(0, Math.trunc(amount)), amount > 0 ? HitMask.RED : HitMask.BLUE).markMonsterHit();
+  target.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 
 /** A combat style key for a hit's combat type. */

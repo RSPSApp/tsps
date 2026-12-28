@@ -73,13 +73,13 @@ The barrier at (2909, 5202) is a multiloc on varbit 13184 (`nex_barrier`), as ca
 
 | What | Behaviour | Source |
 | --- | --- | --- |
-| Pass (normal) | Into the public chamber, unless a fight is on: "The fight with Nex is already in progress. You'll have to wait until the next fight begins." A player whose items wait in a reclaim chest is asked first. From inside: "You can only exit by using the altar." | capture, ours |
+| Pass (normal) | Into the public chamber, unless a fight is on: "The fight with Nex is already in progress. You'll have to wait until the next fight begins." A player whose items wait in a reclaim chest is asked first. From inside: "You can only exit by using the altar." Until Ashuelot Reis has been spoken to in the safe room (varbit 13182 below 2), the player says "I should probably talk to Ashuelot first." and stays outside (rsprox 234/806 t43-t49, recorded at Pass (private); applying it here is ours). At 0 she is not in the safe room: an unfinished miniquest passes, and a completed one is first moved to 1 (ours). | capture, ours |
 | Peek | "There are 2 adventurers on the other side of the barrier.<br>Nex is imbued with smoke." | capture |
 | Spawn | 54 ticks after the first player is in; 37 ticks after each kill while anyone is there. | capture (private fights) |
-| Pass (private) | "Select an option": "Start a private fight (your friends will be able to join you).", "Join a private fight.", "Do nothing." | capture |
+| Pass (private) | "Select an option": "Start a private fight (your friends will be able to join you).", "Join a private fight.", "Do nothing." Without the safe-room talk with Ashuelot, the menu still comes first and picking a fight gets "I should probably talk to Ashuelot first." (rsprox 234/806 t43-t49); value 0 is as for Pass (normal). | capture |
 | Starting | Needs the Hard Combat Achievements and 100,000 coins (Wiki; the Grid Master captures took no fee). The warning: "You are about to begin an encounter with Nex. Dying during this encounter will not be considered a safe death. After entering, you won't be able to leave using the barrier. Instead, you'll need to use the altar to teleport out. Are you sure you wish to begin?", then "Are you sure you wish to begin?" Yes. / Yes, and don't ask again. / No. (the last answer sets varbit 13183 and skips it from then on). Then `godwars_fader_init` (343) [1, 1, 1, 406:19]; a tick later the chamber is rebuilt (8x6 chunks from chunk 360, 648), varbit `godwars_instance` (11709) is 1, the barrier 2, the player at the chamber's door. | capture, Wiki |
 | In the instance | The safe room's door, plaque, scoreboard, chest and the anvil are their option-less copies (42855-42858, 42860). Music goes silent (147). | capture |
-| Joining | "Whose fight would you like to join? You must be on their friends list." The owner must have the player as a friend and no fight may be on. The refusals for no fight and not a friend are ours. | capture, ours |
+| Joining | "Whose fight would you like to join? You must be on their friends list." The owner must have the player as a friend and no fight may be on. The refusals for no fight and not a friend are ours. Ashuelot's check comes before the name is asked for, as for starting a fight (rsprox 234/806 t43-t49 shows starting; applying it to joining is ours). | capture, ours |
 | Lifetime | While anyone is in it; the last one out ends it. | ours (not captured) |
 
 ## The fight
@@ -226,6 +226,5 @@ Her kill count goes through `combat-achievements:kill` (Nex Veteran and Nex Mast
 
 ## Not done
 
-- Ashuelot Reis's barrier check: capture 806 shows the player saying "I should probably talk to Ashuelot first." at the barrier until she has been spoken to in the safe room (varbit 13182 below 2); not done, because the barrier is in `Chamber.Nex.js`. Her conversations and varbit 13182 are in the Frozen Door quest plugin.
 - The scoreboard's interface (ours is a message box).
 - Nex's examine and her pet's metamorphosis.

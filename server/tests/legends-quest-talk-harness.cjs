@@ -48,6 +48,11 @@ L.actor = function actor(t, { stage = 0, at, items = [], attributes = {}, prayer
     f.player.getInventory().add(new core.Item(id, amount), false);
   }
   if (free !== undefined) while (f.player.getInventory().getFreeSlots() > free) f.player.getInventory().add(new core.Item(1511, 1), false);
+  const sender = f.player.getPacketSender(), animate = sender.sendInterfaceAnimation.bind(sender);
+  sender.sendInterfaceAnimation = (uid, animation) => {
+    if ([217, 231].includes(uid >>> 16)) f.head = [uid >>> 16, animation];
+    return animate(uid, animation);
+  };
   f.says = [];
   const force = f.player.forceChat.bind(f.player);
   f.player.forceChat = (text, ...rest) => { f.says.push({ tick: f.tick, who: "player", text }); return force(text, ...rest); };
@@ -83,13 +88,19 @@ L.box = (f) => {
   const items = [current?.firstItemId ?? current?.itemId ?? current?.getItemId?.(), current?.secondItemId].filter((id) => id !== undefined && id !== null);
   return { kind, items, text: h.shown(f)?.text };
 };
+L.checkHead = (f, speaker, text, animation) => {
+  const assert = require("node:assert/strict");
+  const lines = require("../plugins/quests/legendsquest/data/lines.json").lines;
+  assert.equal(lines[speaker + "|" + text], animation, text);
+  assert.deepEqual([h.shown(f).who, h.shown(f).text, f.head], [speaker === "Player" ? "PLAYER" : speaker, text, [speaker === "Player" ? 217 : 231, animation]]);
+};
 L.expression = (f) => {
   const current = f.player.getDialogueManager().getCurrent();
   return current?.expression ?? current?.getExpression?.();
 };
-L.useOn = async function useOn(f, itemId, npc) {
+L.useOn = async function useOn(f, itemId, npc, from) {
   for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
-  const slot = f.player.getInventory().getSlotForItemId(itemId);
+  const slot = from ?? f.player.getInventory().getSlotForItemId(itemId);
   await f.connection.dispatch([{ type: "item_on_npc", targetIndex: npc.getIndex(), itemId, slot, widgetId: h.core.Inventory.INTERFACE_ID << 16 }]);
   for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
 };

@@ -1,0 +1,5 @@
+{
+  "item": "Quests/The Eyes of Glouphrie",
+  "note": "2026-12-27, branch parity/quests-brimstail-bowl. Take-bowl on the table in Brimstail's cave opens the recorded message box, then Brimstail tells the player to leave the bowl alone. https://rsprox.com/recordings/0854cee583594b4780c42e46a87c517e/?from=2279&to=2309#t2284 shows the box; his line is from Transcript:Brimstail, its chat head unrecorded. See docs/quests/eyes-of-glouphrie-stages.md. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/quests/quests/EyesOfGlouphrie.Quest.js", "server/tests/eyes-of-glouphrie-stages.test.cjs"]
+}

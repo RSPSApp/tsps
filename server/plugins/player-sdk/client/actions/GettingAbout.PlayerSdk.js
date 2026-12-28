@@ -3,7 +3,7 @@
 // The `actions` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
 // Topic: Getting about
 
-const { CHARACTER_DESIGN_GROUP, FINE_UNITS_PER_TILE, HEADING_ANGLE, PLAN_ACTIVE, PLAN_SLICE, PLAN_TURN_MS, SAIL_CHECK_TICKS, SAIL_MAX_REPLANS, SAIL_REACHED_TILES, SAIL_REPLAN_TICKS, SAIL_STALL_TICKS, chebyshev, fail, headingToward, ok, runPlanning } = require("../../runtime/PlayerActions.PlayerSdk").shared;
+const { CHARACTER_DESIGN_GROUP, DISPLAY_NAME, FINE_UNITS_PER_TILE, HEADING_ANGLE, PLAN_ACTIVE, PLAN_SLICE, PLAN_TURN_MS, SAIL_CHECK_TICKS, SAIL_MAX_REPLANS, SAIL_REACHED_TILES, SAIL_REPLAN_TICKS, SAIL_STALL_TICKS, aimAlong, chebyshev, fail, headingToward, ok, runPlanning } = require("../../runtime/PlayerActions.PlayerSdk").shared;
 const { travelFor } = require("../../runtime/Sdk.PlayerSdk").shared;
 
 /** Whether a boat on `here` has come level with `to`, or gone by it, on the leg from `from`. */
@@ -89,8 +89,17 @@ class ActionsActionsGettingAbout {
     return ok("Closed");
   }
 
-  /** Make a new character's first steps: accept a random design if the designer is open. */
+  /** Make a new character's first steps: keep its own name on the Set display name screen, then accept a random design if the designer is open. */
   async skipTutorial({ randomizeAppearance = true } = {}) {
+    if (this.sdk.client.read.isInterfaceOpen(DISPLAY_NAME.GROUP)) {
+      const button = (name) => this.sdk.client.read.componentId(name);
+      this.sdk.client.write.textDialog(this.sdk.client.read.getPlayer().name);
+      this.sdk.client.write.clickComponent(button(DISPLAY_NAME.LOOK_UP));
+      await this.sdk.client.actions.waitForTicks(DISPLAY_NAME.ANSWER_TICKS);
+      const available = this.sdk.client.read.getVarbit(DISPLAY_NAME.STATUS_VARBIT) === DISPLAY_NAME.AVAILABLE;
+      this.sdk.client.write.clickComponent(button(available ? DISPLAY_NAME.SET_NAME : DISPLAY_NAME.SUGGESTION));
+      await this.sdk.client.actions.waitForTicks(DISPLAY_NAME.ANSWER_TICKS);
+    }
     if (this.sdk.client.read.isInterfaceOpen(CHARACTER_DESIGN_GROUP)) {
       if (randomizeAppearance) this.sdk.client.write.randomizeCharacterDesign();
       await this.sdk.client.actions.waitForTicks(2);
@@ -142,7 +151,7 @@ class ActionsActionsGettingAbout {
       }
       while (next < route.waypoints.length - 1 && (route.close ? sailedPast(here, route.waypoints[next - 1], route.waypoints[next])
         : chebyshev(here, route.waypoints[next]) <= SAIL_REACHED_TILES)) next++;
-      const heading = headingToward(here, route.waypoints[next]);
+      const heading = headingToward(here, aimAlong(here, route.waypoints[next - 1], route.waypoints[next]));
       if ((Math.round(boat.heading / HEADING_ANGLE) & 15) !== heading) this.sdk.client.write.setHeading(heading);
       // With the sails down (stopped, e.g. after an earlier sailTo) a heading only turns the boat: set them.
       if (boat.moveMode === 0) await this.interactLoc(/^Sails$/, "Set").catch(() => null);

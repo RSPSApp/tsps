@@ -14,8 +14,8 @@
  * gameval dump ("3311 fris_quest varp=970 bits=0-9"); cache dbTable 0 row 56
  * ("Fremennik Isles, The") column 19 stores the completion value 340, and cs2
  * script 4024 (the quest list's quest-id -> progress map) case 56 reads varbit
- * 3311. Of its siblings in varp 970 this plugin sends 3312 fris_task (thousands of
- * tax collected, later the ice trolls still to kill), the two bridges' 3313 and 3314 (Bridges.FremennikIsles.js) and
+ * 3311. Of its siblings in varp 970 this plugin sends 3312 fris_task (the ores asked for, the
+ * reports to Slug, the thousands of tax collected and the ice trolls still to kill: taskCount), the two bridges' 3313 and 3314 (Bridges.FremennikIsles.js) and
  * who has paid the tax being collected, 3320-3325; 3315-3317, 3319 and 3326 are
  * left alone;
  * stage writes use sendVarbit so they survive.
@@ -216,6 +216,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const COINS = ItemIdentifiers.COINS; // 995
   const CABBAGE = ItemIdentifiers.CABBAGE; // 1965
   const NEEDLE = ItemIdentifiers.NEEDLE; // 1733
+  const NEEDLES = [NEEDLE, ItemIdentifiers.COSTUME_NEEDLE];
   const THREAD = ItemIdentifiers.THREAD; // 1734
   const HAMMER = ItemIdentifiers.HAMMER; // 2347
   const BRONZE_NAILS = ItemIdentifiers.BRONZE_NAILS; // 4819
@@ -235,6 +236,8 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const VARP_FREMENNIK_ISLES = 970; // "fris_quest" parent; bits 0-9 carry the stage
   const VARBIT_STAGE = 3311; // fris_quest
   const VARBIT_TASK = 3312; // fris_task
+  // Its values (taskCount).
+  const MITHRIL_TASK = 3, REPORT_MADE = 1, ALL_TAX_THOUSANDS = 29, TROLLS_TO_KILL = 10;
 
   const STAGE_STARTED = 1;
   const STAGE_TUNA_TASK = 2;
@@ -293,6 +296,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const ROPE_REQUESTED_ATTRIBUTE = "quest.the_fremennik_isles.rope-requested";
   const QUIZ1_ATTRIBUTE = "quest.the_fremennik_isles.quiz1";
   const QUIZ2_ATTRIBUTE = "quest.the_fremennik_isles.quiz2";
+  const SECOND_REPORT_LINE = "Now I will ask you some questions, but be warned I have other sources of information that can corroborate";
   const BRIDGES_ATTRIBUTE = "quest.the_fremennik_isles.bridges";
   const TAX_ATTRIBUTE = "quest.the_fremennik_isles.tax";
   const WINDOW_TAXES_ATTRIBUTE = "quest.the_fremennik_isles.window-taxes";
@@ -422,10 +426,11 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return quest.getStage(player);
   }
 
-  /** Wiki (Yak-hide armour (top) and (legs)): both are boostable, so the higher of base and current Crafting counts. */
+  /** Wiki (Yak-hide armour (top) and (legs)): both are boostable, so the current Crafting level counts, as for all sewing. */
   function yakHideCraftingLevel(player) {
-    const skills = player.getSkillManager();
-    return Math.max(skills.getMaxLevel(Skill.CRAFTING), skills.getCurrentLevel(Skill.CRAFTING));
+    const request = { player, skill: Skill.CRAFTING, boost: 0 };
+    api.emitCustomEvent("skills:level-boost", request);
+    return player.getSkillManager().getCurrentLevel(Skill.CRAFTING) + Math.max(0, request.boost | 0);
   }
 
   /** Wiki: either piece gives 32 Crafting experience. */
@@ -452,14 +457,26 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   }
 
   /**
-   * The count of the task in hand: the ice trolls left, or the thousands of tax in the bag. Live counts 5, 10, 16, 24 and then
-   * 25 to 29 with the beards, and still has 29 when the King is told (rsprox.com 41540016e140460593ad99f3313e1091 t4962-5506).
+   * The task in hand, as live sends it from the ores to the last troll (rsprox 243/970784):
+   * - 3 for the six mithril ore, from Thorkel's request until Slug hears the first report (t2732-3490). The coal's and the
+   *   tin's values are in no recording: they send 0.
+   * - 1 from the first report until the tax bag (t3490-4904), and from the second one until the cave (t5923-7303).
+   * - the thousands of tax in the bag: 5, 10, 16, 24, then 25 to 29 with the beards, and 29 until the second report
+   *   (t4962-5923; rsprox.com 41540016e140460593ad99f3313e1091 t4962-5506).
+   * - the ice trolls left, from ten as the player goes into the cave (t7303-7592).
    */
-  function publishTask(player) {
+  function taskCount(player) {
     const stage = stageOf(player);
-    const count = stage === STAGE_CHAMPION ? Math.max(0, 10 - trollKills(player))
-      : stage >= STAGE_WINDOW_TAX && stage <= STAGE_BEARD_PAID ? Math.floor(taxAmount(player) / 1000) : 0;
-    player.getPacketSender().sendVarbit(VARBIT_TASK, count);
+    if (stage < STAGE_ORE_TASK || stage >= STAGE_TEN_TROLLS) return 0;
+    if (stage <= STAGE_PERFORMED && !hasFlag(player, QUIZ1_ATTRIBUTE, 1)) return miningTier(player).itemId === MITHRIL_ORE ? MITHRIL_TASK : 0;
+    if (stage === STAGE_WINDOW_TAX || stage === STAGE_WINDOW_PAID) return Math.floor(taxAmount(player) / 1000);
+    if (stage === STAGE_BEARD_PAID && !hasFlag(player, QUIZ2_ATTRIBUTE, 1)) return ALL_TAX_THOUSANDS;
+    const inCave = stage === STAGE_CHAMPION && (hasFlag(player, createCaveEntry.SEEN_ATTRIBUTE, 1) || trollKills(player) > 0);
+    return inCave ? Math.max(0, TROLLS_TO_KILL - trollKills(player)) : REPORT_MADE;
+  }
+
+  function publishTask(player) {
+    player.getPacketSender().sendVarbit(VARBIT_TASK, taskCount(player));
   }
 
   function hasItem(player, itemId, amount = 1) {
@@ -1490,6 +1507,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       }
       if (option === "Yes I have.") {
         player.setAttribute(QUIZ1_ATTRIBUTE, 1);
+        publishTask(player); // with this answer; the second report's comes with Slug's next line (handleLine)
         return;
       }
       if (option === "Yes, I am.") {
@@ -1754,6 +1772,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       }
       return;
     }
+    if (value.startsWith(SECOND_REPORT_LINE)) event.before = () => publishTask(event.player);
     // The Window Tax payer's "how much" line is where live asks for the amount:
     // continuing past it closes the talk and opens the entry prompt instead.
     if (stageOf(event.player) === STAGE_WINDOW_TAX
@@ -1983,44 +2002,50 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     play(player, npcId, "starting-off-tuna-delivery-giving-tuna-to-hrafn-directly-when-given-raw-tuna");
   }
 
+  /** The yak-hide pieces in the menu's order (rsprox 227/90 tick 9167); sewn as leather by Leather.Crafting.js. */
+  const YAK_HIDE_PIECES = [
+    { itemId: YAK_HIDE_LEGS, needs: [[CURED_YAK_HIDE, 1]], level: 43, xp: YAK_HIDE_ARMOUR_XP, made: "yak-hide leg armour", label: "Yak hide leg armour" },
+    { itemId: YAK_HIDE_BODY, needs: [[CURED_YAK_HIDE, 2]], level: 46, xp: YAK_HIDE_ARMOUR_XP, made: "yak-hide body armour", label: "Yak hide body armour" },
+  ];
+
+  /** A refusal the transcript gives in a message box, the thread one with the thread's picture. */
+  function refusalBox(player, text, itemId) {
+    const { DialogueChainBuilder, ItemStatementDialogue, StatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      itemId ? new ItemStatementDialogue(0, itemId, text) : new StatementDialogue(0, text)));
+  }
+
+  /** A needle on yak-hide: the make menu, or one of the transcript's refusals. Before the decree it is any other pair. */
   function handleItemOnItem(event) {
     const { player, usedItemId, usedWithItemId } = event;
-    const pair = new Set([usedItemId, usedWithItemId]);
-    if (!pair.has(NEEDLE) || !pair.has(CURED_YAK_HIDE)) return;
+    const hideOnNeedle = NEEDLES.includes(usedWithItemId);
+    const [hideId, needleId] = hideOnNeedle ? [usedItemId, usedWithItemId] : [usedWithItemId, usedItemId];
+    if (!NEEDLES.includes(needleId) || (hideId !== CURED_YAK_HIDE && hideId !== YAK_HIDE)) return;
     if (stageOf(player) < STAGE_DECREE_DELIVERED) return;
     event.handled = true;
-    const crafting = yakHideCraftingLevel(player);
-    const legsCrafting = crafting;
-    if (!hasItem(player, THREAD)) {
-      player.sendMessage("You need some thread to make armour from yak hide.");
+    if (hideId === YAK_HIDE) {
+      if (hideOnNeedle) player.sendMessage("You must cure this hide before you may fashion it into armour.");
+      else refusalBox(player, "You need to cure this hide first.");
       return;
     }
-    if (crafting < 46 && legsCrafting < 43) {
-      player.sendMessage("You need a Crafting level of 43 to make armour from yak hide.");
+    if (needleId === NEEDLE && !hasItem(player, THREAD)) {
+      refusalBox(player, "You need some thread to make armour from yak hide.", THREAD);
       return;
     }
-    const hides = player.getInventory().getAmount(CURED_YAK_HIDE);
-    if (hides >= 2 && !hasItem(player, YAK_HIDE_BODY) && crafting >= 46) {
-      player.getInventory().deleteNumber(CURED_YAK_HIDE, 2);
-      player.getInventory().deleteNumber(THREAD, 1);
-      player.getInventory().adds(YAK_HIDE_BODY, 1);
-      player.getSkillManager().addExperiences(Skill.CRAFTING, YAK_HIDE_ARMOUR_XP);
-      player.sendMessage("You make yak-hide body armour.");
+    if (yakHideCraftingLevel(player) < 43) {
+      refusalBox(player, "You need a Crafting level of 43 to make armour from yak hide.");
       return;
     }
-    if (!hasItem(player, YAK_HIDE_LEGS) && legsCrafting >= 43) {
-      player.getInventory().deleteNumber(CURED_YAK_HIDE, 1);
-      player.getInventory().deleteNumber(THREAD, 1);
-      player.getInventory().adds(YAK_HIDE_LEGS, 1);
-      player.getSkillManager().addExperiences(Skill.CRAFTING, YAK_HIDE_ARMOUR_XP);
-      player.sendMessage("You make yak-hide leg armour.");
-      return;
-    }
-    player.sendMessage(
-      hides < 2
-        ? "You need 2 pieces of cured yak hide to make yak-hide body armour."
-        : "You need a Crafting level of 46 to make yak-hide body armour."
-    );
+    api.emitCustomEvent("crafting:sew-menu", {
+      player, needleId, recipes: YAK_HIDE_PIECES, maxAmount: player.getInventory().getAmount(CURED_YAK_HIDE),
+      refuse: ({ itemId, level }) => {
+        if (itemId !== YAK_HIDE_BODY) return false;
+        if (yakHideCraftingLevel(player) < level) refusalBox(player, "You need a Crafting level of 46 to make yak-hide body armour.");
+        else if (!hasItem(player, CURED_YAK_HIDE, 2)) player.sendMessage("You need 2 pieces of cured yak hide to make yak-hide body armour.");
+        else return false;
+        return true;
+      },
+    });
   }
 
   function handleItemAction(event) {
@@ -2187,7 +2212,8 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   api.persistAttribute(TROLL_KILLS_ATTRIBUTE);
   api.persistAttribute(HEAD_GIVEN_ATTRIBUTE, 0);
   api.persistAttribute(COMBAT_XP_ATTRIBUTE, 0);
-  const caveEntry = createCaveEntry(api, { trollKills, isOver: (player) => stageOf(player) > STAGE_CHAMPION, onSeen: publishStage });
+  const caveEntry = createCaveEntry(api, { trollKills, isOver: (player) => stageOf(player) > STAGE_CHAMPION, onSeen: publishStage,
+    onOpen: (player) => player.getPacketSender().sendVarbit(VARBIT_TASK, TROLLS_TO_KILL) });
 
   const jesterShow = createPerformance(api, { onSuccess: performed });
 

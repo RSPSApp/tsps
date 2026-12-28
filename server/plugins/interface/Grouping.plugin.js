@@ -7,7 +7,7 @@
  * mounting with SideChannels.
  *
  * Other plugins use the "grouping:" events, never this plugin's modules:
- * - "grouping:changed" (emitted) { type, profile, groupId, group, actor, target, players }
+ * - "grouping:changed" (emitted) { type, profile, groupId, group, actor, target, targetName, players }
  * - "grouping:get" { player } -> group (a snapshot or null) and role
  * - "grouping:invite" { player, target } -> invited
  * - "grouping:create" { player } -> created (a group led by them)

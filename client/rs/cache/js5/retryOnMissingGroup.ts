@@ -49,6 +49,9 @@ export async function retryOnMissingGroup<T>(
                 clearTimeout(timer);
                 continue;
             }
+            // A waiter can spend the whole budget on one fetch. Polling the
+            // remaining attempts after that would wait nearly twice as long.
+            if (waitForGroup && performance.now() >= deadline) return undefined;
             await new Promise((resolve) => setTimeout(resolve, delayMs));
         }
     }

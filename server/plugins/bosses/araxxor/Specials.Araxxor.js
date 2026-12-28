@@ -167,7 +167,7 @@ function throwBlobs(npc, from, tiles, shape) {
         if (!alive(player)) continue;
         const pos = player.getLocation();
         if (pos.getX() !== x || pos.getY() !== y) continue;
-        player.getCombat().getHitQueue().addPendingDamage([Shared.venomHit(core, Shared.SPLAT_IMPACT_DAMAGE)]);
+        player.getCombat().getHitQueue().addPendingDamage([Shared.venomHit(core, Shared.SPLAT_IMPACT_DAMAGE).markMonsterHit()]);
         CombatAchievements.avoidableDamage(player, Shared.SPLAT_IMPACT_DAMAGE, CombatAchievements.FAILURE.pool);
         envenom(player);
       }
@@ -221,7 +221,7 @@ function startBall(npc, target, landing) {
     for (const player of under) {
       if (!alive(player)) continue;
       const damage = Shared.randomBetween(Shared.BALL_DAMAGE_MIN, Shared.BALL_DAMAGE_MAX);
-      player.getCombat().getHitQueue().addPendingDamage([Shared.venomHit(core, damage)]);
+      player.getCombat().getHitQueue().addPendingDamage([Shared.venomHit(core, damage).markMonsterHit()]);
       CombatAchievements.avoidableDamage(player, damage, CombatAchievements.FAILURE.ball);
       envenom(player);
     }

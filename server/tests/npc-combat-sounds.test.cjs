@@ -185,7 +185,8 @@ test("monsters die with their own recorded sound, not the human scream 512 (#474
     return p.sent;
   };
   // 512 is a human man's. The women among the guards and farmers share the men's names, so they go by id.
-  const men = ['Man', 'Farmer', 'Guard', 'Melzar the Mad', 'Gadderanks', 'Weaponsmaster'];
+  // The Head Menaphite Guard: 512 as he falls (rsprox 227/00101 t9015).
+  const men = ['Man', 'Farmer', 'Guard', 'Melzar the Mad', 'Gadderanks', 'Weaponsmaster', 'Head Menaphite Guard'];
   const women = [11914, 11915, 11916, 11918, 11919, 11920];
   for (const [id, def] of Object.entries(combatDefs)) {
     if (def.sounds?.death === 512) assert.ok(men.includes(def.name), `${id} ${def.name} must not scream`);

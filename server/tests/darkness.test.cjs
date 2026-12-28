@@ -74,8 +74,10 @@ test("light sources and the darkness timer follow the OSRS Wiki", () => {
     assert.equal(hasLightSource(fakePlayer({ equipment: [id] })), true);
   }
 
-  // Worn lamps only work while equipped.
-  assert.equal(hasLightSource(fakePlayer({ inventory: [I.MINING_HELMET] })), false);
+  // The lit mining helmet lights a dark area carried or worn (Wiki); an abyssal lantern only while held.
+  assert.equal(hasLightSource(fakePlayer({ inventory: [I.MINING_HELMET] })), true);
+  assert.equal(hasLightSource(fakePlayer({ inventory: [I.MINING_HELMET_2] })), false);
+  assert.equal(hasLightSource(fakePlayer({ inventory: [I.ABYSSAL_LANTERN_NORMAL_LOGS_] })), false);
   assert.equal(hasLightSource(fakePlayer({ equipment: [I.MINING_HELMET] })), true);
 
   // Every Kandarin headgear tier lights a dark area worn or carried (issue 8214).

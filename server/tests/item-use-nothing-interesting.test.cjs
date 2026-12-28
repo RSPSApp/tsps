@@ -398,13 +398,15 @@ test("Big Chompy Bird Hunting: filled bellows on a toad say their own line, or s
   assert.equal(catching.held(I.BLOATED_TOAD), 1);
 });
 
-test("a fishing explosive on the kraken's whirlpool says nothing, on a surfaced kraken once that nothing happens", async (t) => {
+test("a fishing explosive on the kraken's whirlpool says it is thrown, on a surfaced kraken once that nothing happens", async (t) => {
   const f = actor(t, { items: [[I.FISHING_EXPLOSIVE], [I.FISHING_EXPLOSIVE_2]] });
   const pool = npcAt(t, N.WHIRLPOOL_2, [3222, 3222, 0]);
+  // The line of the 110 recorded throws (237/1150, 237/1151, Leagues VI), and never NOTHING.
+  const thrown = ["You throw the fishing explosive into the whirlpool..."];
   await f.send(f.use(0, pool), 1);
-  assert.deepEqual([f.held(I.FISHING_EXPLOSIVE), f.messages], [0, []], "thrown");
+  assert.deepEqual([f.held(I.FISHING_EXPLOSIVE), f.messages], [0, thrown], "thrown");
   await f.send(f.use(1, pool), 1);
-  assert.deepEqual([f.held(I.FISHING_EXPLOSIVE_2), f.messages], [1, []], "one throw at a time");
+  assert.deepEqual([f.held(I.FISHING_EXPLOSIVE_2), f.messages], [1, thrown], "one throw at a time, and no second line");
 
   const second = actor(t, { items: [[I.FISHING_EXPLOSIVE]] });
   await second.send(second.use(0, npcAt(t, N.KRAKEN, [3222, 3222, 0])), 2);

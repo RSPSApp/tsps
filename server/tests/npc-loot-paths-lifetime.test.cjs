@@ -1,7 +1,6 @@
 // Run after `yarn build`: node --test tests/npc-loot-paths-lifetime.test.cjs
 // The boss and minigame loot that its own plugin puts on the floor asks NpcDrops for the monster-drop ground
-// options ("npc-drops:ground-options"). Wiki (Drops): "Tradeable drops will remain on the ground for 200 game
-// ticks"; untradeable ones 300. Each path below is driven through its own drop code with the real NpcDrops answer
+// options ("npc-drops:ground-options"): 200 ticks, tradeable or not (npc-drops-lifetime.test.cjs). Each path below is driven through its own drop code with the real NpcDrops answer
 // and the real ItemOnGroundManager; only the table roll is stubbed, so each kill drops the same three items.
 // Yama has its own test (yama-loot-lifetime.test.cjs).
 //
@@ -38,7 +37,7 @@ const LOOT = () => [
   { itemId: DUELING_3, amount: 1 },
   { itemId: ECUMENICAL_KEY, amount: 1 },
 ];
-const EXPECTED = { [SHARK]: 200, [DUELING_3]: 200, [ECUMENICAL_KEY]: 300 };
+const EXPECTED = { [SHARK]: 200, [DUELING_3]: 200, [ECUMENICAL_KEY]: 200 };
 const FILLER = 1511; // logs, to fill a pack
 
 let core;
@@ -290,13 +289,13 @@ const paths = [
 ];
 
 for (const entry of paths) {
-  test(`${entry.name}: tradeable loot lasts 200 ticks, an untradeable drop 300`, (t) => {
+  test(`${entry.name}: loot lasts 200 ticks, tradeable or not`, (t) => {
     entry.run(t);
     if (!entry.checked) assertLifetimes(entry.name);
   });
 }
 
-test("Temple Trekking: a nail beast's drops (big bones and nails 200; the untradeable long and curved bones 300)", (t) => {
+test("Temple Trekking: a nail beast's drops last 200 ticks, the untradeable long and curved bones too", (t) => {
   const Common = require("../plugins/minigames/templetrekking/Common.TempleTrekking");
   const Combat = require("../plugins/minigames/templetrekking/Combat.TempleTrekking");
   Common.init(api);
@@ -310,7 +309,7 @@ test("Temple Trekking: a nail beast's drops (big bones and nails 200; the untrad
   const BIG_BONES = 532, NAILS = 10937, LONG_BONE = 10976, CURVED_BONE = 10977;
   assert.equal(ItemDefinition.forId(LONG_BONE).isPlayerTradeable(), false);
   assertLifetimes("Temple Trekking", [BIG_BONES, NAILS, LONG_BONE, CURVED_BONE],
-    { [BIG_BONES]: 200, [NAILS]: 200, [LONG_BONE]: 300, [CURVED_BONE]: 300 });
+    { [BIG_BONES]: 200, [NAILS]: 200, [LONG_BONE]: 200, [CURVED_BONE]: 200 });
 });
 
 test("Temple Trekking: a swamp snake the follower hurt leaves bones for 200 ticks", () => {

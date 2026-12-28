@@ -2,8 +2,8 @@
 
 /**
  * Shadow spiders (Wiki: Shadow spider): "If a player initiates combat, it will drain the player's
- * Prayer points by half of the current amount, rounded up." "Wearing a spectral spirit shield
- * reduces the Prayer drain by half." "They can never take away a player's last prayer point."
+ * Prayer points by half of the current amount". "Wearing a spectral spirit shield reduces the
+ * Prayer drain by half." "They can never take away a player's last prayer point."
  * Since 30 November 2022 they "no longer drain a player's prayer if they are not in combat with
  * the player", so only the spider's own target is drained.
  *
@@ -14,8 +14,8 @@
  * swings over 21 ticks from tick 2197); a spider that lost the player and came back drains again
  * (1001457 tick 1500, after it left the player's view at 1477).
  *
- * Recorded difference: every recorded drain left ceil(prayer / 2) (21 to 11, 13 to 7, 7 to 4), a
- * drain of half rounded down; this follows the Wiki's "half of the current amount, rounded up".
+ * The half is rounded down: all 23 recorded drains left ceil(prayer / 2), 12 of them from an odd
+ * amount (21 to 11, 13 to 7, 7 to 4). The Wiki says "rounded up"; the recordings win.
  *
  * Ours: "at regular intervals" in a long fight has no interval on the Wiki or in the recordings,
  * so only the first attack of each engagement drains. With nothing to drain (prayer at 1 or 0, or
@@ -31,10 +31,9 @@ let ShadowSpiderCombat = null;
 /** npc -> the target it has drained this engagement; cleared when its combat ends. */
 const engaged = new WeakMap();
 
-/** Wiki: half of the current prayer, rounded up, but never the last point. */
+/** Half of the current prayer, rounded down (recorded), so the last point always stays. */
 function prayerDrain(prayer) {
-  if (prayer <= 1) return 0;
-  return Math.min(Math.ceil(prayer / 2), prayer - 1);
+  return Math.floor(prayer / 2);
 }
 
 /** The engagement's first swing at a player drains them (once per engagement). */
@@ -81,7 +80,7 @@ function attach(api) {
 
 module.exports = {
   name: "ShadowSpiders",
-  description: "Shadow spiders drain half the player's Prayer (rounded up, never the last point) with their first attack of a fight, halved by a spectral spirit shield.",
+  description: "Shadow spiders drain half the player's Prayer (rounded down, never the last point) with their first attack of a fight, halved by a spectral spirit shield.",
   members: true,
   register: attach,
   _test: { prayerDrain, drainOnEngage, endEngagement, engaged, methodClass, DRAIN_MESSAGE, DRAIN_SOUND },

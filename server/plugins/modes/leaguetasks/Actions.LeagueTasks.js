@@ -131,6 +131,7 @@
  */
 const Common = require("./Common.LeagueTasks");
 const Complete = require("./Complete.LeagueTasks");
+const { attackWeaponId } = require("../../combat/effects/AttackWeapon");
 
 const CATSPEAK = ["Catspeak amulet", "Catspeak amulet(e)"];
 
@@ -952,7 +953,7 @@ function didDeed(name, event) {
 /**
  * `hit { min, spells?, weapons?, npcs? }`: one hit a player lands on an NPC of at least `min` damage (its total,
  * as the hitsplats show it), with one of the spells (by the `cast` kind's names) or wielding one of the
- * weapons (cache ids) if named: "In a single hit deal at least 66 damage ... using elemental spells",
+ * weapons (cache ids) it was made with if named: "In a single hit deal at least 66 damage ... using elemental spells",
  * "Hit 150 damage or more with the Keris Partisan". `npcs` (names) limits the target; `min` 0 takes a splash.
  */
 function hitLanded({ attacker, target, hit }) {
@@ -970,7 +971,7 @@ function hitLanded({ attacker, target, hit }) {
   const ahead = Math.max(0, queued - rolled);
   const damage = Math.min(rolled, Math.max(0, (Number(target.getHitpoints?.()) || 0) - ahead));
   const spell = spellName(hit?.getSpell?.());
-  const weapon = player.getEquipment?.().getItems?.()[Common.core.Equipment.WEAPON_SLOT]?.getId?.();
+  const weapon = attackWeaponId(hit, player);
   countTasks(player, type, tasks.filter((task) => damage >= Number(task.trigger.min)
     && (!task.trigger.spells || task.trigger.spells.includes(spell))
     && (!task.trigger.weapons || task.trigger.weapons.includes(weapon))

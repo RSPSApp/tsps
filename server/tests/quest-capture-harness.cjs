@@ -38,17 +38,31 @@ h.quest = (key = h.key) => QuestRuntime.getRegisteredQuests().findLast((entry) =
 h.stage = (f) => h.quest().getStage(f.player);
 
 /**
+ * Takes an actor and its NPCs out of the world as World.deregister does, the disconnect first. NPCs and ground items the
+ * world would drop at the end of its cycle go too: only World.process empties those, and tests never run it, so they
+ * would hold every actor of a file until its end.
+ */
+h.leave = function leave({ player, npcs }) {
+  const { World } = h.core, username = player.getUsername();
+  for (const npc of npcs) World.getNpcs().remove(npc);
+  PM.emitPlayerDisconnect({ player, username, source: "removed" });
+  PM.emitPlayerLogout({ player, username });
+  World.getPlayers().remove(player);
+  for (const npc of World.getRemoveNPCQueue().splice(0)) World.getNpcs().remove(npc);
+  const items = World.getItems();
+  for (let i = items.length - 1; i >= 0; i--) if (items[i].isPendingRemoval()) items.splice(i, 1);
+};
+
+/**
  * Takes the actor and its NPCs out of the world once the test is over. The test runner keeps each `after` hook until the
  * whole file is done, so the hook shares no scope with the actor's own code and lets go of it here.
  */
 function leaveAfter(t, actor) {
   let left = actor;
   t.after(() => {
-    const { core } = h, { player, npcs } = left;
+    const { core } = h, { player } = left;
+    h.leave(left);
     left = null;
-    for (const npc of npcs) core.World.getNpcs().remove(npc);
-    PM.emitPlayerLogout({ player, username: player.getUsername() });
-    core.World.getPlayers().remove(player);
     core.TaskManager.cancelTasks(player.getIndex());
     core.TaskManager.cancelTasks(player);
   });

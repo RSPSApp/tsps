@@ -851,6 +851,16 @@
       "expression": 589
     }
   },
+  "barks": {
+    "stray-dog-talking-to-the-guard-or-interacting-with-the-stray-dog": [["Woof woof!",16504,13956],["Bark bark bark!",16504,13956],["Woof woof!",16504,13956],["Arf arf!",16504,13956],["Arf arf!",16504,567]],
+    "cutscene": [["Grrrrr...",16530,614],["Bark bark.",16530,614],["Woof woof!",16530,614]],
+    "cutscene-after-the-cutscene": [["Arf!",16498,588],["Woof woof!",16498,588]],
+    "goblins": [["Bark bark!",16505,614],["Woof!",16505,588]],
+    "back-to-the-goblins-with-the-stuffed-dog-talking-to-the-goblins-with-the-stray-dog": [["...",16521,13959],["...",16522,13959]],
+    "looking-for-the-third-puppy": [["Bark bark.",16500,610]],
+    "looking-for-the-third-puppy-after-killing-the-outlaws": [["Woof!",16502,567],["Arf!",16502,567],["Mmm?",16502,554],["Arf!",16502,567]],
+    "looking-for-the-third-puppy-back-at-the-shelter": [["Arf!",16530,13958],["Arf arf.",16530,-1],["Woof!",16530,-1],["Whine.",16530,-1],["Arf arf!",16530,567]]
+  },
   "routes": {
     "den": [
       [

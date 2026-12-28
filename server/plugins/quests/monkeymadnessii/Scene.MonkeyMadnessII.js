@@ -221,7 +221,7 @@ function attach(api, { stageOf }) {
     if (source && knownBosses.has(source)) {
       const attack = lifecycle.forBoss(source);
       if (!attack || !contains(attack) || attack.deferredLethal || attack.finalDeath
-        || target !== attack.player) hit.setDamage(0);
+        || target !== attack.player) hit.cancel();
     }
   }
 

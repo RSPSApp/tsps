@@ -1,0 +1,13 @@
+{
+  "item": "Client & interfaces/Audio & music",
+  "note": "2026-12-27, branch fix/scene-songs-sent: The songs four quests choose for their scenes reach the client, on the recorded tick and with the recorded fades: Swan Song's battle (Last Stand 546, rsprox 243/976020), the rooms of A Soul's Bane (565, 602, 600 and 594, 243/923457 and 243/970859), Contact!'s fight and the cavern after it (615 and 606, 242/912011 and 227/00101), and the mill cellar of Death to the Dorgeshuun (640 until Sigmund has been confronted, then 46 once he is beaten, 243/923208 and 243/923654). They were only marked as playing, so the session sent nothing. Back in the cellar after the confrontation the song from outside plays on, as recorded; back down to the scarab its fight has 615 again, which no recording shows. In Shuffle and Single mode the player's own song plays on, also after a scene's jingle. Verified by server/tests/swan-song-cutscenes, souls-bane-recorded, contact-cavern-ladder and dttd-mill-crate-search. Limits: not listened to in a client; live sends 640 again with Sigmund's first line, which is not copied. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/QuestScenes.js",
+    "server/plugins/quests/quests/Scenes.SwanSong.js",
+    "server/plugins/quests/soulsbane/Scenes.SoulsBane.js",
+    "server/plugins/quests/contact/Scenes.Contact.js",
+    "server/plugins/quests/deathtothedorgeshuun/Stagehand.DeathToTheDorgeshuun.js",
+    "server/plugins/quests/deathtothedorgeshuun/Mill.DeathToTheDorgeshuun.js",
+    "server/plugins/quests/deathtothedorgeshuun/Fight.DeathToTheDorgeshuun.js"
+  ]
+}

@@ -173,6 +173,7 @@ teleport sequence 10247; recorded examples are from 3281 unless named.
 | Special announcements are sent with the appearance (+1), not with the pulse | seeds 2628/2629/2634, screech 2671/2672/2676, souls 2912/2913/2915 |
 | Souls pulse at +3 with 10257 and twelve 668 projectiles; the souls appear a tick later with 9047 | 2915/2916 |
 | The chant result follows the depletion by three ticks, with a type-116 `Strange Whisper| <unfinished sets>.` in Sanitas, Mors, Vita, Oratio order | 2933/2936; 3285 failed chants list all four |
+| The result's message brings soul impact 2469 (Shadow Realm) or 2468 (normal realm) on the player in slot 2 and area sound 7310 (range 15) at the Whisperer. A failed or full result puts the impact on her too; a partial one does not | normal worlds: 226/01703 16108, 229/911000 184; Grid Master: 3281 3806, 3285 21479, 3299 15712 and 15856 |
 | Shadow souls chant every three ticks with 5545; at timeout they clear the text, fade (5542), fly into the boss and leave three ticks later. The projectile is 2458 in the Shadow Realm and 2457 in the normal realm | 2922/2925/2928/2931, 2933, 2936; 2457 at 3281 3803/4518/5456/5613, 3285 21476/21921, 3299 15330 |
 | Screech's depletion message is sent at +14 when switching closes | 2685 |
 | The boss shows headbar 35 (80 wide) counting down each special: seeds 40 ticks, screech 11, souls 17 from the soul spawn | 2635-2668, 2677-2687, 2917-2933 |
@@ -189,7 +190,8 @@ teleport sequence 10247; recorded examples are from 3281 unless named.
 Not changed: loc 32545 placed on destroyed column tiles, the exit delay after a full souls
 disturb in the Shadow Realm (no recording; it exits at once), headbar fills within one of the recorded value, the Awakened-only
 "takes advantage of the souls you left behind" line (3285, 23359), and the open numerical
-questions above.
+questions above. After a full result live also waits three ticks for the message, gives the sets' rewards with it and
+starts the bind 8 ticks later (3299, 15709-15720); here all of that happens as the last soul dies.
 
 With the normal column layout at most three of the five awakened screeches can be hidden from: awakened column count and health are unrecorded, so this is ours, not parity.
 

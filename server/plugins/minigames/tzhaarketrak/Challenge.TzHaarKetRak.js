@@ -16,7 +16,8 @@
  *   nothing is lost on death.
  * - The Infinite Challenge (7; data `infinite`, rsprox 227/00227 and others) opens once the Sixth
  *   is completed: the Sixth's six Jads, each one killed replaced on its own tile 11 ticks after
- *   it falls, until the player dies (or leaves), which ends it as a failure does.
+ *   it falls, until the player dies (or leaves), which ends it as a failure does. In a league its
+ *   Jads attack every 6 ticks instead of 8 (data `infinite.leagueAttackTicks`).
  * - The League-only Challenge (8; Wiki, rsprox 237/1001311): the Jads come with a wave of Inferno
  *   creatures and each of the first five to die brings another (data `special.waves`); the fifth
  *   death heals the last Jad fully and doubles its attack rate.
@@ -127,6 +128,7 @@ class Challenge {
       npc.setMaxHitpoints(hitpoints);
       npc.setHitpoints(hitpoints);
     }
+    if (this.infinite && Common.leagueOf(this.player)) npc.setCombatOverride({ attackSpeed: Common.data.infinite.leagueAttackTicks });
     this.spawned.push(npc);
     this.area.add(npc);
     npc.getCombat().setAttackDelay(attackDelay);

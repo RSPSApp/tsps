@@ -356,6 +356,17 @@ test("the crevice only moves players by the boss room", () => {
   assert.equal(Entrance.peek({ player: peeker, location: new Location(3000, 3000, 0), objectId: Common.CREVICE_OUTSIDE_ID }), false);
 });
 
+/** A packet sender that keeps the message box open (its group in `box.group`) and logs [tick, type, text] and boxes. */
+function boxSender(now, lines, boxes, box) {
+  const sender = new Proxy({
+    getChatboxGroupId: () => box.group,
+    sendTypedMessage(type, text) { lines.push([now(), type, text]); return sender; },
+    sendChatboxInterface(group) { box.group = group; return sender; },
+    sendInterfaceFlagsRange(uid, from, to, flags) { boxes.push([now(), flags ? 'continue' : 'held']); return sender; },
+  }, { get: (target, key) => target[key] ?? (() => sender) });
+  return sender;
+}
+
 test('Echo entry keeps 93 Slayer but does not require a task, isolates players and completes once', () => {
   const events=[], spawned=[];
   const makeCombat=()=>({reset(){},attack(){},getHitQueue(){return {clear:()=>{this.cleared=true;}};}});
@@ -380,7 +391,8 @@ test('Echo entry keeps 93 Slayer but does not require a task, isolates players a
   };
   const makePlayer=level=>{const combat=makeCombat();const p={getSkillManager:()=>({getMaxLevel:()=>level}),setAttribute(){},getCombat:()=>combat,moveTo(to){p.to=[to.getX(),to.getY()];},sendMessage(){},
     getPrivateArea:()=>p.area,getHitpoints:()=>99,isRegistered:()=>true,getLocation:()=>core.Location?new core.Location(2376,9452,0):null,
-    getPacketSender:()=>({sendSoundEffect(){},sendTypedMessage(type,text){p.said=text;}})};return p;};
+    getPacketSender:()=>sender};
+    const lines=[],sender=boxSender(()=>0,{push:line=>{p.said=line[2];}},lines,{group:-1});return p;};
   Common.init(echoApi);
   try {
     Echo.start({player:makePlayer(92),boss:'thermonuclear-smoke-devil'});
@@ -448,14 +460,16 @@ test('Echo entry sends "You enter the Smokey Cave." again at the fade-in, unless
   };
   const handlers={};
   Echo.attach(new Proxy({},{get:(target,key)=>(handler)=>{handlers[key]=handler;}}));
-  const makePlayer=()=>{const combat=makeCombat();const p={lines:[],getSkillManager:()=>({getMaxLevel:()=>99}),setAttribute(){},getAttribute(){},getCombat:()=>combat,
+  const makePlayer=()=>{const combat=makeCombat();const p={lines:[],boxes:[],box:{group:-1},getSkillManager:()=>({getMaxLevel:()=>99}),setAttribute(){},getAttribute(){},getCombat:()=>combat,
     moveTo(){},setLocation(){},sendMessage(){},getPrivateArea:()=>p.area,getHitpoints:()=>99,isRegistered:()=>true,
-    getPacketSender:()=>({sendTypedMessage(type,text){p.lines.push([now,type,text]);}})};return p;};
+    getPacketSender:()=>sender};
+    const sender=boxSender(()=>now,p.lines,p.boxes,p.box);return p;};
   Common.init(echoApi);
   try {
-    const stays=makePlayer(), logsOut=makePlayer(), leaves=makePlayer();
-    for (const player of [stays,logsOut,leaves]) Echo.start({player,boss:'thermonuclear-smoke-devil'});
+    const stays=makePlayer(), logsOut=makePlayer(), leaves=makePlayer(), clicks=makePlayer();
+    for (const player of [stays,logsOut,leaves,clicks]) Echo.start({player,boss:'thermonuclear-smoke-devil'});
     tick(1);
+    clicks.box.group=-1; // a prayer click closes the box
     handlers.onPlayerLogout({player:logsOut});
     tick(1);
     assert.ok(leaves.area,'moved in at 2');
@@ -463,6 +477,8 @@ test('Echo entry sends "You enter the Smokey Cave." again at the fade-in, unless
     tick(3);
     const line=[core.ChatType.MESBOX,'You enter the Smokey Cave.'];
     assert.deepEqual(stays.lines,[[0,...line],[3,...line]],'at the Yes and again at the fade-in (3)');
+    assert.deepEqual(stays.boxes,[[0,'held'],[3,'continue']],'in a box without a continue, then one with it');
+    assert.deepEqual([clicks.lines,clicks.boxes],[[[0,...line],[3,...line]],[[0,'held']]],'a box clicked away is not opened again');
     assert.deepEqual(logsOut.lines,[[0,...line]],'not after a logout');
     assert.deepEqual(leaves.lines,[[0,...line]],'not after leaving the room');
   } finally {

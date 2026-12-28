@@ -476,7 +476,9 @@ export function* buildWeatherObjectTops(
         }
         const capWeight = canopy ? undefined : uprightCaps(model, ys);
         const yOffset = loc.heightOffset ? -loc.heightOffset : loc.sceneHeight;
-        const wallPlane = loc.planeCullLevel ?? loc.level ?? 0;
+        const cullPlane = loc.planeCullLevel ?? loc.level ?? 0;
+        // A roof that shows from below culls with the ground, but shelters from its own plane.
+        const wallPlane = loc.doubleSided ? Math.max(cullPlane, loc.level ?? 0) : cullPlane;
         const wallSlice = loc.sceneHeight / MODEL_UNITS_PER_TILE - 0.25;
         for (let face = 0; face < model.faceCount; face++) {
             if (model.faceColors3[face] === -2) continue;

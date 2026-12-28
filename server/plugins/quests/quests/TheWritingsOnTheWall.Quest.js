@@ -79,6 +79,7 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
 
   const AGILITY_REQUIREMENT = 22;
   const THIEVING_REQUIREMENT = 20;
+  const ELEMENTARY = 897; // music track
 
   const STAGE_STARTED = 2;
   const STAGE_PERMITTED = 4;
@@ -1082,6 +1083,8 @@ module.exports = function registerTheWritingsOnTheWallQuest(api) {
         ["P", "Perhaps you'll get to the bottom of it faster with an extra pair of hands. I could be quite useful."],
         ["E", () => setStage(player, STAGE_PERMITTED)],
         ["N", HUDSON_NPC_ID, "Hmm... Well if it makes Betty feel better, then fine. Feel free to have a look around the house. Just don't go messing up any evidence."],
+        // Its last line continued, the investigation's track starts (rsprox 243/923220 t215, 243/923503 t236).
+        ["A", () => player.getPacketSender().sendSong(ELEMENTARY)],
       ]);
     } else if (stage === STAGE_REPORTED) {
       // The scene was cut short: it plays again.

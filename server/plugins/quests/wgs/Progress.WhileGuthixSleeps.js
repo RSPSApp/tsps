@@ -17,6 +17,8 @@ module.exports=function registerProgress({api,quest,stage,held,val,ATTRIBUTES}){
  /** Live's stage for a saved one. */
  function native(s,p){
   if(!p||s>=900)return s>=900?900:s;
+  // The inner base (500) and the cell key (510) are flags beside stage 490 here.
+  if(s>=490&&s<500)return owns(p,CELL_KEY)?510:val(p,A('inner-base'))?500:490;
   if(s>=490||LATER[s])return LATER[s]??s;
   if(s>=400)return val(p,A('catacomb-open'))?480:val(p,TILE)?470:465;
   if(s>=310)return val(p,A('spy-sketched'))?420:44;

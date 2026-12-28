@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-202 quests · ✅ passed: 17 · ⚠️ passed with issues: 21 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 101 · untested: 47
+202 quests · ✅ passed: 17 · ⚠️ passed with issues: 21 · 🔄 in progress: 17 · ❌ failed: 0 · 🔁 needs recheck: 101 · untested: 46
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -152,7 +152,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Sleeping Giants](sleeping-giants/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [Song of the Elves](song-of-the-elves/README.md) | untested |  |  |  |  |
 | [Spirits of the Elid](spirits-of-the-elid/README.md) | untested |  |  |  |  |
-| Swan Song | untested |  |  |  |  |
+| [Swan Song](swan-song/README.md) | 🔄 in progress |  | agent | claude-opus-5-6 | 5 |
 | [Tai Bwo Wannai Trio](tai-bwo-wannai-trio/README.md) | 🔁 needs recheck | 2026-11-17 | agent | claude-opus-5-5 |  |
 | [Tale of the Righteous](tale-of-the-righteous/README.md) | untested |  |  |  |  |
 | [Tears of Guthix](tears-of-guthix/README.md) | untested |  |  |  | 1 |

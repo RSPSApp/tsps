@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Tithe Farm",
+  "note": "2026-12-26, branch fix/tithe-farm-door-boost: the farm door asks for the current Farming level alone, so a player boosted to 34 can enter, as the Wiki's Tithe Farm and Farming pages say. No recording shows the door refusing anyone. Verified by server/tests/tithe-entry.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/farming/Tithe.Farming.js",
+    "server/tests/tithe-entry.test.cjs"
+  ]
+}

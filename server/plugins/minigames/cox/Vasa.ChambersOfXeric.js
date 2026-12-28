@@ -55,6 +55,7 @@ const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
 const Monsters = require("./Monsters.ChambersOfXeric");
 const Achievements = require("./CombatAchievements.ChambersOfXeric");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const NPC = { ROCKS: 7565, VASA: 7566, SIPHONING: 7567, CRYSTAL: 7568 };
 const OBJECT = { LIT: 29774, DARK: 29775, EXIT: 30016, FIRE: 30019 };
@@ -160,7 +161,7 @@ class VasaRoom extends Raid.Room {
     if (!this.alive()) return;
     if (this.state !== "asleep" && this.state !== "waking") {
       // Wiki: up to 8 a tick; Strategies: Protect from Melee when running through him.
-      for (const player of this.raiders()) if (this.under(player) && !Shared.isProtected(player, "melee")) Shared.damage(player, Shared.random(1, STOMP_MAX));
+      for (const player of this.raiders()) if (this.under(player) && !Shared.isProtected(player, "melee")) Shared.bossHit(player, Shared.random(1, STOMP_MAX));
     }
     switch (this.state) {
       case "asleep": return this.watch();
@@ -285,11 +286,12 @@ class VasaRoom extends Raid.Room {
   blastHit(player, damage) {
     const { CombatFactory, HitDamage, HitMask } = Shared.core();
     if (damage <= 0 || player.getHitpoints() <= 0) return;
-    const hit = new HitDamage(damage, HitMask.RED).setSource(this.vasa);
+    const hit = blockNow(player, new HitDamage(damage, HitMask.RED).setSource(this.vasa));
+    const dealt = hit.getDamage(); // more than the player has left, if it is
     hit.onApplied((taken) => {
       if (taken <= 0 || !this.alive()) return;
       if (CombatFactory.wearingRecoilRing(player)) CombatFactory.handleRecoil(player, this.vasa, taken);
-      if (player.hasVengeanceReturn()) CombatFactory.handleVengeance(player, this.vasa, damage);
+      if (player.hasVengeanceReturn()) CombatFactory.handleVengeance(player, this.vasa, dealt);
     });
     player.getCombat().getHitQueue().addPendingDamage([hit]);
   }

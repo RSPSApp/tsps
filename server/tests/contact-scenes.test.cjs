@@ -27,6 +27,7 @@ function fakeScenes(log) {
   let onEnd = noop;
   const api = {
     later: (key, ticks, callback) => tasks.push({ key, at: log.now + ticks, callback }),
+    song: (player, track) => log.push(["song", track]),
     cancel: (player) => { for (const task of tasks) if (task.key === player) task.cancelled = true; },
     fade: (player, out, cycles, alpha) => log.push(["fade", out ? "out" : "in", alpha]),
     controls: (player, active, cutscene) => log.push(["controls", active, cutscene === true]),
@@ -197,7 +198,7 @@ test("cut scene 1: the bridge copy, the archers' four volleys and the High Pries
     assert.equal(typeof request.before, "function", "Fire! starts the volleys as it shows");
     const fire = h.log.now;
     request.before();
-    assert.deepEqual(p.sent.jingles, [88], "989: the contact intro jingle");
+    assert.deepEqual([at(h.log, "song"), p.sent.jingles], [[["song", 147]], [88]], "989: the contact intro jingle, over silence");
     h.tick(8);
     assert.equal(p.sent.projectiles.length, 16, "991-997: four volleys of four arrows");
     assert.deepEqual(p.sent.projectiles.slice(0, 4), [[3267, 2784, 3277, 2784], [3267, 2785, 3277, 2785], [3267, 2786, 3277, 2786], [3267, 2783, 3277, 2783]]);

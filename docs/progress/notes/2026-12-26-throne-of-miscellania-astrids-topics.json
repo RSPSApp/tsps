@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Throne of Miscellania",
+  "note": "2026-12-26, branch fix/throne-of-miscellania-rsprox-parity: Princess Astrid's nine topics offer their three answers in any order and a joke as the fourth option, where the raw \"[Random option]\" stood; the right answer counts, with its varbit (85-93) and 1 affection, as she replies; her introduction, the formal one and her fondness count with their own last lines (rsprox.com recording f239706f20b8484bb5f80e85bd0a026c (rev 243, normal world 459, 2026-12-20), ticks 705-1035). The jokes' words and her \"...What?\" are the Wiki transcript's. Prince Brand's topics are unrecorded and unchanged. Verified by server/tests/throne-of-miscellania-capture.test.cjs.",
+  "implementedIn": [
+    "server/plugins/quests/throneofmiscellania/Astrid.ThroneOfMiscellania.js"
+  ]
+}

@@ -222,11 +222,11 @@ module.exports = function createJudgeFight(api, { scenes, exit, onSpawn }) {
     const hits = [];
     if (fight.burn > 0) {
       fight.burn--;
-      hits.push(new HitDamage(between(FIRE.burn), HitMask.RED));
+      hits.push(new HitDamage(between(FIRE.burn), HitMask.RED).markMonsterHit().markStatusDamage());
     }
     if (fight.fires.some((fire) => !fire.ending && met(fight, fire))) {
       fight.burn = FIRE.burnTicks;
-      hits.push(new HitDamage(between(FIRE.damage), HitMask.RED));
+      hits.push(new HitDamage(between(FIRE.damage), HitMask.RED).markMonsterHit());
       sound(player, SOUND.fire);
     }
     if (fight.burn > 0) sound(player, SOUND.burn, BURN_SOUND_DELAY);

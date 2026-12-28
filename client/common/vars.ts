@@ -328,6 +328,9 @@ export const VARP_MAP_FLAGS_CACHED = 3717;
 /** League world flag value for map_flags_cached (bit 30 set, bit 29 clear) */
 export const MAP_FLAGS_LEAGUE_WORLD = 1 << 30;
 
+/** Deadman world flag value for map_flags_cached (bit 29) */
+export const MAP_FLAGS_DEADMAN_WORLD = 1 << 29;
+
 /**
  * Feature flags cached varp (4920) — testbit() checked by CS2 proc feature_flag.
  * Bit 0 = unknown feature, bit 1 = leagues, bit 3 = bingo/orbs

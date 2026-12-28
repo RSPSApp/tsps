@@ -126,7 +126,7 @@ class ShieldPhase {
   hit(hit) {
     if (hit.getBlockedDamage?.() !== undefined) return;
     const attacker = hit.getAttacker?.();
-    if (attacker?.isPlayer?.() && isDemonbane(attacker)) {
+    if (attacker?.isPlayer?.() && isDemonbane(attacker, hit)) {
       for (const part of hit.getHits()) part.setDamage(Math.max(1, part.getDamage()));
     }
     hit.updateTotalDamage();

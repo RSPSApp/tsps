@@ -261,11 +261,16 @@ function scrollFirsts({ player }) {
 
 /**
  * The board of League Firsts that stood in Lumbridge Castle on a league's own world (Wiki: League Firsts Board,
- * Info Board (Trailblazer Reloaded League), their map pins), by the world's league type.
+ * Info Board (Trailblazer Reloaded League) and (Raging Echoes League), their map pins), by the world's league type.
  * The 2020 board stood beside the Leagues Tutor (the Wiki page as of 28 October 2020); its exact tile and
  * rotation are ours: read from the west, so the castle wall is not in the way.
+ * The Raging Echoes one was read at 3223,3211 (rsprox 227/01718 and 227/02120); its rotation is ours.
  */
-const BOARDS = { 2: { id: 37482, x: 3225, y: 3212, rotation: 1 }, 4: { id: 49995, x: 3223, y: 3211, rotation: 0 } };
+const BOARDS = {
+  2: { id: 37482, x: 3225, y: 3212, rotation: 1 },
+  4: { id: 49995, x: 3223, y: 3211, rotation: 0 },
+  5: { id: 55874, x: 3223, y: 3211, rotation: 0 },
+};
 const SCENERY = 10;
 let coreApi = null;
 

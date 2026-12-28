@@ -24,7 +24,7 @@
  * stands at Battlefront and in Civitas illa Fortis (the Wiki), and is handled the same there; rsprox
  * 237/01105 shows its empty version in Civitas.
  *
- * The barrels, nets and the sack of data/take-from.json act on the tick after the arrival, without the
+ * The barrels, nets, logs and the sack of data/take-from.json act on the tick after the arrival, without the
  * arrive delay (rsprox.net 3024: the last step on tick 4662, the rotten apple on 4663).
  */
 const { afterArrival, isDelayed, ignoreInputWhenDue } = require("./ArriveDelay");
@@ -122,10 +122,15 @@ function rowFor(objectId) {
   return rows.get(objectId);
 }
 
-/** The item this scenery keeps back from a player who has one: the row's own, or any pickaxe Mining knows. */
+/** The cache's category of axes, battleaxes and greataxes: the Wiki's "Axe" attack type. A banknote has none. */
+const AXE_CATEGORY = 35;
+
+/** The item this scenery keeps back from a player who has one: the row's own, any axe, or any pickaxe Mining knows. */
 function alreadyHas(api, player, { unless }, itemId) {
   if (unless === "carried") return player.getInventory().contains(itemId);
-  return unless === "pickaxe" && [...player.getInventory().getValidItems(), ...player.getEquipment().getValidItems()].some((item) => {
+  const items = [...player.getInventory().getValidItems(), ...player.getEquipment().getValidItems()];
+  if (unless === "axe") return items.some((item) => core.CacheDefinitions.getItem(item.getId())?.category === AXE_CATEGORY);
+  return unless === "pickaxe" && items.some((item) => {
     const request = { player, itemId: item.getId(), pickaxe: null };
     api.emitCustomEvent("mining:pickaxe", request);
     return request.pickaxe !== null;
@@ -157,6 +162,7 @@ function takeFrom(api, { player, object, objectId }) {
   if (row.empty && Math.random() * row.empty.oneIn < 1) emptyFor(player, object, row.empty);
   if (row.animation) player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId(row.animation)));
   player.getInventory().adds(itemId, 1);
+  if (row.sound) player.getPacketSender().sendSoundEffect(row.sound, 1, 0);
   if (row.taken) say(player, row, row.taken, itemId);
 }
 
@@ -170,7 +176,7 @@ function emptyFor(player, object, { loc, ticks, line }) {
 
 module.exports = {
   name: "SceneryTake",
-  description: "Taking small fishing nets and Molch Island's king worm, which stay for the next taker, the spade in Rimmington mine and its other places, which comes back 77 ticks after it is taken, and what barrels, nets and a sack hold: the Lady Zay's apples and tar, Piscatoris's seaweed, Cam Torum's pickaxes and the knife by the Mage Arena.",
+  description: "Taking small fishing nets and Molch Island's king worm, which stay for the next taker, the spade in Rimmington mine and its other places, which comes back 77 ticks after it is taken, and what barrels, nets, logs and a sack hold: the Lady Zay's apples and tar, Piscatoris's seaweed, Cam Torum's pickaxes, the bronze axe on logs and the knife by the Mage Arena.",
   register(api) {
     core = api.core;
     ignoreInputWhenDue(api);

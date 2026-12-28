@@ -22,7 +22,7 @@ let core;
 before(async () => {
   h.key = "sins_of_the_father";
   await h.setup([[3486, 3241], [3529, 3168], [3525, 3170], [3684, 3180], [3690, 3195], [3704, 3188], [3706, 3187],
-    [3689, 3182], [3633, 9690], [3610, 9737], [3590, 9745], [3601, 9612]]);
+    [3689, 3182], [3633, 9690], [3610, 9737], [3590, 9745], [3630, 9737], [3600, 9731], [3601, 9612]]);
   core = h.core;
 });
 after(() => h.teardown());
@@ -453,6 +453,37 @@ test("Haemalchemy volume 2: found and handed over in item boxes, kept on refusal
   await h.converse(f, async () => {}, ["Okay. I'll see you soon."]);
   await h.talk(f, safalaan);
   assert.equal(line(f), "We should get back to the graveyard. I'll meet you there.", "he stays in the laboratory");
+});
+
+test("the laboratory's bookshelves hold nothing but the one book", async (t) => {
+  const EMPTY = "You search the bookshelf but find nothing of interest.";
+  const SHELF = [38017, [3589, 9745], [3590, 9745, 0]];
+  const DECOYS = [[38018, [3631, 9737], [3630, 9737, 0]], [38019, [3600, 9730], [3600, 9731, 0]]];
+  /** One search from beside the shelf: what it said, the book count and stage after it. */
+  const search = async (f, [id, [x, y], beside]) => {
+    f.player.moveTo(new core.Location(...beside));
+    tick(f, 2);
+    const from = f.messages.length;
+    await h.dispatch(f, { type: "object_option", id, x, y, clickType: 1 });
+    tick(f, 4);
+    return [f.messages.slice(from).map((message) => message.text), has(f, BOOK), h.stage(f)];
+  };
+
+  // Recorded after the quest (rsprox 395): the decoys and the real shelf answer alike.
+  const done = actor(t, { stage: 138, at: SHELF[2] });
+  for (const shelf of [...DECOYS, SHELF]) assert.deepEqual(await search(done, shelf), [[EMPTY], 0, 138], `shelf ${shelf[0]}`);
+
+  // While the book is wanted the decoys still have nothing, and the real shelf has one copy.
+  const hunting = actor(t, { stage: 66, at: SHELF[2] });
+  for (const shelf of DECOYS) assert.deepEqual(await search(hunting, shelf), [[EMPTY], 0, 66], `shelf ${shelf[0]} at 66`);
+  const FOUND = "You find a book of haemalchemy research on the bookshelf.";
+  assert.deepEqual(await search(hunting, SHELF), [[FOUND], 1, 68]);
+  assert.equal(line(hunting), FOUND);
+  await next(hunting);
+  assert.deepEqual(await search(hunting, SHELF), [[EMPTY], 1, 68], "with the book carried");
+
+  // Before Safalaan asks for research and once he has it, the real shelf is empty.
+  for (const stage of [64, 70]) assert.deepEqual(await search(actor(t, { stage, at: SHELF[2] }), SHELF), [[EMPTY], 0, stage]);
 });
 
 test("at 70 Veliaf, Safalaan and Vanescula all open the briefing, and 72 waits for its line", async (t) => {

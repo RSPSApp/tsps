@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Eagles' Peak",
+  "note": "2026-12-27, branch fix/feathered-journal-floor: the ground spawns of the feathered journal and the cave's two coin piles are on the eyrie's plane 3 instead of plane 0, and the ground-spawn importer keeps them there. Task statuses unchanged.",
+  "implementedIn": [
+    "server/data/definitions/ground-items.json",
+    "server/scripts/import-osrs-ground-spawns.mjs",
+    "server/tests/import-ground-spawns.test.mjs",
+    "server/tests/eagles-peak-capture.test.cjs"
+  ]
+}

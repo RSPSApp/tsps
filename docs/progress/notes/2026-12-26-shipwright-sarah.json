@@ -1,0 +1,4 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-26, branch fix/shipwright-sarah: Shipwright Sarah (15367) stands at Port Khazard, 2662, 3155, facing north and not wandering, as in every live recording that shows her (243/922360, 243/923112). Every port with a shipwright now has theirs. Checked by server/tests/shipwright-before-pandemonium.test.cjs and sailing.test.cjs. Task statuses unchanged."
+}

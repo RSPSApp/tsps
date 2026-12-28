@@ -181,7 +181,7 @@ function describe(drop) {
   return drop.amount > 1 ? `${drop.amount.toLocaleString("en-US")} x ${itemName(drop.itemId)}` : itemName(drop.itemId);
 }
 
-/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the Wiki's 200-tick tradeable lifetime). */
+/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the 200-tick monster-drop lifetime). */
 function lootOptions(player, itemId, area) {
   const request = { player, itemId, area, options: {} };
   api.emitCustomEvent("npc-drops:ground-options", request);
@@ -237,9 +237,11 @@ function ironmanKeeps(request) {
 }
 
 /** A player's own share: rolled, on the floor and told. */
-function giveLoot(player, session, { damage, team, fighters, location, lootTile, mvp }) {
+function giveLoot(player, session, { damage, team, fighters, location, lootTile, mvp, sigil }) {
   const { fight } = session;
   const { drops, dropped, main, uniques } = lootFor(player, fight.head, damage, team.length, mvp);
+  // One Deadman sigil roll a kill, for the top damager among those who are paid (the Big bones stay with the MVP).
+  if (sigil) api.emitCustomEvent("sigils:kill-drops", { player, npc: fight.head, npcId: Shared.NPC.HEAD, drops });
   // Collection log, Ironman and saves hear each share as the player's own roll.
   if (fight.head) rewarding.set(fight.head, new Set([player]));
   try {
@@ -247,6 +249,7 @@ function giveLoot(player, session, { damage, team, fighters, location, lootTile,
   } finally {
     if (fight.head) rewarding.delete(fight.head);
   }
+  api.emitCustomEvent("sigils:dropped", { drops });
   placeDrops(player, session, drops, location);
   session.graphic(lootTile, Shared.GFX.LOOT_BEAM, 0, [player]);
   // The whole roll, then the player's share of it (rsprox 237/04052 t192: 425 nature runes dropped, 20 received).
@@ -264,7 +267,11 @@ function killed(session) {
   const team = session.arenaPlayers();
   const fighters = team.filter((player) => total(damageOf(fight, player)) > 0);
   if (fighters.length === 0) return;
-  const mvp = fighters.reduce((best, player) => (total(damageOf(fight, player)) > total(damageOf(fight, best)) ? player : best));
+  const mostDamage = (players) => players.reduce((best, player) => (total(damageOf(fight, player)) > total(damageOf(fight, best)) ? player : best));
+  const mvp = mostDamage(fighters);
+  // The kill's Deadman sigil roll goes to the top damager among those who qualify for loot: one who does not gets none, so it would be lost.
+  const paid = fighters.filter((player) => qualifies(damageOf(fight, player), team.length));
+  const sigilFor = paid.length === 0 ? null : mostDamage(paid);
   const lootTile = [Shared.randomBetween(Shared.LOOT_TILES.minX, Shared.LOOT_TILES.maxX), Shared.randomBetween(Shared.LOOT_TILES.minY, Shared.LOOT_TILES.maxY)];
   const location = session.tile(lootTile);
   world.kills += 1;
@@ -279,7 +286,7 @@ function killed(session) {
     try {
       recordKill(player, ticks);
       CombatAchievements.killed(player, session, ticks, team.length);
-      if (qualifies(damage, team.length)) loot = giveLoot(player, session, { damage, team, fighters, location, lootTile, mvp: player === mvp });
+      if (qualifies(damage, team.length)) loot = giveLoot(player, session, { damage, team, fighters, location, lootTile, mvp: player === mvp, sigil: player === sigilFor });
     } finally {
       api.emitCustomEvent("combat-achievements:release", { player });
     }

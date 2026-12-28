@@ -107,7 +107,7 @@ const TRIPS = {
   "stronghold from Crash Island": { npc: [1446, 2893, 2728, 0], at: [2893, 2727, 0], op: "Talk-to", picks: [/return|kingdom/], to: [2395, 3500, 0] },
   "stronghold from Crash Island, during the quest": { npc: [1446, 2893, 2728, 0], at: [2893, 2727, 0], op: "Talk-to", stages: { monkey_madness_i: 6 }, attributes: { "quest.monkey_madness_i.waydar-crash": true }, picks: ["Can you take me back to your kingdom?"], to: [2395, 3500, 0] },
   "Ape Atoll": { npc: [1454, 2893, 2728, 0], at: [2893, 2727, 0], op: "Talk-to", picks: [/./], to: [2802, 2707, 0] },
-  "Lithkren": { npc: [8102, 3658, 3849, 0], at: [3659, 3850, 0], op: "Talk-to", stages: { dragon_slayer_ii: 6 }, attributes: { "dragon-slayer-ii:lithkren-rowboat-built": true }, picks: ["I'm ready."], to: [3559, 4004, 0] },
+  "Lithkren": { npc: [8102, 3658, 3849, 0], at: [3659, 3850, 0], op: "Talk-to", stages: { dragon_slayer_ii: 6 }, attributes: { "dragon-slayer-ii:lithkren-rowboat-built": true }, picks: ["I'm ready."], to: [3583, 3973, 0] },
   "Karamja by glider": { npc: [6091, 2464, 3501, 3], at: [2464, 3500, 3], op: "Talk-to", stages: { grand_tree: 80 }, picks: [/^Take me/] },
   "Abyss, one time": { npc: [2581, 3106, 3558, 0], at: [3106, 3557, 0], op: "Talk-to", stages: { temple_of_the_eye: 20 }, items: [EYE_AMULET, WATER], picks: [/./, /./, /./], to: [3040, 4838, 0], random: [1, 2] },
   "Wizards' Tower, one time": { npc: [11436, 3284, 3231, 0], at: [3284, 3230, 0], op: "Talk-to", stages: { temple_of_the_eye: 60 }, items: [INCANTATION], picks: [/^Yes/, /^Yes/], to: [3114, 3169, 0], random: [2, 1] },
@@ -140,7 +140,9 @@ const TRIPS = {
   "West Ardougne, the first time": { npc: [8804, 2559, 3266, 0], at: [2559, 3265, 0], op: "Talk-to", stages: { biohazard: 4 }, with: (f) => wear(f, "HEAD_SLOT", GAS_MASK), picks: [/let'?s do it/i] },
   "West Ardougne": { npc: [8804, 2559, 3266, 0], at: [2559, 3265, 0], op: "Talk-to", stages: { biohazard: 5 }, picks: [/let'?s do it/i] },
   "East Ardougne": { npc: [8805, 2556, 3266, 0], at: [2556, 3265, 0], op: "Talk-to", stages: { biohazard: 5 }, picks: ["Yes I do."] },
-  "Councillor Hughes' house": { npc: [10922, 1614, 3668, 0], at: [1614, 3667, 0], op: "Talk-to", stages: { a_kingdom_divided: 1 }, picks: ["Let's get going."], to: [1677, 3686, 0] },
+  // The talk sets the player down in Kingstown as its cutscene opens (rsprox 832babad tick 2043); the scene then plays to the house
+  // (akd-cutscenes.test.cjs).
+  "Councillor Hughes' house": { npc: [10922, 1614, 3668, 0], at: [1614, 3667, 0], op: "Talk-to", stages: { a_kingdom_divided: 1 }, picks: ["Let's get going."], to: [1668, 3673, 0] },
   "the drunken dwarf's house": { npc: [6045, 2826, 10215, 0], at: [2826, 10214, 0], op: "Talk-to", stages: { forgettable_tale: 0 }, with: able, picks: ["Very interested!", "No.", "Yes."] },
   "Keldagrim, The Giant Dwarf": { npc: [2432, 2842, 10129, 0], at: [2842, 10128, 0], op: "Talk-to", stages: { giant_dwarf: 0 }, with: able, once: true, picks: [/deal/, "Yes.", /^Play/], to: [2827, 10216, 0], ticks: 230,
     // From tick 5 the scene is a copy of the map, which a death leaves for the headquarters: quest-scene-return-state.

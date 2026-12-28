@@ -1,0 +1,7 @@
+{
+  "item": "Quests/A Ruff Situation",
+  "note": "2026-12-26, branch fix/ruff-situation-rsprox-parity: The scoped talks, crafting menus and the sniff's box keep an existing walk and stop on displacement or replacement (server choice). Outside stages 60 through 66 the grain and fur click falls through. The menu checks the clicked grain and fur at selection. The dog uses those slots. Shared Crafting still takes pouch materials by id two ticks later. No status change.",
+  "implementedIn": [
+    "server/plugins/quests/ruff/Talk.ARuffSituation.js"
+  ]
+}

@@ -248,9 +248,26 @@ Ticks from the rift opening:
     pouch.", "There are forty guardian essences in this pouch.", "You do not have any free space in
     your inventory.", "Your pouch has decayed through use."
   - The colossal pouch holds 8/16/27/40 at 25/50/75/85 Runecraft (Wiki).
-  - Decay is simplified from the Wiki. A pouch decays after about 270/261/120/320 essence stored
-    (medium, large, giant, colossal), never while a Runecraft or max cape is worn. A decayed pouch
-    holds 3/7/9/35 until repaired.
+  - Decay follows the Wiki's table (Essence pouch, Degrading): each pouch keeps a count, holds less at
+    each step of it and is gone at the last, unless it is repaired. Nothing wears while a Runecraft or
+    max cape or a redwood abyssal lantern is worn.
+    - Medium: 3 from 400, gone at 800. Large: 7, 5 and 3 from 400, 600 and 800, gone at 1,000. Giant: 9, 8,
+      7, 6, 5 and 3 from 200, 300, 400, 600, 800 and 1,000, gone at 1,200. Colossal: 35, 30, 25, 20, 15, 10
+      and 5 from 320, 565, 745, 870, 950, 995 and 1,015, gone at 1,020; below 85 Runecraft its steps scale
+      with what it holds intact.
+    - Essence goes in one at a time. An intact medium, large or giant pouch's count rises by 0 to 3 at
+      random for each; a decayed one's by the essence already in it, 0 for the first and 1 for the second
+      (rsprox 243/975766 ticks 3115, 3484 and 4461, 243/975910, 243/921788 ticks 5007 and 7463). Filled to
+      the top each time, a medium pouch lasts about 667 essence, a large or giant one about 633. The
+      colossal pouch counts one an essence (ours: no recording shows its count move).
+    - **Recorded difference:** essence a pouch can't hold any more at a step goes to the inventory, and
+      what doesn't fit there falls to the ground, for the player alone and never public, for 200 ticks:
+      rsprox 243/920861 tick 5490 (revision 243, a normal world, large pouch) and 227/1840 tick 11152
+      (revision 227, a Leagues world, colossal pouch; the mode doesn't change this). The Wiki says "all
+      excess essence will be lost" when it doesn't fit.
+    - A pouch that decays or is repaired keeps its inventory slot. A new pouch starts unworn, whatever
+      became of an earlier one. Ours: the last step, its line ("Your pouch has decayed completely and falls
+      apart.") and its essence coming back as at the other steps.
   - Leaving the game empties guardian essence from every pouch (`colossal_essence_pouch` went to
     0 on leaving in the capture).
 
@@ -603,8 +620,8 @@ recording (the first menu there was closed by opening the bank); the Wiki ends t
   - His transcript's lantern: 1,500 pearls in the inventory buy an abyssal lantern (Wiki).
 - **Apprentice Cordelia** (her transcript; the opening line is captured):
   - 25 pearls unlock the repairs (`gotr_cordelia_repair_pouch`, which gives her the Repair
-    option). Each repair then costs 1 pearl and repairs every decayed pouch. Both take pearls from
-    the inventory: a refused purchase leaves them untouched.
+    option). Each repair then costs 1 pearl and repairs every decayed pouch, those in the bank too
+    (Wiki: Essence pouch). Both take pearls from the inventory: a refused purchase leaves them untouched.
   - The Repair option's chat lines are ours.
 - **Chatter:** Tamara and Cordelia say the captured lines during a game, every 25-50 ticks (ours).
 - **Not built:** Tamara's barrier lock (themed worlds only), and the spotanim of the lantern's logs that give

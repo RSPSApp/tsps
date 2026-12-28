@@ -157,12 +157,6 @@ function createContactScenes(api, ctx) {
     player.getPacketSender().sendSoundEffect(id, 1, delay, 255);
   }
 
-  function song(player, id) {
-    const session = player.getSession?.();
-    if (typeof session?.setCurrentMusicTrack === "function") session.setCurrentMusicTrack(id);
-    else player.getPacketSender().sendSong(id);
-  }
-
   function unlockMusic(player, trackId) {
     api.emitCustomEvent("music:unlock-track", { player, trackId });
   }
@@ -275,7 +269,7 @@ function createContactScenes(api, ctx) {
     Scenes.walk(state.cast.priest, [3279, 2784, 0]);
     Scenes.walk(state.cast.priest0, [3281, 2784, 0]);
     Scenes.walk(state.cast.priest1, [3281, 2785, 0]);
-    song(player, SILENCE);
+    Scenes.song(player, SILENCE);
     player.getPacketSender().sendJingle(INTRO_JINGLE);
     const { move, look, rates, lookRates } = BRIDGE.fireCamera;
     Scenes.camera(player, move, look, rates, lookRates);
@@ -414,7 +408,7 @@ function createContactScenes(api, ctx) {
     Scenes.hold(player);
     const { osman, maisa } = state.cast;
     unlockMusic(player, CAVERN.battleMusic);
-    song(player, CAVERN.battleMusic);
+    Scenes.song(player, CAVERN.battleMusic);
     Scenes.walk(osman, [2267, 4317, 0]);
     Scenes.walk(maisa, [2254, 4317, 0]);
     shake(player, 7);
@@ -509,7 +503,7 @@ function createContactScenes(api, ctx) {
   function enterFight(player) {
     if (playing.has(player)) return false;
     const state = begin(player, "cavern");
-    open(player, state, { ...CAVERN, at: CAVERN.landing }, CAVERN.landing, fightRules());
+    open(player, state, { ...CAVERN, at: CAVERN.landing }, CAVERN.landing, { ...fightRules(), musicTrack: CAVERN.battleMusic });
     actor(state, "boss", [NPC.BOSS, ...CAVERN.boss], [2249, 4317]);
     fight(player, state);
     return true;
@@ -582,7 +576,7 @@ function createContactScenes(api, ctx) {
     sound(player, SOUND.SWARM);
     at(player, state, 1, () => {
       ctx.bossKilled(player);
-      song(player, CAVERN.music);
+      Scenes.song(player, CAVERN.music);
     });
     at(player, state, 5, () => {
       const osman = actor(state, "osman", [NPC.CAVE_OSMAN, 2278, 4314]);

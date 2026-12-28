@@ -724,7 +724,7 @@ class OcellusRoom extends Raid.Room {
       Shared.graphicAt(this.area, named("spotanim", "vfx_ocellus_p2_safe_portal_despawn"), tile);
       this.floorPortal = null;
       // The whole quadrant is struck: nobody left in it lives (Wiki: the portal avoids it).
-      for (const player of this.fighters()) if (portalQuadrant(Shared.standingOn(player)) === key) Shared.damageNow(player, player.getHitpoints());
+      for (const player of this.fighters()) if (portalQuadrant(Shared.standingOn(player)) === key) Shared.damageNow(player, player.getHitpoints(), "RED", { monsterHit: false });
     });
   }
 
@@ -1261,7 +1261,7 @@ class OcellusRoom extends Raid.Room {
     for (const player of this.fighters()) {
       if (p3Quadrant(Shared.standingOn(player)) !== key) continue;
       player.performAnimation(anim("tfa_ocellus_void_player_death"));
-      Shared.damageNow(player, player.getHitpoints());
+      Shared.damageNow(player, player.getHitpoints(), "RED", { monsterHit: false });
     }
   }
 
@@ -1364,8 +1364,7 @@ class OcellusRoom extends Raid.Room {
     this.at(ticks, () => this.boss.performGraphicInSlot(2, Shared.gfx(-1)));
     this.orbs = new Map();
     for (const player of this.fighters()) {
-      const stolen = Math.floor(player.getHitpoints() / 2);
-      Shared.damageNow(player, stolen);
+      const stolen = Shared.damageNow(player, Math.floor(player.getHitpoints() / 2));
       player.performGraphic(spot("vfx_ocellus_soul_fragment_player_idle"));
       const [tile] = this.randomTiles((t) => p3Quadrant(t) === this.current && this.safeFromVoid(t) && Shared.distanceTo(player, t) >= 3, 1);
       if (!tile) continue;

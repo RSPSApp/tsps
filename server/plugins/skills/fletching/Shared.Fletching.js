@@ -141,12 +141,16 @@ function resolveRecipe(entry) {
     animation: null,
     sound: recipe.sound ? sound(recipe.sound) : null,
     message: recipe.message ?? null,
+    // Replaces `message` when a batch makes one item, for lines with singular wording.
+    messageOne: recipe.messageOne ?? null,
     missingTool: recipe.missingTool ?? null,
     // A recipe that stays in its menu without all its materials says this when chosen, between its
     // `missingItems` (capture ZogreFleshEaters.bin tick 3255: the comp ogre bow without wolf bones, in
     // objectbox_double with the achey logs and the wolf bones).
     missingMessage: recipe.missingMessage ?? null,
     missingItems: (recipe.missingItems ?? []).map(itemId),
+    // Said when too few of a material are held to make even one.
+    shortMessage: recipe.shortMessage ?? null,
     label: recipe.label ?? null,
     instantVarbit: recipe.instantVarbit ?? null,
     maxSets: recipe.maxSets ?? CREATION_ALL_SENTINEL,
@@ -307,20 +311,21 @@ function fullBatches(player, recipe) {
 }
 
 /**
- * Fewer than a set of a one-for-one recipe (feathers on 7 unfinished bolts): as many as are held, live's "You fletch 7
- * bolts." (rsprox_transcripts/227/01749.txt tick 2824, a Leagues V world). With more than a set held it is what is
- * left after the full sets (37 arrow shafts: two sets of 15, then 7). 0 when only full sets are held or the recipe
- * isn't one-for-one.
+ * Fewer than a set of a recipe: as many as the materials cover. One-for-one (feathers on 7 unfinished bolts), live's "You
+ * fletch 7 bolts." (rsprox_transcripts/227/01749.txt tick 2824, a Leagues V world). A material may also take several for
+ * each item made (Wiki, Flighted ogre arrow: 4 feathers per arrow shaft, 0.9 XP per arrow). With more than a set held it
+ * is what is left after the full sets (37 arrow shafts: two sets of 15, then 7). 0 when only full sets are held or a
+ * material isn't a whole number for each item.
  */
 function partialSize(player, recipe) {
-  if (!(recipe.amount > 1) || recipe.amountMax !== recipe.amount || !recipe.materials.every((material) => material.amount === recipe.amount)) return 0;
-  const held = Math.min(...recipe.materials.map((material) => heldAmount(player, material)));
+  if (!(recipe.amount > 1) || recipe.amountMax !== recipe.amount || !recipe.materials.every((material) => material.amount % recipe.amount === 0)) return 0;
+  const held = Math.min(...recipe.materials.map((material) => Math.floor(heldAmount(player, material) / (material.amount / recipe.amount))));
   return held > 0 ? held % recipe.amount : 0;
 }
 
 function scaledRecipe(recipe, made) {
   return { ...recipe, amount: made, amountMax: made, xp: (recipe.xp * made) / recipe.amount,
-    materials: recipe.materials.map((material) => ({ ...material, amount: made })) };
+    materials: recipe.materials.map((material) => ({ ...material, amount: (material.amount / recipe.amount) * made })) };
 }
 
 /** Batches the player can make: full sets, and a last partial one. */
@@ -418,8 +423,12 @@ function consumePlan(player, plan) {
   return inputs;
 }
 
-function formatMessage(message, amount) {
-  return message.replace("{amount}", String(amount));
+function formatMessage(message, amount, recipe = null) {
+  let text = message.replace("{amount}", String(amount));
+  for (const [index, material] of (recipe?.materials ?? []).entries()) {
+    text = text.replace(`{material${index}}`, String(material.amount));
+  }
+  return text;
 }
 
 function afterBowstringSaving(player, recipe, plan) {
@@ -458,7 +467,8 @@ function makeBatch(player, wholeRecipe, via, provenance = null) {
   player.getInventory().addItem(new core.Item(recipe.outputId, amount));
   animate(player, recipe);
   if (recipe.sound) core.Sounds.sendSound(player, recipe.sound);
-  if (recipe.message) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, formatMessage(recipe.message, amount));
+  const message = amount === 1 && recipe.messageOne ? recipe.messageOne : recipe.message;
+  if (message) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, formatMessage(message, amount, recipe));
   const xp = recipe.xpEach != null ? recipe.xpEach * amount : recipe.xp;
   if (xp > 0) {
     player.getSkillManager().addExperiences(core.Skill.FLETCHING,
@@ -658,7 +668,9 @@ function handlePair(player, usedId, usedWithId) {
     const everyCopy = (inventory, id) => inventory.getAmount(id);
     const onlyPreset = choices.some((recipe) => hasTools(player, recipe) && recipe.materials.every((material) =>
       heldAmount(player, material, everyCopy) >= material.amount));
+    const short = choices.find((recipe) => hasTools(player, recipe) && recipe.shortMessage);
     if (onlyPreset) player.sendMessage(PRESET_TEXT);
+    else if (short) player.sendMessage(short.shortMessage);
     return true;
   }
   const via = usedId;

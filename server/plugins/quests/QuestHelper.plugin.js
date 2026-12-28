@@ -2,7 +2,7 @@
 const {QuestHelperRuntime}=require('./questhelper/Runtime.QuestHelper');
 const {QuestHelperHttp}=require('./questhelper/Http.QuestHelper');
 const {QuestHelperLauncher}=require('./questhelper/Launcher.QuestHelper');
-const {getRegisteredQuests}=require('./QuestRuntime');
+const {getRegisteredQuests,questDefenceWaived}=require('./QuestRuntime');
 const {createRfdRenderer,completionProjection}=require('./questhelper/RecipeForDisaster.QuestHelper');
 const {createEligibility}=require('./questhelper/Recommendations.QuestHelper');
 const {contractState}=require('./questhelper/Contract.QuestHelper');
@@ -33,7 +33,8 @@ function register(api){
  pluginApi=api;
  const rfd=createRfdRenderer({core:api.core,getQuests:getRegisteredQuests});
  runtime=new QuestHelperRuntime({getQuests:getRegisteredQuests,bridge:new QuestHelperHttp({launcher}),
-  eligibility:createEligibility({cache:api.core.CacheDefinitions,Skill:api.core.Skill,getQuests:getRegisteredQuests,tutorialAvailable}),
+  eligibility:createEligibility({cache:api.core.CacheDefinitions,Skill:api.core.Skill,getQuests:getRegisteredQuests,tutorialAvailable,
+   defenceWaived:player=>questDefenceWaived(api,player)}),
   contract:(name,wire,complete)=>contractState(api.core.CacheDefinitions,name,wire,complete),
   // The bridge's MISSING_STATE requests, answered from the player's own varps and the cache.
   fillRequests:(player,requests,snapshot)=>fillRequested(snapshot,requests,{

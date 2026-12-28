@@ -122,7 +122,7 @@ function questStage(quest, value) {
 // and five colours, in the order the character designer sends them. Not to be confused with `kit` (a PvP preset).
 const LOOK_KITS = ["hair", "beard", "torso", "arms", "hands", "legs", "feet"];
 const LOOK_COLOURS = ["hair", "torso", "legs", "feet", "skin"];
-const SKIN_COLOURS = 13;
+const SKIN_COLOURS = 14;
 
 /** Checks an `appearance` and returns { gender?, kits: [[look slot, id]], colors: [[look slot, index]] } for Actions.setAppearance. */
 function planAppearance(appearance, core) {

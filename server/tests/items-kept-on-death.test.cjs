@@ -29,6 +29,8 @@ function fakePlayer({ items, protectItem = false, skulled = false, location = ED
   return {
     getInventory: () => ({ getItems: () => items }),
     getEquipment: () => ({ getItems: () => [] }),
+    getMovementQueue: () => ({}),
+    getHitpoints: () => 99,
     getSkullTimer: () => (skulled ? 100 : 0),
     getSkullType: () => 0,
     getSkillManager: () => ({ getMaxLevel: () => 99, getCurrentLevel: () => 99 }),

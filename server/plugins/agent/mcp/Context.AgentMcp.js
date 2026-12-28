@@ -2,7 +2,8 @@ const { z } = require("zod");
 // What a player's client was told (messages, client updates) and the scene it shows are the
 // player SDK's (plugins/player-sdk); the tools here read them the same way scripts do.
 const { track, takeMessages: takeTrackedMessages, takeClient: takeTrackedClient } = require("../../player-sdk/client/mirror/ClientView.PlayerSdk");
-const { scene, tile } = require("./WorldLists.AgentMcp");
+const { assertTabShown } = require("../../player-sdk/runtime/SideTabs.PlayerSdk");
+const { scene, tile, npcOptions } = require("./WorldLists.AgentMcp");
 
 // Shared helpers for the AgentMcp tool files: finding and driving players, waiting for them to
 // finish, and resolving things by name.
@@ -31,6 +32,7 @@ function createContext(core, server) {
     return player;
   };
   const sendAll = (player, messages) => {
+    for (const message of messages) assertTabShown(player, message);
     if (!core.dispatchClientMessages(player, messages)) {
       throw new Error(`${player.getUsername()} has no client connection (bots cannot be driven)`);
     }
@@ -54,21 +56,34 @@ function createContext(core, server) {
     setTimeout(poll, pollMs);
   });
   const movementBlocked = (p) => p.getMovementQueue?.()?.isMovementBlocked?.() === true;
-  // What the player is in the middle of; empty means idle.
+  // What the player is in the middle of; empty means idle. "combat" is their own fight: being attacked is not
+  // something they do, and the game remembers an attacker for a while after each hit.
   const activity = (p) => {
     const busy = [];
     if (p.getMovementQueue?.()?.hasPendingWork()) busy.push("moving");
     if (TaskManager?.hasActiveTask(p.getIndex(), "MovementTask")) busy.push("walking to interact");
     if (p.getForceMovement?.() != null || TaskManager?.hasActiveTask(p, "ForceMovementTask")) busy.push("force moving");
-    if (p.getCombat?.()?.hasPendingWork()) busy.push("combat");
+    if (p.getCombat?.()?.getTarget?.()) busy.push("combat");
     const now = World.getProcessCycle?.();
     if (now !== undefined && now - track(p, World).animatedAt <= ANIMATION_TICKS) busy.push("animating");
     // Held in place by a scene, a climb or a teleport under way: not over because nothing moves. A spell's freeze is separate.
     if (movementBlocked(p)) busy.push("held");
     return busy;
   };
+  const interfaceName = (group) => core.CacheDefinitions?.getInterfaceName?.(group) ?? `interface ${group}`;
+  // A conversation held on an interface it opened (a letter, a designer, a shop): a plugin's
+  // NpcDialogues action.wait closes the chatbox and leaves an idle ActionDialogue holding the
+  // chain while the main interface is open. Most such waits carry on when it closes; a shop or
+  // exchange can end the conversation there. An input box over the hold is answered first.
+  const heldOnInterface = (p) => {
+    const manager = p.getDialogueManager?.();
+    const id = p.getInterfaceId?.() ?? -1;
+    if (!(id > 0) || !manager?.isActive() || MultiChatboxPrompt?.getPending(p) || inputPrompt(p)) return null;
+    return core.ActionDialogue && manager.getCurrent?.() instanceof core.ActionDialogue ? interfaceName(id) : null;
+  };
   // An open input box, dialogue or interface needs the agent's input before anything else happens.
   const waitingOn = (p) => inputPrompt(p) ? "input"
+    : heldOnInterface(p) ? "interface"
     : p.getDialogueManager?.()?.isActive() || MultiChatboxPrompt?.getPending(p) ? "dialogue"
     : p.getInterfaceId?.() > 0 ? "interface" : null;
   // The open input box: a number ("amount"), typed text ("text") or an item or NPC search answered with an id ("search"),
@@ -98,11 +113,14 @@ function createContext(core, server) {
     const current = p.getArea?.();
     return current ? { name: current.getName(), plugin: current.pluginName ?? null, private: !!p.getPrivateArea?.() } : null;
   };
-  const status = (p) => ({
-    ...tile(p.getLocation()), hitpoints: p.getHitpoints(), movementBlocked: movementBlocked(p),
-    busy: activity(p), open: waitingOn(p),
-    area: area(p), messages: takeMessages(p), client: takeClient(p),
-  });
+  const status = (p) => {
+    const held = heldOnInterface(p);
+    return {
+      ...tile(p.getLocation()), hitpoints: p.getHitpoints(), movementBlocked: movementBlocked(p),
+      busy: activity(p), open: waitingOn(p), ...(held ? { heldOn: held } : {}),
+      area: area(p), messages: takeMessages(p), client: takeClient(p),
+    };
+  };
   // Polls each tick until the player reaches `target`, opens a dialogue, input box or interface, or has been
   // idle (no activity, same tile) for STILL_TICKS; gives up after maxTicks.
   const settle = async (username, maxTicks, target) => {
@@ -123,7 +141,7 @@ function createContext(core, server) {
     return { result: "timeout", ticks: maxTicks, ...status(find(username)) };
   };
   const npcClick = (p, npc, option) => {
-    const actions = npc.getCurrentDefinition(p)?.getActions() ?? [];
+    const actions = npcOptions(p, npc);
     const clickType = actions.findIndex((action) => action?.toLowerCase() === option.toLowerCase()) + 1;
     if (!clickType) throw new Error(`NPC has no "${option}" option; options: ${actions.filter(Boolean).join(", ")}`);
     return { type: "npc_option", index: npc.getIndex(), clickType };
@@ -211,7 +229,7 @@ function createContext(core, server) {
     player: z.string().describe("Username of an online player"),
     amountSchema: z.union([z.number().int().min(1), z.literal("all")]).default(1),
     find, send, items, tile, sleepTicks, takeMessages, takeClient, area, status, movementBlocked, settle, npcClick, nearby, nearest,
-    activity, waitingOn, inputPrompt,
+    activity, waitingOn, inputPrompt, heldOnInterface,
     inventorySlot, carried, byName, clicks, clickEach,
   };
 }

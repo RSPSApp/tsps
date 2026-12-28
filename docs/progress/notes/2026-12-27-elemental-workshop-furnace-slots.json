@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Elemental Workshop I",
+  "note": "2026-12-27, branch fix/elemental-workshop-furnace-slots. The trough and furnace retain the selected bowl or ore slot across their delay and recheck it before changing inventory. https://rsprox.com/recordings/6e2a6d8942414d80ad822608784bd7c9/?from=760&to=781#t764 shows bowl slot 10. https://rsprox.com/recordings/a1475de85bcb4b23befb314fd5aed33f/?from=439&to=445#t441 shows ore slot 21 and four coal. Duplicate and changed slots are server regression cases only. Live web and RuneLite unchecked. All four task statuses unchanged.",
+  "implementedIn": ["server/plugins/quests/quests/ElementalWorkshopI.Quest.js", "server/tests/elemental-workshop-i-machines.test.cjs"]
+}

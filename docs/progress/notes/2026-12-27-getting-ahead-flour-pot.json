@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Getting Ahead",
+  "note": "2026-12-27, branch fix/getting-ahead-flour-pot. Pouring flour on the cattle gate empties the selected pot in place. Normal world 630, revision 243 https://rsprox.com/recordings/d0223739d69a4713837459ba56e6bf40/?from=8450&to=8459#t8451 shows slot 12 used at 8451 and the empty pot there at 8454. Earlier gaps and a full inventory with spare flour tested locally. All four statuses unchanged. Live clients unchecked.",
+  "implementedIn": ["server/plugins/quests/quests/GettingAhead.Quest.js", "server/tests/getting-ahead-flour-night.test.cjs"]
+}

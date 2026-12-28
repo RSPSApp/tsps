@@ -239,7 +239,9 @@ class EchoHespori {
             const maximum = ranged ? data.attack.ranged.maxHit : npc.getCurrentDefinition().getMaxHit();
             const damage = hit.isAccurate() ? randomInt(0, maximum, this.random) : 0;
             const dealt = prayed ? (ranged ? Math.min(damage, data.attack.ranged.prayerCap) : 0) : damage;
-            hit.setTotalDamage(Math.min(target.getHitpoints(), dealt));
+            hit.setTotalDamage(dealt);
+            hit.getHits()[0].capTo(target.getHitpoints());
+            hit.updateTotalDamage();
             return hit;
         });
     }
@@ -288,8 +290,9 @@ class EchoHespori {
             const at = this.player.getLocation();
             if (!covered.has(key(at.getX(), at.getY()))) return;
             const [low, high] = vines.damage;
-            const damage = Math.min(this.player.getHitpoints(), randomInt(low, high, this.random));
-            this.player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED).markAttack()]);
+            const hit = new core.HitDamage(randomInt(low, high, this.random), core.HitMask.RED).markAttack();
+            hit.capTo(this.player.getHitpoints());
+            this.player.getCombat().getHitQueue().addPendingDamage([hit]);
         });
     }
 

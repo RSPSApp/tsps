@@ -1,0 +1,9 @@
+{
+  "item": "Account types & game modes/Deadman Mode",
+  "note": "2026-12-27, branch fix/deadman-chest-toggle-xp: The Deadman chests by the banks show for a Deadman character (bank_chest_access 1 at login, rsprox 241/911399), and their Toggle XP turns combat or Hitpoints experience off and on; their Open says it can't be opened in Deadman. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/deadman/Experience.DeadmanMode.js",
+    "server/plugins/modes/ironman/Common.Ironman.js",
+    "server/tests/deadman-experience.test.cjs"
+  ]
+}

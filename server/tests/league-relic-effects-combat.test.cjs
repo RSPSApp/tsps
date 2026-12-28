@@ -478,7 +478,7 @@ test("Specialist: specials cost a fifth with double accuracy, a miss refunds 10%
   const dealt = (player, special, accurate) => {
     player.setSpecialPercentage(50);
     player.setSpecialActivated(special);
-    hooks.onPlayerDealtDamage({ player, target: who.main, hit: fakeHit({ isAccurate: () => accurate, getFailedAccuracyChecks: () => (accurate ? 0 : 1) }) });
+    hooks.onPlayerDealtDamage({ player, target: who.main, hit: fakeHit({ isAccurate: () => accurate, getFailedAccuracyChecks: () => (accurate ? 0 : 1), isSpecialAttack: () => special }) });
     player.setSpecialActivated(false);
     return player.getSpecialPercentage();
   };

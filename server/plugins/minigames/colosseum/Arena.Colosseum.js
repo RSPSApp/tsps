@@ -188,10 +188,10 @@ function returnToLobby({ player }) {
   player.moveTo(Shared.loc(Shared.LOBBY_RESPAWN));
 }
 
-/** A surge potion's wait stands still between two waves (Wiki). */
+/** A surge potion's wait stands still between two waves (Wiki); the Echo Sol Heredit fight has none before it. */
 function pauseSurge(query) {
   const run = Run.runOf(query.player);
-  if (run && run.wave > 0 && (run.stage === "intermission" || run.stage === "starting")) query.paused = true;
+  if (run && !run.echoToken && run.wave > 0 && (run.stage === "intermission" || run.stage === "starting")) query.paused = true;
 }
 
 module.exports = function registerColosseumArena(api) {

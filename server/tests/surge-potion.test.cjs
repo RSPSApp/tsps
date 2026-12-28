@@ -253,6 +253,19 @@ test("the wait stands still between Doom of Mokhaiotl's levels and between Infer
   inferno.leave(f.p);
 });
 
+test("the wait ends on entering the Echo Sol Heredit fight, with no wave to pause it (Wiki)", (t) => {
+  const { start } = require("../plugins/minigames/colosseum/Run.Colosseum");
+  const f = actor(t);
+  f.p.setAttribute(Surge._test.TICKS_LEFT_ATTRIBUTE, 300);
+  const run = start(f.p, { echoToken: "echo" });
+  assert.equal(run.stage, "starting");
+  assert.equal(f.timer(), 1);
+  tick(f);
+  assert.equal(f.timer(), 0);
+  assert.equal(f.messages.filter((line) => line === READY).length, 1);
+  run.end("left");
+});
+
 test("a death in a raid keeps the wait (Wiki)", async (t) => {
   const f = actor(t);
   f.p.setSpecialPercentage(0);

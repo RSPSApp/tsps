@@ -1,5 +1,95 @@
 {
   "item": "Quests/Forgettable Tale...",
-  "note": "2026-12-27, branch fix/forgettable-tale-rsprox-parity: the 178 recorded lines of the quest's page have their recorded chat heads, the default before (rsprox.com 3038ef54154c46ea9989051591be23bb, f0da29f3acf84751a16bf9cf54d3e906 and 327b24a21c014aa1ae5d4efdccc117b8, which agree wherever two of them have a line). The 169 lines none of them has keep the default, and so do the five company directors, seven cart conductors, the second rowdy dwarf and the second Gauss no recording talks to. Verified by server/tests/forgettable-tale-chat-heads.test.cjs. Task statuses unchanged.",
-  "implementedIn": ["server/plugins/quests/forgettabletale/data/chatheads.json", "server/tests/forgettable-tale-chat-heads.test.cjs"]
+  "note": "2026-12-28, branch fix/forgettable-tale-rsprox-parity: 199 quest overrides cover 189 distinct texts and 190 text/animation pairs (rsprox.com 3038ef54154c46ea9989051591be23bb, f0da29f3acf84751a16bf9cf54d3e906, 327b24a21c014aa1ae5d4efdccc117b8, 138051431dec44398b88a3d836df84a0 462c4b27737d454a9931ec754ad71435 and 179baf6748454011ad1770edf5cf495f) where the NPC talked to, the speaker and the whole line are the recorded ones. Verified by server/tests/forgettable-tale-chat-heads.test.cjs. Task statuses unchanged. NPC 2393 uses 601 for the horsey reminder with or without the item (D t2367, 2397, 14919, 32670 and F t2858, 3085 in the quest README). E t11582 confirms 13963.",
+  "implementedIn": [
+    "server/plugins/quests/forgettabletale/data/chatheads.json",
+    "server/plugins/quests/forgettabletale/Lines.ForgettableTale.js",
+    "server/tests/forgettable-tale-chat-heads.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:3038ef54154c46ea9989051591be23bb",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-04",
+            "worldActivity": "normal world 547",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Veldaban's offer (t1395-1493), the drunken dwarf (t1565-1681), the rowdy dwarf's request for some broken glass (t1728-1768) and his second talk with it (t2126-2161), Khorvak (t2272-2342), Gauss (t2520-2572), Rind's advice (t2599-2640), the stout and the tale (t5884-6010), conductor 2392 (t6070-6091) and Yellow Fortune's director (t6167-6201): the lines, their words and their heads."
+            ]
+          },
+          {
+            "id": "rsprox.com:f0da29f3acf84751a16bf9cf54d3e906",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-11-30",
+            "worldActivity": "normal world 377",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same talks from t10359 to t15078, with a white apron (t10689, brought t10999), Yellow Fortune's \"Welcome back\" (t15048), and Veldaban and the kebabs (t16573-16602)."
+            ]
+          },
+          {
+            "id": "rsprox.com:327b24a21c014aa1ae5d4efdccc117b8",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The stout and the tale (t169-285), conductor 2392 (t332-353), Blue Opal's director (t429-465), the Red Axe's own (t808-898), and Veldaban and the kebabs (t1841-1868)."
+            ]
+          },
+          {
+            "id": "rsprox.com:138051431dec44398b88a3d836df84a0",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 531",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Veldaban's offer (t1291-1395), the drunken dwarf (t1477-1609) and the rowdy dwarf's request for a brown toy horsey (t1630-1679).",
+              "NPC 2393 repeats the horsey reminder with 601 at t2367, 2397, 14919 and 32670. Menu 219 at t2371, 2401, 14923 and 32672. The player walks away at t2373."
+            ]
+          },
+          {
+            "id": "rsprox.com:462c4b27737d454a9931ec754ad71435",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Khorvak (t3230-3298), Gauss (t3469-3522) and Rind's advice (t3547-3579).",
+              "Horsey reminder with 601 at t2858, menu at t2862 and walk at t2864. Same reminder with the item at t3085, handover line at t3092 and seed bit 826 at t3096."
+            ]
+          },
+          {
+            "id": "rsprox.com:179baf6748454011ad1770edf5cf495f",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-11-28",
+            "worldActivity": "normal world 327",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Veldaban and the kebabs at t11559-11585, including player animation 13963 at t11582."
+            ]
+          }
+        ],
+        "uncovered": [
+          "Chat heads go by the NPC, the speaker and the whole line recorded: the other five directors, the seven other cart conductors, the second rowdy dwarf and the second Gauss have no quest override. Shared heads still apply, e.g. 588 for the player saying Of course. to Elstan.",
+          "Inferred from The Giant Dwarf's transcript: that each of the seven directors has the same four greetings, drawn evenly. Recorded are Blue Opal's \"Hello again\" (rsprox.com 327b24a2 t429) and Yellow Fortune's \"Hello again\" and \"Welcome back\" (3038ef54 t6167, f0da29f3 t15048)."
+        ],
+        "notes": "Quest overrides cover 199 NPC/speaker/text keys (189 texts, 190 text/animation pairs). NPC 2393 uses 601 for the horsey reminder with and without the item.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
 }

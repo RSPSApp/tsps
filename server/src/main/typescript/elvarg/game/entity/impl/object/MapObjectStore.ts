@@ -6,7 +6,7 @@ const KEY_LIMIT = 4 * 16384 * 16384;
 /** Set on a packed row once its tile is held as objects (or was deleted): the row is spent. */
 const TAKEN = 1 << 30;
 const TILE_SHIFT = 7;
-/** How many region ids one {@link MapObjectStore.repackQuiet} goes past: all 65,536 in about five minutes. */
+/** How many region ids one {@link MapObjectStore.repackQuiet} goes past. A round ends at the highest region loaded: about 80 seconds for the whole map. */
 const REPACK_REGIONS = 128;
 
 /** One region's map objects, sorted by tile; the objects of one tile keep the order they were added in. */

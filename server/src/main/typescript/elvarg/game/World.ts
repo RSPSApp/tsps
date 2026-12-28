@@ -1434,18 +1434,19 @@ export class World {
      */
     private static repackQuietMap(): void {
         const now = Date.now();
-        if (World.processCycle % 10 === 0) {
-            const near = (at: { getX(): number; getY(): number }) => {
-                for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-                    World.mapNearPlayerAt.set(((at.getX() >> 6) + dx) << 8 | (at.getY() >> 6) + dy, now);
-                }
-            };
-            for (const player of World.players) {
-                const at = player?.getLocation();
-                if (!at) continue;
-                near(at);
-                if (BoatManager.getBoatAboard(player)) near(BoatManager.rootLocation(player));
-            }
+        // On every tick, before packing: someone who has just arrived may click an object beside them at once.
+        const marked = new Set<number>();
+        const near = (at: { getX(): number; getY(): number }) => {
+            const x = at.getX() >> 6, y = at.getY() >> 6;
+            if (marked.has(x << 8 | y)) return;
+            marked.add(x << 8 | y);
+            for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) World.mapNearPlayerAt.set((x + dx) << 8 | y + dy, now);
+        };
+        for (const player of World.players) {
+            const at = player?.getLocation();
+            if (!at) continue;
+            near(at);
+            if (BoatManager.getBoatAboard(player)) near(BoatManager.rootLocation(player));
         }
         MapObjects.mapObjects.repackQuiet((regionId) => now - (World.mapNearPlayerAt.get(regionId) ?? 0) > World.MAP_QUIET_MS);
     }

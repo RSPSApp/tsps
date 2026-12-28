@@ -247,3 +247,41 @@ test('a map object removed at runtime stays gone when its region is loaded again
   assert.equal(count(), all - 1, 'no duplicates and no return');
   assert.equal(MapObjects.get(row[0], object.getLocation(), null), null);
 });
+
+test('a map square is not quiet from the tick a player arrives in it', () => {
+  const { World } = require('../dist/game/World');
+  const store = MapObjects.mapObjects, regionId = regionOf(3222, 3218);
+  RegionManager.loadMapFiles(3222, 3218);
+  let row = null;
+  store.visitRegion(regionId, (...next) => { if (!row && next[4] === 10) row = next; });
+  const at = key(row[1], row[2], row[3]);
+  const { players, processCycle } = World;
+  let where = new Location(2000, 2000);
+  try {
+    World.players = [{ getLocation: () => where, getArea: () => null }];
+    // Every place in the marking and packing rounds: far away on one tick, beside the tile on the next.
+    for (let cycle = 1; cycle <= 20; cycle++) {
+      World.mapNearPlayerAt.clear();
+      where = new Location(2000, 2000);
+      World.processCycle = cycle;
+      World.repackQuietMap();
+      const clicked = store.get(at);
+      where = new Location(row[1], row[2]);
+      World.processCycle = cycle + 1;
+      store.repackAt = regionId;
+      World.repackQuietMap();
+      assert.equal(store.get(at)[0], clicked[0], `arriving at tick ${cycle}`);
+    }
+    // Once they have been gone for long enough it is packed.
+    const clicked = store.get(at);
+    World.mapNearPlayerAt.clear();
+    where = new Location(2000, 2000);
+    store.repackAt = regionId;
+    World.repackQuietMap();
+    assert.notEqual(store.get(at)[0], clicked[0]);
+  } finally {
+    World.players = players;
+    World.processCycle = processCycle;
+    World.mapNearPlayerAt.clear();
+  }
+});

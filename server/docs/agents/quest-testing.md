@@ -297,8 +297,9 @@ returned once per call.
 Keep the raw response when reducing observations for logs. Nearby floor items are in
 `groundItems`; reading a guessed `ground` field and defaulting it to `[]` falsely reports
 missing spawns. Assert required response fields before using an abbreviated view as evidence.
-`ground_item_option` sends a click; it does not prove pickup. Let the action settle for a
-bounded number of ticks, then check the inventory and ground item before diagnosing a blocker.
+`ground_item_option` waits as `interact` does: until the player is idle or a dialogue, input box or
+interface opens, at most `maxTicks` (20 by default). That does not prove a pickup: check the
+inventory and ground item before diagnosing a blocker.
 
 ## Stages: saved attribute is not the wire
 

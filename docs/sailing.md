@@ -387,7 +387,9 @@ Bounty tasks, Repair kits).
   Someone **ashore** a creature only fights back (Wiki, Bull shark: "they will not attack except in
   retaliation"), a kraken with its own projectile. For the aggressive kinds that is inferred: in rsprox
   1203, 3998 and 1211 a player stands ashore 12 and 13 tiles from krakens for some 260 ticks,
-  unattacked, but never nearer. Missing: bull sharks following a player along the shore (Wiki).
+  unattacked, but never nearer. A **bull shark** follows someone ashore within 5 tiles of it
+  (`follows` in the data; Wiki, and rsprox 243/975110 ticks 137-159, 243/976035 ticks 9776-9901) until the
+  shore stops it, without attacking.
 - **The boat's HP.** `boat_hp_npc_tiny/small/medium` stands on the deck (raft and skiff (3,3), sloop
   (3,8), captured for the skiff and sloop) while the player is aboard; hits on the boat show as
   hitsplats on it (the client draws a deck NPC's hitsplats and health bars where its deck is drawn) (12 for the owner's block, as captured) with the boat's health bar (headbar 19,

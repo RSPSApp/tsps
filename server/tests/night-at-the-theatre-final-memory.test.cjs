@@ -114,6 +114,8 @@ function ready(t, stage) {
 for (const stage of [78, 79]) {
   test(`stage ${stage}: a relog after the final memory goes on after it, and the quest ends`, async (t) => {
     const a = ready(t, stage);
+    const journal = ({ p }) => quest("a_night_at_the_theatre").buildJournal(p).join(" ");
+    assert.match(journal(a), /to view Verzik's memory/);
     await a.talk();
     const { said } = await a.play([ASK], LAST_MEMORY_LINE);
     assert.ok(said.includes(FIRST_MEMORY_LINE), "the memory plays the first time");
@@ -122,6 +124,8 @@ for (const stage of [78, 79]) {
 
     const b = actor(t, saved(a.p).save());
     assert.equal(b.wire(), 82, "the login sends where the talk was, not 80");
+    assert.doesNotMatch(journal(b), /view Verzik's memory/, "it has been seen");
+    assert.match(journal(b), /Speak to the Mysterious Stranger/);
     await b.talk();
     const again = await b.play([SHORT]);
     assert.equal(again.said.includes(FIRST_MEMORY_LINE), false, "the memory isn't played again");

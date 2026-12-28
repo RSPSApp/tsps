@@ -172,6 +172,47 @@ test("an NPC with somewhere to go raises its flag again each tick; one standing 
   assert.equal(stopped(mover, 0, 0), true);
 });
 
+/** Where `npc` stands after walking `ticks` ticks towards the tile. */
+function walk(npc, dx, dy, ticks) {
+  const queue = npc.getMovementQueue();
+  queue.setPursuitCheckpoint(at(dx, dy));
+  for (let i = 0; i < ticks; i++) queue.process();
+  return [npc.getLocation().getX() - X, npc.getLocation().getY() - Y];
+}
+
+test("a size-1 NPC goes round a corner a player or an NPC holds; a large one and a pet cut past it", (t) => {
+  // rsprox 243/923272 ticks 990-991: Lawgof steps north, then north-west, past a player to his west.
+  const beside = npcAt(t, 0, 0);
+  playerAt(t, 1, 0);
+  assert.deepEqual(walk(beside, 1, 1, 1), [0, 1], "past a player: north first");
+  assert.deepEqual(walk(beside, 1, 1, 1), [1, 1], "then on to its tile");
+  const behind = npcAt(t, 5, 0);
+  const standing = npcAt(t, 5, 1);
+  assert.deepEqual(walk(behind, 6, 1, 1), [6, 0], "past an NPC: east first");
+  assert.ok(standing.getMovementQueue().canWalkTo(at(6, 2)), "a held tile elsewhere stops nothing");
+  const pet = npcAt(t, 0, 10);
+  pet.setPet(true);
+  playerAt(t, 1, 10);
+  assert.deepEqual(walk(pet, 1, 11, 1), [1, 11], "a pet");
+  // Size 2 on (10,0): a diagonal step's next footprint leaves (12,0) and (10,2) out.
+  const large = npcAt(t, 10, 0, { id: NpcIdentifiers.UNICORN });
+  assert.equal(large.getSize(), 2);
+  playerAt(t, 12, 0);
+  assert.deepEqual(walk(large, 11, 1, 1), [11, 1], "a large NPC");
+});
+
+test("an NPC with both sides of a corner held waits, and walks on once one clears", (t) => {
+  const mover = npcAt(t, 0, 0);
+  const player = playerAt(t, 1, 0);
+  npcAt(t, 0, 1);
+  assert.deepEqual(walk(mover, 1, 1, 2), [0, 0]);
+  assert.equal(mover.getMovementQueue().wasBlockedByDynamicOccupancy(), true);
+  assert.equal(mover.getMovementQueue().wasRouteInvalidated(), false, "held by an actor: it keeps its route");
+  player.setLocation(at(3, 3));
+  mover.getMovementQueue().process();
+  assert.deepEqual([mover.getLocation().getX() - X, mover.getLocation().getY() - Y], [1, 0]);
+});
+
 test("the full flag stops players and ordinary NPCs, not an NPC outside entity collision", (t) => {
   npcAt(t, 1, 0, { flags: [NPC.BLOCKS_PLAYERS_FLAG] });
   const player = playerAt(t, 0, 1);

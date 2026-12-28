@@ -41,6 +41,13 @@ export class RangedCombatMethod extends CombatMethod {
     private static readonly NPC_PROJECTILE_ANGLE = 15;
     private static readonly NPC_PROJECTILE_PROGRESS = 11;
     private static readonly CLIENT_CYCLES_PER_TICK = 30;
+    /**
+     * The spotanim slot of a player's arrow, dart, knife or axe at launch, so it shows along with a spell's impact in
+     * slot 0 (rsprox 242/911987 t5869, 242/920082 t5030, 243/922314 t512). An ogre bow's and the training arrows'
+     * launch are recorded in slot 0 (243/923857 t81, 241/911423 t14933), as is the venator bow's own.
+     */
+    private static readonly LAUNCH_SLOT = 1;
+    private static readonly SLOT_0_LAUNCHES: ReadonlySet<number> = new Set([243, 806]);
 
     type(): CombatType {
         return CombatType.RANGED;
@@ -159,7 +166,8 @@ export class RangedCombatMethod extends CombatMethod {
         if (profile?.launchGraphic != null && ammo) {
             character.performGraphic(new Graphic(profile.launchGraphic));
         } else if (ammo?.getStartGraphic() && profile?.startGraphic !== false) {
-            character.performGraphic(profile?.doubleStartGraphic && arrows > 1 ? ammo.getDoubleStartGraphic() : ammo.getStartGraphic());
+            const launch = profile?.doubleStartGraphic && arrows > 1 ? ammo.getDoubleStartGraphic() : ammo.getStartGraphic();
+            character.performGraphicInSlot(RangedCombatMethod.SLOT_0_LAUNCHES.has(launch.getId()) ? 0 : RangedCombatMethod.LAUNCH_SLOT, launch);
         }
 
         if (character.isNpc()) {

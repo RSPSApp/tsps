@@ -54,6 +54,9 @@ function watch(f) {
     const original = sender[name].bind(sender);
     sender[name] = (...args) => { f.camera.push({ tick: f.tick, name, args }); return original(...args); };
   }
+  f.songs = [];
+  const song = sender.sendSong.bind(sender);
+  sender.sendSong = (id, ...rest) => { f.songs.push(id); return song(id, ...rest); };
   const mount = sender.mountSubInterface.bind(sender);
   sender.mountSubInterface = (uid, group, type, options) => {
     if (group === 174) f.screen = options.postScripts[0].args[1] === 255 ? "black" : "clear";
@@ -161,7 +164,9 @@ test("the dwarves walk off, and after the last line the player stands in the rea
   h.ticks(f, 2);
   assert.deepEqual(real(f.player), MET);
   assert.equal(f.player.getArea(), null);
+  f.songs.length = 0;
   h.ticks(f, 2);
+  assert.deepEqual(f.songs, [UNDER_THE_MOUNTAIN], "the city's track once more with the picture");
   free(f, "after the meeting");
   assert.equal(h.shown(f), null);
 });

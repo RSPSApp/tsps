@@ -1,8 +1,8 @@
 /**
  * Places a follower goes into unseen (Wiki, Pet, "Hidden follower"): it is hidden with a red line, can't be called or
  * picked up, and is beside its owner again once they leave, by any way out. An area says so with
- * `hidesFollowers(player, petNpcId)` and `followerRefusal` (what dropping a pet there says); ZONES are the places without
- * an area of their own.
+ * `hidesFollowers(player, petNpcId)` and `followerRefusal` (what dropping a pet there says, in a message box with
+ * `followerRefusalBox`); ZONES are the places without an area of their own.
  *
  * Update of 16 September 2026: one-off pets no longer have to be banked for a minigame, cats and dogs still do. So an
  * entrance asks `refuses(api, player)`, which is true for those alone. Only the entrance asks: a player who is already
@@ -41,9 +41,15 @@ function hides(player, npcId) {
   return zone !== null && !(zone.sea && isSeaPet(npcId));
 }
 
-/** What dropping a pet here says, or null. */
-function refusal(player) {
-  return player.getArea()?.followerRefusal ?? zoneAt(player)?.refusal ?? null;
+/** Says why a pet can't be dropped here; false where there is nothing to say. */
+function refuseDrop(player) {
+  const area = player.getArea(), line = area?.followerRefusal ?? zoneAt(player)?.refusal;
+  if (!line) return false;
+  if (area?.followerRefusalBox) {
+    const { DialogueChainBuilder, StatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, line)));
+  } else player.sendMessage(line);
+  return true;
 }
 
 function show(npc, player) {
@@ -93,4 +99,4 @@ function attach(pluginApi, helpers) {
   api.onCustomEvent("movement:pet-follow", onFollow);
 }
 
-module.exports = { attach, hides, refusal, refuses, catFollows, carried, HIDDEN_LINE, ZONES };
+module.exports = { attach, hides, refuseDrop, refuses, catFollows, carried, HIDDEN_LINE, ZONES };

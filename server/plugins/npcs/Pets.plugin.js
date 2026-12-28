@@ -2019,10 +2019,7 @@ function drop(player, itemId, reward, { silent = false } = {}) {
         area: player.getArea?.()?.getName?.() ?? null,
         reward,
       });
-      const refusal = Hidden.refusal(player);
-      if (!refusal) return false;
-      player.sendMessage(refusal);
-      return true;
+      return Hidden.refuseDrop(player);
     }
 
     const location = chooseSpawnLocation(player);

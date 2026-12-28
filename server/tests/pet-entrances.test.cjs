@@ -23,13 +23,14 @@ const tile = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY(
 const texts = (f) => f.messages.map(({ text }) => text);
 const pet = (f) => f.player.getAttribute("pets:current");
 const coins = (f) => f.player.getInventory().getAmount(ids.COINS);
+const dropPet = (f, itemId) => f.connection.dispatch([{ type: "inventory_action", itemId, slot: f.player.getInventory().getSlotForItemId(itemId), widgetId: INVENTORY, option: "Drop", optionIndex: 5 }]);
 /** A player at `at` whose pet, if any, was dropped there. */
 async function visitor(t, at, petItem = null, done = []) {
   const f = h.actor(t, { at, stage: 2, done });
   h.ticks(f, 2);
   if (petItem === null) return f;
   f.player.getInventory().add(new h.core.Item(petItem, 1), false);
-  await f.connection.dispatch([{ type: "inventory_action", itemId: petItem, slot: f.player.getInventory().getSlotForItemId(petItem), widgetId: INVENTORY, option: "Drop", optionIndex: 5 }]);
+  await dropPet(f, petItem);
   h.ticks(f, 3);
   assert.equal(pet(f)?.isRegistered(), true, "the pet is out");
   t.after(() => { const npc = pet(f); if (npc) h.core.World.getNpcs().remove(npc); });
@@ -208,4 +209,27 @@ test("the drift net cavern: the pet stays hidden on the way in and out, with one
   g.player.moveTo(new h.core.Location(3764, 3899, 0));
   g.player.setNeedsPlacement(false);
   assert.deepEqual([cycle(g).at(-1), pet(g).isRegistered(), lines(g)], [true, true, 1]);
+});
+
+test("Pest Control: a cat at the gangplank and a pet dropped on the lander each open the recorded message box", async (t) => {
+  // rsprox 237/04031 ticks 101 and 53.
+  const board = (f) => h.converse(f, () => click(f, 14315, [2658, 2639]));
+  const fighter = async (item) => {
+    const f = await visitor(t, [2657, 2639, 0], item);
+    for (const skill of ["ATTACK", "STRENGTH", "DEFENCE", "HITPOINTS"]) f.player.getSkillManager().setMaxLevels(h.core.Skill[skill], 70, false).setCurrentLevel(h.core.Skill[skill], 70, false);
+    return f;
+  };
+  const f = await fighter(CAT());
+  assert.deepEqual(await board(f), ["StatementDialogue: You cannot enter the lander with a follower."]);
+  assert.deepEqual(tile(f), [2657, 2639, 0]);
+
+  const g = await fighter(null);
+  await board(g);
+  assert.deepEqual(tile(g), [2661, 2639, 0], "on the lander");
+  g.player.setNeedsPlacement(false);
+  g.player.getInventory().add(new h.core.Item(ONE_OFF(), 1), false);
+  const said = await h.converse(g, () => dropPet(g, ONE_OFF()));
+  assert.deepEqual(said, ["StatementDialogue: Your follower hides in your pack, this is too violent an area for it."]);
+  assert.equal(pet(g) == null, true);
+  assert.equal(g.player.getInventory().getAmount(ONE_OFF()), 1);
 });

@@ -516,6 +516,7 @@ class PestControlMatchArea extends PrivateArea {
   getName() { return `Pest Control (${this.match.boat.name})`; }
   hidesFollowers() { return true; }
   followerRefusal = FOLLOWER_LINE;
+  followerRefusalBox = true;
 
   postEnter(mobile) {
     super.postEnter(mobile);
@@ -1136,6 +1137,7 @@ class PestControlWaitingArea extends Area {
   getName() { return `${this.state.boat.name} Pest Control lander`; }
   hidesFollowers() { return true; }
   followerRefusal = FOLLOWER_LINE;
+  followerRefusalBox = true;
 
   postEnter(mobile) {
     if (!mobile.isPlayer?.()) return;
@@ -1228,7 +1230,7 @@ function createPestControl(api) {
       return;
     }
     if (HiddenPets.refuses(api, player)) {
-      player.sendMessage("You cannot bring a follower onto the lander.");
+      startStatementDialogue(player, "You cannot enter the lander with a follower."); // rsprox 237/04031 tick 101
       return;
     }
     if (Entering.refused(player)) return;

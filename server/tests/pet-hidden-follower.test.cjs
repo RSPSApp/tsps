@@ -112,7 +112,6 @@ test("a sea pet stays in sight under water, and Chaos Elemental Jr. alone on the
 
 test("dropping a pet there keeps it in the pack and says why", async (t) => {
   for (const [name, line] of [
-    ["Pest Control lander", "Your follower hides in your pack, this is too violent an area for it."],
     ["Brimhaven Agility Arena", "You can't have a follower here."],
     ["Coral Nurseries", "You can't have that follower here."],
     ["Sorceress's Garden", "Your pet stays in your pack, frightened by something."],

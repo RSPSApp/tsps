@@ -16,6 +16,8 @@ const { World } = require("../dist/game/World");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 const HomeTeleport = require("../plugins/combat/HomeTeleportSequence");
 const DeathsOffice = require("../plugins/areas/deathsoffice/Instance.DeathsOffice");
+const LeagueHomeTeleport = require("../plugins/modes/leagueareas/HomeTeleport.LeagueAreaUnlocks");
+const LeagueAreas = require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks");
 const GodWars = require("../plugins/bosses/godwars/Common.GodWars");
 const ObstacleRunner = require("../plugins/skills/agility/ObstacleRunner.Agility");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
@@ -256,16 +258,18 @@ test("an item's own cast that fails as it takes hold of the player lets go of th
   assertFree(player, START, "after the error");
 });
 
-test("Death's portal lets go of a player when taking hold of them, or letting go, fails", async (t) => {
+test("Death's portal lets go of a player when taking hold of them, or letting go, fails; the first ends the trip", async (t) => {
   for (const [label, held] of [["taking hold", true], ["letting go", false]]) {
     const { player } = await enter(t);
     const movement = player.getMovementQueue();
     const failed = failOnce(t, movement, "reset", () => movement.isMovementBlocked() === held);
     const removed = t.mock.method(player.getPacketSender(), "sendInterfaceScript");
-    try { DeathsOffice.throughPortal(player, () => {}); } catch (error) { assert.equal(error.message, "step failed"); }
+    let moves = 0;
+    try { DeathsOffice.throughPortal(player, () => { moves++; }); } catch (error) { assert.equal(error.message, "step failed"); }
     ticks(6);
     assert.ok(failed(), `${label} failed`);
     assertFree(player, START, label);
+    assert.equal(moves, held ? 0 : 1, `${label}: the trip`);
     assert.ok(removed.mock.callCount() > 0, `${label}: the overlay closes`);
     t.mock.restoreAll();
   }
@@ -273,7 +277,7 @@ test("Death's portal lets go of a player when taking hold of them, or letting go
 
 const here = (player) => [player.getLocation().getX(), player.getLocation().getY()];
 
-test("the ectophial lets go of a player when its pour or its refill fails", async (t) => {
+test("the ectophial lets go of a player when its pour (they stay, the phial empty) or its refill fails", async (t) => {
   const reset = () => core.Animation.DEFAULT_RESET_ANIMATION.getId();
   for (const [label, method, when] of [
     ["the pour", "performGraphic", () => true],
@@ -286,9 +290,10 @@ test("the ectophial lets go of a player when its pour or its refill fails", asyn
     use(player, I.ECTOPHIAL, "Empty");
     ticks(8);
     assert.ok(failed(), `${label} failed`);
-    assertFree(player, here(player), label);
-    assert.ok(player.getLocation().getX() > 3600, `${label}: by the Ectofuntus`);
-    assert.equal(amount(player, I.ECTOPHIAL), 1, `${label}: full again`);
+    const landed = label === "the refill";
+    assertFree(player, landed ? here(player) : START, label);
+    if (landed) assert.ok(player.getLocation().getX() > 3600, `${label}: by the Ectofuntus`);
+    assert.equal(amount(player, landed ? I.ECTOPHIAL : I.ECTOPHIAL_2), 1, `${label}: ${landed ? "full again" : "empty"}`);
     t.mock.restoreAll();
   }
 });
@@ -304,12 +309,18 @@ test("a fairy ring lets go of a player when any of its ticks fails", async (t) =
     try { FairyRings.useExitRing({ player, objectId: core.ObjectIdentifiers.FAIRY_RING_3, location: player.getLocation().clone() }); } catch (error) { assert.equal(error.message, "step failed"); }
     ticks(10);
     assert.ok(failed(), `${label} failed`);
-    assertFree(player, here(player), label);
+    assertFree(player, label === "taking hold" ? START : here(player), label);
     t.mock.restoreAll();
   }
 });
 
-test("other travels let go of a player when their start fails", async (t) => {
+/** The league home teleport's trip through Yama's portal, for a character of the league that has it. */
+function yamasPortal(t, player) {
+  t.mock.method(LeagueAreas, "leagueOf", () => 6);
+  LeagueHomeTeleport.cast({ player, spellName: LeagueAreas.league(6).homeTeleport.spell, opId: 2, handled: false });
+}
+
+test("other travels end when their start fails, the player free where they were", async (t) => {
   const tree = () => ({ getLocation: () => new core.Location(3184, 3509, 0), getId: () => 1295, getDefinition: () => null });
   const travels = {
     "a spirit tree": (player) => {
@@ -322,11 +333,13 @@ test("other travels let go of a player when their start fails", async (t) => {
       PM.emitNpcInteraction({ player, npc: wizard, npcId: wizard.getId(), clickType: 4, handled: false });
     },
     "a God Wars altar": (player) => GodWars.altarTeleport(player, new core.Location(...LAND, 0)),
+    "Yama's portal": (player) => yamasPortal(t, player),
   };
   const failing = {
     "a spirit tree": (player) => failOnce(t, player.getMovementQueue(), "reset", () => player.getMovementQueue().isMovementBlocked()),
     "a wizard's essence mine": (player) => failOnce(t, player, "setUntargetable"),
     "a God Wars altar": (player) => failOnce(t, player, "performGraphic"),
+    "Yama's portal": (player) => failOnce(t, core.TeleportHandler, "announceDestination"),
   };
   for (const [label, start] of Object.entries(travels)) {
     const { player } = await enter(t);
@@ -335,7 +348,7 @@ test("other travels let go of a player when their start fails", async (t) => {
     try { start(player); } catch (error) { assert.equal(error.message, "step failed"); }
     ticks(12);
     assert.ok(failed(), `${label}: the start failed`);
-    assertFree(player, here(player), label);
+    assertFree(player, START, label);
     t.mock.restoreAll();
   }
 });

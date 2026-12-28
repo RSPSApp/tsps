@@ -155,13 +155,14 @@ function portalOverlay(player) {
 /** The portal's swirl, `move` two ticks later, then the swirl clearing and the overlay closing. */
 function throughPortal(player, move) {
   const { COMPONENT, SCRIPT } = Common;
+  let failed = false;
   portalOverlay(player);
   // Before the hold, so that whatever fails, this lets go of them.
   Common.later(player, PORTAL_TELEPORT_TICKS, () => {
     // A death during the hold ends where it happened; leave the movement block to the death.
     const alive = player.getHitpoints() > 0 && !player.isDyingReturn();
     try {
-      if (alive) move();
+      if (alive && !failed) move();
     } finally {
       // Also when the move fails: nothing else would let go of them.
       player.setTeleporting(false);
@@ -173,8 +174,13 @@ function throughPortal(player, move) {
       }
     }
   });
-  player.getMovementQueue().setBlockMovement(true).reset();
-  player.setTeleporting(true);
+  try {
+    player.getMovementQueue().setBlockMovement(true).reset();
+    player.setTeleporting(true);
+  } catch (error) {
+    failed = true;
+    throw error;
+  }
 }
 
 /** Moves the player into a new copy of the office at `arrival` (office tile), facing Death. */

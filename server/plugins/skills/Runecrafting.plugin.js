@@ -1000,7 +1000,7 @@ function travel(player, ticks, destination, steps = {}, onRelease = undefined, o
   const token = { from: player.getLocation?.()?.clone?.() ?? null, fromInstance: player.getPrivateArea?.() != null, onRelease };
   player.setAttribute(TRAVEL_ATTRIBUTE, token);
   let tick = 0;
-  pluginApi.getTaskManager().submit(new (class extends Task {
+  const task = new (class extends Task {
     constructor() {
       super(1, player, false);
     }
@@ -1035,12 +1035,18 @@ function travel(player, ticks, destination, steps = {}, onRelease = undefined, o
       releaseTravel(player, token);
       super.stop();
     }
-  })());
-  // After the task that lets go of them.
-  player.getMovementQueue().reset();
-  player.getMovementQueue().setBlockMovement(true);
-  player.setUntargetable?.(true);
-  player.setTeleporting?.(true);
+  })();
+  pluginApi.getTaskManager().submit(task);
+  // After the task that lets go of them. A start that fails ends the travel.
+  try {
+    player.getMovementQueue().reset();
+    player.getMovementQueue().setBlockMovement(true);
+    player.setUntargetable?.(true);
+    player.setTeleporting?.(true);
+  } catch (error) {
+    task.stop();
+    throw error;
+  }
 }
 
 /**

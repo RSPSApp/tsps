@@ -259,7 +259,7 @@ function travel(player, tree, to) {
   const movement = player.getMovementQueue();
   const trip = {};
   player.setAttribute(TRIP_ATTRIBUTE, trip);
-  TaskManager.submit(new (class extends Task {
+  const task = new (class extends Task {
     constructor() {
       super(1, player, false);
       this.ticks = 0;
@@ -306,9 +306,15 @@ function travel(player, tree, to) {
       if (!this.superseded) player.setAttribute(TRIP_ATTRIBUTE, null);
       super.stop();
     }
-  })());
-  // After the task that lets go of them.
-  movement.setBlockMovement(true).reset();
+  })();
+  TaskManager.submit(task);
+  // After the task that lets go of them. A start that fails ends the trip.
+  try {
+    movement.setBlockMovement(true).reset();
+  } catch (error) {
+    task.stop();
+    throw error;
+  }
 }
 
 /** A choice from the menu, or Last-destination: the tree speaks when it can't take them there. */

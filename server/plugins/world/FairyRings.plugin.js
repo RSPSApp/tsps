@@ -549,7 +549,7 @@ function fairyTeleport(player, ring, from, fromClick) {
     (pending.landed || (player.isRegistered() && player.getHitpoints?.() > 0 && !player.isDyingReturn?.() &&
       player.getTeleportSerial?.() === teleportSerial &&
       (player.getPrivateArea?.() ?? null) === privateArea && sameTile(locationSnapshot(player), expectedTile)));
-  core.TaskManager.submit(new (class extends core.Task {
+  const task = new (class extends core.Task {
     constructor() {
       super(1, player, false);
     }
@@ -645,9 +645,15 @@ function fairyTeleport(player, ring, from, fromClick) {
         }
       }
     }
-  })());
-  // After the task that lets go of them.
-  holdMovement(player, pending);
+  })();
+  core.TaskManager.submit(task);
+  // After the task that lets go of them. A start that fails ends the teleport.
+  try {
+    holdMovement(player, pending);
+  } catch (error) {
+    task.stop();
+    throw error;
+  }
 }
 
 /**

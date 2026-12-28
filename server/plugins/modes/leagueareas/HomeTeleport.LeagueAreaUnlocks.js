@@ -57,7 +57,7 @@ function throughPortal(player, home, target) {
   core.World.sendLocalGraphics(portal, start);
   const onWay = onTheWay(player);
   let tick = 0;
-  core.TaskManager.submit(new (class extends core.Task {
+  const task = new (class extends core.Task {
     constructor() {
       super(1, player, false);
     }
@@ -80,10 +80,18 @@ function throughPortal(player, home, target) {
       player.performAnimation(new core.Animation(land));
       player.performGraphic(new core.Graphic(landGraphic, 0, landGraphicHeight));
     }
-  })());
-  // After the task that lets go of them.
-  player.getMovementQueue().setBlockMovement(true).reset();
-  core.TeleportHandler.announceDestination(player, target);
+  })();
+  core.TaskManager.submit(task);
+  // After the task that lets go of them. A start that fails ends the teleport.
+  try {
+    player.getMovementQueue().setBlockMovement(true).reset();
+    core.TeleportHandler.announceDestination(player, target);
+  } catch (error) {
+    task.stop();
+    player.getMovementQueue().setBlockMovement(false);
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    throw error;
+  }
 }
 
 /**

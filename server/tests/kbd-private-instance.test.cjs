@@ -258,6 +258,42 @@ test("Private lever prompt, split inventory+bank payment, silent 5-tick pull, di
   ]);
 });
 
+test("the private lair has its own copy of the public lair's 21 floor items, the player's, gone with the room", (t) => {
+  const { GroundItemSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/GroundItemSpawnDefinitionLoader");
+  const earlier = new Set(core.World.getItems());
+  new GroundItemSpawnDefinitionLoader().load();
+  const spawns = core.World.getItems().filter((item) => !earlier.has(item));
+  t.after(() => { for (const item of spawns) core.ItemOnGroundManager.deregister(item); });
+  const inLair = (item) => core.World.getItems().includes(item) && !item.isPendingRemoval()
+    && item.getPosition().getX() >= 2240 && item.getPosition().getX() <= 2303
+    && item.getPosition().getY() >= 4672 && item.getPosition().getY() <= 4735;
+  const row = (item) => [item.getItem().getId(), item.getPosition().getX(), item.getPosition().getY(), item.getItem().getAmount()].join();
+  const floor = (room) => core.World.getItems().filter((item) => inLair(item) && item.getPrivateArea() === room);
+  const recorded = Instance.LAIR_FLOOR_ITEMS.map((item) => item.join()).sort();
+  assert.equal(recorded.length, 21);
+  assert.deepEqual(floor(null).map(row).sort(), recorded, "the public lair's spawns");
+  assert.ok(floor(null).every((item) => item.respawns()), "the public ones come back");
+
+  const { player } = makeActor(t, ENTRANCE_TILE);
+  player.getInventory().adds(core.ItemIdentifiers.COINS, Instance.PRIVATE_FEE);
+  clickLever(player, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+  assert.equal(chooseOption(player, 1), true);
+  tick(6);
+  const room = player.getPrivateArea();
+  assert.equal(room?.isKbdInstance, true);
+  const own = floor(room);
+  assert.deepEqual(own.map(row).sort(), recorded, "the private lair's copy");
+  // 4e067f43 t1441: ownership=self, reveal=99, despawn=16959.
+  for (const item of own) {
+    assert.equal(item.getOwner(), player.getUsername());
+    assert.equal(item.getDespawnDelay(), 16959);
+    assert.equal(item.respawns(), false, "a taken one stays gone");
+  }
+
+  Instance.leave(player);
+  assert.deepEqual(core.World.getItems().filter((item) => own.includes(item) && !item.isPendingRemoval()), [], "gone with the room");
+  assert.equal(floor(null).length, 21, "the public lair keeps its own");
+});
 test("Cancel, insufficient coins, teleblock, walked away, and lever-down guards debit 0 coins", (t) => {
   const COINS = core.ItemIdentifiers.COINS;
 

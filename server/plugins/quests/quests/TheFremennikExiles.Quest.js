@@ -2222,11 +2222,9 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     // The prison tracks start three ticks after their lines (ticks 4160, 4248).
     if (text.startsWith("With me ") && text.endsWith("Let's kill these foul beasts!")) {
       Scenes.later(player, PRISON_TRACK_TICKS, () => playSong(player, FIGHT_OF_THE_BASILISK));
-      return;
     }
     if (text.startsWith("You will not defeat us this day!")) {
       Scenes.later(player, PRISON_TRACK_TICKS, () => playSong(player, REIGN_OF_THE_BASILISK));
-      return;
     }
 
     if (text.startsWith("You're right... I'll talk to Peer the Seer.")) {

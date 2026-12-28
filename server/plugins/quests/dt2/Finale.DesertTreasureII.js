@@ -183,6 +183,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     let still = onTheWay(p);
     const there = () => still();
     const leave = letGo && (() => {
+      if (scenes.get(p) !== playing && scenes.has(p)) return; // a successor scene owns the player now
       scenes.delete(p);
       sender(p).sendInterfaceRemoval?.();
       letGo();
@@ -191,7 +192,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     const playing = { name, leave };
     const over = () => scenes.get(p) !== playing;
     scenes.set(p, playing);
-    if (leave) watchScene(p, later, { over, there, letGo: leave });
+    if (leave) watchScene(p, later, { over: () => scenes.get(p) !== playing && !cutsceneHeld.has(p), there, letGo: leave });
     const last = Math.max(...steps.map(([ticks]) => ticks));
     for (const [ticks, action] of steps) {
       later(p, ticks, () => {

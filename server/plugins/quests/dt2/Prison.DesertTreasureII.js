@@ -769,8 +769,9 @@ const FROZEN_ENDING = {
       }
       player.getMovementQueue?.().setBlockMovement?.(false);
     };
+    let still = onTheWay(player);
     const stillPlaying = () => {
-      if (atArea(player, area) && !died(player) && (state(player) === 54 || state(player) === 56)) return true;
+      if (still() && atArea(player, area) && !died(player) && (state(player) === 54 || state(player) === 56)) return true;
       cleanup();
       screen.lift(reopen, false);
       return false;
@@ -786,6 +787,7 @@ const FROZEN_ENDING = {
       player.getMovementQueue?.().setBlockMovement?.(true);
       player.getCombat?.()?.reset?.();
       player.moveTo(areaLocation(area, ...FROZEN_ENDING.playerTile, 2));
+      still = onTheWay(player); // asked anew: the scene's own move (serial) is not the player leaving
       player.setPositionToFace?.(areaLocation(area, FROZEN_ENDING.playerTile[0], FROZEN_ENDING.playerTile[1] - 1, 2));
       frozen = spawnJhallan(area, player, N.JHALLAN_5, ...FROZEN_ENDING.frozenTile);
       frozen.setScriptedMovement?.(true);

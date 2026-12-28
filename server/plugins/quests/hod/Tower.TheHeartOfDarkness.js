@@ -730,7 +730,7 @@ module.exports = function tower(shared) {
     api.onCustomEvent('npc-dialogue:menu', handleMenu);
     // The fourth trial's opening talk goes on only from its lines until the duel, so no click
     // may close one and leave the player held under the scene camera.
-    holdSceneClicks(api, (player) => { const scene = active(player); return !!scene?.fourthWaiting && !scene.duel; });
+    holdSceneClicks(api, (player) => { const scene = active(player); return !!scene?.fourthWaiting && !scene.duel && !api.core.MultiChatboxPrompt?.getPending?.(player); });
     api.onObjectInteraction('Chest', { Open: chest });
     api.onObjectInteraction('Gate', { 'Pick-lock': pickLock });
     api.onObjectInteraction('Medical box', { 'Take-from': medical, 'Take-many': medicalMany });

@@ -389,6 +389,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
 
   // Condition step ids on the page.
   const COND_HEROES_GUARD = "QSsVp6";
+  const COND_HEROES_GUARD_CASTLE = "zyf7yT"; // the same question on the castle guard page (Guard (Miscellania Castle))
   const COND_ASTRID_NOT_TRUSTED = "pVyhMK";
   const COND_ASTRID_TRUSTED = "R-ioM0";
   const COND_HAS_ANOTHER_BAD_ANTHEM = "c6OJH6";
@@ -941,17 +942,17 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
 
   function selectVariant({ npcId, player }) {
     if (!player) return null;
-    // Royal Trouble owns the shared throne-room talks once it has started (its selector answers from stage 10 on).
-    if ((Number(player.getAttribute("quest.royal_trouble.stage")) || 0) >= 10) return null;
-    if (npcId === KING_VARGAS_NPC_ID) return selectVargas(player);
-    if (npcId === QUEEN_SIGRID_NPC_ID) return selectSigrid(player);
-    if (isBrand(npcId)) return selectBrand(player);
-    if (isAstrid(npcId)) return selectAstrid(player);
+    // Royal Trouble owns the shared talks (Vargas, Sigrid, Brand, Astrid, Ghrim) once it has started; the guard, Derrik and the flower girl stay this quest's.
+    const royalStarted = (Number(player.getAttribute("quest.royal_trouble.stage")) || 0) >= 10;
+    if (npcId === KING_VARGAS_NPC_ID) return royalStarted ? null : selectVargas(player);
+    if (npcId === QUEEN_SIGRID_NPC_ID) return royalStarted ? null : selectSigrid(player);
+    if (isBrand(npcId)) return royalStarted ? null : selectBrand(player);
+    if (isAstrid(npcId)) return royalStarted ? null : selectAstrid(player);
     if (npcId === GUARD_NPC_ID) return selectGuard(player);
     if (npcId === DERRIK_NPC_ID) return selectDerrik(player);
     if (npcId === FLOWER_GIRL_NPC_ID) return selectFlowerGirl(player);
     if (npcId === ADVISOR_GHRIM_NPC_ID || npcId === NpcIdentifiers.ADVISOR_GHRIM_2) {
-      return { page: PAGE, variant: ghrimVariant(player) };
+      return royalStarted ? null : { page: PAGE, variant: ghrimVariant(player) };
     }
     return null;
   }
@@ -1015,6 +1016,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   function answerConditionForPlayer(player, stepId) {
     switch (stepId) {
       case COND_HEROES_GUARD:
+      case COND_HEROES_GUARD_CASTLE:
         return !questComplete(player, "heroes_quest");
       case COND_ASTRID_NOT_TRUSTED:
         return !(trusted(player) && partner(player) === PARTNER_ASTRID);

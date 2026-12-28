@@ -583,10 +583,10 @@ test('PlayerSession remembers the track it started for the region, for the pre-j
   assert.equal(session.getCurrentMusicTrack(), trackId);
 });
 
-// Live (rsprox revs 236-239, 17 sessions with a mid-session music volume change): when the music
-// volume varp rises from 0 the server sends track 147 (silence) with zero fades on that tick and the
-// area track with zero fades on the next; dropping to 0 sends nothing.
-test('raising the music volume from 0 re-sends silence, then the area track, with zero fades', async () => {
+// Live (rsprox revs 236-241): when the music or master volume rises from 0, with the other up, the server
+// sends track 147 (silence) with zero fades on that tick and the current track with zero fades on the
+// next, in every music mode; dropping to 0 sends nothing.
+test('raising the music volume from 0 re-sends silence, then the current track, with zero fades', async () => {
   await setup();
   const changed = handlers.get('audio:setting-changed');
   assert.ok(changed && changed.length, 'the Music plugin listens for audio setting changes');
@@ -614,9 +614,6 @@ test('raising the music volume from 0 re-sends silence, then the area track, wit
     assert.deepEqual(songs, [], 'only a rise of the music volume from 0 restarts anything');
     assert.deepEqual(tasks, []);
 
-    const manual = { ...player, getAudioSettings: () => ({ 18: 1, 168: 5 }) };
-    for (const handler of changed) handler({ player: manual, varpId: 168, previous: 0, value: 5 });
-    assert.deepEqual(songs, [], 'manual music mode: nothing to restart');
     const silent = { ...player, getSession: () => ({ getCurrentMusicTrack: () => -1 }) };
     for (const handler of changed) handler({ player: silent, varpId: 168, previous: 0, value: 5 });
     assert.deepEqual(songs, [], 'no region track known: nothing to restart');
@@ -647,8 +644,8 @@ test('a music volume varp from the client announces audio:setting-changed with t
 // Review on #1077: the next-tick restart must not send a track that is no longer current. Raise the
 // volume from 0 with track 454 current, change the region track to 999 before the queued tick runs:
 // the session already sent 999, so the restart must not put 454 back. The same goes for a music
-// volume dropped to 0 again, manual mode, and a second rise that queued its own restart.
-test('the next-tick restart is dropped when the track, mode or volume changed in between', async () => {
+// volume dropped to 0 again, and a second rise that queued its own restart.
+test('the next-tick restart is dropped when the track or volume changed in between', async () => {
   await setup();
   const [changed] = handlers.get('audio:setting-changed');
   let current = 454;
@@ -675,12 +672,6 @@ test('the next-tick restart is dropped when the track, mode or volume changed in
     settings = { 18: 0, 168: 0 };
     tasks.shift().execute();
     assert.deepEqual(songs, [147], 'volume back at 0: nothing more');
-
-    songs.length = 0; settings = { 18: 0, 168: 5 };
-    rise();
-    settings = { 18: 1, 168: 5 };
-    tasks.shift().execute();
-    assert.deepEqual(songs, [147], 'manual music mode: nothing more');
 
     songs.length = 0; settings = { 18: 0, 168: 5 };
     rise();
@@ -2005,3 +1996,40 @@ test("a plugin's song without fades of its own takes the recorded ones into and 
   sender.sendSong(FIGHT, { fadeOutDelay: 0, fadeOutSpeed: 0, fadeInDelay: 0, fadeInSpeed: 30 });
   assert.deepEqual(await f.sent(), [[SILENCE, 0, 20, 0, 0], [FIGHT, 0, 0, 0, 30]], 'fades a plugin names stay');
 });
+
+for (const [name, mode, recorded] of [['Area', 0, '237/01141 t10188, 237/01089 t1553'], ['Shuffle', 1, '236/03925 t220, t340'], ['Single', 2, '241/900125 t2143']]) {
+  test(`${name} mode: the song starts over once both volumes are up again, and plays its full length from then (rsprox ${recorded})`, async t => {
+    const f = await songFadeSession(t, `volume${name}`), { MODE_VARP } = f.core.Music;
+    const MUSIC = 168, MASTER = 3796, set = (varp, value) => f.player.applyAudioSettingFromClient(varp, value);
+    const tasks = [];
+    t.mock.method(f.core.TaskManager, 'submit', task => tasks.push(task));
+    // Every setup() in this file registers the plugin again: one of them answers here.
+    const [changed] = handlers.get('audio:setting-changed'), emit = PluginManager.emitCustomEvent.bind(PluginManager);
+    t.mock.method(PluginManager, 'emitCustomEvent', (event, payload) => event === 'audio:setting-changed' ? changed(payload) : emit(event, payload));
+    f.areaTrack = OTHER;
+    await f.songs(10);
+    set(MODE_VARP, mode);
+    await f.songs(11);
+    let tick = 20;
+    const rises = async (varp) => {
+      await f.songs(tick);
+      set(varp, 0);
+      set(varp, 5);
+      assert.deepEqual(await f.sent(), [[SILENCE, 0, 0, 0, 0]]);
+      tasks.shift().execute();
+      assert.deepEqual(await f.sent(), [[OTHER, 0, 0, 0, 0]]);
+      if (mode !== 2) assert.equal(f.session.musicTrackEndsAt, tick + f.core.Music.lengthTicks(OTHER) + 1);
+      tick += 10;
+    };
+    await rises(MUSIC);
+    await rises(MASTER);
+    set(MASTER, 0);
+    set(MUSIC, 0);
+    set(MUSIC, 5);
+    assert.deepEqual(await f.sent(), [], 'the master volume is still at 0 (241/900125 t5288)');
+    set(MUSIC, 0);
+    set(MASTER, 5);
+    assert.deepEqual(await f.sent(), [], 'the music volume is');
+    assert.equal(tasks.length, 0);
+  });
+}

@@ -78,7 +78,7 @@ nothing, and neither does a tile with no area (a gap between two), which keeps t
 the server sends track 147 (silence) with fade-out speed 20 and sets the current-track varp 3883 to
 -1; two ticks later it starts another of the area's tracks, picked at random but never the one
 that just ended, with zero fades. An area with one track plays it again. Entering an area unlocks
-all its tracks at once, in Area, Manual and Shuffle mode alike: the one that starts (in Manual and
+all its tracks at once, in Area, Single and Shuffle mode alike: the one that starts (in Single and
 Shuffle mode, one picked the same way) first, then the rest by name. Checked on live: Lumbridge,
 Draynor, Al Kharid, the land north of its mine and Varrock each unlocked their whole Wiki list on
 entry, and the Lumbridge track played on right up to the Al Kharid gate. Ours: a song a plugin sends (a boss fight, a minigame) takes over until the next area
@@ -156,6 +156,11 @@ All Settings' music player track colours (locked, unlocked, playing, unavailable
 
 ## Shuffle mode
 
+The mode is varp 18 (`musicplay`): 0 Area, 1 Shuffle, 2 Single. Until the 11 February 2026 update, which
+reworked the Music tab, it was 0 manual, 1 area, 2 random. That update came during revision 236, so
+date a recording before reading its mode: every one up to revision 235 logs in with 1 for Area, as do the
+first of revision 236, and from revision 237 on Area is 0 and not sent.
+
 As captured (rsprox 236/03934, 236/03935): the Area, Shuffle and Single buttons send "You are now
 using the area music mode." (shuffle, single) and the mode; switching to Shuffle lets the playing
 track finish. Skip Track, in Shuffle mode only, starts another track at once with the default
@@ -220,8 +225,11 @@ that track, so the song after it fades in too. `Music.jingleTicks` has the lengt
 `data/definitions/jingle-lengths.json` (the length field of recorded jingle packets), or else the caller's.
 Without either, the next song starts without fades. The client no longer reads the packet's length field.
 
-When the music volume varp (168) rises from 0, live sends track 147 (silence) with zero fades on that
-tick and the area track with zero fades on the next (17 captured sessions), so the track starts over;
+When the music volume (varp 168) or the master volume (3796) rises from 0 and the other is up, live sends
+track 147 (silence) with zero fades on that tick and the current track with zero fades on the next, so
+the track starts over. It does so in every music mode: Area (rsprox 237/01141 tick 10188), Shuffle
+(236/03925 ticks 220 and 340) and Single (241/900125 tick 2143). With the other volume at 0 it sends
+nothing (241/900125 tick 5288).
 `restartMusicAfterVolumeRaised` in `Music.plugin.js` does the same from the `audio:setting-changed`
 event that `Player.applyAudioSettingFromClient` announces. Dropping the volume to 0 sends nothing; the
 client keeps the track it was asked for while silent and starts it when volume comes back.

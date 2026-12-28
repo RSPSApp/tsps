@@ -13,7 +13,7 @@ function createArea(api){
     getMusicTrack(){return track(api);}
   }
   // The inert area falls back to ordinary region music outside the window.
-  // Selection/unlocks, manual mode, jingles and restoration belong to the session.
+  // Selection/unlocks, Shuffle and Single mode, jingles and restoration belong to the session.
   return new ChristmasMusicArea(musicBounds.map(row=>new api.core.Boundary(...row)));
 }
 

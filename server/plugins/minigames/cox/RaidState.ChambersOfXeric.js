@@ -62,7 +62,7 @@ const MAP_CLOSE_DELAY = 3;
 /** Ticks to the fade and to landing inside, the fade's client cycles, a sound or none: every entry (rsprox 2528, 820), and a Reload (2528). */
 const ENTRY = { fadeAfter: 1, landAfter: 2, fadeCycles: 15, sound: ENTER_SOUND };
 const RELOAD = { fadeAfter: 0, landAfter: 2, fadeCycles: 50, sound: null };
-/** rsprox 2528: the party tab's counts (raiders, scale, highest combat) come this long after landing in a new raid. */
+/** rsprox 2528, 820: the party tab's counts (raiders, scale, highest combat) come this long after landing in a new raid. */
 const COUNTS_DELAY = 8;
 /** The most ticks a way out waits for a death to finish: twice the 5 a death takes, so only a stuck one runs out. */
 const DEATH_WAIT_TICKS = 10;
@@ -777,9 +777,10 @@ class Raid {
   refreshTab(player) {
     const sender = player.getPacketSender();
     const started = this.stage !== STAGE.WAITING;
+    // Until then the scale is the party's own: 50 for one scaled to 50 (rsprox 820 t1333-1340), 0 when cleared (2528).
     const counted = started || player !== this.opener || this.ticks >= this.countsFrom;
     const listed = started ? [...this.players] : this.party.members().filter((member) => raidOf(member) === this || Shared.onMount(member));
-    this.sendCounts(player, counted ? this.tabCounts() : { players: 0, scale: 0, combat: 0 });
+    this.sendCounts(player, counted ? this.tabCounts() : { players: 0, scale: this.party.scaling ?? 0, combat: 0 });
     sender.sendVarbit(Shared.VARBIT.TAB_LEADER, this.party.isLeader(player) ? 1 : 0)
       .sendVarbit(Shared.VARBIT.LAYOUT_POOL, this.party.layout)
       .sendVarbit(Shared.VARBIT.STAGE, this.completed ? STAGE_COMPLETE : this.stage)

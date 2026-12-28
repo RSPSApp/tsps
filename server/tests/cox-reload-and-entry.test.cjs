@@ -123,6 +123,29 @@ test("rsprox 2528 t421-431: the entry a raid is built for", async (t) => {
   assert.equal(leader.lines.some((text) => text.includes(BUILDING)), false, "no line about the building");
 });
 
+test("rsprox 820 t1333-1340: a scaled party's scale is on the tab from its opening, and the counts follow", async (t) => {
+  const { party, clients: [leader] } = await cox.party(t, 1, { begin: false });
+  party.raid.destroy("empty");
+  cox.ticks(6);
+  party.scaling = 50;
+  leader.player.setAttribute(cox.Shared.ATTR.WARNED, true);
+  const { door, beside } = entrance();
+  cox.place(leader, beside);
+  await cox.clickObject(leader, door, "Enter");
+  const seen = [];
+  run(leader, 11, () => seen.push(counts(leader)));
+  // t1330 at the entrance is tick 1 here: t1333 the overlay, t1340 the counts.
+  const combat = leader.player.getSkillManager().getCombatLevel();
+  assert.deepEqual(seen.slice(3, 10), Array(7).fill([0, 50, 0]));
+  assert.deepEqual([seen[10][0], seen[10][2]], [1, combat]);
+  // A Reload's new tab too.
+  cox.ticks(6);
+  await ask(party, leader);
+  await answer(leader);
+  cox.ticks(4);
+  assert.deepEqual(counts(leader), [0, 50, 0], "after a Reload");
+});
+
 test("rsprox 2528 t471-500: two reloads in a row, and the leader is never outside", async (t) => {
   const { party, leader } = await asked(t);
   for (const round of [1, 2]) {

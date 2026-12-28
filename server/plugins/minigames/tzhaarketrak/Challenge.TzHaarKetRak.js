@@ -472,7 +472,7 @@ function start(player, number) {
 }
 
 /**
- * Silent from the pick, in Area mode (rsprox 237/01151 ticks 164-181). Up to revision 235 varp 18 (musicplay) says 1 for Area
+ * Silent from the pick, in Area mode (rsprox 237/01151 ticks 164-181). Until the 11 February 2026 update (in revision 236) varp 18 (musicplay) said 1 for Area
  * mode, so the older recordings are in Area mode too.
  */
 function startMusic(player, challenge) {

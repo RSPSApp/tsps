@@ -62,6 +62,21 @@ function assertOwn(f, jingles = 0) {
   assert.equal(heard.length, jingles * 2, `heard ${heard}`);
   assert.equal(f.player.getSession().getCurrentMusicTrack(), OWN);
 }
+/** Switched from Area to `mode` in a silence: one song, at once, which then goes on; Single's is `last`, the last one heard. */
+function assertSwitch(f, mode, last) {
+  const { Music } = h.core;
+  assert.equal(f.heard().filter((id) => typeof id === "number").at(-1), Music.SILENCE_TRACK, "silent");
+  f.player.setAudioSetting(Music.MODE_VARP, Music[MODES[mode]]);
+  f.turns(1);
+  const [song, ...rest] = f.heard();
+  assert.deepEqual(rest, []);
+  assert.ok(song >= 0 && song !== Music.SILENCE_TRACK, `heard ${song}`);
+  if (mode === "Single" && last !== undefined) assert.equal(song, last);
+  return () => {
+    assert.deepEqual(f.heard().filter((id) => typeof id === "number" && id !== song), []);
+    assert.equal(f.player.getSession().getCurrentMusicTrack(), song);
+  };
+}
 const clear = (npcs) => { for (const npc of [...npcs]) { api.removeNpc(npc); npcs.delete(npc); } };
 
 function colosseumWave(f, run) {
@@ -108,6 +123,31 @@ for (const mode of OWN_MODES) {
     assertOwn(f);
   });
 }
+for (const mode of OWN_MODES) {
+  test(`Fortis Colosseum, Area to ${mode} before the first wave: a song at once, on through the wave and the way out`, (t) => {
+    const f = listener(t, "Area", LOBBY), lobby = f.player.getSession().getCurrentMusicTrack();
+    const run = Colosseum.start(f.player, {});
+    f.turns(6);
+    const goesOn = assertSwitch(f, mode, lobby);
+    colosseumWave(f, run);
+    goesOn();
+    run.end("left");
+    f.turns(12);
+    goesOn();
+  });
+  test(`Fortis Colosseum, Area to ${mode} after a win: a song at once`, (t) => {
+    const f = colosseum(t, "Area"), { run } = f;
+    clear(run.npcs);
+    f.turns(8);
+    const wave = f.player.getSession().getCurrentMusicTrack();
+    run.closeIntermission();
+    run.stage = "won";
+    ColosseumRewards.announceVictory(run);
+    run.finish();
+    f.turns(5);
+    assertSwitch(f, mode, wave)();
+  });
+}
 
 function infernoWave(f) {
   Inferno.enter(f.player);
@@ -123,6 +163,19 @@ for (const mode of OWN_MODES) {
     Inferno.leave(f.player);
     f.turns(5);
     assertOwn(f);
+  });
+}
+for (const mode of OWN_MODES) {
+  test(`the Inferno, Area to ${mode} in the silence after a wave: a song at once, and none of the Inferno's after it`, (t) => {
+    const f = listener(t, "Area", CAVE);
+    infernoWave(f);
+    until(f, () => f.music.at(-1) === `jingle ${TASK_JINGLE}`);
+    const goesOn = assertSwitch(f, mode, 500);
+    f.turns(14);
+    goesOn();
+    Inferno.leave(f.player);
+    f.turns(5);
+    goesOn();
   });
 }
 for (const mode of OWN_MODES) {
@@ -207,6 +260,36 @@ for (const mode of OWN_MODES) {
     f.turns(3);
     assert.equal(f.player.getSession().getCurrentMusicTrack(), OWN);
     assert.deepEqual(f.heard().filter((id) => typeof id === "number" && id !== OWN), []);
+  });
+}
+for (const mode of OWN_MODES) {
+  test(`Nex, Area to ${mode} before she comes: a song at once, on through her fight and back in the prison`, async (t) => {
+    const f = await nex(t, "Area");
+    const goesOn = assertSwitch(f, mode, 709);
+    until(f, () => f.instance.fight);
+    f.turns(3);
+    f.instance.fight.startPhase(BLOOD);
+    f.turns(3);
+    goesOn();
+    Nex.leave(f.player);
+    f.turns(3);
+    goesOn();
+  });
+  test(`Nex, Area to ${mode} once she is dead: a song at once`, async (t) => {
+    const f = await nex(t, "Area");
+    until(f, () => f.instance.fight);
+    f.turns(1);
+    f.instance.fight.dying();
+    until(f, () => !f.instance.fight);
+    f.turns(3);
+    assertSwitch(f, mode, 710)();
+  });
+  test(`Nex's public chamber, Area to ${mode} with no song heard since the login: an unlocked one at once`, (t) => {
+    const f = listener(t, "Area", [2912, 5203, 0]);
+    assert.equal(f.player.getSession().getCurrentMusicTrack(), 147);
+    f.music.push(147); // sent at the login, before the test listens
+    h.PM.emitCustomEvent("music:unlock-track", { player: f.player, trackId: 502 });
+    assertSwitch(f, mode)();
   });
 }
 test("Nex, Area: silence until she comes, 710, 711 from the blood phase, silence once she is dead, 709 outside (rsprox 227/910541 t60-t338)", async (t) => {

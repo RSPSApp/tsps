@@ -292,14 +292,19 @@ test('in Area mode, out during the silence: the city track, and the area music n
   assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), false);
 });
 
-test('in Area mode, switched to Single during the silence: no arena track at 17, and the area music no longer held', async (t) => {
+test('in Area mode, switched to Single during the silence: the city track they last heard at once, on after leaving, and the area music no longer held', async (t) => {
   const f = await enter(t, { mode: AREA });
   to(f, 9);
   f.player.setAudioSetting(h.core.Music.MODE_VARP, SINGLE);
   to(f, 20);
-  assert.deepEqual(songs(f).filter(([tick]) => tick >= 0).map(([tick, track]) => [tick, track]), [[0, SILENCE]]);
+  const heard = () => songs(f).filter(([tick]) => tick >= 0).map(([tick, track]) => [tick, track]);
+  assert.deepEqual(heard(), [[0, SILENCE], [10, MOR_UL_REK]]);
   assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), false);
   Challenge.end(f.player);
+  h.ticks(f, 10);
+  assert.deepEqual(h.at(f), OUTSIDE);
+  assert.equal(heard().length, 2, 'nothing sent outside');
+  assert.equal(f.player.getSession().getCurrentMusicTrack(), MOR_UL_REK);
 });
 
 for (const [name, mode] of [['Shuffle', SHUFFLE], ['Single', SINGLE]]) {

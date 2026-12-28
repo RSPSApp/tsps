@@ -51,8 +51,8 @@ async function enter(t) {
   player.sendMessage = (line) => { lines.push(line); return send(line); };
   return { player, lines, attack: (npc) => connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 2 }]) };
 }
-function aviansie(t) {
-  const npc = core.NPC.create(core.NpcIdentifiers.AVIANSIE, new core.Location(EYRIE[0] + 3, EYRIE[1], EYRIE[2]));
+function aviansie(t, id = core.NpcIdentifiers.AVIANSIE, dx = 3) {
+  const npc = core.NPC.create(id, new core.Location(EYRIE[0] + dx, EYRIE[1], EYRIE[2]));
   World.getNpcs().add(npc);
   t.after(() => World.getNpcs().remove(npc));
   return npc;
@@ -69,7 +69,25 @@ test("an aviansie that leaves the player alone attacks once they try to hit it i
   assert.ok(c.player.getCombat().getTarget() == null, "who isn't fighting it");
 });
 
-test("one that fights somebody else goes on with them", async (t) => {
+for (const shot of [false, true]) {
+  test(`one that fights another god's monster turns to the player${shot ? ", also when their arrow was the last to hit it" : ""}`, async (t) => {
+    const c = await enter(t), npc = aviansie(t), warrior = aviansie(t, core.NpcIdentifiers.SPIRITUAL_WARRIOR, 5);
+    for (const fighter of [npc, warrior]) fighter.setHitpoints(5000);
+    npc.getCombat().attack(warrior);
+    warrior.getCombat().attack(npc);
+    ticks(3);
+    assert.ok(npc.getCombat().getTarget() === warrior);
+    if (shot) npc.getCombat().setUnderAttack(c.player);
+    await c.attack(npc);
+    ticks(2);
+    assert.ok(c.lines.includes(LINE), c.lines.join(" | "));
+    assert.ok(npc.getCombat().getTarget() === c.player, "it leaves the monster");
+    ticks(8);
+    assert.ok(npc.getCombat().getTarget() === c.player, "and stays with the player while the monster fights on");
+  });
+}
+
+test("one that fights another player goes on with them", async (t) => {
   const c = await enter(t), other = await enter(t), npc = aviansie(t);
   npc.getCombat().attack(other.player);
   ticks(1);

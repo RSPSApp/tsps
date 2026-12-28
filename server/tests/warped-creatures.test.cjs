@@ -153,7 +153,8 @@ test("without a crystal chime in the inventory a warped creature takes no damage
     assert.equal(player.getCombat().getTarget(), npc, "the player is fighting it");
     assert.equal(npc.getHitpoints(), full, "no chime, no damage, from the player or their thrall");
     player.getInventory().setItem(0, new core.Item(I.CRYSTAL_CHIME, 1));
-    ticks(300, () => { player.setHitpoints(99); return npc.isRegistered(); });
+    // Ordinary rolls have taken over 300 ticks for the tortoise's 200 hitpoints; the wait ends as it dies.
+    ticks(1000, () => { player.setHitpoints(99); return npc.isRegistered(); });
     assert.equal(npc.isRegistered(), false, "it dies");
     assert.equal(slayerXp(player) - before, id === TORTOISE ? 200 : 150);
     assert.equal(left(), 49);

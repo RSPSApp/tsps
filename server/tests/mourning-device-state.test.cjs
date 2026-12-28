@@ -492,6 +492,36 @@ test("while the mourner lives a super restore or food does not bring the stats b
   assert.ok(level(f, "ATTACK") > 40, `the next dose works again: ${level(f, "ATTACK")}`);
 });
 
+test("a player who teleports or walks well away from the mourner gets the stats back, and a new vial on returning", async (t) => {
+  const f = actor(t, STAGE_FIXED_DEVICE);
+  const npc = spawn(t, ARANDAR_MOURNER, 1, 0);
+  npc.setHitpoints(19);
+  const hit = hitsOn(t, f, npc), home = f.p.getLocation().clone();
+  const vials = () => f.messages.filter((message) => message === VIAL).length;
+  const at = (dx, dy = 0) => f.p.moveTo(new core.Location(home.getX() + dx, home.getY() + dy, home.getZ()));
+  const restored = async () => {
+    f.p.getSkillManager().setCurrentLevels(core.Skill.ATTACK, 99, false);
+    await ticks(f, 4);
+    return level(f, "ATTACK") === 99;
+  };
+  let thrown = 0;
+  for (const [what, dx, dy] of [["a teleport", 0, 700], ["a walk", -20, 0]]) {
+    hit(1);
+    await ticks(f, 2);
+    assert.equal(vials(), ++thrown, `${what}: a vial`);
+    assert.equal(level(f, "ATTACK"), 20);
+    at(-8);
+    assert.equal(await restored(), false, `${what}: a few tiles off it still holds`);
+    at(dx, dy);
+    assert.equal(await restored(), true, what);
+    f.p.moveTo(home);
+    assert.equal(await restored(), true, `${what}: and coming back alone drains nothing`);
+  }
+  hit(1);
+  await ticks(f, 2);
+  assert.deepEqual([vials(), level(f, "ATTACK")], [3, 20], "thrown at again");
+});
+
 test("a first hit that kills the mourner gets no vial", async (t) => {
   const f = actor(t, STAGE_FIXED_DEVICE);
   const npc = spawn(t, ARANDAR_MOURNER, 1, 0);

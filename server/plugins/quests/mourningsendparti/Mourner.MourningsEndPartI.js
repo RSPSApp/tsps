@@ -19,7 +19,8 @@
  * the Mourner page drains "when attacked"), when the mourner is still alive then (so hits landing together can
  * still kill it first; live throws on the hit's own tick), and the stats fall 2 ticks after the hit, as recorded. Levels
  * already at 20 or below stay. How long the stats are held is only bounded by the recording: ours is until the mourner is
- * dead, and never past HOLD_TICKS. The hook is onCombatHitResolved, not an
+ * dead or the player is out of its sight (AWAY_TILES, a teleport included), and never past HOLD_TICKS. Who left is thrown at
+ * again on coming back. The hook is onCombatHitResolved, not an
  * Area: an Area has no hit callback, and the hook costs one NPC check per resolved hit, not a per-tick sweep.
  */
 
@@ -29,6 +30,8 @@ const VIAL_MESSAGE = "The Mourner throws a vial at you. You feel weakened.";
 const HOLD_INTERVAL = 2;
 /** Ours: the longest the hold can last; the recorded stats rise again 101 ticks after the drain. */
 const HOLD_TICKS = 100;
+/** Ours: farther than this from the mourner, or on another plane, the player has left it. */
+const AWAY_TILES = 15;
 /** The throw, as recorded at tick 2172. */
 const THROW = {
   line: "This will cut you down to size!", seq: 385, launch: 193, stars: 426, starsDelay: 46,
@@ -65,6 +68,14 @@ function createMourner(api, ctx) {
 
   const alive = (mobile) => mobile.isRegistered() && mobile.getHitpoints() > 0;
 
+  /** Whether the player has left the mourner, which then throws again at their next first hit. */
+  function left(player, mourner) {
+    const from = mourner.getLocation(), at = player.getLocation();
+    if (at.getZ() === from.getZ() && at.getDistance(from) <= AWAY_TILES) return false;
+    thrown.get(mourner)?.delete(player);
+    return true;
+  }
+
   /** Drains the stats and keeps them down: a potion, food or a regained point lasts until the next look. */
   class HoldTask extends Task {
     constructor(player, mourner) {
@@ -75,7 +86,7 @@ function createMourner(api, ctx) {
     }
 
     execute() {
-      if (!alive(this.player) || !alive(this.mourner) || this.ticks > HOLD_TICKS) return this.stop();
+      if (!alive(this.player) || !alive(this.mourner) || left(this.player, this.mourner) || this.ticks > HOLD_TICKS) return this.stop();
       if (this.ticks++ % HOLD_INTERVAL === 0) drain(this.player);
     }
   }
@@ -91,7 +102,7 @@ function createMourner(api, ctx) {
     if (players.has(player)) return;
     players.add(player);
     TaskManager.submit(new CountdownTask(player, 1, () => {
-      if (!alive(player) || !alive(mourner)) return;
+      if (!alive(player) || !alive(mourner) || left(player, mourner)) return;
       throwVial(mourner, player);
       TaskManager.submit(new HoldTask(player, mourner));
     }));

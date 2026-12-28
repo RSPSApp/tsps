@@ -222,3 +222,26 @@ test("low on food at the north wall of the King Black Dragon's lair, too far to 
     assert.ok(s.sdk.client.read.getPlayer().hitpoints > 0);
   }
 });
+
+test("out of food behind Vorkath, nearer to the ice chunks in the north, it leaves by those at the way out", async (t) => {
+  const params = { boss: "vorkath", skill: "expert", minFood: 1 };
+  const s = await bossScenario(t, { ...FIGHTS.vorkath, seed: 1, params });
+  let moved = false;
+  const inside = (sdk) => sdk.client.read.getPlayer().y >= 4054;
+  const run = await s.runScript("boss_fighter", params, {
+    maxTicks: 150,
+    until: (sdk) => {
+      if (moved) {
+        s.player.setHitpoints(30); // the way out is what is tested, not whether it lives to take it
+        return !inside(sdk);
+      }
+      if (!inside(sdk) || !s.player.getPrivateArea()) return false;
+      moved = true;
+      const { z } = sdk.client.read.getPlayer();
+      s.player.moveTo(new s.core.Location(2274, 4074, z));
+      for (const { id } of sdk.client.read.getInventory().filter((item) => s.sdk.data.server.isFood(item.id))) s.player.getInventory().deleteNumber(id, 1);
+      return false;
+    },
+  });
+  assert.ok(moved && run.reached, `${run.logs.join("; ")} at ${JSON.stringify(s.sdk.client.read.getPlayer(), ["x", "y"])}`);
+});

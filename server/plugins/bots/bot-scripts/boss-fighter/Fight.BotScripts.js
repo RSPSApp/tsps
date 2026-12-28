@@ -189,10 +189,20 @@ function holder(sdk, visit, main, attackers) {
   return held;
 }
 
+const apart = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+/** One of the lair's objects in view, or null: the nearest, or the one nearest its `tile` where the lair has another like it (Vorkath's ice chunks). */
+function objectInView(sdk, { object, option, tile }) {
+  if (!tile) return sdk.client.read.findNearbyLoc(object, { radius: SIGHT, option });
+  return sdk.client.read.getNearbyLocs({ radius: SIGHT })
+    .filter((loc) => loc.name === object && loc.options?.includes(option))
+    .sort((a, b) => apart(a, tile) - apart(b, tile))[0] ?? null;
+}
+
 /** Clicks one of the lair's objects, when it is due; false when it is not in view. */
-function clickObject(sdk, visit, kind, { object, option }, tick, every) {
-  const at = sdk.client.read.findNearbyLoc(object, { radius: SIGHT, option });
-  if (at && clickDue(visit, kind, tick, every)) sdk.client.write.interactLoc(at.x, at.y, at.id, option);
+function clickObject(sdk, visit, kind, object, tick, every) {
+  const at = objectInView(sdk, object);
+  if (at && clickDue(visit, kind, tick, every)) sdk.client.write.interactLoc(at.x, at.y, at.id, object.option);
   return !!at;
 }
 
@@ -210,8 +220,6 @@ function wieldFor(sdk, kind) {
   const item = sdk.client.read.getInventory().find(isKind);
   return !!item && Gear.equip(sdk, item.id);
 }
-
-const apart = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
 /** Walks on towards a tile, which may be farther off than the client shows: a click on the way there. */
 function walkTowards(sdk, visit, me, to, tick) {

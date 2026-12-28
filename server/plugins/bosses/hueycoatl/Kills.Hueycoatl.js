@@ -181,9 +181,15 @@ function describe(drop) {
   return drop.amount > 1 ? `${drop.amount.toLocaleString("en-US")} x ${itemName(drop.itemId)}` : itemName(drop.itemId);
 }
 
-/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the 200-tick monster-drop lifetime). */
+/**
+ * Her loot lies for 400 ticks, not a monster drop's 200: all nine stacks of rsprox 234/837 tick 965 and 3274 tick 7044
+ * (reveal=100, despawn=400). Both are Grid Master worlds, where every other monster's drop has the usual 200.
+ */
+const LOOT_DESPAWN_TICKS = 400;
+
+/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options"), with her own lifetime. */
 function lootOptions(player, itemId, area) {
-  const request = { player, itemId, area, options: {} };
+  const request = { player, itemId, area, options: { despawnDelay: LOOT_DESPAWN_TICKS } };
   api.emitCustomEvent("npc-drops:ground-options", request);
   return request.options;
 }

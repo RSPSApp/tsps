@@ -463,7 +463,6 @@ No new animation or sound is claimed for the uncaptured platforms.
 - **The Kalphite Lair's rope** (a consumed rope and a varbit kept per player), and **the Brimhaven Dungeon's fare.**
 - **Gates still to decide:** the Agility Arena ladder (a minute's wait after leaving), and the refused locs that aren't ladders, stairs or caves.
 - **Climb dialogues:** ladders whose "Climb" asks up or down, with both answers.
-- **The Prifddinas agility tree ladder:** the Agility plugin sends the player to the city's coordinates on another part of the map, where the capture goes to (2269, 3393, 2).
 
 ## Trahaearn mine (#3823)
 

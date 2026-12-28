@@ -10,8 +10,8 @@ const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/Play
 const INSIDE = [3505, 3316], WALL = [3504, 3316];
 const RESOURCES = "shades-of-mortton:temple-resources", SANCTITY = "shades-of-mortton:sanctity-tenths";
 const VARP_SMALL = 40, VARP_LARGE = 41, QUEST = 339, MULTI = 340, REPAIRED = 343, SHOWN_RESOURCES = 344, SHOWN_SANCTITY = 345;
-/** A build spends 1% of the pool, 150 of its 15,000 units, as on main: the recorded builds spend 7 to 56 (open). */
-const SPENT = 150;
+/** What a build spends when every roll is 0. */
+const SPENT = 7;
 const NO_RETALIATE = "combat:no-retaliate";
 const STATS_BUTTON = { type: "widget_action", widgetId: (387 << 16) | 1, groupId: 387, childId: 1, buttonNum: 1, simple: true };
 let core, I, O;
@@ -73,6 +73,23 @@ function changes(f, from, read, count) {
   return at;
 }
 
+// First: the temple starts at 0%.
+test("50 units repair 1%, whoever spends them: one set repairs 16% (from rsprox 1846, ours)", async (t) => {
+  rolls(t, () => 0.8); // 40 units a build
+  const repaired = (f) => f.player.getPacketSender().getVarp(REPAIRED);
+  const first = actor(t, { resources: 100 }), f = actor(t, { sets: 1 });
+  await click(first);
+  h.ticks(first, 3);
+  assert.deepEqual([units(first), repaired(f)], [14960, 0]);
+  h.PM.emitPlayerLogout({ player: first.player, username: first.player.getUsername() });
+  core.World.getPlayers().remove(first.player);
+  await click(f);
+  h.ticks(f, 5);
+  assert.deepEqual([units(f), repaired(f)], [760, 1], "80 units, with those of the one who has left");
+  h.ticks(f, 100);
+  assert.deepEqual([units(f), repaired(f)], [0, 16], "840 units");
+});
+
 test("one click: the animation every tick, attempts at 3 and every 4 after, over at 101 (5da7a057 t26-t127, t130-t231)", async (t) => {
   rolls(t, () => 0);
   const f = actor(t, { resources: 100 });
@@ -86,8 +103,8 @@ test("one click: the animation every tick, attempts at 3 and every 4 after, over
   assert.equal(units(f), 15000 - 26 * SPENT, "the next click builds again");
 });
 
-test("a build takes one set of 800 units, and varbit 11 has both steps at once; the status waits for its refresh; what it spends is ours (ea271680 t23, 5da7a057 t29)", async (t) => {
-  rolls(t, () => 0);
+test("a build takes one set of 800 units, and varbit 11 has both steps at once; the status waits for its refresh (ea271680 t23, 5da7a057 t29)", async (t) => {
+  rolls(t, () => 0.8); // 41 of the 0 to 50 that Crafting 61 and the Flamtaer hammer give
   const f = actor(t, { sets: 3 });
   const gains = [], skills = f.player.getSkillManager(), add = skills.addExperiences.bind(skills);
   skills.addExperiences = (skill, amount) => { gains.push(amount); return add(skill, amount); };
@@ -102,14 +119,14 @@ test("a build takes one set of 800 units, and varbit 11 has both steps at once; 
     h.ticks(f, i === 0 ? 3 : 4);
     steps.push([f.tick - at, units(f), f.player.getInventory().getAmount(I.SWAMP_PASTE), f.player.getAttribute(SANCTITY)]);
   }
-  assert.deepEqual(steps, [[3, 650, 10, 30], [7, 1300, 5, 60], [11, 1950, 0, 90], [15, 1800, 0, 120]]);
-  assert.deepEqual(gains, [76, 76, 76, 76]);
+  assert.deepEqual(steps, [[3, 760, 10, 14.29], [7, 1520, 5, 28.58], [11, 2280, 0, 42.87], [15, 2240, 0, 57.16]]);
+  assert.deepEqual(gains, [20, 20, 20, 20]);
   h.ticks(f, 2);
   assert.deepEqual(sent(f, at, MULTI), [
-    [3, MULTI, 800], [3, MULTI, 650], [7, MULTI, 1450], [7, MULTI, 1300], [11, MULTI, 2100], [11, MULTI, 1950], [15, MULTI, 1800],
+    [3, MULTI, 800], [3, MULTI, 760], [7, MULTI, 1560], [7, MULTI, 1520], [11, MULTI, 2320], [11, MULTI, 2280], [15, MULTI, 2240],
   ]);
-  assert.deepEqual(sent(f, at, SHOWN_RESOURCES), [[5, SHOWN_RESOURCES, 4], [9, SHOWN_RESOURCES, 8], [13, SHOWN_RESOURCES, 13], [17, SHOWN_RESOURCES, 12]]);
-  assert.deepEqual(sent(f, at, SHOWN_SANCTITY), [[5, SHOWN_SANCTITY, 3], [9, SHOWN_SANCTITY, 6], [13, SHOWN_SANCTITY, 9], [17, SHOWN_SANCTITY, 12]]);
+  assert.deepEqual(sent(f, at, SHOWN_RESOURCES), [[5, SHOWN_RESOURCES, 5], [9, SHOWN_RESOURCES, 10], [13, SHOWN_RESOURCES, 15], [17, SHOWN_RESOURCES, 14]]);
+  assert.deepEqual(sent(f, at, SHOWN_SANCTITY), [[5, SHOWN_SANCTITY, 1], [9, SHOWN_SANCTITY, 2], [13, SHOWN_SANCTITY, 4], [17, SHOWN_SANCTITY, 5]]);
 });
 
 test("a login sends the pool and the cure bits together in varp 340", (t) => {
@@ -120,13 +137,35 @@ test("a login sends the pool and the cure bits together in varp 340", (t) => {
   assert.deepEqual([value >>> 14, value & 128], [6000, 128]);
 });
 
-test("the chance is still the level's and the hammer's: a roll of 0.5 builds at 61 with the Flamtaer hammer, not at 20 with a plain one", async (t) => {
-  rolls(t, () => 0.5);
-  for (const [level, tool, builds] of [[61, "FLAMTAER_HAMMER", 1], [20, "HAMMER", 0]]) {
-    const f = actor(t, { level, tool, resources: 100 });
+test("a build's roll goes to half of Crafting with the hammer's 40, and is 7 at least; half of it is experience and 28 are 1% sanctity (1846, ea271680, 5da7a057)", async (t) => {
+  let roll;
+  rolls(t, () => roll);
+  // 0.829 is just under the chance of a build.
+  for (const [level, tool, rolled, spent] of [
+    [84, "FLAMTAER_HAMMER", 0.829, 52], [72, "FLAMTAER_HAMMER", 0.829, 47], [61, "FLAMTAER_HAMMER", 0.829, 42],
+    [84, "FLAMTAER_HAMMER", 0.11, 7], [84, "FLAMTAER_HAMMER", 0.13, 8], [84, "HAMMER", 0.829, 35], [20, "HAMMER", 0.829, 9],
+    [84, "FLAMTAER_HAMMER", 0.831, 0],
+  ]) {
+    roll = rolled;
+    const f = actor(t, { level, tool, resources: 100 }), before = xp(f);
     await click(f);
     h.ticks(f, 3);
-    assert.equal((15000 - units(f)) / SPENT, builds, `${tool} at ${level}`);
+    assert.deepEqual([15000 - units(f), xp(f) - before], [spent, Math.floor(spent / 2)], `${tool} at ${level}, ${roll}`);
+    assert.equal(f.player.getAttribute(SANCTITY) ?? 0, Math.round(spent * 1000 / 28) / 100);
+  }
+});
+
+test("a Flamtaer bracelet helps with three builds in four: twice the sanctity, for a charge (rsprox 1846 t9086-t9095)", async (t) => {
+  let roll;
+  rolls(t, () => roll);
+  for (const [rolled, spent, sanctity, lines] of [[0.74, 46, 32.86, 1], [0.76, 47, 16.79, 0]]) {
+    roll = rolled;
+    const f = actor(t, { level: 84, resources: 100 });
+    f.player.getEquipment().setItem(core.Equipment.HANDS_SLOT, new core.Item(I.FLAMTAER_BRACELET));
+    await click(f);
+    h.ticks(f, 3);
+    assert.deepEqual([15000 - units(f), f.player.getAttribute(SANCTITY)], [spent, sanctity]);
+    assert.equal(f.messages.filter((m) => /helps you build/.test(m.text)).length, lines);
   }
 });
 
@@ -180,10 +219,10 @@ test("walking, stepping off and back, being moved, another click, death and logo
     const f = actor(t, { resources: 100 });
     await click(f);
     h.ticks(f, 4);
-    assert.equal(units(f), 14850, name);
+    assert.equal(units(f), 14993, name);
     await end(f);
     h.ticks(f, 12);
-    assert.equal(units(f), 14850, `${name} ends it`);
+    assert.equal(units(f), 14993, `${name} ends it`);
     if (name === "logout") f.player.setRegistered(true);
     if (!f.player.getLocation().equals(new core.Location(...INSIDE, 0)) || name === "death") continue;
     const at = await click(f);
@@ -228,19 +267,19 @@ test("the hammer dropped, or the pool and the materials used up, ends it with it
   h.ticks(f, 4);
   f.player.getInventory().delete(I.FLAMTAER_HAMMER, 1);
   h.ticks(f, 8);
-  assert.equal(units(f), 14850);
+  assert.equal(units(f), 14993);
   assert.ok(f.messages.some((m) => m.text === "You need a hammer to repair this temple."));
-  const g = actor(t, { resources: 1.5 });
+  const g = actor(t, { resources: 10 / 150 });
   await click(g);
   h.ticks(g, 20);
-  assert.equal(units(g), 75, "one build, and not enough left for another");
+  assert.equal(units(g), 3, "one build, and not enough left for another");
   assert.ok(g.messages.some((m) => m.text === "You have run out of building resources."));
   assert.equal(g.animations.at(-1).id, 65535);
 });
 
 test("a full pool takes no set, and one under 100% takes one even past it (rsprox 1846 t9159, t9231)", async (t) => {
   rolls(t, () => 0);
-  for (const [start, paste, left] of [[15000, 5, 14850], [14986, 0, 15636], [14200, 0, 14850]]) {
+  for (const [start, paste, left] of [[15000, 5, 14993], [14986, 0, 15779], [14200, 0, 14993]]) {
     const f = actor(t, { sets: 1, resources: start / 150 });
     await click(f);
     h.ticks(f, 3);
@@ -251,7 +290,7 @@ test("a full pool takes no set, and one under 100% takes one even past it (rspro
 test("a build that finds the pool full says so once as a game message and takes no set; a set going in again lets it say so again (rsprox 1846 t9159-t9239)", async (t) => {
   let roll = 0.99;
   rolls(t, () => roll);
-  const f = actor(t, { sets: 2, resources: 15432 / 150 });
+  const f = actor(t, { sets: 2, resources: 15014 / 150 });
   const at = await click(f);
   h.ticks(f, 3);
   roll = 0;
@@ -260,13 +299,13 @@ test("a build that finds the pool full says so once as a game message and takes 
     h.ticks(f, 4);
     steps.push([f.tick - at, units(f), f.player.getInventory().getAmount(I.SWAMP_PASTE)]);
   }
-  assert.deepEqual(steps, [[7, 15282, 10], [11, 15132, 10], [15, 14982, 10], [19, 15632, 5], [23, 15482, 5]]);
+  assert.deepEqual(steps, [[7, 15007, 10], [11, 15000, 10], [15, 14993, 10], [19, 15786, 5], [23, 15779, 5]]);
   const told = f.messages.filter((m) => m.text === "Your temple repair resource pool is full.");
   assert.deepEqual(told.map((m) => [m.tick - at, m.type]), [[7, undefined], [23, undefined]], "not on the failed attempt at 3, once per full spell");
   // Varbit 10970 is varp 340's bit 31, sent with the pool it goes with.
   const multi = f.varps.filter(([tick, varp]) => tick >= at && varp === MULTI)
     .map(([tick, , value]) => [tick - at, value >>> 31, (value >>> 14) & 0x3fff]);
-  assert.deepEqual(multi, [[7, 1, 15282], [11, 1, 15132], [15, 1, 14982], [19, 0, 15782], [19, 0, 15632], [23, 1, 15482]]);
+  assert.deepEqual(multi, [[7, 1, 15007], [11, 1, 15000], [15, 1, 14993], [19, 0, 15793], [19, 0, 15786], [23, 1, 15779]]);
 });
 
 test("at stage 50 the first build moves the quest to 55, between the set and what is spent, not the click (t23, t29)", async (t) => {
@@ -275,7 +314,7 @@ test("at stage 50 the first build moves the quest to 55, between the set and wha
   const at = await click(f);
   assert.equal(h.stage(f), 50);
   h.ticks(f, 3);
-  assert.deepEqual(sent(f, at, QUEST, MULTI).slice(0, 3), [[3, MULTI, 800], [3, QUEST, 55], [3, MULTI, 650]]);
+  assert.deepEqual(sent(f, at, QUEST, MULTI).slice(0, 3), [[3, MULTI, 800], [3, QUEST, 55], [3, MULTI, 793]]);
 });
 
 /** The whole world's tick, so NPCs fight and hits land. */
@@ -352,13 +391,13 @@ test("the home teleport ends the building at once and nothing covers its cast; a
   h.ticks(f, 4);
   const at = await click(f, { type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, slot: -1, buttonNum: 1 });
   h.ticks(f, 8);
-  assert.equal(units(f), 14850);
+  assert.equal(units(f), 14993);
   const seen = () => f.animations.filter((a) => a.tick > at).map((a) => a.id).filter((id) => id !== 65535 && id !== -1);
   assert.deepEqual(seen(), [4847, 4850]);
   // As a click on a tree does (docs/interface-interruption.md).
   await f.connection.dispatch([wallClick()]);
   h.ticks(f, 22);
-  assert.equal(units(f) < 14850, true, "it builds");
+  assert.equal(units(f) < 15000 - SPENT, true, "it builds");
   assert.deepEqual([...new Set(seen())], [4847, 4850, 832]);
   assert.equal(f.player.getLocation().getX() > 3300, true, "it never lands");
 });

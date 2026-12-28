@@ -277,9 +277,8 @@ const getMagicCombatMethod = lazyRequire(() =>
  */
 function ancientTravel(spell: () => CombatSpell, projectileId: number, fromTarget: boolean, endHeight: number) {
     return (cast: Mobile, castOn: Mobile): Projectile => {
-        const to = Projectile.centreOf(castOn);
         const landing = getMagicCombatMethod().ancientLandingCycle(cast, castOn, spell())
-            ?? Projectile.LEGACY_MAGIC_END_BASE + Projectile.flightDistance(Projectile.centreOf(cast), to, castOn) * 10;
+            ?? Projectile.arrivalCycles(cast, castOn, Projectile.LEGACY_MAGIC_END_BASE);
         return fromTarget
             ? Projectile.fallingOn(cast, castOn, projectileId, 51, landing, 43, endHeight)
             : Projectile.createProjectile(cast, castOn, projectileId, 51, landing, 43, endHeight);

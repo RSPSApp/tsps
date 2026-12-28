@@ -111,8 +111,8 @@ Newest first.
     (Wiki, Light source). It used to refuse the climb in words of our own.
   - The screen darkens there by the light carried, as in this server's other dark areas (`darkness_level`, 278): 1 or 2 with a light
     (3bcd4d93 1659-1771, 090b2699 3830-3954, 3b14d17c 8861-8971, 79a10e32 4326-4447), and 3 with overlay 96 and no minimap without one
-    (rsprox.net 3199 tick 10389). Not sent here: the insects' sounds (1581, 1582), which no dark area here has, `busy`
-    during both climbs, and the multi-combat sign (4605) the cavern has.
+    (rsprox.net 3199 tick 10389). The insects sound as recorded (1582 with each line, 1581 each tick after, 3199 ticks
+    10404-10422). Not sent here: `busy` during both climbs, and the multi-combat sign (4605) the cavern has.
 - **fixed (live capture, 2026-12-23)** The shrine, the robes and the shoes.
   - The cupboard opens with animation 536 and sound 58, and a search leaves it as it is; it used to turn into an empty one for
     everybody. The robes come one box at a time (3bcd4d93 ticks 878-889, 090b2699 2938-2948, 3b14d17c 7953-7963), and only the
@@ -158,8 +158,11 @@ Newest first.
     teleport or a death stops the work; a teleport, a death or a logout ends the hold.
     An arrow in the air still clears the channel after a teleport, without holding the player where they land; from the
     blow that kills its player, or after a logout, it counts for nothing and the target can be shot again. A player who dies as the
-    water runs keeps the channel but gets no line of the machinery. A shot that is allowed always hits; the hitsplat on the target is not shown, and Magic, which the Wiki allows, is
-    still refused.
+    water runs keeps the channel but gets no line of the machinery. A shot that is allowed always hits; the hitsplat on the target is not shown.
+  - Any combat spell that can do damage brings the target down too (Wiki: "Attack it with Ranged or Magic"), and the channel
+    still takes 37 Ranged. It uses its runes and pays its base experience, 2 Magic and 4/3 Hitpoints. Crumble Undead is refused:
+    the target is not undead (Wiki). **Ours (no recording we found casts a spell at it):** it always hits, and the target is
+    down after the arrow's six ticks.
 - **fixed (live capture, 2026-12-23)** The golems' fights.
   - A golem steps in beside the player, not in the doorway: one of three tiles two north of the player at the white door,
     3371,9547 or 3371,9549 at the grey one, 3369,9555, 3370,9555 or 3370,9556 at the black one. On that tick it says "You may
@@ -187,8 +190,7 @@ Newest first.
 
   Covered by `tests/spirits-elid-capture.test.cjs` and `tests/spirits-elid-lake-door.test.cjs`.
 
-- **open** Magic at the target (Wiki: "Attack it with Ranged or Magic"), and the Wiki's rule that no cannon is set up past the
-  ancestral doors.
+- **open** The Wiki's rule that no cannon is set up past the ancestral doors.
 
 ## Runs
 

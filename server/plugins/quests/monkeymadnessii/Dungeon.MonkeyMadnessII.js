@@ -185,6 +185,10 @@ function line(from, to) {
   return tiles;
 }
 
+// rsprox 241/900138 ticks 9-148: the client's BUSY varbit is on as each obstacle starts and off as it lets the player go.
+// The vines, the gaps, the bars and a fall are not recorded and send none.
+const BUSY = { busy: true };
+
 /** An exact move that places the player on its end tile on the tick it starts, as live sends it. */
 function glide(to, move) {
   return [{ move: to, ticks: 0, ...move }, { tele: to, preserveForceMovement: true }];
@@ -202,12 +206,12 @@ function pillarSteps(to) {
 // next one), but the next jump starts no earlier than 4 ticks after the last, whenever it is clicked (rsprox 241/900138 ticks
 // 42-62 and 73-97: a click on the experience tick and one a tick later both jump on the 4th tick). See jumpPillar.
 const PILLAR_JUMP_TICKS = 4;
-const pillarJumpSteps = (to) => [...pillarSteps(to), { wait: 2 }, { xp: CROSSING_XP }];
+const pillarJumpSteps = (to) => [BUSY, ...pillarSteps(to), { wait: 2 }, { xp: CROSSING_XP }];
 
 // ticks 7-16: a step onto the support, then one exact move every 2 ticks facing the wall.
 function wallSteps(from, to, { face }) {
   const [first, ...rest] = line(from, to);
-  const steps = [{ walk: [first], arrive: true }, { wait: 3 }];
+  const steps = [{ walk: [first], arrive: true }, { wait: 2 }, BUSY, { wait: 1 }];
   rest.forEach((tile, index) => {
     const part = index === 0 ? 0 : index === rest.length - 1 ? 2 : 1;
     steps.push(
@@ -222,7 +226,7 @@ function wallSteps(from, to, { face }) {
 
 // ticks 23-34: the side-step, then a tile every 2 ticks with the scrape trailing the steps.
 function ledgeSteps(from, to) {
-  const steps = [{ anim: LEDGE_INTO }, { wait: 1 }];
+  const steps = [BUSY, { anim: LEDGE_INTO }, { wait: 1 }];
   line(from, to).forEach((tile, index) => {
     steps.push({ walk: [tile], arrive: true });
     if (index === 0) steps.push({ sound: LEDGE_SOUND, loops: 3, delay: 10 });
@@ -235,7 +239,7 @@ function ledgeSteps(from, to) {
 
 // ticks 123-138: a tile every 2 ticks, the creak with the first step and a tick after each later one.
 function logSteps(from, to) {
-  const steps = [{ wait: 1 }];
+  const steps = [BUSY, { wait: 1 }];
   line(from, to).forEach((tile, index) => {
     steps.push({ walk: [tile], arrive: true });
     if (index === 0) steps.push({ sound: LOG_SOUND }, { wait: 2 });
@@ -245,14 +249,16 @@ function logSteps(from, to) {
   return steps;
 }
 
-// ticks 116-117: the message and squeeze, then the far side a tick later.
+// ticks 116-118: the message and squeeze, the far side a tick later, and the player let go a tick after that.
 function squeezeSteps(from, to) {
   return [
+    BUSY,
     { msg: { spam: SQUEEZE_MESSAGE } },
     { anim: SQUEEZE_IN },
     { wait: 1 },
     { tele: to },
     { anim: SQUEEZE_OUT },
+    { wait: 1 },
   ];
 }
 
@@ -284,6 +290,7 @@ function attach(api, { hasAccess, entry }) {
 
   function padSteps(from, to, { tile }) {
     return [
+      BUSY,
       ...glide(to, { speed: [30, 49], anim: PAD_DIVE, delay: 20 }),
       collapse(tile, 20),
       { sound: PAD_SOUND, delay: 20 },

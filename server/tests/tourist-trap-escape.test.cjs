@@ -73,6 +73,11 @@ const dropAna = (f) => packAction(I.ANA_IN_A_BARREL, "Drop", 5)(f);
 const talk = (f, npc, picks) => h.converse(f, () => h.talk(f, npc), picks);
 /** Every jump into the mine cart from here on lands (or fails). */
 const jumps = (t, land) => t.mock.method(Math, "random", () => (land ? 0.9 : 0.1));
+/** Searches a cart, gets in and rides to the end of the track; the lines on the way, the last being the box on landing. */
+const rideCart = async (f, cart) => {
+  const out = await play(f, object(2684, cart, "Search"), ["Yes, of course."]);
+  return out.concat(await h.converse(f, async () => { while (ObstacleRunner.isBusy(f.player)) h.tick(f); }));
+};
 const sounds = (f, id) => f.calls.filter((call) => call.name === "sendSoundEffect" && call.args[0] === id);
 const animated = (f, id) => f.animations.filter((animation) => animation.id === id).map((animation) => animation.tick);
 /** Back in the mine, for the barrel to be used on her again. */
@@ -253,14 +258,45 @@ for (const stage of [17, 18, 19, 20, 21, 22, 24, 30]) {
   test(`the mine carts carry a player both ways at stage ${stage}`, async (t) => {
     jumps(t, true);
     const f = actor(t, { at: [3302, 9418, 0], stage });
-    const out = await play(f, object(2684, WEST, "Search"), ["Yes, of course."]);
+    const out = await rideCart(f, WEST);
     assert.ok(out.some((line) => line.includes("You appear in a large open room")), JSON.stringify(out));
     assert.deepEqual(where(f), EAST_LANDING);
     assert.equal(h.stage(f), Math.max(stage, 18));
     assert.equal(animated(f, 5049).length, 1);
-    await play(f, object(2684, EAST, "Search"), ["Yes, of course."]);
+    await rideCart(f, EAST);
     assert.deepEqual(where(f), WEST_LANDING);
     assert.equal(h.stage(f), Math.max(stage, 18));
+  });
+}
+
+for (const [way, cart, at, first, corner, last] of [
+  ["there", WEST, [3302, 9418, 0], [3305, 9417], [3318, 9418], [3318, 9430]],
+  ["back", EAST, [3319, 9431, 0], [3318, 9428], [3317, 9417], [3303, 9417]],
+]) {
+  test(`the ride ${way} runs along the track as the cart, two squares every other tick (rsprox 243/923978 ticks 6267 and 6483)`, async (t) => {
+    jumps(t, true);
+    const f = actor(t, { at, stage: 18 });
+    await play(f, object(2684, cart, "Search"), ["Yes, of course."]);
+    const [jumped] = animated(f, 5049);
+    const seen = new Map();
+    /** Where in the mine the player's square in the copy is. */
+    const inMine = () => { const [x, y] = where(f), area = f.player.getPrivateArea(); return area ? [x - area.getBaseX() + 3296, y - area.getBaseY() + 9408] : null; };
+    let moves = 0, was = inMine();
+    while (ObstacleRunner.isBusy(f.player)) {
+      h.tick(f);
+      const at = f.tick - jumped, now = inMine();
+      seen.set(at, { at: now, looks: f.player.getNpcTransformationId(), carts: f.player.getPrivateArea()?.getObjects?.().filter((o) => o.getId() === 2684).length });
+      if (now && was && String(now) !== String(was)) moves++;
+      was = now;
+    }
+    assert.deepEqual([seen.get(5).looks, seen.get(6).looks, seen.get(36).looks, seen.get(37).looks], [-1, 4676, 4676, -1]);
+    assert.deepEqual(seen.get(8).at, first);
+    assert.deepEqual([seen.get(way === "there" ? 22 : 20).at, seen.get(34).at], [corner, last]);
+    assert.equal(moves, 14);
+    assert.deepEqual([seen.get(36).at, seen.get(37).at], [last, null]);
+    assert.deepEqual(sounds(f, 3214).map((call) => [call.tick - jumped, call.args[1], call.args[2]]), [[8, 21, 30]]);
+    assert.equal(f.player.getPrivateArea(), null);
+    assert.deepEqual(f.calls.filter((call) => call.name === "sendVarbit" && call.args[0] === 12393 && call.args[1] !== 0), [], "never busy");
   });
 }
 
@@ -283,7 +319,7 @@ for (const [side, cart, at] of [["west", WEST, [3302, 9418, 0]], ["east", EAST, 
 
     roll.mock.restore();
     jumps(t, true);
-    await play(f, object(2684, cart, "Search"), ["Yes, of course."]);
+    await rideCart(f, cart);
     assert.deepEqual(where(f), side === "west" ? EAST_LANDING : WEST_LANDING);
     assert.equal(hits.length, 1);
   });
@@ -308,7 +344,7 @@ test("the mine cart: a no stays, a player who hasn't reached the mine gains no p
   const f = actor(t, { at: [3302, 9418, 0], stage: 8 });
   await play(f, object(2684, WEST, "Search"), ["No thanks, it looks pretty dangerous."]);
   assert.ok(where(f)[0] < 3310);
-  await play(f, object(2684, WEST, "Search"), ["Yes, of course."]);
+  await rideCart(f, WEST);
   assert.deepEqual(where(f), EAST_LANDING);
   assert.equal(h.stage(f), 8);
 
@@ -442,9 +478,10 @@ test("two players turn the winch at the same time, and one whose Ana is gone fro
 });
 
 /** Everything that takes more than a tick: where it starts, its click, another object near, and the ticks it holds the player for. */
+const RIDE_TICKS = [0, 1, 3, 6, 8, 21, 34, 36, 37]; // black, the copy, the look, the first move, half way, the end of the track, the landing
 const SCENES = {
-  "the ride east": { at: [3302, 9418, 0], stage: 17, cart: WEST, other: object(2681, [3303, 9418], "Search"), ticks: 4 },
-  "the ride back": { at: [3319, 9431, 0], stage: 20, cart: EAST, ticks: 4 },
+  "the ride east": { at: [3302, 9418, 0], stage: 17, cart: WEST, other: object(2681, [3303, 9418], "Search"), ticks: 38, tries: RIDE_TICKS },
+  "the ride back": { at: [3319, 9431, 0], stage: 20, cart: EAST, ticks: 38, tries: RIDE_TICKS },
   "the fall": { at: [3302, 9418, 0], stage: 17, cart: WEST, falls: true, other: object(2681, [3303, 9418], "Search"), ticks: 8 },
   "the winch": { at: [3281, 3019, 0], stage: 22, lift: true, click: object(...WINCH, "Operate"), other: object(2676, [3302, 3036], "Open"), ticks: 11 },
   "the cave going in": { at: [3280, 9414, 0], stage: 17, click: object(2698, [3281, 9414], "Walk through"), ticks: 5 },
@@ -487,16 +524,17 @@ for (const [name, scene] of Object.entries(SCENES)) {
     const { left } = await playScene(t, scene);
     const again = scene.cart ? object(2684, scene.cart, "Search") : scene.click;
     const step = move([scene.at[0] - 1, scene.at[1]]);
+    const tries = scene.tries ?? Array.from({ length: scene.ticks }, (_, at) => at);
     for (const [what, click] of Object.entries({ "the same click": again, "a walk click": step, "another object": scene.other })) {
       if (!click) continue;
       assert.deepEqual((await playScene(t, scene, click)).left, left, `${what} on every tick`);
-      for (let at = 0; at < scene.ticks; at++) {
+      for (const at of tries) {
         const once = await playScene(t, scene, async (f, tick) => { if (tick === at) await click(f); });
         assert.deepEqual(once.left, left, `${what} on tick ${at}`);
       }
     }
     if (!scene.cart) assert.deepEqual((await playScene(t, scene, undefined, true)).left, left, "a double click");
-    for (let at = 0; at < scene.ticks; at++) {
+    for (const at of tries) {
       const cut = (await playScene(t, scene, (f, tick) => { if (tick === at) logout(f); }, false, at + 1)).left;
       if (scene.lift) assert.deepEqual([cut.where, cut.stage], [left.where, 22], `logged out on tick ${at}`);
       else {

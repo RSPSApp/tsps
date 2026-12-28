@@ -7,6 +7,12 @@ const DARKNESS_TICKS_ATTRIBUTE = "darkness:no-light-ticks";
 // then 1 damage every tick until the player leaves or lights a source.
 const DARKNESS_WARNING_TICKS = 15;
 const DARKNESS_SWARM_TICKS = 30;
+// The first bite is two ticks after the line, then one a tick (rsprox 3199 ticks 10419-10423, 3015 ticks 1111-1115).
+const DARKNESS_BITE_DELAY = 2;
+// insect_swarm with each line, then insect_bites every tick from the one after the second line. None is sent on the tick the
+// darkness ends (rsprox 3199 ticks 10404-10423, 3015 ticks 1096-1115; both end by leaving, not with a light).
+const INSECT_SWARM_SOUND = 1582;
+const INSECT_BITES_SOUND = 1581;
 const DARKNESS_WARNING_MESSAGE = "You hear tiny insects skittering over the ground...";
 const DARKNESS_SWARM_MESSAGE = "Tiny biting insects swarm all over you!";
 
@@ -165,15 +171,15 @@ function containerHasLightSource(container, ids, excludedItem) {
   return false;
 }
 
-function carriesFiremakingCape(player) {
-  const request = { player, skill: "FIREMAKING", inventory: true, result: false };
+function carriesFiremakingCape(player, excludedInventoryItem) {
+  const request = { player, skill: "FIREMAKING", inventory: true, except: excludedInventoryItem, result: false };
   pluginApi?.emitCustomEvent("skillcape:has-perk", request);
   return request.result === true;
 }
 
 /** The summed brightness of what the player carries and wears, at most 3. */
 function brightness(player, excludedInventoryItem) {
-  if (carriesFiremakingCape(player)) return FULL_BRIGHTNESS;
+  if (carriesFiremakingCape(player, excludedInventoryItem)) return FULL_BRIGHTNESS;
   let total = 0;
   const count = (container, ids, excluded) => {
     for (const item of container?.getItems?.() ?? []) {
@@ -188,7 +194,7 @@ function brightness(player, excludedInventoryItem) {
 }
 
 function hasLightSource(player, excludedInventoryItem) {
-  if (containerHasLightSource(player?.getInventory?.(), CARRIED_LIGHT_SOURCE_IDS, excludedInventoryItem) || carriesFiremakingCape(player)) {
+  if (containerHasLightSource(player?.getInventory?.(), CARRIED_LIGHT_SOURCE_IDS, excludedInventoryItem) || carriesFiremakingCape(player, excludedInventoryItem)) {
     return true;
   }
   const equipment = player?.getEquipment?.();
@@ -243,12 +249,11 @@ function refuseLastLight(player, item, message) {
 }
 
 // rsprox captures, local 1000134 tick 372: Drop on the only lit candle in Lumbridge Swamp Caves keeps it, with this game
-// message and no drop sound.
+// message and no drop sound. So does a max cape (rsprox 3199 tick 10362).
 const LAST_LIGHT_DROP_MESSAGE = "Dropping that would leave you without a light source.";
 
 /** Drop policy: the last carried light in a dark area stays in the inventory. */
 function dropLastLight(event) {
-  if (!CARRIED_LIGHT_SOURCE_IDS.has(event.itemId)) return;
   if (refuseLastLight(event.player, event.item, LAST_LIGHT_DROP_MESSAGE)) event.handled = true;
 }
 
@@ -263,7 +268,7 @@ function darknessTickMessage(ticks) {
 }
 
 function takesDarknessDamage(ticks) {
-  return ticks >= DARKNESS_SWARM_TICKS;
+  return ticks >= DARKNESS_SWARM_TICKS + DARKNESS_BITE_DELAY;
 }
 
 function clearDarknessTimer(player) {
@@ -315,6 +320,9 @@ function processDarkness(player, area, level = darknessLevel(player, area)) {
   const message = darknessTickMessage(ticks);
   if (message) {
     player.sendMessage(message);
+    player.getPacketSender().sendSoundEffect(INSECT_SWARM_SOUND, 1, 0, 0);
+  } else if (ticks > DARKNESS_SWARM_TICKS) {
+    player.getPacketSender().sendSoundEffect(INSECT_BITES_SOUND, 1, 0, 0);
   }
   if (takesDarknessDamage(ticks)) {
     player

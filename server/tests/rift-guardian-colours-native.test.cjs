@@ -45,3 +45,58 @@ test('GOTR eligibility excludes altar recolours and unlocks as well as pet award
 test('saved login restores lock/unlock varbits and exact physical colour for native Pick-up',async t=>{const f=actor(t),n=await summon(f);t.mock.method(Math,'random',()=>0.99);await altar(t,f,'air_altar');f.p.setAttribute('pets:rift-locked',true);const save=PlayerSave.fromPlayer(f.p);PM.emitPlayerLogout({player:f.p,username:f.p.getUsername()});const g=actor(t);save.applyToPlayer(g.p);PM.emitPlayerLogin({player:g.p,username:g.p.getUsername(),isNewAccount:false});const restored=g.p.getAttribute('pets:current');assert.equal(restored.getId(),npcId('skillpet_runecrafting_air'));assert.equal(g.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('skillpet_runecrafting_locked')),1);assert.equal(g.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('skillpet_runecrafting_air_unlocked')),1);await action(g,restored,'Pick-up');assert.equal(g.p.getInventory().getAmount(item('skillpetrunecrafting_air')),1);});
 test('a native confirmation continued after the owner dies cannot commit a lock',async t=>{const f=actor(t),n=await summon(f);await colourDialogue(f,n);await cont(f,231);await choose(f,1);assert.equal(text(f),'I want you to stay this colour instead.');f.p.setHitpoints(0);await cont(f,217);assert.notEqual(f.p.getAttribute('pets:rift-locked'),true);});
 test('a native confirmation cannot change locking during a trade',async t=>{const f=actor(t),n=await summon(f);await colourDialogue(f,n);await cont(f,231);await choose(f,1);f.p.setStatus(core.PlayerStatus.TRADING);await cont(f,217);assert.notEqual(f.p.getAttribute('pets:rift-locked'),true);f.p.setStatus(core.PlayerStatus.NONE);});
+
+// The Greatish guardian (Wiki: Guardian's eye, Transcript:Guardian's eye), the Ourania Altar and the poke's line (Wiki: Rift guardian).
+const box=f=>(f.p.getDialogueManager().getCurrent()?.getText?.()??'').replace(/\s+/g,' ');
+async function eyeOn(f,n){const id=item('guardians_eye');f.p.getPacketSender().sendInterfaceRemoval();n.setLocation(new core.Location(f.p.getLocation().getX()+1,f.p.getLocation().getY(),0));await send(f,{type:'item_on_npc',targetIndex:n.getIndex(),itemId:id,slot:f.p.getInventory().getSlotForItemId(id),widgetId:149<<16});}
+test("the Guardian's eye asks, then is used up for the Greatish guardian, which is unlocked for good",async t=>{
+  const f=actor(t),n=await summon(f),eye=item('guardians_eye'),greatish=npcId('skillpet_runecrafting_gotr');
+  f.p.getInventory().add(new core.Item(eye,2),true);
+  await eyeOn(f,n);
+  assert.equal(f.p.getDialogueManager().getCurrent().getTitle(),'Transform your pet to look like the Great Guardian?');
+  await choose(f,2);
+  assert.deepEqual([n.getId(),f.p.getInventory().getAmount(eye)],[npcId('skillpet_runecrafting_fire'),2],'No. keeps both');
+  await eyeOn(f,n);await choose(f,1);
+  assert.deepEqual([n.getId(),f.p.getInventory().getAmount(eye)],[greatish,1]);
+  assert.deepEqual(f.p.getAttribute('pets.owned'),[item('skillpetrunecrafting_gotr')]);
+  assert.equal(f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('skillpet_runecrafting_gotr_unlocked')),1);
+  await eyeOn(f,n);
+  assert.equal(f.p.getInventory().getAmount(eye),1,'a second eye is not used up');
+  // An altar still recolours it, and it can be picked again from Metamorphosis.
+  t.mock.method(Math,'random',()=>0.99);await altar(t,f,'air_altar');
+  assert.equal(n.getId(),npcId('skillpet_runecrafting_air'));
+  await action(f,n,'Metamorphosis');
+  await send(f,{type:'dialogue_continue',widgetId:core.CacheDefinitions.getComponentId('menu:lj_layer1'),childIndex:2});
+  assert.equal(n.getId(),greatish,'after the air and fire altars');
+  await action(f,n,'Pick-up');
+  assert.equal(f.p.getInventory().getAmount(item('skillpetrunecrafting_gotr')),1);
+});
+test("someone else's guardian does not take the eye",async t=>{const f=actor(t),g=actor(t),n=await summon(f),eye=item('guardians_eye');g.p.getInventory().add(new core.Item(eye),true);await eyeOn(g,n);assert.notEqual(g.p.getDialogueManager().getCurrent()?.getTitle?.(),'Transform your pet to look like the Great Guardian?');assert.deepEqual([n.getId(),g.p.getInventory().getAmount(eye)],[npcId('skillpet_runecrafting_fire'),1]);});
+test('the Ourania Altar turns it one random colour, whatever is made, but never wrath, and leaves a locked one alone',async t=>{
+  const f=actor(t),n=await summon(f);
+  const seen=new Set();
+  for(let i=0;i<14;i++){const mock=t.mock.method(Math,'random',()=>(i+0.5)/14);PM.emitCustomEvent('runecrafting:ourania',{player:f.p});mock.mock.restore();seen.add(n.getId());}
+  assert.equal(seen.size,14);assert.equal(seen.has(npcId('skillpet_runecrafting_wrath')),false);assert.equal(seen.has(npcId('skillpet_runecrafting_gotr')),false);
+  f.p.setAttribute('pets:rift-colours',['fire']);
+  t.mock.method(Math,'random',()=>0.99);
+  await altar(t,f,'rc_zmi_dungeon_cracked_center_altar');
+  assert.equal(n.getId(),npcId('skillpet_runecrafting_blood'),'the last of the fourteen');
+  assert.equal(f.p.getAttribute('pets:rift-colours').length,2,'one colour, not one for each rune');
+  f.p.setAttribute('pets:rift-locked',true);
+  t.mock.method(Math,'random',()=>0);
+  await altar(t,f,'rc_zmi_dungeon_cracked_center_altar');
+  assert.equal(n.getId(),npcId('skillpet_runecrafting_blood'));
+});
+test("Hey! What's that? tells of the poke between the two lines",async t=>{
+  const f=actor(t),n=await summon(f);
+  await action(f,n,'Talk-to');await choose(f,3);
+  assert.equal(box(f),"Hey! What's that!");await cont(f,217);
+  assert.equal(box(f),"You quickly poke your hand through the rift guardian's rift.");await cont(f,229);
+  assert.equal(box(f),'Huh, what?! Where?');
+});
+test('the Greatish guardian has its own talk, and the colour-changing one',async t=>{
+  const f=actor(t),n=await summon(f,'skillpetrunecrafting_gotr');
+  await action(f,n,'Talk-to');await choose(f,1);
+  assert.equal(box(f),'How are you doing today?');
+  await colourDialogue(f,n);assert.match(text(f),/^If you take me to a Runecrafting Altar/);
+});

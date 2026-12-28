@@ -24,14 +24,15 @@ of the bank. `Pray-at` recharges Prayer for blood. Handled in
   with sound 518, delay 20. The hit isn't capped, so it can kill. Dead or dying players get nothing.
 - Full Prayer: the game message only, with "Prayer Points" as the altars write it since revision 240.
 - `altars:prayed` is emitted with the restored points, as other altars do.
+- The Old School Museum's display copy shares id 39234 (at 2985,9976): it restores all Prayer and
+  takes no Hitpoints (Wiki). Ours: it says the altars' "You recharge your Prayer Points.", since no
+  recording shows its own line.
 - Logging out with a sacrifice still to land: the Logout button is refused ("You can't log out
   right now.") until the hit has landed, so it can still kill. A dropped connection takes the
   sacrifice before the save instead (the hit queue drops an unregistered player's damage).
 
 ## Not covered
 
-- The Old School Museum's display copy shares id 39234 (at 2985,9976). The Wiki says it doesn't
-  damage, but no recording shows its message, so it is left unhandled.
 - Whether the sacrifice's 1-3 is uniform: the Wiki gives only the range; ours is uniform. The one
   recorded sacrifice was 1.
 - Ours: a sacrifice taken on a dropped connection leaves at least 1 Hitpoint, since a saved player

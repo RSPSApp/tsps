@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Sins of the Father",
+  "note": "2026-12-28, fix/tier-three-bonus-damage: the vampyre tiers judge a weapon's whole attack, its special attack and ammunition effects included. Efaritay's aid still lets other weapons hurt tier 2. Spells, the cannon, thralls, recoil, Vengeance, poison, burns and bleeds are unchanged. Sources: OSRS Wiki Vampyre (attribute), Vyrewatch Sentinel and Dark bow; no recording shows these effects on a tier 2 or 3 vampyre. Verification: see PR.",
+  "implementedIn": [
+    "server/plugins/combat/effects/Vampyrebane.EquipmentEffects.js",
+    "server/tests/vampyrebane-special-damage.test.cjs"
+  ]
+}

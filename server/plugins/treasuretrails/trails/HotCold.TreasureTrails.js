@@ -12,7 +12,7 @@ const { attachDig, isDig, playDig } = require("./Dig.TreasureTrails");
 const League = require("./LeagueAreas.TreasureTrails");
 // The beginner device's bands and Feel lines are the master device's too (Wiki "Treasure Trails/Guide/Hot
 // Cold", rsprox 236/3931).
-const { reading, playFeelSound } = require("../beginner/Runtime.BeginnerTreasureTrails");
+const { reading, playFeelSound, helpHotCold } = require("../beginner/Runtime.BeginnerTreasureTrails");
 const MAKING_HISTORY = "making_history";
 const NO_HISTORY = "treasure-trails-master-when-player-has-not-completed-making-history";
 // Chathead animations and lines of the recorded talks (rsprox 1034 ticks 2338-2352, 2473-2484, 2640-2655, 2770-2772).
@@ -162,8 +162,10 @@ function feel(event, random = Math.random) {
   const current = distance(location(player), target.location);
   player.sendMessage(reading(current, trail.state.previous));
   playFeelSound(core, player, current);
+  helpHotCold(core, player, current, trail.state.previous);
   trail.item.setMetaValue(Runtime.metaKey(trail.tier), { ...trail.state, previous: current });
   player.getInventory().refreshItems();
+  Runtime.sendMasterProgress(player);
   const damage = DAMAGE[0] + Math.floor(random() * (DAMAGE[1] - DAMAGE[0] + 1));
   player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
   player.sendMessage(HURTS);

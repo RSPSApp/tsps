@@ -33,10 +33,11 @@ function shipTile(ship) {
   return new (coreApi().Location)(ship.boat.tileX, ship.boat.tileY, ship.boat.level);
 }
 
+/** The player and everyone who sees both boats. */
 function viewersFor(player, attackerBoat, targetBoat) {
-  const boat = coreApi().BoatManager;
-  return [player, ...player.getLocalPlayers().filter((other) =>
-    boat.canSeeBoat(other, attackerBoat) && boat.canSeeBoat(other, targetBoat))];
+  const { boatViewers } = require("./SailingContent.Sailing");
+  const target = new Set(boatViewers(player, targetBoat));
+  return boatViewers(player, attackerBoat).filter((viewer) => target.has(viewer));
 }
 
 /** Attack (op2) on a hostile static ship: the manned cannon fires at it. */
@@ -157,11 +158,13 @@ function damagePlayerBoat(player, damage, { ship, target, creature, losesCargo =
 
 function tickHostileShips() {
   const now = coreApi().World.getProcessCycle();
+  const crew = require("./seacombat/EnemyCrew.SeaCombat");
   for (const ship of StaticShips.all()) {
     if (!ship.definition.hostile) continue;
-    if (now < (ship.nextFireTick ?? 0)) continue;
     const target = targetFor(ship);
     if (!target) continue;
+    crew.shootAt(ship, target.player, coreApi());
+    if (now < (ship.nextFireTick ?? 0) || !crew.mansCannons(ship)) continue;
     ship.nextFireTick = now + ENEMY_ATTACK_INTERVAL_TICKS;
     fireHostileCannon(ship, target);
   }

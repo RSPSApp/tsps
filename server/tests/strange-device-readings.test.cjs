@@ -12,6 +12,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 CachePipeline.initialize();
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerStatus } = require("../dist/game/model/PlayerStatus");
 const core = PluginManager.getCoreApi();
 const BeginnerPlugin = require("../plugins/treasuretrails/BeginnerTreasureTrails.plugin");
 const Beginner = require("../plugins/treasuretrails/beginner/Runtime.BeginnerTreasureTrails");
@@ -47,13 +48,15 @@ function attach(plugin) {
 function login() {
   const player = new Player(null);
   player.setUsername("Tester");
-  const messages = [], sounds = [], boxes = [];
-  const sender = new Proxy({}, { get: (_target, key) => key === "sendSoundEffect" ? id => { sounds.push(id); return sender; } : () => sender });
+  const messages = [], sounds = [], boxes = [], scripts = [], vars = {};
+  const calls = { sendSoundEffect: id => sounds.push(id), sendClientScript: (...args) => scripts.push(args),
+    sendConfig: (id, value) => { vars[id] = value; }, sendVarbit: (id, value) => { vars[`bit ${id}`] = value; } };
+  const sender = new Proxy({}, { get: (_target, key) => (...args) => { calls[key]?.(...args); return sender; } });
   player.getPacketSender = () => sender;
   player.sendMessage = text => messages.push(text);
   player.getDialogueManager = () => ({ startDialogues: chain => boxes.push(...[...chain.getDialogues().values()]
     .filter(entry => entry.getText?.()).map(entry => [entry.constructor.name, entry.getText()])) });
-  return Object.assign(player, { messages, sounds, boxes });
+  return Object.assign(player, { messages, sounds, boxes, scripts, vars });
 }
 
 const at = (player, target, dx) => player.setLocation(new core.Location(target.x + dx, target.y, target.z));
@@ -67,6 +70,10 @@ const WALK = [
   [600, "The device is ice cold, but colder than last time.", "ICE_COLD", "COLDER", 1199],
   [2, "The device is visibly shaking and burns to the touch. This must be the spot.", "VISIBLY_SHAKING", null, 1197],
 ];
+/** What the clue helper is told of the walk: here, the last Feel's tile, the distance now and then (rsprox 235/1043, 236/3931). */
+const packed = (target, dx) => (target.z << 28) | ((target.x + dx) << 14) | target.y;
+const HELPER = (target, before) => WALK.map(([dx], i) => [6473, packed(target, dx), i ? packed(target, WALK[i - 1][0]) : before, dx, i ? WALK[i - 1][0] : 0]);
+const LAST_COORD = C.getVarpId("trail_hotcold_last_check_coord"), PREV_DISTANCE = `bit ${C.getVarbitId("master_clue_prev_distance")}`;
 const word = key => key.toLowerCase().replace("_", " ");
 
 test("the beginner strange device sends live OSRS's readings, which RuneLite's hot/cold solver reads", () => {
@@ -89,6 +96,8 @@ test("the beginner strange device sends live OSRS's readings, which RuneLite's h
     assert.deepEqual(runeLiteReads(said), { temperature: word(temperature), change });
   }
   assert.equal(scroll.getMetaValue(Beginner.TRAIL_META).previous, 2, "the last distance is kept on the clue");
+  assert.deepEqual(player.scripts, HELPER(target.location, -1));
+  assert.equal(player.vars[LAST_COORD], packed(target.location, 2));
 });
 
 test("the master strange device sends the same readings before it hurts", () => {
@@ -102,15 +111,43 @@ test("the master strange device sends the same readings before it hurts", () => 
   const device = new core.Item(C.getObjId("master_device"), 1);
   player.getInventory().setItem(1, device);
   const event = { player, slot: 1, item: device, itemId: device.getId() };
+  player.setAttribute("treasure-trails:last-feel", 41864379); // felt on an earlier clue
   for (const [dx, said, temperature, change, sound] of WALK) {
     player.messages.length = 0;
     player.sounds.length = 0;
     at(player, target.location, dx);
     assert.equal(feel(event), true);
+    assert.deepEqual([player.vars[LAST_COORD], player.vars[PREV_DISTANCE]], [packed(target.location, dx), dx]);
     assert.deepEqual(player.sounds, [sound]);
     assert.deepEqual(player.messages, [said, "The power of the strange device hurts you in the process."]);
     assert.deepEqual(runeLiteReads(said), { temperature: word(temperature), change });
   }
+  assert.deepEqual(player.scripts, HELPER(target.location, 41864379));
+});
+
+test("a banked master clue keeps its steps left, won fight and last distance for the clue helper", () => {
+  attach(TrailsPlugin);
+  const player = login();
+  const jorral = Runtime.data(MASTER).steps.find(entry => entry.key === "cluehelper_cryptic_master_jorral");
+  const scroll = new core.Item(jorral.itemId, 1).setMetaValue(Runtime.metaKey(MASTER),
+    { version: 1, token: "banked", revision: 0, completed: 2, length: 7, row: jorral.row, defeated: true, previous: 42 });
+  player.getInventory().setItem(0, scroll);
+  const sent = () => ["trail_length_master", "master_clue_progress", "master_clue_prev_distance"].map(name => player.vars[`bit ${C.getVarbitId(name)}`]);
+  const login_ = () => { for (const key of Object.keys(player.vars)) delete player.vars[key]; Runtime.restore({ player }); };
+  login_();
+  assert.deepEqual(sent(), [5, 1, 42], "carried");
+  core.Bank.deposit(player, jorral.itemId, 0, 1, true);
+  assert.equal(player.getInventory().getAmount(jorral.itemId), 0);
+  login_();
+  assert.deepEqual(sent(), [5, 1, 42], "banked");
+  const tab = core.Bank.getTabForItem(player, jorral.itemId);
+  player.getInterfaceId = () => core.Bank.MAIN_INTERFACE_ID;
+  player.setStatus(PlayerStatus.BANKING);
+  core.Bank.withdraw(player, jorral.itemId, player.getBank(tab).getSlotForItemId(jorral.itemId), 1, tab);
+  assert.equal(player.getInventory().getAmount(jorral.itemId), 1);
+  assert.deepEqual(sent(), [5, 1, 42], "nothing to correct on the way out");
+  login_();
+  assert.deepEqual(sent(), [5, 1, 42], "carried again");
 });
 
 test("each temperature band plays its recorded history_key synth", () => {

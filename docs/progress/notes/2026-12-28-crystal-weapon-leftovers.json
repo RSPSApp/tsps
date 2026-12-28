@@ -1,0 +1,13 @@
+{
+  "item": "Armour & jewellery/Crystal armour",
+  "note": "2026-12-28, branch fix/crystal-weapon-leftovers: Conwenna and Reese sing the celestial signet for 150 crystal shards without the levels (Wiki, Celestial signet, revision 15370758). Brimstail's singing bowl opens the ordinary crystal singing menu, with the crystal saw, its own animation, the camera shot of #10455 and live's box six ticks later (rsprox 230/310 ticks 1473-1484 and 1769-1779), and the crystal bridge to it can be walked across (1467-1469, 1499-1500), which nothing answered before. The Path of Glouphrie's bowl does the same once there is no chime seed to sing (Wiki, Singing bowl). Task statuses unchanged.",
+  "implementedIn": [
+    "server/docs/crystal-singing.md",
+    "server/plugins/items/CrystalSinging.plugin.js",
+    "server/plugins/quests/quests/EyesOfGlouphrie.Quest.js",
+    "server/plugins/quests/quests/PathOfGlouphrie.Quest.js",
+    "server/plugins/skills/shootingstars/CelestialRing.ShootingStars.js",
+    "server/tests/crystal-singing-weapons.test.cjs",
+    "server/tests/eyes-of-glouphrie-singing-bowl.test.cjs"
+  ]
+}

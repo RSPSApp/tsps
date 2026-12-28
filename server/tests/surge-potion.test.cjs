@@ -181,6 +181,91 @@ test("a house pool, the free-for-all portal and a death end the wait: 1, then 0 
   }
 });
 
+test("in a PvP area the energy comes six ticks later, unless they are more than 15 tiles away (Wiki, 29 May 2025)", async (t) => {
+  const f = actor(t);
+  const wait = (ticks) => { for (let i = 0; i < ticks; i++) core.TaskManager.process(); };
+  for (const [moved, after] of [[15, 25], [16, 0]]) {
+    f.p.setLocation(new core.Location(3100, 3600, 0));
+    f.p.setSpecialPercentage(0);
+    f.p.setAttribute(Surge._test.TICKS_LEFT_ATTRIBUTE, 0);
+    f.p.getTimers().cancel?.(core.TimerKey.POTION);
+    f.inv.resetItems().add(new core.Item(I.SURGE_POTION_4_, 1));
+    tick(f, 5);
+    await drink(f);
+    assert.equal(f.timer(), 50);
+    f.p.setLocation(new core.Location(3100 + moved, 3600, 0));
+    wait(5);
+    assert.equal(f.p.getSpecialPercentage(), 0, "not yet");
+    wait(1);
+    assert.equal(f.p.getSpecialPercentage(), after, `${moved} tiles away`);
+  }
+});
+
+test("entering and leaving the Colosseum end the wait, and it stands still between waves there (Wiki)", (t) => {
+  const { start } = require("../plugins/minigames/colosseum/Run.Colosseum");
+  const f = actor(t);
+  f.p.setAttribute(Surge._test.TICKS_LEFT_ATTRIBUTE, 300);
+  const run = start(f.p);
+  assert.equal(f.timer(), 1);
+  tick(f);
+  assert.equal(f.timer(), 0, "it runs out before the first wave");
+  f.p.setAttribute(Surge._test.TICKS_LEFT_ATTRIBUTE, 300);
+  run.stage = "wave";
+  tick(f, 10);
+  assert.equal(f.timer(), 29);
+  run.wave = 1;
+  for (const stage of ["intermission", "starting"]) {
+    run.stage = stage;
+    tick(f, 20);
+    assert.equal(f.timer(), 29, stage);
+  }
+  run.end("left");
+  assert.equal(f.timer(), 1);
+});
+
+test("the wait stands still between Doom of Mokhaiotl's levels and between Inferno waves (Wiki)", (t) => {
+  const doom = require("../plugins/bosses/doom/Run.DoomOfMokhaiotl");
+  const inferno = require("../plugins/minigames/inferno/Run.Inferno");
+  const f = actor(t);
+  const left = () => f.p.getAttribute(Surge._test.TICKS_LEFT_ATTRIBUTE);
+  const counted = () => { f.p.setAttribute(Surge._test.TICKS_LEFT_ATTRIBUTE, 300); tick(f, 3); return 300 - left(); };
+  const run = doom.start(f.p);
+  for (const [stage, level, ticks] of [["waiting", 1, 3], ["fight", 1, 3], ["burrowing", 1, 0], ["hole", 1, 0], ["descending", 1, 0], ["waiting", 2, 0], ["fight", 2, 3]]) {
+    Object.assign(run, { stage, level });
+    assert.equal(counted(), ticks, `Doom ${stage}, level ${level}`);
+  }
+  run.end("left");
+  inferno.enter(f.p);
+  const session = inferno.sessionOf(f.p);
+  Object.assign(session, { waveStartAt: -1, nextWaveAt: cycle + 1000 });
+  assert.equal(counted(), 3, "before the first wave");
+  Object.assign(session, { wave: 2, waveStartAt: cycle });
+  assert.equal(counted(), 0, "between waves");
+  session.paused = true;
+  session.nextWaveAt = -1;
+  assert.equal(counted(), 0, "paused to log out");
+  inferno.leave(f.p);
+  f.p.setLocation(new core.Location(2271, 5341, 0));
+  f.p.setAttribute("inferno:wave", 35);
+  inferno.resumeRun({ player: f.p });
+  assert.deepEqual([inferno.sessionOf(f.p)?.wave, inferno.sessionOf(f.p)?.waveStartAt], [35, -1]);
+  assert.equal(counted(), 0, "logged in again, before the next wave");
+  inferno.leave(f.p);
+});
+
+test("the wait ends on entering the Echo Sol Heredit fight, with no wave to pause it (Wiki)", (t) => {
+  const { start } = require("../plugins/minigames/colosseum/Run.Colosseum");
+  const f = actor(t);
+  f.p.setAttribute(Surge._test.TICKS_LEFT_ATTRIBUTE, 300);
+  const run = start(f.p, { echoToken: "echo" });
+  assert.equal(run.stage, "starting");
+  assert.equal(f.timer(), 1);
+  tick(f);
+  assert.equal(f.timer(), 0);
+  assert.equal(f.messages.filter((line) => line === READY).length, 1);
+  run.end("left");
+});
+
 test("a death in a raid keeps the wait (Wiki)", async (t) => {
   const f = actor(t);
   f.p.setSpecialPercentage(0);

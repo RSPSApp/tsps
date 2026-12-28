@@ -76,8 +76,8 @@ function assertFellOutside(client, message) {
 const untilFade = (raid, client) => cox.until(() => raid.players.has(client.player));
 
 test("dying while the raid is being built keeps a player outside, and they can walk in again", async (t) => {
-  // The tick after the click handles it; the raid takes 3 more to build, and the fade one.
-  for (const wait of [1, 2, 3]) {
+  // The tick after the click handles it, the next one fades and the one after that they are in (rsprox 2528 t421-423).
+  for (const wait of [1]) {
     const { party, clients: [leader] } = await outside(t, 1);
     await clickEnter(leader);
     let raid = null;
@@ -156,7 +156,7 @@ test("whoever the raid is being built for gets in though someone else dies on th
 
 test("a teleport cast on the way in takes the player away, and the raid leaves them there", async (t) => {
   const { widgetId } = cox.core.CacheDefinitions.getSpellByName("Varrock Teleport");
-  for (const wait of [1, 2, 3]) {
+  for (const wait of [0, 1]) {
     const { party, clients: [leader] } = await outside(t, 1);
     const { player, connection } = leader;
     for (const [rune, amount] of [[556, 3], [554, 1], [563, 1]]) cox.give(leader, rune, amount);
@@ -172,7 +172,7 @@ test("a teleport cast on the way in takes the player away, and the raid leaves t
 });
 
 test("an Ectophial emptied on the way in takes the player away, never into the raid", async (t) => {
-  for (const wait of [1, 2, 3]) {
+  for (const wait of [1]) {
     const { party, clients: [leader, general] } = await outside(t, 2);
     cox.give(leader, ECTOPHIAL);
     await clickEnter(leader);
@@ -252,21 +252,22 @@ test("clicking Enter again on the way in changes nothing", async (t) => {
       cox.ticks(1);
       if (arrived === null && party.raid != null && inside(party.raid, leader)) arrived = tick;
     }
-    assert.deepEqual([arrived, inside(party.raid, leader)], [4, true], `again after ${again} ticks: in with the first click, and there to stay`);
+    assert.deepEqual([arrived, inside(party.raid, leader)], [2, true], `again after ${again} ticks: in with the first click, and there to stay`);
   }
 });
 
-test("a leader who dies as a reload puts them out isn't carried into the new raid", async (t) => {
+test("a leader who dies between a reload's two raids isn't carried into the new one", async (t) => {
   const { party, clients: [leader] } = await outside(t, 1);
   await clickEnter(leader);
   cox.until(() => party.raid != null && inside(party.raid, leader));
   party.raid.reload(leader.player);
-  cox.until(() => cox.Shared.onMount(leader.player));
   strike(leader);
   cox.ticks(DEATH);
+  assert.ok(leader.player.getHitpoints() > 0, "up again");
   assert.equal(cox.RaidState.raidOf(leader.player) == null, true, "in no raid");
   assert.equal(marked(leader), false);
-  assert.ok(Gravestones.grave(leader.player), "with a grave outside");
+  assert.equal(cox.Shared.onMount(leader.player), true);
+  assert.equal(ITEMS.filter((id) => cox.amount(leader, id) > 0).length, ITEMS.length, "still the raid's safe death");
 });
 
 test("a raider login puts back is let in as before", async (t) => {

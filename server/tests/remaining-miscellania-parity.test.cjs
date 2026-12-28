@@ -77,7 +77,7 @@ function harness(questModule, completedQuests = new Set()) {
   const quest = registered.at(-1);
 
   function player() {
-    const attributes = new Map(), items = new Map(), bankItems = new Map(), varbits = new Map(), configs = new Map(), strings = new Map(), messages = [], xp = [], cameras = [];
+    const attributes = new Map(), items = new Map(), bankItems = new Map(), varbits = new Map(), configs = new Map(), strings = new Map(), messages = [], xp = [], cameras = [], animations = [], sounds = [];
     let location = new core.Location(2502, 3852, 1), registered = true;
     const sender = new Proxy({
       sendVarbit: (id, value) => { varbits.set(id, value); return sender; },
@@ -87,6 +87,7 @@ function harness(questModule, completedQuests = new Set()) {
       sendCameraLookAt: (...args) => { cameras.push(['look', ...args]); return sender; },
       sendTypedMessage: (type, text) => { messages.push(text); return sender; },
       sendCameraReset: () => { cameras.push(['reset']); return sender; },
+      sendSound: (id) => { sounds.push(id); return sender; },
     }, { get: (target, key) => target[key] ?? (() => sender) });
     const inventory = {
       getAmount: (id) => items.get(id) ?? 0,
@@ -102,7 +103,7 @@ function harness(questModule, completedQuests = new Set()) {
       },
     };
     const p = {
-      attributes, items, bankItems, varbits, configs, strings, messages, xp, cameras,
+      attributes, items, bankItems, varbits, configs, strings, messages, xp, cameras, animations, sounds,
       getAttribute: (key) => attributes.get(key),
       setAttribute: (key, value) => attributes.set(key, value),
       getUsername: () => 'Tester', getDisplayName: () => 'Tester',
@@ -114,6 +115,8 @@ function harness(questModule, completedQuests = new Set()) {
       getLocation: () => location,
       moveTo: (value) => { location = value; },
       sendMessage: (message) => messages.push(message),
+      performAnimation: (animation) => animations.push(animation.getId()),
+      getHitpoints: () => 99,
       isRegistered: () => registered,
       getTeleportSerial: () => 0,
       setRegistered: (value) => { registered = value; },
@@ -127,6 +130,7 @@ function harness(questModule, completedQuests = new Set()) {
     api, hooks, events, tasks, transcripts, spawned, removed, ground, quest, registered, player,
     namedNpc, anyNpc, zoneEnter, zoneExit, groundClicks,
     variantAll: (npcId, p) => (hooks.onNpcDialogueVariant ?? []).map((fn) => fn({ player: p, npcId })).find(Boolean) ?? null,
+    login: (p) => { for (const fn of hooks.onPlayerLogin ?? []) fn({ player: p }); },
     emit: (name, event) => { for (const fn of events[name] ?? []) fn(event); },
     variant: (npcId, p) => (hooks.onNpcDialogueVariant ?? []).find(Boolean)?.( { player: p, npcId }),
     choice: (p, npcId, option) => api.emitCustomEvent('npc-dialogue:choice', { player: p, npcId, option }),
@@ -243,6 +247,7 @@ test('Throne of Miscellania: start gate, courtship varbits and emote gates', () 
 
   p.items.set(I.ASSORTED_FLOWERS, 1);
   h.itemOnNpc(p, N.PRINCE_BRAND, I.ASSORTED_FLOWERS);
+  h.line(p, N.PRINCE_BRAND, "Thank you! They're lovely!").before();
   assert.equal(p.items.get(I.ASSORTED_FLOWERS), 0);
   assert.equal(p.varbits.get(94), 1);
   assert.equal(p.varbits.get(73), 14);
@@ -271,6 +276,7 @@ test('Throne of Miscellania: start gate, courtship varbits and emote gates', () 
   assert.equal(p.varbits.get(73), 23);
   p.items.set(I.CAKE, 1);
   h.itemOnNpc(p, N.PRINCE_BRAND, I.CAKE);
+  h.line(p, N.PRINCE_BRAND, "Thank you! It's lovely!").before();
   assert.equal(p.varbits.get(95), 1);
   assert.equal(p.varbits.get(73), 24);
   assert.match(h.variant(N.PRINCE_BRAND, p).variant, /after-giving-him-cake$/);
@@ -705,7 +711,7 @@ test('Royal Trouble: reading the diary marks one chapter per read', () => {
   assert.equal(p.varbits.get(2150) ?? 0, 0, 'the first read does not mark every chapter');
   h.itemAction(p, I.BURNT_DIARY);
   assert.equal(p.varbits.get(2150), 1, 'the second read advances to chapter 2');
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.equal(p.varbits.get(2149), 1, 'login restores the read chapters');
   assert.equal(p.varbits.get(2150), 1);
 });
@@ -719,13 +725,13 @@ test('Royal Trouble: dropped scroll and prop are recoverable, relog restores var
   p.attributes.set('royal-trouble:royal-etc', 20);
   p.attributes.set('royal-trouble:etc-items-returned', 6);
   p.attributes.set('royal-trouble:knows-teens', 1);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.equal(p.varbits.get(2141), 50);
   assert.equal(p.varbits.get(2142), 20);
   assert.equal(p.varbits.get(2158), 6);
   assert.equal(p.varbits.get(2161), 1);
   p.attributes.set('royal-trouble:royal-misc', 0);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.equal(p.varbits.get(2141), 0);
 });
 
@@ -780,7 +786,7 @@ test('Royal Trouble death and lost-item paths recover the boss and the prop', ()
   assert.equal(p.items.get(I.MINING_PROP), 1, 'Donal returns a lost prop');
 });
 
-test('Throne of Miscellania: a lobster catch beside Frodi is handed in automatically', (t) => {
+test('Throne of Miscellania: a fish caught for Frodi counts by chance, other work every time', (t) => {
   t.mock.method(Math, 'random', () => 0);
   const done = new Set(); completeThronePrerequisites(done);
   const h = harness(throne(), done), p = h.player();
@@ -788,12 +794,11 @@ test('Throne of Miscellania: a lobster catch beside Frodi is handed in automatic
   p.attributes.set('throne-of-miscellania:approval-native', 32);
   p.moveTo(new core.Location(2573, 3855, 0));
 
-  // The fishing plugin has already landed the catch before it emits the event.
+  // Fishing handed it over as it was caught, so a lobster already in the pack stays.
   p.items.set(I.RAW_LOBSTER, 1);
   h.emit('fishing:success', { player: p, skill: core.Skill.FISHING, itemId: I.RAW_LOBSTER });
-  assert.equal(p.items.get(I.RAW_LOBSTER), 0);
+  assert.equal(p.items.get(I.RAW_LOBSTER), 1);
   assert.equal(p.varbits.get(72), 33);
-  assert.equal(p.messages.at(-1), 'You catch a lobster and give it to Fisherman Frodi.');
 
   // Other fish keep generic support and are not consumed.
   p.items.set(I.RAW_SHARK, 1);
@@ -806,18 +811,15 @@ test('Throne of Miscellania: a lobster catch beside Frodi is handed in automatic
   h.emit('woodcutting:success', { player: p, skill: core.Skill.WOODCUTTING });
   assert.equal(p.varbits.get(72), 36);
 
-  // Away from Frodi the catch stays in the inventory.
-  p.moveTo(new core.Location(2520, 3880, 0));
-  p.items.set(I.RAW_LOBSTER, 1);
+  Math.random.mock.mockImplementation(() => 0.5);
   h.emit('fishing:success', { player: p, skill: core.Skill.FISHING, itemId: I.RAW_LOBSTER });
-  assert.equal(p.items.get(I.RAW_LOBSTER), 1);
-  assert.equal(p.varbits.get(72), 37);
+  assert.equal(p.varbits.get(72), 36, 'the other half of the catches');
 
   // Before the support stage nothing changes.
   h.quest.setStage(p, 80);
   h.emit('fishing:success', { player: p, skill: core.Skill.FISHING, itemId: I.RAW_LOBSTER });
   assert.equal(p.items.get(I.RAW_LOBSTER), 1);
-  assert.equal(p.varbits.get(72), 37);
+  assert.equal(p.varbits.get(72), 36);
 });
 
 test('Throne of Miscellania: native approval survives login and legacy percentages migrate once', () => {
@@ -965,7 +967,15 @@ test('Royal Trouble: the tunnel lands on the captured walkable ledge', () => {
   const h = harness(royal(), new Set(['fremennik_trials', 'heroes_quest', 'throne_of_miscellania'])), p = h.player();
   h.quest.setStage(p, 20);
   p.attributes.set('royal-trouble:royal-misc', 90);
+  // Only here: with a session the quest takes this player for a real one, and plays its throne scenes.
+  const session = {};
+  p.getSession = () => session;
+  p.moveTo(new core.Location(2510, 10287, 1));
   h.object(p, 15188);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2510, 10287], 'the move comes a tick later');
+  assert.deepEqual([p.animations, p.sounds], [[2796], [2489]]);
+  h.tick(1);
+  assert.deepEqual([p.animations, p.sounds], [[2796, 2796], [2489, 2490]]);
   assert.equal(p.getLocation().getX(), 2514);
   assert.equal(p.getLocation().getY(), 10291);
   assert.ok(p.messages.includes('You squeeze through the small hole in the wall.'));
@@ -985,22 +995,22 @@ test('Royal Trouble: death and relog recover one heavy box on the canonical ledg
   assert.deepEqual([h.ground[0][2].getX(), h.ground[0][2].getY()], [2613, 10278]);
   assert.equal(h.spawned.length, 1, 'the earned kill does not respawn the snake');
 
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.equal(h.ground.length, 1, 'relog never duplicates the existing box');
   h.ground.length = 0;
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.equal(h.ground.length, 1, 'an expired box is restored on the same ledge');
   assert.deepEqual([h.ground[0][2].getX(), h.ground[0][2].getY()], [2613, 10278]);
 
   h.ground.length = 0;
   p.items.set(I.HEAVY_BOX, 1);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.equal(h.ground.length, 0, 'an inventory box is not duplicated');
   p.items.set(I.HEAVY_BOX, 0);
   p.bankItems.set(I.HEAVY_BOX, 1);
   h.emit('npc-dialogue:condition', { player: p, stepId: 'lAKjBl' });
   assert.equal(p.items.get(I.HEAVY_BOX) ?? 0, 0, 'a bank box blocks the guard replacement');
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.equal(h.ground.length, 0, 'a bank box is not duplicated');
   p.bankItems.set(I.HEAVY_BOX, 0);
   h.emit('npc-dialogue:condition', { player: p, stepId: 'lAKjBl' });
@@ -1009,7 +1019,7 @@ test('Royal Trouble: death and relog recover one heavy box on the canonical ledg
   h.emit('npc-dialogue:condition', { player: p, stepId: 'lAKjBl' });
   assert.equal(p.items.get(I.HEAVY_BOX), 1, 'the guard never stacks a second box');
   p.items.set(I.HEAVY_BOX, 0);
-  h.hooks.onPlayerLogin[0]({ player: p });
+  h.login(p);
   assert.equal(h.ground.length, 1, 'nothing owned restores one reachable box');
 });
 

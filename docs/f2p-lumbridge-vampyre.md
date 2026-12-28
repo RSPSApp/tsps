@@ -88,6 +88,8 @@ Recording **4153**, ticks 815 and 820, confirms the no-air warning uses a plain 
 
 Milking with no bucket at Gillie Groats's two cows opens her talk (rsprox 3179 ticks 11994-12002, 911370 tick 2524); the other dairy cows, Zanaris's included, answer "You'll need an empty bucket to collect the milk."
 
+The Zanaris cow answers Talk-to, and Steal-cowbell there is a talk that ends with the bell, without a roll or Thieving XP (rsprox 424 ticks 12021 and 12122-12141).
+
 A failed Steal-cowbell kicks the player a tile sideways and stuns them on the tick of the op; two ticks later the cow says "MOO" and 1 damage lands (rsprox 75 ticks 20202-20212, 910449 ticks 11324-11326, all Leagues V). Which side they are kicked to is ours, an even chance: three kicks do not settle it. A cowbell comes one tick after the grab (976042 ticks 2439-2440, 971238 ticks 2786-2787). Before Cold War the refusal is a message box (911400 tick 588, Deadman).
 
 Additional RSProx searches for item 33104, sequence 13811 and charge/check messages found no charged teleport. The only item-33104 recording was 4153 (reward/Ring model). Animation search results 4222 and 4242 decode to bank-management recordings without the teleport being played. The teleport uses the revision 241 cache's `human_cowboss_teleport` animation 13811 and graphic 3603, but its precise landing tile and timing still need a live OSRS teleport capture. Check/charge wording outside 4153 is also not captured.

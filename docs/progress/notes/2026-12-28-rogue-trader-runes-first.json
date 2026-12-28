@@ -1,0 +1,9 @@
+{
+  "item": "Economy, trading & banking/Shops",
+  "note": "2026-12-28, fix/rogue-trader-runes-first: Ali Morrisane's rune caskets (Rogue Trader): choosing \"Find out what the runes are.\" now costs part of the discount, 8% more a rune than the \"Buy all\" offer and never less than it. Before, looking cost nothing, and elemental runes could even be cheaper one by one. Source: the Wiki's Rogue Trader page (\"about a 6-10% cost difference\"); no recording shows a price in the casket's shop. Verification: see PR.",
+  "implementedIn": [
+    "server/plugins/npcs/rogue-trader/Shops.RogueTrader.js",
+    "server/tests/rogue-trader-final.test.cjs",
+    "docs/rogue-trader.md"
+  ]
+}

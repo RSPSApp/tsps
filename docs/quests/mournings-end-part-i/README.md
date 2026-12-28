@@ -51,8 +51,11 @@ The fixed device's ammo follows the Wiki's Fixed device page, with these lines o
 - Empty gives the loaded toad back to the pack (ours: the Wiki names the option, not what it does), and needs a free slot.
 
 The Arandar mourner's vial is scripted in `server/plugins/quests/mourningsendparti/Mourner.MourningsEndPartI.js`: a
-player's first hit that leaves it alive drains their combat stats to 20 with the Wiki's message, once a fight. Its
-timing and the choice of skills are ours; the Wiki's "cannot be instantly restored with a potion" is not modelled.
+player's first hit that leaves it alive drains their combat stats to 20 with the Wiki's message, once a fight. For as long as
+the mourner lives, every second tick puts back to 20 whatever is above it, so a potion or food restores nothing for longer
+(rsprox 243/976154, ticks 2172-2202; the Wiki: "cannot be instantly restored with a potion"). Ours: the stats are let go when
+the mourner or the player dies, when the player logs out or is more than 15 tiles away, and at the latest 100 ticks after the
+drain. Except for those 100 ticks, each also ends the fight, and the next one gets a new vial.
 
 ## Runs
 

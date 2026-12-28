@@ -75,6 +75,7 @@ function harness(t, coins) {
   return { player, said, chat, tick, text, group, menu, choose, talk, op };
 }
 
+const HAND_OUT = 'The falconer gives you a large leather glove and brings one of the smaller birds over to land on it.';
 const GO = 'That sounds like fun; could I have a go?';
 const weapon = (player) => player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId();
 
@@ -85,9 +86,20 @@ test('Talk-to "could I have a go?" then "Ok" takes 500 coins and lends a falcon'
   await f.choose(GO);
   await f.choose('Ok, that seems reasonable.');
   await f.menu();
-  assert.ok(f.chat.some((line) => line.startsWith("The falconer gives you a large leather glove")), JSON.stringify(f.chat));
+  assert.deepEqual(f.said.filter((line) => line.startsWith(HAND_OUT)), [HAND_OUT], 'one message box');
+  assert.ok(!f.chat.some((line) => /lends you|leather glove/.test(line)), JSON.stringify(f.chat));
   assert.equal(weapon(f.player), core.ItemIdentifiers.FALCONERS_GLOVE_2, 'a falcon lent');
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.COINS), 500, 'the 500-coin fee taken once');
+});
+
+test('Quick-falcon hands the falcon over with the same message box (rsprox 242/920303 tick 17477)', async (t) => {
+  const f = harness(t, 1000);
+  await f.talk(f.op('Quick-falcon'));
+  assert.equal(f.group(), 229, 'a message box');
+  assert.match(f.player.getDialogueManager().getCurrent().getText(), /brings one of the<br>smaller birds/);
+  assert.equal(await f.menu(), null);
+  assert.deepEqual([f.said.map((line) => line.replace('<br>', ' ')), f.chat.filter((line) => /lends you|leather glove/.test(line))], [[HAND_OUT], []]);
+  assert.equal(weapon(f.player), core.ItemIdentifiers.FALCONERS_GLOVE_2);
 });
 
 test('an investor asking for a go is lent a falcon free', async (t) => {

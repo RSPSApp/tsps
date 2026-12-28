@@ -59,6 +59,14 @@ const LAND_OF_THE_GOBLINS = "land_of_the_goblins";
 const LAND_OF_THE_GOBLINS_MAGE_STAGES = new Set([12, 14]);
 /** Confirming the designer plays the transcript's remarks. A Makeover click does not. */
 const afterMakeover = new WeakMap();
+/** Saved while a new account still has its character to design, so a logout there brings the designer back. */
+const DESIGN_PENDING_ATTRIBUTE = "makeover-mage:first-design-pending";
+/** Set while the account still sets its first name; that screen opens the designer itself (TutorialScreen.DisplayName). */
+const NAME_PENDING_ATTRIBUTE = "display-names:first-name-pending";
+/** Logging back in to the designer, until it is up. */
+const resuming = new WeakSet();
+/** Test accounts past "account:skip-onboarding", which may come before the designer is up. */
+const skipped = new WeakSet();
 
 /** Talk-to is the transcript. Agreeing opens the designer, and confirming it plays one recorded remark. */
 function openFromTranscript(event) {
@@ -157,6 +165,10 @@ function answerCondition({ player, stepId }) {
  * designing one, so the first-login designer doesn't hold its world clicks.
  */
 function skipInitialDesign({ player }) {
+  if (player) {
+    skipped.add(player);
+    designDone({ player });
+  }
   if (player?.getInterfaceId?.() !== MAKEOVER_INTERFACE_ID) return;
   player.getPacketSender().sendInterfaceRemoval();
   player.getAppearance?.().setCanChangeAppearance?.(false);
@@ -257,10 +269,46 @@ function initialDesign(login) {
     const request = { player, handled: false };
     pluginApi.emitCustomEvent?.("account:initial-design", request);
     if (request.handled) return;
+    if (!skipped.has(player)) player.setAttribute(DESIGN_PENDING_ATTRIBUTE, true);
     const naming = { player, login, handled: false, then: () => openMakeoverInterface(player) };
     pluginApi.emitCustomEvent?.("account:initial-name", naming);
     if (!naming.handled) openMakeoverInterface(player);
   });
+}
+
+/** An account that logged out in its first design goes back to it (rsprox 241/911401 tick 0 opens the designer with no name screen). */
+function resumeDesign({ player, isNewAccount }) {
+  if (isNewAccount || !player || player.getAttribute(DESIGN_PENDING_ATTRIBUTE) !== true
+      || player.getAttribute(NAME_PENDING_ATTRIBUTE) === true) return;
+  resuming.add(player);
+  queueMicrotask(() => {
+    if (!resuming.delete(player)) return;
+    openMakeoverInterface(player);
+    pluginApi.emitCustomEvent("account:creation-complete", { player });
+  });
+}
+
+function designDone({ player }) {
+  resuming.delete(player);
+  if (player.getAttribute(DESIGN_PENDING_ATTRIBUTE) === true) player.setAttribute(DESIGN_PENDING_ATTRIBUTE, false);
+}
+
+/** Closed while playing it is done with; a logout closes it too, and is gone before the next tick. */
+function designClosed({ player, interfaceId }) {
+  if (interfaceId !== MAKEOVER_INTERFACE_ID || player.getAttribute(DESIGN_PENDING_ATTRIBUTE) !== true) return;
+  core.TaskManager.submit(new core.CountdownTask(player, 1, () => {
+    if (player.isRegistered() && player.getInterfaceId() !== MAKEOVER_INTERFACE_ID) designDone({ player });
+  }));
+}
+
+/** "account:creation-pending": what follows the design waits until it is up again. */
+function creationPending(query) {
+  if (resuming.has(query.player)) query.pending = true;
+}
+
+/** "welcome-screen:skip": straight to the designer, as a new account. */
+function skipWelcome(request) {
+  if (request.player.getAttribute(DESIGN_PENDING_ATTRIBUTE) === true) request.skip = true;
 }
 
 /** A click in the designer; the official client sends them, the browser designs locally. */
@@ -361,7 +409,13 @@ module.exports = {
     const CombatFactory = api.getCombatFactory();
     // A new account designs its character first, as in OSRS (there is no welcome screen for it).
     // The login hook runs just before the gameframe is sent: mount the modal after it.
+    api.persistAttribute(DESIGN_PENDING_ATTRIBUTE, false);
     api.onPlayerLogin(initialDesign);
+    api.onPlayerLogin(resumeDesign);
+    api.onCustomEvent("appearance:confirmed", designDone);
+    api.onCustomEvent("interface:closed", designClosed);
+    api.onCustomEvent("account:creation-pending", creationPending);
+    api.onCustomEvent("welcome-screen:skip", skipWelcome);
 
     api.onCustomEvent("account:skip-onboarding", skipInitialDesign);
 

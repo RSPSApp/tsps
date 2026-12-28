@@ -336,6 +336,8 @@ own, may list what to do once a bot of the run is back up after dying (respawned
   { "script": "pvp_fighter", "count": 4, "setup": { "kit": "rune" }, "onDeath": ["regear", { "restock": { "ensure": [["Shark", 10]] } }, "return"] } ] }
 ```
 
+`"onDeath": false` says that a death is the game's alone, whatever the script's default plan lists: for a raid that puts its dead where they wait for the others.
+
 Without `onDeath` a death changes nothing, exactly as before (the shipped PvP plans leave deaths alone: `default-pvp_fighter` has no `onDeath`; add `"onDeath": ["restore"]` to a plan to regear its fighters after a death). The machinery is `Plans.deathActions` / `Plans.runDeath` in
 `plan/Plans.PlayerSdk.js`, run by the plan keeper on the world's `player:defeated` event; a script never sets itself up and never gets
 `sdk.plan` (`tests/plan-on-death.test.cjs`). Bots no longer have a currency veto: a bot kill pays and a bot's carried coins and blood money

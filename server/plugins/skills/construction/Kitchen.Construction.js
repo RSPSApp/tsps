@@ -1,6 +1,6 @@
 "use strict";
 
-const { api, Animation, CountdownTask, ItemIdentifiers, TaskManager } = require("./Core.Construction");
+const { api, Animation, ChatType, CountdownTask, ItemIdentifiers, TaskManager } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
 const Menu = require("./Menu.Construction");
@@ -10,6 +10,37 @@ const KITCHEN = require("./data/kitchen.json");
 // the glass changing two ticks later.
 const BARREL_USE = Ids.seq("poh_barrel_use1");
 const MENU_SIZE = 5;
+// Taking from a larder (rsprox 268 ticks 1217-1708): the spam line, poh_larder_examine (3659)
+// and synth 2581, all on the tick. Taking from a shelf (rsprox 268 ticks 5180-6745 and 269):
+// the same shape with human_use_toolrack (3697) instead, and a cup plays no sound (every
+// recorded cup take has the animation and line only).
+const LARDER_SEQ = Ids.seq("poh_larder_examine");
+const SHELF_SEQ = Ids.seq("human_use_toolrack");
+const TAKE_SOUND = 2581;
+const SILENT_TAKES = new Set([7728, 7732, 7735]); // the three shelf cups
+const TAKE_LINES = {
+  7738: "You take some tea leaves.",
+  1927: "You take a bucket of milk.",
+  1944: "You take an egg.",
+  1933: "You take some flour.",
+  1942: "You take a potato.",
+  1550: "You take a garlic bulb.",
+  1957: "You take an onion.",
+  1985: "You take some cheese.",
+  7688: "You take a kettle.",
+  7702: "You take a teapot.",
+  7714: "You take a teapot.",
+  7726: "You take a teapot.",
+  7728: "You take a cup.",
+  7732: "You take a cup.",
+  7735: "You take a cup.",
+  1919: "You take a beer glass.",
+  1887: "You take a cake tin.",
+  1923: "You take a bowl.",
+  2313: "You take a pie dish.",
+  1931: "You take a pot.",
+  1949: "You take a chef's hat.",
+};
 
 function kitchenFurniture(event) {
   const house = House.houseFor(event.player);
@@ -17,28 +48,35 @@ function kitchenFurniture(event) {
 }
 
 /** "Select an option" over `items` ([label, itemId]), four at a time with More... (captures). */
-function offer(player, items) {
+function offer(player, items, seq) {
   const page = items.length <= MENU_SIZE ? items : items.slice(0, MENU_SIZE - 1);
   const rest = items.slice(page.length);
-  const options = page.flatMap(([label, itemId]) => [label, () => take(player, itemId)]);
-  if (rest.length) options.push("More...", () => offer(player, rest));
+  const options = page.flatMap(([label, itemId]) => [label, () => take(player, itemId, seq)]);
+  if (rest.length) options.push("More...", () => offer(player, rest, seq));
   api.sendMultiChatboxPrompt(player, "Select an option", ...options);
 }
 
-function take(player, itemId) {
+function take(player, itemId, seq) {
   if (!House.houseFor(player)) return;
-  if (player.getInventory().getFreeSlots() === 0 && !player.getInventory().contains(itemId)) {
+  // None of the larder or shelf items stacks, so a full pack refuses even when one is held.
+  if (player.getInventory().getFreeSlots() === 0) {
     player.sendMessage("You don't have enough inventory space.");
     return;
   }
+  const line = TAKE_LINES[itemId];
+  if (line) player.getPacketSender().sendTypedMessage(ChatType.SPAM, line);
+  player.performAnimation(new Animation(seq));
   player.getInventory().adds(itemId, 1);
+  if (!SILENT_TAKES.has(itemId)) player.getPacketSender().sendSound(TAKE_SOUND, 0, 0);
 }
 
 function search(event) {
   const furniture = kitchenFurniture(event);
-  const items = furniture && (KITCHEN.larders[furniture.buildableKey] ?? KITCHEN.shelves[furniture.buildableKey]);
+  if (!furniture) return false;
+  const larder = KITCHEN.larders[furniture.buildableKey];
+  const items = larder ?? KITCHEN.shelves[furniture.buildableKey];
   if (!items) return false;
-  offer(event.player, items);
+  offer(event.player, items, larder ? LARDER_SEQ : SHELF_SEQ);
   return true;
 }
 

@@ -1288,6 +1288,7 @@ class VerzikRoom extends Raid.Room {
     const players = this.fighters();
     for (let i = 0; i < WEBS.ticks && players.length; i++) {
       this.later(WEBS.startsAfter + i, () => {
+        if (this.phase !== 3 || this.transition) return;
         const target = players[Math.floor(i / 3) % players.length];
         if (!this.fighters().includes(target)) return;
         const end = Shared.tileOf(target);

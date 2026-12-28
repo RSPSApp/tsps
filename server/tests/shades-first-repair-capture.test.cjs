@@ -9,6 +9,8 @@ const h = require("./quest-capture-harness.cjs");
 
 const VARP_SMALL = 40, VARP_LARGE = 41, REPAIRED = 343, RESOURCES = 344, SHOWN_SANCTITY = 345;
 const POOL = "shades-of-mortton:temple-resources";
+/** A full pool, in percent, after one build of the least units. */
+const BUILT = (15000 - 7) / 150;
 const INSIDE = [3505, 3316], WALL = [3504, 3316], HUD = 171;
 const UNLOCKED = "You are now allowed to light the holy fire altar.";
 const SANCTITY = "shades-of-mortton:sanctity-tenths";
@@ -64,12 +66,15 @@ const wall = () => [...Array(11)].map((_, i) => O.BROKEN_WALL + i).find((loc) =>
 async function buildTo(t, percent) {
   const others = actor(t, 85);
   h.ticks(others, 6);
+  const random = Math.random;
+  Math.random = () => 0.82; // 41 units a build
   for (let click = 0; click < 12 && repaired(others) < percent; click++) {
     others.player.setLocation(new core.Location(...INSIDE, 0));
     others.player.setAttribute(POOL, 100);
     await repair(others);
     for (let i = 0; i < 110 && repaired(others) < percent; i++) h.tick(others);
   }
+  Math.random = random;
   others.player.setLocation(new core.Location(3506, 3308, 0));
   h.ticks(others, 6);
   return others;
@@ -152,7 +157,7 @@ test("a shade's death at the temple opens it on the tick its remains drop, befor
 });
 
 test("the status the repair opens gets no number on that tick, and its first ones a tick later (t20-t21, t26-t27)", async (t) => {
-  t.mock.method(Math, "random", () => 0);
+  t.mock.method(Math, "random", () => 0.82);
   const f = actor(t, 50);
   await repair(f);
   const at = opened(f);
@@ -179,7 +184,7 @@ test("a first attempt that fails leaves the quest at stage 50 (t20-t23, t26-t29)
   assert.equal(h.stage(f) >= 55, true, "the first build moves it");
 });
 
-test("a first build on the fully repaired temple unlocks the altar at 3% sanctity (t23, t29)", async (t) => {
+test("a first build on the fully repaired temple unlocks the altar under 1% sanctity (t23, t29)", async (t) => {
   t.mock.method(Math, "random", () => 0);
   const others = await buildTo(t, 100);
   assert.equal(repaired(others), 100);
@@ -189,7 +194,7 @@ test("a first build on the fully repaired temple unlocks the altar at 3% sanctit
   await build(f);
   assert.equal(h.stage(f), 60);
   assert.equal(told(f), 1);
-  assert.equal(f.player.getAttribute(SANCTITY), 30, "far under the 20% it used to need");
+  assert.equal(f.player.getAttribute(SANCTITY), 2.5, "far under the 20% it used to need");
   h.ticks(f, 8);
   assert.equal(told(f), 1, "once");
   assert.equal(h.stage(waiting), 55, "someone who has not built since is not unlocked by another's build");
@@ -218,7 +223,7 @@ const inside = (f) => f.player.getLocation().equals(new core.Location(...INSIDE,
 test("no build lands while a teleport is under way: a spell, the home teleport's long cast, a tablet, and the Ectophial, which only holds movement", async (t) => {
   t.mock.method(Math, "random", () => 0);
   // The attempts come 3 and 7 ticks after the click.
-  for (const [name, leave] of Object.entries(TELEPORTS)) for (const [wait, pool] of [[0, 100], [1, 100], [4, 99], [5, 99]]) {
+  for (const [name, leave] of Object.entries(TELEPORTS)) for (const [wait, pool] of [[0, 100], [1, 100], [4, BUILT], [5, BUILT]]) {
     const f = actor(t, 85);
     pack(f);
     await repair(f);
@@ -241,7 +246,7 @@ test("a wall clicked during the home teleport's cast ends the cast and starts th
   await repair(f);
   assert.equal(huds(f), 1);
   h.ticks(f, 3);
-  assert.deepEqual([f.animations.some((a) => a.id === 832), f.player.getAttribute(POOL)], [true, 99]);
+  assert.deepEqual([f.animations.some((a) => a.id === 832), f.player.getAttribute(POOL)], [true, BUILT]);
   h.ticks(f, 23);
   assert.equal(inside(f), true, "it never lands");
 });
@@ -259,11 +264,11 @@ const GONE = {
 };
 for (const [name, leave] of Object.entries(GONE)) {
   test(`a player who builds and then ${name} is not unlocked by another's build that fills the temple`, async (t) => {
-    t.mock.method(Math, "random", () => 0);
+    t.mock.method(Math, "random", () => 0.82); // 41 units a build, of the 50 for 1%
     const other = await buildTo(t, 100);
-    // An idle temple loses 1% every 100 ticks: at 98% one build each fills it.
-    for (let i = 0; i < 700 && repaired(other) > 98; i++) h.tick(other);
-    assert.equal(repaired(other), 98);
+    // An idle temple loses 1% every 100 ticks: at 99% one build each fills it.
+    for (let i = 0; i < 700 && repaired(other) > 99; i++) h.tick(other);
+    assert.equal(repaired(other), 99);
     const f = actor(t, 50);
     pack(f);
     await build(f);

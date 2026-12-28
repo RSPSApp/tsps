@@ -4,6 +4,7 @@ const { before, after, test } = require('node:test');
 const {
   startServer, stopServer, fixture, choose, request, hansOp, nextLine, registeredQuest, completePrerequisites, startSkillLevels,
 } = require('./helpers/npc-dialogue-event-entrypoints.cjs');
+const { MODES, ownSong } = require('./helpers/own-song.cjs');
 const { PluginManager: PM } = require('../dist/plugins/PluginManager');
 const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');
 let core, cookId;
@@ -313,6 +314,19 @@ test("RFD start: the Cook goes on after \"Angry! It makes me angry!\" and still 
   assert.equal(said[angry + 1], 'I needed to test you and see if I could trust you...');
   assert.equal(f.quest.getStage(player), 1, 'the quest starts from this branch too');
 });
+
+for (const mode of MODES) {
+  test(`RFD feast leaves the player's own song on in ${mode} mode`, async t => {
+    const f = rfdFeastFixture(t);
+    await rfdHandover(f);
+    f.player.closeInterruptibleInterfaces();
+    f.player.setLocation(new core.Location(3214, 3221));
+    const check = ownSong(f.player, mode);
+    await f.click(12349, 3213, 3221);
+    f.tick(10);
+    check(4);
+  });
+}
 
 test('RFD first dining entry plays the feast on the capture\'s ticks and freezes the owned council', async t => {
   const capture = require('./fixtures/rfd-feast-capture.json');

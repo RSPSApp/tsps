@@ -101,13 +101,16 @@ function specFor(definition) {
 
 /**
  * Spawns the NPCs the ship's data places on its deck (its HP-bar dummy and crew). They belong to
- * the ship's owner; a public ship's crew are shared, as the ship is.
+ * the ship's owner; a public ship's crew are shared, as the ship is. Those with a `role` aboard an
+ * enemy ship fight (seacombat/EnemyCrew.SeaCombat.js).
  */
 function spawnDeckNpcs(ship, owner) {
   const npcs = [];
   for (const npc of ship.definition.deckNpcs ?? []) {
     const spawned = addDeckNpc(ship, npc.id, npc.x, npc.y, owner, { shared: !owner, face: npc.face });
-    if (spawned) npcs.push(spawned);
+    if (!spawned) continue;
+    npcs.push(spawned);
+    if (npc.role) ship.crew.set(spawned, npc.role);
   }
   return npcs;
 }
@@ -136,7 +139,7 @@ function spawn(id, { owner, ownerOnly = false, entityIndex, fineX, fineY, level 
   if (definition.musicTracks) coreApi().BoatManager.getDeck(boat).musicTracks = definition.musicTracks;
   const maxHitpoints = stats?.hitpoints ?? definition.hitpoints;
   const ship = {
-    id, definition, boat, spec, hitpoints: maxHitpoints, maxHitpoints, npcs: [],
+    id, definition, boat, spec, hitpoints: maxHitpoints, maxHitpoints, npcs: [], crew: new Map(),
   };
   ships.set(boat.entityIndex, ship);
   ship.npcs = spawnDeckNpcs(ship, owner);

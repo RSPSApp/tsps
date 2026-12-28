@@ -552,6 +552,30 @@ test('fixing a rail gives 5 Construction XP to a house owner, and none without a
   Shared.bind({ core, emitCustomEvent: () => {} });
 });
 
+test('a broken rail is fixed with the Imcando hammer, and not without a hammer (Wiki: Imcando hammer)', () => {
+  const Actions = require('../plugins/minigames/fishingtrawler/Actions.FishingTrawler');
+  Actions.resolveSpots();
+  const railId = core.CacheDefinitions.getLocId('shiprail_port');
+  Shared.bind({ core, emitCustomEvent: () => {} });
+  for (const id of [core.ItemIdentifiers.IMCANDO_HAMMER, null]) {
+    const player = fakePlayer();
+    player.getInventory = () => ({ contains: (item) => item === id, getAmount: (item) => (item === id ? 1 : 0) });
+    player.getSkillManager = () => ({ getMaxLevel: () => 99, getCurrentLevel: () => 99, addExperiences() {} });
+    player.performAnimation = () => {};
+    player.getPacketSender = () => new Proxy({}, { get: () => () => {} });
+    const voyage = new Voyage([player], () => 0.99);
+    voyage.sync = () => {};
+    voyage.rails.port = 2;
+    Sea.sea.voyage = voyage;
+    try {
+      Actions.fixRail({ player, objectId: railId });
+      assert.equal(voyage.rails.port !== 2, id !== null, `rails ${voyage.rails.port} with ${id}`);
+    } finally {
+      Sea.sea.voyage = null;
+    }
+  }
+});
+
 test("the angler piece uses the Wiki's line", () => {
   // Wiki (Fishing Trawler, trivia).
   assert.equal(Shared.message('angler'), 'The luck of the sea is in today. You spot a piece of fishing gear caught up in the netting!');

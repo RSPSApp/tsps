@@ -132,10 +132,11 @@ function holder(sdk, visit, main, attackers) {
   return held;
 }
 
-/** Clicks one of the lair's objects, when it is due and in view. */
+/** Clicks one of the lair's objects, when it is due; false when it is not in view. */
 function clickObject(sdk, visit, kind, { object, option }, tick, every) {
   const at = sdk.client.read.findNearbyLoc(object, { radius: SIGHT, option });
   if (at && clickDue(visit, kind, tick, every)) sdk.client.write.interactLoc(at.x, at.y, at.id, option);
+  return !!at;
 }
 
 /** Minions only one kind of weapon kills: takes it from the bag to hand; true when it clicked. */
@@ -146,7 +147,7 @@ function wieldFor(sdk, kind) {
   return !!item && Gear.equip(sdk, item.id);
 }
 
-/** With nothing to fight in view, waits where the boss comes up (a lair larger than what the client shows). */
+/** With nothing to fight or no way out in view, goes where the boss comes up (a lair larger than what the client shows). */
 function goToCentre(sdk, boss, visit, me, tick) {
   const { centre } = boss;
   if (!centre || Math.max(Math.abs(me.x - centre.x), Math.abs(me.y - centre.y)) <= CENTRE_TILES) return;
@@ -158,7 +159,7 @@ function wouldWalkInto(memory, boss, { tick, me, target, main, reach }) {
   return target === main && !Cues.inReach(me, main, boss.size, reach) && Cues.landsNear(memory, me, tick, reach + boss.size);
 }
 
-/** The way out: the lair's exit, or for a boss in the open a walk to where the trip came in. */
+/** The way out: the lair's exit, or for a boss in the open a walk to where the trip came in. An exit too far to see is come nearer to first. */
 function clickExit(sdk, boss, visit, me, tick) {
   if (boss.arena && within(boss.arena, me)) {
     clickObject(sdk, visit, "way", boss.arena.way, tick, WAY_TICKS);
@@ -169,7 +170,7 @@ function clickExit(sdk, boss, visit, me, tick) {
     if (clickDue(visit, "exit", tick)) sdk.client.write.walk(x, y, true);
     return;
   }
-  clickObject(sdk, visit, "exit", boss.exit, tick);
+  if (!clickObject(sdk, visit, "exit", boss.exit, tick)) goToCentre(sdk, boss, visit, me, tick);
 }
 
 /** Why the player should go now, or null: out of food in danger, or too little left to start (another) kill. */

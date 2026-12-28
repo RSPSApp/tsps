@@ -484,6 +484,8 @@ test("roof manual: offer, delivery, Read and soil instructions follow the two re
   await h.dispatch(f, { type: "inventory_action", slot: f.player.getInventory().getSlotForItemId(MANUAL),
     itemId: MANUAL, widgetId: 149 << 16, option: "Read", optionIndex: 2 });
   assert.equal(h.stage(f), 100);
+  assert.equal(f.player.getInterfaceId(), 680, "the book is open");
+  f.player.getPacketSender().sendInterfaceRemoval();
   await h.talk(f, arm);
   for (let i = 0; i < 8; i++) {
     assert.equal(h.stage(f), i < 3 ? 100 : 110);
@@ -559,8 +561,12 @@ test("My Arm returns the spade by the thanks line and eats during the tasting li
       return original(value, ...args);
     });
   }
+  const xp = [];
+  const skills = f.player.getSkillManager(), add = skills.addExperiences.bind(skills);
+  t.mock.method(skills, "addExperiences", (skill, amount, ...args) => { xp.push([f.tick, amount]); return add(skill, amount, ...args); });
   await handOver(f, 5, arm);
   assert.equal(h.stage(f), 270);
+  assert.equal(count(f, SPADE), 0, "My Arm has it from the notice on");
   const start = moves[0][0];
   assert.equal(f.tick - start, 3);
   assert.ok(f.messages.some(m => m.tick === start + 3 && m.text === "As My Arm harvests his crop, you gain Farming XP."));
@@ -572,7 +578,9 @@ test("My Arm returns the spade by the thanks line and eats during the tasting li
   assert.equal(f.player.getAttribute(PATCH), 6);
   h.ticks(f, 7);
   assert.equal(h.shown(f), null);
+  assert.equal(count(f, SPADE), 0);
   h.tick(f);
+  assert.deepEqual(xp, Array.from({ length: 11 }, (_, i) => [start + 8 + i * 4, 45]), "243/974863 ticks 14840-14880");
   const picks = Array.from({ length: 11 }, (_, i) => start + 4 + i * 4);
   assert.deepEqual(moves, [[start, 4999], ...picks.map(tick => [tick, 4992]), [start + 53, 4999]]);
   assert.deepEqual(f.animations.filter(a => a.id === 5006).map(a => a.tick), [start, start + 53]);
@@ -620,7 +628,7 @@ test("walking away before tasting keeps the spade and cancels the eating cue", a
   assert.ok(!f.calls.some(c => c.name === "sendSoundEffect" && c.args[0] === 2393));
 });
 
-for (const action of ["lose spade", "move", "logout", "repeat", "replace"]) {
+for (const action of ["logout before the crop", "move", "logout", "repeat", "replace"]) {
   test(`My Arm harvest interruption: ${action}`, async t => {
     const f = h.actor(t, { stage: 270, at: [2829, 3696, 0], items: [SPADE], done: DONE, attributes: { [PATCH]: 15 } });
     h.tick(f);
@@ -634,8 +642,8 @@ for (const action of ["lose spade", "move", "logout", "repeat", "replace"]) {
     });
     await handOver(f, 0, arm);
     assert.deepEqual(awards, []);
-    if (action === "lose spade") {
-      f.player.getInventory().deleteNumber(SPADE, 1);
+    if (action === "logout before the crop") {
+      h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
     } else {
       h.tick(f);
       assert.equal(h.stage(f), 280);
@@ -645,21 +653,43 @@ for (const action of ["lose spade", "move", "logout", "repeat", "replace"]) {
       } else if (action === "logout") {
         h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
       } else if (action === "repeat") {
+        f.player.getInventory().add(new h.core.Item(SPADE, 1), false);
         await handOver(f, 0, arm);
       } else {
         arm.performAnimation(new h.core.Animation(4985));
       }
     }
     h.ticks(f, 60);
-    const committed = action !== "lose spade";
-    assert.deepEqual(awards, committed ? [315] : []);
+    const committed = action !== "logout before the crop";
+    assert.equal(awards.reduce((sum, xp) => sum + xp, 0), committed ? 495 : 0);
     assert.equal(h.stage(f), committed ? 280 : 270);
     assert.equal(f.player.getAttribute(PATCH), committed ? 6 : 15);
-    assert.equal(count(f, SPADE), committed ? 1 : 0);
+    assert.equal(count(f, SPADE), action === "repeat" ? 2 : 1);
+    assert.ok(!f.player.getAttribute(TOOLS));
     assert.equal(f.calls.filter(c => c.name === "sendSoundEffect" && c.args[0] === 3204).length, committed ? 1 : 0);
     assert.ok(!h.shown(f)?.text.startsWith("T'ank"));
   });
 }
+
+test("a player saved in the middle of the harvest gets the spade and the rest of the XP at the next login", (t) => {
+  const f = h.actor(t, { stage: 280, at: [2829, 3696, 0], items: Array(28).fill(RAKE), done: DONE,
+    attributes: { [PATCH]: 15, [TOOLS]: 5, "my-arms-big-adventure:picks-owed": 4 } });
+  const before = f.player.getSkillManager().getExperience(h.core.Skill.FARMING);
+  const { ItemOnGroundManager: ground } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+  const dropped = () => ground.ownedBy(f.player.getUsername()).filter((g) => g.getItem().getId() === SPADE);
+  t.after(() => dropped().forEach((g) => ground.deregister(g)));
+  for (let i = 0; i < 2; i++) h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.equal(f.player.getSkillManager().getExperience(h.core.Skill.FARMING) - before, 180);
+  assert.equal(dropped().length, 1, "a full pack leaves it at their feet, once");
+  assert.equal(f.player.getAttribute(TOOLS), 1);
+});
+
+test("the crop is ripe as the Giant Roc dies (rsprox 243/974863 tick 14680)", (t) => {
+  const f = h.actor(t, { stage: 260, at: [2829, 3696, 0], done: DONE, attributes: { [PATCH]: 13 } });
+  h.PM.emitNpcDeath({ npc: h.spawn(f, 763, [2828, 3690, 0]), npcId: 763, killer: f.player });
+  assert.equal(f.player.getAttribute(PATCH), 15);
+  assert.equal(f.player.getPacketSender().getVarbit(2799), 15);
+});
 
 for (const item of [SUPERCOMPOST, ULTRACOMPOST, DIBBER, 9902]) {
   test(`a harvested patch cannot restart planting with item ${item}`, async t => {
@@ -754,4 +784,22 @@ test("interrupting My Arm's final line cannot award the herb secret twice", asyn
   h.ticks(f, 12);
   assert.equal(awards.mock.callCount(), 2);
   assert.ok(!jingle.mock.calls.some(c => c.arguments[0] === 152));
+});
+
+test("farming manual: Read opens the whole book, six spreads with three chapter links, also outside the quest", async t => {
+  const f = h.actor(t, { stage: 0, at: [2834, 3696, 0], done: DONE, items: [MANUAL] });
+  await h.dispatch(f, { type: "inventory_action", slot: f.player.getInventory().getSlotForItemId(MANUAL),
+    itemId: MANUAL, widgetId: 149 << 16, option: "Read", optionIndex: 2 });
+  assert.equal(h.stage(f), 0);
+  assert.equal(f.player.getInterfaceId(), 680);
+  const shown = (child) => f.calls.findLast(c => c.name === "sendString" && c.args[1] === ((680 << 16) | child))?.args[0];
+  const press = (child) => require("../dist/plugins/PluginManager").PluginManager.emitInterfaceActionClick({ player: f.player, buttonId: (680 << 16) | child, action: 1, handled: false });
+  // rsprox 243/974863 tick 11828: the title, the contents and the first page's lines.
+  assert.deepEqual([6, 10, 11, 45, 79, 80, 81, 61, 63, 75].map(shown), ["Farmer Gricoller's Farming Manual", "1", "2",
+    "<col=000080>Contents<col=000000>", "1. Basics", "2. Disease", "3. Soil preparation",
+    "<col=000080>Basics", "<col=000000>The aim of Farming is to", "dibber. The soil may first"]);
+  press(81);
+  assert.deepEqual([shown(10), shown(45)], ["9", "<col=000080>Soil preparation"]);
+  press(110);
+  assert.deepEqual([shown(11), shown(48), shown(49)], ["12", "<col=800000>Mountain", "Mix 3 buckets of dung and"]);
 });

@@ -132,6 +132,10 @@ const REGROW_TICKS = 15;
 const CUT_THROUGH_TICKS = 150;
 // The transport rows of the charter ships: a fare of hundreds of coins, so walkTo takes one only when the script asks (`charters`).
 const CHARTER_SHIPS = "charter_ships";
+/** A carpet passes near where it lands while still in the air: it is down once the rider has kept their tile for so long. */
+const CARPET = "magic_carpets";
+const CARPET_DOWN_TICKS = 5;
+const CARPET_LANDING_TICKS = 30;
 // A charter ship: a move this long is the voyage, the map answers a picked port at once, and the passenger is held a tick or two on landing.
 const CHARTER_SHORTEST_TRIP = 20;
 const CHARTER_ANSWER_TICKS = 5;
@@ -145,6 +149,13 @@ const TRIPS_ASKED_FOR = new Map([
   ["Talk-to Veos", ["That's great, can you take me there please?", "Where's that?", "I'd like to travel to Port Piscarilius, please.", "Can you take me somewhere?"]],
   ["Talk-to Regulus Cento", ["Let's do it!"]],
 ]);
+// A ride or a portal that asks where to, by the choice its row names ("2: Ferox Enclave" on the Soul Wars exit). A talk, or a ladder
+// that warns of its risk, is not a "where to": those stay the script's to answer.
+const ASKS_WHERE_TO = new Set(["boats", "magic_carpets", "teleportation_portals"]);
+const whereTo = ({ type, menu, info }) => {
+  const place = ASKS_WHERE_TO.has(type) && !/^talk-to /i.test(menu) ? /^\w: (.+?)\.?$/.exec(info ?? "")?.[1] : null;
+  return place ? [place, `${place}.`] : undefined;
+};
 // A gate that opens as its guard's lines are read, with nothing asked (50% Luke's on Braindeath Island).
 const GATES_TALKED_THROUGH = new Set([10172]);
 const TRIP_TALK_TICKS = 60;
@@ -616,6 +627,7 @@ class PlayerActions {
       }
       taken.add(next.key);
       const crossed = await this._takeTransport(next, deadline, { stopOnQuestion });
+      if (crossed.success && next.transport.type === CARPET) await this._landCarpet();
       legs.push({ transport: next.transport.menu, ...(crossed.success ? {} : { failed: crossed.message }) });
       if (crossed.reason === "dialogue") return done(crossed);
       if (crossed.success) refused.delete(next.key);
@@ -675,16 +687,20 @@ class PlayerActions {
     return this.sdk.client.read.getDialog();
   }
 
-  /** Talk until the trip is made (`there`): click through what is said and give the first of `answers` on offer. Stops at any other question. */
+  /**
+   * Talk until the trip is made (`there`): click through what is said and give the first of `answers` on offer, in capitals or not (the
+   * way to "Bedabin Camp" is offered as "Bedabin camp"). Stops at any other question.
+   */
   async _askForTrip(answers, there, ticks) {
     const { read, write, actions } = this.sdk.client;
     const deadline = read.tick() + ticks;
     while (read.tick() < deadline && !there()) {
       const dialog = read.getDialog();
       if (dialog?.kind === "options") {
-        const answer = answers.find((text) => dialog.options.includes(text));
-        if (!answer) return;
-        write.clickDialog(dialog.options.indexOf(answer));
+        const offered = dialog.options.map((option) => option.toLowerCase());
+        const answer = answers.map((text) => offered.indexOf(text.toLowerCase())).find((index) => index >= 0);
+        if (answer === undefined) return;
+        write.clickDialog(answer);
       } else if (dialog) write.continueDialog();
       await actions.waitForTicks(1);
     }
@@ -834,6 +850,17 @@ class PlayerActions {
     return null;
   }
 
+  /** Waits for a carpet to be down: near the end of its way it is still flying, over ground nobody walks. */
+  async _landCarpet() {
+    const { read } = this.sdk.client;
+    let at = read.getPlayer(), since = read.tick();
+    await this._waitUntil(() => {
+      const now = read.getPlayer();
+      if (now.z !== at.z || chebyshev(now, at) > 0) [at, since] = [now, read.tick()];
+      return read.tick() - since >= CARPET_DOWN_TICKS;
+    }, CARPET_LANDING_TICKS);
+  }
+
   /** Click a planned transport and wait to land near where it goes. */
   async _takeTransport({ transport, arrive }, deadline, { stopOnQuestion = false } = {}) {
     if (transport.type === CHARTER_SHIPS) return this._charterTo(transport, arrive, deadline);
@@ -855,9 +882,13 @@ class PlayerActions {
     const budget = () => Math.max(0, deadline - this.sdk.client.read.tick());
     const ride = () => Math.min(budget(), (transport.ticks ?? 1) * 2 + TRANSPORT_WAIT_TICKS);
     const outOfTime = (clicked) => fail("timeout", `Ran out of time at ${transport.menu}`, { clicked });
+    // Up or down a floor (0 on one floor, where the hitpoints say nothing about the way).
+    const climb = from.z !== arrive.z;
+    const hitpoints = () => (climb ? this.sdk.client.read.getPlayer().hitpoints : 0);
     let last;
     for (let click = 0; click < 2; click++) {
       if (click && !budget()) return outOfTime(last);
+      let before = hitpoints();
       const clicked = this.sdk.client.actions.clickTransport(transport);
       if (clicked.error) return fail("blocked", clicked.error);
       last = clicked;
@@ -867,12 +898,15 @@ class PlayerActions {
       const over = () => landed() || onDeck() || !!this.sdk.client.read.getDialog() || asks();
       let ends = this.sdk.client.read.tick() + ride();
       const left = () => Math.max(0, ends - this.sdk.client.read.tick());
-      if (from.z === arrive.z && chebyshev(from, arrive) <= HOP_TILES && !clicked.opensFirst && !/^open$/i.test(clicked.option)) {
+      if (chebyshev(from, arrive) <= HOP_TILES && !clicked.opensFirst && !/^open$/i.test(clicked.option)) {
         let dropped = false; // a click that did nothing is made once more; a second one is the way's answer
         for (let tries = 1; tries < HOP_TRIES; tries++) {
           const idle = await this._idleAt(from, over, left());
-          if (!idle || (idle === "still" && dropped) || !budget()) break;
-          dropped = idle === "still";
+          // A climb is made again only when it hurt (Ver Sinhaza's vents blow steam): any other may just take its time.
+          const hurt = hitpoints() < before;
+          if (!idle || (climb && !hurt) || (idle === "still" && !hurt && dropped) || !budget()) break;
+          dropped = idle === "still" && !hurt;
+          before = hitpoints();
           this.sdk.client.actions.clickTransport(transport);
           ends = this.sdk.client.read.tick() + ride();
         }
@@ -889,10 +923,11 @@ class PlayerActions {
       }
       if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
       if (onDeck()) return ok(`${clicked.option} ${clicked.name}`, { clicked, short: true });
-      const answers = TRIPS_ASKED_FOR.get(transport.menu);
+      const answers = TRIPS_ASKED_FOR.get(transport.menu) ?? whereTo(transport);
       if (answers) {
         const there = () => chebyshev(this.sdk.client.read.getPlayer(), arrive) <= TRIP_DECK_REACH;
-        await this._askForTrip(answers, there, Math.min(TRIP_TALK_TICKS, budget()));
+        // The talk and then the trip itself: a long carpet ride takes more than the talk's time.
+        await this._askForTrip(answers, there, Math.min(Math.max(TRIP_TALK_TICKS, ride()), budget()));
         if (there()) return ok(`${clicked.option} ${clicked.name}`, { clicked, short: !landed() });
       }
       if (GATES_TALKED_THROUGH.has(transport.id)) {

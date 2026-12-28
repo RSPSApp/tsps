@@ -420,6 +420,77 @@ test("pyre logs name the logs they were made from", async (t) => {
     [["You use the sacred oil on the maple logs and get maple pyre logs.", core.ChatType.SPAM]]);
 });
 
+test("sacred oil on several logs asks how many, then makes one every 4 ticks from one vial after another (Wiki)", async (t) => {
+  const f = actor(t, 85, [I.SACRED_OIL_2_, I.SACRED_OIL_4_, I.SACRED_OIL_4_, ...Array(6).fill(I.LOGS)]);
+  const xp = () => f.player.getSkillManager().getExperience(core.Skill.FIREMAKING);
+  await h.dispatch(f, { type: "inventory_use_on", slot: 1, itemId: I.SACRED_OIL_4_,
+    target: { kind: "inventory", slot: slotOf(f, I.LOGS), itemId: I.LOGS } });
+  h.tick(f);
+  const menu = f.player.getCreationMenu();
+  assert.equal(menu.getOptions().maxAmount, 5, "ten doses, two a log");
+  assert.equal(amount(f, I.PYRE_LOGS), 0);
+  const before = xp(), made = [];
+  menu.execute(I.PYRE_LOGS, 4);
+  for (let i = 0; i < 16; i++) { made.push(amount(f, I.PYRE_LOGS)); h.tick(f); }
+  assert.deepEqual([0, 3, 4, 8, 12, 15].map((i) => made[i]), [1, 1, 2, 3, 4, 4]);
+  assert.equal(xp() - before, 40);
+  // The clicked vial first, then the first in the pack.
+  assert.deepEqual([0, 1, 2].map((slot) => f.player.getInventory().forSlot(slot).getId()), [I.VIAL, I.VIAL, I.SACRED_OIL_2_]);
+  assert.equal(amount(f, I.LOGS), 2);
+});
+
+test("using the sacred oil again, or answering its menu again, makes the pyre logs no faster", async (t) => {
+  const f = actor(t, 85, [...Array(7).fill(I.SACRED_OIL_4_), ...Array(18).fill(I.LOGS)]);
+  // Each use clicks a vial and logs of its own, as the last one's may be used up on the tick of the click.
+  const useOil = (i) => f.connection.dispatch([{ type: "inventory_use_on", slot: i, itemId: I.SACRED_OIL_4_,
+    target: { kind: "inventory", slot: 7 + i, itemId: I.LOGS } }]);
+  const made = [];
+  let menus = 0;
+  for (let i = 0; i < 16; i++) {
+    if (i < 6) await useOil(i);
+    h.tick(f);
+    const menu = i < 6 && f.player.getCreationMenu();
+    if (menu) for (let answer = 0; answer < 2; answer++) menu.execute(I.PYRE_LOGS, 10);
+    if (menu) menus++;
+    made.push(amount(f, I.PYRE_LOGS));
+  }
+  assert.deepEqual(made, [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4]);
+  assert.equal(menus, 6, "each use opened the menu");
+  await useOil(6);
+  h.tick(f);
+  const left = amount(f, I.PYRE_LOGS);
+  h.ticks(f, 10);
+  assert.equal(amount(f, I.PYRE_LOGS), left, "the use itself ends the one running");
+});
+
+test("a last pyre log waits out the 4 ticks too, of the same wood or another", async (t) => {
+  for (const second of [I.LOGS, I.OAK_LOGS]) {
+    const f = actor(t, 85, [I.SACRED_OIL_4_, I.SACRED_OIL_4_, I.LOGS, second]);
+    const made = [];
+    for (let i = 0; i < 6; i++) {
+      if (i < 2) await f.connection.dispatch([{ type: "inventory_use_on", slot: i, itemId: I.SACRED_OIL_4_,
+        target: { kind: "inventory", slot: 2 + i, itemId: i ? second : I.LOGS } }]);
+      h.tick(f);
+      if (i === 0) f.player.getCreationMenu()?.execute(I.PYRE_LOGS, 1);
+      made.push(amount(f, I.PYRE_LOGS) + amount(f, I.OAK_PYRE_LOGS));
+    }
+    assert.deepEqual(made, [1, 1, 1, 1, 2, 2], `then ${second}`);
+  }
+});
+
+test("serum 207 is made one at a time, also when the ashes are used again", async (t) => {
+  const f = actor(t, 10, [...Array(12).fill(I.TARROMIN_POTION_UNF_), ...Array(12).fill(I.ASHES)]);
+  const made = [];
+  for (let i = 0; i < 12; i++) {
+    // Each use clicks a vial and ashes of its own, from the back.
+    if (i < 5) await f.connection.dispatch([{ type: "inventory_use_on", slot: 23 - i, itemId: I.ASHES,
+      target: { kind: "inventory", slot: 11 - i, itemId: I.TARROMIN_POTION_UNF_ } }]);
+    h.tick(f);
+    made.push(amount(f, I.SERUM_207_3_));
+  }
+  assert.deepEqual(made, [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4]);
+});
+
 test("closing a talk halfway loses nothing, and a relog leaves only the permanent cure", async (t) => {
   const f = actor(t, 40, [I.LOAR_REMAINS, I.LOAR_REMAINS, I.LOAR_REMAINS, I.LOAR_REMAINS, I.LOAR_REMAINS, I.SERUM_207_2_, I.SERUM_208_1_],
     { [attribute("perm-ulsquire")]: true });

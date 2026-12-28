@@ -898,6 +898,26 @@ test('Verzik: her phase 3 hazards stop once she dies, and her webs are cleared',
   raid.dispose();
 });
 
+test('Verzik: dying while she spins her webs ends the volley', (t) => {
+  const { raid, players: [solo] } = startRaid(['Webbed']);
+  const room = raid.buildRoom('VERZIK');
+  Object.assign(room, { verzik: fakeVerzik(), phase: 3, stage: 'started', transition: false });
+  Object.assign(raid.member(solo), { roomKey: 'VERZIK', inFight: true });
+  room.animate = () => {};
+  room.despawn = () => {};
+  const shot = [];
+  room.shootWeb = (tile) => { Shared.covers(room.verzik, tile); shot.push(tile); };
+  room.spinWebs();
+  ticks(5);
+  const before = shot.length;
+  assert.ok(before > 0, 'the volley is under way');
+  room.die();
+  // Past the volley's end: her body is gone 8 ticks after the blow, and aiming from it would throw.
+  ticks(40);
+  assert.equal(room.verzik, null);
+  assert.equal(shot.length, before, 'no web is shot by a dead Verzik');
+});
+
 test('the Dawnbringer: dropped for a teammate, and dropped on death', (t) => {
   const Verzik = require('../plugins/minigames/tob/Verzik.TheatreOfBlood');
   const { raid, players: [ann, bob] } = startRaid(['Dawn1', 'Dawn2']);

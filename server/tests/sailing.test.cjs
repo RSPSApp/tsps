@@ -3238,6 +3238,23 @@ test("building at the schematics swaps a part for the cache's materials and give
   assert.equal(h.player.getInventory().getAmount(32044), 0);
 });
 
+test("a new hull's maximum shows with the rebuild and its hitpoints a tick later (rsprox 243/920886 t9436-t9438)", () => {
+  const h = shipyardHarness();
+  const { VARBIT } = require("../plugins/skills/sailing/SailingContent.Sailing");
+  h.levels.set(h.Skill.SAILING, 20);
+  h.levels.set(h.Skill.CONSTRUCTION, 8);
+  for (const [item, count] of [[32044, 10], [4820, 300], [1939, 20]]) h.player.getInventory().add(new Item(item, count), false);
+  h.boat().damage = 20;
+  require("../plugins/skills/sailing/Shipyard.Sailing").refreshShownBoat(h.player);
+  const shown = () => [VARBIT.SIDEPANEL_BOAT_HP, VARBIT.SIDEPANEL_BOAT_HP_MAX].map((id) => h.varbits.get(id));
+  assert.deepEqual(shown(), [60, 80]);
+  h.openSchematics();
+  h.buildRow(8272);
+  assert.equal(h.boat().damage, 0);
+  const ticks = [0, 1, 2].map((tick) => { if (tick) TaskManager.process(); return shown(); });
+  assert.deepEqual(ticks, [[60, 80], [60, 95], [95, 95]]);
+});
+
 test("a refused Build redraws the customisation, and one that arrives after it closed builds nothing", () => {
   const h = shipyardHarness();
   const OAK_HULL = 8272;
@@ -4865,9 +4882,10 @@ test("the sail cloth shows Set or Un-set as the sails are set, re-sent before th
   const cloth = { id: 29516, x: 3, y: 4, level: 1, shape: 10, rotation: 0, sailCloth: true, opFlags: SAIL_CLOTH_OPS.unset };
   const boat = BoatManager.spawn(1, { ...RAFT, locs: [cloth] }, AT_SEA);
   const sent = [];
-  const viewer = (name) => ({ name, getLocalPlayers: () => [], getPacketSender: () => ({ sendObject: (loc) => sent.push([name, loc.getId(), loc.getOpFlags()]) }) });
-  const player = { ...viewer("helmsman"), getLocalPlayers: () => [crewmate] };
-  const crewmate = { ...viewer("crewmate"), getLocalPlayers: () => [player] };
+  const viewer = (name) => ({ name, getPacketSender: () => ({ sendObject: (loc) => sent.push([name, loc.getId(), loc.getOpFlags()]) }) });
+  const player = viewer("helmsman");
+  const viewersOf = BoatManager.viewersOf;
+  BoatManager.viewersOf = (seen) => (seen === boat ? [player, viewer("crewmate")] : []);
   try {
     setSailClothOps(player, boat, true);
     assert.deepEqual(sent, [["helmsman", 29516, 0b10000], ["crewmate", 29516, 0b10000]], "only Un-set (op5) while set");
@@ -4877,6 +4895,7 @@ test("the sail cloth shows Set or Un-set as the sails are set, re-sent before th
     assert.deepEqual(sent.map(([, , flags]) => flags), [0b10, 0b10], "only Set (op2) while not");
     assert.equal(BoatManager.deckLocChanges(boat).count, 0, "not queued again for WorldEntitySync");
   } finally {
+    BoatManager.viewersOf = viewersOf;
     BoatManager.dispose(boat);
   }
 });

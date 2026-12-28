@@ -403,11 +403,13 @@
     },
     "bindCast": 151,
     "bindImpact": 7461,
-    "soulsTimeout": [
+    "soulsAbsorb": [
       [
         7297,
         0
-      ],
+      ]
+    ],
+    "soulsTimeout": [
       [
         7415,
         0
@@ -420,6 +422,10 @@
     "soulImpactArea": [
       7310,
       15
+    ],
+    "bossHitArea": [
+      7487,
+      9
     ]
   },
   "song": 749,
@@ -791,5 +797,6 @@
   "shadowExitTicks": {
     "seeds": 2,
     "souls": 7
-  }
+  },
+  "soulsNormalTicks": 8
 }

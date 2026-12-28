@@ -386,6 +386,44 @@ test("a fuse from the console, by grapple both ways and used on him, pays 2 x 57
   assert.equal(xp(f.p, "agility") - before[0], 0);
 });
 
+const CAPACITOR = 10989, METER = 10987;
+const BROKEN = { [POWERBOX]: 10994, [CAPACITOR]: 10990, [FUSE]: 10986, [METER]: 10988 };
+const slots = (p) => p.getInventory().getItems().slice(0, 5).map((item) => (item && item.getId() > 0 ? item.getId() : null));
+const carry = (f, ids) => { for (const id of ids) f.p.getInventory().add(new core.Item(id, 1), true); };
+
+test("teleporting with parts breaks them (Wiki), each in its slot, and Turgall takes them and picks two new ones", (t) => {
+  const npc = turgall();
+  const f = actor(t, 2707, 5192, 3);
+  carry(f, [SPANNER, POWERBOX, FUSE]);
+  f.p.setAttribute(REQUEST, { heavy: 0, delicate: 2, taken: true });
+  core.TeleportHandler.teleport(f.p, new Location(2742, 5241, 2), core.TeleportType.NORMAL, false);
+  assert.deepEqual(slots(f.p).slice(0, 3), [SPANNER, POWERBOX, FUSE], "whole until the landing");
+  play(f, () => tile(f.p)[0] === 2742, 10);
+  assert.deepEqual(slots(f.p).slice(0, 3), [SPANNER, BROKEN[POWERBOX], BROKEN[FUSE]]);
+  const lines = handIn(f, npc);
+  assert.ok(lines.includes("Oh, look at those broken parts. Let me take them off you."), lines.join(" / "));
+  assert.deepEqual(slots(f.p).slice(0, 3), [SPANNER, null, null]);
+  assert.ok(!f.p.getAttribute(REQUEST).taken, "a new request");
+});
+
+test("the tunnel crushes delicate parts (Wiki: a narrow gap) and leaves heavy ones whole", (t) => {
+  const f = actor(t, 2721, 5205, 3);
+  carry(f, [CAPACITOR, FUSE, METER, POWERBOX]);
+  cross(f, TUNNEL, 2721, 5206);
+  assert.deepEqual(tile(f.p), [2721, 5209, 3]);
+  assert.deepEqual(slots(f.p), [BROKEN[CAPACITOR], BROKEN[FUSE], BROKEN[METER], POWERBOX, null]);
+});
+
+test("a pylon can break the grapple, 1 time in 25 (Wiki)", (t) => {
+  const f = actor(t, 2709, 5241, 3);
+  grappler(f);
+  MithGrapple.breakChance = 1;
+  t.after(() => { MithGrapple.breakChance = 0; });
+  cross(f, PYLON, 2710, 5242);
+  assert.deepEqual(tile(f.p), [2719, 5241, 3]);
+  assert.ok(f.messages.includes(MithGrapple.BROKEN));
+});
+
 test("a delivery's mark rolls at 2/3, the chance the Wiki's 10-14 marks an hour gives at a 156-second lap", () => {
   const course = require("../plugins/skills/agility/courses/DorgeshKaan.Agility.js");
   assert.equal(course.marks.chance, 2 / 3);

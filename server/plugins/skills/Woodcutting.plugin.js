@@ -1670,14 +1670,18 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
       const rolled = state.tree.rollYield?.(player) ?? null;
       const logId = rolled?.itemId ?? state.tree.logId;
       const isLog = rolled?.main !== false;
-      const regularLog = isLog && logId === state.tree.logId && state.tree.countsLogs !== false
+      // Content may take the log off the player as it is cut ("woodcutting:hand-over", Miscellania's maples go to
+      // Lumberjack Leif): no log and no count, only the line naming who took it. The experience is the player's.
+      const handOver = { player, object: activeTree, logId, taker: null };
+      if (!felling.skipLog && isLog) pluginApi.emitCustomEvent("woodcutting:hand-over", handOver);
+      const regularLog = isLog && !handOver.taker && logId === state.tree.logId && state.tree.countsLogs !== false
         && state.tree.petBase > 0 && logId !== ItemIds.BARK;
       const logAmount = rolled?.amount ?? KandarinHeadgear.logsPerChop(player, logId);
       let pendingLog = null;
       let bonusAmount = 0;
       const after = [];
       let burnt = false;
-      if (!felling.skipLog) {
+      if (!felling.skipLog && !handOver.taker) {
         burnt = InfernalAxe.tryBurnLog(player, state.axe.id, logId);
         if (!burnt) {
           ({ pendingLog, bonusAmount } = prepareLog(player, logId, xp, logAmount, state.tree.storage !== false, after));
@@ -1686,8 +1690,9 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
       }
       // A burnt log still says it was cut (rsprox captures 1637, 3996); a felling skip gives no log.
       if (!felling.skipLog && isLog && state.tree.logLine !== false) {
-        if (state.tree.logLineGame) player.sendMessage(logMessage(state.tree));
-        else sendSpam(player, logMessage(state.tree));
+        const line = handOver.taker ? logMessage(state.tree).replace(/\.$/, ` and give them to ${handOver.taker}.`) : logMessage(state.tree);
+        if (state.tree.logLineGame) player.sendMessage(line);
+        else sendSpam(player, line);
       }
       if (!felling.skipLog) rollTreeLeaves(player, state.tree);
       // Only the charged crystal axe doing the chopping spends a charge: one carried beside the axe in use (an infernal
@@ -1705,7 +1710,7 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
       pluginApi.emitCustomEvent("pets:skilling-roll", petRoll);
       const freeSlots = player.getInventory().getFreeSlots();
       deliverLog(player, pendingLog);
-      if (!felling.skipLog && !burnt && isLog) {
+      if (!felling.skipLog && !burnt && isLog && !handOver.taker) {
         NatureOfferings.extraLog(player, state.tree.name, logId, Math.max(0, choppersAt(player, state) - 1), freeSlots);
       }
       pluginApi.emitCustomEvent("woodcutting:success", {
@@ -1718,8 +1723,8 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
         itemId: felling.skipLog ? null : logId,
         location: state.location,
         // Resource-count consumers distinguish a felling omission from the successful action.
-        // A burnt log still reports one (as before the headgear), never the doubled amount.
-        logAmount: felling.skipLog ? 0 : burnt ? 1 : logAmount + bonusAmount,
+        // A log burnt or handed over still reports one (as before the headgear), never the doubled amount.
+        logAmount: felling.skipLog ? 0 : burnt || handOver.taker ? 1 : logAmount + bonusAmount,
         axeId: state.axe?.id ?? null,
       });
       // A relic's "You bank the Logs ..." after "You get some logs." and woodcutting:success's lines.

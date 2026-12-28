@@ -16,7 +16,8 @@
  *   [1225]) until "Dr Banikan departs.": a fade, he is gone with varp 447 at -1 three ticks on, and
  *   the fade lifts on the transcript's own "Dr Banikan departs." box ([1447]-[1451]).
  *
- * Not played: the vault's walk-in camera beyond its first shot.
+ * The walk-in plays in full (rsprox 1703 [726]-[746]): one camera shot, the walk east to 3937,9631
+ * and Smith following to 3932,9631 for his line; there is no later camera packet in the capture.
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { setCutsceneInterface } = require("../QuestScenes");
@@ -32,6 +33,9 @@ const VAULT_DOOR_TILE = [25, 31, 1];
 const VAULT_LANDING = [33, 31, 1];
 const SMITH_TILE = [28, 31, 1];
 const VAULT_CAMERA = { move: [40, 28, 560], look: [13, 37, 360], rates: { rate: 232, rate2: 100 } };
+/** Vault walk-in ticks from the cutscene copy's entry (rsprox 1703 [726]-[746]): camera +1, fade in
+ * +2, the player's walk checkpoint +6, Smith in +17, his walk +19 and his line +21. */
+const VAULT_WALK = { cameraTicks: 1, fadeInTicks: 2, walkTicks: 6, smithTicks: 17, smithWalkTicks: 2, smithLineTicks: 4 };
 const VAULT_EXIT = [3510, 2971, 0];
 const WINCH_ANIM = 827;
 const WINCH_LANDING = [3405, 9803, 0];
@@ -128,8 +132,6 @@ module.exports = function createOpening(api, ctx) {
       const area = ctx.enterVault(p, { scene: true });
       setCutsceneInterface(p, true);
       p.getPacketSender().sendHideNpcOps?.(true);
-      camera(p, area);
-      screen.lift();
       let smith = null, talking = false, over = false;
       const there = onTheWay(p); // the way in is the scene's own move
       const left = () => over || (over = vaultSceneLeft(p, area, screen, smith, there() && !taken(p)));
@@ -138,21 +140,28 @@ module.exports = function createOpening(api, ctx) {
       // for one who has lost the line the scene ends as with that click.
       const letGo = (here) => (here ? end() : talking && p.getPacketSender().sendInterfaceRemoval?.());
       watchScene(p, later, { over: () => over, there: () => !left(), talking: () => talking, letGo });
-      later(p, 2, () => {
+      later(p, VAULT_WALK.cameraTicks, () => {
+        if (!left()) camera(p, area);
+      });
+      later(p, VAULT_WALK.fadeInTicks, () => {
+        if (!left()) screen.lift();
+      });
+      later(p, VAULT_WALK.walkTicks, () => {
         if (!left()) p.getMovementQueue?.().addCheckpoint?.(area.tile(...VAULT_LANDING));
       });
-      later(p, 15, () => {
+      later(p, VAULT_WALK.smithTicks, () => {
         if (left()) return;
         smith = api.core.NPC.create(SMITH_CUTSCENE, area.tile(...VAULT_DOOR_TILE));
         smith.setOwner?.(p);
         smith.setOwnerOnly?.(true);
         smith.__skipDefaultRespawn = true;
+        smith.setPositionToFace?.(area.tile(...SMITH_TILE));
         area.add(smith);
         api.core.World.getAddNPCQueue().push(smith);
-        later(p, 1, () => {
-          if (!left()) smith.getMovementQueue?.().addCheckpoint?.(area.tile(SMITH_TILE[0] - 1, SMITH_TILE[1], 1));
+        later(p, VAULT_WALK.smithWalkTicks, () => {
+          if (!left()) smith.getMovementQueue?.().addCheckpoint?.(area.tile(...SMITH_TILE));
         });
-        later(p, 4, () => {
+        later(p, VAULT_WALK.smithLineTicks, () => {
           if (left()) return;
           const { DialogueChainBuilder, NpcDialogue, ActionDialogue } = api.core;
           p.getDialogueManager().startDialogues(new DialogueChainBuilder()

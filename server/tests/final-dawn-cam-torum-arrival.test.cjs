@@ -13,6 +13,7 @@ const LEAVE_AFTER = /I will wait for you in the market/;
 const LAST = /let us meet with this dwarf in the market\.$/;
 const UNDER_THE_MOUNTAIN = 784;
 const MINIMAP = 6719, CUTSCENE = 542;
+const FOV_CLAMP = 4606, HIDE_ROOFS = 17775; // set and cleared with it, the roofs to 1 here
 
 before(async () => {
   h.key = "the_final_dawn";
@@ -53,6 +54,9 @@ function watch(f) {
     const original = sender[name].bind(sender);
     sender[name] = (...args) => { f.camera.push({ tick: f.tick, name, args }); return original(...args); };
   }
+  f.songs = [];
+  const song = sender.sendSong.bind(sender);
+  sender.sendSong = (id, ...rest) => { f.songs.push(id); return song(id, ...rest); };
   const mount = sender.mountSubInterface.bind(sender);
   sender.mountSubInterface = (uid, group, type, options) => {
     if (group === 174) f.screen = options.postScripts[0].args[1] === 255 ? "black" : "clear";
@@ -88,6 +92,7 @@ function free(f, why) {
   assert.equal(f.camera.at(-1)?.name ?? "sendCameraReset", "sendCameraReset", `${why}: the camera is back`);
   assert.equal(varbit(f, MINIMAP), 0, `${why}: the minimap is back`);
   assert.equal(varbit(f, CUTSCENE), 0, `${why}: no cutscene`);
+  assert.deepEqual([varbit(f, FOV_CLAMP), varbit(f, HIDE_ROOFS)], [0, 0], `${why}: the view is the player's`);
   assert.equal(f.screen, "clear", `${why}: the screen is clear`);
   assert.equal(sceneActors(f), 0, `${why}: the cast is gone`);
   assert.ok(!f.player.getAttribute("music:hold"), `${why}: the music is free`);
@@ -100,6 +105,7 @@ test("the arrival: positions, camera, walks and music on the recorded ticks", as
   assert.equal(f.screen, "black");
   assert.equal(varbit(f, MINIMAP), 2);
   assert.equal(varbit(f, CUTSCENE), 1);
+  assert.deepEqual([varbit(f, FOV_CLAMP), varbit(f, HIDE_ROOFS)], [3, 1]);
   assert.equal(sceneActors(f), 16);
   const cast = { [QUEEN]: [1439, 9520], [SERVIUS]: [1439, 9519], [KATLO]: [1439, 9529], [ATTALA]: [1440, 9531], [HASTA]: [1440, 9517], [BATTLEAXE]: [1439, 9517] };
   for (const [id, [x, y]] of Object.entries(cast)) assert.deepEqual(tile(f, own(f, +id)), [x, y, 1], `${id}`);
@@ -158,7 +164,9 @@ test("the dwarves walk off, and after the last line the player stands in the rea
   h.ticks(f, 2);
   assert.deepEqual(real(f.player), MET);
   assert.equal(f.player.getArea(), null);
+  f.songs.length = 0;
   h.ticks(f, 2);
+  assert.deepEqual(f.songs, [UNDER_THE_MOUNTAIN], "the city's track once more with the picture");
   free(f, "after the meeting");
   assert.equal(h.shown(f), null);
 });

@@ -538,3 +538,21 @@ test("after the quest the Nature Spirit is gone (1487-1652), but stands at his a
   ticks(later, 105);
   assert.equal(spirit.isRegistered(), true, "no 100-tick lease while he is needed");
 });
+
+// With the Morytania hard diary done, Bloom yields two fungi and the pick line names both
+// (rsprox 1635 ticks 69 and 1151). Last in the file: the diary stub stays registered.
+test("Bloom with the Morytania hard diary: two fungi and the two-mushroom line", async (t) => {
+  PM.createApi("FungiDiaryFixture").onCustomEvent("diary:is-complete", (request) => {
+    if (request.diary === "morytania" && request.tier === "hard") request.complete = true;
+  });
+  const f = actor(t, { stage: 40, items: [I.DRUIDIC_SPELL], at: LOGS });
+  ticks(f, 2);
+  await dispatch(f, { type: "inventory_action", slot: slotOf(f, I.DRUIDIC_SPELL), itemId: I.DRUIDIC_SPELL, widgetId: 3214, option: "Cast" });
+  ticks(f, 2);
+  assert.equal(stage(f), 45);
+  await dispatch(f, { type: "object_option", id: O.FUNGI_ON_LOG, x: 3406, y: 3391, clickType: 2 });
+  ticks(f, 3);
+  assert.ok(f.messages.some((m) => m.text === "You pick two mushrooms from the log."), JSON.stringify(f.messages.slice(-4)));
+  assert.equal(f.player.getInventory().getAmount(I.MORT_MYRE_FUNGUS), 2);
+  assert.equal(stage(f), 50);
+});

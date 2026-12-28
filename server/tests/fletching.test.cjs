@@ -380,6 +380,34 @@ test("topaz dragon bolts grant the same 3.9 XP per bolt as topaz bolts", () => {
   assert.equal(partial.xp(), 19.5);
 });
 
+// rsprox 242/912187 t9364 and t9366 (six and five), 242/920275 t922 (one): spam lines.
+test("tipping ogre arrows says how many were made", () => {
+  answers.started.add("big_chompy_bird_hunting");
+  for (const [held, line] of [[6, "You make 6 ogre arrows."], [5, "You make 5 ogre arrows."], [1, "You make an ogre arrow."]]) {
+    const p = player({ items: { FLIGHTED_OGRE_ARROW: held, WOLFBONE_ARROWTIPS: held } });
+    assert.equal(use(p, "WOLFBONE_ARROWTIPS", "FLIGHTED_OGRE_ARROW"), true);
+    runTask();
+    assert.equal(p.count("OGRE_ARROW"), held);
+    assert.deepEqual(p.spam, [line]);
+  }
+});
+
+// The line for several is as recorded; the one for a single arrow follows the ogre arrows'.
+test("nailing brutal arrows says how many were made, with every kind of nails", () => {
+  answers.started.add("zogre_flesh_eaters");
+  answers.taught.set("brutal_arrows", true);
+  for (const metal of ["BRONZE", "IRON", "STEEL", "BLACK", "MITHRIL", "ADAMANT", "RUNE"]) {
+    const nails = metal === "ADAMANT" ? "ADAMANTITE_NAILS" : `${metal}_NAILS`;
+    for (const [held, line] of [[6, "You make 6 brutal arrows."], [5, "You make 5 brutal arrows."], [1, "You make a brutal arrow."]]) {
+      const p = player({ items: { HAMMER: 1, FLIGHTED_OGRE_ARROW: held, [nails]: held } });
+      assert.equal(use(p, nails, "FLIGHTED_OGRE_ARROW"), true);
+      runTask();
+      assert.equal(p.count(`${metal}_BRUTAL`), held, metal);
+      assert.deepEqual(p.spam, [line], metal);
+    }
+  }
+});
+
 // Wiki (Ogre arrow shaft): "1.6 Fletching experience is gained per shaft made"; (Wolfbone arrowtips) 2.5 per tip, "Between
 // 2 and 6 arrowtips are carved out of each wolf bone". Both paid their 4-item table figure (6.4, 10) whatever the roll.
 test("ogre arrow shafts and wolfbone arrowtips pay per item made", () => {

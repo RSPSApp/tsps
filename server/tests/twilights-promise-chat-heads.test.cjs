@@ -150,6 +150,10 @@ test("Azali at the pub, and on the way to the fountain", async (t) => {
   const queue = core.World.getAddNPCQueue(); // what World.process does with a queued spawn
   const follower = [...core.World.getNpcs(), ...queue].find((npc) => npc?.getId() === AZALI_FOLLOWER && npc.getOwner() === f.player);
   assert.ok(follower, "Azali follows");
+  // rsprox 243/922384 t1116 and t1183: both follower varps set as he sets off, both -1 as he stops.
+  const varps = () => [447, 448].map((id) => f.calls.filter(({ name, args }) => name === "sendConfig" && args[0] === id).at(-1)?.args[1]);
+  assert.equal(varps()[0] >>> 16, AZALI_FOLLOWER);
+  assert.equal(varps()[1], 28977);
   if (queue.includes(follower)) { queue.splice(queue.indexOf(follower), 1); core.World.getNpcs().add(follower); }
   f.npcs.push(follower);
   await h.talk(f, follower);

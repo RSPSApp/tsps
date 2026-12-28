@@ -1268,6 +1268,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   const progress = { stage: (player) => quest.getStage(player), advance: ensureStage, active: questActive, begun: questBegun };
   tunnels = require("../coa/Tunnels.CurseOfArrav")(api, progress);
   require("../coa/Fort.CurseOfArrav")(api, progress);
+  require("../coa/Notes.CurseOfArrav")(api);
   plan = require("../coa/Plan.CurseOfArrav")(api, progress);
 
   /** What the heist's own files (../coa) need of the quest. */

@@ -165,7 +165,7 @@ test('the Account Name Changer opens the cache display name screen with its info
   const screen = nameScreen(t, f);
   await openNameChanger(f);
   assert.deepEqual(screen.interfaces, [980], 'displayname_menu');
-  assert.equal(screen.strings.get((980 << 16) | 7), 'Now', 'next free change');
+  assert.equal(screen.strings.get((980 << 16) | 7), 'Now!', 'next free change (rsprox 242/900280 tick 32)');
   assert.equal(screen.strings.get((980 << 16) | 9), '0', 'extra changes');
   assert.deepEqual(screen.last('status'), [0, 0, '', false, 0, 0], 'a reopened screen starts at its first panel');
   assert.equal(f.who.getEnteredSyntaxAction() ?? null, null, 'no chatbox text prompt any more');

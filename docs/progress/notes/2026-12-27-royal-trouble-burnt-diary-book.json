@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Royal Trouble",
+  "note": "2026-12-27, branch fix/royal-trouble-burnt-diary-book: Read on the burnt diary opens the book \"Armod's Burnt Diary\" (interface 392) instead of 21 chat boxes. The words are the Wiki's Transcript:Burnt diary. The layout is Leagues V recording 227/910508 (ticks 6353-6360), which pages through all five spreads for a player married to Brand; recording 91 tick 21560 (also Leagues V) has the same first spread. The cover is alone on page 1. Each entry is its day, a blank line and its text, with a blank line between entries that is kept at the top of a page (page 3 opens on one). Day 89, the second day 95 and day 98 start a new page, and day 93's two paragraphs have no blank line between them. Lines are wrapped at 200 pixels in font 497, which reproduces every recorded line break. In day 93 only the first \"daughter/son\" follows the player's marriage; the last sentence is always \"married the king's daughter.\". Still ours: the layout for a player married to Astrid is not recorded, and every entry and the one title show whatever number of pages has been found (what fewer pages show, and the Wiki's other titles, are not recorded). Verification: see PR.",
+  "implementedIn": [
+    "server/tests/royal-trouble-burnt-diary.test.cjs"
+  ]
+}

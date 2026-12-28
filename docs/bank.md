@@ -29,6 +29,9 @@ one whose options, as the player sees it, have Bank, Use beside Collect, or (nam
 - No room: the banker says "You don't have any inventory space." (1645). Ours: a booth or a chest shows it in a plain box.
 - Any other unnoted item: the banker says "Hand me a banknote, and I'll try to convert it to an item."; a booth or a chest
   shows "Use a banknote on the bank to convert it to an item." (1647 tick 21; 4110 tick 49, a Colosseum bank).
+- Bankers with a name of their own (Gnome banker, Nardah Banker, Jade, Emerald Benedict and the others with a banker's Bank and
+  Collect) do all of this too and speak under their own name. Eniola and Odovacar, who charge to open the bank, are left alone:
+  no source says whether they exchange notes.
 - Coins and platinum tokens are exchanged for each other. With fewer than 1,000 coins: "You need at least 1,000 coins to exchange them
   for platinum tokens.", in a box at a booth or a chest (1647 tick 15), said by a banker (1646 tick 24).
 

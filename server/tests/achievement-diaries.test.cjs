@@ -189,6 +189,13 @@ test("as captured (Ardougne easy): message and count on the tick, started on the
   assert.equal(all.complete, false, "the other diaries are not done");
 });
 
+test("a task completed with announce: false counts without its line (rsprox 227/00196 tick 93)", () => {
+  const player = createPlayer();
+  tasks.length = 0;
+  Diaries._test.onTask({ player, diary: "ardougne", task: ARDOUGNE.tiers.easy.tasks[0].key, announce: false });
+  assert.deepEqual(player.log, ["varbit 6291=1", "varbit 4448=1"]);
+});
+
 test("tier notices keep their delay and varbit without replacing dialogue or surviving reset/claim", () => {
   const player = createPlayer();
   tasks.length = 0;

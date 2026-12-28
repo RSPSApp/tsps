@@ -6,6 +6,7 @@ const { startDialogue } = require("../QuestRuntime");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { Stage, PAGE } = require("./Stages.TouristTrap");
 const { onTalk } = require("./Talks.TouristTrap");
+const { createCartRide } = require("./CartRide.TouristTrap");
 
 /**
  * Ana's way out of the mine in her barrel: the mine carts, the lift and its winch, and the guards who take her back.
@@ -17,7 +18,8 @@ const { onTalk } = require("./Talks.TouristTrap");
  *   c4d5249a9b7c4705a3eb9f0c0816b148 (970705), 294bc8295cd847f58509ad03f54636ba (970021) and
  *   a17834c9dc0d47048b76d86e705849bd (923641).
  * None of them shows her dropped or taken by the guards; wherever that happens she is back at her place in the mine, for
- * the barrel to be used on her "a second time". Live plays each cart ride as a scene on the track, not built here.
+ * the barrel to be used on her "a second time". The player's own ride is in CartRide.TouristTrap.js; Ana's, which live
+ * also shows, is not built.
  */
 const ANA_NPC = 4629;
 /** Ana, and the two parents the map spawns her as: in the mine and at the pass. */
@@ -33,7 +35,6 @@ const EAST_LANDING = [3319, 9431, 0];
 const WEST_LANDING = [3302, 9417, 0];
 
 const CART_FALL_ANIMATION = 5047; // tourtrap_qip_cart_failure_b
-const CART_JUMP_ANIMATION = 5049; // tourtrap_qip_cart_success
 const LOAD_BARREL_ANIMATION = 5052; // tourtrap_qip_loading_barrel_c
 const WINCH_TURNS_ANIMATION = 5053; // tourtrap_qip_winching_machine
 const WINCHING_ANIMATION = 5054; // tourtrap_qip_human_winching
@@ -93,6 +94,7 @@ const CARRIED_STAGES = new Set([Stage.ANA_IN_BARREL, Stage.ANA_COLLECTED, Stage.
 
 function createAna(api, { startTranscript, stageOf, setStage, advance, applyVarbits, anaFreed }) {
   const { ANA_IN_A_BARREL, BARREL } = api.core.ItemIdentifiers;
+  const cartRide = createCartRide(api);
 
   const amount = (player, itemId = ANA_IN_A_BARREL) => player.getInventory().getAmount(itemId);
   /** Holding her while the guards still want her back: not once the cart has got them both out. */
@@ -171,10 +173,7 @@ function createAna(api, { startTranscript, stageOf, setStage, advance, applyVarb
   function ride(player, landing, text) {
     if (ObstacleRunner.isBusy(player)) return;
     if (landing === EAST_LANDING && stageOf(player) >= Stage.GUARD_DISTRACTED) advance(player, Stage.IN_EAST_MINE);
-    ObstacleRunner.run({ player }, [
-      { anim: CART_JUMP_ANIMATION, delay: 25 }, { fade: "out" }, { wait: 3 },
-      { tele: landing }, { msg: { mesbox: text } }, { fade: "in" }, { wait: 2 },
-    ]);
+    cartRide.ride(player, landing, text);
   }
 
   /** 8292afa5 t6245-6254, 002fadcb t4259-4268. */

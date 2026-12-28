@@ -1458,6 +1458,11 @@
    }
   },
   "Dragon Slayer I": {
+   "scene": {
+    "If the player doesn't have any normal logs or coins:": 1,
+    "If the player has logs but not enough coins:": 1,
+    "If the sawmill operator has already made 9 planks:": 1
+   },
    "quest": {
     "Before starting the Rune Mysteries quest.": 1
    },
@@ -1890,27 +1895,6 @@
     "After The Blood Moon Rises:": 1,
     "Before The Blood Moon Rises:": 1,
     "If the player has a follower:": 1
-   }
-  },
-  "Fossegrimen": {
-   "scene": {
-    "If the player does not have an unenchanted lyre:": 1,
-    "If the player has an unenchanted lyre:": 1
-   },
-   "quest": {
-    "If the player has completed the Fremennik Easy Diary:": 1,
-    "If the player has completed the Fremennik Elite Diary:": 1,
-    "If the player has completed the Fremennik Hard Diary:": 1,
-    "If the player has completed the Fremennik Medium Diary:": 1,
-    "If the player has not completed any part of the Fremennik Diary:": 1
-   },
-   "items": {
-    "If the player has an unenchanted lyre:": 1
-   },
-   "state": {
-    "If the player presents enough fish:": 1,
-    "If the player presents nothing:": 1,
-    "If the player presents some fish but not enough for the lyre:": 1
    }
   },
   "Fossil Collector": {
@@ -4678,12 +4662,6 @@
     "If food were set to be sent to loot keys:": 1,
     "If loot keys are turned off:": 1,
     "If loot keys are turned on:": 1,
-    "If more than one loot key has been claimed and everything has been destroyed:": 1,
-    "If more than one loot key has been claimed and nothing has been destroyed:": 1,
-    "If more than one loot key has been claimed and some of it has been destroyed:": 1,
-    "If no loot keys have been claimed:": 1,
-    "If one loot key has been claimed and everything has been destroyed:": 1,
-    "If one loot key has been claimed and nothing has been destroyed:": 1,
     "If the amount is not the same as the one set before:": 1,
     "If the amount is the same as the one set before:": 1,
     "If the player has bought loot keys access:": 1,
@@ -5074,16 +5052,7 @@
   },
   "The Fremennik Exiles": {
    "scene": {
-    "If the player has an unenchanted lyre:": 1,
-    "If the player has completed the Fremennik Easy Diary:": 1,
-    "If the player has completed the Fremennik Elite Diary:": 1,
-    "If the player has completed the Fremennik Hard Diary:": 1,
-    "If the player has completed the Fremennik Medium Diary:": 1,
-    "If the player has not completed any part of the Fremennik Diary:": 1,
-    "If the player has not read the letter": 1,
-    "If the player presents enough fish:": 1,
-    "If the player presents nothing:": 1,
-    "If the player presents some fish but not enough for the lyre:": 1
+    "If the player has not read the letter": 1
    },
    "items": {
     "If the player is wearing a Ring of Charos(a):": 1

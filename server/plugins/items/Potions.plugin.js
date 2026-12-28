@@ -66,7 +66,11 @@ const ATTR_PRAYER_ENHANCE = "potions:prayer-enhance";
 /** Prayer enhance: a prayer point every 6 ticks. */
 const PRAYER_ENHANCE_INTERVAL_MS = 6 * 600;
 /** Areas a potion can be limited to, and what a player is told outside them. */
-const AREA_MESSAGES = { "chambers-of-xeric": "You can only sip this potion while inside the Chambers of Xeric." };
+const AREA_MESSAGES = {
+  "chambers-of-xeric": "You can only sip this potion while inside the Chambers of Xeric.",
+  // Wiki: one line for each of The Blood Moon Rises' Vampyrium supplies.
+  "vampyrium": "Given you're not in a hostile environment where supplies aren't highly limited, you don't see any need to consume something as disgusting as this.",
+};
 /**
  * Shared 60-second cycle that decays every temporary skill boost by one (Wiki), as a time on the
  * game-tick clock (boostClock). Not saved: ATTR_BOOST_CYCLE_LEFT carries it to the next login.

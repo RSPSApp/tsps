@@ -93,6 +93,20 @@ function sell(p, id, option = "Sell 1") {
   });
 }
 
+test("Diango sells the painted shortsword, kiteshield and shortbow, 30 of each at 45 coins (Wiki; rsprox 243/975843 t340)", () => {
+  const p = shopper("Diango's Toy Store", [[I.COINS, 135]]);
+  const painted = [I.PAINTED_SHORTSWORD, I.PAINTED_KITESHIELD, I.PAINTED_SHORTBOW];
+  const { stock } = ShopManager.getOpenShop(p);
+  assert.deepEqual(painted.map((id) => stock[displaySlot(p, id)].amount), [30, 30, 30]);
+  assert.deepEqual(painted.map((id) => displaySlot(p, id) - displaySlot(p, painted[0])), [0, 1, 2]);
+  for (const id of painted) {
+    assert.equal(cost(p, id), 45);
+    buy(p, id);
+    assert.equal(p.getInventory().getAmount(id), 1);
+  }
+  assert.equal(coins(p), 0);
+});
+
 test("Bob's Brilliant Axes: the Wiki's steel axe, 200 to buy and 120 to sell at 3 in stock, 196 and 116 at 4", () => {
   assert.equal(valueOf(I.STEEL_AXE), 200);
   const p = shopper(BOB, [[I.STEEL_AXE, 2]]);

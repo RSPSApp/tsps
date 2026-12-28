@@ -2,7 +2,8 @@
  * The Shade Catacombs, as recorded (rsprox 227/01858 [15240]-[15298]; shades-of-mortton.json
  * `catacombs`, `chests`):
  * - the hillside's wooden doors: "You use your Shade key to unlock the door.", they swing open and
- *   the player is inside 2 ticks later; the key is kept; without one "The door seems locked. Perhaps
+ *   the player is inside 2 ticks later; the key is kept; a player who walked up waits out the arrive
+ *   delay first (in reach at 15238, unlocked at 15240), and varbit busy is set until inside; without one "The door seems locked. Perhaps
  *   you need a key." (local 1003264 t1417);
  * - a tomb door of a metal opens to a key of that metal or better ("You open the ominous tomb
  *   door."; back the other way needs none: "You walk back through the ominous door."), else "You
@@ -18,9 +19,11 @@ const Common = require("./Common.ShadesOfMortton");
 const Rewards = require("./Rewards.ShadesOfMortton");
 const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 const LocRevert = require("../../objects/LocRevert");
+const ArriveDelay = require("../../objects/ArriveDelay");
 
 const COINS = 995;
 const SWAMP_PASTE = "swamppaste";
+const BUSY_VARBIT = 12393;
 /** A wall's facing to the step through it: west, north, east, south. */
 const THROUGH = [[-1, 0], [0, 1], [1, 0], [0, -1]];
 
@@ -76,24 +79,31 @@ function entrance({ player, object }) {
   const names = cat().entranceDoors;
   const name = names.find((n) => Common.locId(n) === object?.getId?.());
   if (!name) return false;
+  ArriveDelay.afterArrival(Common.core, player, () => unlock(player, object, name));
+  return true;
+}
+
+function unlock(player, object, name) {
   if (!Common.bestKey(player)) {
     player.sendMessage(Common.message("locked"));
     sound(player, cat().sounds.locked);
-    return true;
+    return;
   }
+  const busy = (value) => player.getPacketSender().sendVarbit(BUSY_VARBIT, value);
+  busy(1);
   spam(player, "keyUnlock");
   player.performAnimation?.(new Common.core.Animation(cat().unlockAnimation));
   sound(player, cat().sounds.locked);
   const tile = player.getLocation().clone();
   Common.later(1, () => {
-    if (!stillAt(player, tile)) return;
+    if (!stillAt(player, tile)) return busy(0);
     swingOpen(object, name);
     sound(player, cat().sounds.ironDoor);
     Common.later(1, () => {
+      busy(0);
       if (stillAt(player, tile)) player.moveTo(new Common.core.Location(...cat().inside));
     });
   });
-  return true;
 }
 
 // ---------------------------------------------------------------- the tomb doors
@@ -346,6 +356,7 @@ function attachCatacombs(api) {
   api.persistAttribute(ATTR_KEPT);
   api.onItemOnObject(bonesOnAltar);
   api.onPlayerLogout(forgetZealots);
+  ArriveDelay.ignoreInputWhenDue(api);
   api.onObjectInteraction("Wooden doors", { Open: entrance });
   for (const name of Object.keys(Common.data.catacombs.doors)) api.onObjectInteraction(name, { Open: tombDoor });
   for (const metal of Common.data.keyMetals) {

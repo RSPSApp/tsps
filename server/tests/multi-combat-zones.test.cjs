@@ -408,3 +408,17 @@ test('the multi-combat index answers as a scan of the zones does', () => {
   zones.splice(zones.indexOf(added), 1);
   assert.equal(inMulti(3205, 3205, 0), false);
 });
+
+// Wiki (Jormungand's Prison): the dagannoth are in multi-combat, the basilisks' part is single-way. The sign stays off from
+// the landing at 2461,10417 down to the basilisk knights (rsprox 227/1862 ticks 9647-9673).
+test("Jormungand's Prison: the dagannoth are in multi-combat, the way in and the basilisks are not", () => {
+  const data = require('../data/definitions/npc-spawns.json');
+  const spawns = (data.spawns ?? data).filter(({ x, y }) => x >= 2390 && x <= 2500 && y >= 10360 && y <= 10480);
+  const tiles = (multi, ...ids) => spawns.filter(({ id }) => ids.includes(id)).map(({ x, y }) => [x, y, 0, multi, "Jormungand's Prison"]);
+  const dagannoth = tiles(true, 7259, 7260), basilisks = tiles(false, 417, 9293);
+  assert.deepEqual([dagannoth.length, basilisks.length], [62, 32]);
+  const wayIn = [[2461, 10417], [2457, 10415], [2455, 10405], [2447, 10402], [2454, 10393], [2456, 10385]];
+  // The caves go on below the spawns: a dagannoth walks out of the central one's mouth (rsprox 227/1862 ticks 9647-9655).
+  const lowerEnds = [[2452, 10425], [2452, 10426], [2452, 10427], [2480, 10424]].map(([x, y]) => [x, y, 0, true, "Jormungand's Prison, a cave's lower end"]);
+  check([...dagannoth, ...lowerEnds, ...basilisks, ...wayIn.map(([x, y]) => [x, y, 0, false, "Jormungand's Prison, the way in"])]);
+});

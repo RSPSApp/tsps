@@ -119,7 +119,6 @@ No recording shows the Sentinel's stone. The Wiki says it works like the Jormung
   of Leagues worlds, though rsprox.com has the gargoyle's ball and the nechryarch's spawns on normal ones. No recording
   of the colossal hydra or the dire gryphon was found on rsprox.net or rsprox.com.
 - **The other superiors** use their ordinary version's attacks (the banshees', pyrelords', bloodvelds' and jellies'
-  magical melee is `MagicalMelee.plugin.js`), which for the choke devil is not yet the Wiki's: ranged that rolls as
-  melee. The ordinary dust devil doesn't have that either.
-- **Trailblazer Reloaded's bloodthirsty superiors** (12561 to 12588), but for the [Sentinel's](#basilisk-sentinel) and the magical melee of the banshees, pyrelords, bloodvelds, jellies and the abomination (MagicalMelee.plugin.js).
+  magical melee and the choke devil's ranged melee are `MagicalMelee.plugin.js`).
+- **Trailblazer Reloaded's bloodthirsty superiors** (12561 to 12588), but for the [Sentinel's](#basilisk-sentinel) and the magical melee of the banshees, pyrelords, bloodvelds, jellies and the abomination and the choke devil's ranged melee (MagicalMelee.plugin.js).
 - The guardian drake, the cave abomination and the shadow wyrm are on their own pages.

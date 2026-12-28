@@ -424,7 +424,11 @@ An entry that plays nothing before the move (no animation, sound, fade or messag
 
 The sync takes a line when more than half the loc's crossings got it, and leaves out what is something else going on: lines the game colours (diary and Slayer task completions), level-ups, music unlocks, chat channels, food, potions, poison, desert thirst, League points, and lines with a number (the export blanks them out). A loc with a destination per side gets none, since its sides may say different things, and an entry with a hand-set `message` keeps it. Lines are captured data, so the sync writes them on entries already in the data too: 42 entries have them (2026-11-26).
 
+A third, `walkOut` (`{ to, tick, message }`), is for a landing inside the rock: the player is walked to `to` without a click, a tile a tick from `tick` ticks after the move, and told `message` the tick after the last step. The ladder from the Waterbirth dungeon's fifth sublevel to the Lighthouse (`dagexp_exit_ladder`) lands on (2506, 10018), closed on every side, and walks them to (2510, 10018) (rsprox 227/01851, ticks 20145-20151).
+
 Two optional fields, set by hand (the capture export has neither): `soundDelay`, the sound's client delay as captured (`synth_sound delay`), and `fadeInTicks`, the ticks from the move to the fade back in when it is not one. The Crypt of Tonali lifts (`vmq4_crypt_lift`, `vmq4_crypt_lift_surface`) play their sound with delay 48 and fade back in two ticks after the move (233/03234.txt ticks 248-254 and 299-305, 232/03128.txt ticks 4024-4028). With `fadeInTicks`, movement is free again a tick after the fade back in, before the overlay closes: the up ride's first run step is on tick 304, between the fade in (303) and the close (305).
+
+A third, also set by hand: `mesboxAgain`, for an entry with a `mesbox` and a fade. The box opens on the fade-out tick without "Click here to continue", so a Continue does nothing during the ride, and opens again with it as the screen fades back in, its line logged in the chat a second time. The Chasm of Fire's eight gibbet lifts do this (rsprox 3285, rev 234, ticks 3879-3881 down and 3913-3915 up; 773, rev 233, ticks 77-79), and play synth 1541 with delay 11 on the fade-out tick. An entry without it opens its box once, with Continue, on the fade-out tick.
 
 Movement is blocked meanwhile. The sequence stops if the player is moved, dies or logs out.
 
@@ -461,7 +465,6 @@ No new animation or sound is claimed for the uncaptured platforms.
 - **The Kalphite Lair's rope** (a consumed rope and a varbit kept per player), and **the Brimhaven Dungeon's fare.**
 - **Gates still to decide:** the Agility Arena ladder (a minute's wait after leaving), and the refused locs that aren't ladders, stairs or caves.
 - **Climb dialogues:** ladders whose "Climb" asks up or down, with both answers.
-- **The Prifddinas agility tree ladder:** the Agility plugin sends the player to the city's coordinates on another part of the map, where the capture goes to (2269, 3393, 2).
 
 ## Trahaearn mine (#3823)
 
@@ -692,9 +695,11 @@ no entry for these four from either, so none of them is captured.
 Royal Trouble answered the dungeon's crevices during the quest only, and the hole in Etceteria (15203) had no code, so
 from the quest's completion on neither end led in, though the dungeon stays open
 ([Wiki](https://oldschool.runescape.wiki/w/Miscellania_and_Etceteria_dungeon?oldid=15395716)). The crevices
-(15186, 15187, 15194, 15195) and the tunnel's way out (15189) are now the quest's until it is complete and have rows
-from then on; the quest still asks for the Agility level on the ways in. The Giant Sea Snake's crevice (15196) stays the
-quest's, and shut.
+(15186, 15187, 15194, 15195) and the tunnel (15188, 15189) are the quest's in every state, so their rows are not used:
+the quest plays the animations and the squeeze_out sound (2490) a row has no field for, and asks for the Agility level on
+the ways in. The Giant Sea Snake's crevice (15196) is the quest's too, and shut once the quest is done. The rope up from the snake's lair (15193) is the quest's in every state, so its row is not used: from
+the snake's death on, completion included, it climbs with "You climb up the rope." and seq 828 to 2620,3864, as
+recording 91 does at t21900.
 
 The hole opens with the quest's end (`royal_misc`, varbit 2141, at 130). The cache shows it from the snake's death on
 (120); until the quest is done, clicking it brings the guard's "You can't go down there."
@@ -703,3 +708,13 @@ The hole opens with the quest's end (`royal_misc`, varbit 2141, at 130). The cac
 Recording 91 (revision 227, a Leagues world) shows the way in from Miscellania as far as the exit by the rope (15193). It
 shows none of the ways out nor the climb down the hole, so those landings are the agent `transports.json`'s, played as
 the captured other side of each. Each row says so in its `source`.
+
+## Castle Drakan's gates and front door
+
+Once The Blood Moon Rises is done, Castle Drakan stays open ([Wiki](https://oldschool.runescape.wiki/w/Castle_Drakan)),
+but nothing answered its gates in Darkmeyer (39312) or its front door (61211), so the castle and Vampyrium could only be
+reached and left by teleport. Both now play recording 4269 (revision 239, ticks 60 and 91), of a player who had finished
+the quest. During the quest the gates lead elsewhere (4288, tick 30453: 2849, 7391); that is not part of these entries.
+
+The portal back from Vampyrium's courtyard (61223) is the quest's, next to the way in. No recording has a click on it:
+the landing is Shortest Path's and the effects are the way in's.

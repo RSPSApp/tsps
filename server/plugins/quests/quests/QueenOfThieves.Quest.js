@@ -195,6 +195,9 @@ module.exports = function registerQueenOfThievesQuest(api) {
     openSoundTicks: 5, openSound: 51, openSoundDelay: 15,
     openForTicks: 2,
     freeTicks: 6,
+    // The lock can hold: the player is free again at once (rsprox 242/920019 ticks 2277-2279, 243/920669 ticks 1642-1644).
+    // Two of the seven recorded tries, at Thieving 30 to 66; whether the level counts is unknown.
+    failMessage: "You fail to picklock the chest.", failSound: 2402, tries: 7, failures: 2,
   };
   const BUSY_VARBIT = 12393; // busy
 
@@ -677,6 +680,13 @@ module.exports = function registerQueenOfThievesQuest(api) {
           return;
         }
         if (ticks === 1 && !walkedUp) sender.sendVarbit(BUSY_VARBIT, 1);
+        if (ticks === PICKLOCK.unlockTicks && api.core.Misc.getRandom(PICKLOCK.tries - 1) < PICKLOCK.failures) {
+          this.stop();
+          player.sendMessage(PICKLOCK.failMessage);
+          sender.sendSound(PICKLOCK.failSound, 1, 0);
+          free();
+          return;
+        }
         if (ticks === PICKLOCK.unlockTicks) {
           player.sendMessage(PICKLOCK.unlockMessage);
           sender.sendSound(PICKLOCK.unlockSound, 1, 0);

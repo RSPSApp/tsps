@@ -104,13 +104,14 @@ function morph(s, name) {
     const npc = C.getNpcId(name);
     if (npc === null)
         throw Error('Missing drink transform ' + name);
-    const before = p.getNpcTransformationId(), origin = p.getLocation().clone();
+    const origin = p.getLocation().clone();
     p.setNpcTransformationId(npc);
     p.getUpdateFlag().flag(Flag.APPEARANCE);
     p.getPacketSender().withChatboxOwner(s, () => p.getPacketSender().sendChatboxInterface(136));
     s.cleanup.push(() => {
         if (p.getNpcTransformationId() === npc) {
-            p.setNpcTransformationId(before);
+            // Human: the form there before was another drink's or a ring's, over once this one took its place.
+            p.setNpcTransformationId(-1);
             p.getUpdateFlag().flag(Flag.APPEARANCE);
         }
         p.getPacketSender().closeChatboxFor(s);

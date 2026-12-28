@@ -10,8 +10,9 @@
  *   cancel (state, ...): 1 while ending, then status 0 back to the start panel
  * Reasons are enum_1654's: 7 "Not eligible to change its name now", 9 invalid, 11 taken or reserved.
  * A Bank PIN this session hasn't entered is asked for before the screen opens (Wiki: Bank_PIN).
- * There is no recording of the screen; the states are the cache scripts'. The rules are the
- * ::displayname ones (DisplayName.plugin), passed in by the plugin.
+ * rsprox 242/900280 (ticks 30-32) records the screen opening with a free change ready, and closing; the
+ * check and claim states are the cache scripts'. The rules are the ::displayname ones
+ * (DisplayName.plugin), passed in by the plugin.
  */
 const CHANNEL = "display-names";
 const INTERFACE_ID = 980; // displayname_menu
@@ -86,7 +87,7 @@ function openNameChanger({ player }) {
   if (subtitles != null) sender.sendVarbit(subtitles, 1);
   const wait = rules.cooldownLeft(player, now);
   sender.sendInterface(INTERFACE_ID);
-  sender.sendString(wait > 0 ? rules.daysText(wait) : "Now", FREE_CHANGE_UID);
+  sender.sendString(wait > 0 ? rules.daysText(wait) : "Now!", FREE_CHANGE_UID);
   sender.sendString("0", EXTRA_CHANGES_UID);
   return true;
 }

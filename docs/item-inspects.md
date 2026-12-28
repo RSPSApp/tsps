@@ -48,9 +48,10 @@ assembler or a Ranging cape is not recorded. Ours: the same line in every state.
 | Looting bag note | a light purple chat message (`b19cd9`), the same words for a looting bag, and no box | Wiki, Looting bag note (no recording, and no transcript) |
 | Trouver parchment | an item box: its line, beside the parchment | rsprox 3177 (rev 232, an ordinary members' world) tick 139; the Wiki's transcript agrees |
 
+A banker, bank booth or bank chest exchanges either note for its pouch or bag (`BankBooths.plugin.js`).
+
 ## Not covered
 
-- Exchanging a looting bag note at a bank (the rune pouch note's exchange is `BankBooths.plugin.js`).
 - Read on the Armageddon cape fabric and weapon scroll: the Wiki's transcripts are marked as outdated.
 
 Other items whose cache options include Inspect with no handler (echo pearl, narwhal horn, ray

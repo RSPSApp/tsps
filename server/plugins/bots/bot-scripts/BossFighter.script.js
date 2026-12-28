@@ -219,6 +219,8 @@ const bossFighter = {
         // A lair with a way out is only left by it or by dying; in the open the player can also stray.
         if (!leaving && bossOf(ctx).exit) noteDeath(ctx);
         if (!leaving || ctx.state.diedAt !== null) return undefined;
+        // Said before it stops too: a plan starts a finished run again, and that one packs this trip's list, not what is left of it.
+        ctx.state.needsRestock = ctx.params.restock;
         if (leaving === "kills done" || leaving === Fight.CANNOT_HURT || !ctx.params.restock) return "stop";
         // Its one kill made, it goes straight back in while it has the food and the thing that lets it in.
         const { sdk, params } = ctx;

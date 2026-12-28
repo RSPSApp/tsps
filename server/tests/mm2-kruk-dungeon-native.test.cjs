@@ -1245,6 +1245,54 @@ test("a beaten laboratory gorilla lets go of the player and walks into its cage"
   assert.equal(ownNpcs(f, 7095).length, 2);
 });
 
+for (const way of ["a logout", "a death", "a teleport"]) {
+  test(`a gorilla on its way to the cage counts and is gone after ${way}, and the others can still be beaten`, async (t) => {
+    for (const before of [0, 2]) {
+      let f = await inLab(t, 85, { "quest.monkey_madness_ii.lab-kills": before });
+      await onStairs(f);
+      h.core.World.wakeRegions();
+      const beaten = () => f.player.getAttribute("quest.monkey_madness_ii.lab-kills");
+      const [gorilla, ...others] = ownNpcs(f, 7095);
+      assert.equal(others.length, 2 - before);
+      lastHit(f, gorilla);
+      for (let i = 0; i < 5 && beaten() === before; i++) ticks(1);
+      assert.equal(beaten(), before + 1);
+      assert.ok(gorilla.isRegistered(), "still walking");
+      if (way === "a logout") {
+        f = relog(t, f);
+      } else {
+        if (way === "a death") {
+          f.player.getSkillManager().setCurrentLevel(h.core.Skill.HITPOINTS, 1, false);
+          h.core.CombatFactory.addPendingHit(new h.core.PendingHit(others[0] ?? f.player, f.player, h.core.CombatFactory.MELEE_COMBAT,
+            { delay: 1, damage: 5, rollAccuracy: false }));
+          ticks(12);
+          assert.ok(f.player.getHitpoints() > 0);
+          assert.ok(position(f)[1] < 5000, `respawned elsewhere: ${position(f)}`);
+        }
+        f.player.moveTo(new h.core.Location(2510, 9212, 1));
+        ticks(2);
+        await clear(f);
+        await click(f, 28682, 2510, 9213, "Enter", 6);
+        await clear(f);
+      }
+      ticks(21);
+      assert.equal(beaten(), before + 1, "it still counts");
+      assert.equal(gorilla.isRegistered(), false, "it is gone");
+      assert.equal(h.stage(f), before === 2 ? 90 : 85);
+      assert.ok(position(f)[1] >= 5441 && position(f)[1] <= 5495, `in the laboratory: ${position(f)}`);
+      const left = ownNpcs(f, 7095);
+      assert.equal(left.length, 2 - before);
+      for (const next of left) {
+        const count = beaten();
+        lastHit(f, next);
+        for (let i = 0; i < 5 && beaten() === count; i++) ticks(1);
+        assert.equal(beaten(), count + 1);
+      }
+      assert.equal(h.stage(f), 90);
+    }
+  });
+}
+
 test("on the gorilla the player fights with its levels, and off it with their own", async (t) => {
   const { AccuracyFormulasDpsCalc: A } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc");
   const f = await inLab(t, 85);

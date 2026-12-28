@@ -1281,6 +1281,74 @@ test("Araxxor's lair web tunnel in needs 92 Slayer, Priest in Peril and a spider
   ]);
 });
 
+// The gibbet's ride, both ways (rsprox 3285, rev 234, world 679, a Grid Master world: down at 1437,10094 ticks
+// 3879-3881, up at 1452,10068 ticks 3913-3915; 773, rev 233, world 312, up at 1458,10075 ticks 77-79). On the fade-out
+// tick: the box's line in the chat, the box with no Continue and synth 1541 with delay 11. The move a tick later. With
+// the fade back in, the line again and the box again, now with "Click here to continue".
+const MESSAGEBOX = 229;
+const MESSAGEBOX_CONTINUE = (MESSAGEBOX << 16) | 4;
+for (const [way, id, at, from, plane, box] of [
+  ["down", 30258, [1437, 10094, 2], [1438, 10093, 2], 1, "You step inside the gibbet.<br>The chain creaks as you descend further into the Chasm."],
+  ["up", 30259, [1452, 10068, 1], [1451, 10068, 1], 2, "You step inside the gibbet.<br>The chain creaks as you ascend towards the surface."],
+]) {
+  test(`the Chasm of Fire's gibbet lift holds its box through the ride ${way}, then opens it again with Continue`, async (t) => {
+    locAt(id, ...at);
+    const actor = elevatorActor(t, from);
+    const sender = actor.player.getPacketSender();
+    const record = (kind, value) => actor.events.push({ tick: core.World.getProcessCycle(), kind, value });
+    const typed = sender.sendTypedMessage.bind(sender);
+    t.mock.method(sender, "sendTypedMessage", (type, text, ...rest) => {
+      if (type === core.ChatType.MESBOX) record("line", text);
+      return typed(type, text, ...rest);
+    });
+    const string = sender.sendString.bind(sender);
+    t.mock.method(sender, "sendString", (text, uid, ...rest) => {
+      if (uid === MESSAGEBOX_CONTINUE) record("continue", text);
+      return string(text, uid, ...rest);
+    });
+    const sub = sender.sendSubInterface.bind(sender);
+    t.mock.method(sender, "sendSubInterface", (uid, group, type, options = {}) => {
+      if (group === 174) record("fade", options.postScripts?.[0]?.args?.[1] === 255 ? "out" : "in");
+      return sub(uid, group, type, options);
+    });
+    const pressContinue = async () => {
+      await actor.connection.dispatch([{ type: "dialogue_continue", widgetId: MESSAGEBOX_CONTINUE, childIndex: -1 }]);
+      actor.connection.processTurnPackets();
+    };
+
+    await actor.connection.dispatch([{ type: "object_option", id, x: at[0], y: at[1], clickType: 1 }]);
+    let fadeOut = null;
+    for (let i = 0; i < 12 && !fadeOut; i++) {
+      core.World.process();
+      fadeOut = actor.events.find((event) => event.kind === "fade" && event.value === "out");
+    }
+    assert.ok(fadeOut, "the ride starts");
+    assert.equal(sender.getChatboxGroupId(), MESSAGEBOX, "the box opens with the fade out");
+    await pressContinue();
+    assert.equal(sender.getChatboxGroupId(), MESSAGEBOX, "a Continue during the ride leaves the box open");
+    assert.equal(actor.player.getLocation().getZ(), from[2], "not moved yet");
+    core.World.process();
+    assert.equal(actor.player.getLocation().getZ(), plane, "the move a tick after the box");
+    core.World.process();
+    const line = box.replace("<br>", " ");
+    assert.deepEqual(actor.events.filter((event) => event.tick >= fadeOut.tick && ["sound", "line", "continue"].includes(event.kind))
+      .map((event) => [event.tick - fadeOut.tick, event.kind, ...[].concat(event.value)]), [
+      [0, "sound", 1541, 1, 11],
+      [0, "line", line],
+      [0, "continue", ""],
+      [2, "line", line],
+      [2, "continue", "Click here to continue"],
+    ]);
+    assert.ok(actor.events.some((event) => event.tick === fadeOut.tick + 2 && event.kind === "fade" && event.value === "in"), "the second box with the fade back in");
+    await pressContinue();
+    assert.equal(sender.getChatboxGroupId(), -1, "its Continue closes it");
+    for (const entry of data.locs.filter((loc) => loc.id === id)) {
+      assert.ok(entry.mesbox === box && entry.mesboxAgain === true && entry.sound === 1541 && entry.soundDelay === 11,
+        `${entry.x},${entry.y},${entry.z}: the box held and opened again, synth 1541 with delay 11`);
+    }
+  });
+}
+
 test("Araxxor's outer web tunnels crawl with sound 2454 both ways; only 54271 long-crawls", () => {
   const tunnels = data.locs.filter((loc) => loc.name.startsWith("araxxor_cave_outer_tunnel_multi") && loc.id !== 54274);
   assert.equal(tunnels.length, 6);

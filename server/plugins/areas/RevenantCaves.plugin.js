@@ -17,6 +17,7 @@
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { Boundary } = require("../../src/main/typescript/elvarg/game/model/Boundary");
 const { Wilderness } = require("../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
+const { onTheWay } = require("../world/Landing");
 
 const COINS = 995;
 const COINS_ICON = 1004;
@@ -152,10 +153,11 @@ function enterCaves(player, entrance) {
 }
 
 /**
- * Paid: a message, and in a tick later. Not: the fee prompt, and in at once on paying. A world
- * without a fee lets everyone straight in.
+ * Paid: a message, and in a tick later (the warning's jump: at once). Not: the fee prompt, and in at once
+ * on paying, for a player nothing else has moved since. A world without a fee lets everyone straight in.
  */
-function feeThenEnter(player, entrance) {
+function feeThenEnter(player, entrance, atOnce = false) {
+  const onWay = onTheWay(player);
   const fee = entryFee(player);
   if (fee === 0) {
     enterCaves(player, entrance);
@@ -163,7 +165,8 @@ function feeThenEnter(player, entrance) {
   }
   if (feePaid(player)) {
     player.sendMessage("You've already paid the Revenant Entry Fee.");
-    later(player, 1, () => enterCaves(player, entrance));
+    if (atOnce) enterCaves(player, entrance);
+    else later(player, 1, () => onWay() && enterCaves(player, entrance));
     return;
   }
   if (player.getAttribute(FEE_AUTO_ATTRIBUTE) === true) {
@@ -174,15 +177,15 @@ function feeThenEnter(player, entrance) {
   itemBox(player, COINS_ICON,
     `You need to pay a ${coins(fee)} coins fee to enter the<br>Revenant Cave.<br>This can be taken from your inventory, bank or both.`,
     () => api.sendMultiChatboxPrompt(player, `Pay ${coins(fee)} coins Entry Fee?`,
-      "Yes.", () => payAndEnter(player, entrance, false),
-      "Yes, don't ask again.", () => payAndEnter(player, entrance, true),
+      "Yes.", () => payAndEnter(player, entrance, onWay, false),
+      "Yes, don't ask again.", () => payAndEnter(player, entrance, onWay, true),
       "No.", () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 0)));
 }
 
 const coins = (amount) => amount.toLocaleString("en-US");
 
-function payAndEnter(player, entrance, dontAskAgain) {
-  if (!payFee(player)) {
+function payAndEnter(player, entrance, onWay, dontAskAgain) {
+  if (!onWay() || !payFee(player)) {
     player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
     return;
   }
@@ -236,7 +239,7 @@ function creviceWarning(event) {
     // The warning's button acts only at the entrance it was opened at.
     if (!warnedAt.get(player)?.equals(player.getLocation())) return;
     setCreviceWarned(player, true);
-    feeThenEnter(player, ENTRANCES.get("3067,3740"));
+    feeThenEnter(player, ENTRANCES.get("3067,3740"), true);
   } else if (childId === WARNING_STAY) {
     player.getPacketSender().sendInterfaceRemoval();
   }

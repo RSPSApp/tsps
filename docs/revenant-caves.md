@@ -32,7 +32,7 @@ All entrances are one-way. The trapdoors (31557) have no options.
 
 ## The entry fee
 - **The prompt:** an item box (interface 193, the coins icon 1004) with "You need to pay a 100,000 coins fee to enter the<br>Revenant Cave.<br>This can be taken from your inventory, bank or both.". Then a chat menu "Pay 100,000 coins Entry Fee?" with "Yes." / "Yes, don't ask again." / "No.".
-- **Paying from the bank:** "The entry fee was taken from your bank.", and the player enters on the same tick.
+- **Paying from the bank:** "The entry fee was taken from your bank.", and the player enters on the same tick. The fee is taken only from a player still on the way in: one moved elsewhere or dying meanwhile stays and pays nothing.
 - **"Don't ask again":** no varbit changes, so it's kept server-side. Later entries pay without asking.
 - **Losing the fee** (Wiki): a death inside the caves (to anything), or to another player anywhere in the Wilderness.
   - A PvP death in the caves sends "You died to another player in the Revenant Cave, you've lost your entry fee." before "Oh dear, you are dead!".

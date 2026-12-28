@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Lost Tribe",
+  "note": "2026-12-28, branch fix/lost-tribe-brooch-in-the-tunnel: a player who logs in inside a private area, such as Death's Office after a first death in the dark tunnel, has the brooch laid in the tunnel. It was laid in that area's own copy and went with it, so there was none to find until the next login. Verified by server/tests/quest-floor-items-once.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/LostTribe.Quest.js",
+    "server/tests/quest-floor-items-once.test.cjs"
+  ]
+}

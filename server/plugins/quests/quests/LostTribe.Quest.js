@@ -449,7 +449,8 @@ module.exports = function registerLostTribeQuest(api) {
     if (quest.getStage(player) !== STAGE_FIND_BROOCH) return;
     if (held(player, ItemIdentifiers.BROOCH)) return;
     if (ownsOnGround(api, player, ItemIdentifiers.BROOCH)) return;
-    api.getItemOnGroundManager().registerLocation(player, new Item(ItemIdentifiers.BROOCH, 1), new Location(BROOCH_TILE.x, BROOCH_TILE.y, 0));
+    // In the tunnel itself, also for a player who logs in inside a private copy (Death's Office).
+    api.getItemOnGroundManager().registerLocation(player, new Item(ItemIdentifiers.BROOCH, 1), new Location(BROOCH_TILE.x, BROOCH_TILE.y, 0), null);
   }
 
   // ==========================================================================

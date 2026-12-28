@@ -255,10 +255,32 @@ test("The Lost Tribe: a brooch there is no room for is still to be found", async
   await takeFrom(f, I.BROOCH, [3230, 9610], 28);
   assert.equal(f.player.getInventory().getAmount(I.BROOCH), 0);
   assert.equal(quest.getStage(f.player), 4);
+  f.player.moveTo(new core.Location(3222, 3218, 0)); // the insects of the dark tunnel would kill who waits there
   until(() => lying(I.BROOCH).length === 0, "the brooch goes in time", LIFETIME);
   await leave();
   const again = await enter(name);
   assert.equal(lying(I.BROOCH).length, 1, "a login lays it again");
+  await takeFrom(again, I.BROOCH, [3230, 9610]);
+  assert.equal(again.player.getInventory().getAmount(I.BROOCH), 1);
+  assert.equal(quest.getStage(again.player), 5);
+});
+
+test("The Lost Tribe: a login in Death's Office lays the brooch in the tunnel", async () => {
+  const name = `brooch${next++}`;
+  const quest = questNamed("The Lost Tribe");
+  const first = await enter(name);
+  first.player.setAttribute("tutorial-island:progress", 1000);
+  quest.setStage(first.player, 4);
+  first.player.getInventory().resetItems();
+  first.player.getInventory().adds(I.BONES, 28); // the first death that loses items goes there
+  first.player.setHitpoints(0);
+  first.player.appendDeath();
+  until(() => first.player.getPrivateArea(), "a first death leads to Death's Office");
+  await leave();
+  const again = await enter(name);
+  assert.ok(again.player.getPrivateArea(), "still in the office");
+  assert.equal(lying(I.BROOCH).length, 1);
+  assert.equal(lying(I.BROOCH)[0].getPrivateArea() === null, true, "not in the office's copy");
   await takeFrom(again, I.BROOCH, [3230, 9610]);
   assert.equal(again.player.getInventory().getAmount(I.BROOCH), 1);
   assert.equal(quest.getStage(again.player), 5);

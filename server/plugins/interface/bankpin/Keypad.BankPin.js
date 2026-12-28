@@ -21,8 +21,16 @@ const FORGOTTEN_ANSWER = 54321;
 
 /** Players with the keypad open -> what it is for: { onPin, onForgotten, onCancel, title, instruction }. */
 const open = new WeakMap();
-/** Players whose last entry started a lockout: the countdown keeps their pending keypad to reopen it. */
+/** Players whose last entry started a lockout: the countdown holds their keypad to reopen it. */
 const lockoutPending = new WeakSet();
+/**
+ * Keypads a lockout countdown will reopen, kept apart from `open`: taking the entry out of
+ * `open` before the interface closes means a completed entry never reads as a cancel in
+ * `closed()`, and the countdown's reopening entry is not there for `closed()` to touch.
+ */
+const reopening = new WeakMap();
+/** Active lockout countdowns: player -> { cancelled }. Stopped when its box is closed from outside. */
+const countdowns = new WeakMap();
 
 function lockedSeconds(player) {
   const until = Number(Common.get(player, "lockedUntil")) || 0;
@@ -53,20 +61,21 @@ function show(player, title, onPin, { onForgotten = null, instruction = Common.d
     execute: (amount) => {
       const pending = open.get(player);
       if (!pending) return;
+      // Out of `open` before the interface closes, so the close this entry itself causes
+      // never reads as the player cancelling the keypad in `closed()`.
+      open.delete(player);
       player.getPacketSender().sendInterfaceRemoval();
       if (amount === FORGOTTEN_ANSWER) {
-        open.delete(player);
         if (pending.onForgotten) return pending.onForgotten();
         return pending.onCancel?.();
       }
       if (amount === EXIT_ANSWER || !Number.isInteger(amount) || amount < 0 || amount > MAX_PIN) {
-        open.delete(player);
         pending.onCancel?.();
         return;
       }
       pending.onPin(String(amount).padStart(4, "0"));
-      // A lockout countdown (check) keeps this pending entry: its end reopens the keypad.
-      if (!lockoutPending.delete(player)) open.delete(player);
+      // A lockout countdown (check) holds this entry in `reopening`: its end reopens the keypad.
+      if (lockoutPending.delete(player)) reopening.set(player, pending);
     },
   });
   return true;
@@ -78,25 +87,31 @@ function countdownBox(player, seconds) {
 }
 
 /** Reopen the keypad a lockout countdown was holding, once the lockout has expired. */
-function reopenKeypad(player) {
-  const pending = open.get(player);
+function reopenKeypad(player, token) {
+  if (token.cancelled || countdowns.get(player) !== token) return;
+  const pending = reopening.get(player);
   if (!pending) return;
   if (lockedSeconds(player) > 0) {
-    Common.later(player, 2, () => reopenKeypad(player));
+    Common.later(player, 2, () => reopenKeypad(player, token));
     return;
   }
-  lockoutPending.delete(player);
+  countdowns.delete(player);
+  reopening.delete(player);
   show(player, pending.title, pending.onPin, { onForgotten: pending.onForgotten, instruction: pending.instruction, onCancel: pending.onCancel });
 }
 
-/** The countdown: the shown number drops every two ticks, then the keypad reopens (rsprox-2973 ticks 31-51). */
-function scheduleCountdown(player, shown) {
+/**
+ * The countdown: the shown number drops every two ticks, then the keypad reopens
+ * (rsprox-2973 ticks 31-51). It stops dead if its box is closed from outside (`closed`).
+ */
+function scheduleCountdown(player, shown, token) {
   Common.later(player, 2, () => {
+    if (token.cancelled || countdowns.get(player) !== token) return;
     if (shown > 0) {
       countdownBox(player, shown - 1);
-      scheduleCountdown(player, shown - 1);
+      scheduleCountdown(player, shown - 1, token);
     } else {
-      reopenKeypad(player);
+      reopenKeypad(player, token);
     }
   });
 }
@@ -124,9 +139,11 @@ function check(player, pin) {
     const seconds = lockout[step];
     Common.set(player, "lockedUntil", Common.now() + seconds * 1000);
     lockoutPending.add(player);
+    const token = { cancelled: false };
+    countdowns.set(player, token);
     countdownBox(player, seconds - 1);
     player.getPacketSender().sendSoundEffect(WRONG_SOUND, 1, 0);
-    scheduleCountdown(player, seconds - 1);
+    scheduleCountdown(player, seconds - 1, token);
   } else {
     Common.core.StatementDialogue.send(player, messages.wrong);
     player.getPacketSender().sendSoundEffect(WRONG_SOUND, 1, 0);
@@ -135,11 +152,27 @@ function check(player, pin) {
 }
 
 function closed({ player, interfaceId }) {
-  if (interfaceId !== Common.ids.groups.keypad) return;
-  const pending = open.get(player);
-  if (!pending) return;
-  open.delete(player);
-  pending.onCancel?.();
+  if (interfaceId === Common.ids.groups.keypad) {
+    const pending = open.get(player);
+    if (!pending) return;
+    open.delete(player);
+    pending.onCancel?.();
+    return;
+  }
+  // Any other interface closing while a lockout countdown is up: if the chatbox itself is
+  // going (the player walked or teleported away, checked a tick later once a Continue or
+  // the countdown's own redraw has had its turn), stop the countdown and drop the keypad
+  // it would have reopened, so neither redraws over whatever the player does next.
+  const token = countdowns.get(player);
+  if (!token) return;
+  Common.later(player, 1, () => {
+    if (countdowns.get(player) !== token || token.cancelled) return;
+    if (player.getPacketSender().getChatboxGroupId?.() >= 0) return;
+    token.cancelled = true;
+    countdowns.delete(player);
+    reopening.delete(player);
+    lockoutPending.delete(player);
+  });
 }
 
 function attach(api) {

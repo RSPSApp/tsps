@@ -16,7 +16,11 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const core = PluginManager.getCoreApi();
 
-let Common, Keypad, Settings, tasks, time, bankOpen, secretDir;
+let Common, Keypad, Settings, tasks, time, bankOpen, secretDir, closedHandlers = {};
+/** The synchronous "interface:closed" dispatch the real PacketSender makes on removal. */
+function dispatchClosed(player, interfaceId) {
+  for (const fn of closedHandlers["interface:closed"] ?? []) fn({ player, interfaceId });
+}
 const DAY = 24 * 60 * 60 * 1000;
 
 before(async () => {
@@ -30,8 +34,10 @@ before(async () => {
       TaskManager: { submit: (task) => { task.setRunning(true); tasks.push(task); } },
       Bank: { isOpen: (player) => bankOpen.has(player) },
     },
+    onCustomEvent: (name, fn) => { (closedHandlers[name] ??= []).push(fn); },
   }, { get: (target, key) => target[key] ?? (() => {}) });
   Common.init(api);
+  Keypad.attach(api);
   Common.setClock(() => time);
   secretDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bank-pin-'));
   Common.setHostSecretFile(path.join(secretDir, 'bank-pin-host.key'));
@@ -66,7 +72,17 @@ function fakePlayer(name = 'pintest') {
     getCurrentBankTab: () => 0,
     getBank: () => ({ open: () => { player.banksOpened++; bankOpen.add(player); } }),
     getPacketSender: () => (player.sender ??= {
-      sendInterfaceRemoval: () => { player.interface = -1; return player.sender; },
+      // As the real PacketSender: closing emits "interface:closed" synchronously (main, then chatbox).
+      sendInterfaceRemoval: () => {
+        const mainId = player.interface;
+        const chatboxId = player.chatbox;
+        player.interface = -1;
+        if (chatboxId != null && chatboxId >= 0) player.chatbox = -1;
+        if (mainId >= 0) dispatchClosed(player, mainId);
+        if (chatboxId != null && chatboxId >= 0) dispatchClosed(player, chatboxId);
+        return player.sender;
+      },
+      getChatboxGroupId: () => player.chatbox ?? -1,
       sendInterface: (id) => { player.interface = id; return player.sender; },
       sendString: (text, uid) => { player.strings[uid] = text; return player.sender; },
       sendInterfaceDisplayState: (uid, hide) => { player.hidden[uid] = hide; return player.sender; },
@@ -377,6 +393,39 @@ test('a wrong settings PIN leaves the box up: the settings are not redrawn that 
   enter(player, '0001');
   assert.equal(player.strings[(229 << 16) | 3], Common.data.messages.wrong, 'the wrong-entry box is shown');
   assert.notEqual(player.interface, Common.ids.groups.settings, 'settings not redrawn over the box');
+});
+
+test('a completed PIN entry is not a cancel: setup runs through to done with no cancelled call', () => {
+  const player = fakePlayer();
+  Common.set(player, 'settings', 1);
+  let donePin = null;
+  let cancels = 0;
+  Settings.setup({ player, handled: false, done: (pin) => { donePin = pin; }, cancelled: () => { cancels++; } });
+  enter(player, '2468');
+  assert.equal(cancels, 0, 'the first entry does not report cancelled');
+  tick();
+  enter(player, '2468');
+  assert.equal(donePin, '2468', 'setup completes');
+  assert.equal(cancels, 0, 'never cancelled');
+  assert.equal(Common.get(player, 'failures'), 0);
+});
+
+test('walking away from the lockout countdown box stops it: no redraw, no reopen', () => {
+  const player = withPin('1234');
+  const open = () => Settings.canBank({ player, allow: null, source: 'open' });
+  open();
+  enter(player, '9999');
+  open();
+  enter(player, '9999');
+  assert.match(player.strings[(229 << 16) | 3], /continuing\.\.\. 9<\/col>/, 'countdown box up');
+  const atWalkAway = player.strings[(229 << 16) | 3];
+  // Walk away: the chatbox (and with it the box) closes, as a walk or teleport does.
+  player.getPacketSender().sendInterfaceRemoval();
+  tick(2);
+  time += 10_000;
+  tick(30);
+  assert.equal(player.strings[(229 << 16) | 3], atWalkAway, 'the countdown never redraws over other interfaces');
+  assert.equal(player.amount, null, 'the keypad does not reopen after walking away');
 });
 
 test('change and delete need the current PIN and wait for the recovery delay; delete asks yes or no', () => {

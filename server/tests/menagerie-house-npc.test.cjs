@@ -49,8 +49,9 @@ async function send(f, packet) {
   }
 }
 
-async function storeOnHouse(t, objName) {
+async function storeOnHouse(t, objName, prepare = () => {}) {
   const f = actor(t);
+  prepare(f.p);
   MaxHouse.maxHouse({player: f.p});
   House.enterHouse(f.p, false);
   const h = House.houseFor(f.p);
@@ -138,5 +139,49 @@ for (const [objName, changes, house] of [
     await pick(f, roaming[0], 'Pick-up');
     assert.equal(inventory.getAmount(f.itemId), 1);
     assert.equal(roaming[0].isRegistered(), false);
+  });
+}
+
+// The list's icon is the enum entry of the pet's list varbit (cache script 642), and a form that keeps the
+// item has one of its own.
+for (const [objName, form, icon] of [
+  ['molepet', 'mole_pet', 'molepet'], ['molepet', 'mole_pet_naked', 'molepet_naked'],
+  ['kqpet_walking', 'kq_pet_flying', 'kqpet_flying'], ['kqpet_walking', 'kq_pet_walking', 'kqpet_walking'],
+  ['corepet', 'corp_pet', 'corppet'], ['venenatis_pet', 'venenatispet_legacy', 'venenatis_pet_legacy'],
+  ['callisto_pet', 'callistopet_legacy', 'callisto_pet_legacy'],
+  ['vetion_pet', 'poh_vetion_pet', 'vetion_pet'], ['vetion_pet', 'poh_vetion_pet_2', 'vetion_pet2'],
+  ['jad_pet', 'jadpet_inferno', 'jad_pet_inferno'], ['infernopet', 'zuk_pet', 'infernopet_zuk'],
+  ['skillpetfish', 'skillpet_fish_tempoross', 'skillpetfish_tempoross'],
+  ['sarachnispet', 'sarachnispet_orange', 'sarachnispet_orange'], ['sarachnispet', 'sarachnispet_blue', 'sarachnispet_blue'],
+  ['nightmarepet', 'nightmare_pet_parasite', 'nightmarepet_parasite'],
+  ...['elidinis', 'akkha', 'baba', 'kephri', 'zebak', 'tumeken_destroyed', 'elidinis_destroyed']
+    .map(name => ['wardenpet_tumeken', `warden_pet_${name}`, `wardenpet_${name}`]),
+  ['muspahpet', 'muspah_pet_melee', 'muspahpet_melee'], ['muspahpet', 'muspah_pet_shielded', 'muspahpet_shielded'],
+  ['araxxorpet', 'araxxor_pet_cute', 'araxxorpet_cute'], ['rtbrandapet', 'rteldric_pet', 'rteldricpet'],
+  ['gryphonbosspet', 'gryphonboss_pet_adult', 'gryphonbosspet_adult'],
+]) {
+  test(`a stored ${form} shows the ${icon} icon in the pet list, and its row gives the pet back`, async t => {
+    const cache = core.CacheDefinitions, itemId = cache.getObjId(objName), varbits = new Map();
+    const f = await storeOnHouse(t, objName, player => {
+      const request = {pets: []};
+      PM.emitCustomEvent('pets:definitions', request);
+      const petId = cache.getNpcId(form), pet = request.pets.find(row => row.petId === petId);
+      assert.ok(pet, form);
+      // The choice as Metamorphosis saves it, under the key of the pet's family.
+      const skill = pet.skill?.getName?.() ?? pet.skill?.name ?? core.Skill?.[pet.skill];
+      const family = pet.skill != null ? `skill:${skill.toLowerCase()}` : `item:${itemId}`;
+      player.setAttribute('pets:variant', {[family]: petId});
+      const sender = player.getPacketSender(), send = sender.sendVarbit.bind(sender);
+      t.mock.method(sender, 'sendVarbit', (id, value) => { varbits.set(id, value); return send(id, value); });
+    });
+    const [slot] = [...cache.getEnumValues(985)].find(([, id]) => id === itemId);
+    const icons = cache.getEnumValues(cache.getItem(itemId).params.get(446));
+    const varbit = require(root + '/plugins/skills/construction/PetForms.Construction').varbitForEnum(cache.getItem(itemId).params.get(446));
+    assert.equal(cache.getObjNames().get([...icons][varbits.get(varbit)]?.[1]), icon);
+    await send(f, {type: 'object_option', id: f.object.getId(), x: f.object.getLocation().getX(), y: f.object.getLocation().getY(), action: 'View'});
+    await send(f, {type: 'widget_action', widgetId: (211 << 16) | 7, groupId: 211, childId: 7, slot, buttonNum: 1});
+    assert.equal(f.p.getInventory().getAmount(itemId), 1);
+    assert.deepEqual(f.p.getAttribute('construction:menagerie'), []);
+    assert.equal(f.h.getNpcs().filter(n => n.isRegistered()).length, 0);
   });
 }

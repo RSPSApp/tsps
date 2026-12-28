@@ -384,6 +384,20 @@ function sendExtras(player) {
     extras(player).map(id => (id === null ? null : {id, amount: 1})), MENAGERIE_INTERFACE);
 }
 
+/**
+ * The list enum's index for a form that keeps the pet's item. The cache names that icon's obj as it names
+ * the form's NPC (molepet_naked, poh_mole_pet_naked); TzRek-Zuk's two share only the display name.
+ */
+function sharedFormIcon(icons, npcId) {
+  const plain = name => name?.replace(/^poh_|menagerie_|_/g, "");
+  const npcName = plain(CacheDefinitions.getNpcNames().get(npcId));
+  const named = icons.find(([, id]) => plain(CacheDefinitions.getObjNames().get(id)) === npcName);
+  if (named) return named[0];
+  const title = CacheDefinitions.getNpc(npcId)?.name;
+  const titled = icons.filter(([, id]) => CacheDefinitions.getItem(id)?.name === title);
+  return titled.length === 1 ? titled[0][0] : undefined;
+}
+
 function sendStored(player) {
   const slots = stored(player);
   for (const [varp, first] of STORED_VARPS) {
@@ -393,10 +407,11 @@ function sendStored(player) {
   }
   player.getPacketSender().sendVarbit(CLOSED_VARBIT, player.getAttribute(CLOSED_ATTRIBUTE) ? 1 : 0);
   for (const [slot, pet] of pets()) {
-    if (!pet.forms.size || !Number.isInteger(pet.enumId) || !Number.isInteger(pet.formVarbit)) continue;
-    const itemId = storedPet(player, slot).itemId;
-    const form = [...CacheDefinitions.getEnumValues(pet.enumId)].find(([, id]) => id === itemId)?.[0] ?? 0;
-    player.getPacketSender().sendVarbit(pet.formVarbit, form);
+    if (!Number.isInteger(pet.enumId) || !Number.isInteger(pet.formVarbit)) continue;
+    const {itemId, npcId} = storedPet(player, slot);
+    const icons = [...CacheDefinitions.getEnumValues(pet.enumId)];
+    const form = pet.forms.size ? icons.find(([, id]) => id === itemId)?.[0] : sharedFormIcon(icons, npcId);
+    player.getPacketSender().sendVarbit(pet.formVarbit, form ?? 0);
   }
   if (player.getInterfaceId() === MENAGERIE_INTERFACE) {
     sendExtras(player);

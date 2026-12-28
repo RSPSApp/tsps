@@ -244,6 +244,7 @@ test('Throne of Miscellania: start gate, courtship varbits and emote gates', () 
 
   p.items.set(I.ASSORTED_FLOWERS, 1);
   h.itemOnNpc(p, N.PRINCE_BRAND, I.ASSORTED_FLOWERS);
+  h.line(p, N.PRINCE_BRAND, "Thank you! They're lovely!").before();
   assert.equal(p.items.get(I.ASSORTED_FLOWERS), 0);
   assert.equal(p.varbits.get(94), 1);
   assert.equal(p.varbits.get(73), 14);
@@ -272,6 +273,7 @@ test('Throne of Miscellania: start gate, courtship varbits and emote gates', () 
   assert.equal(p.varbits.get(73), 23);
   p.items.set(I.CAKE, 1);
   h.itemOnNpc(p, N.PRINCE_BRAND, I.CAKE);
+  h.line(p, N.PRINCE_BRAND, "Thank you! It's lovely!").before();
   assert.equal(p.varbits.get(95), 1);
   assert.equal(p.varbits.get(73), 24);
   assert.match(h.variant(N.PRINCE_BRAND, p).variant, /after-giving-him-cake$/);

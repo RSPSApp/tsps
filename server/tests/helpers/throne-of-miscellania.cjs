@@ -201,5 +201,5 @@ async function play(f, look = progress) {
 module.exports = {
   h, AWAY, CLICKS, home, readyToTeleport, queuedLogout, each, box, send, widget, setup, actor, start, begin, answer, step, play, useOn, varbit, slots, items, progress, shownStage,
   TALKS, MORE_TALKS, NATIVE_APPROVAL, BIT, BITS, UP_TO, AFFECTION, APPROVAL, AFFECTION_VARBIT, AUDIENCE, TRUSTED, HEIR, VARGAS, ASTRID, SIGRID, BRAND, GHRIM, GUARD, DERRIK, COURT, HER_ROOM,
-  FLOWERS, SHORTBOW, GOLD_RING, EMERALD_RING, IRON_BAR, LOBSTER, AWFUL_ANTHEM, GOOD_ANTHEM, TREATY, NIB, PEN,
+  FLOWERS, CAKE, SHORTBOW, GOLD_RING, EMERALD_RING, IRON_BAR, LOBSTER, AWFUL_ANTHEM, GOOD_ANTHEM, TREATY, NIB, PEN,
 };

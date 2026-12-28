@@ -1,0 +1,114 @@
+{
+  "item": "Quests/Regicide",
+  "note": "2026-12-26, branch fix/regicide-rsprox-parity: a teleport, a death or a forced move ends any of the quest's talks, and so does another chatbox, a window, a make menu or a prompt opened over it: the line, box or menu then answered gives nothing, moves no stage and opens nothing. The letter Arianwyn reads no longer brings her talk back after a teleport, and Lathas's last line no longer completes the quest for a player taken from it: the letter is gone by then, and Lord Iorwerth has another. Walking off or logging out on that line completes it as before. With a window or another's box over it the quest completes once that is closed, so its scroll takes the place of nothing; with something opened in the letter's place Arianwyn waits to be talked to. The talks and the quest's message and item boxes close themselves alone, never what else is open. Ours: no public recording leaves one of these talks that way. The uninterrupted hand-in at 8085242c t6210–6214 shows the message leaving before completion.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "register-quest-state-and-requirements",
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "docs/quests/regicide/README.md",
+          "date": "2026-12-27"
+        },
+        "notes": "Stage 0–15 uses varp 328 and the existing varp 329 fields. Starting requires 10 Crafting. The forest checks Agility.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "The requirements are the Wiki's: no public recording shows a player refused at the start.",
+          "Script 4871, sent at the start, is not sent.",
+          "The messenger arrival and its interrupted waits are not established by the cited starts."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:8085242c3b824818850ad2ace1237307",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 506",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Lathas starts stage 2 at t1200. The book at t3256, message at t6003, road conversation at t6149 and hand-in at t6214 correspond to stages 11, 13, 14 and 15."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8085242c3b824818850ad2ace1237307/?from=1200&to=6214"
+          },
+          {
+            "id": "rsprox.com:bc569379cf424414a50ea90176dae961",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 305",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The start: stage 2 and the start message with \"Very well. Anything else I should know?\" (t2974)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/bc569379cf424414a50ea90176dae961/?from=2929&to=2987"
+          }
+        ]
+      },
+      {
+        "id": "implement-dialogue-branches",
+        "uncovered": [
+          "A talk left by a teleport, a death or a forced move, or covered by another chatbox, a window, a make menu or a prompt, leads to nothing, and closes nothing that is not its own (ours, no public recording).",
+          "Varbit 12393 (busy) is not sent while an ordinary line or box is open: shared dialogue code."
+        ]
+      },
+      {
+        "id": "implement-journal-rewards-and-completion",
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "docs/quests/regicide/README.md",
+          "date": "2026-12-27"
+        },
+        "notes": "3 Quest Points, 13,750 Agility XP, 15,000 coins and access to Tirannwn, in the scroll's order.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "The journal shows only its start and completion pages; no public recording followed opens it during the quest.",
+          "Varp 456, sent as the quest completes (8085242c t6214), is not sent by the quest.",
+          "The quest does not send scripts 5931, 917 or 4871. Shared runtime handles recent quests.",
+          "Completing the king's last line on a walk or logout, deferring the scroll behind a window and allowing a replacement message after teleport are local recovery choices."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:8085242c3b824818850ad2ace1237307",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 506",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The hand-in: the message leaves the pack with the king's last line (t6210), stage 15 as it is continued (t6214)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8085242c3b824818850ad2ace1237307/?from=6185&to=6214"
+          },
+          {
+            "id": "rsprox.com:f62310d81d9a4cc683d168777d967000",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 500",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The hand-in's last two lines (t3096, t3103), the message gone with the last, and the completion scroll at t3109: model 3237 at zoom 400, position 79,127, jingle 154."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/f62310d81d9a4cc683d168777d967000/?from=3095&to=3111"
+          },
+          {
+            "id": "rsprox.com:bc569379cf424414a50ea90176dae961",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 305",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Stage 15 and jingle 154 with length 5869 ms at t8543."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/bc569379cf424414a50ea90176dae961/?from=8540&to=8543"
+          }
+        ]
+      }
+    ]
+  }
+}

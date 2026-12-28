@@ -563,6 +563,20 @@ test("The Blood Moon Rises: a stop on the bridge comes back in the hall with the
   clickLoc({ player }, core.ObjectIdentifiers.DOORS_46, [3167, 7860, 1]);
   await ticks(2);
   assert.equal(player.getEquipment().contains(BALLISTA), true, "the defence starts again");
+
+  // The last aranei falls: the lent gear is handed back and Sarei's fall-back talk opens, still on the bridge.
+  await ticks(2);
+  const siege = player.getAttribute(`${Q}siege-defence`);
+  siege.qualified = true;
+  siege.hp = siege.hp.map(() => 0);
+  await ticks(2);
+  assert.equal(player.getAttribute(`${Q}siege-defence`).phase, "fall-back");
+  assert.deepEqual(where(player), [2975, 7682, 0]);
+  exit.mock.resetCalls();
+  const after = await stopAndLogIn({ ...client, player });
+  exit.mock.resetCalls();
+  assert.deepEqual(where(after), [3168, 7855, 1], "a stop during the fall-back talk");
+  assert.ok(after.getDialogueManager().getCurrent(), "and the talk goes on");
 });
 
 test("The Blood Moon Rises: a stop in the blood refinery comes back at its tunnel, as a logout does", async (t) => {

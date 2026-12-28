@@ -134,12 +134,14 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   const SINGING_BOWL_OBJECT_ID = ObjectIdentifiers.SINGING_BOWL; // 17239, Inspect / Sing-crystal
   const SINGING_BOWL_INSPECT_RANGE = 3;
   const SINGING_BOWL_INSPECT_RIM = { x: 2388, y: 9817, z: 0 }; // RSProx 310, tick 1460.
+  const BRIDGE = { x: 2388, ys: [9815, 9816] }; // 17270 and 17269, a crystal bridge with varbit 2503
   const CAVE_BOX = { minX: 2370, maxX: 2410, minY: 9800, maxY: 9840 };
 
   // ==========================================================================
   // Crystal disc values: colour (red 1 .. violet 7) x shape (circle 1,
   // triangle 3, square 4, pentagon 5). Each row is circle/triangle/square/pentagon.
   // ==========================================================================
+  const PassThroughLoc = require("../../objects/PassThroughLoc");
   const discs = require("../glouphrie/Discs.EyesOfGlouphrie")(api);
   const { COLOUR_DISCS, VALUE_BY_ITEM: DISC_VALUE_BY_ITEM } = discs;
   // Wiki: Brimstail gives neither circles nor red shapes.
@@ -975,6 +977,13 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, SINGING_BOWL_INSPECT_TEXT)));
   }
 
+  /** Walk-across on the crystal bridge, the only way to the bowl: three tiles over it (rsprox 230/310 ticks 1467-1469, 1499-1500). */
+  function crossBridge({ player, location }) {
+    if (location?.x !== BRIDGE.x || !BRIDGE.ys.includes(location.y)) return false;
+    const south = player.getLocation().getY() > BRIDGE.ys[1];
+    PassThroughLoc.walk(api, player, (south ? [9816, 9815, 9814] : [9815, 9816, 9817]).map((y) => [BRIDGE.x, y]));
+  }
+
   function routeBowlInspect(event) {
     if (event.objectId !== SINGING_BOWL_OBJECT_ID || event.clickType !== 1) return;
     const at = event.player.getLocation();
@@ -984,23 +993,6 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     event.destination = distance <= SINGING_BOWL_INSPECT_RANGE
       ? { x: at.getX(), y: at.getY(), z: at.getZ() }
       : SINGING_BOWL_INSPECT_RIM;
-  }
-
-  function singCrystal(event) {
-    const { player, objectId } = event;
-    if (objectId !== SINGING_BOWL_OBJECT_ID) return false;
-    if (held(player, CRYSTAL_SAW_ITEM_ID)) {
-      player.sendMessage("The bowl hums back at the crystal saw.");
-      return;
-    }
-    if (!held(player, CRYSTAL_SAW_SEED_ITEM_ID)) {
-      player.sendMessage("You have nothing to sing into the bowl.");
-      return;
-    }
-    player.getInventory().deleteNumber(CRYSTAL_SAW_SEED_ITEM_ID, 1);
-    player.getInventory().adds(CRYSTAL_SAW_ITEM_ID, 1);
-    player.sendMessage("You sing to the crystal seed and it forms into a crystal saw.");
-    api.emitCustomEvent("crystal-saw:made", { player });
   }
 
   /** The bowl of water on the table by the entrance: he tells the player off for it, whatever the quest's stage. */
@@ -1433,7 +1425,8 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   });
   api.onObjectInteraction("Oaknock's machine", { Repair: repairMachine }); // the levers beside it, 17240
   api.onObjectInteraction("Oaknock's exchanger", { Use: useExchanger, Repair: repairMachine });
-  api.onObjectInteraction("Singing bowl", { Inspect: inspectBowl, "Sing-crystal": singCrystal });
+  api.onObjectInteraction("Singing bowl", { Inspect: inspectBowl });
+  api.onObjectInteraction("Crystal bridge", { "Walk-across": crossBridge });
   api.onObjectRoute(routeBowlInspect);
   api.onObjectInteraction("Machine panel", { Inspect: inspectPanel });
   api.onObjectInteraction("Table", { "Take-bowl": takeBowl });

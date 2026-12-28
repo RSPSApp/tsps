@@ -969,7 +969,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   }
 
   function handleBowlSing(event) {
-    if (event.objectId !== SINGING_BOWL_PARENT_OBJECT_ID) return false;
+    // Anything else is ordinary crystal singing (CrystalSinging.plugin.js).
+    if (event.objectId !== SINGING_BOWL_PARENT_OBJECT_ID || !held(event.player, CRYSTAL_CHIME_SEED_ITEM_ID)) return false;
     makeChime(event.player);
     return true;
   }

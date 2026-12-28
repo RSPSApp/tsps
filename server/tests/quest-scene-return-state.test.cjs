@@ -1103,6 +1103,8 @@ test("Giant Dwarf: the arrest on the dock, the headquarters and Veldaban follow 
   ticks(f, 2);
   assert.equal(f.player.getPacketSender().getVarbit(542), 0);
   assert.equal(f.player.getPacketSender().getVarbit(6719), 0);
+  assert.deepEqual(seen.of("song").slice(4).map((song) => song.slice(0, 3)), [[216, "song", 396]],
+    "Land of the Dwarves with the controls, whichever song the dock had (nine recordings)");
   const VIEW = [[4606, 1], [5589, 25], [5588, 1], [18141, 1]];
   assert.deepEqual(seen.of("varbit", "varp"), [
     ...VIEW.map(([id, on]) => [4, id > 5000 && id < 6000 ? "varp" : "varbit", id, on]),

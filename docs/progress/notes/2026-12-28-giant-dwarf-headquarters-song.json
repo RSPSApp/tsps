@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Giant Dwarf",
+  "note": "2026-12-28, fix/giant-dwarf-headquarters-song: after the opening, Land of the Dwarves plays as the controls come back at the headquarters, as in all nine recordings (e.g. rsprox 242/912165, 243/923583); it was either of Keldagrim's two songs. Verified by the scene's tick-by-tick test. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/giantdwarf/Opening.GiantDwarf.js",
+    "server/tests/quest-scene-return-state.test.cjs"
+  ]
+}

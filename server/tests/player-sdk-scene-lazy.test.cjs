@@ -52,3 +52,19 @@ test("the player's own state says who attacks it without working out everyone in
   assert.equal(me.attackerIndex, npc.getIndex());
   assert.equal(me.inCombat, true);
 });
+
+test("the loc on one tile is read from that tile, not from everything within 64 tiles", async (t) => {
+  const s = await scenario(t, { at: [3222, 3218] });
+  await people(t, s);
+  const { read } = s.sdk.client;
+  const all = read.getNearbyLocs({ radius: 20 });
+  assert.ok(all.length > 10, "Lumbridge castle has things to click");
+  const { mapObjects } = s.core.MapObjects;
+  const { get } = mapObjects;
+  let tiles = 0;
+  mapObjects.get = function counted(key) { tiles++; return get.call(this, key); };
+  t.after(() => { delete mapObjects.get; });
+  for (const loc of all.slice(0, 10)) assert.deepEqual(read.getNearbyLoc(loc.x, loc.y, loc.id), loc);
+  assert.equal(tiles, 10, "a tile each");
+  assert.equal(read.getNearbyLoc(3222 + 65, 3218), null, "past what the client has");
+});

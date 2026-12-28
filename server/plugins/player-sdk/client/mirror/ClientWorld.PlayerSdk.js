@@ -65,19 +65,29 @@ function deckLocsAround(core, decoded, here, radius, boat) {
   return [...found.values()];
 }
 
-/** The map objects a client draws around it, with the cache's names and options (those with neither, and not sent to it, are scenery). */
-function sceneObjects(core, p, radius) {
-  const { ObjectDefinition } = core;
+/** The map objects a client draws around it, with the cache's names and options (those with neither, and not sent to it, are scenery). `at`: only those on this tile. */
+function sceneObjects(core, p, radius, at = null) {
   const scene = clientScene(core, p);
   const here = scene.self;
   if (!here) return [];
   const decoded = ClientView.track(p, core.World).scene;
   const boat = boatAt(decoded, here.x, here.y);
   const world = decoded.region?.instance ? decoded.region : null;
+  if (at && !boat) {
+    if (Math.max(Math.abs(at.x - here.x), Math.abs(at.y - here.y)) > radius) return [];
+    return named(core, p, locsAround(core, decoded, { x: at.x, y: at.y, z: here.z }, 0, world).values());
+  }
   const locs = boat
     // A boat deck has two scenes: the sea around the boat's tile, and the deck around the player.
     ? [...locsAround(core, decoded, { ...here.boat, z: 0 }, radius, world).values(), ...deckLocsAround(core, decoded, here, radius, boat)]
-    : [...locsAround(core, decoded, here, radius, world).values()];
+    : locsAround(core, decoded, here, radius, world).values();
+  const objects = named(core, p, locs);
+  return at ? objects.filter((loc) => loc.x === at.x && loc.y === at.y) : objects;
+}
+
+/** `locs` as the client names them. */
+function named(core, p, locs) {
+  const { ObjectDefinition } = core;
   const vars = require("../navigation/Doors.PlayerSdk").clientVars(p, core.World, core.CacheDefinitions);
   const objects = [];
   for (const loc of locs) {

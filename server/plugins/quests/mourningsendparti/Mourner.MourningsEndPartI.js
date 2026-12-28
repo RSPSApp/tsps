@@ -18,9 +18,9 @@
  * Ours: the vial is thrown once per mourner per attacker, the tick after that attacker's first hit lands (a 0 counts:
  * the Mourner page drains "when attacked"), when the mourner is still alive then (so hits landing together can
  * still kill it first; live throws on the hit's own tick), and the stats fall 2 ticks after the hit, as recorded. Levels
- * already at 20 or below stay. How long the stats are held is only bounded by the recording: ours is until the mourner is
- * dead or the player is out of its sight (AWAY_TILES, a teleport included), and never past HOLD_TICKS. Who left is thrown at
- * again on coming back. The hook is onCombatHitResolved, not an
+ * already at 20 or below stay. How long the stats are held is only bounded by the recording: ours is until the fight is over
+ * (either is dead or logged out, or the player is more than AWAY_TILES off, a teleport included), and never past HOLD_TICKS.
+ * A fight that is over is forgotten, so the next one gets a new vial. The hook is onCombatHitResolved, not an
  * Area: an Area has no hit callback, and the hook costs one NPC check per resolved hit, not a per-tick sweep.
  */
 
@@ -41,8 +41,8 @@ const COMBAT_SKILLS = ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC", "PRAY
 
 /** @param ctx { MOURNER_ID } the Arandar mourner's content id. */
 function createMourner(api, ctx) {
-  const { Animation, CountdownTask, Graphic, GraphicHeight, Projectile, Skill, Task, TaskManager } = api.core;
-  /** mourner -> the players it has thrown a vial at (or is about to). */
+  const { Animation, Graphic, GraphicHeight, Projectile, Skill, Task, TaskManager } = api.core;
+  /** mourner -> the players it is fighting, whom it has thrown its vial at (or is about to). */
   const thrown = new WeakMap();
 
   function drain(player) {
@@ -68,16 +68,17 @@ function createMourner(api, ctx) {
 
   const alive = (mobile) => mobile.isRegistered() && mobile.getHitpoints() > 0;
 
-  /** Whether the player has left the mourner, which then throws again at their next first hit. */
-  function left(player, mourner) {
+  function away(player, mourner) {
     const from = mourner.getLocation(), at = player.getLocation();
-    if (at.getZ() === from.getZ() && at.getDistance(from) <= AWAY_TILES) return false;
-    thrown.get(mourner)?.delete(player);
-    return true;
+    return at.getZ() !== from.getZ() || at.getDistance(from) > AWAY_TILES;
   }
 
-  /** Drains the stats and keeps them down: a potion, food or a regained point lasts until the next look. */
-  class HoldTask extends Task {
+  /**
+   * One player's fight with a mourner, from the tick after their first hit: the vial, then the drain, which keeps the stats
+   * down (a potion, food or a regained point lasts until the next look). It runs on past HOLD_TICKS, without draining, as
+   * the fight does; however it stops, the mourner forgets the player.
+   */
+  class VialTask extends Task {
     constructor(player, mourner) {
       super(1, player);
       this.player = player;
@@ -86,8 +87,15 @@ function createMourner(api, ctx) {
     }
 
     execute() {
-      if (!alive(this.player) || !alive(this.mourner) || left(this.player, this.mourner) || this.ticks > HOLD_TICKS) return this.stop();
-      if (this.ticks++ % HOLD_INTERVAL === 0) drain(this.player);
+      if (!alive(this.player) || !alive(this.mourner) || away(this.player, this.mourner)) return this.stop();
+      const held = this.ticks++ - 1;
+      if (held < 0) throwVial(this.mourner, this.player);
+      else if (held <= HOLD_TICKS && held % HOLD_INTERVAL === 0) drain(this.player);
+    }
+
+    stop() {
+      super.stop();
+      thrown.get(this.mourner)?.delete(this.player);
     }
   }
 
@@ -101,11 +109,7 @@ function createMourner(api, ctx) {
     if (!players) thrown.set(mourner, players = new WeakSet());
     if (players.has(player)) return;
     players.add(player);
-    TaskManager.submit(new CountdownTask(player, 1, () => {
-      if (!alive(player) || !alive(mourner) || left(player, mourner)) return;
-      throwVial(mourner, player);
-      TaskManager.submit(new HoldTask(player, mourner));
-    }));
+    TaskManager.submit(new VialTask(player, mourner));
   }
 
   /** onNpcDeath: a mourner that respawns throws again. */

@@ -1,6 +1,6 @@
 {
   "item": "Quests/Mourning's End Part I",
-  "note": "2026-12-28, branch fix/mourner-vial-no-restore: the Arandar mourner's vial keeps the combat stats down: every second tick anything above 20 goes back to 20, so potions and food do not help while it lives. The throw is drawn (line, animation, projectile, stars, sounds) and the stats fall 2 ticks after the first hit. Source: rsprox 243/976154 ticks 2172-2275 and the OSRS Wiki. Ours: the hold ends when the mourner dies or the player is more than 15 tiles away (a return is thrown at again), at most 100 ticks after the drain. Verified by server/tests/mourning-device-state.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-28, branch fix/mourner-vial-no-restore: the Arandar mourner's vial keeps the combat stats down: every second tick anything above 20 goes back to 20, so potions and food do not help while it lives. The throw is drawn (line, animation, projectile, stars, sounds) and the stats fall 2 ticks after the first hit. Source: rsprox 243/976154 ticks 2172-2275 and the OSRS Wiki. Ours: the hold ends when the mourner or the player dies, or the player logs out or is more than 15 tiles away (the next fight gets a new vial), at most 100 ticks after the drain. Verified by server/tests/mourning-device-state.test.cjs. Task statuses unchanged.",
   "parity": {
     "aspects": [
       {

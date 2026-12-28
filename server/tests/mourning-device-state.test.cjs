@@ -492,7 +492,7 @@ test("while the mourner lives a super restore or food does not bring the stats b
   assert.ok(level(f, "ATTACK") > 40, `the next dose works again: ${level(f, "ATTACK")}`);
 });
 
-test("a player who teleports or walks well away from the mourner gets the stats back, and a new vial on returning", async (t) => {
+test("leaving the mourner or dying ends the hold and gets a new vial on returning; 100 ticks only end the hold", async (t) => {
   const f = actor(t, STAGE_FIXED_DEVICE);
   const npc = spawn(t, ARANDAR_MOURNER, 1, 0);
   npc.setHitpoints(19);
@@ -504,22 +504,39 @@ test("a player who teleports or walks well away from the mourner gets the stats 
     await ticks(f, 4);
     return level(f, "ATTACK") === 99;
   };
+  const die = async () => {
+    f.p.setHitpoints(0);
+    await ticks(f, 12);
+    assert.ok(level(f, "HITPOINTS") > 0 && !f.p.getLocation().isWithinDistance(home, 30), "control: respawned far away");
+  };
   let thrown = 0;
-  for (const [what, dx, dy] of [["a teleport", 0, 700], ["a walk", -20, 0]]) {
+  for (const [what, leave] of [["a teleport", () => at(0, 700)], ["a walk", () => at(-20)], ["a death", die]]) {
     hit(1);
     await ticks(f, 2);
     assert.equal(vials(), ++thrown, `${what}: a vial`);
     assert.equal(level(f, "ATTACK"), 20);
     at(-8);
     assert.equal(await restored(), false, `${what}: a few tiles off it still holds`);
-    at(dx, dy);
+    await leave();
     assert.equal(await restored(), true, what);
     f.p.moveTo(home);
     assert.equal(await restored(), true, `${what}: and coming back alone drains nothing`);
   }
+
   hit(1);
   await ticks(f, 2);
-  assert.deepEqual([vials(), level(f, "ATTACK")], [3, 20], "thrown at again");
+  assert.deepEqual([vials(), level(f, "ATTACK")], [4, 20], "thrown at again after the death");
+  await ticks(f, 102);
+  assert.equal(await restored(), true, "after 100 ticks the stats are let go");
+  hit(1);
+  await ticks(f, 2);
+  assert.deepEqual([vials(), level(f, "ATTACK")], [4, 99], "it is still the same fight");
+  at(-20);
+  await ticks(f, 2);
+  f.p.moveTo(home);
+  hit(1);
+  await ticks(f, 2);
+  assert.deepEqual([vials(), level(f, "ATTACK")], [5, 20], "the next one gets a new vial");
 });
 
 test("a first hit that kills the mourner gets no vial", async (t) => {

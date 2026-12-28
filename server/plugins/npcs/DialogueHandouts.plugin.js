@@ -298,10 +298,9 @@ const SCRIPTED = new Map([
     conditions: { "sG-kBP": (p) => !owns(p, "CAPTAINS_LOG_2"), "87eQY_": (p) => owns(p, "CAPTAINS_LOG_2") },
     steps: { "59uVyL": { give: [["CAPTAINS_LOG_2", 1]], box: ["CAPTAINS_LOG_2"] } },
   }],
-  // Varrock: the coin goes as he thanks for it (rsprox 232/03216 tick 2632). His talk again after a refusal asks the
-  // same of the coins (03216 tick 2890: "I haven't got any."); Tramp.plugin.js picks that talk.
+  // Varrock: the coin goes as he thanks for it (rsprox 232/03216 tick 2632).
   ["Tramp", {
-    conditions: { "eC-QW0": coinsAtLeast(1), oNd1jQ: coinsBelow(1), "3v7pEl": coinsAtLeast(1), MpgnE2: coinsBelow(1) },
+    conditions: { "eC-QW0": coinsAtLeast(1), oNd1jQ: coinsBelow(1) },
     steps: { YcvhmA: { pay: 1 } },
   }],
   // Miscellania: 15 coins each; the line without them is rsprox 227/910365 tick 2302, a sale 227/910438 tick 651.

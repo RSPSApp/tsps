@@ -77,6 +77,7 @@ module.exports = function attach(api, { Scenes, play, setStage, stages }) {
   function open(player, state) {
     const rules = {
       barsFollowers: true,
+      hideRoofs: 1,
       process: (mobile) => attend(mobile, player, state),
       afterEnd: (logout) => ended(player, state, logout),
     };

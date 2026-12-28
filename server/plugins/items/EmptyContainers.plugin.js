@@ -14,8 +14,10 @@
 //   with no sound, and the empty pot goes to the first free slot (20261111T230428, ticks 156-164).
 // - Dynamite pot, dynamite and dynamite(p): ours, as a pot of flour. The cache and the Wiki give each an Empty and no
 //   recording found shows it.
+// - Cup of water: "You empty the contents of the cup on the floor." with sound 2401 (rsprox 241/911483, tick 558).
+// - Jug of vinegar and pot of vinegar: ours, as a jug of water with the pot's line. No recording found shows them.
 // - Bucket of bloodwood sap: ours, as a bucket of milk. I found no recording of it on rsprox.net or rsprox.com.
-// Potions and other vials empty in Potions.plugin.js; sacks and baskets in farming/Services.Farming.js.
+// Pots of tea empty in construction/Tea.Construction.js. Potions and other vials empty in Potions.plugin.js; sacks and baskets in farming/Services.Farming.js.
 
 const BUCKET_FLOOR_MESSAGE = "You empty the contents of the bucket on the floor.";
 const POT_FLOOR_MESSAGE = "You empty the contents of the pot on the floor.";
@@ -40,6 +42,9 @@ const EMPTYABLE_CONTAINERS = [
   { name: "Dynamite", empty: "pot_empty", message: POT_FLOOR_MESSAGE, sound: POT_FLOUR_EMPTY_SOUND },
   { name: "Dynamite(p)", empty: "pot_empty", message: POT_FLOOR_MESSAGE, sound: POT_FLOUR_EMPTY_SOUND },
   { name: "Jug of water", empty: "jug_empty", message: "You empty the contents of the jug on the floor.", sound: LIQUID_EMPTY_SOUND },
+  { name: "Jug of vinegar", empty: "jug_empty", message: "You empty the contents of the jug on the floor.", sound: LIQUID_EMPTY_SOUND },
+  { name: "Pot of vinegar", empty: "pot_empty", message: POT_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
+  { name: "Cup of water", empty: "cup_empty", message: "You empty the contents of the cup on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Bowl of water", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Damiana water", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Damiana tea", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },

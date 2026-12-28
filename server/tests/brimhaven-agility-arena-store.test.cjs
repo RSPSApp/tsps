@@ -260,6 +260,36 @@ test("discontinued tickets used on Jackie start her conversion and become vouche
   assert.equal(f.amount(Items.BRIMHAVEN_VOUCHER), 9);
 });
 
+test("a recoloured graceful piece used on Jackie asks, and Yes reverts that piece for free (Wiki transcript)", (t) => {
+  const hood = obj("graceful_hood_skillcapecolour");
+  const cape = obj("graceful_cape_skillcapecolour");
+  const f = shopper(t, [[hood, 1], [cape, 1]]);
+  let started = null;
+  t.mock.method(PluginManager, "emitCustomEvent", function (name, payload) {
+    if (name === "npc-dialogue:start") started = payload;
+  });
+  const event = { player: f.p, target: f.npc, definition: f.npc.getDefinition(), npcId: f.npc.getId(), itemId: hood, slot: 0, handled: false };
+  Store.useGraceful(event);
+  t.mock.restoreAll();
+  assert.equal(event.handled, true);
+  assert.ok(started, "the transcript variant starts");
+  assert.equal(started.variant, "using-agility-arena-graceful-outfit-pieces-on-her");
+
+  Store.revertGraceful({ player: f.p, kind: "message", stepId: "PWdp-n", handled: false });
+  assert.equal(f.amount(hood), 0, "the recoloured hood is gone");
+  assert.equal(f.amount(obj("graceful_hood")), 1, "the default hood is back");
+  assert.equal(f.amount(cape), 1, "the other recoloured piece is untouched");
+});
+
+test("a default graceful piece used on Jackie is left alone", (t) => {
+  const f = shopper(t, [[obj("graceful_hood"), 1]]);
+  const event = { player: f.p, target: f.npc, definition: f.npc.getDefinition(), npcId: f.npc.getId(), itemId: obj("graceful_hood"), slot: 0, handled: false };
+  Store.useGraceful(event);
+  assert.equal(event.handled, false);
+  Store.revertGraceful({ player: f.p, kind: "message", stepId: "PWdp-n", handled: false });
+  assert.equal(f.amount(obj("graceful_hood")), 1, "nothing was pending to revert");
+});
+
 test("other items on Jackie are left alone", (t) => {
   const f = shopper(t, [[Items.AGILITY_ARENA_TICKET_3, 1]]);
   const event = { player: f.p, target: f.npc, definition: f.npc.getDefinition(), itemId: Items.AGILITY_ARENA_TICKET_3, handled: false };

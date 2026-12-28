@@ -34,6 +34,7 @@ COPY --from=builder /app/build/install/offline-quest-helper-bridge/ ./
 
 # Sensible defaults for shared hosting; override via environment
 ENV QUEST_HELPER_PORT=16471
+ENV QUEST_HELPER_BIND=0.0.0.0
 ENV JAVA_TOOL_OPTIONS="-Xmx1024m -Djava.awt.headless=true"
 
 USER bridge

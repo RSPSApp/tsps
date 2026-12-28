@@ -476,13 +476,18 @@ function clipPalette(region) {
   return clips;
 }
 
+/** A palette entry's template chunk, or null for none. */
+function unpackChunk(packed) {
+  if (packed === undefined || packed < 0) return null;
+  return { plane: (packed >> 24) & 3, chunkX: (packed >> 14) & 0x3ff, chunkY: (packed >> 3) & 0x7ff, rotation: (packed >> 1) & 3 };
+}
+
 /** `(plane, chunkX, chunkY)` → the template chunk a palette scene copies there, turned, or null. */
 function templateChunkReader(region) {
   const { getTemplateRegion } = require("../../../../src/main/typescript/elvarg/game/collision/TemplateRegionData");
   return (plane, chunkX, chunkY) => {
-    const packed = region.instance[plane]?.[chunkX]?.[chunkY];
-    if (packed === undefined || packed < 0) return null;
-    const chunk = { plane: (packed >> 24) & 3, chunkX: (packed >> 14) & 0x3ff, chunkY: (packed >> 3) & 0x7ff, rotation: (packed >> 1) & 3 };
+    const chunk = unpackChunk(region.instance[plane]?.[chunkX]?.[chunkY]);
+    if (!chunk) return null;
     chunk.template = getTemplateRegion(((chunk.chunkX >> 3) << 8) | (chunk.chunkY >> 3));
     return chunk.template ? chunk : null;
   };
@@ -544,4 +549,4 @@ function instanceSource(scene, x, y, z) {
   return { plane, chunkX: sourceChunkX, chunkY: sourceChunkY, rotation };
 }
 
-module.exports = { newScene, apply, opShown, payloadOf, layerOf, inDeck, instanceSource, paletteLocsAt, paletteClipAt, barType, barsAt, OP, CYCLES_PER_TICK };
+module.exports = { newScene, apply, opShown, payloadOf, layerOf, inDeck, instanceSource, paletteLocsAt, paletteClipAt, unpackChunk, barType, barsAt, OP, CYCLES_PER_TICK };

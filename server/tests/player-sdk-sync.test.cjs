@@ -752,6 +752,47 @@ test("in an instance the route's collision is the instance's as its client build
   }
 });
 
+test("in an instance that is one straight copy of the map, routes go on past the scene over that map; in a patchwork they stop there", () => {
+  const { TemplatedInstanceArea } = require("../dist/game/model/areas/impl/TemplatedInstanceArea");
+  const { flagsFor, sceneBase } = require("../plugins/player-sdk/client/mirror/ClientCollision.PlayerSdk");
+  const SIZE = 6; // chunks
+  const SCENE = 104;
+  const from = { x: 3200, y: 3200 };
+  const beyond = (turned) => {
+    const area = new TemplatedInstanceArea(SIZE, SIZE);
+    for (let x = 0; x < SIZE; x++) {
+      for (let y = 0; y < SIZE; y++) area.setChunk(0, x, y, { sourceChunkX: (from.x >> 3) + x, sourceChunkY: (from.y >> 3) + y, sourcePlane: 0, rotation: turned && x === 0 && y === 0 ? 1 : 0 });
+    }
+    const me = player(0, 0);
+    try {
+      me.setLocation(area.tile(24, 24, 0));
+      me.setArea(area);
+      ClientView.track(me, core.World);
+      tick(3);
+      const flags = flagsFor(me);
+      const { baseX, baseY } = sceneBase(me);
+      const shift = { x: area.getBaseX() - from.x, y: area.getBaseY() - from.y };
+      let same = 0;
+      let all = 0;
+      for (let y = baseY; y < baseY + SCENE; y++) {
+        const x = baseX - 1;
+        all++;
+        if (flags(x, y, 0) === RegionManager.getMapClipping(x - shift.x, y - shift.y, 0)) same++;
+      }
+      return { same, all };
+    } finally {
+      me.setLocation(new core.Location(AT.x, AT.y, 0));
+      me.setArea(AreaManager.get(me.getLocation()));
+      tick(2);
+      area.destroy();
+    }
+  };
+  const straight = beyond(false);
+  assert.equal(straight.same, straight.all, "the map goes on");
+  const patchwork = beyond(true);
+  assert.ok(patchwork.same < patchwork.all, "nothing is known past a patchwork's scene");
+});
+
 test("the map-only clipping is right across a region edge: an object spanning two regions moves no flag onto the wrapped tile", () => {
   const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
   const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
@@ -918,4 +959,66 @@ test("a graphic drawn on another player is read with them", () => {
   tick(1);
   const seen = sdk.client.read.getNearbyPlayers({ radius: 10 }).find(({ index }) => index === other.getIndex());
   assert.ok(seen.graphics.some(({ id }) => id === 369), JSON.stringify(seen.graphics));
+});
+
+test("a gate in an instance is a door to that player's routes while their client has it, and none once it was taken away", () => {
+  const { TemplatedInstanceArea } = require("../dist/game/model/areas/impl/TemplatedInstanceArea");
+  const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
+  const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
+  const SIZE = 8; // chunks
+  const from = { x: 3200, y: 3264 }; // the farms north-east of Lumbridge
+  const area = new TemplatedInstanceArea(SIZE, SIZE);
+  for (let x = 0; x < SIZE; x++) {
+    for (let y = 0; y < SIZE; y++) area.setChunk(0, x, y, { sourceChunkX: (from.x >> 3) + x, sourceChunkY: (from.y >> 3) + y, sourcePlane: 0, rotation: 0 });
+  }
+  const me = player(0, 0);
+  try {
+    me.setLocation(area.tile(32, 32, 0));
+    me.setArea(area);
+    ClientView.track(me, core.World);
+    const sdk = new PlayerSDK({ core, username: me.getUsername(), owner: me });
+    tick(3);
+    const gates = [];
+    for (let x = 0; x < SIZE * 8; x++) {
+      for (let y = 0; y < SIZE * 8; y++) {
+        const at = area.tile(x, y, 0);
+        gates.push(...sdk._doorsAt(me, at.getX(), at.getY(), 0).filter(({ name, option }) => name === "Gate" && option === "Open"));
+      }
+    }
+    assert.ok(gates.length, "the copied map's gates");
+    const [gate] = gates;
+    const loc = RegionManager.mapObjectsAt(gate.x - area.getBaseX() + from.x, gate.y - area.getBaseY() + from.y, 0).find((object) => object.getId() === gate.id);
+    me.getPacketSender().sendObjectRemoval(new GameObject(gate.id, new core.Location(gate.x, gate.y, 0), loc.getType(), loc.getFace(), area));
+    tick(1);
+    assert.deepEqual(sdk._doorsAt(me, gate.x, gate.y, 0), [], "the client has no gate there any more");
+  } finally {
+    me.setLocation(new core.Location(AT.x, AT.y, 0));
+    me.setArea(AreaManager.get(me.getLocation()));
+    tick(2);
+    area.destroy();
+  }
+});
+
+test("in a private area drawn from the map the scene moves with the player, with no rebuild sent", () => {
+  const { PrivateArea } = require("../dist/game/model/areas/impl/PrivateArea");
+  const { sceneBase } = require("../plugins/player-sdk/client/mirror/ClientCollision.PlayerSdk");
+  const { Boundary } = require("../dist/game/model/Boundary");
+  const area = new (class extends PrivateArea {})([new Boundary(AT.x - 64, AT.x + 128, AT.y - 64, AT.y + 64, 0)]);
+  const me = player(0, 0);
+  try {
+    ClientView.track(me, core.World);
+    tick(2);
+    me.setArea(area);
+    tick(1);
+    const before = sceneBase(me);
+    me.setLocation(new core.Location(AT.x + 48, AT.y, 0));
+    tick(2);
+    const { scene } = ClientView.track(me, core.World);
+    assert.notEqual(scene.baseX, before.baseX, "the scene moved");
+    assert.deepEqual(sceneBase(me), { baseX: scene.baseX, baseY: scene.baseY });
+  } finally {
+    me.setLocation(new core.Location(AT.x, AT.y, 0));
+    me.setArea(AreaManager.get(me.getLocation()));
+    tick(2);
+  }
 });

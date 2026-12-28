@@ -127,7 +127,7 @@ async function farm(t, items = [['Golovanova seed', 5], ['Seed dibber', 1], ['Sp
   assert.ok(p.getArea() instanceof core.PrivateArea, 'through the farm door');
   f.area = p.getArea(); p.needsPlacement = false;
   wait(f, 3); // the screen is light again
-  f.said.length = 0;
+  f.said.length = 0; f.busy.length = 0;
   return f;
 }
 async function planted(f, plot = PLOT) {

@@ -34,7 +34,7 @@ const CROPS = [
  * with the opening sound, the player is through a tick later, and it lights up with the closing sound a tick after that.
  * `clear`: the ticks until the fade is gone and the player may act.
  */
-const DOOR = { openSound: 62, closeSound: 60, entering: { soundDelay: 15, clear: 3 }, leaving: { soundDelay: 0, clear: 4 } };
+const DOOR = { openSound: 62, closeSound: 60, entering: { soundDelay: 15, clear: 3, busyOn: 0, busyOff: 3 }, leaving: { soundDelay: 0, clear: 4, busyOn: 1, busyOff: 2 } };
 const FADE = { target: (161 << 16) | 1, overlay: 174, script: 948, dark: [0, 255, 0, 0, 15], light: [0, 0, 0, 255, 50] };
 /** Farmer Gricoller's question at the door, by the ids of its transcript's steps. */
 const DOOR_TALK = { page: "Farmer Gricoller", variant: "when-entering-the-tithe-farm" };
@@ -174,19 +174,27 @@ function fade(player, args) {
     player.getPacketSender().sendSubInterface(FADE.target, FADE.overlay, 1, { postScripts: [{ scriptId: FADE.script, args }] });
 }
 /** Through the door in the dark: `through` moves the player, unless a death or a teleport took them first, and `done` runs as they may act again. */
-function cross(player, { soundDelay, clear }, through, done) {
+function cross(player, { soundDelay, clear, busyOn, busyOff }, through, done) {
     const there = staying(player), sender = player.getPacketSender(), movement = player.getMovementQueue();
+    // Ticks into the crossing; off only if no open screen holds it, as clearBusy does.
+    const busy = (value) => { if (value || !sender.isBusyModal()) sender.sendVarbit(BUSY_VARBIT, value); };
     crossing.add(player);
     movement.setBlockMovement(true).reset();
+    if (busyOn === 0) busy(1);
     fade(player, FADE.dark);
     sender.sendSound(DOOR.openSound, 1, soundDelay);
-    Patches.after(player, 1, () => { if (there()) through(); });
+    Patches.after(player, 1, () => {
+        if (there()) through();
+        if (busyOn === 1) busy(1); // after the move, which ends the run and clears it
+    });
     Patches.after(player, 2, () => {
         sender.sendSound(DOOR.closeSound, 1, 0);
+        if (busyOff === 2) busy(0);
         fade(player, FADE.light);
     });
     Patches.after(player, clear, () => {
         crossing.delete(player);
+        if (busyOff === clear) busy(0);
         if (!taken(player)) movement.setBlockMovement(false); // a death or a teleport lets go itself
         if (sender.isSubInterfaceOpen(FADE.overlay)) sender.closeSubInterface(FADE.target);
         done?.();

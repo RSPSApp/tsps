@@ -92,6 +92,8 @@ function watch(f){
   sender.sendSubInterface=(target,id,type,options)=>{if(id===174) sent.push([tick(),'fade',...options.postScripts[0].args]); if(id===241) sent.push([tick(),'overlay']); return open(target,id,type,options);};
   sender.closeSubInterface=target=>{if(target===((161<<16)|1)) sent.push([tick(),'clear']); return close(target);};
   f.p.sendMessage=text=>{sent.push([tick(),text]); return say(text);};
+  const varbit=sender.sendVarbit.bind(sender);
+  sender.sendVarbit=(id,value)=>{if(id===12393) sent.push([tick(),'busy',value]); return varbit(id,value);};
   return sent;
 }
 /** The recorded order, in ticks from the first of it. */
@@ -126,12 +128,12 @@ test('an expert goes in as recorded and is not asked again (rsprox 243/976016 t1
   assert.equal(line(f),ANSWERS[2]); await next(f,217);
   assert.match(line(f),/^Alright, young (sir|lady|one), I won't\. Talk to me if you ever want a reminder\.$/);
   const sent=watch(f); await next(f,231); settle(f);
-  assert.deepEqual(relative(sent),[[0,UNLOCKED],[0,'fade',0,255,0,0,15],[0,'sound',62,15],[2,'sound',60,0],[2,'fade',0,0,0,255,50],[3,'clear'],[3,'overlay']]);
+  assert.deepEqual(relative(sent),[[0,UNLOCKED],[0,'busy',1],[0,'fade',0,255,0,0,15],[0,'sound',62,15],[2,'sound',60,0],[2,'fade',0,0,0,255,50],[3,'busy',0],[3,'clear'],[3,'overlay']]);
   assert.deepEqual(at(f),[1806,3501,0]); assert.equal(f.p.getInventory().getAmount(Data.itemId("Gricoller's fertiliser")),1);
   // Out again: nothing is asked (243/976016 t5885-5889).
   f.p.needsPlacement=false; sent.length=0; await enter(f,t);
   assert.ok(!f.p.getDialogueManager().getCurrent()); settle(f);
-  assert.deepEqual(relative(sent),[[0,'fade',0,255,0,0,15],[0,'sound',62,0],[2,'sound',60,0],[2,'fade',0,0,0,255,50],[4,'clear']]);
+  assert.deepEqual(relative(sent),[[0,'fade',0,255,0,0,15],[0,'sound',62,0],[1,'busy',1],[2,'sound',60,0],[2,'busy',0],[2,'fade',0,0,0,255,50],[4,'clear']]);
   assert.deepEqual(at(f),[1804,3501,0]); assert.equal(f.p.getInventory().getValidItems().length,0,'seeds and fertiliser stay behind');
   // And in once more, with no question and no second line about the teleport.
   f.p.needsPlacement=false; await acquire(f); sent.length=0; await enter(f,t); settle(f);

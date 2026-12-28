@@ -403,6 +403,22 @@ class Fight {
     this.throwTo(target, centre);
   }
 
+  /**
+   * The way the thrown player faces (ForceMovement: 0 north, 1 east, 2 south, 3 west): away from Dusk's tile plus
+   * half his size, along the axis they are further from it on. As far on both: south on his south-east side, west on
+   * his north-west side. All 105 recorded throws agree (rsprox 227/01754 to 237/01150). Ours: no throw is recorded
+   * from the other two diagonals; east of him then goes south too, west of him west.
+   */
+  throwFacing(from) {
+    const middle = Math.max(1, this.dusk.getSize()) / 2;
+    const at = this.dusk.getLocation();
+    const dx = from.getX() - at.getX() - middle;
+    const dy = from.getY() - at.getY() - middle;
+    if (Math.abs(dx) === Math.abs(dy)) return dx > 0 ? 2 : 3;
+    if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 1 : 3;
+    return dy > 0 ? 0 : 2;
+  }
+
   /** Through the air and down on `centre`, unless something else has moved the player meanwhile. */
   throwTo(player, centre) {
     const { ForceMovement } = Common.core;
@@ -411,7 +427,7 @@ class Fight {
     const delta = Common.toLocation([centre.getX() - from.getX(), centre.getY() - from.getY()]);
     player.getCombat().reset();
     player.getMovementQueue().reset();
-    const flight = new ForceMovement(from, delta, 0, prison.throwCycles, 0, Common.ids.seqs.flyback);
+    const flight = new ForceMovement(from, delta, 0, prison.throwCycles, this.throwFacing(from), Common.ids.seqs.flyback);
     player.setForceMovement(flight);
     Common.later(prison.throwTicks, () => {
       if (player.getForceMovement() !== flight) return;

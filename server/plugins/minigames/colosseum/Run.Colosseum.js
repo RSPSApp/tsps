@@ -535,7 +535,8 @@ class ColosseumRun {
     if (!this.trackPlayed) {
       Shared.playSong(player, Shared.MUSIC.COLOSSEUM, Shared.MUSIC_NO_FADES);
       this.trackPlayed = true;
-      this.refreshIn = Shared.MUSIC_REFRESH_TICKS;
+      // The song's length and a tick (rsprox 237/01194 ticks 275 and 825); from then on silence to silence.
+      this.refreshIn = Shared.MUSIC_REFRESH_TICKS - 2;
     } else {
       Shared.playSong(player, Shared.MUSIC.COLOSSEUM, Shared.MUSIC_WAVE_FADES);
     }

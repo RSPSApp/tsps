@@ -292,11 +292,7 @@
   },
   "Apprentice Felix": {
    "items": {
-    "If the player has no inventory space:": 2,
-    "If the player is holding a dye:": 1,
-    "If the player lost an item:": 1,
-    "If the player lost the Lost bag:": 1,
-    "If the player lost the Tarnished locket:": 1
+    "If the player is holding a dye:": 1
    }
   },
   "Apprentice Tamara": {

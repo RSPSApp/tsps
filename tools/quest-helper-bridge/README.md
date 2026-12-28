@@ -29,7 +29,9 @@ cd tools/quest-helper-bridge && ./gradlew test installDist
 
 Once built, `yarn start` starts the bridge with the server. The server makes a token and picks a
 free loopback port, and the bridge exits when the server does. It does this only when
-`QUEST_HELPER_TOKEN` and `QUEST_HELPER_URL` are unset; `QUEST_HELPER_AUTOSTART=0` turns it off.
+`QUEST_HELPER_TOKEN` and `QUEST_HELPER_URL` are unset; `QUEST_HELPER_AUTOSTART=0` turns it off. Its Java heap is
+at most 768 MB; `QUEST_HELPER_HEAP_MB` changes that, and a heap limit in `JAVA_TOOL_OPTIONS`,
+`JDK_JAVA_OPTIONS` or `_JAVA_OPTIONS` replaces it.
 
 To run one bridge yourself, the bridge and the game server share a secret of at least 24
 characters. From the repository root, `yarn bridge` reads `QUEST_HELPER_TOKEN` from `.env`, finds a JDK 21 and starts the built

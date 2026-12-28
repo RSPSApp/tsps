@@ -136,6 +136,10 @@ export class World {
     private static removeNPCQueue = new Array<NPC>();
 
     private static processCycle = 0;
+    /** How long nobody has been near a map square before its scenery is packed again. */
+    private static readonly MAP_QUIET_MS = 5 * 60 * 1000;
+    /** When a player was last in or next to a map square, by region id. */
+    private static readonly mapNearPlayerAt = new Map<number, number>();
 
     public players = new MobileList<Player>(0);
     public npcs = new MobileList<NPC>(0);
@@ -1458,6 +1462,28 @@ export class World {
         });
     }
 
+    /**
+     * Every player counts, watched or not: what one is doing (mining a rock) holds on to the very object it was clicked on.
+     */
+    private static repackQuietMap(): void {
+        const now = Date.now();
+        // On every tick, before packing: someone who has just arrived may click an object beside them at once.
+        const marked = new Set<number>();
+        const near = (at: { getX(): number; getY(): number }) => {
+            const x = at.getX() >> 6, y = at.getY() >> 6;
+            if (marked.has(x << 8 | y)) return;
+            marked.add(x << 8 | y);
+            for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) World.mapNearPlayerAt.set((x + dx) << 8 | y + dy, now);
+        };
+        for (const player of World.players) {
+            const at = player?.getLocation();
+            if (!at) continue;
+            near(at);
+            if (BoatManager.getBoatAboard(player)) near(BoatManager.rootLocation(player));
+        }
+        MapObjects.mapObjects.repackQuiet((regionId) => now - (World.mapNearPlayerAt.get(regionId) ?? 0) > World.MAP_QUIET_MS);
+    }
+
     public static process() {
         World.processCycle = (World.processCycle + 1) & 0x7fffffff;
         const timed = <T>(phase: string, fn: () => T): T =>
@@ -1480,6 +1506,9 @@ export class World {
                 console.error("[World] ItemOnGroundManager.process failure", e);
             }
         });
+
+        // Map tiles that were read and that nobody is near any more go back to their packed form..
+        timed("map_objects", World.repackQuietMap);
 
         // Add pending players..
         timed("queue_add_players", () => {

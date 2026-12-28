@@ -700,12 +700,12 @@ export abstract class ItemContainer {
     ) {
       return this;
     }
-    // Only items with a cache placeholder, or a family shared through one, leave one.
+    // Only items with a cache placeholder, or a family shared through one, leave one, and only if the bank has none yet.
     let placeholderBankId = -1;
     let leavePlaceHolder = false;
     if (toContainer instanceof Inventory && this instanceof Bank && this.getPlayer().isPlaceholders()) {
       placeholderBankId = Bank.placeholderBankId(item.getId());
-      leavePlaceHolder = placeholderBankId >= 0;
+      leavePlaceHolder = placeholderBankId >= 0 && !Bank.hasPlaceholder(this.getPlayer(), item.getId());
     }
     if (item.getAmount() > this.getAmount(item.getId())) {
       item.setAmount(this.getAmount(item.getId()));

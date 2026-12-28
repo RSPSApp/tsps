@@ -134197,24 +134197,34 @@
                   "id": "JNq_2E"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "rNhkzE"
+                  "type": "line",
+                  "speaker": "Player, Glanton, Rinder, Eggus Manus",
+                  "text": "We are the Easter carrots! Carrots!",
+                  "presentation": "overhead"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "mUAj70"
+                  "type": "line",
+                  "speaker": "Player, Glanton, Rinder, Eggus Manus",
+                  "text": "Orange and full of the joys of spring!",
+                  "presentation": "overhead"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "Too1SL"
+                  "type": "line",
+                  "speaker": "Player, Glanton, Rinder, Eggus Manus",
+                  "text": "Easter is here, it's time to frolic!",
+                  "presentation": "overhead"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "O7FXjo"
+                  "type": "line",
+                  "speaker": "Player, Glanton, Rinder, Eggus Manus",
+                  "text": "Watch us carrots do our thing!",
+                  "presentation": "overhead"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "6KSLjl"
+                  "type": "line",
+                  "speaker": "Player, Glanton, Rinder, Eggus Manus",
+                  "text": "Woo!",
+                  "presentation": "overhead"
                 },
                 {
                   "type": "action",
@@ -134222,20 +134232,28 @@
                   "id": "eIUR8Y"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "5PxFlx"
+                  "type": "line",
+                  "speaker": "Player, Glanton, Rinder, Eggus Manus",
+                  "text": "Orange, rooty, nice and juicy!",
+                  "presentation": "overhead"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "xljQX7"
+                  "type": "line",
+                  "speaker": "Player, Glanton, Rinder, Eggus Manus",
+                  "text": "Pop out of the ground and then we sing!",
+                  "presentation": "overhead"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "CGUjkT"
+                  "type": "line",
+                  "speaker": "Player, Glanton, Rinder, Eggus Manus",
+                  "text": "Whilst sun is warm we dance about!",
+                  "presentation": "overhead"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "VqIFBO"
+                  "type": "line",
+                  "speaker": "Player, Glanton, Rinder, Eggus Manus",
+                  "text": "Easter joy we hope to bring!",
+                  "presentation": "overhead"
                 },
                 {
                   "type": "line",
@@ -137397,8 +137415,14 @@
       ],
       "the-box-of-presents-talking-to-angela-after-delivering-the-three-presents-angela-periodically": [
         {
-          "type": "unavailable",
-          "id": "IWw5Ec"
+          "type": "line",
+          "speaker": "Angela",
+          "text": "Moo!",
+          "presentation": "overhead",
+          "speaker_ids": [
+            17016,
+            17018
+          ]
         }
       ],
       "the-box-of-presents-talking-to-anti-santa-in-angela-s-house-after-delivering-the-three-presents": [

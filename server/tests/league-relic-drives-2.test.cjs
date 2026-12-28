@@ -684,10 +684,13 @@ async function openCaskets(f, tier, count, watch) {
   return got;
 }
 
+// The second casket is 1 in 8 for an easy one, and 1 in 4 of those are medium (Math.random's seed does not fix which: the
+// world's ticks draw from it too). Every tier is counted, over enough caskets that none at all is a 2 in 10^9 chance.
 relic("IV Treasure Seeker: caskets sometimes give a second casket", 4, { 4: 1 }, async (f) => {
-  const [bonus] = await openCaskets(f, "easy", 60, [itemNamed("Reward casket (easy)")]);
-  return { bonus, said: f.messages.filter((each) => /casket/i.test(each)).length };
-}, (a, b) => assert.ok(a.bonus > 0 && b.bonus === 0, JSON.stringify([a, b])));
+  const tiers = ["beginner", "easy", "medium", "hard", "elite", "master"].map((tier) => itemNamed(`Reward casket (${tier})`));
+  const bonus = total(await openCaskets(f, "easy", 150, tiers));
+  return { bonus, said: f.messages.filter((each) => /relic finds you/.test(each)).length };
+}, (a, b) => assert.ok(a.bonus > 0 && a.bonus === a.said && b.bonus === 0 && b.said === 0, JSON.stringify([a, b])));
 
 relic("DP Conniving Clues: caskets give contracts and scroll boxes", 6, { 3: 2 }, async (f) => {
   const [contracts, boxes] = await openCaskets(f, "hard", 30, [core.ItemIdentifiers.CLUE_CONTRACT, core.ItemIdentifiers.SCROLL_BOX_HARD_]);

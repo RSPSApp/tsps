@@ -269,11 +269,12 @@ for (const [name, mode, own] of [['Area', AREA, false], ['Shuffle', SHUFFLE, tru
     challenge.startTick -= 100;
     challenge.jads[0].npc.setHitpoints(0);
     for (let i = 0; i < 5 && challenge.endAt === -1; i++) h.tick(f);
-    const won = f.tick;
+    const died = f.tick, won = died + 5;
+    h.ticks(f, 5);
     assert.deepEqual(jingles, [[won, 76]]);
     // The player's own song goes out again under the jingle, for the client to go back to.
     assert.deepEqual(f.songs, [[won, own ? OWN_SONG : SILENCE, 0, 0, 0, 0]]);
-    const lasted = `1:0${((won - f.pick - 18) * 0.6).toFixed(2)}`;
+    const lasted = `1:0${((died - f.pick - 18) * 0.6).toFixed(2)}`;
     assert.ok(f.messages.some((m) => m.text === `Challenge duration: <col=ff0000>${lasted}</col> (new personal best)`), 'two decimals');
     while (Challenge.challengeOf(f.player)) h.tick(f);
     h.ticks(f, 3);
@@ -358,7 +359,7 @@ test('a challenge won: the tabs again and busy with the completion lines, until 
   const f = await enter(t);
   to(f, 19);
   Challenge.challengeOf(f.player).jads[0].npc.setHitpoints(0);
-  for (let i = 0; i < 5 && !f.messages.some((m) => m.text.startsWith('Your completion count')); i++) h.tick(f);
+  for (let i = 0; i < 9 && !f.messages.some((m) => m.text.startsWith('Your completion count')); i++) h.tick(f);
   const won = f.tick - f.pick;
   assert.deepEqual([...new Set(mounts(f, 14).map(String))].sort(), TABS.map((group) => String([won, group])).sort());
   assert.deepEqual(sent(f, busy), [[0, 1], [13, 0], [won, 1]]);
@@ -370,6 +371,113 @@ test('a challenge won: the tabs again and busy with the completion lines, until 
   }
   h.ticks(f, 2);
   assert.deepEqual(changes(f, busy), [1, 0, 1, 0]);
+});
+
+const TOKKUL = 6529;
+/** To the tick the only Jad dies on, `f.died`, with levels to restore. */
+async function win(t) {
+  const f = await enter(t);
+  to(f, 19);
+  const skills = f.player.getSkillManager(), { Skill } = h.core;
+  skills.setCurrentLevel(Skill.ATTACK, skills.getMaxLevel(Skill.ATTACK) + 5, true);
+  skills.setCurrentLevel(Skill.PRAYER, 0, true);
+  f.levels = () => [Skill.ATTACK, Skill.HITPOINTS, Skill.PRAYER].map((skill) => skills.getCurrentLevel(skill) - skills.getMaxLevel(skill));
+  const challenge = Challenge.challengeOf(f.player);
+  challenge.jads[0].npc.setHitpoints(0);
+  for (let i = 0; i < 5 && challenge.wonAt === -1; i++) h.tick(f);
+  f.died = f.tick - f.pick;
+  f.tokkul = () => f.player.getInventory().getAmount(TOKKUL);
+  return f;
+}
+const after19 = (f, list) => list.filter(([tick]) => tick >= 19).map(([tick, value]) => [tick - f.died, value]);
+
+test('a challenge won, tick by tick: the lines and the dark at 5, outside at 8, light at 9, the TokKul and his line at 11 (rsprox 237/01151 t446-457)', async (t) => {
+  const f = await win(t);
+  const seen = [];
+  let last;
+  while (f.tick - f.pick < f.died + 11) {
+    const now = JSON.stringify([h.at(f), f.tokkul(), h.shown(f) !== null, f.levels()[0], f.levels()[2] < 0]);
+    if (now !== last) seen.push([f.tick - f.pick - f.died, ...JSON.parse(last = now)]);
+    // Not on the last tick: that click would be taken as he starts to speak, and close his line.
+    if (f.tick - f.pick < f.died + 10) await walk(f);
+    h.tick(f);
+  }
+  assert.deepEqual([h.at(f), f.tokkul(), h.shown(f) !== null], [OUTSIDE, 80, true], 'at 11');
+  assert.deepEqual(seen.filter(([tick]) => tick >= 5).map(([tick, at, ...rest]) => [tick, String(at) === String(OUTSIDE), ...rest]),
+    [[5, false, 0, false, 0, false], [8, true, 0, false, 0, false]], 'held from the lines on, the walk clicks dropped');
+  assert.deepEqual(f.levels(), [0, 0, 0]);
+  assert.deepEqual(after19(f, sent(f, inInferno)), [[5, 0]]);
+  assert.deepEqual(after19(f, sent(f, minimap)), [[6, 2], [9, 0]]);
+  assert.deepEqual(after19(f, overlay(f)), [[5, 'open'], [9, 'open']]);
+  assert.deepEqual(f.messages.filter((m) => m.text.startsWith('Your completion count')).map((m) => m.tick - f.pick - f.died), [5]);
+  while (h.shown(f)) { await h.continueLine(f); h.tick(f); }
+  h.ticks(f, 2);
+  assert.equal(overlay(f).at(-1)[1], 'close', 'the overlay goes with his talk');
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test('a challenge won while diseased: cured with the lines, and the levels stay restored (rsprox 237/01151 t451)', async (t) => {
+  const f = await win(t);
+  const disease = () => { const query = { player: f.player }; h.PM.emitCustomEvent('disease:state', query); return query.value; };
+  h.PM.emitCustomEvent('disease:inflict', { player: f.player, value: 20 });
+  h.ticks(f, 4);
+  assert.equal(disease(), 20, 'until the lines');
+  h.tick(f);
+  assert.equal(disease(), -1);
+  const levels = () => h.core.Skill.values().map((skill) => f.player.getSkillManager().getCurrentLevel(skill));
+  const restored = levels();
+  h.ticks(f, 40);
+  assert.deepEqual([levels(), disease()], [restored, 0]);
+});
+
+for (const [number, before, after, attributes = {}] of [
+  [1, [], ["TzHaar-Ket-Rak's Speed-Trialist"]],
+  [2, ['Facing Jad Head-on III'], ['The II Jad Challenge']],
+  [3, ["Supplies? Who Needs 'em?"], ["TzHaar-Ket-Rak's Speed-Chaser"]],
+  [6, ["It Wasn't a Fluke"], ['The VI Jad Challenge'], { 'tzhaar-ket-rak:last-completed': 5 }],
+]) {
+  test(`challenge ${number} won: the tasks for how it was fought before its lines, those for the completion and its time after (rsprox 237/01141 t12916, 237/01161 t23735)`, (t) => {
+    const f = h.actor(t, { items: [], at: [...OUTSIDE, 0], attributes: { ...attributes, 'inferno:completions': 1, [`tzhaar-ket-rak:challenge-${number - 1}-completions`]: 1 } });
+    const challenge = Challenge.start(f.player, number);
+    for (let i = 0; i < 30 && challenge.jads.length === 0; i++) h.tick(f);
+    for (const { npc } of challenge.jads) npc.setHitpoints(0);
+    h.ticks(f, 9);
+    const lines = f.messages.map((m) => m.text).filter((text) => /combat task|completion count|Challenge duration/.test(text))
+      .map((text) => (/completion count/.test(text) ? 'count' : /duration/.test(text) ? 'duration' : /<col=\w+>(.*?)<\/col>/.exec(text)[1]));
+    assert.deepEqual(lines, [...before, 'count', 'duration', ...after]);
+  });
+}
+
+for (const when of [2, 6, 9]) {
+  test(`a logout ${when} ticks after the last Jad's death: the win and its TokKul once, nothing left dark or held`, async (t) => {
+    const f = await win(t);
+    h.ticks(f, when);
+    h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+    assert.equal(f.tokkul(), 80, 'before the save');
+    h.ticks(f, 15);
+    assert.deepEqual([f.tokkul(), f.player.getAttribute('tzhaar-ket-rak:challenge-1-completions'), h.at(f)], [80, 1, OUTSIDE]);
+    assert.equal(f.messages.filter((m) => m.text.startsWith('Your completion count')).length, 1);
+    assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE) === true, false);
+  });
+}
+
+test('a connection lost outside in the dark and back: paid once, and let go', async (t) => {
+  const f = await win(t);
+  h.ticks(f, 9);
+  h.PM.emitPlayerDisconnect({ player: f.player, username: f.player.getUsername() });
+  h.ticks(f, 6);
+  assert.deepEqual([f.tokkul(), f.player.getMovementQueue().isMovementBlocked(), h.shown(f) !== null], [80, false, true]);
+});
+
+test('dead before the lines: the win told and paid all the same', async (t) => {
+  const f = await win(t);
+  h.ticks(f, 2);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  h.ticks(f, 20);
+  assert.deepEqual([f.tokkul(), f.messages.filter((m) => m.text.startsWith('Your completion count')).length, h.at(f)], [80, 1, OUTSIDE]);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(changes(f, minimap).at(-1), 0);
 });
 
 test('gone from the world on the tick after leaving: no line, no talk', async (t) => {

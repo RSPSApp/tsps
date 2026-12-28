@@ -57,6 +57,9 @@ const varbit = ({ player }, id) => player.getPacketSender().getVarbit(id);
 const { VARBIT } = cox.Shared;
 const counts = (client) => [VARBIT.TAB_PLAYERS, VARBIT.SCALED_SIZE, VARBIT.HIGHEST_COMBAT].map((id) => varbit(client, id));
 
+/** Forgets what an earlier raid left on the tab. */
+const clearCounts = ({ player }) => { for (const id of [VARBIT.TAB_PLAYERS, VARBIT.SCALED_SIZE, VARBIT.HIGHEST_COMBAT]) player.getPacketSender().sendVarbit(id, 0); };
+
 const names = (raid) => [...raid.players].map((player) => player.getUsername()).sort();
 const inside = (raid, { player }) => raid.players.has(player) && raid.map.contains(player.getLocation());
 const outside = ({ player }) => cox.Shared.onMount(player);
@@ -353,6 +356,153 @@ test("rsprox 820 t2324: whoever is on the mountain as the raid's first raider la
   // The third left after the click, the leader came after it: the landing is what counts.
   assert.deepEqual([called(third), called(leader), called(general), ticksOf(general, line(INVITING))], [[[], []], [[3], [3]], [[], [3]], [3]]);
   assert.equal([leader, general, third].some(({ player }) => sent.get(player.getSession()).some(([, frame]) => frame.includes(INVITED))), false);
+});
+
+test("rsprox 820 t2336-2339: a second raider's entry, into the raid that stands", async (t) => {
+  const { party, clients: [leader, second, third] } = await cox.party(t, 3, { begin: false });
+  await second.connection.dispatch([{ type: "friends_chat_action", action: { action: "leave" } }]);
+  await third.connection.dispatch([{ type: "friends_chat_action", action: { action: "leave" } }]);
+  cox.ticks(6);
+  for (const { player } of [second, third]) cox.Shared.api().emitCustomEvent("friends-chat:join", { player, owner: party.channelKey });
+  const { door, beside } = entrance();
+  second.player.setAttribute(cox.Shared.ATTR.WARNED, true);
+  cox.place(second, beside);
+  cox.place(third, beside);
+  cox.ticks(12);
+  const { raid } = party;
+  assert.deepEqual(names(raid), [leader.name]);
+  clearCounts(second);
+  for (const { player } of [leader, third]) sent.set(player.getSession(), []);
+  await cox.clickObject(second, door, "Enter");
+  const where = [];
+  const shown = [];
+  run(second, 12, () => { where.push(inside(raid, second)); shown.push(counts(second)[0]); });
+  // t2336 at the entrance is tick 1 here.
+  assert.deepEqual({
+    black: ticksOf(second, Protocol.encodeWidgetOpenSub(SLOT, BLACK)), fade: ticksOf(second, fade(15)),
+    targetHud: ticksOf(second, Protocol.encodeRunClientScript(2249, [(303 << 16) | 1])),
+    inviting: ticksOf(second, line(INVITING)), called: called(second), inside: where.indexOf(true) + 1,
+    hud: ticksOf(second, Protocol.encodeWidgetOpenSub(SLOT, POINTS)), fadeIn: ticksOf(second, Protocol.encodeRunClientScript(1513, [])),
+    counts: shown.indexOf(2) + 1,
+  }, { black: [2], fade: [2], targetHud: [2], inviting: [], called: [[], [3]], inside: 3, hud: [4], fadeIn: [4], counts: 4 });
+  assert.deepEqual(shown.slice(0, 3), [0, 0, 0], "no tab before the overlay");
+  assert.equal(counts(second)[2], second.player.getSkillManager().getCombatLevel());
+  assert.deepEqual([called(leader), called(third), counts(leader)[0]], [[[], []], [[], []], 2], "nobody else is told");
+});
+
+test("a second raider right behind the first has the counts at once, and the first still waits for them", async (t) => {
+  const { party, clients: [leader, second] } = await cox.party(t, 2, { begin: false });
+  party.raid.destroy("empty");
+  cox.ticks(6);
+  const raid = party.raid = new cox.RaidState.Raid(party);
+  raid.enter(leader.player);
+  cox.ticks(1);
+  raid.enter(second.player);
+  clearCounts(second);
+  cox.ticks(3);
+  assert.deepEqual([counts(leader)[0], counts(second)[0]], [0, 2]);
+  cox.ticks(7);
+  assert.equal(counts(leader)[0], 2);
+});
+
+test("whoever lands first calls the party, though the raid was built for someone else", async (t) => {
+  const { party, clients: [leader, second, third] } = await cox.party(t, 3, { begin: false });
+  party.raid.destroy("empty");
+  cox.ticks(6);
+  const raid = party.raid = new cox.RaidState.Raid(party);
+  raid.enter(leader.player);
+  cox.ticks(1);
+  raid.enter(second.player);
+  leader.player.moveTo(new cox.core.Location(3213, 3424, 0));
+  sent.set(third.player.getSession(), []);
+  run(second, 6);
+  assert.deepEqual([names(raid), called(third), ticksOf(second, line(INVITING))], [[second.name], [[2], [2]], [2]]);
+});
+
+/** Stops the server for real, up to the last step before it goes, and calls that off: everyone is saved, and the world goes on. */
+async function stopCalledOff() {
+  const { Server } = require("../dist/Server");
+  const { error } = console;
+  console.error = () => {}; // it reports the thrown hook
+  try {
+    await new Promise((resolve) => Server.shutdown("test", { afterPersist: () => { throw new Error("called off"); }, onCancelled: resolve }));
+  } finally { console.error = error; }
+  assert.equal(Server.shuttingDown, false);
+}
+
+for (const way of ["first entry", "second raider's entry", "Reload"]) {
+  test(`a server stop called off at any tick of a ${way}: they play on, and no raid item gets out`, async (t) => {
+    for (const wait of [0, 1, 2, 3, 4]) {
+      const { party, clients } = await cox.party(t, 2, { begin: false });
+      const [leader, second] = clients;
+      const mover = way === "second raider's entry" ? second : leader;
+      for (const client of clients) {
+        client.player.setAttribute("account:onboarded", true);
+        client.player.setAttribute(cox.Shared.ATTR.WARNED, true);
+        cox.give(client, WHIP);
+      }
+      cox.ticks(12);
+      if (way === "Reload") {
+        for (const client of clients) cox.give(client, RAID_ITEM);
+        await ask(party, leader);
+        await answer(leader);
+      } else {
+        if (mover === second) party.raid.leave(second.player);
+        else party.raid.destroy("empty");
+        cox.ticks(6);
+        const { door, beside } = entrance();
+        cox.place(mover, beside);
+        await cox.clickObject(mover, door, "Enter");
+      }
+      cox.ticks(wait);
+      await stopCalledOff();
+      run(mover, 12);
+      const { raid } = party;
+      const message = `stopped ${wait} ticks after the click`;
+      assert.deepEqual([inside(raid, mover), raid.arriving, cox.amount(mover, WHIP), cox.amount(mover, RAID_ITEM)], [true, null, 1, 0], message);
+      if (wait < 3) assert.equal(ticksOf(mover, Protocol.encodeWidgetOpenSub(SLOT, POINTS)).length, 1, `${message}: the overlay`);
+      if (way === "Reload") assert.deepEqual([outside(second), marked(second), cox.amount(second, WHIP), cox.amount(second, RAID_ITEM)], [true, false, 1, 0], message);
+      cox.give(mover, RAID_ITEM);
+      raid.leave(mover.player);
+      cox.ticks(6);
+      assert.deepEqual([outside(mover), marked(mover), cox.amount(mover, WHIP), cox.amount(mover, RAID_ITEM)], [true, false, 1, 0], `${message}: out again`);
+      cox.Parties.disband(party);
+      cox.ticks(6);
+    }
+  });
+}
+
+test("a second raider stopped on the way in stays out with everything, and the raid goes on", async (t) => {
+  const leave = { type: "friends_chat_action", action: { action: "leave" } };
+  const ways = {
+    "moved away": ({ player }) => player.moveTo(new cox.core.Location(3213, 3424, 0)),
+    "out of the channel": ({ connection }) => connection.dispatch([leave]),
+    "dead": ({ player }) => { player.setHitpoints(0); player.appendDeath(); },
+    "shoved": (client) => shove(client),
+    "logged out": (client) => cox.logout(client),
+  };
+  for (const [how, stop] of Object.entries(ways)) {
+    for (const wait of [1, 2]) {
+      const { party, clients: [leader, second] } = await cox.party(t, 2, { begin: false });
+      const { raid } = party;
+      second.player.setAttribute(cox.Shared.ATTR.WARNED, true);
+      raid.leave(second.player);
+      cox.ticks(6);
+      cox.give(second, WHIP);
+      const { door, beside } = entrance();
+      cox.place(second, beside);
+      await cox.clickObject(second, door, "Enter");
+      cox.ticks(wait);
+      await stop(second);
+      cox.ticks(DEATH);
+      const message = `${how} ${wait} ticks after the click`;
+      assert.deepEqual([names(raid), raid.destroyed, raid.arriving], [[leader.name], false, null], message);
+      const now = how === "logged out" ? cox.comeBack(second) : second;
+      assert.deepEqual([marked(now), raid.map.contains(now.player.getLocation()), cox.amount(now, WHIP)], [false, false, 1], message);
+      cox.Parties.disband(party);
+      cox.ticks(6);
+    }
+  }
 });
 
 test("a click on the entrance that never lands tells nobody", async (t) => {

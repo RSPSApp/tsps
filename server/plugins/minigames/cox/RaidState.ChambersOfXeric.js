@@ -45,6 +45,8 @@ const raidDeaths = new WeakSet();
 const leaving = new WeakMap();
 /** Leaders who asked for a Reload, on the old raid's map until the new one takes them in. */
 const reloading = new WeakSet();
+/** Everyone on their way into a raid, until its overlay and tab open: player -> that way in. */
+const comingIn = new WeakMap();
 /** Room key -> Room subclass; the room units fill this in. */
 const roomTypes = new Map();
 
@@ -57,8 +59,8 @@ const ENTER_SOUND = 1952;
 const LEAVE_SOUND = 1956;
 /** Ticks a raid's map stays after the raid's end, for whoever is still in the fade out. */
 const MAP_CLOSE_DELAY = 3;
-/** rsprox 2528, whoever the raid is built for: ticks to the fade and to landing inside, the fade's client cycles, a sound or none. */
-const FIRST_ENTRY = { fadeAfter: 1, landAfter: 2, fadeCycles: 15, sound: ENTER_SOUND };
+/** Ticks to the fade and to landing inside, the fade's client cycles, a sound or none: every entry (rsprox 2528, 820), and a Reload (2528). */
+const ENTRY = { fadeAfter: 1, landAfter: 2, fadeCycles: 15, sound: ENTER_SOUND };
 const RELOAD = { fadeAfter: 0, landAfter: 2, fadeCycles: 50, sound: null };
 /** rsprox 2528: the party tab's counts (raiders, scale, highest combat) come this long after landing in a new raid. */
 const COUNTS_DELAY = 8;
@@ -345,7 +347,9 @@ class Raid {
     this.destroyed = false;
     /** Whoever the raid is being built for, until they are let in or go. */
     this.firstIn = null;
-    /** The raid's tick from which the party tab has its counts. */
+    /** The first to land in it: they call the party, and wait for their tab's counts. */
+    this.opener = null;
+    /** The raid's tick from which the opener's party tab has its counts. */
     this.countsFrom = 0;
     this.deaths = [];
     /** Each raider's timings within this raid (by `ticks`), gone when they leave it. */
@@ -414,15 +418,11 @@ class Raid {
     const onWay = leaving.has(player) ? () => true : onTheWay(player);
     // Held still, something else has them: the Ectophial's pour, before its teleport.
     const coming = () => onWay() && !taken(player) && player.getForceMovement?.() == null && player.getMovementQueue?.().isMovementBlocked?.() !== true;
-    if (!this.map) {
-      this.buildFor(player, FIRST_ENTRY, coming);
-    } else {
-      this.admit(player, coming);
-      Shared.raidMessage(player, "Inviting party...");
-    }
+    if (this.map && !coming()) this.neverCameIn(player);
+    else this.bringIn(player, ENTRY, coming);
   }
 
-  /** Tells the party on the mountain that the raid is there to join, as whoever it is built for lands (rsprox 820 t2324). */
+  /** Tells the party on the mountain that the raid is there to join, as the first raider lands (rsprox 820 t2324). */
   callParty(player) {
     for (const member of this.party.members()) {
       if (member === player || !Shared.onMount(member)) continue;
@@ -432,13 +432,22 @@ class Raid {
   }
 
   /**
-   * Builds the raid and takes the player it is built for in through the fade: from the mountain, or from the raid a Reload
-   * ends (`from`). `coming` says whether they still are; one who isn't stays out, and nobody stays on the old raid's map.
+   * Takes a player in through the fade: from the mountain, or from the raid a Reload ends (`from`). The raid is built for the
+   * first; any other has their place in it from the click. `coming` says whether they still are; one who isn't stays out
+   * (a death or a teleport on the way: Landing), and nobody stays on the old raid's map.
    */
-  buildFor(player, { fadeAfter, landAfter, fadeCycles, sound }, coming, from = null) {
-    this.build();
-    this.firstIn = player;
-    const awaited = () => this.firstIn === player && !this.destroyed && player.isRegistered?.() === true;
+  bringIn(player, { fadeAfter, landAfter, fadeCycles, sound }, coming, from = null) {
+    const first = !this.map;
+    const way = {};
+    comingIn.set(player, way);
+    if (first) {
+      this.build();
+      this.firstIn = player;
+    } else {
+      this.letIn(player);
+      this.refreshTabs();
+    }
+    const awaited = () => comingIn.get(player) === way && !this.destroyed && player.isRegistered?.() === true;
     let faded = false;
     const fade = () => {
       if (!awaited() || !coming()) return;
@@ -451,33 +460,36 @@ class Raid {
       reloading.delete(player);
       const comes = awaited() && coming();
       if (awaited()) {
-        this.firstIn = null;
+        if (first) this.firstIn = null;
         if (!comes) this.neverCameIn(player);
       }
       if (!comes) {
         if (!player.isRegistered?.()) return;
         if (from) from.putOut(player);
-        else if (faded) player.getPacketSender().closeSubInterface(Shared.OVERLAY_UID);
+        else if (first && faded) player.getPacketSender().closeSubInterface(Shared.OVERLAY_UID);
         return;
       }
       if (from) {
         from.keepRaidItems(player);
         from.map.leave(player, false);
       }
-      this.letIn(player);
+      if (first) this.letIn(player);
       if (sound !== null) Shared.sound(player, sound);
       this.map.enter(player);
       player.moveTo(this.respawn);
-      this.countsFrom = this.ticks + COUNTS_DELAY;
-      Shared.raidMessage(player, "Inviting party...");
-      this.callParty(player);
-      Shared.later(this, 1, () => this.showNewRaid(player, from !== null));
+      if (!this.opener) {
+        this.opener = player;
+        this.countsFrom = this.ticks + COUNTS_DELAY;
+        Shared.raidMessage(player, "Inviting party...");
+        this.callParty(player);
+      }
+      Shared.later(this, 1, () => awaited() && this.showNewRaid(player, from !== null));
     });
   }
 
-  /** The tick after landing in a raid built for them (rsprox 2528): the raid's HUD, and the old raid's first put away. */
+  /** The tick after landing (rsprox 2528, 820): the raid's HUD, and the old raid's first put away. */
   showNewRaid(player, reloaded) {
-    if (this.destroyed || !this.players.has(player) || !player.isRegistered?.()) return;
+    comingIn.delete(player);
     if (reloaded) player.getPacketSender().sendVarbit(Shared.VARBIT.TAB_ICON, 0).sendVarbit(Shared.VARBIT.STAGE, STAGE_COMPLETE);
     this.showRaidHud(player);
     player.getPacketSender().sendClientScript(Shared.SCRIPT.FADE_IN);
@@ -508,23 +520,12 @@ class Raid {
     return kept.size;
   }
 
-  /**
-   * In through the fade, to a raid that stands. `coming` says whether a player from the mountain still is: a death or a
-   * teleport on the way keeps them out (Landing). A raider login puts back is this raid's already, and always goes in.
-   */
-  admit(player, coming = () => true) {
+  /** Login puts a raider back, through the fade: they are this raid's already, and always go in. */
+  admit(player) {
     if (this.destroyed || !player.isRegistered?.()) return;
-    if (!coming()) {
-      this.neverCameIn(player);
-      return;
-    }
     this.letIn(player);
     Shared.sound(player, ENTER_SOUND);
     Shared.fadeMove(player, () => {
-      if (!coming()) {
-        this.neverCameIn(player);
-        return;
-      }
       this.map.enter(player);
       player.moveTo(this.respawn);
       this.showRaidHud(player);
@@ -538,6 +539,7 @@ class Raid {
    * their place inside, while anyone else is in or on their way.
    */
   neverCameIn(player) {
+    comingIn.delete(player);
     if (this.players.delete(player)) {
       this.roomOfPlayer.delete(player);
       this.raiderState.delete(player);
@@ -559,6 +561,7 @@ class Raid {
   firstInGone(player) {
     if (this.firstIn !== player) return;
     this.firstIn = null;
+    comingIn.delete(player);
     if (this.players.size === 0) this.destroy("empty");
   }
 
@@ -754,8 +757,9 @@ class Raid {
 
   // ---------------------------------------------------------------- the party tab
 
+  /** Not for one on their way in: their tab opens the tick after they land. */
   refreshTabs() {
-    for (const player of this.players) this.refreshTab(player);
+    for (const player of this.players) if (!comingIn.has(player)) this.refreshTab(player);
   }
 
   /** The tab's raiders, scale (rsprox CM runs: 3 for a party of 3 with scaling cleared to 0) and highest combat level. */
@@ -773,7 +777,7 @@ class Raid {
   refreshTab(player) {
     const sender = player.getPacketSender();
     const started = this.stage !== STAGE.WAITING;
-    const counted = started || this.ticks >= this.countsFrom;
+    const counted = started || player !== this.opener || this.ticks >= this.countsFrom;
     const listed = started ? [...this.players] : this.party.members().filter((member) => raidOf(member) === this || Shared.onMount(member));
     this.sendCounts(player, counted ? this.tabCounts() : { players: 0, scale: 0, combat: 0 });
     sender.sendVarbit(Shared.VARBIT.TAB_LEADER, this.party.isLeader(player) ? 1 : 0)
@@ -816,7 +820,7 @@ class Raid {
       Shared.later(this, countsDue, () => reloading.has(player) && this.sendCounts(player, counts));
     }
     party.raid = new Raid(party);
-    party.raid.buildFor(player, RELOAD, () => onWay() && !taken(player) && player.getForceMovement?.() == null && this.map.contains(player.getLocation()), this);
+    party.raid.bringIn(player, RELOAD, () => onWay() && !taken(player) && player.getForceMovement?.() == null && this.map.contains(player.getLocation()), this);
   }
 
   // ---------------------------------------------------------------- deaths
@@ -976,6 +980,7 @@ class Raid {
 
   removePlayer(player, logout) {
     this.players.delete(player);
+    comingIn.delete(player);
     this.roomOfPlayer.delete(player);
     this.raiderState.delete(player);
     player.setAttribute(ATTR_RAID, null);

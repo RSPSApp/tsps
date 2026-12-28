@@ -28,7 +28,8 @@
  *   8: 4 (15). Filling: anim 827 and 6522 delayed 10. A fill below half energy gives 25% more and
  *   "While you're there..." (223/00014 ticks 186, 319: 47% and 17%; not at 51% or 72%).
  * - Watering: 827, sounds 6534 and 6516 delayed 15, hitsplat 11 with the amount on the palm's bar
- *   (type 11, out of 120); its stage at each quarter (223/00014 tick 198, 235/03431 tick 114).
+ *   (type 11, out of 120), which is over the palm every other tick from the first, empty until watered; the boss
+ *   HUD counts the water, from 0/175 (3 private captures). Its stage at each quarter (223/00014 tick 198, 235/03431 tick 114).
  *   100 is "a lot...!", 85 and 50 are "a reasonable amount." (235/03429 tick 272, 223/00014 tick 172).
  *   The "Water" option lands a tick later than using the container does, at every matched gap
  *   (op1 3 samples, item-on 15; the Wiki's "this saves 1 tick on each interaction").
@@ -134,6 +135,7 @@ const SOUND_DELAY = { FILL: 10, SPILL: 10, PALM: 15, SPEAR: 14 };
 const SOUND_RADIUS = { ACID: 14, SPEAR: 5, CROCODILE_BITE: 4, CROCODILE_DEATH: 8 };
 const SPLAT = { WATER: { mine: 11, others: 11 }, BITE: { mine: 15, others: 15 } };
 const PALM_BAR = { id: 11, width: 120 };
+const PALM_BAR_PERIOD = 2;
 // Each corner spawns every 46-50 ticks; the first after a reset 10 sooner (OpenRune). Wiki: at most
 // 8, biting every 7 ticks, going for anyone carrying water within reach, then a watered palm, then
 // anyone without a container who hit them.
@@ -159,7 +161,15 @@ const SPILL_MESSAGE = "Water spills out of your container.";
 const PERFECT = "Perfect Crondis";
 const PERFECT_TICKS = 100;
 
+const PATH_TRACK = 733;
+const AMBIENCE_TRACK = 730;
+
 class CrondisPuzzleRoom extends Raid.Room {
+  /** `toa_path_crondis` while the challenge is on; the ambience before it and once it is beaten, as live. */
+  getMusicTrack() {
+    return this.isStarted() ? PATH_TRACK : AMBIENCE_TRACK;
+  }
+
   build() {
     const { NpcIdentifiers } = Shared.core();
     this.water = new Map();
@@ -209,6 +219,11 @@ class CrondisPuzzleRoom extends Raid.Room {
     const items = CONTAINER_TILES.map((tile) =>
       ItemOnGroundManager.registerLocation(player, new Item(CONTAINER, 1), Shared.loc(tile, 0), this.area));
     this.floorContainers.set(name, items);
+  }
+
+  /** The HUD counts the water, from 0/175: the palm itself never holds less than 1 hitpoint (see `updatePalm`). */
+  hudValues(player) {
+    return { ...super.hudValues(player), current: this.watered };
   }
 
   onStart() {
@@ -344,6 +359,11 @@ class CrondisPuzzleRoom extends Raid.Room {
     this.updatePalm();
   }
 
+  showPalmWater() {
+    this.palm.setDisplayedHealth({ current: this.watered, max: this.goal, bar: PALM_BAR });
+    this.palm.showHealthBar();
+  }
+
   /** A splat on the palm that changes nothing: its water is `watered`, shown on its own bar. */
   palmSplat(amount, splat) {
     this.palm.showHitsplat(amount, splat, { current: this.watered, max: this.goal, bar: PALM_BAR });
@@ -431,6 +451,8 @@ class CrondisPuzzleRoom extends Raid.Room {
     for (const items of this.floorContainers.values()) for (const item of items) item.setTick(0);
     if (!this.isStarted()) return;
     const now = Shared.cycle();
+    // Live puts the palm's water bar over it every other tick from the first, empty until it is watered.
+    if ((now - this.startCycle) % PALM_BAR_PERIOD === 1) this.showPalmWater();
     this.acid = this.acid.filter((trail) => now - trail.born <= ACID_TIMING.HIT_BASE_TICKS + Math.floor(ACID_TIMING.TILES / ACID_TIMING.TILES_PER_TICK));
     for (const player of this.challengePlayers()) for (const trail of this.acid) this.checkAcid(player, trail, now);
     if (--this.acidTicks <= 0) {

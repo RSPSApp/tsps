@@ -1165,3 +1165,29 @@ test("Barrows: Can't Touch Me fails on a melee brother's melee swing, hit or mis
   assert.deepEqual(failed.filter(([p]) => p === damaged).map(([, task, reason]) => [task, reason]),
     [["Pray for Success", "Ahrim the Blighted damaged you."]]);
 });
+
+test("Barrows: only the run's own ladder shows, also once the map has reloaded on the way through the tunnels", () => {
+  const LADDERS = ["3534,9678", "3534,9712", "3568,9678", "3568,9712"];
+  // The south-west corner of a scene that covers all of the tunnels.
+  const SCENE = [3496, 9640];
+  const subject = player();
+  const removed = () => [...new Set(subject.sent.calls.filter(([key]) => key === "sendObjectRemoval")
+    .map(([, object]) => `${object.getLocation().getX()},${object.getLocation().getY()}`).filter((at) => LADDERS.includes(at)))].sort();
+  arrive(subject, CHEST_ROOM);
+  const hidden = removed();
+  assert.equal(hidden.length, 3);
+  subject.sent.calls.length = 0;
+  core.ObjectManager.onRegionChange(subject, ...SCENE);
+  assert.deepEqual(removed(), hidden, "the same three are taken off the reloaded map");
+
+  // The loot moves the way up: the old one goes and the new one shows.
+  const run = subject.getAttribute("barrows");
+  Object.assign(run, { killed: [0, 1, 2, 3, 4, 5], kills: 6, points: 600, chestOpen: true });
+  Barrows._test.searchChest(subject, 1);
+  subject.sent.calls.length = 0;
+  core.ObjectManager.onRegionChange(subject, ...SCENE);
+  const shown = LADDERS.filter((at) => !removed().includes(at));
+  assert.equal(shown.length, 1);
+  const [x, y] = shown[0].split(",").map(Number);
+  assert.ok(new Location(x, y).getDistance(new Location(3534 + run.exitRoom % 3 * 17, 9712 - Math.floor(run.exitRoom / 3) * 17)) <= 7, "the one in the run's exit room");
+});

@@ -25374,7 +25374,7 @@
             "searchHints": [
               "text:Death on the Isle"
             ],
-            "verifiedCommit": "7a35636e5af3ed3f67a6b60ea16736bacb786889",
+            "verifiedCommit": "b5b599bf3e2f90f3699ed033e24857fa8bd1fdbe",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -25403,7 +25403,8 @@
                     "worldActivity": "normal world 310",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "F232-2667 covers the start through completion, including the villa at F568, naming Naiatli at F2487 and the reward at F2667."
+                      "F232-2667 covers the start through completion, including the villa at F568, naming Naiatli at F2487 and the reward at F2667.",
+                      "F605-746, F1227-1406 and F1675-1907 show each guest and the body noted at one line of the talk."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/f56c6e47712843e9a9e87cd26aec2db0/?from=232&to=2667"
                   },
@@ -25422,10 +25423,9 @@
                 ],
                 "uncovered": [
                   "No public recording of a start refused for a level or for Children of the Sun: from the Wiki.",
-                  "The quest does not reproduce every busy (12393) change or the temporary varp 6230 transition at F369 (2949315 to 2949120 and back). Shared recent-quest updates still run.",
-                  "Guest and body flags can still advance when a conversation opens. Matching the individual lines at F663 and F1227 remains open."
+                  "The quest does not reproduce every busy (12393) change or the temporary varp 6230 transition at F369 (2949315 to 2949120 and back). Shared recent-quest updates still run."
                 ],
-                "notes": "F (f56c6e47) and B (38f9b57f) show the quest through completion. The squeeze pays on landing (F369/395, B3067/3088). The server checks the departure stage again before awarding that progress.",
+                "notes": "F (f56c6e47) and B (38f9b57f) show the quest through completion. The squeeze pays on landing (F369/395, B3067/3088). The server checks the departure stage again before awarding that progress. The guests and the body are noted at their recorded lines (F663, F1227).",
                 "audit": {
                   "ref": "docs/quests/death-on-the-isle/README.md",
                   "date": "2026-12-26"
@@ -25446,7 +25446,8 @@
                     "worldActivity": "normal world 310",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "F584, 1084, 1104, 1453, 1469, 1499, 1508, 1520, 1531, 2188, 2237, 2425, 2431, 2471, 2487 and 2610 supply 16 fixture rows. F416 shows the two-row player window reply with animation 589."
+                      "F584, 1084, 1104, 1453, 1469, 1499, 1508, 1520, 1531, 2188, 2237, 2425, 2431, 2471, 2487 and 2610 supply 16 fixture rows. F416 shows the two-row player window reply with animation 589.",
+                      "F2590-2591 shows the last blow and farewell. The player clicks to move at F2592 and F2597, reaching 1469,2937 at F2595 and 1472,2932 at F2600. F2601 shows the farewell again, and its Continue at F2605 the fall (9101, sound 512), with Bravo at F2607."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/f56c6e47712843e9a9e87cd26aec2db0/?from=232&to=2667"
                   },
@@ -25458,17 +25459,19 @@
                     "worldActivity": "normal world 358",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "B3110 confirms the window reply. B and F show the newer punctuation, but neither shows the Fremennik Isles reply."
+                      "B3110 confirms the window reply. B and F show the newer punctuation, but neither shows the Fremennik Isles reply.",
+                      "B5491-5497 shows the last blow, the farewell, its Continue at B5494, the fall at B5495 and Bravo."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/38f9b57f0467402589c594a3266f8584/?from=2900&to=5568"
                   }
                 ],
                 "uncovered": [
                   "Unrecorded branches, including some repeat talks and wrong accusations, retain transcript wording and default heads.",
-                  "Leaving a talk by a move, a teleport, a death or a logout is in no public recording: ending it there is our choice.",
+                  "No public recording here shows leaving the theatre mid-play, death, teleport or logout during the talk.",
+                  "The cupboard warning and the short repeat accusation menus for guests, Patzi and Adala are missing.",
                   "The Fremennik Isles variant and the reported older wording at the five punctuation differences depend on rsprox.net 1695, a normal-world recording whose 469 rows the maintainers' reviewer found matching the table. It was not decoded again here."
                 ],
-                "notes": "The first commit covers 475 distinct speaker and text keys. The final fixture has 485. The packet comparison matched 484 against F or B. Five commas follow revision 243 at F2188, 2237, 2471, 2487 and 2610. F416 and B3110 show the window reply. Scoped playback rejects stale replies and preserves a replacement interface.",
+                "notes": "The first commit covers 475 distinct speaker and text keys. The final fixture has 485. The packet comparison matched 484 against F or B. Five commas follow revision 243 at F2188, 2237, 2471, 2487 and 2610. F416 and B3110 show the window reply. Scoped playback rejects stale replies and preserves a replacement interface. After the last blow a new talk goes on from the farewell, and only its Continue makes Naiatli fall.",
                 "audit": {
                   "ref": "docs/quests/death-on-the-isle/README.md",
                   "date": "2026-12-26"
@@ -25489,7 +25492,9 @@
                     "worldActivity": "normal world 310",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "F369/395 give 1 Agility XP each way, F384 plays 9529, F431-435 holds the box, F565-569 changes gear on the villa move. F1115 gives 29922 on the room exit. F2640-2644 shows fade-out, the return with gear, then fade-in. One failure in five picks at 66 (F1478). F1648-1652 shows the upstairs fade and starts 810 with 774, F1941-2016 shows the fight and bar, F2009 ends 810. F2207-2210 and F2406-2409 show the backstage crossings. F2494-2607 plays 242."
+                      "F369/395 give 1 Agility XP each way, F384 plays 9529, F431-435 holds the box, F565-569 changes gear on the villa move. F1115 gives 29922 on the room exit. F2640-2644 shows fade-out, the return with gear, then fade-in. One failure in five picks at 66 (F1478). F1648-1652 shows the upstairs fade and starts 810 with 774, F1941-2016 shows the fight and bar, F2009 ends 810. F2207-2210 and F2406-2409 show the backstage crossings. F2494-2607 plays 242.",
+                      "F2494 puts 29911 in hand on the stage. F2494-2607 gives the cast's options, runs and blows, each hit a tick after its swing. Naiatli's state and line come with impact. Clodius changes state on the swing (F2557/B5452), and the impact and his line come one tick later (F2558/B5453).",
+                      "The hits empty the bars, of 30: Naiatli to 24 (F2533), 10 (F2570) and 2 (F2591), Clodius to 5 (F2558). Naiatli's facing is reset as she runs (F2539, F2572) and goes west on each mark (F2542, F2575). She faces the player at F2546, F2557, F2581 and F2602 and lets go at F2593 and F2605. Clodius faces 1474,2887 a tick after his last step in (F2558). Hutza faces north and the audience east (F2494-2495)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/f56c6e47712843e9a9e87cd26aec2db0/?from=365&to=2644"
                   },
@@ -25501,24 +25506,28 @@
                     "worldActivity": "normal world 358",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "B3067/3088 give Agility XP and B3077 plays 9529. Four failures in eight attempts at 45 Thieving (B4262-4364), three against Adala and one against Cozyac (B4323, him). B4497 starts 810 with 774, B4800-4868 shows the fight and bar, B4861 ends 810. B5380-5497 plays 242. B5533-5537 shows the gear return and fade-in."
+                      "B3067/3088 give Agility XP and B3077 plays 9529. Four failures in eight attempts at 45 Thieving (B4262-4364), three against Adala and one against Cozyac (B4323, him). B4497 starts 810 with 774, B4800-4868 shows the fight and bar, B4861 ends 810. B5380-5497 plays 242. B5533-5537 shows the gear return and fade-in.",
+                      "B5380 puts 29911 in hand on the stage. B5380-5497 gives the same turns, runs and blows as F, with the same bars (B5425, B5453, B5467, B5492) and west facings (B5435, B5476)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/38f9b57f0467402589c594a3266f8584/?from=3000&to=5537"
                   }
                 ],
                 "uncovered": [
                   "Pickpockets always succeed here. The observed failures do not establish a rate. 1695 is reported as a level 99 run without failures; that report was not rechecked.",
-                  "When the watchers call out in Adala's fight is a guess. No public recording loses the fight.",
+                  "When the watchers call out in Adala's fight is a guess. No public recording loses the fight: one of her hits that leaves the player on 10 or less ends it at once (our choice).",
+                  "Adala's fighting form goes on the tick of the last hit, live a tick later (F2007/B4859).",
+                  "With a full pack the case file lies at 1438,2940, where the player comes out (our choice, no public recording).",
                   "The theatre stairs land on 1478,2926, live on 1478,2928, which our collision map blocks.",
                   "Not sent: the second song (774) under 810, Adala's form 13824 already at \"Murder!\" (ours at the fight's first tick), and the combat-mode varps with the prop sword.",
                   "The scenes use the world's own tiles in a private area; live uses an instance.",
                   "Interruption policy (no public recording) cancels a displaced squeeze or fade and preserves a newer mount. Rock landings require stage 34 and stop for pending travel, relocation or another force.",
-                  "Returning private cast, aftermath at 32-33, prop ownership across the Butler stores, delayed sword checks and the wine stage recheck and the final Continue before the fall are outstanding. F2590-2607 and B5491-5497 show the final exchange.",
-                  "The Butler takes gear at fade-out here. F568/B3275 show it changing with the move three ticks later. A stale admission can still close Guide prices. The case file arrives without the room exit to 1438,2940 shown at F1115. Rechecking the uniform and held gear remains open.",
-                  "Missing song overrides for the upstairs accusation (F1652-2009/B4497-4861) and admitted performance (F2494-2607/B5380-5497). The fight still lacks the recorded HUD, watcher movement and two calls, delayed surrender and its interruption handling (F1941-2016/B4800-4868).",
-                  "rsprox.net 1695 (revision 226) is a normal-world recording, confirmed by the maintainers' reviewer: its 469 dialogue rows match the table and its window squeezes at 5944 and 5961 give 1 Agility XP each. It was not decoded again here. No independent decode of 1106 or 2246, whose reported ticks are unverified. Leagues VI recording 1106 is excluded from normal-world evidence."
+                  "Beyond the recorded walk on the boards, recovery is inferred. The private cast is there again for a player who comes back, any guest upstairs goes on with the aftermath at 32-33, Hutza admits a player again, the play resumes from the saved turn, and there is no teleport off the boards while performing.",
+                  "Ours: Hutza takes the one prop sword from the pack, the hand or the Head Butler's stores. One in the bank, on the ground, in a grave or at Death's Office has to be fetched first, and a packed prop sword frees its own slot. A non-tray weapon needs a spare slot only when the prop does not free one. At closing, personal villa slots use the Butler's normal claim and retry. Legacy duplicates are not globally purged. The worn sword goes. Copies in the bank, on the ground, in a grave, in the Office or in held gear can remain. A pack copy is cleared only with a hold.",
+                  "The [prop sword Wiki page](https://oldschool.runescape.wiki/w/Prop_sword_(Death_on_the_Isle)) says the prop cannot be unequipped; here it can, and the play then waits. The exact edge of the performance is an inference. Naiatli falls on the tick of the answer (F2605) or one tick later (B5494-5495): the server acts on the tick it has the answer.",
+                  "A lost fighter or 150 ticks without a resolved hit cancels the fight without credit (our choice). After surrender the progress stays. A replacement window cancels villa entry. Close it and ask again. Only first entry requires both uniform pieces through the move. Returning from stage 14 needs neither.",
+                  "rsprox.net 1695 (revision 226) is a normal-world recording, confirmed by the maintainers' reviewer: its 469 dialogue rows match the table and its window squeezes at 5944 and 5961 give 1 Agility XP each. Only its play (6945-7019) was decoded here: the same bars, runs and facings, with Clodius on his mark at 6978 before he is struck at 6980. No independent decode of 1106 or 2246, whose reported ticks are unverified. Leagues VI recording 1106 is excluded from normal-world evidence."
                 ],
-                "notes": "F369/395 and B3067/3088 give 1 Agility XP per squeeze with chat only. The wardrobe plays 9529 (F384/B3077). The statement remains through the fade (F431-435/B3125-3129). The handler serves fourteen transitions. Tests cover click holds and control release on eleven routes, excluding the case file and two post-fight departures. On uninterrupted runs the arrest and final return continue through equipment refreshes. F1648-1652, F2640-2644 and B5533-5537 show fade-in one tick after the move.",
+                "notes": "F369/395 and B3067/3088 give 1 Agility XP per squeeze with chat only. The wardrobe plays 9529 (F384/B3077). The statement remains through the fade (F431-435/B3125-3129). The handler serves fourteen transitions. Tests cover click holds and control release on all fourteen routes. On uninterrupted runs the arrest and final return continue through equipment refreshes. F1648-1652, F2640-2644 and B5533-5537 show fade-in one tick after the move. The Butler takes gear on the move (F568/B3275). The case file comes with the room exit (F1115). Adala shows a health bar and the watchers retreat (F1941-2016/B4800-4868). The hit that leaves her on 1 or 0 ends the fight and \"Stop!\" comes three ticks later (2 to 1 at F2006, F2009; 9 to 1 at B4858, B4861). The watchers go back a tick after that (F2010/B4862). Song 810 accompanies the upstairs accusation and 242 the admitted performance. The play requires admission and a worn prop, with a saved answer before applause. Keeping applause on a masked Clodius click and requiring a fresh Leave after a locked beat are local choices.",
                 "audit": {
                   "ref": "docs/quests/death-on-the-isle/README.md",
                   "date": "2026-12-26"
@@ -62695,7 +62704,7 @@
             "searchHints": [
               "text:Legends' Quest"
             ],
-            "verifiedCommit": "e883378eaa995e90d3f2e34b7d29c86aba99116b",
+            "verifiedCommit": "e20a0e6e2fc0844c8abcf4152645edae9073d441",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -62708,7 +62717,8 @@
                 "Leave Radimus after the fourth training claim before his last line, and talk to him again.",
                 "Press Escape, walk, click the run orb and teleport during a line, a menu and an item box of the quest, and open the bank over one.",
                 "Lose the notes, the bullroarer, the binding book, the crystals, the totem and the gilded totem, and ask for each again.",
-                "Fail to map, to crawl through the crevice, to bless the bowl and to plant a seed."
+                "Fail to map, to crawl through the crevice, to bless the bowl and to plant a seed.",
+                "At the totem on the dark path, leave after the first hero and come back, and let a ring of recoil or poison take a hero's last hitpoint."
               ]
             },
             "aspects": [
@@ -62886,9 +62896,10 @@
                     "worldActivity": "normal world 452",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The end of the fight at the spring, the pool under the boulder and the source water."
+                      "The end of the fight at the spring, the pool under the boulder and the source water.",
+                      "Nezikchened at the totem after Viyeldi was slain: his speech, the three heroes in turn, their ends and his returns (t2186-2554), and his end (t2737-2755), in which the totem on the pole does nothing (t2742, t2745)."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/?from=1700&to=1730"
+                    "excerptRef": "https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/?from=1700&to=2762"
                   },
                   {
                     "id": "rsprox.com:fa746e61c0834004a78ca44d04ed3a17",
@@ -62898,9 +62909,9 @@
                     "worldActivity": "normal world 512",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The three heroes at the totem on the dark path."
+                      "Nezikchened at the totem after Viyeldi was slain: his speech, the three heroes in turn, their ends and his returns (t7889-8161), his own fight and his end (t8161-8251)."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=8075&to=8110"
+                    "excerptRef": "https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=7880&to=8260"
                   },
                   {
                     "id": "rsprox.com:189a3dd87a9e497aace800f48c3bfed1",
@@ -62916,15 +62927,16 @@
                   }
                 ],
                 "uncovered": [
-                  "The heroes at the totem on the dark path keep the Wiki's words and the server's own gaps: live has other words, and Nezikchened leaves while a hero fights and returns after (e3c9417b t2186-2550).",
-                  "Quest items used elsewhere (the bowls, seeds, crystals and the totem) are still taken by kind, not from the slot they were offered from.",
+                  "Live sets busy 12393 at 2177/7882 before Continue at 2186/7889. Here the hold starts on Continue. Live cycles recent quest 16741 from 51 through 0 to 51 on Continue, here 51 without the reset. Live also sets busy after the replacement box at 2754/8248. Part 3 includes that box, stage 40 and pole replacement on Continue at 2762/8260 (here one tick later) and Gujuo arriving from the north-west (here north-east).",
+                  "No public recording of leaving, dying or alternate kill sources here. Individual retention, credit at zero HP regardless of source, spawn selection, the overlap step delay by chant and the retry policy are inferred. A forced move ends held and free dark-path fights. A server stop that is called off ends the fight during a hero's last lines, the gap before the demon is back or his own last lines, and keeps who was beaten. A player who dies on the tick the demon falls keeps stage 32 and fights him again. Distance is the larger coordinate difference from the current NPC. Combat survives 20 tiles and 1,000 ticks from hero spawn or demon release and ends at 21 or +1,001. No eligible spawn tile ends the attempt without placing an NPC on the player.",
+                  "Part 3 still needs slot checks for bowls, seeds, crystals, holy water, the wrap and Yommi totem.",
                   "Recovery remains incomplete across inventory, equipment, bank, ground, grave and Death's Office for notes, bullroarer, seeds, binding book, crystals and totems. The forester checks the pack for a bullroarer and Gujuo checks carried and banked totems. Echned checks all six stores for a dark dagger."
                 ],
                 "audit": {
                   "ref": "docs/quests/legends-quest/README.md",
                   "date": "2026-12-27"
                 },
-                "notes": "The delayed map, shoots, next training offer, pole replacement, gate and forester check that the player has gone no further than the walk already under way, and intervening interfaces. The shaman’s delayed hit requires the same waiting dialogue."
+                "notes": "The delayed map, shoots, next training offer, pole replacement, gate and forester check that the player has gone no further than the walk already under way, and intervening interfaces. The shaman’s delayed hit requires the same waiting dialogue. The scripted lines, holds from Continue and handoffs agree. The approaches and fights differ (e3c9417b / fa746e61). Player origins are (2851,2917) / (2852,2918). Demon spawns and first swings are t2186 (2848,2919) +1 / 7889 (2850,2918) +3, 2277 (2850,2920) +2 / 7975 (2853,2920) +1, 2426 (2850,2917) +2 / 8064 (2853,2917) +1. We sample both player-relative offsets per chant and use the nearest reachable alternative within three if needed. The overlapping footprints step west at 7891 or north at 2427. Four swings five ticks apart land together at 2204/7907, 2295/7993 and 2444/8082. Hero tiles then are (2848,2919)/(2853,2919), (2851,2918)/(2853,2921), (2849,2918)/(2854,2920). We keep reachable random hero tiles. First hero attack sounds at 2209/7911, 2299/7998 and 2448/8086 depend on approach. Fire Blast at 2207/2301/2447 versus bow at 7911/7998/8087, blocks 420 versus 424, extra Attack clicks (2193/2203 versus 7911), damage, bow specials (7923/8004), restores (2300/2363/2445/2490 versus 8109) and ordinary Prayer consumption remain player and combat dependent. Lethal hits at 2269/7967, 2413/8051 and 2524/8131 start the same scripted endings. San swings at 2273/7971, Irvig at 2415/2419/2423 versus 8054/8058 according to his attack clock. Ranalph stops after 2524/8130. Final spawn (2851,2919) at 2537/8144, one step south at 2538 versus already adjacent. Swings +1/+6/+12/+17, Prayer at +12 (12 to 2 with ordinary drain due at 2549, 48 to 12 at 8156), three hits at 2553/8160 then one at 2554/8161. The combat engine determines the fight length to 2736/8232 with the player's next attacks at 2557 versus 8161."
               },
               {
                 "id": "implement-journal-rewards-and-completion",
@@ -91925,7 +91937,7 @@
             "searchHints": [
               "npc:7554"
             ],
-            "verifiedCommit": "3994a896bf35357013b85b170e0f9c650de71ee7",
+            "verifiedCommit": "0d1aca7267fb9fb3ad63ae87bbaa23fd738d5a3e",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -91956,12 +91968,45 @@
                       "Raid Herblore buchu leaf cleaning, ticks 1950-2058: one herb per click, sounds 3920-3923, spam line (PR #7722; world mode unrecorded, sibling 10004xx captures are Leagues)"
                     ],
                     "excerptRef": "docs/chambers-of-xeric.md"
+                  },
+                  {
+                    "id": "2528",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-02-26",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The entry a raid is built for, solo (t421-424): at the entrance t421, black over overlay 174 t422, inside with \"Inviting party...\" and sound 1952 t423, the points overlay and party tab t424; the tab's counts (varbits 5424, 9540, 12285) t431",
+                      "16 reloads by a solo leader (t471-686): black with the answer or a tick after its packet, on the new raid's start tile 2 ticks after that with \"Inviting party...\" and no entry sound, never outside; the overlay and tab a tick later, with the tab's counts cleared; they come 8 ticks after landing if that is before the next landing, also in the next reload's black (t527, t565), and not at all if the next landing comes at or before it (t619, t637, t655)",
+                      "No line about the raid being constructed in 17 builds"
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2528"
+                  },
+                  {
+                    "id": "820",
+                    "visibility": "public",
+                    "revision": 234,
+                    "captureDate": "2025-10-20",
+                    "worldActivity": "Grid Master:Forestry",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "The first entry of a party scaled to 50 (t1330-1340): the same ticks as 2528, with the scale (varbit 9540) at 50 as the overlay opens and the raiders and highest combat level 7 ticks later",
+                      "On Mount Quidamortem as the party's raid is entered (t2324): \"Your party has entered the dungeons! Come and join them now.\" with sound 1952, once, though the party grew before the recording player went in (t2324-2339)",
+                      "Entry to that standing raid (t2336-2339): at the entrance, black (overlay 174, 948 [0, 255, 0, 0, 15]), inside with sound 1952 and no \"Inviting party...\", the points overlay with the full counts"
+                    ],
+                    "excerptRef": "https://rsprox.net/download/820"
                   }
                 ],
                 "uncovered": [
                   "World mode of local recording 1000495 (rev 227) is unrecorded in docs/chambers-of-xeric.md",
                   "Golpar and noxifer cleaning and below-level refusal are inferred from buchu leaf",
-                  "Logout and login persistence of completion records lacks automated verification"
+                  "Logout and login persistence of completion records lacks automated verification",
+                  "No public recording of an entry or a transfer interrupted by death, logout, a move, channel departure or Take. Our choices for the two transfer ticks keep the old map marked for recovery, check raid items before transfer or ejection, reject a pending shove, and block teleport and Drop only for the transferring leader. A death, logout or channel departure during transfer ends outside.",
+                  "The party's notice, a scaled party's tab and the entry to a standing raid are public only in 820, a Grid Master world. The maintainers' review of #11077 read the notice in 227/910528 t4650 and 227/910565 t3763 and the standing entry in 236/911325 t8213-8216 (world 514, ordinary rules), which are not public. That a later raider's entry tells nobody is read from 820's counts. Our choices: the notice as the leader lands after a Reload, the counts at once for a second raider right behind the first, and a raid begun before then showing them at once.",
+                  "Live's varbit 9540, once counted, is the party's scaling plus its raiders (820: 53 for 3 raiders scaled to 50, t1340, and 54 for 4, t2430); ours is the higher of the two",
+                  "Live clears the fade's caption (174:4) before each fade (820 t1331, t2337); our client unloads that overlay, so nothing is seen of it. 820 also greys party members who are not inside on the tab before the raid begins (t1334), and changes varp 1427 with the party's notice (t2324)",
+                  "Recording 2528 also sends varp 1427 (490971522 at the first landing, unchanged 4 ticks later; at a reload -1, then a new value 4 ticks after landing), varp 2926 and varbits 13069, 13071 and 4605 on the way in, and the side tabs again after a reload; the server sends none of these there"
                 ]
               },
               {

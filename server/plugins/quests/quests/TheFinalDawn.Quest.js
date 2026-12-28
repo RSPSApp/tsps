@@ -93,6 +93,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     GameObject,
     Graphic,
     Item,
+    ItemDefinition,
     ItemIdentifiers,
     ItemStatementDialogue,
     Location,
@@ -103,7 +104,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     StatementDialogue,
     TaskManager,
   } = api.core;
-  const { registerQuest, startTranscript, loadTranscripts, refreshQuestList } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, loadTranscripts, refreshQuestList, giveReward } = require("../QuestRuntime");
   const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createQuestLockpicking } = require("../QuestLockpicking");
@@ -372,6 +373,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const BRANCH_ITEM = ItemIdentifiers.BRANCH_4; // 30945
   const ALANS_BONES_ITEM = ItemIdentifiers.ALANS_BONES; // 30973
   const BONES_ITEM = ItemIdentifiers.BONES; // 526
+  const BIG_BONES_ITEM = ItemIdentifiers.BIG_BONES; // 532
   const COOKED_MEAT_ITEM = ItemIdentifiers.COOKED_MEAT; // 2142
   const RAW_MEAT_IDS = new Set([
     ItemIdentifiers.RAW_BEEF, // 2132
@@ -500,6 +502,22 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const SAFEHOUSE_PLANT_OBJECT = 56470;
   const SAFEHOUSE_SAND_POT_OBJECT = 56472;
   const SAFEHOUSE_STAIRS_OBJECT = 52630;
+  // What happens in the house is told in item boxes and, with nothing to show, message boxes, each with its sound on the
+  // same tick (rsprox 232/3128 ticks 974-1151, a normal world; 237/1162 ticks 8552-8752, Leagues, the same).
+  const BASEMENT_KEY_ITEM = api.core.CacheDefinitions.getObjId("vmq4_basement_key");
+  const COINS_PICTURE = api.core.CacheDefinitions.getObjId("coins_5"); // the pile the opened purse's box draws
+  const PURSE_COINS = 5;
+  const PURSE_OPEN_SOUND = 10473;
+  const PURSE_FILL_SOUND = 2584;
+  const BRANCH_CUT_SOUND = 10468;
+  const BLACKJACK_BIND_SOUND = 3769;
+  const WINDOW_FORCE_ANIM = 3685; // human_throw_away
+  const WINDOW_FORCE_SOUND = 2097; // 10 client cycles late
+  const JANUS_SEARCH_ANIM = 827; // human_pickupfloor
+  const SAFEHOUSE_INSPECTIONS = new Map([
+    [SAFEHOUSE_PLANT_OBJECT, "This plant doesn't seem to be quite as healthy as the others. It has a few dead branches sprouting from it."],
+    [SAFEHOUSE_SAND_POT_OBJECT, "This plant pot has been filled with sand."],
+  ]);
   // Teumo's basement (Cam Torum, region ~1463-1471, 9560-9573).
   const TEUMO_SHELF_OBJECTS = new Set([56487, 56489]); // vmq4_teumo_basement_shelf[_op]
   const TEUMO_STAIRS_OBJECT = 56476; // vmq4_teumo_house_stairs_down
@@ -687,6 +705,26 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const FINAL_RANUL_VARBIT = 16696; // vmq4_final_chamber_ranul_inspect
   const FINAL_TABLET_VARBIT = 16697; // vmq4_final_chamber_tablet_inspect
   const FINAL_DOOR_VARBIT = 16717; // vmq4_final_chamber_door_inspect
+  // Set as the first Sun Chamber talk's last line shows (1162 tick 9986, 3128 tick 3285).
+  const SUN_INTRO_VARBIT = 16706; // vmq4_itzla_puzzle_initial_chat
+  const BETWEEN_CHAMBERS_TALK = "crypt-assault-talking-to-prince-itzla-arkan-in-the-area-between-the-sun-and-moon-chambers";
+  // Live's last line of that talk (1162 tick 9986, 3128 tick 3285); the Wiki's ends "Let's have a look around...".
+  const SUN_INTRO_LAST_LINE = {
+    type: "line",
+    speaker: "Prince Itzla Arkan",
+    text: "Anyway, there hasn't been any sign of Metzli or Furia, but they must have come this way. I wonder if this room might play a role in finding a way forward...",
+    speaker_ids: [SUN_PUZZLE_ITZLA_ID],
+  };
+  const SUN_INTRO_HEADS = [568, 576, 570, 569]; // chathap2, chatcon2, chathap4, chathap3 (1162 ticks 9982-9986)
+  // The Moon Chamber Itzla (14281) has his own talk at stage 55 (1162 tick 10088: "Ah, the teleporter seems to have
+  // separated us.", chatcon1); the rest of it is the Wiki's (Transcript:The Final Dawn, Moon Chamber).
+  const MOON_CHAMBER_TALK = "crypt-assault-moon-chamber-talking-to-prince-itzla";
+  const MOON_FIRST_LINE = "Ah, the teleporter seems to have separated us.";
+  const MOON_FIRST_HEAD = 575; // chatcon1 (1162 tick 10088)
+  // The last line of the Wiki's first-time branch. No recording reaches it, so when live sets
+  // vmq4_itzla_moon_puzzle_initial_chat is not seen; ours sets it as this line shows, as the Sun Chamber's 16706 is.
+  const MOON_INTRO_LAST_LINE = "Well, I might still be able to be of use from here. These look like pressure plates. I might be able to use them to help you in some way.";
+  const MOON_INTRO_VARBIT = 16713; // vmq4_itzla_moon_puzzle_initial_chat
   const SERVIUS_DOWNSTAIRS_VARBIT = 16668; // vmq4_servius_palace_vis: 1 shows him on the palace's ground floor (14054)
   const WAVE_ATTRIBUTE = "the-final-dawn:wave";
   const SAFEHOUSE_ATTRIBUTE = "quest.the_final_dawn.safehouse-talked";
@@ -704,6 +742,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const BIT_HOLE_SEEN = 1 << 9;
   const BIT_DOOR = 1 << 10;
   const BIT_SUN_STATUE_READ = 1 << 11;
+  const BIT_SUN_INTRO = 1 << 12;
+  const BIT_MOON_INTRO = 1 << 13;
   const EXPLORE_BITS = BIT_TABLET_ONE | BIT_TABLET_TWO | BIT_RALOS | BIT_RANUL | BIT_DOOR;
 
   // Condition step ids (page "The Final Dawn").
@@ -727,6 +767,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const COND_LEVER_PULLED = "y941EW";
   const COND_SUN_FIRST = "52ox-c";
   const COND_SUN_PROGRESS = "QX5yBI";
+  // Moon Chamber talk. Ours does not move the Moon Chamber Itzla between plates, so "moved" is read as "kindling
+  // placed", which live only allows once he has been moved past the fires.
+  const COND_MOON_NOT_MOVED = "39eDor";
+  const COND_MOON_FIRST = "CWTpDI";
+  const COND_MOON_SPOKEN = "iGEw8B";
+  const COND_MOON_MOVED_NO_KINDLING = "q0hpP8";
+  const COND_MOON_KINDLING = "bQpHGR";
   const COND_SUN_NO_ESSENCE = "SHgONb";
   const COND_SUN_ESSENCE = "7s3Ci4";
   const COND_SUN_OK = "fdj1r5";
@@ -773,6 +820,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const ACTION_ATTALA_DEPARTS = "CyoNQR";
   const ACTION_WAVES_ENDS = "QwN4C2";
   const ACTION_DESCEND = "Lv4I-P";
+  /** The house's transcript messages that show an item. Ours: the branch and Alan's bones, which no recording has. */
+  const MESSAGE_ITEMS = new Map([
+    [ACTION_SACK_GIVEN, EMPTY_SACK_ITEM],
+    ["G1-QRD", BRANCH_ITEM],
+    ["eybo3x", MAKESHIFT_BLACKJACK_ITEM],
+    ["7FvRb5", BASEMENT_KEY_ITEM],
+    ["ULlVbf", ALANS_BONES_ITEM],
+  ]);
   const ACTION_DOORS_OPEN = "Harl6K";
   const METZLI_FIGHT_LINE = "Time to finish this.";
   const ACTION_COMPLETE = "P0uE8w";
@@ -865,6 +920,24 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
     player.getInventory().adds(itemId, 1);
     return true;
+  }
+
+  function showItem(player, itemId, text, sound) {
+    if (sound) player.getPacketSender().sendSoundEffect(sound, 1, 0);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)));
+  }
+
+  function showStatement(player, text) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
+  }
+
+  /** A gesture, and what comes of it a tick later. Ours: not for a player who is gone or has moved by then. */
+  function gesture(player, animation, ready, action) {
+    const from = player.getLocation().clone();
+    player.performAnimation(new Animation(animation));
+    Scenes.later(player, 1, () => {
+      if (player.isRegistered() && player.getLocation().equals(from) && ready()) action();
+    });
   }
 
   function questActive(player) {
@@ -1251,6 +1324,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
     sender.sendVarbit(FINAL_RANUL_VARBIT, flags & BIT_RANUL ? 1 : 0);
     sender.sendVarbit(FINAL_TABLET_VARBIT, flags & BIT_TABLET_ONE ? 1 : 0);
     sender.sendVarbit(FINAL_DOOR_VARBIT, flags & BIT_DOOR ? 1 : 0);
+    sender.sendVarbit(SUN_INTRO_VARBIT, heardSunIntro(player) ? 1 : 0);
+    sender.sendVarbit(MOON_INTRO_VARBIT, hasBit(player, BIT_MOON_INTRO) ? 1 : 0);
     sender.sendVarbit(LIFT_ACTIVATED_VARBIT, liftActivated(player) ? 1 : 0);
   }
 
@@ -1425,8 +1500,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return true;
     }
     const stage = quest.getStage(player);
+    // 14281 stands only in the Moon Chamber, and only at stage 55.
+    if (stage === STAGE_CAVERN && npcId === MOON_PUZZLE_ITZLA_ID) {
+      play(player, npcId, MOON_CHAMBER_TALK, moonChamberSteps(player));
+      return true;
+    }
     if (stage === STAGE_CAVERN && inSunRoom(player)) {
-      play(player, npcId, "crypt-assault-sun-chamber-talking-to-prince-itzla");
+      play(player, npcId, "crypt-assault-sun-chamber-talking-to-prince-itzla",
+        heardSunIntro(player) ? undefined : (steps) => [...sunChamberIntro(), ...steps.filter((step) => step.type === "choice")]);
       return true;
     }
     if (stage >= STAGE_ENNIUS && stage <= STAGE_LOWER_CRYPT) {
@@ -1434,7 +1515,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return true;
     }
     if (stage === STAGE_CAVERN || stage === STAGE_PUZZLES_DONE) {
-      play(player, npcId, "crypt-assault-talking-to-prince-itzla-arkan-in-the-area-between-the-sun-and-moon-chambers");
+      play(player, npcId, BETWEEN_CHAMBERS_TALK);
       return true;
     }
     if (stage === STAGE_METZLI_DEAD) {
@@ -1456,6 +1537,43 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return true;
     }
     return false;
+  }
+
+  /**
+   * The first talk in the Sun Chamber (1162 ticks 9982-9987, 3128 ticks 3279-3286, both at stage 55): the Wiki's
+   * between-chambers opening, ending on live's own last line, then straight to the chamber's menu, with the captured
+   * heads. The talks after it are the Wiki's chamber talk: "I think we're making progress, [player name]." once an
+   * altar is imbued (1162 ticks 10020 and 10045, 3128 ticks 3324 and 3360), else "This room is fascinating...",
+   * which neither recording shows.
+   */
+  function sunChamberIntro() {
+    const opening = loadTranscripts(api)[PAGE].variants[BETWEEN_CHAMBERS_TALK].slice(0, 3);
+    return [...opening, SUN_INTRO_LAST_LINE].map((step, index) => ({ ...step, expression: SUN_INTRO_HEADS[index] }));
+  }
+
+  /**
+   * The opening was heard: its last line has shown, or an altar is imbued. An imbue needs Itzla on the other altar,
+   * which only the talk's menu asks for, so a save part way through the chamber had that talk already.
+   */
+  function heardSunIntro(player) {
+    return hasBit(player, BIT_SUN_INTRO) || (Number(player.getAttribute(SUN_ATTRIBUTE)) || 0) > 0;
+  }
+
+  /**
+   * The Moon Chamber talk with its first-time or spoken-before lines picked as it starts. The Wiki has them as sibling
+   * conditions that each jump on to the shared tail, and the runtime judges the next sibling after a jump: the
+   * first-time branch's last line sets the bit, so judged then, the spoken-before lines would follow it in one talk.
+   */
+  function moonChamberSteps(player) {
+    const first = !hasBit(player, BIT_MOON_INTRO);
+    const pick = (steps) => steps.flatMap((step) => {
+      if (step.type !== "condition") return [step];
+      if (step.id === COND_MOON_FIRST || step.id === COND_MOON_SPOKEN) {
+        return (step.id === COND_MOON_FIRST) === first ? step.steps.filter((inner) => inner.type !== "jump") : [];
+      }
+      return [{ ...step, steps: pick(step.steps ?? []) }];
+    });
+    return pick;
   }
 
   /** Players for whom the screen is going dark after the twins' fight: Attala and her guards are not there yet. */
@@ -1923,10 +2041,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
   function searchJanus(event) {
     if (npcIdOf(event) !== JANUS_UNCONSCIOUS_ID) return false;
     const { player } = event;
-    if (quest.getStage(player) !== STAGE_JANUS || !hasBit(player, BIT_JANUS_CAPTURED)) return false;
-    play(player, JANUS_UNCONSCIOUS_ID, "home-invasion-interrogating-janus");
-    setStage(player, STAGE_BASEMENT_KEY);
-    whenIdle(player, () => restoreInterrogationControls(player));
+    const ready = () => quest.getStage(player) === STAGE_JANUS && hasBit(player, BIT_JANUS_CAPTURED);
+    if (!ready()) return false;
+    // 3128 ticks 1151-1152, 1162 ticks 8751-8752.
+    gesture(player, JANUS_SEARCH_ANIM, ready, () => {
+      play(player, JANUS_UNCONSCIOUS_ID, "home-invasion-interrogating-janus");
+      setStage(player, STAGE_BASEMENT_KEY);
+      whenIdle(player, () => restoreInterrogationControls(player));
+    });
     return true;
   }
 
@@ -1981,7 +2103,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (GUARD_DOG_IDS.has(npcId)) {
       const stage = quest.getStage(player);
       if (stage < STAGE_REPORTED || stage > STAGE_JANUS) return;
-      if (itemId !== BONES_ITEM && itemId !== COOKED_MEAT_ITEM && itemId !== ALANS_BONES_ITEM && !RAW_MEAT_IDS.has(itemId)) {
+      if (![BONES_ITEM, BIG_BONES_ITEM, COOKED_MEAT_ITEM, ALANS_BONES_ITEM].includes(itemId) && !RAW_MEAT_IDS.has(itemId)) {
         return;
       }
       if (hasBit(player, BIT_DOG_CALMED)) return;
@@ -1989,9 +2111,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
       player.getInventory().deleteNumber(itemId, 1);
       setBit(player, BIT_DOG_CALMED);
       if (stage >= STAGE_HOME) setStage(player, STAGE_DOG);
-      play(player, GUARD_DOG_ID, itemId === ALANS_BONES_ITEM
-        ? "home-invasion-giving-the-dog-bones-giving-the-dog-alan-s-bones"
-        : "home-invasion-giving-the-dog-bones");
+      if (itemId === ALANS_BONES_ITEM) {
+        play(player, GUARD_DOG_ID, "home-invasion-giving-the-dog-bones-giving-the-dog-alan-s-bones");
+        return;
+      }
+      // Live's words for bones (1162 tick 8568) and big bones (3128 tick 989), not the Wiki's. Ours: the same for meat.
+      const treat = ItemDefinition.forId(itemId).getName().toLowerCase();
+      showItem(player, itemId, `The dog takes the ${treat}. He quickly calms down and gives your hand a little lick.`);
       return;
     }
     if (npcId === GALNA_ID && itemId === BEER_ITEM && quest.getStage(player) === STAGE_TEUMO) {
@@ -2013,7 +2139,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       player.getInventory().deleteNumber(EMPTY_COIN_PURSE_ITEM, 1);
       player.getInventory().adds(SANDY_COIN_PURSE_ITEM, 1);
       if (stage === STAGE_PURSE_OPEN) setStage(player, STAGE_PURSE_SAND);
-      player.sendMessage("You fill the coin purse with sand from the plant pot.");
+      showItem(player, SANDY_COIN_PURSE_ITEM, "You fill the coin purse with sand from the plant pot.", PURSE_FILL_SOUND);
       return;
     }
     if (objectId === SAFEHOUSE_PLANT_OBJECT && itemId === KNIFE_ITEM) {
@@ -2022,8 +2148,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       // blackjack is made. Wiki: the cut, the refusal and the second try are all item boxes with the branch.
       const stage = quest.getStage(player);
       if (stage < STAGE_PURSE_SAND || stage > STAGE_TRAP) return;
-      const box = (text) => player.getDialogueManager().startDialogues(
-        new DialogueChainBuilder().add(new ItemStatementDialogue(0, BRANCH_ITEM, text)));
+      const box = (text, sound) => showItem(player, BRANCH_ITEM, text, sound);
       if ([BRANCH_ITEM, MAKESHIFT_BLACKJACK_ITEM].some((id) => ownsAnywhere(api, player, id))) {
         box("You've already cut a dead branch from the plant.");
         return;
@@ -2034,7 +2159,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       }
       player.getInventory().adds(BRANCH_ITEM, 1);
       if (stage === STAGE_PURSE_SAND) setStage(player, STAGE_TRAP);
-      box("You cut a dead branch from the plant.");
+      box("You cut a dead branch from the plant.", BRANCH_CUT_SOUND);
       return;
     }
     if (itemId === CANVAS_PIECE_ITEM && TEMPLE_PAINTING_OBJECTS.has(objectId)) {
@@ -2071,7 +2196,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
       player.getInventory().deleteNumber(BRANCH_ITEM, 1);
       player.getInventory().deleteNumber(SANDY_COIN_PURSE_ITEM, 1);
       player.getInventory().adds(MAKESHIFT_BLACKJACK_ITEM, 1);
-      player.sendMessage("You bind the sand-filled purse to the end of the springy branch, creating a makeshift blackjack.");
+      showItem(player, MAKESHIFT_BLACKJACK_ITEM,
+        "You bind the sand-filled purse to the end of the springy branch, creating a makeshift blackjack.", BLACKJACK_BIND_SOUND);
       return;
     }
     if (pair.has(KNIFE_BLADE_ITEM) && pair.has(ANCIENT_ROOTS_ITEM)) {
@@ -2146,11 +2272,16 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const { player, itemId } = event;
     if (itemId !== SANDY_COIN_PURSE_ITEM && itemId !== COIN_PURSE_ITEM) return;
     event.handled = true;
+    if (!held(player, itemId)) return;
     player.getInventory().deleteNumber(itemId, 1);
     player.getInventory().adds(EMPTY_COIN_PURSE_ITEM, 1);
-    if (itemId === COIN_PURSE_ITEM) player.sendMessage("You open the coin purse and find a few coins inside.");
-    else player.sendMessage("You empty the sand from the coin purse.");
-    if (quest.getStage(player) === STAGE_UPSTAIRS) {
+    const first = quest.getStage(player) === STAGE_UPSTAIRS; // opening the purse is what ends this stage
+    if (itemId === SANDY_COIN_PURSE_ITEM) showItem(player, EMPTY_COIN_PURSE_ITEM, "You empty the sand from the coin purse."); // the Wiki's box
+    else if (first) {
+      giveReward(player, COINS_ITEM, PURSE_COINS); // ours: with no room they fall at the player's feet
+      showItem(player, COINS_PICTURE, "You open the coin purse and find a few coins inside.", PURSE_OPEN_SOUND);
+    } else showItem(player, EMPTY_COIN_PURSE_ITEM, "You open the coin purse, but there is nothing inside."); // ours: a purse taken again for a lost one
+    if (first) {
       setStage(player, STAGE_PURSE_OPEN);
       ensureSafehouseTopObjects(player);
     }
@@ -2639,7 +2770,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
    */
   function rattleFrontDoors(player) {
     player.getPacketSender().sendSoundEffect(LOCKED_SOUND, 1, 0);
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, FRONT_DOORS_LOCKED)));
+    showStatement(player, FRONT_DOORS_LOCKED);
   }
 
   function handleObject(event) {
@@ -2650,13 +2781,24 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (stage < STAGE_VIBIA || stage > STAGE_TRAVEL) return;
       event.handled = true;
       if (stage === STAGE_VIBIA) {
-        setStage(player, STAGE_WINDOW);
-        player.sendMessage("You manage to force open the window cover. Inside the room you see a dog roaming around.");
+        // 3128 ticks 973-974, 1162 ticks 8551-8552.
+        player.getPacketSender().sendSoundEffect(WINDOW_FORCE_SOUND, 1, 10);
+        gesture(player, WINDOW_FORCE_ANIM, () => quest.getStage(player) === STAGE_VIBIA, () => {
+          setStage(player, STAGE_WINDOW);
+          showStatement(player, "You manage to force open the window cover. Inside the room you see a dog roaming around.");
+        });
       } else {
         // The window is the only way in from the street, so it stays one for a player who left the house.
         if (stage === STAGE_WINDOW) setStage(player, STAGE_HOME);
         player.moveTo(new Location(1651, 3094, 0));
       }
+      return;
+    }
+
+    const inspection = SAFEHOUSE_INSPECTIONS.get(objectId);
+    if (inspection) {
+      event.handled = true;
+      showStatement(player, inspection);
       return;
     }
 
@@ -3396,11 +3538,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
       removeCultists(api.getWorld()?.getNpcs?.(), (owner) => owner === player || (username && owner?.getUsername?.() === username));
       spawnCultistWave(player);
     } else if (stage === STAGE_WAVES_END) {
+      placeCryptKualti(player);
       play(player, QUEEN_TALK_ID, "crypt-assault-upon-clearing-the-waves-of-cultists");
     } else if (stage === STAGE_ENNIUS) {
+      placeCryptKualti(player);
       syncTracked(player, "ennius-boss", null);
       spawnEnnius(player);
     } else if (stage === STAGE_ENNIUS_DEAD) {
+      placeCryptKualti(player);
       play(player, QUEEN_TALK_ID, "crypt-assault-upon-killing-ennius");
     }
   }
@@ -3427,15 +3572,66 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const FIRST_WAVE_TILES = [[1310, 9356], [1312, 9356], [1314, 9355], [1315, 9353]];
   const LATER_WAVE_TILES = [[1311, 9346], [1312, 9346]];
 
+  // rsprox 237/01162 tick 9590 (Leagues VI world) and rsprox 232/03128 tick 2273 (world 367, a normal world): the hall's
+  // defenders as the first wave comes, each facing its spawn angle. The kualti (14457-14459) hold the hall from before the
+  // waves (03128 tick 2265) through the talk after them, the Ennius fight and the talk after it (03128 ticks 2511,
+  // 2617-3104 and 3235), so a player who comes back at those stages finds them too; the Queen, Captain Vibia and the
+  // four assault defenders (14397-14400) are there for the waves only. Ours: they stand, their fight with the cultists
+  // (fake-combat NPCs live) is not played.
+  const CRYPT_KUALTI = [[14457, 1309, 9361, 1310, 9361], [14458, 1312, 9366, 1311, 9366], [14459, 1306, 9358, 1306, 9359]];
+  const CRYPT_WAVE_ALLIES = [
+    [14396, 1314, 9353, 1315, 9353], [14395, 1313, 9355, 1314, 9355],
+    [14397, 1309, 9356, 1310, 9356], [14398, 1315, 9355, 1314, 9355],
+    [14399, 1312, 9357, 1312, 9356], [14400, 1316, 9353, 1315, 9353],
+  ];
+  const CRYPT_QUEEN_ID = 14396; // vmq4_crypt_assault_queen
+
+  const placeCryptActor = (scene, [id, x, y, faceX, faceY]) => Scenes.actor(scene, id, [x, y, 2], [faceX, faceY]);
+
+  /** The kualti, once per scene: from the first wave to the talk after Ennius. */
+  function placeCryptKualti(player) {
+    const scene = Scenes.get(player);
+    if (!scene || scene.cryptKualti) return;
+    scene.cryptKualti = CRYPT_KUALTI.map((ally) => placeCryptActor(scene, ally));
+  }
+
+  /** The kualti and, for the waves only, the Queen's party. */
+  function placeCryptAllies(player) {
+    placeCryptKualti(player);
+    const scene = Scenes.get(player);
+    if (!scene || scene.cryptAllies) return;
+    scene.cryptAllies = CRYPT_WAVE_ALLIES.map((ally) => placeCryptActor(scene, ally));
+  }
+
+  /**
+   * The last wave is down: the Queen, Vibia and the assault defenders go (rsprox 237/01162 ticks 9681-9682 and 232/03128
+   * ticks 2510-2511: all leave, the kualti are back a tick later).
+   */
+  function dismissCryptAllies(player) {
+    const scene = Scenes.get(player);
+    for (const npc of scene?.cryptAllies ?? []) if (npc) Scenes.removeActor(scene, npc);
+    if (scene) scene.cryptAllies = [];
+  }
+
   function spawnCultistWave(player) {
     if (ownedNpcAlive(player, new Set([CULTIST_MELEE_ID, CULTIST_RANGED_ID]))) return;
     const wave = Math.min(6, Math.max(1, Number(player.getAttribute(WAVE_ATTRIBUTE)) || 1));
     const [melee, ranged] = WAVE_COMPOSITION[wave - 1];
     const tiles = wave === 1 ? FIRST_WAVE_TILES : LATER_WAVE_TILES;
+    placeCryptAllies(player);
     for (let i = 0; i < melee + ranged; i++) {
       const [x, y] = tiles[i % tiles.length];
       spawnSceneNpc(player, { id: i < melee ? CULTIST_MELEE_ID : CULTIST_RANGED_ID, x, y, z: 2, wanderRadius: 2, owner: player, ownerOnly: true });
     }
+    // rsprox 237/01162 ticks 9592, 9611, 9624, 9634, 9649, 9660 and 232/03128 ticks 2275, 2308, 2332, 2365, 2412, 2447:
+    // each wave opens with this line; the first with the Queen's shout.
+    player.sendMessage(`<col=ff3045>Wave: ${wave}/6`);
+    if (wave !== 1) return;
+    // The name the player is shown by, not the account key (01162 tick 9592, 03128 tick 2275).
+    const line = `Defend the warriors, ${player.getDisplayName()}! We can't let too many fall!`;
+    const queen = Scenes.get(player)?.cryptAllies?.find((npc) => npc?.getId?.() === CRYPT_QUEEN_ID);
+    queen?.forceChat?.(line);
+    player.getPacketSender().sendTypedMessage(api.core.ChatType.NPC_SAY, line, "Queen Zyanyi Arkan");
   }
 
   function spawnTwins(player) {
@@ -3600,10 +3796,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (wave < 6) {
         player.setAttribute(WAVE_ATTRIBUTE, wave + 1);
         spawnCultistWave(player);
-        player.sendMessage("Another wave of cultists charges in!");
         return;
       }
       setStage(player, STAGE_WAVES_END);
+      dismissCryptAllies(player);
       play(player, QUEEN_TALK_ID, "crypt-assault-upon-clearing-the-waves-of-cultists");
       return;
     }
@@ -3666,6 +3862,26 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
     if (!player || !ITZLA_IDS.has(npcId)) return;
     const line = String(text ?? "");
+    // The line event fires as the chain is built, every line of the opening at once; `before` runs as this one shows.
+    if (line === SUN_INTRO_LAST_LINE.text && quest.getStage(player) === STAGE_CAVERN) {
+      const prior = event.before;
+      event.before = () => {
+        prior?.();
+        setBit(player, BIT_SUN_INTRO);
+        player.getPacketSender().sendVarbit(SUN_INTRO_VARBIT, 1);
+      };
+    }
+    if (npcId === MOON_PUZZLE_ITZLA_ID && quest.getStage(player) === STAGE_CAVERN) {
+      if (line === MOON_FIRST_LINE) event.expression = MOON_FIRST_HEAD;
+      if (line === MOON_INTRO_LAST_LINE) {
+        const prior = event.before;
+        event.before = () => {
+          prior?.();
+          setBit(player, BIT_MOON_INTRO);
+          player.getPacketSender().sendVarbit(MOON_INTRO_VARBIT, 1);
+        };
+      }
+    }
     if (/Let's get after her/i.test(line) && quest.getStage(player) === STAGE_METZLI_DEAD) {
       setStage(player, STAGE_ARCHIVE);
     }
@@ -3765,6 +3981,12 @@ module.exports = function registerTheFinalDawnQuest(api) {
       const moon = Number(player.getAttribute(MOON_ATTRIBUTE)) || 0;
       if (stepId === COND_SUN_FIRST) return sun === 0;
       if (stepId === COND_SUN_PROGRESS) return sun > 0;
+      if (stepId === COND_MOON_NOT_MOVED) return moon === 0;
+      // The talk itself takes these from moonChamberSteps as it starts; the answers agree with that pick.
+      if (stepId === COND_MOON_FIRST) return !hasBit(player, BIT_MOON_INTRO);
+      if (stepId === COND_MOON_SPOKEN) return hasBit(player, BIT_MOON_INTRO);
+      if (stepId === COND_MOON_MOVED_NO_KINDLING) return false;
+      if (stepId === COND_MOON_KINDLING) return moon > 0;
       if (stepId === COND_SUN_NO_ESSENCE) return !held(player, KUHU_ESSENCE_ITEM);
       if (stepId === COND_SUN_ESSENCE) return held(player, KUHU_ESSENCE_ITEM);
       if (stepId === COND_SUN_OK) return true;
@@ -3797,6 +4019,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   function handleAction(event) {
     const { player, npcId, stepId } = event;
+    if (MESSAGE_ITEMS.has(stepId)) event.box = { items: [MESSAGE_ITEMS.get(stepId)] };
     switch (stepId) {
       case ACTION_MEETING_OPENS:
         if (!SERVIUS_IDS.has(npcId)) return;

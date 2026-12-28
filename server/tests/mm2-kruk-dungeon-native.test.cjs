@@ -18,7 +18,7 @@ before(async () => {
   try {
     await h.setup([[2517, 9148], [2597, 9176], [2506, 9082], [2316, 9159],
       [2653, 9163], [2610, 9195], [2534, 9240], [2714, 2787], [2555, 9152], [2380, 9168],
-      [2607, 9268], [2556, 9264], [2414, 9193], [2416, 9271], [2368, 9263], [2548, 9225]]);
+      [2607, 9268], [2556, 9264], [2430, 9168], [2350, 9240], [2414, 9193], [2416, 9271], [2368, 9263], [2548, 9225]]);
     const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
     assert.equal(new NpcDefinitionLoader().load(), true);
   } finally {
@@ -211,12 +211,85 @@ test("Enter on the second hole lands on the recorded tile below", async (t) => {
   assert.deepEqual(position(f), [2380, 9168, 1]);
 });
 
-test("Look-in on a hole sends the recorded peek message", async (t) => {
+// Each hole, the tile beside it, and where Enter lands: holes 4 and 5 drop into the same cavern.
+const HOLES = [
+  { hole: [2509, 9159], beside: [2508, 9160], below: [2316, 9158], cavern: "west" },
+  { hole: [2571, 9168], beside: [2572, 9168], below: [2380, 9168], cavern: "east" },
+  { hole: [2606, 9189], beside: [2607, 9189], below: [2413, 9189], cavern: "middle" },
+  { hole: [2607, 9268], beside: [2607, 9269], below: [2414, 9268], cavern: "north" },
+  { hole: [2556, 9264], beside: [2555, 9264], below: [2363, 9263], cavern: "north" },
+];
+
+async function peek(f, { hole, beside }, option) {
+  f.player.moveTo(new h.core.Location(...beside, 1));
+  ticks(2);
+  const before = f.messages.length;
+  await click(f, 28772, ...hole, option, 2);
+  const [x, y, z] = position(f);
+  assert.ok(z === 1 && Math.max(Math.abs(x - hole[0]), Math.abs(y - hole[1])) <= 1, `still beside the hole: ${[x, y, z]}`);
+  return said({ messages: f.messages.slice(before) }).map(m => m.text);
+}
+
+test("Look-in counts only the players in the hole's own section, Look-in-all those in every one", async (t) => {
   const f = actor(t, [2572, 9168, 1]);
-  await click(f, 28772, 2571, 9168, "Look-in");
-  assert.deepEqual(said(f).map(m => m.text),
-    ["You peek down and see no adventurers inside this section of the caverns."]);
-  assert.deepEqual(position(f), [2572, 9168, 1]);
+  const none = "You peek down and see no adventurers inside this section of the caverns.";
+  const one = "You peek down and see one adventurer inside this section of the caverns.";
+  // Ours: the lines for an empty Look-in-all and for two or more.
+  assert.deepEqual(await peek(f, HOLES[1], "Look-in"), [none]);
+  assert.deepEqual(await peek(f, HOLES[1], "Look-in-all"), ["You peek down and see no adventurers inside any of the caverns."]);
+  const other = actor(t, [2380, 9168, 1]);
+  for (const { below, cavern } of HOLES) {
+    other.player.moveTo(new h.core.Location(...below, 1));
+    ticks(1);
+    for (const hole of HOLES) {
+      assert.deepEqual(await peek(f, hole, "Look-in"), [hole.cavern === cavern ? one : none], `${hole.hole} with one in the ${cavern}`);
+    }
+    assert.deepEqual(await peek(f, HOLES[0], "Look-in-all"), ["You peek down and see one adventurer inside one of the caverns."]);
+  }
+  actor(t, [2316, 9158, 1]);
+  assert.deepEqual(await peek(f, HOLES[0], "Look-in"), [one]);
+  assert.deepEqual(await peek(f, HOLES[0], "Look-in-all"), ["You peek down and see 2 adventurers inside the caverns."]);
+  other.player.moveTo(new h.core.Location(2319, 9147, 1));
+  ticks(1);
+  assert.deepEqual(await peek(f, HOLES[0], "Look-in"), ["You peek down and see 2 adventurers inside this section of the caverns."]);
+});
+
+test("A player in a private area over the same tiles is not below the hole", async (t) => {
+  const { PrivateArea } = require("../dist/game/model/areas/impl/PrivateArea");
+  const f = actor(t, [2572, 9168, 1]);
+  const other = actor(t, [2380, 9168, 1]);
+  const area = new PrivateArea([new h.core.Boundary(2379, 2384, 9166, 9172, 1)]);
+  area.enter(other.player);
+  for (const [option, text] of [["Look-in", "this section"], ["Look-in-all", "any"]]) {
+    const lines = await peek(f, HOLES[1], option);
+    assert.equal(other.player.getPrivateArea(), area, "still in the private area at the peek");
+    assert.deepEqual(position(other), [2380, 9168, 1]);
+    assert.deepEqual(lines, [`You peek down and see no adventurers inside ${text} of the caverns.`]);
+  }
+  area.leave(other.player, false);
+  assert.deepEqual(await peek(f, HOLES[1], "Look-in"), ["You peek down and see one adventurer inside this section of the caverns."]);
+});
+
+test("Every tile a player can walk to below a hole counts for its section alone", (t) => {
+  const { inBoxes, CAVERNS_BELOW } = require("../plugins/quests/monkeymadnessii/Dungeon.MonkeyMadnessII");
+  const { Location, RegionManager } = h.core;
+  const boxesOf = [...new Set(CAVERNS_BELOW)];
+  for (const [index, { below }] of HOLES.entries()) {
+    const queue = [below];
+    const seen = new Set([below.join(",")]);
+    while (queue.length) {
+      const [x, y] = queue.pop();
+      assert.deepEqual(boxesOf.filter(boxes => inBoxes(boxes, [x, y, 1])), [CAVERNS_BELOW[index]], `${x}, ${y} below hole ${index + 1}`);
+      for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+        const next = [x + dx, y + dy];
+        if (seen.has(next.join(",")) || RegionManager.blocked(new Location(...next, 1), null)
+          || !RegionManager.canMove(x, y, ...next, 1, 1, 1, null)) continue;
+        seen.add(next.join(","));
+        queue.push(next);
+      }
+    }
+    assert.ok(seen.size > 600, `${seen.size} tiles below hole ${index + 1}`);
+  }
 });
 
 test("Squeeze-through sends the message and squeezes, then lands two tiles past the hole a tick later", async (t) => {

@@ -1667,6 +1667,34 @@ for (const [name, ids, idle, source] of [
   });
 }
 
+test("Flask of Fervour: Skotizo, Vyrewatch Sentinels and the Chambers' Guardians take 9, other tier 3 vampyres nothing (Wiki)", (t) => {
+  // Skotizo, two sentinels and both Guardians; then Vyrewatch, Ranis Drakan, a venator, an ancient feral vyre,
+  // Vanstrom Klause, Lowerniel Drakan, Damien Leucurte and the Wyrd.
+  const reduced = [7286, 9756, 9763, 7569, 7570], none = [3717, 8244, 15765, 16229, 9569, 16204, 9564, 16212];
+  const npcs = explodeBeside(t, [...reduced, ...none]);
+  assert.deepEqual(npcs.map((npc) => [npc.getId(), npc.taken]),
+    [...reduced.map((id) => [id, [9, 9, 9]]), ...none.map((id) => [id, []])]);
+});
+
+test("Flask of Fervour: a quarter to the Alchemical Hydra behind its shield, all of it once that is gone", (t) => {
+  const HydraCommon = require("../plugins/bosses/alchemicalhydra/Common.AlchemicalHydra");
+  const { Fight } = require("../plugins/bosses/alchemicalhydra/Fight.AlchemicalHydra");
+  const Lair = require("../plugins/bosses/alchemicalhydra/Lair.AlchemicalHydra");
+  const event = "league:flask-of-fervour-damage", before = custom[event];
+  t.after(() => { custom[event] = before; });
+  HydraCommon.init(PluginManager.createApi("FlaskHydraFixture"));
+  const register = { onCustomEvent: (name, handler) => { if (name === event) custom[event] = [handler]; } };
+  Lair.attach(new Proxy(register, { get: (target, key) => target[key] ?? (() => {}) }));
+  const fight = Object.assign(Object.create(Fight.prototype), { shielded: true, phase: 0 });
+  const answer = custom[event][0];
+  custom[event] = [(blast) => {
+    if (HydraCommon.isHydra(blast.npc)) blast.npc.__hydraFight = fight;
+    answer(blast);
+  }];
+  const [hydra] = explodeBeside(t, [8615], (index) => { if (index === 1) fight.shielded = false; });
+  assert.deepEqual(hydra.taken, [14, 14, 59]);
+});
+
 test("Flask of Fervour: the Great Olm's head and both claws take nothing", (t) => {
   const ids = [7550, 7551, 7552, 7553, 7554, 7555];
   const npcs = explodeBeside(t, ids);

@@ -1858,6 +1858,17 @@ test('rsprox 20261209T204010: the exit tentacle Leave fades out to 2656,6393; ot
     assert.equal(quest.player.getLocation().getY(), 6384, 'the quest walks into the open cathedral');
 });
 
+test('a teleport from the north to the Earth Altar, south of the doorway in its columns, is no step through it', t => {
+    const d = doorwayFixture(t);
+    d.player.moveTo(new core.Location(3622, 9505, 0));
+    d.step(2655, 4830);
+    assert.equal(d.tasks.length, 0, 'no fade into the cathedral');
+    assert.deepEqual([d.player.getLocation().getX(), d.player.getLocation().getY()], [2655, 4830]);
+    d.player.moveTo(new core.Location(2656, 6386, 0));
+    d.step(2656, 6384);
+    assert.equal(d.tasks.length, 4, 'a run over two tiles still goes in');
+});
+
 test('entry fade blocks movement and skips the move if the player teleports away before tick +2', t => {
     const d = doorwayFixture(t);
     d.step(2656, 6384);

@@ -1486,7 +1486,12 @@ module.exports = function registerDragonSlayerII(api) {
     p.getPacketSender?.().sendVarbit?.(6104, 85);
     return true;
   }
+  // Others of the same name, who answer for themselves: the axe seller of Lumbridge, Bob Sinclair and the Mahogany Homes client; the farming
+  // shopkeeper, the dock's passenger and the Mahogany Homes client.
+  const OTHER_BOBS = new Set([N.BOB_15, N.BOB_5, N.BOB_14]);
+  const OTHER_SARAHS = new Set([N.SARAH, N.SARAH_2, N.SARAH_4]);
   function talkBob({ player: p, npcId }) {
+    if (OTHER_BOBS.has(npcId)) return false;
     if (stage(p) === S.DREAM) {
       const progress = Number(p.getAttribute(ATTR_DREAM_PROGRESS)) || 0;
       if (progress === 0) {
@@ -1692,6 +1697,7 @@ module.exports = function registerDragonSlayerII(api) {
     if (stepId === "ZXIPzy" && flags(p, ATTR_MORYTANIA) >= 5 && !has(p, I.LOCATOR_ORB) && !give(p, I.LOCATOR_ORB)) event.end = true;
   }
   function talkSarah({ player: p, npcId }) {
+    if (OTHER_SARAHS.has(npcId)) return false;
     const step = Number(p.getAttribute(ATTR_MORYTANIA)) || 0;
     if (stage(p) < S.KEYS || stage(p) >= S.FORGE || step < 2
       || (step === 2 && !flags(p, ATTR_CENSUS))) return false;

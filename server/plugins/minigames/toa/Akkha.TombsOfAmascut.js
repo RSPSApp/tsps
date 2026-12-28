@@ -80,10 +80,12 @@
  * - The trail's orbs are "behind you" (00014, main game), and "around you" with Feeling Special: in every fight that says
  *   so the memory's blasts are 2 ticks apart (nine in rev 227; 243/930108 says it at 2046 and 2140, and its memory from
  *   2080 to 2102 fits no other spacing).
+ * - Facing: a living shadow faces out from its corner and, in the final stand, Akkha and the fakes face in, never a
+ *   player; a swap moves both, and both vanish first (three runs at raid level 290).
  * - Final stand: his bar reads 0 on the killing hit (2231), then 9779, 11793 and the line a tick on (2232),
  *   11794 and the heal at +2, vanish +4, 11795 and 11798s appear +5 (2234, 2236, 2237), orbs from +7 every 3
  *   (03280 5908-5924). Each of his
- *   hops is a telejump (2237, 2253, 2269): the model stays in view and the shadows do not move.
+ *   hops is a telejump (2237, 2253, 2269): the model stays in view, and the shadow swapped with telejumps too.
  * - The killing blow leaves the bar at 0, the death animation 9792 a tick later (him and all three
  *   shadows, their options and graphics cleared, the orbs gone), and the room over at +3 (2275-2278).
  * - Unstable orb starts and directions: 160, all seen 11-56 times in 3,500 orbs across 41 fights.
@@ -117,6 +119,7 @@
  */
 
 const Shared = require("./Shared.TombsOfAmascut");
+const PrayerPenetration = require("../../combat/PrayerPenetration");
 const Raid = require("./RaidState.TombsOfAmascut");
 const DinhsBulwark = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
@@ -183,6 +186,14 @@ const MEMORY_TILES = [{ x: 3679, y: 5406 }, { x: 3680, y: 5406 }, { x: 3679, y: 
 const QUADRANT_BASE = { x: 3681, y: 5408 };
 const QUADRANT_ORIGINS = [{ x: 3681, y: 5408 }, { x: 3681, y: 5407 }, { x: 3680, y: 5407 }, { x: 3680, y: 5408 }];
 const SHADOW_TILES = [{ x: 3685, y: 5412 }, { x: 3685, y: 5401 }, { x: 3674, y: 5401 }, { x: 3674, y: 5412 }];
+/**
+ * The tile each of those corners is held facing, live's face coordinate: the living shadows out, eight tiles
+ * diagonally from their centre, and in the final stand Akkha and the fakes in, seven tiles (three runs, no exception).
+ */
+const SHADOW_FACE_OUT = [{ x: 3694, y: 5421 }, { x: 3694, y: 5394 }, { x: 3667, y: 5394 }, { x: 3667, y: 5421 }];
+const STAND_FACE_IN = [{ x: 3679, y: 5406 }, { x: 3679, y: 5409 }, { x: 3682, y: 5409 }, { x: 3682, y: 5406 }];
+/** He wanders the arena until the challenge starts: the farthest live walked from where he stands (+14). */
+const WANDER_RADIUS = 14;
 const QUADRANT_LIGHTS = [
   [45871, 3682, 5409], [45869, 3682, 5406], [45870, 3679, 5406], [45868, 3679, 5409],
 ];
@@ -216,11 +227,14 @@ const ANIMATION = {
   MELEE: 9770, RANGED: 9772, MAGIC: 9774, VANISH: 9784, APPEAR: 9785, DETONATION: 9776, MEMORY: 9777,
   TRAIL: 9778, FINAL_STAND: 9779, SHADOW_SPAWN: 9790, SHADOW_BLAST: 9777, SHADOW_DEATH: 9792,
 };
+const HEAL_SPLAT = 6;
 const PROJECTILE = { RANGED: 2255, MAGIC: 2253 };
 const SOUND = { STYLE: 5585, HIT: 5688, SYMBOL: 5667, QUADRANT: 5727, TRAIL: 5722, FIRE: 4827, DARKNESS: 5675, RANGED_HIT: 5640, MAGIC_HIT: 5774, UNSTABLE_IMPACT: 5735 };
 /** How far the room's area sounds carry: the style switch 14, a hit reaction and an orb's end 4. */
 const RADIUS = { STYLE: 14, HIT: 10, ORB: 4 };
-const GRAPHIC = { FIRE: 128, UNSTABLE_BURST: 2260 };
+const GRAPHIC = { FIRE: 128, UNSTABLE_BURST: 2260, MAGIC_IMPACT: 2254 };
+/** Ranged and magic are heard, and magic seen, as the projectile lands (live delay 30). */
+const PROJECTILE_DELAY = 30;
 const TINT = {
   IMMUNE: { startCycle: 0, endCycle: 600, hue: 0, saturation: 0, lightness: 106, weight: 40 },
   NONE: { startCycle: 0, endCycle: 0, hue: -1, saturation: -1, lightness: -1, weight: 0 },
@@ -347,6 +361,9 @@ class AkkhaRoom extends Raid.Room {
     // The living shadows do not stop him: his footprint enters one 9 times in a live kill and he
     // stands on a shadow's own tile on 5 ticks. He keeps his own tiles and players still stop him.
     this.akkha?.setFlag("movement:walk-through-npcs");
+    // Live's chase is the route finder's (779 of 784 steps in three runs; a naive step 636).
+    this.akkha?.setFlag("combat:smart-pathing");
+    this.akkha?.getMovementCoordinator().setRadius(WANDER_RADIUS);
     if (this.akkha) {
       this.akkha.__toaAkkha = true;
       // Live's boss bar is type 19 on every form, 100 wide (his shadows 12, 70 wide).
@@ -355,6 +372,8 @@ class AkkhaRoom extends Raid.Room {
   }
 
   onStart() {
+    this.akkha.getMovementCoordinator().setRadius(0);
+    this.akkha.getMovementQueue().reset();
     this.raid.scale(this.akkha, this.pathLevel());
     this.akkha.setNpcTransformationId(this.forms[0]);
     this.lastHp = this.akkha.getHitpoints();
@@ -708,8 +727,9 @@ class AkkhaRoom extends Raid.Room {
       const style = magic ? "magic" : "ranged";
       for (const player of this.challengePlayers()) {
         const ticks = Shared.tileProjectile(this.area, akkha, player, magic ? PROJECTILE.MAGIC : PROJECTILE.RANGED,
-          { duration: 30, perTile: 0, startHeight: 101, endHeight: 34, angle: 12 });
-        Shared.sound(player, magic ? SOUND.MAGIC_HIT : SOUND.RANGED_HIT);
+          { duration: 30, perTile: 0, startHeight: 101, endHeight: 34, angle: 12, progress: 32 });
+        Shared.sound(player, magic ? SOUND.MAGIC_HIT : SOUND.RANGED_HIT, PROJECTILE_DELAY);
+        if (magic) player.performGraphic(Shared.gfx(GRAPHIC.MAGIC_IMPACT, { delay: PROJECTILE_DELAY, height: 124 }));
         this.landStyled(player, style, ticks);
       }
     });
@@ -905,6 +925,7 @@ class AkkhaRoom extends Raid.Room {
       shadow.__toaScripted = true;
       shadow.__toaShadow = { index: i, counter: 0, delay: 0, immune };
       shadow.getMovementQueue().setBlockMovement(true);
+      shadow.holdFaceTile(Shared.loc({ ...SHADOW_FACE_OUT[i], z: Z }));
       // Live's bar 12, 70 wide, over his shadows.
       Shared.setHealthBar(shadow, Shared.HEALTH_BAR.AKKHA_SHADOW);
       if (immune) shadow.tint(TINT.IMMUNE);
@@ -934,11 +955,14 @@ class AkkhaRoom extends Raid.Room {
   /** Each shadow fills its hourglass and then blasts its own quadrant; the memory pauses them. */
   tickShadows() {
     const { Animation } = Shared.core();
+    // The tint lasts 600 cycles, less than a memory: live sends it every tick, through the memory too.
+    for (const shadow of this.shadows) {
+      if (this.shadowAlive(shadow) && shadow.__toaShadow.immune) shadow.tint(TINT.IMMUNE);
+    }
     if (this.memory.length > 0) return;
     for (const shadow of this.shadows) {
       if (!this.shadowAlive(shadow)) continue;
       const state = shadow.__toaShadow;
-      if (state.immune) shadow.tint(TINT.IMMUNE);
       if (state.delay <= 0) {
         state.counter++;
         const stage = state.counter >= SHADOW_TIMER ? "full" : state.counter >= SHADOW_TIMER / 2 ? "half" : "empty";
@@ -971,6 +995,8 @@ class AkkhaRoom extends Raid.Room {
       if (i !== index && this.shadowAlive(shadow)) {
         shadow.__toaShadow.immune = true;
         shadow.tint(TINT.IMMUNE);
+        // Live takes the shielded three's bars away on that tick (12 removals a fight, each run).
+        shadow.removeHeadbar(Shared.HEALTH_BAR.AKKHA_SHADOW.id);
       }
     });
   }
@@ -1213,6 +1239,8 @@ class AkkhaRoom extends Raid.Room {
     this.falling = false;
     akkha.setUntargetable(true);
     akkha.getCombat().reset();
+    // In the stand he faces into the room from his corner and never turns to whoever hits him.
+    akkha.setFlag("combat:no-retaliate");
     akkha.getMovementQueue().reset();
     akkha.getMovementQueue().setBlockMovement(true);
     this.trailTicks = 0;
@@ -1240,7 +1268,10 @@ class AkkhaRoom extends Raid.Room {
         this.setObject(HOURGLASSES[i].gone, { x: HOURGLASSES[i].x, y: HOURGLASSES[i].y, z: Z }, 10, 0);
       }
       akkha.setNpcTransformationId(NpcIdentifiers.AKKHA_6);
-      akkha.setHitpoints(Math.floor(akkha.getMaxHitpoints() * FINAL_SHARE));
+      const restored = Math.floor(akkha.getMaxHitpoints() * FINAL_SHARE);
+      akkha.setHitpoints(restored);
+      // Live shows the restore as a heal splat (222 of 1110, 172 of 860, 196 of 980).
+      akkha.showHitsplat(restored, { mine: HEAL_SPLAT, others: HEAL_SPLAT });
       this.standReady = true;
     });
     this.later(4, () => akkha.performAnimation(new Animation(ANIMATION.VANISH)));
@@ -1250,6 +1281,7 @@ class AkkhaRoom extends Raid.Room {
       akkha.telejump(Shared.loc({ ...SHADOW_TILES[this.realTile], z: Z }));
       akkha.setNpcTransformationId(NpcIdentifiers.AKKHA_7);
       akkha.performAnimation(new Animation(ANIMATION.APPEAR));
+      akkha.holdFaceTile(Shared.loc({ ...STAND_FACE_IN[this.realTile], z: Z }));
       akkha.setUntargetable(false);
       this.fakes = SHADOW_TILES.map((tile, index) => {
         if (index === this.realTile) return null;
@@ -1260,6 +1292,7 @@ class AkkhaRoom extends Raid.Room {
         fake.getMovementQueue().setBlockMovement(true);
         fake.performAnimation(new Animation(ANIMATION.APPEAR));
         fake.tint(TINT.IMMUNE);
+        fake.holdFaceTile(Shared.loc({ ...STAND_FACE_IN[index], z: Z }));
         return fake;
       });
       this.unstableTicks = UNSTABLE_INTERVAL - 1;
@@ -1276,19 +1309,21 @@ class AkkhaRoom extends Raid.Room {
     const next = Shared.randomOf(this.fakes.map((fake, index) => (fake ? index : -1)).filter((index) => index !== -1));
     if (next === undefined) return;
     akkha.performAnimation(new Animation(ANIMATION.VANISH));
+    // The shadow he swaps with vanishes with him.
+    this.fakes[next].performAnimation(new Animation(ANIMATION.VANISH));
     akkha.setUntargetable(true);
     this.later(1, () => {
       // He is dying: the swap belongs to a fight that is still on.
       if (this.isCompleted() || this.dying) return;
       const fake = this.fakes[next];
-      // Live's shadows do not blink out of view on the swap, so telejump both. Live's do not move at
-      // all (the room's own note at the top): the fake does move here, as the room's own model of the
-      // swap, and that difference is left as it is.
+      // Neither blinks out of view on the swap: live telejumps both.
       fake?.telejump(Shared.loc({ ...SHADOW_TILES[this.realTile], z: Z }));
       this.fakes[this.realTile] = fake;
       this.fakes[next] = null;
       this.realTile = next;
       akkha.telejump(Shared.loc({ ...SHADOW_TILES[next], z: Z }));
+      akkha.holdFaceTile(Shared.loc({ ...STAND_FACE_IN[next], z: Z }));
+      fake?.holdFaceTile(Shared.loc({ ...STAND_FACE_IN[this.fakes.indexOf(fake)], z: Z }));
       akkha.performAnimation(new Animation(ANIMATION.APPEAR));
       fake?.performAnimation(new Animation(ANIMATION.APPEAR));
       akkha.setUntargetable(false);
@@ -1396,6 +1431,8 @@ function immune(event) {
   if (npc.__toaAkkha) {
     const shaded = !room.standing && (room.isImmune() || (player && room.thresholdReached()));
     if (!shaded && !akkhaBlocks(room, combatType, !!player)) return;
+    // What is left is his prayer: a league's prayer penetration lets its share through, with XP for it.
+    if (!shaded && player && PrayerPenetration.atRoll(Shared.api(), npc, event.hit, combatType)) return;
     event.immune = true;
     if (told && shaded) room.sayImmune(player);
   } else if (npc.__toaShadow?.immune) {
@@ -1489,7 +1526,7 @@ function filterDamage(event) {
   if (npc.__toaAkkha) {
     if (room.standing) {
       // Wiki: Protect from Magic and Missiles at once: melee only, and thralls don't count.
-      if (type !== CombatType.MELEE) blockHit(event.hit);
+      if (type !== CombatType.MELEE && !PrayerPenetration.cut(Shared.api(), npc, event.hit)) blockHit(event.hit);
       else if (fromPlayer) {
         const landed = event.hit.getHits().filter((part) => part.getDamage() > 0).length;
         const total = event.hit.getHits().reduce((sum, part) => sum + part.getDamage(), 0);
@@ -1500,10 +1537,11 @@ function filterDamage(event) {
       if (dealsDamage(event.hit)) room.hitReaction(npc);
       return;
     }
-    const prayed = prayedType(room);
+    // Ours: a hit prayer penetration lets through is no wrong style, as at the Judge of Yama.
+    const stopped = type === prayedType(room) && fromPlayer && !PrayerPenetration.cut(Shared.api(), npc, event.hit);
     // A hit that lands with or right after the crossing one is a 0 (3280 pays for 6 at 5822 and shows a 0 at 5824).
-    if ((type === prayed && fromPlayer) || room.isImmune() || room.thresholdReached()) {
-      if (type === prayed && fromPlayer) room.failPerfect(`${Shared.displayName(attacker)} hit Akkha with the wrong style.`);
+    if (stopped || room.isImmune() || room.thresholdReached()) {
+      if (stopped) room.failPerfect(`${Shared.displayName(attacker)} hit Akkha with the wrong style.`);
       blockHit(event.hit);
     } else {
       // Live stops the hit that crosses a threshold exactly on the floor and discards the excess.

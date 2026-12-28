@@ -105,9 +105,9 @@ function harness(name) {
         hasFlag: flag => npc.flags?.has(flag) === true,
         removeFlag: flag => npc.setFlag(flag, false),
         performAnimation: animation => npc.animations.push(animation.getId()), performGraphic: graphic => npc.graphics.push(graphic.id),
-        getMovementQueue: () => queue,
+        getMovementQueue: () => queue, setMovementSteps: noop,
         exactMove: (to, options) => { npc.exact = options; location = to; },
-        setFollowing: target => { npc.following = target; }, setMobileInteraction: noop, setNpcTransformationId: id => { npc.transformed = id; },
+        setFollowing: target => { npc.following = target; }, setMobileInteraction: noop, getInteractingMobile: () => null, forcePositionToFace: noop, setNpcTransformationId: id => { npc.transformed = id; },
         hitpoints: 100, maxHitpoints: 100, getHitpoints: () => npc.hitpoints, getMaxHitpoints: () => npc.maxHitpoints,
         setHitpoints: value => { npc.hitpoints = value; }, heal: amount => { npc.hitpoints += amount; },
         setEnabledOps: ops => { npc.enabledOps = ops; return npc; },
@@ -1436,6 +1436,9 @@ test('DOTI holds and returns the original inventory and equipment with metadata,
   };
   const inventory = container(28), equipment = container(14);
   inventory.getItems()[8] = new core.Item(995, 12345);
+  equipment.get = slot => equipment.getItems()[slot];
+  equipment.getItems()[core.Equipment.BODY_SLOT] = new core.Item(I.BUTLERS_UNIFORM_3, 1);
+  equipment.getItems()[core.Equipment.LEG_SLOT] = new core.Item(I.BUTLERS_UNIFORM_5, 1);
   equipment.getItems()[3] = new core.Item(12926, 1, { charges: 6789 });
   p.getInventory = () => inventory; p.getEquipment = () => equipment;
   h.quest.setStage(p, 12); h.action(p, 13833, '9kVMFj'); h.tick(4);
@@ -1656,10 +1659,11 @@ test('DOTI Attack uses the staged combat method and preserves actors through the
   // Each Continue gets a tick: the strikes land a tick on, and the exit is a fade, with no box to continue.
   const settle = () => { for (let i = 0; i < 60; i++) { const box = p.manager.getCurrent(); if (box && !(box instanceof core.ActionDialogue) && !p.prompt) p.manager.advance(); h.tick(1); } };
   const naiatli = h.npcs.find(npc => npc.id === 13838 && !npc.removed);
-  for (let i = 0; i < 4; i++) {
-    const npc = h.npcs.find(npc => npc.id === 13838 && !npc.removed); assert.ok(npc);
+  // Naiatli twice, Clodius for his turn, then Naiatli's two last stands.
+  for (const [i, id] of [13838, 13838, 13839, 13838, 13838].entries()) {
+    const npc = h.npcs.find(npc => npc.id === id && !npc.removed); assert.ok(npc);
     method.start(p, npc); assert.deepEqual(method.hits(), []); settle();
-    if (i < 3) assert.equal(npc.removed, undefined);
+    if (i < 4) assert.equal(npc.removed, undefined);
   }
   assert.ok(naiatli.animations.includes(425), 'Naiatli blocks each swing');
   assert.equal(naiatli.animations.at(-1), 9101, 'and falls at the end (1106 tick 6940)');

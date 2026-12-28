@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/Relics",
+  "note": "2026-12-27, branch fix/flask-fervour-reduced: The Flask of Fervour deals reduced damage to Skotizo, the shielded Alchemical Hydra, Vyrewatch Sentinels and the Chambers Guardians, and none to other tier 3 vampyres. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/leaguerelics/FlaskOfFervour.LeagueRelics.js",
+    "server/plugins/bosses/alchemicalhydra/Lair.AlchemicalHydra.js",
+    "server/tests/league-relics-demonic-pacts.test.cjs"
+  ]
+}

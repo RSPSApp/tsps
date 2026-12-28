@@ -270,9 +270,11 @@ function enter(player, awakened = false) {
   });
   return true;
 }
+/** A step, walked or run: a teleport from north of the doorway (the Earth Altar is in its columns) doesn't go through it. */
+const STEP_TILES = 2;
 function doorway({ player, previous, location }) {
   const [minX, maxX, y] = Common.data.site.doorway;
-  if (!previous || entering.has(player) || location.getZ() !== 0 || previous.getY() <= y || location.getY() > y ||
+  if (!previous || previous.getDistance(location) > STEP_TILES || entering.has(player) || location.getZ() !== 0 || previous.getY() <= y || location.getY() > y ||
     location.getX() < minX || location.getX() > maxX || player.getPrivateArea?.() || sessionOf(player) || !complete(player))
     return;
   player.getMovementQueue().reset();

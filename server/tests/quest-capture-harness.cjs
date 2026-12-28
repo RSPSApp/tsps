@@ -240,4 +240,41 @@ h.converse = async function converse(f, start, picks = []) {
   return f.said.slice(from).map((s) => s.who === "menu" ? `MENU[${s.title ?? ""}]: ${s.text}` : `${s.who}: ${s.text}`);
 };
 
+/**
+ * `f` fights `npc` with `weapon` for `ticks` ticks, combat running around the step as Player.process has it.
+ * Returns what each of their hits on it did.
+ */
+h.swing = function swing(f, npc, weapon, ticks = 60) {
+  const { core } = h, { CombatFactory, Skill } = core;
+  const { HitQueue } = require("../dist/game/content/combat/hit/HitQueue");
+  const { BonusManager } = require("../dist/game/model/equipment/BonusManager");
+  const { player } = f, combat = player.getCombat(), skills = player.getSkillManager();
+  for (const skill of [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.HITPOINTS]) {
+    skills.setMaxLevel(skill, 99).setCurrentLevel(skill, 99, false);
+  }
+  player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(weapon, 1));
+  BonusManager.update(player);
+  const dealt = [], execute = CombatFactory.executeHit;
+  CombatFactory.executeHit = (hit) => {
+    const result = execute.call(CombatFactory, hit);
+    if (hit.getAttacker() === player && hit.getTarget() === npc) dealt.push(hit.getTotalDamage());
+    return result;
+  };
+  try {
+    for (let i = 0; i < ticks; i++) {
+      player.setHitpoints(99);
+      if (!combat.getTarget()) combat.attack(npc);
+      h.tick(f);
+      combat.preMovementProcess();
+      player.getMovementQueue().processEntityPursuit();
+      combat.postMovementProcess();
+      HitQueue.processAll(core.World.getProcessCycle());
+    }
+  } finally {
+    CombatFactory.executeHit = execute;
+    combat.reset();
+  }
+  return dealt;
+};
+
 module.exports = h;

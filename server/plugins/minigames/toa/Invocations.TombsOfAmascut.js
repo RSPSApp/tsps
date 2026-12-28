@@ -124,6 +124,11 @@ class InvocationSettings {
     this.kcRequirement = kcRequirement;
   }
 
+  /** What a save keeps of the board (`toa:invocation-settings`); `Parties.settingsOf` rebuilds it. */
+  toJSON() {
+    return { bitmaps: [...this.bitmaps], kcRequirement: this.kcRequirement };
+  }
+
   copy() {
     return new InvocationSettings(this.bitmaps, this.kcRequirement);
   }

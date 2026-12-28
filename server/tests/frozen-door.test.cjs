@@ -90,11 +90,15 @@ function play(player, picks = []) {
   return { lines, menus, open: false };
 }
 
-/** Tasks the plugins queue (timers); the test runs them by hand. */
+/** Tasks the plugins queue (timers); the test runs them by hand. Mocked once a test: mocking twice never restores. */
+const capturedTasks = new WeakMap();
 function captureTasks(t) {
-  const queued = [];
-  t.mock.method(api.core.TaskManager, 'submit', (task) => { queued.push(task); });
-  return queued;
+  if (!capturedTasks.has(t)) {
+    const queued = [];
+    t.mock.method(api.core.TaskManager, 'submit', (task) => { queued.push(task); });
+    capturedTasks.set(t, queued);
+  }
+  return capturedTasks.get(t);
 }
 
 /** The messenger the plugin spawns: a stand-in NPC, recorded; the removals too. */
@@ -591,4 +595,92 @@ test("an old messenger's timer does not send a newer messenger away", (t) => {
   longTimer.execute();                     // messenger 1's old long timer
   assert.equal(removed.length, before, 'messenger 2 stays');
   assert.equal(spawned[1].registered, true);
+});
+
+const DOOR_REFUSAL = "I can't let you go in there.";
+const DEPARTS = 'Ashuelot Reis departs for the inner section of the prison.';
+
+/** The player's save, written in its file format and read into a new login. */
+function relogin(t, player) {
+  const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
+  const { JsonPlayerPersistence } = require('../plugins/persistence/JsonPlayerPersistence.plugin');
+  const codec = new JsonPlayerPersistence();
+  const text = JSON.stringify(PlayerSave.fromPlayer(player), codec.replacer.bind(codec));
+  const reloaded = makePlayer(t, { desert: false });
+  codec.hydratePlayerSave(JSON.parse(text, codec.reviver.bind(codec))).applyToPlayer(reloaded);
+  login(reloaded);
+  return reloaded;
+}
+
+/** Talks to Ashuelot at the outer door, plays it out and runs what follows. */
+function talkOutside(t, player) {
+  const tasks = captureTasks(t);
+  const messages = [];
+  t.mock.method(player, 'sendMessage', (text) => { messages.push(text); });
+  assert.equal(talk(player, ASHUELOT), true);
+  const { lines } = play(player);
+  runAll(tasks);
+  return { lines, messages };
+}
+
+test("Ashuelot's talk at each stage: before the door is unsealed she only refuses, and nothing changes, relogged or not", (t) => {
+  captureTasks(t);
+  captureNpcs(t);
+  for (const stage of [0, 1, 2]) {
+    let player = makePlayer(t, { stage });
+    for (const again of ['first', 'relogged']) {
+      const { lines, messages } = talkOutside(t, player);
+      assert.deepEqual(lines, [DOOR_REFUSAL], `stage ${stage}, ${again}`);
+      assert.equal(messages.includes(DEPARTS), false);
+      assert.equal(quest.getStage(player), stage, `stage ${stage}, ${again}`);
+      assert.equal(varbit(player, STORY_VARBIT), 0);
+      player = relogin(t, player);
+      assert.equal(quest.getStage(player), stage, `stage ${stage} after the save`);
+    }
+  }
+});
+
+test("Ashuelot's talk at each stage: with the door unsealed it completes the miniquest once, across a relog", (t) => {
+  captureNpcs(t);
+  const tasks = captureTasks(t);
+  let completions = 0;
+  const real = PluginManager.emitCustomEvent.bind(PluginManager);
+  t.mock.method(PluginManager, 'emitCustomEvent', (name, payload) => {
+    if (name === 'quest:completed' && payload.key === 'the_frozen_door') completions++;
+    return real(name, payload);
+  });
+  const player = relogin(t, makePlayer(t, { stage: 3, unlocked: true }));
+  assert.equal(talkOutside(t, player).lines.at(-1), 'Good luck.');
+  assert.equal(quest.getStage(player), COMPLETE);
+  const after = relogin(t, player);
+  assert.equal(varbit(after, STORY_VARBIT), 1);
+  assert.equal(talk(after, ASHUELOT), true);
+  assert.equal(play(after, [4]).lines[0], 'You made it?', 'her later talk');
+  runAll(tasks);
+  assert.equal(completions, 1);
+});
+
+test("Ashuelot's talk at each stage: an old save with the door unsealed completes, a finished miniquest keeps both talks", (t) => {
+  captureNpcs(t);
+  captureTasks(t);
+  const old = relogin(t, makePlayer(t, { stage: 0, unlocked: true }));
+  assert.equal(talkOutside(t, old).lines.at(-1), 'Good luck.');
+  assert.equal(quest.getStage(old), COMPLETE);
+  const finished = relogin(t, makePlayer(t, { stage: COMPLETE }));
+  assert.equal(talkOutside(t, finished).lines.at(-1), 'Good luck.');
+  assert.equal(varbit(finished, STORY_VARBIT), 1);
+  assert.equal(talk(finished, ASHUELOT), true);
+  assert.equal(play(finished, [4]).lines[0], 'You made it?');
+});
+
+test("Ashuelot's talk at each stage: a conversation left open does not complete the miniquest at an earlier stage", (t) => {
+  const tasks = captureTasks(t);
+  const player = makePlayer(t, { stage: 3, unlocked: true });
+  assert.equal(talk(player, ASHUELOT), true);
+  quest.setStage(player, 1);
+  player.setAttribute('nex:frozen-door-unlocked', false);
+  assert.equal(play(player).lines.at(-1), 'Good luck.');
+  runAll(tasks);
+  assert.equal(quest.getStage(player), 1);
+  assert.equal(varbit(player, STORY_VARBIT), 0);
 });

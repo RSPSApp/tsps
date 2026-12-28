@@ -293,14 +293,19 @@ export class PacketSender {
 
   /**
    * A jingle. Live sends silence (147) with zero fades on the same tick first, and the song again later
-   * (rsprox 235/04294 ticks 17595 and 17602). Ours, a known difference: the session's current track with
+   * (rsprox 235/04294 ticks 17595 and 17602). By default ours differs: the session's current track with
    * zero fades goes first, and the client resumes it when the jingle ends.
+   * `silenceFirst` is live's order for a player on area music: silence, the jingle, and the area's track
+   * again with this tick's flush. In the other music modes nothing would restart the track, so the
+   * default is kept.
    * `delay` is the old 24-bit length field, which the client no longer reads.
    */
-  sendJingle(id: number, delay = 0): this {
+  sendJingle(id: number, delay = 0, { silenceFirst = false }: { silenceFirst?: boolean } = {}): this {
     const session = this.player.getSession();
-    const track = session.getCurrentMusicTrack?.() ?? -1;
-    if (track >= 0 && session.sendClientPacket(encodePlaySong(track, SONG_NO_FADES))) session.noteJingleTrack?.(track);
+    if (!silenceFirst || !session.silenceForJingle?.()) {
+      const track = session.getCurrentMusicTrack?.() ?? -1;
+      if (track >= 0 && session.sendClientPacket(encodePlaySong(track, SONG_NO_FADES))) session.noteJingleTrack?.(track);
+    }
     session.sendClientPacket(encodePlayJingle(id, delay));
     return this;
   }
@@ -1326,12 +1331,12 @@ export class PacketSender {
     return this;
   }
 
-  /** Plays a graphic on a world tile for everyone in this player's instance who can see it. */
-  sendGlobalGraphic(graphic: Graphic, location: Location): this {
+  /** Plays a graphic on a world tile for everyone in this player's instance within `distance` tiles of it. */
+  sendGlobalGraphic(graphic: Graphic, location: Location, distance = 15): this {
     if (!graphic || !location) return this;
     const area = this.player.getPrivateArea();
     World.forEachNetworkPlayer((viewer) => {
-      if (viewer.getPrivateArea() !== area || !location.isViewableFrom(viewer.getLocation())) return;
+      if (viewer.getPrivateArea() !== area || !location.isViewableFromWithin(viewer.getLocation(), distance)) return;
       viewer.getPacketSender().sendGraphic(graphic, location);
     });
     return this;

@@ -23,23 +23,23 @@ function harness(name) {
   const hooks = {}, events = {}, tasks = [], areas = [], combatResolvers = [], npcs = [], removed = [], objects = [], ground = [];
   const objectManager = { register: object => objects.push(object), deregister: object => { const i = objects.indexOf(object); if (i >= 0) objects.splice(i, 1); } };
   const taskManager = { submit(task) { task.setRunning(true); tasks.push(task); }, cancelTasks(key) { tasks.filter(task => task.key === key).forEach(task => task.stop()); } };
-  const api = new Proxy({ core: { ...core, World: { ...core.World, getNpcsNear: () => npcs }, TaskManager: taskManager,
+  const api = new Proxy({ core: { ...core, World: { ...core.World, getNpcsNear: () => npcs, getProcessCycle: () => core.World.getProcessCycle() }, TaskManager: taskManager,
       MultiChatboxPrompt: { getPending: p => p.prompt }, ObjectManager: objectManager },
     getTaskManager: () => taskManager,
     registerArea: area => areas.push(area),
     registerCombatMethodResolver: resolver => combatResolvers.push(resolver),
     getObjectManager: () => objectManager,
-    getItemOnGroundManager: () => ({ registerLocation: (...args) => ground.push(args) }),
+    getItemOnGroundManager: () => ({ registerLocation: (...args) => ground.push(args), ownedBy: () => [] }),
     onCustomEvent: (key, fn) => (events[key] ??= []).push(fn),
     emitCustomEvent: (key, event) => (events[key] ?? []).forEach(fn => fn(event)),
     persistAttribute: noop,
     spawnNpc(definition) {
       let location = new core.Location(definition.x, definition.y, definition.z), area = null;
       const npc = { ...definition, getId: () => (npc.transformed ?? -1) !== -1 ? npc.transformed : definition.id, index: nextIndex++, getLocation: () => location, moveTo: to => { location = to; },
-        getArea: () => area, setArea: value => { area = value; }, isRegistered: () => !npc.removed, setPositionToFace: noop,
-        performAnimation: noop, showHitsplat: noop, getMovementQueue: () => ({ addSteps: to => { npc.walkingTo = to; } }),
+        getArea: () => area, setArea: value => { area = value; }, isRegistered: () => !npc.removed, setPositionToFace: noop, forcePositionToFace: noop, setMobileInteraction: noop, getInteractingMobile: () => null,
+        setEnabledOps: mask => { npc.ops = mask; }, performAnimation: noop, showHitsplat: noop, setMovementSteps: noop, getMovementQueue: () => ({ reset: noop, size: () => 0, addSteps: to => { npc.walkingTo = to; } }),
         setNpcTransformationId: id => { npc.transformed = id; }, forceChat: text => { npc.said = text; },
-        getOwner: () => definition.owner, getCombat: () => ({ attack: player => { npc.target = player; }, reset: noop }) };
+        getOwner: () => definition.owner, getCombat: () => ({ attack: player => { npc.target = player; }, reset: noop }), getHitpoints: () => npc.hitpoints ?? 60, getMaxHitpoints: () => 60 };
       npcs.push(npc); return npc;
     }, removeNpc: npc => { npc.removed = true; removed.push(npc); },
   }, { get: (target, key) => target[key] ?? ((...args) => (hooks[key] ??= []).push(args.find(x => typeof x === 'function'))) });
@@ -55,7 +55,7 @@ function harness(name) {
     action(p, npcId, stepId) { const event = { player: p, npcId, stepId, pages: [{ page: h.quest.name }] }; h.emit('npc-dialogue:action', event); return event; },
     /** An action the transcript waits on (a fade): resume it, then let `ticks` pass. */
     fade(p, npcId, stepId, ticks) { const event = h.action(p, npcId, stepId); assert.equal(typeof event.wait, 'function', `${stepId} fades`); event.wait(noop); h.tick(ticks); return event; },
-    npc(p, npcId, option = 'Talk-to') { const event = { player: p, npcId, clickType: 1, definition: { getActions: () => [option] } }; (hooks.onNpcInteraction ?? []).forEach(fn => fn(event)); return event; },
+    npc(p, npcId, option = 'Talk-to', npc = null) { const event = { player: p, npcId, npc, clickType: 1, definition: { getActions: () => [option] } }; (hooks.onNpcInteraction ?? []).forEach(fn => fn(event)); return event; },
     object(p, objectId) { const event = { player: p, objectId, definition: { id: objectId } }; (hooks.onObjectInteraction ?? []).forEach(fn => fn(event)); return event; },
     item(p, itemId, option = 'Inspect') { (hooks.onItemAction ?? []).forEach(fn => fn({ player: p, itemId, option })); },
     tick(count) { while (count-- > 0) [...tasks].forEach(task => task.tick()); },
@@ -67,7 +67,7 @@ function harness(name) {
 
 function container(size) {
   let items = Array.from({ length: size }, () => new core.Item(-1, 0));
-  return { getItems: () => items, setItems: next => { items = next; }, setItem(slot, item) { items[slot] = item; return this; }, refreshItems: noop,
+  return { get: slot => items[slot], getItems: () => items, setItems: next => { items = next; }, setItem(slot, item) { items[slot] = item; return this; }, refreshItems: noop,
     getAmount: id => items.filter(item => item.getId() === id).reduce((n, item) => n + item.getAmount(), 0),
     getFreeSlots: () => items.filter(item => item.getId() < 0).length,
     adds(id, amount) { const i = items.findIndex(item => item.getId() < 0); assert.ok(i >= 0, 'inventory full'); items[i] = new core.Item(id, amount); },
@@ -91,7 +91,7 @@ function player() {
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = { attrs, configs, varbits, log, xp, messages, inventory, equipment, index: nextIndex++,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inventory,
-    getEquipment: () => equipment, getPacketSender: () => packet, getDialogueManager: () => manager,
+    getBanks: () => [], getEquipment: () => equipment, getPacketSender: () => packet, getDialogueManager: () => manager,
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), getMaxLevel: () => 99 }),
     getMovementQueue: () => ({ reset() { return this; }, addSteps(to) { location = to; return this; }, setBlockMovement(value) { p.blocked = value; p.hold = (p.hold ?? 0) + 1; return this; },
       getBlockMovementGeneration: () => p.hold ?? 0, isMovementBlocked: () => Boolean(p.blocked) }),
@@ -149,6 +149,10 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   h.line(p, N.HEAD_BUTLER, 'Right, I think that covers everything. Are you ready to enter?');
   assert.equal(h.quest.getStage(p), 12, 'uniform ready');
   assert.equal(p.varbits.get(11231) >= 1 && p.varbits.get(11231) <= 5, true, 'mask assignment');
+  for (const [slot, id] of [[core.Equipment.BODY_SLOT, I.BUTLERS_UNIFORM_3], [core.Equipment.LEG_SLOT, I.BUTLERS_UNIFORM_5]]) {
+    p.inventory.deleteNumber(id, 1);
+    p.equipment.setItem(slot, new core.Item(id, 1));
+  }
   h.action(p, N.HEAD_BUTLER, '9kVMFj'); h.tick(4);
   assert.equal(h.quest.getStage(p), 14, 'inside villa');
   assert.equal(p.equipment.getItems()[core.Equipment.BODY_SLOT].getId(), I.BUTLERS_UNIFORM, 'villa top 29914');
@@ -157,7 +161,7 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   h.line(p, N.PATZI, 'No, no. I think you\'re doing more than enough right now, thank you.');
   assert.equal(h.quest.getStage(p), 15, 'met Patzi');
   for (const [npcId, text] of [
-    [N.CONSTANTINIUS, "Anyway, perhaps you'll see him tonight on stage!"],
+    [N.CONSTANTINIUS, "For example, I've sponsored tonight's lead actor, Livius, for some time. He's done very well for himself, and for me, though he's almost too expensive for me these days."],
     [N.COZYAC, "I am, yes. Though I am far more excited for tonight's performance. Constantinius says he's hired some of the finest actors for this one!"],
     [N.PAVO, "Alcoholic? I'll have you know that I, Pavo, am most certainly not an alcoholic. Now scram."],
     [N.XOCOTLA, "I run something of a shipping company. If you need it moving, Xocotla's Got Ya!"],
@@ -181,9 +185,11 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   assert.equal(h.quest.getStage(p), 21, 'interrogated');
   h.fade(p, N.STRADIUS, 'YgkOvV', 4);
   assert.equal(h.quest.getStage(p), 22, 'released with case file');
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1438, 2940], 'the case-file fade leaves the player outside the room');
   assert.equal(p.inventory.getAmount(I.CASE_FILE), 1);
   for (const objectId of [O.JUG, O.BROKEN_POTTERY, O.WINE_STORAGE, O.SMALL_BOX, O.BROKEN_STOOL_3]) h.object(p, objectId);
   h.npc(p, N.COL_00FFFF_LIVIUS_COL, 'Inspect');
+  h.line(p, N.COL_00FFFF_LIVIUS_COL, 'A few cuts and scrapes... No stab wound... Poison perhaps?');
   h.line(p, N.STRADIUS, 'What if they hired someone to do it for them?');
   assert.equal(h.quest.getStage(p), 24, 'clues reported');
   h.line(p, N.STRADIUS, 'Hutza!');
@@ -212,14 +218,17 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   const watcher = h.npcs.find(npc => npc.id === N.PATZI && !npc.removed && npc.getLocation().getZ() === 2);
   assert.equal(watcher?.getId(), 13844, 'Patzi watches as his spectator form');
   const boss = h.npcs.find(npc => npc.id === N.ADALA_5 && !npc.removed);
-  boss.getHitpoints ??= () => 50;
   const random = Math.random;
   Math.random = () => 0;
   try { h.hooks.onCombatHitResolved[0]({ attacker: p, target: boss }); } finally { Math.random = random; }
   assert.ok(h.npcs.some(npc => npc.said && !npc.removed), 'a spectator calls out on a hit');
-  h.hooks.onNpcDeath[0]({ npcId: N.ADALA_5, killer: p });
+  boss.hitpoints = 1;
+  h.emit('combat:hit-landed', { target: boss });
+  assert.equal(h.quest.getStage(p), 30, 'three ticks to her words');
+  h.tick(3);
   assert.equal(h.quest.getStage(p), 32, 'Adala fight won');
-  assert.equal(watcher.getId(), N.PATZI, 'the spectators return to their own forms');
+  h.tick(1);
+  assert.equal(watcher.getId(), N.PATZI, 'the spectators return to their own forms a tick later');
   assert.equal(p.varbits.get(11229), 1, 'fight outcome');
   assert.deepEqual(h.action(p, N.ADALA, 'k5CJTB').box, { statement: true, holdTicks: 4 }, 'the escort box shows through the fade');
   h.tick(4);
@@ -258,6 +267,7 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   h.line(p, N.CLODIUS, 'Aha, villain! This is where you fall!');
   assert.equal(p.varbits.get(11258), 2, 'trap');
   h.action(p, N.CLODIUS, '-7LlHY');
+  assert.deepEqual([naiatli.ops, clodius.ops], [0, 0], 'neither actor accepts clicks during the swing');
   h.action(p, N.NAIATLI, 'Ek_VQn');
   h.action(p, N.NAIATLI, 'SWcdkt');
   h.line(p, N.CONSTANTINIUS, 'Bravo!');
@@ -266,7 +276,7 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   assert.equal(h.quest.getStage(p), 49, 'case closed');
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1444, 2934]);
   assert.equal(p.attrs.get('death-on-the-isle:held-gear'), null, 'the Head Butler hands the gear straight back (1695 tick 7019)');
-  assert.equal(p.equipment.getItems()[core.Equipment.BODY_SLOT].getId(), -1, 'the villa uniform stays behind');
+  assert.equal(p.equipment.getItems()[core.Equipment.BODY_SLOT].getId(), I.BUTLERS_UNIFORM_3, 'the original top replaces the villa uniform');
   assert.equal(p.inventory.getAmount(I.CASE_FILE), 0, 'the case file stays behind');
   assert.equal(h.npcs.some(npc => npc.id === N.NAIATLI && !npc.removed), false, 'stage actors are released at the handoff');
   assert.equal(h.npcs.some(npc => npc.id === N.CLODIUS && !npc.removed), false, 'Clodius is released at the handoff');
@@ -278,7 +288,7 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
 
 test('DOTI case close with a held slot taken: the Head Butler keeps everything until asked (1106 ticks 6955-7067)', () => {
   const { h, p } = doti();
-  h.quest.setStage(p, 48);
+  onStage(h, p);
   const slots = (size, filled) => Array.from({ length: size }, (_, slot) => filled[slot] ?? [-1, 0, null]);
   p.attrs.set('death-on-the-isle:held-gear', {
     inventory: slots(28, { 0: [995, 500, null], 1: [1275, 1, null] }),
@@ -312,15 +322,28 @@ test('DOTI case close with a held slot taken: the Head Butler keeps everything u
   assert.equal(p.equipment.getItems()[core.Equipment.BODY_SLOT].getId(), I.BUTLERS_UNIFORM_3);
 });
 
+/** On stage with the prop sword, unless something else is worn in its place. */
+function onStage(h, p) {
+  h.quest.setStage(p, 48);
+  p.attrs.set('quest.death_on_the_isle.on.stage', true);
+  p.equipment.setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.PROP_SWORD_3, 1));
+}
+
 /** A case close with `held` kept by the Head Butler and the player carrying/wearing `carried`. */
 function closeCaseHolding(held, carried) {
   const { h, p } = doti();
-  h.quest.setStage(p, 48);
+  onStage(h, p);
   const slots = (size, filled) => Array.from({ length: size }, (_, slot) => filled[slot] ?? [-1, 0, null]);
   p.attrs.set('death-on-the-isle:held-gear', { inventory: slots(28, held.inventory ?? {}), equipment: slots(14, held.equipment ?? {}) });
   p.varbits.set(14283, 5);
   for (const [slot, [id, amount]] of Object.entries(carried.inventory ?? {})) p.inventory.setItem(Number(slot), new core.Item(id, amount));
   for (const [slot, [id, amount]] of Object.entries(carried.equipment ?? {})) p.equipment.setItem(Number(slot), new core.Item(id, amount));
+  if (carried.equipment?.[core.Equipment.WEAPON_SLOT]) {
+    // The play closes with the prop sword in hand, so another weapon meets the Head Butler's offer afterwards.
+    h.quest.setStage(p, 49);
+    claim(h, p);
+    return { h, p };
+  }
   h.fade(p, N.NAIATLI, 'wdaiPu', 3);
   assert.equal(h.quest.getStage(p), 49, 'case closed');
   return { h, p };
@@ -344,7 +367,7 @@ test('DOTI hold: a two-handed weapon never comes back worn with a shield, in eit
     [{ [SHIELD_SLOT]: [I.RUNE_KITESHIELD, 1, null] }, { [WEAPON_SLOT]: [I.RUNE_2H_SWORD, 1] }, 'held shield, worn 2h'],
   ]) {
     const { h, p } = closeCaseHolding({ equipment: held }, { equipment: carried });
-    assert.deepEqual(p.messages.slice(-2), KEPT, `${label}: kept at the case close`);
+    assert.deepEqual(p.messages.slice(-2), KEPT, `${label}: kept on the first return attempt`);
     assert.ok(p.attrs.get('death-on-the-isle:held-gear'), `${label}: still held`);
     claim(h, p);
     assert.ok(p.attrs.get('death-on-the-isle:held-gear'), `${label}: a claim is refused too`);
@@ -505,8 +528,12 @@ test('DOTI destroyed evidence is re-stolen from the same suspect (inventory chec
 
 test('DOTI stage 33 interruption: a guard re-talk replays the departure and reaches the theatre', () => {
   const { h, p } = doti();
+  h.quest.setStage(p, 27);
+  h.fade(p, N.STRADIUS, 'saoG_F', 4);
   h.quest.setStage(p, 33);
-  h.npc(p, N.HUTZA, 'Talk-to');
+  const guard = h.npcs.find(npc => npc.id === N.HUTZA && npc.owner === p && !npc.removed);
+  assert.ok(guard);
+  h.npc(p, N.HUTZA, 'Talk-to', guard);
   h.continueUntil(p, () => p.log.some(row => row[0] === 'text' && row[1] === 'The others depart for the theatre.'));
   h.tick(4);
   assert.equal(h.quest.getStage(p), 34, 'the interrupted escort resumes at the departure box');

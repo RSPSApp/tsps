@@ -59,14 +59,11 @@ function areaClass() {
       return true;
     }
 
-    allowSummonPet() {
-      return false;
-    }
-
-    /** No follower comes in either (Wiki: Soul Wars): a following pet waits outside. */
-    barsFollowers() {
+    hidesFollowers() {
       return true;
     }
+
+    followerRefusal = Common.message("follower");
 
     /** The instance's copy of a template tile. */
     at([x, y, z]) {

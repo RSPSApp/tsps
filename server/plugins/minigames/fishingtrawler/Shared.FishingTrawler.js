@@ -122,7 +122,22 @@ function setVarbit(player, varbit, value) {
   if (sender.getVarbit(varbit) !== value) sender.sendVarbit(varbit, value);
 }
 
+/** rsprox 241/900064: at the gangplank with a puppy behind the player (tick 729), and with it in the pack (739). */
+const FOLLOWING_LINE = "You can't take that follower on the trawler. It might get wet.";
+const FOLLOWER_LINE = "You can't take a follower out on the trawler. It might get wet.";
+/** Wiki (Fishing Trawler): a cat, following or in the pack. */
+const CAT_LINE = "You cannot take a cat out on the trawler. What if it were to fall in the sea?";
+
+/** Wiki (Fishing Trawler): Chaos Elemental Jr. is the only pet seen aboard. */
+function hidesPet(petNpcId) {
+  return core().CacheDefinitions.getNpc(petNpcId)?.name !== "Chaos Elemental Jr.";
+}
+
 module.exports = {
+  FOLLOWING_LINE,
+  FOLLOWER_LINE,
+  CAT_LINE,
+  hidesPet,
   DATA,
   REWARD_ATTRIBUTE,
   AT_SEA_ATTRIBUTE,

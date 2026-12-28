@@ -137,6 +137,12 @@ function fireDartProjectile({ player, core, pos }, span, dir, hit) {
 function createArea() {
   const { Area, Boundary } = Shared.core();
   class BrimhavenAgilityArena extends Area {
+    hidesFollowers() {
+      return true;
+    }
+
+    followerRefusal = "You can't have a follower here.";
+
     process(mobile) {
       processPlayer(mobile);
     }

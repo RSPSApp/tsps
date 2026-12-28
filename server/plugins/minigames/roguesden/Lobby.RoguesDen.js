@@ -10,8 +10,8 @@ const Run = require("./Run.RoguesDen");
 const Maze = require("./Obstacles.RoguesDen");
 const Guards = require("./Guards.RoguesDen");
 const Obstacles = require("../../skills/agility/ObstacleRunner.Agility");
+const HiddenPets = require("../../npcs/pets/Hidden.Pets");
 
-const PET_ATTRIBUTE = "pets:current";
 
 function location(x, y, z) {
   return new (Common.core().Location)(x, y, z);
@@ -26,8 +26,9 @@ function hasDisallowedItems(player) {
     || player.getEquipment().getValidItems().length > 0;
 }
 
+/** A cat or dog: a one-off pet comes in hidden. */
 function hasFollower(player) {
-  return Boolean(player.getAttribute?.(PET_ATTRIBUTE));
+  return HiddenPets.refuses(Common.api(), player);
 }
 
 function inventoryAllowed(player) {

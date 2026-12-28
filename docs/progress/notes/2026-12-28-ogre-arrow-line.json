@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Fletching",
+  "note": "2026-12-28, branch fix/ogre-arrow-line: tipping ogre arrows says \"You make 6 ogre arrows.\" with the number made, or \"You make an ogre arrow.\" for one, as filtered messages, as recorded (rsprox 242/912187 ticks 9364 and 9366, 242/920275 tick 922). Nailing brutal arrows says \"You make 6 brutal arrows.\" the same way; \"You make a brutal arrow.\" for one is inferred from the ogre arrows. Before, nothing was said for either. Verified by server/tests/fletching.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/data/fletching.json",
+    "server/tests/fletching.test.cjs"
+  ]
+}

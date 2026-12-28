@@ -67,11 +67,13 @@ export class Projectile {
      * Cycles (20ms) between a projectile being sent and it landing, at the engine's usual
      * 10 per tile (or `perTile`) on top of the launch delay. Flat lifetimes make a projectile
      * cross a boss's whole range as fast as it crosses one tile, which reads as teleporting.
+     * Between two mobiles across a boat's deck it is measured at sea, as createProjectile flies it.
      */
     public static arrivalCycles(from: Mobile | Location, to: Mobile | Location, delay: number = 40, perTile: number = 10): number {
+        const across = !(from instanceof Location) && !(to instanceof Location) && CombatPosition.acrossDeck(from, to);
         return delay + Projectile.flightDistance(
-            Projectile.locationOf(from),
-            Projectile.locationOf(to),
+            across ? Projectile.rootCentreOf(from as Mobile) : Projectile.locationOf(from),
+            across ? Projectile.rootCentreOf(to as Mobile) : Projectile.locationOf(to),
             typeof (to as Mobile)?.getLocation === "function" ? to as Mobile : undefined,
         ) * perTile;
     }

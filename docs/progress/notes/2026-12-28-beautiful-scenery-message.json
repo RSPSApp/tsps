@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Vale Totems",
+  "note": "2026-12-28, branch fix/beautiful-scenery-message: admiring Auburn Valley scenery now says the recorded spam line \"You stop to admire the scenery.\" with the sit a tick later (rsprox-1098-rev237 tick 16911; also rsprox-1100), instead of the Wiki's wording \"You stop and admire the scenery.\". Admiring the piece a passing ent admires (20% run energy) remains unbuilt, as before. Verified by server/tests/beautiful-scenery.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/BeautifulScenery.plugin.js",
+    "server/tests/beautiful-scenery.test.cjs"
+  ]
+}

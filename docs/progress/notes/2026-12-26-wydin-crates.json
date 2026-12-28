@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Pirate's Treasure",
+  "note": "2026-12-26, branch fix/wydin-crates: Wydin's potato, cabbage and raw chicken crates can be searched from the shop floor in one click, as his banana crate could: an employee in the white apron goes through the closed stock-room door, anyone else stays out. Ours: going through the door on the crate's click. Verified by server/tests/pirates-treasure-store-crate.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/PiratesTreasure.Quest.js",
+    "server/tests/pirates-treasure-store-crate.test.cjs"
+  ]
+}

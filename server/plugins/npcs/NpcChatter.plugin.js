@@ -15,13 +15,22 @@
  * plugins/npcs/data/npc-chatter.json leaves out NPCs other code drives (bosses, minigames,
  * cutscenes) and lines that answer another player's theft or announce news that was not yet live.
  *
- * Its `shownAs` gives a multi-NPC of the world (Sheep Herder's 6179-6182) the lines of the form players see.
+ * Its `shownAs` gives a multi-NPC of the world (Sheep Herder's 6179-6182) the lines of the form players see,
+ * and an NPC recorded too little to share its family's lines (green goblin soldier 664) those of one that has them.
+ *
+ * Its `companions` are NPCs with lines only for others beside them: a female duck says "Quack?" with ducklings
+ * `within` 5 tiles, and one of them says "Eep!" 2 ticks later; without any she speaks as the `alone` NPC does.
+ * Beside them she says her lines in the `weights` counted from recordings (a captured entry also holds the
+ * sightings without company); the nearest companion in her plane and private area is found with World.getNpcsNear.
  *
  * Only NPCs in an active region (one a real player is near) are scheduled: every DISCOVER_TICKS
  * the server's active NPCs are scanned for chatter NPCs, and each one found keeps its own next
  * tick. A new NPC's first line comes at a random point of one gap, so a field of sheep does not
  * bleat in unison. An NPC talking to or fighting a player, or dying, waits BUSY_RETRY_TICKS; one
  * whose lines go with a fight speaks only while it fights another NPC.
+ *
+ * Each line is announced as `npc:chatter` { npc, text }, for content that acts on it: a sheep of Sheep Herder turns
+ * for home on its "Baa".
  * Docs: docs/npc-chatter.md.
  */
 const fs = require("fs");
@@ -41,6 +50,7 @@ const BUSY_RETRY_TICKS = 5;
 const GAP_QUANTILES = [0.05, 0.25, 0.5, 0.75, 0.95];
 
 let core = null;
+let api = null;
 /** Npc id -> { lines, units, totalWeight, gap, phraseGap, order, fighting }. */
 const chatterById = new Map();
 /** Chatter NPCs currently scheduled. */
@@ -50,6 +60,10 @@ const live = new Set();
  * and the phrase it is in the middle of with the next fragment's place.
  */
 const schedule = new WeakMap();
+/** Npc id -> { ids, within, alone, answers }: an NPC whose lines depend on others beside it (`companions`). */
+const companionsById = new Map();
+/** Answers on their way: { due, npc, line }. */
+let answers = [];
 let nextDiscover = 0;
 let random = Math.random;
 
@@ -113,6 +127,22 @@ function entryFor(entry) {
   };
 }
 
+/** The chatter with the weight of each line in `weights` (text -> weight) replaced; its gap, order and phrases are kept. */
+function withWeights(chatter, weights) {
+  const lines = new Map(chatter.lines.map((line) => [line.text, { ...line, weight: weights[line.text] ?? line.weight }]));
+  const units = chatter.units.map((unit) => {
+    const phrase = unit.phrase.map((line) => lines.get(line.text));
+    return { weight: phrase[0].weight, phrase };
+  });
+  return {
+    ...chatter,
+    lines: [...lines.values()],
+    units,
+    totalWeight: units.reduce((sum, unit) => sum + unit.weight, 0),
+    order: chatter.order?.map((line) => lines.get(line.text)) ?? null,
+  };
+}
+
 function load(definitions) {
   chatterById.clear();
   const skipped = skippedNpcs();
@@ -131,11 +161,19 @@ function load(definitions) {
     const chatter = chatterById.get(core.CacheDefinitions.getNpcId(shown));
     if (chatter) chatterById.set(core.CacheDefinitions.getNpcId(world), chatter);
   }
+  companionsById.clear();
+  for (const [name, { names, alone, weights, ...rule }] of Object.entries(SKIP.companions)) {
+    const id = core.CacheDefinitions.getNpcId(name);
+    const ids = new Set(names.map((companion) => core.CacheDefinitions.getNpcId(companion)));
+    companionsById.set(id, { ...rule, ids, alone: core.CacheDefinitions.getNpcId(alone) });
+    if (weights && chatterById.has(id)) chatterById.set(id, withWeights(chatterById.get(id), weights));
+  }
   if (missing > 0) console.warn(`[NpcChatter] ${missing} NPCs from ${DATA_FILE} are not in the cache`);
 }
 
 function start(pluginApi) {
-  core = pluginApi.core;
+  api = pluginApi;
+  core = api.core;
   load(readDefinitions());
   core.TaskManager.submit(new (class NpcChatterTask extends core.Task {
     constructor() {
@@ -209,6 +247,26 @@ function discover(now) {
   }
 }
 
+/** The nearest of the NPC's companions within `within` tiles, on its plane and in its private area, or null. */
+function companionOf(npc, rule, within) {
+  let nearest = null, best = within + 1;
+  const from = npc.getLocation();
+  for (const other of core.World.getNpcsNear(from, within, npc.getPrivateArea())) {
+    if (!rule.ids.has(other.getId()) || busy(other)) continue;
+    const at = other.getLocation();
+    const distance = Math.max(Math.abs(at.getX() - from.getX()), Math.abs(at.getY() - from.getY()));
+    if (distance < best) [nearest, best] = [other, distance];
+  }
+  return nearest;
+}
+
+function sayAnswers(now) {
+  if (answers.length === 0) return;
+  const due = answers.filter((answer) => now >= answer.due);
+  answers = answers.filter((answer) => now < answer.due);
+  for (const { npc, line } of due) if (npc.isRegistered() && !busy(npc)) say(npc, line);
+}
+
 function isPlayer(mobile) {
   return mobile?.isPlayer?.() === true;
 }
@@ -239,6 +297,7 @@ function say(npc, line) {
       soundId: gesture.sound.id, x: at.getX(), y: at.getY(), level: at.getZ(), radius: gesture.sound.range, source: npc,
     });
   }
+  api?.emitCustomEvent("npc:chatter", { npc, text: line.text });
 }
 
 function tick(now) {
@@ -246,8 +305,9 @@ function tick(now) {
     nextDiscover = now + DISCOVER_TICKS;
     discover(now);
   }
+  sayAnswers(now);
   for (const npc of live) {
-    const chatter = chatterById.get(npc.getId());
+    let chatter = chatterById.get(npc.getId());
     if (!chatter || !npc.isRegistered() || !core.World.isLocationActive(npc.getLocation())) {
       live.delete(npc);
       schedule.delete(npc);
@@ -259,7 +319,12 @@ function tick(now) {
       state.next = now + BUSY_RETRY_TICKS;
       continue;
     }
-    say(npc, pickLine(chatter, state));
+    const rule = companionsById.get(npc.getId());
+    if (rule && !companionOf(npc, rule, rule.within)) chatter = chatterById.get(rule.alone) ?? chatter;
+    const line = pickLine(chatter, state), answer = rule?.answers[line.text];
+    say(npc, line);
+    const answering = answer && companionOf(npc, rule, answer.within);
+    if (answering) answers.push({ due: now + answer.ticks, npc: answering, line: answer });
     state.next = now + sampleGap(state.phrase ? chatter.phraseGap : chatter.gap);
   }
 }
@@ -270,6 +335,7 @@ function setRandom(fn) {
 
 function reset() {
   live.clear();
+  answers = [];
   nextDiscover = 0;
 }
 

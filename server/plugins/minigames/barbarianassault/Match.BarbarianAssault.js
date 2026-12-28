@@ -575,7 +575,7 @@ class BarbarianAssaultMatch {
     npc.performAnimation?.(new this.core.Animation(npc.getAttackAnim?.() >= 0 ? npc.getAttackAnim() : 3911));
     for (const player of players) {
       const damage = 1 + Math.floor(Math.random() * 13);
-      player.getCombat().getHitQueue().addPendingDamage([new this.core.HitDamage(damage, this.core.HitMask.RED)]);
+      player.getCombat().getHitQueue().addPendingDamage([new this.core.HitDamage(damage, this.core.HitMask.RED).markMonsterHit()]);
     }
   }
 

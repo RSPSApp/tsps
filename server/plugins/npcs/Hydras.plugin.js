@@ -164,11 +164,14 @@ function poisonImmune(player) {
   return status.allow === false;
 }
 
-function poisonDamage(player) {
+/** `landing`: the blob as it lands, a hit of the hydra's still; a pool's is poison (HitDamage.markMonsterHit). */
+function poisonDamage(player, landing = false) {
   const { damage, immuneDamage } = data().special;
   const amount = poisonImmune(player) ? randomInt(immuneDamage[0], immuneDamage[1]) : damage;
   const { HitDamage, HitMask } = core();
-  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, HitMask.GREEN)]);
+  const hit = new HitDamage(amount, HitMask.GREEN);
+  if (landing) hit.markMonsterHit();
+  player.getCombat().getHitQueue().addPendingDamage([hit]);
   return amount;
 }
 
@@ -225,7 +228,7 @@ function land(npc, tile) {
   for (const player of playersNear(npc, tile, 1)) {
     if (splatHits.players.has(player)) continue;
     splatHits.players.add(player);
-    poisonDamage(player);
+    poisonDamage(player, true);
   }
   // Timed by the world's cycle, not by the pool task: a blob landing before the task runs this tick keeps its schedule.
   pools.push({ tile, owner: npc, landed: now, until: now + special.poolTicks });

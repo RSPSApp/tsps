@@ -149,8 +149,8 @@ module.exports = function attachSmoke(api, { state, talk, cats, Scenes, show }) 
     const { player } = event;
     if (!player || state.stage(player) < STAGE.JOE_TASK) return false;
     const inventory = player.getInventory();
-    const pair = [event.usedItemId, event.usedWithItemId];
-    for (const id of pair) inventory.deleteNumber(id, 1);
+    inventory.deleteAtSlot(event.usedItemSlot, 1, false);
+    inventory.deleteAtSlot(event.usedWithItemSlot, 1, false);
     inventory.adds(ItemIdentifiers.POT_OF_WEEDS, 1);
     player.sendMessage("You place the garden weeds into the pot.");
   }
@@ -158,13 +158,17 @@ module.exports = function attachSmoke(api, { state, talk, cats, Scenes, show }) 
   function lightPot(event) {
     const { player } = event;
     if (!player) return false;
-    player.getInventory().deleteNumber(ItemIdentifiers.POT_OF_WEEDS, 1);
-    player.getInventory().adds(ItemIdentifiers.SMOULDERING_POT, 1);
+    const inventory = player.getInventory();
+    const slot = event.usedItemId === ItemIdentifiers.POT_OF_WEEDS ? event.usedItemSlot : event.usedWithItemSlot;
+    if (inventory.getItems()[slot]?.getId() !== ItemIdentifiers.POT_OF_WEEDS) return false;
+    // 1003249 tick 4640 clears the selected pot (18) and puts the lit pot in an earlier gap (4).
+    inventory.deleteAtSlot(slot, 1, false);
+    inventory.adds(ItemIdentifiers.SMOULDERING_POT, 1);
     player.sendMessage("You light the garden weeds in the pot.");
   }
 
   api.onItemOnObject(useOnHole);
-  api.onItemOnItem("Weeds", "Pot", fillPot);
-  api.onItemOnItem("Tinderbox", "Pot of weeds", lightPot);
+  api.onItemOnItem("Weeds", "Pot", fillPot, { noted: false });
+  api.onItemOnItem("Tinderbox", "Pot of weeds", lightPot, { noted: false });
   api.onCustomEvent("npc-dialogue:action", handleAction);
 };

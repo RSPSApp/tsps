@@ -68,6 +68,8 @@ assert.equal(vm.intStack[1], -1);
 vm.invokeEventHandler(source, "onDragComplete", { dragTarget: { ...target, fileId: 7 } });
 assert.equal(vm.intStack[1], target.uid, "static targets keep their own component id");
 
+/** The pointer let go over the target's slot, at x 42. */
+const overTarget: any = { mx: 50, my: 10, allRoots: [{ ...target, type: 5, x: 42, y: 0 }], visibleMap: new Map(), getStaticChildren: () => [] };
 const inventory = new Inventory();
 inventory.setSlot(0, 960, 1);
 inventory.setSlot(1, 2347, 1);
@@ -92,7 +94,7 @@ const deps: any = {
 Object.assign(interaction, { clickedWidget: source, dragSourceWidget: source, isDraggingWidget: true,
     draggedOnWidget: target, deferredWidgetAction: { widget: source, option: "Drop" } });
 Object.assign(source, { _isDragActive: true, _dragVisualX: 42, _dragVisualY: 0 });
-processWidgetReleaseInput(deps, { mx: 50, my: 10 } as any, manager, interaction,
+processWidgetReleaseInput(deps, overTarget, manager, interaction,
     () => ({ option: "Drop", target: "Plank" }), false);
 assert.deepEqual(events, ["onDragComplete", "move"]);
 assert.equal(inventory.getSlot(1)?.itemId, 960);

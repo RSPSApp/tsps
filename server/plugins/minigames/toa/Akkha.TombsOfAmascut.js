@@ -118,6 +118,7 @@
 
 const Shared = require("./Shared.TombsOfAmascut");
 const Raid = require("./RaidState.TombsOfAmascut");
+const DinhsBulwark = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 /** Every start tile and direction an unstable orb was captured with. */
 const UNSTABLE_ORB_PATHS = [
@@ -277,6 +278,15 @@ const TASK = { PERFECT: "Perfect Akkha", ORBS: "Dropped the ball", EXPERT: "Akkh
 const AMBIENCE_TRACK = 730;
 const BOSS_TRACK = 739;
 const EXPERT_PATH_LEVEL = 4;
+/** Stab, slash, crush, magic and ranged. */
+const DEFENCE_STYLES = 5;
+const BULWARK_DEFENCE = 1.5;
+
+/** Mod Ash (12 August 2026): the highest of a player's stab, slash, crush, magic and ranged defence, half as much again with a bulwark on. */
+function bestDefence(player) {
+  const best = Math.max(...player.getBonusManager().getDefenceBonus().slice(0, DEFENCE_STYLES));
+  return DinhsBulwark.wearsBulwark(player, Shared.core()) ? best * BULWARK_DEFENCE : best;
+}
 
 class AkkhaRoom extends Raid.Room {
   build() {
@@ -660,15 +670,22 @@ class AkkhaRoom extends Raid.Room {
     this.specialIndex++;
   }
 
-  /** Wiki: after a special he goes for the player closest to his centre tile. */
+  /**
+   * Wiki: after a special he goes for the player closest to his centre tile; of several as close, the one whose
+   * best defence bonus is highest, the first in the party's order when those are the same too.
+   */
   aggroNearest() {
     const centre = this.akkha.getLocation().transform(1, 1);
-    const players = this.challengePlayers();
-    let nearest = null;
-    for (const player of players) {
-      if (!nearest || player.getLocation().getDistance(centre) < nearest.getLocation().getDistance(centre)) nearest = player;
+    let chosen = null;
+    let nearest = Infinity;
+    for (const player of this.challengePlayers()) {
+      const distance = player.getLocation().getDistance(centre);
+      if (distance < nearest || (distance === nearest && bestDefence(player) > bestDefence(chosen))) {
+        chosen = player;
+        nearest = distance;
+      }
     }
-    if (nearest) this.akkha.getCombat().attack(nearest);
+    if (chosen) this.akkha.getCombat().attack(chosen);
   }
 
   /** Melee hits his target and anyone beside them in reach. */
@@ -755,7 +772,7 @@ class AkkhaRoom extends Raid.Room {
 
   /** Memory, shadow, orb and detonation damage, with the quadrant's element. */
   elementHit(player, quadrant, cause) {
-    Shared.damage(player, Math.floor(Shared.random(ELEMENT_HIT.min, ELEMENT_HIT.max) * this.damageFactorPastCap()));
+    Shared.bossHit(player, Math.floor(Shared.random(ELEMENT_HIT.min, ELEMENT_HIT.max) * this.damageFactorPastCap()));
     this.failPerfect(`${Shared.displayName(player)} was hit by ${cause}.`);
     this.applyEffect(player, quadrant);
   }
@@ -1050,7 +1067,7 @@ class AkkhaRoom extends Raid.Room {
       const victims = this.challengePlayers().filter((player) => player.getLocation().equals(location));
       if (victims.length > 0) {
         for (const victim of victims) {
-          Shared.damage(victim, this.unstableDamage(victim, victims.length));
+          Shared.bossHit(victim, this.unstableDamage(victim, victims.length));
           this.failPerfect(`${Shared.displayName(victim)} was hit by an unstable orb.`);
         }
         // What an orb that runs into a player leaves behind is an orb that ran into a wall: live
@@ -1121,7 +1138,7 @@ class AkkhaRoom extends Raid.Room {
     this.repeat(1, () => {
       if (!this.affected(player) || ticks++ >= DARKNESS_TICKS) return false;
       Shared.sound(player, SOUND.DARKNESS, 30);
-      Shared.damage(player, this.maxHit(MAX_HIT.DARKNESS));
+      Shared.bossHit(player, this.maxHit(MAX_HIT.DARKNESS));
       return true;
     });
   }
@@ -1155,7 +1172,7 @@ class AkkhaRoom extends Raid.Room {
     for (const other of beside) if (!this.fires.has(other) && !fire.has(other)) this.setAlight(other, flame, fire);
     // One line a flame, also beside somebody who burns already.
     if (beside.some((other) => this.fires.has(other))) this.fireLine(player, "red", "You have set someone alight!");
-    this.later(1, () => this.canBurn(player) && Shared.damage(player, this.burnHit()));
+    this.later(1, () => this.canBurn(player) && Shared.bossHit(player, this.burnHit(), { carried: true }));
     if (flame < BURNS) this.later(BURN_INTERVAL, () => this.burn(player, fire, flame + 1));
     else this.later(2, () => this.putOut(player, fire));
   }

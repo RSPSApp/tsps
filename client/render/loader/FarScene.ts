@@ -1,29 +1,40 @@
 import { Model } from "../../rs/model/Model";
 import { Scene } from "../../rs/scene/Scene";
+import type { SceneTile } from "../../rs/scene/SceneTile";
 import type { SceneTileModel } from "../../rs/scene/SceneTileModel";
-import { getBridgeLinkedBelow, isBridgeSurfaceTile } from "../../game/scene/BridgeTiles";
-import { TILE_FLAG_FORCE_LOWEST_PLANE } from "../../game/scene/TileRenderFlags";
+import { getBridgeLinkedBelow, isBridgeSurfaceTile, isVisibleFromBelow } from "../../game/scene/BridgeTiles";
 import { hdGroundFaceRecipe, type HdGroundBlend } from "../../game/plugins/hd/HdGroundBlend";
 import type { SceneBuffer } from "../buffer/SceneBuffer";
 
 export const SCENERY_CHUNK_SIZE = 8;
 
-export function getForcedGroundTerrainTile(scene: Scene, level: number, x: number, y: number) {
-    if (level === 0 && (scene.tileRenderFlags[1][x][y] & TILE_FLAG_FORCE_LOWEST_PLANE) !== 0) {
-        return scene.tiles[1][x][y];
+/** The tile above the ground on scene level `above`, if it draws with the ground and so stays when roofs are hidden. */
+export function getForcedGroundTerrainTile(scene: Scene, above: number, x: number, y: number): SceneTile | undefined {
+    const tile = above > 0 ? scene.tiles[above][x][y] : undefined;
+    if (tile && isVisibleFromBelow(scene, tile, x, y)) return tile;
+}
+
+function hasForcedGround(scene: Scene, x: number, y: number): boolean {
+    for (let above = 1; above < scene.levels; above++) {
+        if (getForcedGroundTerrainTile(scene, above, x, y)) return true;
     }
+    return false;
 }
 
 export function getRenderableTerrainTile(scene: Scene, level: number, x: number, y: number, maxLevel: number) {
     const tile = scene.tiles[level][x][y];
-    if (level === 1 && (scene.tileRenderFlags[1][x][y] & TILE_FLAG_FORCE_LOWEST_PLANE) !== 0) return;
+    if (level > 0 && tile && isVisibleFromBelow(scene, tile, x, y)) return;
     if (tile && !tile.skipRender && scene.isPlayerLevel(level, x, y, maxLevel)) return tile;
 }
 
 export function addTerrainCell(buffer: SceneBuffer, scene: Scene, level: number, x: number, y: number, maxLevel: number, offset: number,
     blend?: HdGroundBlend): void {
-    const forcedGround = getForcedGroundTerrainTile(scene, level, x, y);
-    if (forcedGround) buffer.addTerrainTile(forcedGround, offset, offset, blend, level);
+    if (level === 0) {
+        for (let above = scene.levels - 1; above > 0; above--) {
+            const forcedGround = getForcedGroundTerrainTile(scene, above, x, y);
+            if (forcedGround) buffer.addTerrainTile(forcedGround, offset, offset, blend, level);
+        }
+    }
     const tile = getRenderableTerrainTile(scene, level, x, y, maxLevel);
     if (!tile) return;
     buffer.addTerrainTile(tile, offset, offset, blend, level);
@@ -58,7 +69,7 @@ export function addFarTerrainChunk(buffer: SceneBuffer, scene: Scene, level: num
             return tile && !tile.skipRender && !isBridgeSurfaceTile(tile) && !getBridgeLinkedBelow(tile) &&
                 // Keep the ground profile under scenery: its mesh was fitted to the original terrain.
                 !tile.floorDecoration && !tile.wall && !tile.wallDecoration && tile.locs.length === 0 &&
-                scene.isPlayerLevel(level, tx, ty, maxLevel) && (scene.tileRenderFlags[1][tx][ty] & 8) === 0 &&
+                getRenderableTerrainTile(scene, level, tx, ty, maxLevel) === tile && !(level === 0 && hasForcedGround(scene, tx, ty)) &&
                 model && model.shape <= 1 && model.faces.length === 2 && model.underlayId === first.underlayId &&
                 model.overlayId === first.overlayId && model.faces.every(face =>
                     face.isOverlay === first.faces[0].isOverlay && !blend?.edgeSplit(tile, level, face.vertices, recipe) &&

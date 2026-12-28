@@ -38,15 +38,17 @@ teleports (`loc-teleports.json`: cave entrance/exit 30177/30178), kill tracking
 - **Reach:** the pools sit in water with no adjacent tile, past the engine's 2-tile water fallback, so Disturb works from up to 10 tiles with line of sight (estimate; the engine still enforces the sight line). The player walks on towards the pool until it is in sight, not only to the first tile within 10.
 - **Whirlpool (5534)** Disturb: becomes **Enormous Tentacle (5535)**, anim 3860, aggros.
 - **Whirlpool (496)** wakes from a fishing explosive or from Disturb after the four
-  nearby tentacle whirlpools have surfaced. Disturbing the boss early says "Nothing happens."
-  (estimate). The boss starts at (2278, 10034) and its four tentacle whirlpools are
+  nearby tentacle whirlpools have surfaced. Disturbing the boss early says "There was no response."
+  (10 of 10 lines in R1150 and R1151, all with the four tentacle whirlpools still down; live says it as the attack
+  on the whirlpool lands, ours at once). The boss starts at (2278, 10034) and its four tentacle whirlpools are
   at (2275/2284, 10034/10038).
 - **Fishing explosive:** spend one from the selected inventory slot on the throw. The player plays sequence 385
   (`human_throw`) with spotanim 50 (`vial_launch`) at height 96. Projectile 49
   (`vial_travel`) starts at the player's tile and targets the centre of the whirlpool.
   It starts at cycle 28 with angle 50, progress 32 and heights 163/0. Its end cycle
   is 46 + 35 per tile to the nearest tile of the 5×5 whirlpool. Sound 2379 plays
-  with the same delay. TSPS implements the throw mechanics and omits the recorded game message.
+  with the same delay. The throw says "You throw the fishing explosive into the whirlpool..."
+  on the tick of the animation (110 of 110 throws in R1150 and R1151, both Leagues VI, all at this whirlpool).
 - **Wake from three tiles:** all four tentacles rise eight ticks after the throw
   with sequence 3860 and begin attacking with sequence 3618 the following tick.
   The boss rises with sequence 7135 two ticks after the tentacles. That gap is two

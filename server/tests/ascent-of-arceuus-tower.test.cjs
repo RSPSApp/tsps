@@ -24,6 +24,9 @@ const STAIRS_UP = 33574; // 1584,3818
 const SOULS = new Set([8512, 8513]);
 const MAGES = new Set([8507, 8508, 8509, 8510, 8511]);
 const ENTER_PROMPT = 'Are you sure you want to enter the Tower of Magic?';
+// The only shouts in the five public fights (f9557f42, 3191da84, 58d96786, ec0ac4a8, c8df92f4; 364 shouts).
+// The transcript's Overhead dialogue also lists "Someone sort out these souls!" and "We need to deal with
+// these souls!", which none of them shows.
 const MAGE_SHOUTS = ['Clear off!', 'Get out of it!', 'Somebody deal with this!'];
 
 before(async () => {
@@ -236,6 +239,19 @@ test('in the copy the souls fight the Tower Mages, and the upstairs stairs wait 
     assert.ok(f.sent.areaSounds.some(([id, , , , , , radius]) => id === 436 && radius === 12), 'ghost_attack, range 12');
     const hunter = souls.find((npc) => npc.getId() === 8512 && sourceOf(f, npc.getLocation()).getY() >= 3815);
     assert.equal(hunter.getCombat().getTarget() === f.player, true, 'one soul comes for the player');
+
+    // Each recorded line can be shouted, and only those: one strike per fixed random roll.
+    const random = Math.random;
+    t.after(() => { Math.random = random; });
+    const picked = [];
+    for (const roll of [0.1, 0.5, 0.9]) {
+        Math.random = () => roll;
+        const before = shouts.length;
+        for (let i = 0; i < 6 && shouts.length === before; i++) turns(f.core);
+        picked.push(shouts[before]);
+    }
+    Math.random = random;
+    assert.deepEqual(picked, MAGE_SHOUTS, 'the three recorded lines');
 
     // The stairs refuse while souls are left.
     f.player.getDialogueManager().reset();

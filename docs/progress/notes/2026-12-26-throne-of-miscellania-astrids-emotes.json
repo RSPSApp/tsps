@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Throne of Miscellania",
+  "note": "2026-12-26, branch fix/throne-of-miscellania-rsprox-parity: Princess Astrid answers the dance and the blown kiss that count, on the emote's own tick (rsprox.com recording f239706f20b8484bb5f80e85bd0a026c (rev 243, normal world 459, 2026-12-20), ticks 830 and 1038; her second answer to a kiss is the Wiki transcript's). Verified by server/tests/throne-of-miscellania-capture.test.cjs."
+}

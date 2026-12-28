@@ -464,7 +464,7 @@ module.exports = function registerFamilyCrestQuest(api) {
     if (!JOHNATHON_NPC_IDS.has(npcId)) return;
     const { player } = event;
     if (quest.getStage(player) !== STAGE_SPOKEN_JOHNATHON) return;
-    player.getInventory().deleteNumber(event.itemId, 1);
+    player.getInventory().deleteAtSlot(event.slot, 1);
     api.core.Sounds?.sendSound?.(player, new api.core.Sound(LIQUID_SOUND, 1, 0, 0));
     quest.setStage(player, STAGE_CURED_JOHNATHON);
     talks.play(player, npcId, page(PAGE, "johnathon-using-an-antipoison-on-johnathon"), undefined, event.target ?? null);

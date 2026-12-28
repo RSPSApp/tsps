@@ -413,6 +413,19 @@ test("a capture-confirmed tile moves the source row and its legacy spawn togethe
  assert.deepEqual(importSpawns(source([white]),[elsewhere]).definitions.find(d=>d.location.x===2600),elsewhere,"another tile is not moved");
 });
 
+test("the Eagles' Peak cave's journal and coins move to plane 3, the source row and its legacy spawn together",()=>{
+ const tiles=[[10179,2004,4983,"Feathered journal"],[995,2017,4949,"Coins"],[995,2020,4948,"Coins"]];
+ const rows=source(tiles.map(([id,x,y,page])=>row({page,id,x,y,quantity:1,members:true,location:"[[Eagles' Peak Dungeon]]"})));
+ const legacy=tiles.map(([id,x,y])=>({id,location:{x,y,z:0},amt:1,respawn:100,members:true,description:"kept"}));
+ const moved=legacy.map(d=>({...d,location:{...d.location,z:3}}));
+ const result=importSpawns(rows,legacy);
+ assert.deepEqual(result.definitions,moved);
+ assert.equal(result.report.counts["existing-exact"],3);
+ assert.deepEqual(importSpawns(rows,moved).definitions,moved,"a second run changes nothing");
+ assert.deepEqual(importSpawns(rows,[]).definitions.map(d=>[d.id,d.location.x,d.location.y,d.location.z]),tiles.map(([id,x,y])=>[id,x,y,3]));
+ for (const [id,x,y] of tiles) assert.deepEqual(committed().filter(d=>d.id===id&&d.location.x===x&&d.location.y===y).map(d=>d.location.z),[3]);
+});
+
 test("committed white cog spawns where the recordings add it",()=>{
  const data=JSON.parse(readFileSync(new URL("../data/definitions/ground-items.json",import.meta.url),"utf8"));
  assert.deepEqual(data.filter(d=>d.id===20).map(d=>d.location),[{x:2577,y:9655,z:0}]);

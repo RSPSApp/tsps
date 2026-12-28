@@ -60,7 +60,13 @@ function input(core, { player, packet }) {
   state.credit = Math.min(MAX_PREDICTION_MS, state.credit + Math.max(0, now - state.time));
   state.time = now;
   state.inputAt = now;
-  if (!packet.active) { cancel(core, player, state); return; }
+  if (!packet.active) {
+    // A scene holds the key. While it is down the client must hear that the way is blocked, or it walks on the spot; once it is
+    // let go the client must not, or it keeps the player where they stood and doesn't show them walked by the scene.
+    if (packet.held) state.blocked = !!(packet.dx || packet.dy);
+    cancel(core, player, state);
+    return;
+  }
   if (state.active && (location.getX() !== Math.floor(state.x / 128) ||
       location.getY() !== Math.floor(state.y / 128) || location.getZ() !== state.level ||
       player.getPrivateArea() !== state.privateArea || player.getForceMovement() != null || player.isNeedsPlacement())) {

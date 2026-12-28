@@ -8,18 +8,21 @@ import { isInTouchScrollLayer } from "./widgetTouchScrollInput";
 
 /** cc_settrans: the hover script (onMouseRepeat) that fades a window's resize handle in. */
 const FADE_IN_SCRIPT = 244;
+/** event_comsubid as a script argument: the widget the event is on. */
+const ITSELF = -2147483643;
 
 /**
  * A window's resize handle: a sprite at its edge that shows only while the pointer is on it. A
  * finger leaves it alone, as the cache's can_resize_interface does on mobile: on a phone the world
  * map fills the screen, and a swipe from its edge would shrink it. Its transparency does not tell:
  * a tap on the edge has just faded it in for the next swipe, and the mobile hotkey list and ranked
- * poll rows are dragged by an invisible rectangle.
+ * poll rows are dragged by an invisible rectangle. A handle fades itself in; a title of the clan's Rank
+ * Titles list, which is dragged onto a rank, fades in the backing behind it with the same script.
  */
 function isResizeHandle(widget: any): boolean {
-    const listener = widget.onMouseRepeat;
-    return widget.eventHandlers?.onMouseRepeat?.scriptId === FADE_IN_SCRIPT ||
-        (Array.isArray(listener) && listener[0] === FADE_IN_SCRIPT);
+    const handler = widget.eventHandlers?.onMouseRepeat, listener = widget.onMouseRepeat;
+    return (handler?.scriptId === FADE_IN_SCRIPT && handler.intArgs?.[1] === ITSELF) ||
+        (Array.isArray(listener) && listener[0] === FADE_IN_SCRIPT && listener[2] === ITSELF);
 }
 
 /** cc_setdragdeadtime(^max_32bit_int): the bank's "New tab" button takes drops but is never dragged itself. */

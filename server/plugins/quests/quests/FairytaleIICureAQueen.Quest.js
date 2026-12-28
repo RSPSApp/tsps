@@ -905,7 +905,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     const { player, location } = event;
     const stage = quest.getStage(player);
     if (stage < STAGE_INVESTIGATING) return false;
-    // A lost certificate's copy hides in the right shelf (the Wiki); with it held every shelf is glass (321-346).
+    // A lost certificate's copy hides in the right shelf (the Wiki); with it held every shelf and workbench is glass (321-346).
     const right = !quest.isComplete(player)
       && flag(player, CERT_TAKEN_ATTRIBUTE)
       && !ownsAnywhere(api, player, NUFFS_CERTIFICATE_ITEM_ID)
@@ -1193,7 +1193,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
     // The killer's own claws, never public and gone after 200 ticks (e4097f31 t5746; bd5a527f t8831).
     // Ordinary loot comes from the exported Gorak tables; Goraks suppresses their conditional claw row.
     const spot = npc?.getLocation?.() ?? (location ? new Location(location.x, location.y, location.z) : null);
-    if (spot && groundItems) groundItems.registerLocation(killer, new Item(GORAK_CLAWS_ITEM_ID, 1), spot, killer.getPrivateArea(),
+    if (spot && groundItems) groundItems.registerLocation(killer, new Item(GORAK_CLAWS_ITEM_ID, 1), spot, npc?.getPrivateArea?.(),
       { goesGlobal: false, despawnDelay: GORAK_CLAWS_TICKS });
     killer.setAttribute(GORAK_ATTRIBUTE, 1);
     syncProgress(killer);
@@ -1371,6 +1371,7 @@ module.exports = function registerFairytaleIICureAQueenQuest(api) {
   api.onObjectInteraction("Healing certificate", { Take: handleTakeCertificate });
   api.onObjectInteraction("Potion shelves", { Search: handleShelfSearch });
   api.onObjectInteraction("Potion shelf", { Search: handleShelfSearch });
+  api.onObjectInteraction("Fairy workbench", { Search: handleShelfSearch });
   api.onObjectInteraction("Rune temple sign", { Read: handleReadSign });
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnItem(handleItemOnItem);

@@ -12,6 +12,8 @@
  * PrivateArea over them, as the other raids do.
  */
 
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
+
 const state = { api: null, core: null, ids: null };
 
 function bind(api) {
@@ -450,14 +452,21 @@ function areaSound(area, source, soundId, delay = 0) {
  * Typeless damage now, with its hitsplat this tick: queued damage waits for the target's next
  * turn, a tick late when a room's tick runs after it (an impact that must land as it shows).
  * `attack: false` is a burn's or a rebound's, which doesn't count for the logout timer (docs/logout.md).
+ * `monsterHit`: whether it is a monster's hit, when that isn't as `attack` says: a boss's burn is, a death a room deals isn't
+ * (HitDamage.markMonsterHit). Returns what it takes of the target's hitpoints, for what a boss gets by it.
  */
-function damageNow(target, amount, mask = "RED", { attack = true } = {}) {
+function damageNow(target, amount, mask = "RED", { attack = true, monsterHit = null } = {}) {
   const { HitDamage, HitMask } = core();
-  if (!target || amount <= 0 || target.getHitpoints() <= 0) return;
+  if (!target || amount <= 0 || target.getHitpoints() <= 0) return 0;
   const hit = new HitDamage(Math.trunc(amount), HitMask[mask]);
+  // Marked before it lands: what reduces a monster's hit reads it then.
+  if (attack) hit.markAttack();
+  if (monsterHit !== null) hit.markMonsterHit(monsterHit);
+  const taken = Math.min(target.getHitpoints(), blockNow(target, hit).getDamage());
   target.addTickHit(target.decrementHealth(hit));
   // The hit queue marks this for the hits it applies; this one passes it by.
-  if (attack && target.isPlayer?.() && hit.markAttack().countsAsAttack()) target.getCombat().markHeldHit(null);
+  if (target.isPlayer?.() && hit.countsAsAttack()) target.getCombat().markHeldHit(null);
+  return taken;
 }
 
 /** Typeless damage, queued for the next hit processing. */

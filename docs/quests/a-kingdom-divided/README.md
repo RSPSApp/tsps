@@ -85,6 +85,25 @@ is walked through (the hands' recorded paths need it); a relog when knocked out 
 unlocked the door leads straight in, without the box and the question; the doorway at the entrance leads back to the
 temple; a player saved in the real laboratory before the table is moved to the temple door at login.
 
+## Rose's diary
+
+`plugins/quests/akd/Archive.AKingdomDivided.js`, from `9405d6837b8244138374f753124a1f84` (rev 243, a normal world), ticks 4865-4901.
+It is the only recording of the pocket and the case.
+
+| What | Recorded |
+| --- | --- |
+| In and out | Archeio's and Istoria's Teleport cast as they do outside the quest (4869, 4898): see [Tale of the Righteous](../tale-of-the-righteous/README.md) |
+| Istoria's pocket | "You attempt to pick Istoria's pocket." as the player gets there (4878), and a tick later "You pick Istoria's pocket.", animation 881, sound 2581, the key and stage 32; both lines are spam |
+| The display case | two ticks after the last step (4886, 4888, the arrive delay): the key becomes the diary, stage 34, sound 2419 and an item box, "You unlock the display case and find a diary." |
+
+The cache (varbit 12296) shows Istoria's Pickpocket at 30-32 and the case's Search at 30-34. The Wiki has a lost key stolen
+again (Bluish key) and a lost diary taken from the case again until Martin has it (Display Case).
+
+Ours, not recorded: what is said for a second key, a full inventory, a case without the key or with no diary left; that a
+diary in the bank counts as the player's and a key there does not; that a diary taken again comes with the same words and sound; that the key can be used on the
+case; and that the diary's Inspect, whose words are the Wiki's, is an item box as the receipt's is. Martin still takes the
+quest on at 34 from a player who no longer has the diary.
+
 ## Findings
 
 - **open / unverified** The durable stage ladder uses eight values that the native quest never
@@ -134,9 +153,10 @@ Lawry), 10890 (Martin Holt), 10922 (Fullore), 10943 (Orson) and 11112 (Istoria).
 - **Start:** none played. A fixture account was moved through every durable stage with
   `::quest` to compare the wire value and the helper step; it is not a playthrough.
 - **Wire:** varbit 12296 `akd` in varp 3063 bits 0-8; cache DB row 81 completes at **150**.
-  Stages are sent unchanged: `0, 1, 10, 11, 12, 18, 24, 25, 30, 34, 35, 36, 42, 50, 52, 56,
-  57, 58, 60, 62, 64, 65, 66, 67, 70, 74, 78, 82, 84, 88, 90, 92, 94, 104, 106, 110, 119,
-  122, 138, 146, 148, 150`.
+  Stages are sent unchanged: `0, 1, 10, 11, 12, 18, 22, 24, 25, 30, 34, 35, 36, 42, 50, 52,
+  56, 57, 58, 60, 62, 64, 65, 66, 67, 70, 74, 78, 82, 84, 88, 90, 92, 94, 104, 106, 110, 119,
+  122, 138, 146, 148, 150`. 22 is the Judge of Yama's kill, and 24 the end of the meeting with
+  Councillor Andrews that follows it (recording B, ticks 4181 and 4298).
 - **Rewards (source):** 2 Quest Points, the Book of the Dead and two antique lamps (10,000 XP
   each, level 40+); the plugin matches the Wiki. Not observed live.
 - **Not checked:** the whole route (Martin Holt, Tomas Lawry's house, Fuggy, Judge of Yama,

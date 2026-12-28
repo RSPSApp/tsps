@@ -245,6 +245,37 @@ for (const feather of ["GRYPHON_FEATHER", "STYMPHIKE_FEATHER"]) {
   }
 }
 
+// Wiki, Flighted ogre arrow: 4 feathers per arrow shaft, 0.9 XP per arrow; six at a time.
+// A live recording, normal world: 10 feathers on 8 shafts make 2 at tick 294, and the 2 feathers left are refused at tick 305.
+test("fewer than 24 feathers fletch as many ogre arrow shafts as they cover, and under four say so", () => {
+  answers.started.add("big_chompy_bird_hunting");
+  const cases = [
+    [6, 6, 1, ["You attach four feathers to an ogre arrow shaft."]],
+    [8, 8, 2, ["You attach 8 feathers to 2 ogre arrow shafts."]],
+    [10, 8, 2, ["You attach 8 feathers to 2 ogre arrow shafts."]],
+    [20, 4, 4, ["You attach 16 feathers to 4 ogre arrow shafts."]],
+    [23, 6, 5, ["You attach 20 feathers to 5 ogre arrow shafts."]],
+    [24, 3, 3, ["You attach 12 feathers to 3 ogre arrow shafts."]],
+    [32, 10, 8, ["You attach 24 feathers to 6 ogre arrow shafts.", "You attach 8 feathers to 2 ogre arrow shafts."]],
+  ];
+  for (const [feathers, shafts, made, spam] of cases) {
+    const p = player({ items: { FEATHER: feathers, OGRE_ARROW_SHAFT: shafts } });
+    assert.equal(use(p, "FEATHER", "OGRE_ARROW_SHAFT"), true);
+    if (made > 6) p.menu().execute(I.FLIGHTED_OGRE_ARROW, 28);
+    runTask();
+    assert.equal(p.count("FLIGHTED_OGRE_ARROW"), made, `${feathers} feathers, ${shafts} shafts`);
+    assert.equal(p.count("FEATHER"), feathers - 4 * made);
+    assert.equal(p.count("OGRE_ARROW_SHAFT"), shafts - made);
+    assert.ok(Math.abs(p.xp() - 0.9 * made) < 1e-9, `${p.xp()} XP`);
+    assert.deepEqual(p.spam, spam, `${feathers} feathers, ${shafts} shafts`);
+  }
+  const few = player({ items: { FEATHER: 3, OGRE_ARROW_SHAFT: 6 } });
+  assert.equal(use(few, "FEATHER", "OGRE_ARROW_SHAFT"), true);
+  assert.deepEqual(few.messages, ["You need at least 4 matching feathers to make an ogre arrow."]);
+  assert.equal(few.count("FEATHER"), 3);
+  assert.equal(few.count("OGRE_ARROW_SHAFT"), 6);
+});
+
 test("gryphon feather use is directional; stymphike feather use is reversible", () => {
   for (const [material, output, amount] of [["RUNE_DART_TIP", "RUNE_DART", 10], ["MITHRIL_BOLTS_UNF_", "MITHRIL_BOLTS", 10], ["ARROW_SHAFT", "HEADLESS_ARROW", 15]]) {
     const p = player({ items: { GRYPHON_FEATHER: amount, [material]: amount } });

@@ -46,7 +46,7 @@ before(() => {
         constructor(id, delay) { this.id = id; this.delay = delay; }
         static delayed(id, delay) { return new this(id, delay); }
       },
-      HitDamage: class { constructor(damage, mask) { this.damage = damage; this.mask = mask; } },
+      HitDamage: class { constructor(damage, mask) { this.damage = damage; this.mask = mask; } markMonsterHit() { return this; } getDamage() { return this.damage; } },
       HitMask: { BLUE: 0, RED: 1, GREEN: 2 },
       CombatFactory: { poisonEntity: (entity, severity) => events.push({ name: "poison", severity }) },
       Equipment,

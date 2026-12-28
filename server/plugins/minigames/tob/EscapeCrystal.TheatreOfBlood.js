@@ -187,7 +187,10 @@ function damageApplied({ target, hit }) {
   if (player.__tobEscapedCycle === Shared.cycle()) return;
   if (!raid || raid.member(player).jailed || !raid.players.includes(player)) return;
   const damage = Math.max(0, hit?.getDamage?.() ?? 0);
-  if ((afkFires(player) || ringFires(player, damage)) && escape(player, raid)) player.__tobEscapedCycle = Shared.cycle();
+  if ((afkFires(player) || ringFires(player, damage)) && escape(player, raid)) {
+    player.__tobEscapedCycle = Shared.cycle();
+    hit?.markEscaped?.();
+  }
 }
 
 /** The crystal's settings, for another activity's plugin ("escape-crystal:settings" { player }). */

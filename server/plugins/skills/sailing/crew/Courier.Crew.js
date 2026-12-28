@@ -214,7 +214,7 @@ function boarded({ player, owned }) {
 /** Off the boat with a crate for this port in hand: the crew carry the rest out of the hold. */
 function disembarked(player) {
   const crate = portTasks.heldCrate(player);
-  if (crate === undefined || carrying.has(player)) return;
+  if (crate === undefined || carrying.has(player) || portTasks.settingDown(player) !== undefined) return;
   const here = player.getLocation();
   const dock = portTasks.dockAt(here.getX(), here.getY());
   const owned = dock && boatDockedAt(player, dock.id);

@@ -144,7 +144,7 @@ function workAtStool(player, bench) {
   const stool = stoolOf(bench);
   // Ours: a player who walked off while the nails went in, or whose stool someone else sits on, doesn't sit down.
   if (!stool || player.getMovementQueue().hasPendingWork() || !nextTo(player.getLocation(), stool.getLocation())
-    || [...seats.values()].some(other => other.stool === stool)) return;
+    || [...seats.values()].some(other => other.house === bench.house && other.stool.getLocation().equals(stool.getLocation()))) return;
   const poses = STOOLS.get(stool.getId());
   const target = { house: bench.house, stool, from: player.getLocation().clone(), poses, previousAnimation: player.getSkillAnimation() ?? 0 };
   seats.set(player, target);
@@ -158,6 +158,7 @@ function workAtStool(player, bench) {
     if (seats.get(player) !== target) return;
     player.performAnimation(new Animation(poses.work));
     target.empty = new GameObject(poses.empty, stool.getLocation().clone(), stool.getType(), stool.getFace(), null);
+    target.house.standIns.add(target.empty); // for whoever comes in, or a redraw, while they sit
     for (const occupant of target.house.getPlayers()) occupant.getPacketSender().sendObject(target.empty);
   }));
 }
@@ -186,6 +187,7 @@ function standUp(player) {
   const seat = seats.get(player);
   if (!seat) return;
   seats.delete(player);
+  seat.house.standIns.delete(seat.empty);
   if (player.getSkillAnimation() === seat.poses.ready) {
     player.setSkillAnimation(seat.previousAnimation);
     player.getUpdateFlag().flag(Flag.APPEARANCE);

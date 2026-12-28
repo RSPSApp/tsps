@@ -33,7 +33,7 @@ as started or complete.
 
 - **Start.** Only Rag and Bone Man I is needed. Yes starts it; No changes nothing. Below 40 Slayer or 20 Defence (Wiki)
   a box first warns that skill levels are too low to complete it (rsprox 243/923124 tick 1630 and 243/970714 tick 1794, at
-  15 and 23 Slayer, as read in review; our recording's player had the levels).
+  15 and 23 Slayer, as read in review; our recording's player had the levels). Permanent Deadman ignores the Defence level.
 - **Hand-ins.** After each he says whether more, one or no bones are left (II t5316, t5392, t5612). The Wish-list opens the
   long scroll with the names handed in struck through (II t5327).
 - **Completion** (II t5697): 1 Quest Point, 5,000 Prayer XP, jingle 152, and both the ram skull helm and the bonesack. There is no

@@ -14,13 +14,15 @@ const MAX_MESSAGES = 100;
 const MAX_CHAT = 500;
 const MAX_EVENTS = 200;
 const MAX_VISUALS = 64;
+// A block animation played this soon after a hit is still that fight's block, even if its attacker has been cleared.
+const BLOCK_HIT_TICKS = 6;
 
 /**
  * Every PacketSender method, classified:
  * - "state": kept in the mirror (varbits, interfaces, prompts, ...), readable at any time;
  * - "event": appended to the event log (`sdk.client.read.getClientEvents()`), newest last;
  * - "query": reads the sender's own state, nothing goes to the client;
- * - "presentation": camera, sound and music only, which change nothing a player acts on.
+ * - "presentation": camera, sound, music and map loading only, which change nothing a player acts on.
  */
 const SENDER_METHODS = Object.freeze({
   // State.
@@ -66,10 +68,10 @@ const SENDER_METHODS = Object.freeze({
   sendUrlOpen: "event", holdBusyModal: "event", setBusyModal: "event",
   // Reads of the sender's own state.
   constructor: "query", getCameraState: "query", getChatboxGroupId: "query", getChatboxOwner: "query",
-  getInterruptibleInterfaceOpens: "query", getSubInterfaceAt: "query", getVarbit: "query", getVarp: "query",
+  getInterruptibleInterfaceOpens: "query", getSubInterfaceAt: "query", isSubInterfaceClosed: "query", getVarbit: "query", getVarp: "query",
   getWorldMapPosition: "query", hasInputPrompt: "query", hasInterruptibleInterface: "query",
   hasModalInterface: "query", isBusyModal: "query", isChatboxInterface: "query", isChatboxPauseOff: "query",
-  isChatboxHeld: "query",
+  isChatboxHeld: "query", noteClientVarp: "query",
   isSubInterfaceOpen: "query", isWorldMapOpen: "query", getOpenSubInterfaces: "query",
   // Presentation only.
   restoreCameraState: "presentation", sendAreaSound: "presentation", sendCameraLookAt: "presentation",
@@ -78,6 +80,9 @@ const SENDER_METHODS = Object.freeze({
   sendCameraShake: "presentation", sendCameraSkybox: "presentation", sendCameraTarget: "presentation",
   sendCameraTranslate: "presentation", sendCameraUnlock: "presentation", sendJingle: "presentation",
   sendSong: "presentation", sendSound: "presentation", sendSoundEffect: "presentation",
+  // Bookkeeping: sends nothing.
+  forgetClosedSubInterfaces: "presentation",
+  sendTeleportDestination: "presentation",
 });
 
 // Methods recorded in the event log as well as the state they update, so order is kept.
@@ -166,7 +171,7 @@ function newState() {
   return {
     // The agent MCP's per-call views: emptied by takeMessages / takeClient.
     messages: [], client: emptyClientLog(),
-    animatedAt: -Infinity, consumed: null, vengeanceCastAt: -Infinity, vengeanceSpentAt: -Infinity,
+    animatedAtValue: -Infinity, consumed: null, vengeanceCastAt: -Infinity, vengeanceSpentAt: -Infinity,
     // The SDK's mirror.
     chat: [], chatSeen: 0, chatSerial: 0, senderCalls: 0, clans: {},
     // Ground-item stacks the client was sent (Frames.PlayerSdk: GROUND_ITEMS, GROUND_ITEMS_DELTA), by stack id.
@@ -199,6 +204,23 @@ function track(player, World) {
   tracked.set(player, state);
   const sender = player.getPacketSender();
   const tick = () => World.getProcessCycle?.() ?? 0;
+  // A block animation is the hit's, not the player's, and is left out of "animating" only when a hit belongs to it:
+  // played in a fight, or registered on or after its tick. A block played on its own (a failed pickpocket's stun, a
+  // scripted block) counts as animating like any other animation.
+  const block = { at: -Infinity, inFight: false };
+  Object.defineProperty(state, "animatedAt", {
+    get() {
+      if (block.at === -Infinity) return state.animatedAtValue;
+      const sinceAttacked = player.getCombat?.()?.ticksSinceAttacked?.() ?? Infinity;
+      if (block.inFight || sinceAttacked <= tick() - block.at) return state.animatedAtValue;
+      return Math.max(state.animatedAtValue, block.at);
+    },
+    set(value) {
+      state.animatedAtValue = value;
+      block.at = -Infinity;
+      block.inFight = false;
+    },
+  });
   state.setVar = (kind, id, value) => setVar(state, kind, id, value); // the widget packets that carry varps and varbits
   Widgets.tap(player, state, tick);
   // The frames themselves: ground items are decoded from what the session sends, not read from the server's list.
@@ -290,13 +312,17 @@ function track(player, World) {
     // Messages on another chat channel (spam, an NPC's line) are game messages too.
     sendTypedMessage: (chatType, message, from) => {
       push(state.messages, String(message), MAX_MESSAGES);
-      chat({ type: "typed", chatType, from: from || null, text: String(message) });
+      const text = String(message);
+      if (Frames.CHAT_KINDS[chatType] === "game" && !from) chat({ type: "game", from: null, text });
+      else chat({ type: "typed", chatType, from: from || null, text });
     },
     sendPublicChat: (message, from, playerId) => chat({ type: "public", from, fromIndex: playerId, text: String(message) }),
     sendPrivateMessage: (target, message, size) => {
       const text = player.getPacketSender && core.Misc
         ? core.Misc.ucFirst(core.Misc.textUnpack(Array.from(message), size).toLowerCase()) : "";
-      chat({ type: "private", from: target?.getDisplayName?.() ?? target?.getUsername?.() ?? null, text });
+      const icons = (target?.getChatIcons?.() ?? []).map((icon) => `<img=${icon}>`).join("");
+      const name = target?.getDisplayName?.() ?? target?.getUsername?.() ?? null;
+      chat({ type: "private", from: name == null ? null : `${icons}${name}`, text });
     },
     sendRequestMessage: (chatType, message, from, fromIndex) => chat({ type: "request", chatType, from, fromIndex, text: String(message) }),
     sendSpecialMessage: (...args) => chat({ type: "special", from: null, text: String(args.find((arg) => typeof arg === "string") ?? "") }),
@@ -480,7 +506,14 @@ function track(player, World) {
   const animate = player.performAnimation?.bind(player);
   if (animate) {
     player.performAnimation = (animation) => {
-      if (animation) state.animatedAt = tick();
+      if (animation) {
+        if (animation.getId?.() === player.getBlockAnim?.()) {
+          block.at = tick();
+          block.inFight = (player.getCombat?.()?.ticksSinceAttacked?.() ?? Infinity) <= BLOCK_HIT_TICKS;
+        } else {
+          state.animatedAt = tick();
+        }
+      }
       return animate(animation);
     };
   }

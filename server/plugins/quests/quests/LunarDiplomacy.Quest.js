@@ -87,11 +87,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     Sound,
     Sounds,
   } = api.core;
-  const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, loadTranscripts, questDefenceWaived } = require("../QuestRuntime");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createQuestScenes } = require("../QuestScenes");
   const { tileOf } = require("../../world/LastClick");
   const { createLunarDream } = require("../lunardiplomacy/Dream.LunarDiplomacy");
+  const { createLunarSales } = require("../lunardiplomacy/Sales.LunarDiplomacy");
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
 
   const PAGE = "Lunar Diplomacy";
@@ -113,6 +114,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   // inspect animation at T+1 (4369 at the cannon and the chest, 4368 at the others), the symbol shown
   // from T+3 to T+7, then "Ah-ha! I've found one!" and the rub-out menu; rubbing sets the varbit to 2.
   const PARROT = 3853; // lunar_captains_parrot
+  const PARROT_HAPPY = 7; // lore_bird_chathead_happy: all five of its recorded lines (rsprox 243/975238)
   const SYMBOL_LOCS = new Map([
     [15587, { varbit: 2431, animation: 4368 }], // support, 2224,3793,0
     [17015, { varbit: 2432, animation: 4369 }], // cannon, 2227,3785,3
@@ -553,6 +555,12 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     legacyChallengesAttribute: CHALLENGES_ATTRIBUTE,
   });
 
+  const Sales = createLunarSales(api, {
+    npcIds: ONEIROMANCER_IDS,
+    isComplete: (player) => quest.isComplete(player),
+    transcripts: () => loadTranscripts(api),
+  });
+
   // ==========================================================================
   // State helpers
   // ==========================================================================
@@ -745,7 +753,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       questComplete(player, "shilo_village") &&
       skills.getMaxLevel(Skill.HERBLORE) >= 5 &&
       skills.getMaxLevel(Skill.CRAFTING) >= 61 &&
-      skills.getMaxLevel(Skill.DEFENCE) >= 40 &&
+      (skills.getMaxLevel(Skill.DEFENCE) >= 40 || questDefenceWaived(api, player)) &&
       skills.getMaxLevel(Skill.FIREMAKING) >= 49 &&
       skills.getMaxLevel(Skill.MAGIC) >= 65 &&
       skills.getMaxLevel(Skill.MINING) >= 60 &&
@@ -978,7 +986,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       "",
       "I must have completed <col=800000>The Fremennik Trials</col>, <col=800000>Lost City</col>,",
       "<col=800000>Rune Mysteries</col> and <col=800000>Shilo Village</col>, and have 5 Herblore,",
-      "61 Crafting, 40 Defence, 49 Firemaking, 65 Magic, 60 Mining and",
+      `61 Crafting, ${questDefenceWaived(api, player) ? "" : "40 Defence, "}49 Firemaking, 65 Magic, 60 Mining and`,
       "55 Woodcutting.",
     ];
   }
@@ -1223,7 +1231,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
 
   function selectOneiromancer(player) {
     const stage = stageOf(player);
-    if (stage >= STAGE_COMPLETE) return "post-quest-talking-to-the-oneiromancer-after-the-quest";
+    if (stage >= STAGE_COMPLETE) return Sales.variant;
     if (stage >= STAGE_DEFEATED) return "finishing-up-talking-to-the-oneiromancer-after-defeating-me";
     if (stage >= STAGE_DREAM) {
       if (Dream.allWon(player)) {
@@ -1651,7 +1659,10 @@ module.exports = function registerLunarDiplomacyQuest(api) {
     const text = String(event.text ?? "");
     const stage = stageOf(player);
     // The Wiki's transcript names the parrot but gives it no id, so its line would show no head.
-    if (event.step?.speaker === "Parrot") event.speakerId = PARROT;
+    if (event.step?.speaker === "Parrot") {
+      event.speakerId = PARROT;
+      event.expression = PARROT_HAPPY;
+    }
     const sail = sailForLine(player, npcId, text);
     if (sail) {
       event.pauseTicks = sail.pauseTicks;
@@ -2648,6 +2659,11 @@ module.exports = function registerLunarDiplomacyQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onNpcDialogueCondition(Sales.answerCondition);
+  api.onCustomEvent("npc-dialogue:condition", Sales.handleCondition);
+  api.onCustomEvent("npc-dialogue:line", Sales.handleLine);
+  api.onCustomEvent("npc-dialogue:menu", Sales.handleMenu);
+  api.onCustomEvent("npc-dialogue:action", Sales.handleAction);
   api.onNpcInteraction(talkToBrundt);
   api.onCustomEvent("seal-of-passage:owned", (event) => { if (event?.player) event.owned = sealOwned(event.player); });
   api.onCustomEvent("npc-dialogue:condition", handleCondition);

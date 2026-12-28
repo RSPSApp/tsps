@@ -6,6 +6,7 @@ const { died } = require("../../world/Landing");
 module.exports = function registerDragonSlayerQuest(api) {
   const { Skill, Item, Location, Animation, Graphic, GameObject, ForceMovement, TaskManager, CountdownTask, TemplatedInstanceArea, DialogueChainBuilder, Area, Boundary, ChatType, CombatSpells, CombatType, MagicCombatMethod, PendingHit, Projectile, ActionDialogue, StatementDialogue, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { closeSideTabs, reopenSideTabs, holdSceneClicks } = require("../QuestScenes");
+  const { settleAtShutdown } = require("../QuestShutdown");
   const { registerQuest, startTranscript, getRegisteredQuests, loadTranscripts, questStartMessage } = require("../QuestRuntime");
 
   const GUILDMASTER_NPC_ID = NpcIdentifiers.GUILDMASTER;
@@ -699,6 +700,14 @@ module.exports = function registerDragonSlayerQuest(api) {
     // The journey or the route map.
     player.getPacketSender().sendInterfaceRemoval();
   }
+  /** A server stop: the copy goes with the server, so the player is saved where a logout leaves them. */
+  function leaveSceneAtShutdown(player) {
+    const scene = scenes.get(player);
+    if (!scene || player.getArea() !== scene) return;
+    scene.leave(player, false);
+    player.moveTo(scene.returnTile);
+    player.getPacketSender().sendInterfaceRemoval();
+  }
   function cleanup({player}) {
     pendingStart.delete(player);
     const scene = scenes.get(player);
@@ -1263,7 +1272,14 @@ module.exports = function registerDragonSlayerQuest(api) {
       if (stage < STAGE_OZIACH || oracleState(player) < 2 || !hasItem(player, itemId)) return;
       const bit = OFFERINGS.indexOf(itemId);
       if (offerings(player) & (1 << bit)) { player.sendMessage("You have already put that into the opening in the door."); return; }
-      player.getInventory().deleteNumber(itemId, 1);
+      const inventory = player.getInventory();
+      const slot = event.itemSlot;
+      if (inventory.get(slot)?.getId() !== itemId) return;
+      if (itemId === ITEM.wizardMindBomb) {
+        inventory.setItem(slot, new Item(ItemIdentifiers.BEER_GLASS, 1)).refreshItems();
+      } else {
+        inventory.deleteAtSlot(slot, 1);
+      }
       player.setAttribute(OFFERINGS_ATTRIBUTE, offerings(player) | (1 << bit));
       player.getPacketSender().sendVarbit(OFFERING_VARBITS[bit], 1);
       player.sendMessage([
@@ -2100,6 +2116,7 @@ module.exports = function registerDragonSlayerQuest(api) {
   api.onPlayerLogin(syncState);
   api.onPlayerMapSquareChange(handleMapSquareChange);
   api.onPlayerLogout(cleanup);
+  settleAtShutdown(api, leaveSceneAtShutdown);
   api.onCustomEvent("player:died", handleDied);
   holdSceneClicks(api, (player) => scenes.has(player));
   api.onPlayerDisconnect(cleanup);

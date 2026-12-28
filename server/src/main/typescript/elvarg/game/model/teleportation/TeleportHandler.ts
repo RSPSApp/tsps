@@ -111,7 +111,8 @@ class TeleportTask extends Task {
  *   2. `confirm(player, destination, go, wildernessLevel, { item, refused })`: content may ask first (the boat-at-sea
  *      warning, All Settings 471); `go` runs at once when nothing asks, else on the player's yes.
  *   3. Inside `go`: use the item up (a charge, the tablet, the runes), then `teleport` (or the teleport's own
- *      movement, such as the home-teleport cast or the ectophial's pour).
+ *      movement, such as the home-teleport cast or the ectophial's pour; that one calls `announceDestination` once
+ *      it can't be called off, so the client loads the map in time: docs/teleport-loading.md).
  *
  *   if (!TeleportHandler.checkReqs(player, target, WILDERNESS_LEVEL)) return;
  *   TeleportHandler.confirm(player, target, (carried) => {
@@ -164,8 +165,18 @@ export class TeleportHandler {
             Sounds.sendSound(player, sound);
         }
         if (options.busy) player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+        TeleportHandler.announceDestination(player, targetLocation);
         TaskManager.submit(new TeleportTask(player, targetLocation, teleportType, onArrival, onMiddle));
         player.getClickDelay().reset();
+    }
+
+    /**
+     * Lets the player's client build the map at the destination before they land. For a teleport that can no longer be
+     * called off: `teleport` does it as it starts, a cast of its own (HomeTeleportSequence) once it is locked in.
+     */
+    public static announceDestination(player: Player, destination: Location): void {
+        // Test doubles of the sender have only the methods their test looks at.
+        player.getPacketSender().sendTeleportDestination?.(destination);
     }
 
     /**

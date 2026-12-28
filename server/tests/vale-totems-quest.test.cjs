@@ -54,6 +54,7 @@ function fakeApi() {
     persistAttribute() {},
     onPlayerLogin: (handler) => hooks.login.push(handler),
     onPlayerLogout() {},
+    onServerShutdown() {},
     onPlayerMapSquareChange() {},
     onItemOnNpc() {},
     onServerStartup() {},

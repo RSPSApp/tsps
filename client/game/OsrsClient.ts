@@ -1699,7 +1699,7 @@ export class OsrsClient {
             getSeqFrameLoader: () => this.seqFrameLoader,
             getBasTypeLoader: () => this.basTypeLoader,
             getSkeletalSeqLoader: () => this.skeletalSeqLoader,
-            varManager: this.varManager,
+            getVarManager: () => this.varManager,
             widgetManager: this.widgetManager,
             playerEcs: this.playerEcs,
             getControlledPlayerServerId: () => this.controlledPlayerServerId,
@@ -3584,6 +3584,11 @@ export class OsrsClient {
                             this.executeScriptListener(widget as any, listener),
                     })
                 ) {
+                    return;
+                }
+                if (message.channel === "teleport:destination") {
+                    const { x, y, level } = message.data;
+                    if ([x, y, level].every(Number.isInteger)) this.renderer?.prepareTeleport(x as number, y as number, level as number);
                     return;
                 }
                 const renderer=this.renderer as any;
@@ -7581,7 +7586,14 @@ export class OsrsClient {
 
             // Phase 6: Loading sounds (audio systems)
             await showPhase(55, "Loading sounds...");
-            this.soundEffectLoader = new SoundEffectLoader(cache.info, this.cacheSystem, audioDecoder);
+            this.soundEffectLoader = new SoundEffectLoader(
+                cache.info,
+                this.cacheSystem,
+                audioDecoder,
+                this.js5
+                    ? (indexId, archiveId) => this.js5!.requestGroup(indexId, archiveId, true)
+                    : undefined,
+            );
             this.soundEffectSystem = this.soundEffectLoader.available()
                 ? new SoundEffectSystem(this.soundEffectLoader)
                 : undefined;
@@ -8880,6 +8892,10 @@ export class OsrsClient {
 
         if (block.typeCustomisation) {
             this.applyNpcTypeCustomisation(serverId, block.typeCustomisation);
+        }
+
+        if (block.enabledOps !== undefined && ecsId !== undefined) {
+            this.npcEcs.setEnabledOps(ecsId, block.enabledOps);
         }
 
         if (Array.isArray(block.baseAnimations) && ecsId !== undefined) {

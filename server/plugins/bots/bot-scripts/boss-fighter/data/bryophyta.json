@@ -2,8 +2,9 @@
   "id": "bryophyta",
   "name": "Bryophyta",
   "npc": "Bryophyta",
-  "restingStyle": "melee",
   "safeHitpoints": 35,
-  "bank": { "x": 3253, "y": 3420, "z": 0 },
-  "alwaysLoot": ["Mossy key", "Bryophyta's essence"]
+  "alwaysLoot": [
+    "Mossy key",
+    "Bryophyta's essence"
+  ]
 }

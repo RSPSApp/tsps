@@ -1,4 +1,5 @@
 import { notifyActorGraphic } from "../../game/ActorEventHooks";
+import { DEFAULT_SERVER_TICK_MS } from "../../network/serverConnection/constants";
 import { getClientCycle } from "../../network/ServerConnection";
 import type { WebGLMapSquare } from "../WebGLMapSquare";
 import type { WebGLOsrsRenderer } from "../WebGLOsrsRenderer";
@@ -350,7 +351,9 @@ export class GfxManager {
             startTimeMs: undefined,
             durationMs,
             endTimeMs: undefined,
-            chained,
+            // Only bridge jitter for graphics that span a tick. Shorter pulses
+            // finish their sequence and leave a visible gap before the next one.
+            chained: chained && durationMs !== undefined && durationMs >= DEFAULT_SERVER_TICK_MS,
             chainKey,
             world: {
                 tileX: tile.x | 0,

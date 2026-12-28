@@ -71,6 +71,8 @@ function command({ player, parts }) {
   }
   return true;
 }
+/** A creature with no combat level (0) goes by its name alone. */
+function named(name, level) { return level > 0 ? `${name} (level ${level})` : name; }
 function send(player, data) { player.getSession().sendClientPacket(api.core.encodePluginMessage(CHANNEL, data)); }
 function clear(player) {
   selections.delete(player);
@@ -95,7 +97,7 @@ function findRows(player, variants) {
   const npcIds = variants.map(row => row.id), { name, level } = variants[0];
   const { points, limited } = knownSpawns(api.core, player, npcIds);
   if (!points.length) {
-    player.getPacketSender().sendMessage(`No known spawn locations for ${name} (level ${level}).`);
+    player.getPacketSender().sendMessage(`No known spawn locations for ${named(name, level)}.`);
     return;
   }
   const selected = { npcId: npcIds[0], npcIds, name, level, points, limited, index: 0, expiresAt: Date.now() + PIN_LIFETIME_MS };
@@ -104,7 +106,7 @@ function findRows(player, variants) {
   const sender = player.getPacketSender();
   if (!sender.isWorldMapOpen()) sender.toggleWorldMap();
   renderNavigation(player);
-  sender.sendMessage(`${name} (level ${level}): ${points.length} known locations${limited ? ' (list limited)' : ''}. Use Previous and Next to visit their map locations.`);
+  sender.sendMessage(`${named(name, level)}: ${points.length} known locations${limited ? ' (list limited)' : ''}. Use Previous and Next to visit their map locations.`);
 }
 function sendSelection(player, selected) {
   const { npcId, name, level, points, limited, expiresAt, index } = selected;
@@ -116,7 +118,7 @@ function renderNavigation(player) {
   const sender = player.getPacketSender();
   if (!sender.isSubInterfaceOpen(Navigation.GROUP_ID)) sender.sendSubInterface(Navigation.HOST_UID, Navigation.GROUP_ID, 1);
   const { points, index, name, level, npcIds, limited } = selected, point = points[index];
-  sender.sendString(`${name} - Level ${level}${npcIds.length > 1 ? ` (${npcIds.length} variants)` : ''}`, Navigation.uid(Navigation.C.TITLE));
+  sender.sendString(`${name}${level > 0 ? ` - Level ${level}` : ''}${npcIds.length > 1 ? ` (${npcIds.length} variants)` : ''}`, Navigation.uid(Navigation.C.TITLE));
   sender.sendString(`Location ${index + 1} of ${points.length}${limited ? ' (list limited)' : ''}`, Navigation.uid(Navigation.C.STATUS));
   sender.sendString(`Tile ${point.x}, ${point.y} - Floor ${point.plane}`, Navigation.uid(Navigation.C.POSITION));
 }

@@ -619,6 +619,8 @@ full-inventory line, which no capture shows.
   itself - the line, the form and 9779 - comes the tick after that hit (2231 -> 2232; the heal 2234, the vanish 2236 and
   the hop 2237). Writing 0 hitpoints does not re-enter the fall: a flag marks the transition, so the death still comes
   from the last blow.
+- **His next target** after a special is the player closest to his centre tile; of several as close, the one with the
+  highest single defence bonus, half as much again with Dinh's bulwark on, then the first in the party (Wiki, Mod Ash).
 - **A full attack cycle after the memory blast.** He reappears and attacks 6 ticks later (one cycle), where the room
   attacked 1-2 ticks later, which is the "too fast after a special" a player feels.
 - **His hit reaction** is `toa_akkha_defend_01` (5688) as an area sound of range 10 at his feet, once per hitsplat that
@@ -1010,6 +1012,9 @@ The first version was written without access to the Wiki or the cache, so it fol
   - A palm bite is 2–5 from a solo palm in that capture: of its 31 bites the splats read 2 ten times, 3 seven, 4 nine
     and 5 five. The public rooms' eight solo bites are 3, 4 and 5, so 3–5 is the floor the archive itself shows; the
     party figures below stay a fit.
+  - A failed attempt leaves the water container in the inventory, emptied, and the pair on the floor where it lies. In a solo
+    capture (rev 243) the container stays through the reset and goes only as the raid is left; the next attempt's 16 trap
+    hits spill nothing, where all 23 taken with water in the first one did (the container read 13 % just before it failed).
   - From OpenRune: crocodiles enter from one of three sides, a wave comes every 46–50 ticks, and they wake 4 ticks after spawning.
 - **Invocations:**
   - On a Diet blocks all food, honey locusts and Guthix rest included, but not Saradomin brews (Wiki, Changes: hotfix of

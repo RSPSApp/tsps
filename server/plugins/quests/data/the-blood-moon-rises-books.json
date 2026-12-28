@@ -1,0 +1,896 @@
+{
+  "books": {
+    "_source": "Book 392 text. Recorded (each line and page as live sent it): Squire's Journal, rsprox 4288 rev 239 lines 33884-33997 (ticks 1828-1830), also p1 29010-29099; Ivandis' Writings, rsprox 4288 lines 40626-41092 (ticks 2470-2476), also p1 32774-33164; Essiandar's notes, Blood_moon_rises_p1 (rev 241) lines 31609-31853 (ticks 1829-1843). Not recorded: Scruffy notebook, Pious Proceedings, The Life of Friar and From Misthalin to Morytania take their words from the live OSRS Wiki transcripts (Transcript:<item>, fetched whole; the offline snapshot's copies end a paragraph early), laid out as the recorded books are: lines wrapped at 200px of q8_full (the book's text font, cache fontmetrics 497; every recorded break of these books fits that width), the italic intro alone on page 1 in <col=600000>, the text from page 2 with a blank line between paragraphs. Their titles are the item names (Ours). Sarl's journal has no book: the Wiki gives one box of text.",
+    "essiandars_notes": {
+      "title": "Essiandar's notes",
+      "spreads": [
+        [
+          [
+            "<col=600000>*These notes seem to have",
+            "<col=600000>been written by Essiandar",
+            "<col=600000>Gar. They start out as a",
+            "<col=600000>diary written in daily, but",
+            "<col=600000>they become more scarce",
+            "<col=600000>and hastily written as time",
+            "<col=600000>goes on, eventually coming to",
+            "<col=600000>a total stop shortly before the",
+            "<col=600000>Salve was blessed.*</col>"
+          ],
+          [
+            "We've made it through",
+            "another day, and pushed",
+            "those foul vampyres back",
+            "once more. They've retreated",
+            "back past the river, and",
+            "they're weaker now than",
+            "we've ever seen them",
+            "before... Still, I've no doubt",
+            "they see us as the same. The",
+            "constant uphill battle has been",
+            "tiring, and we can only keep",
+            "pushing for so much longer.",
+            "",
+            "However this fight goes, we",
+            "must secure the river and"
+          ]
+        ],
+        [
+          [
+            "ensure it can never be",
+            "breached again by these",
+            "unholy forces. That in itself",
+            "is sure to be... a challenge, to",
+            "say the least.",
+            "",
+            "Fortunately, Iriandul still has",
+            "a trusty steed at the ready.",
+            "While we've been setting up",
+            "camp for the night, he has",
+            "ridden west once more to",
+            "gather supplies. He is lucky.",
+            "It has been a long time since",
+            "the rest of us have seen true",
+            "civilisation, and it may well be"
+          ],
+          [
+            "that we never will again."
+          ]
+        ]
+      ]
+    },
+    "scruffy_notebook": {
+      "title": "Scruffy notebook",
+      "spreads": [
+        [
+          [
+            "<col=600000>*This book appears to have",
+            "<col=600000>belonged to Derygull",
+            "<col=600000>Templeton and was used to",
+            "<col=600000>document his day to day life,",
+            "<col=600000>from times back home right",
+            "<col=600000>up to the day he died. Most",
+            "<col=600000>of it seems to be of little",
+            "<col=600000>relevance, but one bit looks",
+            "<col=600000>like it could at least be of",
+            "<col=600000>passing interest.*</col>"
+          ],
+          [
+            "The days are getting",
+            "longer... but sadly, not the",
+            "daylight. To think, my family",
+            "were saving a seat for me at",
+            "the table, thinking I'd be back",
+            "after a week. We left on a",
+            "bad foot, but I hope that they",
+            "know I'd be home in an",
+            "instant if I could.",
+            "",
+            "Alas, home is an almost",
+            "strange concept now. It's",
+            "been so long since we set out",
+            "on this mission... So much",
+            "has changed since then. Sarl"
+          ]
+        ],
+        [
+          [
+            "had barely been initiated.",
+            "Heck, Essiandar still had",
+            "some brown in her now",
+            "totally white hair. Look at us",
+            "all now.",
+            "",
+            "It feels like the end may",
+            "finally be near though. I hope",
+            "that is the case. If we don't",
+            "succeed soon, I fear for what",
+            "must come next."
+          ],
+          []
+        ]
+      ]
+    },
+    "from_misthalin": {
+      "title": "From Misthalin to Morytania",
+      "spreads": [
+        [
+          [
+            "<col=600000>*This book appears to have",
+            "<col=600000>been written to document",
+            "<col=600000>Iriandul Caistlyn's travels",
+            "<col=600000>and experiences in leading",
+            "<col=600000>the Seven Priestly Warriors",
+            "<col=600000>on their mission. Written",
+            "<col=600000>somewhat as a slightly",
+            "<col=600000>dramatised, novelistic diary,",
+            "<col=600000>most of it seems to be of",
+            "<col=600000>little relevance, but what bits",
+            "<col=600000>you do read are of some",
+            "<col=600000>interest at least.*</col>"
+          ],
+          [
+            "The battlefront was",
+            "unrelenting. At one point, I",
+            "wasn't sure I'd be seeing",
+            "another day... that any of us",
+            "would be. Some leader I'd be",
+            "if I'd let us all fall, but the",
+            "winding paths here don't",
+            "make for much of a strategic",
+            "position.",
+            "",
+            "The day has been long, but I",
+            "don't expect they'll be getting",
+            "any shorter... We must take",
+            "the time now to rest while we",
+            "can. While the battle may be"
+          ]
+        ],
+        [
+          [
+            "over for now, that is provided",
+            "we're fortunate enough that",
+            "they stay back, we will soon",
+            "need to move forwards once",
+            "more. We need to establish a",
+            "proper foothold for our work",
+            "to be successful. We can't",
+            "just keep fighting forever.",
+            "",
+            "As I reflect now, I realise I",
+            "must thank Saradomin... If it",
+            "hadn't been for Sarl and that",
+            "trusty mace of his today, I",
+            "doubt I'd be writing these",
+            "words."
+          ],
+          []
+        ]
+      ]
+    },
+    "life_of_friar": {
+      "title": "The Life of Friar",
+      "spreads": [
+        [
+          [
+            "<col=600000>*This book seems to have",
+            "<col=600000>been used for the writings of",
+            "<col=600000>Friar Twiblick. Rather than a",
+            "<col=600000>biographical journal, it seems",
+            "<col=600000>Friar instead took pride in",
+            "<col=600000>filling it with anecdotal",
+            "<col=600000>thoughts and his day to day",
+            "<col=600000>musings. However, one",
+            "<col=600000>particular entry catches your",
+            "<col=600000>eye.*</col>"
+          ],
+          [
+            "I always thought that the",
+            "Temple Knights were bound",
+            "to be clean shaven. I never",
+            "quite knew why, or if it was",
+            "a truly written rule for that",
+            "matter, but I'd been under",
+            "that impression all the same...",
+            "",
+            "Taverley was never the",
+            "warmest town, but the",
+            "difference here is much",
+            "bigger than I'd expected. As",
+            "the nights get longer, the",
+            "days are sure enough getting",
+            "colder, and even those little"
+          ]
+        ],
+        [
+          [
+            "bits of warmth go a long",
+            "way. The breeze from across",
+            "the Salve is starting to get to",
+            "me, and that bushy rug on",
+            "Derygull's face sure does",
+            "seem comforting right about",
+            "now!",
+            "",
+            "Ah well, lesson learnt for the",
+            "next mission, I suppose."
+          ],
+          []
+        ]
+      ]
+    },
+    "pious_proceedings": {
+      "title": "Pious Proceedings",
+      "spreads": [
+        [
+          [
+            "<col=600000>*Seemingly written by",
+            "<col=600000>Erysail the Pious, this book",
+            "<col=600000>details some of the more",
+            "<col=600000>monotonous parts of the lives",
+            "<col=600000>of the Seven Priestly",
+            "<col=600000>Warriors, the oaths they've",
+            "<col=600000>sworn, and more... The book",
+            "<col=600000>remains a largely factual",
+            "<col=600000>account, but on one page, a",
+            "<col=600000>more opinionated view comes",
+            "<col=600000>across.*</col>"
+          ],
+          [
+            "The Temple Knights are to",
+            "be made up of the most",
+            "devout followers of",
+            "Saradomin. How else could",
+            "they be trusted to bring",
+            "about his will? One would",
+            "have to be naive to think that",
+            "anybody else could truly",
+            "understand the purpose we're",
+            "serving.",
+            "",
+            "Twiblick was said to be",
+            "converted. We were clearly",
+            "told this when questions were",
+            "first raised of a Taverley"
+          ]
+        ],
+        [
+          [
+            "born druid joining the",
+            "organisation. However, the",
+            "different prayers that he",
+            "speaks as every night comes,",
+            "clutching his Guthixian",
+            "charms, seem to tell a",
+            "different story. The more",
+            "likely explanation seems to be",
+            "what I heard whispered, that",
+            "he was just too good to turn",
+            "down. Saradomin's warriors",
+            "would surely have been",
+            "enough though, without",
+            "relying on this outside help."
+          ],
+          [
+            "Still, it does seem that he is",
+            "worthy of some grace...",
+            "Whether or not he should",
+            "have been initiated in the first",
+            "place, and while we don't",
+            "quite see eye to eye, Friar",
+            "certainly has been a useful",
+            "addition to this operation."
+          ]
+        ]
+      ]
+    },
+    "squires_journal": {
+      "title": "Squire's Journal",
+      "spreads": [
+        [
+          [
+            "<col=600000>*This journal appears to have",
+            "<col=600000>once belonged to a squire to",
+            "<col=600000>Ivandis Seergaze. Most of it",
+            "<col=600000>appears to contain nothing of",
+            "<col=600000>note, but Ivan has clearly",
+            "<col=600000>marked the final entry.*</col>"
+          ],
+          [
+            "Ivandis has gone. His last",
+            "duty is what he called it.",
+            "Duty? More like suicide. To",
+            "kill Lowerniel Drakan? It",
+            "didn't make sense. The Salve",
+            "had been blessed. The war",
+            "had been won. Why did he",
+            "need to go and kill Drakan?",
+            "The truth soon became clear.",
+            "",
+            "Before he left, Ivandis tasked",
+            "us with building a temple",
+            "over the source of the Salve.",
+            "However, to me, he had an",
+            "additional request. He gave"
+          ]
+        ],
+        [
+          [
+            "me a book. Inside he'd",
+            "documented the events",
+            "leading up to the Salve being",
+            "blessed. He told me it must",
+            "be preserved. That it was my",
+            "job to do so.",
+            "",
+            "I never should have opened",
+            "it. I never should have",
+            "discovered the truth of what",
+            "they did. What he did. And",
+            "yet, this was his final request",
+            "of me. I can't destroy it, no",
+            "matter how much I'd like to.",
+            "Instead, I will ensure it"
+          ],
+          [
+            "remains hidden. I will hide it",
+            "within the very temple we are",
+            "to build, so that only the",
+            "worthy can find it: Those",
+            "who stand by the word that",
+            "the rest of the warriors",
+            "swore."
+          ]
+        ]
+      ]
+    },
+    "ivandis_writings": {
+      "title": "Ivandis' Writings",
+      "spreads": [
+        [
+          [
+            "It is often said that to take",
+            "on the mantle of a Temple",
+            "Knight is to make the",
+            "ultimate sacrifice. For most,",
+            "the meaning is clear: we lay",
+            "down our lives in",
+            "Saradomin's name so that the",
+            "world will know peace. The",
+            "truth, however, is far less",
+            "simple, and rarely",
+            "understood. Iriandul once",
+            "summed it up the best to me:",
+            "our sacrifice is not that of",
+            "the body, but that of the soul."
+          ],
+          [
+            "Iriandul now lies dead, along",
+            "with my other brothers and",
+            "sisters. Of the seven of us",
+            "sent here, only I remain.",
+            "The Temple Knight tenets",
+            "are clear: the events of the",
+            "last few days must be",
+            "documented. As the last",
+            "survivor, it is now my duty",
+            "to do so.",
+            "",
+            "We were originally dispatched",
+            "to the Salve with a clear",
+            "directive: to secure the river",
+            "against the vampyre threat."
+          ]
+        ],
+        [
+          [
+            "To those that travelled and",
+            "fought with us, the hope in",
+            "this was clear: that victory",
+            "would be achieved through",
+            "the total destruction of the",
+            "vampyres. In truth, the",
+            "likelihood of such an outcome",
+            "was always remote.",
+            "",
+            "Instead, our primary focus",
+            "was more unsettling: to",
+            "conduct research and gather",
+            "materials related to the",
+            "vampyre practice of",
+            "haemalchemy. The savants"
+          ],
+          [
+            "believed haemalchemy to be",
+            "the key to vampyrification,",
+            "but more importantly, also",
+            "the key to overcoming the",
+            "vampyres.",
+            "",
+            "Through our efforts, the",
+            "savants were able to design",
+            "what could only be described",
+            "as a blood ritual. This magic",
+            "would secure the Salve for",
+            "centuries, preventing any",
+            "vampyre from crossing it.",
+            "The duty to conduct this",
+            "ritual, and the burden that"
+          ]
+        ],
+        [
+          [
+            "came with it, fell upon us",
+            "Temple Knights.",
+            "",
+            "We prepared the ritual",
+            "directly over the source of",
+            "the Salve. For the sake of",
+            "our companions, we ensured",
+            "the profane elements",
+            "remained hidden. As far as",
+            "they were concerned, it was",
+            "a holy consecration overseen",
+            "by Saradomin himself.",
+            "",
+            "With everything prepared, we",
+            "started the incantations, but"
+          ],
+          [
+            "we were quickly set upon by",
+            "the enemy in force. They",
+            "fought with more ferocity",
+            "than we'd ever encountered,",
+            "almost like the ritual itself was",
+            "calling to them.",
+            "",
+            "Derygull was the first to fall.",
+            "One by one, my other",
+            "brothers and sisters joined",
+            "him, along with many of our",
+            "brave companions. And yet,",
+            "their sacrifice was not in",
+            "vain. In spite of the enemies",
+            "attempts, the ritual was a"
+          ]
+        ],
+        [
+          [
+            "success.",
+            "",
+            "As the battle ended, I",
+            "watched as any vampyres",
+            "attempting to cross the water",
+            "fell and writhed in pain,",
+            "before being engulfed by",
+            "unholy magic. It was over.",
+            "At least, that's how it seemed",
+            "at the time.",
+            "",
+            "We set to work on burying",
+            "the dead, with me personally",
+            "tending to my fallen brothers",
+            "and sisters. I laid them to"
+          ],
+          [
+            "rest around the well where",
+            "we conducted the ritual, so",
+            "that they may watch over the",
+            "Salve forever more.",
+            "",
+            "It was only a day after the",
+            "ritual when I realised",
+            "something was wrong. When",
+            "I woke, I felt a sickness",
+            "inside me. A pain. A hunger.",
+            "I may have survived the",
+            "ritual, but it seems now that",
+            "was no blessing, but a curse.",
+            "There was only one",
+            "explanation: vampyrification."
+          ]
+        ],
+        [
+          [
+            "I will not become my mortal",
+            "enemy. I will not let my",
+            "companions watch as I",
+            "become the thing they swore",
+            "to destroy. Death is the only",
+            "release for me now, but there",
+            "is one final thing I must do",
+            "before it takes me.",
+            "",
+            "While our conflict with the",
+            "vampyres focused on this side",
+            "of Salve, the materials we",
+            "needed required various",
+            "scouting missions deep into",
+            "enemy territory. One of"
+          ],
+          [
+            "those missions mapped the",
+            "tunnels found deep beneath",
+            "Morytania, including one",
+            "going right under Castle",
+            "Drakan. And so, my path is",
+            "clear. I will travel into that",
+            "dark land one final time. I",
+            "will use that tunnel to enter",
+            "Drakan's home. And there, I",
+            "will finally put an end to him.",
+            "",
+            "In truth, the odds of success",
+            "are remote, but in many",
+            "ways, that is irrelevant. No",
+            "matter what happens, the"
+          ]
+        ],
+        [
+          [
+            "Salve is secure, and our",
+            "home is safe. My family will",
+            "live on, and I will not. And",
+            "even if I fail to kill Drakan, I",
+            "know his day will come, for I",
+            "know that no matter what,",
+            "hope will always prevail."
+          ],
+          []
+        ]
+      ]
+    },
+    "sarls_journal_box": "While the cover of this book has remained largely intact, with Sarl Dunegun's name written on the front, the inside pages look as though they were dropped face down in a puddle. They're totally illegible."
+  },
+  "journal": {
+    "_source": "rsprox 4288 rev 239 (rsprox-4288-rev239.txt), the journal (119) as live sent it at each open: line 144955 at myq6 78; 261903 and 263746 at myq6 112, before and after talking to Vanescula in the Palace Dungeon; 408425 at myq6 144; 448740 at myq6 164. No Blood_moon_rises_p1-p6 file opens the journal, and the Wiki has no journal transcript. Each paragraph keeps the lines live sent: `struck` (<str>) once its step is done, `current` (navy <col=000080>, <col=800000> highlights) while it is the step being done; a form no open shows is absent. In order.",
+    "paragraphs": {
+      "cathedral": {
+        "struck": [
+          "<str>I encountered Sarius Guile, the former servant of Vanescula",
+          "<str>Drakan, in the Icyene Graveyard. She told me that Lowerniel",
+          "<str>Drakan had both Vanescula and Safalaan Hallow as his",
+          "<str>prisoners, and that he had ordered all vampyres to attend a",
+          "<str>gathering outside Castle Drakan."
+        ]
+      },
+      "hideout-trip": {
+        "struck": [
+          "<str>I travelled to the Myreque Hideout below Old Man Ral's home in",
+          "<str>Meiyerditch to discuss things with Ivan Strom. He was",
+          "<str>reluctant, but agreed to travel with me in disguise to Castle",
+          "<str>Drakan to investigate the gathering."
+        ]
+      },
+      "gathering": {
+        "struck": [
+          "<str>Ivan and I attended the gathering at Castle Drakan. There,",
+          "<str>Lowerniel Drakan himself announced a plan for the vampyres",
+          "<str>to return to their original home, Vampyrium. He revealed that",
+          "<str>for them to do so, he had created a portal to Vampyrium using",
+          "<str>Safalaan's half-icyene blood as a catalyst. However, he also",
+          "<str>revealed that Safalaan's blood wouldn't provide enough",
+          "<str>power alone to transport all of the vampyres. As such, he",
+          "<str>announced his intention to host an old vampyre festival",
+          "<str>called the Night of the Blood Moon, where the humans of",
+          "<str>Morytania would be hunted for their blood. Drakan then left",
+          "<str>for Vampyrium, but not before revealing Ivan and I to the",
+          "<str>crowd."
+        ]
+      },
+      "escape-plan": {
+        "struck": [
+          "<str>Ivan and I were attacked by Vampyres, but I was able to hold",
+          "<str>them off until Ivan could teleport us back to the Myreque",
+          "<str>Hideout. There, we discussed Drakan's announcement and",
+          "<str>concluded that our only option was to travel to Vampyrium",
+          "<str>ourselves to rescue Safalaan before the start of the Night",
+          "<str>of the Blood Moon festival. Doing so would result in Drakan",
+          "<str>being trapped in Vampyrium due to him having no way to leave",
+          "<str>without Safalaan's blood, meaning Morytania would finally be",
+          "<str>free of him. However, before we could go any further, we",
+          "<str>concluded we'd need to gather more allies. Ivan reluctantly",
+          "<str>revealed that Veliaf Hurtz had been spotted in Slepe."
+        ]
+      },
+      "slepe": {
+        "struck": [
+          "<str>Ivan and I travelled to Slepe to begin looking for Veliaf. After",
+          "<str>asking around, we discovered that Veliaf had recently left the",
+          "<str>pub and that there was some sort of commotion at Crombwick",
+          "<str>Manor soon afterwards. We went over there to investigate",
+          "<str>and found Veliaf fighting some Vampyres, which we helped",
+          "<str>him defeat. We told him about Drakan's announcement, but he",
+          "<str>didn't seem interested in helping us. As such, Ivan decided to",
+          "<str>leave for Paterdomus, believing the library there might be of",
+          "<str>benefit."
+        ]
+      },
+      "paterdomus-journal": {
+        "struck": [
+          "<str>I travelled to Paterdomus and met with Ivan and Drezel. Ivan",
+          "<str>revealed that he'd found an Old Journal in the library that",
+          "<str>might be of help to us. I read the Journal myself and it",
+          "<str>revealed that after the Salve was blessed, Ivandis Seergaze",
+          "<str>set out into Morytania to kill Lowerniel Drakan. The Journal",
+          "<str>also revealed that Ivandis' Writings were hidden somewhere in",
+          "<str>Paterdomus. I discussed this with Ivan and we decided to find",
+          "<str>these Writings."
+        ]
+      },
+      "writings": {
+        "struck": [
+          "<str>To avoid any interference while searching for Ivandis'",
+          "<str>Writings, Ivan and I dealt with the Monks of Zamorak at",
+          "<str>Paterdomus. With them out of the way, we searched the",
+          "<str>temple and managed to find the Writings. They revealed that",
+          "<str>the reason Ivandis set out to kill Lowerniel Drakan was",
+          "<str>because the blessing of the Salve was actually achieved",
+          "<str>through haemalchemy, but because of this, Ivandis had",
+          "<str>started to turn into a vampyre himself. As such, he'd decided",
+          "<str>to die fighting Drakan rather than transform. The Writings",
+          "<str>also revealed that to kill Drakan, Ivandis planned to use a",
+          "<str>hidden tunnel to sneak into Castle Drakan."
+        ]
+      },
+      "veliaf-returns": {
+        "struck": [
+          "<str>Ivan and I returned to Drezel, but found Veliaf there as well,",
+          "<str>with him having decided to help us after all. We told the two of",
+          "<str>them about Ivandis' plan and deduced that the hidden tunnel",
+          "<str>his Writings mentioned must be the same one where I found",
+          "<str>his Tomb. We decided to go there and investigate."
+        ]
+      },
+      "tomb-lab": {
+        "struck": [
+          "<str>I travelled to Ivandis' Tomb below Canifis with Veliaf and Ivan.",
+          "<str>We explored the Tomb and I found and unblocked a Tunnel. We",
+          "<str>followed this Tunnel and found ourselves in some sort of Lab.",
+          "<str>The Lab was filled with both Vampyres and Human Slaves, but",
+          "<str>we were able to deal with the Vampyres and free the Slaves.",
+          "<str>We explored the Lab and found a route leading into the",
+          "<str>entrance hall of Castle Drakan. Within the entrance hall, we",
+          "<str>found the Portal we were looking for. We then used this Portal",
+          "<str>to travel to Vampyrium."
+        ]
+      },
+      "vampyrium-arrival": {
+        "struck": [
+          "<str>Upon arrival in Vampyrium, Veliaf, Ivan and I found ourselves",
+          "<str>in an older Castle Drakan. Before we could do anything else,",
+          "<str>we were attacked by some strange vampyric creatures,",
+          "<str>resulting in us becoming separated. I explored the Castle and",
+          "<str>eventually found Veliaf again."
+        ]
+      },
+      "dungeon-freed": {
+        "struck": [
+          "<str>Veliaf and I managed to find a way down into the Castle",
+          "<str>Dungeon. There, we found and freed Safalaan and Vanescula.",
+          "<str>However, Safalaan was very weak and didn't even know who we",
+          "<str>were. We shared details on our plan with Vanescula, but she",
+          "<str>warned us of a Stockpile of Safalaan's blood on the upper",
+          "<str>level of the Castle. I continued to explore and found Ivan",
+          "<str>again."
+        ],
+        "current": [
+          "<col=800000>Veliaf<col=000080> and I managed to find a way down into the <col=800000>Castle",
+          "<col=800000>Dungeon<col=000080>. There, we found and freed <col=800000>Safalaan<col=000080> and <col=800000>Vanescula<col=000080>.",
+          "<col=000080>However, <col=800000>Safalaan<col=000080> was very weak and didn't even know who we",
+          "<col=000080>were. We shared details on our plan with <col=800000>Vanescula<col=000080>, but she",
+          "<col=000080>warned us of a <col=800000>Stockpile<col=000080> of <col=800000>Safalaan's<col=000080> blood on the upper",
+          "<col=000080>level of the <col=800000>Castle<col=000080>. I continued to explore and found <col=800000>Ivan<col=000080>",
+          "<col=000080>again. We should keep exploring together and work out how to",
+          "<col=000080>find and destroy the <col=800000>Blood Stockpile<col=000080>."
+        ]
+      },
+      "stockpile-flight": {
+        "struck": [
+          "<str>Ivan and I found and destroyed the Blood Stockpile. We were",
+          "<str>then attacked by a strange vampyric creature again, but",
+          "<str>Vanescula showed up and killed it. We returned to the Portal,",
+          "<str>but before we could use it, Lowerniel Drakan arrived and",
+          "<str>closed it. With no other option, we were forced to flee out into",
+          "<str>the wilds of Vampyrium."
+        ]
+      },
+      "sangvesti-drawbridge": {
+        "struck": [
+          "<str>We soon found ourselves in an old ruined town that Vanescula",
+          "<str>called Sangvesti. However, the way forward was blocked by a",
+          "<str>Broken Drawbridge. I explored Sangvesti and found a missing",
+          "<str>Cog that we used to fix the Drawbridge."
+        ]
+      },
+      "crossed-forest": {
+        "struck": [
+          "<str>We crossed the Drawbridge and found ourselves in the",
+          "<str>remains of a small village. However, Drakan was waiting for us",
+          "<str>there. With no other option, we were forced to fight him, but",
+          "<str>when an opportunity presented itself, we fled into a nearby",
+          "<str>Forest. However, we quickly became separated. I explored the",
+          "<str>Forest and eventually reached a dead end, but before I could",
+          "<str>do anything else, Drakan found me. However, a Winged Woman",
+          "<str>and some Hooded Figures suddenly arrived. While the Hooded",
+          "<str>Figures distracted Drakan, the Woman took me to safety."
+        ]
+      },
+      "efaritay-palace": {
+        "struck": [
+          "<str>Once we were safe, the Winged Woman introduced herself as",
+          "<str>Efaritay Hallow, Safalaan's mother and the former queen of",
+          "<str>Hallowvale. She revealed that she had been Drakan's prisoner",
+          "<str>for many years, but that she eventually escaped. She then",
+          "<str>took me into a Ruined Palace where I found Ivan, Veliaf and",
+          "<str>Safalaan, who had also been rescued. Within the Palace,",
+          "<str>Efaritay introduced me to a vampyre called Sugadinti Vitur. I",
+          "<str>realised that this Sugadinti was the master of the Hooded",
+          "<str>Figures I'd encountered in the past. Sugadinti revealed these",
+          "<str>Figures to be a race called Aranei. Sugadinti and Efaritay",
+          "<str>explained to me that they'd been planning to leave",
+          "<str>Vampyrium and overthrow Drakan for some time, but that our",
+          "<str>arrival forced their hand early. They told me that Drakan would",
+          "<str>soon find the Palace as a result, but that they intended to",
+          "<str>create a new Portal for us to escape through."
+        ]
+      },
+      "prep-short": {
+        "current": [
+          "<col=000080>While he prepares the <col=800000>Portal<col=000080>, <col=800000>Sugadinti<col=000080> suggested I help with",
+          "<col=000080>the final preparations around the <col=800000>Palace<col=000080>."
+        ]
+      },
+      "prep-helped": {
+        "struck": [
+          "<str>I helped Efaritay tend to Safalaan. At her suggestion, I also",
+          "<str>improved my Flail using Pure Silvthrill gathered from",
+          "<str>Morytania."
+        ]
+      },
+      "prep-sarei": {
+        "struck": [
+          "<str>I spoke to Ivan and an aranei called Sarei. Sarei revealed that",
+          "<str>he was the Mysterious Stranger I worked with at the Theatre",
+          "<str>of Blood. He also showed me how to create Blisterwood Stakes."
+        ]
+      },
+      "dungeon-vanescula-short": {
+        "current": [
+          "<col=000080>Down in the <col=800000>Palace Dungeon<col=000080>, I found <col=800000>Vanescula<col=000080>, who had been",
+          "<col=000080>imprisoned by <col=800000>Sugadinti<col=000080>. It turns out that <col=800000>Vanescula<col=000080> stole",
+          "<col=000080>some <col=800000>Daeyalt<col=000080> while we were in <col=800000>Castle Drakan<col=000080>. I should question",
+          "<col=000080>her and see if she'll tell me why."
+        ]
+      },
+      "prep-long": {
+        "struck": [
+          "<str>While Sugadinti prepared the portal, I helped Efaritay tend to",
+          "<str>Safalaan. At her suggestion, I also improved my Flail using",
+          "<str>Pure Silvthrill gathered from Morytania. I also spoke to Ivan",
+          "<str>and an aranei called Sarei. Sarei revealed that he was the",
+          "<str>Mysterious Stranger I worked with at the Theatre of Blood. He",
+          "<str>also showed me how to create Blisterwood Stakes. Down in the",
+          "<str>Palace Dungeon, I found Vanescula, who had been imprisoned",
+          "<str>by Sugadinti. It turns out that Vanescula stole some Daeyalt",
+          "<str>while we were in Castle Drakan, but she refused to tell me why."
+        ],
+        "current": [
+          "<col=000080>While <col=800000>Sugadinti<col=000080> prepared the portal, I helped <col=800000>Efaritay<col=000080> tend to",
+          "<col=000080><col=800000>Safalaan<col=000080>. At her suggestion, I also improved my <col=800000>Flail<col=000080> using",
+          "<col=000080><col=800000>Pure Silvthrill<col=000080> gathered from <col=800000>Morytania<col=000080>. I also spoke to <col=800000>Ivan<col=000080>",
+          "<col=000080>and an aranei called <col=800000>Sarei<col=000080>. <col=800000>Sarei<col=000080> revealed that he was the",
+          "<col=000080><col=800000>Mysterious Stranger<col=000080> I worked with at the <col=800000>Theatre of Blood<col=000080>. He",
+          "<col=000080>also showed me how to create <col=800000>Blisterwood Stakes<col=000080>. Down in the",
+          "<col=000080><col=800000>Palace Dungeon<col=000080>, I found <col=800000>Vanescula<col=000080>, who had been imprisoned",
+          "<col=000080>by <col=800000>Sugadinti<col=000080>. It turns out that <col=800000>Vanescula<col=000080> stole some <col=800000>Daeyalt<col=000080>",
+          "<col=000080>while we were in <col=800000>Castle Drakan<col=000080>, but she refused to tell me why."
+        ]
+      },
+      "check-in": {
+        "struck": [
+          "<str>With everything done around the Palace, I returned to",
+          "<str>Sugadinti. He told me that the Portal was nearly ready, but",
+          "<str>that Drakan had been sighted approaching the Palace.",
+          "<str>However, he told me that a group of aranei would slow Drakan",
+          "<str>down long enough for the rest of us to escape. I offered to",
+          "<str>join these aranei."
+        ],
+        "current": [
+          "<col=000080>With everything done around the <col=800000>Palace<col=000080>, I should go and",
+          "<col=000080>check in with <col=800000>Sugadinti<col=000080>."
+        ]
+      },
+      "palace-attack": {
+        "struck": [
+          "<str>Drakan arrived and started his attack on the Palace, but we",
+          "<str>were able to slow him down long enough for the Portal to be",
+          "<str>completed. However, during Drakan's attack, Vanescula was",
+          "<str>able to escape and capture Safalaan. In the commotion, the",
+          "<str>Portal was damaged, causing it to send all of us back to",
+          "<str>Morytania."
+        ]
+      },
+      "return-morytania": {
+        "struck": [
+          "<str>Upon arriving back in Morytania, Ivan and I found ourselves",
+          "<str>separated from the others. We concluded they'd have most",
+          "<str>likely gone to the Myreque Hideout in Burgh de Rott. We went",
+          "<str>there and found Veliaf and Sugadinti, but there was no sign",
+          "<str>of Efaritay. We concluded that Drakan must have also made it",
+          "<str>back to Morytania, and that he must have her as a captive.",
+          "<str>With Vanescula and Safalaan also missing, we decided to split",
+          "<str>up. While Ivan and Veliaf set out to search for them, Sugadinti",
+          "<str>asked for my help in recruiting the Nylocas Queen."
+        ]
+      },
+      "nylocas-queen": {
+        "struck": [
+          "<str>I met with Sugadinti at Ver Sinhaza. Together, we entered the",
+          "<str>Theatre of Blood to recruit the Nylocas Queen. However,",
+          "<str>rather than me directly joining him, I instead defended the",
+          "<str>entrance to her chambers to ensure they were not disturbed.",
+          "<str>Eventually, Sugadinti and the Nylocas Queen emerged,",
+          "<str>revealing they had made a deal that would see her join us in",
+          "<str>the fight against Drakan. At that moment, we were informed",
+          "<str>that the others had found Vanescula and Safalaan at a",
+          "<str>Ruined Building north east of Burgh de Rott."
+        ]
+      },
+      "ruined-building": {
+        "struck": [
+          "<str>I travelled to the Ruined Building and met up with Veliaf and",
+          "<str>Ivan. While Ivan kept watch outside, Veliaf and I went in and",
+          "<str>found Vanescula in an old Vampyrification Lab. To our horror,",
+          "<str>we discovered that she'd turned Safalaan into a vampyre.",
+          "<str>Before we could do anything else, Safalaan attacked us,",
+          "<str>injuring both Veliaf and Vanescula.",
+          "<str>With no other option, I was forced to fight Safalaan off. I",
+          "<str>managed to do so for a while, but he eventually fled. While",
+          "<str>Ivan sorted out Veliaf and Vanescula, I set out to follow",
+          "<str>Safalaan, but quickly realised he was going to Castle Drakan."
+        ],
+        "current": [
+          "<col=000080>I travelled to the <col=800000>Ruined Building<col=000080> north east of <col=800000>Burgh de Rott<col=000080>",
+          "<col=000080>and met up with <col=800000>Veliaf<col=000080> and <col=800000>Ivan<col=000080>. While <col=800000>Ivan<col=000080> kept watch outside,",
+          "<col=000080><col=800000>Veliaf<col=000080> and I went in and found <col=800000>Vanescula<col=000080> in an old",
+          "<col=000080><col=800000>Vampyrification Lab<col=000080>. To our horror, we discovered that she'd",
+          "<col=000080>turned <col=800000>Safalaan<col=000080> into a vampyre. Before we could do anything",
+          "<col=000080>else, <col=800000>Safalaan<col=000080> attacked us, injuring both <col=800000>Veliaf<col=000080> and",
+          "<col=000080><col=800000>Vanescula<col=000080>. With no other option, I'll need to fight him off."
+        ]
+      },
+      "final-return": {
+        "struck": [
+          "<str>I returned to the others at the Myreque Hideout in Burgh de",
+          "<str>Rott and let them know what happened. Sugadinti then",
+          "<str>informed us that the time had come for the Night of the Blood",
+          "<str>Moon festival. As such, we returned to Castle Drakan and",
+          "<str>confronted Drakan just as he opened a new Portal to",
+          "<str>Vampyrium. We then fought him, but were still unable to fully",
+          "<str>defeat him. However, all of a sudden, Safalaan arrived and",
+          "<str>attacked him, resulting in both of them falling into the Portal.",
+          "<str>Sugadinti then closed the Portal, but upon realising what had",
+          "<str>happened to Safalaan, Efaritay left. Sugadinti then asked the",
+          "<str>rest of us to wait for him in Castle Drakan while he addressed",
+          "<str>the crowd."
+        ]
+      },
+      "castle-end": {
+        "current": [
+          "<col=000080>In <col=800000>Castle Drakan<col=000080>, I checked in with <col=800000>Ivan<col=000080> to make sure he was",
+          "<col=000080>okay. <col=800000>Sugadinti<col=000080> then arrived along with <col=800000>Veliaf<col=000080> and <col=800000>Vanescula<col=000080>.",
+          "<col=000080><col=800000>Sugadinti<col=000080> told us that he had managed to convince the crowd",
+          "<col=000080>to accept him as the new ruler of <col=800000>Morytania<col=000080>. He assured us",
+          "<col=000080>that under him, humans would no longer serve the vampyres.",
+          "<col=000080>He also told us that <col=800000>Vanescula<col=000080> would be allowed to live as his",
+          "<col=000080>prisoner. <col=800000>Sugadinti<col=000080> then asked <col=800000>Veliaf<col=000080> and <col=800000>Ivan<col=000080> to travel to",
+          "<col=000080><col=800000>Misthalin<col=000080> and let them know of <col=800000>Drakan's<col=000080> defeat. He then",
+          "<col=000080>asked me to find <col=800000>Efaritay<col=000080>. While she didn't say where she was",
+          "<col=000080>going, I suspect I'll be able to find her at the <col=800000>Icyene",
+          "<col=800000>Graveyard<col=000080>."
+        ]
+      }
+    }
+  }
+}

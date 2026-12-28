@@ -1,0 +1,5 @@
+{
+  "item": "Quests/A Ruff Situation",
+  "note": "2026-12-26, branch fix/ruff-situation-rsprox-parity: Each line has the head and animation of the talk it is in, from two public normal-world recordings of the whole quest (https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/ and https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/, revision 243): fourteen of the dog's barks had another. Two lines are Picklenose's, not the player's. Talia's introduction sets varbit 15911. Talia's eight lines after the quest keep main's inherited animations, unverified. No status change.",
+  "implementedIn": []
+}

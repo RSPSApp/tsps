@@ -40,6 +40,8 @@ function setup() {
   ctx.send = (_player, message) => { sent.push(message); return { sent: message }; };
   ctx.sleepTicks = async () => { await connection.dispatch(sent.slice()); connection.processTurnPackets(); };
   ctx.tool = (name, _description, _schema, handler) => tools.set(name, handler);
+  // The click's wait is covered by agent-mcp-click-results; here the message is run by hand.
+  ctx.settle = async () => ({ result: "idle" });
   ctx.status(player);
   return { player, ctx, tools, sent };
 }

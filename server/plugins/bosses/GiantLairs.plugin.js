@@ -4,6 +4,7 @@
  * their key-locked lairs, fights and chests, and their giant bones, as captured. Each lives in
  * ./giantlairs/. See docs/edgeville-dungeon.md.
  */
+const Banks = require("./Banks.Bosses");
 const Lairs = require("./giantlairs/Common.GiantLairs");
 
 function describeEncounters({ npcIds }) {
@@ -13,9 +14,13 @@ function describeEncounters({ npcIds }) {
 /** What the fights need beyond the lairs' shared doors and chests, by lair. */
 const FIGHTS = {
   obor: ({ obor, lairs }) => ({
+    restingStyle: "melee",
+    bank: Banks.EDGEVILLE,
     arena: { ...lairs.obor.area, maxY: obor.pitBottomY, z: 0, way: { object: obor.pitRocks, option: "Climb" } },
   }),
   bryophyta: ({ bryophyta }) => ({
+    restingStyle: "melee",
+    bank: Banks.VARROCK_EAST,
     minions: [bryophyta.growthling],
     minionWeapon: "axe",
     projectiles: { [bryophyta.projectile.id]: { style: "magic" } },

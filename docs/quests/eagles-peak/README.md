@@ -34,7 +34,7 @@ levers and the silver room's footprints itself. Ticks below are that recording's
 - **fixed** A kebbit killed as it fled dropped two feathers, its own and the escape's. Now only its death drops one.
 - **fixed** A winch, eagle lever, bird feeder or silver room rock acted a tick early for a player who had just walked up, and the opening's search a tick late for one already standing there. They now follow live's arrive delay (table below).
 - **fixed** The opening searched twice a tick apart for a lost silver feather gave two. It gives one, with a full inventory too.
-- **open** The feathered journal's ground spawn in ground-items.json is on plane 0. Live has it on the eyrie's plane 3 (2004,4983,3). It is a legacy importer row with no export row behind it.
+- **fixed** The feathered journal and the cave's two coin piles lay on plane 0 under the eyrie, out of reach. All three are now on the eyrie's plane 3, as recorded: the journal at 2004,4983 and one coin each at 2017,4949 and 2020,4948 (rsprox 230/02820, 230/02821, 242/912100, 243/921668). The ground-spawn importer keeps them there.
 
 ## Capture facts
 

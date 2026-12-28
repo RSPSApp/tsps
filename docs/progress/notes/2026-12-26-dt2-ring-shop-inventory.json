@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-26, branch fix/dt2-ring-shop-inventory: the Mysterious Bandit's ring of shadows shop opens under its live inventory, dt2_vault_shop (rsprox 3168 t13638): its ring is drawn without a count, there is no Buy 50, and one ring stands there after each purchase. Verified by server/tests/dt2-finale-bandit.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/data/definitions/shop-inventories.json",
+    "server/tests/dt2-finale-bandit.test.cjs"
+  ]
+}

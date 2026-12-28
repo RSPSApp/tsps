@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Shadow of the Storm",
+  "note": "2026-12-26, branch fix/shadow-of-the-storm-rsprox-parity: each of the 139 lines that rsprox.com 6fda120df59944eb819955286a075c63 and db1de8c79abf40dcbc4a6e81251646b3 hold has its recorded chat animation. So have the clay golem's regret after the quest and the player's answer to it (rsprox.net 3168, revision 232.1, normal world 367, t1344 and t1346). They are matched by the NPC talked to, the speaker and the whole line. Every line used to have the default. A line none of them has keeps it, also as said to a female character or with an incantation in another order.",
+  "implementedIn": [
+    "server/plugins/quests/shadowofthestorm/ChatHeads.ShadowOfTheStorm.js"
+  ]
+}

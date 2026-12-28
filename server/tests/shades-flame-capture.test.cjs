@@ -310,3 +310,24 @@ test("serum 208 needs 15 Herblore, a boost counting (Wiki)", async (t) => {
     assert.equal(f.messages.some(({ text }) => text === "You need a Herblore level of 15 to make serum 208."), !made);
   }
 });
+
+// ea271680 t51 clears slot 3, but the oil in slot 4 stays there at t173.
+// 5da7a057 t236-240 converts the oil and then the serum four ticks apart.
+test("the sacred flame keeps each vial in place across an earlier gap", async (t) => {
+  const f = await actor(t, [I.LOGS, I.ASHES, I.OLIVE_OIL_4_, I.SERUM_207_3_], 340);
+  const inventory = f.player.getInventory();
+  inventory.deleteAtSlot(3, 1);
+  const at = await useOnFlame(f, I.OLIVE_OIL_4_);
+  h.ticks(f, 4);
+  assert.deepEqual(lines(f, at), [[0, core.ChatType.SPAM, OIL_LINE], [4, core.ChatType.MESBOX, SERUM_LINE]]);
+  assert.deepEqual([3, 4, 5].map(slot => inventory.get(slot).getId()), [-1, I.SACRED_OIL_4_, I.SERUM_208_3_]);
+  assert.equal(sanctity(f), 154);
+});
+
+test("the sacred flame keeps a directly used two-dose serum in place", async (t) => {
+  const f = await actor(t, [I.LOGS, I.SERUM_207_2_], 340);
+  f.player.getInventory().deleteAtSlot(2, 1);
+  await useOnFlame(f, I.SERUM_207_2_);
+  assert.equal(slotOf(f, I.SERUM_208_2_), 3);
+  assert.equal(sanctity(f), 240);
+});

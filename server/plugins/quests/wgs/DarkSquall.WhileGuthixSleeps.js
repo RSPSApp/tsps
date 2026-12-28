@@ -17,7 +17,8 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
  const EMPTY_DESK=53360,EMPTY_KEY_RACK=53364,EMPTY_SUPPLY_TABLE=53368,EMPTY_RUNE_TABLE=53504,EMPTY_SQUALL_WARDROBE=53373;
  const FOOD_ATTRIBUTE='while-guthix-sleeps:silif-fed',POTION_ATTRIBUTE='while-guthix-sleeps:silif-restored';
  const ARMOUR_GIVEN_ATTRIBUTE='while-guthix-sleeps:silif-armour',SHORTCUT_ATTRIBUTE='while-guthix-sleeps:catacomb-shortcut';
- ATTRIBUTES.push(ICE_TELEPORT_ATTRIBUTE,ORB_ATTRIBUTE,ARMOUR_ATTRIBUTE,FOOD_ATTRIBUTE,POTION_ATTRIBUTE,ARMOUR_GIVEN_ATTRIBUTE,SHORTCUT_ATTRIBUTE);
+ const INNER_BASE_ATTRIBUTE='while-guthix-sleeps:inner-base';
+ ATTRIBUTES.push(ICE_TELEPORT_ATTRIBUTE,ORB_ATTRIBUTE,ARMOUR_ATTRIBUTE,FOOD_ATTRIBUTE,POTION_ATTRIBUTE,ARMOUR_GIVEN_ATTRIBUTE,SHORTCUT_ATTRIBUTE,INNER_BASE_ATTRIBUTE);
  const guards=new WeakMap(),followers=new WeakMap(),captives=new WeakMap();
  // follower_npc (varp 447) = id << 16 | index, -1 for none: live names wgs_silif_follower_armour (13522) from "Very well. I'm right
  // behind you." until the teleorb is handed over (rsprox 1698, ticks 4692-4739). A pet keeps the slot it has.
@@ -34,6 +35,8 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
  const id=e=>e.definition?.id??api.core.ObjectDefinition.forPlayer(e.objectId,e.player)?.id??e.objectId;
  const ready=p=>val(p,FOOD_ATTRIBUTE)&&val(p,POTION_ATTRIBUTE);
  const hasArmour=p=>ELITE.every(item=>held(p,item));
+ function statement(p,text){const {DialogueChainBuilder,StatementDialogue,EndDialogue}=api.core;p.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0,text)).add(new EndDialogue(1)));}
+ function itemBox(p,item,text){const {DialogueChainBuilder,ItemStatementDialogue,EndDialogue}=api.core;p.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,item,text)).add(new EndDialogue(1)));}
  function login({player}){sync(player);mapChange({player});}
  function mapChange({player:p}){
   const l=p.getLocation(),s=stage(p);
@@ -85,7 +88,7 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   if(!disguise(player)&&!dressed(player,[DISGUISE_HELM,DISGUISE_BODY])){player.sendMessage('You need a guard disguise to enter the fortress.');return true;}
   const l=object.getLocation();player.moveTo(new Location(l.getX(),player.getLocation().getY()<=l.getY()?l.getY()+1:l.getY()-1,l.getZ()));return true;
  }
- function inspect(e){if(!active(e.player)||id(e)!==TILE)return false;mark(e.player,TILE_ATTRIBUTE,1);e.player.sendMessage('The green carved tile bears the symbol of an orb.');return true;}
+ function inspect(e){if(!active(e.player)||id(e)!==TILE)return false;mark(e.player,TILE_ATTRIBUTE,1);statement(e.player,'You inspect the tile and notice that it has an orb symbol carved into it.');return true;}
  function charge(e){
   if(!active(e.player)||e.objectId!==TILE_PARENT)return;
   const p=e.player,name=api.core.CacheDefinitions.getSpellName(e.spellWidget,e.spellItemId),match=/^charge (water|earth|fire|air) orb$/i.exec(name||'');
@@ -107,6 +110,7 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   if(n===BASE_DOOR&&!disguise(p)){p.sendMessage('You need elite black armour or Dark Squall robes to enter the inner base.');return true;}
   if(n===SHORTCUT_OUTER&&!val(p,SHORTCUT_ATTRIBUTE)){p.sendMessage('The solid door is locked from the other side.');return true;}
   if(n===SHORTCUT_INNER)mark(p,SHORTCUT_ATTRIBUTE,1);
+  if(n===BASE_DOOR)mark(p,INNER_BASE_ATTRIBUTE,1); // live's stage 490 -> 500 as the door is passed (rsprox 226/1698 tick 4128)
   const destination=n===BASE_DOOR?[4113,4842,1]:n===BASE_EXIT?[4104,4798,2]:n===SHORTCUT_INNER?[4117,4690,1]:[4097,4791,2];
   p.moveTo(new Location(...destination));return true;
  }
@@ -117,6 +121,8 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   if(!disguise(p)){p.sendMessage('You need a disguise before searching the Dark Squall’s supplies.');return true;}
   const missing=items.filter(item=>!held(p,item));if(p.getInventory().getFreeSlots()<missing.length){p.sendMessage(`You need ${missing.length} free inventory spaces.`);return true;}
   for(const item of missing)give(p,item);
+  // rsprox_transcripts/226/1698.txt tick 4524: the key's item box; live's stage goes 500 -> 510 with it (Progress).
+  if(items[0]===CELL_KEY&&missing.length)itemBox(p,CELL_KEY,'You search the key rack and find a key.');
   const table=[SUPPLY_TABLE,EMPTY_SUPPLY_TABLE].includes(n)?1:[RUNE_TABLE,EMPTY_RUNE_TABLE].includes(n)?(stage(p)>=630?4:2):0;
   mark(p,TABLES_ATTRIBUTE,val(p,TABLES_ATTRIBUTE)|table);return true;
  }
@@ -172,7 +178,7 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   if(KINSHRA.includes(npc.getId()))guards.delete(npc);
   const p=killer?.isPlayer?.()?killer.getAsPlayer():null;if(!p||!KNIGHTS.includes(npc.getId())||!active(p)||stage(p)<490||stage(p)>=900)return;
   let bit=ELITE.findIndex((_,i)=>!(val(p,ARMOUR_ATTRIBUTE)&(1<<i)));if(bit<0)bit=Math.floor(Math.random()*3);
-  p.setAttribute(ARMOUR_ATTRIBUTE,val(p,ARMOUR_ATTRIBUTE)|(1<<bit));ItemOnGroundManager.registerLocation(p,new Item(ELITE[bit],1),npc.getLocation().clone());
+  p.setAttribute(ARMOUR_ATTRIBUTE,val(p,ARMOUR_ATTRIBUTE)|(1<<bit));ItemOnGroundManager.registerLocation(p,new Item(ELITE[bit],1),npc.getLocation().clone(),npc.getPrivateArea());
  }
  function modifyHit({npc,hit}){
   if(!KINSHRA.includes(npc.getId())||!(npc.getArea() instanceof CatacombsArea)||!hit.getAttacker().isPlayer())return;

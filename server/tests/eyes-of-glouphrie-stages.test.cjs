@@ -11,6 +11,9 @@ const QUEST = 2497, MACHINE = 2502, BOWL_SEEN = 2515, MACHINE_SEEN = 2516;
 const MACHINE_LOC = [17282, [2390, 9826]], EXCHANGER_LOC = [17283, [2391, 9826]], BOWL_LOC = [17239, [2388, 9813]], PANEL = 17272;
 const UNLOCK = 17247, REPAIR = 17246, OPERATE = 17245;
 const BY_MACHINE = [2390, 9825, 0], BY_BRIMSTAIL = [2409, 9816, 0], BRIMSTAIL = 4913;
+const TABLE_LOC = [17235, [2408, 9818]], BY_TABLE = [2409, 9820, 0], MESSAGE_BOX = 229; // the tile and box of 0854cee5 tick 2286
+const REACH = "StatementDialogue: You reach over to pick up the bowl of water...";
+const SCOLDED = "Brimstail: Hey! Leave the bowl alone. Where would all the drips go? All over my books that's where.";
 const LOOK = "You look at the machine. It's an impressive piece of work, though it looks like it was made using a strange "
   + "combination of materials. There seem to be two parts with apparently differing functions. It is made from maple and oak wood "
   + "with crystal all stuck together with a strange glue. You have no idea how it works or what it does.";
@@ -171,4 +174,46 @@ test("the exchanger is usable while the machine is locked and unlocked", async (
     await h.clickObject(f, ...EXCHANGER_LOC);
     assert.equal(f.player.getInterfaceId(), 111, `stage ${stage}`);
   }
+});
+
+// Live's box: rsprox.com 0854cee5 ticks 2286 and 2287. Its player never continues it: what follows is the Wiki's (Transcript:Brimstail).
+for (const [name, stage, extra] of [
+  ["without The Grand Tree", 0, { done: [] }],
+  ["before the quest", 0],
+  ["while asked to look around", 1],
+  ["with the machine's discs in hand (0854cee5)", 8],
+  ["after the quest", 12],
+]) {
+  test(`Brimstail's bowl of water stays on its table, ${name}`, async (t) => {
+    const f = actor(t, stage, BY_TABLE, extra);
+    const before = [QUEST, MACHINE, BOWL_SEEN, MACHINE_SEEN].map((id) => varbit(f, id));
+    const lines = await h.converse(f, async () => {
+      await h.clickObject(f, ...TABLE_LOC);
+      assert.equal(f.player.getPacketSender().getChatboxGroupId(), MESSAGE_BOX);
+    });
+    assert.deepEqual(lines, [REACH, SCOLDED]);
+    const { args } = f.calls.find(({ name }) => name === "sendNpcHeadOnInterface");
+    assert.deepEqual(args, [BRIMSTAIL, (231 << 16) | 2], "the head live sends for him");
+    assert.equal(h.shown(f), null, "the talk ends there");
+    assert.deepEqual([QUEST, MACHINE, BOWL_SEEN, MACHINE_SEEN].map((id) => varbit(f, id)), before, "the other bowl is the one to look at");
+    assert.equal(h.stage(f), stage);
+    assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.BOWL_OF_WATER), 0);
+    // The kinds live gives a message box and a spoken line, his with his name.
+    assert.deepEqual(f.messages.filter(({ text }) => /bowl|Nothing interesting/.test(text)).map(({ type, text }) => [type, text]),
+      [[115, REACH.split(": ")[1]], [114, SCOLDED.replace(": ", "|")]]);
+  });
+}
+
+test("a second Take-bowl opens the box again, and walking off ends it without a word from Brimstail", async (t) => {
+  const f = actor(t, 8, BY_TABLE);
+  await h.clickObject(f, ...TABLE_LOC);
+  await h.continueLine(f);
+  assert.equal(`${h.shown(f).who}: ${h.shown(f).text}`, SCOLDED);
+  await h.dispatch(f, { type: "object_option", id: TABLE_LOC[0], x: 2408, y: 9818, clickType: 1 });
+  assert.equal(`${h.shown(f).who}: ${h.shown(f).text}`, REACH, "from the start");
+  const said = f.said.length;
+  await h.dispatch(f, { type: "move", worldX: 2408, worldY: 9824, modifierFlags: 0 });
+  h.ticks(f, 6);
+  assert.equal(h.shown(f), null);
+  assert.equal(f.said.length, said);
 });

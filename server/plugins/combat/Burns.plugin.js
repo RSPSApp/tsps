@@ -56,7 +56,7 @@ function burnHits(target, amount, credit) {
   // poison, recoil, retaliation, skulling, ammunition and XP must not trigger again).
   const resolved = hit && target.isNpc() ? target.manipulateHit(hit) : hit;
   const hits = (resolved ? resolved.getHits() : [new core.HitDamage(amount, core.HitMask.RED)]).filter((damage) => damage.getDamage() > 0);
-  for (const damage of hits) damage.setSplatTypes(BURN_HITSPLAT, BURN_HITSPLAT);
+  for (const damage of hits) damage.markStatusDamage().setSplatTypes(BURN_HITSPLAT, BURN_HITSPLAT);
   return hits;
 }
 

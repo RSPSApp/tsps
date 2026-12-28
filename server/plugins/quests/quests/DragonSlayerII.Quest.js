@@ -1,5 +1,6 @@
 /** Dragon Slayer II: the transcript supplies the conversations; this plugin owns the quest state and world actions. */
 const { QUEST_KEY, S, ATTR_LITHKREN_ARRIVED, ATTR_VAULT_SCENE_COMPLETE } = require("../Progress.DragonSlayerII");
+const PlayerHitSounds = require("../../combat/PlayerHitSounds.plugin");
 const Saws = require("../../items/Saws");
 const ClimbLinks = require("../../objects/ClimbLinks");
 const StoryVarbits = require("../dragonslayerii/StoryVarbits.DragonSlayerII");
@@ -36,9 +37,9 @@ function restoreSphinxGeneralTopic(steps, general) {
 }
 
 module.exports = function registerDragonSlayerII(api) {
-  const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, GameObject, ObjectManager, NPC, World, PrayerHandler, HitDamage, HitMask, Animation, Projectile, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
+  const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, CountdownTask, TaskManager, GameObject, ObjectManager, NPC, World, PrayerHandler, HitDamage, HitMask, Animation, Projectile, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
-  const { talkMaySetOff, tileOf } = require("../../world/LastClick");
+  const { tileOf } = require("../../world/LastClick");
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
   const PAGE = "Dragon Slayer II";
   // The Lunar Isle ceremonial brazier is a cache multiloc with no generated
@@ -92,7 +93,7 @@ module.exports = function registerDragonSlayerII(api) {
     { id: N.STEEL_DRAGON_5, x: 1668, y: 5698, z: 1 },
     { id: N.BRUTAL_RED_DRAGON_2, x: 1679, y: 5708, z: 2 },
     { id: N.MITHRIL_DRAGON_3, x: 1698, y: 5710, z: 1 },
-    { id: N.ADAMANT_DRAGON, x: 1705, y: 5722, z: 0 },
+    { id: N.ADAMANT_DRAGON_2, x: 1705, y: 5722, z: 0 },
     { id: N.RUNE_DRAGON_3, x: 1666, y: 5734, z: 0 },
   ];
   const FLEET_BOUNDARIES = [0, 1, 2, 3].map((plane) => new Boundary(1600, 1726, 5520, 5758, plane));
@@ -255,6 +256,8 @@ module.exports = function registerDragonSlayerII(api) {
   const QUEST_POINTS_ATTRIBUTE = "quest.points";
   const ATTR_MORYTANIA = "dragon-slayer-ii:morytania-step";
   const ATTR_ORB_TARGET = "dragon-slayer-ii:locator-target";
+  const ORB_DAMAGE = 10;
+  const ORB_SOUND = 1202; // history_key_warm
   const ATTR_VEOS_TRAVEL_DESTINATION = "dragon-slayer-ii:veos-travel-destination";
   const VEOS_NPC_IDS = new Set([
     N.VEOS, N.VEOS_2, N.VEOS_3, N.VEOS_4, N.VEOS_5, N.VEOS_6, N.VEOS_7, N.VEOS_8,
@@ -352,11 +355,13 @@ module.exports = function registerDragonSlayerII(api) {
   // (3659,3849) is inside its footprint. Varbit6104 changes it from Build to Travel.
   const ROWBOAT_OBJECT_TILE = { x: 3658, y: 3848, z: 0 };
   const ROWBOAT_SPACE_TILE = { x: 3659, y: 3849, z: 0 };
-  // After the quest the rowboat stays usable through the Ferries plugin's recorded
+  // The crossing, in the quest and after it, is the Ferries plugin's recorded
   // `lithkren`/`lithkren-back` fade trips (fade, minimap off, move, fade in, close).
   const LITHKREN_ROWBOAT_TILE = { x: 3582, y: 3971, z: 0 };
-  // QuestHelper's surface route continues at the courtyard stairs on Lithkren.
-  const LITHKREN_LANDING = new Location(3559, 4004, 0);
+  /** From the landing until the trip's fade is off the screen (the route lands on tick 3 and closes on 7). */
+  const LITHKREN_FADE_TICKS = 4;
+  /** Player -> what Dallas's talk goes on with once they have landed. */
+  const lithkrenTalks = new WeakMap();
   // The ancient doors lead into the Deep Lithkren vault, on the north edge of the
   // Ancient Cavern map. These are the cache/QH room bounds and entry tile.
   const DEEP_LITHKREN_BOUNDS = new Boundary(1539, 1596, 5059, 5107, 0);
@@ -1126,23 +1131,46 @@ module.exports = function registerDragonSlayerII(api) {
     p.sendMessage("You successfully build the boat.");
     return true;
   }
+  /** Whether the player may take the finished rowboat to Lithkren for the quest. */
+  const mayCrossToLithkren = (p) => p.getAttribute(ATTR_ROWBOAT_BUILT) && stage(p) >= S.TO_LITHKREN && stage(p) < S.COMPLETE;
+  /** Rows the player over, however they asked for it; false when the trip does not go. */
+  function crossToLithkren(p, npc = null, from = tileOf(p)) {
+    lithkrenTalks.delete(p); // a talk left from a crossing that never landed; Dallas's own is set again after this returns
+    const trip = { player: p, npc, from, route: "lithkren", handled: false };
+    api.emitCustomEvent("ferries:travel", trip);
+    return trip.handled === true;
+  }
+  function landOnLithkren({ player: p, route }) {
+    if (route !== "lithkren") return;
+    const goOn = lithkrenTalks.get(p);
+    lithkrenTalks.delete(p);
+    if (!mayCrossToLithkren(p)) return;
+    p.setAttribute(ATTR_LITHKREN_ARRIVED, true);
+    if (goOn) TaskManager.submit(new CountdownTask(p, LITHKREN_FADE_TICKS, goOn));
+  }
+  /** Jardric's own Travel, which he has from the finished boat on; once they have landed there the Ferries plugin takes it. */
+  function travelWithJardric({ player: p }) {
+    if (!mayCrossToLithkren(p) || p.getAttribute(ATTR_LITHKREN_ARRIVED) || !nearRowboat(p)) return false;
+    crossToLithkren(p);
+    return true;
+  }
   function travelRowboat({ player: p, objectId, location }) {
     if (![29916, O.ROWBOAT_14, O.ROWBOAT_SPACE].includes(objectId)
       || location.x !== ROWBOAT_OBJECT_TILE.x || location.y !== ROWBOAT_OBJECT_TILE.y || location.z !== 0
-      || !p.getAttribute(ATTR_ROWBOAT_BUILT) || stage(p) < S.TO_LITHKREN || stage(p) >= S.COMPLETE) return false;
-    p.moveTo(LITHKREN_LANDING);
-    p.setAttribute(ATTR_LITHKREN_ARRIVED, true);
-    p.sendMessage("You row across to Lithkren and step ashore near the ancient fortress.");
+      || !mayCrossToLithkren(p)) return false;
+    crossToLithkren(p);
     return true;
   }
   function onLithkrenDialogueAction(event) {
     const { player: p, stepId } = event;
-    if (stepId !== "wKz-eF" || !p.getAttribute(ATTR_ROWBOAT_BUILT) || stage(p) < S.TO_LITHKREN || stage(p) >= S.COMPLETE) return;
-    if (!talkMaySetOff(event)) return;
-    p.moveTo(LITHKREN_LANDING);
-    p.setAttribute(ATTR_LITHKREN_ARRIVED, true);
-    p.setAttribute(ATTR_LITHKREN_NATIVE_STAGE, 70);
-    p.getPacketSender?.().sendVarbit?.(6104, 70);
+    if (stepId !== "wKz-eF" || !mayCrossToLithkren(p)) return;
+    event.handled = true;
+    if (!crossToLithkren(p, event.npc, event.startedOn)) {
+      event.end = true;
+      return;
+    }
+    // The rest of the talk is had on Lithkren's shore.
+    event.wait = (resume) => lithkrenTalks.set(p, resume);
   }
   function syncLithkrenNativeStage({ player: p }) {
     if (stage(p) !== S.TO_LITHKREN || !p.getAttribute(ATTR_LITHKREN_ARRIVED)) return;
@@ -3100,6 +3128,10 @@ module.exports = function registerDragonSlayerII(api) {
   function noRematchBones(event) {
     if (inRematch(event.player)) event.allow = false;
   }
+  /** Wiki, Ring of life (2 March 2022): its effect works in the replay for a Hardcore Group Ironman. */
+  function limitRingOfLife(request) {
+    if (inRematch(request.player)) request.hardcoreGroupOnly = true;
+  }
   function endRematch(p) {
     p.setAttribute(ATTR_REMATCH, false);
     leaveArea(p);
@@ -3181,27 +3213,50 @@ module.exports = function registerDragonSlayerII(api) {
     save(p, ATTR_ORB_TARGET, randomOrbTarget());
     return p.getAttribute(ATTR_ORB_TARGET);
   }
+  /** The tick each player last felt the orb, and the orb's hits that haven't landed yet. */
+  const orbFeltOn = new WeakMap();
+  const orbHits = new WeakSet();
+  /**
+   * Feel, as the recordings have it (rsprox 243/950006 ticks 90-122, 426 ticks 1074-1108): the sound, the hit and the
+   * filterable message come on the click's own tick, once a tick however often it is clicked (426: 28 clicks, 13 answers).
+   */
   function feelLocatorOrb(event) {
     const { player: p } = event;
     if (!has(p, I.LOCATOR_ORB)) return;
     event.handled = true;
+    const cycle = World.getProcessCycle();
+    if (orbFeltOn.get(p) === cycle) return;
+    orbFeltOn.set(p, cycle);
+    p.getPacketSender().sendSound(ORB_SOUND, 1, 0);
     const queue = p.getCombat().getHitQueue();
-    // Multiple Feels can arrive before the queued self-damage lands.
-    const damage = Math.min(10, Math.max(0, p.getHitpoints() - queue.getQueuedDamage() - 1));
-    if (damage > 0) queue.addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+    // Queued as what it can take: an escape crystal stands aside for a hit that would kill, and this one never does.
+    const hit = new HitDamage(Math.min(ORB_DAMAGE, Math.max(0, p.getHitpoints() - queue.getQueuedDamage() - 1)), HitMask.RED);
+    hit.selfInflicted = true; // a harder raid leaves a player's own damage alone (RaidDifficulty)
+    hit.onApplied(() => {
+      if (hit.getDamage() > 0) PlayerHitSounds.playOwnHurtSound(p);
+      else if (p.getHitpoints() > 0) PlayerHitSounds.playOwnBlockSound(p); // silent if an earlier hit of the tick killed them
+    });
+    orbHits.add(hit);
+    queue.addPendingDamage([hit]);
+    p.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, orbReading(p));
+  }
+  /** The orb never takes the last Hitpoint: at 1 it hits a 0. Judged again as it lands, after any other hit of that tick. */
+  function spareLastHitpoint({ target, hit }) {
+    if (orbHits.delete(hit)) hit.setDamage(Math.min(hit.getDamage(), Math.max(0, target.getHitpoints() - 1)));
+  }
+  /** What the orb says: where the key piece is during the search for it (no recording has those lines), else the plain line. */
+  function orbReading(p) {
     const target = orbTarget(p);
     if (stage(p) < S.KEYS || stage(p) > S.FORGE || (Number(p.getAttribute(ATTR_MORYTANIA)) || 0) < 5 || !Array.isArray(target)) {
-      p.sendMessage("The locator orb is unstable and hurts you as you use it.");
-      return;
+      return "The locator orb is unstable and hurts you as you use it.";
     }
     const loc = p.getLocation();
     const [x, y] = target;
     const dx = x - loc.getX(), dy = y - loc.getY();
+    if (Math.max(Math.abs(dx), Math.abs(dy)) <= 1) return "The locator orb pulses strongly. The key piece must be buried very close by.";
     const directions = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
     const direction = directions[((Math.round(Math.atan2(dx, dy) / (Math.PI / 4)) % 8) + 8) % 8];
-    p.sendMessage(Math.max(Math.abs(dx), Math.abs(dy)) <= 1
-      ? "The locator orb pulses strongly. The key piece must be buried very close by."
-      : `The locator orb glows and pulls you ${direction}. It shocks you as you use it.`);
+    return `The locator orb glows and pulls you ${direction}. It shocks you as you use it.`;
   }
   function clearVeosTravel({ player }) {
     if (player.getAttribute(ATTR_VEOS_TRAVEL_DESTINATION) != null) {
@@ -3344,8 +3399,9 @@ module.exports = function registerDragonSlayerII(api) {
   api.onCustomEvent("npc-dialogue:choice", recruitLeader);
   api.onCustomEvent("door:toggle", enterLeadersMeeting);
   api.onCustomEvent("quest:stage-changed", onStageChanged);
+  api.onCustomEvent("ferries:arrived", landOnLithkren);
   onNpcInteractions(["Veos"], { "Port Piscarilius": travelWithVeos, "Land's End": travelWithVeos });
-  onNpcInteractions(["Jardric"], { "Talk-to": talkJardric });
+  onNpcInteractions(["Jardric"], { "Talk-to": talkJardric, Travel: travelWithJardric });
   // The cache names Bob's roaming cat NPC "Bob"; the explicit alias is kept
   // for cache revisions that expose the descriptive name instead.
   onNpcInteractions(["Bob", "Bob the Cat"], { "Talk-to": talkBob });
@@ -3426,6 +3482,7 @@ module.exports = function registerDragonSlayerII(api) {
   api.onCustomEvent("magic:hit-effects", kindleDragonForge);
   api.onItemOnItem(useItemOnItem);
   api.onItemAction("Locator orb", { Feel: feelLocatorOrb });
+  api.onCustomEvent("combat:damage-apply", spareLastHitpoint);
   api.onItemAction("Aivas' diary", { Read: readAivasDiary });
   api.onItemAction("Ancient diary", { Read: readAncientDiary });
   api.onItemAction("Spade", { Dig: digForMorytaniaPiece });
@@ -3436,6 +3493,7 @@ module.exports = function registerDragonSlayerII(api) {
   api.onPlayerDeath(onPlayerDeath);
   api.onShouldDropItemsOnDeath(keepRematchItems);
   api.onCustomEvent("player:death-bones", noRematchBones);
+  api.onCustomEvent("ring-of-life:can-escape", limitRingOfLife);
   api.onObjectInteraction(reminisce);
   module.exports._test.cryptPuzzle = {
     createArea: (owner) => new KourendCryptArea(owner),

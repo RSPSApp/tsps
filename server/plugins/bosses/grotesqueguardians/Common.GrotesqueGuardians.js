@@ -5,6 +5,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 const UNLOCKED_ATTRIBUTE = "grotesque-guardians:roof-unlocked";
 const KILLS_ATTRIBUTE = "grotesque-guardians:kills";
@@ -96,8 +97,9 @@ function tileGraphic(players, location, id, delay = 0) {
 function hurtPlayer(player, amount) {
   const { HitDamage, HitMask } = core;
   const damage = Math.max(0, Math.floor(amount));
-  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
-  return damage;
+  const hit = blockNow(player, new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).markAttack());
+  player.getCombat().getHitQueue().addPendingDamage([hit]);
+  return hit.getDamage();
 }
 
 function message(key, values = {}) {

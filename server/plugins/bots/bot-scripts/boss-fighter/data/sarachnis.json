@@ -2,8 +2,10 @@
   "id": "sarachnis",
   "name": "Sarachnis",
   "npc": "Sarachnis",
-  "restingStyle": "melee",
   "safeHitpoints": 45,
-  "bank": { "x": 1749, "y": 3599, "z": 0 },
-  "alwaysLoot": ["Sarachnis cudgel", "Giant egg sac(full)", "Jar of eyes"]
+  "alwaysLoot": [
+    "Sarachnis cudgel",
+    "Giant egg sac(full)",
+    "Jar of eyes"
+  ]
 }

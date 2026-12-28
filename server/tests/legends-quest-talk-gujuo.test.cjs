@@ -181,8 +181,14 @@ test("the dried pool: stage 15 on the recorded continue and the three menus as r
   const { f, npc } = meet(t, { stage: STAGE.POOL_DRIED });
   await L.converse(f, () => h.talk(f, npc), []);
   const first = L.menu(f);
-  assert.ok(first.includes("The water pool has dried up, but I need more water.") || first.length > 0, JSON.stringify(first));
-  await L.until(f, "Oh, Bwana, it is a terrible place.", [first.find((o) => /dried up/.test(o)), "Where's the source of the pure water?"]);
+  const option = first.find((o) => /dried up/.test(o));
+  assert.ok(option);
+  await h.choose(f, option);
+  // 189a3dd8 t4931/4935 and 827919fb t5572/5576.
+  L.checkHead(f, "Player", "The water pool has dried up, but I need more pure water.", 589);
+  await h.continueLine(f);
+  L.checkHead(f, "Gujuo", "This is indeed a bad omen, Bwana. I've never known the sacred pool to dry up before...", 589);
+  await L.until(f, "Oh, Bwana, it is a terrible place.", ["Where's the source of the pure water?"]);
   assert.equal(L.stage(f), STAGE.POOL_DRIED);
   await h.continueLine(f);
   assert.equal(L.stage(f), STAGE.SOURCE);
@@ -318,4 +324,32 @@ test("before the bullroarer he has nothing to say, and another quest's Talk-to i
   await h.talk(f, npc);
   assert.equal(h.shown(f), null);
   assert.equal(L.stage(f), STAGE.MAPPED);
+});
+
+test("the heads of the lines the first recording lacks (827919fb t5210-5250), and of his parting lines (e3c9417b t2796)", async (t) => {
+  const { f, npc } = meet(t, { stage: STAGE.DEMON_FIRE });
+  const heads = [], note = () => { const line = h.shown(f); if (line && line.who !== "menu") heads.push([line.text, Number(L.expression(f)?.getAnimation?.() ?? L.expression(f))]); };
+  L.talk.gujuo(f.player, npc, { firstMeeting: true });
+  h.tick(f);
+  const picks = ["Ungadulu is free! He was possessed by a demon and I killed it.", "What do I do now?"];
+  for (let i = 0; i < 20 && h.shown(f); i++) {
+    note();
+    if (h.shown(f).who !== "menu") await h.continueLine(f);
+    else if (picks.length) await h.choose(f, picks.shift());
+    else break;
+  }
+  assert.deepEqual(heads, [
+    ["How goes your quest to free Ungadulu?", 588], ["Ungadulu is free! He was possessed by a demon and I killed it.", 589],
+    ["A demon? You are truly brave, Bwana. Well done, and thank you for freeing our shaman.", 589], ["What do I do now?", 588],
+    ["If you have the Yommi tree seeds, you will need to germinate them.", 589],
+    ["Place the seeds into pure water, and they will begin to sprout tiny shoots. You can then plant them in fertile soil.", 590],
+  ]);
+  for (const [line, head] of [
+    ["I must check in on my people... these are dangerous times.", 589], // 827919fb t961
+    ["I have work to do Bwana, best of luck on your quest...", 588], // 827919fb t5664
+    ["I must go and hunt now, Bwana...", 588], // private t1838
+    ["I am tired, Bwana, I must go and rest...", 588], ["I have to collect herbs now, Bwana...", 588], ["Ouch! The mosquitoes are biting! I'm going for a swim...", 589]]) {
+    L.common.units.jungle.gujuoLeaves(f.player, { line });
+    L.checkHead(f, "Gujuo", line, head);
+  }
 });

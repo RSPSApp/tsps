@@ -93,12 +93,10 @@ for (const transition of ['logout', 'leave', 'teleport', 'replacement']) test(`$
   assert.equal(npc.isRegistered(), false); assert.equal(f.messages.includes('The corpse seems to regenerate again!'), false);
   damage(other, [90], g.player); assert.equal(other.getHitpoints(), 90); assert.equal(other.isRegistered(), true);
 });
-test('Dinky max51 is per-instance while protection prayer and ordinary accuracy still use shared combat', t => {
+test('Dinky hits up to the 51 of the monster data, and nothing through Protect from Melee', t => {
   const f = captain(t), npc = drink(f, 'fish_stoutier');
   t.mock.method(core.Misc, 'randomInclusive', (_min, max) => max);
   assert.equal(core.CombatFactory.rollHitDamage(npc, f.player, core.CombatType.MELEE).getDamage(), 51);
-  const control = core.NPC.create(npc.getId(), npc.getLocation().clone());
-  assert.notEqual(control.getCurrentDefinition().getMaxHit(), 51);
   f.player.getSkillManager().setMaxLevel(core.Skill.PRAYER, 99); f.player.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 99);
   core.PrayerHandler.activatePrayerPrayerId(f.player, core.PrayerHandler.PROTECT_FROM_MELEE);
   assert.equal(core.CombatFactory.rollHitDamage(npc, f.player, core.CombatType.MELEE).getDamage(), 0);

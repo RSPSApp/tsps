@@ -178,3 +178,43 @@ test("Contact!: climbing out while \"Osman leaves the cavern.\" dims the screen 
   assert.deepEqual(xyz(f.player), CHASM_LANDING, "the climb lands at the chasm");
   assert.equal(fade.open, false, "the dimmed overlay is closed on the real map");
 });
+
+test("Contact!: the fight's song reaches the client, and the cavern's again once the scarab is dead", async (t) => {
+  const f = actor(t, [2116, 4366, 2]), contact = quest("contact");
+  const songs = require("./helpers/song-packets.cjs")(f.player.getSession(), () => core.World.processCycle);
+  const heard = () => songs.map((words) => words.replace(/^\d+ /, ""));
+  contact.setStage(f.player, 90);
+  await click(f, CHASM_LADDER, CHASM_LADDER.at);
+  songs.length = 0;
+  for (let i = 0; i < 200 && contact.getStage(f.player) < 100; i++) await continueChat(f);
+  assert.equal(contact.getStage(f.player), 100, "the cut scene ran into the fight");
+  // rsprox 242/912011 ticks 2405, 2421 and 2538; 227/00101 ticks 8374, 8416 and 8510. Here 606 is the session's first song, so without fades.
+  assert.deepEqual(heard(), ["song 606 0/0/0/0", "song 615 0/60/60/0"]);
+
+  ticks(f, 2);
+  const [boss] = bossesNear(f.player);
+  boss.setHitpoints(0);
+  tick(f);
+  PM.emitNpcDeath({ npc: boss, npcId: BOSS, killer: f.player });
+  const died = core.World.processCycle;
+  ticks(f, 3);
+  assert.deepEqual(heard().slice(2), ["song 606 0/60/60/0"]);
+  assert.equal(songs[2].split(" ")[0], String(died + 1), "a tick after its death");
+});
+
+test("Contact!: back down to the scarab its fight has its song again, and the cavern's once it is dead", async (t) => {
+  const f = actor(t, [2116, 4366, 2]), contact = quest("contact");
+  const songs = require("./helpers/song-packets.cjs")(f.player.getSession(), () => core.World.processCycle);
+  const heard = () => songs.map((words) => words.split(" ")[2]);
+  contact.setStage(f.player, 100);
+  await click(f, CHASM_LADDER, CHASM_LADDER.at);
+  songs.length = 0;
+  ticks(f, 8);
+  assert.deepEqual(heard(), ["615"]);
+  const [boss] = bossesNear(f.player);
+  boss.setHitpoints(0);
+  tick(f);
+  PM.emitNpcDeath({ npc: boss, npcId: BOSS, killer: f.player });
+  ticks(f, 3);
+  assert.deepEqual(heard(), ["615", "606"]);
+});

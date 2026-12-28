@@ -102,24 +102,25 @@ async function resume(f) {
 
 const text = (f) => String(f.p.getDialogueManager().getCurrent()?.getText?.() ?? "").replace(/<br>/g, " ");
 
-async function killDemon(t, f) {
+async function killDemon(t, f, wait = 1) {
   f.inv.add(new core.Item(I.SILVERLIGHT_2), false);
   PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername(), isNewAccount: false });
   ticks(f, 2);
   const demon = owned(f).find((npc) => npc.getId() === core.NpcIdentifiers.AGRITH_NAAR);
   assert.ok(demon, "control: the fight restores the demon");
-  PM.emitNpcDeath({ npc: demon, killer: f.p });
-  ticks(f, 1);
+  const at = demon.getLocation();
+  PM.emitNpcDeathAnimation({ npc: demon, npcId: demon.getId(), location: { x: at.getX(), y: at.getY(), z: at.getZ() } });
+  ticks(f, wait);
 }
 
 test("the kill plays its flavour text in boxes, in the captured order, before the skill menu", async (t) => {
   const f = actor(t, STAGE_SUMMONED);
-  await killDemon(t, f);
+  await killDemon(t, f, 0);
   assert.equal(core.MultiChatboxPrompt.getPending(f.p), null, "no skill menu yet");
   assert.equal(f.p.getPacketSender().getChatboxGroupId(), 193, "an object box");
   assert.equal(text(f), "As you strike the final blow, Silverlight is drenched with Agrith-Naar's foul-smelling ichor!");
   assert.equal(f.p.getDialogueManager().getCurrent().getItemId(), I.DARKLIGHT, "beside Darklight");
-  await resume(f);
+  ticks(f, 1); // the second takes its place by itself
   assert.equal(f.p.getPacketSender().getChatboxGroupId(), 193, "a second object box");
   assert.match(text(f), /^You try to wipe Silverlight clean/);
   await resume(f);

@@ -132,7 +132,7 @@ class ShamansRoom extends Raid.Room {
   /** Damage that isn't a strike: the blob, the jump, a spawn. */
   hurtBy(player, amount) {
     if (amount > 0) this.hurt.add(player);
-    Shared.damage(player, amount);
+    Shared.bossHit(player, amount);
   }
 
   wake() {

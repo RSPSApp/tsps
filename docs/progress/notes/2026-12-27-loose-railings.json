@@ -1,0 +1,4 @@
+{
+  "item": "World, NPCs & transport/Agility shortcuts",
+  "note": "2026-12-27, branch parity/quests-loose-railings: the loose railings at Yanille, McGrubor's Wood and in Taverley Dungeon are crossed as recorded (rsprox captures 312, 1694, 362, 3250, local 1001800-1003208: line, sequence, exact move and BUSY), and a click from beside a railing crosses it in one go instead of stopping on its tile. Not recorded: the way west out of McGrubor's Wood, and Hemenster's railing, which follows Yanille's. Verified by server/tests/agility.test.cjs and in game; details in docs/agility-shortcuts.md. Task statuses are unchanged."
+}

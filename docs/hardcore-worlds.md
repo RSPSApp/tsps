@@ -39,7 +39,8 @@ On a Hardcore world:
   password is its main character's, or another character's while it has no main one.
 - **What the client is told:**
   - script 876 says `HARDCORE WORLD` (`REGULAR` elsewhere), as live;
-  - the gateway's world list gives flags `0x800` plus members, and the activity "Hardcore World";
+  - the gateway's world list gives flags `0x800` plus members, and the activity "Hardcore World"; its
+    jav_config gives the same flags (param 5);
   - `/api/world-info` gives the web client the same type bits (`flags`), and its login screen draws
     the cache's Hardcore Worlds logo, `logo_hcmain` (sprite 8921, named in osrs-dumps), in place of
     `logo`;
@@ -107,7 +108,8 @@ The crystal itself is the EscapeCrystal plugin's (`server/plugins/items/EscapeCr
   recorded by the user).
 - **Auto-afk:** the inactivity timer (2-300 seconds, 30 by default) fires the crystal on a hit
   (zero hits, poison and hazards too) once the player has been idle that long, or on the first hit
-  just after logging in. It never fires while moving, nor on a hit that kills.
+  just after logging in. It never fires while moving, nor on a hit that kills or one its fight has
+  called off (`HitDamage.cancel`), such as a boss's hit still on its way as it dies.
 
 **Not like live (known gaps, left for now):**
 - **Mouse and camera:** live counts moving the mouse and turning or zooming the camera as

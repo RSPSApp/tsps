@@ -567,3 +567,40 @@ test("a full pack doesn't start the quest; the last free slot does", async (t) =
   await play(f, picks);
   assert.deepEqual([h.stage(f), amount(f, I.SANDY_HAND)], [10, 1]);
 });
+
+// 16c1d6cf, ticks 1446, 1452 and 1458. The lens changes in place even with earlier holes.
+for (const reverse of [false, true]) {
+  test(`Betty's ingredients keep the lens in slot 4 (reverse clicks: ${reverse})`, async t => {
+    const items = () => [I.WHITE_BERRIES, I.BOTTLED_WATER, I.LOGS, I.REDBERRIES, I.LANTERN_LENS];
+    const f = await open(t, { stage: 70, serum: 1, npc: "BETTY", items }, { begin: false });
+    const inv = f.player.getInventory();
+    for (const [a, b, result, slot, serum] of [
+      [1, 3, I.REDBERRY_JUICE, 1, 2],
+      [1, 0, I.PINK_DYE, 0, 3],
+      [0, 4, I.ROSE_TINTED_LENS, 4, 4],
+    ]) {
+      const [from, to] = reverse ? [b, a] : [a, b];
+      await send(f, { type: "inventory_use_on", slot: from, itemId: inv.get(from).getId(), target: { kind: "inventory", slot: to, itemId: inv.get(to).getId() } });
+      assert.equal(inv.get(slot)?.getId(), result);
+      assert.equal(f.player.getAttribute(T.SERUM), serum);
+      await play(f);
+    }
+    assert.equal(amount(f, I.PINK_DYE), 0);
+    assert.equal(inv.get(2).getId(), I.LOGS);
+  });
+}
+
+for (const [a, b, result, serum, slot] of [
+  ["BOTTLED_WATER", "REDBERRIES", "REDBERRY_JUICE", 1, 2],
+  ["REDBERRY_JUICE", "WHITE_BERRIES", "PINK_DYE", 2, 2],
+  ["PINK_DYE", "LANTERN_LENS", "ROSE_TINTED_LENS", 3, 3],
+]) {
+  test(`Betty's ingredients leave earlier spares alone when making ${result}`, async t => {
+    const items = () => [I[a], I[b], I[a], I[b]];
+    const f = await open(t, { stage: 70, serum, npc: "BETTY", items }, { begin: false });
+    await send(f, { type: "inventory_use_on", slot: 2, itemId: I[a], target: { kind: "inventory", slot: 3, itemId: I[b] } });
+    const inv = f.player.getInventory();
+    assert.deepEqual([0, 1, slot].map(i => inv.get(i)?.getId()), [I[a], I[b], I[result]]);
+    assert.deepEqual([amount(f, I[a]), amount(f, I[b])], [1, 1]);
+  });
+}

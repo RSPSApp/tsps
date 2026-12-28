@@ -443,7 +443,7 @@ test("the plugins settle both as the server starts, with every save backend", as
       Store.reset();
       ClanStore.reset();
       const hooks = PM.serverStartupHooks.filter(({ pluginName }) => ["GroupStorage", "Clans"].includes(pluginName));
-      assert.equal(hooks.length, 2);
+      assert.equal(hooks.length, 3);
       for (const { handler } of hooks) handler({ timestamp: 0 });
       assert.deepEqual(made.map(({ kind, key }) => kind.stored(key)), [0, 0], Backend?.name);
       for (const { kind, members: [player] } of made) assert.equal(kind.held(login(player.getUsername()).player), 2);

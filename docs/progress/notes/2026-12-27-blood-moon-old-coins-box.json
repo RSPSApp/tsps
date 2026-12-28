@@ -1,0 +1,4 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-27: Efaritay's box before she explains the hallowed marks says \"Efaritay shows you some old coins.\" as recorded (public revision 239 recording 4288, tick 21955; Blood_moon_rises_p2, revision 241, tick 1295); the Wiki transcript says \"some hallowed marks\". The dialogue export now carries the recorded text (RSPSApp/osrsreboxed-db, branch fix/dialogue-old-coins). Verified by server/tests/dialogue-whole-message-boxes.test.cjs. Task statuses unchanged."
+}

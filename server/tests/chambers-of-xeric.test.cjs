@@ -736,6 +736,11 @@ test('a Challenge Mode raid loads every room without errors', () => {
   const unrolled = rolledHit(30);
   ice.modifyHit(demon, unrolled.hit);
   assert.equal(unrolled.damage.value, 10, 'a hitsplat nothing rolled still lands as a third');
+  const burn = rolledHit(3);
+  burn.hit.isStatusDamage = () => true;
+  burn.hit.getAttackWeapon = () => null;
+  ice.modifyHit(demon, burn.hit);
+  assert.equal(burn.damage.value, 3, 'a burn is no attack: it lands whole');
   // rsprox captures: Vasa's special runs 13 ticks from 7409 to lighting his next crystal.
   const vasa = raid.rooms.find((room) => room.key === 'VASA_NISTIRIO');
   vasa.vasa.isRegistered = () => true;
@@ -1336,10 +1341,10 @@ test('a Demonic Pacts Challenge Mode monster has +50% hitpoints and +25% Defence
 test("the Guardians' knock-back faces the way the raider is thrown (rsprox 3282 t6457, 820 t1690/t4235)", () => {
   const { GuardiansRoom } = require('../plugins/minigames/cox/Guardians.ChambersOfXeric');
   const { submit } = TaskManager;
-  const { animate, areaSound, damage } = Shared;
+  const { animate, areaSound, bossHit } = Shared;
   try {
     TaskManager.submit = () => {};
-    Object.assign(Shared, { animate() {}, areaSound() {}, damage() {} });
+    Object.assign(Shared, { animate() {}, areaSound() {}, bossHit() {} });
     for (const [dx, dy, direction] of [[0, 1, 0], [1, 0, 1], [0, -1, 2], [-1, 0, 3]]) {
       let movement;
       const player = { getLocation: () => new Location(3000 + dx, 5000 + dy), getMovementQueue: () => ({ reset() {} }), getCombat: () => ({ reset() {} }), setForceMovement: (value) => { movement = value; } };
@@ -1349,6 +1354,6 @@ test("the Guardians' knock-back faces the way the raider is thrown (rsprox 3282 
     }
   } finally {
     TaskManager.submit = submit;
-    Object.assign(Shared, { animate, areaSound, damage });
+    Object.assign(Shared, { animate, areaSound, bossHit });
   }
 });

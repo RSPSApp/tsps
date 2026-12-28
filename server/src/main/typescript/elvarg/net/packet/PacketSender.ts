@@ -26,6 +26,7 @@ import {
   encodeNpcSpotAnimationSpecific,
   encodeNpcHeadIconSpecific,
   encodeChatMessage,
+  privateMessageFrom,
   type ChatStyle,
   encodeCollectionLogSnapshot,
   encodeContentData,
@@ -65,6 +66,7 @@ import {
   encodeResetInteractionMode,
   encodeHideNpcOps,
   encodeHideObjOps,
+  encodePluginMessage,
   encodeChatFilterSettings,
   encodeRunEnergy,
   encodeSkillsDelta,
@@ -218,6 +220,7 @@ export class PacketSender {
   /** The spell unlock states go out with the session's first spellbook mount only. */
   private spellUnlocksSent = false;
   private subInterfaceTargets = new Map<number, SubInterfaceMount>();
+  private readonly closedSubInterfaceTargets = new Set<number>();
   private interruptibleInterfaceOpens = 0;
   /** Last interface owning each transmitted client container; never authoritative contents. */
   private inventoryOwners = new Map<number, number>();
@@ -277,9 +280,10 @@ export class PacketSender {
     return this.sendSoundEffect(soundId, 1, delay, volume);
   }
 
+  /** A song or silence (147). Without `fades`, the session picks them from the song before it. */
   sendSong(id: number, fades?: SongFades): this {
     const session = this.player.getSession();
-    if (session.sendClientPacket(encodePlaySong(id, fades))) {
+    if (session.sendClientPacket(encodePlaySong(id, fades ?? session.songFades?.(id)))) {
       session.noteSongSent?.(id);
       const { PluginManager } = require("../../plugins/PluginManager") as typeof import("../../plugins/PluginManager");
       PluginManager.emitCustomEvent("audio:play-song", { player: this.player, trackId: id });
@@ -288,14 +292,15 @@ export class PacketSender {
   }
 
   /**
-   * A jingle. Live sends the current track with zero fades on the same tick first (every one of the
-   * 1,584 jingles in rsprox revs 236-239), and the client resumes that track when the jingle ends.
+   * A jingle. Live sends silence (147) with zero fades on the same tick first, and the song again later
+   * (rsprox 235/04294 ticks 17595 and 17602). Ours, a known difference: the session's current track with
+   * zero fades goes first, and the client resumes it when the jingle ends.
    * `delay` is the old 24-bit length field, which the client no longer reads.
    */
   sendJingle(id: number, delay = 0): this {
     const session = this.player.getSession();
     const track = session.getCurrentMusicTrack?.() ?? -1;
-    if (track >= 0) session.sendClientPacket(encodePlaySong(track, SONG_NO_FADES));
+    if (track >= 0 && session.sendClientPacket(encodePlaySong(track, SONG_NO_FADES))) session.noteJingleTrack?.(track);
     session.sendClientPacket(encodePlayJingle(id, delay));
     return this;
   }
@@ -365,6 +370,11 @@ export class PacketSender {
     this.varps.set(id, state | 0);
     this.player.getSession().sendClientPacket(encodeVarp(id, state));
     return this;
+  }
+
+  /** The client set this varp itself: remembered like a sent one, but nothing goes back to the client. */
+  noteClientVarp(id: number, value: number): void {
+    this.varps.set(id, value | 0);
   }
 
   sendToggle(id: number, state: number): this {
@@ -851,7 +861,7 @@ export class PacketSender {
   sendPrivateMessage(target: any, message: Uint8Array, size: number): this {
     const text = Misc.ucFirst(Misc.textUnpack(Array.from(message), size).toLowerCase());
     this.player.getSession().sendClientPacket(encodeChatMessage(
-      "private_in", text, target?.getDisplayName?.() ?? "", "", target?.getIndex?.() ?? 0
+      "private_in", text, privateMessageFrom(target), "", target?.getIndex?.() ?? 0
     ));
     return this;
   }
@@ -1253,6 +1263,23 @@ export class PacketSender {
   /** Drops a world's own interaction mode, so it follows the default again. */
   sendResetInteractionMode(worldId: number): this {
     this.player.getSession().sendClientPacket(encodeResetInteractionMode(worldId));
+    return this;
+  }
+
+  /**
+   * Ours: tells the browser client where a teleport that has started will land, so that it can build
+   * the map there while the animation plays. It changes nothing in the game. A plugin message, so
+   * the official client's gateway and older browser clients ignore it. The replaced map regions
+   * there go out first, instead of on arrival: the map is built from them.
+   */
+  sendTeleportDestination(destination: Location): this {
+    const session = this.player.getSession();
+    // Test doubles of the session have only the methods their test looks at.
+    if (!session.hasNetworkClient?.()) return this;
+    session.announceMapRegions(destination.getX(), destination.getY());
+    session.sendClientPacket(encodePluginMessage("teleport:destination", {
+      x: destination.getX(), y: destination.getY(), level: destination.getZ(),
+    }));
     return this;
   }
 
@@ -1671,7 +1698,21 @@ export class PacketSender {
     }
     const mount: SubInterfaceMount = Object.freeze({ targetUid, groupId, type });
     this.subInterfaceTargets.set(groupId, mount);
+    this.closedSubInterfaceTargets.delete(targetUid);
     return mount;
+  }
+
+  /**
+   * Whether `targetUid` was closed and nothing tracked has been mounted there since. The login gameframe's
+   * mounts are not tracked, so for a side tab this, not getSubInterfaceAt, says it is gone.
+   */
+  isSubInterfaceClosed(targetUid: number): boolean {
+    return this.closedSubInterfaceTargets.has(targetUid);
+  }
+
+  /** The gameframe was sent again, with every side tab mounted: nothing closed before it still is. */
+  forgetClosedSubInterfaces(): void {
+    this.closedSubInterfaceTargets.clear();
   }
 
   getSubInterfaceAt(targetUid: number): SubInterfaceMount | undefined {
@@ -1787,6 +1828,7 @@ export class PacketSender {
 
   closeSubInterface(targetUid: number): this {
     if (targetUid === CHATBOX_MODAL_TARGET_UID) this.setChatboxUnclamped(false);
+    this.closedSubInterfaceTargets.add(targetUid);
     for (const [groupId, entry] of this.subInterfaceTargets) {
       if (entry.targetUid === targetUid) {
         this.subInterfaceTargets.delete(groupId);

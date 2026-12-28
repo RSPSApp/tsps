@@ -68,6 +68,7 @@ function createPlayer(levels = { agility: 22, thieving: 20 }) {
       sendCameraMoveTo: (x, y, height) => { player.cameras.push([x, y, height]); return sender; },
       sendCameraLookAt: (x, y, height) => { player.cameras.push([x, y, height]); return sender; },
       sendJingle: () => sender,
+      sendSong: (id) => { player.songs.push(id); return sender; },
       sendCameraReset: () => { player.cameraResets += 1; return sender; },
       sendInterface: (id) => { player.opened.push(id); return sender; },
       mountSubInterface: (uid, group, type, options) => { player.fades.push([options.postScripts[0].args[1] === 255 ? 'out' : 'in', now]); return uid; },
@@ -77,7 +78,7 @@ function createPlayer(levels = { agility: 22, thieving: 20 }) {
   const { Skill } = api.core;
   const player = {
     attributes, messages, varbits, lastDialogues: null, cameraResets: 0, opened: [], moved: [], xp: [], fades: [], walked: [],
-    stages: [], sounds: [], cameras: [], animations: [], strings: new Map(), drawn: new Map(),
+    stages: [], sounds: [], songs: [], cameras: [], animations: [], strings: new Map(), drawn: new Map(),
     location: new api.core.Location(1519, 3438, 0),
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -303,6 +304,9 @@ test('the soldiers speak before and after the start, and Hudson grants permissio
   assert.equal(quest.getStage(player), 2);
   readTo(player, 'Hmm... Well if it makes Betty feel better, then fine.');
   assert.equal(quest.getStage(player), 4, 'permitted as he says so');
+  assert.deepEqual(player.songs, [], 'no song while his last line is up');
+  player.dialogue.advance();
+  assert.deepEqual(player.songs, [897], 'Elementary as it is continued (rsprox 243/923220 tick 215)');
   talk(player, 'Sergeant Hudson', HUDSON);
   assert.equal(lines(player)[0], 'What do I need to be doing?');
   talk(player, 'Corporal Campter', CAMPTER);

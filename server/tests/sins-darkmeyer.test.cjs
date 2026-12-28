@@ -463,6 +463,70 @@ test("the guard and Ron answer while the family is held", async (t) => {
   assert.ok(f.messages.some((message) => /boy doesn't seem to want to talk/.test(message.text)));
 });
 
+const VARBIT_BLOOD_MOON = 15464; // hides the prisoner and the guard once it is at its last value
+const PRISONER_TALK = [
+  [15837, "Hello there!", 567],
+  [undefined, "How are you doing in there?", 554],
+  [15837, "Oh I'm great. Lord Jovkai takes good care of us.", 567],
+  [undefined, "So you don't want to escape?", 554],
+  [15837, "Why would I want to do that? I'm very happy as I am.", 576],
+  [undefined, "If you say so.", 588],
+];
+const doorAt = (id, x, y) => core.MapObjects.get(id, new core.Location(x, y, 0), null);
+
+for (const [when, stage] of [["with the quest done", 138], ["while the family is held", 96], ["before the quest", 0]]) {
+  test(`the prisoner's cell door ${when}: Open is his talk through the bars, and the door stays shut`, async (t) => {
+    const f = actor(t, { stage, at: [3618, 3380, 0] });
+    const prisoner = h.spawn(f, 9592, [3620, 3379, 0]);
+    await h.clickObject(f, 38012, [3620, 3379]);
+    assert.deepEqual(where(f), [3619, 3379, 0], "at the bars, outside the cell");
+    assert.equal(prisoner.getInteractingMobile(), f.player, "he turns to the player");
+    for (const [npcId, text, head] of PRISONER_TALK) {
+      const shown = h.shown(f);
+      assert.equal(shown?.text, text);
+      assert.equal(shown.npcId, npcId);
+      const current = f.player.getDialogueManager().getCurrent();
+      assert.equal(current.expression, head, text);
+      await next(f);
+    }
+    assert.equal(h.shown(f), null);
+    assert.ok(doorAt(38012, 3620, 3379), "still shut");
+    assert.equal(h.stage(f), stage);
+  });
+}
+
+test("the other cell door is Maria's talk while she is held, and moves the quest as hers does", async (t) => {
+  const f = actor(t, { stage: 96, at: [3619, 3380, 0] });
+  const maria = h.spawn(f, 8293, [3618, 3377, 0]);
+  await h.clickObject(f, 38013, [3618, 3378]);
+  assert.equal(line(f), "Hello. Is your name Gadderanks?");
+  assert.equal(maria.getInteractingMobile(), f.player);
+  await readTo(f, /^Well clear off!/);
+  await next(f);
+  assert.equal(h.stage(f), 98);
+  shut(f);
+  h.quest().setStage(f.player, 100);
+  await h.clickObject(f, 38013, [3618, 3378]);
+  assert.match(line(f), /I thought we might do okay here/);
+  assert.ok(doorAt(38013, 3618, 3378), "still shut");
+});
+
+test("a cell door with nobody the player can see behind it stays shut and starts no talk", async (t) => {
+  const f = actor(t, { stage: 138, at: [3619, 3380, 0] });
+  h.spawn(f, 8293, [3618, 3377, 0]);
+  h.spawn(f, 9592, [3620, 3379, 0]);
+  const prisoner = core.CacheDefinitions.getNpc(9592);
+  f.player.getPacketSender().sendVarbit(VARBIT_BLOOD_MOON, prisoner.transforms.length - 1);
+  tick(f, 2); // the area's own messages (its music unlocks) are over
+  for (const [id, x, y] of [[38013, 3618, 3378], [38012, 3620, 3379]]) {
+    f.messages.length = 0;
+    await h.clickObject(f, id, [x, y]);
+    assert.equal(h.shown(f), null);
+    assert.deepEqual(f.messages.map((message) => message.text), ["Nothing interesting happens."]);
+    assert.ok(doorAt(id, x, y), "still shut");
+  }
+});
+
 /** Maria through the bars, to the continue past "But..." */
 async function atTheBars(t) {
   const f = actor(t, { stage: 96, at: [3618, 3378, 0] });

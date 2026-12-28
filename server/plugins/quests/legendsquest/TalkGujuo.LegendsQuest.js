@@ -64,14 +64,14 @@ const TEXT = Object.freeze({
   EXTRA_SEEDS: "I'll take those extra germinated Yommi tree seeds to Ungadulu. We can't let them fall into the wrong hands.", // t8175
   NOTHING: "Nothing interesting happens.", // t6258
 });
-/** His parting lines: the capture has four of them and the Wiki a fifth, in closings the dump writes with others. */
+/** His parting lines: all six are recorded, in closings the dump writes with others. */
 const FAREWELLS = Object.freeze([
   "I am tired, Bwana, I must go and rest...", // t1393, t1423
   "Ouch! The mosquitoes are biting! I'm going for a swim...", // t1764
   "I must go and hunt now, Bwana...", // t1838, t6144
   "I have work to do Bwana, best of luck on your quest...", // t3930, t8176
-  "I have to collect herbs now, Bwana...", // Wiki
-  "I must check in on my people... these are dangerous times.", // Wiki
+  "I have to collect herbs now, Bwana...", // e3c9417b t2796
+  "I must check in on my people... these are dangerous times.", // 827919fb t961
 ]);
 /** t3190-3202: who chants, every three ticks from the game message; the trance box three ticks after the last. */
 const CHANT = Object.freeze([["gujuo", TEXT.OHM], ["player", "Oooooommmmmmmmmm"], ["gujuo", TEXT.OHM], ["player", "Oooooohhhhmmmmmmmmmm"], ["gujuo", TEXT.OHM]]);
@@ -163,8 +163,9 @@ function define(api, common, engine) {
 
   // ---- the blessing -------------------------------------------------------------------------------------
   function meditation(player, state) {
+    const current = common.talks.during(player, null, true);
     CHANT.forEach(([who, text], index) => common.later(player, CHANT_TICKS * (index + 1), () => {
-      if (engine.talking.get(player) !== state) return;
+      if (engine.talking.get(player) !== state || !current()) return;
       if (who === "player") player.forceChat(text);
       else if (state.npc?.isRegistered?.() !== false) state.npc?.forceChat?.(text);
     }));

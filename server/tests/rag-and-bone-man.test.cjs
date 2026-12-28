@@ -647,13 +647,13 @@ test("quest I's bones lie 200 ticks with no public time, and only their killer i
   assert.deepEqual(groundItems(bystander, ids), [], 'nobody else was sent one');
 });
 
-test("quest II's bones keep the server's ordinary time for an untradeable drop", (t) => {
+test("quest II's bones keep the server's ordinary time for a monster drop", (t) => {
   const a = actor(t, { [A.stageI]: 2, [A.stageII]: 1 }), bystander = actor(t);
   a.tick();
   PM.emitNpcDeath({ npc: a.npc(core.NpcIdentifiers.WOLF, ...OOM_TILE), npcId: core.NpcIdentifiers.WOLF, killer: a.p });
   a.tick();
   const [bone] = groundItems(a, [I.WOLF_BONE]);
-  assert.deepEqual([bone.publicAfter, bone.lies], [100, 300]);
+  assert.deepEqual([bone.publicAfter, bone.lies], [100, 200]);
   a.tick(150);
   assert.deepEqual(groundItems(bystander, [I.WOLF_BONE]), []);
 });
@@ -1231,4 +1231,55 @@ for (const batch of ['pouring', 'adding bones']) test(`${batch} stops for a walk
     assert.ok(done(a) < all && done(a) <= (way === 'a walk' ? 2 : 1), `${way}: ${done(a)}`);
     leaveWorld(a);
   }
+});
+
+/** Beside the fire with a goblin and a bear bone in vinegar and `raws` raw shrimps. */
+function besideFire(t, raws) {
+  const a = actor(t, {}, [pottedOf('GOBLIN_SKULL'), pottedOf('BEAR_RIBS'), ...Array(raws).fill(I.RAW_SHRIMPS)]);
+  a.p.moveTo(new core.Location(FIRE_TILE[0], FIRE_TILE[1] - 1, 0));
+  a.tick(3);
+  a.take();
+  return a;
+}
+const raw = (a) => a.count(I.RAW_SHRIMPS);
+const cookAll = (a, count) => a.now({ type: 'dialogue_continue', widgetId: (270 << 16) | 15, childIndex: count });
+
+test('a bone used on the fire ends the cooking there, and only the bones are polished', async (t) => {
+  const a = besideFire(t, 6);
+  await FIRE_USE(a, I.RAW_SHRIMPS);
+  a.tick();
+  await cookAll(a, 6);
+  a.tick(3);
+  const left = raw(a);
+  assert.ok(left > 0 && left < 6, `mid-cook with ${left} raw`);
+  await FIRE_USE(a, pottedOf('GOBLIN_SKULL'));
+  a.tick(12);
+  assert.equal(raw(a), left, 'nothing more is cooked');
+  assert.deepEqual([a.count(polishedOf('GOBLIN_SKULL')), a.count(polishedOf('BEAR_RIBS'))], [1, 1]);
+});
+
+test('raw food used on the fire ends the polishing there, and only the food is cooked', async (t) => {
+  for (const raws of [1, 3]) {
+    const a = besideFire(t, raws);
+    await FIRE_USE(a, pottedOf('GOBLIN_SKULL'));
+    a.tick(2);
+    await FIRE_USE(a, I.RAW_SHRIMPS);
+    a.tick();
+    if (raws > 1) await cookAll(a, raws);
+    a.tick(14);
+    assert.equal(raw(a), 0, `${raws} cooked`);
+    assert.deepEqual([a.count(pottedOf('GOBLIN_SKULL')), a.count(pottedOf('BEAR_RIBS'))], [1, 1], 'both bones still in their pots');
+  }
+});
+
+test('a bone used on the fire with the cook menu up leaves nothing to choose', async (t) => {
+  const a = besideFire(t, 3);
+  await FIRE_USE(a, I.RAW_SHRIMPS);
+  a.tick();
+  await FIRE_USE(a, pottedOf('GOBLIN_SKULL'));
+  a.tick();
+  await cookAll(a, 3);
+  a.tick(12);
+  assert.equal(raw(a), 3);
+  assert.equal(a.count(polishedOf('GOBLIN_SKULL')), 1);
 });

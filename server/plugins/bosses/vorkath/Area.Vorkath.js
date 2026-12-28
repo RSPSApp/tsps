@@ -54,6 +54,12 @@ function defineAreaClass() {
       this.ownerName = ownerName ?? "unknown";
     }
 
+    /**
+     * Live: what a kill leaves on this room's floor lasts 18,000 ticks, tradeable or not, a scroll box too
+     * (rsprox_transcripts/234/00787.txt t4852). What a player drops by hand is {@link onItemDropPolicy}'s.
+     */
+    groundItemDespawnDelay() { return 18_000; }
+
     destroy() {
       if (this.isDestroyed?.() === true) {
         return;
@@ -200,8 +206,16 @@ function refuseGuardian(request) {
   if (insideCrater(request.player?.getLocation?.())) request.refused = true;
 }
 
+/** What a player drops by hand in the crater lies the ordinary 300 ticks (no live drop is recorded there: ours, as it was before); a stack with its own lifetime keeps it. */
+function onItemDropPolicy(event) {
+  if (!VorkathPrivateArea || !(event.player?.getPrivateArea?.() instanceof VorkathPrivateArea)) return;
+  if (event.ground?.despawnDelay != null) return;
+  event.ground = { ...event.ground, despawnDelay: 300 };
+}
+
 function attach(pluginApi) {
   api = pluginApi;
+  pluginApi.onItemDropPolicy(onItemDropPolicy);
   core = pluginApi.core;
   defineAreaClass();
   pluginApi.onServerStartup(spawnOutsideView);
@@ -220,5 +234,6 @@ module.exports = {
   areaOf,
   ensureSleeper,
   destroyArea,
+  onItemDropPolicy,
   _test: { insideCrater, canEnter, spawnOutsideView, leaveOnLogin, getAreaClass: () => VorkathPrivateArea },
 };

@@ -27,6 +27,9 @@ before(async () => {
   ShopManager.initialize();
 });
 
+/** Shops a plugin registers on first use, which shops.json does not list (tests/dt2-finale-bandit.test.cjs opens it). */
+const PLUGIN_SHOPS = new Set([1950]); // the Mysterious Bandit's
+
 const shopId = (name) => ShopDefinition.all().find((entry) => entry.getName() === name).getId();
 
 /** Opens a shop for a real player, recording the client scripts run and the SHOP_OPEN packet. */
@@ -90,6 +93,7 @@ test("every mapped live inventory is infinite stock and named on open", () => {
   for (const [id, name] of Object.entries(inventories)) {
     const inventory = CacheDefinitions.getInventoryId(name);
     assert.ok([4824, 5412].some((e) => CacheDefinitions.getEnumValues(e).get(inventory) === 1), `${name} is infinite stock`);
+    if (PLUGIN_SHOPS.has(Number(id))) continue;
     const shop = shops.find((entry) => entry.id === Number(id));
     assert.equal(ShopManager.inventoryId(shop.id), inventory, shop.name);
   }
@@ -100,7 +104,7 @@ test("every mapped live inventory is infinite stock and named on open", () => {
 test("every live inventory in shop-inventories.json names a real shop and a cache inventory", () => {
   const { inventories } = require("../data/definitions/shop-inventories.json");
   for (const [id, name] of Object.entries(inventories)) {
-    assert.ok(ShopDefinition.all().some((shop) => shop.getId() === Number(id)), `shop ${id}`);
+    assert.ok(PLUGIN_SHOPS.has(Number(id)) || ShopDefinition.all().some((shop) => shop.getId() === Number(id)), `shop ${id}`);
     assert.notEqual(CacheDefinitions.getInventoryId(name), null, name);
   }
 });
@@ -159,7 +163,7 @@ test("an infinite-stock shop shows its fixed count, and buying never lowers it",
 
 // The count is the inventory's, not the enum's: dt2_vault_shop is in enum 4824 with farmer_supplies,
 // yet live shows the Mysterious Bandit's ring at 1, still 1 after a purchase (rsprox 232/03168
-// t13638 and t13994, a normal world). No shop opens on it yet, so one is mapped to it here.
+// t13638 and t13994, a normal world). His shop is a plugin's, so a listed shop is mapped to it here.
 test("an infinite-stock inventory shows its own count: dt2_vault_shop shows 1, not enum 4824's 500", () => {
   const id = shopId("Bandit Bargains");
   ShopManager.inventoryId(id);

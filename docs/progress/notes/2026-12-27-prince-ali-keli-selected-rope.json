@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Prince Ali Rescue",
+  "note": "2026-12-27, branch fix/prince-ali-keli-selected-rope. Using rope on Lady Keli keeps the selected rope through the three-tick delay. https://rsprox.com/recordings/f5089c306358431e8e95309f6a9e9f20/?from=3582&to=3587#t3582 shows slot 5 selected at 3582, the message at 3583 and slot 5 cleared with varp 273 going from 40 to 50 at 3586. Duplicate ropes and interruption tested locally. Dialogue selection unchanged. All four tasks unchanged. Live web and RuneLite unchecked.",
+  "implementedIn": ["server/plugins/quests/quests/PrinceAliRescue.Quest.js", "server/tests/f2p-coastal-parity.test.cjs"]
+}

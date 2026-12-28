@@ -10,7 +10,7 @@ const Cues = require("../plugins/bots/bot-scripts/boss-fighter/Cues.BotScripts")
 const Supplies = require("../plugins/bots/bot-scripts/boss-fighter/Supplies.BotScripts");
 const { reasonToLeave } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
 const { skillOf } = require("../plugins/bots/bot-scripts/boss-fighter/Skill.BotScripts");
-const { bossTable } = require("../plugins/bots/bot-scripts/BossFighter.script");
+const { BOSSES, bossTable } = require("../plugins/bots/bot-scripts/BossFighter.script");
 const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
 const scurrius = bossTable({ server: DataServer, db: { monsters: () => [{ size: 3, attackTypes: [] }] } }, "scurrius");
 const Lair = require("../plugins/bosses/scurrius/Common.Scurrius");
@@ -32,6 +32,15 @@ test("the boss table names the game's own ids, tiles and minions", () => {
     assert.equal(scurrius.floor[edge], Lair.FLOOR[edge]);
   }
   assert.deepEqual([scurrius.entrance.tile.x, scurrius.entrance.tile.y], Lair.OUTSIDE_TILE.slice(0, 2));
+});
+
+test("a boss's own file holds only the player's choices: what the boss does is sdk.data's", () => {
+  const choices = new Set(["id", "name", "npc", "safeHitpoints", "alwaysLoot"]);
+  for (const boss of Object.values(BOSSES)) {
+    assert.deepEqual(Object.keys(boss).filter((key) => !choices.has(key)), [], boss.id);
+    const fight = DataServer.bossFight(boss.npc);
+    for (const fact of ["lair", "entrance", "bank", "restingStyle"]) assert.notEqual(fight[fact], undefined, `${boss.id}: ${fact}`);
+  }
 });
 
 test("cues: protects from the next attack to land, through its landing tick, then from melee again", () => {

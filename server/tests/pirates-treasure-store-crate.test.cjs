@@ -18,8 +18,15 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
+const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 
 const CRATE = 2071, CRATE_X = 3009, CRATE_Y = 3207;
+/** The other crates of the stock room (ScenerySearch.plugin.js): loc, tile, what the first line calls them. */
+const PRODUCE = [
+  [15030, 3011, 3203, "potatoes", "Do you want to take a potato?"],
+  [15031, 3010, 3203, "cabbages", "Do you want to take a cabbage?"],
+  [15032, 3009, 3209, "raw chickens", "Do you want to take a raw chicken?"],
+];
 
 let core;
 let next = 5750;
@@ -103,6 +110,34 @@ test("one Search from the shop floor steps into the stock room, walks to the cra
   for (let i = 0; i < 9; i++) { core.World.processCycle++; tick(); }
   assert.ok(player.getLocation().equals(target));
   assert.equal(rum(player), 0, "the bottle actually retrieved from Wydin also breaks on mainland teleport");
+});
+
+for (const [id, x, y, many, question] of PRODUCE) {
+  test(`one Search of the ${many} from the shop floor goes through the door to the crate`, (t) => {
+    const { player, messages } = worker(t, 3014, 3204);
+    new ObjectActionPacketListener().executeAction(player, id, x, y, 1);
+    assert.ok(until(() => MultiChatboxPrompt.getPending(player)), `asked (at ${at(player)}, messages ${JSON.stringify(messages)})`);
+    assert.equal(MultiChatboxPrompt.getPending(player).title, question);
+    assert.deepEqual(messages.filter((message) => message.startsWith("There are")), [`There are a lot of ${many} in the crate.`]);
+    assert.ok(at(player)[0] < 3012, "in the stock room");
+  });
+}
+
+test("no crate takes a player without the job, or without the apron on, through the door", (t) => {
+  for (const [id, x, y] of [[CRATE, CRATE_X, CRATE_Y], ...PRODUCE]) {
+    for (const lack of ["job", "apron"]) {
+      const { player, messages } = worker(t, 3014, 3204);
+      if (lack === "job") player.setAttribute("pirates-treasure.employment", 0);
+      else player.getEquipment().setItem(core.Equipment.BODY_SLOT, new core.Item(-1, 0));
+      new ObjectActionPacketListener().executeAction(player, id, x, y, 1);
+      for (let i = 0; i < 25; i++) {
+        tick();
+        const [px, py] = at(player); // the shortest walk may lead round the outside of the shop
+        assert.ok(px < 3009 || px > 3011 || py < 3203 || py > 3209, `${id} without the ${lack}: in the stock room at ${px},${py}`);
+      }
+      assert.deepEqual(messages.filter((message) => message.startsWith("There are")), []);
+    }
+  }
 });
 
 test("a walk elsewhere once through the door replaces the search, as any new click does", (t) => {

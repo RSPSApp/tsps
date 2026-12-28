@@ -974,7 +974,19 @@ test('player-name and gendered placeholders resolve from the reader', () => {
   assert.equal(formatPlayerText('[player] reporting, sir!', female), 'Woox reporting, sir!');
   assert.equal(formatPlayerText('Good day [player.] Have you had any luck?', male), 'Good day Zezima. Have you had any luck?');
   assert.equal(formatPlayerText('Haha, you have spirit, [player name/fremennik name].', female), 'Haha, you have spirit, Woox.');
+  // "Hey, whatever pal." to a man (RSProx 3024).
+  assert.equal(formatPlayerText('Hey, whatever [love/pal].', male), 'Hey, whatever pal.');
+  assert.equal(formatPlayerText('Hey, whatever [love/pal].', female), 'Hey, whatever love.');
+  assert.equal(formatPlayerText('Look, [mate/darling] -', female), 'Look, darling -');
+  assert.equal(formatPlayerText('They should make [him/her/them] [king/queen/ruler]!', female), 'They should make her queen!');
+  assert.equal(formatPlayerText("Aren't ye Toothless [Kevin/Lisa/Riley]?", male), "Aren't ye Toothless Kevin?");
+  assert.equal(formatPlayerText("Aren't ye Toothless [Kevin/Lisa/Riley]?", female), "Aren't ye Toothless Lisa?");
+  assert.equal(formatPlayerText('A door-to-door [salesman/saleswoman]?', female), 'A door-to-door saleswoman?');
+  assert.equal(formatPlayerText('Renowned as a [fisherman/fisherwoman].', male), 'Renowned as a fisherman.');
+  assert.equal(formatPlayerText("You know that [he'll/she'll] betray you?", female), "You know that she'll betray you?");
   // Alternatives that are not about the reader stay for the owning plugin.
+  assert.equal(formatPlayerText('[Captain Vibia/Queen Zyanyi Arkan]', female), '[Captain Vibia/Queen Zyanyi Arkan]');
+  assert.equal(formatPlayerText('No thank you, [darling/dear friend].', male), 'No thank you, [darling/dear friend].');
   assert.equal(formatPlayerText('Kill [3/4/5] rats.', male), 'Kill [3/4/5] rats.');
   assert.equal(formatPlayerText('Sir Amik Varze hands you 2,500 coins.', female), 'Sir Amik Varze hands you 2,500 coins.');
 });

@@ -12,7 +12,7 @@ The Wiki's non-interruption takes precedence over interpreting the captured busy
 
 Distance is same-plane/private-context Chebyshev distance:4 can refuse,5 recalls. Static obstruction uses the existing RegionManager.canMovestart direct clipping sweep, not a full alternate-route search. Destination uses reachable unblocked adjacent tiles (static collision only), falling back to the player's tile if no adjacent tile is available. Exact official destination selection distribution and all species' timing are unverified. Replacement follows the existing follower helper; the single captured index replacement supports it, not an exhaustive tick-order claim.
 
-Automatic catch-up/door traversal is separate from this explicit button. Dog/Bloodhound clue digging is a separate, still-missing integration with the actively claimed Treasure Trails work; this PR does not claim that behaviour or completion of all Pets. Hidden or prohibited followers cannot be exposed through this control.
+Automatic catch-up/door traversal is separate from this explicit button. The Bloodhound also digs from this button (Wiki Call follower): when a clue scroll step is buried under the player, the press moves the dog there and digs the step up instead of only recalling it; a player with an interface open digs nothing. Adult dogs are not pets in the game yet. Hidden or prohibited followers cannot be exposed through this control.
 
 ## Native path and state owners
 

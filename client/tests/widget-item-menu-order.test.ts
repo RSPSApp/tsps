@@ -7,7 +7,7 @@ import { ClientState } from "../game/ClientState";
 import { createPrimaryWidgetActionResolver } from "../game/widgets/input/widgetPrimaryAction";
 import { applyMenuTransform, setMenuTransform, type MenuTransformContext } from "../ui/menu/menuTransforms";
 import { asLeftClickEntry, type SimpleMenuEntry } from "../ui/menu/MenuEngine";
-import { deriveMenuEntriesForWidget } from "../widgets/menu/utils";
+import { deriveMenuEntriesForWidget, transformWidgetMenuEntries } from "../widgets/menu/utils";
 
 const BANK_ITEMS = (12 << 16) | 12;
 const whip = {
@@ -52,4 +52,20 @@ test("a component without an item keeps its own left-click order", () => {
     const orb: SimpleMenuEntry[] = [{ option: "Activate" }, { option: "Setup" }];
     const context = { surface: "widget", menu: false, widgetId: (160 << 16) | 19, childIndex: -1, itemId: -1 } as const;
     assert.deepEqual(withPlugin(() => assert.equal(applyMenuTransform(orb, context), orb)), []);
+});
+
+test("a worn slot's menu carries the item shown in it", () => {
+    const slot = (uid: number, children: unknown[]) =>
+        ({ uid, parentUid: -1, itemId: -1, name: "", actions: ["Remove"], children });
+    const seenItem = (w: unknown) => {
+        const seen = withPlugin(() => { transformWidgetMenuEntries(w, [{ option: "Remove", opIndex: 1 }], true); })[0];
+        return seen?.surface === "widget" ? seen.itemId : undefined;
+    };
+    const shown = [{ itemId: -1 }, { itemId: 1127, hidden: true }, { itemId: 4151 }];
+    assert.equal(seenItem(slot((387 << 16) | 18, shown)), 4151, "Worn Equipment");
+    assert.equal(seenItem(slot((84 << 16) | 13, shown)), 4151, "Equipment Stats");
+    assert.equal(seenItem(slot((387 << 16) | 28, shown)), 4151, "Worn Equipment, quiver ammunition");
+    assert.equal(seenItem(slot((84 << 16) | 56, shown)), 4151, "Equipment Stats, quiver ammunition");
+    assert.equal(seenItem(slot((387 << 16) | 18, [{ itemId: -1 }])), undefined, "an empty slot");
+    assert.equal(seenItem(slot((387 << 16) | 1, shown)), undefined, "a component that is not a worn slot");
 });

@@ -28,7 +28,7 @@ export class NPCOptionPacketListener {
     if (!player || clickType < 1 || clickType > 5) { trace("DROPPED: clickType"); return; }
     if (index < 0 || index > World.getNpcs().capacityReturn()) { trace("DROPPED: index range"); return; }
     const npc = World.getNpcs().get(index);
-    const dropped = NPCOptionPacketListener.clickDropReason(player, npc);
+    const dropped = NPCOptionPacketListener.clickDropReason(player, npc, clickType);
     if (dropped) { trace(`DROPPED: ${dropped}`, npc); return; }
     const npcBoat = BoatManager.getBoatAboard(npc);
     if (npcBoat && npcBoat !== BoatManager.getBoatAboard(player)) {
@@ -62,8 +62,8 @@ export class NPCOptionPacketListener {
     PluginManager.emitNpcRoute(routeEvent);
     player.getMovementQueue().walkToEntity(npc, () => {
       // The click only starts the walk. A trade that opened, a teleport or a death on the way ends
-      // the option, as clickDropReason refuses the click itself.
-      if (player.busy()) return;
+      // the option, as clickDropReason refuses the click itself. So does the option being switched off meanwhile.
+      if (player.busy() || npc.isOptionEnabled?.(clickType) === false) return;
       player.setPositionToFace(npc.getLocation());
 
       const definition = npc.getCurrentDefinition(player);
@@ -87,10 +87,13 @@ export class NPCOptionPacketListener {
    * Why a click on this NPC is dropped before anything is done with it, or null when it gets to the
    * NPC: an option on it, or an item or a spell used on it. Only a click that gets to the NPC makes
    * it the one the player last interacted with (Player.getLastInteractedNpc), reached or not.
+   * `clickType` is the menu option clicked: one this NPC has switched off (NPC.setEnabledOps) isn't in the
+   * client's menu. Items and spells don't depend on the options.
    */
-  public static clickDropReason(player: any, npc: any): string | null {
+  public static clickDropReason(player: any, npc: any, clickType?: number): string | null {
     if (!player || player.getHitpoints?.() <= 0 || player.busy?.()) return "busy/hp";
     if (!npc) return "npc slot empty";
+    if (clickType !== undefined && npc.isOptionEnabled?.(clickType) === false) return "option switched off";
     const npcOwner = npc.getOwner?.();
     if (npcOwner && npcOwner !== player) return "foreign owner";
     if (npc.canBeObservedBy?.(player) === false) return "hidden from player";
@@ -112,8 +115,17 @@ export class NPCOptionPacketListener {
   private static operateAcross(player: any, npc: any, index: number, clickType: number): void {
     const definition = npc.getCurrentDefinition(player);
     const option = definition?.getActions()?.[clickType - 1]?.toLowerCase();
-    if (!option || NpcDefinition.isCombatOption(option, definition?.getId?.())) return;
-    if (!BoatManager.rootLocation(player).isWithinDistance(BoatManager.rootLocation(npc), OTHER_SHIP_REACH_TILES)) {
+    if (!option) return;
+    const inReach = BoatManager.rootLocation(player).isWithinDistance(BoatManager.rootLocation(npc), OTHER_SHIP_REACH_TILES);
+    if (NpcDefinition.isCombatOption(option, definition?.getId?.())) {
+      // No fight across ships here; content only answers the click (sailing: "That enemy cannot
+      // be fired on by boats.", rsprox The Red Reef tick 640, 15 tiles off).
+      if (inReach && definition?.isAttackable() && npc.getHitpoints?.() > 0) {
+        PluginManager.emitNpcAttackOption({ player, npc, npcId: npc.getContentId(player), clickType, handled: false });
+      }
+      return;
+    }
+    if (!inReach) {
       player.sendMessage("I can't reach that!");
       return;
     }

@@ -8,6 +8,7 @@ import { buildGroundItemGeometry } from "../../ground/GroundItemMeshBuilder";
 import type { SdMapData } from "../../loader/SdMapData";
 import { getMapSquareId } from "../../../rs/map/MapFileIndex";
 import type { DrawRange } from "../../DrawRange";
+import { sceneryRangeInArea } from "../../SceneryVisibility";
 import {
     DRAW_RANGE_INDEX_BYTES,
     GPU_BUFFER_USAGE,
@@ -266,7 +267,8 @@ export class GroundItemMeshes {
             .join("|");
     }
 
-    drawWorld(pass: GPURenderPassEncoder): void {
+    /** @param area the only map area to draw (MapAreas.ts); undefined draws all of them. */
+    drawWorld(pass: GPURenderPassEncoder, area?: number): void {
         const world = getWorldResources(this.renderer);
         if (!world || this.maps.size === 0) return;
         this.placeDeckItems();
@@ -286,7 +288,7 @@ export class GroundItemMeshes {
                 pass.setIndexBuffer(mesh.opaque.indexBuffer, "uint32");
                 for (let i = 0; i < mesh.opaque.ranges.length; i++) {
                     const range = mesh.opaque.ranges[i];
-                    if (!range) continue;
+                    if (!range || !this.rangeInArea(mesh.mapId, range, area)) continue;
                     const elements = range[1] | 0;
                     const instances = range[2] | 0;
                     if (elements <= 0 || instances <= 0) continue;
@@ -318,7 +320,7 @@ export class GroundItemMeshes {
             pass.setIndexBuffer(mesh.alpha.indexBuffer, "uint32");
             for (let i = 0; i < mesh.alpha.ranges.length; i++) {
                 const range = mesh.alpha.ranges[i];
-                if (!range) continue;
+                if (!range || !this.rangeInArea(mesh.mapId, range, area)) continue;
                 const elements = range[1] | 0;
                 const instances = range[2] | 0;
                 if (elements <= 0 || instances <= 0) continue;
@@ -334,6 +336,13 @@ export class GroundItemMeshes {
                 );
             }
         }
+    }
+
+    /** A boat's deck lies on its own scene square, so its items always draw. */
+    private rangeInArea(mapId: number, range: DrawRange, area: number | undefined): boolean {
+        if (area === undefined || this.renderer.mapManager.worldEntityMapIds.has(mapId)) return true;
+        const baseX = (mapId >> 8) * Scene.MAP_SQUARE_SIZE, baseY = (mapId & 0xff) * Scene.MAP_SQUARE_SIZE;
+        return sceneryRangeInArea(range, baseX, baseY, area);
     }
 
     dispose(): void {

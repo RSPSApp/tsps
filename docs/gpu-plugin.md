@@ -8,6 +8,7 @@ replace the renderer defaults, the browser quality profile and the dev panel's c
 | --- | --- | --- |
 | Anti-aliasing | Disabled, FXAA, MSAA x2, x4, x8, x16 | Disabled on handhelds; MSAA x4 on desktop |
 | Draw distance | 25–160 tiles (above 90 needs 117 HD) | 25 |
+| Hide unrelated maps | On, off | On |
 | FPS limit | 0–1000, 0 for no cap | 240 |
 | Colour banding | 0–100% | 0 |
 
@@ -20,6 +21,19 @@ away and nothing has to be pushed or undone when the plugin is turned off.
 - **Draw distance** replaces `OsrsClient.renderDistance` in the render-distance resolvers of
   both renderers and in scene picking. The full-detail (LOD) radius follows it at 2 tiles less,
   as the dev panel's slider does. Device caps for phones and low-end devices still apply.
+  Objects and ground items more than 50 tiles from the player on either axis are drawn but can't
+  be hovered or clicked, as in RuneLite (`checkClickbox`). Boats, NPCs and players have no such
+  limit, and neither does a player aboard a boat.
+- **Hide unrelated maps** leaves out places that share the scene with the player but belong to
+  another area, such as the H.A.M. Hideout beside Lumbridge Castle's cellar. It is RuneLite's
+  setting, with RuneLite's list of areas in 8x8 chunks (`client/render/MapAreas.ts`; regenerate
+  the list with `node client/scripts/runelite/import-map-areas.mjs`). The renderers do it whether
+  or not this plugin is on; the plugin only switches it off. The area is that of the player (or of
+  the player being spectated), so nothing pops as they walk about it. Locs, ground items and ground
+  that aren't drawn can't be clicked. NPCs and players stay, as in RuneLite, and so does the
+  minimap. Instances, boats and the map editor aren't filtered. 117 HD has its own
+  "Hide unrelated areas", which applies instead while it is on. A custom map placed in a listed
+  square shares that square's area.
 - **FPS limit** replaces the client's own cap in `GameRenderer.getEffectiveFpsLimit`. Handhelds
   also honour a stricter mobile battery cap. Hidden tabs still drop to 30 fps. Saved graphics
   choices override the device defaults.

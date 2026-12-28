@@ -65,7 +65,19 @@ function createTestHouseSave() {
 /** Home Sweet Home, the music of every player-owned house. */
 const HOME_SWEET_HOME_TRACK = 454;
 
-/** A placed piece's loc face: the hotspot's face, a spirit tree's spade `turn`, then the room. */
+/**
+ * Which of a hedge's three locs a hedging tile draws. Each hedge lists them end, corner, middle
+ * (cache names `poh_hedgeendN`, `poh_hedgecornerN`, `poh_hedgemiddleN`). The hotspot list is
+ * middle, corner, end (`poh_posh_garden_5mid` 15371, `5cor` 15372, `5end` 15370), so the shared
+ * hotspot index would draw an end on a middle tile and a middle on an end tile. Live tall box
+ * hedges use the corner loc on the corner tiles, the middle loc on the straight tiles, and the
+ * end loc beside each gap (rsprox 231/412 and 230/2857). The other six hedge types match that
+ * layout in rsprox 230/2855.
+ */
+const HEDGE_PIECE_BY_HOTSPOT = new Map([[15370, 0], [15372, 1], [15371, 2]]);
+
+/** A placed piece's loc face: the hotspot's face, a spirit tree's spade `turn`, then the room.
+ * The client draws a spawned loc at that face, so a turned room turns the piece with it. */
 function furnitureFacing(furniture, roomRotation) {
   const league = require("./LeagueHall.Construction").facing(furniture, roomRotation);
   if (league != null) return league;
@@ -84,7 +96,7 @@ class PlayerHouseInstance extends PrivateArea {
   pluginName = "Construction";
   owner = null;
   buildingMode = false;
-  /** Lit chapel lamps: furniture to the cycle it goes out at (Infinity for torches and candlesticks). */
+  /** Lit chapel lamps: furniture to the cycle it goes out at. */
   litBurners = new Map();
   static templateObjects = new Map();
   roomDoors = [];
@@ -97,6 +109,8 @@ class PlayerHouseInstance extends PrivateArea {
   hiddenFurniture = new Set();
   /** Objects drawn over the furniture for now (open dungeon doors, a throne room cage); sent to everyone who enters. */
   extraObjects = [];
+  /** Objects drawn in place of a piece of furniture while a player uses it (a workbench's stool sat on). */
+  standIns = new Set();
   allocation;
 
   /** A house plays Home Sweet Home, in every room and on every floor. */
@@ -526,7 +540,10 @@ class PlayerHouseInstance extends PrivateArea {
   /** Replays the current saved layout after a room edit. */
   rebuild(player, buildingMode) {
     this.buildingMode = buildingMode;
-    if (buildingMode) require("./Fireplaces.Construction").extinguishForBuildingMode(this);
+    if (buildingMode) {
+      require("./Fireplaces.Construction").extinguishForBuildingMode(this);
+      require("./Altars.Construction").extinguishTorches(this);
+    }
     Trophies.refreshDisplays(this);
     // Remove old solid doors before the new scene installs its construction hotspots.
     if (buildingMode) this.refreshDoors();
@@ -534,6 +551,9 @@ class PlayerHouseInstance extends PrivateArea {
     player.getPacketSender().sendVarbit(HOUSE_BUILDING_MODE_VARBIT, buildingMode ? 1 : 0);
     const center = this.getSceneCenter();
     const palette = this.buildPalette();
+    // Clear these before the templates rebuild collision. Removing a wall afterwards also
+    // clears the neighbouring room's wall flags on the shared edge.
+    this.clearClosedWalls();
     this.applyTemplateCollision(palette);
     const seenRegions = new Set();
     const xteas = [];
@@ -559,6 +579,7 @@ class PlayerHouseInstance extends PrivateArea {
     Menagerie.refreshPets(this);
     Decorations.refresh(this);
     GamesRoom.resetGames(this);
+    Servants.afterHouseRebuild(this);
     return sent;
   }
 
@@ -666,14 +687,18 @@ class PlayerHouseInstance extends PrivateArea {
       .filter(Boolean);
   }
 
-  refreshHotspots(player, buildingMode) {
-    for (const door of this.roomDoors.splice(0)) {
-      this.detach(door);
-    }
+  clearClosedWalls() {
     for (const wall of this.closedWalls.splice(0)) {
       RegionManager.removeObjectClipping(wall);
       this.detach(wall);
     }
+  }
+
+  refreshHotspots(player, buildingMode) {
+    for (const door of this.roomDoors.splice(0)) {
+      this.detach(door);
+    }
+    this.clearClosedWalls();
     this.doorTargets.clear();
 
     const gridOffset = Math.floor((Palette.HOUSE_SCENE_CHUNKS - this.gridSize) / 2);
@@ -696,6 +721,24 @@ class PlayerHouseInstance extends PrivateArea {
                   : Estate.HOUSE_STYLES[Estate.houseStyleIndex(this.save)].window,
                 worldX, worldY, plane, hotspot.type, (hotspot.face + room.rotation) & 3,
               ));
+              continue;
+            }
+            // Chapel window spaces are the wall piece. Outside building mode an empty one is the
+            // style window, or the style wall when the room across it is indoors. Deleting it
+            // leaves a hole. Built glass is drawn later and replaces this loc.
+            if (Data.hotspotIn(room.roomKey, hotspot.id)?.key === "WINDOW") {
+              if (!buildingMode) {
+                const style = Estate.HOUSE_STYLES[Estate.houseStyleIndex(this.save)];
+                const face = (hotspot.face + room.rotation) & 3;
+                // The chapel template leaves these edges open. The drawn window or wall is what closes them.
+                const windowId = this.windowWalled(x, y, plane, local.x, local.y) ? style.wall : style.window;
+                player.getSession().sendClientPacket(encodeLocAddChange(
+                  windowId, worldX, worldY, plane, hotspot.type, face,
+                ));
+                const drawn = new GameObject(windowId, new Location(worldX, worldY, plane), hotspot.type, face, this);
+                RegionManager.addObjectClipping(drawn);
+                this.closedWalls.push(drawn);
+              }
               continue;
             }
             // The curtain ghost would sit on the wall. The built curtain is drawn as its wall decoration.
@@ -849,6 +892,13 @@ class PlayerHouseInstance extends PrivateArea {
   }
 
   refreshFurniture(player) {
+    this.sendFurniture(player);
+    for (const object of this.standIns) {
+      if (this.furnitureObjects.some(drawn => drawn.getLocation().equals(object.getLocation()))) player.getPacketSender().sendObject(object);
+    }
+  }
+
+  sendFurniture(player) {
     for (const object of this.extraObjects) player.getPacketSender().sendObject(object);
     if (this.furnitureObjects.length) {
       for (const object of this.furnitureObjects) player.getPacketSender().sendObject(object);
@@ -876,6 +926,8 @@ class PlayerHouseInstance extends PrivateArea {
             if (CURTAIN_HOTSPOTS.has(furniture.hotspotKey) && this.windowWalled(x, y, plane, local.x, local.y)) {
               objectId = CURTAIN_WALL_DECO[furniture.buildableKey] ?? -1;
             }
+            // A chapel window that has become a wall does not keep its glass.
+            if (furniture.hotspotKey === "WINDOW" && this.windowWalled(x, y, plane, local.x, local.y)) continue;
             if (objectId < 0) continue;
             const object = new GameObject(
               objectId,
@@ -903,7 +955,9 @@ class PlayerHouseInstance extends PrivateArea {
   furnitureObjectId(room, furniture, buildable = Data.BUILDABLE_BY_KEY.get(furniture.buildableKey)) {
     if (!buildable) return -1;
     const hotspot = Data.HOTSPOT_BY_KEY.get(furniture.hotspotKey) ?? Data.hotspotIn(room.roomKey, furniture.sourceObjectId);
-    const variant = hotspot ? hotspot.objectIds.indexOf(furniture.sourceObjectId) : -1;
+    const variant = hotspot?.key === "HEDGING"
+      ? (HEDGE_PIECE_BY_HOTSPOT.get(furniture.sourceObjectId) ?? -1)
+      : hotspot ? hotspot.objectIds.indexOf(furniture.sourceObjectId) : -1;
     // Wiki (Heraldic crest): wall decorations and heraldic shields show the owner's family crest.
     const heraldic = require("./Heraldry.Construction").drawnLoc(this, buildable.key);
     if (heraldic != null) return furniture.displayObjectId ?? heraldic;
@@ -1042,9 +1096,12 @@ class PlayerHouseInstance extends PrivateArea {
    * This doorway is drawn as a wall. A matching doorway stays open. An indoor neighbour with a
    * wall on the shared edge closes it. Upstairs the empty plot is the blank chunk, so a doorway
    * with nothing across it closes too. A garden, or an empty ground-floor or basement plot, stays
-   * a doorway.
+   * a doorway. A garden's own door space is not a wall: the room across it already has the wall,
+   * and closing the garden edge draws a second wall in front of that one.
    */
   doorwayWalled(x, y, plane, localX, localY) {
+    const room = this.getRoom({ x, y, plane });
+    if (Data.ROOM_BY_KEY.get(room?.roomKey)?.outdoors) return false;
     const edge = localX === 0 ? 3 : localY === 7 ? 0 : localX === 7 ? 1 : 2;
     if ((this.getAdjacentDoorMask({ x, y, plane }) & (1 << edge)) !== 0) return false;
     if (plane >= 2) return true;

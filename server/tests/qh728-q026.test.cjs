@@ -104,7 +104,7 @@ function harness() {
   const action = (player, npcId, stepId) =>
     emit('npc-dialogue:action', player, { npcId, stepId, text: '', kind: 'action' });
   const itemOnObject = (player, itemId, objectId) => {
-    const event = { player, itemId, objectId, handled: false };
+    const event = { player, itemId, itemSlot: player.getInventory().getSlotForItemId(itemId), objectId, handled: false };
     for (const fn of hooks.itemOnObject) fn(event);
     return event;
   };
@@ -153,6 +153,9 @@ function makePlayer(attrs = new Map()) {
     sendMessage: (message) => messages.push(message),
     getInventory: () => ({
       getAmount: (id) => inventory.get(id) ?? 0,
+      getSlotForItemId: (id) => [...inventory.keys()].indexOf(id),
+      get: (slot) => ({ getId: () => [...inventory.keys()][slot] }),
+      deleteAtSlot(slot, amount) { this.deleteNumber(this.get(slot).getId(), amount); },
       isFull: () => false,
       getFreeSlots: () => 28,
       adds(id, amount) { inventory.set(id, (inventory.get(id) ?? 0) + amount); },

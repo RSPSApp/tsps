@@ -1,0 +1,76 @@
+{
+  "$comment": "The chat animation of each line of Heroes' Quest's talks, by whom the player is talking to, then who speaks and the exact transcript text, from the public recordings docs/quests/heroes-quest/README.md lists. Kept apart from chathead-animations.json so common lines (Hmm...) don't change other talks' heads.",
+  "Achietties": {
+    "npc": {
+      "Greetings. Welcome to the Heroes' Guild.": 588,
+      "Only the greatest heroes of this land may gain entrance to this guild.": 589,
+      "Well, you seem to meet our initial requirements, so you may now begin the tasks to earn membership in the Heroes' Guild.": 590,
+      "The three items required for entrance are: An Entranan Firebird feather, a Master Thieves' armband, and a cooked Lava Eel.": 590,
+      "Good luck with that.": 588,
+      "How goes thy quest adventurer?": 588,
+      "I see that you have. Well done; Now, to complete the quest, and gain entry to the Heroes' Guild in your final task all that you have to do is...": 590,
+      "I'm sorry, I was just having a little fun with you. Just a little Heroes' Guild humour there. What I really meant was": 590,
+      "Congratulations! You have completed the Heroes' Guild entry requirements! You will find the door now open for you! Enter, Hero! And take this reward!": 569
+    },
+    "player": {
+      "I'm a hero. May I apply to join?": 554,
+      "I'll start looking for all those things then.": 588,
+      "I have all the required items.": 567,
+      "W-what? What do you mean? There's MORE???": 571
+    }
+  },
+  "Straven": {
+    "npc": {
+      "Ooh... tricky stuff. Took me YEARS to get that rank.": 588,
+      "Well, what some of the more aspiring thieves in our gang are working on right now is to steal some very valuable candlesticks from Scarface Pete - the pirate leader on Karamja.": 591,
+      "His security is excellent, and the target very valuable so that might be enough to get you the rank.": 589,
+      "Go talk to our man Alfonse, the waiter in the Shrimp and Parrot.": 589,
+      "Use the secret word 'gherkin' to show you're one of us.": 588,
+      "Hmmm. Not bad, not bad. Let's see it, make sure it's genuine.": 589,
+      "Hmm...": 588,
+      "I dunno...": 588,
+      "Aww, go on then. I suppose I'm in a generous mood today.": 589
+    },
+    "player": {
+      "How would I go about getting a Master Thief armband?": 555,
+      "I have retrieved a candlestick!": 567,
+      "So is this enough to get me a Master Thief armband?": 554
+    }
+  },
+  "Alfonse the waiter": {
+    "npc": {
+      "Welcome to the Shrimp and Parrot. Would you like to order, sir?": 589,
+      "Hmmmm Gherkins eh? Ask Charlie the cook, round the back. He may have some 'gherkins' for you!": 568
+    },
+    "player": {
+      "Do you sell Gherkins?": 554
+    }
+  },
+  "Charlie the cook": {
+    "npc": {
+      "Hey! What are you doing back here?": 614,
+      "Aaaaaah... a fellow Phoenix! So, tell me compadre... what brings you to sunny Brimhaven?": 568,
+      "Ah yes, of course. The candlesticks. Well, I have to be honest with you compadre, we haven't made much progress in that task ourselves so far. We can however offer": 591,
+      "a little assistance. The setting up of this restaurant was the start of things; we have a secret door out the back of here that leads through the back of Mr Olbors' garden.": 591,
+      "Now, at the other side of Mr Olbors' garden, is an old side entrance to Scarface Pete's mansion. It seems to have been blocked off from the rest of the mansion some years ago": 591,
+      "and we can't seem to find a way through. We're positive this is the key to entering the house undetected however, and I promise to let you know if we find anything there.": 591,
+      "Not at all! The more minds we have working on the problem, the quicker we get that loot!": 568
+    },
+    "player": {
+      "I'm looking for a gherkin...": 588,
+      "I want to steal Scarface Pete's candlesticks.": 588,
+      "Mind if I check it out for myself?": 554
+    }
+  },
+  "Gerrant": {
+    "npc": {
+      "Welcome! You can buy fishing equipment at my store. We'll also buy anything you catch off you.": 589,
+      "Lava eels eh? That's a tricky one that is, you'll need a lava-proof fishing line. The method for making this would be to take an ordinary fishing rod, and then cover it with the fire-proof Blamish Oil.": 557,
+      "You know... thinking about it... I may have a jar of Blamish Slime around here somewhere... Now where did I put it?": 590,
+      "Aha! Here it is! Take this slime, mix it with some Harralander and water and you'll have the Blamish Oil you need for treating your fishing rod.": 569
+    },
+    "player": {
+      "I want to find out how to catch a lava eel.": 588
+    }
+  }
+}

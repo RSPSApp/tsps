@@ -549,7 +549,7 @@ class ZebakRoom extends Raid.Room {
       const gained = this.zebak.getHitpoints() - before;
       if (gained > 0) this.zebak.showHitsplat?.(gained, { mine: HEAL_SPLAT, others: HEAL_SPLAT });
     }
-    this.later(BARRAGE.HIT_TICKS, () => hits.forEach(([victim, damage]) => Shared.damage(victim, damage)));
+    this.later(BARRAGE.HIT_TICKS, () => hits.forEach(([victim, damage]) => Shared.bossHit(victim, damage)));
   }
 
   bloodClouds() {
@@ -596,9 +596,9 @@ class ZebakRoom extends Raid.Room {
       if (state.delay > 0) continue;
       for (const player of players) {
         if (!withinReach(cloud, player)) continue;
-        Shared.damage(player, 2);
+        const drained = Shared.bossHit(player, 2);
         this.failPerfect(player, "was hit by a blood spawn.");
-        cloud.setHitpoints(Math.min(cloud.getMaxHitpoints(), cloud.getHitpoints() + 2));
+        cloud.setHitpoints(Math.min(cloud.getMaxHitpoints(), cloud.getHitpoints() + drained));
       }
     }
   }
@@ -663,7 +663,7 @@ class ZebakRoom extends Raid.Room {
 
   bleed(player) {
     player.sendMessage("<col=ff3045>Zebak's fangs tear into your flesh, causing you to bleed.</col>");
-    Shared.damage(player, Shared.random(this.maxHit(BLEED.APPLY_MIN), this.maxHit(BLEED.APPLY_MAX)));
+    Shared.bossHit(player, Shared.random(this.maxHit(BLEED.APPLY_MIN), this.maxHit(BLEED.APPLY_MAX)));
     this.bleeding.set(player, { until: Shared.cycle() + BLEED.TICKS, moved: false });
   }
 
@@ -692,7 +692,7 @@ class ZebakRoom extends Raid.Room {
       }
       if (!bleed.moved) continue;
       bleed.moved = false;
-      Shared.damage(player, Shared.random(this.maxHit(BLEED.MOVING_MIN), this.maxHit(BLEED.MOVING_MAX)));
+      Shared.bossHit(player, Shared.random(this.maxHit(BLEED.MOVING_MIN), this.maxHit(BLEED.MOVING_MAX)), { carried: true });
     }
   }
 
@@ -934,7 +934,7 @@ class ZebakRoom extends Raid.Room {
       this.soundAt(SOUND.BOULDER_LAND, tile, SOUND_RADIUS.BOULDER_LAND);
       for (const player of this.challengePlayers()) {
         if (player.getLocation().getX() === tile.x && player.getLocation().getY() === tile.y) {
-          Shared.damage(player, Shared.random(2, 5));
+          Shared.bossHit(player, Shared.random(2, 5));
           this.nudgeOff(player);
         }
       }
@@ -1031,7 +1031,7 @@ class ZebakRoom extends Raid.Room {
       this.graphic(GRAPHIC.ROAR, tile);
       this.soundAt(SOUND.BOULDER_LAND, tile, SOUND_RADIUS.BOULDER_LAND);
       for (const player of this.challengePlayers()) {
-        if (player.getLocation().getX() === tile.x && player.getLocation().getY() === tile.y) Shared.damage(player, Shared.random(2, 5));
+        if (player.getLocation().getX() === tile.x && player.getLocation().getY() === tile.y) Shared.bossHit(player, Shared.random(2, 5));
       }
     }
   }
@@ -1263,8 +1263,8 @@ class ZebakRoom extends Raid.Room {
     player.performAnimation(new Animation(ANIMATION.PUSHED));
     Shared.sound(player, baseDamage === MAX_HIT.SCREAM ? SOUND.PUSHED : SOUND.WAVE_HIT);
     const damage = this.maxHit(baseDamage);
-    if (baseDamage === MAX_HIT.WAVE) Shared.damage(player, Shared.random(this.maxHit(WAVE_MIN_HIT), damage));
-    else Shared.damage(player, Shared.random(damage, damage + 10));
+    if (baseDamage === MAX_HIT.WAVE) Shared.bossHit(player, Shared.random(this.maxHit(WAVE_MIN_HIT), damage));
+    else Shared.bossHit(player, Shared.random(damage, damage + 10));
   }
 
   nudgeOff(player) {
@@ -1501,3 +1501,5 @@ module.exports = function registerZebak(api) {
   Raid.onRaidArea("canAttack", swimmerCantAttack);
   Shared.onObject(api, ROCK_STEPS, climbRockSteps);
 };
+
+module.exports._test = { ZebakRoom };

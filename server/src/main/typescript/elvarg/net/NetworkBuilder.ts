@@ -346,7 +346,8 @@ function clickedNpcIndex(packet: ClientMessages[number]): number | undefined {
 function clickedNpc(player: Player, packet: ClientMessages[number]): NPC | undefined {
   const index = clickedNpcIndex(packet);
   const npc = index === undefined ? undefined : World.getNpcs().get(index);
-  return npc && NPCOptionPacketListener.clickDropReason(player, npc) === null ? npc : undefined;
+  const option = packet.type === "npc_option" ? packet.clickType : undefined;
+  return npc && NPCOptionPacketListener.clickDropReason(player, npc, option) === null ? npc : undefined;
 }
 
 /** Clicks that walk the player somewhere, replacing their interaction. */
@@ -2231,6 +2232,7 @@ export class ClientConnection {
     // Mobile clients resolve to the stock mobile toplevel (601) instead.
     const layoutRoot = resolveGameframeRoot(player);
     for (const packet of encodeGameframeBootstrap(player.getUsername(), layoutRoot, player.getAttribute(XPDROPS_ENABLED_ATTRIBUTE) === true, GameConstants.WORLD_TYPE.label, !dataOrbsHidden(player), World.getProcessCycle())) this.send(packet);
+    player.getPacketSender().forgetClosedSubInterfaces();
     player.getPacketSender()
       // Publish the saved spellbook before the remaining login state.
       .sendTabInterface(6, player.getSpellbook().getInterfaceId())

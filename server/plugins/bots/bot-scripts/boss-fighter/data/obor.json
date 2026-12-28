@@ -2,8 +2,9 @@
   "id": "obor",
   "name": "Obor",
   "npc": "Obor",
-  "restingStyle": "melee",
   "safeHitpoints": 40,
-  "bank": { "x": 3094, "y": 3492, "z": 0 },
-  "alwaysLoot": ["Giant key", "Hill giant club"]
+  "alwaysLoot": [
+    "Giant key",
+    "Hill giant club"
+  ]
 }

@@ -17,11 +17,19 @@ before(async () => {
   for (const { id, name, x, y, level = 0 } of spawns) if (/^Rug Merchant$/i.test(name)) PluginManager.spawnNpc({ id, x, y, z: level, wanderRadius: 0 }, "WalkCarpet");
 });
 
-test("from Nardah's side to Shantay Pass by carpet: it walks on once the carpet is down", async (t) => {
-  const s = await scenario(t, { at: [3380, 2894, 0] });
-  applySetup(s.player, { quests: { all: "complete" }, inventory: [["Coins", 1000]] }, s.core);
-  const { result } = await s.run(async (sdk) => sdk.client.actions.walkTo(3304, 3125, 3, { z: 0, timeoutTicks: 600 }), { maxTicks: 900 });
-  assert.equal(result.success, true, JSON.stringify(result).slice(0, 400));
-  const ride = result.legs.find(({ transport }) => transport === "Travel Rug Merchant");
-  assert.ok(ride && !ride.failed, "it took the carpet");
-});
+// The last three are longer than the talk before a ride may take; "Bedabin Camp" is offered as "Bedabin camp".
+for (const [name, at, to] of [
+  ["Nardah's side to Shantay Pass", [3380, 2894], [3304, 3125]],
+  ["Sophanem to Pollnivneach", [3286, 2811], [3350, 2944]],
+  ["Shantay Pass to the Bedabin Camp", [3311, 3109], [3170, 3035]],
+  ["the Bedabin Camp to Shantay Pass", [3180, 3041], [3309, 3108]],
+]) {
+  test(`from ${name} by carpet: it walks on once the carpet is down`, async (t) => {
+    const s = await scenario(t, { at: [...at, 0] });
+    applySetup(s.player, { quests: { all: "complete" }, inventory: [["Coins", 1000]] }, s.core);
+    const { result } = await s.run(async (sdk) => sdk.client.actions.walkTo(...to, 3, { z: 0, timeoutTicks: 600 }), { maxTicks: 900 });
+    assert.equal(result.success, true, JSON.stringify(result).slice(0, 400));
+    const rides = result.legs.filter(({ transport }) => transport === "Travel Rug Merchant");
+    assert.ok(rides.length > 0 && rides.every(({ failed }) => !failed), JSON.stringify(rides).slice(0, 400));
+  });
+}

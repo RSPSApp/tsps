@@ -687,16 +687,20 @@ class PlayerActions {
     return this.sdk.client.read.getDialog();
   }
 
-  /** Talk until the trip is made (`there`): click through what is said and give the first of `answers` on offer. Stops at any other question. */
+  /**
+   * Talk until the trip is made (`there`): click through what is said and give the first of `answers` on offer, in capitals or not (the
+   * way to "Bedabin Camp" is offered as "Bedabin camp"). Stops at any other question.
+   */
   async _askForTrip(answers, there, ticks) {
     const { read, write, actions } = this.sdk.client;
     const deadline = read.tick() + ticks;
     while (read.tick() < deadline && !there()) {
       const dialog = read.getDialog();
       if (dialog?.kind === "options") {
-        const answer = answers.find((text) => dialog.options.includes(text));
-        if (!answer) return;
-        write.clickDialog(dialog.options.indexOf(answer));
+        const offered = dialog.options.map((option) => option.toLowerCase());
+        const answer = answers.map((text) => offered.indexOf(text.toLowerCase())).find((index) => index >= 0);
+        if (answer === undefined) return;
+        write.clickDialog(answer);
       } else if (dialog) write.continueDialog();
       await actions.waitForTicks(1);
     }
@@ -911,7 +915,8 @@ class PlayerActions {
       const answers = TRIPS_ASKED_FOR.get(transport.menu) ?? whereTo(transport);
       if (answers) {
         const there = () => chebyshev(this.sdk.client.read.getPlayer(), arrive) <= TRIP_DECK_REACH;
-        await this._askForTrip(answers, there, Math.min(TRIP_TALK_TICKS, budget()));
+        // The talk and then the trip itself: a long carpet ride takes more than the talk's time.
+        await this._askForTrip(answers, there, Math.min(Math.max(TRIP_TALK_TICKS, ride()), budget()));
         if (there()) return ok(`${clicked.option} ${clicked.name}`, { clicked, short: !landed() });
       }
       if (GATES_TALKED_THROUGH.has(transport.id)) {

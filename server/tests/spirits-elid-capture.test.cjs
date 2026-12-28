@@ -616,6 +616,29 @@ test("a combat spell brings the target down too, with 37 Ranged and only if it c
   assert.equal(minds(f), 9, "the channel is clear: nothing is spent");
 });
 
+test("a level-up from the spell's base experience does not stop the shot, and Crumble Undead does nothing (Wiki)", async (t) => {
+  const { ItemIdentifiers: I, Skill, SkillManager } = h.core;
+  const f = actor(t, { stage: 27, at: [3372, 9556, 0], items: [], attributes: { [BITS]: GOLEMS_BEATEN } });
+  const pack = f.player.getInventory();
+  pack.adds(I.AIR_RUNE, 10).adds(I.MIND_RUNE, 10).adds(I.EARTH_RUNE, 10).adds(I.CHAOS_RUNE, 10);
+  if (!target()) h.spawn(f, 4765, [3379, 9556, 0]);
+  level(f, "RANGED", 37);
+  level(f, "MAGIC", 40);
+
+  await castAtTarget(f, "Crumble Undead");
+  h.ticks(f, 10);
+  assert.ok(heard(f, "This spell only affects skeletons, zombies, ghosts and shades.") !== null);
+  assert.deepEqual([pack.getAmount(I.CHAOS_RUNE), pack.getAmount(I.EARTH_RUNE), varbit(f, 1451)], [10, 10, 0]);
+
+  // Three short of level 41: the 5.5 the cast itself pays brings the level.
+  f.player.getSkillManager().setExperience(Skill.MAGIC, SkillManager.getExperienceForLevel(41) - 3);
+  await castAtTarget(f, "Wind Strike");
+  assert.deepEqual([pack.getAmount(I.MIND_RUNE), f.player.getSkillManager().getMaxLevel(Skill.MAGIC)], [9, 41]);
+  h.ticks(f, 12);
+  assert.ok(heard(f, "You manage to shoot down the target.") !== null);
+  assert.equal(varbit(f, 1451), 1);
+});
+
 test("an arrow in flight: a teleport is not held where it lands", async (t) => {
   const f = archer(t);
   assert.ok(await shoot(f));

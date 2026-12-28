@@ -1598,7 +1598,12 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     if (!room || !questActive(player) || quest.getStage(player) < STAGE_DUNGEON || quest.getStage(player) >= STAGE_CHANNELS) return;
     if (!(CombatSpells.getCombatSpell(event.spellId)?.maximumHit() > 0)) return;
     event.handled = true;
-    if (shotAtTarget.has(player) || inChat(player) || !mayClearChannel(player, room) || !event.consumeRunes()) return;
+    if (shotAtTarget.has(player) || inChat(player)) return;
+    if (CombatSpells.getCombatSpell(event.spellId) === CombatSpells.CRUMBLE_UNDEAD) {
+      player.sendMessage("This spell only affects skeletons, zombies, ghosts and shades."); // Wiki: Crumble Undead
+      return;
+    }
+    if (!mayClearChannel(player, room) || !payForSpell(event)) return;
     const delay = spell.castProjectile(player, npc)?.getTiming().endCycleOffset ?? 0;
     const graphic = spell.endGraphic(), sound = MagicCombatMethod.impactSoundFor(spell), at = npc.getLocation();
     if (graphic) npc.performGraphic(graphic.withDelay(delay));
@@ -1608,10 +1613,20 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
         radius: MagicCombatMethod.IMPACT_SOUND_RADIUS,
       });
     }
-    ownLevelUps.set(player, {});
     award(player, Skill.HITPOINTS, TARGET_HITPOINTS_XP);
     award(player, Skill.MAGIC, TARGET_SPELL_XP);
     bringTargetDown(player, room);
+  }
+
+  /** Takes the runes, which pays the spell's base experience: a level-up from that is the shot's own box, not another chat. */
+  function payForSpell({ player, consumeRunes }) {
+    const owner = { awarding: true };
+    ownLevelUps.set(player, owner);
+    let paid = false;
+    player.getPacketSender().withChatboxOwner(owner, () => { paid = consumeRunes(); });
+    owner.awarding = false;
+    if (!paid) ownLevelUps.delete(player);
+    return paid;
   }
 
   /** The arrow or spell is on its way: the target is down six ticks on. */

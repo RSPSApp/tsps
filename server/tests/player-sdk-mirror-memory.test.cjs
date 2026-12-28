@@ -7,6 +7,7 @@ const path = require("node:path");
 
 const MIRROR = path.join(__dirname, "../plugins/player-sdk/client/mirror");
 const View = require(path.join(MIRROR, "ClientView.PlayerSdk.js"));
+const ClientWidgets = require(path.join(MIRROR, "ClientWidgets.PlayerSdk.js"));
 const QuestHelper = require(path.join(MIRROR, "ClientQuestHelper.PlayerSdk.js"));
 const { PlayerSyncContext } = require(path.join(MIRROR, "Sync.PlayerSdk.js"));
 
@@ -36,6 +37,46 @@ test("a varbit reads as it was last told, by itself or by its varp", () => {
   assert.equal(read(12), 1);
   state.setVar("varbits", 99, 4);
   assert.equal(read(99), 4, "one the cache does not place");
+});
+
+test("a varbit that comes with an opening interface or a script reads as it was sent, a 0 too", () => {
+  const { encodeWidgetOpenSub, encodeWidgetRunScript } = require("../dist/net/protocol/ClientProtocol.js");
+  const packets = {
+    open: (varps, varbits) => encodeWidgetOpenSub((161 << 16) | 16, 12, 0, { varps, varbits }),
+    script: (varps, varbits) => encodeWidgetRunScript(7, [], varps, varbits),
+  };
+  for (const [name, packet] of Object.entries(packets)) {
+    const { state, vars } = told();
+    const read = (id) => View.varbitOf(vars, id, cache);
+    const send = (varps, varbits) => ClientWidgets.apply(state, Buffer.from(packet(varps, varbits)));
+    state.setVar("varbits", 10, 3);
+    send({}, { 10: 0 });
+    assert.equal(read(10), 0, `${name}: 3, then 0`);
+    send({}, { 10: 6, 12: 7 });
+    assert.deepEqual([read(10), vars.varps[1], read(12)], [6, 6, 7], `${name}: and its varp, and one too big for its bits`);
+    send({ 1: 2 | (5 << 4) }, { 11: 1 });
+    assert.deepEqual([read(10), read(11)], [2, 1], `${name}: the varps first, then the varbits`);
+  }
+});
+
+test("withdrawItem after the bank opens again: notes were on, the server has turned them off", async (t) => {
+  const { scenario } = require("./helpers/scenario.cjs");
+  const bot = await scenario(t, { at: [3185, 3438, 0], bank: [["Logs", 50]] });
+  View.setCore(bot.core);
+  const { result } = await bot.run(async (sdk) => {
+    const { actions, read } = sdk.client;
+    const opened = await actions.openBank();
+    await actions.withdrawItem("Logs", 5, { asNote: true });
+    await actions.closeInterface();
+    await actions.waitForTicks(2);
+    await actions.openBank();
+    const notes = read.getVarbit(3958);
+    await actions.withdrawItem("Logs", 3);
+    return { opened: opened.success, notes, carried: read.getInventory().map((item) => [item.id, item.amount ?? item.quantity]) };
+  }, { maxTicks: 100 });
+  assert.equal(result.opened, true);
+  assert.equal(result.notes, 0);
+  assert.equal(result.carried.filter(([id]) => id === 1511).length, 3, JSON.stringify(result.carried));
 });
 
 test("a varbit that is in its varp is not noted a second time", () => {

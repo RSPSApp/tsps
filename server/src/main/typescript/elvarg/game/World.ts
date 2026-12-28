@@ -153,26 +153,26 @@ export class World {
     }
 
     /**
-     * Who a name last found, by the name as it was asked for. Scripts, plugins and panels look players
+     * The list slot a name was last found in, by the name as it was asked for. Scripts, plugins and panels look players
      * up by name many times a tick, and going through everyone online for it, formatting each name, cost
-     * more the more players there were. An entry counts only while that player still stands in the list
-     * under the same username, so logging out, a reused slot and a rename need no upkeep here.
+     * more the more players there were. An entry counts only while whoever stands in that slot has the
+     * same username, so logging out, a reused slot and a rename need no upkeep here, and it holds no player.
      */
-    private static foundByName = new Map<string, { player: Player; username: string }>();
+    private static foundByName = new Map<string, { index: number; username: string }>();
     private static readonly MAX_FOUND_NAMES = 16384;
 
     public static getPlayerByName(username: string): Player | undefined {
         const found = this.foundByName.get(username);
         if (found) {
-            const { player } = found;
-            if (this.players.get(player.getIndex()) === player && player.getUsername() === found.username) return player;
+            const player = this.players.get(found.index);
+            if (player?.getUsername() === found.username) return player;
             this.foundByName.delete(username);
         }
         const name = Misc.formatNameForProtocol(username);
         const player = this.players.search(p => p && p.getUsername && Misc.formatNameForProtocol(p.getUsername()) === name);
         if (player && player.getIndex) {
             if (this.foundByName.size >= this.MAX_FOUND_NAMES) this.foundByName.clear();
-            this.foundByName.set(username, { player, username: player.getUsername() });
+            this.foundByName.set(username, { index: player.getIndex(), username: player.getUsername() });
         }
         return player;
     }

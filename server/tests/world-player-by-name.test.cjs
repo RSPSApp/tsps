@@ -77,3 +77,19 @@ test("a renamed player is found by the new name only", (t) => {
   assert.ok(!World.getPlayerByName("Old Name"));
   assert.equal(World.getPlayerByName("New Name"), added[0]);
 });
+
+test("a player who was looked up and left is not kept in memory", async (t) => {
+  require("node:v8").setFlagsFromString("--expose-gc");
+  const collect = require("node:vm").runInNewContext("gc");
+  const list = World.getPlayers();
+  t.after(() => { for (const p of [...list]) list.remove(p); });
+  const left = (() => {
+    const p = player("Left Behind");
+    list.add(p, true);
+    assert.equal(World.getPlayerByName("Left Behind"), p);
+    list.remove(p);
+    return new WeakRef(p);
+  })();
+  for (let i = 0; i < 5 && left.deref(); i++) { await new Promise(setImmediate); collect(); }
+  assert.ok(left.deref() === undefined);
+});

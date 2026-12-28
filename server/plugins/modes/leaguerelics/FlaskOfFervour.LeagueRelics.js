@@ -141,12 +141,25 @@ function strike(player, victim, damage) {
   victim.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 
+/**
+ * What the Demonic Pact for recoil and Thorns style effects adds, 1% of the owner's defence bonuses (the item's Wiki page).
+ * 237/01158: 59 a hit without the pact, 71 with it; 238/04190: 69, beside Thorns hits of 13 from a base of 3.
+ */
+function pactBonus(player) {
+  const request = { player, bonus: 0 };
+  api.emitCustomEvent("league:pact-recoil-bonus", request);
+  return request.bonus;
+}
+
 function explode(player) {
   const prayer = player.getSkillManager().getMaxLevel(core.Skill.PRAYER);
+  const bonus = pactBonus(player);
   impacts(player);
   for (const npc of enemiesAround(player)) {
     const reduced = isListed(player, npc, effect.reduced, effect.reducedIds);
-    const blast = { player, npc, damage: Math.floor(prayer * (reduced ? effect.reducedPrayerFraction : effect.prayerFraction)) };
+    // The reduced hit has no bonus: 237/01156 tick 29567, 9 at base Prayer 92 while Thorns had 7 from the pact.
+    const damage = reduced ? Math.floor(prayer * effect.reducedPrayerFraction) : Math.floor(prayer * effect.prayerFraction) + bonus;
+    const blast = { player, npc, damage };
     // A boss whose defence depends on its fight lowers `damage` itself (the Alchemical Hydra's shield).
     api.emitCustomEvent("league:flask-of-fervour-damage", blast);
     strike(player, npc, blast.damage);

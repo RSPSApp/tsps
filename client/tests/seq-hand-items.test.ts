@@ -1,5 +1,5 @@
 import assert from "assert";
-import { EquipmentSlot, withActionSeqHandItems, withSeqHandItems } from "../rs/config/player/Equipment";
+import { EquipmentSlot, withActionSeqHandItems, withPosedSeqHandItems, withSeqHandItems } from "../rs/config/player/Equipment";
 import { PlayerAppearance } from "../rs/config/player/PlayerAppearance";
 import { CustomItemRegistry } from "../custom/items/CustomItemRegistry";
 
@@ -86,5 +86,34 @@ const shieldAttack = withActionSeqHandItems(shieldAppearance, { leftHandItem: 12
 assert.equal(shieldAttack.equip[EquipmentSlot.SHIELD], 60052);
 assert.equal(shieldAttack.equip[EquipmentSlot.WEAPON], 26233, "the shield's policy cannot change the weapon's policy");
 CustomItemRegistry.clear();
+
+// chair_sit_ready_rocking_chair3 (4079) holds item 8800 and empties the shield hand.
+// The cache stores that item id offset by 512.
+const rockingReady = { leftHandItem: 0, rightHandItem: 8800 + 512 };
+const rockingHeld = withSeqHandItems(armed, rockingReady, 4079);
+assert.equal(rockingHeld.equip[EquipmentSlot.WEAPON], 8800);
+assert.equal(rockingHeld.equip[EquipmentSlot.SHIELD], -1);
+
+const standReady = { leftHandItem: -1, rightHandItem: -1 };
+const idleRock = withPosedSeqHandItems(armed, undefined, -1, 0, false, rockingReady, 4079);
+assert.equal(idleRock.equip[EquipmentSlot.WEAPON], 8800, "an inactive action still uses the idle ready pose's chair");
+assert.equal(idleRock.equip[EquipmentSlot.SHIELD], -1);
+assert.equal(armed.equip[EquipmentSlot.WEAPON], 4151, "the worn appearance stays unchanged");
+
+const activeReady = withPosedSeqHandItems(armed, rockingReady, 4079, 0, false, standReady, 808);
+assert.equal(activeReady.equip[EquipmentSlot.WEAPON], 8800, "an active ready action still supplies its own held chair");
+assert.equal(activeReady.equip[EquipmentSlot.SHIELD], -1);
+
+const delayedReady = withPosedSeqHandItems(armed, rockingReady, 4079, 17, false, standReady, 808);
+assert.strictEqual(delayedReady, armed, "a ready action still waiting on its start delay does not replace the hands");
+assert.strictEqual(withPosedSeqHandItems(armed, rockingReady, 4079, 0, true, rockingReady, 4079), armed,
+    "a forced idle override does not apply action or idle hand items");
+assert.strictEqual(withPosedSeqHandItems(armed, undefined, -1, 0, false, standReady, 808), armed,
+    "human_ready leaves a hand alone when the sequence stores -1");
+
+// anma_human_ready_sack holds the undead chicken. Idle hand items apply only because that stand defines them.
+const sackStand = withPosedSeqHandItems(armed, undefined, -1, 0, false, { leftHandItem: -1, rightHandItem: 10487 + 512 }, 5363);
+assert.equal(sackStand.equip[EquipmentSlot.WEAPON], 10487);
+assert.equal(sackStand.equip[EquipmentSlot.SHIELD], 1201, "a -1 left hand keeps the worn shield");
 
 console.log("seq-hand-items ok");

@@ -4,7 +4,7 @@ import { packedActorBounds, type ActorBounds } from "../../ActorVisibility";
 import { playerInterpolation } from "../../player/PlayerInterpolation";
 import { applyInterpolatedFrames, interpolationFrame, interpolationKey, type ActorInterpolation } from "../../../rs/model/seq/FrameInterpolation";
 import type { OsrsClient } from "../../../game/OsrsClient";
-import { withActionSeqHandItems } from "../../../rs/config/player/Equipment";
+import { withPosedSeqHandItems } from "../../../rs/config/player/Equipment";
 import type { PlayerAppearance } from "../../../rs/config/player/PlayerAppearance";
 import { Model } from "../../../rs/model/Model";
 import type { TextureLoader } from "../../../rs/texture/TextureLoader";
@@ -171,8 +171,17 @@ export class PlayerPoseGeometry {
 
         let app = pe.getAppearance(pid);
         if (!app) return undefined;
+        const posedSeqId = actionActive ? actionSeqId : movementSeqId;
         try {
-            app = withActionSeqHandItems(app, this.client.seqTypeLoader.load(actionSeqId), actionSeqId, actionDelay);
+            app = withPosedSeqHandItems(
+                app,
+                this.client.seqTypeLoader.load(actionSeqId),
+                actionSeqId,
+                actionDelay,
+                false,
+                posedSeqId >= 0 ? this.client.seqTypeLoader.load(posedSeqId) : undefined,
+                posedSeqId,
+            );
         } catch {}
 
         // One key per player per frame: the base, pose and rest caches all start from it.

@@ -178,3 +178,28 @@ export function withActionSeqHandItems(
     if (forcedSequence || (actionSeqId | 0) < 0 || actionDelay !== 0) return app;
     return withSeqHandItems(app, seq, actionSeqId);
 }
+
+/**
+ * Hand items for the sequence the player is actually posed with. An active action
+ * sequence still supplies them only after its start delay, and a forced idle
+ * override leaves the worn hands alone. When no action sequence is active, the
+ * idle, skill, or movement pose supplies its own held items, so a seated ready
+ * pose keeps the chair after the action flag is gone. A posed sequence with -1
+ * in a hand leaves that hand as worn.
+ */
+export function withPosedSeqHandItems(
+    app: PlayerAppearance,
+    actionSeq: { leftHandItem: number; rightHandItem: number } | undefined,
+    actionSeqId: number,
+    actionDelay = 0,
+    forcedSequence = false,
+    posedSeq?: { leftHandItem: number; rightHandItem: number },
+    posedSeqId = -1,
+): PlayerAppearance {
+    if (forcedSequence) return app;
+    if ((actionSeqId | 0) >= 0 && actionDelay === 0) {
+        return withSeqHandItems(app, actionSeq, actionSeqId);
+    }
+    if ((posedSeqId | 0) < 0) return app;
+    return withSeqHandItems(app, posedSeq, posedSeqId);
+}

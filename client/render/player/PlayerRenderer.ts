@@ -8,7 +8,7 @@ import { applyInterpolatedFrames, interpolationFrame, interpolationKey, type Act
 import { vec2 } from "gl-matrix";
 import PicoGL, { DrawCall, Texture, VertexBuffer } from "picogl";
 
-import { withActionSeqHandItems } from "../../rs/config/player/Equipment";
+import { withPosedSeqHandItems } from "../../rs/config/player/Equipment";
 import { PlayerAppearance } from "../../rs/config/player/PlayerAppearance";
 import { Model } from "../../rs/model/Model";
 import { ModelData } from "../../rs/model/ModelData";
@@ -2366,12 +2366,15 @@ export class PlayerRenderer {
             let effectiveApp = app;
             if ((app.npcTransformationId ?? -1) < 0) {
                 try {
-                    effectiveApp = withActionSeqHandItems(
+                    const seqLoader = this.renderer.osrsClient.seqTypeLoader;
+                    effectiveApp = withPosedSeqHandItems(
                         app,
-                        this.renderer.osrsClient.seqTypeLoader.load(actionSeqId | 0),
+                        seqLoader.load(actionSeqId | 0),
                         actionSeqId,
                         actionDelay,
                         forcedSeq !== undefined,
+                        (seqId | 0) >= 0 ? seqLoader.load(seqId | 0) : undefined,
+                        seqId,
                     );
                 } catch {}
             }
@@ -2713,12 +2716,15 @@ export class PlayerRenderer {
                 let effectiveApp = app;
                 if ((app.npcTransformationId ?? -1) < 0) {
                     try {
-                        effectiveApp = withActionSeqHandItems(
+                        const seqLoader = this.renderer.osrsClient.seqTypeLoader;
+                        effectiveApp = withPosedSeqHandItems(
                             app,
-                            this.renderer.osrsClient.seqTypeLoader.load(actionSeqId | 0),
+                            seqLoader.load(actionSeqId | 0),
                             actionSeqId,
                             actionDelay,
                             forcedSeq !== undefined,
+                            (seqId | 0) >= 0 ? seqLoader.load(seqId | 0) : undefined,
+                            seqId,
                         );
                     } catch {}
                 }

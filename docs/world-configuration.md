@@ -1194,11 +1194,13 @@ This table lists bundled plugins that have a description. The world config page 
 | `TheGuns` | TheGuns | npcs | yes | 'The Guns' counts his lifts aloud by the Tower of Life. (members only) |
 | `TindelMarchant` | TindelMarchant | npcs | yes | Tindel Marchant in Port Khazard identifies rusted swords and scimitars for a fee, giving a random sword or scimitar and Ardougne Diary credit. (members only) |
 | `TrainingSkeleton` | TrainingSkeleton | npcs | yes | Respawns the Edgeville training skeleton at its post as soon as it dies, rather than after the normal delay. |
+| `Tramp` | Tramp | npcs | yes | The Varrock Tramp shouts about the last player who turned him down, and names them to the next. |
 | `Tutors` | Tutors | npcs | yes | Lumbridge combat and skill tutors: hands out training weapons, runes, tools and other starter gear, with a shared 30-minute claim for ranged and magic. |
 | `Tyss` | Tyss | npcs | yes | Tyss at the Dark Altar toggles the Arceuus spellbook from his Spellbook option and two dialogue choices. (members only) |
 | `UndeadDruids` | UndeadDruids | npcs | yes | Undead Druids use melee at melee range and magic from range, matching the Wiki and RSProx 2966. (members only) |
 | `VampyreJuveniles` | VampyreJuveniles | npcs | yes | Lets the Retainer special attack hold vampyre juveniles and juvinates for 50 ticks, turns the roaming ones into mist that escapes at a quarter of their hitpoints or less and lets Guthix balance kill, cure or anger a held one. (members only) |
 | `VikingShouters` | VikingShouters | npcs | yes | The Jatizso and Neitiznot watchtower guards chant their islands' names, and Watch-shouting shows their recorded insult round with its camera. (members only) |
+| `VyrewatchSentinels` | VyrewatchSentinels | npcs | yes | Darkmeyer's Vyrewatch Sentinels leave players in vyre noble clothing alone, and everyone after The Blood Moon Rises unless they carry a garlic cocktail. |
 | `Wesley` | Wesley | npcs | yes | Wesley in Nardah crushes pestle-and-mortar items, noted or not, for 50 coins each: the Crush 1/X/all menu and the recorded crush box. (members only) |
 | `WiseOldMan` | WiseOldMan | npcs | yes | The Wise Old Man's item tasks (members), world conditions and Recycling Centre cleanup. |
 | `WizardJalarast` | WizardJalarast | npcs | yes | Wizard Jalarast at the Wizards' Tower makes splitbark armour: Trade opens the purchase menu, and each piece takes its bark, fine cloth and coins. (members only) |

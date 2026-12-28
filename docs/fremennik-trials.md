@@ -99,7 +99,7 @@ quest's own stage window answers a shared NPC first:
   2545,3761 and 2621,3683 from recording 2714. Not done: misc_visited / misc_approval 32 on the first Miscellania
   arrival (t7924; Throne of Miscellania's state).
 - Jarvald offers Waterbirth Island on his own menu only after a first crossing asked for in his talk: varbit
-  dag_island_quick_travel goes to 1 on the tick of the YES (1002313 t8081; also rev 227 01710 t8417 and three local ones). Whether
+  dag_island_quick_travel goes to 1 on the tick of the YES (rsprox 227/01710 t8417). Whether
   the crossing outsiders pay 1,000 coins for sets it too is in no recording, so it does not.
 
 ## Manni the Reveller

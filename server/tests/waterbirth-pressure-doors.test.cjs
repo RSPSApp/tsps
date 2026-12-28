@@ -173,14 +173,17 @@ test("off the pads the pet rock drops as a ground item, as anywhere else", async
   assert.ok(core.ItemOnGroundManager.getGroundItem(f.p.getUsername(), PET_ROCK, f.p.getLocation(), null), "a ground item");
 });
 
-test("Open from the west: shut without both pads held, opens for 49 ticks with the rock on the other pad", async (t) => {
+// rsprox 1768 (rev 227, Leagues V world 367) tick 1889-1892: alone on the middle door's south pad, Open answers
+// "You cannot see a way to open this door..." and the door stays shut (again in rsprox 91 tick 6981).
+test("Open from the west: refused without both pads held, opens for 49 ticks with the rock on the other pad", async (t) => {
   cleanup(t);
   const f = actor(t, NORTH_PAD);
   f.inv.add(new core.Item(PET_ROCK, 1), true);
   await openDoor(f);
   tick([f], 3);
   assert.ok(idsAt(2491, 10162).includes(DOOR), "one pad held is not enough");
-  assert.equal(f.messages.length, 0, "and nothing is said (no capture tries it)");
+  assert.deepEqual(f.messages, ["You cannot see a way to open this door..."]);
+  f.messages.length = 0;
 
   f.p.setLocation(new core.Location(...SOUTH_PAD, 0));
   await drop(f);
@@ -192,6 +195,7 @@ test("Open from the west: shut without both pads held, opens for 49 ticks with t
   while (!idsAt(2491, 10162).includes(OPEN) && ticks < 5) { tick([f]); ticks++; }
   assert.ok(idsAt(2491, 10162).includes(OPEN), "the open leaf replaces the door");
   assert.equal(idsAt(2491, 10162).includes(DOOR), false);
+  assert.deepEqual(f.messages, [], "the pads held, it opens without the refusal");
 
   const take = rockNpc();
   f.p.setLocation(new core.Location(2489, 10163, 0));

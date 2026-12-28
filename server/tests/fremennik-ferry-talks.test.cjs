@@ -154,7 +154,7 @@ test("the squire on the outpost's dock sails back to Port Sarim when asked (rspr
     "I'd like to go back to Port Sarim please.", "Ok, but please come back soon and help us."]);
 });
 
-test("Jarvald's Waterbirth Island option is there from the first crossing asked for on (rsprox 1002313 t8081)", async (t) => {
+test("Jarvald's Waterbirth Island option is there from the first crossing asked for on (rsprox 227/01710 t8417)", async (t) => {
   const QUICK = "dag_island_quick_travel";
   const f = visit(t, { id: 6535, npc: [2621, 3684, 0], at: [2621, 3683, 0] }, {});
   const quick = () => f.player.getPacketSender().getVarbit(h.core.CacheDefinitions.getVarbitId(QUICK));
@@ -166,9 +166,14 @@ test("Jarvald's Waterbirth Island option is there from the first crossing asked 
   for (let i = 0; i < 25 && String(place(f)) !== "2545,3761,0"; i++) h.tick(f);
   assert.deepEqual(place(f), [2545, 3761, 0]);
 
-  f.player.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId(QUICK), 0);
-  h.core.PluginManager.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
-  assert.equal(quick(), 1, "and after logging in again");
+  // Saved, and loaded into a new player.
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const next = visit(t, { id: 6535, npc: [2621, 3684, 0], at: [2621, 3683, 0] }, {});
+  const shown = () => next.player.getPacketSender().getVarbit(h.core.CacheDefinitions.getVarbitId(QUICK));
+  assert.equal(shown(), 0, "a new player has not crossed yet");
+  PlayerSave.fromPlayer(f.player).applyToPlayer(next.player);
+  h.core.PluginManager.emitPlayerLogin({ player: next.player, username: next.player.getUsername() });
+  assert.equal(shown(), 1, "and after logging in again");
 });
 
 test("two squires in the outpost talk about it, and Port Sarim's still offers the trip there (rsprox 237/4012 t388)", async (t) => {

@@ -153,6 +153,9 @@ export class ArceuusThralls {
         return request.refusal;
     }
 
+    /** An NPC no thrall turns to: its owner's hits on it do not change the thrall's target. */
+    public static readonly IGNORED_TARGET_FLAG = "combat:thralls-ignore";
+
     /**
      * `player` personally landed a hit on `target` (a thrall's own hit is credited to the
      * owner but is not the owner's, so HitQueue does not call this for one). The owner's
@@ -161,6 +164,8 @@ export class ArceuusThralls {
      */
     public static noteOwnerHit(player: Player, target: NPC): void {
         if (player.getAttribute(THRALL_KEY) == null) return;
+        // A hit on one of these leaves the thrall with the target it had: it never turns to them.
+        if (target.hasFlag?.(ArceuusThralls.IGNORED_TARGET_FLAG)) return;
         player.setAttribute(THRALL_OWNER_HIT_KEY, { npc: target, cycle: World.getProcessCycle() });
     }
 

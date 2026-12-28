@@ -13,6 +13,7 @@ const NPC = {
 };
 const LOC = { WINDOW: 54701, WARDROBE: 54723, CELLAR: 55047, STAIRS: 54716, WINE: 54704 };
 /** The cellar's clues: the placed loc and its tile (rsprox.net 1695 t6290-6340). */
+const BACKSTAGE_CLUE = { RACK: [55387, [1469, 9330]], SHELF: [54734, [1461, 9331]], CRATE: [55385, [1464, 9337]] }; // f56c6e47712843e9a9e87cd26aec2db0 t2255-2282
 const CLUE = { JUG: [55380, [1445, 9336]], BOX: [55383, [1439, 9321]], STOOL: [55384, [1446, 9315]], STORAGE: [55382, [1451, 9335]], POTTERY: [55381, [1456, 9328]] };
 const BY = { JUG: [1446, 9336, 0], BOX: [1440, 9321, 0], STOOL: [1446, 9316, 0], STORAGE: [1451, 9334, 0], POTTERY: [1456, 9329, 0] };
 const ON_STAGE = [1472, 2929, 0];
@@ -42,6 +43,7 @@ function actor(t, { stage = 0, at: tile = PATZI, items = [], flags = [], attribu
   });
   const skills = f.player.getSkillManager();
   for (const [skill, level] of [["THIEVING", 40], ["AGILITY", 40], ["HITPOINTS", 60]]) skills.setMaxLevels(core.Skill[skill], level).setCurrentLevel(core.Skill[skill], level, false);
+  if (flags.includes("on.stage")) f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.PROP_SWORD_3, 1));
   if (name) f.player.setUsername(name);
   f.opened = [];
   f.boxes = [];
@@ -76,7 +78,14 @@ async function each(play) {
 /** The actor of the player's own scene whose cache name is `name`. */
 const ownActor = (f, name) => [...core.World.getNpcs()].find((npc) => npc?.getOwner?.() === f.player && npc.getDefinition()?.getName?.() === name);
 /** Someone in the player's own scene (upstairs, the stage), by an op. */
-const toActor = (name, option = 1) => async (f) => { const npc = ownActor(f, name); assert.ok(npc, name); await h.talk(f, npc, option); };
+const toActor = (name, option = 1) => async (f) => {
+  const npc = ownActor(f, name);
+  assert.ok(npc, name);
+  if (name !== "Naiatli" && name !== "Clodius") return h.talk(f, npc, option);
+  // On the stage the option is whichever the play has on: Naiatli's is Talk-to (1) or Attack (3).
+  await send(f, { type: "npc_option", index: npc.getIndex(), clickType: npc.getEnabledOps() === 0b00100 ? 3 : option });
+  for (let i = 0, blows = f.sounds.length; i < 20 && !h.shown(f) && f.sounds.length === blows; i++) fightTick(f);
+};
 /** One of the quest's NPCs, as placed, beside the player; `option` 1 is Talk-to. */
 const talkTo = (id, option = 1) => async (f) => {
   const [x, y, z] = at(f);
@@ -178,8 +187,19 @@ const TALKS = {
   "the killer named": [{ stage: 40, at: THEATRE, flags: ["backstage.intro", ...FOUND] }, talkTo("STRADIUS_THEATRE"), ["More options...", "Naiatli."]],
 };
 
+/** One exchange of the play, by a click on who has the next turn: chat, blows and the cast's runs, until all is still. */
+async function perform(f, name, see = () => {}) {
+  await toActor(name)(f);
+  for (let i = 0, still = 0; i < 200 && still < 9; i++) {
+    see(shownText(f));
+    if (shownText(f)) { still = 0; await goOn(f, []); } else { still++; fightTick(f); }
+  }
+}
+const shownText = (f) => h.shown(f)?.text;
+/** Who has a turn, in order. */
+const PLAY = ["Naiatli", "Naiatli", "Clodius", "Naiatli", "Naiatli"];
 /** On the stage, with Naiatli struck `step` times. */
-const stageStep = (step) => ({ stage: 45, at: ON_STAGE, flags: ["on.stage"], attributes: { [flag("fight.step")]: step } });
+const stageStep = (step) => ({ stage: 45, at: ON_STAGE, flags: ["on.stage"], attributes: { [flag("fight.step")]: step, "death-on-the-isle:final-fight": [0, 1, 3, 4][step] } });
 const boss = (f) => ownActor(f, "Adala");
 /** Accuses Adala and reads on to her fight. */
 async function fightAdala(f) {
@@ -191,7 +211,7 @@ function fightTick(f) {
   const combat = f.player.getCombat();
   combat.getHitQueue().process(core.World.getProcessCycle());
   if (combat.hasPendingWork()) { combat.preMovementProcess(); combat.postMovementProcess(); }
-  boss(f)?.process();
+  for (const npc of [boss(f), ownActor(f, "Naiatli"), ownActor(f, "Clodius")]) npc?.process();
   tick(f);
 }
 /** The fight won with the player's own blows, from `hitpoints` she has left. */
@@ -355,5 +375,5 @@ function watch(f, count) {
 /** The fades since `from`: [ticks after it, out or in]. */
 const fadesSince = (f, from) => f.fades.filter(({ tick }) => tick >= from).map(({ tick, out }) => [tick - from, out ? "out" : "in"]);
 
-module.exports = { chatbox, watch, fadesSince, near, logout, login, AWAY, CLICKS, KINDS, replaceTalk, stillUp, answer, WINDOWS, force, reply, state, items, free, h, assert, setup, at, flag, has, varbit, tick, send, pack, actor, each, talkTo, click, packetFor, proceed, goOn, readThrough, toActor, ownActor, boss, fightTick, fightAdala, beatAdala, stageStep, onItem, wear, evidence, UNIFORM,
-  TALKS, MET, ASKED, CLUES, LIFTED, FOUND, NPC, LOC, CLUE, BY, ON_STAGE, LUMBRIDGE, PATZI, VILLA, CELLAR, TOP, BACKSTAGE, THEATRE, STAGE };
+module.exports = { perform, PLAY, chatbox, watch, fadesSince, near, logout, login, AWAY, CLICKS, KINDS, replaceTalk, stillUp, answer, WINDOWS, force, reply, state, items, free, h, assert, setup, at, flag, has, varbit, tick, send, pack, actor, each, talkTo, click, packetFor, proceed, goOn, readThrough, toActor, ownActor, boss, fightTick, fightAdala, beatAdala, stageStep, onItem, wear, evidence, UNIFORM,
+  TALKS, MET, ASKED, CLUES, LIFTED, FOUND, NPC, LOC, CLUE, BACKSTAGE_CLUE, BY, ON_STAGE, LUMBRIDGE, PATZI, VILLA, CELLAR, TOP, BACKSTAGE, THEATRE, STAGE };

@@ -9,14 +9,14 @@
  *   Continue "Would you like to swing your pick at this wall?" Yes/No.
  * - Yes: "You swing your pick at the wall." in chat with the pickaxe's wall-mining animation; seven ticks later 13719 = 1,
  *   the animation stops and the box "You reveal a tunnel behind the wall."
- * - Enter on the cave under 93 Agility: the box "You need an Agility level of 93 to do that." (the Wiki's Meiyerditch
- *   Laboratories advanced shortcut).
+ * - Enter on the cave, once cleared, is Agility's (skills/agility/shortcuts/MeiyerditchCave.Agility.js): 93 Agility, or
+ *   the box "You need an Agility level of 93 to do that."
  * The later recordings of that account log in with 13719 = 1 (p2-p5), so it stays.
  *
  * The Wiki (Meiyerditch Laboratories) asks for 78 Mining with the pickaxe the first time; both recordings are above it.
  *
  * Ours: without a pickaxe, or below 78 Mining, the wall's box shows and no question follows (no refusal is recorded);
- * walking off before the seventh tick leaves the rubble. The cave's way through at 93 Agility is not recorded and is left to other handlers.
+ * walking off before the seventh tick leaves the rubble.
  */
 const { wallAnimation } = require("./motherlode/Veins.MotherlodeMine");
 
@@ -25,14 +25,12 @@ const UNLOCKED_VARBIT = 13719; // myq5_lab_sc_unlocked
 const WALL_IDS = new Set([43840, 43760, 43761]); // the parent, Strange Wall (blocked), Cave (cleared)
 const WALL_TILE = Object.freeze({ x: 3535, y: 9768, z: 0 });
 const REVEAL_TICKS = 7;
-const AGILITY_LEVEL = 93;
 const MINING_LEVEL = 78;
 const TEXT = Object.freeze({
   inspect: "A strange wall which appears to have rubble blocking it, perhaps it can be cleared away?",
   question: "Would you like to swing your pick at this wall?",
   swing: "You swing your pick at the wall.",
   revealed: "You reveal a tunnel behind the wall.",
-  agility: `You need an Agility level of ${AGILITY_LEVEL} to do that.`,
 });
 
 let api;
@@ -80,12 +78,7 @@ function wall(event) {
   const { player, location } = event;
   if (!player || !WALL_IDS.has(event.objectId) || location?.x !== WALL_TILE.x || location?.y !== WALL_TILE.y ||
     location?.z !== WALL_TILE.z) return;
-  if (unlocked(player)) {
-    if (player.getSkillManager().getCurrentLevel(core.Skill.AGILITY) >= AGILITY_LEVEL) return;
-    event.handled = true;
-    box(player, TEXT.agility);
-    return;
-  }
+  if (unlocked(player)) return; // the cave: Agility's shortcut
   event.handled = true;
   box(player, TEXT.inspect, () => {
     if (!bestPickaxe(player) || !canSwing(player)) return;

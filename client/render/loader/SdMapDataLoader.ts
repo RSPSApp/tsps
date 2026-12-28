@@ -1434,6 +1434,10 @@ export function addLocEntities(
                 hdGroundColor: ground,
                 hdFaceProfile: faceProfile,
                 weatherCanopy,
+                // The drawn variant decides, not the map parent the entity was made from: the
+                // Sophanem pyramid doors' parents follow the ground and their doors hold the
+                // slope already, so they were sloped twice.
+                contourGround: locType.contourGroundType > 0 ? ContourGroundType.VERTEX : ContourGroundType.CENTER_TILE,
                 entity: animatedEntity,
                 preparedOrigin: preparedSequence !== undefined ? {
                     tileX: (sceneLocEntity.sceneX - (sizeX << 6)) >> 7,

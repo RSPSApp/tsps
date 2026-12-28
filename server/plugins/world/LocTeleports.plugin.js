@@ -342,11 +342,11 @@ function useKaruulmElevator(player, entry, destination) {
 }
 
 /**
- * A landing inside the rock (`walkOut`: `{ to, tick }`): from `tick` ticks after the move on the player is walked to `to`,
- * a tile a tick, through the clipping and without a click (the Waterbirth dungeon's ladder to the Lighthouse,
- * 227/01851.txt ticks 20145-20150).
+ * A landing inside the rock (`walkOut`: `{ to, tick, message }`): from `tick` ticks after the move on the player is walked to
+ * `to`, a tile a tick, through the clipping and without a click, and told `message` the tick after the last step (the
+ * Waterbirth dungeon's ladder to the Lighthouse, 227/01851.txt ticks 20145-20151).
  */
-function walkOut(player, { to, tick }, from, moveTick, at) {
+function walkOut(player, { to, tick, message }, from, moveTick, at) {
   const [dx, dy] = [Math.sign(to[0] - from[0]), Math.sign(to[1] - from[1])];
   const length = Math.max(Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]));
   const landed = () => player.getLocation().equals(new core.Location(...from));
@@ -356,7 +356,10 @@ function walkOut(player, { to, tick }, from, moveTick, at) {
     walkingOut.set(player, to);
   });
   for (let step = 0; step < length; step++) at(moveTick + tick + step, () => walkingOut.has(player) && player.getMovementQueue().stepWhileHeld(dx, dy));
-  at(moveTick + tick + length, () => endWalkOut(player));
+  at(moveTick + tick + length, () => {
+    if (message && walkingOut.has(player)) player.sendMessage(message);
+    endWalkOut(player);
+  });
 }
 
 function endWalkOut(player) {
@@ -374,9 +377,10 @@ function finishWalkOut({ player }) {
 }
 
 /**
- * A loc teleport: animation and sound (and the fade out) on the animation's tick, the minimap
- * off a tick later, the move, then the fade back in a tick after it (`fadeInTicks` after it when
- * given) and the overlay closed two ticks later.
+ * A loc teleport: animation and sound (and the fade out, and the message box) on the animation's tick,
+ * the minimap off a tick later, the move, then the fade back in a tick after it (`fadeInTicks` after it
+ * when given) and the overlay closed two ticks later. With `mesboxAgain` the box has no Continue during
+ * the ride and opens again, with it, as the screen fades back in, its line logged a second time.
  */
 function travel(player, entry, destination, answer = null) {
   if (isKaruulmElevator(entry)) return useKaruulmElevator(player, entry, destination);
@@ -398,7 +402,10 @@ function travel(player, entry, destination, answer = null) {
       fade(player, true);
       overlayOpen = true;
     }
-    if (entry.mesbox) player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, entry.mesbox)));
+    if (entry.mesbox && entry.mesboxAgain) {
+      player.getDialogueManager().reset();
+      core.StatementDialogue.send(player, entry.mesbox, false);
+    } else if (entry.mesbox) messageBox(player, entry.mesbox);
   });
   if (entry.fade) at(animTick + 1, () => {
     player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF);
@@ -430,6 +437,7 @@ function travel(player, entry, destination, answer = null) {
       player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
       minimapOff = false;
       fade(player, false);
+      if (entry.mesbox && entry.mesboxAgain) messageBox(player, entry.mesbox);
     });
     at(fadeInTick + 2, () => {
       player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
@@ -582,8 +590,13 @@ function questStarted(player, key) {
 /** The captured refusal: a game message, a message box, or an NPC's line. */
 function refuse(player, { message, mesbox, npc, say }) {
   if (message) player.sendMessage(message);
-  if (mesbox) player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, mesbox)));
+  if (mesbox) messageBox(player, mesbox);
   if (say) player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.NpcDialogue(0, npc, say)));
+}
+
+/** A message box with "Click here to continue", its line going to the chat first. */
+function messageBox(player, text) {
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, text)));
 }
 
 /** The game's question; each option leads on, hands the climb to Ladders, or just closes. */

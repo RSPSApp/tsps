@@ -274,6 +274,19 @@ export class PlayerSession {
   }
 
   /**
+   * Silences the area music ahead of a jingle and forgets the track, so the next flush starts the area's again.
+   * False, with nothing sent, outside the Area music mode.
+   */
+  public silenceForJingle(): boolean {
+    if ((this.player?.getAudioSettings?.()?.[Music.MODE_VARP] ?? Music.AREA_MODE) !== Music.AREA_MODE) return false;
+    if (!this.sendClientPacket(encodePlaySong(Music.SILENCE_TRACK, SONG_NO_FADES))) return false;
+    this.noteSongSent(Music.SILENCE_TRACK);
+    this.lastMusicTrack = -1;
+    this.lastResolvedMusicTracks = undefined;
+    return true;
+  }
+
+  /**
    * The track sent with a jingle. Only silence counts as the last song: the area's track, sent again after a plugin's
    * silence, does not undo it, as the song after such a jingle starts at once (rsprox 227/01858 ticks 13440 and 13474).
    * When the track ends does not change.

@@ -383,6 +383,33 @@ test("basement ladder 10042 plays seq 828, Lorelai unlock sends varbit 994 (pers
   assert.ok(relogSent.varbits.some((v) => v.id === 994 && v.value === 1), "login resyncs varbit 994");
 });
 
+// rsprox 1451 (rev 224) tick 74-76 and 1685 (rev 226) tick 268-269, normal world 367, in a max cape: the door opens with
+// the game message, and no token crumbles.
+test("Lorelai lets a skillcape wearer in free and says so as her door opens", (t) => {
+  tick(4);
+  const { p, sent } = actor(t, 2911, 9968, 0);
+  p.setAttribute("warriors-guild:basement-unlocked", true);
+  p.getEquipment().setItem(core.Equipment.CAPE_SLOT, new core.Item(I.MAX_CAPE_3, 1));
+  clickObj(p, BASEMENT_DOOR, 2911, 9968);
+  tick(1);
+  assert.ok(basementOpen(), "the door opens without tokens");
+  const said = [...sent.messages, ...sent.typed.map((m) => m.text)];
+  assert.deepEqual(said.filter((text) => /skillcape/.test(text)),
+    ["Lorelai recognizes your skillcape and allows you to enter without tokens."]);
+  assert.ok(!said.includes("10 of your tokens crumble away."));
+  tick(3);
+  assert.deepEqual(coords(p), [2912, 9968, 0]);
+
+  // Without a cape, 100 tokens pay the way in and she says nothing of a skillcape.
+  const { p: paying, sent: paid } = actor(t, 2911, 9968, 0);
+  paying.setAttribute("warriors-guild:basement-unlocked", true);
+  paying.getInventory().adds(I.WARRIOR_GUILD_TOKEN, 100);
+  clickObj(paying, BASEMENT_DOOR, 2911, 9968);
+  tick(1);
+  assert.ok(![...paid.messages, ...paid.typed.map((m) => m.text)].some((text) => /skillcape/.test(text)));
+  assert.equal(tokensOf(paying), 90);
+});
+
 test("warriors-guild:released-tier defaults to 0 on new saves and is omitted when 0", (t) => {
   const { p } = actor(t, 2846, 3540, 2);
   PlayerSave.applyAttributeDefaults(p);

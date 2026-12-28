@@ -74,8 +74,9 @@ function syncQuickTravel(player, varbit) {
   if (id != null) player.getPacketSender().sendVarbit(id, 1);
 }
 
+const quickTravelVarbits = () => Object.values(Common.data.steps).map(({ unlocks }) => unlocks).filter(Boolean);
 const syncAllQuickTravel = ({ player }) => {
-  for (const { unlocks } of Object.values(Common.data.steps)) if (unlocks) syncQuickTravel(player, unlocks);
+  for (const varbit of quickTravelVarbits()) syncQuickTravel(player, varbit);
 };
 
 function sail(player, routeName) {
@@ -374,6 +375,7 @@ function travelEvent(request) {
 }
 
 function attach(api) {
+  for (const varbit of quickTravelVarbits()) api.persistAttribute(quickTravelAttribute(varbit), false);
   api.onPlayerLogin(syncAllQuickTravel);
   api.onNpcInteraction(npcOption);
   api.onObjectInteraction(locOption);

@@ -36,7 +36,7 @@ module.exports = function createTalks(api, page) {
 
   function over(player, talk) {
     const sender = player.getPacketSender();
-    return talk.ended || !talk.here() || covered(player)
+    return talk.ended || (talk.eligible && !talk.eligible()) || !talk.here() || covered(player)
       || (sender.getChatboxGroupId() >= 0 && sender.getChatboxOwner() !== talk.owner);
   }
 
@@ -62,8 +62,8 @@ module.exports = function createTalks(api, page) {
     } else talk.cancel();
   }
 
-  function play(player, npcId, variant, select, npc = null) {
-    const talk = { here: here(player) };
+  function play(player, npcId, variant, select, npc = null, eligible = null) {
+    const talk = { here: here(player), eligible };
     const request = { player, npcId, npc, variant: { page, variant }, exact: true, select, handled: false };
     active.set(player, talk);
     api.emitCustomEvent("npc-dialogue:start", request);
@@ -144,5 +144,7 @@ module.exports = function createTalks(api, page) {
     if (talk?.owner === owner) end(player, talk);
   }
 
-  return { play, carried, cancel, settled, busy, covered, during, here, endsAt, hold, check, windowOpened, answered };
+  // A menu clears the manager before dispatching its choice. The transcript still owns the next line.
+  const owner = player => active.get(player)?.owner;
+  return { play, owner, carried, cancel, settled, busy, covered, during, here, endsAt, hold, check, windowOpened, answered };
 };

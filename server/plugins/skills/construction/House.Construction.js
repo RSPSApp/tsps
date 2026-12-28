@@ -1782,7 +1782,9 @@ function furnitureCreationText(buildable) {
   // "Oak telescope" and "S.t.a.s.h chart" (rsprox.net recs 271 and 2804, rev 229).
   const full = buildable.name ?? formatBuildable(buildable);
   const name = full.charAt(0).toUpperCase() + full.slice(1).toLowerCase();
-  const materials = buildable.materials.slice(0, 4).map((material) => `${materialName(material)}: ${material.amount.toLocaleString()}`);
+  // `menuMaterials`: live's own lines, for a piece with more materials than the menu has room for (docs/construction.md).
+  const materials = buildable.menuMaterials
+    ?? buildable.materials.slice(0, 4).map((material) => `${materialName(material)}: ${material.amount.toLocaleString()}`);
   // Four lines whatever the count: "Oak chair|Oak plank: 2<br><br><br>" (rsprox captures, rev 229).
   return `${name}|${[...materials, "", "", "", ""].slice(0, 4).join("<br>")}`;
 }

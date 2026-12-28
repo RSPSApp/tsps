@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Death on the Isle",
+  "note": "2026-12-27, branch fix/death-on-the-isle-villa-rsprox-parity: The player's own company upstairs (stages 28-33) and the cast and audience in the theatre (42-48) are there whenever the player comes back in, not only after a login. From Adala's defeat on, any of the guests goes on with the talk that was cut off. This closes the gap named in the stage-admission note of 2026-12-27. Ours: no public recording leaves these rooms. Task statuses unchanged. Not tried in a live client.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DeathOnTheIsle.Quest.js"
+  ]
+}

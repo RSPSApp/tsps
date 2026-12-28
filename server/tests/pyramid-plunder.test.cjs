@@ -557,6 +557,21 @@ test("the speartrap is armed on entry; its disarm takes the captured six ticks, 
   C.endRun(p);
 });
 
+test("time running out on the way over the trap leaves the player outside, not pulled back into the room", () => {
+  const p = player({ thieving: 21 });
+  T.Entrance.tryStart(p, () => 0);
+  const { trap } = C.roomData(1);
+  p.at = { x: trap.x, y: trap.y + 2, z: 0 };
+  T.Passages.passTrap({ player: p, objectId: 21280, location: { x: trap.x, y: trap.y, z: 0 } }, always);
+  flush(7);
+  assert.ok(p.forced, "on the way over");
+  C.endRun(p, { timedOut: true });
+  const { x, y } = C.DATA.outside;
+  assert.equal(p.forced ?? null, null);
+  flush(5);
+  assert.deepEqual([p.at.x, p.at.y], [x, y]);
+});
+
 // --- The entrance
 
 test("one outer panel leads to the Guardian mummy, the others to an abandoned room", () => {

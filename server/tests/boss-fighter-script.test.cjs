@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario: world } = require("./helpers/scenario.cjs");
 const { loadNpcDefinitions } = require("./helpers/seeded-fights.cjs");
+const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const Cues = require("../plugins/bots/bot-scripts/boss-fighter/Cues.BotScripts");
 const Supplies = require("../plugins/bots/bot-scripts/boss-fighter/Supplies.BotScripts");
 const { reasonToLeave } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
@@ -215,6 +216,59 @@ test("after a death without its gear it stops and says so", async (t) => {
   });
   assert.equal(run.status, "finished", run.why);
   assert.ok(run.logs.some((line) => line.includes("grave")), run.logs.join("\n"));
+});
+
+test("a death on the way out is a death: it does not go back in without its gear", async (t) => {
+  const s = await scenario(t, { at: AT_THE_BARS, seed: 1, ...kitFor("learner") });
+  s.player.setPlayerBot(false);
+  const worn = [];
+  let inside = false, stay = 0;
+  const run = await s.runScript("boss_fighter", { skill: "learner" }, {
+    maxTicks: 600,
+    until: (sdk) => {
+      const now = inLair(sdk.client.read.getPlayer());
+      if (now && !inside) { worn.push(sdk.client.read.getEquipment().length); stay = 0; }
+      inside = now;
+      if (!inside || worn.length > 1) return worn.length > 1;
+      stay += 1;
+      // Hurt and with nothing left to eat it heads for the way out; then the rat king gets it.
+      if (stay === 3) { s.player.getInventory().resetItems().refreshItems(); s.player.setHitpoints(20); }
+      if (stay === 5) s.player.getCombat().getHitQueue().addPendingDamage([new s.core.HitDamage(99, s.core.HitMask.RED)]);
+      return false;
+    },
+  });
+  assert.ok(run.logs.some((line) => line.includes("Leaving: out of food")), run.logs.join("\n"));
+  assert.ok(run.logs.some((line) => line.includes("Died (1)")), run.logs.join("\n"));
+  assert.equal(worn.length, 1, `went in again wearing ${worn[1]} items`);
+  assert.ok(run.logs.some((line) => line.includes("grave")), run.logs.join("\n"));
+});
+
+test("started again with another pack, that is the trip; started again part way through one, the trip stays", async (t) => {
+  const bank = [["Shark", 50], ["Monkfish", 50], ["Prayer potion(4)", 10]];
+  const s = await scenario(t, { at: AT_THE_BARS, seed: 2, ...kitFor("average"), inventory: ["Prayer potion(4)", ...Array(12).fill("Shark")], bank });
+  const fighting = (sdk) => inLair(sdk.client.read.getPlayer());
+  const nextTrip = async (params) => {
+    let left = false, trip = null;
+    const run = await s.runScript("boss_fighter", params, {
+      maxTicks: 2500,
+      until: (sdk) => {
+        if (!fighting(sdk)) left = true;
+        else if (left) trip = [/^shark$/i, /^monkfish$/i].map((name) => sdk.client.read.countInventoryItems(name));
+        return trip !== null;
+      },
+    });
+    assert.equal(run.reached, true, run.why);
+    return trip;
+  };
+  assert.equal((await s.runScript("boss_fighter", {}, { maxTicks: 200, until: fighting })).reached, true);
+  const carry = (name, amount) => {
+    s.player.getInventory().resetItems();
+    applySetup(s.player, { inventory: Array(amount).fill(name) }, s.core);
+  };
+  carry("Shark", 2);
+  assert.deepEqual(await nextTrip({ minFood: 3 }), [12, 0], "two of its sharks left: the same trip again");
+  carry("Monkfish", 10);
+  assert.deepEqual(await nextTrip({ minFood: 10 }), [0, 10], "monkfish instead: that is what it packs");
 });
 
 test("with no food it says what to pack instead of setting out", async (t) => {

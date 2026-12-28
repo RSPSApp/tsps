@@ -340,6 +340,9 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   ]);
 
   /** Cutscene stage directions that have no executable contract. */
+  // The holiday scene's first step unlocks its track (rsprox 243/921226 tick 509).
+  const HOLIDAY_SCENE = "qbg5Z1";
+  const BOBS_ON_HOLIDAY = 484;
   const CUTSCENE_ACTION_IDS = new Set([
     "oM_XLm", "sFWpWr", "rTsL08", "QPBp_6", "ldKrip", "w3r0oK",
     "qbg5Z1", "0yQwFB", "v9fKhL", "bYn47U", "8Y-TyB",
@@ -876,6 +879,16 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return true;
   }
 
+  /** Bob's list goes in the bag, or the talk ends and the chores wait: the Sphinx can be asked again. */
+  function giveChoreList(event) {
+    const { player } = event;
+    if (held(player, CHORES_ITEM_ID) || giveItem(player, CHORES_ITEM_ID)) return true;
+    player.getInventory().full();
+    event.handled = true;
+    event.end = true;
+    return false;
+  }
+
   function startChores(player) {
     if (feedHuman(player) < 1) setFeedHuman(player, 1);
     if (tidyHuman(player) < 4) setTidyHuman(player, 4);
@@ -1027,18 +1040,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
           event.end = true;
           return;
         }
-        if (!held(player, CHORES_ITEM_ID) && !giveItem(player, CHORES_ITEM_ID)) {
-          player.getInventory().full();
-          event.end = true;
-          return;
-        }
+        if (!giveChoreList(event)) return;
         startChores(player);
         event.box = { items: [CHORES_ITEM_ID] };
         return;
       case "5-sEgA":
       case "_Fpj9r":
-        giveItem(player, CHORES_ITEM_ID);
-        startChores(player);
+        if (giveChoreList(event)) startChores(player);
         return;
       case "oU28T9":
         // An item box, as recorded (rsprox 233/03252 tick 413).
@@ -1188,6 +1196,8 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     }
     if (stepId === "OxgFrB") {
       if (!talkMaySetOff(event)) return;
+      // The list comes with the teleport: without room for it the player stays by the Sphinx.
+      if (!held(player, CHORES_ITEM_ID) && player.getInventory().getFreeSlots() <= 0) return void giveChoreList(event);
       event.handled = true;
       player.moveTo(new Location(BURTHORPE_TELEPORT.getX(), BURTHORPE_TELEPORT.getY(), BURTHORPE_TELEPORT.getZ()));
       return;
@@ -1211,6 +1221,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     }
     if (CUTSCENE_ACTION_IDS.has(stepId)) {
       event.handled = true;
+      if (stepId === HOLIDAY_SCENE) api.emitCustomEvent("music:unlock-track", { player, trackId: BOBS_ON_HOLIDAY });
       player.sendMessage(String(text ?? ""));
     }
   }

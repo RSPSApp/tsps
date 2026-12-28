@@ -154,7 +154,11 @@ class TightropeRoom extends Raid.Room {
       Shared.later(this.raid, 1 + index, () => npc.isRegistered() && npc.forceChat(Shared.randomOf(SHOUTS)));
     });
     player.__coxBalancing = true;
-    player.__coxCrossing = [];
+    // This crossing's own hits: the rope clicked again before they land starts another crossing, with its own.
+    const kept = player.__coxCrossing = [];
+    const forget = () => {
+      if (player.__coxCrossing === kept) player.__coxCrossing = null;
+    };
     const release = Shared.holdStill(player);
     player.setPositionToFace(destination);
     // Not keyed on the player: a TaskManager.cancelTasks(player) elsewhere would leave them held, their hits kept back.
@@ -162,29 +166,27 @@ class TightropeRoom extends Raid.Room {
     Shared.later(crossing, CROSS.START, () => {
       player.__coxBalancing = false;
       release();
-      if (!player.isRegistered() || Raid.raidOf(player) !== this.raid) {
-        player.__coxCrossing = null;
+      // A death holds the player itself: no crossing begins for them.
+      if (!player.isRegistered() || Raid.raidOf(player) !== this.raid || died(player)) {
+        forget();
         return;
       }
-      Shared.repeat(player, 1, () => {
+      Shared.repeat(crossing, 1, () => {
         if (!player.__coxBalancing) return false;
         player.getPacketSender().sendSound(CROSS.SOUND, 2, 0);
         return true;
       });
       Shared.balanceWalk(player, destination, CROSS.WALK, (crossed) => {
         if (!crossed) {
-          player.__coxCrossing = null;
+          forget();
           return;
         }
         Shared.later(crossing, 1, () => {
+          forget();
           // Whoever left the raid or died since the last step has left the crossing behind too.
-          if (!player.isRegistered() || Raid.raidOf(player) !== this.raid || died(player)) {
-            player.__coxCrossing = null;
-            return;
-          }
+          if (!player.isRegistered() || Raid.raidOf(player) !== this.raid || died(player)) return;
           Shared.addXp(player, "AGILITY", this.requirement / 10);
-          for (const land of player.__coxCrossing ?? []) land();
-          player.__coxCrossing = null;
+          for (const land of kept) land();
         });
       });
     });

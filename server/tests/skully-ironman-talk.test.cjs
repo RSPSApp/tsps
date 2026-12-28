@@ -202,4 +202,24 @@ test("a key's Destroy: any key in safety, on dangerous ground only one under 1,0
   assert.deepEqual(await each(LUMBRIDGE), [true, false, false], "a PvP world");
   zone("safe", 3215, 3230, 3210, 3225);
   assert.deepEqual(await each(LUMBRIDGE), [true, true, true], "a PvP world's safe zone");
+
+  // A walk already going when the question opens carries on under it, here out of the safe zone (x 3230 is its edge).
+  const answersAfterWalking = async (value) => {
+    inventory.resetItems();
+    inventory.add(Keys.createKey([new core.Item(even, Math.ceil(value / price(even)))]), false);
+    const slot = inventory.getItems().findIndex((item) => Keys.isLootKey(item)), item = inventory.getItems()[slot];
+    f.player.moveTo(new core.Location(3228, 3218));
+    f.player.setNeedsPlacement(false);
+    const walk = f.player.getMovementQueue();
+    walk.addSteps(new core.Location(3233, 3218));
+    PM.emitItemAction({ player: f.player, item, itemId: item.getId(), slot, clickType: 5, option: "Destroy", handled: false });
+    assert.ok(options(f).includes("Destroy"), "asked in safety");
+    for (let i = 0; i < 8; i++) walk.process();
+    assert.equal(f.player.getLocation().getX(), 3233, "control: walked out");
+    said.length = 0;
+    await choose(f, "Destroy");
+    return [Keys.countKeys(f.player), said.slice()];
+  };
+  assert.deepEqual(await answersAfterWalking(over), [1, ["The loot is worth too much for you to destroy it here. Go somewhere safe first."]]);
+  assert.deepEqual(await answersAfterWalking(under), [0, []], "a key under the limit is destroyed there");
 });

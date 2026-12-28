@@ -365,6 +365,13 @@ function onDangerousGround(player) {
   return request.dangerous === true;
 }
 
+/** Wiki (Loot key): on dangerous ground only a key with less than 1,000,000 coins of loot is destroyed; in safety any. */
+function refusesDestroy(player, key) {
+  if (LootKeys.describeKey(key).value < DESTROY_VALUE_LIMIT || !onDangerousGround(player)) return false;
+  player.sendMessage("The loot is worth too much for you to destroy it here. Go somewhere safe first.");
+  return true;
+}
+
 function checkOrDestroy(api, event) {
   if (!LootKeys.isLootKey(event.item)) return;
   const option = String(event.option ?? "").toLowerCase();
@@ -375,15 +382,12 @@ function checkOrDestroy(api, event) {
   }
   if (option !== "destroy") return;
   event.handled = true;
-  // Wiki (Loot key): on dangerous ground only one with less than 1,000,000 coins of loot; in safety any.
-  if (LootKeys.describeKey(event.item).value >= DESTROY_VALUE_LIMIT && onDangerousGround(event.player)) {
-    event.player.sendMessage("The loot is worth too much for you to destroy it here. Go somewhere safe first.");
-    return;
-  }
+  if (refusesDestroy(event.player, event.item)) return;
   const key = event.item;
   api.sendMultiChatboxPrompt(event.player, "Destroy Loot key? The loot inside will be destroyed.", "Destroy", () => {
     const slot = event.player.getInventory().getItems().indexOf(key);
-    if (slot >= 0) {
+    // Again at the answer: a walk that was already going carries on under the question, and may have left safety.
+    if (slot >= 0 && !refusesDestroy(event.player, key)) {
       const { value } = LootKeys.describeKey(key); // before the delete, which empties it
       event.player.getInventory().deleteAtSlot(slot, 1);
       syncLootKeySkull(event.player);

@@ -94,6 +94,7 @@ test('a snow globe makes a Snow pile 7 ticks later that lasts 24, one per zone; 
  const [pile]=[...Snow._test.piles];assert.ok(Snow.PILE_IDS.includes(pile.getId()));
  now+=600;click(p,container,slot,'Snow');tick(7);assert.equal(Snow._test.piles.size,1,'one pile per 8x8 zone');
  Snow._test.take({player:p,object:pile});assert.deepEqual(delays,[3]);
+ assert.deepEqual(log.sounds,[3287],'making a snowball plays gublinch_make_snowball');
  tick(1);assert.equal(p.getInventory().getAmount(10501),0);tick(1);assert.equal(p.getInventory().getAmount(10501),3,'first batch 2 ticks in');
  tick(3);assert.equal(p.getInventory().getAmount(10501),3);tick(1);assert.equal(p.getInventory().getAmount(10501),6,'then every 4');
  tick(30);assert.equal(Snow._test.piles.size,0,'melted');
@@ -154,6 +155,47 @@ test('snow will not fall in Soul Wars\' waiting area (Wiki, Snow: Prohibited are
  click(outside.p,outside.container,outside.slot,'Snow');tick(8);
  assert.equal(Snow._test.piles.size,1,'snow falls just outside the waiting area');
  tick(30);
+});
+test('a wielded snowball pelts with the recorded throw, and a hit plays the recorded impact (rsprox 229/2392)',(t)=>{
+ const Pelt=require('../plugins/items/holidaytoys/Pelt.HolidayToys.js');
+ const thrower=player('gublinch_snowball',true),victim=player('gublinch_snowball');
+ thrower.p.setLocation(new core.Location(3221,3218,0));victim.p.setLocation(new core.Location(3224,3219,0));
+ thrower.p.setRegistered(true);victim.p.setRegistered(true);
+ thrower.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT,new core.Item(10501,4));
+ const options=[];thrower.p.getPacketSender().sendPlayerOption=(slot,option,priority)=>{options.push([slot,option,priority]);};
+ Pelt._test.refresh(thrower.p);
+ assert.deepEqual(options,[[5,'Pelt',true]],'outside PvP the throw is the priority player option');
+ const shots=[],areas=[],gfx=[];
+ t.mock.method(core.Projectile.prototype,'sendProjectile',function(){shots.push({id:this.projectileId,delay:this.delay,speed:this.speed,startHeight:this.startHeight,endHeight:this.endHeight,lock:!!this.lockon,angle:this.angle,progress:this.progress});});
+ t.mock.method(core.Sounds,'playAreaSound',o=>areas.push(o));
+ t.mock.method(thrower.p.getPacketSender(),'sendGlobalGraphic',(g,at)=>gfx.push([g.getId(),g.getDelay(),at.getX(),at.getY()]));
+ t.mock.method(Math,'random',()=>0);
+ Pelt._test.throwAt(thrower.p,victim.p);
+ assert.deepEqual(thrower.log.anims,[c.getSeqId('gub_xmas_human_snowball_throw')]);
+ assert.deepEqual(thrower.log.gfx,[c.getSpotanimId('gub_xmas_2006_snowball_throw_spotanim')]);
+ assert.equal(thrower.p.getEquipment().get(core.Equipment.WEAPON_SLOT).getAmount(),3);
+ assert.equal(shots.length,1);
+ assert.deepEqual([shots[0].id,shots[0].delay,shots[0].speed,shots[0].startHeight,shots[0].endHeight,shots[0].lock,shots[0].angle,shots[0].progress],[861,62,70,15,11,true,15,11]);
+ assert.deepEqual(victim.log.anims,[424]);
+ assert.deepEqual(areas.map(a=>[a.soundId,a.radius,a.delay??0]),[[2708,5,0],[3292,3,70]]);
+ Pelt._test.throwAt(thrower.p,victim.p);
+ assert.equal(shots.length,1,'the next throw waits the recorded 5 ticks');
+});
+test('a missed snowball uses the recorded unlocked projectile, tile splash and landing sound',(t)=>{
+ const Pelt=require('../plugins/items/holidaytoys/Pelt.HolidayToys.js');
+ const thrower=player('gublinch_snowball',true),victim=player('gublinch_snowball');
+ thrower.p.setLocation(new core.Location(3229,3218,0));victim.p.setLocation(new core.Location(3237,3223,0));
+ thrower.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT,new core.Item(10501,2));
+ const shots=[],areas=[],gfx=[];
+ t.mock.method(core.Projectile.prototype,'sendProjectile',function(){shots.push([this.projectileId,this.delay,this.speed,this.startHeight,this.endHeight,this.lockon==null]);});
+ t.mock.method(core.Sounds,'playAreaSound',o=>areas.push([o.soundId,o.radius,o.delay??0,o.x,o.y]));
+ thrower.p.getPacketSender().sendGlobalGraphic=(g,at)=>gfx.push([g.getId(),g.getDelay(),at.getX(),at.getY()]);
+ t.mock.method(Math,'random',()=>0.99);
+ Pelt._test.throwAt(thrower.p,victim.p);
+ assert.deepEqual(shots,[[861,62,120,16,0,true]]);
+ assert.deepEqual(gfx,[[858,120,3237,3223]]);
+ assert.deepEqual(areas,[[2708,5,0,3229,3218],[3295,3,120,3237,3223]]);
+ assert.deepEqual(victim.log.anims,[]);
 });
 test('every colour of toy horsey plays its sequence with the Wiki overhead (#783)',()=>{
  for(const colour of ['black','brown','grey','white']){

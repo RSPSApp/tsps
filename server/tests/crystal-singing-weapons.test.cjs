@@ -442,3 +442,21 @@ test('the other two bowls sing what Prifddinas\' do (Wiki: Singing bowl), the el
   const heard = await talk(it, spawn(t, CONWENNA, [3238, 6066]), [...SONG_ASK]);
   assert.equal(heard.at(-1), NOTHING);
 });
+
+test('a crystal chime seed is sung at the storeroom bowl before anything else, and only there (rsprox 226/1694, ticks 3027-3032)', async (t) => {
+  const it = singer(t, [[I.CRYSTAL_SAW_SEED], [I.CRYSTAL_CHIME_SEED]], { level: 1, at: STOREROOM_BOWL.beside });
+  it.getPacketSender().sendVarbit(15289, 1); // looked at, so its option is Sing-crystal
+  const menu = await singCrystal(it, STOREROOM_BOWL);
+  assert.deepEqual(menu?.getItems() ?? [], [], 'the chime has no menu');
+  assert.deepEqual(held(it), [[I.CRYSTAL_SAW_SEED, 1], [I.CRYSTAL_CHIME, 1]], 'in the seed\'s own slot');
+  assert.ok(World.until(() => box(it), 7), 'the song has its box');
+  assert.equal(textOf(it), 'With the help of the crystal bowl, you sing a beautiful song and shape the crystals.');
+  await next(it);
+  assert.deepEqual((await singCrystal(it, STOREROOM_BOWL))?.getItems(), [I.CRYSTAL_SAW], 'then the ordinary menu');
+  for (const [bowl, op] of [[BOWL, 1], [BRIMSTAIL_BOWL, 3]]) {
+    const other = singer(t, [[I.CRYSTAL_CHIME_SEED]], { at: bowl.beside ?? BESIDE_BOWL });
+    await singCrystal(other, bowl, op);
+    assert.equal(textOf(other), NOTHING, `bowl ${bowl.id}`);
+    assert.deepEqual(held(other), [[I.CRYSTAL_CHIME_SEED, 1]]);
+  }
+});

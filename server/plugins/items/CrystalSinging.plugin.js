@@ -40,11 +40,11 @@ const SHARD_NAME = "CRYSTAL_SHARD";
 /**
  * The bowls, each with the player's animation and the ticks until the song message: Prifddinas' (capture 819; both are this loc),
  * Brimstail's (rsprox 230/310 ticks 1769-1779) and the Tree Gnome Village dungeon's (rsprox 226/1694 ticks 3027-3032, the crystal
- * chime, which is PathOfGlouphrie's). The Gauntlet's has its own plugin.
+ * chime, which is PathOfGlouphrie's). `questSeed`: Sing-crystal is the quest's while the player holds it. The Gauntlet's has its own plugin.
  */
 const PRIFDDINAS = { loc: "prif_singing_bowl", sequence: "prif_crystal_singing", ticks: 5 };
 const BOWLS = [PRIFDDINAS, { loc: "eyeglo_singing_bowl", sequence: "eyeglo_singing_bowl_human", ticks: 6 },
-  { loc: "pog_singing_bowl", sequence: "prif_crystal_singing", ticks: 5 }];
+  { loc: "pog_singing_bowl", sequence: "prif_crystal_singing", ticks: 5, questSeed: "CRYSTAL_CHIME_SEED" }];
 /** player -> the bowl their menu was opened at */
 const singingAt = new WeakMap();
 
@@ -321,14 +321,18 @@ function readRecipes({ player, objectId }) {
   player.getPacketSender().sendInterface(RECIPES_INTERFACE);
 }
 
+const bowlOf = (objectId) => BOWLS.find(({ loc }) => objectId === core.CacheDefinitions.getLocId(loc));
+
 /** Whether `objectId` is one of the bowls, which the player's song is then sung at. */
 function atBowl(player, objectId) {
-  const bowl = BOWLS.find(({ loc }) => objectId === core.CacheDefinitions.getLocId(loc));
+  const bowl = bowlOf(objectId);
   if (bowl) singingAt.set(player, bowl);
   return bowl !== undefined;
 }
 
 function singCrystal({ player, objectId }) {
+  const seed = bowlOf(objectId)?.questSeed;
+  if (seed && player.getInventory().getAmount(core.ItemIdentifiers[seed]) > 0) return false;
   if (!atBowl(player, objectId)) return false;
   open(player);
 }

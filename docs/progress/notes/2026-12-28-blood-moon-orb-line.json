@@ -1,0 +1,30 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-28, branch fix/blood-orb-line: When Lowerniel's blood orb bursts on a player who is not praying against magic, the red line \"You're badly hurt by the exploding blood orb!\" now plays with the hit, as recorded. Verified by server/tests/blood-moon-lowerniel-early-fights.test.cjs (7 pass; with the plugin put back to main the orb case fails, 6 pass). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/bmr/LowernielEarly.TheBloodMoonRises.js",
+    "server/tests/blood-moon-lowerniel-early-fights.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "rsprox": [
+          {
+            "id": "4288",
+            "visibility": "public",
+            "revision": 239,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Lowerniel's blood orb bursting on the player: \"<col=ff3045>You're badly hurt by the exploding blood orb!</col>\" (t2730, t2769; also Blood_moon_rises_p1 t2145 in the @mes_hl_red@ form)."
+            ],
+            "excerptRef": "https://rsprox.net/download/4288"
+          }
+        ],
+        "notes": "The orb burst line now plays as recorded in 4288."
+      }
+    ]
+  }
+}

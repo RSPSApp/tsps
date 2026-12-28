@@ -2,7 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const createLowernielEarly = require('../plugins/quests/bmr/LowernielEarly.TheBloodMoonRises');
 
-// First Blood and the hideout siege as recorded (rsprox p1/p3 and 4288): no game message from either fight.
+// First Blood and the hideout siege as recorded (rsprox p1/p3 and 4288); the one game message either fight
+// sends is the red line when his blood orb bursts on the player (4288 t2730, t2769; p1 t2145).
 // First Blood's combo shows two sparkling tiles on its ready tick (4288 19206-19226) and a one-tile roll onto
 // the near one on the jab tick dodges; four dodged cycles let the player's damage through. Vanescula says
 // "You're supposed to avoid the spear!" after repeated spear hits (Wiki transcript). In the siege Efaritay
@@ -167,6 +168,17 @@ test('Siege: Efaritay calls her judgement every 51 ticks, heals the player 19 wi
   assert.deepEqual(f.efaritayLines.at(-1), [204, 'Create some distance for me, Blurite Rock!']);
   assert.ok(f.bossAnims.includes(14318) && f.bossAnims.includes(14320), 'he fights with the lame-wing combo');
   assert.deepEqual(f.messages, [], 'the fight sends no game message');
+});
+
+test('a blood orb bursting on the unprayed player says so in red (4288 t2730, t2769)', (t) => {
+  const f = setup(t);
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  Math.random = () => 0.8; // every attack pick lands in the orb band (75-85), at range
+  f.roll([2716, 7840]); // six tiles off: orbs are only cast at range
+  for (let i = 0; i < 30 && !f.messages.length; i++) f.step();
+  assert.deepEqual(f.messages, ["<col=ff3045>You're badly hurt by the exploding blood orb!</col>"]);
+  assert.ok(f.hits.length >= 1 && f.hits.every((h) => h >= 1 && h <= 20), `orb damage ${f.hits}`);
 });
 
 test('the roll animation plays only on a roll during a combo, not on every short click', (t) => {

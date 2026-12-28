@@ -1,7 +1,8 @@
 /**
  * The Blood Moon Rises: Lowerniel's two pre-final fights — First Blood with Vanescula and Veliaf, and the
- * hideout siege with Efaritay. Both use the one-wing ("lame wing") Drakan moveset, and neither recording
- * sends any game message from the fight: every cue below is an animation, spotanim, projectile, map graphic
+ * hideout siege with Efaritay. Both use the one-wing ("lame wing") Drakan moveset. The recordings send
+ * one game message from the fights, the red line when his blood orb bursts on the player (4288 t2730,
+ * t2769; p1 t2145); every other cue below is an animation, spotanim, projectile, map graphic
  * or overhead line from the recordings.
  *
  * Sources: First Blood — rsprox `other-submissions/Blood_moon_rises_p1.txt` (attempts at ticks 7273-7283,
@@ -350,7 +351,10 @@ module.exports = function createLowernielEarly({ api, hit }) {
       return true;
     }
     if (now < orb.at + 3) return true;
-    if (!prayerOn(fight.player, PrayerHandler.PROTECT_FROM_MAGIC)) hit(fight, roll(1, 20));
+    if (!prayerOn(fight.player, PrayerHandler.PROTECT_FROM_MAGIC)) {
+      hit(fight, roll(1, 20));
+      fight.player.sendMessage("<col=ff3045>You're badly hurt by the exploding blood orb!</col>");
+    }
     lw.orb = null;
     lw.nextAt = now + (fight.mode === "siege" ? roll(2, 5) : roll(3, 6));
     return true;

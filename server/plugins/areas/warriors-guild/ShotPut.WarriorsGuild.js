@@ -59,7 +59,7 @@ function throwDistance(power) {
 
 // --- The heavy doors.
 
-function pushHeavyDoor({ player, object, objectId, location }) {
+function pushHeavyDoor({ player, object, objectId }) {
   const { Skill, Animation, ObjectIdentifiers } = Guild.core;
   // Other content has doors of this name too (The Path of Glouphrie's).
   if (objectId !== ObjectIdentifiers.HEAVY_DOOR && objectId !== ObjectIdentifiers.HEAVY_DOOR_3) return false;
@@ -78,15 +78,16 @@ function pushHeavyDoor({ player, object, objectId, location }) {
   const xp = objectId === ObjectIdentifiers.HEAVY_DOOR
     ? (roll < 0.25 ? 0 : roll < 0.5 ? 1 : Guild.random(2, 11))
     : (roll < 0.57 ? 1 : 0);
-  const east = player.getLocation().getX() <= location.x;
   // rsprox_transcripts/226/1698.txt ticks 3659-3660 (door 15660): the push and its sound, then a tick later the message,
-  // the door's sound and the XP as the player goes through.
+  // the door's sound and the XP as the player goes through, the leaf turned open (Doors.plugin's pass-through gate).
   pushes.set(player, Guild.later(player, 1, () => {
     if (!player.getLocation().equals(from)) return;
+    const opening = { player, object, handled: false, crossingAccepted: false };
+    api.emitCustomEvent("door:open", opening);
+    if (!opening.crossingAccepted) return;
     player.sendMessage("The door creaks slowly open - you rush through before it closes behind you.");
     player.getPacketSender().sendSound(DOOR_OPEN_SOUND, 1, 0);
     if (xp > 0) player.getSkillManager().addExperiences(Skill.STRENGTH, xp);
-    Guild.crossDoor(player, object, Guild.tile(location.x + (east ? 1 : 0), location.y, location.z));
   }));
 }
 

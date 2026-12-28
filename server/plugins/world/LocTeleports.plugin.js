@@ -33,7 +33,7 @@
  * conversation and its question until the player turns the warning off; its other option
  * (`toggle`: Toggle-warning) asks first, then flips the warning, which is kept across logins.
  *
- * Each plays its captured animation, sound and fade, and moves the player (or swaps the loc) on
+ * Each plays its captured animation (`animDelay`: the client cycles live holds it), sound and fade, and moves the player (or swaps the loc) on
  * the captured tick. An entry's `message` (with `messageType` "spam" for the filterable channel)
  * (or a list of them, sent in order) is the game message live OSRS sends on a successful crossing, on the move's tick, before it.
  * `messages` are the captured lines of a crossing, each on its own tick: `{ text, type, afterMove }`, `type`
@@ -237,8 +237,8 @@ function sayAfterMove(player, lines) {
 }
 
 /** `soundDelay`: the sound's client delay as captured (synth_sound delay), 0 when not given. */
-function animateAndSound(player, { anim, sound, soundDelay = 0 }) {
-  if (anim !== undefined) player.performAnimation(new core.Animation(anim));
+function animateAndSound(player, { anim, animDelay = 0, sound, soundDelay = 0 }) {
+  if (anim !== undefined) player.performAnimation(new core.Animation(anim, animDelay));
   if (sound !== undefined) player.getPacketSender().sendSound(sound, 1, soundDelay);
 }
 

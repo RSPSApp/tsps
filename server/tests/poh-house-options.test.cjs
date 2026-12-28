@@ -2,7 +2,8 @@
 // House Options (Settings tab): each button's line and whether the panel closes. Building mode
 // On/Off says "Building mode is now on/off." and closes the panel; outside a house it refuses and
 // stays open, as do the layout viewer outside building mode and the servant refusals. Expel Guests
-// reports how many it expelled and closes the panel. The settings click a sound.
+// reports how many it expelled and closes the panel. The settings click a sound. It is a side modal over the
+// side tabs, so a click on the world, a teleport and a hit close it too.
 // Real engine: every plugin loaded, a real Player in a real owned house.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
@@ -13,6 +14,8 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { NPC } = require("../dist/game/entity/impl/npc/NPC");
 const { ObjectDefinition } = require("../dist/game/definition/ObjectDefinition");
 
 let core, House, Instance, OPTIONS, SETTINGS;
@@ -66,9 +69,11 @@ function click(p, groupId, childId) {
 function openPanel(f) {
   assert.equal(click(f.p, SETTINGS, 31), true);
   assert.equal(f.panels.at(-1), OPTIONS, "House Options is shown");
+  assert.deepEqual({ ...f.p.getPacketSender().getSubInterfaceAt(core.CacheDefinitions.getComponentId("toplevel_osrs_stretch:sidemodal")) },
+    { targetUid: core.CacheDefinitions.getComponentId("toplevel_osrs_stretch:sidemodal"), groupId: OPTIONS, type: 0 }, "as a side modal");
   f.messages.length = 0;
 }
-const closed = (f) => f.panels.at(-1) === SETTINGS;
+const closed = (f) => !f.p.getPacketSender().isSubInterfaceOpen(OPTIONS);
 const press = (f, child) => { assert.equal(click(f.p, OPTIONS, child), true); return f.messages.slice(); };
 
 test("outside a house: building mode, the viewer and Call Servant refuse and the panel stays open", (t) => {
@@ -206,4 +211,61 @@ test("Call Servant without a servant refuses; Leave House closes the panel; sett
   assert.deepEqual(press(f, 21), []);
   assert.equal(House.houseFor(f.p), null);
   assert.equal(closed(f), true);
+});
+
+/** A real hit from `attacker`, landing now. */
+function strike(attacker, target, method, { accurate = true, damage = 1 } = {}) {
+  const hit = new core.PendingHit(attacker, target, method, { delay: 0, handleAfterHitEffects: false });
+  hit.setAccurate?.(accurate);
+  hit.setTotalDamage(damage);
+  core.CombatFactory.executeHit(hit);
+}
+const monster = () => new NPC(core.NpcIdentifiers.GUARD, new core.Location(2955, 3224, 0));
+
+test("a hit closes House Options and no other side panel: a monster's or a player's, a miss and a splash too", (t) => {
+  const { MELEE_COMBAT, MAGIC_COMBAT } = core.CombatFactory;
+  const settingsTab = core.CacheDefinitions.getComponentId("toplevel_osrs_stretch:side11");
+  const f = actor(t), other = actor(t, "pohfoe").p;
+  f.p.setNeedsPlacement(false);
+  other.setNeedsPlacement(false);
+  for (const [name, attacker, method, roll] of [
+    ["a monster's hit", monster(), MELEE_COMBAT, {}],
+    ["a monster's miss", monster(), MELEE_COMBAT, { accurate: false, damage: 0 }],
+    ["a player's hit", other, MELEE_COMBAT, {}],
+    ["a player's splash", other, MAGIC_COMBAT, { accurate: false, damage: 0 }],
+  ]) {
+    openPanel(f);
+    strike(attacker, f.p, method, roll);
+    assert.equal(closed(f), true, name);
+    assert.equal(f.p.getPacketSender().isSubInterfaceClosed(settingsTab), false, "the Settings tab stays");
+    assert.equal(click(f.p, OPTIONS, 24), false, "its buttons are dead");
+  }
+  openPanel(f);
+  assert.equal(closed(f), false, "and it opens again");
+});
+
+test("a hit inside a house closes it, and one with nothing open sends no close", (t) => {
+  const f = actor(t);
+  assert.equal(House.enterHouse(f.p, false), true);
+  f.p.setNeedsPlacement(false);
+  openPanel(f);
+  strike(monster(), f.p, core.CombatFactory.MELEE_COMBAT);
+  assert.equal(closed(f), true);
+  const removal = t.mock.method(f.p.getPacketSender(), "sendInterfaceRemoval");
+  strike(monster(), f.p, core.CombatFactory.MELEE_COMBAT);
+  assert.equal(removal.mock.callCount(), 0);
+});
+
+test("a click to walk and the client's close close it", async (t) => {
+  const f = actor(t);
+  const connection = new ClientConnection({ kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
+  connection.player = f.p;
+  f.p.setRegistered(true);
+  f.p.setNeedsPlacement(false);
+  for (const packet of [{ type: "move", x: 2956, y: 3224 }, { type: "interface_close" }]) {
+    openPanel(f);
+    await connection.dispatch([packet]);
+    connection.processTurnPackets();
+    assert.equal(closed(f), true, packet.type);
+  }
 });

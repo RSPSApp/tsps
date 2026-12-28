@@ -13015,16 +13015,27 @@ test('a Fire Surge still in flight when Surok falls, or the player leaves, never
  }
 });
 
-test('Surok greets the fight with his wizard line as he spawns (rsprox 1698 t77081)', () => {
+test('Surok says his wizard line on some Fire Surge casts, not on spawn (rsprox 1698 ticks 4800, 5767)', () => {
   const {api}=mockApi(),shouted=[];
-  api.spawnNpc=()=>{const n={setMaxHitpoints:()=>n,setHitpoints:()=>n,setScriptedMovement(){},getMovementQueue:()=>({setBlockMovement(){}}),forceChat:(text)=>shouted.push(text),getCombat:()=>({getLastAttack:()=>({reset(){}})})};return n;};
+  const surge={castAnimation:()=>null,castProjectile:()=>({sendProjectile(){}})};
+  api.core={...api.core,CombatSpells:Object.assign(Object.create(api.core.CombatSpells),{FIRE_SURGE:surge})};
+  api.spawnNpc=()=>{const n={setMaxHitpoints:()=>n,setHitpoints:()=>n,setScriptedMovement(){},getMovementQueue:()=>({setBlockMovement(){}}),forceChat:(text)=>shouted.push(text),getHitpoints:()=>450,getSize:()=>1,performAnimation(){},getLocation:()=>new api.core.Location(4145,4850,2),getCombat:()=>({getLastAttack:()=>({reset(){}})})};return n;};
   const f=require('../plugins/quests/wgs/Surok.WhileGuthixSleeps')({api});
-  const p={getHitpoints:()=>99};
+  const p={getHitpoints:()=>99,getSize:()=>1,getPrayerActive:()=>[],getLocation:()=>new api.core.Location(4145,4855,2),getCombat:()=>({getHitQueue:()=>({addPendingDamage(){}})})};
   const a=new f.SurokArea(p);a.enter=()=>{};f.fights.set(p,a);
-  const e={player:p,text:"You've been quite the problem for some time. I'll be glad to finally have rid of you..."};
-  f.line(e);assert.ok(typeof e.after==='function','the fight starts after that line');
-  e.after();
-  assert.deepEqual(shouted,['You face the greatest wizard ever to live!']);
+  const random=Math.random;
+  try {
+    Math.random=()=>0.99; // no taunt roll succeeds
+    const e={player:p,text:"You've been quite the problem for some time. I'll be glad to finally have rid of you..."};
+    f.line(e);assert.ok(typeof e.after==='function','the fight starts after that line');
+    e.after();
+    assert.deepEqual(shouted,[],'spawning says nothing (1698 tick 5761: casts at 5762 and 5764 are silent)');
+    for(let tick=1;tick<=5;tick++)a.process(p);
+    assert.deepEqual(shouted,[],'a cast whose roll fails says nothing');
+    Math.random=()=>0;
+    for(let tick=6;tick<=10;tick++)a.process(p);
+    assert.deepEqual(shouted,['You face the greatest wizard ever to live!'],'the next cast that carries the line shouts it (1698 ticks 4800, 5767)');
+  } finally { Math.random=random; }
 });
 
 test('Surok explosive can only be alchemised after telegrab at its actual position', () => {

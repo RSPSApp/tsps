@@ -1,6 +1,6 @@
 {
   "item": "Quests/While Guthix Sleeps",
-  "note": "2026-12-28, branch fix/surok-fight-start-shout: Surok Magis shouts \"You face the greatest wizard ever to live!\" as the Dark Squall fight starts, on the tick his health varbits are set. Verified by server/tests/quest-plugins.test.cjs (the new Surok case; all 11 Surok cases pass; with the plugin put back to main that case fails). His later taunts in the same fight are not claimed. Task statuses unchanged.",
+  "note": "2026-12-28, branch fix/surok-fight-start-shout: Surok Magis says \"You face the greatest wizard ever to live!\" with some of his Fire Surge casts in the Dark Squall fight (recorded on cast ticks 4800 and 5767; spawning itself is silent, as the second recorded attempt shows). Verified by server/tests/quest-plugins.test.cjs (the new Surok case; all 11 Surok cases pass; with the plugin put back to the previous head that case fails). His other cast taunts are not claimed. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/wgs/Surok.WhileGuthixSleeps.js",
     "server/tests/quest-plugins.test.cjs"
@@ -18,12 +18,12 @@
             "worldActivity": "-",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Surok Magis shouts \"You face the greatest wizard ever to live!\" on the tick his health varbits (6099/6100) are set to 450 at the fight start (t77081)."
+              "Surok Magis says \"You face the greatest wizard ever to live!\" on Fire Surge cast ticks (4800, 5767, 5897, 5967, 6137), five of 114 recorded casts; in the second attempt his health bar is set at tick 5761 and casts at 5762 and 5764 are silent before the line lands at 5767."
             ],
             "excerptRef": "https://rsprox.net/download/1698"
           }
         ],
-        "notes": "The fight-start shout now plays as recorded in 1698; his later taunts in the same fight are not covered here."
+        "notes": "The wizard taunt now rides some casts as recorded in 1698; his other cast taunts are not covered here."
       }
     ]
   }

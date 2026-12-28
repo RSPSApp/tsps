@@ -67,6 +67,8 @@ function releaseIntroCam(p){if(!introCam.delete(p))return;Scenes.cancel(p);try{S
    if(!this.started||!this.boss||this.boss.getHitpoints()<=0||this.ticks<this.nextAttack||this.player.getHitpoints()<=0)return;
    this.nextAttack=this.ticks+5;
    const b=this.boss,p=this.player;b.performAnimation(CombatSpells.FIRE_SURGE.castAnimation());
+   // Some casts carry his wizard taunt (1698: it lands on cast ticks 4800 and 5767, five of 114 recorded casts).
+   if (Math.random() < 0.05) b.forceChat('You face the greatest wizard ever to live!');
    CombatSpells.FIRE_SURGE.castProjectile(b,p)?.sendProjectile();
    // Lands with the surge (51 -> 46 + 10 a tile), not as it is cast; the prayer is still read at the cast.
    land(this,Projectile.ticksToLand(Projectile.arrivalCycles(b,p,Projectile.LEGACY_MAGIC_END_BASE)),p.getPrayerActive()[api.core.PrayerHandler.PROTECT_FROM_MAGIC]?random(0,10):random(0,42));
@@ -94,7 +96,7 @@ function releaseIntroCam(p){if(!introCam.delete(p))return;Scenes.cancel(p);try{S
    b.forceChat('Witness true sorcery!');
   }
  }
-function start(f){if(f.started)return;endIntroCam(f.player);remove(f,f.intro);f.intro=null;f.boss=spawn(f,SUROK,4145,4850,450);f.started=true;f.boss.forceChat('You face the greatest wizard ever to live!');}
+function start(f){if(f.started)return;endIntroCam(f.player);remove(f,f.intro);f.intro=null;f.boss=spawn(f,SUROK,4145,4850,450);f.started=true;}
  function climb({player:p,objectId,definition}){
   const id=definition?.id??objectId;
   if(id===LADDER_TOP&&fights.has(p)){p.moveTo(loc(4142,4854,1));return true;}

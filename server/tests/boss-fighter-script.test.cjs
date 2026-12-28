@@ -238,7 +238,7 @@ test("a death on the way out is a death: it does not go back in without its gear
     },
   });
   assert.ok(run.logs.some((line) => line.includes("Leaving: out of food")), run.logs.join("\n"));
-  assert.ok(run.logs.some((line) => line.includes("Died (1)")), run.logs.join("\n"));
+  assert.deepEqual(run.logs.filter((line) => line.includes("Died")).map((line) => /Died \(\d+\)/.exec(line)[0]), ["Died (1)"], run.logs.join("\n"));
   assert.equal(worn.length, 1, `went in again wearing ${worn[1]} items`);
   assert.ok(run.logs.some((line) => line.includes("grave")), run.logs.join("\n"));
 });

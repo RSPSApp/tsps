@@ -11,7 +11,8 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
-const SKULLY = 10382, COINS = 995;
+const SKULLY = 10382, COINS = 995, RUNE_PLATEBODY = 1127;
+const CLAIMED = "How much loot have I claimed?";
 let core, Keys, nextIndex = 9900;
 
 before(async () => {
@@ -68,7 +69,7 @@ async function talk(f) {
 test("an Ironman hears Skully's Ironman lines, and can come back to his menu", async (t) => {
   const f = fixture(t);
   assert.match((await talk(f)).join(" "), /They call me Skully/);
-  assert.deepEqual(options(f), ["How does the chest work?", "Can I have access to the chest?", "Who are you, exactly?", "Goodbye."]);
+  assert.deepEqual(options(f), ["How does the chest work?", "Can I have access to the chest?", "How much loot have I claimed?", "Who are you, exactly?", "Goodbye."]);
   assert.match((await choose(f, "How does the chest work?")).join(" "), /I know you Iron people are weird about taking other people's stuff/);
   assert.ok(options(f).includes("Can I have access to the chest?"), "back at the menu");
   assert.match((await choose(f, "Goodbye.")).join(" "), /I'll be here if you need anything/);
@@ -107,4 +108,52 @@ test("other accounts keep the settings menu, which still sells the keys", async 
   await choose(f, "Unlock Loot Keys (1,000,000 coins)");
   assert.equal(coins(f), 0);
   assert.equal(Keys.hasEnabledLootKeys(f.player), true);
+});
+
+/** Puts a key with `amount` rune platebodies in the pack; returns its slot. */
+function key(f, amount) {
+  const inventory = f.player.getInventory();
+  inventory.add(Keys.createKey([new core.Item(RUNE_PLATEBODY, amount)]), false);
+  return inventory.getItems().findIndex((item) => Keys.isLootKey(item));
+}
+const gp = (amount) => (amount * core.ItemDefinition.forId(RUNE_PLATEBODY).getGrandExchangeValue()).toLocaleString("en-US") + "gp";
+async function claimed(f) {
+  await talk(f);
+  return (await choose(f, CLAIMED)).flat().join(" ").replace(/\s+/g, " ");
+}
+
+test("Skully tells how much loot was claimed and destroyed, in each of his answers", async (t) => {
+  const f = fixture(t, { mode: null, unlocked: true });
+  assert.match(await claimed(f), /you haven't claimed a key yet, I reckon you've claimed a total of 0gp worth of loot\./);
+
+  assert.ok(Keys.openKey(f.player, key(f, 4)), "control: the key opened");
+  assert.ok((await claimed(f)).includes(`You've claimed 1 key, containing loot worth about ${gp(4)}. I haven't seen you destroy anything of value yet, though.`));
+  Keys.destroyChestItem(f.player, 0, 1);
+  assert.ok((await claimed(f)).includes(`You've claimed 1 key, containing loot worth about ${gp(4)}. You've destroyed ${gp(1)} worth of it.`));
+  // The chest's "destroy all" button, confirmed.
+  f.player.setInterfaceId(742);
+  assert.ok(Keys._test.handleInterfaceAction(f.player, { buttonId: (742 << 16) | 43, action: 1 }));
+  assert.ok((await claimed(f)).includes(`You've claimed 1 key, containing loot worth about ${gp(4)}, and you destroyed everything of value.`));
+
+  assert.ok(Keys.openKey(f.player, key(f, 2)));
+  assert.ok((await claimed(f)).includes(`You've claimed 2 keys, containing loot worth about ${gp(6)}. You've destroyed ${gp(4)} worth of it.`));
+  assert.ok(Keys.takeChestItem(f.player, 0, "inventory"));
+  assert.ok((await claimed(f)).includes(`You've destroyed ${gp(4)} worth of it.`), "taking loot is not destroying it");
+});
+
+test("a key's own Destroy counts as claimed and destroyed; one that is only lost counts as neither", async (t) => {
+  const f = fixture(t, { mode: "ironman", unlocked: true });
+  f.player.getInventory().deleteAtSlot(key(f, 1), 1);
+  assert.match(await claimed(f), /haven't claimed a key yet/);
+  assert.ok(options(f).includes("Goodbye."), "an Ironman is back at his menu");
+
+  for (const amount of [1, 1]) {
+    const slot = key(f, amount);
+    const event = { player: f.player, item: f.player.getInventory().getItems()[slot], itemId: f.player.getInventory().getItems()[slot].getId(), slot, clickType: 5, option: "Destroy", handled: false };
+    f.player.moveTo(new core.Location(3100, 3560));
+    PM.emitItemAction(event);
+    await choose(f, "Destroy");
+    f.player.moveTo(new core.Location(3138, 3626));
+  }
+  assert.ok((await claimed(f)).includes(`You've claimed 2 keys, containing loot worth about ${gp(2)}, and you destroyed everything of value.`));
 });

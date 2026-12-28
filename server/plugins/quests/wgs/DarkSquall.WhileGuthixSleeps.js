@@ -9,7 +9,7 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
  const JAIL_SILIF=13524,ARMOURED_SILIF=13521,AKRISAE=13543;
  const ELITE=[29560,29562,29564],SQUALL=[29566,29568,29570],CELL_KEY=29534,STRANGE_ORB=29535,TELEORB=29536;
  const FOOD=379,RESTORE=2430,KNIGHTS=[13463,13464],KINSHRA=[13463,13464,13465,13466,13467,13468,13469,13470];
- const DISGUISE_HELM=1139,DISGUISE_BODY=1101,UNPOWERED_ORB=567,COSMIC=564;
+ const DISGUISE_HELM=1139,DISGUISE_BODY=1101,UNPOWERED_ORB=567,COSMIC=564,RUNES=[563,560]; // law, death
  const ICE_TELEPORT_ATTRIBUTE='while-guthix-sleeps:ice-mountain-teleport';
  const ORB_ATTRIBUTE='while-guthix-sleeps:catacomb-open',ARMOUR_ATTRIBUTE='while-guthix-sleeps:elite-armour-drops';
  const TILE_ATTRIBUTE='while-guthix-sleeps:tile-inspected',TABLES_ATTRIBUTE='while-guthix-sleeps:tables-searched';
@@ -114,35 +114,53 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   const destination=n===BASE_DOOR?[4113,4842,1]:n===BASE_EXIT?[4104,4798,2]:n===SHORTCUT_INNER?[4117,4690,1]:[4097,4791,2];
   p.moveTo(new Location(...destination));return true;
  }
- // rsprox 226/1698 (main game): each search's item box, the two items it shows (11) or its one (193): the wardrobes t4478
- // and t4501, the desk t4510, the key rack t4524, the rune table t4568 and t6286, the supply table t4594. Too little room
- // takes nothing and adds "However, you don't have enough room to take it/them." (desk t4508, supply table t4579); ours for
- // the wardrobes and the rune table and key rack, which no recording shows full.
+ // rsprox 226/1698 (main game) and 233/479 (rev 233, quest done): each search's item box, the two items it shows (11) or its one
+ // (193), with sound 2582 as the items go in: the wardrobes t4478 and t4501, the desk t4510, the key rack t4524, the rune table t4568
+ // and t6286, the supply table t4594 (479 t220, t451, t841, t982). Too little room takes nothing, plays no sound and adds "However,
+ // you don't have enough room to take it/them." (desk t4508, supply table t4579, the Dark Squall wardrobe 479 t670); ours for the
+ // elite wardrobe, the key rack and the rune table with room for neither rune, which no recording shows. Nothing left to take is a
+ // game message, "You search the desk, but find nothing of interest." (479 t73, t454, t845, t1354, t1806, t1911).
  const FINDS=[
   [[ELITE_WARDROBE_OPEN],ELITE,[ELITE[1],ELITE[2]],'You search the wardrobe and find some elite black armour.'],
   [[SQUALL_WARDROBE_OPEN,EMPTY_SQUALL_WARDROBE],SQUALL,[SQUALL[1],SQUALL[2]],'You search the wardrobe and find some Dark Squall robes.'],
   [[DESK,EMPTY_DESK],[STRANGE_ORB],[STRANGE_ORB],'You search the desk and find a strange orb.'],
   [[KEY_RACK,EMPTY_KEY_RACK],[CELL_KEY],[CELL_KEY],'You search the key rack and find a key.'],
   [[SUPPLY_TABLE,EMPTY_SUPPLY_TABLE],[FOOD,RESTORE],[FOOD,RESTORE],'You search the table and find a lobster and a restoration potion.'],
-  [[RUNE_TABLE,EMPTY_RUNE_TABLE],[563,560],[563,560],'You search the table and find a law rune and a death rune.'],
+  [[RUNE_TABLE,EMPTY_RUNE_TABLE],RUNES,RUNES,'You search the table and find a law rune and a death rune.'],
  ];
+ const TAKE_SOUND=2582,runeBit=p=>stage(p)>=630?4:2;
  function findBox(p,[first,second],text){
   if(second===undefined){itemBox(p,first,text);return;}
   const {DialogueChainBuilder,DoubleItemStatementDialogue,EndDialogue}=api.core;
   p.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new DoubleItemStatementDialogue(0,first,second,text)).add(new EndDialogue(1)));
  }
+ /** The rune table goes by its own taken flag (varbit 10854), not the pack: the runes join any stacks held (t6286, 364 -> 365 law
+  * runes). With room for one rune the law rune goes in and the death rune lands at the player's feet for them alone, lasting 200
+  * ticks (t4568: obj_add despawn=200, ownership=self, neverturnpublic=true). With room for neither, nothing is taken. */
+ function takeRunes(p,text){
+  const inventory=p.getInventory(),fits=item=>inventory.canTake(new Item(item,1));
+  if(!RUNES.some(fits)){findBox(p,RUNES,`${text} However, you don't have enough room to take them.`);return false;}
+  for(const item of RUNES){
+   if(fits(item))inventory.adds(item,1);
+   else ItemOnGroundManager.registerLocation(p,new Item(item,1),p.getLocation().clone(),p.getPrivateArea(),{goesGlobal:false,despawnDelay:200});
+  }
+  return true;
+ }
  function search(e){
   const n=id(e),p=e.player;if(!active(p)||stage(p)<490)return false;
   const find=FINDS.find(([ids])=>ids.includes(n));
   if(!find)return false;
-  const [,items,shown,text]=find;
+  const [ids,items,shown,text]=find,runes=ids.includes(RUNE_TABLE);
   if(!disguise(p)){p.sendMessage('You need a disguise before searching the Dark Squall’s supplies.');return true;}
-  const missing=items.filter(item=>!held(p,item));
-  if(p.getInventory().getFreeSlots()<missing.length){findBox(p,shown,`${text} However, you don't have enough room to take ${items.length>1?'them':'it'}.`);return true;}
-  for(const item of missing)give(p,item);
+  const missing=runes?(val(p,TABLES_ATTRIBUTE)&runeBit(p)?[]:items):items.filter(item=>!held(p,item));
+  if(!missing.length){p.sendMessage(text.replace(/ and find .*$/,', but find nothing of interest.'));return true;}
+  if(runes){if(!takeRunes(p,text))return true;}
+  else if(p.getInventory().getFreeSlots()<missing.length){findBox(p,shown,`${text} However, you don't have enough room to take ${items.length>1?'them':'it'}.`);return true;}
+  else for(const item of missing)give(p,item);
+  p.getPacketSender().sendSound(TAKE_SOUND,1,0);
   // The key's box comes with live's stage 500 -> 510 (Progress).
-  if(missing.length)findBox(p,shown,text);
-  const table=[SUPPLY_TABLE,EMPTY_SUPPLY_TABLE].includes(n)?1:[RUNE_TABLE,EMPTY_RUNE_TABLE].includes(n)?(stage(p)>=630?4:2):0;
+  findBox(p,shown,text);
+  const table=[SUPPLY_TABLE,EMPTY_SUPPLY_TABLE].includes(n)?1:runes?runeBit(p):0;
   mark(p,TABLES_ATTRIBUTE,val(p,TABLES_ATTRIBUTE)|table);return true;
  }
  function wardrobe(e){

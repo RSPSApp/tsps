@@ -170,7 +170,8 @@ function assertContext(f) {
 const MENU_LABELS = { 'ape atoll teleport': 'Marim', 'varrock teleport': 'Varrock', 'kourend castle teleport': 'Kourend Castle',
   'senntisten teleport': 'Senntisten', 'moonclan teleport': 'Lunar Isle', 'salve graveyard teleport': 'Salve Graveyard',
   'barrows teleport': 'Barrows', 'ardougne teleport': 'Ardougne', 'watchtower teleport': 'Yanille',
-  'arceuus library teleport': 'Arceuus Library', 'paddewwa teleport': 'Paddewwa', 'trollheim teleport': 'Trollheim' };
+  'arceuus library teleport': 'Arceuus Library', 'paddewwa teleport': 'Paddewwa', 'trollheim teleport': 'Trollheim',
+  'lumbridge teleport': 'Lumbridge' };
 async function chamberMenu(f) {
   objectAction(f, 'direct-portal');
   assert.equal(f.p.getPacketSender().getChatboxGroupId(), 229, 'the rune notice is a message box');
@@ -1068,19 +1069,22 @@ test('chamber: Direct-portal follows the recording, from the rune notice to the 
   assert.deepEqual([seen.anims, seen.portalAnims, seen.sounds], [[3645], [3642], [967]]);
   for (let tick = 0; tick < 2; tick++) core.TaskManager.process();
   assert.deepEqual([seen.anims, seen.portalAnims, seen.sounds], [[3645, 3645], [3642], [967, 968]]);
-  assert.equal(drawnId(f), core.CacheDefinitions.getLocId('poh_portal_teak_varrock'));
+  // Ours: Varrock's teak portal here is ObjectIdentifiers.VARROCK_PORTAL, the Varrock-first look
+  // (poh_portal_teak_varrock_varrock1st, 33092), where 2852 tick 412 drew poh_portal_teak_varrock (13615).
+  const varrock = Portals.houseDestinations().find(d => d.name === 'varrock teleport');
+  assert.equal(drawnId(f), varrock.portalIds[0], 'the redirected portal stands');
 });
 
-// rsprox 230/2852 ticks 4138 and 4390, 230/2853 tick 8574: into an empty frame the new portal, human_use_scrying_pool
-// and synth 968 all come on the pick, with no shrink and no 967.
+// rsprox 230/2852 ticks 4138 (Lumbridge) and 4390, 230/2853 tick 8574: into an empty frame the new portal,
+// human_use_scrying_pool and synth 968 all come on the pick, with no shrink and no 967.
 test('chamber: an empty frame takes its portal on the pick, with synth 968 and no shrink', async t => {
   const f = actor(t, 'chamber');
-  setupCost(f, 'chamber', 'varrock teleport');
+  setupCost(f, 'chamber', 'lumbridge teleport');
   assert.equal(drawnId(f), core.CacheDefinitions.getLocId('poh_portal_teak_empty'));
   const seen = record(t, f);
-  await chamberReady(f, 'varrock teleport');
-  assert.deepEqual(f.frame.destinations, ['varrock teleport']);
-  assert.equal(drawnId(f), core.CacheDefinitions.getLocId('poh_portal_teak_varrock'), 'the portal stands on the pick');
+  await chamberReady(f, 'lumbridge teleport');
+  assert.deepEqual(f.frame.destinations, ['lumbridge teleport']);
+  assert.equal(drawnId(f), core.CacheDefinitions.getLocId('poh_portal_teak_lumbridge'), 'the portal stands on the pick');
   assert.deepEqual([seen.anims, seen.portalAnims, seen.sounds], [[3645], [], [968]]);
   for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
   assert.deepEqual([seen.anims, seen.portalAnims, seen.sounds], [[3645], [], [968]], 'nothing more follows');
@@ -1091,9 +1095,9 @@ test('chamber: an empty frame takes its portal on the pick, with synth 968 and n
 test('chamber: a walk click after redirecting a portal does not stop it being redrawn', async t => {
   const f = actor(t, 'chamber');
   f.frame.destinations = ['arceuus library teleport'];
-  setupCost(f, 'chamber', 'varrock teleport');
+  setupCost(f, 'chamber', 'lumbridge teleport');
   const seen = record(t, f);
-  await chamberReady(f, 'varrock teleport');
+  await chamberReady(f, 'lumbridge teleport');
   assert.deepEqual(seen.sounds, [967]);
   const queue = f.p.getMovementQueue(), reset = queue.walkToReset.bind(queue);
   let resets = 0;
@@ -1103,7 +1107,7 @@ test('chamber: a walk click after redirecting a portal does not stop it being re
   f.conn.processTurnPackets();
   assert.ok(resets > 0, 'the walk click cancelled the player\'s tasks');
   for (let tick = 0; tick < 2; tick++) core.TaskManager.process();
-  assert.equal(drawnId(f), core.CacheDefinitions.getLocId('poh_portal_teak_varrock'), 'the new portal stands');
+  assert.equal(drawnId(f), core.CacheDefinitions.getLocId('poh_portal_teak_lumbridge'), 'the new portal stands');
   assert.deepEqual([seen.anims, seen.sounds], [[3645, 3645], [967, 968]]);
 });
 

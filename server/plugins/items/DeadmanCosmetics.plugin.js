@@ -9,9 +9,10 @@
  * that account. After that the player switches each matching weapon, cape or crystal piece
  * between its standard and Deadman form at Nigel, keeping charges and metadata. Crystal
  * equipment leaving the Deadman look returns to its default colour (Meilyr armour, Hefin bow).
- * On a PvP death an unprotected Deadman weapon or crystal cosmetic becomes its normal form for
- * the killer; a Deadman imbued cape breaks through broken-items.json and its repair cost falls
- * for the killer.
+ * On a PvP death an unprotected Deadman weapon drops as its normal form for the killer, a crystal
+ * piece or bow becomes its normal form and follows the plain piece's path to the victim's grave,
+ * and a Deadman imbued cape breaks through broken-items.json and its repair cost falls for the
+ * killer.
  */
 const DATA = require("./data/deadman-cosmetics.json");
 
@@ -63,7 +64,11 @@ function addSwitch(normalId, deadmanId, entry) {
   switchByItem.set(normalId, { toId: deadmanId, toDeadman: true, ...entry });
   switchByItem.set(deadmanId, { toId: normalId, toDeadman: false, ...entry });
   if (!entry.cape) {
-    deathByItem.set(deadmanId, { toId: normalId, deferToCharges: entry.deferToCharges === true });
+    deathByItem.set(deadmanId, {
+      toId: normalId,
+      deferToCharges: entry.deferToCharges === true,
+      grave: entry.grave === true,
+    });
   }
 }
 
@@ -106,9 +111,9 @@ function attach(pluginApi_) {
       for (const colour of crystal.colours) {
         const suffix = normalBase === baseActive ? "" : "_inactive";
         const coloured = resolveId(`${piece.base}${suffix}_${colour}`);
-        if (coloured != null) addSwitch(coloured, deadmanId, { unlock, variant: null, deferToCharges: false });
+        if (coloured != null) addSwitch(coloured, deadmanId, { unlock, variant: null, deferToCharges: false, grave: true });
       }
-      addSwitch(normalBase, deadmanId, { unlock, variant: null, deferToCharges: false });
+      addSwitch(normalBase, deadmanId, { unlock, variant: null, deferToCharges: false, grave: true });
       // Deadman pieces revert to the default base (Meilyr) piece; addSwitch already holds the reverse mapping.
     }
   }
@@ -117,9 +122,9 @@ function attach(pluginApi_) {
   if (Number.isInteger(bowBase) && Number.isInteger(bowDeadman)) {
     for (const colour of crystal.colours) {
       const coloured = resolveId(`${crystal.bow}_${colour}`);
-      if (coloured != null) addSwitch(coloured, bowDeadman, { unlock, variant: null, deferToCharges: false });
+      if (coloured != null) addSwitch(coloured, bowDeadman, { unlock, variant: null, deferToCharges: false, grave: true });
     }
-    addSwitch(bowBase, bowDeadman, { unlock, variant: null, deferToCharges: false });
+    addSwitch(bowBase, bowDeadman, { unlock, variant: null, deferToCharges: false, grave: true });
   }
 
   // The Deadman weapons stand in for their plain weapons in the id-keyed combat tables.
@@ -213,9 +218,10 @@ function chooseUnlock(event) {
 
 /**
  * `onPlayerDeathItemDrop`: a PvP death turns an unprotected Deadman cosmetic into its normal form.
- * Tradeable normal forms drop for the killer as the death's ordinary loot; an untradeable one is
- * added as an extra drop so the killer still receives it. The capes are left to Death.BrokenItems,
- * which breaks them and pays the killer 96,000 coins.
+ * A tradeable weapon's normal form drops for the killer as the death's ordinary loot; a crystal
+ * piece or bow follows its plain item's path (the normal form goes to the victim's grave); the
+ * charged Toxic staff is left to ToxicStaffOfTheDead, which also hands out its scales. The capes
+ * are left to Death.BrokenItems, which breaks them and pays the killer 96,000 coins.
  */
 function normalizeOnPvpDeath(event) {
   const { player, killer, item } = event;
@@ -224,22 +230,16 @@ function normalizeOnPvpDeath(event) {
   const swap = deathByItem.get(item.getId());
   if (!swap || !core.PlayerDeathTask.isPvpDeath(player, killer)) return;
   item.setId(swap.toId);
-  if (swap.deferToCharges) return;
-  if (item.isPlayerTradeable()) {
-    event.dropEligible = true;
-    return;
-  }
-  if (Array.isArray(event.extraDrops) && core.PlayerDeathTask.allowsLoot(player, killer, swap.toId)) {
-    event.extraDrops.push(item);
-    event.handled = true;
-  }
+  if (swap.deferToCharges || swap.grave) return;
+  event.dropEligible = item.isPlayerTradeable();
 }
 
-/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: the preview treats a Deadman cosmetic as its normal form. */
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: a Deadman weapon's normal form falls to the killer; a crystal piece or bow follows its plain piece to the grave. */
 function answerLostToPvpKiller(query) {
   const item = query?.item;
   if (!item || item.isPresetItem?.() === true || item.isUntradeable?.() === true) return;
-  if (deathByItem.has(item.getId())) query.lost = true;
+  const swap = deathByItem.get(item.getId());
+  if (swap && !swap.grave) query.lost = true;
 }
 
 /** Fixed state setup, run at server startup (register stays attach-only). */

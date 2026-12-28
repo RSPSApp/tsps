@@ -216,6 +216,13 @@ function deathItemDrop(event) {
   item.setMetaValue(CHARGES_META_KEY, undefined);
 }
 
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: a charged staff falls uncharged and tradeable to the killer. */
+function answerLostToPvpKiller(query) {
+  const item = query?.item;
+  if (!item || !chargedIds.has(item.getId()) || restricted(item)) return;
+  if (new Item(unchargedByCharged.get(item.getId()), 1).isPlayerTradeable()) query.lost = true;
+}
+
 function handleItemAction(event) {
   if (!chargedIds.has(event.itemId) && !chargedByUncharged.has(event.itemId)) return;
   const option = String(event.option ?? "").toLowerCase();
@@ -238,7 +245,7 @@ module.exports = {
   name: "ToxicStaffOfTheDead",
   description: "Charges the Toxic staff of the dead with Zulrah's scales, drains scales in combat and gives its hits a chance to envenom the target.",
   members: true,
-  _test: { charges, isWieldingCharged, consumeCharges, processCombatUpkeep, onHitResolved, chargeStaff, uncharge, fillCharges, deathItemDrop, MAX_CHARGES },
+  _test: { charges, isWieldingCharged, consumeCharges, processCombatUpkeep, onHitResolved, chargeStaff, uncharge, fillCharges, deathItemDrop, answerLostToPvpKiller, MAX_CHARGES },
   register(api) {
     core = api.core;
     zulrahScalesId = core.ItemIdentifiers.ZULRAHS_SCALES;
@@ -266,5 +273,6 @@ module.exports = {
     api.onCombatHitResolved(onHitResolved);
     api.onPlayerProcess(({ player }) => processCombatUpkeep(player));
     api.onPlayerDeathItemDrop(deathItemDrop);
+    api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
   },
 };

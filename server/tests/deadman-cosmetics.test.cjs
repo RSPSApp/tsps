@@ -151,7 +151,7 @@ test("each scroll or fabric asks to be consumed, unlocks on Yes, and is kept on 
 
 test("switching works for every mapped item and form, keeps metadata, and shows the pre-swap item in its box", (t) => {
   const switches = Deadman.switchByItem();
-  assert.equal(switches.size, 77, "all weapon, cape, crystal and bow forms and both directions");
+  assert.equal(switches.size, 83, "all weapon, cape, crystal (Hefin included) and bow forms and both directions");
   for (const [fromId, entry] of switches) {
     const p = player(t);
     p.setAttribute(entry.unlock, true);
@@ -180,9 +180,10 @@ test("switching works for every mapped item and form, keeps metadata, and shows 
 
 test("crystal pieces switch by colour and state and return to the default Meilyr/Hefin forms; crystal armour recognises Deadman pieces", (t) => {
   const colours = ["ithell", "iorwerth", "trahaearn", "cadarn", "crwys", "amlodd"];
+  const armourColours = [...colours, "hefin"];
   for (const piece of ["crystal_helmet", "crystal_chestplate", "crystal_platelegs"]) {
     for (const state of ["", "_inactive"]) {
-      for (const colour of colours) {
+      for (const colour of armourColours) {
         const normal = obj(`${piece}${state}_${colour}`);
         assert.equal(Deadman.switchByItem().get(normal)?.toId, obj(`${piece}${state}_deadman`), `${piece}${state} ${colour}`);
       }
@@ -190,7 +191,10 @@ test("crystal pieces switch by colour and state and return to the default Meilyr
       assert.equal(Deadman.switchByItem().get(deadman)?.toId, obj(`${piece}${state}`), `${piece}${state} reverts to base`);
     }
   }
-  for (const colour of colours) {
+  assert.deepEqual(["crystal_helmet_hefin", "crystal_chestplate_hefin", "crystal_platelegs_hefin",
+    "crystal_helmet_inactive_hefin", "crystal_chestplate_inactive_hefin", "crystal_platelegs_inactive_hefin"].map(obj),
+  [27705, 27697, 27701, 27707, 27699, 27703], "the armour's Hefin ids");
+  for (const colour of [...colours, "meilyr"]) {
     assert.equal(Deadman.switchByItem().get(obj(`bow_of_faerdhinen_infinite_${colour}`))?.toId, 33021);
   }
   assert.equal(Deadman.switchByItem().get(33021)?.toId, obj("bow_of_faerdhinen_infinite"));
@@ -225,29 +229,61 @@ test("the mapped Deadman weapon aliases resolve to their plain weapons", () => {
   }
 });
 
-/** A skulled death (nothing kept); ground drops are recorded as [owner, id, amount]. */
+/** A skulled death (nothing kept); ground drops are recorded as [owner, id, amount], the grave as item ids. */
 function die(t, victim, killer, at = victim.getLocation()) {
   const drops = [];
   const original = ItemOnGroundManager.registerLocation;
   let kept;
+  let grave;
   ItemOnGroundManager.registerLocation = (owner, item) => { drops.push([owner, item.getId(), item.getAmount()]); };
   try {
     victim.setSkullTimer(500);
     kept = PlayerDeathTask.dropItems(victim, killer, at);
+    grave = (victim.getAttribute("gravestones:grave")?.items ?? []).map((entry) => entry.id);
     PlayerDeathTask.returnKeptItems(victim, kept);
     PM.emitCustomEvent("player:died", { player: victim, killer, itemsLost: true });
   } finally {
     ItemOnGroundManager.registerLocation = original;
   }
-  return { drops: drops.filter(([, id]) => id !== I.BONES), kept };
+  return { drops: drops.filter(([, id]) => id !== I.BONES), kept, grave };
 }
 
-test("unprotected Deadman weapons and crystal cosmetics become their normal forms for a PvP killer", (t) => {
+test("unprotected Deadman weapons drop as their normal forms for a PvP killer", (t) => {
   for (const [deadman, normal] of [
     [I.ARMADYL_GODSWORD_DEADMAN_, I.ARMADYL_GODSWORD],
     [I.DARK_BOW_DEADMAN_, I.DARK_BOW],
     [I.VOIDWAKER_DEADMAN_, I.VOIDWAKER],
-    [I.VOLATILE_NIGHTMARE_STAFF_DEADMAN_, I.VOLATILE_NIGHTMARE_STAFF],
+  ]) {
+    const victim = player(t);
+    const killer = player(t);
+    const item = new core.Item(deadman, 1);
+    victim.getInventory().setItem(0, item);
+    const { drops, kept, grave } = die(t, victim, killer);
+    assert.deepEqual(drops, [[killer, normal, 1]], `${deadman} -> ${normal}`);
+    assert.deepEqual(kept, []);
+    assert.deepEqual(grave, []);
+    assert.equal(item.getId(), normal);
+  }
+});
+
+test("an unprotected Deadman Volatile Nightmare staff comes apart into the Nightmare staff and Volatile orb for the killer", (t) => {
+  const victim = player(t);
+  const killer = player(t);
+  const item = new core.Item(I.VOLATILE_NIGHTMARE_STAFF_DEADMAN_, 1);
+  victim.getInventory().setItem(0, item);
+  const { drops, kept, grave } = die(t, victim, killer);
+  assert.deepEqual(drops.map(([owner, id, amount]) => [owner, id, amount]).sort((a, b) => a[1] - b[1]), [
+    [killer, I.NIGHTMARE_STAFF, 1], [killer, I.VOLATILE_ORB, 1],
+  ]);
+  assert.deepEqual(kept, []);
+  assert.deepEqual(grave, []);
+  const query = { item: new core.Item(I.VOLATILE_NIGHTMARE_STAFF_DEADMAN_, 1), wildernessLevel: 10, lost: false };
+  PM.emitCustomEvent("items:lost-to-pvp-killer", query);
+  assert.equal(query.lost, true, "the preview marks the staff lost to the killer");
+});
+
+test("unprotected Deadman crystal pieces and bow become their plain form and follow the plain piece to the victim's grave", (t) => {
+  for (const [deadman, normal] of [
     [33031, 23971], [33033, 23973], [33023, 23975], [33025, 23977],
     [33027, 23979], [33029, 23981], [33021, 25867],
   ]) {
@@ -255,10 +291,63 @@ test("unprotected Deadman weapons and crystal cosmetics become their normal form
     const killer = player(t);
     const item = new core.Item(deadman, 1);
     victim.getInventory().setItem(0, item);
-    const { drops, kept } = die(t, victim, killer);
-    assert.deepEqual(drops, [[killer, normal, 1]], `${deadman} -> ${normal}`);
+    const { drops, kept, grave } = die(t, victim, killer);
+    assert.deepEqual(drops, [], `${deadman} does not drop to the killer`);
     assert.deepEqual(kept, []);
+    assert.deepEqual(grave, [normal], `${deadman} lies in the grave as ${normal}`);
     assert.equal(item.getId(), normal);
+    const query = { item: new core.Item(deadman, 1), wildernessLevel: 10, lost: false };
+    PM.emitCustomEvent("items:lost-to-pvp-killer", query);
+    assert.equal(query.lost, false, `${deadman} is not marked lost to the killer`);
+  }
+});
+
+test("Deadman imbued god capes work with Charge and keep the battle mages calm", (t) => {
+  const { CombatSpells } = require("../dist/game/content/combat/magic/CombatSpells");
+  const BattleMages = require("../plugins/minigames/magearena/BattleMages.MageArena");
+  const gods = BattleMages._test.createGods(core);
+  for (const [spellId, npcId, capeId] of [
+    [1190, Npc.BATTLE_MAGE_2, I.IMBUED_SARADOMIN_CAPE_DEADMAN_],
+    [1191, Npc.BATTLE_MAGE_3, I.IMBUED_GUTHIX_CAPE_DEADMAN_],
+    [1192, Npc.BATTLE_MAGE, I.IMBUED_ZAMORAK_CAPE_DEADMAN_],
+  ]) {
+    const p = player(t);
+    p.getEquipment().set(core.Equipment.CAPE_SLOT, new core.Item(capeId, 1));
+    p.setAttribute(CombatSpells.CHARGE_UNTIL, Number.MAX_SAFE_INTEGER);
+    assert.equal(CombatSpells.applyChargeMaxHit(p, 20, { spellId: () => spellId }), 30, `${capeId} Charge cap`);
+    assert.equal(BattleMages._test.wearsCape(p, gods[npcId]), true, `${capeId} keeps the battle mage calm`);
+  }
+});
+
+test("the Deadman Toxic staff casts Magic Dart and counts as a Zamorak item in the God Wars Dungeon", (t) => {
+  const SlayersStaff = require("../plugins/items/SlayersStaff.plugin");
+  const Common = require("../plugins/bosses/godwars/Common.GodWars");
+  const staff = new core.Item(I.TOXIC_STAFF_DEADMAN_, 1);
+  assert.equal(SlayersStaff._test.castsDart(staff), true, "Deadman charged staff casts Magic Dart");
+  assert.equal(SlayersStaff._test.castsDart(new core.Item(I.TOXIC_STAFF_OF_THE_DEAD, 1)), true, "plain charged staff");
+  assert.equal(SlayersStaff._test.castsDart(new core.Item(I.TOXIC_STAFF_UNCHARGED__3, 1)),
+    SlayersStaff._test.castsDart(new core.Item(I.TOXIC_STAFF_UNCHARGED_, 1)), "uncharged forms agree");
+  const zamorak = Common.factionByKey("zamorak");
+  assert.equal(Common.isGodItem(zamorak, I.TOXIC_STAFF_DEADMAN_, "Toxic staff (Deadman)"), true);
+  const p = player(t);
+  p.getEquipment().set(core.Equipment.WEAPON_SLOT, staff);
+  assert.equal(Common.godItemCount(p, zamorak), 1, "counts as one Zamorak item");
+});
+
+test("the Items Kept on Death preview marks a charged Toxic staff of the dead lost to the killer", () => {
+  for (const id of [I.TOXIC_STAFF_OF_THE_DEAD, I.TOXIC_STAFF_OF_THE_DEAD_2, I.TOXIC_STAFF_DEADMAN_]) {
+    const query = { item: new core.Item(id, 1), wildernessLevel: 10, lost: false };
+    PM.emitCustomEvent("items:lost-to-pvp-killer", query);
+    assert.equal(query.lost, true, `${id} lost to the killer`);
+  }
+  for (const [id, meta] of [
+    [I.TOXIC_STAFF_UNCHARGED_, undefined],
+    [I.TOXIC_STAFF_OF_THE_DEAD, { [core.Item.PRESET_META]: true }],
+    [I.TOXIC_STAFF_OF_THE_DEAD, { [core.Item.UNTRADEABLE_META]: true }],
+  ]) {
+    const query = { item: new core.Item(id, 1, meta), wildernessLevel: 10, lost: false };
+    PM.emitCustomEvent("items:lost-to-pvp-killer", query);
+    assert.equal(query.lost, false, `${id} not lost as a preview`);
   }
 });
 

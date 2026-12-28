@@ -1,5 +1,5 @@
 {
- "$comment": "Deadman cosmetic unlocks and switches at Nigel (Wiki: Armageddon weapon scroll, Armageddon cape fabric, Annihilation weapon scroll, and the Deadman item pages). Socket words name ItemIdentifiers; gameval names are looked up in the cache. The generated Nigel transcript variants and their exact step ids are in data/definitions/npc-dialogues.json; Annihilation item switches are not in the generated dialogue, so they use the same message shape. Crystal equipment recolours reset to the default colours when reverted from Deadman: Meilyr's base ids for the armour and Hefin's base id for the bow.",
+ "$comment": "Deadman cosmetic unlocks and switches at Nigel (Wiki: Armageddon weapon scroll, Armageddon cape fabric, Annihilation weapon scroll, and the Deadman item pages). Socket words name ItemIdentifiers; gameval names are looked up in the cache. The generated Nigel transcript variants and their exact step ids are in data/definitions/npc-dialogues.json; Annihilation item switches are not in the generated dialogue, so they use the same message shape. Crystal equipment recolours reset to the default colours when reverted from Deadman: Meilyr's base ids for the armour and Hefin's base id for the bow. The colour suffix list covers both: the armour's Hefin pieces have their own suffix ids (27705/27697/27701, inactive 27707/27699/27703), while the bow has none.",
  "unlocks": {
   "armageddon-weapons": {
    "item": "ARMAGEDDON_WEAPON_SCROLL",
@@ -29,7 +29,7 @@
  ],
  "crystal": {
   "unlock": "annihilation-weapons",
-  "colours": ["ithell", "iorwerth", "trahaearn", "cadarn", "crwys", "meilyr", "amlodd"],
+  "colours": ["ithell", "iorwerth", "trahaearn", "cadarn", "crwys", "meilyr", "hefin", "amlodd"],
   "pieces": [
    {"base": "crystal_helmet", "inactive": "crystal_helmet_inactive"},
    {"base": "crystal_chestplate", "inactive": "crystal_chestplate_inactive"},

@@ -49,6 +49,8 @@ module.exports = function registerSongOfTheElves(api) {
   const WAR_END_ARIANWYN_DONE = "quest.song_of_the_elves.war-end-arianwyn-done";
   const VALLEY_FIGURE = "quest.song_of_the_elves.valley-figure";
   /** Where the enchanted seed lands, and the Mysterious Figure two tiles up from there (rev 236 capture, 4507). */
+  // Where Lord Amlodd's teleport from the valley lands (rsprox 236/911323 tick 4544).
+  const LLETYA_LANDING = [2333, 3172, 0];
   const VALLEY_LANDING = [3050, 4484, 0], VALLEY_FIGURE_TILE = { x: 3051, y: 4486 };
   const FIGURE_VARIANT = "preparing-to-enter-prifddinas-a-mysterious-figure";
   const LIBRARY_INSTANCE = "quest.song_of_the_elves.library-instance";
@@ -1049,7 +1051,7 @@ module.exports = function registerSongOfTheElves(api) {
     if (event.stepId === "v3r3p_") player.moveTo(new Location(2353, 3172, 0));
     if (event.stepId === "D1wXY6") {
       player.setAttribute(VALLEY_FIGURE, false);
-      player.moveTo(new Location(2353, 3172, 0));
+      player.moveTo(new Location(...LLETYA_LANDING));
     }
     if (event.stepId === "o4CmGU") {
       // Baxtorian hands the Orb over during this narrated action. It is no
@@ -2998,7 +3000,7 @@ module.exports = function registerSongOfTheElves(api) {
       player.setAttribute(PREPARATION_ELDERS,(Number(player.getAttribute(PREPARATION_ELDERS))||0)|(id==="D1wXY6"?1:2));
       if((Number(player.getAttribute(PREPARATION_ELDERS))&3)===3)setPreparationProgress(player,84);
       else if(id==="D1wXY6")setPreparationProgress(player,82);
-      clearPreparationActors(player);if(id==="D1wXY6")player.moveTo(new Location(2353,3172,0));ensurePreparationActors(player);
+      clearPreparationActors(player);if(id==="D1wXY6")player.moveTo(new Location(...LLETYA_LANDING));ensurePreparationActors(player);
     } else if(id==="ZYvQiu") {
       if((Number(player.getAttribute(PREPARATION_ELDERS))&3)!==3)return true;
     } else if(id==="0lNCRc") {

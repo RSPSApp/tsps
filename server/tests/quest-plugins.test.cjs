@@ -13272,7 +13272,7 @@ test('Song of the Elves returns from the Enchanted Valley to Lletya with Lord Am
   // The seed's own teleport and the figure's talk: tests/quest-item-teleports.test.cjs.
   attributes.set('quest.song_of_the_elves.valley-figure', true);
   custom.get('npc-dialogue:action')({ player, stepId: 'D1wXY6', startedOn: player.getLocation() });
-  assert.deepEqual([locations.at(-1).getX(), locations.at(-1).getY()], [2353, 3172]);
+  assert.deepEqual([locations.at(-1).getX(), locations.at(-1).getY()], [2333, 3172]);
   assert.equal(attributes.get('quest.song_of_the_elves.valley-figure'), false);
 });
 

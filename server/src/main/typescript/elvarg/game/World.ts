@@ -64,6 +64,8 @@ export class World {
     private static items: ItemOnGround[] = [];
     private static playerArray: Player[] = []
     private static activeNpcsForUpdate: NPC[] = [];
+    /** Whether a region woke since activeNpcsForUpdate was made: it is made again when it is next read, not once per crossing. */
+    private static activeNpcsStale = false;
     private static npcsAddedSinceLastCollection = new Set<NPC>();
     private static combatActiveNpcs = new Set<NPC>();
     private static playerTileOccupants: Map<string, Player[]> = new Map();
@@ -279,7 +281,17 @@ export class World {
     }
 
     public static getActiveNpcsForUpdate(): NPC[] {
-        return this.activeNpcsForUpdate;
+        return World.currentActiveNpcs();
+    }
+
+    private static currentActiveNpcs(): NPC[] {
+        if (World.activeNpcsStale) World.recollectActiveNpcs();
+        return World.activeNpcsForUpdate;
+    }
+
+    private static recollectActiveNpcs(): void {
+        World.activeNpcsStale = false;
+        World.activeNpcsForUpdate = World.collectActiveNpcsForUpdate();
     }
 
     public static markNpcCombatActive(npc: NPC, active: boolean): void {
@@ -361,7 +373,7 @@ export class World {
             // A bot an administrator drives wakes the regions around it, as a player does.
             if ((player.isUnwatchedBot?.() ?? player.isPlayerBot?.()) !== true) {
                 World.refreshActiveRegions();
-                World.activeNpcsForUpdate = World.collectActiveNpcsForUpdate();
+                World.activeNpcsStale = true;
             }
             PluginManager.emitPlayerMapSquareChange({ player, previous: previousLocation, location: nextLocation });
         }
@@ -683,7 +695,7 @@ export class World {
         // Include them in this tick's normal sync, without giving them an extra AI turn or
         // rescanning every occupied region. Deregistration removes pending actors.
         if (World.npcsAddedSinceLastCollection.size > 0) {
-            const active = new Set(World.activeNpcsForUpdate);
+            const active = new Set(World.currentActiveNpcs());
             for (const npc of World.npcsAddedSinceLastCollection) {
                 const location = BoatManager.rootLocation(npc);
                 if (npc.isRegistered() && (!GameConstants.PROCESS_NPCS_BY_ACTIVE_REGIONS ||
@@ -702,7 +714,7 @@ export class World {
             }
             World.addToUpdateBucket(World.playerUpdateBuckets, player);
         });
-        for (const npc of World.activeNpcsForUpdate) {
+        for (const npc of World.currentActiveNpcs()) {
             if (!npc || !npc.isVisible?.()) {
                 continue;
             }
@@ -1092,14 +1104,14 @@ export class World {
         for (const index of [...World.boatSquares.keys()]) if (!seen.has(index)) World.boatSquares.delete(index);
         if (changed) {
             World.refreshActiveRegions();
-            World.activeNpcsForUpdate = World.collectActiveNpcsForUpdate();
+            World.activeNpcsStale = true;
         }
     }
 
     /** Wakes the regions of everyone who keeps one awake, and their NPCs: when a bot starts being watched (its frame tap), as at login. */
     public static wakeRegions(): void {
         World.refreshActiveRegions();
-        World.activeNpcsForUpdate = World.collectActiveNpcsForUpdate();
+        World.activeNpcsStale = true;
     }
 
     public static refreshActiveRegions(): void {
@@ -1623,7 +1635,7 @@ export class World {
             // One pass per cycle: the collection scans every occupied bucket,
             // allocates a Set and sorts. Newly registered actors join sync below,
             // but their first mechanics turn waits until the next cycle.
-            World.activeNpcsForUpdate = World.collectActiveNpcsForUpdate();
+            World.recollectActiveNpcs();
             World.npcsAddedSinceLastCollection.clear();
             World.processNpcMechanics(World.activeNpcsForUpdate);
         });
@@ -1710,7 +1722,7 @@ export class World {
         });
 
         timed("reset_npcs", () => {
-            for (const npc of World.activeNpcsForUpdate) {
+            for (const npc of World.currentActiveNpcs()) {
                 try {
                     npc.resetUpdating();
                 } catch (e) {

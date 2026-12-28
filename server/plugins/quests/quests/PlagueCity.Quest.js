@@ -1006,14 +1006,14 @@ module.exports = function registerPlagueCityQuest(api) {
   }
 
   /** Ticks 160-181: each bucket pours with the animation and sound, in a message box. */
-  function pourWater(player) {
+  function pourWater(player, slot) {
     const stage = quest.getStage(player);
     if (stage < STAGE_SOFTEN_MUD) {
       player.sendMessage("You see no reason to do that at the moment.");
       return;
     }
-    if (stage >= STAGE_WATER_4 || !held(player, ItemIdentifiers.BUCKET_OF_WATER)) return;
-    player.getInventory().deleteNumber(ItemIdentifiers.BUCKET_OF_WATER, 1);
+    if (stage >= STAGE_WATER_4 || player.getInventory().get(slot)?.getId() !== ItemIdentifiers.BUCKET_OF_WATER) return;
+    player.getInventory().deleteAtSlot(slot, 1);
     player.getInventory().adds(ItemIdentifiers.BUCKET, 1);
     quest.setStage(player, stage + 1);
     player.performAnimation(new Animation(POUR_WATER_ANIMATION));
@@ -1074,12 +1074,12 @@ module.exports = function registerPlagueCityQuest(api) {
    * Six public recordings (ff5de9ca t709-712): the player turns to the grill, steps back a tile, ties the rope with the
    * sound and the stage a tick after that, and gets the rope at the grill and its box a tick later still.
    */
-  function tieRope(player) {
+  function tieRope(player, slot) {
     if (!player.getAttribute(GRILL_CHECKED_ATTRIBUTE)) {
       startTranscript(api, player, EDMOND_NPC_ID, PAGE, "starting-the-quest-interacting-with-the-pipe-using-rope-on-the-grill-before-trying-to-open-it-first");
       return;
     }
-    if (tying.has(player) || !held(player, ItemIdentifiers.ROPE)) return;
+    if (tying.has(player) || player.getInventory().get(slot)?.getId() !== ItemIdentifiers.ROPE) return;
     tying.add(player);
     player.getDialogueManager().reset();
     player.getPacketSender().sendInterfaceRemoval();
@@ -1090,17 +1090,17 @@ module.exports = function registerPlagueCityQuest(api) {
         return;
       }
       player.getMovementQueue().addSteps(tile(GRILL_SCENE.at));
-      Scenes.later(player, 1, () => knotRope(player));
+      Scenes.later(player, 1, () => knotRope(player, slot));
     });
   }
 
-  function knotRope(player) {
+  function knotRope(player, slot) {
     if (!present(player) || !at(player.getLocation(), ...GRILL_SCENE.at) || quest.getStage(player) !== STAGE_TUNNEL_OPEN
-      || !held(player, ItemIdentifiers.ROPE)) {
+      || player.getInventory().get(slot)?.getId() !== ItemIdentifiers.ROPE) {
       tying.delete(player);
       return;
     }
-    player.getInventory().deleteNumber(ItemIdentifiers.ROPE, 1);
+    player.getInventory().deleteAtSlot(slot, 1);
     Scenes.face(player, PIPE_FOOT);
     player.performAnimation(new Animation(ROPE_TIE_ANIMATION));
     sound(player, ROPE_ATTACH_SOUND);
@@ -1116,7 +1116,7 @@ module.exports = function registerPlagueCityQuest(api) {
     const { player, objectId, itemId, location } = event;
     if (itemId === ItemIdentifiers.BUCKET_OF_WATER && onMudPatch(objectId, location)) {
       event.handled = true;
-      pourWater(player);
+      pourWater(player, event.itemSlot);
       return;
     }
     if (itemId === ItemIdentifiers.SPADE && onMudPatch(objectId, location) && quest.getStage(player) <= STAGE_WATER_4 && quest.getStage(player) >= STAGE_FIND_DWELLBERRIES) {
@@ -1126,7 +1126,7 @@ module.exports = function registerPlagueCityQuest(api) {
     }
     if (itemId === ItemIdentifiers.ROPE && GRILL_IDS.includes(objectId) && at(location, 2514, 9739) && quest.getStage(player) === STAGE_TUNNEL_OPEN) {
       event.handled = true;
-      tieRope(player);
+      tieRope(player, event.itemSlot);
       return;
     }
     if (itemId === SMALL_KEY_ITEM_ID && objectId === ELENA_GATE_ID && at(location, 2539, 9672) && held(player, SMALL_KEY_ITEM_ID)) {
@@ -1415,22 +1415,18 @@ module.exports = function registerPlagueCityQuest(api) {
   function handleItemOnItem(event) {
     const ids = [event.usedItemId, event.usedWithItemId];
     const hasPair = (a, b) => ids.includes(a) && ids.includes(b);
+    const chocolate = hasPair(CHOCOLATE_DUST_ITEM_ID, BUCKET_OF_MILK_ITEM_ID);
+    if (!chocolate && !hasPair(SNAPE_GRASS_ITEM_ID, CHOCOLATEY_MILK_ITEM_ID)) return;
+
     const inventory = event.player.getInventory();
-    if (hasPair(CHOCOLATE_DUST_ITEM_ID, BUCKET_OF_MILK_ITEM_ID)) {
-      inventory.deleteNumber(CHOCOLATE_DUST_ITEM_ID, 1);
-      inventory.deleteNumber(BUCKET_OF_MILK_ITEM_ID, 1);
-      inventory.adds(CHOCOLATEY_MILK_ITEM_ID, 1);
-      itemBox(event.player, CHOCOLATEY_MILK_ITEM_ID, "You mix the chocolate into the bucket.");
-      event.handled = true;
-      return;
-    }
-    if (hasPair(SNAPE_GRASS_ITEM_ID, CHOCOLATEY_MILK_ITEM_ID)) {
-      inventory.deleteNumber(SNAPE_GRASS_ITEM_ID, 1);
-      inventory.deleteNumber(CHOCOLATEY_MILK_ITEM_ID, 1);
-      inventory.adds(HANGOVER_CURE_ITEM_ID, 1);
-      itemBox(event.player, HANGOVER_CURE_ITEM_ID, "You mix the snape grass into the bucket.");
-      event.handled = true;
-    }
+    const result = chocolate ? CHOCOLATEY_MILK_ITEM_ID : HANGOVER_CURE_ITEM_ID;
+    inventory.deleteAtSlot(event.usedItemSlot, 1);
+    inventory.deleteAtSlot(event.usedWithItemSlot, 1);
+    inventory.adds(result, 1);
+    itemBox(event.player, result, chocolate
+      ? "You mix the chocolate into the bucket."
+      : "You mix the snape grass into the bucket.");
+    event.handled = true;
   }
 
   /**
@@ -1517,6 +1513,7 @@ module.exports = function registerPlagueCityQuest(api) {
     scrollItemZoom: SCROLL_MASK_ZOOM,
     scrollItemPosition: SCROLL_MASK_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 9955,
     rewardItemLabel: "An Ardougne Teleport Scroll",
     buildJournal,
     onReward: grantReward,

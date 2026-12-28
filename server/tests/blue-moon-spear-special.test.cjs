@@ -25,7 +25,7 @@ function setup() {
     MeleeCombatMethod,
     TimerKey: { FREEZE },
   };
-  require("../plugins/combat/specials/BlueMoonSpear.SpecialAttack")({ core, registerCombatSpecial: (d) => { registered = d; } });
+  require("../plugins/combat/specials/BlueMoonSpear.SpecialAttack")({ core, registerCombatSpecial: (d) => { registered = d; }, emitCustomEvent() {} });
   const player = {
     isPlayer: () => true,
     getAsPlayer() { return this; },

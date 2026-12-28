@@ -33,13 +33,25 @@ const CHECKPOINTS = [
 // The upper and lower tunnels have different layouts. Resolve a fall by the
 // section the player is in, including the far side of each checkpoint room.
 // The next hole can be closer across a wall than the one behind the player.
-function checkpointFor([x, y]) {
-  if (y >= 9268) return CHECKPOINTS[3]; // northern corridor above the last squeeze
-  if (y >= 9225 && x < 2567) return CHECKPOINTS[4]; // both approaches to Kruk
-  if (y >= 9196 || (y >= 9188 && x <= 2610)) return CHECKPOINTS[2]; // through the bronze door
+// Section n is the stretch that returns to CHECKPOINTS[n]; they follow the route, so a player who has only walked
+// forward has passed the holes up to the section's own. The one hole a player can walk past is hole 4 (a web and a
+// rockfall close it off), so the saved lastHole (3 or 4, 0 when none is recorded) decides there: after hole 4, every
+// fall in hole 3's section and in the corridor returns to it (Wiki: "the last hole they passed"). A player who walks
+// back to an earlier section is not followed, as no source covers it. A save from before lastHole, with only
+// northFloor, counts as the Agility route in the corridor, where the squeeze out of it can fail.
+function sectionOf([x, y]) {
+  if (y >= 9268) return 3; // northern corridor above the last squeeze
+  if (y >= 9225 && x < 2567) return 4; // both approaches to Kruk
+  if (y >= 9196 || (y >= 9188 && x <= 2610)) return 2; // through the bronze door
   // The two ways into hole 2 are the pad from the south and the swing from the north.
-  if (x >= 2576 || (x >= 2567 && y >= 9166 && y <= 9178)) return CHECKPOINTS[1];
-  return CHECKPOINTS[0];
+  if (x >= 2576 || (x >= 2567 && y >= 9166 && y <= 9178)) return 1;
+  return 0;
+}
+
+function checkpointFor(tile, route, lastHole = 0) {
+  const section = sectionOf(tile);
+  if (section === 3) return CHECKPOINTS[lastHole === 3 || (lastHole !== 4 && route?.northFloor != null) ? 2 : 3];
+  return CHECKPOINTS[section === 2 && lastHole === 4 ? 3 : section];
 }
 
 // Wiki, Monkey Madness II, The Agility Route. The working branch belongs to
@@ -54,6 +66,18 @@ const FORKS = {
   northFloor: [[[2583, 9259]], [[2589, 9252]], [[2611, 9246]]],
   lair: [[[2546, 9258]], [[2554, 9256], [2554, 9255]]],
 };
+// The hole passed last (3 or 4; 0 for none): whoever stands where each hole is has passed it. Hole 4 lies in a pocket
+// of the northern corridor, between the rockfall and the web. Hole 3 is the room behind the bronze door, which every way
+// from the door to the last fork leaves by a crossing. The tiles of each row are [west, east].
+const LAST_HOLE_ATTRIBUTE = "monkey-madness-ii:last-hole";
+const HOLE_4_POCKET = { 9268: [2606, 2608], 9269: [2606, 2608], 9270: [2606, 2610], 9271: [2605, 2609],
+  9272: [2605, 2607], 9273: [2604, 2607], 9274: [2605, 2606] };
+const HOLE_3_ROOM = { 9188: [2605, 2607], 9189: [2604, 2608], 9190: [2604, 2608], 9191: [2605, 2607], 9192: [2605, 2607],
+  9193: [2605, 2607], 9194: [2607, 2608], 9195: [2607, 2610], 9196: [2607, 2608], 9197: [2607, 2607] };
+const inRows = (rows, [x, y]) => rows[y] !== undefined && x >= rows[y][0] && x <= rows[y][1];
+function holeAt(tile) {
+  return inRows(HOLE_4_POCKET, tile) ? 4 : inRows(HOLE_3_ROOM, tile) ? 3 : 0;
+}
 const branches = new Map();
 for (const [fork, paths] of Object.entries(FORKS)) {
   paths.forEach((tiles, path) => {
@@ -104,6 +128,10 @@ const HANDHOLD_SOUNDS = [2450, 2459, 2460];
 const LEDGE_INTO = 753; // human_into_sidestepl
 const LEDGE_SOUND = 2451;
 const LOG_SOUND = 2470;
+// Recorded in rsprox 241/900138: the wall, ledge, pillars and log pay it two ticks after the last move, and let the player
+// go then; a pad pays it a tick after the dive, one tick before the player is let go.
+// The squeeze and a walk off a pillar pay nothing. Not recorded, so none is given: the vines, the gaps and a failed crossing.
+const CROSSING_XP = 5;
 const SQUEEZE_IN = 746; // human_pipesqueeze
 const SQUEEZE_OUT = 748; // human_pipeunsqueeze
 const SQUEEZE_MESSAGE = "You squeeze through the narrow tunnel.";
@@ -148,6 +176,12 @@ function pillarSteps(to) {
   ];
 }
 
+// A jump onto a pillar pays two ticks after the landing and lets the player go then (a walk click on that tick steps on the
+// next one), but the next jump starts no earlier than 4 ticks after the last, whenever it is clicked (rsprox 241/900138 ticks
+// 42-62 and 73-97: a click on the experience tick and one a tick later both jump on the 4th tick). See jumpPillar.
+const PILLAR_JUMP_TICKS = 4;
+const pillarJumpSteps = (to) => [...pillarSteps(to), { wait: 2 }, { xp: CROSSING_XP }];
+
 // ticks 7-16: a step onto the support, then one exact move every 2 ticks facing the wall.
 function wallSteps(from, to, { face }) {
   const [first, ...rest] = line(from, to);
@@ -158,8 +192,9 @@ function wallSteps(from, to, { face }) {
       ...glide(tile, { speed: part === 0 ? [46, 60] : [34, 52], anim: HANDHOLDS[part], dir: WALL_SIDE[face] }),
       { sound: HANDHOLD_SOUNDS[part], delay: part === 1 ? 35 : 0 },
     );
-    if (index < rest.length - 1) steps.push({ wait: 2 });
+    steps.push({ wait: 2 });
   });
+  steps.push({ xp: CROSSING_XP });
   return steps;
 }
 
@@ -172,7 +207,7 @@ function ledgeSteps(from, to) {
     else if (index > 1) steps.push({ sound: LEDGE_SOUND, loops: 2 });
     steps.push({ wait: 2 });
   });
-  steps.push({ sound: LEDGE_SOUND, loops: 2 });
+  steps.push({ sound: LEDGE_SOUND, loops: 2 }, { xp: CROSSING_XP });
   return steps;
 }
 
@@ -184,6 +219,7 @@ function logSteps(from, to) {
     if (index === 0) steps.push({ sound: LOG_SOUND }, { wait: 2 });
     else steps.push({ wait: 1 }, { sound: LOG_SOUND }, { wait: 1 });
   });
+  steps.push({ xp: CROSSING_XP });
   return steps;
 }
 
@@ -231,6 +267,7 @@ function attach(api, { hasAccess, entry }) {
       { sound: PAD_SOUND, delay: 20 },
       { wait: 1 },
       collapse(tile),
+      { xp: CROSSING_XP },
       { wait: 1 },
       collapse(tile),
     ];
@@ -241,7 +278,7 @@ function attach(api, { hasAccess, entry }) {
     scale: { ids: [O.ROCKS_118, O.ROCKS_119], option: "Scale" },
     swing: { ids: [O.VINE_27], option: "Swing", steps: (from, to) => [{ move: to, anim: VINE_SWING }] },
     vine: { ids: [O.VINE_28], option: "Walk on", steps: walkSteps, render: LOG_WALK },
-    wall: { ids: [O.WALL_SUPPORT_4], option: "Climb", steps: wallSteps },
+    wall: { ids: [O.WALL_SUPPORT_4], option: "Climb", steps: wallSteps, keepAnimation: true },
     ledge: { ids: [O.ROCKY_LEDGE_4], option: "Walk-across", steps: ledgeSteps, render: LEDGE_WALK },
     pad: { ids: [O.PRESSURE_PAD_2], option: "Pass", steps: padSteps, keepAnimation: true },
     log: { ids: [O.LOG_BALANCE_24], option: "Walk-on", steps: logSteps, render: LOG_WALK },
@@ -326,7 +363,7 @@ function attach(api, { hasAccess, entry }) {
   // The Wiki describes the danger from the monkeys below. No separate
   // impact hit is documented for falling through the floor.
   function fall(player, tile, floor = null) {
-    const checkpoint = checkpointFor(tile);
+    const checkpoint = checkpointFor(tile, player.getAttribute(ROUTE_ATTRIBUTE), player.getAttribute(LAST_HOLE_ATTRIBUTE));
     if (floor) player.getPacketSender().sendObjectAnimation(floor, new Animation(TILE_BREAK));
     obstacle.run({ player }, [
       { anim: FALL },
@@ -370,6 +407,9 @@ function attach(api, { hasAccess, entry }) {
     attempt(player, from, route.steps(from, to, loc), route);
   }
 
+  // The tick of each player's last pillar jump (or of the jump now waiting); never saved.
+  const lastPillarJump = new WeakMap();
+
   function jumpPillar({ player, object }) {
     const from = coords(player.getLocation());
     const to = coords(object.getLocation());
@@ -378,7 +418,11 @@ function attach(api, { hasAccess, entry }) {
       player.sendMessage("You are too far away to jump to that pillar.");
       return;
     }
-    attempt(player, from, pillarSteps(to), { branch: branches.get(to.slice(0, 2).join(",")) });
+    const now = api.core.World.getProcessCycle();
+    const wait = Math.max(0, (lastPillarJump.get(player) ?? -Infinity) + PILLAR_JUMP_TICKS - now);
+    lastPillarJump.set(player, now + wait);
+    const jump = pillarJumpSteps(to);
+    attempt(player, from, wait > 0 ? [{ wait }, ...jump] : jump, { branch: branches.get(to.slice(0, 2).join(",")), keepAnimation: true });
   }
 
   function stepOffPillar(event) {
@@ -573,6 +617,18 @@ function attach(api, { hasAccess, entry }) {
     }
   }
 
+  /** Standing where hole 3 or hole 4 is passes it; the last one passed is where falls after hole 4 and in the corridor return. */
+  function notePassedHole(player, tile) {
+    const hole = holeAt(tile);
+    const last = player.getAttribute(LAST_HOLE_ATTRIBUTE) ?? 0;
+    if (hole) {
+      if (last !== hole) player.setAttribute(LAST_HOLE_ATTRIBUTE, hole);
+    } else if (last && sectionOf(tile) < 2) {
+      // Back at the entrance, or returned to it by the shortcut: the last visit's hole no longer applies.
+      player.setAttribute(LAST_HOLE_ATTRIBUTE, 0);
+    }
+  }
+
   class KruksDungeon extends Area {
     process(mobile) {
       if (!mobile.isPlayer()) return;
@@ -582,7 +638,10 @@ function attach(api, { hasAccess, entry }) {
       if (player.getLocation().equals(entry)) lockChests(player);
       const run = player.getRunningDirection();
       // A running player also stood on the intermediate tile in this tick.
-      if (run && (run.getX() || run.getY())) {
+      const running = run && (run.getX() || run.getY());
+      if (running) notePassedHole(player, [tile[0] - run.getX(), tile[1] - run.getY(), tile[2]]);
+      notePassedHole(player, tile);
+      if (running) {
         const midway = [tile[0] - run.getX(), tile[1] - run.getY(), tile[2]];
         const floor = atMapObject(O.DODGY_GROUND_2, midway);
         if (floor) {
@@ -597,6 +656,7 @@ function attach(api, { hasAccess, entry }) {
 
   api.persistAttribute(SHORTCUT_ATTRIBUTE, 0);
   api.persistAttribute(ROUTE_ATTRIBUTE, null);
+  api.persistAttribute(LAST_HOLE_ATTRIBUTE, 0);
   api.registerArea(new KruksDungeon([new Boundary(2497, 2684, 9133, 9276, 1)]));
   api.onObjectRoute(routeObstacle);
   api.onObjectRoute(routeBars);

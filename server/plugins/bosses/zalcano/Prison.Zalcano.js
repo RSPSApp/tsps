@@ -325,7 +325,10 @@ function claimDrops(claim) {
   if (!player) return;
   const request = { player, npcId: Common.ids.npcs.golem, drops: [] };
   Common.api.emitCustomEvent("npc-drops:roll-table", request);
-  Common.api.emitCustomEvent("npc-drops:place", { player, drops: request.drops, location: npc.getLocation(), npcId: Common.ids.npcs.golem });
+  // A golem kills like any monster: one Deadman sigil roll, by its own hitpoints (the golem's death is claimed here).
+  Common.api.emitCustomEvent("sigils:kill-drops", { player, npc, npcId: Common.ids.npcs.golem, drops: request.drops });
+  Common.api.emitCustomEvent("sigils:dropped", request);
+  Common.api.emitCustomEvent("npc-drops:place", { player, npc, drops: request.drops, location: npc.getLocation(), npcId: Common.ids.npcs.golem });
   Achievements.golemLoot(player, request.drops);
 }
 

@@ -10,7 +10,8 @@ const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
 const JUDGE = 10938, WAVE = 10939, HERBERT = 10933, PORTAL = 42442, BLOCKER = 26209;
-const PORTAL_TILE = [1823, 3684], DOCKS = [1822, 3686, 0], AFTER_KILL = [1634, 3684, 0];
+// After the kill the meeting with Councillor Andrews follows without a talk (9405d683 ticks 4179-4300).
+const PORTAL_TILE = [1823, 3684], DOCKS = [1822, 3686, 0], MEETING = [1620, 3669, 0], MEETING_EXIT = [1615, 3669, 0];
 const ROWS = [5918, 5919, 5920, 5921];
 const HUD_HP = 6099, HUD_BASE = 6100, HUD_BOSS = 12401;
 const LAST_LINE = "Now, in the name of Yama, let us begin.";
@@ -299,6 +300,22 @@ test("a fire that reaches the player hits the tick after, through Protect from M
   assert.deepEqual(sounds(f, 4827), [0, 1, 2, 3, 4].map((after) => hit + after));
 });
 
+test("his fire sets off a ring of life, its burn does not", async (t) => {
+  steady(t);
+  for (const [left, burnt, off] of [[24, 6, true], [30, 8, false]]) {
+    const f = actor(t);
+    f.player.getEquipment().setItem(h.core.Equipment.RING_SLOT, new h.core.Item(h.core.ItemIdentifiers.RING_OF_LIFE, 1));
+    await enter(t, f);
+    stand(f, 1670, 5919);
+    process_(f, 9);
+    f.player.setHitpoints(left);
+    process_(f); // the fire, for 18
+    stand(f, 1689, 5920); // clear of the next wave
+    if (!off) process_(f, 2); // two of its burns, for 2 each
+    assert.deepEqual([hp(f), f.player.isTeleportingReturn()], [burnt, off]);
+  }
+});
+
 test("a second fire while the first burns starts the burn again, with one burn sound a tick", async (t) => {
   steady(t);
   const f = actor(t);
@@ -384,7 +401,7 @@ test("he prays Protect from Missiles and Magic at once: only melee hurts him", a
   assert.equal(dealt(CombatType.MELEE), 10, "melee lands");
 });
 
-test("killed: the boss bar empties, the fires go and the quest moves on outside the copy", async (t) => {
+test("killed: the boss bar empties, the fires go, and the meeting with Councillor Andrews plays as recorded", async (t) => {
   const calm = steady(t);
   const f = actor(t);
   const j = await enter(t, f);
@@ -404,14 +421,37 @@ test("killed: the boss bar empties, the fires go and the quest moves on outside 
   const killed = f.tick - f.start;
   assert.equal(varbit(f, HUD_HP), 0);
   assert.ok(sounds(f, 4997).length > 0, "his own hurt sound");
-  until(f, () => h.stage(f) === 24, 8, "stage 24");
+  until(f, () => h.stage(f) === 22, 8, "stage 22: the Judge is dead, the meeting to come");
   assert.equal(f.judgeAnimations.find(([, id]) => id === 9042)[0], killed + 1);
   assert.equal(f.tick - f.start, killed + 5, "recorded: 4 ticks after the death animation");
-  assert.deepEqual(real(f), AFTER_KILL);
-  process_(f, 6);
+  const dark = f.tick;
+  process_(f, 2);
+  assert.deepEqual(real(f), MEETING, "set down for the meeting 2 ticks after the fade (tick 4181)");
+  process_(f, 4);
   gone(f, "killed");
-  assert.deepEqual(real(f), AFTER_KILL);
   assert.equal(varbit(f, HUD_BOSS), 0);
+  until(f, () => /^Here he is, the hero of the hour\./.test(h.shown(f)?.text ?? ""), 8, "Councillor Andrews' first line");
+  assert.equal(f.tick - dark, 13, "recorded: his first line 13 ticks after the fade (4179 to 4192)");
+  assert.deepEqual(real(f), MEETING_EXIT, "the player has walked up to him (4188-4192)");
+  assert.equal(h.shown(f).npcId, 10926);
+  const lines = [];
+  for (let i = 0; i < 120; i++) {
+    const line = h.shown(f);
+    if (line) {
+      lines.push(line.text);
+      const group = f.player.getPacketSender().getChatboxGroupId();
+      await send(f, { type: "dialogue_continue", widgetId: (group << 16) | ([231, 217].includes(group) ? 5 : 0), childIndex: -1 });
+    }
+    process_(f);
+    if (!line && !f.player.getMovementQueue().isMovementBlocked()) break;
+  }
+  assert.equal(lines.at(-1), "*whispers* Meet me just south of the castle.");
+  assert.deepEqual(real(f), MEETING_EXIT, "the scene ends at 1615,3669 (tick 4300)");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.deepEqual([varbit(f, 6719), varbit(f, 12393)], [0, 0], "minimap and busy given back");
+  process_(f, 3); // the fade-in's overlay closes 3 ticks after it starts (recorded 4300 to 4303)
+  assert.equal(f.player.getPacketSender().subInterfaceTargets.has(174), false, "no fade left over");
+  assert.equal(h.stage(f), 24);
 });
 
 /** More than a death keeps, so there is a grave. */
@@ -466,7 +506,7 @@ for (const before of [0, 1, 2, 3, 4]) {
     process_(f, 6);
     gone(f, when);
     assert.deepEqual(real(f), spawn, "and not moved again");
-    assert.equal(h.stage(f), 24);
+    assert.equal(h.stage(f), 22, "the kill counts; the meeting is still to come");
     assert.equal(varbit(f, HUD_BOSS), 0);
   });
 }
@@ -484,7 +524,7 @@ test("a teleport out while he dies: the kill counts, and the player stays where 
   const at = real(f);
   process_(f, 8);
   gone(f, "teleported as he died");
-  assert.equal(h.stage(f), 24);
+  assert.equal(h.stage(f), 22, "the kill counts; the meeting is still to come");
   assert.deepEqual(real(f), at);
 });
 
@@ -630,8 +670,9 @@ test("dead, logged out or him killed before the throw lands: no throw", async (t
   strike(won, 5);
   process_(won);
   assert.deepEqual(tileOf(won), [1662, 5919]);
-  until(won, () => h.stage(won) === 24, 8, "the kill counts");
-  assert.deepEqual(real(won), AFTER_KILL);
+  until(won, () => h.stage(won) === 22, 8, "the kill counts");
+  process_(won, 2);
+  assert.deepEqual(real(won), MEETING);
 });
 
 test("dead: the grave is by the portal, the stage stays, and the portal opens a new fight", async (t) => {

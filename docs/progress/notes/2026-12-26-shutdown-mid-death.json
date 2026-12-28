@@ -1,0 +1,11 @@
+{
+  "item": "Core engine/Save persistence",
+  "note": "2026-12-26, branch fix/shutdown-mid-death: a server stop finishes the deaths under way before it saves. Killed by a player, the victim keeps everything, a following cat and their boat's cargo included, and the killer has the kill but no loot (a maintainer decision; the floor isn't saved). Other deaths end as usual, with the lost items in the grave or the retrieval service, and what would lie on the floor for the player goes back to them. Either way they have left the place they died in, so the next login is at the respawn. A death that stops on an error is saved as it was before it. A stop in those ticks saved the player at 1 hitpoint as if they had not died. Safe deaths are left to their activity. Checked by server/tests/shutdown-mid-death.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/task/impl/ShutdownDeaths.ts",
+    "server/src/main/typescript/elvarg/game/task/impl/PlayerDeath.ts",
+    "server/src/main/typescript/elvarg/Server.ts",
+    "server/src/main/typescript/elvarg/game/content/sailing/Sailing.ts",
+    "server/tests/shutdown-mid-death.test.cjs"
+  ]
+}

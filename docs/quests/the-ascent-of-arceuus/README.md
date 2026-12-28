@@ -178,8 +178,16 @@ tile, swing and synth 81 on the next tick, doors back two ticks later).
 
 A soul on a mage strikes every 4 ticks: seq 5532 (`ghost_update_normal_attack`), area sound 436
 (`ghost_attack`, range 12) on the soul's tile, a blocked 0 hitsplat on the mage (type 12/13, its
-health bar staying full) and the mage shouting one of "Clear off!", "Get out of it!" or "Somebody
-deal with this!" on the same tick. Their beats are offset: the soul at 1582,3827 strikes on build
+health bar staying full) and the mage shouting "Clear off!", "Get out of it!" or "Somebody deal with this!" on the
+same tick. Those three are the only shouts in the five public fights
+([f9557f42](https://rsprox.com/recordings/f9557f420da644d390b337c3608a4ee9/?from=14792&to=14892) ticks 14792-14892,
+[3191da84](https://rsprox.com/recordings/3191da8428044e688cba2c652e1a1eee/?from=4502&to=4623) 4502-4623,
+[58d96786](https://rsprox.com/recordings/58d96786c5ea4535bc5b0f6f51a45e55/?from=1014&to=1139) 1014-1139,
+[ec0ac4a8](https://rsprox.com/recordings/ec0ac4a8dcc448f7881f9295ec3c5f49/?from=3552&to=3637) 3552-3637 and
+[c8df92f4](https://rsprox.com/recordings/c8df92f4cf4b4463ae64a527ce666da5/?from=739&to=829) 739-829; 364 shouts
+in all). The transcript's Overhead dialogue lists two more, "Someone sort out these souls!" and "We need to deal
+with these souls!", which none of those fights shows, so they are not played. Ours: the line is picked at random.
+Their beats are offset: the soul at 1582,3827 strikes on build
 tick 0, those at 1588,3817 and 1576,3825 on tick 1, the one at 1574,3812 on tick 2. The mages walk
 about and the souls keep beside them. A soul the player attacks fights back as any monster does.
 The stage goes 4 → 5 a tick after the fifth death.

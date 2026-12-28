@@ -1173,9 +1173,12 @@ function unitPlayer() {
 }
 
 const stageAt = stage => ({ getStage: () => stage });
-const spellHit = key => {
-  const hit = { damage: 10, getCombatType: () => core.CombatType.MAGIC, getSpell: () => core.CombatSpells[key], setTotalDamage: value => { hit.damage = value; } };
-  return hit;
+const spellHit = key => ({ getSpellContext: () => ({ spell: core.CombatSpells[key] }), getSpell: () => null });
+/** Whether a boss's rule turns the hit away as it is rolled (onNpcImmune). */
+const immuneTo = (rule, npc, hit) => {
+  const event = { npc, hit, combatType: core.CombatType.MAGIC, immune: false };
+  rule(event);
+  return event.immune;
 };
 
 test('Smoke Dungeon torches burn out 500 ticks after lighting, waiting for an open chat (capture ticks 2573-3300)', () => {
@@ -1228,12 +1231,8 @@ test('Fareed: only water spells hurt him; a hit from beside him without ice glov
     quest: stageAt(11), stageHunt: 11, stageComplete: 15, torchIds: [], torchVarbitFirst: 360, torchAttribute: 'dt1-torches',
   });
   const fareed = { getId: () => N.FAREED, getLocation: () => new core.Location(3315, 9376, 0) };
-  const fire = spellHit('FIRE_BOLT');
-  unit.fareedMagic({ npc: fareed, hit: fire });
-  assert.equal(fire.damage, 0);
-  const water = spellHit('WATER_BOLT');
-  unit.fareedMagic({ npc: fareed, hit: water });
-  assert.equal(water.damage, 10);
+  assert.equal(immuneTo(unit.fareedMagic, fareed, spellHit('FIRE_BOLT')), true);
+  assert.equal(immuneTo(unit.fareedMagic, fareed, spellHit('WATER_BOLT')), false);
 
   const p = unitPlayer();
   p.setLocation(3316, 9376, 0);
@@ -1259,12 +1258,8 @@ test('Kamil takes only fire magic; Damis drains 5% + 1 of prayer from beside the
   const { api } = unitApi();
   const unit = require('../plugins/quests/dt1/Bosses.DesertTreasureI')(api);
   const kamil = { getId: () => N.KAMIL };
-  const water = spellHit('WATER_BOLT');
-  unit.kamilMagic({ npc: kamil, hit: water });
-  assert.equal(water.damage, 0);
-  const fire = spellHit('FIRE_SURGE');
-  unit.kamilMagic({ npc: kamil, hit: fire });
-  assert.equal(fire.damage, 10);
+  assert.equal(immuneTo(unit.kamilMagic, kamil, spellHit('WATER_BOLT')), true);
+  assert.equal(immuneTo(unit.kamilMagic, kamil, spellHit('FIRE_SURGE')), false);
 
   const p = unitPlayer();
   p.setLocation(2740, 5110, 0);

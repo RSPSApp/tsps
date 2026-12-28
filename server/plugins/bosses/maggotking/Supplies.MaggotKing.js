@@ -57,6 +57,8 @@ let api = null;
 let core = null;
 /** player -> the running effect; a second polish replaces it. */
 const effects = new WeakMap();
+/** Players in Vampyrium with a tartare in the pack, as of their last tick. */
+const carrying = new WeakSet();
 
 function inVampyrium(player) {
   if (Instance.sessionOf(player)) return true;
@@ -89,8 +91,25 @@ function answerArea(request) {
 
 /** "food:refused": the tartare refused outside Vampyrium rots (every one in the pack), as on leaving it. */
 function rotOutside({ player, itemId }) {
+  if (itemId === core.ItemIdentifiers.STYMPHIKE_TARTARE) rotAll(player);
+}
+
+/**
+ * Wiki: "When leaving Vampyrium with the item present in the inventory, it will turn into rotten stymphike tartare".
+ * Only leaving does it: one taken from a bank elsewhere keeps until it is eaten.
+ */
+function watchTartare({ player }) {
+  if (!player.getInventory().contains(core.ItemIdentifiers.STYMPHIKE_TARTARE)) {
+    carrying.delete(player);
+  } else if (inVampyrium(player)) {
+    carrying.add(player);
+  } else if (carrying.delete(player)) {
+    rotAll(player);
+  }
+}
+
+function rotAll(player) {
   const { ItemIdentifiers } = core;
-  if (itemId !== ItemIdentifiers.STYMPHIKE_TARTARE) return;
   const inventory = player.getInventory();
   const items = inventory.getItems();
   for (let slot = 0; slot < items.length; slot++) {
@@ -250,6 +269,7 @@ function attach(pluginApi) {
   api.onCustomEvent("food:area", answerArea);
   api.onCustomEvent("potions:area", answerArea);
   api.onCustomEvent("food:refused", rotOutside);
+  api.onPlayerProcess(watchTartare);
 }
 
 module.exports = {

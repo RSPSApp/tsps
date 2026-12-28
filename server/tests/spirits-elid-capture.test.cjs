@@ -1508,7 +1508,8 @@ test("the statuette on its plinth completes the quest: the scroll, its jingle an
   const model = f.calls.find((call) => call.name === "sendItemOnInterfaces" && call.args[0] === ((SCROLL << 16) | 5));
   assert.deepEqual(model.args.slice(1), [STATUETTE, 400]);
   assert.deepEqual(positions, [[(SCROLL << 16) | 5, 78, 128]]);
-  assert.equal(jingles[0][0], 152);
+  assert.deepEqual(jingles[0], [152, 6325]);
+  assert.equal(jingles.filter(([id]) => id === 152).length, 1);
   assert.deepEqual([STATUETTE, SOLE, BALLAD, ANCESTRAL_KEY].map((id) => has(f, id)), [0, 0, 0, 1]);
   assert.equal(f.player.getBank(0).getAmount(STATUETTE), 0);
   assert.deepEqual(Object.keys(before).map((skill) => xp(f, skill) - before[skill]), [8000, 1000, 1000]);

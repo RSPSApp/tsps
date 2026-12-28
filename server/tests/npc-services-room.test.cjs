@@ -697,7 +697,7 @@ test('deferred Thormac enchanting preserves a newer native main shop', async t =
   assert.equal(new ShopDefinitionLoader().load(), true); core.ShopManager.initialize();
   const quest = QuestRuntime.getRegisteredQuests().find(q => q.key === 'scorpion_catcher'); assert.ok(quest);
   const ENCHANT = core.CacheDefinitions.getInterfaceId('thormac'); assert.equal(ENCHANT, 332);
-  const terminalText = "Yes, it'll cost you [20,000 / 30,000 / 40,000] coins for the materials needed though. Which sort of staff did you want enchanting?";
+  const terminalText = "Yes, it'll cost you 40,000 coins for the materials needed though. Which sort of staff did you want enchanting?";
   for (const mode of ['stationary enchant and close', 'direct shop', 'logout before deferred open', 'newer shop']) await t.test(mode, async child => {
     const f = actor(child), p = f.p, inv = f.inv;
     quest.setStage(p, quest.completionValue); assert.equal(quest.isComplete(p), true);
@@ -739,7 +739,7 @@ test('deferred Thormac enchanting preserves a newer native main shop', async t =
       assert.ok(current instanceof core.NpcDialogue || current instanceof core.PlayerDialogue);
       assert.ok(group === 231 || group === 217); const mount = sender.subInterfaceTargets.get(group);
       assert.ok(mount); assert.equal(sender.getSubInterfaceAt(mount.targetUid), mount);
-      assert.equal(manager.getOwner(), undefined); return {current, group};
+      assert.ok(manager.getOwner()); assert.equal(sender.getChatboxOwner(), manager.getOwner()); return {current, group};
     };
     const resume = () => ({type:'dialogue_continue', widgetId:(line().group << 16) | 5, childIndex:-1});
     const shopMount = () => {

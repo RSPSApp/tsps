@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Land of the Goblins",
+  "note": "2026-12-27, branch fix/land-of-the-goblins-temple-throw-out: a player in goblin form who puts something on in the Goblin Temple turns human at once and three ticks later is thrown out to the foot of the temple stairs with \"You are caught and thrown out of the Goblin Temple.\", over the same fade and ticks as the enclave throw-out (rsprox.net 1702, a normal world, ticks 4552-4558). A teleport there is called off and does the same, the form ending with the box (rsprox.net 1694 ticks 1279-1285, a house-portal teleport). Ours: only a player in goblin form is caught, goblin mail can still be put on, the called-off teleport plays nothing, and both boxes stay open for a click (as in 1702; in 1694 each is closed on the tick it opens). In the crypt, putting something on only ends the form with no throw-out, as the Wiki quest page says (\"you will change from goblin to human\"; no recording puts anything on there); a teleport from the crypt is still thrown out. Verified by server/tests/land-of-the-goblins-temple-throw-out.test.cjs. High Priest Bighead's cut second commandment (live goes on \"Enemies must die!' This mean we slay other races who not believe.\", 1694 tick 1115) is not in this change: it is fixed in the dumper by RSPSApp/osrsreboxed-db#268 and imported by RSPSApp/tsps#10901. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/land-of-the-goblins-temple-throw-out.test.cjs"
+  ]
+}

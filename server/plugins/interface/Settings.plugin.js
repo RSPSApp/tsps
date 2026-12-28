@@ -397,6 +397,8 @@ function answered(event, request, field) {
 
 /** setting id -> whether the player has unlocked the row. Rows not listed are never locked here. */
 const ROW_UNLOCKS = new Map([
+  // PK Skull Prevention: locked where the mode switches it off (script 2520: Deadman worlds).
+  [SKULL_PREVENTION_SETTING, (player) => !answered("skull-prevention:waived", { player, waived: false }, "waived")],
   // Deep Wilderness lever default option: any tier of the Wilderness Diary.
   [296, (player) => DIARY_TIERS.some((tier) => answered("diary:is-complete", { player, diary: "wilderness", tier, complete: false }, "complete"))],
   // Disable Phantom Muspah messages: Secrets of the North. Ours: script 2520 has no case for this
@@ -863,7 +865,7 @@ function choosePlayerAttackOption({ player, slot }) {
 }
 
 function toggleSkullPrevention({ player }) {
-  return toggleSetting(player, SKULL_PREVENTION_SETTING);
+  return refuseLockedSetting(player, SKULL_PREVENTION_SETTING) || toggleSetting(player, SKULL_PREVENTION_SETTING);
 }
 
 function chooseNpcAttackOption({ player, slot }) {

@@ -56,7 +56,8 @@ walks the whole quest on a stub. Dialogue wording comes from RSPSApp/osrsreboxed
   each on the click with its sound, the result in the ingredient's slot. The gardeners' seed
   hand-overs are item boxes (Bernald 3632, Elstan 3770, Lyra 4748, Kragen 5744).
 - **Lyra's and Kragen's crops:** once grown, "Perhaps I should check the onions/cabbages ..." and
-  varbit 968/971 = 2 (4684, 5678).
+  varbit 968/971 = 2 (4684, 5678). Crops planted before Lyra or Kragen asks do not count (Wiki), so
+  their allotment's own varbit (969/970, 974/975) stays 0 until one is planted after the request.
 - **The statues (6243-6852):** the trolley on a statue: the player steps aside, `human_pickupfloor`,
   the trolley stands where they stood, they go round and push the statue on (loaded at +13). Push,
   Pull and Big-push: `garden_statue_push` and `gt_cart_push` on the click, the trolley a tile a tick.

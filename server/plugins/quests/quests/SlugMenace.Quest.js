@@ -147,7 +147,6 @@ module.exports = function registerSlugMenaceQuest(api) {
   const CAVE_ENTRY_TILE = { x: 2324, y: 5104, z: 0 }; // ticks 1728, 1750
   /** Back through the passage: the tile west of the wall, not the wall's own (issue #4211 point 4; tick 1741). */
   const WALL_RETURN_TILE = { x: 2700, y: 9689, z: 0 };
-  const DEAD_SLUG_TILE = { x: 2352, y: 5096, z: 0 }; // tick 1823
   const MAYOR_SCAN_RANGE = 8;
 
   const DOOR_ZONE = { minX: 2343, maxX: 2358, minY: 5094, maxY: 5100, levels: [0] };
@@ -357,7 +356,6 @@ module.exports = function registerSlugMenaceQuest(api) {
   const EMPOWER_RUNECRAFT_XP = 2;
 
   let quest;
-  let groundItems;
   const pendingShape = new WeakMap();
   const promptedDoorScan = new Set();
   const savantAfterJorral = new Set();
@@ -1324,17 +1322,6 @@ module.exports = function registerSlugMenaceQuest(api) {
   // The dead sea slug and the fight
   // ==========================================================================
 
-  function syncDeadSlug(player) {
-    const current = stage(player);
-    if (current < STAGE_REPORTED || current > STAGE_GLUE || quest.isComplete(player)) return;
-    if (current === STAGE_GLUE && hasFlag(player, FLAG.FIXED_PAGE)) return;
-    if (held(player, DEAD_SEA_SLUG_ITEM_ID) || held(player, SEA_SLUG_GLUE_ITEM_ID)) return;
-    const position = new Location(DEAD_SLUG_TILE.x, DEAD_SLUG_TILE.y, DEAD_SLUG_TILE.z);
-    if (!groundItems.getGroundItem(player.getUsername(), DEAD_SEA_SLUG_ITEM_ID, position, player.getPrivateArea())) {
-      groundItems.registerLocation(player, new Item(DEAD_SEA_SLUG_ITEM_ID, 1), position);
-    }
-  }
-
   /** The pickup: slug2_haveslug, and Savant calls about it once the chatbox is free (ticks 1824-1844). */
   function handleGroundItemPickup({ player, groundItemId }) {
     if (!player || groundItemId !== DEAD_SEA_SLUG_ITEM_ID || quest.isComplete(player)) return;
@@ -1393,11 +1380,6 @@ module.exports = function registerSlugMenaceQuest(api) {
   // Lifecycle / journal / rewards
   // ==========================================================================
 
-  function handleStageChanged({ player, key }) {
-    if (key !== "the_slug_menace" || !player) return;
-    syncDeadSlug(player);
-  }
-
   function handleLogin({ player }) {
     if (!player) return;
     convertOldSave(player);
@@ -1406,7 +1388,6 @@ module.exports = function registerSlugMenaceQuest(api) {
     // gets it again.
     if (stage(player) === STAGE_TRANSLATED) armSavantAfterJorral(player);
     sendSlugVarps(player);
-    syncDeadSlug(player);
   }
 
   function handleLogout(event) {
@@ -1494,8 +1475,6 @@ module.exports = function registerSlugMenaceQuest(api) {
   api.persistAttribute(OLD_DOOR_REVEALED_ATTRIBUTE, 0);
   api.persistAttribute(OLD_MALEDICT_ASKED_ATTRIBUTE, 0);
 
-  groundItems = api.getItemOnGroundManager();
-
   quest = registerQuest(api, {
     key: "the_slug_menace",
     name: "The Slug Menace",
@@ -1530,7 +1509,6 @@ module.exports = function registerSlugMenaceQuest(api) {
   api.onCustomEvent("npc-dialogue:condition", handleChosenCondition);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
-  api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("quest:completed", handleCompleted);
   api.onCustomEvent("combat:damage-apply", handleDamageApply);
   api.onNpcInteraction("Holgart", { "Talk-to": talkToHolgart, Travel: travelWithHolgart });

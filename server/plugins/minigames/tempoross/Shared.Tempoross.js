@@ -115,6 +115,8 @@ const ANIM = {
   TETHER: 3705,
   UNTETHER: 832,
   REPAIR: 3676,
+  /** Cache `human_poh_build_imcando_hammer` (rsprox.com 50fb21eb09d34b6d9b3434a8d1e00634 tick 2909, a totem pole). */
+  REPAIR_IMCANDO: 8912,
   DOUSE: 2771,
   /** Cache `human_killerwatt_electricshock`: played on the targeted cannoneer at cast +4/+5 and on players within Chebyshev 1 of the crate at impact +0/+1 (31/31 rev 241-243 hits). */
   ELECTRIC_SHOCK: 3170,
@@ -322,6 +324,13 @@ function addXp(player, skill, amount) {
   player.getSkillManager().addExperiences(core().Skill[skill], amount);
 }
 
+/** Asks Construction. Wiki (Mast, 29 March 2021): a repair pays no Construction experience without a house. */
+function ownsHouse(player) {
+  const request = { player, owns: true };
+  api()?.emitCustomEvent?.("construction:owns-house", request);
+  return request.owns !== false;
+}
+
 function points(player) {
   return player.getPacketSender().getVarbit(VARBIT.POINTS);
 }
@@ -385,5 +394,5 @@ module.exports = {
   NPC, SPOT_IDS, LOC, ITEM, FISH, LOSABLE, VARBIT, VARP, INTERFACE, LOBBY_HUD, SCRIPT, ANIM, GFX, SOUND, JINGLE, MUSIC,
   OVERLAY_HUD_UID, OVERLAY_ATMOSPHERE_UID, CHUNK, RED, CYAN, PINK,
   loc, inBox, randomInt, pick, later, repeat, statement, doubleItemStatement, npcSays, fade, animate, makeGraphic, graphic, hasItem, baseLevel, addXp,
-  points, permits, xpBase, startAction, stopAction, actionOf, spam,
+  ownsHouse, points, permits, xpBase, startAction, stopAction, actionOf, spam,
 };

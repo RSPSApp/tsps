@@ -247,6 +247,7 @@ async function campfireHarness(t) {
     }),
     getItemOnGroundManager: () => ({
       getGroundItem: (_owner, id, loc) => ground.find(g => g.item.getId() === id && g.loc.equals(loc)) ?? null,
+      ownedBy: () => [],
       registerLocation(p, item, loc) {
         const stack = { item, loc, isPendingRemoval: () => false };
         (item.getId() === core.ItemIdentifiers.ASHES ? ashes : ground).push(stack);

@@ -187,6 +187,7 @@ import {
 import { KNOWN_WATER_TEXTURE_IDS } from "../../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
 import { RENDER_CONSTANTS } from "../constants";
+import { mapAreaAt, mapSquareInArea } from "../../MapAreas";
 
 export function sampleHeightAtExactPlane(host: WebGLOsrsRendererHost, worldX: number, worldZ: number, plane: number): number {
 
@@ -307,6 +308,7 @@ export function pickSceneTerrain(
 
         const visibleCount = host.mapManager.visibleMapCount | 0;
         const visibleMaps = host.mapManager.visibleMaps;
+        const area = host.sceneRaycaster?.mapAreaProvider?.();
         for (let i = 0; i < visibleCount; i++) {
             const map = visibleMaps[i] as WebGLMapSquare | undefined;
             if (!map || (uncut && (map.farOnly || map.interactionPlane >= 0))) continue;
@@ -314,6 +316,10 @@ export function pickSceneTerrain(
             const offsets = map.terrainPickTileOffsets;
             const vertices = map.terrainPickVertices;
             if (!offsets || !vertices || offsets.length <= 1 || vertices.length === 0) continue;
+
+            const squareInArea = area === undefined || host.mapManager.worldEntityMapIds.has(map.id)
+                ? 1 : mapSquareInArea(area, map.getRenderBaseTileX(), map.getRenderBaseTileY());
+            if (squareInArea < 0) continue;
 
             const effectiveRay = host.getWorldEntityAdjustedTerrainRay(ray, map);
             const baseX = map.getRenderBaseWorldX();
@@ -366,7 +372,9 @@ export function pickSceneTerrain(
 
                 const tileIndex = localY * mapTileSpan + localX;
                 const triStart = offsets[tileIndex] | 0;
-                const triEnd = offsets[tileIndex + 1] | 0;
+                const drawn = squareInArea === 1 ||
+                    mapAreaAt(map.getRenderBaseTileX() + localX, map.getRenderBaseTileY() + localY) === area;
+                const triEnd = drawn ? offsets[tileIndex + 1] | 0 : triStart;
                 for (let tri = triStart; tri < triEnd; tri++) {
                     const packedPlanes = map.terrainPickPlanes[tri] | 0;
                     if (planeOverride < 0 && packedPlanes >> 2 > selectLimit) {

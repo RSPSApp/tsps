@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Tai Bwo Wannai Trio",
-  "note": "2026-12-24, branch fix/jogre-bones-ground: Lighting Jogre bones burns the bones that were put down, whatever else lies on the tile (ours; no source shows two piles). Verified by server/tests/tai-bwo-wannai-trio-capture.test.cjs and a server run over the agent MCP. Task statuses unchanged."
-}

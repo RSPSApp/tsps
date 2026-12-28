@@ -1864,7 +1864,7 @@ test("the cache Shrine of Ralos Bask action restores Prayer without reducing boo
     assert.equal(bask({ player }), true);
     assert.equal(player.skills.getCurrentLevel(Skill.PRAYER), Math.max(current, 70));
     const restored = current < 70;
-    assert.deepEqual(player.messages, [restored ? "You recharge your Prayer points." : "You already have full Prayer points."]);
+    assert.deepEqual(player.messages, [restored ? "You recharge your Prayer Points." : "You already have full Prayer Points."]);
     assert.deepEqual(player.animations, restored ? [645] : []);
     assert.equal(player.sent.filter(([type, id]) => type === "sendSoundEffect" && id === 2674).length, restored ? 1 : 0);
     if (restored) assert.equal(player.prayerPointDrain, 0, "praying clears the drain counter (b0ffb7704)");

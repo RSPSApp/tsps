@@ -35,6 +35,32 @@ module.exports = function createSuit(api, ids, state, hooks = {}) {
 
   const inSuit = (player) => suited.has(player);
   const transformed = (player) => suited.get(player)?.ready === true;
+  /** A penguin who is not already climbing out of the suit. */
+  const settled = (player) => transformed(player) && !suited.get(player).leaving;
+
+  /**
+   * The penguin takes another of the quest's forms (an instrument played), or its own back; nothing once out of the suit.
+   * `stance`: the seq the form stands in, with no turn, walk or run (t2210), until the next form or the end of the suit.
+   */
+  function setForm(player, npcId, stance = null) {
+    if (!transformed(player)) return;
+    const entry = suited.get(player);
+    dropStance(player, entry);
+    if (stance !== null) {
+      entry.stance = { playing: [stance, -1, -1, -1, -1, -1, -1], before: player.getRenderAnimations() };
+      player.setRenderAnimations(entry.stance.playing);
+    }
+    player.setNpcTransformationId(npcId);
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
+  }
+
+  /** Puts back what the player stood in before (the course's swim), unless something else has changed it since. */
+  function dropStance(player, entry) {
+    const stance = entry?.stance;
+    if (!stance) return;
+    entry.stance = null;
+    if (player.getRenderAnimations() === stance.playing) player.setRenderAnimations(stance.before);
+  }
 
   function handsFree(player) {
     const items = player.getEquipment().getItems();
@@ -104,6 +130,7 @@ module.exports = function createSuit(api, ids, state, hooks = {}) {
    */
   function clear(player, { keepSuit = true } = {}) {
     const entry = suited.get(player);
+    dropStance(player, entry);
     suited.delete(player);
     cancelGreeting(player);
     state.varbit(player, VARBIT.TRANSMOG, 0);
@@ -177,6 +204,7 @@ module.exports = function createSuit(api, ids, state, hooks = {}) {
   /** A logout there keeps the suit worn (ours: no recording logs out in it), so the next login is still a penguin. */
   function loggedOut({ player }) {
     if (suited.get(player)?.ready && unlimited(player.getLocation())) {
+      dropStance(player, suited.get(player));
       suited.delete(player);
       cancelGreeting(player);
       return;
@@ -222,6 +250,7 @@ module.exports = function createSuit(api, ids, state, hooks = {}) {
     const child = (event.childId ?? event.buttonId) & 0xffff;
     const move = EMOTES[child];
     if (!move || !transformed(player)) return false;
+    if (hooks.isPlaying?.(player)) return true;
     player.performAnimation(new Animation(move.seq));
     const greeting = greetings.get(player);
     if (!greeting) return true;
@@ -306,7 +335,7 @@ module.exports = function createSuit(api, ids, state, hooks = {}) {
   }
 
   return {
-    inSuit, transformed, handsFree, capeFree, hasSuit, putOn, takeOff, drop, beginGreeting, cancelGreeting,
+    inSuit, transformed, settled, setForm, handsFree, capeFree, hasSuit, putOn, takeOff, drop, beginGreeting, cancelGreeting,
     greetingActive: (player) => greetings.has(player), register, emote, equip, moved,
   };
 };

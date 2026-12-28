@@ -806,7 +806,7 @@ test("t2093-2103: King Arthur dubs the player: 6 quest points, 1,000 Firemaking 
   const MODEL = (153 << 16) | 5;
   assert.equal(sent(encodeWidgetSetItem(MODEL, I.EXCALIBUR, 400)), 1, "Excalibur at zoom 400");
   assert.equal(sent(encodeWidgetSetPosition(MODEL, 78, 128)), 1, "placed at 78,128");
-  assert.equal(sent(encodePlayJingle(153, 0)), 1, "jingle 153");
+  assert.equal(sent(encodePlayJingle(153, 9955)), 1, "jingle 153");
   const again = await play(f, () => h.talk(f, arthur), ["I am weary of questing for the time being..."]);
   assert.equal(again[0], "PLAYER: Now I am a knight of the round table, do you have any more quests for me?");
   assert.equal(f.player.getSkillManager().getExperience(h.core.Skill.FIREMAKING) - xp, 1000, "rewarded once");

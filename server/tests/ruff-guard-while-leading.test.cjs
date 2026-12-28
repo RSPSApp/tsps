@@ -6,6 +6,7 @@ Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManager');
 const { getRegisteredQuests } = require('../plugins/quests/QuestRuntime');
+const playRequest = require('./helpers/ruff-talks-stand-in.cjs');
 const core = PluginManager.getCoreApi();
 const QUEST_GUARD = 16493, STAGE_LEADING = 20;
 before(async () => require('../dist/game/cache/CachePipeline').CachePipeline.initialize(require('node:path').resolve(__dirname, '..')));
@@ -15,6 +16,7 @@ function register() {
   const api = new Proxy({
     core: { ...core, TaskManager: { submit(task) { task.setRunning(true); } } },
     onNpcInteraction(name, actions) { named.set(name, actions); },
+    emitCustomEvent(name, event) { if (name === 'npc-dialogue:start') playRequest(api, event); },
     log() {}, persistAttribute() {},
   }, { get: (target, key) => key in target ? target[key] : () => {} });
   require('../plugins/quests/quests/ARuffSituation.Quest')(api);
@@ -23,11 +25,11 @@ function register() {
 
 function player() {
   const attrs = new Map();
-  const sender = new Proxy({}, { get: (_, method) => method === 'getVarp' ? () => 0 : () => sender });
+  const sender = new Proxy({}, { get: (_, method) => method === 'getVarp' ? () => 0 : playRequest.sender[method] ?? (() => sender) });
   const p = {
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getUsername: () => 'RuffTester', getDisplayName: () => 'RuffTester', getIndex: () => 1, isPlayerBot: () => false,
-    getPacketSender: () => sender, getInterfaceId: () => -1, getInventory: () => ({ getAmount: () => 0 }),
+    getPacketSender: () => sender, ...playRequest.player, getInventory: () => ({ getAmount: () => 0 }),
     getLocation: () => new core.Location(3180, 3425, 0), getMovementQueue: () => ({ reset() {} }), setPositionToFace() {},
     sendMessage() {}, getDialogueManager: () => manager,
   };

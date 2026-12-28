@@ -1,6 +1,6 @@
 // After yarn build: node --test tests/canoes.test.cjs
 const assert = require("node:assert/strict");
-const { test, before } = require("node:test");
+const { test, before, beforeEach } = require("node:test");
 const freeToAct = require("./free-to-act.cjs");
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
@@ -20,6 +20,8 @@ const axe = { id: 1359, requiredLevel: 41, tier: 6, animationId: 867 };
 const tasks = [];
 const events = [];
 const prompts = [];
+const worldPlayers = new Set();
+const worldObjects = new Set();
 let members = true;
 let tick = 0;
 class CountdownTask {
@@ -47,16 +49,40 @@ function until(done, max = 20) {
   for (let n = 0; n <= max; n++) { if (done()) return n; advance(1); }
   assert.fail(`not done after ${max} ticks`);
 }
+beforeEach(() => { worldPlayers.clear(); worldObjects.clear(); });
 before(async () => {
   await CachePipeline.initialize(require("node:path").resolve(__dirname, ".."));
-  plugin.register({
-    core: {
-      CacheDefinitions, Skill, Animation, Location, GameObject, CountdownTask, PrivateArea, Item, ChatType,
-      DialogueChainBuilder: class { add() { return this; } }, NpcDialogue: class {},
-      Boundary: class {},
-      TaskManager: { submit: (task) => tasks.push(task), cancelTasks: (key) => { for (let i = tasks.length - 1; i >= 0; i--) if (tasks[i].key === key) tasks.splice(i, 1); } },
-      WorldDefinition: { isMembersWorld: () => members },
+  const core = {
+    CacheDefinitions, Skill, Animation, Location, GameObject, CountdownTask, PrivateArea, Item, ChatType,
+    DialogueChainBuilder: class { add() { return this; } }, NpcDialogue: class {},
+    Boundary: class {},
+    TaskManager: { submit: (task) => tasks.push(task), cancelTasks: (key) => { for (let i = tasks.length - 1; i >= 0; i--) if (tasks[i].key === key) tasks.splice(i, 1); } },
+    WorldDefinition: { isMembersWorld: () => members },
+    World: {
+      forEachNetworkPlayer: (visit) => { for (const other of worldPlayers) if (other.isRegistered()) visit(other); },
+      getObjects: () => [...worldObjects],
     },
+    ObjectManager: {
+      objectsAt: (location) => [...worldObjects].filter((object) => object.getLocation().equals(location)),
+      replaceInPlace: (outgoing, incoming) => {
+        worldObjects.delete(outgoing);
+        core.ObjectManager.register(incoming, true);
+      },
+      register: (object, update) => {
+        for (const other of [...worldObjects]) {
+          if (other.getType() === object.getType() && other.getLocation().equals(object.getLocation()) && other.getOwner() === object.getOwner()) worldObjects.delete(other);
+        }
+        worldObjects.add(object);
+        if (update) core.World.forEachNetworkPlayer((viewer) => viewer.getPacketSender().sendObject(object));
+      },
+      deregister: (object, update) => {
+        worldObjects.delete(object);
+        if (update) core.World.forEachNetworkPlayer((viewer) => viewer.getPacketSender().sendObjectRemoval(object));
+      },
+    },
+  };
+  plugin.register({
+    core,
     persistAttribute() {}, onObjectInteraction() {}, onNpcsInteraction() {}, onNpcDialogueCondition() {}, onInterfaceActionClick() {}, onCustomEvent() {}, onPlayerLogin() {}, onPlayerLogout() {}, onPlayerBeforeDeath() {},
     spawnNpc: (spawn) => {
       const npc = { spawn, flags: new Set(), steps: [], getMovementQueue: () => ({ addSteps: (at) => npc.steps.push(at) }), setFlag: (flag) => npc.flags.add(flag), isRegistered: () => false };
@@ -99,6 +125,7 @@ function player(station = stations[0], woodcutting = 99) {
   const movement = { reset: () => movement, setBlockMovement: (value) => { p.blocked = value; return movement; },
     canWalkTo: () => true, stepWhileHeld: (dx, dy) => { p.held = [dx, dy]; return true; } };
   walkers.add(p);
+  worldPlayers.add(p);
   const sender = new Proxy({ sendVarbit: (id, value) => { vars.set(id, value); p.varbits.push([tick, id, value]); }, sendConfig: (id, value) => varps.set(id, value), getVarbit: (id) => vars.get(id) ?? 0, getVarp: (id) => varps.get(id) ?? 0 }, { get: (o, key) => o[key] ?? ((...args) => { p.packets.push([key, ...args]); return sender; }) });
   return freeToAct(p);
 }
@@ -134,9 +161,11 @@ test("cache station transforms, native interfaces and every axe carving animatio
   }
 });
 
-test("a Trailblazer Reloaded Dragon axe (or) carves with the first Trailblazer axe's animation, for the cache has none of its own", () => {
+for (const [name, id] of [["Trailblazer Reloaded Dragon axe (or)", 30352], ["Infernal axe (or)", 25066], ["uncharged Infernal axe (or)", 25371],
+  ["Trailblazer Reloaded Infernal axe (or)", 30347], ["uncharged Trailblazer Reloaded Infernal axe (or)", 30348]])
+test(`the ${name} carves with the first Trailblazer Dragon axe (or)'s animation, for the cache has no ordinary carving of its own`, () => {
   const usual = { ...axe };
-  Object.assign(axe, require("../plugins/skills/Woodcutting.plugin").AXES.find((a) => a.id === 30352));
+  Object.assign(axe, require("../plugins/skills/Woodcutting.plugin").AXES.find((a) => a.id === id));
   const oldRandom = Math.random;
   Math.random = () => 0;
   try {

@@ -65,7 +65,11 @@ The full-plugin decoded Eat tests for same-name cabbage variants, energy restora
   allowed ("The blighted manta ray can be eaten only in the Wilderness."; the rule is
   `plugins/items/BlightedItems.js`: the Wilderness, Ferox Enclave, the Mage Arena bank, PvP worlds,
   Castle Wars, Clan Wars and Soul Wars), and a whole pineapple ("You can't eat it whole; maybe you should cut it
-  up.").
+  up."). An item whose Wiki page gives a reason not to eat or drink it only says that reason (`inedible`). Recorded is the
+  shrunk ogleroot, whose reason is a message box (rsprox.net 3249 tick 7591, revision 233, normal world 367). The others
+  follow the Wiki's words: "message" is a chat line, "says" the player's own line in the chatbox. Ours: the sacred eel's as
+  a chat line and the sulphur and shielding potions' as a line of dialogue, where the Wiki says only "a message" and
+  "exclaim".
 - **Events:** `food:eating` (`{ player, itemId }`) once a bite is going ahead, before its effects; `food:eaten` (`{ player, itemId, heal }`) after every bite.
 
 ## The data
@@ -135,6 +139,10 @@ separate audits; this correction does not establish complete food/potion parity.
 | `sayWhenHealed` | `true`: say `say` only when the bite restored Hitpoints (the Ugthanki kebab's "Yum!"). |
 | `countsEaten` | `false`: eating it leaves the `tracking_food_eaten` varp alone (the Halloween 2020 candies). A drink (`"option": "Drink"`) never counts. |
 | `refuse` | The item can't be eaten; this is the message. |
+
+`inedible`, next to the food rows, maps an item's name to what its Eat option gives, or its `"option": "Drink"`: a chat
+`message`, a message `box`, or a line the player `says`. Its items are not food: a looting bag, a loot key or a bot does
+not count them as food, as it does a food row with `refuse`.
 
 ## Ours, not live
 

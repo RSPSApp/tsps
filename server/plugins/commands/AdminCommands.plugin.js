@@ -456,9 +456,15 @@ const SPAWN_OP_X = SPAWN_OP_AMOUNTS.length + 1;
 const MAX_SPAWN_AMOUNT = 2147483647;
 const spawnSearches = new WeakMap();
 
+// The armed pick says what is searched, so a tool answering it knows it takes an id. Each pick arms a new action
+// object (the input handler clears the one it called); they share a token so the open search's question stays theirs.
+function armSpawnSearch(player, search, searchToken = {}) {
+  player.setEnteredSyntaxAction({ search, searchToken, execute: (input) => spawnSearchPick(player, input) });
+}
+
 function openSpawnSearch(player, title, spawn) {
   spawnSearches.set(player, spawn);
-  player.setEnteredSyntaxAction({ execute: (input) => spawnSearchPick(player, input) });
+  armSpawnSearch(player, title === NPC_SEARCH_TITLE ? "npc" : "item");
   player.getPacketSender().sendInterfaceScript(SEARCH_SCRIPT, [title, 0, -1, 0]);
 }
 
@@ -492,7 +498,8 @@ function spawnSearchPick(player, input) {
   }
   // Re-arm: the client keeps the results open, so later picks must still reach us
   // (the input handler clears the action unless it was replaced during the call).
-  player.setEnteredSyntaxAction({ execute: (next) => spawnSearchPick(player, next) });
+  const armed = player.getEnteredSyntaxAction();
+  if (armed) armSpawnSearch(player, armed.search, armed.searchToken);
   if (op === SPAWN_OP_X) {
     player.setEnteredAmountAction({ execute: (amount) => spawnEnteredAmount(spawn, amount, id) });
     player.getPacketSender().sendEnterAmountPrompt("Enter the amount to spawn.");

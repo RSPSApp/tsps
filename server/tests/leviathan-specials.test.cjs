@@ -29,6 +29,29 @@ test('the rocks that shatter fall on every tile they were recorded on, the edge 
   assert.deepEqual([...fell].sort(), RECORDED);
 });
 
+test('the awakened boss drops as many rocks that shatter as in one of its recorded falls, the ordinary boss and the quest\'s 11 to 30', t => {
+  // rsprox 100, 788, 1751 and 3285, 38 falls: [rocks, falls].
+  const recorded = [[9, 1], [11, 1], [12, 1], [13, 2], [14, 2], [15, 7], [16, 2], [17, 1], [18, 2], [19, 3], [20, 1], [21, 3], [22, 1], [24, 2], [25, 1], [26, 3], [28, 2], [29, 1], [31, 1], [32, 1]];
+  const { awakened, normal, questFight } = require('../plugins/bosses/data/leviathan.json');
+  assert.deepEqual(awakened.fallingBreakCounts, recorded.flatMap(([rocks, falls]) => Array(falls).fill(rocks)));
+  assert.deepEqual([normal.fallingBreakCounts, questFight.fallingBreakCounts], [undefined, undefined]);
+  // The chance that 1,000 falls miss a count is below one in 10^10.
+  for (const [mode, counts] of [[true, recorded.map(([rocks]) => rocks)], [false, Array.from({ length: 20 }, (_, n) => 11 + n)]]) {
+    const h = H.harness(t, mode), seen = new Set();
+    h.fight.nextAttack = Infinity;
+    let rocks = 0;
+    const sender = new Proxy({}, { get: (_, name) => name === 'sendGraphic' ? graphic => { if ([2475, 2476].includes(graphic.getId())) rocks++; } : () => sender });
+    h.p.getPacketSender = () => sender;
+    for (let fall = 0; fall < 1000; fall++) {
+      rocks = 0;
+      h.fight.hazards.fallingBreaks();
+      seen.add(rocks);
+      h.step(9);
+    }
+    assert.deepEqual([...seen].sort((a, b) => a - b), counts, mode ? 'awakened' : 'ordinary');
+  }
+});
+
 test('recorded roar rubble uses falling-stay graphics and lands seven ticks later with permanent first-roar tells', t => {
   const h = H.harness(t), graphics = [];
   h.fight.nextAttack = Infinity;
@@ -40,7 +63,7 @@ test('recorded roar rubble uses falling-stay graphics and lands seven ticks late
   h.fight.hazards.roar();
   const stays = () => graphics.filter(([id]) => id >= 2477 && id <= 2480);
   assert.deepEqual(stays(), [[2479, 50, [2077,6378]], [2479, 50, [2082,6365]], [2479, 50, [2081,6379]]]);
-  // rsprox 227: 11-30 shattering rocks (2475/2476 at 20/50/80 cycles) fall beside the staying ones.
+  // Shattering rocks (2475/2476 at 20/50/80 cycles; recorded 7 to 38, here 11 to 30) fall beside the staying ones.
   const breaks = graphics.filter(([id]) => id === 2475 || id === 2476);
   assert.equal(breaks.length, 21);
   assert.ok(breaks.every(([, delay, at]) => [20, 50, 80].includes(delay) && h.fight.hazards.floor.has(at.join(','))));

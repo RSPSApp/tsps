@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Shades of Mort'ton",
+  "note": "2026-12-27, branch fix/mortton-sacred-flame-vial-slots. Sacred oil and serum 208 replace the processed vial in place. https://rsprox.com/recordings/ea2716803db74e4eaff10031ee015b01/?from=51&to=175#t173 shows slot 3 cleared at 51 and oil staying in slot 4 at 173. https://rsprox.com/recordings/5da7a0577277491b8173df00b3aa4767/?from=235&to=243#t240 shows oil then serum four ticks apart. Earlier gaps for serum tested locally. Dose order unchanged. All four quest tasks unchanged. Live web and RuneLite unchecked.",
+  "implementedIn": ["server/plugins/quests/quests/ShadesOfMortton.Quest.js", "server/tests/shades-flame-capture.test.cjs"]
+}

@@ -328,6 +328,7 @@ test('phase 2 on the hit that takes Dusk below a third (recorded): he leaps sout
   assert.equal(dusk.anims.at(-1), ids.seqs.special);
   assert.deepEqual(player.said, ['Arghhh!']);
   assert.equal(tasks.length > 0, true, 'the fling is a forced movement');
+  assert.equal(player.forced.getDirection(), 2, 'live sends angle 0 (south), which is direction 2');
   ticks(fight, player, 2);
   assert.deepEqual(player.locAnims.at(-1), [roof.bell, ids.seqs.bell], 'the bell swings');
   // His next attack 11 ticks after the leap: beside his new south side, the cone and the flames toward the player.

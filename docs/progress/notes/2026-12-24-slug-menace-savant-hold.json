@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Slug Menace",
-  "note": "2026-12-24, Using an item while a scene's lines show no longer closes the talk, which left the player unable to move (in the last scene, after the Slug Prince). Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/slugmenace/Scenes.SlugMenace.js",
-    "server/tests/slug-menace-prince-death.test.cjs"
-  ]
-}

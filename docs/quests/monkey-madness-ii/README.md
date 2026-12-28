@@ -52,6 +52,18 @@ Ours: each guard's stretch and the three ticks at its ends; the sight, which is 
 the two ahead of him along the walkway (it covers every "semi-safespot" on the map and leaves its
 safespots, apart from the vine's two bank tiles on y 5409, free); and the landing beside the boat's guard.
 
+### Agility experience in Kruk's Dungeon
+
+rsprox captures (241/900138, main world, ticks 9-147): the wall support, the rocky ledge, each
+jump onto a pillar, the pressure pad and the log each give 5 Agility experience. It comes as the player is let
+go, two ticks after the last move; a pad pays one tick after the dive, a tick before the player is let go. A jump onto a
+pillar lets the player go the same way, and a walk click on that tick steps on the next; the next jump, clicked on that
+tick or a tick later, comes 4 ticks after the last (ticks 42-62 and 73-97). The squeeze (ticks 116-118) gives none,
+and neither does walking off the last pillar (ticks 99-105). The Wiki has no figure for any of them.
+
+Not recorded, so they give nothing here: the vines (swing and walk-on), the gaps, the slopes of the tank route,
+the monkeybars and a failed crossing.
+
 ### Kruk's form and Glough's laboratory (Chapter III)
 
 The trapdoor takes any greegree off, and greegrees work again by the monkeybars ([docs](../../greegrees.md)).
@@ -107,6 +119,7 @@ inside count; the cave's static gorillas stay for everyone else and after the qu
 tiles of the static gorillas of the same cave), that what is left outside goes when both pairs are beaten, and that a
 player who leaves, logs out or dies is put in a fresh copy that holds only what is still to be beaten (the kills are
 saved). A logout is saved at the real cavern's landing. A death puts the grave (and, for an Ultimate Ironman, the drops) outside the instance, on the tile at the cavern's entrance where the rope leads out (Wiki, Quick guide: the gravestone stands outside the instance next to Garkor; the exact tile is ours), where a player at this stage can walk to it. A Hardcore Ironman's death there is an ordinary one. A save made at the real cavern at this point of the quest is put into a copy at the next login.
+Once Glough is beaten, the cavern's Enter is the recorded teleport to the real cavern, with its demonic gorillas, and no copy is made.
 
 ### Glough (Chapter V)
 

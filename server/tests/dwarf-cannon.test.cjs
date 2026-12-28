@@ -980,7 +980,9 @@ test("6782: a cannon miss stays zero and never rolls the owner's worn weapon eff
   const weaponRoll = t.mock.method(core.CombatFactory, 'getHitDamage', () => { throw new Error('cannon rolled worn weapon'); });
   const weaponEffects = t.mock.method(PluginManager, 'emitCombatHitDamage', () => { throw new Error('cannon triggered worn weapon effect'); });
   t.mock.method(core.AccuracyFormulasDpsCalc, 'rollAccuracy', () => false);
+  p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.RUNE_SCIMITAR));
   Firing.shoot(cannon, p, npc);
+  assert.equal(npc.getCombat().getHitQueue().getPendingHitsFrom(p)[0].getAttackWeapon(), null, 'a cannonball names no weapon');
   runTicks(p, 2);
   assert.equal(weaponRoll.mock.calls.length, 0);
   assert.equal(weaponEffects.mock.calls.length, 0);

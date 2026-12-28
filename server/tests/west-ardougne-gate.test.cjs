@@ -159,7 +159,11 @@ function clickLeaf(player, [id, x, y]) {
   new ObjectActionPacketListener().executeAction(player, id, x, y, 1);
 }
 
-const attributesOf = (player) => JSON.stringify(PlayerSave.fromPlayer(player).attributes);
+/** The saved attributes, without the time of the save that the potion timers add to every one. */
+function attributesOf(player) {
+  const { "potions:paused-at": savedAt, ...attributes } = PlayerSave.fromPlayer(player).attributes;
+  return JSON.stringify(attributes);
+}
 
 test("the map places the four closed leaves the tests rely on", () => {
   settle();

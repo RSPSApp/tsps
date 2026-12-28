@@ -3,7 +3,7 @@
 // core: every plugin, the real encounters (`echo-boss:start`), real League V and VI characters, real hits and
 // deaths. From the Leagues V recordings (rsprox 227): Toppling the Diarchy and Rapid Succession (89 tick 5351,
 // 910295 tick 17779, 910414 tick 3771, 910477 ticks 2248 and 3012; neither in 11 kills of 910469, Prime never
-// hurt), Ghost Buster (910490 tick 2151), and no Corrupted Gauntlet speed task (910289-910661).
+// hurt), A Frozen King (910520 tick 17425), Ghost Buster (910490 tick 2151), and no Corrupted Gauntlet speed task (910289-910661).
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -128,6 +128,28 @@ test("a king the player never hurt doesn't count", (t) => {
   const pair = kings(t, 5);
   assert.deepEqual(killKings(pair, { supreme: 139 }, "rex"), { supreme: 2, rex: 3 });
   assert.deepEqual([done(pair.player, TOPPLING), done(pair.player, RAPID)], [false, false], "Prime unhurt");
+});
+
+test("A Frozen King: Rex struck last while he is held, not once he is free or with another king struck last", (t) => {
+  const FROZEN = "A Frozen King";
+  const kill = (last, freeze, thaw = false) => {
+    const run = kings(t, 5), { rex } = run.session.kings;
+    strike(run.player, run.session.kings.supreme, 20);
+    strike(run.player, rex, 20);
+    if (freeze) CombatFactory.freeze(rex, 20, undefined, run.player);
+    if (freeze) assert.ok(rex.getTimers().has(core.TimerKey.FREEZE), "held");
+    if (thaw) rex.getTimers().cancel(core.TimerKey.FREEZE);
+    strike(run.player, run.session.kings[last], run.session.kings[last].getHitpoints());
+    for (let i = 0; i < 6; i++) tick();
+    return run;
+  };
+  const run = kill("rex", true);
+  assert.equal(done(run.player, FROZEN), true);
+  const at = (text) => run.messages.findIndex((message) => message.includes(text));
+  assert.ok(at("Dagannoth Kings (Echo)") < at(FROZEN), "after the Echo kill count");
+  assert.equal(done(kill("rex", false).player, FROZEN), false, "never held");
+  assert.equal(done(kill("rex", true, true).player, FROZEN), false, "free again");
+  assert.equal(done(kill("prime", true).player, FROZEN), false, "Prime struck last");
 });
 
 test("Prime or Supreme struck last: Rex goes with Supreme, or all three at once", (t) => {

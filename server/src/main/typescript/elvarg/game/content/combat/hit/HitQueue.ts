@@ -164,6 +164,17 @@ export class HitQueue {
         this.drainDamage(currentCycle, hold > currentCycle);
     }
 
+    /**
+     * The ordinary attacks due with the hit now landing no longer land: for a hit that puts its target out of reach,
+     * as `process` skips an attack whose target already is. Damage queued by itself still lands, and so does the rest
+     * of an attack that began earlier (dragon claws' last two splats).
+     */
+    dropDueAttacks(): void {
+        for (const damage of this.pendingDamage) {
+            if (!damage.hasAttackBegun()) damage.dropAttack();
+        }
+    }
+
     private drainDamage(currentCycle: number, stalled: boolean): void {
         const character = this.character;
         const held: HitDamage[] = [];
@@ -171,10 +182,13 @@ export class HitQueue {
         const ownHeld = this.ownHeldUntil > currentCycle;
         while (this.pendingDamage.length > 0) {
             const damage = this.pendingDamage.shift()!;
+            // Something it set off ended its attack (HitDamage.dropAttack, dropDueAttacks).
+            if (damage.isDropped()) continue;
             if (ownHeld || (stalled && HitQueue.incomingFromOther(damage, character))) {
                 held.push(damage);
                 continue;
             }
+            damage.markLanded();
             character.addTickHit(this.applyDamage(damage));
         }
         // clearIncoming ran while the drain was going (a phoenix necklace fired): the held hits were
@@ -317,6 +331,20 @@ export class HitQueue {
 
     getQueuedDamage(): number {
         return this.pendingDamage.reduce((total, hit) => total + hit.getDamage(), 0);
+    }
+
+    /**
+     * The queued damage that lands before `hit`'s own, all of it for a hit not queued yet: at the hitpoints left or
+     * more, `hit` lands on a dead owner.
+     */
+    getDamageAheadOf(hit: PendingHit): number {
+        const own = hit.getHits();
+        let damage = 0;
+        for (const queued of this.pendingDamage) {
+            if (own.includes(queued)) break;
+            damage += queued.getDamage();
+        }
+        return damage;
     }
 
     getAccumulatedDamage(): number {

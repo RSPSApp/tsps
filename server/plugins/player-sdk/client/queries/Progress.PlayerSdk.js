@@ -38,8 +38,9 @@ class SdkQueriesProgress {
   /**
    * The quest list and its overviews: `{ name, state, members, difficulty, requirements, startNpc, start }` per quest. `state` is
    * "not_started", "in_progress" or "complete" (the quest's var as sent, against the cache row's states); `requirements`
-   * (`skills` by name, `quests` by name, `questPoints`, `combat`) is in `unmetRequirements`' shape; `start` is the overview's
-   * "Show on Map" point. `query`: `name` (one quest), `state` (only quests in it).
+   * (`skills` by name, `quests` by name, `questPoints`, `combat`) is in `unmetRequirements`' shape, without Defence
+   * levels on the permanent Deadman world; `start` is the overview's "Show on Map" point.
+   * `query`: `name` (one quest), `state` (only quests in it).
    */
   questStates(query = {}) {
     return require("../mirror/ClientQuests.PlayerSdk").questStates(this.core, track(this.player(), this.core.World).widgets.vars, query);

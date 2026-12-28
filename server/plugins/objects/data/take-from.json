@@ -1,5 +1,5 @@
 {
-  "$comment": "Scenery that hands out one item per click, by cache loc name (docs/free-item-scenery.md). 'empty': one take in how many empties it, the loc it is then for everybody, and the ticks until it is back. 'unless': no item for a player who has one already ('carried': this item in the inventory; 'pickaxe': any pickaxe, worn or in the inventory), who gets 'again'. 'tile': the only placement that holds anything. 'box': its lines come in a dialogue box, not in the chat.",
+  "$comment": "Scenery that hands out one item per click, by cache loc name (docs/free-item-scenery.md). 'empty': one take in how many empties it, the loc it is then for everybody, and the ticks until it is back. 'unless': no item for a player who has one already ('carried': this item in the inventory; 'pickaxe': any pickaxe, 'axe': anything of the cache's axe category, both worn or in the inventory), who gets 'again'. 'tile': the only placement that holds anything. 'box': its lines come in a dialogue box, not in the chat. 'sound': played with the take.",
   "scenery": [
     {
       "loc": "lunar_pirate_apple_barrel_apples", "name": "Barrel", "option": "Take-from", "item": "cooking_apple",
@@ -36,6 +36,14 @@
       "again": "You search the sack but find nothing.",
       "full": "You search the sack and find a knife but you don't have room to take it.",
       "source": "Wiki Sack (Wilderness), oldid=15209290; the lines are ours, after the coops' and the crates' recorded ones"
+    },
+    {
+      "loc": "log_withaxe", "name": "Logs", "option": "Take-axe", "item": "bronze_axe",
+      "empty": { "loc": "log_withoutaxe", "oneIn": 1, "ticks": 49 },
+      "unless": "axe", "box": true, "sound": 2733,
+      "taken": "You take a bronze axe from the logs.",
+      "again": "You already have an axe.",
+      "source": "rsprox 226/1695 ticks 8995-9046; refusal 241/911405 tick 697; Wiki Logs (bronze axe), oldid=15371887"
     }
   ]
 }

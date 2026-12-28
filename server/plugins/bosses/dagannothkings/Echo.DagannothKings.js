@@ -11,6 +11,7 @@
 const Common = require("./Common.DagannothKings");
 const Hud = require("./Hud.DagannothKings");
 const EchoFight = require("./EchoFight.DagannothKings");
+const KillingHit = require("../../achievements/combatachievements/KillingHit.CombatAchievements");
 const BOSS = "dagannoth-kings";
 const KINGS = { rex: Common.REX_ID, prime: Common.PRIME_ID, supreme: Common.SUPREME_ID };
 const KING_ORDER = ["rex", "prime", "supreme"];
@@ -190,12 +191,13 @@ function kingGone({ npc }) {
 }
 
 /**
- * The kings' two Combat Achievements about dying together, once the kill has counted and every king the
+ * The kings' Combat Achievements an Echo kill finishes, once the kill has counted and every king the
  * player damaged is gone. Recorded in Leagues V (rsprox 227): only kings the player damaged count, however
  * early in the encounter. Eleven kills in 910469 where Prime was never hurt completed neither task.
  * - Rapid Succession: all three; sharing one pool, they are always within the 9 seconds.
  * - Toppling the Diarchy: Rex and another gone on one tick (910477: not on kill 12, where each went on a tick
  *   of its own, nor on kill 13, where Prime went with Rex unhurt; done on kill 14, both hurt).
+ * - A Frozen King: Rex struck last, while held in place (910520 tick 17425).
  */
 function judgeTasks(session) {
   if (session.ended || !session.credited) return;
@@ -206,6 +208,7 @@ function judgeTasks(session) {
   const { rex } = session.kings;
   if (damaged.includes(rex) && damaged.some((king) => king !== rex && session.gone.get(king) === session.gone.get(rex))) done("Toppling the Diarchy");
   if (damaged.length === KING_ORDER.length) done("Rapid Succession");
+  if (KillingHit.whileHeld(rex)) done("A Frozen King");
 }
 
 function recover({ player }) { if (!player.getAttribute(RETURN_ATTRIBUTE) || sessions.has(player)) return; player.setAttribute(RETURN_ATTRIBUTE, null); player.moveTo(Common.location(Common.OUTSIDE_TILE)); Common.api.emitCustomEvent("persistence:save", { player, reason: "echo-dagannoth-kings-recovery" }); }

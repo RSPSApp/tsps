@@ -206,10 +206,10 @@ export class WebGPUOverlays {
      * what stands on it, so a loot beam's translucent glow blends over an item; drawn after it,
      * the glow's depth hid the item (issue 2003). WebGL draws them with their map, also first.
      */
-    drawGroundItems(pass: GPURenderPassEncoder): void {
+    drawGroundItems(pass: GPURenderPassEncoder, area?: number): void {
         if (!this.initialized) return;
         try {
-            this.groundMeshes?.drawWorld(pass);
+            this.groundMeshes?.drawWorld(pass, area);
         } catch (error) {
             console.warn("[webgpu] ground item draw failed", error);
         }

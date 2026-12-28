@@ -13,8 +13,12 @@ module.exports = function registerARuffSituationQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { closeSideTabs, reopenSideTabs, holdSceneClicks } = require("../QuestScenes");
+  const createTalks = require("../ruff/Talk.ARuffSituation");
+  const createScenes = require("../ruff/Scenes.ARuffSituation");
 
   const PAGE = "A Ruff Situation";
+  const WITH_THE_DOG = "back-to-the-goblins-with-the-stuffed-dog-talking-to-the-goblins-with-the-stray-dog";
+  const PUPPY_NO_SPACE = "You don't have enough inventory space to pick up the stray puppy.";
   const START_HOOK = "quest:a-ruff-situation:start";
 
   // Varp 5742 "dogquest" (scripts/lookup-gameval.ts varbit dogquest).
@@ -47,6 +51,11 @@ module.exports = function registerARuffSituationQuest(api) {
   const STRAY_DOG_NPC_ID = NpcIdentifiers.STRAY_DOG_8; // 16504, Interact
   const STRAY_DOG_FOLLOWING_NPC_ID = NpcIdentifiers.STRAY_DOG_9; // 16505, Interact|Dismiss
   const FOLLOWER_VARP = 447;
+  const FOLLOWER_ITEM_VARP = 448;
+  const FOLLOWER_ITEM = 34601; // the stray dog's own item, which no one is given
+  const TALIA_INTRO_VARBIT = 15911; // dogq_talia_intro
+  const DOG_AWAY_VARBIT = 15897; // dogq_stray_follower: npc 16503, a place of hers without her player, turns on it
+  const ON_THE_HUNT_VARBIT = 15899; // dogq_stray_dog_hunt
   const PICKLENOSE_NPC_ID = NpcIdentifiers.PICKLENOSE; // 16523
   const TOETALLER_NPC_ID = NpcIdentifiers.TOETALLER; // 16524
   const OUTLAW_23_NPC_ID = NpcIdentifiers.OUTLAW_11; // 16527, level 23
@@ -127,6 +136,7 @@ module.exports = function registerARuffSituationQuest(api) {
   const GOBLIN_RUNS_STEP = "9rWUTo";
   const FIRST_PUPPY_PICKUP_STEP = "sZmmAX";
   const GIVE_STUFFED_DOG_STEP = "dsJOoa";
+  const SHOW_STUFFED_DOG_STEP = "DvzVkW";
   const GOBLINS_LEAVE_STEP = "AsGBaf";
   const SECOND_PUPPY_PICKUP_STEP = "9aHrpW";
   const OUTLAWS_APPROACH_STEP = "WaE4-O";
@@ -139,6 +149,7 @@ module.exports = function registerARuffSituationQuest(api) {
   const QUEST_COMPLETE_STEP = "sCG0ie";
 
 
+  const FOLLOW_STEP = "RpSUOo"; // "The stray dog barks in the direction the goblin ran off in."
 
   const TALIA_OFFERED_ATTRIBUTE = "quest.a_ruff_situation.talia-offered";
   const INSPECTED_ATTRIBUTE = "quest.a_ruff_situation.inspected";
@@ -150,6 +161,8 @@ module.exports = function registerARuffSituationQuest(api) {
   const BIT_CHEWED_BOX = 1 << 1;
   const BIT_BEDDING = 1 << 2;
   const ALL_INSPECTED = BIT_NEWSPAPER | BIT_CHEWED_BOX | BIT_BEDDING;
+  /** The second box of each thing in the den: what it marks as seen. */
+  const FOUND_STEPS = { ST1dCN: BIT_NEWSPAPER, JPuMxr: BIT_CHEWED_BOX, "9QtVrU": BIT_BEDDING };
   const OUTLAW_BITS = new Map([
     [OUTLAW_23_NPC_ID, 1 << 0],
     [OUTLAW_22_NPC_ID, 1 << 1],
@@ -164,6 +177,13 @@ module.exports = function registerARuffSituationQuest(api) {
   const DEN_FLAGS = [15894, 15895, 15896];
   const scenes = new WeakMap(), routes = new WeakMap(), actionKeys = new WeakMap();
   const FADE_UID = (161 << 16) | 1;
+  /** Players who are picking the goblins' puppy up. */
+  const pickingUp = new WeakMap();
+  /** An idle bark of hers: its text, animation and ticks. */
+  const AT_THE_BANK = { text: "Bark bark", animation: 4776, ticks: 6 }, AT_HER_DEN = { text: "Mrrph", ticks: 10 };
+  const CREATE_SOUND = 2592, CREATE_ANIMATION = 8839;
+  const PICK_UP_ANIMATION = 827;
+  const DEN_PUPPY_NPC_IDS = [NpcIdentifiers.STRAY_PUPPY, NpcIdentifiers.STRAY_PUPPY_2, NpcIdentifiers.STRAY_PUPPY_3];
   const WELCOME_PLAY_BUTTON_UID = (378 << 16) | 72;
   const pendingRecovery = new WeakMap();
 
@@ -273,16 +293,62 @@ module.exports = function registerARuffSituationQuest(api) {
     return player.getAttribute(DOG_WAITING_ATTRIBUTE) === true;
   }
 
-  function thirdHunt(player) {
-    return player.getAttribute(THIRD_HUNT_ATTRIBUTE) === true;
-  }
-
   function isDogFollowing(player) {
     return !dogWaiting(player) && !quest.isComplete(player);
   }
 
   function isQuestPage(pages) {
     return Array.isArray(pages) && pages.some((page) => page?.page === PAGE);
+  }
+
+  const talk = createTalks(api, PAGE);
+  const cutscenes = createScenes(api, talk, { broken: sceneBroken, goblinsGone });
+
+  /** The variants the public recordings play, and the one whose heads main had from a capture that is not public (inherited). */
+  const RECORDED_VARIANTS = new Set([
+    "starting-off-talking-to-talia", "gertrude", "stray-dog-talking-to-the-guard-or-interacting-with-the-stray-dog", "stray-dog-interacting-with-the-dog",
+    "at-the-dog-s-house-after-inspecting-all-three-objects", "cutscene", "cutscene-after-the-cutscene", "goblins", WITH_THE_DOG,
+    "looking-for-the-third-puppy", "looking-for-the-third-puppy-cutscene", "looking-for-the-third-puppy-after-killing-the-outlaws",
+    "looking-for-the-third-puppy-back-at-the-shelter",
+  ]), INHERITED_VARIANT = "post-quest-dialogue";
+  /** Shorter ones ("Yes.", a bark) are said in many talks, each its own way. */
+  const SENTENCE_WORDS = 4;
+  /** Two lines of "goblins" that Picklenose says live; the Wiki, and so the transcript, gives them to the player. */
+  const PICKLENOSE_LINES = new Set(["It bigger before.", "Picklenose not lie! Dog bigger before."]);
+  /** A step of a variant being played -> its recorded head and animation. */
+  const recordings = new WeakMap();
+
+  /** A variant's steps, each line noted with the head and animation it was recorded with there. */
+  function recordedSteps(variant, steps) {
+    const barks = [...(DATA.barks[variant] ?? [])], known = RECORDED_VARIANTS.has(variant) || variant === INHERITED_VARIANT;
+    const note = (list) => list.map((given) => {
+      const step = variant === "goblins" && PICKLENOSE_LINES.has(given.player) ? { type: "line", speaker: "Picklenose", text: given.player } : given;
+      const text = step.text ?? step.player, at = step.speaker ? barks.findIndex(([bark]) => bark === text) : -1;
+      if (at >= 0) {
+        const [[, head, expression]] = barks.splice(at, 1);
+        recordings.set(step, { head, expression });
+      } else if (known && (step.speaker || step.player) && DATA.dialogue[text]) recordings.set(step, DATA.dialogue[text]);
+      for (const option of step.options ?? []) if (option.steps) note(option.steps);
+      if (step.steps) note(step.steps);
+      return step;
+    });
+    return note(steps);
+  }
+
+  /** How a line was recorded: in its own talk, or the same whole sentence by the same side of another ("Yes." picked the second time). */
+  function recordedLine(step, text) {
+    const own = recordings.get(step);
+    if (own) return own;
+    const same = DATA.dialogue[text];
+    return same && Boolean(step?.player) === !same.head && text.split(" ").length >= SENTENCE_WORDS ? same : null;
+  }
+
+  /** Plays a variant of the page: `after` a step's id begins it past that step, `add` is played after its last; `there` is Talk's. */
+  function say(player, npcId, variant, { after = null, add = [], there } = {}) {
+    return talk.play(player, npcId, variant, { there, select: (steps) => {
+      const at = after === null ? -1 : steps.findIndex((step) => step.id === after);
+      return [...recordedSteps(variant, steps).slice(at + 1), ...add];
+    } }) !== null;
   }
 
   function later(key, ticks, callback) {
@@ -343,16 +409,16 @@ module.exports = function registerARuffSituationQuest(api) {
   };
   function playScene(player, anchor) {
     const scene = scenes.get(player); if (!scene) return;
-    startTranscript(api, player, STRAY_DOG_NPC_ID, PAGE, SCENE_VARIANTS[scene.name], steps => {
-      if (!anchor) return steps;
-      const index = steps.findIndex(step => step.id === anchor);
-      return index >= 0 ? steps.slice(index + 1) : steps;
+    const variant = SCENE_VARIANTS[scene.name];
+    startTranscript(api, player, STRAY_DOG_NPC_ID, PAGE, variant, steps => {
+      const index = anchor ? steps.findIndex(step => step.id === anchor) : -1;
+      return recordedSteps(variant, steps).slice(index + 1);
     });
   }
   function beginScene(player, name) {
     if (scenes.has(player)) return;
     if (name === "shelter" && !PUPPIES.every(id => hasItem(player, id))) {
-      startTranscript(api, player, STRAY_DOG_NPC_ID, PAGE, "looking-for-the-third-puppy-talking-to-the-stray-dog-with-the-puppies"); return;
+      say(player, STRAY_DOG_NPC_ID, "looking-for-the-third-puppy-talking-to-the-stray-dog-with-the-puppies"); return;
     }
     routes.delete(player); removeTracked(player, "dog");
     const returnTo = name === "first" ? new Location(3148, 3455, 0)
@@ -417,51 +483,74 @@ module.exports = function registerARuffSituationQuest(api) {
       cleanupScene(player); syncNpcs(player); fade(player, false); callback?.();
     });
   }
-  function givePuppy(player, index) {
-    if (hasItem(player, PUPPIES[index])) return true;
-    if (freeSlots(player) === 0) {
-      const scene = scenes.get(player);
-      if (scene) { const name = scene.name; cleanupScene(player); setStage(player, name === "first" ? STAGE_FIRST_SCENE : STAGE_RESCUE); }
-      syncNpcs(player); player.sendMessage("You don't have room to take the stray puppy right now."); return false;
-    }
-    player.getInventory().adds(PUPPIES[index], 1); player.getPacketSender().sendVarbit(DEN_FLAGS[index], 0);
-    removeTracked(player, `den-puppy-${index}`); removeTracked(player, "goblin-puppy");
-    const scene = scenes.get(player), npc = scene?.actors.get("puppy");
-    if (npc) { api.removeNpc(npc); scene.actors.delete("puppy"); }
-    return true;
-  }
+  /** The puppy of one of main's own scenes: animation, then the item two ticks after its line. */
   function pickupAfterPause(event, index, after) {
-    const { player } = event, scene = scenes.get(player), key = scene ?? {};
-    if (actionKeys.has(player)) return;
-    actionKeys.set(player, key); freeze(player);
-    later(key, 1, () => {
-      player.performAnimation(new Animation(827));
-      (scene?.actors.get("puppy") ?? tracked(player).get("goblin-puppy"))?.forceChat(["Yip yip!", "Yop yop!", "Yap yap!"][index]);
+    const { player } = event, scene = scenes.get(player);
+    if (!scene || actionKeys.has(player)) return;
+    actionKeys.set(player, scene); freeze(player);
+    later(scene, 1, () => {
+      player.performAnimation(new Animation(PICK_UP_ANIMATION));
+      scene.actors.get("puppy")?.forceChat(["Yip yip!", "Yop yop!", "Yap yap!"][index]);
     });
-    later(key, 2, () => {
+    later(scene, 2, () => {
       actionKeys.delete(player);
-      if (!givePuppy(player, index)) return;
+      if (!givePuppy(player, index)) {
+        cleanupScene(player); setStage(player, scene.name === "first" ? STAGE_FIRST_SCENE : STAGE_RESCUE);
+        syncNpcs(player); player.sendMessage("You don't have room to take the stray puppy right now.");
+        return;
+      }
+      const npc = scene.actors.get("puppy");
+      if (npc) { api.removeNpc(npc); scene.actors.delete("puppy"); }
       after();
     });
+  }
+
+  function givePuppy(player, index) {
+    if (hasItem(player, PUPPIES[index])) return true;
+    if (freeSlots(player) === 0) return false;
+    player.getInventory().adds(PUPPIES[index], 1);
+    player.getPacketSender().sendVarbit(DEN_FLAGS[index], 0);
+    removeTracked(player, `den-puppy-${index}`);
+    return true;
+  }
+
+  // ==========================================================================
+  // Scenes and walks: what they do to the quest
+  // ==========================================================================
+
+  function goblinsGone(player) {
+    player.setAttribute(GOBLINS_LEFT_ATTRIBUTE, true);
+    setStage(player, STAGE_GOBLINS_GONE);
+  }
+
+  /**
+   * A scene that lost its player: the quest is left where they can take it up again. Ours: no public recording leaves one. A
+   * logout leaves the stage as it is, for the login (migrateStage, resumeRecovery).
+   */
+  function sceneBroken(player, name, logout) {
+    // Until the departure cue, the gift is still resumable with either goblin.
+    if (logout) return;
+    syncNpcs(player);
+    syncFlags(player);
   }
 
   function syncFlags(player) {
     const stage = quest.getStage(player), mask = inspectedMask(player), sender = player.getPacketSender();
     sender.sendVarbit(15890, (mask & BIT_BEDDING) ? 1 : 0).sendVarbit(15891, (mask & BIT_NEWSPAPER) ? 1 : 0)
-      .sendVarbit(15893, (mask & BIT_CHEWED_BOX) ? 1 : 0).sendVarbit(15899, stage > 0 && stage < STAGE_COMPLETE ? 1 : 0)
-      .sendVarbit(15897, stage >= STAGE_FIRST_SAFE && stage < STAGE_TRADE && !dogWaiting(player) ? 1 : 0)
-      .sendVarbit(15898, dogWaiting(player) ? 1 : 0);
+      .sendVarbit(15893, (mask & BIT_CHEWED_BOX) ? 1 : 0).sendVarbit(ON_THE_HUNT_VARBIT, stage > 0 && stage < STAGE_COMPLETE ? 1 : 0)
+      .sendVarbit(DOG_AWAY_VARBIT, dogWaiting(player) ? 1 : 0);
+    if (stage > 0) sender.sendVarbit(TALIA_INTRO_VARBIT, 1); // who has started has heard her out
     const earned = [STAGE_FIRST_SAFE, STAGE_SECOND_PUPPY, STAGE_THIRD_PUPPY];
     earned.forEach((threshold, i) => sender.sendVarbit(DEN_FLAGS[i], stage >= threshold && stage < STAGE_SHELTER && !hasItem(player, PUPPIES[i]) ? 1 : 0));
   }
   function syncPuppies(player, stage) {
     [STAGE_FIRST_SAFE, STAGE_SECOND_PUPPY, STAGE_THIRD_PUPPY].forEach((threshold, i) => {
       if (stage >= threshold && stage < STAGE_SHELTER && !hasItem(player, PUPPIES[i])) {
-        spawnTracked(player, `den-puppy-${i}`, { id: 16515 + i, x: 3196 + i, y: 3414, z: 0, wanderRadius: 0 });
+        spawnTracked(player, `den-puppy-${i}`, { id: DEN_PUPPY_NPC_IDS[i], x: 3196 + i, y: 3414, z: 0, wanderRadius: 0 });
       } else removeTracked(player, `den-puppy-${i}`);
     });
-    if (stage >= STAGE_FIRST_SAFE && stage <= STAGE_GOBLINS_GONE)
-      spawnTracked(player, "goblin-puppy", { id: 16516, x: 3131, y: 3435, z: 0, wanderRadius: 0 });
+    if (stage >= STAGE_FIRST_PICKUP && stage <= STAGE_GOBLINS_GONE)
+      spawnTracked(player, "goblin-puppy", { id: DEN_PUPPY_NPC_IDS[1], x: 3131, y: 3435, z: 0, wanderRadius: 0 });
     else removeTracked(player, "goblin-puppy");
   }
   function markVersion({ player, key }) { if (key === "a_ruff_situation") player.setAttribute(VERSION_ATTRIBUTE, 1); }
@@ -510,21 +599,22 @@ module.exports = function registerARuffSituationQuest(api) {
   }
   function handleLine(event) {
     if (!isQuestPage(event.pages)) return;
-    const { player, text } = event, scene = scenes.get(player), metadata = DATA.dialogue[text];
-    if (metadata) {
-      event.expression = metadata.expression;
-      if (metadata.head) event.speakerId = metadata.head;
-      if (metadata.side) event.side = metadata.side;
+    const { player, text, step } = event, speaker = step?.speaker, scene = scenes.get(player);
+    const recorded = recordedLine(step, text);
+    if (recorded) {
+      event.expression = recorded.expression;
+      if (recorded.head) event.speakerId = recorded.head;
+      if (recorded.side) event.side = recorded.side;
     }
-    const speaker = event.step?.speaker;
-    if (text === "..." && speaker === "Picklenose") event.speakerId = 16521;
-    if (text === "..." && speaker === "Toetaller") event.speakerId = 16522;
-    if (speaker === "Stray puppy" || (scene && !metadata && ["Picklenose", "Stray dog", "Stray Dog"].includes(speaker))) {
+    if (speaker === "Stray puppy" || (scene && !recorded && ["Picklenose", "Stray dog", "Stray Dog"].includes(speaker))) {
       event.skip = true; return;
     }
     const advance = (stage, after) => {
       event.before = () => setStage(player, stage);
       if (after) event.after = after;
+    };
+    if (speaker === "Talia" && text.startsWith("What we really need is someone worldly") && quest.getStage(player) === 0) event.before = () => {
+      player.getPacketSender().sendVarbit(TALIA_INTRO_VARBIT, 1);
     };
     if (text === "Gertrude." && quest.getStage(player) === STAGE_ACCEPTED) advance(STAGE_STARTED);
     if (text.startsWith("Well, it would be nice for someone to do something about those mangy stray dogs")) advance(STAGE_GERTRUDE);
@@ -537,21 +627,46 @@ module.exports = function registerARuffSituationQuest(api) {
     if (scene?.name === "outlaws" && text === "You'll 'av to take 'em from us.") event.after = () => {
       cleanupScene(player); setStage(player, STAGE_OUTLAWS);
     };
-    if (scene?.name === "shelter" && text === "Wonderful, you will all be happy and safe here!") event.after = () => camera(player, [3034, 3450, 400], [3039, 3458, 350]);
     if (text === "You seem enthusiastic enough. Let's head out.") event.after = () => beginScene(player, "shelter");
+    if (scene?.name === "shelter" && text === "Wonderful, you will all be happy and safe here!") event.after = () => camera(player, [3034, 3450, 400], [3039, 3458, 350]);
     if (scene?.name === "shelter" && text === "Business is business.") event.after = () => {
       quest.complete(player); const active = scenes.get(player);
       later(active, 2, () => { cleanupScene(player); syncNpcs(player); syncFlags(player); });
     };
   }
+
+  /** The puppy the goblins left: down as the box closes, in the pack a tick later, if the talk still goes on then. */
+  function takeGoblinPuppy(event) {
+    const { player } = event;
+    event.wait = (resume) => {
+      if (freeSlots(player) === 0) return resume(); // the page's next words are for a full pack
+      player.performAnimation(new Animation(PICK_UP_ANIMATION));
+      tracked(player).get("goblin-puppy")?.forceChat("Yop yop!");
+      const still = talk.still(player), key = {};
+      pickingUp.set(player, key);
+      TaskManager.submit(new CountdownTask(key, 1, () => {
+        if (pickingUp.get(player) !== key) return;
+        pickingUp.delete(player);
+        if (!still()) return;
+        talk.stop(player);
+        if (quest.getStage(player) === STAGE_GOBLINS_GONE && givePuppy(player, 1)) setStage(player, STAGE_SECOND_PUPPY);
+      }));
+    };
+  }
+
   function pickupPuppy(event) {
     const { player, npc } = event, stage = quest.getStage(player), map = tracked(player);
-    if (npc && map.get("goblin-puppy") === npc && stage === STAGE_GOBLINS_GONE) {
-      if (givePuppy(player, 1)) { setStage(player, STAGE_SECOND_PUPPY); syncNpcs(player); }
+    if (npc && map.get("goblin-puppy") === npc) {
+      if (stage === STAGE_GOBLINS_GONE) return void (!pickingUp.has(player) && say(player, PICKLENOSE_NPC_ID, WITH_THE_DOG, { after: GOBLINS_LEAVE_STEP }));
+      if (stage < STAGE_STUFFED_DOG) return false;
+      say(player, PICKLENOSE_NPC_ID, "goblins-talking-to-the-goblins-again-or-trying-to-pick-up-the-stray-puppy-without-the-stuffed-dog");
       return;
     }
-    for (let i = 0; i < 3; i++) {
-      if (npc && map.get(`den-puppy-${i}`) === npc) { if (givePuppy(player, i)) syncFlags(player); return; }
+    for (let i = 0; i < PUPPIES.length; i++) {
+      if (!npc || map.get(`den-puppy-${i}`) !== npc) continue;
+      if (givePuppy(player, i)) syncFlags(player);
+      else player.sendMessage(PUPPY_NO_SPACE);
+      return;
     }
     return false;
   }
@@ -567,6 +682,7 @@ module.exports = function registerARuffSituationQuest(api) {
   // NPC spawns
   // ==========================================================================
 
+  /** Where she is, for the client's own spawns of her (npcs 16496 to 16503, by stage) and the recordings. */
   function dogTileFor(player, stage) {
     if (dogWaiting(player)) return DEN_DOG_TILE;
     if (stage === STAGE_GERTRUDE || stage === STAGE_LEADING) return BANK_DOG_TILE;
@@ -579,32 +695,58 @@ module.exports = function registerARuffSituationQuest(api) {
     if (stage > STAGE_THIRD_SEARCH && stage <= STAGE_THIRD_PUPPY) return CAMP_DOG_TILE;
     return null;
   }
+
+  const follows = (player, stage) => !dogWaiting(player) && stage >= STAGE_FIRST_PUPPY && stage < STAGE_GOBLINS_GONE;
+
   function syncDog(player, stage) {
     if (scenes.has(player)) return;
     const tile = dogTileFor(player, stage), existing = tracked(player).get("dog");
-    if (!tile) { removeTracked(player, "dog"); setFollowerVarp(player, null); return; }
-    if (routes.has(player) && existing) return;
-    const follows = !dogWaiting(player) && stage >= STAGE_FIRST_PUPPY && stage < STAGE_TRADE;
-    const wanted = follows ? STRAY_DOG_FOLLOWING_NPC_ID : STRAY_DOG_NPC_ID;
-    if (!existing || existing.getId() !== wanted) {
+    if (!tile) {
       removeTracked(player, "dog");
-      // A follower appears at its player's side (a pet's way): spawned at the goblins 19 tiles off, she never caught up.
-      const at = follows ? player.getLocation() : null;
-      spawnTracked(player, "dog", { id: wanted, ...(at ? { x: at.getX(), y: at.getY() } : tile), z: 0, wanderRadius: 0 });
+      setFollowerVarp(player, null);
+      return;
+    }
+    if (routes.has(player) && existing) return;
+    const following = follows(player, stage);
+    const wanted = following ? STRAY_DOG_FOLLOWING_NPC_ID : STRAY_DOG_NPC_ID;
+    if (!existing || existing.getId() !== wanted || !(following || atTile(existing, tile))) {
+      removeTracked(player, "dog");
+      // A follower appears where she stood, or at her player's side when that is far off (after a login, say).
+      const from = existing?.getLocation(), near = from?.isWithinDistance(player.getLocation(), 15) ? from : player.getLocation();
+      spawnTracked(player, "dog", { id: wanted, ...(following ? { x: near.getX(), y: near.getY() } : tile), z: 0, wanderRadius: 0 });
     }
     const dog = tracked(player).get("dog");
-    dog?.setFollowing(follows ? player : null);
-    if (follows) dog?.setMobileInteraction(player);
-    setFollowerVarp(player, follows ? dog : null);
+    dog?.setFollowing(following ? player : null);
+    if (following) dog?.setMobileInteraction(player);
+    setFollowerVarp(player, following ? dog : null);
+    if (dog) idle(dog, stage === STAGE_GERTRUDE ? AT_THE_BANK : stage === STAGE_DOG || stage === STAGE_INSPECTED ? AT_HER_DEN : null);
+  }
+
+  /** Dog -> what she says to herself now. */
+  const idling = new WeakMap();
+
+  function idle(dog, bark) {
+    if ((idling.get(dog) ?? null) === bark) return;
+    idling.set(dog, bark);
+    if (bark) TaskManager.submit(new (class extends Task {
+      constructor() { super(bark.ticks, dog, false); }
+      execute() {
+        if (!dog.isRegistered() || idling.get(dog) !== bark) return this.stop();
+        dog.forceChat(bark.text);
+        if (bark.animation) dog.performAnimation(new Animation(bark.animation));
+      }
+    })());
   }
 
   // follower_npc (varp 447) = id << 16 | index, -1 for none: what the client (and Quest Helper's "with the stray dog
-  // following you") reads. Cleared only while it still names this dog, never another follower.
+  // following you") reads. Cleared only while it still names this dog, never another follower. A pet that is out keeps both: the client gives a pet
+  // its menu only while they name it.
   function setFollowerVarp(player, dog) {
+    if (dog && hasFollower(player)) return;
     const sender = player.getPacketSender(), raw = sender.getVarp?.(FOLLOWER_VARP);
     const current = typeof raw === "number" ? raw : undefined;
-    if (dog) { sender.sendConfig(FOLLOWER_VARP, (STRAY_DOG_FOLLOWING_NPC_ID << 16) | (dog.getIndex() & 0xffff)); return; }
-    if (current === undefined || (current >>> 16) === STRAY_DOG_FOLLOWING_NPC_ID) sender.sendConfig(FOLLOWER_VARP, -1);
+    if (dog) { sender.sendConfig(FOLLOWER_VARP, (STRAY_DOG_FOLLOWING_NPC_ID << 16) | (dog.getIndex() & 0xffff)).sendConfig(FOLLOWER_ITEM_VARP, FOLLOWER_ITEM); return; }
+    if (current === undefined || (current >>> 16) === STRAY_DOG_FOLLOWING_NPC_ID) sender.sendConfig(FOLLOWER_VARP, -1).sendConfig(FOLLOWER_ITEM_VARP, -1);
   }
 
   function outlawsKilledMask(player) {
@@ -630,8 +772,8 @@ module.exports = function registerARuffSituationQuest(api) {
 
   function syncGoblins(player, stage) {
     const wanted =
-      stage >= STAGE_FIRST_PUPPY &&
-      stage < STAGE_SECOND_PUPPY &&
+      stage >= STAGE_FIRST_PICKUP &&
+      stage < STAGE_GOBLINS_GONE &&
       player.getAttribute(GOBLINS_LEFT_ATTRIBUTE) !== true;
     if (!wanted) {
       removeTracked(player, "picklenose");
@@ -674,60 +816,39 @@ module.exports = function registerARuffSituationQuest(api) {
     const { player, npcId } = event;
     if (npcId !== TALIA_NPC_ID) return false;
     if (quest.isComplete(player)) {
-      startTranscript(api, player, npcId, PAGE, "post-quest-dialogue");
+      say(player, npcId, "post-quest-dialogue");
       return;
     }
     const stage = quest.getStage(player);
     if (stage === 0) {
-      startTranscript(
-        api,
-        player,
-        npcId,
-        PAGE,
-        player.getAttribute(TALIA_OFFERED_ATTRIBUTE) === true
-          ? "starting-off-talking-to-talia-again"
-          : "starting-off-talking-to-talia"
-      );
+      say(player, npcId, player.getAttribute(TALIA_OFFERED_ATTRIBUTE) === true ? "starting-off-talking-to-talia-again" : "starting-off-talking-to-talia");
       return;
     }
     if (stage === STAGE_ACCEPTED || stage === STAGE_STARTED) {
-      startTranscript(api, player, npcId, PAGE, "starting-off-talking-to-talia-after-starting-the-quest");
+      say(player, npcId, "starting-off-talking-to-talia-after-starting-the-quest");
       return;
     }
     if (stage === STAGE_GERTRUDE) {
-      startTranscript(api, player, npcId, PAGE, "gertrude-talking-to-talia-again");
+      say(player, npcId, "gertrude-talking-to-talia-again");
       return;
     }
     if (stage === STAGE_SECOND_PUPPY) {
-      startTranscript(
-        api,
-        player,
-        npcId,
-        PAGE,
-        "back-to-the-goblins-with-the-stuffed-dog-talking-to-talia-again-with-two-puppies"
-      );
+      say(player, npcId, "back-to-the-goblins-with-the-stuffed-dog-talking-to-talia-again-with-two-puppies");
       return;
     }
     if (stage >= STAGE_THIRD_PUPPY) {
       beginScene(player, "shelter");
       return;
     }
-    startTranscript(api, player, npcId, PAGE, "cutscene-talking-to-talia-again");
+    say(player, npcId, "cutscene-talking-to-talia-again");
   }
 
   function talkChase(event) {
     const { player, npcId } = event;
     if (![CHASE_NPC_ID, 16487, 16489].includes(npcId)) return false;
     if (quest.isComplete(player)) return puppies.talkChase(event);
-    startTranscript(
-      api,
-      player,
-      npcId,
-      PAGE,
-      quest.getStage(player) === 0
-        ? "starting-off-talking-to-chase"
-        : "starting-off-talking-to-chase-after-starting-the-quest"
-    );
+    say(player, npcId, quest.getStage(player) === 0 ? "starting-off-talking-to-chase"
+      : "starting-off-talking-to-chase-after-starting-the-quest");
   }
 
   function talkGertrude(event) {
@@ -739,13 +860,7 @@ module.exports = function registerARuffSituationQuest(api) {
     if (gertrudesCatStage > 0 && gertrudesCatStage < 6) return false;
     const stage = quest.getStage(player);
     if (stage !== STAGE_STARTED && stage !== STAGE_GERTRUDE) return false;
-    startTranscript(
-      api,
-      player,
-      npcId,
-      PAGE,
-      stage === STAGE_STARTED ? "gertrude" : "gertrude-talking-to-gertrude-again"
-    );
+    say(player, npcId, stage === STAGE_STARTED ? "gertrude" : "gertrude-talking-to-gertrude-again");
   }
 
   function talkQuestGuard(event) {
@@ -753,29 +868,22 @@ module.exports = function registerARuffSituationQuest(api) {
     if (npcId !== QUEST_GUARD_NPC_ID || quest.isComplete(player)) return false;
     const stage = quest.getStage(player);
     if (stage === STAGE_GERTRUDE) {
-      startTranscript(api, player, npcId, PAGE, "stray-dog-talking-to-the-guard-or-interacting-with-the-stray-dog");
+      say(player, npcId, "stray-dog-talking-to-the-guard-or-interacting-with-the-stray-dog");
       return;
     }
     // Talked to again while she should be leading (the step's "If she isn't there, return to the guard"): his line restarts her
     // walk (handleLine begins the den route on it), so a dog left at the bank is not stranded.
     if (stage === STAGE_LEADING) {
-      startTranscript(api, player, npcId, PAGE, "stray-dog-talking-to-the-guard-again");
+      say(player, npcId, "stray-dog-talking-to-the-guard-again");
       return;
     }
     if (stage === STAGE_DOG || stage === STAGE_DEN) {
-      startTranscript(api, player, npcId, PAGE, "at-the-dog-s-house-talking-to-the-guard");
+      say(player, npcId, "at-the-dog-s-house-talking-to-the-guard");
       return;
     }
     if (stage >= STAGE_FIRST_PUPPY && stage <= STAGE_SECOND_PUPPY) {
-      startTranscript(
-        api,
-        player,
-        npcId,
-        PAGE,
-        dogWaiting(player)
-          ? "back-to-the-goblins-with-the-stuffed-dog-talking-to-the-guard-while-the-stray-dog-is-with-the-goblins"
-          : "cutscene-talking-to-the-guard-again"
-      );
+      say(player, npcId, dogWaiting(player) ? "back-to-the-goblins-with-the-stuffed-dog-talking-to-the-guard-while-the-stray-dog-is-with-the-goblins"
+        : "cutscene-talking-to-the-guard-again");
       return;
     }
     return false;
@@ -786,29 +894,21 @@ module.exports = function registerARuffSituationQuest(api) {
     if (npcId !== PICKLENOSE_NPC_ID && npcId !== TOETALLER_NPC_ID) return false;
     const stage = quest.getStage(player);
     if (stage === STAGE_FIRST_PUPPY) {
-      startTranscript(api, player, npcId, PAGE, "goblins");
+      say(player, npcId, dogWaiting(player) ? "cutscene-interacting-with-the-goblins-without-the-stray-dog" : "goblins");
       return;
     }
-    if (stage >= STAGE_STUFFED_DOG && stage <= STAGE_TRADE) {
+    if (stage === STAGE_TRADE) {
+      // The gift is already theirs. A cancelled item box must not cost another stuffed dog.
+      say(player, npcId, WITH_THE_DOG, { after: GIVE_STUFFED_DOG_STEP });
+      return;
+    }
+    if (stage >= STAGE_STUFFED_DOG && stage < STAGE_TRADE) {
       if (!hasItem(player, STUFFED_DOG_ITEM_ID)) {
-        startTranscript(
-          api,
-          player,
-          npcId,
-          PAGE,
-          "goblins-talking-to-the-goblins-again-or-trying-to-pick-up-the-stray-puppy-without-the-stuffed-dog"
-        );
+        say(player, npcId, "goblins-talking-to-the-goblins-again-or-trying-to-pick-up-the-stray-puppy-without-the-stuffed-dog");
         return;
       }
-      startTranscript(
-        api,
-        player,
-        npcId,
-        PAGE,
-        dogWaiting(player)
-          ? "back-to-the-goblins-with-the-stuffed-dog-talking-to-the-goblins-without-the-stray-dog"
-          : "back-to-the-goblins-with-the-stuffed-dog-talking-to-the-goblins-with-the-stray-dog"
-      );
+      say(player, npcId, dogWaiting(player) ? "back-to-the-goblins-with-the-stuffed-dog-talking-to-the-goblins-without-the-stray-dog"
+        : "back-to-the-goblins-with-the-stuffed-dog-talking-to-the-goblins-with-the-stray-dog");
       return;
     }
     return false;
@@ -823,22 +923,23 @@ module.exports = function registerARuffSituationQuest(api) {
     if (dogWaiting(player) && stage >= STAGE_DOG) {
       player.setAttribute(DOG_WAITING_ATTRIBUTE, false);
       syncDog(player, stage);
-      startTranscript(api, player, npcId, PAGE, "cutscene-returning-to-the-dog-after-leaving-her");
+      syncFlags(player);
+      say(player, npcId, "cutscene-returning-to-the-dog-after-leaving-her");
       return;
     }
     if (stage === STAGE_GERTRUDE) {
-      startTranscript(api, player, npcId, PAGE, "stray-dog-talking-to-the-guard-or-interacting-with-the-stray-dog");
+      say(player, npcId, "stray-dog-talking-to-the-guard-or-interacting-with-the-stray-dog");
       return;
     }
     if (stage === STAGE_DOG) {
-      startTranscript(api, player, npcId, PAGE, "at-the-dog-s-house-interacting-with-the-dog");
+      say(player, npcId, "at-the-dog-s-house-interacting-with-the-dog");
       return;
     }
     // Closing the post-inspection conversation leaves the saved stage here; the
     // dog interaction is the only way back to its final line, which starts the
     // Cooks' Guild route.
     if (stage === STAGE_INSPECTED) {
-      startTranscript(api, player, npcId, PAGE, "at-the-dog-s-house-after-inspecting-all-three-objects");
+      say(player, npcId, "at-the-dog-s-house-after-inspecting-all-three-objects");
       return;
     }
     if (stage === STAGE_DEN) {
@@ -848,32 +949,24 @@ module.exports = function registerARuffSituationQuest(api) {
     if (stage === STAGE_FIRST_SCENE || stage === STAGE_RESCUE) {
       beginScene(player, stage === STAGE_FIRST_SCENE ? "first" : "rescue"); return;
     }
-    if (stage === STAGE_FIRST_SAFE || stage === STAGE_FIRST_PUPPY) {
-      startTranscript(api, player, npcId, PAGE, "cutscene-after-the-cutscene");
+    if (stage === STAGE_FIRST_PICKUP || stage === STAGE_FIRST_SAFE) {
+      say(player, npcId, "cutscene-after-the-cutscene");
       return;
     }
-    if (stage >= STAGE_STUFFED_DOG && stage <= STAGE_TRADE) {
-      if (thirdHunt(player)) {
-        startTranscript(api, player, npcId, PAGE, "looking-for-the-third-puppy-cutscene");
-        return;
-      }
-      startTranscript(api, player, npcId, PAGE, "cutscene-interacting-with-the-stray-dog");
+    if (stage >= STAGE_FIRST_PUPPY && stage <= STAGE_TRADE) {
+      say(player, npcId, "cutscene-interacting-with-the-stray-dog");
       return;
     }
     if (stage === STAGE_SECOND_PUPPY) {
-      if (thirdHunt(player)) {
-        startTranscript(api, player, npcId, PAGE, "looking-for-the-third-puppy-cutscene");
-        return;
-      }
-      startTranscript(api, player, npcId, PAGE, "looking-for-the-third-puppy");
+      say(player, npcId, "looking-for-the-third-puppy");
       return;
     }
     if (stage === STAGE_OUTLAWS) {
-      startTranscript(api, player, npcId, PAGE, "looking-for-the-third-puppy-periodically-while-fighting");
+      say(player, npcId, "looking-for-the-third-puppy-periodically-while-fighting");
       return;
     }
     if (stage === STAGE_THIRD_PUPPY) {
-      startTranscript(api, player, npcId, PAGE, "looking-for-the-third-puppy-talking-to-the-stray-dog-with-the-puppies");
+      say(player, npcId, "looking-for-the-third-puppy-talking-to-the-stray-dog-with-the-puppies");
       return;
     }
     return false;
@@ -883,53 +976,50 @@ module.exports = function registerARuffSituationQuest(api) {
     const { player, npcId } = event;
     if (!STRAY_DOG_NPC_IDS.has(npcId) || quest.isComplete(player)) return false;
     const stage = quest.getStage(player);
-    if (stage < STAGE_DOG) return false;
+    if (!follows(player, stage)) return false;
     player.setAttribute(DOG_WAITING_ATTRIBUTE, true);
     syncDog(player, stage);
-    startTranscript(api, player, npcId, PAGE, "cutscene-dismissing-the-stray-dog");
+    syncFlags(player);
+    say(player, npcId, "cutscene-dismissing-the-stray-dog");
   }
 
   // ==========================================================================
   // Den objects
   // ==========================================================================
 
-  function inspectDenObject(event, bit) {
+  /** The quest's page, for a talk that goes on into another of its variants. */
+  const transcript = () => require("../QuestRuntime").loadTranscripts(api)[PAGE].variants;
+
+  /** Each thing in the den: a box, and once that is continued what it shows, which is marked then. The third one ends in the talk about it. */
+  function inspectDenObject(event, variant) {
     const { player } = event;
-    if (quest.getStage(player) !== STAGE_DOG || actionKeys.has(player)) return false;
+    if (quest.getStage(player) !== STAGE_DOG) return false;
     event.handled = true;
-    const descriptions = {
-      [BIT_NEWSPAPER]: ["You inspect the scraps on the floor...", "They've been ripped up by something with small teeth.", 4, 15891],
-      [BIT_CHEWED_BOX]: ["You inspect the crate...", "You notice some chew marks on the corner.", 2, 15893],
-      [BIT_BEDDING]: ["You inspect the bed...", "You notice a large indentation and three smaller ones.", 2, 15890],
-    };
-    const [first, second, ticks, flag] = descriptions[bit], key = {};
-    actionKeys.set(player, key); StatementDialogue.send(player, first, false);
-    later(key, ticks, () => {
-      actionKeys.delete(player);
-      const mask = inspectedMask(player) | bit; player.setAttribute(INSPECTED_ATTRIBUTE, mask);
-      player.getPacketSender().sendVarbit(flag, 1);
-      const chain = new DialogueChainBuilder().add(new StatementDialogue(0, second));
-      chain.add(new ActionDialogue(1, { execute: () => {
-        if (mask === ALL_INSPECTED) {
-          setStage(player, STAGE_INSPECTED);
-          startTranscript(api, player, STRAY_DOG_NPC_ID, PAGE, "at-the-dog-s-house-after-inspecting-all-three-objects");
-        } else player.getPacketSender().sendInterfaceRemoval();
-      } })); player.getDialogueManager().startDialogues(chain);
-    });
+    say(player, STRAY_DOG_NPC_ID, `at-the-dog-s-house-inspecting-the-${variant}`, { add: [{ type: "play", play: () => {
+      if (inspectedMask(player) !== ALL_INSPECTED || quest.getStage(player) !== STAGE_DOG) return [];
+      setStage(player, STAGE_INSPECTED);
+      const next = "at-the-dog-s-house-after-inspecting-all-three-objects";
+      return recordedSteps(next, transcript()[next]);
+    } }] });
+  }
+
+  function markInspected(player, bit) {
+    player.setAttribute(INSPECTED_ATTRIBUTE, inspectedMask(player) | bit);
+    syncFlags(player);
   }
 
   function inspectNewspaper(event) {
-    return inspectDenObject(event, BIT_NEWSPAPER);
+    return inspectDenObject(event, "torn-newspaper");
   }
 
   function inspectChewedBox(event) {
-    return inspectDenObject(event, BIT_CHEWED_BOX);
+    return inspectDenObject(event, "chewed-box");
   }
 
   function inspectRoughBedding(event) {
     // The placed loc, not its varbit variant: a map laid over Varrock for an event may bring plain beds of its own.
     if ((event.object?.getId() ?? event.objectId) !== api.core.CacheDefinitions.getLocId("dogq_den_bed_multi")) return false;
-    return inspectDenObject(event, BIT_BEDDING);
+    return inspectDenObject(event, "rough-bedding");
   }
 
   // ==========================================================================
@@ -1005,7 +1095,7 @@ module.exports = function registerARuffSituationQuest(api) {
     if (craftingLevel(player) < CRAFTING_REQUIREMENT) return;
     setStage(player, STAGE_ACCEPTED);
     player.setAttribute(VERSION_ATTRIBUTE, 1);
-    player.getPacketSender().sendVarbit(15899, 1);
+    player.getPacketSender().sendVarbit(ON_THE_HUNT_VARBIT, 1);
   }
 
   function handleChoice(event) {
@@ -1019,6 +1109,7 @@ module.exports = function registerARuffSituationQuest(api) {
     if (!isQuestPage(event.pages)) return;
     const { player, stepId } = event, scene = scenes.get(player);
     if (event.kind === "message") event.box = { statement: true };
+    if (Object.hasOwn(FOUND_STEPS, stepId)) return markInspected(player, FOUND_STEPS[stepId]);
     switch (stepId) {
       case PUPPY_APPEARS_STEP:
         event.handled = true; scene?.actors.get("puppy")?.forceChat("Yelp!");
@@ -1036,31 +1127,23 @@ module.exports = function registerARuffSituationQuest(api) {
         event.handled = true;
         return pickupAfterPause(event, 0, () => {
           setStage(player, STAGE_FIRST_PICKUP); setStage(player, STAGE_FIRST_SAFE);
-          leaveScene(player, 4, () => startTranscript(api, player, STRAY_DOG_NPC_ID, PAGE, "cutscene-after-the-cutscene"));
+          leaveScene(player, 4, () => say(player, STRAY_DOG_NPC_ID, "cutscene-after-the-cutscene"));
         });
+      case SHOW_STUFFED_DOG_STEP:
+        event.box = { items: [STUFFED_DOG_ITEM_ID] };
+        return;
       case GIVE_STUFFED_DOG_STEP:
         if (!hasItem(player, STUFFED_DOG_ITEM_ID)) { event.handled = true; event.end = true; return; }
         player.getInventory().deleteNumber(STUFFED_DOG_ITEM_ID, 1);
         setStage(player, STAGE_TRADE);
-        event.box = { items: [STUFFED_DOG_ITEM_ID] }; return;
+        event.box = { items: [STUFFED_DOG_ITEM_ID] };
+        return;
       case GOBLINS_LEAVE_STEP:
-        event.handled = true;
-        controls(player, true); fade(player, true);
-        {
-          const key = {}; actionKeys.set(player, key); freeze(player);
-          later(key, 4, () => {
-            player.setAttribute(GOBLINS_LEFT_ATTRIBUTE, true); setStage(player, STAGE_GOBLINS_GONE); fade(player, false);
-          });
-          later(key, 6, () => {
-            actionKeys.delete(player); controls(player, false); player.getPacketSender().closeSubInterface(FADE_UID);
-            startTranscript(api, player, event.npcId, PAGE,
-              "back-to-the-goblins-with-the-stuffed-dog-talking-to-the-goblins-with-the-stray-dog",
-              steps => steps.slice(steps.findIndex(s => s.id === stepId) + 1));
-          });
-        } return;
+        return cutscenes.goblinsLeave(event, (gone) => quest.getStage(player) === (gone ? STAGE_GOBLINS_GONE : STAGE_TRADE));
       case SECOND_PUPPY_PICKUP_STEP:
-        event.handled = true;
-        return pickupAfterPause(event, 1, () => { setStage(player, STAGE_SECOND_PUPPY); player.getPacketSender().sendInterfaceRemoval(); });
+        return takeGoblinPuppy(event);
+      case FOLLOW_STEP:
+        return setStage(player, STAGE_FIRST_PUPPY);
       case OUTLAWS_APPROACH_STEP:
       case OUTLAWS_CONTINUE_STEP:
         event.handled = true;
@@ -1079,8 +1162,8 @@ module.exports = function registerARuffSituationQuest(api) {
         event.handled = true;
         return pickupAfterPause(event, 2, () => {
           setStage(player, STAGE_THIRD_PICKUP); setStage(player, STAGE_THIRD_PUPPY);
-          leaveScene(player, 4, () => startTranscript(api, player, STRAY_DOG_NPC_ID, PAGE,
-            "looking-for-the-third-puppy-after-killing-the-outlaws", steps => steps.slice(steps.findIndex(s => s.id === stepId) + 1)));
+          leaveScene(player, 4, () => say(player, STRAY_DOG_NPC_ID,
+            "looking-for-the-third-puppy-after-killing-the-outlaws", { after: stepId }));
         });
       case PLACE_PUPPIES_STEP:
         event.handled = true;
@@ -1099,14 +1182,17 @@ module.exports = function registerARuffSituationQuest(api) {
       case QUEST_COMPLETE_STEP:
         return; // The transcript's end marker precedes this; finish on Chase's final line.
       default:
-        if (event.text === "The stray dog barks in the direction the goblin ran off in.") setStage(player, STAGE_FIRST_PUPPY);
         // This line also appears in the "which way did the goblins go?" reminder.
         // Only the second-puppy conversation may advance the hunt; otherwise the
         // reminder would skip the goblin trade.
         if (event.text === "The stray dog sniffs the air..." && quest.getStage(player) === STAGE_SECOND_PUPPY) {
-          event.handled = true; StatementDialogue.send(player, event.text, false);
-          const key = {}; actionKeys.set(player, key);
-          later(key, 3, () => { actionKeys.delete(player); setStage(player, STAGE_THIRD_SEARCH); beginRoute(player, "third"); player.getPacketSender().sendInterfaceRemoval(); });
+          // An ordinary box: the stage comes with its Continue (A t2971 to t2974, B t1290 to t1293), if the talk still goes on then.
+          event.box = { statement: true };
+          event.after = () => {
+            if (quest.getStage(player) !== STAGE_SECOND_PUPPY) return;
+            setStage(player, STAGE_THIRD_SEARCH);
+            beginRoute(player, "third");
+          };
         }
     }
   }
@@ -1131,68 +1217,45 @@ module.exports = function registerARuffSituationQuest(api) {
 
   function handleItemOnItem(event) {
     const { player, usedItemId, usedWithItemId } = event;
-    const pair = new Set([usedItemId, usedWithItemId]);
-    if (!pair.has(GRAIN_ITEM_ID) || ![...pair].some((itemId) => FUR_ITEM_IDS.has(itemId))) return;
+    const used = [{ id: usedItemId, slot: event.usedItemSlot }, { id: usedWithItemId, slot: event.usedWithItemSlot }];
+    for (const part of used) part.item = player.getInventory().getItems()[part.slot];
+    const grain = used.find(({ id }) => id === GRAIN_ITEM_ID), fur = used.find(({ id }) => FUR_ITEM_IDS.has(id));
+    if (!grain || !fur || !canCraft(player)) return;
     event.handled = true;
-    if (quest.getStage(player) < STAGE_STUFFED_DOG || quest.getStage(player) > STAGE_TRADE) return;
-    if (hasItem(player, STUFFED_DOG_ITEM_ID)) {
-      startTranscript(api, player, STRAY_DOG_NPC_ID, PAGE, "stuffed-dog-trying-to-craft-another-stuffed-dog");
-      return;
-    }
-    if (!hasCraftItems(player)) {
-      startTranscript(
-        api,
-        player,
-        STRAY_DOG_NPC_ID,
-        PAGE,
-        "stuffed-dog-trying-to-make-the-stuffed-dog-with-one-or-more-items-missing"
-      );
-      return;
-    }
-    const furId = [...pair].find((itemId) => FUR_ITEM_IDS.has(itemId));
-    if (furId === FOX_FUR_ITEM_ID) {
-      api.sendMultiChatboxPrompt(
-        player,
-        "Which item would you like to craft?",
-        "Stuffed dog.",
-        () => craftStuffedDog(player, furId),
-        "Small meat pouch.",
-        () => sewMeatPouch(player, furId)
-      );
-      return;
-    }
-    api.sendMultiChatboxPrompt(
-      player,
-      "Craft a stuffed dog?",
-      "Yes.",
-      () => craftStuffedDog(player, furId),
-      "No.",
-      () => {}
-    );
+    if (hasItem(player, STUFFED_DOG_ITEM_ID)) return void say(player, STRAY_DOG_NPC_ID, "stuffed-dog-trying-to-craft-another-stuffed-dog");
+    if (!hasCraftItems(player)) return void say(player, STRAY_DOG_NPC_ID, "stuffed-dog-trying-to-make-the-stuffed-dog-with-one-or-more-items-missing");
+    const make = () => craftStuffedDog(player, grain, fur);
+    if (fur.id === FOX_FUR_ITEM_ID) {
+      talk.ask(player, STRAY_DOG_NPC_ID, "Which item would you like to craft?", [["Stuffed dog.", make], ["Small meat pouch.", () => sewMeatPouch(player, grain, fur)]]);
+    } else talk.ask(player, STRAY_DOG_NPC_ID, "Craft a stuffed dog?", [["Yes.", make], ["No.", () => {}]]);
   }
+
+  const canCraft = (player) => quest.getStage(player) >= STAGE_STUFFED_DOG && quest.getStage(player) <= STAGE_TRADE;
+
+  /** Whether the item clicked is still where it was. */
+  const inPlace = (player, { id, slot, item }) => item?.getId() === id && player.getInventory().getItems()[slot] === item;
 
   /** The fox fur menu's other choice: Crafting sews the pouch as a needle on the fur would. */
-  function sewMeatPouch(player, furId) {
-    api.emitCustomEvent("crafting:sew-pouch", { player, furId, handled: false });
+  function sewMeatPouch(player, grain, fur) {
+    talk.stop(player);
+    if (canCraft(player) && inPlace(player, grain) && inPlace(player, fur)) api.emitCustomEvent("crafting:sew-pouch", { player, furId: fur.id, handled: false });
   }
 
-  function craftStuffedDog(player, furId) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_STUFFED_DOG || stage > STAGE_TRADE || hasItem(player, STUFFED_DOG_ITEM_ID)) return;
+  function craftStuffedDog(player, grain, fur) {
+    if (!canCraft(player) || hasItem(player, STUFFED_DOG_ITEM_ID) || !inPlace(player, grain) || !inPlace(player, fur)) return;
     if (!hasCraftItems(player)) {
       player.sendMessage(
         "You do not have the required items to make a stuffed dog. You need grain, some fur, a needle and some thread."
       );
       return;
     }
-    player.getInventory().deleteNumber(GRAIN_ITEM_ID, 1);
-    player.getInventory().deleteNumber(furId, 1);
     // The recorded single craft leaves the needle and thread in the inventory.
+    for (const { slot } of [grain, fur]) player.getInventory().deleteAtSlot(slot, 1);
     player.getInventory().adds(STUFFED_DOG_ITEM_ID, 1);
-    player.performAnimation(new Animation(8839));
-    if (stage < STAGE_CRAFTED) setStage(player, STAGE_CRAFTED);
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,
-      STUFFED_DOG_ITEM_ID, "You create a stuffed dog. It will probably convince the goblins.")));
+    player.performAnimation(new Animation(CREATE_ANIMATION));
+    player.getPacketSender().sendSoundEffect(CREATE_SOUND, 1, 0);
+    if (quest.getStage(player) < STAGE_CRAFTED) setStage(player, STAGE_CRAFTED);
+    talk.showBox(player, new ItemStatementDialogue(0, STUFFED_DOG_ITEM_ID, "You create a stuffed dog. It will probably convince the goblins."));
   }
 
   // ==========================================================================
@@ -1237,7 +1300,10 @@ module.exports = function registerARuffSituationQuest(api) {
     pendingRecovery.delete(player);
     cleanupScene(player, false); routes.delete(player);
     const key = actionKeys.get(player); if (key) TaskManager.cancelTasks(key); actionKeys.delete(player);
-    controls(player, false); player.getPacketSender().closeSubInterface(FADE_UID);
+    controls(player, false);
+    cutscenes.breakOff(player, true);
+    pickingUp.delete(player);
+    talk.stop(player);
     removeAllTracked(player);
   }
 
@@ -1342,7 +1408,7 @@ module.exports = function registerARuffSituationQuest(api) {
   api.persistAttribute(TALIA_OFFERED_ATTRIBUTE, false);
   api.persistAttribute(INSPECTED_ATTRIBUTE, 0);
   api.persistAttribute(DOG_WAITING_ATTRIBUTE, false);
-  api.persistAttribute(THIRD_HUNT_ATTRIBUTE, false);
+  api.persistAttribute(THIRD_HUNT_ATTRIBUTE, false); // nothing sets it; kept as saves have it
   api.persistAttribute(GOBLINS_LEFT_ATTRIBUTE, false);
   api.persistAttribute(OUTLAWS_KILLED_ATTRIBUTE, 0);
 
@@ -1353,9 +1419,14 @@ module.exports = function registerARuffSituationQuest(api) {
     varbitId: STAGE_VARBIT,
     startedValue: STAGE_ACCEPTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    scrollItemId: STUFFED_DOG_ITEM_ID,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.CRAFTING.getIndex(), amount: 1000, label: "Crafting" }],
-    otherRewards: ["Access to puppies, which can be grown into dogs"],
+    otherRewards: ["Access to puppies"],
     buildJournal,
     onReward: grantReward,
   });
@@ -1386,5 +1457,7 @@ module.exports = function registerARuffSituationQuest(api) {
   api.onInterfaceActionButton(WELCOME_PLAY_BUTTON_UID, handleWelcomeReady);
   api.onPlayerLogout(handleLogout);
   holdSceneClicks(api, (player) => scenes.has(player));
+  cutscenes.register();
+  talk.register(); // after the quest's own line and action handlers
   api.onPlayerDisconnect(handleLogout);
 };

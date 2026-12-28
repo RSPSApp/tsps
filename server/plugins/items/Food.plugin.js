@@ -414,10 +414,25 @@ function ordinaryFood(food, item, itemId) {
     && !item.isPresetItem?.() && !isBlightedItem(core, itemId);
 }
 
+/** Why an item that is no food isn't eaten: in chat, in a message box, or said by the player. */
+function refuse(player, { message, box, says }) {
+  if (message) return player.sendMessage(message);
+  const { DialogueChainBuilder, PlayerDialogue, StatementDialogue } = core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+    .add(box ? new StatementDialogue(0, box) : new PlayerDialogue(0, says)));
+}
+
 function eat(event) {
   const { player, itemId, slot, clickType } = event;
+  const option = core.CacheDefinitions.getItem(itemId)?.inventoryActions?.[clickType - 1];
+  const refusal = DATA.inedible[itemName(itemId)];
+  if (refusal && option === (refusal.option ?? EAT_OPTION)) {
+    event.handled = true;
+    refuse(player, refusal);
+    return;
+  }
   const found = foodBite(itemId);
-  if (!found || core.CacheDefinitions.getItem(itemId).inventoryActions[clickType - 1] !== (found.food.option ?? EAT_OPTION)) return;
+  if (!found || option !== (found.food.option ?? EAT_OPTION)) return;
   event.handled = true;
   const { food, bite } = found;
   if (food.refuse) {

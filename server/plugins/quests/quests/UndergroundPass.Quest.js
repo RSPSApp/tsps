@@ -51,6 +51,9 @@ module.exports = function registerUndergroundPassQuest(api) {
     varpId: VARP,
     startedValue: STAGE.STARTED,
     completionValue: STAGE.COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
     questPoints: 5,
     xpRewards: [
       { skillId: Skill.AGILITY.getIndex(), amount: 3000, label: "Agility" },

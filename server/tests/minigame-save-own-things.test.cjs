@@ -1,6 +1,6 @@
 // Run after `npx tsc --build`: node --test tests/minigame-save-own-things.test.cjs
 //
-// A save taken during Last Man Standing or the Gauntlet holds the player's own items, levels and
+// A save taken during Last Man Standing, one of Pete Kayer's Challenges or the Gauntlet holds the player's own items, levels and
 // spellbook, standing in the lobby, so it is whole whether or not the minigame's plugin is on when it
 // is next loaded. Real plugins, cache, Player, PlayerSave and its file format.
 const assert = require("node:assert/strict");
@@ -9,12 +9,14 @@ const h = require("./quest-capture-harness.cjs");
 
 const LMS_LOBBY = [3141, 3637, 1];
 const GAUNTLET_LOBBY = [3032, 6127, 1];
+const FEROX = [3139, 3631, 0];
 
 before(() => h.setup([[3141, 3635], [3036, 6123]]));
 after(() => h.teardown());
 
 const lms = (unit) => require(`../plugins/minigames/lms/${unit}.LastManStanding`);
 const gauntlet = (unit) => require(`../plugins/minigames/gauntlet/${unit}.Gauntlet`);
+const pete = (unit) => require(`../plugins/minigames/petekayer/${unit}.PeteKayer`);
 const amount = (player, id) => player.getInventory().getAmount(id);
 const at = (player) => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
 const attack = (player) => player.getSkillManager().getCurrentLevel(h.core.Skill.ATTACK);
@@ -60,16 +62,20 @@ function ownThings(player) {
 const inLmsLobby = (player) => lms("Common").inBox(player.getLocation(), lms("Common").data.lobby.bounds);
 const login = (f) => h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
 
-/** Three players in the waiting area; `ready` is done with each before they go in. */
-async function lmsGame(t, ready = () => {}) {
-  const fs = [actor(t, LMS_LOBBY), actor(t, LMS_LOBBY), actor(t, LMS_LOBBY)];
-  fs.forEach((f) => ready(f.player));
+async function enterLms(fs) {
   for (const f of fs) {
     f.player.setAttribute(lms("Common").ATTRIBUTES.tutorial, true);
     await f.connection.dispatch([{ type: "object_option", id: lms("Common").locId("br_casual_entrance"), x: 3141, y: 3638, clickType: 1 }]);
     h.ticks(f, 6);
     assert.ok(lms("Stash").stashed(f.player), "waiting empty-handed");
   }
+}
+
+/** Three players in the waiting area; `ready` is done with each before they go in. */
+async function lmsGame(t, ready = () => {}) {
+  const fs = [actor(t, LMS_LOBBY), actor(t, LMS_LOBBY), actor(t, LMS_LOBBY)];
+  fs.forEach((f) => ready(f.player));
+  await enterLms(fs);
   return fs;
 }
 
@@ -106,6 +112,152 @@ test("Last Man Standing: a save in the waiting area or in a game holds the playe
   h.ticks(f, 8);
   ownThings(f.player);
   ownThings(load(t, saved(f.player)).player);
+});
+
+test("Last Man Standing: the spell a player autocasts is held with their things, in a save too", async (t) => {
+  const { MagicSpellbook, CombatSpells } = h.core;
+  const spell = CombatSpells.getCombatSpellByName("Fire Blast");
+  const fs = [actor(t, LMS_LOBBY), actor(t, LMS_LOBBY), actor(t, LMS_LOBBY)];
+  const [f] = fs;
+  f.player.setSpellbook(MagicSpellbook.NORMAL);
+  f.player.getCombat().setAutocastSpell(spell);
+  f.player.getCombat().setAutocastDefensive(true);
+  const theirs = (player) => {
+    assert.equal(player.getCombat().getAutocastSpell() === spell, true);
+    assert.equal(player.getCombat().isAutocastDefensive(), true);
+  };
+  await enterLms(fs);
+  theirs(load(t, saved(f.player)).player);
+  const game = new (lms("Match").Game)(fs.map((entry) => entry.player), lms("Common").data.modes.find((mode) => mode.key === "casual"));
+  game.start();
+  h.ticks(f, 3);
+  assert.equal(f.player.getCombat().getAutocastSpell(), null, "not in the game");
+  theirs(load(t, saved(f.player)).player);
+  game.forfeit(f.player);
+  h.ticks(f, 8);
+  theirs(f.player);
+});
+
+/** Power of Freezes, which lends a staff that can't autocast from the Ancient book it lends. */
+const freezes = (player) => assert.ok(pete("Session").start(player, pete("Common").row(pete("Freeze").NAME), pete("Freeze").begin));
+const autocast = (player) => {
+  const spell = player.getCombat().getAutocastSpell();
+  return [spell ? spell.spellId() : null, player.getCombat().isAutocastDefensive()];
+};
+function setAutocast(player, spell, defensive) {
+  player.getCombat().setAutocastSpell(spell);
+  player.getCombat().setAutocastDefensive(defensive);
+}
+
+for (const [name, book, staff] of [["Fire Blast", "NORMAL", "STAFF_OF_FIRE"], ["Ice Barrage", "ANCIENT", "ANCIENT_STAFF"]]) {
+  test(`Pete Kayer's Challenges: ${name}, autocast outside, is set again as the player leaves and in a save made inside`, async (t) => {
+    const { Autocasting, CombatSpells, Equipment, Item, ItemIdentifiers, MagicSpellbook, WeaponInterfaceManager } = h.core;
+    const f = actor(t, FEROX);
+    const { player } = f;
+    player.setSpellbook(MagicSpellbook[book]);
+    player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(ItemIdentifiers[staff], 1));
+    WeaponInterfaceManager.assign(player);
+    const spell = CombatSpells.getCombatSpellByName(name);
+    setAutocast(player, spell, true);
+    assert.equal(Autocasting.isActive(player), true);
+    freezes(player);
+    h.ticks(f, 2);
+    assert.equal(player.getCombat().getAutocastSpell(), null, "none in the challenge");
+    // Set directly: no click reaches it, as the lent staff refuses Ancient spells. Whatever is set inside must stay there.
+    setAutocast(player, CombatSpells.getCombatSpellByName("Blood Barrage"), false);
+    const back = load(t, saved(player)).player;
+    pete("Session").end(player);
+    for (const p of [back, player]) {
+      assert.deepEqual(autocast(p), [spell.spellId(), true]);
+      assert.equal(p.getEquipment().getItems()[Equipment.WEAPON_SLOT].getId(), ItemIdentifiers[staff]);
+    }
+    assert.equal(Autocasting.isActive(player), true);
+  });
+}
+
+test("Last Man Standing: a spell chosen in a game with the combat tab's buttons doesn't follow a player who autocasts nothing", async (t) => {
+  const { core } = h;
+  const fs = await lmsGame(t);
+  const [f] = fs, { player } = f;
+  assert.deepEqual(autocast(player), [null, false], "control");
+  const game = new (lms("Match").Game)(fs.map((entry) => entry.player), lms("Common").data.modes.find((mode) => mode.key === "casual"));
+  game.start();
+  h.ticks(f, 3);
+  // The build is drawn: this is one a load-out can hold, the standard spellbook and a staff at 99 Magic.
+  player.setSpellbook(core.MagicSpellbook.NORMAL);
+  player.getSkillManager().setMaxLevels(core.Skill.MAGIC, 99, false).setCurrentLevel(core.Skill.MAGIC, 99, false);
+  player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.CacheDefinitions.getObjId("br_sotd"), 1));
+  core.WeaponInterfaceManager.assign(player);
+  const click = async (groupId, childId, slot = -1) => {
+    await f.connection.dispatch([{ type: "widget_action", widgetId: (groupId << 16) | childId, groupId, childId, slot, buttonNum: 1 }]);
+    f.connection.processTurnPackets();
+  };
+  await click(593, 23); // The defensive autocast button, then Fire Surge in the list it opens.
+  await click(201, 1, 51);
+  assert.deepEqual(autocast(player), [core.CombatSpells.getCombatSpellByName("Fire Surge").spellId(), true], "chosen in the game");
+  const back = load(t, saved(player)).player;
+  game.forfeit(player);
+  h.ticks(f, 8);
+  for (const p of [back, player]) assert.deepEqual(autocast(p), [null, false]);
+});
+
+test("Pete Kayer's Challenges: every spell there is to autocast comes back, cast either way, also from a save made inside", async (t) => {
+  const spells = Object.values(h.core.CombatSpells).map((spell) => spell?.getSpell?.() ?? spell)
+    .filter((spell) => typeof spell?.spellId === "function" && spell.spellId() > 0);
+  assert.equal(spells.length > 20, true, `${spells.length} spells`);
+  const { player } = actor(t, FEROX);
+  for (const [i, spell] of spells.entries()) {
+    const theirs = [spell.spellId(), i % 2 === 1];
+    setAutocast(player, spell, theirs[1]);
+    freezes(player);
+    assert.equal(player.getCombat().getAutocastSpell(), null);
+    const save = saved(player);
+    assert.deepEqual([save.autocastSpellId, save.autocastDefensive], theirs);
+    pete("Session").end(player);
+    assert.deepEqual(autocast(player), theirs);
+  }
+});
+
+test("things put aside before the autocast spell was kept are given back, and leave it as it is", async (t) => {
+  const [f] = await lmsGame(t);
+  const { player } = f;
+  const { stash } = lms("Common").ATTRIBUTES;
+  const { autocast: kept, ...older } = player.getAttribute(stash);
+  assert.equal(kept, null, "control: this one keeps it, and it is none");
+  player.setAttribute(stash, older);
+  const spell = h.core.CombatSpells.getCombatSpellByName("Fire Blast");
+  setAutocast(player, spell, true);
+  lms("Stash").restore(player);
+  ownThings(player);
+  assert.deepEqual(autocast(player), [spell.spellId(), true]);
+});
+
+test("Last Man Standing: a Spellbook Swap cast in a game ends with it, and never turns the player's own book Lunar", async (t) => {
+  const { core } = h;
+  const { MagicSpellbook, ItemIdentifiers: I } = core;
+  const fs = [actor(t, LMS_LOBBY), actor(t, LMS_LOBBY), actor(t, LMS_LOBBY)];
+  const [{ player }] = fs;
+  player.setSpellbook(MagicSpellbook.ANCIENT);
+  await enterLms(fs);
+  const quests = require("../plugins/quests/QuestRuntime").getRegisteredQuests();
+  for (const key of ["lunar_diplomacy", "dream_mentor"]) {
+    const quest = quests.find((entry) => entry.key === key);
+    quest.setStage(player, quest.completionValue);
+  }
+  const game = new (lms("Match").Game)(fs.map((entry) => entry.player), lms("Common").data.modes.find((mode) => mode.key === "casual"));
+  game.start();
+  h.ticks(fs[0], 3);
+  // The game's build is drawn, and one has too little Defence for a Lunar spell.
+  for (const skill of [core.Skill.MAGIC, core.Skill.DEFENCE]) player.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevel(skill, 99, false);
+  player.setSpellbook(MagicSpellbook.LUNAR);
+  player.getInventory().resetItems();
+  for (const rune of [I.ASTRAL_RUNE, I.COSMIC_RUNE, I.LAW_RUNE]) player.getInventory().add(new core.Item(rune, 10), false);
+  core.LunarSpells.handleSelf(player, "spellbook swap", 2);
+  assert.equal(player.getSpellbook() === MagicSpellbook.NORMAL, true, "control: swapped in the game");
+  game.forfeit(player);
+  h.ticks(fs[0], 8);
+  core.Spell.endSpellbookSwap(player); // As the next cast, or two minutes, would.
+  assert.equal(player.getSpellbook() === MagicSpellbook.ANCIENT, true, "their own book");
 });
 
 test("Last Man Standing: a save in a game holds no poison or venom from it, and one in the waiting area holds the player's own", async (t) => {

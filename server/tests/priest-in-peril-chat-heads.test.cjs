@@ -17,7 +17,7 @@ const CELL_GATE = { type: "object_option", id: 3463, x: 3415, y: 3489, clickType
 const PURE_ESSENCE = 7936, IRON_KEY = 2945, MURKY_WATER = 2953, WOLFBANE = 2952, BUCKET = 1925;
 // Two lines live words differently since November 2026, whatever this server says there.
 const REWORDED = /it was a bit suspicious, but you told me|^Ah, fairy\d+\. Glad you made it/;
-const IN_AID_COMPLETE = 430;
+const IN_AID_LIBRARY = 360;
 const HANDED_IN = "priest-in-peril:essence-handed-in", AWAITING_BLESSING = "priest-in-peril:awaiting-blessing";
 
 before(async () => {
@@ -131,10 +131,10 @@ test("the lost dagger with a full inventory", async (t) => {
   assert.deepEqual(seen.map(([head]) => head), [-1, 589], JSON.stringify(seen));
 });
 
-// The same page's next talk is In Aid of the Myreque's, which that quest's plugin plays: no public recording found shows it.
+// The same page's next talk is In Aid of the Myreque's while the quest is under way, which that quest's plugin plays: no public recording found shows it.
 test("In Aid of the Myreque's lost library key keeps the heads it has on main", async (t) => {
   const seen = await play(t, ["", 60, beside(MAUSOLEUM), talkTo(DREZEL_BELOW, MAUSOLEUM), [], [], [WOLFBANE],
-    { "quest.in_aid_of_the_myreque.stage": IN_AID_COMPLETE }]);
+    { "quest.in_aid_of_the_myreque.stage": IN_AID_LIBRARY }]);
   assert.deepEqual(seen, [
     [DEFAULT_HEAD, "I've lost my library key."],
     [DEFAULT_HEAD, "Ok, here's another one for you."],

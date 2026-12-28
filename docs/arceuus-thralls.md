@@ -45,7 +45,9 @@ target, maxHit } (Shattered Relics' Thrall Damage fragment raises it).
 The hit goes straight to the target's HitQueue, past `onNpcHitModify`, and carries
 `HitDamage.getOrigin()` "thrall" (recoil and vengeance carry "recoil" and "vengeance"):
 content whose rules live in that hook applies them in `combat:damage-apply`, as Nex
-(siphon, floors, immunity) and the Alchemical Hydra (its shield) do.
+(siphon, floors, immunity) and the Alchemical Hydra (its shield) do. `HitDamage.getAttackStyle()`
+is the attack's style (ghostly magic, skeletal ranged, zombified melee), for content where it
+matters, as the Nightmare's totems.
 
 Four regressions were observed failing before implementation: a zero roll dealt
 the tier maximum, launch awarded damage before application, cooldown was 30

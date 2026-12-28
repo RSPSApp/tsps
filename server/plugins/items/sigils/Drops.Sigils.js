@@ -5,6 +5,8 @@
  * 100,000 / its hitpoints (hitpoints held between 5 and 1,000, so never worse than 1/20,000 or better than 1/100),
  * then which one, weighted by the inverse of its price (a 750K sigil is 20 times a 15M one). The world's
  * `Sigils:dropRateMultiplier` multiplies the first chance. Every sigil drop is announced to the world.
+ * A boss that rolls its own loot asks for the roll with "sigils:kill-drops" { player, npc, npcId, drops, hitpoints? }, once a kill, for the
+ * top damager, before its "npc-drops:roll"; then "sigils:dropped" { drops } once the loot is settled announces a sigil still in it.
  * Raids, minigames and events don't drop them: an NPC a minigame or event plugin spawned is left out (the world's
  * own spawns and every other plugin's NPCs, the Wilderness bosses included, count).
  */
@@ -78,10 +80,20 @@ const pending = new WeakMap();
 function addSigil(event) {
   const { player, npc, drops } = event;
   if (!player || !Array.isArray(drops) || !eligible(npc, player)) return;
-  const hitpoints = Number(npc.getMaxHitpoints?.());
+  roll(event, Number(npc.getMaxHitpoints?.()));
+}
+
+/** A boss's own loot: the body it is taken from may have no hitpoints of its own (a corpse), so the boss's are asked by its id. */
+function addToOwnLoot(event) {
+  const { player, npc, npcId, drops } = event;
+  if (!player || !Array.isArray(drops) || !eligible(npc, player)) return;
+  roll(event, Number(event.hitpoints ?? core.NpcDefinition.forId(npcId)?.getHitpoints?.()));
+}
+
+function roll({ player, drops }, hitpoints) {
   if (!(hitpoints > 0) || Math.random() >= dropChance(hitpoints, multiplier())) return;
   const sigil = pickSigil(Math.random());
-  const drop = { itemId: sigil.unattuned, amount: 1 };
+  const drop = { itemId: sigil.unattuned, amount: 1, sigil: true };
   drops.push(drop);
   pending.set(drop, { player, sigil });
 }
@@ -102,5 +114,7 @@ module.exports = function attachSigilDrops(api_) {
   core = api.core;
   api.onCustomEvent("npc-drops:add", addSigil);
   api.onCustomEvent("npc-drops:generated", announce);
+  api.onCustomEvent("sigils:kill-drops", addToOwnLoot);
+  api.onCustomEvent("sigils:dropped", announce);
 };
 Object.assign(module.exports, { dropChance, pickSigil, eligible, MULTIPLIER_CONFIG });

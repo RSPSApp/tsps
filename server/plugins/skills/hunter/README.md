@@ -13,10 +13,11 @@ nets, rumours, pursuit charges) is persisted and restored on login.
 - **Sandworm castings** (`Sandworms.Hunter.js`): Dig with a spade and bucket at 15 Hunter; a bucket of sandworms (10 XP, 59% at 15 to 70% at 99) or else sand (Wiki). Dig animation and messages are ours.
 - **Imp-in-a-box** (`MagicBoxes.Hunter.js`): use it on an item, or "Bank" opens the Imp Release
   Negotiation Form (widget 478, rsprox recording 2256). The imp banks two items or stacks, then
-  becomes a magic box. It refuses under Tele Block, above Wilderness level 30 and for the items
-  the Wiki lists (https://oldschool.runescape.wiki/w/Imp-in-a-box). The refusal messages for Tele
-  Block and the listed items are not captured; the form closing after the second item and the
-  Deposit click being op 1 are assumed, not recorded.
+  becomes a magic box. It refuses under Tele Block, above Wilderness level 30, in the Chambers of
+  Xeric and the Theatre of Blood (each raid answers for itself) and for the items the Wiki lists
+  (https://oldschool.runescape.wiki/w/Imp-in-a-box). The refusal messages are not
+  captured; the form closing after the second item and the Deposit click being op 1 are assumed,
+  not recorded.
 - **Bait and scent**: tars, spicy tomato/minced meat, jerboa tail and kebbit baits (3% bonus for
   the matching creature), smoke from a lit/bruma torch or auto-applied anti-odour salt (2%).
   Ownership, per-kind trap limits (extra in the Wilderness), expiry/collapse and preflighted

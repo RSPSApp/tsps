@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Getting Ahead",
+  "note": "2026-12-27, branch fix/getting-ahead-head-materials. Sculpting, sewing and dyeing preserve the clicked clay or head slot and recheck both inputs on Yes. https://rsprox.com/recordings/c65e44a145be470a911dd08078b46c53/?from=5145&to=5337#t5230 shows slot 17 at ticks 5149, 5230 and 5335 with grey wolf fur in 19 and dye in 10. https://rsprox.com/recordings/d0223739d69a4713837459ba56e6bf40/?from=8892&to=9015#t8897 shows bear fur in 17 and the head in 10. Mixed materials and interrupted confirmations tested locally. All four statuses unchanged. Live clients unchecked.",
+  "implementedIn": ["server/plugins/quests/quests/GettingAhead.Quest.js", "server/tests/getting-ahead-crafts.test.cjs"]
+}

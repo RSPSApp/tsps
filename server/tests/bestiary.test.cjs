@@ -221,6 +221,43 @@ test('provider combatants with no fixed combat level can be browsed', () => {
   }
 });
 
+test('a creature with no combat level shows none on its card, in its details, or in Find', async t => {
+  const f = actor(t), [id, unplaced] = [...sourceIds('PestControl')].filter(npc => {
+    const definition = core.NpcDefinition.forId(npc);
+    return definition.isAttackable() && definition.getCombatLevel() === 0;
+  });
+  const name = core.NpcDefinition.forId(id).getName(), N = Bestiary._test.Navigation;
+  const summary = () => f.strings.get(examineLayout.uid(examineLayout.C.SUMMARY)).replace(/<[^>]*>/g, '');
+  const title = () => f.strings.get(N.uid(N.C.TITLE));
+  const card = npc => groupedEntries(catalog(core).filter(row => row.id === npc), () => -1)[0].detail;
+  await f.conn.dispatch([{ type: 'plugin_message', channel: 'bestiary', data: { type: 'client-state', enabled: true } }], true);
+  t.mock.method(core.World, 'getNpcs', () => []);
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now += 1000);
+  f.request('bestiary:open'); // the catalogue is built once, from the real spawns
+  staticSpawns(t, [[id, 3201, 3201], [core.NpcIdentifiers.HOBGOBLIN_3, 3100, 3100]]);
+  f.request('bestiary:find', { npcId: unplaced });
+  assert.equal(f.messages.at(-1), `No known spawn locations for ${core.NpcDefinition.forId(unplaced).getName()}.`);
+
+  f.request('bestiary:find', { npcId: id });
+  assert.equal(f.messages.at(-1), `${name}: 1 known locations. Use Previous and Next to visit their map locations.`);
+  assert.equal(title(), name);
+  assert.equal(card(id), '');
+  f.request('monster-examine:open-definition', { npcId: id, fromGroupId: Layout.GROUP_ID, location: null });
+  assert.match(summary(), /^HP \d+\/\d+$/);
+
+  // A creature with a level still names it in all four places.
+  const hobgoblin = core.NpcIdentifiers.HOBGOBLIN_3, level = core.NpcDefinition.forId(hobgoblin).getCombatLevel();
+  assert.ok(level > 0);
+  f.request('bestiary:open');
+  f.request('bestiary:find', { npcId: hobgoblin });
+  assert.ok(f.messages.at(-1).startsWith(`Hobgoblin (level ${level}): 1 known locations`));
+  assert.equal(title(), `Hobgoblin - Level ${level}`);
+  assert.equal(card(hobgoblin), `(Level-${level})`);
+  f.request('monster-examine:open-definition', { npcId: hobgoblin, fromGroupId: Layout.GROUP_ID, location: null });
+  assert.match(summary(), new RegExp(`^Level ${level}    HP `));
+});
+
 test('native Attack checks tolerate null actions and default stats never establish catalogue eligibility', () => {
   const spawnIds = [1, 2, 3, 4], records = new Map();
   const definition = (name, level, actions) => Object.assign(new core.NpcDefinition(), { name, combatLevel: level, actions });
@@ -292,7 +329,7 @@ test('only creatures with the same exact name and combat level share a variant c
   assert.equal(entries.filter(row => row.expandable).length, 1);
   assert.deepEqual(entries.filter(row => row.parentId === group.id).map(row => row.npc), [1, 2]);
   assert.equal(entries.find(row => row.npc === 3).parentId, undefined);
-  assert.equal(group.detail, '5');
+  assert.equal(group.detail, '(Level-5)');
   assert.equal(group.panel.stats, '2 Variants');
   assert.equal(entries.find(row => row.npc === 3).panel.stats, 'NPC ID 3');
   assert.ok(entries.every(row => !Object.values(row.panel).some(text => /\bHP\b/.test(text))));

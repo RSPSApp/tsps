@@ -58,10 +58,10 @@ export class PlayerPunishment {
         PlayerPunishment.AccountsMuted = PlayerPunishment.AccountsMuted.map(PlayerPunishment.accountName);
     }
 
-    /** The spelling the account lists use for a name; a blank line stays blank. */
+    /** The spelling the account lists use for a name, with a run of spaces and underscores as one space and none at the ends; a blank line stays blank. */
     public static accountName(name: string): string {
-        const trimmed = name.trim();
-        return trimmed ? Misc.formatPlayerName(trimmed.toLowerCase()) : "";
+        const tidy = name.replace(/[ _]{2,}/g, " ").replace(/^[\s_]+|[\s_]+$/g, "");
+        return tidy ? Misc.formatPlayerName(tidy.toLowerCase()) : "";
     }
 
     public static initializeList(directory: string, file: string, list: string[]) {
@@ -109,7 +109,7 @@ export class PlayerPunishment {
     }
 
     public static ban(p: string) {
-        p = Misc.formatPlayerName(p.toLowerCase());
+        p = PlayerPunishment.accountName(p);
         if (!this.AccountsBanned.includes(p)) {
             this.addToFile(`${this.BAN_DIRECTORY}Bans.txt`, p);
         }
@@ -118,7 +118,7 @@ export class PlayerPunishment {
     }
 
     public static mute(p: string) {
-        p = Misc.formatPlayerName(p.toLowerCase());
+        p = PlayerPunishment.accountName(p);
         if (!this.AccountsMuted.includes(p)) {
             this.addToFile(`${this.MUTE_DIRECTORY}Mutes.txt`, p);
         }
@@ -127,7 +127,7 @@ export class PlayerPunishment {
     }
 
     public static banned(player: string): boolean {
-        player = Misc.formatPlayerName(player.toLowerCase());
+        player = PlayerPunishment.accountName(player);
         return this.AccountsBanned.includes(player);
     }
 
@@ -142,7 +142,7 @@ export class PlayerPunishment {
     }
 
     public static muted(player: string): boolean {
-        player = Misc.formatPlayerName(player.toLowerCase());
+        player = PlayerPunishment.accountName(player);
         return this.AccountsMuted.includes(player);
     }
 
@@ -166,14 +166,14 @@ export class PlayerPunishment {
     }
 
     public static unban(player: string) {
-        player = Misc.formatPlayerName(player.toLowerCase());
+        player = PlayerPunishment.accountName(player);
         this.deleteFromFile(`${this.BAN_DIRECTORY}Bans.txt`, player, PlayerPunishment.accountName);
         this.AccountsBanned = this.AccountsBanned.filter(p => p !== player);
         this.saveOnlineAccount(player);
     }
 
     public static unmute(player: string) {
-        player = Misc.formatPlayerName(player.toLowerCase());
+        player = PlayerPunishment.accountName(player);
         this.deleteFromFile(`${this.MUTE_DIRECTORY}Mutes.txt`, player, PlayerPunishment.accountName);
         this.AccountsMuted = this.AccountsMuted.filter(p => p !== player);
         this.saveOnlineAccount(player);

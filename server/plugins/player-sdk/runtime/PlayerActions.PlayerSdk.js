@@ -2,7 +2,7 @@
 
 const Messages = require("../client/write/Messages.PlayerSdk");
 const { toRegex, pickByName, isRegExp, cannotReach } = require("./Sdk.PlayerSdk");
-const { headingToward, FINE_UNITS_PER_TILE } = require("../client/navigation/SeaRoutes.PlayerSdk");
+const { aimAlong, headingToward, FINE_UNITS_PER_TILE } = require("../client/navigation/SeaRoutes.PlayerSdk");
 
 // The player SDK's high layer, shaped like rs-sdk's PlayerActions: whole actions ("walk there",
 // "bank these", "chop a tree") built from `sdk` clicks and waits. Every method resolves to
@@ -28,7 +28,12 @@ const GE_SETUP_PRICE_SLOT = 12;
 const GE_BUY_SLOT = 3;
 const GE_SELL_SLOT = 4;
 const CHARACTER_DESIGN_GROUP = 679;
+/** tutorial_displayname, a new account's Set display name screen: its buttons by cache name and its status (varbit displayname_status, 4: the looked-up name is available). */
+const DISPLAY_NAME = { GROUP: 558, SUGGESTION: "tutorial_displayname:suggestion1", LOOK_UP: "tutorial_displayname:look_up_name", SET_NAME: "tutorial_displayname:set_name", STATUS_VARBIT: 5605, AVAILABLE: 4, ANSWER_TICKS: 4 };
 const MAX_WALK_LEGS = 60;
+// A crossing that did nothing on this many walks is planned round, until this many ticks (15 minutes) after the last of them.
+const REFUSED_TIMES = 2;
+const REFUSED_TICKS = 1500;
 // How near the next planned walk the player must stand to follow it without planning again.
 const FOLLOW_SLACK = 3;
 // Route planning in one game tick, all bots together: a search runs in slices of PLAN_SLICE tiles (a few ms each) and, once this
@@ -146,7 +151,16 @@ const TRIP_TALK_TICKS = 60;
 // Such a trip, and any on a ship, may end short of the row's landing: on the ship's deck, a floor up behind the gangplank.
 const TRIP_DECK_REACH = 8;
 const SHIPS = "ships";
-const LIT_BUG_LANTERN = 7053;
+const BOATS = "boats";
+const BOAT_WAIT_TICKS = 10; // past its own ticks: a boat that only says no is given up on soon after
+// The light sources the dark areas count (Darkness.plugin.js; Wiki: Light sources), by what a client knows of an item. These
+// light carried or worn: the lit torch, candles, lanterns, oil lamp and mining helmet, Kandarin headgear 1-4, the Bruma
+// torches, the Jar of Light and the clue compass. A lit bug lantern is none.
+const CARRIED_LIGHTS = new Set([594, 33, 32, 4531, 4534, 4524, 4539, 4550, 4702, 9065, 5013, 13137, 13138, 13139, 13140, 20720, 20721, 29777, 34030, 30363]);
+// So do the Firemaking capes and the max capes, each of which can be worn (their noted forms cannot).
+const LIGHT_CAPE = /^firemaking cape(\(t\))?$|max cape( \(l\))?$/i;
+// The charged abyssal lanterns, of every log, light only when worn.
+const WORN_ONLY_LIGHTS = { first: 26824, last: 26849 };
 // A travel leg is walked this many path tiles a click (inside the route finder's window).
 const WALK_STEP = 30;
 const WALK_STEP_TICKS = 40;
@@ -397,6 +411,7 @@ class PlayerActions {
   /**
    * Wait for a background search, never standing still meanwhile: whenever the player stood on one tile for a tick, a walk click at
    * most MEANWHILE_STEP tiles toward `toward` (an underground tile counted where it lies under the surface). Its answer, or null.
+   * Upstairs they do stand still: past a building's edge the tiles are empty but not blocked, and a step out there has no way back.
    */
   async _whilePlanning(job, toward, deadline) {
     const fold = (y) => (y >= 6400 ? y - 6400 : y);
@@ -404,7 +419,7 @@ class PlayerActions {
     let last = null;
     while (!job.done && this.sdk.client.read.tick() < deadline) {
       const here = this.sdk.client.read.getPlayer();
-      if (toward && (!last || sameTile(last, here))) {
+      if (toward && here.z === 0 && (!last || sameTile(last, here))) {
         const dx = step(toward.x - here.x), dy = step(fold(toward.y) - fold(here.y));
         if (dx || dy) this.sdk.client.write.walk(here.x + dx, here.y + dy);
       }
@@ -418,6 +433,16 @@ class PlayerActions {
 
   async _travel(x, y, z, tolerance, deadline, { teleports = false, charters = false, stopOnQuestion = false } = {}) {
     const avoid = new Set(charters ? [] : [CHARTER_SHIPS]);
+    // Crossings that did nothing on two walks lately: planned round, so a script's short walks do not each go back to try the same one.
+    // They are only a preference: with no way but one of them, it is tried again.
+    const refused = this.sdk.refusedCrossings ??= new Map();
+    const recalled = [...refused].filter(([, seen]) => seen.fails >= REFUSED_TIMES && seen.until > this.sdk.client.read.tick()).map(([key]) => key);
+    for (const key of recalled) avoid.add(key);
+    const didNothing = (key) => {
+      const seen = refused.get(key), now = this.sdk.client.read.tick();
+      refused.set(key, { fails: (seen?.until > now ? seen.fails : 0) + 1, until: now + REFUSED_TICKS });
+      avoid.add(key);
+    };
     const legs = []; // what was taken, for the result
     const taken = new Set();
     const done = (result) => { pending?.job.cancel(); return { ...result, legs }; };
@@ -516,6 +541,10 @@ class PlayerActions {
       if (!ahead.length && !hops?.length && !pending) {
         const plan = (keys) => this.planRoute(x, y, z, { avoid: keys, exact: tolerance === 0, teleports, ...(coarseFailed ? { coarse: false } : {}) });
         let route = await plan([...avoid]);
+        if (route.result !== "planned" && recalled.length) {
+          for (const key of recalled.splice(0)) avoid.delete(key);
+          route = await plan([...avoid]);
+        }
         if (route.result !== "planned" && !charters) {
           // No other way: whether a charter ship goes there, so the script can decide to pay for it.
           const sailing = await plan([...avoid].filter((k) => k !== CHARTER_SHIPS));
@@ -589,7 +618,9 @@ class PlayerActions {
       const crossed = await this._takeTransport(next, deadline, { stopOnQuestion });
       legs.push({ transport: next.transport.menu, ...(crossed.success ? {} : { failed: crossed.message }) });
       if (crossed.reason === "dialogue") return done(crossed);
-      if (!crossed.success) avoid.add(next.key);
+      if (crossed.success) refused.delete(next.key);
+      else if (this.sdk.client.read.tick() < deadline) didNothing(next.key);
+      else avoid.add(next.key); // out of time, which says nothing about the crossing
       // Not where the route goes on from: planned again from there.
       if (!crossed.success || crossed.short) reset(); else { ahead.shift(); planned = false; }
     }
@@ -713,16 +744,19 @@ class PlayerActions {
 
   /**
    * Whether walkTo answers Yes to this warning screen by itself: not on a way from outside the Wilderness into it, nor into the dark
-   * swamp caves without a lit light: an item that can be extinguished, worn if it can be worn (a mining helmet or an abyssal lantern in
-   * the pack lights nothing). A lit bug lantern is no light (Wiki: Light sources).
+   * swamp caves without a light source, carried or worn (an abyssal lantern only worn).
    */
   _agreesTo({ warning }, from, arrive) {
     const { read, queries } = this.sdk.client;
     if (queries.wildernessLevelAt(arrive.x, arrive.y) > 0 && queries.wildernessLevelAt(from.x, from.y) === 0) return false;
     if (warning !== DARK_CAVE_WARNING) return true;
-    const options = (item) => (item.id === LIT_BUG_LANTERN ? [] : this.sdk.data.item(item.id)?.actions ?? []);
-    const lit = (item) => options(item).includes("Extinguish");
-    return read.getEquipment().some(lit) || read.getInventory().some((item) => lit(item) && !options(item).some((o) => o === "Wear" || o === "Wield"));
+    const cape = (item) => {
+      const known = this.sdk.data.item(item.id);
+      return LIGHT_CAPE.test(known?.name ?? "") && known.actions.includes("Wear");
+    };
+    const lights = (item) => CARRIED_LIGHTS.has(item.id) || cape(item);
+    const lightsWorn = (item) => lights(item) || (item.id >= WORN_ONLY_LIGHTS.first && item.id <= WORN_ONLY_LIGHTS.last);
+    return read.getInventory().some(lights) || read.getEquipment().some(lightsWorn);
   }
 
   /**
@@ -862,13 +896,16 @@ class PlayerActions {
         if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
       }
       // With stopOnQuestion, what is only said first is clicked through, so a question after it (Femi's) stops the walk too.
+      const said = !!this.sdk.client.read.getDialog();
       const dialog = stopOnQuestion ? await this._throughStatements(budget()) : this.sdk.client.read.getDialog();
       if (dialog?.kind === "options") return fail("dialogue", `${clicked.name} asks a question: answer it, then walk on`, { clicked, dialog });
       if (!budget()) return outOfTime(clicked);
-      if (dialog) {
-        await this.dismissBlockingUI({ timeoutTicks: Math.min(10, budget()) });
+      if (said) {
+        if (dialog) await this.dismissBlockingUI({ timeoutTicks: Math.min(10, budget()) });
         // "The ship sails to Corsair Cove...": the ship is under way behind its box.
         if (transport.type === SHIPS) await this._waitUntil(() => landed() || onDeck(), ride());
+        // So is Larry's boat, behind "You navigate Larry's boat to the coast near Weiss...".
+        else if (transport.type === BOATS) await this._waitUntil(landed, Math.min(ride(), (transport.ticks ?? 1) + BOAT_WAIT_TICKS));
         if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
         if (onDeck()) return ok(`${clicked.option} ${clicked.name}`, { clicked, short: true });
         if (!budget()) return outOfTime(clicked);
@@ -928,7 +965,7 @@ class PlayerActions {
 module.exports = { PlayerActions, runPlanning, PLAN_ACTIVE, PLAN_MS_PER_TICK, PLAN_TURN_MS };
 
 // The helpers the topic files share with this class (they are the same bindings, not copies).
-Object.defineProperty(module.exports, "shared", { value: { ANVIL_LAYOUT, BANK_NOTE_VARBIT, CANT_REACH, CHARACTER_DESIGN_GROUP, DOOR_RETRIES, FINE_UNITS_PER_TILE, FOLLOW_SLACK, GE_BACK_CHILD, GE_BUY_SLOT, GE_COLLECTION_CHILD, GE_COLLECTION_FIRST_SLOT, GE_COLLECT_ALL_CHILD, GE_CONFIRM_CHILD, GE_GROUP, GE_OFFER_ACTIONS_CHILD, GE_OFFER_SLOT_FIRST_CHILD, GE_SELL_SLOT, GE_SETUP_CHILD, GE_SETUP_PRICE_SLOT, GE_SETUP_QUANTITY_SLOT, GE_SIDE_ITEMS, HEADING_ANGLE, LOC_WALK_CANDIDATES, MAX_WALK_LEGS, Messages, PLAN_ACTIVE, PLAN_MS_PER_TICK, PLAN_SLICE, PLAN_STALE_TICKS, PLAN_TURN_MS, PlayerActions, SAIL_CHECK_TICKS, SAIL_MAX_REPLANS, SAIL_REACHED_TILES, SAIL_REPLAN_TICKS, SAIL_STALL_TICKS, SMITH_ALL_COMPONENT, TRANSPORT_ARRIVE_REACH, TRANSPORT_WAIT_TICKS, WALK_STEP, WALK_STEP_TICKS, cannotReach, chebyshev, fail, ge, headingToward, isRegExp, itemOptions, ok, pickByName, planning, runPlanning, sameTile, toRegex }, enumerable: false });
+Object.defineProperty(module.exports, "shared", { value: { ANVIL_LAYOUT, BANK_NOTE_VARBIT, CANT_REACH, CHARACTER_DESIGN_GROUP, DISPLAY_NAME, DOOR_RETRIES, FINE_UNITS_PER_TILE, FOLLOW_SLACK, GE_BACK_CHILD, GE_BUY_SLOT, GE_COLLECTION_CHILD, GE_COLLECTION_FIRST_SLOT, GE_COLLECT_ALL_CHILD, GE_CONFIRM_CHILD, GE_GROUP, GE_OFFER_ACTIONS_CHILD, GE_OFFER_SLOT_FIRST_CHILD, GE_SELL_SLOT, GE_SETUP_CHILD, GE_SETUP_PRICE_SLOT, GE_SETUP_QUANTITY_SLOT, GE_SIDE_ITEMS, HEADING_ANGLE, LOC_WALK_CANDIDATES, MAX_WALK_LEGS, Messages, PLAN_ACTIVE, PLAN_MS_PER_TICK, PLAN_SLICE, PLAN_STALE_TICKS, PLAN_TURN_MS, PlayerActions, SAIL_CHECK_TICKS, SAIL_MAX_REPLANS, SAIL_REACHED_TILES, SAIL_REPLAN_TICKS, SAIL_STALL_TICKS, SMITH_ALL_COMPONENT, TRANSPORT_ARRIVE_REACH, TRANSPORT_WAIT_TICKS, WALK_STEP, WALK_STEP_TICKS, cannotReach, aimAlong, chebyshev, fail, ge, headingToward, isRegExp, itemOptions, ok, pickByName, planning, runPlanning, sameTile, toRegex }, enumerable: false });
 
 // The methods of PlayerActions, by group and topic (docs/player-sdk.md, "Where the code lives").
 require("./Install.PlayerSdk").register("Actions", PlayerActions);

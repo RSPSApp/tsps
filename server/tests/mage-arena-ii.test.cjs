@@ -343,15 +343,12 @@ test("only a follower's own god spell hurts it", () => {
   placeFollower(player, "saradomin", 2);
   activate(player);
   const [npc] = ownFollower(player, "saradomin");
-  const method = new core.MagicCombatMethod();
-  const strike = new core.PendingHit(player, npc, method, 1).setSpell(core.CombatSpells.SARADOMIN_STRIKE.getSpell());
-  const claws = new core.PendingHit(player, npc, method, 1).setSpell(core.CombatSpells.CLAWS_OF_GUTHIX.getSpell());
-  const melee = new core.PendingHit(player, npc, new core.MeleeCombatMethod(), 1);
-  for (const hit of [strike, claws, melee]) hit.setTotalDamage(20);
-  for (const hit of [strike, claws, melee]) PluginManager.emitNpcHitModify(npc, hit);
-  assert.equal(strike.getTotalDamage(), 20);
-  assert.equal(claws.getTotalDamage(), 0);
-  assert.equal(melee.getTotalDamage(), 0);
+  const roll = (method, spell = null) => new core.PendingHit(player, npc, method,
+    { damage: 20, delay: 1, rollAccuracy: false }, undefined, spell && { spell: spell.getSpell() }).getTotalDamage();
+  const magic = new core.MagicCombatMethod();
+  assert.equal(roll(magic, core.CombatSpells.SARADOMIN_STRIKE), 20);
+  assert.equal(roll(magic, core.CombatSpells.CLAWS_OF_GUTHIX), 0);
+  assert.equal(roll(new core.MeleeCombatMethod()), 0);
 });
 
 test("a follower's god spell and melee hit up to their Wiki max, every 6 ticks; melee only beside it", () => {

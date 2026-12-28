@@ -20,8 +20,7 @@ final class HostConfiguration {
   final Path helper;
   final String scope;
 
-  private HostConfiguration(URI endpoint, int world, Set<String> hosts, Path helper)
-      throws Exception {
+  HostConfiguration(URI endpoint, int world, Set<String> hosts, Path helper) throws Exception {
     this.endpoint = endpoint;
     this.world = world;
     this.hosts = Set.copyOf(hosts);
@@ -68,6 +67,8 @@ final class HostConfiguration {
       String host = raw.trim().toLowerCase(Locale.ROOT);
       if (!host.matches("[a-z0-9.:-]{1,253}"))
         throw new IOException("Explicit world hosts are required; wildcards are not supported");
+      if (isOfficialWorld(host))
+        throw new IOException("Official Old School RuneScape worlds are not supported");
       hosts.add(host);
     }
     Path helper = Path.of(properties.getProperty("tokenStore", ""));
@@ -80,7 +81,15 @@ final class HostConfiguration {
   }
 
   boolean matches(int world, String host) {
-    return this.world == world && host != null && hosts.contains(host.toLowerCase(Locale.ROOT));
+    return this.world == world
+        && host != null
+        && !isOfficialWorld(host)
+        && hosts.contains(host.toLowerCase(Locale.ROOT));
+  }
+
+  /** Whether a world host is runescape.com, jagex.com or below them, with or without a final dot or port. */
+  static boolean isOfficialWorld(String host) {
+    return host.toLowerCase(Locale.ROOT).matches("(.*\\.)?(runescape|jagex)\\.com\\.*(:.*)?");
   }
 
   String nativeAuthBase() {

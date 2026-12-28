@@ -4,6 +4,7 @@ module.exports = function registerPiratesTreasureQuest(api) {
   const { registerQuest, startTranscript, questNamed } = require("../QuestRuntime");
   const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const { aboard } = require("../../world/Landing");
+  const { ObjectActionPacketListener } = require("../../../src/main/typescript/elvarg/net/packet/impl/ObjectActionPacketListener");
 
   const FRANK_NPC_ID = NpcIdentifiers.REDBEARD_FRANK;
   const WYDIN_NPC_ID = NpcIdentifiers.WYDIN;
@@ -37,6 +38,8 @@ module.exports = function registerPiratesTreasureQuest(api) {
 
   const PLANTATION_CRATE_ID = ObjectIdentifiers.CRATE_15;
   const STORE_CRATE_ID = ObjectIdentifiers.CRATE_14;
+  /** Every crate in Wydin's stock room: the bananas, and the potatoes, cabbages and raw chickens of ScenerySearch. */
+  const STOCK_ROOM_CRATE_IDS = [STORE_CRATE_ID, ObjectIdentifiers.CRATE_113, ObjectIdentifiers.CRATE_114, ObjectIdentifiers.CRATES_29];
   const STOCK_ROOM_DOOR_ID = ObjectIdentifiers.DOOR_56;
   const CHEST_ID = ObjectIdentifiers.CHEST_4;
   const OPEN_CHEST_ID = 2080; // piratechestopen, cache241/capture.
@@ -54,7 +57,6 @@ module.exports = function registerPiratesTreasureQuest(api) {
   /** digspade, on both digs (rev 242 capture, ticks 1197 and 1226). */
   const DIG_SOUND = 1470;
   const STOCK_ROOM_DOOR_TILE = { x: 3012, y: 3204 };
-  const STORE_CRATE_TILE = { x: 3009, y: 3207 };
   /** The store crate: "There are a lot of bananas", the rum 4 ticks later, the banana question 4 ticks after (rev 242 capture, ticks 942-950; rsprox index grocerycrate). */
   const STORE_CRATE_STEP_TICKS = 4;
   /** pick2 and human_pickuptable, when the rum or a banana comes out of the store crate (rev 242 capture, ticks 946 and 953). */
@@ -536,12 +538,12 @@ module.exports = function registerPiratesTreasureQuest(api) {
   function handleItemOnObject(event) {
     const { objectId, itemId } = event;
     if (objectId === PLANTATION_CRATE_ID && itemId === BANANA_ITEM_ID) {
-      packBanana(event.player);
+      packBanana(event.player, event.itemSlot);
       event.handled = true;
       return;
     }
     if (objectId === PLANTATION_CRATE_ID && itemId === RUM_ITEM_ID) {
-      stashRum(event.player);
+      stashRum(event.player, event.itemSlot);
       event.handled = true;
       return;
     }
@@ -633,6 +635,9 @@ module.exports = function registerPiratesTreasureQuest(api) {
     varpId: VARP_PIRATES_TREASURE,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleLengthMs: 9955,
+    scrollItemZoom: 400,
+    scrollItemPosition: [77, 126],
     questPoints: 2,
     xpRewards: COMPLETION_XP.map(([skill, amount, label]) => ({ skillId: skill.getIndex(), amount, label })),
     rewardItemId: CASKET_ITEM_ID,
@@ -867,7 +872,7 @@ module.exports = function registerPiratesTreasureQuest(api) {
     if (attr(player, RUM_ATTRIBUTE) === 1) setAttr(player, RUM_ATTRIBUTE, 2);
   }
 
-  function packBanana(player) {
+  function packBanana(player, slot) {
     if (!isEmployed(player, 1)) {
       player.sendMessage("Why would I want to do that?");
       return;
@@ -877,8 +882,9 @@ module.exports = function registerPiratesTreasureQuest(api) {
       player.sendMessage("The crate is already full.");
       return;
     }
-    if (!hasItem(player, BANANA_ITEM_ID)) return;
-    player.getInventory().deleteNumber(BANANA_ITEM_ID, 1);
+    const inventory = player.getInventory();
+    if (inventory.get(slot)?.getId() !== BANANA_ITEM_ID) return;
+    inventory.deleteAtSlot(slot, 1);
     setAttr(player, BANANA_ATTRIBUTE, stored + 1);
     player.performAnimation(new Animation(PACK_BANANA_ANIMATION));
     player.getPacketSender().sendSoundEffect(PACK_BANANA_SOUND);
@@ -912,7 +918,7 @@ module.exports = function registerPiratesTreasureQuest(api) {
       : "You pack all your bananas into the crate.");
   }
 
-  function stashRum(player) {
+  function stashRum(player, slot) {
     if (!isEmployed(player, 1)) {
       player.sendMessage("Why would I want to do that?");
       return;
@@ -922,8 +928,9 @@ module.exports = function registerPiratesTreasureQuest(api) {
       player.sendMessage("There's already some rum in here...");
       return;
     }
-    if (!hasItem(player, RUM_ITEM_ID)) return;
-    player.getInventory().deleteNumber(RUM_ITEM_ID, 1);
+    const inventory = player.getInventory();
+    if (inventory.get(slot)?.getId() !== RUM_ITEM_ID) return;
+    inventory.deleteAtSlot(slot, 1);
     setAttr(player, RUM_ATTRIBUTE, 1);
     StatementDialogue.send(player, "You stash the rum in the crate.");
   }
@@ -996,14 +1003,13 @@ module.exports = function registerPiratesTreasureQuest(api) {
   }
 
   /**
-   * The closed stock-room door breaks the crate's route from the shop, so a crate click that
-   * starts inside the shop is stepped through the door first, then walked to the crate.
-   * The step is a placement: until it lands, getMobility() is INVALID and walkToTile drops
-   * a walk, so a route destination set in the same tick was lost and only a second click
-   * searched. The walk waits for the placement instead (a new click cancels it, as any walk).
+   * The closed stock-room door breaks a crate's route from the shop, so a crate click that
+   * starts inside the shop is stepped through the door first, then clicked again from there.
+   * The step is a placement: until it lands, getMobility() is INVALID and a walk is dropped, so
+   * the second click waits for the placement (a new click cancels it, as any walk).
    */
   function handleObjectRoute(event) {
-    if (event.objectId !== STORE_CRATE_ID) return;
+    if (!STOCK_ROOM_CRATE_IDS.includes(event.objectId)) return;
     const { player, sourceLocation } = event;
     const x = STOCK_ROOM_DOOR_TILE.x;
     const y = STOCK_ROOM_DOOR_TILE.y;
@@ -1011,19 +1017,16 @@ module.exports = function registerPiratesTreasureQuest(api) {
       && sourceLocation.y >= y - 3 && sourceLocation.y <= y + 4;
     if (!inShop || !isEmployed(player, 2) || !wearingApron(player)) return;
     const z = player.getLocation().getZ();
-    const search = String(event.definition?.getInteractions?.()?.[event.clickType - 1] ?? "").toLowerCase().includes("search");
+    const crate = event.object.getLocation();
     player.moveTo(new Location(x - 1, y, z));
-    const walkToCrate = (tries) => TaskManager.submit(new CountdownTask(player.getIndex(), 1, () => {
+    const clickCrate = (tries) => TaskManager.submit(new CountdownTask(player.getIndex(), 1, () => {
       if (player.isNeedsPlacement() && tries < 3) {
-        walkToCrate(tries + 1);
+        clickCrate(tries + 1);
         return;
       }
-      player.getMovementQueue().walkToTile(new Location(STORE_CRATE_TILE.x + 1, STORE_CRATE_TILE.y, z), () => {
-        player.setPositionToFace(new Location(STORE_CRATE_TILE.x, STORE_CRATE_TILE.y, z));
-        if (search) searchStoreCrate(player);
-      });
+      new ObjectActionPacketListener().executeAction(player, event.objectId, crate.getX(), crate.getY(), event.clickType);
     }));
-    walkToCrate(0);
+    clickCrate(0);
   }
 
   function closeChest(player) {

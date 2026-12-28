@@ -132,6 +132,7 @@ export { getMapIdForWorldTile } from "./streaming";
 export { applyGamemodeWorldLocs } from "./streaming";
 export { refreshGamemodeWorldLocs } from "./streaming";
 export { queueLoadMap } from "./streaming2";
+export { squareInput } from "./streaming2";
 export { initMaterialsTexture } from "./textures/materials";
 export { clearControlledPlayerAppearanceCache } from "./controls";
 export { getProjectileManager } from "./controls";

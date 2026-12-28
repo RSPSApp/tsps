@@ -152,4 +152,35 @@ assert.deepEqual(completed, [386, 865], "nested layout completion must be observ
     }
 }
 
+// A Deadman world (map_flags_cached bit 29): script 386's own Deadman layout is kept, with the bracket and the protection.
+{
+    const { createCacheVm } = require("../scripts/cache/cs2-sweep");
+    const native = createCacheVm();
+    const manager = native.vm.context.widgetManager;
+    const vars = native.vm.context.varManager;
+    native.vm.context.getPlayerLocalX = () => 3100;
+    native.vm.context.getPlayerLocalY = () => 3600;
+    native.vm.context.getPlayerPlane = () => 0;
+    native.vm.context.onScriptFinished = (id: number) => applyWildernessHudLayout(manager, vars, id);
+    manager.setRootInterface(161);
+    const group = manager.loadGroup(90);
+    native.vm.invokeEventHandler(group.root, "onLoad");
+    const row = (child: number) => manager.getWidgetByUid((90 << 16) | child);
+    row(50).hidden = false;
+    function shown(flags: number, deadmanWilderness: number, protection: number) {
+        vars.setVarp(3717, flags);
+        vars.setVarbit(5963, 1);
+        vars.setVarbit(13027, 80);
+        vars.setVarbit(5954, deadmanWilderness);
+        vars.setVarbit(4965, protection);
+        native.vm.execute(native.scripts.load(386));
+        native.vm.runScriptEvent({ args: [388, (90 << 16) | 50], widget: row(50) } as any, 2_000_000);
+        return { level: row(50).text, range: row(49).hidden ? null : row(49).text, time: row(51).hidden ? null : row(51).text };
+    }
+    assert.deepEqual(shown(0, 0, 0), { level: "Level: 11", range: "69-91", time: null }, "an ordinary world");
+    assert.deepEqual(shown(1 << 29, 1, 0), { level: "Level: 11", range: "76-85", time: null }, "the Deadman bracket, not the level range");
+    assert.deepEqual(shown(1 << 29, 0, 0), { level: "Deadman", range: "76-85", time: null }, "why deadman_inwilderness is sent");
+    assert.deepEqual(shown(1 << 29, 1, 719), { level: "Protection", range: null, time: "11h 59m" });
+}
+
 console.log("wilderness HUD layout tests passed");

@@ -445,6 +445,21 @@ test("as captured (Two-pints): the claim conversation, the cloak and lamp after 
   assert.equal(talk(), false, "claimed");
 });
 
+// rsprox 787 (rev 234, Grid Master world 679) tick 1957: "...from spawns in the Wilderness in banknote form...";
+// the Wiki transcript writes "spanws" and "banknote for".
+test("as captured (Lesser Fanatic): the hard claim says Wine of Zamorak is telegrabbed from spawns in banknote form", () => {
+  const wilderness = Data.BY_KEY.get("wilderness");
+  const player = createPlayer();
+  for (const tier of ["easy", "medium", "hard"]) for (const task of wilderness.tiers[tier].tasks) Progress.completeTask(player, wilderness, task.key);
+  Progress.claimTier(player, wilderness, "easy");
+  Progress.claimTier(player, wilderness, "medium");
+  dialogues.length = 0;
+  assert.equal(Rewards.talkTo({ player, definition: { getName: () => "Lesser Fanatic", getId: () => 5514 } }), true);
+  const said = dialogues[0].flatMap((step) => step.npc ?? []);
+  assert.ok(said.includes("You can also telegrab Wine of Zamorak from spawns in the Wilderness in banknote form, and control which Obelisk you want to travel to."), JSON.stringify(said));
+  assert.ok(!said.some((line) => line.includes("spanws") || line.includes("banknote for,")), "the Wiki's typos are gone");
+});
+
 test("claiming rechecks space at the reward step and reclaims another highest-tier cloak", () => {
   const delayed = createPlayer();
   for (const task of ARDOUGNE.tiers.easy.tasks) Progress.completeTask(delayed, ARDOUGNE, task.key);

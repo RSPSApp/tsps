@@ -8,6 +8,8 @@
  * coordinates; each party gets one PrivateArea over the whole theatre (as Tombs of Amascut).
  */
 
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
+
 const state = { api: null, core: null };
 
 function bind(api) {
@@ -140,6 +142,10 @@ const MODES = {
  * Verzik's (see docs/theatre-of-blood.md); the rest are estimates: the Vyre Orator loc, where
  * spectators stand and the jail tiles the dead wait on (mostly alcoves in the walls,
  * solid in the map). `entering` says which way through a barrier leads into the fight.
+ * `getUp` is where the jailed get up as the room is won, everyone on the one tile. Captured, each tile set in its instance by the
+ * jail tile they came from: the Maiden (rsprox 1764 t26066, 1837 t1790, 1852 t879 and t5984), Bloat (1852 t1104, 3299 t809 and
+ * t2804), the Nylocas (1837 t2635, 1852 t1934), Sotetseg (1837 t3044, 1852 t2342 and t7078, 3299 t5699), Xarpus (1852 t7423),
+ * Verzik (1758 t166, 1764 t27932 and t31751, 1833 t6156, 1852 t4391 and t9391, 3299 t10423).
  */
 const ROOMS = {
   MAIDEN: {
@@ -149,6 +155,7 @@ const ROOMS = {
     orator: { id: OBJECT.ORATOR, x: 3192, y: 4447, z: 0, type: 11, face: 0 },
     spectate: { x: 3190, y: 4453, z: 0 },
     entering: (barrier, at) => at.x > barrier.x,
+    getUp: { x: 3191, y: 4445, z: 0 },
     jails: [{ x: 3166, y: 4460 }, { x: 3167, y: 4460 }, { x: 3166, y: 4433, face: "N" }, { x: 3167, y: 4433, face: "N" }],
   },
   BLOAT: {
@@ -158,6 +165,7 @@ const ROOMS = {
     orator: { id: OBJECT.ORATOR_SEATED, x: 3309, y: 4445, z: 0, type: 11, face: 2 },
     spectate: { x: 3304, y: 4434, z: 0 },
     entering: (barrier, at) => (barrier.face === 1 ? at.x > barrier.x : at.x < barrier.x),
+    getUp: { x: 3281, y: 4447, z: 0 },
     jails: [{ x: 3295, y: 4459 }, { x: 3296, y: 4459 }, { x: 3295, y: 4436 }, { x: 3296, y: 4436 }],
     chest: { x: 3269, y: 4449, face: 3 },
   },
@@ -168,6 +176,7 @@ const ROOMS = {
     orator: { id: OBJECT.ORATOR, x: 3296, y: 4262, z: 0, type: 11, face: 0 },
     spectate: { x: 3290, y: 4257, z: 0 },
     entering: (barrier, at) => at.y > barrier.y,
+    getUp: { x: 3294, y: 4259, z: 0 },
     jails: [{ x: 3290, y: 4257 }, { x: 3287, y: 4254 }, { x: 3287, y: 4243 }, { x: 3304, y: 4243 }],
   },
   SOTETSEG: {
@@ -177,6 +186,7 @@ const ROOMS = {
     orator: { id: OBJECT.ORATOR, x: 3281, y: 4301, z: 0, type: 11, face: 1 },
     spectate: { x: 3272, y: 4301, z: 0 },
     entering: (barrier, at) => at.y < barrier.y,
+    getUp: { x: 3280, y: 4305, z: 0 },
     jails: [{ x: 3270, y: 4313 }, { x: 3270, y: 4314 }, { x: 3289, y: 4313 }, { x: 3289, y: 4314 }],
     chest: { x: 3281, y: 4293, face: 2 },
   },
@@ -187,6 +197,7 @@ const ROOMS = {
     orator: { id: OBJECT.ORATOR, x: 3169, y: 4376, z: 1, type: 11, face: 2 },
     spectate: null,
     entering: (barrier, at) => (barrier.face === 2 ? at.y < barrier.y : at.y > barrier.y),
+    getUp: { x: 3170, y: 4396, z: 1 },
     jails: [
       { x: 3157, y: 4383, face: "E" }, { x: 3157, y: 4391, face: "E" },
       { x: 3183, y: 4383, face: "W" }, { x: 3183, y: 4387, face: "W" }, { x: 3183, y: 4391, face: "W" },
@@ -200,6 +211,7 @@ const ROOMS = {
     orator: null,
     spectate: { x: 3168, y: 4313, z: 0 },
     entering: () => false,
+    getUp: { x: 3168, y: 4310, z: 0 },
     jails: [{ x: 3157, y: 4325 }, { x: 3159, y: 4325 }, { x: 3161, y: 4325 }, { x: 3175, y: 4325 }, { x: 3177, y: 4325 }],
     /** Where Verzik's treasure room door appears once she's beaten (estimate). */
     exit: { id: OBJECT.TREASURE_ROOM, x: 3167, y: 4324, z: 0, type: 10, face: 0 },
@@ -404,11 +416,23 @@ function areaSound(area, source, id, delay = 0) {
   }
 }
 
-/** Typeless damage, queued for the next hit processing. */
+/** Typeless damage, queued for the next hit processing: a maze's, a scripted death's, a pool's. A boss's hit is `bossHit`. */
 function damage(target, amount, mask = "RED") {
   const { HitDamage, HitMask } = core();
   if (!target || amount <= 0 || target.getHitpoints() <= 0) return;
   target.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.trunc(amount), HitMask[mask])]);
+}
+
+/**
+ * `damage` that is a boss's or its fight's hit, which Block on Dinh's bulwark reduces (HitDamage.markMonsterHit). Returns
+ * what Block leaves of it, for what a boss gets by it: more than the target has left, if it is.
+ */
+function bossHit(target, amount, mask = "RED") {
+  const { HitDamage, HitMask } = core();
+  if (!target || amount <= 0 || target.getHitpoints() <= 0) return 0;
+  const hit = blockNow(target, new HitDamage(Math.trunc(amount), HitMask[mask]).markMonsterHit());
+  target.getCombat().getHitQueue().addPendingDamage([hit]);
+  return hit.getDamage();
 }
 
 function heal(npc, amount) {
@@ -591,7 +615,7 @@ function removeDawnbringer(player, { overflowAt } = {}) {
 }
 
 module.exports = {
-  removeDawnbringer, removeBandages, takeDawnbringer, holdsDawnbringer, unscript, restoreDefence, random, randomOf, shuffle, gfx, graphicAt, sound, areaSound, damage, heal, projectile, lineOfSight, floorFree,
+  removeDawnbringer, removeBandages, takeDawnbringer, holdsDawnbringer, unscript, restoreDefence, random, randomOf, shuffle, gfx, graphicAt, sound, areaSound, damage, bossHit, heal, projectile, lineOfSight, floorFree,
   distanceTo, covers, walkStraight, frozen, isProtected,
   bind, core, api,
   THEATRE, THEATRE_PLANES, VER_SINHAZA, OUTSIDE, NPC, OBJECT, ITEM, INTERFACE, SCRIPT, VARP, VARBIT,

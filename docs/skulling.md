@@ -43,7 +43,8 @@ From the Wiki: [Skull (status)](https://oldschool.runescape.wiki/w/Skull_(status
   `skull_prevent_enabled` 13131) blocks an attack that would skull the player with
   "You cannot attack this target as it would result in you getting skulled." (rsprox recording
   4171). It does not block attacking while already skulled, or retaliating against a player
-  already in combat with them.
+  already in combat with them. On permanent Deadman it is locked and does nothing
+  ([Perks](deadman-mode-preparation.md)).
 
 ## Not done
 

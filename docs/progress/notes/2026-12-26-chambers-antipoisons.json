@@ -1,0 +1,7 @@
+{
+  "item": "Raids/Chambers of Xeric",
+  "note": "2026-12-26, branch fix/chambers-exit-safety-rsprox-parity: Include every dose of raid antipoison in the existing raid-only item checks, including ejection and login recovery. Based on the potion and storage lists, no public recording of the gap. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/cox-exit-safety.test.cjs"
+  ]
+}

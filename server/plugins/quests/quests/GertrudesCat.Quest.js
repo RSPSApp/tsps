@@ -692,7 +692,7 @@ module.exports = function registerGertrudesCatQuest(api) {
     }
     if ((itemId === MILK_ITEM_ID || itemId === BOTTOMLESS_MILK_ITEM_ID) && stage === STAGE_PAID_BOY) {
       if (itemId === MILK_ITEM_ID) {
-        player.getInventory().deleteNumber(MILK_ITEM_ID, 1);
+        player.getInventory().deleteAtSlot(event.slot, 1);
       } else {
         // Wiki (Bottomless milk bucket): one use of its regular milk, not the whole bucket.
         const use = { player, type: MILK_ITEM_ID, item: event.item, spent: false };
@@ -709,7 +709,7 @@ module.exports = function registerGertrudesCatQuest(api) {
     }
     if (itemId === SEASONED_SARDINE_ITEM_ID && stage === STAGE_GAVE_MILK) {
       event.handled = true;
-      player.getInventory().deleteNumber(SEASONED_SARDINE_ITEM_ID, 1);
+      player.getInventory().deleteAtSlot(event.slot, 1);
       player.performAnimation(new Animation(seq(PICKUP_SEQ)));
       handOver(player, () => {
         if (quest.getStage(player) === STAGE_GAVE_MILK) quest.setStage(player, STAGE_GAVE_SARDINE);
@@ -943,21 +943,25 @@ module.exports = function registerGertrudesCatQuest(api) {
     if (!ids.includes(DOOGLE_LEAVES_ITEM_ID) || !ids.includes(RAW_SARDINE_ITEM_ID)) return;
     const { player } = event;
     event.handled = true;
-    const slot = event.usedItemId === RAW_SARDINE_ITEM_ID ? event.usedItemSlot : event.usedWithItemSlot;
+    const [sardine, leaves] = event.usedItemId === RAW_SARDINE_ITEM_ID
+      ? [event.usedItem, event.usedWithItem]
+      : [event.usedWithItem, event.usedItem];
     const manager = player.getDialogueManager();
     manager.startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, SEASONING_TEXT)).add(new ActionDialogue(1, { execute: () => {
       manager.reset();
       player.getPacketSender().sendInterfaceRemoval();
-      season(player, slot);
+      season(player, sardine, leaves);
     } })));
   }
 
   /** As the box is continued the seasoned sardine takes the raw one's slot, with live's odd last word (d1e95306 tick 386, b3ad9e0e tick 1317). */
-  function season(player, slot) {
+  function season(player, sardine, leaves) {
     const inventory = player.getInventory();
-    if (!hasItem(player, DOOGLE_LEAVES_ITEM_ID) || !hasItem(player, RAW_SARDINE_ITEM_ID)) return;
-    const at = inventory.getItems()[slot]?.getId() === RAW_SARDINE_ITEM_ID ? slot : inventory.getSlotForItemId(RAW_SARDINE_ITEM_ID);
-    inventory.deleteNumber(DOOGLE_LEAVES_ITEM_ID, 1);
+    // The player can rearrange the backpack before Continue. Follow both items without spending a spare.
+    const at = inventory.getItems().indexOf(sardine);
+    const leavesSlot = inventory.getItems().indexOf(leaves);
+    if (at < 0 || leavesSlot < 0 || sardine.getId() !== RAW_SARDINE_ITEM_ID || leaves.getId() !== DOOGLE_LEAVES_ITEM_ID) return;
+    inventory.deleteAtSlot(leavesSlot, 1);
     inventory.setItem(at, new api.core.Item(SEASONED_SARDINE_ITEM_ID, 1));
     inventory.refreshItems();
     player.sendMessage("Nothing interesting happens.");
@@ -997,6 +1001,7 @@ module.exports = function registerGertrudesCatQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [79, 126],
     completionJingleId: 152, // quest_complete_1
+    completionJingleLengthMs: 6325,
     rewardItemLabel: "A Kitten",
     otherRewards: ["A Chocolate Cake", "Some Stew"],
     buildJournal,

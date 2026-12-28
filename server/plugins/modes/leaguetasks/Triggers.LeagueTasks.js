@@ -33,6 +33,7 @@
  */
 const Common = require("./Common.LeagueTasks");
 const Complete = require("./Complete.LeagueTasks");
+const { attackWeaponId, landsTooLate } = require("../../combat/effects/AttackWeapon");
 
 const LEVEL_KINDS = new Set(["level", "any-level", "total-level", "base-level", "combat-level"]);
 const CA_KINDS = new Set(["ca-tier", "ca-count", "ca-points", "ca-bosses", "ca-boss"]);
@@ -309,13 +310,6 @@ const hurtPlayers = new WeakSet();
 /** Player -> task id -> the ticks of its `window` kills, newest last (a session, not persisted). */
 const killWindows = new WeakMap();
 
-const WEAPON_SLOT = 3;
-
-function equippedWeaponId(player) {
-  const item = player.getEquipment?.()?.getItems?.()?.[WEAPON_SLOT];
-  return item && Number(item.getId?.()) >= 0 ? Number(item.getId()) : -1;
-}
-
 function wornIds(player) {
   const ids = new Set();
   for (const item of player.getEquipment?.()?.getItems?.() ?? []) if (item && Number(item.getId?.()) >= 0) ids.add(Number(item.getId()));
@@ -350,11 +344,12 @@ function styleName(type) {
 
 /** What a player's blow was: the weapon, the spell, the style, the damage, what was worn, the target's HP. */
 function blowOf(player, hit, target) {
+  const recorded = hit?.getAttackFightType?.();
   return {
-    weapon: equippedWeaponId(player),
+    weapon: attackWeaponId(hit, player),
     spell: spellNameOf(hit?.getSpell?.()),
     style: styleName(hit?.getCombatType?.()),
-    fightType: player.getFightType?.(),
+    fightType: recorded === undefined ? player.getFightType?.() : recorded,
     damage: Number(hit?.getTotalDamage?.() ?? 0),
     worn: wornIds(player),
     hitpoints: Number(target?.getMaxHitpoints?.() ?? 0),
@@ -369,6 +364,7 @@ function blowFor(npc, player) {
 function combatHitResolved({ attacker, target, hit }) {
   if (!attacker || !target) return;
   if (attacker.isPlayer?.() && target.isNpc?.()) {
+    if (landsTooLate(hit, target)) return;
     const player = attacker.getAsPlayer();
     let byPlayer = lastHits.get(target);
     if (!byPlayer) lastHits.set(target, (byPlayer = new WeakMap()));

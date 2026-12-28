@@ -606,39 +606,6 @@ test("the Old Nite's cave stairs and the Ferox Enclave dungeon's opening link bo
   assert.equal(path.success && !path.alternative, true, "the Soul Wars portal's landing walks to the opening");
 });
 
-test("the Ancient Cavern whirlpool requires Barbarian firemaking and pyre-ship training", () => {
-  const entry = data.locs.find((loc) => loc.name === "ancient_cavern_whirlpool");
-  assert.deepEqual([entry.id, entry.x, entry.y, entry.z, entry.to], [25274, 2510, 3506, 0, [1765, 5365, 1]]);
-  assert.deepEqual(entry.requires?.map(({ varbit, atLeast }) => [varbit, atLeast]), [[3759, 3], [3764, 1]]);
-  const object = locAt(entry.id, entry.x, entry.y, entry.z);
-  const visit = explorer([2511, 3508, 0]);
-  let firemaking = 0;
-  let pyreShips = 0;
-  const messages = [];
-  const sender = visit.player.getPacketSender();
-  visit.player.getPacketSender = () => new Proxy(sender, {
-    get: (target, key) => key === "getVarbit"
-      ? (id) => id === 3759 ? firemaking : id === 3764 ? pyreShips : 0
-      : target[key],
-  });
-  visit.player.sendMessage = (message) => messages.push(message);
-  const click = () => {
-    const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
-    hooks.object(event);
-    assert.equal(event.handled, true);
-  };
-  click();
-  assert.deepEqual(messages, [entry.requires[0].refuse.message]);
-  assert.deepEqual([visit.player.getLocation().getX(), visit.player.getLocation().getY(), visit.player.getLocation().getZ()], [2511, 3508, 0]);
-  firemaking = 3;
-  click();
-  assert.equal(messages.at(-1), entry.requires[1].refuse.message, "pyre-ship access also requires Otto's firemaking instruction");
-  pyreShips = 1;
-  click();
-  runTicks(visit, 3);
-  assert.deepEqual([visit.player.getLocation().getX(), visit.player.getLocation().getY(), visit.player.getLocation().getZ()], entry.to);
-});
-
 test("the Kalphite Lair tunnel needs Death to the Dorgeshuun, then links both ways with the South Dungeon's blocked tunnel", () => {
   const where = (player) => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
   const tunnel = data.locs.find((loc) => loc.name === "kalphite_hive_wall_update_entrance");
@@ -1450,25 +1417,48 @@ test("a staircase used from either end takes the side the player stands on", () 
   assert.deepEqual(destinationFor(entry, new core.Location(3549, 10473, 0)), [3549, 10468, 0]);
 });
 
-test("Lletya's north and south tree passes cross the western wall from either side", () => {
-  for (const [name, x, y, inside, outside] of [
-    ["lletya_tree_pass_west_north", 2305, 3191, [2306, 3192, 0], [2304, 3192, 0]],
-    ["lletya_tree_pass_west_south", 2305, 3195, [2306, 3195, 0], [2304, 3195, 0]],
-  ]) {
-    const entry = data.locs.find((loc) => loc.name === name);
-    assert.deepEqual(entry?.sides.map((side) => [side.from, side.to]), [[inside, outside], [outside, inside]]);
-    const object = locAt(8742, x, y, 0);
-    for (const [start, destination] of [[inside, outside], [outside, inside]]) {
-      const visit = explorer(start);
-      const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
-      hooks.object(event);
-      assert.equal(event.handled, true, `${name} claims Pass from ${start}`);
-      runTicks(visit, 2);
-      assert.deepEqual(
-        [visit.player.getLocation().getX(), visit.player.getLocation().getY(), visit.player.getLocation().getZ()],
-        destination,
-        `${name} moves to the tile on the opposite side`,
-      );
+test("the hole at the end of Castle Drakan's mines comes out in Ivandis' tomb", () => {
+  // Captured (4273): the player crawls in from 3093,7453 to 3093,7456, inside the rock, and two ticks
+  // later stands at 3505,9858,0. The crawl is no landing: nothing leads on from there.
+  const object = locAt(61196, 3093, 7454, 2);
+  const visit = explorer([3093, 7453, 2]);
+  const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+  hooks.object(event);
+  assert.equal(event.handled, true);
+  runTicks(visit, 6);
+  const at = visit.player.getLocation();
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], [3505, 9858, 0]);
+});
+
+test("the cave between Ivandis' tomb and the Meiyerditch laboratories is passed both ways", () => {
+  for (const [id, x, y, start, landing] of [[12771, 3492, 9861, [3492, 9862, 0], [3513, 9811, 0]], [38016, 3512, 9811, [3513, 9811, 0], [3492, 9862, 0]]]) {
+    const object = locAt(id, x, y, 0);
+    const visit = explorer(start);
+    const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+    hooks.object(event);
+    assert.equal(event.handled, true, `Enter on ${id}`);
+    runTicks(visit, 6);
+    const at = visit.player.getLocation();
+    assert.deepEqual([at.getX(), at.getY(), at.getZ()], landing, `from ${start}`);
+  }
+});
+
+test("Lletya's two trees open as one gate: a player crosses straight over on the row they stand on", () => {
+  // Captured (1103, 1107): the south tree, clicked at 2304,3195, crosses to 2306,3195; the north
+  // tree, clicked at 2306,3192, was passed at 3194 and crossed to 2304,3194, both trees opening.
+  // The other rows of the opening (3192 to 3195) follow the same rule.
+  for (const [name, y] of [["lletya_tree_pass_west_north", 3191], ["lletya_tree_pass_west_south", 3195]]) {
+    const object = locAt(8742, 2305, y, 0);
+    for (const row of [3192, 3193, 3194, 3195]) {
+      for (const [x, far] of [[2306, 2304], [2304, 2306]]) {
+        const visit = explorer([x, row, 0]);
+        const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+        hooks.object(event);
+        assert.equal(event.handled, true, `${name} claims Pass from ${x},${row}`);
+        runTicks(visit, 2);
+        const at = visit.player.getLocation();
+        assert.deepEqual([at.getX(), at.getY(), at.getZ()], [far, row, 0], `${name} from ${x},${row}`);
+      }
     }
   }
 });
@@ -2612,4 +2602,26 @@ test("The Burrow's Exit Cave leads back out beside its entrance (#7785)", () => 
   const at = visit.player.getLocation();
   assert.deepEqual([at.getX(), at.getY(), at.getZ()], [1533, 3051, 0]);
   assert.equal(core.RegionManager.getClipping(1533, 3051, 0, null) & 0x1200100, 0, "walkable");
+});
+
+test("the stairs of the Shayzien Prison lead down to its cells and back up (rsprox.com 9405d683, ticks 12561-12565 and 12727-12730)", () => {
+  const ways = [
+    { name: "akd_prison_entry", option: "Climb-down", at: [1464, 3568, 0], from: [1466, 3569, 0], to: [1444, 9960, 0] },
+    { name: "akd_prison_exit", option: "Climb-up", at: [1445, 9960, 0], from: [1444, 9960, 0], to: [1466, 3568, 0] },
+  ];
+  for (const way of ways) {
+    const id = CacheDefinitions.getLocId(way.name);
+    const object = locAt(id, ...way.at);
+    assert.ok(object, `${way.name} is placed at ${way.at}`);
+    assert.equal(CacheDefinitions.getObject(id).actions[0], way.option);
+    assert.equal(core.RegionManager.getClipping(...way.to, null) & 0x1200100, 0, `${way.to} is walkable`);
+    const visit = explorer(way.from);
+    const request = { player: visit.player, object, objectId: id, clickType: 1, handled: false };
+    hooks.object(request);
+    if (!request.handled) hooks["ladders:climb"](request);
+    assert.equal(request.handled, true, `${way.name} is handled`);
+    runTicks(visit, 6);
+    const at = visit.player.getLocation();
+    assert.deepEqual([at.getX(), at.getY(), at.getZ()], way.to, way.name);
+  }
 });

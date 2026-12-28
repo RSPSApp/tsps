@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Legends' Quest",
+  "note": "2026-12-27, branch fix/legends-quest-rsprox-parity: Gujuo's parting lines carry their recorded chat heads, and eleven more lines have theirs (rsprox.com 827919fb t961, t5210-5250 and t5664, 189a3dd8 t4931-4935, e3c9417b t1342, t1352 and t2796). Verified by server/tests/legends-quest-talk-gujuo.test.cjs and server/tests/legends-quest-talk-caves.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/legendsquest/data/lines.json",
+    "server/plugins/quests/legendsquest/Jungle.LegendsQuest.js",
+    "server/tests/legends-quest-talk-gujuo.test.cjs",
+    "server/tests/legends-quest-talk-caves.test.cjs"
+  ]
+}

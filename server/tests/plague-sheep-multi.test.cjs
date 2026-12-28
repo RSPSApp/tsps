@@ -5,7 +5,8 @@
 //
 // Native fixture: real npc_option and item_on_npc through ClientConnection.dispatch, with World's order: tasks,
 // NPCs, then the player. Quest stages and equipment are set directly, and the toad is loaded through
-// UseItemPacketListener.itemOnItem, the function the item-on-item packet calls. No client ran.
+// UseItemPacketListener.itemOnItem, the function the item-on-item packet calls. The device is fired the Wiki's way
+// (Aim and Fire in the Combat Options, then the scope's arrows and FIRE!) as widget_action packets. No client ran.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -117,6 +118,23 @@ function useOn(f, itemId, npc) {
 
 const loadToad = (f, toad) => UseItemPacketListener.itemOnItem(f.p, f.inv.getSlotForItemId(toad), f.inv.getSlotForItemId(I.FIXED_DEVICE));
 
+/** Wields the loaded device and fires it one tile east, at the sheep `place` put there, through the scope. */
+async function fireEast(f, npc) {
+  // No world sync runs here: the player's view (getLocalNpcs) is the sheep, as sync would list it.
+  f.t.mock.method(f.p, "getLocalNpcs", () => [npc]);
+  f.inv.deleteNumber(I.FIXED_DEVICE, 1);
+  f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.FIXED_DEVICE, 1));
+  for (const name of ["combat_interface:0", "mourning_gun:right", "mourning_gun:fire"]) {
+    const widgetId = core.CacheDefinitions.getComponentId(name);
+    await f.c.dispatch([{
+      type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff,
+      buttonNum: 1, opId: 1, slot: -1, itemId: -1,
+    }]);
+    f.c.processTurnPackets();
+  }
+  for (let i = 0; i < 6; i++) core.TaskManager.process();
+}
+
 test("Mourning's End: the fixed device re-dyes a world sheep, which then shows dyed", async (t) => {
   const f = actor(t);
   quest("mournings_end_part_i").setStage(f.p, MOURNING_STAGE_FIXED_DEVICE);
@@ -128,7 +146,7 @@ test("Mourning's End: the fixed device re-dyes a world sheep, which then shows d
 
   loadToad(f, I.GREEN_TOAD);
   assert.equal(f.inv.getAmount(I.GREEN_TOAD), 0, "control: the toad is loaded");
-  await useOn(f, I.FIXED_DEVICE, npc);
+  await fireEast(f, npc);
   assert.equal(f.p.getPacketSender().getVarbit(RED_VARBIT), 0, "control: a green toad doesn't dye it");
 
   const fresh = actor(t);
@@ -138,6 +156,10 @@ test("Mourning's End: the fixed device re-dyes a world sheep, which then shows d
   loadToad(fresh, I.RED_TOAD);
   assert.equal(fresh.inv.getAmount(I.RED_TOAD), 0, "control: the toad is loaded");
   await useOn(fresh, I.FIXED_DEVICE, npc);
+  assert.equal(fresh.p.getPacketSender().getVarbit(RED_VARBIT), 0, "the device used on the sheep dyes nothing");
+  // The use walked the player beside the sheep; fire from the tile west of it.
+  fresh.p.setLocation(new core.Location(npc.getLocation().getX() - 1, npc.getLocation().getY(), 0));
+  await fireEast(fresh, npc);
   t.diagnostic(`messages ${fresh.messages}; bits ${fresh.p.getAttribute(MOURNING_SHEEP)}`);
   assert.equal(fresh.p.getPacketSender().getVarbit(RED_VARBIT), 1, "the varbit");
   assert.equal(npc.getContentId(fresh.p), DYED_RED, "it now shows dyed");

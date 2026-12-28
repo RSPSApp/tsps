@@ -540,7 +540,8 @@ const GREATER_GHOST = 10880;
 function thrall(f, id) {
   const origins = landed(f.general);
   f.general.setHitpoints(200);
-  ArceuusThralls.summon(f.player, id, 6, 3, id === GREATER_ZOMBIE ? 1 : 6, { rise: 13685, impact: 1905 });
+  ArceuusThralls.summon(f.player, id, 6, 3, id === GREATER_ZOMBIE ? 1 : 6,
+    { rise: 13685, impact: 1905, style: core.CombatType[id === GREATER_ZOMBIE ? "MELEE" : "MAGIC"] });
   f.player.getCombat().attack(f.general);
   until("the thrall's hit lands", () => origins.includes("thrall"), 200);
 }
@@ -551,6 +552,29 @@ test("Reminisce: melee only, a zombified thrall's help included (Wiki)", (t) => 
   thrall(f, GREATER_ZOMBIE);
   kill(f, f.general, 12);
   assert.ok(earned(f, "Reminisce"));
+});
+
+test("Reminisce: a skeletal thrall's shot fails it though a zombified one has attacked before it lands", (t) => {
+  const f = rent(t, "saradomin"), { player, general } = f;
+  wear(player, I().ABYSSAL_WHIP);
+  general.setHitpoints(200);
+  const swings = [];
+  PluginManager.createApi("GodWarsRecastTest").onCustomEvent("magic:thrall-attack", ({ player: owner, thrall: by }) => {
+    if (owner === player) swings.push(by.getId());
+  });
+  const shots = [];
+  PluginManager.createApi("GodWarsRecastTest").onCustomEvent("combat:damage-applied", ({ target, hit }) => {
+    if (target === general && hit.getOrigin() === "thrall") shots.push([hit.getAttackStyle(), swings.at(-1)]);
+  });
+  const { CombatType } = core;
+  // The first thrall's shot is in the air when the second swings: the order a recast from range can give.
+  const hit = new core.HitDamage(1, core.HitMask.RED).setSource(player).setOrigin("thrall").setAttackStyle(CombatType.RANGED);
+  thrall(f, GREATER_ZOMBIE);
+  general.getCombat().getHitQueue().addPendingDamage([hit]);
+  until("the shot lands", () => shots.some(([style]) => style === CombatType.RANGED));
+  assert.deepEqual(shots.find(([style]) => style === CombatType.RANGED), [CombatType.RANGED, GREATER_ZOMBIE]);
+  kill(f, general, 12);
+  assert.equal(earned(f, "Reminisce"), false);
 });
 
 test("Reminisce: a shot, a spell, the Voidwaker's special, recoil, Vengeance or a ghostly thrall fails it (Wiki), and so does a burn", (t) => {

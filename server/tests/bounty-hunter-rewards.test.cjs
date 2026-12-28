@@ -58,6 +58,7 @@ const core = {
   // The real contract: the killer, unless "player-death:loot-owner" says otherwise (Loot.Ironman for an Ironman killer).
   PlayerDeathTask: {
     allowsLoot: () => true,
+    costsNothing: () => false,
     killerLeftBefore: () => false,
     giveKiller: (killer, item) => killer.getInventory().forceAdd(killer, item),
     lootOwner(player, killer) {

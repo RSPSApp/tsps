@@ -35,6 +35,7 @@ The original failure and the ordinary successful route were checked through actu
 - **fixed** (2026-12-23) A login played the introduction again wherever the player had logged out, once it had been cut short. Now it does so only after a logout inside it; a player who was taken out stays where they are and enters the cave to see it.
 - **fixed** (2026-12-23) The completion scroll's preform has its recorded size.
 - **fixed** (2026-12-23) With the sword out of the mould jig the player leaves the jig alone; it opened for a second setting up.
+- **fixed** (2026-12-27) Kovac's "No, not yet..." and "Look at mould jig..." (missing from the Wiki transcript) now come from the quest's recorded chats (`sleeping-giants-chats.json`), and three of his two-bit lines build up in one chatbox.
 
 - **fixed** The cutscene slid the player (force movement) instead of walking; recording 96 shows one walking step per tick. Reported in [#3674](https://github.com/RSPSApp/tsps/issues/3674).
 - **fixed** Hover on the mould jig (a 3x3 multiloc with 1x1 forms) was click-tested a tile away: the client's raycaster sized it by its form while the scene places it by the map's id. [#3674](https://github.com/RSPSApp/tsps/issues/3674).

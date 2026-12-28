@@ -2,8 +2,10 @@
   "id": "scurrius",
   "name": "Scurrius",
   "npc": "Scurrius",
-  "restingStyle": "melee",
   "safeHitpoints": 32,
-  "bank": { "x": 3253, "y": 3420, "z": 0 },
-  "alwaysLoot": ["Scurrius' spine", "Long bone", "Curved bone"]
+  "alwaysLoot": [
+    "Scurrius' spine",
+    "Long bone",
+    "Curved bone"
+  ]
 }

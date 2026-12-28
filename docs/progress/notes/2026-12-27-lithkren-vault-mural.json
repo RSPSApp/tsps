@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Dragon Slayer II",
+  "note": "2026-12-27, branch parity/quests-lithkren-mural: the Lithkren Vault's Mural can be read, and tells how many of the vault's adamant and rune dragons the player has killed, in the message box recorded on rsprox.net 722 (docs/lithkren-vault-mural.md). Verified by server/tests/lithkren-vault-mural.test.cjs and in game over the agent MCP. The quest's assault now spawns its own adamant dragon (ds2_adamant_dragon) instead of the vault's, so its kill isn't counted. Kills made before this were not counted. No task status changes.",
+  "implementedIn": ["server/plugins/areas/LithkrenVaultMural.plugin.js", "server/tests/lithkren-vault-mural.test.cjs"]
+}

@@ -23,7 +23,7 @@
  *   (`league:pact-regenerated` { player, kind: "ammo" | "charge", weaponId?, target?, special? }), the pact's % chance to fire an echo at the
  *   payload's target, else the player's combat target: one roll per event, however many copies
  *   (extra above 100%) it gave back.
- * - `league:pact-ranged-echo` { player, target, source, chance? }: one echo; source "melee"
+ * - `league:pact-ranged-echo` { player, target, source, chance?, hit? }: one echo of `hit`; source "melee"
  *   (talent_2h_melee_echos) rolls the player's ranged accuracy against the target's ranged defence
  *   (the Wiki's glossary: a Ranged echo "rolls with your ranged accuracy"), with the melee max hit
  *   (ours: the Wiki does not say), and takes the bow and thrown echo pacts as if those were wielded.
@@ -143,8 +143,10 @@ let measuring = null;
 
 const effect = (player, name) => (player?.isPlayer?.() ? Common.effect(player, name) : 0);
 
-function weaponKind(player) {
-  const weapon = player.getEquipment?.().getItems?.()[core.Equipment.WEAPON_SLOT];
+/** The kind of ranged weapon in hand; for a `hit` landing, of the one it was fired with. */
+function weaponKind(player, hit = null) {
+  const recorded = hit?.getAttackWeapon?.();
+  const weapon = recorded === undefined ? player.getEquipment?.().getItems?.()[core.Equipment.WEAPON_SLOT] : recorded;
   if (!weapon || weapon.getId() <= 0) return null;
   const definition = weapon.getDefinition?.() ?? core.ItemDefinition.forId(weapon.getId());
   if (definition?.getName?.() === ECLIPSE_ATLATL) return "thrown";
@@ -347,7 +349,7 @@ function meleeEcho() {
 }
 
 /** Fires one Ranged echo at an NPC: { source, chance (that fired it), depth (echoes before it) }. */
-function fireEcho(player, target, { source = "ranged", chance = 0, depth = 0 } = {}) {
+function fireEcho(player, target, { source = "ranged", chance = 0, depth = 0, hit = undefined } = {}) {
   if (!player?.isPlayer?.() || !againstNpc(target) || target.getHitpoints() <= 0) return null;
   const { CombatFactory, PendingHit, Projectile, CacheDefinitions, Graphic } = core;
   const method = source === "melee" ? meleeEcho() : CombatFactory.RANGED_COMBAT;
@@ -355,7 +357,7 @@ function fireEcho(player, target, { source = "ranged", chance = 0, depth = 0 } =
   // A melee echo is a ranged attack for XP and accuracy even though its max hit uses the melee stats.
   const experienceSkills = source === "melee" ? [core.Skill.RANGED.getIndex()] : undefined;
   const echo = build({ player, echo: true, source }, () =>
-    new PendingHit(player, target, method, { delay: 1 + Math.floor((3 + distance) / 6), ordinary: true, experienceSkills }));
+    new PendingHit(player, target, method, { delay: 1 + Math.floor((3 + distance) / 6), ordinary: true, experienceSkills, derivedFrom: hit }));
   echoes.set(echo, { depth, chance, source });
   CombatFactory.addPendingHit(echo);
   const side = graphicSide.get(player) ?? 0;
@@ -371,8 +373,8 @@ function fireEcho(player, target, { source = "ranged", chance = 0, depth = 0 } =
   return echo;
 }
 
-function rollEcho(player, target, chance, source = "ranged") {
-  if (chance > 0 && Math.random() < chance) fireEcho(player, target, { source, chance });
+function rollEcho(player, target, chance, hit = undefined) {
+  if (chance > 0 && Math.random() < chance) fireEcho(player, target, { chance, hit });
 }
 
 /** A hit landed: echo chains, crossbow echoes, bow stacks; and on the player, the halving. */
@@ -383,18 +385,18 @@ function hitResolved({ attacker, target, hit }) {
   if (echo) {
     if (effect(attacker, "talent_ranged_echo_cyclical") && echo.depth < ECHO_CHAIN_LIMIT && againstNpc(target) && target.getHitpoints() > 0
       && Math.random() < echo.chance / 2) {
-      fireEcho(attacker, target, { source: echo.source, chance: echo.chance, depth: echo.depth + 1 });
+      fireEcho(attacker, target, { source: echo.source, chance: echo.chance, depth: echo.depth + 1, hit });
     }
     return;
   }
   if (!isRanged(hit.getCombatType()) || specialHits.has(hit) || extraThrows.has(hit)) return;
-  const kind = weaponKind(attacker);
+  const kind = weaponKind(attacker, hit);
   if (kind === "bow" && hit.isAccurate()) addStack(attacker);
   if (kind !== "crossbow" || !againstNpc(target) || target.getHitpoints() <= 0) return;
   const extra = { attacker, hit, extra: false };
   api.emitCustomEvent("combat:extra-hit", extra);
   if (extra.extra) return;
-  rollEcho(attacker, target, effect(attacker, "talent_crossbow_echo_reproc_chance") / 100);
+  rollEcho(attacker, target, effect(attacker, "talent_crossbow_echo_reproc_chance") / 100, hit);
 }
 
 /** `league:pact-echo-hit` { hit } -> echo. */
@@ -494,9 +496,9 @@ function regenerated({ player, kind, weaponId, target, special }) {
 }
 
 /** Another unit's echo (talent_2h_melee_echos sends source "melee"). */
-function rangedEcho({ player, target, source = "ranged", chance }) {
+function rangedEcho({ player, target, source = "ranged", chance, hit }) {
   if (!player?.isPlayer?.() || !Common.isPacts(player)) return;
-  fireEcho(player, target, { source, chance: chance ?? (source === "melee" ? MELEE_ECHO_CHANCE : 0) });
+  fireEcho(player, target, { source, chance: chance ?? (source === "melee" ? MELEE_ECHO_CHANCE : 0), hit });
 }
 
 /** The bonuses follow the pacts; the stacks start empty. */

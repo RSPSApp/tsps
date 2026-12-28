@@ -128,6 +128,7 @@ function saveWaiting(player) {
 function saveForGame(player) {
   if (!stashed(player)?.waiting) return save(player);
   closeWindows(player);
+  Common.api.emitCustomEvent("belongings:put-aside", { player });
   player.setAttribute(Common.ATTRIBUTES.stash, { ...stashed(player), waiting: false, extra: carried(player) });
   clear(player);
 }

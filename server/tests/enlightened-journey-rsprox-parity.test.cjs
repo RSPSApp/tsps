@@ -101,10 +101,13 @@ test("the end: the scroll's bomber cap at its recorded size and place, the lines
   const f = actor(t, { stage: 100, at: [2939, 3420, 0] });
   const sender = f.player.getPacketSender(), place = sender.sendInterfacePosition.bind(sender), places = [];
   sender.sendInterfacePosition = (...args) => { places.push(args); return place(...args); };
+  const jingle = sender.sendJingle.bind(sender), jingles = [];
+  sender.sendJingle = (...args) => { jingles.push(args); return jingle(...args); };
   await finishQuest(f);
   assert.equal(h.stage(f), 200);
   const model = (153 << 16) | 5;
   assert.deepEqual(f.calls.filter(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === model).map(({ args }) => args), [[model, I.BOMBER_CAP, 400]]);
+  assert.deepEqual(jingles, [[152, 6325]]);
   assert.deepEqual(places.filter(([uid]) => uid === model), [[model, 76, 128]]);
   assert.ok(f.music.some(([, kind, id]) => kind === "jingle" && id === 152), JSON.stringify(f.music));
   const lines = f.calls.filter(({ name, args }) => name === "sendString" && args[1] >> 16 === 153 && (args[1] & 0xffff) >= 9 && args[0]).map(({ args }) => args[0]);

@@ -32,7 +32,7 @@ function active(player) {
   return Common.effectActive(player, effect);
 }
 
-/** The coins: the inventory while the toggle says so and it has room, else the bank, else the inventory's room. */
+/** The coins: the inventory while the toggle says so and it has room, else the bank, else the inventory's room, and the rest on the floor. */
 function payCoins(player, coins) {
   const { COINS } = core.ItemIdentifiers;
   const inventory = player.getInventory();
@@ -42,8 +42,7 @@ function payCoins(player, coins) {
     return;
   }
   if (Common.bank(player, COINS, coins)) return;
-  const room = inventory.getAddableAmount(item);
-  if (room > 0) inventory.adds(COINS, Math.min(room, coins));
+  inventory.forceAdd(player, item); // what the inventory can't take falls to the floor for the owner
 }
 
 function gained({ player, skill, experience }) {

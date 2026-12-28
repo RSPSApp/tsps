@@ -6,7 +6,8 @@
  * a bleed), with the recording's line, animation, graphic and sound; for the next 2.4 seconds (four ticks) every hit on the
  * player is 0 (`combat:damage-apply`), and three explosions (1, 3 and 5 ticks after, 237/01158)
  * each deal 60% of the base Prayer level as a typeless hit to every attackable NPC within three
- * tiles, spared the NPCs the Wiki says take no damage (Yama, the Moons of Peril, the Fragment of Seren, the Nightmare's Sleepwalkers, Parasites and Husks), and 30% of it to every player there the area lets the owner fight (PvP),
+ * tiles, spared the NPCs the Wiki says take no damage (Yama, the Moons of Peril, the Fragment of Seren, the Great Olm's head and claws, the Nightmare's Sleepwalkers, Parasites and Husks), 10%
+ * to The Nightmare and Phosani's Nightmare (237/01156: see `_reduced` in the data), and 30% of it to every player there the area lets the owner fight (PvP),
  * each with the recording's impact graphics on the 8 lines out to three tiles. Then three minutes
  * of cooldown, a tick (0.6 seconds) shorter for every 10 damage one of the player's hits deals;
  * Activate or Check meanwhile says how long is left ("on cooldown for another N seconds!",
@@ -87,10 +88,15 @@ function near(player, other) {
   return Math.max(dx, dy) <= effect.radius;
 }
 
-/** Spared by name or id: the Moons of Peril are nameless multi-NPC parents, so the variant the player sees counts as well. */
+/** The Moons of Peril are nameless multi-NPC parents, so the variant the player sees counts as well. */
+function isNamed(player, npc, names) {
+  return names.includes(npc.getDefinition?.()?.getName?.())
+    || names.includes(npc.getCurrentDefinition?.(player)?.getName?.());
+}
+
+/** Spared by name or id. */
 function isSpared(player, npc) {
-  return effect.spared.includes(npc.getDefinition?.()?.getName?.())
-    || effect.spared.includes(npc.getCurrentDefinition?.(player)?.getName?.())
+  return isNamed(player, npc, effect.spared)
     || effect.sparedIds.includes(npc.getId?.())
     || effect.sparedIds.includes(npc.getCurrentDefinition?.(player)?.getId?.());
 }
@@ -129,15 +135,17 @@ function impacts(player) {
 /** One explosion's hit: the health it takes is the owner's damage, so a kill is theirs (its loot, its kill count). */
 function strike(player, victim, damage) {
   if (damage <= 0) return;
-  const hit = new core.HitDamage(damage, core.HitMask.RED).setSource(player)
-    .onApplied((dealt) => victim.getCombat().addDamage(player, dealt));
+  const hit = new core.HitDamage(damage, core.HitMask.RED).setSource(player).markCreditsSource();
   victim.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 
 function explode(player) {
   const prayer = player.getSkillManager().getMaxLevel(core.Skill.PRAYER);
   impacts(player);
-  for (const npc of enemiesAround(player)) strike(player, npc, Math.floor(prayer * effect.prayerFraction));
+  for (const npc of enemiesAround(player)) {
+    const fraction = isNamed(player, npc, effect.reduced) ? effect.reducedPrayerFraction : effect.prayerFraction;
+    strike(player, npc, Math.floor(prayer * fraction));
+  }
   for (const other of playersAround(player)) strike(player, other, Math.floor(prayer * effect.pvpPrayerFraction));
 }
 

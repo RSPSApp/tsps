@@ -3,10 +3,12 @@
 // Recruitment Drive against the user's whole-quest rsprox capture (revision 242.1,
 // docs/quests/recruitment-drive/README.md). Real Player, PlayerSession and ClientConnection, the
 // real plugins, cache and map: talks and clicks are packets, each tick runs as World.process does.
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
 process.env.DISABLE_PLAYER_BOTS = "1";
+require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
@@ -129,7 +131,7 @@ function shown(f) {
   if (menu) return { who: "menu", text: menu.options.join(" | "), title: menu.title };
   const current = f.player.getDialogueManager().getCurrent?.();
   if (!current || typeof current.getText !== "function") return null;
-  return { who: current.constructor.name, text: current.getText(), npcId: current.getNpcId?.() };
+  return { who: current.constructor.name, text: current.getText().replace(/(\s|<br>)+/g, " "), npcId: current.getNpcId?.() };
 }
 
 async function talk(f, npc) {
@@ -187,8 +189,18 @@ const fadeCalls = (f, out) => f.calls.filter((call) => call.name === "sendSubInt
 /** Puts the player in the grounds as Sir Tiffy's trip would, with the given rooms. */
 function intoGrounds(f, order) {
   drive().course.travel(f.player, order);
-  ticks(f, 13);
+  ticks(f, 11);
   assert.deepEqual(at(f), drive().course.roomByNumber.get(order[0]).landing, "landed in the first room");
+  ticks(f, 2);
+}
+
+/** His words after a lost test: 1 to 3 ticks after the landing in the recordings (832a, 413f, cd56, ad00). */
+function untilTiffy(f) {
+  for (let i = 1; i <= 3; i++) {
+    tick(f);
+    if (shown(f)) return;
+  }
+  assert.fail("he says nothing within 3 ticks");
 }
 
 test("a run is five of the seven rooms, Sir Kuam's always among them", () => {
@@ -221,7 +233,9 @@ test("Sir Tiffy's trip: held lines 2, 5 and 8 ticks after the continue, the room
   await continueLine(f);
   const start = f.tick;
   assert.equal(fadeCalls(f, true).at(-1)?.tick, start, "the fade out on the continue");
-  ticks(f, 13);
+  ticks(f, 11);
+  const landed = at(f);
+  ticks(f, 2);
   const byText = (text) => chatAt(f, text);
   assert.equal(byText("Here we go! Mind your head!"), start + 2);
   assert.equal(byText("Oops, ignore the smell! Nearly there!"), start + 5);
@@ -229,7 +243,8 @@ test("Sir Tiffy's trip: held lines 2, 5 and 8 ticks after the continue, the room
   assert.equal(varbit(f, 6719), 2, "minimap_state off inside");
   const room = drive().course.currentRoom(f.player);
   assert.ok(room, "a run started");
-  assert.deepEqual(at(f), room.landing);
+  assert.deepEqual(landed, room.landing);
+  assert.deepEqual(at(f), room.stepIn, "a step in with the observer's line");
   assert.equal(fadeCalls(f, false).at(-1)?.tick, start + 13, "the fade in with the observer");
 });
 
@@ -281,7 +296,7 @@ test("Sir Ren: the lock spells the clue's word; a wrong word fails, held 3 ticks
   assert.deepEqual(at(f), FALADOR_RETURN.slice(0, 2));
   assert.equal(varbit(f, 666), 0);
   assert.equal(varbit(f, 667), 0);
-  ticks(f, 5);
+  untilTiffy(f);
   assert.equal(shown(f).text, "Oh, jolly bad luck, what? Not quite the brainbox you thought you were, eh?");
   assert.equal(drive().course.run(f.player), null);
 });
@@ -519,7 +534,7 @@ test("Miss Cheevers: the captured solve, spade to key, and the key opens the exi
   await clickLoc(f, 7326, 2478, 4940, 1, 4);
   assert.equal(f.messages.at(-1).text, "You use the duplicate key you made to unlock the door.");
   ticks(f, 3);
-  assert.deepEqual(at(f), drive().course.roomByNumber.get(ROOM.kuam).landing);
+  assert.deepEqual(at(f), drive().course.roomByNumber.get(ROOM.kuam).stepIn);
 });
 
 test("Sir Spishyus: the chicken left with the grain eats it nine ticks after the crossing starts (2425-2435); all three across passes (3303)", async (t) => {
@@ -554,7 +569,7 @@ test("Sir Spishyus: the chicken left with the grain eats it nine ticks after the
   assert.equal(g.messages.at(-1).text, "Congratulations! You have solved this room's puzzle!");
 });
 
-test("the entrance portal quits: YES moves the player by Sir Tiffy the tick after, his failure lines 5 later (ticks 1779-1786)", async (t) => {
+test("the entrance portal quits: YES moves the player by Sir Tiffy the tick after, his failure lines after that (ticks 1779-1786)", async (t) => {
   const f = actor(t);
   intoGrounds(f, [ROOM.cheevers, ROOM.kuam, ROOM.table, ROOM.ren, ROOM.hynn]);
   await finishChat(f);
@@ -566,7 +581,7 @@ test("the entrance portal quits: YES moves the player by Sir Tiffy the tick afte
   tick(f);
   assert.deepEqual(at(f), FALADOR_RETURN.slice(0, 2));
   assert.equal(f.player.getInventory().getAmount(5605), 0, "the room's items are taken");
-  ticks(f, 5);
+  untilTiffy(f);
   assert.equal(shown(f).text, "Oh, jolly bad luck, what? Not quite the brainbox you thought you were, eh?");
   assert.ok(f.tick - chose <= 7);
 });
@@ -579,7 +594,7 @@ test("the fifth room's line closes into the finish: Falador 3 ticks later, Sir T
   state.done = new Set([ROOM.kuam, ROOM.table, ROOM.ren, ROOM.tinley]);
   state.index = 4;
   state.order = [ROOM.kuam, ROOM.table, ROOM.ren, ROOM.tinley, ROOM.hynn];
-  course.closeChat(f.player);
+  course.talks.release(f.player);
   course.sayPassed(f.player, core.NpcIdentifiers.MS_HYNN_TERPRETT, course.passRoom(f.player, ROOM.hynn));
   tick(f);
   assert.equal(shown(f).text, "Excellent work! You have passed all five of the required tests! Please accept my congratulations!");
@@ -626,14 +641,16 @@ test("leaving Sir Tiffy's welcome keeps the five passes: a talk finishes the que
   state.done = new Set([ROOM.kuam, ROOM.table, ROOM.ren, ROOM.tinley]);
   state.order = [ROOM.kuam, ROOM.table, ROOM.ren, ROOM.tinley, ROOM.hynn];
   state.index = 4;
-  course.closeChat(f.player);
+  course.talks.release(f.player);
   course.sayPassed(f.player, core.NpcIdentifiers.MS_HYNN_TERPRETT, course.passRoom(f.player, ROOM.hynn));
   tick(f);
   await continueLine(f);
   assert.equal(quest().getStage(f.player), 3, "saved as the fifth line closes");
   ticks(f, 7);
   assert.equal(shown(f).text, "I believe I've managed to pass the tests!");
-  course.closeChat(f.player); // walked away
+  await f.connection.dispatch([{ type: "move", worldX: 2995, worldY: 3375, modifierFlags: 0, run: false }]);
+  tick(f);
+  assert.equal(shown(f), null, "walked away");
   ticks(f, 2);
   const tiffy = spawn(f, core.NpcIdentifiers.SIR_TIFFY_CASHIEN, TIFFY_TILE);
   await talk(f, tiffy);

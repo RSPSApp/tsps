@@ -51,7 +51,8 @@ const Scrying = require("./Scrying.Construction");
 //   and Teleport Menu rows 0-40 (rsprox 238/04248, 239/04260); rev 230 used 1-31 and 0-30.
 //   Boat is enum 1375/1377 id 41 (struct 6423, alternate Last Boat 191 / struct 1187). Adding it
 //   is captured (239/04260 tick 45: rune refusal). Using Boat or Last Boat from the nexus is not
-//   in any local or public recording, so a pick still has no landing.
+//   in any local or public recording: they go to the player's own boat as the spell does (Wiki;
+//   BoatTeleport.Sailing), leaving at once as every other pick does.
 const MENU = Ids.iface("telenexus_teleport"), CONFIG = Ids.iface("telenexus");
 // toplevel_mainmodal_open (-1, -1), run before either nexus modal as live does (rsprox 2890, 2966,
 // 4248, 4260): a modal before it (the bank's -2) can leave the main modal stretched.
@@ -188,6 +189,7 @@ function teleportTo(player, house, id) {
   if (!available(player, id, stateOf(player).slots)) return;
   const destination = destinations().get(id);
   player.getPacketSender().sendInterfaceRemoval();
+  if (destination?.boat && teleportToBoat(player, house, destination)) return;
   if (!destination?.tile) return player.sendMessage("That destination isn't available yet.");
   if (!TeleportHandler.checkReqs(player, destination.tile)) return;
   const tile = destination.alternateOf
@@ -195,6 +197,19 @@ function teleportTo(player, house, id) {
     : Portals.landingTile(destination.spellName, destination.tile);
   house.exitHouse(player, tile);
   api.emitCustomEvent("construction:portal", { player, destination: destination.spellName });
+}
+
+/** Boat asks which of the player's own boats, a guest's too; Last Boat goes straight to one. */
+function teleportToBoat(player, house, { spellName }) {
+  const request = { player, lastBoat: spellName === "last boat", handled: false, travel: (landing) => {
+    // The choice can outlast the visit: the house may have closed or the player been expelled.
+    if (House.houseFor(player) !== house) return false;
+    house.exitHouse(player, landing);
+    api.emitCustomEvent("construction:portal", { player, destination: spellName });
+    return true;
+  } };
+  api.emitCustomEvent("sailing:nexus-teleport", request);
+  return request.handled;
 }
 
 const scryMode = (player) => player.getAttribute(SCRY_ATTRIBUTE) === 1;

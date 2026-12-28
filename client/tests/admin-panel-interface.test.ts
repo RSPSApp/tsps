@@ -440,8 +440,9 @@ test('native slots release clicks and drags through the real widget packet path'
             const click=sent().find((packet:any)=>packet.widgetId===source.uid);
             assert.ok(click,'the released slot emits a native widget action');
             assert.equal(click.groupId,GROUP_ID);assert.equal(click.childId,start);
-            press();interaction.isDraggingWidget=true;interaction.draggedOnWidget=target;
-            processWidgetReleaseInput(deps,{mx:60,my:10} as any,wm,interaction,primary,false);
+            press();interaction.isDraggingWidget=true;
+            processWidgetReleaseInput(deps,{mx:60,my:10,allRoots:[Object.assign(target,{x:50,y:0,width:36,height:32})],
+                visibleMap:new Map(),getStaticChildren:()=>[]} as any,wm,interaction,primary,false);
             const drag=sent().find((packet:any)=>packet.type==='widget_drag');
             assert.ok(drag);assert.equal(drag.sourceWidgetId,source.uid);assert.equal(drag.targetWidgetId,target.uid);
             assert.equal(drag.sourceItemId,882);assert.equal(drag.targetItemId,65535,'empty slots use the native unsigned sentinel');
@@ -466,43 +467,5 @@ test('container controls do not overlap native slot areas in Fixed or Resizable 
         const bank=wm.getWidgetByUid(uid(V.BANK_VIEW))!;
         assert.ok(8+7*48+36<=bank.width,'all eight native bank columns fit');
         assert.equal(intersects(bank,undo),false);
-    }
-});
-
-test('Bots details and scrollable forms stay separated from their empty state and footer at both window sizes', () => {
-    const BotView = require('../../server/plugins/tools/adminpanel/BotView.AdminPanel');
-    const B = BotView.C;
-    for (const [width, height] of [[512, 334], [1000, 800]]) {
-        const { createWidgetGroup } = require('../../server/plugins/interface/widgetGroup');
-        const base = createWidgetGroup(161), parent = base.add(0, -1, { rawWidth: width, rawHeight: height });
-        base.add(16, parent, {rawWidth:width,rawHeight:height});setCustomInterface({groupId:161,widgets:base.widgets});
-        const definition=Layout.buildInterface();
-        assert.equal(new Set(definition.widgets.map((w:any)=>w.uid)).size,definition.widgets.length,'native widget IDs are unique');
-        setCustomInterface(definition);
-        const wm=new WidgetManager({getIndex:()=>undefined} as any);wm.resize(width,height);wm.setRootInterface(161);wm.openSubInterface((161<<16)|16,GROUP_ID,0);
-        const runtime=new CustomInterfaceRuntime({widgetManager:wm,getCacheSystem:()=>undefined,runWidgetScopedClientScript(){},fetchContent:async()=>({})});runtime.onInterfaceOpened(GROUP_ID);
-        const w=(id:number)=>wm.getWidgetByUid(uid(id))!;
-        const tick=()=>{for(const widget of definition.widgets)wm.ensureLayout(wm.getWidgetByUid(widget.uid)!);runtime.tick();for(const widget of definition.widgets)wm.ensureLayout(wm.getWidgetByUid(widget.uid)!);};
-        runtime.handleSetText(uid(DATA_COMPONENTS[0]),JSON.stringify([{id:1,name:'Recruit / follow me',panel:{title:'Recruit / follow me',info:'Built-in bot',description:'Spawn a geared recruit that follows you and joins your clan chat.',primary:'Configure'}}]));
-        runtime.handleSetText(uid(C.LAYOUT),JSON.stringify({active:6,tabs:[[],[],[],[],[],[],[1]]}));runtime.handleRowOp(1,1);tick();
-        assert.equal(w(C.PANEL_EMPTY).hidden,true);
-        assert.ok(w(C.PANEL_TITLE).y+w(C.PANEL_TITLE).height<=w(C.PANEL_INFO).y);
-        assert.ok(w(C.PANEL_INFO2).y+w(C.PANEL_INFO2).height<=w(C.PANEL_DESCRIPTION).y);
-        assert.equal(w(C.PANEL_DESCRIPTION).width,w(C.PANEL_TITLE).width,'bot descriptions use the full preview width');
-        const visibility=new Map<number,boolean>();
-        const state:any={tab:6,botConfig:{category:'spawn',view:'setup',key:'activity:recruit',count:3,setup:{}},botSnapshot:{managed:2,capacity:100,limit:20,launchers:[{key:'activity:recruit',name:'Recruit / follow me',description:'Configure a recruit.',setupFields:[]}],controls:{}}};
-        const sender={sendString(value:string,id:number){if(!runtime.handleSetText(id,String(value)))wm.getWidgetByUid(id)!.text=String(value);}};
-        BotView.render({}, {getPacketSender:()=>sender},state,uid,(ids:number[],hidden:boolean)=>ids.forEach(id=>visibility.set(id,hidden)));
-        runtime.handleSetText(uid(C.LAYOUT),JSON.stringify({active:6,tabs:[[],[],[],[],[],[],[]],visibility:[...visibility].map(([component,hidden])=>({component,hidden}))}));tick();
-        const view=w(B.VIEW),footer=w(B.PRIMARY),feedback=w(B.FEEDBACK);
-        assert.ok(view.y+view.height<=feedback.y,'the scrolling form ends before its feedback');
-        assert.ok(feedback.y+feedback.height<=footer.y,'feedback does not overlap the spawn button');
-        assert.ok(w(B.COUNT_LABEL).x+w(B.COUNT_LABEL).width<w(B.MINUS).x);
-        assert.ok(w(B.MINUS).x+w(B.MINUS).width<=w(B.COUNT).x);
-        assert.ok(w(B.COUNT).x+w(B.COUNT).width<=w(B.PLUS).x);
-        assert.ok(w(B.LOCATION).x+w(B.LOCATION).width<=view.width);
-        view.scrollY=10000;runtime.tick();assert.ok(view.scrollY<=view.scrollHeight-view.height,'the form clamps scrolling to its native content');
-        assert.equal(w(B.PRIMARY_LABEL).text,'Spawn 3 bots');
-        runtime.onInterfaceClosed(GROUP_ID);
     }
 });

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Fairytale II - Cure a Queen",
+  "note": "2026-12-27, branch parity/quests-fairy-workbench: Search on the two fairy workbenches in Fairy Nuff's ransacked grotto shows the broken glass item box the shelves have, as recorded (the user's revision 242 capture, ticks 330 and 333; rsprox 424, ticks 16813 and 16817). Verified by server/tests/fairytale-ii-capture.test.cjs and in game over the agent MCP. Task statuses unchanged."
+}

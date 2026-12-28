@@ -120,8 +120,7 @@ function spookAdult(api, player, npc) {
   shout(api, { player, npc, select: ([shouted]) => [shouted, ...stepIn(SPOOK, "2BJnU_").steps] });
 }
 function giveOnion(api, player, npc, index) {
-  const state = Progress.read(player), last = (state.sickened | (1 << index)) === Progress.all(Progress.TREATERS);
-  if (state.stage !== STAGE.ONIONS) return;
+  const last = (Progress.read(player).sickened | (1 << index)) === Progress.all(Progress.TREATERS);
   start(api, { player, npc, variant: TREAT, adult: index, last, select: steps => [...steps, ...(last ? SOURCE.variants[LAST_ADULT] : [])] });
 }
 
@@ -173,7 +172,7 @@ function itemOnNpc(api, event) {
   if (part.role === "dog" && (candy || Costume.isOnion(api, event.itemId))) {
     event.handled = true;
     if (free(player)) start(api, { player, npc, page: DOG_PAGE, variant: "using-an-onion-or-candy-onion-on-the-dog" });
-  } else if (part.role === "adult" && candy && there(player, part)) {
+  } else if (part.role === "adult" && candy && there(player, part) && Progress.read(player).stage === STAGE.ONIONS) {
     event.handled = true;
     if (free(player)) giveOnion(api, player, npc, part.index);
   }

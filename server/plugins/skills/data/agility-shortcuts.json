@@ -686,8 +686,10 @@
       "name": "Loose railing (Taverley Dungeon)",
       "object": 28849,
       "level": 63,
-      "script": "looseRailing",
-      "params": {"other":[2936,9810]}
+      "keepAnimation": true,
+      "script": "looseFence",
+      "params": {"other":[2936,9810]},
+      "note": "rsprox captures 362, 3250, local 1002289, and rsprox.com 41b45f22, 714ad099"
     },
     {
       "name": "Strange floor (Taverley Dungeon)",
@@ -859,25 +861,33 @@
       "note": "rsprox captures 359, 1001623, 1001631, 1001653, 1001659, 1001991, 1002015, 1002076"
     },
     {
-      "name": "Loose railing (Fishing Guild)",
+      "name": "Loose railing (McGrubor's Wood)",
       "object": 51,
       "level": 1,
+      "keepAnimation": true,
       "script": "looseRailing",
-      "params": {"other":[2661,3500]}
+      "params": {"other":[2661,3500],"arriveDelay":false,"dir":"west"},
+      "unverified": "the way out, west (every capture goes east, facing west), and a click from beside the railing",
+      "note": "rsprox captures local 1002816, 1002913, 1002981, 1003034, 1003106, 1003148, 1003155"
     },
     {
       "name": "Loose railing (Yanille)",
       "object": 2186,
       "level": 1,
+      "keepAnimation": true,
       "script": "looseRailing",
-      "params": {"other":[2515,3160]}
+      "params": {"other":[2515,3160]},
+      "unverified": "a click from a standing start beside the railing",
+      "note": "rsprox captures 312, 1694, local 1001800, 1002235, 1002873, 1002897, 1002949, 1003073, 1003208"
     },
     {
       "name": "Loose railing (Hemenster)",
       "object": 19171,
       "level": 1,
+      "keepAnimation": true,
       "script": "looseRailing",
-      "params": {"other":[2523,3375]}
+      "params": {"other":[2523,3375]},
+      "unverified": "the whole crossing: no capture, it follows the Yanille railing"
     },
     {
       "name": "Rocks (Tree Gnome Stronghold, up)",
@@ -1041,6 +1051,7 @@
       "object": 31758,
       "level": 30,
       "xp": 2,
+      "route": [2489,2898,0],
       "requires": [
         {
           "skills": {"agility":30},
@@ -1048,14 +1059,21 @@
         }
       ],
       "steps": [
-        {"use":"crawlUp","args":[[2485,2898]]}
-      ]
+        {"wait":1},
+        {"faceDir":"west"},
+        {"wait":1},
+        {"msg":{"spam":"You climb up the rocks."}},
+        {"sound":2454,"loops":6,"delay":12},
+        {"move":[2485,2898,0],"anim":"CRAWL_DOWN_ROCKS","speed":[0,120],"dir":"west","ticks":4}
+      ],
+      "note": "rsprox capture 355 (rev 230, normal world) ticks 5529-5536"
     },
     {
       "name": "Rocks (Corsair Cove Resource Area, down)",
       "object": 31759,
       "level": 30,
       "xp": 2,
+      "route": [2485,2898,0],
       "requires": [
         {
           "skills": {"agility":30},
@@ -1063,8 +1081,14 @@
         }
       ],
       "steps": [
-        {"use":"crawlDown","args":[[2483,2898],[2489,2898],"west"]}
-      ]
+        {"wait":1},
+        {"faceDir":"west"},
+        {"wait":1},
+        {"msg":{"spam":"You climb down the rocks."}},
+        {"sound":2454,"loops":6,"delay":12},
+        {"move":[2489,2898,0],"anim":"CRAWL_DOWN_ROCKS","speed":[0,120],"dir":"west","ticks":4}
+      ],
+      "note": "rsprox capture 355 (rev 230, normal world) ticks 5204-5212"
     },
     {
       "name": "Rocks (Corsair Cove)",
@@ -1941,8 +1965,8 @@
       "fail": {"baseChance": 50, "neverFailLevel": 100, "fromLevel": 1, "xp": 0.7},
       "script": "rellekkaBrokenBridge",
       "params": {"westEnd":[2596,3608],"eastEnd":[2598,3608]},
-      "unverified": "the dive's success chance (one capture, a failure at level 73; the Wiki gives the XP and damage only)",
-      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 326-398"
+      "unverified": "the jump's success chance (four captures: good at levels 60 and 59, bad at 73 and 65; the Wiki gives the XP and damage only)",
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 326-398; rsprox.com 5d4fad13f5f447e281cab63cdba12507 ticks 14045-14052, 062f9a696a544b7aaf2d622c1e1929ff ticks 3386-3392, bddf481588aa420ea6249abd7f2f843b ticks 1218-1224"
     },
     {
       "name": "Rope bridge (Neitiznot)",
@@ -2682,6 +2706,46 @@
       "object": 29729,
       "level": 40,
       "between": {"ends":[[1610,3570,0],[1614,3570,0]],"cross":[{"use":"hops","args":["object","to"]}]}
+    },
+    {
+      "name": "Crevice (Crabclaw Caves)",
+      "object": [31695,31696],
+      "level": 18,
+      "busy": true,
+      "script": "crabclawCrevice",
+      "params": {"ends":[[1711,9824,0],[1711,9820,0]]},
+      "unverified": "the way back north (no recording; it mirrors the way south)",
+      "note": "rsprox.com d174517363d44f45a4cc72e23763a6b9 and 8d60194028b5415c94bb8c95f77d07ad (rev 243, docs/agility-shortcuts.md)"
+    },
+    {
+      "name": "Stepping stones (Crabclaw Caves)",
+      "object": 31699,
+      "level": 18,
+      "busy": true,
+      "fail": {"low":90,"high":130},
+      "script": "crabclawStones",
+      "params": {"ends":[[1708,9800,0],[1702,9800,0]],"via":[[1706,9800,0],[1704,9800,0]],"water":[1706,9799,0],"ashore":[1708,9799]},
+      "unverified": "the chance of a slip: 8 of the 14 recorded tries on these stones and rocks slip, by players of Agility 57 and 68 at the reward, and the Wiki has no chart; this one is flat around that; the way back east",
+      "note": "rsprox.com d174517363d44f45a4cc72e23763a6b9 and 8d60194028b5415c94bb8c95f77d07ad (rev 243, docs/agility-shortcuts.md)"
+    },
+    {
+      "name": "Rocks (Crabclaw Caves)",
+      "object": 31697,
+      "level": 18,
+      "busy": true,
+      "fail": {"low":90,"high":130},
+      "script": "crabclawRocks",
+      "unverified": "the chance of a slip: 8 of the 14 recorded tries on these stones and rocks slip, by players of Agility 57 and 68 at the reward, and the Wiki has no chart; this one is flat around that",
+      "note": "rsprox.com d174517363d44f45a4cc72e23763a6b9 and 8d60194028b5415c94bb8c95f77d07ad (rev 243, docs/agility-shortcuts.md)"
+    },
+    {
+      "name": "Rocks (Sand Snake's chamber, Crabclaw Caves)",
+      "object": 31698,
+      "level": 18,
+      "busy": true,
+      "script": "crabclawRocks",
+      "unverified": "whether these can be slipped on (two recorded climbs, no slip)",
+      "note": "rsprox.com d174517363d44f45a4cc72e23763a6b9 and 8d60194028b5415c94bb8c95f77d07ad (rev 243, docs/agility-shortcuts.md)"
     },
     {
       "name": "Rocks (Mount Karuulm, lower, up)",
@@ -3719,7 +3783,7 @@
       "level": 63,
       "xp": 10,
       "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[1819,9946,0],[1821,9946,0]],"cross":[{"use":"jump","args":["to"]}]}
+      "between": {"ends":[[1820,9945,0],[1820,9947,0]],"cross":[{"use":"jump","args":["to"]}]}
     },
     {
       "name": "Stepping stone (Stalker Den)",
@@ -4037,7 +4101,7 @@
       "object": 43755,
       "at": [3560,9813,0],
       "level": 74,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "unverified": "the way back north (every capture goes south; it mirrors that way)",
       "requires": [
         {
           "skills": {"agility":74},
@@ -4048,14 +4112,16 @@
           }
         }
       ],
-      "between": {"ends":[[3560,9809,0],[3560,9815,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "script": "meiyerditchMediumCave",
+      "params": {"ends":[[3560,9809,0],[3560,9814,0]]},
+      "note": "rsprox 227/910303, 227/910312, 227/910335, 227/910575 (rev 227, Leagues V)"
     },
     {
       "name": "Cave (Meiyerditch Laboratories medium) (2)",
       "object": 43756,
       "at": [3560,9810,0],
       "level": 74,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "unverified": "the way back north (every capture goes south; it mirrors that way)",
       "requires": [
         {
           "skills": {"agility":74},
@@ -4066,14 +4132,16 @@
           }
         }
       ],
-      "between": {"ends":[[3560,9809,0],[3560,9815,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "script": "meiyerditchMediumCave",
+      "params": {"ends":[[3560,9809,0],[3560,9814,0]]},
+      "note": "rsprox 227/910303, 227/910312, 227/910335, 227/910575 (rev 227, Leagues V)"
     },
     {
       "name": "Cave (Meiyerditch Laboratories medium) (3)",
       "object": 43757,
       "at": [3555,9784,0],
       "level": 74,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "unverified": "the way back north (every capture goes south; it mirrors that way)",
       "requires": [
         {
           "skills": {"agility":74},
@@ -4084,14 +4152,16 @@
           }
         }
       ],
-      "between": {"ends":[[3555,9783,0],[3555,9789,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "script": "meiyerditchMediumCave",
+      "params": {"ends":[[3555,9783,0],[3555,9788,0]]},
+      "note": "rsprox 227/910303, 227/910312, 227/910335, 227/910575 (rev 227, Leagues V)"
     },
     {
       "name": "Cave (Meiyerditch Laboratories medium) (4)",
       "object": 43758,
       "at": [3555,9787,0],
       "level": 74,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
+      "unverified": "the way back north (every capture goes south; it mirrors that way)",
       "requires": [
         {
           "skills": {"agility":74},
@@ -4102,7 +4172,9 @@
           }
         }
       ],
-      "between": {"ends":[[3555,9783,0],[3555,9789,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "script": "meiyerditchMediumCave",
+      "params": {"ends":[[3555,9783,0],[3555,9788,0]]},
+      "note": "rsprox 227/910303, 227/910312, 227/910335, 227/910575 (rev 227, Leagues V)"
     },
     {
       "name": "Rocks (The Darkfrost)",
@@ -4910,6 +4982,32 @@
       "params": {"northY": 3331, "north": [3440,3331,0], "south": [3441,3329,0], "fall": [3439,3330,0], "fallOut": {"north": [[3438,3331,0],[3438,3332,0]], "south": [[3438,3328,0],[3438,3327,0]]}},
       "unverified": "the fall's damage range is the Wiki's 1-7 (captured hits 2-5)",
       "note": "rsprox captures 1638, local 1001447, 1001455, 1001895, 1001899 (rev 226-242); OSRS Wiki Bridge (Nature Grotto) for level, XP and the success chart"
+    },
+    {
+      "name": "Rocky outcrop (Anglers' Retreat)",
+      "object": 60126,
+      "level": 52,
+      "keepAnimation": true,
+      "between": {"ends":[[2475,2726,0],[2475,2732,0]],"via":[[2475,2728,0],[2475,2730,0]],"cross":[{"use":"stoneHops","args":["...via","to"]}]},
+      "note": "rsprox.net 936 (rev 235, normal world), ticks 17154-17158 north and 17171-17175 back: a click crosses all the way, a hop every 2 ticks on the tile at once (human_spot_jump delay 15, exact move cycles 30-45, sound 2461 delay 15), with no message, XP, BUSY or animation reset. Level: OSRS Wiki, Rocky outcrop (Anglers' Retreat), revision 15161061"
+    },
+    {
+      "name": "Rocky outcrop (Laguna Aurorae, channel)",
+      "object": 60127,
+      "level": 61,
+      "keepAnimation": true,
+      "unverified": "the ends and the movement: no recording, so it plays as the recorded outcrops at Anglers' Retreat",
+      "between": {"ends":[[1148,2804,0],[1157,2804,0]],"via":[[1151,2804,0],[1154,2804,0]],"cross":[{"use":"stoneHops","args":["...via","to"]}]},
+      "note": "OSRS Wiki, Rocky outcrop (Laguna Aurorae), revision 15161062, for the level and the stones; the banks are the cache map's"
+    },
+    {
+      "name": "Rocky outcrop (Laguna Aurorae, chest island)",
+      "object": 60128,
+      "level": 61,
+      "keepAnimation": true,
+      "unverified": "the ends and the movement: no recording, so it plays as the recorded outcrops at Anglers' Retreat",
+      "between": {"ends":[[1142,2801,0],[1142,2805,0]],"via":[[1142,2803,0]],"cross":[{"use":"stoneHops","args":["...via","to"]}]},
+      "note": "OSRS Wiki, Rocky outcrop (Laguna Aurorae), revision 15161062, for the level and the stones; the banks are the cache map's"
     }
   ]
 }

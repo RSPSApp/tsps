@@ -73,6 +73,7 @@ function setup({ boneVoyage = false, handInTheSand = false } = {}) {
     core,
     persistAttribute() {},
     getTaskManager: () => TaskManager,
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     onNpcDialogueVariant(fn) { hooks.variants.push(fn); },
     onNpcDialogueCondition(fn) { hooks.conditions.push(fn); },
     onNpcInteraction(name, handlers) { hooks.npc.set(name, handlers); },
@@ -115,6 +116,7 @@ function setup({ boneVoyage = false, handInTheSand = false } = {}) {
   let location = new realCore.Location(1721, 3165, 0);
   let full = false;
   const sender = new Proxy({
+    getChatboxGroupId: () => -1, getOpenSubInterfaces: () => [], hasInputPrompt: () => false, getInterruptibleInterfaceOpens: () => 0,
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendConfig() { return sender; },
     sendJingle(id) { jingles.push(id); return sender; },
@@ -147,8 +149,10 @@ function setup({ boneVoyage = false, handInTheSand = false } = {}) {
   const player = {
     getAttribute: (key) => attrs.get(key),
     setAttribute(key, value) { attrs.set(key, value); },
+    getTeleportSerial: () => 0, getInterfaceId: () => -1,
     getInventory: () => inventoryApi,
-    getEquipment: () => ({ get: () => null, getItems: () => [] }),
+    getEquipment: () => ({ get: () => null, getItems: () => [], getAmount: () => 0 }),
+    getBanks: () => [],
     getSkillManager: () => ({
       getCurrentLevel: () => 99,
       getMaxLevel: () => 99,
@@ -156,7 +160,7 @@ function setup({ boneVoyage = false, handInTheSand = false } = {}) {
     }),
     getPacketSender: () => sender,
     getDialogueManager: () => ({
-      startDialogues() {}, getCurrent: () => null, reset() {}, isActive: () => false, advance() {},
+      startDialogues() {}, getOwner: () => undefined, getCurrent: () => null, reset() {}, isActive: () => false, advance() {},
     }),
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() {}, addSteps() {} }),
     getLocation: () => location,
@@ -179,7 +183,7 @@ function setup({ boneVoyage = false, handInTheSand = false } = {}) {
   };
   const fire = emit;
   const line = (npcId, text) => {
-    const event = { player, npcId, text, step: {}, pages: [{ page: PAGE }] };
+    const event = { player, npcId, text, step: { npc: text }, playing: { page: PAGE }, startedOn: {}, pages: [{ page: PAGE }] };
     for (const fn of hooks.custom.get('npc-dialogue:line') ?? []) fn(event);
     event.before?.();
     event.after?.();
@@ -293,7 +297,7 @@ test('fresh stage 0 follows the mandatory route to the final hand-in and the cac
   // Stage 0: the display's notice, its requirements gate, then the Yes hook.
   assert.equal(h.namedObject('Empty display', 'Inspect', { definition: { id: objects.EMPTY_DISPLAY_5 } }), true);
   assert.ok(h.interfaces.some(([id]) => id === 873), 'the empty display opens its notice');
-  h.tasks.shift().callback();
+  h.fire('interface:closed', { interfaceId: 873 });
   assert.equal(h.lastTranscript().variant, 'xerna-s-stolen-diadem-inpecting-the-empty-display');
   assert.equal(h.answer('CAzpP4', npcs.CURATOR_HERMINIUS), false);
   assert.equal(h.answer('MBl5US', npcs.CURATOR_HERMINIUS), true);
@@ -319,7 +323,7 @@ test('fresh stage 0 follows the mandatory route to the final hand-in and the cac
   h.attrs.set('quest.ethically_acquired_antiquities.informant', 'citizen');
   assert.equal(h.namedNpc('Academic', 'Talk-to', { npcId: 13298 }), true);
   assert.equal(h.lastTranscript().variant, 'clues-in-civitas-illa-fortis-talking-to-an-academic-citizen-or-tourist-that-didn-t-see-anything');
-  h.line(13298, "No, I don't think so...");
+  h.line(13298, "That's a shame. Well, thanks for your help.");
   assert.equal(h.attrs.get('quest.ethically_acquired_antiquities.flags') & (1 << 4), 1 << 4);
   assert.equal(h.quest.getStage(p), STAGE.clue);
   assert.equal(h.namedNpc('Citizen', 'Talk-to', { npcId: 11533 }), true);
@@ -353,6 +357,7 @@ test('fresh stage 0 follows the mandatory route to the final hand-in and the cac
 
   // Stage 12: Artima repairs the tattered sails without needing a free slot.
   assert.equal(h.variant(npcs.ARTIMA), 'clues-in-civitas-illa-fortis-talking-to-artima');
+  h.line(npcs.ARTIMA, "Let's see... Thread that through there...");
   h.line(npcs.ARTIMA, "There we have it! They might not look the prettiest, but they'll be sturdy enough for the job at least.");
   assert.equal(h.inventory.get(ids.TATTERED_SAILS) ?? 0, 0);
   assert.equal(h.inventory.get(ids.SAILS), 1);
@@ -376,14 +381,14 @@ test('fresh stage 0 follows the mandatory route to the final hand-in and the cac
   h.line(9312, 'Wandered up north, I think. Said something about trying to get hold of some runes.');
   assert.equal(h.quest.getStage(p), 18);
 
-  // Stage 18: a full bag does not earn the notes or the stage.
+  // Stage 18: Betty mentions the notes even with a full bag.
   assert.equal(h.variant(npcs.BETTY), 'clues-in-port-sarim-talking-to-betty');
   h.setFull(true);
   h.line(npcs.BETTY, "I did take some notes. It was driving me crazy trying to make sense of it!");
-  assert.equal(h.quest.getStage(p), STAGE.betty);
+  assert.equal(h.quest.getStage(p), STAGE.readNotes);
   assert.equal(h.inventory.get(ids.BETTYS_NOTES) ?? 0, 0);
   assert.equal(h.answer('2mcH7X', npcs.BETTY), true);
-  assert.equal(h.quest.getStage(p), STAGE.betty);
+  assert.equal(h.quest.getStage(p), STAGE.readNotes);
   h.setFull(false);
   assert.equal(h.answer('94fUqn', npcs.BETTY), true);
   h.action('zLd3nC', npcs.BETTY);
@@ -401,7 +406,7 @@ test('fresh stage 0 follows the mandatory route to the final hand-in and the cac
   h.setLocation(3257, 3449);
   assert.equal(h.namedNpc('Curator Haig Halen', 'Talk-to', { npcId: npcs.CURATOR_HAIG_HALEN }), true);
   assert.equal(h.lastTranscript().variant, 'in-varrock-museum-talking-to-curtor-haig-halen');
-  h.line(npcs.CURATOR_HAIG_HALEN, "What awful news! I'm not sure I can help you with that, though...");
+  h.line(npcs.CURATOR_HAIG_HALEN, "Okay, if you say so...");
   assert.equal(h.quest.getStage(p), STAGE.storeroom);
   assert.equal(h.namedNpc('Curator Haig Halen', 'Pickpocket', { npcId: npcs.CURATOR_HAIG_HALEN }), true);
   assert.equal(h.inventory.get(ids.STOREROOM_KEY_3), 1);
@@ -454,12 +459,11 @@ test('fresh stage 0 follows the mandatory route to the final hand-in and the cac
   runtime.sendQuestVarps({ player: p });
   assert.equal(h.varbits.get(STAGE_VARBIT), STAGE.complete, 'login/bootstrap resends the saved completion stage');
 
-  // Post-quest shared NPCs fall through; Herminius keeps the finished quest page.
-  for (const npcId of [npcs.BETTY, npcs.REGULUS_CENTO_3, npcs.CURATOR_HAIG_HALEN]) {
+  // After the quest everyone has their own talk again.
+  for (const npcId of [npcs.CURATOR_HERMINIUS, npcs.BETTY, npcs.REGULUS_CENTO_3, npcs.CURATOR_HAIG_HALEN]) {
     assert.equal(h.variant(npcId), null, `finished save must not claim shared NPC ${npcId}`);
   }
   assert.equal(h.namedNpc('Curator Haig Halen', 'Talk-to', { npcId: npcs.CURATOR_HAIG_HALEN }), false);
-  assert.equal(h.variant(npcs.CURATOR_HERMINIUS), 'in-varrock-museum-talking-to-curator-herminius');
   assert.equal(h.crewTalk(9312), false, 'finished quest leaves the charter crew menu alone');
 });
 
@@ -718,6 +722,7 @@ test("EAA's Betty pages leave Betty to Hand in the Sand while one of its pages a
   assert.equal(h.variant(npcs.BETTY), 'talking-to-betty');
   // Its later pages too (the bottled water given, no lens yet), and its returning page after the orb.
   p.setAttribute('quest.hand_in_the_sand.serum', 2);
+  p.getInventory().adds(PluginManager.getCoreApi().ItemIdentifiers.BOTTLED_WATER, 1);
   assert.equal(h.variant(npcs.BETTY), 'talking-to-betty-talking-to-betty-without-the-rose-tinted-lens');
   hits.setStage(p, 100);
   assert.equal(h.variant(npcs.BETTY), 'the-truth-serum-returning-to-betty');

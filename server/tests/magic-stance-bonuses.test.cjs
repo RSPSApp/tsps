@@ -151,9 +151,11 @@ test('grasps: the bind is rolled at the cast (doubled by the Mark) and shown 30 
     const delays = [];
     const cast = (spell, caster, target, accurate, random) => {
         target.performGraphic = (graphic) => { target.graphics.push(graphic?.getId?.() ?? null); delays.push(graphic?.delay ?? graphic?.getDelay?.()); };
-        const hit = { isAccurate: () => accurate, getAttacker: () => caster, getTarget: () => target, getTotalDamage: () => 5 };
+        const context = { spell, tick: 0, data: new Map() };
+        let effectApplied = true;
+        const hit = { isAccurate: () => accurate, getAttacker: () => caster, getTarget: () => target, getTotalDamage: () => 5, getSpellContext: () => context, spellEffectApplied: () => effectApplied, setSpellEffectApplied: value => { effectApplied = value; } };
         withRandom(random, () => spell.onHitCalc(hit));
-        spell.finishCast(caster, target, accurate, 5);
+        spell.finishCast(caster, target, accurate, 5, context);
     };
     try {
         const spell = CombatSpells.UNDEAD_GRASP;

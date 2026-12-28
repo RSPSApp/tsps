@@ -31,7 +31,8 @@ native route was not replayed.
   are rebuilt by `applyStageSpawns`.
 - **accepted difference** The Myreque hideouts and the Ranis/abomination fights are
   owner-only NPCs at the canonical tiles rather than instances; the roof route is
-  click-to-teleport between vent/roof/jump tiles and the steam vents do not damage. The
+  click-to-teleport between vent/roof/jump tiles, and the vents puff steam every 14 ticks
+  (rsprox-395-rev231) without damaging or refusing a climb. The
   plugin header records each of these.
 - **unchecked** No capture means the start/completion text, the rally/cutscene timing, the
   Tome of Experience claim, the Ranis fight mechanics and the post-quest dialogue are not

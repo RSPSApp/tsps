@@ -141,7 +141,7 @@ function hitsOn(player, victim, spell) {
   const typelessMax = Math.floor(DamageFormulas.getMagicMaxhit(player, spell, victim) * TYPELESS_FRACTION);
   const typeless = Math.max(TYPELESS_MINIMUM, Math.floor(Math.random() * (typelessMax + 1)));
   const status = new PendingHit(player, victim, CombatFactory.MAGIC_COMBAT, {
-    delay, statusDamage: true, damage: typeless, handleAfterHitEffects: false,
+    delay, statusDamage: true, derivedFrom: magic, damage: typeless, handleAfterHitEffects: false,
   });
   return [magic, status];
 }

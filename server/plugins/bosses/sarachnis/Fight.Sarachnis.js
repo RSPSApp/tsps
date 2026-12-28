@@ -12,6 +12,7 @@
  * - at 66% and 33% health she calls two spawns per player in the room (8714 melee,
  *   8715 magic with bolt 1682); they die with her and she is back 16 ticks later.
  */
+const { reachableTiles } = require("../Reachable.Bosses");
 const Common = require("./Common.Sarachnis");
 
 const { ANIM, PROJECTILE_ID, PROJECTILE_SHAPE, SOUND, HEAL, HEAL_SPLAT } = Common;
@@ -223,17 +224,9 @@ function reengage(npc, opponent) {
   if (target) npc.getCombat().attack(target);
 }
 
-/** A random walkable tile in the lair for a spawn. */
-function spawnTileNear(npc) {
-  const { Misc, RegionManager } = core;
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const tile = new core.Location(
-      Misc.randomInclusive(Common.LAIR.minX, Common.LAIR.maxX),
-      Misc.randomInclusive(Common.LAIR.minY, Common.LAIR.maxY), 0);
-    if (!RegionManager.blocked(tile, npc.getPrivateArea?.() ?? null)) return tile;
-  }
-  return Common.location(Common.TELEPORT_TILE);
-}
+/** The lair's tiles a spawn can come up on: not the niches in its walls, where no player could get at it. */
+const spawnTiles = (area = null) =>
+  reachableTiles(core, Common.location(Common.SPAWN_TILE), (x, y) => Common.inLair(new core.Location(x, y, 0)), area);
 
 /** Captured: one of each per player in the room, on random lair tiles. Returns whether
  * the wave appeared: a threshold crossing with nobody around keeps its wave for whoever
@@ -241,9 +234,10 @@ function spawnTileNear(npc) {
 function spawnMinions(npc, state, players = Common.playersInRoom(npc)) {
   if (players.length === 0) return false;
   const area = npc.getPrivateArea?.() ?? null;
+  const tiles = spawnTiles(area);
   for (const player of players) {
     for (const id of [Common.MELEE_SPAWN_ID, Common.MAGE_SPAWN_ID]) {
-      const minion = createMinion(id, spawnTileNear(npc));
+      const minion = createMinion(id, tiles[core.Misc.getRandom(tiles.length - 1)]);
       minion.__skipDefaultRespawn = true;
       minion.setMultiCombat?.(true);
       if (area) area.add(minion);
@@ -435,6 +429,7 @@ module.exports = {
   isAdjacent,
   edgeDistance,
   checkSpawns,
+  spawnTiles,
   spawnMinions,
   webRoom,
   modifyHit,

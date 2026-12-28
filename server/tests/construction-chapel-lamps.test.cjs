@@ -9,6 +9,7 @@ const { test, before } = require("node:test");
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 const { Location } = require("../dist/game/model/Location");
+const { World } = require("../dist/game/World");
 const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 
@@ -95,7 +96,7 @@ test("a burner without marrentill, or without a tinderbox, is refused with the c
   assert.equal(house.litBurners.size, 0);
 });
 
-test("torches and candlesticks need only a tinderbox, say 'You light the torch.' with synth 2596 and stay lit", () => {
+test("torches and candlesticks need only a tinderbox, say 'You light the torch.' with synth 2596 and go out after 262 ticks", () => {
   for (const [key, objectId] of [["WOODEN_TORCHES", 13200], ["STEEL_TORCHES", 13202], ["STEEL_CANDLESTICKS", 13204], ["GOLD_CANDLESTICKS", 13206]]) {
     const house = houseWith(key);
     const player = playerIn(house, [TINDERBOX, MARRENTILL]);
@@ -104,9 +105,13 @@ test("torches and candlesticks need only a tinderbox, say 'You light the torch.'
     assert.deepEqual(player.sent.sounds, [2596], key);
     assert.deepEqual(player.sent.xp, [], key);
     assert.deepEqual(player.inventory, [TINDERBOX, MARRENTILL], key);
-    assert.equal(house.litBurners.get(house.furniture), Infinity, key);
-    Altars.expireHouseBurners(house, 1e12);
+    const now = World.getProcessCycle();
+    Altars.expireHouseBurners(house, now + 261);
     assert.equal(house.litBurners.has(house.furniture), true, key);
+    Altars.expireHouseBurners(house, now + 262);
+    assert.equal(house.litBurners.has(house.furniture), false, key);
+    assert.equal(house.redraws, 2, key);
+    assert.equal(light(player, objectId), true, "it can be lit again");
   }
   const house = houseWith("STEEL_TORCHES");
   const player = playerIn(house, []);

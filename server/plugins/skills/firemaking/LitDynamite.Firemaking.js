@@ -98,20 +98,14 @@ function onItemOnItem(event) {
 }
 
 function onItemOnGroundItem(event) {
-  const { player, inventoryItemId, groundItemId, location } = event;
+  const { player, inventoryItemId, groundItem, groundItemId, location } = event;
   if (inventoryItemId !== core.ItemIdentifiers.TINDERBOX || groundItemId !== ITEM) return;
+  const ground = api.getItemOnGroundManager();
+  if (!ground.canOperate(player, groundItem, ground.takeOperation(ITEM))) return;
   event.handled = true;
-  const tile = new core.Location(location.x, location.y, location.z);
-  player.getMovementQueue().walkToGroundItem(tile, () => {
-    const ground = api.getItemOnGroundManager();
-    const item = ground.getOperableGroundItem(player, ITEM, tile, ground.takeOperation(ITEM));
-    if (player.busy() || !item) return;
-    const permission = { player, groundItem: item, allow: true };
-    api.emitCustomEvent("ground-item:can-store", permission);
-    if (!permission.allow) return;
-    player.setPositionToFace(tile);
-    light(player, tile, item);
-  });
+  const permission = { player, groundItem, allow: true };
+  api.emitCustomEvent("ground-item:can-store", permission);
+  if (permission.allow) light(player, new core.Location(location.x, location.y, location.z), groundItem);
 }
 
 /** Kneels at `tile` for `item`, lying there; without one, the inventory's is put down first and lit there, as a log is. */
@@ -298,6 +292,7 @@ function blast(player, npc) {
   }
   combat.getHitQueue().addPendingDamage(hit.getHits());
   combat.setUnderAttack(player);
+  player.getCombat().endHoldFor(npc); // the PJ timer: hurting a monster ends it, as a swing at one does
   CombatFactory.handleRetaliation(player, npc);
   NpcCombatSounds.hit(npc, player);
 }

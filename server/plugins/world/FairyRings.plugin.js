@@ -21,6 +21,7 @@
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { Direction } = require("../../src/main/typescript/elvarg/game/model/Direction");
 const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
+const Darkness = require("./Darkness.plugin");
 
 const DIALS_INTERFACE = 398;
 const LOG_INTERFACE = 381;
@@ -527,6 +528,8 @@ function fairyTeleport(player, ring, from, fromClick) {
   const expectedTile = locationSnapshot(player);
   const delay = onRing && !fromClick ? 0 : 1;
   const sameRing = ring.own && from ? true : ring.destination.getDistance(from ?? player.getLocation()) <= 1;
+  // "fairy-rings:departing" { player, code }: a trip that will leave, as the dials' Confirm goes through.
+  if (!ring.refusal && !ring.invalid && !sameRing) pluginApi.emitCustomEvent("fairy-rings:departing", { player, code: ring.code });
   const vanish = () => {
     sender.sendVarbit(BUSY_VARBIT, 1);
     player.performGraphic(new core.Graphic(FLOWERS_GRAPHIC));
@@ -697,18 +700,6 @@ function playerDied({ player }) {
   }
 }
 
-/** A light source keeps AJQ's dark-cave warning away. */
-function hasLightSource(player) {
-  const lit = (item) => {
-    const name = item?.getId?.() > 0 ? core.ItemDefinition.forId(item.getId())?.getName?.() ?? "" : "";
-    return /^bruma torch(?: \(off-hand\))?$|^lit |\(lit\)$|^bullseye lantern|^kandarin headgear [2-4]/i.test(name);
-  };
-  // The Firemaking cape (and max capes) light from the inventory too: asked of the Skillcapes plugin.
-  const cape = { player, skill: "FIREMAKING", inventory: true, result: false };
-  core.PluginManager.emitCustomEvent("skillcape:has-perk", cape);
-  return cape.result === true || [...player.getInventory().getItems(), ...player.getEquipment().getItems()].some(lit);
-}
-
 /** A relic given up since (relics reset, a re-pick) grants nothing: the ring's own rules apply. */
 function heldRelic(granted) {
   return granted && granted.active?.() !== false ? granted : null;
@@ -778,7 +769,7 @@ function confirmDial(player) {
   relic?.chosen?.({ ...ring, destination: checkedTile(ring) });
   sendLastDestination(player, ring);
   player.setAttribute(LAST_CODE_ATTRIBUTE, ring.code);
-  if (ring.code === DARK_WARNING_CODE && !hasLightSource(player)) {
+  if (ring.code === DARK_WARNING_CODE && !Darkness.hasLightSource(player)) {
     sender.sendVarbit(BUSY_VARBIT, 1);
     const warning = {
       player,
@@ -982,7 +973,6 @@ module.exports = {
     useExitRing,
     interfaceAction,
     interfaceClosed,
-    hasLightSource,
     playerDied,
     ringOptions,
     sendLastOnLogin,

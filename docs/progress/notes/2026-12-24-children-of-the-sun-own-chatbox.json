@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Children of the Sun",
-  "note": "2026-12-24, branch fix/children-of-the-sun-rsprox-parity: a scene of the quest goes on only with its own talk or box up; another talk, menu or box that takes the chatbox ends the scene and stays. One in the cell is put back at the landing, one whom something else has moved along the roof is not, and a login moves only a player on a tile the cell's scene uses. The player follows Prince Itzla into the cell before the gate closes, and the delegation's scene puts the player beside Alina and Noah, both as the five public recordings in docs/quests/children-of-the-sun/README.md show. Existing task statuses are unchanged."
-}

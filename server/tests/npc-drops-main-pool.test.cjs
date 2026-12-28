@@ -14,7 +14,7 @@ const { rollTable, rollOnce, tablesByNpc, loadDrops, withoutOtherLocations, with
 const COINS = 995, FIRE_RUNE = 554, LAW_RUNE = 563, DRAGON_TIPS = 19582, RUNE_HASTA = 11377, RUNE_SPEAR = 1247;
 const LUMBRIDGE = new Location(3222, 3218, 0), CEMETERY = new Location(2975, 3750, 0), STRONGHOLD = new Location(2330, 5210, 0);
 const customEvents = new Map();
-let quests = {}, smithing = null;
+let quests = {}, started = {}, smithing = null;
 
 before(() => {
   CachePipeline.initialize();
@@ -24,6 +24,7 @@ before(() => {
     onCustomEvent: (name, handler) => customEvents.set(name, handler),
     emitCustomEvent: (name, event) => {
       if (name === "quest:is-complete" && event.key in quests) event.complete = quests[event.key];
+      if (name === "quest:is-started" && event.key in started) event.started = started[event.key];
       if (name === "barbarian-training:sections-complete" && event.sections.join() === "smithing") event.complete = smithing;
     },
   }, { get: (target, key) => (key in target ? target[key] : () => {}) });
@@ -55,6 +56,35 @@ test("a dragon drops coins before Monkey Madness II, dragon javelin tips after i
     const after = eligible(id);
     assert.deepEqual([slots(before), slots(after), before.main_max_roll], [size, size, size], id);
     assert.deepEqual([weights(before, DRAGON_TIPS), weights(after, DRAGON_TIPS)], [[], [tips]], id);
+  }
+});
+
+test("an ancient feral vyre drops vampyre dust only after The Blood Moon Rises, a vyrewatch always", () => {
+  const VAMPYRE_DUST = 3325;
+  const drops = (id) => rollTable(tableOf(id), player, npcAt(LUMBRIDGE)).filter((drop) => drop.itemId === VAMPYRE_DUST).length;
+  quests = { the_blood_moon_rises: false };
+  assert.deepEqual([drops("ancient_feral_vyre"), drops("vyrewatch")], [0, 1]);
+  quests = { the_blood_moon_rises: true };
+  assert.deepEqual([drops("ancient_feral_vyre"), drops("vyrewatch")], [1, 1]);
+});
+
+test("a monkey leaves its bones until Tai Bwo Wannai Trio is started, its corpse from then on", () => {
+  const MONKEY_BONES = 3183, MONKEY_CORPSE = 3166;
+  const remains = () => rollTable(tableOf("monkey_monster"), player, npcAt(LUMBRIDGE)).map((drop) => drop.itemId).filter((id) => id === MONKEY_BONES || id === MONKEY_CORPSE);
+  started = { tai_bwo_wannai_trio: false };
+  assert.deepEqual(remains(), [MONKEY_BONES]);
+  started = { tai_bwo_wannai_trio: true };
+  assert.deepEqual(remains(), [MONKEY_CORPSE]);
+  // A free world never leaves the members-only corpse: bones, whatever the quest says.
+  const world = require("../dist/game/definition/WorldDefinition");
+  const original = world.isMembersWorld;
+  world.isMembersWorld = () => false;
+  try {
+    assert.deepEqual(remains(), [MONKEY_BONES]);
+    started = { tai_bwo_wannai_trio: false };
+    assert.deepEqual(remains(), [MONKEY_BONES]);
+  } finally {
+    world.isMembersWorld = original;
   }
 });
 

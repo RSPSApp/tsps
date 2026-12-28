@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Herblore",
-  "note": "2026-12-25, branch fix/10320-swamp-toad-legs: Remove-legs on a swamp toad gives toad's legs, the agility potion's secondary, in the toad's slot with the Wiki's filtered line (https://github.com/RSPSApp/tsps/issues/10320). Source: OSRS Wiki, Swamp toad (item). No recording of the click was found, so it has no animation or sound. Checked by server/tests/swamp-toad-legs.test.cjs and in game.",
-  "implementedIn": [
-    "server/plugins/items/NoveltyUses.plugin.js",
-    "server/tests/swamp-toad-legs.test.cjs"
-  ]
-}

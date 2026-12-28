@@ -1606,6 +1606,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: 166,
+    completionJingleLengthMs: 12350,
     rewardItemLabel: "A Bearhead",
     buildJournal,
     onReward: grantReward,

@@ -108,7 +108,7 @@ test("the whole rite on its recorded ticks", async (t) => {
   assert.deepEqual(sentAt(f, encodeSound(6833, { delay: 0 })), [last + 1]);
   assert.equal(sentAt(f, encodeVarbit(CUTSCENE, 1))[0], last + 6);
   assert.deepEqual(sentAt(f, encodeVarp(QUEST_VARP, 9)), [f.tick]);
-  assert.deepEqual(sentAt(f, encodePlayJingle(152, 0)), [f.tick]);
+  assert.deepEqual(sentAt(f, encodePlayJingle(152, 6325)), [f.tick]);
   assert.equal(f.player.getPrivateArea(), null);
   assert.deepEqual(where(f), EXIT);
   h.tick(f);

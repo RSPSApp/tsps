@@ -41,6 +41,8 @@ async function attract(t) {
   return f;
 }
 const attracted = (f) => f.messages.some(({ text }) => /attracted to your beam/.test(text));
+/** The player is held from the approach on; this is the float itself. */
+const floats = (f) => f.player.getMovementQueue().isMovementBlocked() && f.animations.some(({ id }) => id === FLOAT_UP);
 
 /** Nothing of the crossing is left on the player or the creature. */
 function free(f, what, dying = false) {
@@ -55,10 +57,10 @@ for (const [name, leave] of Object.entries(AWAY)) {
     for (let ticks = 0; ticks < DONE; ticks++) await each(async (t) => {
       const f = await attract(t), what = `${name}, ${ticks} ticks on`;
       h.ticks(f, ticks);
-      const from = at(f), floating = f.player.getMovementQueue().isMovementBlocked(), animated = f.animations.length;
+      const from = at(f), held = f.player.getMovementQueue().isMovementBlocked(), animated = f.animations.length;
       await leave(f);
-      // Carried over the pool, a teleport is refused and the crossing goes on.
-      const refused = floating && /teleport/.test(name);
+      // While held, approach or float, a teleport is refused and the crossing goes on.
+      const refused = held && /teleport/.test(name);
       for (let i = 0; i < DONE + 5; i++) {
         h.tick(f);
         if (!refused && !home(f)) assert.deepEqual(at(f), from, `${what}: carried on to ${at(f)}`);
@@ -74,19 +76,34 @@ for (const [name, leave] of Object.entries(AWAY)) {
   });
 }
 
+test("a spell or tablet tried while the creature is coming is refused and uses nothing up", async () => {
+  for (const name of ["a teleport spell", "a teleport tablet"]) for (let ticks = 0; ticks < 3; ticks++) await each(async (t) => {
+    const f = await attract(t), what = `${name}, ${ticks} ticks on`;
+    h.ticks(f, ticks);
+    assert.equal(floats(f), false, what);
+    const pack = () => [I.LUMBRIDGE_TELEPORT, I.LAW_RUNE, I.AIR_RUNE, I.EARTH_RUNE].map((id) => f.player.getInventory().getAmount(id));
+    const had = pack(), animated = f.animations.length;
+    await AWAY[name](f);
+    assert.deepEqual([pack(), f.animations.length, f.player.isTeleportingReturn()], [had, animated, false], what);
+    h.ticks(f, DONE + 5);
+    assert.deepEqual([at(f), pack()], [SHELF, had], what);
+    free(f, what);
+  });
+});
+
 for (const [name, click] of Object.entries(CLICKS)) {
   test(`the crossing, with ${name} on every tick`, async () => {
     for (let ticks = 0; ticks < DONE; ticks++) await each(async (t) => {
       const f = await attract(t), what = `${name}, ${ticks} ticks on`;
       h.ticks(f, ticks);
-      const floating = f.player.getMovementQueue().isMovementBlocked();
+      const floating = floats(f);
       const before = { running: f.player.isRunningReturn(), animated: f.animations.length, prayers: [...f.player.getPrayerActive()] };
       await click(f);
       if (floating) assert.deepEqual({ running: f.player.isRunningReturn(), animated: f.animations.length, prayers: [...f.player.getPrayerActive()] }, before, what);
       h.ticks(f, DONE + 5);
-      // Live sends busy from the approach on, so a walk there may be refused; ours ends the crossing. Either leaves the player on one side.
-      if (name === "a one-tile walk" && ticks < FLOAT_FROM - 1) assert.ok(at(f).join() === SHELF.join() || at(f)[1] >= LEDGE[1], `${what}: at ${at(f)}`);
-      else if (name === "a one-tile walk" && ticks === DONE - 1) assert.deepEqual(at(f), [SHELF[0], SHELF[1] + 1], `${what}: free again`);
+      // A walk is refused from the approach on and the crossing goes on; on the last tick they are free again. The other
+      // clicks still do what they say in the approach.
+      if (name === "a one-tile walk" && ticks === DONE - 1) assert.deepEqual(at(f), [SHELF[0], SHELF[1] + 1], `${what}: free again`);
       else assert.deepEqual(at(f), SHELF, what);
       free(f, what);
     });
@@ -98,7 +115,7 @@ test("a logout on every tick of the crossing: on the ledge before the float, on 
     for (let ticks = 0; ticks < DONE; ticks++) await each(async (t) => {
       const f = await attract(t), what = `${name}, ${ticks} ticks on`;
       h.ticks(f, ticks);
-      const floating = f.player.getMovementQueue().isMovementBlocked();
+      const floating = floats(f);
       await first(f);
       logout(f);
       if (floating) assert.deepEqual(at(f), SHELF, what);
@@ -260,7 +277,10 @@ for (const [step, { ticks: length, begin, done }] of Object.entries(STEPS)) {
       await AWAY[spell](f);
       queuedLogout(f);
       const saved = at(f);
-      if (held && step === "the crossing") assert.deepEqual(saved, SHELF, what);
+      // The float may begin on the tick the queued logout takes, so it is asked for afterwards.
+      const floated = f.animations.some(({ id }) => id === FLOAT_UP);
+      if (step === "the crossing" && floated) assert.deepEqual(saved, SHELF, what);
+      else if (step === "the crossing" && held) assert.deepEqual(saved, stood, `${what}: refused in the approach`);
       else assert.ok(home(f) || saved.join() === stood.join(), `${what}: from ${stood}, saved at ${saved}`);
       for (let i = 0; i < 14; i++) h.core.TaskManager.process();
       assert.deepEqual(at(f), saved, `${what}: afterwards`);

@@ -695,7 +695,7 @@ test("mining:gem-roll: the gem pre-roll for content's own rocks, a find line and
   try { h.events["mining:gem-roll"](hit); } finally { restoreRandom(); }
   assert.equal(hit.gem, true);
   assert.deepEqual(player.added.map(([id]) => id), [ItemIds.UNCUT_SAPPHIRE]);
-  assert.equal(player.messages.at(-1), "You just found a Sapphire!");
+  assert.equal(player.spam.at(-1), "You just found a Sapphire!");
   restoreRandom = scriptRandom([face(100)]);
   const miss = { player, gem: false };
   try { h.events["mining:gem-roll"](miss); } finally { restoreRandom(); }
@@ -1208,7 +1208,7 @@ test("a gem pre-roll hit gives a gem instead of the ore: no XP, no sound, the ro
   try {
     h.tick(2);
     assert.deepEqual(player.added, [[ItemIds.UNCUT_SAPPHIRE, 1]]);
-    assert.equal(player.messages.at(-1), "You just found a Sapphire!");
+    assert.equal(player.spam.at(-1), "You just found a Sapphire!");
     assert.deepEqual(player.xp, []);
     assert.deepEqual(player.packets.sounds, []);
     assert.deepEqual(h.registered, [], "the rock is not mined out");
@@ -1226,7 +1226,7 @@ test("a gem pre-roll hit gives a gem instead of the ore: no XP, no sound, the ro
     try {
       h2.tick(2);
       assert.deepEqual(miner.added, itemId ? [[itemId, 1]] : [], `table roll ${roll}`);
-      if (message) assert.equal(miner.messages.at(-1), message);
+      assert.deepEqual(miner.spam.filter((line) => line.startsWith("You just found")), message ? [message] : []);
       assert.deepEqual(h2.registered, [], "no ore either way");
     } finally {
       restoreGem();

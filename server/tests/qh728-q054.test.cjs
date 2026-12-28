@@ -14,6 +14,7 @@ const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManager');
+require('./helpers/clean-hook-log.cjs');
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
 const { PacketSender } = require('../dist/net/packet/PacketSender');
@@ -65,6 +66,7 @@ function harness(options = {}) {
       MultiChatboxPrompt: { getPending: p => p.prompt } },
     getTaskManager: () => taskManager,
     getWorld: () => ({ getNpcs: () => npcs }),
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     onNpcsInteraction: (names, actions) => names.forEach(name => attach(namedNpcs, name, actions)),
     onNpcInteraction: (npc, actions) => { if (typeof npc === 'function') genericNpc.push(npc); else attach(namedNpcs, npc, actions); },
     onItemAction: (a, b) => { if (typeof a === 'function') itemActions.push(a); },
@@ -213,6 +215,8 @@ function player({ realWire = false } = {}) {
     sendVarbit(id, value) { p.wire?.sendVarbit(id, value); varbits.set(id, value); log.push(['sendVarbit', id, value]); return packet; },
     sendConfig(id, value) { p.wire?.sendConfig(id, value); log.push(['sendConfig', id, value]); return packet; },
     sendString(text, uid) { p.text = text; return packet; },
+    // This player's boxes are never mounted; one presented for an owner is presented all the same.
+    getChatboxGroupId: () => -1, getChatboxOwner: () => undefined, withChatboxOwner: (_owner, present) => present(),
     sendInterfaceRemoval() { p.manager.reset(); p.prompt = null; return packet; },
   }, { get: (target, key) => target[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
   const p = {
@@ -220,6 +224,8 @@ function player({ realWire = false } = {}) {
     getAttribute: key => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inv,
+    getEquipment: () => null,
+    getBanks: () => [],
     getPacketSender: () => packet,
     getDialogueManager: () => p.manager,
     getSkillManager: () => ({
@@ -287,11 +293,14 @@ test('completion is sent on cache varbit 1527 at the 160 completion threshold an
 // The full route, stage 0 to 160, is walked with a real Player, real packets and the world's tasks in
 // tests/hand-in-the-sand-capture.test.cjs (the bell and the cutscene run on timers this stub harness has no world for).
 
-test('the shared Wizards\' Guild bell is claimed only for this quest\'s Zavistic steps', () => {
+test('the shared Wizards\' Guild bell is claimed from the Captain\'s advice on, and after the quest', () => {
   const h = harness({ captureTranscripts: true });
   const p = player();
   const expected = new Map([
     [20, 'talking-to-zavistic-rarve'],
+    [30, 'talking-to-zavistic-rarve-talking-to-zavistic-afterwards'],
+    [40, 'talking-to-zavistic-rarve-talking-to-zavistic-afterwards'],
+    [50, 'talking-to-zavistic-rarve-talking-to-zavistic-afterwards'],
     [60, 'returning-back-to-zavistic'],
     [70, 'returning-back-to-zavistic-talking-to-zavistic-again'],
     [120, 'returning-back-to-zavistic-with-the-magical-orb'],
@@ -305,7 +314,17 @@ test('the shared Wizards\' Guild bell is claimed only for this quest\'s Zavistic
     h.tick(2); // Zavistic comes out to the bell a tick after it swings.
     assert.deepEqual(h.starts.at(-1), { npcId: N.ZAVISTIC_RARVE, page: h.quest.name, variant });
   }
-  for (const stage of [0, 10, 30, 40, 50, 80, 90, 100, 110, 140]) {
+  for (const stage of [80, 90, 100, 110, 140]) {
+    h.quest.setStage(p, stage);
+    assert.equal(h.object(p, O.BELL_2, 'Ring').handled, true, `bell is handled at stage ${stage}`);
+    h.tick(2);
+    assert.equal(h.starts.at(-1).page, h.quest.name);
+  }
+  h.quest.setStage(p, COMPLETE);
+  assert.equal(h.object(p, O.BELL_2, 'Ring').handled, true, 'bell is handled after the quest');
+  h.tick(2);
+  assert.deepEqual(h.starts.at(-1), { npcId: N.ZAVISTIC_RARVE, page: 'Zavistic Rarve', variant: 'standard-dialogue-after-hand-in-the-sand' });
+  for (const stage of [0, 10]) {
     h.quest.setStage(p, stage);
     assert.equal(h.object(p, O.BELL_2, 'Ring').handled, false, `bell is left to Zogre Flesh Eaters at stage ${stage}`);
   }
@@ -510,17 +529,26 @@ test('auxiliary wire replays only earned state and preserves parent siblings and
   sender.sendConfig(635, (1 << 9) | (1 << 10) | (1 << 11));
   sender.sendConfig(636, 0x40001);
   h.quest.setStage(p, 70);
-  const line = { player: p, npcId: N.BETTY, text: 'I have one here!' };
+  p.items.set(I.VIAL, 1);
+  const line = { player: p, npcId: N.BETTY, text: 'I have one here!', step: { player: 'I have one here!' },
+    playing: { page: h.quest.name, variant: 'talking-to-betty' }, startedOn: p.getLocation() };
   h.api.emitCustomEvent('npc-dialogue:line', line);
   assert.equal(sender.getVarbit(1532), 0, 'nothing until "I have one here!" is continued');
   line.after();
   assert.equal(sender.getVarbit(1532), 1);
+  p.attrs.set('quest.hand_in_the_sand.serum', 4); // the lens made, as Betty's vial needs
   sender.sendVarbit(1537, 2);
-  h.api.emitCustomEvent('npc-dialogue:action', { player: p, stepId: 'sB80ti', kind: 'message' });
+  const variant = 'talking-to-betty-talking-to-betty-with-the-lens';
+  h.api.emitCustomEvent('npc-dialogue:action', { player: p, npcId: N.BETTY, stepId: 'sB80ti', kind: 'message', action: undefined,
+    step: { type: 'message', id: 'sB80ti', text: 'Betty places a vial on her counter.' }, text: 'Betty places a vial on her counter.',
+    playing: { page: h.quest.name, variant }, startedOn: p.getLocation() });
+  assert.equal(sender.getVarbit(1537), 2, 'not before Betty sets it down');
+  h.tick(2);
   assert.equal(sender.getVarbit(1537), 1, 'actual Hand vial placement owns its form');
   assert.equal(sender.getVarp(635) & 0xe00, 0xe00);
   // Bits 0-2 are this quest's own Sandy (1535) and mug (1536), set from the stage; 9-10 the counter.
   assert.equal(sender.getVarp(636) & ~0x607, 0x40000);
+  p.attrs.set('quest.hand_in_the_sand.serum', 1);
   sender.sendVarbit(1532, 0); sender.sendVarbit(1537, 0);
   for (const fn of h.hooks.onPlayerLogin ?? []) fn({ player: p });
   h.api.emitCustomEvent('player:bootstrap-complete', { player: p });

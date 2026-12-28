@@ -17,7 +17,7 @@ const { ObjectManager } = require('../dist/game/entity/impl/object/ObjectManager
 
 const WORLD_INSTALLER_QUESTS = [
   'AKingdomDivided', 'CurseOfArrav', 'DesertTreasureI',
-  'EnakhrasLament', 'GrimTales', 'Pandemonium',
+  'GrimTales', 'Pandemonium',
 ];
 // SwanSong installs no world object: the colony's press, firebox, walls and fishing spot are the cache map's own.
 // BeneathCursedSands installs no world object: the camp, the ruins, Nardah's river and the necropolis entry are the
@@ -35,6 +35,8 @@ const WORLD_INSTALLER_QUESTS = [
 // DeathToTheDorgeshuun installs no world object: its startup hook only spawns the mill's workers.
 // DefenderOfVarrock installs no world object: the Sacred Forge (41411), the invaded library's scrolls (50118) and
 // census (50116) and the base's locked door (50152) are all cache map locs, which the recording uses.
+// EnakhrasLament installs no world object: the temple's and the quarry's scenery is the cache map's own multilocs and
+// multi NPCs, driven per player by the quest's varbits.
 // InAidOfTheMyreque installs no world object: Burgh de Rott's repairable scenery is the cache map's own multilocs, driven
 // per player by the quest's varbits, as live sends them.
 

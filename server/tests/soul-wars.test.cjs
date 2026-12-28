@@ -1311,8 +1311,9 @@ test('Soul Wars supplies used on players reach registered handlers', async (t) =
     for (let i = 0; i < 4; i++) {
       World.processCycle++; TaskManager.process(); healer.p.getMovementQueue().process(); TaskManager.processWalkTo(healer.p.getIndex());
     }
-    assert.equal(nativeItemUses.length, before + 1, 'deferred callback reaches the dispatcher');
-    assert.equal(nativeItemUses.at(-1).item, original);
+    // Core drops the use when another item is in the slot by then, even one just like it.
+    assert.equal(nativeItemUses.length, before + (change === 'aid' ? 1 : 0), 'only the selected item reaches the dispatcher');
+    if (change === 'aid') assert.equal(nativeItemUses.at(-1).item, original);
     assert.equal(healer.p.getInventory().getItems()[2], held, 'selected or replacement item survives');
     assert.equal(patient.p.getInventory().getAmount(bones), 0, 'recipient receives nothing');
     patient.p.setAttribute('accept-aid', true);
@@ -1419,7 +1420,7 @@ test('Soul Wars supplies used on players reach registered handlers', async (t) =
   }
   assert.ok(distant, 'a standable distant arena tile exists');
   healer.p.moveTo(distant); healer.p.setNeedsPlacement(false);
-  const original = healer.p.getInventory().getItems()[0], beforeStale = nativeItemUses.length, healerBeforeStale = healer.messages.length;
+  const beforeStale = nativeItemUses.length, healerBeforeStale = healer.messages.length;
   const { TaskType } = require('../dist/game/task/TaskType'); const beforeWalkTasks = new Set(tasks);
   await healer.connection.dispatch([{type:'item_on_player', widgetId:149 << 16, targetIndex:patient.p.getIndex(), itemId:Common.data.items.bandages, slot:0}]);
   World.processCycle++; TaskManager.process(); healer.connection.processTurnPackets();
@@ -1428,14 +1429,12 @@ test('Soul Wars supplies used on players reach registered handlers', async (t) =
     && task.key === healer.p.getIndex() && task.isRunning()), 'native route queued a live walk task');
   const replacement = new core.Item(Common.data.items.bandages, 1);
   healer.p.getInventory().setItem(0, replacement);
-  // Script the arrival; the pending native walk task still invokes its original deferred callback.
+  // Script the arrival; the pending native walk task still runs its callback, which finds another item in the slot.
   healer.p.moveTo(adjacent); healer.p.setNeedsPlacement(false);
   for (let i=0; i<4; i++) {
     World.processCycle++; TaskManager.process(); healer.p.getMovementQueue().process(); TaskManager.processWalkTo(healer.p.getIndex());
   }
-  const stale = nativeItemUses.at(-1);
-  assert.equal(nativeItemUses.length, beforeStale + 1, 'the original deferred interaction reaches the real handler');
-  assert.equal(stale.item, original, 'dispatcher carries its originally selected item');
+  assert.equal(nativeItemUses.length, beforeStale, 'core drops the use of an item that has left its slot');
   assert.equal(healer.p.getInventory().getItems()[0], replacement, 'replacement survives the stale callback');
   assert.equal(patient.p.getHitpoints(), 50, 'stale callback does not heal');
   assert.equal(healer.messages.length, healerBeforeStale, 'stale callback emits no refusal');

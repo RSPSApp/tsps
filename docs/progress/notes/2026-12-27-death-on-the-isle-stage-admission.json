@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Death on the Isle",
+  "note": "2026-12-27, branch fix/death-on-the-isle-rsprox-parity: Hutza and Stradius open the stage scene themselves when they send the player to the stage, so Naiatli and Clodius are there after the first way onto the stage was broken off. Before, the quest could not go on without a relog. Coming back after leaving the open stage is still open: the actors left behind do not answer until a relog. Ours: no public recording breaks this off. Verified by server/tests/death-on-the-isle-scenes.test.cjs. Task statuses unchanged. Not tried in a live client.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DeathOnTheIsle.Quest.js"
+  ]
+}

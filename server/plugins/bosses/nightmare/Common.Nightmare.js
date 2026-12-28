@@ -5,6 +5,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { blockNow } = require("../../combat/effects/DinhsBulwark.EquipmentEffects");
 
 /** Set while the player is in a dream, so a login there puts them back in the sanctuary. */
 const INSIDE_ATTRIBUTE = "nightmare:inside";
@@ -182,10 +183,12 @@ function clearObject(fight, object) {
 function damage(target, amount, fight = null, allowedForPerfect = false) {
   const { HitDamage, HitMask } = core;
   const value = Math.max(0, Math.floor(amount));
+  const hit = blockNow(target, new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE).markAttack());
   if (fight?.phosani && !allowedForPerfect) {
-    require("./CombatAchievements.Nightmare").damageTaken(fight, target, value);
+    require("./CombatAchievements.Nightmare").damageTaken(fight, target, hit.getDamage());
   }
-  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
+  target.getCombat().getHitQueue().addPendingDamage([hit]);
+  return hit.getDamage();
 }
 
 function heal(target, amount) {

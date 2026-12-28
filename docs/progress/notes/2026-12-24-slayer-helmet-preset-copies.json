@@ -1,7 +1,0 @@
-{
-  "item": "Armour & jewellery/Slayer helmet & black mask",
-  "note": "2026-12-24, branch fix/slayer-helmet-marked-copies: preset copies of a Slayer helmet, black mask, component, recolour's head or scroll of imbuing no longer become plain items through assembling, Disassemble, a scroll, a recolour or Uncharge; the player is told \"Preset items cannot be used for this.\" No preset holds one of these items today. Points paid at the Nightmare Zone for a preset black mask's imbue are still refunded by Uncharge; a preset helmet's stay spent. The refusal and its line are ours. Verified by server/tests/slayer-helmet-preset.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/slayer-helmet-preset.test.cjs"
-  ]
-}

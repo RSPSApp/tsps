@@ -12,6 +12,7 @@
  * Content may give a Slayer helmet's protection without one ("slayer:helmet", a league relic).
  */
 const GEAR = require("../data/slayer-gear.json");
+const { attackWeaponName } = require("../../combat/effects/AttackWeapon");
 
 let core = null;
 let api = null;
@@ -144,24 +145,22 @@ function drain(player, monster) {
   }
 }
 
-/** Whether this attack can hurt a kurask or turoth. */
+/** Whether this attack can hurt a kurask or turoth, by the weapon, ammunition or spell it was made with. */
 function hurtsImmune(player, hit) {
   const { CombatType, Equipment, CombatSpells } = core;
   const type = hit.getCombatType?.();
-  const item = (slot) => {
-    const entry = player.getEquipment().getItems()[slot];
-    return entry && entry.getId() > 0 ? String(core.ItemDefinition.forId(entry.getId())?.getName?.() ?? "") : "";
-  };
   if (type === CombatType.MAGIC) {
-    const spell = player.getCombat().getSelectedSpell?.() ?? player.getCombat().getPreviousCast?.();
+    const spell = hit.getSpell?.() ?? player.getCombat().getSelectedSpell?.() ?? player.getCombat().getPreviousCast?.();
     return GEAR.immune.spells.some((name) => CombatSpells[name] === spell);
   }
   if (type === CombatType.RANGED) {
-    const ammo = item(Equipment.AMMUNITION_SLOT).toLowerCase();
+    const fired = hit.getFiredRangedShot?.();
+    const shot = fired ? fired.ammo : player.getEquipment().getItems()[Equipment.AMMUNITION_SLOT];
+    const ammo = shot && shot.getId() > 0 ? String(core.ItemDefinition.forId(shot.getId())?.getName?.() ?? "").toLowerCase() : "";
     return GEAR.immune.ammo.some((word) => ammo.includes(word));
   }
-  const weapon = item(Equipment.WEAPON_SLOT);
-  return GEAR.immune.weapons.some((prefix) => weapon.startsWith(prefix));
+  const weapon = attackWeaponName(hit, player);
+  return GEAR.immune.weapons.some((prefix) => weapon.startsWith(prefix.toLowerCase()));
 }
 
 /** The item a monster needs worn to be harmed (GEAR.needsWorn), by its name. */

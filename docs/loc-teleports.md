@@ -163,7 +163,8 @@ Locs live OSRS turned some players away from need their requirement before they 
 - worn items (any one set);
 - an item used on the loc once before, which stays (a rope tied to a crevice);
 - a skill level (`skill`, `atLeast`) or a Slayer task (`slayerTask`, any of the names; the Slayer plugin's `slayer:current-task` answers it);
-- a completed quest (`quest`) or a started quest (`questStarted`).
+- a completed quest (`quest`) or a started quest (`questStarted`);
+- no pet: none `following`, or none in the `pack` (`noPet`; the Pets plugin's `pets:current` and `pets:definitions` answer it).
 
 **Refusal kinds:**
 - a game message;
@@ -174,7 +175,10 @@ Locs live OSRS turned some players away from need their requirement before they 
 | --- | --- | --- |
 | Chaos Temple ladder (2939, 3518) | Total level 500 | "You need a skill total of 500 and a set of Zamorak robes equipped to go upstairs." |
 | | Zamorak monk robes or Zamorak robe top and legs, worn | The Monk of Zamorak: "You better dress appropriately, if you want to go up there!" |
-| Mos Le'Harmless underwater stairs (3788, 9254) | A fishbowl helmet and diving apparatus worn, or the Medallion of the Deep | "You cannot go diving without your diving helmet and diving apparatus!" |
+| Mos Le'Harmless: Harmony Island's underwater stairs (3788, 9254) | A fishbowl helmet and diving apparatus worn, or the Medallion of the Deep | "You cannot go diving without your diving helmet and diving apparatus!" |
+| | No pet following | Not captured, the Wiki's [Pet](https://oldschool.runescape.wiki/w/Pet?oldid=15436726) page: "You cannot go diving with that follower." |
+| | No pet in the pack | The same page: "You cannot go diving with that follower in your bag." |
+| The stairs at the tunnel's other end (3827, 9254) | The same three. Ours for this end: the ladder from the library leads here without the gear | The same lines |
 | The Great Conch's steps down to the Coral Nurseries (3272, 2463) | Troubled Tortugans started ([Wiki](https://oldschool.runescape.wiki/w/Coral_Nurseries)) | Not captured, ours: "You need to have started Troubled Tortugans to climb down these steps." |
 | | A fishbowl helmet and diving apparatus worn, or the Medallion of the Deep | Not captured here: the Mos Le'Harmless stairs' line |
 | The Elid crevice | A rope in the bag, taken along and given back at the top (Spirits of the Elid's plugin plays it, ahead of these rows) | A message box: "That looks too steep to safely climb down with just your bare hands." |
@@ -284,7 +288,7 @@ Locs of other kinds that are a plain move are taken by name, under `include` in 
 - the Dig Site winches belong to their quests;
 - the Jungle Potion cave's hand holds are already the Quests plugin's.
 
-**Gates moved into the decisions:** the DS2 mithril door's ancient key and the Ancient Cavern whirlpool's Otto steps had been added to the data by hand. A sync would have dropped them, so they are now `requirements` in `loc-teleport-sync.json`.
+**Gates moved into the decisions:** the DS2 mithril door's ancient key had been added to the data by hand. A sync would have dropped it, so it is now a `requirement` in `loc-teleport-sync.json`. (The Ancient Cavern whirlpool's Otto steps were added by hand the same way, but Barbarian Training now owns that loc outright — the entries are gone from both data files, and a sync probe sees its click handled.)
 
 **Wrong landings.** The sync also flagged 77 sides of other kinds where tsps lands somewhere other than the capture. A capture's destination is the *first* teleport after the click, and the sync's probe plays 15 ticks, so multi-step obstacles often look wrong when they aren't. Each was checked against where the player settled in the recordings:
 
@@ -656,6 +660,17 @@ nowhere:
 - **No animation, sound or fade:** no source has one.
 - Only the way down has a gate (Gates above). What is down there is in
   [farming.md](farming.md#the-coral-nurseries).
+
+Three more, added on 2026-12-25, stand where every player who has done the quest comes through:
+
+- **Lithkren's dungeon, the southern copy:** Dragon Slayer II leaves the player in the copy 59 tiles south of the one the
+  recordings climb in (717, revision 231, and 1521, revision 224, both normal world 367; 572 and 1849, revision 227, Leagues
+  V). Its middle stairs (32113 at 3549,10410) and the stairs out to the island (32112 at 3549,10385) take the northern copy's
+  landings and ticks.
+- **Duke Sucellus' asylum:** the stairs 49101 lead out to the heavy door in Ghorrock Dungeon, to 2927,10353. No recording climbs
+  them. After Desert Treasure II that door leads straight to these stairs (rsprox 91, 1751 and 1827, revision 227, Leagues V;
+  3285, revision 234, a Grid Master world) and the prison in between stays shut
+  ([Wiki](https://oldschool.runescape.wiki/w/Ghorrock_Prison)). The tick and fade are the way in's (49100).
 
 ## Jatizso's wall towers
 

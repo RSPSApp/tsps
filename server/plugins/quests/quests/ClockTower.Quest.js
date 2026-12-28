@@ -392,8 +392,8 @@ module.exports = function registerClockTowerQuest(api) {
     return !tile || player.getLocation().equals(tile);
   }
 
-  function openBlackCogBox(player, groundItem) {
-    blackCogBox.set(player, { groundItem, tile: tileOf(player) });
+  function openBlackCogBox(player, groundItem, selectedWater) {
+    blackCogBox.set(player, { groundItem, selectedWater, tile: tileOf(player) });
     startTranscript(api, player, KOJO_NPC_ID, PAGE, "black-cog");
   }
 
@@ -409,12 +409,15 @@ module.exports = function registerClockTowerQuest(api) {
     if (groundItem.pendingRemoval === true
       || (typeof groundItem.getPosition === "function" && Array.isArray(items) && !items.includes(groundItem))) return;
     const inventory = player.getInventory();
-    const container = waterContainer(player);
+    // Use names one container. Only Take may choose from the pack on Continue.
+    const selected = box.selectedWater;
+    if (selected && (inventory.getItems()[selected.slot] !== selected.item || selected.item.getId() !== selected.waterId)) return;
+    const container = selected ?? waterContainer(player);
     // Ours too: without the water or the gloves the cog is still hot, and with a full pack it stays too.
     if (!container && !wearingIceGloves(player)) return;
     if (!hasBlackCogSpace(player)) return;
     if (container) {
-      inventory.setItem(inventory.getSlotForItemId(container.waterId), new Item(container.emptyId, 1)).refreshItems();
+      inventory.setItem(container.slot ?? inventory.getSlotForItemId(container.waterId), new Item(container.emptyId, 1)).refreshItems();
     }
     setBit(player, BIT_COOLED);
     if (!held(player, BLACK_COG_ITEM_ID)) inventory.adds(BLACK_COG_ITEM_ID, 1);
@@ -579,7 +582,7 @@ module.exports = function registerClockTowerQuest(api) {
       if (!isCanonicalTrough(location)) return;
       event.handled = true;
       if (!questActive(player) || hasBit(player, BIT_RATS_POISONED)) return;
-      player.getInventory().deleteNumber(RAT_POISON_ITEM_ID, 1);
+      player.getInventory().deleteAtSlot(event.itemSlot, 1);
       setBit(player, BIT_RATS_POISONED);
       // The four lines are game messages on the tick of arrival (tick 11424).
       whiteCogAction.set(player, "trough");
@@ -613,19 +616,20 @@ module.exports = function registerClockTowerQuest(api) {
     if (!WATER_CONTAINERS.has(event.inventoryItemId) || event.groundItemId !== BLACK_COG_ITEM_ID) {
       return;
     }
-    const { player } = event;
-    event.handled = true;
-    if (!questActive(player) || hasBit(player, BIT_COOLED) || carryingCog(player)) return;
-    if (!hasBlackCogSpace(player)) return;
+    const { player, groundItem } = event;
     const manager = api.getItemOnGroundManager();
-    const location = new Location(event.location.x, event.location.y, event.location.z);
-    const groundItem = manager.getGroundItem(
-      player.getUsername(),
-      BLACK_COG_ITEM_ID,
-      location,
-      player.getPrivateArea?.() ?? null
-    );
-    if (groundItem) openBlackCogBox(player, groundItem);
+    // The cog that was clicked, when the player may take it: never another on its tile.
+    if (!manager.canOperate(player, groundItem, manager.takeOperation(BLACK_COG_ITEM_ID))) return;
+    // Answered like Take. A cog that is cool already has no use for water.
+    const take = { player, groundItemId: BLACK_COG_ITEM_ID, groundItem, handled: false };
+    take.selectedWater = {
+      item: event.inventoryItem,
+      slot: player.getInventory().getItems().indexOf(event.inventoryItem),
+      waterId: event.inventoryItemId,
+      emptyId: WATER_CONTAINERS.get(event.inventoryItemId),
+    };
+    handleGroundItemPickup(take);
+    event.handled = take.handled;
   }
 
   /** The one-cog limit, the quest gates and the black cog's heat. */
@@ -653,7 +657,7 @@ module.exports = function registerClockTowerQuest(api) {
     // bucket emptied as it is continued (ticks 11288-11293). Without either: the red-hot box.
     event.handled = true;
     if (!hasBlackCogSpace(player)) return;
-    openBlackCogBox(player, event.groundItem);
+    openBlackCogBox(player, event.groundItem, event.selectedWater);
   }
 
   /** The secret wall, the levers and the unhinged gate. */
@@ -742,6 +746,7 @@ module.exports = function registerClockTowerQuest(api) {
     // Jingle 152 and the black cog at zoom 400 on 78,125, in all eight recordings (rsprox.com
     // 36efc1fd9cb24b5da3ae15375a5dbe61 tick 811).
     completionJingleId: COMPLETION_JINGLE_ID,
+    completionJingleLengthMs: 6325,
     scrollItemId: BLACK_COG_ITEM_ID,
     scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: [78, 125],

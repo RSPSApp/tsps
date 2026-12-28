@@ -89,6 +89,8 @@ function makePlayer() {
     isFull: () => inventory.usedSlots() >= inventory.capacity,
     full() { inventory.fullMessages++; return inventory; },
     adds(id, amount = 1) { items.set(id, inventory.getAmount(id) + amount); return inventory; },
+    get(slot) { return { getId: () => [...items.keys()][slot] }; },
+    deleteAtSlot(slot, amount) { return inventory.deleteNumber(inventory.get(slot).getId(), amount); },
     deleteNumber(id, amount = 1) {
       const left = inventory.getAmount(id) - amount;
       if (left > 0) items.set(id, left); else items.delete(id);
@@ -180,7 +182,7 @@ function harness({ shieldOfArrav = false } = {}) {
   h.object = (name, option, objectId, x, y, z) =>
     named.get(name)[option]({ player, objectId, location: { x, y, z } });
   h.useOn = (itemId, objectId, x, y, z) => {
-    const event = { player, itemId, objectId, location: { x, y, z }, handled: false };
+    const event = { player, itemId, itemSlot: [...player.items.keys()].indexOf(itemId), objectId, location: { x, y, z }, handled: false };
     for (const handler of itemOnObject) handler(event);
     return event.handled;
   };

@@ -1,0 +1,8 @@
+{
+  "item": "Leagues/Relics",
+  "note": "2026-12-27, branch fix/flask-spared-bosses: the Flask of Fervour's explosions deal 9 instead of 59 to every fighting form of The Nightmare and Phosani's Nightmare (rsprox 237/01156 ticks 29567 and 29569: 9 each on Phosani's Nightmare at base Prayer 92; the scaling to other levels and the ordinary Nightmare are ours), and it now comes off her shield or last hitpoints, where only a hitsplat showed. The Great Olm's head and claws take none (the relic's Wiki page; the item's page says reduced, and no recording shows it). Verified by server/tests/league-relics-demonic-pacts.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/leaguerelics/FlaskOfFervour.LeagueRelics.js",
+    "server/plugins/bosses/nightmare/Fight.Nightmare.js"
+  ]
+}

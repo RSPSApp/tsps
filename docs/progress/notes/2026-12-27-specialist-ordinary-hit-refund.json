@@ -1,0 +1,7 @@
+{
+  "item": "Leagues/Leagues V - Raging Echoes",
+  "note": "2026-12-27, branch fix/specialist-ordinary-hit-refund: Specialist gives 10% special energy back only for a failed accuracy roll of a special attack (Wiki). A spell that splashed, a melee mastery echo or an extra projectile that missed while a special was armed gave it back too. Verified by server/tests/league-specialist-refund.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/league-specialist-refund.test.cjs"
+  ]
+}

@@ -1,4 +1,4 @@
-// Owned source extraction, with no cache or database. Only the save test runs product modules: the real PlayerSave and Player.
+// Owned source extraction, with no cache or database. The save test runs product modules (the real PlayerSave and Player), and the status test the real waitingOn.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -13,6 +13,7 @@ const listeners = tutorial.slice(tutorial.indexOf('const STAGE_ATTRIBUTE'));
 const packet = read('src/main/typescript/elvarg/net/packet/PacketSender.ts');
 const playerSource = read('src/main/typescript/elvarg/game/entity/impl/player/Player.ts');
 const ClientView = require('../plugins/player-sdk/client/mirror/ClientView.PlayerSdk');
+const { createContext } = require('../plugins/agent/mcp/Context.AgentMcp');
 function methodBody(source, signature) {
   const start = source.indexOf('{', source.indexOf(signature));
   assert.ok(start >= 0);
@@ -61,7 +62,7 @@ function harness(options = {}) {
     later: (_p, _ticks, fn) => tasks.push(fn),
   };
   const sender = {
-    subInterfaceTargets: new Map(), varbits: new Map(),
+    subInterfaceTargets: new Map(), closedSubInterfaceTargets: new Set(), varbits: new Map(),
     getSubInterfaceAt: getMount, closeSubInterfaceMount: closeMount,
     mountSubInterface(targetUid, groupId, type = 1) {
       for (const [g, m] of this.subInterfaceTargets) if (m.targetUid === targetUid || g === groupId) this.subInterfaceTargets.delete(g);
@@ -250,12 +251,10 @@ for (const onboarding of ['skip', 'show']) test(`actual Session login callback k
   assert.equal(h.p.main, onboarding === 'skip' ? -1 : 677);
 });
 test('unchanged actual status classification still reports unrelated interface and dialogue', () => {
-  const source = read('plugins/agent/mcp/Context.AgentMcp.js');
-  const start = source.indexOf('const waitingOn =');
-  const end = source.indexOf('// Game messages since the last call', start);
-  const classify = vm.runInNewContext(source.slice(start, end) + '\nwaitingOn;', { MultiChatboxPrompt: { getPending: () => false } });
+  const { waitingOn: classify } = createContext({ World: {}, MultiChatboxPrompt: { getPending: () => false } });
   const h = initial(); h.login(); h.flush(); h.sender.sendInterface(999); h.skip();
-  const p = { getInterfaceId: () => h.p.main, getDialogueManager: () => ({ isActive: () => false }) };
+  const p = h.p;
+  p.getDialogueManager = () => ({ isActive: () => false });
   assert.equal(classify(p), 'interface');
   p.getDialogueManager = () => ({ isActive: () => true });
   assert.equal(classify(p), 'dialogue');

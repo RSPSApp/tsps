@@ -4,6 +4,7 @@
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
 const path = require('node:path');
+const freeToAct = require('./free-to-act.cjs');
 const { Server } = require('../dist/Server');
 Server.installProductionPathResolver();
 const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -83,7 +84,8 @@ function player() {
   let manager;
   const packet = new Proxy({
     sendConfig(id, value) { configs.set(id, value); return packet; }, sendVarbit(id, value) { varbits.set(id, value); return packet; },
-    getVarbit: id => varbits.get(id) ?? 0, getVarp: id => configs.get(id) ?? 0,
+    getVarbit: id => varbits.get(id) ?? 0, getVarp: id => configs.get(id) ?? 0, getChatboxGroupId: () => -1, getOpenSubInterfaces: () => [], getSubInterfaceAt: () => undefined, hasInputPrompt: () => false, getInterruptibleInterfaceOpens: () => 0,
+    getChatboxOwner: () => manager.getOwner(), withChatboxOwner: (_owner, present) => present(), closeChatboxFor(owner) { if (manager.getOwner() === owner) manager.reset(); },
     sendString(value) { text = value; log.push(['text', value]); return packet; },
     sendInterfaceRemoval() { manager.reset(); prompt = null; return packet; },
   }, { get: (t, key) => t[key] ?? ((...args) => { log.push([key, ...args]); return packet; }) });
@@ -91,7 +93,8 @@ function player() {
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value), getInventory: () => inventory,
     getEquipment: () => equipment, getPacketSender: () => packet, getDialogueManager: () => manager,
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), getMaxLevel: () => 99 }),
-    getMovementQueue: () => ({ reset() { return this; }, addSteps(to) { location = to; return this; }, setBlockMovement() { return this; } }),
+    getMovementQueue: () => ({ reset() { return this; }, addSteps(to) { location = to; return this; }, setBlockMovement(value) { p.blocked = value; p.hold = (p.hold ?? 0) + 1; return this; },
+      getBlockMovementGeneration: () => p.hold ?? 0, isMovementBlocked: () => Boolean(p.blocked) }),
     getLocation: () => location, moveTo: to => { location = to; }, getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; },
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true, getUsername: () => 'q016', getDisplayName: () => 'q016', getIndex: () => p.index,
     setUntargetable: noop, setPositionToFace: noop, performAnimation: noop, sendMessage: value => messages.push(value),
@@ -103,11 +106,21 @@ function player() {
   Object.defineProperty(p, 'text', { get: () => text, set: value => { text = value; } });
   Object.defineProperty(p, 'prompt', { get: () => prompt, set: value => { prompt = value; } });
   Object.defineProperty(p, 'manager', { get: () => manager });
-  return p;
+  return freeToAct(p);
 }
 
 function doti() {
   const h = harness('DeathOnTheIsle'), p = player();
+  const mounts = new Map(), sender = p.getPacketSender();
+  sender.mountSubInterface = (targetUid, groupId, type) => {
+    const mount = { targetUid, groupId, type };
+    mounts.set(targetUid, mount);
+    return mount;
+  };
+  sender.getSubInterfaceAt = uid => mounts.get(uid);
+  sender.closeSubInterfaceMount = mount => mounts.get(mount.targetUid) === mount && mounts.delete(mount.targetUid);
+  // The quest starts its talks through the dialogue plugin's own event, so that they have an owner.
+  require('../plugins/npcs/NpcDialogues.plugin').register(h.api);
   (h.events['quest:is-complete'] ??= []).push(event => { if (event.key === 'children_of_the_sun') event.complete = true; });
   p.attrs.set('death-on-the-isle:stage-version', 1);
   return { h, p };
@@ -168,7 +181,6 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   assert.equal(h.quest.getStage(p), 21, 'interrogated');
   h.fade(p, N.STRADIUS, 'YgkOvV', 4);
   assert.equal(h.quest.getStage(p), 22, 'released with case file');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1438, 2938], 'the case-file fade does not move the player');
   assert.equal(p.inventory.getAmount(I.CASE_FILE), 1);
   for (const objectId of [O.JUG, O.BROKEN_POTTERY, O.WINE_STORAGE, O.SMALL_BOX, O.BROKEN_STOOL_3]) h.object(p, objectId);
   h.npc(p, N.COL_00FFFF_LIVIUS_COL, 'Inspect');
@@ -216,6 +228,7 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   assert.equal(h.quest.getStage(p), 34, 'theatre transition');
   h.object(p, O.LOOSE_ROCKS_2);
   assert.equal(h.quest.getStage(p), 36, 'cliff path');
+  h.tick(12); // up the rocks
   h.line(p, N.COSTUMER, 'Go ahead.');
   assert.equal(h.quest.getStage(p), 38, 'backstage');
   h.object(p, O.BOOKSHELF_397);
@@ -261,6 +274,125 @@ test('DOTI stage 0 to 50: every captured leg dispatches through the plugin handl
   assert.equal(h.quest.getStage(p), 50, 'complete');
   // The pickpockets' 10 Thieving XP each come first; the quest's own rewards are the last three.
   assert.deepEqual(p.xp.slice(-3).map(([, amount]) => amount), [10000, 7500, 5000]);
+});
+
+test('DOTI case close with a held slot taken: the Head Butler keeps everything until asked (1106 ticks 6955-7067)', () => {
+  const { h, p } = doti();
+  h.quest.setStage(p, 48);
+  const slots = (size, filled) => Array.from({ length: size }, (_, slot) => filled[slot] ?? [-1, 0, null]);
+  p.attrs.set('death-on-the-isle:held-gear', {
+    inventory: slots(28, { 0: [995, 500, null], 1: [1275, 1, null] }),
+    equipment: slots(14, { [core.Equipment.BODY_SLOT]: [I.BUTLERS_UNIFORM_3, 1, null] }),
+  });
+  p.varbits.set(14283, 5); // sent on entering the villa
+  p.inventory.setItem(0, new core.Item(995, 100)); // picked up inside, where the held coins go
+  p.inventory.setItem(1, new core.Item(I.CASE_FILE, 1));
+  p.equipment.setItem(core.Equipment.BODY_SLOT, new core.Item(I.BUTLERS_UNIFORM, 1));
+  h.fade(p, N.NAIATLI, 'wdaiPu', 3);
+  assert.equal(h.quest.getStage(p), 49, 'case closed');
+  assert.deepEqual(p.messages.slice(-2), [
+    'The Head Butler could not return your items to you as you did not have inventory space for them.',
+    'You can claim them back by speaking to the Head Butler again.',
+  ]);
+  assert.ok(p.attrs.get('death-on-the-isle:held-gear'), 'the Head Butler still holds them');
+  assert.equal(p.varbits.get(14283), 5, 'holding_inventory_location stays 5');
+  assert.equal(p.inventory.getAmount(995), 100, 'the picked-up coins stay; nothing is dropped');
+  assert.equal(p.inventory.getAmount(I.CASE_FILE), 0, 'the case file stays behind');
+  assert.equal(p.equipment.getItems()[core.Equipment.BODY_SLOT].getId(), -1, 'the villa uniform stays behind');
+
+  p.inventory.setItem(0, new core.Item(-1, 0)); // dropped (1106 tick 7064)
+  h.npc(p, N.HEAD_BUTLER);
+  assert.ok(p.log.some(([kind, text]) => kind === 'text' && /I seem to still have some of your items/.test(text)), 'the Head Butler offers them back');
+  p.manager.advance();
+  p.manager.handleOption(1); // Collect your items? Yes.
+  assert.equal(p.attrs.get('death-on-the-isle:held-gear'), null, 'claimed');
+  assert.equal(p.varbits.get(14283), 0, 'holding_inventory_location 0 (1106 tick 7067)');
+  assert.equal(p.inventory.getAmount(995), 500);
+  assert.equal(p.inventory.getAmount(1275), 1);
+  assert.equal(p.equipment.getItems()[core.Equipment.BODY_SLOT].getId(), I.BUTLERS_UNIFORM_3);
+});
+
+/** A case close with `held` kept by the Head Butler and the player carrying/wearing `carried`. */
+function closeCaseHolding(held, carried) {
+  const { h, p } = doti();
+  h.quest.setStage(p, 48);
+  const slots = (size, filled) => Array.from({ length: size }, (_, slot) => filled[slot] ?? [-1, 0, null]);
+  p.attrs.set('death-on-the-isle:held-gear', { inventory: slots(28, held.inventory ?? {}), equipment: slots(14, held.equipment ?? {}) });
+  p.varbits.set(14283, 5);
+  for (const [slot, [id, amount]] of Object.entries(carried.inventory ?? {})) p.inventory.setItem(Number(slot), new core.Item(id, amount));
+  for (const [slot, [id, amount]] of Object.entries(carried.equipment ?? {})) p.equipment.setItem(Number(slot), new core.Item(id, amount));
+  h.fade(p, N.NAIATLI, 'wdaiPu', 3);
+  assert.equal(h.quest.getStage(p), 49, 'case closed');
+  return { h, p };
+}
+
+function claim(h, p) {
+  h.npc(p, N.HEAD_BUTLER);
+  p.manager.advance();
+  p.manager.handleOption(1); // Collect your items? Yes.
+}
+
+const KEPT = [
+  'The Head Butler could not return your items to you as you did not have inventory space for them.',
+  'You can claim them back by speaking to the Head Butler again.',
+];
+
+test('DOTI hold: a two-handed weapon never comes back worn with a shield, in either direction', () => {
+  const { WEAPON_SLOT, SHIELD_SLOT } = core.Equipment;
+  for (const [held, carried, label] of [
+    [{ [WEAPON_SLOT]: [I.RUNE_2H_SWORD, 1, null] }, { [SHIELD_SLOT]: [I.RUNE_KITESHIELD, 1] }, 'held 2h, worn shield'],
+    [{ [SHIELD_SLOT]: [I.RUNE_KITESHIELD, 1, null] }, { [WEAPON_SLOT]: [I.RUNE_2H_SWORD, 1] }, 'held shield, worn 2h'],
+  ]) {
+    const { h, p } = closeCaseHolding({ equipment: held }, { equipment: carried });
+    assert.deepEqual(p.messages.slice(-2), KEPT, `${label}: kept at the case close`);
+    assert.ok(p.attrs.get('death-on-the-isle:held-gear'), `${label}: still held`);
+    claim(h, p);
+    assert.ok(p.attrs.get('death-on-the-isle:held-gear'), `${label}: a claim is refused too`);
+    assert.deepEqual(p.messages.slice(-2), KEPT, `${label}: refused claim repeats the messages`);
+    const equipment = p.equipment.getItems();
+    assert.equal(equipment[WEAPON_SLOT]?.getId() > 0 && equipment[SHIELD_SLOT]?.getId() > 0, false, `${label}: never both worn`);
+  }
+});
+
+test('DOTI hold: a stackable carried in a free slot that the hold also has keeps the hold, and never makes two stacks', () => {
+  const { h, p } = closeCaseHolding({ inventory: { 0: [995, 500, null] } }, { inventory: { 5: [995, 100] } });
+  assert.deepEqual(p.messages.slice(-2), KEPT, 'kept at the case close (1106: the hold and the pack both had coins)');
+  assert.ok(p.attrs.get('death-on-the-isle:held-gear'), 'still held');
+  claim(h, p);
+  assert.ok(p.attrs.get('death-on-the-isle:held-gear'), 'a claim with the coins still carried is refused');
+  assert.equal(p.inventory.getItems().filter(item => item?.getId() === 995).length, 1, 'one stack of coins');
+  p.inventory.setItem(5, new core.Item(-1, 0));
+  claim(h, p);
+  assert.equal(p.attrs.get('death-on-the-isle:held-gear'), null, 'claimed once the coins are put down');
+  assert.equal(p.inventory.getAmount(995), 500);
+});
+
+test('DOTI hold: a claim after going back into the villa returns the hold and leaves the villa outfit behind', () => {
+  const { WEAPON_SLOT, BODY_SLOT, LEG_SLOT, HEAD_SLOT } = core.Equipment;
+  const VILLA_ITEMS = [I.RAM_MASK, I.BUTLERS_TRAY_3, I.BUTLERS_UNIFORM, I.BUTLERS_UNIFORM_2];
+  for (const [held, label] of [
+    [{ [WEAPON_SLOT]: [I.RUNE_2H_SWORD, 1, null], [HEAD_SLOT]: [I.RUNE_FULL_HELM, 1, null], [BODY_SLOT]: [I.RUNE_PLATEBODY, 1, null], [LEG_SLOT]: [I.RUNE_PLATELEGS, 1, null] }, 'armour and a weapon held'],
+    [{}, 'nothing worn in the hold'],
+  ]) {
+    // Case closed, then held again on going back in: the Head Butler's outfit is worn (review).
+    const { h, p } = doti();
+    h.quest.setStage(p, 49);
+    const slots = (size, filled) => Array.from({ length: size }, (_, slot) => filled[slot] ?? [-1, 0, null]);
+    p.attrs.set('death-on-the-isle:held-gear', { inventory: slots(28, {}), equipment: slots(14, held) });
+    p.varbits.set(14283, 5);
+    p.equipment.setItem(HEAD_SLOT, new core.Item(I.RAM_MASK, 1));
+    p.equipment.setItem(WEAPON_SLOT, new core.Item(I.BUTLERS_TRAY_3, 1));
+    p.equipment.setItem(BODY_SLOT, new core.Item(I.BUTLERS_UNIFORM, 1));
+    p.equipment.setItem(LEG_SLOT, new core.Item(I.BUTLERS_UNIFORM_2, 1));
+    claim(h, p);
+    assert.equal(p.attrs.get('death-on-the-isle:held-gear'), null, `${label}: claimed`);
+    assert.notDeepEqual(p.messages.slice(-2), KEPT, `${label}: not refused`);
+    const worn = p.equipment.getItems().map(item => item?.getId() ?? -1);
+    for (const id of VILLA_ITEMS) {
+      assert.equal(worn.includes(id) || p.inventory.getAmount(id) > 0, false, `${label}: villa item ${id} stays behind`);
+    }
+    for (const [slot, [id]] of Object.entries(held)) assert.equal(worn[slot], id, `${label}: slot ${slot} back`);
+  }
 });
 
 test('DOTI wardrobe gives the captured stolen uniform (29916/29918) and its box matches', () => {

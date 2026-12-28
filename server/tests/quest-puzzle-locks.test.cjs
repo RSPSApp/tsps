@@ -9,6 +9,7 @@ const {
   DIRECTIONAL_GROUP,
   COMBINATION_DATASET_NUMERIC,
   COMBINATION_DATASET_ALPHABETIC,
+  COMBINATION_DATASET_SYMBOLIC,
 } = require('../plugins/quests/QuestPuzzleLocks');
 
 function harness() {
@@ -271,6 +272,42 @@ test('Native zero confirm closes the combination lock and reopening accepts 7402
   assert.equal(solved, 1);
   assert.equal(p.interfaceId, -1);
   assert.equal(p.amountAction, null);
+});
+
+test('reopenOnFailure: a wrong lockbox code keeps 809 open with dials kept (6963 reset 0); the right code still solves', () => {
+  // rsprox 4288 lines 103644 and 112961: "That didn't seem to work.", then 809 reopens in the same tick with
+  // 6963 (..., 3, combination_lock_dataset_symbolic, 0, -1).
+  const h = harness();
+  let solved = 0;
+  const lock = createCombinationLock(h.api, {
+    digits: [2, 3, 7],
+    datasetRow: COMBINATION_DATASET_SYMBOLIC,
+    failureMessage: "That didn't seem to work.",
+    reopenOnFailure: true,
+    onSolved: () => solved++,
+  });
+  const p = h.player('lockbox');
+  lock.open(p);
+  assert.deepEqual(p.scripts[0].args.slice(2), [3, COMBINATION_DATASET_SYMBOLIC, 1, -1], 'the first open resets the dials');
+  p.amountAction.execute(502000);
+  assert.equal(solved, 0);
+  assert.deepEqual(p.messages, ["That didn't seem to work."]);
+  assert.equal(p.interfaceId, COMBINATION_GROUP, 'the lock is open again');
+  assert.deepEqual(p.interfaces, [COMBINATION_GROUP, COMBINATION_GROUP]);
+  assert.deepEqual(p.scripts[1].args.slice(2), [3, COMBINATION_DATASET_SYMBOLIC, 0, -1], 'the reopen keeps the dials');
+  p.amountAction.execute(237000);
+  assert.equal(solved, 1);
+  assert.equal(p.interfaceId, -1);
+  assert.equal(p.amountAction, null);
+
+  // Without the option a wrong code still just closes the lock.
+  const plain = createCombinationLock(h.api, { digits: [2, 3, 7], datasetRow: COMBINATION_DATASET_SYMBOLIC, onSolved: () => solved++ });
+  const q = h.player('plain');
+  plain.open(q);
+  q.amountAction.execute(502000);
+  assert.equal(q.interfaceId, -1);
+  assert.equal(q.amountAction, null);
+  assert.equal(q.scripts.length, 1);
 });
 
 test('Constructors reject malformed puzzle definitions before registering playable state', () => {

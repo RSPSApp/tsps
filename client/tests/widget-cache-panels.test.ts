@@ -169,7 +169,7 @@ import { resolveTextTemplates } from "../rs/font/textTemplates";
     // The social tab's tab bar (707) mounts Grouping and enables its buttons.
     let sideChannelsClick: ((event: any) => void) | undefined;
     require(serverRoot + '/plugins/interface/SideChannels.plugin').register({
-        core, persistAttribute() {}, onPlayerLogin() {}, onCustomEvent() {},
+        core, persistAttribute() {}, onPlayerLogin() {}, onPlayerProcess() {}, onInterfaceActionButton() {}, onCustomEvent() {},
         onInterfaceActionClick(handler: any) { sideChannelsClick = handler; },
     });
     wm.getGroup(76);

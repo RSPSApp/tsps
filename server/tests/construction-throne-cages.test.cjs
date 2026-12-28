@@ -110,6 +110,33 @@ test("Pull with nobody on the greater magic cage still raises the circle and the
   }
 });
 
+test("a raised cage blocks every step on and off its floor, and Release opens the way again", (t) => {
+  for (const floorKey of ["GREATER_MAGIC_CAGE", "LESSER_MAGIC_CAGE", "STEEL_CAGE_TRAP"]) {
+    const { owner, house, lever, floor, prompts } = throneHouse(t, floorKey);
+    const tiles = floor.map((entry) => entry.location);
+    const inside = new Set(tiles.map((tile) => `${tile.getX()},${tile.getY()}`));
+    const z = tiles[0].getZ();
+    const outer = [];
+    for (const tile of tiles) {
+      for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+        const nx = tile.getX() + dx, ny = tile.getY() + dy;
+        if (!inside.has(`${nx},${ny}`)) outer.push([tile.getX(), tile.getY(), nx, ny]);
+      }
+    }
+    const openBefore = outer.filter(([x, y, nx, ny]) => core.RegionManager.canMove(x, y, nx, ny, z, 1, 1, house));
+    assert.ok(openBefore.length > 0, `${floorKey}: the floor can be walked onto before the cage rises`);
+    click(owner, lever);
+    for (const [x, y, nx, ny] of outer) {
+      assert.equal(core.RegionManager.canMove(x, y, nx, ny, z, 1, 1, house), false, `${floorKey}: cannot leave ${x},${y} for ${nx},${ny}`);
+      assert.equal(core.RegionManager.canMove(nx, ny, x, y, z, 1, 1, house), false, `${floorKey}: cannot enter ${x},${y} from ${nx},${ny}`);
+    }
+    choose(prompts, "Release");
+    for (const [x, y, nx, ny] of openBefore) {
+      assert.equal(core.RegionManager.canMove(x, y, nx, ny, z, 1, 1, house), true, `${floorKey}: Release reopens ${x},${y} to ${nx},${ny}`);
+    }
+  }
+});
+
 test("Drop into oubliette and Expel leave the magic circle up; Release takes it off", (t) => {
   const { owner, house, lever, floor, prompts } = throneHouse(t, "GREATER_MAGIC_CAGE");
   const guest = player(t, "cageguest");

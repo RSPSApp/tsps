@@ -94,6 +94,7 @@ module.exports = function registerTaiBwoWannaiTrioQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 9955,
     // The scroll as live shows it (local 1001562 tick 8101, 75 tick 5054): the brothers' XP, which they
     // hand out after the quest; the 2,000 coins came with Timfraku's box and aren't listed.
     otherRewards: ["5,000 Fishing XP", "5,000 Cooking XP", "2,500 Attack XP", "2,500 Strength XP"],

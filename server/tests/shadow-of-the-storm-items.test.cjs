@@ -143,6 +143,65 @@ test("control: the dye refuses what the Wiki does not list, and keeps both", asy
 
 // ------------------------------------------------------------------ demonic tome
 
+/** The first eight slots, 0 for an empty one. */
+const slots = (f) => Array.from({ length: 8 }, (_, slot) => Math.max(0, f.inv.getItems()[slot]?.getId() ?? 0));
+
+test("Silverlight: the ink or mushroom that was used is the one taken, with others of it carried, either way round", async (t) => {
+  for (const reagent of [I.BLACK_DYE, I.BLACK_MUSHROOM]) for (const swordFirst of [false, true]) {
+    const f = actor(t, 10);
+    for (const [slot, id] of [I.TINDERBOX, reagent, I.SILVERLIGHT, reagent, 0, I.SILVERLIGHT, reagent].entries()) if (id) put(f, id, slot);
+    await (swordFirst ? useOn(f, 2, 3) : useOn(f, 3, 2));
+    // The Wiki: every Silverlight carried goes, and one dyed sword is left.
+    assert.deepEqual(slots(f), [I.TINDERBOX, reagent, I.SILVERLIGHT_2, 0, 0, 0, reagent, 0], `${reagent}, the sword first: ${swordFirst}`);
+  }
+});
+
+test("the desert robe's question takes the ink and robe it was asked about, from their slots, or nothing", async (t) => {
+  const ask = async () => {
+    const f = actor(t, 10);
+    for (const [slot, id] of [I.BLACK_DYE, I.DESERT_ROBE, I.TINDERBOX, I.BLACK_DYE, I.DESERT_ROBE].entries()) put(f, id, slot);
+    await useOn(f, 3, 4);
+    assert.equal(f.p.getPacketSender().getChatboxGroupId(), 193, "control: he is asked");
+    return f;
+  };
+  const dyeIt = (f) => send(f, { type: "dialogue_continue", widgetId: 193 << 16, childIndex: 1 });
+  const done = [I.BLACK_DYE, I.DESERT_ROBE, I.TINDERBOX, I.BLACK_DESERT_ROBE, I.VIAL, 0, 0, 0];
+  let f = await ask();
+  await dyeIt(f);
+  assert.deepEqual(slots(f), done);
+  // Another ink put in that slot meanwhile is what it takes.
+  f = await ask();
+  put(f, I.BLACK_DYE, 3);
+  await dyeIt(f);
+  assert.deepEqual(slots(f), done, "a second copy in the slot");
+  // Something else in either slot: nothing is dyed, though other copies are carried.
+  for (const slot of [3, 4]) {
+    f = await ask();
+    put(f, I.TINDERBOX, slot);
+    const was = slots(f);
+    await dyeIt(f);
+    assert.deepEqual(slots(f), was, `slot ${slot} holds something else`);
+  }
+});
+
+test("a preset ink put in the slot after the question is not taken; the question asked again with an ordinary one dyes the robe", async (t) => {
+  const f = actor(t, 10), dyeIt = () => send(f, { type: "dialogue_continue", widgetId: 193 << 16, childIndex: 1 });
+  put(f, I.BLACK_DYE, 3);
+  put(f, I.DESERT_ROBE, 4);
+  await useOn(f, 3, 4);
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), 193, "control: he is asked");
+  f.inv.setItem(3, new core.Item(I.BLACK_DYE, 1).setMetaValue(core.Item.PRESET_META, true));
+  await dyeIt();
+  assert.deepEqual(slots(f).slice(3, 5), [I.BLACK_DYE, I.DESERT_ROBE], "refused");
+  assert.equal(f.inv.getItems()[3].isPresetItem(), true, "and still the preset's");
+  assert.deepEqual(f.xp, []);
+  put(f, I.BLACK_DYE, 3);
+  await useOn(f, 3, 4);
+  await dyeIt();
+  assert.deepEqual(slots(f).slice(3, 5), [I.BLACK_DESERT_ROBE, I.VIAL], "then dyed");
+  assert.deepEqual(f.xp, [[core.Skill.CRAFTING, 2.5]]);
+});
+
 test("the demonic tome reads as the native book, as captured (ours t1497-t1503)", async (t) => {
   const f = actor(t, 70);
   // This player's incantation, the book's order (varbits 3,2,4,0,1); each player's is drawn when Denath tells it.

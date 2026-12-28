@@ -16,6 +16,15 @@ published last; old immutable releases and the full client cache are retained.
 World 1 keeps its SQLite backup, build, restart and health checks. The active host
 release marker is published only after live hashes and public cache checks pass.
 
+After that, the VPS copies `docs/progress/osrs-progress.json` over the file that
+rsps.app/progress reads, `assets/extensions/rsps-world-auth/osrs-progress.json` (with or
+without `public/` in front, or both if the site has two). It leaves out the items' `parity`
+blocks, which the page doesn't read, and only replaces a file that is already there. Two
+copies are replaced one after the other, each on its own: if one fails, it keeps its old file,
+the other is still updated, and the two differ until the next deploy that works. The Deploy
+log names each copy that was updated and each that wasn't, with the reason. A failure doesn't
+fail the deploy.
+
 ## One-time rollout
 
 Merge this TSPS change first. Using the existing administrator SSH access, install

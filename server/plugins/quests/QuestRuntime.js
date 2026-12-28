@@ -878,11 +878,12 @@ function registerQuestWidgets(api) {
  * `onClose` runs once when the reader closes the book (X, close button, or the
  * interface being removed), so quests can advance only after it has been read.
  */
-function openBook(player, title, pages, onClose) {
+function openBook(player, title, pages, onClose, { manageBusy = true } = {}) {
   if (!pages.length) return;
   closeOtherModal(player, BOOK_GROUP);
-  openBooks.set(player, { title, pages, page: 0, onClose });
-  player.getPacketSender().sendVarbit?.(BUSY_VARBIT, 1);
+  // A book in a longer busy sequence may leave the bit to the caller across window changes.
+  openBooks.set(player, { title, pages, page: 0, onClose, manageBusy });
+  if (manageBusy) player.getPacketSender().sendVarbit?.(BUSY_VARBIT, 1);
   readingAnimation(player, BOOK_READ_ANIMATION);
   showBookPage(player);
 }
@@ -918,7 +919,7 @@ function closeBook(player) {
   if (!book) return;
   openBooks.delete(player);
   if (!book.indexed || book.reading) {
-    player.getPacketSender().sendVarbit?.(BUSY_VARBIT, 0);
+    if (book.manageBusy !== false) player.getPacketSender().sendVarbit?.(BUSY_VARBIT, 0);
     // The reset stops the reading pose, not an animation the closing action has just started.
     const current = player.getAnimation?.();
     if (!current || READING_ANIMATIONS.has(current.getId?.())) readingAnimation(player, -1);
@@ -1115,6 +1116,8 @@ function sendQuestVarps({ player }) {
  */
 function registerQuest(api, def) {
   if (!def || !def.key || !def.name) throw new Error("registerQuest requires a key and name");
+  // The scroll reads xpRewards/rewardItemLabel/otherRewards/rewardText; a quest once passed an unread `rewardLines` and showed only its points.
+  if (def.rewardLines !== undefined) throw new Error(`${def.key}: registerQuest has no rewardLines; use otherRewards or rewardText`);
   registerQuestWidgets(api);
   if (def.combatNpcIds) api.onCustomEvent("bestiary:encounters", describeEncounters.bind(null, def));
   if (!def.readStage) api.persistAttribute(stageAttribute(def.key), 0);
@@ -1212,7 +1215,8 @@ function registerQuest(api, def) {
       const points = Number(player.getAttribute(QUEST_POINTS_ATTRIBUTE)) || 0;
       if (options.scroll !== false) {
         restoreAtCompletion(api, player);
-        player.getPacketSender().sendJingle(def.completionJingleId ?? QUEST_COMPLETE_JINGLE, 0);
+        // The second wire field is the recorded length in milliseconds (MidiJingle).
+        player.getPacketSender().sendJingle(def.completionJingleId ?? QUEST_COMPLETE_JINGLE, def.completionJingleLengthMs ?? 0);
       }
       if (options.announce !== false) {
         player.sendMessage(`Congratulations, you've completed a quest: ${questLink(player, def.name)}`);
@@ -1381,12 +1385,24 @@ function questStartMessage(player, name, kind = "quest") {
   return `You've started a new ${kind}: ${questLink(player, name)}`;
 }
 
+/** `quest:defence-waived` { player, waived }: a game mode may drop quests' Defence requirements (permanent Deadman). */
+function questDefenceWaived(api, player) {
+  const request = { player, waived: false };
+  api.emitCustomEvent("quest:defence-waived", request);
+  return request.waived === true;
+}
+
 module.exports = {
   questLink,
   questStartMessage,
+  questDefenceWaived,
   rewardLines,
   questClosed,
   openBook,
+  bookOwnsBusy(player) {
+    const book = openBooks.get(player);
+    return openScrolls.has(player) || book?.manageBusy === true || book?.reading === true;
+  },
   openLongScroll,
   bookPagesFromSpreads,
   openIndexedBook,

@@ -4,6 +4,7 @@ import { Player } from "../../../entity/impl/player/Player";
 import { Skill } from "../../../model/Skill";
 import { HitDamage } from "../hit/HitDamage";
 import { HitMask } from "../hit/HitMask";
+import { CombatType } from "../CombatType";
 import { Animation } from "../../../model/Animation";
 import { Graphic } from "../../../model/Graphic";
 import { CombatRange } from "../CombatRange";
@@ -164,9 +165,9 @@ export class ArceuusThralls {
     }
 
     /** `spawn` is the thrall's rising and attacking: its rise animation, the graphic it appears with, its
-     * per-kind attack animation and travel projectile, and its name's kind word. */
+     * per-kind attack animation, style and travel projectile, and its name's kind word. */
     public static summon(player: Player, npcId: number, prayerCost: number, maxHit: number, attackDistance: number,
-        spawn?: { rise: number; impact: number; kind?: string; attack?: number; travel?: { id: number; start: number; startHeight: number } },
+        spawn?: { rise: number; impact: number; kind?: string; attack?: number; style?: CombatType; travel?: { id: number; start: number; startHeight: number } },
         castSound?: number): void {
         PluginManager.emitCustomEvent("magic:thrall-summoned", { player, npcId, prayerCost });
         const previous = player.getAttribute(THRALL_KEY) as NPC | null;
@@ -314,7 +315,7 @@ export class ArceuusThralls {
                     // Content may raise each attack's max hit (a league fragment), as for the duration.
                     const max = { player, thrall, target, maxHit };
                     PluginManager.emitCustomEvent("magic:thrall-max-hit", max);
-                    const hit = new HitDamage(Misc.getRandom(Math.max(0, Math.floor(Number(max.maxHit) || 0))), HitMask.RED).setSource(player).setOrigin("thrall")
+                    const hit = new HitDamage(Misc.getRandom(Math.max(0, Math.floor(Number(max.maxHit) || 0))), HitMask.RED).setSource(player).setOrigin("thrall").setAttackStyle(spawn?.style)
                         .onApplied(damage => target.getCombat().addDamage(player, damage));
                     if (!(target.isNpc() && target.getAsNpc().isTakingNoDamage?.())) hit.markCounted();
                     const travel = spawn?.travel;
@@ -328,6 +329,7 @@ export class ArceuusThralls {
                             travel.start + Projectile.flightDistance(Projectile.centreOf(thrall), target.getLocation(), target) * THRALL_TRAVEL_CYCLES_PER_TILE,
                             travel.startHeight, THRALL_TRAVEL_END_HEIGHT).sendProjectile();
                     }
+                    const sameFight = target.getCombat().sameFight();
                     TaskManager.submit(new class extends Task {
                         constructor() { super(landing, false); }
                         execute(): void {
@@ -338,7 +340,7 @@ export class ArceuusThralls {
                             // and a thrall does not outlive its caster - a dead or logged-out owner lands
                             // nothing, as their own pending hits stop landing. `dropHitsFrom` cannot reach
                             // a hit that has not been queued yet, so it is checked here instead.
-                            if (!target.isRegistered() || target.getHitpoints() <= 0 || target.isUntargetable()) return;
+                            if (!sameFight() || target.getHitpoints() <= 0 || target.isUntargetable()) return;
                             if (!player.isRegistered() || player.getHitpoints() <= 0) return;
                             target.getCombat().getHitQueue().addPendingDamage([hit]);
                         }

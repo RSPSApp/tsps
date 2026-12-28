@@ -30,6 +30,11 @@ rsprox.com recordings on normal worlds, revision 243. All five agree wherever th
 - **The look around.** Clicking the machine before it is broken opens a box, and `eyeglo_machine_seen` (2516) is set when
   the box is continued (dcbee996 tick 515). The bowl's `eyeglo_bowl_seen` (2515) is set as its box opens (487). None of the
   recordings inspects the machine panel on the wall, and Brimstail is content without it.
+- **Brimstail's bowl of water** (Take-bowl on the table by the entrance, 17235) is not that bowl, and changes nothing. It opens the message
+  box "You reach over to pick up the bowl of water..." once the player is beside the table, and clicking the table again closes the
+  box and opens it anew ([0854cee5](https://rsprox.com/recordings/0854cee583594b4780c42e46a87c517e/?from=2279&to=2309#t2284) ticks 2286 and
+  2287, at 27). That player never continues the box, so what Brimstail says next is the Wiki's (Transcript:Brimstail) and has the default chat
+  head; that it is the same at every stage is inferred.
 - **Inferred:** the machine first and the bowl second make 2 as well (every recording takes the bowl first); a look before the
   quest starts shows the same box and is not kept; after "Actually, I'm a bit busy right now." the quest stays at 2.
 - The values live passes through for a few ticks are sent too: 9 in the [mind link](eyes-of-glouphrie-mind-link.md), 10 to 12 in Hazelmere's

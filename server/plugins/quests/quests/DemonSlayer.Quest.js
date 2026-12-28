@@ -696,6 +696,10 @@ module.exports = function registerDemonSlayerQuest(api) {
   // The dump keeps wiki placeholders in a few spoken lines; render them.
   function renderDialogueLine(event) {
     const text = String(event.text || "");
+    if (event.npcId === ARIS_NPC_ID && text.startsWith("OK, I think I've washed the key down into the sewer.")) {
+      event.text = text.replace("sewer. I'd", "sewer.<br>I'd");
+      event.expression = 568;
+    }
     if (text === "Okay, here you go." && (event.npcId === ARIS_NPC_ID || event.npcId === ARIS_LEGACY_NPC_ID) &&
         quest.getStage(event.player) === 0) event.after = () => payAris(event.player);
     if (text === "I gave the other to the wizard Traiborn." && PRYSIN_NPC_IDS.has(event.npcId)) {
@@ -1204,9 +1208,10 @@ module.exports = function registerDemonSlayerQuest(api) {
       event.handled = true;
       return;
     }
-    if (player.getInventory().getAmount(event.itemId) <= 0) return;
-    player.getInventory().deleteNumber(event.itemId, 1);
-    player.getInventory().adds(emptyContainer, 1);
+    const inventory = player.getInventory();
+    if (inventory.get(event.itemSlot)?.getId() !== event.itemId) return;
+    inventory.deleteAtSlot(event.itemSlot, 1);
+    inventory.adds(emptyContainer, 1);
     player.sendMessage("You pour the liquid down the drain.");
     player.performAnimation(new Animation(ANIMATION.pour));
     player.getPacketSender().sendSound(SOUND.pour, 1, 0).sendSound(SOUND.pourClink, 1, 0);
@@ -1567,6 +1572,9 @@ module.exports = function registerDemonSlayerQuest(api) {
     varbitValue: (stage) => stage >= STAGE_COMPLETE ? 3 : Math.min(stage, STAGE_KEY_HUNT),
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     questPoints: 3,
     scrollItemId: SILVERLIGHT_ITEM_ID,
     rewardItemLabel: "Silverlight",

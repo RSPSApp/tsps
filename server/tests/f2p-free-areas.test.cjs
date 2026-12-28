@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/f2p-free-areas.test.cjs
 // Free places a free-to-play world took for members' land and threw the player out of: Tutorial Island's mine, The
 // Node, Death's Office, Lumbridge Castle's cellar, Edgeville Dungeon's hill giants and the way to them, Obor's and
-// Bryophyta's lairs, the Phoenix Gang's hideout and the north side of the Shantay Pass (Wiki: members = No on each;
-// the Edgeville Dungeon "excluding Wilderness area"). The world runs as a free one with every plugin loaded, on the
+// Bryophyta's lairs, the Phoenix Gang's hideout, the north side of the Shantay Pass and the Old School Museum (Wiki:
+// members = No on each; the Edgeville Dungeon "excluding Wilderness area"). The world runs as a free one with every plugin loaded, on the
 // real cache map; clicks are packets and each tick is World.process.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -32,6 +32,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 
 const EVICTED = "You are standing in a members-only area.";
 const GATE_REFUSAL = "You need to be on a members' world to go through here.";
@@ -119,11 +120,15 @@ const FREE = {
   "Bryophyta's lair": [[3214, 9937], [3220, 9933], [3228, 9938]],
   "the Phoenix Gang's hideout": [[3243, 9783], [3247, 9778], [3240, 9763], [3254, 9767]],
   "the Shantay Pass, north side": [[3302, 3117], [3303, 3118], [3307, 3119]],
+  "the Old School Museum's upper level": [[3014, 9951], [3065, 9951], [3012, 9940], [3067, 9940], [3040, 9924], [3040, 9979]],
+  "the Old School Museum's lower level": [[2975, 9950], [2950, 9940], [3001, 9940], [2976, 9924], [2976, 9979]],
 };
 const MEMBERS = {
   "the Dorgeshuun tunnels past the cellar": [[3221, 9618], [3230, 9612], [3318, 9602]],
   "Edgeville Dungeon's Wilderness half": [[3131, 9918], [3132, 9918], [3110, 9930], [3085, 9960], [3120, 9975], [3134, 9921]],
   "the desert": [[3303, 3115], [3303, 3112], [3310, 3108]],
+  "Taverley's dungeons, west of the museum": [[2943, 9950], [2935, 9951]],
+  "Edgeville Dungeon's Wilderness half, east of the museum": [[3073, 9950], [3080, 9951]],
 };
 
 test("the free places are free land, and the members' areas beside them are not", () => {
@@ -155,6 +160,8 @@ test("every tile a player can walk to in each of them is free land", () => {
     ["Obor's lair", [[3091, 9815], [3092, 9799]]],
     ["Bryophyta's lair", [[3214, 9937]]],
     ["the Phoenix Gang's hideout", [[3243, 9783], [3247, 9778], [3240, 9770], [3240, 9763], [3252, 9768]]],
+    ["the Old School Museum's upper level", [[3014, 9951]]],
+    ["the Old School Museum's lower level", [[2975, 9950]]],
   ]) {
     const tiles = walkable(seeds);
     assert.ok(tiles.length > 40, `${name}: the map is loaded`);
@@ -173,6 +180,42 @@ test("climbing down into the cellar, the hill giants' cave and the Phoenix Gang'
     const [px, py] = at(f);
     assert.ok(px >= minX && px <= maxX && py >= minY && py <= maxY, `${name}: stands at ${at(f)}; ${f.messages}`);
     assert.ok(!f.messages.includes(EVICTED), name);
+  }
+});
+
+/** An answer to a chatbox question, as the client's frame for it. */
+async function answer(f, choice, ticks = 10) {
+  const frame = Buffer.alloc(7);
+  frame[0] = 62;
+  frame[1] = choice >>> 8;
+  frame[2] = (choice + 128) & 255;
+  frame.writeInt32BE((219 << 16) | 1, 3);
+  await f.connection.dispatch(decodeClientPackets(frame), true);
+  process_(ticks);
+}
+
+/** Whether a tile touches a side of the 2x2 staircase whose south-west tile is x, y. */
+const beside = ([px, py, pz], x, y) => pz === 0 && Math.max(x - px, px - x - 1, 0) + Math.max(y - py, py - y - 1, 0) === 1;
+
+test("either party room staircase leads a free player into the Old School Museum, down its own stairs and back out", async (t) => {
+  for (const [id, stairs, from, landing, [exit, back]] of [
+    [24248, [3037, 3383], [3038, 3382, 0], [3014, 9951, 0], [[3013, 9951], [3038, 3382, 0]]],
+    [24249, [3053, 3383], [3053, 3382, 0], [3065, 9951, 0], [[3066, 9951], [3053, 3382, 0]]],
+  ]) for (const option of ["Climb-down", "Climb"]) {
+    const f = actor(t, from);
+    await click(f, id, ...stairs, option);
+    if (option === "Climb") {
+      assert.deepEqual(at(f), from, "asked first");
+      await answer(f, 2);
+    }
+    assert.deepEqual(at(f), landing, `${id} ${option}: stays in the museum; ${f.messages}`);
+    await click(f, 47314, 3039, 9951, "Climb-down", 40);
+    assert.ok(beside(at(f), 2975, 9951), `on the lower level, by its staircase: ${at(f)}; ${f.messages}`);
+    await click(f, 47315, 2975, 9951, "Climb-up");
+    assert.ok(beside(at(f), 3039, 9951), `and up again: ${at(f)}; ${f.messages}`);
+    await click(f, 31892, ...exit, "Leave", 40);
+    assert.deepEqual(at(f), back, `out by the same staircase; ${f.messages}`);
+    assert.ok(!f.messages.includes(EVICTED), String(f.messages));
   }
 });
 
@@ -202,7 +245,7 @@ test("the gate into the Edgeville Dungeon's Wilderness half refuses a free playe
   }
 });
 
-test("the tutorial's instructors and rats, the hill giants, Straven and the Shantay Guard spawn there", () => {
+test("the tutorial's instructors and rats, the hill giants, Straven, the Shantay Guard and the museum's folk spawn there", () => {
   const spawns = require("../data/definitions/npc-spawns.json");
   for (const [name, [minX, maxX, minY, maxY], count] of [
     ["Mining Instructor", [3072, 3135, 9472, 9535], 1],
@@ -212,6 +255,9 @@ test("the tutorial's instructors and rats, the hill giants, Straven and the Shan
     ["Straven", [3200, 3263, 9728, 9791], 1],
     ["Group Ironman tutor", [3093, 3118, 3009, 3039], 1],
     ["Shantay Guard", [3303, 3303, 3118, 3118], 1],
+    ["Crunchy", [3012, 3067, 9924, 9979], 1],
+    ["Tim", [3012, 3067, 9924, 9979], 1],
+    ["Dunce", [3012, 3067, 9924, 9979], 1],
   ]) {
     const here = spawns.filter((s) => s.x >= minX && s.x <= maxX && s.y >= minY && s.y <= maxY
       && core.NpcDefinition.forId(s.id).getName() === name);

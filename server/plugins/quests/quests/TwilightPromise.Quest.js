@@ -1042,8 +1042,9 @@ module.exports = function registerTwilightPromiseQuest(api) {
     V6x6Qr: FEED_ITEM_ID, "2fRkv2": FEED_ITEM_ID,
   };
 
+  /** Whether it is this quest's page that is being read. `pages` lists every page of the NPC, and Itzla has other quests' too. */
   function isQuestEvent(event) {
-    return Array.isArray(event.pages) && event.pages.some((page) => page?.page === PAGE);
+    return event.playing?.page === PAGE;
   }
 
   function handleAction(event) {
@@ -2087,6 +2088,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
     questPoints: 1,
     // The jingle and the crest's zoom and place, as every public recording's completion shows them (rsprox.com 7c529e18 tick 2746).
     completionJingleId: 154,
+    completionJingleLengthMs: 5869,
     scrollItemId: CREST_ITEM_ID,
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],

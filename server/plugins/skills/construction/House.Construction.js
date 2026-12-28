@@ -130,7 +130,7 @@ const ADVERT_WARNING_TICKS = 100;
 // Expand the named furniture groups used by parlour hotspot menus.
 const FURNITURE_GROUPS = {
   PARLOUR_CHAIRS: ["CRUDE_WOODEN_CHAIR", "WOODEN_CHAIR", "ROCKING_CHAIR", "OAK_CHAIR", "OAK_ARMCHAIR", "TEAK_ARMCHAIR", "MAHOGANY_ARMCHAIR"],
-  RUGS: ["BROWN_RUG", "RUG", "OPULENT_RUG", "LEAGUE_RUG"],
+  RUGS: ["BROWN_RUG", "RUG", "OPULENT_RUG", "DEADMAN_RUG", "LEAGUE_RUG"],
   BOOKCASES: ["WOODEN_BOOKCASE", "OAK_BOOKCASE", "MAHOGANY_BOOKCASE"],
   FIREPLACES: ["CLAY_FIREPLACE", "STONE_FIREPLACE", "MARBLE_FIREPLACE"],
   CURTAIN: ["TORN_CURTAINS", "CURTAINS", "OPULENT_CURTAINS", "LEAGUE_CURTAINS"],
@@ -141,8 +141,8 @@ const FURNITURE_GROUPS = {
   DUNGEON_LIGHTINGS: ["CANDLES", "TORCH", "SKULL_TORCH"],
   DUNGEON_DECORATIONS: ["DECORATIVE_BLOOD", "DECORATIVE_PIPE", "HANGING_SKELETON"],
   // The hall and dungeon stair spaces take a rug or a staircase (cache hotspot row stair_hotspot).
-  HALL_STAIRS_UP: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_UP", "TEAK_STAIRCASE_UP", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_UP", "MARBLE_SPIRAL_STAIRCASE", "HALL_LEAGUE_RUG"],
-  HALL_STAIRS_DOWN: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_DOWN", "TEAK_STAIRCASE_DOWN", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_DOWN", "MARBLE_SPIRAL_STAIRCASE", "HALL_LEAGUE_RUG"],
+  HALL_STAIRS_UP: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_UP", "TEAK_STAIRCASE_UP", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_UP", "MARBLE_SPIRAL_STAIRCASE", "HALL_DEADMAN_RUG", "HALL_LEAGUE_RUG"],
+  HALL_STAIRS_DOWN: ["HALL_RUG", "HALL_OPULENT_RUG", "OAK_STAIRCASE_DOWN", "TEAK_STAIRCASE_DOWN", "SPIRAL_STAIRCASE", "MARBLE_STAIRCASE_DOWN", "MARBLE_SPIRAL_STAIRCASE", "HALL_DEADMAN_RUG", "HALL_LEAGUE_RUG"],
 };
 
 const HOUSE_OPTIONS_INTERFACE = Ids.iface("poh_options");
@@ -528,8 +528,14 @@ function canVisitHouse(player, house) {
   return house.owner !== player || (!house.buildingMode && !house.save.locked);
 }
 
+/** The player online a typed or listed name means: a display name, a held earlier one, or a login name nobody renamed. */
+function playerNamed(name) {
+  const account = api.core.DisplayNames.resolve(String(name ?? ""));
+  return account ? World.getPlayerByName(account) : undefined;
+}
+
 /**
- * Visits `name`'s house. With `loading` (the portal's name prompt, the advertisement board) the
+ * Visits the house of the account `name`. With `loading` (the portal's name prompt, the advertisement board) the
  * loading screen plays and the guest arrives a tick later; otherwise at once (Scrying's return).
  */
 function visitHouse(player, name, location = nearbyHouseLocation(player), diaryEntryContext = null, { loading = false } = {}) {
@@ -574,7 +580,7 @@ function promptVisit({ player, objectId, location: portalLocation, sourceLocatio
   }
   const location = nearbyHouseLocation(player, objectId);
   const diaryEntryContext = yanilleHouseEntryContext(objectId, portalLocation, sourceLocation, object);
-  player.setEnteredSyntaxAction({ execute: (name) => visitHouse(player, name, location, diaryEntryContext, { loading: true }) });
+  player.setEnteredSyntaxAction({ execute: (name) => visitHouse(player, playerNamed(name)?.getUsername(), location, diaryEntryContext, { loading: true }) });
   player.getPacketSender().sendClientScript(NAME_INPUT_SCRIPT, VISIT_PROMPT);
   return true;
 }
@@ -710,7 +716,7 @@ function advertisementRow(owner) {
   };
   const spellbookAltar = [...furniture].some(key => key.startsWith("OCCULT_ALTAR")) ? "4"
     : tier(["ANCIENT_ALTAR", "LUNAR_ALTAR", "DARK_ALTAR"]);
-  return [owner.getUsername(), Estate.houseLocation(save).id,
+  return [owner.getDisplayName(), Estate.houseLocation(save).id,
     owner.getSkillManager().getMaxLevel(Skill.CONSTRUCTION),
     has("GILDED_ALTAR"),
     tier(["MARBLE_PORTAL_NEXUS", "GILDED_PORTAL_NEXUS", "CRYSTALLINE_PORTAL_NEXUS"]),
@@ -778,13 +784,14 @@ function viewAdvertisements(player, location = boardLocations.get(player) ?? nea
   sender.sendInterface(HOUSE_BOARD_INTERFACE);
   sendAdvertRows(player, location);
   startBoardReloads(player);
-  // Enter House: native scripts 3111/3125 submit the row's name through RESUME_NAMEDIALOG.
-  player.setEnteredSyntaxAction({ execute: (name) => enterAdvertisedHouse(player, name, location) });
+  // Enter House: native scripts 3111/3125 submit the row's name through RESUME_NAMEDIALOG, a box the client opens itself.
+  player.setEnteredSyntaxAction({ prompt: "text", execute: (name) => enterAdvertisedHouse(player, name, location) });
 }
 
 function enterAdvertisedHouse(player, name, location) {
   if (player.getInterfaceId() !== HOUSE_BOARD_INTERFACE) return;
-  const owner = listedOwners(player).find(candidate => candidate.getUsername().toLowerCase() === String(name).toLowerCase());
+  const named = playerNamed(name);
+  const owner = listedOwners(player).find(candidate => candidate === named);
   player.getPacketSender().sendInterfaceRemoval();
   if (!owner) {
     player.sendMessage("That house is no longer advertised or is not accepting guests.");
@@ -1854,12 +1861,12 @@ function tryRemoveFurniture(event) {
   return removeFurniturePrompt(player, house, event.location, event.objectId, type);
 }
 
-/** What removing a piece gives back: the Greenman statue's materials, or a League rug/curtains item. */
+/** What removing a piece gives back: the Greenman statue's materials, or a League or Deadman rug item. */
 function returnedMaterials(furniture) {
   // A piece built in creative mode cost nothing, so nothing comes back, whatever the mode is now.
   if (furniture?.free) return [];
   const buildable = Data.BUILDABLE_BY_KEY.get(furniture?.buildableKey);
-  // Wiki (Raging echoes rug/curtains (Construction)): Remove returns only the League item.
+  // Wiki (Raging echoes rug/curtains (Construction), Deadman rug): Remove returns only that item.
   if (buildable?.returnsItem) {
     const material = buildable.materials.find((entry) => entry.itemId === buildable.requiresItem);
     return material ? [material] : [];
@@ -1872,7 +1879,8 @@ function returnLeagueFurniture(player, room) {
   const returned = new Set();
   for (const furniture of Object.values(room?.furnitureByLocation ?? {})) {
     const buildable = Data.BUILDABLE_BY_KEY.get(furniture.buildableKey);
-    if (!buildable?.returnsItem || furniture.free || returned.has(furniture.hotspotKey)) continue;
+    // Wiki (Deadman rug): deleting the room does not return the Armageddon rug.
+    if (!buildable?.returnsItem || buildable.lostOnRoomDelete || furniture.free || returned.has(furniture.hotspotKey)) continue;
     returned.add(furniture.hotspotKey);
     // ponytail: forceAdd, as a League scroll is returned; no live case to copy for a full inventory.
     player.getInventory().forceAdd(player, new Item(buildable.requiresItem, 1));
@@ -2391,29 +2399,53 @@ function deathNotice(notice) {
 }
 
 /**
- * Wiki, Player-owned house: deaths anywhere in an active house keep items,
- * restore stats and leave by its portal, including player kills on PvP worlds.
- * CombatRings' earlier hook retains its separate in-house defeat behavior.
- * Every "player:died" observer still hears it, as a safe death in the house: a Hardcore group loses
- * a life there (Wiki, Ironman Mode: a house death "is NOT SAFE for Hardcore Group Ironman").
+ * Wiki, Player-owned house: deaths anywhere in an active house keep items, restore stats and leave by its portal,
+ * including player kills on PvP worlds. Live plays it as any other death: human_death three ticks after 0 hitpoints
+ * shows, then "Oh dear, you are dead!", its jingle and the portal on the seventh (rsprox 237/01087 ticks 1375-1382 and
+ * 2256-2263, 230/911189 ticks 297-304). So the ordinary death task runs it, and these hooks answer for the house.
+ * It counts for a Hardcore group (Wiki, Ironman Mode: a house death "is NOT SAFE for Hardcore Group Ironman").
+ * A death in a combat ring stays CombatRings' own: its onPlayerBeforeDeath stops the task.
  */
-function safeHouseDeath(event) {
-  const { player } = event;
+const houseDeaths = new WeakMap();
+
+/** The house is settled as the death begins: the player may be put out of it (its owner logs out) before the respawn. */
+function houseDeathBegan({ player }) {
   const house = houseOfDeath(player);
-  if (event.preventDeath || !house) return;
-  event.preventDeath = true;
-  const combat = player.getCombat();
-  const killer = combat.getKiller?.(true) ?? null;
-  combat.reset();
-  combat.setUnderAttack(null);
-  combat.getHitQueue().clear();
-  combat.clearDamageMap();
-  api.core.CombatFactory.clearHitRollCache(player);
-  World.getPlayers().forEach(other => { if (other !== player) other.getCombat().removeDamager(player); });
-  player.setFollowing(null);
-  player.resetAttributes();
-  api.emitCustomEvent("player:died", { player, killer, itemsLost: false, area: house });
-  exitHouse(player);
+  if (house) houseDeaths.set(player, house);
+  else houseDeaths.delete(player);
+}
+
+/** Also asked for the Items Kept on Death screen, with no death begun. */
+function keepItemsInHouse(event) {
+  if (houseOfDeath(event.player)) event.shouldDrop = false;
+}
+
+/**
+ * `player:death-keeps-carried` { player, keeps }: content that takes what the player carries on any death, a safe one too,
+ * asks first. A house death takes only what leaving by the portal would (rsprox 229/02530's notice).
+ */
+function keepCarriedInHouse(query) {
+  if (houseDeaths.has(query.player)) query.keeps = true;
+}
+
+function houseDeathDangerous(danger) {
+  if (houseOfDeath(danger.player)) danger.groupDangerous = true;
+}
+
+function noHouseBones(event) {
+  if (houseDeaths.has(event.player)) event.allow = false;
+}
+
+/** Ours: a kill in a house counts for no PvP statistics and pays nothing. */
+function noHousePvpStats(event) {
+  if (houseDeaths.has(event.victim)) event.allow = false;
+}
+
+/** The respawn: out by the portal. A player already put out of the house stays where that left them. */
+function respawnAtPortal(event) {
+  if (!houseDeaths.delete(event.player)) return;
+  event.handled = true;
+  exitHouse(event.player);
 }
 
 function leaveHouse({ player }) {
@@ -2624,7 +2656,14 @@ function attach(api) {
   api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   api.onSpellDisabled(refuseHouseVengeance);
   refuseHandDrops(api, dropRefusal);
-  api.onPlayerBeforeDeath(safeHouseDeath);
+  api.onCustomEvent("player:death-began", houseDeathBegan);
+  api.onShouldDropItemsOnDeath(keepItemsInHouse);
+  api.onCustomEvent("player:death-dangerous", houseDeathDangerous);
+  api.onCustomEvent("player:death-bones", noHouseBones);
+  api.onCustomEvent("player:death-keeps-carried", keepCarriedInHouse);
+  api.onCustomEvent("pvp:count-stats", noHousePvpStats);
+  api.onPlayerDeath(respawnAtPortal);
+  api.onCustomEvent("player:death-failed", respawnAtPortal);
   api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onPlayerLogin(loginHouse);
   api.onPlayerMapSquareChange(recordRegionVisit);

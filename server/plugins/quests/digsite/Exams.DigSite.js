@@ -12,8 +12,10 @@ const S = require("./State.DigSite");
 
 const { STAGE, PAGE, NPC } = S;
 
-/** The students' own page, for after the quest. */
+/** Their own pages, for before and after the quest. */
 const STUDENT_PAGE = "Student";
+const RESEARCHER_PAGE = "Researcher";
+const PANNING_GUIDE_PAGE = "Panning guide";
 const EXAMINER_NPC_IDS = new Set([3635, 3636, 3637]);
 const RESEARCHER_NPC_ID = 3638;
 const PANNING_GUIDE_NPC_ID = 3640;
@@ -71,8 +73,9 @@ const PASSES = new Map([
   [RESULTS[1][3], { stage: STAGE.EXAM_2, certificate: "LEVEL_2_CERTIFICATE" }],
   [RESULTS[2][3], { stage: STAGE.EXAM_3, certificate: "LEVEL_3_CERTIFICATE" }],
 ]);
-const NO_TROWEL_CONDITION = "WdcbQy";
-const HAS_TROWEL_CONDITION = "JL-TXX";
+/** "I have lost my trowel.", during the quest and after it. */
+const NO_TROWEL_CONDITIONS = new Set(["WdcbQy", "Ztih8s"]);
+const HAS_TROWEL_CONDITIONS = new Set(["JL-TXX", "EUaikc"]);
 
 const RETAKE_OPTION = "Yes, I certainly am.";
 const NEXT_EXAM_OPTIONS = new Set(["I am ready for the next exam.", "I am ready for the last exam..."]);
@@ -155,6 +158,7 @@ function deliverLetter(player) {
 
 function examinerVariant(player) {
   const stage = S.stageOf(player);
+  if (stage >= STAGE.COMPLETE) return S.EXAMINER_AFTER;
   if (stage === STAGE.NOT_STARTED) return "starting-the-quest";
   if (stage === STAGE.STARTED) {
     if (!S.held(player, items().SEALED_LETTER)) return "starting-the-quest-talking-to-an-examiner-again";
@@ -212,11 +216,21 @@ function studentVariant(player, student) {
 
 function researcherVariant(player) {
   const stage = S.stageOf(player);
+  if (stage === STAGE.NOT_STARTED) return { page: RESEARCHER_PAGE, variant: "standard-dialogue-before-the-dig-site" };
+  if (stage >= STAGE.COMPLETE) return { page: RESEARCHER_PAGE, variant: "standard-dialogue-after-the-dig-site" };
   if (stage < STAGE.EXAM_2) return "the-first-exam-talking-to-the-researcher-before-completing-the-first-exam";
   if (stage === STAGE.EXAM_2) return "the-first-exam-talking-to-the-researcher-after-completing-the-first-exam";
   if (stage === STAGE.EXAM_3) return "the-second-exam-talking-to-the-researcher";
   if (stage === STAGE.TALISMAN) return "the-third-exam-talking-to-the-researcher";
   return "making-a-discovery-talking-to-the-researcher";
+}
+
+/**
+ * Who may pan gets the panning explained; anyone else is asked for tea, after the quest too, as the water refuses them. The
+ * Wiki has both talks without saying when the first begins, so that rule is ours.
+ */
+function guideVariant(player) {
+  return canPan(player) ? { page: PANNING_GUIDE_PAGE, variant: "standard-dialogue" } : PANNING_GUIDE_VARIANT;
 }
 
 /** The Golem's statuette conversation owns the curator while it runs (the-golem:curator-step). */
@@ -241,14 +255,8 @@ function selectVariant({ npcId, player }) {
   if (student) return studentVariant(player, student);
   if (npcId === RESEARCHER_NPC_ID) return researcherVariant(player);
   if (npcId === curatorId()) return curatorVariant(player);
-  if (npcId === PANNING_GUIDE_NPC_ID) return PANNING_GUIDE_VARIANT;
+  if (npcId === PANNING_GUIDE_NPC_ID) return guideVariant(player);
   return null;
-}
-
-function isQuestComplete(player, key) {
-  const request = { player, key, complete: false };
-  S.shared.api.emitCustomEvent("quest:is-complete", request);
-  return request.complete === true;
 }
 
 function examinerCondition(player, stepId, value) {
@@ -258,8 +266,8 @@ function examinerCondition(player, stepId, value) {
   const untaught = UNTAUGHT_OPTIONS.get(stepId);
   if (untaught) return learnt(player, untaught[0]) < untaught[1];
   if (RESULT_SCORE.has(stepId)) return (scores.get(player) ?? 0) === RESULT_SCORE.get(stepId);
-  if (stepId === NO_TROWEL_CONDITION) return !S.owned(player, items().TROWEL);
-  if (stepId === HAS_TROWEL_CONDITION) return S.owned(player, items().TROWEL);
+  if (NO_TROWEL_CONDITIONS.has(stepId)) return !S.owned(player, items().TROWEL);
+  if (HAS_TROWEL_CONDITIONS.has(stepId)) return S.owned(player, items().TROWEL);
   if (value.includes("still has the letter") || value.includes("still have the letter")) return ownsLetter(player);
   if (value.includes("lost the letter")) return !ownsLetter(player);
   return null;
@@ -271,8 +279,8 @@ function curatorCondition(player, value) {
   if (value.includes("another unstamped letter")) return S.held(player, I.UNSTAMPED_LETTER) && !S.owned(player, I.SEALED_LETTER);
   if (value.includes("still has the letter") || value.includes("still have the letter")) return S.owned(player, I.SEALED_LETTER);
   if (value.includes("lost the letter")) return !ownsLetter(player);
-  const arrav = isQuestComplete(player, "shield_of_arrav");
-  const romeo = isQuestComplete(player, "romeo_and_juliet");
+  const arrav = S.questComplete(player, "shield_of_arrav");
+  const romeo = S.questComplete(player, "romeo_and_juliet");
   if (value.includes("neither shield of arrav")) return !arrav && !romeo;
   if (value.includes("shield of arrav hasn't been completed")) return !arrav && romeo;
   if (value.includes("shield of arrav has been completed")) return arrav;

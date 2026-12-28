@@ -139,7 +139,7 @@ async function finish(shutdown, disk) {
 
 const DEATHS = { "by another player": [3100, 3600], "to a monster": undefined, "in an instance the shutdown closes": undefined };
 for (const [how, place] of Object.entries(DEATHS)) {
-  test(`a death ${how} stays where it was when the shutdown began`, async (t) => {
+  test(`a death ${how} is over when the shutdown saves, however far it was`, async (t) => {
     const instance = how.startsWith("in an instance") ? require("../plugins/bosses/maggotking/Instance.MaggotKing") : null;
     for (let passed = 0; passed <= DEATH_TICKS; passed++) {
       exit.mock.resetCalls();
@@ -165,8 +165,8 @@ for (const [how, place] of Object.entries(DEATHS)) {
       const grave = () => stored(victim).getAttribute("gravestones:grave");
       if (passed < DEATH_TICKS) {
         assert.deepEqual(saved(victim), LOAD, label);
-        assert.ok(!grave(), `${label}: carried, no grave`);
-        assert.equal(stored(victim).getHitpoints(), 1, label);
+        assert.equal(Boolean(grave()), !killer, `${label}: in the grave, or carried after a player's kill`);
+        assert.equal(stored(victim).getHitpoints(), 99, label);
       } else {
         assert.deepEqual(saved(victim), killer ? {} : LOAD, label);
         assert.equal(Boolean(grave()), !killer, label);

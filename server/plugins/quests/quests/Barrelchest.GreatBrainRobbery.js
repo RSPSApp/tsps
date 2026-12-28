@@ -7,6 +7,9 @@
  *   definition's max hit (35; 61 in hard mode). The swing "deactivates all prayers and drains prayer
  *   points" and drains Defence, then Attack once Defence is down to 1. Protection prayers still
  *   count for the swing that turns them off (the Wiki advises Protect from Melee).
+ * - Every fourth attack is the slam, next to the player as well (RSProx 20261225T122747-4522a0d, revision 243: swings at ticks
+ *   3538, 3543 and 3548 and the slam at 3553; 3558, 3583, 3588 and 3593). The Wiki has it only out of reach; the recording wins.
+ *   It hits on its own tick, leaves the prayers on, and drains more prayer and Defence than a swing does.
  * - Out of reach it slams the anchor into the ground (brain_barrelchest_special_attack): an
  *   earthquake of up to 25 typeless damage, which no protection prayer blocks. The two Wiki pages
  *   bound when: the quest page warns "DO NOT hide behind a pew ... or he will strike the ground
@@ -15,12 +18,11 @@
  *   only when it is stuck (it and its target have stood still out of reach for a while) and
  *   something that blocks walking - a pew - stands on the straight line from the target to its
  *   nearest footprint tile (behindCover). Caught on a corner with open floor between them, it just
- *   waits, as it did with the generic attack. This rule is inferred from those two sentences; no
- *   recording of the fight exists (rsprox search: no actions for NPC 600, 6342, 1126 or 547).
+ *   waits, as it did with the generic attack. This rule is inferred from those two sentences: in the
+ *   recording the player stays next to him.
  *
- * The Wiki gives no amounts for the drains, no range for the slam and no hit timings: the values
- * marked "estimate" below are ours. The Nightmare Zone page documents only the melee, so only the
- * quest's Barrelchest slams.
+ * The Wiki gives no range for the slam: the values marked "estimate" below are ours. The Nightmare Zone
+ * page documents only the melee, so only the quest's Barrelchest slams.
  */
 
 const BARRELCHEST = 600; // brain_barrel_chest
@@ -36,10 +38,17 @@ const EARTHQUAKE_MAX_HIT = 25;
 const SLAM_DISTANCE = 8;
 /** Estimate: how many ticks it stands out of reach, not moving, before it gives up walking in and slams. */
 const STUCK_TICKS = 5;
-/** Estimate: ticks from the slam to its hit (the slam's animation runs three). */
-const SLAM_HIT_DELAY = 2;
-/** Estimates: what each anchor swing drains. */
-const DRAIN = Object.freeze({ prayer: 5, stat: 1 });
+/** The slam is every attack of this many. */
+const SLAM_EVERY = 4;
+const SLAM_SOUND = 3460; // brain_barrelchest_special_attack
+/**
+ * What an attack drains, as recorded: a swing 5 prayer and 0 or 1 of Defence, a slam 10 and 1 or 2. Ours: each amount of
+ * Defence as often as the other.
+ */
+const DRAIN = Object.freeze({ swing: Object.freeze({ prayer: 5, stat: [0, 1] }), slam: Object.freeze({ prayer: 10, stat: [1, 2] }) });
+/** How many times each has attacked. */
+const attacks = new WeakMap();
+const NO_PRAYING = "The Barrelchest strikes you with such force that you cannot keep praying."; // ticks 3558 and 3598
 
 let core = null;
 /** Where each Barrelchest and its target last stood while it was out of reach, and since when. */
@@ -94,14 +103,18 @@ function drainedSkill(defence, Skill) {
   return defence > 1 ? Skill.DEFENCE : Skill.ATTACK;
 }
 
-/** The anchor's after-effects on a player: every prayer off, prayer points and Defence/Attack drained. */
-function anchorEffects(player) {
-  const { PrayerHandler, Skill } = core;
-  PrayerHandler.deactivatePrayers(player);
+/** An attack's after-effects on a player: prayer points and Defence/Attack drained, and a swing's turns every prayer off. */
+function drain(player, slam) {
+  const { Misc, PrayerHandler, Skill } = core;
+  const { prayer, stat } = slam ? DRAIN.slam : DRAIN.swing;
+  if (!slam && player.getPrayerActive().some(Boolean)) {
+    PrayerHandler.deactivatePrayers(player);
+    player.sendMessage(NO_PRAYING);
+  }
   const skills = player.getSkillManager();
-  skills.decreaseCurrentLevel(Skill.PRAYER, DRAIN.prayer, 0);
+  skills.decreaseCurrentLevel(Skill.PRAYER, prayer, 0);
   const skill = drainedSkill(skills.getCurrentLevel(Skill.DEFENCE), Skill);
-  skills.decreaseCurrentLevel(skill, DRAIN.stat, 1);
+  skills.decreaseCurrentLevel(skill, Misc.randomInclusive(...stat), 1);
 }
 
 function defineBarrelchestCombat() {
@@ -111,6 +124,11 @@ function defineBarrelchestCombat() {
     constructor() {
       super();
       this.slam = false;
+    }
+
+    /** npc-combat-sounds.json has the swing's sound. */
+    playsOwnAttackSound() {
+      return this.slam;
     }
 
     type() {
@@ -131,22 +149,27 @@ function defineBarrelchestCombat() {
     }
 
     start(character, target) {
-      this.slam = character.getId?.() === BARRELCHEST && !CombatRange.canReach(character, CombatFactory.MELEE_COMBAT, target);
+      const count = (attacks.get(character) ?? 0) + 1;
+      attacks.set(character, count);
+      this.slam = character.getId?.() === BARRELCHEST
+        && (count % SLAM_EVERY === 0 || !CombatRange.canReach(character, CombatFactory.MELEE_COMBAT, target));
+      if (this.slam && target.isPlayer?.()) target.getAsPlayer().getPacketSender().sendSoundEffect(SLAM_SOUND, 1, 0);
       character.performAnimation(new Animation(this.slam ? ANIMATION.slam : ANIMATION.anchor));
     }
 
     hits(character, target) {
       if (!this.slam) return [new PendingHit(character, target, this)];
-      const hit = new PendingHit(character, target, this, { delay: SLAM_HIT_DELAY, rollAccuracy: false });
+      const hit = new PendingHit(character, target, this, { delay: 0, rollAccuracy: false });
       hit.markProtectionBypassed();
+      hit.slam = true;
       hit.setTotalDamage(Misc.randomInclusive(0, EARTHQUAKE_MAX_HIT));
       return [hit];
     }
 
     handleAfterHitEffects(hit) {
       const target = hit?.getTarget?.();
-      if (this.slam || !target?.isPlayer?.() || target.getHitpoints() <= 0) return;
-      anchorEffects(target.getAsPlayer());
+      if (!target?.isPlayer?.() || target.getHitpoints() <= 0) return;
+      drain(target.getAsPlayer(), hit.slam === true);
     }
 
     // Choosing in start() leaves nothing to carry from one attack to the next.
@@ -159,4 +182,4 @@ module.exports = function attachBarrelchestCombat(api) {
   api.registerNpcCombatMethodProvider([BARRELCHEST, ...NIGHTMARE_ZONE], defineBarrelchestCombat(), { singleton: false });
 };
 
-module.exports._test = { BARRELCHEST, NIGHTMARE_ZONE, ANIMATION, EARTHQUAKE_MAX_HIT, DRAIN, drainedSkill, stuck, STUCK_TICKS, behindCover };
+module.exports._test = { BARRELCHEST, NIGHTMARE_ZONE, ANIMATION, EARTHQUAKE_MAX_HIT, DRAIN, NO_PRAYING, SLAM_EVERY, drainedSkill, stuck, STUCK_TICKS, behindCover };

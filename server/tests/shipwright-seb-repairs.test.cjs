@@ -515,6 +515,7 @@ test('native destruction preserves required quest cargo until it is returned to 
   core.TaskManager.processWalkTo(p.getIndex()); ticks(2);
   // The crate is not for this port, so the ledger asks first (rsprox: Deposit the cargo?); Yes sends it back to its source.
   { const dm = p.getDialogueManager(); dm.advance(); const options = dm.getCurrent(); assert.equal(options.getTitle(), 'Deposit the cargo?'); options.execute(1); }
+  ticks(1);
   assert.equal(ports.heldCrate(p), undefined);
   assert.deepEqual(ports.slots(p)[0], { id: 599, taken: 0, delivered: 0 });
   assert.equal(quest.getStage(p), 42, 'return is no delivery or quest progress');

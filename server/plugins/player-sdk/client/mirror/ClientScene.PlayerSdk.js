@@ -40,9 +40,8 @@ function frozen(record, now, protectMagic) {
     const spot = record.spots[i];
     const length = FREEZE_GRAPHICS.get(spot.id);
     if (length === undefined) continue;
-    if (record.frozenAt?.tick !== spot.tick) record.frozenAt = { tick: spot.tick, x: record.x, y: record.y };
     const held = protectMagic ? Math.floor(length / 2) : length;
-    return now - spot.tick < held && record.x === record.frozenAt.x && record.y === record.frozenAt.y;
+    return now - spot.tick < held && record.x === spot.x && record.y === spot.y;
   }
   return false;
 }

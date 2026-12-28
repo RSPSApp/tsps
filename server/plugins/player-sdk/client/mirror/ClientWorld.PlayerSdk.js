@@ -65,8 +65,9 @@ function deckLocsAround(core, decoded, here, radius, boat) {
   return [...found.values()];
 }
 
-/** The map objects a client draws around it, with the cache's names and options (those with neither, and not sent to it, are scenery). `at`: only those on this tile. */
+/** The map objects a client draws around it, with the cache's names and options (those with neither, and not sent to it, are scenery). `at`: only those on this tile, none when it is no pair of whole numbers. */
 function sceneObjects(core, p, radius, at = null) {
+  if (at && !(Number.isInteger(at.x) && Number.isInteger(at.y))) return [];
   const scene = clientScene(core, p);
   const here = scene.self;
   if (!here) return [];
@@ -165,7 +166,7 @@ function clientWorld(core, p, radius) {
     index: entry.index, name: entry.name, username: entry.name, combatLevel: entry.combat, x: entry.x, y: entry.y, z: entry.z,
     equipment: entry.worn, skull: entry.skull, overheadPrayer: entry.prayerIcon, animation: entry.anim?.id ?? null,
     interactingIndex: facedIndex(entry), interactingPlayer: facesPlayer(entry), inCombat: !!entry.bar,
-    graphics: entry.spots.map((spot) => ({ ...spot })),
+    graphics: entry.spots.map(({ id, tick }) => ({ id, tick })),
     ...(entry.bar ? { healthPercent: Math.round(100 * healthRatio(entry)) } : {}),
   }));
   const world = { npcs, groundItems: [...groundByKey.values()], players, here: { x: here.x, y: here.y, z: here.z } };

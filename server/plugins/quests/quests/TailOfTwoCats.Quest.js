@@ -43,9 +43,7 @@
  *    server start so he is out before anyone visits Burthorpe. Ours: how often he sets off,
  *    how far a leg goes, when a stalled leg is given up and the box his region is
  *    drawn as. The catspeak amulet(e)'s Open/Locate points at the nearest roaming Bob
- *    (tailoftwocats/Locator.TailOfTwoCats.js, which lists what is ours); the plain
- *    8034 Bob npc-spawns.json stands in Varrock (3186,3423, no Wiki spawn or
- *    recording) is a duplicate the amulet ignores. Bob is
+ *    (tailoftwocats/Locator.TailOfTwoCats.js, which lists what is ours). Bob is
  *    hidden (varbit 6144) while he is away with Neite, when the amulet finds
  *    nobody, and shown again once Unferth is cured; Neite's world spawn
  *    (6201 -> 4236, varbit 6145) is revealed from then on.
@@ -140,8 +138,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   const BOB_NPC_IDS = new Set([NpcIdentifiers.BOB]); // 8034, resolved from the static 4113
   /**
    * The world's Bob: death_growncat_black (4113), shown as death_growncat_black_vis (8034) by varbit bob_invisible.
-   * Every recording of him is this pair. The plain 8034 that npc-spawns.json also stands in Varrock (3186,3423) has no
-   * Wiki spawn or recording behind it, so the amulet does not point at it.
+   * Every recording of him is this pair, so the amulet does not point at a plain 8034.
    */
   const BOB_SPAWN_NPC_ID = api.core.CacheDefinitions.getNpcId("death_growncat_black");
   const BOB_HOME = [2924, 3565, 0]; // npc-spawns.json, outside Unferth's house

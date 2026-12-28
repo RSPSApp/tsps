@@ -12,6 +12,8 @@ function screen(varbits = new Map()) {
   const sender = {
     varbits,
     sent: [],
+    sounds: [],
+    sendSoundEffect(id, ...rest) { sender.sounds.push([id, ...rest]); return sender; },
     getVarbit: (id) => varbits.get(id) ?? 0,
     sendVarbit(id, value) { varbits.set(id, value); sender.sent.push(["varbit", id, value]); return sender; },
     getSubInterfaceAt: (uid) => mounts.get(uid),
@@ -142,24 +144,33 @@ test("the caves warn, swarm and damage an unlit player until a light is lit", as
   assert.equal(messages.length, 0, "silent for the first 9 seconds");
   assert.equal(damage.length, 0);
 
+  assert.deepEqual(display.sounds, []);
+
   area.process(player); // tick 15
   assert.deepEqual(messages, ["You hear tiny insects skittering over the ground..."]);
+  // insect_swarm (1582) with each line, insect_bites (1581) each tick after the second (rsprox 3199 t10404-10422).
+  const swarm = [1582, 1, 0, 0], bites = [1581, 1, 0, 0];
+  assert.deepEqual(display.sounds, [swarm]);
 
   for (let tick = 15; tick < 29; tick++) area.process(player);
   assert.equal(damage.length, 0, "no damage before 18 seconds");
 
   area.process(player); // tick 30
   assert.equal(messages[1], "Tiny biting insects swarm all over you!");
+  assert.deepEqual(display.sounds, [swarm, swarm]);
   area.process(player);
   assert.equal(damage.length, 0, "no bite with the line nor a tick after it");
+  assert.deepEqual(display.sounds, [swarm, swarm, bites], "heard a tick before the first bite");
   area.process(player);
   assert.equal(damage.length, 1, "the first two ticks after it (rsprox 3199 t10419-10421)");
   area.process(player);
   assert.equal(damage.length, 2, "one damage per tick after");
+  assert.deepEqual(display.sounds, [swarm, swarm, bites, bites, bites]);
 
   inventory.push(I.LIT_CANDLE);
   area.process(player);
   assert.equal(damage.length, 2, "lighting a source stops the damage");
+  assert.equal(display.sounds.length, 5, "and the sounds");
   assert.equal(attributes.get("darkness:no-light-ticks"), undefined);
 
   inventory.length = 0;
@@ -410,8 +421,8 @@ test("the Dorgesh-Kaan South Dungeon bites a real player without a light, not on
   const messages = new Map([[unlit, []], [lit, []]]), damage = new Map([[unlit, []], [lit, []]]);
   for (const player of [unlit, lit]) {
     player.sendMessage = text => messages.get(player).push(text);
-    // No client here to draw the darkness: neither its level nor its overlay is sent.
-    Object.assign(player.getPacketSender(), { sendVarbit() {}, getSubInterfaceAt: undefined });
+    // No client here to draw the darkness or play the insects: no level, overlay or sound is sent.
+    Object.assign(player.getPacketSender(), { sendVarbit() {}, sendSoundEffect() {}, getSubInterfaceAt: undefined });
     const queue = player.getCombat().getHitQueue();
     const add = queue.addPendingDamage.bind(queue);
     queue.addPendingDamage = hits => { damage.get(player).push(...hits); return add(hits); };

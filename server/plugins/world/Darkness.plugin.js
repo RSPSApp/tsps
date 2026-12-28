@@ -9,6 +9,10 @@ const DARKNESS_WARNING_TICKS = 15;
 const DARKNESS_SWARM_TICKS = 30;
 // The first bite is two ticks after the line, then one a tick (rsprox 3199 ticks 10419-10423, 3015 ticks 1111-1115).
 const DARKNESS_BITE_DELAY = 2;
+// insect_swarm with each line, then insect_bites every tick from the one after the second line. None is sent on the tick the
+// darkness ends (rsprox 3199 ticks 10404-10423, 3015 ticks 1096-1115; both end by leaving, not with a light).
+const INSECT_SWARM_SOUND = 1582;
+const INSECT_BITES_SOUND = 1581;
 const DARKNESS_WARNING_MESSAGE = "You hear tiny insects skittering over the ground...";
 const DARKNESS_SWARM_MESSAGE = "Tiny biting insects swarm all over you!";
 
@@ -316,6 +320,9 @@ function processDarkness(player, area, level = darknessLevel(player, area)) {
   const message = darknessTickMessage(ticks);
   if (message) {
     player.sendMessage(message);
+    player.getPacketSender().sendSoundEffect(INSECT_SWARM_SOUND, 1, 0, 0);
+  } else if (ticks > DARKNESS_SWARM_TICKS) {
+    player.getPacketSender().sendSoundEffect(INSECT_BITES_SOUND, 1, 0, 0);
   }
   if (takesDarknessDamage(ticks)) {
     player

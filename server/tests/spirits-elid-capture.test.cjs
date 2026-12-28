@@ -77,7 +77,8 @@ const DOORS = [
 
 for (const [name, id, door, from, to, watched, leaves, sound] of DOORS) {
   test(`the ${name} door is walked through, both ways, and is shut again two ticks later`, async (t) => {
-    const f = actor(t, { stage: 27, at: [...from, 0], items: [ANCESTRAL_KEY, BALLAD], attributes: { [BITS]: ALL_BITS } });
+    // A lit candle (33): the genie's cavern is dark, and its insects would be heard among the door's sounds.
+    const f = actor(t, { stage: 27, at: [...from, 0], items: [ANCESTRAL_KEY, BALLAD, 33], attributes: { [BITS]: ALL_BITS } });
     wear(f);
     const back = String(to) === String(door) ? from : door; // out of a door that closes the far edge of its own tile
     for (const [start, end] of [[from, to], [to, back]]) {

@@ -4,6 +4,7 @@
   "implementedIn": [
     "server/plugins/bosses/leviathan/Fight.Leviathan.js",
     "server/tests/dt2-leviathan-fight.test.cjs",
-    "server/tests/leviathan-capture-parity.test.cjs"
+    "server/tests/leviathan-capture-parity.test.cjs",
+    "server/tests/leviathan-falling-rocks.test.cjs"
   ]
 }

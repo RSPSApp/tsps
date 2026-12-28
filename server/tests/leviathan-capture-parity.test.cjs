@@ -65,6 +65,22 @@ test("the awakened boss's enrage: the hit's roar with the loop's end and the roc
   assert.deepEqual(orbs, [7]);
 });
 
+test("a volley a stun has cancelled doesn't end: the enrage on its tick still sounds both roars", t => {
+  for (const before of [1, 2]) { // stunned before and after the loop would have ended
+    const h = H.harness(t), sent = record(h);
+    h.fight.tier = 5;
+    h.fight.shots = h.fight.volley().shots - 1;
+    h.fight.nextAttack = 1;
+    h.step(before);
+    assert.equal(h.fight.stun(), true);
+    h.fight.boss.setHitpoints(180);
+    h.step();
+    assert.equal(h.fight.enraged, true);
+    assert.equal(sent.sounds.filter(s => s.id === 7043 && s.tick === before + 1).length, 2, `stunned after tick ${before}`);
+    h.fight.stop();
+  }
+});
+
 test('a looped one-tick volley ends with 10280 the next tick and roars the tick after, five before the next orb', t => {
   const h = H.harness(t), seen = animations(t, h), sent = record(h);
   const orbs = [];

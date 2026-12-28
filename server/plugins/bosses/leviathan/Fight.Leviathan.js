@@ -96,7 +96,7 @@ class Fight {
       // its last orb and roars the tick after that; slower volleys roar one interval after the last.
       // The rocks, shake and rumble start with that 10280 and the damage comes with the roar (the quest's boss,
       // 1703 ticks 8515 and 8555; the awakened, 00100 and 01751, seven of seven; none seen of the ordinary).
-      this.at(pattern.interval, () => { this.volleyEndsAt = this.tick + (pattern.looped ? 1 : 0); });
+      this.at(pattern.interval, () => { if (current()) this.volleyEndsAt = this.tick + (pattern.looped ? 1 : 0); });
       if (pattern.looped) this.at(pattern.interval, () => {
         if (!falls()) return;
         Common.animate(this.boss, "orbEnd");
@@ -184,6 +184,7 @@ class Fight {
     if (!this.canStun()) return false;
     this.stuns++;
     this.volleyEpoch++;
+    if (this.volleyEndsAt > this.tick) this.volleyEndsAt = 0; // its roar is off with the volley
     if (this.quest && this.volley().looped && this.shots) Common.animate(this.boss, "orbEnd"); // rsprox 1703, 8535
     this.stunFace = Model.facing(Common.data.arena.centre, this.hazards.playerTile());
     this.stunHealth = this.boss.getHitpoints();

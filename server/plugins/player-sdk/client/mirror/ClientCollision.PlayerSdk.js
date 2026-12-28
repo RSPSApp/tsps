@@ -14,12 +14,18 @@ const ClientView = require("./ClientView.PlayerSdk");
 const Scene = require("./Scene.PlayerSdk");
 
 const SCENE_TILES = 104;
+/** Walls, wall decorations, scenery and floor decorations: a tile holds one loc of each. */
+const LAYERS = 4;
+
+/** A scene's south-west tile: the last player sync's, as the scene moves with no rebuild in a private area drawn from the cache map (PlayerSession's sceneRebuildFor). */
+function baseOf(scene) {
+  if (!scene?.region) return null;
+  if (scene.synced) return { baseX: scene.baseX, baseY: scene.baseY };
+  return { baseX: (scene.region.regionX - 6) * 8, baseY: (scene.region.regionY - 6) * 8 };
+}
 
 /** The tiles of `player`'s client scene, `{ baseX, baseY }`, or null before its first rebuild. */
-function sceneBase(player, api = core()) {
-  const region = ClientView.track(player, api.World).scene.region;
-  return region ? { baseX: (region.regionX - 6) * 8, baseY: (region.regionY - 6) * 8 } : null;
-}
+const sceneBase = (player, api = core()) => baseOf(ClientView.track(player, api.World).scene);
 
 /**
  * A `getFlag(x, y, z)` for `player`'s routes: the collision its client builds on the tiles of its scene (the map and the loc
@@ -31,8 +37,7 @@ function flagsFor(player, api = core()) {
   const scene = player ? ClientView.track(player, api.World).scene : null;
   const region = scene?.region ?? null;
   if (!region) return (x, y, z) => RegionManager.getMapClipping(x, y, z);
-  const baseX = (region.regionX - 6) * 8;
-  const baseY = (region.regionY - 6) * 8;
+  const { baseX, baseY } = baseOf(scene);
   const inScene = (x, y) => x >= baseX && x < baseX + SCENE_TILES && y >= baseY && y < baseY + SCENE_TILES;
   const palette = region.instance ? region : null;
   const mapFlag = palette ? (x, y, z) => Scene.paletteClipAt(palette, x, y, z) : (x, y, z) => RegionManager.getMapClipping(x, y, z);
@@ -87,4 +92,18 @@ function mapLocsAt(api, palette, x, y, z) {
   return api.RegionManager.mapObjectsAt(x, y, z).map((object) => ({ id: object.getId(), type: object.getType(), face: object.getFace() }));
 }
 
-module.exports = { flagsFor, sceneBase };
+/** The locs a client has on a tile, `{ id, type, face }`: the map's own, those it was sent in their layers' place. */
+function locsAt(player, x, y, z, api = core()) {
+  const scene = player ? ClientView.track(player, api.World).scene : null;
+  const palette = scene?.region?.instance ? scene.region : null;
+  const locs = new Map(mapLocsAt(api, palette, x, y, z).map((loc) => [Scene.layerOf(loc.type), loc]));
+  for (let layer = 0; layer < LAYERS; layer++) {
+    const sent = scene?.locs.get(`${tileKey(x, y, z)},${layer}`);
+    if (!sent) continue;
+    if (sent.id >= 0) locs.set(layer, { id: sent.id, type: sent.shape, face: sent.rotation });
+    else locs.delete(layer);
+  }
+  return [...locs.values()];
+}
+
+module.exports = { flagsFor, locsAt, sceneBase };

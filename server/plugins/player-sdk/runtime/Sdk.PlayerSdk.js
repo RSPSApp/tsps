@@ -365,16 +365,15 @@ class PlayerSDK {
 
   // Closed doors and gates on a tile (in one of its walls or across it), as route waypoints list them.
   _doorsAt(p, x, y, z) {
-    const { MapObjects, ObjectDefinition, RegionManager } = this.core;
+    const { ObjectDefinition, RegionManager, World, CacheDefinitions } = this.core;
+    const Doors = require("../client/navigation/Doors.PlayerSdk");
     RegionManager.getClipping(x, y, z, null); // loads the region's map objects
     const found = [];
-    for (const object of MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? []) {
-      const at = object.getLocation();
-      if (at.getX() !== x || at.getY() !== y || at.getZ() !== z) continue;
-      const definition = ObjectDefinition.forPlayer(object.getId(), require("../client/navigation/Doors.PlayerSdk").clientVars(p, this.core.World, this.core.CacheDefinitions));
+    for (const { id, type } of require("../client/mirror/ClientCollision.PlayerSdk").locsAt(p, x, y, z, this.core)) {
+      const definition = ObjectDefinition.forPlayer(id, Doors.clientVars(p, World, CacheDefinitions));
       const name = definition?.getName?.() ?? "";
-      const option = require("../client/navigation/Doors.PlayerSdk").passName(definition?.getInteractions?.(), name);
-      if (require("../client/navigation/Doors.PlayerSdk").isDoor(name, object.getType()) && option) found.push({ id: object.getId(), name, option, x, y, z });
+      const option = Doors.passName(definition?.getInteractions?.(), name);
+      if (Doors.isDoor(name, type) && option) found.push({ id, name, option, x, y, z });
     }
     return found;
   }

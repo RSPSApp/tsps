@@ -356,7 +356,7 @@ test('Check reads "charges remaining" (rsprox 4151, 4288); uncharging returns ev
     assert.equal(unchargeInventory.added[0].getAmount(), MAX_CHARGES * BLOOD_RUNES_PER_CHARGE);
 });
 
-test('magic lands 1 + (1 + distance) / 3 ticks after the cast, edge to edge; barrages to the south-west tile (Wiki: Hit delay)', () => {
+test('magic lands 1 + (1 + distance) / 3 ticks after the cast, edge to edge; bursts and barrages to the south-west tile (Wiki: Hit delay)', () => {
     const { MagicCombatMethod } = require('../dist/game/content/combat/method/impl/MagicCombatMethod');
     const { Location } = require('../dist/game/model/Location');
     const caster = (x, y) => ({ isPlayer: () => true, getLocation: () => new Location(x, y, 0) });
@@ -369,7 +369,7 @@ test('magic lands 1 + (1 + distance) / 3 ticks after the cast, edge to edge; bar
     const barrage = { spellRadius: () => 1, levelRequired: () => 94 };
     assert.equal(delay(caster(3207, 3200), npc(3200, 3200, 5), barrage), 3, 'a barrage measures to the south-west tile (7)');
     const burst = { spellRadius: () => 1, levelRequired: () => 70 };
-    assert.equal(delay(caster(3207, 3200), npc(3200, 3200, 5), burst), 2, 'a burst measures edge to edge');
+    assert.equal(delay(caster(3207, 3200), npc(3200, 3200, 5), burst), 3, 'a burst does too, as recorded (rsprox.net 3273)');
     assert.equal(delay(caster(3209, 3200), npc(3200, 3200), { hitDelay: () => 1 }), 1, 'a spell with its own delay keeps it');
     // An NPC's spell lands with its projectile (51 -> 46 + 10 a tile): 2 ticks from 1 tile, 5 from 10.
     const npcCaster = (x) => ({ isPlayer: () => false, getLocation: () => new Location(x, 3200, 0), getSize: () => 1 });

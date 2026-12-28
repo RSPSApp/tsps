@@ -605,6 +605,7 @@ test("Barrows logs its chest rewards once, including overflow, and uses its pers
     getRegionManager: () => ({ getRegionid: () => ({}) }),
     onCustomEvent: (name, handler) => customEvents.set(name, [...(customEvents.get(name) ?? []), handler]),
     emitCustomEvent: emit,
+    core: { ObjectManager: require("../dist/game/entity/impl/object/ObjectManager").ObjectManager },
   }, { get: (target, key) => target[key] ?? (() => {}) }));
   const player = createPlayer();
   const delivered = [];

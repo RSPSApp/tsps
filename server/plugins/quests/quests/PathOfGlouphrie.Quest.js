@@ -65,6 +65,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     Animation,
     Area,
     Boundary,
+    CountdownTask,
     GameObject,
     DialogueChainBuilder,
     DoubleItemStatementDialogue,
@@ -302,9 +303,19 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     [[[2459, 3474, 670], [2462, 3477, 170]]],
     [[[2340, 5412, 600], [2337, 5416, 20]]],
   ];
+  // RSProx 1694 t3308-3328: live teleports the player out of the storeroom copy to
+  // (2533,3169) for the reveal and back; TSPS has no such teleport (the player stays at
+  // the machine), so the establishing shot plays at activation instead: camera
+  // (2534,3172,200) -> (2534,3168,100) at the default 232/100, held with no
+  // intervening move or look until the reset 20 ticks on (t3309-3328).
+  // The older schedule's other two shots do not belong here: (2390,9819,370)
+  // is t3189 in diary chapter 3 (Yewnock's workshop, after Argenthorg orders
+  // the guards to fetch him) and (2340,5418,260) is t3208 (back in the throne
+  // room for the Glouphrie reveal). TSPS stages neither teleport sub-scene --
+  // chapter 3 is the variant dialogue at the lectern -- so neither plays at
+  // the machine.
   const DUMPLING_CAMERA_TRACKS = [
-    [[2390, 9819, 370], [2390, 9828, 70]],
-    [[2340, 5418, 260], [2335, 5413, 160]],
+    [[2534, 3172, 200], [2534, 3168, 100]],
   ];
   const TREE_CAMERA_TRACK = [[2339, 3101, 620], [2339, 3114, 260]];
   const FINAL_CAMERA_TRACKS = [
@@ -803,7 +814,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     }
     if (stepId === TREE_CHIME_ACTION_ID) {
       event.handled = true;
-      healTree(player);
+      healTree(event);
       return;
     }
     if (stepId === LAMPS_MULTIPLE_MESSAGE_ID || stepId === LAMP_SINGLE_MESSAGE_ID) {
@@ -854,11 +865,49 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   // Spirit tree, singing bowl and the storeroom
   // ==========================================================================
 
-  function healTree(player) {
-    playCamera(player, [TREE_CAMERA_TRACK], 8);
-    if (quest.getStage(player) < STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_CHIMED);
-    setBit(player, BIT_TREE_HEALED);
-    ensureBirds(player);
+  // rsprox 226/1694 t3866-3890 and 243/970523, in ticks from the view of the dying tree: the chime is struck, the tree
+  // comes back to life and stands healed, and only then does the quest move on. Live plays it in a copy of the map; here the
+  // three trees are sent to the player alone, as the map's own tree is everyone's.
+  const TREE_TILE = new Location(2338, 3110, 0);
+  const TREE_ANIM_TILE = new Location(2337, 3109, 0);
+  const TREE_MAP_LOC = 49598; // drawn dying or healed from each player's own quest stage
+  const TREE_DEAD_LOC = 49593; // pog_spirit_tree_dead_noop
+  const TREE_ANIM_LOC = 49597; // pog_spirit_tree_anim
+  const TREE_ALIVE_LOC = 49596; // pog_spirit_tree_alive_noop
+  const CHIME_STRIKE_SEQ = 10433; // pog_striking_crystal_chime
+  const CHIME_STRIKE_SOUND = 7524; // pog_chime_strike
+  const TREE_HEAL_TICKS = 24;
+
+  /** The healing scene; the talk waits for it and goes on with the tree's thanks (`event.wait`). */
+  function healTree(event) {
+    const { player } = event;
+    let resume = null;
+    event.wait = (goOn) => { resume = goOn; };
+    const tree = (id, tile = TREE_TILE) => new GameObject(id, tile.clone(), 10, 0, null);
+    const sender = player.getPacketSender();
+    playCamera(player, [TREE_CAMERA_TRACK], TREE_HEAL_TICKS);
+    sender.sendObject(tree(TREE_DEAD_LOC));
+    Scenes.later(player, 3, () => {
+      player.performAnimation(new Animation(CHIME_STRIKE_SEQ));
+      Sounds.sendSound(player, new Sound(CHIME_STRIKE_SOUND, 1, 0, 0));
+    });
+    Scenes.later(player, 8, () => {
+      sender.sendObjectRemoval(tree(TREE_DEAD_LOC));
+      sender.sendObject(tree(TREE_ANIM_LOC, TREE_ANIM_TILE));
+    });
+    Scenes.later(player, 19, () => {
+      sender.sendObjectRemoval(tree(TREE_ANIM_LOC, TREE_ANIM_TILE));
+      sender.sendObject(tree(TREE_ALIVE_LOC));
+    });
+    // Its own task: the end of the camera cancels the scene's.
+    TaskManager.submit(new CountdownTask(player, TREE_HEAL_TICKS, () => {
+      if (player.isRegistered?.() === false) return;
+      if (quest.getStage(player) < STAGE_TREE_CHIMED) quest.setStage(player, STAGE_TREE_CHIMED);
+      setBit(player, BIT_TREE_HEALED);
+      sender.sendObject(tree(TREE_MAP_LOC));
+      ensureBirds(player);
+      resume?.();
+    }));
   }
 
   function handleTreeTalk(event) {
@@ -969,7 +1018,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   }
 
   function handleBowlSing(event) {
-    if (event.objectId !== SINGING_BOWL_PARENT_OBJECT_ID) return false;
+    // Anything else is ordinary crystal singing (CrystalSinging.plugin.js).
+    if (event.objectId !== SINGING_BOWL_PARENT_OBJECT_ID || !held(event.player, CRYSTAL_CHIME_SEED_ITEM_ID)) return false;
     makeChime(event.player);
     return true;
   }
@@ -1304,7 +1354,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   function activateMachine(player) {
     if (quest.getStage(player) < STAGE_CHIME_MADE || hasBit(player, BIT_MACHINE)) return;
-    playCamera(player, DUMPLING_CAMERA_TRACKS, 12);
+    playCamera(player, DUMPLING_CAMERA_TRACKS, 20);
     quest.setStage(player, STAGE_MACHINE_ACTIVATED);
     setBit(player, BIT_MACHINE);
     sendWatcher(player);

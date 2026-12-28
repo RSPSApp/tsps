@@ -13,6 +13,7 @@ module.exports = {
     require("./seacombat/Creatures.SeaCombat")(api);
     require("./seacombat/Loot.SeaCombat")(api);
     require("./seacombat/Repairs.SeaCombat")(api);
+    require("./seacombat/EnemyCrew.SeaCombat")(api);
     require("./seacombat/DeckCombat.SeaCombat")(api);
   },
 };

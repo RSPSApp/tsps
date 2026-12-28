@@ -221,13 +221,8 @@ function createCutscene(api, Scenes) {
    * (`rules.musicTrack`), so the area music does not start over it; leaving the copy brings the area's own back.
    */
   function music(player, silence, jingle) {
-    const session = player.getSession?.();
-    if (typeof session?.setCurrentMusicTrack === "function") {
-      // The jingle goes out after the current track with no fades: that track is now silence.
-      session.setCurrentMusicTrack(silence);
-    } else {
-      player.getPacketSender().sendSong(silence);
-    }
+    // The jingle goes out after the current track with no fades: in Area mode that track is now silence.
+    Scenes.song(player, silence);
     player.getPacketSender().sendJingle(jingle, jingleLengthMs[jingle]);
   }
 

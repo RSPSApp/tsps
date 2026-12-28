@@ -194,10 +194,12 @@ test("too few coins: Vertida says to come back, and nothing changes hands", asyn
 test("a full bag keeps its coins and gets no flail or medallion", async (t) => {
   const f = actor(t, 56, PRICE + 500);
   fill(f);
-  await talk(t, f, 8220, [FLAIL_ASK, "Yes."]);
+  const shown = await talk(t, f, 8220, [FLAIL_ASK, "Yes."]);
+  assert.ok(shown.some((line) => line.includes("I'm afraid you don't have enough room for it.")), JSON.stringify(shown));
+  assert.equal(shown.some((line) => line.includes("Here you go.")), false, JSON.stringify(shown));
   await talk(t, f, 8230, [MEDALLION_ASK]);
   assert.deepEqual([coins(f), flails(f), medallions(f)], [PRICE + 500, 0, 0]);
-  assert.equal(f.messages.filter((line) => line === NO_ROOM).length, 2, JSON.stringify(f.messages));
+  assert.equal(f.messages.filter((line) => line === NO_ROOM).length, 1, JSON.stringify(f.messages));
 });
 
 test("a carried medallion is not doubled; a carried flail can be bought again, at the price", async (t) => {

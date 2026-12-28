@@ -30,11 +30,14 @@ const { reachableTiles } = require("../../bosses/Reachable.Bosses");
   const refinery = require("../bmr/Refinery.TheBloodMoonRises")(api, stage);
   require("../bmr/FinalCastleDeposit.TheBloodMoonRises")(api);
   require("../bmr/CastleMap.TheBloodMoonRises")(api);
+  require("../bmr/Unbankable.TheBloodMoonRises")(api);
   const boxes = require("../bmr/CastleBoxes.TheBloodMoonRises")(api);
   const PAGE = "The Blood Moon Rises";
   // The courtyard trip is the quest's instance scene: a save while it plays (a server stop) comes back to the hideout.
   const Scenes = createQuestScenes(api, { recoveryAttribute: "quest.the_blood_moon_rises.scene-exit", onEnd: handleSceneEnd });
   const enterPortal = require("../bmr/Portal.TheBloodMoonRises")({ api, Scenes });
+  const routes = require("../bmr/RouteScenes.TheBloodMoonRises")({ api, Scenes, castleArrived: (player) => { player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.LOBBY); syncCastleRoom(player); syncCastleActors(player); publishHelperVarbits(player); }, siegeStart: (player) => { if (!preparationReady(player)) { player.sendMessage("Before the siege, finish your preparations with Ivan, Veliaf, Vanescula and Sugadinti, and bring the Hallowed flail and blisterwood stakes."); return; } player.setAttribute(PREP_COMPLETE, true); advance(player, STAGE.SIEGE); bridge.start(player); } });
+  const shots = require("../bmr/Shots.TheBloodMoonRises")({ api, Scenes });
   const START_HOOK = "quest:the-blood-moon-rises:start";
   const START_DIALOGUE_COMPLETE = "the-blood-moon-rises:start-dialogue-complete";
   const HIDEOUT_CUTSCENE_STARTED = "the-blood-moon-rises:hideout-cutscene-started";
@@ -427,6 +430,21 @@ const { reachableTiles } = require("../../bosses/Reachable.Bosses");
     flail: ItemIdentifiers.HALLOWED_FLAIL,
     stakes: ItemIdentifiers.BLISTERWOOD_STAKE,
   };
+  // The preparations' message steps that live shows beside their item (rsprox 4288 ticks 21529-22627).
+  const PREP_STEP_ITEMS = {
+    "8hlDPX": ItemIdentifiers.DAEYALT_ORE,
+    "IvJJou": PREP.leaves,
+    "wX7s_0": PREP.bowl,
+    "vCEJ7Z": PREP.stew,
+    "XQRMuK": PREP.stew,
+    "jKSpFJ": PREP.marks,
+    "EA_8Lj": PREP.marks,
+    "Dlii8g": PREP.diamond,
+    "DibQ72": PREP.blessedSickle,
+    "g4yT3S": PREP.logs,
+    "pvFOFT": PREP.diamondTablet,
+    "tVHoyN": PREP.flail,
+  };
   const ATTRIBUTE = "quest.the_blood_moon_rises.tome-uses";
   const STAGE = {
     NOT_STARTED: 0,
@@ -572,7 +590,16 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     [NpcIdentifiers.VYREWATCH_86, 3734, 3356], [NpcIdentifiers.VYREWATCH_85, 3727, 3361],
   ];
   /** The one that goes for the player live: down past the corpse to here first (1498-1501), then along the gap Ivan has left. */
-  const MANOR_HUNTER = { id: NpcIdentifiers.VYREWATCH_85, walk: [3727, 3357], attackTick: 5 };
+  const MANOR_HUNTER = { id: NpcIdentifiers.VYREWATCH_85, walk: [3727, 3357] };
+  /**
+   * The tick after the landing (1497) on which each goes for the player; until then it stands where it was placed. From the
+   * recording: 82's step is on 1498, 84 leaves its tile on 1505 and 83 comes back in from 1520. Ours: 86, which stood
+   * beside Veliaf until it died there (1579), comes with 83, and all of them go for the player and not for Ivan or Veliaf.
+   */
+  const MANOR_ATTACK_TICKS = [
+    [NpcIdentifiers.VYREWATCH_82, 1], [MANOR_HUNTER.id, 5], [NpcIdentifiers.VYREWATCH_84, 8],
+    [NpcIdentifiers.VYREWATCH_83, 23], [NpcIdentifiers.VYREWATCH_86, 23],
+  ];
   /**
    * The quest's Vyrewatch (16125-16129), here and in the refinery. The monster data has them as the level 87 ones; the cache
    * gives these 90 hitpoints and 105/86/75, each took 90 damage in the recording and swung every 4 ticks. Ours: the max hit,
@@ -1301,6 +1328,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   function startDrakanBattle(player) {
     if (stage(player) !== STAGE.FINAL || player.getAttribute(DRAKAN_DEATH_CONFIRMED) ||
       player.getAttribute(DRAKAN_ENCOUNTER_COMPLETE)) return false;
+    shots.stop(player);
+    // The roof monologue shot ends here: its staging actor goes and the camera resets.
     const existing = player.getAttribute(DRAKAN_AREA_ATTRIBUTE);
     if (existing && existing.isDestroyed?.() !== true) return true;
     const area = new DrakanEncounterArea(player.getUsername?.());
@@ -1432,6 +1461,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       return true;
     }
     startTranscript(api, player, 0, PAGE, "night-of-the-blood-moon-entering-the-northern-door");
+    shots.playBeat(player, "roofMonologue");
     return true;
   }
 
@@ -1520,7 +1550,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (veliaf) area.enter(veliaf);
     player.setAttribute(FIRST_BLOOD_AREA_ATTRIBUTE, area);
     player.moveTo(new Location(2712, 7840, 0));
-    const fight = { mode: "first-blood", area, boss, player, allies: [vanescula, veliaf].filter(Boolean),
+    const fight = { mode: "first-blood", area, boss, player, veliaf, allies: [vanescula, veliaf].filter(Boolean),
       thresholdHp: 2550, thresholdStarted: false, damageUnlocked: false, lungesDodged: 0,
       lastCycle: -1, ending: false, finished: false };
     drakanEncounters.set(area, fight);
@@ -1578,6 +1608,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   /** The bridge has fallen: its doors stay shut, and this talk is what leads back into the hall. */
   function resumeFallBack(player) {
     if (stage(player) !== STAGE.SIEGE || hallDefenceState(player).phase !== "fall-back") return;
+    routes.bridgeFallback(player);
     startTranscript(api, player, NpcIdentifiers.SAREI_5, PAGE, "drakan-s-siege-upon-reaching-0-defender-integrity");
   }
 
@@ -1850,8 +1881,12 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
 
   function resetBloodMoonScene(player) {
     if (!player) return;
-    Scenes.cancel(player);
     player.setAttribute(BLOOD_MOON_SCENE_ATTRIBUTE, null);
+    // A route scene (bmr/RouteScenes) begun earlier in this login owns the hold and the
+    // player's scheduled steps; this gathering reset must not release or cancel either.
+    // (handleSiegeLogin starts the fall-back scene on login, before this reset runs.)
+    if (routes.inScene(player)) return;
+    Scenes.cancel(player);
     if (!sceneReady(player)) return;
     Scenes.closeFade(player);
     Scenes.controls(player, false);
@@ -2179,6 +2214,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
 
   function openFinalPortal(player) {
     if (!player || stage(player) !== STAGE.FINAL) return false;
+    shots.stop(player);
     player.setAttribute(FINAL_PORTAL_OPEN_ATTRIBUTE, true);
     setFinalNativeStage(player, 166);
     syncFinalEfaritay(player);
@@ -2297,6 +2333,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     // The cutscene sends the party to the Haunted Woods; this is its canonical
     // post-scene checkpoint from the Quest Helper route.
     player.moveTo(new Location(3605, 3416, 0));
+    shots.playBeat(player, "hauntedWoods");
     syncTheatreActors(player);
     player.getPacketSender()?.sendVarbit?.(15464, nativeStage(STAGE.THEATRE, player));
     return true;
@@ -2477,6 +2514,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     quest.setStage(player, STAGE.SIEGE);
     startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_19, PAGE,
       "drakan-s-siege-upon-reaching-0-hideout-integrity");
+    shots.playBeat(player, "shieldDoor");
   }
 
   function processSiegeDefence({ player }) {
@@ -2794,6 +2832,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.getCombat().reset();
     boss.getCombat().reset();
     Scenes.controls(player, true, true);
+    shots.playBeat(player, "wyrdTenPercent");
     return true;
   }
 
@@ -2893,7 +2932,9 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     const y = location?.getY?.() ?? location?.y;
     if (x == null || y == null || Math.max(Math.abs(x - 3562), Math.abs(y - 3323)) > 2) return false;
     event.handled = true;
-    return startTranscript(api, player, 0, PAGE, "fighting-wyrds-inspecting-the-broken-fence");
+    const startedFence = startTranscript(api, player, 0, PAGE, "fighting-wyrds-inspecting-the-broken-fence");
+    if (startedFence) shots.playBeat(player, "brokenFence");
+    return startedFence;
   }
 
   function recoverWyrdBurghLandingOnLogin({ player } = {}) {
@@ -3056,7 +3097,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     // After Sins of the Father he trades there until this quest takes him elsewhere, and after it.
     const afterSins = (value < STAGE.STARTED || value >= STAGE.COMPLETE) && hasQuest(player, "sins_of_the_father");
     const packed = value === STAGE.STARTED && player.getAttribute(HIDEOUT_IVAN_PACKED);
-    const variant = packed || value === STAGE.HIDEOUT || afterSins ? 2 : 0;
+    // Back from Darkmeyer he is there to talk to (3, tick 1068), and still while he is expected in Slepe (4, tick 1124).
+    // Both show the Ivan without Trade. Live's 5 and 6 show him in Slepe and Paterdomus only, where this quest spawns its own.
+    const variant = packed || value === STAGE.HIDEOUT || afterSins ? 2
+      : value === STAGE.RETURNED ? 3
+      : value === STAGE.SLEPE && derivedSlepeNativeStage(slepeStory(player)) === 16 ? 4 : 0;
     player.getPacketSender().sendVarbit(HIDEOUT_IVAN_VARBIT, variant);
   }
 
@@ -3291,14 +3336,13 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       MANOR_ALLIES.forEach((ally, index) => {
         for (const [x, y] of ally.walk) Scenes.walk(fight.allies[index], [x, y, 0]);
       });
-      for (const npc of fight.foes) {
-        if (npc.getId() === MANOR_HUNTER.id) Scenes.walk(npc, [...MANOR_HUNTER.walk, 0]);
-        else npc.getCombat?.().attack?.(player);
-      }
+      for (const npc of fight.foes) if (npc.getId() === MANOR_HUNTER.id) Scenes.walk(npc, [...MANOR_HUNTER.walk, 0]);
     });
-    Scenes.later(scene, MANOR_HUNTER.attackTick, () => {
-      for (const npc of fight.foes) if (npc.getId() === MANOR_HUNTER.id) npc.getCombat?.().attack?.(player);
-    });
+    for (const [id, tick] of MANOR_ATTACK_TICKS) {
+      Scenes.later(scene, tick, () => {
+        for (const npc of fight.foes) if (npc.getId() === id) npc.getCombat?.().attack?.(player);
+      });
+    }
     if (!story.manorEntered) {
       player.setAttribute(SLEPE_STORY_ATTRIBUTE, { ...story, manorEntered: true });
       syncSlepeNativeStage(player);
@@ -3458,6 +3502,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (Number(player.getAttribute(SLEPE_NATIVE_STAGE_ATTRIBUTE)) === value) return;
     player.setAttribute(SLEPE_NATIVE_STAGE_ATTRIBUTE, value);
     player.getPacketSender().sendVarbit(15464, value);
+    syncHideoutIvan({ player });
   }
 
   // Quest Helper's ground floor for this scene: the front-door threshold plus the
@@ -3830,6 +3875,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     // The shrine objectbox opens at native stage 6; its first line advances to 8.
     player.getPacketSender().sendVarbit(15464, 6);
     startTranscript(api, player, 9531, PAGE, "starting-out-inspecting-the-shrine");
+    shots.playBeat(player, "hideout");
   }
 
   function hideoutOutfitWorn(player) {
@@ -3913,6 +3959,19 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       x >= 2500 && x <= 2516 && y >= 7378 && y <= 7390;
     return inCastle || inTown || inFirstBlood || inRefuge || inPalace ||
       inFinalEncounter || inFinalStaging;
+  }
+
+  /** A stamina potion that only works in Vampyrium, with its own drink line (Wiki; rsprox 239/4288 tick 18157). */
+  function registerStickyPotion() {
+    api.emitCustomEvent("potions:register", {
+      name: "Putrid sticky potion",
+      chains: [[ItemIdentifiers.PUTRID_STICKY_POTION_4_, ItemIdentifiers.PUTRID_STICKY_POTION_3_,
+        ItemIdentifiers.PUTRID_STICKY_POTION_2_, ItemIdentifiers.PUTRID_STICKY_POTION_1_]],
+      emptyItemId: null,
+      area: "vampyrium",
+      drink: { messages: () => ["You drink the putrid sticky potion. You feel oddly energetic."] },
+      effect: player => api.emitCustomEvent("potions:apply-stamina", { player }),
+    });
   }
 
   function handleVampyriumPotionArea(request) {
@@ -5816,6 +5875,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       return;
     }
     player.setAttribute(CASTLE_TRANSITION_PENDING_ATTRIBUTE, "free-prisoners");
+    shots.playBeat(player, "safalaanCells");
   }
 
   function handleCastleBookPickup(event) {
@@ -6091,6 +6151,22 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     });
   }
 
+  /**
+   * Using the Castle Drakan portal while a route scene holds the player (the forest ambush after a
+   * logout put them back in it): the scene is interrupted here, before the click's walk, so its
+   * actors go and the controls come back; the portal's own arrival then replays the talk it cut.
+   * Without this the hold makes the walk-to-object gate drop the click and the handler never runs.
+   */
+  function routeCastlePortalScene(event) {
+    const player = event?.player;
+    if (!player || !routes.inScene(player)) return;
+    const id = event?.objectId ?? event?.definition?.id;
+    const tile = event?.object?.getLocation?.();
+    if ((id === CASTLE_VAMPYRIUM_ENTRY.id || id === CASTLE_VAMPYRIUM_ENTRY.visibleId) &&
+      tile?.getX?.() === CASTLE_VAMPYRIUM_ENTRY.x && tile?.getY?.() === CASTLE_VAMPYRIUM_ENTRY.y &&
+      tile?.getZ?.() === CASTLE_VAMPYRIUM_ENTRY.z) routes.reset(player);
+  }
+
   function enterVampyriumPortal(event) {
     const player = event?.player;
     const idMatches = [event?.objectId, event?.definition?.id].some(id =>
@@ -6204,6 +6280,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   function onTranscriptAction(event) {
     const player = event?.player;
     if (!player) return;
+    routes.step(player, event.stepId);
+    if (event.kind === "message" && PREP_STEP_ITEMS[event.stepId]) event.box = { items: [PREP_STEP_ITEMS[event.stepId]] };
     // The corpse-cut message step shows knife and tongs (rsprox 4288 line 72283); the altar step shows the symbol.
     if (event.kind === "message" && event.stepId === "hrxHDb" && stage(player) === STAGE.CASTLE) {
       event.box = { items: [CASTLE_KEY_ITEMS.knife, CASTLE_KEY_ITEMS.tongs] };
@@ -6315,6 +6393,9 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (event.stepId === "sw9z49" && stage(player) === STAGE.BLOOD_HUNT) {
       setBloodHuntNativeStage(player, 90);
       startFirstBloodEncounter(player);
+      // A fast click-through can reach the fight while the bridge shot still runs:
+      // stop it, or its hold would freeze the player inside the live fight.
+      shots.stop(player);
     }
     if (event.stepId === "Ysx_tX" && stage(player) === STAGE.BLOOD_HUNT &&
       !player.getAttribute(HUNT_ATTRIBUTE)?.firstBloodThresholdReached) {
@@ -6331,6 +6412,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         firstBloodDefeated: true, nativeStage: 94 });
       // rsprox 4288 (ticks 19501-19510): the player's "Ivan?" and "Veliaf?" play on, then the flight through the
       // Sotfa Forest starts at the ruined camp (the "Veliaf?" line hook below); its last door starts Lowerniel's ambush.
+      shots.playBeat(player, "firstBloodEscape");
       sotfaForest.prepare(player);
       return;
     }
@@ -6359,6 +6441,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       player.moveTo(new Location(3168, 7830, 1));
     }
     if (event.stepId === "ikSyAR" && stage(player) === STAGE.CASTLE) {
+      // The arrival state lands with the step, as it always has; the portal-through scene
+      // (bmr/RouteScenes) stages the swirl and actors around it and re-syncs at its end.
       player.moveTo(new Location(CASTLE_VAMPYRIUM_ARRIVAL.x, CASTLE_VAMPYRIUM_ARRIVAL.y,
         CASTLE_VAMPYRIUM_ARRIVAL.z));
       player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.LOBBY);
@@ -6522,9 +6606,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         player.sendMessage("Before the siege, finish your preparations with Ivan, Veliaf, Vanescula and Sugadinti, and bring the Hallowed flail and blisterwood stakes.");
         return;
       }
-      player.setAttribute(PREP_COMPLETE, true);
-      advance(player, STAGE.SIEGE);
-      bridge.start(player);
+      // The bridge incineration scene (bmr/RouteScenes) calls siegeStart at its end,
+      // which sets PREP_COMPLETE, advances to the siege and starts the bridge.
     }
     if (event.stepId === "XqVfhB" && !player.getAttribute(THRONE_PUZZLE_ATTRIBUTE)?.keyClaimed) {
       player.sendMessage("Solve the throne-room bust puzzle and take the half moon key before leaving the castle.");
@@ -6536,6 +6619,10 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       return;
     }
     if (event.stepId === "XqVfhB" && stage(player) === STAGE.CASTLE) {
+      // The stockpile shot's timed cuts must not outrun this talk: once the group
+      // cuts to the ruined village here, stop the shot where it stands (no move
+      // back) so a fast reader is not dragged through the castle afterwards.
+      shots.stop(player, { moveBack: false });
       cleanupCastleActors({ player });
       player.moveTo(new Location(BLOOD_HUNT_SCENE_ARRIVAL.x, BLOOD_HUNT_SCENE_ARRIVAL.y,
         BLOOD_HUNT_SCENE_ARRIVAL.z));
@@ -6543,7 +6630,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       publishHelperVarbits(player);
     }
     if (next) advance(player, next);
-    if (event.stepId === "4G5OZg") startWyrdBattle(player);
+    if (event.stepId === "4G5OZg") { shots.stop(player); startWyrdBattle(player); }
     if (event.stepId === "t7FMNM" && stage(player) === STAGE.FINAL) {
       event.handled = true;
       if (!player.getAttribute(DRAKAN_SUPPLY_ATTRIBUTE) ||
@@ -6639,6 +6726,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       player.setAttribute(WYRD_AREA_ATTRIBUTE, null);
       player.setAttribute(WYRD_CUTSCENE_ATTRIBUTE, false);
       Scenes.controls(player, false);
+      shots.stop(player);
       player.setAttribute(WYRD_DEFEATED_ATTRIBUTE, true);
       advance(player, STAGE.WYRD_DEFEATED);
       player.moveTo(new Location(3562, 3322, 0));
@@ -6949,6 +7037,41 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   function onBloodMoonDialogueLine(request) {
     const player = request?.player;
     if (!player) return;
+    // Captured camera shots for these dialogue beats (bmr/Shots.TheBloodMoonRises): each
+    // opens on the scene's first line, as the capture's cutscene_status does.
+    if (isQuestLine(request, "the-truth-hurtz-talking-to-roy",
+      "Good day, [sir/madam]. Could I interest you in one of our finest Bloody Bracers? It's a local speciality.", "Roy")) {
+      shots.playBeat(player, "royPub");
+    } else if (isQuestLine(request, "escape-from-castle-drakan-destroying-the-blood-stockpile",
+      "This must be it.", "Ivan Strom")) {
+      shots.playBeat(player, "stockpile");
+    } else if (isQuestLine(request, "blood-hunt-crossing-the-bridge",
+      "We shouldn't waste any more time here.", "Vanescula Drakan")) {
+      shots.playBeat(player, "bridge");
+    } else if (isQuestLine(request, "drakan-s-siege-fighting-lowerniel-upon-lowerniel-reaching-58-hp",
+      "The portal is ready, my lady! You must fall back!", "Aranei")) {
+      shots.playBeat(player, "portalReady");
+    } else if (stage(player) === STAGE.THEATRE &&
+      isQuestLine(request, "another-night-at-the-theatre-talking-to-veliaf-and-sugadinti-in-burgh-de-rott",
+        "The situation here in Hallowvale is... delicate, my child. To avoid attention, I would suggest we travel to Ver Sinhaza separately.", "Sugadinti Vitur")) {
+      shots.playBeat(player, "theatrePlan");
+    } else if (isQuestLine(request, "another-night-at-the-theatre-after-killing-the-nylocas-vasilias",
+      "Excellent work, my child. I'm pleased to confirm that after some initial... disagreements, we have managed to agree to arrangements that I think will suit all parties nicely.", "Sugadinti Vitur")) {
+      shots.playBeat(player, "excellentWork");
+    } else if (isQuestLine(request, "fighting-wyrds-talking-to-veliaf-outside-the-ruins",
+      "[player name]. You made it.", "Veliaf Hurtz")) {
+      shots.playBeat(player, "labReveal");
+    } else if (isQuestLine(request, "fighting-wyrds-inspecting-the-broken-fence",
+      "Is it... true?", "Razvan")) {
+      shots.playBeat(player, "razvan");
+    } else if (isQuestLine(request, "night-of-the-blood-moon",
+      "No matter, Sugadinti. I do not require her to be able to kill you.", "Lowerniel Drakan")) {
+      shots.playBeat(player, "gatheringArc");
+    } else if (stage(player) === STAGE.FINAL &&
+      isQuestLine(request, "night-of-the-blood-moon-talking-to-efaritay",
+        "You... Are you sure?", "Efaritay Hallow")) {
+      shots.playBeat(player, "efaritaySure");
+    }
     if (stage(player) === STAGE.STARTED) {
       if (!player.getAttribute(START_DIALOGUE_COMPLETE) &&
         isQuestLine(request, "starting-out", "Good luck, [player name].", "Sarius Guile")) {
@@ -6984,6 +7107,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       // Release the held gathering camera controls before the fight itself.
       request.after = () => {
         Scenes.controls(player, false);
+        shots.stop(player);
         startGatheringDrakanFight(player);
       };
       return;
@@ -7385,6 +7509,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     // let the completed Sins transcript win here instead of hijacking Talk-to.
     if (stage(player) === STAGE.SLEPE && npcName === "ivan strom" &&
       isAtSinsMedallionHideout(event)) {
+      // Before they meet in Slepe he says he is on his way (rsprox 4288 tick 1156).
+      if (derivedSlepeNativeStage(slepeStory(player)) === 16) {
+        event.handled = true;
+        return startTranscript(api, player, event.npcId, PAGE, "starting-out-talking-to-ivan-in-the-hideout-again");
+      }
       return false;
     }
     if (stage(player) === STAGE.PREPARATIONS && npcName === "efaritay hallow" &&
@@ -8771,6 +8900,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       player.setAttribute(HUNT_ATTRIBUTE, { ...hunt, pursuitStarted: true, pursuitSpawn: "blacksmith" });
       player.getPacketSender?.().sendVarbit(15603, 1);
       syncBloodHuntPursuer(player);
+      shots.playBeat(player, "blacksmith");
       return;
     }
     if (event.objectId === 61818 && x === 2585 && y === 7861) {
@@ -9139,7 +9269,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
           [PREP.enhancedSickle, PREP.marks, PREP.blisterwoodFlail], [[PREP.flail, 1]])) {
           player.setAttribute(PREP_ATTRIBUTE, { ...(player.getAttribute(PREP_ATTRIBUTE) ?? {}), flail: true });
           quest.setStage(player, STAGE.PREPARATIONS);
-          player.sendMessage("You upgrade your flail by swapping out the sickle and shortening the shaft before enhancing it with pure silvthrill.");
+          boxes.box(player, "You upgrade your flail by swapping out the sickle and shortening the shaft before enhancing it with pure silvthrill.",
+            [PREP.flail]); // rsprox 4288 tick 22145
         }
       }, "No.", () => {});
       return;
@@ -9206,7 +9337,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
 
   function takePrepItem(player, id, message) {
     if (stage(player) !== STAGE.PREPARATIONS || hasItem(player, id)) return;
-    if (takeOne(player, id)) player.sendMessage(message);
+    if (takeOne(player, id)) boxes.box(player, message, [id]); // rsprox 4288 ticks 21741, 22063
   }
 
   /** One of `id`, or null (with the inventory's own full message) when there is no room: `adds` never says. */
@@ -9246,7 +9377,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     } else if (pair.has(PREP.diamondSickle)) {
       player.sendMessage("You enchant the diamond sickle.");
     } else if (pair.has(PREP.enchantedSickle)) {
-      player.sendMessage("You enhance the diamond sickle with blisterwood, making an enhanced blisterwood sickle.");
+      boxes.box(player, "You enhance the diamond sickle with blisterwood, making an enhanced blisterwood sickle.",
+        [PREP.enhancedSickle]); // rsprox 4288 tick 22117
       player.setAttribute(PREP_ATTRIBUTE, { ...(player.getAttribute(PREP_ATTRIBUTE) ?? {}), sickle: true });
     } else if (pair.has(PREP.cookedStew)) {
       prepAction(player, "hallowed-preparations-making-the-amitire-stew");
@@ -9344,11 +9476,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (player) palace.cleanup(player);
   }
   const sotfaForest = require("../bmr/SotfaForest.TheBloodMoonRises")({ api, stage, STAGE, nativeStage: setBloodHuntNativeStage, Scenes,
-    startAmbush: playForestAmbush });
+    startAmbush: playForestAmbush, shots });
   const bridge = require("../bmr/Bridge.TheBloodMoonRises")({ api, stage, attribute: SIEGE_DEFENCE_ATTRIBUTE,
     sync: player => quest.setStage(player, STAGE.SIEGE),
     ready: preparationReady,
-    play: (player, npc, variant) => startTranscript(api, player, npc, PAGE, variant) });
+    play: (player, npc, variant) => { if (variant === "drakan-s-siege-upon-reaching-0-defender-integrity") routes.bridgeFallback(player); return startTranscript(api, player, npc, PAGE, variant); } });
   api.persistAttribute(ATTRIBUTE);
   api.persistAttribute(THEATRE_NATIVE_STAGE_ATTRIBUTE);
   api.onCustomEvent("npc-dialogue:hook", onStartHook);
@@ -9370,6 +9502,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onCustomEvent("player:bootstrap-complete", syncTheatreActorsAfterBootstrap);
   api.onObjectInteraction(prayAtCastleShrine);
   api.onObjectInteraction(enterVampyriumPortal);
+  api.onObjectRoute(routeCastlePortalScene);
   api.onObjectInteraction(leaveVampyrium);
   api.onObjectInteraction(tryCastleReturnPortal);
   api.onObjectInteraction(handleFinalPortal);
@@ -9557,6 +9690,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onObjectInteraction("Fence", { Inspect: inspectWyrdFence });
   api.onNpcDeath(handleManorDeath);
   api.onServerStartup(setVyrewatchCombat);
+  api.onServerStartup(registerStickyPotion);
   api.onBeforeObjectInteraction(handleManorObject);
   api.onNpcDeath(handlePaterdomusBattleDeath);
   api.onNpcDeath(handleCastleNpcDeath);

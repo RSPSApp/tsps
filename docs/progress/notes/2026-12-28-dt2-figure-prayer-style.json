@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-28, branch fix/dt2-final-prayer-style: the Mysterious Figure's protection prayer in the last fight goes by the style of the hit itself (cast and autocast spells are magic whatever staff is held, the Voidwaker's special is magic damage), not by the fight type of the weapon in hand. Every third hit she isn't praying against turns her prayer to that hit's style: a miss counts, a splash and a hit her prayer meets don't (rsprox 226/1703, ticks 16447-17195). Verified by server/tests/dt2-vault-talks.test.cjs and server/tests/immune-bosses-2.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DesertTreasureII.Quest.js"
+  ]
+}

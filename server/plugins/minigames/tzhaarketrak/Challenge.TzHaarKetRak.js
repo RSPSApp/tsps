@@ -243,6 +243,7 @@ class Challenge {
     if (this.jads.length === 0 && this.endAt === -1) {
       this.endAt = Common.cycle() + Common.data.endTicks;
       hooks.lastJadDown(player, this);
+      winMusic(player, this);
     }
     // A player going down to a last hit in flight is left to the death path, which counts the win.
     if (dying(player)) return;
@@ -403,7 +404,10 @@ function fail(player, { logout = false, died = false } = {}) {
   const challenge = end(player);
   if (!challenge) return;
   if (challenge.result) hooks.completed(player, challenge, { logout });
-  else hooks.failed(player, challenge, { logout, died });
+  else {
+    if (!logout) Common.refreshInterface(player);
+    hooks.failed(player, challenge, { logout, died });
+  }
 }
 
 /**
@@ -482,6 +486,19 @@ function arenaMusic(player, challenge) {
   Common.holdMusic(player, false);
   // Switched to another mode meanwhile: that mode picks the music up again by itself.
   if (Common.inShuffleMode(player)) Common.playSong(player, Common.data.music.arena, Common.data.music.arenaFades);
+}
+
+/**
+ * The last Jad down: silence and the victory jingle, and no other song until the player is outside. Alike in Shuffle
+ * (rsprox 227/00228 tick 79) and Area mode (237/01151 tick 451); not recorded in Single mode, which keeps its song.
+ */
+function winMusic(player, challenge) {
+  if (!Common.inSingleMode(player)) {
+    challenge.ownMusic = true;
+    Common.holdMusic(player, true);
+    Common.silence(player, Common.data.music.arenaFades);
+  }
+  player.getPacketSender().sendJingle(Common.data.music.victoryJingle);
 }
 
 /** Outside again: the city's track, in place of the arena's or the silence. */

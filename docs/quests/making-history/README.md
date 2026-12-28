@@ -44,7 +44,8 @@ Rellekka narrows to 36 tiles (t1918), the Lumbridge Swamp pin fails at t2215, an
   2440,3140 (`08cdf3ea` 4419) and 2442,3140 (`577cff7c` 532, `98a0c03b` 528). tsps takes the 9x9 square round 2442,3140;
   its far edges are ours.
 - **The chest:** the journal is added to the first free slot before the chest goes (`577cff7c` 547, slots 17 and 16).
-- **The tour:** no song is sent as it ends; the area's comes with the next region (`577cff7c` 381-413 and four more).
+- **The tour:** the song comes back as jingle 141 ends (37,100 ms; rsprox 242/900278 ticks 32-93 and 117-178, with the sound
+  on). The players without it get none until the next region (`577cff7c` 381-413 and four more).
   `option_areasounds_override` is 25 on all six accounts.
 - **The fade overlay** stays, clear, until the talk ends (1374, `d36f2685` 684) or the scroll closes (1647).
 - **The scroll:** the key at zoom 400, position 78,128, jingle 152 (1645, 1661, 28657).

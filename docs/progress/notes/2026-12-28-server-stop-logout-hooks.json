@@ -1,0 +1,8 @@
+{
+  "item": "Core engine/Save persistence",
+  "note": "2026-12-28, fix/server-stop-logout-hooks: a server stop now finishes three things a logout already finished: Simon Templeton pays for the artefacts he has taken, a gnomeball game with the player's own ball gives it back, and Regicide completes once King Lathas has the letter. Before, the player was saved without the coins, the ball or the quest. The player plays on when the stop is called off. Verification: see PR.",
+  "implementedIn": [
+    "server/plugins/quests/QuestShutdown.js",
+    "server/tests/shutdown-quest-steps.test.cjs"
+  ]
+}

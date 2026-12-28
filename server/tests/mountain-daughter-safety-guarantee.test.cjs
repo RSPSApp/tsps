@@ -101,16 +101,19 @@ test("Svidi is told where the guarantee is when the player has not got it", asyn
   for (const f of [banked, lost]) assert.equal(relations(f.player), BRUNDT_AGREED);
 });
 
-test("Brundt replaces a lost guarantee, not one carried or banked", async (t) => {
+test("Brundt replaces a lost guarantee, not one carried, banked, in a grave or with Death", async (t) => {
   const ask = async (f) => { await f.talk(); await f.choose("Ask about the mountain camp."); };
   const lost = agreed(t, BRUNDT);
   await ask(lost);
   assert.equal(lost.said.at(-1), "Okay, here's another, try not to lose it this time.");
   assert.equal(lost.inv.getAmount(GUARANTEE), 1);
-  const carried = agreed(t, BRUNDT), banked = agreed(t, BRUNDT);
+  const carried = agreed(t, BRUNDT), banked = agreed(t, BRUNDT), buried = agreed(t, BRUNDT), collected = agreed(t, BRUNDT);
   carried.inv.adds(GUARANTEE, 1);
   banked.player.getBank(1).adds(GUARANTEE, 1);
-  for (const [f, held] of [[carried, 1], [banked, 0]]) {
+  const kept = { id: GUARANTEE, amount: 1, fee: 0 };
+  buried.player.setAttribute("gravestones:grave", { x: 3240, y: 3190, z: 0, duration: 1500, items: [kept] });
+  collected.player.setAttribute("gravestones:office", [kept]);
+  for (const [f, held] of [[carried, 1], [banked, 0], [buried, 0], [collected, 0]]) {
     await ask(f);
     assert.equal(f.said.at(-1), "No, I still need to give him that.");
     assert.equal(f.inv.getAmount(GUARANTEE), held);

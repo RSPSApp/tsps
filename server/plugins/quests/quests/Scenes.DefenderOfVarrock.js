@@ -107,10 +107,10 @@ function createScenes(api, ctx) {
     }
   }
 
-  function song(player, track) {
-    const session = player.getSession?.();
-    if (typeof session?.setCurrentMusicTrack === "function") session.setCurrentMusicTrack(track);
-    else player.getPacketSender().sendSong(track);
+  /** The scene's song stops with no jingle after it, so the silence is sent here. */
+  function silence(player, track) {
+    Scenes.song(player, track);
+    Scenes.stopSong(player);
   }
 
   function live(player, state) {
@@ -438,8 +438,8 @@ function createScenes(api, ctx) {
     at(player, state, 3, () => Scenes.camera(player, D.camera.move, D.camera.look));
     at(player, state, 4, () => Scenes.fade(player, false));
     at(player, state, 6, () => lines(player, state, 0, 8, {
-      7: { shown: () => song(player, D.silence) },
-      8: { shown: () => song(player, DATA.base.music) },
+      7: { shown: () => silence(player, D.silence) },
+      8: { shown: () => Scenes.song(player, DATA.base.music) },
     }, () => closeBase(player, state, ctx.finishBalcony2, null)));
     return true;
   }
@@ -480,8 +480,10 @@ function createScenes(api, ctx) {
             zemouregal.performGraphic(new Graphic(Z.spotanim));
             zemouregal.performAnimation(new Animation(Z.appear));
           }
-          song(player, D.silence);
+          Scenes.song(player, D.silence);
           player.getPacketSender().sendJingle(D.jingle).sendSound(Z.appearSound, 1, 0);
+          // Silence, the jingle and this song in one tick (rsprox 226/1636 t3492): the client plays it as the jingle ends.
+          Scenes.song(player, D.zemouregalMusic);
           at(player, state, 2, () => {
             drop(state, "arrav");
             zemouregal?.setNpcTransformationId?.(Z.active);
@@ -576,7 +578,7 @@ function createScenes(api, ctx) {
       });
       at(player, state, 41, () => Scenes.face(state.cast.zemouregal, D.zemouregal.faces));
       at(player, state, 42, () => lines(player, state, 4, 9, {
-        9: { shown: () => song(player, D.silence) },
+        9: { shown: () => silence(player, D.silence) },
       }, () => {
         at(player, state, 1, () => walk(state.cast.zemouregal, D.zemouregal.leave));
         at(player, state, 2, () => {

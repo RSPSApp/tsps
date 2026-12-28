@@ -1,0 +1,70 @@
+{
+  "item": "Bosses/The Forgotten Four",
+  "note": "2026-12-28, fix/whisperer-sound-and-wait: the Whisperer's soul chant runs its whole time also once every soul is down, and what it brings (the sets' rewards, or a failed chant's damage and healing) comes three ticks after it ends, with its message. Before, rewards came as each set fell and a full disturb ended the special at once. In the normal realm she then waits 8 ticks before her bind or next special. A failed chant now takes 40 hitpoints and 40 sanity and heals her 75, on its message's tick (it was 50, none and 100, the damage a tick later). Every tick she takes a hit of any kind, rebounds and the killing blow included, plays area sound 7487 once at her centre. Sources: rsprox 3299 (rev 234, Grid Master) ticks 15704-15717 and 15843-15861, 3281 ticks 3803-3817 and 5456-5470, 229/911000 (normal world) ticks 181-184, 226/01703 (normal world) for 7487. No normal-world recording shows a full result. Task statuses unchanged. Verification: see PR.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "whisperer-sound-and-wait",
+        "name": "The Whisperer's soul chant and the sound of a hit",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3299",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-18",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The chant runs its whole time and its result comes three ticks later (t15704-t15717, t15843-t15861)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3299"
+          },
+          {
+            "id": "3281",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-17",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The same (t3803-t3817, t5456-t5470)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3281"
+          },
+          {
+            "id": "229/911000",
+            "visibility": "local",
+            "revision": 229,
+            "captureDate": null,
+            "worldActivity": "normal world 514",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A failed chant on a normal world: 40 damage, 40 sanity and 75 healing, three ticks after it ends (t181-t184)."
+            ]
+          },
+          {
+            "id": "1703",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-31",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Sound 7487 at her centre on each of the 55 ticks she takes a hit, two rebounds and the killing blow among them."
+            ],
+            "excerptRef": "https://rsprox.net/download/1703"
+          }
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/plugins/bosses/whisperer/Specials.Whisperer.js",
+    "server/plugins/bosses/whisperer/Fight.Whisperer.js",
+    "server/plugins/bosses/whisperer/Common.Whisperer.js",
+    "server/plugins/bosses/data/whisperer.json",
+    "server/tests/whisperer.test.cjs",
+    "server/tests/whisperer-quest-boss.test.cjs"
+  ]
+}

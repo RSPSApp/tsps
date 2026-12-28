@@ -17,6 +17,7 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { SERVER_PACKET_LENGTHS } = require("../dist/net/protocol/ServerPackets");
 const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
+const BarbarianAssault = require("../plugins/minigames/barbarianassault/Match.BarbarianAssault");
 const { restoreSideTabs } = require("../plugins/quests/QuestScenes");
 const { getRegisteredQuests } = require("../plugins/quests/QuestRuntime");
 
@@ -273,6 +274,21 @@ test("anywhere else it is refused and kept", async (t) => {
     assert.deepEqual([f.heard(), f.pack(), f.where()], [[VILE], [POTION], at], place);
     assert.deepEqual(f.screen.screen(), screen, place);
   }
+});
+
+test("in a game of Barbarian Assault it is kept and the animation of the Wiki's clip plays, without the refusal", async (t) => {
+  const f = actor(t, [2534, 3570, 0]);
+  const match = BarbarianAssault.createMatch({ core, emitCustomEvent() {} }, new Map([[f.p, "attacker"]]), () => {});
+  t.after(() => match.finish(false, ""));
+  f.ticks(3);
+  assert.ok(f.p.getArea() === match.area, "in the game");
+  const before = f.pack();
+  f.heard();
+  f.screen.drain();
+  await f.drink();
+  assert.deepEqual(f.screen.drain().filter(([what]) => what === "animation"), [["animation", 6525]]);
+  f.ticks(4);
+  assert.deepEqual([f.heard().filter((line) => line === VILE), f.pack()], [[], before]);
 });
 
 test("a cat that follows keeps the player from drinking it, a cat in the pack doesn't", async (t) => {

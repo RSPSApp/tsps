@@ -1888,6 +1888,107 @@ test("a jingle over an area track changes neither its end nor the next song's fa
   assert.deepEqual(await f.songs(22), [[FIGHT, 0, 0, 0, 0]]);
 });
 
+test("once a jingle over a plugin's silence has ended, the next song fades in over the track that came back", async t => {
+  const f = await songFadeSession(t, 'jingleended');
+  const sender = f.player.getPacketSender();
+  f.areaTrack = OTHER;
+  await f.songs(10);
+  // rsprox 240/911378: jingle 267 (8,333 ms) at tick 5534, the song back at 5547, the next area's with the usual fades at 5580.
+  const during = (jingle, length) => { sender.sendSong(SILENCE).sendJingle(jingle, length); return f.sent(); };
+  await during(267);
+  assert.deepEqual(await f.songs(23), [], 'the area track is not sent again');
+  f.areaTrack = FIGHT;
+  assert.deepEqual(await f.songs(24), [[FIGHT, 0, 0, 0, 0]], 'the jingle is still playing');
+  await during(267);
+  await f.songs(39);
+  f.areaTrack = OTHER;
+  assert.deepEqual(await f.songs(40), [[OTHER, 0, 60, 60, 0]], 'after it');
+  // Silence again undoes it, and a jingle nobody has a length for leaves the next song without fades.
+  await during(267);
+  await f.songs(60);
+  sender.sendSong(SILENCE);
+  await f.sent();
+  f.areaTrack = FIGHT;
+  assert.deepEqual(await f.songs(61), [[FIGHT, 0, 0, 0, 0]], 'after a later silence');
+  await during(65535);
+  f.areaTrack = OTHER;
+  assert.deepEqual(await f.songs(200), [[OTHER, 0, 0, 0, 0]], 'an unknown length');
+  await during(65535, 6000);
+  f.areaTrack = FIGHT;
+  assert.deepEqual(await f.songs(230), [[FIGHT, 0, 60, 60, 0]], "the caller's length");
+});
+
+test("a second jingle after a scene's track came back plays over that track, not over the scene's silence", async t => {
+  const f = await songFadeSession(t, 'secondjingle');
+  const sender = f.player.getPacketSender();
+  let tick = 10, area = OTHER;
+  f.areaTrack = area;
+  await f.songs(tick);
+  const scene = () => { sender.sendSong(SILENCE).sendJingle(267); return f.sent(); };
+  const nextSong = async after => {
+    await f.songs(tick += after);
+    f.areaTrack = area = area === OTHER ? FIGHT : OTHER;
+    const [[song, ...fades]] = await f.songs(tick += 1);
+    assert.equal(song, area);
+    return fades;
+  };
+  const FADES = [0, 60, 60, 0], NONE = [0, 0, 0, 0];
+  // Jingle 267 lasts 14 ticks, 29 (a level) 6, and 65535 has no recorded length.
+  for (const [later, wait, fades, what] of [
+    [29, 0, FADES, 'a level just after the area came back'],
+    [29, 100, FADES, 'long after that level'],
+    [65535, 200, FADES, 'a jingle without a length'],
+  ]) {
+    await scene();
+    await f.songs(tick += 90);
+    sender.sendJingle(later);
+    assert.deepEqual(await f.sent(), [[area, 0, 0, 0, 0]]);
+    assert.deepEqual(await nextSong(wait), fades, what);
+  }
+  // A second one while the first still plays is over silence as before, and counts from its own start.
+  for (const [wait, fades] of [[2, NONE], [20, FADES]]) {
+    await scene();
+    await f.songs(tick += 5);
+    sender.sendJingle(29);
+    await f.sent();
+    assert.deepEqual(await nextSong(wait), fades, `${wait} ticks after two jingles in a row`);
+  }
+  // A new silence after the second jingle still counts.
+  await scene();
+  await f.songs(tick += 90);
+  sender.sendJingle(29).sendSong(SILENCE);
+  await f.sent();
+  assert.deepEqual(await nextSong(100), NONE, 'after a later silence');
+  // So does a track that is itself silence.
+  await scene();
+  await f.songs(tick += 90);
+  f.session.setCurrentMusicTrack(SILENCE);
+  sender.sendJingle(29);
+  await f.sent();
+  assert.deepEqual(await nextSong(100), NONE, 'a jingle over silence');
+});
+
+test('jingles that scenes and quests play over silence without naming a length have a recorded one', async t => {
+  const f = await songFadeSession(t, 'jinglelengths');
+  const sender = f.player.getPacketSender();
+  let tick = 10;
+  f.areaTrack = OTHER;
+  await f.songs(tick);
+  // Lunar Diplomacy 95, 96 and 119, Recipe for Disaster 102 and 115, Monkey Madness I 134, Between a Rock... 167,
+  // The Slug Menace 228-230, Lair of Tarn Razorlor 238, Devious Minds 298; quest completions 166, 238 and 278.
+  for (const [jingle, ms] of Object.entries({
+    95: 6000, 96: 4200, 102: 5243, 115: 28205, 119: 41000, 134: 10370, 166: 12350, 167: 55000,
+    228: 8120, 229: 107000, 230: 91000, 238: 10000, 278: 15000, 298: 15000,
+  })) {
+    for (const [wait, fades] of [[Math.floor(ms / 600), [0, 0, 0, 0]], [Math.ceil(ms / 600) + 1, [0, 60, 60, 0]]]) {
+      sender.sendSong(SILENCE).sendJingle(Number(jingle));
+      await f.sent();
+      f.areaTrack = f.areaTrack === OTHER ? FIGHT : OTHER;
+      assert.deepEqual(await f.songs(tick += wait), [[f.areaTrack, ...fades]], `jingle ${jingle}, ${wait} ticks later`);
+    }
+  }
+});
+
 test("a plugin's song without fades of its own takes the recorded ones into and out of silence", async t => {
   const f = await songFadeSession(t, 'pluginfades');
   const sender = f.player.getPacketSender();

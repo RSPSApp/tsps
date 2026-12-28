@@ -256,6 +256,8 @@ test('a step sideways off the trail before he crosses avoids the charge (Wiki qu
   const aside = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => [at.getX() + dx, at.getY() + dy])
     .find(([x, y]) => !trail.has(`${x},${y}`) && !(x === e.npc.getLocation().getX() && y === e.npc.getLocation().getY()));
   tick(1);
+  // A walk click ends the attack: one still attacking follows him back onto the trail.
+  f.player.getCombat().reset();
   f.player.setLocation(new core.Location(aside[0], aside[1], 0));
   tick(3);
   assert.deepEqual(f.hits.filter(([when]) => when === shout + 3), []);

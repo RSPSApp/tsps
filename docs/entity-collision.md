@@ -47,6 +47,26 @@ The NPC flag is one bit a tile, not a count of who stands there.
   through their own arrival (0 of 308); entries follow the tick after the player leaves
   (recordings 1702 tick 7185, 821 tick 23344, local 1000328 tick 16544).
 
+### Corners
+
+A diagonal step of a size-1 NPC also needs the two tiles it cuts past free of the holds that stop it, as
+with a wall: it takes one side, then the other, and waits while both are held. Recorded: 243/923272 ticks
+990-996, a dwarf beside the player steps north, then north-west; 243/970379 ticks 6877-6880, the same
+dwarf goes along the row. Diagonal steps past a held corner, against the mirror step away from the same
+occupant (756 recordings; other players are not in them):
+
+| Mover | Past a holding player | Past a raised NPC flag |
+| --- | --- | --- |
+| Size-1 NPC | 173 against 5,045 | 1,182 against 38,734 |
+| Large NPC, tiles outside its next footprint | 5,408 against 4,368 | 16,141 against 15,130 (raised or lowered) |
+| Pet | 595 against 419 | 335 against 663 |
+
+So a large NPC and a pet cut past. A lowered hold stops the size-1 NPC less (870 against 1,075 for a
+player's); here it stops nothing, as on the tile itself.
+
+**Recorded differences**, left ordinary here: ducks cut past other NPCs (5,746 against 2,637), and
+Varlamore's wealthy citizens and house owners past the player (997 against 582).
+
 ## NPCs outside entity collision
 
 `blockWalk: "none"` in `server/data/definitions/npc-combat-defs.json`, from the osrs-docs list:

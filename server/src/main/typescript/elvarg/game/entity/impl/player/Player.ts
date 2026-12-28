@@ -758,11 +758,16 @@ export class Player extends Mobile {
 
         this.processSkullTimer();
 
-        // Increase run energy every tick not spent running (Wiki: Recovery).
+        // Increase run energy every tick not spent running (Wiki: Recovery). An idle bot takes turns on a stride: it
+        // stood still on the ticks it skipped, so they count too.
         const delayed = this.isDelayed();
+        const energyCycle = World.getProcessCycle();
+        const idleTicks = this.lastEnergyCycle < 0 ? 0 : Math.max(0, energyCycle - this.lastEnergyCycle - 1);
+        this.lastEnergyCycle = energyCycle;
         if (!delayed && this.runEnergy < GameConstants.RUN_ENERGY_MAX_UNITS
-            && !this.getMovementQueue().didRunThisCycle()) {
-            const restored = MovementQueue.runEnergyRestoreUnits(this);
+            && (idleTicks > 0 || !this.getMovementQueue().didRunThisCycle())) {
+            const ticks = idleTicks + (this.getMovementQueue().didRunThisCycle() ? 0 : 1);
+            const restored = MovementQueue.runEnergyRestoreUnits(this) * ticks;
             if (restored > 0) {
                 this.addRunEnergyUnits(restored);
                 this.getPacketSender().sendRunEnergy();
@@ -799,6 +804,9 @@ export class Player extends Mobile {
     public isDelayed(): boolean {
         return World.getProcessCycle() < this.delayedUntil;
     }
+
+    /** The cycle run energy was last looked at; -1 before the first. */
+    private lastEnergyCycle = -1;
 
     /**
      * Natural restoration on cycle deadlines (bots take turns on a stride, so they catch up):

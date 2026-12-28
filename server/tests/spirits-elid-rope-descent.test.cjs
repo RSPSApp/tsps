@@ -125,5 +125,5 @@ test('behaviour: using the rope on the root descends from the bank and keeps the
   const event = h.useRope();
   assert.equal(event.handled, true);
   assert.equal(h.inventory.get(ROPE) ?? 0, 1, 'the rope is kept, as live does');
-  assert.equal(h.messages.at(-1), 'You tie the rope to the root and climb down into the cave.');
+  assert.deepEqual(h.messages, [], 'and says nothing, as live does');
 });

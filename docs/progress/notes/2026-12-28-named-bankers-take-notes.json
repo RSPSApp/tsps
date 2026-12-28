@@ -1,0 +1,13 @@
+{
+  "item": "Economy, trading & banking/Banks & tabs",
+  "note": "2026-12-28, fix/named-bankers-take-notes: bankers with a name of their own (Gnome banker, Nardah Banker, Jade and others with Bank and Collect) take notes, coins and platinum tokens and answer any other item, as a Banker does (Wiki, Bank note). Eniola and Odovacar, who charge, are left alone. Arnold Lydspor during Swan Song and the Darkmeyer bankers and booth, while they refuse Bank, refuse an item used on them the same way. Verified by tests that use items on eleven of them. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/BankBooths.plugin.js",
+    "server/plugins/quests/quests/SwanSong.Quest.js",
+    "server/plugins/quests/quests/Access.SinsOfTheFather.js",
+    "server/tests/sins-darkmeyer-access.test.cjs",
+    "server/tests/banker-unnote.test.cjs",
+    "server/tests/bank.test.cjs",
+    "docs/bank.md"
+  ]
+}

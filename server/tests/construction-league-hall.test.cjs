@@ -222,3 +222,31 @@ test('a stored tier 3 outfit sets Relic unlock on login, and taking it clears th
   click(player, again, 41168, 'Remove-outfit');
   assert.equal(player.getPacketSender().getVarbit(11757), 0);
 });
+
+test('Inspect on the statues and the globe shows their boxes, and Spin-globe turns the globe for everyone in the house', t => {
+  // rsprox 229/701 ticks 248, 852, 542 (Inspect) and 640 (Spin-globe).
+  const { ItemStatementDialogue } = core;
+  for (const [key, id, item, pose, words] of [
+    ['LEAGUE_STATUE', 41179, 25359, 6386, 'A statue built from limestone'],
+    ['ORNATE_LEAGUE_STATUE', 41180, 25360, 6384, 'An ornate statue built from marble and gold leaf'],
+    ['TRAILBLAZER_GLOBE', 41181, 25093, 6386, 'A globe released as a reward'],
+  ]) {
+    const house = enter(t, { LEAGUE_STATUE: key }), player = house.owner, played = [], shown = [];
+    t.mock.method(player, 'performAnimation', (animation) => played.push(animation.getId()));
+    t.mock.method(ItemStatementDialogue.prototype, 'send', function () { shown.push([this.itemId, this.text]); });
+    click(player, house, id, 'Inspect');
+    assert.deepEqual(played, [pose], key);
+    assert.equal(shown.length, 1);
+    assert.equal(shown[0][0], item);
+    assert.ok(shown[0][1].startsWith(words), shown[0][1]);
+    if (key !== 'TRAILBLAZER_GLOBE') continue;
+
+    const turned = [], said = [];
+    t.mock.method(player.getPacketSender(), 'sendObjectAnimation', (object, animation) => turned.push([object.getId(), animation.getId()]));
+    t.mock.method(core.PlayerDialogue, 'send', (_player, text, head) => said.push([text, head]));
+    click(player, house, id, 'Spin-globe');
+    assert.deepEqual(turned, [[41181, 12036]]);
+    assert.deepEqual(said, [['Oh... It spins!', 571]]);
+    assert.deepEqual(played, [pose], 'the player does not move');
+  }
+});

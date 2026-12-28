@@ -984,6 +984,8 @@ test("the Corsair Cove Resource Area rocks are climbed as recorded, both ways (r
       [2, "sound", 2454, 6, 12],
       [2, "anim", climb],
       [2, "move", to[0] - from[0], 0, 0, 120, WEST],
+      // The way down plays the climb again two ticks into the move, without its sound (ticks 5208 and 5210).
+      ...(option === "Climb-down" ? [[4, "anim", climb]] : []),
       [6, "anim", 0xffff], // the reset, on landing
     ], option);
     assert.deepEqual(player.state.spam, [message], "a spam message, and no other");
@@ -1430,6 +1432,17 @@ test("Stepping stone (Champions' Guild south) hops as local captures 1002281/100
     assert.deepEqual(busy(), [1, 0]);
     // Exact move cycles 30-45, the jump on the move.
     assert.deepEqual(moves, Array(4).fill([30, 45, JUMP]));
+  }
+});
+
+test("Stepping stone (Mort Myre Swamp): the leap line lands on the far shore, both ways (rsprox 1695 ticks 10469-10476; 361)", () => {
+  for (const [from, to] of [[[3417, 3325, 0], [3422, 3325, 0]], [[3422, 3325, 0], [3417, 3325, 0]]]) {
+    const player = createPlayer(...from, 99);
+    timeline(player, 13504, [3419, 3325, 0]);
+    assert.deepEqual(tileOf(player), to, `from ${from}`);
+    assert.deepEqual(player.state.spam, ["You leap to the shore."], `from ${from}`);
+    assert.deepEqual(player.state.messages, player.state.spam, `from ${from}: spam only`);
+    assert.deepEqual(player.state.soundDetails, [[2461, 1, 15], [2461, 1, 15]], `from ${from}: synth 2461 on each hop`);
   }
 });
 

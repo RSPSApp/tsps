@@ -320,7 +320,44 @@ test("the portal closing behind one who is carried off or killed on that tick sh
   });
 });
 
-test("falling rocks hit nobody who has left, or is being shoved, before they land", async () => {
+test("rocks keep falling on one who stays below in the storm, 2 to 30 ticks apart, and on nobody who has left (db1de8c7 t13976-14032)", async (t) => {
+  const ROCKFALL = 1384, random = Math.random;
+  t.after(() => { Math.random = random; });
+  const after = (roll) => async (t2) => {
+    const f = actor(t2, { stage: S.PREPARE, at: [2721, 4886, 0], helpers: BIT.DENATH | BIT.TANYA });
+    let falls = 0;
+    const sender = f.player.getPacketSender(), sound = sender.sendSoundEffect;
+    sender.sendSoundEffect = function (id, ...rest) { if (id === ROCKFALL) falls++; return sound.call(this, id, ...rest); };
+    const count = (ticks) => { falls = 0; Math.random = () => roll; tick(f, ticks); Math.random = random; return falls; };
+    Math.random = () => 0.999; // the click takes a few ticks: the next fall is 30 off
+    await h.clickObject(f, 6372, [2721, 4884]);
+    Math.random = random;
+    assert.equal(falls, 1, "the first climb is stopped");
+    let next = 0;
+    for (let i = 0; i < 31 && !next; i++) next = count(1);
+    assert.equal(next, 1, "another within 30 ticks");
+    const gap = 2 + Math.floor(roll * 29);
+    const before = f.player.getHitpoints();
+    assert.ok(count(gap * 3 + 1) >= 3, `three more, ${gap} ticks apart`);
+    assert.ok(f.player.getHitpoints() < before, "each hurts");
+    assert.equal(f.messages.filter((m) => m.text === "You are hit by falling rocks!").length, 1, "the message is the first one's");
+    f.player.moveTo(new core.Location(...X.LUMBRIDGE));
+    count(3);
+    assert.equal(count(70), 0, "none once the player has gone");
+    f.player.moveTo(new core.Location(2721, 4886, 0));
+    Math.random = () => roll;
+    h.PM.emitCustomEvent("loc-teleports:arrived", { player: f.player, objectId: 6373 });
+    assert.ok(count(gap + 1) >= 1, "and again after a climb down");
+    h.quest().setStage(f.player, S.RITUAL);
+    assert.equal(count(70), 0, "none outside the storm");
+  };
+  for (const roll of [0, 0.5, 0.999]) await each(after(roll));
+});
+
+test("falling rocks hit nobody who has left, or is being shoved, before they land", async (t) => {
+  // The next fall is as far off as it can be.
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
   const exits = { ...X.AWAY, "a shove": X.force };
   for (const exit of Object.keys(exits)) await each(async (t) => {
     const f = actor(t, { stage: S.PREPARE, at: [2721, 4886, 0], helpers: BIT.DENATH | BIT.TANYA });
@@ -330,7 +367,9 @@ test("falling rocks hit nobody who has left, or is being shoved, before they lan
       if (text === "You are hit by falling rocks!") { f.fell = true; exits[exit](f); }
       return message.call(this, text, ...rest);
     };
+    Math.random = () => 0.999;
     await h.clickObject(f, 6372, [2721, 4884]);
+    Math.random = random;
     assert.ok(f.fell, "control: they fall");
     tick(f, 14);
     assert.equal(f.player.getHitpoints(), before, exit);

@@ -54,6 +54,12 @@ for (const [full, empty, message, sound] of [
   ["jug_water", "jug_empty", "You empty the contents of the jug on the floor.", 2401],
   ["plant_cure", "vial_empty", "You empty the contents of the vial on the floor.", 2401],
   ["bowl_water", "bowl_empty", "You empty the contents of the bowl on the floor.", 2401],
+  ["cup_water", "cup_empty", "You empty the contents of the cup on the floor.", 2401], // rsprox 241/911483 tick 558
+  // Ours: no recording of these. The cache gives each an Empty.
+  ["rag_vinegar", "jug_empty", "You empty the contents of the jug on the floor.", 2401],
+  ["rag_pot_vinegar", "pot_empty", "You empty the contents of the pot on the floor.", 2401],
+  ...["clay", "porcelain", "giltporcelain"].flatMap((kind) => [1, 2, 3, 4].map((left) => [`poh_teapot_${kind}_${left}`,
+    `poh_teapot_${kind}_empty`, "You empty the contents of the teapot on the floor.", 2401])),
   ["bucket_supercompost", "bucket_empty", "You empty the bucket of supercompost.", undefined],
   ["bucket_ultracompost", "bucket_empty", "You empty the bucket of ultracompost.", undefined],
 ]) {

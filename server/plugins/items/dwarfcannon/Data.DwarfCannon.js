@@ -23,10 +23,17 @@ const VARBIT = {
 };
 /**
  * mcannon_world: the world the cannon stands on, modulo 128. The buff bar shows the cannon's ammo
- * only while it matches the client's own world (map_world % 128), and the client reports world 301.
+ * only while it matches the client's own world (map_world % 128), GameConstants.WORLD_NUMBER.
  */
-const WORLD = 301 % 128;
+const WORLD_MODULUS = 128;
 const FIRING_FLAG = 1 << 20;
+
+/**
+ * The buff bar's decay timer: buff_bar_start with a struct ("Cannon decay.", or "Cannon broken.") and the tick it
+ * runs from. Captured at each part, a break and a repair (rsprox 241/911556 ticks 533-541, 3031, 3038).
+ */
+const BUFF_BAR_START_SCRIPT = 5931;
+const TIMER = { DECAY: 341, BROKEN: 342 };
 
 const SOUND = { SETUP: 2876, TURN: 2877, FIRE: 1667, REPAIR: 1770, PICK_UP: 2581 };
 const SETUP_ANIMATION = 827; // human_pickupfloor
@@ -98,6 +105,6 @@ function inZone(direction, dx, dy) {
 }
 
 module.exports = {
-  DIRECTIONS, VARP, VARBIT, WORLD, FIRING_FLAG, SOUND, SETUP_ANIMATION, REPAIR_ANIMATION, SETUP_TICKS,
+  DIRECTIONS, VARP, VARBIT, WORLD_MODULUS, FIRING_FLAG, BUFF_BAR_START_SCRIPT, TIMER, SOUND, SETUP_ANIMATION, REPAIR_ANIMATION, SETUP_TICKS,
   CAPACITY, MAX_HIT, RANGED_XP_PER_DAMAGE, PROJECTILE, BREAK_TICKS, LOSE_TICKS, ZONES, NO_CANNON_NPCS, inZone,
 };

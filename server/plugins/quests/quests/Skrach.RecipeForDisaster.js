@@ -337,7 +337,10 @@ module.exports = function createSkrach(api, rfd) {
         sender(player).sendCameraMoveTo(2656, 2968, 375, { rate: 100, rate2: 100 });
       });
       later(player, 9, () => {
-        sender(player).sendVarbit(TREE_VARBIT, 1).sendCameraMoveTo(2656, 2968, 400, { rate: 100, rate2: 100 }).sendSong(147);
+        sender(player).sendVarbit(TREE_VARBIT, 1).sendCameraMoveTo(2656, 2968, 400, { rate: 100, rate2: 100 });
+        // Marked as well as sent: back at the cave the area is the same, and only a changed track starts its song again (rsprox 243/975759 ticks 675-676).
+        Scenes.song(player, api.core.Music.SILENCE_TRACK);
+        Scenes.stopSong(player);
       });
       later(player, 11, () => {
         sender(player).sendVarbit(TREE_VARBIT, 2);

@@ -33,6 +33,7 @@ const {
   boatAnim,
   animateDeckLocs,
   animateSails,
+  boatViewers,
   setSailClothOps,
   isHelm,
   isSailCloth,
@@ -106,10 +107,10 @@ function trimXp(player, boat) {
   return content().parts?.trim_xp?.[partTiers(owned).sail ?? 0] ?? 0;
 }
 
-/** A graphic on the sail cloth's tile, for the player and everyone who sees them. */
+/** A graphic on the sail cloth's tile, for the player and everyone who sees the boat. */
 function windOnSails(player, boat, graphicId) {
   const spec = BoatManager.getSpec(boat);
-  const viewers = [player, ...player.getLocalPlayers().filter((other) => other.getLocalPlayers().includes(player))];
+  const viewers = boatViewers(player, boat);
   for (const loc of spec?.locs.filter(isSailCloth) ?? []) {
     const tile = new Location(boat.deckBaseX + loc.x, boat.deckBaseY + loc.y, loc.level);
     for (const viewer of viewers) viewer.getPacketSender().sendGraphic(new Graphic(graphicId), tile);

@@ -66,6 +66,10 @@
  *
  * Books and sacks are fallbacks, so a quest's, area's or minigame's own bookcase still answers
  * first. Loaded after Quests so a quest's own crate or box search claims its objects first.
+ *
+ * The Varrock chemist's study desk (fai_varrock_chemisty_desk 2714, rsprox 3219 tick 4948):
+ * Search gives the game message "Old fragments of formulae for mysterious compounds." It is
+ * a fallback behind The Feud's own Study desk handler, which answers for its desk only.
  */
 const { afterArrival, isDelayed, ignoreInputWhenDue } = require("./ArriveDelay");
 const { ownsAnywhere } = require("../quests/OwnedItems.Quests");
@@ -91,6 +95,7 @@ const COOP_EGG = "You search the coop and find an egg.";
 const COOP_FULL = "You search the coop and find an egg but you don't have room to take it.";
 const NOT_YOUR_APPLES = "These aren't your apples!";
 const SACKS_NOTHING = "There's nothing interesting in these sacks.";
+const CHEMIST_DESK_FORMULAE = "Old fragments of formulae for mysterious compounds.";
 const ANTIQUARIAN_BOOKS = "The bookshelf contains lots of antiquarian books.";
 const TOY_HORSIE = "The bookshelf contains lots of antiquarian books,<br>and a little toy horsie.";
 const TINDERBOXES = "The bookshelf contains lots of antiquarian books,<br>and also a few tinderboxes.";
@@ -419,6 +424,11 @@ function searchBookShelf(event) {
   searchBooks(event);
 }
 
+function searchChemistDesk({ objectId, player }) {
+  if (objectId !== locId("fai_varrock_chemisty_desk")) return false;
+  player.sendMessage(CHEMIST_DESK_FORMULAE);
+}
+
 function searchSacks({ objectId, player }) {
   if (objectId !== locId("sacks")) return false;
   player.sendMessage(SACKS_NOTHING);
@@ -452,5 +462,6 @@ module.exports = {
     api.onObjectInteraction("Shelf", { Search: searchBookShelf }, fallback);
     api.onObjectInteraction("Sacks", { Search: searchSacks }, fallback);
     api.onObjectInteraction("Apple basket", { Search: searchApples }, fallback);
+    api.onObjectInteraction("Study desk", { Search: searchChemistDesk }, fallback);
   },
 };

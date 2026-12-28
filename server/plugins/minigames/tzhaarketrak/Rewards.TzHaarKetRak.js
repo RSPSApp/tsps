@@ -98,10 +98,10 @@ function lastJadDown(player, challenge) {
   sendCounts(player);
   const special = number === Common.SPECIAL;
   const ordinal = special ? data.special.countName : data.ordinals[number - 1];
-  const time = Common.formatTicks(ticks);
+  const time = Common.lastedTime(player, ticks);
   player.sendMessage(Common.message("completionCount", { ordinal, count }));
   player.sendMessage(best ? Common.message("durationBest", { time })
-    : Common.message("duration", { time, best: Common.formatTicks(Number(times[number])) }));
+    : Common.message("duration", { time, best: Common.lastedTime(player, Number(times[number])) }));
   let unlocked = false;
   if (count === 1 && number < Common.SIX) {
     const next = data.ordinals[number];
@@ -121,6 +121,9 @@ function lastJadDown(player, challenge) {
   challenge.result = { tokkul: tokkulFor(player, data.rewards[Math.min(number, Common.SIX) - 1]), unlocked, variant };
   // ponytail: no league ornament kit with the TokKul; give it when league cosmetics exist.
   if (special) Object.assign(challenge.result, { variant: Dialogue.VARIANT.completed, npcLine: data.special.line });
+  // Busy from here until his talk outside is over (rsprox 237/01151 ticks 451-461).
+  Common.setBusy(player, true);
+  Common.refreshInterface(player);
   // After the challenge's own lines, and once the reward is safe.
   for (const task of tasks) api.emitCustomEvent("combat-achievements:complete", { player, task });
 }
@@ -131,7 +134,7 @@ function completed(player, challenge, { logout = false } = {}) {
   give(player, Common.ids.objs.tokkul, tokkul);
   if (logout) return;
   Common.later(1, () => {
-    if (player.isRegistered?.() !== false) Dialogue.say(player, variant, { challenge: challenge.number, tokkul, unlocked, npcLine });
+    if (player.isRegistered?.() !== false) Dialogue.sayBusy(player, variant, { challenge: challenge.number, tokkul, unlocked, npcLine });
   });
 }
 
@@ -140,7 +143,7 @@ function tellOutside(player, lines, variant, fill) {
   Common.later(1, () => {
     if (player.isRegistered?.() === false) return;
     for (const line of lines) player.sendMessage(line);
-    Dialogue.say(player, variant, fill);
+    Dialogue.sayBusy(player, variant, fill);
   });
 }
 
@@ -192,7 +195,7 @@ function failed(player, challenge, { logout = false, died = false } = {}) {
   const kills = challenge.kills;
   const lines = [];
   if (challenge.startTick !== -1) {
-    const values = { time: Common.survivedTime(player, challenge.elapsedTicks()), end: died ? data.messages.perishing : "." };
+    const values = { time: Common.lastedTime(player, challenge.elapsedTicks()), end: died ? data.messages.perishing : "." };
     if (kills > 0) {
       lines.push(Common.message("survivedKilled", {
         ...values, count: Common.NUMBER_WORDS[kills], jads: kills === 1 ? "JalTok-Jad" : "JalTok-Jads",

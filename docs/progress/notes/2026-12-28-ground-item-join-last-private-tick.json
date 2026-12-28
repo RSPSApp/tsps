@@ -1,0 +1,8 @@
+{
+  "item": "Economy, trading & banking/Item drops",
+  "note": "2026-12-28, branch fix/ground-item-join-last-private-tick: a stackable item dropped 99 ticks after its owner's pile on that tile first landed joins the pile, as recorded (rsprox 243/920587: an arrow of tick 20404 joins the pile of 20305, which goes at 20603). It started a new pile a tick too early. From 100 ticks on it is a new pile (242/911987 ticks 6652 and 6752). Verified by server/tests/ground-item-timing.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/entity/impl/grounditem/ItemOnGroundManager.ts",
+    "server/src/main/typescript/elvarg/game/entity/impl/grounditem/ItemOnGround.ts"
+  ]
+}

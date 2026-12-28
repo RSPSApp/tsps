@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/sand-piles.test.cjs
-// Sand piles: Look says the size of the pile (plugins/objects/SandPiles.plugin.js). Real engine: every plugin
+// Sand piles: Look says the size of the pile, and buckets and sacks are filled from it (plugins/objects/SandPiles.plugin.js). Real engine: every plugin
 // loaded, a real Player, real object_option packets, tick by tick. No client ran.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -110,4 +110,57 @@ test("a small pile (sand3) answers the Wiki's small line", async (t) => {
   t.after(() => { core.MapObjects.remove(small); core.MapObjects.add(original); });
   const f = actor(t, [2906, 3295, 0]);
   assert.deepEqual(await look(f, SMALL, MEDIUM_TILE), [`+1 message ${LINES[SMALL]}`]);
+});
+
+test("an empty sack or bucket is filled; the pile shrinks for everyone and is whole 50 ticks after the last fill (Wiki)", async (t) => {
+  const { ItemIdentifiers: I, MapObjects, ObjectIdentifiers: O } = core;
+  core.RegionManager.loadMapFiles(LARGE_TILE[0], LARGE_TILE[1]);
+  const f = actor(t, [2847, 2988, 0]);
+  const inventory = f.p.getInventory();
+  for (const id of [I.EMPTY_SACK, I.BUCKET, I.EMPTY_SACK, I.EMPTY_SACK]) inventory.add(new core.Item(id, 1), false);
+  const pile = ([x, y, z] = LARGE_TILE) => MapObjects.getObjectsAt(new core.Location(x, y, z), null).map((loc) => loc.getId()).filter((id) => id in LINES);
+  const use = async (slot, id, [x, y] = LARGE_TILE) => {
+    await f.c.dispatch([{ type: "item_on_object", objectId: id, x, y, itemId: inventory.getItems()[slot].getId(), slot, widgetId: 149 << 16 }]);
+    for (let i = 0; i < 6; i++) tick(f);
+    return inventory.getItems()[slot].getId();
+  };
+  assert.deepEqual(pile(), [LARGE]);
+  assert.equal(await use(0, LARGE), I.SANDBAG);
+  assert.deepEqual(pile(), [MEDIUM]);
+  for (let i = 0; i < 40; i++) tick(f);
+  assert.equal(await use(1, MEDIUM), I.BUCKET_OF_SAND);
+  assert.ok(f.seen.some((line) => line.endsWith("You fill the bucket with sand.")));
+  for (let i = 0; i < 40; i++) tick(f);
+  assert.deepEqual(pile(), [SMALL], "the wait starts again at each fill");
+  assert.equal(await use(2, SMALL), I.SANDBAG);
+  assert.deepEqual(pile(), []);
+  for (let i = 0; i < 43; i++) tick(f);
+  assert.deepEqual(pile(), [], "gone for 50 ticks");
+  for (let i = 0; i < 3; i++) tick(f);
+  assert.deepEqual(pile(), [LARGE]);
+
+  core.RegionManager.loadMapFiles(2504, 2839);
+  f.p.setLocation(new core.Location(2504, 2837, 0));
+  const lumpy = () => MapObjects.getObjectsAt(new core.Location(2504, 2839, 0), null).map((loc) => loc.getId());
+  const LUMPY = O.SAND_7 + 2; // the multiloc that shows as SAND_7
+  assert.equal(core.ObjectDefinition.forPlayer(LUMPY, f.p).id, O.SAND_7);
+  assert.ok(lumpy().includes(LUMPY));
+  assert.equal(await use(3, LUMPY, [2504, 2839]), I.SANDBAG);
+  assert.ok(lumpy().includes(LUMPY), "Corsair Cove's does not shrink");
+});
+
+test("on a free world a pile fills nothing and keeps its size; Look still answers (Wiki)", async (t) => {
+  const { ItemIdentifiers: I, MapObjects, ObjectIdentifiers: O } = core;
+  t.mock.method(core.WorldDefinition, "isMembersWorld", () => false);
+  for (const [id, stand, [x, y, z]] of [[MEDIUM, [2906, 3292, 0], MEDIUM_TILE], [O.SAND_7 + 2, [2504, 2837, 0], [2504, 2839, 0]]]) {
+    core.RegionManager.loadMapFiles(x, y);
+    const f = actor(t, stand), inventory = f.p.getInventory();
+    inventory.add(new core.Item(I.BUCKET, 1), false);
+    await f.c.dispatch([{ type: "item_on_object", objectId: id, x, y, itemId: I.BUCKET, slot: 0, widgetId: 149 << 16 }]);
+    for (let i = 0; i < 6; i++) tick(f);
+    assert.ok(f.seen.some((line) => line.endsWith("You need to be on a members' world to do that.")), String(f.seen));
+    assert.equal(inventory.getItems()[0].getId(), I.BUCKET);
+    assert.ok(MapObjects.getObjectsAt(new core.Location(x, y, z), null).some((loc) => loc.getId() === id), "the pile is as it was");
+  }
+  assert.deepEqual(await look(actor(t, [2906, 3295, 0]), MEDIUM, MEDIUM_TILE), [`+1 message ${LINES[MEDIUM]}`]);
 });

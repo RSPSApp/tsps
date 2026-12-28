@@ -10,6 +10,11 @@
  * Ferox Enclave free-for-all portal or dying ends the wait: the timer drops to 1 and runs out the next
  * tick, with the line. Dying in the Chambers of Xeric, the Theatre of Blood or the Tombs of Amascut does
  * not (Wiki).
+ *
+ * Content ends the wait with `surge-potion:reset` { player } (the Fortis Colosseum, going in and out) and stands it still
+ * by answering `surge-potion:paused` { player, paused } (between Colosseum and Inferno waves, and between Doom of
+ * Mokhaiotl's delve levels; Wiki). In a PvP area the energy comes six ticks after the drink, and not at all to someone who is
+ * by then more than 15 tiles away (Wiki, 29 May 2025).
  */
 const POTION_NAME = "Surge potion";
 const TIMER_VARBIT = "surge_potion_timer";
@@ -23,6 +28,8 @@ const TICKS_PER_STEP = 10;
 const SECONDS_PER_STEP = 6;
 const SPECIAL_RESTORE = 25;
 const FULL_SPECIAL = 100;
+const PVP_DELAY_TICKS = 6;
+const PVP_MAX_TILES = 15;
 // rsprox 4098 t1291: spotanim vfx_surge_potion_01 at height 100, synth 6182 next to the drink's 2401.
 const DRINK_GRAPHIC = "vfx_surge_potion_01";
 const DRINK_SOUND = 6182;
@@ -76,9 +83,27 @@ function refusal(player) {
   return NO_EFFECT_MESSAGE;
 }
 
-function drink(player) {
+function restoreSpecial(player) {
   player.incrementSpecialPercentage(SPECIAL_RESTORE);
   core.CombatSpecial.updateBar(player);
+}
+
+/** The PvP areas' late energy; the graphic, sound and wait still come with the drink (ours). */
+function restoreLater(player) {
+  const { Task, TaskManager } = core;
+  const from = player.getLocation().clone();
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(PVP_DELAY_TICKS, player, false); }
+    execute() {
+      this.stop();
+      if (player.getHitpoints() > 0 && player.getLocation().getDistance(from) <= PVP_MAX_TILES) restoreSpecial(player);
+    }
+  })());
+}
+
+function drink(player) {
+  if (core.Wilderness.isPvpArea(player.getLocation())) restoreLater(player);
+  else restoreSpecial(player);
   player.performGraphic(new core.Graphic(core.CacheDefinitions.getSpotanimId(DRINK_GRAPHIC), core.GraphicHeight.HIGH));
   player.getPacketSender().sendSoundEffect(DRINK_SOUND, 1, 0);
   setTicksLeft(player, COOLDOWN_TICKS);
@@ -89,6 +114,9 @@ function process({ player }) {
   if (left === 0) return;
   const cycle = core.World.getProcessCycle();
   if (player.getAttribute(COUNTED_AT_ATTRIBUTE) === cycle) return;
+  const query = { player, paused: false };
+  api.emitCustomEvent("surge-potion:paused", query);
+  if (query.paused) return;
   setTicksLeft(player, left - 1);
   if (left - 1 === 0) player.sendMessage(READY_MESSAGE);
 }
@@ -103,6 +131,10 @@ function poolDrunk(event) {
 }
 
 function freeForAllPortal(event) {
+  reset(event?.player);
+}
+
+function contentReset(event) {
   reset(event?.player);
 }
 
@@ -124,7 +156,7 @@ function registerPotion() {
 
 module.exports = {
   name: "SurgePotion",
-  description: "Surge potions restore 25% special attack energy a dose, with a five-minute wait between doses that a house pool, the free-for-all portal or a death ends.",
+  description: "Surge potions restore 25% special attack energy a dose, with a five-minute wait between doses that a house pool, the free-for-all portal, the Fortis Colosseum or a death ends. In a PvP area the energy comes six ticks late.",
   members: true,
   _test: { waitText, TICKS_LEFT_ATTRIBUTE },
   register(pluginApi) {
@@ -136,6 +168,7 @@ module.exports = {
     api.onPlayerLogin(login);
     api.onCustomEvent("rejuvenation-pool:restored", poolDrunk);
     api.onCustomEvent("free-for-all-portal:used", freeForAllPortal);
+    api.onCustomEvent("surge-potion:reset", contentReset);
     api.onCustomEvent("player:died", died); // every death, unlike onPlayerDeath, which a quest respawn can take
   },
 };

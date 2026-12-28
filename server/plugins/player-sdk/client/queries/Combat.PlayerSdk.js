@@ -7,6 +7,9 @@ const { combatSpellObject, teleportSpellObject, weaponInterfaceName } = require(
 const { MULTI_ICON_VARBIT, SLOT_UPGRADE_VARBITS, STRENGTH_BONUS_INDEX, UNLOCK_VARBITS, areaManager, clientPlayer, locationOf } = require("../../runtime/Queries.PlayerSdk").shared;
 const { clientEquipment, track } = require("../../runtime/Sdk.PlayerSdk").shared;
 
+/** The ticks a bite or a dose keeps the next one from going down. */
+const CONSUME_TICKS = 3;
+
 // Installed on ClientQueries by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class QueriesQueriesCombat {
   /**
@@ -171,7 +174,7 @@ class QueriesQueriesCombat {
 
   /**
    * Whether an action of this kind was just done and cannot be repeated yet, from what the client saw: "food" and "potion" (an item left the
-   * inventory under the eating animation within 3 ticks; a potion is an item named with its dose), "stun" (the "You've been stunned!" line within 5 ticks).
+   * inventory under the eating animation, and a click now would still come within its 3 ticks; a potion is an item named with its dose), "stun" (the "You've been stunned!" line within 5 ticks).
    */
   onCooldown(handle, kind) {
     const player = this._srv(handle);
@@ -182,7 +185,8 @@ class QueriesQueriesCombat {
     if (kind === "stun") return view.chat.some((line) => now - line.tick <= 5 && /you've been stunned/i.test(line.text ?? ""));
     if (kind !== "food" && kind !== "potion") throw new Error(`No cooldown named ${kind}`);
     const used = view.consumed;
-    if (!used || now - used.tick > 3 || now - view.animatedAt > 3) return false;
+    // What is clicked now, the server handles on its next tick.
+    if (!used || now + 1 - used.tick >= CONSUME_TICKS || now + 1 - view.animatedAt >= CONSUME_TICKS) return false;
     const name = String(this.core.ItemDefinition.forId(used.id)?.getName?.() ?? "");
     const potion = /\(\d\)$/.test(name);
     return kind === "potion" ? potion : !potion;

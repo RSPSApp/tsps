@@ -895,18 +895,20 @@ test('The Final Dawn crypt uses six captured waves before Ennius', () => {
   for (const fn of h.hooks.onObjectInteraction) fn(event);
   assert.equal(h.quest.getStage(p), 47);
   const sceneArea = p.getArea();
-  assert.ok(sceneArea && h.npcs.some(npc => [14401, 14407].includes(npc.id) && sceneArea.entities.includes(npc)),
+  assert.ok(sceneArea && h.npcs.some(npc => (npc.id >= 14401 && npc.id <= 14408) && sceneArea.entities.includes(npc)),
     'cultists attach to the crypt private area');
   for (let wave = 1; wave <= 5; wave++) {
-    const alive = h.npcs.filter(npc => !npc.removed && [14401, 14407].includes(npc.id));
+    const alive = h.npcs.filter(npc => !npc.removed && (npc.id >= 14401 && npc.id <= 14408));
     assert.ok(alive.length > 1);
     for (const npc of alive) { npc.removed = true; h.hooks.onNpcDeath[0]({ npc, npcId: npc.id, player: p }); }
     assert.equal(p.attrs.get('the-final-dawn:wave'), wave + 1);
   }
-  const alive = h.npcs.filter(npc => !npc.removed && [14401, 14407].includes(npc.id));
+  const alive = h.npcs.filter(npc => !npc.removed && (npc.id >= 14401 && npc.id <= 14408));
   for (const npc of alive) { npc.removed = true; h.hooks.onNpcDeath[0]({ npc, npcId: npc.id, player: p }); }
-  assert.equal(h.quest.getStage(p), 50);
-  h.action(p, 14293, 'QwN4C2');
+  assert.equal(h.quest.getStage(p), 48, 'the crypt cutscene follows (final-dawn-crypt-cutscenes.test.cjs)');
+  p.getSession ??= () => ({ getCurrentMusicTrack: () => -1 });
+  h.action(p, 14293, 'QwN4C2').wait();
+  for (let i = 0; i < 40 && h.quest.getStage(p) !== 51; i++) h.tick();
   assert.equal(h.quest.getStage(p), 51);
   const ennius = h.npcs.find(npc => npc.id === 14331 && !npc.removed);
   assert.ok(ennius && p.getArea().entities.includes(ennius), 'Ennius attaches to the crypt private area');

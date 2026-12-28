@@ -1,0 +1,8 @@
+{
+  "item": "Armour & jewellery/Cosmetic overrides",
+  "note": "2026-12-28, fix/goblin-mail-red-green-pink: Red, green and pink dye did nothing on goblin mail, and pink mail took no dye. All eight dyes now work on all the mails. Source: the Wiki's pages for red, green and pink goblin mail. Verified by the `goblin-mail*` test files: 8 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/GoblinMail.plugin.js",
+    "server/tests/goblin-mail-dyeing.test.cjs"
+  ]
+}

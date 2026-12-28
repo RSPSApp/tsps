@@ -24,7 +24,7 @@ before(async () => {
 });
 after(() => PM.emitServerShutdown({}));
 
-function actor(t, stage = 25, amount = 1) {
+function actor(t, stage = 25, amount = 1, [x, y] = [2635, 2966]) {
   const channel = {
     kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
     close() {}, onData() {}, onError() {}, onClose() {},
@@ -33,7 +33,7 @@ function actor(t, stage = 25, amount = 1) {
   player.setIndex(nextIndex++);
   player.setUsername("baitqa" + player.getIndex());
   player.setRegistered(true);
-  player.setLocation(new core.Location(2635, 2966, 0));
+  player.setLocation(new core.Location(x, y, 0));
   player.needsPlacement = false;
   for (let i = 0; i < amount; i++) player.getInventory().add(new core.Item(core.ItemIdentifiers.BLOATED_TOAD), false);
   const connection = new ClientConnection(channel);
@@ -138,6 +138,36 @@ test("Drop refusals keep the item and post-bow Drop still attracts a huntable ch
   await inventory(f, "Drop");
   assert.equal(birds(f).length, 1, "a repeated click on the now-empty slot has no effect");
 });
+
+// The Wiki's words: Transcript:Bloated toad, Transcript:Big Chompy Bird Hunting and Chompy bird (Trivia).
+const TOO_FAR_FOR_RANTZ = "This is too far away for Rantz to shoot the chompy bird.";
+const TOO_FAR_TO_ATTRACT = "You won't attract a chompy bird this far away from the ogre area.";
+const RANTZ_TURF = "Rantz doesn't like it when you chompy hunt on his turf. But you can hunt for chompys in the rest of the ogre area.";
+const CLEARING = [2636, 2966], POND = [2598, 2966], MARSH = [2390, 3040], LUMBRIDGE = [3222, 3218];
+
+for (const [name, stage, at, refusal] of [
+  ["Rantz still to shoot, by the pond", 25, POND, TOO_FAR_FOR_RANTZ],
+  ["Rantz still to shoot, in the marsh by Castle Wars", 30, MARSH, TOO_FAR_FOR_RANTZ],
+  ["Rantz still to shoot, in Lumbridge", 25, LUMBRIDGE, TOO_FAR_TO_ATTRACT],
+  ["after the quest, in Rantz's clearing", 65, CLEARING, RANTZ_TURF],
+  ["after the quest, in Lumbridge", 65, LUMBRIDGE, TOO_FAR_TO_ATTRACT],
+  ["Rantz still to shoot, in his clearing", 25, CLEARING, null],
+  ["the player's own hunt, in the clearing", 45, CLEARING, null],
+  ["after the quest, by the pond", 65, POND, null],
+  ["after the quest, in the marsh by Castle Wars", 65, MARSH, null],
+]) {
+  test(`Drop, ${name}: ${refusal ?? "the toad goes down"}`, async t => {
+    const f = actor(t, stage, 1, at);
+    const messages = [];
+    const send = f.player.getPacketSender().sendMessage.bind(f.player.getPacketSender());
+    t.mock.method(f.player.getPacketSender(), "sendMessage", message => { messages.push(message); return send(message); });
+    await inventory(f, "Drop");
+    assert.deepEqual(messages.filter(m => [TOO_FAR_FOR_RANTZ, TOO_FAR_TO_ATTRACT, RANTZ_TURF].includes(m)), refusal ? [refusal] : []);
+    assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.BLOATED_TOAD), refusal ? 1 : 0);
+    assert.equal([...core.World.getNpcs()].filter(npc => npc?.getOwner?.() === f.player
+      && npc.getId() === core.NpcIdentifiers.BLOATED_TOAD).length, refusal ? 0 : 1);
+  });
+}
 
 test("Release works before the placement instructions and preserves other slots", async t => {
   const f = actor(t, 20, 2);

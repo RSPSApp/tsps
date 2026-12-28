@@ -249,6 +249,8 @@ test("and what a free player can do stays free", (t) => {
   assert.deepEqual(Object.fromEntries(Object.entries(others).map(([skill, names]) => [skill, [...names].sort()])), {
     woodcutting: ["burnt tree"],
     mining: ["Gold vein", "Pure essence", "Soft clay rocks"],
+    // Fished from a boat, or in the Fortis pond.
+    fishing: ["Casket", "Lobster pot", "Newspaper", "Raw anchovies", "Raw herring", "Raw lobster", "Raw pike", "Raw sardine", "Raw shrimps", "Raw swordfish", "Raw tuna"],
     prayer: ["Big bones on the Chaos altar", "Bones", "Bones on the Chaos altar", "Burnt bones on the Chaos altar", "Monkey bones on the Chaos altar"],
     crafting: ["Coif"],
     runecrafting: ["Astral", "Blood", "Chaos", "Cosmic", "Death", "Law", "Nature", "Wrath"].map((rune) => `${rune} rune`),

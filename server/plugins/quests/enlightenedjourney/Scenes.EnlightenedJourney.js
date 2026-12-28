@@ -214,10 +214,9 @@ function createScenes(api, ctx) {
     Scenes.actor(state.scene, NPC.AUGUSTE_CUTSCENE, CUTSCENE_AUGUSTE, SOUTH_WEST_OF_AUGUSTE);
   }
 
-  /** The test jingle over silence; `scene` keeps the silence until it ends, the real map until the next area's music. */
-  function testJingle(player, scene) {
-    if (scene) scene.rules.musicTrack = SILENCE;
-    player.getSession().setCurrentMusicTrack(SILENCE);
+  /** The test jingle over silence: a scene keeps the silence until it ends, the real map until the next area's music. */
+  function testJingle(player) {
+    Scenes.song(player, SILENCE);
     player.getPacketSender().sendJingle(TEST_JINGLE);
   }
 
@@ -228,7 +227,7 @@ function createScenes(api, ctx) {
     Scenes.face(player, SET_OFF_FACING);
     player.performAnimation(new Animation(ANIM.SET_OFF));
     player.performGraphic(Graphic.delayed(graphic, 5, 0));
-    testJingle(player, playing.get(player)?.scene);
+    testJingle(player);
     player.getPacketSender().sendSoundEffect(SOUND.FLOAT, 1, 5, 0);
   }
 
@@ -378,7 +377,7 @@ function createScenes(api, ctx) {
         fade(player, false);
       });
       step(player, state, 10, () => {
-        testJingle(player, null);
+        testJingle(player);
         camera(player, [2791, 3348, 1950], [2809, 3357, 400], 5, 10);
       });
       step(player, state, 16, () => fade(player, true));

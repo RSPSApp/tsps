@@ -46,7 +46,8 @@ const lookAt = (x, y, height) => ["lookAt", x, y, height, 50, 50];
 /**
  * Both slides, tick by tick: `path[t]` is where the player is on tick t, `events[t]` what
  * happens on it. The ticks in `walkTicks` cover their two tiles at walking speed, the others at a
- * run. `faceTick` turns the player back up the slope and `endTick` gets them up.
+ * run. `faceTick` turns the player back to the slope they clicked
+ * (rsprox 243/923733 t2018, 243/923509 t5921 and t5974) and `endTick` gets them up.
  */
 const RIDES = [
   {
@@ -67,7 +68,6 @@ const RIDES = [
     },
     walkTicks: [0],
     faceTick: 19,
-    face: [2772, 3835],
     endTick: 18,
   },
   {
@@ -88,7 +88,6 @@ const RIDES = [
     },
     walkTicks: [0, 26],
     faceTick: 27,
-    face: [2786, 3771],
     endTick: 28,
   },
 ];
@@ -238,7 +237,7 @@ module.exports = function attachMountain(api, { quest, slopeStage, flowerStage }
     if (route.path[tick]) advance(player, route.path[tick]);
     if (route.walkTicks.includes(tick)) player.setTemporaryMovementType(WALKING);
     if (route.events[tick]) apply(player, route.events[tick]);
-    if (tick === route.faceTick) player.setPositionToFace(new Location(route.face[0], route.face[1], 0));
+    if (tick === route.faceTick) player.setPositionToFace(ride.slope);
     if (tick === route.endTick) finishRide(player);
   }
 
@@ -247,8 +246,8 @@ module.exports = function attachMountain(api, { quest, slopeStage, flowerStage }
    * and without the turn to the slope a click brings (rsprox.com 8fa6a7185b82467daaa48024ce01b99b
    * tick 1999, 78796958eaa94c7f876c99f2734fd7cf ticks 5902 and 5947).
    */
-  function startRide(player, route) {
-    const ride = { route, tick: 0, task: null };
+  function startRide(player, route, clicked) {
+    const ride = { route, slope: new Location(clicked.x, clicked.y, 0), tick: 0, task: null };
     riding.set(player, ride);
     player.getMovementQueue().reset();
     player.getMovementQueue().setBlockMovement(true);
@@ -268,7 +267,7 @@ module.exports = function attachMountain(api, { quest, slopeStage, flowerStage }
           this.stop();
           TaskManager.submit(new api.core.CountdownTask({}, route.faceTick - route.endTick, () => {
             if (player.isRegistered?.() === false || riding.has(player)) return;
-            player.setPositionToFace(new Location(route.face[0], route.face[1], 0));
+            player.setPositionToFace(ride.slope);
           }));
         }
       }
@@ -294,7 +293,7 @@ module.exports = function attachMountain(api, { quest, slopeStage, flowerStage }
       player.sendMessage(`You need an Agility level of ${AGILITY_REQUIREMENT} to slide down the slope.`);
       return true;
     }
-    startRide(player, route);
+    startRide(player, route, location);
     return true;
   }
 

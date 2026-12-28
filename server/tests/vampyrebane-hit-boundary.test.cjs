@@ -16,6 +16,8 @@ const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
 const { BonusManager } = require("../dist/game/model/equipment/BonusManager");
 
 const GOBLIN = 3029, VYREWATCH = 3717;
+// Damien (9564), Vanstrom Klause (3735 in Darkness of Hallowvale), the Wyrd and Lowerniel Drakan: the quest bosses as they are fought.
+const QUEST_BOSSES = [9564, 3735, 9569, 9571, 16212, 16204, 16209, 16210, 16211, 16227, 16347];
 const IVANDIS_FLAIL = 22398, RUNE_SCIMITAR = 1333, EFARITAYS_AID = 21140;
 
 let core, rolledMax, index = 1650;
@@ -82,4 +84,13 @@ test("a rune scimitar does nothing to a Vyrewatch secondary and full damage to a
   const goblinMax = roll(player, goblin, goblin).max;
   assert.ok(goblinMax > 0);
   assert.equal(roll(player, vyrewatch, goblin).max, goblinMax);
+});
+
+test("the vampyre quest bosses are tier 3: a flail hurts them, a rune scimitar does not", (t) => {
+  const flail = fixture(t, IVANDIS_FLAIL), scimitar = fixture(t, RUNE_SCIMITAR);
+  for (const id of QUEST_BOSSES) {
+    const boss = new NPC(id, new core.Location(3599, 3200, 0));
+    assert.ok(roll(flail.player, boss, boss).max > 0, `flail on ${id}`);
+    assert.equal(roll(scimitar.player, boss, boss).max, 0, `scimitar on ${id}`);
+  }
 });

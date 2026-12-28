@@ -72,13 +72,16 @@ function completeAreaTasks(player, type, areaId) {
 function completeAreaContent(player, type, areaId) {
   const rules = Common.league(type);
   if (!rules?.quests && !rules?.diaryTasks && !rules?.combatAchievements) return;
+  // `questRewards: false` (Raging Echoes): the quests complete quietly, with no item rewards and no per-quest lines, and so do
+  // the diary tasks, with no "Well done!" lines (227/00196 tick 93).
+  const quiet = rules?.questRewards === false;
   if (rules?.diaryTasks?.[areaId]) {
     // Every time, so a row added later still reaches a character who had the area. Only tasks not already done: a character whose diary tasks were given under `league:area-content` (Demonic Pacts)
     // must not re-fire `diary:task`, which resets other diaries' multi-step progress (the Fremennik kings and tiara).
     for (const [diary, , task] of rules.diaryTasks[areaId]) {
       const query = { player, diary, task, done: false };
       Common.api.emitCustomEvent("diary:has-task", query);
-      if (!query.done) Common.api.emitCustomEvent("diary:task", { player, diary, task });
+      if (!query.done) Common.api.emitCustomEvent("diary:task", quiet ? { player, diary, task, announce: false } : { player, diary, task });
     }
   }
   const given = contentGiven(player);
@@ -88,8 +91,6 @@ function completeAreaContent(player, type, areaId) {
   // Morytania), only the tier-unlock line the points reach.
   for (const task of rules?.combatAchievements?.[areaId] ?? []) Common.api.emitCustomEvent("combat-achievements:complete", { player, task, silent: true, unlockMessages: true });
   const quests = rules?.quests?.[areaId];
-  // `questRewards: false` (Raging Echoes): the quests complete quietly, with no item rewards and no per-quest lines.
-  const quiet = rules?.questRewards === false;
   if (Array.isArray(quests) && quests.length) Common.api.emitCustomEvent("league:complete-quests", quiet ? { player, quests, items: false, announce: false } : { player, quests });
 }
 

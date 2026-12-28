@@ -1,0 +1,49 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-28, fix/bull-sharks-follow-shore: a bull shark within 5 tiles of someone ashore swims toward them until the shore stops it and waits there, without attacking (Wiki, Bull shark; rsprox 243/975110 ticks 137-159, 243/976035 ticks 9776-9901, 243/970850 ticks 443-455). Now and then live ones swim off again with the player still near; that is not copied, as its rule is not known. Task statuses unchanged. Verification: see PR.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "bull-sharks-follow-shore",
+        "name": "Bull sharks following someone ashore",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:ba43a2c4f2de48a89fc89f136c4e5c41",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-23",
+            "worldActivity": "normal world 466",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Bull sharks swim toward a player ashore and wait at the shore (t137-t159)."
+            ]
+          },
+          {
+            "id": "rsprox.com:5f06893decf945ef80b177716345be85",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same, with sharks swimming off again now and then (t9776-t9901)."
+            ]
+          },
+          {
+            "id": "rsprox.com:6d4a6c71eb1e46059b4e37fb1d7676bd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 333",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same (t443-t455)."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "implementedIn": []
+}

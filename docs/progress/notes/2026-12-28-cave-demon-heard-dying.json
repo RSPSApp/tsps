@@ -1,0 +1,9 @@
+{
+  "item": "Client & interfaces/Audio & music",
+  "note": "2026-12-28, fix/cave-demon-heard-dying: The cave's abyssal demon (11239) died in silence. The table's script gives it the sounds of the ordinary one (415), as no recording shows it fighting, but not a sound read off single recordings, which is where 415's death sound (277) comes from (#10679). The script now passes those on too, and `npc-combat-sounds.json` is regenerated with `--apply-recorded`: one line changes. Verified by the three NPC sound test files: 33 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. Task statuses unchanged.",
+  "implementedIn": [
+    "server/scripts/mine-npc-combat-sounds.mjs",
+    "server/data/definitions/npc-combat-sounds.json",
+    "server/tests/npc-recorded-sounds.test.cjs"
+  ]
+}

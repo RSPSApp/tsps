@@ -6646,21 +6646,21 @@
           "wiki": "https://oldschool.runescape.wiki/w/Sailing",
           "implementedIn": [
             "server/plugins/skills/sailing/Sailing.plugin.js",
-            "server/plugins/skills/sailing/Helm.plugin.js",
-            "server/plugins/skills/sailing/Gangplank.plugin.js",
-            "server/plugins/skills/sailing/Shipwright.plugin.js",
-            "server/plugins/skills/sailing/Shipyard.plugin.js",
-            "server/plugins/skills/sailing/ShipyardFacilities.plugin.js",
-            "server/plugins/skills/sailing/BoatSelection.plugin.js",
-            "server/plugins/skills/sailing/CargoHold.plugin.js",
-            "server/plugins/skills/sailing/Salvaging.plugin.js",
+            "server/plugins/skills/sailing/Helm.Sailing.js",
+            "server/plugins/skills/sailing/Gangplank.Sailing.js",
+            "server/plugins/skills/sailing/Shipwright.Sailing.js",
+            "server/plugins/skills/sailing/Shipyard.Sailing.js",
+            "server/plugins/skills/sailing/ShipyardFacilities.Sailing.js",
+            "server/plugins/skills/sailing/BoatSelection.Sailing.js",
+            "server/plugins/skills/sailing/CargoHold.Sailing.js",
+            "server/plugins/skills/sailing/Salvaging.Sailing.js",
             "server/plugins/skills/sailing/Rapids.Sailing.js",
             "server/plugins/skills/sailing/Sidepanel.Sailing.js",
             "server/src/main/typescript/elvarg/game/content/sailing/Boat.ts",
             "server/src/main/typescript/elvarg/game/content/sailing/Sailing.ts",
             "server/tests/sailing.test.cjs",
             "docs/sailing-osrs-reference.md",
-            "server/plugins/skills/sailing/BoatTeleport.plugin.js",
+            "server/plugins/skills/sailing/BoatTeleport.Sailing.js",
             "docs/port-tasks.md",
             "docs/interaction-modes.md",
             "client/game/InteractionModes.ts",
@@ -6674,7 +6674,6 @@
             "server/tests/sailing-shoals.test.cjs",
             "server/plugins/skills/sailing/Castaway.Sailing.js",
             "server/plugins/skills/sailing/ClueTurtle.Sailing.js",
-            "server/plugins/skills/sailing/Gangplank.Sailing.js",
             "server/tests/sailing-castaway.test.cjs",
             "server/tests/sailing-deck-first-click.test.cjs",
             "server/plugins/skills/sailing/GiantClam.Sailing.js",
@@ -6698,7 +6697,6 @@
             "server/plugins/skills/sailing/seacombat/Effects.SeaCombat.js",
             "server/plugins/combat/Burns.plugin.js",
             "server/tests/sea-combat-special-balls.test.cjs",
-            "server/plugins/skills/sailing/Shipyard.Sailing.js",
             "server/plugins/interface/SkillGuide.plugin.js",
             "server/plugins/interface/skillguide/BoatMaterials.SkillGuide.js",
             "server/tests/skill-guide.test.cjs",
@@ -25374,7 +25372,7 @@
             "searchHints": [
               "text:Death on the Isle"
             ],
-            "verifiedCommit": "cd08730d75c572be39758a9ffc121264eb5ae627",
+            "verifiedCommit": "b5b599bf3e2f90f3699ed033e24857fa8bd1fdbe",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -25446,7 +25444,8 @@
                     "worldActivity": "normal world 310",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "F584, 1084, 1104, 1453, 1469, 1499, 1508, 1520, 1531, 2188, 2237, 2425, 2431, 2471, 2487 and 2610 supply 16 fixture rows. F416 shows the two-row player window reply with animation 589."
+                      "F584, 1084, 1104, 1453, 1469, 1499, 1508, 1520, 1531, 2188, 2237, 2425, 2431, 2471, 2487 and 2610 supply 16 fixture rows. F416 shows the two-row player window reply with animation 589.",
+                      "F2590-2591 shows the last blow and farewell. The player clicks to move at F2592 and F2597, reaching 1469,2937 at F2595 and 1472,2932 at F2600. F2601 shows the farewell again, and its Continue at F2605 the fall (9101, sound 512), with Bravo at F2607."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/f56c6e47712843e9a9e87cd26aec2db0/?from=232&to=2667"
                   },
@@ -25458,7 +25457,8 @@
                     "worldActivity": "normal world 358",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "B3110 confirms the window reply. B and F show the newer punctuation, but neither shows the Fremennik Isles reply."
+                      "B3110 confirms the window reply. B and F show the newer punctuation, but neither shows the Fremennik Isles reply.",
+                      "B5491-5497 shows the last blow, the farewell, its Continue at B5494, the fall at B5495 and Bravo."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/38f9b57f0467402589c594a3266f8584/?from=2900&to=5568"
                   }
@@ -25466,9 +25466,10 @@
                 "uncovered": [
                   "Unrecorded branches, including some repeat talks and wrong accusations, retain transcript wording and default heads.",
                   "No public recording here shows leaving the theatre mid-play, death, teleport or logout during the talk.",
+                  "The cupboard warning and the short repeat accusation menus for guests, Patzi and Adala are missing.",
                   "The Fremennik Isles variant and the reported older wording at the five punctuation differences depend on rsprox.net 1695, a normal-world recording whose 469 rows the maintainers' reviewer found matching the table. It was not decoded again here."
                 ],
-                "notes": "The first commit covers 475 distinct speaker and text keys. The final fixture has 485. The packet comparison matched 484 against F or B. Five commas follow revision 243 at F2188, 2237, 2471, 2487 and 2610. F416 and B3110 show the window reply. Scoped playback rejects stale replies and preserves a replacement interface.",
+                "notes": "The first commit covers 475 distinct speaker and text keys. The final fixture has 485. The packet comparison matched 484 against F or B. Five commas follow revision 243 at F2188, 2237, 2471, 2487 and 2610. F416 and B3110 show the window reply. Scoped playback rejects stale replies and preserves a replacement interface. After the last blow a new talk goes on from the farewell, and only its Continue makes Naiatli fall.",
                 "audit": {
                   "ref": "docs/quests/death-on-the-isle/README.md",
                   "date": "2026-12-26"
@@ -25489,7 +25490,9 @@
                     "worldActivity": "normal world 310",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "F369/395 give 1 Agility XP each way, F384 plays 9529, F431-435 holds the box, F565-569 changes gear on the villa move. F1115 gives 29922 on the room exit. F2640-2644 shows fade-out, the return with gear, then fade-in. One failure in five picks at 66 (F1478). F1648-1652 shows the upstairs fade and starts 810 with 774, F1941-2016 shows the fight and bar, F2009 ends 810. F2207-2210 and F2406-2409 show the backstage crossings. F2494-2607 plays 242."
+                      "F369/395 give 1 Agility XP each way, F384 plays 9529, F431-435 holds the box, F565-569 changes gear on the villa move. F1115 gives 29922 on the room exit. F2640-2644 shows fade-out, the return with gear, then fade-in. One failure in five picks at 66 (F1478). F1648-1652 shows the upstairs fade and starts 810 with 774, F1941-2016 shows the fight and bar, F2009 ends 810. F2207-2210 and F2406-2409 show the backstage crossings. F2494-2607 plays 242.",
+                      "F2494 puts 29911 in hand on the stage. F2494-2607 gives the cast's options, runs and blows, each hit a tick after its swing. Naiatli's state and line come with impact. Clodius changes state on the swing (F2557/B5452), and the impact and his line come one tick later (F2558/B5453).",
+                      "The hits empty the bars, of 30: Naiatli to 24 (F2533), 10 (F2570) and 2 (F2591), Clodius to 5 (F2558). Naiatli's facing is reset as she runs (F2539, F2572) and goes west on each mark (F2542, F2575). She faces the player at F2546, F2557, F2581 and F2602 and lets go at F2593 and F2605. Clodius faces 1474,2887 a tick after his last step in (F2558). Hutza faces north and the audience east (F2494-2495)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/f56c6e47712843e9a9e87cd26aec2db0/?from=365&to=2644"
                   },
@@ -25501,7 +25504,8 @@
                     "worldActivity": "normal world 358",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "B3067/3088 give Agility XP and B3077 plays 9529. Four failures in eight attempts at 45 Thieving (B4262-4364), three against Adala and one against Cozyac (B4323, him). B4497 starts 810 with 774, B4800-4868 shows the fight and bar, B4861 ends 810. B5380-5497 plays 242. B5533-5537 shows the gear return and fade-in."
+                      "B3067/3088 give Agility XP and B3077 plays 9529. Four failures in eight attempts at 45 Thieving (B4262-4364), three against Adala and one against Cozyac (B4323, him). B4497 starts 810 with 774, B4800-4868 shows the fight and bar, B4861 ends 810. B5380-5497 plays 242. B5533-5537 shows the gear return and fade-in.",
+                      "B5380 puts 29911 in hand on the stage. B5380-5497 gives the same turns, runs and blows as F, with the same bars (B5425, B5453, B5467, B5492) and west facings (B5435, B5476)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/38f9b57f0467402589c594a3266f8584/?from=3000&to=5537"
                   }
@@ -25515,12 +25519,13 @@
                   "Not sent: the second song (774) under 810, Adala's form 13824 already at \"Murder!\" (ours at the fight's first tick), and the combat-mode varps with the prop sword.",
                   "The scenes use the world's own tiles in a private area; live uses an instance.",
                   "Interruption policy (no public recording) cancels a displaced squeeze or fade and preserves a newer mount. Rock landings require stage 34 and stop for pending travel, relocation or another force.",
-                  "Returning to the villa or theatre restores the private cast. Upstairs at 32-33 any guest can resume the aftermath. These recovery rules are our choice (no public recording).",
-                  "Prop ownership across stores, sword checks, the final Continue before the fall (F2590-2607/B5491-5497) and songs 810 and 242 remain open.",
+                  "Beyond the recorded walk on the boards, recovery is inferred. The private cast is there again for a player who comes back, any guest upstairs goes on with the aftermath at 32-33, Hutza admits a player again, the play resumes from the saved turn, and there is no teleport off the boards while performing.",
+                  "Ours: Hutza takes the one prop sword from the pack, the hand or the Head Butler's stores. One in the bank, on the ground, in a grave or at Death's Office has to be fetched first, and a packed prop sword frees its own slot. A non-tray weapon needs a spare slot only when the prop does not free one. At closing, personal villa slots use the Butler's normal claim and retry. Legacy duplicates are not globally purged. The worn sword goes. Copies in the bank, on the ground, in a grave, in the Office or in held gear can remain. A pack copy is cleared only with a hold.",
+                  "The [prop sword Wiki page](https://oldschool.runescape.wiki/w/Prop_sword_(Death_on_the_Isle)) says the prop cannot be unequipped; here it can, and the play then waits. The exact edge of the performance is an inference. Naiatli falls on the tick of the answer (F2605) or one tick later (B5494-5495): the server acts on the tick it has the answer.",
                   "A lost fighter or 150 ticks without a resolved hit cancels the fight without credit (our choice). After surrender the progress stays. A replacement window cancels villa entry. Close it and ask again. Only first entry requires both uniform pieces through the move. Returning from stage 14 needs neither.",
-                  "rsprox.net 1695 (revision 226) is a normal-world recording, confirmed by the maintainers' reviewer: its 469 dialogue rows match the table and its window squeezes at 5944 and 5961 give 1 Agility XP each. It was not decoded again here. No independent decode of 1106 or 2246, whose reported ticks are unverified. Leagues VI recording 1106 is excluded from normal-world evidence."
+                  "rsprox.net 1695 (revision 226) is a normal-world recording, confirmed by the maintainers' reviewer: its 469 dialogue rows match the table and its window squeezes at 5944 and 5961 give 1 Agility XP each. Only its play (6945-7019) was decoded here: the same bars, runs and facings, with Clodius on his mark at 6978 before he is struck at 6980. No independent decode of 1106 or 2246, whose reported ticks are unverified. Leagues VI recording 1106 is excluded from normal-world evidence."
                 ],
-                "notes": "F369/395 and B3067/3088 give 1 Agility XP per squeeze with chat only. The wardrobe plays 9529 (F384/B3077). The statement remains through the fade (F431-435/B3125-3129). The handler serves fourteen transitions. Tests cover click holds and control release on all fourteen routes. On uninterrupted runs the arrest and final return continue through equipment refreshes. F1648-1652, F2640-2644 and B5533-5537 show fade-in one tick after the move. The Butler takes gear on the move (F568/B3275). The case file comes with the room exit (F1115). Adala shows a health bar and the watchers retreat (F1941-2016/B4800-4868). The hit that leaves her on 1 or 0 ends the fight and \"Stop!\" comes three ticks later (2 to 1 at F2006, F2009; 9 to 1 at B4858, B4861). The watchers go back a tick after that (F2010/B4862).",
+                "notes": "F369/395 and B3067/3088 give 1 Agility XP per squeeze with chat only. The wardrobe plays 9529 (F384/B3077). The statement remains through the fade (F431-435/B3125-3129). The handler serves fourteen transitions. Tests cover click holds and control release on all fourteen routes. On uninterrupted runs the arrest and final return continue through equipment refreshes. F1648-1652, F2640-2644 and B5533-5537 show fade-in one tick after the move. The Butler takes gear on the move (F568/B3275). The case file comes with the room exit (F1115). Adala shows a health bar and the watchers retreat (F1941-2016/B4800-4868). The hit that leaves her on 1 or 0 ends the fight and \"Stop!\" comes three ticks later (2 to 1 at F2006, F2009; 9 to 1 at B4858, B4861). The watchers go back a tick after that (F2010/B4862). Song 810 accompanies the upstairs accusation and 242 the admitted performance. The play requires admission and a worn prop, with a saved answer before applause. Keeping applause on a masked Clodius click and requiring a fresh Leave after a locked beat are local choices.",
                 "audit": {
                   "ref": "docs/quests/death-on-the-isle/README.md",
                   "date": "2026-12-26"
@@ -39403,7 +39408,7 @@
           "implementedIn": [
             "server/plugins/quests/quests/PryingTimes.Quest.js",
             "server/plugins/quests/QuestRuntime.js",
-            "server/plugins/skills/sailing/PortTasks.plugin.js",
+            "server/plugins/skills/sailing/PortTasks.Sailing.js",
             "server/tests/port-tasks.test.cjs",
             "server/tests/quest-plugins.test.cjs",
             "server/tests/prying-times-journal.test.cjs"
@@ -68773,7 +68778,6 @@
             "server/plugins/minigames/bountyhunter/data/crater.json",
             "server/plugins/items/LootKeys.plugin.js",
             "server/tests/bounty-hunter.test.cjs",
-            "server/tests/bounty-hunter-bots.test.cjs",
             "server/tests/bounty-hunter-rewards.test.cjs",
             "server/tests/bounty-hunter-pvp-death-items.test.cjs",
             "server/tests/bounty-hunter-bot-kills.test.cjs",
@@ -78128,7 +78132,7 @@
           },
           "wiki": "https://oldschool.runescape.wiki/w/Barracuda_Trials",
           "implementedIn": [
-            "server/plugins/skills/sailing/BarracudaTrials.plugin.js",
+            "server/plugins/skills/sailing/BarracudaTrials.Sailing.js",
             "server/plugins/skills/sailing/barracudatrials/Common.BarracudaTrials.js",
             "server/plugins/skills/sailing/barracudatrials/Cutscene.BarracudaTrials.js",
             "server/plugins/skills/sailing/barracudatrials/Dev.BarracudaTrials.js",
@@ -78949,13 +78953,13 @@
                   }
                 ],
                 "uncovered": [
-                  "Main spends 1% of the resources a build (150 of 15,000 units) for 76 experience and 3% sanctity; the recordings show 7 to 56 units.",
+                  "How much repair a build gives in a normal world: 1% for every 50 units all builders spend is ours, from rsprox.net 1846, a Leagues world (5,037 units from 0% to 100%, t9074-t9957; 441 for 9%, t7528-t7890). The wall pieces fill one by one there, so its rate is not even.",
                   "A shade's death allows the altar to be lit in the quest from 20% sanctity on main: no public recording found.",
-                  "A plain hammer, the pool's top and sanctity at 100%: no public recording found. Repair below 100% and the Flamtaer bracelet on the recorded player: no public normal-world recording found; the maintainers read both in rsprox.net 1846, a Leagues world, and main is not compared with it.",
+                  "A plain hammer: no public recording found; its chance on main is the Flamtaer hammer's. The pool's top (15,792 of 15,000 units, t9374), sanctity at 100% (t9256), repair below 100% and the Flamtaer bracelet are recorded in rsprox.net 1846 only, a Leagues world.",
                   "Shades hitting the walls (animation 1284, sound 2097): seen in both recordings, at 100% repair only; main does not have it. The temple falling: no public recording found; main takes 1% a minute once nobody has built for a minute, an estimate of ours.",
                   "Lighting the altar can fail on live (5da7a057 t50, t54); it never does on main. The 100 Firemaking experience for lighting it is the Wiki's."
                 ],
-                "notes": "Now as recorded: the lit altar burns out after 99 ticks (5da7a057 t48-t161), and sanctifying takes a dose every 4 ticks with animation 832, its sound and box, and goes on from the oil to the serum (5da7a057 t236-t243). Repairing plays animation 832, makes its first attempt 3 ticks after the click, takes one set a build and ends after 101 ticks (5da7a057 t26-t127), and the first build on the repaired temple allows the altar to be lit whatever the sanctity (ea271680 t23, 5da7a057 t29)."
+                "notes": "Now as recorded: a build spends an even roll from 0 to half of Crafting with the Flamtaer hammer's 40, 7 at least, for half of that as experience and 1% sanctity for 28 (doubled by a Flamtaer bracelet on three builds in four), and 83% of the attempts build. The lit altar burns out after 99 ticks (5da7a057 t48-t161), and sanctifying takes a dose every 4 ticks with animation 832, its sound and box, and goes on from the oil to the serum (5da7a057 t236-t243). Repairing plays animation 832, makes its first attempt 3 ticks after the click, takes one set a build and ends after 101 ticks (5da7a057 t26-t127), and the first build on the repaired temple allows the altar to be lit whatever the sanctity (ea271680 t23, 5da7a057 t29)."
               },
               {
                 "id": "implement-objectives-scoring-and-rewards",
@@ -91928,7 +91932,7 @@
             "searchHints": [
               "npc:7554"
             ],
-            "verifiedCommit": "3994a896bf35357013b85b170e0f9c650de71ee7",
+            "verifiedCommit": "0d1aca7267fb9fb3ad63ae87bbaa23fd738d5a3e",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -91959,12 +91963,45 @@
                       "Raid Herblore buchu leaf cleaning, ticks 1950-2058: one herb per click, sounds 3920-3923, spam line (PR #7722; world mode unrecorded, sibling 10004xx captures are Leagues)"
                     ],
                     "excerptRef": "docs/chambers-of-xeric.md"
+                  },
+                  {
+                    "id": "2528",
+                    "visibility": "public",
+                    "revision": 229,
+                    "captureDate": "2025-02-26",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The entry a raid is built for, solo (t421-424): at the entrance t421, black over overlay 174 t422, inside with \"Inviting party...\" and sound 1952 t423, the points overlay and party tab t424; the tab's counts (varbits 5424, 9540, 12285) t431",
+                      "16 reloads by a solo leader (t471-686): black with the answer or a tick after its packet, on the new raid's start tile 2 ticks after that with \"Inviting party...\" and no entry sound, never outside; the overlay and tab a tick later, with the tab's counts cleared; they come 8 ticks after landing if that is before the next landing, also in the next reload's black (t527, t565), and not at all if the next landing comes at or before it (t619, t637, t655)",
+                      "No line about the raid being constructed in 17 builds"
+                    ],
+                    "excerptRef": "https://rsprox.net/download/2528"
+                  },
+                  {
+                    "id": "820",
+                    "visibility": "public",
+                    "revision": 234,
+                    "captureDate": "2025-10-20",
+                    "worldActivity": "Grid Master:Forestry",
+                    "qualifiesForTargetMode": false,
+                    "covered": [
+                      "The first entry of a party scaled to 50 (t1330-1340): the same ticks as 2528, with the scale (varbit 9540) at 50 as the overlay opens and the raiders and highest combat level 7 ticks later",
+                      "On Mount Quidamortem as the party's raid is entered (t2324): \"Your party has entered the dungeons! Come and join them now.\" with sound 1952, once, though the party grew before the recording player went in (t2324-2339)",
+                      "Entry to that standing raid (t2336-2339): at the entrance, black (overlay 174, 948 [0, 255, 0, 0, 15]), inside with sound 1952 and no \"Inviting party...\", the points overlay with the full counts"
+                    ],
+                    "excerptRef": "https://rsprox.net/download/820"
                   }
                 ],
                 "uncovered": [
                   "World mode of local recording 1000495 (rev 227) is unrecorded in docs/chambers-of-xeric.md",
                   "Golpar and noxifer cleaning and below-level refusal are inferred from buchu leaf",
-                  "Logout and login persistence of completion records lacks automated verification"
+                  "Logout and login persistence of completion records lacks automated verification",
+                  "No public recording of an entry or a transfer interrupted by death, logout, a move, channel departure or Take. Our choices for the two transfer ticks keep the old map marked for recovery, check raid items before transfer or ejection, reject a pending shove, and block teleport and Drop only for the transferring leader. A death, logout or channel departure during transfer ends outside.",
+                  "The party's notice, a scaled party's tab and the entry to a standing raid are public only in 820, a Grid Master world. The maintainers' review of #11077 read the notice in 227/910528 t4650 and 227/910565 t3763 and the standing entry in 236/911325 t8213-8216 (world 514, ordinary rules), which are not public. That a later raider's entry tells nobody is read from 820's counts. Our choices: the notice as the leader lands after a Reload, the counts at once for a second raider right behind the first, and a raid begun before then showing them at once.",
+                  "Live's varbit 9540, once counted, is the party's scaling plus its raiders (820: 53 for 3 raiders scaled to 50, t1340, and 54 for 4, t2430); ours is the higher of the two",
+                  "Live clears the fade's caption (174:4) before each fade (820 t1331, t2337); our client unloads that overlay, so nothing is seen of it. 820 also greys party members who are not inside on the tab before the raid begins (t1334), and changes varp 1427 with the party's notice (t2324)",
+                  "Recording 2528 also sends varp 1427 (490971522 at the first landing, unchanged 4 ticks later; at a reload -1, then a new value 4 ticks after landing), varp 2926 and varbits 13069, 13071 and 4605 on the way in, and the side tabs again after a reload; the server sends none of these there"
                 ]
               },
               {
@@ -93643,7 +93680,7 @@
           },
           "wiki": "https://oldschool.runescape.wiki/w/Raging_Echoes_League/Areas",
           "implementedIn": [
-            "server/plugins/modes/LeagueAreaUnlocks.plugin.js",
+            "server/plugins/modes/AreaUnlocks.LeagueMode.js",
             "server/plugins/modes/leagueareas/Commands.LeagueAreaUnlocks.js",
             "server/plugins/modes/leagueareas/Common.LeagueAreaUnlocks.js",
             "server/plugins/modes/leagueareas/Enforcement.LeagueAreaUnlocks.js",
@@ -93826,7 +93863,7 @@
           },
           "wiki": "https://oldschool.runescape.wiki/w/Raging_Echoes_League/Combat_Masteries",
           "implementedIn": [
-            "server/plugins/modes/LeagueCombatMasteries.plugin.js",
+            "server/plugins/modes/CombatMasteries.LeagueMode.js",
             "server/plugins/modes/leaguemasteries/AttackRate.LeagueCombatMasteries.js",
             "server/plugins/modes/leaguemasteries/Commands.LeagueCombatMasteries.js",
             "server/plugins/modes/leaguemasteries/Common.LeagueCombatMasteries.js",
@@ -93999,7 +94036,7 @@
           },
           "wiki": "https://oldschool.runescape.wiki/w/League_Points",
           "implementedIn": [
-            "server/plugins/modes/LeaguePoints.plugin.js",
+            "server/plugins/modes/Points.LeagueMode.js",
             "server/plugins/modes/league/Rewards.LeagueMode.js",
             "server/plugins/modes/league/Panels.LeagueMode.js",
             "server/tests/league-points.test.cjs",
@@ -94157,7 +94194,7 @@
           },
           "wiki": "https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Demonic_Pacts",
           "implementedIn": [
-            "server/plugins/modes/LeaguePacts.plugin.js",
+            "server/plugins/modes/Pacts.LeagueMode.js",
             "server/plugins/modes/leaguepacts/Commands.LeaguePacts.js",
             "server/plugins/modes/leaguepacts/Common.LeaguePacts.js",
             "server/plugins/modes/leaguepacts/General.LeaguePacts.js",
@@ -96187,8 +96224,7 @@
             "server/src/main/typescript/elvarg/game/definition/WorldDefinition.ts",
             "server/src/main/typescript/elvarg/game/model/teleportation/TeleportHandler.ts",
             "server/data/definitions/world.json",
-            "server/tests/pvp-retreat.test.cjs",
-            "server/docs/bot-combat-training.md"
+            "server/tests/pvp-world-combat-range.test.cjs"
           ],
           "devNotes": [
             "Task 0 and task 3 are marked done because the PvP-world core already exists, but not in PvpMode.plugin.js: WorldDefinition.hasGlobalWorldTag(\"pvp\") (WorldDefinition.ts:200) drives Wilderness.plugin.js, which applies the +15 PVP_WORLD_ATTACK_RANGE (Wilderness.plugin.js:48) and mounts the pvp_icons overlay (interface 90), and TeleportHandler.ts:112 blocks teleports above level 20.",
@@ -108774,7 +108810,6 @@
             "server/plugins/items/Food.plugin.js",
             "server/plugins/items/LootKeys.plugin.js",
             "server/data/definitions/item-gameplay.json",
-            "server/tests/pvp-f2p-eat.test.cjs",
             "server/tests/food-effects.test.cjs",
             "server/plugins/items/data/food.json",
             "server/tests/inedible-items.test.cjs"
@@ -109822,8 +109857,7 @@
             "server/tests/rune-pouch.test.cjs",
             "docs/rune-pouch.md",
             "server/plugins/combat/EnchantedBolts.plugin.js",
-            "server/plugins/items/SeekingArrows.plugin.js",
-            "client/game/plugins/runepouch/RunePouchPlugin.ts"
+            "server/plugins/items/SeekingArrows.plugin.js"
           ],
           "devNotes": [
             "This is core-engine, not a plugin (plugin null). Runes are consumed in Spell.canCast: itemsRequired() supplies the Item list, inventory.containsAllItem gates the cast, and inventory.deletes(item) removes itemsToConsume. onSpellRuneBypass lets ElementalStaves.plugin.js supply matching element runes for free; the Staff of the dead 1/8 rune negate is hardcoded at Spell.ts:106 and should move behind a hook if touched.",
@@ -115900,7 +115934,7 @@
           "implementedIn": [
             "server/plugins/areas/Keldagrim.plugin.js",
             "server/plugins/areas/Rellekka.plugin.js",
-            "server/plugins/skills/sailing/Gangplank.plugin.js",
+            "server/plugins/skills/sailing/Gangplank.Sailing.js",
             "server/plugins/world/BarnabyFerry.plugin.js",
             "server/tests/barnaby-ferry.test.cjs",
             "server/plugins/interface/MinigameTeleports.plugin.js",
@@ -117962,12 +117996,6 @@
             "server/src/main/typescript/elvarg/game/entity/impl/player/Player.ts",
             "server/src/main/typescript/elvarg/game/entity/impl/player/persistence/PlayerSave.ts",
             "server/plugins/persistence/SqlitePlayerPersistence.plugin.js",
-            "client/game/plugins/bank/BankConfig.ts",
-            "client/game/plugins/bank/BankPlugin.ts",
-            "client/game/plugins/bank/LICENSE",
-            "client/game/plugins/bank/README.md",
-            "client/game/plugins/bank/bankValue.ts",
-            "client/tests/bank-value.test.ts",
             "server/plugins/interface/BankSettings.plugin.js",
             "server/plugins/interface/banksettings/PotionStorage.BankSettings.js",
             "server/plugins/interface/banksettings/DepositLocks.BankSettings.js",
@@ -127018,13 +127046,11 @@
           "implementedIn": [
             "client/common/ui/gameframeLayout.ts",
             "client/game/widgets/gameframePanes.ts",
-            "client/game/plugins/gameframe317/GameFrame317Plugin.ts",
             "client/tests/gameframe-panes.test.ts",
             "server/plugins/interface/Settings.plugin.js",
             "client/game/useSubscribedGameState.ts",
             "client/tests/game-container-sidebar-lifecycle.test.ts",
-            "client/game/useResponsiveGameframe.ts",
-            "client/game/plugins/statustimer/TimersPlugin.ts"
+            "client/game/useResponsiveGameframe.ts"
           ],
           "devNotes": [
             "Recent work (9446898e, 0c2f9e87, 4cc98580, 2762bf82, 14d4339b, 8f153529): fixed 317 frame and resizable layouts, persisted layout choice with interface remapping, pressed/hover 317 chat stones, and forcing a layout from world.json on login; covered by client/tests/gameframe-panes.test.ts.",
@@ -127373,8 +127399,6 @@
             "client/widgets/menu/utils.ts",
             "client/game/OsrsClient.ts",
             "client/tests/widget-menu-use.test.ts",
-            "client/game/plugins/inventorytags/InventoryTagsPlugin.ts",
-            "client/game/plugins/xptracker/XpTrackerPlugin.ts",
             "server/tests/interface-stop-action.test.cjs",
             "docs/interface-interruption.md"
           ],
@@ -127545,12 +127569,7 @@
             "client/widgets/custom/CustomInterfaceRuntime.ts",
             "server/plugins/interface/CustomShops.plugin.js",
             "server/plugins/objects/BankBooths.plugin.js",
-            "server/plugins/interface/GrandExchange.plugin.js",
-            "client/game/plugins/bank/BankConfig.ts",
-            "client/game/plugins/bank/BankPlugin.ts",
-            "client/game/plugins/bank/LICENSE",
-            "client/game/plugins/bank/README.md",
-            "client/game/plugins/bank/bankValue.ts"
+            "server/plugins/interface/GrandExchange.plugin.js"
           ],
           "devNotes": [
             "Bank storage/packets live in client/network/serverConnection/outgoing/bank.ts; the bank widget group is cache-defined and quantity overlays are client-side.",
@@ -127932,19 +127951,6 @@
             "client/game/widgets/widgetActionHandlers.ts",
             "client/rs/prayer/prayers.ts",
             "docs/interaction-modes.md",
-            "client/game/plugins/combatlevel/CombatLevel.ts",
-            "client/game/plugins/combatlevel/CombatLevelConfig.ts",
-            "client/game/plugins/combatlevel/CombatLevelOverlay.ts",
-            "client/game/plugins/combatlevel/CombatLevelPlugin.ts",
-            "client/game/plugins/combatlevel/LICENSE.txt",
-            "client/game/plugins/itemstats/ItemStatsConfig.ts",
-            "client/game/plugins/itemstats/ItemStatsPlugin.ts",
-            "client/game/plugins/itemstats/README.md",
-            "client/game/plugins/itemstats/consumableStats.ts",
-            "client/game/plugins/itemstats/foodStats.ts",
-            "client/game/plugins/itemstats/itemStats.ts",
-            "client/game/plugins/itemstats/itemStatsPresentation.ts",
-            "client/game/plugins/itemstats/tooltipPosition.ts",
             "docs/attack-options.md"
           ],
           "devNotes": [
@@ -128766,7 +128772,6 @@
             "client/tests/mobile-chat-viewport.test.ts",
             "docs/mobile-controls.md",
             "client/game/useResponsiveGameframe.ts",
-            "client/game/plugins/statustimer/TimersPlugin.ts",
             "client/game/InputManager.ts",
             "client/game/OsrsClient.ts",
             "client/game/widgets/input/widgetKeyboardInput.ts",
@@ -128941,19 +128946,6 @@
             "client/common/ui/gameframeLayout.ts",
             "client/game/OsrsClient.ts",
             "docs/settings.md",
-            "client/game/plugins/idlenotifier/IdleNotifierConfig.ts",
-            "client/game/plugins/idlenotifier/IdleNotifierPlugin.ts",
-            "client/game/plugins/idlenotifier/README.md",
-            "client/game/plugins/idlenotifier/idleAnimations.ts",
-            "client/game/plugins/implings/Impling.ts",
-            "client/game/plugins/implings/ImplingSpawn.ts",
-            "client/game/plugins/implings/ImplingsConfig.ts",
-            "client/game/plugins/implings/ImplingsOverlay.ts",
-            "client/game/plugins/implings/ImplingsPlugin.ts",
-            "client/game/plugins/implings/README.md",
-            "client/game/plugins/statustimer/StatusTimerOverlay.css",
-            "client/game/plugins/statustimer/StatusTimerOverlay.tsx",
-            "client/game/plugins/statustimer/TimersPlugin.ts",
             "server/tests/settings-quest-list-button.test.cjs"
           ],
           "devNotes": [

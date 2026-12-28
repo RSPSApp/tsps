@@ -275,11 +275,14 @@ function openCombatPopup(player, from) {
     `Your combat level is now ${level}.`);
 }
 
-/** A tick after the skill's level-up, as live sends it. */
+/**
+ * A tick after the skill's level-up, as live sends it. Its own task key, as the wait for a conversation's end
+ * below: a TaskManager.cancelTasks(player) elsewhere (a quest's rowboat) must not lose the announcement.
+ */
 function announceCombatLevel(player) {
   const { Task, TaskManager } = pluginApi.core;
   TaskManager.submit(new (class extends Task {
-    constructor() { super(1, player); }
+    constructor() { super(1, {}); }
     execute() {
       this.stop();
       if (!player.isRegistered()) return;
@@ -329,7 +332,7 @@ function awaitDialogueEnd(event) {
   const { Task, TaskManager } = pluginApi.core;
   const player = event.player;
   TaskManager.submit(new (class extends Task {
-    constructor() { super(1, player); }
+    constructor() { super(1, {}); }
     execute() {
       if (!player.isRegistered()) return this.stop();
       if (inConversation(player)) return;

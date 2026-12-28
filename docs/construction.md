@@ -523,7 +523,8 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   outfit sets varbit 11757 so Relic unlock works, including on login. Removing the hall while
   the Trailblazer rug is built is refused
   (688 tick 3093). A filled pedestal, banner stand or outfit stand must be emptied before
-  the piece or the room can be removed. Spin-globe and statue Inspect are still unbuilt.
+  the piece or the room can be removed. Inspect on the two statues and the Trailblazer globe shows live's box, and
+  Spin-globe turns the globe with "Oh... It spins!" (rsprox 229/701 ticks 248, 542, 640 and 852).
 - **Trophies:** the head and fishing spaces take teak/mahogany/gilded and oak/teak/mahogany
   displays (upgrades keep the trophy). Combat room and achievement gallery have no head stand;
   stuffed heads go on the skill hall Head trophy space displays (loc 56110 teak, Trophies op).
@@ -571,6 +572,12 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   sand bag before you can remove this.", both on the click tick (rsprox.net recs 2765, 2767).
   Hitting it pays no experience (Wiki, Combat dummy, revision 14913427). Ours: nor does the cast,
   a spell's base experience or Invocate's.
+  The ornate undead dummy goes over the undead one. Swap, on it or on its NPC, opens "Pick a dummy":
+  the undead and plain kinds are free, the wilderness, Kalphite, Kurask, Vampyre and dragon ones
+  each cost their items once (rsprox 229/2767 ticks 665-2202). The kind and what is unlocked are the
+  house save's `ornateDummy`; the client's copy of the kind is `poh_dummy_current`. Guests can attach,
+  hit and detach the owner's dummy. Ours: only the owner can Swap. Missing: a kind doesn't yet count
+  as undead, a dragon and so on in combat.
 - **Rings:** Climb-over (Walk-through for the pedestals' barrier) places the player on the tile
   across and plays `human_get_over_combatring_nogloves` (3688), or `_redgloves` / `_bluegloves`
   (3689 / 3690) when those boxing gloves are worn in the weapon slot. Live sends the destination,
@@ -1038,9 +1045,12 @@ A room whose stairs lead to another floor first shows a red warning box, then th
 (16 recordings, rev 229-230): "Warning: If you remove this room you may be unable to access the
 basement from the ground floor." for a basement room with stairs up (dungeon stairs, the
 oubliette's ladder), "... the basement level." for a ground floor room with stairs down, and
-"... the upper floor from the ground." for an upper floor hall. Not covered: recording 2575
-shows the basement-level warning on a study, which holds no stairs; Remove on stair furniture,
-which on live goes on to removing the room at the other end (recordings 251, 2551, 2864).
+"... the upper floor from the ground." for an upper floor hall. The stairs in the room are the
+whole condition: in 96 removals over 40 recordings every room with such stairs warned and no
+other room did, also with no way left to the other floor's room (2853 t9205) or with other
+stairs still leading there (2609 t848, 2621 t3499). An oubliette warns with its ladder (2864
+t535) and not without (2859 t87). In recording 2575 the warning at t49 is for the hall clicked at
+t46, which stays; the study removed at t57 had its own click at t53 and no warning.
 
 Remove-room on stair furniture (staircases, the oubliette's ladder, the throne room's trapdoors)
 removes the room at its other end (rsprox captures: recordings 2551, 2608, 2611, 2613, 2617, 2620,
@@ -1500,7 +1510,6 @@ currently allowed. Manual play confirmed the swarm.
 
 ## Not done yet
 
-- League hall Spin-globe and statue Inspect.
 - Fish trophy experience the Wiki doesn't list (haddock and orangefin on teak use the
   mahogany values).
 

@@ -371,6 +371,18 @@ test("the kebbit wanders up to three tiles from where it landed (rsprox.com d9ad
   assert.equal(furthest, 3);
 });
 
+test("Threaten is answered from five tiles away, without walking up to it (rsprox 243/921668 t17744-17747)", async (t) => {
+  const { f, at, kebbit } = await kebbitOut(t);
+  f.wanderers.clear();
+  const opening = [...at(1971, 4885), 2];
+  f.player.moveTo(new H.core.Location(...opening, f.player.getPrivateArea()));
+  kebbit.moveTo(new H.core.Location(...at(1970, 4880), 2, kebbit.getPrivateArea()));
+  H.tick(f);
+  await threaten(f, kebbit);
+  assert.equal(H.shown(f)?.text, "Hey, give me that!");
+  assert.deepEqual(H.xy(f.player.getLocation()), opening);
+});
+
 test("\"Hey, give me that!\" neither turns nor stops the kebbit; the stare's box does (d9ad5cd6 t6794-6798, c0a13f5c t17747-17750)", async (t) => {
   const { f, kebbit } = await kebbitOut(t);
   const faced = [];

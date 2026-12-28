@@ -129,6 +129,39 @@ test("a Darkmeyer bank booth refuses as the bankers do", async (t) => {
   assert.equal(done.player.getInterfaceId(), 12, "once disguised the booth opens the bank");
 });
 
+test("an item used on a Darkmeyer banker or booth gets the same refusal as their Bank option", async (t) => {
+  const { core } = h;
+  const noted = (id) => core.ItemDefinition.forId(id).getNoteId();
+  const items = [[noted(core.ItemIdentifiers.WOOL), 3], [core.ItemIdentifiers.COINS, 3000], [core.ItemIdentifiers.LOOTING_BAG_NOTE, 1], [core.ItemIdentifiers.RAKE, 1]];
+  for (const [stage, refusal] of [[STAGE_DARKMEYER, "Newcomers aren't allowed to use the bank"], [STAGE_COMPLETE, SLAVE_PENS]]) {
+    for (const [itemId, amount] of items) {
+      for (const on of ["banker", "booth"]) {
+        const f = h.actor(t, { stage, at: [3605, 3366, 0] });
+        f.player.getInventory().setItem(0, new core.Item(itemId, amount));
+        const target = on === "banker"
+          ? { type: "item_on_npc", targetIndex: h.spawn(f, BANKER, [3605, 3365, 0]).getIndex() }
+          : { type: "item_on_object", objectId: BANK_BOOTH, x: 3605, y: 3368 };
+        const lines = await h.converse(f, async () => {
+          await h.dispatch(f, { ...target, itemId, slot: 0, widgetId: core.Inventory.INTERFACE_ID });
+          for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
+        });
+        const what = `${itemId} on the ${on} at ${stage}: ${JSON.stringify(lines)}`;
+        assert.ok(lines.some((line) => line.includes(refusal)), what);
+        assert.ok(!lines.some((line) => line.startsWith("MENU")), what);
+        assert.deepEqual([f.player.getInventory().getItems()[0].getId(), f.player.getInventory().getAmount(itemId)], [itemId, amount], what);
+      }
+    }
+  }
+
+  const welcome = h.actor(t, { stage: STAGE_COMPLETE, at: [3605, 3366, 0] });
+  wearOutfit(welcome);
+  welcome.player.getInventory().setItem(0, new core.Item(noted(core.ItemIdentifiers.WOOL), 3));
+  const banker = h.spawn(welcome, BANKER, [3605, 3365, 0]);
+  await h.dispatch(welcome, { type: "item_on_npc", targetIndex: banker.getIndex(), itemId: noted(core.ItemIdentifiers.WOOL), slot: 0, widgetId: core.Inventory.INTERFACE_ID });
+  for (let i = 0; i < 10 && !h.shown(welcome); i++) h.tick(welcome);
+  assert.equal(core.MultiChatboxPrompt.getPending(welcome.player)?.title, "Un-note the banknotes?", "disguised, nothing refuses");
+});
+
 test("any of the seamstress's scented outfits is a disguise at the bank", async (t) => {
   const f = h.actor(t, { stage: STAGE_COMPLETE, at: [3605, 3366, 0] });
   wearOutfit(f, SEAMSTRESS_OUTFIT);

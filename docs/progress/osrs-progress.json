@@ -62695,7 +62695,7 @@
             "searchHints": [
               "text:Legends' Quest"
             ],
-            "verifiedCommit": "e883378eaa995e90d3f2e34b7d29c86aba99116b",
+            "verifiedCommit": "e20a0e6e2fc0844c8abcf4152645edae9073d441",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -62708,7 +62708,8 @@
                 "Leave Radimus after the fourth training claim before his last line, and talk to him again.",
                 "Press Escape, walk, click the run orb and teleport during a line, a menu and an item box of the quest, and open the bank over one.",
                 "Lose the notes, the bullroarer, the binding book, the crystals, the totem and the gilded totem, and ask for each again.",
-                "Fail to map, to crawl through the crevice, to bless the bowl and to plant a seed."
+                "Fail to map, to crawl through the crevice, to bless the bowl and to plant a seed.",
+                "At the totem on the dark path, leave after the first hero and come back, and let a ring of recoil or poison take a hero's last hitpoint."
               ]
             },
             "aspects": [
@@ -62886,9 +62887,10 @@
                     "worldActivity": "normal world 452",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The end of the fight at the spring, the pool under the boulder and the source water."
+                      "The end of the fight at the spring, the pool under the boulder and the source water.",
+                      "Nezikchened at the totem after Viyeldi was slain: his speech, the three heroes in turn, their ends and his returns (t2186-2554), and his end (t2737-2755), in which the totem on the pole does nothing (t2742, t2745)."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/?from=1700&to=1730"
+                    "excerptRef": "https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/?from=1700&to=2762"
                   },
                   {
                     "id": "rsprox.com:fa746e61c0834004a78ca44d04ed3a17",
@@ -62898,9 +62900,9 @@
                     "worldActivity": "normal world 512",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The three heroes at the totem on the dark path."
+                      "Nezikchened at the totem after Viyeldi was slain: his speech, the three heroes in turn, their ends and his returns (t7889-8161), his own fight and his end (t8161-8251)."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=8075&to=8110"
+                    "excerptRef": "https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/?from=7880&to=8260"
                   },
                   {
                     "id": "rsprox.com:189a3dd87a9e497aace800f48c3bfed1",
@@ -62916,15 +62918,16 @@
                   }
                 ],
                 "uncovered": [
-                  "The heroes at the totem on the dark path keep the Wiki's words and the server's own gaps: live has other words, and Nezikchened leaves while a hero fights and returns after (e3c9417b t2186-2550).",
-                  "Quest items used elsewhere (the bowls, seeds, crystals and the totem) are still taken by kind, not from the slot they were offered from.",
+                  "Live sets busy 12393 at 2177/7882 before Continue at 2186/7889. Here the hold starts on Continue. Live cycles recent quest 16741 from 51 through 0 to 51 on Continue, here 51 without the reset. Live also sets busy after the replacement box at 2754/8248. Part 3 includes that box, stage 40 and pole replacement on Continue at 2762/8260 (here one tick later) and Gujuo arriving from the north-west (here north-east).",
+                  "No public recording of leaving, dying or alternate kill sources here. Individual retention, credit at zero HP regardless of source, spawn selection, the overlap step delay by chant and the retry policy are inferred. A forced move ends held and free dark-path fights. A server stop that is called off ends the fight during a hero's last lines, the gap before the demon is back or his own last lines, and keeps who was beaten. A player who dies on the tick the demon falls keeps stage 32 and fights him again. Distance is the larger coordinate difference from the current NPC. Combat survives 20 tiles and 1,000 ticks from hero spawn or demon release and ends at 21 or +1,001. No eligible spawn tile ends the attempt without placing an NPC on the player.",
+                  "Part 3 still needs slot checks for bowls, seeds, crystals, holy water, the wrap and Yommi totem.",
                   "Recovery remains incomplete across inventory, equipment, bank, ground, grave and Death's Office for notes, bullroarer, seeds, binding book, crystals and totems. The forester checks the pack for a bullroarer and Gujuo checks carried and banked totems. Echned checks all six stores for a dark dagger."
                 ],
                 "audit": {
                   "ref": "docs/quests/legends-quest/README.md",
                   "date": "2026-12-27"
                 },
-                "notes": "The delayed map, shoots, next training offer, pole replacement, gate and forester check that the player has gone no further than the walk already under way, and intervening interfaces. The shaman’s delayed hit requires the same waiting dialogue."
+                "notes": "The delayed map, shoots, next training offer, pole replacement, gate and forester check that the player has gone no further than the walk already under way, and intervening interfaces. The shaman’s delayed hit requires the same waiting dialogue. The scripted lines, holds from Continue and handoffs agree. The approaches and fights differ (e3c9417b / fa746e61). Player origins are (2851,2917) / (2852,2918). Demon spawns and first swings are t2186 (2848,2919) +1 / 7889 (2850,2918) +3, 2277 (2850,2920) +2 / 7975 (2853,2920) +1, 2426 (2850,2917) +2 / 8064 (2853,2917) +1. We sample both player-relative offsets per chant and use the nearest reachable alternative within three if needed. The overlapping footprints step west at 7891 or north at 2427. Four swings five ticks apart land together at 2204/7907, 2295/7993 and 2444/8082. Hero tiles then are (2848,2919)/(2853,2919), (2851,2918)/(2853,2921), (2849,2918)/(2854,2920). We keep reachable random hero tiles. First hero attack sounds at 2209/7911, 2299/7998 and 2448/8086 depend on approach. Fire Blast at 2207/2301/2447 versus bow at 7911/7998/8087, blocks 420 versus 424, extra Attack clicks (2193/2203 versus 7911), damage, bow specials (7923/8004), restores (2300/2363/2445/2490 versus 8109) and ordinary Prayer consumption remain player and combat dependent. Lethal hits at 2269/7967, 2413/8051 and 2524/8131 start the same scripted endings. San swings at 2273/7971, Irvig at 2415/2419/2423 versus 8054/8058 according to his attack clock. Ranalph stops after 2524/8130. Final spawn (2851,2919) at 2537/8144, one step south at 2538 versus already adjacent. Swings +1/+6/+12/+17, Prayer at +12 (12 to 2 with ordinary drain due at 2549, 48 to 12 at 8156), three hits at 2553/8160 then one at 2554/8161. The combat engine determines the fight length to 2736/8232 with the player's next attacks at 2557 versus 8161."
               },
               {
                 "id": "implement-journal-rewards-and-completion",

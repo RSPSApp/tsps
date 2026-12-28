@@ -230,6 +230,19 @@ test('Ba-Ba neither retaliates nor turns while she throws boulders', () => {
   assert.deepEqual([...flags], ['combat:no-retaliate', 'combat:keep-facing']);
 });
 
+test('a roof support is repaired with the Imcando hammer (Wiki: Imcando hammer)', () => {
+  const room = Object.assign(Object.create(Apmeken().prototype), { hazard: 'roof', done: [true] });
+  const { IMCANDO_HAMMER } = core.ItemIdentifiers;
+  for (const [id, refused] of [[IMCANDO_HAMMER, false], [-1, true]]) {
+    const player = actor(3804, 5288);
+    player.getInventory = () => ({ contains: (item) => item === id, getAmount: (item) => (item === id ? 1 : 0) });
+    player.getEquipment = () => ({ get: () => null, getItems: () => [] });
+    player.getUsername = () => 'roof';
+    room.repairRoof(player, { getLocation: () => new Location(3803, 5289, 0) });
+    assert.equal(player.log.messages.includes('You need a hammer to repair this roof support.'), refused, player.log.messages.join('|'));
+  }
+});
+
 test('an Apmeken volatile arms one room tick after it stops', () => {
   const room = Object.create(Apmeken().prototype);
   const baboon = actor(3800, 5282);

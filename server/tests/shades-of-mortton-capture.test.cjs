@@ -463,6 +463,19 @@ test("using the sacred oil again, or answering its menu again, makes the pyre lo
   assert.equal(amount(f, I.PYRE_LOGS), left, "the use itself ends the one running");
 });
 
+test("serum 207 is made one at a time, also when the ashes are used again", async (t) => {
+  const f = actor(t, 10, [...Array(12).fill(I.TARROMIN_POTION_UNF_), ...Array(12).fill(I.ASHES)]);
+  const made = [];
+  for (let i = 0; i < 12; i++) {
+    // Each use clicks a vial and ashes of its own, from the back.
+    if (i < 5) await f.connection.dispatch([{ type: "inventory_use_on", slot: 23 - i, itemId: I.ASHES,
+      target: { kind: "inventory", slot: 11 - i, itemId: I.TARROMIN_POTION_UNF_ } }]);
+    h.tick(f);
+    made.push(amount(f, I.SERUM_207_3_));
+  }
+  assert.deepEqual(made, [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4]);
+});
+
 test("closing a talk halfway loses nothing, and a relog leaves only the permanent cure", async (t) => {
   const f = actor(t, 40, [I.LOAR_REMAINS, I.LOAR_REMAINS, I.LOAR_REMAINS, I.LOAR_REMAINS, I.LOAR_REMAINS, I.SERUM_207_2_, I.SERUM_208_1_],
     { [attribute("perm-ulsquire")]: true });

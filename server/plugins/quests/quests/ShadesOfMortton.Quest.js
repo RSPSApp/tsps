@@ -298,6 +298,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
    */
   const PYRE_XP_PER_DOSE = 5;
   const PYRE_LOG_TICKS = 4;
+  const SERUM_207_TICKS = 3;
   /** The cycle each player's next one may be made, so asking again and again makes them no faster. */
   const nextMake = new WeakMap();
   const PYRE_LOG_RECIPES = new Map([
@@ -749,6 +750,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     player.performAnimation(new api.core.Animation(api.core.CacheDefinitions.getSeqId("human_herbing_vial")));
     player.getPacketSender().sendSound(SERUM_207_SOUND, 1, 0);
     player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You make serum 207.");
+    nextMake.set(player, api.core.World.getProcessCycle() + SERUM_207_TICKS);
     if (quest.getStage(player) === STAGE_READ_DIARY) {
       quest.setStage(player, STAGE_MADE_SERUM);
     }
@@ -780,18 +782,20 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       const vialSlot = slotOf(ItemIdentifiers.TARROMIN_POTION_UNF_, used === ItemIdentifiers.TARROMIN_POTION_UNF_ ? event.usedItemSlot : event.usedWithItemSlot);
       const ashesSlot = slotOf(ItemIdentifiers.ASHES, used === ItemIdentifiers.ASHES ? event.usedItemSlot : event.usedWithItemSlot);
       api.core.TaskManager.cancelTasks(player.getIndex());
-      makeSerum207(player, vialSlot, ashesSlot);
+      // One at a time: used again while the last one is being made, it goes on every 3 ticks from that one.
+      const wait = (nextMake.get(player) ?? -1) - api.core.World.getProcessCycle();
+      if (wait <= 0) makeSerum207(player, vialSlot, ashesSlot);
       // Wiki (Serum 207): no Make-X, it carries on until the vials or ashes run out, 0 then 2 then every 3 ticks
       // (rsprox 227/01846: the second "You make serum 207." two ticks on, into vial slot 10 with the ashes of slot 12).
-      // A player-keyed task, so a walk or another click stops it.
+      // A player-keyed task, so a walk or another use stops it.
       let tick = 0;
-      let next = 2;
+      let next = wait > 0 ? wait : wait === 0 ? SERUM_207_TICKS : 2;
       api.core.TaskManager.submit(new (class extends api.core.Task {
         constructor() { super(1, player.getIndex(), false); }
         execute() {
           if (!player.isRegistered() || player.getHitpoints() <= 0) { this.stop(); return; }
           if (++tick < next) return;
-          next += 3;
+          next += SERUM_207_TICKS;
           const vial = inventory.getSlotForItemId(ItemIdentifiers.TARROMIN_POTION_UNF_);
           const ashes = inventory.getSlotForItemId(ItemIdentifiers.ASHES);
           if (vial < 0 || ashes < 0 || player.getSkillManager().getCurrentLevel(Skill.HERBLORE) < SERUM_207_LEVEL) {

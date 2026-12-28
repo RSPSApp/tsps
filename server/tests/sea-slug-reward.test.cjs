@@ -176,24 +176,24 @@ function scrollIsUp(f) {
   assert.equal(f.player.getInterfaceId(), SCROLL, "the scroll is up");
   assert.deepEqual([f.wire, congratulated(f), levelUps(f)], [[...f.closed, "quest jingle", "scroll"], 1, 0], "message, jingle and scroll once, no level-up yet");
 }
-/** The scroll stays up until it is closed; the level-up comes the tick after ("levels" 0 when its task was cancelled). */
-async function readsScroll(f, levels = 1) {
+/** The scroll stays up until it is closed; the level-up comes the tick after. */
+async function readsScroll(f) {
   h.ticks(f, 4);
   scrollIsUp(f);
   await closeWindow(f);
   h.tick(f);
   assert.deepEqual([f.wire, levelUps(f)], [[...f.closed, "quest jingle", "scroll", "window closed"], 0], "the scroll closes");
   h.tick(f);
-  assert.equal(levelUps(f), levels, "the Fishing level the tick after");
+  assert.equal(levelUps(f), 1, "the Fishing level the tick after");
   h.ticks(f, 15);
-  assert.deepEqual([congratulated(f), jingles(f), scrolls(f), levelUps(f)], [1, 1, 1, levels], "each once");
+  assert.deepEqual([congratulated(f), jingles(f), scrolls(f), levelUps(f)], [1, 1, 1, 1], "each once");
   rewardedOnce(f);
   await nextLevelUpShows(f);
 }
-async function endsWithoutScroll(f, levels = 1) {
+async function endsWithoutScroll(f) {
   h.ticks(f, 20);
   assert.ok(!f.player.isTeleportingReturn() && !f.player.isDyingReturn(), "it is over");
-  assert.deepEqual([congratulated(f), jingles(f), scrolls(f), levelUps(f)], [0, 0, 0, levels], "no message, jingle or scroll");
+  assert.deepEqual([congratulated(f), jingles(f), scrolls(f), levelUps(f)], [0, 0, 0, 1], "no message, jingle or scroll");
   rewardedOnce(f);
 }
 
@@ -335,7 +335,7 @@ test("[Continue, tablet] in one tick on the reward line: the reward, and the scr
   await readsScroll(f);
 });
 
-// cancelTasks(player) also drops the Fishing level-up's own wait (SkillLevelUp), as it does for any level-up.
+// The Fishing level-up's own wait (SkillLevelUp) has a task key of its own, so cancelTasks(player) leaves it too.
 test("the player's tasks cancelled during her talk: the scroll still comes after her last line", async (t) => {
   const f = await equippedAt(t, "Thanks!");
   h.core.TaskManager.cancelTasks(f.player);
@@ -344,7 +344,7 @@ test("the player's tasks cancelled during her talk: the scroll still comes after
   nothingYet(f);
   await h.continueLine(f);
   scrollIsUp(f);
-  await readsScroll(f, 0);
+  await readsScroll(f);
 });
 
 test("the player's tasks cancelled while the bank is open: the scroll still opens as it closes", async (t) => {
@@ -358,7 +358,7 @@ test("the player's tasks cancelled while the bank is open: the scroll still open
   await closeWindow(f);
   h.tick(f);
   scrollIsUp(f);
-  await readsScroll(f, 0);
+  await readsScroll(f);
 });
 
 test("the player's tasks cancelled during a teleport: no scroll, then or when a later window closes, and level-ups show", async (t) => {
@@ -376,7 +376,7 @@ test("the player's tasks cancelled during a teleport: no scroll, then or when a 
   openBank(f);
   h.ticks(f, 2);
   await closeWindow(f);
-  await endsWithoutScroll(f, 0);
+  await endsWithoutScroll(f);
 });
 
 test("a death on \"Thanks!\" or her last line drops the scroll; the reward and later level-ups stay", async (t) => {

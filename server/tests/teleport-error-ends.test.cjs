@@ -250,3 +250,18 @@ test("an item's own cast that fails as it takes hold of the player lets go of th
   assert.throws(() => HomeTeleport.startItemTeleport(core, player, new core.Location(...LAND, 0), null, cast), /step failed/);
   assertFree(player, START, "after the error");
 });
+
+test("Death's portal lets go of a player when taking hold of them, or letting go, fails", async (t) => {
+  for (const [label, held] of [["taking hold", true], ["letting go", false]]) {
+    const { player } = await enter(t);
+    const movement = player.getMovementQueue();
+    const failed = failOnce(t, movement, "reset", () => movement.isMovementBlocked() === held);
+    const removed = t.mock.method(player.getPacketSender(), "sendInterfaceScript");
+    try { DeathsOffice.throughPortal(player, () => {}); } catch (error) { assert.equal(error.message, "step failed"); }
+    ticks(6);
+    assert.ok(failed(), `${label} failed`);
+    assertFree(player, START, label);
+    assert.ok(removed.mock.callCount() > 0, `${label}: the overlay closes`);
+    t.mock.restoreAll();
+  }
+});

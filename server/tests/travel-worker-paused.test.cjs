@@ -39,7 +39,7 @@ const duringASquare = (t, core, then) => {
 };
 const routeTo = (goal, options) => (sdk) => sdk.client.actions.planRoute(...goal, { reach: 2, ...options });
 
-test("a script paused while a map square is made for it holds up no other player's route", async (t) => {
+test("a script paused while a map square is made for it holds up no other player's route, and goes on only when it is resumed", async (t) => {
   const first = await scenario(t, { at: [2662, 3305, 0] }), second = await scenario(t, { at: [2662, 3305, 0] }); // Ardougne to the Fishing Guild's gate
   const goal = [2611, 3390, 0];
   let main;
@@ -49,6 +49,8 @@ test("a script paused while a map square is made for it holds up no other player
   const other = start(second, routeTo(goal));
   assert.ok(await until(first, () => other.status !== "running"), "the second player's route waits for the paused script");
   assert.equal(other.result?.result, "planned", JSON.stringify([other.error, stats()]));
+  await until(first, () => false, 500);
+  assert.equal(main.status, "running", "the paused script does nothing more");
   main.resume();
   assert.ok(await until(first, () => main.status !== "running"));
   assert.equal(main.result?.result, "planned");
@@ -97,4 +99,20 @@ test("a script stopped while a map square is made for it ends then, and the next
   const other = start(second, routeTo(goal));
   assert.ok(await until(first, () => other.status !== "running"));
   assert.equal(other.result?.result, "planned", JSON.stringify([other.error, stats()]));
+});
+
+test("a script paused while a worker plans its route does not go on until it is resumed", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0] });
+  const { postMessage } = Worker.prototype;
+  t.mock.method(Worker.prototype, "postMessage", function (message, ...rest) { if (message.type === "far") Runner.current(bot.username).pause(); return postMessage.call(this, message, ...rest); });
+  let answered = false;
+  const planned = travelFor(bot.core).stillOpen; // the last thing done with a worker's route
+  t.mock.method(travelFor(bot.core), "stillOpen", (...args) => { answered = true; return planned(...args); });
+  const main = start(bot, routeTo([3253, 3420, 0]));
+  assert.ok(await until(bot, () => answered), `answered: ${stats()}`);
+  await until(bot, () => false, 200);
+  assert.equal(main.status, "running");
+  main.resume();
+  assert.ok(await until(bot, () => main.status !== "running"));
+  assert.equal(main.result?.result, "planned");
 });

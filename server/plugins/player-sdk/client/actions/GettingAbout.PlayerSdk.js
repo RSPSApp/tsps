@@ -53,12 +53,13 @@ class ActionsActionsGettingAbout {
     const workerPlan = this.sdk[Travel.WORKER_PLAN];
     const far = require("../navigation/TravelAreas.PlayerSdk").farApart(this.sdk.client.read.getPlayer(), { x, y });
     if (typeof workerPlan === "function" && options.coarse !== false) {
-      try {
-        for (const overAreas of far ? [true] : [false, true]) {
-          const offloaded = await workerPlan.call(this.sdk, x, y, z, { ...options, far: overAreas });
-          if (offloaded) return offloaded;
-        }
-      } catch { /* the main thread's sliced search below */ }
+      for (const overAreas of far ? [true] : [false, true]) {
+        let offloaded = null;
+        try { offloaded = await workerPlan.call(this.sdk, x, y, z, { ...options, far: overAreas }); } catch { /* the main thread's sliced search below */ }
+        // As after any wait: a script paused or stopped meanwhile goes no further.
+        await this.sdk.client.actions.checkpoint();
+        if (offloaded) return offloaded;
+      }
     }
     const generator = this.sdk[Travel.PLANNING];
     // An SDK without the generator form (a test double) plans at once, still within the tick's share.

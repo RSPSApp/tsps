@@ -183,7 +183,7 @@ module.exports = function tower(shared) {
       }
       // Entering the fourth trial (RSProx 1140 ticks 6764-6767, 1695 tick 3848): the duel's speakers stand
       // where the capture puts them, and the camera holds on them for Janus's lines.
-      if (value === S.TRAITOR) {
+      if (duelStage(value)) {
         scene.fourthTrial = true;
         scene.fourthWaiting = true;
         player.moveTo(new Location(1639, 3222, plane));
@@ -194,7 +194,7 @@ module.exports = function tower(shared) {
         scene.itzla?.setEnabledOps(0);
         if (scene.itzla) Scenes.face(scene.itzla, [1640, 3222]);
       }
-      if (value === S.TRAITOR) {
+      if (duelStage(value)) {
         Scenes.controls(player, true, true);
         Scenes.camera(player, [1640, 3215, 500], [1640, 3224, 20]);
       } else Scenes.controls(player, false);

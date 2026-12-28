@@ -77,7 +77,14 @@ for (const reopen of [false, true]) {
     assert.equal(f.player.getLocation().getZ(), 0);
     assert.equal(h.stage(f), TRIAL_4);
 
+    const beforeRestart = f.calls.length;
     await climb(f);
+    const restartCalls = f.calls.slice(beforeRestart);
+    assert.ok(restartCalls.some((call) => call.name === "sendCameraMoveTo" && call.args[0] === 1640 && call.args[1] === 3215 && call.args[2] === 500), "the restart climb sets the fourth-trial camera up again");
+    assert.ok(restartCalls.some((call) => call.name === "sendCameraLookAt" && call.args[0] === 1640 && call.args[1] === 3224 && call.args[2] === 20), "the restart climb aims the camera at Janus's lines");
+    let janusCount = 0;
+    h.core.World.getNpcs().forEach((npc) => { if (npc?.__questSceneOwner === f.player && npc.getId() === JANUS) janusCount++; });
+    assert.equal(janusCount, 1, "the restart stages Janus once, not twice");
     assert.ok(!actorOf(f, OPPONENT), "no opponent before accepting");
     if (reopen) {
       await h.converse(f, () => {});

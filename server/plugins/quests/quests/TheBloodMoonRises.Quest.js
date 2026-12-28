@@ -980,12 +980,15 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   /**
    * A screech hit on a player praying an overhead: 18-23 damage, Prayer drained by half the hit rounded down, and
    * 13948 on each hit (rsprox_transcripts/239/4288.txt ticks 27804-27805: 20 and 18 take 10 and 9 points;
-   * Blood_moon_rises_p4 tick 1691 and p5 tick 223: 23 takes 11; p5 tick 1020: 16 takes 8).
+   * Blood_moon_rises_p4 tick 1691 and p5 tick 223: 23 takes 11). The 16 at p5 tick 1020 (8 Prayer) is not one of
+   * these hits, and it was not cut by the Hitpoints left (29 after tick 1019): it is the bloody screech's next
+   * pulse a tick after its first hit, with 13948 and no message (14025 at tick 1016, 21 with the message at 1019).
    */
   function wyrdScreechHit(encounter, first) {
     const { player, boss } = encounter;
     // The 18-23 damage is the range of the screech hits the captures show
-    // (rsprox_transcripts/239/4288.txt ticks 27804-27805, Blood_moon_rises_p4 ticks 1626, 1673, 1691).
+    // (rsprox_transcripts/239/4288.txt ticks 27804-27805, Blood_moon_rises_p4 ticks 1626, 1673, 1691), the bloody
+    // screech's first hit included (p5 ticks 1019, 1296 and 1346: 21, 23 and 22).
     let damage = 18 + Math.floor(Math.random() * 6);
     if (hasWyrdEarProtection(player)) damage = Math.ceil(damage / 2);
     wyrdDamage(player, boss, damage);

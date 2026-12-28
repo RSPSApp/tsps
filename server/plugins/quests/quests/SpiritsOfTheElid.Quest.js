@@ -920,8 +920,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
         return;
       }
       if (inChat(player)) return; // opened on the way here
+      // No line: none of the main game's descents has one (231/03019, 243/921893, 923126, 923469, 923860).
       approachRoot(player);
-      player.sendMessage("You tie the rope to the root and climb down into the cave.");
       return;
     }
     if (itemId === ROPE_ITEM_ID && objectId === CREVICE_OBJECT_ID) {

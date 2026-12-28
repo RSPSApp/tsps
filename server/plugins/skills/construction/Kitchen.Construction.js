@@ -1,6 +1,6 @@
 "use strict";
 
-const { api, Animation, CountdownTask, ItemIdentifiers, TaskManager } = require("./Core.Construction");
+const { api, Animation, ChatType, CountdownTask, ItemIdentifiers, TaskManager } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
 const Menu = require("./Menu.Construction");
@@ -10,6 +10,33 @@ const KITCHEN = require("./data/kitchen.json");
 // the glass changing two ticks later.
 const BARREL_USE = Ids.seq("poh_barrel_use1");
 const MENU_SIZE = 5;
+// Taking from a larder or shelf (rsprox 268 ticks 1217-1433): the spam line, poh_larder_examine
+// and synth 2581, all on the tick. The shelf lines follow the same shape; no capture takes one.
+const TAKE_SEQ = Ids.seq("poh_larder_examine");
+const TAKE_SOUND = 2581;
+const TAKE_LINES = {
+  7738: "You take some tea leaves.",
+  1927: "You take a bucket of milk.",
+  1944: "You take an egg.",
+  1933: "You take some flour.",
+  1942: "You take a potato.",
+  1550: "You take a garlic bulb.",
+  1957: "You take an onion.",
+  1985: "You take some cheese.",
+  7688: "You take a kettle.",
+  7702: "You take a teapot.",
+  7714: "You take a teapot.",
+  7726: "You take a teapot.",
+  7728: "You take a cup.",
+  7732: "You take a cup.",
+  7735: "You take a cup.",
+  1919: "You take a beer glass.",
+  1887: "You take a cake tin.",
+  1923: "You take a bowl.",
+  2313: "You take a pie dish.",
+  1931: "You take a pot.",
+  1949: "You take a chef's hat.",
+};
 
 function kitchenFurniture(event) {
   const house = House.houseFor(event.player);
@@ -31,7 +58,11 @@ function take(player, itemId) {
     player.sendMessage("You don't have enough inventory space.");
     return;
   }
+  const line = TAKE_LINES[itemId];
+  if (line) player.getPacketSender().sendTypedMessage(ChatType.SPAM, line);
+  player.performAnimation(new Animation(TAKE_SEQ));
   player.getInventory().adds(itemId, 1);
+  player.getPacketSender().sendSound(TAKE_SOUND, 0, 0);
 }
 
 function search(event) {

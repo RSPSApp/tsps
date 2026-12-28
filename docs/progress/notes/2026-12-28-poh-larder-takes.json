@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-28, branch fix/poh-larder-takes: taking an item from a POH larder or shelf now sends the item's spam line (\"You take some tea leaves.\", \"You take a bucket of milk.\", \"You take an egg.\", \"You take some flour.\", \"You take a potato.\", \"You take a garlic bulb.\", \"You take an onion.\", \"You take some cheese.\"), plays poh_larder_examine and synth 2581 on the same tick as the item arrives (rsprox 268 ticks 1217-1433). Before, takes were silent. Shelf items follow the same shape; no capture takes from a shelf. Verified by server/tests/construction-larder-takes.test.cjs (3/3) and server/tests/tea-cooking.test.cjs (5/5). Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Kitchen.Construction.js",
+    "server/tests/construction-larder-takes.test.cjs"
+  ]
+}

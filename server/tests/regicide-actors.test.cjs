@@ -127,3 +127,22 @@ test("another player at the same places: each has their own scene, and a click o
   assert.equal(h.shown(b), null);
   assert.equal(h.stage(a), 2);
 });
+
+for (const lines of [0, 2]) test(`nearby relocation after ${lines} lines restarts the ambush without leaving the exit`, async (t) => {
+  const f = await challenge(t);
+  for (let i = 0; i < lines; i++) await h.continueLine(f);
+  until(f, () => h.shown(f));
+  const old = elves(f);
+  move(f, [2313, 3216, 0]);
+  await h.continueLine(f);
+  h.ticks(f, 2);
+  assert.equal(elves(f).length, 0);
+  assert.equal(h.shown(f), null);
+  until(f, () => h.shown(f)?.npcId === NPC.IDRIS, 50);
+  assert.equal(elves(f).length, 1);
+  assert.ok(!old.includes(elves(f)[0]));
+  await STAY.Escape(f);
+  await h.talk(f, elves(f)[0]);
+  assert.equal(h.shown(f)?.npcId, NPC.IDRIS);
+  logout(f);
+});

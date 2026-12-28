@@ -198,10 +198,15 @@ function register(api, common, talk) {
     if (!anywhere && !inExitArea(at)) return;
     const idris = spawn(player, NPC.IDRIS, [at.getX() + 2, at.getY() + 2, 0]);
     if (!idris) return;
-    const scene = { idris };
+    const scene = { idris }, serial = player.getTeleportSerial();
     elves.set(player, scene);
     const watch = () => {
       if (elves.get(player) !== scene || stage(player) !== STAGE.STARTED) return;
+      if (player.getTeleportSerial() !== serial) {
+        removeElves(player);
+        if (inExitArea(player.getLocation())) login({ player });
+        return;
+      }
       if (!Object.values(scene).every((npc) => !npc || common.present(player, npc))) return removeElves(player);
       common.later(player, 1, watch);
     };

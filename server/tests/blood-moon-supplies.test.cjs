@@ -82,6 +82,19 @@ test("the palace's supply table is left alone until Sugadinti sends the player t
   }
 });
 
+test("the supplies, Spines and castle finds stay out of the bank, and what may be banked goes in", (t) => {
+  const { Bank, ItemIdentifiers: I } = h.core;
+  const kept = [I.MYSTERIOUS_JERKY, I.PUTRID_STICKY_POTION_4_, I.SPINE, I.MYRMEL_KEY];
+  const f = h.actor(t, { at: [2960, 7820, 0], stage: 50, items: [...kept, I.HALLOWED_FLAIL, I.SHARK] });
+  const banked = (id) => f.player.getBanks().some((tab) => tab?.contains(id));
+  f.messages.length = 0;
+  Bank.depositItems(f.player, f.player.getInventory(), true);
+  assert.deepEqual(kept.filter((id) => banked(id) || !f.player.getInventory().contains(id)), []);
+  assert.ok(banked(I.SHARK) && banked(I.HALLOWED_FLAIL));
+  // rsprox 239/4288 tick 17987
+  assert.deepEqual(f.messages.map((m) => m.text), ["A magical force prevents you from banking this item!"]);
+});
+
 test("the hall's defenders start with a hammer and 40 healing potions, and the rest are taken as it falls", (t) => {
   const { ItemIdentifiers: I } = h.core;
   const DEFENCE = `${Q}siege-defence`;

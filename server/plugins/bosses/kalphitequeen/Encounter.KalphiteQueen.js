@@ -1,4 +1,5 @@
 // Kalphite Queen encounter. Evidence: docs/kalphite-queen.md.
+const IronmanRooms = require("./Ironman.KalphiteQueen");
 let core;
 let api;
 let CRAWLING, AIRBORNE, KQ_IDS, KQ_WORKER;
@@ -352,8 +353,10 @@ function ropePlaced(player, chamber) {
 }
 
 function sendRopes(player, chamber) {
-  const value = ropePlaced(player, chamber) ? 1 : 0;
+  const placed = ropePlaced(player, chamber);
   for (const name of ROPE_VARBITS[chamber ? "chamber" : "surface"]) {
+    // An Ironman's own rope is the tunnel with two ways down (rsprox 227/01864 tick 1193).
+    const value = placed ? (name === "kalphite_chamber_entrance" && IronmanRooms.isIronman(player) ? 2 : 1) : 0;
     player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId(name), value);
   }
 }
@@ -441,6 +444,9 @@ function inChamber(at) {
  * The chamber is used, after the Wiki's 2015 update note ("other players currently in the boss
  * room"); its 2017 note ("currently inside the lair") fits either reading.
  *
+ * That recorder was an Ironman with the braziers lit, so what they counted is the Ironmen's shared room
+ * (Ironman.KalphiteQueen.js); a private room is nobody's to look into.
+ *
  * Ours: none and two or more fill the same sentence (digits, as the scrying pool's captured count
  * does).
  */
@@ -454,21 +460,36 @@ function lookInside({ player, object }) {
   const id = object.getId();
   if (!CHAMBER_TUNNELS.has(id) && id !== CHAMBER_ROPE_TUNNEL) return false;
   let count = 0;
-  core.World.getPlayers().forEach((other) => {
-    if (other && inChamber(other.getLocation())) count++;
+  if (IronmanRooms.isIronman(player)) count = IronmanRooms.sharedCount();
+  else core.World.getPlayers().forEach((other) => {
+    if (other && !other.getPrivateArea?.() && inChamber(other.getLocation())) count++;
   });
   player.sendMessage(lookInsideText(count));
 }
 
 /** Down the Queen's roped tunnel; a league character carrying the echo orb is asked first ("echo-boss:entry"). */
-function enterChamber({ player, object }) {
+function enterChamber({ player, object }, isPrivate = false) {
   const at = object?.getLocation?.();
   // The menu's No comes later: the rope may have gone by then.
   const roped = () => !at || ropePlaced(player, true)
     || core.ObjectManager.objectsAt(at).some((loc) => loc.getId() === CHAMBER_ROPE_TUNNEL);
-  const entry = { player, boss: "kalphite-queen", enter: () => roped() && player.moveTo(new core.Location(...CHAMBER_ENTRANCE)), handled: false };
+  const entry = { player, boss: "kalphite-queen", enter: () => roped() && descend(player, isPrivate), handled: false };
   api.emitCustomEvent("echo-boss:entry", entry);
   if (!entry.handled) entry.enter();
+}
+
+/** An Ironman never comes down to the public chamber; nobody else has a private way. */
+function descend(player, isPrivate) {
+  if (IronmanRooms.isIronman(player)) IronmanRooms.enter(player, isPrivate);
+  else player.moveTo(new core.Location(...CHAMBER_ENTRANCE));
+}
+
+/** "Climb-down (private)", on the tied rope or an Ironman's own. */
+function enterPrivate(event) {
+  const { player, object } = event;
+  const id = object.getId();
+  if (!IronmanRooms.isIronman(player) || (id !== CHAMBER_ROPE_TUNNEL && !(CHAMBER_TUNNELS.has(id) && ropePlaced(player, true)))) return false;
+  enterChamber(event, true);
 }
 
 function onLogin({ player }) {
@@ -535,6 +556,7 @@ function attach(pluginApi) {
   api.persistAttribute(SURFACE_ROPE_ATTRIBUTE, false);
   api.persistAttribute(CHAMBER_ROPE_ATTRIBUTE, false);
   api.onPlayerLogin(onLogin);
+  api.onCustomEvent("ironman:mode-changed", ({ player }) => { if (ropePlaced(player, true)) sendRopes(player, true); });
   api.onNpcBeforeDeath(transformFirstForm);
   api.onCustomEvent("combat:damage-apply", holdMoltDamage);
   api.onNpcDeath(awardConditionalDrops);
@@ -542,9 +564,11 @@ function attach(pluginApi) {
   api.onCombatHitRoll(forceKqAccuracy);
   api.onCombatHitRoll(hatchWorker);
   api.onItemOnObject(attachSurfaceRope, { noted: false });
-  api.onObjectInteraction("Tunnel entrance", { "Climb-down": enterLair, "Look-inside": lookInside });
+  api.onObjectInteraction("Tunnel entrance", {
+    "Climb-down": enterLair, "Climb-down (normal)": enterLair, "Climb-down (private)": enterPrivate, "Look-inside": lookInside,
+  });
   api.onObjectInteraction("Rope", { "Climb-up": climbRope });
-  api.onObjectFirstClick(CHAMBER_ROPE_TUNNEL, enterChamber);
+  api.onObjectFirstClick(CHAMBER_ROPE_TUNNEL, (event) => enterChamber(event));
   api.registerNpcCombatMethodProvider(KQ_IDS, KalphiteQueenCombat, { singleton: false });
 }
 

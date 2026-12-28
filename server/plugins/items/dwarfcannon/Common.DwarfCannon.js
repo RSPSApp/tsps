@@ -64,10 +64,12 @@ function kindOfPart(itemId) {
 const usernameOf = (player) => player.getUsername();
 const cannonOf = (player) => cannons.get(usernameOf(player)) ?? null;
 
-/** The cannon whose loc `object` is, if any. */
+/** The cannon whose loc `object` is, if any: in the same private area, since two rooms can share their tiles. */
 function cannonAt(object) {
   const at = object.getLocation?.() ?? object;
+  const area = object.getPrivateArea?.() ?? null;
   for (const cannon of cannons.values()) {
+    if (cannon.area !== area) continue;
     if (cannon.sw.getX() === at.getX() && cannon.sw.getY() === at.getY() && cannon.sw.getZ() === at.getZ()) return cannon;
   }
   return null;
@@ -149,14 +151,15 @@ function clearVars(player, wasBroken = false) {
   sender.sendConfig(Data.VARP.BALLS, 0).sendConfig(Data.VARP.STAGE, 0).sendConfig(Data.VARP.FIRING, 0);
 }
 
-/** Players near the cannon, who see its animations. */
+/** Players near the cannon, in its private area or the open world with it, who see its animations. */
 function viewers(cannon) {
-  return [...core.World.getPlayers()].filter((p) => p && p.getLocation().getZ() === cannon.sw.getZ()
+  return [...core.World.getPlayers()].filter((p) => p && core.ObjectManager.viewedArea(p) === cannon.area && p.getLocation().getZ() === cannon.sw.getZ()
     && p.getLocation().isWithinDistance(cannon.centre, 15));
 }
 
-function areaSound(at, soundId) {
-  core.Sounds.playAreaSound({ soundId, x: at.getX(), y: at.getY(), level: at.getZ(), radius: 10 });
+/** `area`: the private area it is heard in, null for the open world. */
+function areaSound(at, soundId, area = null) {
+  core.Sounds.playAreaSound({ soundId, source: { getPrivateArea: () => area }, x: at.getX(), y: at.getY(), level: at.getZ(), radius: 10 });
 }
 
 function animate(cannon, animationId) {
@@ -167,7 +170,7 @@ function animate(cannon, animationId) {
 /** Replaces the cannon's loc (a part added, broken, repaired). */
 function setLoc(cannon, id) {
   if (cannon.object) core.ObjectManager.deregister(cannon.object, true);
-  cannon.object = new core.GameObject(id, cannon.sw.clone(), 10, 0, null);
+  cannon.object = new core.GameObject(id, cannon.sw.clone(), 10, 0, cannon.area);
   core.ObjectManager.register(cannon.object, true);
 }
 

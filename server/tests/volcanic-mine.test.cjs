@@ -388,6 +388,17 @@ test('water: a throw hardens lava for 74 + 65 + 10 ticks; the channel is refused
   assert.equal(Mine.onChannel(game, [3805, 10140, 1]), true);
 });
 
+test('water: before the start the whole of the boulder\'s way is refused', () => {
+  const p = enter();
+  const game = Game.gameOf(p);
+  assert.equal(game.boulders.length, 0, 'still in the lobby');
+  p.moveTo(game.area.at([3803, 10130, 1]));
+  p.__vmFacing = [1, 0];
+  hooks.items['Heat-proof vessel']['Throw-water']({ player: p });
+  assert.equal(p.messages.at(-1), 'It would be unwise to block the channel by hardening the lava there.');
+  assert.equal(game.lava?.get(Common.key(3804, 10130, 1)), undefined);
+});
+
 test('water: only the way the boulder still has to go is refused, so it can be mined from beside it (recorded)', () => {
   const p = enter();
   const game = Game.gameOf(p);
@@ -409,7 +420,12 @@ test('water: only the way the boulder still has to go is refused, so it can be m
   assert.equal(Mine.onChannel(game, [3805, 10145, 1]), true, 'ahead');
   assert.equal(Mine.onChannel(game, [3804, 10145, 1]), false, 'the large boulder is narrower');
   assert.equal(Mine.onChannel(game, [3805, 10130, 1]), false, 'behind');
-  assert.equal(Mine.onChannel(game, [3807, 10195, 1]), false, 'past the last stop');
+  // rsprox 227/1858, tick 708: refused with the player at (3809,10204).
+  for (const y of [10192, 10196, 10204, 10205]) {
+    assert.equal(thrown([3809, y, 1], [-1, 0]), false, `the tiny boulder's way at ${y}`);
+    assert.equal(p.messages.at(-1), 'It would be unwise to block the channel by hardening the lava there.');
+  }
+  assert.equal(Mine.onChannel(game, [3808, 10211, 1]), false, 'past its end');
 });
 
 test('the boulder: chips (+1, 5 XP), a fragment by the Wiki odds, and the giant floats to (3804,10133)', () => {

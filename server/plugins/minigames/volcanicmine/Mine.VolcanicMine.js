@@ -232,10 +232,22 @@ function lavaAt(game, tile) {
   return game.area.getTemplateObjects(game.area.at(tile)).some((o) => o.getId() === Common.data.locs.lava);
 }
 
+/** Before the start the central boulder is still to be let go: all of its way is ahead. */
+const TO_COME = Object.freeze([{ channel: "central", stage: 0, done: false }]);
+
+/** Whether the tiny boulder floats over a tile: on from the small one's stop, as wide as that one (refused in rsprox 227/1858, tick 708). */
+function onTinyWay([x, y, z]) {
+  const { stages, tiny, widths } = Common.data.boulder;
+  const [west, south, plane] = stages.at(-1).tile;
+  return z === plane && x >= west && x < west + widths.at(-1) && y >= south && y <= tiny.to[1];
+}
+
 /** Whether a tile is in the way a boulder still has to go: each stretch is as wide as the boulder that floats it, and what it has passed is free. */
-function onChannel(game, [x, y, z]) {
+function onChannel(game, tile) {
+  const [x, y, z] = tile;
   const { widths } = Common.data.boulder;
-  return (game.boulders ?? []).some((boulder) => {
+  const boulders = game.boulders?.length ? game.boulders : TO_COME;
+  return onTinyWay(tile) || boulders.some((boulder) => {
     const stops = Boulder.stageTiles(boulder.channel);
     return !boulder.done && stops.some(([west, south, plane], stage) => {
       if (stage < boulder.stage || plane !== z || x < west || x >= west + widths[stage]) return false;

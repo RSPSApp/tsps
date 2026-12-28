@@ -695,9 +695,9 @@ no entry for these four from either, so none of them is captured.
 Royal Trouble answered the dungeon's crevices during the quest only, and the hole in Etceteria (15203) had no code, so
 from the quest's completion on neither end led in, though the dungeon stays open
 ([Wiki](https://oldschool.runescape.wiki/w/Miscellania_and_Etceteria_dungeon?oldid=15395716)). The crevices
-(15186, 15187, 15194, 15195) and the tunnel's way out (15189) are now the quest's until it is complete and have rows
-from then on; the quest still asks for the Agility level on the ways in. The Giant Sea Snake's crevice (15196) stays the
-quest's, and shut. The rope up from the snake's lair (15193) is the quest's in every state, so its row is not used: from
+(15186, 15187, 15194, 15195) and the tunnel (15188, 15189) are the quest's in every state, so their rows are not used:
+the quest plays the animations and the squeeze_out sound (2490) a row has no field for, and asks for the Agility level on
+the ways in. The Giant Sea Snake's crevice (15196) is the quest's too, and shut once the quest is done. The rope up from the snake's lair (15193) is the quest's in every state, so its row is not used: from
 the snake's death on, completion included, it climbs with "You climb up the rope." and seq 828 to 2620,3864, as
 recording 91 does at t21900.
 

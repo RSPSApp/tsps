@@ -6,6 +6,8 @@
  * calls down (the Wiki's "I've thrown down a rope - you sounded like you were trapped in there."). Leagues V recording 91
  * (t21893-t21894) has all of it. The rope up is a climb, "You climb up the rope." with seq 828, landing on 2620,3864
  * (91 t21900), during the quest and after it.
+ * The crevices and the tunnel on the way there play squeeze_in (2489) and squeeze_out (2490) with their animations as
+ * 91 and main-game 243/975876 have them.
  */
 const { after, before, test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -17,7 +19,7 @@ const GUARD_CALL = "Hello down there! Are you all right?";
 const ROCKS_LINE = "As you squeeze through the crack in the wall, rocks tumble behind you.";
 
 h.key = "royal_trouble";
-before(() => h.setup([[2617, 10272], [2620, 3864]], { definitions: true }));
+before(() => h.setup([[2505, 10281], [2585, 10259], [2617, 10272], [2620, 3864]], { definitions: true }));
 after(() => h.teardown());
 
 const afterTheSnake = (t, at) => h.actor(t, { stage: 20, at, attributes: { [MISC]: SNAKE_KILLED } });
@@ -70,4 +72,55 @@ test("after the quest the rope is the same climb: one line, seq 828, 2620,3864",
   assert.deepEqual(tile(f), [2620, 3864]);
   assert.equal(f.messages.filter(({ text }) => text === "You climb up the rope.").length, 1);
   assert.equal(animated(f, 828).length, 1);
+});
+
+const CRACK_LINE = "You squeeze through the crack in the wall.", TUNNEL_LINE = "You squeeze through the small hole in the wall.";
+/** Clicks the loc and gives, by ticks from its line, the animations and squeeze sounds and the tick the player is across. */
+async function crossing(f, [id, [x, y]], line, to) {
+  await h.dispatch(f, { type: "object_option", id, x, y, clickType: 1 });
+  let across = null;
+  for (let i = 0; i < 10; i++) {
+    if (across === null && String(tile(f)) === String(to)) across = f.tick;
+    h.tick(f);
+  }
+  const said = f.messages.filter(({ text }) => text === line);
+  assert.equal(said.length, 1, JSON.stringify(f.messages));
+  const from = said[0].tick;
+  return {
+    across: across - from,
+    animations: f.animations.filter((a) => a.tick >= from && a.id > 0).map((a) => [a.tick - from, a.id]),
+    sounds: [2489, 2490].map((sound) => sounds(f, sound).map((c) => c.tick - from)),
+  };
+}
+
+for (const [name, stage] of [["during the quest", () => 20], ["after it", () => h.quest().completionValue]]) {
+  test(`the first crevice, ${name}: line, move, seq 2595, squeeze_in and squeeze_out in one tick (91 t21336, 243/975876 t3543)`, async (t) => {
+    const f = h.actor(t, { stage: stage(), at: [2505, 10280, 0], attributes: { "royal-trouble:used-mining-prop": true } });
+    f.player.getSkillManager().setMaxLevels(h.core.Skill.AGILITY, 99).setCurrentLevels(h.core.Skill.AGILITY, 99);
+    const in1 = await crossing(f, [15186, [2505, 10281]], CRACK_LINE, [2505, 10283]);
+    assert.deepEqual(in1, { across: 0, animations: [[0, 2595]], sounds: [[0], [0]] });
+  });
+
+  test(`the tunnel, ${name}: line, seq 2796 and squeeze_in, a tick later across with 2796 and squeeze_out (91 t21451, 243/975876 t3686)`, async (t) => {
+    const f = h.actor(t, { stage: stage(), at: [2510, 10287, 1] });
+    f.player.getSkillManager().setMaxLevels(h.core.Skill.AGILITY, 99).setCurrentLevels(h.core.Skill.AGILITY, 99);
+    const played = { across: 1, animations: [[0, 2796], [1, 2796]], sounds: [[0], [1]] };
+    assert.deepEqual(await crossing(f, [15188, [2511, 10287]], TUNNEL_LINE, [2514, 10291]), played);
+    f.messages.length = f.animations.length = f.calls.length = 0;
+    assert.deepEqual(await crossing(f, [15189, [2514, 10290]], TUNNEL_LINE, [2510, 10287]), played, "and back");
+  });
+}
+
+test("into the snake's lair: line, seq 2594 and squeeze_in, a tick later 2616,10274 with 2595 and squeeze_out (91 t21862, 243/975876 t4243)", async (t) => {
+  const f = afterTheSnake(t, [2617, 10271, 0]);
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.AGILITY, 99).setCurrentLevels(h.core.Skill.AGILITY, 99);
+  assert.deepEqual(await crossing(f, [15196, [2617, 10272]], CRACK_LINE, [2616, 10274]),
+    { across: 1, animations: [[0, 2594], [1, 2595]], sounds: [[0], [1]] });
+});
+
+test("into the teenagers' scene: line, move, seq 2594 and squeeze_in, with no squeeze_out (91 t21570, 243/975876 t3895)", async (t) => {
+  const f = h.actor(t, { stage: 20, at: [2585, 10259, 0], attributes: { "royal-trouble:chapters": 5, "royal-trouble:diary-read": true } });
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.AGILITY, 99).setCurrentLevels(h.core.Skill.AGILITY, 99);
+  assert.deepEqual(await crossing(f, [15194, [2585, 10260]], CRACK_LINE, [2571, 10276]),
+    { across: 0, animations: [[0, 2594]], sounds: [[0], []] });
 });

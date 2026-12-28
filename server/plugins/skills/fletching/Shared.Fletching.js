@@ -450,8 +450,22 @@ function sendBatchMessage(player, recipe, amount) {
   if (message) player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, formatMessage(message, amount, recipe));
 }
 
-/** One batch: checks, materials out, product in, XP, animation, sound and message. Returns the amount made, or 0. */
-function makeBatch(player, wholeRecipe, via, provenance = null, reportMessage = true) {
+/**
+ * The total `batches` sets of a fixed-yield recipe make: full sets, and the last partial set when
+ * the action reaches it (darts report this total on the first set, before its XP).
+ */
+function plannedBatchTotal(player, recipe, batches) {
+  if (batches <= 0) return 0;
+  const full = fullBatches(player, recipe);
+  if (batches <= full) return batches * recipe.amount;
+  return full * recipe.amount + partialSize(player, recipe);
+}
+
+/**
+ * One batch: checks, materials out, product in, XP, animation, sound and message. Returns the amount
+ * made, or 0. `messageAmount` overrides the chat line's amount; null silences this set's line.
+ */
+function makeBatch(player, wholeRecipe, via, provenance = null, messageAmount = undefined) {
   if (fletchingLevel(player) < wholeRecipe.level) {
     player.sendMessage(`You need a Fletching level of at least ${wholeRecipe.level} to do this.`);
     return 0;
@@ -473,7 +487,7 @@ function makeBatch(player, wholeRecipe, via, provenance = null, reportMessage = 
   player.getInventory().addItem(new core.Item(recipe.outputId, amount));
   animate(player, recipe);
   if (recipe.sound) core.Sounds.sendSound(player, recipe.sound);
-  if (reportMessage) sendBatchMessage(player, recipe, amount);
+  if (messageAmount !== null) sendBatchMessage(player, recipe, messageAmount ?? amount);
   const xp = recipe.xpEach != null ? recipe.xpEach * amount : recipe.xp;
   if (xp > 0) {
     player.getSkillManager().addExperiences(core.Skill.FLETCHING,
@@ -564,26 +578,23 @@ function createTask(player, recipe, batches, via, provenance) {
       const delayKnifeSaving = this.remaining === batches && recipe.outputId === core.ItemIdentifiers.ARROW_SHAFT;
       this.nextTick = this.ticks + interval(player, recipe, delayKnifeSaving);
       const actions = actionsPerCycle(player, recipe);
-      // Darts report one line for the action's total (rsprox 234/3276 tick 7869); bolts keep one per set.
-      const reportTotal = recipe.group === "darts";
-      let made = 0;
-      let stopped = false;
+      // Darts report the action's total on the first set, before its XP (rsprox 234/3276 tick 7869).
+      const dartTotal = recipe.group === "darts"
+        ? plannedBatchTotal(player, recipe, Math.min(actions, this.remaining, batchesAvailable(player, recipe)))
+        : null;
+      let firstSet = dartTotal !== null;
       for (let done = 0; done < actions; done++) {
-        const amount = makeBatch(player, recipe, via, provenance, !reportTotal);
-        if (!amount) {
+        const messageAmount = dartTotal === null ? undefined : firstSet ? dartTotal : null;
+        if (!makeBatch(player, recipe, via, provenance, messageAmount)) {
           stopFletching(player, done === 0);
-          stopped = true;
-          break;
+          return;
         }
-        if (reportTotal) made += amount;
+        firstSet = false;
         if (--this.remaining <= 0 || batchesAvailable(player, recipe) <= 0) {
           stopFletching(player);
-          stopped = true;
-          break;
+          return;
         }
       }
-      if (reportTotal && made > 0) sendBatchMessage(player, recipe, made);
-      if (stopped) return;
     }
   }
   return new FletchingTask();
@@ -697,15 +708,16 @@ function handlePair(player, usedId, usedWithId) {
       stopFletching(player);
       // The instant path (darts and bolts by default) makes as many as content asks for in the one click.
       const actions = actionsPerCycle(player, recipe);
-      // Darts report one line with the action's total (rsprox 234/3276 ticks 7869, 8069, 8087).
-      const reportTotal = recipe.group === "darts";
-      let made = 0;
+      // Darts report the action's total on the first set, before its XP (rsprox 234/3276 ticks 7869, 8069, 8087).
+      const dartTotal = recipe.group === "darts"
+        ? plannedBatchTotal(player, recipe, Math.min(actions, batchesAvailable(player, recipe)))
+        : null;
+      let firstSet = dartTotal !== null;
       for (let done = 0; done < actions && batchesAvailable(player, recipe) > 0; done++) {
-        const amount = makeBatch(player, recipe, via, provenance, !reportTotal);
-        if (!amount) break;
-        if (reportTotal) made += amount;
+        const messageAmount = dartTotal === null ? undefined : firstSet ? dartTotal : null;
+        if (!makeBatch(player, recipe, via, provenance, messageAmount)) break;
+        firstSet = false;
       }
-      if (reportTotal && made > 0) sendBatchMessage(player, recipe, made);
       return true;
     }
     if (batchesAvailable(player, recipe) === 1) {

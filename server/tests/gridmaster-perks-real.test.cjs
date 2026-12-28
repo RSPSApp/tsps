@@ -15,6 +15,7 @@ const { PLAYER_PROFILES } = require("../dist/game/entity/impl/player/persistence
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { TaskManager } = require("../dist/game/task/TaskManager");
 const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
+const { SkillManager } = require("../dist/game/content/skill/SkillManager");
 const { ItemIdentifiers: I } = require("../dist/util/ItemIdentifiers");
 const { Item } = require("../dist/game/model/Item");
 const Data = require("../plugins/modes/gridmaster/Data.GridMaster");
@@ -182,6 +183,36 @@ test("Production Prodigy: Grid Master's unlock batches headless arrows, arrows, 
   assert.deepEqual(makeX.spam, ["You finish making 100 darts."], "Make-X makes the same one line");
   f.p.getPacketSender().sendVarbit(CacheDefinitions.getVarbitId("option_fletch_dart_or_bolt_makex"), 0);
   make(I.JAVELIN_SHAFT, I.BRONZE_JAVELIN_TIPS, I.BRONZE_JAVELIN, "javelins");
+});
+
+test("Production Prodigy: a batched dart action's line comes before its level-up message, one click and Make-X", (t) => {
+  const core = PluginManager.getCoreApi();
+  const I = core.ItemIdentifiers;
+  const make = (makeX) => {
+    const f = character(t, "Production Prodigy");
+    const skills = f.p.getSkillManager();
+    skills.setMaxLevels(core.Skill.FLETCHING, 2, false);
+    skills.setCurrentLevels(core.Skill.FLETCHING, 2, false);
+    skills.setExperiences(core.Skill.FLETCHING, SkillManager.getExperienceForLevel(2), false);
+    if (makeX) f.p.getPacketSender().sendVarbit(CacheDefinitions.getVarbitId("option_fletch_dart_or_bolt_makex"), 1);
+    f.p.getInventory().resetItems();
+    f.p.setCreationMenu(null);
+    f.p.getInventory().adds(I.BRONZE_DART_TIP, 100).adds(I.FEATHER, 100);
+    Fletching.handlePair(f.p, I.BRONZE_DART_TIP, I.FEATHER);
+    const menu = f.p.getCreationMenu();
+    if (menu) {
+      menu.execute(I.BRONZE_DART, 28);
+      f.p.setCreationMenu(null);
+    }
+    for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
+    assert.equal(f.p.getInventory().getAmount(I.BRONZE_DART), 100);
+    const line = f.out.indexOf("spam: You finish making 100 darts.");
+    const levelUp = f.out.findIndex((entry) => /^game: Congratulations, you've just advanced your Fletching level\./.test(entry));
+    assert.ok(line >= 0, f.out.join(" | "));
+    assert.ok(levelUp > line, `the dart line precedes the level-up: ${f.out.join(" | ")}`);
+  };
+  make(false);
+  make(true);
 });
 
 test("Combat Achievements: complete-all completes every task silently through the real listener", (t) => {

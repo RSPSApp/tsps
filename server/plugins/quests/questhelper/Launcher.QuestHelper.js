@@ -41,9 +41,10 @@ const HEAP_MB=768;
 const JAVA_OPTION_VARIABLES=['JAVA_TOOL_OPTIONS','JDK_JAVA_OPTIONS','_JAVA_OPTIONS'];
 /** The bridge's heap limit as a Java argument; none when the admin's own Java options set one. */
 function heapArguments(env){
-  if(!env.QUEST_HELPER_HEAP_MB&&JAVA_OPTION_VARIABLES.some(name=>/-Xmx|MaxRAMPercentage|MaxHeapSize/.test(env[name]??'')))return [];
-  const asked=Number(env.QUEST_HELPER_HEAP_MB);
-  return [`-Xmx${Number.isInteger(asked)&&asked>0?asked:HEAP_MB}m`];
+  const asked=Number(env.QUEST_HELPER_HEAP_MB),chosen=Number.isInteger(asked)&&asked>0;
+  // A command-line limit would win over all of these but _JAVA_OPTIONS.
+  if(!chosen&&JAVA_OPTION_VARIABLES.some(name=>/-Xmx|MaxRAMPercentage|MaxHeapSize/.test(env[name]??'')))return [];
+  return [`-Xmx${chosen?asked:HEAP_MB}m`];
 }
 
 class QuestHelperLauncher {

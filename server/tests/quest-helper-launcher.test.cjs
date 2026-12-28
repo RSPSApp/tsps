@@ -214,8 +214,11 @@ test('the bridge the server starts has a heap limit, and an admin can choose ano
  assert.deepEqual(await heapOf({}),['-Xmx768m']);
  assert.deepEqual(await heapOf({QUEST_HELPER_HEAP_MB:'1536'}),['-Xmx1536m']);
  assert.deepEqual(await heapOf({QUEST_HELPER_HEAP_MB:'lots'}),['-Xmx768m']);
- // A limit in Java's own variables stays: one on the command line would win over it.
+ // A limit in Java's own variables stays: one on the command line would win over the first two.
  for(const name of ['JAVA_TOOL_OPTIONS','JDK_JAVA_OPTIONS','_JAVA_OPTIONS'])for(const option of ['-Xmx2g','-XX:MaxRAMPercentage=10','-XX:MaxHeapSize=1g'])
   assert.deepEqual(await heapOf({[name]:`-Dx=1 ${option}`}),[],`${name} ${option}`);
  assert.deepEqual(await heapOf({JAVA_TOOL_OPTIONS:'-Dx=1'}),['-Xmx768m']);
+ // A value that can't be used is as good as none: it does not take the admin's own limit away.
+ for(const value of ['0','-1','lots','512m'])assert.deepEqual(await heapOf({QUEST_HELPER_HEAP_MB:value,JAVA_TOOL_OPTIONS:'-Xmx2g'}),[],value);
+ assert.deepEqual(await heapOf({QUEST_HELPER_HEAP_MB:'1536',JAVA_TOOL_OPTIONS:'-Xmx2g'}),['-Xmx1536m']);
 });

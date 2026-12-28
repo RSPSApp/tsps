@@ -51,7 +51,7 @@ before(() => {
     onNpcDialogueCondition: (fn) => { hooks.condition = fn; },
     onItemAction: (name, actions) => { nativeItems.onItemAction(name, actions); for (const [op, fn] of Object.entries(actions)) hooks.items.set(`${name}:${op}`, fn); },
     onItemOnPlayer: (fn) => PluginManager.createApi("SoulWarsBandageNative").onItemOnPlayer(fn),
-    onNpcHitModify: (fn) => { hooks.hit = fn; },
+    onNpcHitModify: (fn) => { const before = hooks.hit; hooks.hit = before ? (event) => { before(event); fn(event); } : fn; },
     onNpcDeath: (fn) => { (hooks.npcDeath ??= []).push(fn); },
     onItemOnNpc: (fn) => { (hooks.itemOnNpc ??= []).push(fn); },
     onPlayerDeath: (fn) => hooks.death.push(fn),
@@ -169,6 +169,7 @@ function fakePlayer({ combat = 100, total = 1500, at = new Location(2192, 2842, 
         clearHintArrow: () => { p.hint = null; return sender; },
         sendPositionalHint: (tile) => { p.hint = { tile }; return sender; },
         sendEntityHint: (npc) => { p.hint = { npc }; return sender; },
+        sendPlayerOption: (slot, option) => { (p.playerOptions ??= new Map()).set(slot, option); return sender; },
         sendMultiIcon: () => sender, sendInterfaceRemoval: () => sender,
         sendGlobalGraphic: (graphic, tile) => { (p.globalGraphics ??= []).push({ id: graphic.getId(), tile }); return sender; },
       };
@@ -474,6 +475,21 @@ test("a death: no items lost, bones dropped, back in the team's graveyard as a g
   assert.ok(Common.data.graveyards.east.respawn.some(([rx, ry]) => rx === gx && ry === gy), 'the held graveyard');
 });
 
+test("players get \"Attack\" on each other for the length of a game, and lose it while a ghost (rsprox 79, 3277)", () => {
+  const { game, players } = startGame(2);
+  const [a, b] = players;
+  const attack = (p) => [...(p.playerOptions ?? [])].some(([, option]) => option === 'Attack');
+  assert.deepEqual(players.map(attack), [true, true], 'from the start');
+  for (const fn of hooks.death) fn({ player: a, killer: b, handled: false });
+  assert.deepEqual(players.map(attack), [false, true], 'not as a ghost');
+  ticks(17);
+  assert.deepEqual(players.map(attack), [true, true], 'back with the body');
+  for (let i = 0; i < 5; i++) game.scored('red');
+  ticks(2);
+  assert.equal(game.over, true);
+  assert.deepEqual(players.map(attack), [false, false], 'gone with the game');
+});
+
 test('a sanctuary lets the living out only; the ghost waits', () => {
   const { game, players } = startGame(2);
   const [a] = players;
@@ -553,6 +569,25 @@ test('the activity bar falls 3 a tick from 18 ticks in; an empty one removes the
   assert.equal(Match.gameOf(a), null);
   assert.equal(a.messages.at(-1), 'You have been removed from the game for inactivity.');
   assert.equal(Supplies.banned(a), true);
+});
+
+test('what refills the activity bar, as recorded: hits on creatures, supplies, a place taken', () => {
+  const { game, players } = startGame(2);
+  const [a] = players;
+  const npc = { __soulWars: game };
+  const hit = (damage) => hooks.hit({ npc, hit: { getAttacker: () => ({ getAsPlayer: () => a }), getTotalDamage: () => damage, multiplyRolls() {} } });
+  const after = (act) => {
+    game.activity.set(a, 400);
+    act();
+    return game.activity.get(a) - Common.data.activity.drain - 400;
+  };
+  assert.equal(after(() => hit(0)), 10);
+  assert.equal(after(() => hit(7)), 20);
+  assert.equal(after(() => game.active(a, 'supplies')), 75);
+  assert.equal(after(() => game.active(a, 'capture')), 200);
+  hit(7);
+  for (let hits = 0; hits < 40; hits++) hit(7);
+  assert.equal(game.activity.get(a), Common.data.activity.max);
 });
 
 // ------------------------------------------------------------------ the end

@@ -1,0 +1,10 @@
+{
+  "item": "Minigames/Soul Wars",
+  "note": "2026-12-28: players get the Attack option on each other from the start of a game to its end, except while a ghost; without it no client could start a fight. The activity bar is also refilled by a hit on a creature or an avatar (10 for a miss, 20 for damage), a potion of power or bandage (75) and a place taken while standing in it (200), as in rsprox captures 79 and 3277 and local 1000302, 1000426 and 1000427; hits on players refill nothing. Kills, bones, sacrifices and barricades keep their calibrated full refill. Checked by server/tests/soul-wars.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/soulwars/Common.SoulWars.js",
+    "server/plugins/minigames/soulwars/Supplies.SoulWars.js",
+    "server/plugins/minigames/data/soul-wars.json",
+    "server/tests/soul-wars.test.cjs"
+  ]
+}

@@ -19,7 +19,7 @@
  *
  * Not recorded: crossing out of the Myths' Guild (assumed the same, the other way), and the
  * refusal for a player without the quest at any of them; the Wiki gives no line for it either,
- * so REFUSED is our own.
+ * so REFUSED is our own. So is dropping the clicks made while the player faces the barrier: none is recorded.
  */
 
 const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
@@ -30,9 +30,6 @@ const PASS_MESSAGE = "You pass through the barrier.";
 const REFUSED = "You need to complete Dragon Slayer II to pass through the barrier.";
 /** The tick the player stands facing the barrier before the crossing (rsprox 224/01437). */
 const FACE_TICKS = 1;
-
-/** The tick each player last crossed. */
-const crossed = new WeakMap();
 
 let api = null;
 let core = null;
@@ -62,9 +59,7 @@ function across(barrier, x, y, z) {
 function pass(event) {
   if (!isBarrier(event.objectId)) return false;
   const { player, object } = event;
-  // A second Pass sent while they faced the barrier is read on the tick they cross: it is dropped, or it
-  // would walk them straight back.
-  if (ObstacleRunner.isBusy(player) || crossed.get(player) === core.World.processCycle) return true;
+  if (ObstacleRunner.isBusy(player)) return true;
   if (!questComplete(player)) {
     player.sendMessage(REFUSED);
     return true;
@@ -78,8 +73,10 @@ function pass(event) {
     { face: [barrier.x, barrier.y] },
     { wait: FACE_TICKS },
     { msg: { spam: PASS_MESSAGE } },
-    { run: () => crossed.set(player, core.World.processCycle) },
     { walk: [to], tilesPerTick: 2, traversalType: 1, arrive: true },
+    // Held for the rest of this tick: a click made while facing the barrier is read now, and would add its own steps to the
+    // crossing or, on a barrier, walk them straight back.
+    { wait: 1 },
   ]);
   return true;
 }

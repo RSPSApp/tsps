@@ -52,3 +52,40 @@ for (const [what, loc, at, sides] of BARRIERS) {
     }
   }
 }
+
+// Made while the player faces the barrier, so read on the tick they cross.
+for (const [what, loc, at, sides, neighbour] of [
+  [...BARRIERS[0], [2457, 2861]],
+  [...BARRIERS[1], [1968, 8986]],
+  [...BARRIERS[2], [1561, 5075]],
+]) {
+  for (const [way, from, to] of [["one way", sides[0], sides[1]], ["and back", sides[1], sides[0]]]) {
+    const pass = (f, [x, y]) => f.connection.dispatch([{ type: "object_option", id: h.core.CacheDefinitions.getLocId(loc), x, y, clickType: 1 }]);
+    const walk = (f, [x, y]) => f.connection.dispatch([{ type: "move", worldX: x, worldY: y, modifierFlags: 0 }]);
+    const beyond = [to[0] + Math.sign(to[0] - from[0]), to[1] + Math.sign(to[1] - from[1])];
+    for (const run of [false, true]) {
+      test(`${what}, ${way}${run ? " with run on" : ""}: a Pass on the next barrier tile while facing is dropped`, async (t) => {
+        const f = stand(t, [...from, at[2]]), sent = moves(t, f);
+        f.player.setRunning(run);
+        await pass(f, at);
+        h.turn(f);
+        await pass(f, neighbour);
+        for (let i = 0; i < 8; i++) h.turn(f);
+        assert.deepEqual(sent, [{ to, twoTiles: true, movementType: 1, teleport: false }]);
+      });
+
+      test(`${what}, ${way}${run ? " with run on" : ""}: a walk click while facing adds no steps, and one a tick later counts`, async (t) => {
+        const f = stand(t, [...from, at[2]]), sent = moves(t, f);
+        f.player.setRunning(run);
+        await pass(f, at);
+        h.turn(f);
+        await walk(f, beyond);
+        h.turn(f);
+        assert.deepEqual(sent, [{ to, twoTiles: true, movementType: 1, teleport: false }]);
+        await walk(f, beyond);
+        h.turn(f);
+        assert.deepEqual(h.at(f), beyond);
+      });
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "item": "Quests/Dragon Slayer II",
-  "note": "2026-12-28, fix/myths-barrier-walk: the Myths' Guild barriers (bridge and basement) and the Lithkren Vault barriers take the player through with a two-tile step at walking speed, as all twelve recorded crossings do (rsprox 224/01437, 230/00350, 233/00778, 231/00722); it was sent as a teleport. Timing, facing and message are unchanged, and a second Pass sent while facing is still dropped. Verified by server/tests/myths-guild-barrier-walk.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-28, fix/myths-barrier-walk: the Myths' Guild barriers (bridge and basement) and the Lithkren Vault barriers take the player through with a two-tile step at walking speed, as all twelve recorded crossings do (rsprox 224/01437, 230/00350, 233/00778, 231/00722); it was sent as a teleport. Timing, facing and message are unchanged, and any click made while facing is still dropped (ours: none is recorded). Verified by server/tests/myths-guild-barrier-walk.test.cjs. Task statuses unchanged.",
   "parity": {
     "aspects": [
       {

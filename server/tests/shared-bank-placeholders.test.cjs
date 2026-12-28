@@ -154,3 +154,22 @@ test("the family's placeholder counts from another tab, and part of a stack leav
   assert.deepEqual(banked(player), ["0:1823x0", "1:995x1"]);
   assert.deepEqual(player.messages, [ALREADY]);
 });
+
+test("an item with its own placeholder leaves one per stack, as live does for two abyssal tentacles", (t) => {
+  withPlugin(t);
+  const TENTACLE = 12006, PLACEHOLDER = 14006;
+  const player = createPlayer();
+  // Different charges keep the two tentacles in separate stacks; live leaves two placeholders
+  // (rsprox 233/738 t147, t152; 233/771 t39, t383).
+  player.getBank(0).add(new Item(TENTACLE, 1).setMetaValue("abyssal-tentacle", 10000), false);
+  player.getBank(0).add(new Item(TENTACLE, 1).setMetaValue("abyssal-tentacle", 8858), false);
+  assert.equal(player.getBank(0).getValidItems().length, 2);
+  withdraw(player, TENTACLE);
+  assert.deepEqual(player.messages, []);
+  const second = player.getBank(0).getItems().findIndex((item) => item.getId() === TENTACLE && item.getAmount() > 0);
+  Bank.withdraw(player, TENTACLE, second, 1, 0);
+  assert.deepEqual(player.messages, []);
+  assert.deepEqual(banked(player).sort(), [`0:${TENTACLE}x0`, `0:${TENTACLE}x0`]);
+  assert.deepEqual(player.getBank(0).getItems().filter((item) => item.getId() >= 0 && item.getAmount() === 0)
+    .map((item) => Bank.displayItemId(item)), [PLACEHOLDER, PLACEHOLDER]);
+});

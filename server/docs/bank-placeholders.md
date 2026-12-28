@@ -4,7 +4,7 @@ The cache gives many items no placeholder of their own. Live lends some of them 
 
 ## One per family
 
-A bank keeps one placeholder per family, in whichever tab it is. Withdrawing another form while the family's placeholder is already there empties the slot, with the game message "You already have a placeholder for that item." All 131 such withdrawals found in 112 public recordings do this (revisions 228 to 243), among them Watering can(8) in 234/819 t807 and Watering can(1) in 230/2856 t328; the others are jewellery.
+A bank keeps one placeholder per family, in whichever tab it is. Withdrawing another form while the family's placeholder is already there empties the slot, with the game message "You already have a placeholder for that item." All 131 such withdrawals of family forms found in 112 public recordings do this (revisions 228 to 243), among them Watering can(8) in 234/819 t807 and Watering can(1) in 230/2856 t328; the others are jewellery. An item with a cache placeholder of its own and no family is not covered: it leaves one placeholder per stack, so two abyssal tentacles with different charges withdraw to two abyssal tentacle placeholders with no message (233/738 t147, t152; 233/771 t39, t383).
 
 ## Evidence
 

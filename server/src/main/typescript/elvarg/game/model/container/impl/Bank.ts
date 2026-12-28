@@ -160,9 +160,12 @@ export class Bank extends ItemContainer {
 
     /**
      * Whether a bank tab already holds the placeholder `itemId` would leave. A bank keeps one per
-     * family, whichever form left it. The search tab only repeats the others.
+     * family, whichever form left it; an item with a placeholder of its own and no family leaves one
+     * per stack (two abyssal tentacles with different charges leave two). The search tab only repeats
+     * the others.
      */
     public static hasPlaceholder(player: Player, itemId: number): boolean {
+        if (!Bank.placeholderIdentity(itemId)) return false;
         const bankId = Bank.placeholderBankId(itemId);
         if (bankId < 0) return false;
         for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {

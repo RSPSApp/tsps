@@ -14,6 +14,7 @@ const BOSSES = Object.freeze({ scurrius: require("./boss-fighter/data/scurrius.j
 const ENTER_TRIES = 8;
 /** How long a player who died waits for its gear to be handed back before the script ends. */
 const REGEAR_TICKS = 60;
+const DEATH_MESSAGE = "Oh dear, you are dead!";
 
 const near = (at, tile, tiles) => at.z === tile.z && Math.max(Math.abs(at.x - tile.x), Math.abs(at.y - tile.y)) <= tiles;
 const wornNames = (sdk) => sdk.client.read.getEquipment().map((item) => item.name);
@@ -24,9 +25,14 @@ function noteDeath(ctx) {
   ctx.log(`Died (${ctx.state.deaths})`);
 }
 
-async function walkTo(sdk, tile, tolerance, what) {
-  const walked = await sdk.client.actions.walkTo(tile.x, tile.y, tolerance, { z: tile.z });
-  if (!walked.success) throw new Error(`Could not reach ${what}: ${walked.message}`);
+/** The serial of the last death the chat tells of. */
+const lastDeath = (sdk) => sdk.client.read.getChat({ types: ["game"] }).filter(({ text }) => text === DEATH_MESSAGE).at(-1)?.serial ?? 0;
+/** Whether the player died since the last death it dealt with, wherever that was: outside the lair only the chat tells. */
+const diedSince = ({ sdk, state }) => state.diedAt === null && lastDeath(sdk) > state.deathSeen;
+
+async function walkTo(ctx, tile, tolerance, what) {
+  const walked = await ctx.sdk.client.actions.walkTo(tile.x, tile.y, tolerance, { z: tile.z });
+  if (!walked.success && !diedSince(ctx)) throw new Error(`Could not reach ${what}: ${walked.message}`);
 }
 
 /** Goes in by the lair's entrance, answering its question. */
@@ -99,10 +105,12 @@ const bossFighter = {
     state.kills = 0;
     state.deaths = 0;
     state.diedAt = null;
+    state.deathSeen = lastDeath(sdk);
     state.needsRestock = brokenOff || food < Math.min(ctx.params.minFood, state.packedFood);
     state.visit = Fight.inLair(sdk, bossOf(ctx)) ? Fight.newVisit() : null;
   },
   tasks: [
+    { name: "died on the way", when: diedSince, run: noteDeath },
     {
       name: "check supplies",
       when: ({ state }) => state.packedFood === 0 || !state.worn.length,
@@ -143,6 +151,7 @@ const bossFighter = {
         const worn = wornNames(sdk);
         if (state.worn.every((name) => worn.includes(name))) {
           state.diedAt = null;
+          state.deathSeen = lastDeath(sdk);
           state.needsRestock = Supplies.foodCount(sdk) < state.packedFood;
           return undefined;
         }
@@ -159,7 +168,8 @@ const bossFighter = {
       when: ({ state }) => state.needsRestock,
       async run(ctx) {
         const { sdk, state, log } = ctx;
-        await walkTo(sdk, bossOf(ctx).bank, 4, "the bank");
+        await walkTo(ctx, bossOf(ctx).bank, 4, "the bank");
+        if (diedSince(ctx)) return undefined;
         const short = await Supplies.restock(sdk, state.packed);
         if (short.length) log(`The bank ran short of ${short.join(", ")}`);
         if (Supplies.foodCount(sdk) < ctx.params.minFood) {
@@ -174,7 +184,7 @@ const bossFighter = {
     {
       name: "travel",
       when: (ctx) => !near(ctx.sdk.client.read.getPlayer(), bossOf(ctx).entrance.tile, 4),
-      run: (ctx) => walkTo(ctx.sdk, bossOf(ctx).entrance.tile, 2, `${bossOf(ctx).name}'s lair`),
+      run: (ctx) => walkTo(ctx, bossOf(ctx).entrance.tile, 2, `${bossOf(ctx).name}'s lair`),
     },
     { name: "go in", run: (ctx) => enter(ctx, bossOf(ctx)) },
   ],

@@ -583,8 +583,9 @@ test('soul sets remain attackable only in shadow and timeout with no full set da
     assert.equal(f.player.getHitpoints(), 99, 'nothing until the result');
     for (let tick = 0; tick < 3; tick++) f.fight.process();
     f.apply();
-    assert.equal(f.player.getHitpoints(), 49);
-    assert.equal(f.boss.getHitpoints(), 600);
+    assert.equal(f.player.getHitpoints(), 59);
+    assert.equal(f.fight.sanity, 60);
+    assert.equal(f.boss.getHitpoints(), 575);
 });
 test('final death cancels queued encounter damage instead of hitting after the kill', () => {
     const f = fixture();

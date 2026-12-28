@@ -138,6 +138,23 @@ test("Desert Treasure II's Whisperer has her own levels and hits for less", asyn
   assert.deepEqual(tentacles, [[10, 10]]);
 });
 
+// 229/911000, tick 184 (a normal world): 112 to 72 hitpoints, 65 to 25 sanity, and 75 back for her.
+test("a failed chant's damage, sanity loss and healing all land with its message", async (t) => {
+  const v = await fight(t, { quest: false, at: [2655, 6378] });
+  const { boss, player } = v, hits = [], add = player.addTickHit.bind(player);
+  player.addTickHit = (hit) => { hits.push([v.tickNow(), hit.getDamage()]); return add(hit); };
+  v.fight.rotation = ["souls", "souls", "souls"];
+  boss.setHitpoints(700);
+  v.until(() => v.fight.special?.kind === "souls", 22, "the chant");
+  const failed = () => v.lines.find(({ text }) => /You fail to disrupt/.test(text));
+  v.until(() => { if (!failed()) v.fight.sanity = 100; return failed(); }, 60, "nobody disturbs it");
+  const { tick } = failed();
+  assert.equal(tick, v.tickNow());
+  assert.deepEqual([hits.filter(([at]) => at === tick), v.fight.sanity, boss.getHitpoints()], [[[tick, 40]], 60, 775]);
+  v.ticks(1);
+  assert.deepEqual(hits.filter(([at]) => at > tick), [], "and nothing a tick later");
+});
+
 test("Desert Treasure II's Whisperer punches for 16 to 30, twice", async (t) => {
   const v = await fight(t, { quest: true });
   const punches = [];

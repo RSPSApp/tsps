@@ -291,12 +291,18 @@ function chantImpact(fight, result) {
   fight.player.getPacketSender().sendAreaSound(sound, at.getX(), at.getY(), at.getZ(), 1, 0, range);
 }
 /** What the chant brings. Wiki (The Whisperer/Strategies): each set's reward, the Mors set's 50 damage being 75 when no
- * soul is left, or 50 damage to the player and 100 healing to her when no set was finished. */
+ * soul is left. When no set was finished the player loses 40 hitpoints and as much sanity and she heals 75, all on the message's
+ * tick (rsprox 229/911000, 184; 234/03285, 21479, 21924 and 22144; the Wiki has 50 and 100). The awakened 75 damage is the
+ * Wiki's; that it costs as much sanity is ours. */
 function chantOutcome(fight, special, result) {
   const { player } = fight, skills = player.getSkillManager(), { Skill } = Common.core;
   if (result === 'soulsFailed') {
-    Common.damage(fight, fight.awakened?.soulFailDamage ?? 50);
-    fight.boss.heal(100);
+    const lost = fight.awakened?.soulFailDamage ?? 40, healed = 75, splat = Common.data.healSplat;
+    Common.damage(fight, lost, lost);
+    // The player's hits of this tick have landed already, as at a volley's impact.
+    player.getCombat().getHitQueue().landDueNow(Common.core.World.getProcessCycle());
+    fight.boss.heal(healed);
+    fight.boss.showHitsplat?.(healed, { mine: splat, others: splat });
     return;
   }
   const { rewarded } = special;

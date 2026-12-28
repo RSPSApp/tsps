@@ -199,6 +199,10 @@ questions above.
 - What it brings comes three ticks after it ends, with its message: the sets' rewards (3299: sanity 44 to 59 at 15712; 75
   damage to her for the Mors set of a full result, one hit), or a failed chant's damage to the player and healing for her (normal world,
   229/911000: ends at 181, both at 184). The rewards used to come as each set fell.
+- A failed chant takes 40 hitpoints and 40 sanity and heals her 75, all on the message's tick (229/911000, 184: 112 to 72
+  hitpoints, 65 to 25 sanity). In 3285 (21479, 21924 and 22144) it is 34, 34 and 75; that recording's tentacles also take
+  less than here. The Wiki says 50 and 100 and names no sanity loss. The awakened form's 75 damage is the Wiki's; that it
+  costs as much sanity, and that she heals 75 there too, is ours.
 - In the normal realm she then waits 8 ticks before her bind or next special (3281: 3803 to 3811 and 5456 to 5464; 3299:
   15709 to 15717 and 15853 to 15861). In the Shadow Realm the wait is the exit's 7 ticks.
 - Sounds: 7297 goes with souls that fly into her, so a full result has only 7415 and 7312.

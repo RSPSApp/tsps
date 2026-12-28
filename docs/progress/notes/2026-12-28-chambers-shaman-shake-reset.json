@@ -1,6 +1,6 @@
 {
   "item": "Raids/Chambers of Xeric",
-  "note": "2026-12-28, branch fix/chambers-shaman-shake-reset (#11332): The camera shake of a Lizardman shaman's jump ends 2 ticks after it began. It used to go on until something else reset the camera. The time is inferred from the one recorded landing on a player (rsprox 3276 t6310-6312, a Grid Master world, the Molch shamans, the player dying in between). Verified by server/tests/cox-shaman-jump-shake.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-28, branch fix/chambers-shaman-shake-reset (#11332): The camera shake of a Lizardman shaman's jump ends 3 ticks after it began. It used to go on until something else reset the camera. The 3 ticks are inferred from the same shamans' other shake (rsprox 3276 t6753-6756 and t6779-6782, a Grid Master world, the Molch shamans). Verified by server/tests/cox-shaman-jump-shake.test.cjs. Task statuses unchanged.",
   "parity": {
     "aspects": [
       {
@@ -14,13 +14,13 @@
             "worldActivity": "Grid Master:Ent Totems",
             "qualifiesForTargetMode": false,
             "covered": [
-              "A shaman's jump shakes the camera of the player it lands on a tick later (t6310), with a camera reset 2 ticks after that (t6312)."
+              "A shaman's jump shakes the camera of the player it lands on, a tick after the landing (t6309-6310)."
             ],
             "excerptRef": "https://rsprox.net/download/3276"
           }
         ],
         "uncovered": [
-          "The end of a shaman's camera shake for a player who survives the jump: the one recorded landing killed them."
+          "The end of the camera shake of a shaman's jump: the one player recorded under a landing was dying and respawned a tick after the shake began. Ours lasts 3 ticks, like the shake as the same shamans' spawns appear."
         ]
       }
     ]

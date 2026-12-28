@@ -48,11 +48,13 @@ const JUMP_TICKS = 6;
 /** The camera shake of a raider the jump lands on (slot, random, sine amplitude, frequency), a tick after it lands. */
 const JUMP_SHAKE = [0, 10, 5, 0];
 /**
- * The shake goes on until a camera reset. rsprox 3276 (Grid Master, the Molch shamans), the one recorded landing on a player:
- * shaken at t6310, resets at t6311 and t6312. The player died and respawned at t6311, and a respawn or a teleport resets
- * once, on its own tick (3276 t6194, t6406; eleven deaths in 86), so the one at t6312 is taken as the shake's.
+ * The shake goes on until a camera reset. The end of a jump's own shake is not recorded: the one player seen under a landing
+ * was dying and respawned a tick after the shake (rsprox 3276 t6310-6311, the Molch shamans). This is how long the same
+ * shamans' other shake lasts, as their spawns appear: t6753-6756 and t6779-6782.
  */
-const JUMP_SHAKE_TICKS = 2;
+const JUMP_SHAKE_TICKS = 3;
+/** Raider -> their latest jump's shake: an earlier one that ends leaves it going. */
+const latestShake = new WeakMap();
 /** Shayzien armour (5): gloves, boots, helm, greaves, body. */
 const SHAYZIEN = [13377, 13378, 13379, 13380, 13381];
 
@@ -277,10 +279,14 @@ class ShamansRoom extends Raid.Room {
       Shared.later(this.raid, 1, () => {
         const inRoom = this.raiders();
         const shaken = crushed.filter((raider) => raider.isRegistered() && inRoom.includes(raider) && CameraShake.allowed(raider.getPacketSender(), "shamans"));
-        for (const raider of shaken) CameraShake.send(raider.getPacketSender(), "shamans", ...JUMP_SHAKE);
+        const shake = {};
+        for (const raider of shaken) {
+          CameraShake.send(raider.getPacketSender(), "shamans", ...JUMP_SHAKE);
+          latestShake.set(raider, shake);
+        }
         // Wherever they are by then: the shake follows them out of the room.
         Shared.later(this.raid, JUMP_SHAKE_TICKS, () => {
-          for (const raider of shaken) if (raider.isRegistered()) raider.getPacketSender().sendCameraReset();
+          for (const raider of shaken) if (raider.isRegistered() && latestShake.get(raider) === shake) raider.getPacketSender().sendCameraReset();
         });
       });
     });

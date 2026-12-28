@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Desert Treasure I",
+  "note": "2026-12-28, feat/dt1-pyramid-traps: the Ancient Pyramid's floor traps on Levels 1-3 put the player outside by the south side, unhurt, less often with Agility and Thieving. Their chance is ours. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/dt1/Traps.DesertTreasureI.js",
+    "server/plugins/quests/quests/DesertTreasureI.Quest.js",
+    "server/tests/desert-treasure-i-traps.test.cjs"
+  ]
+}

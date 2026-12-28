@@ -884,7 +884,10 @@ function attemptObstacle(player, context, entry) {
         untieGrapple();
         // A shortcut's own name (agility-shortcuts.json's, "Stepping stone (Shilo Village)"); a course obstacle has none.
         const event = { player, objectId, location: context.obj, shortcut: obstacle.course ? null : obstacle.name ?? null };
-        if (obstacle.method) event.method = obstacle.method;
+        if (obstacle.method) {
+          event.method = obstacle.method;
+          if (actionStart) event.start = { x: actionStart[0], y: actionStart[1], z: actionStart[2] };
+        }
         pluginApi.emitCustomEvent("agility:obstacle", event);
         const location = player.getLocation();
         if (

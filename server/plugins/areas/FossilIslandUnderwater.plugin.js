@@ -28,6 +28,7 @@ const Mairin = require("./fossilislandunderwater/Mairin.FossilIslandUnderwater")
 const Training = require("./fossilislandunderwater/Training.FossilIslandUnderwater");
 const MerfolkTrident = require("./fossilislandunderwater/MerfolkTrident.FossilIslandUnderwater");
 const { died } = require("../world/Landing");
+const HiddenPets = require("../npcs/pets/Hidden.Pets");
 
 const OXYGEN_VARBIT = 5811; // fossil_underwater_oxygen
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
@@ -46,6 +47,10 @@ const SEA_FOUND_ATTRIBUTE = "fossil-island:sea-found";
 
 const NO_GEAR_LINE = "Hmm, it would be easier if I had some method of breathing under water.";
 const NO_WARNING_MESSAGE = "Speak to Mairin if you ever want to re-enable the warning.";
+/** Wiki (Pet, as of 9 September 2026): refused every follower then; cats and dogs since the update of the 16th. */
+const FOLLOWER_LINE = "Your pet will not budge towards the water.";
+/** The same page: any pet in the pack, which that update did not let in. */
+const PACK_LINE = "Your pet tries to get out of your pack as you near the water.";
 const SEA_FOUND_MESSAGE = "Now you have discovered this area, you'll be able to row here directly from the camp!";
 /** Wiki (Medallion of the Deep, oldid=15385643): what is left of an oxygen loss in the Agility and Thieving area with the Medallion of the Deep on. */
 const MEDALLION_LOSS = 0.2;
@@ -177,7 +182,11 @@ function row(player, destination) {
 function diveRefused(player) {
   const request = { player, refused: false };
   pluginApi.emitCustomEvent("fossil-island:dive", request);
-  return request.refused;
+  if (request.refused) return true;
+  const following = HiddenPets.refuses(pluginApi, player);
+  if (!following && !HiddenPets.carried(pluginApi, player)) return false;
+  player.sendMessage(following ? FOLLOWER_LINE : PACK_LINE);
+  return true;
 }
 
 /** Asked again here: the warning box can be answered after the click's check no longer holds. */

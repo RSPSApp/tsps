@@ -1,0 +1,30 @@
+{
+  "item": "Quests/While Guthix Sleeps",
+  "note": "2026-12-28, branch fix/surok-fight-start-shout: Surok Magis says \"You face the greatest wizard ever to live!\" with some of his Fire Surge casts in the Dark Squall fight (recorded on cast ticks 4800 and 5767; spawning itself is silent, as the second recorded attempt shows). Verified by server/tests/quest-plugins.test.cjs (the new Surok case; all 11 Surok cases pass; with the plugin put back to main that case fails). His other cast taunts are not claimed. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/wgs/Surok.WhileGuthixSleeps.js",
+    "server/tests/quest-plugins.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "rsprox": [
+          {
+            "id": "1698",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": null,
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Surok Magis says \"You face the greatest wizard ever to live!\" on Fire Surge cast ticks (4800, 5767, 5897, 5967, 6137), five of his 54 regular casts (the player's 60 casts of the same animation are separate); in the second attempt his health bar is set at tick 5761, his cast at 5762 is silent, and the line lands with his cast at 5767."
+            ],
+            "excerptRef": "https://rsprox.net/download/1698"
+          }
+        ],
+        "notes": "The wizard taunt now rides some casts as recorded in 1698; his other cast taunts are not covered here."
+      }
+    ]
+  }
+}

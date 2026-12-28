@@ -1420,6 +1420,7 @@
     "end": 285
   },
   "messages": {
+    "follower": "You can't enter a waiting area with a follower.",
     "backSlot": "You can't enter a waiting area while wearing something on your back.",
     "restricted": "Food, potions, capes, followers and non-combat items are all restricted.",
     "requirements": "You need a total level of 500 and a combat level of 40 to play Soul Wars.",

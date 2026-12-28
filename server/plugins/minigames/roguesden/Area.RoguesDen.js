@@ -22,12 +22,7 @@ function areaClass() {
       return "Rogues' Den";
     }
 
-    allowSummonPet() {
-      return false;
-    }
-
-    /** No follower comes in either (Wiki: Rogues' Den): a following pet waits outside. */
-    barsFollowers() {
+    hidesFollowers() {
       return true;
     }
 

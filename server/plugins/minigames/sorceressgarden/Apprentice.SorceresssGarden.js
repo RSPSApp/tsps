@@ -14,9 +14,8 @@
  * whether she has teleported the player before, answers its Osman and follower conditions
  * and casts after "Okay, here goes!..." (first visit) or for the "teleported" action. Her
  * right-click Teleport only works once she has (the transcript's right-click variant
- * refuses before that). A follower stops the teleport with the Wiki's pet line; the only
- * follower state readable from another plugin is the Pets plugin's `pets:current`
- * attribute. Drinking from the fountain (12941) sends the player back to her house.
+ * refuses before that). A cat or dog stops the teleport with the Wiki's pet line; a one-off
+ * pet comes along hidden (npcs/pets/Hidden.Pets.js). Drinking from the fountain (12941) sends the player back to her house.
  *
  * The cast is from rsprox captures (rev 227): she says "Senventior Disthinte Molesko!" (sic)
  * overhead at once; a tick later she casts Curse at the player (108 on her, projectile 109,
@@ -35,6 +34,7 @@ const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { loadTranscripts } = require("../../quests/QuestRuntime");
 const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 const { aboard } = require("../../world/Landing");
+const HiddenPets = require("../../npcs/pets/Hidden.Pets");
 
 const {
   APPRENTICE_TILE,
@@ -46,8 +46,6 @@ const {
 } = Gardens;
 
 const APPRENTICE_NAME = "Apprentice";
-/** The Pets plugin's follower attribute; the pet NPC is stored there while following. */
-const PET_ATTRIBUTE = "pets:current";
 /** Persisted flag: the Apprentice has cast the teleport at least once. */
 const TELEPORTED_ATTRIBUTE = "sorceress-s-garden:teleported";
 /** Persisted flag: the player asked Osman for something to do after Prince Ali Rescue. */
@@ -143,10 +141,9 @@ function selimLine(event) {
   };
 }
 
-/** Only the Pets plugin's following pet is visible from here; other followers are not. */
+/** A cat or dog of the Pets plugin's; other followers are not visible from here. */
 function hasFollower(player) {
-  const pet = player.getAttribute?.(PET_ATTRIBUTE);
-  return pet?.isRegistered?.() === true;
+  return HiddenPets.refuses(api, player);
 }
 
 function conversation(player, npcId, lines, onDone) {
@@ -314,7 +311,6 @@ module.exports._test = {
   SPELL_LINE,
   TELEPORTED_ATTRIBUTE,
   OSMAN_HELPED_ATTRIBUTE,
-  PET_ATTRIBUTE,
   isUnlocked,
   osmanHelpStatus,
   recordOsmanHelp,

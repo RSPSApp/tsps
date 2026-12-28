@@ -82,7 +82,8 @@ test("withdrawItem after the bank opens again: notes were on, the server has tur
 test("a varbit that is in its varp is not noted a second time", () => {
   const { state, vars } = told();
   for (let i = 0; i < 5; i++) { state.setVar("varbits", 10, i); state.setVar("varbits", 11, i); }
-  assert.deepEqual(Object.keys(vars.stamp.varbits), []);
+  // The mirror's own first ones (prayers, spellbook, autocast) have no place in this cache, so they keep theirs.
+  assert.deepEqual(Object.keys(vars.stamp.varbits).filter((id) => LAYOUTS[id]), []);
 });
 
 test("the first client log has every varbit since the login, the next only what came after; none is kept before one is taken", () => {

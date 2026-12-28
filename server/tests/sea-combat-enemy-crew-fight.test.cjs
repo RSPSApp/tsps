@@ -6,6 +6,8 @@ const { before, test } = require("node:test");
 const { scenario, boot } = require("./helpers/scenario.cjs");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const { Projectile } = require("../dist/game/model/Projectile");
+const { MagicCombatMethod } = require("../dist/game/content/combat/method/impl/MagicCombatMethod");
+const { CombatSpells } = require("../dist/game/content/combat/magic/CombatSpells");
 const ShipCombat = require("../plugins/skills/sailing/ShipCombat.Sailing");
 const StaticShips = require("../plugins/skills/sailing/StaticShips.Sailing");
 
@@ -56,15 +58,22 @@ async function besideShip(t, { weapon = MAGIC_SHORTBOW, tiles = 5, inventory = [
   });
   t.after(() => StaticShips.dispose(ship));
   await s.ticks(2);
-  const shots = [];
+  const shots = [], flights = [], hits = [];
+  const now = () => core.World.getProcessCycle();
+  const addTickHit = player.addTickHit;
+  t.mock.method(player, "addTickHit", function taken(...args) {
+    hits.push(now());
+    return addTickHit.apply(this, args);
+  });
   const send = Projectile.prototype.sendProjectile;
   t.mock.method(Projectile.prototype, "sendProjectile", function flight(...args) {
     shots.push(this.projectileId);
+    flights.push({ id: this.projectileId, tick: now(), end: this.getTiming().endCycleOffset });
     return send.apply(this, args);
   });
   const crew = (id) => ship.npcs.find((npc) => npc.getId() === id);
   return {
-    ...s, core, boat, ship, shots, crew,
+    ...s, core, boat, ship, shots, flights, hits, crew,
     click: (id) => s.sdk.client.write.interactNpc(crew(id).getIndex(), "Attack"),
     chat: () => s.sdk.client.read.getChat().map((entry) => entry.text ?? entry),
     async until(holds, most = 60) {
@@ -112,6 +121,38 @@ test("the captain shoots a player who has done nothing, every five ticks; the re
   const [first, second] = shooters.get(CAPTAIN_JACK);
   assert.equal(second - first, 5);
   assert.ok(world.shots.includes(IRON_ARROW_TRAVEL));
+});
+
+test("the captain's arrow lands as one from the same distance ashore does, and none is left in the air once the player is gone", async (t) => {
+  const world = await besideShip(t);
+  const { player, flights, hits, core } = world;
+  const captain = world.crew(CAPTAIN_JACK);
+  player.setAutoRetaliate(false);
+  assert.ok(await world.until(() => flights.length > 0), "he shoots");
+  const distance = core.CombatPosition.edgeDistance(captain, player);
+  assert.ok(distance >= 1 && distance <= 7, `${distance} tiles`);
+  const [first] = flights;
+  assert.equal(first.id, IRON_ARROW_TRAVEL);
+  assert.equal(first.end, 46 + 5 * distance, "46 cycles and 5 a tile, as ashore");
+  // A shot from before the test was watching lands before this one is fired.
+  const landing = () => hits.find((tick) => tick > first.tick);
+  assert.ok(await world.until(landing, 10), "it lands");
+  assert.equal(landing() - first.tick, Math.ceil(first.end / 30));
+
+  // His spells and any other NPC's shot across decks, by the same measure.
+  const magic = 46 + 10 * distance;
+  assert.equal(MagicCombatMethod.hitDelay(captain, player), Math.ceil(magic / 30));
+  assert.equal(Projectile.createProjectile(captain, player, 91, 0, 20, 43, 31).getTiming().endCycleOffset, magic);
+  assert.equal(CombatSpells.ICE_RUSH.castProjectile(captain, player).getTiming().endCycleOffset, magic);
+
+  const shot = flights.length;
+  assert.ok(await world.until(() => flights.length > shot, 10), "and shoots again");
+  player.moveTo(new core.Location(3069, 2987, 0));
+  await world.ticks(4);
+  const landed = hits.length, fired = flights.length;
+  await world.ticks(25);
+  assert.equal(flights.length, fired, "he lets go");
+  assert.equal(hits.length, landed, "nothing lands ashore later on");
 });
 
 test("the last of the crew takes up a bow, and the ship goes down seven ticks after them", async (t) => {

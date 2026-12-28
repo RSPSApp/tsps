@@ -556,8 +556,8 @@ amulet's colour:
 - **Felix's lost-item topic** ("If the player lost an item:") is offered while a tarnished locket
   or lost bag is missing. The locket counts as lost after `gotr_locket_obtained` until
   `gotr_amulet_of_the_eye_obtained` is set (the Lumbridge Guide then replaces the amulet instead)
-  and while none of its copies is carried, worn or banked (a bank placeholder is not a locket); the bag counts as lost after `gotr_bag_obtained` while
-  none of the four bags is carried, worn or banked (a bank placeholder is not a bag). The no-space
+  and while the player has no copy of it anywhere: carried, worn or banked, in their grave or at Death's Office, or kept by an item retrieval service (a bank placeholder is not a locket; a copy dropped on the ground is not counted, so Felix replaces it). The bag counts as lost after `gotr_bag_obtained` while
+  the player has none of the four bags anywhere the same way (a bank placeholder is not a bag). The no-space
   branches are `sqmccR` (locket) and `ANdVdw` (bag); the hand-outs are the message steps `aojaYk`
   and `UCw88t`, which show the item in a box and change nothing when the player is ineligible or
   full.

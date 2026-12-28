@@ -13,6 +13,7 @@
 
 const Shared = require("./Shared.GuardiansOfTheRift");
 const Records = require("./Records.GuardiansOfTheRift");
+const { ownsAnywhere } = require("../../quests/OwnedItems.Quests");
 
 const FELIX = "gotr_reward_trader";
 const LOCKET = "gotr_tarnished_locket";
@@ -56,16 +57,19 @@ function bagIdFor(player) {
   return ids()[index] ?? ids()[0];
 }
 
-/** Whether the player has any lost bag, in the inventory, worn or banked; remembers its colour. */
+/**
+ * Whether the player still has any lost bag anywhere: carried, worn or banked, in their grave or at Death's Office,
+ * or kept by an item retrieval service (a bag dropped on the ground is not counted, so Felix replaces it); remembers its colour.
+ */
 function ownsBag(player) {
-  const { Bank } = Shared.core();
-  const held = ids().findIndex((id) => Bank.owns(player, id));
+  const api = Shared.api();
+  const held = ids().findIndex((id) => ownsAnywhere(api, player, id, { ground: false }));
   if (held >= 0) player.setAttribute(BAG_COLOUR_ATTRIBUTE, held);
   return held >= 0;
 }
 
 function ownsLocket(player) {
-  return Shared.core().Bank.owns(player, Shared.obj(LOCKET));
+  return ownsAnywhere(Shared.api(), player, Shared.obj(LOCKET), { ground: false });
 }
 
 function lostLocket(player) {

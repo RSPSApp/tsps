@@ -127,6 +127,60 @@ test("Felix answers the lost locket only after finding it before exchanging it, 
   assert.equal(condition(p, "If the player lost the Lost bag:"), true);
 });
 
+test("Felix does not hand out a second locket or bag while the first is in a grave, Death's Office or an item retrieval service, but replaces a dropped one", (t) => {
+  const p = player();
+  Records.setSetting(p, "gotr_locket_obtained", 1);
+  Records.setSetting(p, "gotr_bag_obtained", 1);
+  const stateHandlers = hooks.custom.get("gravestones:state") ?? [];
+  const retrievalHandlers = hooks.custom.get("item-retrieval:items") ?? [];
+  const stored = { grave: null, office: [] };
+  const kept = [];
+  hooks.custom.set("gravestones:state", [
+    ...stateHandlers,
+    (payload) => {
+      if (payload.player !== p) return;
+      payload.grave = stored.grave;
+      payload.office = stored.office;
+    },
+  ]);
+  hooks.custom.set("item-retrieval:items", [
+    ...retrievalHandlers,
+    (payload) => {
+      if (payload.player === p) payload.items = kept;
+    },
+  ]);
+  t.after(() => {
+    hooks.custom.set("gravestones:state", stateHandlers);
+    hooks.custom.set("item-retrieval:items", retrievalHandlers);
+  });
+
+  stored.grave = { items: [{ id: LOCKET, amount: 1 }, { id: BAGS[1], amount: 1 }] };
+  assert.equal(condition(p, "If the player lost the Tarnished locket:"), false, "a locket in the grave is not lost");
+  assert.equal(condition(p, "If the player lost the Lost bag:"), false, "a bag in the grave is not lost");
+  assert.equal(LostItems._test.bagIdFor(p), BAGS[1], "a bag in the grave still gives its colour");
+  const staleLocket = felixAction(p, "aojaYk");
+  assert.equal(staleLocket.end, true);
+  assert.equal(p.getInventory().getAmount(LOCKET), 0, "no second locket while the grave holds one");
+  const staleBag = felixAction(p, "UCw88t");
+  assert.equal(staleBag.end, true);
+  assert.equal(p.getInventory().getAmount(BAGS[1]), 0, "no second bag while the grave holds one");
+
+  stored.grave = null;
+  stored.office = [{ id: LOCKET, amount: 1 }, { id: BAGS[2], amount: 1 }];
+  assert.equal(condition(p, "If the player lost the Tarnished locket:"), false, "a locket at Death's Office is not lost");
+  assert.equal(condition(p, "If the player lost the Lost bag:"), false, "a bag at Death's Office is not lost");
+
+  stored.office = [];
+  kept.push({ itemId: LOCKET, amount: 1 }, { itemId: BAGS[3], amount: 1 });
+  assert.equal(condition(p, "If the player lost the Tarnished locket:"), false, "a locket with an item retrieval service is not lost");
+  assert.equal(condition(p, "If the player lost the Lost bag:"), false, "a bag with an item retrieval service is not lost");
+
+  kept.length = 0;
+  assert.equal(condition(p, "If the player lost an item:"), true, "one dropped on the ground can be requested again");
+  assert.equal(condition(p, "If the player lost the Tarnished locket:"), true);
+  assert.equal(condition(p, "If the player lost the Lost bag:"), true);
+});
+
 test("Felix gives the locket and the remembered-coloured bag, and refuses when full or ineligible", () => {
   const p = player();
   Records.setSetting(p, "gotr_locket_obtained", 1);

@@ -247,8 +247,9 @@ class MusicWorkletProcessor extends AudioWorkletProcessor {
         this.noteAddedCount = 0;
         this.eventQueue = [];
         this.eventQueueReadIndex = 0;
-        // Reused every sample to avoid GC on the audio thread
-        this._sampleOut = { value: 0 };
+        // One block of the mix, reused to avoid GC on the audio thread. 32-bit integers, as in OSRS
+        this.mixL = new Int32Array(128);
+        this.mixR = new Int32Array(128);
 
         // FIX: Calculate 50Hz tick based on ACTUAL sample rate (e.g. 48000 / 50 = 960)
         // 'sampleRate' is a global variable in AudioWorkletGlobalScope
@@ -959,66 +960,76 @@ class MusicWorkletProcessor extends AudioWorkletProcessor {
         }
     }
 
-    generateSample(note) {
+    /** Mixes samples \`from\` to \`to\` of the block. Notes and channels do not change in between. */
+    renderNote(note, from, to) {
         const sample = this.samples.get(note.sampleIndex);
-        if (!sample || sample.samples.length === 0) {
-            this._sampleOut.value = 0;
-            return this._sampleOut;
-        }
+        if (!sample || sample.samples.length === 0) return;
 
-        // Rate (and the channel volumes the mix uses) are refreshed at 50Hz ticks and on control
-        // changes — not per sample.
-        const playbackRate = note.cachedRate;
+        const data = sample.samples;
+        const length = data.length;
+        // Refreshed at 50Hz ticks and on control changes — not per sample.
+        const rate = note.cachedRate;
+        const volL = note.cachedLeft;
+        const volR = note.cachedRight;
 
-        // FIX: The patch (note.looped) is the authority on whether this specific note should loop.
-        // Sample.looped is just a hint about the sample's default behavior, but patch overrides it.
-        const shouldLoop = note.looped;
+        // The patch (note.looped) decides whether this note loops; without loop points in the
+        // sample, the whole sample does.
+        const looped = note.looped;
         const hasLoopPoints = sample.loopEnd > sample.loopStart;
+        const loopStart = hasLoopPoints ? sample.loopStart : 0;
+        const end = looped && hasLoopPoints ? sample.loopEnd : length;
+        const loopLen = end - loopStart;
 
-        const pos = note.samplePosition;
-        const idx0 = Math.floor(pos);
-        let idx1 = idx0 + 1;
-        const frac = pos - idx0;
-
-        // Handle interpolation index wrapping for looped samples
-        if (shouldLoop && hasLoopPoints && idx1 >= sample.loopEnd) {
-            idx1 = sample.loopStart + (idx1 - sample.loopEnd);
-        } else if (shouldLoop && !hasLoopPoints && idx1 >= sample.samples.length) {
-            idx1 = idx1 % sample.samples.length;
+        let pos = note.samplePosition;
+        if (volL === 0 && volR === 0) {
+            // A held sustain pedal keeps every note, also long after it has decayed to nothing:
+            // hundreds in many tracks. A silent note only moves on, as in OSRS.
+            // Working out its samples made the audio thread fall behind (#11294).
+            pos += rate * (to - from);
+            if (pos >= end) {
+                if (looped) pos = loopStart + ((pos - loopStart) % loopLen);
+                else note.active = false;
+            }
+            note.samplePosition = pos;
+            return;
         }
 
-        let s0 = idx0 >= 0 && idx0 < sample.samples.length ? sample.samples[idx0] : 0;
-        let s1 = idx1 >= 0 && idx1 < sample.samples.length ? sample.samples[idx1] : 0;
+        const { mixL, mixR } = this;
+        for (let i = from; i < to; i++) {
+            const idx0 = Math.floor(pos);
+            let idx1 = idx0 + 1;
+            if (looped && idx1 >= end) idx1 = loopStart + (idx1 - end);
 
-        // B5: Sample interpolation - samples are in -1 to 1 float range
-        // We'll convert to integer for mixing: multiply by 32768 to get 16-bit range
-        let sampleValue = s0 + (s1 - s0) * frac;
-        // Convert to integer: -32768 to 32767 range
-        let intSample = (sampleValue * 32768) | 0;
+            const s0 = idx0 < length ? data[idx0] : 0;
+            const s1 = idx1 < length ? data[idx1] : 0;
+            const value = ((s0 + (s1 - s0) * (pos - idx0)) * 32768) | 0; // 16-bit range
 
-        note.samplePosition += playbackRate;
+            // OSRS mixes each note as sample * channelVolume >> 6 into a 24-bit buffer and
+            // writes its top 16 bits; here the same is sample * channelVolume >> 14 in 16
+            // bits, with the channel volumes from refreshNoteAudioCache.
+            mixL[i] += (value * volL) >> 14;
+            mixR[i] += (value * volR) >> 14;
 
-        // Loop handling - note.looped (from patch) is authoritative
-        if (shouldLoop && hasLoopPoints) {
-            // Wrap position using modulo to handle high playback rates
-            if (note.samplePosition >= sample.loopEnd) {
-                const loopLen = sample.loopEnd - sample.loopStart;
-                note.samplePosition = sample.loopStart + ((note.samplePosition - sample.loopStart) % loopLen);
+            pos += rate;
+            if (pos >= end) {
+                if (looped) {
+                    // Modulo, for rates above a whole loop per sample
+                    pos = loopStart + ((pos - loopStart) % loopLen);
+                } else {
+                    note.active = false;
+                    break;
+                }
             }
-        } else if (shouldLoop && sample.samples.length > 0) {
-            // If marked as looping but no loop points, loop the entire sample
-            if (note.samplePosition >= sample.samples.length) {
-                note.samplePosition = note.samplePosition % sample.samples.length;
-            }
-        } else if (note.samplePosition >= sample.samples.length) {
-            note.active = false;
-            this.sampleEndCount = (this.sampleEndCount || 0) + 1;
-            this.sampleEndChans = this.sampleEndChans || {};
-            this.sampleEndChans[note.channel] = (this.sampleEndChans[note.channel] || 0) + 1;
         }
+        note.samplePosition = pos;
+    }
 
-        this._sampleOut.value = intSample;
-        return this._sampleOut;
+    /** Mixes every note into samples \`from\` to \`to\` of the block. */
+    renderNotes(from, to) {
+        if (from >= to) return;
+        for (const note of this.activeNotes) {
+            if (note.active) this.renderNote(note, from, to);
+        }
     }
 
     process(inputs, outputs, parameters) {
@@ -1037,10 +1048,22 @@ class MusicWorkletProcessor extends AudioWorkletProcessor {
         let queue = this.eventQueue;
         let readIndex = this.eventQueueReadIndex;
 
+        if (this.mixL.length < blockSize) {
+            this.mixL = new Int32Array(blockSize);
+            this.mixR = new Int32Array(blockSize);
+        }
+        const { mixL, mixR } = this;
+        mixL.fill(0);
+        mixR.fill(0);
+        // The notes are mixed up to here; an event or a tick first mixes them up to its own sample.
+        let mixed = 0;
+
         for (let i = 0; i < blockSize; i++) {
             // B1: Sample-accurate event timing - index walk avoids Array.shift() GC/cost
             const sampleTime = blockStartTime + (i * secondsPerSample);
             while (readIndex < queue.length && queue[readIndex].time <= sampleTime) {
+                this.renderNotes(mixed, i);
+                mixed = i;
                 this.dispatchMessage(queue[readIndex++]);
                 // stopAll clears + replaces this.eventQueue. If we kept walking the
                 // old local array, later noteOns in the same block would restart notes.
@@ -1055,6 +1078,8 @@ class MusicWorkletProcessor extends AudioWorkletProcessor {
             this.globalSampleCounter++;
             const shouldUpdateEnvelopes = this.globalSampleCounter >= this.samplesPerTick;
             if (shouldUpdateEnvelopes) {
+                this.renderNotes(mixed, i);
+                mixed = i;
                 this.globalSampleCounter = 0;
                 this.globalTickCounter++;
                 // Update + compact inactive notes once per tick (not every sample)
@@ -1073,35 +1098,14 @@ class MusicWorkletProcessor extends AudioWorkletProcessor {
                 }
                 this.activeNotes.length = write;
             }
+        }
+        this.renderNotes(mixed, blockSize);
 
-            // B2/B3: Integer mixing buffers (32-bit signed)
-            // OSRS mixes into integer buffers before final output
-            let mixL = 0;
-            let mixR = 0;
-
-            for (let j = 0; j < this.activeNotes.length; j++) {
-                const note = this.activeNotes[j];
-                if (!note.active) continue;
-
-                const sampleVal = this.generateSample(note).value; // -32768 to 32767
-
-                // OSRS mixes each note as sample * channelVolume >> 6 into a 24-bit buffer and
-                // writes its top 16 bits; here the same is sample * channelVolume >> 14 in 16
-                // bits, with the channel volumes from refreshNoteAudioCache.
-                mixL += (sampleVal * note.cachedLeft) >> 14;
-                mixR += (sampleVal * note.cachedRight) >> 14;
-            }
-
-            // B2: OSRS-style integer saturation (hard clamp) instead of tanh soft clip
-            // OSRS clamps to 16-bit range: -32768 to 32767
-            if (mixL > 32767) mixL = 32767;
-            else if (mixL < -32768) mixL = -32768;
-            if (mixR > 32767) mixR = 32767;
-            else if (mixR < -32768) mixR = -32768;
-
-            // Convert back to float for Web Audio output (-1 to 1)
-            left[i] = mixL / 32768;
-            right[i] = mixR / 32768;
+        for (let i = 0; i < blockSize; i++) {
+            // B2: OSRS-style integer saturation (hard clamp to 16 bits) instead of tanh soft clip,
+            // then back to float for Web Audio output (-1 to 1)
+            left[i] = Math.max(-32768, Math.min(32767, mixL[i])) / 32768;
+            right[i] = Math.max(-32768, Math.min(32767, mixR[i])) / 32768;
         }
 
         // Compact consumed event queue entries once per block (live queue only).

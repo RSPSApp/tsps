@@ -468,7 +468,7 @@ function corpseDeathAnims(session) {
   const Specials = require("./Specials.RoyalTitans");
   for (const [npc, anims, floors] of [
     [session.branda, Shared.BRANDA_ANIMATIONS, [Shared.BRANDA_DEATH_FLOOR_1, Shared.BRANDA_DEATH_FLOOR_2]],
-    [session.eldric, Shared.ELDRIC_ANIMATIONS, [Shared.ELDRIC_DEATH_FLOOR_1, Shared.ELDRIC_DEATH_FLOOR_2]],
+    [session.eldric, Shared.ELDRIC_ANIMATIONS, [Shared.ELDRIC_DEATH_FLOOR_2, Shared.ELDRIC_DEATH_FLOOR_1]],
   ]) {
     if (!npc?.isRegistered()) continue;
     npc.performAnimation(new core.Animation(anims.death));
@@ -481,7 +481,9 @@ function corpseDeathAnims(session) {
   }
 }
 
+/** The corpses go, and the floors their deaths laid with them (captured: 5 ticks after, 168 of 168 locs). */
 function removeCorpses(session) {
+  require("./Specials.RoyalTitans").clearStaticLocs(session);
   for (const key of ["branda", "eldric"]) {
     const npc = session[key];
     if (npc?.isRegistered()) core.World.getRemoveNPCQueue().push(npc);

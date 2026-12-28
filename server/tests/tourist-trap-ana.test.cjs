@@ -86,7 +86,7 @@ test("the mine cart: two boxes, the climb in, black, and stage 18 with the first
   roll(t, 0.9); // the jump lands
   const f = enters(t, 17, AT_CART);
   await click(f, CART, 2);
-  const lines = await play(f, [GET_IN]);
+  const lines = [...await play(f, [GET_IN]), ...await play(f)];
   assert.deepEqual(lines.slice(0, 2).map(({ who, text }) => [who, text]), [
     [BOX, "You search the mine cart..."],
     [BOX, "There may be just enough space to squeeze yourself into the cart. Would you like to try?"],
@@ -96,7 +96,7 @@ test("the mine cart: two boxes, the climb in, black, and stage 18 with the first
   assert.deepEqual(where(f), AT_EAST_CART);
   settled(f, 18);
   await click(f, EAST_CART, 2);
-  const back = await play(f, [GET_IN]);
+  const back = [...await play(f, [GET_IN]), ...await play(f)];
   assert.equal(back.at(-1).text, BACK_BOX);
   assert.deepEqual(where(f), AT_CART);
   settled(f, 18);

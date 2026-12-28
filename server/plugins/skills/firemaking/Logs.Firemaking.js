@@ -545,9 +545,11 @@ function completeInventoryOrGroundFire(player, state) {
   }
 
   spawnFire(player, state.location, state.log);
+  // Before the experience: whatever the fire completes (a diary task, a clue step) says its own line after this one
+  // (rsprox 227/00102 t5927, 227/00095 t4369).
+  spam(player, "The fire catches and the logs begin to burn.");
   for (let burnt = 0; burnt < logs; burnt++) grantFiremakingLogXp(player, state.log, state.bow === true);
   Sounds.sendSound(player, Sound.FIRE_SUCCESSFUL);
-  spam(player, "The fire catches and the logs begin to burn.");
   return true;
 }
 

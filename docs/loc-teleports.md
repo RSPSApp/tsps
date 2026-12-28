@@ -463,7 +463,6 @@ No new animation or sound is claimed for the uncaptured platforms.
 - **The Kalphite Lair's rope** (a consumed rope and a varbit kept per player), and **the Brimhaven Dungeon's fare.**
 - **Gates still to decide:** the Agility Arena ladder (a minute's wait after leaving), and the refused locs that aren't ladders, stairs or caves.
 - **Climb dialogues:** ladders whose "Climb" asks up or down, with both answers.
-- **The Prifddinas agility tree ladder:** the Agility plugin sends the player to the city's coordinates on another part of the map, where the capture goes to (2269, 3393, 2).
 
 ## Trahaearn mine (#3823)
 
@@ -696,7 +695,9 @@ from the quest's completion on neither end led in, though the dungeon stays open
 ([Wiki](https://oldschool.runescape.wiki/w/Miscellania_and_Etceteria_dungeon?oldid=15395716)). The crevices
 (15186, 15187, 15194, 15195) and the tunnel's way out (15189) are now the quest's until it is complete and have rows
 from then on; the quest still asks for the Agility level on the ways in. The Giant Sea Snake's crevice (15196) stays the
-quest's, and shut.
+quest's, and shut. The rope up from the snake's lair (15193) is the quest's in every state, so its row is not used: from
+the snake's death on, completion included, it climbs with "You climb up the rope." and seq 828 to 2620,3864, as
+recording 91 does at t21900.
 
 The hole opens with the quest's end (`royal_misc`, varbit 2141, at 130). The cache shows it from the snake's death on
 (120); until the quest is done, clicking it brings the guard's "You can't go down there."
@@ -705,3 +706,13 @@ The hole opens with the quest's end (`royal_misc`, varbit 2141, at 130). The cac
 Recording 91 (revision 227, a Leagues world) shows the way in from Miscellania as far as the exit by the rope (15193). It
 shows none of the ways out nor the climb down the hole, so those landings are the agent `transports.json`'s, played as
 the captured other side of each. Each row says so in its `source`.
+
+## Castle Drakan's gates and front door
+
+Once The Blood Moon Rises is done, Castle Drakan stays open ([Wiki](https://oldschool.runescape.wiki/w/Castle_Drakan)),
+but nothing answered its gates in Darkmeyer (39312) or its front door (61211), so the castle and Vampyrium could only be
+reached and left by teleport. Both now play recording 4269 (revision 239, ticks 60 and 91), of a player who had finished
+the quest. During the quest the gates lead elsewhere (4288, tick 30453: 2849, 7391); that is not part of these entries.
+
+The portal back from Vampyrium's courtyard (61223) is the quest's, next to the way in. No recording has a click on it:
+the landing is Shortest Path's and the effects are the way in's.

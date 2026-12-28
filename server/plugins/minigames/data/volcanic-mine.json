@@ -84,8 +84,8 @@
     ],
     "tiny": { "npc": 7816, "from": [3808, 10188, 1], "to": [3808, 10210, 1] },
     "attachedLava": [[3804, 10124], [3805, 10124], [3804, 10125], [3805, 10125], [3804, 10126], [3805, 10126], [3804, 10127], [3805, 10127]],
-    "_channel": "Water may not harden lava on the boulder channel (recorded refusal there).",
-    "channel": [3802, 10118, 3812, 10215, 1]
+    "_channel": "Water may not harden lava in the way the boulder still has to go: from its place to the small one's stop, as wide as the boulder on each stretch, and on over the tiny one's way (refused at y 10204, rsprox 227/1858 tick 708). Beside the boulder it hardens: 3803 (227/1858) and 3812 (227/910571) next to the giant one. Not all recorded throws fit in the western channel: lava hardened at y 10169 (227/910571) and 10170 (227/910587), which is refused here, as the medium boulder's calibrated stop is 10166 and the recorded one 10171.",
+    "widths": [8, 8, 6, 4, 2]
   },
   "_fragmentTypes": "Wiki, Boulder (Volcanic Mine): chance (%) of each ore given a fragment, by Mining level; the nearest lower level row applies.",
   "fragmentTypes": [

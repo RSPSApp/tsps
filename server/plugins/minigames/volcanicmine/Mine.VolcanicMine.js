@@ -7,6 +7,7 @@
 const { died } = require("../../world/Landing");
 const Common = require("./Common.VolcanicMine");
 const Game = require("./Game.VolcanicMine");
+const Boulder = require("./Boulder.VolcanicMine");
 
 /**
  * Clearing a blockage (recorded, rsprox 1858): the swing line and animation the tick after the
@@ -231,9 +232,29 @@ function lavaAt(game, tile) {
   return game.area.getTemplateObjects(game.area.at(tile)).some((o) => o.getId() === Common.data.locs.lava);
 }
 
-function onChannel([x, y, z]) {
-  const [x0, y0, x1, y1, cz] = Common.data.boulder.channel;
-  return z === cz && x >= x0 && x <= x1 && y >= y0 && y <= y1;
+/** Before the start the central boulder is still to be let go: all of its way is ahead. */
+const TO_COME = Object.freeze([{ channel: "central", stage: 0, done: false }]);
+
+/** Whether the tiny boulder floats over a tile: on from the small one's stop, as wide as that one (refused in rsprox 227/1858, tick 708). */
+function onTinyWay([x, y, z]) {
+  const { stages, tiny, widths } = Common.data.boulder;
+  const [west, south, plane] = stages.at(-1).tile;
+  return z === plane && x >= west && x < west + widths.at(-1) && y >= south && y <= tiny.to[1];
+}
+
+/** Whether a tile is in the way a boulder still has to go: each stretch is as wide as the boulder that floats it, and what it has passed is free. */
+function onChannel(game, tile) {
+  const [x, y, z] = tile;
+  const { widths } = Common.data.boulder;
+  const boulders = game.boulders?.length ? game.boulders : TO_COME;
+  return onTinyWay(tile) || boulders.some((boulder) => {
+    const stops = Boulder.stageTiles(boulder.channel);
+    return !boulder.done && stops.some(([west, south, plane], stage) => {
+      if (stage < boulder.stage || plane !== z || x < west || x >= west + widths[stage]) return false;
+      const from = stage === boulder.stage ? south : stops[stage - 1][1];
+      return y >= from && y < south + widths[stage];
+    });
+  });
 }
 
 /** The lava tile the player throws at: the one in front, else the nearest next to them. */
@@ -284,7 +305,7 @@ function throwWater(event) {
   }
   const tile = target(game, player);
   if (!tile) return true;
-  if (onChannel(tile)) {
+  if (onChannel(game, tile)) {
     player.sendMessage(Common.message("channel"));
     return true;
   }

@@ -237,3 +237,56 @@ test("typhor aftermath: teleporting as he dies drops the staging instead of appl
   assert.equal(player.getMovementQueue().isMovementBlocked(), false, "not held at the destination");
   assert.equal(player.isUntargetable(), false, "targetable at the destination");
 });
+
+// The staged entry broken off on each tick: a death or a teleport during it cancels the later
+// steps (controls, landing, walk, talk) instead of running them wherever the player woke or
+// landed, and the fade, camera and controls are released.
+const FADE_UID = (161 << 16) | 1;
+function startEntry(t, stage = 95) {
+  const f = actor(t, stage, {});
+  const sent = [];
+  const sender = f.player.getPacketSender();
+  for (const name of ["mountSubInterface", "closeSubInterface", "sendCameraReset", "sendCameraMoveTo", "sendCameraLookAt"]) {
+    const send = sender[name].bind(sender);
+    sender[name] = (...args) => { sent.push([name, ...args]); return send(...args); };
+  }
+  new ObjectActionPacketListener().executeAction(f.player, 37433, ...CAVE, 1);
+  for (let i = 0; i < 12 && !sent.some(([name, uid]) => name === "mountSubInterface" && uid === FADE_UID); i++) ticks(1);
+  assert.ok(sent.some(([name, uid]) => name === "mountSubInterface" && uid === FADE_UID), "the entry fade started");
+  return { ...f, sent };
+}
+const atLumbridge = (player) => Math.abs(player.getLocation().getX() - 3222) <= 3 && Math.abs(player.getLocation().getY() - 3218) <= 3;
+function settle(f, what) {
+  let landedAt = -1;
+  for (let i = 0; i < 80 && landedAt < 0; i++) {
+    ticks(1);
+    if (atLumbridge(f.player)) landedAt = f.sent.length;
+  }
+  assert.ok(landedAt >= 0, `${what}: arrived in Lumbridge, at ${xy(f.player.getLocation())}`);
+  ticks(20);
+  assert.ok(atLumbridge(f.player), `${what}: still in Lumbridge after settling, at ${xy(f.player.getLocation())}`);
+  assert.equal(f.player.getDialogueManager().isActive(), false, `${what}: the prison talk did not open`);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `${what}: movement not blocked`);
+  assert.equal(f.player.isUntargetable(), false, `${what}: targetable again`);
+  assert.ok(f.sent.some(([name, uid]) => name === "closeSubInterface" && uid === FADE_UID), `${what}: the fade overlay was closed`);
+  assert.ok(f.sent.some(([name]) => name === "sendCameraReset"), `${what}: the camera was released`);
+  assert.equal(f.sent.slice(landedAt).filter(([name]) => name === "sendCameraMoveTo" || name === "sendCameraLookAt").length, 0, `${what}: no prison camera after arriving`);
+}
+const die = (player) => { player.setHitpoints(0); player.appendDeath(); };
+for (const tick of [1, 2, 3, 4, 5, 6, 8, 11]) {
+  test(`prison entry: a death ${tick} tick(s) in cancels the entry and holds nothing`, (t) => {
+    const f = startEntry(t);
+    ticks(tick);
+    die(f.player);
+    settle(f, `death at tick ${tick}`);
+  });
+}
+for (const tick of [2, 8]) {
+  test(`prison entry: a teleport ${tick} tick(s) in cancels the entry and holds nothing`, (t) => {
+    const f = startEntry(t);
+    ticks(tick);
+    core.TeleportHandler.teleport(f.player, new core.Location(3222, 3218, 0), core.TeleportType.NORMAL, false);
+    settle(f, `teleport at tick ${tick}`);
+    assert.deepEqual(xy(f.player.getLocation()), [3222, 3218, 0], `teleport at tick ${tick}: not pulled back`);
+  });
+}

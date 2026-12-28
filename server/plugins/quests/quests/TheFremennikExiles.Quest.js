@@ -2585,6 +2585,51 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     return true;
   }
 
+  /** Whether the player still stands in the prison's map square (the landing square, walk included). */
+  function inPrisonSquare(player) {
+    const at = player.getLocation?.();
+    return !!at && at.getZ() === PRISON_LANDING.getZ()
+      && (at.getX() >> 6) === (PRISON_LANDING.getX() >> 6) && (at.getY() >> 6) === (PRISON_LANDING.getY() >> 6);
+  }
+
+  /** Whether the player is alive for a prison-entry step: not dying, and no death task running. */
+  function prisonEntryAlive(player) {
+    return player.isDyingReturn?.() !== true && player.isFinishingDeath?.() !== true
+      && !(player.getHitpoints?.() <= 0);
+  }
+
+  /**
+   * Cancels the staged prison entry: the fade overlay closes, the camera resets and the held
+   * controls come back, so a player who died or teleported away is left where they woke or
+   * landed, held by nothing of the entry.
+   */
+  function cancelPrisonEntry(player) {
+    if (!PRISON_ENTRY_STAGED.delete(player)) return false;
+    if (PRISON_WALK_RUN.delete(player)) player.setRunning?.(true);
+    Scenes.closeFade(player);
+    Scenes.controls(player, false);
+    player.getPacketSender().sendCameraReset();
+    return true;
+  }
+
+  /**
+   * Whether a delayed staged-entry step may still run: the scene's record is still there, the
+   * player is alive, and they are where the step expects them — on the tile the cave was clicked
+   * from before the landing (`from`), or in the prison after it. A step that finds otherwise
+   * cancels the entry (releasing fade, camera and controls) instead of running.
+   */
+  function prisonEntryStepOk(player, from = null) {
+    let ok = PRISON_ENTRY_STAGED.has(player) && prisonEntryAlive(player);
+    if (ok && from) {
+      const at = player.getLocation?.();
+      ok = !at || (at.getX() === from.getX() && at.getY() === from.getY() && at.getZ() === from.getZ());
+    } else if (ok) {
+      ok = inPrisonSquare(player);
+    }
+    if (!ok) cancelPrisonEntry(player);
+    return ok;
+  }
+
   function enterPrison(player) {
     if (stageOf(player) < STAGE_PRISON) setStage(player, STAGE_PRISON);
     TYPHOR_AFTERMATH.delete(player);
@@ -2595,9 +2640,16 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     if (staged) {
       PRISON_ENTRY_STAGED.add(player);
       Scenes.fade(player, true);
-      Scenes.later(player, PRISON_ENTRY_CONTROLS_TICKS, () => Scenes.controls(player, true, true));
+      const from = player.getLocation?.()?.clone?.() ?? player.getLocation?.() ?? null;
+      Scenes.later(player, PRISON_ENTRY_CONTROLS_TICKS, () => {
+        if (prisonEntryStepOk(player, from)) Scenes.controls(player, true, true);
+      });
+      Scenes.later(player, PRISON_ENTRY_FADE_TICKS, () => {
+        if (prisonEntryStepOk(player, from)) landInPrison(player, staged);
+      });
+    } else {
+      Scenes.later(player, 0, () => landInPrison(player, staged));
     }
-    Scenes.later(player, staged ? PRISON_ENTRY_FADE_TICKS : 0, () => landInPrison(player, staged));
   }
 
   function landInPrison(player, staged) {
@@ -2615,10 +2667,10 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     if (staged) {
       player.getPacketSender().sendSong(PRISON_ENTRY_MUSIC);
       Scenes.later(player, PRISON_ENTRY_CAMERA_TICKS, () => {
-        if (PRISON_ENTRY_STAGED.has(player)) Scenes.camera(player, PRISON_ENTRY_CAMERA[0], PRISON_ENTRY_CAMERA[1]);
+        if (prisonEntryStepOk(player)) Scenes.camera(player, PRISON_ENTRY_CAMERA[0], PRISON_ENTRY_CAMERA[1]);
       });
       Scenes.later(player, PRISON_ENTRY_WALK_TICKS, () => {
-        if (!PRISON_ENTRY_STAGED.has(player)) return;
+        if (!prisonEntryStepOk(player)) return;
         Scenes.fade(player, false);
         const sender = player.getPacketSender();
         sender.sendCameraLookAt(PRISON_ENTRY_LOOK[0], PRISON_ENTRY_LOOK[1], PRISON_ENTRY_LOOK[2], { rate: 1, rate2: 0 });
@@ -2628,6 +2680,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     // The recorded walk is one tile a tick, so the player walks rather than runs, as the scene sets it.
     const wasRunning = player.isRunningReturn?.() === true;
     Scenes.later(player, PRISON_ENTRY_WALK_TICKS, () => {
+      if (staged ? !prisonEntryStepOk(player) : (!prisonEntryAlive(player) || !inPrisonSquare(player))) return;
       if (wasRunning) PRISON_WALK_RUN.add(player);
       player.setRunning?.(false);
       player.getMovementQueue().reset();
@@ -2637,6 +2690,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       if (brundt?.isRegistered?.()) Scenes.walk(brundt, [PRISON_BRUNDT.getX(), PRISON_BRUNDT.getY(), 0]);
     });
     Scenes.later(player, PRISON_ENTRY_SCENE_TICKS, () => {
+      if (staged ? !prisonEntryStepOk(player) : (!prisonEntryAlive(player) || !inPrisonSquare(player))) return;
       if (PRISON_WALK_RUN.delete(player)) player.setRunning?.(true);
       if (staged) player.getMovementQueue().setBlockMovement(true);
       playScene(player, BRUNDT_ISLAND_PRISON, "island-of-stone-brundt-again-after-unlocking-the-door-going-into-jormungand-s-prison");
@@ -3352,10 +3406,11 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   // The exile report, prison entry and Typhor aftermath go on only from their lines, so no
-  // click may close one mid-scene. A death drops every staging record, as the logouts do.
+  // click may close one mid-scene. A death drops every staging record, as the logouts do, and
+  // for the prison entry lets go of the fade, camera and controls as well.
   holdSceneClicks(api, (player) => EXILE_SCENE_PLAYERS.has(player) || PRISON_ENTRY_STAGED.has(player) || TYPHOR_AFTERMATH_STAGED.has(player), (player) => {
     EXILE_SCENE_PLAYERS.delete(player);
-    PRISON_ENTRY_STAGED.delete(player);
+    cancelPrisonEntry(player);
     TYPHOR_AFTERMATH_STAGED.delete(player);
   });
   api.onObjectInteraction(handleObjectInteraction);

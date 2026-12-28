@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-28, branch fix/poh-trophy-remove: Remove on a POH trophy display by the owner in building mode opens mesbox then menu, as live does (rsprox 2622 ticks 14-61, 1758-1764, 4548-4550; 2626 tick 593). A display that can still be upgraded (teak/mahogany heads, oak/teak fish) first says it could be upgraded rather than removed; a top-tier display (gilded heads, mahogany fish) says to view the Trophies menu instead. The menu is Remove the display|Upgrade the display|View trophies|Cancel (no Upgrade choice at top tier): Remove the display opens \"Your trophy collection will remain safe when you remove the display, but you won't be able to see it again until you build another display.\", then Proceed|Cancel, and Proceed plays human_throw_away and takes the display out through the usual furniture path, mounted trophies staying collected. Outside building mode, or for a guest, Remove behaves as on main. Verified by server/tests/construction-trophy-heads.test.cjs (20/20). Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Trophies.Construction.js",
+    "server/plugins/skills/construction/House.Construction.js",
+    "server/tests/construction-trophy-heads.test.cjs"
+  ]
+}

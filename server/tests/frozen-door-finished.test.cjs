@@ -37,7 +37,7 @@ before(async () => {
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
   RegionManager.init();
-  for (const [x, y] of [BESIDE_DOOR, PRISON_SIDE, [2862, 5219]]) RegionManager.loadMapFiles(x, y);
+  for (const [x, y] of [BESIDE_DOOR, PRISON_SIDE, [2862, 5219], [2904, 5203]]) RegionManager.loadMapFiles(x, y);
   ObjectDefinition.init();
   PM.emitServerStartup({});
   quest = runtime.questNamed("The Frozen Door");
@@ -146,4 +146,19 @@ test("part way through, the key opens the Frozen Door for good and is used up on
   assert.deepEqual(tile(player), PRISON_SIDE, "unsealed for good");
   assert.equal(player.getInventory().getAmount(KEY), 1);
   assert.equal(messages.filter((text) => /disintegrates/.test(text)).length, 1);
+});
+
+test("the prison's two doors and the Frozen Door let a player walk out at any stage", (t) => {
+  for (const stage of [0, 1, 2, 3, COMPLETE]) {
+    const { player, messages } = atDoor(t, stage);
+    player.moveTo(new Location(2904, 5203, 0));
+    turn(player);
+    click(player, 42934, 2899, 5203, () => player.getLocation().getX() < 2899, 60);
+    assert.ok(player.getLocation().getX() < 2899, `stage ${stage}: out of the safe room`);
+    click(player, 42933, 2862, 5219, () => player.getLocation().getX() < 2862 || said(player) !== undefined, 90);
+    assert.ok(player.getLocation().getX() < 2862, `stage ${stage}: out through the outer prison door (${tile(player)} ${said(player)})`);
+    click(player, 42931, 2855, 5228, () => tile(player)[2] === 2, 40);
+    assert.equal(tile(player)[2], 2, `stage ${stage}: back in the God Wars Dungeon`);
+    assert.equal(messages.includes("I can't reach that!"), false);
+  }
 });

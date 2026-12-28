@@ -3,7 +3,7 @@
 /**
  * The Falador Party Room (Wiki: Party Room, Party chest, Party balloon): donate items to the chest,
  * pull the lever for 1,000 coins and 200 balloons float down; popping one may give an item from the
- * chest. Nothing comes out of the chest any other way.
+ * chest. Nothing else comes out, but Party Pete throws out what is worth next to nothing.
  *
  * The offer screen is the one Clan Halls use (interface/partychest); this file is the chest's rules
  * (Store.PartyRoom.js is its file). Evidence: the cache (chest locs 26193 shut and 2418 open,
@@ -50,6 +50,9 @@ const BALLOON_TICKS = 200; // Wiki: Party balloon, two minutes on the ground
 const MAX_ODDS = 0.5; // ours: the chance of one balloon at a full chest; the Wiki gives none
 /** Balloons land on tiles a player can walk to from the chest, inside this box (RSProx 101126, 105691). */
 const ROOM = { minX: 3037, maxX: 3054, minY: 3372, maxY: 3384 };
+/** Party Pete's clearing of cheap items (Wiki: Party chest). Ours: the Wiki gives neither the value nor how often. */
+const JUNK_VALUE = 100; // coins, for all there is of an item
+const JUNK_TICKS = 1000;
 const LEAGUE_TASK = "use-the-falador-party-room";
 const NO_DONATIONS = "The chest can't take donations right now.";
 const MIN_FREE_PLAYTIME = 20 * 60 * 60 * 1000;
@@ -445,6 +448,37 @@ function fillChest(request) {
   if (request.result.ok) screen.refreshViewers(Store.chest());
 }
 
+/** The items of which all the chest holds, noted and plain together, is worth next to nothing. One with no known price is no junk. */
+function junk() {
+  const amounts = new Map();
+  for (const { id, amount } of Store.chest()) {
+    const plain = core.ItemDefinition.unnotedId(id);
+    amounts.set(plain, (amounts.get(plain) ?? 0) + amount);
+  }
+  return new Set([...amounts].filter(([id, amount]) => {
+    const definition = core.ItemDefinition.forId(id);
+    return !!definition?.hasGuidePrice() && definition.getGuidePrice() * amount < JUNK_VALUE;
+  }).map(([id]) => id));
+}
+
+/** Party Pete throws the junk out, but not from under a drop that has been paid for. A chest file that can't be read is left alone. */
+function clearJunk() {
+  if (dropping() || !Store.available()) return;
+  const cheap = junk();
+  if (Store.discard(({ id }) => cheap.has(core.ItemDefinition.unnotedId(id)))) screen.refreshViewers(Store.chest());
+}
+
+function startClearing() {
+  core.TaskManager.submit(new (class PartyRoomJunkTask extends core.Task {
+    constructor() {
+      super(JUNK_TICKS, false);
+    }
+    execute() {
+      clearJunk();
+    }
+  })());
+}
+
 function reset() {
   Knights.reset();
   drop = null;
@@ -467,7 +501,7 @@ function attach(pluginApi) {
     chestSize: Store.CAPACITY,
     offerAttribute: ATTRIBUTE,
     chestOf: () => Store.chest(),
-    welcome: "Whatever you put in stays in the chest until a balloon takes it.",
+    welcome: "Whatever you put in stays there until a balloon takes it, but Party Pete clears out cheap items.", // ours
     canOpen,
     canDeposit,
     confirm,
@@ -482,6 +516,7 @@ function attach(pluginApi) {
   api.onObjectThirdClick([OPEN_CHEST], shutChest);
   api.onObjectFirstClick(LEVERS, leverMenu);
   api.onCustomEvent("party-room:fill-chest", fillChest);
+  api.onServerStartup(startClearing);
   api.onObjectFirstClick(Array.from({ length: BALLOON_COLOURS }, (_, index) => FIRST_BALLOON + index), burst);
   api.onCustomEvent("player:bootstrap-complete", ({ player }) => screen.restoreOffer(player));
   api.onPlayerLogout(({ player }) => screen.playerGone(player));

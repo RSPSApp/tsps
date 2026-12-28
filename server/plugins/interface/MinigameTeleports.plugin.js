@@ -191,8 +191,11 @@ function chooseMinigame(event) {
   }
   event.handled = true;
   const { player } = event;
+  // The list is picked from while it is open. Its own window counts as busy, so it closes before the checks.
+  if (!grouping && player.getInterfaceId() !== MINIGAMES_INTERFACE) return;
   if (grouping && !canStartTeleport(player)) return;
   player.getPacketSender().sendInterfaceRemoval();
+  if (!grouping && !canStartTeleport(player)) return;
   const why = refusal(player, minigame);
   if (why) {
     player.sendMessage(why);

@@ -12,6 +12,7 @@ const VIBIA = 14303, DOG = 14236, JANUS_OUT = 14243;
 const WINDOW = 56498, PLANT = 56470, SAND_POT = 56472;
 const STREET = [1653, 3093, 0], HALL = [1650, 3093, 0], TOP = [1648, 3097, 2];
 const OPEN = "You open the coin purse and find a few coins inside.";
+const NO_COINS = "You open the coin purse, but there is nothing inside.";
 const FILL = "You fill the coin purse with sand from the plant pot.";
 const CUT = "You cut a dead branch from the plant.";
 const BIND = "You bind the sand-filled purse to the end of the springy branch, creating a makeshift blackjack.";
@@ -63,6 +64,13 @@ async function shows(f, packet, expected) {
 }
 const emptyPurse = (f) => ({ type: "inventory_action", itemId: SANDY_PURSE, slot: slotOf(f, SANDY_PURSE), widgetId: 149 << 16, option: "Empty" });
 const openPurse = (f) => ({ type: "inventory_action", itemId: PURSE, slot: slotOf(f, PURSE), widgetId: 149 << 16, option: "Open" });
+/** The item's own Destroy, answered Yes. */
+async function destroy(f, id) {
+  await h.dispatch(f, { type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: 7, opId: 7, slot: slotOf(f, id), itemId: id, option: "Destroy" });
+  await h.dispatch(f, { type: "dialogue_continue", widgetId: 584 << 16, childIndex: 1 });
+  h.tick(f);
+  assert.equal(has(f, id), 0, "destroyed");
+}
 const useOnObject = (f, id, objectId, [x, y]) => ({ type: "item_on_object", itemId: id, slot: slotOf(f, id), widgetId: 149 << 16, objectId, x, y });
 
 test("the window's cover is forced open in a message box", async (t) => {
@@ -120,6 +128,30 @@ test("with no room the purse's coins fall at the player's feet; with a stack of 
   const stacked = actor(t, 19, TOP, [PURSE, COINS, ...Array(26).fill(LOGS)]);
   await shows(stacked, openPurse(stacked), item(COINS_5, OPEN, 10473));
   assert.equal(has(stacked, COINS), 6);
+});
+
+test("a purse taken again for a destroyed one opens empty: its coins are paid once, at every stage it is laid again", async (t) => {
+  const f = actor(t, 19, [1650, 3095, 1]);
+  const lying = () => h.PM.createApi("HouseBoxes").getItemOnGroundManager().ownedBy(f.player.getUsername())
+    .filter((ground) => ground.getItem().getId() === PURSE && !ground.isPendingRemoval()).length;
+  const take = async () => {
+    await h.dispatch(f, { type: "ground_item_action", itemId: PURSE, x: 1649, y: 3096, option: "Take" });
+    for (let i = 0; i < 20 && !has(f, PURSE); i++) h.tick(f);
+    assert.equal(has(f, PURSE), 1, "taken");
+  };
+  await take();
+  await destroy(f, PURSE);
+  await take();
+  await shows(f, openPurse(f), item(COINS_5, OPEN, 10473)); // destroyed unopened, so the coins were never paid
+  assert.deepEqual([has(f, COINS), h.stage(f)], [5, 20]);
+  for (const stage of [20, 21, 22]) {
+    h.quest().setStage(f.player, stage);
+    await destroy(f, EMPTY_PURSE);
+    assert.equal(lying(), 1, "laid again at once");
+    await take();
+    await shows(f, openPurse(f), item(EMPTY_PURSE, NO_COINS));
+    assert.deepEqual([has(f, PURSE), has(f, EMPTY_PURSE), has(f, COINS), h.stage(f)], [0, 1, 5, stage]);
+  }
 });
 
 test("emptying the sandy purse shows the empty one", async (t) => {

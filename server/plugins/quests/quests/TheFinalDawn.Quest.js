@@ -2201,12 +2201,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (!held(player, itemId)) return;
     player.getInventory().deleteNumber(itemId, 1);
     player.getInventory().adds(EMPTY_COIN_PURSE_ITEM, 1);
-    if (itemId === COIN_PURSE_ITEM) {
-      // Ours: with no room they fall at the player's feet, and a purse taken again for a lost one holds them too.
-      giveReward(player, COINS_ITEM, PURSE_COINS);
+    const first = quest.getStage(player) === STAGE_UPSTAIRS; // opening the purse is what ends this stage
+    if (itemId === SANDY_COIN_PURSE_ITEM) showItem(player, EMPTY_COIN_PURSE_ITEM, "You empty the sand from the coin purse."); // the Wiki's box
+    else if (first) {
+      giveReward(player, COINS_ITEM, PURSE_COINS); // ours: with no room they fall at the player's feet
       showItem(player, COINS_PICTURE, "You open the coin purse and find a few coins inside.", PURSE_OPEN_SOUND);
-    } else showItem(player, EMPTY_COIN_PURSE_ITEM, "You empty the sand from the coin purse."); // the Wiki's box
-    if (quest.getStage(player) === STAGE_UPSTAIRS) {
+    } else showItem(player, EMPTY_COIN_PURSE_ITEM, "You open the coin purse, but there is nothing inside."); // ours: a purse taken again for a lost one
+    if (first) {
       setStage(player, STAGE_PURSE_OPEN);
       ensureSafehouseTopObjects(player);
     }

@@ -11,6 +11,7 @@ const NEAR = 2;
 const RISE_ANIMATION = 7675; // fossil_npc_lavabeast_spawn
 const RISE_TICKS = 2;
 const OUT_TICKS = 149;
+const RESPAWN_TICKS = 50; // Wiki, Tar Bubbles
 const ATTACK_ANIMATION = 7678; // fossil_npc_lavabeast_attack
 /** tarbeast_bomb_proj: 113 recorded, from its south-west tile, landing at 46 + 5 cycles a square. */
 const BOMB = { id: 1404, start: 35, landing: 46, perSquare: 5, startHeight: 80, endHeight: 64, angle: 15, progress: 32 };
@@ -186,6 +187,7 @@ module.exports = {
   register(api) {
     core = api.core;
     api.registerNpcCombatMethodProvider([core.NpcIdentifiers.TAR_MONSTER], combatMethod());
+    api.onServerStartup(() => core.NpcDefinition.forId(core.NpcIdentifiers.TAR_BUBBLES).setRespawn(RESPAWN_TICKS));
     api.onServerStartup(() => core.TaskManager.submit(new (class TarMonsterTask extends core.Task {
       constructor() {
         super(1, null, false);

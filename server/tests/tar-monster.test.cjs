@@ -10,8 +10,10 @@ const BUBBLES = 7801, MONSTER = 7804, PASSIVE = 7805;
 const TILE = [3678, 3767];
 
 before(async () => {
-  await boot();
+  // Before the plugins start, as on the server: they set respawn times on the definitions.
+  await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(require("node:path").resolve(__dirname, ".."));
   new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
+  await boot();
 });
 
 async function swamp(t, at) {
@@ -126,7 +128,7 @@ test("about one shot in five splashes as it lands: a graphic, mud on the screen,
   assert.ok(told.length < graphics.length, "not with every one");
 });
 
-test("Protect from Missiles does not stop its tar, and killed while out it leaves nothing blocked", async (t) => {
+test("Protect from Missiles does not stop its tar, and killed while out it leaves nothing blocked and is back in 50 ticks", async (t) => {
   const { v, core, npc, shots } = await swamp(t, [3676, 3767]);
   v.pray(core.PrayerHandler.PROTECT_FROM_MISSILES, true);
   v.hurt = 0;
@@ -136,6 +138,12 @@ test("Protect from Missiles does not stop its tar, and killed while out it leave
   v.until(() => npc.getHitpoints() <= 0, 4, "it dies");
   v.until(() => npc.getId() !== MONSTER, 10, "its death is over");
   assert.equal(npc.getMovementQueue().isMovementBlocked(), false);
+  const gone = core.World.getProcessCycle();
+  v.stand(new core.Location(3666, 3767, 0));
+  let back = null; // a new NPC on its spawn tile
+  v.until(() => (back = core.World.getNpcs().search((other) => other !== npc && other?.getId() === BUBBLES)), 60, "it is back");
+  t.after(() => core.World.getNpcs().remove(back));
+  assert.ok(Math.abs(core.World.getProcessCycle() - gone - 50) <= 1, `50 ticks later: ${core.World.getProcessCycle() - gone}`);
 });
 
 test("a hoop snake stuns one that is out: passive for 22 ticks, then bubbles that can come out again (rsprox 231/709 tick 91)", async (t) => {

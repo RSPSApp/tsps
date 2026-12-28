@@ -19,7 +19,7 @@ A rolled hoop snake stuns one: [hoop-snake.md](hoop-snake.md).
 ## From the Wiki
 
 [Tar Monster](https://oldschool.runescape.wiki/w/Tar_Monster): 200 hitpoints, max hit 9, typeless ranged. It rolls against Ranged
-defence. It cannot move, so a player under it is safe. One not killed in 90 seconds hides and comes back with full health.
+defence. It cannot move, so a player under it is safe. One not killed in 90 seconds hides and comes back with full health. The bubbles respawn 50 ticks after a kill.
 
 ## Ours
 

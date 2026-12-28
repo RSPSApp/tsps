@@ -40,7 +40,7 @@ module.exports = function registerScorchingBowSpecialAttack(api) {
       }
       CombatSpecial.drain(character, DRAIN);
       character.performAnimation(ANIMATION);
-      character.performGraphic(CASTER_GRAPHIC);
+      character.performGraphicInSlot(1, CASTER_GRAPHIC);
 
       const end = Projectile.arrivalCycles(character, target, PROJECTILE_DELAY, PROJECTILE_CYCLES_PER_TILE);
       Projectile.createProjectile(character, target, PROJECTILE, PROJECTILE_DELAY, end, PROJECTILE_START_HEIGHT, PROJECTILE_END_HEIGHT)

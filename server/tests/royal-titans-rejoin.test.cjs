@@ -265,6 +265,11 @@ test("a friend whose death ends as the last titan goes down has no share, also o
     await join(friend, owner.name);
     fell(fight.eldric, owner);
     for (let i = 0; i < 20 && !fight.eldricDown; i++) ticks(1);
+    // A titan hit as it steps dies a tick later (NPCDeathTask), and Branda walks about until she lands: wait for that, and
+    // for her to have stood 3 ticks, so that her death always takes as long.
+    for (let i = 0; i < 40 && fight.branda.getAttribute(Shared.TELEPORTED_ATTRIBUTE) !== true; i++) ticks(1);
+    assert.equal(fight.branda.getAttribute(Shared.TELEPORTED_ATTRIBUTE), true, "Branda has landed");
+    ticks(3);
     friend.messages.length = 0;
     friend.player.setHitpoints(0);
     let [out, over] = [null, null];

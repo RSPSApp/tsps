@@ -1,0 +1,30 @@
+{
+  "item": "Quests/While Guthix Sleeps",
+  "note": "2026-12-28, branch fix/surok-fight-start-shout: Surok Magis shouts \"You face the greatest wizard ever to live!\" as the Dark Squall fight starts, on the tick his health varbits are set. Verified by server/tests/quest-plugins.test.cjs (the new Surok case; all 11 Surok cases pass; with the plugin put back to main that case fails). His later taunts in the same fight are not claimed. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/wgs/Surok.WhileGuthixSleeps.js",
+    "server/tests/quest-plugins.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "rsprox": [
+          {
+            "id": "1698",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": null,
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Surok Magis shouts \"You face the greatest wizard ever to live!\" on the tick his health varbits (6099/6100) are set to 450 at the fight start (t77081)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1698"
+          }
+        ],
+        "notes": "The fight-start shout now plays as recorded in 1698; his later taunts in the same fight are not covered here."
+      }
+    ]
+  }
+}

@@ -13015,6 +13015,18 @@ test('a Fire Surge still in flight when Surok falls, or the player leaves, never
  }
 });
 
+test('Surok greets the fight with his wizard line as he spawns (rsprox 1698 t77081)', () => {
+  const {api}=mockApi(),shouted=[];
+  api.spawnNpc=()=>{const n={setMaxHitpoints:()=>n,setHitpoints:()=>n,setScriptedMovement(){},getMovementQueue:()=>({setBlockMovement(){}}),forceChat:(text)=>shouted.push(text),getCombat:()=>({getLastAttack:()=>({reset(){}})})};return n;};
+  const f=require('../plugins/quests/wgs/Surok.WhileGuthixSleeps')({api});
+  const p={getHitpoints:()=>99};
+  const a=new f.SurokArea(p);a.enter=()=>{};f.fights.set(p,a);
+  const e={player:p,text:"You've been quite the problem for some time. I'll be glad to finally have rid of you..."};
+  f.line(e);assert.ok(typeof e.after==='function','the fight starts after that line');
+  e.after();
+  assert.deepEqual(shouted,['You face the greatest wizard ever to live!']);
+});
+
 test('Surok explosive can only be alchemised after telegrab at its actual position', () => {
   const { api } = mockApi(), f = require('../plugins/quests/wgs/Surok.WhileGuthixSleeps')({api});
   const player={sendMessage(){}},position=new api.core.Location(4143,4850,2),fight={explosive:{position,grabbed:false}};

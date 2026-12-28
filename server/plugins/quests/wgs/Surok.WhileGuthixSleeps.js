@@ -94,7 +94,7 @@ function releaseIntroCam(p){if(!introCam.delete(p))return;Scenes.cancel(p);try{S
    b.forceChat('Witness true sorcery!');
   }
  }
-function start(f){if(f.started)return;endIntroCam(f.player);remove(f,f.intro);f.intro=null;f.boss=spawn(f,SUROK,4145,4850,450);f.started=true;}
+function start(f){if(f.started)return;endIntroCam(f.player);remove(f,f.intro);f.intro=null;f.boss=spawn(f,SUROK,4145,4850,450);f.started=true;f.boss.forceChat('You face the greatest wizard ever to live!');}
  function climb({player:p,objectId,definition}){
   const id=definition?.id??objectId;
   if(id===LADDER_TOP&&fights.has(p)){p.moveTo(loc(4142,4854,1));return true;}

@@ -403,6 +403,19 @@ class Fight {
     this.throwTo(target, centre);
   }
 
+  /**
+   * The way the thrown player faces (ForceMovement: 0 north, 1 east, 2 south, 3 west): straight away from Dusk's
+   * middle, along the axis they are further from it on (all eight throws of rsprox 228/02215 to 02217).
+   */
+  throwFacing(from) {
+    const middle = (Math.max(1, this.dusk.getSize()) - 1) / 2;
+    const at = this.dusk.getLocation();
+    const dx = from.getX() - at.getX() - middle;
+    const dy = from.getY() - at.getY() - middle;
+    if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? 1 : 3;
+    return dy > 0 ? 0 : 2;
+  }
+
   /** Through the air and down on `centre`, unless something else has moved the player meanwhile. */
   throwTo(player, centre) {
     const { ForceMovement } = Common.core;
@@ -411,7 +424,7 @@ class Fight {
     const delta = Common.toLocation([centre.getX() - from.getX(), centre.getY() - from.getY()]);
     player.getCombat().reset();
     player.getMovementQueue().reset();
-    const flight = new ForceMovement(from, delta, 0, prison.throwCycles, 0, Common.ids.seqs.flyback);
+    const flight = new ForceMovement(from, delta, 0, prison.throwCycles, this.throwFacing(from), Common.ids.seqs.flyback);
     player.setForceMovement(flight);
     Common.later(prison.throwTicks, () => {
       if (player.getForceMovement() !== flight) return;

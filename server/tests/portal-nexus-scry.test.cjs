@@ -327,8 +327,6 @@ test('portal frames land anywhere in the spell\'s 5x5 square', async t => {
     const f = actor(t, { frame: true });
     for (const [id, amount] of [[563, 100], [556, 300], [557, 100]]) f.p.getInventory().add(new core.Item(id, amount), false);
     assert.equal(Portals.configureHouseDestination(f.p, f.house, f.furnishing, 'lumbridge teleport'), true);
-    // The directed portal stands two ticks after it is directed (rsprox 2852 ticks 410-412).
-    for (let tick = 0; tick < 2; tick++) core.TaskManager.process();
     f.object = f.house.furnitureObjects.find(candidate => {
       const where = candidate.getLocation();
       return f.house.getFurnitureAt({ x: where.getX(), y: where.getY(), z: where.getZ() }, candidate.getId(), candidate.getType()) === f.furnishing;

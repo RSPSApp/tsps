@@ -50,6 +50,7 @@ const OWNED_EXACT = new Map([
   ["532:1477:9499:1", "MeatAndGreet.Quest.js post-Alpha private scene"],
   ["532:1478:9497:1", "MeatAndGreet.Quest.js post-Alpha private scene"],
   ["1351:1683:2975:0", "RibbitingTale.Quest.js takes the axe from the Locus logs loc"],
+  ["2162:1365:3632:0", "Molch Island's king worm is scenery there (docs/free-item-scenery.md)"],
   ["2349:1466:9573:0", "TheFinalDawn.Quest.js Teumo's basement barrels"],
   ["307:1331:3330:0", "ShadowsOfCustodia.Quest.js definition provider"],
   ["245:3018:10353:0", "WineOfZamorak.plugin.js Deep Wilderness Dungeon wine"],
@@ -115,6 +116,8 @@ const CAPTURE_CONFIRMED_UNIDENTIFIED = new Map([
   ["Brewin' guide (unobtainable item):3817:2953:0", { id:8990, respawn:100 }],
   // The cabbage in the Salvager Overlook's east tower (CAPTURE_CONFIRMED_TILES).
   ["Cabbage:1645:3285:0", { id:1965, respawn:100 }],
+  // The lamp in Corsair Cove Dungeon is the lit one (CAPTURE_CONFIRMED_TILES). Its page has no timer: 100, as UNTIMED_SPAWN_RESPAWNS gives.
+  ["Oil lamp:2030:9005:0", { id:4524, respawn:100 }],
 ]);
 // Rows the Wiki gives no timer because the item is never taken: a hook refuses it. They get 100, as UNTIMED_SPAWN_RESPAWNS does, which
 // nothing uses. The Summer Shore's keepsakes (SummerShoreKeepsakes.plugin.js): recordings show the first three on these tiles
@@ -124,6 +127,8 @@ const NEVER_TAKEN = new Set(["31251:3172:2428:0", "31252:3167:2423:0", "31253:31
 // these tiles and never the ordinary item. The row and the legacy definition both take the recorded id.
 // Meiyerditch's buckets, which can't be taken (MeiyerditchBuckets.plugin.js): 4 to 75 recordings a tile, rsprox 243/923787 has all.
 const CAPTURE_CONFIRMED_IDS = new Map([
+  // Oil lamp, Corsair Cove Dungeon: lit, in all 14 recordings of it
+  ["4522:2030:9005:0", 4524],
   // Bucket
   ...[
     [3593,3219,0],[3597,3190,0],[3597,3301,0],[3604,3219,0],[3605,3251,1],[3606,3267,0],[3611,3246,1],
@@ -159,6 +164,13 @@ const CAPTURE_CONFIRMED_TILES = new Map([
   // The Prifddinas mahogany logs: the legacy row's y, 611929, is the Wiki's 6119 with that row's map id (29) run on to it.
   // Three recordings on 3314,6119 show the spawn there (rsprox 237/01103, 01104 and 01106) and nothing on the long number.
   ["6332:3314:611929:0", { x:3314, y:6119 }],
+  // Corsair Cove Dungeon's oil lamp lies on plane 1 with the rest of the dungeon (PROJECTED_MAP_IDS); the row has no id to project by
+  // (rsprox 230/00350, 233/00778).
+  ["4524:2030:9005:0", { x:2030, y:9005, plane:1 }],
+  // The Daeyalt essence mine is on plane 2 (rsprox 241/900149).
+  ["1269:3670:9772:0", { x:3670, y:9772, plane:2 }],
+  // The Yanille Agility Dungeon's lockpick: the Wiki's position is the world map's, which draws Salarin's part elsewhere (rsprox 230/00361).
+  ["1523:2631:9480:0", { x:2615, y:9571 }],
 ]);
 // Respawn timers that a live recording measures where the infobox says 100 (a normal-world recording
 // beats the Wiki, docs/quests/clock-tower/README.md): in rsprox 242/912009 the blue cog taken at tick 11143
@@ -171,6 +183,11 @@ const CAPTURE_CONFIRMED_RESPAWNS = new Map([
   ["21:2613:9639:0", 91],
   ["22:2574:9633:0", 91],
   ["24:2564:9662:0", 91],
+  // Witch's House: the ball and the Diary (docs/quests/witchs-house/README.md, rsprox 243/923010, 243/923261).
+  ["2407:2935:3460:0", 92],
+  ["2408:2903:3471:0", 22],
+  // Spirits of the Elid: the ancestral key, back three ticks after each take (rsprox.com 3bcd4d93 ticks 934-937, 090b2699 3014-3017).
+  ["6792:3432:2928:0", 3],
 ]);
 // Spawns the Wiki lists with no respawn timer, which the legacy data kept at respawn 0. Each takes a timer here,
 // keyed by the legacy definition (after CAPTURE_CONFIRMED_TILES).
@@ -190,7 +207,6 @@ const UNTIMED_SPAWN_RESPAWNS = new Map([
   ["7972:2506:10289:0", 1], // Lift manual, Miscellania dungeon
   ["6332:3314:6119:0", 100], // Mahogany logs, Prifddinas: the Wiki row's own timer is 100
   ["5586:2473:4941:0", 7], // Metal spade, Temple Knight training grounds
-  ["4522:2030:9005:0", 100], // Oil lamp, Corsair Cove Dungeon
   ["2959:3752:3297:1", 100], // Rotten food, Slepe (not reachable by a player)
   ["10587:3179:4634:0", 100], // Tarn's diary
 ]);
@@ -317,8 +333,14 @@ function conflictingCaseAliases(rows) {
 
 // Coordinate-system support is audited per map, not per item. The producer preserves
 // mapID in row_parameters; its x/y are the Wiki display positions. Map 42's cache
-// sections provide the actual Hive planes/tiles. Other maps await their own audit.
-const PROJECTED_MAP_IDS = new Set([42]);
+// sections provide the actual Hive planes/tiles.
+// Map 26 draws the King Black Dragon's lair beside the Lava Maze's dungeon: 3105,10252 there is 2265,4684 (rsprox 242/900155
+// tick 1114 and 243/923999 tick 1441 add all 21 items on the projected tiles).
+// Map 14 puts Slayer Tower's basement on plane 3 and the Sisterhood Sanctuary on plane 1 (rsprox 241/900078, 231/00392), and
+// map 31 the Myths' Guild basement and Corsair Cove Dungeon on plane 1 (rsprox 230/00350, 233/00778); the Wiki says 0 for all.
+// Map 10 stays out: its Laughing Miner pot is upstairs, as the Wiki says, where the map only knows plane 0 (rsprox 241/911598).
+// Other maps await their own audit.
+const PROJECTED_MAP_IDS = new Set([14, 26, 31, 42]);
 // Live recording 224/01511 (world 448) places this cactus 2 tiles north of the cache projection
 // (obj_add at 3470,9502). Keyed by the projected tile; applied after the cache projection.
 const PROJECTED_TILE_CORRECTIONS = new Map([

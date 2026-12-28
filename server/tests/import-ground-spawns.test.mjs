@@ -477,6 +477,54 @@ test("rev242 map42 projects all eight Wiki potato cactus positions onto the Hive
   [3467,9493,0],[3470,9502,0],[3474,9509,0],[3479,9483,0],[3486,9517,0],
   [3460,9484,2],[3461,9480,2],[3465,9477,2]]);
 });
+// The King Black Dragon's public lair as rsprox 242/900155 (tick 1114) adds it on arrival: [id, x, y, amount].
+const LAIR=[[995,2260,4698,1],[995,2261,4689,1],[995,2262,4704,1],[995,2265,4684,1],[995,2267,4699,1],[995,2268,4696,1],[995,2269,4701,2],
+ [995,2270,4702,1],[995,2272,4695,1],[995,2273,4698,3],[995,2273,4699,1],[995,2273,4701,7],[995,2274,4687,1],[995,2274,4696,1],[995,2274,4706,1],
+ [995,2280,4692,1],[995,2280,4705,1],[995,2283,4698,1],[995,2284,4687,1],[1623,2270,4696,1],[1635,2267,4700,1]];
+test("committed King Black Dragon lair holds the 21 recorded floor items, and nothing lies at its place on the world map (#11293)",()=>{
+ const within=(x0,x1,y0,y1)=>committed().filter(({location:l})=>l.x>=x0&&l.x<=x1&&l.y>=y0&&l.y<=y1);
+ const lair=within(2240,2303,4672,4735);
+ const order=(a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2];
+ assert.deepEqual(lair.map(d=>[d.id,d.location.x,d.location.y,d.amt]).sort(order),[...LAIR].sort(order));
+ assert.ok(lair.every(d=>d.location.z===0&&d.respawn>0));
+ assert.deepEqual(within(3100,3124,10252,10274),[]);
+});
+test("the world map's dungeon rows land where recordings have them, and their spawns with them",async()=>{
+ const areas=await loadProjectedMapAreas();
+ // [map, id, the Wiki's x and y, the recorded tile]
+ const cases=[[26,1635,3107,10268,[2267,4700,0]],[26,995,3124,10255,[2284,4687,0]],
+  [14,590,3405,9937,[3405,9937,3]],[14,22428,3726,9780,[3726,9780,1]],[14,1985,3717,9706,[3733,9682,0]],
+  [31,243,1927,8990,[1927,8990,1]],[31,2309,2023,8994,[2023,8994,1]]];
+ const rows=cases.map(([map,id,x,y])=>row({id,x,y,quantity:1,row_parameters:[{name:"mapID",value:String(map)}]}));
+ const legacy=cases.map(([,id,x,y])=>({id,location:{x,y,z:0},amt:1,respawn:100}));
+ const {source:moved,definitions}=projectMapSpawns(source(rows),legacy,areas);
+ assert.deepEqual(moved.rows.map(r=>[r.x,r.y,r.plane]),cases.map(c=>c[4]));
+ assert.deepEqual(definitions.map(d=>[d.location.x,d.location.y,d.location.z]),cases.map(c=>c[4]));
+ for (const [,id,x,y,tile] of cases) {
+  const spots=committed().filter(d=>d.id===id).map(d=>[d.location.x,d.location.y,d.location.z].join());
+  assert.ok(spots.includes(tile.join()),id+" lies on "+tile);assert.ok(!spots.includes([x,y,0].join()),id+" left "+[x,y,0]);
+ }
+});
+test("the Daeyalt mine's pickaxe, Yanille's lockpick and Corsair Cove Dungeon's lit lamp take their recorded tiles, once",()=>{
+ const lamp=row({page:"Oil lamp",id:null,x:2030,y:9005,quantity:1,infobox_respawn_ticks:null,
+  unresolved_reasons:["ambiguous-item-id","missing-positive-infobox-respawn"]});
+ const rows=source([row({id:1269,x:3670,y:9772,quantity:1}),row({id:1523,x:2631,y:9480,quantity:1}),lamp]);
+ const legacy=[[1269,3670,9772],[1523,2631,9480],[4522,2030,9005]].map(([id,x,y])=>({id,location:{x,y,z:0},amt:1,respawn:100}));
+ const recorded=[[1269,3670,9772,2],[1523,2615,9571,0],[4524,2030,9005,1]];
+ const at=list=>list.map(d=>[d.id,d.location.x,d.location.y,d.location.z]);
+ const result=importSpawns(rows,legacy);
+ assert.deepEqual(at(result.definitions),recorded);
+ assert.deepEqual(importSpawns(rows,result.definitions).definitions,result.definitions,"a second run changes nothing");
+ assert.deepEqual(at(importSpawns(rows,[]).definitions),recorded);
+ for (const [id,x,y,z] of recorded) assert.equal(committed().filter(d=>d.id===id&&d.location.x===x&&d.location.y===y&&d.location.z===z).length,1);
+});
+test("the importer keeps the recorded timers of the Witch's House items and the ancestral key, and no worm beside Molch's scenery",()=>{
+ const timers=[[2407,2935,3460,92],[2408,2903,3471,22],[6792,3432,2928,3]];
+ const worm=row({id:2162,x:1365,y:3632,quantity:1});
+ const result=importSpawns(source([...timers.map(([id,x,y])=>row({id,x,y,quantity:1})),worm]),[]);
+ assert.deepEqual(result.definitions.map(d=>[d.id,d.location.x,d.location.y,d.respawn]),timers);
+ for (const [id,x,y,respawn] of timers) assert.deepEqual(committed().filter(d=>d.id===id&&d.location.x===x&&d.location.y===y).map(d=>d.respawn),[respawn]);
+});
 test("drops the walkway barrel's inventory form a live recording never shows on the ground",()=>{
  const barrel=(id)=>({id,location:{x:2710,y:10157,z:0},amt:1,respawn:0});
  assert.deepEqual(importSpawns(source([]),[barrel(11045),barrel(11044)]).definitions,[barrel(11044)]);

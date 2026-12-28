@@ -551,6 +551,7 @@ test("Bloom on the small bush grows the golden pear bush, and picking a pear say
   await dispatch(f, { type: "object_option", id: O.GOLDEN_PEAR_BUSH, x: 3426, y: 3340, clickType: 2 });
   ticks(f, 3);
   assert.ok(f.messages.some((m) => m.text === "You pick a pear from the tree."), JSON.stringify(f.messages.slice(-3)));
+  assert.ok(f.animations.some((a) => a.id === 832), "human_pickuptable for the pear (rsprox 1635 t109): " + JSON.stringify(f.animations));
   assert.equal(f.player.getInventory().getAmount(I.MORT_MYRE_PEAR), 1);
 });
 

@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/NPC spawns",
+  "note": "2026-12-28, branch fix/malignius-overheads: Malignius Mortifer raises the dead by his wizards west of Port Sarim. Every 101 ticks he says his words and casts a bolt of fire at a free tile two or three away; about half the time a fungus comes up and he curses, otherwise a zombie, skeleton, ghost or skeleton mage that says its own words, walks along with him and falls apart (42 recordings, among them rsprox 243/976020 ticks 4124-4152 and 4225-4228, 233/466 ticks 43-374 and 223/1364 ticks 67-572). He stood there silent. Not built: that he turns away from whoever he faces two ticks before the cast. Checked by server/tests/malignius-summons.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/MaligniusSummons.plugin.js",
+    "server/tests/malignius-summons.test.cjs"
+  ]
+}

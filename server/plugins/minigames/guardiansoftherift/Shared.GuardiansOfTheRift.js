@@ -421,6 +421,41 @@ function random(min, max) {
   return min + Math.floor(Math.random() * (max - min + 1));
 }
 
+/** Whether this is a free-to-play world: members' items with a Destroy option drop to the floor there. */
+function isFreeWorld() {
+  return core().WorldDefinition?.isMembersWorld?.() === false;
+}
+
+/** Drops one item from its inventory slot to the floor as an ordinary Drop does, for Destroy on a free world. */
+function dropToGround(player, item, slot) {
+  const { Item, ItemOnGroundManager, Sounds, Sound } = core();
+  const placed = typeof item.clone === "function" ? item.clone() : new Item(item.getId(), item.getAmount());
+  const at = player.getLocation().clone();
+  ItemOnGroundManager.registerLocation(player, placed, at, player.getPrivateArea());
+  player.getInventory().deleteAtSlot(slot, item.getAmount());
+  player.getInventory().refreshItems();
+  if (Sounds && Sound?.DROP_ITEM) Sounds.sendSound(player, Sound.DROP_ITEM);
+  api().emitCustomEvent("item:discarded", { player, item: placed });
+}
+
+/** Remembers which of the named items (obj gamevals) `itemId` is in `attribute`, 0-based; -1 if none. */
+function rememberColour(player, itemId, names, attribute) {
+  const index = names.findIndex((name) => obj(name) === itemId);
+  if (index >= 0) player.setAttribute(attribute, index);
+  return index;
+}
+
+/** On a free-to-play world, Destroy on one of `ids` drops it on the floor instead (Wiki: Lost bag, Amulet of the Eye). */
+function destroyOnFreeWorld(event, ids) {
+  const item = event.item;
+  if (!item || !ids.includes(event.itemId) || !isFreeWorld()) return false;
+  const inventory = event.player.getInventory();
+  if (inventory.getItems()[event.slot] !== item) return false;
+  event.handled = true;
+  dropToGround(event.player, item, event.slot);
+  return true;
+}
+
 module.exports = {
   bind, core, api,
   TEMPLE, BARRIER, LOBBY_TILE, REQUIRED_RUNECRAFT,
@@ -429,4 +464,5 @@ module.exports = {
   loc, isLoc, npc, obj, seq, spotanim, iface, setVarbit, getVarbit, setVarp, openPortalEffect, clearPortalEffect,
   location, inTemple, templeNpc, inGameSide, now, later, repeat, startAction, stopAction, statement, itemStatement, options, npcSays, spam, highlight,
   animate, graphic, damageNpc, prepareNpc, sound, runecraftLevel, addXp, questComplete, count, removeItems, formatNumber, random,
+  isFreeWorld, dropToGround, rememberColour, destroyOnFreeWorld,
 };

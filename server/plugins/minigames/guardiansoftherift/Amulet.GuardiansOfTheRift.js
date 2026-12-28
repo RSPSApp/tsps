@@ -34,8 +34,21 @@ function owns(player) {
   if (index >= 0) player.setAttribute(COLOUR_ATTRIBUTE, index);
   return index >= 0;
 }
+function rememberColour(player, itemId) {
+  Shared.rememberColour(player, itemId, AMULETS, COLOUR_ATTRIBUTE);
+}
 function noteColour({ player }) {
   if (player?.getInventory && player.getBanks) owns(player);
+}
+function onApplied({ player, result }) {
+  rememberColour(player, result);
+}
+function onDestroyed({ player, itemId }) {
+  rememberColour(player, itemId);
+}
+/** On a free-to-play world, Destroy on the amulet drops it on the ground (Wiki: Amulet of the Eye). */
+function destroyOnFreeWorld(event) {
+  return Shared.destroyOnFreeWorld(event, AMULETS.map(Shared.obj));
 }
 function questDone(player) {
   const request = { player, key: QUEST_KEY, complete: false };
@@ -156,5 +169,9 @@ module.exports = {
     api.onCustomEvent("equipment:changed", noteColour);
     api.onPlayerLogin(noteColour);
     api.onItemAction("Tarnished locket", { Inspect: inspectLocket });
+    api.onItemAction("Amulet of the Eye", { Destroy: destroyOnFreeWorld });
+    api.onCustomEvent("ornament-kits:applied", onApplied);
+    api.onCustomEvent("ornament-kits:reverted", onApplied);
+    api.onCustomEvent("destroy-item:destroyed", onDestroyed);
   },
 };

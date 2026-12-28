@@ -2107,22 +2107,32 @@ function clearSeatStandIn(seat) {
   if (seat.overlay && seat.house.standIns) seat.house.standIns.delete(seat.overlay);
 }
 
-function swapSeatLoc(seat, id) {
+/** Dining benches hide the seat for every occupant; parlour chairs and the rest hide it only for the sitter (live). */
+function swapSeatLoc(seat, id, sitter) {
   const drawn = drawnSeat(seat);
   if (!drawn) return;
   clearSeatStandIn(seat);
   seat.overlay = overlayLoc(id, drawn.getLocation(), drawn.getType(), drawn.getFace());
-  // A redraw, or a player who comes in while the seat is taken, is sent this after the furniture
-  // (the workbench stool does the same). Without it the chair is drawn, then hidden a tick later.
-  if (seat.house.standIns) seat.house.standIns.add(seat.overlay);
-  showHouseLoc(seat.house, seat.overlay);
+  if (seat.kind.family === "dining") {
+    if (seat.house.standIns) seat.house.standIns.add(seat.overlay);
+    showHouseLoc(seat.house, seat.overlay);
+    return;
+  }
+  sitter.getPacketSender().sendObjectRemoval(drawn);
+  sitter.getPacketSender().sendObject(seat.overlay);
 }
 
-function restoreSeatLoc(seat) {
+function restoreSeatLoc(seat, sitter) {
   clearSeatStandIn(seat);
   const drawn = drawnSeat(seat);
-  if (drawn) showHouseLoc(seat.house, drawn);
-  if (seat.diningSide) hideHouseLoc(seat.house, seat.diningSide);
+  if (seat.kind.family === "dining") {
+    if (drawn) showHouseLoc(seat.house, drawn);
+    if (seat.diningSide) hideHouseLoc(seat.house, seat.diningSide);
+  } else if (sitter && drawn) {
+    if (seat.overlay) sitter.getPacketSender().sendObjectRemoval(seat.overlay);
+    sitter.getPacketSender().sendObject(drawn);
+  }
+  seat.overlay = null;
 }
 
 /** Live exactmove angle is the seat face times 512 (257 ticks 114 and 526, 275 tick 7086, 2860 tick 3712). */
@@ -2154,7 +2164,7 @@ function standFromChair(player) {
   if (!seat) return;
   seatedPlayers.delete(player);
   player.setForceMovement(null);
-  restoreSeatLoc(seat);
+  restoreSeatLoc(seat, player);
   if (player.getSkillAnimation() === seat.ready) {
     player.setSkillAnimation(seat.previousAnimation);
     player.getUpdateFlag().flag(Flag.APPEARANCE);
@@ -2181,7 +2191,7 @@ function getUpFromChair(player) {
   // Dining: live keeps the bench hidden and draws the inactive half on the get-up tick
   // (rsprox.net 275 ticks 7168-7169). Other seats restore the loc on this tick (257 tick 584).
   if (seat.diningSide) showHouseLoc(seat.house, seat.diningSide);
-  else restoreSeatLoc(seat);
+  else restoreSeatLoc(seat, player);
   seat.restoreCycle = World.getProcessCycle() + 1;
   seatedPlayers.set(player, { ...seat, sitting: false, gettingUp: true });
 }
@@ -2230,7 +2240,7 @@ function sitOnChair({ player, object, objectId, location }) {
   player.performAnimation(new Animation(kind.sit, 17));
   glide(player, front, seatLocation, 17, 30, face, kind.sit);
   if (kind.family === "dining") {
-    swapSeatLoc(seat, kind.invisible);
+    swapSeatLoc(seat, kind.invisible, player);
     if (seat.diningSide) showHouseLoc(house, seat.diningSide);
   }
   return true;
@@ -2243,7 +2253,7 @@ function processChair(player) {
     // Keep the get-up exactmove until the next tick's update has sent it.
     if (World.getProcessCycle() >= seat.restoreCycle) {
       player.setForceMovement(null);
-      restoreSeatLoc(seat);
+      restoreSeatLoc(seat, player);
       seatedPlayers.delete(player);
     }
     return;
@@ -2264,12 +2274,14 @@ function processChair(player) {
     player.setSkillAnimation(seat.ready);
     player.getUpdateFlag().flag(Flag.APPEARANCE);
     player.performAnimation(new Animation(seat.ready));
-    if (seat.kind.family !== "dining") swapSeatLoc(seat, seat.kind.invisible);
+    if (seat.kind.family !== "dining") swapSeatLoc(seat, seat.kind.invisible, player);
     if (seat.diningSide) hideHouseLoc(seat.house, seat.diningSide);
   } else if (seat.settled) {
     player.setForceMovement(null);
-    if (seat.overlay) showHouseLoc(seat.house, seat.overlay);
-    else if (seat.kind.family !== "dining") swapSeatLoc(seat, seat.kind.invisible);
+    if (seat.overlay) {
+      if (seat.kind.family === "dining") showHouseLoc(seat.house, seat.overlay);
+      else player.getPacketSender().sendObject(seat.overlay);
+    } else if (seat.kind.family !== "dining") swapSeatLoc(seat, seat.kind.invisible, player);
   }
 }
 

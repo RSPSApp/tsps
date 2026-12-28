@@ -262,7 +262,7 @@ test("a later exactmove drops an ordinary loc click; the click that stood the pl
   assert.ok(seated.p.getLocation().getDistance(seatedTable.getLocation()) <= 1, "and walked to the table");
 });
 
-test("a guest sees the chair hide and come back, and a player who comes in while it is taken is sent the invisible chair", (t) => {
+test("a guest keeps seeing the real chair while someone sits, including on enter and redraw", (t) => {
   const who = actor(t, { parlour: { CHAIR_1: "OAK_CHAIR" } });
   Object.assign(who.p.getAttribute("construction:house"), { owned: true, location: 1, style: 0, locked: false });
   const chair = seatOf(who.house, "OAK_CHAIR");
@@ -288,8 +288,8 @@ test("a guest sees the chair hide and come back, and a player who comes in while
   sit(who, chair);
   settle(who);
   const hidden = C.getLocId("poh_invisible_chair4");
-  assert.equal(seen.at(-1), hidden, "the guest is sent the invisible chair");
-  assert.equal(who.house.standIns.size, 1);
+  assert.ok(!seen.includes(hidden), "the guest is never sent the invisible chair");
+  assert.equal(who.house.standIns.size, 0);
 
   const drawn = [];
   const lateChannel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
@@ -307,16 +307,17 @@ test("a guest sees the chair hide and come back, and a player who comes in while
   });
   House.visitHouse(late, who.p.getUsername(), 1);
   assert.equal(House.houseFor(late), who.house);
-  assert.deepEqual(drawn.filter(id => id === chair.getId() || id === hidden), [chair.getId(), hidden],
-    "the entering player is sent the chair, then the invisible chair");
+  assert.deepEqual(drawn.filter(id => id === chair.getId() || id === hidden), [chair.getId()],
+    "the entering player is sent only the real chair");
 
   seen.length = 0;
   who.house.redrawFurniture();
-  assert.equal(seen.at(-1), hidden, "a redraw leaves the taken chair hidden");
+  assert.ok(!seen.includes(hidden), "a redraw does not hide the chair from the guest");
+  assert.equal(seen.at(-1), chair.getId(), "the guest still has the real chair after a redraw");
 
   who.p.setNeedsPlacement(false);
   who.p.getMovementQueue().requestWalk(frontOf(seatOf(who.house, "OAK_CHAIR"), "parlour"), false);
   settle(who);
   assert.equal(who.house.standIns.size, 0);
-  assert.equal(seen.at(-1), chair.getId(), "standing up puts the chair back for the guest");
+  assert.equal(seen.at(-1), chair.getId(), "the guest still sees the chair after the sitter stands");
 });

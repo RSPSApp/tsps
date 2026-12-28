@@ -698,6 +698,15 @@ module.exports = function registerTheFinalDawnQuest(api) {
     speaker_ids: [SUN_PUZZLE_ITZLA_ID],
   };
   const SUN_INTRO_HEADS = [568, 576, 570, 569]; // chathap2, chatcon2, chathap4, chathap3 (1162 ticks 9982-9986)
+  // The Moon Chamber Itzla (14281) has his own talk at stage 55 (1162 tick 10088: "Ah, the teleporter seems to have
+  // separated us.", chatcon1); the rest of it is the Wiki's (Transcript:The Final Dawn, Moon Chamber).
+  const MOON_CHAMBER_TALK = "crypt-assault-moon-chamber-talking-to-prince-itzla";
+  const MOON_FIRST_LINE = "Ah, the teleporter seems to have separated us.";
+  const MOON_FIRST_HEAD = 575; // chatcon1 (1162 tick 10088)
+  // The last line of the Wiki's first-time branch. No recording reaches it, so when live sets
+  // vmq4_itzla_moon_puzzle_initial_chat is not seen; ours sets it as this line shows, as the Sun Chamber's 16706 is.
+  const MOON_INTRO_LAST_LINE = "Well, I might still be able to be of use from here. These look like pressure plates. I might be able to use them to help you in some way.";
+  const MOON_INTRO_VARBIT = 16713; // vmq4_itzla_moon_puzzle_initial_chat
   const SERVIUS_DOWNSTAIRS_VARBIT = 16668; // vmq4_servius_palace_vis: 1 shows him on the palace's ground floor (14054)
   const WAVE_ATTRIBUTE = "the-final-dawn:wave";
   const SAFEHOUSE_ATTRIBUTE = "quest.the_final_dawn.safehouse-talked";
@@ -716,6 +725,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const BIT_DOOR = 1 << 10;
   const BIT_SUN_STATUE_READ = 1 << 11;
   const BIT_SUN_INTRO = 1 << 12;
+  const BIT_MOON_INTRO = 1 << 13;
   const EXPLORE_BITS = BIT_TABLET_ONE | BIT_TABLET_TWO | BIT_RALOS | BIT_RANUL | BIT_DOOR;
 
   // Condition step ids (page "The Final Dawn").
@@ -739,6 +749,13 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const COND_LEVER_PULLED = "y941EW";
   const COND_SUN_FIRST = "52ox-c";
   const COND_SUN_PROGRESS = "QX5yBI";
+  // Moon Chamber talk. Ours does not move the Moon Chamber Itzla between plates, so "moved" is read as "kindling
+  // placed", which live only allows once he has been moved past the fires.
+  const COND_MOON_NOT_MOVED = "39eDor";
+  const COND_MOON_FIRST = "CWTpDI";
+  const COND_MOON_SPOKEN = "iGEw8B";
+  const COND_MOON_MOVED_NO_KINDLING = "q0hpP8";
+  const COND_MOON_KINDLING = "bQpHGR";
   const COND_SUN_NO_ESSENCE = "SHgONb";
   const COND_SUN_ESSENCE = "7s3Ci4";
   const COND_SUN_OK = "fdj1r5";
@@ -1263,7 +1280,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
     sender.sendVarbit(FINAL_RANUL_VARBIT, flags & BIT_RANUL ? 1 : 0);
     sender.sendVarbit(FINAL_TABLET_VARBIT, flags & BIT_TABLET_ONE ? 1 : 0);
     sender.sendVarbit(FINAL_DOOR_VARBIT, flags & BIT_DOOR ? 1 : 0);
-    sender.sendVarbit(SUN_INTRO_VARBIT, hasBit(player, BIT_SUN_INTRO) ? 1 : 0);
+    sender.sendVarbit(SUN_INTRO_VARBIT, heardSunIntro(player) ? 1 : 0);
+    sender.sendVarbit(MOON_INTRO_VARBIT, hasBit(player, BIT_MOON_INTRO) ? 1 : 0);
     sender.sendVarbit(LIFT_ACTIVATED_VARBIT, liftActivated(player) ? 1 : 0);
   }
 
@@ -1438,9 +1456,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return true;
     }
     const stage = quest.getStage(player);
+    // 14281 stands only in the Moon Chamber, and only at stage 55.
+    if (stage === STAGE_CAVERN && npcId === MOON_PUZZLE_ITZLA_ID) {
+      play(player, npcId, MOON_CHAMBER_TALK);
+      return true;
+    }
     if (stage === STAGE_CAVERN && inSunRoom(player)) {
       play(player, npcId, "crypt-assault-sun-chamber-talking-to-prince-itzla",
-        hasBit(player, BIT_SUN_INTRO) ? undefined : (steps) => [...sunChamberIntro(), ...steps.filter((step) => step.type === "choice")]);
+        heardSunIntro(player) ? undefined : (steps) => [...sunChamberIntro(), ...steps.filter((step) => step.type === "choice")]);
       return true;
     }
     if (stage >= STAGE_ENNIUS && stage <= STAGE_LOWER_CRYPT) {
@@ -1475,11 +1498,21 @@ module.exports = function registerTheFinalDawnQuest(api) {
   /**
    * The first talk in the Sun Chamber (1162 ticks 9982-9987, 3128 ticks 3279-3286, both at stage 55): the Wiki's
    * between-chambers opening, ending on live's own last line, then straight to the chamber's menu, with the captured
-   * heads. The Wiki's "This room is fascinating..." is left for the talks after it (neither capture has one).
+   * heads. The talks after it are the Wiki's chamber talk: "I think we're making progress, [player name]." once an
+   * altar is imbued (1162 ticks 10020 and 10045, 3128 ticks 3324 and 3360), else "This room is fascinating...",
+   * which neither recording shows.
    */
   function sunChamberIntro() {
     const opening = loadTranscripts(api)[PAGE].variants[BETWEEN_CHAMBERS_TALK].slice(0, 3);
     return [...opening, SUN_INTRO_LAST_LINE].map((step, index) => ({ ...step, expression: SUN_INTRO_HEADS[index] }));
+  }
+
+  /**
+   * The opening was heard: its last line has shown, or an altar is imbued. An imbue needs Itzla on the other altar,
+   * which only the talk's menu asks for, so a save part way through the chamber had that talk already.
+   */
+  function heardSunIntro(player) {
+    return hasBit(player, BIT_SUN_INTRO) || (Number(player.getAttribute(SUN_ATTRIBUTE)) || 0) > 0;
   }
 
   /** Players for whom the screen is going dark after the twins' fight: Attala and her guards are not there yet. */
@@ -3699,6 +3732,17 @@ module.exports = function registerTheFinalDawnQuest(api) {
         player.getPacketSender().sendVarbit(SUN_INTRO_VARBIT, 1);
       };
     }
+    if (npcId === MOON_PUZZLE_ITZLA_ID && quest.getStage(player) === STAGE_CAVERN) {
+      if (line === MOON_FIRST_LINE) event.expression = MOON_FIRST_HEAD;
+      if (line === MOON_INTRO_LAST_LINE) {
+        const prior = event.before;
+        event.before = () => {
+          prior?.();
+          setBit(player, BIT_MOON_INTRO);
+          player.getPacketSender().sendVarbit(MOON_INTRO_VARBIT, 1);
+        };
+      }
+    }
     if (/Let's get after her/i.test(line) && quest.getStage(player) === STAGE_METZLI_DEAD) {
       setStage(player, STAGE_ARCHIVE);
     }
@@ -3798,6 +3842,11 @@ module.exports = function registerTheFinalDawnQuest(api) {
       const moon = Number(player.getAttribute(MOON_ATTRIBUTE)) || 0;
       if (stepId === COND_SUN_FIRST) return sun === 0;
       if (stepId === COND_SUN_PROGRESS) return sun > 0;
+      if (stepId === COND_MOON_NOT_MOVED) return moon === 0;
+      if (stepId === COND_MOON_FIRST) return !hasBit(player, BIT_MOON_INTRO);
+      if (stepId === COND_MOON_SPOKEN) return hasBit(player, BIT_MOON_INTRO);
+      if (stepId === COND_MOON_MOVED_NO_KINDLING) return false;
+      if (stepId === COND_MOON_KINDLING) return moon > 0;
       if (stepId === COND_SUN_NO_ESSENCE) return !held(player, KUHU_ESSENCE_ITEM);
       if (stepId === COND_SUN_ESSENCE) return held(player, KUHU_ESSENCE_ITEM);
       if (stepId === COND_SUN_OK) return true;

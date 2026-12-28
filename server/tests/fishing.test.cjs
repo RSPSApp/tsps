@@ -804,6 +804,11 @@ test("the tick after the full pack's box the player lets go of the spot and look
     other.interacting = target;
     ticks(1);
     assert.deepEqual([other.interacting, other.faced], [target, []], "a new target is left alone");
+    const again = full(), same = again.interacting;
+    again.slots[27] = null; // a fish dropped and the same spot clicked, both on the tick of the box
+    start(again, same, "Cage");
+    ticks(1);
+    assert.deepEqual([again.interacting, again.faced], [same, []], "the same spot clicked again is kept");
   });
 });
 

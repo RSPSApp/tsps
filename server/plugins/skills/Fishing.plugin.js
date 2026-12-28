@@ -1342,9 +1342,11 @@ class FishingTask extends Task {
     SkillingTimer.step("fishing");
 
     // The tick after the full pack's box the player lets go of the spot, still looking at its tile (rsprox 241/911491 t74-75,
-    // 241/911502 t9276-9277 and t10053-10054). One who has clicked something else since is left alone.
+    // 241/911502 t9276-9277 and t10053-10054). One who has clicked something else since, or this spot again, is left alone.
     for (const [player, [npc, session]] of this.lettingGo) {
-      if (player.isRegistered() && player.getInteractingMobile() === npc && player.getMovementQueue().size() === 0) faceLeftSpot(player, npc, session);
+      if (!this.activeSessions.has(player) && player.isRegistered() && player.getInteractingMobile() === npc && player.getMovementQueue().size() === 0) {
+        faceLeftSpot(player, npc, session);
+      }
     }
     this.lettingGo.clear();
 

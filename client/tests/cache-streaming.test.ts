@@ -176,6 +176,29 @@ async function soundRetryLifecycle(): Promise<void> {
         new Float32Array([0, 1, 2, 1, 2, 1, 2, 3]),
     );
 
+    // More than 10 client cycles (200 ms) past its delay, a sound that lands is dropped, as OSRS's queue does.
+    const realNow = performance.now;
+    try {
+        let now = 1000;
+        performance.now = () => now;
+        for (const [landsAfter, expected] of [[200, [0, 120]], [201, [120]], [321, []]] as const) {
+            plays.length = 0;
+            now = 1000;
+            (system as any).retryMissingSound(12, {});
+            (system as any).retryMissingSound(12, { delayMs: 120 });
+            now += landsAfter;
+            await retry;
+            await Promise.resolve();
+            assert.deepEqual(
+                plays.map(({ options }) => options.delayMs ?? 0),
+                expected,
+                `landing after ${landsAfter} ms`,
+            );
+        }
+    } finally {
+        performance.now = realNow;
+    }
+
     let resolveDisposedRetry!: (value: RawSoundData | undefined) => void;
     const disposedRetry = new Promise<RawSoundData | undefined>((resolve) => {
         resolveDisposedRetry = resolve;

@@ -48,7 +48,7 @@ async function actor(t, items, sanctity) {
   f.player.setAttribute("shades-of-mortton:temple-resources", 100);
   for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
   if (!lit()) {
-    const random = t.mock.method(Math, "random", () => 0);
+    const random = t.mock.method(Math, "random", () => 0.82); // 41 units a build
     for (let i = 0; i < 900 && !is(O.FIRE_ALTAR, ALTAR); i++) {
       if (i % 110 === 0) await click(f, [...Array(11)].map((_, step) => O.BROKEN_WALL + step).find((id) => is(id, WALL)), WALL);
       else h.tick(f);

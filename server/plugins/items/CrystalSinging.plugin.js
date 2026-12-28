@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * Crystal singing at the Prifddinas singing bowl (issue 3776; docs/crystal-singing.md).
+ * Crystal singing at the singing bowls of Prifddinas, Brimstail's cave and the Tree Gnome Village dungeon (issue 3776; docs/crystal-singing.md).
  *
  * Sing-crystal, or a seed (or the crystal key) used on the bowl, opens the make menu for the recipes
  * the player has the materials for. Singing takes the materials at once, plays animation 'prif_crystal_singing'
@@ -15,7 +15,8 @@
  * asks "Are you sure you wish to proceed?" (Yes. / Yes, and don't ask again. / No.); the second
  * answer skips both from then on. The song message is an item box of the product.
  *
- * The celestial signet keeps its own menu (CelestialRing.ShootingStars.js); the enhanced crystal key
+ * The celestial signet keeps its own menu at the bowl (CelestialRing.ShootingStars.js), which also adds it to what
+ * a singer offers ("crystal-singing:singer-choices" { player, singer, rows }); the enhanced crystal key
  * joins this menu from KeyChests' data.
  *
  * In crystalsinging/: a Blade of Saeldor or Bow of Faerdhinen corrupted or reverted here (Weapons), and
@@ -25,9 +26,7 @@ const Weapons = require("./crystalsinging/Weapons.CrystalSinging");
 const Singers = require("./crystalsinging/Singers.CrystalSinging");
 
 const SONG_OF_THE_ELVES = "song_of_the_elves";
-const SINGING_SEQUENCE = "prif_crystal_singing";
 const SINGING_SOUND = 8;
-const SONG_DELAY_TICKS = 5;
 const SING_ATTRIBUTE = "crystal-singing:singing";
 const NO_MATERIALS = "You do not have all of the required materials and requirements to make anything.";
 const LEVEL_TOO_LOW = "You need to be at least level {level} Crafting and Smithing to create anything through crystal singing.";
@@ -38,8 +37,16 @@ const SINGER_ASKS = "What would you like me to craft for you?";
 const SKIP_WARNING_ATTRIBUTE = "crystal-singing:skip-armour-warning";
 const SHARD_NAME = "CRYSTAL_SHARD";
 
-/** The Prifddinas bowls (capture 819; both are this loc). The Gauntlet's has its own, the others have no capture of their menu. */
-const BOWL_LOC = "prif_singing_bowl";
+/**
+ * The bowls, each with the player's animation and the ticks until the song message: Prifddinas' (capture 819; both are this loc),
+ * Brimstail's (rsprox 230/310 ticks 1769-1779) and the Tree Gnome Village dungeon's (rsprox 226/1694 ticks 3027-3032, the crystal
+ * chime, which is PathOfGlouphrie's). `questSeed`: Sing-crystal is the quest's while the player holds it. The Gauntlet's has its own plugin.
+ */
+const PRIFDDINAS = { loc: "prif_singing_bowl", sequence: "prif_crystal_singing", ticks: 5 };
+const BOWLS = [PRIFDDINAS, { loc: "eyeglo_singing_bowl", sequence: "eyeglo_singing_bowl_human", ticks: 6 },
+  { loc: "pog_singing_bowl", sequence: "prif_crystal_singing", ticks: 5, questSeed: "CRYSTAL_CHIME_SEED" }];
+/** player -> the bowl their menu was opened at */
+const singingAt = new WeakMap();
 
 /** The Crystal Singing Recipes book (loc 37344, Read). Interface 'prif_recipes' (181) lays out and fills every entry itself (onLoad cs2 2924). */
 const RECIPES_BOOK = "Crystal Singing Recipes";
@@ -49,7 +56,7 @@ const RECIPES_LOC = 37344;
 
 /**
  * item names are ItemIdentifiers keys. `quest` recipes also need Song of the Elves (Wiki: crystal
- * equipment pages), `diary` ones the Hard Western Provinces Diary. `source`: capture ids where one shows the whole song, else the Wiki page.
+ * equipment pages), `diary` ones the Hard Western Provinces Diary. The elves don't sing `bowl` ones. `source`: capture ids where one shows the whole song, else the Wiki page.
  */
 const RECIPES = [
   { product: "CRYSTAL_HELM", needs: [["CRYSTAL_ARMOUR_SEED", 1]], shards: 50, level: 70, xp: 2500, quest: true, source: "capture 1159; Wiki Crystal_helm",
@@ -68,6 +75,7 @@ const RECIPES = [
   { product: "CRYSTAL_PICKAXE", needs: [["CRYSTAL_TOOL_SEED", 1], ["DRAGON_PICKAXE", 1]], shards: 120, level: 76, xp: 6000, quest: true, source: "Wiki Crystal_pickaxe" },
   { product: "CRYSTAL_HARPOON", needs: [["CRYSTAL_TOOL_SEED", 1], ["DRAGON_HARPOON", 1]], shards: 120, level: 76, xp: 6000, quest: true, source: "Wiki Crystal_harpoon" },
   { product: "CRYSTAL_FELLING_AXE", needs: [["CRYSTAL_TOOL_SEED", 1], ["DRAGON_FELLING_AXE", 1]], shards: 120, level: 76, xp: 6000, quest: true, source: "Wiki Crystal_felling_axe, Crystal_singing" },
+  { product: "CRYSTAL_SAW", needs: [["CRYSTAL_SAW_SEED", 1]], shards: 0, level: 1, xp: 0, bowl: true, source: "capture 310; Wiki Crystal_saw" },
 ];
 
 let core = null;
@@ -82,7 +90,7 @@ function resolve() {
   recipes = RECIPES.map((row) => ({
     ...row,
     productId: ids[row.product],
-    needs: [...row.needs.map(([name, amount]) => ({ itemId: ids[name], amount })), { itemId: shard, amount: row.shards }],
+    needs: [...row.needs.map(([name, amount]) => ({ itemId: ids[name], amount })), ...(row.shards ? [{ itemId: shard, amount: row.shards }] : [])],
   }));
   const key = require("../objects/keychests/Data.KeyChests").get().enhancedKey;
   recipes.push({ product: "ENHANCED_CRYSTAL_KEY", productId: key.productId, needs: key.needs, level: key.level, xp: key.xp, quest: false, source: "key-chests.json" });
@@ -116,6 +124,7 @@ function needsOf(recipe, singer) {
 
 /** How many of the recipe the player's inventory makes (0 when a requirement beyond materials is missing). */
 function maxMade(player, recipe, singer = null) {
+  if (recipe.bowl && singer) return 0;
   if (recipe.quest && !songOfTheElvesComplete(player)) return 0;
   if (recipe.diary && !westernHardDiaryComplete(player)) return 0;
   const inventory = player.getInventory();
@@ -135,6 +144,9 @@ function choices(player, only, item, singer) {
     .map((recipe) => ({ productId: recipe.productId, level: recipe.level, max: maxMade(player, recipe, singer),
       start: (amount) => choose(player, recipe.productId, amount, singer) }))
     .filter(({ max }) => max > 0);
+  const others = { player, singer, rows: [] };
+  if (singer) api.emitCustomEvent("crystal-singing:singer-choices", others);
+  sung.push(...others.rows.map((row) => ({ productId: row.productId, level: row.level, max: 1, start: () => chooseOther(player, row, singer) })));
   if (!songOfTheElvesComplete(player)) return sung;
   // Last, as recorded (rsprox.net 1159: "Crystal helm", "Crystal legs", "Blade of saeldor (c)", "Bow of faerdhinen (c)").
   const weapons = Weapons.rows(player, only ? item : null, singer?.fee ?? 0)
@@ -220,22 +232,40 @@ function chooseWeapon(player, row, singer) {
   return true;
 }
 
+/** Another plugin's row { productId, level, make }: `make()` takes the materials and gives the product, or answers false. */
+function chooseOther(player, row, singer) {
+  const go = () => answered(player, row.level, singer, () => {
+    if (!row.make()) return false;
+    thank(player, row.productId, singer, singerSong(singer, row.productId));
+    return true;
+  });
+  play(player, (at) => [new core.PlayerDialogue(at(), Singers.said(calledProduct(row.productId))), new core.ActionDialogue(at(), { execute: go })]);
+}
+
 function songBox(player, productId, text = SONG) {
   const { DialogueChainBuilder, ItemStatementDialogue } = core;
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, productId, text)));
 }
 
-/** The player's own song: the animation and sound now, its box SONG_DELAY_TICKS later, and no other song until then. */
+/**
+ * The player's own song: the bowl's animation and sound now, its box a few ticks later, and no other song until then.
+ * `crystal-singing:song` { player, loc, end }: a plugin with a scene for the bowl `loc` starts it and sets `end`, called as the
+ * box is due; no box opens if it answers false.
+ */
 function perform(player, productId, text) {
-  const sequence = core.CacheDefinitions?.getSeqId?.(SINGING_SEQUENCE);
+  const bowl = singingAt.get(player) ?? PRIFDDINAS;
+  const sequence = core.CacheDefinitions?.getSeqId?.(bowl.sequence);
   if (sequence != null) player.performAnimation(new core.Animation(sequence));
+  const song = { player, loc: bowl.loc, end: null };
+  api.emitCustomEvent("crystal-singing:song", song);
   player.getPacketSender().sendSound(SINGING_SOUND, 1, 0);
   player.setAttribute(SING_ATTRIBUTE, true);
   core.TaskManager.submit(new (class SongTask extends core.Task {
-    constructor() { super(SONG_DELAY_TICKS, player, false); }
+    constructor() { super(bowl.ticks, player, false); }
     execute() {
       this.stop();
       player.setAttribute(SING_ATTRIBUTE, false);
+      if (song.end?.() === false) return;
       songBox(player, productId, text);
     }
   })());
@@ -263,11 +293,13 @@ function sing(player, productId, amount, singer = null) {
   // 1104: "Craft an Eternal Teleport Crystal"; Wiki, Raging Echoes League/Tasks: paying Reese or Conwenna, for armour as well).
   // Not "skills:produced", which production relics would double.
   api.emitCustomEvent("crystal-singing:sung", { player, itemId: productId, amount: made });
+  if (recipe.product === "CRYSTAL_SAW") api.emitCustomEvent("crystal-saw:made", { player });
   if (singer) {
     thank(player, productId, singer, singerSong(singer, productId));
     return true;
   }
   perform(player, productId, SONG);
+  if (!recipe.xp) return true;
   const skills = player.getSkillManager();
   skills.addExperiences(core.Skill.SMITHING, recipe.xp * made);
   skills.addExperiences(core.Skill.CRAFTING, recipe.xp * made);
@@ -289,24 +321,31 @@ function readRecipes({ player, objectId }) {
   player.getPacketSender().sendInterface(RECIPES_INTERFACE);
 }
 
-function isBowl(objectId) {
-  return objectId === core.CacheDefinitions.getLocId(BOWL_LOC);
+const bowlOf = (objectId) => BOWLS.find(({ loc }) => objectId === core.CacheDefinitions.getLocId(loc));
+
+/** Whether `objectId` is one of the bowls, which the player's song is then sung at. */
+function atBowl(player, objectId) {
+  const bowl = bowlOf(objectId);
+  if (bowl) singingAt.set(player, bowl);
+  return bowl !== undefined;
 }
 
 function singCrystal({ player, objectId }) {
-  if (!isBowl(objectId)) return false;
+  const seed = bowlOf(objectId)?.questSeed;
+  if (seed && player.getInventory().getAmount(core.ItemIdentifiers[seed]) > 0) return false;
+  if (!atBowl(player, objectId)) return false;
   open(player);
 }
 
 /** An input item used on the bowl opens the menu of what it goes into. */
 function useOnBowl({ player, itemId, item, objectId }) {
-  if (!isBowl(objectId)) return false;
+  if (!atBowl(player, objectId)) return false;
   open(player, itemId, null, item);
 }
 
-/** The names of every item the recipes use, for hooking item-on-bowl. */
+/** The names of every item the recipes use, and the saw, which gets the no-materials box (310, tick 1484), for hooking item-on-bowl. */
 function inputNames() {
-  const ids = new Set([core.CacheDefinitions.getObjId("crystal_key")]);
+  const ids = new Set([core.CacheDefinitions.getObjId("crystal_key"), core.ItemIdentifiers.CRYSTAL_SAW]);
   for (const row of RECIPES) for (const [name] of row.needs) ids.add(core.ItemIdentifiers[name]);
   return [...new Set([...[...ids].map((id) => core.ItemDefinition.forId(id).getName()), ...Weapons.inputNames()])];
 }
@@ -321,7 +360,7 @@ function bind(pluginApi) {
 
 module.exports = {
   name: "CrystalSinging",
-  description: "Crystal singing at the Prifddinas singing bowl: turns crystal seeds and shards into crystal armour, tools, weapons and teleport crystals for Smithing and Crafting XP, and corrupts or reverts the Blade of Saeldor and Bow of Faerdhinen. Conwenna and Reese sing for half the shards again.",
+  description: "Crystal singing at the singing bowls of Prifddinas, Brimstail's cave and the Tree Gnome Village dungeon: turns crystal seeds and shards into crystal armour, tools, weapons and teleport crystals for Smithing and Crafting XP, and corrupts or reverts the Blade of Saeldor and Bow of Faerdhinen. Conwenna and Reese sing for half the shards again.",
   members: true,
   register(pluginApi) {
     bind(pluginApi);

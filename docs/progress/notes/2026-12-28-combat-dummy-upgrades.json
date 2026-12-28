@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-28, branch fix/combat-dummy-upgrades: the undead combat dummy can be upgraded to the ornate one (Construction 58, one gold leaf, 300 experience), and Swap on it or on its NPC opens the \"Pick a dummy\" menu: the undead and plain kinds are free, the wilderness, Kalphite, Kurask, Vampyre and dragon ones each cost their items once, and the choice is saved with the house. Source: rsprox 229/2767 ticks 665-2202 (main game). Guests could already attach, hit and detach the owner's dummy; a test now covers it. Not done: a kind doesn't yet count as undead, a dragon and so on in combat. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/CombatRoom.Construction.js",
+    "server/plugins/skills/construction/data/furniture.json",
+    "server/tests/construction-combat-dummy.test.cjs"
+  ]
+}

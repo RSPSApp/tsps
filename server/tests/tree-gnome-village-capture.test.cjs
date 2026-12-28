@@ -586,6 +586,22 @@ test("left behind, or his target dropped, the warlord walks home and fights agai
   assert.ok(targets(fighter, player));
 });
 
+test("left unattacked for 30 seconds, the warlord loses patience once, and again after the next such wait (Wiki transcript)", async (t) => {
+  const { player, fighter, world, walk } = await challenge(t, [2457, 3302]);
+  const shouts = [];
+  let tick = 0;
+  t.mock.method(fighter, "forceChat", (text) => shouts.push([tick, text]));
+  await world(walk(2444, 3302));
+  for (tick = 2; tick <= 130; tick++) await world();
+  assert.deepEqual(shouts.map(([, text]) => text), ["Bah, enough of you!"]);
+  assert.ok(Math.abs(shouts[0][0] - 50) <= 2, `tick ${shouts[0][0]}`);
+  fighter.getCombat().setUnderAttack(player);
+  const hit = tick;
+  for (; tick <= hit + 60; tick++) await world();
+  assert.equal(shouts.length, 2);
+  assert.ok(Math.abs(shouts[1][0] - hit - 50) <= 2, `${shouts[1][0] - hit} ticks after the hit`);
+});
+
 test("the warlord's orbs lie by him in the open world, also for a challenger who has gone into an instance", async (t) => {
   for (const gone of [false, true]) {
     const { f, player, fighter, world } = await challenge(t, [2457, 3302]);

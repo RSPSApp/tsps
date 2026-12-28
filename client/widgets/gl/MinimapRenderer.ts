@@ -2,14 +2,17 @@
  * MinimapRenderer - WebGL-based minimap rendering
  *
  * Renders the minimap entirely on the GPU with:
- * - Rotation transform in vertex shader
+ * - Ground, walls and scenery drawn at the selected zoom (minimapRaster.ts), then rotated once
  * - Sprite-mask clipping in fragment shader
  * - Batched sprite rendering for dots
  */
 import { createProgram } from "./gl-utils";
+import { minimapRotation } from "../../game/scene/minimapProjection";
+import { MinimapRaster, type MinimapRasterMap } from "./minimapRaster";
 import type { WebGLOsrsRenderer } from "../../render/WebGLOsrsRenderer";
+import type { IndexedSprite } from "../../rs/sprite/IndexedSprite";
 
-/** Image and icon coordinates share the same scene bounds. */
+/** Floor and icon coordinates share the same scene bounds. */
 export function getMinimapMaps(
     renderer: Pick<WebGLOsrsRenderer, "instanceActive" | "mapManager"> | undefined,
     tileX: number,
@@ -32,76 +35,35 @@ export function getMinimapMaps(
     return maps;
 }
 
-// Vertex shader for minimap tiles and sprites
-// Applies rotation around the minimap center
-const VS_MINIMAP = `#version 300 es
+// Fragment shader for the ground, walls and scenery. The picture is north-up at the selected
+// zoom; each mask pixel looks up the one picture pixel it turns to, in the client's 16.16 fixed
+// point, so nothing is filtered, skipped or drawn twice.
+const FS_SURFACE = `#version 300 es
 precision highp float;
+precision highp int;
 
-layout(location=0) in vec2 aPos;      // Position relative to minimap center (pre-rotation)
-layout(location=1) in vec2 aUV;       // Texture coordinates
+in vec2 vUV;                          // Position in the mask
 
-uniform mat4 uProj;                   // Orthographic projection
-uniform vec2 uCenter;                 // Minimap center on screen
-uniform float uSin;                   // sin(rotation angle)
-uniform float uCos;                   // cos(rotation angle)
-uniform float uZoom;                  // Zoom scale factor
-
-out vec2 vUV;
-out vec2 vScreenPos;
-
-void main() {
-    // Apply rotation around origin (minimap-relative coords)
-    vec2 rotated;
-    rotated.x = aPos.x * uCos - aPos.y * uSin;
-    rotated.y = aPos.x * uSin + aPos.y * uCos;
-
-    // Scale by zoom and translate to screen position
-    vec2 screenPos = uCenter + rotated * uZoom;
-
-    vUV = aUV;
-    vScreenPos = screenPos;
-    gl_Position = uProj * vec4(screenPos, 0.0, 1.0);
-}`;
-
-// Fragment shader with widget SpriteMask clipping
-const FS_MINIMAP = `#version 300 es
-precision highp float;
-
-in vec2 vUV;
-in vec2 vScreenPos;
-
-uniform sampler2D uTexture;
+uniform highp sampler2D uTexture;
 uniform sampler2D uMaskTexture;
-uniform vec2 uCenter;                 // Minimap center on screen
-uniform float uRadius;                // Circular clip radius
-uniform float uAlpha;                 // Overall alpha
-uniform vec4 uMaskBounds;             // x, y, width, height
-uniform int uUseMask;
+uniform vec2 uMaskSize;               // Mask size in its own pixels
+uniform ivec2 uRotation;              // cos, sin * 65536
 
 out vec4 fragColor;
 
 void main() {
-    float edge = 1.0;
-    if (uUseMask != 0) {
-        vec2 maskUV = (vScreenPos - uMaskBounds.xy) / uMaskBounds.zw;
-        if (maskUV.x < 0.0 || maskUV.x > 1.0 || maskUV.y < 0.0 || maskUV.y > 1.0) {
-            discard;
-        }
-        vec4 mask = texture(uMaskTexture, maskUV);
-        if (mask.a > 0.5) {
-            discard;
-        }
-    } else {
-        float dist = length(vScreenPos - uCenter);
-        if (dist > uRadius) {
-            discard;
-        }
-        edge = smoothstep(uRadius, uRadius - 1.5, dist);
+    if (texture(uMaskTexture, vUV).a > 0.5) {
+        discard;
     }
-
-    vec4 color = texture(uTexture, vUV);
-    color.a *= uAlpha * edge;
-    fragColor = color;
+    ivec2 d = ivec2(floor(vUV * uMaskSize)) - (ivec2(uMaskSize) >> 1);
+    int side = textureSize(uTexture, 0).x;
+    ivec2 p = ivec2(d.x * uRotation.x + d.y * uRotation.y,
+                    d.y * uRotation.x - d.x * uRotation.y);
+    p = (p >> 16) + (side >> 1);
+    if (any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, ivec2(side)))) {
+        discard;
+    }
+    fragColor = texelFetch(uTexture, p, 0);
 }`;
 
 // Vertex shader for unrotated elements (flag, player marker)
@@ -222,6 +184,11 @@ export interface MinimapRenderMask {
     y: number;
     width: number;
     height: number;
+    /** The mask sprite's own size. The interface scale is not in it. */
+    spriteWidth: number;
+    spriteHeight: number;
+    /** Screen pixels per interface pixel. */
+    scale: number;
 }
 
 /** Quad corner UVs for drawOverlay, in its vertex order. */
@@ -239,22 +206,16 @@ export class MinimapRenderer {
     private proj: Float32Array;
 
     // Shader programs
-    private progMinimap!: WebGLProgram;
+    private progSurface!: WebGLProgram;
     private progOverlay!: WebGLProgram;
     private progSolid!: WebGLProgram;
 
-    // Uniform locations - Minimap
-    private uProj_mm!: WebGLUniformLocation;
-    private uCenter_mm!: WebGLUniformLocation;
-    private uSin_mm!: WebGLUniformLocation;
-    private uCos_mm!: WebGLUniformLocation;
-    private uZoom_mm!: WebGLUniformLocation;
-    private uTexture_mm!: WebGLUniformLocation;
-    private uRadius_mm!: WebGLUniformLocation;
-    private uAlpha_mm!: WebGLUniformLocation;
-    private uMaskTexture_mm!: WebGLUniformLocation;
-    private uMaskBounds_mm!: WebGLUniformLocation;
-    private uUseMask_mm!: WebGLUniformLocation;
+    // Uniform locations - Surface
+    private uProj_sf!: WebGLUniformLocation;
+    private uTexture_sf!: WebGLUniformLocation;
+    private uMaskTexture_sf!: WebGLUniformLocation;
+    private uMaskSize_sf!: WebGLUniformLocation;
+    private uRotation_sf!: WebGLUniformLocation;
 
     // Uniform locations - Overlay
     private uProj_ov!: WebGLUniformLocation;
@@ -283,7 +244,7 @@ export class MinimapRenderer {
     // Batching for dots
     private dotBuffer = new Float32Array(256 * 6 * 4);
     private dotInstances: DotInstance[] = [];
-    /** Reused 4-vert × 4-float quad; avoids per-draw Float32Array allocs on every minimap tile/dot. */
+    /** Reused 4-vert × 4-float quad; avoids per-draw Float32Array allocs on every overlay. */
     private quadVerts = new Float32Array(16);
     /** Textures whose NEAREST/CLAMP sampling has been set. */
     private readonly nearestTextures = new WeakSet<WebGLTexture>();
@@ -302,6 +263,14 @@ export class MinimapRenderer {
     private cos = 1;
     private zoom = 1;
     private mask: MinimapRenderMask | null = null;
+    /** cos and sin of the client's 14-bit yaw, * 65536. */
+    private cos16 = 65536;
+    private sin16 = 0;
+
+    // Ground, walls and scenery
+    private readonly raster = new MinimapRaster();
+    private surfaceTexture: WebGLTexture | null = null;
+    private surfaceSide = 0;
 
     constructor(gl: WebGL2RenderingContext, proj: Float32Array) {
         this.gl = gl;
@@ -313,22 +282,16 @@ export class MinimapRenderer {
         const gl = this.gl;
 
         // Create programs
-        this.progMinimap = createProgram(gl, VS_MINIMAP, FS_MINIMAP);
+        this.progSurface = createProgram(gl, VS_OVERLAY, FS_SURFACE);
         this.progOverlay = createProgram(gl, VS_OVERLAY, FS_OVERLAY);
         this.progSolid = createProgram(gl, VS_SOLID, FS_SOLID);
 
-        // Get uniform locations - Minimap
-        this.uProj_mm = gl.getUniformLocation(this.progMinimap, "uProj")!;
-        this.uCenter_mm = gl.getUniformLocation(this.progMinimap, "uCenter")!;
-        this.uSin_mm = gl.getUniformLocation(this.progMinimap, "uSin")!;
-        this.uCos_mm = gl.getUniformLocation(this.progMinimap, "uCos")!;
-        this.uZoom_mm = gl.getUniformLocation(this.progMinimap, "uZoom")!;
-        this.uTexture_mm = gl.getUniformLocation(this.progMinimap, "uTexture")!;
-        this.uRadius_mm = gl.getUniformLocation(this.progMinimap, "uRadius")!;
-        this.uAlpha_mm = gl.getUniformLocation(this.progMinimap, "uAlpha")!;
-        this.uMaskTexture_mm = gl.getUniformLocation(this.progMinimap, "uMaskTexture")!;
-        this.uMaskBounds_mm = gl.getUniformLocation(this.progMinimap, "uMaskBounds")!;
-        this.uUseMask_mm = gl.getUniformLocation(this.progMinimap, "uUseMask")!;
+        // Get uniform locations - Surface
+        this.uProj_sf = gl.getUniformLocation(this.progSurface, "uProj")!;
+        this.uTexture_sf = gl.getUniformLocation(this.progSurface, "uTexture")!;
+        this.uMaskTexture_sf = gl.getUniformLocation(this.progSurface, "uMaskTexture")!;
+        this.uMaskSize_sf = gl.getUniformLocation(this.progSurface, "uMaskSize")!;
+        this.uRotation_sf = gl.getUniformLocation(this.progSurface, "uRotation")!;
 
         // Get uniform locations - Overlay
         this.uProj_ov = gl.getUniformLocation(this.progOverlay, "uProj")!;
@@ -430,6 +393,7 @@ export class MinimapRenderer {
         const radians = -cameraYaw / 326.11;
         this.sin = Math.sin(radians);
         this.cos = Math.cos(radians);
+        Object.assign(this, minimapRotation(cameraYaw));
 
         this.dotInstances.length = 0;
         this.preparedPrograms.clear();
@@ -444,19 +408,7 @@ export class MinimapRenderer {
         gl.useProgram(program);
         const first = !this.preparedPrograms.has(program);
         if (first) this.preparedPrograms.add(program);
-        if (program === this.progMinimap) {
-            if (first) {
-                gl.uniformMatrix4fv(this.uProj_mm, false, this.proj);
-                gl.uniform2f(this.uCenter_mm, this.centerX, this.centerY);
-                gl.uniform1f(this.uSin_mm, this.sin);
-                gl.uniform1f(this.uCos_mm, this.cos);
-                gl.uniform1f(this.uZoom_mm, this.zoom);
-                gl.uniform1f(this.uRadius_mm, this.radius);
-                gl.uniform1f(this.uAlpha_mm, 1.0);
-            }
-            this.bindMask(this.uUseMask_mm, this.uMaskTexture_mm, this.uMaskBounds_mm, first);
-            gl.uniform1i(this.uTexture_mm, 0);
-        } else if (program === this.progOverlay) {
+        if (program === this.progOverlay) {
             if (first) {
                 gl.uniformMatrix4fv(this.uProj_ov, false, this.proj);
                 gl.uniform2f(this.uCenter_ov, this.centerX, this.centerY);
@@ -476,47 +428,92 @@ export class MinimapRenderer {
     }
 
     /**
-     * Draw a map tile texture
-     * @param tex Map tile texture
-     * @param relX Tile position relative to player center (in minimap pixels)
-     * @param relY Tile position relative to player center (in minimap pixels)
-     * @param size Tile size in minimap pixels
+     * Draw the ground, walls and scenery of the loaded maps. Draws nothing without a mask or maps.
+     * @param fineX World position at the minimap's centre, in 1/128 tiles
+     * @param pixelsPerTile The minimap zoom, without the interface scale
      */
-    drawTile(tex: MinimapTexture, relX: number, relY: number, size: number) {
-        const gl = this.gl;
+    drawFloors(
+        maps: readonly MinimapRasterMap[],
+        mapScenes: readonly (IndexedSprite | undefined)[] | undefined,
+        fineX: number,
+        fineY: number,
+        pixelsPerTile: number,
+    ) {
+        const { gl, mask, raster } = this;
+        if (!mask || maps.length === 0) return;
+        const changed = raster.update(maps, mapScenes, {
+            fineX,
+            fineY,
+            zoom: pixelsPerTile,
+            maskWidth: mask.spriteWidth,
+            maskHeight: mask.spriteHeight,
+        });
 
-        this.useMinimapProgram(this.progMinimap);
+        gl.useProgram(this.progSurface);
+        gl.uniformMatrix4fv(this.uProj_sf, false, this.proj);
+        gl.uniform2f(this.uMaskSize_sf, mask.spriteWidth, mask.spriteHeight);
+        gl.uniform2i(this.uRotation_sf, this.cos16, this.sin16);
+        gl.uniform1i(this.uTexture_sf, 0);
+        gl.uniform1i(this.uMaskTexture_sf, 1);
+        gl.activeTexture(gl.TEXTURE1);
+        this.bindNearestTexture(mask.tex);
         gl.activeTexture(gl.TEXTURE0);
-        this.bindNearestTexture(tex.tex);
+        const resized = this.surfaceSide !== raster.side;
+        if (resized) {
+            if (this.surfaceTexture) gl.deleteTexture(this.surfaceTexture);
+            this.surfaceTexture = gl.createTexture()!;
+            this.surfaceSide = raster.side;
+        }
+        this.bindNearestTexture(this.surfaceTexture!);
+        if (resized || changed) {
+            // Other uploads leave these set, and they would flip or alter the picture.
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, raster.side, raster.side, 0,
+                gl.RGBA, gl.UNSIGNED_BYTE, raster.bytes);
+        }
+        this.drawQuad(mask.x, mask.y, mask.x + mask.width, mask.y + mask.height);
+    }
 
-        // Quad vertices: position relative to minimap center + UV
-        const x0 = relX;
-        const y0 = relY;
-        const x1 = relX + size;
-        const y1 = relY + size;
-
-        const verts = this.quadVerts;
-        verts[0] = x0;
-        verts[1] = y0;
-        verts[2] = 0;
-        verts[3] = 0;
-        verts[4] = x1;
-        verts[5] = y0;
-        verts[6] = 1;
-        verts[7] = 0;
-        verts[8] = x1;
-        verts[9] = y1;
-        verts[10] = 1;
-        verts[11] = 1;
-        verts[12] = x0;
-        verts[13] = y1;
-        verts[14] = 0;
-        verts[15] = 1;
-
+    /** Draw a rectangle covering the whole texture with the current program. */
+    private drawQuad(x0: number, y0: number, x1: number, y1: number) {
+        const gl = this.gl;
+        const corners = OVERLAY_CORNERS;
+        for (let i = 0; i < 4; i++) {
+            const u = corners[i * 2];
+            const v = corners[i * 2 + 1];
+            this.quadVerts[i * 4] = u ? x1 : x0;
+            this.quadVerts[i * 4 + 1] = v ? y1 : y0;
+            this.quadVerts[i * 4 + 2] = u;
+            this.quadVerts[i * 4 + 3] = v;
+        }
         gl.bindVertexArray(this.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
-        gl.bufferData(gl.ARRAY_BUFFER, verts, gl.DYNAMIC_DRAW);
+        gl.bufferData(gl.ARRAY_BUFFER, this.quadVerts, gl.DYNAMIC_DRAW);
         gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+    }
+
+    /**
+     * Draw a map icon, upright, where the live client puts it: whole interface pixels from the
+     * minimap's centre. Between pixels, nearest sampling would drop and double rows of the icon.
+     * @param fineX Icon position relative to the minimap's centre, in 1/128 tiles, east and north
+     */
+    drawIcon(tex: MinimapTexture, fineX: number, fineY: number, pixelsPerTile: number) {
+        const mask = this.mask;
+        if (!mask) return;
+        const dx = Math.trunc((fineX * pixelsPerTile) / 128);
+        const dy = Math.trunc((fineY * pixelsPerTile) / 128);
+        if (dx * dx + dy * dy > 6400) return;
+        const { cos16, sin16 } = this;
+        const x = (mask.spriteWidth >> 1) + ((dy * sin16 + dx * cos16) >> 16) - (tex.w >> 1);
+        const y = (mask.spriteHeight >> 1) - ((dy * cos16 - dx * sin16) >> 16) - (tex.h >> 1);
+        const left = mask.x + Math.round(x * mask.scale);
+        const top = mask.y + Math.round(y * mask.scale);
+
+        this.useMinimapProgram(this.progOverlay);
+        this.gl.activeTexture(this.gl.TEXTURE0);
+        this.bindNearestTexture(tex.tex);
+        this.drawQuad(left, top, left + tex.w * mask.scale, top + tex.h * mask.scale);
     }
 
     /**

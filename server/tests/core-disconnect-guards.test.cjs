@@ -44,6 +44,8 @@ function stubMobile(overrides = {}) {
     setRegistered(value) { this.registered = value; },
     getIndex() { return this.index; },
     setIndex(value) { this.index = value; },
+    getLocation: () => ({ getX: () => 3222, getY: () => 3222, getZ: () => 0 }),
+    getArea: () => null,
     onAdd() {},
     onRemove() {},
     ...overrides,

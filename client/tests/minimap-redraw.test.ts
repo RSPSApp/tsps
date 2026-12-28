@@ -127,6 +127,7 @@ console.log("compass redraw test passed");
             getNpcTypeId: (i: number) => npcs[i].type,
         },
         groundItems: { getVersion: () => groundVersion },
+        minimapFloors: { version: 1 },
     };
     const base = minimapSignature(client);
     assert.equal(minimapSignature(client), base, "the same state gives the same signature");
@@ -134,6 +135,7 @@ console.log("compass redraw test passed");
         ["the player moving", () => (players[1].x += 1), () => (players[1].x -= 1)],
         ["the camera turning", () => (client.camera.yaw = 10), () => (client.camera.yaw = 0)],
         ["the zoom", () => (client.minimapZoom = 5), () => (client.minimapZoom = 4)],
+        ["a door or a floor that loaded", () => (client.minimapFloors.version = 2), () => (client.minimapFloors.version = 1)],
         ["a ground item", () => (groundVersion = 2), () => (groundVersion = 1)],
         ["the destination flag", () => (ClientState.destinationWorldX = 3210), () => (ClientState.destinationWorldX = 0)],
     ];

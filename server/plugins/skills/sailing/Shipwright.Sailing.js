@@ -82,20 +82,21 @@ function later(key, ticks, action) {
 }
 
 /**
- * Takes `fee` coins from the bank, as OSRS does, saying so; falls back to the inventory, which
- * says nothing.
+ * Takes `fee` coins: the carried ones first, which says nothing, and the rest from the bank, which does
+ * (rsprox 243/976455 t4588: a 55,000 fee took the 7,000 carried and the bank paid the rest).
  */
 function pay(player, fee) {
   if (fee <= 0) return true;
-  const bank = player.getBank(Bank.getTabForItem(player, COINS));
-  if (bank.getAmount(COINS) >= fee) {
-    bank.delete(COINS, fee);
-    player.sendMessage("Payment has been taken from your bank.");
-    return true;
-  }
   const inventory = player.getInventory();
-  if (inventory.getAmount(COINS) >= fee) {
-    inventory.delete(COINS, fee);
+  const bank = player.getBank(Bank.getTabForItem(player, COINS));
+  const carried = Math.min(fee, inventory.getAmount(COINS));
+  const banked = fee - carried;
+  if (bank.getAmount(COINS) >= banked) {
+    if (carried > 0) inventory.delete(COINS, carried);
+    if (banked > 0) {
+      bank.delete(COINS, banked);
+      player.sendMessage(carried > 0 ? "Some of the payment has been taken from your bank." : "Payment has been taken from your bank.");
+    }
     return true;
   }
   // Ours: live's reply to a player who can't pay is unknown.

@@ -292,11 +292,7 @@
   },
   "Apprentice Felix": {
    "items": {
-    "If the player has no inventory space:": 2,
-    "If the player is holding a dye:": 1,
-    "If the player lost an item:": 1,
-    "If the player lost the Lost bag:": 1,
-    "If the player lost the Tarnished locket:": 1
+    "If the player is holding a dye:": 1
    }
   },
   "Apprentice Tamara": {
@@ -1365,18 +1361,6 @@
    "quest": {
     "If the player has completed any Hunters' Rumours:": 1,
     "If the player has not completed any Hunters' Rumours:": 1
-   }
-  },
-  "Disciple of Yama": {
-   "quest": {
-    "If the player has completed A Kingdom Divided and has signed Yama's contract:": 1,
-    "If the player has completed A Kingdom Divided, but has not signed Yama's contract:": 1,
-    "If the player has not completed A Kingdom Divided:": 1,
-    "If the player is currently required to kill a demon while it is bound:": 1,
-    "If the player is currently required to kill a demon with a heavy ranged weapon:": 1,
-    "If the player is currently required to kill a demon with a magic spell:": 1,
-    "If the player is currently required to kill a demon with a special attack:": 1,
-    "If the player is currently required to kill a demon with a two-handed melee weapon:": 1
    }
   },
   "Dishop Dennis": {

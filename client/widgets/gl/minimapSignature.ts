@@ -4,8 +4,8 @@ import { hintArrow } from "../../game/HintArrow";
 /**
  * Longest the minimap goes without a redraw while nothing it shows has changed. Its own draw
  * refreshes `minimapGeometry.drawnAt`, which minimap plugin overlays treat as stale after
- * 500 ms; it also picks up what the signature leaves out (a tile image finishing loading, a
- * friend's dot colour, an NPC's map-dot varbit).
+ * 500 ms; it also picks up what the signature leaves out (map-scene sprites finishing
+ * loading, a friend's dot colour, an NPC's map-dot varbit).
  */
 export const MINIMAP_REFRESH_MS = 200;
 
@@ -40,14 +40,15 @@ export type MinimapSignatureSource = {
         getNpcTypeId?: (id: number) => number;
     };
     groundItems?: { getVersion?: () => number };
+    minimapFloors?: { version: number };
 };
 
 const mix = (hash: number, value: number): number => Math.imul(hash ^ (value | 0), 0x01000193);
 
 /**
  * A hash of what must redraw the minimap at once: the player's position, plane and camera yaw,
- * zoom, the destination flag and ground item dots (minimapDotsSignature has the moving dots). NaN (never
- * equal) while it cannot tell, so the minimap redraws: on a boat (the deck moves under the
+ * zoom, the floors (a door, a felled tree), the destination flag and ground item dots
+ * (minimapDotsSignature has the moving dots). NaN (never equal) while it cannot tell, so the minimap redraws: on a boat (the deck moves under the
  * player), or with a hint arrow up (it blinks and follows its target).
  */
 export function minimapSignature(client: MinimapSignatureSource): number {
@@ -70,6 +71,7 @@ export function minimapSignature(client: MinimapSignatureSource): number {
     h = mix(h, ClientState.destinationWorldX);
     h = mix(h, ClientState.destinationWorldY);
     h = mix(h, client.groundItems?.getVersion?.() ?? 0);
+    h = mix(h, client.minimapFloors?.version ?? 0);
     return h >>> 0;
 }
 

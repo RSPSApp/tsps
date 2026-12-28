@@ -156,13 +156,29 @@ test("when a charter ship is the only way, the result says so and nothing is cli
   assert.ok(!clicks.includes(ship.menu));
 });
 
+test("a goal nobody can stand beside (a banker behind a counter) is walked to within the tolerance asked for", async () => {
+  const { sdk, me } = world();
+  const plan = sdk.planTravel, reaches = [];
+  sdk.planTravel = (x, y, z, options = {}) => { reaches.push(options.reach ?? null); return (options.reach ?? 1) < 3 ? { result: "no-route" } : plan(x - 3, y, z, options); };
+  const result = await new PlayerActions(sdk).walkTo(11, 0, 3);
+  assert.equal(result.success, true, result.message);
+  assert.equal(me.x, 8);
+  assert.deepEqual(reaches, [null, 3], "as near as it can first");
+  // One tile is as near as a plan goes anyway: not asked twice.
+  const near = world();
+  let asked = 0;
+  near.sdk.planTravel = () => { asked += 1; return { result: "no-route" }; };
+  assert.equal((await new PlayerActions(near.sdk).walkTo(11, 0, 1)).reason, "cant_reach");
+  assert.equal(asked, 2, "the plan, and the charter ships' one");
+});
+
 test("z must be a floor", async () => {
   const { sdk } = world();
   assert.equal((await new PlayerActions(sdk).walkTo(1, 0, 0, { z: 7 })).reason, "bad_args");
 });
 
 test("route plans share a time budget each tick: a slow plan makes the next bot's walk wait a tick", async () => {
-  // Each plan outlasts the bots' shared planning time for one tick (PLAN_MS_PER_TICK, 250 ms since #8796).
+  // Each plan outlasts the bots' shared planning time for one tick (PLAN_MS_PER_TICK).
   const slow = (w) => { const plan = w.sdk.planTravel; w.sdk.planTravel = (...args) => { const end = Date.now() + PLAN_MS_PER_TICK + 20; while (Date.now() < end); return plan(...args); }; return w; };
   const a = slow(world()), b = slow(world());
   let shared = 50; // both bots see one game tick

@@ -60,7 +60,7 @@ const state: any = {
     playerModelLoader: new PlayerModelLoader(f.getIdkTypeLoader(), f.getObjTypeLoader(), f.getModelLoader(), f.getTextureLoader()),
     sceneBuilder: new SceneBuilder(info, f.getMapFileLoader(), f.getUnderlayTypeLoader(), f.getOverlayTypeLoader(),
         f.getLocTypeLoader(), locModelLoader, cache.xteas),
-    minimapImageRenderer: { renderMinimap: () => undefined, renderMinimapHd: () => undefined },
+    minimapImageRenderer: { renderTerrain: () => new Uint32Array(8192), collectPlacements: () => ({ walls: new Uint8Array(), sprites: new Int16Array() }) },
 };
 
 async function flagAnim(smooth: boolean, steps = 4) {

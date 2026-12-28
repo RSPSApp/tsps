@@ -136563,24 +136563,34 @@
                   "id": "JNq_2E"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "rNhkzE"
+                  "type": "line",
+                  "speaker": "Player, Glanton, Rinder, Eggus Manus",
+                  "text": "We are the Easter carrots! Carrots!",
+                  "presentation": "overhead"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "mUAj70"
+                  "type": "line",
+                  "speaker": "Player, Glanton, Rinder, Eggus Manus",
+                  "text": "Orange and full of the joys of spring!",
+                  "presentation": "overhead"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "Too1SL"
+                  "type": "line",
+                  "speaker": "Player, Glanton, Rinder, Eggus Manus",
+                  "text": "Easter is here, it's time to frolic!",
+                  "presentation": "overhead"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "O7FXjo"
+                  "type": "line",
+                  "speaker": "Player, Glanton, Rinder, Eggus Manus",
+                  "text": "Watch us carrots do our thing!",
+                  "presentation": "overhead"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "6KSLjl"
+                  "type": "line",
+                  "speaker": "Player, Glanton, Rinder, Eggus Manus",
+                  "text": "Woo!",
+                  "presentation": "overhead"
                 },
                 {
                   "type": "action",
@@ -136588,20 +136598,28 @@
                   "id": "eIUR8Y"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "5PxFlx"
+                  "type": "line",
+                  "speaker": "Player, Glanton, Rinder, Eggus Manus",
+                  "text": "Orange, rooty, nice and juicy!",
+                  "presentation": "overhead"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "xljQX7"
+                  "type": "line",
+                  "speaker": "Player, Glanton, Rinder, Eggus Manus",
+                  "text": "Pop out of the ground and then we sing!",
+                  "presentation": "overhead"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "CGUjkT"
+                  "type": "line",
+                  "speaker": "Player, Glanton, Rinder, Eggus Manus",
+                  "text": "Whilst sun is warm we dance about!",
+                  "presentation": "overhead"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "VqIFBO"
+                  "type": "line",
+                  "speaker": "Player, Glanton, Rinder, Eggus Manus",
+                  "text": "Easter joy we hope to bring!",
+                  "presentation": "overhead"
                 },
                 {
                   "type": "line",
@@ -139763,8 +139781,14 @@
       ],
       "the-box-of-presents-talking-to-angela-after-delivering-the-three-presents-angela-periodically": [
         {
-          "type": "unavailable",
-          "id": "IWw5Ec"
+          "type": "line",
+          "speaker": "Angela",
+          "text": "Moo!",
+          "presentation": "overhead",
+          "speaker_ids": [
+            17016,
+            17018
+          ]
         }
       ],
       "the-box-of-presents-talking-to-anti-santa-in-angela-s-house-after-delivering-the-three-presents": [
@@ -171083,8 +171107,8 @@
               "text": "Yes.",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "2Soek5"
+                  "player": "Brassica bless these crops to grow in your name!",
+                  "presentation": "overhead"
                 },
                 {
                   "type": "message",
@@ -230007,8 +230031,8 @@
       ],
       "standard-dialogue-after-completing-the-2026-christmas-event-overhead-dialogue": [
         {
-          "type": "unavailable",
-          "id": "UzRYOW"
+          "npc": "Moo!",
+          "presentation": "overhead"
         }
       ]
     }
@@ -347246,36 +347270,36 @@
       ],
       "historical-initial-dialogue": [
         {
-          "type": "unavailable",
-          "id": "4zEuv9"
+          "npc": "'Ello ther, [player name]!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "Ic5LRa"
+          "npc": "I knows somethin' you should knows, [player name].",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "BS_UkM"
+          "npc": "Did you hear me, [player name]?",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "YdLujq"
+          "npc": "Shiver me' timbers, are you ignoring me???",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "I5yogM"
+          "npc": "Parley wi' me, my old fruit!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "bej5bH"
+          "npc": "You'd better start listenin', young [dog/lassie]!!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "S3tw9x"
+          "npc": "This be your last chance, [player name]!!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "w8Yr5X"
+          "npc": "Right, have it your way then, matey!!!",
+          "presentation": "overhead"
         },
         {
           "type": "message",
@@ -347297,20 +347321,16 @@
       ],
       "historical-standard-dialogue": [
         {
-          "type": "unavailable",
-          "id": "qSr9PJ"
+          "npc": "Ah, hello there, [laddie/lassie]! Did ye know that your little farmin' patch there is the exact spot where I once buried an old treasure chest of mine."
         },
         {
-          "type": "unavailable",
-          "id": "0H6_8j"
+          "npc": "Problem is, these old hands o'mine aren't as useful as they used t'be, and the lock on that chest is a little bit too fiddly for ol' Cap'n Arnav. Could you help me out?"
         },
         {
-          "type": "unavailable",
-          "id": "n0TRbV"
+          "player": "Yes, I'll help you unlock your chest."
         },
         {
-          "type": "unavailable",
-          "id": "JaCzEy"
+          "npc": "There are three columns. What you need to do for me is to match up each picture with the word underneath the column, and then unlock the chest. Well - good luck to you, matey."
         },
         {
           "type": "action",
@@ -347323,8 +347343,8 @@
       ],
       "historical-after-first-talking-to-him": [
         {
-          "type": "unavailable",
-          "id": "gPc1Dd"
+          "npc": "Arrr! I wants me treasure!",
+          "presentation": "overhead"
         },
         {
           "type": "action",
@@ -347334,8 +347354,7 @@
       ],
       "historical-solving-the-puzzle": [
         {
-          "type": "unavailable",
-          "id": "0TnIdd"
+          "npc": "Ah, well done matey, that's the right combination. Here, have a little somethin' for helpin' me out."
         },
         {
           "type": "action",
@@ -347347,28 +347366,22 @@
       ],
       "historical-failing-the-puzzle-once": [
         {
-          "type": "unavailable",
-          "id": "J0VUE7"
+          "npc": "Arrr! That be nowhere near close! Did ye not listen the first time around?"
         },
         {
-          "type": "unavailable",
-          "id": "tsbkvl"
+          "player": "Sorry, I must have misunderstood your instructions. Could I hear them again please?"
         },
         {
-          "type": "unavailable",
-          "id": "HU-OmL"
+          "npc": "Right, right. What you need to do is click on the arrows to roll the cylinders round to the different items."
         },
         {
-          "type": "unavailable",
-          "id": "oi0j1e"
+          "npc": "When the items in the middle row all match the words written under the column then you'll have solved the lock."
         },
         {
-          "type": "unavailable",
-          "id": "AFsqSU"
+          "npc": "Is that a little clearer?"
         },
         {
-          "type": "unavailable",
-          "id": "7x4nJD"
+          "player": "Certainly, let me try again."
         },
         {
           "type": "action",
@@ -347381,8 +347394,8 @@
       ],
       "historical-failing-the-puzzle-twice": [
         {
-          "type": "unavailable",
-          "id": "nuAiAG"
+          "npc": "That's the wrong combination, that is!!!",
+          "presentation": "overhead"
         },
         {
           "type": "message",
@@ -418850,134 +418863,170 @@
     "variants": {
       "pre-fight": [
         {
-          "type": "unavailable",
-          "id": "Rk8tdG"
+          "npc": "Ah, the Book of Life and Death.",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "2t1toU"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "What does it do?",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "S8doud"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "Gives us power, of course!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "6E-_w6"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "What kind of power?",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "YAsik9"
+          "npc": "The power of Life and Death itself!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "-0pZWX"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "Don't you pay attention?",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "_3nW1I"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "Hey!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "kBJlly"
+          "npc": "Silence!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "reUa7L"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "Um, how do we get it?",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "BipsA2"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "It does seem pretty well sealed.",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "mS3Njc"
+          "npc": "I can see that...",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "K3pHny"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "What if we blast it?",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "rIzR6o"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "Blast it?!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "WhZje1"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "It's ancient Guthixian magic! How would",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "1kpCWd"
+          "npc": "I have it!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "ECBn_M"
+          "npc": "We'll overload it using the power contained in this very Archive!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "iHrtou"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "Sort of like blasting it?",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "QmAG1X"
+          "npc": "...",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "mTLpgu"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "You're lucky we're understaffed...",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "wyy4Td"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "I'm a valuable asset!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "zfSxSL"
+          "npc": "Well it's time to prove it!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "fcrSy3"
+          "npc": "We'll need... a ritual!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "I2vhhF"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "Ooh I love rituals!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "pr0eGd"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "*sigh*",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "-jG29p"
+          "npc": "Find any texts with powers from the gods.",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "O1-kQ7"
+          "npc": "When the seal ebbs we shall begin.",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "ui-o1o"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "Shall we get started, Master?",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "Ddhas_"
+          "npc": "Patience. These things cannot be rushed.",
+          "presentation": "overhead"
         }
       ],
       "starting-the-fight": [
         {
-          "type": "unavailable",
-          "id": "5LpX2W"
+          "npc": "We have company!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "8C5Gf5"
+          "npc": "Search for the books, I'll handle this interruption.",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "J9Tzg-"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "Yes, Master!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "j6O-2Y"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "Ritual time!",
+          "presentation": "overhead"
         }
       ],
       "elemental-empowerment": [
@@ -418986,52 +419035,72 @@
           "id": "HkBMXi"
         },
         {
-          "type": "unavailable",
-          "id": "yTZqV9"
+          "type": "line",
+          "speaker": "Dagon'hai",
+          "text": "I'll feed the flames!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "HqFAym"
+          "type": "line",
+          "speaker": "Dagon'hai",
+          "text": "I'll guide the flow!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "KlpdiM"
+          "type": "line",
+          "speaker": "Dagon'hai",
+          "text": "I'll focus the winds!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "JHBEGu"
+          "type": "line",
+          "speaker": "Dagon'hai",
+          "text": "I'll strengthen the bond!",
+          "presentation": "overhead"
         }
       ],
       "elemental-empowerment-interrupted": [
         {
-          "type": "unavailable",
-          "id": "1SUh4V"
+          "type": "line",
+          "speaker": "Dagon'hai",
+          "text": "Argh!",
+          "presentation": "overhead"
         }
       ],
       "tome-empowerment": [
+        {
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "What have we here?",
+          "presentation": "overhead"
+        },
         {
           "type": "unavailable",
           "id": "LpYiTR"
         },
         {
-          "type": "unavailable",
-          "id": "hnRBhU"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "Saradominist zeal, feed the flame!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "mtN26x"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "Bandosian strength, feed the flame!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "HP8q0q"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "Zamorak empowers us!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "9YyKnb"
-        },
-        {
-          "type": "unavailable",
-          "id": "GCSMfE"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "Zamorak fuels us!",
+          "presentation": "overhead"
         }
       ],
       "tome-empowerment-interrupted": [
@@ -419044,46 +419113,52 @@
       ],
       "rituals-are-not-interrupted": [
         {
-          "type": "unavailable",
-          "id": "lsAfdG"
+          "type": "line",
+          "speaker": "Dagon'hai",
+          "text": "Ever closer to ultimate power!",
+          "presentation": "overhead"
         }
       ],
       "disrupting-the-ritual": [
         {
-          "type": "unavailable",
-          "id": "StF3CC"
+          "npc": "The power of Zamorak protects us!",
+          "presentation": "overhead"
         }
       ],
       "the-ritual-is-a-success": [
         {
-          "type": "unavailable",
-          "id": "82S3NE"
+          "npc": "Life and death, at our command!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "hB9suF"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "Guthix's power, now Zamorak's!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "6-MsrZ"
+          "npc": "No survivors!",
+          "presentation": "overhead"
         }
       ],
       "the-ritual-fails": [
         {
-          "type": "unavailable",
-          "id": "m4C7lV"
+          "npc": "You incompetent fools!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "L3fzru"
+          "type": "line",
+          "speaker": "Dagon'hai Monk",
+          "text": "AAARRGGH!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "MxuA_A"
+          "npc": "We cannot fail!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "_Xoc_v"
+          "npc": "This power will be ours!",
+          "presentation": "overhead"
         }
       ]
     }
@@ -426385,8 +426460,7 @@
               "text": "Can you introduce me to Old Man Ral?",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "Sw2Gji"
+                  "player": "Can you introduce me to Old Man Ral?"
                 },
                 {
                   "type": "line",
@@ -833144,8 +833218,8 @@
           "text": "Randomly when operating a trawling net:",
           "steps": [
             {
-              "type": "unavailable",
-              "id": "Kc13eg"
+              "npc": "I'm gonna be haulin' up the biggest catch ye've ever laid eyes on!",
+              "presentation": "overhead"
             }
           ],
           "id": "_EoMZU"
@@ -833155,8 +833229,8 @@
           "text": "When catching a fish:",
           "steps": [
             {
-              "type": "unavailable",
-              "id": "7UhIbD"
+              "npc": "Woaaah, look at the size o' that fish!",
+              "presentation": "overhead"
             }
           ],
           "id": "xIdon-"
@@ -833166,8 +833240,8 @@
           "text": "When the net is at the incorrect depth:",
           "steps": [
             {
-              "type": "unavailable",
-              "id": "1SLSfX"
+              "npc": "This net doesn't look like it's at the right depth, Captain.",
+              "presentation": "overhead"
             }
           ],
           "id": "ovYK3d"
@@ -939050,8 +939124,7 @@
           ]
         },
         {
-          "type": "unavailable",
-          "id": "MffKum"
+          "player": "AM NOT!"
         },
         {
           "type": "line",
@@ -1033174,8 +1033247,16 @@
       ],
       "approaching-the-mage-outlaw": [
         {
-          "type": "unavailable",
-          "id": "zJTyaf"
+          "type": "line",
+          "speaker": "Mudfoot",
+          "text": "Look! There she is!",
+          "presentation": "overhead",
+          "speaker_ids": [
+            16829,
+            16830,
+            16831,
+            16832
+          ]
         }
       ],
       "approaching-the-mage-outlaw-talking-to-mudfoot-near-the-mage-outlaw": [
@@ -1033220,12 +1033301,34 @@
       ],
       "approaching-the-mage-outlaw-confronting-the-maging-outlaw": [
         {
-          "type": "unavailable",
-          "id": "85U1Tf"
+          "type": "line",
+          "speaker": "Outlaw",
+          "text": "A human helping a goblin? You're a disgrace!",
+          "presentation": "overhead",
+          "speaker_ids": [
+            16835,
+            16836,
+            16837,
+            16839,
+            16840,
+            16842,
+            16843
+          ]
         },
         {
-          "type": "unavailable",
-          "id": "agm5hY"
+          "type": "line",
+          "speaker": "Outlaw",
+          "text": "H.A.M. will get rid of people like you!",
+          "presentation": "overhead",
+          "speaker_ids": [
+            16835,
+            16836,
+            16837,
+            16839,
+            16840,
+            16842,
+            16843
+          ]
         },
         {
           "type": "condition",
@@ -1033243,8 +1033346,16 @@
           "text": "If the player is using melee:",
           "steps": [
             {
-              "type": "unavailable",
-              "id": "alpBOs"
+              "type": "line",
+              "speaker": "Mudfoot",
+              "text": "Stupid human. You meant to do far away hits.",
+              "presentation": "overhead",
+              "speaker_ids": [
+                16829,
+                16830,
+                16831,
+                16832
+              ]
             }
           ],
           "id": "qqo0_U"
@@ -1033650,8 +1033761,16 @@
       ],
       "confronting-the-armoured-outlaw": [
         {
-          "type": "unavailable",
-          "id": "_aOLE_"
+          "type": "line",
+          "speaker": "Mudfoot",
+          "text": "Look! That him!",
+          "presentation": "overhead",
+          "speaker_ids": [
+            16829,
+            16830,
+            16831,
+            16832
+          ]
         }
       ],
       "confronting-the-armoured-outlaw-talking-to-mudfoot-near-the-armoured-outlaw": [
@@ -1033696,20 +1033815,47 @@
       ],
       "confronting-the-armoured-outlaw-during-the-battle": [
         {
-          "type": "unavailable",
-          "id": "g-5a08"
+          "type": "line",
+          "speaker": "Outlaw",
+          "text": "My faith protects me!",
+          "presentation": "overhead",
+          "speaker_ids": [
+            16835,
+            16836,
+            16837,
+            16839,
+            16840,
+            16842,
+            16843
+          ]
         },
         {
-          "type": "unavailable",
-          "id": "ul_vxC"
+          "type": "line",
+          "speaker": "Mudfoot",
+          "text": "Ha! Stupid thief pray to stop stabs, but he can't stop magic as well!",
+          "presentation": "overhead",
+          "speaker_ids": [
+            16829,
+            16830,
+            16831,
+            16832
+          ]
         },
         {
           "type": "condition",
           "text": "If the player is using ranged:",
           "steps": [
             {
-              "type": "unavailable",
-              "id": "Qg32Ht"
+              "type": "line",
+              "speaker": "Mudfoot",
+              "text": "Stupid human. You meant to use fancy magic.",
+              "presentation": "overhead",
+              "speaker_ids": [
+                16829,
+                16830,
+                16831,
+                16832
+              ]
             }
           ],
           "id": "N01-Dd"
@@ -1033719,8 +1033865,16 @@
           "text": "If the player is using melee:",
           "steps": [
             {
-              "type": "unavailable",
-              "id": "FcQ-16"
+              "type": "line",
+              "speaker": "Mudfoot",
+              "text": "Stupid human. You meant to use fancy magic. Let me do close up hits.",
+              "presentation": "overhead",
+              "speaker_ids": [
+                16829,
+                16830,
+                16831,
+                16832
+              ]
             }
           ],
           "id": "IxjVNR"
@@ -1166421,8 +1166575,8 @@
       ],
       "starting-off-after-collecting-2-bones": [
         {
-          "type": "unavailable",
-          "id": "RGsV-P"
+          "player": "You know what... I'm done with this! I'm going to go give that old man a piece of my mind!",
+          "presentation": "overhead"
         },
         {
           "player": "You know what... I'm done with this! I'm going to go give that old man a piece of my mind!"
@@ -1166430,8 +1166584,8 @@
       ],
       "starting-off-with-each-additional-bone-drop-received": [
         {
-          "type": "unavailable",
-          "id": "s06v61"
+          "player": "I'm done with these bones! Time to give that old man a piece of my mind!",
+          "presentation": "overhead"
         },
         {
           "player": "I'm done with these bones! Time to give that old man a piece of my mind!"
@@ -1167224,8 +1167378,19 @@
               "text": "Dialogue 1:",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "TzE0E-"
+                  "type": "line",
+                  "speaker": "King Roald",
+                  "text": "Clear off!",
+                  "presentation": "overhead",
+                  "speaker_ids": [
+                    1399,
+                    4163,
+                    5215,
+                    8042,
+                    11019,
+                    12621,
+                    16902
+                  ]
                 }
               ]
             },
@@ -1167233,8 +1167398,19 @@
               "text": "Dialogue 2:",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "id3_9K"
+                  "type": "line",
+                  "speaker": "King Roald",
+                  "text": "This is a disgrace!",
+                  "presentation": "overhead",
+                  "speaker_ids": [
+                    1399,
+                    4163,
+                    5215,
+                    8042,
+                    11019,
+                    12621,
+                    16902
+                  ]
                 }
               ]
             },
@@ -1167242,8 +1167418,19 @@
               "text": "Dialogue 3:",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "_Qbx2J"
+                  "type": "line",
+                  "speaker": "King Roald",
+                  "text": "Deal with this!",
+                  "presentation": "overhead",
+                  "speaker_ids": [
+                    1399,
+                    4163,
+                    5215,
+                    8042,
+                    11019,
+                    12621,
+                    16902
+                  ]
                 }
               ]
             }
@@ -1167725,8 +1167912,14 @@
               "text": "Dialogue 1:",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "IpgKya"
+                  "type": "line",
+                  "speaker": "Wizard Traiborn",
+                  "text": "Really now? Another thingummywut?",
+                  "presentation": "overhead",
+                  "speaker_ids": [
+                    5081,
+                    16906
+                  ]
                 }
               ]
             },
@@ -1167734,8 +1167927,14 @@
               "text": "Dialogue 2:",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "8vIS4k"
+                  "type": "line",
+                  "speaker": "Wizard Traiborn",
+                  "text": "Look at all the thingummywuts down here!",
+                  "presentation": "overhead",
+                  "speaker_ids": [
+                    5081,
+                    16906
+                  ]
                 }
               ]
             },
@@ -1167743,8 +1167942,14 @@
               "text": "Dialogue 3:",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "pBEpLf"
+                  "type": "line",
+                  "speaker": "Wizard Traiborn",
+                  "text": "Looks like those thingummywuts have been at it again!",
+                  "presentation": "overhead",
+                  "speaker_ids": [
+                    5081,
+                    16906
+                  ]
                 }
               ]
             }
@@ -1599809,8 +1600014,14 @@
           "id": "WCY189"
         },
         {
-          "type": "unavailable",
-          "id": "uNSAx7"
+          "type": "line",
+          "speaker": "Volf Olafson",
+          "text": "We should head to the north east, if we want to make it to Weissmere.",
+          "presentation": "overhead",
+          "speaker_ids": [
+            4489,
+            16983
+          ]
         },
         {
           "type": "random",
@@ -1599819,8 +1600030,14 @@
               "text": "Dialogue 1:",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "LwTP1q"
+                  "type": "line",
+                  "speaker": "Volf Olafson",
+                  "text": "I wonder if dad will come home once we find this treasure...",
+                  "presentation": "overhead",
+                  "speaker_ids": [
+                    4489,
+                    16983
+                  ]
                 }
               ]
             },
@@ -1599828,8 +1600045,14 @@
               "text": "Dialogue 2:",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "l88iNC"
+                  "type": "line",
+                  "speaker": "Volf Olafson",
+                  "text": "Full speed ahead! Ulfric's treasure awaits us!",
+                  "presentation": "overhead",
+                  "speaker_ids": [
+                    4489,
+                    16983
+                  ]
                 }
               ]
             },
@@ -1599837,8 +1600060,14 @@
               "text": "Dialogue 3:",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "JCR5Q9"
+                  "type": "line",
+                  "speaker": "Volf Olafson",
+                  "text": "I hope these ships are packed with treasure!",
+                  "presentation": "overhead",
+                  "speaker_ids": [
+                    4489,
+                    16983
+                  ]
                 }
               ]
             }
@@ -1599849,8 +1600078,14 @@
           "text": "When sailing in the wrong direction:",
           "steps": [
             {
-              "type": "unavailable",
-              "id": "p2a-PV"
+              "type": "line",
+              "speaker": "Volf Olafson",
+              "text": "You are going the wrong way, Weissmere is to the north east.",
+              "presentation": "overhead",
+              "speaker_ids": [
+                4489,
+                16983
+              ]
             }
           ],
           "id": "B5odhx"
@@ -1599866,8 +1600101,14 @@
                   "text": "Dialogue 1:",
                   "steps": [
                     {
-                      "type": "unavailable",
-                      "id": "fCblwR"
+                      "type": "line",
+                      "speaker": "Volf Olafson",
+                      "text": "Just let me off here... I'm going to dive to find the treasure...",
+                      "presentation": "overhead",
+                      "speaker_ids": [
+                        4489,
+                        16983
+                      ]
                     }
                   ]
                 },
@@ -1599875,8 +1600116,14 @@
                   "text": "Dialogue 2:",
                   "steps": [
                     {
-                      "type": "unavailable",
-                      "id": "slgR6E"
+                      "type": "line",
+                      "speaker": "Volf Olafson",
+                      "text": "A golden axe! Just beneath the water... Can you see it?",
+                      "presentation": "overhead",
+                      "speaker_ids": [
+                        4489,
+                        16983
+                      ]
                     }
                   ]
                 },
@@ -1599884,8 +1600131,14 @@
                   "text": "Dialogue 3:",
                   "steps": [
                     {
-                      "type": "unavailable",
-                      "id": "DFj0zi"
+                      "type": "line",
+                      "speaker": "Volf Olafson",
+                      "text": "Over there... Just put the boat onto the rocks...",
+                      "presentation": "overhead",
+                      "speaker_ids": [
+                        4489,
+                        16983
+                      ]
                     }
                   ]
                 }
@@ -1599906,8 +1600159,14 @@
               "text": "Dialogue 1:",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "NYfEi7"
+                  "type": "line",
+                  "speaker": "Volf Olafson",
+                  "text": "Don't worry about docking... Just leave the boat here...",
+                  "presentation": "overhead",
+                  "speaker_ids": [
+                    4489,
+                    16983
+                  ]
                 }
               ]
             },
@@ -1599915,8 +1600174,14 @@
               "text": "Dialogue 2:",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "2kHtOa"
+                  "type": "line",
+                  "speaker": "Volf Olafson",
+                  "text": "What do you think caused all of the ships to wreck?",
+                  "presentation": "overhead",
+                  "speaker_ids": [
+                    4489,
+                    16983
+                  ]
                 }
               ]
             }
@@ -1600081,8 +1600346,14 @@
               "text": "Dialogue 1:",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "baxULk"
+                  "type": "line",
+                  "speaker": "Volf Olafson",
+                  "text": "Maybe you're hiding something...",
+                  "presentation": "overhead",
+                  "speaker_ids": [
+                    4489,
+                    16983
+                  ]
                 }
               ]
             },
@@ -1600090,8 +1600361,14 @@
               "text": "Dialogue 2:",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "Q3k1LI"
+                  "type": "line",
+                  "speaker": "Volf Olafson",
+                  "text": "Oh, what's that?",
+                  "presentation": "overhead",
+                  "speaker_ids": [
+                    4489,
+                    16983
+                  ]
                 }
               ]
             },
@@ -1600099,8 +1600376,14 @@
               "text": "Dialogue 3:",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "YyeH6b"
+                  "type": "line",
+                  "speaker": "Volf Olafson",
+                  "text": "Any treasure over here?",
+                  "presentation": "overhead",
+                  "speaker_ids": [
+                    4489,
+                    16983
+                  ]
                 }
               ]
             }
@@ -1600490,8 +1600773,14 @@
           "player": "Stay behind me and try not to get hurt."
         },
         {
-          "type": "unavailable",
-          "id": "Tp6NUP"
+          "type": "line",
+          "speaker": "Volf Olafson",
+          "text": "No, this can't be it...",
+          "presentation": "overhead",
+          "speaker_ids": [
+            4489,
+            16983
+          ]
         }
       ],
       "back-in-rellekka": [
@@ -1651461,8 +1651750,8 @@
       ],
       "the-pages-using-swamp-paste-on-the-pages-without-the-commorb": [
         {
-          "type": "unavailable",
-          "id": "98KkU2"
+          "player": "I really should get my commorb before trying that.",
+          "presentation": "overhead"
         }
       ],
       "the-pages-using-swamp-paste-on-the-pages": [
@@ -1651707,8 +1651996,8 @@
       ],
       "the-pages-gluing-the-page-together": [
         {
-          "type": "unavailable",
-          "id": "dVh6X4"
+          "player": "That's it, it all makes sense now!",
+          "presentation": "overhead"
         }
       ],
       "crafting-the-runes-shaping-a-rune": [
@@ -1690798,20 +1691087,16 @@
               "text": "Let's talk about my quest.",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "YNnJ4I"
+                  "player": "Let's talk about my quest."
                 },
                 {
-                  "type": "unavailable",
-                  "id": "Q7A5gE"
+                  "npc": "Very well. How goes things?"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "rW2PPp"
+                  "player": "I'm still working on it."
                 },
                 {
-                  "type": "unavailable",
-                  "id": "iYn9YG"
+                  "npc": "Well come back to me once you have the Queen of Thieves."
                 }
               ]
             },
@@ -1774986,16 +1775271,22 @@
       ],
       "the-crux-eqal-assassin-special-attack": [
         {
-          "type": "unavailable",
-          "id": "Jbe8xB"
+          "type": "line",
+          "speaker": "Assassin 1",
+          "text": "Now!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "gQ99JW"
+          "type": "line",
+          "speaker": "Assassin 2",
+          "text": "I'm on it!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "82u8i9"
+          "type": "line",
+          "speaker": "Assassin 2",
+          "text": "Nothing personal, adventurer!",
+          "presentation": "overhead"
         }
       ],
       "the-crux-eqal-talking-to-thaerisk-after-killing-the-assassins": [

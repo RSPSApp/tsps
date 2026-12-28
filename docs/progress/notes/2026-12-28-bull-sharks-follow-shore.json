@@ -1,0 +1,5 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-28, fix/bull-sharks-follow-shore: a bull shark within 5 tiles of someone ashore swims toward them until the shore stops it and waits there, without attacking (Wiki, Bull shark; rsprox 243/975110 ticks 137-159, 243/976035 ticks 9776-9901, 243/970850 ticks 443-455). Now and then live ones swim off again with the player still near; that is not copied, as its rule is not known. Task statuses unchanged. Verification: see PR.",
+  "implementedIn": []
+}

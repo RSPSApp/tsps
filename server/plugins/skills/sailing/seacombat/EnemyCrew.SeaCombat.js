@@ -18,8 +18,8 @@ const fallen = new WeakSet();
 
 /** The enemy ship an NPC is of the crew of, or undefined. */
 function shipOf(npc) {
-  const boat = npc?.isNpc?.() && common.core().BoatManager.getBoatAboard(npc);
-  const ship = boat && StaticShips.get(boat.entityIndex);
+  const boat = npc?.isNpc?.() ? common.core().BoatManager.getBoatAboard(npc) : undefined;
+  const ship = boat ? StaticShips.get(boat.entityIndex) : undefined;
   return ship?.definition.hostile && ship.crew.has(npc) ? ship : undefined;
 }
 

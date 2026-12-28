@@ -112,7 +112,7 @@ test("the POH elemental balance casts through the house handler with the staff t
     getFurnitureAt: () => ({ buildableKey: "LESSER_MAGICAL_BALANCE" }),
     enter() {}, hideFurniture() {}, getPlayers: () => [],
   });
-  const npc = { getLocation: () => location, isRegistered: () => true };
+  const npc = { getLocation: () => location, isRegistered: () => true, performAnimation() {} };
   t.mock.method(PluginManager, "spawnNpc", () => npc);
   let activate;
   balance.attachElementalBalance({

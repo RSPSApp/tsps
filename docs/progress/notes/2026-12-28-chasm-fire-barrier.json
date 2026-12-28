@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Mining",
+  "note": "2026-12-28, fix/chasm-fire-barrier (#11279): Pass on the Chasm of Fire's fire barrier (56370 at 1462,10092) takes the player over it, to the infernal shale and back; before, it did nothing. The way in needs Yama's contract (Wiki: Infernal shale rocks, Infernal shale deposit). The two-tile step (a tick after the click from beside the fire, or the tick after arriving there on foot), then facing the fire, with no message, sound, animation or damage, is as recorded, once each way (rsprox 243/960003 ticks 63-66 in, on foot; 69-71 out, from beside it). The refusal's line and a way out without the contract are ours. Verified by server/tests/chasm-fire-barrier.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/ChasmOfFireBarrier.plugin.js",
+    "server/tests/chasm-fire-barrier.test.cjs"
+  ]
+}

@@ -209,6 +209,7 @@ test('boss bites animate every native tail using its recorded variant', t => {
 });
 test('postquest Scar stones are hopped from shore to shore in both directions, only at their cache locations', t => {
   const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
+  h.fight.process = () => {}; // the Leviathan would hit the player meanwhile
   h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
   const stone = x => ({ player: h.p, objectId: 49209, location: { x, y: 6430, z: 0 } });
   const x = () => h.p.getLocation().getX();
@@ -242,6 +243,7 @@ test('postquest a click on either Scar stone walks to the shore it is crossed fr
 });
 test('a player who logs out on a Scar stone is saved on the shore beside it, and one who stands on a stone hops off it', t => {
   const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
+  h.fight.process = () => {}; // the Leviathan would hit the player meanwhile
   h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
   Site.attach(h.api);
   const x = () => h.p.getLocation().getX();
@@ -271,6 +273,7 @@ test('a player who logs out on a Scar stone is saved on the shore beside it, and
 });
 test('a player who dies on the Scar stones is not carried on', t => {
   const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
+  h.fight.process = () => {}; // the Leviathan would hit the player meanwhile
   h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
   h.p.setLocation(new h.core.Location(2029, 6430, 0));
   Site.cross({ player: h.p, objectId: 49209, location: { x: 2031, y: 6430, z: 0 } });

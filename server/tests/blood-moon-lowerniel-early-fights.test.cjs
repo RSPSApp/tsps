@@ -160,7 +160,7 @@ test('Siege: Efaritay calls her judgement every 51 ticks, heals the player 19 wi
   assert.equal(f.player.hp, 118, 'over the maximum by one heal at most');
   const at = [f.efaritayLoc.x, f.efaritayLoc.y, f.fight.efaritay.getLocation().getZ()];
   assert.deepEqual(f.sounds.filter(([, id]) => id === 11733),
-    [[108, 11733, ...at, 1, 10, 11], [159, 11733, ...at, 1, 10, 11]], 'the heal is heard at Efaritay');
+    [[108, 11733, ...at, 1, 10, 11, 2], [159, 11733, ...at, 1, 10, 11, 2]], 'the heal is heard at Efaritay');
   assert.equal(f.efaritayLines.length, 2, 'no distance call while she is clear');
   f.efaritayLoc.x = 3170; f.efaritayLoc.y = 7853 - 1;
   f.step();

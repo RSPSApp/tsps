@@ -28,12 +28,13 @@ function recordingPlayer(at = new Location(3222, 3218, 0)) {
     let queued = 0;
     let resets = 0;
     const attributes = new Map();
+    let window = -1;
     const sender = {
         sendVarbit: (id, value) => (log(`varbit ${id}=${value}`), sender),
         sendConfig: (id, value) => (log(`varp ${id}=${value}`), sender),
-        sendInterface: (id) => (log(`interface ${id}`), sender),
+        sendInterface: (id) => (window = id, log(`interface ${id}`), sender),
         sendInterfaceFlagsRange: (uid, from, to, flags) => (log(`flags ${uid} ${from}..${to}=${flags}`), sender),
-        sendInterfaceRemoval: () => (log('close'), sender),
+        sendInterfaceRemoval: () => (window = -1, log('close'), sender),
         sendClientScript: (id) => (log(`script ${id}`), sender),
     };
     const player = {
@@ -49,6 +50,7 @@ function recordingPlayer(at = new Location(3222, 3218, 0)) {
         performAnimation: (animation) => log(`anim ${animation.getId()}`),
         performGraphic: (graphic) => log(`gfx ${graphic.getId()}${graphic.height ? ` h${graphic.height}` : ''}`),
         getPacketSender: () => sender,
+        getInterfaceId: () => window,
         setTeleporting: () => {},
         moveTo: (to) => {
             location = to;
@@ -279,6 +281,7 @@ test('known missing quest gates and unvisited destinations fail closed', async (
   assert.match(refusal(playerRecord.player, { visited: ['Tithe Farm'] }), /visited Tithe Farm/);
   const blastFurnaceChild = Array.from({ length: 21 }, (_, index) => index + 5)
     .find((child) => MinigameTeleports._test.minigameAt(child) === 'Blast Furnace');
+  playerRecord.player.getPacketSender().sendInterface(MINIGAMES_WIDGET);
   MinigameTeleports._test.chooseMinigame({
     player: playerRecord.player, groupId: MINIGAMES_WIDGET, childId: blastFurnaceChild, handled: false,
   });
@@ -439,6 +442,53 @@ test('the spell opens the minigame list with busy set; Rat Pits asks which pit',
     assert.equal(SPELLBOOK, spell.widgetId >>> 16);
     MinigameTeleports._test.chooseMinigame({ player: recordingPlayer().player, groupId: 76, childId: 32, slot: 18, action: 1 });
     assert.equal(prompts.length, 2, 'Grouping keeps the same Rat Pits choice menu');
+});
+
+test("the minigame teleport list applies the same checks as the Grouping tab", async (t) => {
+  await CachePipeline.initialize(path.resolve(__dirname, '..'));
+  t.mock.method(CombatFactory, 'inCombat', () => false);
+  t.mock.method(WorldDefinition, 'isMembersWorld', () => true);
+  let reqs = true;
+  let areaOpen = true;
+  const reqsAt = [];
+  const list = Array.from({ length: 21 }, (_, index) => index + 5)
+    .find((child) => MinigameTeleports._test.minigameAt(child) === 'Castle Wars');
+  const { LAST_MINIGAME_TELEPORT_ATTRIBUTE: LAST, chooseMinigame } = MinigameTeleports._test;
+  const customHooks = [{ name: 'minigame-teleport:allowed', handler: (request) => { if (!areaOpen) request.allowed = false; } }];
+  attachPlugins([], [], [], customHooks);
+  t.mock.method(Sounds, 'playAreaSound', () => {});
+  t.mock.method(TeleportHandler, 'checkReqs', (player) => { reqsAt.push(player.getInterfaceId()); return reqs; });
+  const pick = (window, prepare = () => {}) => {
+    const f = recordingPlayer();
+    if (window != null) f.player.getPacketSender().sendInterface(window);
+    prepare(f.player);
+    f.ticks[0].length = 0;
+    chooseMinigame({ player: f.player, groupId: MINIGAMES_WIDGET, childId: list, handled: false });
+    const casting = Sequence.isCasting(f.player);
+    TaskManager.cancelTasks(f.player);
+    return { casting, sent: f.ticks.flat(), window: f.player.getInterfaceId() };
+  };
+  assert.equal(pick(MINIGAMES_WIDGET).casting, true, 'the list, open');
+  assert.ok(reqsAt.length && reqsAt.every((window) => window === -1), 'the list has closed by its checks');
+
+  const cooling = pick(MINIGAMES_WIDGET, (player) => player.setAttribute(LAST, Sequence.dateMinutes()));
+  assert.equal(cooling.casting, false);
+  assert.match(cooling.sent.at(-1), /^You must wait another (19|20) minutes before you can use the minigame teleports\.$/);
+
+  areaOpen = false;
+  const closed = pick(MINIGAMES_WIDGET);
+  assert.equal(closed.casting, false);
+  assert.equal(closed.sent.at(-1), "You can't use the minigame teleports on this world.");
+  areaOpen = true;
+
+  reqs = false;
+  assert.equal(pick(MINIGAMES_WIDGET).casting, false, 'the teleport rules');
+  reqs = true;
+
+  for (const window of [null, 12]) {
+    const other = pick(window);
+    assert.deepEqual([other.casting, other.sent, other.window], [false, [], window ?? -1], `with ${window ?? "no window"} open`);
+  }
 });
 
 test('native Grouping selections use the existing teleport, cooldown and refusal paths', async t => {

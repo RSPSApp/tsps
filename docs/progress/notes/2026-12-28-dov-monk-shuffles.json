@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Defender of Varrock",
+  "note": "2026-12-28, fix/dov-monk-shuffles: The Monk of Zamorak in the invaded palace stood still. He now wanders one tile, and his cage's walls keep him to 3916,4948 and 3917,4948. Recorded: rsprox 226/1636 ticks 3554-3703. Verified by the `defender-of-varrock*` test files: 17 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. Task statuses unchanged.",
+  "implementedIn": [
+    "server/data/definitions/npc-spawns.json",
+    "docs/npc-spawns.md",
+    "server/tests/defender-of-varrock-monk-shout.test.cjs"
+  ]
+}

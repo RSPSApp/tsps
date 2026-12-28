@@ -30987,7 +30987,7 @@
   {"level":2,"name":"Elias White","x":3203,"y":3496,"id":12752,"direction":4,"wanderRadius":0},
   {"level":0,"name":"Grizzly bear","x":3936,"y":4973,"id":2838,"direction":7,"wanderRadius":0},
   {"level":1,"name":"Arrav","x":3913,"y":4967,"id":12613,"direction":4,"wanderRadius":0},
-  {"level":0,"name":"Monk of Zamorak","x":3917,"y":4948,"id":12618,"direction":4,"wanderRadius":0},
+  {"level":0,"name":"Monk of Zamorak","x":3917,"y":4948,"id":12618,"direction":4,"wanderRadius":1},
   {"level":0,"name":"Aeonisig Raispher","x":3926,"y":4946,"id":12620,"direction":3,"wanderRadius":0},
   {"level":0,"name":"King Roald","x":3925,"y":4946,"id":12621,"direction":3,"wanderRadius":0},
   {"level":0,"name":"Sir Prysin","x":3908,"y":4946,"id":12622,"direction":6,"wanderRadius":0},

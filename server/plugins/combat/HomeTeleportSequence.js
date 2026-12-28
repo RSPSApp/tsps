@@ -268,10 +268,18 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
   /** From the lock until the landing. */
   let holding = itemCast;
   if (itemCast) {
-    core.TeleportHandler.onTeleporting(player);
-    player.getMovementQueue().setBlockMovement(true).reset();
-    player.setTeleporting(true);
-    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    try {
+      core.TeleportHandler.onTeleporting(player);
+      player.getMovementQueue().setBlockMovement(true).reset();
+      player.setTeleporting(true);
+      player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    } catch (error) {
+      // The task that lets go of them doesn't exist yet.
+      player.setTeleporting(false);
+      player.getMovementQueue().setBlockMovement(false);
+      player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+      throw error;
+    }
   }
   const task = new (class extends core.Task {
     constructor() {

@@ -242,3 +242,11 @@ test("a move that fails once the tile has changed still places the player there"
   assert.deepEqual([region.getX(), region.getY()], LAND, "the region they are in");
   assertFree(player, LAND, "after the error");
 });
+
+test("an item's own cast that fails as it takes hold of the player lets go of them", async (t) => {
+  const cast = HomeTeleport.castOf({ steps: [[0, CAST]], lockTick: 0, landTick: 3, combatInterrupts: false });
+  const { player } = await enter(t);
+  failOnce(t, player.getPacketSender(), "sendVarbit", (id, value) => id === BUSY_VARBIT && value === 1);
+  assert.throws(() => HomeTeleport.startItemTeleport(core, player, new core.Location(...LAND, 0), null, cast), /step failed/);
+  assertFree(player, START, "after the error");
+});

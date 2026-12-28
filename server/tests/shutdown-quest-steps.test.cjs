@@ -23,6 +23,7 @@ const QuestRuntime = require("../plugins/quests/QuestRuntime");
 const PeteCommon = require("../plugins/minigames/petekayer/Common.PeteKayer");
 const PeteSession = require("../plugins/minigames/petekayer/Session.PeteKayer");
 const Freeze = require("../plugins/minigames/petekayer/Freeze.PeteKayer");
+const GnomeBall = require("../plugins/minigames/gnomeball/Pitch.GnomeBall");
 
 let core, engine, exit, I;
 let next = 0;
@@ -146,6 +147,7 @@ function proceed({ player, connection }) {
   return connection.dispatch([{ type: "dialogue_continue", widgetId: (group << 16) | ([231, 217].includes(group) ? 5 : group === 229 ? 4 : 0), childIndex: -1 }]);
 }
 
+const LATHAS = 9228; // kinglathas
 const DISC = 9597, FURNACE = [2725, 9874], FLUFFS = 3497, NORA = [2917, 3463, 0];
 const FIRE = 1 << 7, LAVA_BOWL = "A_STONE_BOWL_2";
 const WORKSHOP = 1 << 1 | 1 << 2 | 1 << 16 | 1 << 13 | 1 << 5 | 1 << 6 | 1 << 9;
@@ -188,6 +190,9 @@ async function intoLastFade(client) {
   assert.deepEqual([player.getPrivateArea() === null, player.getMovementQueue().isMovementBlocked()], [true, true], "in the last fade");
 }
 
+/** Sells Simon Templeton what the player carries, up to the line before he pays. */
+const sellToSimon = ({ player }) => PM.emitCustomEvent("npc-dialogue:action", { player, npcId: core.NpcIdentifiers.SIMON_TEMPLETON, stepId: "Kn2FnM", handled: false });
+
 /** `start` begins the step, `saved` is what the next login has, `after` what a player has a while after a stop that was called off. */
 const STEPS = {
   // The machine holds nothing: the discs stay in the pack until Submit, so a stop, a logout or a challenge only ever sees the player's own things.
@@ -195,6 +200,18 @@ const STEPS = {
     actor: () => ({ key: "the_path_of_glouphrie", stage: 16, at: [3222, 3218, 0], items: { [DISC]: 3 } }),
     start: (client) => { clickLoc(client, core.ObjectIdentifiers.YEWNOCKS_MACHINE_2, [3222, 3219]); assert.equal(count(client.player, DISC), 3); },
     saved: (player) => assert.equal(count(player, DISC), 3),
+  },
+  "Pyramid Plunder: Simon has the artefact and hasn't paid yet": {
+    actor: () => ({ key: "regicide", stage: 0, at: [3222, 3218, 0], items: { [I.GOLD_SEAL]: 1 } }),
+    start: (client) => { sellToSimon(client); assert.deepEqual([count(client.player, I.GOLD_SEAL), count(client.player, I.COINS)], [0, 0]); },
+    saved: (player) => assert.deepEqual([count(player, I.GOLD_SEAL), count(player, I.COINS)], [0, 750]),
+  },
+  "Gnome Ball: a game with the player's own ball": {
+    actor: () => ({ key: "regicide", stage: 0, at: [2394, 3488, 0], items: { [I.GNOMEBALL]: 1 } }),
+    start: ({ player }) => { assert.equal(GnomeBall.beginGame(player), true); assert.deepEqual([count(player, I.GNOMEBALL), GnomeBall.isCarrying(player)], [0, true]); },
+    saved: (player) => assert.deepEqual([count(player, I.GNOMEBALL), GnomeBall.isCarrying(player)], [1, false]),
+    // Called off, the game is over and the next one can begin.
+    after: (player) => { STEPS["Gnome Ball: a game with the player's own ball"].saved(player); assert.equal(GnomeBall.beginGame(player), true); },
   },
   "Elemental Workshop I: the ore in the furnace": {
     actor: () => ({ key: "elemental_workshop_i", stage: WORKSHOP | FIRE, at: [2724, 9875, 0], items: { [I.ELEMENTAL_ORE]: 1, [I.COAL]: 4 }, levels: [core.Skill.SMITHING] }),
@@ -251,6 +268,23 @@ const STEPS = {
     start: async (client) => { PM.emitCustomEvent("regicide:guard-bribed", { player: client.player }); await ticks(5); assert.equal(count(client.player, I.COOKED_RABBIT), 0); },
     saved: (player) => assert.equal(count(player, I.COOKED_RABBIT), 1),
     after: (player) => assert.equal(count(player, I.COOKED_RABBIT), 0),
+  },
+  "Regicide: King Lathas has the letter, on his last line": {
+    actor: () => ({ key: "regicide", stage: 14, at: [2578, 3294, 1], items: { [I.IORWERTHS_MESSAGE]: 1 } }),
+    start: async (client) => {
+      const { player, connection } = client;
+      const npc = place(LATHAS, [2578, 3293, 1]);
+      PM.emitCustomEvent("account:skip-onboarding", { player });
+      await ticks(2);
+      player.getPacketSender().sendInterfaceRemoval();
+      await connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 1 }]);
+      for (let i = 0; i < 80 && count(player, I.IORWERTHS_MESSAGE) > 0; i++) {
+        if (player.getPacketSender().getChatboxGroupId() >= 0) await proceed(client);
+        await ticks(1);
+      }
+      assert.deepEqual([count(player, I.IORWERTHS_MESSAGE), quest("regicide").getStage(player)], [0, 14]);
+    },
+    saved: (player) => assert.deepEqual([quest("regicide").getStage(player), count(player, I.COINS)], [15, 15000]),
   },
   "Regicide: the bomb in the catapult": {
     actor: () => ({ key: "regicide", stage: 11, at: [2184, 3188, 0], items: { [I.COOKED_RABBIT]: 1, 3219: 1, [I.TINDERBOX]: 1 } }),

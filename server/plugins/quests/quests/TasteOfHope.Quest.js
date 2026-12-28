@@ -971,19 +971,14 @@ module.exports = function registerTasteOfHopeQuest(api) {
   /**
    * The canonical purchase prompt's "Yes." checks the coins and the room; the flail and the coins move
    * together with Vertida's item box, as live does (rsprox 1637 tick 2452: the inventory update arrives
-   * with the box, not at Yes on tick 2450).
+   * with the box, not at Yes on tick 2450). Returns the talk that refuses the player, or null.
    */
   function buyAnotherFlail(player) {
     flailBought.delete(player);
-    if (!held(player, COINS_ITEM_ID, 20000)) {
-      player.sendMessage("You need 20,000 coins to buy another flail.");
-      return;
-    }
-    if (freeSlots(player) < 1) {
-      player.sendMessage("You don't have enough inventory space.");
-      return;
-    }
+    if (!held(player, COINS_ITEM_ID, 20000)) return FLAIL_UNPAID_STEPS;
+    if (freeSlots(player) < 1) return FLAIL_NO_ROOM_STEPS;
     flailBought.add(player);
+    return null;
   }
 
   /**
@@ -1027,6 +1022,12 @@ module.exports = function registerTasteOfHopeQuest(api) {
     { type: "line", speaker: "Vertida Sefalatis", text: "I'll be here when you do.", speaker_ids: [8220, 8221, 8222, 8223] },
     { type: "end" },
   ];
+  /** Yes with a full pack (the Wiki's transcript; not captured): the refusal in the place of "Here you go", not after it. */
+  const FLAIL_NO_ROOM_STEPS = [
+    { player: "Sounds good to me. I'll take it." },
+    { type: "line", speaker: "Vertida Sefalatis", text: "I'm afraid you don't have enough room for it. Come back when you do.", speaker_ids: [8220, 8221, 8222, 8223] },
+    { type: "end" },
+  ];
 
   function handleChoice(event) {
     const { player, npcId, option } = event;
@@ -1035,8 +1036,8 @@ module.exports = function registerTasteOfHopeQuest(api) {
     if (event.prompt === FLAIL_PROMPT) {
       // Told by the question itself, so a talk closed here leaves nothing behind.
       if (text !== "Yes." || !sellsFlails(npcId)) return;
-      buyAnotherFlail(player);
-      if (!held(player, COINS_ITEM_ID, 20000)) event.steps = FLAIL_UNPAID_STEPS;
+      const refusal = buyAnotherFlail(player);
+      if (refusal) event.steps = refusal;
       return;
     }
     if (warningPending.has(player) && (text === "Yes." || text === "No.")) {

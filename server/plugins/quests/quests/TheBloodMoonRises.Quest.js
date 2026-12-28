@@ -3915,6 +3915,19 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       inFinalEncounter || inFinalStaging;
   }
 
+  /** A stamina potion that only works in Vampyrium, with its own drink line (Wiki; rsprox 239/4288 tick 18157). */
+  function registerStickyPotion() {
+    api.emitCustomEvent("potions:register", {
+      name: "Putrid sticky potion",
+      chains: [[ItemIdentifiers.PUTRID_STICKY_POTION_4_, ItemIdentifiers.PUTRID_STICKY_POTION_3_,
+        ItemIdentifiers.PUTRID_STICKY_POTION_2_, ItemIdentifiers.PUTRID_STICKY_POTION_1_]],
+      emptyItemId: null,
+      area: "vampyrium",
+      drink: { messages: () => ["You drink the putrid sticky potion. You feel oddly energetic."] },
+      effect: player => api.emitCustomEvent("potions:apply-stamina", { player }),
+    });
+  }
+
   function handleVampyriumPotionArea(request) {
     if (request?.area !== "vampyrium" || !request.player) return;
     const player = request.player;
@@ -9557,6 +9570,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   api.onObjectInteraction("Fence", { Inspect: inspectWyrdFence });
   api.onNpcDeath(handleManorDeath);
   api.onServerStartup(setVyrewatchCombat);
+  api.onServerStartup(registerStickyPotion);
   api.onBeforeObjectInteraction(handleManorObject);
   api.onNpcDeath(handlePaterdomusBattleDeath);
   api.onNpcDeath(handleCastleNpcDeath);

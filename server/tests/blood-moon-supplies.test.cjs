@@ -105,3 +105,26 @@ test("the hall's defenders start with a hammer and 40 healing potions, and the r
   assert.equal(f.player.getAttribute(DEFENCE).phase, "breach");
   assert.equal(count(I.HEALING_POTION), 0);
 });
+
+test("the putrid sticky potion is a stamina potion that only works in Vampyrium", async (t) => {
+  const { ItemIdentifiers: I } = h.core;
+  const drinkOne = async (at) => {
+    const f = h.actor(t, { at, stage: 50, items: [I.PUTRID_STICKY_POTION_4_] });
+    h.ticks(f, 2);
+    f.player.setRunEnergy(10);
+    const items = f.player.getInventory().getItems();
+    const slot = items.findIndex((entry) => entry?.getId() === I.PUTRID_STICKY_POTION_4_), item = items[slot];
+    h.PM.emitItemAction({ player: f.player, item, itemId: item.getId(), slot, clickType: 1, handled: false });
+    return { left: f.player.getInventory().getItems()[slot].getId(), energy: f.player.getRunEnergy(), line: f.messages.at(-1)?.text,
+      ends: Number(f.player.getAttribute("potions:stamina:end") ?? 0) - Date.now() };
+  };
+  const forest = await drinkOne([2960, 7820, 0]);
+  assert.equal(forest.left, I.PUTRID_STICKY_POTION_3_);
+  assert.equal(forest.energy, 30, "20% run energy");
+  assert.ok(forest.ends > 110_000 && forest.ends <= 120_000, `two minutes of slower drain, got ${forest.ends}`);
+  assert.equal(forest.line, "You drink the putrid sticky potion. You feel oddly energetic.");
+
+  const town = await drinkOne([3222, 3218, 0]);
+  assert.equal(town.left, I.PUTRID_STICKY_POTION_4_, "not a drop of it elsewhere");
+  assert.equal(town.energy, 10);
+});

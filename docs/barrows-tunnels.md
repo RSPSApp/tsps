@@ -28,6 +28,11 @@ revisions 242-243 on [rsprox.com](https://rsprox.com):
   puzzle. A right answer sends "You hear the doors' locking mechanism grind open." and doesn't
   cross. The next click does (236/03929 ticks 411-418).
 
+## Ladders
+
+- The four corner rooms each have a ladder on the map; a run shows only its own. The other three are hidden for that player
+  (`ObjectManager.hideMapObjectFor`), so they stay hidden when the map reloads on the way through the tunnels.
+
 ## Monsters
 
 - A crossing raises one monster next to the player's new tile on the crossing tick. In 330

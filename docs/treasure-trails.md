@@ -375,8 +375,8 @@ assumption.
     narrows.
   - **The master clue's varbits:** the steps left (`trail_length_master`), whether the step's fight is
     won (`master_clue_progress`) and the last distance (`master_clue_prev_distance`), sent as they
-    change and at login (rsprox 3929 ticks 497-1190, 3931 ticks 2610 and 3029). With no master clue
-    carried they are 0; live keeps them for a banked clue.
+    change and at login (rsprox 3929 ticks 497-1190, 3931 ticks 2610 and 3029). A banked master clue
+    keeps them, as live does; with no master clue in the pack or the bank they are 0.
   - **Without a hot/cold clue:** "The strange device is inactive." with no master clue (rsprox
     1042 ticks 31 and 131), and also with a master clue on another kind of step (inference; no public
     recording shows that case).

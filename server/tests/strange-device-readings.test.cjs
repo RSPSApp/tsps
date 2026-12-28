@@ -12,6 +12,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 CachePipeline.initialize();
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerStatus } = require("../dist/game/model/PlayerStatus");
 const core = PluginManager.getCoreApi();
 const BeginnerPlugin = require("../plugins/treasuretrails/BeginnerTreasureTrails.plugin");
 const Beginner = require("../plugins/treasuretrails/beginner/Runtime.BeginnerTreasureTrails");
@@ -122,6 +123,31 @@ test("the master strange device sends the same readings before it hurts", () => 
     assert.deepEqual(runeLiteReads(said), { temperature: word(temperature), change });
   }
   assert.deepEqual(player.scripts, HELPER(target.location, 41864379));
+});
+
+test("a banked master clue keeps its steps left, won fight and last distance for the clue helper", () => {
+  attach(TrailsPlugin);
+  const player = login();
+  const jorral = Runtime.data(MASTER).steps.find(entry => entry.key === "cluehelper_cryptic_master_jorral");
+  const scroll = new core.Item(jorral.itemId, 1).setMetaValue(Runtime.metaKey(MASTER),
+    { version: 1, token: "banked", revision: 0, completed: 2, length: 7, row: jorral.row, defeated: true, previous: 42 });
+  player.getInventory().setItem(0, scroll);
+  const sent = () => ["trail_length_master", "master_clue_progress", "master_clue_prev_distance"].map(name => player.vars[`bit ${C.getVarbitId(name)}`]);
+  const login_ = () => { for (const key of Object.keys(player.vars)) delete player.vars[key]; Runtime.restore({ player }); };
+  login_();
+  assert.deepEqual(sent(), [5, 1, 42], "carried");
+  core.Bank.deposit(player, jorral.itemId, 0, 1, true);
+  assert.equal(player.getInventory().getAmount(jorral.itemId), 0);
+  login_();
+  assert.deepEqual(sent(), [5, 1, 42], "banked");
+  const tab = core.Bank.getTabForItem(player, jorral.itemId);
+  player.getInterfaceId = () => core.Bank.MAIN_INTERFACE_ID;
+  player.setStatus(PlayerStatus.BANKING);
+  core.Bank.withdraw(player, jorral.itemId, player.getBank(tab).getSlotForItemId(jorral.itemId), 1, tab);
+  assert.equal(player.getInventory().getAmount(jorral.itemId), 1);
+  assert.deepEqual(sent(), [5, 1, 42], "nothing to correct on the way out");
+  login_();
+  assert.deepEqual(sent(), [5, 1, 42], "carried again");
 });
 
 test("each temperature band plays its recorded history_key synth", () => {

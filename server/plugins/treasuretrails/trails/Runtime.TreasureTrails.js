@@ -252,13 +252,15 @@ function stateOf(player, slot, random = Math.random) {
   return { tier, item: replacement, slot, state, step };
 }
 
+function trailIn(item, slot) {
+  const tier = item && item.getAmount() > 0 ? tierOfItem(item.getId()) : null;
+  const state = tier ? item.getMetaValue(metaKey(tier)) : null;
+  return tier && validState(tier, item, state) && data(tier).byItem.get(item.getId()).itemId === item.getId()
+    ? [{ tier, item, slot, state, step: data(tier).byRow.get(state.row) }] : [];
+}
+
 function trails(player) {
-  return player.getInventory().getItems().flatMap((item, slot) => {
-    const tier = item && item.getAmount() > 0 ? tierOfItem(item.getId()) : null;
-    const state = tier ? item.getMetaValue(metaKey(tier)) : null;
-    return tier && validState(tier, item, state) && data(tier).byItem.get(item.getId()).itemId === item.getId()
-      ? [{ tier, item, slot, state, step: data(tier).byRow.get(state.row) }] : [];
-  });
+  return player.getInventory().getItems().flatMap(trailIn);
 }
 
 function startedTrails(player) {
@@ -893,10 +895,13 @@ function sendVarbit(player, name, value) {
 
 /**
  * The master clue's own varbits: the steps left, whether its step's fight is won (the clue helper then marks Uri instead of a
- * double agent) and the device's last distance; all 0 without one (rsprox 236/3929 ticks 497-559 and 783-1190, 236/3931 ticks 2610 and 3029).
+ * double agent) and the device's last distance, carried or banked; all 0 without one (rsprox 236/3929 ticks 497-559 and 783-1190,
+ * 236/3931 ticks 2610 and 3029).
  */
 function sendMasterProgress(player) {
-  const state = trails(player).find(trail => data(trail.tier).oneItem)?.state;
+  const master = trail => data(trail.tier).oneItem;
+  const state = (trails(player).find(master)
+    ?? player.getBanks().flatMap(bank => bank?.getItems().flatMap(trailIn) ?? []).find(master))?.state;
   sendVarbit(player, "trail_length_master", state ? state.length - state.completed : 0);
   sendVarbit(player, "master_clue_progress", state?.defeated === true ? 1 : 0);
   sendVarbit(player, "master_clue_prev_distance", Math.min(state?.previous ?? 0, MAX_PREV_DISTANCE));

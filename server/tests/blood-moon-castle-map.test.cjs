@@ -118,9 +118,15 @@ test("castle map: an item taken before the rooms were kept, and not used yet, le
   const status = (f, room) => (config(f, STATUS_1 + ((room - 1) >> 4)) >>> ((room - 1) % 16 * 2)) & 3;
   for (const [name, item] of [["SOUTH_OF_THRONE", I.SMALL_CLOCK_HAND], ["VANESCULA_STUDY", I.LARGE_CLOCK_HAND],
     ["EXPLOSIVE_ROOM", I.EXPLOSIVE_BARREL], ["VENATOR_PUZZLE", I.ORNATE_HOURGLASS]]) {
-    const at = (options) => { const f = actor(t, [2347, 7371], { ...options, attributes: { [ROOM]: CASTLE_ROOM[name] } }); login(f); return f; };
-    assert.equal(status(at({}), CASTLE_ROOM[name]), 1, `${name}: still there`);
-    assert.equal(status(at({ items: [item] }), CASTLE_ROOM[name]), 2, `${name}: carried`);
+    const saved = (items, banked) => {
+      const f = actor(t, [2347, 7371], { items, attributes: { [ROOM]: CASTLE_ROOM.DINING } });
+      if (banked) f.player.getBank(0).add(new h.core.Item(banked, 1), false);
+      login(f);
+      return status(f, CASTLE_ROOM[name]);
+    };
+    assert.equal(saved([]), 0, `${name}: not taken`);
+    assert.equal(saved([item]), 2, `${name}: carried`);
+    assert.equal(saved([], item), 2, `${name}: banked`);
   }
 });
 

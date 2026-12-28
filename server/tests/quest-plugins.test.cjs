@@ -1506,6 +1506,7 @@ test('Blood Moon shrine returns to the Castle lobby before the Vampyrium portal 
     setArea: area => { playerArea = area; },
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
+    getInventory: () => ({ contains: () => false }),
     getPacketSender: () => new Proxy({ sendVarbit: (id, value) => varbits.set(id, value) }, {
       get: (target, key) => target[key] ?? (() => {}),
     }),
@@ -1639,7 +1640,7 @@ test('Blood Moon repairs the legacy Castle NPC-marker landing without changing q
     ['quest.the_blood_moon_rises.castle-native-stage', 70],
   ]);
   const carriedItems = [[22400, 1], [26227, 1]];
-  const inventory = { snapshot: () => carriedItems.map(item => [...item]) };
+  const inventory = { contains: id => carriedItems.some(([item]) => item === id), snapshot: () => carriedItems.map(item => [...item]) };
   const varbits = new Map();
   const moved = [];
   const player = {
@@ -2098,6 +2099,7 @@ test('Blood Moon keeps Ivan available after relog and advances only after his co
     getAttribute: key => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getLocation: () => location,
+    getInventory: () => ({ contains: () => false }),
     getUsername: () => 'ivan-transcript-fixture', getDisplayName: () => 'ivan-transcript-fixture',
     getDialogueManager: () => ({ startDialogues() {} }),
     getPacketSender: () => new Proxy({ sendVarbit() {}, sendInterfaceRemoval() {} },

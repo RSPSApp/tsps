@@ -232,4 +232,32 @@ function outfitsOf(step) {
   return step.outfits ?? [step.equipment];
 }
 
-module.exports = { load, stepItems, outfitsOf, coordinate, coordinateText, CLUE_ROW_PARAM, TRAIL_ITEM_GROUP_PARAM, STEP_TABLES };
+/**
+ * Whether an item meets a worn requirement: one of its `anyOf` ids, an item of its clue item `group`, or the plain
+ * item an ornament kit or recolour came from (e.g. Rune crossbow (or) for a listed Rune crossbow). `plainOf` asks
+ * the ornament kit plugin for that plain id; without it only the item itself is checked.
+ */
+function matchesTrailItem(core, itemId, requirement, plainOf = null) {
+  const groupOf = (id) => core.CacheDefinitions.getItem(id)?.params?.get?.(TRAIL_ITEM_GROUP_PARAM);
+  const plain = plainOf ? plainOf(itemId) : null;
+  const ids = plain != null && plain !== itemId ? [itemId, plain] : [itemId];
+  if (requirement.anyOf) return ids.some((id) => requirement.anyOf.includes(id));
+  return ids.some((id) => groupOf(id) != null && groupOf(id) === requirement.group);
+}
+
+/**
+ * Variants that do NOT count as their plain item for clues. Wiki (STASH): the four blue mystic (or) pieces
+ * "other variants cannot be used". Wiki (Imbued ancient cape): it is Zarosian, not an imbued Zamorak cape,
+ * although the ornament table builds it from any god's imbued cape.
+ */
+const NO_PLAIN_FORM_TRAIL_ITEMS = new Set([26531, 26533, 26535, 26537, 34633]);
+
+/** The plain item an ornamented or recoloured item came from (`ornament-kits:plain-form`), or null. */
+function plainFormOf(api, itemId) {
+  if (NO_PLAIN_FORM_TRAIL_ITEMS.has(Number(itemId))) return null;
+  const query = { itemId, plainId: null };
+  api?.emitCustomEvent?.("ornament-kits:plain-form", query);
+  return query.plainId;
+}
+
+module.exports = { load, stepItems, outfitsOf, matchesTrailItem, plainFormOf, coordinate, coordinateText, CLUE_ROW_PARAM, TRAIL_ITEM_GROUP_PARAM, STEP_TABLES };

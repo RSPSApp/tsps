@@ -2668,6 +2668,8 @@ test('Blood Moon lets the completed Sins medallion dialogue own Ivan at the Meiy
     getInventory: () => ({ contains: () => true }),
   };
   attributes.set('quest.the_blood_moon_rises.stage', 30);
+  // Until they meet in Slepe his talk there is the quest's own (rsprox 4288 tick 1156).
+  attributes.set('quest.the_blood_moon_rises.slepe-story', { ivanMet: true });
   const talkIvan = handlers.npcInteractions.get('Ivan Strom')['Talk-to'];
   assert.equal(talkIvan({
     player,
@@ -15319,7 +15321,7 @@ test('Blood Moon native bitfield mapping restores Slepe refinery phase without c
  attrs.set('quest.the_blood_moon_rises.hideout-shrine-inspected',true);quest.setStage(player,10);assert.equal(bits.get(15464),8,'the shrine cutscene advances the native varbit');
  quest.setStage(player,20);assert.equal(bits.get(15464),10,'the hideout opens at native stage 10');
  attrs.set('the-blood-moon-rises:hideout-cutscene-started',true);quest.setStage(player,20);assert.equal(bits.get(15464),12);assert.equal(bits.get(15467),2,'the ready-to-leave stage shows Ivan’s trade/disguise variant');
- quest.setStage(player,30);assert.equal(bits.get(15464),16);assert.equal(bits.get(15467),0,'the hideout Ivan is hidden after the story moves to Slepe');bits.clear();
+ quest.setStage(player,30);assert.equal(bits.get(15464),16);assert.equal(bits.get(15467),4,'the hideout Ivan stays until he is met in Slepe (rsprox 4288 tick 1124)');bits.clear();
  attrs.set('the-blood-moon-rises:refinery-progress',{started:true,phase:'fight'});runtime.sendQuestVarps({player});assert.equal(bits.get(15464),58);assert.equal(quest.getStage(player),30,'the refinery morph must not advance the quest journal stage');bits.clear();
  attrs.set('the-blood-moon-rises:refinery-progress',{started:true,phase:'cleared'});runtime.sendQuestVarps({player});assert.equal(bits.get(15464),60,'killing the guards alone does not unlock the exit before the slaves escape');bits.clear();
  attrs.set('the-blood-moon-rises:refinery-progress',{started:true,phase:'freed'});handlers.playerLogin.at(-1)({player});runtime.sendQuestVarps({player});assert.equal(bits.get(15464),62,'the escaped slaves advance the native chapter before the Castle cellar exit');bits.clear();

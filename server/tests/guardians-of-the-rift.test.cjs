@@ -177,7 +177,7 @@ function fakePlayer(name = 'Tester', { runecraft = 99, questDone = true, x = 361
     getIndex: () => 1,
     moveTo(location) { p.location = location; },
     blocked: false,
-    getMovementQueue: () => ({ reset() {}, handleRegionChange() {}, setBlockMovement: (blocked) => { p.blocked = blocked; } }),
+    getMovementQueue: () => ({ reset() {}, handleRegionChange() {}, didMovePreviousCycle: () => false, setBlockMovement: (blocked) => { p.blocked = blocked; } }),
     // What a forced walk (the barrier's step) reads and writes.
     getHitpoints: () => 99,
     setLocation(location) { p.location = location; },

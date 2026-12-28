@@ -76,3 +76,19 @@ test("a walk click after the Pass is walked from the far side, not added to the 
   for (let i = 0; i < 3; i++) h.turn(f);
   assert.deepEqual([h.at(f), playing(f), sent[0]], [[3615, 9486], 1, step(INSIDE)]);
 });
+
+for (const [from, beside, to] of [[[3615, 9478], LOBBY, INSIDE], [[3615, 9488], INSIDE, LOBBY]]) {
+  test(`after walking up from ${from} the step comes two ticks after arriving`, async (t) => {
+    const f = stand(t, from), sent = moves(t, f);
+    await click(f);
+    const ticks = [];
+    for (let i = 0; i < 10 && h.at(f).join() !== to.join(); i++) {
+      h.turn(f);
+      ticks.push(h.at(f).join());
+    }
+    // One tick beside the barrier after the arriving step, then the crossing.
+    assert.deepEqual(ticks.slice(-3), [String(beside), String(beside), String(to)]);
+    assert.notEqual(ticks.at(-4), String(beside));
+    assert.deepEqual(sent.at(-1), step(to));
+  });
+}

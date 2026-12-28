@@ -8,7 +8,7 @@
  *   game id while a game runs) and opens the HUD; from inside it steps them back out and clears
  *   the game's varbits and items. Players can join a game in progress.
  * - The step is a two-tile walk update, never a teleport, on the click's tick from beside the
- *   barrier (or the tick after arriving there), with no facing sent with it.
+ *   barrier (or two ticks after arriving there, the arrive delay), with no facing sent with it.
  * - From the rift's close until the Portal Guardians close theirs, the way in is refused: "It
  *   looks like the adventurers within are just finishing up. You must wait until they are done to join."
  * - Peek: "Creatures from the Abyss are coming through the rift. There were lots of adventurers
@@ -21,6 +21,7 @@
  * "Pass" has no capture; it does what Quick-pass does.
  */
 
+const ArriveDelay = require("../../objects/ArriveDelay");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const Shared = require("./Shared.GuardiansOfTheRift");
 const Game = require("./Game.GuardiansOfTheRift");
@@ -91,19 +92,24 @@ const BARRIERS = [Shared.LOC.BARRIER, Shared.LOC.BARRIER_CLOSED, Shared.LOC.BARR
 function pass({ player, objectId }) {
   if (!Shared.isLoc(objectId, ...BARRIERS)) return false;
   if (ObstacleRunner.isBusy(player)) return true;
+  ArriveDelay.afterArrival(Shared.core(), player, () => goThrough(player));
+  return true;
+}
+
+/** What Pass does once the player stands at the barrier: out, or in if they may. */
+function goThrough(player) {
   if (insideBarrier(player)) {
     cross(player, false);
     Game.leave(player);
-    return true;
+    return;
   }
   const reason = refusal(player);
   if (reason) {
     Shared.statement(player, reason);
-    return true;
+    return;
   }
   cross(player, true);
   Game.join(player);
-  return true;
 }
 
 function peek({ player, objectId }) {
@@ -139,6 +145,7 @@ function visualEffects({ player, objectId }) {
 module.exports = {
   attach(api) {
     ObstacleRunner.init(api);
+    ArriveDelay.ignoreInputWhenDue(api);
     Game.on("ended", gameEnded);
     Game.on("rifts-closed", riftsClosed);
     api.onObjectInteraction("Barrier", { Pass: pass, Peek: peek, "Quick-pass": pass, "Visual-effects": visualEffects });

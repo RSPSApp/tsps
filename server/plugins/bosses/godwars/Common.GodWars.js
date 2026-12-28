@@ -272,8 +272,11 @@ function altarTeleport(player, destination, land = () => player.moveTo(destinati
     // A player who died mid-cast stays locked by the death; the respawn unblocks them.
     if (player.getHitpoints() > 0) movement.setBlockMovement(false);
     if (!player.isRegistered()) return;
-    sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
-    sender.sendVarbit(BUSY_VARBIT, 0);
+    try {
+      sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
+    } finally {
+      sender.sendVarbit(BUSY_VARBIT, 0);
+    }
     if (!landed) {
       sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
       return;

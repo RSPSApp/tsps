@@ -25,7 +25,7 @@ const SpiritTrees = require("../plugins/world/SpiritTrees.plugin")._test;
 const FairyRings = require("../plugins/world/FairyRings.plugin")._test;
 
 const START = [3222, 3218], LAND = [3100, 3500], VARROCK = [3213, 3424], EDGEVILLE = [3087, 3496];
-const BUSY_VARBIT = 12393, LAW_RUNE = 563, AIR_RUNE = 556, FIRE_RUNE = 554;
+const BUSY_VARBIT = 12393, MINIMAP_VARBIT = 6719, LAW_RUNE = 563, AIR_RUNE = 556, FIRE_RUNE = 554;
 const CAST = 714, REAPPEAR = 715;
 let core, I;
 let next = 0;
@@ -371,4 +371,31 @@ test("an obstacle whose busy fails to clear still ends the full stall", async (t
   assert.ok(failed(), "busy's clear failed");
   assert.equal(player.getCombat().isHeldStall(), false, "free to act");
   assertFree(player, START, "after the error");
+});
+
+test("busy is cleared when a step beside it fails", async (t) => {
+  const ring = (player) => FairyRings.useExitRing({ player, objectId: core.ObjectIdentifiers.FAIRY_RING_3, location: player.getLocation().clone() });
+  for (const [label, start, failing] of [
+    ["a fairy ring's flowers", ring, (player) => failOnce(t, player, "performGraphic")],
+    ["the altar's last step", (player) => GodWars.altarTeleport(player, new core.Location(...LAND, 0)),
+      (player) => failOnce(t, player.getPacketSender(), "sendVarbit", (id, value) => id === MINIMAP_VARBIT && value === 0)],
+    ["Yama's portal opening", (player) => yamasPortal(t, player), () => failOnce(t, World, "sendLocalGraphics")],
+    ["Yama's portal landing", (player) => yamasPortal(t, player),
+      (player) => {
+        let held = false;
+        return failOnce(t, player.getMovementQueue(), "reset", () => {
+          const blocked = player.getMovementQueue().isMovementBlocked();
+          held ||= blocked;
+          return held && !blocked;
+        });
+      }],
+  ]) {
+    const { player } = await enter(t);
+    const failed = failing(player);
+    try { start(player); } catch (error) { assert.equal(error.message, "step failed"); }
+    ticks(12);
+    assert.ok(failed(), `${label} failed`);
+    assertFree(player, label === "the altar's last step" ? LAND : START, label);
+    t.mock.restoreAll();
+  }
 });

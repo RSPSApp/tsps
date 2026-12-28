@@ -53,8 +53,6 @@ function throughPortal(player, home, target) {
   const { core } = Common;
   const { portal, fall, fallTick, landTick, land, landGraphic, landGraphicHeight } = home.yama;
   const start = player.getLocation().clone();
-  player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
-  core.World.sendLocalGraphics(portal, start);
   const onWay = onTheWay(player);
   let tick = 0;
   const task = new (class extends core.Task {
@@ -71,8 +69,10 @@ function throughPortal(player, home, target) {
       if (tick === fallTick) player.performAnimation(new core.Animation(fall));
       if (tick !== landTick) return;
       this.stop();
-      player.getMovementQueue().setBlockMovement(false).reset();
+      const movement = player.getMovementQueue();
+      movement.setBlockMovement(false);
       player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+      movement.reset();
       if (!onWay()) return;
       player.moveTo(target);
       core.PluginManager?.emitCustomEvent?.("teleport:landed", { player, from: start, fromInstance: false, to: target });
@@ -84,6 +84,8 @@ function throughPortal(player, home, target) {
   core.TaskManager.submit(task);
   // After the task that lets go of them. A start that fails ends the teleport.
   try {
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    core.World.sendLocalGraphics(portal, start);
     player.getMovementQueue().setBlockMovement(true).reset();
     core.TeleportHandler.announceDestination(player, target);
   } catch (error) {

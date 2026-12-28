@@ -537,7 +537,6 @@ function fairyTeleport(player, ring, from, fromClick) {
     player.performAnimation(new core.Animation(VANISH_ANIMATION, VANISH_DELAY));
     sender.sendSoundEffect(TELEPORT_SOUND, 1, 0, 1);
   };
-  if (delay === 0) vanish();
   // Options and interface clicks run on the player's turn, after this tick's tasks: the first run is tick 1.
   let tick = 0;
   const pending = { cancelled: false };
@@ -649,6 +648,7 @@ function fairyTeleport(player, ring, from, fromClick) {
   core.TaskManager.submit(task);
   // After the task that lets go of them. A start that fails ends the teleport.
   try {
+    if (delay === 0) vanish();
     holdMovement(player, pending);
   } catch (error) {
     task.stop();

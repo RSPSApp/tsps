@@ -47,7 +47,7 @@ test("picking: two clicks in one tick give one flower; a level that runs out on 
   await f.connection.dispatch([click]);
   ticksUntil(f, () => !from.equals(f.player.getLocation()), "the walk starts", 5);
   assert.ok(f.player.getLocation().getDistance(spot) > 1);
-  f.player.setAttribute("potions:boost-cycle", 1);
+  f.player.setAttribute("potions:other-boost-cycle", 1);
   require("../plugins/items/Potions.plugin.js")._test.processBoostDecay(f.player);
   assert.equal(f.player.getSkillManager().getCurrentLevel(core.Skill.FARMING), 48);
   ticksUntil(f, () => texts(f).at(-1)?.includes("Farming level"), "the refusal", 12);

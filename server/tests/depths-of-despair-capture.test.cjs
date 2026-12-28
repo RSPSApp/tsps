@@ -371,7 +371,7 @@ function boosted(f) {
 }
 /** Potions' own decay, with its cycle up on this tick. */
 function decay(f) {
-  f.player.setAttribute("potions:boost-cycle", h.core.World.getProcessCycle() * 600);
+  f.player.setAttribute("potions:other-boost-cycle", h.core.World.getProcessCycle() * 600);
   Potions.processBoostDecay(f.player);
   assert.equal(agility(f), 17, "the boost ran out");
 }

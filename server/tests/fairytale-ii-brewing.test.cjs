@@ -59,7 +59,7 @@ test("a Herblore boost that runs out between the click and the mix makes nothing
   const f = enter(t, { ...BREW, levels: { HERBLORE: 56 } });
   setLevel(f, "HERBLORE", 56, 57);
   await mix(f, "STAR_FLOWER", "VIAL_OF_WATER");
-  f.player.setAttribute("potions:boost-cycle", 1); // the boost's minute is up
+  f.player.setAttribute("potions:other-boost-cycle", 1); // the boost's minute is up
   require("../plugins/items/Potions.plugin.js")._test.processBoostDecay(f.player);
   assert.equal(f.player.getSkillManager().getCurrentLevel(core.Skill.HERBLORE), 56);
   h.tick(f);

@@ -421,7 +421,7 @@ test("mapping checks Crafting again after the potion boost drains", async (t) =>
   await goOn(f);
   go(f);
   assert.equal(skills.getCurrentLevel(skill), 50);
-  f.player.setAttribute("potions:boost-cycle", 1);
+  f.player.setAttribute("potions:other-boost-cycle", 1);
   require("../plugins/items/Potions.plugin")._test.processBoostDecay(f.player);
   assert.equal(skills.getCurrentLevel(skill), 49);
   go(f, 2);

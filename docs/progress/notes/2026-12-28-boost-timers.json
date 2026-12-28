@@ -1,0 +1,8 @@
+{
+  "item": "Consumables/Potions",
+  "note": "2026-12-28, branch fix/boost-timers: boosted combat skills and other boosted skills drain on a timer each (Wiki, Temporary skill boost), each with its own Preserve stretch and saved segment. The others drain 25 ticks after the combat skills: ours, as in rsprox 550 (Leagues) and 820 (Grid Master); what sets the gap is not known (docs/stat-restoration.md). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/Potions.plugin.js",
+    "server/tests/consumable-edge-cases.test.cjs"
+  ]
+}

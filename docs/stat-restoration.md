@@ -5,9 +5,9 @@ How boosted and lowered stats return to base on their own, and how Hitpoints reg
 - Lowered stats and Hitpoints: `Player.processStatRestoration`
   (`server/src/main/typescript/elvarg/game/entity/impl/player/Player.ts`), every turn, on cycle
   deadlines so player bots, which take turns on a stride, catch up.
-- Boosts other than Hitpoints: the continuous boost cycle in `processBoostDecay`
-  (`server/plugins/items/Potions.plugin.js`), which also holds divine and overload boosts and
-  pauses while the player is offline.
+- Boosts other than Hitpoints: the two continuous boost cycles in `processBoostDecay`
+  (`server/plugins/items/Potions.plugin.js`), one for combat skills and one for the others, which
+  also hold divine and overload boosts and pause while the player is offline.
 - Gear: `stats:hitpoints-regen` (`{ player, fast, amount }`, once per Hitpoints countdown), answered
   by the Hitpoints cape (`skillcapes/Passive.SkillCapes.js`) and the regen bracelet
   (`combat/effects/RegenBracelet.EquipmentEffects.js`).
@@ -18,7 +18,7 @@ Tests: `server/tests/stat-restoration.test.cjs`, `server/tests/consumable-edge-c
 
 ## Sources
 
-Everything here comes from these OSRS Wiki pages; no rsprox recording was used:
+Everything here comes from these OSRS Wiki pages, except the gap between the two boost cycles:
 
 - [Temporary skill boost](https://oldschool.runescape.wiki/w/Temporary_skill_boost): boosts decay
   one level per minute on a continuous cycle that does not start with the boost; Preserve extends
@@ -47,13 +47,17 @@ Everything here comes from these OSRS Wiki pages; no rsprox recording was used:
 - Hitpoints above base (anglerfish, Saradomin brew) drop a point every 100 ticks. Before, they
   never dropped. Rapid Heal switched on or off restarts the countdown; the Hitpoints timer is not
   saved, so a relog restarts it too.
-- Preserve stretches a boost cycle by 30 seconds when it has been on for 15 seconds as the minute
+- Attack, Strength, Defence, Ranged and Magic boosts drain on one cycle and every other skill's on another
+  (Wiki, Temporary skill boost), 25 ticks later. No source gives the gap, so the 25 is ours: it is rsprox
+  550's (Leagues; Slayer, 25 of 25 drains) and 820's (Grid Master; Mining, 8 of 8), but 1753's is 75 or 50. The modified stats
+  overlay has one drain timer, which follows the combat cycle unless only other skills are boosted (ours).
+- Preserve stretches each boost cycle by 30 seconds when it has been on for 15 seconds as the minute
   ends. Before, Preserve had no effect: the only code that read it never ran.
-- A logout, a server stop or a crash keeps the boost cycle's 15-second segment, which starts again at
+- A logout, a server stop or a crash keeps each boost cycle's 15-second segment, which starts again at
   the login (Wiki). See [settings](settings.md) for the recordings.
 - Player bots keep their boosts, as before; their lowered stats and Hitpoints restore.
 
 ## Not covered
 
-- The Wiki says combat and non-combat skills are on separate boost timers, but not how far apart;
-  both run on one cycle here.
+- What sets the gap between the two boost cycles, which differs by account and sometimes within a recording.
+- Ruinous Powers' Berserker should stretch only combat boosts (Wiki, Preserve's trivia); here it stretches both cycles.

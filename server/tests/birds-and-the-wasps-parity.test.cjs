@@ -119,7 +119,7 @@ test("killer wasps stop when a Hunter boost expires and need a new Catch after b
   await click(f, f.swarm);
   assert.equal(count(f, ITEM.KILLER_STING), 1);
   const had = xp(f, Skill.HUNTER);
-  f.player.setAttribute("potions:boost-cycle", core.World.getProcessCycle() * 600);
+  f.player.setAttribute("potions:other-boost-cycle", core.World.getProcessCycle() * 600);
   require("../plugins/items/Potions.plugin")._test.processBoostDecay(f.player);
   assert.equal(skills.getCurrentLevel(Skill.HUNTER), 11);
   h.tick(f);

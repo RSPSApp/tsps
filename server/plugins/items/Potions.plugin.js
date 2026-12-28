@@ -72,16 +72,17 @@ const AREA_MESSAGES = {
   "vampyrium": "Given you're not in a hostile environment where supplies aren't highly limited, you don't see any need to consume something as disgusting as this.",
 };
 /**
- * Shared 60-second cycle that decays every temporary skill boost by one (Wiki), as a time on the
- * game-tick clock (boostClock). Not saved: ATTR_BOOST_CYCLE_LEFT carries it to the next login.
+ * The 60-second cycles that decay temporary skill boosts by one: "combat skills are on a separate timer to
+ * non-combat skills" (Wiki, Temporary skill boost). `end` is a time on the game-tick clock (boostClock), not
+ * saved: `left`, the time left as the save was made in whole 15-second segments (0: not running), carries it to
+ * the next login. `preserved`: whether Preserve has already stretched the current cycle.
  */
-const ATTR_BOOST_CYCLE = "potions:boost-cycle";
-/** The boost cycle's time left as the save was made, in whole 15-second segments, 0: not running. */
-const ATTR_BOOST_CYCLE_LEFT = "potions:boost-cycle-left";
+const COMBAT_BOOSTS = { combat: true, end: "potions:boost-cycle", left: "potions:boost-cycle-left", preserved: "potions:boost-cycle-preserved" };
+const OTHER_BOOSTS = { combat: false, end: "potions:other-boost-cycle", left: "potions:other-boost-cycle-left", preserved: "potions:other-boost-cycle-preserved" };
+const BOOST_CYCLES = [COMBAT_BOOSTS, OTHER_BOOSTS];
+const COMBAT_BOOST_SKILLS = new Set([Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC]);
 /** The drain timer (4518) last sent while something was boosted; null once nothing is. */
 const ATTR_DRAIN_TIMER = "potions:drain-timer";
-/** Whether Preserve has already stretched the current boost cycle. */
-const ATTR_BOOST_CYCLE_PRESERVED = "potions:boost-cycle-preserved";
 /** When Preserve was last switched on. */
 const ATTR_PRESERVE_SINCE = "potions:preserve-since";
 /** The last time Preserve was on and past its 15-second warm-up: it still counts for 13 seconds after that. */
@@ -571,39 +572,63 @@ function processBoostDecay(player) {
   const pause = { player, allowed: true };
   pluginApi.emitCustomEvent("stats:boost-decay", pause);
   if (!pause.allowed) return;
-  const now = boostClock();
-  const nextDecayAt = Number(player.getAttribute(ATTR_BOOST_CYCLE));
+  for (const cycle of BOOST_CYCLES) processBoostCycle(player, cycle, boostClock());
+}
+
+function processBoostCycle(player, cycle, now) {
+  const nextDecayAt = Number(player.getAttribute(cycle.end));
   if (!Number.isFinite(nextDecayAt) || nextDecayAt <= 0) {
-    // The restore timer's send arms it on the overlay's grid first (sendBoostDrainTimer, earlier
-    // in the tick); only a player that gets no send (a bot) starts it here.
-    player.setAttribute(ATTR_BOOST_CYCLE, now + BOOST_DECAY_MS);
+    // The restore timer's send arms both on the overlay's grid first (sendBoostDrainTimer, earlier
+    // in the tick); only a player that gets no send (a bot) starts them here.
+    const combatLeft = Math.max(0, Number(player.getAttribute(COMBAT_BOOSTS.end)) - now) / TICK_MS;
+    startBoostCycle(player, cycle, now, cycle.combat ? BOOST_DECAY_TICKS : otherBoostTicks(combatLeft));
     return;
   }
   if (now < nextDecayAt) {
     return;
   }
-  if (preserveStretchesCycle(player, now, nextDecayAt)) {
-    player.setAttribute(ATTR_BOOST_CYCLE, nextDecayAt + PRESERVE_EXTENSION_MS);
-    player.setAttribute(ATTR_BOOST_CYCLE_PRESERVED, true);
+  if (preserveStretchesCycle(player, cycle, now, nextDecayAt)) {
+    player.setAttribute(cycle.end, nextDecayAt + PRESERVE_EXTENSION_MS);
+    player.setAttribute(cycle.preserved, true);
     return;
   }
-  player.setAttribute(ATTR_BOOST_CYCLE_PRESERVED, false);
+  player.setAttribute(cycle.preserved, false);
   const elapsed = now - nextDecayAt;
-  player.setAttribute(ATTR_BOOST_CYCLE, nextDecayAt + BOOST_DECAY_MS * (Math.floor(elapsed / BOOST_DECAY_MS) + 1));
+  player.setAttribute(cycle.end, nextDecayAt + BOOST_DECAY_MS * (Math.floor(elapsed / BOOST_DECAY_MS) + 1));
 
+  for (const skill of decayingSkills(player, cycle)) setCurrentLevel(player, skill, getCurrentLevel(player, skill) - 1);
+}
+
+/**
+ * The skills above their resting level (the core's, with a permanent boost: where a boost stops decaying) that
+ * `cycle` drains: not Hitpoints, Prayer or a held boost.
+ */
+function decayingSkills(player, cycle) {
   const pinned = timedEffectSkillIndexes(player);
-  for (const skill of Skill.values()) {
-    const index = skill.getIndex();
-    if (index === Skill.HITPOINTS.getIndex() || index === Skill.PRAYER.getIndex() || pinned.has(index)) {
-      continue;
-    }
-    const current = getCurrentLevel(player, skill);
-    // A permanent boost (the core's resting level) is where a boost stops decaying.
-    const resting = getSkillManager(player).getRestingLevel(skill);
-    if (current > resting) {
-      setCurrentLevel(player, skill, current - 1);
-    }
-  }
+  return Skill.values().filter((skill) => skill !== Skill.HITPOINTS && skill !== Skill.PRAYER
+    && COMBAT_BOOST_SKILLS.has(skill) === cycle.combat && !pinned.has(skill.getIndex())
+    && getCurrentLevel(player, skill) > getSkillManager(player).getRestingLevel(skill));
+}
+
+function startBoostCycle(player, cycle, now, ticks) {
+  player.setAttribute(cycle.end, now + ticks * TICK_MS);
+  player.setAttribute(cycle.left, 0);
+  player.setAttribute(cycle.preserved, false);
+}
+
+/**
+ * Ticks to the other skills' next drain, `combatTicks` before the combat skills'. Ours: no source gives the gap,
+ * and live's differs by account. It is 25 ticks in rsprox 550 (Slayer, 25 of 25 drains) and 820 (Mining, 8 of 8),
+ * 75 or 50 in 1753.
+ */
+function otherBoostTicks(combatTicks) {
+  return ((combatTicks + OTHER_BOOSTS_AFTER_TICKS - 1) % BOOST_DECAY_TICKS) + 1;
+}
+
+/** The ticks a login resumes `cycle` with, from its saved segment; null with none saved (a new player, an older save). */
+function savedBoostTicks(player, cycle) {
+  const saved = player.getAttribute(cycle.left);
+  return Number.isFinite(saved) && saved > 0 ? Math.min(saved / TICK_MS, PRESERVE_DECAY_TICKS) : null;
 }
 
 /** `stat_boosts_hud_update_restore_down_timer`: (period, ticks left) of the boost drain cycle. */
@@ -625,6 +650,8 @@ const BOOST_SEGMENT_TICKS = 25;
  * boosts drain at 925, 1025, 1125... and the restore timer reads 25 on each.
  */
 const DRAIN_BEFORE_RESTORE_TICKS = 25;
+/** How long after the combat skills the others drain (otherBoostTicks). */
+const OTHER_BOOSTS_AFTER_TICKS = 25;
 
 /**
  * The boost cycle runs on game ticks, kept in milliseconds (600 a tick) so the Wiki's seconds stay
@@ -637,30 +664,30 @@ function boostClock() {
 /**
  * The modified stats overlay's "Boosts draining" timer, sent alongside the restore timer: the ticks
  * left in the boost cycle, over a 150-tick period while Preserve is on. With nothing boosted it
- * shows a full period.
+ * shows a full period. Ours: the overlay has one timer for both cycles, so it follows the combat skills'
+ * unless only other skills are boosted.
  */
 function sendBoostDrainTimer({ player, remaining: restoreLeft }) {
   const { PrayerHandler } = pluginApi.core;
   const preserve = preserving(player);
-  const stretched = Boolean(player.getAttribute(ATTR_BOOST_CYCLE_PRESERVED));
   const now = boostClock();
   // Not running yet: after a login it resumes from the segment saved at logout, on the same tick
   // as the restore timer's first send so both stay on one grid; with none saved (a new player, an
   // older save) it starts where live drains, 25 ticks before the restore.
-  if (!(Number(player.getAttribute(ATTR_BOOST_CYCLE)) > 0) && Number.isInteger(restoreLeft) && restoreLeft > 0) {
-    const saved = player.getAttribute(ATTR_BOOST_CYCLE_LEFT);
-    const ticks = Number.isFinite(saved) && saved > 0 ? Math.min(saved / TICK_MS, PRESERVE_DECAY_TICKS)
-      : ((restoreLeft - DRAIN_BEFORE_RESTORE_TICKS + BOOST_DECAY_TICKS - 1) % BOOST_DECAY_TICKS) + 1;
-    player.setAttribute(ATTR_BOOST_CYCLE, now + ticks * TICK_MS);
-    player.setAttribute(ATTR_BOOST_CYCLE_LEFT, 0);
-    player.setAttribute(ATTR_BOOST_CYCLE_PRESERVED, false);
+  if (!(Number(player.getAttribute(COMBAT_BOOSTS.end)) > 0) && Number.isInteger(restoreLeft) && restoreLeft > 0) {
+    const combatTicks = savedBoostTicks(player, COMBAT_BOOSTS)
+      ?? ((restoreLeft - DRAIN_BEFORE_RESTORE_TICKS + BOOST_DECAY_TICKS - 1) % BOOST_DECAY_TICKS) + 1;
+    startBoostCycle(player, COMBAT_BOOSTS, now, combatTicks);
+    startBoostCycle(player, OTHER_BOOSTS, now, savedBoostTicks(player, OTHER_BOOSTS) ?? otherBoostTicks(combatTicks));
   }
-  const nextDecayAt = Number(player.getAttribute(ATTR_BOOST_CYCLE));
+  const shown = !decayingSkills(player, COMBAT_BOOSTS).length && decayingSkills(player, OTHER_BOOSTS).length ? OTHER_BOOSTS : COMBAT_BOOSTS;
+  const stretched = Boolean(player.getAttribute(shown.preserved));
+  const nextDecayAt = Number(player.getAttribute(shown.end));
   const warmAt = Number(player.getAttribute(ATTR_PRESERVE_WARM_AT));
   // Preserve, turned off under 13 seconds before this cycle ends, still stretches it.
   const graceStretch = !preserve && !stretched && warmAt > 0 && nextDecayAt > now && nextDecayAt - warmAt < PRESERVE_TURN_OFF_GRACE_MS;
   // A cycle ending this tick, before the decay has run, that Preserve is about to stretch.
-  const stretchesNow = !stretched && nextDecayAt > 0 && nextDecayAt <= now && preserveStretchesCycle(player, now, nextDecayAt);
+  const stretchesNow = !stretched && nextDecayAt > 0 && nextDecayAt <= now && preserveStretchesCycle(player, shown, now, nextDecayAt);
   const period = preserve || stretched || graceStretch || stretchesNow ? PRESERVE_DECAY_TICKS : BOOST_DECAY_TICKS;
   // An area holding boosts (Rogues' Den) pauses the cycle: nothing is draining there.
   const pause = { player, allowed: true };
@@ -669,7 +696,7 @@ function sendBoostDrainTimer({ player, remaining: restoreLeft }) {
   // the first send after a stat is boosted reads 25 short of a full period (54 of 54 boost starts
   // read [100,75]), each send after that 25 less, wrapping to a full period; with nothing boosted,
   // or the last point draining this tick, a full period ([100,100] at 7725).
-  const boosted = pause.allowed && hasDecayingBoost(player) && !(drainsThisTick(player, nextDecayAt, now) && !boostOutlastsDrain(player));
+  const boosted = pause.allowed && BOOST_CYCLES.some((cycle) => boostOutlastsTick(player, cycle, now));
   let remaining = period;
   if (boosted) {
     const last = Number(player.getAttribute(ATTR_DRAIN_TIMER));
@@ -680,30 +707,15 @@ function sendBoostDrainTimer({ player, remaining: restoreLeft }) {
 }
 
 /** Whether this tick's decay (it runs after the send) drains: the cycle has ended and Preserve doesn't stretch it. */
-function drainsThisTick(player, nextDecayAt, now) {
-  return Number.isFinite(nextDecayAt) && nextDecayAt > 0 && nextDecayAt <= now && !preserveStretchesCycle(player, now, nextDecayAt);
+function drainsThisTick(player, cycle, now) {
+  const nextDecayAt = Number(player.getAttribute(cycle.end));
+  return Number.isFinite(nextDecayAt) && nextDecayAt > 0 && nextDecayAt <= now && !preserveStretchesCycle(player, cycle, now, nextDecayAt);
 }
 
-/** Whether some stat stays boosted after one more drain. */
-function boostOutlastsDrain(player) {
-  const pinned = timedEffectSkillIndexes(player);
-  for (const skill of Skill.values()) {
-    const index = skill.getIndex();
-    if (index === Skill.HITPOINTS.getIndex() || index === Skill.PRAYER.getIndex() || pinned.has(index)) continue;
-    if (getCurrentLevel(player, skill) > getSkillManager(player).getRestingLevel(skill) + 1) return true;
-  }
-  return false;
-}
-
-/** Whether a stat sits above its resting level on the boost cycle (not Hitpoints, Prayer or a held boost). */
-function hasDecayingBoost(player) {
-  const pinned = timedEffectSkillIndexes(player);
-  for (const skill of Skill.values()) {
-    const index = skill.getIndex();
-    if (index === Skill.HITPOINTS.getIndex() || index === Skill.PRAYER.getIndex() || pinned.has(index)) continue;
-    if (getCurrentLevel(player, skill) > getSkillManager(player).getRestingLevel(skill)) return true;
-  }
-  return false;
+/** Whether a skill of `cycle` is still boosted after this tick's drain, if it drains. */
+function boostOutlastsTick(player, cycle, now) {
+  const drain = drainsThisTick(player, cycle, now) ? 1 : 0;
+  return decayingSkills(player, cycle).some((skill) => getCurrentLevel(player, skill) - drain > getSkillManager(player).getRestingLevel(skill));
 }
 
 /** Preserve, or Ruinous Powers' Berserker (Wiki: boosted combat stats last 50% longer), is on. */
@@ -730,8 +742,8 @@ function notePreserveWarm(player, now) {
  * a Preserve warm after that end (a cycle held by an area) counts from now.
  * Berserker uses the same stretch: `preserving` already counts it.
  */
-function preserveStretchesCycle(player, now, cycleEnd) {
-  if (player.getAttribute(ATTR_BOOST_CYCLE_PRESERVED)) return false;
+function preserveStretchesCycle(player, cycle, now, cycleEnd) {
+  if (player.getAttribute(cycle.preserved)) return false;
   if (preserveWarm(player, now)) return true;
   const warmAt = Number(player.getAttribute(ATTR_PRESERVE_WARM_AT));
   if (!(warmAt > 0)) return false;
@@ -2658,23 +2670,27 @@ function emptyVessel(event) {
 function pauseTimedEffects({ player, save }) {
   // Still paused: a save made before the login has resumed them.
   save.attributes[ATTR_PAUSED_AT] = player.getAttribute(ATTR_PAUSED_AT) ?? Date.now();
-  // The boost cycle is kept in whole 15-second segments (BOOST_SEGMENT_TICKS); the one in progress starts again at
+  // Each boost cycle is kept in whole 15-second segments (BOOST_SEGMENT_TICKS); the one in progress starts again at
   // login. One not armed again since the last login keeps the segment it was saved with.
-  const cycle = Number(player.getAttribute(ATTR_BOOST_CYCLE));
-  if (!(cycle > 0)) return;
-  const left = cycle - boostClock();
   const segment = BOOST_SEGMENT_TICKS * TICK_MS;
-  save.attributes[ATTR_BOOST_CYCLE_LEFT] = left > 0 ? Math.min(PRESERVE_DECAY_TICKS * TICK_MS, Math.ceil(left / segment) * segment) : 0;
+  for (const cycle of BOOST_CYCLES) {
+    const end = Number(player.getAttribute(cycle.end));
+    if (!(end > 0)) continue;
+    const left = end - boostClock();
+    save.attributes[cycle.left] = left > 0 ? Math.min(PRESERVE_DECAY_TICKS * TICK_MS, Math.ceil(left / segment) * segment) : 0;
+  }
 }
 
 /** Shifts every running effect by the time spent offline, so a relog resumes it. */
 function resumeTimedEffects({ player }) {
-  // The boost cycle restarts from ATTR_BOOST_CYCLE_LEFT at the restore timer's first send
+  // The boost cycles restart from their saved time left at the restore timer's first send
   // (sendBoostDrainTimer); a time from another session's clock means nothing here. The drain
   // timer's phase (ATTR_DRAIN_TIMER, saved) carries over: live's boosted logins send 25, 50 or 75
   // at login, not always 75 (rsprox_transcripts/233/00461.txt, 232/03154.txt, 230/00340.txt).
-  player.setAttribute(ATTR_BOOST_CYCLE, null);
-  player.setAttribute(ATTR_BOOST_CYCLE_PRESERVED, false);
+  for (const cycle of BOOST_CYCLES) {
+    player.setAttribute(cycle.end, null);
+    player.setAttribute(cycle.preserved, false);
+  }
   const pausedAt = player.getAttribute(ATTR_PAUSED_AT);
   player.setAttribute(ATTR_PAUSED_AT, null);
   if (!Number.isFinite(pausedAt) || pausedAt <= 0) return;
@@ -2855,7 +2871,7 @@ module.exports = {
     pluginApi = api;
     initDragonfireProtectionCoreAccess(api);
     PERSISTED_ATTRIBUTES.forEach((key) => api.persistAttribute(key));
-    api.persistAttribute(ATTR_BOOST_CYCLE_LEFT, 0);
+    for (const cycle of BOOST_CYCLES) api.persistAttribute(cycle.left, 0);
     api.persistAttribute(ATTR_PRAYER_REGEN_STATE, null);
     api.persistAttribute(ATTR_DRAIN_TIMER, null);
     api.onCustomEvent("persistence:snapshot", pauseTimedEffects);

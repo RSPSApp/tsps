@@ -20,7 +20,7 @@ const level = (f, skill, base, current) => f.player.getSkillManager().setMaxLeve
 const xp = (f, skill) => f.player.getSkillManager().getExperience(h.core.Skill[skill]);
 /** The Potions plugin's own decay, a minute after the last, on this tick. */
 function boostEnds(f, skill, left) {
-  f.player.setAttribute("potions:boost-cycle", 1);
+  for (const cycle of ["potions:boost-cycle", "potions:other-boost-cycle"]) f.player.setAttribute(cycle, 1);
   h.PM.emitPlayerProcess({ player: f.player });
   assert.equal(f.player.getSkillManager().getCurrentLevel(h.core.Skill[skill]), left);
 }

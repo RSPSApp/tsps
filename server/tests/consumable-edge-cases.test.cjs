@@ -489,6 +489,77 @@ test("the minute cycle decays boosts one point toward base and leaves drains to 
   assert.equal(player.levels.get(Skill.HITPOINTS), 110, "hitpoints above base drop on the core's Hitpoints timer");
 });
 
+// Issue 10534. Wiki (Temporary skill boost): "combat skills are on a separate timer to non-combat skills". The 25
+// ticks between them are rsprox 550's (Slayer) and 820's (Mining).
+test("combat skills and the others drain on timers of their own, 25 ticks apart", (t) => {
+  let cycle = 900;
+  t.mock.method(require("../dist/game/World").World, "getProcessCycle", () => cycle);
+  const player = createPlayer({ base: 80, current: 80 });
+  const scripts = [];
+  player.getPacketSender = () => ({ sendClientScript: (...args) => { scripts.push(args); } });
+  const COMBAT = [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC], OTHERS = [Skill.SLAYER, Skill.MINING];
+  for (const skill of [...COMBAT, ...OTHERS]) player.levels.set(skill, 85);
+  const drains = new Map([...COMBAT, ...OTHERS].map((skill) => [skill, []]));
+  const run = (to) => {
+    for (; cycle <= to; cycle++) {
+      const was = new Map(player.levels);
+      if (cycle % 25 === 0) sendBoostDrainTimer({ player, remaining: ((1050 - cycle) % 100 + 100) % 100 || 100 });
+      processBoostDecay(player);
+      for (const [skill, at] of drains) if (player.levels.get(skill) < was.get(skill)) at.push(cycle);
+    }
+  };
+  run(1090);
+  for (const skill of COMBAT) assert.deepEqual(drains.get(skill), [925, 1025]);
+  for (const skill of OTHERS) assert.deepEqual(drains.get(skill), [950, 1050]);
+
+  // Preserve stretches each cycle by its own 50 ticks.
+  const { PrayerHandler } = core;
+  player.prayerActive[PrayerHandler.PRESERVE] = true;
+  notePreserveActivated({ player, prayerId: PrayerHandler.PRESERVE });
+  run(1350);
+  assert.deepEqual(drains.get(Skill.ATTACK).slice(2), [1175, 1325]);
+  assert.deepEqual(drains.get(Skill.MINING).slice(2), [1200, 1350]);
+
+  // Each keeps its own 15-second segment over a relog: at 1351 the cycles have 74 and 99 ticks left.
+  player.prayerActive[PrayerHandler.PRESERVE] = false;
+  player.setAttribute("potions:preserve-warm-at", 0);
+  const save = { attributes: {} };
+  pauseTimedEffects({ player, save });
+  assert.deepEqual([save.attributes["potions:boost-cycle-left"], save.attributes["potions:other-boost-cycle-left"]], [75 * 600, 100 * 600]);
+  for (const [key, value] of Object.entries(save.attributes)) player.setAttribute(key, value);
+  resumeTimedEffects({ player });
+  cycle = 2000;
+  run(2100);
+  assert.deepEqual([drains.get(Skill.ATTACK).at(-1), drains.get(Skill.MINING).at(-1)], [2075, 2100]);
+});
+
+test("a save from before the second timer starts it 25 ticks after the combat skills' segment", (t) => {
+  let cycle = 2000;
+  t.mock.method(require("../dist/game/World").World, "getProcessCycle", () => cycle);
+  for (const [saved, other] of [[25, 50], [75, 100], [100, 25], [150, 75]]) {
+    const player = createPlayer({ base: 80, current: 80 });
+    player.getPacketSender = () => ({ sendClientScript() {} });
+    player.setAttribute("potions:boost-cycle-left", saved * 600);
+    sendBoostDrainTimer({ player, remaining: 100 });
+    assert.deepEqual(["potions:boost-cycle", "potions:other-boost-cycle"].map((key) => player.getAttribute(key) / 600 - cycle), [saved, other]);
+  }
+});
+
+test("the overlay's drain timer counts a boost of either kind, and ends with the last one", (t) => {
+  const now = tickClock(t);
+  const player = createPlayer({ base: 80, current: 80 });
+  const scripts = [];
+  player.getPacketSender = () => ({ sendClientScript: (...args) => { scripts.push(args); } });
+  player.levels.set(Skill.MINING, 81);
+  player.setAttribute("potions:boost-cycle", now());
+  player.setAttribute("potions:other-boost-cycle", now() + 15_000);
+  sendBoostDrainTimer({ player });
+  assert.deepEqual(scripts.pop(), [4518, 100, 75], "the combat skills' drain leaves a Mining boost");
+  player.setAttribute("potions:other-boost-cycle", now());
+  sendBoostDrainTimer({ player });
+  assert.deepEqual(scripts.pop(), [4518, 100, 100], "its last point drains this tick");
+});
+
 test("Preserve stretches the boost cycle to 90 seconds once it has been on for 15", (t) => {
   const now = tickClock(t);
   const { PrayerHandler } = core;

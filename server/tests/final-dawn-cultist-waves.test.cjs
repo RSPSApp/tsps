@@ -142,8 +142,9 @@ test("a logout looks only at the player's own NPCs, not at every one in the worl
   assert.equal(everyCultist(f).length, 0);
 });
 
-// rsprox 1162 (Leagues VI world) ticks 9590-9682: the Queen, Captain Vibia and the hall's defenders stand with the player,
-// every wave opens with a red "Wave: N/6", the first with the Queen's shout; the Queen's party leaves after the sixth.
+// rsprox 237/01162 (Leagues VI world) ticks 9590-9682 and 232/03128 (world 367) ticks 2273-2511: the Queen, Captain Vibia
+// and the hall's defenders stand with the player, every wave opens with a red "Wave: N/6", the first with the Queen's
+// shout naming the player as they are shown; the Queen's party leaves after the sixth and the kualti stay.
 const ALLIES = ["14395@1313,9355", "14396@1314,9353", "14397@1309,9356", "14398@1315,9355", "14399@1312,9357",
   "14400@1316,9353", "14457@1309,9361", "14458@1312,9366", "14459@1306,9358"];
 const allies = (f) => [...h.core.World.getNpcs()].filter((npc) => npc?.isRegistered?.() && npc.getId() >= 14395
@@ -153,11 +154,18 @@ const texts = (f) => f.messages.map((m) => m.text);
 
 test("the hall's defenders stand with the player, and each wave is announced as live", async (t) => {
   const f = h.actor(t, { stage: STAGE_CRYPT, at: OUTSIDE, done: ["the_heart_of_darkness", "perilous_moons"] });
+  f.player.setDisplayName("Shown Name");
+  const NPC = h.core.NPC, forceChat = NPC.prototype.forceChat, overhead = [];
+  NPC.prototype.forceChat = function (text) { overhead.push([this.getId(), text]); return forceChat.call(this, text); };
+  t.after(() => { NPC.prototype.forceChat = forceChat; });
   await enter(f);
   inAssault(f, 4);
   assert.deepEqual(allies(f), ALLIES);
-  const shout = `Defend the warriors, ${f.player.getUsername()}! We can't let too many fall!`;
-  assert.ok(f.messages.some((m) => m.text === shout && m.type !== undefined), "the Queen's shout in the chatbox");
+  const shout = "Defend the warriors, Shown Name! We can't let too many fall!";
+  assert.ok(f.messages.some((m) => m.text === shout && m.type === h.core.ChatType.NPC_SAY),
+    "the Queen's shout in the chatbox, as her npc_say line");
+  assert.deepEqual(overhead.filter(([, text]) => text.startsWith("Defend the warriors")), [[14396, shout]],
+    "and over her head");
   assert.ok(texts(f).includes("<col=ff3045>Wave: 1/6"));
   for (let wave = 2; wave <= WAVES + 1; wave++) {
     for (const npc of cultists(f)) kill(f, npc);
@@ -168,4 +176,16 @@ test("the hall's defenders stand with the player, and each wave is announced as 
   assert.equal(texts(f).filter((text) => text === shout).length, 1, "shouted once");
   assert.ok(!texts(f).includes("Another wave of cultists charges in!"));
   assert.deepEqual(allies(f), ALLIES.filter((ally) => ally.startsWith("1445")));
+});
+
+// 03128 ticks 2511, 2617-3104 and 3235: the kualti stand in the hall after the waves, through Ennius and the talk after.
+test("a login in the hall after the waves or in Ennius's fight finds the kualti there, and only them, once", (t) => {
+  const kualti = ALLIES.filter((ally) => ally.startsWith("1445"));
+  for (const stage of [STAGE_WAVES_END, STAGE_ENNIUS]) {
+    const f = saved(t, stage, IN_HALL);
+    assert.deepEqual(allies(f), kualti, `at stage ${stage}`);
+    h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+    for (let i = 0; i < 3; i++) h.tick(f);
+    assert.deepEqual(allies(f), kualti, `not doubled at stage ${stage}`);
+  }
 });

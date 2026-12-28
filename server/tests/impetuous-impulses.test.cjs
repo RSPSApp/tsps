@@ -489,6 +489,7 @@ test("Elnock equipment exchanges require and consume all three jar stacks", () =
     const items = Object.fromEntries(payment.map(([id, amount]) => [id, amount + 1]));
     const p = player({ items });
     assert.equal(plugin._test.trade(p, key), true);
+    assert.ok(!p.packets.some(([name, id]) => name === "sendSoundEffect" && id === 2266), `${key}: no synth 2266 (only the recorded jars trade has one)`);
     for (const [id] of payment) assert.equal(p.getInventory().getAmount(id), 1, "exact payment leaves each surplus");
     assert.equal(p.getInventory().getAmount(reward), 1);
     assert.equal(plugin._test.trade(p, key), false, "remaining surplus cannot buy another reward");
@@ -501,6 +502,8 @@ test("Elnock's ordinary jar offer still takes one jar of any impling", () => {
   assert.equal(plugin._test.trade(p, "jars"), true);
   assert.equal(p.getInventory().getAmount(ItemIds.NINJA_IMPLING_JAR), 0);
   assert.equal(p.getInventory().getAmount(ItemIds.IMPLING_JAR), 3);
+  assert.equal(p.messages.at(-1), "Elnock gives you three impling jars.", "as recorded (a Leagues recording)");
+  assert.ok(p.packets.some(([name, id]) => name === "sendSoundEffect" && id === 2266), "synth 2266 plays with the trade");
 });
 
 test("a failed trade consumes nothing", () => {

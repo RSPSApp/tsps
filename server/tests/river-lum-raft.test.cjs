@@ -114,7 +114,7 @@ const of = (log, kind) => log.filter(([, k, value]) => k === kind && !(kind === 
   .map(([tick, , ...rest]) => [tick, ...rest]);
 
 test("grappling west to east plays the captured crossing and lands on the Al Kharid bank (rsprox 347 tick 1945)", (t) => {
-  const a = actor(t, [3243, 3183]);
+  const a = actor(t, [3246, 3182]);
   click(a, 17068, RAFT);
   assert.deepEqual(a.tile(), [3246, 3179], "fires from the west bank tile");
   assert.deepEqual(a.trail.slice(-4).map(String), ["3246,3180", "3246,3179", "3246,3179", "3246,3179"],
@@ -138,8 +138,19 @@ test("grappling west to east plays the captured crossing and lands on the Al Kha
   assert.equal(done(a.p), true, "the medium diary's grapple task");
 });
 
+test("grappling from beyond three tiles of the bank tile is refused at once (rsprox 347 ticks 1922-1937)", (t) => {
+  for (const start of [[3245, 3182], [3240, 3185]]) {
+    const a = actor(t, start);
+    new ObjectActionPacketListener().executeAction(a.p, 17068, RAFT[0], RAFT[1], 1);
+    playTo(a, 6);
+    assert.deepEqual(of(a.log, "msg").map(([, text]) => text), ["I can't do that from here, get closer."]);
+    assert.deepEqual(a.tile(), start, "the player does not walk to the raft");
+    assert.deepEqual(of(a.log, "anim"), [], "no shot is fired");
+  }
+});
+
 test("the ropes and trees show each leg, 14 ticks a bank (rsprox 347 ticks 1948-1972)", (t) => {
-  const a = actor(t, [3243, 3183]);
+  const a = actor(t, [3246, 3182]);
   click(a, 17068, RAFT);
   const seen = {};
   while (a.tick < 30) {
@@ -247,7 +258,7 @@ test("a crossing fast-forwarded (as a logout does) lands the player on the far b
 });
 
 test("a death on the way gives the side tabs back", (t) => {
-  const a = actor(t, [3243, 3183]);
+  const a = actor(t, [3246, 3182]);
   click(a, 17068, RAFT);
   playTo(a, 6);
   a.p.setHitpoints(0);
@@ -257,7 +268,7 @@ test("a death on the way gives the side tabs back", (t) => {
 });
 
 test("a second crossing keeps the bank rigged until 14 ticks after its own leg", (t) => {
-  const first = actor(t, [3243, 3183]);
+  const first = actor(t, [3246, 3182]);
   click(first, 17068, RAFT);
   playTo(first, 8);
   const second = actor(t, [3246, 3180]);

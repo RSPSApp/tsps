@@ -4,6 +4,7 @@
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./shilo-village-harness.cjs");
+const { Flag } = require("../dist/game/model/Flag");
 
 const FIRE = 56370;
 const FLAME = [1462, 10092];
@@ -20,14 +21,22 @@ function stand(t, at, attributes = SIGNED) {
   return f;
 }
 const click = (f) => f.connection.dispatch([{ type: "object_option", id: FIRE, x: FLAME[0], y: FLAME[1], clickType: 1 }]);
+/** The ticks on which the client is sent a new facing, as [tick, x, y]: read before each tick's flags are cleared. */
+function facings(t, f) {
+  const sent = [], reset = f.player.resetUpdating.bind(f.player);
+  t.mock.method(f.player, "resetUpdating", () => {
+    const at = f.player.getPositionToFace();
+    if (f.player.getUpdateFlag().flagged(Flag.FACE_POSITION) && at) sent.push([f.tick, at.getX(), at.getY()]);
+    return reset();
+  });
+  return sent;
+}
 const walk = (f, [x, y]) => f.connection.dispatch([{ type: "move", worldX: x, worldY: y, modifierFlags: 0 }]);
 
 for (const [what, from, to] of [["in from the demons", DEMONS, SHALE], ["back out", SHALE, DEMONS]]) {
   test(`Pass goes ${what}: over the fire at once from beside it, facing it a tick later, unhurt and without a word`, async (t) => {
-    const f = stand(t, from), faced = [], ticks = [];
+    const f = stand(t, from), faced = facings(t, f), ticks = [];
     const hitpoints = f.player.getHitpoints(), said = f.messages.length, played = () => f.animations.filter(({ id }) => id !== 65535).length, animated = played();
-    const face = f.player.setPositionToFace.bind(f.player);
-    t.mock.method(f.player, "setPositionToFace", (at, ...rest) => { if (at) faced.push([f.tick, at.getX(), at.getY()]); return face(at, ...rest); });
     await click(f);
     const start = f.tick + 1;
     for (let i = 0; i < 5; i++) { h.tick(f); ticks.push(h.at(f)); }

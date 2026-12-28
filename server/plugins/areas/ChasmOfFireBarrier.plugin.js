@@ -35,7 +35,8 @@ function pass({ player, object, objectId }) {
   ObstacleRunner.run({ player, object }, [
     { walk: [to], tilesPerTick: 2, traversalType: 1, arrive: true },
     { wait: 1 },
-    { face: [fire.x, fire.y] },
+    // Forced: the click already faces this tile, and live sends the facing again a tick after the step.
+    { run: () => player.forcePositionToFace(new core.Location(fire.x, fire.y, fire.z)) },
   ]);
   return true;
 }

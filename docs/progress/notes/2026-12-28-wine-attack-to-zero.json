@@ -1,0 +1,9 @@
+{
+  "item": "Consumables/Food",
+  "note": "2026-12-28, fix/wine-attack-to-zero: a jug of wine, a half full wine jug and a bottle of wine lower Attack to 0, as a recorded wine does (rsprox 227/910392 t692, Leagues V: Attack 1 to 0). They stopped at 1. The drains of foods, the kebab's among them, still stop at 1. Verified by server/tests/food-effects.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/Food.plugin.js",
+    "server/plugins/items/data/food.json",
+    "server/tests/food-effects.test.cjs"
+  ]
+}

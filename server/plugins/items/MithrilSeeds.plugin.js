@@ -9,6 +9,7 @@ const FLOWERS_HERE_MESSAGE = "You can't plant seeds here.";
 /** rsprox.net 1604, ticks 339 and 341, on a clipped floor decoration. Ours: also with an NPC on the tile. */
 const REFUSED_MESSAGE = "You can't plant your flowers here.";
 const PICK_MESSAGE = "Your inventory is too full to hold any more.";
+const APPRECIATE_MESSAGE = "Sometimes it's nice to just appreciate some pretty flowers.";
 const PICK_ANIMATION_ID = 827;
 const FLOOR_DECORATION = 22;
 const DIRECTIONS = [
@@ -74,6 +75,11 @@ function chooseFlowers(player, object, option) {
     state.choiceOpen = false;
     return;
   }
+  if (!state.canPick) {
+    state.choiceOpen = false;
+    player.sendMessage(APPRECIATE_MESSAGE);
+    return;
+  }
   if (player.getInventory().getFreeSlots() <= 0) {
     player.sendMessage(PICK_MESSAGE);
     openFlowerChoice(player, object);
@@ -92,7 +98,8 @@ function openFlowerChoice(player, object) {
       executeOption(option) {
         chooseFlowers(player, object, option);
       },
-    }, "Pick the flowers.", "Leave the flowers."),
+    }, flowers.get(object).canPick ? "Pick the flowers." : "Appreciate the flowers.", "Leave the flowers.")
+      .setTitle("Select an option"),
   ));
 }
 
@@ -136,10 +143,19 @@ function refusal(player, tile) {
   return placed.length > 0 || scenery || npcInTheWay(player, tile) ? REFUSED_MESSAGE : null;
 }
 
-function plant({ player, item, itemId, slot }) {
+function plant(api, { player, item, itemId, slot }) {
   const inventory = player.getInventory();
   const seed = inventory.getItems()[slot];
   if (!seed || seed !== item || seed.getId() !== itemId || seed.getAmount() <= 0) return false;
+
+  // "mithril-seeds:can-plant" { player, refusal, canPick }: a place where none can be planted says so with its own line,
+  // and one where they can't be picked has the menu without it (rsprox 1604 t191, t199).
+  const request = { player, refusal: null, canPick: true };
+  api.emitCustomEvent("mithril-seeds:can-plant", request);
+  if (request.refusal) {
+    player.sendMessage(request.refusal);
+    return true;
+  }
 
   const plantedAt = player.getLocation().clone();
   const refused = refusal(player, plantedAt);
@@ -161,7 +177,7 @@ function plant({ player, item, itemId, slot }) {
   inventory.deleteNumber(seed.getId(), 1);
   player.getSkillManager().stopSkillable();
   core.ObjectManager.register(flower, true);
-  flowers.set(flower, { owner: player, active: true, choiceOpen: true });
+  flowers.set(flower, { owner: player, active: true, choiceOpen: true, canPick: request.canPick });
   core.TaskManager.submit(expiryTask(flower));
 
   for (const direction of DIRECTIONS) {
@@ -179,7 +195,7 @@ module.exports = {
   members: true,
   register(api) {
     core = api.core;
-    api.onItemAction("Mithril seeds", { Plant: plant });
+    api.onItemAction("Mithril seeds", { Plant: plant.bind(null, api) });
     api.onObjectInteraction("Flowers", { Pick: pickMithrilFlowers });
   },
 };

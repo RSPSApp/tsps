@@ -300,7 +300,8 @@ export class DamageFormulas {
             if (
                 (includeSpecial ?? player.isSpecialActivated()) &&
                 special?.getCombatMethod().type() === CombatType.MAGIC &&
-                weaponId === ItemIdentifiers.VOLATILE_NIGHTMARE_STAFF
+                (weaponId === ItemIdentifiers.VOLATILE_NIGHTMARE_STAFF
+                    || weaponId === ItemIdentifiers.VOLATILE_NIGHTMARE_STAFF_DEADMAN_)
             ) {
                 return DamageFormulas.applyMagicDamageBonus(
                     player,

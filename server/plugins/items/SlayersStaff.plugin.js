@@ -38,7 +38,10 @@ function isEnchanted(item) {
 }
 
 function castsDart(weapon) {
-  const name = String(weapon?.getDefinition?.()?.getName?.() ?? "").toLowerCase();
+  // An ornamented copy (a Deadman toxic staff, an ItemAliases alias) casts as its base staff.
+  const baseId = core.ItemAliases?.baseOf?.(Number(weapon?.getId?.())) ?? null;
+  const definition = baseId !== null ? core.ItemDefinition?.forId?.(baseId) : weapon?.getDefinition?.();
+  const name = String(definition?.getName?.() ?? "").toLowerCase();
   return DART_STAFF_NAMES.some((staff) => name === staff || name.startsWith(`${staff} (`));
 }
 

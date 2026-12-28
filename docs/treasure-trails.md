@@ -19,7 +19,13 @@ player's hand *is* the step. For each step it resolves:
 - the outfit: one requirement per worn slot. It is either "any of these items", "any item of this
   clue item group" (item param 258: ring of dueling is 18, amulet of glory 6), or "nothing worn
   here". The cache writes the last as its `blankobject` item: "Have nothing equipped at all",
-  "… and no boots";
+  "… and no boots". An ornamented or recoloured item counts as the plain item it came from:
+  `Catalogue.matchesTrailItem` asks `ornament-kits:plain-form` for that plain id, so Rune
+  crossbow (or) counts for a listed Rune crossbow and Dagon'hai hat (or) for Dagon'hai hat,
+  while an exact item list still rejects another item of the same clue item group (a Guthix stole
+  does not count for Zamorak's). The blue mystic (or) pieces (Wiki: STASH, "other variants cannot
+  be used") and the Imbued ancient cape (Zarosian, not Zamorak's) never count as their plain
+  items;
 - the challenge, if any: its question and answer come from the same `cluehelper_challenge_question`
   row, and its "Challenge scroll (<tier>)" item points back at the step's row;
 - the emote slot and the STASH loc;

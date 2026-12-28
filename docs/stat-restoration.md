@@ -5,9 +5,9 @@ How boosted and lowered stats return to base on their own, and how Hitpoints reg
 - Lowered stats and Hitpoints: `Player.processStatRestoration`
   (`server/src/main/typescript/elvarg/game/entity/impl/player/Player.ts`), every turn, on cycle
   deadlines so player bots, which take turns on a stride, catch up.
-- Boosts other than Hitpoints: the continuous boost cycle in `processBoostDecay`
-  (`server/plugins/items/Potions.plugin.js`), which also holds divine and overload boosts and
-  pauses while the player is offline.
+- Boosts other than Hitpoints (`server/plugins/items/Potions.plugin.js`): combat skills on the continuous
+  boost cycle in `processBoostDecay`, the others in `sendBoostDrainTimer`. Both hold divine and overload
+  boosts and pause while the player is offline.
 - Gear: `stats:hitpoints-regen` (`{ player, fast, amount }`, once per Hitpoints countdown), answered
   by the Hitpoints cape (`skillcapes/Passive.SkillCapes.js`) and the regen bracelet
   (`combat/effects/RegenBracelet.EquipmentEffects.js`).
@@ -18,7 +18,7 @@ Tests: `server/tests/stat-restoration.test.cjs`, `server/tests/consumable-edge-c
 
 ## Sources
 
-Everything here comes from these OSRS Wiki pages; no rsprox recording was used:
+Everything here comes from these OSRS Wiki pages, except when non-combat boosts drain (recordings, below):
 
 - [Temporary skill boost](https://oldschool.runescape.wiki/w/Temporary_skill_boost): boosts decay
   one level per minute on a continuous cycle that does not start with the boost; Preserve extends
@@ -47,6 +47,15 @@ Everything here comes from these OSRS Wiki pages; no rsprox recording was used:
 - Hitpoints above base (anglerfish, Saradomin brew) drop a point every 100 ticks. Before, they
   never dropped. Rapid Heal switched on or off restarts the countdown; the Hitpoints timer is not
   saved, so a relog restarts it too.
+- Combat skills (Attack, Strength, Defence, Ranged, Magic) and the others drain on separate timers (Wiki,
+  Temporary skill boost). The others drain as the "Boosts draining" countdown (script 4518, [settings](settings.md))
+  wraps to a full period: in the recordings of rsprox.net and rsprox.com, all 208 such drains sent with a countdown
+  read `[100,100]`, while combat drains read 100, 75, 50 and 25 alike. The countdown starts at 75 on the first send after
+  something is boosted, so with nothing else boosted the first point goes 75 to 100 ticks after the boost; a boost
+  taken while one is running joins it. Preserve adds 50 ticks to it once it has
+  been on for 15 seconds and takes them back as it goes off, as recorded ([settings](settings.md)), so with it on
+  these drains come every 150 ticks and flicking it does nothing. No such drain is recorded with Preserve on: that
+  they follow the countdown then too is ours, and the 13 seconds Preserve lingers for the combat skills do not apply.
 - Preserve stretches a boost cycle by 30 seconds when it has been on for 15 seconds as the minute
   ends. Before, Preserve had no effect: the only code that read it never ran.
 - A logout, a server stop or a crash keeps the boost cycle's 15-second segment, which starts again at
@@ -55,5 +64,5 @@ Everything here comes from these OSRS Wiki pages; no rsprox recording was used:
 
 ## Not covered
 
-- The Wiki says combat and non-combat skills are on separate boost timers, but not how far apart;
-  both run on one cycle here.
+- Ruinous Powers' Berserker should stretch only combat boosts (Wiki, Preserve's trivia); here it lengthens the
+  other skills' countdown too.

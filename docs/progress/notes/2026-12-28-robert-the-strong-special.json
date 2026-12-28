@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Dragon Slayer II",
+  "note": "2026-12-28, branch fix/robert-special (#8062): Robert the Strong has his special attack in Bob's dream, from the Wiki: the shout about every 25 seconds, the purple arrow for 50+ that turns prayers off, the four pillars that stop it, and the pull back with \"Face me you coward!\". No recording of the fight was found on rsprox.net or rsprox.com, so the times between the steps and the most it hits (60) are ours. The lightning bolt, the special's sounds and his ordinary arrows hitting partly through Protect from Missiles remain (docs/robert-the-strong.md). Verified by server/tests/robert-the-strong-special.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/dragonslayerii/RobertSpecial.DragonSlayerII.js",
+    "server/tests/robert-the-strong-special.test.cjs"
+  ]
+}

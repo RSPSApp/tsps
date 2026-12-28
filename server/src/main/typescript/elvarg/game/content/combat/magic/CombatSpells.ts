@@ -378,6 +378,7 @@ const IBAN_BLAST_STAVES = new Set([
 ]);
 const FLAMES_OF_ZAMORAK_STAVES = new Set([
     ItemIdentifiers.ZAMORAK_STAFF, ItemIdentifiers.STAFF_OF_THE_DEAD, 12902, ItemIdentifiers.TOXIC_STAFF_OF_THE_DEAD,
+    ItemIdentifiers.TOXIC_STAFF_UNCHARGED__3, ItemIdentifiers.TOXIC_STAFF_DEADMAN_,
     ItemIdentifiers.THAMMARONS_SCEPTRE_A_, ItemIdentifiers.ACCURSED_SCEPTRE_A_,
 ]);
 
@@ -442,9 +443,9 @@ export class CombatSpells {
     public static readonly CHARGE_TICKS = 700;
     private static readonly CHARGE = new ChargeSpell();
     private static readonly GOD_SPELL_CAPES = new Map<number, Set<number>>([
-        [1190, new Set([ItemIdentifiers.SARADOMIN_CAPE, ItemIdentifiers.SARADOMIN_CAPE_2, ItemIdentifiers.IMBUED_SARADOMIN_CAPE, ItemIdentifiers.IMBUED_SARADOMIN_CAPE_2, ItemIdentifiers.IMBUED_SARADOMIN_CAPE_3, ItemIdentifiers.IMBUED_SARADOMIN_CAPE_4])],
-        [1191, new Set([ItemIdentifiers.GUTHIX_CAPE, ItemIdentifiers.GUTHIX_CAPE_2, ItemIdentifiers.IMBUED_GUTHIX_CAPE, ItemIdentifiers.IMBUED_GUTHIX_CAPE_2, ItemIdentifiers.IMBUED_GUTHIX_CAPE_3, ItemIdentifiers.IMBUED_GUTHIX_CAPE_4])],
-        [1192, new Set([ItemIdentifiers.ZAMORAK_CAPE, ItemIdentifiers.ZAMORAK_CAPE_2, ItemIdentifiers.IMBUED_ZAMORAK_CAPE, ItemIdentifiers.IMBUED_ZAMORAK_CAPE_2, ItemIdentifiers.IMBUED_ZAMORAK_CAPE_3, ItemIdentifiers.IMBUED_ZAMORAK_CAPE_4])],
+        [1190, new Set([ItemIdentifiers.SARADOMIN_CAPE, ItemIdentifiers.SARADOMIN_CAPE_2, ItemIdentifiers.IMBUED_SARADOMIN_CAPE, ItemIdentifiers.IMBUED_SARADOMIN_CAPE_2, ItemIdentifiers.IMBUED_SARADOMIN_CAPE_3, ItemIdentifiers.IMBUED_SARADOMIN_CAPE_4, ItemIdentifiers.IMBUED_SARADOMIN_CAPE_DEADMAN_])],
+        [1191, new Set([ItemIdentifiers.GUTHIX_CAPE, ItemIdentifiers.GUTHIX_CAPE_2, ItemIdentifiers.IMBUED_GUTHIX_CAPE, ItemIdentifiers.IMBUED_GUTHIX_CAPE_2, ItemIdentifiers.IMBUED_GUTHIX_CAPE_3, ItemIdentifiers.IMBUED_GUTHIX_CAPE_4, ItemIdentifiers.IMBUED_GUTHIX_CAPE_DEADMAN_])],
+        [1192, new Set([ItemIdentifiers.ZAMORAK_CAPE, ItemIdentifiers.ZAMORAK_CAPE_2, ItemIdentifiers.IMBUED_ZAMORAK_CAPE, ItemIdentifiers.IMBUED_ZAMORAK_CAPE_2, ItemIdentifiers.IMBUED_ZAMORAK_CAPE_3, ItemIdentifiers.IMBUED_ZAMORAK_CAPE_4, ItemIdentifiers.IMBUED_ZAMORAK_CAPE_DEADMAN_])],
     ]);
 
     public static handleSelf(player: Player, name: string | undefined): boolean {

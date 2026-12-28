@@ -157,8 +157,7 @@ function findOutfit(outfit, sources) {
   const taken = [];
   for (const requirement of outfit) {
     if (requirement.emptySlot != null) continue;
-    const fits = id => requirement.anyOf ? requirement.anyOf.includes(id) :
-      core.CacheDefinitions.getItem(id)?.params?.get?.(Catalogue.TRAIL_ITEM_GROUP_PARAM) === requirement.group;
+    const fits = id => Catalogue.matchesTrailItem(core, id, requirement, (itemId) => Catalogue.plainFormOf(api, itemId));
     let found = null, restrictedOnly = false;
     for (const container of sources) {
       const free = (item, index) => item && item.getAmount() > 0 && fits(item.getId())

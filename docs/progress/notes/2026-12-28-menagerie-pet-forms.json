@@ -1,0 +1,9 @@
+{
+  "item": "Pets/Metamorphosis",
+  "note": "2026-12-28, branch fix/pet-storage-tests: a stored pet whose Metamorphosis forms share one item now roams the menagerie in the form its owner left it in (a Baby mole no longer roams as the naked mole-rat, nor a TzRek-Jad as the Inferno form), and the Corporeal critter roams as its house NPC, so Talk-to and Pick-up work; the pet list shows that form's icon. A Kalphite Princess never changed is now the walking one its item shows, out as a follower and in the house (Wiki, Kalphite Princess; it was the flying one). Vet'ion Jr. follows as vetionpet and vetionpet_2 (5559, 5560) instead of the menagerie's NPCs, so its owner gets Metamorphosis and others get no options on it. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/Pets.plugin.js",
+    "server/plugins/skills/construction/Menagerie.Construction.js",
+    "server/tests/menagerie-house-npc.test.cjs"
+  ]
+}

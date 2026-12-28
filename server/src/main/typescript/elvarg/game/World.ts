@@ -149,9 +149,29 @@ export class World {
         return this.playerArray.find(player => player.id === id);
     }
 
+    /**
+     * Who a name last found, by the name as it was asked for. Scripts, plugins and panels look players
+     * up by name many times a tick, and going through everyone online for it, formatting each name, cost
+     * more the more players there were. An entry counts only while that player still stands in the list
+     * under the same username, so logging out, a reused slot and a rename need no upkeep here.
+     */
+    private static foundByName = new Map<string, { player: Player; username: string }>();
+    private static readonly MAX_FOUND_NAMES = 16384;
+
     public static getPlayerByName(username: string): Player | undefined {
+        const found = this.foundByName.get(username);
+        if (found) {
+            const { player } = found;
+            if (this.players.get(player.getIndex()) === player && player.getUsername() === found.username) return player;
+            this.foundByName.delete(username);
+        }
         const name = Misc.formatNameForProtocol(username);
-        return this.players.search(p => p && p.getUsername && Misc.formatNameForProtocol(p.getUsername()) === name);
+        const player = this.players.search(p => p && p.getUsername && Misc.formatNameForProtocol(p.getUsername()) === name);
+        if (player && player.getIndex) {
+            if (this.foundByName.size >= this.MAX_FOUND_NAMES) this.foundByName.clear();
+            this.foundByName.set(username, { player, username: player.getUsername() });
+        }
+        return player;
     }
 
     public static isPlayerSessionConnected(player: Player): boolean {

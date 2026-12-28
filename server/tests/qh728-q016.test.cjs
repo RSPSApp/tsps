@@ -36,7 +36,7 @@ function harness(name) {
     spawnNpc(definition) {
       let location = new core.Location(definition.x, definition.y, definition.z), area = null;
       const npc = { ...definition, getId: () => (npc.transformed ?? -1) !== -1 ? npc.transformed : definition.id, index: nextIndex++, getLocation: () => location, moveTo: to => { location = to; },
-        getArea: () => area, setArea: value => { area = value; }, isRegistered: () => !npc.removed, setPositionToFace: noop,
+        getArea: () => area, setArea: value => { area = value; }, isRegistered: () => !npc.removed, setPositionToFace: noop, forcePositionToFace: noop, setMobileInteraction: noop, getInteractingMobile: () => null,
         setEnabledOps: mask => { npc.ops = mask; }, performAnimation: noop, showHitsplat: noop, setMovementSteps: noop, getMovementQueue: () => ({ reset: noop, size: () => 0, addSteps: to => { npc.walkingTo = to; } }),
         setNpcTransformationId: id => { npc.transformed = id; }, forceChat: text => { npc.said = text; },
         getOwner: () => definition.owner, getCombat: () => ({ attack: player => { npc.target = player; }, reset: noop }), getHitpoints: () => npc.hitpoints ?? 60, getMaxHitpoints: () => 60 };

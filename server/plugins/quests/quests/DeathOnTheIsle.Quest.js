@@ -1678,12 +1678,30 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     return Scenes.get(player)?.name === 'doti-stage' ? stageCombat : null;
   }
 
-  /** The cast run to where the play has them. */
-  function run(npc, path) {
+  const arrivals = new WeakMap();
+  /** The cast run to where the play has them, no longer turned to the player (F2539-2572, B5432-5473), and a tick after the last step face `face`. */
+  function run(npc, path, face = null) {
     if (!npc?.isRegistered?.()) return;
+    npc.setMobileInteraction(null);
+    arrivals.set(npc, face && { face, stopped: null });
     npc.setMovementSteps(2);
     npc.getMovementQueue().reset();
     for (const [x, y] of path) npc.getMovementQueue().addSteps(new Location(x, y, 0));
+  }
+
+  /** On her mark she faces west, as her option comes on (F2542, F2575, B5435, B5476). */
+  function runNaiatli(player) {
+    const step = fightStep(player), [x, y] = NAIATLI_MARKS[step];
+    run(castMember(player, NAIATLI), NAIATLI_RUNS[step], [x - 1, y]);
+  }
+
+  function arrive(npc) {
+    const run = npc && arrivals.get(npc), cycle = api.core.World.getProcessCycle();
+    if (!run || npc.getMovementQueue().size() > 0) return;
+    run.stopped ??= cycle;
+    if (run.stopped === cycle) return; // the last step is this tick's
+    npc.forcePositionToFace(new Location(...run.face, 0));
+    arrivals.delete(npc);
   }
 
   /**
@@ -1691,14 +1709,15 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
    * Talk-to on her first line and her last, Attack between, and Clodius after his entry (enabled_ops F2494-2607, B5380-5497).
    */
   function direct(player) {
+    arrive(castMember(player, NAIATLI));
     if (locked.has(player)) return;
     const npc = castMember(player, NAIATLI), step = fightStep(player), [x, y] = NAIATLI_MARKS[step];
     if (!npc) return;
     const there = npc.getLocation().getX() === x && npc.getLocation().getY() === y;
-    if (!there && npc.getMovementQueue().size() === 0 && player.getPacketSender().getChatboxGroupId() < 0) run(npc, NAIATLI_RUNS[step]);
+    if (!there && npc.getMovementQueue().size() === 0 && player.getPacketSender().getChatboxGroupId() < 0) runNaiatli(player);
     const clodius = step === 2 && finalFight(player) < 3;
     const talks = step === 0 || (step === 3 && finalFight(player) >= FINAL_STRIKE);
-    npc.setEnabledOps(clodius || !there ? 0 : talks ? 0b00001 : 0b00100);
+    npc.setEnabledOps(clodius || !there || arrivals.get(npc) ? 0 : talks ? 0b00001 : 0b00100);
     castMember(player, CLODIUS)?.setEnabledOps(clodius ? 0b00001 : 0);
   }
 
@@ -2299,7 +2318,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         return stageStrike(event, 8, 10, 4, 3);
       case '_5FOD1': case 'PZ_3g5':
         event.handled = true;
-        run(castMember(player, NAIATLI), NAIATLI_RUNS[fightStep(player)]);
+        runNaiatli(player);
         return;
       case "lPk2UZ":
         if (stageOf(player) < 40) { event.handled = true; event.end = true; return; }

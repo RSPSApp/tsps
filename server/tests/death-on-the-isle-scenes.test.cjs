@@ -1167,6 +1167,22 @@ test("the play: every blow lands a tick after the swing, and the cast run to the
   assert.equal(h.stage(f), 50);
 });
 
+// F2539-2542 and F2572-2575, B5432-5435 and B5473-5476: [facing] reset as she starts, then angle 512 with her option.
+test("Naiatli lets go of the player as she runs, and faces west on each mark", async (t) => {
+  const f = actor(t, START[0]), sent = sentAbout(f, ["Naiatli"]);
+  for (const name of X.PLAY.slice(0, 4)) await X.perform(f, name);
+  const runs = sent.filter((view, i) => i && (view.x !== sent[i - 1].x || view.y !== sent[i - 1].y));
+  assert.deepEqual(runs.map(({ x, y, interactionIndex }) => [x, y, interactionIndex]), [
+    [1467, 2933, -1], [1469, 2935, -1], [1470, 2936, -1], [1470, 2934, -1], [1470, 2932, -1], [1472, 2931, -1],
+  ]);
+  for (const [x, y] of [[1470, 2936], [1472, 2931]]) {
+    const there = sent.filter((view) => view.x === x && view.y === y), ready = there.findIndex(({ enabledOps }) => enabledOps === 0b00100);
+    assert.equal(ready, 1, `her option comes a tick after her last step to ${x},${y}`);
+    assert.deepEqual(there.slice(0, ready + 1).flatMap(({ faceTile }) => faceTile ?? []), [{ x: x - 1, y }]);
+    assert.deepEqual([there[ready].faceTile, there[ready].interactionIndex], [{ x: x - 1, y }, -1]);
+  }
+});
+
 /** Back to the theatre with a clear chat, past Hutza if he has to, and on to the end of the play. */
 async function playsOn(f, what) {
   for (let i = 0; i < 2; i++) { await X.send(f, { type: "interface_close" }); tick(f, 3); }

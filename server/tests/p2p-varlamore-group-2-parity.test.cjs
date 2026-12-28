@@ -107,7 +107,7 @@ function harness(name) {
         performAnimation: animation => npc.animations.push(animation.getId()), performGraphic: graphic => npc.graphics.push(graphic.id),
         getMovementQueue: () => queue, setMovementSteps: noop,
         exactMove: (to, options) => { npc.exact = options; location = to; },
-        setFollowing: target => { npc.following = target; }, setMobileInteraction: noop, setNpcTransformationId: id => { npc.transformed = id; },
+        setFollowing: target => { npc.following = target; }, setMobileInteraction: noop, getInteractingMobile: () => null, forcePositionToFace: noop, setNpcTransformationId: id => { npc.transformed = id; },
         hitpoints: 100, maxHitpoints: 100, getHitpoints: () => npc.hitpoints, getMaxHitpoints: () => npc.maxHitpoints,
         setHitpoints: value => { npc.hitpoints = value; }, heal: amount => { npc.hitpoints += amount; },
         setEnabledOps: ops => { npc.enabledOps = ops; return npc; },

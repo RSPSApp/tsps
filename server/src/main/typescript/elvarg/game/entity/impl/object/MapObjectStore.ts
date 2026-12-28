@@ -6,6 +6,8 @@ const KEY_LIMIT = 4 * 16384 * 16384;
 /** Set on a packed row once its tile is held as objects (or was deleted): the row is spent. */
 const TAKEN = 1 << 30;
 const TILE_SHIFT = 7;
+/** How many region ids one {@link MapObjectStore.repackQuiet} goes past. A round ends at the highest region loaded: about 80 seconds for the whole map. */
+const REPACK_REGIONS = 128;
 
 /** One region's map objects, sorted by tile; the objects of one tile keep the order they were added in. */
 interface PackedRegion {
@@ -14,6 +16,8 @@ interface PackedRegion {
     readonly ids: Int32Array;
     /** Tiles with rows that are not TAKEN. */
     tiles: number;
+    /** Tiles made into objects by a read: {@link MapObjectStore.repackQuiet} packs those left as they were. */
+    opened: number[];
 }
 
 /**
@@ -24,6 +28,8 @@ interface PackedRegion {
  * full garbage collection visits every one. So the region loader's objects are kept as two numbers
  * each, and a tile's GameObjects are made the first time the tile is read. From then on the tile is
  * an ordinary entry: the same array and the same instances on every read, free to be changed.
+ * Far-off reads (a route across the world) add up as well, so {@link repackQuiet} puts the tiles
+ * nobody is near and nothing has changed back into their numbers.
  */
 export class MapObjectStore extends Map<number, GameObject[]> {
     private regions: (PackedRegion | undefined)[] = [];
@@ -31,6 +37,8 @@ export class MapObjectStore extends Map<number, GameObject[]> {
     private readonly loading = new Map<number, number[]>();
     /** Tiles that only exist packed. */
     private packedTiles = 0;
+    /** The region {@link repackQuiet} looks at next. */
+    private repackAt = 0;
 
     /** Adds one of the cache map's own objects. {@link seal} the region once all are in. */
     public addPacked(id: number, x: number, y: number, z: number, type: number, face: number): void {
@@ -82,7 +90,7 @@ export class MapObjectStore extends Map<number, GameObject[]> {
             i = end;
         }
         this.packedTiles += tiles - (earlier?.tiles ?? 0);
-        this.regions[regionId] = { rows, ids, tiles };
+        this.regions[regionId] = { rows, ids, tiles, opened: earlier?.opened ?? [] };
     }
 
     public override get(key: number): GameObject[] | undefined {
@@ -105,7 +113,50 @@ export class MapObjectStore extends Map<number, GameObject[]> {
         // An array that was pushed to keeps room for more, which adds up over millions of tiles.
         const exact = objects.length === 1 ? [objects[0]] : objects.slice();
         super.set(key, exact);
+        region.opened.push(tile);
         return exact;
+    }
+
+    /**
+     * Packs the tiles that were read but are still as the map has them, in the regions `isQuiet`
+     * says nobody is or was lately near: a few regions a call, no more than about `most` tiles.
+     * A tile read again afterwards has new instances of the same objects. Returns the tiles packed.
+     */
+    public repackQuiet(isQuiet: (regionId: number) => boolean, most = 2000): number {
+        let looked = 0;
+        let packed = 0;
+        for (let i = 0; i < REPACK_REGIONS && looked < most && i < this.regions.length; i++) {
+            if (this.repackAt >= this.regions.length) this.repackAt = 0;
+            const regionId = this.repackAt++;
+            const region = this.regions[regionId];
+            if (!region || region.opened.length === 0 || this.loading.has(regionId) || !isQuiet(regionId)) continue;
+            looked += region.opened.length;
+            packed += this.repackRegion(regionId, region);
+        }
+        return packed;
+    }
+
+    private repackRegion(regionId: number, region: PackedRegion): number {
+        const { rows, ids, opened } = region;
+        const kept: number[] = [];
+        for (const tile of opened) {
+            const key = keyOf(regionId, tile);
+            const held = super.get(key);
+            if (!held) continue;
+            const from = firstRow(rows, tile);
+            let same = held.length > 0 && held.length === firstRow(rows, tile + 1) - from;
+            for (let i = 0; same && i < held.length; i++) same = isAsPacked(held[i], key, rows[from + i], ids[from + i]);
+            if (!same) {
+                kept.push(tile);
+                continue;
+            }
+            super.delete(key);
+            for (let i = 0; i < held.length; i++) rows[from + i] &= ~TAKEN;
+            region.tiles++;
+            this.packedTiles++;
+        }
+        region.opened = kept;
+        return opened.length - kept.length;
     }
 
     public override has(key: number): boolean {
@@ -320,6 +371,14 @@ function firstRow(rows: Int32Array, tile: number): number {
         else high = middle;
     }
     return low;
+}
+
+/** Whether an object is still what {@link unpack} made of this row, with nothing added to it. */
+function isAsPacked(object: GameObject, key: number, row: number, id: number): boolean {
+    const at = object.getLocation();
+    return object.isMapOriginal() && object.getId() === id && object.getType() === (row >> 2 & 31) && object.getFace() === (row & 3)
+        && at.getX() === (key >> 14 & 16383) && at.getY() === (key & 16383) && at.getZ() === key >> 28
+        && !object.getOwner() && !object.getPrivateArea() && !object.getSpawnedBy() && object.getFlags().length === 0;
 }
 
 function unpack(key: number, row: number, id: number): GameObject {

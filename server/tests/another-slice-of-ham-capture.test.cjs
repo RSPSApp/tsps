@@ -399,6 +399,7 @@ function watchScene(f) {
   wrap("mountSubInterface", (_target, group, _type, options) => ["mount", group, options?.postScripts?.[0].args[1] ?? null]);
   wrap("closeSubInterface", (target) => target === ((161 << 16) | 1) && ["view cleared", 174]);
   wrap("sendCameraMoveTo", (_x, _y, height, rates) => ["camera", height, rates.rate, rates.rate2]);
+  wrap("sendInterfaceScript", (id) => id === 6021 && ["draw distance", ...viewOf(f)]);
   wrap("sendCameraReset", () => ["camera back"]);
   wrap("sendProjectile", (_from, _to, _s, _e, id) => ["projectile", id]);
   wrap("sendSoundEffect", (id, _loops, delay) => ["sound", id, delay]);
@@ -426,16 +427,22 @@ async function meetGenerals(t) {
   return f;
 }
 
+function viewOf(f) {
+  const sender = f.player.getPacketSender();
+  return [sender.getVarbit(4606), sender.getVarbit(18141), sender.getVarp(5589), sender.getVarp(5588)];
+}
+
+const drawChanges = (f) => f.sent.filter(([, what]) => what === "draw distance").map((row) => row.slice(2));
+
 test("a statement during the generals' map wait survives the cancelled meeting", async (t) => {
   const f = await meetGenerals(t);
-  const sender = f.player.getPacketSender();
-  const view = () => [sender.getVarbit(4606), sender.getVarbit(18141), sender.getVarp(5589), sender.getVarp(5588)];
-  assert.deepEqual(view(), [1, 1, 25, 1]);
+  assert.deepEqual(viewOf(f), [1, 1, 25, 1]);
   StatementDialogue.send(f.player, "Another conversation.");
   go(f, 12);
   assert.equal(chatbox(f), 229);
   assert.equal(copy(f), null);
-  assert.deepEqual(view(), [0, 0, 0, 0]);
+  assert.deepEqual(viewOf(f), [0, 0, 0, 0]);
+  assert.deepEqual(drawChanges(f), [[1, 1, 25, 1], [0, 0, 0, 0]]);
   await goOn(f);
   go(f);
   assert.equal(chatbox(f), -1);
@@ -496,6 +503,8 @@ test("the generals: each part waits for its map, and the view fades over the way
   await onTo(f, "Okay.");
   await goOn(f);
   go(f);
+  assert.deepEqual(sentAt(f, "draw distance"), [from, f.tick]);
+  assert.deepEqual(drawChanges(f), [[1, 1, 25, 1], [0, 0, 0, 0]]);
   assert.equal(sentAt(f, "camera back").at(-1), f.tick);
   const floor = core.ItemOnGroundManager.ownedBy(f.player.getUsername());
   assert.deepEqual(floor.map((item) => [item.getItem().getId(), item.getItem().getAmount(), item.getDespawnDelay()]), [[837, 1, 6000], [877, 50, 6000]], "laid once");

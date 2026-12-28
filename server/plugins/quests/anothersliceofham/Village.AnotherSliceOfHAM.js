@@ -39,6 +39,7 @@ const SURFACE_OFFSET = [512, -1920];
 const FOV_CLAMP = 4606, DRAW_DISTANCE_OVERRIDE = 18141;
 const AREA_SOUNDS_OVERRIDE = 5588, AREA_SOUNDS_VOLUME = 5589;
 const SCENE_VOLUME = 25;
+const SET_DRAW_DISTANCE_SCRIPT = 6021;
 
 const VILLAGE_EXIT = [2957, 3507, 0];
 
@@ -160,9 +161,10 @@ module.exports = function createSliceVillage(api, stage, hooks) {
     } else if (!state.view) return;
     const [fov, distance, volume, enabled] = state.view;
     sender.sendVarbit(FOV_CLAMP, on ? 1 : fov);
-    sender.sendVarbit(DRAW_DISTANCE_OVERRIDE, on ? 1 : distance);
     sender.sendConfig(AREA_SOUNDS_VOLUME, on ? SCENE_VOLUME : volume);
     sender.sendConfig(AREA_SOUNDS_OVERRIDE, on ? 1 : enabled);
+    sender.sendVarbit(DRAW_DISTANCE_OVERRIDE, on ? 1 : distance);
+    sender.sendInterfaceScript(SET_DRAW_DISTANCE_SCRIPT);
     if (!on) state.view = null;
   }
 

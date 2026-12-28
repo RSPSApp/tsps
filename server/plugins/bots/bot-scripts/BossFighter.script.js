@@ -84,18 +84,22 @@ const bossFighter = {
   onStart(ctx) {
     const { sdk, state } = ctx;
     state.boss = bossTable(sdk.data, ctx.params.boss);
-    // The trip's list is what the player carries as it starts. Started again part way through a trip, it keeps that trip's fuller list.
+    // The trip's list is what the player carries as it starts. Once it has been in the lair that is used up in part, so until a
+    // restock is done a new start keeps the list, unless the player brought other food, or more.
     const food = Supplies.foodCount(sdk);
-    const underWay = state.packed && (state.visit || state.needsRestock) && Supplies.foodIsFrom(sdk, state.packed);
-    if (!underWay || food >= state.packedFood) {
+    const sameTrip = !!state.packed && state.partUsed && food <= state.packedFood && Supplies.foodIsFrom(sdk, state.packed);
+    if (!sameTrip) {
       state.packed = Supplies.packed(sdk);
       state.packedFood = food;
+      state.partUsed = false;
     }
+    // A restock broken off is finished first.
+    const brokenOff = sameTrip && state.needsRestock && food < state.packedFood;
     state.worn = wornNames(sdk);
     state.kills = 0;
     state.deaths = 0;
     state.diedAt = null;
-    state.needsRestock = food < Math.min(ctx.params.minFood, state.packedFood);
+    state.needsRestock = brokenOff || food < Math.min(ctx.params.minFood, state.packedFood);
     state.visit = Fight.inLair(sdk, bossOf(ctx)) ? Fight.newVisit() : null;
   },
   tasks: [
@@ -112,6 +116,7 @@ const bossFighter = {
       when: (ctx) => Fight.inLair(ctx.sdk, bossOf(ctx)),
       async run(ctx) {
         ctx.state.visit ??= Fight.newVisit();
+        ctx.state.partUsed = true;
         Fight.turn(ctx, bossOf(ctx), skillOf(ctx.params));
         await ctx.sdk.client.actions.waitForTicks(1);
       },
@@ -124,11 +129,8 @@ const bossFighter = {
         ctx.state.visit = null;
         Fight.rest(ctx);
         if (!leaving) noteDeath(ctx);
-        else {
-          // Said before it stops too: a plan starts a finished run again, and that one packs this trip's list, not what is left of it.
-          ctx.state.needsRestock = ctx.params.restock;
-          if (leaving === "kills done" || !ctx.params.restock) return "stop";
-        }
+        else if (leaving === "kills done" || !ctx.params.restock) return "stop";
+        else ctx.state.needsRestock = true;
         await ctx.sdk.client.actions.waitForTicks(1);
         return undefined;
       },
@@ -165,6 +167,7 @@ const bossFighter = {
           return "stop";
         }
         state.needsRestock = false;
+        state.partUsed = false;
         return undefined;
       },
     },

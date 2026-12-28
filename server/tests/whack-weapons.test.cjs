@@ -23,7 +23,9 @@ function wielder(t, itemId) {
   return { f, options, wield };
 }
 
-for (const name of ["SEVERED_LEG_2", "RUBBER_CHICKEN", "GOLDEN_TENCH", "STALE_BAGUETTE"]) {
+// The chicken's and the tench's are the cache's human_rubber_chicken_attack and golden_tench_attack.
+const SWINGS = { SEVERED_LEG_2: POUND, RUBBER_CHICKEN: 1833, GOLDEN_TENCH: 8209, STALE_BAGUETTE: POUND };
+for (const [name, swing] of Object.entries(SWINGS)) {
   test(`${name}: Whack walks up to the player and swings, harmlessly`, async (t) => {
     const { f, options, wield } = wielder(t, h.core.ItemIdentifiers[name]);
     const other = h.actor(t, { at: [AT[0] + 3, AT[1], 0], done: [] }).player;
@@ -41,11 +43,24 @@ for (const name of ["SEVERED_LEG_2", "RUBBER_CHICKEN", "GOLDEN_TENCH", "STALE_BA
     h.ticks(f, 5);
     // Tick 867: the swing and its sound at the wielder's tile, which both players hear, each with a delay of 30.
     const at = swings[0]?.[0], { x, y } = { x: f.player.getLocation().getX(), y: f.player.getLocation().getY() };
-    assert.deepEqual(swings, [[at, POUND, 30]]);
+    assert.deepEqual(swings, [[at, swing, 30]]);
     assert.deepEqual(heard, Array(2).fill([at, WHACK_SOUND, x, y, 0, 1, 30, 10]));
     assert.equal(f.player.getLocation().getDistance(other.getLocation()), 1);
     assert.equal(other.getHitpoints(), hitpoints);
     assert.ok(!f.player.getCombat().getTarget() && !other.getCombat().getAttacker(), "nobody is in combat");
+  });
+}
+
+for (const [name, swing] of Object.entries(SWINGS)) {
+  test(`${name}: an attack on a monster swings it the same way, without the whack's delay`, async (t) => {
+    const { f, wield } = wielder(t, h.core.ItemIdentifiers[name]);
+    wield();
+    const goblin = h.spawn(f, h.core.NpcIdentifiers.GOBLIN, [AT[0] + 1, AT[1], 0]);
+    const swings = [], animate = f.player.performAnimation;
+    f.player.performAnimation = (animation) => { swings.push([animation.getId(), animation.getDelay()]); return animate(animation); };
+    await h.dispatch(f, { type: "npc_option", index: goblin.getIndex(), clickType: 2 });
+    for (let i = 0; i < 5 && !swings.length; i++) h.core.World.process();
+    assert.deepEqual(swings[0], [swing, 0]);
   });
 }
 

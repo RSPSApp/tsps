@@ -7,6 +7,9 @@
  * has a delay of 30, and rubber_chicken_attack (2257) plays at the wielder's tile in the same tick, with the same delay and
  * a range of 10. The other three weapons have no recorded swing: here each uses its own attack animation, with that sound.
  *
+ * The cache has an attack animation of their own for the chicken and the tench, beside the stances they already use
+ * (human_rubber_chicken_ready, golden_tench_ready). They attack monsters with it too. No recording shows either attack.
+ *
  * Not done: the chicken's fumble, whose chance no source gives. Slot 5 is Recruit here (Clans.plugin.js), so that comes
  * back when the weapon goes.
  */
@@ -58,6 +61,9 @@ module.exports = {
     core = api.core;
     const { GOLDEN_TENCH, RUBBER_CHICKEN, SEVERED_LEG_2, STALE_BAGUETTE } = core.ItemIdentifiers;
     weapons = new Set([GOLDEN_TENCH, RUBBER_CHICKEN, SEVERED_LEG_2, STALE_BAGUETTE]);
+    const seq = core.CacheDefinitions.getSeqId.bind(core.CacheDefinitions);
+    api.registerWeaponProfile({ itemIds: [RUBBER_CHICKEN], attackAnimation: seq("human_rubber_chicken_attack") });
+    api.registerWeaponProfile({ itemIds: [GOLDEN_TENCH], attackAnimation: seq("golden_tench_attack") });
     api.onCustomEvent("equipment:changed", ({ player }) => showOption(player));
     api.onCustomEvent("player:option-route", whack);
     api.onPlayerLogin(login);

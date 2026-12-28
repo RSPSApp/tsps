@@ -1,0 +1,203 @@
+// Run after `yarn build`: node --test tests/teleport-error-ends.test.cjs
+// An error part-way through a teleport ends it: the player is free, on the tile they left or the one they went to, and
+// what the teleport costs is taken once. Real logins, world ticks, spells, tablets and jewellery; the step that fails
+// is made to throw.
+process.env.DISABLE_PLAYER_BOTS = "1";
+process.env.NODE_ENV = "test";
+require("./helpers/isolated-plugin-runtime.cjs")("teleport-error-ends");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { before, test } = require("node:test");
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { World } = require("../dist/game/World");
+const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+const HomeTeleport = require("../plugins/combat/HomeTeleportSequence");
+const DeathsOffice = require("../plugins/areas/deathsoffice/Instance.DeathsOffice");
+
+const START = [3222, 3218], LAND = [3100, 3500], VARROCK = [3213, 3424], EDGEVILLE = [3087, 3496];
+const BUSY_VARBIT = 12393, LAW_RUNE = 563, AIR_RUNE = 556, FIRE_RUNE = 554;
+const CAST = 714, REAPPEAR = 715;
+let core, I;
+let next = 0;
+
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  require("./helpers/without-tutorial-island.cjs")();
+  core = PM.getCoreApi();
+  I = core.ItemIdentifiers;
+  core.RegionManager.init();
+  PM.emitServerStartup({});
+  for (const [x, y] of [START, LAND, VARROCK, EDGEVILLE]) core.RegionManager.loadMapFiles(x, y, true);
+});
+
+function channel() {
+  const listeners = [];
+  return {
+    kind: "test", remoteAddress: "127.0.0.1", readyState: 1, connected: true,
+    isOpen() { return this.readyState === 1; }, send: () => true, onData() {}, onError() {},
+    onClose(listener) { listeners.push(listener); },
+    close() {
+      if (this.readyState !== 1) return;
+      this.readyState = 3;
+      this.connected = false;
+      for (const listener of listeners) listener(1006, "");
+    },
+    disconnect() { this.close(); },
+  };
+}
+
+const ticks = (n) => { for (let i = 0; i < n; i++) World.process(); };
+
+/** A player in Lumbridge with a teleport of each kind, and the errors the server logs from then on. */
+async function enter(t) {
+  const socket = channel();
+  const connection = new ClientConnection(socket);
+  const name = `telefail${next++}`;
+  connection.pending = { username: name, credentialName: name, isNewLoginAccount: true, profile: "main", passwordHash: "x",
+    save: null, loginTokens: null, reconnect: false };
+  connection.enterWorld(0, 0);
+  const { player } = connection;
+  player.moveTo(new core.Location(...START, 0));
+  player.needsPlacement = false;
+  PM.emitCustomEvent("account:skip-onboarding", { player });
+  await new Promise((resolve) => setImmediate(resolve));
+  player.getPacketSender().sendInterfaceRemoval();
+  player.getInventory().resetItems();
+  player.getSkillManager().setMaxLevels(core.Skill.MAGIC, 99, false).setCurrentLevel(core.Skill.MAGIC, 99, false);
+  for (const [id, amount] of [[LAW_RUNE, 5], [AIR_RUNE, 15], [FIRE_RUNE, 5], [I.VARROCK_TELEPORT, 3], [I.AMULET_OF_GLORY_4_, 1]]) {
+    player.getInventory().addItem(new core.Item(id, amount));
+  }
+  ticks(3);
+  t.after(() => { t.mock.restoreAll(); socket.close(); ticks(2); });
+  const errors = [];
+  t.mock.method(console, "error", (...args) => { if (args.some((arg) => arg?.message === "step failed")) errors.push(args[0]); });
+  return { player, errors };
+}
+
+const fail = () => { throw new Error("step failed"); };
+/** `object[method]` does its work and then throws, every time. */
+function failAfter(t, object, method) {
+  const real = object[method];
+  t.mock.method(object, method, function (...args) { real.apply(this, args); fail(); });
+}
+/** The player's animation `id` throws, every time. */
+function failOn(t, player, id) {
+  const real = player.performAnimation;
+  t.mock.method(player, "performAnimation", function (animation) {
+    if (animation?.getId() === id) fail();
+    return real.call(this, animation);
+  });
+}
+
+function assertFree(player, [x, y], label) {
+  const at = player.getLocation();
+  assert.deepEqual([at.getX(), at.getY()], [x, y], `${label}: where they are`);
+  assert.deepEqual({
+    teleporting: player.isTeleportingReturn(), busy: player.busy(), untargetable: player.isUntargetable(),
+    held: player.getMovementQueue().isMovementBlocked(), busyVarbit: player.getPacketSender().getVarbit(BUSY_VARBIT),
+    task: core.TaskManager.hasActiveTask(player, "TeleportTask"),
+  }, { teleporting: false, busy: false, untargetable: false, held: false, busyVarbit: 0, task: false }, label);
+}
+
+const amount = (player, id) => player.getInventory().getAmount(id);
+const varrockSpell = (player) => core.SpellTeleports.handleSelf(player, "varrock teleport");
+
+function use(player, itemId, option) {
+  const slot = player.getInventory().getSlotForItemId(itemId);
+  const clickType = core.CacheDefinitions.getItem(itemId).inventoryActions.indexOf(option) + 1;
+  assert.ok(clickType > 0, `${option} on ${itemId}`);
+  PM.emitItemAction({ player, itemId, slot, item: player.getInventory().getItems()[slot], option, clickType, handled: false });
+}
+const breakTablet = (player) => use(player, I.VARROCK_TELEPORT, "Break");
+
+test("a spell whose first tick fails doesn't move the player, who can cast again", async (t) => {
+  const { player } = await enter(t);
+  failAfter(t, player.getPacketSender(), "sendTeleportDestination");
+  assert.throws(() => varrockSpell(player), /step failed/, "the error still reaches the caller");
+  assertFree(player, START, "after the error");
+  assert.equal(amount(player, LAW_RUNE), 4, "one cast's runes");
+  ticks(8);
+  assertFree(player, START, "8 ticks later");
+  player.getPacketSender().sendTeleportDestination.mock.restore();
+  varrockSpell(player);
+  ticks(6);
+  const at = player.getLocation();
+  assert.ok(Math.abs(at.getX() - VARROCK[0]) <= 2 && Math.abs(at.getY() - VARROCK[1]) <= 2, "the next cast lands in Varrock");
+});
+
+test("a spell whose landing fails before the move leaves the player where they were", async (t) => {
+  const { player, errors } = await enter(t);
+  varrockSpell(player);
+  failOn(t, player, core.Animation.DEFAULT_RESET_ANIMATION.getId());
+  ticks(8);
+  assert.equal(errors.length, 1, "logged once");
+  t.mock.restoreAll();
+  assertFree(player, START, "after the error");
+  assert.equal(amount(player, LAW_RUNE), 4, "one cast's runes");
+});
+
+test("a tablet that fails as it is used up takes one tablet", async (t) => {
+  const { player, errors } = await enter(t);
+  failAfter(t, player.getInventory(), "deleteNumber");
+  breakTablet(player);
+  ticks(8);
+  assert.equal(amount(player, I.VARROCK_TELEPORT), 2, "one of the three");
+  assert.equal(errors.length, 1, "logged once");
+  assertFree(player, START, "after the error");
+});
+
+test("jewellery whose charge fails after the landing takes one charge, and the player can walk off", async (t) => {
+  const { player, errors } = await enter(t);
+  use(player, I.AMULET_OF_GLORY_4_, "Rub");
+  const menu = MultiChatboxPrompt.getPending(player);
+  MultiChatboxPrompt.handleInterfaceActionClick({ player, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID,
+    slot: menu.options.findIndex((option) => /^Edgeville/.test(option)) + 1 });
+  failAfter(t, player.getInventory(), "refreshItems");
+  ticks(8);
+  assert.equal(amount(player, I.AMULET_OF_GLORY_3_), 1, "one charge");
+  assert.equal(errors.length, 1, "logged once");
+  assertFree(player, EDGEVILLE, "after the error");
+  player.moveTo(new core.Location(...LAND, 0));
+  ticks(3);
+  assertFree(player, LAND, "not pulled back");
+});
+
+test("an arrival that takes hold of the player and then fails keeps its hold", async (t) => {
+  const { player, errors } = await enter(t);
+  core.TeleportHandler.teleport(player, new core.Location(...LAND, 0), core.TeleportType.LUNAR, false, () => {
+    player.getMovementQueue().setBlockMovement(true);
+    fail();
+  });
+  ticks(8);
+  assert.equal(errors.length, 1, "run once");
+  assert.equal(player.isTeleportingReturn(), false);
+  assert.equal(player.getMovementQueue().isMovementBlocked(), true, "the arrival's own hold");
+});
+
+test("an item's own cast that fails on any tick lets go of the player", async (t) => {
+  const cast = HomeTeleport.castOf({ steps: [[0, CAST], [3, REAPPEAR]], lockTick: 0, landTick: 3, combatInterrupts: false });
+  const start = (player, onArrival = null) =>
+    HomeTeleport.startItemTeleport(core, player, new core.Location(...LAND, 0), onArrival, cast);
+  const first = (await enter(t)).player;
+  failOn(t, first, CAST);
+  assert.throws(() => start(first), /step failed/);
+  assertFree(first, START, "the first tick");
+  assert.equal(HomeTeleport.isCasting(first), false, "no cast is left to refuse the next");
+
+  const landing = (await enter(t)).player;
+  failOn(t, landing, REAPPEAR);
+  start(landing);
+  ticks(6);
+  assertFree(landing, START, "the landing tick");
+});
+
+test("Death's portal lets go of a player its move failed for", async (t) => {
+  const { player, errors } = await enter(t);
+  DeathsOffice.throughPortal(player, fail);
+  ticks(6);
+  assert.equal(errors.length, 1, "logged once");
+  assertFree(player, START, "after the error");
+});

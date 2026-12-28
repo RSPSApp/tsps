@@ -18,6 +18,9 @@ before(async () => {
   const api = PluginManager.createApi("TeleotherTest");
   require("../plugins/combat/Teleother.plugin").register(api);
   api.onCustomEvent("player:can-answer", require("../plugins/bots/Spawn.Bots").answerForBot);
+  api.onCustomEvent("quest:get-stage", (request) => {
+    if (request.key === "lunar_diplomacy") request.stage = request.player.getAttribute("test:lunar-stage") ?? 0;
+  });
   mock.method(core.World, "getProcessCycle", () => cycle);
 });
 
@@ -248,6 +251,20 @@ test("a Tele Group spell doesn't ask players with Accept Aid off, further than a
   assert.deepEqual(teleported.map(([name]) => name), ["Mage"]);
   assert.deepEqual([asked, noAid, far, busy, bot].map(({ player }) => player.getInterfaceId()), [326, -1, -1, 12, -1]);
   assert.equal(strings.get(asked.player)[core.CacheDefinitions.getComponentId("teleport_other:teleport_location")], "Ice Plateau (deep Wilderness)");
+});
+
+test("Tele Group Moonclan asks only players who have been to Lunar Isle, and the other Tele Group spells ask everyone", (t) => {
+  for (const [spell, expected] of [["Tele Group Moonclan", [-1, 326, 326]], ["Tele Group Khazard", [326, 326, 326]]]) {
+    const caster = actor(t, "Mage");
+    // Lunar Diplomacy: finding the ship's symbols, landed on the island, complete.
+    const others = [120, 125, 190].map((stage) => {
+      const other = actor(t, `Stage${stage}`, 3201);
+      other.player.setAttribute("test:lunar-stage", stage);
+      return other;
+    });
+    castGroup(t, spell, caster, others);
+    assert.deepEqual(others.map(({ player }) => player.getInterfaceId()), expected, spell);
+  }
 });
 
 test("the teleport is checked again at a passenger's Accept", async (t) => {

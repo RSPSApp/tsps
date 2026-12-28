@@ -119,6 +119,7 @@ const LETTER = Object.freeze({
 
 function register(api, common) {
   const { questStartMessage, startTranscript, loadTranscripts, getRegisteredQuests } = require("../QuestRuntime");
+  const { settleAtShutdown } = require("../QuestShutdown");
   const { PAGE, STAGE, NPC, ITEM } = common;
   const { Skill } = api.core;
 
@@ -333,7 +334,9 @@ function register(api, common) {
     });
     watch();
   }
-  api.onPlayerLogout(({ player }) => { if (handingIn.has(player)) complete(player); });
+  const finishHandIn = (player) => { if (handingIn.has(player)) complete(player); };
+  api.onPlayerLogout(({ player }) => finishHandIn(player));
+  settleAtShutdown(api, finishHandIn);
 
   let effects = null;
   function table() {

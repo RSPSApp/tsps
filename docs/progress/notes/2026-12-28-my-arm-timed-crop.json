@@ -1,0 +1,40 @@
+{
+  "item": "Quests/My Arm's Big Adventure",
+  "note": "2026-12-28: the crop, the spade and the harvest XP follow the recordings (rsprox 243/974863 ticks 14264-14888, the same in 243/975956 ticks 7055-7497). The planted tubers shoot up (patch varbit 2799 from 9 to 13) three ticks into the troll child's \"Ooh. Food for me?\" and are ripe (15) as the Giant Roc dies; before, the patch looked freshly planted until the harvest. My Arm has the player's spade from the Farming XP message until his thanks, and gives it back in the same slot. Each of his eleven picks pays 45 Farming XP, 495 in all, four ticks apart; before, 315 (the Wiki's 45 x 7) came at once. Ours: a harvest cut short gives the spade back and pays the remaining picks at once, at the next login after a crash; a spade that no longer fits is left at the player's feet. my-arms-soil-patch and my-arms-cutscene-cast run by the author: pass.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "my-arm-timed-crop",
+        "name": "My Arm's crop, his harvest and the spade",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:eb4e408053f84799a9a0ba42c756d1dd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 464",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The crop grows during the fight; eleven picks of 45 Farming experience, four ticks apart; the spade is taken and given back (t14264-t14888)."
+            ]
+          },
+          {
+            "id": "rsprox.com:7518ba2c9d134dc38dd784322449a64d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 621",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same (t7055-t7497)."
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/tests/my-arms-soil-patch.test.cjs"
+  ]
+}

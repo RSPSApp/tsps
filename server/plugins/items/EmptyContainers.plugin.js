@@ -9,13 +9,17 @@
 //   and bucket_ultracompost (20261111T230428, ticks 172, 175).
 // - "You remove the burnt pie from the pie dish.", no sound, on "Empty Dish" (op2): burnt_pie
 //   (rsprox.com 59b9a591b952437e98783e98c154aecb, tick 432).
+// - Burnt stew, curry, egg, onion, mushroom and gnomebowl: the Wiki's page of each says it is emptied to get the bowl or
+//   the mould back. No recording found shows one, so the line and the silence are ours, as the burnt pie's.
 // - Pot of cornflour (chickenquest_pot_cornflour) asks first: chatmenu "Are you sure you want to empty that pot?"
 //   Yes|No. No closes it; Yes closes it, sends "You empty the contents of the pot on the floor." as a game message
 //   with no sound, and the empty pot goes to the first free slot (20261111T230428, ticks 156-164).
 // - Dynamite pot, dynamite and dynamite(p): ours, as a pot of flour. The cache and the Wiki give each an Empty and no
 //   recording found shows it.
+// - Cup of water: "You empty the contents of the cup on the floor." with sound 2401 (rsprox 241/911483, tick 558).
+// - Jug of vinegar and pot of vinegar: ours, as a jug of water with the pot's line. No recording found shows them.
 // - Bucket of bloodwood sap: ours, as a bucket of milk. I found no recording of it on rsprox.net or rsprox.com.
-// Potions and other vials empty in Potions.plugin.js; sacks and baskets in farming/Services.Farming.js.
+// Pots of tea empty in construction/Tea.Construction.js. Potions and other vials empty in Potions.plugin.js; sacks and baskets in farming/Services.Farming.js.
 
 const BUCKET_FLOOR_MESSAGE = "You empty the contents of the bucket on the floor.";
 const POT_FLOOR_MESSAGE = "You empty the contents of the pot on the floor.";
@@ -40,11 +44,20 @@ const EMPTYABLE_CONTAINERS = [
   { name: "Dynamite", empty: "pot_empty", message: POT_FLOOR_MESSAGE, sound: POT_FLOUR_EMPTY_SOUND },
   { name: "Dynamite(p)", empty: "pot_empty", message: POT_FLOOR_MESSAGE, sound: POT_FLOUR_EMPTY_SOUND },
   { name: "Jug of water", empty: "jug_empty", message: "You empty the contents of the jug on the floor.", sound: LIQUID_EMPTY_SOUND },
+  { name: "Jug of vinegar", empty: "jug_empty", message: "You empty the contents of the jug on the floor.", sound: LIQUID_EMPTY_SOUND },
+  { name: "Pot of vinegar", empty: "pot_empty", message: POT_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
+  { name: "Cup of water", empty: "cup_empty", message: "You empty the contents of the cup on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Bowl of water", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Damiana water", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Damiana tea", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Plant cure", empty: "vial_empty", message: "You empty the contents of the vial on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Burnt pie", option: "Empty Dish", empty: "piedish", message: "You remove the burnt pie from the pie dish." },
+  { name: "Burnt stew", option: "Empty Bowl", empty: "bowl_empty", message: "You remove the burnt stew from the bowl." },
+  { name: "Burnt curry", option: "Empty Bowl", empty: "bowl_empty", message: "You remove the burnt curry from the bowl." },
+  { name: "Burnt gnomebowl", option: "Empty Bowl", empty: "gnomebowl_mould", message: "You remove the burnt gnomebowl from the mould." },
+  { name: "Burnt egg", empty: "bowl_empty", message: "You remove the burnt egg from the bowl." },
+  { name: "Burnt onion", empty: "bowl_empty", message: "You remove the burnt onion from the bowl." },
+  { name: "Burnt mushroom", empty: "bowl_empty", message: "You remove the burnt mushroom from the bowl." },
 ];
 const CONTAINERS_BY_NAME = new Map(EMPTYABLE_CONTAINERS.map((container) => [container.name, container]));
 
@@ -84,7 +97,7 @@ function confirmEmptyCornflour(player, itemId) {
 
 module.exports = {
   name: "EmptyContainers",
-  description: "Empty option on filled buckets, pots, jugs, bowls and plant cure, and Empty Dish on a burnt pie: leaves the empty container and sends the captured message and sound.",
+  description: "Empty option on filled buckets, pots, jugs, bowls and plant cure, and on burnt food in a dish, bowl or mould: leaves the empty container and sends the captured message and sound.",
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;

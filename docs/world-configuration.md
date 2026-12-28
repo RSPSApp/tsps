@@ -870,7 +870,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `ElementalTomes` | Elemental Tomes | items | yes | Tomes of fire and water: charged with burnt or soaked pages, boosting spell damage and saving runes, with page-storing and bank options, and the plinths that reinvigorate desiccated pages into tome pages. (members only) |
 | `ElementalStaves` | ElementalStaves | items | yes | Elemental staves, battlestaves, the Kodai wand, the twinflame staff, the Shadowflame quadrant and the Devil's element supply their element's runes to spells automatically. |
 | `Emblems` | Emblems | items | yes | Mysterious emblems: they downgrade a tier when you die to a player and are dropped on the ground instead of kept. |
-| `EmptyContainers` | EmptyContainers | items | yes | Empty option on filled buckets, pots, jugs, bowls and plant cure, and Empty Dish on a burnt pie: leaves the empty container and sends the captured message and sound. |
+| `EmptyContainers` | EmptyContainers | items | yes | Empty option on filled buckets, pots, jugs, bowls and plant cure, and on burnt food in a dish, bowl or mould: leaves the empty container and sends the captured message and sound. |
 | `EnchantedLyre` | EnchantedLyre | items | yes | Enchanted lyres: teleports to Rellekka, Waterbirth Island, Neitiznot and Jatizso, for a charge each unless the lyre is imbued. (members only) |
 | `EquipmentRepair` | EquipmentRepair | items | yes | Repairs damaged Barrows and Moon equipment at Bob, Aneirin, Dunstan, Tindel Marchant, the Void Knights' smith squire and the house armour repair stand, on one menu, with Smithing experience at the stand. |
 | `EscapeCrystal` | EscapeCrystal | items | yes | The escape crystal outside the Theatre of Blood and Tombs of Amascut: teleport, firing on a hit and where it works. |
@@ -1142,7 +1142,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Killerwatt` | Killerwatt | npcs | yes | Killerwatts grow into their armed form when clicked, chase on a melee first attack, and answer at range with magical ranged attacks; hits are re-rolled to the Wiki's boots maxima. (members only) |
 | `LostProperty` | LostProperty | npcs | yes | Adds the Lost Property interface of Perdu and Chris, which sells back quest and diary rewards only to players who have unlocked them. |
 | `LumbridgeGuide` | LumbridgeGuide | npcs | yes | Plays the Lumbridge Guide's live dialogue and answers its conditions: first or later greeting, owed experience, and the Amulet of the Eye recovery. |
-| `MagicalMelee` | MagicalMelee | npcs | yes | Banshees, icefiends, pyrefiends, pyrelords, bloodvelds and jellies, with their superiors, roll their melee against Magic defence. |
+| `MagicalMelee` | MagicalMelee | npcs | yes | Banshees, icefiends, pyrefiends, pyrelords, bloodvelds and jellies, with their superiors, roll their melee against Magic defence; dust devils and choke devils against Ranged defence. |
 | `MakeOverMage` | MakeOverMage | npcs | yes | Makeover Mage and the ::makeover command: change body kits and colours, pick pronouns, unlock Halloween skins and demonic red skin; new accounts see it at creation. |
 | `Makeover` | Makeover | npcs | yes | Opens the clothes, hair and shoe makeover interface that providers use, with live previews and restore-on-cancel. |
 | `MartinThwait` | MartinThwait | npcs | yes | Martin Thwait's Lost and Found needs 50 Thieving and 50 Agility, or 99 Thieving, on Talk-to and Trade. |

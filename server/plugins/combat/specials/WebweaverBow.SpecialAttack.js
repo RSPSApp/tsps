@@ -25,7 +25,7 @@ module.exports = function registerWebweaverBowSpecialAttack(api) {
       CombatSpecial.drain(character, DRAIN);
       super.start(character, target);
       character.performAnimation(SPECIAL_ANIMATION);
-      character.performGraphic(SPECIAL_VFX);
+      character.performGraphicInSlot(1, SPECIAL_VFX); // the launch graphic's slot, whose place it takes (rsprox 237/4096 t215)
     }
 
     handleAfterHitEffects(hit) {

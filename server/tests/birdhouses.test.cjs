@@ -240,3 +240,16 @@ test("scroll-box clue drops deliver the empty nest to inventory and count it onc
     [core.ChatType.SPAM, "You dismantle and discard the trap, retrieving a nest, 10 dead birds, 30 feathers and 369 Hunter XP."],
   ]);
 });
+
+test("the Imcando hammer makes a birdhouse, used on the logs or carried (Wiki: Imcando hammer)", () => {
+  for (const [used, hammer] of [[I.IMCANDO_HAMMER, I.IMCANDO_HAMMER], [I.CHISEL, I.IMCANDO_HAMMER_OFF_HAND_]]) {
+    const f = fixture();
+    f.inventory.setItem(0, new core.Item(I.LOGS));
+    f.inventory.setItem(1, new core.Item(hammer));
+    f.inventory.setItem(2, new core.Item(I.CHISEL));
+    f.inventory.setItem(3, new core.Item(I.CLOCKWORK));
+    Birdhouses.craft({player: f.player, usedItemId: used, usedWithItemId: I.LOGS, handled: false});
+    for (let i = 0; i < 3; i++) { C.H.tick++; C.processActions(); }
+    assert.equal(f.inventory.getAmount(I.BIRD_HOUSE), 1, `${used} on the logs`);
+  }
+});

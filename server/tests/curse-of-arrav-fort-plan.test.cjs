@@ -252,3 +252,61 @@ test("leaving the views: logging out, dying and being taken elsewhere", async (t
     assert.deepEqual([h.stage(again), varbit(again)], [42, 42], String(stage));
   }
 });
+
+test("a bookcase below the fort holds the first Mahjarrat notes once, and says so when the pack is full (Wiki)", async (t) => {
+  const NOTES = 30318, BOOKCASE = 50507, BOOKCASE_AT = [2812, 10263];
+  h.core.RegionManager.loadMapFiles(...BOOKCASE_AT);
+  // Beside it, wherever the map leaves room.
+  const beside = [[1, 0], [-1, 0], [0, -1], [0, 1]].map(([x, y]) => [BOOKCASE_AT[0] + x, BOOKCASE_AT[1] + y, 0])
+    .find(([x, y, z]) => !h.core.RegionManager.blocked(new h.core.Location(x, y, z), null));
+  const f = actor(t, 58, beside);
+  await h.clickObject(f, BOOKCASE, BOOKCASE_AT);
+  assert.equal(h.shown(f)?.text, "You search the bookcase and find some interesting-looking notes.");
+  assert.equal(has(f, NOTES), 1);
+  await h.continueLine(f);
+  await h.clickObject(f, BOOKCASE, BOOKCASE_AT);
+  assert.equal(has(f, NOTES), 1, "one copy");
+
+  const full = actor(t, 58, beside, Array(28).fill(SHARK));
+  await h.clickObject(full, BOOKCASE, BOOKCASE_AT);
+  assert.match(h.shown(full)?.text, /but you don't have enough room to take them\.$/);
+  assert.equal(has(full, NOTES), 0);
+});
+
+test("Read opens Zemouregal's notes in the long scroll, with what the player's own quests add", async (t) => {
+  const read = (f, itemId) => {
+    const scripts = [];
+    const sender = f.player.getPacketSender();
+    const send = sender.sendClientScript;
+    sender.sendClientScript = (...args) => { scripts.push(args); return send.apply(sender, args); };
+    const slot = f.player.getInventory().getSlotForItemId(itemId);
+    h.PM.emitItemAction({ player: f.player, item: f.player.getInventory().getItems()[slot], itemId, slot, clickType: 1, option: "Read", handled: false });
+    sender.sendClientScript = send;
+    assert.equal(f.player.getInterfaceId(), 625);
+    sender.sendInterfaceRemoval();
+    const [, title, text] = scripts.find(([script]) => script === 418);
+    return { title, text };
+  };
+  const f = actor(t, 58, BY_ARRAV, [30318, 30319]);
+  const first = read(f, 30318), second = read(f, 30319);
+  assert.equal(first.title, "Zemouregal's Notes - Part I");
+  assert.ok(first.text.startsWith("<col=000080>Notes on my fellow Mahjarrat</col><br><br><col=800000>Akthanakos</col><br><br>This is an individual"));
+  assert.ok(first.text.endsWith("I'm ashamed to even call him a Mahjarrat."));
+  assert.doesNotMatch(first.text, /has re-emerged|champion is free|Hazeel is back in play/);
+  assert.equal(second.title, "Zemouregal's Notes - Part II");
+  assert.ok(second.text.includes("<col=800000><str>Ralvash</str></col><br><br><str>An individual of average power."));
+  assert.ok(second.text.endsWith("This is me. I am amazing."));
+  assert.doesNotMatch(second.text, /found the Stone|Sliske has reappeared/);
+
+  const finished = (key, attributes = {}) => {
+    const g = h.actor(t, { stage: 58, at: BY_ARRAV, items: [30318, 30319], attributes, done: [...DONE, key] });
+    return read(g, 30318).text + read(g, 30319).text;
+  };
+  assert.match(finished("enakhras_lament"), /Akthanakos has re-emerged.*Enakhra has re-emerged at last/s);
+  assert.match(finished("desert_treasure_i"), /Zaros's champion is free/);
+  assert.match(finished("while_guthix_sleeps"), /found the Stone/);
+  assert.match(finished("desert_treasure_ii"), /Sliske has reappeared/);
+  assert.match(finished("hazeel_cult", { "quest.hazeel_cult.side": 1 }), /Hazeel is back in play/);
+  assert.doesNotMatch(finished("hazeel_cult", { "quest.hazeel_cult.side": 0 }), /Hazeel is back in play/);
+  assert.match(finished("secrets_of_the_north"), /Hazeel is back in play/);
+});

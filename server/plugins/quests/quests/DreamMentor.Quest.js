@@ -107,6 +107,7 @@ module.exports = function registerDreamMentorQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const { refuseTeleport, silenceEscapes } = require("../lunardiplomacy/Dream.LunarDiplomacy");
+  const { hammerIds } = require("../../items/Hammers");
   const registerCave = require("../dreammentor/Cave.DreamMentor");
   const createCyrisusBank = require("../dreammentor/Bank.DreamMentor");
 
@@ -211,7 +212,6 @@ module.exports = function registerDreamMentorQuest(api) {
   const DREAMY_LAMP_ITEM_ID = ItemIdentifiers.DREAMY_LAMP; // 11157
   const GOUTWEED_ITEM_ID = ItemIdentifiers.GOUTWEED; // 3261
   const ASTRAL_RUNE_ITEM_ID = ItemIdentifiers.ASTRAL_RUNE; // 9075
-  const HAMMER_ITEM_ID = ItemIdentifiers.HAMMER; // 2347
   const PESTLE_ITEM_ID = ItemIdentifiers.PESTLE_AND_MORTAR; // 233
   const TINDERBOX_ITEM_ID = ItemIdentifiers.TINDERBOX; // 590
   const VIAL_ITEM_IDS = new Set([VIAL_EMPTY_ITEM_ID, VIAL_WATER_ITEM_ID, VIAL_HERB_ITEM_ID]);
@@ -1648,7 +1648,7 @@ module.exports = function registerDreamMentorQuest(api) {
       if (stageOf(player) === STAGE_VIAL) setStage(player, STAGE_POTION);
       return true;
     }
-    if (pair.has(HAMMER_ITEM_ID) && pair.has(ASTRAL_RUNE_ITEM_ID)) {
+    if (hammerIds(api.core).some((id) => pair.has(id)) && pair.has(ASTRAL_RUNE_ITEM_ID)) {
       event.handled = true;
       if (!held(player, ASTRAL_RUNE_ITEM_ID)) return true;
       // A rune taken from a larger stack frees no slot, and `adds` drops what has no room.

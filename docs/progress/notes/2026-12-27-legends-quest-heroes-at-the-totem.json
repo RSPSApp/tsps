@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Legends' Quest",
+  "note": "2026-12-27, branch fix/legends-quest-heroes-rsprox-parity: the totem on the dark path as recorded. Nezikchened appears near the player, speaks for 18 ticks and is gone as a hero comes; the hero's lines, his end, the hold on the player and the demon's return with the whole speech have the recorded words and ticks (rsprox.com e3c9417b978a45c0ba8c3d662e8fe1f9 t2186-2554, fa746e61c0834004a78ca44d04ed3a17 t7889-8161). Four hits land at each handoff. On his last return three land on release and one a tick later. Only San and Irvig swing during their farewells. A forced move ends the fight and preserves credit. Ours: each hero stays beaten by himself and however he is brought to 0, the tile he and they appear on, and departure at 21 tiles from the current actor or 1,001 ticks of combat. A server stop that is called off during a hero's last lines, the gap before the demon is back or his own last lines ends the fight, and the totem resumes it. Verified by server/tests/legends-quest-heroes.test.cjs and legends-quest-demon.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/legendsquest/Demon.LegendsQuest.js",
+    "server/plugins/quests/legendsquest/Yommi.LegendsQuest.js",
+    "server/tests/legends-quest-heroes.test.cjs",
+    "server/tests/legends-quest-demon.test.cjs"
+  ]
+}

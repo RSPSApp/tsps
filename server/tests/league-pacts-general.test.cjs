@@ -480,14 +480,19 @@ test("prayer penetration: value% of what a protection prayer blocks gets through
   assert.equal(damage.getDamage(), 50, "a praying NPC blocks it all; 50% of that gets through");
 
   core.PrayerHandler.isActivated = () => false;
-  randoms([0.49]);
+  randoms([0]);
   const pluginPrayer = rollEvent(pacts, target, core.CombatType.MELEE);
   hooks.onCombatHitRoll(pluginPrayer);
-  assert.equal(pluginPrayer.bypassProtectionPrayer, true, "a plugin's prayer: bypassed on half the rolls");
-  randoms([0.5]);
-  const blocked = rollEvent(pacts, target, core.CombatType.MELEE);
-  hooks.onCombatHitRoll(blocked);
-  assert.equal(blocked.bypassProtectionPrayer, false);
+  assert.equal(pluginPrayer.bypassProtectionPrayer, false, "a plugin's prayer is never bypassed by chance: the plugin asks for the share");
+  assert.equal(pluginPrayer.forceAccurate, false, "the accuracy roll is untouched");
+  const PrayerPenetration = require("../plugins/combat/PrayerPenetration");
+  const asker = { emitCustomEvent: (name, payload) => { for (const handler of custom[name] ?? []) handler(payload); } };
+  const strike = (attacker) => new core.PendingHit(attacker, target, core.CombatFactory.MELEE_COMBAT, { delay: 0, rollAccuracy: false, damage: 40 });
+  const share = strike(pacts);
+  assert.equal(PrayerPenetration.cut(asker, target, share), true);
+  assert.equal(PrayerPenetration.cut(asker, target, share), true, "asked again as it lands");
+  assert.equal(share.getTotalDamage(), 20, "50% of every hit, cut once");
+  for (const other of others) assert.equal(PrayerPenetration.cut(asker, target, strike(other)), false);
 
   core.PrayerHandler.isActivated = () => true;
   const victim = character("penetration-victim");

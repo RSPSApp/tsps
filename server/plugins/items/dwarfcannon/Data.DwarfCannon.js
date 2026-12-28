@@ -23,9 +23,9 @@ const VARBIT = {
 };
 /**
  * mcannon_world: the world the cannon stands on, modulo 128. The buff bar shows the cannon's ammo
- * only while it matches the client's own world (map_world % 128), and the client reports world 301.
+ * only while it matches the client's own world (map_world % 128), GameConstants.WORLD_NUMBER.
  */
-const WORLD = 301 % 128;
+const WORLD_MODULUS = 128;
 const FIRING_FLAG = 1 << 20;
 
 const SOUND = { SETUP: 2876, TURN: 2877, FIRE: 1667, REPAIR: 1770, PICK_UP: 2581 };
@@ -98,6 +98,6 @@ function inZone(direction, dx, dy) {
 }
 
 module.exports = {
-  DIRECTIONS, VARP, VARBIT, WORLD, FIRING_FLAG, SOUND, SETUP_ANIMATION, REPAIR_ANIMATION, SETUP_TICKS,
+  DIRECTIONS, VARP, VARBIT, WORLD_MODULUS, FIRING_FLAG, SOUND, SETUP_ANIMATION, REPAIR_ANIMATION, SETUP_TICKS,
   CAPACITY, MAX_HIT, RANGED_XP_PER_DAMAGE, PROJECTILE, BREAK_TICKS, LOSE_TICKS, ZONES, NO_CANNON_NPCS, inZone,
 };

@@ -283,7 +283,7 @@ function saveRun(run, { id, name, description, category } = {}) {
   const plan = {
     id, name: name ?? id, description: description ?? (base.auto ? "" : base.description ?? ""),
     ...((category ?? base.category) ? { category: category ?? base.category } : {}),
-    ...(base.trigger ? { trigger: base.trigger } : {}), ...(record.onDeath ? { onDeath: record.onDeath } : {}), ...(record.onKill ? { onKill: record.onKill } : {}), ...(record.onOutOfFood ? { onOutOfFood: record.onOutOfFood } : {}), ...Object.fromEntries(Plans.BOT_FLAGS.filter((flag) => typeof record[flag] === "boolean").map((flag) => [flag, record[flag]])), ...(record.retry ? { retry: record.retry } : {}), rows: record.rows.map(rowOf),
+    ...(base.trigger ? { trigger: base.trigger } : {}), ...((record.onDeath ?? null) !== null ? { onDeath: record.onDeath } : {}), ...(record.onKill ? { onKill: record.onKill } : {}), ...(record.onOutOfFood ? { onOutOfFood: record.onOutOfFood } : {}), ...Object.fromEntries(Plans.BOT_FLAGS.filter((flag) => typeof record[flag] === "boolean").map((flag) => [flag, record[flag]])), ...(record.retry ? { retry: record.retry } : {}), rows: record.rows.map(rowOf),
   };
   return save(plan);
 }

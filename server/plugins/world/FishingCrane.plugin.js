@@ -21,7 +21,8 @@
  * the Wiki documents the checks and the success line, not those wording details.
  */
 
-const HAMMERS = [2347, 2348];
+const { holdsHammer } = require("../items/Hammers");
+
 const PLANKS = [960, 8778, 8780, 8782];
 const NAILS = [4819, 4820, 4821, 4822, 4823, 4824];
 const BROKEN = 27555;
@@ -108,7 +109,7 @@ function supplies(player, selectedPlank) {
     player.sendMessage(MESSAGES.level);
     return 0;
   }
-  if (amount(player, HAMMERS) <= 0) {
+  if (!holdsHammer(core, player)) {
     player.sendMessage(MESSAGES.hammer);
     return 0;
   }
@@ -287,7 +288,7 @@ module.exports = {
     attach(pluginApi);
   },
   _test: {
-    HAMMERS, PLANKS, NAILS, BROKEN, REPAIRED, LEVEL, PLANKS_PER_REPAIR, NAILS_PER_REPAIR,
+    PLANKS, NAILS, BROKEN, REPAIRED, LEVEL, PLANKS_PER_REPAIR, NAILS_PER_REPAIR,
     ATTEMPT_TICKS, RETRY_LOCK_TICKS, SHARE_RADIUS, MESSAGES,
     amount, take, plankType, successChance, repair, attempt, complete, replaceRepaired, processTick,
     sessions, lastAttempt, cleanup,

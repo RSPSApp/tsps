@@ -31,7 +31,7 @@ const common = require("./Common.SeaCombat");
 const cargo = require("../Cargo.Sailing");
 const facilities = require("../BoatFacilities.Sailing");
 const Effects = require("./Effects.SeaCombat");
-const { animateDeckLoc, playSound, HANDS_TAKEN_EVENTS } = require("../SailingContent.Sailing");
+const { animateDeckLoc, boatViewers, playSound, HANDS_TAKEN_EVENTS } = require("../SailingContent.Sailing");
 const { STAT } = require("../crew/Common.Crew");
 
 const ANIM = Object.freeze({ ENGAGE: 13325, ATTACK: 13326, IDLE: 13327 });
@@ -246,7 +246,7 @@ function later(entity, ticks, action) {
   })());
 }
 
-/** Everyone who should see a deck loc's animation: the captain and those who see them. */
+/** The cannon's own animation, for the captain and everyone who sees the boat. */
 function animateCannon(gunner, animId) {
   animateDeckLoc(gunner.captain, gunner.boat, gunner.loc, animId);
 }
@@ -281,10 +281,11 @@ function fire(gunner, { npc, ship, onShipHit } = {}) {
   gunner.actor.performAnimation(new Animation(ANIM.ATTACK));
   animateCannon(gunner, LOC_ANIM.ATTACK);
   const flash = new Graphic(GRAPHIC_FIRE0 + ((gunner.loc.rotation ?? 1) & 3));
-  for (const viewer of viewers(gunner)) viewer.getPacketSender().sendGraphic(flash, cannonDeckTile(gunner));
+  const viewers = boatViewers(gunner.captain, gunner.boat);
+  for (const viewer of viewers) viewer.getPacketSender().sendGraphic(flash, cannonDeckTile(gunner));
   new Projectile(from, npc ? Projectile.centreOf(npc) : end, npc ?? null, ammo.ball.projectile, 0, cycles,
     PROJECTILE.startHeight, Math.round(impactHeight / PROJECTILE_HEIGHT_SCALE), null)
-    .withAngle(PROJECTILE.angle).withProgress(PROJECTILE.progress).sendProjectile();
+    .withAngle(PROJECTILE.angle).withProgress(PROJECTILE.progress).withViewers(viewers).sendProjectile();
   const hitTicks = Math.max(1, Math.floor(cycles / 30));
   const damage = rollDamage(gunner, ammo.ball, npc);
   const sender = gunner.captain.getPacketSender();
@@ -339,11 +340,6 @@ function noAmmo(gunner) {
   common.spam(gunner.captain, CREW_NO_AMMO);
   const lines = require("../crew/Lines.Crew");
   if (!lines.say(gunner.actor, gunner.crew.crew, "noAmmo")) gunner.actor.forceChat(CREW_NO_AMMO_LINE);
-}
-
-function viewers(gunner) {
-  const player = gunner.captain;
-  return [player, ...player.getLocalPlayers().filter((other) => other.getLocalPlayers().includes(player))];
 }
 
 /** The gunner the player is, if they man a cannon. */

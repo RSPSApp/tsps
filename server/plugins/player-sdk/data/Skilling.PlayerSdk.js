@@ -31,9 +31,14 @@ class QueriesDataSkilling {
     return require("./DataServer.PlayerSdk").DataServer.fireNames();
   }
 
-  /** The logs a fire can be lit with, by item id. */
-  logIds() {
-    return require("./DataServer.PlayerSdk").DataServer.logIds();
+  /**
+   * What a player learns about a boss's fight from the wiki, by the boss's name; null for one TSPS has not described:
+   * `{ minions, restingStyle, lair, floor, projectiles, fallingGraphics, entrance, exit, healing?, bank }`. `projectiles` and
+   * `fallingGraphics` are by id: the `style` to protect from and `landsAfter` in ticks. `restingStyle` is the style between them.
+   * `entrance` and `exit` are the objects and options to click, `bank` the tile players set out from.
+   */
+  bossFight(npc) {
+    return require("./DataServer.PlayerSdk").DataServer.bossFight(npc);
   }
 
   /**

@@ -12,6 +12,9 @@ process.env.DISABLE_PLAYER_BOTS ??= "1";
 const ROOT = path.resolve(__dirname, "..");
 const OUT = path.join(ROOT, "plugins", "player-sdk", "data");
 
+/** The boss plugins that describe their fight (`bossFight`): sdk.data.server.bossFight. */
+const BOSS_FIGHTS = ["bosses/Scurrius.plugin"];
+
 async function build() {
   require(path.join(ROOT, "dist/Server")).Server.installProductionPathResolver();
   const { CachePipeline } = require(path.join(ROOT, "dist/game/cache/CachePipeline"));
@@ -74,7 +77,20 @@ async function build() {
       return { name: e.name, ids: found.length > 0 ? found : e.ids.map((id) => [id, null]) };
     })]));
 
+  // Each boss plugin's own `bossFight`, with its NPC and object ids as the names a client shows.
+  const npcName = (npc) => (typeof npc === "string" ? npc : core.CacheDefinitions.getNpc(npc).name);
+  const way = (at) => at && { ...at, object: typeof at.object === "string" ? at.object : core.CacheDefinitions.getObject(at.object).name };
+  const tile = ([x, y, z]) => ({ x, y, z });
+  const bossFights = Object.fromEntries(BOSS_FIGHTS.map((file) => req(file).bossFight).map(({ npc, entrance, ...fight }) => [npcName(npc), JSON.parse(JSON.stringify({
+    minions: [], projectiles: {}, fallingGraphics: {}, restingStyle: null, ...fight,
+    ...(fight.minions && { minions: fight.minions.map(npcName) }),
+    ...(entrance && { entrance: { ...way(entrance), tile: tile(entrance.tile) } }),
+    exit: way(fight.exit),
+    bank: tile(fight.bank),
+  }))]).sort(([a], [b]) => (a < b ? -1 : 1)));
+
   const server = {
+    bossFights,
     presetsLoadButton: req("modes/pvp/Presets.PvpMode").loadButtonUid(),
     wildernessHotspots: req("areas/wilderness/Hotspots.Wilderness").wildernessHotspots(),
     agilityCourses,
@@ -82,7 +98,6 @@ async function build() {
     sailingDock: { ...(Sailing.getDock("the_pandemonium")?.landing ?? {}) },
     fishingTools: Object.keys(req("skills/Fishing.plugin").TOOLS ?? {}).sort(),
     fireNames: [...(Cooking.FIRE_OBJECT_NAMES ?? [])].sort(),
-    logIds: (req("skills/Firemaking.plugin").LIGHTABLE_LOGS ?? []).map((log) => log.itemId),
     smeltingRecipes: (Smithing.SMELTING_RECIPES ?? []).map((r) => JSON.parse(JSON.stringify(r))),
     objectCatalogues,
     // The Slayer gear a monster asks for, by its name (player-sdk-skill-methods.cjs slayerNeeds): the combat rows' `needs`.

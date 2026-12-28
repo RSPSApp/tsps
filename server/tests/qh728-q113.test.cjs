@@ -663,11 +663,11 @@ test('the lantern route ends at a collision-valid ledge tile within item-use rea
   const player = playerFixture({ items: [[I.SAPPHIRE_LANTERN_3, 1]] });
   h.quest.setStage(player, 1);
   const route = { player, npc: {}, npcId: N.LIGHT_CREATURE_4, clickType: 0,
-    itemId: I.SAPPHIRE_LANTERN_3, range: 1, ignoreProjectileClip: false,
+    itemId: I.SAPPHIRE_LANTERN_3, range: 1, ignoreProjectileClip: true,
     location: { x: 3226, y: 9518, z: CHASM_PLANE } };
   h.routeNpc(route);
   assert.equal(route.range, 10, 'the quest grants only the canonical lantern-on-creature route extended reach');
-  assert.equal(route.ignoreProjectileClip, true, 'the pool blocks projectile line of sight, not the lantern use');
+  assert.equal(route.ignoreProjectileClip, false, 'the lantern is used once the creature is in sight');
   const unrelatedItem = { ...route, itemId: I.MAGIC_STONE, range: 1, ignoreProjectileClip: false };
   h.routeNpc(unrelatedItem);
   assert.equal(unrelatedItem.range, 1, 'other item-on-creature routes retain normal reach');
@@ -725,7 +725,7 @@ test('the real item-on-NPC packet carries quest route policy into MovementQueue'
     UseItemPacketListener.itemOnNpc(player, 0, targetIndex, I.SAPPHIRE_LANTERN_3, 0);
     assert.equal(movement.length, 1);
     assert.equal(movement[0].range, 10);
-    assert.equal(movement[0].ignoreProjectileClip, true);
+    assert.equal(movement[0].ignoreProjectileClip, false, 'the player walks until the creature is in sight');
     assert.equal(movement[0].allowOverlappingTiles, true);
     movement[0].callback();
   } finally {

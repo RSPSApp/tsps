@@ -585,7 +585,7 @@ for (const { bow, travel, launch } of BOW_OF_FAERDHINEN_ARROWS) {
         assert.equal(archer.getEquipment().get(Slots.WEAPON_SLOT), weapon, 'impact retains the equipped bow');
         assert.equal(weapon.getId(), bow);
         assert.equal(weapon.getAmount(), 1);
-        assert.equal(archer.getGraphic().getId(), launch);
+        assert.equal(archer.getSlotGraphics().get(1).getId(), launch);
         assert.equal(archer.getEquipment().get(Slots.AMMUNITION_SLOT), quiver);
         assert.equal(quiver.getAmount(), ammoId === -1 ? 0 : 5, 'unrelated quiver ammunition stays untouched');
         assert.deepEqual(drops, [], 'neither a bow nor ammunition lands on the floor');

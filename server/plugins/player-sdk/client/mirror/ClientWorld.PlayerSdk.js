@@ -126,6 +126,7 @@ function clientWorld(core, p, radius) {
       index: entry.index, id: entry.typeId, shownId: definition?.getId?.() ?? entry.typeId, name: entry.name ?? definition?.getName?.(),
       // The client knows a full bar until it is hit; a bar shows a fraction of the cache's maximum.
       hitpoints: entry.bar ? Math.round(healthRatio(entry) * max) : max, maxHitpoints: max, headIcon: entry.headIcon ?? -1,
+      bars: entry.bars,
       combatLevel: definition?.getCombatLevel?.() ?? 0, interactingIndex: facedIndex(entry), interactingPlayer: facesPlayer(entry),
       animation: entry.anim?.id ?? null, animationTick: entry.anim?.tick ?? null,
       chat: entry.chat?.text ?? null, chatTick: entry.chat?.tick ?? null,
@@ -150,6 +151,7 @@ function clientWorld(core, p, radius) {
     index: entry.index, name: entry.name, username: entry.name, combatLevel: entry.combat, x: entry.x, y: entry.y, z: entry.z,
     equipment: entry.worn, skull: entry.skull, overheadPrayer: entry.prayerIcon, animation: entry.anim?.id ?? null,
     interactingIndex: facedIndex(entry), interactingPlayer: facesPlayer(entry), inCombat: !!entry.bar,
+    graphics: entry.spots.map((spot) => ({ ...spot })),
     ...(entry.bar ? { healthPercent: Math.round(100 * healthRatio(entry)) } : {}),
   }));
   const world = { npcs, groundItems: [...groundByKey.values()], players, here: { x: here.x, y: here.y, z: here.z } };

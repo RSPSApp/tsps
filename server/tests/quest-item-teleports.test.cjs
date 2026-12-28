@@ -113,7 +113,7 @@ test("the Mysterious Figure waits to be talked to, also after a relog, and his t
     if (h.shown(f)?.who === "menu") await h.choose(f, "Beautiful.");
     else await h.continueLine(f);
   }
-  assert.deepEqual(where(f), [2353, 3172, 0]);
+  assert.deepEqual(where(f), [2333, 3172, 0], "where Lord Amlodd's teleport lands (rsprox 236/911323 tick 4544)");
   await h.continueLine(f);
 
   // Found already: the seed still lands in the valley, with nobody there.

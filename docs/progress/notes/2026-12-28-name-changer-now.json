@@ -1,0 +1,8 @@
+{
+  "item": "Client & interfaces/Widget runtime",
+  "note": "2026-12-28, branch fix/name-changer-now: the Account Name Changer's next free change says \"Now!\" when one is available, as recorded (rsprox 242/900280 tick 32). Before, \"Now\". Verified by server/tests/display-name.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/commands/NameChanger.DisplayName.js",
+    "server/tests/display-name.test.cjs"
+  ]
+}

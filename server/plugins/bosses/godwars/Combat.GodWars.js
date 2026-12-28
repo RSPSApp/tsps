@@ -173,6 +173,9 @@ const REACHES_FLYERS = /halberd|salamander|swamp lizard/;
  * melee, also with a special that deals magic damage, as the Voidwaker's (Wiki, Kree'arra), and the eldritch nightmare
  * staff's without an autocast spell (`reachesFlyers`, the special's own answer). Armadyl's spiritual warriors,
  * rangers and mages don't fly, and "can now be hit with all melee attacks" (Wiki, each page's changes, 25 June 2025).
+ * The refused try still angers it: it "will become aggressive and start attacking the player if it hasn't already" (Wiki,
+ * Aviansie), also one that leaves a wearer of Armadyl's items alone and one "in combat with another monster" (the same
+ * page). Ours: one that is fighting another player goes on with them.
  */
 function deniesMelee(attacker, target, method) {
   if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return null;
@@ -187,6 +190,9 @@ function deniesMelee(attacker, target, method) {
   // "The Aviansie is flying ..." (rsprox 227/910288). One with a name of its own has no "The", as Dawn (rsprox 1863 t11392).
   const named = id === faction.general || faction.bodyguards.includes(id);
   attacker.sendMessage(`${named ? "" : "The "}${target.getCurrentDefinition().getName()} is flying too high for you to attack using melee.`);
+  const combat = target.getCombat();
+  const heldByAnother = [combat.getTarget(), combat.getAttacker()].some((foe) => foe?.isPlayer() && foe !== attacker);
+  if (!heldByAnother && combat.getTarget() !== attacker) combat.attack(attacker);
   return false;
 }
 

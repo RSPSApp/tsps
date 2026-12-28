@@ -1,0 +1,8 @@
+{
+  "item": "Combat, prayers & spellbooks/Melee combat",
+  "note": "2026-12-28, branch fix/jormungand-dagannoth-multi: the dagannoth caves of Jormungand's Prison are multi-combat (Wiki: Jormungand's Prison). The entrance hall and the basilisks' part stay single-way, as in rsprox 227/1862 ticks 9647-9673. Before, the whole prison was single-way. The central cave's mouth is included: a dagannoth walks out of it there (ticks 9647-9655). The caves' other edges are ours. Verified by server/tests/multi-combat-zones.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/data/definitions/world.json",
+    "server/tests/multi-combat-zones.test.cjs"
+  ]
+}

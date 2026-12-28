@@ -32,7 +32,7 @@ Remaining gaps are listed under Findings.
   `rsprox_transcripts/227/01723.txt:224` prints `[varbit] id=chatbox_transparency (4608), old=0, new=1` and the start link
   is `0ab0ff` at `:227782`; `227/01843.txt:954` with the completion link at `:184949`; `226/01694.txt` (4608 never set)
   carries `081190`. `tests/quest-chat-link-colour.test.cjs`.
-- **open** Since the Wiki's 3 November 2026 change Aris gives two antique lamps after the quest; nothing gives them yet (`quest-lamps:give` is never sent for Demon Slayer).
+- **fixed** Since the Wiki's 3 November 2026 change Aris gives two antique lamps after the quest (`tests/qh-f2p-varrock-parity.test.cjs`).
 - **open** The vision and the fight run in private areas on the real map, where live builds an instance.
 - **open** Possibly the Doorways music unlock overrides Delrith's song at the vision's start, from reading the code. Songs and jingles can't be read over MCP, so jingle 152, song return and the scroll's text weren't verified.
 - **open** Unproven: the 100-tick weakened timeout (41 ticks passed in the capture), "There is no reason to pour water there." (no source, kept for an existing test), Silverlight doubling damage on Delrith. Table 17454 at tick 10225 isn't played.

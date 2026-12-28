@@ -1,0 +1,11 @@
+{
+  "id": "scurrius",
+  "name": "Scurrius",
+  "npc": "Scurrius",
+  "safeHitpoints": 32,
+  "alwaysLoot": [
+    "Scurrius' spine",
+    "Long bone",
+    "Curved bone"
+  ]
+}

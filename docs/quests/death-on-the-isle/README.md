@@ -19,7 +19,7 @@ The earlier headless run checked rewards, repeat talks and a relog. The normal-w
 See also the [Wiki](https://oldschool.runescape.wiki/w/Death_on_the_Isle).
 rsprox.net 1695 (revision 226, world 367) is a normal-world recording too: the maintainers'
 reviewer of #10898 confirmed it, with all 469 of its dialogue rows matching the table and 1 Agility
-XP on each window squeeze (1695 ticks 5944 and 5961). It was not decoded again here. The earlier
+XP on each window squeeze (1695 ticks 5944 and 5961). Only its play (ticks 6945 to 7019) was decoded here. The earlier
 reports about 1106 remain unverified; it is Leagues VI and supplies no normal-world evidence.
 Search hit 2246 was also undecoded.
 The historical run log below describes its original build.
@@ -35,7 +35,7 @@ The historical run log below describes its original build.
   Cancellation after another feature opens a window is also a local choice.
 - The existing completion fields include jingle 154 for 5869 ms (F2667/B5568).
 
-## Villa, accusation and returning cast
+## Villa, accusation and play
 
 - Meeting, asking and questioning a guest and examining the body count at one line of the talk
   (F605-746, F1227-1406, F1675-1907).
@@ -43,12 +43,41 @@ The historical run log below describes its original build.
 - Adala's fight has her bar and the four watchers who step back (F1941-2016/B4800-4868). The hit that
   leaves her on 1 or 0 ends it, and "Stop!" comes three ticks later (2 to 1 at F2006, F2009; 9 to 1 at
   B4858, B4861). The watchers go back a tick after that (F2010/B4862).
+  Song 810 plays from the first lit tick upstairs until she gives in (F1652-2009/B4497-4861).
 - One of her hits that leaves the player on 10 or less loses the fight at once (ours, no public recording).
-- Returning to the villa or theatre restores the private cast. Upstairs at 32-33 any guest can resume the aftermath. These recovery rules are our choice (no public recording).
+- The play needs Hutza's admission, the worn prop sword and a place on the stage. The sword and
+  song 242 come together (F2494/B5380), and the song ends at "Bravo!" (F2607/B5497).
+- Only the actor whose turn it is can be clicked. Naiatli's hits, state changes and lines come
+  one tick after her opponent swings. Clodius changes state on the swing (F2557/B5452).
+  The impact and his line, "I'm sorry... You'll have to fight alone.", come one tick later (F2558/B5453).
+  Each hit empties the actor's bar: Naiatli's to 24, 10 and 2 of 30 (F2533, F2570, F2591; B5425, B5467, B5492),
+  Clodius's to 5 (F2558/B5453). The cast run to their recorded tiles. Naiatli lets go of the player as
+  she runs and faces west on each mark (F2539-2542, F2572-2575; B5432-5435, B5473-5476). She turns to the player when
+  attacked (F2546, F2581; B5439, B5481), and lets go when the player walks off (F2593) or she falls (F2605/B5495).
+  Clodius runs all the way to 1469,2937, struck or not, and faces south a tick later (1695 ticks 6976-6979; F2555-2558,
+  B5450-5453). The player strikes at that tile. Hutza faces north and the audience east (F2494-2495/B5380-5381).
+  Naiatli falls when her farewell is
+  answered (F2605/B5494-5495). F2592 and F2597 are player move clicks. The player reaches
+  1469,2937 at F2595 and returns to 1472,2932 at F2600. F2601 reopens the unanswered line.
+  After Continue, a retry opens at applause without another fall or blow. During a locked strike or fall, click Hutza again after the cue to leave. A masked Clodius click preserves the play’s own applause (our choices, no public recording).
+- Hutza avoids issuing a duplicate prop sword. Hutza looks in the pack, the hand and the Head Butler's stores, and
+  gives a new one only when the player owns none anywhere.
 
 ## Open differences
 
-- Prop ownership across stores, sword checks, the final Continue before the fall (F2590-2607/B5491-5497) and songs 810 and 242 remain open.
+- Beyond the recorded walk on the boards, recovery is inferred. The private cast is there again for a player who
+  comes back, any guest upstairs goes on with the aftermath at 32-33, Hutza admits a player again,
+  the play resumes from the saved turn, and there is no teleport
+  off the boards while performing.
+- Ours: Hutza takes the one prop sword from the pack, the hand or the Head Butler's stores. One in
+  the bank, on the ground, in a grave or at Death's Office has to be fetched first, and a packed prop sword frees its own slot. A non-tray weapon needs a spare slot only when the prop does not free one. At closing, personal villa slots use the Butler's normal claim and retry. Legacy duplicates are not globally purged. The worn sword goes. Copies in the bank, on the ground, in a grave, in the Office or in held gear can remain. A pack copy is cleared only with a hold.
+- A finished player whose villa slots were left over gets them back through the Head Butler's ordinary claim, which also takes a
+  villa mask they wear or carry (ours). He hands the masks out again for free.
+- After the last hit no recording sends anything more for the actors' bars: no refill, and no removal before the scene is left
+  (F2643, B5536, 1695 tick 7019). How long a bar stays up is the client's own timing.
+- The [prop sword Wiki page](https://oldschool.runescape.wiki/w/Prop_sword_(Death_on_the_Isle)) says the prop cannot be unequipped; here it can, and the play then waits. The exact
+  edge of the performance is an inference. Naiatli falls on the tick of the answer (F2605) or one
+  tick later (B5494-5495): the server acts on the tick it has the answer.
 - A lost fighter or 150 ticks without a resolved hit cancels the fight without credit (our choice). After surrender the
   progress stays. A replacement window cancels villa entry. Close it and ask again. Only first entry requires both uniform pieces through the move. Returning from stage 14 needs neither.
 - Pickpockets always succeed here. The observed failures do not establish a rate. 1695 is reported as a level 99 run without failures; that report was not rechecked.

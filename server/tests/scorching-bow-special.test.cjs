@@ -53,7 +53,7 @@ function setup({ burnApplied = true } = {}) {
   const player = {
     sendMessage: (m) => messages.push(m),
     performAnimation: (a) => log.animations.push(a.id),
-    performGraphic: (g) => log.graphics.push(g.id),
+    performGraphicInSlot: (slot, g) => log.graphics.push(g.id),
   };
   const npc = (demon) => ({
     isNpc: () => true,

@@ -47,6 +47,7 @@ const WALK_OFF = 10; // tiles north, by the two dwarves
 const ARRIVAL_CAMERA = [[1428, 9528, 660], [1433, 9528, 659]];
 const FAREWELL_CAMERA = [[1436, 9532, 500], [1438, 9528, 499]];
 const MUSIC_HOLD_ATTRIBUTE = "music:hold"; // the core's: the city's track starts five ticks after the copy is built
+const SONG_FADES = { fadeOutDelay: 0, fadeOutSpeed: 60, fadeInDelay: 60, fadeInSpeed: 0 };
 
 module.exports = function attach(api, { Scenes, play, setStage, stages }) {
   const { Location } = api.core;
@@ -77,6 +78,7 @@ module.exports = function attach(api, { Scenes, play, setStage, stages }) {
   function open(player, state) {
     const rules = {
       barsFollowers: true,
+      hideRoofs: 1,
       process: (mobile) => attend(mobile, player, state),
       afterEnd: (logout) => ended(player, state, logout),
     };
@@ -123,6 +125,12 @@ module.exports = function attach(api, { Scenes, play, setStage, stages }) {
     Scenes.later(scene, 10, () => goOn(player, resume));
   }
 
+  /** The city's track once more as the picture comes back (3128 tick 1294, 1162 tick 8874), though it never stopped. */
+  function songAgain(player) {
+    const track = player.getSession().getCurrentMusicTrack();
+    if (track >= 0) player.getPacketSender().sendSong(track, SONG_FADES);
+  }
+
   /** Stage 28 as the screen goes dark, the real city two ticks later, and the picture two ticks after that. */
   function finish(player, state, resume) {
     state.ending = true;
@@ -137,6 +145,7 @@ module.exports = function attach(api, { Scenes, play, setStage, stages }) {
       Scenes.later(player, 2, () => {
         player.getMovementQueue().setBlockMovement(false);
         Scenes.fade(player, false);
+        songAgain(player);
         resume();
       });
     });

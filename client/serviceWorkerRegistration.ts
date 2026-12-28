@@ -1,23 +1,29 @@
 import { getClientConfig } from "./config/clientEnv";
 
-const serviceWorkerBase =
-    typeof process !== "undefined" && process.env ? process.env.PUBLIC_URL : "";
-// The host caches JS for a year; change the URL when updating the shell worker.
-const SERVICE_WORKER_URL = `${serviceWorkerBase ?? ""}/service-worker.js?v=5`;
+// The build writes process.env.* in as text; a browser has no `process` to ask for.
+const serviceWorkerBase = (process.env.PUBLIC_URL ?? "").replace(/\/$/, "");
+// The host caches JS for a year; change the URL when updating the worker.
+const SERVICE_WORKER_URL = `${serviceWorkerBase}/service-worker.js?v=6`;
+
+/** The registration once its worker is active; undefined in a build that registers none, or when the browser refuses it. */
+export let serviceWorkerReady: Promise<ServiceWorkerRegistration | undefined> = Promise.resolve(undefined);
 
 export function registerServiceWorker(): void {
     if (!getClientConfig().useServiceWorker) return;
-    const isProd = typeof process !== "undefined" && process.env?.NODE_ENV === "production";
-    if (!isProd) return;
+    if (process.env.NODE_ENV !== "production") return;
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
 
-    window.addEventListener("load", () => {
-        navigator.serviceWorker
-            .register(SERVICE_WORKER_URL)
-            .then((registration) => registration.update())
-            .catch((err) => {
-                console.warn("[sw] registration failed", err);
-            });
+    serviceWorkerReady = new Promise((resolve) => {
+        void navigator.serviceWorker.ready.then(resolve);
+        window.addEventListener("load", () => {
+            const registered = navigator.serviceWorker.register(SERVICE_WORKER_URL);
+            registered.catch(() => resolve(undefined));
+            registered
+                .then((registration) => registration.update())
+                .catch((err) => {
+                    console.warn("[sw] registration failed", err);
+                });
+        });
     });
 }
 

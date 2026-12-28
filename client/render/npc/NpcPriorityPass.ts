@@ -51,9 +51,51 @@ function viewDirection(viewMatrix: ArrayLike<number>, rotation: number): [number
     ];
 }
 
+/** What the painter's order needs of a mesh, whatever the camera: each face's corner sums and priority. */
+type PainterFaces = { x: Float64Array; y: Float64Array; z: Float64Array; priorities: Uint8Array };
+
+const painterFaces = new WeakMap<Int32Array, PainterFaces>();
+
+function getPainterFaces(vertices: Uint8Array, indices: Int32Array, facePriorities?: Uint8Array): PainterFaces {
+    const cached = painterFaces.get(indices);
+    if (cached) return cached;
+    const view = new DataView(vertices.buffer, vertices.byteOffset, vertices.byteLength);
+    const count = indices.length / 3;
+    const faces: PainterFaces = {
+        x: new Float64Array(count),
+        y: new Float64Array(count),
+        z: new Float64Array(count),
+        priorities: new Uint8Array(count),
+    };
+    for (let face = 0; face < count; face++) {
+        for (let corner = 0; corner < 3; corner++) {
+            const offset = indices[face * 3 + corner] * ACTOR_VERTEX_STRIDE;
+            const fraction = view.getUint32(offset + 16, true);
+            faces.x[face] += (view.getUint32(offset, true) >>> 17) + (fraction & 1023) / 1024;
+            faces.y[face] += (view.getUint32(offset + 4, true) & 32767) + ((fraction >>> 10) & 1023) / 1024;
+            faces.z[face] += (view.getUint32(offset + 8, true) >>> 17) + ((fraction >>> 20) & 1023) / 1024;
+        }
+        faces.priorities[face] = facePriorities?.[face] ?? vertexPriority(view, indices[face * 3]);
+    }
+    painterFaces.set(indices, faces);
+    return faces;
+}
+
+/** Orders `faces` by one byte of `keys`, lowest first; faces with the same byte keep their order. */
+function orderByByte(faces: Uint32Array, keys: Uint32Array, shift: number): Uint32Array {
+    const starts = new Uint32Array(257);
+    for (const key of keys) starts[((key >>> shift) & 255) + 1]++;
+    for (let i = 1; i < 257; i++) starts[i] += starts[i - 1];
+    const ordered = new Uint32Array(faces.length);
+    for (const face of faces) ordered[starts[(keys[face] >>> shift) & 255]++] = face;
+    return ordered;
+}
+
 /**
  * The OSRS painter's order for one actor mesh: priority groups lowest first, each drawn from far
- * to near. Translation is constant across faces, so only the camera's direction matters.
+ * to near. Translation is constant across faces, so only the camera's direction matters. Owners
+ * of one mesh that face different ways each need their own order every frame, so faces are put in
+ * order by byte: depth in 65536 steps across the mesh, then priority.
  */
 export function sortPainterIndices(
     vertices: Uint8Array,
@@ -63,35 +105,26 @@ export function sortPainterIndices(
     facePriorities?: Uint8Array,
 ): Int32Array {
     const [viewX, viewY, viewZ] = viewDirection(viewMatrix, rotation);
-    const view = new DataView(vertices.buffer, vertices.byteOffset, vertices.byteLength);
-    const depths = new Float32Array(vertices.length / ACTOR_VERTEX_STRIDE);
-    const priorities = new Uint8Array(depths.length);
-    for (let i = 0; i < depths.length; i++) {
-        const offset = i * ACTOR_VERTEX_STRIDE;
-        const x = view.getUint32(offset, true);
-        const y = view.getUint32(offset + 4, true);
-        const z = view.getUint32(offset + 8, true);
-        const fraction = view.getUint32(offset + 16, true);
-        depths[i] =
-            viewX * ((x >>> 17) + (fraction & 1023) / 1024) -
-            viewY * ((y & 32767) + ((fraction >>> 10) & 1023) / 1024) +
-            viewZ * ((z >>> 17) + ((fraction >>> 20) & 1023) / 1024);
-        priorities[i] = (z >>> 6) & 7;
+    const { x, y, z, priorities } = getPainterFaces(vertices, indices, facePriorities);
+    const depths = new Float64Array(priorities.length);
+    let min = Infinity;
+    let max = -Infinity;
+    for (let face = 0; face < depths.length; face++) {
+        const depth = (depths[face] = viewX * x[face] - viewY * y[face] + viewZ * z[face]);
+        if (depth < min) min = depth;
+        if (depth > max) max = depth;
     }
-
-    // Draw each priority group from far to near.
-    const faces = Array.from({ length: indices.length / 3 }, (_, face) => {
-        const offset = face * 3;
-        return {
-            offset,
-            priority: facePriorities?.[face] ?? priorities[indices[offset]],
-            depth: depths[indices[offset]] + depths[indices[offset + 1]] + depths[indices[offset + 2]],
-        };
-    });
-    faces.sort((a, b) => a.priority - b.priority || a.depth - b.depth);
+    const scale = max > min ? 65535 / (max - min) : 0;
+    const keys = new Uint32Array(depths.length);
+    let faces: Uint32Array = new Uint32Array(depths.length);
+    for (let face = 0; face < keys.length; face++) {
+        keys[face] = (priorities[face] << 16) | Math.round((depths[face] - min) * scale);
+        faces[face] = face;
+    }
+    for (const shift of [0, 8, 16]) faces = orderByByte(faces, keys, shift);
     const sorted = new Int32Array(indices.length);
     for (let i = 0; i < faces.length; i++) {
-        const { offset } = faces[i];
+        const offset = faces[i] * 3;
         sorted[i * 3] = indices[offset];
         sorted[i * 3 + 1] = indices[offset + 1];
         sorted[i * 3 + 2] = indices[offset + 2];

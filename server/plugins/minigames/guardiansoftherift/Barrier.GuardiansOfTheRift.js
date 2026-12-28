@@ -7,6 +7,8 @@
  * - Quick-pass from the lobby steps the player two tiles through, sets `gotr_is_playing` (and the
  *   game id while a game runs) and opens the HUD; from inside it steps them back out and clears
  *   the game's varbits and items. Players can join a game in progress.
+ * - The step is a two-tile walk update, never a teleport, on the click's tick from beside the
+ *   barrier (or the tick after arriving there), with no facing sent with it.
  * - From the rift's close until the Portal Guardians close theirs, the way in is refused: "It
  *   looks like the adventurers within are just finishing up. You must wait until they are done to join."
  * - Peek: "Creatures from the Abyss are coming through the rift. There were lots of adventurers
@@ -19,6 +21,7 @@
  * "Pass" has no capture; it does what Quick-pass does.
  */
 
+const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const Shared = require("./Shared.GuardiansOfTheRift");
 const Game = require("./Game.GuardiansOfTheRift");
 const Records = require("./Records.GuardiansOfTheRift");
@@ -35,13 +38,18 @@ function insideBarrier(player) {
   return player.getLocation().getY() > Shared.BARRIER.y;
 }
 
-/** Two tiles straight through the barrier. */
+/** Two tiles straight through the barrier, at walking speed. */
 function cross(player, north) {
   const location = player.getLocation();
   const x = Math.max(Shared.BARRIER.minX, Math.min(Shared.BARRIER.maxX, location.getX()));
-  const { Location } = Shared.core();
-  player.getMovementQueue().reset();
-  player.moveTo(new Location(x, Shared.BARRIER.y + (north ? 1 : -1), Shared.TEMPLE.z));
+  // The click turned them to the barrier's west end; unsent, so they end facing the way they walked.
+  player.setPositionToFace(null);
+  // The wait keeps them busy and still for the rest of the tick, as the teleport did: nothing else
+  // read on it adds steps to the walk or passes again.
+  ObstacleRunner.run({ player }, [
+    { walk: [[x, Shared.BARRIER.y + (north ? 1 : -1)]], tilesPerTick: 2, traversalType: 1, arrive: true },
+    { wait: 1 },
+  ], { keepAnimation: true }); // nothing played, so nothing to reset: live sends no animation
 }
 
 /** Why this player can't come in, or null. */
@@ -82,6 +90,7 @@ const BARRIERS = [Shared.LOC.BARRIER, Shared.LOC.BARRIER_CLOSED, Shared.LOC.BARR
 
 function pass({ player, objectId }) {
   if (!Shared.isLoc(objectId, ...BARRIERS)) return false;
+  if (ObstacleRunner.isBusy(player)) return true;
   if (insideBarrier(player)) {
     cross(player, false);
     Game.leave(player);
@@ -129,6 +138,7 @@ function visualEffects({ player, objectId }) {
 
 module.exports = {
   attach(api) {
+    ObstacleRunner.init(api);
     Game.on("ended", gameEnded);
     Game.on("rifts-closed", riftsClosed);
     api.onObjectInteraction("Barrier", { Pass: pass, Peek: peek, "Quick-pass": pass, "Visual-effects": visualEffects });

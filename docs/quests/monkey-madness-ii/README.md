@@ -66,14 +66,15 @@ the monkeybars and a failed crossing.
 
 ### Looking into the holes of Kruk's Dungeon
 
-The floor below is four caverns with no way between them (holes 4 and 5 drop into the same one). Wiki (Hole): `Look-in`
-tells whether other players are in that hole's section, `Look-in-all` looks into every section. rsprox captures:
+Wiki (Hole): `Look-in` tells whether other players are in that hole's section, `Look-in-all` looks into every section. It
+gives no list of sections: the four caverns, and holes 4 and 5 sharing one, are from the collision map. Recorded:
 
-- `Look-in`, main worlds: "You peek down and see no adventurers inside this section of the caverns." (1002616 tick 5,
-  1002451 tick 163) and "You peek down and see one adventurer inside this section of the caverns." (1002614 tick 29,
-  1002615 tick 15), all at hole 2.
-- `Look-in-all`, a Leagues world: "You peek down and see one adventurer inside one of the caverns." (1156 tick 22639, at
-  hole 1, two ticks after a `Look-in` there saw none).
+- `Look-in`, nobody: "You peek down and see no adventurers inside this section of the caverns." (rsprox 241/900138 tick
+  163, main world, hole 2; rsprox 237/1156 tick 22637, a Leagues world, hole 1).
+- `Look-in`, one player: "You peek down and see one adventurer inside this section of the caverns." Only in two recordings
+  that are not in the shared set, so it can't be looked up there (revision 243, main worlds, hole 2).
+- `Look-in-all`, one player: "You peek down and see one adventurer inside one of the caverns." (rsprox 237/1156 tick 22639,
+  hole 1, two ticks after the `Look-in` there saw none).
 
 Ours, no recording shows them: "You peek down and see no adventurers inside any of the caverns." for an empty
 `Look-in-all`; for two or more players, "2 adventurers inside this section of the caverns" (`Look-in`) and "2 adventurers

@@ -135,8 +135,9 @@ const CROSSING_XP = 5;
 const SQUEEZE_IN = 746; // human_pipesqueeze
 const SQUEEZE_OUT = 748; // human_pipeunsqueeze
 const SQUEEZE_MESSAGE = "You squeeze through the narrow tunnel.";
-// The floor below is four caverns with no way between them; holes 4 and 5 drop into the same one. A row lists a hole's
-// cavern as boxes of [west, east, south, north] on level 1: neighbours' outlines interlock, so one box each won't do.
+// From the collision map (the Wiki gives no list): the floor below is four caverns with no way between them, and holes 4
+// and 5 drop into the same one. A row lists a hole's cavern as boxes of [west, east, south, north] on level 1:
+// neighbours' outlines interlock, so one box each won't do.
 const WEST_CAVERN = [[2310, 2378, 9135, 9186], [2379, 2382, 9160, 9165], [2379, 2382, 9173, 9186]];
 const EAST_CAVERN = [[2379, 2384, 9166, 9172], [2385, 2454, 9154, 9187], [2417, 2454, 9188, 9191]];
 const MIDDLE_CAVERN = [[2387, 2416, 9188, 9191], [2374, 2422, 9192, 9264]];
@@ -147,8 +148,9 @@ const inBoxes = (boxes, [x, y, z]) => z === 1
   && boxes.some(([west, east, south, north]) => x >= west && x <= east && y >= south && y <= north);
 
 /**
- * The holes' peeks. Recorded: none and one for Look-in (rsprox 1002616 tick 5 and 1002614 tick 29, main worlds), one for
- * Look-in-all (rsprox 1156 tick 22639, a Leagues world). Ours: none for Look-in-all, and two or more of either.
+ * The holes' peeks. Recorded: none for Look-in (rsprox 241/900138 tick 163, main world), one for Look-in-all (rsprox
+ * 237/1156 tick 22639, a Leagues world), and one for Look-in, only in recordings outside the shared set (revision 243,
+ * main worlds). Ours: none for Look-in-all, and two or more of either.
  */
 function peekText(count, all) {
   const where = all ? (count === 0 ? "any" : "one") + " of the caverns" : "this section of the caverns";

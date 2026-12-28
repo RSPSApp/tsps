@@ -105,7 +105,8 @@ old tasks are gone.
 A master only assigns rows the player qualifies for:
 
 - the task's Slayer level;
-- its combat level, unless combat checks are off (Krystilia never checks);
+- its combat level, unless combat checks are off (Krystilia never checks). `slayer:task-combat` lets content change it
+  and set a highest level, which counts with the checks off too (Demonic Pacts);
 - its stat requirements;
 - its required unlock, and no unlock that removes it;
 - its quests: any one of them complete (Abyssal demons take Priest in Peril or Fairytale II), or

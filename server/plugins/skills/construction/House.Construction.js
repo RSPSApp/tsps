@@ -1187,6 +1187,12 @@ function isSeated(player) {
   return !!seat && player.getPrivateArea() === seat.house && player.getLocation().equals(seat.sitting ? seat.location : seat.front);
 }
 
+/** On a POH chair tile in the seated pose (not the Sit down emote). */
+function isSittingOnChair(player) {
+  const seat = seatedPlayers.get(player);
+  return !!seat?.sitting && player.getPrivateArea() === seat.house && player.getLocation().equals(seat.location);
+}
+
 /** "avas-device:drop": an Ava's device can't leave its find in building mode or by a seat (Wiki: Ava's device). */
 function refuseDeviceDrop(request) {
   if (isBuildingMode(request.player) || isSeated(request.player)) request.refused = true;
@@ -2695,4 +2701,4 @@ function attach(api) {
   api.onPlayerLogout(logoutHouse);
 }
 
-Object.assign(module.exports, { isCreative, completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, canSaveBoth, rebuildHouse, rebuildRooms, removeRoomPrompt, removeFurnitureNow, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, sitOnChair, processChair, standFromChair, attach });
+Object.assign(module.exports, { isCreative, completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, canSaveBoth, rebuildHouse, rebuildRooms, removeRoomPrompt, removeFurnitureNow, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, sitOnChair, processChair, standFromChair, isSittingOnChair, attach });

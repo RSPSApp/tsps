@@ -535,6 +535,32 @@ test("the riddle plaque reads as recorded, its opening and closing included, on 
   ]);
 });
 
+// Live's width is 396-398 (the Scabaras plaque's line 6 is 396 wide, the recorded riddle's shortest overflow 399); at
+// 396 every one of the 24 orders must still fit the plaque's eleven lines, nothing cut.
+test("every order of the four gods fits the riddle plaque's eleven lines, from the opening to the closing", async (t) => {
+  const f = await lowerTomb(t, C.STAGE.LEVERS, { attributes: { [RIDDLE]: [4, 2, 1, 3] } });
+  goTo(f, [3392, 9251, 0]);
+  const orders = [];
+  const build = (prefix, rest) => (rest.length ? rest.forEach((v, i) => build([...prefix, v], rest.filter((_, j) => j !== i)))
+    : orders.push(prefix));
+  build([], [1, 2, 3, 4]);
+  const whole = new RegExp("^In the days that followed the great sacrifice, .+ offering their support\\. To the one that arrived first,"
+    + " he offered .+\\. The one that was offered .+ came from just south of the .+\\. The .+ arrived just before the .+ and was"
+    + " offered .+\\. The one who arrived third came from north of the .+ but south of another\\. The one from the far south"
+    + " arrived last, just after the one offered .+\\. After receiving their gifts and offering their guidance, the avatars"
+    + " returned from whence they came\\. But where did they come from\\?$");
+  for (const order of orders) {
+    f.player.getPacketSender().sendInterfaceRemoval();
+    f.player.setAttribute(RIDDLE, order);
+    const from = f.calls.length;
+    await h.clickObject(f, C.LOC.RIDDLE_PLAQUE, f.copy([3391, 9251, 0]));
+    const lines = new Map(f.calls.slice(from).filter((c) => c.name === "sendString" && c.args[1] >> 16 === 749)
+      .map((c) => [c.args[1] & 0xffff, c.args[0]]));
+    const text = Array.from({ length: 11 }, (_, i) => lines.get(3 + i)).filter(Boolean).join(" ");
+    assert.match(text, whole, `order ${order}: the whole text on the eleven lines`);
+  }
+});
+
 test("the urns: put by use and by menu, removed, the wall lever refuses until they match the riddle, then 48 (t2604-t2739)", async (t) => {
   const f = await lowerTomb(t, C.STAGE.LEVERS, {
     items: [C.ITEM.RIDDLE_SCARAB, C.ITEM.RIDDLE_HUMAN, C.ITEM.RIDDLE_BABOON, C.ITEM.RIDDLE_CROCODILE] });

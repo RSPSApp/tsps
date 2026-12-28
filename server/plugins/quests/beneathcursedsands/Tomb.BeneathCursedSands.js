@@ -88,10 +88,11 @@ const DART_STEPS = 5;
 const DART_SEQ = 8687;
 const STUN_TICKS = 3;
 /**
- * woodplaque's lines (ms1..ms11) are p12_full (495) in a 404-pixel component; live breaks the riddle between 395 and 398
- * pixels (rsprox 227/00101 t9699: its widest line is 395, its shortest overflow 399), so 398 gives its eleven lines.
+ * woodplaque's lines (ms1..ms11) are p12_full (495) in a 404-pixel component; live breaks its lines between 396 and 398
+ * pixels: line 6 of the Scabaras plaque (texts.json, same component) is 396 wide, and the riddle's shortest overflow in
+ * rsprox 227/00101 t9699 is 399. 396 gives the riddle's eleven lines and every stored line of the four gods' plaques.
  */
-const WOODPLAQUE = { INTERFACE: 749, FIRST: 3, LINES: 11, FONT: 495, WIDTH: 398 };
+const WOODPLAQUE = { INTERFACE: 749, FIRST: 3, LINES: 11, FONT: 495, WIDTH: 396 };
 const EMPTY_PLAQUE = "The plaque has four empty slots on it."; // t2563 (no dump step)
 
 /**

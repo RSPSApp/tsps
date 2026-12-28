@@ -369,22 +369,122 @@ async function clickRemove(f) {
   await send(f, { type: "object_option", id, x: f.location.x, y: f.location.y, clickType });
 }
 
-test("Remove on a teak display points at the upgrade and the Trophies menu (rsprox 2622 tick 344)", async (t) => {
+async function choose(f, label) {
+  const pending = core.MultiChatboxPrompt.getPending(f.player);
+  assert.ok(pending, `a menu is pending for ${label}`);
+  const index = pending.options.indexOf(label);
+  assert.notEqual(index, -1, `${label} in ${pending.options.join("|")}`);
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: index + 1 }]);
+  f.connection.processTurnPackets();
+}
+
+const UPGRADE_BOX = "You could upgrade that display rather than removing it.<br>Alternatively, view the Trophies menu to browse your mounted<br>trophies, and to mount more items.";
+const TOP_TIER_BOX = "Rather than removing the display, you could view the Trophies menu<br>to browse your mounted trophies, and to mount more items.";
+const CONFIRM_BOX = "Your trophy collection will remain safe when you remove the display,<br>but you won't be able to see it again until you build another display.";
+
+test("Remove in building mode: box, the upgradable menu, then Cancel keeps the display (rsprox 2622 tick 344)", async (t) => {
   const f = fixture(t);
-  assert.equal(drawn(f), TEAK_DISPLAY);
+  f.house.buildingMode = true;
   await clickRemove(f);
-  assert.equal(f.player.getDialogueManager().getCurrent()?.getText(),
-    "You could upgrade that display rather than removing it.<br>Alternatively, view the Trophies menu to browse your mounted<br>trophies, and to mount more items.");
-  assert.equal(core.MultiChatboxPrompt.getPending(f.player), null, "no Really-remove prompt");
+  assert.equal(f.player.getDialogueManager().getCurrent()?.getText(), UPGRADE_BOX);
+  continueDialogue(f.player);
+  assert.deepEqual(core.MultiChatboxPrompt.getPending(f.player)?.options,
+    ["Remove the display", "Upgrade the display", "View trophies", "Cancel"]);
+  await choose(f, "Cancel");
   assert.equal(drawn(f), TEAK_DISPLAY, "the display stays");
 });
 
-test("Remove on a gilded display points at the Trophies menu only (rsprox 2622 tick 18)", async (t) => {
+test("Remove in building mode: the top-tier menu has no Upgrade (rsprox 2622 tick 18)", async (t) => {
   const f = fixture(t, "HEAD_DISPLAY_GILDED", 56112);
-  assert.equal(drawn(f), 56112);
+  f.house.buildingMode = true;
   await clickRemove(f);
-  assert.equal(f.player.getDialogueManager().getCurrent()?.getText(),
-    "Rather than removing the display, you could view the Trophies menu<br>to browse your mounted trophies, and to mount more items.");
-  assert.equal(core.MultiChatboxPrompt.getPending(f.player), null, "no Really-remove prompt");
+  assert.equal(f.player.getDialogueManager().getCurrent()?.getText(), TOP_TIER_BOX);
+  continueDialogue(f.player);
+  assert.deepEqual(core.MultiChatboxPrompt.getPending(f.player)?.options,
+    ["Remove the display", "View trophies", "Cancel"]);
+  await choose(f, "Cancel");
   assert.equal(drawn(f), 56112, "the display stays");
+});
+
+test("Remove, then View trophies opens the Trophies menu", async (t) => {
+  const f = fixture(t);
+  f.house.buildingMode = true;
+  await clickRemove(f);
+  continueDialogue(f.player);
+  await choose(f, "View trophies");
+  assert.equal(f.player.getInterfaceId(), MENU);
+});
+
+test("Remove the display, Proceed takes it out and the mounted trophy stays collected (rsprox 2622 ticks 52-61)", async (t) => {
+  const f = fixture(t);
+  f.player.getInventory().add(new core.Item(STUFFED_CRAWLING_HAND), false);
+  await clickTrophies(f);
+  await send(f, { type: "widget_action", widgetId: SIDE_ITEMS, groupId: 911, childId: 0,
+    buttonNum: 1, slot: 0, itemId: STUFFED_CRAWLING_HAND });
+  assert.equal(drawn(f), CRAWLING_HAND_TEAK);
+  assert.deepEqual(f.player.getAttribute("construction:trophies"), [0]);
+  f.house.buildingMode = true;
+  const animations = [];
+  t.mock.method(f.player, "performAnimation", (animation) => { animations.push(animation.getId()); });
+  await clickRemove(f);
+  continueDialogue(f.player);
+  await choose(f, "Remove the display");
+  assert.equal(f.player.getDialogueManager().getCurrent()?.getText(), CONFIRM_BOX);
+  continueDialogue(f.player);
+  assert.deepEqual(core.MultiChatboxPrompt.getPending(f.player)?.options, ["Proceed", "Cancel"]);
+  await choose(f, "Proceed");
+  assert.ok(animations.includes(3685), `human_throw_away played: ${animations}`);
+  assert.equal(f.house.getFurnitureAt(f.location, CRAWLING_HAND_TEAK, 10), null, "the hotspot is empty");
+  assert.notEqual(drawn(f), CRAWLING_HAND_TEAK, "the mounted head is gone from the display");
+  assert.deepEqual(f.player.getAttribute("construction:trophies"), [0], "the trophy stays collected");
+});
+
+test("Remove the display, Cancel at Proceed keeps the display", async (t) => {
+  const f = fixture(t);
+  f.house.buildingMode = true;
+  await clickRemove(f);
+  continueDialogue(f.player);
+  await choose(f, "Remove the display");
+  continueDialogue(f.player);
+  await choose(f, "Cancel");
+  assert.equal(drawn(f), TEAK_DISPLAY, "the display stays");
+});
+
+test("Remove outside building mode is unchanged from main: nothing opens", async (t) => {
+  const f = fixture(t);
+  f.house.buildingMode = false;
+  await clickRemove(f);
+  assert.equal(f.player.getDialogueManager().getCurrent(), undefined);
+  assert.equal(core.MultiChatboxPrompt.getPending(f.player), null);
+  assert.equal(drawn(f), TEAK_DISPLAY, "the display stays");
+});
+
+test("Remove by a guest is unchanged from main: nothing opens", async (t) => {
+  const f = fixture(t);
+  f.house.buildingMode = true;
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true,
+    send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  const guest = new Player(new PlayerSession(channel));
+  guest.getSession().setPlayer?.(guest);
+  guest.setUsername("trophyguest2");
+  guest.setAttribute("bot-skip-persistence", true);
+  assert.equal(core.World.getPlayers().add(guest), true);
+  guest.setRegistered(true);
+  guest.setNeedsPlacement(false);
+  guest.moveTo(new core.Location(f.location.x, f.location.y + 1, f.location.z));
+  t.after(() => {
+    core.TaskManager.cancelTasks(guest);
+    core.World.getPlayers().remove(guest);
+  });
+  const id = drawn(f);
+  const clickType = core.ObjectDefinition.forId(id).getInteractions().indexOf("Remove") + 1;
+  const object = f.house.furnitureObjects.find((candidate) => candidate.getId() === id);
+  const handled = PM.emitObjectInteraction({ player: guest, object, objectId: id,
+    definition: core.ObjectDefinition.forId(id), clickType,
+    location: { x: f.location.x, y: f.location.y, z: f.location.z }, handled: false });
+  assert.equal(handled, false, "a guest's Remove is not taken over");
+  assert.equal(guest.getDialogueManager().getCurrent(), undefined);
+  assert.equal(core.MultiChatboxPrompt.getPending(guest), null);
+  assert.equal(drawn(f), TEAK_DISPLAY, "the display stays");
 });

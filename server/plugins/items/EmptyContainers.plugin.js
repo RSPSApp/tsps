@@ -9,6 +9,8 @@
 //   and bucket_ultracompost (20261111T230428, ticks 172, 175).
 // - "You remove the burnt pie from the pie dish.", no sound, on "Empty Dish" (op2): burnt_pie
 //   (rsprox.com 59b9a591b952437e98783e98c154aecb, tick 432).
+// - Burnt stew, curry, egg, onion, mushroom and gnomebowl: the Wiki's page of each says it is emptied to get the bowl or
+//   the mould back. No recording found shows one, so the line and the silence are ours, as the burnt pie's.
 // - Pot of cornflour (chickenquest_pot_cornflour) asks first: chatmenu "Are you sure you want to empty that pot?"
 //   Yes|No. No closes it; Yes closes it, sends "You empty the contents of the pot on the floor." as a game message
 //   with no sound, and the empty pot goes to the first free slot (20261111T230428, ticks 156-164).
@@ -45,6 +47,12 @@ const EMPTYABLE_CONTAINERS = [
   { name: "Damiana tea", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Plant cure", empty: "vial_empty", message: "You empty the contents of the vial on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Burnt pie", option: "Empty Dish", empty: "piedish", message: "You remove the burnt pie from the pie dish." },
+  { name: "Burnt stew", option: "Empty Bowl", empty: "bowl_empty", message: "You remove the burnt stew from the bowl." },
+  { name: "Burnt curry", option: "Empty Bowl", empty: "bowl_empty", message: "You remove the burnt curry from the bowl." },
+  { name: "Burnt gnomebowl", option: "Empty Bowl", empty: "gnomebowl_mould", message: "You remove the burnt gnomebowl from the mould." },
+  { name: "Burnt egg", empty: "bowl_empty", message: "You remove the burnt egg from the bowl." },
+  { name: "Burnt onion", empty: "bowl_empty", message: "You remove the burnt onion from the bowl." },
+  { name: "Burnt mushroom", empty: "bowl_empty", message: "You remove the burnt mushroom from the bowl." },
 ];
 const CONTAINERS_BY_NAME = new Map(EMPTYABLE_CONTAINERS.map((container) => [container.name, container]));
 
@@ -84,7 +92,7 @@ function confirmEmptyCornflour(player, itemId) {
 
 module.exports = {
   name: "EmptyContainers",
-  description: "Empty option on filled buckets, pots, jugs, bowls and plant cure, and Empty Dish on a burnt pie: leaves the empty container and sends the captured message and sound.",
+  description: "Empty option on filled buckets, pots, jugs, bowls and plant cure, and on burnt food in a dish, bowl or mould: leaves the empty container and sends the captured message and sound.",
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;

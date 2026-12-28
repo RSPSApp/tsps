@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Heroes' Quest",
+  "note": "2026-12-28, fix/heroes-start-low-levels: Achietties would not start the quest for a player below 53 Cooking, 53 Fishing, 50 Mining or 25 Herblore. The Wiki has these levels boostable and not needed to start. Such a player now gets the Wiki transcript's warning box, and the quest starts. The Quest points and the four earlier quests are still needed. An invented chat line for each missing level is gone. Verified by the `heroes-*` test files: 183 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/HeroesQuest.Quest.js",
+    "docs/quests/heroes-quest/README.md",
+    "server/tests/heroes-quest-parity.test.cjs"
+  ]
+}

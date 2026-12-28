@@ -848,10 +848,15 @@ module.exports = function registerSongOfTheElves(api) {
       event.before = () => advanceTabard(event.player, TABARD.asked);
     }
   }
+  const EDMOND_TOLD = [["Well... She's right. The plague is a lie.", 6], ["All the mourners are actually Iorwerth elves", 8]];
   function finishDisguiseBriefing(event) {
     const player = event?.player;
     if (!player || currentChapter(player) !== 1 || ![NpcIdentifiers.EDMOND, NpcIdentifiers.EDMOND_2].includes(event.npcId)) return;
-    if (event.text?.startsWith("My wife should be able to help you with the tabard.")) {
+    // His first talk shows how far it is (rsprox 236/911323 ticks 1196 and 1218). Broken off, it starts again from 4.
+    const told = EDMOND_TOLD.find(([line]) => event.text?.startsWith(line));
+    if (told && player.getAttribute(DISGUISE_BRIEFED) !== true) {
+      event.before = () => player.getPacketSender().sendVarbit(9016, told[1]);
+    } else if (event.text?.startsWith("My wife should be able to help you with the tabard.")) {
       event.before = () => {
         player.setAttribute(DISGUISE_BRIEFED, true);
         sendProgress(player);
@@ -960,9 +965,9 @@ module.exports = function registerSongOfTheElves(api) {
       if (inventory.getAmount(chemical) === 0) inventory.adds(chemical, 1);
       player.setAttribute(CHEMICAL_CHOICE, 0);
       event.box = { items: [chemical] }; // rsprox 236/911323, tick 1511; the box for a swapped chemical is ours
-      // Only forward: at 26 Elena has hers already, and another from the cabinet doesn't undo that.
+      // Only from 22: at 20 she has not asked for it yet, and at 26 she has hers already.
       if (chemical === ItemIdentifiers.CLEAR_LIQUID && currentChapter(player) === 2
-        && (Number(player.getAttribute(ELENA_ESCAPE_PROGRESS)) || 0) < 24) {
+        && Number(player.getAttribute(ELENA_ESCAPE_PROGRESS)) === 22) {
         player.setAttribute(ELENA_ESCAPE_PROGRESS, 24);
         player.getPacketSender().sendVarbit(9016, 24);
       }
@@ -1804,7 +1809,8 @@ module.exports = function registerSongOfTheElves(api) {
         return startTranscript(api, player, event.npcId, PAGE, ELENA_HAND_OVER, elenaEscapeReminder);
       }
       const inventory = player.getInventory();
-      const hasChemical = CHEMICALS.some((id) => inventory.getAmount(id) > 0);
+      // A chemical taken before she asked for one doesn't skip her first talk (ours: no recording takes it early).
+      const hasChemical = Number(player.getAttribute(ELENA_ESCAPE_PROGRESS)) >= 22 && CHEMICALS.some((id) => inventory.getAmount(id) > 0);
       if (hasChemical) return startTranscript(api, player, event.npcId, PAGE, ELENA_HAND_OVER, elenaHandOverSteps);
       return startTranscript(api, player, event.npcId, PAGE,
         Number(player.getAttribute(ELENA_ESCAPE_PROGRESS)) >= 22
@@ -4108,8 +4114,9 @@ module.exports = function registerSongOfTheElves(api) {
     if (event.playing?.variant === ELENA_HAND_OVER) {
       event.expression = HAND_OVER_HEADS[event.step.player ?? event.step.text] ?? event.expression;
     }
-    if (event.text === "Okay, I'll be back soon." && Number(player.getAttribute(ELENA_ESCAPE_PROGRESS)) === 20) {
-      event.after = () => {
+    // She asks for the acid (rsprox 236/911323 tick 1407).
+    if (event.text?.startsWith("Thankfully it's pretty much essential") && Number(player.getAttribute(ELENA_ESCAPE_PROGRESS)) === 20) {
+      event.before = () => {
         player.setAttribute(ELENA_ESCAPE_PROGRESS, 22);
         player.getPacketSender().sendVarbit(9016, nativeEarlyProgress(quest.getStage(player), player));
       };

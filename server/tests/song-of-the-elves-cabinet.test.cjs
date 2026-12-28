@@ -96,6 +96,12 @@ test("another clear liquid after Elena has hers doesn't undo the hand-over", asy
   assert.equal(f.calls.some(({ name, args }) => name === "sendVarbit" && args[0] === 9016 && args[1] === CHEMICAL_TAKEN), false, "nor for the client");
 });
 
+test("clear liquid taken before Elena has asked for it doesn't skip her request", async (t) => {
+  const { held, progress } = await take(t, [], "The thick clear liquid.", 20);
+  assert.equal(held(CLEAR), 1);
+  assert.equal(progress, 20);
+});
+
 test("Nothing. takes nothing", async (t) => {
   const { box, said, held } = await take(t, [], "Nothing.");
   assert.equal(said.length, 2, JSON.stringify(said));

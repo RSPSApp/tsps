@@ -28,6 +28,13 @@ const VARBIT = {
 const WORLD_MODULUS = 128;
 const FIRING_FLAG = 1 << 20;
 
+/**
+ * The buff bar's decay timer: buff_bar_start with a struct ("Cannon decay.", or "Cannon broken.") and the tick it
+ * runs from. Captured at each part, a break and a repair (rsprox 241/911556 ticks 533-541, 3031, 3038).
+ */
+const BUFF_BAR_START_SCRIPT = 5931;
+const TIMER = { DECAY: 341, BROKEN: 342 };
+
 const SOUND = { SETUP: 2876, TURN: 2877, FIRE: 1667, REPAIR: 1770, PICK_UP: 2581 };
 const SETUP_ANIMATION = 827; // human_pickupfloor
 const REPAIR_ANIMATION = 6845; // professor_fixing_scope_screw_driver (captured)
@@ -98,6 +105,6 @@ function inZone(direction, dx, dy) {
 }
 
 module.exports = {
-  DIRECTIONS, VARP, VARBIT, WORLD_MODULUS, FIRING_FLAG, SOUND, SETUP_ANIMATION, REPAIR_ANIMATION, SETUP_TICKS,
+  DIRECTIONS, VARP, VARBIT, WORLD_MODULUS, FIRING_FLAG, BUFF_BAR_START_SCRIPT, TIMER, SOUND, SETUP_ANIMATION, REPAIR_ANIMATION, SETUP_TICKS,
   CAPACITY, MAX_HIT, RANGED_XP_PER_DAMAGE, PROJECTILE, BREAK_TICKS, LOSE_TICKS, ZONES, NO_CANNON_NPCS, inZone,
 };

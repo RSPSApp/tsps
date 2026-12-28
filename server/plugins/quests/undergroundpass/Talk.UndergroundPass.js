@@ -126,8 +126,11 @@ const KAMEN_PRICE = 75;
 const VOICE_CHANCE = 1 / 100;
 
 function register(api, common) {
-  const { loadTranscripts, giveReward, questStartMessage, startTranscript, openBook, getRegisteredQuests } = require("../QuestRuntime");
   const { PAGE, STAGE, BIT, NPC, ITEM, FADE } = common;
+  const { loadTranscripts, giveReward, questStartMessage, openBook, getRegisteredQuests } = require("../QuestRuntime");
+  /** Every talk here is over once its player is out of it: a line left open gives no stage and no item (Chats.UndergroundPass.js). */
+  const { chats } = common;
+  const playTalk = chats.play;
   const { Skill, ChatType } = api.core;
 
   api.persistAttribute(KLANK_ATTRIBUTE, 0);
@@ -285,7 +288,7 @@ function register(api, common) {
     if (!found) return false;
     talking.set(player, spawn);
     const contentId = npc?.getContentId?.(player) ?? spawn;
-    return startTranscript(api, player, contentId, found.page ?? PAGE, found.variant, found.select, npc) !== false;
+    return playTalk(player, contentId, found.page ?? PAGE, found.variant, found.select, npc) !== false;
   }
 
   // ---- conditions -----------------------------------------------------------------------------
@@ -376,7 +379,10 @@ function register(api, common) {
   function complete(player) {
     if (stage(player) !== STAGE.DOLL) return;
     removeQuestItems(player);
+    const talk = chats.current(player);
     common.quest().complete(player);
+    // His menu comes after it: a window or another feature's box over that keeps the scroll until it closes (ours).
+    if (talk) talk.ended = chats.waitOut;
     common.koftik(player, { bridge: 1 });
   }
 
@@ -559,6 +565,7 @@ function register(api, common) {
       if (!aboard()) return;
       common.koftik(player, { end: 1 });
       common.moveTo(player, ENTRANCE);
+      chats.carry(player);
     });
     common.later(player, 4, () => common.fade(player, FADE.FROM_BLACK, { close: 7 }));
   }
@@ -662,7 +669,7 @@ function register(api, common) {
       // Before Biohazard he is too busy (Wiki: Transcript:King Lathas, "Standard dialogue").
       if (!common.questComplete(player, "biohazard")) {
         const contentId = npc?.getContentId?.(player) ?? spawn;
-        if (startTranscript(api, player, contentId, LATHAS_PAGE, LATHAS_BUSY, undefined, npc) !== false) event.handled = true;
+        if (playTalk(player, contentId, LATHAS_PAGE, LATHAS_BUSY, undefined, npc) !== false) event.handled = true;
         return;
       }
       const missing = startRequirementsMissing(player);
@@ -680,7 +687,7 @@ function register(api, common) {
     if (!player || common.hasBit(player, BIT.KOFTIK_CHAT) || stage(player) < STAGE.LAIR) return;
     const koftik = nearestNpc(NPC.KOFTIK_TEMPLE, player.getLocation(), 15);
     talking.set(player, NPC.KOFTIK_TEMPLE);
-    startTranscript(api, player, koftik?.getContentId?.(player) ?? NPC.KOFTIK_HEAD, PAGE, V.KOFTIK_LAIR, undefined, koftik);
+    playTalk(player, koftik?.getContentId?.(player) ?? NPC.KOFTIK_HEAD, PAGE, V.KOFTIK_LAIR, undefined, koftik);
   }
 
   function nearestNpc(id, location, range) {
@@ -711,8 +718,8 @@ function register(api, common) {
     talking.set(player, NPC.KOFTIK_OUTSIDE);
     const contentId = koftik?.getContentId?.(player) ?? NPC.KOFTIK_HEAD;
     const started = s === STAGE.NOT_STARTED
-      ? startTranscript(api, player, contentId, "Koftik", KOFTIK_PAGE_ENTER, undefined, koftik)
-      : startTranscript(api, player, contentId, PAGE, V.KOFTIK_OUTSIDE, undefined, koftik);
+      ? playTalk(player, contentId, "Koftik", KOFTIK_PAGE_ENTER, undefined, koftik)
+      : playTalk(player, contentId, PAGE, V.KOFTIK_OUTSIDE, undefined, koftik);
     if (started !== false) request.handled = true;
   }
 
@@ -736,10 +743,15 @@ function register(api, common) {
     player.getPacketSender().sendTypedMessage(ChatType.NPC_SAY, `Mysterious Voice|${line}`);
   }
 
+  function dialogueAction(event) {
+    handleAction(event);
+    chats.finishAction(event);
+  }
+
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction(npcInteraction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
-  api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:action", dialogueAction);
   api.onCustomEvent("underground-pass:entered-lair", enteredLair);
   api.onCustomEvent("underground-pass:entrance", entrance);
   common.onPassTick(voice);

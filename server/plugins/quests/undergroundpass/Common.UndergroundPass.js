@@ -10,6 +10,8 @@
  * varbit is 0 and hidden at 1; King Lathas (9228) shows while varbit 9016 allows it. The lair's
  * NPCs (Iban, Kardia, the soulless, the demons, the monks and the slaves) show while varp 161 <= 9.
  */
+const createChats = require("./Chats.UndergroundPass");
+
 const PAGE = "Underground Pass";
 const KEY = "underground_pass";
 
@@ -217,7 +219,6 @@ function createCommon(api) {
     DialogueChainBuilder, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue, NpcDialogue,
     PlayerDialogue, ActionDialogue, EndDialogue, TaskManager, CountdownTask, Animation, Graphic, Location, Item,
   } = api.core;
-  const { startTranscript } = require("../QuestRuntime");
 
   let quest = null;
   const stage = (player) => quest?.getStage(player) ?? 0;
@@ -295,10 +296,7 @@ function createCommon(api) {
   }
 
   // ---- chatbox -----------------------------------------------------------------------------
-  /** Plays a variant of the quest's transcript page. */
-  function play(player, npcId, variant, select, npc = null) {
-    return startTranscript(api, player, npcId, PAGE, variant, select, npc);
-  }
+  const chats = createChats(api);
   /**
    * Plays chatbox entries in order: `{ text }` messagebox, `{ item, text }` objectbox,
    * `{ items: [a, b], text }` objectbox_double, `{ npc, text, expression }`, `{ player: text, expression }`,
@@ -440,8 +438,8 @@ function createCommon(api) {
     setQuest: (handle) => { quest = handle; },
     quest: () => quest,
     stage, advance, bits, hasBit, setBit, koftik, sendBits, orbsDestroyed, badgesThrown, dollElements, login,
-    has, freeSlots, replaceInSlot, play, chain, mesbox, itemBox, doubleBox, menu, closeChat,
-    later, worldLater, onPassTick, onPassAggression, onPassCanAttack, inPass, anim, gfx, sound, message, moveTo, fade, minimap, questComplete, inheritCombat, SHOWN_FORM,
+    has, freeSlots, replaceInSlot, chain, mesbox, itemBox, doubleBox, menu, closeChat,
+    chats, later, worldLater, onPassTick, onPassAggression, onPassCanAttack, inPass, anim, gfx, sound, message, moveTo, fade, minimap, questComplete, inheritCombat, SHOWN_FORM,
   };
 }
 

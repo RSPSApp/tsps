@@ -50,7 +50,7 @@ const Host = require("./Host.Bots");
 const ScriptFiles = require("./ScriptFiles.Bots");
 const { PARAMS_ATTRIBUTE, STATUS_ATTRIBUTE } = require("../player-sdk/runtime/ScriptRuntime.PlayerSdk");
 const { applySetup, describeSetup } = require("../accounts/setup/Setup.AccountSetup");
-const Kit = require("../player-sdk/plan/Kit.PlayerSdk");
+const Kit = require("../player-sdk/runtime/Kit.PlayerSdk");
 const Plan = require("./Startup.Bots").configureDeployment();
 const { registerBotsWindow } = require("./interface/BotsWindow.Bots");
 

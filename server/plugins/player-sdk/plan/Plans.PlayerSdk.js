@@ -34,7 +34,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { choiceKey } = require("../runtime/Script.PlayerSdk");
 const Llm = require("./Llm.PlayerSdk");
-const Kit = require("./Kit.PlayerSdk");
+const Kit = require("../runtime/Kit.PlayerSdk");
 
 const MAX_ROWS = 12;
 const MAX_SAVED = 50;

@@ -726,7 +726,7 @@ class ClientQueries {
     try {
       const plan = AccountSetup.planSetup(setup, this.core);
       const apply = () => AccountSetup.applySetup(player, plan, this.core);
-      return { ok: true, applied: AccountSetup.describeSetup(require("../plan/Kit.PlayerSdk").giving(player, this.core, plan, apply)) };
+      return { ok: true, applied: AccountSetup.describeSetup(require("./Kit.PlayerSdk").giving(player, this.core, plan, apply)) };
     } catch (error) {
       return { ok: false, error: error.message };
     }

@@ -19,7 +19,7 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { PrayerHandler } = require("../dist/game/content/PrayerHandler");
 const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
-const Kit = require("../plugins/player-sdk/plan/Kit.PlayerSdk");
+const Kit = require("../plugins/player-sdk/runtime/Kit.PlayerSdk");
 const Host = require("../plugins/bots/Host.Bots");
 const Control = require("../plugins/bots/Control.Bots");
 

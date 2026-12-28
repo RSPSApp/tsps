@@ -358,7 +358,7 @@ drop to a bot killer as they do to any player (the old `Bots.plugin.js` handler 
 - **A death nobody is credited with** withholds the kit as well where it would lie on the floor (no graves, a mode that drops it). Where the bot gets a grave, it goes there as before.
 - **Not touched:** a bot's kill of a bot (`noBotDrops`, `publicBotLoot`), bones, and any real player, whatever script or plan runs on them: only the bots host opens a kit record, for its own bots.
 
-The rule is the plan keeper's (`Plans.PlayerSdk.js`, `withholdsKit`; the record is `plan/Kit.PlayerSdk.js`); the host only notes what it hands out. Tests: `tests/plan-kit-drops.test.cjs`.
+The rule is the plan keeper's (`Plans.PlayerSdk.js`, `withholdsKit`; the record is `runtime/Kit.PlayerSdk.js`); the host only notes what it hands out. Tests: `tests/plan-kit-drops.test.cjs`.
 
 **Where the server treats bots apart: `publicBotLoot`, `randomEvents`, `fullSpeed` (the plan's too, all off by default).** Booleans on a row, the plan or a script's default plan, layered like `noBotDrops`. With all of them unset a bot is treated as it always was.
 

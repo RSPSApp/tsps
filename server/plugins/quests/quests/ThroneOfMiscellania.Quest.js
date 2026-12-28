@@ -54,8 +54,8 @@
  *    teleport is not quest-gated (separate plugin).
  *  - Public support starts at native 32 (25%) when the pen is signed, matching
  *    capture 91's varbit; each mining/woodcutting/fishing success or raw lobster
- *    handed to Fisherman Frodi adds one native point, a lobster fished beside
- *    him half the time. Quest Helper requires
+ *    handed to Fisherman Frodi adds one native point, a lobster, tuna or swordfish
+ *    caught for him half the time. Quest Helper requires
  *    native 96 for 75% (floor(96*100/127) = 75). Raking the flax or
  *    the herbs adds one a weed too ("miscellania:tended"); capture 91 support came
  *    from lobster fishing, which this server reaches through the Frodi hand-in.
@@ -499,13 +499,12 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   const APPROVAL_THRESHOLD = 96;
   const APPROVAL_PER_ACTION = 1;
   const APPROVAL_START = 32;
-  /** A lobster fished for Frodi: 65 of the 121 catches in f239706f and d98bfe20 raised approval, each with his "Thanks!". */
-  const LOBSTER_APPROVAL_CHANCE = 0.5;
+  /** A lobster, tuna or swordfish fished for Frodi: 65 of the 121 catches in f239706f and d98bfe20 raised approval, each with his "Thanks!". */
+  const FISH_APPROVAL_CHANCE = 0.5;
 
   const FISHERMAN_FRODI_NPC_ID = NpcIdentifiers.FISHERMAN_FRODI; // 3655
   const RAW_LOBSTER_ITEM_ID = ItemIdentifiers.RAW_LOBSTER; // 377
-  const FRODI_TILE = { x: 2576, y: 3852 };
-  const FRODI_HAND_IN_RANGE = 8;
+  const FRODI_FISH = [RAW_LOBSTER_ITEM_ID, ItemIdentifiers.RAW_TUNA, ItemIdentifiers.RAW_SWORDFISH];
 
   const refusingStart = new WeakSet();
   // The ring transcript's real menus are gift "Yes"/"Goodbye." then proposal
@@ -1478,28 +1477,20 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
   // Public support
   // ==========================================================================
 
-  function nearFrodi(player) {
-    const location = player.getLocation();
-    return Math.abs(location.getX() - FRODI_TILE.x) <= FRODI_HAND_IN_RANGE &&
-      Math.abs(location.getY() - FRODI_TILE.y) <= FRODI_HAND_IN_RANGE;
-  }
-
   function handleSkillingSuccess(event) {
     const { player, itemId } = event;
     if (!player || quest.getStage(player) !== STAGE_SUPPORT || !onMiscellania(player)) return;
     const before = approval(player);
     if (before >= APPROVAL_MAX) return;
-    // Capture 91: a lobster catch beside Frodi is handed straight to him.
-    const forFrodi = itemId === RAW_LOBSTER_ITEM_ID && held(player, RAW_LOBSTER_ITEM_ID) && nearFrodi(player);
+    // Managing Miscellania has handed these to him as they were caught ("fishing:hand-over").
+    const forFrodi = FRODI_FISH.includes(itemId);
     if (forFrodi) {
-      player.getInventory().deleteNumber(RAW_LOBSTER_ITEM_ID, 1);
-      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You catch a lobster and give it to Fisherman Frodi.");
-      if (Math.random() >= LOBSTER_APPROVAL_CHANCE) return;
+      if (Math.random() >= FISH_APPROVAL_CHANCE) return;
       player.getLocalNpcs().find((npc) => npc.getId() === FISHERMAN_FRODI_NPC_ID)?.forceChat("Thanks!");
     }
     setApproval(player, before + APPROVAL_PER_ACTION);
     notifyApprovalWork(player);
-    // Nothing is said of it for a lobster (d98bfe20, tick 827: 96 of 127).
+    // Nothing is said of it for a fish (d98bfe20, tick 827: 96 of 127).
     if (!forFrodi && before < APPROVAL_THRESHOLD && approval(player) >= APPROVAL_THRESHOLD) {
       player.sendMessage("You have gained enough support to become regent. Speak to King Vargas.");
     }

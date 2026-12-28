@@ -122,6 +122,7 @@ async function pick(f, npc, option) {
 for (const [objName, changes, house] of [
   ['venenatis_pet', 0, 'poh_venenatis_pet'], ['venenatis_pet', 1, 'poh_venenatis_pet_legacy'],
   ['jad_pet', 0, 'poh_jadpet'], ['molepet', 0, 'poh_mole_pet'],
+  ['kqpet_walking', 0, 'poh_kq_pet_walking'], ['kqpet_walking', 1, 'poh_kq_pet_flying'],
   ['corepet', 0, 'poh_corepet'], ['corepet', 1, 'poh_corppet'],
 ]) {
   test(`${objName} after ${changes} Metamorphosis roams as ${house} and Pick-up gives it back`, async t => {
@@ -185,3 +186,30 @@ for (const [objName, form, icon] of [
     assert.equal(f.h.getNpcs().filter(n => n.isRegistered()).length, 0);
   });
 }
+
+// A pet never changed takes the form its own item shows.
+test('the default form of every pet whose forms share one item is the one the item is named for', () => {
+  const request = {pets: []};
+  PM.emitCustomEvent('pets:definitions', request);
+  const cache = core.CacheDefinitions, plain = name => name.replace(/^poh_|_/g, '');
+  const forms = new Map();
+  for (const pet of request.pets.filter(row => !row.familyItemId)) forms.set(pet.itemId, [...(forms.get(pet.itemId) ?? []), pet]);
+  const wrong = [...forms].filter(([, rows]) => rows.length > 1)
+    .filter(([itemId, rows]) => plain(cache.getNpcNames().get(rows[0].petId)) !== plain(cache.getObjNames().get(itemId)))
+    .map(([itemId, rows]) => [cache.getObjNames().get(itemId), cache.getNpcNames().get(rows[0].petId)]);
+  assert.deepEqual(wrong, []);
+});
+
+test('a Kalphite Princess never changed is dropped walking, and Metamorphosis takes it flying and back', async t => {
+  const f = actor(t), cache = core.CacheDefinitions, itemId = cache.getObjId('kqpet_walking'), inventory = f.p.getInventory();
+  inventory.add(new core.Item(itemId), true);
+  await send(f, {type: 'inventory_action', itemId, slot: inventory.getSlotForItemId(itemId), widgetId: 149 << 16, option: 'Drop', optionIndex: 5});
+  const follower = f.p.getAttribute('pets:current'), name = () => cache.getNpcNames().get(follower.getId());
+  assert.equal(name(), 'kq_pet_walking');
+  await pick(f, follower, 'Metamorphosis');
+  assert.equal(name(), 'kq_pet_flying');
+  await pick(f, follower, 'Metamorphosis');
+  assert.equal(name(), 'kq_pet_walking');
+  await pick(f, follower, 'Pick-up');
+  assert.equal(inventory.getAmount(itemId), 1);
+});

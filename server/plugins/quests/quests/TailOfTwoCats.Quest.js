@@ -84,6 +84,8 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
 
   // Varbits (varp 568 "twocats_var"); see the header for the evidence.
   const VARBIT_TWOCATS_QUEST = 1028;
+  const VARBIT_RELDO_READS = 1036; // twocats_reldo
+  const SEQ_READ_BOOK = 1350; // human_readbook
   const VARP_TWOCATS = 568;
   const VARBIT_CHORES_TIDYHOUSE = 1029;
   const VARBIT_CHORES_WARMHUMAN = 1030;
@@ -125,6 +127,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     [STAGE_BOB_BACK, 65], // talkToUnferthToFinish
     [STAGE_COMPLETE, 70], // cache completion threshold
   ]);
+  const WIRE_RELDO_READS = 28;
   const wireStage = (stage) => WIRE_STAGE.get(stage) ?? stage;
 
   // ------------------------------------------------------------------ NPCs
@@ -817,6 +820,39 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     event.speakerName = cat.getDefinition().getName();
   }
 
+  /** player -> the Reldo reading to them. */
+  const readings = new Map();
+
+  /**
+   * Reldo reads from his book, and the quest shows 28 (rsprox 243/921209 ticks 17794-17831: varbit twocats_reldo stands the
+   * one with the book there). Ours: a talk broken off puts the book away and shows the quest at his step again.
+   */
+  function reldoReads(player, reldo) {
+    if (quest.getStage(player) !== STAGE_ASKED_GERTRUDE) return;
+    const sender = player.getPacketSender();
+    sender.sendVarbit(VARBIT_RELDO_READS, 1);
+    sender.sendVarbit(VARBIT_TWOCATS_QUEST, WIRE_RELDO_READS);
+    reldo?.performAnimation(new Animation(SEQ_READ_BOOK));
+    if (readings.has(player)) return;
+    readings.set(player, reldo);
+    // Not keyed by the player: a logout must still put the book away.
+    const watch = () => TaskManager.submit(new CountdownTask({}, 1, () => {
+      if (!readings.has(player)) return;
+      if (player.isRegistered() && player.getDialogueManager().isActive()) { watch(); return; }
+      putBookAway(player);
+      if (quest.getStage(player) === STAGE_ASKED_GERTRUDE) sender.sendVarbit(VARBIT_TWOCATS_QUEST, wireStage(STAGE_ASKED_GERTRUDE));
+    }));
+    watch();
+  }
+
+  function putBookAway(player) {
+    if (!readings.has(player)) return;
+    const reldo = readings.get(player);
+    readings.delete(player);
+    player.getPacketSender().sendVarbit(VARBIT_RELDO_READS, 0);
+    reldo?.performAnimation(new Animation(-1));
+  }
+
   // World 550, rev 243, dee90af81a064f0c9aef3eb9bf6127e5 t17526, t17661 and t17880.
   // Both menus can lead to a dead end without catspeak. Wait for the actual clue.
   function revealLead(event) {
@@ -836,6 +872,10 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
       event.before = () => {
         if (quest.getStage(player) === STAGE_FOUND_BOB) quest.setStage(player, STAGE_ASKED_GERTRUDE);
       };
+    } else if (event.playing.variant === "finding-bob-talking-to-reldo" && text.startsWith("Fourth Age...")) {
+      event.before = () => reldoReads(player, event.npc);
+    } else if (event.playing.variant === "finding-bob-talking-to-reldo" && text === "Hmm... Doesn't sound very believable.") {
+      event.before = () => putBookAway(player);
     } else if (event.playing.variant === "finding-bob-talking-to-reldo" && text === "Let's ask Bob!") {
       event.expression = 605;
       useFollowerHead(event);

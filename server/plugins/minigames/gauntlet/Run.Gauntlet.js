@@ -9,6 +9,7 @@ const Shared = require("./Shared.Gauntlet");
 const GauntletMap = require("./Map.Gauntlet");
 const Run = require("./RunState.Gauntlet");
 const Monsters = require("./Monsters.Gauntlet");
+const PrayerPenetration = require("../../combat/PrayerPenetration");
 const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 
 // Instances sit at tile 8192+ (TemplatedInstanceArea); a player saved there was in a run.
@@ -277,6 +278,7 @@ module.exports = function registerGauntletRun(api) {
   api.onCustomEvent("npc-drops:roll", gauntletDrops);
   api.onCanAttack(safeStartRoom);
   api.onCanAttack(scriptedDontAttack);
+  PrayerPenetration.cutQueued(api, (npc, hit) => npc.__gauntletHunllef?.prays(hit) === true && !hit.bypassesProtectionPrayer?.());
   api.onNpcHitModify(hitHunllef);
   api.onNpcBeforeDeath(hunllefDying);
   api.onNpcDeath(hunllefDied);

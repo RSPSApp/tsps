@@ -565,6 +565,7 @@ test('Ascent of Arceuus: real Karuulm elevator dispatch reaches the Tasakaal and
     core: h.core,
     persistAttribute() {},
     onPlayerLogin() {},
+    onPlayerLogout() {},
     onObjectInteraction(fn) { locHooks.object = fn; },
     onObjectRoute(fn) { locHooks.route = fn; },
     onItemOnObject() {},

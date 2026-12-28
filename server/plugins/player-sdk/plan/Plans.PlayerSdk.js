@@ -34,6 +34,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { choiceKey } = require("../runtime/Script.PlayerSdk");
 const Llm = require("./Llm.PlayerSdk");
+const Kit = require("./Kit.PlayerSdk");
 
 const MAX_ROWS = 12;
 const MAX_SAVED = 50;
@@ -531,9 +532,10 @@ function normalizeRetry(given, where) {
 /**
  * The on/off options for a run's bots, each on a row, the plan or a script's default plan and off unless one of them says true:
  * `noBotDrops` (a bot's kill of a bot pays no currency), `publicBotLoot` (what such a kill leaves goes public, as a player's does),
- * `randomEvents` (they get random events) and `fullSpeed` (they get every game turn, idle with nobody near too).
+ * `randomEvents` (they get random events), `fullSpeed` (they get every game turn, idle with nobody near too) and `kitDrops` (a player
+ * who kills one gets the kit its plan gave it; off, only what the bot gathered itself).
  */
-const BOT_FLAGS = ["noBotDrops", "publicBotLoot", "randomEvents", "fullSpeed"];
+const BOT_FLAGS = ["noBotDrops", "publicBotLoot", "randomEvents", "fullSpeed", "kitDrops"];
 
 /** The on/off options `given` sets, checked: only those that are there (one that is not set is left to the next level). */
 function normalizeBotFlags(given, where) {
@@ -1197,7 +1199,7 @@ function applyRowsTo(record, name, newRows, deps, { trigger } = {}) {
 
 /** How long a death settled at its start still withholds: the death task lasts seven ticks. */
 const WITHHELD_TICKS = 20;
-const keeper = { died: new Set(), dead: new Map(), kills: new Map(), fed: new WeakSet(), ranOut: new WeakSet(), tiles: new WeakMap(), escaped: new WeakMap(), withheld: new WeakMap(), publicLoot: new WeakMap(), ruled: new Map() };
+const keeper = { died: new Set(), dead: new Map(), kills: new Map(), fed: new WeakSet(), ranOut: new WeakSet(), tiles: new WeakMap(), escaped: new WeakMap(), withheld: new WeakMap(), publicLoot: new WeakMap(), kits: new WeakMap(), ruled: new Map() };
 
 /** The shipped or saved plan that sets a script up by default (`default-<script>`): it may carry `onDeath`, `onKill` and `onOutOfFood` for every run of that script. */
 const scriptDefault = (script) => (script ? list().find((plan) => plan.id === `default-${String(script).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 32)}`.slice(0, 48)) ?? null : null);
@@ -1427,6 +1429,19 @@ function startKeeper(S, deps) {
     if (killer && player && killer !== player && S.isBot(killer) && S.isBot(player)) {
       keeper.publicLoot.set(player, { killer, until: S.worldCycle() + WITHHELD_TICKS, allowed: botFlag(S.name(killer), "publicBotLoot") });
     }
+    // kitDrops too, by the dead bot's own run.
+    if (player && S.isBot(player)) keeper.kits.set(player, { drops: botFlag(S.name(player), "kitDrops"), itemsLost: true, until: S.worldCycle() + WITHHELD_TICKS });
+  }, { live: true });
+  // kitDrops: unless it is on, a dying bot's kit is taken off it just before the death drops its items.
+  S.on("player:death-dangerous", ({ player, itemsLost }) => {
+    const settled = keeper.kits.get(player);
+    if (settled) settled.itemsLost = itemsLost === true;
+  }, { live: true });
+  S.on("player:death-bones", ({ player, killer }) => {
+    if (withholdsKit(S, killer, player)) Kit.withhold(player, killer ?? null, S.core);
+  }, { live: true });
+  S.on("player:died", ({ player, itemsLost }) => {
+    if (itemsLost && S.isBot(player)) Kit.settle(player, S.core, { banked: false });
   }, { live: true });
   S.on("player-death:bot-loot", (event) => {
     if (lootGoesPublic(S, event.killer, event.player)) event.public = true;
@@ -1621,6 +1636,24 @@ function withholdsCurrency(S, killer, victim, itemId) {
   if (settled && settled.killer === killer && S.worldCycle() <= settled.until) return true;
   if (!killer || !victim || killer === victim || !S.isBot(killer) || !S.isBot(victim)) return false;
   return noBotDrops(S.name(killer));
+}
+
+/**
+ * Whether a dying bot's kit is withheld (`kitDrops` off, Kit.PlayerSdk): a player killed it, or nobody did and what it leaves would
+ * lie on the floor. Not when a bot killed it (that is `noBotDrops` and `publicBotLoot`), nor when it goes to the bot's own grave.
+ */
+function withholdsKit(S, killer, victim) {
+  if (!S.isBot(victim)) return false;
+  const settled = keeper.kits.get(victim);
+  const current = settled && S.worldCycle() <= settled.until ? settled : null;
+  if (current ? current.drops : botFlag(S.name(victim), "kitDrops")) return false;
+  const Task = S.core.PlayerDeathTask;
+  if (current?.itemsLost === false || Task.costsNothing(victim)) return false;
+  if (killer && killer !== victim) return !S.isBot(killer);
+  if (Task.costsAsPvp(victim, killer)) return true;
+  const grave = { player: victim, playerKill: false, makesGrave: false };
+  S.core.PluginManager.emitCustomEvent("gravestones:makes-grave", grave);
+  return !grave.makesGrave || grave.tradeablesToFloor === true;
 }
 
 /** Carries out a kill's actions through `deps` (`restore(name)`, `setup(...)`), as a death's are. Returns the action types that ran. */

@@ -13,6 +13,9 @@ function ownSong(player, mode) {
   const SONG = encodePlaySong(0)[0], JINGLE = encodePlayJingle(0)[0];
   player.getAudioSettings()[Music.MODE_VARP] = Music[MODES[mode]];
   session.setCurrentMusicTrack(OWN);
+  player.getPacketSender().sendSong(OWN);
+  // A session not flushed yet has no tick to count the song's length from: the first flush gives it the full one.
+  session.musicTrackEndsAt = -1;
   session.sendClientPacket = (packet, ...rest) => {
     if (packet[0] === SONG) music.push(`song ${packet.readUInt16BE(packet.length - 10)}`);
     if (packet[0] === JINGLE) music.push(`jingle ${packet.readUInt16BE(packet.length - 5)}`);

@@ -37,7 +37,7 @@ The shop ("Mysterious Hallowed Goods", 1455) is generated data, and `Shopkeepers
   - 52 Agility is needed. `pluginConfig` `"HallowedSepulchre:agilityRequirements": false` drops this check and the floor stairs' (default `true`).
 - **Each floor.**
   - The fade. +1: the minimap goes off. +2: the player is in a new instance of the floor's 96x96 source area (12x12 chunks, planes 0-3), on its centre tile. +3: the layout's start tile, facing the layout's way. A layout is a start tile, a facing, and the `*_state` varbits that show which skill obstacles are out. Floor 1 has four, floor 2 four (east, west, south, north), floor 3 two, floor 4 two (south and north) and floor 5 one.
-  - +4: "You venture (further) down into the Hallowed Sepulchre.", music 674, and the fade in.
+  - +4: "You venture (further) down into the Hallowed Sepulchre.", music 674, and the fade in. The Sepulchre's songs and silences are Area mode's, as recorded; on Single and Shuffle the player's own song goes on.
   - +6: the HUD. +7: the timer's first tick.
 - **The timer, in game ticks.**
   - It starts at 202 on floor 1, and each floor adds 200.

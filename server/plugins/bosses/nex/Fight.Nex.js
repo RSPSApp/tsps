@@ -37,7 +37,8 @@ class Fight {
     this.reavers = [];
     this.contribution = new Map();
     this.hudShown = new Set();
-    this.musicPlayers = new Set();
+    /** The song her chamber plays while she is here (the areas' getMusicTrack). */
+    this.song = null;
     this.nextAttackTick = Infinity;
     this.lastAttackTick = 0;
     this.autosSinceSpecial = 0;
@@ -168,9 +169,9 @@ class Fight {
     for (const player of this.players()) {
       Common.api.emitCustomEvent("music:unlock-track", { player, trackId: music.fight });
       Common.api.emitCustomEvent("music:unlock-track", { player, trackId: music.blood });
-      this.playSong(player, music.fight);
       this.showHud(player);
     }
+    this.song = music.fight;
     this.startPlayers = this.players().length;
     for (const call of spawn.calls) this.at(call.tick, () => this.callMage(call));
     this.at(spawn.fillTick, () => this.fill());
@@ -233,7 +234,7 @@ class Fight {
     // the dash to the smash).
     this.lane = this.lastLane ?? 0;
     this.nextAttackTick = this.tick + delay;
-    if (phase.key === "blood") for (const player of this.players()) this.playSong(player, Common.data.music.blood);
+    if (phase.key === "blood") this.song = Common.data.music.blood;
     if (phase.key === "zaros") this.zaros();
   }
 
@@ -561,16 +562,10 @@ class Fight {
     Common.api.emitCustomEvent("boss-hud:hide", { player });
   }
 
-  playSong(player, id) {
-    this.musicPlayers.add(player);
-    player.getPacketSender().sendSong(id);
-  }
-
   playerLeft(player) {
     if (player.getHitpoints() <= 0 && this.stage !== "ended") this.deaths++;
     this.hideHud(player);
     this.effects.playerLeft(player);
-    if (this.musicPlayers.delete(player)) player.getPacketSender().sendSong(Common.data.music.prison);
   }
 
   // ------------------------------------------------------------------ her end
@@ -675,7 +670,6 @@ class Fight {
         continue;
       }
       this.count(player, ticks, players.length);
-      if (this.musicPlayers.has(player)) player.getPacketSender().sendSong(Common.data.music.silence);
     }
     // Under her for those in her chamber (one lying dead there included); where they can reach it for one who has gone
     // or is on their way out of the world (Common.lootSpot).

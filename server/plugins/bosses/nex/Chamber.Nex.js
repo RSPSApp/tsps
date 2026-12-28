@@ -239,6 +239,14 @@ function canAttackIn(attacker, target) {
   return false;
 }
 
+/**
+ * The chamber's song in Area mode: silence until "AT LAST!", her fight's, and silence again once she is dead (rsprox 234/806
+ * t79-t505, 227/910541 t60-t206). The area answers for it, so Single and Shuffle keep the player's own song.
+ */
+function songOf(fight) {
+  return fight?.song ?? Common.data.music.silence;
+}
+
 let AreaClass = null;
 
 function areaClass() {
@@ -266,6 +274,10 @@ function areaClass() {
     /** No follower comes in either (Wiki: Nex): a following pet waits outside. */
     barsFollowers() {
       return true;
+    }
+
+    getMusicTrack() {
+      return songOf(state.fight);
     }
 
     postEnter(mobile) {
@@ -314,7 +326,7 @@ function attachChamber(api) {
 }
 
 module.exports = {
-  mayJoin, ashuelotSpokenTo,
+  mayJoin, ashuelotSpokenTo, songOf,
   attachChamber, arena, fight, fightFor, startFight, scheduleSpawn, sendBarrier, chamberPlayers, canAttackIn, recordDeath, recordKill, pass, peek,
   get state() { return state; },
 };

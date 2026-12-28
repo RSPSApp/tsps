@@ -1068,6 +1068,8 @@ test("Giant Dwarf: a continue packet does not hurry a line, and Escape does not 
 });
 
 test("Giant Dwarf: the arrest on the dock, the headquarters and Veldaban follow by themselves", async t => {
+  // Pinned so the area's own pick can't happen to be Land of the Dwarves and pass without the scene sending it.
+  t.mock.method(Math, "random", () => 0.99);
   const { f, seen, area } = await giantDwarfPlay(t, 10);
   const before = giantDwarfState(f);
   assert.deepEqual([f.player.getLocation().getX() - area.getBaseX() + GD_BASE[0], f.player.getLocation().getY() - area.getBaseY() + GD_BASE[1],

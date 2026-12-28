@@ -1219,6 +1219,32 @@ test("after a login the laboratory has only the gorillas still to beat", async (
   }
 });
 
+test("a beaten laboratory gorilla lets go of the player and walks into its cage", async (t) => {
+  const f = await inLab(t, 85);
+  await onStairs(f);
+  h.core.World.wakeRegions();
+  const [gorilla] = ownNpcs(f, 7095);
+  gorilla.getCombat().attack(f.player);
+  f.player.getCombat().attack(gorilla);
+  lastHit(f, gorilla);
+  const beaten = () => f.player.getAttribute("quest.monkey_madness_ii.lab-kills");
+  for (let i = 0; i < 5 && !beaten(); i++) ticks(1);
+  assert.ok(!gorilla.isDyingFunction(), "it does not die");
+  assert.equal(beaten(), 1);
+  assert.ok(f.player.getCombat().getTarget() === null && gorilla.getCombat().getTarget() === null, "the fight is over");
+  const steps = new Set();
+  let last = null;
+  for (let i = 0; i < 20 && gorilla.isRegistered(); i++) {
+    const at = gorilla.getLocation();
+    last = [at.getX(), at.getY()];
+    steps.add(last.join());
+    ticks(1);
+  }
+  assert.ok(steps.size > 1, "it walks there");
+  assert.ok(Math.max(Math.abs(last[0] - 2210), Math.abs(last[1] - 5473)) <= 1, `gone by the cage, from ${last}`);
+  assert.equal(ownNpcs(f, 7095).length, 2);
+});
+
 test("on the gorilla the player fights with its levels, and off it with their own", async (t) => {
   const { AccuracyFormulasDpsCalc: A } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc");
   const f = await inLab(t, 85);

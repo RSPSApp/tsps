@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Monkey Madness II",
+  "note": "2026-12-28, fix/monkey-madness-ii-gorilla-cages: a beaten tortured gorilla of Glough's laboratory no longer dies: it lets go of the player, walks to the open cage of the lower room and is gone there, and counts as beaten at once (Wiki, Monkey Madness II: \"When they reach low health, the gorillas will go back into the cage\"; #9754). No recording has the laboratory, so the blow that sends it off (the one that would have killed it), the walk and which cage are ours.",
+  "implementedIn": [
+    "server/tests/mm2-kruk-dungeon-native.test.cjs"
+  ]
+}

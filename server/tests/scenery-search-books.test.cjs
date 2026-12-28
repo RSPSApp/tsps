@@ -146,6 +146,16 @@ test("the Keldagrim Library's bookcases keep the generic search, on both floors"
   }
 });
 
+test("an apple basket says the apples aren't yours (Wiki)", () => {
+  const f = fixture();
+  const at = new core.Location(2964, 9958, 0);
+  const object = new GameObject(27522, at, 10, 0, null);
+  assert.equal(PluginManager.emitObjectInteraction({
+    player: f.player, object, objectId: 27522, clickType: 1, location: { x: 2964, y: 9958, z: 0 }, handled: false,
+  }), true);
+  assert.deepEqual(f.sent, [["message", "These aren't your apples!"]]);
+});
+
 test("the plain sacks find nothing on arrival; other sacks are left alone", () => {
   const f = fixture();
   assert.equal(search(f, "sacks"), true);

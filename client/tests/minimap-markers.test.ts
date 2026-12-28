@@ -85,7 +85,7 @@ test("a deck point lands on the live client's fine coordinate at every heading",
     let offset = 0;
     for (let heading = 0; heading < 2048; heading++) {
         boat.position.orientation = heading;
-        const deck = minimapDeck(view, boat, raft, 1, ROOT_X, ROOT_Y);
+        const deck = minimapDeck(view, boat, raft, ROOT_X, ROOT_Y);
         for (const [x, y] of [[-448, -448], [-384, -128], [64, 64], [0, 256], [381, -227], [1024, 1152]]) {
             const p = deck.project(DECK_X * 128 + x + 448, DECK_Y * 128 + y + 448);
             offset = bytes.writeInt32LE(p.x - ROOT_X * 128, offset);
@@ -98,15 +98,15 @@ test("a deck point lands on the live client's fine coordinate at every heading",
 
 test("each boat covers what is ashore, then carries its own deck; root players go on top", () => {
     const { draw, players, npcs, items } = setup();
-    items.push({ tile: { x: 6459, y: 35, level: 1 } }, { tile: { x: 6459, y: 35, level: 1 } }, { tile: { x: 6459, y: 35, level: 0 } });
+    items.push({ tile: { x: 6459, y: 35, level: 0 } }, { tile: { x: 6459, y: 35, level: 0 } }, { tile: { x: 6459, y: 35, level: 1 } });
     items.push({ tile: { x: RAFT.x >> 7, y: RAFT.z >> 7, level: 0 } });
-    npcs.set(4, { x: fine(DECK_X + 4), y: fine(DECK_Y + 3), level: 1, view: 7 });
+    npcs.set(4, { x: fine(DECK_X + 4), y: fine(DECK_Y + 3), level: 0, view: 7 });
     npcs.set(5, { x: RAFT.x + 128, y: RAFT.z, level: 0 });
-    npcs.set(6, { x: fine(DECK_X + 4), y: fine(DECK_Y + 3), level: 0, view: 7 });
-    players.set(2, { x: fine(6458), y: fine(35), level: 1, view: 7 });
+    npcs.set(6, { x: fine(DECK_X + 4), y: fine(DECK_Y + 3), level: 1, view: 7 });
+    players.set(2, { x: fine(6458), y: fine(35), level: 0, view: 7 });
     players.set(3, { x: RAFT.x, y: RAFT.z, level: 0 });
     const drawn = draw();
-    // One dot for the pile, from its tile's south-west corner; the item and NPC below deck are left out.
+    // One dot for the pile, from its tile's south-west corner; the item and NPC on another floor are left out.
     assert.deepEqual(drawn.map(([name]) => name),
         ["mapdots,0", "mapdots,1", "ship 7288", "mapdots,0", "mapdots,1", "mapdots,2", "mapdots,2"]);
     assert.deepEqual(drawn.slice(1), [["mapdots,1", 4, 0], ["ship 7288", 0, 0], ["mapdots,0", -2, -2],
@@ -115,7 +115,7 @@ test("each boat covers what is ashore, then carries its own deck; root players g
 
 test("a replaced boat and its crew are not drawn", () => {
     const { draw, client, addBoat, npcs } = setup();
-    npcs.set(4, { x: fine(DECK_X + 4), y: fine(DECK_Y + 3), level: 1, view: 7 });
+    npcs.set(4, { x: fine(DECK_X + 4), y: fine(DECK_Y + 3), level: 0, view: 7 });
     addBoat(3);
     client.activeWorldEntityIds = [3];
     assert.deepEqual(draw(), [["ship 7288", 0, 0]]);
@@ -123,11 +123,11 @@ test("a replaced boat and its crew are not drawn", () => {
     assert.deepEqual(draw(), []);
 });
 
-test("aboard, the map is centred on the player and the deck's floor is the player's", () => {
+test("aboard, the map is centred on the player and others aboard show beside them", () => {
     const { draw, players, npcs, boat } = setup();
     boat.position.orientation = 512;
-    players.set(1, { x: fine(DECK_X + 4), y: fine(DECK_Y + 3), level: 2, view: 7 });
-    npcs.set(4, { x: fine(DECK_X + 4), y: fine(DECK_Y + 3), level: 2, view: 7 });
+    players.set(1, { x: fine(DECK_X + 4), y: fine(DECK_Y + 3), level: 0, view: 7 });
+    npcs.set(4, { x: fine(DECK_X + 4), y: fine(DECK_Y + 3), level: 0, view: 7 });
     npcs.set(5, { x: fine(DECK_X + 5), y: fine(DECK_Y + 3), level: 1, view: 7 });
     assert.deepEqual(draw(), [["ship 7288", 0, 4], ["mapdots,1", 0, 0]]);
 });
@@ -136,8 +136,8 @@ test("hint arrows follow targets on a deck, and turn into the rim arrow from 65 
     t.after(clearHintArrow);
     const { draw, players, npcs, client } = setup();
     client.npcTypeLoader = { load: () => undefined };
-    npcs.set(4, { x: fine(DECK_X + 4), y: fine(DECK_Y + 3), level: 1, view: 7 });
-    players.set(2, { x: fine(6458), y: fine(35), level: 1, view: 7 });
+    npcs.set(4, { x: fine(DECK_X + 4), y: fine(DECK_Y + 3), level: 0, view: 7 });
+    players.set(2, { x: fine(6458), y: fine(35), level: 0, view: 7 });
     const hint = (values: Partial<typeof hintArrow>) => {
         Object.assign(hintArrow, values);
         return draw().at(-1);
@@ -169,7 +169,7 @@ test("the flag goes when the player arrives, and one on the deck clears against 
     assert.equal(flag(tileX + 3, tileY), "mapmarker,0");
     assert.equal(flag(tileX, tileY), "ship 7288");
     assert.equal(ClientState.destinationWorldX, 0);
-    players.set(1, { x: fine(DECK_X + 4), y: fine(DECK_Y + 3), level: 1, view: 7 });
+    players.set(1, { x: fine(DECK_X + 4), y: fine(DECK_Y + 3), level: 0, view: 7 });
     assert.equal(flag(DECK_X + 5, DECK_Y + 3), "ship 7288", "the client draws a deck's flag off the map");
     assert.equal(ClientState.destinationWorldX, DECK_X + 5, "but it is still set");
     flag(DECK_X + 4, DECK_Y + 3);
@@ -221,7 +221,7 @@ test("at the helm the map follows the boat, and the player's square and hint sta
     t.mock.method(performance, "now", () => 0);
     const { draw, you, client, players, boat, addBoat } = setup();
     addBoat(3);
-    players.set(1, { x: 6458.75 * 128, y: 36.625 * 128, level: 1, view: 7 });
+    players.set(1, { x: 6458.75 * 128, y: 36.625 * 128, level: 0, view: 7 });
     assert.deepEqual(draw(), [["ship 7288", 3, -4]]);
     assert.deepEqual(you(), [0, 0]);
     client.cameraTarget = { worldEntityIndex: 7 };
@@ -248,7 +248,7 @@ test("the steering player's square is on the live client's pixel at every zoom a
         minimap.begin(76, 76, 76, 0, 1, { x: 0, y: 0, spriteWidth: 152, spriteHeight: 152, scale, pixelsPerTile: quarter / 4 });
         Object.assign(minimap, minimapRotation14((quarter * 503 + percent * 137 + density * 601) & 16383));
         boat.position.orientation = (percent * 17 + quarter * 37 + density * 281) & 2047;
-        const player = minimapDeck(worlds.getWorldView(7)!, boat, raft, 1, ROOT_X, ROOT_Y).project(6458.75 * 128, 36.625 * 128);
+        const player = minimapDeck(worlds.getWorldView(7)!, boat, raft, ROOT_X, ROOT_Y).project(6458.75 * 128, 36.625 * 128);
         minimap.drawLocalPlayer(minimap.projectMarker(player.x - RAFT.x, player.y - RAFT.z, Infinity));
     }
     // Python_RS's checksum of the client's own Java sums.

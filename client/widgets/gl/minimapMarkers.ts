@@ -21,6 +21,11 @@ const HINT_EDGE = 65;
 const HINT_REACH = 300;
 /** The heading just set stays on the minimap for 30 client cycles. */
 const SENT_HEADING_MS = 600;
+/**
+ * The floor everyone and everything aboard is on: the server loads a deck as floor 0 of its scene.
+ * Live's is the boat type's basePlane (1), which here would hide them all.
+ */
+const DECK_LEVEL = 0;
 
 /** World position in 1/128 tiles. */
 type Fine = { x: number; y: number };
@@ -45,8 +50,6 @@ export interface MinimapMarkerTextures {
 export interface MinimapDeck {
     entity: WorldEntity;
     type: WorldEntityType;
-    /** The deck's own floor. */
-    level: number;
     /** Where a point of the deck's scene is in the world. */
     project(fineX: number, fineY: number): Fine;
 }
@@ -61,7 +64,6 @@ export function minimapDeck(
     view: Pick<WorldView, "regionX" | "regionY" | "sizeXEntity" | "sizeZEntity">,
     entity: WorldEntity,
     type: WorldEntityType,
-    level: number,
     rootX: number,
     rootY: number,
 ): MinimapDeck {
@@ -76,7 +78,7 @@ export function minimapDeck(
     const baseX = rootX * 128;
     const baseY = rootY * 128;
     return {
-        entity, type, level,
+        entity, type,
         project(fineX, fineY) {
             const dx = Math.floor(fineX) - centreX;
             const dy = Math.floor(fineY) - centreY;
@@ -92,17 +94,13 @@ export function minimapDeck(
 export function minimapDecks(client: any): Map<number, MinimapDeck> {
     const decks = new Map<number, MinimapDeck>();
     const worlds = client.worldViewManager;
-    const players = client.playerEcs;
-    const localIndex = players?.getIndexForServerId?.(client.controlledPlayerServerId);
-    const aboard = localIndex === undefined ? -1 : (players.getWorldViewId?.(localIndex) ?? -1);
     for (const id of client.activeWorldEntityIds ?? []) {
         const view = worlds?.getWorldView(id);
         const entity = worlds?.getWorldEntity(id);
         if (!view || !entity?.hasPosition || view.configId < 0) continue;
         const type = client.worldEntityTypeLoader?.load(view.configId);
         if (!type) continue;
-        const level = id === aboard ? players.getLevel(localIndex) | 0 : type.basePlane;
-        decks.set(id, minimapDeck(view, entity, type, level, ClientState.baseX | 0, ClientState.baseY | 0));
+        decks.set(id, minimapDeck(view, entity, type, ClientState.baseX | 0, ClientState.baseY | 0));
     }
     return decks;
 }
@@ -210,7 +208,7 @@ export function drawMinimapMarkers(
     const onDeck = new Map<number, [number, Fine][]>();
     const deckDot = (id: number, frame: number, x: number, y: number, floor: number): void => {
         const deck = decks.get(id);
-        if (!deck || deck.level !== floor) return;
+        if (!deck || floor !== DECK_LEVEL) return;
         const dots = onDeck.get(id);
         if (dots) dots.push([frame, deck.project(x, y)]);
         else onDeck.set(id, [[frame, deck.project(x, y)]]);

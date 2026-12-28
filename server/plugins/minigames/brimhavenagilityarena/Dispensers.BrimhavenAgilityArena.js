@@ -12,6 +12,7 @@ const Area = require("./Area.BrimhavenAgilityArena");
 const Obstacles = require("./Obstacles.BrimhavenAgilityArena");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { died } = require("../../world/Landing");
+const HiddenPets = require("../../npcs/pets/Hidden.Pets");
 
 /**
  * Paying and the ladders, as rsprox captures show them (rev 227-237). Paying Cap'n Izzy
@@ -30,6 +31,9 @@ const CLIMB_DOWN = 827;
 const CLIMB_UP = 828;
 const IZZY_NO_COINS = "No coins, no entrance!";
 const IZZY_PAID = "May the wind be in ye sails!";
+/** Wiki (Pet, as of 9 September 2026, before one-off pets were let in): said at the way in with a follower. */
+const PARROT_SQUAWK = "Squawk!";
+const IZZY_NO_FOLLOWERS = "Oi matey! No followers allowed in the arena!";
 const REENTRY_DELAY_MS = 60_000;
 const REENTRY_AFTER_ATTRIBUTE = "brimhaven-agility-arena:reenter-after";
 /** rsprox 227/01738.txt:3031-3046: only the ladder refuses, in the message box (229). */
@@ -184,6 +188,15 @@ function resetOnLeaving(player) {
 }
 
 function climbDown(player) {
+  // Before the fee, which "Clap 'em in irons!" takes.
+  if (HiddenPets.refuses(Shared.api(), player)) {
+    const { DialogueChainBuilder, NpcDialogue, NpcIdentifiers } = Shared.core();
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      parrotLine(0, PARROT_SQUAWK),
+      new NpcDialogue(1, NpcIdentifiers.CAPN_IZZY_NO_BEARD, IZZY_NO_FOLLOWERS),
+    ));
+    return;
+  }
   // Unpaid, the parrot answers even during the cooldown (227/01738.txt:2448-2454); paid, the ladder refuses.
   if (hasPaid(player)) {
     if (refuseReentry(player)) return;

@@ -17,6 +17,10 @@ function createArena() {
       return "Trouble Brewing";
     }
 
+    hidesFollowers() {
+      return true;
+    }
+
     canTeleport() {
       return false;
     }

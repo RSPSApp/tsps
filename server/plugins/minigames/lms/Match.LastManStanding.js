@@ -76,8 +76,8 @@ function areaClass() {
       return false;
     }
 
-    allowSummonPet() {
-      return false;
+    hidesFollowers() {
+      return true;
     }
 
     /** The instance's copy of a source tile. */

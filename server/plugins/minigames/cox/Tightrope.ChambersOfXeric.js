@@ -35,7 +35,8 @@
  *   prayers letting a third through (ranged hits to 17 through prayer at the base scale, under
  *   the 23 that gives at 70; mages' can't be told apart); the player's block anim 424 at each
  *   attack loosed on the rope isn't sent. The first step of a crossing moves 2 tiles at once in
- *   the recordings; here it is 1, so a crossing ends a tick late.
+ *   the recordings; here it is 1, so a crossing ends a tick late. Walk clicks during a crossing do nothing: ours,
+ *   the transcripts list no walk clicks. In them the raider stands at the far end until the pose is off (843 ticks 844-846).
  */
 
 const Shared = require("./Shared.ChambersOfXeric");
@@ -154,11 +155,14 @@ class TightropeRoom extends Raid.Room {
     });
     player.__coxBalancing = true;
     player.__coxCrossing = [];
-    player.getMovementQueue().reset();
+    const release = Shared.holdStill(player);
     player.setPositionToFace(destination);
-    Shared.later(player, CROSS.START, () => {
+    // Not keyed on the player: a TaskManager.cancelTasks(player) elsewhere would leave them held, their hits kept back.
+    const crossing = {};
+    Shared.later(crossing, CROSS.START, () => {
       player.__coxBalancing = false;
-      if (Raid.raidOf(player) !== this.raid) {
+      release();
+      if (!player.isRegistered() || Raid.raidOf(player) !== this.raid) {
         player.__coxCrossing = null;
         return;
       }
@@ -172,9 +176,9 @@ class TightropeRoom extends Raid.Room {
           player.__coxCrossing = null;
           return;
         }
-        Shared.later(player, 1, () => {
+        Shared.later(crossing, 1, () => {
           // Whoever left the raid or died since the last step has left the crossing behind too.
-          if (Raid.raidOf(player) !== this.raid || died(player)) {
+          if (!player.isRegistered() || Raid.raidOf(player) !== this.raid || died(player)) {
             player.__coxCrossing = null;
             return;
           }

@@ -1,0 +1,7 @@
+{
+  "item": "Raids/Chambers of Xeric",
+  "note": "2026-12-28, branch fix/chambers-tightrope-walk-off (#11332): A raider is held while they cross the tightrope, tendrils, rubble, a fire or the Olm's barrier. A walk click in the last two ticks of the tightrope used to take them off it in the balancing pose, without the Agility experience and without the hits kept for the far side. Ignoring the click is ours: the public transcripts list no walk clicks. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/cox-rooms-and-party-page.test.cjs"
+  ]
+}

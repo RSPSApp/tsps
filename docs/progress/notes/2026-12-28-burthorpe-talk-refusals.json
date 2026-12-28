@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-28, branch fix/burthorpe-talk-refusals: Talk-to the three Burthorpe soldiers eating at the table (4089-4091) sends the game message \"The soldier is busy eating.\", and Talk-to the archer (4097) and guard (4100) by the south gate sends \"The archer won't talk whilst on duty.\" / \"The guard won't talk whilst on duty.\" (rsprox 3250 ticks 11392-11396; rsprox 3252 ticks 3663 and 3730). Before, these Talk-tos did nothing. Verified by server/tests/burthorpe-talk-refusals.test.cjs (3/3) and server/tests/burthorpe-soldiers.test.cjs (4/4). Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/Burthorpe.plugin.js",
+    "server/tests/burthorpe-talk-refusals.test.cjs"
+  ]
+}

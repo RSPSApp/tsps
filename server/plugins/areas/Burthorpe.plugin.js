@@ -11,6 +11,10 @@
  * - The three soldiers round the table (4089-4091) face its middle and play the sitting-eating
  *   animation. Viewers only had them in sight 5-9 ticks at a time and saw it about once each,
  *   so the 4-7 tick interval is an estimate.
+ * - Talk-to them, and to the archer (4097) and guard (4100) by the south gate, is refused as
+ *   captured (rsprox 3250 ticks 11392-11396; 3252 ticks 3663 and 3730): "The soldier is busy
+ *   eating.", "The archer won't talk whilst on duty." and "The guard won't talk whilst on
+ *   duty." as game messages.
  */
 
 const PUNCH = 422;
@@ -18,6 +22,10 @@ const KICK = 423;
 const BLOCK = 424;
 const DEFEND = 425;
 const SITTING_EATING = 1145;
+
+const SOLDIER_BUSY_EATING = "The soldier is busy eating.";
+const ARCHER_ON_DUTY = "The archer won't talk whilst on duty.";
+const GUARD_ON_DUTY = "The guard won't talk whilst on duty.";
 
 const DRILL_TICKS = 5;
 /** The drill moves weighted by how often the captures saw each. */
@@ -37,6 +45,8 @@ function defineSoldiers({ NpcIdentifiers: N, Location }) {
     drilled: N.SOLDIER_2,
     sparring: N.SOLDIER_3,
     eating: new Set([N.SOLDIER_5, N.SOLDIER_6, N.SOLDIER_7]),
+    archer: N.ARCHER_4,
+    guard: N.GUARD_51,
     center: new Location(2895, 3536, 0),
     // The sergeant's tile is 2893,3541; his soldiers stand in two rows south of him.
     sergeantFaces: [0, -1],
@@ -117,6 +127,21 @@ function train() {
   }
 }
 
+/** The eating soldiers and the south-gate archer and guard refuse a Talk-to (see the header). */
+function talkRefusal(event) {
+  const line = SOLDIERS.eating.has(event.npcId)
+    ? SOLDIER_BUSY_EATING
+    : event.npcId === SOLDIERS.archer
+      ? ARCHER_ON_DUTY
+      : event.npcId === SOLDIERS.guard
+        ? GUARD_ON_DUTY
+        : null;
+  if (!line) return false;
+  event.handled = true;
+  event.player.sendMessage(line);
+  return true;
+}
+
 function startTraining() {
   const task = new core.Task(1, "burthorpe-soldiers", false);
   task.execute = train;
@@ -132,5 +157,8 @@ module.exports = {
     core = pluginApi.core;
     defineSoldiers(core);
     pluginApi.onServerStartup(startTraining);
+    for (const name of ["Soldier", "Archer", "Guard"]) {
+      pluginApi.onNpcInteraction(name, { "Talk-to": talkRefusal });
+    }
   },
 };

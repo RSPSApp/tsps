@@ -58,7 +58,7 @@ const reaches = (f, from) => f.reached.filter((a) => a.tick >= from).map((a) => 
 async function ready(t, f) {
   if (altar()[0] === O.FLAMING_FIRE_ALTAR) for (let i = 0; i < 100 && altar()[0] === O.FLAMING_FIRE_ALTAR; i++) h.tick(f);
   if (altar()[0] === O.BROKEN_FIRE_ALTAR) await restore(t, f);
-  h.ticks(f, 4); // aside, the building ends; 4 ticks keep the status's beat for the last test
+  h.ticks(f, 4); // aside, the building ends
   f.player.setLocation(new core.Location(...INSIDE, 0));
   h.ticks(f, 2);
   assert.deepEqual(altar(), [O.FIRE_ALTAR]);
@@ -70,7 +70,7 @@ const areaSounds = (f, from) => f.calls.filter((c) => c.name === "sendAreaSound"
 
 /** Works the walls until the altar is whole; the tick it came back on. */
 async function restore(t, f, limit = 900) {
-  const random = t.mock.method(Math, "random", () => 0);
+  const random = t.mock.method(Math, "random", () => 0.82); // 41 units a build
   f.player.setLocation(new core.Location(...INSIDE, 0));
   for (let i = 0; i < limit && altar()[0] === O.BROKEN_FIRE_ALTAR; i++) {
     if (i % 110 === 0) await click(f, wall(), WALL);
@@ -231,6 +231,10 @@ test("a second click starts the attempt again; two players on one tick light one
 test("below 90% repair the altar takes no flame and gives no experience, also when it falls there before the flame", async (t) => {
   const f = actor(t);
   await ready(t, f);
+  // Out and back in: with the status closed the repair is sent as it falls, not at the status's next refresh.
+  f.player.setLocation(new core.Location(3490, 3316, 0));
+  h.ticks(f, 2);
+  f.player.setLocation(new core.Location(...INSIDE, 0));
   const repaired = () => f.player.getPacketSender().getVarp(343);
   for (let i = 0; i < 2000 && repaired() > 90; i++) h.tick(f);
   assert.equal(repaired(), 90);

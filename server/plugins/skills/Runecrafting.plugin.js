@@ -523,7 +523,8 @@ function craftOurania(player) {
   spam(player, OURANIA_CRAFT_MESSAGE);
   if (diary) spam(player, OURANIA_DIARY_MESSAGE);
   player.getSkillManager().addExperiences(Skill.RUNECRAFTING, actionExperience(pluginApi, player, "RUNECRAFTING", null, xp));
-  // The rift guardian rolls per essence at the altar's own base; each rune is reported for its colour.
+  pluginApi.emitCustomEvent("runecrafting:ourania", { player });
+  // The rift guardian rolls per essence at the altar's own base; each rune is reported for a new one's colour.
   for (const [rune, { essence, runeAmount, essenceIds, bonus }] of crafted) {
     pluginApi.emitCustomEvent("runecrafting:success", {
       player,

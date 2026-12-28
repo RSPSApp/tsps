@@ -203,6 +203,7 @@ test("While Guthix Sleeps: the roof's ledge, clicked from the rock, starts the a
   h.tick(f);
   await ledge(f);
   for (let i = 0; i < 5 && !f.player.getPrivateArea(); i++) h.tick(f);
+  for (let i = 0; i < 5 && String(at(f)) !== "2952,3822,0"; i++) h.tick(f);
   const ambush = f.player.getPrivateArea(), spot = at(f);
   assert.equal(ambush !== null, true, "the ambush starts");
   assert.equal(held(f), true);

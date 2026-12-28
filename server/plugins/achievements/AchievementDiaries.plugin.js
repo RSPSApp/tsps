@@ -44,7 +44,7 @@ function findDiaries(text) {
 
 function onTask(request) {
   const diary = BY_KEY.get(request.diary);
-  if (diary && request.player) request.completed = Progress.completeTask(request.player, diary, request.task);
+  if (diary && request.player) request.completed = Progress.completeTask(request.player, diary, request.task, { announce: request.announce !== false });
 }
 
 function onIsComplete(request) {

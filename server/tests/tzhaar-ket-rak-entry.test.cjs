@@ -247,6 +247,31 @@ test('in Shuffle mode, the recorded one: silence at the pick, the Inferno track 
   assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), false);
 });
 
+for (const [name, mode] of [['Shuffle', SHUFFLE], ['Area', AREA]]) {
+  test(`${name} mode, the last Jad down: silence and the victory jingle, the city track outside (rsprox 227/00228 t79-82, 237/01151 t451-454)`, async (t) => {
+    const f = await enter(t, { mode, precise: true });
+    to(f, 30);
+    f.songs = [];
+    const jingles = [];
+    const sender = f.player.getPacketSender(), jingle = sender.sendJingle.bind(sender);
+    sender.sendJingle = (id, ...rest) => { jingles.push([f.tick, id]); return jingle(id, ...rest); };
+    const challenge = Challenge.challengeOf(f.player);
+    // A minute more: too slow for the speed task, whose own popup plays the same jingle.
+    challenge.startTick -= 100;
+    challenge.jads[0].npc.setHitpoints(0);
+    for (let i = 0; i < 5 && challenge.endAt === -1; i++) h.tick(f);
+    const won = f.tick;
+    assert.deepEqual(jingles, [[won, 76]]);
+    assert.deepEqual(f.songs, [[won, SILENCE, 0, 0, 0, 0]]);
+    const lasted = `1:0${((won - f.pick - 18) * 0.6).toFixed(2)}`;
+    assert.ok(f.messages.some((m) => m.text === `Challenge duration: <col=ff0000>${lasted}</col> (new personal best)`), 'two decimals');
+    while (Challenge.challengeOf(f.player)) h.tick(f);
+    h.ticks(f, 3);
+    assert.deepEqual(f.songs.slice(1).map(([tick, ...song]) => song), [[MOR_UL_REK, 0, 0, 0, 0]]);
+    assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), false);
+  });
+}
+
 test('in Shuffle mode, out during the silence: the city track, and the area music no longer held', async (t) => {
   const f = await enter(t, { mode: SHUFFLE });
   to(f, 9);

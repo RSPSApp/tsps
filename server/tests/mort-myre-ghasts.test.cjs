@@ -16,7 +16,7 @@ before(async () => {
 after(h.teardown);
 
 const actor = (t, options) => h.actor(t, { amulet: true, done: [], ...options });
-const npcs = (f, ids) => [...h.core.World.getNpcs()].filter((npc) => npc && ids.includes(npc.getId()) && npc.getOwner?.() === f.player);
+const ghasts = (f) => [...h.core.World.getNpcs()].filter((npc) => npc && f.npcs.includes(npc) && npc.getId() === h.core.NpcIdentifiers.GHAST_2);
 const sent = (f, text) => f.messages.filter((m) => m.text === text).map((m) => m.tick);
 const held = (f, id) => f.player.getInventory().getAmount(id);
 const useOn = (f, npc, itemId) => h.dispatch(f, { type: "item_on_npc", targetIndex: npc.getIndex(), itemId, slot: f.player.getInventory().getItems().findIndex((item) => item?.getId() === itemId), widgetId: 149 << 16 });
@@ -45,11 +45,11 @@ test("a ghast's death: its burst, 30 Prayer experience and the count come as it 
   const kill = async (stage, away = 0) => {
     const f = actor(t, { stage, at: [3412, 3357, 0] });
     f.player.getInventory().add(new core.Item(I.DRUID_POUCH_2, 9), false);
-    const source = h.spawn(f, N.GHAST, [3413, 3357, 0]);
-    f.player.getLocalNpcs().push(source);
-    await useOn(f, source, I.DRUID_POUCH_2);
+    const ghast = h.spawn(f, N.GHAST, [3413, 3357, 0]);
+    f.player.getLocalNpcs().push(ghast);
+    await useOn(f, ghast, I.DRUID_POUCH_2);
     h.ticks(f, 3);
-    const [ghast] = npcs(f, [N.GHAST_2]);
+    assert.equal(ghast.getId(), N.GHAST_2);
     const seen = [];
     const animate = ghast.performAnimation.bind(ghast), graphic = ghast.performGraphic.bind(ghast);
     ghast.performAnimation = (animation) => { if (animation.getId() === 1089) seen.push([f.tick, "falls"]); return animate(animation); };
@@ -75,21 +75,65 @@ test("a ghast's death: its burst, 30 Prayer experience and the count come as it 
 
   const recoil = actor(t, { stage: 90, at: [3412, 3357, 0] });
   recoil.player.getInventory().add(new core.Item(I.DRUID_POUCH_2, 3), false);
-  const source = h.spawn(recoil, N.GHAST, [3413, 3357, 0]);
-  recoil.player.getLocalNpcs().push(source);
-  await useOn(recoil, source, I.DRUID_POUCH_2);
+  const ghast = h.spawn(recoil, N.GHAST, [3413, 3357, 0]);
+  recoil.player.getLocalNpcs().push(ghast);
+  await useOn(recoil, ghast, I.DRUID_POUCH_2);
   h.ticks(recoil, 3);
-  const [vis] = npcs(recoil, [N.GHAST_2]);
   const xpBefore = recoil.player.getSkillManager().getExperience(core.Skill.PRAYER);
-  vis.setHitpoints(0); // no addDamage credit (recoil, Vengeance or poison)
+  ghast.setHitpoints(0); // no addDamage credit (recoil, Vengeance or poison)
   h.ticks(recoil, 8);
-  for (const queue = core.World.getRemoveNPCQueue(); queue.length;) core.World.getNpcs().remove(queue.shift()); // as the world's own cycle does
-  assert.equal(vis.isRegistered(), false);
   assert.equal(recoil.player.getSkillManager().getExperience(core.Skill.PRAYER) - xpBefore, rate.xp);
   assert.equal(h.stage(recoil), 95);
-  await useOn(recoil, source, I.DRUID_POUCH_2);
-  h.ticks(recoil, 3);
-  assert.equal(npcs(recoil, [N.GHAST_2]).length, 1, "the same invisible source can be revealed again after a killerless death");
+});
+
+test("a revealed ghast changes type in place, for everyone, and turns invisible 50 ticks after the reveal or its last fight (rsprox.net 1635 t1101, t1121-1171, d3035462 t29-136)", async (t) => {
+  const { core } = h;
+  const f = actor(t, { stage: 110, at: [3412, 3357, 0] });
+  f.player.getInventory().add(new core.Item(I.DRUID_POUCH_2, 3), false);
+  const count = () => [...core.World.getNpcs()].filter((npc) => npc && [N.GHAST, N.GHAST_2, N.GHAST_3].includes(npc.getId())).length;
+  const before = count();
+  const ghast = h.spawn(f, N.GHAST_3, [3413, 3357, 0]);
+  f.player.getLocalNpcs().push(ghast);
+  const full = ghast.getHitpoints();
+  const reveal = async () => {
+    await useOn(f, ghast, I.DRUID_POUCH_2);
+    for (let i = 0; i < 4 && ghast.getId() !== N.GHAST_2; i++) h.tick(f);
+    assert.equal(ghast.getId(), N.GHAST_2);
+    assert.equal(f.tick - sent(f, "The druid pouch makes the Ghast visible.").at(-1), 2);
+    ghast.getCombat().reset(); // nobody fights on
+    return f.tick;
+  };
+  const hidden = (from) => { for (let i = 0; i < 200 && ghast.getId() === N.GHAST_2; i++) h.tick(f); return f.tick - from; };
+  const first = await reveal();
+  assert.equal(count(), before + 1, "no second ghast");
+  assert.equal(ghast.getOwner?.() ?? null, null);
+  assert.equal(ghast.getHitpoints(), ghast.getCurrentDefinition().getHitpoints());
+  assert.equal(hidden(first), 50);
+  assert.equal(ghast.getHitpoints(), full);
+  const second = await reveal();
+  h.ticks(f, 30);
+  ghast.getCombat().setUnderAttack(f.player);
+  assert.equal(hidden(second), 80, "50 after the last hit");
+});
+
+test("a killed ghast comes back invisible 39 ticks after it is gone (d3035462 t138-177, t294-333, rsprox.net 1635 t1219-1258)", async (t) => {
+  const { core } = h;
+  const f = actor(t, { stage: 110, at: [3412, 3357, 0] });
+  f.player.getInventory().add(new core.Item(I.DRUID_POUCH_2, 1), false);
+  const ghast = h.spawn(f, N.GHAST, [3413, 3357, 0]);
+  f.player.getLocalNpcs().push(ghast);
+  await useOn(f, ghast, I.DRUID_POUCH_2);
+  h.ticks(f, 3);
+  const waits = [];
+  const submit = core.TaskManager.submit;
+  t.after(() => { core.TaskManager.submit = submit; });
+  core.TaskManager.submit = (task, ...rest) => {
+    if (task.constructor.name === "NPCRespawnTask") return waits.push([task.delay, ghast.getId()]);
+    return submit.call(core.TaskManager, task, ...rest);
+  };
+  ghast.setHitpoints(0);
+  h.ticks(f, 8);
+  assert.deepEqual(waits, [[39, N.GHAST]]);
 });
 
 test("a ghast by the camp attacks a player there, and brings no line about the aura (f2d78b67 t10406, t10462)", async (t) => {
@@ -179,7 +223,7 @@ test("the next attempt comes 50 ticks after a revealed ghast's death (d3035462 t
   t.after(() => { Math.random = random; });
   Math.random = () => 0;
   let ghast;
-  for (let i = 0; i < 30 && !ghast; i++) { h.tick(f); [ghast] = npcs(f, [N.GHAST_2]); }
+  for (let i = 0; i < 30 && !ghast; i++) { h.tick(f); [ghast] = ghasts(f); }
   let fell;
   const graphic = ghast.performGraphic.bind(ghast);
   ghast.performGraphic = (burst) => { if (burst.getId() === 265) fell = f.tick; return graphic(burst); };

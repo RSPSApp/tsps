@@ -138,7 +138,7 @@ const FIGHTS = {
       v.player.moveTo(area.tile(167, 96, 0));
       v.ticks(1);
       v.operate(49138, area.tile(167, 97, 0), "Open");
-      v.ticks(30);
+      v.ticks(49); // the asylum cutscene runs 41 ticks to the arena (1703 [10422-10463])
       area.arena.onWake();
       v.ticks(3);
       return Object.assign(v, { boss: v.findBoss("__dt2Sucellus", area) });

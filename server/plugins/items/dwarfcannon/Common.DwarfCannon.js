@@ -128,6 +128,11 @@ function sendVars(cannon) {
   }
 }
 
+/** Starts the owner's buff bar timer from this tick: to the break, or a broken cannon's to its loss. */
+function startTimer(cannon, struct) {
+  cannon.player?.getPacketSender().sendClientScript(Data.BUFF_BAR_START_SCRIPT, struct, core.World.getProcessCycle());
+}
+
 /** Every var again, for a player logging back in to their cannon. */
 function resendVars(cannon) {
   cannon.sent = null;
@@ -179,7 +184,7 @@ function forget(cannon) {
 }
 
 module.exports = {
-  init, later, capacity, kindOfPart, cannonOf, cannonAt, packCoord, balls, save, sendVars, resendVars, clearVars, viewers,
+  init, later, capacity, kindOfPart, cannonOf, cannonAt, packCoord, balls, save, sendVars, startTimer, resendVars, clearVars, viewers,
   areaSound, animate, setLoc, removeLoc, forget, KINDS, cannons, STATE_ATTRIBUTE, LOST_ATTRIBUTE, LOAD_X_ATTRIBUTE, RECOVERED_AMMO_ATTRIBUTE,
   get api() { return api; },
   get core() { return core; },

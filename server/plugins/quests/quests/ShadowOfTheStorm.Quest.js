@@ -2787,6 +2787,8 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   const STAIRS_DOWN_OBJECT_ID = 6373; // golem_insidestairs_top
   const UZER_ZONE = { minX: 3456, maxX: 3519, minY: 3072, maxY: 3135, levels: [0] };
   const sandstorms = new WeakMap();
+  /** Player -> this stay below during the storm, while rocks fall on it. */
+  const rockfalls = new WeakMap();
 
   /** Stages 90-110: Agrith-Naar's storm over Uzer (cache: the sand storm NPCs 1988 and the rubble 10249 show then). */
   function stormRaging(player) {
@@ -2809,6 +2811,21 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     Scenes.later(player, 2, () => player.getPacketSender().sendCameraReset());
   }
 
+  /**
+   * More rocks for as long as the player stays below: db1de8c7 20, 5 and 30 ticks after the fall before (t13996, t14001, t14031);
+   * after a climb down lands 2 (6fda120d t4470), 3 (572), 10 (ours t2036), 13 (db1de8c7 t14228) and 18 (3333). The spread is ours.
+   */
+  function keepRocksFalling(player) {
+    const stay = {};
+    rockfalls.set(player, stay);
+    const next = () => Scenes.later(player, 2 + Math.floor(Math.random() * 29), () => {
+      if (rockfalls.get(player) !== stay || !stormRaging(player) || !inUnderground(player)) return;
+      if (free(player)) fallingRocks(player, false);
+      next();
+    });
+    next();
+  }
+
   /** Ours t1906 (3333 t2237, 572 t1239): coming up into the storm. The overlay closes going back down (t2027). */
   function enterStorm(player) {
     if (!stormRaging(player) || sandstorms.has(player)) return;
@@ -2825,7 +2842,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     player.getPacketSender().closeSubInterfaceMount?.(mount) ?? player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
   }
 
-  /** The stairs during the storm: the first climb out is stopped by rocks (all three recordings), a descent brings more down after a while. */
+  /** The stairs during the storm: the first climb out is stopped by rocks, in every recording. More fall on one who stays, or comes back down (stormArrival). */
   function handleStairs(event) {
     const { player, objectId } = event;
     if (!stormRaging(player)) return false;
@@ -2833,17 +2850,11 @@ module.exports = function registerShadowOfTheStormQuest(api) {
       event.handled = true;
       setHelperBits(player, helperBits(player) | BIT_ROCKS_FELL);
       fallingRocks(player, true);
+      keepRocksFalling(player);
       return true;
     }
     // Climbing up normally is LocTeleports' entry; the storm meets the player on arrival (stormArrival).
-    if (objectId === STAIRS_DOWN_OBJECT_ID) {
-      leaveStorm(player);
-      // Ours: 10 ticks after arriving below (t2026 -> t2036); 572 3, 3333 18. The spread is ours, from those three.
-      const delay = 3 + Math.floor(Math.random() * 16);
-      Scenes.later(player, delay, () => {
-        if (stormRaging(player) && inUnderground(player) && free(player)) fallingRocks(player, false);
-      });
-    }
+    if (objectId === STAIRS_DOWN_OBJECT_ID) leaveStorm(player);
     return false;
   }
 
@@ -2887,6 +2898,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
 
   /** Ours t1905-t1906: the storm a tick after the stairs land the player in Uzer. */
   function stormArrival({ player, objectId }) {
+    if (player && objectId === STAIRS_DOWN_OBJECT_ID && stormRaging(player)) keepRocksFalling(player);
     if (objectId !== STAIRS_UP_OBJECT_ID || !player) return;
     Scenes.later(player, 1, () => { if (inUzer(player) && free(player)) enterStorm(player); });
   }

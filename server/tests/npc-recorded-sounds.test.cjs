@@ -64,6 +64,10 @@ function fight(npcId) {
     return {
       hit: during(() => CombatFactory.executeHit(new PendingHit(player, npc, CombatFactory.MELEE_COMBAT, 0))),
       attack: during(() => {
+        // An abyssal demon hit may have teleported itself or the player out of reach.
+        player.setLocation(new core.Location(...HOME));
+        npc.setLocation(new core.Location(HOME[0] + 1, HOME[1], 0));
+        player.needsPlacement = npc.needsPlacement = false;
         npc.getCombat().setTarget(player);
         npc.getCombat().performNewAttack(true);
       }),

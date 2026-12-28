@@ -17,9 +17,6 @@ const RATE_NONE = 5;
 const ROW_VARP = 6239;
 const OFF_VARBIT = 16774;
 const DISEASE_VARP = 456;
-const SILENCE = 147;
-const SCENE_SONG = 98;
-const NO_FADES = { fadeOutDelay: 0, fadeOutSpeed: 0, fadeInDelay: 0, fadeInSpeed: 0 };
 let core, api;
 before(async () => { ({ core, api } = await World.start([HOME])); });
 after(() => World.stop());
@@ -223,7 +220,7 @@ function record(it) {
 const disease = (it) => { const state = { player: it, value: 0 }; api.emitCustomEvent("disease:state", state); return state.value; };
 const bleeds = (it) => { const cure = { target: it, cleared: false }; api.emitCustomEvent("combat:clear-bleed", cure); return cure.cleared; };
 
-test("the ending cures disease, stops the bleeding, fills run energy, then silences the area before the jingle", (t) => {
+test("the ending cures disease, stops the bleeding, fills run energy, then plays the jingle", (t) => {
   const it = reader(t);
   api.emitCustomEvent("disease:inflict", { player: it, value: 12 });
   api.emitCustomEvent("combat:bleed", { target: it, damage: 1 });
@@ -234,7 +231,7 @@ test("the ending cures disease, stops the bleeding, fills run energy, then silen
   assert.equal(disease(it), 0);
   assert.equal(it.getRunEnergyUnits(), 10_000);
   assert.deepEqual(calls.map(([name, id]) => (name === "sendRunEnergy" || name === "sendJingle" ? name : `${name} ${id}`)),
-    [`sendConfig ${DISEASE_VARP}`, "sendRunEnergy", `sendSong ${SILENCE}`, "sendJingle", `sendInterface ${SCROLL}`]);
+    [`sendConfig ${DISEASE_VARP}`, "sendRunEnergy", "sendJingle", `sendInterface ${SCROLL}`]);
   assert.equal(bleeds(it), false, "the bleed has ended");
 });
 
@@ -256,34 +253,31 @@ async function closeScroll(it) {
   World.tick(1);
 }
 
-test("the music stays off where the quest ended, and comes back unfaded in the next map square, the same area's too", async (t) => {
+test("the area's song goes with the completion jingle, to come back as that ends (rsprox 226/1692 ticks 770-787)", async (t) => {
   const { it, session, ticks } = listener(t);
+  const song = session.getCurrentMusicTrack(), packets = [];
+  const send = session.sendClientPacket.bind(session);
+  session.sendClientPacket = (frame) => {
+    // PLAY_SONG and PLAY_JINGLE: the client resumes the song sent last before the jingle.
+    if (frame[0] === 0x85 || frame[0] === 0x84) packets.push([frame[0] === 0x85 ? "song" : "jingle", frame.readUInt16BE(1)]);
+    return send(frame);
+  };
   finish(it, "The Golem");
+  assert.deepEqual(packets.map(([kind, id]) => (kind === "song" ? [kind, id] : kind)), [["song", song], "jingle"]);
   await closeScroll(it);
-  assert.equal(session.getCurrentMusicTrack(), -1);
-  ticks(5);
-  it.moveTo(new core.Location(3230, 3225, 0));
-  ticks(5);
-  assert.equal(session.getCurrentMusicTrack(), -1, "still quiet in the same map square");
-  const calls = record(it);
-  assert.equal(core.Music.tracksAt(3222, 3300, 0), core.Music.tracksAt(3230, 3225, 0), "the same music area");
   it.moveTo(new core.Location(3222, 3300, 0));
-  ticks(1);
-  assert.ok(session.getCurrentMusicTrack() > 0);
-  const songs = () => calls.filter(([name]) => name === "sendSong");
-  assert.deepEqual(songs(), [["sendSong", session.getCurrentMusicTrack(), NO_FADES]]);
   ticks(5);
-  it.moveTo(new core.Location(3230, 3225, 0));
-  ticks(5);
-  assert.equal(songs().length, 1, "it plays on in the next map square, as ever");
+  assert.equal(session.getCurrentMusicTrack(), song, "and plays on in the same music area");
+  assert.ok(packets.every(([kind, id]) => kind === "jingle" || id === song), "no other song, nor silence");
 });
 
 test("the music of the next area waits for the scroll to close", async (t) => {
   const { it, session, ticks } = listener(t);
+  const song = session.getCurrentMusicTrack();
   finish(it, "The Golem");
   it.moveTo(new core.Location(3165, 3487, 0));
   ticks(10);
-  assert.equal(session.getCurrentMusicTrack(), -1);
+  assert.equal(session.getCurrentMusicTrack(), song);
   await closeScroll(it);
   ticks(1);
   assert.ok(core.Music.tracksAt(3165, 3487, 0).includes(session.getCurrentMusicTrack()));
@@ -293,6 +287,7 @@ test("an area crossed with the scroll open unlocks its tracks there and then", a
   const { it, session, ticks } = listener(t);
   const unlocked = [];
   api.onCustomEvent("music:unlock-track", ({ player, trackId }) => { if (player === it) unlocked.push(trackId); });
+  const song = session.getCurrentMusicTrack();
   finish(it, "The Golem");
   ticks(2);
   assert.deepEqual(unlocked, [], "nothing new where it ended");
@@ -300,24 +295,12 @@ test("an area crossed with the scroll open unlocks its tracks there and then", a
   it.moveTo(new core.Location(3165, 3487, 0));
   ticks(3);
   assert.deepEqual(unlocked, [...next], "once each");
-  assert.equal(session.getCurrentMusicTrack(), -1, "and none of them plays");
+  assert.equal(session.getCurrentMusicTrack(), song, "and none of them plays");
   it.moveTo(new core.Location(...HOME, 0));
   ticks(1);
   await closeScroll(it);
   ticks(1);
-  assert.equal(session.getCurrentMusicTrack(), -1);
-});
-
-test("a song a scene starts in the silence is not replaced at the next map square", async (t) => {
-  const { it, session, ticks } = listener(t);
-  finish(it, "The Golem");
-  await closeScroll(it);
-  it.getPacketSender().sendSong(SCENE_SONG);
-  const calls = record(it);
-  it.moveTo(new core.Location(3222, 3300, 0));
-  ticks(3);
-  assert.deepEqual(calls.filter(([name]) => name === "sendSong"), []);
-  assert.equal(session.getCurrentMusicTrack(), -1);
+  assert.equal(session.getCurrentMusicTrack(), song);
 });
 
 test("a song the player chose plays on", (t) => {

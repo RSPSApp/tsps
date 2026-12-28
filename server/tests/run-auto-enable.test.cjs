@@ -110,6 +110,19 @@ test("a deliberate walk is never overridden; threshold 0 never enables; turning 
   assert.equal(manual.running, false, "the wait was cleared");
 });
 
+test("where the player can only walk, run comes back on once they can run again", () => {
+  const player = createPlayer({ energy: 1 });
+  player.setAttribute("settings.run-auto-enable", 5);
+  tick(player);
+  tick(player, { energy: 0, running: false });
+  player.isWalkOnly = () => true;
+  tick(player, { energy: 5 });
+  assert.equal(player.running, false);
+  player.isWalkOnly = () => false;
+  tick(player);
+  assert.equal(player.running, true);
+});
+
 test("login sends a set threshold", () => {
   const player = createPlayer();
   restore({ player });

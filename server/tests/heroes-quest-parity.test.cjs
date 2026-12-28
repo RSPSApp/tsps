@@ -758,6 +758,27 @@ test("a raw lava eel has no Cook in the pack, and is cooked on a range (41b t999
   assert.ok(f.messages.some((m) => m.text === "You successfully cook a lava eel."));
 });
 
+const ACHIETTIES_WARNING = "Before starting this quest, be aware that one or more of your skill levels are lower than what is required to fully complete it.";
+for (const [name, options, warned, stage] of [
+  ["low levels are warned, and the quest starts", { level: 1 }, true, 1],
+  ["the levels had, there is no warning", { level: 53 }, false, 1],
+  ["too few Quest points still end the talk", { level: 53, questPoints: 54 }, false, 0],
+]) {
+  test(`Achietties: ${name} (Wiki transcript)`, async (t) => {
+    const { level, questPoints = 60 } = options, said = [];
+    const f = actor(t, { at: beside(NPC.ACHIETTIES), level, attributes: { [h.QuestRuntime.QUEST_POINTS_ATTRIBUTE]: questPoints } });
+    await h.talk(f, h.spawn(f, ...NPC.ACHIETTIES));
+    for (let line; (line = h.shown(f)) && said.length < 20;) {
+      said.push(line.text.replace(/<br>/g, " "));
+      if (line.who === "menu") await h.choose(f, said.length < 6 ? "Yes." : "I'll start looking for all those things then.");
+      else await h.continueLine(f);
+    }
+    assert.equal(said.includes(ACHIETTIES_WARNING), warned, said.join(" / "));
+    assert.equal(said.includes("You do not meet all of the requirements to start the Heroes' Quest."), stage === 0, said.join(" / "));
+    assert.equal(h.stage(f), stage);
+  });
+}
+
 /** The chat animation, speaker and words of every chatbox of the recorded talks, in order, read off the recordings' own packets. */
 const RECORDED_TALKS = {
   "2f8 t152-182": ["ACHIETTIES", 0, [], ["Yes.", "I'll start looking for all those things then."], [

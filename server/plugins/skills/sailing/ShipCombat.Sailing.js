@@ -158,11 +158,13 @@ function damagePlayerBoat(player, damage, { ship, target, creature, losesCargo =
 
 function tickHostileShips() {
   const now = coreApi().World.getProcessCycle();
+  const crew = require("./seacombat/EnemyCrew.SeaCombat");
   for (const ship of StaticShips.all()) {
     if (!ship.definition.hostile) continue;
-    if (now < (ship.nextFireTick ?? 0)) continue;
     const target = targetFor(ship);
     if (!target) continue;
+    crew.shootAt(ship, target.player, coreApi());
+    if (now < (ship.nextFireTick ?? 0) || !crew.mansCannons(ship)) continue;
     ship.nextFireTick = now + ENEMY_ATTACK_INTERVAL_TICKS;
     fireHostileCannon(ship, target);
   }

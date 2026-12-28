@@ -70,6 +70,9 @@ module.exports = function registerTwilightPromiseQuest(api) {
   const COLOSSEUM_VARBIT = 9832;
   const CREST_VARBIT = 9833;
   const FOLLOWER_VARP = 447; // follower_npc
+  // follower_obj goes with it: 28977 while Azali follows, -1 as he stops (rsprox 243/922384 t1116, t1183; 243/923329 t1477, t1543).
+  const FOLLOWER_ITEM_VARP = 448;
+  const AZALI_FOLLOWER_ITEM = 28977;
   const AZALI_VARBIT = 9834;
   const ITZLA_VIS_VARBIT = 11123; // vmq3_itzla_vis
 
@@ -1321,8 +1324,8 @@ module.exports = function registerTwilightPromiseQuest(api) {
   /** follower_npc: id << 16 | index, -1 for none. Cleared only while it still names Azali, never another follower. */
   function sendFollower(player, npc) {
     const sender = player.getPacketSender();
-    if (npc) sender.sendConfig(FOLLOWER_VARP, (AZALI_FOLLOWER_ROOT_ID << 16) | (npc.getIndex() & 0xffff));
-    else if ((sender.getVarp(FOLLOWER_VARP) >>> 16) === AZALI_FOLLOWER_ROOT_ID) sender.sendConfig(FOLLOWER_VARP, -1);
+    if (npc) sender.sendConfig(FOLLOWER_VARP, (AZALI_FOLLOWER_ROOT_ID << 16) | (npc.getIndex() & 0xffff)).sendConfig(FOLLOWER_ITEM_VARP, AZALI_FOLLOWER_ITEM);
+    else if ((sender.getVarp(FOLLOWER_VARP) >>> 16) === AZALI_FOLLOWER_ROOT_ID) sender.sendConfig(FOLLOWER_VARP, -1).sendConfig(FOLLOWER_ITEM_VARP, -1);
   }
 
   function restTicks() {

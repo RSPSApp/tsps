@@ -54,12 +54,7 @@ function createScene(api, common) {
 
   /** Silence, then the jingle (1679 and 1833); the copy's own track is silence, so the farm's music stays off. */
   function music(player, jingle) {
-    const session = player.getSession?.();
-    if (typeof session?.setCurrentMusicTrack === "function") {
-      session.setCurrentMusicTrack(DATA.silence);
-    } else {
-      player.getPacketSender().sendSong(DATA.silence);
-    }
+    Scenes.song(player, DATA.silence);
     player.getPacketSender().sendJingle(jingle, jingleLengthMs[jingle]);
   }
 

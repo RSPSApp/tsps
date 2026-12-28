@@ -26,18 +26,21 @@ Sources: the [OSRS Wiki](https://oldschool.runescape.wiki/w/Surge_potion) and rs
 - **Resets**: drinking from a house pool (t3422 click, t3425 timer 50 -> 1, t3426 0 and the ready line)
   and the Ferox Enclave free-for-all portal (t4307 exit, t4312 14 -> 1, t4313 0 and the line). Death
   takes the same path (Wiki: dying resets it, but not in the Chambers of Xeric, Theatre of Blood or
-  Tombs of Amascut).
+  Tombs of Amascut), and so does entering or leaving a Fortis Colosseum run (Wiki; `surge-potion:reset`).
+- **Pauses** (Wiki; `surge-potion:paused`): the timer stands still between waves of the Colosseum and the
+  Inferno (its pause for a logout included) and between Doom of Mokhaiotl's delve levels.
+- **PvP areas** (Wiki, 29 May 2025 update): the energy comes six ticks after the drink, and not at all when the
+  player is by then more than 15 tiles from where they drank.
 
 ## Ours
 
 - A death's reset uses the recorded pool/portal reset (1, then 0 and the line); no capture shows
   a death.
 - The wait is saved as ticks left and only counts down while logged in.
+- "Between waves" starts with a wave's or level's end and stops as the next one starts; before the first one
+  the timer runs. No capture shows a pause.
+- In a PvP area the graphic, sound and timer still come with the drink, and someone dead by the sixth tick gets no energy.
 
 ## Not done
 
-- The timer pausing between waves in the Colosseum and Inferno, between Theatre of Blood rooms and
-  between Doom of Mokhaiotl delve levels, and its reset on entering or leaving a raid or the
-  Colosseum (Wiki).
-- The PvP-area rules from the 29 May 2025 update (six-tick delay, no restore after moving more than
-  15 tiles away).
+- The timer pausing between Theatre of Blood rooms, and its reset on entering or leaving a raid (Wiki).

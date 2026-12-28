@@ -51,8 +51,7 @@
  *    Queen, temple, basement, safe-house, Cam Torum, Teumo, twins, crypt,
  *    Ennius, Metzli and archive hooks, with the backroom's two arc-and-rotate
  *    moves, the eavesdrop's and Ennius entry's timed moves, and the puzzle and
- *    ruins-door shakes as recorded (3128 and 1162). The archive cutscene's
- *    third shot and the wave cameras at stages 48-49 are still missing;
+ *    ruins-door shakes as recorded (3128 and 1162);
  *    multi-speaker lines share the transcript NPC chathead.
  *  - The temple chest uses the shared captured four-pin lockpicking interface 811
  *    with real base-6 guesses and base-3 feedback; the sun puzzle uses Quest Helper's two altar orders and
@@ -79,6 +78,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const Letters = require("../finaldawn/Letters.TheFinalDawn");
+const Cultists = require("../finaldawn/Cultists.TheFinalDawn");
 const Enforcer = require("../finaldawn/Enforcer.TheFinalDawn");
 const attachMetzliFight = require("../finaldawn/Metzli.TheFinalDawn");
 const { died } = require("../../world/Landing");
@@ -160,7 +160,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const STAGE_ATTALA_DONE = 45; // Attala departs
   const STAGE_CRYPT = 46; // Servius: crypt under attack
   const STAGE_WAVES = 47; // crypt defence
-  const STAGE_WAVES_END = 50; // last wave cleared
+  const STAGE_WAVES_WON = 48; // the last wave is down, and Metzli breaks through
+  const STAGE_TWINS_LEFT = 49; // the screen goes dark on the hall
+  const STAGE_WAVES_END = 50; // beyond the doors, with the twins
   const STAGE_ENNIUS = 51; // Ennius fight
   const STAGE_ENNIUS_DEAD = 52;
   const STAGE_DESCEND = 53;
@@ -353,8 +355,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const LUCIUS_ID = NpcIdentifiers.LUCIUS; // 14363
   const ENNIUS_BOSS_ID = NpcIdentifiers.ENNIUS_TULLUS_5; // 14331
   const METZLI_BOSS_ID = NpcIdentifiers.AUGUR_METZLI_2; // 14313
-  const CULTIST_MELEE_ID = 14401; // vmq4_crypt_attacker_melee_variant_1a
-  const CULTIST_RANGED_ID = 14407; // vmq4_crypt_attacker_ranged_variant_1
 
   const EMISSARY_SCROLL_ITEM = ItemIdentifiers.EMISSARY_SCROLL; // 30949
   const CANVAS_PIECE_ITEM = ItemIdentifiers.CANVAS_PIECE; // 30950
@@ -818,7 +818,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const ACTION_TWINS_ENDS = "maos4n";
   const ACTION_TWINS_DEFEATED = "pLwSTY";
   const ACTION_ATTALA_DEPARTS = "CyoNQR";
-  const ACTION_WAVES_ENDS = "QwN4C2";
   const ACTION_DESCEND = "Lv4I-P";
   /** The house's transcript messages that show an item. Ours: the branch and Alan's bones, which no recording has. */
   const MESSAGE_ITEMS = new Map([
@@ -853,7 +852,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   // camera back: no other click may close one. The talk after the interrogation can be left as any other.
   holdSceneClicks(api, (player) => {
     const name = Scenes.get(player)?.name;
-    return JanusTrap.holds(player) || name === BACKROOM_SCENE || name === EAVESDROP_SCENE || (name === "janus-interrogation" && player.getMovementQueue().isMovementBlocked());
+    return JanusTrap.holds(player) || Assault.holds(player) || Archive.holds(player) || name === BACKROOM_SCENE || name === EAVESDROP_SCENE || (name === "janus-interrogation" && player.getMovementQueue().isMovementBlocked());
   });
   let quest;
 
@@ -1518,14 +1517,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
       play(player, npcId, BETWEEN_CHAMBERS_TALK);
       return true;
     }
-    if (stage === STAGE_METZLI_DEAD) {
+    // The archive is behind the entrance to the ruins (Archive.TheFinalDawn.js), not in his talk.
+    if (stage === STAGE_METZLI_DEAD || stage === STAGE_ARCHIVE) {
       play(player, npcId, "crypt-assault-upon-defeating-metzli-talking-to-itzla-again");
-      return true;
-    }
-    if (stage === STAGE_ARCHIVE) {
-      cameraBeat(player, [1311, 9563, 540], [1311, 9576, 539], 30);
-      Scenes.later(player, 10, () => cameraBeat(player, [1318, 9570, 450], [1302, 9572, 449], 30));
-      play(player, npcId, "crypt-assault-entering-the-archive");
       return true;
     }
     if (stage >= STAGE_EXPLORE_DONE && hasBit(player, BIT_BLADE_PENDING)) {
@@ -3078,6 +3072,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
     if (RUINS_DOOR_OBJECTS.has(objectId)) {
       event.handled = true;
+      if (stage === STAGE_ARCHIVE) Archive.begin(player);
       if (stage !== STAGE_EXPLORE) return;
       setBit(player, BIT_DOOR);
       syncQuestVarbits(player);
@@ -3537,9 +3532,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
       const username = player.getUsername?.();
       removeCultists(api.getWorld()?.getNpcs?.(), (owner) => owner === player || (username && owner?.getUsername?.() === username));
       spawnCultistWave(player);
-    } else if (stage === STAGE_WAVES_END) {
+    } else if (stage > STAGE_WAVES && stage <= STAGE_WAVES_END) {
       placeCryptKualti(player);
-      play(player, QUEEN_TALK_ID, "crypt-assault-upon-clearing-the-waves-of-cultists");
+      Assault.begin(player);
     } else if (stage === STAGE_ENNIUS) {
       placeCryptKualti(player);
       syncTracked(player, "ennius-boss", null);
@@ -3559,18 +3554,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
   /** The cultists among `npcs` whose owner is the player's: one left over would keep their wave from coming again. */
   function removeCultists(npcs, owns) {
     for (const npc of [...(npcs ?? [])]) {
-      if ([CULTIST_MELEE_ID, CULTIST_RANGED_ID].includes(npc?.getId?.()) && owns(npc.getOwner?.())) api.removeNpc(npc);
+      if (Cultists.IDS.has(npc?.getId?.()) && owns(npc.getOwner?.())) api.removeNpc(npc);
     }
   }
-
-  const WAVE_COMPOSITION = [
-    [4, 0], [3, 0], [2, 1], [2, 2], [3, 2], [2, 2],
-  ];
-
-  // rsprox 1162 (9590-9660) and 3128 (2273-2447): the first wave stands in the hall, the later ones come in by its
-  // south way, wherever the player is.
-  const FIRST_WAVE_TILES = [[1310, 9356], [1312, 9356], [1314, 9355], [1315, 9353]];
-  const LATER_WAVE_TILES = [[1311, 9346], [1312, 9346]];
 
   // rsprox 237/01162 tick 9590 (Leagues VI world) and rsprox 232/03128 tick 2273 (world 367, a normal world): the hall's
   // defenders as the first wave comes, each facing its spawn angle. The kualti (14457-14459) hold the hall from before the
@@ -3614,14 +3600,11 @@ module.exports = function registerTheFinalDawnQuest(api) {
   }
 
   function spawnCultistWave(player) {
-    if (ownedNpcAlive(player, new Set([CULTIST_MELEE_ID, CULTIST_RANGED_ID]))) return;
+    if (ownedNpcAlive(player, Cultists.IDS)) return;
     const wave = Math.min(6, Math.max(1, Number(player.getAttribute(WAVE_ATTRIBUTE)) || 1));
-    const [melee, ranged] = WAVE_COMPOSITION[wave - 1];
-    const tiles = wave === 1 ? FIRST_WAVE_TILES : LATER_WAVE_TILES;
     placeCryptAllies(player);
-    for (let i = 0; i < melee + ranged; i++) {
-      const [x, y] = tiles[i % tiles.length];
-      spawnSceneNpc(player, { id: i < melee ? CULTIST_MELEE_ID : CULTIST_RANGED_ID, x, y, z: 2, wanderRadius: 2, owner: player, ownerOnly: true });
+    for (const [id, x, y] of Cultists.cultistsOf(wave)) {
+      spawnSceneNpc(player, { id, x, y, z: 2, wanderRadius: 2, owner: player, ownerOnly: true });
     }
     // rsprox 237/01162 ticks 9592, 9611, 9624, 9634, 9649, 9660 and 232/03128 ticks 2275, 2308, 2332, 2365, 2412, 2447:
     // each wave opens with this line; the first with the Queen's shout.
@@ -3695,12 +3678,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   function spawnEnnius(player) {
     if (tracked(player, "ennius-boss")) return;
-    cameraBeat(player, [1327, 9349, 420], [1336, 9359, 419], 29);
-    // The timed pull on, a tick after the shot (1162 ticks 9762-9763, reset at 9791).
-    Scenes.later(player, 1, () => {
-      if (player.isRegistered?.() === false || quest.getStage(player) !== STAGE_ENNIUS) return;
-      player.getPacketSender().sendCameraMoveTo(1336, 9348, 420, { cycles: 210, easing: "ease_in_out_sine", ignoreTerrain: true });
-    });
     const scene = Scenes.get(player);
     if (scene) for (const [id, x, y] of ENNIUS_ARENA_LOCS) Scenes.loc(scene, { id, x, y, z: ENNIUS_BOSS_TILE.z });
     player.moveTo(new Location(ENNIUS_PLAYER_TILE.x, ENNIUS_PLAYER_TILE.y, ENNIUS_PLAYER_TILE.z));
@@ -3789,18 +3766,18 @@ module.exports = function registerTheFinalDawnQuest(api) {
       player.moveTo(new Location(TEMPLE_CORRIDOR_TILE.x, TEMPLE_CORRIDOR_TILE.y, TEMPLE_CORRIDOR_TILE.z));
       return;
     }
-    if (npcId === CULTIST_MELEE_ID || npcId === CULTIST_RANGED_ID) {
+    if (Cultists.IDS.has(npcId)) {
       if (stage !== STAGE_WAVES) return;
-      if (ownedNpcAlive(player, new Set([CULTIST_MELEE_ID, CULTIST_RANGED_ID]))) return;
+      if (ownedNpcAlive(player, Cultists.IDS)) return;
       const wave = Number(player.getAttribute(WAVE_ATTRIBUTE)) || 1;
       if (wave < 6) {
         player.setAttribute(WAVE_ATTRIBUTE, wave + 1);
         spawnCultistWave(player);
         return;
       }
-      setStage(player, STAGE_WAVES_END);
-      dismissCryptAllies(player);
-      play(player, QUEEN_TALK_ID, "crypt-assault-upon-clearing-the-waves-of-cultists");
+      // The camera of the way in no longer gives itself back: the cutscene does.
+      cameraTokens.set(player, (cameraTokens.get(player) ?? 0) + 1);
+      Assault.begin(player);
       return;
     }
     if (npcId === ENNIUS_BOSS_ID) {
@@ -3844,7 +3821,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   // Transcript events
   // ==========================================================================
 
-  /** Captured stage changes that ride on the final archive dialogue lines. */
+  /** Captured stage changes that ride on dialogue lines. */
   function handleDialogueLine(event) {
     const { player, npcId, text } = event;
     if (player && isEmissaryTempleNpc(npcId)) {
@@ -3884,9 +3861,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
     if (/Let's get after her/i.test(line) && quest.getStage(player) === STAGE_METZLI_DEAD) {
       setStage(player, STAGE_ARCHIVE);
-    }
-    if (/I want to take a look around first/i.test(line) && quest.getStage(player) === STAGE_ARCHIVE) {
-      setStage(player, STAGE_EXPLORE);
     }
   }
 
@@ -4131,10 +4105,6 @@ module.exports = function registerTheFinalDawnQuest(api) {
         event.box = { statement: true, holdTicks: 4 };
         fadedStep(player, () => setStage(player, STAGE_ATTALA_DONE), 3);
         return;
-      case ACTION_WAVES_ENDS:
-        if (!QUEEN_IDS.has(npcId)) return;
-        spawnEnnius(player);
-        return;
       case ACTION_DESCEND:
         if (!QUEEN_IDS.has(npcId)) return;
         descend(player);
@@ -4309,7 +4279,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
       lines.push("Moon chamber: " + ((Number(player.getAttribute(MOON_ATTRIBUTE)) || 0) >= 3 ? "done" : "not done") + ".");
     } else {
       lines.push("Itzla and I are hunting Metzli through the Ruins of Mokhaiotl.");
-      if (stage >= STAGE_ARCHIVE) lines.push("The archive is empty; Furia killed Metzli. I should explore the ruins.");
+      if (stage === STAGE_ARCHIVE) lines.push("Metzli is injured. I should follow her into the <col=800000>entrance</col> at the end of the ruins.");
+      if (stage >= STAGE_EXPLORE) lines.push("The archive is empty; Furia killed Metzli. I should explore the ruins.");
       if (stage >= STAGE_EXPLORE_DONE) lines.push("I have explored the ruins. I should return to the crypt.");
     }
     return lines;
@@ -4389,6 +4360,14 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const JanusTrap = require("../finaldawn/JanusTrap.TheFinalDawn")(api, {
     Scenes, vibiaIds: VIBIA_IDS, ready: trapReady, caught: catchJanus, back: (player) => handleSafehouseZoneEnter({ player }),
   });
+  const Assault = require("../finaldawn/Assault.TheFinalDawn")(api, {
+    Scenes, play, talkId: QUEEN_TALK_ID, stage: (player) => quest.getStage(player), setStage, inHall: inCryptHall,
+    stages: { attack: STAGE_WAVES_WON, twins: STAGE_TWINS_LEFT, left: STAGE_WAVES_END }, dismiss: dismissCryptAllies, fight: spawnEnnius,
+  });
+  const Archive = require("../finaldawn/Archive.TheFinalDawn")(api, {
+    Scenes, play, talkId: ITZLA_QUEST_ID, ready: (player) => quest.getStage(player) === STAGE_ARCHIVE, explore: (player) => setStage(player, STAGE_EXPLORE),
+  });
+  Cultists.attach(api);
   require("../finaldawn/Ennius.TheFinalDawn")(api);
   api.onNpcDeath(handleNpcDeath);
   Enforcer.attach(api);

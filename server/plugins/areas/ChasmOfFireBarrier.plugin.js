@@ -4,8 +4,9 @@
  * Wiki (Infernal shale rocks, Infernal shale deposit): the mine "can only be accessed after speaking to Yama and agreeing
  * to sign his contract".
  *
- * Recorded once each way (revision 243): the tick after the click, or after arriving beside the fire, one two-tile step at
- * walking speed onto the far side, and a tick later the player faces the fire. No message, sound, animation or damage.
+ * Recorded once each way (revision 243): one two-tile step at walking speed onto the far side, a tick after a click from
+ * beside the fire or a tick after arriving there on foot, and a tick later the player faces the fire. No message, sound,
+ * animation or damage.
  *
  * Ours: the refusal's line, and no contract asked for on the way out, so nobody is shut in.
  */
@@ -32,7 +33,6 @@ function pass({ player, object, objectId }) {
     return true;
   }
   ObstacleRunner.run({ player, object }, [
-    { wait: 1 },
     { walk: [to], tilesPerTick: 2, arrive: true },
     { wait: 1 },
     { face: [fire.x, fire.y] },

@@ -23,7 +23,7 @@ const click = (f) => f.connection.dispatch([{ type: "object_option", id: FIRE, x
 const walk = (f, [x, y]) => f.connection.dispatch([{ type: "move", worldX: x, worldY: y, modifierFlags: 0 }]);
 
 for (const [what, from, to] of [["in from the demons", DEMONS, SHALE], ["back out", SHALE, DEMONS]]) {
-  test(`Pass goes ${what}: over the fire the tick after the click, facing it a tick later, unhurt and without a word`, async (t) => {
+  test(`Pass goes ${what}: over the fire at once from beside it, facing it a tick later, unhurt and without a word`, async (t) => {
     const f = stand(t, from), faced = [], ticks = [];
     const hitpoints = f.player.getHitpoints(), said = f.messages.length, played = () => f.animations.filter(({ id }) => id !== 65535).length, animated = played();
     const face = f.player.setPositionToFace.bind(f.player);
@@ -31,9 +31,19 @@ for (const [what, from, to] of [["in from the demons", DEMONS, SHALE], ["back ou
     await click(f);
     const start = f.tick + 1;
     for (let i = 0; i < 5; i++) { h.tick(f); ticks.push(h.at(f)); }
-    assert.deepEqual(ticks, [from, to, to, to, to]);
-    assert.deepEqual(faced.at(-1), [start + 2, ...FLAME]);
+    assert.deepEqual(ticks, [to, to, to, to, to]);
+    assert.deepEqual(faced.at(-1), [start + 1, ...FLAME]);
     assert.deepEqual([f.player.getHitpoints(), f.messages.length, played(), f.player.busy()], [hitpoints, said, animated, false]);
+  });
+}
+
+// Recorded on the way in (243/960003 t63-t65): beside the fire one tick, across it the next.
+for (const [what, from, beside, to] of [["in from the demons", [1460, 10092], DEMONS, SHALE], ["back out", [1464, 10092], SHALE, DEMONS]]) {
+  test(`Pass after a walk goes ${what} the tick after arriving beside the fire`, async (t) => {
+    const f = stand(t, from), ticks = [];
+    await click(f);
+    for (let i = 0; i < 4; i++) { h.turn(f); ticks.push(h.at(f)); }
+    assert.deepEqual(ticks, [beside, to, to, to]);
   });
 }
 

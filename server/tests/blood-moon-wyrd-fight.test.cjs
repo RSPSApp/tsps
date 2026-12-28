@@ -85,6 +85,14 @@ test("the Wyrd starts on live's tiles and walks round the block in the middle of
   }
 });
 
+test("in the fight the Wyrd takes damage from the Hallowed flail and none from a whip", async (t) => {
+  const { f, wyrd } = await fight(t);
+  const whip = h.swing(f, wyrd, h.core.ItemIdentifiers.ABYSSAL_WHIP);
+  assert.ok(whip.length, "the whip swung");
+  assert.deepEqual(whip.filter((damage) => damage > 0), []);
+  assert.ok(h.swing(f, wyrd, h.core.ItemIdentifiers.HALLOWED_FLAIL).some((damage) => damage > 0));
+});
+
 test("the Wyrd stands for 7 ticks after its 14024 screech, then walks after the player again", async (t) => {
   const { f, wyrd, animations } = await fight(t);
   for (let i = 0; i < 80 && !animations.some(([, id]) => id === 14024); i++) turn(f);

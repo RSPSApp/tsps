@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Song of the Elves",
+  "note": "2026-12-28, fix/elves-library-panel-dead: Mourning's End Part II and Song of the Elves open the same mirror panel (interface 635). Since the Mourning's End Part II light puzzle was added, its handler claimed every press on that panel, also outside its own temple. In the Grand Library Rotate, Remove and Close did nothing, so the light puzzle could not be solved and Song of the Elves could not be finished. Each handler now passes on a press on a panel it did not open, and the temple's handler only answers inside the temple: it kept the last temple mirror for the rest of the session and still claimed library presses. Verified by the library, temple and Song of the Elves test files (150 passed, 0 failed) and the two quests' checks in `quest-plugins` (44 passed, 0 failed). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/mourningsendpartii/LightPuzzle.MourningsEndPartII.js",
+    "server/plugins/quests/songoftheelves/Library.SongOfTheElves.js"
+  ]
+}

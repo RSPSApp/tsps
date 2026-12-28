@@ -8,7 +8,7 @@
 //   - hooks match by name or a named constant, never a bare number (rule 4);
 //   - plugins reach core through api.core, never by requiring src/ or dist/ (rule 2);
 //   - no NPC spawns twice on the same tile.
-// The lists at the bottom hold what main already had when they were last matched to it (23 December 2026). Only a new case
+// The lists at the bottom hold what main already had when they were last matched to it (28 December 2026). Only a new case
 // fails: a file not on its list, or one over its count. A fix needs no list edit, so fix PRs don't touch (or conflict
 // on) the lists; an entry that no longer applies is reported as a test diagnostic, and can be lowered at any time.
 const assert = require("node:assert/strict");
@@ -179,13 +179,13 @@ function againstList(found, list) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The lists: what main already had when they were last matched to it, on 23 December 2026. Never add to them to let new
+// The lists: what main already had when they were last matched to it, on 28 December 2026. Never add to them to let new
 // code through; only matching them to main again may. A fix may lower a count or take an entry off, but needn't: a stale
 // entry only shows up as a diagnostic.
 
 /** Commands with no rank, or an `undefined`/`null` one (rule 8): pass the lowest PlayerRights that may run it. */
 const UNRANKED_COMMANDS = new Map([
-  ["plugins/commands/PlayerCommands.plugin.js", 15],
+  ["plugins/commands/PlayerCommands.plugin.js", 12],
   ["plugins/npcs/MakeOverMage.plugin.js", 1],
 ]);
 
@@ -206,7 +206,7 @@ const CORE_REQUIRES = new Map([
   ["plugins/areas/ferox/Bounds.FeroxEnclave.js", 2],
   ["plugins/areas/ferox/CastleWarsPortal.FeroxEnclave.js", 1],
   ["plugins/areas/ferox/FreeForAll.FeroxEnclave.js", 1],
-  ["plugins/areas/motherlode/Machine.MotherlodeMine.js", 10],
+  ["plugins/areas/motherlode/Machine.MotherlodeMine.js", 9],
   ["plugins/areas/motherlode/Rockfalls.MotherlodeMine.js", 6],
   ["plugins/areas/motherlode/State.MotherlodeMine.js", 2],
   ["plugins/areas/motherlode/Veins.MotherlodeMine.js", 5],
@@ -224,6 +224,7 @@ const CORE_REQUIRES = new Map([
   ["plugins/combat/HomeTeleports.plugin.js", 1],
   ["plugins/combat/KillStreaks.plugin.js", 5],
   ["plugins/combat/RepeatKills.js", 1],
+  ["plugins/combat/effects/AttackWeapon.js", 1],
   ["plugins/combat/effects/DharoksArmour.EquipmentEffects.js", 1],
   ["plugins/combat/effects/Gadderhammer.EquipmentEffects.js", 1],
   ["plugins/combat/effects/GearChecks.EquipmentEffects.js", 3],
@@ -233,13 +234,14 @@ const CORE_REQUIRES = new Map([
   ["plugins/combat/effects/ObsidianArmour.EquipmentEffects.js", 1],
   ["plugins/combat/effects/SalveAmulet.EquipmentEffects.js", 1],
   ["plugins/combat/effects/SpiritShields.EquipmentEffects.js", 2],
-  ["plugins/combat/effects/Vampyrebane.EquipmentEffects.js", 1],
+  ["plugins/combat/effects/Vampyrebane.EquipmentEffects.js", 3],
   ["plugins/combat/specials/MorrigansThrowingAxeBh.SpecialAttack.js", 1],
   ["plugins/commands/AdminCommands.plugin.js", 30],
   ["plugins/commands/ClickTeleport.plugin.js", 2],
   ["plugins/commands/DisplayName.plugin.js", 1],
   ["plugins/commands/MaxGear.plugin.js", 1],
   ["plugins/commands/PlayerCommands.plugin.js", 7],
+  ["plugins/commands/TutorialScreen.DisplayName.js", 1],
   ["plugins/interface/CustomShops.plugin.js", 4],
   ["plugins/interface/EquipmentStats.plugin.js", 4],
   ["plugins/interface/FriendsChatManager.js", 8],
@@ -248,11 +250,13 @@ const CORE_REQUIRES = new Map([
   ["plugins/interface/PriceChecker.plugin.js", 6],
   ["plugins/interface/SetSkillLevel.plugin.js", 4],
   ["plugins/interface/Settings.plugin.js", 3],
+  ["plugins/interface/SideTabOptions.js", 1],
   ["plugins/interface/Teleports.plugin.js", 3],
   ["plugins/interface/WindowItems.js", 2],
   ["plugins/interface/WorldMapPosition.plugin.js", 3],
   ["plugins/interface/XpReward.plugin.js", 7],
   ["plugins/items/BarrowsEquipment.plugin.js", 13],
+  ["plugins/items/BountyHunterDeath.plugin.js", 1],
   ["plugins/items/ChuggingBarrel.plugin.js", 1],
   ["plugins/items/CrystalArmour.plugin.js", 1],
   ["plugins/items/DizanasQuiver.plugin.js", 4],
@@ -276,10 +280,12 @@ const CORE_REQUIRES = new Map([
   ["plugins/items/WebweaverBow.plugin.js", 1],
   ["plugins/items/brokenitems/Death.BrokenItems.js", 1],
   ["plugins/items/diaryrewards/Alchemy.DiaryRewards.js", 1],
+  ["plugins/items/runepouch/Death.RunePouch.js", 1],
+  ["plugins/items/storage/Events.StorageItems.js", 1],
   ["plugins/minigames/Barrows.plugin.js", 18],
   ["plugins/minigames/DuelArena.plugin.js", 13],
   ["plugins/minigames/Inferno.plugin.js", 1],
-  ["plugins/minigames/PestControl.plugin.js", 22],
+  ["plugins/minigames/PestControl.plugin.js", 23],
   ["plugins/minigames/barbarianassault/Match.BarbarianAssault.js", 1],
   ["plugins/minigames/duelarena/Loadouts.DuelArena.js", 3],
   ["plugins/minigames/lms/Loadouts.LastManStanding.js", 1],
@@ -290,7 +296,7 @@ const CORE_REQUIRES = new Map([
   ["plugins/npcs/Dragons.plugin.js", 8],
   ["plugins/npcs/NpcDialogues.plugin.js", 13],
   ["plugins/npcs/NpcDrops.plugin.js", 5],
-  ["plugins/npcs/Pets.plugin.js", 10],
+  ["plugins/npcs/Pets.plugin.js", 11],
   ["plugins/npcs/Shopkeepers.plugin.js", 2],
   ["plugins/npcs/SilkMerchant.plugin.js", 3],
   ["plugins/npcs/TrainingSkeleton.plugin.js", 2],
@@ -299,7 +305,7 @@ const CORE_REQUIRES = new Map([
   ["plugins/objects/BananaTree.plugin.js", 4],
   ["plugins/objects/BankDepositBooth.plugin.js", 4],
   ["plugins/objects/ClimbLinks.js", 5],
-  ["plugins/objects/DairyCow.plugin.js", 9],
+  ["plugins/objects/DairyCow.plugin.js", 8],
   ["plugins/objects/Ladders.plugin.js", 6],
   ["plugins/objects/Pickable.plugin.js", 12],
   ["plugins/objects/RejuvenationPool.plugin.js", 4],
@@ -317,6 +323,7 @@ const CORE_REQUIRES = new Map([
   ["plugins/quests/QuestCommand.plugin.js", 1],
   ["plugins/quests/QuestRuntime.js", 1],
   ["plugins/quests/quests/FallenFromGrace.Quest.js", 2],
+  ["plugins/quests/quests/PiratesTreasure.Quest.js", 1],
   ["plugins/skills/Fishing.plugin.js", 8],
   ["plugins/skills/Mining.plugin.js", 11],
   ["plugins/skills/Woodcutting.plugin.js", 10],
@@ -342,11 +349,11 @@ const CORE_REQUIRES = new Map([
   ["plugins/skills/sailing/Cargo.Sailing.js", 1],
   ["plugins/skills/sailing/CargoHold.Sailing.js", 7],
   ["plugins/skills/sailing/Commands.Sailing.js", 6],
-  ["plugins/skills/sailing/Gangplank.Sailing.js", 9],
-  ["plugins/skills/sailing/Helm.Sailing.js", 12],
+  ["plugins/skills/sailing/Gangplank.Sailing.js", 10],
+  ["plugins/skills/sailing/Helm.Sailing.js", 13],
   ["plugins/skills/sailing/Kegs.Sailing.js", 7],
   ["plugins/skills/sailing/Panel.Sailing.js", 5],
-  ["plugins/skills/sailing/SailingContent.Sailing.js", 8],
+  ["plugins/skills/sailing/SailingContent.Sailing.js", 9],
   ["plugins/skills/sailing/Salvaging.Sailing.js", 11],
   ["plugins/skills/sailing/Shipwrecks.Salvaging.js", 8],
   ["plugins/skills/sailing/Shipwright.Sailing.js", 10],
@@ -375,20 +382,6 @@ const CORE_REQUIRES = new Map([
 /** "npc,x,y,plane" -> how many rows spawn that NPC there, for tiles that already had more than one. */
 const DUPLICATE_SPAWNS = new Map([
   ["1029,3746,3334,0", 2], // Sleepwalker
-  ["3544,3371,9301,0", 2], // Desert snake / Snake
-  ["3544,3371,9303,0", 2], // Desert snake / Snake
-  ["3544,3371,9305,0", 2], // Desert snake / Snake
-  ["3544,3371,9307,0", 2], // Desert snake / Snake
-  ["3544,3371,9309,0", 2], // Desert snake / Snake
-  ["3544,3373,9301,0", 2], // Desert snake / Snake
-  ["3544,3373,9303,0", 2], // Desert snake / Snake
-  ["3544,3373,9306,0", 2], // Desert snake / Snake
-  ["3544,3373,9308,0", 2], // Desert snake / Snake
-  ["3544,3375,9301,0", 2], // Desert snake / Snake
-  ["3544,3375,9303,0", 2], // Desert snake / Snake
-  ["3544,3375,9305,0", 2], // Desert snake / Snake
-  ["3544,3375,9307,0", 2], // Desert snake / Snake
-  ["3544,3375,9309,0", 2], // Desert snake / Snake
   ["7074,1479,3873,0", 3], // <col=ff9040>Blasted ore</col>
   ["7074,1498,3870,0", 3], // <col=ff9040>Blasted ore</col>
   ["9233,2299,3328,0", 2], // Mourner

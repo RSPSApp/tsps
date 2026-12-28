@@ -1775,6 +1775,30 @@ test("Junior Jim's Recover-boat asks which boat, confirms the fee, takes it from
   clearTasks();
 });
 
+// rsprox 975843 t702 (enough carried), 976455 t4588 (some carried), 976043 t2962 (none).
+test("a recovery takes the carried coins first and the rest from the bank; short of both, nothing", () => {
+  for (const [carried, banked, left, messages] of [
+    [2000, 1000, [1750, 1000], []],
+    [250, 1000, [0, 1000], []],
+    [100, 1000, [0, 850], ["Some of the payment has been taken from your bank."]],
+    [0, 1000, [0, 750], ["Payment has been taken from your bank."]],
+    [100, 149, [100, 149], ["You need 250 coins to recover that boat."]],
+  ]) {
+    clearTasks();
+    const h = shipwrightHarness(banked);
+    if (carried) h.player.getInventory().add(new Item(995, carried), false);
+    Sailing.giveBoat(h.player, "raft", "the_pandemonium");
+    Sailing.activeBoat(h.player).location = { kind: "sunk" };
+    h.recover();
+    h.choose(0);
+    runTicks(1);
+    h.answer(1);
+    runTicks(1);
+    assert.deepEqual([[h.player.getInventory().getAmount(995), h.bank.getAmount(995)], h.player.messages], [left, messages], `${carried} carried, ${banked} banked`);
+  }
+  clearTasks();
+});
+
 test("the recovery cost menu: don't ask again is saved and sent; no keeps the boat where it is", () => {
   clearTasks();
   const h = shipwrightHarness(10000);

@@ -28,7 +28,7 @@ collected, about 1,200 NPCs in all, then narrowed to the lines an NPC says unpro
 
   `companions` in `plugins/npcs/data/npc-chatter.json` holds this. Ducklings follow their mother a tile a tick
   (`plugins/npcs/Ducklings.plugin.js`): in rsprox 242/911923, 243/970549 and 243/975815 they are within 1 tile of her on
-  75-99% of ticks and nearly always 2 behind on the rest.
+  100%, 88% and 42-63% of ticks, and 2 tiles off, rarely 3, on the rest.
 - **Lines come with an animation or a sound.** A duck's quack plays area sound 413 (range 5),
   a sheep's 2053, a cow's or calf's 3044 (range 10) with animation 5854. The animation and sound
   together are the line's gesture, copied when it comes with 80% of the line's sightings.

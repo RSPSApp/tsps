@@ -1,6 +1,6 @@
 {
   "item": "World, NPCs & transport/NPC spawns",
-  "note": "2026-12-28, branch fix/ducklings-follow-mother: ducklings follow their mother, the female duck they spawned beside, a tile a tick and at most about 2 tiles behind. Source: rsprox 242/911923, 243/970549 and 243/975815. Verified by server/tests/ducklings.test.cjs with real NPCs. Two ducklings placed in Varlamore have no female near and stand still. Task statuses unchanged.",
+  "note": "2026-12-28, branch fix/ducklings-follow-mother: ducklings follow their mother, the female duck they spawned beside, a tile a tick and at most about 2 tiles behind. Source: rsprox 242/911923, 243/970549 and 243/975815. Verified by server/tests/ducklings.test.cjs with real NPCs. With nobody to follow they wander on their own: the two in Varlamore, which have no female near (as in 243/922384), and any other while its mother is dead. Task statuses unchanged.",
   "parity": {
     "aspects": [
       {

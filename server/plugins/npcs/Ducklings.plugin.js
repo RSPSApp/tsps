@@ -4,13 +4,14 @@
  * Ducklings (2001 `duckling`, 2002 `duck_update_ducklings`) follow a female duck (1839) with the core's follow movement,
  * a tile a tick, facing her.
  *
- * rsprox 242/911923 (Lumbridge, 7,460 ticks: two ducklings of one mother), 243/970549 (18,913) and 243/975815: a duckling
- * is within 1 tile of her on 75-99% of ticks and nearly always 2 behind on the rest. It steps when she is 2 tiles off or on a
+ * rsprox 242/911923 (Lumbridge, 7,460 ticks: two ducklings of one mother), 243/970549 (18,913) and 243/975815 (five, 900 to
+ * 2,000 ticks each): a duckling is within 1 tile of the duck it faces on 100%, 88% and 42-63% of ticks, and 2 tiles off, rarely
+ * 3, on the rest. It steps when she is 2 tiles off or on a
  * diagonal and stays when it stands straight beside her. With several females near, it stays with one.
  *
- * Ours: which one is the mother is not in any source, so it is the female whose spawn is nearest its own (all but two of the
- * placed ducklings have one within 3 tiles; those two, in Varlamore, stand still). While she is dead,
- * or someone fights the duckling, it follows nobody and stands where it is.
+ * Ours: how live picks the mother is not in any source, so it is the female whose spawn is nearest its own (all but two of
+ * the placed ducklings have one within 3 tiles). With nobody to follow a duckling wanders on its own: those two, in Varlamore
+ * (as in rsprox 243/922384), and any other while its mother is dead. One that someone fights follows nobody either.
  * Docs: docs/npc-chatter.md.
  */
 const YOUNG = ["duckling", "duck_update_ducklings"];

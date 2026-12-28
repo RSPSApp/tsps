@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Queen of Thieves",
+  "note": "2026-12-28, fix/lost-speaker-lines-2: 129 more lines on 15 pages that the Wiki writes with the colon outside the speaker's bold, or with the bold never closed, are in the dialogue data. In Queen of Thieves, Tomas Lawry's \"Let's talk about my quest.\" is answered before the letter is found; Lunar Diplomacy, Darkness of Hallowvale, Mudfoot's Big Adventure, Rag and Bone Man III and While Guthix Sleeps get theirs too. Wiki text; no recording was compared. Task statuses unchanged.",
+  "implementedIn": [
+    "server/data/definitions/npc-dialogues.json"
+  ]
+}

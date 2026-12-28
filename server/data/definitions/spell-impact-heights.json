@@ -1,0 +1,14 @@
+{
+  "about": "The height a standard-book spell's splash shows at, and its impact if that is at 124 elsewhere, on a monster where live does not use 124. Entangle, the god spells and Tele Block land at their own height; no recording has one of them on these monsters, hit or splash. Measured over all live rsprox recordings: each monster here had the one height in every send. A form without a recording has the same models as a recorded one. Only for standard-book spells: no recording has an Ancient or Arceuus spell, or the Slayer's staff (e)'s dart, on these monsters.",
+  "monsters": [
+    { "name": "Black demon", "height": 248, "ids": [240, 1432, 2048, 2049, 2050, 2051, 2052, 5874, 5875, 5876, 5877, 6295, 6357, 7242, 7243, 7874, 7875, 7876, 12385], "sends": 780, "rsprox": ["773", "1102", "4092", "910228", "910356", "910496", "921463", "922372", "923141", "974431"] },
+    { "name": "Bull shark", "height": 20, "ids": [15194, 15195], "sends": 272, "rsprox": ["3753", "900167", "900170", "900192", "900213", "900224", "911689"] },
+    { "name": "Eagle ray", "height": 20, "ids": [15214, 15215], "sends": 23, "rsprox": ["940"] },
+    { "name": "Osprey", "height": 210, "ids": [15222, 15223], "sends": 11, "rsprox": ["901", "902"] }
+  ],
+  "impactsAbout": "Impacts with a height of their own on every other monster; the spell's splash shows at it too (rsprox 3275, 910454). On a player they show at 124 from Ahrim and the other recorded casters (rsprox 1133, 1134), but the Catablepon's Weaken at 200 (Catablepon.plugin.js).",
+  "impacts": [
+    { "name": "Confuse", "graphic": 104, "height": 200, "sends": 10, "rsprox": ["1098", "1718", "3275", "910181", "910188", "910357"] },
+    { "name": "Weaken", "graphic": 107, "height": 200, "sends": 4, "rsprox": ["1698", "3275", "910357"] }
+  ]
+}

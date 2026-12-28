@@ -10,7 +10,8 @@ Recordings 339 (ticks 1172-1236), 1844 (8064, 8095), 75 (11422, 11434), 1000217,
 - Every recorded catablepon attack on a player is a Weaken cast: `catpon_attack_breath` (4272),
   `weaken_casting` (105), projectile `weaken_travel` (106), `weaken_impact` (107, delay 56),
   area sounds 3011 (cast) and 3010 (impact).
-- A splash shows `failedspell_impact` (85) and sound 227, and drains nothing.
+- A splash shows `failedspell_impact` (85, delay 56) and sound 227, and drains nothing.
+- The impact and the splash both show at height 200 in every recorded glare (rec 75, 339, 1723, 1844, 3275).
 - Every glare hits on the cast's own tick, landed or splashed: 0-6 recorded (rec 339 ticks 1196 and
   1224 hit 5 and 4, rec 1723 tick 10068 hit 6, rec 75 tick 11422 hit 4 and tick 11430 a splash that
   hit 3).

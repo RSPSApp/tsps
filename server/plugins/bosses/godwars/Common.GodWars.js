@@ -249,25 +249,19 @@ function altarTeleport(player, destination, land = () => player.moveTo(destinati
   const { Animation, Sound, Sounds } = core;
   const sender = player.getPacketSender();
   const movement = player.getMovementQueue();
-  movement.reset().setBlockMovement(true);
-  // Busy for the cast, as TeleportHandler: Player.busy() then turns away object, NPC and item clicks (a Pray).
-  player.setTeleporting(true);
-  player.getCombat().reset();
-  player.performAnimation(new Animation(714));
-  player.performGraphic(graphic(111, { height: 92 }));
-  Sounds.playAreaSoundAt(player, Sound.TELEPORT, 5);
-  const alive = () => player.isRegistered() && player.getHitpoints() > 0;
+  let failed = false;
+  const going = () => !failed && player.isRegistered() && player.getHitpoints() > 0;
   let landed = false;
-  later(ALTAR_TELEPORT_STEPS.busy, () => alive() && sender.sendVarbit(BUSY_VARBIT, 1));
+  later(ALTAR_TELEPORT_STEPS.busy, () => going() && sender.sendVarbit(BUSY_VARBIT, 1));
   later(ALTAR_TELEPORT_STEPS.black, () => {
-    if (!alive()) return;
+    if (!going()) return;
     sender.sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_HIDDEN);
     sender.sendString("", FADE_MESSAGE_UID);
     sender.sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args: FADE_BLACK_ARGS }] });
     api.emitCustomEvent("boss-hud:hide", { player, fade: false, afterTicks: 0 });
   });
   later(ALTAR_TELEPORT_STEPS.land, () => {
-    if (!alive()) return;
+    if (!going()) return;
     land();
     landed = true;
     player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
@@ -278,8 +272,11 @@ function altarTeleport(player, destination, land = () => player.moveTo(destinati
     // A player who died mid-cast stays locked by the death; the respawn unblocks them.
     if (player.getHitpoints() > 0) movement.setBlockMovement(false);
     if (!player.isRegistered()) return;
-    sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
-    sender.sendVarbit(BUSY_VARBIT, 0);
+    try {
+      sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
+    } finally {
+      sender.sendVarbit(BUSY_VARBIT, 0);
+    }
     if (!landed) {
       sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
       return;
@@ -289,6 +286,19 @@ function altarTeleport(player, destination, land = () => player.moveTo(destinati
     syncEssence(player);
     player.sendMessage(ALTAR_TEXTS.teleported);
   });
+  // After the steps that let go of them. A start that fails ends the teleport: only the last step still runs.
+  try {
+    movement.reset().setBlockMovement(true);
+    // Busy for the cast, as TeleportHandler: Player.busy() then turns away object, NPC and item clicks (a Pray).
+    player.setTeleporting(true);
+    player.getCombat().reset();
+    player.performAnimation(new Animation(714));
+    player.performGraphic(graphic(111, { height: 92 }));
+    Sounds.playAreaSoundAt(player, Sound.TELEPORT, 5);
+  } catch (error) {
+    failed = true;
+    throw error;
+  }
 }
 
 /**

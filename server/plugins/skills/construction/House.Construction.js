@@ -2280,7 +2280,12 @@ function processChair(player) {
     player.setForceMovement(null);
     if (seat.overlay) {
       if (seat.kind.family === "dining") showHouseLoc(seat.house, seat.overlay);
-      else player.getPacketSender().sendObject(seat.overlay);
+      else {
+        // A furniture redraw sends the real chair back to the sitter. Hide it again on their client only.
+        const drawn = drawnSeat(seat);
+        if (drawn) player.getPacketSender().sendObjectRemoval(drawn);
+        player.getPacketSender().sendObject(seat.overlay);
+      }
     } else if (seat.kind.family !== "dining") swapSeatLoc(seat, seat.kind.invisible, player);
   }
 }

@@ -159,7 +159,7 @@ function useGraceful(event) {
   if (!pieces.includes(event.itemId)) return;
   if (!isJackie(event.definition ?? event.target?.getDefinition?.())) return;
   event.handled = true;
-  pendingRevert.set(event.player, event.itemId);
+  pendingRevert.set(event.player, event.item);
   api.emitCustomEvent("npc-dialogue:start", {
     player: event.player, npc: event.target, npcId: event.npcId ?? event.target?.getId?.(),
     variant: REVERT_VARIANT, exact: true, handled: false,
@@ -179,16 +179,21 @@ function revertGraceful(event) {
   }
   if (event.kind !== "message" || event.stepId !== REVERT_STEP) return;
   if (event.playing?.variant && event.playing.variant !== REVERT_VARIANT) return;
-  const recoloured = pendingRevert.get(event.player);
+  const used = pendingRevert.get(event.player);
   pendingRevert.delete(event.player);
-  if (recoloured == null) return;
+  if (!used) return;
+  const recoloured = used.getId();
   const piece = RECOLOURED.find((name) => Shared.core().CacheDefinitions.getObjId(name) === recoloured);
   if (!piece) return;
   const inventory = event.player.getInventory();
-  if (!inventory.contains(recoloured)) return;
-  inventory.delete(recoloured, 1);
-  inventory.adds(Shared.core().CacheDefinitions.getObjId(piece.replace("_skillcapecolour", "")), 1);
+  // The exact piece used (by slot), not the first of its id: it may have moved since the click.
+  const slot = inventory.getItems().indexOf(used);
+  if (slot < 0) return;
+  const defaultId = Shared.core().CacheDefinitions.getObjId(piece.replace("_skillcapecolour", ""));
+  inventory.setItem(slot, new (Shared.core().Item)(defaultId, 1));
   inventory.refreshItems();
+  // The transcript's reply is a two-item box (recoloured piece, default piece), not a chat line.
+  event.box = { items: [recoloured, defaultId] };
 }
 
 /**

@@ -268,23 +268,47 @@ test("a recoloured graceful piece used on Jackie asks, and Yes reverts that piec
   t.mock.method(PluginManager, "emitCustomEvent", function (name, payload) {
     if (name === "npc-dialogue:start") started = payload;
   });
-  const event = { player: f.p, target: f.npc, definition: f.npc.getDefinition(), npcId: f.npc.getId(), itemId: hood, slot: 0, handled: false };
+  const event = { player: f.p, target: f.npc, definition: f.npc.getDefinition(), npcId: f.npc.getId(), itemId: hood, item: f.p.getInventory().getItems()[0], slot: 0, handled: false };
   Store.useGraceful(event);
   t.mock.restoreAll();
   assert.equal(event.handled, true);
   assert.ok(started, "the transcript variant starts");
   assert.equal(started.variant, "using-agility-arena-graceful-outfit-pieces-on-her");
 
-  Store.revertGraceful({ player: f.p, kind: "message", stepId: "PWdp-n", playing: { page: "Pirate Jackie the Fruit", variant: "using-agility-arena-graceful-outfit-pieces-on-her" }, handled: false });
+  const yes = { player: f.p, kind: "message", stepId: "PWdp-n", playing: { page: "Pirate Jackie the Fruit", variant: "using-agility-arena-graceful-outfit-pieces-on-her" }, handled: false };
+  Store.revertGraceful(yes);
+  assert.deepEqual(yes.box, { items: [hood, obj("graceful_hood")] }, "the transcript's two-item box");
   assert.equal(f.amount(hood), 0, "the recoloured hood is gone");
   assert.equal(f.amount(obj("graceful_hood")), 1, "the default hood is back");
   assert.equal(f.amount(cape), 1, "the other recoloured piece is untouched");
 });
 
+test("Yes reverts the exact piece used, in its slot, with an identical piece present and after a move", (t) => {
+  const hood = obj("graceful_hood_skillcapecolour");
+  const cape = obj("graceful_cape_skillcapecolour");
+  const f = shopper(t, [[hood, 1], [cape, 1], [hood, 1]]);
+  const inventory = f.p.getInventory();
+  const used = inventory.getItems()[2];
+  const event = { player: f.p, target: f.npc, definition: f.npc.getDefinition(), npcId: f.npc.getId(), itemId: hood, item: used, slot: 2, handled: false };
+  Store.useGraceful(event);
+  assert.equal(event.handled, true);
+  // The player moves the used piece to slot 5 before answering.
+  inventory.setItem(5, used);
+  inventory.setItem(2, new core.Item(-1, 0));
+  inventory.refreshItems();
+  const yes = { player: f.p, kind: "message", stepId: "PWdp-n", handled: false };
+  Store.revertGraceful(yes);
+  const at = (slot) => inventory.getItems()[slot]?.getId();
+  assert.equal(at(5), obj("graceful_hood"), "the used piece reverts in the slot it moved to");
+  assert.equal(at(0), hood, "the identical recoloured hood in slot 0 stays recoloured");
+  assert.equal(at(1), cape, "the cape is untouched");
+  assert.deepEqual(yes.box, { items: [hood, obj("graceful_hood")] });
+});
+
 test("answering Not right now clears the pending piece, so a later PWdp-n cannot revert it", (t) => {
   const hood = obj("graceful_hood_skillcapecolour");
   const f = shopper(t, [[hood, 1]]);
-  const event = { player: f.p, target: f.npc, definition: f.npc.getDefinition(), npcId: f.npc.getId(), itemId: hood, slot: 0, handled: false };
+  const event = { player: f.p, target: f.npc, definition: f.npc.getDefinition(), npcId: f.npc.getId(), itemId: hood, item: f.p.getInventory().getItems()[0], slot: 0, handled: false };
   Store.useGraceful(event);
   assert.equal(event.handled, true);
   // The No branch's missing step in the dump (type "missing", no kind), then a stray Yes step.
@@ -297,7 +321,7 @@ test("answering Not right now clears the pending piece, so a later PWdp-n cannot
 test("closing the chatbox (Escape) clears the pending piece a tick later", (t) => {
   const hood = obj("graceful_hood_skillcapecolour");
   const f = shopper(t, [[hood, 1]]);
-  const event = { player: f.p, target: f.npc, definition: f.npc.getDefinition(), npcId: f.npc.getId(), itemId: hood, slot: 0, handled: false };
+  const event = { player: f.p, target: f.npc, definition: f.npc.getDefinition(), npcId: f.npc.getId(), itemId: hood, item: f.p.getInventory().getItems()[0], slot: 0, handled: false };
   Store.useGraceful(event);
   assert.equal(event.handled, true);
   // Escape: the chatbox closes (which itself emits interface:closed), then the deferred tick runs.
@@ -312,7 +336,7 @@ test("closing the chatbox (Escape) clears the pending piece a tick later", (t) =
 test("a PWdp-n from another playing variant does not revert the pending piece", (t) => {
   const hood = obj("graceful_hood_skillcapecolour");
   const f = shopper(t, [[hood, 1]]);
-  const event = { player: f.p, target: f.npc, definition: f.npc.getDefinition(), npcId: f.npc.getId(), itemId: hood, slot: 0, handled: false };
+  const event = { player: f.p, target: f.npc, definition: f.npc.getDefinition(), npcId: f.npc.getId(), itemId: hood, item: f.p.getInventory().getItems()[0], slot: 0, handled: false };
   Store.useGraceful(event);
   Store.revertGraceful({ player: f.p, kind: "message", stepId: "PWdp-n", playing: { page: "Pirate Jackie the Fruit", variant: "standard-dialogue" }, handled: false });
   assert.equal(f.amount(hood), 1, "the recoloured hood stays");

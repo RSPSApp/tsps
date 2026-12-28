@@ -164,12 +164,16 @@ module.exports = function registerBridge({ api, stage, attribute, ready, play, s
     return true;
   }
 
-  /** Saved mid-defence and never logged out (a crash): the lent gear goes and the player's own comes back at login. */
+  /** Saved on the bridge and never logged out (a server stop, a crash), mid-defence or with Sarei's fall-back talk open: the lent gear goes, the player's own comes back and they are in the hall, as after a logout. */
   function recoverLogin({ player }) {
     const current = player && state(player);
-    if (!current || sessions.has(player) || (current.phase !== 'bridge' && !current.worn)) return;
-    disarm(player, current);
-    player.setAttribute(attribute, current);
+    const onBridge = current?.phase === 'bridge' || current?.phase === 'fall-back';
+    if (!current || sessions.has(player) || (!onBridge && !current.worn)) return;
+    // The fall-back talk opens with the gear already handed back.
+    if (current.phase === 'bridge' || current.worn) { disarm(player, current); player.setAttribute(attribute, current); }
+    const at = player.getLocation();
+    if (onBridge && at.getZ() === 0 && at.getX() >= ZONE.minX && at.getX() <= ZONE.maxX &&
+      at.getY() >= ZONE.minY && at.getY() <= ZONE.maxY) player.moveTo(new Location(3168, 7855, 1));
   }
 
   function refreshGear(player) {

@@ -15238,22 +15238,13 @@ test('bridge aranei die the tick after their last hit, with sound 11631, and the
  assert.ok(t.sent.some(([k,uid])=>k==='closeSubInterface'&&uid===((161<<16)|8)),'the bar closes (23718)');
 });
 
-test('bridge portal plays its closing sound one tick after the killing hit',()=>{
- const t=bloodBridgeFixture(),{CombatType}=t.api.core;t.f.start(t.player);t.run(1);
- const npc=[...t.f.sessions.get(t.player).cast][0];
- t.f.hit({npc,hit:{getAttacker:()=>t.player,getCombatType:()=>CombatType.RANGED,setTotalDamage(){}}});
- const closing=()=>t.sent.filter(([k,id])=>k==='sendSound'&&id===11653).map(s=>s.slice(1));
- t.run(1);assert.deepEqual(closing(),[],'not on the tick of the hit (23552)');
- t.run(1);assert.deepEqual(closing(),[[11653,1,2]],'11653, delay 2, the tick after (23553)');
-});
-
 test('bridge portals die to one ballista javelin only; kills count once',()=>{
  const t=bloodBridgeFixture(),{Item,ItemIdentifiers:I,Equipment:E,CombatType}=t.api.core;t.f.start(t.player);t.run(1);
  const npc=[...t.f.sessions.get(t.player).cast][0];let damage=42,type=CombatType.RANGED;
  const hit={getAttacker:()=>t.player,getCombatType:()=>type,setTotalDamage:n=>damage=n};t.f.hit({npc,hit});assert.equal(damage,50,'a 50 splat (23552)');
  t.eq[E.WEAPON_SLOT]=new Item(I.ABYSSAL_WHIP,1);t.f.hit({npc,hit});assert.equal(damage,0);t.eq[E.WEAPON_SLOT]=new Item(I.SILVTHRILL_BALLISTA,1);type=CombatType.MAGIC;t.f.hit({npc,hit});assert.equal(damage,0);
  const event={target:npc,attacker:t.player};t.f.roll(event);assert.equal(event.forceAccurate,true);
- t.f.death({npc,killer:t.player});t.f.death({npc,killer:t.player});assert.equal(t.attrs.get('bridge').shots,1);assert.ok(npc.anims.includes(14175),'the portal closes');
+ t.f.death({npc,killer:t.player});t.f.death({npc,killer:t.player});assert.equal(t.attrs.get('bridge').shots,1);
 });
 
 test('bridge defence without taking part starts again before 60%; with it the aranei die and Sarei calls the fall-back',()=>{

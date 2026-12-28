@@ -578,3 +578,56 @@ test("Waterfall Quest: a swimmer saved by a stop logs in out of the river", asyn
   assert.deepEqual(where(player), [2512, 3476, 0]);
   assert.equal(player.getMovementQueue().isMovementBlocked(), false);
 });
+
+test("The Blood Moon Rises: a stop on the bridge comes back in the hall with the player's own gear, as a logout does", async () => {
+  const Q = "quest.the_blood_moon_rises.";
+  const client = await enter({ key: "the_blood_moon_rises", stage: 70, at: [3168, 7858, 1],
+    items: { [I.HALLOWED_FLAIL]: 1, [I.BLISTERWOOD_STAKE]: 1 },
+    attributes: { [`${Q}preparations`]: { introComplete: true, stewFed: true, safalaanAnswered: true, preparationsDiscussed: true,
+      flail: true, stakes: true, stakesConversationComplete: true, veliafFirstTalkComplete: true, vanesculaTalkComplete: true,
+      veliafFollowupComplete: true, sugadintiReady: true } } });
+  clickLoc(client, core.ObjectIdentifiers.DOORS_46, [3167, 7860, 1]);
+  await ticks(3);
+  const BALLISTA = I.SILVTHRILL_BALLISTA;
+  assert.equal(client.player.getEquipment().contains(BALLISTA), true, "on the bridge with the lent ballista");
+  assert.deepEqual(where(client.player), [2975, 7682, 0]);
+  const player = await stopAndLogIn(client);
+  assert.equal(player.getEquipment().contains(BALLISTA), false);
+  assert.deepEqual(where(player), [3168, 7855, 1]);
+  clickLoc({ player }, core.ObjectIdentifiers.DOORS_46, [3167, 7860, 1]);
+  await ticks(2);
+  assert.equal(player.getEquipment().contains(BALLISTA), true, "the defence starts again");
+
+  // The last aranei falls: the lent gear is handed back and Sarei's fall-back talk opens, still on the bridge.
+  await ticks(2);
+  const siege = player.getAttribute(`${Q}siege-defence`);
+  siege.qualified = true;
+  siege.hp = siege.hp.map(() => 0);
+  await ticks(2);
+  assert.equal(player.getAttribute(`${Q}siege-defence`).phase, "fall-back");
+  assert.deepEqual(where(player), [2975, 7682, 0]);
+  exit.mock.resetCalls();
+  const after = await stopAndLogIn({ ...client, player });
+  exit.mock.resetCalls();
+  assert.deepEqual(where(after), [3168, 7855, 1], "a stop during the fall-back talk");
+  assert.ok(after.getDialogueManager().getCurrent(), "and the talk goes on");
+});
+
+test("The Blood Moon Rises: a stop in the blood refinery comes back at its tunnel, as a logout does", async (t) => {
+  const TUNNEL = [3116, 7473, 2];
+  for (const phase of ["fight", "escaped"]) {
+    const client = await enter({ key: "the_blood_moon_rises", stage: 30, at: TUNNEL,
+      attributes: { "the-blood-moon-rises:refinery-progress": { started: true, phase, killed: [] } } });
+    const { player: before } = client;
+    clickLoc(client, core.ObjectIdentifiers.TUNNEL_71, [3117, 7472, 2]);
+    await ticks(2);
+    const inside = where(before);
+    assert.ok(before.getPrivateArea(), `${phase}: in the room's copy`);
+    await stopCalledOff(t);
+    assert.deepEqual(where(before), inside, `${phase}: a stop that is called off moves nobody`);
+    exit.mock.resetCalls();
+    const player = await stopAndLogIn(client);
+    assert.deepEqual(where(player), TUNNEL, phase);
+    exit.mock.resetCalls();
+  }
+});

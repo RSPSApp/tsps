@@ -272,8 +272,12 @@ export class PlayerSession {
    */
   public songFades(track: number): SongFades | undefined {
     if (track === Music.SILENCE_TRACK) return SILENCE_FADES;
-    const resumed = this.resumedTrackAt >= 0 && this.musicTick >= this.resumedTrackAt;
-    return this.lastSongSent === Music.SILENCE_TRACK && !resumed ? SONG_NO_FADES : undefined;
+    return this.lastSongSent === Music.SILENCE_TRACK && !this.trackResumed() ? SONG_NO_FADES : undefined;
+  }
+
+  /** Whether the jingle over a plugin's silence has ended, so the track sent with it plays again. */
+  private trackResumed(): boolean {
+    return this.resumedTrackAt >= 0 && this.musicTick >= this.resumedTrackAt;
   }
 
   /**
@@ -293,10 +297,11 @@ export class PlayerSession {
    * The track sent with a jingle. Only silence counts as the last song: the area's track, sent again after a plugin's
    * silence, does not undo it while the jingle plays, as a song that cuts it short starts at once (rsprox 227/01858
    * ticks 13440 and 13474). Once the jingle is over (`Music.jingleTicks`) that track plays again, and the next song
-   * fades in over it. When the track ends does not change.
+   * fades in over it; so it does after a later jingle, which then plays over a song and not over silence. When the
+   * track ends does not change.
    */
   public noteJingleTrack(track: number, jingleId: number, lengthMs = 0): void {
-    if (track === Music.SILENCE_TRACK) this.lastSongSent = track;
+    if (track === Music.SILENCE_TRACK || this.trackResumed()) this.lastSongSent = track;
     const overSilence = track !== Music.SILENCE_TRACK && this.lastSongSent === Music.SILENCE_TRACK;
     const jingleTicks = Music.jingleTicks(jingleId, lengthMs);
     this.resumedTrackAt = overSilence && jingleTicks !== undefined ? this.musicTick + 1 + jingleTicks : -1;

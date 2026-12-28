@@ -1918,6 +1918,56 @@ test("once a jingle over a plugin's silence has ended, the next song fades in ov
   assert.deepEqual(await f.songs(230), [[FIGHT, 0, 60, 60, 0]], "the caller's length");
 });
 
+test("a second jingle after a scene's track came back plays over that track, not over the scene's silence", async t => {
+  const f = await songFadeSession(t, 'secondjingle');
+  const sender = f.player.getPacketSender();
+  let tick = 10, area = OTHER;
+  f.areaTrack = area;
+  await f.songs(tick);
+  const scene = () => { sender.sendSong(SILENCE).sendJingle(267); return f.sent(); };
+  const nextSong = async after => {
+    await f.songs(tick += after);
+    f.areaTrack = area = area === OTHER ? FIGHT : OTHER;
+    const [[song, ...fades]] = await f.songs(tick += 1);
+    assert.equal(song, area);
+    return fades;
+  };
+  const FADES = [0, 60, 60, 0], NONE = [0, 0, 0, 0];
+  // Jingle 267 lasts 14 ticks, 29 (a level) 6, and 65535 has no recorded length.
+  for (const [later, wait, fades, what] of [
+    [29, 0, FADES, 'a level just after the area came back'],
+    [29, 100, FADES, 'long after that level'],
+    [65535, 200, FADES, 'a jingle without a length'],
+  ]) {
+    await scene();
+    await f.songs(tick += 90);
+    sender.sendJingle(later);
+    assert.deepEqual(await f.sent(), [[area, 0, 0, 0, 0]]);
+    assert.deepEqual(await nextSong(wait), fades, what);
+  }
+  // A second one while the first still plays is over silence as before, and counts from its own start.
+  for (const [wait, fades] of [[2, NONE], [20, FADES]]) {
+    await scene();
+    await f.songs(tick += 5);
+    sender.sendJingle(29);
+    await f.sent();
+    assert.deepEqual(await nextSong(wait), fades, `${wait} ticks after two jingles in a row`);
+  }
+  // A new silence after the second jingle still counts.
+  await scene();
+  await f.songs(tick += 90);
+  sender.sendJingle(29).sendSong(SILENCE);
+  await f.sent();
+  assert.deepEqual(await nextSong(100), NONE, 'after a later silence');
+  // So does a track that is itself silence.
+  await scene();
+  await f.songs(tick += 90);
+  f.session.setCurrentMusicTrack(SILENCE);
+  sender.sendJingle(29);
+  await f.sent();
+  assert.deepEqual(await nextSong(100), NONE, 'a jingle over silence');
+});
+
 test("a plugin's song without fades of its own takes the recorded ones into and out of silence", async t => {
   const f = await songFadeSession(t, 'pluginfades');
   const sender = f.player.getPacketSender();

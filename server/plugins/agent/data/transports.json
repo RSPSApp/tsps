@@ -5,7 +5,7 @@
     "commit": "ede6ea3ada70bd5b19c54fa6c69afe6836ed0524",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "27a068fd6a34ed3ebd1d3aba92f84270d83e1a6a712820a9a95d3b6a93b8a9f5"
+      "sha256": "ae13041e6c145041c063df1e955fe284b5d83c1c2d4891353d1b2cacd313815f"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -7963,7 +7963,9 @@
       [[2454,9647,0],[2456,9647,0],"Climb-over Rockslide",3309,null,null,null,null,null,5],
       [[2449,9650,0],[2447,9650,0],"Climb-over Rockslide",3309,null,null,null,null,null,5],
       [[2447,9650,0],[2449,9650,0],"Climb-over Rockslide",3309,null,null,null,null,null,5],
-      [[2444,9651,0],[2482,9715,0],"Climb Pile of rocks",3265,null,null,null,null,null,5]
+      [[2444,9651,0],[2482,9715,0],"Climb Pile of rocks",3265,null,null,null,null,null,5],
+      [[2721,2765,0],[2721,2767,0],"Open Bamboo Gate",4788,null,"WORN_4024=1|WORN_4025=1|WORN_4026=1|WORN_4027=1|WORN_4028=1|WORN_4029=1|WORN_4030=1|WORN_4031=1|WORN_19525=1",null,null,null,5],
+      [[2721,2767,0],[2721,2765,0],"Open Bamboo Gate",4788,null,"WORN_4024=1|WORN_4025=1|WORN_4026=1|WORN_4027=1|WORN_4028=1|WORN_4029=1|WORN_4030=1|WORN_4031=1|WORN_19525=1",null,null,null,5]
     ],
     "agility_shortcuts": [
       [[2220,3155,0],[2220,3152,0],"Step-over Tripwire",3921,"1 Agility",null,null,null,null,8],

@@ -1,0 +1,11 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-28, branch cursor/deadman-portal-4dda: the Annihilation exit portal can be built and used. The garden and formal garden centrepieces offer cache row 9654; a hammer and saw build poh_exit_portal_wilderness (60789) on an empty centrepiece from 10 iron bars and the Annihilation exit portal blueprints, for 100 Construction experience, and the blueprints are not returned. Enter, Lock and Remove board advert use the same handlers as the regular exit portal, and the portal counts toward the house's one required exit. Wiki: Exit portal, Annihilation exit portal blueprints, Garden. One live house load places the loc (rsprox.com 5b9207d6c0634e9f9c5525b89a48e311 tick 23, rev 242, world 330); that recording never clicks it. Verified by server/tests/construction-garden-pieces.test.cjs. Not recorded: the build animation, whether the menu hides the row until the Wilderness theme is unlocked, and a click that leaves through this portal. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/House.Construction.js",
+    "server/plugins/skills/construction/Instance.Construction.js",
+    "server/plugins/skills/construction/data/furniture.json",
+    "server/plugins/skills/construction/data/hotspots.json",
+    "server/tests/construction-garden-pieces.test.cjs"
+  ]
+}

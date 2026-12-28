@@ -83,7 +83,7 @@ const YANILLE_HOUSE_PORTAL_LOCATION = { x: 2542, y: 3097, z: 0 };
 const YANILLE_HOUSE_PORTAL_FOOTPRINT = api.core.CacheDefinitions.getObject(YANILLE_HOUSE_PORTAL_ID);
 const ARDOUGNE_HARD_POH_TASK = "enter-your-poh-from-yanille";
 const HOUSE_PORTAL_IDS = [...Estate.HOUSE_LOCATIONS.map(location => location.portal), DIARY_PORTAL_ID];
-const EXIT_PORTAL_ID = Ids.loc("poh_exit_portal");
+const EXIT_PORTAL_IDS = [Ids.loc("poh_exit_portal"), Ids.loc("poh_exit_portal_wilderness")];
 const HOUSE_LOCKED_VARBIT = Ids.varbit("poh_house_locked");
 const GARDEN_CENTERPIECE_HOTSPOT_ID = Ids.loc("poh_crude_garden_1"); // the garden's centrepiece space
 const ROOM_DOOR_HOTSPOT_IDS = [...new Set([...Data.ROOM_DOOR_HOTSPOT_IDS, ...Estate.HOUSE_STYLES.flatMap(style => style.doorHotspots)])];
@@ -2617,9 +2617,9 @@ function attach(api) {
   api.onObjectThirdClick(HOUSE_PORTAL_IDS, enterBuildingHouse);
   api.onObjectFourthClick(HOUSE_PORTAL_IDS, promptVisit);
   api.onObjectInteraction("House Advertisement", { View: showAdvertisements, "Add-House": offerAdvert, "Visit-Last": visitLastHouse });
-  api.onObjectFirstClick(EXIT_PORTAL_ID, leaveHouse);
-  api.onObjectSecondClick(EXIT_PORTAL_ID, toggleHouseLock);
-  api.onObjectThirdClick(EXIT_PORTAL_ID, removeAdvertisementAtPortal);
+  api.onObjectFirstClick(EXIT_PORTAL_IDS, leaveHouse);
+  api.onObjectSecondClick(EXIT_PORTAL_IDS, toggleHouseLock);
+  api.onObjectThirdClick(EXIT_PORTAL_IDS, removeAdvertisementAtPortal);
   api.registerCommand("house", houseCommand, PlayerRights.NONE, "Open your house options");
   api.registerCommand("hotspots", Commands.listHotspots, PlayerRights.DEVELOPER, "List the Construction hotspots in the room you stand in");
   api.registerCommand("housemats", Commands.houseMaterials, PlayerRights.DEVELOPER, "Spawn the materials to build a piece of furniture or a room");

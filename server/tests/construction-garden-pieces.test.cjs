@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/construction-garden-pieces.test.cjs
 //
-// The garden's magical pumpkin and Greenman statue, built through the real menu by a real player in their own house, and
-// the pumpkin's candy.
+// The garden's magical pumpkin, Greenman statue and Annihilation exit portal, built through the real menu by a real
+// player in their own house, and the pumpkin's candy.
 // Recording 2856 (rev 230, ticks 1404 and 2330): the pumpkin waters in, sends the seeds line, takes one charge, gives 1
 // Construction experience and stays in the inventory. Recording 3950 (rev 236, tick 9490): the statue leaves the
 // inventory, with human_poh_build and synth 938. Recording 245 (rev 229, ticks 41-475): the candy. Wiki (Greenman statue
@@ -295,4 +295,83 @@ test("a statue built normally comes back when removed in creative mode, and one 
   build(f, "BIG_PLANT_1", "GREENMAN_STATUE");
   remove(t, f, id, pieceAt(f.house, id))();
   assert.equal(f.inventory.getAmount(STATUE()), 1, "a normal build over the free one's space gives one back");
+});
+
+// The Annihilation exit portal: cache furniture row 9654, loc poh_exit_portal_wilderness 60789.
+// Wiki: Exit portal, Annihilation exit portal blueprints, Garden. One live house load places the loc
+// (rsprox.com 5b9207d6c0634e9f9c5525b89a48e311 tick 23, rev 242, world 330) and never clicks it.
+const ANNIHILATION_PORTAL = "ANNIHILATION_EXIT_PORTAL";
+const WILDERNESS_PORTAL = () => C.getLocId("poh_exit_portal_wilderness");
+const BLUEPRINTS = () => C.getObjId("poh_exit_portal_wilderness_theme");
+const IRON_BAR = () => C.getObjId("iron_bar");
+
+test("both centrepieces offer the Annihilation exit portal after the Greenman statue", () => {
+  for (const hotspot of ["CENTERPIECE", "FORMAL_GARDEN_CENTERPIECE"]) {
+    const keys = House.hotspotChoices(hotspot).map((piece) => piece.key);
+    assert.equal(keys.at(-1), ANNIHILATION_PORTAL, hotspot);
+    assert.equal(keys.at(-2), "GREENMAN_STATUE", hotspot);
+  }
+  const piece = Data.BUILDABLE_BY_KEY.get(ANNIHILATION_PORTAL);
+  assert.equal(piece.menuRowId, 9654);
+  assert.equal(piece.name, "Exit portal (Annihilation unlock)");
+  assert.equal(piece.level, 1);
+  assert.equal(piece.experience, 100);
+  assert.deepEqual(piece.objectIds, [WILDERNESS_PORTAL()]);
+  assert.deepEqual(piece.materials, [{ itemId: IRON_BAR(), amount: 10 }, { itemId: BLUEPRINTS(), amount: 1 }]);
+});
+
+for (const [room, hotspot] of [["GARDEN", "CENTERPIECE"], ["FORMAL_GARDEN", "FORMAL_GARDEN_CENTERPIECE"]]) {
+  test(`the Annihilation exit portal builds on an empty ${hotspot}, and Enter leaves the house`, (t) => {
+    const f = builder(t, ANNIHILATION_PORTAL, null, { room, tools: tools() });
+    const before = xp(f.player, core.Skill.CONSTRUCTION);
+    build(f, hotspot, ANNIHILATION_PORTAL);
+    assert.deepEqual(f.sent.messages, []);
+    assert.equal(xp(f.player, core.Skill.CONSTRUCTION) - before, 100);
+    assert.deepEqual(f.sent.animations, [C.getSeqId("human_poh_build")]);
+    assert.equal(f.inventory.getAmount(IRON_BAR()), 0);
+    assert.equal(f.inventory.getAmount(BLUEPRINTS()), 0, "the blueprints are used up");
+    const id = WILDERNESS_PORTAL();
+    const location = pieceAt(f.house, id);
+    const object = new core.GameObject(id, new core.Location(location.x, location.y, location.z), 10, 0, f.player.getPrivateArea());
+    const click = (clickType) => PM.emitObjectInteraction({
+      player: f.player, object, definition: object.getDefinition(), objectId: id, clickType, location, handled: false,
+    });
+    click(2);
+    assert.equal(f.house.save.locked, true, "Lock works on the Annihilation portal");
+    click(2);
+    assert.equal(f.house.save.locked, false);
+    click(3);
+    assert.equal(f.sent.messages.at(-1), "You are not currently advertising your house.");
+    click(1);
+    assert.equal(House.houseFor(f.player), null, "Enter leaves the house");
+  });
+}
+
+test("the Annihilation exit portal needs the blueprints, and cannot replace a portal that is still there", (t) => {
+  const f = builder(t, ANNIHILATION_PORTAL, null, { tools: tools() });
+  f.inventory.delete(BLUEPRINTS(), 1);
+  build(f, "CENTERPIECE", ANNIHILATION_PORTAL);
+  assert.equal(f.house.furnitureEntries().some(({ furniture }) => furniture.buildableKey === ANNIHILATION_PORTAL), false);
+  f.inventory.add(new core.Item(BLUEPRINTS(), 1), false);
+  const occupied = pieceAt(f.house, C.getLocId("poh_exit_portal"));
+  const standing = f.house.getFurnitureAt(occupied, C.getLocId("poh_exit_portal"), 10);
+  const target = { position: f.house.getRoomPositionAt(occupied), hotspotKey: standing.hotspotKey, localX: standing.localX, localY: standing.localY, type: standing.type };
+  assert.equal(f.house.getFurnitureAtTarget(target)?.buildableKey, "EXIT_PORTAL");
+  assert.equal(
+    House.getBuildMaterials(f.player, f.house, target, Data.BUILDABLE_BY_KEY.get(ANNIHILATION_PORTAL)),
+    "That can only be built if the hotspot is empty.",
+  );
+});
+
+test("the last exit portal cannot be removed when it is the Annihilation one", (t) => {
+  const f = builder(t, ANNIHILATION_PORTAL, null, { tools: tools() });
+  build(f, "CENTERPIECE", ANNIHILATION_PORTAL);
+  const regular = C.getLocId("poh_exit_portal");
+  const regularAt = pieceAt(f.house, regular);
+  remove(t, f, regular, regularAt)();
+  assert.equal(f.house.getExitPortalCount(), 1);
+  const id = WILDERNESS_PORTAL();
+  const location = pieceAt(f.house, id);
+  assert.deepEqual(f.house.canRemoveFurniture(location, id, 10), { messageBox: "Your house must have at least one exit portal." });
+  assert.deepEqual(f.house.canRemoveRoom(f.house.getRoomPositionAt(location)), { messageBox: "Your house must have at least one exit portal." });
 });

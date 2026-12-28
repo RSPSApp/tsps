@@ -1,5 +1,6 @@
 [
   {"key": "EXIT_PORTAL", "experience": 100, "menuRowId": 5874, "buildAnimationId": 3676, "objectIds": [4525], "materials": []},
+  {"key": "ANNIHILATION_EXIT_PORTAL", "experience": 100, "menuRowId": 9654, "buildAnimationId": 3676, "objectIds": [60789], "materials": []},
   {"key": "DECORATIVE_ROCK", "experience": 100, "menuRowId": 5875, "buildAnimationId": 3676, "objectIds": [4526], "materials": []},
   {"key": "POND", "experience": 100, "menuRowId": 5876, "buildAnimationId": 3676, "objectIds": [4527], "materials": []},
   {"key": "IMP_STATUE", "experience": 150, "menuRowId": 5877, "buildAnimationId": 3676, "objectIds": [4528], "materials": []},

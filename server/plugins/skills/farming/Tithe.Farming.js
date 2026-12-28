@@ -6,6 +6,8 @@ const Guild = require("./Guild.Farming");
 const Bologa = require("./Bologa.Farming");
 const Rewards = require("./Rewards.Farming");
 const { afterArrival } = require("../../objects/ArriveDelay");
+const { staying, taken } = require("../../world/Landing");
+const { isThere, placeOf } = require("../../world/LastClick");
 
 const BOLOGA_UNLOCK_COST = 75000;
 
@@ -27,6 +29,18 @@ const CROPS = [
     { name: "Bologano", level: 54, xp: 14, object: core.ObjectIdentifiers.BOLOGANO_SEEDLING },
     { name: "Logavano", level: 74, xp: 23, object: core.ObjectIdentifiers.LOGAVANO_SEEDLING },
 ];
+/**
+ * The farm door (rsprox 243/971002 t225-249 and t5367-5379, 243/976016 t1417-1442 and t5878-5889): the screen goes dark
+ * with the opening sound, the player is through a tick later, and it lights up with the closing sound a tick after that.
+ * `clear`: the ticks until the fade is gone and the player may act.
+ */
+const DOOR = { openSound: 62, closeSound: 60, entering: { soundDelay: 15, clear: 3 }, leaving: { soundDelay: 0, clear: 4 } };
+const FADE = { target: (161 << 16) | 1, overlay: 174, script: 948, dark: [0, 255, 0, 0, 15], light: [0, 0, 0, 255, 50] };
+/** Farmer Gricoller's question at the door, by the ids of its transcript's steps. */
+const DOOR_TALK = { page: "Farmer Gricoller", variant: "when-entering-the-tithe-farm" };
+const DOOR_STEPS = { noSeeds: "v6gyIF", enter: "olhsCK", expert: "WkemAG", decline: "RHuK67" };
+/** His and the player's faces there (t227, t237, t241). */
+const DOOR_FACES = [[/^Hey, young /, 555], [/^I'm an expert/, 567], [/^Alright, young /, 611]];
 const TANGLEROOT_BASE_DENOMINATOR = 7_494_389;
 class TitheArea extends core.PrivateArea {
     constructor() { super([new core.Boundary(1805, 1840, 3485, 3518, 0)]); }
@@ -56,13 +70,15 @@ function sync(player) {
     const score = scoreFor(player);
     player.getPacketSender().sendVarbit(4893, score.points).sendVarbit(4900, score.score);
 }
-function showOverlay(player) {
+function showCrop(player) {
     const crop = CROPS.findIndex(c => player.getInventory().contains(Data.itemId(c.name + " seed"))
         || player.getInventory().contains(Data.itemId(c.name + " fruit")));
-    const sender = player.getPacketSender();
     // Cache script1195 renders the fruit icon and existing batch/points varbits.
-    sender.sendVarbit(4901, crop + 1);
-    sender.sendSubInterface(core.CacheDefinitions.getComponentId("toplevel_osrs_stretch:overlay_hud"),
+    player.getPacketSender().sendVarbit(4901, crop + 1);
+}
+function showOverlay(player) {
+    showCrop(player);
+    player.getPacketSender().sendSubInterface(core.CacheDefinitions.getComponentId("toplevel_osrs_stretch:overlay_hud"),
         core.CacheDefinitions.getInterfaceId("hosidius_strip_farming"), 1);
 }
 function closeOverlay(player) {
@@ -77,10 +93,12 @@ function enter(player) {
     const plots = new Map();
     for (const base of [...Data.CACHE.scenery.filter(p => p.id === core.ObjectIdentifiers.TITHE_PATCH && p.y >= 3485), ALCOVE_PLOT]) plots.set(`${base.x}:${base.y}`, { base });
     GAMES.set(player, { area, plots, sacks: new Map() });
-    core.PluginManager.emitCustomEvent("tithe-farm:entered", { player });
-    player.getPacketSender().sendVarbit(4909, 1);
     sync(player);
-    showOverlay(player);
+}
+/** The farm counts as visited: the minigame teleport opens (MinigameTeleports.plugin.js). */
+function markEntered(player) {
+    player.getPacketSender().sendVarbit(4909, 1);
+    core.PluginManager.emitCustomEvent("tithe-farm:entered", { player });
 }
 /** Puts loc `id` on a tile of the run's own area, in place of the area's `old` one there. */
 function place(game, old, id, location, shape, face) {
@@ -122,7 +140,12 @@ function clearBusy(player, game) {
     const sender = player.getPacketSender();
     if (!sender.isBusyModal()) sender.sendVarbit(BUSY_VARBIT, 0);
 }
-function titheLogin({ player }) { if (inField(player)) enter(player); }
+function titheLogin({ player }) {
+    if (!inField(player)) return;
+    markEntered(player);
+    enter(player);
+    showOverlay(player);
+}
 function titheLogout({ player }) {
     const game = GAMES.get(player);
     if (!game) return;
@@ -143,6 +166,71 @@ function leave(player) {
     inventory.deleteNumber(Data.itemId("Gricoller's fertiliser"), inventory.getAmount(Data.itemId("Gricoller's fertiliser")));
     scoreFor(player).score = 0;
     sync(player);
+    player.getPacketSender().sendVarbit(4901, 0);
+}
+/** Players on their way through the door. */
+const crossing = new WeakSet();
+function fade(player, args) {
+    player.getPacketSender().sendSubInterface(FADE.target, FADE.overlay, 1, { postScripts: [{ scriptId: FADE.script, args }] });
+}
+/** Through the door in the dark: `through` moves the player, unless a death or a teleport took them first, and `done` runs as they may act again. */
+function cross(player, { soundDelay, clear }, through, done) {
+    const there = staying(player), sender = player.getPacketSender(), movement = player.getMovementQueue();
+    crossing.add(player);
+    movement.setBlockMovement(true).reset();
+    fade(player, FADE.dark);
+    sender.sendSound(DOOR.openSound, 1, soundDelay);
+    Patches.after(player, 1, () => { if (there()) through(); });
+    Patches.after(player, 2, () => {
+        sender.sendSound(DOOR.closeSound, 1, 0);
+        fade(player, FADE.light);
+    });
+    Patches.after(player, clear, () => {
+        crossing.delete(player);
+        if (!taken(player)) movement.setBlockMovement(false); // a death or a teleport lets go itself
+        if (sender.isSubInterfaceOpen(FADE.overlay)) sender.closeSubInterface(FADE.target);
+        done?.();
+    });
+}
+function enterByDoor(player) {
+    markEntered(player);
+    showCrop(player);
+    cross(player, DOOR.entering, () => {
+        enter(player);
+        player.moveTo(new core.Location(1806, 3501, 0));
+        const fertiliser = Data.itemId("Gricoller's fertiliser");
+        if (!player.getInventory().contains(fertiliser)) Patches.give(player, fertiliser);
+    }, () => { if (GAMES.has(player)) showOverlay(player); });
+}
+/** Live asks nothing, and the run's seeds, fruit and fertiliser are gone outside. Ours: they go with the move, a tick or two early. */
+function leaveByDoor(player) {
+    closeOverlay(player);
+    cross(player, DOOR.leaving, () => {
+        leave(player);
+        player.moveTo(new core.Location(OUTSIDE_DOOR.x, OUTSIDE_DOOR.y, OUTSIDE_DOOR.z));
+    });
+}
+const holdsSeeds = (player) => CROPS.some(c => player.getInventory().contains(Data.itemId(c.name + " seed")));
+const atDoorTalk = (event) => event.playing?.page === DOOR_TALK.page && event.playing.variant === DOOR_TALK.variant;
+/** Whether Gricoller stops a player at the door for want of seeds; null for any other condition. */
+function doorCondition(event) {
+    return atDoorTalk(event) && event.stepId === DOOR_STEPS.noSeeds ? !holdsSeeds(event.player) : null;
+}
+function doorLine(event) {
+    if (!atDoorTalk(event)) return;
+    const face = DOOR_FACES.find(([line]) => line.test(event.text));
+    if (face) event.expression = face[1];
+}
+/** The answers that end his question. Ours: "I don't want to do this anymore." just closes it, as no reply is known. */
+function doorAnswer(event) {
+    const { player, stepId } = event;
+    if (!atDoorTalk(event)) return;
+    if (stepId !== DOOR_STEPS.enter && stepId !== DOOR_STEPS.expert && stepId !== DOOR_STEPS.decline) return;
+    event.handled = true;
+    event.end = true;
+    if (stepId === DOOR_STEPS.decline) return;
+    if (stepId === DOOR_STEPS.expert) scoreFor(player).expert = true;
+    if (staying(player)() && isThere(player, placeOf(event)) && holdsSeeds(player) && !crossing.has(player)) enterByDoor(player);
 }
 function titheProcess({ player }) {
     const game = GAMES.get(player);
@@ -300,19 +388,12 @@ function titheObject(event) {
     const id = object.getId();
     if (id === core.ObjectIdentifiers.FARM_DOOR) {
         event.handled = true;
-        if (inField(player)) {
-            Patches.choose(player, [["Leave and discard this batch", () => {
-                if (!player.getLocation().isWithinDistance(object.getLocation(), 3)) return;
-                leave(player); player.moveTo(new core.Location(OUTSIDE_DOOR.x, OUTSIDE_DOOR.y, OUTSIDE_DOOR.z));
-            }], ["Stay", () => {}]]);
-        }
+        if (crossing.has(player)) return;
+        if (inField(player)) leaveByDoor(player);
         // Wiki (Tithe Farm; Farming): boosts can be used, but must last until the seeds are planted.
         else if (!Patches.hasLevel(player, 34, "tithe", "You need level 34 Farming to enter.")) return;
-        else if (!CROPS.some(c => player.getInventory().contains(Data.itemId(c.name + " seed")))) player.sendMessage("Take some seeds from the table first.");
-        else {
-            enter(player); player.moveTo(new core.Location(1806, 3501, 0));
-            if (!player.getInventory().contains(Data.itemId("Gricoller's fertiliser"))) Patches.give(player, Data.itemId("Gricoller's fertiliser"));
-        }
+        else if (scoreFor(player).expert && holdsSeeds(player)) enterByDoor(player);
+        else core.PluginManager.emitCustomEvent("npc-dialogue:start", { player, npcId: core.CacheDefinitions.getNpcId("hosidius_tithe_farmer"), variant: DOOR_TALK, exact: true });
         return;
     }
     if (id === core.ObjectIdentifiers.SEED_TABLE) {
@@ -417,4 +498,5 @@ function titheDialogueAction(event) {
     event.wait = () => Rewards.open(event);
 }
 
-Object.assign(module.exports, { scoreFor, graveOutside, titheLogin, titheLogout, titheProcess, titheObject, titheItem, titheItemOnNpc, titheNpc, titheDialogueAction });
+Object.assign(module.exports, { scoreFor, graveOutside, titheLogin, titheLogout, titheProcess, titheObject, titheItem, titheItemOnNpc, titheNpc, titheDialogueAction,
+    doorCondition, doorLine, doorAnswer });

@@ -50,7 +50,7 @@ const JUMP_SHAKE = [0, 10, 5, 0];
 /**
  * The shake goes on until a camera reset. The end of a jump's own shake is not recorded: the one player seen under a landing
  * was dying and respawned a tick after the shake (rsprox 3276 t6310-6311, the Molch shamans). This is how long the same
- * shamans' other shake lasts, as their spawns appear: t6753-6756 and t6779-6782.
+ * shamans' other shake lasts, as some of their spawns appear: t6753-6756 and t6779-6782.
  */
 const JUMP_SHAKE_TICKS = 3;
 /** Raider -> their latest jump's shake: an earlier one that ends leaves it going. */

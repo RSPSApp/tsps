@@ -20,7 +20,7 @@
           }
         ],
         "uncovered": [
-          "The end of the camera shake of a shaman's jump: the one player recorded under a landing was dying and respawned a tick after the shake began. Ours lasts 3 ticks, like the shake as the same shamans' spawns appear."
+          "The end of the camera shake of a shaman's jump: the one player recorded under a landing was dying and respawned a tick after the shake began. Ours lasts 3 ticks, like the shake as some of the same shamans' spawns appear."
         ]
       }
     ]

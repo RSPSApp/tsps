@@ -31,6 +31,8 @@ module.exports = function registerPorcineOfInterestQuest(api) {
 
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility"); // both climbs: the hole and the blockage
   ObstacleRunner.init(api);
+  const SlayerEquipment = require("../../skills/slayer/Equipment.Slayer"); // the sourhog protection rule a helmet counts under
+  const SOURHOG_RULE = SlayerEquipment.GEAR.monsters.find((monster) => monster.names.includes("Sourhog"));
 
   const SARAH_NPC_ID = NpcIdentifiers.SARAH; // 501, South Falador Farm
   const SPRIA_NPC_IDS = new Set([
@@ -127,11 +129,13 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   const BIT_STOP_WARNING = 8;
   const BIT_TASK_OFFERED = 16;
   const BIT_TASK_ACCEPTED = 32;
+  // The hole's own "don't ask again" mark: only it sends varbit 10587 (rsprox 3209 t44090). The
+  // blockage crossing's once-only mark above never sends it, as live never sets it there.
+  const BIT_HOLE_WARNING = 64;
   const VARBIT_BY_BIT = new Map([
     [BIT_FOOTCUT, VARBIT_FOOTCUT],
     [BIT_INSPECTED_CART, VARBIT_INSPECTED_CART],
     [BIT_NEED_ROPE, VARBIT_NEED_ROPE],
-    [BIT_STOP_WARNING, VARBIT_STOP_WARNING],
     [BIT_TASK_OFFERED, VARBIT_TASK_OFFERED],
     [BIT_TASK_ACCEPTED, VARBIT_TASK_ACCEPTED],
   ]);
@@ -223,6 +227,12 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     for (const [bit, varbit] of VARBIT_BY_BIT) {
       player.getPacketSender().sendVarbit(varbit, hasBit(player, bit) ? 1 : 0);
     }
+    player.getPacketSender().sendVarbit(VARBIT_STOP_WARNING, hasBit(player, BIT_HOLE_WARNING) ? 1 : 0);
+  }
+
+  /** Wearing the goggles, or a Slayer helmet once the quest is complete carries their protection (the slayer rule). */
+  function protectedFromSourhog(player) {
+    return SOURHOG_RULE ? SlayerEquipment.protectedFrom(player, SOURHOG_RULE) : wearingGoggles(player);
   }
 
   function advanceStage(player, target) {
@@ -726,6 +736,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   function resetQuestProgress(player) {
     player.setAttribute(BITS_ATTRIBUTE, 0);
     for (const varbit of VARBIT_BY_BIT.values()) player.getPacketSender().sendVarbit(varbit, 0);
+    player.getPacketSender().sendVarbit(VARBIT_STOP_WARNING, 0);
     player.setAttribute(ROPE_TIED_ATTRIBUTE, null);
     player.setAttribute(CORPSE_ATTRIBUTE, null);
     removeSourhog(player);
@@ -958,16 +969,23 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     startTranscript(api, player, SARAH_NPC_ID, PAGE, "investigating-the-crossroads-strange-hole");
   }
 
-  /** After the quest, climbing down bare-eyed warns first (rsprox 3209 t36691, t44020-44118): the eyewear box, then the prompt; "don't ask again" sets 10587 and later climbs go straight down. */
+  /** After the quest, climbing down bare-eyed warns first (rsprox 3209 t36691, t44020-44118): the eyewear box, then the prompt; "don't ask again" sets 10587 and later climbs go straight down. An answer only acts while the player is still beside the hole, as the blockage crossing guards its own. */
   function warnHole(player) {
+    const beside = player.getLocation().clone();
+    const stillThere = () => player.isRegistered() && player.getHitpoints() > 0 && player.getLocation().isWithinDistance(beside, 2);
     const { DialogueChainBuilder, ItemStatementDialogue, ActionDialogue } = api.core;
     player.getDialogueManager().startDialogues(new DialogueChainBuilder()
       .add(new ItemStatementDialogue(0, REINFORCED_GOGGLES_ITEM_ID, "This area is extremely dangerous without protective eyewear!"))
       .add(new ActionDialogue(1, { execute() {
-        if (!player.isRegistered() || player.getHitpoints() <= 0) return;
+        if (!stillThere()) return;
         api.sendMultiChatboxPrompt(player, "Are you sure you want to enter?",
-          "Yes.", () => climbDownNow(player),
-          "Yes, and don't ask again.", () => { setBit(player, BIT_STOP_WARNING); climbDownNow(player); },
+          "Yes.", () => { if (stillThere()) climbDownNow(player); },
+          "Yes, and don't ask again.", () => {
+            if (!stillThere()) return;
+            setBit(player, BIT_HOLE_WARNING);
+            player.getPacketSender().sendVarbit(VARBIT_STOP_WARNING, 1);
+            climbDownNow(player);
+          },
           "No.", () => {});
       } })));
   }
@@ -986,7 +1004,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
       startTranscript(api, player, SPRIA_DIALOGUE_NPC_ID, PAGE, "the-sourhog-attempting-to-re-enter-the-sourhog-cave-with-a-sourhog-foot-in-the-player-s-inventory");
       return;
     }
-    if (stage >= STAGE_COMPLETE && !wearingGoggles(player) && !hasBit(player, BIT_STOP_WARNING)) {
+    if (stage >= STAGE_COMPLETE && !protectedFromSourhog(player) && !hasBit(player, BIT_HOLE_WARNING)) {
       warnHole(player);
       return;
     }

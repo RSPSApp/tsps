@@ -110,6 +110,39 @@ test("after the quest, climbing down without the goggles worn warns first", asyn
   assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3158, 9713], "down in the cave");
 });
 
+test("the blockage crossing's once-only mark does not silence the hole warning, only don't-ask-again sends 10587", async (t) => {
+  const f = h.actor(t, { stage: COMPLETE, at: BESIDE_HOLE, done: [], items: [GOGGLES] });
+  f.player.setAttribute("quest.a_porcine_of_interest.bits", 8); // BIT_STOP_WARNING, set by the cave blockage crossing in the quest
+  await h.clickObject(f, HOLE, HOLE_AT);
+  assert.equal(h.shown(f).text, EYEWEAR, "the warning still shows after the quest");
+  await h.continueLine(f);
+  await h.choose(f, "Yes, and don't ask again.");
+  assert.ok(f.calls.some(({ name, args }) => name === "sendVarbit" && args[0] === 10587 && args[1] === 1), "don't ask again sends 10587");
+  h.ticks(f, 10);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3158, 9713], "down in the cave");
+});
+
+test("a Slayer helmet worn after the quest counts as protection and climbs unwarned", async (t) => {
+  const f = h.actor(t, { stage: COMPLETE, at: BESIDE_HOLE, done: [], items: [] });
+  f.player.getEquipment().setItem(h.core.Equipment.HEAD_SLOT, new h.core.Item(11864, 1)); // Slayer helmet
+  await h.clickObject(f, HOLE, HOLE_AT);
+  assert.equal(h.shown(f), null, "no eyewear box");
+  h.ticks(f, 10);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3158, 9713], "down in the cave");
+});
+
+test("an answer given after being moved away from the hole does not climb", async (t) => {
+  const f = h.actor(t, { stage: COMPLETE, at: BESIDE_HOLE, done: [], items: [GOGGLES] });
+  await h.clickObject(f, HOLE, HOLE_AT);
+  assert.equal(h.shown(f).text, EYEWEAR);
+  await h.continueLine(f);
+  assert.equal(h.shown(f).who, "menu");
+  f.player.moveTo(new h.core.Location(3200, 3400, 0));
+  await h.choose(f, "Yes.");
+  h.ticks(f, 6);
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY(), f.player.getLocation().getZ()], [3200, 3400, 0], "still where the move left them");
+});
+
 test("answering No. to the eyewear prompt stays out, sets no stop warning, and warns again on the next click", async (t) => {
   const f = h.actor(t, { stage: COMPLETE, at: BESIDE_HOLE, done: [], items: [GOGGLES] });
   await h.clickObject(f, HOLE, HOLE_AT);

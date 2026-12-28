@@ -1532,6 +1532,8 @@ module.exports = {
   SPOT_TOOLS_BY_OPTIONS,
   SPOT_TOOLS_BY_NPC,
   BOAT_SPOTS,
+  /** The FishingTools by option of a spot that goes by its option list ("Small net/Bait"). */
+  toolsByOptionList: (options) => SPOT_TOOLS_BY_OPTION_LIST.get(options.toLowerCase()),
   TOOL_NAMES,
   LIT_LANTERNS,
   description: "Fishing at all spot types: nets, cages, harpoons, rods and karambwan vessels, with tool animations, rolls, catches and the fish-caught tracker.",

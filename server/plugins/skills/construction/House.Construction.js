@@ -1170,7 +1170,7 @@ function houseOptionsOpen(player) {
 }
 
 /**
- * House Options is a side modal, over the side tabs: every one of 854 recorded openings (rsprox 73, 86, 2568, 3121).
+ * House Options is a side modal, over the side tabs: every one of some 750 recorded openings (rsprox 73, 86, 2568, 3121).
  * So what closes any modal closes it: a click on the world (3121 tick 2460, 2611 tick 1093), a teleport or the exit
  * portal (2568 tick 1767, 2559 tick 481), and a hit (Wiki, Ancient Pyramid; no recording has a hit with it open).
  */

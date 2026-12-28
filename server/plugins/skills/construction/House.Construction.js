@@ -152,11 +152,10 @@ const OPTIONS_VARBITS = {
   teleportOutside: Ids.varbit("poh_tele_toggle"), defaultBuildingMode: Ids.varbit("poh_teleport_building_mode"),
   doors: Ids.varbit("poh_doors_option"),
 };
-const SETTINGS_TARGET_UID = Ids.component("toplevel_osrs_stretch:side11");
+const SIDE_MODAL_UID = Ids.component("toplevel_osrs_stretch:sidemodal");
 const HOUSE_KICK_OPTION = 7;
 // The click House Options' settings (teleport, default building mode, doors) play.
 const OPTION_SOUND = 2266;
-const houseOptionsOpen = new WeakSet();
 
 // The loading screen for entering a house.
 const LOADING_INTERFACE = Ids.iface("poh_loading");
@@ -1162,24 +1161,32 @@ function syncHouseOptions(player) {
   sender.sendVarbit(OPTIONS_VARBITS.teleportOutside, saved.teleportOutside ? 1 : 0);
   sender.sendVarbit(OPTIONS_VARBITS.defaultBuildingMode, saved.defaultBuildingMode ? 1 : 0);
   sender.sendVarbit(OPTIONS_VARBITS.doors, saved.doorMode ?? 0);
-  if (houseOptionsOpen.has(player)) sender.sendString("Number of rooms: " + (house?.getRoomCount() ?? saved.rooms.flat(2).filter(Boolean).length),
+  if (houseOptionsOpen(player)) sender.sendString("Number of rooms: " + (house?.getRoomCount() ?? saved.rooms.flat(2).filter(Boolean).length),
     (HOUSE_OPTIONS_INTERFACE << 16) | 23);
 }
 
+function houseOptionsOpen(player) {
+  return player.getPacketSender().isSubInterfaceOpen?.(HOUSE_OPTIONS_INTERFACE) === true;
+}
+
+/**
+ * House Options is a side modal, over the side tabs: every one of 854 recorded openings (rsprox 73, 86, 2568, 3121).
+ * So what closes any modal closes it: a click on the world (3121 tick 2460, 2611 tick 1093), a teleport or the exit
+ * portal (2568 tick 1767, 2559 tick 481), and a hit (Wiki, Ancient Pyramid; no recording has a hit with it open).
+ */
 function openHouseSettings(player) {
-  houseOptionsOpen.add(player);
   const sender = player.getPacketSender();
-  sender.sendSubInterface(SETTINGS_TARGET_UID, HOUSE_OPTIONS_INTERFACE, 1);
+  if (sender.hasInterruptibleInterface()) sender.sendInterfaceRemoval();
+  sender.sendSubInterface(SIDE_MODAL_UID, HOUSE_OPTIONS_INTERFACE, 0);
   for (const child of [1, 5, 6, 8, 9, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22]) {
     sender.sendInterfaceFlags((HOUSE_OPTIONS_INTERFACE << 16) | child, 1 << 1);
   }
   syncHouseOptions(player);
 }
 
-/** Puts the Settings tab back in place of House Options. */
+/** Closes House Options; the Settings tab is still there under it. */
 function closeHouseOptions(player) {
-  if (!houseOptionsOpen.delete(player)) return;
-  player.getPacketSender().sendSubInterface(SETTINGS_TARGET_UID, SETTINGS_SIDE_INTERFACE, 1);
+  if (houseOptionsOpen(player)) player.getPacketSender().closeInterface(HOUSE_OPTIONS_INTERFACE);
 }
 
 function isSeated(player) {
@@ -1203,19 +1210,11 @@ function toggleBuildingMode(player, house, on) {
   enterHouse(player, on, null, "options");
 }
 
-function closeHouseSettings(event) {
-  if (!houseOptionsOpen.has(event.player) || event.player.getInterfaceId() >= 0
-    || event.player.getPacketSender().hasInterruptibleInterface() === true) return;
-  houseOptionsOpen.delete(event.player);
-  event.player.getPacketSender().sendSubInterface(SETTINGS_TARGET_UID, SETTINGS_SIDE_INTERFACE, 1);
-  event.handled = true;
-}
-
 function handleHouseOptions(event) {
   const { player, groupId, childId, action } = event;
   if (action !== 1) return false;
   if (groupId === SETTINGS_SIDE_INTERFACE && childId === 31) { openHouseSettings(player); return true; }
-  if (groupId !== HOUSE_OPTIONS_INTERFACE || !houseOptionsOpen.has(player)) return false;
+  if (groupId !== HOUSE_OPTIONS_INTERFACE || !houseOptionsOpen(player)) return false;
   if (childId === 24) { closeHouseOptions(player); return true; }
   const saved = houseStateFor(player);
   const house = houseFor(player);
@@ -2471,7 +2470,6 @@ function houseCommand({ player }) { openHouseSettings(player); }
 function handleHouseItem(event) { if (onItemOnObject(event)) event.handled = true; }
 function handleHouseInterface(event) { if (selectFurnitureFromInterface(event) || selectRoomFromInterface(event) || handleAdvertisementInterface(event) || handleHouseOptions(event) || handleHouseViewer(event)) event.handled = true; }
 function loginHouse({ player }) {
-  houseOptionsOpen.delete(player);
   kickOptionVisible.delete(player);
   player.getPacketSender().sendPlayerOption(HOUSE_KICK_OPTION, "", false);
   syncHouseOptions(player);
@@ -2620,8 +2618,6 @@ function attach(api) {
   api.onObjectFirstClick(EXIT_PORTAL_ID, leaveHouse);
   api.onObjectSecondClick(EXIT_PORTAL_ID, toggleHouseLock);
   api.onObjectThirdClick(EXIT_PORTAL_ID, removeAdvertisementAtPortal);
-  // "house:options-open" { player, open }: whether House Options is up (it holds the Ancient Pyramid's traps).
-  api.onCustomEvent("house:options-open", (request) => { request.open = houseOptionsOpen.has(request.player); });
   api.registerCommand("house", houseCommand, PlayerRights.NONE, "Open your house options");
   api.registerCommand("hotspots", Commands.listHotspots, PlayerRights.DEVELOPER, "List the Construction hotspots in the room you stand in");
   api.registerCommand("housemats", Commands.houseMaterials, PlayerRights.DEVELOPER, "Spawn the materials to build a piece of furniture or a room");
@@ -2648,7 +2644,6 @@ function attach(api) {
   api.onInterfaceActionClick(handleHouseInterface);
   api.onCustomEvent("player:option-route", kickGuest);
   api.onCustomEvent("door:toggle", openHouseDoor);
-  api.onCustomEvent("interface:close", closeHouseSettings);
   api.onCustomEvent("interface:closed", closeFurnitureMenu);
   api.onCustomEvent("spell:teleport-arrival", houseTeleportArrival);
   api.onCustomEvent("construction:house-tablet", houseTablet);

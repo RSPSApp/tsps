@@ -1,7 +1,8 @@
 /**
  * The Ancient Pyramid's floor traps (Wiki, Ancient Pyramid and Desert Treasure I, "Tomb raider"): on Levels 1-3 one
  * opens under the player now and then and puts them outside by the pyramid's south side, unhurt. Agility and Thieving
- * both help (Mod Ash), and none goes off while an interface, House Options included, is open.
+ * both help (Mod Ash), and none goes off while an interface, House Options included, is open. A click to walk
+ * closes House Options and so does a hit (House.Construction.js), so it holds them off only until the next of either.
  *
  * Shown: the cache's own pitfall (deserttreasure_pitfall_animated, 6522; its sequence 1939 opens in 23 client cycles).
  *
@@ -38,19 +39,12 @@ module.exports = function createDesertTreasureITraps(api, random = () => Math.ra
     return CHANCE.low + (CHANCE.high - CHANCE.low) * (Math.max(1, Math.min(99, level)) - 1) / 98;
   }
 
-  function held(player) {
-    if (player.hasBlockingInterface?.() === true) return true;
-    const request = { player, open: false };
-    api.emitCustomEvent("house:options-open", request);
-    return request.open;
-  }
-
   /** A walked or run move; a ladder or teleport on to the level is none. */
   function onMove({ player, previous, location }) {
     const level = levelAt(location);
     if (!level || levelAt(previous) !== level || falling.has(player)) return;
     const steps = Math.max(Math.abs(location.getX() - previous.getX()), Math.abs(location.getY() - previous.getY()));
-    if (steps < 1 || steps > 2 || held(player)) return;
+    if (steps < 1 || steps > 2 || player.hasBlockingInterface()) return;
     const each = chance(player);
     for (let i = 0; i < steps; i++) if (random() < each) return fall(player);
   }

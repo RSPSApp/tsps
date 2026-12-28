@@ -7,6 +7,8 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { NPC } = require("../dist/game/entity/impl/npc/NPC");
 const createTraps = require("../plugins/quests/dt1/Traps.DesertTreasureI");
 
 let core, index = 5700;
@@ -63,13 +65,36 @@ test("none in the altar room, outside, on a teleport or ladder, or on a lucky st
   assert.equal(at(p), "2913,4953,3");
 });
 
-test("House Options holds the traps off, as the Wiki says", (t) => {
-  t.mock.method(Math, "random", () => 0);
-  const p = actor(t, 2912, 4953, 3);
-  const open = (request) => { if (request.player === p) request.open = true; };
-  PluginManager.createApi("Dt1TrapsTest").onCustomEvent("house:options-open", open);
-  move(p, 1); ticks(4);
-  assert.equal(at(p), "2913,4953,3");
+/** The Settings tab's House Options button, as the client sends it. */
+function openHouseOptions(p) {
+  const buttonId = core.CacheDefinitions.getComponentId("settings_side:houseoptions");
+  PluginManager.emitInterfaceActionClick({ player: p, buttonId, groupId: buttonId >>> 16, childId: buttonId & 0xffff, action: 1, handled: false });
+  assert.equal(p.getPacketSender().isSubInterfaceOpen(core.CacheDefinitions.getInterfaceId("poh_options")), true);
+}
+
+test("House Options holds the traps off until the player is hit or clicks to walk", async (t) => {
+  const roll = t.mock.method(Math, "random", () => 0);
+  const hit = (p) => {
+    const strike = new core.PendingHit(new NPC(core.NpcIdentifiers.GUARD, p.getLocation().clone()), p, core.CombatFactory.MELEE_COMBAT, { delay: 0, handleAfterHitEffects: false });
+    strike.setTotalDamage(1);
+    core.CombatFactory.executeHit(strike);
+  };
+  const walk = async (p) => {
+    const connection = new ClientConnection({ kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
+    connection.player = p;
+    await connection.dispatch([{ type: "move", x: p.getLocation().getX() + 1, y: p.getLocation().getY() }]);
+    connection.processTurnPackets();
+  };
+  for (const close of [hit, walk]) {
+    const p = actor(t, 2912, 4953, 3);
+    openHouseOptions(p);
+    move(p, 1); move(p, 1); ticks(4);
+    assert.equal(at(p), "2914,4953,3", "held");
+    await close(p);
+    move(p, 1); ticks(4);
+    assert.equal(at(p), OUTSIDE, close.name);
+  }
+  roll.mock.restore();
 });
 
 test("a run is two steps, and 99 Agility and Thieving halve the chance", (t) => {

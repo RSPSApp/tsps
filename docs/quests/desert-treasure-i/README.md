@@ -79,7 +79,7 @@ blocks and the cold. Tick numbers below are that capture's.
   9953-9959); the line used to come before the scroll and the spellbook waited for the altar.
 - **fixed** The pyramid's floor traps (#8561 item 19): on Levels 1-3 one opens under the player now and then
   and puts them outside by the south side, unhurt; Agility and Thieving both help (Wiki, Mod Ash), and an open
-  interface or House Options holds them off (Wiki). Ours: the chance, 1 in 400 a step down to 1 in 800 at 99 in
+  interface or House Options holds them off (Wiki) until a click to walk or a hit closes it. Ours: the chance, 1 in 400 a step down to 1 in 800 at 99 in
   both skills (the shortest way through is 427 steps), and no message, since none is known. No recording found of
   one firing. The player report's "spiked boots can be removed on
   the trail" has no source and was left as it is.

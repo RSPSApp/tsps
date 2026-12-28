@@ -300,8 +300,8 @@ for (const [precise, time] of [[true, '0:03.00'], [false, '0:03.0']]) {
 
 /** The side tabs mounted, by group, with the PvP icons, from `from` on: [tick, group]. */
 const mounts = (f, from) => f.calls.filter((c) => c.tick - f.pick >= from && ['sendTabInterface', 'sendSubInterface'].includes(c.name))
-  .map((c) => [c.tick - f.pick, c.args[1]]).filter(([, group]) => [90, 320, 629, 387, 541, 116, 216].includes(group));
-const TABS = [90, 320, 629, 387, 541, 116, 216];
+  .map((c) => [c.tick - f.pick, c.args[1]]).filter(([, group]) => [90, 320, 629, 387, 541, 1151, 116, 216].includes(group));
+const TABS = [90, 320, 629, 387, 541, 1151, 116, 216]; // 1151: the standard spellbook, which the sender opens as 218
 
 test('out by the exit: the side tabs and PvP icons sent again, busy from his talk to its end (rsprox 235/03886 t159-167)', async (t) => {
   const f = await enter(t);

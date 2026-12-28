@@ -91,7 +91,7 @@ function closeFade(player) {
 }
 
 /** The side tabs live reopens as a challenge ends (rsprox 235/03886 tick 159); its combat tab only gets its text again. */
-const REOPENED_TABS = [SIDE_TABS.stats, SIDE_TABS.journal, SIDE_TABS.worn, SIDE_TABS.prayer, SIDE_TABS.settings, SIDE_TABS.emotes];
+const REOPENED_TABS = [SIDE_TABS.stats, SIDE_TABS.journal, SIDE_TABS.worn, SIDE_TABS.prayer, SIDE_TABS.magic, SIDE_TABS.settings, SIDE_TABS.emotes];
 
 /** A challenge over, won or not: the PvP icons, the combat tab's text and the side tabs sent again. */
 function refreshInterface(player) {

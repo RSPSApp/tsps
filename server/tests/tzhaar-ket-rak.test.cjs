@@ -123,6 +123,7 @@ function fakePlayer({ levels = {}, zuk = false } = {}) {
     getInterfaceId: () => player.interface,
     getWeapon: () => null,
     getEquipment: () => ({ refreshItems() {} }),
+    getSpellbook: () => ({ getInterfaceId: () => 1151 }),
     getPacketSender: () => ({
       sendConfig: (id, v) => { player.varps[id] = v; },
       sendVarbit: (id, v) => { player.varbits[id] = v; },

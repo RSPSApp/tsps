@@ -233,6 +233,9 @@ module.exports = function createSliceVillage(api, stage, hooks) {
     aAiPNk: (state, event) => {
       event.wait = (resume) => {
         hooks.setStage(state.player, STAGE.AMBUSH);
+        // Stage six re-enters on the corresponding surface tile. Keep the replacement
+        // box clear of the automatic arrow reaction on exposed ground.
+        state.talk.lost = () => stage.leave(state, surfaceTile(SAFE_TILE));
         state.walk?.stop();
         stage.swap(state, { kind: "speech", ...VILLAGE, at: SAFE_TILE });
         stage.later(state, stage.MAP_TICKS, () => {

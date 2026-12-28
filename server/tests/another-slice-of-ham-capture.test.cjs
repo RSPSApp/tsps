@@ -448,6 +448,36 @@ test("a statement during the generals' map wait survives the cancelled meeting",
   assert.equal(chatbox(f), -1);
 });
 
+for (const replacement of ["bank", "statement"]) {
+  test("the building map preserves a replacement " + replacement + " into the sniper fight", async (t) => {
+    const f = await SCENES["the building, before its map"](t);
+    go(f);
+    const old = copy(f), sender = f.player.getPacketSender();
+    if (replacement === "bank") f.player.getBank(0).open();
+    else f.player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new StatementDialogue(0, "Another conversation.")));
+    const owner = sender.getChatboxOwner();
+    for (let tick = 0; tick < 12; tick++) {
+      go(f);
+      if (replacement === "bank") assert.equal(f.player.getInterfaceId(), 12);
+      else {
+        assert.equal(chatbox(f), 229);
+        assert.equal(sender.getChatboxOwner(), owner);
+      }
+    }
+    assert.ok(copy(f) && copy(f) !== old);
+    assert.deepEqual(at(f), [2441, 5427, 0]);
+    if (replacement === "bank") await send(f, { type: "interface_close" });
+    else await goOn(f);
+    go(f);
+    assert.equal(chatbox(f), -1);
+    assert.equal(f.player.getInterfaceId(), -1);
+    put(f, 2441, 5417);
+    go(f, 2);
+    await clickLoc(f, 23531, 2442, 5417);
+    until(f, () => at(f)[2] === 2, "up the ladder after the interruption");
+  });
+}
+
 function forceNorth(f) {
   const { TaskManager, ForceMovementTask, ForceMovement, Location } = core;
   TaskManager.submit(new ForceMovementTask(f.player, 3, new ForceMovement(f.player.getLocation().clone(), new Location(0, 1, 0), 0, 90, 0, -1)));

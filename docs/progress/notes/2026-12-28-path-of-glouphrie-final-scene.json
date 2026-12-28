@@ -1,0 +1,47 @@
+{
+  "item": "Quests/The Path of Glouphrie",
+  "note": "2026-12-28, branch fix/path-of-glouphrie-final-scene: the final scene starts by itself the tick after the last warped terrorbird is gone and plays in the player's own copy of the guards' room (1392,4383,1), as rsprox 226/1694 (t4254-t4374) and 243/970523 (t6284-t6489) have it: the two guards, their panic and the button, the tar, the gas, Hazelmere and his seed pod, with the recorded waits, camera shots, heads, sounds and animations, then 2677,3086,1 beside Hazelmere at his house. Before, the player had to click the heavy door and stayed in the chamber, away from the camera shots. Ours (no recording): the heavy door starts the scene again for a player who logged out, died or was otherwise taken out of it, and Hazelmere takes up his last words with one who left during those. Side tabs, camera and menus come back two ticks later than live (t4372 for t4370), and the loc options stay in the client's menu, though the copy's doors have none. Verified by server/tests/path-of-glouphrie-final-scene.test.cjs; not seen in a client. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "path-of-glouphrie-final-scene",
+        "name": "The final scene after the warped terrorbirds",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "1694",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-31",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Stage 46 and the fade one tick after the last bird is gone, the copy two ticks later, the first line at t4261.",
+              "Every wait, camera shot, sound, animation and loc of the scene to the last line at Hazelmere's house (t4374)."
+            ]
+          },
+          {
+            "id": "rsprox.com:2325d95e5ef64b31aebeca3c6ba4ca78",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-18",
+            "worldActivity": "normal world 394",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same scene with the same waits (t6285-t6489), and the prayers switched off as the copy is built (t6287)."
+            ]
+          }
+        ],
+        "uncovered": [
+          "What live does for a player who logs out or dies during the scene.",
+          "The three rows of the fight chamber that live's copy has south of the room."
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/plugins/quests/pathofglouphrie/FinalScene.PathOfGlouphrie.js",
+    "server/plugins/quests/quests/PathOfGlouphrie.Quest.js",
+    "server/tests/path-of-glouphrie-final-scene.test.cjs"
+  ]
+}

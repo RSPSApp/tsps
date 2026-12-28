@@ -130,6 +130,8 @@ test("killing the dungeon's birds does nothing for The Path of Glouphrie; its ow
   assert.deepEqual(own().map((npc) => npc.getId()).sort(), QUEST_BIRDS);
   for (const bird of own()) kill(player, bird);
   assert.equal(quest().getStage(player), 46);
+  ticks(4);
+  assert.equal(Boolean(player.getPrivateArea()), true, "the final scene has begun by itself, in its copy of the guards' room");
 });
 
 test("without a crystal chime in the inventory a warped creature takes no damage; with one it dies, on task", async (t) => {

@@ -14,7 +14,7 @@ const Choice = require("./Choice.HardcoreWorld");
 
 /** make_over (the character designer) a new account opens with when there's no Tutorial Island. */
 const DESIGNER_INTERFACE = 679;
-/** Ticks after a new account's login to see whether a designer opened (it mounts after the login). */
+/** Ticks after the login to see whether a designer opened (it mounts after the login). */
 const DESIGNER_GRACE_TICKS = 2;
 
 function login({ player, isNewAccount }) {
@@ -29,19 +29,14 @@ function login({ player, isNewAccount }) {
   }
   if (tutorialRuns()) return;
   // Without Tutorial Island the character starts in Death's Office at once (and a relog before it
-  // got there puts it there); a new account designs itself there first, and Death waits for it.
-  if (isNewAccount) {
-    Arrival.holdGreeting(player);
-    Arrival.start(player);
-    Common.later(player, DESIGNER_GRACE_TICKS, () => {
-      if (!beingMade(player)) Arrival.releaseGreeting(player);
-    });
-    return;
-  }
-  if (Number(player.getAttribute(Common.ARRIVAL_ATTRIBUTE)) !== 1) return;
-  // Back on the display name screen, with the designer still to come.
-  if (beingMade(player)) Arrival.holdGreeting(player);
+  // got there puts it there). A new account designs itself there first, and so does one that logged
+  // out on the display name screen or in its design: Death waits for it.
+  if (!isNewAccount && Number(player.getAttribute(Common.ARRIVAL_ATTRIBUTE)) !== 1) return;
+  Arrival.holdGreeting(player);
   Arrival.start(player);
+  Common.later(player, DESIGNER_GRACE_TICKS, () => {
+    if (!beingMade(player)) Arrival.releaseGreeting(player);
+  });
 }
 
 /** Still in the character designer, or in what comes before it ("account:creation-pending": the display name screen). */

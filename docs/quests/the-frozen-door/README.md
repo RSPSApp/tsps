@@ -49,7 +49,7 @@ client; `server/tests/frozen-door.test.cjs` drives every part through the real d
   stages and the piece flags.
 - **Ashuelot Reis** (`frozen-door.json`, transcribed from the Transcript): first conversation at the entry room (21 lines, "departs for the inner section", the quest completes), "I can't let you go in there."
   at the outer prison door until then, the safe-room conversation (intro, then Tell me more about Nex / bank / collect / I need to go; bank and collect use the existing bank and collection-box handlers), and the
-  banking form (11289) after the intro.
+  banking form (11289) after the intro. Ashuelot's first talk follows the miniquest's stage: before the door is unsealed she answers "I can't let you go in there." and nothing changes (ours: no source for a talk there). The outer prison door refuses only the way in.
 - Journal: the capture's text for the key stage, ours for the rest.
 
 ## Findings, approximations and what is not done

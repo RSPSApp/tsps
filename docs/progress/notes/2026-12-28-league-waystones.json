@@ -1,0 +1,8 @@
+{
+  "item": "Leagues/Demonic Pacts",
+  "note": "2026-12-28, fix/league-waystones: the Waystones of Asgarnia, the Fremennik Province, the Kharidian Desert, the Wilderness and Great Kourend stand at the Wiki's pins, which match the five recorded stones' tiles; their rotations are ours, as no recording reaches them. Verified by a test of the ten tiles and Channel options; not seen in a client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-waystones.json",
+    "server/tests/league-areas.test.cjs"
+  ]
+}

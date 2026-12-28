@@ -73,6 +73,23 @@ function changes(f, from, read, count) {
   return at;
 }
 
+// First: the temple starts at 0%.
+test("50 units repair 1%, whoever spends them: one set repairs 16% (from rsprox 1846, ours)", async (t) => {
+  rolls(t, () => 0.8); // 40 units a build
+  const repaired = (f) => f.player.getPacketSender().getVarp(REPAIRED);
+  const first = actor(t, { resources: 100 }), f = actor(t, { sets: 1 });
+  await click(first);
+  h.ticks(first, 3);
+  assert.deepEqual([units(first), repaired(f)], [14960, 0]);
+  h.PM.emitPlayerLogout({ player: first.player, username: first.player.getUsername() });
+  core.World.getPlayers().remove(first.player);
+  await click(f);
+  h.ticks(f, 5);
+  assert.deepEqual([units(f), repaired(f)], [760, 1], "80 units, with those of the one who has left");
+  h.ticks(f, 100);
+  assert.deepEqual([units(f), repaired(f)], [0, 16], "840 units");
+});
+
 test("one click: the animation every tick, attempts at 3 and every 4 after, over at 101 (5da7a057 t26-t127, t130-t231)", async (t) => {
   rolls(t, () => 0);
   const f = actor(t, { resources: 100 });

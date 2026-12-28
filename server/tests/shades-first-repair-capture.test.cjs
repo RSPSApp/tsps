@@ -66,12 +66,15 @@ const wall = () => [...Array(11)].map((_, i) => O.BROKEN_WALL + i).find((loc) =>
 async function buildTo(t, percent) {
   const others = actor(t, 85);
   h.ticks(others, 6);
+  const random = Math.random;
+  Math.random = () => 0.82; // 41 units a build
   for (let click = 0; click < 12 && repaired(others) < percent; click++) {
     others.player.setLocation(new core.Location(...INSIDE, 0));
     others.player.setAttribute(POOL, 100);
     await repair(others);
     for (let i = 0; i < 110 && repaired(others) < percent; i++) h.tick(others);
   }
+  Math.random = random;
   others.player.setLocation(new core.Location(3506, 3308, 0));
   h.ticks(others, 6);
   return others;
@@ -154,7 +157,7 @@ test("a shade's death at the temple opens it on the tick its remains drop, befor
 });
 
 test("the status the repair opens gets no number on that tick, and its first ones a tick later (t20-t21, t26-t27)", async (t) => {
-  t.mock.method(Math, "random", () => 0);
+  t.mock.method(Math, "random", () => 0.82);
   const f = actor(t, 50);
   await repair(f);
   const at = opened(f);
@@ -261,11 +264,11 @@ const GONE = {
 };
 for (const [name, leave] of Object.entries(GONE)) {
   test(`a player who builds and then ${name} is not unlocked by another's build that fills the temple`, async (t) => {
-    t.mock.method(Math, "random", () => 0);
+    t.mock.method(Math, "random", () => 0.82); // 41 units a build, of the 50 for 1%
     const other = await buildTo(t, 100);
-    // An idle temple loses 1% every 100 ticks: at 98% one build each fills it.
-    for (let i = 0; i < 700 && repaired(other) > 98; i++) h.tick(other);
-    assert.equal(repaired(other), 98);
+    // An idle temple loses 1% every 100 ticks: at 99% one build each fills it.
+    for (let i = 0; i < 700 && repaired(other) > 99; i++) h.tick(other);
+    assert.equal(repaired(other), 99);
     const f = actor(t, 50);
     pack(f);
     await build(f);

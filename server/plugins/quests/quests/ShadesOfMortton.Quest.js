@@ -29,13 +29,15 @@
  * is timed as recorded (rsprox.com ea2716803db74e4eaff10031ee015b01 t20-t118,
  * 5da7a0577277491b8173df00b3aa4767 t26-t231); each successful build takes one set of
  * materials while there are any and the pool is under 100% (see RESOURCE_UNITS_MOST) and spends
- * a rolled part of it (buildUnits), which decides its Crafting XP and sanctity, for +1%
- * repair; walls show the repair state (cache locs 4068-4078 and corners 4079-4089) and the cache's broken altar
+ * a rolled part of it (buildUnits), which decides its Crafting XP, sanctity and repair
+ * (REPAIR_UNITS_PER_PERCENT); walls show the repair state (cache locs 4068-4078 and
+ * corners 4079-4089) and the cache's broken altar
  * (4092) becomes the unlit (4091) and lit (4090) fire altar. Sacred oil needs 10%
  * sanctity and costs 0.9% a dose; serum 208 needs 20% and costs 5% a dose.
  *
- * Open: how much repair a build gives. No public recording: a plain hammer's chance, how
- * fast idle repair decays and the altar's repair thresholds. Those are the TUNABLE constants below.
+ * Open: the repair for what is spent rests on one Leagues recording. No public recording: a plain
+ * hammer's chance, how fast idle repair decays and the altar's repair thresholds. Those are the TUNABLE
+ * constants below.
  */
 const { holdsHammer } = require("../../items/Hammers");
 
@@ -139,6 +141,11 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   // supplies), and 28 give 1% sanctity (Wiki: about 5% for 1%). Ours: a last build spends what is left.
   const BUILD_UNITS_LEAST = 7;
   const BUILD_UNITS_PER_SANCTITY_PERCENT = 28;
+  // TUNABLE, ours: the units all builders spend for 1% repair, rounded from one recording (rsprox 1846, a Leagues world).
+  // t9074-t9957: 5037 units from 0% to 100%; t7528-t7890, before the bracelet: 441 units for 9%. Both count what the
+  // temple lost in between. It is no even rate there: the wall pieces fill one by one, and from t10082 lightly worn walls
+  // bring it from 22% back to 100% for 404 units. A Flamtaer bracelet gives no more repair here.
+  const REPAIR_UNITS_PER_PERCENT = 50;
   const REPAIR_IDLE_DECAY_TICKS = 100; // -1% a minute once nobody has built for a minute
   const SANCTITY_DECAY_TICKS = 100; // Wiki: -1% per minute
   const SHADE_KILL_SANCTITY_TENTHS = 20; // Wiki: 2% per shade killed near the temple
@@ -350,6 +357,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   const world = api.getWorld();
   // Shared by everyone on the world, as on live; it starts at 0 after a restart.
   let templeRepaired = 0;
+  /** Units spent towards the next 1%. The world's, as the repair itself: every builder adds to it, and a restart clears both. */
+  let repairUnits = 0;
   let lastBuildTick = 0;
   let templeTicks = 0;
   let templeTaskStarted = false;
@@ -558,6 +567,15 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     refreshWalls();
     refreshAltar();
     restoreAltar();
+  }
+
+  /** What a build spends goes to the repair; on a fully repaired temple any build still brings the altar back. */
+  function addRepair(units) {
+    repairUnits = templeRepaired >= 100 ? REPAIR_UNITS_PER_PERCENT : repairUnits + units;
+    const percents = Math.floor(repairUnits / REPAIR_UNITS_PER_PERCENT);
+    if (percents === 0) return;
+    repairUnits = templeRepaired + percents >= 100 ? 0 : repairUnits % REPAIR_UNITS_PER_PERCENT;
+    setTempleRepaired(templeRepaired + percents);
   }
 
   /**
@@ -1069,7 +1087,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     if (quest.getStage(player) < STAGE_REBUILD_TEMPLE) quest.setStage(player, STAGE_REBUILD_TEMPLE);
     const units = buildUnits(player, boost);
     setUnits(player, unitsOf(player) - units);
-    setTempleRepaired(templeRepaired + 1);
+    addRepair(units);
     player.getSkillManager().addExperiences(Skill.CRAFTING, units / 2);
     let gain = units * 10 / BUILD_UNITS_PER_SANCTITY_PERCENT;
     if (wearingBracelet(player) && Math.random() < FLAMTAER_BRACELET_CHANCE) {

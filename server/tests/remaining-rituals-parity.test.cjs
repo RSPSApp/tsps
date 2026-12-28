@@ -414,9 +414,9 @@ function refreshFlamtaer(h) {
   for (let i = 0; i < 5; i++) temple.execute();
 }
 
-/** Runs the building until its first build: the first attempt comes 3 ticks after the click. */
-function firstBuild(h) {
-  for (let i = 0; i < 10 && !h.xp.length; i++) h.tasks.splice(h.tasks.findIndex((task) => task.run), 1)[0].run();
+/** Runs the building until its first build, or its first `builds`: the first attempt comes 3 ticks after the click. */
+function firstBuild(h, builds = 1) {
+  for (let i = 0; i < 10 * builds && h.xp.length < builds; i++) h.tasks.splice(h.tasks.findIndex((task) => task.run), 1)[0].run();
 }
 
 test("Shades of Mort'ton repairs to native 100/20, sanctifies serum and completes once at 85", () => {
@@ -444,7 +444,7 @@ test("Shades of Mort'ton repairs to native 100/20, sanctifies serum and complete
     h.runTasks();
     assert.equal(builds(), 25, 'one build attempt per interval, not one per click');
     assert.equal(h.quest.getStage(h.player), 55);
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 5; i++) {
       h.object(O.BROKEN_WALL);
       h.runTasks();
     }
@@ -452,9 +452,9 @@ test("Shades of Mort'ton repairs to native 100/20, sanctifies serum and complete
     Math.random = random;
   }
   refreshFlamtaer(h);
-  assert.equal(builds(), 100);
-  assert.equal(h.configs.get(343), 100);
-  assert.equal(h.configs.get(344), 83, '20 sets of 800 units less 100 builds of 35');
+  assert.equal(builds(), 150);
+  assert.equal(h.configs.get(343), 100, '5250 units, at 50 for 1%');
+  assert.equal(h.configs.get(344), 71, '20 sets of 800 units less 150 builds of 35');
   assert.equal(h.inventory.get(I.LIMESTONE_BRICK), 0);
   assert.ok(h.configs.get(345) >= 20);
   assert.equal(h.quest.getStage(h.player), 60);
@@ -641,7 +641,7 @@ test("Shades of Mort'ton migrates old saves and restores varp 340", () => {
   assert.equal(restored & 0b1111, 0, 'login does not invent a partial 207 mask');
 });
 
-test("Shades of Mort'ton first repair gives 1% repair, and sanctity for what it spends, at once", () => {
+test("Shades of Mort'ton builds give 1% repair for 50 units, and sanctity for what each spends, at once", () => {
   const h = setup('../plugins/quests/quests/ShadesOfMortton.Quest');
   const I = h.core.ItemIdentifiers, O = h.core.ObjectIdentifiers;
   openFlamtaer(h);
@@ -655,18 +655,21 @@ test("Shades of Mort'ton first repair gives 1% repair, and sanctity for what it 
   try {
     h.object(O.BROKEN_WALL);
     firstBuild(h);
+    refreshFlamtaer(h);
+    assert.deepEqual([343, 344, 345].map((varp) => h.configs.get(varp)), [0, 5, 1], 'one set is 800 of the pool, 5.3%, and the build spent 35');
+    firstBuild(h, 2);
   } finally {
     Math.random = random;
   }
   refreshFlamtaer(h);
   assert.equal(h.configs.get(343), 1);
-  assert.equal(h.configs.get(344), 5, 'one set is 800 of the pool, 5.3%, and the build spent 35');
-  assert.equal(h.configs.get(345), 1);
+  assert.equal(h.configs.get(344), 4);
+  assert.equal(h.configs.get(345), 2);
   h.setLocation(3505, 3314); // stepping away ends the building
   h.runTasks();
   refreshFlamtaer(h);
   assert.equal(h.configs.get(343), 1);
-  assert.equal(h.configs.get(345), 1);
+  assert.equal(h.configs.get(345), 2);
 });
 
 test("Flamtaer bracelet: capture 1846's build lines, then Check and Break (issue 8081)", () => {
@@ -1049,10 +1052,10 @@ test("Shades repair registrations do not seed a new world from player saves", ()
   a.quest.setStage(a.player, 55);
   for (const [id, count] of [[I.HAMMER, 1], [I.LIMESTONE_BRICK, 1], [I.PLANK, 1], [I.SWAMP_PASTE, 5]]) a.give(id, count);
   const random = Math.random;
-  Math.random = () => 0; // the build roll succeeds
+  Math.random = () => 0; // every build roll succeeds, for the least units
   try {
     a.object(O.BROKEN_WALL);
-    firstBuild(a);
+    firstBuild(a, 8);
   } finally {
     Math.random = random;
   }
@@ -1127,7 +1130,7 @@ test("Shades repair fans out between real world players and preserves personal s
   }
   const a = actor('shadesrepaira'), b = actor('shadesrepairb');
   const random = Math.random;
-  Math.random = () => 0.7; // every build roll succeeds
+  Math.random = () => 0.82; // every build roll succeeds, and spends 51 units
   t.after(() => { Math.random = random; });
   const atWall = new core.Location(3506, 3315, 0), aside = new core.Location(3506, 3313, 0);
   quest.setStage(a.player, 55);
@@ -1138,7 +1141,7 @@ test("Shades repair fans out between real world players and preserves personal s
   assert.equal(b.configs.get(343), 0, 'both online players start in the same unbuilt world');
   assert.equal(b.configs.get(345), 0, 'sanctity is lost on logout (Wiki), so an old saved value is not restored');
   const inventory = a.player.getInventory();
-  for (const [id, count] of [[I.HAMMER, 1], [I.LIMESTONE_BRICK, 1], [I.PLANK, 1], [I.SWAMP_PASTE, 5]]) {
+  for (const [id, count] of [[I.FLAMTAER_HAMMER, 1], [I.LIMESTONE_BRICK, 1], [I.PLANK, 1], [I.SWAMP_PASTE, 5]]) {
     inventory.add(new core.Item(id, count), true);
     assert.equal(inventory.getAmount(id), count);
   }
@@ -1155,28 +1158,28 @@ test("Shades repair fans out between real world players and preserves personal s
   assert.equal(repair(), true, 'registered object handler receives the repair action');
   firstAttempt();
   for (const id of [I.LIMESTONE_BRICK, I.PLANK, I.SWAMP_PASTE]) assert.equal(inventory.getAmount(id), 0);
-  assert.equal(inventory.getAmount(I.HAMMER), 1);
-  assert.equal(resources(a), 5, 'the set became 5.3% resources');
+  assert.equal(inventory.getAmount(I.FLAMTAER_HAMMER), 1);
+  assert.equal(resources(a), 4, 'the set became 5.3% resources');
   assert.equal(sanctity(a), 1);
   assert.equal(b.configs.get(345), 0, 'observer sanctity is not the contributor sanctity');
   assert.equal(quest.getStage(b.player), 55, 'observation grants no quest progress');
   a.player.setLocation(aside); // stepping away ends the build loop
   refresh();
-  assert.equal(a.configs.get(344), 5);
+  assert.equal(a.configs.get(344), 4);
   assert.equal(b.configs.get(343), 1, 'online observer receives the shared percentage');
   assert.equal(a.configs.get(345), 1, 'only the contributor gains sanctity');
   assert.equal(a.configs.get(343), 1, 'nobody is building any more');
   assert.equal(b.configs.get(345), 0);
 
   const peerInventory = b.player.getInventory();
-  for (const [id, count] of [[I.HAMMER, 1], [I.LIMESTONE_BRICK, 1], [I.PLANK, 1], [I.SWAMP_PASTE, 5]]) {
+  for (const [id, count] of [[I.FLAMTAER_HAMMER, 1], [I.LIMESTONE_BRICK, 1], [I.PLANK, 1], [I.SWAMP_PASTE, 5]]) {
     peerInventory.add(new core.Item(id, count), true);
     assert.equal(peerInventory.getAmount(id), count);
   }
   assert.equal(repair(b.player), true, 'the peer contributes through the same registered handler');
   firstAttempt();
   for (const id of [I.LIMESTONE_BRICK, I.PLANK, I.SWAMP_PASTE]) assert.equal(peerInventory.getAmount(id), 0);
-  assert.equal(peerInventory.getAmount(I.HAMMER), 1);
+  assert.equal(peerInventory.getAmount(I.FLAMTAER_HAMMER), 1);
   b.player.setLocation(aside);
   assert.equal(sanctity(b), 1);
   refresh();
@@ -1199,7 +1202,7 @@ test("Shades repair fans out between real world players and preserves personal s
   PluginManager.emitPlayerLogin({ player:b.player, username:b.player.getUsername(), isNewAccount:false });
   assert.equal(b.configs.get(343), 3, 'login sends the current world state');
   assert.equal(b.configs.get(345), 0, 'logging out lost the peer\'s sanctity');
-  assert.equal(b.configs.get(344), 5, 'resources are kept across logout');
+  assert.equal(b.configs.get(344), 4, 'resources are kept across logout');
   assert.equal(quest.getStage(b.player), 55);
 
   // A click lasts 25 attempts, so the wall is clicked again when it is over.

@@ -1,12 +1,16 @@
 {
   "item": "Distractions & diversions/Managing Miscellania",
-  "note": "2026-12-28, fix/miscellania-logs-handed-over: maples cut on Miscellania go to Lumberjack Leif and Etceteria's logs, teaks and mahoganies to Carpenter Kjallak: experience and approval, no logs, as recorded (rsprox 227/910508 ticks 2764-7704) and on the Wiki (Etceteria). Leif says \"Thanks!\" when a log raises approval. Verified by tests that chop with clicks. Task statuses unchanged.",
+  "note": "2026-12-28, fix/miscellania-logs-handed-over: maples cut on Miscellania go to Lumberjack Leif and Etceteria's logs, teaks and mahoganies to Carpenter Kjallak: experience and approval, no logs, as recorded (rsprox 227/910508 ticks 2764-7704) and on the Wiki (Etceteria). Leif says \"Thanks!\" when a log raises approval. Tuna, lobsters and swordfish go to Fisherman Frodi the same way, even with a full inventory (rsprox 243/970869 tick 2445, 227/910508 ticks 1909-2575; Wiki, Fisherman Frodi). Verified by tests that chop and fish with clicks. Task statuses unchanged.",
   "implementedIn": [
+    "docs/fishing.md",
+    "docs/woodcutting.md",
+    "server/plugins/quests/quests/ThroneOfMiscellania.Quest.js",
+    "server/plugins/skills/Fishing.plugin.js",
     "server/plugins/skills/Woodcutting.plugin.js",
     "server/plugins/world/managingmiscellania/Approval.ManagingMiscellania.js",
     "server/plugins/world/managingmiscellania/Common.ManagingMiscellania.js",
     "server/tests/etceteria-queens-land.test.cjs",
     "server/tests/miscellania-approval-work.test.cjs",
-    "docs/woodcutting.md"
+    "server/tests/throne-of-miscellania-capture.test.cjs"
   ]
 }

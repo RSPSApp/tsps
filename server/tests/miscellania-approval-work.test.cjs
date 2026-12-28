@@ -294,3 +294,41 @@ test("each teak and mahogany log cut on Etceteria raises approval by 1 after Roy
     }
   }
 });
+
+test("a regent's tuna, lobsters and swordfish go to Fisherman Frodi, whose thanks come with the approval", async (t) => {
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  let certain = false;
+  PM.createApi("MiscellaniaApprovalCatches").onCustomEvent("fishing:catch-chance", (event) => { if (certain) event.chance = 1; });
+  const frodi = npcOf(t, 3655);
+  for (const [value, gain] of [[0.49, 1], [0.5, 0]]) {
+    const f = actor(t, [2577, 3853]);
+    f.player.getSkillManager().setMaxLevels(core.Skill.FISHING, 99, false);
+    f.player.getSkillManager().setCurrentLevels(core.Skill.FISHING, 99, false);
+    f.inv.add(new core.Item(I.LOBSTER_POT, 1));
+    const spot = core.NPC.create(3657, new core.Location(2577, 3854, 0));
+    core.World.getNpcs().add(spot);
+    t.after(() => { if (spot.isRegistered()) core.World.getNpcs().remove(spot); });
+    core.World.updateLocalNpcs(f.player, [...core.World.getNpcs()]);
+    const said = [], before = approval(f.player);
+    frodi.forceChat = (text) => said.push(text);
+    const xp = f.player.getSkillManager().getExperience(core.Skill.FISHING);
+    certain = true;
+    Math.random = () => value;
+    await choose(f, spot, "Cage");
+    for (let i = 0; i < 20 && f.player.getSkillManager().getExperience(core.Skill.FISHING) === xp; i++) tick(f);
+    Math.random = random;
+    certain = false;
+    assert.ok(f.player.getSkillManager().getExperience(core.Skill.FISHING) > xp, "caught");
+    assert.deepEqual([approval(f.player) - before, f.inv.getAmount(I.RAW_LOBSTER), said], [gain, 0, gain ? ["Thanks!"] : []]);
+  }
+});
+
+test("the same fish caught off the islands stays the player's", () => {
+  const ask = (x, y, itemId) => {
+    const request = { player: { getLocation: () => new core.Location(x, y, 0) }, itemId, taker: null };
+    PM.emitCustomEvent("fishing:hand-over", request);
+    return request.taker;
+  };
+  assert.deepEqual([ask(2577, 3853, I.RAW_TUNA), ask(2577, 3853, I.RAW_SHARK), ask(2924, 3178, I.RAW_TUNA)], ["Fisherman Frodi", null, null]);
+});

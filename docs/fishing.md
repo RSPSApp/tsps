@@ -367,6 +367,14 @@ of Xeric and Leechfin are excluded; those do not run through this loop.
   9932. Both are filterable. At tick 9938 a single shark costs a flake without the bonus line.
   A blessing bonus keeps “Rada's blessing enabled you to catch an extra fish.”
 
+## Fish handed over on Miscellania
+
+- Tuna, lobsters and swordfish caught on Miscellania go to Fisherman Frodi: "You catch a raw tuna and give it to Fisherman Frodi.",
+  no fish, experience as usual (rsprox 243/970869 tick 2445, 227/910508 ticks 1909-2575). A full inventory doesn't stop it (Wiki:
+  Fisherman Frodi). He says "Thanks!" when the fish raises approval, half the time.
+- Such a fish isn't counted, cooked by an infernal harpoon or doubled, and spends no spirit flake. Managing Miscellania answers
+  `fishing:hand-over`; a big swordfish stays the player's (ours).
+
 ## Not covered
 
 - What live OSRS says when the karambwanji run out mid-session is not recorded; the loop stops

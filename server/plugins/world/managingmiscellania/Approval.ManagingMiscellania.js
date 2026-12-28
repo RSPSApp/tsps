@@ -18,6 +18,10 @@
  * 2764-7704, 227/910438). Etceteria's evergreens, teaks and mahoganies go to Carpenter Kjallak and "only give
  * experience, not logs" (Wiki: Etceteria, Carpenter Kjallak). Ours: his line and thanks, as Leif's.
  *
+ * Tuna, lobsters and swordfish go to Fisherman Frodi: "You catch a raw tuna and give it to Fisherman Frodi.", no fish, even
+ * with a full inventory (rsprox 243/970869 tick 2445, 227/910508 ticks 1909-2575; Wiki: Fisherman Frodi), and his "Thanks!"
+ * with the approval. The three spots on the islands are all his.
+ *
  * Wiki: https://oldschool.runescape.wiki/w/Managing_Miscellania#Approval
  */
 
@@ -46,6 +50,7 @@ function eligible(player) {
 
 const MINER = "Miner Magnus";
 const LUMBERJACK = "Lumberjack Leif";
+const FISHERMAN = "Fisherman Frodi";
 const CARPENTER = "Carpenter Kjallak";
 /** Etceteria is the islands' eastern half. */
 const ETCETERIA_X = 2560;
@@ -75,6 +80,16 @@ function handOverCoal(request) {
   thank(player, MINER);
 }
 
+/** "fishing:hand-over": anyone's fish, as the logs (Wiki: Miscellania, resources collected there "will be sent directly to the citizens"). */
+function handOverFish(request) {
+  if (isFrodis(request.itemId) && Common.onIslands(request.player)) request.taker ??= FISHERMAN;
+}
+
+function isFrodis(itemId) {
+  const i = Common.items();
+  return [i.RAW_TUNA, i.RAW_LOBSTER, i.RAW_SWORDFISH].includes(itemId);
+}
+
 function onMined({ player, itemId }) {
   if (!eligible(player)) return;
   if (itemId === Common.items().COAL) raise(player, 1);
@@ -98,9 +113,9 @@ function onChopped({ player, logId, logAmount }, random = Math.random) {
 }
 
 function onFished({ player, itemId }, random = Math.random) {
-  const i = Common.items();
-  if (!eligible(player) || ![i.RAW_TUNA, i.RAW_LOBSTER, i.RAW_SWORDFISH].includes(itemId)) return;
-  if (random() < 0.5) raise(player, 1);
+  if (!eligible(player) || !isFrodis(itemId) || random() >= 0.5) return;
+  raise(player, 1);
+  thank(player, FISHERMAN);
 }
 
 /** What the islanders sell in their talk, and the chance that buying it raises approval. */
@@ -146,6 +161,7 @@ module.exports = function registerApproval(api) {
   Common.bind(api);
   api.onCustomEvent("mining:hand-over", handOverCoal);
   api.onCustomEvent("woodcutting:hand-over", handOverLog);
+  api.onCustomEvent("fishing:hand-over", handOverFish);
   api.onCustomEvent("mining:success", onMined);
   api.onCustomEvent("mining:gem", onGem);
   api.onCustomEvent("woodcutting:success", onChopped);
@@ -156,4 +172,4 @@ module.exports = function registerApproval(api) {
   api.onNpcDeath(onKilled);
 };
 
-module.exports._test = { raise, handOverCoal, onMined, onGem, onChopped, onFished, onSold, onTended, onStolen, onKilled };
+module.exports._test = { raise, handOverCoal, handOverFish, onMined, onGem, onChopped, onFished, onSold, onTended, onStolen, onKilled };

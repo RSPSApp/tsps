@@ -780,7 +780,7 @@ test('Royal Trouble death and lost-item paths recover the boss and the prop', ()
   assert.equal(p.items.get(I.MINING_PROP), 1, 'Donal returns a lost prop');
 });
 
-test('Throne of Miscellania: a lobster catch beside Frodi is handed in automatically', (t) => {
+test('Throne of Miscellania: a fish caught for Frodi counts by chance, other work every time', (t) => {
   t.mock.method(Math, 'random', () => 0);
   const done = new Set(); completeThronePrerequisites(done);
   const h = harness(throne(), done), p = h.player();
@@ -788,12 +788,11 @@ test('Throne of Miscellania: a lobster catch beside Frodi is handed in automatic
   p.attributes.set('throne-of-miscellania:approval-native', 32);
   p.moveTo(new core.Location(2573, 3855, 0));
 
-  // The fishing plugin has already landed the catch before it emits the event.
+  // Fishing handed it over as it was caught, so a lobster already in the pack stays.
   p.items.set(I.RAW_LOBSTER, 1);
   h.emit('fishing:success', { player: p, skill: core.Skill.FISHING, itemId: I.RAW_LOBSTER });
-  assert.equal(p.items.get(I.RAW_LOBSTER), 0);
+  assert.equal(p.items.get(I.RAW_LOBSTER), 1);
   assert.equal(p.varbits.get(72), 33);
-  assert.equal(p.messages.at(-1), 'You catch a lobster and give it to Fisherman Frodi.');
 
   // Other fish keep generic support and are not consumed.
   p.items.set(I.RAW_SHARK, 1);
@@ -806,18 +805,15 @@ test('Throne of Miscellania: a lobster catch beside Frodi is handed in automatic
   h.emit('woodcutting:success', { player: p, skill: core.Skill.WOODCUTTING });
   assert.equal(p.varbits.get(72), 36);
 
-  // Away from Frodi the catch stays in the inventory.
-  p.moveTo(new core.Location(2520, 3880, 0));
-  p.items.set(I.RAW_LOBSTER, 1);
+  Math.random.mock.mockImplementation(() => 0.5);
   h.emit('fishing:success', { player: p, skill: core.Skill.FISHING, itemId: I.RAW_LOBSTER });
-  assert.equal(p.items.get(I.RAW_LOBSTER), 1);
-  assert.equal(p.varbits.get(72), 37);
+  assert.equal(p.varbits.get(72), 36, 'the other half of the catches');
 
   // Before the support stage nothing changes.
   h.quest.setStage(p, 80);
   h.emit('fishing:success', { player: p, skill: core.Skill.FISHING, itemId: I.RAW_LOBSTER });
   assert.equal(p.items.get(I.RAW_LOBSTER), 1);
-  assert.equal(p.varbits.get(72), 37);
+  assert.equal(p.varbits.get(72), 36);
 });
 
 test('Throne of Miscellania: native approval survives login and legacy percentages migrate once', () => {

@@ -47,6 +47,4 @@ These have no source for the values they need (#8062):
 
 - the phase I fire bombs (the Wiki gives no tiles or fuse);
 - the phase IV earth attack's bind (the Wiki says "several seconds"); it still deals 30 damage;
-- his moves to the west, east and middle of the ship;
-- Robert the Strong's special attack, earlier in the quest (the Wiki gives "50+" damage and
-  "approximately every twenty-five seconds").
+- his moves to the west, east and middle of the ship.

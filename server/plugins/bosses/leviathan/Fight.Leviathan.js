@@ -12,6 +12,7 @@ class Fight {
     this.stats = Common.data[this.quest ? "questFight" : this.awakened ? "awakened" : "normal"];
     this.tick = 0; this.events = []; this.pendingDamage = new Set(); this.tier = 0; this.shots = 0; this.stuns = 0; this.volleyEpoch = 0;
     this.bites = 0; this.volleyRoars = 0;
+    this.volleyEndsAt = 0; // the last tick of the roar that ends a volley
     this.stunnedUntil = 0; this.special = null; this.nextSpecial = Common.pick(["lightning", "smoke"]);
     this.enraged = false; this.landing = []; this.perfect = true; this.over = false; this.stopped = false;
     this.rewarded = false; this.nextAttack = this.stats.firstAttackTicks ?? Common.data.inferred.firstAttackTicks;
@@ -95,6 +96,7 @@ class Fight {
       // its last orb and roars the tick after that; slower volleys roar one interval after the last.
       // The rocks, shake and rumble start with that 10280 and the damage comes with the roar (the quest's boss,
       // 1703 ticks 8515 and 8555; the awakened, 00100 and 01751, seven of seven; none seen of the ordinary).
+      this.at(pattern.interval, () => { this.volleyEndsAt = this.tick + (pattern.looped ? 1 : 0); });
       if (pattern.looped) this.at(pattern.interval, () => {
         if (!falls()) return;
         Common.animate(this.boss, "orbEnd");
@@ -235,6 +237,9 @@ class Fight {
       this.hazards.spawnPathfinder();
       Common.message(this.player, "@mes_hl_pnk@The Leviathan focuses on you intensely...</col>");
     });
+    // The hit that brings it down to a fifth makes it roar as well, unless a volley is just ending: the sound comes
+    // twice in 301 of 311 recorded enrages and the quest's (rsprox 226/01703 tick 8569), once in 227/01751 tick 13093.
+    if (this.tick > this.volleyEndsAt) Common.sound(this.player, "roar", Common.data.sounds.roarDelay);
     this.roar();
     this.nextEnrageDebris = this.tick + 8;
     this.nextAttack = this.tick + 5;

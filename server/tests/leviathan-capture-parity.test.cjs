@@ -36,6 +36,8 @@ test('enrage telegraphs the pathfinder corner with 2298, then spawns it there wi
   assert.deepEqual([...new Set(telegraph.map(g => g.delay))], [0, 30, 60, 90]);
   assert.ok(telegraph.every(g => g.height === 124 && g.tick === 1));
   assert.deepEqual([...new Set(telegraph.map(g => g.at.join(',')))].sort(), ['2074,6378', '2075,6377', '2075,6378', '2075,6379', '2076,6378']);
+  assert.deepEqual(sent.sounds.map(({ id, loops, delay }) => [id, loops, delay]), [[7043, 1, 5], [7043, 1, 5], [1678, 5, 0]],
+    'the roar for the hit and the enrage\'s own (rsprox 1703 tick 8569)');
   const focus = m => m.includes('focuses on you intensely');
   assert.equal(h.messages.some(focus), false, 'no message on the roar tick');
   assert.equal(h.fight.hazards.pathfinder, null);

@@ -47,13 +47,15 @@ function attach(plugin) {
 function login() {
   const player = new Player(null);
   player.setUsername("Tester");
-  const messages = [], sounds = [], boxes = [];
-  const sender = new Proxy({}, { get: (_target, key) => key === "sendSoundEffect" ? id => { sounds.push(id); return sender; } : () => sender });
+  const messages = [], sounds = [], boxes = [], scripts = [], vars = {};
+  const calls = { sendSoundEffect: id => sounds.push(id), sendClientScript: (...args) => scripts.push(args),
+    sendConfig: (id, value) => { vars[id] = value; }, sendVarbit: (id, value) => { vars[`bit ${id}`] = value; } };
+  const sender = new Proxy({}, { get: (_target, key) => (...args) => { calls[key]?.(...args); return sender; } });
   player.getPacketSender = () => sender;
   player.sendMessage = text => messages.push(text);
   player.getDialogueManager = () => ({ startDialogues: chain => boxes.push(...[...chain.getDialogues().values()]
     .filter(entry => entry.getText?.()).map(entry => [entry.constructor.name, entry.getText()])) });
-  return Object.assign(player, { messages, sounds, boxes });
+  return Object.assign(player, { messages, sounds, boxes, scripts, vars });
 }
 
 const at = (player, target, dx) => player.setLocation(new core.Location(target.x + dx, target.y, target.z));
@@ -67,6 +69,10 @@ const WALK = [
   [600, "The device is ice cold, but colder than last time.", "ICE_COLD", "COLDER", 1199],
   [2, "The device is visibly shaking and burns to the touch. This must be the spot.", "VISIBLY_SHAKING", null, 1197],
 ];
+/** What the clue helper is told of the walk: here, the last Feel's tile, the distance now and then (rsprox 235/1043, 236/3931). */
+const packed = (target, dx) => (target.z << 28) | ((target.x + dx) << 14) | target.y;
+const HELPER = (target, before) => WALK.map(([dx], i) => [6473, packed(target, dx), i ? packed(target, WALK[i - 1][0]) : before, dx, i ? WALK[i - 1][0] : 0]);
+const LAST_COORD = C.getVarpId("trail_hotcold_last_check_coord"), PREV_DISTANCE = `bit ${C.getVarbitId("master_clue_prev_distance")}`;
 const word = key => key.toLowerCase().replace("_", " ");
 
 test("the beginner strange device sends live OSRS's readings, which RuneLite's hot/cold solver reads", () => {
@@ -89,6 +95,8 @@ test("the beginner strange device sends live OSRS's readings, which RuneLite's h
     assert.deepEqual(runeLiteReads(said), { temperature: word(temperature), change });
   }
   assert.equal(scroll.getMetaValue(Beginner.TRAIL_META).previous, 2, "the last distance is kept on the clue");
+  assert.deepEqual(player.scripts, HELPER(target.location, -1));
+  assert.equal(player.vars[LAST_COORD], packed(target.location, 2));
 });
 
 test("the master strange device sends the same readings before it hurts", () => {
@@ -102,15 +110,18 @@ test("the master strange device sends the same readings before it hurts", () => 
   const device = new core.Item(C.getObjId("master_device"), 1);
   player.getInventory().setItem(1, device);
   const event = { player, slot: 1, item: device, itemId: device.getId() };
+  player.setAttribute("treasure-trails:last-feel", 41864379); // felt on an earlier clue
   for (const [dx, said, temperature, change, sound] of WALK) {
     player.messages.length = 0;
     player.sounds.length = 0;
     at(player, target.location, dx);
     assert.equal(feel(event), true);
+    assert.deepEqual([player.vars[LAST_COORD], player.vars[PREV_DISTANCE]], [packed(target.location, dx), dx]);
     assert.deepEqual(player.sounds, [sound]);
     assert.deepEqual(player.messages, [said, "The power of the strange device hurts you in the process."]);
     assert.deepEqual(runeLiteReads(said), { temperature: word(temperature), change });
   }
+  assert.deepEqual(player.scripts, HELPER(target.location, 41864379));
 });
 
 test("each temperature band plays its recorded history_key synth", () => {

@@ -331,6 +331,9 @@ test("three Ancient Wizards come together and all must die before the dig; a Bra
   const wizards = ofKind("coordinate").find(step => step.encounter.npcIds.length === 3);
   f.place(wizards);
   f.items[1] = new core.Item(I.SPADE, 1);
+  // The clue's varbits: the steps left, and whether the step's fight is won (rsprox 236/3929 ticks 497 and 559).
+  const lastBit = name => f.sent.findLast(([call, id]) => call === "sendVarbit" && id === C.getVarbitId(name))?.[2];
+  const progress = () => [lastBit("trail_length_master"), lastBit("master_clue_progress")];
   f.digHere();
   assert.deepEqual(f.spawned.map(npc => npc.def.id), [7307, 7308, 7309]);
   assert.ok(f.spawned.every(npc => npc.attacked === f.player));
@@ -340,8 +343,10 @@ test("three Ancient Wizards come together and all must die before the dig; a Bra
   assert.equal(f.spawned.length, 3, "no fresh fight while one lives");
   f.spawned[2].hitpoints = 0; Runtime.encounterDied({ npc: f.spawned[2] });
   assert.equal(f.state().defeated, true);
+  assert.deepEqual(progress(), [6, 1]);
   f.digHere();
   assert.equal(f.state().completed, 2);
+  assert.deepEqual(progress(), [5, 0]);
   const mage = ofKind("coordinate").find(step => step.encounter.npcIds[0] === 7310);
   f.items.fill(null); f.spawned.length = 0;
   f.place(mage);

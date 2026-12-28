@@ -369,7 +369,14 @@ assumption.
   - **Feel:** "The device is warm." the first time, then "…, and warmer than last time.", "…, but
     colder than last time." or "…, and the same temperature as last time.". Beginner's bands are the
     Wiki's master table. Each feel deals 3-8 damage (Wiki) with "The power of the strange device
-    hurts you in the process.".
+    hurts you in the process.". Each feel also tells the client's clue helper where the player stands
+    and where they last felt it, with both distances (varp `trail_hotcold_last_check_coord`, script
+    6473; beginner's device too, rsprox 235/1043 ticks 1934-1979), so that its list of dig spots
+    narrows.
+  - **The master clue's varbits:** the steps left (`trail_length_master`), whether the step's fight is
+    won (`master_clue_progress`) and the last distance (`master_clue_prev_distance`), sent as they
+    change and at login (rsprox 3929 ticks 497-1190, 3931 ticks 2610 and 3029). With no master clue
+    carried they are 0; live keeps them for a banked clue.
   - **Without a hot/cold clue:** "The strange device is inactive." with no master clue (rsprox
     1042 ticks 31 and 131), and also with a master clue on another kind of step (inference; no public
     recording shows that case).

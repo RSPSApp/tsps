@@ -1442,6 +1442,7 @@ test("Stepping stone (Mort Myre Swamp): the leap line lands on the far shore, bo
     assert.deepEqual(tileOf(player), to, `from ${from}`);
     assert.deepEqual(player.state.spam, ["You leap to the shore."], `from ${from}`);
     assert.deepEqual(player.state.messages, player.state.spam, `from ${from}: spam only`);
+    assert.deepEqual(player.state.soundDetails, [[2461, 1, 15], [2461, 1, 15]], `from ${from}: synth 2461 on each hop`);
   }
 });
 
@@ -4224,4 +4225,3 @@ test("Broken Raft checks the grapple requirements on both approaches", async (t)
   await t.test("Ranged boosted above base reaches the grapple requirement", () =>
     check("raftboostra", west, 8, 19, 37, true, true, { baseRanged: 36 }));
 });
-

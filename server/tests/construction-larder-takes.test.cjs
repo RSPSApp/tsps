@@ -1,8 +1,9 @@
 // Run after `yarn build`: node --test tests/construction-larder-takes.test.cjs
 //
-// Taking from a POH larder or shelf (rsprox 268 ticks 1217-1433): the spam line for the
-// item, poh_larder_examine (3659) and synth 2581 on the same tick, then the item in the
-// pack. The shelf lines follow the same shape; no capture takes from a shelf.
+// Taking from a POH larder or shelf: the spam line for the item on the same tick as the
+// animation, the sound and the item in the pack. Larder (rsprox 268 ticks 1217-1708):
+// poh_larder_examine (3659) + synth 2581. Shelf (rsprox 268 ticks 5180-6745, also 269):
+// human_use_toolrack (3697) + synth 2581, except a cup, which is silent in every capture.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, after, test } = require('node:test');
@@ -116,13 +117,26 @@ test('larder takes play the recorded line, examine animation and pickup sound', 
   }
 });
 
-test('shelf takes play the same line, animation and sound', async (t) => {
+test('shelf takes play the recorded line, toolrack animation and sound (rsprox 268 ticks 5180-6745)', async (t) => {
   const f = actor(t);
-  await take(f, 'SHELVES', 'Kettle');
-  assert.deepEqual(f.spam, ['You take a kettle.']);
-  assert.deepEqual(f.animations, [3659]);
-  assert.deepEqual(f.sounds.map(([id]) => id), [2581]);
-  assert.equal(f.p.getInventory().getAmount(7688), 1);
+  const cases = [
+    ['Kettle', 7688, 'You take a kettle.', true],
+    ['Teapot', 7726, 'You take a teapot.', true],
+    ['Cup', 7735, 'You take a cup.', false],
+    ['Beer glass', 1919, 'You take a beer glass.', true],
+    ['Cake tin', 1887, 'You take a cake tin.', true],
+    ['Bowl', 1923, 'You take a bowl.', true],
+    ['Pie dish', 2313, 'You take a pie dish.', true],
+    ['Pot', 1931, 'You take a pot.', true],
+    ["Chef's hat", 1949, "You take a chef's hat.", true],
+  ];
+  for (const [label, itemId, line, sound] of cases) {
+    await take(f, 'SHELVES', label);
+    assert.deepEqual(f.spam, [line], label);
+    assert.deepEqual(f.animations, [3697], label);
+    assert.deepEqual(f.sounds.map(([id]) => id), sound ? [2581] : [], label);
+    assert.equal(f.p.getInventory().getAmount(itemId), 1, label);
+  }
 });
 
 test('a full pack refuses the take with no line, animation or sound', async (t) => {

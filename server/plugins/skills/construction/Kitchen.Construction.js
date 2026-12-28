@@ -10,10 +10,14 @@ const KITCHEN = require("./data/kitchen.json");
 // the glass changing two ticks later.
 const BARREL_USE = Ids.seq("poh_barrel_use1");
 const MENU_SIZE = 5;
-// Taking from a larder or shelf (rsprox 268 ticks 1217-1433): the spam line, poh_larder_examine
-// and synth 2581, all on the tick. The shelf lines follow the same shape; no capture takes one.
-const TAKE_SEQ = Ids.seq("poh_larder_examine");
+// Taking from a larder (rsprox 268 ticks 1217-1708): the spam line, poh_larder_examine (3659)
+// and synth 2581, all on the tick. Taking from a shelf (rsprox 268 ticks 5180-6745 and 269):
+// the same shape with human_use_toolrack (3697) instead, and a cup plays no sound (every
+// recorded cup take has the animation and line only).
+const LARDER_SEQ = Ids.seq("poh_larder_examine");
+const SHELF_SEQ = Ids.seq("human_use_toolrack");
 const TAKE_SOUND = 2581;
+const SILENT_TAKES = new Set([7728, 7732, 7735]); // the three shelf cups
 const TAKE_LINES = {
   7738: "You take some tea leaves.",
   1927: "You take a bucket of milk.",
@@ -44,15 +48,15 @@ function kitchenFurniture(event) {
 }
 
 /** "Select an option" over `items` ([label, itemId]), four at a time with More... (captures). */
-function offer(player, items) {
+function offer(player, items, seq) {
   const page = items.length <= MENU_SIZE ? items : items.slice(0, MENU_SIZE - 1);
   const rest = items.slice(page.length);
-  const options = page.flatMap(([label, itemId]) => [label, () => take(player, itemId)]);
-  if (rest.length) options.push("More...", () => offer(player, rest));
+  const options = page.flatMap(([label, itemId]) => [label, () => take(player, itemId, seq)]);
+  if (rest.length) options.push("More...", () => offer(player, rest, seq));
   api.sendMultiChatboxPrompt(player, "Select an option", ...options);
 }
 
-function take(player, itemId) {
+function take(player, itemId, seq) {
   if (!House.houseFor(player)) return;
   if (player.getInventory().getFreeSlots() === 0 && !player.getInventory().contains(itemId)) {
     player.sendMessage("You don't have enough inventory space.");
@@ -60,16 +64,18 @@ function take(player, itemId) {
   }
   const line = TAKE_LINES[itemId];
   if (line) player.getPacketSender().sendTypedMessage(ChatType.SPAM, line);
-  player.performAnimation(new Animation(TAKE_SEQ));
+  player.performAnimation(new Animation(seq));
   player.getInventory().adds(itemId, 1);
-  player.getPacketSender().sendSound(TAKE_SOUND, 0, 0);
+  if (!SILENT_TAKES.has(itemId)) player.getPacketSender().sendSound(TAKE_SOUND, 0, 0);
 }
 
 function search(event) {
   const furniture = kitchenFurniture(event);
-  const items = furniture && (KITCHEN.larders[furniture.buildableKey] ?? KITCHEN.shelves[furniture.buildableKey]);
+  if (!furniture) return false;
+  const larder = KITCHEN.larders[furniture.buildableKey];
+  const items = larder ?? KITCHEN.shelves[furniture.buildableKey];
   if (!items) return false;
-  offer(event.player, items);
+  offer(event.player, items, larder ? LARDER_SEQ : SHELF_SEQ);
   return true;
 }
 

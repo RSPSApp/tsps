@@ -272,7 +272,7 @@ test("the dwarves' cave leads to the Death Altar once the player has been throug
   PM.emitCustomEvent("player:bootstrap-complete", { player: f.player });
   f.player.moveTo(new core.Location(1866, 4639, 0));
   await click(f, 9788, [1865, 4639]);
-  assert.deepEqual(xyz(f.player), [1861, 4639, 0], "through the light door");
+  assert.deepEqual(xyz(f.player), [1864, 4639, 0], "through the light door, one tile past it (rsprox 243/960001, tick 4327)");
   await altarTunnel(f);
   ticks(4); // the walk there
   assert.deepEqual(xyz(f.player), CAMP);

@@ -255,5 +255,7 @@ test("a door build updates the minimap's walls", () => {
         mapManager: { getMap: () => existing, addMap() {} },
         registerMinimapData: (mapData: any) => registered.push(mapData), updateTextureArray() {},
     } as any, {}, {}, {}, {}, {}, {}, {}, door);
-    assert.deepEqual(registered, [door]);
+    // By identity: printing the difference between whole map payloads runs out of memory.
+    assert.equal(registered.length, 1);
+    assert.ok(registered[0] === door);
 });

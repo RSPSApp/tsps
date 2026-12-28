@@ -77,19 +77,25 @@ function fakePlayer(name = 'pintest') {
         const mainId = player.interface;
         const chatboxId = player.chatbox;
         player.interface = -1;
-        if (chatboxId != null && chatboxId >= 0) player.chatbox = -1;
+        if (chatboxId != null && chatboxId >= 0) { player.chatbox = -1; player.chatboxOwner = undefined; }
         if (mainId >= 0) dispatchClosed(player, mainId);
         if (chatboxId != null && chatboxId >= 0) dispatchClosed(player, chatboxId);
         return player.sender;
       },
       getChatboxGroupId: () => player.chatbox ?? -1,
+      getChatboxOwner: () => player.chatboxOwner,
+      withChatboxOwner: (owner, present) => {
+        const previous = player.presentingOwner;
+        player.presentingOwner = owner;
+        try { return present(); } finally { player.presentingOwner = previous; }
+      },
       sendInterface: (id) => { player.interface = id; return player.sender; },
       sendString: (text, uid) => { player.strings[uid] = text; return player.sender; },
       sendInterfaceDisplayState: (uid, hide) => { player.hidden[uid] = hide; return player.sender; },
       sendSoundEffect: (id) => { player.sounds.push(id); return player.sender; },
       sendVarbit: (id, value) => { (player.varbits ??= {})[id] = value; return player.sender; },
       sendTypedMessage: (type, text) => { (player.typedMessages ??= []).push([type, text]); return player.sender; },
-      sendChatboxInterface: (id) => { player.chatbox = id; return player.sender; },
+      sendChatboxInterface: (id) => { player.chatbox = id; player.chatboxOwner = player.presentingOwner; return player.sender; },
       sendClientScript: () => player.sender,
       sendInterfaceFlagsRange: () => player.sender,
     }),
@@ -426,6 +432,62 @@ test('walking away from the lockout countdown box stops it: no redraw, no reopen
   tick(30);
   assert.equal(player.strings[(229 << 16) | 3], atWalkAway, 'the countdown never redraws over other interfaces');
   assert.equal(player.amount, null, 'the keypad does not reopen after walking away');
+});
+
+/** A lockout countdown at 9, as the anticracker test leaves it. */
+function startLockout(player) {
+  const open = () => Settings.canBank({ player, allow: null, source: 'open' });
+  open();
+  enter(player, '9999');
+  open();
+  enter(player, '9999');
+  assert.match(player.strings[(229 << 16) | 3], /continuing\.\.\. 9<\/col>/, 'countdown box up');
+  return player.strings[(229 << 16) | 3];
+}
+
+test('walking away from the countdown on the redraw tick phase still stops it', () => {
+  const player = withPin('1234');
+  const atStart = startLockout(player);
+  tick(1);
+  player.getPacketSender().sendInterfaceRemoval();
+  time += 10_000;
+  tick(30);
+  assert.equal(player.strings[(229 << 16) | 3], atStart, 'no redraw on the tick after walking away');
+  assert.equal(player.amount, null, 'the keypad does not reopen at the new tile');
+});
+
+test('teleporting away from the countdown on the redraw tick phase still stops it', () => {
+  const player = withPin('1234');
+  const atStart = startLockout(player);
+  tick(1);
+  player.getPacketSender().sendInterfaceRemoval();
+  time += 10_000;
+  tick(30);
+  assert.equal(player.strings[(229 << 16) | 3], atStart, 'no redraw at the destination');
+  assert.equal(player.amount, null, 'the keypad does not reopen at the destination');
+});
+
+test('dying during the countdown stops it: no keypad after respawn', () => {
+  const player = withPin('1234');
+  const atStart = startLockout(player);
+  tick(1);
+  player.getPacketSender().sendInterfaceRemoval();
+  time += 10_000;
+  tick(30);
+  assert.equal(player.strings[(229 << 16) | 3], atStart, 'no redraw after death');
+  assert.equal(player.amount, null, 'the keypad does not reopen after respawn');
+});
+
+test('talking to an NPC during the countdown stops it without drawing over the dialogue', () => {
+  const player = withPin('1234');
+  const atStart = startLockout(player);
+  tick(1);
+  player.chatbox = 231;
+  player.chatboxOwner = { npcTalk: true };
+  time += 10_000;
+  tick(30);
+  assert.equal(player.strings[(229 << 16) | 3], atStart, 'the countdown never draws over the NPC dialogue');
+  assert.equal(player.amount, null, 'the keypad does not reopen');
 });
 
 test('change and delete need the current PIN and wait for the recovery delay; delete asks yes or no', () => {

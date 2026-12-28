@@ -81,14 +81,32 @@ function show(player, title, onPin, { onForgotten = null, instruction = Common.d
   return true;
 }
 
-/** The lockout countdown box (229, no Continue), counting down as live sends it. */
-function countdownBox(player, seconds) {
-  Common.core.StatementDialogue.send(player, Common.fill(Common.data.messages.lockoutWait, { seconds }), false);
+/** The messagebox group the countdown box is drawn in (StatementDialogue's 229). */
+const COUNTDOWN_GROUP = 229;
+
+/** The countdown box (229, no Continue), counting down as live sends it, drawn as its owner's. */
+function countdownBox(player, seconds, token) {
+  player.getPacketSender().withChatboxOwner(token, () =>
+    Common.core.StatementDialogue.send(player, Common.fill(Common.data.messages.lockoutWait, { seconds }), false));
+}
+
+/** The countdown's box is gone or another dialogue owns the chatbox: it must stop, whatever tick phase the redraw is on. */
+function countdownStale(player, token) {
+  const sender = player.getPacketSender();
+  return sender.getChatboxGroupId?.() !== COUNTDOWN_GROUP || sender.getChatboxOwner?.() !== token;
+}
+
+function stopCountdown(player, token) {
+  token.cancelled = true;
+  if (countdowns.get(player) === token) countdowns.delete(player);
+  reopening.delete(player);
+  lockoutPending.delete(player);
 }
 
 /** Reopen the keypad a lockout countdown was holding, once the lockout has expired. */
 function reopenKeypad(player, token) {
   if (token.cancelled || countdowns.get(player) !== token) return;
+  if (countdownStale(player, token)) return stopCountdown(player, token);
   const pending = reopening.get(player);
   if (!pending) return;
   if (lockedSeconds(player) > 0) {
@@ -102,13 +120,15 @@ function reopenKeypad(player, token) {
 
 /**
  * The countdown: the shown number drops every two ticks, then the keypad reopens
- * (rsprox-2973 ticks 31-51). It stops dead if its box is closed from outside (`closed`).
+ * (rsprox-2973 ticks 31-51). It stops dead the moment its box is no longer ours:
+ * walked or teleported away, dead, or another dialogue owning the chatbox.
  */
 function scheduleCountdown(player, shown, token) {
   Common.later(player, 2, () => {
     if (token.cancelled || countdowns.get(player) !== token) return;
+    if (countdownStale(player, token)) return stopCountdown(player, token);
     if (shown > 0) {
-      countdownBox(player, shown - 1);
+      countdownBox(player, shown - 1, token);
       scheduleCountdown(player, shown - 1, token);
     } else {
       reopenKeypad(player, token);
@@ -141,7 +161,7 @@ function check(player, pin) {
     lockoutPending.add(player);
     const token = { cancelled: false };
     countdowns.set(player, token);
-    countdownBox(player, seconds - 1);
+    countdownBox(player, seconds - 1, token);
     player.getPacketSender().sendSoundEffect(WRONG_SOUND, 1, 0);
     scheduleCountdown(player, seconds - 1, token);
   } else {
@@ -152,27 +172,11 @@ function check(player, pin) {
 }
 
 function closed({ player, interfaceId }) {
-  if (interfaceId === Common.ids.groups.keypad) {
-    const pending = open.get(player);
-    if (!pending) return;
-    open.delete(player);
-    pending.onCancel?.();
-    return;
-  }
-  // Any other interface closing while a lockout countdown is up: if the chatbox itself is
-  // going (the player walked or teleported away, checked a tick later once a Continue or
-  // the countdown's own redraw has had its turn), stop the countdown and drop the keypad
-  // it would have reopened, so neither redraws over whatever the player does next.
-  const token = countdowns.get(player);
-  if (!token) return;
-  Common.later(player, 1, () => {
-    if (countdowns.get(player) !== token || token.cancelled) return;
-    if (player.getPacketSender().getChatboxGroupId?.() >= 0) return;
-    token.cancelled = true;
-    countdowns.delete(player);
-    reopening.delete(player);
-    lockoutPending.delete(player);
-  });
+  if (interfaceId !== Common.ids.groups.keypad) return;
+  const pending = open.get(player);
+  if (!pending) return;
+  open.delete(player);
+  pending.onCancel?.();
 }
 
 function attach(api) {

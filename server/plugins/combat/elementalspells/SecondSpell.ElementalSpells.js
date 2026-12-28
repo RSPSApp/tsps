@@ -73,7 +73,7 @@ function sendSecondImpact(target, spell, accurate, endCycle) {
       loops: sound.getLoopType(), delay: endCycle + sound.getDelay(), radius: MagicCombatMethod.IMPACT_SOUND_RADIUS,
     });
   }
-  const graphic = accurate ? spell.endGraphic() : MagicCombatMethod.SPLASH_GRAPHIC;
+  const graphic = MagicCombatMethod.landingGraphic(target, spell, accurate);
   if (graphic && typeof graphic.withDelay === "function") target.performGraphic(graphic.withDelay(endCycle + graphic.getDelay()));
 }
 

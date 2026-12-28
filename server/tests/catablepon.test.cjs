@@ -72,6 +72,18 @@ test('glares stack on a lowered level by floor(5%) + 1, as recorded', (t) => {
   }
 });
 
+test('the impact and the splash show on the player at height 200, 56 cycles late (rec 339 ticks 1172-1236, rec 75, 1844)', (t) => {
+  const shown = [];
+  for (const accurate of [true, false]) {
+    const { p, npc } = fight(t, 90);
+    t.mock.method(p, 'performGraphic', (graphic) => shown.push([graphic.getId(), graphic.getHeight(), graphic.getDelay()]));
+    const { method, hit } = glare(npc, p, accurate);
+    t.mock.method(hit, 'isAccurate', () => accurate);
+    method.handleAfterHitEffects(hit);
+  }
+  assert.deepEqual(shown, [[107, 200, 56], [85, 200, 56]]);
+});
+
 test('a splash drains nothing', (t) => {
   const { p, npc } = fight(t, 90);
   glare(npc, p, false);

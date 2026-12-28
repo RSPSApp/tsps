@@ -411,8 +411,9 @@ function holdMovement(player, pending) {
   if (lingering) releaseMovement(player, lingering);
   const queue = player.getMovementQueue();
   if (queue.isMovementBlocked()) return;
-  queue.setBlockMovement(true).reset();
+  queue.setBlockMovement(true);
   pending.hold = queue.getBlockMovementGeneration();
+  queue.reset();
 }
 
 /** A finished fairy teleport's hold, given back at the start of the next tick. */
@@ -536,20 +537,18 @@ function fairyTeleport(player, ring, from, fromClick) {
     player.performAnimation(new core.Animation(VANISH_ANIMATION, VANISH_DELAY));
     sender.sendSoundEffect(TELEPORT_SOUND, 1, 0, 1);
   };
-  if (delay === 0) vanish();
   // Options and interface clicks run on the player's turn, after this tick's tasks: the first run is tick 1.
   let tick = 0;
   const pending = { cancelled: false };
   cancelPendingTeleport(player);
   pendingTeleports.set(player, pending);
-  holdMovement(player, pending);
   // Set when busy clears; the hold goes on the next tick.
   let released = null;
   const stillValid = () => !pending.cancelled && pendingTeleports.get(player) === pending &&
     (pending.landed || (player.isRegistered() && player.getHitpoints?.() > 0 && !player.isDyingReturn?.() &&
       player.getTeleportSerial?.() === teleportSerial &&
       (player.getPrivateArea?.() ?? null) === privateArea && sameTile(locationSnapshot(player), expectedTile)));
-  core.TaskManager.submit(new (class extends core.Task {
+  const task = new (class extends core.Task {
     constructor() {
       super(1, player, false);
     }
@@ -564,7 +563,17 @@ function fairyTeleport(player, ring, from, fromClick) {
       }
     }
 
+    /** An error ends the teleport, with the player free (the task manager logs it). */
     execute() {
+      try {
+        this.play();
+      } catch (error) {
+        this.stop();
+        throw error;
+      }
+    }
+
+    play() {
       tick++;
       if (released) {
         // Tasks run before the player's input: a walk click on the tick busy clears still does nothing.
@@ -635,7 +644,16 @@ function fairyTeleport(player, ring, from, fromClick) {
         }
       }
     }
-  })());
+  })();
+  core.TaskManager.submit(task);
+  // After the task that lets go of them. A start that fails ends the teleport.
+  try {
+    if (delay === 0) vanish();
+    holdMovement(player, pending);
+  } catch (error) {
+    task.stop();
+    throw error;
+  }
 }
 
 /**

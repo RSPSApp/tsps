@@ -227,9 +227,14 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
 - **XP:** the monster's own Slayer XP (`Experience.Slayer.js`), which is often, but not always, its hitpoints: a dark
   beast has 220 and gives 225.4. It is `monsters-complete.json`'s `slayer_xp`, from the Wiki's infoboxes; the
   hitpoints stand in where that has none. `slayer-recorded-xp.json` holds the monsters whose recorded kills differ from
-  it. Live tells each kill's worth in varbit 13670 (`xptracker_slayer_lastkillxp`, in tenths): over the 1,019
+  it. Live tells each kill's worth in varbit 13670 (`xptracker_slayer_lastkillxp`, in tenths): over the 1,021
   recordings that send it, nearly every monster gives the Wiki's value, such as 107.6 from 1,045 suqahs (105 hitpoints),
   123 from 2,259 wyrms (120) and 153.6 from 1,498 level 109 fire giants (150).
+  The table's recordings are mostly not from ordinary worlds: rsprox revision 227 is Leagues V, 234 and 235 are Grid
+  Master and 241/911427 is a permanent Deadman world; only 241/911656 and 243/922394 are ordinary ones. The counter is
+  the value before the world's multiplier (the XP drop was 16 times it on most Leagues V kills, 15 times on most Grid
+  Master ones and the same on ordinary worlds), so the mode does not change it. A later update can: the Abyssal Sire
+  gives 450 in the Leagues V recordings and 478 in 237/1156, so an older value can be out of date.
 - **Shared by two players** (Wiki, Slayer/Experience table): half the XP goes to the player who dealt the most
   damage and half to the one who attacked last, each rounded down to one decimal; one who did both gets it all.
   Recordings agree: half the XP and one kill off the task for the last hit without the loot (rsprox 922948 tick 7867)

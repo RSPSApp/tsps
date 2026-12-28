@@ -33,10 +33,12 @@ class QueriesDataSkilling {
 
   /**
    * What a player learns about a boss's fight from the wiki, by the boss's name; null for one TSPS has not described:
-   * `{ minions, healers?, restingStyle, lair, floor?, centre?, projectiles, fallingGraphics, entrance, exit?, healing?, bank }`.
-   * `projectiles` and `fallingGraphics` are by id: the `style` to protect from, or the `area` (tiles around where it lands) to step out
-   * of, and `landsAfter` in ticks. `restingStyle` is the style between them. `entrance` and `exit` are the objects and options to
-   * click, `bank` the tile players set out from.
+   * `{ minions, minionWeapon?, healers?, restingStyle, lair, floor?, centre?, projectiles, fallingGraphics, entrance, exit?, arena?,
+   * calledBy?, healing?, bank }`. `projectiles` and `fallingGraphics` are by id: the `style` to protect from, or the `area` (tiles
+   * around where it lands) to step out of, and `landsAfter` in ticks. `restingStyle` is the style between them. `entrance` and `exit`
+   * are the objects and options to click, `bank` the tile players set out from. `arena` is the part of the lair the boss is fought
+   * in, with the object that is the way in and out of it; `calledBy` the object that brings the boss back after a kill;
+   * `minionWeapon` the kind of weapon only which kills the minions.
    */
   bossFight(npc) {
     return require("./DataServer.PlayerSdk").DataServer.bossFight(npc);

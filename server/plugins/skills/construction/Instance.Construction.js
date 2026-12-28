@@ -963,6 +963,8 @@ class PlayerHouseInstance extends PrivateArea {
     if (heraldic != null) return furniture.displayObjectId ?? heraldic;
     const leagueHall = require("./LeagueHall.Construction").drawnLoc(this, room, furniture, buildable);
     if (leagueHall != null) return leagueHall;
+    const dummy = require("./CombatRoom.Construction").drawnLoc(this, buildable);
+    if (dummy != null) return dummy;
     return furniture.displayObjectId ?? buildable.objectIdByHotspot?.[hotspot?.key] ?? buildable.objectIds[variant] ?? buildable.objectIds.find((id) => id >= 0) ?? -1;
   }
 

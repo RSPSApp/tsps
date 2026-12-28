@@ -571,6 +571,12 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   sand bag before you can remove this.", both on the click tick (rsprox.net recs 2765, 2767).
   Hitting it pays no experience (Wiki, Combat dummy, revision 14913427). Ours: nor does the cast,
   a spell's base experience or Invocate's.
+  The ornate undead dummy goes over the undead one. Swap, on it or on its NPC, opens "Pick a dummy":
+  the undead and plain kinds are free, the wilderness, Kalphite, Kurask, Vampyre and dragon ones
+  each cost their items once (rsprox 229/2767 ticks 665-2202). The kind and what is unlocked are the
+  house save's `ornateDummy`; the client's copy of the kind is `poh_dummy_current`. Guests can attach,
+  hit and detach the owner's dummy. Ours: only the owner can Swap. Missing: a kind doesn't yet count
+  as undead, a dragon and so on in combat.
 - **Rings:** Climb-over (Walk-through for the pedestals' barrier) places the player on the tile
   across and plays `human_get_over_combatring_nogloves` (3688), or `_redgloves` / `_bluegloves`
   (3689 / 3690) when those boxing gloves are worn in the weapon slot. Live sends the destination,

@@ -127,4 +127,5 @@ test("the putrid sticky potion is a stamina potion that only works in Vampyrium"
   const town = await drinkOne([3222, 3218, 0]);
   assert.equal(town.left, I.PUTRID_STICKY_POTION_4_, "not a drop of it elsewhere");
   assert.equal(town.energy, 10);
+  assert.equal(town.line, "Given you're not in a hostile environment where supplies aren't highly limited, you don't see any need to consume something as disgusting as this.");
 });

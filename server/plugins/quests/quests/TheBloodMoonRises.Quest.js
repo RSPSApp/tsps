@@ -4195,19 +4195,19 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       player.getAttribute(CASTLE_SHRINE_ATTRIBUTE) ? 1 : 0);
   }
 
-  /** The rooms of a save from before they were kept, by what its puzzles say was taken. */
+  /** The rooms of a save from before they were kept, by what its puzzles say was taken; an item not used yet counts while it is owned. */
   function castleRoomsFromStory(player) {
     const story = castleStory(player), key = story.newMoon ?? {}, clock = player.getAttribute(CLOCK_ATTRIBUTE) ?? {};
     const symbol = player.getAttribute(BASIN_PUZZLE_ATTRIBUTE)?.symbol, solid = player.getAttribute(SOLID_KEY_ATTRIBUTE) ?? {};
     const taken = [[CASTLE_ROOM.DINING, clock.emblem], [CASTLE_ROOM.THRONE, player.getAttribute(THRONE_PUZZLE_ATTRIBUTE)?.keyClaimed],
-      [CASTLE_ROOM.SOUTH_OF_THRONE, clock.west?.installed], [CASTLE_ROOM.VANESCULA_STUDY, clock.east?.installed],
-      [CASTLE_ROOM.EMBLEM_ROOM, clock.firstEmblemClaimed], [CASTLE_ROOM.EXPLOSIVE_ROOM, story.vanesculaWallBlown],
+      [CASTLE_ROOM.SOUTH_OF_THRONE, clock.west?.installed || ownsAny(player, ItemIdentifiers.SMALL_CLOCK_HAND)], [CASTLE_ROOM.VANESCULA_STUDY, clock.east?.installed || ownsAny(player, ItemIdentifiers.LARGE_CLOCK_HAND)],
+      [CASTLE_ROOM.EMBLEM_ROOM, clock.firstEmblemClaimed], [CASTLE_ROOM.EXPLOSIVE_ROOM, story.vanesculaWallBlown || ownsAny(player, ItemIdentifiers.EXPLOSIVE_BARREL)],
       [CASTLE_ROOM.VENATOR_ROOM, story.thirdEmblemClaimed], [CASTLE_ROOM.GALLERY, player.getAttribute(GALLERY_CHEST_ATTRIBUTE)?.key],
       [CASTLE_ROOM.LARDER, key.kitchenChestUnlocked], [CASTLE_ROOM.KITCHEN, key.leftCrestClaimed],
       [CASTLE_ROOM.BASEMENT_VENATOR, key.rightCrestClaimed], [CASTLE_ROOM.STUDY, key.newMoonKeyClaimed],
       [CASTLE_ROOM.BASEMENT_PRISON, story.gibbousKeyClaimed], [CASTLE_ROOM.ORNATE_KNIFE, story.gibbous.knifeClaimed],
       [CASTLE_ROOM.VENATOR_LIBRARY, story.gibbous.mysteriousBookClaimed], [CASTLE_ROOM.RANIS_PARLOUR, story.gibbous.skullClaimed],
-      [CASTLE_ROOM.VENATOR_PUZZLE, story.gibbous.caseItems?.includes("hourglass")], [CASTLE_ROOM.DISPLAY_ROOM, story.gibbous.gildedKeyClaimed],
+      [CASTLE_ROOM.VENATOR_PUZZLE, story.gibbous.caseItems?.includes("hourglass") || ownsAny(player, ItemIdentifiers.ORNATE_HOURGLASS)], [CASTLE_ROOM.DISPLAY_ROOM, story.gibbous.gildedKeyClaimed],
       [CASTLE_ROOM.IVAN_ROOM, story.bookPuzzleComplete], [CASTLE_ROOM.SECRET_ROOM, story.fullMoonKeyClaimed],
       [CASTLE_ROOM.BOTTLE_ROOM, symbol], [CASTLE_ROOM.ABOVE_STUDY, solid.shield], [CASTLE_ROOM.SOLID_KEY_ROOM, solid.key],
       [CASTLE_ROOM.LABORATORY, player.getAttribute(REFINER_ATTRIBUTE)?.total === LAB_BASIN_TARGET], [CASTLE_ROOM.STOCKPILE_STORAGE, story.stockpileDestroyed]];

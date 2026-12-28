@@ -113,6 +113,17 @@ test("castle map: a save from before the rooms were kept shows what its puzzles 
   assert.equal((config(f, STATUS_1) >>> 6) & 3, 2, "the room of the small clock hand");
 });
 
+test("castle map: an item taken before the rooms were kept, and not used yet, leaves its room empty", async (t) => {
+  const { CASTLE_ROOM } = require("../plugins/quests/bmr/CastleDoors.TheBloodMoonRises")(I);
+  const status = (f, room) => (config(f, STATUS_1 + ((room - 1) >> 4)) >>> ((room - 1) % 16 * 2)) & 3;
+  for (const [name, item] of [["SOUTH_OF_THRONE", I.SMALL_CLOCK_HAND], ["VANESCULA_STUDY", I.LARGE_CLOCK_HAND],
+    ["EXPLOSIVE_ROOM", I.EXPLOSIVE_BARREL], ["VENATOR_PUZZLE", I.ORNATE_HOURGLASS]]) {
+    const at = (options) => { const f = actor(t, [2347, 7371], { ...options, attributes: { [ROOM]: CASTLE_ROOM[name] } }); login(f); return f; };
+    assert.equal(status(at({}), CASTLE_ROOM[name]), 1, `${name}: still there`);
+    assert.equal(status(at({ items: [item] }), CASTLE_ROOM[name]), 2, `${name}: carried`);
+  }
+});
+
 test("castle map: every room with something in it is emptied by the quest, and all of them give a finished account's values", () => {
   const { EMPTIED_BY, entered, emptied, values } = rooms();
   const { CASTLE_ROOM } = require("../plugins/quests/bmr/CastleDoors.TheBloodMoonRises")(I);

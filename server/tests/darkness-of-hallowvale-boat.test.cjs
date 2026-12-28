@@ -443,14 +443,19 @@ test("Climb-up from the rock: to the wall top with myq3_outcrop_wall_climb and c
   assert.equal(p.getForceMovement().getReverseSpeed(), 150);
 });
 
-test("Climb-down from the wall top: the slide down with its leap line (rsprox 393 t285-286)", (t) => {
+test("Climb-down from the wall top: the slide down over 0/180 with no line, held six ticks (rsprox 239/4266 t779-785)", (t) => {
   const { p, seen } = player(t, STAGE.ARRIVED, { x: 3601, y: 3163, z: 1 });
   assert.equal(click(p, CLIMB_DOWN, [3602, 3163, 1]), true);
   assert.deepEqual(tile(p), [3605, 3163, 1]);
   assert.deepEqual(seen.anims, [4728]);
-  assert.deepEqual(seen.sounds.filter(([id]) => id === 2453), [[2453, 0]]);
+  assert.deepEqual(seen.sounds.filter(([id]) => id === 2453 || id === 2461), [[2453, 0], [2461, 53]]);
   assert.equal(p.getForceMovement().getReverseSpeed(), 180);
-  assert.deepEqual(seen.messages, ["You leap down the rocks."]);
+  assert.deepEqual(seen.messages, [], "no chat line (239/4266)");
+  assert.equal(p.getMovementQueue().isMovementBlocked(), true);
+  tick(5);
+  assert.equal(p.getMovementQueue().isMovementBlocked(), true, "still held at tick 5");
+  tick(1);
+  assert.equal(p.getMovementQueue().isMovementBlocked(), false, "released at tick 6, as the 180-cycle glide ends");
 });
 
 test("at 180 the boat is the Morytania fade trip to the dock, and the rock jump keeps the stage", (t) => {

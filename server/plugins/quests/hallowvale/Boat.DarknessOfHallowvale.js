@@ -679,9 +679,9 @@ module.exports = function attachBoat(context) {
     return climb(player, DOCK_ROCK, WALL_TOP, 512);
   }
 
-  /** Climb-down (rsprox 393 t285-286): a slide down, myq3_outcrop_wall_slide_down over 30/180 cycles, climb_wall once, and the leap line. */
+  /** Climb-down (rsprox 239/4266 t779-785, the newest recording of this rock): a slide down, myq3_outcrop_wall_slide_down over 0/180 cycles, climb_wall plus jump at delay 53, no line, held six ticks. The rev 231 recording (393 t285-286) has 30/180 and a leap line; the newer one plays without either. */
   function climbDownRock({ player }) {
-    return climb(player, WALL_TOP, DOCK_ROCK, 1536, { cycles: [30, 180], seq: SEQ.CLIMB_DOWN, sounds: [[SOUND.CLIMB, 0]], message: "You leap down the rocks." });
+    return climb(player, WALL_TOP, DOCK_ROCK, 1536, { cycles: [0, 180], seq: SEQ.CLIMB_DOWN, sounds: [[SOUND.CLIMB, 0], [SOUND.JUMP, 53]], ticks: 6 });
   }
 
   function climb(player, from, to, angle, down = null) {
@@ -693,12 +693,11 @@ module.exports = function attachBoat(context) {
     slide(player, to, down?.cycles ?? [0, 150], angle, down?.seq ?? SEQ.CLIMB);
     if (down) {
       for (const [sound, delay] of down.sounds) common.sound(player, sound, delay);
-      player.sendMessage(down.message);
     } else {
       common.sound(player, SOUND.CLIMB);
       common.sound(player, SOUND.CLIMB, 80);
     }
-    common.later(player, CLIMB_TICKS, () => {
+    common.later(player, down?.ticks ?? CLIMB_TICKS, () => {
       climbing.delete(player);
       lock(player, false);
     });

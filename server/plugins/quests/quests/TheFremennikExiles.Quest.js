@@ -3413,6 +3413,9 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     cancelPrisonEntry(player);
     TYPHOR_AFTERMATH_STAGED.delete(player);
   });
+  // A teleport that lands mid-entry ends it wherever it lands, including after the last step
+  // that checks the place (Brundt's talk at the entry's end), so no camera or click hold is left.
+  api.onCustomEvent("teleport:landed", ({ player } = {}) => { if (player) cancelPrisonEntry(player); });
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnItem(handleItemOnItem);

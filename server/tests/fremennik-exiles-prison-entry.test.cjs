@@ -281,7 +281,7 @@ for (const tick of [1, 2, 3, 4, 5, 6, 8, 11]) {
     settle(f, `death at tick ${tick}`);
   });
 }
-for (const tick of [2, 8]) {
+for (const tick of [2, 8, 11, 12, 13]) {
   test(`prison entry: a teleport ${tick} tick(s) in cancels the entry and holds nothing`, (t) => {
     const f = startEntry(t);
     ticks(tick);

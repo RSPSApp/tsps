@@ -34,6 +34,7 @@ let core;
 let I;
 let next = 7600;
 const easyDiaryDone = new WeakSet();
+const diaryTiersDone = new WeakMap();
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -47,6 +48,7 @@ before(async () => {
   PM.emitServerStartup({});
   PM.createApi("FremennikTrialsBardTest").onCustomEvent("diary:is-complete", (query) => {
     if (query.diary === "fremennik" && query.tier === "easy" && easyDiaryDone.has(query.player)) query.complete = true;
+    if (query.diary === "fremennik" && diaryTiersDone.get(query.player)?.includes(query.tier)) query.complete = true;
   });
 });
 after(() => PM.emitServerShutdown({}));
@@ -360,14 +362,14 @@ test("after the quest noted fish are not accepted, on the altar or in the menu",
   }
 });
 
-test("after the quest Summon raises one Fossegrimen, whose menu takes a fish and offers no permanent lyre", async (t) => {
+test("after the quest Summon raises one Fossegrimen, whose menu takes a fish", async (t) => {
   const f = fremennik(t, [I.LYRE, I.LYRE, I.RAW_MANTA_RAY, I.RAW_MANTA_RAY]);
   await objectOption(f, ALTAR, 1);
   for (let i = 0; i < 3 && !shown(f); i++) tick(f);
   assert.equal(shown(f).text, "What can I do for you?");
   await untilLine(f, "Can I help you with anything else?");
   await continueLine(f);
-  assert.deepEqual(shown(f).options, ["Present offering of a single fish.", "Nothing."]);
+  assert.deepEqual(shown(f).options, ["Present offering of a single fish.", "Ask about a permanent lyre enchantment.", "Nothing."]);
   await choose(f, "Present offering of a single fish.");
   await choose(f, "Raw shark.");
   assert.equal(shown(f)?.text, "You do not have a raw shark to offer.");
@@ -418,6 +420,91 @@ test("after the quest the altar clicked again, on any tick or on all of them, ta
   }
 });
 
+const PERMANENT_FISH = () => [I.RAW_SHARK, I.RAW_MANTA_RAY, I.RAW_SEA_TURTLE, I.RAW_BASS];
+const noted = (id) => core.ItemDefinition.forId(id).getNoteId();
+const stillNeeds = (shark, ray, turtle, bass) => `You still need to offer me ${shark} raw shark, ${ray} raw manta ray, ${turtle} raw sea turtle and ${bass} raw bass.`;
+
+async function askPermanent(f, cost) {
+  await objectOption(f, ALTAR, 1);
+  for (let i = 0; i < 3 && !shown(f); i++) tick(f);
+  await untilLine(f, "Can I help you with anything else?");
+  await continueLine(f);
+  await choose(f, "Ask about a permanent lyre enchantment.");
+  await untilLine(f, `But for you, I would have you offer me ${cost} raw shark`);
+  await continueLine(f);
+}
+async function present(f) {
+  await continueLine(f);
+  assert.deepEqual(shown(f).options, ["Present offering.", "Goodbye."]);
+  await choose(f, "Present offering.");
+  assert.equal(shown(f).text, "You present your offering.");
+  await continueLine(f);
+}
+
+test("a permanent lyre costs 1,000 of each fish, noted or not, over as many visits as it takes", async (t) => {
+  const f = fremennik(t, [I.LYRE]);
+  await askPermanent(f, 1000);
+  assert.equal(shown(f).text, stillNeeds(1000, 1000, 1000, 1000));
+  await present(f);
+  assert.match(shown(f).text, /unable to use the air you have offered me\.$/);
+  await continueLine(f);
+
+  const inventory = f.player.getInventory();
+  inventory.add(new core.Item(noted(I.RAW_SHARK), 1200), false);
+  inventory.add(new core.Item(noted(I.RAW_BASS), 300), false);
+  for (let i = 0; i < 2; i++) inventory.add(new core.Item(I.RAW_BASS, 1), false);
+  await askPermanent(f, 1000);
+  await present(f);
+  assert.equal(shown(f).text, `Many thanks for your offering. ${stillNeeds(0, 1000, 1000, 698)}`);
+  assert.deepEqual([held(f, noted(I.RAW_SHARK)), held(f, noted(I.RAW_BASS)), held(f, I.RAW_BASS)], [200, 0, 0], "no more than she needs");
+  assert.equal(held(f, I.LYRE), 1);
+  await continueLine(f);
+  assert.equal(shown(f), null);
+
+  for (const id of [I.RAW_MANTA_RAY, I.RAW_SEA_TURTLE]) inventory.add(new core.Item(noted(id), 1000), false);
+  inventory.add(new core.Item(noted(I.RAW_BASS), 698), false);
+  await askPermanent(f, 1000);
+  assert.equal(shown(f).text, stillNeeds(0, 1000, 1000, 698));
+  await present(f);
+  assert.match(shown(f).text, /^You have given me a worthy offering/);
+  await continueLine(f);
+  assert.equal(shown(f).text, "I offer you this enchantment as you have earned my favour.");
+  assert.deepEqual([held(f, I.LYRE), held(f, I.ENCHANTED_LYRE_I_)], [0, 1]);
+  assert.ok(f.anims.some((a) => a.id === 8315));
+  await continueLine(f);
+  assert.equal(shown(f), null);
+
+  // Lost, it is replaced for another plain lyre, without fish.
+  inventory.deleteNumber(I.ENCHANTED_LYRE_I_, 1);
+  await objectOption(f, ALTAR, 1);
+  for (let i = 0; i < 3 && !shown(f); i++) tick(f);
+  assert.match(shown(f).text, /^You do not have a lyre with you that I can enchant\./);
+  await continueLine(f);
+  inventory.add(new core.Item(I.LYRE, 1), false);
+  await objectOption(f, ALTAR, 1);
+  for (let i = 0; i < 3 && !shown(f); i++) tick(f);
+  assert.equal(shown(f).text, "I offer you this enchantment as you have earned my favour.");
+  assert.deepEqual([held(f, I.LYRE), held(f, I.ENCHANTED_LYRE_I_), held(f, noted(I.RAW_SHARK))], [0, 1, 200]);
+});
+
+test("each Fremennik Diary tier takes 200 of each fish off a permanent lyre, and paying needs no lyre", async (t) => {
+  const tiers = ["easy", "medium", "hard", "elite"];
+  for (let done = 1; done <= tiers.length; done++) {
+    const cost = 1000 - 200 * done;
+    const f = fremennik(t, []);
+    diaryTiersDone.set(f.player, tiers.slice(0, done));
+    for (const id of PERMANENT_FISH()) f.player.getInventory().add(new core.Item(noted(id), cost), false);
+    await askPermanent(f, cost);
+    assert.equal(shown(f).text, stillNeeds(cost, cost, cost, cost));
+    await present(f);
+    assert.match(shown(f).text, /^You have given me a worthy offering/);
+    assert.deepEqual(PERMANENT_FISH().map((id) => held(f, noted(id))), [0, 0, 0, 0]);
+    await continueLine(f);
+    assert.equal(shown(f), null);
+    assert.equal(held(f, I.ENCHANTED_LYRE_I_), 0);
+  }
+});
+
 test("during The Fremennik Exiles the altar uses that quest's Fossegrimen, and its sigil menu charges a lyre too", async (t) => {
   const f = fremennik(t, [I.LYRE, I.RAW_SHARK]);
   await objectOption(f, ALTAR, 1);
@@ -441,12 +528,21 @@ test("during The Fremennik Exiles the altar uses that quest's Fossegrimen, and i
   for (let i = 0; i < 3 && !shown(f); i++) tick(f);
   await untilLine(f, "Can I help you with anything else?");
   await continueLine(f);
-  assert.deepEqual(shown(f).options, ["Present offering of a single fish.", "Ask about V's Sigil.", "Nothing."]);
+  assert.deepEqual(shown(f).options, ["Present offering of a single fish.", "Ask about a permanent lyre enchantment.", "Ask about V's Sigil.", "Nothing."]);
   await choose(f, "Present offering of a single fish.");
   await choose(f, "Raw shark.");
   await new Promise(setImmediate);
   assert.deepEqual(f.messages, LYRE_ENCHANTED);
   assert.deepEqual([held(f, I.ENCHANTED_LYRE_2_), held(f, I.RAW_SHARK), held(f, I.LYRE)], [2, 0, 0]);
+  await continueLine(f);
+  // And enchants one for good.
+  for (const id of PERMANENT_FISH()) f.player.getInventory().add(new core.Item(noted(id), 1000), false);
+  f.player.getInventory().add(new core.Item(I.LYRE, 1), false);
+  await askPermanent(f, 1000);
+  await present(f);
+  await continueLine(f);
+  assert.equal(shown(f).text, "I offer you this enchantment as you have earned my favour.");
+  assert.deepEqual([held(f, I.LYRE), held(f, I.ENCHANTED_LYRE_I_)], [0, 1]);
 });
 
 test("the rock soup: each vegetable has its line and Lalli asks; the fourth item plays the done talk", async (t) => {

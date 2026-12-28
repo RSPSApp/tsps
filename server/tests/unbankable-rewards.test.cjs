@@ -63,6 +63,15 @@ for (const [where, box] of [["the bank", false], ["a deposit box", true]]) {
   });
 }
 
+for (const [where, box] of [["the bank", false], ["a deposit box", true]]) {
+  test(`${where}: some of the items, also with the lamp behind the ones that are banked (rsprox 242/900174 tick 5653)`, async (t) => {
+    const it = at(t, box, [LOBSTER, LOBSTER, LAMP]);
+    await depositAll(it, box);
+    assert.deepEqual([carried(it, LAMP), carried(it, LOBSTER), banked(it, LOBSTER)], [1, 0, 2]);
+    assert.deepEqual(it.messages, [SOME]);
+  });
+}
+
 test("a lamp banked before comes out, and does not go back", async (t) => {
   const it = at(t, false, [LOBSTER], [LAMP]);
   assert.equal(banked(it, LAMP), 1);

@@ -48,7 +48,10 @@ const UNBANKABLE = Object.freeze({
 });
 /** One item: rsprox 227/910249 ticks 5155-5156 (Varrock Museum lamps), 234/03275 tick 22383 (event lamp); Wiki, Lamp. */
 const REFUSED = "A magical force prevents you from banking this item!";
-/** Deposit inventory, said once: rsprox 243/976507 tick 139, and with nothing it can take, 243/920585 tick 12172. */
+/**
+ * Deposit inventory, said once: rsprox 242/900174 tick 5653 (the random events' lamp, behind 22 slots that are banked) and
+ * 243/976507 tick 139, and with nothing it can take, 243/920585 tick 12172.
+ */
 const SOME_REFUSED = "Some of your items cannot be stored in the bank.";
 const ALL_REFUSED = "Your items cannot be stored in the bank.";
 
@@ -58,11 +61,11 @@ function refuseBanking(event) {
   if (!refused(event.item)) return;
   event.allow = false;
   if (event.quiet) return;
-  if (!event.bulk || !event.container) {
+  if (!event.deposit) {
     event.player.sendMessage(REFUSED);
     return;
   }
-  const items = event.container.getValidItems();
+  const { items } = event.deposit; // what is banked already counts too
   if (items.find(refused) !== event.item) return;
   event.player.sendMessage(items.every(refused) ? ALL_REFUSED : SOME_REFUSED);
 }

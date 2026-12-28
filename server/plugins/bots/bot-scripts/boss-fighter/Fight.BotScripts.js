@@ -188,7 +188,11 @@ function turn(ctx, boss, skill, random = Math.random) {
   const visit = state.visit;
   const tick = read.tick();
   const me = read.getPlayer();
-  if (me.hitpoints <= 0) return;
+  if (me.hitpoints <= 0) {
+    // Dead on the way out is dead, not out.
+    visit.leaving = null;
+    return;
+  }
 
   Cues.remember(visit.memory, boss, { tick, myIndex: me.index, projectiles: read.getProjectiles(), graphics: read.getGraphics() }, skill, random);
   const { main, minions, attackers } = look(sdk, boss, visit, me, lairOf(boss, params), tick);

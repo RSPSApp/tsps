@@ -126,9 +126,10 @@ const bossFighter = {
   onStart(ctx) {
     const { sdk, state } = ctx;
     state.boss = bossTable(sdk.data, ctx.params.boss);
-    // The trip's list is what the player set out with. Started again part way through a trip, it keeps the fuller list.
+    // The trip's list is what the player carries as it starts. Started again part way through a trip, it keeps that trip's fuller list.
     const food = Supplies.foodCount(sdk);
-    if (!state.packed || food >= state.packedFood) {
+    const underWay = state.packed && (state.visit || state.needsRestock) && Supplies.foodIsFrom(sdk, state.packed);
+    if (!underWay || food >= state.packedFood) {
       state.packed = Supplies.packed(sdk);
       state.packedFood = food;
     }

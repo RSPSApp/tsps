@@ -41,6 +41,11 @@ The revision 241 cache supplies the variant sequences:
 | Zalcano ornament | 8330 | rockknocker_zalcano |
 | Trailblazer dragon/infernal, charged or depleted | 11821 | rockknocker_trailblazer |
 | Reloaded dragon/infernal, charged or depleted | 11822 | rockknocker_trailblazer_reloaded |
+| Echo | 8781 | rockknocker_league_trailblazer |
+
+The [Echo pickaxe](https://oldschool.runescape.wiki/w/Echo_pickaxe) has the same special. Rsprox recording **820**
+(Grid Master, ticks 4246 and 4392) shows it with sequence 8781 and sound 2655. The energy it takes there is 20%,
+in a mode with its own special attack perks; the 100% here is the Wiki's.
 
 ## Verification
 

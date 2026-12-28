@@ -1137,8 +1137,8 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   `smeltBars`) and the harpoon cooks what it catches (Cooking XP); the axe's chop is a tick and the harpoon's roll two
   ticks quicker, the pickaxe's 2-tick roll is Mining's table row, and the wielded harpoon fishes at any spot.
   Toggle on any tool switches the burning, smelting and cooking (the line is ours); the tools' speed is theirs and stays. The harpoon's speed and cooking apply only when it is the tool in use (wielded, or matched at a harpoon spot). With Endless Harvest two sets of logs burn (the extra log pays Woodcutting XP too) and the
-  doubled bars and cooked fish go to the bank with the Smithing or Cooking XP for both (Wiki; the cooking is by analogy). Not the crystal tools' special attacks the Wiki says they
-  inherit (the server has none for the Echo tools they copy); no recording of Trailblazer Reloaded exists.
+  doubled bars and cooked fish go to the bank with the Smithing or Cooking XP for both (Wiki; the cooking is by analogy). Their special attacks are
+  the Echo tools' they copy (the Wiki says they inherit the crystal tools'); no recording of Trailblazer Reloaded exists.
   A lost tool comes back from the Sage (Collect-items gives the held relic's `grants`, #7429).
 - **Endless Harvest** (tier 1): what Mining, Woodcutting and Fishing gather is doubled and banked
   (`storage:gather` with the skill: two go to the bank and the inventory gets nothing; an open
@@ -1177,14 +1177,15 @@ crystal tools with no requirement (the Echo pickaxe page: always a 2-tick cycle,
 this server's crystal pickaxe, which rolls every 3 ticks with a 1 in 4 chance of 2), and their
 Toggle option cycles the relic's modes (`league:<relic>-mode`, our messages). Each tool's own
 effects need the tool carried or wielded (Wiki); a relic's other effects (Lumberjack's sure fires,
-Animal Wrangler's Hunter and cooking ones) do not.
+Animal Wrangler's Hunter and cooking ones) do not. Wielded, they have the dragon tools' special attacks
+(Wiki): Rock Knocker, Lumber Up and Fishstabber, +3 to the skill for all the energy
+([pickaxe](../../docs/dragon-pickaxe.md), [axe](../../docs/dragon-axe.md), [harpoon](../../docs/dragon-harpoon.md)).
 
 - **Power Miner** (tier 1): a failed swing's second 50% chance (`mining:attempt`), ore straight
   to the bank (`storage:gather`), a rock that stands until its fourth ore
-  (`mining:deplete-rock`; counted per rock for everyone who mines it: ours; the Wiki's
-  mining-glove stacking is not modelled, gloves are not here), and the toggles: ore smelted into
-  its bar (`smithing:bar-for-ore`: the furnace recipe whose main ore it is, its other ingredients
-  waived, so a copper ore alone makes a bronze bar: ours) with the Smithing XP whatever the
+  (`mining:deplete-rock`; counted per rock for everyone who mines it: ours; an ore mining gloves
+  save is on top of the four, so expert gloves make seven at most, as on the Wiki), and the toggles: ore smelted into
+  the relic's bar (`smithing:bar-for-ore`, `smeltBars`: iron becomes steel, the other ingredients waived) with the Smithing XP whatever the
   level, and gems cut (`crafting:cut-gem`) with the Crafting XP. Coal, never a recipe's main
   ore, is banked as it is.
 - **Lumberjack** (tier 1): a failed chop's second 50% chance (`woodcutting:attempt`), logs

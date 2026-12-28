@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/Leagues V - Raging Echoes",
+  "note": "2026-12-28, branch fix/echo-tool-specials (issue #5586, one part): the Echo axe, pickaxe and harpoon have their special attacks (Lumber Up, Rock Knocker, Fishstabber), with the animations, graphics and sounds of rsprox.net recordings 3275, 820, 101 and 127, and so do Trailblazer Reloaded's copies of them (server/docs/leagues.md). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/combat/specials/DragonAxe.SpecialAttack.js",
+    "server/plugins/combat/specials/DragonPickaxe.SpecialAttack.js",
+    "server/plugins/combat/specials/DragonHarpoon.SpecialAttack.js"
+  ]
+}

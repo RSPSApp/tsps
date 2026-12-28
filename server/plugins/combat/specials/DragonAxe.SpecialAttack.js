@@ -72,6 +72,8 @@ module.exports = function registerDragonAxeSpecialAttack(api) {
       ItemIdentifiers.CRYSTAL_FELLING_AXE,
       ItemIdentifiers.CRYSTAL_FELLING_AXE_INACTIVE_,
       ItemIdentifiers._3RD_AGE_FELLING_AXE,
+      ItemIdentifiers.ECHO_AXE, // the dragon axe's animation and graphic: rsprox 3275 ticks 4879, 29992
+      50003, // Trailblazer Reloaded's axe, a custom item over the Echo one
     ],
     drainAmount: DRAIN,
     strengthMultiplier: 1,

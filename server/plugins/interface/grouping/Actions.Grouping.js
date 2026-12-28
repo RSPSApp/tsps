@@ -78,7 +78,8 @@ function mirror(player, group, account) {
 /**
  * Mirrors everyone involved and emits "grouping:changed" { type, profile, groupId, group, actor,
  * target, players }: group is the snapshot after the change (before it, for "disbanded"), actor and
- * target are account names, and players is every logged-in player whose view of it changed.
+ * target are account names, targetName is the name the group shows for the target (also once they are
+ * out of it), and players is every logged-in player whose view of it changed.
  */
 function changed(type, group, actor, target, others = [], profile = group.profile) {
   const accounts = new Set([...group.members, ...group.invites.keys(), ...others]);
@@ -94,6 +95,7 @@ function changed(type, group, actor, target, others = [], profile = group.profil
   api.emitCustomEvent(CHANGED_EVENT, {
     type, profile, groupId: group.id, group: Members.snapshot(group), players,
     actor: actor == null ? null : Members.keyOf(actor), target: target == null ? null : Members.keyOf(target),
+    targetName: target == null ? null : Members.nameOf(target),
   });
 }
 

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Shadow of the Storm",
+  "note": "2026-12-26, branch fix/shadow-of-the-storm-rsprox-parity: with the dyed sword the player's \"Don't worry. I'm here to kill the demon! This is the demon-slaying sword Silverlight, ...\" is one line (rsprox.com 6fda120df59944eb819955286a075c63 t3277, db1de8c79abf40dcbc4a6e81251646b3 t13737), Badden says \"Alright!\" (6fda120d t4331, db1de8c7 t14059) and Matthew's \"*gulp*\" has an empty row after it (db1de8c7 t14256)."
+}

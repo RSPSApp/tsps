@@ -313,6 +313,28 @@ test("Craft-rune in a full pack with Rune-picking on: the runes go into the pouc
   }
 });
 
+test("combination runes in a full pack with Rune-picking on: the runes go into the pouch, and the slot to the stone", async (t) => {
+  const Pouch = require("../plugins/items/runepouch/Common.RunePouch"), ESSENCE = item(Shared.ITEM.ESSENCE);
+  // [picking on, what the pouch holds, whether the craft goes through]
+  for (const [on, held, goes] of [
+    [true, 100, true], [false, 100, false], [true, 0, false], [true, Pouch.MAX_AMOUNT - 1, true], [true, Pouch.MAX_AMOUNT, false],
+  ]) {
+    const why = `picking ${on}, ${held} held`;
+    const f = actor(t, { altar: "air", items: [essence(1), [I.FIRE_RUNE, 20], [I.RUNE_POUCH, 1], [I.BRONZE_DAGGER, 25]], worn: [I.BINDING_NECKLACE] });
+    assert.equal(f.p.getInventory().getFreeSlots(), 0);
+    f.p.setAttribute(Pouch.RUNES_ATTRIBUTE, [held ? [I.SMOKE_RUNE, held] : null, null, null]);
+    f.p.getPacketSender().sendVarbit(Pouch.varbit("take_runes_toggle"), on ? 1 : 0);
+    imbue(f);
+    const before = f.xp();
+    chance(t, [0.99]);
+    await use(f, I.FIRE_RUNE);
+    const after = [Pouch.amountOf(f.p, I.SMOKE_RUNE), f.has(I.SMOKE_RUNE), f.has(POLY.elemental()), f.has(ESSENCE), f.has(I.FIRE_RUNE)];
+    assert.deepEqual(after, goes ? [held + 1, 0, 1, 0, 19] : [held, 0, 0, 1, 20], why);
+    assert.equal(f.messages.includes("Not enough space in your inventory."), !goes, why);
+    near(f.xp() - before, goes ? 8.5 : 0, why);
+  }
+});
+
 test("the Great Guardian takes them for 3 energy of the altar's kind and 5 experience a stone", async (t) => {
   for (const kind of ["elemental", "catalytic"]) {
     const f = actor(t, { altar: null, items: [[POLY[kind](), 10]] });

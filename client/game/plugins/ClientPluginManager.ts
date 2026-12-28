@@ -42,6 +42,8 @@ export interface GpuSettings {
     fxaa: boolean;
     /** Draw distance in tiles. */
     drawDistance: number;
+    /** False draws map areas that have nothing to do with the player's (render/MapAreas.ts). */
+    hideUnrelatedMaps?: boolean;
     /** Frame-rate cap; 0 for none. */
     fpsLimit: number;
     /** The shaders' u_colorBanding: 255 is smooth, lower rounds colours into fewer steps. */

@@ -1,4 +1,4 @@
-﻿// Run after `yarn build`: node --test tests/theatre-of-blood.test.cjs
+// Run after `yarn build`: node --test tests/theatre-of-blood.test.cjs
 const assert = require('node:assert/strict');
 const { test, before, beforeEach } = require('node:test');
 
@@ -148,7 +148,7 @@ function fakePlayer(name) {
     },
     performGraphic() {},
     setUntargetable(value) { p.untargetable = value; },
-    getCombat: () => ({ reset() {} }),
+    getCombat: () => ({ reset() {}, getHitQueue: () => ({ clear() {} }) }),
     setRenderAnimations(value) { p.render = value; },
     getUpdateFlag: () => ({ flag() {} }),
     setSpecialPercentage() {},
@@ -603,7 +603,7 @@ test('the leader starts the fight at the barrier; the dead wait in the jail unti
   assert.ok(bob.messages.includes('You must stay and fight!'));
   raid.room.complete();
   assert.equal(raid.member(ann).jailed, false);
-  assert.deepEqual([ann.location.getX(), ann.location.getY()], [3186, 4446], 'back where they crossed');
+  assert.deepEqual([ann.location.getX(), ann.location.getY()], [3191, 4445], "up on the room's own tile");
   assert.equal(ann.hp, 99, 'restored');
   raid.dispose();
 });
@@ -896,6 +896,26 @@ test('Verzik: her phase 3 hazards stop once she dies, and her webs are cleared',
   ticks(3);
   assert.deepEqual(hurtAgain, ['green ball'], 'alive, the green ball does land');
   raid.dispose();
+});
+
+test('Verzik: dying while she spins her webs ends the volley', (t) => {
+  const { raid, players: [solo] } = startRaid(['Webbed']);
+  const room = raid.buildRoom('VERZIK');
+  Object.assign(room, { verzik: fakeVerzik(), phase: 3, stage: 'started', transition: false });
+  Object.assign(raid.member(solo), { roomKey: 'VERZIK', inFight: true });
+  room.animate = () => {};
+  room.despawn = () => {};
+  const shot = [];
+  room.shootWeb = (tile) => { Shared.covers(room.verzik, tile); shot.push(tile); };
+  room.spinWebs();
+  ticks(5);
+  const before = shot.length;
+  assert.ok(before > 0, 'the volley is under way');
+  room.die();
+  // Past the volley's end: her body is gone 8 ticks after the blow, and aiming from it would throw.
+  ticks(40);
+  assert.equal(room.verzik, null);
+  assert.equal(shot.length, before, 'no web is shot by a dead Verzik');
 });
 
 test('the Dawnbringer: dropped for a teammate, and dropped on death', (t) => {
@@ -2547,8 +2567,9 @@ test('the solo raid\'s Verzik: Pulsate and the staff\'s own spell pass her cap b
   class DawnbringerCombatMethod {}
   const landed = ({ spell = null, method = {} }) => {
     let total = 40;
+    const part = { getDamage: () => total, setDamage: (value) => { total = value; } };
     Entry._test.modifyVerzikHit({ npc: boss, hit: {
-      getSpell: () => spell, getCombatMethod: () => method, getTotalDamage: () => total, setTotalDamage: (value) => { total = value; },
+      getSpell: () => spell, getCombatMethod: () => method, getHits: () => [part], updateTotalDamage() {},
     } });
     return total;
   };

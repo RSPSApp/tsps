@@ -94,7 +94,7 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
     removeNpc(npc) { removed.push(npc); },
     getItemOnGroundManager: () => ({ registerLocation(player, item, location, area, options) {
       groundSpawns.push({ itemId: item.getId?.() ?? item.id, x: location.getX(), y: location.getY(), despawnDelay: options?.despawnDelay });
-    }, getGroundItem: () => null }),
+    }, getGroundItem: () => null, ownedBy: () => [] }),
     onBeforeObjectInteraction(fn) { hooks.beforeObject.push(fn); },
     sendMultiChatboxPrompt(player, title, ...options) { prompts.push({ title, yes: options[1], no: options[3] }); },
     onPlayerLogin(fn) { hooks.logins.push(fn); },
@@ -103,6 +103,15 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
     onNpcDeath(fn) { hooks.deaths.push(fn); },
   }, { get(target, key) { return target[key] ?? (() => {}); } });
 
+  // Current Affairs plays its talks through NpcDialogues' own event: the steps it would play.
+  hooks.custom.set('npc-dialogue:start', [(request) => {
+    const { page, variant } = request.variant ?? {};
+    const steps = runtime.loadTranscripts({ core })?.[page]?.variants?.[variant];
+    if (!steps || !['Current Affairs', 'Arhein', 'Mayor of Catherby'].includes(page)) return;
+    transcripts.push({ npcId: request.npcId, page, variant });
+    playedDialogues.push(request.select ? request.select(steps) : steps);
+    request.handled = true;
+  }]);
   runtime.startTranscript = (apiArg, player, npcId, page, variant) => {
     transcripts.push({ npcId, page, variant });
     return true;
@@ -131,7 +140,7 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
   const attrs = new Map(), inventory = new Map(), varbits = new Map(), messages = [];
   const skillLevels = { getMaxLevel: (skill) => levels[skill.name] ?? 99, getCurrentLevel: (skill) => levels[skill.name] ?? 99 };
   let location = new core.Location(2803, 3430, 0);
-  const movement = { blocked: false, reset() { return this; }, setBlockMovement(value) { this.blocked = value; return this; } };
+  const movement = { getLastMoveCycle: () => -1000, blocked: false, reset() { return this; }, setBlockMovement(value) { this.blocked = value; return this; } };
   const sailing = { boats: [], activeBoatSlot: undefined };
   const hits = [], packets = [];
   const equipped = new Map();
@@ -139,6 +148,7 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
     sendVarbit(id, value) { varbits.set(id, value); return sender; },
     sendConfig(id, value) { varbits.set(id, value); return sender; },
     getVarbit(id) { return varbits.get(id) ?? 0; },
+    getVarp: () => 0, getOpenSubInterfaces: () => [], hasInputPrompt: () => false, getChatboxGroupId: () => -1,
     sendCameraMoveTo(...args) { packets.push(['moveTo', ...args]); return sender; },
     sendCameraLookAt(...args) { packets.push(['lookAt', ...args]); return sender; },
     sendCameraMoveArc(...args) { packets.push(['moveArc', ...args]); return sender; },
@@ -167,10 +177,11 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
     getAttribute: (key) => attrs.get(key), setAttribute(key, value) { attrs.set(key, value); },
     getPacketSender: () => sender, getFrameUpdater: () => null, sendMessage(message) { messages.push(message); },
     getInventory: () => inventoryApi,
-    getEquipment: () => ({ get: (slot) => ({ getId: () => equipped.get(slot) ?? -1 }), getItems: () => [], hasItem: () => equipped.size > 0, refreshItems() {} }),
+    getEquipment: () => ({ get: (slot) => ({ getId: () => equipped.get(slot) ?? -1 }), getItems: () => [], hasItem: () => equipped.size > 0, getAmount: () => 0, refreshItems() {} }),
+    getBanks: () => [],
     getSpellbook: () => ({ getInterfaceId: () => 218 }), getWeapon: () => ({ getCategory: () => 0 }),
     getSailing: () => sailing,
-    getMovementQueue: () => movement,
+    getMovementQueue: () => movement, getInterfaceId: () => -1, getCreationMenu: () => null,
     setUntargetable() {},
     performAnimation(animation) { player.animation = animation; },
     getCombat: () => ({ reset() {}, getHitQueue: () => ({ addPendingDamage(list) { hits.push(...list); } }) }),
@@ -187,7 +198,8 @@ function makeHarness(pluginFile, levels = {}, extraPlugins = []) {
           boxes.push(text.replace(/<br>/g, ' '));
         } else if (typeof entry.text === 'string') boxes.push(entry.text);
       }
-    }, reset() {}, isActive: () => false }),
+    }, reset() {}, isActive: () => false, getOwner: () => undefined }),
+    getTeleportSerial: () => 0,
   };
   const emit = (name, event = {}) => api.emitCustomEvent(name, { player, ...event });
   const action = (npcId, stepId, extra = {}) => { const event = { player, npcId, stepId, ...extra }; api.emitCustomEvent('npc-dialogue:action', event); return event; };
@@ -229,6 +241,8 @@ test('Current Affairs moves its stages and flags where rsprox 3467 does, and gat
   assert.equal(h.hooks.conditions[0]({ player: h.player, npcId: N.ARHEIN, stepId: 'mNhEI-' }), false);
 
   h.emit('npc-dialogue:hook', { npcId: N.ARHEIN, hook: 'quest:current-affairs:start' });
+  assert.equal(h.quest.getStage(h.player), 0);
+  shown(h.line(N.ARHEIN, "Thanks for the warning. I'll head over and see what I can do."));
   assert.equal(h.quest.getStage(h.player), 5);
 
   shown(h.line(N.COUNCILLOR_CATHERINE, 'Wait... What?'));
@@ -239,6 +253,7 @@ test('Current Affairs moves its stages and flags where rsprox 3467 does, and gat
   assert.equal(h.inventory.get(I.FORM_CR_4P), 1);
   assert.notEqual(h.varbits.get(18285), 1, '18285 waits for the hand-in');
 
+  h.attrs.set('current-affairs:form-answers', '00200201');
   h.action(N.COUNCILLOR_CATHERINE, '-1ABR0', { kind: 'message' });
   assert.equal(h.varbits.get(18285), 1, '18285 as Catherine takes the form');
   assert.equal(h.inventory.get(I.FORM_CR_4P), 0);
@@ -268,9 +283,9 @@ test('Current Affairs moves its stages and flags where rsprox 3467 does, and gat
   shown(h.line(N.ARHEIN, "I'll head over there right away."));
   assert.equal(h.quest.getStage(h.player), 25);
 
+  h.quest.setStage(h.player, 30); // the audit passed (its own test below)
   const form2 = h.action(N.COUNCILLOR_CATHERINE, 'gAbCv_', { kind: 'message' });
   assert.deepEqual(form2.box, { items: [I.FORM_7R4_5H] });
-  assert.equal(h.quest.getStage(h.player), 30);
   assert.equal(h.inventory.get(I.FORM_7R4_5H), 1);
   assert.equal(h.varbits.get(18289), 1);
 
@@ -398,7 +413,8 @@ test('Current Affairs first talk to Arhein introduces him and sets arhein_met (r
 
   h.line(N.ARHEIN, steps[2].npc).before?.();
   assert.equal(h.varbits.get(18283), 1);
-  assert.equal(talk(), false, 'met: the page\'s "Hello again!" variant plays');
+  assert.equal(talk(), true);
+  assert.equal(h.playedDialogues.at(-1)[0].npc ?? h.playedDialogues.at(-1)[0].text, 'Hello again!', 'met: the page\'s own opening');
 });
 
 test("Current Affairs: after the quest Arhein plays his own page, without the quest's menus", () => {
@@ -431,7 +447,8 @@ test("Current Affairs: after the quest Arhein plays his own page, without the qu
 
   // Without the duck, Quest Helper's replacement branch from the quest page.
   h.inventory.set(I.CURRENT_DUCK, 0);
-  assert.equal(h.hooks.namedNpcs.get('Arhein')['Talk-to']({ player: h.player, npcId: N.ARHEIN }), false);
+  assert.equal(h.hooks.namedNpcs.get('Arhein')['Talk-to']({ player: h.player, npcId: N.ARHEIN }), true);
+  assert.equal(h.transcripts.at(-1).variant, 'going-with-the-flow-talking-to-arhein-without-the-duck');
 });
 
 test('Current Affairs boxes, the charcoal refusal, the catch and the consult follow rsprox 3467', () => {
@@ -461,8 +478,6 @@ test('Current Affairs boxes, the charcoal refusal, the catch and the consult fol
   h.inventory.set(I.TINY_NET, 1);
   h.inventory.set(I.MAYORAL_FISHBOWL, 1);
   h.hooks.genericObjects[0]({ player: h.player, objectId: h.core.ObjectIdentifiers.AQUARIUM, clickType: 1 });
-  assert.equal(h.inventory.get(I.MAYOR_OF_CATHERBY) ?? 0, 0, 'the net goes in a tick later');
-  h.tick();
   assert.equal(h.inventory.get(I.MAYOR_OF_CATHERBY), 1);
   assert.equal(h.inventory.get(I.MAYORAL_FISHBOWL), 0);
   assert.equal(h.player.animation.getId(), 827);
@@ -490,6 +505,7 @@ test("Current Affairs: Arhein's mayor boxes stay item boxes beside Merlin's Crys
     ['../plugins/quests/quests/MerlinsCrystal.Quest']);
   const N = h.core.NpcIdentifiers, I = h.core.ItemIdentifiers;
   const pages = [{ page: "Merlin's Crystal" }, { page: 'Current Affairs' }];
+  h.inventory.set(I.MAYOR_OF_CATHERBY, 1);
   for (const stepId of ['-eMfrk', 'N4WcCZ']) {
     const event = h.action(N.ARHEIN, stepId, { kind: 'message', step: { type: 'message', id: stepId },
       text: 'You show Arhein the mayor.', pages, playing: { page: 'Current Affairs' } });

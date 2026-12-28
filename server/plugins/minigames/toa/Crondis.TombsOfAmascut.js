@@ -28,7 +28,8 @@
  *   8: 4 (15). Filling: anim 827 and 6522 delayed 10. A fill below half energy gives 25% more and
  *   "While you're there..." (223/00014 ticks 186, 319: 47% and 17%; not at 51% or 72%).
  * - Watering: 827, sounds 6534 and 6516 delayed 15, hitsplat 11 with the amount on the palm's bar
- *   (type 11, out of 120); its stage at each quarter (223/00014 tick 198, 235/03431 tick 114).
+ *   (type 11, out of 120), which is over the palm every other tick from the first, empty until watered; the boss
+ *   HUD counts the water, from 0/175 (3 private captures). Its stage at each quarter (223/00014 tick 198, 235/03431 tick 114).
  *   100 is "a lot...!", 85 and 50 are "a reasonable amount." (235/03429 tick 272, 223/00014 tick 172).
  *   The "Water" option lands a tick later than using the container does, at every matched gap
  *   (op1 3 samples, item-on 15; the Wiki's "this saves 1 tick on each interaction").
@@ -51,6 +52,8 @@
  *   player with no water gets no line).
  * - A trap's hit plays the player's own block pose (52 live hits: block, spear, shield or parry,
  *   following the weapon) and spills the water as a filtered spam line (10 of 10 captures).
+ * - A failed attempt leaves the container in the inventory, emptied: the capture's stays through the reset and goes as
+ *   the raid is left, with nothing sent for the pair on the floor, and the next attempt's 16 trap hits spill nothing.
  * Wiki (numbers):
  * - 175 water and 125 for each extra player. 2025 recordings agree for solo (100 fills 69/120: 234/00844,
  *   234/03280, 235/03431); the 2024 party recordings show the old 200 a player.
@@ -132,6 +135,7 @@ const SOUND_DELAY = { FILL: 10, SPILL: 10, PALM: 15, SPEAR: 14 };
 const SOUND_RADIUS = { ACID: 14, SPEAR: 5, CROCODILE_BITE: 4, CROCODILE_DEATH: 8 };
 const SPLAT = { WATER: { mine: 11, others: 11 }, BITE: { mine: 15, others: 15 } };
 const PALM_BAR = { id: 11, width: 120 };
+const PALM_BAR_PERIOD = 2;
 // Each corner spawns every 46-50 ticks; the first after a reset 10 sooner (OpenRune). Wiki: at most
 // 8, biting every 7 ticks, going for anyone carrying water within reach, then a watered palm, then
 // anyone without a container who hit them.
@@ -157,7 +161,15 @@ const SPILL_MESSAGE = "Water spills out of your container.";
 const PERFECT = "Perfect Crondis";
 const PERFECT_TICKS = 100;
 
+const PATH_TRACK = 733;
+const AMBIENCE_TRACK = 730;
+
 class CrondisPuzzleRoom extends Raid.Room {
+  /** `toa_path_crondis` while the challenge is on; the ambience before it and once it is beaten, as live. */
+  getMusicTrack() {
+    return this.isStarted() ? PATH_TRACK : AMBIENCE_TRACK;
+  }
+
   build() {
     const { NpcIdentifiers } = Shared.core();
     this.water = new Map();
@@ -167,7 +179,7 @@ class CrondisPuzzleRoom extends Raid.Room {
     this.acid = [];
     this.crocodiles = new Set();
     this.recentHits = new Map();
-    this.floorContainers = new Map();
+    this.floorContainers ??= new Map(); // a failed attempt leaves them lying
     this.steps = new Map();
     for (const tile of STATUE_SOUTH) this.setObject(STATUE, { ...tile, z: 0 }, 10, 0);
     for (const tile of STATUE_NORTH) this.setObject(STATUE, { ...tile, z: 0 }, 10, 2);
@@ -191,15 +203,27 @@ class CrondisPuzzleRoom extends Raid.Room {
   }
 
   onPlayerArrive(player) {
-    this.placeContainers(player);
+    // Back from a logout after the party grew the palm: the container goes, as it did for everyone else.
+    if (this.isCompleted()) player.getInventory().delete(CONTAINER, 28);
+    else this.placeContainers(player);
   }
 
-  /** Each player sees their own pair of containers to pick up (untradeables only show to their owner). */
+  /**
+   * Each player sees their own pair of containers to pick up (untradeables only show to their owner). The pair belongs to
+   * the name, as the raid knows a member who logs back in (`rejoin`): a new Player finds the pair still lying.
+   */
   placeContainers(player) {
     const { ItemOnGroundManager, Item } = Shared.core();
+    const name = player.getUsername();
+    if (this.floorContainers.has(name)) return;
     const items = CONTAINER_TILES.map((tile) =>
       ItemOnGroundManager.registerLocation(player, new Item(CONTAINER, 1), Shared.loc(tile, 0), this.area));
-    this.floorContainers.set(player, items);
+    this.floorContainers.set(name, items);
+  }
+
+  /** The HUD counts the water, from 0/175: the palm itself never holds less than 1 hitpoint (see `updatePalm`). */
+  hudValues(player) {
+    return { ...super.hudValues(player), current: this.watered };
   }
 
   onStart() {
@@ -215,6 +239,7 @@ class CrondisPuzzleRoom extends Raid.Room {
     if (Shared.cycle() - this.startCycle < PERFECT_TICKS) this.raid.completeTask(PERFECT);
     this.killCrocodiles();
     this.clear();
+    this.removeContainers();
     for (let y = 0; y < 3; y++) this.setObject(-1, { x: END_BARRIER.x, y: END_BARRIER.y + y, z: 0 }, 10);
   }
 
@@ -226,7 +251,6 @@ class CrondisPuzzleRoom extends Raid.Room {
     }
     this.build();
     for (const corner of this.corners) corner.ticks -= CROCODILE_RESET_SOONER;
-    for (const player of this.roomPlayers()) this.placeContainers(player);
   }
 
   clear() {
@@ -234,14 +258,18 @@ class CrondisPuzzleRoom extends Raid.Room {
     this.crocodiles.clear();
     this.acid = [];
     this.steps.clear();
-    for (const player of this.roomPlayers()) player.getInventory().delete(CONTAINER, 28);
     this.water.clear();
-    const { ItemOnGroundManager } = Shared.core();
-    for (const items of this.floorContainers.values()) for (const item of items) ItemOnGroundManager.deregister(item);
-    this.floorContainers.clear();
     for (const tiles of [WATERFALL_SOUTH, WATERFALL_NORTH]) {
       tiles.forEach((tile) => this.setObject(WATERFALL_FULL, { ...tile, z: 0 }, 10, tiles === WATERFALL_SOUTH ? 0 : 2));
     }
+  }
+
+  /** Only a grown palm takes the containers back; leaving the raid takes them too (`Raid.registerRaidItems`). */
+  removeContainers() {
+    for (const player of this.roomPlayers()) player.getInventory().delete(CONTAINER, 28);
+    const { ItemOnGroundManager } = Shared.core();
+    for (const items of this.floorContainers.values()) for (const item of items) ItemOnGroundManager.deregister(item);
+    this.floorContainers.clear();
   }
 
   /** They die a few ticks after the palm is grown (235/03431 tick 145). */
@@ -331,6 +359,11 @@ class CrondisPuzzleRoom extends Raid.Room {
     this.updatePalm();
   }
 
+  showPalmWater() {
+    this.palm.setDisplayedHealth({ current: this.watered, max: this.goal, bar: PALM_BAR });
+    this.palm.showHealthBar();
+  }
+
   /** A splat on the palm that changes nothing: its water is `watered`, shown on its own bar. */
   palmSplat(amount, splat) {
     this.palm.showHitsplat(amount, splat, { current: this.watered, max: this.goal, bar: PALM_BAR });
@@ -418,6 +451,8 @@ class CrondisPuzzleRoom extends Raid.Room {
     for (const items of this.floorContainers.values()) for (const item of items) item.setTick(0);
     if (!this.isStarted()) return;
     const now = Shared.cycle();
+    // Live puts the palm's water bar over it every other tick from the first, empty until it is watered.
+    if ((now - this.startCycle) % PALM_BAR_PERIOD === 1) this.showPalmWater();
     this.acid = this.acid.filter((trail) => now - trail.born <= ACID_TIMING.HIT_BASE_TICKS + Math.floor(ACID_TIMING.TILES / ACID_TIMING.TILES_PER_TICK));
     for (const player of this.challengePlayers()) for (const trail of this.acid) this.checkAcid(player, trail, now);
     if (--this.acidTicks <= 0) {
@@ -769,11 +804,17 @@ function describeEncounters({ npcIds }) {
   for (const id of [N.CROCODILE_5]) npcIds.add(id);
 }
 
+/** Back from a logout with the party gone on: the container stays behind, as everyone else's did. */
+function rejoined({ raid, player }) {
+  if (raid.roomKey !== "CRONDIS_PUZZLE") player.getInventory().delete(CONTAINER, 28);
+}
+
 module.exports = function registerCrondisPuzzle(api) {
   Shared.bind(api);
   api.onCustomEvent("bestiary:encounters", describeEncounters);
   Raid.registerRoom("CRONDIS_PUZZLE", CrondisPuzzleRoom);
   Raid.registerRaidItems(CONTAINER);
+  api.onCustomEvent("toa:rejoined", rejoined);
   Shared.onObject(api, "Waterfall", useWaterfall);
   api.onNpcInteraction("<col=00ffff>Palm of Resourcefulness</col>", { Water: waterPalm });
   api.onItemOnNpc(containerOnPalm);

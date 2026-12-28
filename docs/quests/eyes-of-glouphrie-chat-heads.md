@@ -26,7 +26,8 @@ recording with a line of this quest.
   world 367): ticks 1419-1433 with the crystal saw in hand, 1525-1541 with neither saw nor seed, where the seed is shown in an item box
   (1536). With the saw in hand he is asked about it after "How are your researches going?", as there; the transcript never gets to that part.
   Live's words for the first question are "I found a seed and was able to make this saw from it. Do you know anything about it?".
-- **On that page, still 589,** as no public recording shows them: the answers of a player who left the saw or has only the seed, and the teleport.
+- **On that page, still 589,** as no public recording shows them: the answers of a player who left the saw or has only the seed, the teleport,
+  and what he says about the bowl of water on his table.
 - Each of the 105 lines without a head was also searched for by its words on rsprox.com and rsprox.net (2026-12-23). No further recording of
   this quest came up: the only hits are stock phrases in other talks ("What do you mean?", "Thanks!", "Oh yes...").
 - What live sends through every talk and is not sent here: the `busy` varbit (12393; for example dcbee996 533-647, 843-1327, 1460-1578 and 2666-2731).

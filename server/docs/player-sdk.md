@@ -93,7 +93,8 @@ Names in the lists below describe operations. Use the grouped signatures in the
   and other transports this player meets the requirements of (legs of `walk` tiles and
   `transport`s; `needs-requirements` lists what the only ways need). `clickTransport(transport)`
   clicks a planned transport's loc or NPC. `isDoorTemporarilyBlocked` and `blockDoorTemporarily`
-  let `walkTo` route around a door that would not open, as in rs-sdk.
+  let `walkTo` route around a door that would not open, as in rs-sdk. A crossing (a shortcut, a boat) that did nothing on two walks
+  is planned round for the next 15 minutes while there is another way.
 - **Raw actions**, one client message each: `sendWalk`, `sendInteractLoc`,
   `sendInteractNpc`, `sendInteractPlayer`, `sendTalkToNpc`, `sendPickup`, `sendUseItem`,
   `sendUseEquipmentItem`, `sendDropItem`, `sendUseItemOnItem`, `sendUseItemOnLoc`,
@@ -163,7 +164,7 @@ trying again. `collectGEOffer` and `collectGE` succeed when every part was seen 
 `getGEState()` is built from the packets: the offers come with the exchange or the collection box, so until one was opened since login
 `offersKnown` is false and the empty `offers` says nothing; closed, they stay as last sent (a completion is sent to a closed screen too).
 Onboarding: `skipTutorial`, which in tsps answers a new account's first-login screens (the
-character designer, Ironman setup, an unstarted league tutorial) as the MCP's `login` does.
+Set display name screen, the character designer, Ironman setup, an unstarted league tutorial) as the MCP's `login` does.
 Waits: `waitForSkillLevel`, `waitForInventoryItem`, `waitForIdle`.
 
 `walkTo(x, y, tolerance?, { z?, run?, timeoutTicks? })` goes anywhere a player can walk to. On
@@ -183,7 +184,7 @@ with `needs_requirements`, naming the ship and its fare. A door or gate whose cl
 only with `walkTo(..., { stopOnQuestion: true })`, which also clicks through what is said before a question; without it
 the walk closes the question and goes another way, as it always has. A warning screen (Shantay Pass, a dark cellar) is
 answered Yes on the way, except one that leads from outside the Wilderness into it, and the one into the dark Lumbridge
-Swamp Caves without a lit light: those are closed, and a script that means to go reads it with `queries.getWarning()` and answers it with `answerWarning()`.
+Swamp Caves without a light source (an abyssal lantern counts only worn): those are closed, and a script that means to go reads it with `queries.getWarning()` and answers it with `answerWarning()`.
 
 This is rs-sdk's whole `PlayerActions` set. Only its connection methods are left out, since
 there is no connection to manage. `bot` is open-ended: methods and modules are added
@@ -242,14 +243,14 @@ TSPS's own definitions (static) or the packets the client is sent:
 1. **Done:** `sdk.data.server.skillMethods({ skill, level })`, every method of all 24 skills from the skill plugins' own tables (combat rows also carry `needs`, the Slayer gear a monster asks for, from slayer-gear.json and slayer-finishers.json, and the witchwood icon and insulated boots CaveHorror.Slayer and Killerwatt.plugin enforce; Slayer task rows `replacesTasks`; a row that makes more than one item an action says how many in `makes`, the least where the number is random, with the most in `makesMax`)
    (rows built by `scripts/player-sdk-skill-methods.cjs` and written to `plugins/player-sdk/data/skill-methods.json` by `scripts/player-sdk-data.cjs`; Prayer lists burying, the Chaos altar's offerings as `kind: "offer"` rows from `bone-altars.json`,
    and the Ectofuntus chain: grinding bonemeal at the loader, filling slime at the pool, worship; bull and giant bones, which TSPS buries only where they lie, carry `at: { ground: true }`; a pottery row's `at.menu` is the label its make menu shows, the wheel's "Set of cups" for an Unfired cup; Magic lists each combat spell's runes
-   as `inputs` and the normal and Ancient teleports from `SpellTeleports`, with `at: { spell, spellbook, teleport: { x, y, z } }`, the centre of the 5x5 square it lands in, null for Teleport to House, and `members` and `quests` as the game gates each cast; Crafting lists soft clay, clay used
+   as `inputs` and the normal and Ancient teleports from `SpellTeleports`, with `at: { spell, spellbook, teleport: { x, y, z } }`, the centre of the 5x5 square it lands in, null for Teleport to House, and `members` and `quests` as the game gates each cast (`members` on every row but the combat ones: a free world refuses it, for its skill, an item it takes or makes, or its place); Crafting lists soft clay, clay used
    with any container of water as `Pottery.Crafting.js` makes it, `xp: 0`; a gated row names its `quests`: Herblore's Druidic Ritual and its recipes', and the fletching recipes TSPS refuses without a quest, ogre arrows on Big Chompy Bird Hunting and brutal arrows on Zogre Flesh Eaters, and the smithing recipes: Blurite bar on The Knight's Sword, Lunar bar on Lunar Diplomacy, dart tips, claws and keel parts on their quests); `npcClusters("options", ["bank"])` finds NPCs by what they offer, and `npcClusters("nameOptions", ["guard:pickpocket"])` only the NPCs of a name that offer an option; a pickpocket row names its quest (the Digsite student, the elves) and, where the target claims only some NPCs of its name, their ids (`at.npcIds`: the H.A.M. storeroom guards); a rune behind Mysterious ruins says how its altar is entered (`at.entry`: the ruins, the tile beside them, a talisman or a tiara), and the Death rune names Mourning's End Part II; rune and pure essence are mining rows reached by a wizard's Teleport (`at.via`) after Rune Mysteries; a row names the non-quest gates the game checks in `unlocks` (Barbarian Training mixes, super antifire, Relicym's balm, broad arrows); `sdk.client.queries.unmetRequirements`
    checks skills, items, quests and varbits as `planTravel` checks a transport.
 2. **Teleports in `planTravel`: spells and home teleports done.** `planTravel(..., { teleports: true })` and `walkTo(..., { teleports:
    true })` start a route with a spell or home teleport the player can cast (runes, levels, spellbook, Wilderness level), imported from
    Shortest Path by `scripts/import-shortest-path.cjs`; off by default. Still to come: jewellery, tablets, fairy rings, spirit trees.
 3. **Done:** `sdk.client.queries.questStates()` (each quest's state from its var as sent, its requirements and start point from the
-   cache's quest row), `questPoints()`, `diaryStates()` (per tier: how many tasks are done, complete, claimed, and the task texts; the
+   cache's quest row, without Defence levels on the permanent Deadman world), `questPoints()`, `diaryStates()` (per tier: how many tasks are done, complete, claimed, and the task texts; the
    client is not sent which task is done) and `sdk.data.db.shops({ item })` (shops.json) with `npcClusters("shops")` for the keepers.
 
 ## How actions reach the game
@@ -913,8 +914,9 @@ a ceiling only goes down, and the files a script's reads go through hold none of
 * **Frames not decoded yet**: `REGION_REPLACEMENT` / `REGION_REPLACEMENT_COMPRESSED`, `LOC_ANIM`, `LOC_MERGE`, `MOVEMENT_POSITION`, `SOUND`.
 * **Hints, graphics and projectiles are recorded at the `PacketSender` method**, not decoded from bytes: content that sends one as a raw frame
   past the sender is not seen. Chat is complete: a line a recorded method sends is kept from the call, and every other chat frame (the
-  friends chat, clans, Group Ironman, private messages, which content sends raw) is decoded from the frame (`Frames.decodeChat`), as types
-  `channel`, `clan`, `private`, `private_out`, `game` or `typed`. The clan frames (`CLAN_SETTINGS_FULL` / `_DELTA`,
+  friends chat, clans, Group Ironman, private messages, trade and duel requests, which content sends raw) is decoded from the frame
+  (`Frames.decodeChat`), as types `channel`, `clan`, `public`, `private`, `private_out`, `request`, `game` or `typed` (a game line on
+  another chat type). The clan frames (`CLAN_SETTINGS_FULL` / `_DELTA`,
   `CLAN_CHANNEL_FULL` / `_DELTA`) are decoded into the mirror's clans (`Frames.applyClan`).
 * **A watched bot is flushed only once it has a world slot.** A plan's script starts as the bot is spawned, before the world adds it; a
   sync encoded then was for index 0, and the bot never decoded another (it never saw its foe). `PlayerSession.flushClient` now waits for

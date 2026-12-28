@@ -28,7 +28,10 @@ each event's rewards are reached.
 
 Event plugins emit `holiday-rewards:unlock` with `{player,items:[cacheSymbol,...]}`
 only after their authoritative completion gate. `accepted` reports validation, and `added`
-names the items that were still locked, for the event's own unlock lines.
+names the items that were still locked, for the event's own unlock lines: `EventEnding.unlocked` sends
+`You've unlocked a holiday item: <col=ef1020>Scythe</col> - collect it from Diango.` for each, the newest event first
+(rsprox 241/900136 tick 219: 61 lines, then the emotes). An item handed over at the same moment gets its "received" line
+instead. Ours: no lines when a login, a closed window or a rolled-back save unlocks the list again.
 The whole symbol list is checked against the native catalogue before persisting
 `holiday-rewards:unlocked`; repeat notifications are idempotent. Player login alone,
 owning an item, an active date or opening Diango does not grant completion.

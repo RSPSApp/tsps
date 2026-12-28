@@ -17,7 +17,8 @@
  * order first: a total level, worn items (any one set), an item used on the loc once before (a
  * rope tied to the Elid crevice), a completed quest (`quest`: the Prifddinas gates, Dorgesh-Kaan's doors),
  * a started quest (`questStarted`: the Troll Stronghold's roof ladder),
- * a skill level or a Slayer task (`skill`, `slayerTask`: Araxxor's lair). The first one the player lacks plays its refusal: a
+ * a skill level or a Slayer task (`skill`, `slayerTask`: Araxxor's lair), no pet "following" or in the "pack"
+ * (`noPet`: the stairs into Harmony's flooded tunnel). The first one the player lacks plays its refusal: a
  * game message, a message box, or an NPC's line.
  *
  * A loc whose option asks first (`ask`: "Climb out of the window?") shows the game's question and
@@ -74,6 +75,10 @@ const KARUULM_LEVER_ANIMATION = 798; // rev242 human_boxlever
 const KARUULM_LEVER_SOUND = 2400;
 const KARUULM_DESCEND_SOUND = 1541;
 const elevatorRuns = new WeakMap();
+/** MovementQueue.IGNORE_CLIPPING_FLAG: the walk out of a landing inside the rock (`walkOut`). */
+const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
+/** Players being walked out of the rock they landed in -> the tile it ends on. */
+const walkingOut = new Map();
 
 let core = null;
 let pluginApi = null;
@@ -337,9 +342,45 @@ function useKaruulmElevator(player, entry, destination) {
 }
 
 /**
- * A loc teleport: animation and sound (and the fade out) on the animation's tick, the minimap
- * off a tick later, the move, then the fade back in a tick after it (`fadeInTicks` after it when
- * given) and the overlay closed two ticks later.
+ * A landing inside the rock (`walkOut`: `{ to, tick, message }`): from `tick` ticks after the move on the player is walked to
+ * `to`, a tile a tick, through the clipping and without a click, and told `message` the tick after the last step (the
+ * Waterbirth dungeon's ladder to the Lighthouse, 227/01851.txt ticks 20145-20151).
+ */
+function walkOut(player, { to, tick, message }, from, moveTick, at) {
+  const [dx, dy] = [Math.sign(to[0] - from[0]), Math.sign(to[1] - from[1])];
+  const length = Math.max(Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]));
+  const landed = () => player.getLocation().equals(new core.Location(...from));
+  at(moveTick, () => {
+    if (!landed()) return;
+    player.setFlag(IGNORE_CLIPPING_FLAG, true);
+    walkingOut.set(player, to);
+  });
+  for (let step = 0; step < length; step++) at(moveTick + tick + step, () => walkingOut.has(player) && player.getMovementQueue().stepWhileHeld(dx, dy));
+  at(moveTick + tick + length, () => {
+    if (message && walkingOut.has(player)) player.sendMessage(message);
+    endWalkOut(player);
+  });
+}
+
+function endWalkOut(player) {
+  if (!walkingOut.delete(player)) return;
+  player.removeFlag(IGNORE_CLIPPING_FLAG);
+  player.getMovementQueue().clearHeldStep();
+}
+
+/** A logout on the way out: the player is saved where the walk ends, not inside the rock. */
+function finishWalkOut({ player }) {
+  const to = walkingOut.get(player);
+  if (!to) return;
+  endWalkOut(player);
+  if (player.getHitpoints() > 0) player.setLocation(new core.Location(...to));
+}
+
+/**
+ * A loc teleport: animation and sound (and the fade out, and the message box) on the animation's tick,
+ * the minimap off a tick later, the move, then the fade back in a tick after it (`fadeInTicks` after it
+ * when given) and the overlay closed two ticks later. With `mesboxAgain` the box has no Continue during
+ * the ride and opens again, with it, as the screen fades back in, its line logged a second time.
  */
 function travel(player, entry, destination, answer = null) {
   if (isKaruulmElevator(entry)) return useKaruulmElevator(player, entry, destination);
@@ -361,7 +402,10 @@ function travel(player, entry, destination, answer = null) {
       fade(player, true);
       overlayOpen = true;
     }
-    if (entry.mesbox) player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, entry.mesbox)));
+    if (entry.mesbox && entry.mesboxAgain) {
+      player.getDialogueManager().reset();
+      core.StatementDialogue.send(player, entry.mesbox, false);
+    } else if (entry.mesbox) messageBox(player, entry.mesbox);
   });
   if (entry.fade) at(animTick + 1, () => {
     player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF);
@@ -393,13 +437,16 @@ function travel(player, entry, destination, answer = null) {
       player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
       minimapOff = false;
       fade(player, false);
+      if (entry.mesbox && entry.mesboxAgain) messageBox(player, entry.mesbox);
     });
     at(fadeInTick + 2, () => {
       player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
       overlayOpen = false;
     });
   }
+  if (entry.walkOut) walkOut(player, entry.walkOut, destination, moveTick, at);
   runSteps(player, steps, moveTick, release, () => {
+    if (entry.walkOut) endWalkOut(player);
     if (!player.isRegistered()) return;
     if (minimapOff) player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
     if (overlayOpen) player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
@@ -499,7 +546,23 @@ function meets(player, entry, requirement) {
   if (requirement.questStarted !== undefined) return questStarted(player, requirement.questStarted);
   if (requirement.skill !== undefined) return player.getSkillManager().getCurrentLevel(core.Skill[requirement.skill.toUpperCase()]) >= requirement.atLeast;
   if (requirement.slayerTask !== undefined) return onSlayerTask(player, requirement.slayerTask);
+  if (requirement.noPet === "following") return !petFollows(player);
+  if (requirement.noPet === "pack") return !petInPack(player);
   return true;
+}
+
+/** Whether a pet follows the player, as the Pets plugin answers. */
+function petFollows(player) {
+  const query = { player, pet: null };
+  pluginApi.emitCustomEvent("pets:current", query);
+  return query.pet != null;
+}
+
+/** Whether the player carries a pet, as the Pets plugin lists them. */
+function petInPack(player) {
+  const query = { pets: [] };
+  pluginApi.emitCustomEvent("pets:definitions", query);
+  return query.pets.some(({ itemId }) => player.getInventory().contains(itemId));
 }
 
 /** Whether the player's Slayer task is one of `names` (araxyte or spider), as the Slayer plugin answers. */
@@ -527,8 +590,13 @@ function questStarted(player, key) {
 /** The captured refusal: a game message, a message box, or an NPC's line. */
 function refuse(player, { message, mesbox, npc, say }) {
   if (message) player.sendMessage(message);
-  if (mesbox) player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, mesbox)));
+  if (mesbox) messageBox(player, mesbox);
   if (say) player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.NpcDialogue(0, npc, say)));
+}
+
+/** A message box with "Click here to continue", its line going to the chat first. */
+function messageBox(player, text) {
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, text)));
 }
 
 /** The game's question; each option leads on, hands the climb to Ladders, or just closes. */
@@ -791,6 +859,7 @@ module.exports = {
     api.persistAttribute(WARNINGS_OFF_ATTRIBUTE);
     api.persistAttribute(TOGGLED_ATTRIBUTE);
     api.onPlayerLogin(onLogin);
+    api.onPlayerLogout(finishWalkOut);
     api.onObjectInteraction(useLoc);
     api.onBeforeObjectInteraction(useMapWarp);
     api.onObjectRoute(routeToLoc);

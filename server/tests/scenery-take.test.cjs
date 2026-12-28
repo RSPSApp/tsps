@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/scenery-take.test.cjs
-// Free items from scenery: a small fishing net in Lumbridge Swamp, the chicken coops and the Rimmington mine spade
+// Free items from scenery: a small fishing net in Lumbridge Swamp, Molch Island's king worm, the chicken coops and the Rimmington mine spade
 // (plugins/objects/SceneryTake.plugin.js, plugins/objects/ScenerySearch.plugin.js). Real engine: every plugin loaded,
 // a real Player, real object_option packets, tick by tick. No client ran.
 const assert = require("node:assert/strict");
@@ -16,6 +16,9 @@ const { PrivateArea } = require("../dist/game/model/areas/impl/PrivateArea");
 
 const NET_LOC = 674;
 const NET = 303;
+const WORM_LOC = 34648;
+const WORM = 2162;
+const WORM_TILE = [1365, 3632, 0];
 const EGG = 1944;
 const SPADE = 952;
 const SPADE_LOC = 9662;
@@ -82,7 +85,7 @@ const here = (f) => `${f.p.getLocation().getX()},${f.p.getLocation().getY()}`;
  * One tick in World.process's order (tasks, then each player's packets, steps and reach, in the order given): notes
  * each player's steps and the items that came in.
  */
-function worldTick(fs, ids = [NET, EGG, SPADE]) {
+function worldTick(fs, ids = [NET, EGG, SPADE, WORM]) {
   const before = fs.map((f) => ({ items: ids.map((id) => count(f, id)), at: here(f) }));
   core.World.processCycle++;
   for (const f of fs) f.clock++;
@@ -227,6 +230,54 @@ test("the net with a full inventory: the no-room line a tick after the arrival, 
   await click(f, NET_LOC, NET_TILE);
   settle(f);
   assert.deepEqual(sinceArrival(f), [`+1 message ${NO_ROOM}`]);
+});
+
+test("Molch Island's king worm: one a take, as the net, and it stays for the next taker (Wiki)", async (t) => {
+  core.RegionManager.loadMapFiles(WORM_TILE[0], WORM_TILE[1]);
+  const [f, g] = [actor(t, [1365, 3635, 0]), actor(t, [1365, 3633, 0])];
+  await click(f, WORM_LOC, WORM_TILE);
+  settle(f);
+  assert.deepEqual(sinceArrival(f), [`+2 anim ${PICKUPFLOOR}`, `+3 item ${WORM}x1`, "+3 sound 2582"]);
+  await clickEveryTick(f, WORM_LOC, WORM_TILE, 4);
+  assert.deepEqual(sinceArrival(f).filter((line) => line.includes("item")), [`+2 item ${WORM}x1`, `+4 item ${WORM}x1`]);
+  await click(g, WORM_LOC, WORM_TILE);
+  settle(g);
+  assert.equal(count(g, WORM), 1);
+  const there = core.MapObjects.getObjectsAt(new core.Location(...WORM_TILE), null).map((object) => object.getId());
+  assert.ok(there.includes(WORM_LOC));
+});
+
+test("the king worm with a full inventory: the no-room line only; a pack filled before it arrives gets none", async (t) => {
+  core.RegionManager.loadMapFiles(WORM_TILE[0], WORM_TILE[1]);
+  const f = actor(t, [1365, 3633, 0]);
+  fill(f, 1);
+  await click(f, WORM_LOC, WORM_TILE);
+  tick(f);
+  fill(f);
+  settle(f);
+  assert.equal(count(f, WORM), 0);
+  f.seen.length = 0;
+  await click(f, WORM_LOC, WORM_TILE);
+  settle(f);
+  assert.deepEqual(f.seen.map((line) => line.split(" ").slice(1).join(" ")), [`message ${NO_ROOM}`]);
+});
+
+test("a player who logs out with the king worm on its way gets none", async (t) => {
+  core.RegionManager.loadMapFiles(WORM_TILE[0], WORM_TILE[1]);
+  const f = actor(t, [1365, 3633, 0]);
+  await click(f, WORM_LOC, WORM_TILE);
+  tick(f);
+  assert.ok(f.seen.some((line) => line.endsWith(`anim ${PICKUPFLOOR}`)), "reaching for it");
+  PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
+  f.p.setRegistered(false);
+  settle(f);
+  assert.equal(count(f, WORM), 0);
+});
+
+test("Molch Island's four ground king worms stay, and none lies on the scenery's tile (Wiki)", () => {
+  const rows = require("../data/definitions/ground-items.json").filter((row) => row.id === WORM);
+  const island = rows.map(({ location: { x, y } }) => `${x},${y}`).filter((at) => at.startsWith("13"));
+  assert.deepEqual(island, ["1363,3636", "1364,3635", "1371,3633", "1372,3635"]);
 });
 
 for (const [id, x, y, z] of COOPS) {
@@ -409,4 +460,65 @@ test("the spade, full inventory: the no-room line a tick after the arrival, even
   settle(f);
   assert.deepEqual(sinceArrival(f), [`+1 message ${NO_ROOM}`]);
   assert.equal(spadeLoc(), SPADE_LOC);
+});
+
+const AXE_LOC = 5581, NO_AXE_LOC = 5582, AXE = 1351, AXE_SOUND = 2733;
+const AXE_RETURNS = 49; // rsprox 226/1695: taken on tick 8997, back on 9046
+const LOGS_TILE = [3232, 3296, 0];
+const logsLoc = ([x, y, z]) => {
+  const ids = core.MapObjects.getObjectsAt(new core.Location(x, y, z), null).map((object) => object.getId());
+  return [AXE_LOC, NO_AXE_LOC].find((id) => ids.includes(id)) ?? null;
+};
+/** Takes from the logs at `at` with `held` carried and `worn` in hand: what the player gets. */
+async function takeAxe(t, at, { held = [], worn = null, full = false } = {}) {
+  core.RegionManager.loadMapFiles(at[0], at[1]);
+  assert.equal(logsLoc(at), AXE_LOC);
+  const f = actor(t, [at[0] - 1, at[1], at[2]]);
+  held.forEach((id, slot) => f.p.getInventory().setItem(slot, new core.Item(id, 1)));
+  if (worn) f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(worn, 1));
+  if (full) fill(f);
+  const boxes = [], talk = f.p.getDialogueManager(), start = talk.startDialogues.bind(talk);
+  t.mock.method(talk, "startDialogues", (chain, ...rest) => {
+    boxes.push([...chain.getDialogues().values()][0].getText());
+    return start(chain, ...rest);
+  });
+  const had = count(f, AXE);
+  await click(f, AXE_LOC, at);
+  for (let i = 0; i < 3 && !boxes.length; i++) tick(f);
+  return { f, gained: count(f, AXE) - had, text: boxes[0], loc: logsLoc(at) };
+}
+
+test("the logs by Lumbridge and in the Avium Savannah: a bronze axe, sound 2733, a box, and the axe back 49 ticks later (226/1695)", async (t) => {
+  for (const at of [LOGS_TILE, [3186, 3277, 0], [1683, 2975, 0]]) {
+    const { f, gained, text, loc } = await takeAxe(t, at);
+    assert.equal(gained, 1, `${at}`);
+    assert.equal(text, "You take a bronze axe from the logs.");
+    assert.equal(loc, NO_AXE_LOC);
+    assert.ok(f.seen.some((line) => line.endsWith(`sound ${AXE_SOUND}`)), f.seen.join(" | "));
+    assert.equal(f.seen.some((line) => line.includes(" anim ")), false, "no animation");
+    for (let i = 1; i < AXE_RETURNS; i++) tick(f);
+    assert.equal(logsLoc(at), NO_AXE_LOC);
+    tick(f);
+    assert.equal(logsLoc(at), AXE_LOC);
+  }
+});
+
+test("the logs keep their axe from a player with one, carried or worn, a battleaxe included (241/911405; Wiki)", async (t) => {
+  const I = core.ItemIdentifiers;
+  for (const options of [{ held: [AXE] }, { held: [I.RUNE_BATTLEAXE] }, { worn: I.DRAGON_AXE }, { worn: core.ItemIdentifiers.ZOMBIE_AXE }]) {
+    const { gained, text, loc } = await takeAxe(t, LOGS_TILE, options);
+    assert.equal(gained, 0, JSON.stringify(options));
+    assert.equal(text, "You already have an axe.");
+    assert.equal(loc, AXE_LOC);
+  }
+  const pick = await takeAxe(t, LOGS_TILE, { full: true });
+  assert.equal(pick.gained, 0);
+  assert.equal(pick.text, NO_ROOM);
+  assert.equal(pick.loc, AXE_LOC);
+});
+
+test("no ground bronze axe lies on or beside the logs (Wiki: those are the logs')", () => {
+  const near = require("../data/definitions/ground-items.json").filter(({ id, location }) => id === AXE
+    && [LOGS_TILE, [3186, 3277, 0]].some(([x, y]) => Math.abs(location.x - x) <= 1 && Math.abs(location.y - y) <= 1));
+  assert.deepEqual(near, []);
 });

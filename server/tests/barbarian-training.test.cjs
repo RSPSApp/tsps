@@ -500,10 +500,10 @@ test("bow firemaking publishes brut_fire, and Otto's pyre ship talk opens the An
   api.emitCustomEvent("barbarian-pyre:built", { player: early, logsId: core.ItemIdentifiers.LOGS, bonesId: core.ItemIdentifiers.CHEWED_BONES });
   assert.equal(T.state(early).pyreShips, 0);
 
-  // The whirlpool's own requirements are exactly these two varbits.
-  const gate = require("fs").readFileSync(require.resolve("../plugins/world/data/loc-teleport-sync.json"), "utf8");
-  assert.match(gate, /"varbit": ?3759, ?"atLeast": ?3/);
-  assert.match(gate, /"varbit": ?3764, ?"atLeast": ?1/);
+  // The whirlpool (Whirlpool.BarbarianTraining) leads into the Ancient Cavern once Otto has explained pyre ships, and
+  // until then sweeps the player down the river (Wiki, Transcript:Whirlpool (Baxtorian Falls); rsprox 1149 t9097-9122).
+  assert.equal(T.WHIRLPOOL_TRAINING.taught(who), true, "after the pyre-ship explanation the dive reaches the cavern");
+  assert.equal(T.WHIRLPOOL_TRAINING.taught(early), false, "before it, down the river");
 });
 
 test("All Settings' Make-X barbarian potions: off mixes one at a time, on offers the Make-X menu", () => {

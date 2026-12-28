@@ -77,6 +77,9 @@ function setup(options = {}) {
       }
       for (const fn of hooks.customs.get(name) ?? []) fn(event);
     },
+    getItemOnGroundManager: () => ({
+      ownedBy: (username) => core.World.getItems().filter((item) => !item.isPendingRemoval() && item.getOwner() === username),
+    }),
     spawnNpc(def) {
       const npc = {
         def,
@@ -120,6 +123,7 @@ function setup(options = {}) {
   const messages = [];
   const inventory = new Map();
   const bank = new Map();
+  const worn = new Map();
   const dropped = [];
   const prompts = [];
   const xp = [];
@@ -169,6 +173,7 @@ function setup(options = {}) {
     }),
     getBank: () => ({ getAmount: (id) => bank.get(id) ?? 0 }),
     getBanks: () => [player.getBank()],
+    getEquipment: () => ({ getAmount: (id) => worn.get(id) ?? 0 }),
     getSkillManager: () => ({
       getMaxLevel: () => options.hunter ?? 99,
       addExperiences(skill, amount) { xp.push([skill, amount]); },
@@ -490,7 +495,7 @@ test('Ascent of Arceuus: page 21770 used on memoirs 21760/21761 records varbit 7
   assert.equal(h.inventory.get(PAGE) ?? 0, 0, 'the page is consumed');
   assert.equal(h.inventory.get(MEMOIRS), 1, 'the memoir remains');
   assert.equal(h.varbits.get(7917), 1, 'native Arceuus memoir completion varbit is set');
-  assert.ok(h.messages.includes("You add an entry to Kharedst's Memoirs."));
+  assert.equal(h.player.getDialogueManager().getCurrent().getText(), "You add an entry to Kharedst's Memoirs.");
 
   h.varbits.delete(7917);
   for (const login of h.hooks.login) login({ player: h.player });
@@ -533,6 +538,14 @@ test('Ascent of Arceuus: Lord Trobin replaces a lost page while the player does 
   assert.equal(banked.advance(), null, 'a banked page is still owned, so the lost-page branch is not used');
   assert.equal(banked.inventory.get(PAGE) ?? 0, 0);
 
+  const upgraded = setup();
+  upgraded.quest.setStage(upgraded.player, 14);
+  upgraded.inventory.set(25818, 1);
+  upgraded.varbits.set(7917, 0);
+  assert.equal(upgraded.talk(8505), 'Good day friend.');
+  upgraded.advance();
+  assert.equal(upgraded.inventory.get(PAGE), 1, 'the Book of the Dead is the memoirs, upgraded');
+
   const entered = setup();
   entered.quest.setStage(entered.player, 14);
   entered.inventory.set(MEMOIRS, 1);
@@ -552,6 +565,7 @@ test('Ascent of Arceuus: real Karuulm elevator dispatch reaches the Tasakaal and
     core: h.core,
     persistAttribute() {},
     onPlayerLogin() {},
+    onPlayerLogout() {},
     onObjectInteraction(fn) { locHooks.object = fn; },
     onObjectRoute(fn) { locHooks.route = fn; },
     onItemOnObject() {},

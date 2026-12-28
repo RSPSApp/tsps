@@ -31,9 +31,8 @@
  *   apart, then loc 45504 at 4 ticks (first 3) and 5 (the rest).
  * - Sleep: seq 9579 and transform to 11720 on the same tick; seq 9581 and back to 11719 at wake.
  *   Her shield is a spotanim: 2141 every 3 ticks while she is up, 2142 every 3 while downed, 2143 on
- *   each of the three downings and 2144 on each wake. Lengths: 54 then 51; with Medic 51 then 48 at
- *   path 2+, or 51 then 60 at path 0-1 (the rev 243 raid here is 51/48 with no Medic at all, so the
- *   variable behind them is not named yet; the fitted pair is what the room plays).
+ *   each of the three downings and 2144 on each wake. Lengths: 54 then 51; with More Overlords 51
+ *   then 48 (every first sleep, 47 of 47; the second is 60 in 7 of 22 with it, cause unknown).
  * - Swarms: first 5 ticks into a 54-long sleep, else 6 in; 4 at 4 ticks apart, 4 at 3, 4 at 2, then
  *   every tick to the end: the Wiki's 28 and 24 (234/03280 tick 5415-5463). Clockwise over the
  *   Wiki's six points (NE, SE, S, SW, NW, N), sometimes skipping one; each point a band of 3-5 tiles
@@ -42,8 +41,10 @@
  *   a tile a tick (2 ticks with Medic), and heal with hitmark 11 and 6462 (range 8) on reaching her. All
  *   but Medic's fade at wake. Medic's come at 12, 10, 8 ticks apart by phase (227/01757 tick
  *   26928-), first 18 in, and heal while she's awake until the final phase.
- * - Overlords spawn the tick she sleeps (the second on the next): spitter (3556,5413), soldier
- *   (3556,5407), arcane (3556,5401). Spitter: seq 9588, 5 after spawning then every 3. Soldier's
+ * - Overlords spawn the tick she sleeps (the others a tick apart): spitter (3556,5413), soldier
+ *   (3556,5407), arcane (3556,5401). Without More Overlords: the spitter, then soldier and arcane
+ *   (25 of 25 fights); with it: spitter and soldier, then arcane, spitter and soldier (22 of 22).
+ *   Spitter: seq 9588, 5 after spawning then every 3. Soldier's
  *   heal: 2150 at 8 after spawning, every 6. Arcane: charges from 5 after spawning, one more every
  *   3 ticks, on the 9th step it fires 2149 (115 cycles, angle 20), seq 9597, 2151 on its charges,
  *   and lands on the next tile 2 ticks later, seq 9596 (223/00014 tick 1238-1274).
@@ -102,6 +103,7 @@ const Raid = require("./RaidState.TombsOfAmascut");
 
 const SPAWN = { x: 3549, y: 5406, z: 0 };
 const CENTRE = { x: 3551, y: 5408, z: 0 };
+const KEPHRI_SIZE = 5;
 /**
  * Clockwise from north-east, each a band of 3 to 5 tiles: the rev 243 capture spawns 62 swarms on 22
  * distinct tiles, five of them along the east wall (y 5402-5406) and four along the west (5402-5405).
@@ -151,16 +153,14 @@ function countdown(ticks) {
   return ticks + 1;
 }
 
-/**
- * Live's sleep lengths, fitted over 44 fights: 54 then 51 without Medic!. The rev 243 raid measured
- * here (355 points, the same 26 invocations as the recording of tsps) is 51 then 48, and the public
- * captures give 51/60 and 54/51 without Medic! too, so a variable nobody has named drives them; the
- * fitted pair is kept (see the room's docs for what would settle it).
- */
+/** Live's sleep lengths follow More Overlords, not Medic!: 54 then 51, or 51 then 48 with it. */
 const SLEEP_TICKS = [54, 51];
-const SLEEP_TICKS_MEDIC = [51, 48];
-const SLEEP_TICKS_MEDIC_LOW_PATH = [51, 60];
-const SWARM_MOVE_DELAY = 3;
+const SLEEP_TICKS_MORE_OVERLORDS = [51, 48];
+/** Live: the first step is three ticks after the spawn (140 of 140). */
+const SWARM_MOVE_DELAY = 2;
+/** A swarm that reached her is removed three ticks after its 9607; one that fades at the wake, two. */
+const SWARM_ABSORB_TICKS = 3;
+const SWARM_FADE_TICKS = 2;
 /**
  * Live's first swarm lands six ticks into the sleep at both downings (rel 80 with the down at 74, and
  * 207 with it at 200), and those two sleeps are 51 and 48 ticks long, so the length of the sleep does
@@ -202,9 +202,15 @@ const SOLDIER_FIRST_HEAL = 7;
 const SOLDIER_HEAL_INTERVAL = 5;
 const AGILE_MAX_HIT = 5;
 const AGILE_SPEED = 4;
-const AGILE_RANGE = 6;
-const AGILE_RETREAT_AT = 3;
-const AGILE_RETREAT_TILES = 4;
+/**
+ * Live's agile scarabs only run (555 of 555 steps) and stand 5-6 tiles from their target: they back
+ * off from 4 or closer and close in from 7 or further, attacking every 4 ticks all the while.
+ */
+const AGILE_TOO_CLOSE = 4;
+const AGILE_TOO_FAR = 7;
+const AGILE_KEEP = 6;
+const AGILE_RUN = 2;
+const AGILE_PROGRESS = 64;
 const ARCANE_MAX_HIT = 66;
 const ARCANE_STEPS = 9;
 const ARCANE_CHARGE_FIRST = 5;
@@ -232,7 +238,7 @@ const BUG_PATH_LEVEL = 4;
 const ANIMATION = {
   THROW: 9577, THROW_EGGS: 9578, SUMMON: 9579, AWAKE: 9581, DEATH: 9582, EGG_SPAWN: 8630,
   PLAYER_THROWN: 9799, PLAYER_SLIDE: 1114, SCARAB_SPAWN: 9589, SCARAB_ATTACK: 9587, SPIT: 9588,
-  AGILE_ATTACK: 9594, ARCANE_UP: 9597, ARCANE_DOWN: 9596, SWARM_SPAWN: 9605, SWARM_FADE: 9607,
+  AGILE_ATTACK: 9594, ARCANE_UP: 9598, ARCANE_DOWN: 9596, SWARM_SPAWN: 9605, SWARM_FADE: 9607,
 };
 const GRAPHIC = {
   BOMBER_SHADOW: 1447, EXPLOSIONS: [2156, 2157, 2158, 2159], BOMBER_EXPLODE: 2148, PLAYER_FLIES: 2146,
@@ -283,8 +289,11 @@ const SOUND_RANGE = {
   SOLDIER_HEAL: 9, EGG_LAND: 7, EGG_EXPLODE: 5, EGG_KILLED: 5, DUNG_IMPACT: 10, DUNG_THROW: 9,
   TELEPORT: 9,
 };
-/** The swarm's heal sound trails her heal by 30 client cycles in all 43 of the capture's sends. */
-const SWARM_HEAL_SOUND_DELAY = 30;
+/**
+ * The same 6462 goes with each soldier heal, at her centre, range 9 and 30 client cycles late (27 of
+ * 27); a swarm reaching her plays it at the swarm's own tile, range 8, at once.
+ */
+const SOLDIER_HEAL_ECHO = { delay: 30, range: 9 };
 /** The egg's throw is a synth 70 client cycles ahead of the landing; the dung's first impact 17. */
 const EGG_THROW_SOUND_DELAY = 70;
 const DUNG_IMPACT_SOUND_DELAY = 17;
@@ -540,7 +549,8 @@ class KephriRoom extends Raid.Room {
       kephri.performGraphic(Shared.gfx(GRAPHIC.SHIELD_REFORM));
       // The reform takes the shield clock's slot: the next alive flicker is three ticks after it.
       this.shieldGraphicTicks = SHIELD_GRAPHIC_INTERVAL;
-      this.attackTicks = countdown(AFTER_WAKE);
+      // Armed in the room's own tick, which returns here before counting it down.
+      this.attackTicks = AFTER_WAKE;
       this.medicTicks = countdown(MEDIC_INTERVALS[this.phase] + MEDIC_FIRST_EXTRA);
       // Waking stops the exploding scarabs: live has none of its eight outside the sleeps.
       this.bomberTicks = 0;
@@ -565,9 +575,7 @@ class KephriRoom extends Raid.Room {
   }
 
   sleepLength() {
-    const index = this.phase - 1;
-    if (!this.medic) return SLEEP_TICKS[index];
-    return (this.pathLevel() >= 2 ? SLEEP_TICKS_MEDIC : SLEEP_TICKS_MEDIC_LOW_PATH)[index];
+    return (this.moreOverlords ? SLEEP_TICKS_MORE_OVERLORDS : SLEEP_TICKS)[this.phase - 1];
   }
 
   /**
@@ -634,11 +642,11 @@ class KephriRoom extends Raid.Room {
     // flicker comes three ticks after the death graphic and not two.
     this.shieldGraphicTicks = countdown(SHIELD_GRAPHIC_INTERVAL);
     kephri.setHitpoints(1);
-    // Live's second intermission: the arcane scarab on the downing tick, the spitter one later and the
-    // soldier two after (the first intermission is spitter 74, soldier 75).
+    // With More Overlords: spitter and soldier, then arcane, spitter and soldier, a tick apart.
+    // Without it the spitter comes alone, then the soldier and, a tick later, the arcane.
     const overlords = this.phase === 1
       ? ["spitting", ...(this.moreOverlords ? ["soldier"] : [])]
-      : ["arcane", "spitting", ...(this.moreOverlords ? ["soldier"] : [])];
+      : this.moreOverlords ? ["arcane", "spitting", "soldier"] : ["soldier", "arcane"];
     overlords.forEach((kind, index) => {
       if (index === 0) this.spawnOverlord(kind);
       else this.later(index, () => this.spawnOverlord(kind));
@@ -697,7 +705,7 @@ class KephriRoom extends Raid.Room {
       if (this.shieldTicks > 0 || this.dead) return;
       this.soundAt(SOUND.FIREBALL_FALL, CENTRE, SOUND_RANGE.FIREBALL_FALL);
       const flight = this.flight();
-      this.falling((location) => ({ from: Shared.loc(this.besideHer(location)), id: PROJECTILE.THROW_FALL, cycles: flight.cycles, startHeight: 250, endHeight: 9, progress: THROW_PROGRESS }),
+      this.falling((location) => ({ from: Shared.loc(this.besideHer(location)), id: PROJECTILE.THROW_FALL, cycles: flight.cycles, startHeight: 250, endHeight: 38 / 4, progress: THROW_PROGRESS }),
         flight.shadow, flight.ticks, null, "Kephri's attack");
     });
   }
@@ -723,7 +731,10 @@ class KephriRoom extends Raid.Room {
   falling(projectile, shadow, ticks, explosion, what) {
     const centres = [];
     const tiles = new Map();
-    const mark = (x, y) => tiles.set(`${x},${y}`, { x, y });
+    // Live draws nothing under her: 0 of 20,500 shadows and explosions fall on her 5x5.
+    const mark = (x, y) => {
+      if (!underKephri(x, y)) tiles.set(`${x},${y}`, { x, y });
+    };
     for (const player of this.challengePlayers()) {
       const location = player.getLocation();
       const key = `${location.getX()},${location.getY()}`;
@@ -767,12 +778,10 @@ class KephriRoom extends Raid.Room {
         const [x, y] = key.split(",").map(Number);
         this.soundAt(SOUND.FIREBALL_IMPACT, { x, y }, SOUND_RANGE.FIREBALL_IMPACT);
       }
-      // The hit shows a tick after the explosion (227/01759, 01753: 6 of 6).
-      this.later(1, () => {
-        for (const player of hit) {
-          if (player.getHitpoints() > 0 && this.inChallenge(player)) this.fireballHit(player, what);
-        }
-      });
+      // The splat goes out with the explosion, on the tile the player ended the last tick on.
+      for (const player of hit) {
+        if (player.getHitpoints() > 0 && this.inChallenge(player)) this.fireballHit(player, what);
+      }
     });
   }
 
@@ -781,7 +790,7 @@ class KephriRoom extends Raid.Room {
     const top = this.maxHit(FIREBALL_MAX_HIT * (this.aerialAssault ? AERIAL_FACTOR : 1));
     let damage = Shared.random(Math.floor(top / 2), top);
     if (Shared.isProtected(player, "magic")) damage = Math.floor(damage * this.throughPrayer(1 / PRAYER_THIRD));
-    Shared.damage(player, damage);
+    Shared.bossHit(player, damage);
     if (damage > 0) this.failPerfect(player, what);
   }
 
@@ -795,7 +804,7 @@ class KephriRoom extends Raid.Room {
     tiles.forEach((tile, index) => {
       if (this.dung.has(`${tile.x},${tile.y}`)) return;
       Shared.tileProjectile(this.area, Shared.loc(CENTRE), Shared.loc(tile, 0), index < brown ? PROJECTILE.BROWN_EGG : PROJECTILE.EGG,
-        { delay: 70, duration: 50, perTile: 0, startHeight: 86, endHeight: 0, angle: 14, progress: EGG_PROGRESS });
+        { delay: 70, duration: 50, perTile: 0, startHeight: 346 / 4, endHeight: 0, angle: 14, progress: EGG_PROGRESS });
     });
     this.later(EGG_LAND_DELAY, () => {
       if (this.dead || this.challengePlayers().length === 0) return;
@@ -822,7 +831,7 @@ class KephriRoom extends Raid.Room {
     for (const player of this.challengePlayers()) {
       const location = player.getLocation();
       if (location.getX() === tile.x && location.getY() === tile.y) {
-        Shared.damage(player, this.maxHit(2));
+        Shared.bossHit(player, this.maxHit(2));
         this.failPerfect(player, "an egg");
       }
     }
@@ -841,7 +850,7 @@ class KephriRoom extends Raid.Room {
         if (player.getLocation().getDistance(location) <= 1) {
           player.sendMessage("You are damaged by a nearby egg explosion!");
           const top = this.maxHit(EGG_HATCH_MAX_HIT);
-          Shared.damage(player, Shared.random(Math.floor(top / 5), top));
+          Shared.bossHit(player, Shared.random(Math.floor(top / 5), top));
           this.failPerfect(player, "an egg explosion");
         }
       }
@@ -852,10 +861,14 @@ class KephriRoom extends Raid.Room {
     const { NpcIdentifiers } = Shared.core();
     const scarab = this.spawn(NpcIdentifiers.AGILE_SCARAB, { x: location.getX(), y: location.getY(), z: 0 }, { scale: false, points: SCARAB_POINTS });
     if (!scarab) return;
-    scarab.__toaAgile = true;
+    // The room moves and attacks with it: the engine's combat lost the target for good when a throw
+    // or a dung slide placed the player.
+    scarab.__toaScripted = true;
+    scarab.__toaAgile = { target: null, attackTicks: countdown(AGILE_SPEED) };
+    scarab.setFlag("combat:no-retaliate");
+    // Over the other NPCs, not stopped by them.
+    scarab.setFlag("movement:walk-through-entities");
     this.agile.add(scarab);
-    const target = Shared.randomOf(this.challengePlayers());
-    if (target) scarab.getCombat().attack(target);
   }
 
   /**
@@ -950,7 +963,7 @@ class KephriRoom extends Raid.Room {
     for (const player of players) {
       const location = player.getLocation();
       if (!this.dung.has(`${location.getX()},${location.getY()}`)) continue;
-      Shared.damage(player, this.maxHit(DUNG_FLOOR_HIT));
+      Shared.bossHit(player, this.maxHit(DUNG_FLOOR_HIT));
       this.failPerfect(player, "dung");
       const free = this.freeTileNear(location);
       if (!free) continue;
@@ -1025,8 +1038,8 @@ class KephriRoom extends Raid.Room {
       const location = swarm.getLocation();
       if (location.getDistance(Shared.loc(CENTRE)) <= 3) {
         this.heal(SWARM_HEAL[0], SWARM_HEAL[1]);
-        this.soundAt(SOUND.SWARM_HEAL, CENTRE, SOUND_RANGE.SWARM_HEAL, { delay: SWARM_HEAL_SOUND_DELAY });
-        this.fadeSwarm(swarm);
+        this.soundAt(SOUND.SWARM_HEAL, location, SOUND_RANGE.SWARM_HEAL);
+        this.fadeSwarm(swarm, SWARM_ABSORB_TICKS);
         continue;
       }
       if (state.medic) {
@@ -1041,33 +1054,70 @@ class KephriRoom extends Raid.Room {
     }
   }
 
-  fadeSwarm(swarm) {
+  fadeSwarm(swarm, ticks = SWARM_FADE_TICKS) {
     if (!this.alive(swarm) || swarm.__toaSwarm.fading) return;
     const { Animation } = Shared.core();
     swarm.__toaSwarm.fading = true;
     swarm.getMovementQueue().reset();
     swarm.performAnimation(new Animation(ANIMATION.SWARM_FADE));
-    this.later(2, () => {
+    this.later(ticks, () => {
       this.swarms.delete(swarm);
       this.despawn(swarm);
     });
   }
 
-  /** Wiki: they run from anyone who comes close. */
+  /** They hold their distance from one raider each, running, and spit every four ticks. */
   tickAgile() {
-    const { PathFinder } = Shared.core();
     for (const scarab of this.agile) {
-      if (scarab.getMovementQueue().size() > 0) continue;
-      const location = scarab.getLocation();
-      for (const player of this.challengePlayers()) {
-        const at = player.getLocation();
-        if (at.getDistance(location) > AGILE_RETREAT_AT) continue;
-        PathFinder.calculateWalkRoute(scarab,
-          location.getX() + Math.sign(location.getX() - at.getX()) * AGILE_RETREAT_TILES,
-          location.getY() + Math.sign(location.getY() - at.getY()) * AGILE_RETREAT_TILES);
-        break;
+      if (!this.alive(scarab)) continue;
+      const state = scarab.__toaAgile;
+      const players = this.challengePlayers((player) => player.getHitpoints() > 0);
+      if (!players.includes(state.target)) state.target = players.length ? Shared.randomOf(players) : null;
+      if (!state.target) continue;
+      faceTarget(scarab, state.target);
+      this.moveAgile(scarab, state.target);
+      if (--state.attackTicks > 0) continue;
+      state.attackTicks = AGILE_SPEED;
+      this.agileSpit(scarab, state.target);
+    }
+  }
+
+  /** Two tiles a tick towards the tile two away that stands closest to six from its target. */
+  moveAgile(scarab, target) {
+    const location = scarab.getLocation();
+    const at = target.getLocation();
+    const gap = (x, y) => Math.max(Math.abs(x - at.getX()), Math.abs(y - at.getY()));
+    const distance = gap(location.getX(), location.getY());
+    if (distance > AGILE_TOO_CLOSE && distance < AGILE_TOO_FAR) return;
+    const score = (d) => Math.abs(d - AGILE_KEEP);
+    let best = null;
+    let bestScore = score(distance);
+    for (let dx = -AGILE_RUN; dx <= AGILE_RUN; dx++) {
+      for (let dy = -AGILE_RUN; dy <= AGILE_RUN; dy++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== AGILE_RUN) continue;
+        const x = location.getX() + dx;
+        const y = location.getY() + dy;
+        if (this.dung.has(`${x},${y}`) || underKephri(x, y) || !Shared.floorFree(this.area, { x, y, z: location.getZ() })) continue;
+        const found = score(gap(x, y));
+        if (found < bestScore) {
+          best = { x, y };
+          bestScore = found;
+        }
       }
     }
+    if (!best) return;
+    scarab.getMovementQueue().setScriptedRun?.(true);
+    Shared.core().PathFinder.calculateWalkRoute(scarab, best.x, best.y);
+  }
+
+  /** Its spit lands with the flight: 50 client cycles and 5 a tile. */
+  agileSpit(scarab, target) {
+    const { Animation } = Shared.core();
+    scarab.performAnimation(new Animation(ANIMATION.AGILE_ATTACK));
+    const distance = scarab.getLocation().getDistance(target.getLocation());
+    const ticks = Shared.tileProjectile(this.area, scarab, target, PROJECTILE.SPIT,
+      { delay: 60, duration: Math.max(5, 5 * distance - 10), perTile: 0, startHeight: 10, endHeight: 31, progress: AGILE_PROGRESS });
+    this.strike(scarab, target, null, "ranged", AGILE_MAX_HIT, ticks, { scale: false });
   }
 
   spawnOverlord(kind) {
@@ -1123,12 +1173,13 @@ class KephriRoom extends Raid.Room {
     // 14 heal projectiles against live's 14 heal splats: it sent 2150 for nothing above the 115% cap
     // and after she woke (five of its eighteen, three of them past the wake).
     if (this.shieldTicks <= 0 || this.healRoom() <= 0) return;
-    Shared.tileProjectile(this.area, npc, this.kephri, PROJECTILE.HEAL, { duration: 30, perTile: 0, startHeight: 25, endHeight: 62, angle: 2, progress: HEAL_PROGRESS });
+    Shared.tileProjectile(this.area, npc, this.kephri, PROJECTILE.HEAL, { duration: 30, perTile: 0, startHeight: 25, endHeight: 250 / 4, angle: 2, progress: HEAL_PROGRESS });
+    this.soundAt(SOUND.SOLDIER_HEAL, npc.getLocation(), SOUND_RANGE.SOLDIER_HEAL);
+    this.soundAt(SOUND.SWARM_HEAL, CENTRE, SOLDIER_HEAL_ECHO.range, { delay: SOLDIER_HEAL_ECHO.delay });
     this.later(1, () => {
       if (!this.alive(npc) || this.dead) return;
       const share = npc.getHitpoints() / npc.getMaxHitpoints();
       this.heal(SOLDIER_HEAL[0] * share, SOLDIER_HEAL[1] * share);
-      this.soundAt(SOUND.SOLDIER_HEAL, npc.getLocation(), SOUND_RANGE.SOLDIER_HEAL);
     });
   }
 
@@ -1150,12 +1201,12 @@ class KephriRoom extends Raid.Room {
     npc.performAnimation(new Animation(ANIMATION.SPIT));
     for (const player of players) {
       if (player.getLocation().getDistance(npc.getLocation()) > SPITTER_RANGE) continue;
-      const ticks = Shared.tileProjectile(this.area, npc, player, PROJECTILE.SPIT, { delay: 36, duration: 14, perTile: 5, startHeight: 24, endHeight: 31 });
+      const ticks = Shared.tileProjectile(this.area, npc, player, PROJECTILE.SPIT, { delay: 36, duration: 9, perTile: 5, startHeight: 24, endHeight: 31 });
       this.later(ticks, () => {
         if (!this.inChallenge(player) || player.getHitpoints() <= 0) return;
         let damage = Shared.random(0, this.maxHit(SPIT_MAX_HIT));
         if (Shared.isProtected(player, "ranged")) damage = Math.floor(damage * this.throughPrayer(SPIT_PRAYER_FACTOR));
-        Shared.damage(player, damage);
+        Shared.bossHit(player, damage);
         if (damage > 0) this.failPerfect(player, "a bodyguard");
         CombatFactory.poisonEntity(player, SPITTER_POISON);
       });
@@ -1195,7 +1246,7 @@ class KephriRoom extends Raid.Room {
           const top = this.maxHit(ARCANE_MAX_HIT);
           let damage = Shared.random(Math.floor(top / 2), top);
           if (Shared.isProtected(player, "magic")) damage = Math.floor(damage * this.throughPrayer(1 / PRAYER_THIRD));
-          Shared.damage(player, damage);
+          Shared.bossHit(player, damage);
           if (damage > 0) this.failPerfect(player, "a bodyguard");
         });
       }
@@ -1235,6 +1286,11 @@ class KephriRoom extends Raid.Room {
   soundAt(id, tile, range, options) {
     Shared.areaSound(this, id, tile, { range, ...options });
   }
+}
+
+/** Whether a tile is under her 5x5. */
+function underKephri(x, y) {
+  return x >= SPAWN.x && x < SPAWN.x + KEPHRI_SIZE && y >= SPAWN.y && y < SPAWN.y + KEPHRI_SIZE;
 }
 
 /**
@@ -1323,7 +1379,9 @@ function kephriHit(event) {
     room.soundAt(SOUND.SCARAB_DEFEND, npc.getLocation(), SOUND_RANGE.SCARAB_DEFEND);
   }
   const overlord = npc.__toaOverlord;
-  if (overlord?.kind === "arcane" && overlord.flying === 0 && attacker?.isPlayer?.()) {
+  // A killing hit kills it where it is: no relocation goes out with it.
+  if (overlord?.kind === "arcane" && overlord.flying === 0 && attacker?.isPlayer?.()
+    && hit.getTotalDamage() < npc.getHitpoints()) {
     overlord.hits++;
     if (hit.getTotalDamage() >= ARCANE_RELOCATE_DAMAGE || overlord.hits >= ARCANE_RELOCATE_HITS + room.teamSize) {
       room.arcaneFlyAway(npc, overlord);
@@ -1331,14 +1389,22 @@ function kephriHit(event) {
   }
 }
 
+/** "combat:damage-apply": a thrall's hit skips `kephriHit`, and takes her shield's splat too (live: 18, never 16). */
+function thrallShieldSplat({ target, hit }) {
+  if (hit.getOrigin?.() !== "thrall" || !target?.__toaKephri || hit.getDamage() <= 0) return;
+  const room = kephriRoomOf(target);
+  if (room && room.shieldTicks <= 0 && room.phase < 3) hit.setSplatTypes(SHIELD_SPLAT.mine, SHIELD_SPLAT.others);
+}
+
 /**
  * Wiki: "Players will deal their max hit on the eggs regardless of combat style." Her eggs take the
  * weapon's own maximum however the hit is rolled: the room's old rewrite used the *selected spell's*
  * maximum, so a powered staff (Eye of Ayak) hit an egg for 1 and the egg survived. The engine rolls the
- * maximum for every style here, as the Nightmare's sleepwalkers do.
+ * maximum for every style here, as the Nightmare's sleepwalkers do. The healing swarms are the same:
+ * live never misses a living one and every damaging hit on it is its full 10 (888 of 889).
  */
 function eggHitRoll(roll) {
-  if (!roll.target?.__toaEgg) return;
+  if (!roll.target?.__toaEgg && !roll.target?.__toaSwarm) return;
   roll.forceAccurate = true;
   roll.forceMaxHit = true;
 }
@@ -1385,6 +1451,7 @@ module.exports = function registerKephri(api) {
   api.onCustomEvent("bestiary:encounters", describeEncounters);
   Raid.registerRoom("SCABARAS_BOSS", KephriRoom);
   api.onNpcHitModify(kephriHit);
+  api.onCustomEvent("combat:damage-apply", thrallShieldSplat);
   api.onCombatHitRoll(eggHitRoll);
   api.onPlayerHitModify(bodyguardHit);
   api.onNpcBeforeDeath(kephriDowned);
@@ -1392,34 +1459,7 @@ module.exports = function registerKephri(api) {
 };
 
 function registerScarabCombat(api) {
-  const { CombatMethod, CombatType, Animation, Projectile, NpcIdentifiers } = api.core;
-  /** The agile scarab's spit: from 60 client cycles, 10 a tile; its hit waits for it (#1862). */
-  const spitEnd = (npc, target) => Projectile.arrivalCycles(npc, target, 60);
-
-  class AgileScarabCombatMethod extends CombatMethod {
-    type() {
-      return CombatType.RANGED;
-    }
-
-    attackDistance() {
-      return AGILE_RANGE;
-    }
-
-    attackSpeed() {
-      return AGILE_SPEED;
-    }
-
-    start(npc, target) {
-      npc.performAnimation(new Animation(ANIMATION.AGILE_ATTACK));
-      Projectile.createProjectile(npc, target, PROJECTILE.SPIT, 60, spitEnd(npc, target), 10, 31).sendProjectile();
-    }
-
-    hits(npc, target) {
-      const room = kephriRoomOf(npc);
-      if (!room) return [];
-      return [room.styledHit(npc, target, this, "ranged", AGILE_MAX_HIT, Projectile.ticksToLand(spitEnd(npc, target)), { scale: false })];
-    }
-  }
+  const { CombatMethod, CombatType, Animation, NpcIdentifiers } = api.core;
 
   class SoldierScarabCombatMethod extends CombatMethod {
     type() {
@@ -1441,6 +1481,5 @@ function registerScarabCombat(api) {
     }
   }
 
-  api.registerNpcCombatMethodProvider(NpcIdentifiers.AGILE_SCARAB, AgileScarabCombatMethod);
   api.registerNpcCombatMethodProvider(NpcIdentifiers.SOLDIER_SCARAB, SoldierScarabCombatMethod);
 }

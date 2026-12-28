@@ -20,7 +20,7 @@ import { TeleBlock } from "./TeleBlock";
 import { CombatEffectSpell } from "./CombatEffectSpell";
 import { CombatNormalSpell, CombatNormalSpellOptions } from "./CombatNormalSpell";
 import { CombatSpell } from "./CombatSpell";
-import { Spell } from "./Spell";
+import { Spell, SpellCastContext } from "./Spell";
 import { World } from "../../../World";
 import { PluginManager } from "../../../../plugins/PluginManager";
 import { lazyRequire } from "../../../../util/LazyRequire";
@@ -77,8 +77,8 @@ class ChargeSpell extends Spell {
 /** A grasp's bind (Wiki): its chance (doubled by Mark of Darkness), length, and target graphics. */
 type GraspBind = { chance: number; ticks: number; bound: number; unbound: number };
 
-/** Grasp binds rolled at the cast, applied when each hit lands (first in, first out). */
-const pendingBinds = new WeakMap<Mobile, boolean[]>();
+/** Whom a grasp's roll binds, in its cast's own data until the hit lands: a hit that is dropped on its way takes it along. */
+const GRASP_BINDS = "arceuus:grasp-binds";
 
 /** Wiki (the Grasp and Demonbane spell pages): Arceuus combat spells cast in 5 ticks, as the other books' do. */
 class CombatArceuusSpell extends CombatNormalSpell {
@@ -97,28 +97,26 @@ class CombatArceuusSpell extends CombatNormalSpell {
 
     /**
      * A grasp that hits rolls its bind at the cast and shows it on the target 30 cycles later
-     * (capture, Undead Grasp: the bind graphic or the plain impact, sent with the cast).
+     * (capture, Undead Grasp: the bind graphic or the plain impact, sent with the cast). A hit
+     * whose effect was refused in "magic:hit-effects" rolls nothing.
      */
     public onHitCalc(hit: PendingHit): void {
         super.onHitCalc(hit);
         const grasp = this.grasp;
-        if (!grasp || !hit.isAccurate()) return;
+        // A refused effect (magic:hit-effects, e.g. Kamil's immunity to non-fire magic) takes the roll with it.
+        if (!grasp || !hit.isAccurate() || !hit.spellEffectApplied()) return;
         const caster = hit.getAttacker();
         const target = hit.getTarget();
         const marked = caster.isPlayer() && hasArceuusMark(caster);
         const binds = Math.random() * 100 < (marked ? grasp.chance * 2 : grasp.chance);
         target.performGraphic(Graphic.delayed(binds ? grasp.bound : grasp.unbound, GRASP_IMPACT_DELAY));
-        const queue = pendingBinds.get(target) ?? [];
-        queue.push(binds);
-        pendingBinds.set(target, queue);
+        if (binds) hit.getSpellContext()?.data.set(GRASP_BINDS, target);
     }
 
     /** The bind takes hold when the hit lands: its ticks, 1 against Ward of Arceuus. */
-    public finishCast(cast: Mobile, castOn: Mobile, accurate: boolean, damage: number): void {
+    public finishCast(cast: Mobile, castOn: Mobile, accurate: boolean, damage: number, context?: SpellCastContext | null): void {
         super.finishCast(cast, castOn, accurate, damage);
-        if (!this.grasp || !accurate) return;
-        const binds = pendingBinds.get(castOn)?.shift() ?? false;
-        if (!binds) return;
+        if (!this.grasp || !accurate || context?.data.get(GRASP_BINDS) !== castOn) return;
         const ticks = castOn.isPlayer() && hasArceuusWard(castOn) ? 1 : this.grasp.ticks;
         getCombatFactory().freeze(castOn, ticks * 0.6);
     }
@@ -168,10 +166,39 @@ class CombatArceuusEffectSpell extends CombatEffectSpell {
     }
 }
 
-/** Wiki: Dark Lure has a 10.2-second cooldown. */
+/** The tick the lure on an NPC ends (ArceuusSpells.DARK_LURE_UNTIL). */
+const DARK_LURE_UNTIL = "arceuus:dark-lure-until";
+
+/** Wiki: Dark Lure has a 10.2-second cooldown, and can't be cast on a monster again while it is active on it. */
 class DarkLureSpell extends CombatArceuusEffectSpell {
     protected getCastCooldown() {
         return { attribute: "arceuus:dark-lure-cooldown", duration: 10_200 };
+    }
+
+    public canCastOnTarget(cast: Mobile, target: Mobile): boolean {
+        if (!cast.isPlayer()) return true;
+        const player = cast.getAsPlayer();
+        if (Number(player.getAttribute(this.getCastCooldown().attribute) ?? 0) > World.getProcessCycle()) {
+            // rsprox 227/00137, 227/00519 and 227/01791: a second cast too soon.
+            player.sendMessage("You can only cast Dark Lure every 10 seconds.");
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * `target` comes from the magic combat method alone, once the combat check has let the attack through: a monster someone
+     * else is fighting has had its own refusal by then (rsprox 227/00137 tick 46).
+     */
+    public canCast(player: Player, del: boolean, target?: Mobile): boolean {
+        if (del && target && Number(target.getAttribute(DARK_LURE_UNTIL) ?? 0) > World.getProcessCycle()) {
+            // TSPS wording: no recording shows this refusal.
+            player.sendMessage("Dark Lure is already active on this target.");
+            player.getCombat().setCastSpell(null);
+            player.getCombat().reset();
+            return false;
+        }
+        return super.canCast(player, del, target);
     }
 }
 
@@ -1632,7 +1659,7 @@ export class CombatSpells {
             if (!target.isNpc()) return;
             target.getMovementQueue().reset();
             // Wiki (Dark Lure): it "remains active on monsters for 61.2 seconds", 102 ticks.
-            target.setAttribute("arceuus:dark-lure-until", World.getProcessCycle() + 102);
+            target.setAttribute(DARK_LURE_UNTIL, World.getProcessCycle() + 102);
             target.getCombat().attack(_cast);
         },
     });

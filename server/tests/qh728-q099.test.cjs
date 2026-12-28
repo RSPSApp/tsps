@@ -4,8 +4,8 @@
 // Fixture start: stage 0 unless a test names a later stage; inventory, varbit
 // packets and skills are test doubles. Every transition below is delivered
 // through the plugin's real npc-dialogue hooks, NPC interaction handlers or
-// login hooks, never by calling a local helper. The dialogue runtime itself is
-// replaced with a recorder so these tests prove handler/state contracts only;
+// login hooks, never by calling a local helper. The named playback the talks ask for
+// ("npc-dialogue:start") and the scenes' transcript player are replaced with a recorder so these tests prove handler/state contracts only;
 // the existing p2p-varlamore-pair-parity suite owns the scene choreography.
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
@@ -21,6 +21,7 @@ const { DialogueManager } = require('../dist/game/model/dialogues/DialogueManage
 const runtime = require('../plugins/quests/QuestRuntime');
 const core = PluginManager.getCoreApi();
 const I = core.ItemIdentifiers, N = core.NpcIdentifiers;
+const standIn = require('./helpers/ruff-talks-stand-in.cjs');
 const PAGE = { page: 'A Ruff Situation' };
 const VARP_DOGQUEST = 5742, STAGE_VARBIT = 15889, COMPLETION = 120;
 let nextIndex = 1;
@@ -32,8 +33,15 @@ runtime.startTranscript = (_api, _player, npcId, page, variant) => {
   return true;
 };
 
+function recordTalk(api, request) {
+  if (request.variant) transcripts.push({ npcId: request.npcId, ...request.variant });
+  else standIn(api, request, (player, title, pairs) => api.sendMultiChatboxPrompt(player, title, ...pairs));
+  request.handled = true;
+  request.cancel = () => true;
+}
+
 function harness() {
-  const hooks = {}, events = {}, tasks = [], areas = [], npcs = [], namedNpcs = new Map();
+  const hooks = {}, events = { 'npc-dialogue:start': [request => recordTalk(api, request)] }, tasks = [], areas = [], npcs = [], namedNpcs = new Map();
   const api = new Proxy({
     core: { ...core, TaskManager: {
       submit(task) { task.setRunning(true); tasks.push(task); },
@@ -49,7 +57,7 @@ function harness() {
       let location = new core.Location(definition.x, definition.y, definition.z);
       const npc = { ...definition, getId: () => definition.id, getIndex: () => npc.index, index: nextIndex++,
         getLocation: () => location, moveTo: to => { location = to; }, isNpc: () => true, isPlayer: () => false,
-        getAsNpc: () => npc, isRegistered: () => !npc.removed, setPositionToFace: noop, forceChat: noop,
+        getAsNpc: () => npc, isRegistered: () => !npc.removed, setPositionToFace: noop, forceChat: noop, performAnimation: noop,
         getArea: () => null, setArea: noop,
         getMovementQueue: () => ({ reset() { return this; }, addSteps: to => { npc.walkingTo = to; } }),
         setFollowing: target => { npc.following = target; }, setMobileInteraction: noop, setMovementSteps: noop,
@@ -93,6 +101,7 @@ function player(level = 15) {
   const attrs = new Map(), items = new Map(), configs = new Map(), varbits = new Map(), xp = [], messages = [];
   let location = new core.Location(3197, 3414, 0), area = null;
   const inv = {
+    ...standIn.slots(items),
     getAmount: id => items.get(id) ?? 0, contains: id => (items.get(id) ?? 0) > 0,
     isFull: () => Boolean(p.full), getFreeSlots: () => p.full ? 0 : 28,
     adds(id, amount = 1) { items.set(id, (items.get(id) ?? 0) + amount); },
@@ -102,8 +111,10 @@ function player(level = 15) {
     sendConfig(id, value) { configs.set(id, value); return packet; },
     sendVarbit(id, value) { varbits.set(id, value); return packet; },
     sendInterfaceRemoval() { p.manager.reset(); return packet; },
+    ...standIn.sender,
   }, { get: (target, key) => target[key] ?? ((...args) => packet) });
   const p = {
+    ...standIn.player,
     full: false, attrs, items, configs, varbits, xp, messages, level, prompt: null,
     getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inv, getPacketSender: () => packet, getDialogueManager: () => p.manager,
@@ -133,7 +144,8 @@ test('stuffed-dog crafting cannot regress the hunt or a stale accepted craft men
   for (const id of [I.GRAIN, I.FUR, I.NEEDLE, I.THREAD]) p.items.set(id, 1);
   h.quest.setStage(p, 60);
   const craft = h.hooks.onItemOnItem[0];
-  const use = () => craft({ player: p, usedItemId: I.GRAIN, usedWithItemId: I.FUR, handled: false });
+  const slot = id => p.getInventory().slot(id);
+  const use = () => craft({ player: p, usedItemId: I.GRAIN, usedItemSlot: slot(I.GRAIN), usedWithItemId: I.FUR, usedWithItemSlot: slot(I.FUR), handled: false });
   use();
   const accept = h.prompt.pairs[1];
   assert.equal(typeof accept, 'function');
@@ -160,7 +172,7 @@ test("grain on fox fur: the menu's Small meat pouch. hands the fox fur to Crafti
   h.quest.setStage(p, 60);
   const sewn = [];
   h.api.onCustomEvent('crafting:sew-pouch', (event) => sewn.push(event));
-  h.hooks.onItemOnItem[0]({ player: p, usedItemId: I.FOX_FUR, usedWithItemId: I.GRAIN, handled: false });
+  h.hooks.onItemOnItem[0]({ player: p, usedItemId: I.FOX_FUR, usedItemSlot: 1, usedWithItemId: I.GRAIN, usedWithItemSlot: 0, handled: false });
   assert.equal(h.prompt.title, 'Which item would you like to craft?');
   assert.deepEqual([h.prompt.pairs[0], h.prompt.pairs[2]], ['Stuffed dog.', 'Small meat pouch.']);
   h.prompt.pairs[3]();
@@ -205,10 +217,9 @@ test('Ruff inspection completion survives a closed conversation and relog: dog I
   const dog = h.npcs.findLast(npc => !npc.removed && npc.id === N.STRAY_DOG_8);
   assert.ok(dog.walkingTo, 'the Cooks Guild route starts after the recovered line');
   assert.equal(h.hooks.onPlayerProcess, undefined, 'players without a route cost nothing');
-  const running = h.tasks.filter(task => task.isRunning()).length;
   h.hooks.onPlayerLogout.forEach(fn => fn({ player: p }));
-  h.tick(1);
-  assert.equal(h.tasks.filter(task => task.isRunning()).length, running - 1, 'the route task ends with the route');
+  h.tick(12);
+  assert.equal(h.tasks.filter(task => task.isRunning()).length, 0, 'the route task ends with the route');
 });
 
 test('Ruff dog sniff reminder cannot skip the goblin trade; the second-puppy conversation still advances to stage 80', () => {
@@ -234,8 +245,11 @@ test('Ruff dog sniff reminder cannot skip the goblin trade; the second-puppy con
   clean(q);
   h.namedNpcs.get('Stray dog').Interact({ player: q, npcId: N.STRAY_DOG_8 });
   assert.equal(transcripts.at(-1).variant, 'looking-for-the-third-puppy');
-  h.message(q, N.STRAY_DOG_8, 'The stray dog sniffs the air...');
-  h.tick(3);
+  const sniff = h.message(q, N.STRAY_DOG_8, 'The stray dog sniffs the air...');
+  assert.deepEqual(sniff.box, { statement: true }, 'an ordinary box: no timer closes it');
+  h.tick(12);
+  assert.equal(h.quest.getStage(q), 75, 'it waits for its Continue');
+  sniff.after();
   assert.equal(h.quest.getStage(q), 80);
   assert.equal(q.varbits.get(STAGE_VARBIT), 80);
 });

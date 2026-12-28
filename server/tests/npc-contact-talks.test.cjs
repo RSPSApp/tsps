@@ -589,6 +589,20 @@ test("Advisor Ghrim answers the two questions about the kingdom", async (t) => {
   assert.equal(bye.at(-1), "Advisor Ghrim: Very well, your Royal Highness. If you have any further problems, please talk to me in person.");
 });
 
+test("Advisor Ghrim's approval rating by the spell counts the days still owed, an Ultimate Ironman's too", async (t) => {
+  const { Common } = require("../plugins/world/ManagingMiscellania.plugin.js")._test;
+  for (const [mode, points] of [["none", 0], ["none", 762], ["ultimate", 0], ["ultimate", 762]]) {
+    const f = player(t, { quests: ["throne_of_miscellania", "royal_trouble"], attributes: { "ironman:mode": mode } });
+    h.PM.emitCustomEvent("miscellania:set-approval", { player: f.player, value: 100 });
+    const today = Common.today();
+    Common.save(f.player, { ...Common.kingdomOf(f.player), points, lastDay: today - 5, lastVisitDay: today - 5 });
+    const said = await talk(f, CONTACT.GHRIM, points > 0 && mode === "none" ? [FARING, "No"] : [FARING]);
+    const rating = said.map((line) => line.match(/approval rating is (\d+)%/)?.[1]).filter(Boolean);
+    assert.deepEqual(rating, [String(Common.approvalPercent(Common.favour(f.player)))], `${mode}, ${points} points: ${JSON.stringify(said)}`);
+    assert.ok(Common.favour(f.player) < 100, "five days' worth less");
+  }
+});
+
 test("the kingdom's window by the spell moves workers but not money (Wiki: Astral Contact)", async (t) => {
   const f = player(t, { quests: ["throne_of_miscellania"] });
   const { Common, Interface } = require("../plugins/world/ManagingMiscellania.plugin.js")._test;

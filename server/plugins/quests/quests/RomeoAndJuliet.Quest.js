@@ -1003,6 +1003,9 @@ module.exports = function registerRomeoAndJulietQuest(api) {
     // The scroll (tick 1999): the potion as its model, and only the lines "5 Quest Points" and "An Antique Lamp".
     otherRewards: ["An Antique Lamp"],
     completionJingleId: 154,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     xpRewards: [],
     scrollItemId: POTION,
     buildJournal,

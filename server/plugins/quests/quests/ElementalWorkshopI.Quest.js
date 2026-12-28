@@ -521,12 +521,11 @@ module.exports = function registerElementalWorkshopIQuest(api) {
     }
   }
 
-  function fillBowl(player) {
-    if (!has(player, I.A_STONE_BOWL)) return;
+  function fillBowl(player, slot) {
+    if (player.getInventory().get(slot)?.getId() !== I.A_STONE_BOWL) return;
     animate(player, ANIM.fillBowl);
     hold(player, FILL_TICKS, () => {
-      const slot = player.getInventory().getSlotForItemId(I.A_STONE_BOWL);
-      if (slot < 0) return;
+      if (player.getInventory().get(slot)?.getId() !== I.A_STONE_BOWL) return;
       player.getInventory().setItem(slot, new (api.core.Item)(I.A_STONE_BOWL_2, 1));
       player.getInventory().refreshItems();
       player.sendMessage(MSG.bowlFilled);
@@ -551,10 +550,9 @@ module.exports = function registerElementalWorkshopIQuest(api) {
     hold(player, 1, action, { unseen: true });
   }
 
-  function pourLava(player) {
+  function pourLava(player, slot) {
     if (hasBit(player, BIT.fire)) return;
-    const slot = player.getInventory().getSlotForItemId(I.A_STONE_BOWL_2);
-    if (slot < 0) return;
+    if (player.getInventory().get(slot)?.getId() !== I.A_STONE_BOWL_2) return;
     player.getInventory().setItem(slot, new (api.core.Item)(I.A_STONE_BOWL, 1));
     player.getInventory().refreshItems();
     player.sendMessage(MSG.lavaPoured);
@@ -573,9 +571,9 @@ module.exports = function registerElementalWorkshopIQuest(api) {
     return player.getSkillManager().getCurrentLevel(Skill.SMITHING) < 20 ? MSG.smeltLevel : null;
   }
 
-  function smeltOre(player) {
-    if (!has(player, I.ELEMENTAL_ORE) || smeltRefusal(player)) return;
-    player.getInventory().deleteNumber(I.ELEMENTAL_ORE, 1);
+  function smeltOre(player, slot) {
+    if (player.getInventory().get(slot)?.getId() !== I.ELEMENTAL_ORE || smeltRefusal(player)) return;
+    player.getInventory().deleteAtSlot(slot, 1);
     player.getInventory().deleteNumber(I.COAL, 4);
     animate(player, ANIM.furnace);
     player.sendMessage(MSG.oreIn);
@@ -589,10 +587,10 @@ module.exports = function registerElementalWorkshopIQuest(api) {
     }, { paid: true });
   }
 
-  function useOnFurnace(player, itemId) {
+  function useOnFurnace(player, itemId, slot) {
     if (isHeld(player)) return true;
     if (!hasBit(player, BIT.fire)) {
-      if (itemId === I.A_STONE_BOWL_2) inFrontOfFurnace(player, () => pourLava(player));
+      if (itemId === I.A_STONE_BOWL_2) inFrontOfFurnace(player, () => pourLava(player, slot));
       else if (itemId === I.TINDERBOX) player.sendMessage(MSG.tinderbox);
       else player.sendMessage(MSG.furnaceCold);
       return true;
@@ -604,7 +602,7 @@ module.exports = function registerElementalWorkshopIQuest(api) {
     if (itemId === I.ELEMENTAL_ORE) {
       const refusal = smeltRefusal(player);
       if (refusal) player.sendMessage(refusal);
-      else inFrontOfFurnace(player, () => smeltOre(player));
+      else inFrontOfFurnace(player, () => smeltOre(player, slot));
       return true;
     }
     return false;
@@ -820,11 +818,11 @@ module.exports = function registerElementalWorkshopIQuest(api) {
     }
     if (LAVA_TROUGHS.includes(objectId) && itemId === I.A_STONE_BOWL) {
       event.handled = true;
-      onceArrived(player, () => fillBowl(player));
+      onceArrived(player, () => fillBowl(player, itemSlot));
       return;
     }
     if (FURNACES.includes(objectId)) {
-      if (useOnFurnace(player, itemId)) event.handled = true;
+      if (useOnFurnace(player, itemId, itemSlot)) event.handled = true;
       return;
     }
   }
@@ -879,6 +877,8 @@ module.exports = function registerElementalWorkshopIQuest(api) {
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
     xpRewards: [
       { skillId: Skill.CRAFTING.getIndex(), amount: 5000, label: "Crafting" },
       { skillId: Skill.SMITHING.getIndex(), amount: 5000, label: "Smithing" },

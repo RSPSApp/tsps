@@ -127,10 +127,11 @@ function itemOnNpc(api, event) {
   if (!Scene.active()) return;
   const role = Actors.role(api, target);
   if (!role || !target.getCurrentDefinition(player)) return;
-  event.handled = true;
   if (role === "follower" && Actors.follower(player) === target) {
+    event.handled = true;
     Dialogue.start(api, { player, npc: target, variant: "collecting-mementos-using-any-item-on-gary-while-collecting-momentos" });
   } else if (role === "inside" && Progress.read(player).phase === "returned") {
+    event.handled = true;
     const isCabbage = Data.CABBAGES.some(name => api.core.ItemIdentifiers[name] === event.itemId);
     Dialogue.start(api, { player, npc: target, variant: isCabbage ? "collecting-mementos-back-at-the-house-returning-with-a-cabbage"
       : "collecting-mementos-back-at-the-house-using-any-item-other-than-a-cabbage-on-gary" });

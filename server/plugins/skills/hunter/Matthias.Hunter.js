@@ -20,9 +20,28 @@ function coins(player) {
   return player.getInventory().getAmount(H.core.ItemIdentifiers.COINS);
 }
 
-function handsFull(player) {
+/** The slots a falcon needs free that hold something. */
+function wornSlots(player) {
   const E = H.core.Equipment;
-  return [E.WEAPON_SLOT, E.SHIELD_SLOT, E.HANDS_SLOT].some((slot) => player.getEquipment().get(slot).getId() > 0);
+  return [E.WEAPON_SLOT, E.SHIELD_SLOT, E.HANDS_SLOT].filter((slot) => player.getEquipment().get(slot).getId() > 0);
+}
+
+/**
+ * Wiki (Falconry, 19 August 2026): the weapon, shield and gloves come off by themselves if the inventory has room for
+ * them; only when it has not does Matthias tell the player to take them off.
+ */
+function handsFull(player) {
+  const inventory = player.getInventory();
+  const needed = wornSlots(player).filter((slot) => {
+    const item = player.getEquipment().get(slot);
+    return !(item.getDefinition().isStackable() && inventory.contains(item.getId()));
+  });
+  return needed.length > inventory.getFreeSlots();
+}
+
+/** Takes the weapon, shield and gloves off into the inventory; false when one stays on. */
+function freeHands(player) {
+  return wornSlots(player).every((slot) => H.core.EquipPacketListener.unequip(player, slot));
 }
 
 function condition({ player, definition, text }) {
@@ -56,4 +75,4 @@ function action(event) {
   player.setAttribute(ATTRIBUTE, true);
 }
 
-module.exports = { ATTRIBUTE, INVESTMENT, FEE, FALCONRY_LEVEL, invested, condition, action };
+module.exports = { ATTRIBUTE, INVESTMENT, FEE, FALCONRY_LEVEL, invested, handsFull, freeHands, condition, action };

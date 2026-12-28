@@ -89,7 +89,8 @@ async function click(f, packet) {
 }
 async function squeeze(f, inwards) {
   await click(f, { type: "object_option", id: inwards ? CREVICE_IN : CREVICE_OUT, x: 2617, y: inwards ? 10272 : 10273, clickType: 1 });
-  until(() => f.player.getLocation().getY() === (inwards ? 10275 : 10270), `through the crevice, from ${f.player.getLocation()}`);
+  // Out, the crack lands on 2617,10271 a tick after the squeeze starts (rsprox 91 t21893-t21894).
+  until(() => f.player.getLocation().getY() === (inwards ? 10275 : 10271), `through the crevice, from ${f.player.getLocation()}`);
   ticks(2);
 }
 async function returns(f) {
@@ -179,7 +180,8 @@ test("Royal Trouble: a box in its owner's grave is not lost either", async () =>
 test("Royal Trouble: a box that has gone from the floor lies there again on the next visit", async () => {
   const f = await killer();
   await squeeze(f, false);
-  until(() => boxes().length === 0, "the box goes in time", LIFETIME + 5);
+  // The snake may have poisoned them, and the poison must not kill them on the way.
+  until(() => { f.player.setHitpoints(99); return boxes().length === 0; }, "the box goes in time", LIFETIME + 5);
   await squeeze(f, true);
   assert.equal(boxes().length, 1);
 });

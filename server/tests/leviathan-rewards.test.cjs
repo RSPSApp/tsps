@@ -86,16 +86,45 @@ for (const order of ['generic-first', 'encounter-first']) test(`real generic CA 
   if (order === 'generic-first') { Kills(h.api); Rewards.attach(h.api); }
   else { Rewards.attach(h.api); Kills(h.api); }
   h.p.setAttribute(Kills.KILLS_ATTRIBUTE, { 'Leviathan, The': 41 });
-  h.fight.normalKillsAtStart = h.Common.normalKills(h.p);
   h.kill(); h.step(8);
   const request = { player: h.p, monster: 'Leviathan, The', total: 0 };
   h.api.emitCustomEvent('combat-achievements:count', request);
   assert.equal(request.total, 42);
   assert.equal(h.p.getAttribute(h.Common.KILLS_ATTRIBUTE), 42);
-  assert.equal(h.emitted.filter(([name]) => name === 'combat-achievements:kill').length, 0);
+  assert.equal(h.emitted.filter(([name]) => name === 'combat-achievements:kill').length, 1);
   for (const [name, event] of h.emitted) if (name === 'combat-achievements:complete')
     assert.ok(Data.taskNamed(event.task), `cache achievement exists: ${event.task}`);
 });
+for (const order of ['achievements-first', 'encounter-first']) test(`a login takes the awakened kills out of both counts once, whichever plugin hears it first (${order})`, t => {
+  const h = H.harness(t), sent = [];
+  const Data = require('../plugins/achievements/combatachievements/Data.CombatAchievements');
+  const Progress = require('../plugins/achievements/combatachievements/Progress.CombatAchievements');
+  const Kills = require('../plugins/achievements/combatachievements/Kills.CombatAchievements');
+  const Rewards = require('../plugins/bosses/leviathan/Rewards.Leviathan');
+  const sender = new Proxy({}, { get: (_, name) => (...args) => { if (name === 'sendConfig') sent.push(args); return name === 'getVarbit' ? 0 : sender; } });
+  h.p.getPacketSender = () => sender;
+  Data(h.api); Progress(h.api); Kills(h.api);
+  const achievements = () => h.api.onPlayerLogin(({ player }) => Kills.restore(player));
+  if (order === 'achievements-first') { achievements(); Rewards.attach(h.api); }
+  else { Rewards.attach(h.api); achievements(); }
+  const login = () => { sent.length = 0; h.dispatch('onPlayerLogin', { player: h.p }); };
+  const shown = () => sent.filter(([varp]) => varp === h.Common.ids.varps.kills).at(-1)?.[1];
+  const own = () => h.p.getAttribute(h.Common.KILLS_ATTRIBUTE);
+  const shared = () => Kills.killCount(h.p, Data.monsterNamed('Leviathan, The'));
+
+  h.p.setAttribute(Kills.KILLS_ATTRIBUTE, { 'Leviathan, The': 5 });
+  h.p.setAttribute(h.Common.KILLS_ATTRIBUTE, 4);
+  h.p.setAttribute(h.Common.AWAKENED_KILLS_ATTRIBUTE, 2);
+  for (let logins = 0; logins < 3; logins++) { login(); assert.deepEqual([own(), shared(), shown()], [3, 3, 3]); }
+
+  // Only awakened kills: the client is told 0, not left with the old count.
+  h.p.setAttribute(Kills.KILLS_ATTRIBUTE, { 'Leviathan, The': 1 });
+  h.p.setAttribute(h.Common.KILLS_ATTRIBUTE, 0);
+  h.p.setAttribute(h.Common.AWAKENED_KILLS_ATTRIBUTE, 1);
+  h.p.setAttribute(h.Common.AWAKENED_APART_ATTRIBUTE, 0);
+  for (let logins = 0; logins < 2; logins++) { login(); assert.deepEqual([own(), shared(), shown()], [0, 0, 0]); }
+});
+
 test('canonical achievement name restores legacy counts and PB without incrementing read queries', t => {
   const h = H.harness(t);
   require('../plugins/bosses/leviathan/Rewards.Leviathan').attach(h.api);
@@ -139,6 +168,9 @@ test('actual lethal transition freezes perfect loot context and death awards onc
   h.move([2076, 6378]);
   h.api.emitCustomEvent('npc-drops:location', where);
   assert.deepEqual(h.session.sourceTile(where.location), [2076, 6378, 0]);
+  h.move([2084, 6382]);
+  h.api.emitCustomEvent('npc-drops:location', where);
+  assert.deepEqual(h.session.sourceTile(where.location), [2084, 6382, 0], 'on the arena\'s north row too');
 });
 
 test('foreign killers and replaced fights never receive encounter context or counts', t => {

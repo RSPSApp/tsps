@@ -8,6 +8,7 @@ const Actors = require("./Actors.PumpkinByNumbers");
 const Cutscene = require("./Cutscene.PumpkinByNumbers");
 const Rewards = require("./Rewards.PumpkinByNumbers");
 const EventEnding = require("./EventEnding");
+const Room = require("./Room.SeasonalEvents");
 const Transcript = require("./Transcript.PumpkinByNumbers");
 const { understands: understandsCats } = require("../../npcs/pets/CatTalk.Pets");
 const { sounds, heads, plant: PLANT, rewards: EVENT } = require("./data/halloween-2024-scene.json");
@@ -210,23 +211,13 @@ function action(api, event) {
     case "dkix95": return pause("hiss");
     case "dJ1V2d": return pause("gestures", leave);
     case "cOmSC9": event.wait = resume => Actors.lead(api, player, PLANT.walkTo, resume, () => drop(player, current)); return;
-    case NO_ROOM: return noRoom(api, event);
+    case NO_ROOM: return Room.refuse(api, event, Rewards.shortage(api, player), EVENT.holiday);
     case "4BXdxF": event.wait = resume => finish(api, player, current, resume); return;
     default:
   }
 }
 /** Ends a conversation its player has left, unless another one took its place. */
 function drop(player, current) { if (sessions.get(player) === current) clear({ player }); }
-function noRoom(api, event) {
-  const { slots, stacks } = Rewards.shortage(api, event.player), text = event.step.styled.replace("[number]", slots);
-  event.text = stacks.length ? fullStacks(api, stacks) : slots === 1 ? text.replace("slots", "slot") : text;
-  event.box = { statement: true };
-}
-/** Ours: the Wiki has only the line for too few slots, and free slots don't help a stack that is full. */
-function fullStacks({ core }, stacks) {
-  const names = stacks.map(id => `noted ${core.ItemDefinition.forId(id).getName().toLowerCase()}s`), last = names.pop();
-  return `You can't carry any more ${names.length ? names.join(", ") + " or " : ""}${last}. Put some away to receive your Halloween event rewards.`;
-}
 /** Gives the rewards and shows the scroll; Marika goes on once it is closed. */
 function finish(api, player, current, resume) {
   if (!Rewards.claim(api, player)) return clear({ player });

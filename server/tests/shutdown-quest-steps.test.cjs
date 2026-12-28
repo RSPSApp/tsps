@@ -106,7 +106,7 @@ async function enter({ key, stage, at, items = {}, levels = [], attributes = {} 
 }
 
 const useOnLoc = ({ player }, itemId, objectId, [x, y, z = 0]) => PM.emitItemOnObject({
-  player, itemId, itemSlot: 0, item: new core.Item(itemId, 1), objectId,
+  player, itemId, itemSlot: player.getInventory().getSlotForItemId(itemId), item: new core.Item(itemId, 1), objectId,
   object: new core.GameObject(objectId, new core.Location(x, y, z), 10, 0, null), location: { x, y, z }, handled: false,
 });
 const clickLoc = ({ player }, objectId, [x, y, z = 0]) => PM.emitObjectInteraction({
@@ -150,6 +150,44 @@ const DISC = 9597, FURNACE = [2725, 9874], FLUFFS = 3497, NORA = [2917, 3463, 0]
 const FIRE = 1 << 7, LAVA_BOWL = "A_STONE_BOWL_2";
 const WORKSHOP = 1 << 1 | 1 << 2 | 1 << 16 | 1 << 13 | 1 << 5 | 1 << 6 | 1 << 9;
 
+/** Talks to `npc` as a client does, taking `picks` in the menus, until the player stands in a scene's copy of the map. */
+async function talkIntoScene(client, npc, picks = []) {
+  const { player, connection } = client;
+  PM.emitCustomEvent("account:skip-onboarding", { player });
+  await new Promise((resolve) => setImmediate(resolve));
+  player.getPacketSender().sendInterfaceRemoval();
+  await ticks(2);
+  await connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 1 }]);
+  for (let i = 0; i < 120 && !player.getPrivateArea(); i++) {
+    const menu = MultiChatboxPrompt.getPending(player);
+    if (menu) {
+      const option = menu.options.findIndex((text) => picks.includes(text));
+      assert.ok(option >= 0, menu.options.join());
+      await connection.dispatch([{ type: "dialogue_continue", widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: option + 1 }]);
+    } else if (player.getPacketSender().getChatboxGroupId() >= 0) await proceed(client);
+    await ticks(1);
+  }
+  await ticks(3);
+  inScene(player);
+}
+function inScene(player) {
+  assert.ok(player.getPrivateArea() instanceof core.TemplatedInstanceArea, "in the scene's copy");
+}
+/** Out of the scene on the real map, with nothing of it left open. */
+function outOfScene(player, tile) {
+  assert.deepEqual([where(player), player.getPrivateArea() === null, player.getPacketSender().getChatboxGroupId()], [tile, true, -1]);
+}
+
+/** Plays the scene to its last fade: out of the copy, not yet let go. */
+async function intoLastFade(client) {
+  const { player } = client;
+  for (let i = 0; i < 120 && player.getPrivateArea(); i++) {
+    if (player.getPacketSender().getChatboxGroupId() >= 0) await proceed(client);
+    await ticks(1);
+  }
+  assert.deepEqual([player.getPrivateArea() === null, player.getMovementQueue().isMovementBlocked()], [true, true], "in the last fade");
+}
+
 /** `start` begins the step, `saved` is what the next login has, `after` what a player has a while after a stop that was called off. */
 const STEPS = {
   // The machine holds nothing: the discs stay in the pack until Submit, so a stop, a logout or a challenge only ever sees the player's own things.
@@ -180,7 +218,7 @@ const STEPS = {
     actor: () => ({ key: "gertrudes_cat", stage: 2, at: [3309, 3510, 1], items: { [I.BUCKET_OF_MILK]: 1 } }),
     start: (client) => {
       const target = place(FLUFFS, [3310, 3510, 1]);
-      PM.emitItemOnNpc({ player: client.player, itemId: I.BUCKET_OF_MILK, itemSlot: 0, item: new core.Item(I.BUCKET_OF_MILK, 1), target, npc: target, npcId: FLUFFS, definition: target.getDefinition(), handled: false });
+      PM.emitItemOnNpc({ player: client.player, itemId: I.BUCKET_OF_MILK, slot: client.player.getInventory().getSlotForItemId(I.BUCKET_OF_MILK), item: new core.Item(I.BUCKET_OF_MILK, 1), target, npc: target, npcId: FLUFFS, definition: target.getDefinition(), handled: false });
       assert.deepEqual([count(client.player, I.BUCKET_OF_MILK), quest("gertrudes_cat").getStage(client.player)], [0, 2]);
     },
     saved: (player) => assert.deepEqual([count(player, I.BUCKET), quest("gertrudes_cat").getStage(player)], [1, 3]),
@@ -226,10 +264,15 @@ const STEPS = {
     saved: (player) => assert.deepEqual([count(player, 3219), quest("regicide").getStage(player), where(player)], [0, 12, [2183, 3185, 0]]),
   },
   "Tai Bwo Wannai Trio: the monkey skin and bones": {
-    actor: () => ({ key: "tai_bwo_wannai_trio", stage: 3, at: [2845, 3041, 0] }),
+    actor: () => ({ key: "tai_bwo_wannai_trio", stage: 3, at: [2845, 3041, 0], items: { [I.MONKEY_CORPSE]: 1 } }),
     start: (client) => {
-      PM.emitCustomEvent("npc-dialogue:action", { player: client.player, stepId: "cFhcr_", pages: ["Tai Bwo Wannai Trio"] });
-      assert.equal(count(client.player, I.MONKEY_SKIN), 0);
+      // His own talk, up to the box that takes the corpse: the skin is due a pause later.
+      const { state } = quest("tai_bwo_wannai_trio"), { player } = client;
+      player.setAttribute(state.KEY.TAMAYU, state.TAMAYU.DONE);
+      state.lastUsedItem.set(player, I.MONKEY_CORPSE);
+      assert.ok(state.play(player, core.NpcIdentifiers.TAMAYU, state.units.Tamayu.VARIANT.TRIUMPH, (steps) => steps.filter((step) => step.type === "condition")));
+      player.getDialogueManager().advance();
+      assert.deepEqual([count(client.player, I.MONKEY_CORPSE), count(client.player, I.MONKEY_SKIN)], [0, 0]);
     },
     saved: (player) => assert.deepEqual([count(player, I.MONKEY_SKIN), count(player, I.MONKEY_BONES)], [1, 1]),
   },
@@ -305,6 +348,31 @@ const STEPS = {
       assert.ok(player.getSkillManager().getExperience(core.Skill.AGILITY) > client.xp);
     },
   },
+  "Dragon Slayer I: on the way to Crandor": {
+    actor: () => ({ key: "dragon_slayer_i", stage: 8, at: [3048, 3208, 1] }),
+    start: (client) => talkIntoScene(client, place(core.NpcIdentifiers.CAPTAIN_NED_2, [3048, 3207, 1]), ["Yes, let's go!"]),
+    saved: (player) => {
+      outOfScene(player, [3048, 3208, 1]);
+      assert.equal(quest("dragon_slayer_i").getStage(player), 8);
+    },
+  },
+  "Dragon Slayer I: Elvarg seen through the hole on Crandor": {
+    actor: () => ({ key: "dragon_slayer_i", stage: 9, at: [2834, 3256, 0] }),
+    start: async (client) => {
+      clickLoc(client, core.ObjectIdentifiers.HOLE_40, [2833, 3255]);
+      await ticks(6);
+      inScene(client.player);
+    },
+    saved: (player) => outOfScene(player, [2833, 9658, 0]),
+  },
+  "Getting Ahead: Gordon and the mounted head": {
+    actor: () => ({ key: "getting_ahead", stage: 32, at: [1248, 3686, 0] }),
+    start: (client) => talkIntoScene(client, place(core.NpcIdentifiers.GORDON, [1248, 3687, 0])),
+    saved: (player) => {
+      outOfScene(player, [1249, 3684, 0]);
+      assert.equal(quest("getting_ahead").getStage(player), 32);
+    },
+  },
   "Haunted Mine: the tinderbox in the flooded lift": {
     actor: () => ({ key: "haunted_mine", stage: 3, at: [2807, 4493, 0], items: { [I.TINDERBOX]: 1, [I.GLOWING_FUNGUS]: 1 }, attributes: { "quest.haunted_mine.bits": 1 << 2 | 1 << 3 } }),
     start: async (client) => {
@@ -313,6 +381,59 @@ const STEPS = {
       assert.deepEqual([quest("haunted_mine").getStage(client.player), count(client.player, I.TINDERBOX)], [5, 1]);
     },
     saved: (player) => assert.deepEqual([count(player, I.TINDERBOX), count(player, I.DAMP_TINDERBOX)], [0, 1]),
+  },
+  "Vale Totems: Ranulph at the old totem": {
+    actor: () => ({ key: "vale_totems", stage: 20, at: [1366, 3367, 0] }),
+    start: (client) => talkIntoScene(client, place(14576, [1367, 3367])),
+    saved: (player) => {
+      outOfScene(player, [1366, 3368, 0]);
+      assert.equal(quest("vale_totems").getStage(player), 20, "the totem still stands");
+    },
+  },
+  "The Great Brain Robbery: outside Rufus' shop": {
+    actor: () => ({ key: "great_brain_robbery", stage: 8, at: [3507, 3494, 0] }),
+    start: (client) => {
+      client.player.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(I.RING_OF_CHAROS, 1));
+      return talkIntoScene(client, place(6478, [3507, 3495]), ["Talk about the meat shipment"]);
+    },
+    saved: (player) => {
+      outOfScene(player, [3503, 3492, 0]);
+      assert.deepEqual([quest("great_brain_robbery").getStage(player), count(player, I.CRATE_PART)], [9, 6], "the plan is theirs");
+    },
+  },
+  "The Great Brain Robbery: the last fade outside Rufus' shop": {
+    actor: () => STEPS["The Great Brain Robbery: outside Rufus' shop"].actor(),
+    start: async (client) => { await STEPS["The Great Brain Robbery: outside Rufus' shop"].start(client); await intoLastFade(client); },
+    saved: (player) => STEPS["The Great Brain Robbery: outside Rufus' shop"].saved(player),
+  },
+  "The Great Brain Robbery: Rufus has given the order for the whistle": {
+    actor: () => ({ key: "great_brain_robbery", stage: 12, at: [3549, 3556, 2], items: { [I.WOLF_WHISTLE]: 1 } }),
+    start: async (client) => {
+      const { player, connection } = client;
+      player.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(I.RING_OF_CHAROS, 1));
+      PM.emitCustomEvent("account:skip-onboarding", { player });
+      await ticks(2);
+      player.getPacketSender().sendInterfaceRemoval();
+      await connection.dispatch([{ type: "inventory_action", itemId: I.WOLF_WHISTLE, slot: 0, widgetId: 3214, option: "Blow" }]);
+      for (let i = 0; i < 120 && count(player, I.SHIPPING_ORDER) === 0; i++) {
+        if (player.getPacketSender().getChatboxGroupId() >= 0) await proceed(client);
+        await ticks(1);
+      }
+      inScene(player);
+      assert.equal(quest("great_brain_robbery").getStage(player), 12);
+    },
+    saved: (player) => {
+      outOfScene(player, [3549, 3556, 2]);
+      assert.deepEqual([quest("great_brain_robbery").getStage(player), count(player, I.WOLF_WHISTLE), count(player, I.SHIPPING_ORDER)], [13, 0, 1]);
+    },
+  },
+  "The Great Brain Robbery: the last fade of Rufus' inspection": {
+    actor: () => STEPS["The Great Brain Robbery: Rufus has given the order for the whistle"].actor(),
+    start: async (client) => { await STEPS["The Great Brain Robbery: Rufus has given the order for the whistle"].start(client); await intoLastFade(client); },
+    saved: (player) => {
+      outOfScene(player, [3549, 3555, 2]);
+      assert.deepEqual([quest("great_brain_robbery").getStage(player), count(player, I.WOLF_WHISTLE), count(player, I.SHIPPING_ORDER)], [13, 0, 1]);
+    },
   },
 };
 
@@ -337,7 +458,9 @@ for (const [name, step] of Object.entries(STEPS)) {
     await stopCalledOff(t);
     await ticks(30);
     (step.after ?? step.saved)(client.player, client);
-    if (!step.held) assert.equal(client.player.getMovementQueue().isMovementBlocked(), false);
+    if (step.held) return;
+    assert.equal(client.player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(client.player.getPacketSender().getCameraState().mode, "follow", "the camera is the player's again");
   });
 }
 
@@ -390,6 +513,27 @@ test("one player whose step fails doesn't keep the others from theirs", async (t
   STEPS["Gertrude's Cat: the milk in Fluffs' bowl"].saved(player);
 });
 
+for (const name of ["Dragon Slayer I: on the way to Crandor", "Dragon Slayer I: Elvarg seen through the hole on Crandor", "Getting Ahead: Gordon and the mounted head"]) {
+  test(`${name}: a player dying there as the server stops has died, and comes back at the respawn`, async (t) => {
+    for (const calledOff of [false, true]) {
+      const client = await enter(STEPS[name].actor());
+      await STEPS[name].start(client);
+      PM.emitCustomEvent("gravestones:met-death", { player: client.player });
+      client.player.setHitpoints(0);
+      await ticks(2);
+      assert.equal(client.player.isFinishingDeath(), true);
+      if (calledOff) {
+        exit.mock.resetCalls();
+        await stopCalledOff(t);
+        await ticks(5);
+      }
+      const player = calledOff ? client.player : await stopAndLogIn(client);
+      outOfScene(player, [3222, 3218, 0]);
+      assert.equal(player.isFinishingDeath(), false);
+      assert.ok(player.getHitpoints() > 1);
+    }
+  });
+}
 // Settled at the login (leaveWaterOnLogin), not at the stop.
 test("Waterfall Quest: a swimmer saved by a stop logs in out of the river", async () => {
   const client = await enter({ key: "waterfall_quest", stage: 1, at: [2512, 3476, 0] });

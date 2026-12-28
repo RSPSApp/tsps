@@ -29,6 +29,8 @@ const echo = () => Common.data.echo;
 const engineHeight = (wire) => Math.round(wire / 4);
 const key = (x, y) => `${x},${y}`;
 const CYCLES_PER_TICK = 30;
+/** ForceMovement direction 2 is sent as the client angle 0 (south). */
+const FLUNG_FACING_SOUTH = 2;
 /**
  * The world drains its NPC removals at the start of the next tick, so a body taken out a tick
  * before the recorded tick leaves the client on that tick, not a tick after its death has played.
@@ -287,7 +289,8 @@ class EchoFight {
     const [tx, ty] = arena.flungTo;
     const delta = new Location(tx - from.getX(), ty - from.getY(), 0);
     if (delta.getX() !== 0 || delta.getY() !== 0) {
-      TaskManager.submit(new ForceMovementTask(player, p2.flungTicks, new ForceMovement(from, delta, 0, p2.flungCycles, 0, ids.seqs.flyback)));
+      // Live sends angle 0 (south, facing Dusk) every time (rsprox 227/01754); direction 2 is sent as 0, direction 0 as 1024.
+      TaskManager.submit(new ForceMovementTask(player, p2.flungTicks, new ForceMovement(from, delta, 0, p2.flungCycles, FLUNG_FACING_SOUTH, ids.seqs.flyback)));
     }
     player.forceChat?.(p2.flungSay);
     for (const [sound, delay] of p2.flungSounds) player.getPacketSender().sendSound(sound, 1, delay);
@@ -354,7 +357,8 @@ class EchoFight {
           const max = PrayerHandler.isActivated(player, PrayerHandler.PROTECT_FROM_MISSILES) ? orbs.protectedMax : orbs.max;
           const damage = index === 0 ? max : Common.randomInt(0, max);
           hit.markProtectionBypassed();
-          hit.getHits()[0].setDamage(Math.min(damage, player.getHitpoints()));
+          hit.getHits()[0].setDamage(damage);
+          hit.getHits()[0].capTo(player.getHitpoints());
           hit.updateTotalDamage();
         }
         player.getCombat().getHitQueue().addPendingHit(hit, World.getProcessCycle());

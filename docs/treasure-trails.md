@@ -609,6 +609,11 @@ items.
   casket's clue rolls (`Shared.initializeCasket`). It answers only for a player who opted in at the
   strange casket and holds no Mimic. It also answers for the dry protection: the first Mimic is
   guaranteed on the 25th elite or 10th master casket (`mimic:encountered`).
+- **One already carried:** opening an elite or master casket with a Mimic in the inventory first
+  warns "You already have a Mimic, and cannot be given another one. Do you wish to open the casket
+  anyway?" (Wiki "Mimic", quoting Mod Ash). Yes opens it, if the casket is still in its slot; No
+  leaves it. The box followed by Yes. and No. is ours, after the Nightmare's recorded warning: no
+  recording shows this one.
 - **Then:** the item replaces the casket, the completion and its milestone rewards count, and the
   message is "The chest turned out to be the Mimic!". The Mimic's own chest later asks for the
   clue loot through `treasure-trails:roll-casket`, as before.
@@ -621,8 +626,8 @@ items.
   no words of its own.
 - An elite kill step's drop says "<col=ff0000>You spot a new clue falling to the floor.</col>".
 
-**The rewarded 1/50 master clue** obeys clue capacity (`treasure-trails:can-receive`). After X Marks
-the Spot it becomes a scroll box (`treasure-trails:clue-item`).
+**The rewarded 1/50 master clue** obeys clue capacity (`treasure-trails:can-receive`); past it the tier's
+clue scroll warning says so. After X Marks the Spot it becomes a scroll box (`treasure-trails:clue-item`).
 
 **The table:** `clue-caskets.json` is imported unedited from the `osrsreboxed-db` exporter
 (`scripts/drops/clue_caskets.py`, RSPSApp/osrsreboxed-db#13 at `efbf4bbe`, SHA-256

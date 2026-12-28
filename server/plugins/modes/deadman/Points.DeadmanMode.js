@@ -6,7 +6,8 @@
  * - Levelling: 5 points for each level from 2 to 49, 10 for each from 50 to 98, 300 for level 99 (23 skills: 5,520 + 11,270 + 6,900).
  *   Each level pays once however often the skill is reset and regained (the highest level paid is kept per skill).
  * - Collection log: 10 for each new slot.
- * - Clue caskets: 5, 8, 15, 20, 30 or 55 (beginner to master) a casket, five times that for the first of a tier.
+ * - Clue caskets: 5, 8, 15, 20, 30 or 55 (beginner to master) a casket, five times that for the first of a tier. One that
+ *   turns into the Mimic pays as it is opened, like any other; its chest pays nothing after the fight (the kill does, as a boss).
  * - Achievement diaries: 15, 25, 40 or 60 for each easy, medium, hard or elite task.
  * - Combat achievements: 10, 15, 25, 35, 50 or 75 for each easy to grandmaster task.
  * - Boss kills: the first kill pays `first`, each later one `perKill`, up to 100 kills a boss (data/boss-points.json, from the
@@ -95,7 +96,9 @@ module.exports = function attachPoints(pluginApi) {
   api.onCustomEvent("doom:delve-defeated", ({ player, level }) => player && level >= 8 && bossKill(player, "Doom of Mokhaiotl"));
   api.onPlayerLevelUp(levelUp);
   api.onCustomEvent("collection-log:slot-filled", ({ player }) => player && award(player, SLOT_POINTS, "collection-log"));
-  api.onCustomEvent("treasure-trails:casket-opened", ({ player, tier }) => player && casket({ player, tier }));
+  for (const opened of ["treasure-trails:casket-opened", "treasure-trails:casket-mimic"]) {
+    api.onCustomEvent(opened, ({ player, tier }) => player && casket({ player, tier }));
+  }
   api.onCustomEvent("diary:task-completed", ({ player, tier }) => player && award(player, DIARY[tier], "diary"));
   api.onCustomEvent("combat-achievements:completed", ({ player, task }) => player && award(player, COMBAT[task?.tier] ?? 0, "combat-achievement"));
 };

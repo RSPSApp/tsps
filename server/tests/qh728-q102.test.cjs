@@ -69,6 +69,15 @@ function makePlayer(username = 'sea-slug-test') {
     getFreeSlots: () => (full ? 0 : 28 - [...items.values()].filter(amount => amount > 0).length),
     isFull: () => full || inventory.getFreeSlots() <= 0,
     full: () => messages.push('Not enough space in your inventory.'),
+    // The count-only fixture uses each item id as its slot.
+    getSlotForItemId: id => inventory.contains(id) ? id : -1,
+    get: id => inventory.contains(id) ? new core.Item(id, 1) : null,
+    setItem(id, item) {
+      inventory.deleteNumber(id);
+      inventory.adds(item.getId(), item.getAmount());
+      return inventory;
+    },
+    refreshItems: noop,
     getItems: () => [],
   };
   const sender = new Proxy({}, { get: (_target, prop) => (...args) => { log.push([String(prop), ...args]); return sender; } });
@@ -421,7 +430,7 @@ test('fresh stage 0 reaches completion through the mandatory Quest Helper legs',
 
   p.items.set(I.BROKEN_GLASS_2, 1);
   p.items.set(I.DAMP_STICKS, 1);
-  const glass = { player: p, usedItemId: I.BROKEN_GLASS_2, usedWithItemId: I.DAMP_STICKS, handled: false };
+  const glass = { player: p, usedItemId: I.BROKEN_GLASS_2, usedWithItemId: I.DAMP_STICKS, usedWithItemSlot: I.DAMP_STICKS, handled: false };
   h.itemOnItem.forEach(handler => handler(glass));
   assert.equal(glass.handled, true);
   assert.equal(p.items.get(I.BROKEN_GLASS_2), 1, 'the broken glass is kept (capture tick 276)');
@@ -799,7 +808,7 @@ test('natural torch route uses the damp sticks at the canonical tile and never c
 
   takeDampSticks(h, p);
   p.items.set(I.BROKEN_GLASS_2, 1);
-  const glass = { player: p, usedItemId: I.BROKEN_GLASS_2, usedWithItemId: I.DAMP_STICKS, handled: false };
+  const glass = { player: p, usedItemId: I.BROKEN_GLASS_2, usedWithItemId: I.DAMP_STICKS, usedWithItemSlot: I.DAMP_STICKS, handled: false };
   h.itemOnItem.forEach(handler => handler(glass));
   assert.equal(p.items.get(I.DRY_STICKS), 1, 'glass turns the player-owned sticks into dry sticks');
 

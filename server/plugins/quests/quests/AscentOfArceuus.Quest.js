@@ -74,12 +74,19 @@
  *    loc-teleport rows; the plugin itself does not move the player there.
  *  - a lost A Dark Disposition page is replaced by Lord Trobin's canonical
  *    lost-page branch only before varbit 7917 records it in the memoir.
- *  - the "ghost busting" overhead shouts are not played; a Tower Mage talked
- *    to during the fight says the one-line ghost-busting variant instead.
+ *  - a struck Tower Mage shouts "Clear off!", "Get out of it!" or "Somebody
+ *    deal with this!", the only shouts in the recorded fights (f9557f42 ticks
+ *    14792-14892, 3191da84 4502-4623, 58d96786 1014-1139, ec0ac4a8 3552-3637,
+ *    c8df92f4 739-829: 364 shouts). The transcript's Overhead dialogue also
+ *    lists "Someone sort out these souls!" and "We need to deal with these
+ *    souls!", which none of them shows, so they are not played. Ours: the line
+ *    is picked at random. A Tower Mage talked to during the fight says the
+ *    one-line ghost-busting variant.
  */
 module.exports = function registerAscentOfArceuusQuest(api) {
   const { settleAtShutdown } = require("../QuestShutdown");
   const { giveReward } = require("../QuestRuntime");
+  const { memoirPageLost, ownsMemoirBook } = require("../OwnedItems.Quests");
   const {
     Location,
     Skill,
@@ -88,6 +95,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     ObjectIdentifiers,
     CountdownTask,
     DialogueChainBuilder,
+    ItemStatementDialogue,
     StatementDialogue,
     Task,
     TaskManager,
@@ -208,8 +216,8 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   const MEMOIRS_ITEM_IDS = new Set([
     ItemIdentifiers.KHAREDSTS_MEMOIRS, // 21760
     ItemIdentifiers.KHAREDSTS_MEMOIRS_2, // 21761
+    ItemIdentifiers.BOOK_OF_THE_DEAD, // 25818, the memoirs after A Kingdom Divided
   ]);
-  const MEMOIRS_ITEM_ID = ItemIdentifiers.KHAREDSTS_MEMOIRS; // 21760
   const MEMOIR_ARC_TELEPORT_VARBIT = 7917; // kourend_diary_arc_teleport
   const MEMOIR_PAGE_ATTRIBUTE = "quest.the_ascent_of_arceuus.memoir-page";
   const LOST_PAGE_VARIANT = "if-the-player-lost-the-memoir-page-before-using-it-on-the-memoir";
@@ -353,18 +361,6 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     return Number(player.getAttribute(`quest.${key}.stage`)) || 0;
   }
 
-  function bankHasItem(player, itemId) {
-    if (typeof player.getBanks === "function") {
-      const banks = player.getBanks() ?? [];
-      if (banks.some((bank) => bank?.getAmount?.(itemId) > 0)) return true;
-    }
-    return (player.getBank?.()?.getAmount?.(itemId) ?? 0) > 0;
-  }
-
-  function ownsItem(player, itemId) {
-    return player.getInventory().getAmount(itemId) > 0 || bankHasItem(player, itemId);
-  }
-
   /** Grants an item the way QuestRuntime does: a full bag drops it, never loses it. */
   function grantItem(player, itemId, amount = 1) {
     const inventory = player.getInventory();
@@ -377,22 +373,11 @@ module.exports = function registerAscentOfArceuusQuest(api) {
       (player.getPacketSender().getVarbit(MEMOIR_ARC_TELEPORT_VARBIT) ?? 0) !== 0;
   }
 
-  function pageAwaitingPickup(player) {
-    const username = player.getUsername();
-    return api.core.World.getItems().some((groundItem) =>
-      !groundItem.isPendingRemoval() &&
-      groundItem.getOwner() === username &&
-      groundItem.getItem().getId() === DARK_DISPOSITION_ITEM_ID
-    );
-  }
-
   /** The canonical lost-page branch applies only before the page is added to the memoir. */
   function lostPagePending(player) {
     return quest.getStage(player) >= STAGE_COMPLETE &&
-      !ownsItem(player, DARK_DISPOSITION_ITEM_ID) &&
-      !pageAwaitingPickup(player) &&
-      ownsItem(player, MEMOIRS_ITEM_ID) &&
-      !pageAddedToMemoir(player);
+      memoirPageLost(api, player, DARK_DISPOSITION_ITEM_ID, pageAddedToMemoir(player)) &&
+      ownsMemoirBook(api, player);
   }
 
   function meetsRequirements(player) {
@@ -1046,7 +1031,10 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     player.getInventory().deleteNumber(DARK_DISPOSITION_ITEM_ID, 1);
     player.setAttribute(MEMOIR_PAGE_ATTRIBUTE, 1);
     player.getPacketSender().sendVarbit(MEMOIR_ARC_TELEPORT_VARBIT, 1);
-    player.sendMessage("You add an entry to Kharedst's Memoirs.");
+    // The Hosidius page's box (rsprox 241/911547 tick 134).
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ItemStatementDialogue(0, DARK_DISPOSITION_ITEM_ID, "You add an entry to Kharedst's Memoirs.")
+    ));
   }
 
   function inspectRocks(event) {
@@ -1266,6 +1254,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: SCROLL_ITEM_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 9955,
     buildJournal,
     onReward: grantReward,
   });

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Death on the Isle",
+  "note": "2026-12-26, branch fix/death-on-the-isle-rsprox-parity: The quest's talks (NPCs, clue objects, evidence, refusals, stage lines) belong to the quest and end when the player is moved, dies, is teleported or gets another window; a line left behind no longer gives, records or completes anything. A click on a quest NPC, object or evidence item while another chat is open leaves that chat in place.",
+  "implementedIn": [
+    "server/plugins/quests/deathontheisle/Talk.DeathOnTheIsle.js",
+    "server/plugins/quests/quests/DeathOnTheIsle.Quest.js"
+  ]
+}

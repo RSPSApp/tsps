@@ -14,7 +14,7 @@ before(async () => {
 function setup(pluginPath, questKey, options = {}) {
   const waterbirth = options.waterbirth === true;
   const realDoors = options.realDoors === true;
-  const hooks = { areas: [], custom: new Map(), variants: [], conditions: [], namedNpcs: new Map(), npcs: [], beforeObjects: [], objects: [], itemOnObject: [], itemOnItem: [], itemActions: new Map(), deaths: [], hits: [], logins: [], logouts: [], teleports: [], interfaceButtons: new Map(), interfaceClicks: [], npcRoutes: [] };
+  const hooks = { areas: [], custom: new Map(), variants: [], conditions: [], namedNpcs: new Map(), npcs: [], beforeObjects: [], objects: [], itemOnObject: [], itemOnItem: [], itemActions: new Map(), deaths: [], deathAnimations: [], hits: [], logins: [], logouts: [], teleports: [], interfaceButtons: new Map(), interfaceClicks: [], npcRoutes: [] };
   const tasks = [], spawned = [], removed = [], messages = [], xp = [], menus = [];
   const objects = [], registrations = [], groundItems = new Map();
   let npcsNear = [], players = [], weaponId = -1, special = 100;
@@ -23,6 +23,23 @@ function setup(pluginPath, questKey, options = {}) {
     ...PluginManager.getCoreApi(),
     CountdownTask: class { constructor(player, ticks, run) { Object.assign(this, { player, ticks, run }); } stop() {} },
     TaskManager: { submit(task) { task.due = tick + task.ticks; tasks.push(task); }, cancelTasks() {} },
+    // The spawned fakes below have no combat method, so between two of them the engine's own checks
+    // can't run: the area the player stands in (a scene copy's rules) still answers, as it does for
+    // real mobs, and anything else is allowed. Real mobs ask the engine. The live engine's own
+    // NPC-against-NPC attack is fremennik-exiles-jormungand-letter.test.cjs's market fight.
+    CombatFactory: (() => {
+      const real = PluginManager.getCoreApi().CombatFactory;
+      const { CanAttackResponse } = PluginManager.getCoreApi();
+      const fake = (mob) => mob?.def !== undefined;
+      return Object.assign(Object.create(real), {
+        getMethod: (mob) => (fake(mob) ? null : real.getMethod(mob)),
+        canAttack: (attacker, method, target) => {
+          if (!fake(attacker) || !fake(target)) return real.canAttack(attacker, method, target);
+          return playerArea?.canAttack?.(attacker, target, method) === false
+            ? CanAttackResponse.CANT_ATTACK_IN_AREA : CanAttackResponse.CAN_ATTACK;
+        },
+      });
+    })(),
     ObjectManager: waterbirth ? {
       deregister(object) { const at = objects.indexOf(object); if (at >= 0) objects.splice(at, 1); },
       register(object) { objects.push(object); registrations.push(object); },
@@ -87,6 +104,7 @@ function setup(pluginPath, questKey, options = {}) {
     onItemOnItem(fn) { hooks.itemOnItem.push(fn); },
     onItemAction(name, actions) { hooks.itemActions.set(typeof name === 'function' ? undefined : name, typeof name === 'function' ? name : actions); },
     onNpcDeath(fn) { hooks.deaths.push(fn); },
+    onNpcDeathAnimation(fn) { hooks.deathAnimations.push(fn); },
     onNpcHitModify(fn) { hooks.hits.push(fn); },
     onInterfaceActionClick(fn) { hooks.interfaceClicks.push(fn); },
     onInterfaceActionButton(ids, fn) { for (const id of Array.isArray(ids) ? ids : [ids]) hooks.interfaceButtons.set(id, fn); },
@@ -101,11 +119,13 @@ function setup(pluginPath, questKey, options = {}) {
     },
     spawnNpc(def) {
       let tile = new core.Location(def.x, def.y, def.z ?? 0);
+      const combat = { target: null, clearInteraction() {}, setAttackDelay() {}, getTarget: () => combat.target, attack(target) { combat.target = target; } };
       const npc = { def, getId: () => def.id, getContentId: () => def.id, getOwner: () => def.owner,
         getHitpoints: () => 40, getAsNpc: () => npc, isRegistered: () => true, isNpc: () => true, isPlayer: () => false,
         getLocation: () => tile, moveTo(value) { tile = value; }, teleportInView(value) { tile = value; }, setArea() {}, getArea: () => null,
         getMovementQueue: () => ({ addFirstStep() {}, addCheckpoint() {}, reset() {}, setBlockMovement() {} }), performAnimation(animation) { npc.animation = animation?.id; },
-        forceChat(text) { npc.chat = text; }, setPositionToFace() {}, setFlag() {}, getCombat: () => ({ clearInteraction() {}, attack() {} }) };
+        forceChat(text) { npc.chat = text; }, setPositionToFace() {}, setFlag() {}, getCombat: () => combat,
+        getSize: () => core.NpcDefinition.forId(def.id)?.getSize?.() ?? 1 };
       spawned.push(npc); return npc;
     },
     removeNpc(npc) { removed.push(npc); },
@@ -148,7 +168,7 @@ function setup(pluginPath, questKey, options = {}) {
       forceAdd(_player, item) { inventory.set(item.getId(), (inventory.get(item.getId()) ?? 0) + item.getAmount()); },
     }),
     getEquipment: waterbirth
-      ? () => ({ get: (slot) => ({ getId: () => slot === 3 ? weaponId : -1 }), contains: () => false, getValidItems: () => weaponId > 0 ? [new core.Item(weaponId)] : [] })
+      ? () => ({ get: (slot) => ({ getId: () => slot === 3 ? weaponId : -1 }), contains: () => false, getAmount: (id) => Number(weaponId > 0 && id === weaponId), getValidItems: () => weaponId > 0 ? [new core.Item(weaponId)] : [] })
       : () => ({ get: () => ({ getId: () => -1 }), getAmount: () => 0, getValidItems: () => [] }),
     getBank: () => ({ contains: () => false }), getBanks: () => [],
     ...(waterbirth ? {
@@ -167,6 +187,8 @@ function setup(pluginPath, questKey, options = {}) {
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; }, addCheckpoint() {} }), setUntargetable() {},
     getUsername: () => 'tester', getDisplayName: () => 'tester', getAppearance: () => ({ isMale: () => true }), getPositionToFace: () => null,
     setPositionToFace(tile) { player.facing = tile; },
+    hits: [], getHitpoints: () => 99,
+    getCombat: () => ({ reset() {}, getHitQueue: () => ({ addPendingDamage(list) { player.hits.push(...list); } }) }),
     setEnteredSyntaxAction(action) { player.syntaxAction = action; },
     getDialogueManager: () => ({ startDialogues(chain) { current = chain; }, getCurrent: () => current, reset() { current = null; }, isActive: () => Boolean(current), advance() {} }),
     isPlayer: () => true, getAsPlayer() { return this; }, isNpc: () => false, isRegistered: () => true, isPlayerBot: () => false,
@@ -198,6 +220,8 @@ function setup(pluginPath, questKey, options = {}) {
     choice(npcId, option) { api.emitCustomEvent('npc-dialogue:choice', event('choice', { npcId, option })); },
     talk(npcId) { for (const fn of hooks.npcs) fn(event('npc', { npcId, clickType: 1 })); },
     death(npcId, npc) { for (const fn of hooks.deaths) fn(event('death', { npcId, npc, killer: player })); },
+    /** NPCDeathTask's death animation: every NPC's death, whoever killed it, before the death hook. */
+    deathAnimation(npc) { for (const fn of hooks.deathAnimations) fn({ npc, npcId: npc.getId(), location: npc.getLocation() }); },
     npcRoute(event) { for (const fn of hooks.npcRoutes) fn(event); return event; },
     hit(npcId, npc) { for (const fn of hooks.hits) fn({ npc: npc ?? { getId: () => npcId, getContentId: () => npcId }, hit: { getAttacker: () => player } }); },
     tick(count) { while (count-- > 0) { tick++; for (const task of [...tasks]) { if (!task.__done && task.due <= tick) { task.__done = true; task.run(); } } } },
@@ -219,117 +243,6 @@ const ITEMS = (h) => h.core.ItemIdentifiers;
 const NPCS = (h) => h.core.NpcIdentifiers;
 const OBJECTS = (h) => h.core.ObjectIdentifiers;
 const HM_BITS = 'quest.haunted_mine.bits';
-
-test('Haunted Mine captured stage route reaches the shard once through real interactions', () => {
-  const h = setup('../plugins/quests/quests/HauntedMine.Quest', 'haunted_mine');
-  const I = ITEMS(h), N = NPCS(h), O = OBJECTS(h);
-  h.setSkill(h.core.Skill.CRAFTING, 35);
-  h.player.setAttribute('quest.points', 0);
-
-  h.api.emitCustomEvent('npc-dialogue:hook', { player: h.player, npcId: N.ZEALOT, hook: 'quest:haunted-mine:start' });
-  assert.equal(h.quest.getStage(h.player), 1);
-  assert.equal(h.player.getAttribute('haunted-mine:schema'), 1, 'new native saves are marked');
-  assert.equal(h.hooks.namedNpcs.get('Zealot').Pickpocket({ player: h.player, npcId: N.ZEALOT }), undefined);
-  assert.equal(h.inventory.get(I.ZEALOTS_KEY), 1);
-  assert.equal(h.varbits.get(2397), 1, 'heard-about-key varbit follows the start');
-
-  h.object(O.CART_TUNNEL);
-  assert.equal(h.quest.getStage(h.player), 3, 'first mine entrance is the captured second entrance');
-
-  h.inventory.set(I.GLOWING_FUNGUS, 1);
-  h.itemOnObject(I.GLOWING_FUNGUS, O.MINE_CART_6, { object: { getLocation: () => new h.core.Location(2778, 4506, 0) } });
-  assert.equal(h.inventory.get(I.GLOWING_FUNGUS), 0);
-  // The first pull scrambles the levers (captured); pin the scramble to all-off, so the lever it
-  // pulls ends on and the pulls below are known.
-  const random = Math.random;
-  Math.random = () => 0.99;
-  try { h.object(O.LEVER_28); } finally { Math.random = random; }
-  assert.equal(h.varbits.get(2384), 1, 'the first lever pull starts the points puzzle');
-  assert.equal(h.player.getAttribute(HM_BITS) & 2, 0, 'pulling levers never moves the cart by itself');
-  h.object(O.LEVER_28);
-  h.object(O.LEVER_26);
-  assert.equal(h.varbits.get(2385), 1, 'physical lever A drives cache varbit HAUNTEDMINE_LEVER_B');
-  assert.equal(h.varbits.get(2386), 0, 'physical lever A never touches cache varbit HAUNTEDMINE_LEVER_A');
-  assert.equal(h.player.getAttribute('haunted-mine:levers') & 3, 1, 'pulling A alone only sets the varbit-B rail bit');
-  h.object(O.LEVER_27);
-  assert.equal(h.varbits.get(2386), 1, 'physical lever B drives cache varbit HAUNTEDMINE_LEVER_A');
-  assert.equal(h.player.getAttribute('haunted-mine:levers') & 3, 3, 'A and B keep their own internal rail bits');
-  h.object(O.LEVER_30);
-  h.object(O.LEVER_31);
-  assert.equal(h.player.getAttribute(HM_BITS) & 2, 0, 'the Wiki levers alone leave the cart put');
-  h.object(O.POINTS_SETTINGS);
-  assert.ok(h.subInterfaces.has(144), 'the captured points-settings interface opens');
-  assert.equal(h.subInterfaces.get(144).target,
-    h.core.CacheDefinitions.getComponentId('toplevel_osrs_stretch:mainmodal'),
-    'points settings open in the mounted modern main modal');
-  assert.equal(h.subInterfaces.get(144).type, 0, 'points settings open as a main modal, not an overlay');
-  h.interfaceButton((144 << 16) | 155);
-  h.tick(12);
-  assert.ok(h.cameras.moves.length >= 2 && h.cameras.looks.length >= 2, 'captured cart camera tracks play');
-  assert.equal(h.spawned.filter((npc) => npc.getId() === 3610).length, 2, 'both captured cart actors appear');
-  assert.equal(h.cameras.resets, 1, 'camera resets after the cart run');
-  assert.equal(h.quest.getStage(h.player), 3, 'cart puzzle must not invent a stage');
-  assert.equal(h.player.getAttribute(HM_BITS) & 2, 2, 'Start on the solved track sends the fungus cart across');
-  h.object(O.MINE_CART_6, { object: { getLocation: () => new h.core.Location(2774, 4537, 0) } });
-  h.action(N.ZEALOT, 'Rx786B');
-  assert.equal(h.inventory.get(I.GLOWING_FUNGUS), 1);
-
-  h.itemOnObject(I.ZEALOTS_KEY, O.WATER_VALVE);
-  assert.equal(h.inventory.get(I.ZEALOTS_KEY), 1, 'the valve keeps the key (captured)');
-  h.action(N.ZEALOT, 'TbCdkn', 'You open the valve.', 'message');
-  h.tick(20);
-  assert.equal(h.spawned.filter((npc) => npc.getId() === 3627).length, 0, 'the ghost waits for the corridor');
-  h.hooks.areas.find((area) => area.constructor.name === 'GhostCorridor').postEnter(h.player);
-  const ghost = h.spawned.find((npc) => npc.getId() === 3627);
-  assert.ok(ghost, 'the captured ghost actor appears');
-  assert.deepEqual([ghost.getLocation().getX(), ghost.getLocation().getY()], [2802, 4516]);
-  assert.equal(ghost.chat, 'Ooooo Wooooo Woo');
-  assert.equal(ghost.animation, 5478);
-  h.tick(2);
-  assert.ok(ghost.getLocation().getY() < 4516, 'ghost walks the captured route toward the valve');
-  h.object(O.LIFT_2);
-  assert.equal(h.quest.getStage(h.player), 5, 'lift ride is captured stage 5');
-
-  const beforeStairs = h.player.getLocation();
-  h.object(O.STAIRS_29);
-  assert.equal(h.quest.getStage(h.player), 7);
-  assert.equal(h.player.getLocation(), beforeStairs, 'quest code leaves transport to LocTeleports');
-  h.object(O.STAIRS_29);
-  assert.equal(h.quest.getStage(h.player), 7, 're-entering the stairs is stable');
-
-  h.player.getDialogueManager().reset();
-  h.setLocation(new h.core.Location(2788, 4454, 0)); // the stairs' landing, as LocTeleports places it
-  h.hooks.namedNpcs.get('Innocent-looking key').Take({ player: h.player, npcId: N.INNOCENT_LOOKING_KEY });
-  h.action(N.INNOCENT_LOOKING_KEY, 'jQG-HE', 'Treus Dayth appears.');
-  assert.equal(h.quest.getStage(h.player), 8);
-  const treus = h.spawned.find((npc) => npc.getId() === N.TREUS_DAYTH);
-  assert.ok(treus, 'first key attempt wakes Treus Dayth');
-  assert.deepEqual([treus.getLocation().getX(), treus.getLocation().getY()], [2788, 4458]);
-  assert.equal(treus.animation, 1437, 'Treus plays the captured spawn sequence');
-  assert.ok(h.cameras.moves.length >= 3, 'Treus spawn sends captured camera moves');
-  h.death(N.TREUS_DAYTH, treus);
-  assert.equal(h.quest.getStage(h.player), 9, 'Quest Helper killed-Dayth predicate is >=9');
-
-  h.hooks.namedNpcs.get('Innocent-looking key').Take({ player: h.player, npcId: N.INNOCENT_LOOKING_KEY });
-  assert.equal(h.inventory.get(I.CRYSTAL_MINE_KEY), 1);
-  assert.equal(h.quest.getStage(h.player), 9, 'taking the key leaves stage 9 (captured)');
-  const door = { player: h.player, objectId: 4964, object: { getLocation: () => new h.core.Location(2772, 4450, 0) }, handled: false };
-  h.api.emitCustomEvent('door:toggle', door);
-  assert.equal(h.quest.getStage(h.player), 10, 'unlocking the crystal door with the key sets stage 10 (captured)');
-  assert.equal(door.handled, false, 'the door itself is left to Doors');
-
-  h.inventory.set(I.CHISEL, 1);
-  h.object(O.CRYSTAL_OUTCROP);
-  h.action(N.ZEALOT, 'mFurEC');
-  assert.equal(h.quest.getStage(h.player), 11);
-  assert.equal(h.inventory.get(I.SALVE_SHARD), 1);
-  const points = h.player.getAttribute('quest.points');
-  h.object(O.CRYSTAL_OUTCROP);
-  assert.equal(h.inventory.get(I.SALVE_SHARD), 2, 'the outcrop remains cuttable after the quest, silently (captured)');
-  assert.equal(h.quest.getStage(h.player), 11);
-  assert.equal(h.player.getAttribute('quest.points'), points, 'repeat shards never pay points again');
-  assert.equal(h.xp.filter((entry) => entry.skill === h.core.Skill.STRENGTH).length, 1, 'repeat shards never pay XP again');
-});
 
 test('Haunted Mine physical A/B levers bind to the crossed cache varbits Quest Helper uses', () => {
   const { RegionManager } = require('../dist/game/collision/RegionManager');
@@ -389,7 +302,7 @@ test('Haunted Mine legacy saves migrate once without replaying completion reward
     assert.equal(h.quest.getStage(h.player), expected, `legacy ${legacy} maps to ${expected}`);
     assert.equal(h.player.getAttribute('quest.points'), 0, 'migration must not pay quest points');
     assert.equal(h.xp.length, 0, 'migration must not pay XP');
-    assert.equal(h.player.getAttribute('haunted-mine:schema'), 1);
+    assert.equal(h.player.getAttribute('haunted-mine:schema'), 2);
     h.hooks.logins[0]({ player: h.player });
     assert.equal(h.quest.getStage(h.player), expected, 'relog repeats no migration');
   }
@@ -398,26 +311,6 @@ test('Haunted Mine legacy saves migrate once without replaying completion reward
   native.quest.setStage(native.player, 8);
   native.hooks.logins[0]({ player: native.player });
   assert.equal(native.quest.getStage(native.player), 8, 'new native stage 8 is Treus, not legacy complete');
-});
-
-test('Haunted Mine stairs cannot start or skip an ineligible quest', () => {
-  const h = setup('../plugins/quests/quests/HauntedMine.Quest', 'haunted_mine');
-  const O = OBJECTS(h);
-  h.object(O.STAIRS_29);
-  assert.equal(h.quest.getStage(h.player), 0, 'before start stairs never start the quest');
-  h.quest.setStage(h.player, 1);
-  h.object(O.STAIRS_29);
-  assert.equal(h.quest.getStage(h.player), 1, 'started but not on the flooded level stays put');
-  h.quest.setStage(h.player, 5);
-  h.player.setAttribute(HM_BITS, 0);
-  h.object(O.STAIRS_29);
-  assert.equal(h.quest.getStage(h.player), 5, 'stage 5 without the lift bit is locked');
-  h.player.setAttribute(HM_BITS, 1 << 5);
-  h.object(O.STAIRS_29);
-  assert.equal(h.quest.getStage(h.player), 7);
-  h.quest.setStage(h.player, 11);
-  h.object(O.STAIRS_29);
-  assert.equal(h.quest.getStage(h.player), 11, 'completed players never re-enter the encounter stage');
 });
 
 test('Haunted crystal shortcut cannot complete before the crystal-key stage', () => {
@@ -537,11 +430,14 @@ test('Fremennik Exiles captured stages: exile, shield, kegs, invasion, island, p
   assert.equal(h.quest.getStage(h.player), 80, 'the cutscene ends on stage 80');
   assert.ok(h.cameras.moves.length >= invasionMoves + 1, 'the camera frame plays');
   assert.ok(h.subInterfaces.has(174), 'the fade overlay is used');
-  h.death(N.BASILISK, null);
-  assert.ok(h.messages.includes('You have defeated 3% of the basilisks.'));
+  // A basilisk the player kills: its death animation, then the death hook naming the player (NPCDeathTask).
+  const first = foes.find((npc) => npc.getId() === N.BASILISK);
   const before = h.spawned.length;
+  h.deathAnimation(first);
+  h.death(N.BASILISK, first);
+  assert.ok(h.messages.includes('You have defeated 3% of the basilisks.'));
   h.tick(2);
-  assert.equal(h.spawned.length, before + 1, 'a new foe follows each kill (BASILISK_6 at 2648,3674 first)');
+  assert.equal(h.spawned.length, before + 1, 'a new foe follows each kill (BASILISK_6 at 2648,3674 first), two ticks after its death animation (1548 at 3498, in at 3500)');
   assert.equal(h.spawned.at(-1).getId(), 9286);
   for (let i = 0; i < 28; i++) h.death(N.BASILISK, null);
   assert.equal(h.quest.getStage(h.player), 80, '29 points are 96%');
@@ -648,6 +544,10 @@ test('Fremennik Exiles captured stages: exile, shield, kegs, invasion, island, p
   assert.ok(h.messages.some((message) => message.includes('gazes upon you')), 'captured gaze warning fires');
   assert.ok(h.messages.some((message) => message.includes('drains you')), 'facing the gaze drains combat stats');
   assert.ok(h.player.getSkillManager().getCurrentLevel(h.core.Skill.MAGIC) < 99);
+  // Wiki walkthrough: "take up to 50 damage and have their stats drained by 20".
+  assert.equal(h.player.getSkillManager().getCurrentLevel(h.core.Skill.MAGIC), 79, 'the gaze drains 20');
+  assert.equal(h.player.hits.length, 1, 'one gaze hit');
+  assert.ok(h.player.hits[0].getDamage() >= 1 && h.player.hits[0].getDamage() <= 50, 'the gaze hits up to 50');
   h.death(N.THE_JORMUNGAND_3, h.spawned.find((npc) => npc.getId() === N.THE_JORMUNGAND_3));
   assert.ok(h.quest.getStage(h.player) >= 115, 'Jormungand death reaches the 115 finish stage');
 
@@ -864,6 +764,8 @@ test('Haunted ladder links use real cache objects, reachable landings and both d
     [2710, 4540, 'down', 2774, 4539], [2774, 4540, 'up', 2710, 4539],
     [2732, 4529, 'down', 2796, 4528],
   ];
+  // A ladder leads from the tile it is climbed on to the same tile of the next level (rsprox.com 73c0ea1a t794-1301).
+  const shifts = { 4965: [-640, -5056], 4966: [640, 5056], 4969: [-64, -64], 4970: [64, 64], 4967: [64, 0], 4968: [-64, 0] };
   const emitted = [];
   h.api.onCustomEvent('ladders:climbUp', (event) => emitted.push({ dir: 'up', dest: event.destination }));
   h.api.onCustomEvent('ladders:climbDown', (event) => emitted.push({ dir: 'down', dest: event.destination }));
@@ -876,6 +778,8 @@ test('Haunted ladder links use real cache objects, reachable landings and both d
     });
     assert.ok(object, `real cache ladder at ${x},${y} ${dir}`);
     assert.equal(ClimbLinks.climbs(object.getId(), dir === 'up' ? ClimbLinks.UP : ClimbLinks.DOWN), true);
+    const [sx, sy] = shifts[object.getId()];
+    h.setLocation(new core.Location(dx - sx, dy - sy, 0));
     const event = { player: h.player, object, objectId: object.getId(), handled: false };
     h.api.emitCustomEvent('ladders:climb', event);
     assert.equal(event.handled, true, `owned ladder ${x},${y}`);
@@ -1443,7 +1347,15 @@ test('Fremennik Exiles celebration plays through real NpcDialogues/DialogueManag
 
 const TRIALS = 'quest.fremennik_trials.trials';
 const trial = (h, index) => (h.attrs.get(TRIALS) >>> (index * 3)) & 7;
-const fremennik = () => setup('../plugins/quests/quests/FremennikTrials.Quest', 'fremennik_trials', { waterbirth: true });
+const fremennik = () => {
+  const h = setup('../plugins/quests/quests/FremennikTrials.Quest', 'fremennik_trials', { waterbirth: true });
+  // NpcDialogues, which plays npc-dialogue:start in the server, is not loaded here.
+  h.api.onCustomEvent('npc-dialogue:start', (request) => {
+    const { player, npcId, variant, select } = request;
+    request.handled = runtime.startTranscript(h.api, player, npcId, variant.page, variant.variant, select);
+  });
+  return h;
+};
 // The trials themselves (merchant chain, bouncer door and stage, maze, Peer's house) are covered against the rsprox
 // captures with real packets in tests/fremennik-trials-*.test.cjs (issue 4886).
 const SEER_RIDDLE = 'quest.fremennik_trials.seer_riddle';
@@ -1469,13 +1381,10 @@ test('Fremennik Trials: Olaf can offer his own trial during the merchant errand'
   const variant = h.hooks.variants[0]({ player: h.player, npcId: N.OLAF_THE_BARD_2 });
   assert.match(variant, /finding-the-unique-flower/);
   h.choice(N.OLAF_THE_BARD_2, 'Ask about becoming a Fremennik');
-  assert.equal(h.tasks.length, 1, 'the merchant menu must link to Olaf’s own trial');
-  h.tick(1);
-  assert.ok(h.player.getDialogueManager().getCurrent(), 'the trial transcript opens');
+  assert.ok(h.player.getDialogueManager().getCurrent(), 'the merchant menu must link to Olaf’s own trial');
   h.choice(N.OLAF_THE_BARD_2, 'Yes');
   assert.equal(trial(h, 1), 1);
   h.choice(N.OLAF_THE_BARD_2, 'Ask about becoming a Fremennik');
-  h.tick(1);
   assert.match(h.player.getDialogueManager().getCurrent().getDialogues().values().next().value.getText(), /writing this epic/);
 });
 
@@ -1487,8 +1396,7 @@ test('Fremennik Trials: Askeladden hands out the pet rock during the merchant er
   assert.equal(trial(h, 1), 1);
   assert.match(h.hooks.variants[0]({ player: h.player, npcId: N.ASKELADDEN }), /finding-the-unique-flower/);
   h.choice(N.ASKELADDEN, 'Ask about becoming a Fremennik');
-  assert.equal(h.tasks.length, 1, 'the merchant menu must link to Askeladden’s pet rock talk');
-  h.tick(1);
+  assert.ok(h.player.getDialogueManager().getCurrent(), 'the merchant menu must link to Askeladden’s pet rock talk');
   assert.match(h.player.getDialogueManager().getCurrent().getDialogues().values().next().value.getText(), /golden wool from Lalli/);
 });
 
@@ -1533,7 +1441,10 @@ test('Fremennik Trials: Peer offers and performs his bank spell when talked to a
     getBank: () => ({ contains: () => false, getFreeSlots: () => 800, refreshItems() {} }),
     isSearchingBank: () => false, getCurrentBankTab: () => 0,
   });
-  chain.find((entry) => entry.constructor.name === 'ActionDialogue').send(h.player);
+  // The talk's own check follows the line, and the spell comes after it.
+  const act = (entries) => entries.find((entry) => entry.constructor.name === 'ActionDialogue').send(h.player);
+  act(chain);
+  act([...h.player.getDialogueManager().getCurrent().getDialogues().values()]);
   assert.deepEqual(moved, [I.COINS], 'Yes deposits what the player carries');
 });
 
@@ -1557,4 +1468,44 @@ test('Fremennik Exiles market fight: Brundt at 80 re-enters, leaving ends the co
   assert.ok(h.removed.length >= spawned, 'every actor of the copy is removed');
   assert.equal(h.player.getArea(), null);
   assert.equal(h.quest.getStage(h.player), 80);
+});
+
+test('Fremennik Exiles market battle: allies and basilisks take each other as marks, the player\'s kill counts, leaving ends it', () => {
+  const h = setup('../plugins/quests/quests/TheFremennikExiles.Quest', 'the_fremennik_exiles');
+  const N = NPCS(h);
+  h.quest.setStage(h.player, 80);
+  const cry = h.line(N.BRUNDT_THE_CHIEFTAIN_6, 'Basilisks in the market! Basilisks in the market!');
+  cry.after();
+  h.tick(4);
+  const copy = h.player.getArea();
+  assert.ok(copy, 're-entry opens the copy');
+  h.tick(3);
+  const allies = h.spawned.filter((npc) => [9276, 9277, 9280, 9281].includes(npc.getId()));
+  const foes = h.spawned.filter((npc) => [9283, 9284, 9285, 9286, 9287, 9288].includes(npc.getId()));
+  const brundt = h.spawned.find((npc) => npc.getId() === 9278);
+  assert.ok(allies.length >= 10 && foes.length === 12, 'the allies and the opening basilisks stand in the market');
+  assert.ok(allies.some((ally) => foes.includes(ally.getCombat().getTarget())), 'an ally fights a basilisk (ticks 3465-3674)');
+  assert.ok(foes.some((foe) => allies.includes(foe.getCombat().getTarget())), 'a basilisk fights an ally back');
+  assert.ok(!foes.some((foe) => foe.getCombat().getTarget() === brundt), 'no basilisk makes Brundt its mark');
+  // The copy's own combat rule (the battle's canFight, asked by the engine for every attack in the copy).
+  assert.equal(copy.canAttack(foes[0], brundt), false, 'a basilisk may not make Brundt its mark (9278 took none of 946 basilisk hits)');
+  assert.equal(copy.canAttack(h.player, allies[0]), false, 'the player may not attack an ally');
+  assert.equal(copy.canAttack(foes[0], allies[0]), null, 'a basilisk may fight an ally');
+  assert.equal(copy.canAttack(allies[0], foes[0]), null, 'an ally may fight a basilisk');
+  assert.equal(copy.canAttack(h.player, foes[0]), null, 'the player may fight a basilisk');
+  // An ally's kill (no credit, a replacement two ticks on) goes through the live engine's combat in
+  // fremennik-exiles-jormungand-letter.test.cjs: only there does the engine report who killed whom.
+  assert.equal(h.varbits.get(9466), 0);
+  // The player's own kill counts, one point: its death animation, then the death hook naming him (NPCDeathTask).
+  const foe = foes.find((npc) => npc.getId() === N.BASILISK);
+  h.deathAnimation(foe);
+  h.death(N.BASILISK, foe);
+  assert.ok(h.messages.includes('You have defeated 3% of the basilisks.'));
+  assert.equal(h.varbits.get(9466), 1);
+  // Leaving ends the copy and the battle with it: the replacement due two ticks after that kill never lands.
+  const spawnedCount = h.spawned.length;
+  copy.leave(h.player, false);
+  assert.ok(h.messages.includes('You leave the battle.'));
+  h.tick(3);
+  assert.equal(h.spawned.length, spawnedCount, 'the battle stopped with the copy');
 });

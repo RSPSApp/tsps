@@ -338,7 +338,7 @@ test("the wounded talk starts from the player's line; passing away: 280, 1981=2,
   tick(4);
   assert.equal(stageOf(player), STAGE.GADDERANKS_DEAD, "280 (t2599)");
   assert.equal(varbits.get(VARBIT.BLOOD_TITHE), 2);
-  assert.deepEqual(at(player), [3512, 3241], "out of the copy");
+  assert.deepEqual(at(player), [3514, 3239], "out of the copy, where they stood in it");
   assert.equal(player.getInventory().getAmount(GADDERHAMMER), 0);
   tick(1);
   assert.equal(text(player), "Gadderanks passes away.", "the box again (t2600)");
@@ -494,7 +494,7 @@ test("a fight re-challenged after a mid-fight save (250, 1999 = 2) starts from n
   const gadderanks = f.spawn(6218, 3515, 3241);
   assert.equal(talk(f.player, gadderanks), true);
   continueUntilHeld(f.player);
-  for (let i = 0; i < 12 && fightNpcs(f.player).length === 0; i++) { cont(f.player); tick(1); }
+  for (let i = 0; i < 12 && fightNpcs(f.player).length === 0; i++) { if (!held(f.player)) cont(f.player); tick(1); }
   tick(2);
   assert.ok(fightNpcs(f.player).length > 0, "the fight copy");
   assert.equal(saved(f.player, VARBIT.JUVINATE_DEATHS), 0);

@@ -119,7 +119,7 @@ function unlockedCities(player) {
 }
 
 function memoirsItem(event) {
-  return event.usedItemId === MEMOIRS_ID ? event.usedItem : event.usedWithItem;
+  return BOOK_TITLES.has(event.usedItemId) ? event.usedItem : event.usedWithItem;
 }
 
 /** The book's capacity: 20 per attached page for the memoirs (up to 100), 250 for the Book of the Dead (Wiki). */
@@ -359,12 +359,14 @@ function bookSpreads(player, item) {
   return spreads;
 }
 
-/** These pages are rewarded by their quests but have no quest-owned attachment handler. */
+/**
+ * These pages are rewarded by their quests but have no quest-owned attachment handler. The Book of the Dead takes them
+ * too: the Wiki has it hold its most charges "if all five of the pages ... have been added".
+ */
 function addPage(event) {
   if (event.handled) return;
   const { player, usedItemId, usedWithItemId } = event;
-  const pair = new Set([usedItemId, usedWithItemId]);
-  if (!pair.has(MEMOIRS_ID)) return;
+  if (!BOOK_TITLES.has(usedItemId) && !BOOK_TITLES.has(usedWithItemId)) return;
   const page = PAGE_BY_ITEM.get(usedItemId) ?? PAGE_BY_ITEM.get(usedWithItemId);
   if (!page?.own || memoirPageUnlocked(player, page)) return;
   const item = memoirsItem(event);
@@ -376,7 +378,10 @@ function addPage(event) {
   const id = varbit(page.varbit);
   if (id != null) player.getPacketSender().sendVarbit(id, 1);
   setMemoirCharges(player, item, current + 20);
-  player.sendMessage("You add an entry to Kharedst's Memoirs.");
+  // The Hosidius page's box (rsprox 241/911547 tick 134).
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+    new core.ItemStatementDialogue(0, page.itemId, "You add an entry to Kharedst's Memoirs."),
+  ));
 }
 
 function syncPages({ player }) {

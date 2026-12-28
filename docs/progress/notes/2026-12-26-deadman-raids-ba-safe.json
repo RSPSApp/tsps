@@ -1,0 +1,7 @@
+{
+  "item": "Account types & game modes/Deadman Mode",
+  "note": "2026-12-26, branch fix/deadman-raids-ba-safe: on permanent Deadman nobody can attack another player inside a raid (the Chambers of Xeric, the Theatre of Blood, the Tombs of Amascut, The Fractured Archive) or a Barbarian Assault game (Wiki, Deadman Mode: \"The Barbarian Assault active minigame area and the raid dungeons are the only places in Deadman Mode where players are unable to attack others outside of guarded areas.\"). The usual brackets, risk and protection decided there before, so raiders could attack each other. Lobbies, entrances and other instances stay open to attack. Checked by server/tests/deadman-pvp-brackets-safezones.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/deadman/Attack.DeadmanMode.js"
+  ]
+}

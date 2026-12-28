@@ -221,7 +221,10 @@ function realDispatchPlayer(shieldStage, ds2Stage, heroesStage, extra = {}) {
   const items = extra.items ?? new Map();
   const state = { texts: [], packets: [], chain: null, sends: 0 };
   let packet;
-  packet = new Proxy({}, { get: (_, method) => (...args) => { state.packets.push([method, ...args]); return packet; } });
+  // An action runs from the line it follows, whose chatbox is up and belongs to the talk (The Golem looks).
+  let owner;
+  const shown = { getChatboxGroupId: () => 231, getChatboxOwner: () => owner, withChatboxOwner: (_, present) => present() };
+  packet = new Proxy({}, { get: (_, method) => shown[method] ?? ((...args) => { state.packets.push([method, ...args]); return packet; }) });
   const inventory = {
     getAmount: (id) => items.get(id) || 0,
     adds: (id, amount) => items.set(id, (items.get(id) || 0) + amount),
@@ -241,7 +244,8 @@ function realDispatchPlayer(shieldStage, ds2Stage, heroesStage, extra = {}) {
       getMaxLevel: () => 1, addExperience() {}, addExperiences() {} }),
     getPacketSender: () => packet,
     getDialogueManager: () => ({
-      startDialogues(builder) {
+      startDialogues(builder, chainOwner) {
+        owner = chainOwner;
         const queue = [builder];
         while (queue.length) {
           const chain = queue.shift();
@@ -256,7 +260,7 @@ function realDispatchPlayer(shieldStage, ds2Stage, heroesStage, extra = {}) {
           }
         }
       },
-      reset() {}, isActive: () => false, getCurrent: () => null, advance() {},
+      reset() {}, isActive: () => false, getCurrent: () => null, getOwner: () => owner, advance() {},
     }),
     getFrameUpdater: () => ({ clear() {} }),
     getUsername: () => 'RealDispatch', getDisplayName: () => 'RealDispatch', getLocation: () => new core.Location(3209, 3495, 0),
@@ -374,24 +378,85 @@ test('shared gang NPCs keep Shield introductions before the book and preserve ac
   });
   assert.equal(earlyStraven.player.attributes.get('quest.shield_of_arrav.stage'), 1);
   assert.equal(earlyStraven.player.attributes.get('shield-of-arrav:phoenix-task'), undefined);
+});
 
-  // Production order: Heroes' Quest answers first for its active stages.
+/** A real player and session beside a real NPC. `read()` continues the talk, by packets, to its first menu or end and returns its words. */
+function realTalk(t, npcId, { shield, heroes, gang }) {
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { PlayerSession } = require('../dist/net/PlayerSession');
+  const { ClientConnection } = require('../dist/net/NetworkBuilder');
+  const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxPrompt');
+  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const session = new PlayerSession(channel), player = new Player(session);
+  session.setPlayer(player);
+  player.setUsername(`arravheroes${npcId}`);
+  player.setAttribute('bot-skip-persistence', true);
+  player.setLocation(new core.Location(3209, 3495, 0));
+  assert.equal(core.World.getPlayers().add(player), true);
+  player.needsPlacement = false;
+  const npc = core.NPC.create(npcId, new core.Location(3209, 3496, 0));
+  assert.equal(core.World.getNpcs().add(npc), true);
+  t.after(() => {
+    player.closeInterruptibleInterfaces();
+    core.World.getNpcs().remove(npc);
+    core.TaskManager.cancelTasks(player);
+    core.TaskManager.cancelTasks(player.getIndex());
+    core.World.getPlayers().remove(player);
+  });
+  for (const [key, value] of [['quest.shield_of_arrav.stage', shield], ['quest.heroes_quest.stage', heroes], ['shield-of-arrav.gang', gang]]) player.setAttribute(key, value);
+  const connection = new ClientConnection(channel);
+  connection.player = player;
+  const send = async (packet) => {
+    await connection.dispatch([packet]);
+    core.World.processCycle++;
+    core.TaskManager.process();
+    connection.processTurnPackets();
+  };
+  const read = async () => {
+    const words = [];
+    await send({ type: 'npc_option', index: npc.getIndex(), clickType: 1 });
+    for (let i = 0; i < 20; i++) {
+      const menu = MultiChatboxPrompt.getPending(player);
+      if (menu) { words.push(...menu.options); break; }
+      const line = player.getDialogueManager().getCurrent();
+      if (!line?.getText) break;
+      words.push(line.getText());
+      const group = player.getPacketSender().getChatboxGroupId();
+      await send({ type: 'dialogue_continue', widgetId: (group << 16) | 5, childIndex: -1 });
+    }
+    return words.join('\n');
+  };
+  return { player, read };
+}
+
+test("Heroes' Quest answers first for its active stages, with a real player and Continue packets", async (t) => {
+  ensureRealPlugins();
+  // The engine catches what a hook throws, logs it and goes on: here that is a failure. (The stand-in players of the other
+  // tests make Dragon Slayer II's condition hook throw, as they did before.)
+  const thrown = [];
+  for (const level of ['error', 'warn', 'log']) {
+    const write = console[level].bind(console);
+    t.mock.method(console, level, (...args) => {
+      if (args.some((arg) => arg instanceof Error) || /^\[(plugins|tasks)\].* (failed|threw)\b/.test(String(args[0]))) thrown.push(args.map(String).join(' '));
+      write(...args);
+    });
+  }
+  const { STRAVEN, KATRINE } = core.NpcIdentifiers;
   for (const [npcId, expected, forbidden, gang, heroesStage] of [
     [STRAVEN, /Took me YEARS to get that rank./, /What's through that door?/, 1, 2],
     [KATRINE, /Is there any way I can get the rank of master thief?/, /It's a private business./, 2, 1],
   ]) {
-    const h = realDispatchPlayer(1, undefined, 1, { gang });
-    const dispatch = dispatchNpc(h.player, npcId);
-    assert.equal(dispatch.handled, true);
-    const text = dispatchText(h);
+    const { player, read } = realTalk(t, npcId, { shield: 1, heroes: 1, gang });
+    const text = await read();
     assert.match(text, expected, 'active Heroes variant must win');
     assert.doesNotMatch(text, forbidden, 'Shield must not hijack active Heroes');
     assert.doesNotMatch(text, /Welcome to the Heroes' Guild/);
-    assert.equal(h.player.attributes.get('quest.shield_of_arrav.stage'), 1, 'Shield stage unchanged');
-    assert.equal(h.player.attributes.get('quest.heroes_quest.stage'), heroesStage, 'Straven starts the Phoenix route; Katrine waits for her answer');
-    assert.equal(h.player.attributes.get('shield-of-arrav:black-arm-task'), undefined);
-    assert.equal(h.player.attributes.get('shield-of-arrav:phoenix-task'), undefined);
+    assert.equal(player.getAttribute('quest.shield_of_arrav.stage'), 1, 'Shield stage unchanged');
+    assert.equal(player.getAttribute('quest.heroes_quest.stage'), heroesStage, 'Straven starts the Phoenix route; Katrine waits for her answer');
+    assert.equal(player.getAttribute('shield-of-arrav:black-arm-task') ?? undefined, undefined);
+    assert.equal(player.getAttribute('shield-of-arrav:phoenix-task') ?? undefined, undefined);
   }
+  assert.deepEqual(thrown, []);
 });
 
 test('Shield defers Reldo to active A Tail of Two Cats and Curator to active The Golem', () => {

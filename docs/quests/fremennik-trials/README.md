@@ -19,12 +19,29 @@ post-quest townsfolk greet the player by their Fremennik name. Not proven: the r
 game (they are in the tests), and one Koschei aid was applied before the player's own hit.
 The capture facts are in [docs/fremennik-trials.md](../../fremennik-trials.md).
 
+## Recordings
+
+Public rsprox.com recordings on normal worlds, with the ticks followed.
+
+| Recording | Date | Revision | World | Ticks | Shows |
+| --- | --- | --- | --- | --- | --- |
+| [b1a6e22d](https://rsprox.com/recordings/b1a6e22da5004b6d9b3c2a097f753da9/?from=467&to=6500#t467) | 2026-12-11 | 243 | 508 | 467-6500 | the whole quest |
+| [6cbc3414](https://rsprox.com/recordings/6cbc34148cb44d7a987e99ce44e5965a/?from=0&to=2790#t0) | 2026-12-20 | 243 | 309 | 0-2790 | the Warrior, the Navigator, the Seer and the completion |
+| [d6aa7129](https://rsprox.com/recordings/d6aa7129339e41a3ba6b368223e6e24d/?from=3093&to=10320#t3093) | 2026-11-13 | 242 | 442 | 3093-10320 | the whole quest |
+| [0a959fc5](https://rsprox.com/recordings/0a959fc5d7d14ef0ba7722f670ff6c0a/?from=0&to=5700#t0) | 2026-11-14 | 242 | 307 | 0-5700 | the Hunter to the completion, all seven votes |
+| [04622a96](https://rsprox.com/recordings/04622a96c7e5439f9577155633a1a7e5/?from=0&to=6000#t0) | 2026-12-16 | 243 | 631 | 0-6000 | the Hunter to the completion, all seven votes |
+| [1ceb8397](https://rsprox.com/recordings/1ceb8397a7764dd297a20e72773f506b/?from=366&to=4924#t366) | 2026-12-10 | 243 | 538 | 366-4924 | the start, the Bard, the Reveller, the Hunter and the Merchant |
+| [8178bcaa](https://rsprox.com/recordings/8178bcaa8c4b4d9f9894032732487ada/?from=0&to=3658#t0) | 2026-10-31 | 241 | 465 | 0-3658 | the Hunter to the completion, from the third vote |
+| [c79d4cad](https://rsprox.com/recordings/c79d4cad7c344dcbb4bc5c6080ced07d/?from=11200&to=13535#t11200) | 2026-12-16 | 243 | 501 | 11200-13535 | the start and the council's first talks |
+| [b4d3a501](https://rsprox.com/recordings/b4d3a50111464505ba70e40c677fe646/?from=4440&to=6317#t4440) | 2026-11-14 | 242 | 610 | 4440-6317 | the start and the council's first talks |
+| [eb72382c](https://rsprox.com/recordings/eb72382c73de48b39bf292f1d31f92a6/?from=8743&to=9202#t8743) | 2026-10-19 | 241 | 359 | 8743-9202 | the start, Olaf, Lalli and Askeladden |
+
 ## Findings
 
 - **open** Inga (3946) could not be reached from the street in the run ("I can't reach that!");
   her after-quest talk plays through the runner.
 - **fixed** The enchanted lyre's teleports, and its charges at Fossegrimen's altar, after the quest.
-- **open** Not implemented: the permanent lyre enchantment; the last-completed-quest varbits (all quests); Miscellania's
+- **open** Not implemented: the permanent lyre enchantment; Miscellania's
   first-visit varbits; Brundt's Charos rename.
 - **fixed** After the quest, Rellekka's NPCs spoke to the player as an outerlander; Olaf sold the
   Music cape from an invented menu; the running journal was ours; the reward's level-ups came under

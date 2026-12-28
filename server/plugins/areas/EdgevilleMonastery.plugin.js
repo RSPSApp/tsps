@@ -9,7 +9,13 @@
  *
  * From the Wiki's transcripts, not recorded: the refusal below 31 Prayer (a boost does not count, Wiki: Edgeville
  * Monastery), and the monk who answers at the south-western ladder.
+ *
+ * Abbot Langley's talks end for a player who dies, teleports or is moved away, or whose chat another box takes (ours: no
+ * public recording continues one).
  */
+const { createTalks } = require("../world/ScopedTalks");
+
+const ABBOT_PAGE = "Abbot Langley";
 const JOINED_ATTRIBUTE = "edgeville-monastery:joined";
 const JOINED_VARBIT = "monastery_enter";
 const REQUIRED_PRAYER = 31;
@@ -76,6 +82,11 @@ function joinOnLine(event) {
   };
 }
 
+/** Abbot Langley's Talk-to, with an owner as his talk at the ladder has. */
+function talkToAbbot(talks, event) {
+  if (event.npcId === core.NpcIdentifiers.ABBOT_LANGLEY) talks.play(event);
+}
+
 module.exports = {
   name: "EdgevilleMonastery",
   description: "Edgeville Monastery's order: joining it with Abbot Langley at 31 Prayer, and the ladders only its members climb.",
@@ -86,7 +97,10 @@ module.exports = {
     api.persistAttribute(JOINED_ATTRIBUTE, false);
     api.onCustomEvent("ladders:climb", claimLadder);
     api.onNpcDialogueCondition(answerCondition);
-    api.onCustomEvent("npc-dialogue:line", joinOnLine);
+    const talks = createTalks(api, [ABBOT_PAGE]);
+    talks.listen("npc-dialogue:line", joinOnLine);
+    talks.holdAll();
+    api.onNpcInteraction(talkToAbbot.bind(null, talks));
     api.onPlayerLogin(({ player }) => sendJoined(player));
   },
 };

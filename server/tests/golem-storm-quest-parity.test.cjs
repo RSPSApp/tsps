@@ -57,6 +57,7 @@ function setup(register, options = {}) {
       },
       ticksToLand(end) { return Math.ceil(end / 30); },
       arrivalTicks() { return 3; },
+      arrivalCycles() { return 66; },
       centreOf(mobile) { return mobile.getLocation(); },
     },
   };
@@ -96,7 +97,8 @@ function setup(register, options = {}) {
         setPositionToFace: at => { npc.face = at; },
         performAnimation(animation) { npc.lastAnimation = animation; (npc.animations ??= []).push(animation); },
         performGraphic(graphic) { npc.lastGraphic = graphic; (npc.graphics ??= []).push(graphic); },
-        getMovementQueue: () => ({ setBlockMovement() { return this; }, reset() { return this; } }),
+        getMovementQueue: () => ({ setBlockMovement() { return this; }, reset() { return this; }, canWalkTo: () => false }), getHitpoints: () => 60,
+        getCombat: () => ({ reset() {}, attack() {} }),
         getSize: () => def.size ?? 1,
         calculateDistance(target) {
           const other = target.getLocation();
@@ -143,7 +145,7 @@ function setup(register, options = {}) {
       deleteNumber(id, count) { inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - count)); },
       adds(id, count) { inventory.set(id, (inventory.get(id) ?? 0) + count); },
     }),
-    getEquipment: () => ({ getItems: () => [] }),
+    getEquipment: () => ({ getItems: () => [], getAmount: () => 0 }),
     getSkillManager: () => ({ getCurrentLevel: () => 99, getMaxLevel: () => 99, addExperiences() {} }),
     getPrayerActive: () => prayers,
     getHitpoints: () => 99,

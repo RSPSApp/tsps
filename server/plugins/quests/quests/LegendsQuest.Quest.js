@@ -10,6 +10,7 @@
  * Radimus pays one claim at a time before the quest completes.
  *
  * The units, in legendsquest/:
+ * - Talk: whose every chatbox is, and when a talk is over.
  * - Guild: the guild's gate, doors and totem pole, and the requirements.
  * - TalkGuild: the gate guards, Radimus Erkle and the jungle foresters.
  * - TalkCaves (with TalkGujuo): Gujuo, Ungadulu, Viyeldi and Echned Zekin.
@@ -48,6 +49,7 @@ module.exports = function registerLegendsQuest(api) {
     questPoints: 4,
     // The scroll as recorded (t8401).
     completionJingleId: 153,
+    completionJingleLengthMs: 9955,
     scrollTitle: "You have completed the Legends' Quest!",
     scrollItemId: ITEM.GILDED_TOTEM,
     scrollItemZoom: 400,
@@ -63,6 +65,7 @@ module.exports = function registerLegendsQuest(api) {
     refreshQuestList(player);
   });
 
+  common.talks.register();
   Guild.register(api, common);
   TalkGuild.register(api, common);
   TalkCaves.register(api, common);

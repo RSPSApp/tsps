@@ -29,6 +29,7 @@ h.setup = async function setup(regions, { definitions = false } = {}) {
   h.core.ObjectDefinition.init();
   h.core.RegionManager.init();
   for (const [x, y] of regions) h.core.RegionManager.loadMapFiles(x, y);
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
   PM.emitServerStartup({});
 };
 h.teardown = () => PM.emitServerShutdown({});
@@ -37,17 +38,31 @@ h.quest = (key = h.key) => QuestRuntime.getRegisteredQuests().findLast((entry) =
 h.stage = (f) => h.quest().getStage(f.player);
 
 /**
+ * Takes an actor and its NPCs out of the world as World.deregister does, the disconnect first. NPCs and ground items the
+ * world would drop at the end of its cycle go too: only World.process empties those, and tests never run it, so they
+ * would hold every actor of a file until its end.
+ */
+h.leave = function leave({ player, npcs }) {
+  const { World } = h.core, username = player.getUsername();
+  for (const npc of npcs) World.getNpcs().remove(npc);
+  PM.emitPlayerDisconnect({ player, username, source: "removed" });
+  PM.emitPlayerLogout({ player, username });
+  World.getPlayers().remove(player);
+  for (const npc of World.getRemoveNPCQueue().splice(0)) World.getNpcs().remove(npc);
+  const items = World.getItems();
+  for (let i = items.length - 1; i >= 0; i--) if (items[i].isPendingRemoval()) items.splice(i, 1);
+};
+
+/**
  * Takes the actor and its NPCs out of the world once the test is over. The test runner keeps each `after` hook until the
  * whole file is done, so the hook shares no scope with the actor's own code and lets go of it here.
  */
 function leaveAfter(t, actor) {
   let left = actor;
   t.after(() => {
-    const { core } = h, { player, npcs } = left;
+    const { core } = h, { player } = left;
+    h.leave(left);
     left = null;
-    for (const npc of npcs) core.World.getNpcs().remove(npc);
-    PM.emitPlayerLogout({ player, username: player.getUsername() });
-    core.World.getPlayers().remove(player);
     core.TaskManager.cancelTasks(player.getIndex());
     core.TaskManager.cancelTasks(player);
   });
@@ -139,6 +154,23 @@ h.tick = function tick(f) {
   const last = f.said.at(-1);
   if (line && (last?.text !== line.text || last?.who !== line.who)) f.said.push({ tick: f.tick, ...line });
 };
+/** A tick with the player's step before what they walked to do, as World.process has it: `h.tick = h.worldTick` for a file whose timings depend on the walk up. */
+h.worldTick = function worldTick(f) {
+  const { World, TaskManager } = h.core, { player } = f, queue = player.getMovementQueue();
+  f.tick++;
+  World.processCycle++;
+  TaskManager.process();
+  f.connection.processTurnPackets();
+  queue.beginCycle();
+  queue.process();
+  TaskManager.processWalkTo(player.getIndex());
+  AreaManager.process(player);
+  PM.updatePlayerZones(player);
+  player.getSession().flushClient(World.processCycle);
+  player.resetUpdating();
+  const line = h.shown(f), last = f.said.at(-1);
+  if (line && (last?.text !== line.text || last?.who !== line.who)) f.said.push({ tick: f.tick, ...line });
+};
 h.ticks = (f, count) => { for (let i = 0; i < count; i++) h.tick(f); };
 
 const clean = (text) => String(text).replace(/<br>/g, " ").replace(/\s+/g, " ").trim();
@@ -206,6 +238,43 @@ h.converse = async function converse(f, start, picks = []) {
     await h.continueLine(f);
   }
   return f.said.slice(from).map((s) => s.who === "menu" ? `MENU[${s.title ?? ""}]: ${s.text}` : `${s.who}: ${s.text}`);
+};
+
+/**
+ * `f` fights `npc` with `weapon` for `ticks` ticks, combat running around the step as Player.process has it.
+ * Returns what each of their hits on it did.
+ */
+h.swing = function swing(f, npc, weapon, ticks = 60) {
+  const { core } = h, { CombatFactory, Skill } = core;
+  const { HitQueue } = require("../dist/game/content/combat/hit/HitQueue");
+  const { BonusManager } = require("../dist/game/model/equipment/BonusManager");
+  const { player } = f, combat = player.getCombat(), skills = player.getSkillManager();
+  for (const skill of [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.HITPOINTS]) {
+    skills.setMaxLevel(skill, 99).setCurrentLevel(skill, 99, false);
+  }
+  player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(weapon, 1));
+  BonusManager.update(player);
+  const dealt = [], execute = CombatFactory.executeHit;
+  CombatFactory.executeHit = (hit) => {
+    const result = execute.call(CombatFactory, hit);
+    if (hit.getAttacker() === player && hit.getTarget() === npc) dealt.push(hit.getTotalDamage());
+    return result;
+  };
+  try {
+    for (let i = 0; i < ticks; i++) {
+      player.setHitpoints(99);
+      if (!combat.getTarget()) combat.attack(npc);
+      h.tick(f);
+      combat.preMovementProcess();
+      player.getMovementQueue().processEntityPursuit();
+      combat.postMovementProcess();
+      HitQueue.processAll(core.World.getProcessCycle());
+    }
+  } finally {
+    CombatFactory.executeHit = execute;
+    combat.reset();
+  }
+  return dealt;
 };
 
 module.exports = h;

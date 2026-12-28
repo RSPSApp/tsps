@@ -331,6 +331,16 @@ test('Praying to the Gods: every potion the Wiki lists starts the count over', (
   }
 });
 
+test('Praying to the Gods: a shared dose of a listed potion starts the count over, one of another potion does not', () => {
+  const player = createPlayer();
+  const share = (name) => api.emitCustomEvent('potions:shared-dose', { player, name });
+  for (let i = 0; i < 9; i++) kill(fanatic(), player);
+  share('Stamina potion');
+  assert.equal(prayingKills(player), 9);
+  share('Super restore');
+  assert.equal(prayingKills(player), 0);
+});
+
 test('Praying to the Gods: leaving the Wilderness starts the count over', () => {
   const player = createPlayer();
   for (let i = 0; i < 9; i++) kill(fanatic(), player);

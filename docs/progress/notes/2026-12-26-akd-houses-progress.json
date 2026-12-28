@@ -1,0 +1,4 @@
+{
+  "item": "Quests/A Kingdom Divided",
+  "note": "2026-12-26, branch fix/akd-houses-progress: while the five Houses are asked, helped and brought to the accord, the quest's own varbits have the values live sends (rsprox.com 9405d6837b8244138374f753124a1f84, revision 243, normal world, ticks 8656 to 15149): the quest varbit goes up by two for each leader asked (110 to 120) and each House helped (124 to 134) and with Fullore's and Lord Hosidius' words after the accord (138 to 142), and each House's varbit follows its favour (to 12, 12, 16, 10 and 8 when done). Quest Helper had stayed at Lord Arceuus. The recording asks and helps the Houses in one order each; that another order counts the same is inferred. Verified by server/tests/akd-houses-progress.test.cjs. Task statuses unchanged."
+}

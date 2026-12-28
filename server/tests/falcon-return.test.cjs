@@ -345,6 +345,38 @@ test("with a full inventory an open fur pouch takes the fur until it is full; a 
   }
 });
 
+// Wiki (Falconry): an open meat pouch collects the raw dashing kebbit, as an open fur pouch does the fur.
+test("with a full inventory an open meat pouch takes the raw dashing kebbit; a closed one takes none", (t) => {
+  const Storage = require("../plugins/items/storage/Common.StorageItems");
+  const I = core.ItemIdentifiers;
+  const dashing = falconry.find((entry) => entry.npc === core.NpcIdentifiers.DASHING_KEBBIT);
+  const pouches = Storage.FAMILIES.get("meat-pouch");
+  const own = spotted;
+  const random = Math.random;
+  const recording = recordProjectiles();
+  Math.random = () => 0;
+  spotted = dashing; // the helpers send the falcon after `spotted`
+  try {
+    for (const [pouch, after] of [[I.SMALL_MEAT_POUCH_OPEN_, 1], [I.SMALL_MEAT_POUCH, 0]]) {
+      const { player, tick } = harness(t);
+      player.getSkillManager().setMaxLevel(core.Skill.HUNTER, 99).setCurrentLevel(core.Skill.HUNTER, 99);
+      const log = recordHints(player);
+      const inventory = player.getInventory();
+      inventory.set(0, new core.Item(pouch, 1));
+      const falcon = catchOne(player, tick, log);
+      for (let slot = 1; slot < inventory.capacity(); slot++) inventory.set(slot, new core.Item(I.LOGS, 1));
+      retrieveOne(player, tick, falcon, log);
+      assert.equal(Storage.amountOf(player, pouches, I.RAW_DASHING_KEBBIT), after, `pouch ${pouch}`);
+      assert.deepEqual(filtered(log)[0], ["spam", "You retrieve the falcon."], "the fur found no room");
+      assert.equal(inventory.contains(I.RAW_DASHING_KEBBIT), false);
+    }
+  } finally {
+    spotted = own;
+    Math.random = random;
+    recording.restore();
+  }
+});
+
 // rsprox.com 00650d2d t5191: with one slot left the fur goes in and the bones are discarded.
 test("the last free slot takes the fur, not the bones, without a pouch or with a full one", (t) => {
   const Storage = require("../plugins/items/storage/Common.StorageItems");

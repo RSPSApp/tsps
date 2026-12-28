@@ -5,15 +5,18 @@
 const { HEAD, NPC, ROOM, STAGE, VARBIT } = require("./Common.SoulsBane");
 
 const SPAWNS = [[3077, 5203], [3088, 5201], [3076, 5197], [3085, 5199], [3096, 5199]];
+/** How far they roam from their places: the farthest of the recordings. */
+const WANDER = 14;
 const PHASES = NPC.HOPELESS.length;
 /** soulbane_hope_monmes counts the player's hits round and round; every start of a round says so. */
 const HITS_PER_MESSAGE = 8;
 const FOOD_HEAL = 0.75;
 const WHITE = 0xffffff;
-const JINGLE = { INTRO: 183 };
+/** A second of silence, with which the room's song stops for good as the fight starts (rsprox 00053d5d tick 2722, ef167fcf tick 3557). */
+const JINGLE = { INTRO: 183, SILENCE: 266 };
 const SOUND = { FLASH: 2425 };
 const AFTER_KILL = [
-  "Is there any end to killing these monsters?", "This is hard work!", "I've almost killed them all now!", "Maybe if I kill one more?",
+  "Is there any end to killing these monsters?", "This is hard work!", "I've almost killed them all now.", "Maybe if I kill one more?",
 ];
 
 function createHopeRoom(api, ctx) {
@@ -25,7 +28,9 @@ function createHopeRoom(api, ctx) {
     S.setVarbit(run.player, VARBIT.HOPE_KILLS, 0);
     S.setVarbit(run.player, VARBIT.HOPE_HITS, 0);
     S.setVarbit(run.player, VARBIT.HOPE_BRIDGE, 0);
-    for (const tile of SPAWNS) S.monster(run, NPC.HOPELESS[0], tile, { kind: "hopeless", phase: 1 }, { face: [tile[0], tile[1] - 5] });
+    for (const tile of SPAWNS) {
+      S.monster(run, NPC.HOPELESS[0], tile, { kind: "hopeless", phase: 1 }, { face: [tile[0], tile[1] - 5], wanderRadius: WANDER });
+    }
   }
 
   function resume(player) {
@@ -39,32 +44,30 @@ function createHopeRoom(api, ctx) {
 
   function* introScript(run) {
     const { player } = run;
-    yield* S.filmIn(run, ROOM.hope);
+    yield* S.filmIn(run, ROOM.hope, { boxed: true });
     S.setVarbit(player, VARBIT.HOPE_BRIDGE, 0);
-    yield 1;
+    yield S.REGION_READY;
     S.jingle(run, JINGLE.INTRO);
     S.camera(run, [3095, 5194, 275], [3093, 5194, 25]);
     yield 1;
     S.held(run, "What's the point? No-one will ever help me.");
-    S.Scenes.fade(player, false);
+    S.fade(player, false);
     S.move(run, [3095, 5194, 925]);
     yield 4;
     S.look(run, [3083, 5194, 25]);
     yield 3;
     S.move(run, [3072, 5206, 925]);
     yield 8;
-    yield S.release(run);
-    yield 1;
+    yield S.again(run);
     S.held(run, "I'm not worth anything. Will anyone ever combat my HOPELESSNESS?");
     S.look(run, [3084, 5207, 25]);
-    yield 6;
-    S.music(run, ROOM.hope.music);
-    yield 1;
-    yield S.release(run);
-    yield* S.filmOut(run, ROOM.hope);
+    yield 8;
+    yield S.again(run);
+    yield* S.filmOut(run, ROOM.hope, { boxed: true });
     yield 2;
     ctx.setStage(player, STAGE.HOPELESS);
     prepare(run);
+    S.jingle(run, JINGLE.SILENCE);
   }
 
   /** The player's hit lands on one of them. */
@@ -74,7 +77,10 @@ function createHopeRoom(api, ctx) {
     if (run.hits === 1) ctx.spam(run.player, "These monsters seem to draw my very lifeforce away!");
   }
 
-  /** At no hitpoints in its first two forms it comes back as the next, a tick later, poison and all forgotten. */
+  /**
+   * At no hitpoints in its first two forms it comes back as the next, a tick later, poison and all forgotten. The fight is
+   * over with it: the player's click is spent, and it walks off until it is hit again (rsprox 00053d5d ticks 2735-2742).
+   */
   function dying(run, meta, event) {
     if (meta.phase >= PHASES) return;
     event.preventDeath = true;
@@ -87,6 +93,9 @@ function createHopeRoom(api, ctx) {
       meta.phase += 1;
       meta.changing = false;
       npc.getCombat().getHitQueue().clear();
+      npc.getCombat().reset();
+      run.player.getCombat().clearAttackerIf(npc);
+      if (run.player.getCombat().getTarget() === npc) run.player.getCombat().reset();
       npc.setPoisonDamage?.(0);
       npc.setNpcTransformationId(next);
       npc.setHitpoints(npc.getCurrentDefinition().getHitpoints());
@@ -108,16 +117,18 @@ function createHopeRoom(api, ctx) {
   }
 
   function* bridgeAppears(run) {
+    run.script.transitioning = true; // the exit is in the next copy
     const { player } = run;
-    S.lock(run, true);
-    S.Scenes.fade(player, true, 50, 255, WHITE);
+    S.hold(run);
+    S.fade(player, true, 50, 255, WHITE);
     S.sound(player, SOUND.FLASH);
     yield 3;
     S.enter(player, ROOM.bridge);
-    yield 1;
-    S.Scenes.fade(player, false, 50, 255, WHITE);
+    run.script.transitioning = false;
+    yield S.REGION_READY;
+    S.fade(player, false, 50, 255, WHITE);
     S.sound(player, SOUND.FLASH);
-    S.lock(run, false);
+    S.hold(run, false);
     yield S.me(run, "A bridge of hope! Tolna should feel that help is at hand by now!", HEAD.NEUTRAL_LONG);
   }
 

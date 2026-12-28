@@ -26,9 +26,10 @@
  *   up to 33 on everyone (half through prayer, worked out as they land). After four attacks a special,
  *   in turn: nylocas, webs, safe spots, a green ball. Below 20%: every 5 ticks, 34 max, a tornado
  *   after each player (half their hitpoints, at least 5, healing her for three times that; a new one
- *   16 ticks after it hits). Hard: a new target at every special; safe spots hit three times with
- *   three tiles each; the green ball kills outright with two or more players alive, unless passed
- *   on (then 89, 74 and 49 for 1, 2 and 3 passes); at 5% she heals 30% of her hitpoints, once.
+ *   16 ticks after it hits), which also heals her if another attack kills its player. Hard: a new
+ *   target at every special; safe spots hit three times with three tiles each; the green ball kills
+ *   outright with two or more players alive, unless passed on (then 89, 74 and 49 for 1, 2 and 3
+ *   passes); at 5% she heals 30% of her hitpoints, once.
  * Cache: her forms per mode, the Talk-to forms (8369 by varp 1748 -> 14795, 10847 by varp 3057 ->
  * 14797, 10830 has it itself), the arena's floor (x 3154-3182, y 4303-4322; y 4323 and her throne are
  * solid and x 3154-3182, y 4302 is a wall with the three door tiles 3167-3169).
@@ -429,11 +430,15 @@ class VerzikRoom extends Raid.Room {
     }
   }
 
-  /** Hurts a player with one of her attacks: anything but a prayed spider-form attack fails the task. */
-  hurt(player, amount, attack, mask) {
-    if (amount <= 0) return;
-    Shared.damage(player, amount, mask);
+  /**
+   * Hurts a player with one of her attacks: anything but a prayed spider-form attack fails the task.
+   * `bossHit: false`: her pools' poison, and a death she deals outright. Returns what `Shared.bossHit` does.
+   */
+  hurt(player, amount, attack, mask, { bossHit = true } = {}) {
+    if (amount <= 0) return 0;
+    const dealt = bossHit ? Shared.bossHit(player, amount, mask) : Shared.damage(player, amount, mask);
     this.raid.failTask("Perfect Verzik", `${Shared.displayName(player)} was hit by Verzik Vitur's ${attack}.`);
+    return dealt;
   }
 
   // -------------------------------------------------------------- phase 1
@@ -761,6 +766,7 @@ class VerzikRoom extends Raid.Room {
     const centre = this.centre();
     player.getMovementQueue().reset();
     this.later(1, () => {
+      if (!this.reaches(player)) return;
       this.stun(player, P2.stun);
       this.hurt(player, Shared.random(0, max), "body slam");
       const from = Shared.tileOf(player);
@@ -768,7 +774,10 @@ class VerzikRoom extends Raid.Room {
       const dy = Math.sign(from.y - centre.y) || (dx === 0 ? -1 : 0);
       const to = { x: from.x + dx * P2.knockback, y: from.y + dy * P2.knockback, z: 0 };
       player.performAnimation(new Animation(ANIMATION.KNOCKBACK));
-      if (inArena(to) && Shared.floorFree(this.area, to)) this.later(1, () => player.moveTo(Shared.loc(to)));
+      if (!inArena(to) || !Shared.floorFree(this.area, to)) return;
+      this.later(1, () => {
+        if (this.raid.players.includes(player)) player.moveTo(Shared.loc(to));
+      });
     });
   }
 
@@ -815,7 +824,7 @@ class VerzikRoom extends Raid.Room {
     }
     for (const player of this.fighters()) {
       if (!this.pools.has(key(Shared.tileOf(player)))) continue;
-      this.hurt(player, Shared.random(...POOL.damage), "pool of poison", "GREEN");
+      this.hurt(player, Shared.random(...POOL.damage), "pool of poison", "GREEN", { bossHit: false });
       // Severity, not the hit: the pool's 4 sets the poison varp 0 -> 16, 5 x 4 - 4 (rsprox_transcripts/227/01852.txt:83927).
       CombatFactory.poisonEntity(player, POOL.poison * 5 - 4);
     }
@@ -947,12 +956,11 @@ class VerzikRoom extends Raid.Room {
       let total = 0;
       for (const player of this.fighters()) {
         if (Shared.distanceTo(player, centre) > P2.bloodReach) continue;
-        const damage = Shared.random(0, this.damages.blood);
-        const dealt = prayed.has(player) ? Math.floor(damage / 2) : damage;
-        if (dealt <= 0) continue;
+        const rolled = Shared.random(0, this.damages.blood);
+        const damage = prayed.has(player) ? Math.floor(rolled / 2) : rolled;
+        if (damage <= 0) continue;
         player.performGraphic(Shared.gfx(GRAPHIC.BLOOD_LAND));
-        this.hurt(player, dealt, "blood spell");
-        total += dealt;
+        total += this.hurt(player, damage, "blood spell");
       }
       Shared.heal(this.verzik, Math.floor(total / 2));
     });
@@ -1280,6 +1288,7 @@ class VerzikRoom extends Raid.Room {
     const players = this.fighters();
     for (let i = 0; i < WEBS.ticks && players.length; i++) {
       this.later(WEBS.startsAfter + i, () => {
+        if (this.phase !== 3 || this.transition) return;
         const target = players[Math.floor(i / 3) % players.length];
         if (!this.fighters().includes(target)) return;
         const end = Shared.tileOf(target);
@@ -1471,7 +1480,8 @@ class VerzikRoom extends Raid.Room {
     const { Skill } = Shared.core();
     player.performGraphic(Shared.gfx(GRAPHIC.BLAST_HIT, { height: 96 }));
     if (ball.lethal) {
-      this.hurt(player, ball.passes === 0 ? player.getHitpoints() : GREEN.hard[ball.passes], "green ball");
+      if (ball.passes === 0) this.hurt(player, player.getHitpoints(), "green ball", "RED", { bossHit: false });
+      else this.hurt(player, GREEN.hard[ball.passes], "green ball");
       return;
     }
     const level = player.getSkillManager().getMaxLevel(Skill.HITPOINTS);
@@ -1498,6 +1508,9 @@ class VerzikRoom extends Raid.Room {
     if (!this.fighters().includes(target)) {
       this.minions.delete(tornado);
       this.despawn(tornado);
+      // Wiki: it also heals her if its player dies to another attack. Ours, as nothing gives the amount: what the least
+      // touch would. Somebody who has left the raid or logged out heals her for nothing.
+      if (this.raid.players.includes(target)) Shared.heal(this.verzik, TORNADO.min * TORNADO.heal);
       return;
     }
     if (key(Shared.tileOf(tornado)) === key(Shared.tileOf(target))) {
@@ -1505,13 +1518,13 @@ class VerzikRoom extends Raid.Room {
       this.despawn(tornado);
       target.performGraphic(Shared.gfx(GRAPHIC.TORNADO_HIT));
       Shared.areaSound(this.area, target, SOUND.TORNADO_HIT);
-      const damage = Math.max(TORNADO.min, Math.floor(target.getHitpoints() / 2));
-      this.hurt(target, damage, "tornado");
+      const damage = this.hurt(target, Math.max(TORNADO.min, Math.floor(target.getHitpoints() / 2)), "tornado");
       if (this.dotsWindow) this.dotsWindow.hurt = true;
       Shared.heal(this.verzik, damage * TORNADO.heal);
       target.sendMessage("Verzik Vitur saps your health and powers up!");
       this.later(TORNADO.respawn, () => {
-        if (this.phase === 3 && this.isStarted() && !this.transition) this.sendTornado(target);
+        // Captured (rsprox.net 1758): touched at t122, dead at t123, and no next one at t138.
+        if (this.phase === 3 && this.isStarted() && !this.transition && this.fighters().includes(target)) this.sendTornado(target);
       });
       return;
     }

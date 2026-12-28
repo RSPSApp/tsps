@@ -68,6 +68,7 @@ for (const off of [false, true]) {
 function killMother(t) {
   const f = actor(t, "horror_from_the_deep", { stage: 5, at: [2517, 4633, 0] });
   h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, npcId: h.core.NpcIdentifiers.JOSSIK_2, stepId: "yh8sGI" });
+  h.tick(f); // she rises a tick after the camera has moved
   const { World } = h.core;
   const mother = [...World.getNpcs(), ...World.getAddNPCQueue()].find((npc) => npc?.getOwner?.() === f.player);
   h.ticks(f, 12);

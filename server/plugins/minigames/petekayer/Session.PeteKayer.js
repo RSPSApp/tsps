@@ -29,21 +29,27 @@ const PROTECTED_SHARE = 0.6;
 /** modified_stats' third value, as pvptut_get_modified_stat_level reads it. */
 const RAISE = 0;
 const LOWER = 1;
+const SOUTH = 6;
 
 const stash = createStash({ source: Common, attribute: STASH_KEY, keepEffects: true });
 const sessions = new Map();
+/** The opponents a player fights as if they were players. */
+const opponents = new WeakSet();
 let ArenaClass = null;
 
 const sessionOf = (player) => sessions.get(player) ?? null;
+/** Both fights are in a room of their own; everything else shares one arena. */
+const arenaOf = (row) => (data.fights.kinds[row.name] ? data.fights.arena : data.arena);
 
 function arenaClass() {
   if (ArenaClass) return ArenaClass;
   ArenaClass = class PeteKayersArena extends Common.core.TemplatedInstanceArea {
-    constructor(player) {
-      const [cx, cy] = data.arena.chunk;
-      const [w, h] = data.arena.size;
+    constructor(player, arena) {
+      const [cx, cy] = arena.chunk;
+      const [w, h] = arena.size;
       super(w, h);
       this.player = player;
+      this.chunk = arena.chunk;
       for (let x = 0; x < w; x++) {
         for (let y = 0; y < h; y++) this.setChunk(0, x, y, { sourceChunkX: cx + x, sourceChunkY: cy + y, sourcePlane: 0, rotation: 0 });
       }
@@ -55,7 +61,7 @@ function arenaClass() {
 
     /** This copy's tile for one of the template's. */
     at([x, y]) {
-      const [cx, cy] = data.arena.chunk;
+      const [cx, cy] = this.chunk;
       return this.tile(x - cx * 8, y - cy * 8, 0);
     }
 
@@ -65,6 +71,11 @@ function arenaClass() {
     }
 
     allowSummonPet() {
+      return false;
+    }
+
+    /** Nobody attacks by himself: the server's monster data calls every form Pete fights in aggressive, and his blows are Rival's. */
+    npcAggression() {
       return false;
     }
 
@@ -80,7 +91,7 @@ function arenaClass() {
 
     /** Every way out gives the player's things back: `end` moves them itself, and anything else lands here. */
     postLeave(mobile, logout) {
-      const left = mobile === this.player ? onTheGround(this.player, this) : [];
+      const left = mobile === this.player ? itemsOnTheGround(this.player, this) : [];
       super.postLeave(mobile, logout);
       if (mobile !== this.player) return;
       if (logout) this.player.setLocation(exitTile());
@@ -157,16 +168,19 @@ function swapKit(session, items) {
 function start(player, row, begin) {
   if (sessionOf(player) || stash.stashed(player)) return null;
   const { PrayerHandler, CacheDefinitions } = Common.core;
-  const area = new (arenaClass())(player);
+  const arena = arenaOf(row);
+  const area = new (arenaClass())(player, arena);
   const session = { player, row, area, npcs: new Set(), tick: 0, over: false };
-  sessions.set(player, session);
   player.getCombat().reset();
   PrayerHandler.deactivatePrayers(player);
+  // Before the session, which refuses the bank: a clockwork toy still walking may have to go there.
   stash.save(player);
+  sessions.set(player, session);
   giveStats(player, row);
   area.enter(player);
-  player.moveTo(area.at(data.arena.player));
+  player.moveTo(area.at(arena.player));
   sendActive(player, row.id);
+  Common.api.emitCustomEvent("prayer:sync-unlocks", { player });
   player.getPacketSender().sendSubInterface(CacheDefinitions.getComponentId(SCOREBOARD_SLOT), CacheDefinitions.getInterfaceId(SCOREBOARD), 1);
   begin(session);
   every(session);
@@ -193,7 +207,7 @@ function every(session) {
 }
 
 /** `tile` is one of the template's ([x, y]), or a location in this copy. */
-function spawn(session, npcId, tile, face) {
+function spawn(session, npcId, tile, face = SOUTH) {
   const at = Array.isArray(tile) ? session.area.at(tile) : tile;
   const npc = Common.api.spawnNpc({ id: npcId, x: at.getX(), y: at.getY(), z: 0, wanderRadius: 0, owner: session.player, ownerOnly: true, face });
   if (!npc) return null;
@@ -203,20 +217,64 @@ function spawn(session, npcId, tile, face) {
   return npc;
 }
 
+/** Someone to fight, by the cache's name for him. He doesn't hit back by himself, and his prayers work as a player's. */
+function opponent(session, name, tile) {
+  const npc = spawn(session, Common.core.CacheDefinitions.getNpcId(name), tile);
+  npc.setFlag("combat:no-retaliate", true);
+  opponents.add(npc);
+  return npc;
+}
+
+/** Pete: "your protection prayers will only reduce damage by 40%", and so do theirs; a monster's would block the hit. */
+function asBetweenPlayers({ target, hit: dealt }) {
+  if (opponents.has(target)) dealt.setProtectionShare(PROTECTED_SHARE);
+}
+
+/** Nor does one die the way a monster does, with its drops and kill counts. */
+function noMonstersDeath(event) {
+  if (opponents.has(event.npc)) event.preventDeath = true;
+}
+
+/** Takes an opponent's last hitpoints, whatever the blow came to: he drops, with a word if there is one. */
+function fell(session, npc, text = null) {
+  const { Animation, PrayerHandler } = Common.core;
+  const combat = session.player.getCombat();
+  if (npc.getHitpoints() > 0) npc.setHitpoints(0);
+  PrayerHandler.deactivatePrayers(npc);
+  npc.performAnimation(new Animation(npc.getDefinition().getDeathAnim()));
+  if (text) npc.forceChat(text);
+  if (combat.getTarget() === npc) combat.clearInteraction();
+}
+
+function useSpellbook(player, name) {
+  const book = Common.core.MagicSpellbook[name];
+  player.setSpellbook(book);
+  player.getPacketSender().sendTabInterface(6, book.getInterfaceId());
+}
+
 function despawn(session, npc) {
   if (!npc || !session.npcs.delete(npc)) return;
   session.area.remove(npc);
   Common.core.World.getRemoveNPCQueue().push(npc);
 }
 
-/** An opponent's hit of up to `maxHit`, less what a protection prayer against its style takes off. True when one was on. */
-function hit(player, { maxHit, style }) {
-  const { HitDamage, HitMask, PrayerHandler } = Common.core;
-  const safe = PrayerHandler.isActivated(player, PrayerHandler[PROTECTION[style]]);
-  const rolled = Math.floor(Math.random() * (maxHit + 1));
-  const damage = safe ? Math.floor(rolled * PROTECTED_SHARE) : rolled;
+function protectedFrom(player, style) {
+  const { PrayerHandler } = Common.core;
+  return PrayerHandler.isActivated(player, PrayerHandler[PROTECTION[style]]);
+}
+
+/** An opponent's hit, less what a protection prayer against its style takes off. Answers with what is left. */
+function deal(player, rolled, style) {
+  const { HitDamage, HitMask } = Common.core;
+  const damage = protectedFrom(player, style) ? Math.floor(rolled * PROTECTED_SHARE) : rolled;
   player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage ? HitMask.RED : HitMask.BLUE)]);
-  return safe;
+  return damage;
+}
+
+/** One of up to `maxHit`. True when a protection prayer was on. */
+function hit(player, { maxHit, style }) {
+  deal(player, Math.floor(Math.random() * (maxHit + 1)), style);
+  return protectedFrom(player, style);
 }
 
 /** Hitpoints and prayer points back to full. */
@@ -237,6 +295,49 @@ function mend(npc) {
 /** Whether someone at a tile of the arena can take that step. */
 function free({ area }, at, dx, dy) {
   return Common.core.RegionManager.canMove(at.getX(), at.getY(), at.getX() + dx, at.getY() + dy, at.getZ(), 1, 1, area);
+}
+
+const STEPS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
+
+/**
+ * The tiles of the shortest way from there to the nearest one that is `wanted`: none when it is that one, or there is no
+ * way. It goes round walls, and only over tiles that are `open`: the engine's own routes lead through whoever stands
+ * there, and a step that somebody blocks stays ahead of all later ones.
+ */
+function wayTo(session, from, wanted, open) {
+  const seen = new Set([from.toString()]);
+  const reached = [{ at: from, way: [] }];
+  for (const { at, way } of reached) {
+    if (wanted(at)) return way;
+    for (const [dx, dy] of STEPS) {
+      const next = at.transform(dx, dy);
+      if (seen.has(next.toString()) || !open(next) || !free(session, at, dx, dy)) continue;
+      seen.add(next.toString());
+      reached.push({ at: next, way: [...way, next] });
+    }
+  }
+  return [];
+}
+
+/** One step nearer to a tile he reaches the player from, round those `isTaken` names: the tile, or null when there is no way. */
+function stepTowards(session, npc, isTaken) {
+  const to = session.player.getLocation();
+  const from = npc.getLocation().clone();
+  const [next] = wayTo(session, from, (at) => !at.equals(from) && inReach(session, at, to), (tile) => !isTaken(tile));
+  if (!next) return null;
+  npc.getMovementQueue().walkStep(next.getX() - from.getX(), next.getY() - from.getY());
+  return next;
+}
+
+/** One step from `to`, with no wall between. */
+function nextTo(session, at, to) {
+  const [dx, dy] = [to.getX() - at.getX(), to.getY() - at.getY()];
+  return Math.max(Math.abs(dx), Math.abs(dy)) === 1 && free(session, at, dx, dy);
+}
+
+/** Whether a blow reaches hand to hand: next to `to`, and not off a corner. The engine's own attacks have the same rule. */
+function inReach(session, at, to) {
+  return nextTo(session, at, to) && (at.getX() === to.getX() || at.getY() === to.getY());
 }
 
 /** Beside and not under: how close a sparring partner wants the player before they begin. */
@@ -260,6 +361,16 @@ function deathNotice(notice) {
   if (sessionOf(notice.player)) notice.safe = true;
 }
 
+/**
+ * Where nobody strikes the player there is nothing to start over for. But they aren't to be stuck at 0 hitpoints
+ * either, where the server takes no clicks.
+ */
+function recover(session) {
+  if (!session.fallen) return;
+  session.fallen = false;
+  refill(session.player);
+}
+
 /** What a fight leaves on a player, cleared before their own hitpoints come back: a reset keeps the hits still queued. */
 function clearCombat(player) {
   const { TimerKey } = Common.core;
@@ -275,9 +386,10 @@ function clearCombat(player) {
 /** What the player has lying in this copy of the arena, whose ground goes with it as they leave. */
 function onTheGround(player, area) {
   return Common.core.ItemOnGroundManager.ownedBy(player.getUsername())
-    .filter((ground) => ground.getPrivateArea() === area)
-    .map((ground) => ground.getItem());
+    .filter((ground) => ground.getPrivateArea() === area);
 }
+
+const itemsOnTheGround = (player, area) => onTheGround(player, area).map((ground) => ground.getItem());
 
 /**
  * What came into the emptied inventory from outside is the player's own, so it leaves with them, also from the arena's
@@ -322,6 +434,7 @@ function finish(player, left) {
   stash.restore(player);
   handBack(player, gained);
   sendActive(player, NO_CHALLENGE);
+  Common.api.emitCustomEvent("prayer:sync-unlocks", { player });
   player.getPacketSender().closeSubInterface(Common.core.CacheDefinitions.getComponentId(SCOREBOARD_SLOT));
   session.area.destroy();
 }
@@ -349,6 +462,16 @@ function noExperience(event) {
   if (sessionOf(event.player)) event.allow = false;
 }
 
+/** Whatever the account has learnt: the prayer book draws them all as usable in a challenge (cs2 10157 -> 10195, param 2775's default). */
+function everyPrayer(event) {
+  if (sessionOf(event.player)) event.bypass = true;
+}
+
+/** By the same script, Zeal takes Piety's place, as in Last Man Standing. */
+function zealReplacesPiety(event) {
+  if (sessionOf(event.player)) event.replaces = true;
+}
+
 /** No shop opens in a challenge: what it hands out is not the player's to sell. */
 function noShops(event) {
   if (sessionOf(event.player)) event.allow = false;
@@ -373,6 +496,11 @@ function kitRunes(cost) {
   cost.items = cost.items.map((item) => (handsOut.has(copies.get(item.getId())) ? new Item(copies.get(item.getId()), item.getAmount()) : item));
 }
 
+/** What a challenge lends can be worn at any level: Gear Switching has armour that needs Defence, and leaves the player's as it is. */
+function anyLevel(query) {
+  if (sessionOf(query.wearer)?.handsOut?.has(query.definition.getId())) query.waived = true;
+}
+
 /** Nor to turn into coins: a league relic or perk can cast High Level Alchemy without the runes that are held outside. */
 function noAlchemy(policy) {
   if (sessionOf(policy.player)) policy.allowed = false;
@@ -381,23 +509,28 @@ function noAlchemy(policy) {
 /** STASH_KEY itself is never saved: the save has nothing that only this plugin could give back. */
 function snapshot({ player, save }) {
   const session = sessionOf(player);
-  if (session) stash.snapshot(player, save, { exit: data.exit, gained: gainedItems(player, session.handsOut, onTheGround(player, session.area), true) });
+  if (session) stash.snapshot(player, save, { exit: data.exit, gained: gainedItems(player, session.handsOut, itemsOnTheGround(player, session.area), true) });
 }
 
 function attachSession(api) {
   api.onCustomEvent("persistence:snapshot", snapshot);
   api.onCanGainExperience(noExperience);
   api.onPlayerBeforeDeath(neverDie);
+  api.onPlayerDealtDamage(asBetweenPlayers);
+  api.onNpcBeforeDeath(noMonstersDeath);
   api.onCustomEvent("items-kept-on-death:notice", deathNotice);
   api.onCanShop(noShops);
   api.onCanBank(noBanking);
   api.onCanBankItem(noBanking);
   api.onCanTrade(noTrading);
+  api.onCustomEvent("prayer:unlocks-bypass", everyPrayer);
+  api.onCustomEvent("prayer:zeal-replaces-piety", zealReplacesPiety);
   api.onCustomEvent("magic:alchemy-policy", noAlchemy);
   api.onCustomEvent("magic:spell-cost", kitRunes);
+  api.onCustomEvent("equipment:skill-requirement", anyLevel);
   shutRemoteSupplies(api, (player) => sessionOf(player) !== null);
   api.onNpcInteraction("Pete Kayer", { "Quick-exit": leaveChallenge, "Talk-to": talkInside });
 }
 
-module.exports = { attachSession, besidePete, start, end, spawn, despawn, PROTECTED_SHARE,
-  giveKit, swapKit, hit, refill, mend, free, beside, sessionOf, stashed: stash.stashed };
+module.exports = { attachSession, besidePete, start, end, spawn, opponent, despawn,
+  giveKit, giveStats, swapKit, clearCombat, onTheGround, useSpellbook, PROTECTED_SHARE, protectedFrom, deal, hit, fell, refill, recover, mend, free, wayTo, stepTowards, nextTo, inReach, beside, sessionOf, stashed: stash.stashed };

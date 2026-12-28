@@ -64,22 +64,22 @@ function oneSpine(rolls) {
   }
 }
 
-/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the Wiki's 200-tick tradeable lifetime). */
+/** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the 200-tick monster-drop lifetime). */
 function lootOptions(player, itemId, area) {
   const request = { player, itemId, area, options: {} };
   api.emitCustomEvent("npc-drops:ground-options", request);
   return request.options;
 }
 
-function dropFor(player, drops, location) {
+function dropFor(player, drops, location, area) {
   const { Item, ItemDefinition } = core;
   const manager = api.getItemOnGroundManager();
   for (const drop of drops) {
     if (!Number.isInteger(drop.itemId) || drop.amount <= 0) continue;
     const noteId = ItemDefinition.forId(drop.itemId).getNoteId();
     const itemId = drop.noted && noteId >= 0 && ItemDefinition.forId(noteId).isNoted() ? noteId : drop.itemId;
-    if (ItemDefinition.forId(itemId).isStackable()) manager.registerLocation(player, new Item(itemId, drop.amount), location, undefined, lootOptions(player, itemId));
-    else for (let i = 0; i < drop.amount; i++) manager.registerLocation(player, new Item(itemId, 1), location, undefined, lootOptions(player, itemId));
+    if (ItemDefinition.forId(itemId).isStackable()) manager.registerLocation(player, new Item(itemId, drop.amount), location, area, lootOptions(player, itemId, area));
+    else for (let i = 0; i < drop.amount; i++) manager.registerLocation(player, new Item(itemId, 1), location, area, lootOptions(player, itemId, area));
   }
 }
 
@@ -99,7 +99,7 @@ function onRoll(event) {
   const location = middle(event.npc);
   for (const { player, drops } of shares) {
     api.emitCustomEvent("npc-drops:roll", { player, npc: event.npc, npcId: event.npcId, drops, damagers: event.damagers, helperShare: true });
-    dropFor(player, drops, location);
+    dropFor(player, drops, location, event.npc.getPrivateArea());
   }
 }
 

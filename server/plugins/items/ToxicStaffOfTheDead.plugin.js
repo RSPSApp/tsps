@@ -10,6 +10,7 @@
 const Equipment = require("../../src/main/typescript/elvarg/game/model/container/impl/Equipment").Equipment;
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const BankCharges = require("./BankCharges");
+const { attackWeaponId } = require("../combat/effects/AttackWeapon");
 const { restricted, PRESET_TEXT } = require("./PoweredStaff");
 
 const MAX_CHARGES = 11000;
@@ -89,7 +90,7 @@ function onHitResolved({ attacker, target, hit }) {
     return;
   }
   const player = attacker.getAsPlayer();
-  if (!isWieldingCharged(player) || target?.isVenomed?.()) {
+  if (!chargedIds.has(attackWeaponId(hit, player)) || target?.isVenomed?.()) {
     return;
   }
   const helmId = Number(player.getEquipment().get(Equipment.HEAD_SLOT)?.getId?.() ?? -1);

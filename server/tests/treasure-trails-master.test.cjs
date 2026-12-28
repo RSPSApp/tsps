@@ -797,7 +797,7 @@ test("the real Curse of the Empty Lord plugin answers Viggora's gate: stage, seq
   assert.deepEqual(f.state().found, [true, false, false]);
 });
 
-test("Robin says why he isn't impressed; the torn parts combine only all together and with the clue", () => {
+test("Robin says why he isn't impressed; the torn parts combine only all together and with the clue", (t) => {
   const f = masterFixture();
   placeParts(f, ["robin", "key_master", "biblia"]);
   played.length = 0;
@@ -819,8 +819,12 @@ test("Robin says why he isn't impressed; the torn parts combine only all togethe
   Parts.combine({ player: f.player, slot: slotOf("trail_master_part2") });
   assert.deepEqual(messages(f), ["You cannot see how to combine the 3 pieces without also carrying your clue scroll."]);
   f.items[0] = clue;
+  const next = kindRoll(jorral()); // another three-part clue would have parts of its own
+  const dice = t.mock.method(Math, "random", () => next);
   assert.ok(shownDuring(f, () => Parts.combine({ player: f.player, slot: slotOf("trail_master_part3") })).includes("You've obtained a new clue!"));
+  dice.mock.restore();
   assert.equal(f.state().completed, 2);
+  assert.equal(f.state().row, jorral().row);
   assert.deepEqual(["trail_master_part1", "trail_master_part2", "trail_master_part3"].map(slotOf), [-1, -1, -1], "the parts are used");
   assert.equal(f.state().parts, undefined);
 });

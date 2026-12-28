@@ -1,0 +1,9 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-27, branch fix/bandit-camp-group-shout: Attacking a bandit in the Desert Bandit Camp makes the others standing within 5 tiles and in sight shout and join in (Wiki, Bandit (Bandit Camp); rsprox 227/1757, 227/1845). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/BanditInsults.plugin.js",
+    "server/data/definitions/npc-combat-defs.json",
+    "server/tests/bandit-insults-aggression.test.cjs"
+  ]
+}

@@ -9,6 +9,7 @@ const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
+const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacketListener");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
 let core, api, quest;
@@ -127,7 +128,7 @@ test("the pigeons fly at the watchtower: held box, three projectiles, then a con
   assert.equal(held(player), true);
   tick(player);
   assert.equal(held(player), false);
-  assert.equal(shown(player), "The pigeons fly towards the watchtower. The mourners frantically try to scare them away.");
+  assert.equal(shown(player), "The pigeons fly towards the watchtower. The mourners frantically<br>try to scare them away.");
 });
 
 test("the cage away from the watchtower or before the feed: chat only", () => {
@@ -507,4 +508,34 @@ test("Elena points back to Jerico before the wall is crossed (tick 29), and the 
   king.getInventory().adds(core.ItemIdentifiers.KEY_2, 1);
   quest.complete(king);
   assert.equal(amount(king, core.ItemIdentifiers.KEY_2), 0);
+});
+
+// 5e750f31, ticks 18817 and 18964. Earlier duplicates exercise slot selection locally.
+test("Open spends the selected pigeon cage and puts the empty cage in the first gap", () => {
+  const player = actor(3, 2562, 3300);
+  const inv = player.getInventory();
+  const { PIGEON_CAGE, PIGEON_CAGE_2, LOGS } = core.ItemIdentifiers;
+  inv.adds(PIGEON_CAGE, 1);
+  inv.adds(LOGS, 9);
+  inv.setItem(11, new core.Item(PIGEON_CAGE, 1));
+  ItemActionPacketListener.handleAction(player, 149, PIGEON_CAGE, 11, 1, "Open");
+  assert.equal(quest.getStage(player), 4);
+  assert.deepEqual([0, 10, 11].map(slot => inv.get(slot).getId()), [PIGEON_CAGE, PIGEON_CAGE_2, -1]);
+  tick(player, 5);
+  assert.equal(shown(player), "The pigeons fly towards the watchtower. The mourners frantically<br>try to scare them away.");
+});
+
+test("Use on the cauldron takes the selected apple before Continue and leaves the spare", () => {
+  const player = actor(5, 2543, 3331);
+  const inv = player.getInventory();
+  const apple = core.ItemIdentifiers.ROTTEN_APPLE;
+  inv.adds(apple, 1);
+  inv.setItem(8, new core.Item(apple, 1));
+  UseItemPacketListener.itemOnObject(player, 149, 37327, apple, 8, 2543, 3332);
+  tick(player);
+  assert.equal(quest.getStage(player), 6);
+  assert.deepEqual([0, 8].map(slot => inv.get(slot).getId()), [apple, -1]);
+  assert.equal(shown(player), "You place the rotten apple in the pot. It quickly dissolves into the<br>stew.");
+  next(player);
+  assert.equal(amount(player, apple), 1);
 });

@@ -45,6 +45,8 @@ const BASEMENT_ROOM = [{ minX: 2905, maxX: 2941, minY: 9957, maxY: 9965 }, { min
 // Live (rev 242 4bdb1923 t752-753, t1964-1965): ladder 10042 down plays seq 828, teleporting +1t later.
 const LADDER_DOWN = { at: [2833, 3542, 0], to: [2907, 9968, 0], animation: 828 };
 const LADDER_UP = { at: [2906, 9968, 0], to: [2834, 3542, 0], animation: 828 };
+/** As the door opens for a cape wearer (rsprox 1451 tick 76, 1685 tick 269; normal world 367). */
+const LORELAI_FREE_ENTRY = "Lorelai recognizes your skillcape and allows you to enter without tokens.";
 
 const METALS = ["bronze", "iron", "steel", "black", "mithril", "adamant", "rune"];
 const DRAGON_TIER = METALS.length;
@@ -279,7 +281,8 @@ function useBasementDoor({ player, object, location }) {
       "You don't have enough Warrior Guild Tokens to enter the cyclopes enclosure yet, collect at least 100 then come back.");
     return true;
   }
-  enter(player, "basement", object, Guild.tile(BASEMENT_DOOR.x + 1, BASEMENT_DOOR.y, 0), DRAGON_TIER);
+  if (enter(player, "basement", object, Guild.tile(BASEMENT_DOOR.x + 1, BASEMENT_DOOR.y, 0), DRAGON_TIER)
+    && Guild.wearsAttackCape(player)) player.sendMessage(LORELAI_FREE_ENTRY);
   return true;
 }
 
@@ -459,11 +462,10 @@ function defenderBoost(player, itemId) {
   return rules.reduce((value, rule) => (rule.pattern.test(name) ? value * rule.multiplier : value), 1);
 }
 
-/** Ranged and magic do nothing to the guild's cyclopes and animated armour. */
-function meleeOnly({ npc, hit }) {
-  if (!MELEE_ONLY.has(npc.getId())) return;
+/** Ranged and magic do nothing to the guild's cyclopes and animated armour (Wiki), so they pay no damage experience. */
+function meleeOnly(event) {
   const { CombatType } = Guild.core;
-  if (hit.getCombatType() === CombatType.RANGED || hit.getCombatType() === CombatType.MAGIC) hit.setTotalDamage(0);
+  if (event.combatType === CombatType.RANGED || event.combatType === CombatType.MAGIC) event.immune = true;
 }
 
 module.exports = function attachCyclopes(pluginApi) {
@@ -485,5 +487,5 @@ module.exports = function attachCyclopes(pluginApi) {
   api.onPlayerLogout(leaveRooms);
   api.onPlayerLogin(resumeRoom);
   api.onCustomEvent("npc-drops:roll", dropDefenders);
-  api.onNpcHitModify(meleeOnly);
+  api.onNpcImmune([...MELEE_ONLY], meleeOnly);
 };

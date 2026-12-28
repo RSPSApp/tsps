@@ -6,6 +6,7 @@
 // has stood a while; one NPC transforms through four forms with a chat line each; form 4's
 // would-be killing hit is the pass (kneel, balcony, Thorvald's talk); the balcony ladder (4189).
 // Real Player, session and connection, the real plugins, cache and map; ticks are World.process.
+require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -59,6 +60,7 @@ before(async () => {
   await new NpcDefinitionLoader().load();
   core.RegionManager.loadMapFiles(HUT_LADDER.x, HUT_LADDER.y);
   core.RegionManager.loadMapFiles(ENTRY[0], ENTRY[1]);
+  require("../plugins/skills/shootingstars/Noticeboard.ShootingStars").resetForTests();
   PM.emitServerStartup({});
   const forceChat = core.NPC.prototype.forceChat;
   core.NPC.prototype.forceChat = function (text) { said.push({ npc: this, text }); return forceChat.call(this, text); };
@@ -165,7 +167,7 @@ function knockOut(f, npc) {
 test("accepting the trial spawns nothing; the trial is started", async (t) => {
   const f = actor(t, { warrior: 0 });
   // The "Yes" choice of Thorvald's offer, as the dialogue engine emits it.
-  PM.emitCustomEvent?.("npc-dialogue:choice", { player: f.player, npcId: THORVALD, option: "Yes" });
+  PM.emitCustomEvent?.("npc-dialogue:choice", { player: f.player, npcId: THORVALD, option: "Yes", playing: { page: "The Fremennik Trials" }, startedOn: f.player.getLocation().clone() });
   ticks(f, 3);
   assert.equal(trial(f), 1);
   assert.equal(koschei(f), undefined);
@@ -206,7 +208,7 @@ test("unarmed (food and jewellery allowed), the ladder takes the player down; no
 test("Koschei appears 24-65 ticks into the arena even while walking, owner-only, with smoke, sound and hint", async (t) => {
   // rsprox 1002313 t4728 -> t4783: the player walked nearly every tick and he still came, 55 ticks in.
   const f = actor(t, { at: ENTRY });
-  const entered = f.tick;
+  const entered = f.tick - 1; // the actor has spent its first tick in the arena
   let npc;
   for (let i = 0; i < 70 && !(npc = koschei(f)); i++) {
     f.player.moveTo(new core.Location(STAND[0] + (i % 2), STAND[1], STAND[2]));
@@ -303,8 +305,13 @@ test("form 4 without prayer says only its first sentence", async (t) => {
   const npc = await untilKoschei(f);
   knockOut(f, npc); await continueLine(f);
   knockOut(f, npc); await continueLine(f);
+  const heads = [];
+  const sender = f.player.getPacketSender();
+  const animate = sender.sendInterfaceAnimation.bind(sender);
+  sender.sendInterfaceAnimation = (uid, id) => { heads.push([uid >>> 16, id]); return animate(uid, id); };
   knockOut(f, npc);
   assert.equal(shown(f).replace(/<br>/g, " "), "You show some skill at combat... I will hold back no longer!");
+  assert.deepEqual(heads.at(-1), [231, 589], "the short line's own head (rsprox.com 8178bcaa t2584)");
 });
 
 test("form 4's would-be killing hit is the pass: kneel, balcony, Thorvald's talk, then the balcony ladder", async (t) => {
@@ -470,4 +477,81 @@ test("after the quest the hut ladder line says the player is one of the clan (rs
   await climb(f, HUT_LADDER, 2);
   assert.equal(f.player.getLocation().getZ(), 0);
   assert.equal(shown(f), "I'd really rather not go back down there again, now that I have been accepted as a member of the Fremennik clan.");
+});
+
+test("the hut ladder refuses a looting bag, a shop pack, a clue scroll and a rune pouch with runes in it (Wiki)", async (t) => {
+  const { LOOTING_BAG, FEATHER_PACK, CLUE_SCROLL_EASY_, RUNE_POUCH, AIR_RUNE } = core.ItemIdentifiers;
+  const RunePouch = require("../plugins/items/runepouch/Common.RunePouch");
+  const goesDown = async (f) => { await climb(f, HUT_LADDER, 2); return f.player.getLocation().getZ() === 2; };
+  for (const id of [LOOTING_BAG, FEATHER_PACK, CLUE_SCROLL_EASY_]) {
+    const f = actor(t, { items: [id] });
+    assert.equal(await goesDown(f), false, `item ${id}`);
+    assert.equal(shown(f), "You may not enter the battleground with any armour or weaponry of any kind.");
+  }
+  const full = actor(t, { items: [RUNE_POUCH] });
+  RunePouch.setSlots(full.player, [{ id: AIR_RUNE, amount: 5 }, null, null, null]);
+  assert.equal(await goesDown(full), false, "runes in the pouch");
+  assert.equal(await goesDown(actor(t, { items: [RUNE_POUCH] })), true, "an empty pouch may come");
+});
+
+test("a player moved while on a warrior ladder is not pulled to the hut", async (t) => {
+  const f = actor(t, { at: ENTRY });
+  await f.connection.dispatch([{ type: "object_option", id: ARENA_LADDER.id, x: ARENA_LADDER.x, y: ARENA_LADDER.y, clickType: 1 }]);
+  for (let i = 0; i < 6 && !f.anims.some((a) => a.id === 828); i++) tick(f);
+  f.player.getMovementQueue().setBlockMovement(false);
+  f.player.moveTo(new core.Location(3222, 3218, 0));
+  ticks(f, 3);
+  assert.ok(atTile(f, [3222, 3218, 0]), `at ${f.player.getLocation()}`);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("a player moved out while kneeling keeps the vote, is let go and is not pulled to the balcony", async (t) => {
+  const f = actor(t, { at: ENTRY });
+  const npc = await untilKoschei(f);
+  for (let i = 0; i < 3; i++) { knockOut(f, npc); await continueLine(f); }
+  f.player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 1, true);
+  for (let i = 0; i < 60 && trial(f) !== 2; i++) tick(f);
+  assert.equal(trial(f), 2);
+  ticks(f, 3);
+  f.player.getMovementQueue().setBlockMovement(false);
+  f.player.moveTo(new core.Location(3222, 3218, 0));
+  ticks(f, 12);
+  assert.ok(atTile(f, [3222, 3218, 0]), `at ${f.player.getLocation()}`);
+  assert.equal(busy(f), 0);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(shown(f), null);
+  assert.equal(koschei(f), undefined);
+  assert.equal(trial(f), 2);
+});
+
+test("a raw sardine used on Thorvald during his trial: he was only joking (Wiki transcript)", async (t) => {
+  const f = actor(t, { items: [core.ItemIdentifiers.RAW_SARDINE] });
+  const at = f.player.getLocation();
+  const npc = core.NPC.create(THORVALD, new core.Location(at.getX() + 1, at.getY(), at.getZ()));
+  core.World.getNpcs().add(npc);
+  t.after(() => core.World.getNpcs().remove(npc));
+  const slot = f.player.getInventory().getSlotForItemId(core.ItemIdentifiers.RAW_SARDINE);
+  await f.connection.dispatch([{ type: "item_on_npc", targetIndex: npc.getIndex(), itemId: core.ItemIdentifiers.RAW_SARDINE, slot, widgetId: core.Inventory.INTERFACE_ID << 16 }]);
+  for (let i = 0; i < 10 && !shown(f); i++) tick(f);
+  assert.equal(shown(f), "I was only joking about the raw sardines outerlander.");
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.RAW_SARDINE), 1);
+});
+
+test("Koschei's swings sound as staff_stab in every form (rsprox.com 6cbc3414 t1599-2023)", async (t) => {
+  const f = actor(t, { at: ENTRY });
+  const heard = [];
+  const sender = f.player.getPacketSender();
+  const sound = sender.sendSoundEffect.bind(sender);
+  sender.sendSoundEffect = (id, ...rest) => { heard.push(id); return sound(id, ...rest); };
+  const npc = await untilKoschei(f);
+  for (let form = 0; form < FORMS.length; form++) {
+    assert.equal(npc.getId(), FORMS[form]);
+    heard.length = 0;
+    for (let i = 0; i < 12 && !heard.includes(2562); i++) {
+      f.player.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 73, true);
+      tick(f);
+    }
+    assert.ok(heard.includes(2562), `form ${form + 1}: ${JSON.stringify(heard)}`);
+    if (form < FORMS.length - 1) { knockOut(f, npc); await continueLine(f); }
+  }
 });

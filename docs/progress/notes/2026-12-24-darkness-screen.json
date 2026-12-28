@@ -1,7 +1,0 @@
-{
-  "item": "World, NPCs & transport/Darkness & light sources",
-  "note": "2026-12-24, branch fix/cave-visuals: the dark areas now show on the screen as live does (rsprox 3015, 3199; Leagues VI 1156, 4053, 4066): varbit darkness_level (278) at 3 less the summed brightness of the carried and worn light sources (Wiki, Light sources: 1-3 each, stacking, at most 3), with darkness_dark, _medium or _light (96, 98, 97) in overlay_atmosphere, and the minimap hidden at level 3; a built Fire of Eternal Light clears it. Verified by server/tests/darkness.test.cjs. Statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/world/AtmosphereOverlay.js"
-  ]
-}

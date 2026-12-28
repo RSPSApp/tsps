@@ -1,8 +1,12 @@
-// Escape, the run orb, a quest list row, a side tab, a walk, a world click and an emote during a quest scene's lines
+// Escape, the run orb, a quest list row, a side tab, a walk, a world click, an emote, All Settings with its cross, the character
+// summary, a minigame's Teleport, a typed ::settings and a key that walks, during a quest scene's lines
 // (holdSceneClicks in plugins/quests/QuestScenes.js). Each scene goes on only from its line's continue, so a click that
 // closed one left the player held in the scene. Real players, packets, dialogue and maps.
 // From server/: node --test tests/quest-scene-clicks.test.cjs
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const { STATE_ATTRIBUTE, STAGE: BCS } = require("../plugins/quests/beneathcursedsands/Common.BeneathCursedSands");
@@ -17,7 +21,7 @@ before(async () => {
   await h.setup([[2598, 3084], [3315, 2778], [2795, 3420], [3609, 3186], [3522, 3357], [3572, 3331], [3391, 3480], [3617, 3530],
     [3378, 2792], [3340, 2725], [3412, 2848], [3437, 9245], [3400, 9248], [2809, 3354], [3158, 3430], [2333, 4646], [1465, 9632],
     [1615, 4828], [2647, 3221], [3107, 9563], [3214, 3425], [3281, 2772], [3290, 2804], [3511, 2970], [3306, 9199], [3087, 9260], [2958, 5809], [2081, 5344],
-    [3277, 9171], [1650, 3093], [1650, 9493], [3601, 9484], [3222, 3218], [1684, 2974]], { definitions: true });
+    [3277, 9171], [1650, 3093], [1650, 9493], [3601, 9484], [3222, 3218], [1684, 2974], [1366, 3367]], { definitions: true });
   api = h.PM.createApi("QuestSceneClicksTest");
   // The world tick's part the harness leaves out: a scene's own NPCs near the player, and their walks.
   const tick = h.tick;
@@ -140,7 +144,7 @@ const SCENES = [
     items: ["HOLY_SYMBOL_3"], start: ceremony },
   { name: "Icthlarin's Little Helper, the last flashback", key: "ictlharins_little_helper", at: [3294, 2779, 0], stage: 24, done: 25, held: 6, quests: ["gertrudes_cat"],
     items: ["HOLY_SYMBOL_3"], start: ceremony },
-  { name: "The Final Dawn, the safe house trap", key: "the_final_dawn", at: [1651, 3094, 0], stage: 22, done: 23, held: 10, quests: ["the_heart_of_darkness"],
+  { name: "The Final Dawn, the safe house trap", key: "the_final_dawn", at: [1651, 3094, 0], stage: 22, done: 23, held: 4, quests: ["the_heart_of_darkness"],
     items: ["EMPTY_SACK", "MAKESHIFT_BLACKJACK"], start: safehouse },
   { name: "The Final Dawn, Janus' interrogation", key: "the_final_dawn", at: [1644, 3092, 0], stage: 24, done: 25, held: 8, quests: ["the_heart_of_darkness"],
     start: (f) => h.clickObject(f, 56512, [1643, 3092]) },
@@ -152,6 +156,7 @@ const SCENES = [
   { name: "Romeo & Juliet, the crypt", key: "romeo_and_juliet", at: [3215, 3425, 0], stage: 60, done: 100, held: 12, start: action(5037, "UCaOJi") },
   { name: "Temple of the Eye, the incantation", key: "temple_of_the_eye", at: [3104, 9570, 0], stage: 85, done: 100, held: 24, start: (f) => action(h.core.NpcIdentifiers.ARCHMAGE_SEDRIDOR, "DLPFdT")(f) },
   { name: "Tower of Life, the creation", key: "tower_of_life", at: [2648, 3221, 2], stage: 10, done: 11, held: 42, start: click(17974, "Climb-up", [2647, 3221, 2]) },
+  { name: "Vale Totems, the break scene", key: "vale_totems", at: [1366, 3367, 0], stage: 20, done: 30, held: 2, start: talk(14577, [1366, 3366, 0]) },
 ];
 
 const blocked = (f) => f.player.getMovementQueue().isMovementBlocked();
@@ -170,12 +175,23 @@ const CLICKS = {
   "a walk": (f) => ({ type: "move", worldX: f.player.getLocation().getX() + 1, worldY: f.player.getLocation().getY(), modifierFlags: 0, run: false }),
   "a world click": (f) => ({ type: "object_option", id: 1, x: f.player.getLocation().getX() + 1, y: f.player.getLocation().getY(), clickType: 1 }),
   "an emote": () => ({ type: "emote", index: 0, loop: false }),
+  "All Settings and its cross": () => [widget(116, 32, 1), settingsCross],
+  "the collection log's row": () => widget(712, 3, 1, { slot: 6 }),
+  "a minigame's Teleport": () => widget(76, 32, 1, { slot: 1 }),
+  "::settings and its cross": () => [{ type: "chat", messageType: "public", text: "::settings" }, settingsCross],
+  "a key that walks": () => ({ type: "movement_input", seq: ++keySequence, dx: 0, dy: -256, rotation: 0, duration: 20, active: true, running: false }),
 };
+const isUp = (f, window) => f.player.getPacketSender().subInterfaceTargets.has(window);
+/** All Settings' cross, for a player who has the window up. */
+const settingsCross = (f) => isUp(f, 134) ? widget(134, 4, 1) : [];
+let keySequence = 0;
 
-/** Sends the packet and runs the turn's queue, where a widget click is handled. */
-async function send(f, packet) {
-  await f.connection.dispatch([packet]);
-  f.connection.processTurnPackets();
+/** Sends the packet, or several one after another, and runs the turn's queue, where a widget click is handled. */
+async function send(f, packets) {
+  for (const packet of [packets].flat()) {
+    await f.connection.dispatch([typeof packet === "function" ? packet(f) : packet].flat());
+    f.connection.processTurnPackets();
+  }
 }
 async function begin(t, scene) {
   h.key = scene.key;
@@ -216,6 +232,51 @@ for (const scene of SCENES) {
     assert.equal(lines.size, scene.held);
   });
 }
+
+test("Vale Totems: Escape and an object click leave the break scene's line up, and the scene goes on", async (t) => {
+  const scene = SCENES.find((entry) => entry.name === "Vale Totems, the break scene");
+  const f = await begin(t, { ...scene, items: ["LOBSTER"] });
+  for (let i = 0; i < 100 && h.shown(f)?.text !== "It's a beautiful totem."; i++) await step(f, scene);
+  assert.equal(h.shown(f)?.text, "It's a beautiful totem.");
+  assert.equal(blocked(f), true, "held by the scene");
+  const line = f.player.getDialogueManager().getCurrent();
+  const LOBSTER = h.core.ItemIdentifiers.LOBSTER;
+  const slot = f.player.getInventory().getSlotForItemId(LOBSTER);
+  assert.ok(slot >= 0, "carries food");
+  const PACK = 149;
+  const eat = { type: "widget_action", widgetId: PACK << 16, groupId: PACK, childId: 0, buttonNum: 2, opId: 2, slot,
+    itemId: LOBSTER, option: "Eat" };
+  // The scene closes the inventory tab, so a player has no food to click: the two Eat packets check the server side only.
+  for (const [name, packet] of [
+    ["Escape", CLICKS.Escape()],
+    ["a pack Eat packet", eat],
+    ["an inventory Eat packet", { type: "inventory_action", widgetId: 3214, slot, itemId: LOBSTER, option: "Eat" }],
+    ["an object click", CLICKS["a world click"](f)],
+  ]) {
+    await send(f, packet);
+    assert.equal(f.player.getDialogueManager().getCurrent(), line, `${name} leaves the line up`);
+    assert.notEqual(f.player.getPacketSender().getChatboxGroupId(), -1, `${name} leaves its chat open`);
+    assert.equal(f.player.getInventory().getAmount(LOBSTER), 1, `${name} leaves the food`);
+  }
+  for (let i = 0; i < 200 && inScene(f); i++) await step(f, scene);
+  assert.equal(inScene(f), false, "the scene ends");
+  assert.equal(blocked(f), false, "the player is released");
+  assert.equal(h.stage(f), 30);
+  assert.equal(h.shown(f)?.text, "Uh oh! The funny man broke the totem!", "Isadora's talk follows");
+});
+
+test("Romeo & Juliet: a window left open from before the scene closes no line with its cross or button", async (t) => {
+  const scene = SCENES.find((entry) => entry.name === "Romeo & Juliet, Juliet's room");
+  for (const [name, opener, closer] of [["All Settings", widget(116, 32, 1), widget(134, 4, 1)], ["an Achievement Diary", widget(259, 2, 1), widget(741, 205, 1)],
+    ["Combat Achievements", widget(712, 3, 1, { slot: 5 }), widget(717, 8, 1)]]) {
+    const f = await begin(t, { ...scene, start: async (f) => { await send(f, opener); await scene.start(f); } });
+    for (let i = 0; i < 100 && !(inScene(f) && waiting(f) && h.shown(f).who !== "menu"); i++) await step(f, scene);
+    assert.equal(isUp(f, closer.groupId), true, `${name} is still up`);
+    const line = f.player.getDialogueManager().getCurrent();
+    await send(f, closer);
+    assert.ok(f.player.getDialogueManager().getCurrent() === line && f.player.getPacketSender().getChatboxGroupId() !== -1, name);
+  }
+});
 
 const HELD_BOX = (f) => f.player.getDialogueManager().isActive() && blocked(f);
 for (const [name, scene] of [
@@ -390,4 +451,93 @@ test("The Hand in the Sand: Escape at the bell does not keep Zavistic's next lin
   assert.ok(ticks > 0 && h.shown(f)?.text, "his line comes");
   await send(f, CLICKS.Escape());
   assert.equal(h.shown(f), null, "and can be closed again");
+});
+
+// ---- The side panels of every kind of world ---------------------------------------------------------------------------------------
+
+const JOURNAL = 629, ORBS = [160, 895, 897, 898], TABS = [JOURNAL, 116, 162, 182, 239, 320, 429, 593, 707, 727];
+/** Where the journal, the channels tab and a Group Ironman's show their page, and the middle of the screen. */
+const PAGES = [(JOURNAL << 16) | 43, (707 << 16) | 7, (727 << 16) | 8], MIDDLE = (161 << 16) | 16;
+/** What still opens over a scene, with a cross of its own that works there: the skill guide, the world map, the Activity Adviser and the report window. */
+const OWN_CROSS = [860, 595, 372, 875];
+/** What such a button may bring up beside the line: friends and ignore, the house's options, the orbs, the XP tracker, the notices. */
+const SIDE = [429, 432, 370, 160, 729, 660];
+/** A Group Ironman whose group is formed: only their page has the button for the group's settings. */
+const GROUP_IRONMAN = {
+  attributes: { "ironman:mode": "group" }, tabs: [727], page: 726,
+  before(t) {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "scene-group-"));
+    const stores = [require("../plugins/interface/Grouping.plugin")._test.Store, require("../plugins/modes/GroupIronman.plugin")._test.Store];
+    stores.forEach((store, i) => { process.env[store.FILE_ENV] = path.join(folder, `${i}.json`); store.reset(); });
+    t.after(() => {
+      for (const store of stores) { delete process.env[store.FILE_ENV]; store.reset(); }
+      fs.rmSync(folder, { recursive: true, force: true });
+    });
+  },
+  ready(player) {
+    const { Common, Store } = require("../plugins/modes/GroupIronman.plugin")._test;
+    api.emitCustomEvent("grouping:create", { player });
+    Store.update(Object.assign(Store.ensure(Common.groupOf(player).group.id, "ranked"), { formed: 1 }));
+  },
+};
+const WORLDS = {
+  "an ordinary world, a new player's Adventure Paths": { attributes: { "tutorial-island:experience": "new", "tutorial-island:progress": 1000 }, page: 644, tabs: TABS },
+  "a world with the custom character summary": { plugin: ["interface/CustomCharacterSummary", { plugins: { CustomCharacterSummary: true } }], page: 30015 },
+  "Shattered Relics": { profile: "league", attributes: { "league:type": 3 }, page: 736 },
+  "Raging Echoes": { profile: "league", attributes: { "league:type": 5 }, page: 656 },
+  "Demonic Pacts": { profile: "league", attributes: { "league:type": 6 }, page: 656 },
+  "a Grid Master world": { plugin: ["modes/GridMaster", { pluginConfig: { "GridMaster:enabled": true } }], profile: "gridmaster" },
+  "an ordinary world, a Group Ironman's group": GROUP_IRONMAN,
+};
+for (const [name, world] of Object.entries(WORLDS)) test(`no side panel or orb takes a line away or opens a window over it: ${name}`, async (t) => {
+  const { CacheDefinitions, WorldDefinition, World } = h.core, scene = SCENES.find((entry) => entry.name === "Romeo & Juliet, Juliet's room");
+  if (world.plugin) {
+    const [file, config] = world.plugin, read = WorldDefinition.readWorldConfig(), plugin = require(`../plugins/${file}.plugin`);
+    t.mock.method(WorldDefinition, "readWorldConfig", () => ({ ...read, plugins: { ...read?.plugins, ...config.plugins } }));
+    const setting = h.PM.getPluginConfig.bind(h.PM);
+    t.mock.method(h.PM, "getPluginConfig", (key, fallback) => config.pluginConfig?.[key] ?? setting(key, fallback));
+    plugin.register(h.PM.createApi(plugin.name));
+  }
+  world.before?.(t);
+  const parts = new Map([...CacheDefinitions.getGamevals().allInterfaces()].map(([group, { components }]) => [group, Math.max(...components.keys()) + 1]));
+  const over = [], seen = new Map(), queue = [...(world.tabs ?? [JOURNAL]), ...ORBS];
+  let f, page = null;
+  async function anew() {
+    if (f) World.removeNow(f.player);
+    f = await begin(t, { ...scene, attributes: { ...world.attributes, "gridmaster:tutorial": { stage: 4, kitDelivered: true } }, start: () => {} });
+    if (world.profile) f.player.setProfile(world.profile);
+    world.ready?.(f.player);
+    await scene.start(f);
+    for (let i = 0; i < 100 && !(inScene(f) && waiting(f)); i++) await step(f, scene);
+    assert.ok(inScene(f) && waiting(f), "a line that the scene waits on");
+    if (page) show(...page);
+  }
+  const sender = () => f.player.getPacketSender();
+  /** The page stands where its stone puts it: the client has no buttons of a page that isn't up. */
+  function show(group, target) {
+    page = [group, target];
+    sender().sendSubInterface(target, group);
+    if (target === PAGES[0]) api.emitCustomEvent("side-journal:mounted", { player: f.player, groupId: group, tabIndex: 0 });
+  }
+  await anew();
+  for (const group of queue) {
+    if (seen.has(group)) show(group, seen.get(group));
+    for (let child = 0; child < (parts.get(group) ?? 60); child++) for (const op of [1, 2, 3, 4, 10, 0]) for (const slot of op ? [-1, 0, 1, 2, 3, 4, 5, 6, 7] : [-1, 0]) {
+      const line = f.player.getDialogueManager().getCurrent(), open = new Set(sender().subInterfaceTargets.keys());
+      // Option 0 is a click that the cache's own script sends.
+      await send(f, op ? widget(group, child, op, { slot }) : { type: "local_trigger", widgetId: (group << 16) | child, childIndex: slot, itemId: -1, opcodeParam: 0, argsData: Buffer.alloc(0) });
+      for (const target of PAGES) {
+        const brought = sender().getSubInterfaceAt(target)?.groupId;
+        if (brought === undefined || queue.includes(brought)) continue;
+        seen.set(brought, target);
+        queue.push(brought);
+      }
+      const fresh = [...sender().subInterfaceTargets.keys()].filter((id) => !open.has(id) && !seen.has(id) && !SIDE.includes(id) && !OWN_CROSS.includes(id));
+      if (f.player.getDialogueManager().getCurrent() === line && h.shown(f)?.who !== "menu" && sender().getSubInterfaceAt(MIDDLE) === undefined && !fresh.length) continue;
+      over.push(`${group}:${child} option ${op} slot ${slot} [${fresh}]`);
+      await anew();
+    }
+  }
+  assert.deepEqual(over, []);
+  if (world.page) assert.ok(seen.has(world.page), "its own page was up");
 });

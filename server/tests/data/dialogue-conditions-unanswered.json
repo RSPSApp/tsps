@@ -360,11 +360,6 @@
     "If the player has items in Arno's Item Retrieval Service": 1
    }
   },
-  "Artur Hosidius": {
-   "scene": {
-    "If the player has lost Lunch by the Lancalliums:": 1
-   }
-  },
   "Assistant Marrow": {
    "items": {
     "If the player does not have the required logs": 1
@@ -484,8 +479,7 @@
   },
   "Banker (Darkmeyer)": {
    "items": {
-    "If the player does not have enough coins in their inventory or bank:": 1,
-    "If the player is not wearing Vyre noble clothing:": 1
+    "If the player does not have enough coins in their inventory or bank:": 1
    },
    "account": {
     "If the player has set up a bank PIN, an Authenticator and is playing on a Jagex Account:": 1
@@ -1477,15 +1471,6 @@
     "Before a certain event in While Guthix Sleeps:": 1
    }
   },
-  "Dream Mentor": {
-   "scene": {
-    "If the player does not have at least 30,000 coins:": 1,
-    "If the player has a Lunar staff, but has lost any of their Lunar equipment:": 1,
-    "If the player has at least 30,000 coins:": 1,
-    "If the player has enough money:": 1,
-    "If the player has lost their Lunar staff:": 1
-   }
-  },
   "Drew": {
    "own": {
     "If the player does not have any buckets of sand stored:": 1,
@@ -1580,12 +1565,6 @@
    "scene": {
     "If the player is female:": 1,
     "If the player is male:": 1
-   }
-  },
-  "Eadgar": {
-   "items": {
-    "If the player does not have any logs:": 1,
-    "If the player has a set of logs:": 1
    }
   },
   "Eblis": {
@@ -1911,14 +1890,6 @@
     "After The Blood Moon Rises:": 1,
     "Before The Blood Moon Rises:": 1,
     "If the player has a follower:": 1
-   }
-  },
-  "Forgettable Tale...": {
-   "items": {
-    "With 2 gp:": 1,
-    "With 20 gp:": 1,
-    "Without 2 gp:": 1,
-    "Without 20 gp:": 1
    }
   },
   "Fossegrimen": {
@@ -2424,22 +2395,10 @@
     "If you've lost the bearhead": 1
    }
   },
-  "Hameln the Jester": {
-   "items": {
-    "If the player doesn't have the parchment:": 1,
-    "If the player has the parchment:": 1
-   }
-  },
   "Harminia": {
    "state": {
     "If the player has achieved Champion rank but not Grand Champion rank:": 2,
     "If the player has achieved Grand Champion rank:": 2
-   }
-  },
-  "Haunted Mine": {
-   "quest": {
-    "After asking if there is another way into the mines:": 1,
-    "Before asking if there is any other way in:": 1
    }
   },
   "Helpful Spirit": {
@@ -3133,11 +3092,6 @@
     "If the player has another open inventory space:": 1
    }
   },
-  "Lucien": {
-   "scene": {
-    "If the player doesn't have a Pendant of Lucien in their possession:": 2
-   }
-  },
   "Lumbridge Guide": {
    "state": {
     "Unknown condition:": 1
@@ -3686,13 +3640,6 @@
    "quest": {
     "After a certain event in While Guthix Sleeps:": 1,
     "Before a certain event in While Guthix Sleeps:": 1
-   },
-   "items": {
-    "If the player does not have at least 30,000 coins:": 1,
-    "If the player has a Lunar staff, but has lost any of their Lunar equipment:": 1,
-    "If the player has at least 30,000 coins:": 1,
-    "If the player has enough money:": 1,
-    "If the player has lost their Lunar staff:": 1
    }
   },
   "Operator": {
@@ -3742,11 +3689,6 @@
     "If the player has not completed the Smithing portion of Barbarian Training:": 1,
     "If the player has plant pot smashing disabled:": 1,
     "If the player has plant pot smashing enabled:": 1
-   }
-  },
-  "Pandemonium": {
-   "items": {
-    "If the player lost the old cup:": 3
    }
   },
   "Pandur Hosidius": {
@@ -4389,9 +4331,6 @@
    "items": {
     "If the player doesn't have enough coins:": 1
    },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
-   },
    "state": {
     "After choosing a boat:": 1,
     "If the player's chosen boat has items in cargo:": 2,
@@ -4425,9 +4364,6 @@
   "Shipwright Sarah": {
    "items": {
     "If the player doesn't have enough coins:": 1
-   },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
    },
    "state": {
     "After choosing a boat:": 1,
@@ -4485,9 +4421,6 @@
    "items": {
     "If the player doesn't have enough coins:": 1
    },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
-   },
    "state": {
     "After choosing a boat:": 1,
     "If the player's chosen boat has items in cargo:": 2,
@@ -4504,9 +4437,6 @@
   "Shipwright Sigrun": {
    "items": {
     "If the player doesn't have enough coins:": 1
-   },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
    },
    "state": {
     "After choosing a boat:": 1,
@@ -4525,9 +4455,6 @@
    "items": {
     "If the player doesn't have enough coins:": 1
    },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
-   },
    "state": {
     "After choosing a boat:": 1,
     "If the player's chosen boat has items in cargo:": 2,
@@ -4544,9 +4471,6 @@
   "Shipwright Silrien": {
    "items": {
     "If the player doesn't have enough coins:": 1
-   },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
    },
    "state": {
     "After choosing a boat:": 1,
@@ -4565,9 +4489,6 @@
    "items": {
     "If the player doesn't have enough coins:": 1
    },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
-   },
    "state": {
     "After choosing a boat:": 1,
     "If the player's chosen boat has items in cargo:": 2,
@@ -4584,9 +4505,6 @@
   "Shipwright Soraya": {
    "items": {
     "If the player doesn't have enough coins:": 1
-   },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
    },
    "state": {
     "After choosing a boat:": 1,
@@ -4622,9 +4540,6 @@
    "items": {
     "If the player doesn't have enough coins:": 1
    },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
-   },
    "state": {
     "After choosing a boat:": 1,
     "If the player's chosen boat has items in cargo:": 2,
@@ -4641,9 +4556,6 @@
   "Shipwright Steve": {
    "items": {
     "If the player doesn't have enough coins:": 1
-   },
-   "skill": {
-    "If the player's Sailing level is too low:": 3
    },
    "state": {
     "After choosing a boat:": 1,
@@ -4778,10 +4690,8 @@
     "If the player has not bought loot keys access yet:": 1,
     "If valuables were set to be dropped on the floor:": 1,
     "If valuables were set to be sent to loot keys:": 1,
-    "With 1 million coins in the inventory:": 1,
     "With at least one player kill in the wilderness:": 1,
-    "With no player kills in the wilderness:": 1,
-    "Without 1 million coins in the inventory:": 1
+    "With no player kills in the wilderness:": 1
    }
   },
   "Sleve McDichael": {
@@ -5064,11 +4974,6 @@
     "If Tenoch is the traitor:": 2
    }
   },
-  "Terry Balando": {
-   "scene": {
-    "If Desert Treasure I has been completed:": 1
-   }
-  },
   "The Ascent of Arceuus": {
    "quest": {
     "If the player has completed The Queen of Thieves:": 1,
@@ -5105,6 +5010,7 @@
   },
   "The Curse of Arrav": {
    "scene": {
+    "If the player attempts to open the eastern door without speaking to Arrav:": 1,
     "If the player does not have a key:": 1,
     "If the player has already used the key:": 1,
     "If the player has asked another question:": 1,
@@ -5118,11 +5024,6 @@
    "state": {
     "If the player speaks to Elias after reading his message:": 1,
     "If the player speaks to Elias before receiving his message:": 1
-   }
-  },
-  "The Dig Site": {
-   "quest": {
-    "If the player's skill levels are lower than the quest requirements:": 1
    }
   },
   "The Feud": {
@@ -5218,6 +5119,23 @@
    "scene": {
     "If the player already has the parchment:": 1,
     "If the player doesn't have the parchment:": 1
+   }
+  },
+  "The Great Brain Robbery": {
+   "scene": {
+    "If the player fills the crate with 10 cats:": 1,
+    "If the player has all of the needed parts:": 1,
+    "If the player has all the required materials:": 1,
+    "If the player has built the false bottom:": 1,
+    "If the player has finished building the crate:": 1,
+    "If the player has ran out of nails whilst building the false bottom:": 1,
+    "If the player lights the fuse with a light source other than a tinderbox:": 1,
+    "If the player lights the fuse with a tinderbox:": 1,
+    "If the player reads the book:": 1,
+    "If the player recites the prayer whilst wearing the holy symbol:": 1,
+    "If the player recites the prayer with the book but is not wearing the holy symbol:": 1,
+    "If the player runs out of nails whilst building the crate:": 1,
+    "If the player stores anything other than a cat or a noted clockwork cat:": 1
    }
   },
   "The Knight's Sword": {
@@ -5656,12 +5574,6 @@
    "scene": {
     "If the player does not have the supplies:": 5,
     "If the player has the supplies:": 5
-   }
-  },
-  "Wolfbone": {
-   "refused": {
-    "If the player does not have the Weiss fire notes:": 1,
-    "If the player has a copy of the Weiss fire notes:": 1
    }
   },
   "Woman (East Ardougne)": {

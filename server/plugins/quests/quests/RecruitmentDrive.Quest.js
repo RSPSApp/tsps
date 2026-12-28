@@ -21,7 +21,7 @@
  * Herblore and Agility XP, 3,000 coins and an initiate sallet.
  */
 module.exports = function registerRecruitmentDriveQuest(api) {
-  const { giveReward, openBook, refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
+  const { giveReward, openBook, questStartMessage, refreshQuestList, registerQuest, startTranscript } = require("../QuestRuntime");
   const createCourse = require("../recruitmentdrive/Course.RecruitmentDrive");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   const { ItemIdentifiers, Location, NpcIdentifiers, Skill } = api.core;
@@ -39,7 +39,7 @@ module.exports = function registerRecruitmentDriveQuest(api) {
   const SIR_AMIK_VARZE_NPC_ID = NpcIdentifiers.SIR_AMIK_VARZE_4; // 4771, White Knights' Castle
   const SIR_TIFFY_CASHIEN_NPC_ID = NpcIdentifiers.SIR_TIFFY_CASHIEN; // 4687, Falador Park
 
-  const START_HOOK = "quest:recruitment-drive:start";
+  const SIGN_ME_UP = "Sure thing Sir Amik, sign me up!";
   const V_AMIK_START = "starting-out-talking-to-sir-amik-varze";
   const V_AMIK_AGAIN = "starting-out-talking-to-sir-amik-varze-talking-to-sir-amik-varze-again";
   const V_TIFFY_AFTER_START = "starting-out-talking-to-sir-tiffy-cashien-after-starting-the-quest";
@@ -70,6 +70,7 @@ module.exports = function registerRecruitmentDriveQuest(api) {
       if (quest.getStage(player) < STAGE_RETURN) quest.setStage(player, STAGE_RETURN);
     },
   });
+  const { talks } = course;
   const ids = {
     SIR_SPISHYUS: NpcIdentifiers.SIR_SPISHYUS, LADY_TABLE: NpcIdentifiers.LADY_TABLE,
     SIR_KUAM_FERENTSE: NpcIdentifiers.SIR_KUAM_FERENTSE, SIR_LEYE: NpcIdentifiers.SIR_LEYE,
@@ -134,9 +135,15 @@ module.exports = function registerRecruitmentDriveQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (npcId !== SIR_AMIK_VARZE_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
+  /** The quest starts as "Sure thing Sir Amik, sign me up!" is continued (rsprox.com 6b87f4f9a07440109b34a2a519bc0eb6 t1158-1162). */
+  function startOnContinue(request) {
+    const { player, npcId, step } = request;
+    if (!player || npcId !== SIR_AMIK_VARZE_NPC_ID || step?.player !== SIGN_ME_UP) return;
+    request.after = () => {
+      if (quest.getStage(player) !== 0) return;
+      quest.setStage(player, STAGE_STARTED);
+      player.sendMessage(questStartMessage(player, PAGE));
+    };
   }
 
   function handleCondition({ player, npcId, stepId }) {
@@ -161,7 +168,8 @@ module.exports = function registerRecruitmentDriveQuest(api) {
       };
       request.after = () => {
         leaving.delete(player);
-        course.travel(player);
+        talks.finish(request);
+        if (inventoryReady(player)) course.travel(player);
       };
     } else if (trip.includes(step?.text)) {
       request.skip = true;
@@ -186,7 +194,7 @@ module.exports = function registerRecruitmentDriveQuest(api) {
     event.handled = true;
     event.end = true;
     const stage = quest.getStage(player);
-    if (stage < STAGE_TESTING || quest.isComplete(player)) return;
+    if (stage !== STAGE_RETURN) return;
     // Tick 3600: the respawn message shows before the completion's own.
     player.sendMessage(respawnMessage());
     quest.complete(player);
@@ -198,8 +206,19 @@ module.exports = function registerRecruitmentDriveQuest(api) {
 
   /** The grounds' last room is passed: Sir Tiffy's finishing conversation (tick 3593). */
   function playFinish(player) {
-    if (quest.getStage(player) < STAGE_TESTING) return;
-    startTranscript(api, player, SIR_TIFFY_CASHIEN_NPC_ID, PAGE, V_TIFFY_FINISH);
+    if (quest.getStage(player) !== STAGE_RETURN) return;
+    startTranscript(api, player, SIR_TIFFY_CASHIEN_NPC_ID, PAGE, V_TIFFY_FINISH, undefined, null, { scoped: true });
+  }
+
+  /**
+   * The quest's talks with Sir Amik and Sir Tiffy get a chatbox owner of their own (Talk), as the talk that starts by itself after
+   * the last test does. Whose talk it is stays the variant selectors' choice.
+   */
+  function talkOwned({ player, npc, npcId }) {
+    if (!selectVariant({ player, npcId })) return false;
+    const request = { player, npc, npcId, handled: false };
+    api.emitCustomEvent("npc-dialogue:start", request);
+    return request.handled === true;
   }
 
   function handleLogin({ player }) {
@@ -290,8 +309,14 @@ module.exports = function registerRecruitmentDriveQuest(api) {
       { skillId: Skill.AGILITY.getIndex(), amount: 1000.5, label: "Agility" },
     ],
     rewardItemId: ItemIdentifiers.INITIATE_SALLET,
-    rewardItemLabel: "An initiate sallet",
-    otherRewards: ["Access to initiate armour from Sir Tiffy Cashien"],
+    // The scroll and its jingle as live sends them.
+    rewardText: ["1 Quest Point", "1,000 Prayer XP", "1,000 Herblore XP", "1,000 Agility XP", "3,000 coins",
+      "Falador Respawn Point", "An Initiate Sallet"],
+    scrollTitle: "You have passed the Recruitment Drive!",
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
     buildJournal,
     onReward: grantReward,
   });
@@ -299,12 +324,15 @@ module.exports = function registerRecruitmentDriveQuest(api) {
   course.register();
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:condition", handleCondition);
-  api.onCustomEvent("npc-dialogue:line", handleLine);
-  api.onCustomEvent("npc-dialogue:choice", handleChoice);
-  api.onCustomEvent("npc-dialogue:menu", handleMenu);
-  api.onCustomEvent("npc-dialogue:action", handleAction);
+  talks.listen("npc-dialogue:line", startOnContinue);
+  talks.listen("npc-dialogue:condition", handleCondition);
+  talks.listen("npc-dialogue:line", handleLine);
+  talks.listen("npc-dialogue:choice", handleChoice);
+  talks.listen("npc-dialogue:menu", handleMenu);
+  talks.listen("npc-dialogue:action", handleAction);
+  talks.holdAll();
+  api.onNpcInteraction("Sir Amik Varze", { "Talk-to": talkOwned });
+  api.onNpcInteraction("Sir Tiffy Cashien", { "Talk-to": talkOwned });
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 

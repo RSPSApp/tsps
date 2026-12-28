@@ -25,7 +25,8 @@
  *   - Training in the guild (t8320-8400): Yes/No, "You can choose N skills...", four skill menus that lead
  *     round to the first; a skill gives 30,000 XP, the next stage and its messagebox on the click's tick;
  *     continuing the box closes the chat and the next line comes a tick later. Continuing "Right, that's all
- *     the training I can offer you..." completes the quest (t8401).
+ *     the training I can offer you..." completes the quest (t8401). Talked to again between two claims he asks
+ *     "Hello again! ..." and the Yes/No (rsprox.com fa746e61 t8632-8637, the one recording of it).
  *   - After the quest (t8417-8445): his question, three answers with the one reply, and the dark dagger:
  *     the objectbox, the "How many would you like?" skillmulti and the hand-over box.
  * - The jungle foresters 3954/3955 (t893-1020): Talk-to; the completed notes used on one (the bullroarer and
@@ -119,6 +120,7 @@ const TEXT = Object.freeze({
   // t8417-8445: Radimus after the quest (his page words several of these differently).
   ENJOYING: "Hello there! How are you enjoying the Legends' Guild?",
   ENJOYING_OPTIONS: Object.freeze(["It's legendary.", "It's okay.", "It's kind of lame."]),
+  HELLO_AGAIN: "Hello again! Would you like to continue with your training?", // fa746e61 t8632, t8656, t8679
   ANYTHING: "Have you got anything for me?",
   THATS_NICE: "That's nice. If you'll excuse me, I have other matters to attend to. Please feel free to explore the rest of the building.",
   DAGGERS: "One of our other members visited the Kharazi Jungle, following in your illustrious footsteps, and they found some weird daggers. Would you like one?",
@@ -127,8 +129,8 @@ const TEXT = Object.freeze({
   ANOTHER_DAGGER: "Radimus gives you another dagger.",
 });
 
-/** Chathead animations of the lines this unit words itself (t8417-8438). */
-const EXPRESSION = Object.freeze({ NEUTRAL: 588, SHIFTY: 592, QUIZ: 554, BORED: 564, CONFIDING: 577 });
+/** Chathead animations of the lines this unit words itself (t8417-8438, fa746e61 t8632). */
+const EXPRESSION = Object.freeze({ NEUTRAL: 588, CALM: 589, SHIFTY: 592, QUIZ: 554, BORED: 564, CONFIDING: 577 });
 
 const SCHEMA_ATTRIBUTE = "quest.legends_quest.schema";
 /** Schema 1: stage 70 is the fourth training claim and 75 the finished quest, as live's varp. */
@@ -194,11 +196,10 @@ function register(api, common) {
     common.units.talk = { ...(common.units.talk ?? {}), ...unit.published };
     return unit;
   }
-  const { loadTranscripts, questStartMessage, startTranscript } = require("../QuestRuntime");
+  const { loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const { PAGE, STAGE, NPC, ITEM, FADE } = common;
   const {
-    DialogueChainBuilder, StatementDialogue, ItemStatementDialogue, NpcDialogue, PlayerDialogue, ActionDialogue,
-    EndDialogue, Skill, CreationMenu, Animation, GameObject, ObjectManager, MapObjects, World, MultiChatboxPrompt,
+    NpcDialogue, ActionDialogue, Skill, CreationMenu, Animation, GameObject, ObjectManager, MapObjects, World, MultiChatboxPrompt,
   } = api.core;
 
   api.persistAttribute(SCHEMA_ATTRIBUTE, 0);
@@ -280,36 +281,9 @@ function register(api, common) {
     const spawn = npc?.getId?.() ?? contentId;
     const shown = contentId ?? npc?.getContentId?.(player) ?? spawn;
     talking.set(player, { who, npc, spawn, contentId: shown, gate });
-    return startTranscript(api, player, shown, page, variant, select, npc) !== false;
+    return common.play(player, shown, variant, select, npc, page);
   }
 
-  // ---- chatbox entries of our own ---------------------------------------------------------------
-  /**
-   * `{ npc, name, text, expression }`, `{ player, expression }`, `{ item, text }`, `{ text }` in order;
-   * `then(player)` runs when the last is continued; the chat closes unless it opened something.
-   */
-  function chain(player, entries, then) {
-    const builder = new DialogueChainBuilder();
-    let index = 0;
-    for (const entry of entries) {
-      if (entry.npc !== undefined) builder.add(new NpcDialogue(index++, entry.npc, entry.text, entry.name, entry.expression));
-      else if (entry.player !== undefined) builder.add(new PlayerDialogue(index++, entry.player, entry.expression));
-      else if (entry.item !== undefined) builder.add(new ItemStatementDialogue(index++, entry.item, entry.text));
-      else builder.add(new StatementDialogue(index++, entry.text));
-    }
-    const manager = player.getDialogueManager();
-    const action = new ActionDialogue(index++, { execute: () => {
-      const opens = then?.(player);
-      if (manager.getCurrent?.() !== action) return;
-      manager.reset();
-      // A `then` that returns a function opens something that is not a dialogue entry (the skillmulti).
-      if (typeof opens === "function") opens();
-      else player.getPacketSender().sendInterfaceRemoval();
-    } });
-    builder.add(action);
-    builder.add(new EndDialogue(index));
-    manager.startDialogues(builder);
-  }
   /** A line of Radimus's worded here, with the head of the spawn talked to. */
   const radimusLine = (convo, text, expression) => ({ npc: convo?.spawn ?? NPC.RADIMUS, name: RADIMUS_NAME, text, expression });
 
@@ -449,10 +423,10 @@ function register(api, common) {
     && common.has(player, ITEM.RADIMUS_NOTES_COMPLETE);
 
   /** t8299-8304. */
-  function handIn(player) {
-    if (!canHandIn(player)) return;
-    common.take(player, ITEM.GILDED_TOTEM);
-    common.take(player, ITEM.RADIMUS_NOTES_COMPLETE);
+  function handIn(player, offers) {
+    // Ours: the two he was shown as the talk began, or neither and the talk ends.
+    if (!canHandIn(player) || !offers?.every((offer) => common.stillOffered(offer))) return common.closeChat(player);
+    for (const offer of offers) common.takeOffered(player, offer);
     common.advance(player, STAGE.RETURNED);
     common.fade(player, FADE.TO_BLACK);
 
@@ -468,21 +442,16 @@ function register(api, common) {
     const firstText = lineOf(V.RADIMUS_HAND_IN, /^Congratulations, welcome.*building, and I/);
     const first = new NpcDialogue(-1, NPC.RADIMUS, firstText, RADIMUS_NAME, LINES[`${RADIMUS_NAME}|${firstText}`]);
     const secondText = lineOf(V.RADIMUS_HAND_IN, /^Congratulations, welcome.*building and I/);
-    const held = new ActionDialogue(0, { execute: () => first.sendHeld(player) }, true);
-    const close = new ActionDialogue(2, { execute: () => {
-      lift();
-      if (manager.getCurrent?.() !== close) return;
-      manager.reset();
-      sender.sendInterfaceRemoval();
-    } });
-    manager.startDialogues(new DialogueChainBuilder()
-      .add(held)
-      .add(new NpcDialogue(1, NPC.RADIMUS, secondText, RADIMUS_NAME, LINES[`${RADIMUS_NAME}|${secondText}`]))
-      .add(close)
-      .add(new EndDialogue(3)));
+    let held = null;
+    common.talks.show(player, [
+      (index, owner) => (held = new ActionDialogue(index, { execute: () => sender.withChatboxOwner(owner, () => first.sendHeld(player)) }, true)),
+      (index) => new NpcDialogue(index, NPC.RADIMUS, secondText, RADIMUS_NAME, LINES[`${RADIMUS_NAME}|${secondText}`]),
+    ], null, lift);
+    const current = common.talks.during(player);
     common.later(player, FADE_HOLD_TICKS, () => {
+      if (!overlay || !current()) return;
       common.fade(player, FADE.FROM_BLACK);
-      if (manager.getCurrent?.() === held) manager.advance();
+      if (manager.getCurrent() === held) manager.advance();
     });
     common.later(player, FADE_SAFETY_TICKS, lift);
   }
@@ -531,7 +500,7 @@ function register(api, common) {
     if (stage(player) < STAGE.RETURNED || common.complete(player)) return;
     if (left <= 0) return finishTraining(player, convo);
     const text = training().choose.replace(/\[four\/three\/two\/one\]/, COUNT_WORDS[left]).replace("skill[s]", left === 1 ? "skill" : "skills");
-    chain(player, [radimusLine({ spawn: NPC.RADIMUS }, text, LINES[`${RADIMUS_NAME}|${text}`])], () => skillMenu(player, convo, 0));
+    common.chain(player, [radimusLine({ spawn: NPC.RADIMUS }, text, LINES[`${RADIMUS_NAME}|${text}`])], () => skillMenu(player, convo, 0));
   }
 
   function skillMenu(player, convo, index) {
@@ -550,7 +519,7 @@ function register(api, common) {
     common.advance(player, s + (STAGE.TRAINED_1 - STAGE.RETURNED));
     player.getSkillManager().addExperiences(Skill[name], TRAINING_XP);
     common.mesbox(player, training().increases.replace("[skill]", skillName(name)), () => {
-      common.later(player, TRAINING_GAP_TICKS, () => {
+      common.after(player, TRAINING_GAP_TICKS, () => {
         // Another chat, or a walk out of the hall, ends the training for now.
         if (chatOpen(player) || !near(player, convo?.npc)) return;
         offerTraining(player, convo);
@@ -559,9 +528,31 @@ function register(api, common) {
   }
 
   /** t8400-8401: his last line; continuing it completes the quest. */
+  const lastLine = new WeakMap();
   function finishTraining(player, convo) {
     const text = training().done;
-    chain(player, [radimusLine({ spawn: NPC.RADIMUS }, text, LINES[`${RADIMUS_NAME}|${text}`])], () => complete(player));
+    common.chain(player, [radimusLine({ spawn: NPC.RADIMUS }, text, LINES[`${RADIMUS_NAME}|${text}`])], () => complete(player));
+    lastLine.set(player, player.getDialogueManager().getCurrent());
+  }
+
+  // fa746e61 t8699-8700: Talk-to instead of Continue, with the last line still up.
+  // Check before the network handler dismisses a window opened after the click was queued.
+  function finalClick(input) {
+    const { player, packet } = input;
+    if (input.handled || packet?.type !== "npc_option" || packet.clickType !== 1) return;
+    const npc = api.core.World.getNpcs().get(packet.index);
+    if (npc?.getId() !== NPC.RADIMUS_GUILD || stage(player) !== STAGE.TRAINED_4) return;
+    const line = lastLine.get(player);
+    if (common.talks.covered(player) || common.talks.gone(player)) {
+      input.handled = true;
+      return;
+    }
+    // Anything else open, or nothing, and the click goes the normal way: a fresh talk repeats the final line.
+    if (!line || player.getDialogueManager().getCurrent() !== line || !common.talks.holdsBox(player)) return;
+    input.handled = true;
+    const valid = common.talks.ownsBox(player) && near(player, npc);
+    common.talks.stop(player);
+    if (valid) complete(player);
   }
 
   function near(player, npc) {
@@ -572,14 +563,16 @@ function register(api, common) {
   }
 
   /** The Yes/No of the training offer (t8324): the dump has the "No" in a skill menu. */
-  function trainingMenu(notice, convo) {
-    if (notice.options?.[0]?.text !== OPTION.TRAIN) return false;
-    const { player } = notice;
-    notice.handled = true;
-    common.menu(player, notice.prompt, [
+  function askTraining(player, convo, prompt = "Select an option") {
+    common.menu(player, prompt, [
       [OPTION.TRAIN, () => offerTraining(player, convo)],
       [OPTION.NOT_NOW, () => converse(player, "radimus", convo.npc, V.RADIMUS_GUILD, { select: () => training().decline, contentId: convo.contentId })],
     ]);
+  }
+  function trainingMenu(notice, convo) {
+    if (notice.options?.[0]?.text !== OPTION.TRAIN) return false;
+    notice.handled = true;
+    askTraining(notice.player, convo, notice.prompt);
     return true;
   }
 
@@ -609,16 +602,16 @@ function register(api, common) {
   function afterQuest(player, npc) {
     const convo = { who: "radimus", npc, spawn: npc?.getId?.() ?? NPC.RADIMUS };
     const line = (text, expression) => radimusLine(convo, text, expression);
-    chain(player, [line(TEXT.ENJOYING, EXPRESSION.NEUTRAL)], () => common.menu(player, "Select an option", [
-      ...TEXT.ENJOYING_OPTIONS.map((answer) => [answer, () => chain(player, [
+    common.chain(player, [line(TEXT.ENJOYING, EXPRESSION.NEUTRAL)], () => common.menu(player, "Select an option", [
+      ...TEXT.ENJOYING_OPTIONS.map((answer) => [answer, () => common.chain(player, [
         { player: answer, expression: EXPRESSION.SHIFTY },
         line(TEXT.THATS_NICE, EXPRESSION.BORED),
       ])]),
-      [TEXT.ANYTHING, () => chain(player, [
+      [TEXT.ANYTHING, () => common.chain(player, [
         { player: TEXT.ANYTHING, expression: EXPRESSION.QUIZ },
         line(TEXT.DAGGERS, EXPRESSION.CONFIDING),
         { item: ITEM.DARK_DAGGER, text: TEXT.SHOWS_DAGGER },
-      ], () => () => offerDaggers(player))],
+      ], offerDaggers)],
     ]));
     return true;
   }
@@ -627,8 +620,9 @@ function register(api, common) {
   function offerDaggers(player) {
     const free = common.freeSlots(player);
     // Ours: with no room the talk ends at the box (no recording asks with a full backpack).
-    if (free <= 0) return player.getPacketSender().sendInterfaceRemoval();
-    player.getPacketSender().sendCreationMenu(new CreationMenu(TEXT.HOW_MANY, [ITEM.DARK_DAGGER], {
+    if (free <= 0) return;
+    common.closeChat(player);
+    common.talks.creation(player, new CreationMenu(TEXT.HOW_MANY, [ITEM.DARK_DAGGER], {
       execute: (_chosen, amount) => {
         if (!common.complete(player)) return;
         const count = Math.min(common.freeSlots(player), Math.max(0, Math.trunc(Number(amount)) || 0));
@@ -650,11 +644,20 @@ function register(api, common) {
       finishTraining(player, talking.get(player));
       return true;
     }
-    if (s >= STAGE.RETURNED) {
+    if (s > STAGE.RETURNED) {
+      const convo = { who: "radimus", npc, spawn: npc?.getId?.() ?? NPC.RADIMUS, contentId: NPC.RADIMUS };
+      common.chain(player, [radimusLine(convo, TEXT.HELLO_AGAIN, EXPRESSION.CALM)], () => askTraining(player, convo));
+      return true;
+    }
+    if (s === STAGE.RETURNED) {
       // The first lines and the offer; its menu is answered in trainingMenu.
       return converse(player, "radimus", npc, V.RADIMUS_GUILD, { ...options, select: (list) => list.slice(0, list.findIndex((step) => step.type === "choice") + 1) });
     }
-    if (canHandIn(player)) return converse(player, "radimus", npc, V.RADIMUS_HAND_IN, options);
+    if (canHandIn(player)) {
+      const played = converse(player, "radimus", npc, V.RADIMUS_HAND_IN, options);
+      talking.get(player).offers = [ITEM.GILDED_TOTEM, ITEM.RADIMUS_NOTES_COMPLETE].map((id) => common.offered(player, id));
+      return played;
+    }
     if (s >= STAGE.STARTED) return converse(player, "radimus", npc, V.RADIMUS_AGAIN, options);
     // Ours: a player the guards would not send to him (the grounds can be reached past them) finds him busy,
     // in his own page's words.
@@ -806,7 +809,7 @@ function register(api, common) {
     request.speakerId = convo.spawn;
     request.speakerName = RADIMUS_NAME;
     if (text.startsWith("Right then. Please don't lose this one.")) request.before = () => payForNotes(player);
-    if (text.startsWith("Well, you've completed the tasks I set you.")) request.after = () => handIn(player);
+    if (text.startsWith("Well, you've completed the tasks I set you.")) request.after = () => handIn(player, convo.offers);
   }
 
   function handleMenu(notice) {
@@ -898,6 +901,7 @@ function register(api, common) {
   common.units.talk = { ...(common.units.talk ?? {}), ...published };
 
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("player:input", finalClick);
   api.onNpcInteraction(npcInteraction);
   api.onItemOnNpc(itemOnNpc);
   api.onObjectInteraction(clickObject);

@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Mining",
-  "note": "2026-12-24, branch feat/varlamore-tokens: Varlamore's seven red tokens can be found (Colosseum wave 3 in a partyhat, the pen's buffalo, a dig, calcified rocks while Scape Main plays, a citizen, bream and blessed bat bones), one source a day by weekday and name length; the Collector trades them for a nice key, which opens one of twelve chests; Cobado's reward for every token is in (OSRS Wiki, Token (Varlamore)). Ours: that a source gives its token for certain, and which chest opens. Not done: three nasty tokens and the purple one, so Cobado's reward can't be earned yet. Verified by server/tests/varlamore-tokens.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/areas/VarlamoreTokens.plugin.js",
-    "server/tests/varlamore-tokens.test.cjs"
-  ]
-}

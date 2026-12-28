@@ -1,5 +1,5 @@
 module.exports = function registerMagicLongbowSpecialAttack(api) {
-  const { Animation, CombatFactory, CombatPosition, CombatSpecial, Equipment, Graphic, ItemIdentifiers, Misc, PendingHit, Projectile, RangedCombatMethod, Skill, Sound, Sounds, WeaponProfiles } = api.core;
+  const { Animation, CombatPosition, CombatSpecial, Equipment, Graphic, ItemIdentifiers, Misc, PendingHit, Projectile, RangedCombatMethod, Skill, Sound, Sounds, WeaponProfiles } = api.core;
 
   const DRAIN = 35;
   const RANGED_STRENGTH_BONUS_INDEX = 11;
@@ -62,9 +62,7 @@ module.exports = function registerMagicLongbowSpecialAttack(api) {
         .withAngle(15).withProgress(11).sendProjectile();
       Sounds.sendSound(character, this.fireSound(character));
 
-      // The arrow is consumed when the hit lands, like an ordinary shot.
-      const flightTicks = Math.max(1, ...RangedCombatMethod.landingDelays(character, target).map((ticks) => ticks + (target.isNpc() ? 1 : 0)));
-      CombatFactory.decrementAmmo(player, target.getLocation(), WeaponProfiles.ranged(player)?.ammoRequired ?? 1, flightTicks);
+      this.payWhenRolled(character, target, WeaponProfiles.ranged(player)?.ammoRequired ?? 1, Math.max(...RangedCombatMethod.landingDelays(character, target)));
     }
 
     fireSound() {

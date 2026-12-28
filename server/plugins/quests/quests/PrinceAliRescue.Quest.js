@@ -471,7 +471,8 @@ module.exports = function registerPrinceAliRescueQuest(api) {
     if (stepId === AGGIE_TAKES_INGREDIENTS) {
       if (!hasPasteIngredients(player)) { event.handled = true; event.end = true; return; }
       pastePending.add(player);
-      event.box = { statement: true };
+      event.text = event.text.replace("Aggie. She", "Aggie.<br>She").replace("mutters some", "mutters<br>some");
+      event.box = { items: [REDBERRIES_ITEM_ID, POT_OF_FLOUR_ITEM_ID] };
       return;
     }
     if (stepId === AGGIE_GIVES_PASTE) {
@@ -556,9 +557,10 @@ module.exports = function registerPrinceAliRescueQuest(api) {
       (usedItemId === GREY_WIG_ITEM_ID && usedWithItemId === YELLOW_DYE_ITEM_ID);
     if (!pairs) return;
     const inventory = event.player.getInventory();
-    if (!held(event.player, GREY_WIG_ITEM_ID) || !held(event.player, YELLOW_DYE_ITEM_ID)) return;
-    inventory.deleteNumber(GREY_WIG_ITEM_ID, 1);
-    inventory.deleteNumber(YELLOW_DYE_ITEM_ID, 1);
+    if (inventory.get(event.usedItemSlot)?.getId() !== usedItemId ||
+        inventory.get(event.usedWithItemSlot)?.getId() !== usedWithItemId) return;
+    inventory.deleteAtSlot(event.usedItemSlot, 1);
+    inventory.deleteAtSlot(event.usedWithItemSlot, 1);
     inventory.adds(BLONDE_WIG_ITEM_ID, 1);
     event.player.sendMessage("You dye the wig blonde.");
     event.handled = true;
@@ -612,7 +614,7 @@ module.exports = function registerPrinceAliRescueQuest(api) {
         StatementDialogue.send(event.player, "You cannot tie Keli up until you have all equipment and disabled the guard!");
         return;
       }
-      if (tieKeli(event.player)) StatementDialogue.send(event.player, "You overpower Keli, tie her up, and put her in a cupboard.");
+      if (tieKeli(event.player, event.slot)) StatementDialogue.send(event.player, "You overpower Keli, tie her up, and put her in a cupboard.");
     }
     if (PRINCE_ALI_NPC_IDS.has(npcId) && stage === STAGE_KELI_TIED && [BLONDE_WIG_ITEM_ID, PINK_SKIRT_ITEM_ID, SKIN_PASTE_ITEM_ID].includes(event.itemId)) {
       event.handled = true;
@@ -620,13 +622,22 @@ module.exports = function registerPrinceAliRescueQuest(api) {
     }
   }
 
-  function tieKeli(player) {
+  function tieKeli(player, slot) {
     if (quest.getStage(player) !== STAGE_GUARD_DRUNK || !held(player, ROPE_ITEM_ID) || tying.has(player)) return false;
+    // Using a rope selects a particular item. The dialogue route has no selection.
+    const selected = slot === undefined ? undefined : player.getInventory().get(slot);
+    if (slot !== undefined && selected?.getId() !== ROPE_ITEM_ID) return false;
     tying.add(player);
     later(player, 3, () => {
       tying.delete(player);
       if (quest.getStage(player) !== STAGE_GUARD_DRUNK || !held(player, ROPE_ITEM_ID)) return;
-      player.getInventory().deleteNumber(ROPE_ITEM_ID, 1);
+      const inventory = player.getInventory();
+      if (slot === undefined) {
+        inventory.deleteNumber(ROPE_ITEM_ID, 1);
+      } else {
+        if (inventory.get(slot) !== selected || selected.getId() !== ROPE_ITEM_ID || selected.getAmount() <= 0) return;
+        inventory.deleteAtSlot(slot, 1);
+      }
       quest.setStage(player, STAGE_KELI_TIED);
     });
     return true;
@@ -715,11 +726,15 @@ module.exports = function registerPrinceAliRescueQuest(api) {
     varpValue: (stage) => stage === STAGE_KEY_MADE || stage === STAGE_KEY_CLAIMED ? STAGE_SPOKEN_TO_OSMAN : stage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 153,
+    completionJingleLengthMs: 9955,
+    scrollItemZoom: 400,
+    scrollItemPosition: [75, 128],
     questPoints: 3,
     xpRewards: COMPLETION_XP.map(([skill, amount, label]) => ({ skillId: skill.getIndex(), amount, label })),
-    scrollItemId: COINS_ITEM_ID,
+    scrollItemId: SKIN_PASTE_ITEM_ID,
     rewardItemLabel: "700 Coins",
-    otherRewards: ["Free passage through the Al Kharid gate"],
+    otherRewards: ["Free use of the", "Al Kharid Toll Gate"],
     buildJournal,
     journalAsSent: true,
     onReward: rewardOnCompletion,

@@ -60,6 +60,7 @@ function setup({ x = 2933, y = 3290, level = 40, bodyId = 1757 } = {}) {
     emitCustomEvent: (name, payload) => events.push({ name, ...payload }),
     onObjectFirstClick: (id, handler) => hooks.set(id, handler),
     onObjectSecondClick: () => {},
+    onCustomEvent: () => {},
   };
   CraftingGuild.register(api);
 

@@ -1,0 +1,96 @@
+{
+  "_description": "Where a mithril seed is refused whatever is on the tile, from the OSRS Wiki and one recording. A place is any of: boxes ([minX, minY, maxX, maxY] in tiles, both ends inside, on 'plane'; a private copy on the same tiles counts too) and areas (the getName() of the player's private area). 'source' says which page names it, and where the outline comes from. 'refusal' is the Wiki's line; without one the player gets the usual line, which is ours, except where the recording has it.",
+  "places": [
+    {
+      "name": "Wintertodt",
+      "refusal": "It's far too cold for you to plant your flowers here.",
+      "boxes": [[1600, 3968, 1663, 4031]],
+      "plane": 0,
+      "source": "Wiki, Mithril seeds; behind the doors, PRISON_ZONE in plugins/minigames/wintertodt/Shared.Wintertodt.js"
+    },
+    {
+      "name": "Ancient Guthixian Temple",
+      "refusal": "A strange magical force won't let you plant your flowers here.",
+      "boxes": [[4032, 4352, 4159, 4543]],
+      "plane": 0,
+      "source": "Wiki, Mithril seeds; 'temple' in plugins/bosses/data/tormented-demons.json, and the same tiles during While Guthix Sleeps"
+    },
+    {
+      "name": "Yama's Domain",
+      "refusal": "Yama's presence won't let you plant your flowers here.",
+      "areas": ["Yama's Domain"],
+      "source": "Wiki, Mithril seeds; plugins/bosses/yama/Domain.Yama.js"
+    },
+    {
+      "name": "Underwater off Fossil Island",
+      "refusal": "It's just a little too damp for you to plant your flowers here.",
+      "boxes": [[3712, 10240, 3839, 10367]],
+      "plane": 1,
+      "source": "Wiki, Mithril seeds; 'underwater' in plugins/areas/data/fossil-island-underwater.json"
+    },
+    {
+      "name": "Outside the Chaos Temple in Asgarnia",
+      "refusal": "The dwarves won't be happy if you plant your flowers here.",
+      "boxes": [[2880, 3456, 2943, 3519]],
+      "plane": 0,
+      "source": "Wiki, Mithril seeds; the part round the temple of the area that Wiki, Fire draws for the same words about fires"
+    },
+    {
+      "name": "Around Gilbert",
+      "refusal": "A colourful magical force won't let you plant your flowers here.",
+      "boxes": [[3118, 3390, 3135, 3407]],
+      "plane": 0,
+      "source": "Wiki, 2022 Pride event; the area that Wiki, Fire draws for the same words about fires"
+    },
+    {
+      "name": "Realm of Memories",
+      "refusal": "The archaic atmosphere won't let you plant your flowers here.",
+      "boxes": [[1792, 6144, 1919, 6271]],
+      "plane": 2,
+      "source": "Wiki, Realm of Memories; REALM_SQUARES in plugins/world/seasonal/Data.BirthdayAnniversary.js"
+    },
+    {
+      "name": "Death's Office",
+      "refusal": "You can't plant your flowers here.",
+      "areas": ["Death's Office"],
+      "source": "Wiki, Death's Office; plugins/areas/deathsoffice/Instance.DeathsOffice.js"
+    },
+    {
+      "name": "Clan Wars",
+      "areas": ["Clan Wars"],
+      "boxes": [[3264, 4736, 3391, 4863]],
+      "plane": 0,
+      "source": "Wiki, Update:Halloween 2016, no line given; a battle, plugins/minigames/clanwars/Match.ClanWars.js, and the free-for-all, AREA in plugins/areas/ferox/FreeForAll.FeroxEnclave.js"
+    },
+    {
+      "name": "Kalphite Queen's chamber",
+      "boxes": [[3456, 9472, 3519, 9535]],
+      "plane": 0,
+      "source": "Wiki, Kalphite Queen, change of 27 February 2020, no line given; CHAMBER_AREA in plugins/bosses/kalphitequeen/Encounter.KalphiteQueen.js"
+    },
+    {
+      "name": "Elemental Workshop, upper level",
+      "boxes": [[2688, 9856, 2751, 9919]],
+      "plane": 0,
+      "source": "Wiki, Mithril seeds, change of 7 April 2016, no line given; the level under the hidden stairs, map square 42,154"
+    },
+    {
+      "name": "The ship to Tempoross Cove",
+      "boxes": [[3126, 2824, 3134, 2848]],
+      "plane": 0,
+      "source": "Wiki, Tempoross, change of 14 April 2021, no line given; 'boat' in plugins/minigames/data/tempoross.json"
+    },
+    {
+      "name": "Pest Control",
+      "boxes": [[2616, 2556, 2691, 2624]],
+      "plane": 0,
+      "source": "Wiki, Fire (minigames that allow neither fires nor seeds), no line given for seeds; the game without the landers and the outpost, GAME_BOUNDS in plugins/minigames/PestControl.plugin.js"
+    },
+    {
+      "name": "The PvP Arena's room with the bank chests",
+      "boxes": [[3380, 3267, 3388, 3272], [3382, 3273, 3383, 3273]],
+      "plane": 0,
+      "source": "rsprox.net 1604 (revision 225, world 479), refused on tick 40 on 3382,3268 inside, grown on tick 45 on 3383,3265 outside; the walls as its outline are ours, with the two tiles in front of the northern gate"
+    }
+  ]
+}

@@ -89,6 +89,14 @@ function resolveAccess(env = process.env, { tokenFile } = {}) {
   };
 }
 
+/** What the startup log says next to the link while only this machine can open it, else null. */
+function localOnlyMessage({ host, loopback }, port) {
+  if (!loopback) return null;
+  const target = host === "::1" ? "[::1]" : host;
+  return `this link only opens on the machine the server runs on; from another one, run ` +
+    `ssh -L ${port}:${target}:${port} <user>@<server> there and open the same link (server/README.md, "World config page")`;
+}
+
 function tokenMatches(candidate, token) {
   if (typeof candidate !== "string" || candidate === "") return false;
   const a = Buffer.from(candidate);
@@ -142,6 +150,7 @@ function sessionCookie(token, port, secure = false) {
 module.exports = {
   DEFAULT_PORT,
   resolveAccess,
+  localOnlyMessage,
   hasToken,
   tokenMatches,
   hostAllowed,

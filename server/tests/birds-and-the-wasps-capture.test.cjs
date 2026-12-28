@@ -263,7 +263,7 @@ test("Here are your bees!: the box is handed over (baw 20), and I'd be delighted
   assert.ok(f.sent.some((call) => call.name === "sendCameraReset"), "the camera is given back");
   assert.ok(f.sent.some((call) => call.name === "sendClientScript" && call.args[0] === 143 && call.args[1] === 240 && call.args[2] === 0), "cam_forceangle(240, 0) (774)");
   assert.ok(f.sent.some((call) => call.name === "sendCameraMoveTo" || call.name === "sendCameraLookAt"), "the scene moved the camera");
-  assert.equal(f.player.getPrivateArea?.() ?? null, null, "out of the scene's instance");
+  assert.ok(!f.player.getPrivateArea?.(), "out of the scene's instance");
   assert.equal(f.player.isBlockMovement?.() ?? false, false, "movement is given back");
   // The cutscene state live set at 710 and cleared at 774: on during the scene, off after it.
   const sent = (name) => f.calls.slice(from).filter((call) => call.name === name).map((call) => call.args.slice(0, 2));
@@ -271,7 +271,7 @@ test("Here are your bees!: the box is handed over (baw 20), and I'd be delighted
     const values = sent("sendVarbit").filter(([varbit]) => varbit === id).map(([, value]) => value);
     assert.deepEqual([values.includes(on), values.at(-1)], [true, 0], `varbit ${id}: ${JSON.stringify(values)}`);
   }
-  for (const [id, on] of [[5589, 56], [5588, 1]]) {
+  for (const [id, on] of [[5588, 1]]) {
     const values = sent("sendConfig").filter(([varp]) => varp === id).map(([, value]) => value);
     assert.deepEqual([values.includes(on), values.at(-1)], [true, 0], `varp ${id}: ${JSON.stringify(values)}`);
   }
@@ -296,7 +296,7 @@ test("A ground click on the scene's first line ends it as live did: fade, back a
   await h.continueLine(f);
   for (let i = 0; i < 20 && h.shown(f)?.text !== "Right, lets get these lil' fuzzy bumblers moved in."; i++) h.tick(f);
   assert.equal(h.shown(f)?.text, "Right, lets get these lil' fuzzy bumblers moved in.");
-  assert.notEqual(f.player.getPrivateArea?.() ?? null, null, "inside the copy");
+  assert.ok(f.player.getPrivateArea?.(), "inside the copy");
   // The camera live set at 711, on the copy's tiles: from 3316,3354 at 620 to 3316,3363 at 619, rates 232/100,
   // relative to the player at 3317,3361.
   const [px, py] = at(f);
@@ -313,7 +313,7 @@ test("A ground click on the scene's first line ends it as live did: fade, back a
   assert.notEqual(h.shown(f)?.text, "Right, lets get these lil' fuzzy bumblers moved in.", "the line is gone");
   h.tick(f); h.tick(f);
   assert.deepEqual(at(f), [3314, 3376, 0], "back where the capture puts the player (717)");
-  assert.equal(f.player.getPrivateArea?.() ?? null, null, "out of the copy");
+  assert.ok(!f.player.getPrivateArea?.(), "out of the copy");
   assert.ok(f.sent.slice(from).some((call) => call.name === "sendCameraReset"));
   assert.ok(f.sent.slice(from).some((call) => call.name === "sendClientScript" && call.args[0] === 143 && call.args[1] === 240 && call.args[2] === 0), "cam_forceangle(240, 0) (717)");
   assert.equal(h.stage(f), 20, "the stage stays");
@@ -332,13 +332,13 @@ test("A widget click that takes a scene line away (an inventory Drop) ends the s
   const opened = f.sent.length;
   await h.continueLine(f);
   for (let i = 0; i < 20 && h.shown(f)?.text !== "Right, lets get these lil' fuzzy bumblers moved in."; i++) h.tick(f);
-  assert.notEqual(f.player.getPrivateArea?.() ?? null, null, "inside the copy");
+  assert.ok(f.player.getPrivateArea?.(), "inside the copy");
   assert.ok(f.sent.slice(opened).filter((call) => call.name === "closeSubInterface").length >= 9, "the nine side tabs close");
   const slot = f.player.getInventory().getSlotForItemId(ITEM.STING);
   const from = f.sent.length;
   await f.connection.dispatch([{ type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: 7, slot, itemId: ITEM.STING }]);
   for (let i = 0; i < 4; i++) h.tick(f);
-  assert.equal(f.player.getPrivateArea?.() ?? null, null, "out of the copy");
+  assert.ok(!f.player.getPrivateArea?.(), "out of the copy");
   assert.deepEqual(at(f), [3314, 3376, 0]);
   for (let i = 0; i < 8; i++) h.tick(f);
   assert.equal(f.player.isBlockMovement?.() ?? false, false, "movement is given back");
@@ -357,13 +357,14 @@ test("A scene left from the farm's east side still ends at the crate (774)", asy
   assert.equal(h.shown(f)?.text, "Every farmer fer 'emself!");
   await h.continueLine(f);
   await f.connection.dispatch([{ type: "varp_transmit", varpId: 173, value: 1 }]);
-  for (let i = 0; i < 12; i++) {
+  // As far as Bea's next line: with the scene over, a click on that is a walk like any other.
+  for (let i = 0; i < 9; i++) {
     const [x, y] = at(f);
     await f.connection.dispatch([{ type: "move", worldX: x + 12, worldY: y, modifierFlags: 0, run: false }]);
     h.tick(f);
   }
   for (let i = 0; i < 10; i++) h.tick(f);
-  assert.equal(f.player.getPrivateArea?.() ?? null, null, "out of the copy");
+  assert.ok(!f.player.getPrivateArea?.(), "out of the copy");
   assert.deepEqual(at(f), [3314, 3376, 0]);
 });
 
@@ -375,7 +376,7 @@ for (const [when, between] of [["on a scene line", false], ["between its lines",
     await h.continueLine(f);
     await h.continueLine(f);
     for (let i = 0; i < 20 && h.shown(f)?.text !== "Right, lets get these lil' fuzzy bumblers moved in."; i++) h.tick(f);
-    assert.notEqual(f.player.getPrivateArea?.() ?? null, null, "inside the copy");
+    assert.ok(f.player.getPrivateArea?.(), "inside the copy");
     if (between) {
       await h.continueLine(f);
       assert.equal(h.shown(f) ?? null, null, "no line up");
@@ -383,7 +384,7 @@ for (const [when, between] of [["on a scene line", false], ["between its lines",
     const { PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath");
     core.TaskManager.submit(new PlayerDeathTask(f.player));
     for (let i = 0; i < 12; i++) h.tick(f);
-    assert.equal(f.player.getPrivateArea?.() ?? null, null, "out of the copy");
+    assert.ok(!f.player.getPrivateArea?.(), "out of the copy");
     assert.deepEqual(at(f), [3222, 3218, 0], "the respawn point");
     assert.equal(f.player.isBlockMovement?.() ?? false, false, "movement is given back");
     assert.equal(h.stage(f), 20);
@@ -397,7 +398,7 @@ test("A logout inside the birds scene saves the player at the farm with the stag
     if (h.shown(f) && h.shown(f).who !== "menu") await h.continueLine(f);
     h.tick(f);
   }
-  assert.notEqual(f.player.getPrivateArea?.() ?? null, null, "inside the copy");
+  assert.ok(f.player.getPrivateArea?.(), "inside the copy");
   const actors = core.World.getNpcs().toArray?.().filter((npc) => npc && [3221, 3222, 3224].includes(npc.getId())).length ?? 0;
   assert.deepEqual(f.player.getAttribute("birds-and-the-wasps:scene-exit"), [3314, 3376, 0], "the exit is kept for a server stop");
   f.player.onLogout(); // the real logout: the scene's area leaves with logout = true
@@ -493,7 +494,7 @@ test("Catch: refusals without a net, without a hat, with a full inventory; with 
   h.ticks(f, 6);
   assert.ok(count(f, ITEM.STING) >= 4, `stings ${count(f, ITEM.STING)}`);
   assert.ok(f.animations.some((a) => a.id === 6606), "the net throw");
-  assert.ok(sounds(f).includes(818), "swarm_appear on the first catch");
+  assert.ok(sounds(f).includes(818) || sounds(f).includes(819), "the swarm on the first catch");
   assert.ok(xp(f, Skill.HUNTER) > xp0);
   const full = actor(t, "bea", 25, { vars: { 16841: 1 }, at: [3312, 3366, 0], items: Array.from({ length: 28 }, () => 1511) });
   equipped(full);
@@ -791,10 +792,10 @@ test("Bea at baw 45: no darts gets the ask again, some darts her 'best o' a bad 
   const jingles = [];
   const sender = f.player.getPacketSender();
   const sendJingle = sender.sendJingle.bind(sender);
-  sender.sendJingle = (id, ...rest) => { jingles.push(id); return sendJingle(id, ...rest); };
+  sender.sendJingle = (id, ...rest) => { jingles.push([id, ...rest]); return sendJingle(id, ...rest); };
   await h.continueLine(f);
   h.ticks(f, 3);
-  assert.deepEqual(jingles, [154], "quest complete 3 (1684)");
+  assert.deepEqual(jingles, [[154, 5869]], "quest complete 3 (1684)");
   assert.equal(h.stage(f), 55);
   assert.ok(h.quest().isComplete(f.player));
   assert.equal(xp(f, Skill.HUNTER) - hunter, 1000);

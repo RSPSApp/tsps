@@ -138,7 +138,7 @@ test("Regenerate's extra charges add to a wielded Arclight, up to its most", (t)
       event.extra = 2;
     }
   });
-  Arclight._test.hitResolved({ attacker: f.p, hit: {
+  Arclight._test.hitQueued({ player: f.p, hit: {
     isAccurate: () => true, getTotalDamage: () => 5,
     getCombatType: () => core.CombatType.MELEE, getCombatMethod: () => null,
   } });

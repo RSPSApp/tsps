@@ -163,6 +163,7 @@ function pass({ player }) {
     Common.statement(player, texts.exitOnlyAltar);
     return true;
   }
+  if (!ashuelotSpokenTo(player)) return true;
   if (state.fight) {
     Common.statement(player, texts.inProgress);
     return true;
@@ -175,6 +176,13 @@ function pass({ player }) {
   }
   enter(player);
   return true;
+}
+
+/** The Frozen Door miniquest (FrozenDoor.Quest.js) turns a player back who has not spoken to Ashuelot in the safe room. */
+function ashuelotSpokenTo(player) {
+  const request = { player, blocked: false };
+  Common.api.emitCustomEvent("nex:barrier", request);
+  return !request.blocked;
 }
 
 function enter(player) {
@@ -306,7 +314,7 @@ function attachChamber(api) {
 }
 
 module.exports = {
-  mayJoin,
+  mayJoin, ashuelotSpokenTo,
   attachChamber, arena, fight, fightFor, startFight, scheduleSpawn, sendBarrier, chamberPlayers, canAttackIn, recordDeath, recordKill, pass, peek,
   get state() { return state; },
 };

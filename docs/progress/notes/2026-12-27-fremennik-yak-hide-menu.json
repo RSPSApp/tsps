@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Fremennik Isles",
+  "note": "2026-12-27, branch fix/fremennik-yak-hide-menu: a needle on cured yak-hide opens the make menu (leg armour, body armour) and the pieces are sewn as leather, one every 3 ticks (rsprox 227/90, Wiki), with the Wiki transcript's refusals in boxes where it has boxes. Verified by server/tests/yak-hide-legs-boost-native.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheFremennikIsles.Quest.js",
+    "server/plugins/skills/crafting/Leather.Crafting.js",
+    "server/tests/yak-hide-legs-boost-native.test.cjs"
+  ]
+}

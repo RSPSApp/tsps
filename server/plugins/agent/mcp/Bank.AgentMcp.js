@@ -13,6 +13,10 @@ module.exports = function registerBankTools(ctx) {
     })).filter((e) => e.id >= 0 && e.amount > 0);
   };
 
+  // Withdraw-X and Deposit-X make the server ask "Enter amount:" (Bank.promptAmount), so the amount goes a tick after
+  // the click, as a client's does, and only to an open prompt.
+  const answer = (p, amount) => (p.getEnteredAmountAction() ? { type: "dialogue_amount", amount } : null);
+
   tool(
     "bank",
     "List the items in the open bank (name, amount).",
@@ -28,13 +32,12 @@ module.exports = function registerBankTools(ctx) {
       const p = find(username);
       const entry = byName(bankEntries(p), name, "the bank");
       const all = amount === "all" || amount >= entry.amount;
-      // With the bank open, an entered amount becomes the X quantity, as when the client answers Withdraw-X.
-      return clickEach(username, all ? ["All"] : ["amount", "X"], (p, step) => step === "amount"
-        ? { type: "dialogue_amount", amount }
+      return clickEach(username, all ? ["All"] : ["X", "amount"], (p, step) => step === "amount"
+        ? answer(p, amount)
         : {
           type: "widget_action", widgetId: (Bank.MAIN_INTERFACE_ID << 16) | Bank.ITEMS_CHILD, groupId: Bank.MAIN_INTERFACE_ID,
           childId: Bank.ITEMS_CHILD, slot: entry.slot, itemId: entry.itemId, buttonNum: 1, option: `Withdraw-${step}`,
-        });
+        }, !all);
     }
   );
 
@@ -54,12 +57,12 @@ module.exports = function registerBankTools(ctx) {
       const slot = inventorySlot(p, name);
       const itemId = p.getInventory().getItems()[slot].getId();
       const all = amount === "all" || amount >= carried(p, itemId);
-      return clickEach(username, all ? ["All"] : ["amount", "X"], (p, step) => step === "amount"
-        ? { type: "dialogue_amount", amount }
+      return clickEach(username, all ? ["All"] : ["X", "amount"], (p, step) => step === "amount"
+        ? answer(p, amount)
         : {
           type: "widget_action", widgetId: (Bank.SIDE_INTERFACE_ID << 16) | Bank.SIDE_ITEMS_CHILD, groupId: Bank.SIDE_INTERFACE_ID,
           childId: Bank.SIDE_ITEMS_CHILD, slot, itemId, buttonNum: 1, option: `Deposit-${step}`,
-        });
+        }, !all);
     }
   );
 };

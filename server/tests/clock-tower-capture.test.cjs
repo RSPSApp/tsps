@@ -507,7 +507,7 @@ test('Kojo with all four cogs placed: the recorded lines, varp 10 5 -> 8 as the 
   assert.ok(strings.includes('You have completed Clock Tower!'));
   for (const line of ['1 Quest Point', '1,000 Firemaking XP', '500 Coins']) assert.ok(strings.includes(line), line);
   assert.ok(f.since(from).some((e) => e[1] === 'sendItemOnInterfaces' && e[3] === I().BLACK_COG && e[4] === 400), 'the black cog on the scroll, at the recorded zoom');
-  assert.deepEqual(f.since(from).filter((e) => e[1] === 'sendJingle').map((e) => e[2]), [152], 'the recorded jingle');
+  assert.deepEqual(f.since(from).filter((e) => e[1] === 'sendJingle').map((e) => e.slice(2)), [[152, 6325]], 'the recorded jingle');
   assert.ok(f.since(from).some((e) => e[1] === 'sendInterfacePosition' && e[3] === 78 && e[4] === 125));
 
   // After the quest: Kojo's own line (Wiki), and no more cogs.
@@ -985,6 +985,85 @@ test('the cage gate is the lever\'s: Open from outside stays shut, from inside i
   assert.ok(loc(locId('ctlevera'), 2591, 9661));
 });
 
+test('a bucket of water used on the black cog takes the cog its player sees, not another player\'s left on the same tile', async (t) => {
+  const manager = core.ItemOnGroundManager;
+  const onTile = () => core.World.getItems().filter((item) => item.getItem().getId() === I().BLACK_COG && !item.isPendingRemoval()
+    && item.getPosition().equals(new core.Location(2613, 9639, 0)));
+  for (const mode of [null, 'ironman']) {
+    for (const item of onTile()) manager.deregister(item);
+    const other = fixture(t, [2614, 9640, 0]);
+    const theirs = manager.registerLocation(other.p, new core.Item(I().BLACK_COG, 1), new core.Location(2613, 9639, 0), null, { public: true });
+    t.after(() => { if (onTile().includes(theirs)) manager.deregister(theirs); });
+    const f = fixture(t, [2613, 9640, 0]);
+    if (mode) PM.emitCustomEvent('ironman:set-mode', { player: f.p, mode });
+    started(f, 3, (1 << 4) | (1 << 1));
+    f.give(I().BUCKET_OF_WATER);
+    await pour(f);
+    f.step(2);
+    assert.deepEqual([f.read(), onTile()], [null, [theirs]], 'a cog the player can\'t see gets no box');
+
+    const free = spawnOver(theirs);
+    await pour(f);
+    f.step(2);
+    assert.deepEqual(f.read(), ['box', null, 'You pour water over the cog. It quickly cools down enough to take.']);
+    await f.cont();
+    f.step(2);
+    assert.deepEqual([f.amount(I().BLACK_COG), f.amount(I().BUCKET)], [1, 1]);
+    assert.deepEqual([onTile().includes(free), onTile().includes(theirs)], [false, true]);
+  }
+});
+/** The bucket of water used on the black cog on the floor. */
+const pour = (f) => f.send({ type: 'item_on_ground', itemId: I().BUCKET_OF_WATER, slot: f.slot(I().BUCKET_OF_WATER), widgetId: 149 << 16,
+  groundItemId: I().BLACK_COG, x: 2613, y: 9639 });
+/** The quest's own black cog, lying on the tile after `other`. */
+function spawnOver(other) {
+  const { ItemOnGround, State } = require('../dist/game/entity/impl/grounditem/ItemOnGround');
+  return core.ItemOnGroundManager.register(new ItemOnGround(State.SEEN_BY_EVERYONE, null, other.getPosition().clone(), new core.Item(I().BLACK_COG, 1), false, -1, null));
+}
+
+test('water used on the black cog from afar: walked to first, and answered as Take is', async (t) => {
+  const beyondWalls = [2583, 9614, 0], west = [2604, 9639, 0];
+  for (const [label, from, prepare, text] of [
+    ['no way to it', beyondWalls, (f) => started(f, 3, (1 << 4) | (1 << 1)), 'I can\'t reach that!'],
+    ['the quest not begun', west, () => {}, 'You must speak to Brother Kojo to begin this quest.'],
+    ['the quest finished', west, (f) => started(f, 6), 'You have already completed this quest.'],
+    ['another cog carried', west, (f) => { started(f, 3); f.give(I().RED_COG); }, 'The cogs are too heavy to carry more than one at a time.'],
+  ]) {
+    spawn(I().BLACK_COG, 2613, 9639);
+    const f = fixture(t, from);
+    prepare(f);
+    f.give(I().BUCKET_OF_WATER);
+    await pour(f);
+    f.step(15);
+    assert.deepEqual([f.read(), f.messages().at(-1), f.amount(I().BUCKET_OF_WATER)], [null, text, 1], label);
+  }
+  const f = fixture(t, west);
+  started(f, 3, (1 << 4) | (1 << 1));
+  f.give(I().BUCKET_OF_WATER);
+  await pour(f);
+  assert.deepEqual([f.read(), f.at()], [null, west], 'nothing yet where the click was made');
+  f.step(15);
+  assert.deepEqual([f.read()?.[2], f.at()], ['You pour water over the cog. It quickly cools down enough to take.', [2613, 9639, 0]]);
+});
+
+test('the clicked cog gone on the way to it: neither water nor Take turns to another on the tile', async (t) => {
+  const manager = core.ItemOnGroundManager;
+  for (const [label, use] of [['water', pour], ['Take', (f) => f.take(I().BLACK_COG, 2613, 9639)]]) {
+    const free = spawn(I().BLACK_COG, 2613, 9639);
+    const f = fixture(t, [2604, 9639, 0]);
+    started(f, 3, (1 << 4) | (1 << 1));
+    f.give(I().BUCKET_OF_WATER);
+    const own = manager.registerLocation(f.p, new core.Item(I().BLACK_COG, 1), new core.Location(2613, 9639, 0));
+    await use(f);
+    f.step(2);
+    assert.notDeepEqual(f.at(), [2613, 9639, 0], 'still on the way');
+    manager.deregister(own);
+    f.step(15);
+    assert.deepEqual([f.read(), f.amount(I().BUCKET_OF_WATER), f.amount(I().BLACK_COG)], [null, 1, 0], label);
+    assert.ok(core.World.getItems().includes(free), 'the spawn stays');
+  }
+});
+
 test('the black cog: smiths gloves (i) and a jug of water take the water branch (Black cog, Wiki); a cog another player took first is not handed out twice', async (t) => {
   for (const [label, setup, emptied] of [
     ['smiths gloves (i)', (f) => f.p.getEquipment().setItem(core.Equipment.HANDS_SLOT, new core.Item(I().SMITHS_GLOVES_I_, 1)), null],
@@ -1092,3 +1171,39 @@ test('Kojo\'s watch with a full pack: no box and no watch (ours, unrecorded)', a
   assert.equal(f.amount(I().WATCH), 0);
   assert.ok(f.messages(from).some((m) => /enough (inventory )?space/i.test(String(m))), 'the full-pack message');
 });
+
+test('the trough consumes the selected rat poison after walking to it (11414-11424)', async (t) => {
+  const f = fixture(t, [2587, 9655, 0]);
+  started(f, 4);
+  const inv = f.p.getInventory();
+  for (const slot of [0, 4]) inv.setItem(slot, new core.Item(I().RAT_POISON, 1));
+  await f.send({ type: 'item_on_object', itemId: I().RAT_POISON, slot: 4, widgetId: 149 << 16,
+    objectId: locId('ctfoodtrough'), x: 2586, y: 9654 });
+  f.step(3);
+  assert.deepEqual([inv.get(0).getId(), inv.get(4).getId()], [I().RAT_POISON, -1]);
+});
+
+for (const choice of ['bucket', 'jug', 'removed jug', 'replaced jug']) {
+  test(`black cog: water from the chosen container only (${choice})`, async (t) => {
+    spawn(I().BLACK_COG, 2613, 9639);
+    const f = fixture(t, [2613, 9640, 0]);
+    started(f, 3, (1 << 4) | (1 << 1));
+    const inv = f.p.getInventory();
+    const itemId = choice === 'bucket' ? I().BUCKET_OF_WATER : I().JUG_OF_WATER;
+    inv.setItem(0, new core.Item(I().BUCKET_OF_WATER, 1));
+    inv.setItem(5, new core.Item(itemId, 1));
+    await f.send({ type: 'item_on_ground', itemId, slot: 5, widgetId: 149 << 16,
+      groundItemId: I().BLACK_COG, x: 2613, y: 9639 });
+    f.step(2);
+    assert.match(f.read()?.[2] ?? '', /pour water/);
+    assert.equal(inv.get(5).getId(), itemId);
+    if (choice === 'removed jug') inv.deleteAtSlot(5, 1);
+    if (choice === 'replaced jug') inv.setItem(5, new core.Item(itemId, 1));
+    await f.cont();
+    f.step(2);
+    assert.equal(inv.get(0).getId(), I().BUCKET_OF_WATER);
+    const expected = { bucket: I().BUCKET, jug: I().JUG, 'removed jug': -1, 'replaced jug': I().JUG_OF_WATER };
+    assert.equal(inv.get(5).getId(), expected[choice]);
+    assert.equal(f.amount(I().BLACK_COG), choice === 'bucket' || choice === 'jug' ? 1 : 0);
+  });
+}

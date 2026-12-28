@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Throne of Miscellania",
+  "note": "2026-12-26, branch fix/throne-of-miscellania-rsprox-parity: Princess Astrid's route has the chat heads live sends, 189 lines kept by talk, speaker and the words as said (9 of them are 589, the default), so a line said without \"sir\" keeps the default; the sung verses and Ghrim's \"Ahem...\" keep their rows, and the king asks whether Sigrid is convinced before he is shown the treaty (rsprox.com recording f239706f20b8484bb5f80e85bd0a026c (rev 243, normal world 459, 2026-12-20); d98bfe20477840fa9c9db1ea475d37e3 for the ceremony). Prince Brand's courtship, his \"son\" and \"He\" lines and the talks after the quest keep the default heads. Verified by server/tests/throne-of-miscellania-recording.test.cjs, which plays the route against the 191 recorded boxes, row by row.",
+  "implementedIn": [
+    "server/plugins/quests/throneofmiscellania/ChatHeads.ThroneOfMiscellania.js",
+    "server/plugins/quests/data/throne-of-miscellania-chatheads.json",
+    "server/tests/throne-of-miscellania-recording.test.cjs"
+  ]
+}

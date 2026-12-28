@@ -14,7 +14,7 @@ the server, Monster Examine shows **Back to Bestiary**, **Find**, and **Clear pi
 The native window fills the available modal space in Fixed and Resizable mode.
 Its responsive grid scrolls continuously, with native inline name/ID search and
 Find/Examine controls. Titles use `Name (Level-XYZ)` with the native green level
-text. A single bold b12_full summary beneath the preview shows `XY Variants` for
+text, or the name alone where a form has no combat level (0). A single bold b12_full summary beneath the preview shows `XY Variants` for
 groups or `NPC ID XY` for individual definitions. HP is omitted from cards.
 Back from Examine restores the query, expanded groups and scrolling position.
 

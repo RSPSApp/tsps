@@ -1335,6 +1335,48 @@ test('Climb-down on both party room staircases reaches the Old School Museum, an
   assert.deepEqual(at(), [3038, 3382, 0], 'the top staircase goes down a floor, not to the museum');
 });
 
+test("Climb asks which way on both party room staircases, and either answer leads where its own option does", async () => {
+  present();
+  for (const [x, y] of [[3037, 3383], [3053, 3383], [3014, 9951], [3065, 9951]]) core.RegionManager.loadMapFiles(x, y);
+  const at = (player) => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
+  for (const [id, stairs, from, museum] of [
+    [24248, [3037, 3383], [3038, 3382, 0], [3014, 9951, 0]],
+    [24249, [3053, 3383], [3053, 3382, 0], [3065, 9951, 0]],
+  ]) {
+    const landings = {};
+    for (const [option, clickType, answer] of [["Climb-up", 2], ["up", 1, 1], ["Climb-down", 3], ["down", 1, 2]]) {
+      const player = newPlayer(`climb${id}${option}`, new core.Location(...from));
+      await send(player, objectClick(id, stairs, clickType));
+      if (answer) {
+        // Live's words at other stairs: rsprox.com 9ec5d04b6f074fdba0f1d55610584e71, tick 221.
+        const asked = core.MultiChatboxPrompt.getPending(player);
+        assert.deepEqual([asked?.title, ...(asked?.options ?? [])],
+          ["Climb up or down the stairs?", "Climb up the stairs.", "Climb down the stairs."]);
+        assert.deepEqual(at(player), from, "asked first");
+        await nativeChoice(player, answer);
+        ticks(3);
+      }
+      landings[option] = at(player);
+    }
+    assert.deepEqual([landings["Climb-down"], landings.down], [museum, museum], `${id}: down to the museum`);
+    assert.equal(landings["Climb-up"][2], 1, `${id}: up to the bar`);
+    assert.deepEqual(landings.up, landings["Climb-up"]);
+    // An answer that comes too late, from another tile or at 0 Hitpoints, goes nowhere.
+    for (const answer of [1, 2]) {
+      const late = newPlayer(`late${id}${answer}`, new core.Location(...from)), dead = newPlayer(`dead${id}${answer}`, new core.Location(...from));
+      for (const player of [late, dead]) await send(player, objectClick(id, stairs));
+      late.moveTo(new core.Location(from[0], from[1] - 2, 0));
+      dead.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0, false);
+      for (const player of [late, dead]) {
+        assert.ok(core.MultiChatboxPrompt.getPending(player), "still asking");
+        await nativeChoice(player, answer);
+      }
+      ticks(3);
+      assert.deepEqual([at(late), at(dead)], [[from[0], from[1] - 2, 0], from], `${id}, answer ${answer}`);
+    }
+  }
+});
+
 test('a pending museum exit gives way to a later teleport and keeps its movement hold', async () => {
   present();
   core.RegionManager.loadMapFiles(3014, 9951);

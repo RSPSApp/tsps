@@ -57,7 +57,7 @@ function touchInput() {
     assert.equal(input.isTouchScrolling, false, "item movement never starts list scrolling");
 
     const source = { uid: 149 << 16, childIndex: 0, itemId: 315, dragThreshold: 6, dragZoneSize: 5, width: 36, height: 32, _absX: 90, _absY: 90 };
-    const target = { uid: (149 << 16) | 1, childIndex: 1, itemId: -1 };
+    const target = { uid: (149 << 16) | 1, childIndex: 1, itemId: -1, type: 5, x: 150, y: 90, width: 36, height: 32, isDraggable: true };
     const moves: number[][] = [];
     const interaction: any = {
         clickedWidget: source, clickedWidgetParent: null, clickedWidgetX: 10, clickedWidgetY: 10,
@@ -71,11 +71,10 @@ function touchInput() {
         getCs2Vm: () => ({ invokeEventHandler() {} }),
         handleInventorySlotMove: (from: number, to: number) => moves.push([from, to]),
     };
-    const frame: any = { mx: 160, my: 100, allRoots: [], visibleMap: new Map(), getStaticChildren: () => [], getInterfaceParentRoots: () => [] };
+    const frame: any = { mx: 160, my: 100, allRoots: [target], visibleMap: new Map(), getStaticChildren: () => [], getInterfaceParentRoots: () => [] };
     const manager: any = { getWidgetByUid: () => null };
     processWidgetDragInput(deps, frame, manager, interaction, input.isDragging());
     assert.equal(interaction.isDraggingWidget, true, "the touch reaches the existing widget drag path");
-    interaction.draggedOnWidget = target;
     input.onTouchEnd(event([], [touch(160)]));
     assert.equal(input.isDragging(), false);
     processWidgetReleaseInput(deps, frame, manager, interaction, () => { throw Error("drag is not an item action"); }, input.isDragging());

@@ -18,6 +18,7 @@ function recordingPlayer() {
     let movementGeneration = 0;
     const player = {
         getMovementQueue: () => ({
+            resetFollow: () => {},
             setBlockMovement: (blocked) => {
                 movementGeneration++;
                 log(blocked ? 'locked' : 'free');
@@ -27,8 +28,11 @@ function recordingPlayer() {
             reset: () => {},
         }),
         getSkillManager: () => ({ stopSkillable: () => {} }),
+        getIndex: () => 1,
+        interactionCleared: () => {},
         getPacketSender: () => ({
             sendInterfaceRemoval: () => {},
+            sendTeleportDestination: to => log(`destination ${to.getX()},${to.getY()}`),
             sendVarbit: (id, value) => log(`varbit ${id}=${value}`),
         }),
         getCombat: () => ({ reset: () => {} }),
@@ -63,7 +67,7 @@ test('the standard teleport plays out as in the OSRS captures, tick by tick', (t
     // Varrock Teleport and necklace of passage captures (docs/teleport-tablets.md); the sound is
     // sound_area 200, range 10, on the caster's tile (Grand Exchange captures).
     assert.deepEqual(ticks.slice(0, 5), [
-        ['locked', 'anim 714', 'spotanim 111', 'area sound 200 at 3164,3487 delay 0 range 10', 'varbit 12393=1'],
+        ['locked', 'anim 714', 'spotanim 111', 'area sound 200 at 3164,3487 delay 0 range 10', 'varbit 12393=1', 'destination 3213,3424'],
         [],
         [],
         ['anim 65535', 'varbit 12393=0', 'teleport 3213,3424', 'free', 'arrived'],
@@ -102,4 +106,11 @@ test('a combat-interruptible teleport leaves the caster targetable and can be st
     nextTick();
     TaskManager.process();
     assert.deepEqual(ticks[2], ['varbit 12393=0'], 'a replaced movement lock survives and the interrupted teleport clears only its busy indicator');
+
+    nextTick();
+    TeleportHandler.teleport(player, destination, type, false, () => log('arrived'));
+    nextTick();
+    TaskManager.process();
+    assert.deepEqual(ticks[3], ['locked', 'anim 714', 'varbit 12393=1']);
+    assert.deepEqual(ticks[4], ['anim 65535', 'varbit 12393=0', 'teleport 3213,3424', 'free', 'arrived']);
 });

@@ -40,6 +40,7 @@
  * third, of his 85), and what a restart clears (every placed barricade and satchel, the supplies,
  * the chests).
  */
+const { lastingLayer } = require("../../world/AtmosphereOverlay");
 const { onTheWay } = require("../../world/Landing");
 
 const HIDEOUT_TIMER_VARBIT = 15100;
@@ -236,12 +237,12 @@ module.exports = function createHideout(api, ctx) {
   function enter(p, build) {
     p.getMovementQueue?.()?.reset?.();
     const stillComing = onTheWay(p);
-    ghorrock.fadeOut(p);
+    const screen = ghorrock.blackout(p);
     nextTicks(p, 3, () => {
       // Teleported out or dead meanwhile: the Entry takes them again, and the screen opens.
-      if (!stillComing()) return ghorrock.reopen(p);
+      if (!stillComing()) return screen.lift(false);
       const area = build();
-      ghorrock.fadeIn(p);
+      screen.lift();
       if (area.defended) return;
       begin(p, area);
     });
@@ -258,7 +259,8 @@ module.exports = function createHideout(api, ctx) {
     nextTicks(p, 2, () => {
       if (area.isDestroyed?.() || area.defence?.running) return;
       area.kasonde?.forceChat?.(LINES.start);
-      sender(p).sendSubInterface?.(OVERLAY_ATMOSPHERE, TIMER_OVERLAY, 1);
+      area.timerLayer = lastingLayer(p, () => sender(p).mountSubInterface?.(OVERLAY_ATMOSPHERE, TIMER_OVERLAY, 1));
+      area.timerLayer.keep();
       area.defence.running = true;
     });
   }
@@ -291,6 +293,7 @@ module.exports = function createHideout(api, ctx) {
     const d = area.defence;
     const p = area.questPlayer;
     if (!d?.running || area.defended || !p) return;
+    area.timerLayer?.keep();
     const kasonde = area.kasonde;
     if (!kasonde?.isRegistered?.()) {
       if (!kasonde?.__dt2Seen) return; // still in the add queue
@@ -357,7 +360,7 @@ module.exports = function createHideout(api, ctx) {
       removeObject(area, d.ladder); // puts the map's own ladder back
       d.ladder = null;
       if (!mapLadder) placeObject(area, LADDER, LADDER_TILE, 1, null);
-      sender(p).closeSubInterface?.(OVERLAY_ATMOSPHERE);
+      area.timerLayer?.close();
       // rsprox 1703 [2508]: dt2_stranglewood 20 -> 22.
       p.setAttribute(keys.VARDORVIS_PROGRESS, 9);
       syncNativeProgress(p);
@@ -603,7 +606,7 @@ module.exports = function createHideout(api, ctx) {
   /** The instance is going: the lock and the overlay go with it. */
   function leave(p, area) {
     lockpicking.cancel(p);
-    if (area?.defence?.running) sender(p).closeSubInterface?.(OVERLAY_ATMOSPHERE);
+    area?.timerLayer?.close();
     if (area?.defence) area.defence.running = false;
   }
 

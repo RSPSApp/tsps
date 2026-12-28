@@ -4,7 +4,7 @@
  * (two players, or one player and a dropped pet rock) the door opens from the west; from the
  * east (inside) it lets the player straight back out. Every player uses them, not only quests.
  *
- * rsprox captures (rsprox.net recordings 86, 91, 1851, 1856, 1863; rev 227, Leagues V; no
+ * rsprox captures (rsprox.net recordings 86, 91, 1768, 1851, 1856, 1863; rev 227, Leagues V; no
  * league rule touches these doors):
  *  - Drop the pet rock (inventory op 7) standing on a pad: the rock leaves the inventory, the
  *    player plays seq 827 and NPC 5983 "Pet rock" appears on that tile facing south.
@@ -16,10 +16,13 @@
  *    next tick the door opens with inviswalls (38848) on its three tiles and the player walks
  *    the two tiles west through it; 4 ticks later the door and inviswalls go back (recs 86, 91,
  *    1863).
+ *  - Open from the west without both pads held: the game message "You cannot see a way to open
+ *    this door..." and the door stays shut (rec 1768 tick 1892, rec 91 tick 6981 after the pad-held
+ *    opening closed).
  *
- * Ours (no source): Open from the west without both pads held does nothing (no capture tries
- * it); only the player who dropped a rock can Take it, and it goes back to their inventory
- * (the bank when full) when they log out; a teleport or walk-away cancels the east exit.
+ * Ours (no source): only the player who dropped a rock can Take it, and it goes back to their inventory
+ * (the bank when full) when they log out or a minigame puts their things aside, and every save
+ * has it in the inventory; a teleport or walk-away cancels the east exit.
  */
 
 const { died, landing } = require("../world/Landing");
@@ -40,6 +43,8 @@ const EXIT_SHUT_TICKS = 4;
 const WALK_ANIMATION = 819;
 const DOOR_SHAPE = 10;
 const DOOR_FACE = 1;
+/** Open from the west without both pads held (rsprox 1768 tick 1892, 91 tick 6981; rev 227, Leagues V). */
+const PADS_NOT_HELD = "You cannot see a way to open this door...";
 
 let core = null;
 /** Closed door id -> the door's south row (its pads are this row and two north). */
@@ -236,9 +241,18 @@ function openPressureDoor({ player, objectId, location }) {
     letOut(player, objectId, row);
     return true;
   }
-  if (!padsHeld(row) || !doorAt(objectId, row)) return true;
+  if (!padsHeld(row)) {
+    player.sendMessage(PADS_NOT_HELD);
+    return true;
+  }
+  if (!doorAt(objectId, row)) return true;
   openDoor(objectId, row, PAD_OPEN_TICKS, false);
   return true;
+}
+
+/** "persistence:window-items": a rock on a pad is its owner's in every save, a server stop's too (no logout runs then). */
+function savedRocks({ player, items }) {
+  for (const { owner } of rocks.values()) if (owner === player) items.push(new core.Item(PET_ROCK_ITEM, 1));
 }
 
 module.exports = {
@@ -252,5 +266,7 @@ module.exports = {
     api.onItemDropPolicy(dropPetRock);
     api.onNpcInteraction("<col=ff9040>Pet rock</col>", { Take: takePetRock });
     api.onPlayerLogout(returnRocks);
+    api.onCustomEvent("belongings:put-aside", returnRocks);
+    api.onCustomEvent("persistence:window-items", savedRocks);
   },
 };

@@ -257,10 +257,16 @@ function onPlayerLogout({ player }) {
   cleanup(player);
 }
 
+/** The player's teleport ends the automatic attempts as it starts. */
+function interactionCleared({ player, reason }) {
+  if (reason === "teleport") stopSession(player);
+}
+
 function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
   pluginApi.onObjectInteraction("Fishing Crane", { Repair: repair });
+  pluginApi.onCustomEvent("player:interaction-cleared", interactionCleared);
   pluginApi.onPlayerLogout(onPlayerLogout);
   pluginApi.onPlayerDisconnect(onPlayerLogout);
   pluginApi.onPlayerDeath(onPlayerLogout);

@@ -1,4 +1,5 @@
 const { died } = require("../../world/Landing");
+const { ownsAnywhere } = require("../../quests/OwnedItems.Quests");
 const Common = require('./Common.Whisperer');
 const { Fight } = require('./Fight.Whisperer');
 const Travel = require('./Travel.Whisperer');
@@ -162,14 +163,9 @@ function fragments() {
 function hasFragment(player) {
   return fragments().some(id => player.getInventory().contains(id));
 }
-/**
- * Held, or in any bank tab but the search tab: a banked fragment is owned, so Ketla doesn't give another. A bank
- * placeholder keeps the id at amount 0 and owns nothing.
- */
+/** Still theirs anywhere (OwnedItems.Quests.js), so Ketla doesn't give another. A bank placeholder owns nothing. */
 function ownsFragment(player) {
-  const searchTab = Common.core.Bank.BANK_SEARCH_TAB_INDEX;
-  return hasFragment(player) || (player.getBanks?.() ?? [])
-    .some((bank, tab) => tab !== searchTab && fragments().some(id => bank?.getAmount?.(id) > 0));
+  return fragments().some(id => ownsAnywhere(Common.api, player, id));
 }
 /** Desert Treasure II's Whisperer chapter answers whether this player's disturb is the quest fight. */
 function questFight(player) {
@@ -274,9 +270,11 @@ function enter(player, awakened = false) {
   });
   return true;
 }
+/** A step, walked or run: a teleport from north of the doorway (the Earth Altar is in its columns) doesn't go through it. */
+const STEP_TILES = 2;
 function doorway({ player, previous, location }) {
   const [minX, maxX, y] = Common.data.site.doorway;
-  if (!previous || entering.has(player) || location.getZ() !== 0 || previous.getY() <= y || location.getY() > y ||
+  if (!previous || previous.getDistance(location) > STEP_TILES || entering.has(player) || location.getZ() !== 0 || previous.getY() <= y || location.getY() > y ||
     location.getX() < minX || location.getX() > maxX || player.getPrivateArea?.() || sessionOf(player) || !complete(player))
     return;
   player.getMovementQueue().reset();

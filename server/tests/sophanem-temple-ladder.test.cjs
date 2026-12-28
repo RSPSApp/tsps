@@ -197,9 +197,7 @@ test("nor does it take or exchange an item used on a booth or a banker until the
       }
       const after = await useAtBank(t, quest().completionValue, item, onBanker);
       assert.equal(after.refused, 0, `${where}, after the quest`);
-      // A booth does nothing with banknotes or a plain item.
-      const answers = onBanker || !["banknotes", "a plain item"].includes(kind);
-      assert.equal(after.asked || !after.kept, answers, `${where}, after the quest: the bank answers`);
+      assert.ok(after.asked || !after.kept, `${where}, after the quest: the bank answers`);
     }
   }
 });

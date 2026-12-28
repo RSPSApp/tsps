@@ -34,7 +34,7 @@ async function finish(t) {
   session.sendClientPacket = (packet) => { f.packets.push(Buffer.from(packet)); return send(packet); };
   const sender = f.player.getPacketSender();
   const jingle = sender.sendJingle.bind(sender);
-  sender.sendJingle = (id, ...rest) => { f.jingles.push([f.tick, id]); return jingle(id, ...rest); };
+  sender.sendJingle = (id, ...rest) => { f.jingles.push([f.tick, id, ...rest]); return jingle(id, ...rest); };
   const npc = h.spawn(f, h.core.NpcIdentifiers.LORD_TROBIN_ARCEUUS_2, TROBIN);
   await h.talk(f, npc);
   for (let i = 0; i < 40 && h.shown(f); i++) await h.continueLine(f);
@@ -52,7 +52,7 @@ test("the scroll comes with his last thanks: live's lines, the altar at zoom 400
   const sent = (packet) => f.packets.filter((entry) => entry.equals(Buffer.from(packet))).length;
   assert.equal(sent(encodeWidgetSetItem(SCROLL_MODEL, ALTAR, 400)), 1);
   assert.equal(sent(encodeWidgetSetPosition(SCROLL_MODEL, 78, 128)), 1);
-  assert.deepEqual(f.jingles, [[f.tick, JINGLE]]);
+  assert.deepEqual(f.jingles, [[f.tick, JINGLE, 9955]]);
   assert.deepEqual([7856, 7857].map((id) => f.player.getPacketSender().getVarbit(id)), [14, 1]);
   assert.deepEqual([COINS, PAGE_ITEM].map((id) => f.player.getInventory().getAmount(id)), [2000, 1]);
   assert.equal(h.shown(f), null, "nothing more until it is closed");

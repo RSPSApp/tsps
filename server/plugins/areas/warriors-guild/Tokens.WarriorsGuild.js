@@ -81,6 +81,15 @@ function payTokens(event) {
   event.handled = true;
 }
 
+/** Ajjat's transcript doesn't say what happens with no room for the tokens: he refuses as his Claim-Tokens option does. */
+function refuseWithoutRoom(choice) {
+  const { player, npc, npcId, option } = choice;
+  if (npcId !== Guild.NPCS.AJJAT || option !== "May I claim my tokens please?") return;
+  if (Guild.ledger(player) <= 0 || Guild.hasRoom(player)) return;
+  choice.end = true;
+  claimTokens({ player, npc });
+}
+
 function pick(player, male, female) {
   return player.getAppearance().isMale() ? male : female;
 }
@@ -118,6 +127,7 @@ module.exports = function attachTokens(api) {
   api.persistAttribute(Guild.LEDGER_ATTRIBUTE);
   for (const name of CLAIM_FROM) api.onNpcInteraction(name, { "Claim-Tokens": claimTokens });
   api.onNpcDialogueCondition(tokenCondition);
+  api.onCustomEvent("npc-dialogue:choice", refuseWithoutRoom);
   api.onCustomEvent("npc-dialogue:action", payTokens);
   api.onCustomEvent("npc-dialogue:line", fillGuildBlanks);
 };

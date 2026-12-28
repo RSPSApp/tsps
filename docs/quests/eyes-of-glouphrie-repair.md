@@ -10,7 +10,7 @@ From four public rsprox.com recordings on normal worlds, revision 243, which agr
 | [0854cee5](https://rsprox.com/recordings/0854cee583594b4780c42e46a87c517e/?from=2022&to=2073#t2059) | 2026-12-02 | 2024, 2031 | 2055 | 2059-2071 |
 
 - **The glue.** Grinding the mud rune: a spam line, "You grind the mud runes into a powder.", animation 364 and sound 2608, all on the
-  click. Mixing it in: the transcript's line and sound 2611. The powder takes the rune's slot and the glue the bucket's.
+  click. Mixing it in: the transcript's line and sound 2611. The powder takes the rune's slot and the glue takes the lower of the two ingredient slots. At tick 2031 in 0854cee5, powder in slot 0 and sap in slot 9 become glue in slot 0. At tick 1590 in dcbee996, powder in slot 8 and sap in slot 6 become glue in slot 6. These changes leave placement with earlier inventory gaps unproven.
 - **The damage.** The first click on the broken machine tells the damage in three message boxes, also with every part in the
   inventory (all four players had them). In 0854cee5 that click is on the levers beside it (17280), which share the option.
 - **The repair**, counted from the click's message: animation 3676 with sound 938 on ticks 1, 5 and 9, a step east on tick 1

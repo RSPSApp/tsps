@@ -407,7 +407,7 @@ export class DamageFormulas {
 
         const player = entity.getAsPlayer();
         const equipmentPermille = Math.round(
-            (BonusManager.against(player, target ?? hitTargetOf(entity)).getOtherBonus()[BonusManager.MAGIC_STRENGTH] ?? 0) * 10
+            (BonusManager.against(player, target ?? hitTargetOf(entity), spell).getOtherBonus()[BonusManager.MAGIC_STRENGTH] ?? 0) * 10
         );
         const prayerPermille = DamageFormulas.magicDamagePrayerPermille(player);
 

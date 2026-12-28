@@ -127,6 +127,7 @@ import type { WebGPUMapSquare } from "../WebGPUMapSquare";
 import type { WebGPURenderer } from "../WebGPURenderer";
 import type { WebGLMapSquare } from "../../WebGLMapSquare";
 import { shouldRenderServerNpc } from "../actors/actorPacking";
+import { visibleMapArea } from "../../MapAreas";
 import { isMapWithinRenderDistance, getMapZoneDistanceFromPoint } from "../../render/draw2";
 import { selectRoofCutaway } from "../../render/camera/roofCutaway";
 import { computeWebGPURoofPlaneLimit, resolveWebGPURenderDistance } from "../frameConfig";
@@ -261,6 +262,7 @@ export class OverlayHost {
             this.renderer.worldEntityForMap(map as unknown as WebGPUMapSquare)?.transform;
         this.sceneRaycaster.deckToWorldProvider = (entityIndex, fineX, fineY) =>
             projectDeckToWorld(this.renderer, entityIndex, fineX, fineY);
+        this.sceneRaycaster.mapAreaProvider = () => visibleMapArea(this.renderer);
         this.sceneRaycaster.fogShapeProvider = () => ({
             fogEnd: this.renderer.frameFogEnd,
             fogHeight: this.renderer.frameFogHeight,

@@ -223,9 +223,10 @@ test("Armadyl Eye keeps the captured flat 41 -> 75", () => {
     isPlayer: () => true,
     getAsPlayer: () => player,
     performAnimation: () => {},
-    getLocation: () => ({ getDistance: () => 8 }),
+    isSpecialActivated: () => true,
+    getLocation: () => ({ getDistance: () => 8, getZ: () => 0 }),
   };
-  const target = { getLocation: () => ({ getX: () => 0 }) };
+  const target = { isNpc: () => true, getLocation: () => new Location(0, 0, 0) };
   registered.combatMethod.start(character, target);
   assert.deepEqual(launched[0].slice(2), [301, 41, 75, 38.75, 36.5], "RSProx 3277 at 7 and 8 tiles");
 });
@@ -271,10 +272,12 @@ test("Concentrated Shot fires the equipped javelin, and its burst lands with it"
     isPlayer: () => true,
     getAsPlayer: () => player,
     performAnimation: () => {},
-    getLocation: () => ({ getX: () => 0, getY: () => 0, getDistance: () => distance }),
+    isSpecialActivated: () => true,
+    getLocation: () => new Location(0, 0, 0),
   };
   const target = {
-    getLocation: () => ({ getX: () => distance, getY: () => 0 }),
+    isNpc: () => true,
+    getLocation: () => new Location(distance, 0, 0),
     performGraphic: (graphic) => graphics.push(graphic),
   };
 

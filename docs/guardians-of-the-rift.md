@@ -215,8 +215,10 @@ Ticks from the rift opening:
 - **Workbench, Work-at:** each tick the `gotr_chisel_essence` animation, sound 2586, one fragment
   out and one essence in, and Crafting XP of level/10 (1 to 5, Wiki). It stops with "You have no
   more guardian fragments to combine." or a full inventory (mesbox "Your inventory is too full to
-  hold any more essence.", sound 2277). With no fragments: objectbox with the fragments, "You'll
-  need at least one guardian fragment to craft guardian essence."
+  hold any more essence.", sound 2277). The last fragment leaves its own slot to the essence, so it
+  needs no free one ([566](https://rsprox.net/download/566), rev 227, Leagues V, t1259-1261). With no
+  fragments: objectbox with the fragments, "You'll need at least one guardian fragment to craft guardian
+  essence."
 - **Rubble, Climb:** `death_human_climbing_down` (delay 10); a tick later a 4-tile exactmove
   over 90 cycles (3633 <-> 3637, y 9503, facing west) with sound 2454 x6 (delay 19), and sound
   2455 on landing. Wiki: 56 Agility, unboostable. The refusal ("You need an Agility level of 56
@@ -246,9 +248,26 @@ Ticks from the rift opening:
     pouch.", "There are forty guardian essences in this pouch.", "You do not have any free space in
     your inventory.", "Your pouch has decayed through use."
   - The colossal pouch holds 8/16/27/40 at 25/50/75/85 Runecraft (Wiki).
-  - Decay is simplified from the Wiki. A pouch decays after about 270/261/120/320 essence stored
-    (medium, large, giant, colossal), never while a Runecraft or max cape is worn. A decayed pouch
-    holds 3/7/9/35 until repaired.
+  - Decay follows the Wiki's table (Essence pouch, Degrading): each pouch keeps a count, holds less at
+    each step of it and is gone at the last, unless it is repaired. Nothing wears while a Runecraft or
+    max cape or a redwood abyssal lantern is worn.
+    - Medium: 3 from 400, gone at 800. Large: 7, 5 and 3 from 400, 600 and 800, gone at 1,000. Giant: 9, 8,
+      7, 6, 5 and 3 from 200, 300, 400, 600, 800 and 1,000, gone at 1,200. Colossal: 35, 30, 25, 20, 15, 10
+      and 5 from 320, 565, 745, 870, 950, 995 and 1,015, gone at 1,020; below 85 Runecraft its steps scale
+      with what it holds intact.
+    - Essence goes in one at a time. An intact medium, large or giant pouch's count rises by 0 to 3 at
+      random for each; a decayed one's by the essence already in it, 0 for the first and 1 for the second
+      (rsprox 243/975766 ticks 3115, 3484 and 4461, 243/975910, 243/921788 ticks 5007 and 7463). Filled to
+      the top each time, a medium pouch lasts about 667 essence, a large or giant one about 633. The
+      colossal pouch counts one an essence (ours: no recording shows its count move).
+    - **Recorded difference:** essence a pouch can't hold any more at a step goes to the inventory, and
+      what doesn't fit there falls to the ground, for the player alone and never public, for 200 ticks:
+      rsprox 243/920861 tick 5490 (revision 243, a normal world, large pouch) and 227/1840 tick 11152
+      (revision 227, a Leagues world, colossal pouch; the mode doesn't change this). The Wiki says "all
+      excess essence will be lost" when it doesn't fit.
+    - A pouch that decays or is repaired keeps its inventory slot. A new pouch starts unworn, whatever
+      became of an earlier one. Ours: the last step, its line ("Your pouch has decayed completely and falls
+      apart.") and its essence coming back as at the other steps.
   - Leaving the game empties guardian essence from every pouch (`colossal_essence_pouch` went to
     0 on leaving in the capture).
 
@@ -308,7 +327,7 @@ Ticks from the rift opening:
     crafted or spent ("Not enough space in your inventory."), as at the ordinary altars. One essence frees
     one slot, and they need two when neither is held.
   - With "Rune-picking behaviour" on, a rune pouch that holds the rune and has room for all of them takes
-    the runes (Wiki: Rune pouch), so in a full pack only the stones need a slot.
+    the runes (Wiki: Rune pouch), combination runes too, so in a full pack only the stones need a slot.
 - **Combination and aether runes (Wiki: Guardians of the Rift, Combination runes):** a rune, talisman or
   catalyst used on the altar crafts as it does outside ([runecrafting.md](runecrafting.md#combination-and-aether-runes)),
   with guardian essence before any other.
@@ -601,8 +620,8 @@ recording (the first menu there was closed by opening the bank); the Wiki ends t
   - His transcript's lantern: 1,500 pearls in the inventory buy an abyssal lantern (Wiki).
 - **Apprentice Cordelia** (her transcript; the opening line is captured):
   - 25 pearls unlock the repairs (`gotr_cordelia_repair_pouch`, which gives her the Repair
-    option). Each repair then costs 1 pearl and repairs every decayed pouch. Both take pearls from
-    the inventory: a refused purchase leaves them untouched.
+    option). Each repair then costs 1 pearl and repairs every decayed pouch, those in the bank too
+    (Wiki: Essence pouch). Both take pearls from the inventory: a refused purchase leaves them untouched.
   - The Repair option's chat lines are ours.
 - **Chatter:** Tamara and Cordelia say the captured lines during a game, every 25-50 ticks (ours).
 - **Not built:** Tamara's barrier lock (themed worlds only), and the spotanim of the lantern's logs that give

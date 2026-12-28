@@ -15,6 +15,7 @@
  */
 const Common = require("./Common.Scurrius");
 const Fight = require("./Fight.Scurrius");
+const { attackWeaponId } = require("../../combat/effects/AttackWeapon");
 
 const SIT_RAT = "Sit Rat";
 const PERFECT = "Perfect Scurrius";
@@ -54,6 +55,15 @@ function onHitResolved({ attacker, target, hit }) {
   }
 }
 
+/** Each hitsplat of a player's hit on him -> the weapon it was made with. Other damage (a thrall's, recoil) has none. */
+const blowWeapons = new WeakMap();
+
+function noteBlow({ npc, hit }) {
+  if (!Common.isScurrius(npc) || !hit?.getAttacker?.()?.isPlayer?.()) return;
+  const weapon = attackWeaponId(hit);
+  for (const splat of hit.getHits?.() ?? []) blowWeapons.set(splat, weapon);
+}
+
 /**
  * Damage taking a private Scurrius to 0 hitpoints (Mobile.decrementHealth, after his hitpoints
  * are set): the killing hit, the only one that can, since a dead NPC loses no more health.
@@ -62,8 +72,7 @@ function onDamageApplied({ target, hit }) {
   if (!Common.isScurrius(target) || Common.isPublic(target) || !(target.getHitpoints?.() <= 0)) return;
   const killer = hit?.getSource?.();
   if (!killer?.isPlayer?.()) return;
-  const weapon = killer.getEquipment?.()?.get(core.Equipment.WEAPON_SLOT)?.getId?.();
-  if (Fight.ratbaneIds().has(weapon)) complete(killer, SIT_RAT);
+  if (Fight.ratbaneIds().has(blowWeapons.get(hit))) complete(killer, SIT_RAT);
 }
 
 /** The rubble landing on a player (Fight.stomp). */
@@ -98,6 +107,7 @@ function onNpcDeath({ npc, killer, damagers }) {
 function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
+  api.onNpcHitModify(noteBlow);
   api.onCombatHitResolved(onHitResolved);
   api.onNpcDeath(onNpcDeath);
   api.onCustomEvent("scurrius:rockfall-hit", onRockfall);

@@ -24,6 +24,7 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   const { Skill, Item, ItemIdentifiers, NpcIdentifiers, Animation, Graphic, Location, TaskManager, CountdownTask,
     ItemStatementDialogue, Sounds } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { hold: keepForLogin } = require("../../interface/WindowItems");
 
   const PAGE = "Big Chompy Bird Hunting";
   const RANTZ_PAGE = "Rantz";
@@ -553,7 +554,8 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
 
   /**
    * The raw chompy back from a roast that lost its seasonings, never lost (review on #6201): the pack if it
-   * fits, else the player's tile, or the bank when logging out (the tile then if the bank can't take it).
+   * fits, else the player's tile, or the bank when logging out (the tile then if the bank can't take it). An Ultimate
+   * Ironman has no bank: theirs waits beside the pack for the next login (OpenWindowItems).
    * Ours: no capture shows a roast without its seasonings.
    */
   function refundRawChompy(player, loggingOut) {
@@ -564,6 +566,10 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     }
     if (loggingOut) {
       const { Bank } = api.core;
+      if (Bank && !Bank.takesDeliveries(player)) {
+        keepForLogin(player, [raw]);
+        return;
+      }
       const bank = Bank && player.getBank?.(Bank.getTabForItem(player, RAW_CHOMPY));
       const before = bank?.getAmount?.(RAW_CHOMPY) ?? 0;
       bank?.add?.(new Item(RAW_CHOMPY, 1), false);
@@ -1010,8 +1016,9 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
   function handleItemOnNpc(event) {
     const npcId = event.npcId ?? event.target?.getId?.();
     if (npcId === SWAMP_TOAD && [OGRE_BELLOWS_1, OGRE_BELLOWS_2, OGRE_BELLOWS_3].includes(event.itemId)) {
-      inflateToad({ ...event, npc: event.npc ?? event.target });
-      if (inflating.has(event.npc ?? event.target)) event.handled = true;
+      const toad = { ...event, npc: event.npc ?? event.target };
+      inflateToad(toad);
+      if (toad.handled || inflating.has(toad.npc)) event.handled = true;
       return;
     }
     if (!RANTZ_NPC_IDS.has(npcId)) return;
@@ -1355,6 +1362,7 @@ module.exports = function registerBigChompyBirdHuntingQuest(api) {
     scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: SCROLL_ITEM_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 5869,
     rewardItemLabel: "An Ogre Bow",
     otherRewards: ["Ability to make Ogre Arrows"],
     buildJournal,

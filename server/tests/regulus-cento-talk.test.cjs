@@ -105,6 +105,7 @@ test("his menu in Fortis: the quests' questions while they are asked, and none a
     [{ twilights_promise: 50, ethically_acquired_antiquities: 8 }, [YES, SUSPICIOUS, RENU, NO]], // 243/923508 tick 409
   ]) {
     const f = visitor(t, FORTIS, { quests });
+    if (expected.includes(RENU)) f.player.getPacketSender().sendVarbit(varbit("quetzal_base_appearance"), 1); // Renu is theirs
     await h.talk(f, f.regulus);
     await h.continueLine(f);
     assert.equal(h.shown(f)?.text, expected.join("|"));

@@ -341,16 +341,14 @@ class MaidenRoom extends Raid.Room {
       if (splat) {
         splat.volley.stepped = true;
         const { base, perNylo } = Shared.byMode(this.raid, SPLAT);
-        const damage = base + perNylo * this.nylosAbsorbed;
-        Shared.damage(player, damage);
+        const damage = Shared.bossHit(player, base + perNylo * this.nylosAbsorbed);
         Shared.heal(this.maiden, damage);
         const { Skill } = Shared.core();
         player.getSkillManager().decreaseCurrentLevel?.(Skill.PRAYER, Math.floor(damage / 2), 0);
         this.raid.failTask(TASK.PERFECT, `${Shared.displayName(player)} failed to dodge the blood.`);
       } else if (this.trails.has(here)) {
         const { min, max } = Shared.byMode(this.raid, TRAIL);
-        const damage = Shared.random(min, max);
-        Shared.damage(player, damage);
+        const damage = Shared.bossHit(player, Shared.random(min, max));
         Shared.heal(this.maiden, damage);
         this.raid.failTask(TASK.PERFECT, `${Shared.displayName(player)} stepped on a blood trail.`);
       }

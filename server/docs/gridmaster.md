@@ -28,6 +28,16 @@ account's Grid Master character, saved apart from its other characters. `::grid`
   task's completion as bit `id % 32` of complete var `id / 32`; script 8280 maps ids 0-51 to the
   progress varbits.
   A tile's id is its place in the grid, 0-48, row by row (script 8142).
+- What the client itself knows of the claimed perks (the spellbook, prayer, special attack,
+  Slayer and shop screens and the grid's own list of perks ask script 8284): `feature_flags_cached` (4920) bit 0, varp `event_league_relics`
+  (4910) naming the enum that gives each relic struct a bit (5737), and those bits in
+  `event_rewards_temp_9` and `_10` (4908, 4909). All 217 recordings with the varps send 15 and 5737
+  (revs 234 and 235); a finished grid is 33546175, every bit but Clue Compass's and Unnatural Selection's,
+  which no reward gives. A claim's bit comes five ticks after the click, with its
+  message (rsprox 3275 ticks 1414, 2166 and 3617). `Grid.deliver` sends it then. Ours: the server
+  grants the perk itself at the click, so a logout in between loses nothing. The combat mastery
+  scripts (7651, 7652) check bit 1 of the flags. The spellbook's redraw doesn't listen to these varps
+  and live sends nothing to refresh it (rsprox 3275 tick 14607), so an open one changes at its next redraw.
 
 ## What is built
 
@@ -65,7 +75,10 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 - **The Sage** (Sage): in the Lumbridge courtyard; hands back the Dramen staff, claimed relics'
   items, the corrupted shark and unread skill scrolls, and item rewards can be claimed beside them.
 - **Perks**: 17 are league relics of the same name (modes/leaguerelics); Perks has Bottomless Brew,
-  Exposure, Minimum Potential, Rune Saviour and Spiky Aura.
+  Exposure, Minimum Potential, Rune Saviour and Spiky Aura. Perk settings that differ by league use
+  Raging Echoes' (effect league 5): Grid Master's Production Prodigy also batches headless arrows,
+  arrows, bolts and gem-tipped bolts, darts and javelins, capped at 10 times the usual a cycle (the
+  cache reward's own text, Wiki).
 - **Reward items**: the three skill scrolls (Scrolls); the Battlehat, Thousand-Dragon Ward and
   Sunlit bracers (Items); the corrupted shark (items/data/food.json); the Gloves of the Damned
   (core Barrows); the Thunder khopesh, the dogsword and the Sunlight spear's stacks and Sol Slam (Weapons); the Devil's element
@@ -106,8 +119,9 @@ Units are in `plugins/modes/gridmaster/`; numbers and names in its `data/`.
 - **Sunlit bracers and bloodbark**: the bracers double a Blood spell's base heal; bloodbark's scale is a modifier, so its
   extra is added undoubled (`stats:heal-doubled` carries what the bracers added, `stats:heal-modifier` marks the top-up).
 - **The khopesh bolt** is centred on a large target's centre tile (rsprox 3267 tick 297) and shows its strike on every victim
-  of the 3x3 (rsprox 91). **Sol Slam** leaves an NPC another player is fighting alone in single-way land (no recording of a
-  slam outside ToB); its prayer bonus is `floor(max x (100 + 3 x prayer) / 100)`.
+  of the 3x3 (rsprox 91). What it takes counts as its caller's damage, so a bolt that is stopped counts nothing.
+  **Sol Slam** leaves an NPC another player is fighting alone in single-way land (no recording of a slam outside ToB);
+  its prayer bonus is `floor(max x (100 + 3 x prayer) / 100)`.
 - **The dogsword** is a god item for all five factions: Bandos, Armadyl, Saradomin, Zamorak and Zaros (`godwars.json`;
   Wiki: all God Wars Dungeon factions).
 - **The dogsword's Woof!**: 1 in 100 specials (ours) shout it, with the town dogs' bark (652).

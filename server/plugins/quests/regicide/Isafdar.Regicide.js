@@ -524,13 +524,16 @@ function register(api, common, talk) {
     const sizeY = definition?.getSizeY?.() ?? 1;
     const width = face % 2 === 0 ? sizeX : sizeY;
     const height = face % 2 === 0 ? sizeY : sizeX;
-    // Along the sticks' long side (t4272: three tiles x 2235-2237, crossed from 2238).
-    let first, beyond, dir;
-    if (width >= height) {
-      if (px >= location.x + width) { first = [location.x + width - 1, py]; beyond = [location.x - 1, py]; dir = "west"; }
-      else { first = [location.x, py]; beyond = [location.x + width, py]; dir = "east"; }
-    } else if (py >= location.y + height) { first = [px, location.y + height - 1]; beyond = [px, location.y - 1]; dir = "south"; }
-    else { first = [px, location.y]; beyond = [px, location.y + height]; dir = "north"; }
+    // Along the sticks' long side (t4272: three tiles x 2235-2237, crossed from 2238), towards the end further off.
+    const alongX = width >= height;
+    const [near, length, at] = alongX ? [location.x, width, px] : [location.y, height, py];
+    const forward = at < near + length - 1;
+    const tile = (v) => (alongX ? [v, py] : [px, v]);
+    const first = tile(forward ? near : near + length - 1);
+    // Trees stand against two of them (2203,3169 and 2278,3163): the crossing ends on the sticks' own last tile there.
+    const past = forward ? near + length : near - 1;
+    const beyond = api.core.RegionManager.blocked(new Location(...tile(past), z), null) ? tile(past + (forward ? -1 : 1)) : tile(past);
+    const dir = alongX ? (forward ? "east" : "west") : (forward ? "north" : "south");
     if (Math.random() < chance(agility(player), 30, 155)) {
       const path = [];
       for (let step = 1, [x, y] = [px, py]; step <= 8 && (x !== beyond[0] || y !== beyond[1]); step++) {
@@ -582,18 +585,65 @@ function register(api, common, talk) {
     common.sound(player, SOUND_EXTRA.tripwire_with_arrows, 20);
   }
 
+  const TRIPWIRE_POST = 3920;
+
+  /** The wire between the two posts: a post is stepped over by its wire (rsprox 230/2972 t20157-20162). */
+  function wireOf(object, location, z) {
+    if (object?.getId?.() === LOC.TRIPWIRE) return object;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const wire = MapObjects.get(LOC.TRIPWIRE, new Location(location.x + dx, location.y + dy, z), null);
+      if (wire) return wire;
+    }
+    return object;
+  }
+
+  /**
+   * A post clicked from beside it, off the wire's line, is first walked to (with clipping) the free tile at the end of the
+   * wire on the player's own side, so the step never goes through the post. On the line the click is as recorded
+   * (230/2972 t20157: the player already stood at the wire's end).
+   */
+  function routeToWireEnd(event) {
+    const at = event.object?.getLocation?.();
+    if (!at || !event.sourceLocation) return;
+    const z = at.getZ();
+    const wire = wireOf(event.object, { x: at.getX(), y: at.getY() }, z);
+    const wireAt = wire?.getLocation?.();
+    if (!wireAt || wire === event.object) return;
+    const alongY = (wire.getFace?.() ?? 0) % 2 === 0;
+    const span = wire.getDefinition?.()?.getSizeY?.() ?? 2;
+    const { x, y } = event.sourceLocation;
+    const [along, across, low] = alongY ? [y, x, wireAt.getY()] : [x, y, wireAt.getX()];
+    if (across === (alongY ? wireAt.getX() : wireAt.getY())) return;
+    // Both ends are tried and the one the player reaches first is taken: from a dead-end alcove only one of them can be walked
+    // to (the row or column alone would pick the other, "I can't reach that!"), as when the wire itself is clicked. A tie goes
+    // to the end on the player's own row or column; when neither can be reached the click says so.
+    const ends = (along <= low ? [low - 1, low + span] : [low + span, low - 1])
+      .map((end) => (alongY ? { x: wireAt.getX(), y: end, z } : { x: end, y: wireAt.getY(), z }));
+    const standing = ends.find((end) => end.x === x && end.y === y);
+    const player = event.player;
+    const steps = standing || !player ? 0 : api.core.PathFinder.calculateRouteToAny(player, ends.map((end) => new Location(end.x, end.y, end.z)));
+    const queue = player?.getMovementQueue?.();
+    // The route it built ends at the end it chose; the walk below starts afresh.
+    const picked = standing ?? (steps > 0 ? ends.find((end) => end.x === queue.lastDestX && end.y === queue.lastDestY) : null);
+    event.destination = picked ?? ends[0];
+  }
+
   function stepOverWire(event) {
-    const { player, location } = event;
+    const { player } = event;
     const pos = player.getLocation();
     const [px, py, z] = [pos.getX(), pos.getY(), pos.getZ()];
-    const face = event.object?.getFace?.() ?? 0;
-    const span = (event.definition ?? event.object?.getDefinition?.())?.getSizeY?.() ?? 2;
-    // The wire's two tiles lie across the path (t1815-t1819: 3152 -> 3153 -> 3154 -> 3155).
+    const wire = wireOf(event.object, event.location, z);
+    const at = wire?.getLocation?.();
+    const location = at ? { x: at.getX(), y: at.getY(), z } : event.location;
+    const face = wire?.getFace?.() ?? 0;
+    const span = (wire?.getDefinition?.() ?? event.definition)?.getSizeY?.() ?? 2;
+    // The wire's two tiles lie across the path (t1815-t1819: 3152 -> 3153 -> 3154 -> 3155). From one of the two, on over
+    // the other (230/2972 t20158-20162: 2251 -> 2252 -> 2253).
     const alongY = face % 2 === 0;
-    const near = alongY ? (py < location.y ? location.y : location.y + span - 1) : (px < location.x ? location.x : location.x + span - 1);
-    const far = alongY ? (py < location.y ? location.y + span - 1 : location.y) : (px < location.x ? location.x + span - 1 : location.x);
+    const [low, high] = alongY ? [location.y, location.y + span - 1] : [location.x, location.x + span - 1];
+    const [near, far] = (alongY ? py : px) <= low ? [low, high] : [high, low];
     const after = far + (near < far ? 1 : -1);
-    const tile = (v) => (alongY ? [px, v] : [v, py]);
+    const tile = (v) => (alongY ? [location.x, v] : [v, location.y]);
     const dir = alongY ? (near < far ? "north" : "south") : (near < far ? "east" : "west");
     const snagged = Math.random() >= chance(agility(player), 30, 155);
     common.run(player, [
@@ -655,6 +705,7 @@ function register(api, common, talk) {
 
   // ---- routing --------------------------------------------------------------------------------
   function objectRoute(event) {
+    if (event.objectId === TRIPWIRE_POST) { routeToWireEnd(event); return; }
     if (!LOC.PITFALL.includes(event.objectId)) {
       // One thicket is reached only from these clear tiles: (2303,3216) inside the small pocket north of it
       // ((2301,3215) and (2301-2304,3216), all that connects to its north landing), (2305,3213) from anywhere else.
@@ -700,7 +751,7 @@ function register(api, common, talk) {
     if (LOC.PITFALL.includes(objectId) && option === "jump") { event.handled = true; jumpLeaves(event); return; }
     if (objectId === LOC.HAND_HOLDS) { event.handled = true; climbOut(player); return; }
     if (objectId === LOC.WOODSPRING && option === "pass") { event.handled = true; passSticks(event); return; }
-    if ((objectId === LOC.TRIPWIRE || objectId === 3920) && option === "step-over") { event.handled = true; stepOverWire(event); return; }
+    if ((objectId === LOC.TRIPWIRE || objectId === TRIPWIRE_POST) && option === "step-over") { event.handled = true; stepOverWire(event); return; }
     if (LOG_BALANCES[objectId] && (!option || /cross|walk/i.test(option))) { if (crossLog(event)) event.handled = true; return; }
     if (ARANDAR_GATES.has(objectId)) { event.handled = true; passArandarGate(event); }
   }

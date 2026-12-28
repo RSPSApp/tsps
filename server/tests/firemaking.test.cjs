@@ -236,7 +236,7 @@ async function campfireHarness(t) {
   const ashes = [];
   const ground = [];
   const groundChanges = [];
-  let cycle = 0;
+  let cycle = 0, emitted;
   const api = {
     core,
     getTaskManager: () => ({ submit: t => tasks.push(t) }),
@@ -247,14 +247,19 @@ async function campfireHarness(t) {
     }),
     getItemOnGroundManager: () => ({
       getGroundItem: (_owner, id, loc) => ground.find(g => g.item.getId() === id && g.loc.equals(loc)) ?? null,
-      registerLocation: (p, item, loc) => (item.getId() === core.ItemIdentifiers.ASHES ? ashes : ground).push({ item, loc }),
+      ownedBy: () => [],
+      registerLocation(p, item, loc) {
+        const stack = { item, loc, isPendingRemoval: () => false };
+        (item.getId() === core.ItemIdentifiers.ASHES ? ashes : ground).push(stack);
+        return stack;
+      },
       deregister(g) {
         groundChanges.push({ cycle, kind: "ground-item-removed" });
         return ground.splice(ground.indexOf(g), 1);
       },
     }),
-    getWorld: () => ({ getObjects: () => [...objects] }),
-    onCanUseItem() {}, onCustomEvent() {}, emitCustomEvent() {}, emitFiremakingBlocked: () => false,
+    getWorld: () => ({ getObjects: () => [...objects], getItems: () => ground }),
+    onCanUseItem() {}, onCustomEvent() {}, emitCustomEvent: (name, event) => emitted?.(name, event), emitFiremakingBlocked: () => false,
     onPlayerDisconnect: h => { const others = hooks.disconnect; hooks.disconnect = (event) => { others?.(event); h(event); }; }, onItemOnGroundItem() {}, onItemOnNpc() {},
     onGroundItemClick: (_ids, _type, h) => hooks.groundLight = h,
     onItemOnItem: h => hooks.combine ??= h, // the logs' handler; dynamite has its own
@@ -308,7 +313,7 @@ async function campfireHarness(t) {
     Math.random = oldRandom;
   });
   return { core, I, O, inventory, loc, player, hooks, objects, ground, ashes, animations, messages, graphics,
-    tick, useLog, groundChanges, menu: () => menu, xp: () => xp, chain: () => chain,
+    tick, useLog, groundChanges, onEmit: (handler) => { emitted = handler; }, menu: () => menu, xp: () => xp, chain: () => chain,
     light() {
       hooks.combine({ player, usedItemId: I.TINDERBOX, usedWithItemId: I.LOGS });
       tick(4);
@@ -447,6 +452,15 @@ test("a hit stops the lighting animation a tick before the fire catches (rsprox 
   assert.deepEqual(h.messages, ['You attempt to light the logs.', 'The fire catches and the logs begin to burn.']);
 });
 
+// rsprox 227/00102 t5927 and 227/00095 t4369: the fire's line, then the diary task's.
+test("the fire's line comes before the lines of what it completes", async t => {
+  const h = await campfireHarness(t);
+  h.onEmit((name) => { if (name === 'firemaking:success') h.messages.push('completed'); });
+  h.hooks.combine({ player: h.player, usedItemId: h.I.TINDERBOX, usedWithItemId: h.I.LOGS });
+  h.tick(4);
+  assert.deepEqual(h.messages, ['You attempt to light the logs.', 'The fire catches and the logs begin to burn.', 'completed']);
+});
+
 test("the player steps off the log with the animation reset, and the fire catches a tick later behind them (rsprox 1035, 1098, 1108)", async t => {
   const h = await campfireHarness(t);
   const steps = [];
@@ -475,8 +489,9 @@ test("the player steps off the log with the animation reset, and the fire catche
 test("lighting an adjacent ground log uses the player's admitted position", async t => {
   const h = await campfireHarness(t);
   const tile = h.loc.clone().addX(1);
-  h.ground.push({ item: new core.Item(h.I.LOGS, 1), loc: tile });
-  const event = { player: h.player, groundItemId: h.I.LOGS,
+  const groundItem = { item: new core.Item(h.I.LOGS, 1), loc: tile, isPendingRemoval: () => false };
+  h.ground.push(groundItem);
+  const event = { player: h.player, groundItem, groundItemId: h.I.LOGS,
     location: { x: tile.getX(), y: tile.getY(), z: tile.getZ() }, handled: false };
   h.hooks.groundLight(event);
   assert.equal(event.handled, true, "adjacent ground log admitted");

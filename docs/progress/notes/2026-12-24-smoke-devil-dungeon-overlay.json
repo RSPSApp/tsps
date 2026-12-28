@@ -1,9 +1,0 @@
-{
-  "item": "Bosses/Thermonuclear smoke devil",
-  "note": "2026-12-24, branch fix/cave-visuals: the smoke overlay (smokeoverlay 313) shows in the Smoke Dungeon and the Smoke Devil Dungeon, mask or not, and the Smokey well's and Smoky cave's Smoke option hides it or brings it back with live's chat menu (rsprox 3009; Leagues VI 1161, 4099; the cave's choice in varbit slayer_smoke_toggle). Breive now warns a player entering the Smoky cave without a facemask, gas mask or Slayer helmet, then offers \"Enter anyway.|Stay outside.\" as live does (Leagues VI 1161, rev 226 1654). On a world without the Slayer plugin the cave's choice is a saved attribute. Verified by server/tests/smoke-overlay.test.cjs. Statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/world/SmokeOverlay.plugin.js",
-    "server/plugins/world/AtmosphereOverlay.js",
-    "server/tests/smoke-overlay.test.cjs"
-  ]
-}

@@ -3,7 +3,7 @@ const os = require("node:os");
 const path = require("node:path");
 const fs = require("node:fs");
 const { fork } = require("node:child_process");
-const { resolveAccess, originAllowed } = require("../plugins/tools/worldadmin/Access.WorldAdmin");
+const { resolveAccess, localOnlyMessage, originAllowed } = require("../plugins/tools/worldadmin/Access.WorldAdmin");
 const { createRequestHandler, HttpError, send } = require("../plugins/tools/worldadmin/Http.WorldAdmin");
 const { playerRoutes } = require("../plugins/tools/worldadmin/Players.WorldAdmin");
 const { readPluginZip, downloadPluginRelease, savePluginZip, deletePluginZip } = require("../plugins/tools/worldadmin/PluginZip.WorldAdmin");
@@ -250,6 +250,8 @@ if (process.argv[2] === "--runner") {
     const tokenSource = access.tokenSource === "env" ? "WORLD_ADMIN_TOKEN" : path.relative(process.cwd(), tokenFile);
     const origin = page.secure ? `https://${access.loopback ? "localhost" : page.host}` : "http://localhost";
     console.info(`[local-panel] ${origin}:${server.address().port}/?token=<token from ${tokenSource}>`);
+    const localOnly = localOnlyMessage(access, server.address().port);
+    if (localOnly) console.info(`[local-panel] ${localOnly}`);
     start();
   });
   process.on("exit", () => fs.rmSync(temporary, { recursive: true, force: true }));

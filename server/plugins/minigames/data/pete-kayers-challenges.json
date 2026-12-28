@@ -8,6 +8,60 @@
   "arenaPete": "pvptut_tutor_instance",
   "claimTotalLevel": 750,
   "noRoomMessage": "You don't have enough inventory space.",
+  "loadouts": {
+    "spellbooks": 4389,
+    "startingSpellbook": 1,
+    "standardShownBy": 4,
+    "discardSound": 2381,
+    "wornSlots": { "hat": 0, "back": 1, "front": 2, "rhand": 3, "torso": 4, "lhand": 5, "legs": 7, "hands": 9, "feet": 10, "ring": 12, "quiver": 13 },
+    "tabs": [
+      {
+        "name": "expert", "letter": "a", "items": 6002, "limits": 5999, "spellbookVarbits": ["pvptut_loadout_a_spellbook", "pvptut_loadout_c_spellbook"],
+        "starts": {
+          "worn": { "hat": "br_torva_helm", "back": "br_ma2_guthix_cape", "front": "br_enchanted_onyx_amulet", "rhand": "br_sotd", "torso": "br_masori_body_fortified", "lhand": "br_dragonfire_shield", "legs": "br_masori_chaps_fortified", "hands": "br_hundred_gauntlets_level_10", "feet": "br_avernic_treads", "ring": "br_lightbearer", "quiver": "br_dragon_bolts_enchanted_opal" },
+          "inventory": [
+            "br_4doserangerspotion", "br_4dose2combat", "br_4dose2restore", "br_4dose2restore",
+            "br_anglerfish", "br_shark", "br_4dosepotionofsaradomin", "br_tbwt_cooked_karambwan",
+            "br_shark", "br_shark", "br_4dosepotionofsaradomin", "br_tbwt_cooked_karambwan",
+            "br_virtus_legs", "br_noxious_halberd", "br_4dosepotionofsaradomin", "br_shark",
+            "br_virtus_top", "br_zaryte_xbow", "br_shark", "br_shark",
+            "br_elidinis_ward_fortified", "br_voidwaker", "br_shark", "br_shark",
+            "br_mithril_seed", "br_shark", "br_shark", "br_rune_replacement"
+          ]
+        }
+      },
+      {
+        "name": "intermediate", "letter": "b", "items": 6003, "limits": 5999, "spellbookVarbits": ["pvptut_loadout_b_spellbook"],
+        "starts": {
+          "worn": { "hat": "br_fris_kingly_helm", "back": "br_ma2_saradomin_cape", "front": "br_enchanted_onyx_amulet", "rhand": "br_sotd", "torso": "br_mystic_body", "lhand": "br_blessed_spirit_shield", "legs": "br_mystic_legs", "hands": "br_hundred_gauntlets_level_10", "feet": "br_dragon_boots", "ring": "br_lightbearer", "quiver": "br_dragon_bolts_enchanted_opal" },
+          "inventory": [
+            "br_4doserangerspotion", "br_4dose2combat", "br_4dose2restore", "br_4dose2restore",
+            "br_anglerfish", "br_shark", "br_4dosepotionofsaradomin", "br_tbwt_cooked_karambwan",
+            "br_shark", "br_shark", "br_4dosepotionofsaradomin", "br_tbwt_cooked_karambwan",
+            "br_barrows_verac_legs", "br_abyssal_tentacle", "br_4dosepotionofsaradomin", "br_shark",
+            "br_barrows_karil_body", "br_dragon_parryingdagger", "br_shark", "br_shark",
+            "br_xbows_crossbow_dragon", "br_dragon_claws", "br_shark", "br_shark",
+            "br_mithril_seed", "br_shark", "br_shark", "br_rune_replacement"
+          ]
+        }
+      },
+      {
+        "name": "combo", "letter": "c", "items": 6004, "limits": 6000, "spellbookVarbits": [],
+        "starts": {
+          "worn": {},
+          "inventory": [
+            "br_shark", "br_1dosepotionofsaradomin", "br_tbwt_cooked_karambwan", "br_shark",
+            "br_shark", "br_1dosepotionofsaradomin", "br_tbwt_cooked_karambwan", "br_1dosepotionofsaradomin",
+            "br_shark", "br_1dosepotionofsaradomin", "br_tbwt_cooked_karambwan", "br_tbwt_cooked_karambwan",
+            "br_shark", "br_1dosepotionofsaradomin", "br_tbwt_cooked_karambwan", "br_shark",
+            "br_shark", "br_1dosepotionofsaradomin", "br_tbwt_cooked_karambwan", "br_1dosepotionofsaradomin",
+            "br_shark", "br_1dosepotionofsaradomin", "br_tbwt_cooked_karambwan", "br_tbwt_cooked_karambwan",
+            "br_shark", "br_1dosepotionofsaradomin", "br_tbwt_cooked_karambwan", "pvptut_combo_eating_supply_crate"
+          ]
+        }
+      }
+    ]
+  },
   "outside": {
     "npc": "pvptut_tutor",
     "callEvery": [20, 34],
@@ -22,7 +76,7 @@
     }
   },
   "invite": { "text": "When you're ready, stand next to me!", "everyTicks": 12 },
-  "bestScores": ["pvptut_prayer_switching_highest_count", "pvptut_combo_eating_highest_count", "pvptut_special_attack_highest_count"],
+  "bestScores": ["pvptut_prayer_switching_highest_count", "pvptut_combo_eating_highest_count", "pvptut_special_attack_highest_count", "pvptut_gear_switch_highest_count"],
   "challenges": {
     "pvptut_prayer": {
       "complete": "pvptut_prayer_complete",
@@ -43,7 +97,19 @@
       "complete": "pvptut_special_attack_complete",
       "claimed": "pvptut_special_attack_rewards_claimed",
       "rewards": [["blighted_4dose2restore", 20]]
-    }
+    },
+    "pvptut_gear_switch": {
+      "complete": "pvptut_gear_switch_complete",
+      "claimed": "pvptut_gear_switch_rewards_claimed",
+      "rewards": [["blighted_4dose2restore", 20]]
+    },
+    "pvptut_vengeance": {
+      "complete": "pvptut_vengeance_complete",
+      "claimed": "pvptut_vengeance_rewards_claimed",
+      "rewards": [["blighted_sack_vengeance", 100]]
+    },
+    "pvptut_boss_medium": { "complete": "pvptut_boss_medium_complete", "wins": "pvptut_score_medium_boss_highscore", "vouchers": 2 },
+    "pvptut_boss_expert": { "complete": "pvptut_boss_expert_complete", "wins": "pvptut_score_expert_boss_highscore", "vouchers": 5, "claimed": "fabric_claimed", "rewards": [["pvptut_fabric", 1]] }
   },
   "locks": { "type": 3, "basics": 6, "basicsAfterMedium": 5, "medium": "pvptut_boss_medium_complete", "needsMedium": "pvptut_boss_expert",
     "count": ["pvptut_prayer_complete", "pvptut_freeze_complete", "pvptut_special_attack_complete", "pvptut_gear_switch_complete", "pvptut_combo_eating_complete", "pvptut_vengeance_complete"] },
@@ -81,7 +147,6 @@
     ]
   },
   "combo": {
-    "kitEnum": 6008,
     "crate": "pvptut_combo_eating_supply_crate",
     "partner": "pvptut_combo_eating_npc_agsmaul_spec",
     "restTicks": 8,
@@ -250,7 +315,6 @@
   },
   "special": {
     "kitEnum": 6015,
-    "leftOut": ["br_rune_replacement"],
     "stack": 10000,
     "combo": ["br_ags", "br_granite_maul"],
     "comboTicks": 3,
@@ -303,19 +367,58 @@
     ],
     "practice": {
       "partner": "Kevin",
-      "roam": { "everyTicks": 4, "tiles": 3 },
-      "ask": {
-        "explain": "Can you explain the scenario?",
-        "training": "Can I start the extended training?",
-        "stay": "I'd like to keep practising.",
-        "leave": "Let me leave."
+      "foes": [["pvptut_sa_npc_partner_extra", [2660, 5930]]],
+      "reaction": 1,
+      "spellbook": "LUNAR",
+      "runePouch": "br_rune_replacement",
+      "fighters": {
+        "entries": [
+          ["pvptut_sa_npc_partner_8", [2665, 5931], ["slash", "slash", "slash", "godsword"]],
+          ["pvptut_sa_npc_partner_9", [2665, 5928], ["cut", "cut", "cut", "voidwaker"]]
+        ],
+        "blows": {
+          "slash": { "style": "MELEE", "damage": [0, 25], "ticks": 6, "anim": 7045 },
+          "cut": { "style": "MELEE", "damage": [0, 25], "ticks": 4, "anim": 390 }
+        },
+        "firstTicks": 3,
+        "patience": 16
       },
+      "roam": { "everyTicks": 4, "tiles": 3 },
       "opening": [["pvptut_tutor_instance", "Good luck...", "overhead"]],
-      "notYet": "Finish Pete's challenge first.",
       "starts": "Your sparring partner starts to defend himself.",
       "stops": "Your sparring partner stops defending himself.",
       "prayers": ["Your sparring partner will use prayers.", "Your sparring partner won't use prayers."],
       "movement": ["Your sparring partner will move around.", "Your sparring partner will stand still."]
+    },
+    "showcase": {
+      "names": ["Daniel", "Rowenna", "Adam", "Kimmie", "Jack", "Kate"],
+      "weaponSlot": 7,
+      "turnTicks": 12,
+      "readyAt": 6,
+      "pairs": [
+        [
+          { "npc": "pvptut_sa_npc_showcase_1", "tile": [2653, 5928], "combination": [[0, "godsword", 27649], [1, "maulTwice", 5410]] },
+          { "npc": "pvptut_sa_npc_showcase_2", "tile": [2654, 5928], "combination": [[0, "maulTwice", 5410], [1, "godsword", 42644]] }
+        ],
+        [
+          { "npc": "pvptut_sa_npc_showcase_3", "tile": [2667, 5926], "combination": [[0, "claws", 29191], [2, "maul", 5410]] },
+          { "npc": "pvptut_sa_npc_showcase_4", "tile": [2668, 5926], "combination": [[0, "darkBow", 26279], [1, "thrownaxe", 32672]] }
+        ],
+        [
+          { "npc": "pvptut_sa_npc_showcase_5", "tile": [2660, 5924], "combination": [[0, "whip", 5409], [4, "dagger", 539]] },
+          { "npc": "pvptut_sa_npc_showcase_6", "tile": [2661, 5924], "combination": [[0, "whip", 5409], [4, "dagger", 42626]] }
+        ]
+      ],
+      "moves": {
+        "godsword": { "anim": 7045, "lands": 1, "hits": [50] },
+        "maul": { "anim": 1667, "spot": [340, 100], "lands": 1, "hits": [40] },
+        "maulTwice": { "anim": 1667, "spot": [340, 100], "lands": 1, "hits": [40, 40] },
+        "claws": { "anim": 7514, "spot": [1171, 0], "lands": 1, "hits": [40, 20, 10, 10] },
+        "darkBow": { "lands": 3, "hits": [48, 48] },
+        "thrownaxe": { "lands": 2, "hits": [40] },
+        "whip": { "anim": 1658, "lands": 1, "hits": [45] },
+        "dagger": { "anim": 1062, "spot": [252, 100], "lands": 1, "hits": [35, 35] }
+      }
     },
     "overhead": {
       "boast": "You can't kill me!",
@@ -335,6 +438,351 @@
       "seen": "He saw your weapon before the attack! Try again."
     }
   },
+  "gear": {
+    "partner": { "MELEE": "pvptut_gear_switch_npc_melee", "RANGED": "pvptut_gear_switch_npc_ranged", "MAGIC": "pvptut_gear_switch_npc_magic" },
+    "sets": {
+      "MELEE": ["br_barbassault_penance_fighter_torso", "br_rune_platelegs", "br_abyssal_whip"],
+      "RANGED": ["br_blackdhide_body", "br_blackdhide_chaps", "br_xbows_crossbow_runite"],
+      "MAGIC": ["br_mystic_body", "br_mystic_legs", "br_sotd"]
+    },
+    "counters": { "MELEE": "MAGIC", "RANGED": "MELEE", "MAGIC": "RANGED" },
+    "stages": [
+      {
+        "goal": 1,
+        "look": "RANGED",
+        "talk": [
+          ["pvptut_tutor_instance", "Greetings! In this scenario, you'll master gear switching."],
+          ["pvptut_tutor_instance", "First of all, you'll need to change gear to a style that your opponent is not praying against. Good luck!"]
+        ],
+        "hint": "Use a style that counters your opponent!",
+        "praise": {
+          "MELEE": "Excellent! Melee gear is optimal against ranged gear.",
+          "MAGIC": "Well done! You used magic against your opponent's ranged prayer."
+        }
+      },
+      {
+        "goal": 8,
+        "ticks": 10,
+        "talk": [
+          ["pvptut_tutor_instance", "Well done! Now your opponent will start to change their gear and prayer. Make sure you switch to the correct gear to counter that when attacking them."]
+        ]
+      },
+      {
+        "goal": 8,
+        "ticks": 7,
+        "talk": [
+          ["pvptut_tutor_instance", "Excellent! Now faster!", "overhead"]
+        ]
+      },
+      {
+        "goal": 8,
+        "ticks": 10,
+        "triangle": true,
+        "talk": [
+          ["pvptut_tutor_instance", "Well done! Now to make it more tricky, you need to attack while respecting the combat triangle."],
+          ["pvptut_tutor_instance", "Magic counters melee, melee counters range, and range counters magic. Should be simple enough?"]
+        ]
+      },
+      {
+        "goal": 8,
+        "ticks": 7,
+        "triangle": true,
+        "talk": [
+          ["pvptut_tutor_instance", "Excellent! Carry on!", "overhead"]
+        ]
+      }
+    ],
+    "won": [
+      ["pvptut_tutor_instance", "Excellent work! You've mastered switching to the correct gear to counter your opponent and have completed the challenge!"],
+      ["pvptut_tutor_instance", "If you want to keep practicing, you can change the speed of their gear changes by asking them nicely."],
+      ["pvptut_tutor_instance", "Speak to me when you're ready to call it a day."]
+    ],
+    "practice": {
+      "partner": "Sparring partner",
+      "fastest": 6,
+      "slowest": 12,
+      "faster": ["Your sparring partner will change his gear faster.", "Your sparring partner can't change his gear any faster."],
+      "slower": ["Your sparring partner will change his gear slower.", "Your sparring partner won't change his gear any slower."]
+    },
+    "overhead": {
+      "slow": "Too slow! Streak reset.",
+      "partial": "You need to switch to a full set of gear. Streak reset.",
+      "wrong": "Wrong gear. Streak reset.",
+      "counter": "Use the counter gear!",
+      "praise": ["Go on!", "Perfect!", "Great job!", "Nice one!", "Lovely!", "Well done!", "Great switches!", "You're doing it!", "Speedy!"]
+    }
+  },
+  "vengeance": {
+    "cooldownSeconds": 5,
+    "spellbook": "LUNAR",
+    "togetherTicks": 4,
+    "reaction": 2,
+    "firstTicks": 5,
+    "warnTicks": 3,
+    "windupTicks": 4,
+    "dareEvery": 8,
+    "downTicks": 4,
+    "highFrom": 25,
+    "attacks": {
+      "godsword": { "style": "MELEE", "heavy": true, "damage": [45, 55], "ticks": 6, "anim": 7644, "spot": 1211 },
+      "greataxe": { "style": "MELEE", "heavy": true, "damage": [70, 79], "ticks": 7, "anim": 2067 },
+      "voidwaker": { "style": "MAGIC", "heavy": true, "reach": true, "damage": [45, 60], "ticks": 4, "anim": 11275, "spot": 2834, "impact": 2363 },
+      "knife": { "style": "RANGED", "damage": [2, 8], "ticks": 2, "anim": 8194, "projectile": 28 },
+      "bolt": { "style": "RANGED", "damage": [0, 4], "high": [28, 32], "highChance": 0.3, "ticks": 4, "anim": 7552, "projectile": 27 },
+      "whip": { "style": "MELEE", "reach": true, "damage": [0, 38], "ticks": 4, "anim": 1658, "outfit": "melee" },
+      "crossbow": { "style": "RANGED", "damage": [0, 40], "ticks": 5, "anim": 7552, "projectile": 27, "outfit": "ranged" },
+      "barrage": { "style": "MAGIC", "damage": [0, 30], "ticks": 5, "anim": 1979, "impact": 369, "outfit": "magic" },
+      "sparringVoidwaker": { "style": "MAGIC", "heavy": true, "reach": true, "damage": [38, 60], "ticks": 4, "anim": 11275, "spot": 2834, "impact": 2363, "outfit": "special" }
+    },
+    "stages": [
+      {
+        "foe": "pvptut_veng_npc_partner_1",
+        "attacks": ["godsword"], "dare": "Stand next to me, if you dare!",
+        "talk": [
+          ["pvptut_tutor_instance", "Welcome! Here you will learn about the Vengeance spell and how to use it effectively."],
+          ["pvptut_tutor_instance", "In this area, you will be able to cast the spell more frequently than usual, just so you can get to grips with it."],
+          ["pvptut_tutor_instance", "First up, let's find out what it does. Once you cast the spell, it will rebound damage once you get attacked by someone."],
+          ["pvptut_tutor_instance", "Now, cast the spell and stand in front of your opponent to let the magic unfold before us."]
+        ]
+      },
+      {
+        "foe": "pvptut_veng_npc_partner_2",
+        "attacks": ["greataxe"], "dare": "Stand next to me, if you dare!", "special": true,
+        "talk": [
+          ["pvptut_tutor_instance", "Taste Vengeance! As you can see, a truly powerful tool. Unfortunately, your opponent may not always be such low health."],
+          ["pvptut_tutor_instance", "Now, do the same again, but incorporate a special attack into the mix to help finish your opponent!"]
+        ]
+      },
+      {
+        "foe": "pvptut_veng_npc_partner_3",
+        "attacks": ["knife", "knife", "knife", "godsword"],
+        "talk": [
+          ["pvptut_tutor_instance", "A bit of synchronisation goes a long way. Time to up the ante."],
+          ["pvptut_tutor_instance", "To catch your opponent off guard, you will need to time your Vengeance well."]
+        ]
+      },
+      {
+        "foe": "pvptut_veng_npc_partner_4",
+        "attacks": ["knife", "knife", "knife", "voidwaker"], "special": true,
+        "talk": [
+          ["pvptut_tutor_instance", "As you saw previously, your opponent will be a bit more healthy this time."],
+          ["pvptut_tutor_instance", "You'll need to combine the power of Vengeance and your own special attack."]
+        ]
+      },
+      {
+        "foe": "pvptut_veng_npc_partner_5",
+        "attacks": ["knife", "knife", "knife", "voidwaker"], "special": true, "prays": true,
+        "talk": [
+          ["pvptut_tutor_instance", "Your opponent now has overhead prayers. You'll need to switch weapon before you strike with Vengeance!"]
+        ]
+      },
+      {
+        "foe": "pvptut_veng_npc_partner_6",
+        "attacks": ["bolt"], "follow": "voidwaker", "special": true, "prays": true,
+        "talk": [
+          ["pvptut_tutor_instance", "It's time for the final foe. If he hits you hard with his crossbow, he will likely use a special attack to follow up!"],
+          ["pvptut_tutor_instance", "Use this information to your advantage. Cast Vengeance before he uses his special attack, then use a special attack of your own!"]
+        ]
+      }
+    ],
+    "extended": {
+      "foe": "pvptut_vengeance_extended_npc_melee",
+      "starts": "melee",
+      "outfits": {
+        "melee": { "form": "pvptut_vengeance_extended_npc_melee", "from": { "ranged": "pvptut_vengeance_extended_npc_more_ranged_than_melee", "magic": "pvptut_vengeance_extended_npc_more_magic_than_melee" } },
+        "ranged": { "form": "pvptut_vengeance_extended_npc_ranged", "from": { "melee": "pvptut_vengeance_extended_npc_more_melee_than_ranged", "magic": "pvptut_vengeance_extended_npc_more_magic_than_ranged" } },
+        "magic": { "form": "pvptut_vengeance_extended_npc_magic", "from": { "melee": "pvptut_vengeance_extended_npc_more_melee_than_magic", "ranged": "pvptut_vengeance_extended_npc_more_ranged_than_magic" } },
+        "special": { "form": "pvptut_vengeance_extended_npc_special", "from": { "magic": "pvptut_vengeance_extended_npc_more_magic_than_melee" } }
+      },
+      "styles": ["whip", "crossbow", "barrage"],
+      "changeEvery": 3,
+      "follow": "sparringVoidwaker",
+      "prays": true,
+      "real": true
+    },
+    "won": [
+      ["pvptut_tutor_instance", "Well done, you've shown you understand the use of Vengeance. If you'd like an extended challenge, just ask!"],
+      ["pvptut_tutor_instance", "Come talk to me.", "overhead"]
+    ],
+    "ask": {
+      "back": [["pvptut_tutor_instance", "Back again, are we? Well, what would you like to do?"]],
+      "explain": {
+        "option": "Can you explain the scenario?",
+        "lines": [
+          ["player", "Can you explain the scenario?"],
+          ["pvptut_tutor_instance", "Of course! You will see you have the Vengeance spell available in your spellbook."],
+          ["pvptut_tutor_instance", "You must cast the spell for Vengeance to return damage to your attacker."],
+          ["pvptut_tutor_instance", "If done correctly, your foe will fall to his own aggression!"],
+          ["player", "I'll give it a go. Thanks."]
+        ]
+      },
+      "leave": {
+        "option": "I wish to leave.",
+        "lines": [["player", "I wish to leave."], ["pvptut_tutor_instance", "You haven't successfully completed all the challenges. Are you sure you wish to leave?"]],
+        "title": "Leave the scenario?",
+        "yes": "Yes, return to where I was.",
+        "no": "No, stay and practice."
+      },
+      "extended": {
+        "option": "Can I start the extended training?",
+        "notYet": [["pvptut_tutor_instance", "You must complete the rest of my challenges, first.", "overhead"]],
+        "starts": [["pvptut_tutor_instance", "Good luck...", "overhead"]]
+      },
+      "good": { "option": "I'm good.", "lines": [["player", "I'm good."]] }
+    },
+    "overhead": { "now": "Special attack combined with a Vengeance now!", "beaten": "Gf" }
+  },
+  "fights": {
+    "arena": { "chunk": [344, 736], "size": [8, 8], "player": [2783, 5916], "opponent": [2783, 5920], "room": [2777, 5913, 2789, 5925], "portalRow": 5919 },
+    "host": "pvptut_boss_tutor",
+    "portal": "pvptut_boss_exit",
+    "damage": "pvptut_score_boss_total_damage",
+    "vouchers": { "item": "pvptut_reward_voucher", "earned": "pvptut_pete_vouchers_count", "claimed": "pvptut_pete_vouchers_claimed", "most": 25 },
+    "spellbooks": ["NORMAL", "ANCIENT", "LUNAR"],
+    "freeSpells": ["ICE_BARRAGE", "BLOOD_BARRAGE"],
+    "vengeanceNeeds": "pvptut_vengeance_complete",
+    "flower": "FLOWERS_12",
+    "picked": ["flowers_waterfall_quest", "flowers_waterfall_quest_red", "flowers_waterfall_quest_blue", "flowers_waterfall_quest_yellow", "flowers_waterfall_quest_purple",
+      "flowers_waterfall_quest_orange", "flowers_waterfall_quest_mixed", "flowers_waterfall_quest_white", "flowers_waterfall_quest_black"],
+    "getReadyTicks": 5,
+    "firstTicks": 4,
+    "downTicks": 4,
+    "overhead": { "ready": "Get Ready...", "start": "Start!" },
+    "leaving": "Remember, you can leave at any time by using the portals on either side.",
+    "ask": {
+      "explain": "Can you explain the scenario?",
+      "ready": "I am ready to fight.",
+      "leave": "I wish to leave.",
+      "good": "I'm good.",
+      "sure": "You haven't managed to defeat me yet. Are you sure you wish to leave?",
+      "title": "Leave the scenario?",
+      "yes": "Yes, return to where I was.",
+      "no": "No, stay and practice."
+    },
+    "prayers": { "attack": 1.2, "strength": 1.23 },
+    "energy": { "full": 100, "each": 10, "everyTicks": 25 },
+    "food": {
+      "shark": { "heals": 20 },
+      "brew": { "heals": 16 },
+      "karambwan": { "heals": 18 }
+    },
+    "eatEvery": 3,
+    "keepsWithin": 3,
+    "closeEnough": 4,
+    "patience": 3,
+    "eatAnim": 829,
+    "freezeTicks": 32,
+    "bloodShare": 0.25,
+    "splash": 85,
+    "weapons": {
+      "tentacle": { "outfit": "melee", "style": "MELEE", "ticks": 4, "reach": 1, "anim": 1658 },
+      "claws": { "outfit": "special", "style": "MELEE", "ticks": 4, "reach": 1, "anim": 7514, "spot": 1171, "energy": 50, "special": "claws" },
+      "dragonCrossbow": { "outfit": "ranged", "style": "RANGED", "ticks": 5, "reach": 7, "anim": 4230, "projectile": 27 },
+      "zaryteCrossbow": { "outfit": "ranged", "style": "RANGED", "ticks": 5, "reach": 7, "anim": 9166, "projectile": 27 },
+      "voidwaker": { "outfit": "voidwaker", "style": "MELEE", "ticks": 4, "reach": 1, "anim": 390 },
+      "voidwakerSpecial": { "outfit": "voidwaker", "style": "MAGIC", "ticks": 4, "reach": 1, "anim": 11275, "spot": 2834, "impact": 2363, "energy": 50, "special": "voidwaker" },
+      "halberd": { "outfit": "halberd", "style": "MELEE", "ticks": 5, "reach": 2, "anim": 440 },
+      "iceBarrage": { "outfit": "magic", "style": "MAGIC", "ticks": 5, "reach": 10, "anim": 1979, "impact": 369, "most": 30, "freezes": true },
+      "bloodBarrage": { "outfit": "magic", "style": "MAGIC", "ticks": 5, "reach": 10, "anim": 1979, "impact": 377, "most": 29, "heals": true }
+    },
+    "kinds": {
+      "pvptut_boss_medium": {
+        "loadout": "intermediate",
+        "hello": [
+          ["pvptut_boss_tutor", "Greetings! You've proven you can handle my challenges. Now let's see how you fight against a real opponent."],
+          ["pvptut_boss_tutor", "Let me know when you are ready."]
+        ],
+        "explain": [
+          ["pvptut_boss_tutor", "Certainly! This time, you'll be fighting me. Unlike the challenges you've completed so far, this will be a fight where you'll need to put everything you've learned into practice."],
+          ["pvptut_boss_tutor", "Keep an eye on my gear and prayers, and be ready to adapt. Use your own prayers, switch your gear and look for opportunities to catch me off guard."],
+          ["pvptut_boss_tutor", "If for some reason you wish to leave, you can use the portals on either side of the arena."]
+        ],
+        "farewell": "Of course! Come back any time if you'd like to face me again.",
+        "won": [
+          ["pvptut_boss_tutor", "Well done! You've passed this challenge."],
+          ["pvptut_boss_tutor", "When you're ready, we can fight again. Or, if you think you're capable, you can face me at full strength."]
+        ],
+        "lost": [
+          [0, "Looks like you need to focus on staying alive next time."],
+          [128, "You dealt some damage, but not nearly enough! Better luck next time."],
+          [250, "Almost half way. Still, that's another half to go next time."],
+          [375, "Looks like you've got the hang of this. You might be able to defeat me."]
+        ],
+        "outfits": {
+          "magic": { "form": "pvptut_medium_boss_magic", "rangedDefence": 109, "from": { "melee": ["pvptut_medium_boss_more_melee_than_magic", 196], "ranged": ["pvptut_medium_boss_more_ranged_than_magic", 250] } },
+          "ranged": { "form": "pvptut_medium_boss_ranged", "rangedDefence": 250, "from": { "melee": ["pvptut_medium_boss_more_melee_than_ranged", 196], "magic": ["pvptut_medium_boss_more_magic_than_ranged", 109] } },
+          "melee": { "form": "pvptut_medium_boss_melee", "rangedDefence": 196, "from": { "ranged": ["pvptut_medium_boss_more_ranged_than_melee", 250], "magic": ["pvptut_medium_boss_more_magic_than_melee", 166] } },
+          "special": { "form": "pvptut_medium_boss_melee_special", "rangedDefence": 198, "from": { "ranged": ["pvptut_medium_boss_more_ranged_than_melee", 250], "magic": ["pvptut_medium_boss_more_magic_than_melee", 166] } }
+        },
+        "starts": "melee",
+        "attacks": { "MAGIC": ["iceBarrage"], "RANGED": ["dragonCrossbow"], "MELEE": ["tentacle"] },
+        "blood": "bloodBarrage",
+        "special": "claws",
+        "food": { "shark": 12, "karambwan": 2, "brew": 12 },
+        "meals": [[30, ["shark", "karambwan"]], [65, ["shark"]], [65, ["brew"]], [65, ["karambwan"]]],
+        "drawTicks": 2,
+        "reaction": 3,
+        "notices": 0.35,
+        "pause": [0, 4],
+        "eatDelay": 3,
+        "mistakes": 0,
+        "seeds": 0,
+        "walksUnder": false,
+        "specialChance": 0.4,
+        "freezeChance": 0.5
+      },
+      "pvptut_boss_expert": {
+        "loadout": "expert",
+        "hello": [
+          ["pvptut_boss_tutor", "Greetings! This is the final test for you."],
+          ["pvptut_boss_tutor", "Let me know when you are ready."]
+        ],
+        "explain": [
+          ["pvptut_boss_tutor", "Certainly! You've survived everything I've thrown at you so far, but don't expect another lesson. This time, I'm not holding back."],
+          ["pvptut_boss_tutor", "I'll use everything at my disposal. You will not outlast me!"]
+        ],
+        "farewell": "Of course! Come back any time if you'd like to challenge me again.",
+        "won": [
+          ["pvptut_boss_tutor", "The student becomes the master! Congratulations! Feel free to take some ancient fabric from my crate whenever you'd like."],
+          ["pvptut_boss_tutor", "We can fight again, or you can leave using the portals on either side."]
+        ],
+        "lost": [
+          [0, "Looks like you need to focus on staying alive next time."],
+          [250, "You dealt some damage, but not nearly enough! Better luck next time."],
+          [500, "Almost half way. Still, that's another half to go next time."],
+          [751, "Looks like you've got the hang of this. You might be able to defeat me."]
+        ],
+        "outfits": {
+          "magic": { "form": "pvptut_expert_boss_magic", "rangedDefence": 146, "mistake": ["pvptut_expert_boss_magic_mistake", 183] },
+          "ranged": { "form": "pvptut_expert_boss_ranged", "rangedDefence": 279, "mistake": ["pvptut_expert_boss_ranged_mistake", 219] },
+          "voidwaker": { "form": "pvptut_expert_boss_melee_voidwaker", "rangedDefence": 263, "mistake": ["pvptut_expert_boss_melee_mistake", 226] },
+          "halberd": { "form": "pvptut_expert_boss_melee_halberd", "rangedDefence": 191 },
+          "tank": { "form": "pvptut_expert_boss_tank", "rangedDefence": 263 }
+        },
+        "starts": "tank",
+        "between": "tank",
+        "attacks": { "MAGIC": ["iceBarrage"], "RANGED": ["zaryteCrossbow"], "MELEE": ["halberd", "voidwaker"] },
+        "blood": "bloodBarrage",
+        "special": "voidwakerSpecial",
+        "food": { "shark": 22, "karambwan": 6, "brew": 18 },
+        "meals": [[35, ["shark", "brew", "karambwan"]], [50, ["shark", "brew"]], [75, ["shark"]], [75, ["brew"]], [75, ["karambwan"]]],
+        "drawTicks": 1,
+        "reaction": 3,
+        "notices": 0.2,
+        "pause": [4, 12],
+        "eatDelay": 5,
+        "mistakes": 0.1,
+        "seeds": 0.03,
+        "walksUnder": true,
+        "specialChance": 0.12,
+        "freezeChance": 0.25
+      }
+    }
+  },
+  "practice": {
+    "ask": { "explain": "Can you explain the scenario?", "training": "Can I start the extended training?", "stay": "I'd like to keep practising.", "leave": "Let me leave." },
+    "notYet": "Finish Pete's challenge first."
+  },
   "ours": [
     "outside.show's tile, ticks and hits, and noRoomMessage",
     "arena.player, arena.opponent and arena.pete: where the three stand in the yard",
@@ -352,10 +800,37 @@
     "that a line marked overhead after a talk's others waits until the chat box is closed, and freeze.staysTicks: how long the last stage's partners stay to be heard, as long as a line shows",
     "Talk-to on Pete inside: in a stage he repeats what it asks for, in Prayer Protection he lets the player out once the seven are done, and in Combo Eating he can also be asked in the middle of the extended challenge",
     "special.stages reaction: the ticks an opponent needs to pray against a weapon he sees. The Wiki only says that in stage 2 the weapon and the special have to come almost together, and in stage 3 together",
+    "special.showcase: where the six who practise around the arena stand, that the two of a pair take turns and how often, how soon the second weapon follows the first, and their hits, which wear nobody down; that Kimmie shoots dragon arrows, and that none of the six makes a sound. What they use on whom is the Wiki's; the animations and graphics are those of our own weapons, and the dark bow's and the thrownaxe's come from the weapons' own files. The cache gives Daniel and Rowenna an attack speed of 6 ticks, Adam and Kimmie 4, Jack and Kate 3 (param 14); turnTicks holds two attacks and a pause",
+    "special.showcase weaponSlot and each combination's third number: the item's worn model, so that the weapon in use is seen. The cache gives Adam and Kimmie a shortbow, which neither uses by the Wiki, so live changes what they hold as well; how isn't known",
     "special.comboTicks (how long the granite maul may follow the godsword), boastEvery, downTicks (how long a beaten opponent lies there) and where the opponents stand",
-    "special: from stage 2 the player carries the client's own list (enum 6015) with nothing wielded, less its rune pouch, which only Vengeance would need; special.stack is how many of each arrow, knife and thrownaxe",
+    "special: from stage 2 the player carries the client's own list (enum 6015) with nothing wielded; special.stack is how many of each arrow, knife and thrownaxe",
     "special: a blow a stage asks for always hits, and in stages 1 and 2 beats the opponent whatever it hits; energy costs nothing; Talk-to on Pete hands the stage's kit again; missing in stage 3 doesn't set the count back",
-    "special.practice.ask: the Wiki says that a player who has completed the challenge can go straight to the extended training, not how; Pete is asked, in the words of Taste Vengeance's transcript",
-    "special.practice: the client has the options and the score, but no source gives the lines, how he moves, or what counts (specials in a row that got past the prayer he had up; one made while he has none up counts for nothing, and two in one tick count once)"
+    "practice.ask.explain and training: the Wiki says that a player who has completed the challenge can go straight to Special Attacks' extended training, not how; Pete is asked, in the words of Taste Vengeance's transcript",
+    "special.practice: the client has the options and the score, but no source gives the lines, how he moves, or what counts (specials in a row that got past the prayer he had up; one made while he has none up counts for nothing, and two in one tick count once)",
+    "special.practice.fighters: how Larry and Joe fight. The cache has their weapons, speeds, hitpoints and defences; when they strike, how hard and in which order, where they stand, that they don't pray, patience (the ticks they go on after the player's last attack) and that they come back when beaten are ours",
+    "special.practice.spellbook and runePouch: the Wiki says Vengeance can be used in the extended training, not how; the spellbook is lent there, and the pouch pays for Vengeance and nothing else",
+    "gear.stages ticks (how long he can be attacked before he changes again), practice.fastest and slowest: the Wiki only says that the third and fifth stages are faster and that the speed can be changed",
+    "gear: he changes the tick after an attack, or once it is too late for one, and always prays against the style he wears, as he does in stage 1; an attack in the very tick he changes counts for nothing",
+    "gear.sets: a full set is the body, the legs and the weapon of a style, the pieces the kit has three of; in stage 1 any style but ranged will do, in any gear",
+    "gear: in stage 1 a ranged attack is answered with the line for clicking Pete away; an attack that misses counts; the clock stands still while Pete is listened to; the attack that ends a stage gets no praise; without a streak nobody is told they are too slow in practice; prayer points are full at each stage and whenever Pete is asked",
+    "what a challenge lends can be worn at any level: Gear Switching raises every combat stat but Defence, and in the cache the fighter torso's copy asks for 40 of it and the rune platelegs' copy for none",
+    "gear.practice: by the last stage's rules; the client has the two options and the score, but no source gives the lines",
+    "vengeance.attacks: every damage range, attack speed and highChance. The Wiki only gives the crossbow's 0 to 4 and its hard hit of about 30, and which weapons are used; the graphics are those weapons' own",
+    "vengeance.togetherTicks (how far apart the rebound and the special may land), reaction (the ticks he needs to pray against a weapon he sees), firstTicks, windupTicks, warnTicks, dareEvery and downTicks; the Wiki only says of the fifth stage that the two needn't land in the same tick and that he doesn't switch prayers at once",
+    "vengeance: a special that counts always hits, for its most; the player's own blows leave him a hitpoint, and he heals once the moment has passed; special energy costs nothing; hitpoints, prayer points and the kit are full at each stage, and the kit is handed out again whenever Pete is asked",
+    "vengeance: Pete's call before a heavy attack asks for a special, so he only makes it in the stages that need one; the kit's rune pouch pays for Vengeance and nothing else",
+    "vengeance: he walks up to the player for the weapons that have to reach, by the shortest way round walls and round Pete, but in stages 1 and 2 waits to be stood next to, as his overhead line asks; he waits while Pete is listened to",
+    "loadouts: what is over an item's limit stays behind; discardSound is Last Man Standing's. The tabs' starts are the Wiki's table, an editor's; the cache's own kits lay the same things out differently",
+    "loadouts.standardShownBy: the client writes Ancient Magicks for an unset spellbook (0) and Standard Spellbook only for a value it has no name for; which one live sends is not known",
+    "vengeance.extended: the client has the stage (\"Free for all\") and Kasper's forms, but no source says how he fights: the three styles, how often he changes, when (right after his last blow, with half of the new outfit on for a tick), his prayers, his special after a hard hit, and that he comes back when beaten.",
+    "fights.arena.player and opponent, getReadyTicks, firstTicks, downTicks, and which damage gets which of Pete's lines after a loss (the lines are the transcript's, which gives them by 'almost half way' and the like)",
+    "fights.kinds food: the Wiki only gives the damage it takes to beat him, about 650 and about 1,000; the count of each food is ours, sized to that. So are meals (how low he lets himself get, and what he eats then) and eatEvery. eatDelay at full strength is the Wiki's, and the 3 before it the ordinary one",
+    "fights.kinds attacks, specialChance, freezeChance, notices, pause, drawTicks, reaction, mistakes and seeds: that he does all of this is the Wiki's or the outfits' in the cache, how often and how fast is ours. pause (ticks he lets go by between blows) is set so that a careful player can win with the kit's own food",
+    "fights.kinds between: that he stands in his tank outfit until just before a blow in the Final Challenge; the cache has the outfit, no source says when he wears it",
+    "fights.keepsWithin, closeEnough and patience: how close he stays, how near a blow of short reach is worth planning, and how long he waits to land one",
+    "fights.energy: a full bar at the start, and a Lightbearer's speed",
+    "fights: the player's prayers and a special made ready go out when a fight ends, won or lost, and no seed takes along the arena's walls, the player's or Pete's",
+    "fights.bloodShare and freeze.ticks are the spells' own",
+    "fights.picked and handsOut: flowers picked from a player's own seeds stay behind with the rest of the kit"
   ]
 }

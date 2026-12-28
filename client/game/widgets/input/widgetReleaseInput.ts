@@ -4,6 +4,7 @@ import { jsListeners } from "../../../widgets/custom/dynamicWidgets";
 import type { WidgetManager } from "../../../widgets/WidgetManager";
 import { WidgetInteractionController } from "../WidgetInteractionController";
 import { resolveDynamicWidgetParentId } from "../widgetActionPayload";
+import { updateDropTarget } from "./widgetDragInput";
 import type { WidgetInputControllerDeps, WidgetInputFrame } from "./widgetInputTypes";
 
 function resolveInventoryDropTargetSlot(
@@ -76,8 +77,10 @@ export function processWidgetReleaseInput(
         // Drag complete
         if (widgetInteraction.isDraggingWidget) {
             const w = widgetInteraction.clickedWidget;
+            // The cursor may have moved, or the list scrolled, since the last drag frame. A lost
+            // cursor (-1, -1: the game lost focus) keeps the last target.
+            if (mx !== -1 || my !== -1) updateDropTarget(frame, widgetManager, widgetInteraction);
             for (const listener of WidgetInteractionController.dragListeners) listener({ released: true });
-            // Use draggedOnWidget tracked during drag ()
             const dragTarget = widgetInteraction.draggedOnWidget;
             // Ensure clickedWidgetParent is resolved for final clamp/coords.
             if (!widgetInteraction.clickedWidgetParent) {

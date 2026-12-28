@@ -87,6 +87,7 @@ function pactsCharacter(t, at = [1666, 3136, 0], areas = null) {
 
 async function ticks(f, count = 10) {
   for (let i = 0; i < count; i++) {
+    f.player.getMovementQueue().processEntityPursuit(); // the gate answers before the tick's movement
     core.TaskManager.processWalkTo(f.player.getIndex());
     f.player.getMovementQueue().process();
     core.TaskManager.process();
@@ -903,6 +904,7 @@ test("deed: the heart invigorated, darts loaded, the looting bag opened, a praye
 
   inventory.add(new core.Item(item("Arcane prayer scroll")), true);
   await inventoryOption(f, "Arcane prayer scroll", "Read");
+  await send(f, { type: "dialogue_continue", widgetId: 193 << 16, childIndex: 0 }, 2); // the box of the scroll comes before its menu
   await send(f, { type: "dialogue_continue", widgetId: core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: 1 }, 2);
   assert.equal(inventory.getAmount(item("Arcane prayer scroll")), 0, `the real scroll is read: ${f.messages}`);
   assert.ok(done(f, "activate-an-arcane-or-dexterous-prayer-scroll"));
@@ -1126,6 +1128,28 @@ test("conditional kill: the killing blow's weapon must be the one named (Defeat 
   f.player.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(item("Mithril spear")));
   killWith(f, "Scorpion");
   assert.ok(done(f, "defeat-a-scorpion-with-a-mithril-spear"), f.messages.join(" | "));
+});
+
+test("conditional kill: the killing blow is the hit that takes the last hitpoints, not one landing after it that tick", (t) => {
+  const f = pactsCharacter(t);
+  f.player.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(item("Mithril spear")));
+  const method = core.CombatFactory.MELEE_COMBAT;
+  const spear = { rollAccuracy: false, handleAfterHitEffects: false };
+  const cannonball = { ...spear, experience: false, noWeapon: true };
+  const scorpion = [...Array(20000).keys()].find((id) => core.CacheDefinitions.getNpc(id)?.name === "Scorpion");
+  for (const [first, second, counts] of [[cannonball, spear, false], [spear, cannonball, true]]) {
+    const npc = new core.NPC(scorpion, f.player.getLocation().clone());
+    npc.setRegistered(true); npc.setNeedsPlacement(false);
+    t.after(() => { npc.setRegistered(false); core.TaskManager.cancelTasks(npc); });
+    const hits = [first, second].map((config) => new core.PendingHit(f.player, npc, method, { ...config, damage: npc.getHitpoints() }));
+    for (const hit of hits) core.CombatFactory.executeHit(hit);
+    npc.getCombat().getHitQueue().process(core.World.getProcessCycle() + 1);
+    assert.equal(npc.getHitpoints(), 0);
+    const { NPCDeathTask } = require("../dist/game/task/impl/NPCDeathTask");
+    const death = new NPCDeathTask(npc);
+    death.execute(); death.execute();
+    assert.equal(done(f, "defeat-a-scorpion-with-a-mithril-spear"), counts);
+  }
 });
 
 test("conditional kill: the killing blow's spell must be of the element named (Defeat an Imp with an earth spell)", (t) => {
@@ -3856,7 +3880,7 @@ test("Shear an Alpaca: the real Shear, without shears refused, the wool two tick
   assert.equal(npc.getNpcTransformationId?.() ?? -1, -1, "still woolly");
 });
 
-test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, and it grows back a stage at a time", async (t) => {
+test("Pick a Pineapple on Karamja: the real Pick takes the plant a stage down, and it grows back to the full plant", async (t) => {
   const f = pactsCharacter(t);
   const { player } = f;
   const Pineapple = require("../plugins/objects/PineapplePlant.plugin")._test;
@@ -4471,11 +4495,12 @@ test("one-off uses: ring in the forge, herring on the Grand Tree, sweets to a gh
   assert.ok(done(f, "destroy-the-one-ring-to-rule-them-all"), `${f.messages}`);
   useOn(347, 1967);
   assert.ok(done(f, "use-a-herring-on-a-mighty-tree"));
-  // Using the sweets on a ghast does nothing (rsprox 237/01149 tick 2130): the item stays and nothing is awarded.
+  // Sweets used on a ghast only get the game's answer (rsprox 1858 tick 11069, 1149 tick 2130): they stay and nothing is awarded.
   inventory.adds(10476, 1);
   const feed = { player: f.player, target: {}, item: new core.Item(10476), itemId: 10476, definition: { getName: () => "Ghast" }, npcId: 945, slot: 0, handled: false };
   PM.emitItemOnNpc(feed);
-  assert.equal(feed.handled, false, "no plugin takes sweets used on a ghast");
+  assert.equal(feed.handled, true);
+  assert.equal(f.messages.at(-1), "Nothing interesting happens.");
   assert.equal(inventory.getAmount(10476), 1);
   assert.ok(!done(f, "feed-a-ghast-some-sweets"), "use alone is no feeding");
   // Tick 2203: a ghast's backpack attack rots another food; the task waits for the sweets.

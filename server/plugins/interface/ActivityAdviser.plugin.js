@@ -1,6 +1,6 @@
 "use strict";
 
-const { getRegisteredQuests, hasQuestJournal, openQuestJournal, QUEST_POINTS_ATTRIBUTE } = require("../quests/QuestRuntime");
+const { getRegisteredQuests, hasQuestJournal, openQuestJournal, questDefenceWaived, QUEST_POINTS_ATTRIBUTE } = require("../quests/QuestRuntime");
 const { metadata, questMetadata } = require("../quests/QuestList.QuestRuntime");
 
 /**
@@ -99,7 +99,8 @@ function questState(player, { row, quest }) {
 function meetsStats(player, row) {
   const skills = player.getSkillManager();
   const stats = row.requirement_stats ?? [];
-  for (let i = 0; i + 1 < stats.length; i += 2) if (skills.getMaxLevels(stats[i]) < stats[i + 1]) return false;
+  for (let i = 0; i + 1 < stats.length; i += 2) if (skills.getMaxLevels(stats[i]) < stats[i + 1]
+    && !(stats[i] === api.core.Skill.DEFENCE.getIndex() && questDefenceWaived(api, player))) return false;
   const questPoints = Number(player.getAttribute(QUEST_POINTS_ATTRIBUTE)) || 0;
   return questPoints >= first(row.requirement_questpoints, 0) && skills.getCombatLevel() >= first(row.requirement_combat, 0);
 }

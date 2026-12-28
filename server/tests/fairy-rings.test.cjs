@@ -9,7 +9,6 @@ Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { PluginManager } = require("../dist/plugins/PluginManager");
-const { ItemDefinition } = require("../dist/game/definition/ItemDefinition");
 const { Location } = require("../dist/game/model/Location");
 const { Direction } = require("../dist/game/model/Direction");
 const { TaskManager } = require("../dist/game/task/TaskManager");
@@ -80,7 +79,7 @@ test('Gorak-plane fairy ring centre protects its occupant from NPC attacks', () 
 });
 
 /** A player recording, per tick, what the server sends; `dials`: with the dials open already. */
-function player({ weapon = DRAMEN_STAFF, inventory = [], at = new Location(3129, 3496, 0), privateArea: initialPrivateArea = null, dials = false } = {}) {
+function player({ weapon = DRAMEN_STAFF, inventory = [], worn = [], at = new Location(3129, 3496, 0), privateArea: initialPrivateArea = null, dials = false } = {}) {
   const ticks = [[]];
   const log = (entry) => ticks[ticks.length - 1].push(entry);
   const varbits = new Map();
@@ -117,7 +116,7 @@ function player({ weapon = DRAMEN_STAFF, inventory = [], at = new Location(3129,
     sendTypedMessage: (type, text) => (log(`mesbox ${text}`), sender),
   };
   const p = {
-    getEquipment: () => ({ get: () => item(weapon), getItems: () => [item(weapon)] }),
+    getEquipment: () => ({ get: () => item(weapon), getItems: () => [item(weapon), ...worn.map(item)] }),
     getInventory: () => ({ getItems: () => inventory.map(item) }),
     getPacketSender: () => sender,
     getAttribute: (key) => attributes.get(key),
@@ -429,17 +428,45 @@ test("AJQ warns a player without a light source; No cancels, a lit candle skips 
   assert.equal(dark.varbits.get(12393), 0);
   assert.ok(!runTicks(dark, 6).flat().some((e) => e.startsWith("teleport")));
 
-  const forId = ItemDefinition.forId;
-  ItemDefinition.forId = (id) => (id === LIT_CANDLE ? { getName: () => "Lit candle" } : forId(id));
-  try {
-    const lit = player({ inventory: [LIT_CANDLE], dials: true });
-    T.setDials(lit.p, "AJQ");
-    click(lit.p, 398, 26);
-    assert.ok(!lit.ticks.flat().includes("open 578"));
-    assert.ok(runTicks(lit, 6).flat().includes("teleport 2735,5221"));
-  } finally {
-    ItemDefinition.forId = forId;
+  const lit = player({ inventory: [LIT_CANDLE], dials: true });
+  T.setDials(lit.p, "AJQ");
+  click(lit.p, 398, 26);
+  assert.ok(!lit.ticks.flat().includes("open 578"));
+  assert.ok(runTicks(lit, 6).flat().includes("teleport 2735,5221"));
+});
+
+// AJQ asks the same Darkness list as the dark areas themselves (Wiki, Light sources).
+test("AJQ's warning follows the dark areas' light sources", () => {
+  const { ItemIdentifiers: I } = require("../dist/util/ItemIdentifiers");
+  const warned = (carried) => {
+    const p = player({ dials: true, ...carried });
+    T.setDials(p.p, "AJQ");
+    click(p.p, 398, 26);
+    const open = p.ticks.flat().includes("open 578");
+    runTicks(p, 6); // the trip runs out here, not in a later test
+    return open;
+  };
+  const lights = [
+    I.JAR_OF_LIGHT, I.CLUE_COMPASS, I.KANDARIN_HEADGEAR_1, I.KANDARIN_HEADGEAR_2, I.LIT_TORCH, I.LIT_BLACK_CANDLE,
+    I.CANDLE_LANTERN_3, I.CANDLE_LANTERN_6, I.OIL_LAMP_3, I.OIL_LANTERN_3, I.BULLSEYE_LANTERN_3, I.SAPPHIRE_LANTERN_3,
+    I.EMERALD_LANTERN_2, I.BRUMA_TORCH, I.BRUMA_TORCH_2, I.BRUMA_TORCH_OFF_HAND_, I.MINING_HELMET,
+  ];
+  for (const id of lights) {
+    assert.ok(Number.isInteger(id));
+    assert.equal(warned({ inventory: [id] }), false, `${id} carried`);
+    assert.equal(warned({ worn: [id] }), false, `${id} worn`);
   }
+  // These light only while worn.
+  for (const id of [I.ABYSSAL_LANTERN_NORMAL_LOGS_, I.ABYSSAL_LANTERN_REDWOOD_LOGS_]) {
+    assert.equal(warned({ worn: [id] }), false, `${id} worn`);
+    assert.equal(warned({ inventory: [id] }), true, `${id} carried`);
+  }
+  // Unlit lanterns, their parts and the other "lit" items light nothing.
+  for (const id of [I.BULLSEYE_LANTERN, I.BULLSEYE_LANTERN_EMPTY_, I.UNLIT_TORCH, I.LIT_BUG_LANTERN]) {
+    assert.ok(Number.isInteger(id));
+    assert.equal(warned({ inventory: [id] }), true, `${id} is no light`);
+  }
+  assert.equal(warned({}), true, "nothing");
 });
 
 // Wiki (Fairy ring): AJQ needs Death to the Dorgeshuun, BJS Regicide, CIP The Fremennik Trials, CLR Monkey Madness I,
@@ -1345,21 +1372,4 @@ test('Fairytale II: permission and the four-code hideout route through real ring
     await nativeTravel('BJR');
     assert.deepEqual(at(p), [bjr.getX(), bjr.getY(), bjr.getZ()], 'the restored realm once Percival is king');
   });
-});
-
-
-
-test("AJQ recognizes carried and equipped Bruma torches of both forms", () => {
-  const { ItemIdentifiers: I } = require("../dist/util/ItemIdentifiers");
-  for (const id of [I.BRUMA_TORCH, I.BRUMA_TORCH_2, I.BRUMA_TORCH_OFF_HAND_]) {
-    assert.ok(Number.isInteger(id));
-    for (const slot of ["inventory", "equipment"]) {
-      const item = { getId: () => id };
-      const player = {
-        getInventory: () => ({ getItems: () => slot === "inventory" ? [item] : [] }),
-        getEquipment: () => ({ getItems: () => slot === "equipment" ? [item] : [] }),
-      };
-      assert.equal(T.hasLightSource(player), true, `${id} in ${slot}`);
-    }
-  }
 });

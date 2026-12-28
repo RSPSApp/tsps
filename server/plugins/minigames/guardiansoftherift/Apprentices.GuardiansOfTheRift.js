@@ -10,7 +10,8 @@
  *   quests the player hasn't done (Troll Stronghold, Mourning's End Part II, Sins of the Father).
  * - Cordelia, Talk-to: "I was wondering if you could repair my pouches." then "It will cost you 1
  *   abyssal pearl to repair the pouches." (her transcript; 25 pearls first unlock the contact,
- *   gotr_cordelia_repair_pouch, which turns her into the variant with Repair).
+ *   gotr_cordelia_repair_pouch, which turns her into the variant with Repair). She repairs the pouches in
+ *   the bank too; the pearl must be carried (Wiki: Essence pouch).
  * - A dye on Felix: "You show the abyssal red dye to Felix." (Leagues capture), then the swap.
  * Felix's transcript sells him dyes for 50 pearls and lanterns for 100, and sells a lantern for
  * 1,500 pearls held in the inventory (Wiki: Abyssal pearls, Abyssal lantern).
@@ -20,6 +21,7 @@
 const Shared = require("./Shared.GuardiansOfTheRift");
 const Game = require("./Game.GuardiansOfTheRift");
 const Records = require("./Records.GuardiansOfTheRift");
+const Pouches = require("../../skills/runecrafting/Pouches.Runecrafting");
 
 const SHOP_QUESTS = [["law", "troll_stronghold"], ["death", "mournings_end_part_ii"], ["blood", "sins_of_the_father"]];
 const SHOP_TARGET = "Temple Supplies";
@@ -160,11 +162,6 @@ function pearls(player) {
   return Records.pearls(player);
 }
 
-function hasDecayedPouch(player) {
-  return ["rcu_pouch_medium_degrade", "rcu_pouch_large_degrade", "rcu_pouch_giant_degrade", "rcu_pouch_colossal_degrade"]
-    .some((pouch) => Shared.count(player, pouch) > 0);
-}
-
 function talkToCordelia({ player, npcId }) {
   if (!isCordelia(npcId)) return false;
   const unlocked = Records.setting(player, REPAIR_VARBIT) === 1;
@@ -179,7 +176,7 @@ function repairOption({ player, npcId }) {
     player.sendMessage("You don't have enough abyssal pearls for that.");
     return true;
   }
-  if (!hasDecayedPouch(player)) {
+  if (!Pouches.hasDecayed(player)) {
     player.sendMessage("You don't seem to have any pouches in need of repair.");
     return true;
   }
@@ -190,7 +187,7 @@ function repairOption({ player, npcId }) {
 
 function repair(player) {
   if (!Records.spendPearls(player, REPAIR_PEARLS)) return false;
-  Shared.api().emitCustomEvent("runecrafting:repair-pouches", { player, repaired: 0 });
+  Shared.api().emitCustomEvent("runecrafting:repair-pouches", { player, banked: true, repaired: 0 });
   return true;
 }
 
@@ -208,8 +205,8 @@ function answerCondition({ npcId, player, stepId, text }) {
     if (stepId === CORDELIA.ENOUGH_TO_UNLOCK) return pearls(player) >= UNLOCK_PEARLS;
     if (stepId === CORDELIA.NO_PEARL) return pearls(player) < REPAIR_PEARLS;
     if (stepId === CORDELIA.HAS_PEARL) return pearls(player) >= REPAIR_PEARLS;
-    if (stepId === CORDELIA.NOTHING_TO_REPAIR) return !hasDecayedPouch(player);
-    if (stepId === CORDELIA.SOMETHING_TO_REPAIR) return hasDecayedPouch(player);
+    if (stepId === CORDELIA.NOTHING_TO_REPAIR) return !Pouches.hasDecayed(player);
+    if (stepId === CORDELIA.SOMETHING_TO_REPAIR) return Pouches.hasDecayed(player);
     return null;
   }
   if (!isFelix(npcId)) return null;

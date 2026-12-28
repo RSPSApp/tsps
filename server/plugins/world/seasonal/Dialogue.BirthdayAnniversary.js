@@ -6,6 +6,7 @@ const Data = require("./Data.BirthdayAnniversary");
 const Progress = require("./Progress.BirthdayAnniversary");
 const Scene = require("./Scene.BirthdayAnniversary");
 const Actors = require("./Actors.BirthdayAnniversary");
+const Room = require("./Room.SeasonalEvents");
 const SOURCE = require("../../../data/definitions/event-dialogues.json")[Data.PAGE];
 // Ordinary transcripts that mention the event once it is complete.
 const ORDINARY_PAGES = new Set(["Wizard Grayzag", "Wizard Gary"]);
@@ -212,9 +213,9 @@ function action(api, event) {
       api.emitCustomEvent("birthday-2026:reward", { player });
       return;
     case "YBX0JZ": { // "You need [number] more free inventory slots..."
-      const request = { player, needed: 0 };
+      const request = { player, short: null };
       api.emitCustomEvent("birthday-2026:reward-space", request);
-      event.text = text.replace("[number]", String(request.needed));
+      Room.refuse(api, event, request.short, "Birthday");
       return;
     }
   }

@@ -255,6 +255,13 @@ test("magic damage nodes: +1% magic damage each (tripled by Tumeken's shadow) an
   assert.equal(modifiers.magicDamage(pacts, 40), 60, "against a player");
   pacts.getCombat().setTarget(npc());
   assert.equal(modifiers.magicDamage(pacts, 40), 100, "against a monster");
+  // The effect is "exclusive to its built-in spell", the one that spends the last charge included (docs/tumekens-shadow.md).
+  const own = { poweredStaffSpell: true };
+  assert.equal(modifiers.magicDamage(pacts, 40, own), 100, "its own spell");
+  assert.equal(modifiers.magicDamage(pacts, 40, core.CombatSpells.FIRE_BLAST), 60, "a spellbook spell with it in hand");
+  wield(pacts, I().TUMEKENS_SHADOW_UNCHARGED_);
+  assert.equal(modifiers.magicDamage(pacts, 40, own), 100, "its last charge");
+  assert.equal(modifiers.magicDamage(pacts, 40), 60, "uncharged");
   for (const modifier of [modifiers.magicAccuracy, modifiers.meleeAccuracy, modifiers.rangedAccuracy]) {
     assert.equal(Math.round(modifier(pacts, 1000)), 1200);
   }
@@ -316,6 +323,49 @@ test("fire casts burn up to 6% of max hitpoints for twice that in damage, never 
   pacts.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 1, false);
   assert.equal(castAndHit(pacts), 10, "at 1 hitpoint nothing burns");
   for (const other of others) assert.equal(castAndHit(other), 10);
+});
+
+test("the Flames of Cerberus is a fire cast: it burns hitpoints for its damage, and its bounces show the Flames", (t) => {
+  const Fang = require("../plugins/items/FangOfTheHound.plugin")._test;
+  const queued = [];
+  t.mock.method(core.CombatFactory, "canAttackSecondaryTarget", () => true);
+  t.mock.method(core.CombatFactory, "addPendingHit", (hit) => queued.push(hit));
+  // PendingHit rolls through the real plugin manager; hand its damage event to the pacts under test.
+  t.mock.method(PluginManager, "emitCombatHitDamage", (event) => hooks.onCombatHitDamage(event));
+  Math.random = () => 0; // the lowest roll, so all of the damage above it is the pact's
+  const { pacts, others } = cast("flamesburn", "talent_fire_hp_consume_for_damage", "talent_fire_spell_burn_bounce");
+  const flames = (player, target) => {
+    queued.length = 0;
+    const splats = [];
+    player.getCombat().getHitQueue().addPendingDamage = (hits) => splats.push(...hits.map((hit) => hit.getDamage()));
+    Fang.castFlames(player, target, 0);
+    return { splats, damage: queued[0].getTotalDamage() };
+  };
+  const plain = flames(others[0], npc());
+  assert.deepEqual(plain.splats, [], "no pact, no burn");
+  const target = npc();
+  target.getCombat().getHitQueue().addPendingDamage = () => {};
+  const burned = flames(pacts, target);
+  assert.deepEqual(burned.splats, [5], "6% of 99 hitpoints");
+  assert.equal(burned.damage, plain.damage + 10, "twice the burn more");
+  const near = [npc(), npc()];
+  pacts.getLocalNpcs = () => near;
+  const [hit] = queued.splice(0);
+  hooks.onCombatHitResolved({ attacker: pacts, target, hit });
+  assert.deepEqual(queued.map((bounce) => near.indexOf(bounce.getTarget())), [0, 1]);
+  for (const bounce of queued) {
+    assert.ok(bounce.getTotalDamage() <= plain.damage, "a bounce is not the cast that burned, though it is the same tick");
+    const shown = [];
+    bounce.getTarget().performGraphic = (graphic) => shown.push(graphic.getId());
+    for (const accurate of [true, false]) {
+      bounce.isAccurate = () => accurate;
+      core.CombatFactory.MAGIC_COMBAT.handleAfterHitEffects(bounce);
+    }
+    assert.deepEqual(shown, [Fang.flamesGraphic(bounce.getTarget()).getId(), 85], "the Flames for its size, or a splash");
+  }
+  pacts.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 1, false);
+  assert.deepEqual(flames(pacts, npc()).splats, [], "never the last hitpoint");
+  ticks(4);
 });
 
 test("water spell hits heal 60% of their damage", () => {

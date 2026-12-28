@@ -46,6 +46,8 @@ const DOOR_NAMES = new Set([
   "Tower door",
   // Observatory Quest's kitchen gate (keepgate_closed/_left): a pass-through gate below.
   "Kitchen gate",
+  // The vault in Zemouregal's Base (50517/50518, the only locs of the name with Open): a pass-through gate below.
+  "Metal doors",
 ]);
 
 // Always name locs by their core.ObjectIdentifiers property (O.DOOR_358), never a raw id: the
@@ -159,7 +161,8 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
   const fenkCastleSounds = { open: new Sound(81, 1, 0, 0), close: new Sound(80, 1, 0, 0) };
   // rsprox 3050 ticks 381/383 and 3053 ticks 481/483: these map-door families use
   // A_DOOR_OPEN/A_DOOR_CLOSE as private synths when operated.
-  const darkmeyerSounds = { open: new Sound(36, 1, 0, 0), close: new Sound(35, 1, 0, 0) };
+  // Closing by themselves they are silent (docs/door-sounds.md).
+  const darkmeyerSounds = { open: new Sound(36, 1, 0, 0), close: new Sound(35, 1, 0, 0), silentTimedClose: true };
   // Neitiznot's palisade gate opens with synth 36 (rsprox 2722 tick 75; 3027 ticks 6880, 7466,
   // 8896, 10387); no recorded close was the player's own (docs/door-sounds.md).
   const palisadeSounds = { open: new Sound(36, 1, 0, 0) };
@@ -251,8 +254,8 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     O.ARDOUGNE_WALL_DOOR, O.ARDOUGNE_WALL_DOOR_2,
     // Ghorrock Prison's western gate has no separate open loc in the cache.
     O.GATE_282,
-    // Taverley jail/deeper-dungeon gates are Open-only model609 locs with no
-    // uniquely named open partner; keep their IDs while swinging the panels.
+    // Taverley Dungeon's cells and dusty gate are pass-through gates (PASS_THROUGH_GATES takes their clicks first);
+    // the ids stay listed so the catalog never pairs them by heuristics.
     O.DOOR_99, O.GATE_57,
     // The Champions' Guild door (1805) is a pass-through gate (PASS_THROUGH_GATES takes its clicks
     // first); its id+1 is an unrelated nameless loc.
@@ -555,10 +558,23 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
   // is one tile off the clicked row onto the clicked leaf's tile on their side. silent sends
   // no opening sound (a gate live opens without a synth). strictCrossing (walkOver gates) opens the
   // gate, with its sound, only once the opener's one-tile crossing step is accepted: a frozen opener
-  // leaves it shut.
+  // leaves it shut. openedByLeaf, one set of leaves per closed leaf in the same order, takes the place of
+  // opened where live's open leaves depend on the leaf clicked.
   PASS_THROUGH_GATES = Object.freeze([
-    // Bernard Holland's back door (The Writing's on the Wall): walked through, shut behind.
-    // holdOpenOnRequest: see requestDoorOpen.
+    // Bernard Holland's front door (The Writing's on the Wall), as recorded live (rev 243), and his back door, which is
+    // taken to work the same: walked through, shut behind. holdOpenOnRequest: see requestDoorOpen.
+    Object.freeze({
+      closed: [[O.DOOR_864, 1785, 3520, 0, 1]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 1785, 3520, 0, 1],
+        [O.DOOR_866, 1785, 3521, 0, 2],
+      ],
+      crossY: 3521,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+      holdOpenOnRequest: true,
+    }),
     Object.freeze({
       closed: [[50801, 1788, 3527, 0, 3]],
       opened: [
@@ -590,6 +606,22 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       faceTowardDoorOnCross: true,
       closeTicks: 2,
       openSoundId: 62,
+    }),
+    // The metal doors of the vault in Zemouregal's Base (mah3_base_door 50517 and its mirror 50518): a revision 243
+    // The Curse of Arrav recording, ticks 11095-11097. CurseOfArrav.Quest decides who may pass (door:toggle).
+    Object.freeze({
+      closed: [[O.METAL_DOORS, 3612, 4582, 0, 2], [O.METAL_DOORS_2, 3612, 4583, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3612, 4582, 0, 2],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3612, 4583, 0, 2],
+        [O.METAL_DOORS_3, 3613, 4582, 0, 3],
+        [O.METAL_DOORS_4, 3613, 4583, 0, 1],
+      ],
+      crossX: 3613,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 9847, // coa_vault_door_open_02
+      delayedSound: [9850, 50], // coa_vault_door_close_02
     }),
     // The Mourner HQ basement's door to the Mourner Tunnels (rsprox 243/960001, t200-210, t387-400 and t986-996).
     // Mourning's End Part II keeps it locked until Essyllt's key is in hand (door:toggle).
@@ -729,11 +761,15 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       openSoundId: 81,
     }),
     // The Shrimp and Parrot's kitchen door (Pt2 ticks 77-81), the kitchen's panel into Mr Olbors' garden (Push,
-    // ticks 145-148) and Scarface Pete's locked side door (the miscellaneous key, ticks 160-162), all door_open.
+    // ticks 145-148) and Scarface Pete's locked side door (the miscellaneous key, ticks 160-162), all door_open. His front
+    // door behind Garv and his treasure room's door as the partner crosses them (rsprox.com
+    // 138051431dec44398b88a3d836df84a0 ticks 368-370, 521-523 and 651-653, and 617-619 and 639-641).
     ...[
       ["herokitchendoor", 2788, 3189, 1, "inactiveposhdoor", 2788, 3190, 2, { crossY: 3190 }],
       ["herokitchenpanel", 2787, 3190, 0, "inactivesecretdoor", 2786, 3190, 1, { crossX: 2787 }],
       ["pete_sidedoor", 2781, 3197, 3, "inactiveposhdoor", 2781, 3196, 0, { crossY: 3197 }],
+      ["garvdoor", 2774, 3187, 1, "inactiveposhdoor", 2774, 3188, 2, { crossY: 3188 }],
+      ["pete_treasuredoor", 2764, 3197, 0, "inactiveposhdoor", 2763, 3197, 1, { crossX: 2764 }],
     ].map(([door, x, y, face, leaf, leafX, leafY, leafFace, cross]) => Object.freeze({
       closed: [[core.CacheDefinitions.getLocId(door), x, y, 0, face]],
       opened: [
@@ -1190,6 +1226,35 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 67,
     }),
+    // The Meiyerditch Laboratories' double door (myq3_lab_door_locked_l/_r 17911/17912), the user's rev 241 recording
+    // rsprox 241/900105 ticks 4008-4016 and 14947-14950, rsprox.net 395 (rev 231) ticks 23338-23346 (out), 23400-23404 (in)
+    // and 23423-23426, 1636 (rev 226) ticks 4990-4996: the tick after the player reaches it, Open puts inviswall on both
+    // doorway tiles and the open leaves on the tiles north, door_open (62), the player steps across in the same tick and
+    // the door is back two ticks later. The clicked leaf's side always gets the _l_open leaf, the other one _r_open.
+    // Across to the north the player turns back to the door on the next tick (395 tick 23403); to the south they don't.
+    // Until the mutated bloodveld is dead it is damaged: Access.SinsOfTheFather's door:toggle.
+    (() => {
+      const loc = (name) => core.CacheDefinitions.getLocId(name);
+      const leaves = (west, east) => [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3629, 9680, 0, 1],
+        [loc(west), 3629, 9681, 0, 0],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3630, 9680, 0, 1],
+        [loc(east), 3630, 9681, 0, 2],
+      ];
+      const byWest = leaves("myq3_lab_door_locked_l_open", "myq3_lab_door_locked_r_open");
+      const byEast = leaves("myq3_lab_door_locked_r_open", "myq3_lab_door_locked_l_open");
+      return Object.freeze({
+        closed: [[loc("myq3_lab_door_locked_l"), 3629, 9680, 0, 1], [loc("myq3_lab_door_locked_r"), 3630, 9680, 0, 1]],
+        opened: byWest,
+        openedByLeaf: [byWest, byEast],
+        crossY: 9681,
+        walkOver: true,
+        operateBeforeMovement: true,
+        faceTowardDoorOnCross: true,
+        closeTicks: 2,
+        openSoundId: 62,
+      });
+    })(),
     // Observatory Quest's kitchen gate (keepgate_closed/_left), RSProx 20261110T110141-5ab63b4
     // ticks 856-858, 888-890 and 914-920 (rev 242): Open puts inviswall 38848 on both doorway
     // tiles and the open leaves (inacmetalgateopenr/l) on the tiles north, sound 71, the player
@@ -1292,6 +1357,27 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // Taverley Dungeon's two cells (2631) and dusty gate (2623), rsprox.com 5fbe0e5802594c26bc370ccee2875537 (rev 243)
+    // t655-657 (into Velrak's cell), t694-696 (out) and t776-778 (the gate, going west): inviswall on the doorway and
+    // the open leaf a tile further, sound 71, the player steps through on that tick and the door is back two ticks
+    // later. The northern cell was not recorded. areas/TaverleyDungeon.plugin.js asks for the keys (door:toggle).
+    ...[
+      [O.DOOR_99, 2931, 9690, 3, 2931, 9689, 0, { crossY: 9690 }],
+      [O.DOOR_99, 2931, 9694, 1, 2931, 9695, 2, { crossY: 9695 }],
+      [O.GATE_57, 2924, 9803, 0, 2923, 9803, 1, { crossX: 2924 }],
+    ].map(([closed, x, y, face, leafX, leafY, leafFace, cross]) => Object.freeze({
+      closed: [[closed, x, y, 0, face]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, y, 0, face],
+        [O.GATE, leafX, leafY, 0, leafFace], // ctratgatea, which keeps its own Open
+      ],
+      ...cross,
+      walkOver: true,
+      strictCrossing: true, // a click on the open leaf comes from tiles beside the doorway too
+      operateBeforeMovement: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    })),
     // Sophanem's north gate (sophanem_gate_left/right 44036/44038), crossed inward in the user's rsprox capture
     // (local 1002026 ticks 2150-2154; rev 242) and rsprox.net 331 (rev 230, ticks 1367-1372, 1680, 1744): Open puts
     // inviswall 38848 on both gate tiles and the nameless sophanem_gate_left/right_inactive leaves on the tiles
@@ -1610,6 +1696,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       opened: [[core.CacheDefinitions.getLocId("horror_lighthouse_inactive"), x, y, 0, 3]],
       crossY: y,
       carry: true,
+      guardCarry: true,
       closeTicks: 2,
       openSoundId: 62,
     })),
@@ -1629,6 +1716,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       ],
       crossY: y,
       carry: true,
+      guardCarry: true,
       closeTicks: 2,
       openSoundId: 1626,
       closeSoundId: 1625,
@@ -1652,8 +1740,20 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // Forthos Dungeon's east Temple Door (hosdun_east_door at 1825,9973, face 0; rsprox capture 3926
     // ticks 613-616): inviswall on the doorway and hosdun_grubby_door_open on the tile west, sound
     // 62, the opener's plain walk step east (no exactmove in player_info, tick 614) over the
-    // clipped doorway, and the door back two ticks later. Only eastward, and only through
-    // door:open: areas/ForthosDungeon.plugin.js owns the one-way rule.
+    // clipped doorway, and the door back two ticks later. Only through door:open:
+    // areas/ForthosDungeon.plugin.js owns who may pass, and which way. The west door (1802,9957, face 1)
+    // opens the same way, unrecorded.
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("hosdun_west_door"), 1802, 9957, 0, 1]],
+      opened: [
+        [core.CacheDefinitions.getLocId("hosdun_grubby_door_open"), 1802, 9958, 0, 2],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 1802, 9957, 0, 1],
+      ],
+      crossY: 9958,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
     Object.freeze({
       closed: [[core.CacheDefinitions.getLocId("hosdun_east_door"), 1825, 9973, 0, 0]],
       opened: [
@@ -2141,6 +2241,41 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 71,
     }),
+    // The door to the tapestry in Zemouregal's Fort (The Curse of Arrav, rev 243 recording ticks 10465-10467): iron_door_open,
+    // the open leaf west of the doorway. Fort.CurseOfArrav.js has Arrav stop the player first (door:toggle).
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("mah3_door_to_tapestry"), 2859, 3870, 0, 0]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2859, 3870, 0, 0],
+        [core.CacheDefinitions.getLocId("mah3_door_to_tapestry_open"), 2858, 3870, 0, 1],
+      ],
+      crossX: 2859,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
+    // The Water Ravine Dungeon's two double doors (Spirits of the Elid; rsprox 3bcd4d93, rev 243: the ancestral doors
+    // t1012-1014, the lake doors t1280-1282): inviswall on both leaves' tiles, the open leaves one tile north, the opener walks across and the doors
+    // are back two ticks later. SpiritsOfTheElid.Quest decides who may pass (door:toggle).
+    ...[
+      ["elid_underground_robe_door", 3353, 9544],
+      ["elid_underground_lake_door", 3354, 9558],
+    ].map(([door, x, y]) => Object.freeze({
+      closed: [
+        [core.CacheDefinitions.getLocId(door), x, y, 0, 1],
+        [core.CacheDefinitions.getLocId(`${door}_mirror`), x + 1, y, 0, 1],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, y, 0, 1],
+        [core.CacheDefinitions.getLocId(`${door}_open`), x, y + 1, 0, 0],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x + 1, y, 0, 1],
+        [core.CacheDefinitions.getLocId(`${door}_open_mirror`), x + 1, y + 1, 0, 2],
+      ],
+      crossY: y + 1,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    })),
   ]);
   // Pass-through doors placed many times, as a family: every placement of the door works like a
   // PASS_THROUGH_GATES entry built from its own tile and face. Open puts INVISWALL on the door's
@@ -2193,6 +2328,12 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // The Poison Waste Dungeon's gate to its last chamber (pog_sewer_grate_door_instance_closed 49889 at
     // 1506,4319,1), rsprox 1694 (rev 226): inviswall, open leaf and sound 69 together at tick 4073.
     [O.METAL_GATE_5, { open: O.METAL_GATE_8, openSoundId: 69 }],
+    // The three golems' doors in the Water Ravine Dungeon (Spirits of the Elid; rsprox 3bcd4d93, rev 243, t1086-1088,
+    // 1104-1106, 1161-1163, 1180-1182), one open leaf for all three. The quest decides who may pass (door:toggle).
+    ...["elid_blackgolem_door", "elid_whitegolem_door", "elid_greygolem_door"].map((door) =>
+      [core.CacheDefinitions.getLocId(door), { open: core.CacheDefinitions.getLocId("elid_underground_inactive_door") }]),
+    // The genie's door under the crevice (3bcd4d93 t1669-1671 in, t1762-1764 out).
+    [core.CacheDefinitions.getLocId("elid_genie_door"), { openSoundId: 56 }],
   ].map(([closed, family]) => [closed, Object.freeze({ openSoundId: 62, closeTicks: 2, ...family })]));
   DOUBLE_DOOR_FAMILY_IDS_BY_ID = new Map(
     DOUBLE_DOOR_ID_FAMILIES.flatMap((familyIds) =>
@@ -2664,7 +2805,7 @@ function autoCloseDoor(anchorKey) {
   forgetDoubleDoorRecords(doubleDoorRecordsFor(state));
   OPEN_OBJECT_STATES.delete(anchorKey);
   const closedSample = state.closed?.[0];
-  if (closedSample && !destroyed) {
+  if (closedSample && !destroyed && !DOOR_CLICK_SOUNDS?.get(closedSample.id)?.silentTimedClose) {
     core.Sounds.sendSound(objectFromSnapshot(closedSample), doorSound(closedSample.id, false));
   }
 }
@@ -3277,6 +3418,7 @@ function passThroughGateIn(objectId, x, y, z, privateArea) {
       ...gate,
       closed: gate.closed.map(move),
       opened: gate.opened.map(move),
+      ...(gate.openedByLeaf ? { openedByLeaf: gate.openedByLeaf.map((leaves) => leaves.map(move)) } : {}),
       ...(gate.crossX != null ? { crossX: gate.crossX + dx } : {}),
       ...(gate.crossY != null ? { crossY: gate.crossY + dy } : {}),
     }));
@@ -3479,6 +3621,12 @@ function stepThroughGate(player, gate, x, y, z) {
   return true;
 }
 
+/** The leaves a click on the closed leaf at x, y opens the gate onto. */
+function openedLeaves(gate, x, y) {
+  const clicked = gate.closed.findIndex(([, leafX, leafY]) => leafX === x && leafY === y);
+  return gate.openedByLeaf?.[clicked] ?? gate.opened;
+}
+
 /** Opens a pass-through gate, steps the player across it and shuts it again (see PASS_THROUGH_GATES). */
 function handlePassThroughGate(player, objectId, location, object = null, outcome = null) {
   const x = location?.getX?.() ?? location?.x;
@@ -3626,7 +3774,8 @@ function standTileOnRow(player, gate, y, z) {
 function openPassThroughGate(player, gate, x, y, z, privateArea, anchorKey) {
   // A strictCrossing gate opens only once its crossing step is accepted.
   if (gate.strictCrossing && !stepThroughGate(player, gate, x, y, z)) return false;
-  swapLocs(gate.closed, gate.opened, privateArea);
+  const opened = openedLeaves(gate, x, y);
+  swapLocs(gate.closed, opened, privateArea);
   OPEN_PASS_THROUGH_GATES.add(anchorKey);
   if (!gate.strictCrossing) stepThroughGate(player, gate, x, y, z);
 
@@ -3635,7 +3784,7 @@ function openPassThroughGate(player, gate, x, y, z, privateArea, anchorKey) {
     task.stop();
     OPEN_PASS_THROUGH_GATES.delete(anchorKey);
     if (privateArea?.isDestroyed?.()) return;
-    swapLocs(gate.opened, gate.closed, privateArea);
+    swapLocs(opened, gate.closed, privateArea);
     // `closeSoundId`: a gate whose closing has its own sound (the strange wall's strangedoor_close).
     if (gate.closeSoundId != null) core.Sounds.sendSound(player, new core.Sound(gate.closeSoundId, 1, 0, 0));
   };
@@ -3674,7 +3823,8 @@ function requestDoorOpen(event) {
   const ownArea = event.object.getPrivateArea?.() ?? null;
   if (gate?.holdOpenOnRequest && ownArea) {
     // A scene staging the door in its own area: it walks its actors through, and the area takes the leaves with it.
-    swapLocs(gate.closed, gate.opened, ownArea);
+    // Without the leaf that fills the doorway while a player is carried through: it would block the actors' way.
+    swapLocs(gate.closed, gate.opened.filter(([id]) => id !== NAMELESS_DOOR_LEAF_IDS.INVISWALL), ownArea);
     core.Sounds.sendSound(event.player, new core.Sound(gate.openSoundId, 1, 0, 0));
     event.handled = true;
     return;

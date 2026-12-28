@@ -17,6 +17,7 @@ const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { CommandPacketListener } = require("../dist/net/packet/impl/CommandPacketListener");
 
 const { ClientPacketId } = require("../dist/net/protocol/NativeClientPackets");
+const { encodeVarp } = require("../dist/net/protocol/ClientProtocol");
 
 let core, I;
 
@@ -177,6 +178,37 @@ for (const layout of ["toplevel_osrs_stretch", "toplevel", "toplevel_pre_eoc", "
     assert.deepEqual([scripts, sounds, mounts], [[], [], []], "the client answers the first option by itself");
   });
 }
+
+test("a dragged volume slider is what a scene that holds the area sounds reads, and is not sent back", async t => {
+  const f = online(t), sender = f.player.getPacketSender();
+  const AREA_SOUNDS = core.CacheDefinitions.getVarpId("option_areasounds");
+  sender.sendConfig(AREA_SOUNDS, 100); // as login sends it
+  const session = f.player.getSession(), sent = [];
+  const send = session.sendClientPacket.bind(session);
+  t.mock.method(session, "sendClientPacket", packet => { sent.push(Buffer.from(packet).toString("hex")); return send(packet); });
+  const varpPacket = value => Buffer.from(encodeVarp(AREA_SOUNDS, value)).toString("hex");
+
+  // IF_TRIGGEROPLOCAL from the area sounds slider (116:137), its volume a zigzag varint.
+  const frame = Buffer.alloc(18);
+  frame[0] = ClientPacketId.IF_TRIGGEROPLOCAL;
+  frame.writeUInt16BE(15, 1);
+  frame.writeUInt16BE(13, 3);
+  frame.writeInt32LE(0, 5);
+  frame.writeUInt16LE(0xffff, 9);
+  frame.writeInt32LE((116 << 16) | 137, 11);
+  frame.writeUInt16LE(0xffff, 15);
+  frame[17] = 20 << 1;
+  await f.connection.handle(frame);
+  f.connection.processTurnPackets();
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.equal(f.player.getAudioSettings()[AREA_SOUNDS], 20);
+  assert.equal(sender.getVarp(AREA_SOUNDS), 20);
+  assert.equal(sent.includes(varpPacket(20)), false, "the client has it already");
+  sender.replayVarps();
+  assert.equal(sent.includes(varpPacket(20)), true, "taking over the player sends the new volume");
+  assert.equal(sent.includes(varpPacket(100)), false);
+});
 
 test("muting a sound keeps prayer filtering as it was chosen, also after the next login", async t => {
   const f = online(t), sender = f.player.getPacketSender();

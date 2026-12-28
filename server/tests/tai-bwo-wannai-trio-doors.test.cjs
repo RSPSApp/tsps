@@ -4,6 +4,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { before, after, test } = require('node:test');
+require('./helpers/clean-hook-log.cjs');
 process.env.DISABLE_PLAYER_BOTS = '1';
 require('../dist/Server').Server.installProductionPathResolver();
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
@@ -15,6 +16,7 @@ let core, next = 8300;
 const DOORS = [[2782, 3057], [2792, 3054], [2802, 3058]];
 const WALL = 0, EAST = 2;
 before(async () => {
+  require('../plugins/skills/shootingstars/Noticeboard.ShootingStars').resetForTests(); // its save is shared with the files run beside this
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   PM.loadFromDirectory(path.resolve(__dirname, '../plugins'));
   core = PM.getCoreApi();
@@ -236,7 +238,7 @@ test('the statue after the quest: prayer to full, kneel, filterable line, sound 
   await click(f, statue, 2795, 3090); f.step(3);
   assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 40);
   assert.ok(f.log.some((e) => e.m === 'sendSound' && e.args[0] === 2674));
-  assert.ok(f.log.some((e) => e.m === 'sendTypedMessage' && e.args[1] === 'You recharge your Prayer points.'));
+  assert.ok(f.log.some((e) => e.m === 'sendTypedMessage' && e.args[1] === 'You recharge your Prayer Points.'));
   const g = actor(t, 'none');
   g.p.moveTo(new core.Location(2796, 3089, 0)); g.p.setNeedsPlacement(false);
   await click(g, statue, 2795, 3090); g.step(3);
@@ -250,7 +252,7 @@ test('the statue at full Prayer only says so; it resets the drain and sends the 
   f.p.moveTo(new core.Location(2796, 3089, 0)); f.p.setNeedsPlacement(false);
   const skills = f.p.getSkillManager(); skills.setMaxLevels(core.Skill.PRAYER, 40, false); skills.setCurrentLevels(core.Skill.PRAYER, 40, false);
   await click(f, statue, 2795, 3090); f.step(3);
-  assert.deepEqual(f.messages, ['You already have full Prayer points.']);
+  assert.deepEqual(f.messages, ['You already have full Prayer Points.']);
   assert.ok(!f.log.some((e) => e.m === 'sendSound' && e.args[0] === 2674));
   const seen = [];
   const hook = PM.emitCustomEvent.bind(PM);

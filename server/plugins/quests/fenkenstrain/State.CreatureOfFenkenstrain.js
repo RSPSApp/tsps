@@ -3,7 +3,8 @@
  * (docs/quests/creature-of-fenkenstrain). Live keeps the quest in three places:
  *
  * - varp 399 `fenk_quest`: 0 before, 1 parts, 2 needle and thread, 3 conductor, 4 conductor repaired,
- *   5 creature loose, 6 creature convinced, 8 complete. Quest Helper keys on it, and the cache shows
+ *   5 creature loose, 6 creature convinced, 8 complete, 9 once The Great Brain Robbery has taken the doctor out of his castle
+ *   (RSProx 20261225T122747-4522a0d tick 2667, which moves varbit 13715 from 9 to 10 with it). Quest Helper keys on it, and the cache shows
  *   Fenkenstrain (2014 / in the tower 2015), the creature (2016), Rologarth (2017) and the lab table
  *   (5182) by it.
  * - varbit 13715 `creatureoffenkenstrain` (varp 3403 bits 2-5), the quest list's: 0, 1 once the signpost's note
@@ -67,9 +68,17 @@ module.exports = function createState(api, getQuest) {
     return getQuest().getStage(player);
   }
 
+  /** `fenkenstrain:doctor-left` { player, left }: whether The Great Brain Robbery has taken him away, for that quest to answer. */
+  function doctorLeft(player) {
+    const request = { player, left: false };
+    api.emitCustomEvent?.("fenkenstrain:doctor-left", request);
+    return request.left === true;
+  }
+
   /** Varp 399 as live sends it for a saved stage. */
-  function questVarp(value) {
-    return value >= STAGE.COMPLETE ? 8 : value;
+  function questVarp(value, player) {
+    if (value < STAGE.COMPLETE) return value;
+    return doctorLeft(player) ? 9 : 8;
   }
 
   /** The signpost's note starts the quest before the interview does: stage 0 with varbit 203 set (062f9a69 tick 6576). */
@@ -78,7 +87,8 @@ module.exports = function createState(api, getQuest) {
   /** Varbit 13715 (the quest list) for a saved stage. */
   function questListValue(value, player) {
     if (value <= 0) return readSignpost(player) ? 1 : 0;
-    return value >= STAGE.COMPLETE ? 9 : value + 1;
+    if (value < STAGE.COMPLETE) return value + 1;
+    return doctorLeft(player) ? 10 : 9;
   }
 
   function word(player) {
@@ -106,7 +116,7 @@ module.exports = function createState(api, getQuest) {
 
   function publish(player) {
     const sender = player.getPacketSender();
-    sender.sendConfig(VARP_FENK_QUEST, questVarp(stage(player)));
+    sender.sendConfig(VARP_FENK_QUEST, questVarp(stage(player), player));
     sender.sendConfig(VARP_FENK_STATE, word(player) | 0);
   }
 

@@ -525,7 +525,7 @@ export class SceneBuffer {
                 yield;
                 for (let level = 0; level < scene.levels; level++) for (let y = 0; y < scene.sizeY; y++) {
                     const forced = getForcedGroundTerrainTile(scene, level, x, y);
-                    if (forced) blend.addTile(forced, level);
+                    if (forced) blend.addTile(forced, 0);
                     const tile = getRenderableTerrainTile(scene, level, x, y, maxLevel);
                     if (!tile) continue;
                     blend.addTile(tile, level);
@@ -535,8 +535,10 @@ export class SceneBuffer {
             }
             const hasShoreline = yield* blend.repairShorelines((x, y, originalLevel) => {
                 if (x < 0 || x >= scene.sizeX || y < 0 || y >= scene.sizeY) return;
-                const forced = getForcedGroundTerrainTile(scene, 0, x, y);
-                if (forced?.originalLevel === originalLevel) return forced;
+                for (let above = scene.levels - 1; above > 0; above--) {
+                    const forced = getForcedGroundTerrainTile(scene, above, x, y);
+                    if (forced?.originalLevel === originalLevel) return forced;
+                }
                 const tile = getRenderableTerrainTile(scene, 0, x, y, maxLevel);
                 if (tile?.originalLevel === originalLevel) return tile;
                 const linked = getBridgeLinkedBelow(tile);

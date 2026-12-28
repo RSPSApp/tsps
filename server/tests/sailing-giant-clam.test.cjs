@@ -137,6 +137,47 @@ test("an hour later the next clam holds the pearl, until it is taken (235/948 t8
   assert.equal(attribute().value, 180, "it takes another at once");
 });
 
+test("a damaged save still gives a pearl, by the value if that is left, and frees the clam", () => {
+  clock = 10 * HOUR;
+  const VALUE = Math.ceil((100_000 * 5) / 3);
+  const cases = [
+    [{ placedAt: 0, ripe: true }, I.TINY_PEARL],
+    [{ value: "180", placedAt: 0, ripe: true }, I.TINY_PEARL],
+    [{ value: -5, placedAt: 0, ripe: false }, I.TINY_PEARL],
+    [{}, I.TINY_PEARL],
+    [true, I.TINY_PEARL],
+    [[], I.TINY_PEARL],
+    [{ value: VALUE }, I.GLISTENING_PEARL],
+    [{ value: VALUE, ripe: true }, I.GLISTENING_PEARL],
+    [{ value: VALUE, placedAt: 1e18, ripe: false }, I.GLISTENING_PEARL],
+  ];
+  const first = meet();
+  atTheRail(first);
+  for (const [saved, pearl] of cases) {
+    const what = JSON.stringify(saved);
+    h.player.items.length = 0;
+    h.player.attributes[clam.ATTRIBUTE] = saved;
+    h.handlers.login({ player: h.player });
+    const npc = meet();
+    take(npc);
+    assert.deepEqual(h.player.items, [[pearl, 1]], what);
+    h.player.continue();
+    inspect(npc);
+    assert.equal(h.player.line(), EMPTY, what);
+    h.player.continue();
+  }
+});
+
+test("a sound save is left as it is, a clock set back a little included", () => {
+  for (const placedAt of [0, clock - HOUR + 1, clock + 1000]) {
+    const saved = { value: 180, placedAt, ripe: placedAt === 0 };
+    h.player.attributes[clam.ATTRIBUTE] = saved;
+    meet();
+    assert.equal(attribute() === saved, true, `${placedAt}`);
+    assert.deepEqual(saved, { value: 180, placedAt, ripe: placedAt === 0 });
+  }
+});
+
 test("a player who is put ashore or dies before the clam shuts keeps the item", () => {
   for (const leave of [() => { h.player.aboard = false; }, () => { h.player.hitpoints = 0; }]) {
     for (const reached of [false, true]) {
@@ -362,5 +403,14 @@ test("with every plugin loaded, a real player's item, options and pearl on the r
   assert.equal(form(), 15122);
   option();
   assert.equal(p.getInventory().getAmount(I.TINY_PEARL), 1);
+  assert.equal(form(), 15120);
+  // A save that lost the item's value.
+  p.getDialogueManager().reset();
+  p.setAttribute(clam.ATTRIBUTE, { placedAt: clock, ripe: true });
+  PM.emitPlayerLogin({ player: p, username: p.getUsername() });
+  assert.equal(form(), 15122);
+  option();
+  assert.equal(dialogue()?.getText?.(), OFFERS);
+  assert.equal(p.getInventory().getAmount(I.TINY_PEARL), 2);
   assert.equal(form(), 15120);
 });

@@ -55,13 +55,26 @@ function applyGround(state, frame) {
 }
 
 const CHAT_MESSAGE = 120;
-/** The chat types a chat frame carries that the mirror names (the cache's chat types). */
-const CHAT_KINDS = { 0: "game", 3: "private", 6: "private_out", 9: "channel" };
+/**
+ * The chat types a chat frame carries that the mirror names (the client's chat types, as rsprox names them): game
+ * messages (0) and the notices sent as game messages on their own types (11 friends chat notification, 30 friend
+ * notification, which this server sends the friends channel setup notice on); public chat (1 modchat, 2 publicchat, 90/91 autochat); private messages (3 private, 7 mod private, 6 the
+ * player's own sent line); friends chat (9); clan and guest clan chat (41, 44); and trade and duel requests (101, 103),
+ * which the client makes clickable to answer the player.
+ */
+const CHAT_KINDS = {
+  0: "game", 11: "game", 30: "game",
+  1: "public", 2: "public", 90: "public", 91: "public",
+  3: "private", 7: "private", 6: "private_out",
+  9: "channel", 41: "clan", 44: "clan",
+  101: "request", 103: "request",
+};
 
 /**
  * A chat line (CHAT_MESSAGE: text, chat type, from, channel prefix, the speaker's index), as the client decodes it, or null for
- * another frame. `kind` is "private", "private_out" (one this player sent), "channel" (the friends chat), "clan" (any other line
- * with a channel prefix: a clan's, a guest's, a group's), "game" or "typed" (a game line on another chat type).
+ * another frame. `kind` is "game", "typed" (a game line on another chat type), "public", "private", "private_out" (one this
+ * player sent), "request" (a trade or duel request), "channel" (the friends chat), or "clan" (any line with a channel prefix:
+ * a clan's, a guest's, a group's).
  */
 function decodeChat(frame) {
   if (frame[0] !== CHAT_MESSAGE) return null;
@@ -155,4 +168,4 @@ function applyClan(state, frame) {
   return true;
 }
 
-module.exports = { applyGround, applyClan, decodeChat, GROUND_ITEMS, GROUND_ITEMS_DELTA, CHAT_MESSAGE, CLAN_SETTINGS_FULL, CLAN_CHANNEL_FULL };
+module.exports = { applyGround, applyClan, decodeChat, CHAT_KINDS, GROUND_ITEMS, GROUND_ITEMS_DELTA, CHAT_MESSAGE, CLAN_SETTINGS_FULL, CLAN_CHANNEL_FULL };

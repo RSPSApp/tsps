@@ -432,8 +432,10 @@ class GuardianRoom extends Raid.Room {
   canAttack(attacker, target, method) {
     if (target !== this.guardian || !attacker?.isPlayer?.()) return null;
     if (this.phase === PHASE.INERT || this.phase === PHASE.WAKING || this.phase === PHASE.DEAD) return false;
-    // A halberd's reach gets to it in the air (Wiki); other melee doesn't.
-    if (this.phase === PHASE.FLYING && method?.type?.() === Shared.core().CombatType.MELEE && !wieldsHalberd(attacker)) {
+    // A halberd's reach gets to it in the air (Wiki); other melee doesn't, nor the eldritch nightmare staff's special
+    // without an autocast spell (reachesFlyers).
+    const melee = method?.type?.() === Shared.core().CombatType.MELEE || method?.reachesFlyers?.(attacker) === false;
+    if (this.phase === PHASE.FLYING && melee && !wieldsHalberd(attacker)) {
       attacker.sendMessage("It's flying too high to hit using melee.");
       return false;
     }

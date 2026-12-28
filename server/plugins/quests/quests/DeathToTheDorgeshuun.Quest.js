@@ -323,6 +323,9 @@ module.exports = function registerDeathToTheDorgeshuunQuest(api) {
     varbitValue: (value, player) => wireStage(value, player ? bits(player) : 0),
     startedValue: STAGE.STARTED,
     completionValue: STAGE.COMPLETE,
+    completionJingleId: 153,
+    completionJingleLengthMs: 9955,
+    scrollItemZoom: 400,
     questPoints: 1,
     xpRewards: [
       { skillId: Skill.THIEVING.getIndex(), amount: 2000, label: "Thieving" },

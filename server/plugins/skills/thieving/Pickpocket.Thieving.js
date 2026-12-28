@@ -21,6 +21,7 @@ const fs = require("fs");
 const path = require("path");
 const { actionExperience } = require("../SkillActions");
 const awardClue = require("../../treasuretrails/Award.ClueCapacity");
+const { onTheWay, taken } = require("../../world/Landing");
 
 const THIEVING_ANIMATION = 881;
 const PICKPOCKET_COOLDOWN_MS = 1200;
@@ -89,6 +90,17 @@ function remark(player, npc) {
   } else if (!attempt.unclicked.isRunning()) attempt.mark();
 }
 const CAUGHT_HOLD_TICKS = 3;
+
+/**
+ * From now on, whether `player` has neither died, nor been teleported or moved, nor begun a teleport. Their own walk
+ * changes nothing: on live too an attempt resolves whatever walk is clicked meanwhile, though live holds the player on
+ * the spot until the strike and this does not (rsprox.com 3bff7d1d321e45c3ad668aed1297a52e ticks 1608-1611, 1831-1834).
+ * Ours: no public recording found shows a teleport, a death or a forced move in between.
+ */
+function stillAround(player) {
+  const stayed = onTheWay(player);
+  return () => stayed() && !taken(player);
+}
 /** The `catcher` NPCs walking towards a player, each to its approach task: one catch at a time. */
 const approaching = new WeakMap();
 /** The hits a failed attempt dealt: dying to one doesn't set Retribution off (Wiki: Retribution). */
@@ -569,12 +581,14 @@ function stepToward(npc, player) {
  * A `catcher` walks up as a stall guard does (rsprox 1554 tick 1128, 1098 tick 14190): from the tick after the failure a
  * tile a tick, striking on the tick it arrives, and with no wandering meanwhile. A step that is blocked waits, as a
  * blocked guard does (rsprox 1104 tick 10620, 1102 tick 17789); once the player is out of its reach or sight it gives
- * up and nobody strikes. The player is free meanwhile, as the stall thief is. A new failure takes over a catcher whose
- * every step is blocked.
+ * up and nobody strikes. The player is free meanwhile, as the stall thief is, and may walk; one who is taken away
+ * after the failure is let go, wherever they end up. A new failure takes over a catcher whose every step is blocked.
  */
 function approachTask(player, npc, target) { return new (class extends core.Task {
   constructor() {
     super(1);
+    this.stillAround = stillAround(player);
+    this.caught = caughtAt.get(player);
     this.scripted = approaching.get(npc)?.scripted ?? npc.isScriptedMovement();
     approaching.set(npc, this);
     npc.setScriptedMovement(true);
@@ -593,6 +607,12 @@ function approachTask(player, npc, target) { return new (class extends core.Task
       this.release();
       return;
     }
+    if (!this.stillAround()) {
+      // This failure's hold only: a later one keeps its own.
+      if (caughtAt.get(player) === this.caught) caughtAt.delete(player);
+      this.release();
+      return;
+    }
     if (!core.PathFinder.naiveEntityDestination(npc, player).equals(npc.getLocation())) {
       // Ours: he holds while the player stays in the reach and sight a catch starts from (1104: a blocked guard held
       // about 95 ticks).
@@ -608,24 +628,25 @@ function approachTask(player, npc, target) { return new (class extends core.Task
     this.held = false;
     // Released on the next tick, so no wander walk replaces the last step in this tick's movement.
     this.struck = true;
-    core.TaskManager.submit(caughtTask(player, npc, target, true));
+    core.TaskManager.submit(caughtTask(player, npc, target, { now: true, around: this.stillAround }));
   }
 })(); }
 
 /**
  * Capture (a hero, 2026-10-05): a tick after the failure the NPC turns and strikes, and the
  * player blocks under the stun graphic as the 9-tick stun starts; "You've been stunned!" and the
- * damage come a tick after that.
+ * damage come a tick after that. `now`: a `catcher` strikes as it arrives; `around`: its check, taken at the failure.
  */
-function caughtTask(player, npc, target, now = false) { return new (class extends core.Task {
+function caughtTask(player, npc, target, { now = false, around = stillAround(player) } = {}) { return new (class extends core.Task {
   constructor(player, npc, target) {
     // Not keyed to the player: a new click cancels the player's keyed tasks, but OSRS still
-    // resolves an attempt (and its stun) while the player clicks on. `now`: a `catcher` strikes as it arrives.
+    // resolves an attempt (and its stun) while the player clicks on.
     super(1, now);
     this.player = player;
     this.npc = npc;
     this.target = target;
     this.stunned = false;
+    this.stillAround = around;
   }
 
   execute() {
@@ -642,6 +663,12 @@ function caughtTask(player, npc, target, now = false) { return new (class extend
         stunHits.add(hit);
         player.getCombat().getHitQueue().addPendingDamage([hit]);
       }
+      this.stop();
+      return;
+    }
+    // Once the blow has landed its message and damage follow, wherever the player is by then.
+    if (!this.stillAround()) {
+      caughtAt.delete(player);
       this.stop();
       return;
     }
@@ -686,6 +713,7 @@ function pickpocketTask(player, npc, target, name, event) { return new (class ex
     this.target = target;
     this.name = name;
     this.event = event;
+    this.stillAround = stillAround(player);
     // Every click cancels the player's keyed tasks, a Talk-to on the same NPC too: while this one runs, no click came.
     this.mark();
     marked.set(player, this);
@@ -716,6 +744,12 @@ function pickpocketTask(player, npc, target, name, event) { return new (class ex
     if (!player.isRegistered() || !npc.isRegistered() || player.getHitpoints() <= 0) {
       this.stop();
       if (latestAttempt.get(player) === this) latestAttempt.delete(player);
+      return;
+    }
+    // A player who was taken away gets nothing of it: no roll, no line, no loot, no stun.
+    if (!this.stillAround()) {
+      this.unclicked.stop();
+      this.refuse(() => {});
       return;
     }
     // `owned.box` (the Digsite student, rsprox 3228 tick 3024): a tick after the player arrives, a message box refuses,

@@ -30,6 +30,7 @@ function buildApi({ onTask = false, fullDharoks = () => false } = {}) {
     const register = (kind) => (modifier) => (modifiers[kind] ??= []).push(modifier);
     const api = {
         core: { ItemIdentifiers, Skill, Equipment, ItemDefinition, CombatType, hitTargetOf: require("../dist/game/content/combat/EquipmentEffects").hitTargetOf },
+        onServerStartup() {},
         registerMeleeHitModifier: register('meleeHit'),
         registerRangedHitModifier: register('rangedHit'),
         registerMagicHitModifier: register('magicHit'),
@@ -41,6 +42,7 @@ function buildApi({ onTask = false, fullDharoks = () => false } = {}) {
         registerMeleeDefenseModifier: register('meleeDefence'),
         registerRangedDefenseModifier: register('rangedDefence'),
         registerMagicDefenseModifier: register('magicDefence'),
+        registerMeleeStrengthBonusModifier: register('meleeStrengthBonus'),
         registerIncomingDamageModifier: register('incomingDamage'),
         onCustomEvent: (name, handler) => listeners.set(name, [...(listeners.get(name) ?? []), handler]),
         emitCustomEvent: (name, payload) => {
@@ -50,6 +52,8 @@ function buildApi({ onTask = false, fullDharoks = () => false } = {}) {
         onItemAction: () => {},
         onPlayerDeathItemDrop: () => {},
         onPlayerDeathDrops: () => {},
+        onPlayerLogin: () => {},
+        onCanAttack: () => {},
         onCombatHitResolved: () => {},
         onCombatHitDamage: register('hitDamage'),
         getCombatFactory: () => ({ fullDharoks }),
@@ -57,7 +61,8 @@ function buildApi({ onTask = false, fullDharoks = () => false } = {}) {
     api.onCustomEvent('slayer:on-task', (request) => { request.onTask = onTask; });
     EquipmentEffects.register(api);
     SlayerHelmet.register(api);
-    const apply = (kind, entity, value) => (modifiers[kind] ?? []).reduce((v, modifier) => modifier(entity, v), value);
+    // A modifier of an incoming hit changes the hit itself and returns nothing.
+    const apply = (kind, entity, value) => (modifiers[kind] ?? []).reduce((v, modifier) => modifier(entity, v) ?? v, value);
     const hitDamage = (event) => (modifiers.hitDamage ?? []).forEach((hook) => hook(event));
     return { apply, hitDamage };
 }

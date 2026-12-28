@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Cooking",
+  "note": "2026-12-27, branch fix/stew-messages: making stew says what the game says (rsprox 239/4288 ticks 21756-21854): \"You cut up the potato and put it into the bowl.\", \"You cut up the meat and put it into the stew.\", \"You cook some stew.\", and a potato on an empty bowl is refused with \"I need some water before I can start making stew.\" Before, the potato and meat steps said nothing, the cooked stew said \"You successfully cook a stew.\" and the potato on an empty bowl did nothing. Not recorded, from the Wiki (Stew and Incomplete stew trivia): \"You cut up the meat and put it into the bowl.\" for meat first and \"You cut up the chicken and put it into the stew.\" for chicken on the incomplete stew. Still silent, no source gives a line: chicken first and a potato on the meat-first stew. Verified by server/tests/blood-moon-stew.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/blood-moon-stew.test.cjs"
+  ]
+}

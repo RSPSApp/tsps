@@ -318,6 +318,9 @@ test("a scarab trap (rec 3015 5871-5883): line, pitfall, fade, the cavern below 
 test("a falling player neither hits back nor attacks on a click", (t) => {
   for (const [retaliate, click] of [[true, false], [false, true]]) {
     const f = actor(t, [2148, 4385, 2]);
+    // A light, so the maze's darkness is not what stops the attack ("You can't see to attack anything!"): a bruma
+    // torch, which the mage's extinguishing spell (Mages.Contact) can't put out, so no line comes of it either.
+    f.p.getInventory().adds(core.ItemIdentifiers.BRUMA_TORCH, 1);
     f.p.setAutoRetaliate(retaliate);
     const foe = core.NPC.create(794, new core.Location(2149, 4384, 2));
     core.World.getNpcs().add(foe);

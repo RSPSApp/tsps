@@ -6,6 +6,7 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
+require("./helpers/clean-hook-log.cjs");
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
@@ -31,7 +32,12 @@ function trade(t, roll, fill = false) {
   if (fill) for (let slot = 1; slot < 28; slot++) p.getInventory().setItem(slot, new core.Item(I.LOGS, 1));
   p.getInventory().setItem(0, new core.Item(I.GOUTWEED, 1));
   t.mock.method(Math, "random", () => roll);
-  PM.emitCustomEvent("npc-dialogue:choice", { player: p, npcId: core.NpcIdentifiers.SANFEW, option: "I have some more goutweed for you." });
+  p.setLocation(new core.Location(2898, 3428, 1));
+  p.needsPlacement = false;
+  PM.emitCustomEvent("npc-dialogue:choice", {
+    player: p, npcId: core.NpcIdentifiers.SANFEW, startedOn: p.getLocation().clone(), option: "I have some more goutweed for you.",
+    playing: { page: "Eadgar's Ruse", variant: "post-quest-talking-to-sanfew-after-finishing-the-quest" },
+  });
   return p.getInventory();
 }
 

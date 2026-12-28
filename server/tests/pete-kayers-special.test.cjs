@@ -6,11 +6,13 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
+require("./helpers/isolated-plugin-runtime.cjs")("pete-kayers-special");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const { AccuracyFormulasDpsCalc } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc");
 
@@ -43,6 +45,7 @@ before(async () => {
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(...BESIDE_PETE);
   PM.emitServerStartup({});
+  new NpcDefinitionLoader().load(); // As GameBuilder does: it has Larry's and Joe's levels, and may call one aggressive.
   realProcessCycle = core.World.getProcessCycle;
   core.World.getProcessCycle = () => cycle;
 });
@@ -331,8 +334,7 @@ test("stage 2 swaps the kit for the client's list of weapons, with nothing wield
   assert.deepEqual([stage(f), score(f)], [2, 0]);
   assert.equal(wielded(f), -1);
   assert.equal(f.p.getEquipment().getItems()[0].getId(), session.row.items.find(([inventory, slot]) => inventory === 94 && slot === 0)[2], "the armour stays on");
-  const expected = [...D().getEnumValues(special.kitEnum)].map(([slot, item]) => [Number(slot), Number(item)])
-    .filter(([, item]) => item > 0 && item !== id("br_rune_replacement"));
+  const expected = [...D().getEnumValues(special.kitEnum)].map(([slot, item]) => [Number(slot), Number(item)]).filter(([, item]) => item > 0);
   const carried = f.inv.getItems().map((item, slot) => [slot, item?.getId() ?? -1]).filter(([, item]) => item > 0);
   assert.deepEqual(carried, expected.sort(([a], [b]) => a - b));
   assert.deepEqual(npcs(session).map((npc) => npc.getDefinition().getName()), ["Dave", "Double Decimation Daryl", "Xx I DBOW I xX", "Kinetic Katara", "I D CLAW U"]);
@@ -491,6 +493,7 @@ test("caught out five times, not in a row, completes it, and Pete says so", asyn
   assert.equal(session.stage, PRACTICE);
   assert.equal(varbit(f, "pvptut_special_attack_complete"), 1);
   assert.deepEqual([stage(f), score(f)], [4, 0]);
+  assert.equal(npcs(session)[0] === kevin, true, "he is still the one the player was fighting");
   const [, , [, message]] = special.won;
   assert.equal(f.messages.includes(message), false, "Pete is heard out first");
   assert.deepEqual(await listen(f), lines(special.won));
@@ -510,7 +513,7 @@ test("Kevin practises only once it is done, and does what his options say", asyn
     await wait(f, session, 2);
     return f.messages;
   };
-  assert.equal((await press(START)).includes(practice.notYet), true);
+  assert.equal((await press(START)).includes(data.practice.notYet), true);
   for (let i = 0; i < 5; i++) await catchKevin(f, session);
   await listen(f);
   await wait(f, session, 3);
@@ -527,6 +530,9 @@ test("Kevin practises only once it is done, and does what his options say", asyn
   assert.equal(kevin.getLocation().equals(stood), true);
   assert.equal((await press(MOVEMENT)).includes(practice.movement[0]), true);
   const home = session.area.at(special.stages[2].foes[0][1]);
+  // From the middle: he may stand in the corner between walls and Pete by now, and the player is put in his way out.
+  kevin.setLocation(home.clone());
+  beside(f, kevin);
   const seen = new Set();
   for (let i = 0; i < practice.roam.everyTicks * 30; i++) {
     await tick(f, session);
@@ -710,14 +716,14 @@ test("a player who has completed it can go to Kevin's practice straight away, an
   await listen(f);
   assert.equal(session.stage, 1, "it begins as it always does");
   await askPete(f, session);
-  assert.deepEqual(optionsOf(f), [practice.ask.explain, practice.ask.training, practice.ask.leave]);
+  assert.deepEqual(optionsOf(f), [data.practice.ask.explain, data.practice.ask.training, data.practice.ask.leave]);
   await choose(f, 1);
   assert.deepEqual(await listen(f), lines(special.stages[0].talk.slice(1)));
   await askPete(f, session);
   const [blink] = npcs(session);
   await choose(f, 2);
   assert.deepEqual([stage(f), score(f)], [PRACTICE, 0]);
-  assert.deepEqual(npcs(session).map((npc) => npc.getDefinition().getName()), ["Kevin"]);
+  assert.deepEqual(npcs(session).map((npc) => npc.getDefinition().getName()), ["Kevin", "Larry", "Joe"]);
   assert.equal(session.npcs.has(blink), false, "Blink is gone");
   assert.equal(f.inv.getItems().some((item) => item?.getId() === id("br_voidwaker")), true, "with the whole list of weapons");
   const [kevin] = npcs(session);
@@ -727,7 +733,7 @@ test("a player who has completed it can go to Kevin's practice straight away, an
   await catchKevin(f, session);
   assert.equal(score(f), 1);
   await askPete(f, session);
-  assert.deepEqual(optionsOf(f), [practice.ask.stay, practice.ask.leave]);
+  assert.deepEqual(optionsOf(f), [data.practice.ask.stay, data.practice.ask.leave]);
 
   const g = actor(t);
   const other = begin(g);
@@ -871,6 +877,14 @@ const HALF_WAY = {
     await listen(f);
     for (let i = 0; i < 5; i++) await catchKevin(f, session);
     assert.equal(session.stage, PRACTICE);
+    return session;
+  },
+  "with Vengeance up and Larry's special to come": async (f) => {
+    const { session, larry } = await train(f);
+    await rouse(f, session, larry);
+    await upToTheSpecial(f, session, larry);
+    await tick(f, session, vengeanceSpell);
+    assert.equal(f.p.hasVengeanceReturn(), true);
     return session;
   },
 };
@@ -1017,10 +1031,11 @@ test("an option of Pete's chosen twice at once is chosen once", async (t) => {
   await askPete(f, session);
   await twice(2);
   assert.equal(session.stage, PRACTICE);
-  assert.deepEqual(npcs(session).map((npc) => npc.getDefinition().getName()), ["Kevin"]);
+  assert.deepEqual(npcs(session).map((npc) => npc.getDefinition().getName()), ["Kevin", "Larry", "Joe"]);
   await wait(f, session, 1);
   const here = [...core.World.getNpcs()].filter((npc) => npc?.getPrivateArea() === session.area).map((npc) => npc.getDefinition().getName());
-  assert.deepEqual(here.sort(), ["Kevin", "Pete Kayer"], "the five are gone from the world");
+  const practising = ["Adam", "Daniel", "Jack", "Kate", "Kimmie", "Rowenna"];
+  assert.deepEqual(here.sort(), [...practising, "Joe", "Kevin", "Larry", "Pete Kayer"].sort(), "the five are gone from the world");
   await listen(f);
   await askPete(f, session);
   await twice(2);
@@ -1077,7 +1092,7 @@ test("once it is done Pete offers more practice or the way out", async (t) => {
   await listen(f);
   const ask = async (option) => {
     await askPete(f, session);
-    assert.deepEqual(optionsOf(f), [practice.ask.stay, practice.ask.leave]);
+    assert.deepEqual(optionsOf(f), [data.practice.ask.stay, data.practice.ask.leave]);
     await choose(f, option);
   };
   await ask(1);
@@ -1142,4 +1157,436 @@ test("a combat style picked with a lent weapon stays with it: the player's own i
     WeaponInterfaceManager.assign(g.p);
     assert.equal(g.p.getFightType() === style, true, `${leave}, then a login`);
   }
+});
+
+// The extended training: Larry with the godsword, Joe with the Voidwaker, and Vengeance.
+const { fighters } = practice;
+const GODSWORD = data.vengeance.attacks.godsword;
+const VOIDWAKER = data.vengeance.attacks.voidwaker;
+const healthOf = (f) => f.p.getHitpoints();
+const setHealth = (f, amount) => f.p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, amount, true);
+const vengeanceSpell = () => {
+  const widgetId = D().getComponentId("magic_spellbook:vengeance");
+  return { type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, buttonNum: 1, slot: -1, itemId: -1 };
+};
+
+/** Straight into the training, as somebody who has completed the challenge. */
+async function train(f) {
+  Common.saveVarbit(f.p, data.challenges[Special.NAME].complete, 1);
+  const session = begin(f);
+  await listen(f);
+  await askPete(f, session);
+  await choose(f, 2);
+  await wait(f, session, 1);
+  const [kevin, larry, joe] = session.foes;
+  return { session, kevin, larry, joe };
+}
+
+/** Beside him with a weapon in hand, and one attack made: he is roused. */
+async function rouse(f, session, foe, name = "br_abyssal_whip") {
+  if (wielded(f) !== id(name)) await tick(f, session, wield(name));
+  beside(f, foe.npc);
+  for (let i = 0; i < 8 && session.fighting !== foe; i++) await tick(f, session, attack(foe.npc));
+  assert.equal(session.fighting === foe, true, "he strikes back");
+}
+
+/** Neither is to beat the other before his special is the next blow. */
+async function upToTheSpecial(f, session, foe) {
+  for (let i = 0; i < 60 && foe.made % 4 !== 3; i++) {
+    setHealth(f, 99);
+    foe.npc.setHitpoints(99);
+    await tick(f, session);
+  }
+  assert.equal(foe.made % 4, 3, "his special is next");
+}
+
+/** What he strikes the player for, each with the tick it was struck on; the player is kept alive and stays beside him. */
+async function strikes(f, session, foe, count) {
+  const landed = landing(f.p);
+  const struck = [];
+  for (let i = 0; i < 100 && struck.length < count; i++) {
+    setHealth(f, 99);
+    foe.npc.setHitpoints(99);
+    const { made } = foe;
+    landed.length = 0;
+    await tick(f, session);
+    if (foe.made > made) struck.push([session.tick, landed[0]]);
+  }
+  assert.equal(struck.length, count);
+  delete f.p.decrementHealth;
+  return struck;
+}
+
+test("the extended training has the cache's Kevin for it, and Larry and Joe with their own hitpoints and armour", async (t) => {
+  for (const get of [async (f) => (await train(f)).session, (f) => reach(f, PRACTICE)]) {
+    const f = actor(t);
+    const session = await get(f);
+    assert.deepEqual(npcs(session).map((npc) => npc.getId()), ["extra", 8, 9].map((which) => D().getNpcId(`pvptut_sa_npc_partner_${which}`)));
+    const [kevin, larry, joe] = npcs(session);
+    assert.deepEqual([kevin, larry, joe].map((npc) => npc.getHitpoints()), [1000, 99, 99]);
+    for (const npc of [larry, joe]) assert.deepEqual([0, 1, 2, 3, 4].map((index) => npc.getDefenceBonus(index)), [200, 200, 200, 0, 0]);
+    const tiles = [kevin, larry, joe, session.pete, f.p].map((mobile) => mobile.getLocation().toString());
+    assert.equal(new Set(tiles).size, 5, "nobody stands on anybody");
+    assert.equal(f.p.getSpellbook() === core.MagicSpellbook.LUNAR, true);
+    assert.equal(f.inv.contains(id("br_rune_replacement")), true);
+  }
+});
+
+test("Vengeance is the training's: the pouch pays for it and nothing else, every 30 seconds, and only while it is carried", async (t) => {
+  const f = actor(t);
+  const { EffectSpells, LunarSpells } = core;
+  const cost = (spell) => spell.itemsToConsume(f.p).length;
+  const early = await reach(f, 2);
+  assert.equal(f.inv.contains(id("br_rune_replacement")), true);
+  assert.equal(f.p.getSpellbook() === core.MagicSpellbook.NORMAL, true, "the player's own spellbook until then");
+  assert.ok(cost(EffectSpells.VENGEANCE) > 0, "not in the stages before it");
+  assert.equal(early.stage, 2);
+  Session.end(f.p);
+  f.p.setLocation(new core.Location(BESIDE_PETE[0], BESIDE_PETE[1], 0));
+
+  const { session } = await train(f);
+  await listen(f);
+  const carried = f.inv.getValidItems().length;
+  await tick(f, session, vengeanceSpell);
+  assert.equal(f.p.hasVengeanceReturn(), true, f.messages.join());
+  assert.equal(f.inv.getValidItems().length, carried);
+  assert.equal(f.p.getVengeanceTimer().secondsRemaining(), 30);
+  f.p.setHasVengeance(false);
+  await tick(f, session, vengeanceSpell);
+  assert.equal(f.p.hasVengeanceReturn(), false);
+  assert.equal(f.messages.includes("You can only cast vengeance spells every 30 seconds."), true);
+  for (const name of ["hunter kit", "spellbook swap"]) {
+    const spell = LunarSpells.SELF.get(name);
+    assert.ok(cost(spell) > 0 && !spell.canCast(f.p, false), name);
+  }
+
+  f.p.getVengeanceTimer().stop();
+  const slot = f.inv.getItems().findIndex((item) => item?.getId() === id("br_rune_replacement"));
+  f.inv.setItem(slot, new core.Item(-1, 0));
+  await tick(f, session, vengeanceSpell);
+  assert.equal(f.p.hasVengeanceReturn(), false, "without the pouch");
+  await askPete(f, session);
+  await choose(f, 1);
+  assert.equal(f.inv.contains(id("br_rune_replacement")), true, "Pete has another");
+  await tick(f, session, vengeanceSpell);
+  assert.equal(f.p.hasVengeanceReturn(), true);
+});
+
+test("Larry and Joe leave a player alone who leaves them alone, also one who fights Kevin beside them", async (t) => {
+  const f = actor(t);
+  const { session, kevin, larry, joe } = await train(f);
+  const landed = landing(f.p);
+  for (const foe of [larry, joe]) {
+    beside(f, foe.npc);
+    await wait(f, session, 20);
+  }
+  await tick(f, session, wield("br_abyssal_whip"));
+  beside(f, kevin.npc);
+  await tick(f, session, attack(kevin.npc));
+  await wait(f, session, 20);
+  assert.deepEqual([landed, session.fighting === null], [[], true]);
+});
+
+for (const [who, index, special_, speed, style] of [["Larry", 1, GODSWORD, 6, "PROTECT_FROM_MELEE"], ["Joe", 2, VOIDWAKER, 4, "PROTECT_FROM_MAGIC"]]) {
+  test(`${who} strikes back: three ordinary blows, then his special, at his weapon's speed`, async (t) => {
+    const f = actor(t);
+    const { session } = await train(f);
+    const foe = session.foes[index];
+    assert.equal(D().getNpc(foe.npc.getId()).params.get(14), speed, "the cache's own speed for him");
+    await rouse(f, session, foe);
+    const anims = [];
+    const { performAnimation } = foe.npc;
+    foe.npc.performAnimation = function (animation) {
+      anims.push(animation.getId());
+      return performAnimation.call(this, animation);
+    };
+    const struck = await strikes(f, session, foe, 9);
+    struck.forEach(([at, damage], i) => {
+      const heavy = i % 4 === 3;
+      const [low, high] = heavy ? special_.damage : [0, 25];
+      assert.equal((damage ?? 0) >= low && (damage ?? 0) <= high, true, `blow ${i}: ${damage}`);
+      if (i > 0) assert.equal(at - struck[i - 1][0], speed, `blow ${i}`);
+    });
+    assert.deepEqual([anims.filter((anim) => anim === special_.anim).length, struck.length], [2, 9]);
+
+    const prayer = core.PrayerHandler[style];
+    f.p.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 99, true);
+    core.PrayerHandler.activatePrayerPrayerId(f.p, prayer);
+    const [, , guarded] = await strikes(f, session, foe, 3);
+    const [low, high] = special_.damage.map((damage) => Math.floor(damage * 0.6));
+    assert.equal(guarded[1] >= low && guarded[1] <= high, true, `a prayer takes 40% off: ${guarded[1]}`);
+  });
+
+  test(`Vengeance returns 75% of ${who}'s special, and with a special of the player's own it beats him`, async (t) => {
+    const f = actor(t);
+    const { session } = await train(f);
+    const foe = session.foes[index];
+    await rouse(f, session, foe);
+    await upToTheSpecial(f, session, foe);
+    f.p.getCombat().reset();
+    const [taken, returned] = [landing(f.p), landing(foe.npc)];
+    f.p.getVengeanceTimer().stop();
+    await tick(f, session, vengeanceSpell);
+    foe.npc.setHitpoints(99);
+    setHealth(f, 99);
+    for (let i = 0; i < 12 && returned.length === 0; i++) await tick(f, session);
+    assert.equal(taken.length, 1);
+    assert.equal(returned[0], Math.floor(taken[0] * 0.75));
+    assert.equal(f.p.hasVengeanceReturn(), false);
+    assert.equal(foe.npc.getHitpoints(), 99 - returned[0], "his hitpoints are real");
+    foe.npc.setHitpoints(1);
+    const { npc } = foe;
+    for (let i = 0; i < 40 && npc.getHitpoints() > 0; i++) {
+      setHealth(f, 99);
+      await tick(f, session, ...(wielded(f) === id("br_ags") ? [] : [wield("br_ags")]), ...(f.p.isSpecialActivated() ? [] : [specialOrb]), attack(npc));
+    }
+    assert.equal(npc.getHitpoints(), 0);
+    await wait(f, session, special.downTicks + 2);
+    const next = session.foes[index];
+    assert.deepEqual([next.npc === npc, next.npc.getHitpoints(), next.npc.getId(), session.npcs.has(npc)], [false, 99, npc.getId(), false], "he comes back");
+    assert.equal(next.npc.getLocation().equals(session.area.at(fighters.entries[index - 1][1])), true);
+    assert.equal(session.fighting === null, true, "and has to be attacked anew");
+  });
+}
+
+test("Vengeance returns 75% of all of a blow for more than the hitpoints left, though it strikes the player down", async (t) => {
+  const f = actor(t);
+  f.p.setAttribute("dev:mortal", true);
+  const { session, larry } = await train(f);
+  await rouse(f, session, larry);
+  await upToTheSpecial(f, session, larry);
+  f.p.getCombat().reset();
+  larry.npc.getCombat().getHitQueue().clear();
+  larry.npc.setHitpoints(99);
+  const returned = landing(larry.npc);
+  f.p.setHasVengeance(true);
+  for (let i = 0; i < 12 && returned.length === 0; i++) {
+    if (healthOf(f) > 0) setHealth(f, 10);
+    await tick(f, session);
+  }
+  const [low, high] = GODSWORD.damage.map((damage) => Math.floor(damage * 0.75));
+  assert.equal(returned.length, 1);
+  assert.equal(returned[0] >= low && returned[0] <= high, true, `${returned[0]} of ${low} to ${high}`);
+  await wait(f, session, 3);
+  assert.deepEqual([healthOf(f), session.fighting === null, session.over], [99, true, false]);
+});
+
+test("an ordinary attack can beat them as well, and none of it is scored, dropped or learnt from", async (t) => {
+  const f = actor(t);
+  const { session, larry } = await train(f);
+  const experience = core.Skill.values().map((skill) => f.p.getSkillManager().getExperience(skill));
+  await rouse(f, session, larry);
+  // Without the blow that roused him: it was measured against all his hitpoints and may beat him by itself.
+  larry.npc.getCombat().getHitQueue().clear();
+  larry.npc.setHitpoints(1);
+  for (let i = 0; i < 200 && larry.npc.getHitpoints() > 0; i++) {
+    setHealth(f, 99);
+    await tick(f, session);
+  }
+  assert.equal(larry.npc.getHitpoints(), 0);
+  await wait(f, session, special.downTicks + 2);
+  assert.equal(score(f), 0);
+  assert.equal(session.stage, PRACTICE);
+  assert.deepEqual(core.Skill.values().map((skill) => f.p.getSkillManager().getExperience(skill)), experience);
+  assert.equal(core.ItemOnGroundManager.ownedBy(f.p.getUsername()).length, 0);
+});
+
+test("a special on Larry or Joe leaves the score of Kevin's prayers alone", async (t) => {
+  const f = actor(t);
+  const { session, kevin, larry } = await train(f);
+  await listen(f);
+  Object.assign(session, { practising: true, roams: false });
+  await catchKevin(f, session);
+  assert.equal(score(f), 1);
+  await lull(f, session);
+  beside(f, larry.npc);
+  setHealth(f, 99);
+  await tick(f, session, ...strike("br_voidwaker", larry.npc));
+  setHealth(f, 99);
+  await wait(f, session, 1);
+  assert.equal(score(f), 1);
+  assert.equal(praying(larry), null);
+  assert.notEqual(praying(kevin), null);
+});
+
+test("he lets go of a player who turns to another or stays away, and is whole again back where he stood", async (t) => {
+  const f = actor(t);
+  const { session, kevin, larry, joe } = await train(f);
+  const home = larry.npc.getLocation().clone();
+  await rouse(f, session, larry);
+  larry.npc.setHitpoints(60);
+  await tick(f, session);
+  assert.equal(larry.npc.getHitpoints() <= 60, true, "he doesn't heal while he fights");
+  beside(f, joe.npc);
+  setHealth(f, 99);
+  for (let i = 0; i < 8 && session.fighting !== joe; i++) await tick(f, session, attack(joe.npc));
+  assert.equal(session.fighting === joe, true);
+  await wait(f, session, 2);
+  assert.equal(larry.npc.getHitpoints(), 99);
+
+  await rouse(f, session, larry);
+  f.p.getCombat().reset();
+  f.p.setLocation(session.area.at([2660, 5927]));
+  let followed = false;
+  for (let i = 0; i < fighters.patience; i++) {
+    setHealth(f, 99);
+    await tick(f, session);
+    f.p.getCombat().reset();
+    followed ||= !larry.npc.getLocation().equals(home);
+  }
+  assert.equal(followed, true, "he comes after the player");
+  await wait(f, session, 3);
+  assert.equal(session.fighting === null, true);
+  const landed = landing(f.p);
+  await wait(f, session, 20);
+  assert.deepEqual(landed, []);
+  assert.equal(larry.npc.getLocation().equals(home), true, "and goes back");
+
+  await rouse(f, session, joe);
+  await lull(f, session);
+  beside(f, kevin.npc);
+  await tick(f, session, attack(kevin.npc));
+  assert.equal(session.fighting === null, true, "Kevin counts as another");
+});
+
+test("he waits while the player is on his tile, without a search for a way there", async (t) => {
+  const f = actor(t);
+  const { session, larry } = await train(f);
+  const home = larry.npc.getLocation().clone();
+  const away = home.transform(-2, 0);
+  larry.npc.setLocation(away.clone());
+  f.p.setLocation(home.clone());
+  const search = t.mock.method(Session, "wayTo");
+  await wait(f, session, 5);
+  assert.deepEqual([larry.npc.getLocation().equals(away), search.mock.callCount()], [true, 0]);
+  f.p.setLocation(home.transform(0, 3));
+  await wait(f, session, 5);
+  assert.equal(larry.npc.getLocation().equals(home), true);
+});
+
+test("he waits while Pete is listened to", async (t) => {
+  const f = actor(t);
+  const { session, larry } = await train(f);
+  await rouse(f, session, larry);
+  f.p.getCombat().reset();
+  await askPete(f, session);
+  assert.equal(box(f), OPTIONS);
+  const landed = landing(f.p);
+  await wait(f, session, 8);
+  assert.deepEqual(landed, []);
+  assert.equal(session.fighting === larry, true);
+});
+
+test("struck down, the player is back to full where they stand, and he leaves off", async (t) => {
+  const f = actor(t);
+  f.p.setAttribute("dev:mortal", true);
+  const { session, larry } = await train(f);
+  await rouse(f, session, larry);
+  const [foe] = session.foes.filter(({ npc }) => npc === larry.npc);
+  for (let i = 0; i < 80 && session.fighting === foe; i++) {
+    if (healthOf(f) > 0) setHealth(f, 1);
+    larry.npc.setHitpoints(99);
+    await tick(f, session);
+  }
+  assert.deepEqual([healthOf(f), session.fighting === null, session.over], [99, true, false]);
+  assert.equal(f.p.getCombat().getTarget() === null, true);
+  const at = f.p.getLocation().clone();
+  const landed = landing(f.p);
+  await wait(f, session, 20);
+  assert.deepEqual(landed, []);
+  assert.equal(f.p.getLocation().equals(at), true);
+
+  // Both at once: his own blow, rebounded, is his last as well. The player's, still on its way, isn't to be.
+  await rouse(f, session, larry);
+  f.p.getCombat().reset();
+  await wait(f, session, 2);
+  const { npc } = larry;
+  const blows = landing(f.p);
+  for (let i = 0; i < 80 && npc.getHitpoints() > 0; i++) {
+    if (healthOf(f) > 0) setHealth(f, 1);
+    if (npc.getHitpoints() > 0) npc.setHitpoints(1);
+    f.p.setHasVengeance(true);
+    f.p.getCombat().reset();
+    session.attackedAt = session.tick;
+    await tick(f, session);
+  }
+  assert.equal(blows.at(-1) > 0, true, "by his own blow");
+  await wait(f, session, special.downTicks + 2);
+  assert.deepEqual([healthOf(f), session.foes[1].npc === npc, session.over], [99, false, false], "he is beaten all the same");
+});
+
+test("the player's own spellbook, Vengeance and cooldown wait outside, however the training is left", async (t) => {
+  for (const [way, leave] of Object.entries(WAYS_OUT)) {
+    for (const [seconds, hasVengeance] of [[0, false], [25, true]]) {
+      const f = outsider(t);
+      f.p.setHasVengeance(hasVengeance);
+      if (seconds > 0) f.p.getVengeanceTimer().start(seconds);
+      const { session, joe } = await train(f);
+      assert.deepEqual([f.p.hasVengeanceReturn(), f.p.getVengeanceTimer().secondsRemaining()], [false, 0]);
+      await rouse(f, session, joe);
+      f.p.setHasVengeance(false);
+      await tick(f, session, vengeanceSpell);
+      assert.equal(f.p.hasVengeanceReturn() || f.p.getVengeanceTimer().secondsRemaining() > 0, true);
+      const saved = loggedInAgain(t, f).p;
+      assert.equal(saved.getSpellbook() === core.MagicSpellbook.NORMAL, true, "a save made there");
+      assert.equal(saved.getVengeanceTimer().secondsRemaining() <= seconds, true);
+      if (way === "Quick-exit") f.p.setLocation(session.pete.getLocation().transform(0, -1));
+      const left = [...session.npcs];
+      await leave(f, session);
+      assert.equal(session.over, true, way);
+      ownAgain(f, way);
+      const loggedOut = way === "a logout";
+      assert.equal(f.p.getSpellbook() === core.MagicSpellbook.NORMAL, true, way);
+      assert.equal(f.p.hasVengeanceReturn(), hasVengeance && !loggedOut, way);
+      const kept = f.p.getVengeanceTimer().secondsRemaining();
+      assert.equal(loggedOut ? kept === 0 : kept <= seconds && kept >= Math.max(0, seconds - 3), true, `${way}: ${kept}`);
+      const landed = landing(f.p);
+      for (let i = 0; i < 12; i++) {
+        core.TaskManager.process();
+        for (const npc of left) npc.process();
+        if (!loggedOut) f.p.process();
+      }
+      assert.deepEqual(landed, [], `${way}: nobody strikes after them`);
+    }
+  }
+});
+
+test("Kevin, Larry and Joe never step into anybody, and Larry finds his way round them", async (t) => {
+  const f = actor(t);
+  const { session, kevin, larry, joe } = await train(f);
+  await tick(f, session, wield("br_abyssal_whip"));
+  beside(f, kevin.npc);
+  await tick(f, session, npcOption(kevin.npc, START));
+  await rouse(f, session, larry);
+  const spots = [[2658, 5926], [2668, 5932], [2660, 5932], [2664, 5926], [2658, 5930], [2667, 5927]];
+  let struck = 0;
+  for (let i = 0; i < 240; i++) {
+    if (i % 12 === 0) f.p.setLocation(session.area.at(spots[(i / 12) % spots.length]));
+    f.p.getMovementQueue().reset();
+    f.p.getCombat().reset();
+    setHealth(f, 99);
+    larry.npc.setHitpoints(99);
+    session.attackedAt = session.tick;
+    const { made } = larry;
+    await tick(f, session);
+    if (larry.made > made) struck++;
+    const tiles = [...npcs(session), session.pete].map((npc) => npc.getLocation().toString());
+    assert.equal(new Set(tiles).size, tiles.length, `tick ${i}: ${tiles}`);
+  }
+  assert.equal(struck > 15, true, `he struck ${struck} times`);
+
+  // Joe stands still, and right between them: the straight step would be into him.
+  const [between, player, behind] = [[2665, 5928], [2665, 5927], [2665, 5929]].map((tile) => session.area.at(tile));
+  assert.equal(joe.npc.getLocation().equals(between), true);
+  f.p.setLocation(player);
+  larry.npc.setLocation(behind);
+  for (let i = 0; i < 4; i++) {
+    f.p.getCombat().reset();
+    setHealth(f, 99);
+    session.attackedAt = session.tick;
+    await tick(f, session);
+  }
+  const at = larry.npc.getLocation();
+  assert.equal(Math.abs(at.getX() - player.getX()) + Math.abs(at.getY() - player.getY()), 1, `he is at ${at}`);
+  assert.equal(joe.npc.getLocation().equals(between), true);
 });

@@ -162,6 +162,7 @@ test("a dialogue box opened again resends its texts: the client turns 'Click her
     chatboxGroupId: -1,
     chatboxPauseOff: new Set(),
     subInterfaceTargets: new Map(),
+    closedSubInterfaceTargets: new Set(),
     rememberSubInterface: PacketSender.prototype.rememberSubInterface,
     emitInterfaceClosed() {},
     setChatboxUnclamped() {},
@@ -190,6 +191,7 @@ test('chatbox replacement, explicit close and interface removal notify their pre
     chatboxGroupId: -1,
     chatboxPauseOff: new Set(),
     subInterfaceTargets: new Map(),
+    closedSubInterfaceTargets: new Set(),
     inventoryOwners: new Map(),
     player: {
       getSession: () => ({ sendClientPacket: () => true }),
@@ -519,4 +521,19 @@ test('NPC.teleportInView keeps a real NPC in view without the jump flag, for the
   assert.equal(npc.isTeleportingWithoutJump(), false);
   npc.telejump(new Location(3748, 5669, 0));
   assert.equal(npc.isTeleportingWithoutJump(), false, 'a telejump keeps the jump flag');
+});
+
+test('sendPrivateMessage puts the sender chat icons before the display name', () => {
+  const { Misc } = require('../dist/util/Misc');
+  const frames = [];
+  const sender = Object.assign(Object.create(PacketSender.prototype), {
+    player: { getSession: () => ({ sendClientPacket: frame => frames.push(frame) }) },
+  });
+  const packed = Misc.textPack('hello');
+  sender.sendPrivateMessage({
+    getDisplayName: () => 'Alice',
+    getChatIcons: () => [2],
+    getIndex: () => 4,
+  }, packed, packed.length);
+  assert.match(frames[0].toString('latin1'), /\x03<img=2>Alice\0/, 'incoming line names the sender with their chat icons');
 });

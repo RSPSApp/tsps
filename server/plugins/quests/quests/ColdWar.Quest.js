@@ -6,8 +6,8 @@
  *   the one-time move of a save from the old stage numbering;
  * - Journal (with data/journal.json): the quest journal's lines as live writes them;
  * - Talk: every conversation; Scenes: the boats, Larry's teleports, the observation, the bards, Pescaling Pax, the
- *   KGP breach and the war plans; Suit: the penguin suit and the greeting; Course: the Penguin Agility Course;
- *   World: the hide, the outpost's locs and the items.
+ *   KGP breach and the war plans; Suit: the penguin suit and the greeting; Instruments: the cowbells and bongos played
+ *   in it; Course: the Penguin Agility Course; World: the hide, the outpost's locs and the items.
  *
  * Sources: the user's RSProx recording of the whole quest (ColdWar.bin, revision 243.1), the OSRS Wiki's quest,
  * Quick guide and transcript pages, and the cache for ids and placements.
@@ -18,6 +18,7 @@ const { createState, STAGE, VARP_STAGE, VARBIT, ATTRIBUTE } = require("../coldwa
 const { buildJournal } = require("../coldwar/Journal.ColdWar");
 const createScenes = require("../coldwar/Scenes.ColdWar");
 const createSuit = require("../coldwar/Suit.ColdWar");
+const createInstruments = require("../coldwar/Instruments.ColdWar");
 const createCourse = require("../coldwar/Course.ColdWar");
 const createTalk = require("../coldwar/Talk.ColdWar");
 const createWorld = require("../coldwar/World.ColdWar");
@@ -36,11 +37,13 @@ module.exports = function registerColdWarQuest(api) {
   const suit = createSuit(api, ids, state, {
     onDetransformed: (player, how) => world.detransformed(player, how),
     inScene: (player) => scenes.inScene(player),
+    isPlaying: (player) => instruments.isPlaying(player),
   });
+  const instruments = createInstruments(api, ids, suit);
   const course = createCourse(api, ids, { stage: state.getStage, inSuit: suit.transformed });
   const talk = createTalk(api, ids, state, suit, scenes, () => quest);
   talk.hooks.courseState = course.getState;
-  const world = createWorld(api, ids, state, suit, scenes, talk, course);
+  const world = createWorld(api, ids, state, suit, scenes, talk, course, instruments);
 
   function journal(player, handle) {
     const stage = handle.getStage(player);
@@ -84,18 +87,25 @@ module.exports = function registerColdWarQuest(api) {
     varbitId: VARBIT.STAGE,
     startedValue: STAGE.STARTED,
     completionValue: STAGE.COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     questPoints: 1,
     xpRewards: [
       { skillId: Skill.AGILITY.getIndex(), amount: 5000, label: "Agility" },
       { skillId: Skill.CRAFTING.getIndex(), amount: 2000, label: "Crafting" },
       { skillId: Skill.CONSTRUCTION.getIndex(), amount: 1500, label: "Construction" },
     ],
-    otherRewards: ["The ability to make penguin suits", "The ability to use the penguin agility course"],
+    scrollItemId: ids.ITEM.SUIT,
+    rewardOrder: ["other", "xp"],
+    otherRewards: ["Access to the Iceberg"],
     buildJournal: journal,
     onReward: rewards,
   });
 
   suit.register();
+  instruments.register();
   course.register();
   api.onCanEquip(suit.equip);
   api.onNpcDialogueCondition(talk.answerCondition);

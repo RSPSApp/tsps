@@ -183,7 +183,8 @@ module.exports = function createLibraryPuzzle(api, { seals, inLibrary, currentSe
   function handlePanel(event) {
     const { player, buttonId } = event;
     const pillar = open.get(player);
-    if (!pillar || player.getPacketSender().getChatboxGroupId() !== PANEL || !inLibrary(player)) return;
+    // Mourning's End Part II's light puzzle uses the same panel: a press that is not ours goes on to it.
+    if (!pillar || player.getPacketSender().getChatboxGroupId() !== PANEL || !inLibrary(player)) return false;
     event.handled = true;
     if (buttonId === uid(CLOSE)) player.getPacketSender().sendInterfaceRemoval();
     else if (buttonId === uid(REMOVE)) takeOut(player, pillar);

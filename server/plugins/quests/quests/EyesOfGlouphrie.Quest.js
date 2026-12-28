@@ -44,8 +44,9 @@
  *   system messages where the wiki transcript has no matching line.
  * - Monkey Madness I is not registered on this server, so its "progressed far enough"
  *   condition always answers false.
- * - the singing bowl's crystal-saw conversion is implemented; crystal saw charges
- *   (varbit 2514) are not tracked, and extracting sap from the pine tree is not.
+ * - the singing bowl's crystal-saw conversion, the saw's charges (varbit 2514) and getting sap from
+ *   a tree with a knife and a bucket are implemented by the item plugins; see
+ *   plugins/items/CrystalSaw.plugin.js and plugins/items/BucketOfSap.plugin.js.
  */
 const Saws = require("../../items/Saws");
 const { createRepair } = require("../eyesofglouphrie/Repair.EyesOfGlouphrie");
@@ -200,6 +201,9 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
 
   /** The damage is told in boxes, unlike the page's other messages. */
   const DAMAGE_BOX_STEP_IDS = new Set(["EL4wxK", "RBl2oW", "eWHbkg"]);
+  /** Brimstail's page: "You reach over to pick up the bowl of water..." is a box (rsprox.com 0854cee5 tick 2286). */
+  const TRANSCRIPT_TAKE_BOWL = "standard-dialogue-attempting-to-take-the-bowl-from-the-table";
+  const TAKE_BOWL_STEP_ID = "r8lBYD";
   /** The sixth creature is dead: a box too, where the first five are a message. */
   const CREATURES_DEAD_STEP_ID = "iK5VWi";
   const REPAIR_BEGINS = "You start repairing the machine.";
@@ -739,7 +743,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       event.handled = true;
       return;
     }
-    if (DAMAGE_BOX_STEP_IDS.has(stepId) || stepId === CREATURES_DEAD_STEP_ID) {
+    if (DAMAGE_BOX_STEP_IDS.has(stepId) || stepId === CREATURES_DEAD_STEP_ID || stepId === TAKE_BOWL_STEP_ID) {
       event.handled = true;
       event.box = { statement: true };
       return;
@@ -798,6 +802,8 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     const { player, step } = request;
     if (!isBrimstail(request.npcId) || request.playing?.page !== BRIMSTAIL_PAGE) return;
     request.expression = CHATHEADS.brimstailPage[step.player ?? step.npc] ?? request.expression;
+    // The page's lines name no speaker and 4913 has no name in the cache; live sends his with that head (0854cee5 tick 2292).
+    if (step.npc) request.speakerName = BRIMSTAIL_PAGE;
     if (step.npc === "How are your researches going?" && held(player, CRYSTAL_SAW_ITEM_ID)) {
       request.after = () => startTranscript(api, player, request.npcId, BRIMSTAIL_PAGE, "standard-dialogue",
         (steps) => findStep(steps, SAW_TALK_STEP_ID).steps, request.npc);
@@ -995,6 +1001,11 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     player.getInventory().adds(CRYSTAL_SAW_ITEM_ID, 1);
     player.sendMessage("You sing to the crystal seed and it forms into a crystal saw.");
     api.emitCustomEvent("crystal-saw:made", { player });
+  }
+
+  /** The bowl of water on the table by the entrance: he tells the player off for it, whatever the quest's stage. */
+  function takeBowl({ player }) {
+    startTranscript(api, player, BRIMSTAIL_SPAWN_NPC_ID, BRIMSTAIL_PAGE, TRANSCRIPT_TAKE_BOWL);
   }
 
   function inspectPanel(event) {
@@ -1299,9 +1310,13 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     }
     if (ids.has(GROUND_MUD_RUNES_ITEM_ID) && ids.has(BUCKET_OF_SAP_ITEM_ID)) {
       event.handled = true;
-      player.getInventory().deleteNumber(GROUND_MUD_RUNES_ITEM_ID, 1);
-      player.getInventory().deleteNumber(BUCKET_OF_SAP_ITEM_ID, 1);
-      intoSlot(player.getInventory(), usedItemId === BUCKET_OF_SAP_ITEM_ID ? event.usedItemSlot : event.usedWithItemSlot, MAGIC_GLUE_ITEM_ID);
+      const inventory = player.getInventory();
+      const { usedItemSlot, usedWithItemSlot } = event;
+      if (inventory.get(usedItemSlot)?.getId() !== usedItemId || inventory.get(usedWithItemSlot)?.getId() !== usedWithItemId) return;
+      inventory.deleteAtSlot(usedItemSlot, 1, false);
+      inventory.deleteAtSlot(usedWithItemSlot, 1, false);
+      // The lower ingredient slot holds the glue in both layouts (0854cee5 t2031, dcbee996 t1590).
+      intoSlot(inventory, Math.min(usedItemSlot, usedWithItemSlot), MAGIC_GLUE_ITEM_ID);
       player.getPacketSender().sendSound(MIX_SOUND, 1, 0);
       playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_MAKE_GLUE);
     }
@@ -1385,6 +1400,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: grantReward,
   });
@@ -1420,6 +1436,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   api.onObjectInteraction("Singing bowl", { Inspect: inspectBowl, "Sing-crystal": singCrystal });
   api.onObjectRoute(routeBowlInspect);
   api.onObjectInteraction("Machine panel", { Inspect: inspectPanel });
+  api.onObjectInteraction("Table", { "Take-bowl": takeBowl });
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onInterfaceActionButton(PANEL_BUTTONS, machineButton);
   api.onCustomEvent("interface:closed", clearPanel);

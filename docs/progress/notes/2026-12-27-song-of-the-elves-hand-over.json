@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Song of the Elves",
+  "note": "2026-12-27, branch parity/quests-elena-hand-over: Elena, brought a chemical in her cell, is shown it and given it in item boxes, and the menu asks \"Give Elena the chemical?\" with the recorded chathead animations (rsprox 236/911323 ticks 1587-1600). A Night at the Theatre's sulphuric acid is no longer accepted for it. Verified by server/tests/song-of-the-elves-hand-over.test.cjs and in game over the agent MCP. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/song-of-the-elves-hand-over.test.cjs"
+  ]
+}

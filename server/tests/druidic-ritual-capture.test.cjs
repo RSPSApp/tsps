@@ -45,10 +45,10 @@ function slotOf(f, itemId) {
   return items.findIndex((item) => item && item.getId() === itemId);
 }
 
-async function dip(f, itemId) {
+async function dip(f, itemId, slot = slotOf(f, itemId)) {
   for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
   const before = f.messages.length;
-  await f.connection.dispatch([{ type: "item_on_object", itemId, slot: slotOf(f, itemId), widgetId: 149 << 16, objectId: 2142, x: CAULDRON[0], y: CAULDRON[1] }]);
+  await f.connection.dispatch([{ type: "item_on_object", itemId, slot, widgetId: 149 << 16, objectId: 2142, x: CAULDRON[0], y: CAULDRON[1] }]);
   for (let i = 0; i < 12 && f.messages.length === before; i++) h.tick(f);
   h.tick(f);
 }
@@ -123,6 +123,26 @@ test("Each raw meat dips instantly with live's message; nothing else is consumed
     assert.ok(messages(f).includes(`You dip the ${names[id]} in the cauldron.`), JSON.stringify(messages(f)));
   }
   assert.ok(!f.animations?.length, `no dip animation on live: ${JSON.stringify(f.animations)}`);
+});
+
+test("Cauldron uses each selected meat and fills the first gap (8ccd46aa t754–772, with extra spares)", async (t) => {
+  const items = [...RAW(), ...Array(17).fill(I.LOGS), I.RAW_RAT_MEAT, I.RAW_CHICKEN, I.RAW_BEAR_MEAT, I.LOGS, I.RAW_BEEF];
+  const f = actor(t, { stage: 2, at: BY_CAULDRON, items });
+  const inv = f.player.getInventory();
+  inv.deleteAtSlot(4, 1);
+  inv.swap(2, 4);
+  for (const [slot, output, enchanted] of [
+    [21, 2, I.ENCHANTED_RAT],
+    [23, 21, I.ENCHANTED_BEAR],
+    [25, 23, I.ENCHANTED_BEEF],
+    [22, 22, I.ENCHANTED_CHICKEN],
+  ]) {
+    await dip(f, items[slot], slot);
+    assert.equal(inv.get(output).getId(), enchanted);
+    if (slot !== output) assert.equal(inv.get(slot).getId(), -1);
+    assert.equal(held(f, items[slot]), 1);
+  }
+  assert.deepEqual([0, 1, 4, 3].map(slot => inv.get(slot).getId()), RAW());
 });
 
 test("The cauldron refuses meat outside the gathering stage", async (t) => {

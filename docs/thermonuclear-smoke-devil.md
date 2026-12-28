@@ -173,8 +173,10 @@ walked); the normal boss's attack turn does nothing for it.
 Smokey Cave." is sent at once, the minimap goes a tick later, the player is moved in at 2 (29 of 29),
 the screen fades back in at 3, when the line is sent again (32 of 32 entries), and the Echo appears at
 4. It appeared at 4 in 16 entries, at 5 in 12 and 6 in 1, with no cause found; the commonest is used.
-Live also shows that line in a message box for a tick (and opens and closes it again within the tick
-of the second line); only the chat lines are sent here.
+The line also stands in a message box: without a continue from the Yes until the fade-in, then with "Click here to
+continue" until the player clicks or walks (15 of 15 entries where the first box was left alone). In the
+other 17 a prayer click or Escape closed the first box, and the second closed in the tick it opened; here only its chat line is sent
+then.
 
 **Respawning**: with the player still in the room, the next Echo appears 25 ticks after the last one
 dies (6 of 6 recorded). Each is its own Echo encounter: a new claim (the orb still carried, its own
@@ -219,7 +221,11 @@ to (`PendingHit.setTriggersVengeance`).
 
 **Its prayer**: as the special lands the Echo prays against the style of the last of the player's
 hits to land on it (head icon 1 ranged, 2 magic, 0 melee), and that style does a quarter of its
-damage (recorded: protected magic peaked at 7 against 31 unprotected).
+damage (recorded: protected magic peaked at 7 against 31 unprotected). A league's prayer penetration
+lets its share through, and a quarter of the rest lands with it (the sum is ours). The Wiki has a prayer
+switch needed only without prayer penetration in the preferred style. Our Echo applies the same
+rule to prayer-piercing attacks. Damage XP follows the reduced roll, including the quarter
+that gets through without penetration.
 
 **The enrage**: once the Echo is below 660 HP when a set is decided, 8 ticks before it (when the set
 before it, or the special, fires its last shot), every set alternates, starting with the style it

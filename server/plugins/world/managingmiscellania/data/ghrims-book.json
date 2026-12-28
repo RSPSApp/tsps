@@ -1,0 +1,44 @@
+{
+  "_source": "Ghrim's book (3901), book 392. Words: the Wiki's Transcript:Ghrim's book; the first edition is the Wiki's text without its \"2nd Edition\" line and \"Etceterian Citizens\" section, which come with Royal Trouble (Wiki, Ghrim's book). Layout: rsprox 91 t19979 (a Leagues V world) sends the first edition's first spread, lines wrapped at 200 pixels in font 497. The Wiki's five pictures of the 2nd Edition (File:Ghrim's book (interface, 1 to 5).png) give the rest: \"2nd Edition\" in dark blue (#000080) on the cover, the title \"Managing Thine Kingdom for Noobes, 2nd Edition\", and every section from Approval Ratings on starting a new page, the 2nd Edition ending with Etceterian Citizens on page 9. The first edition has no recording or picture past its first spread; it is paged the same way and ends on page 8.",
+  "title": "Managing Thine Kingdom for Noobes",
+  "secondTitle": "Managing Thine Kingdom for Noobes, 2nd Edition",
+  "first": [
+    [
+      ["","Managing Thine Kingdom"," - for Noobes"," - by A. Ghrim","","Wherein is contained the","TRUE and TESTED","knowledge of the AUTHOR","in matters pertaining to the","RUNNING of one's","KINGDOM."],
+      ["Collecting Resources","","Your loyal subjects will work","hard to gather resources for","you. When you wish to","collect what has been","gathered, talk to your Advisor","so that they may deliver","them to your bank.","","Remember to be patient!","Rather than continually","pestering your Advisor to","check if more resources have","been brought in yet consider"]
+    ],
+    [
+      ["what methods you can use to","increase the amounts","collected, which are set forth","in the pages that follow."],
+      ["Approval Ratings","","Your approval rating has an","important effect on the","amount of resources","gathered by your subjects;","the more they love you, the","more they will collect. If,","Guthix forbid, your approval","rating should ever drop to","near 0, your subjects would","be loath to gather anything at","all!","","Your approval rating will"]
+    ],
+    [
+      ["drop quite low over time if","you do nothing to increase it.","The surest way to improve","your rating is to go and help","your subjects with their","resource-gathering tasks.","","Even helping a single","fisherman fish can be enough,","for he will surely tell his","friends and family how kind","you were."],
+      ["The Royal Coffers","","Your subjects are rewarded","for their work straight out of","the contents of the royal","coffers; should there ever be","no money remaining in the","coffers, your subjects will","have to concentrate on","satisfying their own needs","and so will not be able to","gather anything for you.","","Each day, one tenth of the","contents of the royal coffers"]
+    ],
+    [
+      ["are distributed to your","subjects, up to a maximum of","75,000 coins. Of course, the","greater this share, the more","they will be eager to work","for you, but be careful not","to spend your riches too","frivolously. The coffers will","hold up to 7.5 million coins."],
+      ["Division of Labour","","You may decide at one time","or another that you require","large amounts of a certain","resource above all others; or","simply that you do not","require any of a certain","resource, and do not wish","your subjects to gather any","of it. By talking to your","advisor, you may decide the","amount of time and effort","your subjects will devote to","gathering each resource."]
+    ]
+  ],
+  "second": [
+    [
+      ["","Managing Thine Kingdom"," - for Noobes"," - by A. Ghrim","","<col=000080>2nd Edition</col>","","Wherein is contained the","TRUE and TESTED","knowledge of the AUTHOR","in matters pertaining to the","RUNNING of one's","KINGDOM."],
+      ["Collecting Resources","","Your loyal subjects will work","hard to gather resources for","you. When you wish to","collect what has been","gathered, talk to your Advisor","so that they may deliver","them to your bank.","","Remember to be patient!","Rather than continually","pestering your Advisor to","check if more resources have","been brought in yet consider"]
+    ],
+    [
+      ["what methods you can use to","increase the amounts","collected, which are set forth","in the pages that follow."],
+      ["Approval Ratings","","Your approval rating has an","important effect on the","amount of resources","gathered by your subjects;","the more they love you, the","more they will collect. If,","Guthix forbid, your approval","rating should ever drop to","near 0, your subjects would","be loath to gather anything at","all!","","Your approval rating will"]
+    ],
+    [
+      ["drop quite low over time if","you do nothing to increase it.","The surest way to improve","your rating is to go and help","your subjects with their","resource-gathering tasks.","","Even helping a single","fisherman fish can be enough,","for he will surely tell his","friends and family how kind","you were."],
+      ["The Royal Coffers","","Your subjects are rewarded","for their work straight out of","the contents of the royal","coffers; should there ever be","no money remaining in the","coffers, your subjects will","have to concentrate on","satisfying their own needs","and so will not be able to","gather anything for you.","","Each day, one tenth of the","contents of the royal coffers"]
+    ],
+    [
+      ["are distributed to your","subjects, up to a maximum of","75,000 coins. Of course, the","greater this share, the more","they will be eager to work","for you, but be careful not","to spend your riches too","frivolously. The coffers will","hold up to 7.5 million coins."],
+      ["Division of Labour","","You may decide at one time","or another that you require","large amounts of a certain","resource above all others; or","simply that you do not","require any of a certain","resource, and do not wish","your subjects to gather any","of it. By talking to your","advisor, you may decide the","amount of time and effort","your subjects will devote to","gathering each resource."]
+    ],
+    [
+      ["Etceterian Citizens","","Etceteria has pledged some of","its subjects to gather","resources for you. If you","help them with their tasks,","they will be as willing as any","loyal Miscellanian to aid you","and give you the results of","their work."]
+    ]
+  ]
+}

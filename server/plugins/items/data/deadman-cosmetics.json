@@ -1,0 +1,41 @@
+{
+ "$comment": "Deadman cosmetic unlocks and switches at Nigel (Wiki: Armageddon weapon scroll, Armageddon cape fabric, Annihilation weapon scroll, and the Deadman item pages). Socket words name ItemIdentifiers; gameval names are looked up in the cache. The generated Nigel transcript variants and their exact step ids are in data/definitions/npc-dialogues.json; Annihilation item switches are not in the generated dialogue, so they use the same message shape. Crystal equipment recolours reset to the default colours when reverted from Deadman: Meilyr's base ids for the armour and Hefin's base id for the bow. The colour suffix list covers both: the armour's Hefin pieces have their own suffix ids (27705/27697/27701, inactive 27707/27699/27703), while the bow has none.",
+ "unlocks": {
+  "armageddon-weapons": {
+   "item": "ARMAGEDDON_WEAPON_SCROLL",
+   "option": "Unlock Deadman: Armageddon weapon ornaments.",
+   "reply": "Bring me an Armadyl godsword, Dark bow, Voidwaker or Volatile Nightmare staff and I'll give it a trim."
+  },
+  "armageddon-capes": {
+   "item": "ARMAGEDDON_CAPE_FABRIC",
+   "variant": "using-armageddon-cape-fabric-on-nigel"
+  },
+  "annihilation-weapons": {
+   "item": "ANNIHILATION_WEAPON_SCROLL",
+   "variant": "using-annihilation-weapon-scroll-on-nigel"
+  }
+ },
+ "switches": [
+  {"unlock": "armageddon-weapons", "normal": "ARMADYL_GODSWORD", "deadman": "ARMADYL_GODSWORD_DEADMAN_", "variant": "using-weapons-on-nigel-after-having-unlocked-deadman-armageddon-weapon-ornaments-using-armadyl-godsword"},
+  {"unlock": "armageddon-weapons", "normal": "DARK_BOW", "deadman": "DARK_BOW_DEADMAN_", "variant": "using-weapons-on-nigel-after-having-unlocked-deadman-armageddon-weapon-ornaments-using-dark-bow"},
+  {"unlock": "armageddon-weapons", "normal": "VOIDWAKER", "deadman": "VOIDWAKER_DEADMAN_", "variant": "using-weapons-on-nigel-after-having-unlocked-deadman-armageddon-weapon-ornaments-using-voidwaker"},
+  {"unlock": "armageddon-weapons", "normal": "VOLATILE_NIGHTMARE_STAFF", "deadman": "VOLATILE_NIGHTMARE_STAFF_DEADMAN_", "variant": "using-weapons-on-nigel-after-having-unlocked-deadman-armageddon-weapon-ornaments-using-volatile-nightmare-staff"},
+  {"unlock": "annihilation-weapons", "normal": "TOXIC_STAFF_OF_THE_DEAD", "deadman": "TOXIC_STAFF_DEADMAN_", "deferToCharges": true},
+  {"unlock": "annihilation-weapons", "normal": "TOXIC_STAFF_UNCHARGED_", "deadman": "TOXIC_STAFF_UNCHARGED__3", "deferToCharges": true},
+  {"unlock": "armageddon-capes", "normal": "IMBUED_ZAMORAK_CAPE", "deadman": "IMBUED_ZAMORAK_CAPE_DEADMAN_", "variant": "using-imbued-godcapes-on-nigel-after-having-unlocked-deadman-armageddon-cape-ornaments-using-imbued-zamorak-cape", "cape": true},
+  {"unlock": "armageddon-capes", "normal": "IMBUED_GUTHIX_CAPE", "deadman": "IMBUED_GUTHIX_CAPE_DEADMAN_", "variant": "using-imbued-godcapes-on-nigel-after-having-unlocked-deadman-armageddon-cape-ornaments-using-imbued-guthix-cape", "cape": true},
+  {"unlock": "armageddon-capes", "normal": "IMBUED_SARADOMIN_CAPE", "deadman": "IMBUED_SARADOMIN_CAPE_DEADMAN_", "variant": "using-imbued-godcapes-on-nigel-after-having-unlocked-deadman-armageddon-cape-ornaments-using-imbued-saradomin-cape", "cape": true},
+  {"unlock": "armageddon-capes", "normal": "IMBUED_ANCIENT_CAPE", "deadman": "IMBUED_ANCIENT_CAPE_DEADMAN_", "variant": "using-imbued-godcapes-on-nigel-after-having-unlocked-deadman-armageddon-cape-ornaments-using-imbued-ancient-cape", "cape": true}
+ ],
+ "crystal": {
+  "unlock": "annihilation-weapons",
+  "colours": ["ithell", "iorwerth", "trahaearn", "cadarn", "crwys", "meilyr", "hefin", "amlodd"],
+  "pieces": [
+   {"base": "crystal_helmet", "inactive": "crystal_helmet_inactive"},
+   {"base": "crystal_chestplate", "inactive": "crystal_chestplate_inactive"},
+   {"base": "crystal_platelegs", "inactive": "crystal_platelegs_inactive"}
+  ],
+  "bow": "bow_of_faerdhinen_infinite",
+  "deadmanSuffix": "_deadman"
+ }
+}

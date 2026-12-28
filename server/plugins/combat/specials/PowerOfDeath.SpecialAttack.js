@@ -46,7 +46,7 @@ function clearOnRejuvenation({ player }) {
 }
 
 /** Registers one staff's Power of Death; the first call also hooks the shared damage and pool events. */
-module.exports = function registerPowerOfDeath(api, { id, itemId, animation, graphic }) {
+module.exports = function registerPowerOfDeath(api, { id, itemId, itemIds, animation, graphic }) {
   const { Animation, CombatMethod, CombatSpecial, CombatType, Graphic } = api.core;
   if (!hookedApis.has(api)) {
     hookedApis.add(api);
@@ -54,7 +54,8 @@ module.exports = function registerPowerOfDeath(api, { id, itemId, animation, gra
     api.registerIncomingDamageModifier(halveMeleeDamage, { reducesRoll: true });
     api.onCustomEvent("rejuvenation-pool:restored", clearOnRejuvenation);
   }
-  staffIds.add(itemId);
+  const allItemIds = itemIds ?? [itemId];
+  for (const id of allItemIds) staffIds.add(id);
 
   class PowerOfDeathCombatMethod extends CombatMethod {
     hits() {
@@ -76,7 +77,7 @@ module.exports = function registerPowerOfDeath(api, { id, itemId, animation, gra
 
   api.registerCombatSpecial({
     id,
-    itemIds: [itemId],
+    itemIds: allItemIds,
     drainAmount: DRAIN,
     strengthMultiplier: 1,
     accuracyMultiplier: 1,

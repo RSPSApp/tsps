@@ -39,7 +39,8 @@ function buildSpecial(api) {
 
   return {
     id: "voidwaker",
-    itemIds: [ItemIdentifiers.VOIDWAKER],
+    // Deadman: the Armageddon weapon scroll's cosmetic form.
+    itemIds: [ItemIdentifiers.VOIDWAKER, ItemIdentifiers.VOIDWAKER_DEADMAN_],
     drainAmount: DRAIN,
     strengthMultiplier: 1,
     accuracyMultiplier: 1,

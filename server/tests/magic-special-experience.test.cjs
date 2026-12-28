@@ -154,6 +154,8 @@ test("Invocate pays 10 Magic experience for the cast and 2 a damage, also before
 
 for (const [name, setup, options] of [
   ["the volatile nightmare staff's", () => ({ weapon: I.VOLATILE_NIGHTMARE_STAFF })],
+  ["the volatile nightmare staff (Deadman)'s", () => ({ weapon: I.VOLATILE_NIGHTMARE_STAFF_DEADMAN_ })],
+  ["the Voidwaker (Deadman)'s", () => ({ weapon: I.VOIDWAKER_DEADMAN_, distance: 1 }), { energy: 50 }],
   ["the accursed sceptre's", () => ({ weapon: I.ACCURSED_SCEPTRE, charges: "accursed-sceptre-charges" }), { energy: 50 }],
   ["the Eye of Ayak's", () => ({ weapon: I.EYE_OF_AYAK, charges: "eye-of-ayak-charges" }), { energy: 50 }],
   ["the Dawnbringer's", () => ({ weapon: I.DAWNBRINGER }), { energy: 65 }],
@@ -163,6 +165,19 @@ for (const [name, setup, options] of [
 ]) {
   test(`${name} special pays 2 Magic experience a damage before any spell too`, (t) => firstSpecials(t, setup(), magic, options));
 }
+
+test("the Deadman Volatile Nightmare staff shows the staff special's max hit", async (t) => {
+  for (const weapon of [I.VOLATILE_NIGHTMARE_STAFF, I.VOLATILE_NIGHTMARE_STAFF_DEADMAN_]) {
+    const c = await facing(t, core.NpcIdentifiers.HILL_GIANT, { weapon });
+    assert.equal(c.player.getCombatSpecial()?.getId(), "volatile_nightmare_staff");
+    const base = core.DamageFormulas.getVolatileNightmareStaffBaseMaxHit(c.player);
+    assert.equal(
+      core.DamageFormulas.calculateMaxMagicHit(c.player, undefined, true),
+      core.DamageFormulas.applyMagicDamageBonus(c.player, base),
+      `weapon ${weapon} special max hit`
+    );
+  }
+});
 
 test("the lithic sceptre's Explosive Shatter pays 2 Magic experience for each damage of its magic hit before any spell too", async (t) => {
   for (let run = 0, seen = 0; seen < 2; run++) {

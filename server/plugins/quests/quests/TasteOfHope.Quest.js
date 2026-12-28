@@ -76,6 +76,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
   } = api.core;
   const { registerQuest, startTranscript, refreshQuestList } = require("../QuestRuntime");
 
+  const SINS_PAGE = "Sins of the Father";
   const PAGE = "A Taste of Hope";
 
   const VARP_TASTE_OF_HOPE = 1736; // myreque_4_main_var
@@ -200,6 +201,11 @@ module.exports = function registerTasteOfHopeQuest(api) {
     15879,
     15885,
   ]);
+  // Sins of the Father's graveyard Vertida and Kael, who take the two replacement requests too. They stay out of the
+  // sets above, which also pick this page's talks.
+  const GRAVEYARD_VERTIDA_ID = 9547;
+  const GRAVEYARD_KAEL_ID = 9543;
+  const sellsFlails = (npcId) => VERTIDA_IDS.has(npcId) || npcId === GRAVEYARD_VERTIDA_ID;
   const RANIS_FIGHT_IDS = new Set([8244, 8245, 8246, 8247, 8248]);
   const VYREWATCH_FIGHT_IDS = new Set([8256, 8257, 8258, 8259]);
   const ABOMINATION_IDS = new Set([8260, 8261, 8262]);
@@ -355,7 +361,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
     { spot: new Graphic(1529), tile: new Location(3640, 3235, 1) }, // myq4_steam_spot
   ]);
   const warningPending = new WeakSet();
-  const flailPurchasePending = new WeakSet();
+  const FLAIL_PROMPT = "Buy an Ivandis Flail for 20,000 coins?";
   /** Said Yes with the coins and room: the player's "I'll take it." is followed by Vertida's item box, which hands the flail over (rsprox 1637 tick 2452). */
   const flailBought = new WeakSet();
   const FLAIL_BOX_STEP = "taste-of-hope:flail-bought";
@@ -1002,13 +1008,35 @@ module.exports = function registerTasteOfHopeQuest(api) {
     request.needed = flailReclaimNeeded(request.player);
   }
 
+  /**
+   * Sins of the Father's talks list the flail and medallion requests with nothing under them, so this page's own
+   * answer to the same request plays instead: live sells the flail by these lines during Sins (rsprox 227/102).
+   */
+  function answerFromHere(event, variant, asked, answer) {
+    const { player, npcId } = event;
+    event.end = true;
+    startTranscript(api, player, npcId, PAGE, variant, (steps) => [
+      { player: String(event.option) },
+      ...answer(steps.find((step) => step.type === "choice").options.find((entry) => entry.text === asked).steps),
+    ]);
+  }
+
+  /** Ours (not captured): Yes without the coins gets the page's reply for that, not "Here you go". */
+  const FLAIL_UNPAID_STEPS = [
+    { player: "I don't have that much on me." },
+    { type: "line", speaker: "Vertida Sefalatis", text: "I'll be here when you do.", speaker_ids: [8220, 8221, 8222, 8223] },
+    { type: "end" },
+  ];
+
   function handleChoice(event) {
     const { player, npcId, option } = event;
     if (!player) return;
     const text = String(option ?? "");
-    if (flailPurchasePending.has(player)) {
-      flailPurchasePending.delete(player);
-      if (text === "Yes." && VERTIDA_IDS.has(npcId)) buyAnotherFlail(player);
+    if (event.prompt === FLAIL_PROMPT) {
+      // Told by the question itself, so a talk closed here leaves nothing behind.
+      if (text !== "Yes." || !sellsFlails(npcId)) return;
+      buyAnotherFlail(player);
+      if (!held(player, COINS_ITEM_ID, 20000)) event.steps = FLAIL_UNPAID_STEPS;
       return;
     }
     if (warningPending.has(player) && (text === "Yes." || text === "No.")) {
@@ -1036,30 +1064,33 @@ module.exports = function registerTasteOfHopeQuest(api) {
       return;
     }
     if (text === "I need another flail" || text === "I need another flail.") {
-      if (!VERTIDA_IDS.has(npcId)) return;
-      const stage = quest.getStage(player);
-      if (stage < STAGE_SENT_TO_RANIS && !quest.isComplete(player)) return;
-      // The transcript asks again ("Buy an Ivandis Flail for 20,000 coins?")
-      // before any coins or item move, so defer the purchase to its Yes.
-      flailPurchasePending.add(player);
+      // This page's own talks ask the price question next; Sins of the Father's stop here.
+      if (sellsFlails(npcId) && event.playing?.page === SINS_PAGE) {
+        answerFromHere(event, "finishing-up-talking-to-vertida", "I need another flail", (steps) => steps);
+      }
       return;
     }
-    if (text === "Do you have another Drakan's medallion?") {
+    // Sins of the Father's page writes "Medallion".
+    if (text.toLowerCase() === "do you have another drakan's medallion?") {
       // The transcript's branch is a wiki gap (a "missing" step), so Kael's
       // hand-out is done here.
-      if (!KAEL_IDS.has(npcId) || !quest.isComplete(player)) return;
-      if (held(player, DRAKANS_MEDALLION_ITEM_ID)) {
-        player.sendMessage("You already have one.");
-        return;
+      if (!(KAEL_IDS.has(npcId) || npcId === GRAVEYARD_KAEL_ID) || !quest.isComplete(player)) return;
+      handOverMedallion(player);
+      if (event.playing?.page === SINS_PAGE) {
+        // Only "Of course.": the rest of this page's branch is a gap in the Wiki's transcript.
+        answerFromHere(event, "finishing-up-talking-to-kael", "Do you have another Drakan's medallion?",
+          (steps) => steps.filter((step) => step.type === "line"));
       }
-      if (freeSlots(player) < 1) {
-        player.sendMessage("You don't have enough inventory space.");
-        return;
-      }
-      give(player, DRAKANS_MEDALLION_ITEM_ID, 1);
-      narrate(player, ["Kael hands you another Drakan's medallion."]);
       return;
     }
+  }
+
+  function handOverMedallion(player) {
+    if (held(player, DRAKANS_MEDALLION_ITEM_ID)) {
+      player.sendMessage("You already have one.");
+      return;
+    }
+    if (give(player, DRAKANS_MEDALLION_ITEM_ID, 1)) narrate(player, ["Kael hands you another Drakan's medallion."]);
   }
 
   function defer(player, action) {
@@ -1207,7 +1238,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
     // Live shows the item box right after the player's line (rsprox 1637 ticks 2451-2452). The recording ends with
     // the box still open (closed by a teleport at tick 2456), so the Wiki's "Here you go. Put it to good use" still
     // follows it; `end` then drops the Wiki's full-inventory refusal, which belongs to the other branch.
-    if (text === "Sounds good to me. I'll take it." && VERTIDA_IDS.has(npcId) && flailBought.has(player)) {
+    if (text === "Sounds good to me. I'll take it." && sellsFlails(npcId) && flailBought.has(player)) {
       flailBought.delete(player);
       event.steps = [
         { type: "message", id: FLAIL_BOX_STEP, text: FLAIL_BOX_TEXT },

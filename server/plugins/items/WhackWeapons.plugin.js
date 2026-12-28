@@ -3,13 +3,17 @@
  * damage, no combat (OSRS Wiki: Rubber chicken, Severed leg, Golden tench, Stale baguette).
  *
  * rsprox 231/418, severed leg: slot 5 becomes "Whack" as the leg goes on (tick 311) and empties as it comes off (tick
- * 1710). Whack at tick 864 runs up to the player and swings human_blunt_pound (401) at tick 867, with no message; the
- * weapon's own attack animation here.
+ * 1710). Whack at tick 864 runs up to the player and swings human_blunt_pound (401) at tick 867, with no message. The swing
+ * has a delay of 30, and rubber_chicken_attack (2257) plays at the wielder's tile in the same tick, with the same delay and
+ * a range of 10. The other three weapons have no recorded swing: here each uses its own attack animation, with that sound.
  *
  * Not done: the chicken's fumble, whose chance no source gives. Slot 5 is Recruit here (Clans.plugin.js), so that comes
  * back when the weapon goes.
  */
 const WHACK_SLOT = 5;
+const WHACK_DELAY = 30;
+const WHACK_SOUND = 2257; // rubber_chicken_attack, the severed leg's too
+const WHACK_SOUND_RANGE = 10;
 const LOGIN_TICKS = 1; // Ours: after the clans' own login has put Recruit in the slot
 
 const whacking = new WeakSet(); // players whose slot 5 says Whack
@@ -42,7 +46,8 @@ function whack(event) {
   player.getMovementQueue().walkToEntity(target, () => {
     if (player.busy() || !wields(player)) return;
     player.setPositionToFace(target.getLocation().clone());
-    player.performAnimation(new core.Animation(player.getAttackAnim()));
+    player.performAnimation(new core.Animation(player.getAttackAnim(), WHACK_DELAY));
+    core.Sounds.playAreaSoundAt(player, new core.Sound(WHACK_SOUND, 1, WHACK_DELAY, 1), WHACK_SOUND_RANGE);
   });
 }
 

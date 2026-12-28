@@ -5,7 +5,7 @@ const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
 h.key = "cooks_assistant";
-const AT = [3221, 3218, 0], SLOT = 5, POUND = 401;
+const AT = [3221, 3218, 0], SLOT = 5, POUND = 401, WHACK_SOUND = 2257;
 
 before(() => h.setup([AT.slice(0, 2)], { definitions: true }));
 after(() => h.teardown());
@@ -27,13 +27,22 @@ for (const name of ["SEVERED_LEG_2", "RUBBER_CHICKEN", "GOLDEN_TENCH", "STALE_BA
   test(`${name}: Whack walks up to the player and swings, harmlessly`, async (t) => {
     const { f, options, wield } = wielder(t, h.core.ItemIdentifiers[name]);
     const other = h.actor(t, { at: [AT[0] + 3, AT[1], 0], done: [] }).player;
+    const swings = [], heard = [], animate = f.player.performAnimation;
+    f.player.performAnimation = (animation) => { swings.push([f.tick, animation.getId(), animation.getDelay()]); return animate(animation); };
+    for (const player of [f.player, other]) {
+      const sender = player.getPacketSender(), area = sender.sendAreaSound.bind(sender);
+      t.mock.method(sender, "sendAreaSound", (...args) => { heard.push([f.tick, ...args.slice(0, 7)]); return area(...args); });
+    }
     const hitpoints = other.getHitpoints();
     wield();
     assert.deepEqual(options, ["Whack"]);
     await h.dispatch(f, { type: "player_option", index: other.getIndex(), option: SLOT });
-    assert.ok(!f.animations.some((a) => a.id === POUND), "not from three tiles away");
+    assert.deepEqual([swings, heard], [[], []], "not from three tiles away");
     h.ticks(f, 5);
-    assert.equal(f.animations.filter((a) => a.id === POUND).length, 1);
+    // Tick 867: the swing and its sound at the wielder's tile, which both players hear, each with a delay of 30.
+    const at = swings[0]?.[0], { x, y } = { x: f.player.getLocation().getX(), y: f.player.getLocation().getY() };
+    assert.deepEqual(swings, [[at, POUND, 30]]);
+    assert.deepEqual(heard, Array(2).fill([at, WHACK_SOUND, x, y, 0, 1, 30, 10]));
     assert.equal(f.player.getLocation().getDistance(other.getLocation()), 1);
     assert.equal(other.getHitpoints(), hitpoints);
     assert.ok(!f.player.getCombat().getTarget() && !other.getCombat().getAttacker(), "nobody is in combat");

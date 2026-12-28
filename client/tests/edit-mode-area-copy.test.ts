@@ -259,6 +259,40 @@ async function borderPaste(): Promise<void> {
     loads.splice(0).forEach((resolve) => resolve());
     await waiting;
     assert.ok(editor.getConfig().edits.some((e) => e.kind === "height" && e.tileX === 128), "the edge heights are set in the neighbour");
+
+    // While a paste waits, a second click adds nothing, and turning the editor off or logging out stops it.
+    assert.ok(editor.undo());
+    const notices: string[] = [];
+    editor.setNoticeListener((message) => notices.push(message));
+    const withNpc = JSON.stringify({ ...edge, npcs: [{ id: 3, tileX: 0, tileY: 0, plane: 0 }] });
+    const land = () => loads.splice(0).forEach((resolve) => resolve());
+    const first = editor.pasteArea(withNpc, spot);
+    assert.deepEqual(notices, ["Loading map data for the paste…"]);
+    assert.throws(() => editor.pasteArea(withNpc, spot), /still loading map data/);
+    land();
+    await first;
+    assert.equal(editor.getConfig().edits.filter((e) => e.kind === "npc").length, 1, "one paste, one spawn");
+    assert.ok(editor.undo());
+    assert.equal(editor.undo(), false, "one paste, one undo step");
+    for (const [stop, start] of [
+        [() => editor.setConfig({ active: false }), () => editor.setConfig({ active: true })],
+        [() => { host.isLoggedIn = () => false; }, () => { host.isLoggedIn = () => true; }],
+    ]) {
+        const stopped = editor.pasteArea(withNpc, spot);
+        stop();
+        land();
+        await assert.rejects(Promise.resolve(stopped), /editor was turned off/);
+        assert.deepEqual(editor.getConfig().edits, []);
+        start();
+    }
+    const load = host.validateStampRegions;
+    host.validateStampRegions = () => Promise.reject(new Error("Could not read map data"));
+    await assert.rejects(Promise.resolve(editor.pasteArea(withNpc, spot)), /Could not read/);
+    host.validateStampRegions = load;
+    const again = editor.pasteArea(withNpc, spot);
+    land();
+    await again;
+    assert.ok(editor.getConfig().edits.length, "a failed load does not block the next paste");
 }
 borderPaste().catch(error=>{console.error(error);process.exitCode=1;});
 

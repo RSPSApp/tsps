@@ -194,6 +194,7 @@ export class EditModePlugin {
     private stampPreviewTile?: EditModeTile;
     private stampItemHistory?: (items: readonly GroundItemPlacement[]) => NonNullable<UndoEntry["items"]>;
     private stampPlacementPending = false;
+    private areaPastePending = false;
     private tilePick?: (tile: EditModeTile, object?: EditModeSelection) => void;
     private tilePickPrompt?: string;
     private tilePickObjectsOnly = false;
@@ -1803,6 +1804,7 @@ export class EditModePlugin {
     pasteArea(contents: string, destination: EditModeTile | undefined = this.selection): void | Promise<void> {
         const host = this.host;
         if (!destination || !host?.exportRegionPack) throw new Error("Select a destination tile with loaded map data");
+        if (this.areaPastePending) throw new Error("The last paste is still loading map data");
         const pasted = areaPasteEdits(contents, destination, host.hasWideTerrain?.() ?? true);
         // The heights along the north and east edge can lie in the next region. One without a map has none to set.
         const covered = new Set(pasted.filter(edit => edit.kind === "clear").map(edit => regionIdOf(edit.tileX, edit.tileY)));
@@ -1813,7 +1815,6 @@ export class EditModePlugin {
         const regions = new Map<number, EditModeTile>();
         for (const edit of edits) if (edit.kind !== "npc") regions.set(regionIdOf(edit.tileX, edit.tileY), edit);
         const commit = () => {
-            if (this.host !== host) throw new Error("The editor was closed");
             // Prepare every destination pack before changing edits, NPCs or undo history.
             const combined = [...this.config.edits, ...edits];
             const packs = [...regions.values()].map(tile => host.exportRegionPack!(tile, combined));
@@ -1821,7 +1822,13 @@ export class EditModePlugin {
             this.commitEdits(edits, false);
         };
         const pending = host.validateStampRegions?.([...regions.keys()]);
-        return pending ? pending.then(commit) : commit();
+        if (!pending) return commit();
+        this.areaPastePending = true;
+        this.noticeListener?.("Loading map data for the paste…");
+        return pending.finally(() => { this.areaPastePending = false; }).then(() => {
+            if (this.host !== host || !this.handlesCanvasInput()) throw new Error("The map editor was turned off");
+            commit();
+        });
     }
 
     private islandArea() {

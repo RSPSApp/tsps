@@ -195,6 +195,7 @@ const bossFighter = {
     const brokenOff = sameTrip && state.needsRestock && food < state.packedFood;
     state.worn = wornNames(sdk);
     state.kills = 0;
+    state.fruitless = 0;
     state.deaths = 0;
     state.diedAt = null;
     state.deathSeen = lastDeath(sdk);
@@ -232,7 +233,7 @@ const bossFighter = {
         // A lair with a way out is only left by it or by dying; in the open the player can also stray.
         if (!leaving && bossOf(ctx).exit) noteDeath(ctx);
         if (!leaving || ctx.state.diedAt !== null) return undefined;
-        if (leaving === "kills done" || leaving === Fight.CANNOT_HURT || !ctx.params.restock) return "stop";
+        if (leaving === "kills done" || leaving === Fight.CANNOT_HURT || leaving === Fight.NO_HARM || !ctx.params.restock) return "stop";
         // Its one kill made, it goes straight back in while it has the food and the thing that lets it in.
         const { sdk, params } = ctx;
         const { item } = bossOf(ctx).entrance;

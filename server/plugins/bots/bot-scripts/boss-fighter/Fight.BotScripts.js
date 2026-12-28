@@ -34,6 +34,9 @@ const CALL_TICKS = 25;
 const SLAYER_TOO_LOW = "You need a higher Slayer level to know how to wound this monster.";
 /** Why it left, when another trip would end the same way. */
 const CANNOT_HURT = "its Slayer level is too low for this boss";
+const NO_HARM = "nothing it does hurts this boss";
+/** So many ticks of attacking without the target losing any health mean it cannot be hurt: an empty weapon, no Slayer task. A weak kit went up to 280 without a wound it could see. */
+const FRUITLESS_TICKS = 1000;
 /** A lair whose boss comes up once each time the player goes in (`oneKill`). */
 const KILLED = "it is dead for this visit";
 /** A spell cast at a minion gets this long to land. */
@@ -78,7 +81,7 @@ const beaten = (sdk, boss) => !!boss.quest && sdk.client.queries.questComplete(s
 
 /** What the script remembers of this visit; a fresh one each time it goes in. */
 function newVisit() {
-  return { memory: Cues.newMemory(), deadIndex: null, killedAt: -Infinity, leaving: null, refusal: null, heldBy: null, clicked: {}, lootTries: new Map(), healTries: 0, wounded: false, mainIndex: null, lastSeen: null, searched: new Set(), struckAt: -Infinity, emptySince: null };
+  return { memory: Cues.newMemory(), deadIndex: null, killedAt: -Infinity, leaving: null, refusal: null, heldBy: null, clicked: {}, lootTries: new Map(), healTries: 0, wounded: false, mainIndex: null, lastSeen: null, searched: new Set(), struckAt: -Infinity, emptySince: null, healthOf: new Map() };
 }
 
 /** Whether a quest's boss has not shown itself for long enough to be dead already, the quest not yet handed in. */
@@ -206,11 +209,12 @@ function clickObject(sdk, visit, kind, object, tick, every) {
   return !!at;
 }
 
-/** Wakes a boss that lies under water until its pools are disturbed: the first of the pools (`wokenBy`, by NPC id) still there. */
+/** Wakes a boss that lies under water until its pools are disturbed: the first of the pools (`wokenBy`, by NPC id) still there; false when none is. */
 function wake(sdk, boss, visit, tick) {
   const pools = sdk.client.read.getNearbyNpcs({ radius: SIGHT });
   const pool = boss.wokenBy.npcs.flatMap((id) => pools.filter((npc) => npc.id === id))[0];
   if (pool && clickDue(visit, `wake ${pool.index}`, tick, WAY_TICKS)) sdk.client.write.interactNpc(pool.index, boss.wokenBy.option);
+  return !!pool;
 }
 
 /** Minions only one kind of weapon kills: takes it from the bag to hand; true when it clicked. */
@@ -301,6 +305,18 @@ function refused(sdk, visit) {
   return !!said && said.serial !== visit.saidBefore;
 }
 
+/**
+ * Counts a tick of attacking `target` (null: of waking the boss), from nothing again once a target loses health. The count is the
+ * run's, not the visit's: a trip to the bank does not fill an empty weapon.
+ */
+function countFruitless(state, visit, target) {
+  const before = visit.healthOf.get(target?.index);
+  // A health bar that has faded shows as full: that is no healing, and the next one seen no wound.
+  const faded = target && before !== undefined && target.hitpoints === target.maxHitpoints;
+  if (target && !faded) visit.healthOf.set(target.index, target.hitpoints);
+  state.fruitless = target && target.hitpoints < (before ?? target.maxHitpoints) ? 0 : state.fruitless + 1;
+}
+
 /** Why the player should go now, or null: out of food in danger, or too little left to start (another) kill. */
 function reasonToLeave({ fighting, looting, hurt, food, minFood, enoughKills, killed = false }) {
   if (hurt && food === 0) return "out of food";
@@ -333,6 +349,7 @@ function turn(ctx, onMap, skill, random = Math.random) {
   const { main, minions, attackers } = look(sdk, boss, visit, me, lairOf(boss, params), tick);
   if (visit.killedAt === tick) {
     state.kills += 1;
+    state.fruitless = 0;
     log(`Kill ${state.kills}: ${boss.name}`);
   }
   if (main) {
@@ -367,7 +384,7 @@ function turn(ctx, onMap, skill, random = Math.random) {
 
   const looting = !main && !visit.leaving && loot(sdk, boss, visit, me, params.lootValue, tick);
   const awaited = !main && tick - visit.killedAt < LOOT_LANDS_TICKS;
-  const why = visit.leaving ?? (refused(sdk, visit) ? CANNOT_HURT : null) ?? reasonToLeave({
+  const why = visit.leaving ?? (refused(sdk, visit) ? CANNOT_HURT : null) ?? (state.fruitless >= FRUITLESS_TICKS ? NO_HARM : null) ?? reasonToLeave({
     // One that is untouched is not a fight yet; one that went out of sight wounded is looked for.
     fighting: visit.wounded && (!!main || !!boss.haunts), looting: looting || awaited, hurt, food: Supplies.foodCount(sdk), minFood: params.minFood,
     killed: !!boss.oneKill && visit.killedAt > -Infinity,
@@ -396,16 +413,19 @@ function turn(ctx, onMap, skill, random = Math.random) {
     clickObject(sdk, visit, "way", boss.arena.way, tick, WAY_TICKS);
   } else if (!target) {
     healAtLair(sdk, boss, visit, me, tick);
-    if (boss.wokenBy) wake(sdk, boss, visit, tick);
+    if (boss.wokenBy && wake(sdk, boss, visit, tick)) countFruitless(state, visit, null);
     if (boss.calledBy) clickObject(sdk, visit, "call", boss.calledBy, tick, CALL_TICKS);
     if (boss.haunts) search(sdk, boss, visit, me, tick);
     else goToCentre(sdk, boss, visit, me, tick);
   } else if (longWayTo(sdk, boss, me, target, reach)) {
     walkTowards(sdk, visit, me, target, tick);
-  } else if (attackDue(sdk, visit, me, target, tick) && !wouldWalkInto(visit.memory, boss, { tick, me, target, main, reach })) write.interactNpc(target.index, "Attack");
+  } else {
+    countFruitless(state, visit, target);
+    if (attackDue(sdk, visit, me, target, tick) && !wouldWalkInto(visit.memory, boss, { tick, me, target, main, reach })) write.interactNpc(target.index, "Attack");
+  }
 }
 
 /** Outside: every prayer the fight used goes off. */
 const rest = (ctx) => Prayers.allOff(ctx.sdk, ctx.state);
 
-module.exports = { CANNOT_HURT, KILLED, turn, lairOf, rest, inLair, beaten, newVisit, attackDue, reasonToLeave, wantsLoot, look };
+module.exports = { CANNOT_HURT, NO_HARM, KILLED, turn, lairOf, rest, inLair, beaten, newVisit, attackDue, reasonToLeave, wantsLoot, look };

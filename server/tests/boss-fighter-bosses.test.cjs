@@ -245,3 +245,22 @@ test("out of food behind Vorkath, nearer to the ice chunks in the north, it leav
   });
   assert.ok(moved && run.reached, `${run.logs.join("; ")} at ${JSON.stringify(s.sdk.client.read.getPlayer(), ["x", "y"])}`);
 });
+
+const noTask = (s) => applySetup(s.player, { varps: { slayer_count: 0, slayer_count_original: 0, slayer_target: 0 } }, s.core);
+// One charge left: the first cast empties it, as the last of 2,500 does.
+const emptyTrident = (s) => s.player.getEquipment().getItems()[s.core.Equipment.WEAPON_SLOT].setMetaValue("trident-charges", 1);
+for (const [what, id, spoil] of [
+  ["with a trident that runs empty, at the Kraken", "kraken", emptyTrident],
+  ["without a Slayer task, at the Kraken", "kraken", noTask],
+  ["without a Slayer task, at the Thermonuclear smoke devil", "thermonuclear-smoke-devil", noTask],
+]) {
+  test(`it gives up on a boss it cannot hurt: ${what}`, async (t) => {
+    const params = { boss: id, skill: "expert" };
+    const s = await bossScenario(t, { ...FIGHTS[id], seed: 1, params });
+    spoil(s);
+    const run = await s.runScript("boss_fighter", params, { maxTicks: 4000 });
+    assert.equal(run.status, "finished", `${run.why ?? ""} ${run.logs.slice(-3).join("; ")}`);
+    assert.ok(run.logs.includes("Leaving: nothing it does hurts this boss"), run.logs.join("; "));
+    assert.ok(!run.logs.some((line) => /^Kill/.test(line)));
+  });
+}

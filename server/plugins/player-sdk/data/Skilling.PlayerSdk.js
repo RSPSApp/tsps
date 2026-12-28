@@ -33,7 +33,7 @@ class QueriesDataSkilling {
 
   /**
    * What a player learns about a boss's fight from the wiki, by the boss's name; null for one TSPS has not described:
-   * `{ minions, minionWeapon?, healers?, lair?, centre?, floor?, projectiles, fallingGraphics, animations?, entrance?, exit?, arena?, calledBy?, wokenBy?, haunts?, healing?, quest? }`. `projectiles` and
+   * `{ minions, minionWeapon?, minionSpell?, healers?, restingStyle, fromAfar?, lair?, centre?, floor?, projectiles, fallingGraphics, animations?, pools?, entrance?, exit?, arena?, calledBy?, wokenBy?, oneKill?, haunts?, healing?, quest?, bank }`. `restingStyle` is the style it uses between them, `bank` the tile players set out from. `projectiles` and
    * `fallingGraphics` are by id: the `style` to protect from, `immuneFor` how long the boss then takes no damage, or the `area` (tiles around where it lands) to step out of, and `landsAfter`
    * in ticks. `pools` are the ids of objects that hurt
    * whoever stands on them. `fromAfar`: the style it uses on a player

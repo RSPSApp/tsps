@@ -102,10 +102,12 @@ test("Royal Trouble enforces later skill requirements without trapping players",
   assert.equal(low.getSkillManager().getExperience(Skill.AGILITY), lowXp);
   // Direct registered-handler seam with cache definitions and seeded quest state; not natural map walking.
   low.getInventory().add(new Item(core.ItemIdentifiers.PULLEY_BEAM, 1), true);
-  for (const [inside, outside, from, to, exit] of [
+  for (const [inside, outside, from, to, exit, outwardLines = []] of [
     [15188, 15189, [2511, 10287, 1], [2514, 10291, 0], [2510, 10287, 1]],
     [15194, 15195, [2585, 10259, 0], [2580, 10268, 0], [2585, 10259, 0]],
-    [15196, 15197, [2617, 10270, 0], [2617, 10275, 0], [2617, 10270, 0]],
+    // The snake's crack out is the recorded squeeze: its line at once, the move to 2617,10271 a tick later (rsprox 91
+    // t21893-t21894). Before the kill, as here, the line is the way in's.
+    [15196, 15197, [2617, 10270, 0], [2617, 10275, 0], [2617, 10271, 0], ["You squeeze through the crack in the wall."]],
   ]) {
     at(low, ...from); const before = snapshot(low), xp = low.getSkillManager().getExperience(Skill.AGILITY);
     click(low, inside, ...from); assert.deepEqual(lowMessages.splice(0), ["You need an Agility level of 40 to go further into the dungeon."]); assert.deepEqual(snapshot(low), before); assert.equal(low.getSkillManager().getExperience(Skill.AGILITY), xp);
@@ -114,8 +116,9 @@ test("Royal Trouble enforces later skill requirements without trapping players",
     click(high, inside, ...from); assert.deepEqual(pos(high), to);
     assert.equal(high.getSkillManager().getExperience(Skill.AGILITY) - prior, core.GameConstants.EXPERIENCE_MULTIPLIER);
     at(low, ...to); const outward = snapshot(low); click(low, outside, ...to);
+    if (outside === 15197) TaskManager.process();
     assert.deepEqual(pos(low), exit); assert.deepEqual({ ...snapshot(low), pos: outward.pos }, outward);
-    assert.deepEqual(lowMessages.splice(0), [], "outward passage does not send an Agility refusal");
+    assert.deepEqual(lowMessages.splice(0), outwardLines, "outward passage does not send an Agility refusal");
   }
   const firstScene = actor("royalscene", 39, 39, 40, 40);
   firstScene.setAttribute("royal-trouble:kids-cutscene", false); at(firstScene, 2585, 10259, 0);

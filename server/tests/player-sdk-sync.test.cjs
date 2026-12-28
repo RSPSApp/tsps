@@ -851,3 +851,37 @@ test("another meter over an NPC than its health is read apart from it", () => {
     PM.removeNpc(npc);
   }
 });
+
+test("a projectile says whom it flies at: a player, an NPC, or nobody for a tile", () => {
+  const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
+  const me = player(0);
+  const other = player(1);
+  const npc = PM.spawnNpc({ id: 3106, x: AT.x - 2, y: AT.y + 2, z: 0, wanderRadius: 0 }, "PlayerSdkSyncTest");
+  try {
+    ClientView.track(me, core.World);
+    const sdk = new PlayerSDK({ core, username: me.getUsername(), owner: me });
+    tick(2);
+    const byIndex = (actor, sign) => sign * (actor.getIndex() + 1);
+    for (const at of [other, npc, byIndex(other, -1), byIndex(npc, 1), null]) me.getPacketSender().sendProjectile(me.getLocation(), npc.getLocation(), 0, 60, 27, 40, 30, at, 0);
+    const [player1, npc1, player2, npc2, tile] = sdk.client.read.getProjectiles().slice(-5).map(({ target }) => target);
+    assert.deepEqual([player1, player2], Array(2).fill({ index: other.getIndex(), player: true }));
+    assert.deepEqual([npc1, npc2], Array(2).fill({ index: npc.getIndex(), player: false }));
+    assert.equal(tile, null);
+  } finally {
+    PM.removeNpc(npc);
+  }
+});
+
+test("a graphic drawn on another player is read with them", () => {
+  const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
+  const { Graphic } = require("../dist/game/model/Graphic");
+  const me = player(0);
+  const other = player(1);
+  ClientView.track(me, core.World);
+  const sdk = new PlayerSDK({ core, username: me.getUsername(), owner: me });
+  tick(2);
+  other.performGraphic(new Graphic(369));
+  tick(1);
+  const seen = sdk.client.read.getNearbyPlayers({ radius: 10 }).find(({ index }) => index === other.getIndex());
+  assert.ok(seen.graphics.some(({ id }) => id === 369), JSON.stringify(seen.graphics));
+});

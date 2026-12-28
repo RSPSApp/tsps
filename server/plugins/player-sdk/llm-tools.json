@@ -656,7 +656,7 @@
   },
   "queries_onCooldown": {
     "signature": "sdk.client.queries.onCooldown(handle, kind)",
-    "description": "Whether an action of this kind was just done and cannot be repeated yet, from what the client saw: \"food\" and \"potion\" (an item left the inventory under the eating animation within 3 ticks; a potion is an item named with its dose), \"stun\" (the \"You've been stunned!\" line within 5 ticks).",
+    "description": "Whether an action of this kind was just done and cannot be repeated yet, from what the client saw: \"food\" and \"potion\" (an item left the inventory under the eating animation, and a click now would still come within its 3 ticks; a potion is an item named with its dose), \"stun\" (the \"You've been stunned!\" line within 5 ticks).",
     "section": "queries"
   },
   "queries_planSail": {
@@ -996,7 +996,7 @@
   },
   "read_getNearbyNpcs": {
     "signature": "sdk.client.read.getNearbyNpcs({ radius = DEFAULT_RADIUS } = {})",
-    "description": "NPCs the player can see within `radius` tiles: index, id, shownId (the form a multi-NPC is drawn in), name, position, options, health.",
+    "description": "NPCs the player can see within `radius` tiles: index, id, shownId (the form a multi-NPC is drawn in), name, position, options, health, the bars over it (`bars`: id, percent; a boss's countdown is one).",
     "section": "read"
   },
   "read_getNearbyPlayers": {
@@ -1021,7 +1021,7 @@
   },
   "read_getProjectiles": {
     "signature": "sdk.client.read.getProjectiles({ sinceTick = this.tick() - 10 } = {})",
-    "description": "Projectiles sent to this client, newest last; `sinceTick` keeps the recent ones.",
+    "description": "Projectiles sent to this client, newest last: id, from, to, `speed` (the client cycles, 30 a tick, from `tick` to its landing) and `target`, who it flies at (`index`, `player`: a player or an NPC), or null for a tile. `sinceTick` keeps the recent ones.",
     "section": "read"
   },
   "read_getPrompt": {

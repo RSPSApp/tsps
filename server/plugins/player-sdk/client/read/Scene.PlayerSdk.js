@@ -113,7 +113,7 @@ class SdkReadScene {
     return track(this.player(), this.core.World).hint;
   }
 
-  /** Projectiles sent to this client, newest last; `sinceTick` keeps the recent ones. */
+  /** Projectiles sent to this client, newest last: id, from, to, `speed` (the client cycles, 30 a tick, from `tick` to its landing) and `target`, who it flies at (`index`, `player`: a player or an NPC), or null for a tile. `sinceTick` keeps the recent ones. */
   getProjectiles({ sinceTick = this.tick() - 10 } = {}) {
     return track(this.player(), this.core.World).projectiles.filter((entry) => entry.tick >= sinceTick);
   }

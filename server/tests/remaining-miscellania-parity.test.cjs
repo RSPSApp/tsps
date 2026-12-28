@@ -77,7 +77,7 @@ function harness(questModule, completedQuests = new Set()) {
   const quest = registered.at(-1);
 
   function player() {
-    const attributes = new Map(), items = new Map(), bankItems = new Map(), varbits = new Map(), configs = new Map(), strings = new Map(), messages = [], xp = [], cameras = [];
+    const attributes = new Map(), items = new Map(), bankItems = new Map(), varbits = new Map(), configs = new Map(), strings = new Map(), messages = [], xp = [], cameras = [], animations = [], sounds = [], session = {};
     let location = new core.Location(2502, 3852, 1), registered = true;
     const sender = new Proxy({
       sendVarbit: (id, value) => { varbits.set(id, value); return sender; },
@@ -87,6 +87,7 @@ function harness(questModule, completedQuests = new Set()) {
       sendCameraLookAt: (...args) => { cameras.push(['look', ...args]); return sender; },
       sendTypedMessage: (type, text) => { messages.push(text); return sender; },
       sendCameraReset: () => { cameras.push(['reset']); return sender; },
+      sendSound: (id) => { sounds.push(id); return sender; },
     }, { get: (target, key) => target[key] ?? (() => sender) });
     const inventory = {
       getAmount: (id) => items.get(id) ?? 0,
@@ -102,7 +103,7 @@ function harness(questModule, completedQuests = new Set()) {
       },
     };
     const p = {
-      attributes, items, bankItems, varbits, configs, strings, messages, xp, cameras,
+      attributes, items, bankItems, varbits, configs, strings, messages, xp, cameras, animations, sounds,
       getAttribute: (key) => attributes.get(key),
       setAttribute: (key, value) => attributes.set(key, value),
       getUsername: () => 'Tester', getDisplayName: () => 'Tester',
@@ -114,6 +115,9 @@ function harness(questModule, completedQuests = new Set()) {
       getLocation: () => location,
       moveTo: (value) => { location = value; },
       sendMessage: (message) => messages.push(message),
+      performAnimation: (animation) => animations.push(animation.getId()),
+      getSession: () => session,
+      getHitpoints: () => 99,
       isRegistered: () => registered,
       getTeleportSerial: () => 0,
       setRegistered: (value) => { registered = value; },
@@ -965,7 +969,12 @@ test('Royal Trouble: the tunnel lands on the captured walkable ledge', () => {
   const h = harness(royal(), new Set(['fremennik_trials', 'heroes_quest', 'throne_of_miscellania'])), p = h.player();
   h.quest.setStage(p, 20);
   p.attributes.set('royal-trouble:royal-misc', 90);
+  p.moveTo(new core.Location(2510, 10287, 1));
   h.object(p, 15188);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2510, 10287], 'the move comes a tick later');
+  assert.deepEqual([p.animations, p.sounds], [[2796], [2489]]);
+  h.tick(1);
+  assert.deepEqual([p.animations, p.sounds], [[2796, 2796], [2489, 2490]]);
   assert.equal(p.getLocation().getX(), 2514);
   assert.equal(p.getLocation().getY(), 10291);
   assert.ok(p.messages.includes('You squeeze through the small hole in the wall.'));

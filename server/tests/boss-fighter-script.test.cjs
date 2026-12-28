@@ -243,7 +243,9 @@ test("a death on the way out is a death: it does not go back in without its gear
   assert.ok(run.logs.some((line) => line.includes("grave")), run.logs.join("\n"));
 });
 
-for (const [where, when] of [["to the bank", (packed) => !packed], ["back to the lair", (packed) => packed]]) {
+/** The sewers are drawn north of the whole surface. */
+const SEWERS_Y = 6400;
+for (const [where, when] of [["to the bank", (packed) => !packed], ["back to the lair", (packed, at) => packed && at.y > SEWERS_Y]]) {
   test(`a death on the way ${where}: it does not go in without its gear`, async (t) => {
     const s = await scenario(t, { at: AT_THE_BARS, seed: 2, ...kitFor("average"), onboarded: true, inventory: ["Prayer potion(4)", ...Array(12).fill("Shark")], bank: [["Shark", 50], ["Prayer potion(4)", 10]] });
     s.player.setPlayerBot(false);
@@ -257,7 +259,7 @@ for (const [where, when] of [["to the bank", (packed) => !packed], ["back to the
         if (now && !emptied) { emptied = true; s.player.getInventory().resetItems().refreshItems(); }
         outside = now || !emptied ? 0 : outside + 1;
         const packed = sdk.client.read.countInventoryItems(/^shark$/i) === 12;
-        if (!died && outside > 5 && when(packed)) {
+        if (!died && outside > 5 && when(packed, sdk.client.read.getPlayer())) {
           died = true;
           s.player.getCombat().getHitQueue().addPendingDamage([new s.core.HitDamage(99, s.core.HitMask.RED)]);
         }

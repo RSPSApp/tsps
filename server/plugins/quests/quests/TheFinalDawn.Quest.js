@@ -3860,6 +3860,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (stepId === COND_SUN_FIRST) return sun === 0;
       if (stepId === COND_SUN_PROGRESS) return sun > 0;
       if (stepId === COND_MOON_NOT_MOVED) return moon === 0;
+      // The talk itself takes these from moonChamberSteps as it starts; the answers agree with that pick.
+      if (stepId === COND_MOON_FIRST) return !hasBit(player, BIT_MOON_INTRO);
+      if (stepId === COND_MOON_SPOKEN) return hasBit(player, BIT_MOON_INTRO);
       if (stepId === COND_MOON_MOVED_NO_KINDLING) return false;
       if (stepId === COND_MOON_KINDLING) return moon > 0;
       if (stepId === COND_SUN_NO_ESSENCE) return !held(player, KUHU_ESSENCE_ITEM);

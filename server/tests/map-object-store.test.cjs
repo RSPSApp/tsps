@@ -131,6 +131,30 @@ test('a key between two tiles finds nothing and leaves the tile its objects', ()
   }
 });
 
+test('a tile nobody is near and nothing changed is packed again; a changed one stays as it is', () => {
+  const rows = [[1, 3200, 3200, 1, 22, 3], [2, 3200, 3200, 1, 10, 1], [3, 3201, 3200, 0, 10, 0], [4, 3202, 3200, 0, 10, 0], [5, 3203, 3200, 0, 10, 0], [6, 3204, 3200, 0, 10, 0], [7, 3300, 3200, 0, 10, 0]];
+  const store = packed(rows);
+  const all = () => store.inArea(3190, 3190, 3310, 3210).map(seen);
+  const before = all();
+  store.get(key(3201, 3200)).push(loc(90, 3201, 3200));
+  store.get(key(3202, 3200)).splice(0, 1);
+  store.get(key(3203, 3200))[0].setFace(2);
+  store.get(key(3204, 3200))[0].setFlag('lit');
+  assert.equal(store.unpackedTiles, 6);
+  const changed = [3201, 3202, 3203, 3204].map((x) => store.get(key(x, 3200)));
+  const sweep = (quiet) => { let n = 0; for (let i = 0; i < 1024; i++) n += store.repackQuiet(quiet); return n; };
+  assert.equal(sweep(() => false), 0, 'someone is near');
+  assert.equal(sweep((regionId) => regionId === regionOf(3200, 3200)), 1);
+  assert.equal(store.unpackedTiles, 5, 'the tile of two objects; the far square was not quiet');
+  assert.equal(store.size, 6);
+  assert.deepEqual([3201, 3202, 3203, 3204].map((x) => store.get(key(x, 3200))), changed);
+  assert.deepEqual(store.get(key(3200, 3200, 1)).map(seen), rows.slice(0, 2), 'the same objects in the same order when it is read again');
+  assert.equal(store.get(key(3202, 3200)).length, 0, 'what was taken away stays away');
+  assert.equal(sweep(() => true), 2);
+  assert.equal(store.unpackedTiles, 4);
+  assert.equal(before.length, 7);
+});
+
 test('random reads and writes match a plain Map', () => {
   let state = 6036;
   const random = (n) => (state = state * 48271 % 2147483647) % n;
@@ -146,6 +170,7 @@ test('random reads and writes match a plain Map', () => {
     const spot = () => [60 + random(8), 3 + random(3), random(2)];
     for (let step = 0; step < 120; step++) {
       const [x, y, z] = spot(), at = key(x, y, z);
+      if (step % 5 === 4) store.repackQuiet?.(() => true);
       const action = random(9);
       if (action <= 3) {
         const row = [id++, x, y, z, random(23), random(4)];

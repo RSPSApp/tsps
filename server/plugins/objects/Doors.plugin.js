@@ -2979,7 +2979,10 @@ function gateHingeTransform(x, y, rotation, opening) {
 
 function findAdjacentGatePartner(objectId, x, y, z, privateArea) {
   for (const [dx, dy] of GATE_PARTNER_OFFSETS) {
-    const partner = core.MapObjects.get(objectId, cloneLocation(x + dx, y + dy, z), privateArea ?? null);
+    const location = cloneLocation(x + dx, y + dy, z);
+    // An instance's copied map keeps its own locs, which are not in MapObjects.
+    const partner = core.MapObjects.get(objectId, location, privateArea ?? null)
+      ?? privateArea?.resolveObject?.(objectId, location);
     if (partner) {
       return partner;
     }

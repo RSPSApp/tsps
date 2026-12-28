@@ -418,7 +418,9 @@ class PlayerActions {
       runPlanning(sdk, guarded).then((value) => { job.value = value; }, (error) => { job.error = error; }).finally(() => { job.done = true; });
       return job;
     }
-    withinShare(sdk, search, { cancelled: () => job.cancelled }).then((value) => { job.value = value; }, (error) => { job.error = error; }).finally(() => { job.done = true; });
+    // Done the moment the search is: a hop found at once is walked in the same tick.
+    const noted = (function* () { job.value = yield* search; job.done = true; return job.value; })();
+    withinShare(sdk, noted, { cancelled: () => job.cancelled }).catch((error) => { job.error = error; }).finally(() => { job.done = true; });
     return job;
   }
 
@@ -896,7 +898,13 @@ class PlayerActions {
       // A warning screen (Shantay Pass's desert) holds the click until it is answered. One this walk does not agree to is closed as before,
       // and a script that means to go answers it (answerWarning).
       const asks = () => this.sdk.client.queries.getWarning?.()?.question === true;
-      const over = () => landed() || onDeck() || !!this.sdk.client.read.getDialog() || asks();
+      // What the first click opened (a shut trapdoor, a wall pushed over): the way in shows now, so the next click need not wait.
+      const opened = () => {
+        if (!clicked.opensFirst) return false;
+        const way = require("./Sdk.PlayerSdk").shared.travelFor(this.sdk.core).resolveClick(this.sdk.player(), transport);
+        return !way.error && !way.opensFirst && (way.option !== clicked.option || way.thing.x !== clicked.x || way.thing.y !== clicked.y);
+      };
+      const over = () => landed() || onDeck() || !!this.sdk.client.read.getDialog() || asks() || opened();
       let ends = this.sdk.client.read.tick() + ride();
       const left = () => Math.max(0, ends - this.sdk.client.read.tick());
       if (chebyshev(from, arrive) <= HOP_TILES && !clicked.opensFirst && !/^open$/i.test(clicked.option)) {

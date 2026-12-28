@@ -501,6 +501,8 @@ test("Elnock's ordinary jar offer still takes one jar of any impling", () => {
   assert.equal(plugin._test.trade(p, "jars"), true);
   assert.equal(p.getInventory().getAmount(ItemIds.NINJA_IMPLING_JAR), 0);
   assert.equal(p.getInventory().getAmount(ItemIds.IMPLING_JAR), 3);
+  assert.equal(p.messages.at(-1), "Elnock gives you three impling jars.", "as recorded (a Leagues recording)");
+  assert.ok(p.packets.some(([name, id]) => name === "sendSoundEffect" && id === 2266), "synth 2266 plays with the trade");
 });
 
 test("a failed trade consumes nothing", () => {

@@ -239,11 +239,18 @@ test("the wait stands still between Doom of Mokhaiotl's levels and between Infer
   const session = inferno.sessionOf(f.p);
   Object.assign(session, { waveStartAt: -1, nextWaveAt: cycle + 1000 });
   assert.equal(counted(), 3, "before the first wave");
-  session.waveStartAt = cycle;
+  Object.assign(session, { wave: 2, waveStartAt: cycle });
   assert.equal(counted(), 0, "between waves");
   session.paused = true;
   session.nextWaveAt = -1;
   assert.equal(counted(), 0, "paused to log out");
+  inferno.leave(f.p);
+  f.p.setLocation(new core.Location(2271, 5341, 0));
+  f.p.setAttribute("inferno:wave", 35);
+  inferno.resumeRun({ player: f.p });
+  assert.deepEqual([inferno.sessionOf(f.p)?.wave, inferno.sessionOf(f.p)?.waveStartAt], [35, -1]);
+  assert.equal(counted(), 0, "logged in again, before the next wave");
+  inferno.leave(f.p);
 });
 
 test("a death in a raid keeps the wait (Wiki)", async (t) => {

@@ -1457,7 +1457,8 @@ function completions(player) {
 /** A surge potion's wait stands still between two waves, a pause to log out included (Wiki). */
 function pauseSurge(query) {
   const session = sessions.get(query.player);
-  if (session && (session.paused || (session.nextWaveAt !== -1 && session.waveStartAt !== -1))) query.paused = true;
+  // Not by waveStartAt: a run resumed at a login has started no wave yet.
+  if (session && (session.paused || (session.nextWaveAt !== -1 && session.wave > 1))) query.paused = true;
 }
 
 /** Playable encounter IDs, read without starting a run or rolling rewards. */

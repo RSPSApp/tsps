@@ -62,10 +62,10 @@ test("Dragon Slayer II's dragons and the house's are not the vault's", async (t)
 });
 
 /** Dragon Slayer II's assault with its last two dragons to come, started by the quest. */
-async function assault(t) {
+async function assault(t, from = 11) {
   const v = await bossVisit(t, { at: [2640, 3697], quests: { "Dragon Slayer I": "complete", "Dragon Slayer II": 12 } });
   v.player.setAttribute("dragon-slayer-ii:assault-ship-defended", true);
-  v.player.setAttribute("dragon-slayer-ii:assault-index", 11);
+  v.player.setAttribute("dragon-slayer-ii:assault-index", from);
   v.PM.emitCustomEvent("npc-dialogue:action", { player: v.player, stepId: "lXAPbM" });
   v.dragon = () => v.player.getAttribute("dragon-slayer-ii:instance-boss");
   v.dragonUp = (name) => {
@@ -93,6 +93,20 @@ test("the assault's adamant and rune dragons lie as long as the vault's and soun
     const recorded = require("../data/definitions/npc-combat-sounds.json").npcs[vaults];
     assert.equal(own.getDeathTicks(), v.core.NpcDefinition.forId(vaults).getDeathTicks(), name);
     assert.deepEqual([own.getHitSound(), own.getDeathSound()], [recorded.hit[0][0], recorded.death[0][0]], name);
+    v.lethalHit(dragon);
+    v.until(() => v.dragon() !== dragon && !dragon.isRegistered(), 30, `the ${name}'s death`);
+  }
+});
+
+// The ticks each ordinary kind of the same rig is recorded to lie (brutal and mithril: its nearest, none recorded).
+const FIRST_ELEVEN = [["Red dragon", 6], ["Iron dragon", 5], ["Brutal green dragon", 5], ["Blue dragon", 6], ["Green dragon", 5],
+  ["Blue dragon", 6], ["Green dragon", 5], ["Black dragon", 6], ["Steel dragon", 5], ["Brutal red dragon", 5], ["Mithril dragon", 5]];
+
+test("the eleven dragons before them lie as their ordinary kinds do, with a dragon's hit and death sounds", async (t) => {
+  const v = await assault(t, 0);
+  for (const [name, ticks] of FIRST_ELEVEN) {
+    const dragon = v.dragonUp(name), own = dragon.getDefinition();
+    assert.deepEqual([own.getDeathTicks(), own.getHitSound(), own.getDeathSound()], [ticks, 410, 409], name);
     v.lethalHit(dragon);
     v.until(() => v.dragon() !== dragon && !dragon.isRegistered(), 30, `the ${name}'s death`);
   }

@@ -1440,9 +1440,13 @@ module.exports = function registerNatureSpiritQuest(api) {
       return;
     }
     player.getInventory().adds(harvest, 1);
-    // Morytania hard diary: Bloom yields double Mort myre fungi (Wiki: Morytania Diary).
+    // Morytania hard diary: Bloom yields double Mort myre fungi (Wiki: Morytania Diary), and
+    // the pick line names both (rsprox 1635 ticks 69 and 1151: "You pick two mushrooms from
+    // the log."; a single pick is "You pick a mushroom from the log.").
+    let picked = 1;
     if (event.objectId === FUNGI_ON_LOG_ID && player.getInventory().getFreeSlots() > 0 && morytaniaHardDone(player)) {
       player.getInventory().adds(harvest, 1);
+      picked = 2;
     }
     player.performAnimation(new Animation(PICK_ANIMATION));
     sound(player, PICK_SOUND);
@@ -1455,7 +1459,7 @@ module.exports = function registerNatureSpiritQuest(api) {
       quest.setStage(player, STAGE_PICKED_PRODUCE);
     }
     if (event.objectId === FUNGI_ON_LOG_ID) {
-      spam(player, "You pick a mushroom from the log.");
+      spam(player, picked === 2 ? "You pick two mushrooms from the log." : "You pick a mushroom from the log.");
     } else if (event.objectId === BUDDING_BRANCH_ID) {
       spam(player, "You take a cutting from the budding branch.");
     } else {

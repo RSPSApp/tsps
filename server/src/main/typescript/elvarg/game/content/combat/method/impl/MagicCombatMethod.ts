@@ -1,3 +1,5 @@
+import * as fs from "fs";
+import * as path from "path";
 import { CombatPosition } from "../../CombatPosition";
 import { CombatMethod } from "../CombatMethod";
 import { Animation } from "../../../../model/Animation";
@@ -23,6 +25,22 @@ import { lazyRequire } from "../../../../../util/LazyRequire";
 
 
 const getCombatSpells = lazyRequire(() => require("../../magic/CombatSpells").CombatSpells);
+
+/** NPC id -> the height a standard spell's impact and splash show at on it; 124 for every other target. */
+let impactHeightByNpc: Map<number, number> | undefined;
+/** Impact graphic -> its height on any other monster (Confuse and Weaken). */
+let impactHeightByGraphic: Map<number, number>;
+function impactHeightOf(npcId: number, graphicId: number): number | undefined {
+    if (!impactHeightByNpc) {
+        const file = path.resolve("data", "definitions", "spell-impact-heights.json");
+        const { monsters, impacts } = JSON.parse(fs.readFileSync(file, "utf8")) as {
+            monsters: { height: number; ids: number[] }[]; impacts: { height: number; graphic: number }[];
+        };
+        impactHeightByGraphic = new Map(impacts.map(({ height, graphic }): [number, number] => [graphic, height]));
+        impactHeightByNpc = new Map(monsters.flatMap(({ height, ids }) => ids.map((id): [number, number] => [id, height])));
+    }
+    return impactHeightByNpc.get(npcId) ?? impactHeightByGraphic.get(graphicId);
+}
 
 export class MagicCombatMethod extends CombatMethod {
 
@@ -220,6 +238,16 @@ export class MagicCombatMethod extends CombatMethod {
         return hits;
     }
 
+    /**
+     * A standard spell's impact or splash (height 124) at the height live gives it on this monster
+     * (spell-impact-heights.json); any other graphic, and every other target, as it is.
+     */
+    public static atTargetHeight<T extends Graphic | null | undefined>(target: Mobile, graphic: T): T {
+        if (!graphic || graphic.height !== GraphicHeight.SPELL_IMPACT || !target?.isNpc?.()) return graphic;
+        const height = impactHeightOf(target.getAsNpc().getId(), graphic.id);
+        return height === undefined ? graphic : Graphic.atHeight(graphic.id, height, graphic.delay) as T;
+    }
+
     private static queueProjectileGraphic(hit: PendingHit): void {
         const spell = hit.getSpell();
         const target = hit.getTarget();
@@ -239,7 +267,7 @@ export class MagicCombatMethod extends CombatMethod {
                 visual.soundQueued = true;
             }
         }
-        const graphic = hit.isAccurate() ? visual.impact ?? spell.endGraphic() : MagicCombatMethod.SPLASH_GRAPHIC;
+        const graphic = MagicCombatMethod.atTargetHeight(target, hit.isAccurate() ? visual.impact ?? spell.endGraphic() : MagicCombatMethod.SPLASH_GRAPHIC);
         if (!graphic || typeof graphic.withDelay !== "function") return;
         const delayed = graphic.withDelay(visual.endCycleOffset + graphic.getDelay());
         target.performGraphic(delayed);
@@ -289,7 +317,7 @@ export class MagicCombatMethod extends CombatMethod {
         const spell = hit.getSpell();
         const target = hit.getTarget();
         const queued = hit.getQueuedImpact();
-        const graphic = hit.isAccurate() ? spell.endGraphic() : MagicCombatMethod.SPLASH_GRAPHIC;
+        const graphic = MagicCombatMethod.atTargetHeight(target, hit.isAccurate() ? spell.endGraphic() : MagicCombatMethod.SPLASH_GRAPHIC);
         if (graphic && typeof graphic.withDelay === "function") {
             const delayed = graphic.withDelay(landingCycle + graphic.getDelay());
             target.performGraphic(delayed);
@@ -500,7 +528,7 @@ export class MagicCombatMethod extends CombatMethod {
             const queuedGraphic = visual?.queued === true || hit.getQueuedImpact?.().graphic === true;
             const queuedSound = visual?.soundQueued === true || hit.getQueuedImpact?.().sound === true;
             if (accurate) {
-                const endGraphic = visual?.impact ?? previousSpell.endGraphic();
+                const endGraphic = MagicCombatMethod.atTargetHeight(target, visual?.impact ?? previousSpell.endGraphic());
                 // A spell with no impact graphic (a grasp shows its own at the cast) sends none.
                 if (endGraphic && !queuedGraphic) target.performGraphic(endGraphic);
                 // Live (RSProx 102 tick 232, 3275): an area sound at the target's tile with range 10,
@@ -510,7 +538,7 @@ export class MagicCombatMethod extends CombatMethod {
                 if (impactSound && !queuedSound) Sounds.playAreaSoundAt(target, impactSound, MagicCombatMethod.IMPACT_SOUND_RADIUS);
               } else {
                 // Send splash graphics for the spell because it wasn't accurate
-                if (!queuedGraphic) target.performGraphic(MagicCombatMethod.SPLASH_GRAPHIC);
+                if (!queuedGraphic) target.performGraphic(MagicCombatMethod.atTargetHeight(target, MagicCombatMethod.SPLASH_GRAPHIC));
                 // Also an area sound at the target (3275: 492 `sound_area id=227 range=10`).
                 if (!queuedSound) Sounds.playAreaSoundAt(target, Sound.SPELL_FAIL_SPLASH, MagicCombatMethod.IMPACT_SOUND_RADIUS);
             }

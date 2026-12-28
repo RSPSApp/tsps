@@ -1,0 +1,14 @@
+{
+  "about": "The height a standard spell's impact, and the splash, show at on a monster where live does not use 124. Measured over 1,228 rsprox recordings with standard spells cast in them: each monster here had the one height in every send. A form without a recording has the same models as a recorded one.",
+  "monsters": [
+    { "name": "Black demon", "height": 248, "ids": [240, 1432, 2048, 2049, 2050, 2051, 2052, 5874, 5875, 5876, 5877, 6295, 6357, 7242, 7243, 7874, 7875, 7876, 12385], "sends": 543, "rsprox": ["1102", "4092", "773", "921463", "974431", "922372", "923141"] },
+    { "name": "Bull shark", "height": 20, "ids": [15194, 15195], "sends": 271, "rsprox": ["900167", "900170", "900192", "900213", "900224", "911689"] },
+    { "name": "Eagle ray", "height": 20, "ids": [15214, 15215], "sends": 23, "rsprox": ["940"] },
+    { "name": "Osprey", "height": 210, "ids": [15222, 15223], "sends": 11, "rsprox": ["901", "902"] }
+  ],
+  "impactsAbout": "Impacts with a height of their own on every other monster. On a player they show at 124 (Ahrim's casts, rsprox 1133 and 1134).",
+  "impacts": [
+    { "name": "Confuse", "graphic": 104, "height": 200, "sends": 4, "rsprox": ["1098", "1718", "3275"] },
+    { "name": "Weaken", "graphic": 107, "height": 200, "sends": 3, "rsprox": ["1698", "3275"] }
+  ]
+}

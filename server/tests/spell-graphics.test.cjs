@@ -105,6 +105,17 @@ test("Tele Block declares no damage, so a player's cast cannot default to 1", ()
   assert.deepEqual(DamageFormulas.getMagicHitBounds({}, CombatSpells.TELEBLOCK), { minimum: 0, maximum: 0 });
 });
 
+// 1,228 recordings: firebolt_impact at 124 in 133,255 of 133,258 sends on an NPC (e.g. rsprox 911572), the curses at 124 on a
+// player (1133, 1134), and entangle_impact at 100 in all 96 sends on an NPC (86, 92).
+test("the standard spells' impacts land at the recorded height 124, Entangle's at 100", () => {
+  const spells = ["STRIKE", "BOLT", "BLAST", "WAVE", "SURGE"].flatMap((tier) => ["WIND", "WATER", "EARTH", "FIRE"].map((e) => `${e}_${tier}`));
+  for (const name of [...spells, "CONFUSE", "WEAKEN", "CURSE", "VULNERABILITY", "ENFEEBLE", "BIND", "SNARE", "CRUMBLE_UNDEAD"]) {
+    const graphic = CombatSpells[name].endGraphic();
+    assert.deepEqual([graphic.getHeight(), graphic.getDelay()], [124, 0], name);
+  }
+  assert.equal(CombatSpells.ENTANGLE.endGraphic().getHeight(), 100);
+});
+
 // rsprox revs 234-241: firewave_impact (157) lands at height 124 in 1,281 of 1,837 sends and failedspell_impact
 // (85) in 20,968 of 21,082 (e.g. rsprox_transcripts/237/03994.txt tick 1629, 236/03935.txt tick 1766); the rest
 // are per-target heights.
@@ -113,4 +124,39 @@ test("Fire Wave's impact and the splash land at the recorded height 124", () => 
   assert.deepEqual([CombatSpells.FIRE_WAVE.endGraphic().getId(), CombatSpells.FIRE_WAVE.endGraphic().getHeight()], [spotanim("firewave_impact"), 124]);
   assert.deepEqual([MagicCombatMethod.SPLASH_GRAPHIC.getId(), MagicCombatMethod.SPLASH_GRAPHIC.getHeight(), MagicCombatMethod.SPLASH_GRAPHIC.getDelay()],
     [spotanim("failedspell_impact"), 124, 0]);
+});
+
+// rsprox 921463, 974431 (Chasm of Fire) and 900167 (Sailing): 248 on every black demon and 20 on every bull shark, for hits and splashes.
+test("a spell's impact and splash show at the monster's own recorded height, by either route", (t) => {
+  const { MagicCombatMethod } = require("../dist/game/content/combat/method/impl/MagicCombatMethod");
+  const { NPC } = require("../dist/game/entity/impl/npc/NPC");
+  const { Location } = require("../dist/game/model/Location");
+  for (const [npcId, expected] of [[5874, 248], [15194, 20], [2025, 124]]) {
+    const npc = NPC.create(npcId, new Location(3200, 3200));
+    const shown = [];
+    t.mock.method(npc, "performGraphic", (graphic) => shown.push([graphic.getId(), graphic.getHeight(), graphic.getDelay()]));
+    for (const accurate of [true, false]) {
+      const spell = CombatSpells.WATER_BOLT;
+      const graphic = accurate ? spotanim("waterbolt_impact") : spotanim("failedspell_impact");
+      const hit = (visual) => ({
+        getAttacker: () => ({ getHitpoints: () => 10, isPlayer: () => false }), getTarget: () => npc, isAccurate: () => accurate,
+        getTotalDamage: () => 0, getSpellContext: () => null, getQueuedImpact: () => ({}),
+        getSpell: () => ({
+          getProjectileVisual: () => visual, endGraphic: () => spell.endGraphic(), impactSound: () => null, spellId: () => -1, finishCast() {},
+        }),
+      });
+      MagicCombatMethod.queueProjectileGraphic(hit({ endCycleOffset: 66, soundQueued: true })); // sent at the cast
+      new MagicCombatMethod().handleAfterHitEffects(hit(null)); // sent at the landing
+      assert.deepEqual(shown.splice(0), [[graphic, expected, 66], [graphic, expected, 0]], `${npcId}, accurate ${accurate}`);
+    }
+  }
+});
+
+// rsprox 1718 and 3275: on the same giant rats and goblins a strike lands at 124, Confuse and Weaken at 200.
+test("Confuse and Weaken show their impact at 200 on a monster and at 124 on a player", () => {
+  const { MagicCombatMethod } = require("../dist/game/content/combat/method/impl/MagicCombatMethod");
+  const npc = (id) => ({ isNpc: () => true, getAsNpc: () => ({ getId: () => id }) });
+  const heights = (spell) => [npc(2864), npc(5874), { isNpc: () => false }]
+    .map((target) => MagicCombatMethod.atTargetHeight(target, CombatSpells[spell].endGraphic()).getHeight());
+  assert.deepEqual(["CONFUSE", "WEAKEN", "CURSE", "WIND_STRIKE"].map(heights), [[200, 248, 124], [200, 248, 124], [124, 248, 124], [124, 248, 124]]);
 });

@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Magic",
+  "note": "2026-12-28, fix/black-demon-impact-height: the standard spells' impacts show at live's height, 124, instead of 100 (0 for Crumble Undead, Vulnerability and Enfeeble). On a black demon the impact and the splash show at 248, on a bull shark and an eagle ray at 20 and on an osprey at 210; Confuse and Weaken show at 200 on every other monster, as recorded. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/content/combat/magic/CombatSpells.ts",
+    "server/src/main/typescript/elvarg/game/content/combat/method/impl/MagicCombatMethod.ts",
+    "server/data/definitions/spell-impact-heights.json"
+  ]
+}

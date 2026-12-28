@@ -212,13 +212,16 @@ class PlayerSDK {
     const travel = travelFor(this.core), known = recall(travel, p, memo, [here, goal]);
     if (known) return known;
     // What the game thread does for a worker (map squares, what this player lacks) comes out of the tick's planning time as any search.
-    const within = (search) => require("./PlayerActions.PlayerSdk").withinShare(this, search);
+    // The workers' squares are everybody's: they are made on while this script is paused or stopped, and it asks for no more once stopped.
+    const { withinShare } = require("./PlayerActions.PlayerSdk");
+    const nextTick = async () => { for (const now = this.tick(); this.tick() === now;) await this._pause(); };
+    const shared = { within: (search) => withinShare(this, search, { nextTick }), stopped: () => this.execution?.signal?.aborted === true };
     if (far) {
       // Past requirements first; when that takes a transport this player lacks something for, again without all of those.
       const without = [...avoid], itemGroups = Travel.itemGroupsOf();
       let needs = null;
       for (let round = 0; round < 2; round++) {
-        const found = await require("./TravelWorkerPool.PlayerSdk").planFar(travel, { from: here, to: goal, goalReach: goalReach ?? 1, avoid: without }, within);
+        const found = await require("./TravelWorkerPool.PlayerSdk").planFar(travel, { from: here, to: goal, goalReach: goalReach ?? 1, avoid: without }, shared);
         if (found?.status === "none" && travel.sameGround(p, [here, goal])) return needs ? remember(memo + "," + p.getUsername(), { result: "needs-requirements", needs }) : remember(memo, { result: "no-route" });
         if (found?.status !== "planned") return null;
         const legs = found.legs.map((leg) => (leg.kind === "transport" ? { ...leg, key: Travel.transportKey(leg.transport) } : leg));
@@ -226,11 +229,11 @@ class PlayerSDK {
           .map((leg) => ({ ...Travel.describe(leg.transport), unmet: travel.unmet(p, leg.transport, itemGroups) })).filter((need) => need.unmet.length);
         if (!short.length) return travel.stillOpen(p, legs) ? { result: "planned", legs, cost: found.cost } : null;
         needs = short;
-        without.push(...await within(travel.lacking(p, itemGroups)));
+        without.push(...await withinShare(this, travel.lacking(p, itemGroups)));
       }
       return null;
     }
-    const route = await require("./TravelWorkerPool.PlayerSdk").planUnrestricted(this.core.RegionManager, { from: here, to: goal, goalReach, maxExpansions: maxExpansions ?? NEAR_TILES, avoid: [...avoid] }, within);
+    const route = await require("./TravelWorkerPool.PlayerSdk").planUnrestricted(this.core.RegionManager, { from: here, to: goal, goalReach, maxExpansions: maxExpansions ?? NEAR_TILES, avoid: [...avoid] }, shared);
     if (!route || route.status !== "planned") return null;
     if (route.legs.some((leg) => leg.kind === "transport" && leg.transport.type !== "map-door" && travel.unmet(p, leg.transport, Travel.itemGroupsOf()).length > 0)) return null;
     if (!travel.stillOpen(p, route.legs)) return null;

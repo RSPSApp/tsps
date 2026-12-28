@@ -36,10 +36,10 @@ test("what the game thread does for a worker is done within the tick's planning 
   };
   const real = travelFor(bot.sdk.core);
   const travel = { ...real, staticSquare: function* (id) { assert.ok(inside, "a square made outside the tick's share"); made += 1; return yield* real.staticSquare(id); } };
-  const answer = await Pool.planFar(travel, { from: { x: 2606, y: 3093, z: 0 }, to: { x: 2726, y: 3485, z: 0 }, goalReach: 2, avoid: [] }, within);
+  const answer = await Pool.planFar(travel, { from: { x: 2606, y: 3093, z: 0 }, to: { x: 2726, y: 3485, z: 0 }, goalReach: 2, avoid: [] }, { within });
   assert.equal(answer?.status, "planned", JSON.stringify(stats));
   assert.ok(made > 0 && [...pieces.values()].every((n) => n > 8 || n === 0), `${made} squares in ${[...pieces.values()]} pieces`);
-  const near = await Pool.planUnrestricted(bot.sdk.core.RegionManager, { from: { x: 2606, y: 3093, z: 0 }, to: { x: 2606, y: 3097, z: 0 }, goalReach: 1, avoid: [] }, within);
+  const near = await Pool.planUnrestricted(bot.sdk.core.RegionManager, { from: { x: 2606, y: 3093, z: 0 }, to: { x: 2606, y: 3097, z: 0 }, goalReach: 1, avoid: [] }, { within });
   assert.equal(near?.status, "planned", `the near search's squares too: ${JSON.stringify(stats)}`);
   t.diagnostic(`${made} squares, longest piece ${longest.toFixed(0)} ms`);
 });
@@ -51,7 +51,7 @@ test("a goal closed in on its own side is proven from there, not by flooding the
   let made = 0;
   const travel = { ...real, staticSquare: function* (id) { made += 1; return yield* real.staticSquare(id); } };
   const within = async (search) => Travel.drive(search);
-  const answer = await Pool.planFar(travel, { from: { x: 3270, y: 3166, z: 0 }, to: { x: 3267, y: 3166, z: 0 }, goalReach: 0, avoid: [] }, within);
+  const answer = await Pool.planFar(travel, { from: { x: 3270, y: 3166, z: 0 }, to: { x: 3267, y: 3166, z: 0 }, goalReach: 0, avoid: [] }, { within });
   assert.equal(answer?.status, "none", JSON.stringify(stats));
   assert.ok(made <= 9, `${made} map squares asked for`);
 });

@@ -28,7 +28,7 @@ function makeSlot() {
     const req = slot.pending.get(msg?.id);
     if (msg?.missing) {
       req?.pause();
-      supply(slot, msg.id, msg.missing, req?.within ?? null).then(() => req?.goOn(), (error) => { stats.error = String(error?.message ?? error); req?.drop(); worker.postMessage({ type: "forget", id: msg.id }); });
+      supply(slot, msg.id, msg.missing, req).then(() => req?.goOn(), (error) => { stats.error = String(error?.message ?? error); req?.drop(); worker.postMessage({ type: "forget", id: msg.id }); });
       return;
     }
     if (!req) return;
@@ -88,8 +88,8 @@ async function giveRegions(slot, RegionManager, within) {
 // How long a route may take on a worker before the caller plans it on the game thread, not counting the time it waits for map squares.
 const ANSWER_MS = 8000;
 
-/** One question to a worker: its answer, or null after `ms` or when it died. `within` runs what the game thread does for it. */
-function ask(slot, message, ms, within = null) {
+/** One question to a worker: its answer, or null after `ms` or when it died. `shared`: see planFar. */
+function ask(slot, message, ms, shared = null) {
   const id = nextReqId++;
   slot.busy += 1;
   return new Promise((resolve) => {
@@ -101,7 +101,7 @@ function ask(slot, message, ms, within = null) {
     let timer = setTimeout(drop, ms);
     const pause = () => clearTimeout(timer);
     const goOn = () => { clearTimeout(timer); if (slot.pending.has(id)) timer = setTimeout(drop, ms); };
-    slot.pending.set(id, { within, drop, pause, goOn, resolve: (answer) => { clearTimeout(timer); resolve(answer ?? null); } });
+    slot.pending.set(id, { ...shared, drop, pause, goOn, resolve: (answer) => { clearTimeout(timer); resolve(answer ?? null); } });
     try { slot.worker.postMessage({ ...message, id }); } catch { drop(); }
   });
 }
@@ -113,7 +113,7 @@ const leastBusy = (slots) => slots.reduce((best, slot) => (slot.busy < best.busy
  * Returns `{ status: "planned", legs, cost }` on hit, or `null` if the caller should fall back
  * to the main-thread sliced planner (unloaded region, dynamic door needed, disabled, or error).
  */
-async function planUnrestricted(RegionManager, { from, to, goalReach, maxExpansions, avoid }, within) {
+async function planUnrestricted(RegionManager, { from, to, goalReach, maxExpansions, avoid }, { within }) {
   const slots = getPool();
   if (!slots?.length) return null;
   const slot = leastBusy(slots);
@@ -132,7 +132,7 @@ const squares = new Map();
 
 const making = new Map(); // those being made now: id -> a promise that settles when it is done or was given up
 
-/** One square, made within the tick's planning time of whoever asked first; when that one stops, the next goes on with it. */
+/** One square, made within the tick's planning time for whoever asked first; the others who need it wait for it. */
 async function squareFor(travel, id, within) {
   while (!squares.has(id)) {
     if (making.has(id)) { await making.get(id); continue; }
@@ -143,25 +143,28 @@ async function squareFor(travel, id, within) {
   return squares.get(id);
 }
 
-/** The squares a worker's search waits for; it keeps them. */
-async function supply(slot, id, wanted, within) {
-  if (!within) throw new Error("nobody waits for this route any more");
+/** The squares a worker's search waits for; it keeps them. `req`: the question it is for, not given up nor its script stopped. */
+async function supply(slot, id, wanted, req) {
   const fresh = [];
-  for (const square of wanted) fresh.push({ id: square, data: await squareFor(slot.travel, square, within) });
+  for (const square of wanted) {
+    if (!req || req.stopped?.()) throw new Error("nobody waits for this route any more");
+    fresh.push({ id: square, data: await squareFor(slot.travel, square, req.within) });
+  }
   if (!slot.dead) slot.worker.postMessage({ type: "squares", id, squares: fresh });
 }
 
 /**
  * A long route on a worker, past requirements (`avoid`: transport keys and kinds not to take): `{ status: "planned", legs, cost }`,
- * `{ status: "none" }` (the whole static map has no way), or null when the caller should plan it. `within(generator)` runs what the game
- * thread does for the worker within the tick's planning time (PlayerActions' withinShare).
+ * `{ status: "none" }` (the whole static map has no way), or null when the caller should plan it. `shared.within(generator)` runs what the
+ * game thread does for the workers within the tick's planning time (PlayerActions' withinShare). Everybody waits for that, so it must go on when
+ * the script that asked is paused or stopped; `shared.stopped()` tells that nothing more is needed for it.
  */
-async function planFar(travel, { from, to, goalReach, avoid }, within) {
+async function planFar(travel, { from, to, goalReach, avoid }, shared) {
   const slots = getPool();
   if (!slots?.length) return null;
   const slot = leastBusy(slots);
   slot.travel = travel;
-  const answer = ended(await ask(slot, { type: "far", from, to, goalReach, avoid }, ANSWER_MS, within));
+  const answer = ended(await ask(slot, { type: "far", from, to, goalReach, avoid }, ANSWER_MS, shared));
   return answer?.status === "planned" || answer?.status === "none" ? answer : null;
 }
 

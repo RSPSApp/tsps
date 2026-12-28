@@ -111,10 +111,13 @@ async function runPlanning(sdk, search, state = planning, { msPerTick = PLAN_MS_
     state.line = state.line.filter((t) => t !== turn);
   }
 }
-/** A small piece of planning work (a generator) run within the bots' shared planning time but outside the line; null once `cancelled`. */
-async function withinShare(sdk, search, { cancelled = () => false, state = planning, msPerTick = PLAN_MS_PER_TICK } = {}) {
+/**
+ * A small piece of planning work (a generator) run within the bots' shared planning time but outside the line; null once `cancelled`.
+ * `nextTick` is how it waits: as any wait of the script (held while that is paused, ended when it is stopped), unless others share the work.
+ */
+async function withinShare(sdk, search, { cancelled = () => false, state = planning, msPerTick = PLAN_MS_PER_TICK, nextTick = () => sdk.client.actions.waitForTicks(1) } = {}) {
   for (;;) {
-    while (!cancelled() && state.tick === sdk.client.read.tick() && state.ms >= msPerTick) await sdk.client.actions.waitForTicks(1);
+    while (!cancelled() && state.tick === sdk.client.read.tick() && state.ms >= msPerTick) await nextTick();
     if (cancelled()) return null;
     if (state.tick !== sdk.client.read.tick()) Object.assign(state, { tick: sdk.client.read.tick(), ms: 0 });
     const started = Date.now();

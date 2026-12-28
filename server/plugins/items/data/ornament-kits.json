@@ -1670,13 +1670,19 @@
    "kit": 26811,
    "base": 26912,
    "result": 26984,
-   "name": "Abyssal red dye"
+   "name": "Abyssal red dye",
+   "confirmTitle": "Revert your Lost bag?",
+   "confirmRevert": "Are you sure you wish to revert your Lost bag? The dye used will not be returned.",
+   "revertMessage": "Your Lost bag has been reverted."
   },
   {
    "kit": 26811,
    "base": 26914,
    "result": 26990,
-   "name": "Abyssal red dye"
+   "name": "Abyssal red dye",
+   "confirmTitle": "Revert your Amulet of the Eye?",
+   "confirmRevert": "Are you sure you wish to revert your Amulet of the Eye? The dye used will not be returned.",
+   "revertMessage": "Your Amulet of the Eye has been reverted."
   },
   {
    "kit": 26807,
@@ -1700,13 +1706,19 @@
    "kit": 26807,
    "base": 26912,
    "result": 26986,
-   "name": "Abyssal green dye"
+   "name": "Abyssal green dye",
+   "confirmTitle": "Revert your Lost bag?",
+   "confirmRevert": "Are you sure you wish to revert your Lost bag? The dye used will not be returned.",
+   "revertMessage": "Your Lost bag has been reverted."
   },
   {
    "kit": 26807,
    "base": 26914,
    "result": 26992,
-   "name": "Abyssal green dye"
+   "name": "Abyssal green dye",
+   "confirmTitle": "Revert your Amulet of the Eye?",
+   "confirmRevert": "Are you sure you wish to revert your Amulet of the Eye? The dye used will not be returned.",
+   "revertMessage": "Your Amulet of the Eye has been reverted."
   },
   {
    "kit": 26809,
@@ -1730,13 +1742,19 @@
    "kit": 26809,
    "base": 26912,
    "result": 26988,
-   "name": "Abyssal blue dye"
+   "name": "Abyssal blue dye",
+   "confirmTitle": "Revert your Lost bag?",
+   "confirmRevert": "Are you sure you wish to revert your Lost bag? The dye used will not be returned.",
+   "revertMessage": "Your Lost bag has been reverted."
   },
   {
    "kit": 26809,
    "base": 26914,
    "result": 26994,
-   "name": "Abyssal blue dye"
+   "name": "Abyssal blue dye",
+   "confirmTitle": "Revert your Amulet of the Eye?",
+   "confirmRevert": "Are you sure you wish to revert your Amulet of the Eye? The dye used will not be returned.",
+   "revertMessage": "Your Amulet of the Eye has been reverted."
   },
   {
    "kit": 30793,

@@ -1,0 +1,14 @@
+{
+ "$comment": "The two looks of each Trailblazer tool ornament kit item: the original Trailblazer tool and the Trailblazer Reloaded one. Change-Style swaps between the pair in the same slot, keeping the item's charges. Ids and option names are from the cache (Dragon axe (or) 25378/30352, Dragon pickaxe (or) 25376/30351, Dragon harpoon (or) 25373/30349, Infernal axe (or) 25066/30347, Infernal pickaxe (or) 25063/30345, Infernal harpoon (or) 25059/30342, and their uncharged forms 25371/30348, 25369/30346 and 25367/30343).",
+ "pairs": [
+  [25378, 30352],
+  [25376, 30351],
+  [25373, 30349],
+  [25066, 30347],
+  [25063, 30345],
+  [25059, 30342],
+  [25371, 30348],
+  [25369, 30346],
+  [25367, 30343]
+ ]
+}

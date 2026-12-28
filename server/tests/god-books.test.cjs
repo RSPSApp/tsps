@@ -206,3 +206,31 @@ test("Preach is ignored while a sermon runs, and picking a passage re-checks ene
   prompts[0].pairs[1](lost);
   assert.equal(tasks.length, 0, "no book, no sermon");
 });
+
+const ORNAMENTED_BOOKS = new Map([
+  [26496, "Holy book (or)"],
+  [26498, "Unholy book (or)"],
+  [26488, "Book of Balance (or)"],
+  [26494, "Book of War (or)"],
+  [26492, "Book of Law (or)"],
+  [26490, "Book of Darkness (or)"],
+]);
+
+test("every ornamented god book has Preach and Read, and a worn ornamented book preaches too", () => {
+  for (const [id, name] of ORNAMENTED_BOOKS) {
+    assert.equal(typeof itemActions.get(name)?.Preach, "function", `${name} Preach`);
+    assert.equal(itemActions.get(name)?.Read, itemActions.get(name)?.Preach, `${name} worn Read`);
+    const player = fakePlayer([], 100);
+    player.worn = [id];
+    prompts.length = 0;
+    tasks.length = 0;
+    preach({ player, itemId: id });
+    assert.equal(prompts.length, 1, `${name} opens its passage menu`);
+    assert.deepEqual(prompts[0].pairs.filter((entry) => typeof entry === "string"), ["Wedding Ceremony", "Last Rites", "Blessings", "Preach"]);
+    prompts[0].pairs[1](player);
+    assert.ok(tasks.length >= 2, `${name} starts its sermon`);
+    tasks.forEach((task) => task.run());
+    assert.equal(player.special, 75, `${name} pays 25%`);
+    assert.equal(player.messages.includes(MESSAGES.noSpecial), false);
+  }
+});

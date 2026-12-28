@@ -35,7 +35,9 @@ let pluginApi;
 const sermons = new WeakMap();
 const gods = Object.entries(data.gods).map(([name, god], index) => ({ name, index, ...god }));
 const godByDamaged = new Map(gods.map((god) => [god.damaged, god]));
-const godByComplete = new Map(gods.map((god) => [god.complete, god]));
+/** Every complete form of a god's book, the plain one and its Shattered Relics ornamented one. */
+const godByComplete = new Map(gods.flatMap((god) => [god.complete, ...(god.ornamented ?? [])].map((id) => [id, god])));
+const completeIds = (god) => [god.complete, ...(god.ornamented ?? [])];
 const godByPage = new Map(gods.flatMap((god) => god.pages.map((id, page) => [id, { god, page }])));
 
 function initialize(api) {
@@ -115,13 +117,13 @@ function preach({ player, itemId }) {
   return true;
 }
 
-function ownsBook(player, id) {
-  return player.getInventory().getAmount(id) > 0 || player.getEquipment().getAmount(id) > 0;
+function ownsBook(player, god) {
+  return completeIds(god).some((id) => player.getInventory().getAmount(id) > 0 || player.getEquipment().getAmount(id) > 0);
 }
 
 /** The animation at once, then the passage's lines; the last one pays the special energy. */
 function sermon(god, passage, player) {
-  if (sermons.has(player) || !ownsBook(player, god.complete)) return;
+  if (sermons.has(player) || !ownsBook(player, god)) return;
   if (player.getSpecialPercentage() < SPECIAL_COST) {
     player.sendMessage(MESSAGES.noSpecial);
     return;
@@ -165,6 +167,9 @@ module.exports = {
     api.onItemAction("Damaged book", { Check: checkPages });
     for (const god of gods) {
       api.onItemAction(god.bookName, { Preach: preach, Read: preach });
+      for (const name of god.ornamentedNames ?? []) {
+        api.onItemAction(name, { Preach: preach, Read: preach });
+      }
       for (let page = 1; page <= god.pages.length; page++) api.onItemOnItem(`${god.pageName} ${page}`, "Damaged book", addPage);
     }
   },

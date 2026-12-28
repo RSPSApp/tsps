@@ -23,6 +23,7 @@ const ENTER_TRIES = 8;
 const TRAVEL_TICKS = 2000;
 /** How long a player who died waits for its gear to be handed back before the script ends. */
 const REGEAR_TICKS = 60;
+const DEATH_MESSAGE = "Oh dear, you are dead!";
 
 const near = (at, tile, tiles) => at.z === tile.z && Math.max(Math.abs(at.x - tile.x), Math.abs(at.y - tile.y)) <= tiles;
 const wornNames = (sdk) => sdk.client.read.getEquipment().map((item) => item.name);
@@ -33,6 +34,11 @@ function noteDeath({ sdk, state, log }) {
   state.diedAt = sdk.client.read.tick();
   log(`Died (${state.deaths})`);
 }
+
+/** The serial of the last death the chat tells of. */
+const lastDeath = (sdk) => sdk.client.read.getChat({ types: ["game"] }).filter(({ text }) => text === DEATH_MESSAGE).at(-1)?.serial ?? 0;
+/** Whether the player died since the last death it dealt with, wherever that was: outside the lair only the chat tells. */
+const diedSince = ({ sdk, state }) => state.diedAt === null && lastDeath(sdk) > state.deathSeen;
 
 /** What a player keeps an eye on wherever it is: dying, poison and hitpoints. The fight has its own (Fight.turn). */
 function lookAfter(ctx) {
@@ -136,10 +142,12 @@ const bossFighter = {
     state.kills = 0;
     state.deaths = 0;
     state.diedAt = null;
+    state.deathSeen = lastDeath(sdk);
     state.needsRestock = brokenOff || food < Math.min(ctx.params.minFood, state.packedFood);
     state.visit = Fight.inLair(sdk, bossOf(ctx)) ? Fight.newVisit() : null;
   },
   tasks: [
+    { name: "died on the way", when: diedSince, run: noteDeath },
     {
       name: "check supplies",
       when: ({ state }) => state.packedFood === 0 || !state.worn.length,
@@ -181,8 +189,10 @@ const bossFighter = {
       async run(ctx) {
         const { sdk, state, log } = ctx;
         const worn = wornNames(sdk);
-        if (state.worn.every((name) => worn.includes(name))) {
+        // Until the respawn it still wears what it is about to lose.
+        if (sdk.client.read.getPlayer().hitpoints > 0 && state.worn.every((name) => worn.includes(name))) {
           state.diedAt = null;
+          state.deathSeen = lastDeath(sdk);
           state.needsRestock = Supplies.foodCount(sdk) < state.packedFood;
           return undefined;
         }

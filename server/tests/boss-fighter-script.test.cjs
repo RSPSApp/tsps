@@ -243,6 +243,35 @@ test("a death on the way out is a death: it does not go back in without its gear
   assert.ok(run.logs.some((line) => line.includes("grave")), run.logs.join("\n"));
 });
 
+for (const [where, when] of [["to the bank", (packed) => !packed], ["back to the lair", (packed) => packed]]) {
+  test(`a death on the way ${where}: it does not go in without its gear`, async (t) => {
+    const s = await scenario(t, { at: AT_THE_BARS, seed: 2, ...kitFor("average"), onboarded: true, inventory: ["Prayer potion(4)", ...Array(12).fill("Shark")], bank: [["Shark", 50], ["Prayer potion(4)", 10]] });
+    s.player.setPlayerBot(false);
+    let visits = 0, inside = false, emptied = false, died = false, outside = 0;
+    const run = await s.runScript("boss_fighter", {}, {
+      maxTicks: 1500,
+      until: (sdk) => {
+        const now = inLair(sdk.client.read.getPlayer());
+        if (now && !inside) visits += 1;
+        inside = now;
+        if (now && !emptied) { emptied = true; s.player.getInventory().resetItems().refreshItems(); }
+        outside = now || !emptied ? 0 : outside + 1;
+        const packed = sdk.client.read.countInventoryItems(/^shark$/i) === 12;
+        if (!died && outside > 5 && when(packed)) {
+          died = true;
+          s.player.getCombat().getHitQueue().addPendingDamage([new s.core.HitDamage(99, s.core.HitMask.RED)]);
+        }
+        return visits === 2;
+      },
+    });
+    assert.equal(died, true);
+    assert.equal(visits, 1, `went in again wearing ${s.sdk.client.read.getEquipment().length} items`);
+    assert.equal(run.status, "finished", run.why);
+    assert.equal(run.logs.filter((line) => line.includes("Died")).length, 1, run.logs.join("\n"));
+    assert.ok(run.logs.some((line) => line.includes("grave")), run.logs.join("\n"));
+  });
+}
+
 test("started again with another pack, that is the trip; started again part way through one, the trip stays", async (t) => {
   const bank = [["Shark", 50], ["Monkfish", 50], ["Prayer potion(4)", 10]];
   const s = await scenario(t, { at: AT_THE_BARS, seed: 2, ...kitFor("average"), inventory: ["Prayer potion(4)", ...Array(12).fill("Shark")], bank });

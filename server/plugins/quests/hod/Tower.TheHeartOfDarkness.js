@@ -502,9 +502,14 @@ module.exports = function tower(shared) {
     wave(player, 0);
   }
 
+  /** After the second trial both options refuse with live's box (RSProx 1695 ticks 3728-3729, stage 38). */
+  const NO_NEED = 'You no longer have any need for these bandages.';
+
   function medical({ player, object }, amount = 1) {
     const scene = active(player);
-    if (!scene || stage(player) !== S.TRIAL_2 || object?.getId() !== MEDICAL_BOX) return false;
+    if (!scene || object?.getId() !== MEDICAL_BOX) return false;
+    if (stage(player) === S.SURVIVED) { box(player, NO_NEED); return true; }
+    if (stage(player) !== S.TRIAL_2) return false;
     const location = object.getLocation(), key = `${location.getX()},${location.getY()}`, remaining = scene.bandages.get(key) ?? 5;
     if (remaining === 0) { box(player, 'The box is empty.'); return true; }
     if (player.getInventory().getFreeSlots() < 1) { player.sendMessage('You need some free inventory space.'); return true; }
@@ -515,7 +520,9 @@ module.exports = function tower(shared) {
   }
 
   function medicalMany(event) {
-    if (!active(event.player) || stage(event.player) !== S.TRIAL_2 || event.objectId !== MEDICAL_BOX) return false;
+    if (!active(event.player) || event.objectId !== MEDICAL_BOX) return false;
+    if (stage(event.player) === S.SURVIVED) { box(event.player, NO_NEED); return true; }
+    if (stage(event.player) !== S.TRIAL_2) return false;
     event.player.setEnteredAmountAction({ execute: amount => medical(event, amount) });
     event.player.getPacketSender().sendEnterAmountPrompt('How many bandages would you like?');
     return true;

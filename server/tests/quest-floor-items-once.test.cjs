@@ -89,7 +89,8 @@ async function click(f, packet) {
 }
 async function squeeze(f, inwards) {
   await click(f, { type: "object_option", id: inwards ? CREVICE_IN : CREVICE_OUT, x: 2617, y: inwards ? 10272 : 10273, clickType: 1 });
-  until(() => f.player.getLocation().getY() === (inwards ? 10275 : 10270), `through the crevice, from ${f.player.getLocation()}`);
+  // Out, the crack lands on 2617,10271 a tick after the squeeze starts (rsprox 91 t21893-t21894).
+  until(() => f.player.getLocation().getY() === (inwards ? 10275 : 10271), `through the crevice, from ${f.player.getLocation()}`);
   ticks(2);
 }
 async function returns(f) {

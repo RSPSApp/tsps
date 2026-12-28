@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Final Dawn",
+  "note": "2026-12-28, fix/final-dawn-crypt-assault-and-archive: the crypt's six waves have live's cultists by weapon, in both recordings the same: four brawlers, three, two and an archer, two with an archer and a conjurer (twice), then two with two conjurers. Conjurers (14405, 14406) were missing and the fifth wave had five cultists. The first wave is live's four men on their tiles; later variants are mixed. Conjurers cast Fire Blast every five ticks, landing three ticks later (rsprox 232/3128 ticks 2273-2447, normal world 367, and 237/1162 ticks 9590-9660, Leagues VI), for eight at most (Wiki). Remaining: the cultists wait at the hall's south way until they are attacked; live has them run up and fight the defenders.",
+  "implementedIn": [
+    "server/tests/final-dawn-cultist-waves.test.cjs"
+  ]
+}

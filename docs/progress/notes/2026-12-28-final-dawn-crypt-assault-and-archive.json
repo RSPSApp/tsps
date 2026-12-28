@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Final Dawn",
+  "note": "2026-12-28, fix/final-dawn-crypt-assault-and-archive: after the sixth wave Metzli's group breaks through the crypt's hall as a cutscene (stages 48 to 50) with live's four camera views, cast, pauses, fades and music, and Ennius's fight follows it (rsprox 232/3128 ticks 2508-2617 on normal world 367 and 237/1162 ticks 9679-9791, Leagues VI). At stage 64 the archive's entrance plays its cutscene in all three shots, the last with the second copy of the ruins, and stage 65 comes at its end (3128 ticks 4360-4439, 1162 ticks 10501-10573). Before, the hall's scene was a talk with one camera beat and the archive had no third shot. Ours: the cast stands where live has it fight, the group that goes on through the doors goes as the camera pulls back, and the screen goes black, not orange, before the fight.",
+  "implementedIn": [
+    "server/tests/final-dawn-crypt-cutscenes.test.cjs",
+    "server/tests/final-dawn-cultist-waves.test.cjs"
+  ]
+}

@@ -40,7 +40,7 @@ module.exports = function registerEclipseAtlatlSpecialAttack(api) {
       consumedBurns.set(character, Math.min(50, burn.remaining));
       CombatSpecial.drain(character, DRAIN);
       character.performAnimation(SPECIAL_ANIMATION);
-      character.performGraphic(SPECIAL_VFX);
+      character.performGraphicInSlot(1, SPECIAL_VFX);
     }
 
     handleAfterHitEffects(hit) {

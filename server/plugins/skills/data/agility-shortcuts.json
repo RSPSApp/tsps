@@ -1086,7 +1086,11 @@
         {"wait":1},
         {"msg":{"spam":"You climb down the rocks."}},
         {"sound":2454,"loops":6,"delay":12},
-        {"move":[2489,2898,0],"anim":"CRAWL_DOWN_ROCKS","speed":[0,120],"dir":"west","ticks":4}
+        {"move":[2489,2898,0],"anim":"CRAWL_DOWN_ROCKS","speed":[0,120],"dir":"west","ticks":0},
+        {"wait":2},
+        {"anim":"CRAWL_DOWN_ROCKS"},
+        {"wait":2},
+        {"land":[2489,2898,0]}
       ],
       "note": "rsprox capture 355 (rev 230, normal world) ticks 5204-5212"
     },

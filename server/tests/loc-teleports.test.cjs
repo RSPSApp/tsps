@@ -194,6 +194,7 @@ before(async () => {
     core,
     persistAttribute() {},
     onPlayerLogin: (handler) => (hooks.login = handler),
+    onPlayerLogout: (handler) => (hooks.logout = handler),
     onObjectInteraction: (handler) => { hooks.object = handler; native.onObjectInteraction(handler); },
     onBeforeObjectInteraction: (handler) => { hooks.before = handler; native.onBeforeObjectInteraction(handler); },
     onObjectRoute: (handler) => (hooks.route = handler),
@@ -1190,6 +1191,48 @@ for (const [stop, end] of [
     assert.equal(visit.player.getMovementQueue().isMovementBlocked(), false);
   });
 }
+
+/** The ladder from the Waterbirth dungeon's fifth sublevel, climbed, with movement processed: the player's tile per tick. */
+function climbToLighthouse(ticks, onTick = () => {}) {
+  core.RegionManager.loadMapFiles(2506, 10018);
+  const object = locAt(10194, 1975, 4408, 3);
+  const visit = explorer([1975, 4407, 3]);
+  const tiles = [], messages = []; // a message with the tick it came on
+  visit.player.sendMessage = (text) => messages.push([text, tiles.length]);
+  const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+  hooks.object(event);
+  assert.equal(event.handled, true);
+  for (let tick = 0; tick < ticks; tick++) {
+    core.World.processCycle++;
+    runTicks(visit, 1);
+    visit.player.getMovementQueue().process();
+    const at = visit.player.getLocation();
+    tiles.push([at.getX(), at.getY(), at.getZ()].join());
+    onTick(tick, visit.player);
+  }
+  return { visit, tiles, messages };
+}
+
+test("the Waterbirth dungeon's ladder to the Lighthouse walks the player out of the rock it lands in", () => {
+  const { visit, tiles, messages } = climbToLighthouse(9);
+  const landed = tiles.indexOf("2506,10018,0");
+  assert.deepEqual(tiles.slice(landed, landed + 6), ["2506,10018,0", "2506,10018,0", "2507,10018,0", "2508,10018,0", "2509,10018,0", "2510,10018,0"]);
+  assert.equal(tiles.at(-1), "2510,10018,0", "as captured: two ticks after the landing, a tile a tick (227/01851.txt)");
+  assert.deepEqual(messages, [["A strong tide sweeps you ashore.", landed + 6]], "the tick after the last step (tick 20151)");
+  const queue = visit.player.getMovementQueue();
+  assert.equal(queue.isMovementBlocked(), false);
+  assert.equal(queue.canWalkTo(new core.Location(2509, 10018, 0)), false, "and not back into the rock");
+});
+
+test("logging out on the way out of the rock ends the walk, and dying there stops it", () => {
+  const left = climbToLighthouse(4, (tick, player) => { if (tick === 3) hooks.logout({ player }); });
+  assert.deepEqual(left.visit.player.getLocation(), new core.Location(2510, 10018, 0));
+  const died = climbToLighthouse(8, (tick, player) => { if (tick === 3) player.getHitpoints = () => 0; });
+  assert.equal(died.tiles.at(-1), died.tiles[3]);
+  assert.deepEqual([left.messages, died.messages], [[], []]);
+  assert.equal(died.visit.player.hasFlag("movement:ignore-clipping"), false);
+  assert.equal(died.visit.player.getMovementQueue().isMovementBlocked(), false);
+});
 
 test("a loc teleport whose player dies on its final tick still closes the fade overlay", () => {
   // tick++ runs before the death check, so the stop on the last tick comes before that tick's own close step.

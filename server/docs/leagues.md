@@ -1953,7 +1953,9 @@ and `league:pact-effect` { player, effect } (an effect varbit's gameval name -> 
   `effect` [effect id, value]. The table names no varbit, and the ids are not the varbits' order,
   so the data's `effects` maps each of the 73 effect ids to the `talent_*` varbit its text
   describes; the recordings confirm 18 of them (237/01098, 01158). A node's value adds to its
-  effect's varbit (`talent_prayer_pen_all` 25 -> 50 -> 75). Each node costs one point. The node
+  effect's varbit (`talent_prayer_pen_all` 25 -> 50 -> 75; an NPC whose own content keeps its prayer asks for the share with `combat:npc-prayer-penetration`,
+  mostly through `plugins/combat/PrayerPenetration.js`: that share of every prayed hit lands, and the
+  accuracy roll is untouched). The combat masteries' 60% answers the same event. Each node costs one point. The node
   values are the numbers the texts show, and the Wiki's agree with every one.
 - **The screen**, as recorded (237/01098, 01102, 01149): View Demonic Pacts (656:32) closes the main
   modal, runs `league_border_pulse_stop` (3186) on the mastery highlight, mounts `talent_tree` (647)

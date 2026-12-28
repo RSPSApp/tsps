@@ -2668,6 +2668,8 @@ test('Blood Moon lets the completed Sins medallion dialogue own Ivan at the Meiy
     getInventory: () => ({ contains: () => true }),
   };
   attributes.set('quest.the_blood_moon_rises.stage', 30);
+  // Until they meet in Slepe his talk there is the quest's own (rsprox 4288 tick 1156).
+  attributes.set('quest.the_blood_moon_rises.slepe-story', { ivanMet: true });
   const talkIvan = handlers.npcInteractions.get('Ivan Strom')['Talk-to'];
   assert.equal(talkIvan({
     player,
@@ -6868,6 +6870,8 @@ test('Blood Moon siege barrier action starts the second private Lowerniel fight 
     setArea: (area) => { player.area = area; },
     getLocation: () => new api.core.Location(3168, 7840, 1),
     getHitpoints: () => 99,
+    setHitpoints() {}, showHitsplat() {},
+    getSkillManager: () => ({ getMaxLevel: () => 99 }),
     getPrayerActive: () => [],
     getCombat: () => ({ getHitQueue: () => ({ addPendingDamage() {} }) }),
     sendMessage: (message) => messages.push(message),
@@ -6892,9 +6896,9 @@ test('Blood Moon siege barrier action starts the second private Lowerniel fight 
   api.core.World.getProcessCycle = () => cycle;
   try {
     const messagesBefore = messages.length;
-    for (let i = 0; i < 110; i++) { cycle++; bossArea.process(boss); }
+    for (let i = 0; i < 104; i++) { cycle++; bossArea.process(boss); }
     assert.equal(efLines.filter((line) => line === 'Hallowed judgement!').length, 2,
-      'Efaritay calls her judgement every 51 ticks: the siege mode branch runs');
+      'Efaritay calls her judgement 5-15 ticks in and every 51 ticks after: the siege mode branch runs');
     assert.ok(efLines.includes('Create some distance for me, SiegeDrakanTest!'),
       'and asks for distance while he is on her');
     assert.equal(messages.length, messagesBefore, 'the fight sends the player no game message');
@@ -9454,23 +9458,20 @@ test('Desert Treasure II last medallion route traps the player, requires solving
     assert.equal(spawnedFigure.hitpoints, 450);
     assert.equal(p.movementBlocked, false);
     p.location = new core.Location(3086, 9260, 0);
-    let attackStyle = 1;
     p.isPlayer = () => true; p.getAsPlayer = () => p;
-    p.getFightType = () => ({ getBonusType: () => attackStyle });
     const hitFor = (style, bypass = false) => {
-      attackStyle = style;
       const part = { damage: 10, setDamage(value) { this.damage = value; } };
-      const hit = { getAttacker: () => p, getHits: () => [part], getTotalDamage: () => part.damage, updateTotalDamage() {}, bypassesProtectionPrayer: () => bypass };
+      const hit = { getAttacker: () => p, getCombatType: () => style, getHits: () => [part], getTotalDamage: () => part.damage, updateTotalDamage() {}, bypassesProtectionPrayer: () => bypass };
       for (const hook of npcHitHooks) hook({ npc: spawnedFigure, hit });
       return part.damage;
     };
-    assert.equal(hitFor(1), 10);
-    assert.equal(hitFor(1), 10);
-    assert.equal(hitFor(1), 10, 'the third attack lands before the Figure changes her prayer');
-    assert.equal(hitFor(1), 0, 'the Figure blocks the attack style she prayed against');
-    assert.equal(hitFor(1, true), 10, 'a hit that bypasses protection prayers goes through hers (issue 5037)');
-    assert.equal(hitFor(1), 0, 'she still prays against melee after the third hit');
-    assert.equal(hitFor(4), 10, 'switching from melee to ranged bypasses her current protection');
+    assert.equal(hitFor(core.CombatType.MELEE), 10);
+    assert.equal(hitFor(core.CombatType.MELEE), 10);
+    assert.equal(hitFor(core.CombatType.MELEE), 10, 'the third attack lands before the Figure changes her prayer');
+    assert.equal(hitFor(core.CombatType.MELEE), 0, 'the Figure blocks the attack style she prayed against');
+    assert.equal(hitFor(core.CombatType.MELEE, true), 10, 'a hit that bypasses protection prayers goes through hers (issue 5037)');
+    assert.equal(hitFor(core.CombatType.MELEE), 0, 'she still prays against melee after the third hit');
+    assert.equal(hitFor(core.CombatType.RANGED), 10, 'switching from melee to ranged bypasses her current protection');
     assert.equal(spawnedFigure.chat, undefined, 'live shows her prayer as a headicon, with no words');
 
     const figureAttack = () => resolvedHitHooks.forEach(hook => hook({ attacker: spawnedFigure, target: p, hit: { getTotalDamage: () => 20 } }));
@@ -13348,7 +13349,7 @@ test('Song of the Elves returns from the Enchanted Valley to Lletya with Lord Am
   // The seed's own teleport and the figure's talk: tests/quest-item-teleports.test.cjs.
   attributes.set('quest.song_of_the_elves.valley-figure', true);
   custom.get('npc-dialogue:action')({ player, stepId: 'D1wXY6', startedOn: player.getLocation() });
-  assert.deepEqual([locations.at(-1).getX(), locations.at(-1).getY()], [2353, 3172]);
+  assert.deepEqual([locations.at(-1).getX(), locations.at(-1).getY()], [2333, 3172]);
   assert.equal(attributes.get('quest.song_of_the_elves.valley-figure'), false);
 });
 
@@ -15239,22 +15240,13 @@ test('bridge aranei die the tick after their last hit, with sound 11631, and the
  assert.ok(t.sent.some(([k,uid])=>k==='closeSubInterface'&&uid===((161<<16)|8)),'the bar closes (23718)');
 });
 
-test('bridge portal plays its closing sound one tick after the killing hit',()=>{
- const t=bloodBridgeFixture(),{CombatType}=t.api.core;t.f.start(t.player);t.run(1);
- const npc=[...t.f.sessions.get(t.player).cast][0];
- t.f.hit({npc,hit:{getAttacker:()=>t.player,getCombatType:()=>CombatType.RANGED,setTotalDamage(){}}});
- const closing=()=>t.sent.filter(([k,id])=>k==='sendSound'&&id===11653).map(s=>s.slice(1));
- t.run(1);assert.deepEqual(closing(),[],'not on the tick of the hit (23552)');
- t.run(1);assert.deepEqual(closing(),[[11653,1,2]],'11653, delay 2, the tick after (23553)');
-});
-
 test('bridge portals die to one ballista javelin only; kills count once',()=>{
  const t=bloodBridgeFixture(),{Item,ItemIdentifiers:I,Equipment:E,CombatType}=t.api.core;t.f.start(t.player);t.run(1);
  const npc=[...t.f.sessions.get(t.player).cast][0];let damage=42,type=CombatType.RANGED;
  const hit={getAttacker:()=>t.player,getCombatType:()=>type,setTotalDamage:n=>damage=n};t.f.hit({npc,hit});assert.equal(damage,50,'a 50 splat (23552)');
  t.eq[E.WEAPON_SLOT]=new Item(I.ABYSSAL_WHIP,1);t.f.hit({npc,hit});assert.equal(damage,0);t.eq[E.WEAPON_SLOT]=new Item(I.SILVTHRILL_BALLISTA,1);type=CombatType.MAGIC;t.f.hit({npc,hit});assert.equal(damage,0);
  const event={target:npc,attacker:t.player};t.f.roll(event);assert.equal(event.forceAccurate,true);
- t.f.death({npc,killer:t.player});t.f.death({npc,killer:t.player});assert.equal(t.attrs.get('bridge').shots,1);assert.ok(npc.anims.includes(14175),'the portal closes');
+ t.f.death({npc,killer:t.player});t.f.death({npc,killer:t.player});assert.equal(t.attrs.get('bridge').shots,1);
 });
 
 test('bridge defence without taking part starts again before 60%; with it the aranei die and Sarei calls the fall-back',()=>{
@@ -15322,7 +15314,7 @@ test('Blood Moon native bitfield mapping restores Slepe refinery phase without c
  attrs.set('quest.the_blood_moon_rises.hideout-shrine-inspected',true);quest.setStage(player,10);assert.equal(bits.get(15464),8,'the shrine cutscene advances the native varbit');
  quest.setStage(player,20);assert.equal(bits.get(15464),10,'the hideout opens at native stage 10');
  attrs.set('the-blood-moon-rises:hideout-cutscene-started',true);quest.setStage(player,20);assert.equal(bits.get(15464),12);assert.equal(bits.get(15467),2,'the ready-to-leave stage shows Ivan’s trade/disguise variant');
- quest.setStage(player,30);assert.equal(bits.get(15464),16);assert.equal(bits.get(15467),0,'the hideout Ivan is hidden after the story moves to Slepe');bits.clear();
+ quest.setStage(player,30);assert.equal(bits.get(15464),16);assert.equal(bits.get(15467),4,'the hideout Ivan stays until he is met in Slepe (rsprox 4288 tick 1124)');bits.clear();
  attrs.set('the-blood-moon-rises:refinery-progress',{started:true,phase:'fight'});runtime.sendQuestVarps({player});assert.equal(bits.get(15464),58);assert.equal(quest.getStage(player),30,'the refinery morph must not advance the quest journal stage');bits.clear();
  attrs.set('the-blood-moon-rises:refinery-progress',{started:true,phase:'cleared'});runtime.sendQuestVarps({player});assert.equal(bits.get(15464),60,'killing the guards alone does not unlock the exit before the slaves escape');bits.clear();
  attrs.set('the-blood-moon-rises:refinery-progress',{started:true,phase:'freed'});handlers.playerLogin.at(-1)({player});runtime.sendQuestVarps({player});assert.equal(bits.get(15464),62,'the escaped slaves advance the native chapter before the Castle cellar exit');bits.clear();

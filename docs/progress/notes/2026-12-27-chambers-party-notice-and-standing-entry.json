@@ -1,0 +1,4 @@
+{
+  "item": "Raids/Chambers of Xeric",
+  "note": "2026-12-27, branch fix/chambers-reload-entry-rsprox-parity: the party on Mount Quidamortem reads \"Your party has entered the dungeons! Come and join them now.\" with sound 1952 as the raid's first raider lands (rsprox.net 820, rev 234, a Grid Master world, t2324), in place of the invitation on the click. A raid that stands is entered like a new one, black a tick after the entrance and inside a tick later, without \"Inviting party...\" and with the counts at once (820 t2336-2339). A scaled party's scale is on the tab from its opening (820 t1333-1340). Verified by server/tests/cox-reload-and-entry.test.cjs. Task statuses unchanged."
+}

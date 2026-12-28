@@ -7,7 +7,7 @@
  * or the order of world changes always decide, so nothing can be chained after them.
  */
 
-/** The world this client reports as its own (map_world). */
+/** The world this client reports as its own (map_world), and the server's for everyone here (GameConstants.WORLD_NUMBER). */
 export const LOCAL_WORLD = 301;
 
 const NAME_MAX_LENGTH = 12;

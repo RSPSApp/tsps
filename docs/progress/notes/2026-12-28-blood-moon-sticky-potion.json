@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-28, fix/blood-moon-sticky-potion: the putrid sticky potion can be drunk in Vampyrium: it is a stamina potion (20% run energy and two minutes of slower drain a dose, doubled by a charged ring of endurance) with its own line, and like the other supplies it is refused elsewhere, now with the Wiki's own line for them (Wiki; rsprox 239/4288, tick 18157). Verification: see PR.",
+  "implementedIn": [
+    "server/plugins/items/Potions.plugin.js",
+    "server/plugins/quests/quests/TheBloodMoonRises.Quest.js",
+    "server/tests/blood-moon-supplies.test.cjs"
+  ]
+}

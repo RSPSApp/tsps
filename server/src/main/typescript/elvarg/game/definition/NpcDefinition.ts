@@ -96,6 +96,8 @@ export class NpcDefinition {
         return (type === "standard" ? undefined : this.rangedDefenceBonuses[type]) ?? this.stats[14] ?? 0;
     }
     private slayerLevel: number = 0;
+    /** Slayer XP for a kill on task, as the dump has it (0 is none); null when it has no value. */
+    private slayerXp: number | null = null;
     /** The dump's first attack style ("stab", "crush", "ranged", ...); "" when unknown. */
     private attackStyle: string = "";
     /** The one melee style among the dump's attack types ("stab", "slash" or "crush"); "" when none or several. */
@@ -388,6 +390,11 @@ export class NpcDefinition {
 
     public getSlayerLevel(): number {
         return this.slayerLevel;
+    }
+
+    /** The Slayer XP of a kill on task from the dump; null when it has none, where live pays the hitpoints. */
+    public getSlayerXp(): number | null {
+        return this.slayerXp;
     }
     
     public getCombatFollowDistance(): number {

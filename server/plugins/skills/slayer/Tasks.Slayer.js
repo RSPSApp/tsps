@@ -17,7 +17,7 @@
  *   ("slayer:task-available", a league's locked areas: Wiki, "assign their standard task list,
  *   taking into account unlocked areas").
  * - A kill counts when the NPC counts for the task (Data.npcCountsFor); Konar's must be in her
- *   area, Krystilia's in the Wilderness. Slayer XP is the monster's hitpoints. Content may also count
+ *   area, Krystilia's in the Wilderness. Slayer XP is the monster's own (Experience.Slayer.js). Content may also count
  *   a monster the task does not name as on task ("slayer:on-task-match", the Fight Caves' and the
  *   Inferno's monsters under a TzTok-Jad or TzKal-Zuk task): its bonuses and its Slayer XP, but no kill.
  * - Hot Stuff: a TzHaar task taken alone may be swapped for TzTok-Jad, or TzKal-Zuk once the player
@@ -40,6 +40,7 @@ const State = require("./State.Slayer");
 const SlaughterBracelet = require("./SlaughterBracelet.Slayer");
 const ExpeditiousBracelet = require("./ExpeditiousBracelet.Slayer");
 const MorytaniaDiary = require("./MorytaniaDiary.Slayer");
+const { killXp } = require("./Experience.Slayer");
 const { actionExperience } = require("../SkillActions");
 const { JEWELLERY } = require("../../items/Teleports.Jewellery");
 
@@ -798,11 +799,10 @@ function creditKill({ killer, npc, npcId, lootLater = false }, player, share, sh
     if (!encounterKill(player, task, npc, killed, share)) offTaskKill(player, npc, killed, { lootLater, loot, share });
     return;
   }
-  const hitpoints = killed.definition.getHitpoints();
-  // Superiors.Slayer.js may spawn a superior, or zero this for a superior's own XP. A boss with its own
+  // Superiors.Slayer.js may spawn a superior, or set a superior's own XP. A boss with its own
   // Slayer XP sets it here; `npcId` is the id it died as (`npc` may have turned into its corpse since). `loot`: whether
   // the monster's loot is this player's, which it is not for one who only attacked last.
-  const kill = { player, npc, npcId: killed.id, xp: hitpoints, lootLater, loot };
+  const kill = { player, npc, npcId: killed.id, xp: killXp(killed.id, killed.definition), lootLater, loot };
   api.emitCustomEvent("slayer:task-kill", kill);
   // `slayer:on-task-kill` { player, npcName }: a kill that counts for the player's own task (not an always-on-task
   // kill without one), the NPC's name flat for triggers ("Slay 250 creatures", "Kill an Abyssal Demon on task").
@@ -936,8 +936,7 @@ function killFor(player, npc, npcId) {
 /** A kill counted as on task with no task covering it ("slayer:always-on-task"): its XP and superior, no count. */
 function offTaskKill(player, npc, killed, { lootLater, loot, share }) {
   if (!alwaysOnTask(player, npc, killed.id, killed.name)) return;
-  const hitpoints = killed.definition.getHitpoints();
-  const kill = { player, npc, npcId: killed.id, xp: hitpoints, offTask: true, lootLater, loot };
+  const kill = { player, npc, npcId: killed.id, xp: killXp(killed.id, killed.definition), offTask: true, lootLater, loot };
   api.emitCustomEvent("slayer:task-kill", kill);
   // The Morytania Diary counts it too (not Mortimer's modifier: there is no task).
   const xp = kill.xp * MorytaniaDiary.boost(player, npc) * share;
@@ -945,7 +944,7 @@ function offTaskKill(player, npc, killed, { lootLater, loot, share }) {
 }
 
 /**
- * A kill an encounter counts as the task's ("slayer:on-task-match"): the monster's hitpoints in Slayer XP,
+ * A kill an encounter counts as the task's ("slayer:on-task-match"): the monster's own Slayer XP,
  * added to the task's own for its completion line, and no kill taken off the task. On a TzTok-Jad task the
  * Fight Caves' waves and Jad's healers give theirs (Wiki, Slayer task/TzHaar: 25,250 from Jad and 11,760
  * from the waves; rsprox 83, every wave monster and healer on a TzTok-Jad task), and the Inferno's on a
@@ -953,7 +952,7 @@ function offTaskKill(player, npc, killed, { lootLater, loot, share }) {
  */
 function encounterKill(player, task, npc, killed, share) {
   if (!task || !matchesOnTaskEncounter(task, { npc, npcId: killed.id, name: killed.name, location: npc.getLocation(), player })) return false;
-  const xp = actionExperience(api, player, "SLAYER", null, killed.definition.getHitpoints() * modifierBoost(task, MODIFIER.XP) * share);
+  const xp = actionExperience(api, player, "SLAYER", null, killXp(killed.id, killed.definition) * modifierBoost(task, MODIFIER.XP) * share);
   if (xp > 0) player.getSkillManager().addExperiences(core.Skill.SLAYER, xp);
   player.setAttribute(TASK_XP_ATTRIBUTE, (Number(player.getAttribute(TASK_XP_ATTRIBUTE)) || 0) + Math.max(0, xp));
   return true;

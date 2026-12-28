@@ -606,6 +606,18 @@ test("drinks eaten as food: wine, tea and four cocktails heal, apply their Wiki 
   }
 });
 
+test("a wine lowers Attack from 1 to 0, a food's own drain stops at 1 (rsprox 227/910392 t692)", () => {
+  const from1 = (name, skill) => {
+    const player = createPlayer({ hp: 40 });
+    player.getSkillManager().decreaseCurrentLevel(skill, 59, 1);
+    player.give(0, id(name));
+    player.eat(0);
+    return player.level(skill);
+  };
+  assert.deepEqual(["JUG_OF_WINE", "HALF_FULL_WINE_JUG", "BOTTLE_OF_WINE"].map((wine) => from1(wine, core.Skill.ATTACK)), [0, 0, 0]);
+  assert.equal(from1("JANGERBERRIES", core.Skill.DEFENCE), 1);
+});
+
 test("jug of wine: the dizzy line says whether it healed (rsprox recs 1000216, 1000155, 1000359)", () => {
   // The half full jug follows the full one (ours: no recording drinks it).
   for (const name of ["JUG_OF_WINE", "HALF_FULL_WINE_JUG"]) {

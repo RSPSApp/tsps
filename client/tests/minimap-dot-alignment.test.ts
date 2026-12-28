@@ -22,8 +22,14 @@ let calls: Call[] = [];
 canvas.__minimapRenderer = new Proxy({
     relativeToScreen: (x: number, y: number) => ({ x: 100 + x, y: 100 + y }),
     queueDot: (t: any, relX: number, relY: number) => calls.push({ name: t.name, relX, relY }),
-    drawTile: (t: any, relX: number, relY: number, size: number) =>
-        calls.push({ name: t.name, relX, relY, size }),
+    // The raster and the icons take the position in 1/128 tiles, y north; record both as pixels from the centre.
+    drawFloors: (maps: any[], _sprites: unknown, fineX: number, fineY: number, zoom: number) => {
+        for (const { baseX, baseY, size, name } of maps) {
+            calls.push({ name, relX: (baseX - fineX / 128) * zoom, relY: (fineY / 128 - baseY - size) * zoom, size: size * zoom });
+        }
+    },
+    drawIcon: (t: any, fineX: number, fineY: number, zoom: number) =>
+        calls.push({ name: t.name, relX: (fineX / 128) * zoom, relY: (-fineY / 128) * zoom }),
     // Overlays are drawn at screen positions; store them relative to the centre.
     drawOverlay: (t: any, x: number, y: number) => calls.push({ name: t.name, relX: x - 100, relY: y - 100 }),
 }, { get: (object, key) => (object as any)[key] ?? noop });
@@ -61,7 +67,7 @@ async function main() {
         playerMovementSync: { getState: () => ({ tileX: TX, tileY: TY, level: 0 }) },
         npcTypeLoader: { load: () => ({ drawMapDot: true, isInteractable: true }) },
         groundItems: { getAllStacks: () => [{ tile: { x: TX, y: TY, level: 0 } }] },
-        getMinimapImageUrl: (mapX: number, mapY: number) => `map:${mapX},${mapY}`,
+        getMinimapFloor: (mapX: number, mapY: number) => ({ name: `map:${mapX},${mapY}` }),
         renderer: {
             instanceActive: false,
             getMinimapIcons: (mapX: number, mapY: number) =>
@@ -123,7 +129,7 @@ async function main() {
     const tile = drawn.find(c => c.name === "map:50,50")!;
     assert.equal(tile.size, 64 * 4);
     near(tile.relX + (TX - 3200 + 0.5) * 4, 0, "terrain tile centre x");
-    // Map images put north at the top: local row y spans pixels [(63 - y) * 4, (64 - y) * 4).
+    // North is at the top: local row y spans pixels [(63 - y) * 4, (64 - y) * 4).
     near(tile.relY + (64 - (TY - 3200) - 0.5) * 4, 0, "terrain tile centre y");
 
     // Clicks inside an adjacent tile walk to exactly that tile.

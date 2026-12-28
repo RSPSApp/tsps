@@ -244,3 +244,16 @@ test("an existing-map refresh releases staging that began before its loc-update 
         WebGLMapSquare.cancelPreparedLoads(app);
     }
 });
+
+test("a door build updates the minimap's walls", () => {
+    const door = Object.assign(data(), { doorOnly: true });
+    const existing = Object.create(WebGLMapSquare.prototype);
+    existing.refreshDoorGeometry = () => {};
+    const registered: any[] = [];
+    loadMap({ app: {}, osrsClient: {}, pendingLocUpdates: new Set(), pendingLocGeometryUpdates: new Set(),
+        pendingDoorLocUpdates: new Set([getMapSquareId(door.mapX, door.mapY)]),
+        mapManager: { getMap: () => existing, addMap() {} },
+        registerMinimapData: (mapData: any) => registered.push(mapData), updateTextureArray() {},
+    } as any, {}, {}, {}, {}, {}, {}, {}, door);
+    assert.deepEqual(registered, [door]);
+});

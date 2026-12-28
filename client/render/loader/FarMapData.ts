@@ -87,7 +87,7 @@ export function compactFarMap(data: SdMapData): SdMapData {
     data.terrainPickTileOffsets = new Uint32Array(0);
     data.terrainPickVertices = new Float32Array(0);
     data.terrainPickPlanes = new Uint8Array(0);
-    data.minimapBlobs = []; data.minimapIcons = []; data.worldMapIcons = [];
+    data.minimapTerrain = []; data.minimapPlacements = []; data.minimapIcons = []; data.worldMapIcons = [];
     return data;
 }
 

@@ -4,7 +4,7 @@ import { hintArrow } from "../../game/HintArrow";
 /**
  * Longest the minimap goes without a redraw while nothing it shows has changed. Its own draw
  * refreshes `minimapGeometry.drawnAt`, which minimap plugin overlays treat as stale after
- * 500 ms; it also picks up what the signature leaves out (a tile image finishing loading, a
+ * 500 ms; it also picks up what the signature leaves out (a floor finishing loading, a
  * friend's dot colour, an NPC's map-dot varbit).
  */
 export const MINIMAP_REFRESH_MS = 200;

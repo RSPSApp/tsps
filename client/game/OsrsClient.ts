@@ -37,6 +37,8 @@ import { initializeWidgetItemModel } from "../widgets/WidgetItemModel";
 import { LISTENED_CLAN_TYPE, OWN_CLAN_TYPE } from "../common/social/Clans";
 import { setClanMotifEnumLoader, setLocalClanOutfit } from "../common/social/ClanMotif";
 import type { MinimapGeometry, SceneGeometry } from "./scene/SceneGeometry";
+import { type MinimapFloor, MinimapFloorStore } from "./scene/MinimapFloorStore";
+import type { IndexedSprite } from "../rs/sprite/IndexedSprite";
 import { vec3 } from "gl-matrix";
 import { closeOpenModal, hasOpenModal } from "./widgets/input/widgetKeyboardInput";
 import { getNpcMenuActions } from "./menu/WorldMenuBuilder";
@@ -1191,6 +1193,9 @@ export class OsrsClient {
     static readonly MAX_MINIMAP_URLS = 128;
     static readonly MAX_MINIMAP_URLS_MOBILE = 64;
     minimapImageUrls: Map<number, string> = new Map();
+    readonly minimapFloors = new MinimapFloorStore(isTouchDevice ? 64 : 128);
+    private mapSceneSprites?: IndexedSprite[];
+    private mapScenesRetryAt = 0;
     private minimapImageAccess: Map<number, number> = new Map();
 
     cameraSpeed: number = 1;
@@ -7297,6 +7302,29 @@ export class OsrsClient {
         flushPackets();
     }
 
+    /** The floor the minimap draws for a square; one that is not built yet is requested. */
+    getMinimapFloor(mapX: number, mapY: number, level: number = 0): MinimapFloor | undefined {
+        // The same bounds as the picture keys: instance allocations can lie beyond them.
+        if (mapX < 0 || mapY < 0 || mapX > 0xff || mapY > 0xff) return undefined;
+        const floor = this.minimapFloors.get(mapX, mapY, level);
+        if (!floor) void this.renderer?.requestMinimapFloor(mapX, mapY, level);
+        return floor;
+    }
+
+    /** The map-scene sprites, or undefined while the cache is still downloading them. */
+    getMapSceneSprites(): IndexedSprite[] | undefined {
+        if (this.mapSceneSprites) return this.mapSceneSprites;
+        const now = performance.now();
+        if (now < this.mapScenesRetryAt) return undefined;
+        try {
+            return (this.mapSceneSprites = this.loaderFactory?.getMapScenes());
+        } catch {
+            this.mapScenesRetryAt = now + 1000;
+            return undefined;
+        }
+    }
+
+    /** A floor's picture, for regions edited in the map editor on the world map. */
     getMinimapImageUrl(mapX: number, mapY: number, level: number = 0): string | undefined {
         // Instance allocations can lie beyond the cache's overworld bounds.
         // Each coordinate occupies one byte in the minimap image key.
@@ -7308,7 +7336,7 @@ export class OsrsClient {
         if (url) {
             this.minimapImageAccess.set(mapId, performance.now());
         } else {
-            void this.renderer?.requestMinimapImage(mapX, mapY, level);
+            void this.renderer?.requestMinimapFloor(mapX, mapY, level);
         }
         return url;
     }
@@ -7333,6 +7361,7 @@ export class OsrsClient {
             this.releaseMinimapImageUrl(url);
         }
         this.minimapImageUrls.clear();
+        this.minimapFloors.clear();
         this.minimapImageAccess.clear();
     }
 
@@ -7521,6 +7550,7 @@ export class OsrsClient {
             // Initialize Huffman and loaders (indices already loaded)
             initPlayerSyncHuffman(this.cacheSystem);
             this.loaderFactory = getCacheLoaderFactory(cache.info, this.cacheSystem);
+            this.mapSceneSprites = undefined;
             setClanMotifEnumLoader(this.loaderFactory.getEnumTypeLoader());
 
             this.textureLoader = new GearTextureLoader(this.loaderFactory.getTextureLoader());

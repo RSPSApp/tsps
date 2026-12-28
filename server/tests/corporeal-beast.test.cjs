@@ -419,6 +419,7 @@ function shieldMaker({ prayer = 99, smithing = 99, items = [] } = {}) {
   p.getInventory = () => ({
     slots,
     contains: (id) => slots.some((slot) => slot.id === id),
+    getAmount: (id) => slots.filter((slot) => slot.id === id).length,
     getItems: () => slots,
     setItem: (index, item) => { slots[index] = slot(item.getId()); },
     deleteNumber: (id) => { const slot = slots.find((s) => s.id === id); if (slot) slot.id = -1; },
@@ -457,6 +458,15 @@ test('a sigil on an anvil makes its shield: hammer, 90 Prayer, 85 Smithing, 1,80
   assert.ok(player.getInventory().contains(12817), 'the elysian spirit shield');
   assert.ok(player.getInventory().contains(ITEM.HAMMER), 'the hammer stays');
   assert.equal(Shields.attach({ player, itemId: 1 }), false, 'other items on an anvil fall through');
+});
+
+test('the Imcando hammer attaches a sigil (Wiki: Imcando hammer)', () => {
+  const { ITEM } = Shields;
+  for (const id of [25644, 29775]) {
+    const player = shieldMaker({ items: [12819, ITEM.BLESSED_SPIRIT_SHIELD, id] });
+    Shields.attach({ player, itemId: 12819 });
+    assert.equal(player.xp, 1800);
+  }
 });
 
 test('::corpkill finishes the Beast in your room, credited to you', () => {

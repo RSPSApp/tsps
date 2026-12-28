@@ -598,6 +598,20 @@ test("overheating breaks parts without damage; hammer repairs award XP only once
   assert.equal(state.parts[0].broken, false);
 });
 
+test("an Imcando hammer in either hand's version repairs a part (Wiki, Imcando hammer)", (t) => {
+  dwarfOperated = false;
+  t.mock.method(Math, "random", () => 1);
+  Machinery._test.startup();
+  for (const hammer of [ItemIds.IMCANDO_HAMMER, ItemIds.IMCANDO_HAMMER_OFF_HAND_]) {
+    const [part] = Machinery._test.snapshot().parts;
+    part.broken = true;
+    Machinery._test.repair({ player: player(), object: part.object });
+    assert.equal(part.broken, true, "without a hammer it stays broken");
+    Machinery._test.repair({ player: player({ items: { [hammer]: 1 } }), object: part.object });
+    assert.equal(part.broken, false, `${hammer}`);
+  }
+});
+
 test("ore needs coins in the coffer and, under 60 Smithing, the foreman's permit", () => {
   const p = player({ smithing: 50, items: { [ItemIds.IRON_ORE]: 5 } });
   putOre(p);

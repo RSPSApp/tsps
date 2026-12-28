@@ -2,6 +2,7 @@
  * Song of the Elves (members, Elf series #8). The Wiki transcript is the source
  * for dialogue and cutscene ids; quest state mirrors the cache's sote varbit.
  */
+const { hammerIds, holdsHammer } = require("../../items/Hammers");
 const Saws = require("../../items/Saws");
 const StoryVarbits = require("../songoftheelves/StoryVarbits.SongOfTheElves");
 
@@ -1335,7 +1336,7 @@ module.exports = function registerSongOfTheElves(api) {
     }
     const inventory = player.getInventory();
     if (inventory.getAmount(ItemIdentifiers.LIMESTONE_BRICK) < 8 ||
-      !Saws.holdsSaw(api.core, player) || inventory.getAmount(ItemIdentifiers.HAMMER) < 1) {
+      !Saws.holdsSaw(api.core, player) || !holdsHammer(api.core, player)) {
       player.sendMessage("You need a saw, a hammer, and eight limestone bricks to build Lady Ithell's statue.");
       return true;
     }
@@ -4161,9 +4162,9 @@ module.exports = function registerSongOfTheElves(api) {
     const player = event?.player;
     if (!player || currentChapter(player) !== 11 || quest.isComplete(player)) return;
     const npcName = String(event.target?.getName?.() ?? event.target?.getCurrentDefinition?.(player)?.getName?.() ?? "");
-    if (!/^Elderly Elf$/i.test(npcName) || ![ItemIdentifiers.HAMMER, ItemIdentifiers.RUNITE_BAR].includes(event.itemId)) return;
+    if (!/^Elderly Elf$/i.test(npcName) || ![...hammerIds(api.core), ItemIdentifiers.RUNITE_BAR].includes(event.itemId)) return;
     event.handled = true;
-    if(!hasItems(player,[ItemIdentifiers.HAMMER,ItemIdentifiers.RUNITE_BAR])){player.sendMessage("You need a hammer and a runite bar to repair the exoskeleton.");return;}
+    if(!holdsHammer(api.core,player)||!hasItems(player,[ItemIdentifiers.RUNITE_BAR])){player.sendMessage("You need a hammer and a runite bar to repair the exoskeleton.");return;}
     startTranscript(api, player, event.npcId, PAGE, "preparing-to-enter-prifddinas-finding-lady-trahaearn-repairing-the-exoskeleton");
   }
 

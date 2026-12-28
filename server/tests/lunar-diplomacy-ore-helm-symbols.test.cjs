@@ -82,6 +82,19 @@ test("helm: lunar bar on an anvil asks the chatbox prompt and Yes makes the helm
   assert.ok(f.messages.map((m) => m.text).includes("You hammer the Lunar bar and make a Lunar Helm."));
 });
 
+test("helm: an Imcando hammer makes it too", async (t) => {
+  const f = h.actor(t, { stage: STAGE_STAFF_MADE, at: [ANVIL_TILE[0] - 1, ANVIL_TILE[1], 0], items: [I.LUNAR_BAR, I.IMCANDO_HAMMER] });
+  await h.dispatch(f, {
+    type: "inventory_use_on", slot: f.player.getInventory().getSlotForItemId(I.LUNAR_BAR), itemId: I.LUNAR_BAR,
+    target: { kind: "loc", id: ANVIL_ID, x: ANVIL_TILE[0], y: ANVIL_TILE[1] },
+  });
+  for (let i = 0; i < 15 && h.shown(f)?.who !== "menu"; i++) h.tick(f);
+  assert.equal(h.shown(f)?.title, "Would you like to make a Lunar helm?");
+  await h.choose(f, "Yes.");
+  h.ticks(f, 3);
+  assert.equal(f.player.getInventory().getAmount(I.LUNAR_HELM), 1);
+});
+
 test("symbols: a legacy-key save with four rubbed normalises, shows the varbits and rubs the last one", async (t) => {
   const legacy = ["16938@2227,3785", "16941@2224,3793", "16975@2222,3790", "16891@2223,3811"];
   const f = h.actor(t, {

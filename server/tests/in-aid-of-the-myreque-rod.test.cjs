@@ -162,6 +162,15 @@ test("a hammer on the tomb boards: three ticks of building, then varbit 1983 and
   assert.equal(ObjectDefinition.forPlayer(12772, p), null, "the boards are gone for this player");
 });
 
+test("an Imcando hammer breaks the boards too", (t) => {
+  const { p, seen } = player(t, "rodimcando", STAGE.BOOK_READ);
+  p.getInventory().setItem(5, new core.Item(I().IMCANDO_HAMMER, 1));
+  assert.equal(itemOnObject(p, I().IMCANDO_HAMMER, 12772, [3483, 9832, 0]), true);
+  ticks(3);
+  assert.equal(quests(p)[VARBIT.TOMB_BOARDS], 1);
+  assert.deepEqual(seen.items, [I().IMCANDO_HAMMER], "the box shows the hammer used");
+});
+
 test("the boards stay before the book is read", (t) => {
   const { p } = player(t, "rodboards2", STAGE.BOOK_FOUND);
   p.getInventory().setItem(5, new core.Item(I().HAMMER, 1));

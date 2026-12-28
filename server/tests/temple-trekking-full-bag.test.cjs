@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/temple-trekking-full-bag.test.cjs
-// Skinning a swamp snake with too little inventory space keeps every hide: what doesn't fit lands on the floor.
+// The tools that mend the bridge. Skinning a swamp snake with too little inventory space keeps every hide: what doesn't fit lands on the floor.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -12,6 +12,8 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const Common = require("../plugins/minigames/templetrekking/Common.TempleTrekking");
 const Trek = require("../plugins/minigames/templetrekking/Trek.TempleTrekking");
 const Combat = require("../plugins/minigames/templetrekking/Combat.TempleTrekking");
+
+const Bridge = require("../plugins/minigames/templetrekking/Bridge.TempleTrekking");
 
 const HOME = [3222, 3218];
 let core, started = false;
@@ -62,6 +64,27 @@ function skin(t, freeSlots) {
   skinSnake({ player, npc: { getId: () => 5618, __templeTrek: trek } });
   return { kept: inventory.getAmount(items.templetrek_swamp_snake_hide), dropped };
 }
+
+test("the broken bridge takes a hammer or an Imcando hammer, worn or carried", (t) => {
+  const { items, rooms } = Common.data;
+  const I = core.ItemIdentifiers;
+  let use;
+  Bridge.attachBridge(new Proxy({}, { get: (_, name) => (name === "onItemOnObject" ? (handler) => (use = handler) : () => {}) }));
+  for (const [hammer, worn] of [[null], [I.HAMMER], [I.IMCANDO_HAMMER], [I.IMCANDO_HAMMER_OFF_HAND_], [I.IMCANDO_HAMMER, true]]) {
+    const player = new Player(new PlayerSession({ kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+      close() {}, onData() {}, onError() {}, onClose() {} }));
+    player.setUsername("bridger");
+    player.setLocation(new core.Location(HOME[0], HOME[1], 0));
+    player.getInventory().adds(items.plank, 1);
+    if (hammer && worn) player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(hammer));
+    else if (hammer) player.getInventory().adds(hammer, 1);
+    const state = { stage: 0 };
+    const trek = { player, room: { key: "bridge", state, spec: rooms.bridge }, route: 1, schedule: (_ticks, action) => action(), setLoc() {} };
+    t.mock.method(Trek, "trekOf", () => trek);
+    use({ player, itemId: items.plank, objectId: Common.data.locs.templetrek_bridge_broken });
+    assert.equal(state.stage, hammer ? 1 : 0, `${hammer} ${worn ? "worn" : "carried"}`);
+  }
+});
 
 test("a full inventory: all five hides land on the floor", (t) => {
   assert.deepEqual(skin(t, 0), { kept: 0, dropped: 5 });

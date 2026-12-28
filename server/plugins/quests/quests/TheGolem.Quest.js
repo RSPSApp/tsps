@@ -829,7 +829,7 @@ module.exports = function registerTheGolemQuest(api) {
   ];
 
   /** Ticks 36-63: each soft clay is an animation, the repair sound and an item box. */
-  function repairGolem(player, npcId) {
+  function repairGolem(player, npcId, slot) {
     const stage = stageOf(player);
     if (stage <= STAGE_NOT_STARTED) {
       player.sendMessage("Maybe you should ask the golem first!");
@@ -841,7 +841,8 @@ module.exports = function registerTheGolemQuest(api) {
       player.sendMessage(`You need a Crafting level of ${CRAFTING_LEVEL} to repair the golem.`);
       return true;
     }
-    inventory(player).deleteNumber(SOFT_CLAY_ITEM_ID, 1);
+    if (inventory(player).get(slot)?.getId() !== SOFT_CLAY_ITEM_ID) return true;
+    inventory(player).deleteAtSlot(slot, 1);
     const used = Math.min(CLAY_REPAIRS, clayUsed(player) + 1);
     player.setAttribute(CLAY_ATTRIBUTE, used);
     setVarbit(player, VARBIT_GOLEM_CLAY, used);
@@ -887,10 +888,10 @@ module.exports = function registerTheGolemQuest(api) {
     if (event.handled || !GOLEM_NPC_IDS.has(npcId)) return;
     const { player } = event;
     event.handled = true;
-    if (event.itemId === SOFT_CLAY_ITEM_ID && repairGolem(player, GOLEM_NPC_ID)) return;
+    if (event.itemId === SOFT_CLAY_ITEM_ID && repairGolem(player, GOLEM_NPC_ID, event.slot)) return;
     if (event.itemId === STRANGE_IMPLEMENT_ITEM_ID && useImplement(player)) return;
     if (event.itemId === PROGRAM_ITEM_ID && useProgram(player, GOLEM_NPC_ID)) return;
-    // Anything else, as the statuette at tick 1081 (the engine has no item-on-NPC default).
+    // Anything else, as the statuette at tick 1081.
     player.sendMessage("Nothing interesting happens.");
   }
 
@@ -1281,6 +1282,7 @@ module.exports = function registerTheGolemQuest(api) {
     ],
     // Jingle 152 and the statuette at zoom 400 on 78,126, in all four runs (rsprox.com db46b082 tick 1564).
     completionJingleId: COMPLETION_JINGLE_ID,
+    completionJingleLengthMs: 6325,
     scrollItemId: STATUETTE_ITEM_ID,
     scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: [78, 126],

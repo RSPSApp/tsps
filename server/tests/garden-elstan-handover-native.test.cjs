@@ -109,3 +109,32 @@ test('each onion and cabbage allotment tells of itself when its seed is in the g
   assert.equal(g[ready](f.player),true,`${id} grown counts for the gardener`);
  }
 });
+test('onions and cabbages planted before the gardener asks are neither told as planted nor counted; planted after, both',async t=>{
+ const {F,D}=farming(),g=require('../plugins/quests/quests/GardenOfTranquillity.Quest')._test,N=h.core.NpcIdentifiers,I=h.core.ItemIdentifiers;
+ for(const [id,seed,npc,task,varbit,ready,options] of [
+  [8556,I.ONION_SEED,N.LYRA,968,969,'onionsGrown',['Do you have any orchid seeds to spare?','[Charm] If you tell me your problems, I may be able to help you.','[Charm] Yes, I was wondering about that.',
+   '[Charm] Times must be very hard for you.',"[Charm] Whatever you've done, I'm sure you had just cause.",'[Charm] And what is the nature of this fee that you pay?','[Charm] If not yours, then whose blood are you offering?',
+   '[Charm] How can you deal with so much guilt?',"That's a deal - I'll grow a patch of onions for you."]],
+  [8555,I.CABBAGE_SEED,N.KRAGEN,971,975,'cabbagesGrown',['Do you have any snowdrop seeds to spare?','[Charm] You seem to be a little irritable, my friend.',"[Charm] I don't like to see a fellow human being so upset.",
+   '[Charm] So what ails you, my friend?','[Charm] Well, is there anything I can do for you?','[Charm] So what can I do for you?',"That's a deal - I'll let you know when your cabbages are ready."]]]){
+  const f=actor(t,{grown:false,flowers:false}),sent=v=>f.player.getPacketSender().getVarbit(v)??0;
+  const patch=D.CACHE.patches.find(p=>p.id===id),state=()=>F.farmFor(f.player).patches[D.patchKey(patch)];
+  sow(f,patch,seed,3);assert.ok(state().crop,`${id} is planted`);
+  assert.equal(sent(varbit),0,`${id} before the request`);
+  Object.assign(state(),{status:'grown',stage:4,lives:3,plantedAt:Date.now()-60000});
+  const gardener=h.spawn(f,npc,[patch.x-1,patch.y+1,0]);
+  await h.converse(f,()=>h.talk(f,gardener),options);
+  assert.equal(sent(task),1,'the request is accepted');
+  assert.equal(g[ready](f.player),false,'the early crop does not count');assert.equal(sent(varbit),0);
+  sow(f,patch,seed,3);assert.equal(sent(varbit),1,`${id} after the request`);
+  Object.assign(state(),{status:'grown',stage:4,lives:3});
+  assert.equal(g[ready](f.player),true);
+ }
+});
+test('a save told of crops planted before the request forgets them at login; one planted after it is kept',t=>{
+ const f=actor(t,{grown:false,flowers:false}),g=require('../plugins/quests/quests/GardenOfTranquillity.Quest')._test,sent=v=>f.player.getPacketSender().getVarbit(v)??0;
+ const login=v=>{g.handleLogout({player:f.player});f.player.setAttribute(STATE,JSON.stringify({v,t:{},f:{}}));h.PM.emitPlayerLogin({player:f.player,username:f.player.getUsername()});};
+ login({967:1,969:1,970:1,971:1,974:1});
+ assert.deepEqual([969,970,974].map(v=>g.vget(f.player,v)),[0,0,1]);
+ assert.deepEqual([969,970,974].map(sent),[0,0,1]);
+});

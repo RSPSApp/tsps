@@ -360,10 +360,9 @@ test('A sheep that cannot go on is nudged one tile, east before south (all 35 re
   assert.deepEqual(at(npc), [2594, 3357], 'south, one tile');
 });
 
-test('Left alone the sheep stands a while, then walks home by itself', async (t) => {
+test('Left alone the sheep stands until its "Baa", then walks home by itself (Wiki)', async (t) => {
   const f = actor(t);
-  let roll = 0.99;
-  t.mock.method(Math, 'random', () => roll);
+  t.mock.method(Math, 'random', () => 0.99);
   const npc = sheepAt(f, 6179, OPEN_GRASS);
   npc.getMovementCoordinator().setRadius(3);
   stand(f, OPEN_GRASS[0] - 1, OPEN_GRASS[1]);
@@ -371,13 +370,58 @@ test('Left alone the sheep stands a while, then walks home by itself', async (t)
   turn(f, 5);
   stand(f, OPEN_GRASS[0] - 5, OPEN_GRASS[1] - 5);
   turn(f, 30);
-  assert.deepEqual(at(npc), [OPEN_GRASS[0] + 4, OPEN_GRASS[1]], 'no walk home while the roll fails');
-  roll = 0.03;
+  assert.deepEqual(at(npc), [OPEN_GRASS[0] + 4, OPEN_GRASS[1]], 'no walk home before it');
+  baa(npc, 'BAAAAA!');
+  turn(f, 2);
+  assert.deepEqual(at(npc), [OPEN_GRASS[0] + 4, OPEN_GRASS[1]], 'nor on another cry');
+  baa(npc);
   turn(f);
-  roll = 0.99;
+  assert.deepEqual(at(npc), [OPEN_GRASS[0] + 3, OPEN_GRASS[1]], 'it sets off at once');
   turn(f, 8);
   assert.equal(npc.isScriptedMovement(), false);
   assert.deepEqual(at(npc), OPEN_GRASS);
+});
+
+test('A "Baa" on the run turns the sheep after its step; a new prod still wins (7cbe4841879e43c6845039d3b05af119 t57, t58)', async (t) => {
+  const f = actor(t);
+  t.mock.method(Math, 'random', () => 0.99);
+  const [x, y] = OPEN_GRASS;
+  const npc = sheepAt(f, 6179, OPEN_GRASS, [x - 6, y]);
+  npc.getMovementCoordinator().setRadius(3);
+  const walk = (ticks) => Array.from({ length: ticks }, () => { turn(f); return at(npc)[0] - x; });
+  stand(f, x - 1, y);
+  await prod(f, npc);
+  assert.deepEqual(walk(1), [1]);
+  baa(npc);
+  stand(f, x, y);
+  await prod(f, npc);
+  assert.deepEqual(walk(6), [2, 3, 4, 5, 5, 5], 'the prod after it holds: four tiles from it');
+
+  stand(f, x + 4, y);
+  await prod(f, npc);
+  const from = at(npc)[0] - x;
+  assert.deepEqual(walk(1), [from + 1]);
+  stand(f, x, y - 5);
+  baa(npc);
+  assert.deepEqual(walk(3), [from, from - 1, from - 2]);
+});
+
+test('The ambient chatter itself says the "Baa" that turns a herded sheep', async (t) => {
+  const { _test: chatter } = require('../plugins/npcs/NpcChatter.plugin');
+  t.mock.method(Math, 'random', () => 0.99);
+  const [x, y] = OPEN_GRASS;
+  const f = actor(t);
+  const npc = sheepAt(f, 6179, OPEN_GRASS, [x - 6, y]);
+  npc.getMovementCoordinator().setRadius(3);
+  stand(f, x - 1, y);
+  await prod(f, npc);
+  stand(f, x, y - 5); // out of its way home
+  chatter.live.add(npc); // its task has run since the server started
+  chatter.schedule.set(npc, { next: core.World.getProcessCycle() + 2, index: 0 });
+  const path = [];
+  for (let i = 0; i < 5; i++) { turn(f); path.push(at(npc)[0] - x); }
+  assert.deepEqual(npc.said.map(([, text]) => text), ['BAAAAA!', 'Baa']);
+  assert.deepEqual(path, [1, 2, 1, 0, -1], 'the step of its "Baa", then home');
 });
 
 test('A nudged sheep waits for the first open side, though another is free (2ffabf3c62dd482587cd002761c781e9 t28652 to t28655)', async (t) => {
@@ -422,8 +466,7 @@ test('A sheep waits for whoever stands in its way, and finishes its four tiles o
 });
 
 test('A sheep held up by another player can be prodded another way, and still turns for home', async (t) => {
-  let roll = 0.99;
-  t.mock.method(Math, 'random', () => roll);
+  t.mock.method(Math, 'random', () => 0.99);
   const [x, y] = OPEN_GRASS;
   const f = actor(t);
   actor(t, { spot: [x + 2, y] });
@@ -443,26 +486,25 @@ test('A sheep held up by another player can be prodded another way, and still tu
   turn(f, 3);
   assert.deepEqual(at(npc), [x + 1, y + 4]);
   stand(f, x - 4, y - 4);
-  roll = 0.03;
-  turn(f);
-  roll = 0.99;
-  turn(f, 2);
+  baa(npc);
+  turn(f, 3);
   assert.ok(at(npc)[0] < x + 1, `on its way home, at ${at(npc)}`);
 });
 
+/** The sheep's ambient line, as NpcChatter announces it. */
+const baa = (npc, text = 'Baa') => h.PM.emitCustomEvent('npc:chatter', { npc, text });
+
 /** A loose sheep prodded once where it stands, then let go: `ticks` of its own walk. */
 async function letGo(t, f, npc) {
-  let roll = 0.99;
-  t.mock.method(Math, 'random', () => roll);
+  t.mock.method(Math, 'random', () => 0.99);
   const [x, y] = at(npc);
   const side = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => core.RegionManager.canMovestart(loc(x + dx, y + dy), loc(x, y), 1, 1, null));
   stand(f, x + side[0], y + side[1]);
   await prod(f, npc);
   turn(f, 5);
   assert.equal(npc.isScriptedMovement(), true);
-  roll = 0;
+  baa(npc);
   turn(f);
-  roll = 0.99;
   assert.equal(npc.isScriptedMovement(), false);
 }
 
@@ -779,13 +821,13 @@ test('Completion: everything lands on the last continue, once', async (t) => {
   f.player.setAttribute(DISPOSAL, disposal(BURNT, BURNT, BURNT, BURNT));
   const jingles = [];
   const sender = f.player.getPacketSender();
-  t.mock.method(sender, 'sendJingle', (id) => { jingles.push(id); return sender; });
+  t.mock.method(sender, 'sendJingle', (...args) => { jingles.push(args); return sender; });
   const experience = f.player.getSkillManager().getExperience(core.Skill.HUNTER);
   const said = await talkTo(f, HALGRIVE);
   assert.ok(said.at(-2).includes(REIMBURSE) && said.at(-1).includes(FURTHER), said.join('\n'));
   assert.deepEqual([h.stage(f), count(f, COINS), count(f, FEED), f.player.getAttribute('quest.points')], [3, 3100, 0, 4]);
   assert.equal(f.player.getSkillManager().getExperience(core.Skill.HUNTER) - experience, 1000);
-  assert.deepEqual(jingles, [154]);
+  assert.deepEqual(jingles, [[154, 5869]]);
   assert.deepEqual(COLOURS.map(([, , bit]) => varbit(f, bit)), [0, 0, 0, 0]);
   assert.equal(f.player.getInterfaceId(), 153, 'the scroll is open');
   const model = f.calls.find((c) => c.name === 'sendItemOnInterfaces' && (c.args[0] >>> 16) === 153);

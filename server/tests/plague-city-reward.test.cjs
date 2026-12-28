@@ -75,7 +75,7 @@ test("the quest scroll shows the gas mask at live's size and place, with live's 
   assert.deepEqual(f.calls.filter(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === MODEL).map(({ args }) => args),
     [[MODEL, h.core.ItemIdentifiers.GAS_MASK, 400]]);
   assert.deepEqual(f.placed.filter(([uid]) => uid === MODEL), [[MODEL, 77, 128]]);
-  assert.deepEqual(f.jingles.map(([id]) => id), [153]);
+  assert.deepEqual(f.jingles, [[153, 9955]]);
 });
 
 test("his last words stay unsaid for a player who is no longer with him, with either box closed there", async (t) => {

@@ -11,6 +11,10 @@ function blockSkullAttack(event) {
   if (!attacker?.isPlayer?.() || !target?.isPlayer?.()) return;
   if (!attacker.getPacketSender().getVarbit(SKULL_PREVENTION_VARBIT)) return;
   if (!pluginApi.core.CombatFactory.wouldSkull(attacker, target)) return;
+  // `skull-prevention:waived` { player, waived }: a game mode may switch the setting off (Deadman).
+  const waiver = { player: attacker, waived: false };
+  pluginApi.emitCustomEvent?.("skull-prevention:waived", waiver);
+  if (waiver.waived) return;
   event.allow = false;
   // The core says it on the attack the player chose, once per click as live; area-attack
   // bystander checks (canAttackSecondaryTarget) and passive checks stay silent.

@@ -31,12 +31,19 @@
  *
  * Mechanics varbits written (evidence: `lookup-gameval.ts varbit mourning`):
  *   797  mourning_can_see_eluned (varp 518 bit 0)  1 after the Lletya trip
+ *   799  mourning_gnome        (bits 8-11)         3 the bargain, 5 tickled, 6 told it has everything, 9 released
+ *        with the device mended: his rack (8794) is empty and his world spawn (6287) shows from 7 on
  *   800  mourning_sheep_blue   (bit 12)            1 when blue is re-dyed
  *   801  mourning_sheep_red    (bit 13)            1 when red is re-dyed
  *   802  mourning_sheep_yellow (bit 14)            1 when yellow is re-dyed
  *   803  mourning_sheep_green  (bit 15)            1 when green is re-dyed
- *   804  mourning_gun_ammo     (bits 16-18)        1 while a toad is loaded
+ *   804  mourning_gun_ammo     (bits 16-18)        the loaded toad: 1 red, 2 green, 3 blue, 4 yellow
+ *   805  mourning_elena        (bits 19-21)        4 once Elena has handed over the sieve
+ *   806-808 mourning_food_poison1..3 (bits 22-24)  1 for each poisoned food store
  *   9154 mourning_mourner_vis  (bit 29)            1 after the mourner is killed
+ *   9155 mourning_dye_chat     (bit 30)            1 once the gnome has told where the toads are
+ *   Accounts past the quest log in with 799 = 9, 805 = 4, 9155 = 1 and two stores' bits (rsprox 2, 303, 304, 310);
+ *   the steps between are Quest Helper's (MourningsEndPartI.java, which reads the same varbits on live).
  *
  * Object/ground ids (cache placements, `yarn dump:loc`):
  *   Laundry Basket 4039 at 2912,3418 (Taverley); Trapdoor 8783 at 2542,3327;
@@ -56,17 +63,13 @@
  *
  * Gaps / approximations:
  *  - The mourner outfit drops through npc-drops.json (content 9013); this plugin
- *    only advances the stage on its death. Its stat-drain special is not modelled.
- *  - The torture gnome is spawned per player (owner-only 5309) once Essyllt's key
- *    is held: the static spawn 6287 resolves to nothing at varbit 799's default,
- *    so varbit 799 is left alone rather than toggling the world spawn.
- *  - The "Aim and Fire" combat interface is not scripted; the loaded fixed device
- *    is used directly on a flock and the loaded toad's colour must match it. Loading the
- *    device says so, in a line of our own wording. The loaded colour is saved. Varbit 804 is
- *    sent as 1 for any colour, as the colour-to-value map is unknown. A second toad is refused
- *    and the device can't be wielded empty (Wiki), each with a line of our own wording; the
- *    wield rule applies only while loading is possible (the fixed-device stage to the sheep).
- *    The Empty option isn't scripted.
+ *    advances the stage on its death. Its vial (combat stats drained to 20) is
+ *    ../mourningsendparti/Mourner.MourningsEndPartI.js, whose header names the choices of our own.
+ *  - The loaded device fires through its Aim and Fire screen (../mourningsendparti/Device.MourningsEndPartI.js,
+ *    which names what no recording shows: the aim's step, reach and camera). The loaded colour is saved. A second
+ *    toad is refused and the device can't be wielded empty (Wiki), each with a line of our own wording; the
+ *    wield rule applies only while loading is possible (the fixed-device stage to the sheep). Empty gives the
+ *    toad back (ours: the Wiki names the option, not what it does).
  *  - Oronwen takes the silk and bear fur item by item (Wiki "Using necessary items on
  *    Oronwen": "You give the silk to Oronwen." and what she still needs). What the
  *    transcript leaves out is ours: the bear fur's own box (a game message), her
@@ -75,7 +78,7 @@
  *    about items already handed over ("I need bear fur and two pieces of silk" is fixed),
  *    but its hand-over credits them: it takes only what she still wants.
  *  - The 50 Thieving, 60 Ranged, Roving Elves, Big Chompy Bird Hunting and
- *    Sheep Herder start requirements are enforced; the stat drain is not modelled.
+ *    Sheep Herder start requirements are enforced.
  *  - HQ mourners (content 9017) are Attack-only in this cache, so the
  *    inside/outside headquarters variants are unreachable.
  *  - Entering the HQ needs the full mourner set equipped; the original
@@ -95,7 +98,9 @@ module.exports = function registerMourningsEndPartIQuest(api) {
     StatementDialogue,
     TaskManager,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { createDevice } = require("../mourningsendparti/Device.MourningsEndPartI");
+  const { createMourner } = require("../mourningsendparti/Mourner.MourningsEndPartI");
   const BrewingCommon = require("../../skills/brewing/Common.Brewing");
   const Press = require("../../skills/brewing/Press.Brewing");
   const { died } = require("../../world/Landing");
@@ -241,12 +246,19 @@ module.exports = function registerMourningsEndPartIQuest(api) {
   /** Inside the building, where players go down from (rsprox 243/960001 tick 153); 2542,3328 is behind its north wall. */
 const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
   const LLETYA_SQUARE = { x: 2352, y: 3170, z: 0 };
-  const GNOME_SPAWN = { x: 2036, y: 4630, z: 0 };
 
   const VARP_MOURNINGS_END_PART_I = 517; // mourning_quest
   const VARBIT_SEE_ELUNED = 797; // mourning_can_see_eluned
   const VARBIT_MOURNER_VIS = 9154; // mourning_mourner_vis
+  const VARBIT_GNOME = 799; // mourning_gnome
   const VARBIT_GUN_AMMO = 804; // mourning_gun_ammo
+  const VARBIT_ELENA = 805; // mourning_elena
+  const VARBIT_DYE_CHAT = 9155; // mourning_dye_chat
+  const VARBIT_BY_STORE = new Map([["37330", 806], ["37331", 807], ["37332", 808]]); // mourning_food_poison1..3
+  /** mourning_gnome by the gnome's state (GNOME_STATE_ATTRIBUTE), and once he is released. */
+  const GNOME_VARBIT = [0, 3, 5, 6];
+  const GNOME_RELEASED = 9, SIEVE_GIVEN = 4;
+  const AMMO_BY_COLOUR = { red: 1, green: 2, blue: 3, yellow: 4 };
   const SHEEP_VARBIT_BY_COLOUR = new Map([
     ["red", 801], // mourning_sheep_red
     ["green", 803], // mourning_sheep_green
@@ -285,6 +297,10 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
   const TROUSERS_BACK_LINE = "Oronwen hands you the mourner trousers, they look as good as new.";
   // The colour of the toad in the fixed device ("" when empty). Saved, so a logout keeps it.
   const LOADED_ATTRIBUTE = "quest.mournings_end_part_i.loaded";
+  // The device's lines in the transcript ("Loading the device", "Aiming the device", "Dye-ing the sheep").
+  const LOADING_VARIANT = "earning-their-trust-it-s-a-deal-loading-the-device";
+  const AIMING_VARIANT = "earning-their-trust-it-s-a-deal-aiming-the-device";
+  const DYEING_VARIANT = "earning-their-trust-it-s-a-deal-dye-ing-the-sheep";
 
   const SHEEP_BIT_BY_COLOUR = new Map([
     ["red", 1 << 0],
@@ -302,7 +318,6 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     [3989, "yellow"],
     [5308, "yellow"],
   ]);
-  const SHEEP_NPC_IDS = new Set(SHEEP_COLOUR_BY_NPC.keys());
 
   const BELLOWS_BY_DYE = new Map([
     [RED_DYE, RED_DYE_BELLOWS],
@@ -339,10 +354,12 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     "GT5Pn9",
   ]);
   const GNOME_AGREE_OPTION = "toad crunchies and being tickled";
+  // The gnome's own lines: beaten by the feather, and asking to be let up once he hears that the player has it all.
+  const GNOME_BEATEN_LINE = "Alright... alright! I'm beaten! Bring me some soft leather and some magic logs and I'll see what I can do.";
+  const GNOME_READY_LINE = "Well let me up off of this rack and I'll get started, I can't do anything while I'm all tied up.";
   const START_HOOK = "quest:mourning-s-end-part-i:start";
 
   let quest;
-  const spawnedGnomeByPlayer = new Map();
 
   // ==========================================================================
   // Small state helpers
@@ -421,8 +438,15 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     return true;
   }
 
+  /** 1 the bargain, 2 tickled, 3 told that the player has everything he asked for (Quest Helper's order; he is released only after 3). */
   function gnomeState(player) {
     return Number(player.getAttribute(GNOME_STATE_ATTRIBUTE)) || 0;
+  }
+
+  function setGnomeState(player, state) {
+    if (gnomeState(player) >= state) return;
+    player.setAttribute(GNOME_STATE_ATTRIBUTE, state);
+    syncVarbits(player);
   }
 
   function storesPoisoned(player) {
@@ -447,6 +471,11 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
 
   function play(player, npcId, variant, select) {
     return startTranscript(api, player, npcId, PAGE, variant, select);
+  }
+
+  /** A message-only transcript variant's line. */
+  function transcriptMessage(variant) {
+    return loadTranscripts(api)?.[PAGE]?.variants?.[variant]?.find((step) => step?.type === "message")?.text ?? "";
   }
 
   /** The steps after a top-level step id (for replaying only a variant's tail). */
@@ -619,6 +648,11 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
       case "t1l8Is": {
         // "You release the gnome and hand him the magic logs, soft leather and
         // the strange device along with some toad crunchies."
+        if (!readyToRelease(player)) {
+          event.handled = true;
+          event.end = true;
+          return;
+        }
         if (held(player, MAGIC_LOGS)) take(player, MAGIC_LOGS, 1);
         if (held(player, LEATHER)) take(player, LEATHER, 1);
         takeToadCrunchies(player);
@@ -661,8 +695,23 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     }
   }
 
+  /** The talk with the gnome counts once its line has been read on from, not when it starts. */
+  function gnomeLine(event) {
+    const { player, text } = event;
+    if (text !== GNOME_BEATEN_LINE && text !== GNOME_READY_LINE) return;
+    const previous = event.after;
+    event.after = () => {
+      previous?.();
+      const stage = quest.getStage(player);
+      if (stage < STAGE_RECRUIT || stage >= STAGE_FIXED_DEVICE) return;
+      if (text === GNOME_BEATEN_LINE) setGnomeState(player, 2);
+      else if (gnomeState(player) >= 2 && hasGnomeMaterials(player)) setGnomeState(player, 3);
+    };
+  }
+
   function handleDialogueLine(event) {
     const { player, npcId, step, text } = event;
+    if (player && GNOME_IDS.has(npcId)) gnomeLine(event);
     if ((!ARIANWYN_IDS.has(npcId) && !ELUNED_IDS.has(npcId))
       || step?.player !== BRIEFING_END_LINE || text !== BRIEFING_END_LINE
       || quest.getStage(player) !== STAGE_STARTED) return;
@@ -762,7 +811,7 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     const { player, npcId, option } = event;
     if (!player || !GNOME_IDS.has(npcId)) return;
     if (String(option ?? "").toLowerCase().includes(GNOME_AGREE_OPTION)) {
-      player.setAttribute(GNOME_STATE_ATTRIBUTE, 1);
+      setGnomeState(player, 1);
     }
   }
 
@@ -834,9 +883,11 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
         return "earning-their-trust-it-s-a-deal-talking-to-the-gnome-again-2";
       }
       player.setAttribute(GNOME_PARCELS_ATTRIBUTE, 1);
+      syncVarbits(player);
       return "earning-their-trust-it-s-a-deal-talking-to-the-gnome-again";
     }
-    if (gnomeState(player) >= 1) return "earning-their-trust-torture-chamber-talking-to-the-gnome-again";
+    // "...but please don't tickle me any more": the talk of one who has been tickled.
+    if (gnomeState(player) >= 2) return "earning-their-trust-torture-chamber-talking-to-the-gnome-again";
     return "earning-their-trust-torture-chamber-bargains-and-bluffs";
   }
 
@@ -962,33 +1013,26 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
       player.sendMessage("The device already holds a toad.");
       return true;
     }
-    player.sendMessage(
-      "You put the dye-filled toad in to the firing chamber. To use the device, select the Aim and Fire mode from your Combat Options."
-    );
-    // Our wording, not live's: Aim and Fire isn't scripted, as no capture shows how it aims.
-    player.sendMessage("Aim and Fire isn't available here: use the loaded device directly on a sheep of that colour.");
+    player.sendMessage(transcriptMessage(LOADING_VARIANT));
     take(player, toadId, 1);
     player.setAttribute(LOADED_ATTRIBUTE, COLOUR_BY_TOAD.get(toadId));
-    player.getPacketSender().sendVarbit(VARBIT_GUN_AMMO, 1);
+    syncVarbits(player);
     return true;
   }
 
-  /** The loaded device fired at a flock; the toad's colour must match. */
-  function dyeSheep(player, npcId) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_FIXED_DEVICE || stage >= STAGE_SHEEP) return false;
-    if (!held(player, FIXED_DEVICE)) return false;
-    const colour = SHEEP_COLOUR_BY_NPC.get(npcId);
-    if (!colour) return false;
-    if (loadedColour(player) !== colour) return false;
-    if (sheepBitSet(player, colour)) return false;
+  function unloadDevice(player) {
     player.setAttribute(LOADED_ATTRIBUTE, "");
-    player.getPacketSender().sendVarbit(VARBIT_GUN_AMMO, 0);
+    syncVarbits(player);
+  }
+
+  /** A toad landed on a sheep of its own colour: the whole flock is re-dyed. */
+  function dyeFlock(player, colour) {
+    const stage = quest.getStage(player);
+    if (stage < STAGE_FIXED_DEVICE || stage >= STAGE_SHEEP || sheepBitSet(player, colour)) return;
     player.setAttribute(SHEEP_ATTRIBUTE, sheepBits(player) | SHEEP_BIT_BY_COLOUR.get(colour));
-    player.getPacketSender().sendVarbit(SHEEP_VARBIT_BY_COLOUR.get(colour), 1);
-    player.sendMessage(`You re-dye the ${colour} sheep.`);
+    syncVarbits(player);
+    player.sendMessage(transcriptMessage(DYEING_VARIANT).replace(/\[[^\]]*\]/, colour));
     if (allSheepDyed(player)) advance(player, STAGE_SHEEP);
-    return true;
   }
 
   // ==========================================================================
@@ -1038,21 +1082,20 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
       event.handled = TOAD_BY_BELLOWS.has(itemId) ? fillBellows(player, itemId) : false;
       return;
     }
-    if (SHEEP_NPC_IDS.has(npcId)) {
-      event.handled = dyeSheep(player, npcId);
-      return;
-    }
     if (npcId === ORONWEN_ID && (itemId === SILK || itemId === BEAR_FUR)) {
       event.handled = handItemToOronwen(player, itemId);
     }
   }
 
-  /** The agreed bargain: hand over the device, logs, leather and crunchies. */
+  /** Told that the player has it all, with the device, logs, leather and crunchies still there to hand over. */
+  function readyToRelease(player) {
+    const stage = quest.getStage(player);
+    return stage >= STAGE_RECRUIT && stage < STAGE_FIXED_DEVICE && gnomeState(player) >= 3
+      && held(player, BROKEN_DEVICE) && hasGnomeMaterials(player) && hasToadCrunchies(player);
+  }
+
   function releaseGnome(player) {
-    if (quest.getStage(player) >= STAGE_FIXED_DEVICE) return false;
-    if (gnomeState(player) < 1) return false;
-    if (!held(player, BROKEN_DEVICE)) return false;
-    if (!hasGnomeMaterials(player) || !hasToadCrunchies(player)) return false;
+    if (!readyToRelease(player)) return false;
     play(player, GNOME_CHATHEAD, "earning-their-trust-it-s-a-deal-releasing-the-gnome");
     return true;
   }
@@ -1072,7 +1115,6 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
         return true;
       }
       if (hasToadCrunchies(player)) {
-        player.setAttribute(GNOME_STATE_ATTRIBUTE, 2);
         play(player, GNOME_CHATHEAD, "earning-their-trust-torture-chamber-tickling-the-gnome-s-feet-with-a-feather");
         return true;
       }
@@ -1169,6 +1211,7 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     player.sendMessage("You add the toxin to the grain, after a few seconds of mixing you can't tell the difference.");
     poisoned.push(store);
     player.setAttribute(STORES_ATTRIBUTE, poisoned.join(","));
+    syncVarbits(player);
     if (poisoned.length >= 2) advance(player, STAGE_STORES);
     return true;
   }
@@ -1176,6 +1219,11 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
   function handleItemOnObject(event) {
     const { player, itemId, objectId, location } = event;
     if (!player) return;
+    if (GNOME_RACK_IDS.has(objectId)) {
+      // Once released he stands beside it, and the rack is empty.
+      event.handled = quest.getStage(player) < STAGE_FIXED_DEVICE && gnomeItem(player, itemId);
+      return;
+    }
     if (itemId === BARREL || itemId === BARREL_2) {
       event.handled = barrelOnPile(player, objectId);
       return;
@@ -1257,11 +1305,11 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     player.moveTo(new Location(location.x, inside ? location.y + 1 : location.y, from.getZ()));
     return true;
   }
-  /** Rack clicks talk to the gnome; Release is the same hand-in as the device. */
+  /** Rack clicks talk to the gnome while he lies on it; Release is the same hand-in as the device. */
   function rackGnome(event) {
     const { player } = event;
     const stage = quest.getStage(player);
-    if (stage < STAGE_RECRUIT || stage >= STAGE_COMPLETE) return false;
+    if (stage < STAGE_RECRUIT || stage >= STAGE_FIXED_DEVICE) return false;
     const option = event.definition?.getInteractions?.()?.[event.clickType - 1];
     if (option === "Release" && releaseGnome(player)) {
       event.handled = true;
@@ -1310,37 +1358,6 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
   }
 
   // ==========================================================================
-  // Torture gnome spawn (owner-only)
-  // ==========================================================================
-
-  function ensureGnome(player) {
-    if (!player) return;
-    const stage = quest.getStage(player);
-    if (stage < STAGE_RECRUIT || stage >= STAGE_COMPLETE) {
-      removeGnome(player);
-      return;
-    }
-    if (spawnedGnomeByPlayer.has(player)) return;
-    const npc = api.spawnNpc({
-      id: GNOME_CHATHEAD,
-      x: GNOME_SPAWN.x,
-      y: GNOME_SPAWN.y,
-      z: GNOME_SPAWN.z,
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-    if (npc) spawnedGnomeByPlayer.set(player, npc);
-  }
-
-  function removeGnome(player) {
-    const npc = spawnedGnomeByPlayer.get(player);
-    if (!npc) return;
-    api.removeNpc(npc);
-    spawnedGnomeByPlayer.delete(player);
-  }
-
-  // ==========================================================================
   // Varbit sync and journal
   // ==========================================================================
 
@@ -1349,7 +1366,12 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     const sender = player.getPacketSender();
     sender.sendVarbit(VARBIT_SEE_ELUNED, stage >= STAGE_STARTED ? 1 : 0);
     sender.sendVarbit(VARBIT_MOURNER_VIS, stage >= STAGE_DISGUISE ? 1 : 0);
-    sender.sendVarbit(VARBIT_GUN_AMMO, loadedColour(player) ? 1 : 0);
+    const released = stage >= STAGE_FIXED_DEVICE;
+    sender.sendVarbit(VARBIT_GNOME, released ? GNOME_RELEASED : stage >= STAGE_RECRUIT ? GNOME_VARBIT[gnomeState(player)] ?? 0 : 0);
+    sender.sendVarbit(VARBIT_DYE_CHAT, stage >= STAGE_SHEEP || (released && Number(player.getAttribute(GNOME_PARCELS_ATTRIBUTE)) === 1) ? 1 : 0);
+    sender.sendVarbit(VARBIT_ELENA, stage >= STAGE_ELENA ? SIEVE_GIVEN : 0);
+    for (const [store, varbit] of VARBIT_BY_STORE) sender.sendVarbit(varbit, storesPoisoned(player).includes(store) ? 1 : 0);
+    sender.sendVarbit(VARBIT_GUN_AMMO, AMMO_BY_COLOUR[loadedColour(player)] ?? 0);
     for (const [colour, varbit] of SHEEP_VARBIT_BY_COLOUR) {
       sender.sendVarbit(varbit, sheepBitSet(player, colour) ? 1 : 0);
     }
@@ -1476,7 +1498,6 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     if (!player) return;
     refreshQuestList(player);
     syncVarbits(player);
-    ensureGnome(player);
   }
 
   /** Wiki: "the device can only be wielded when filled with ammo." Checked only while loading is possible. */
@@ -1495,11 +1516,6 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     if (player) syncVarbits(player);
   }
 
-  function handleLogout({ player }) {
-    if (!player) return;
-    removeGnome(player);
-  }
-
   function handleStageChanged(event) {
     if (!event || event.key !== "mournings_end_part_i" || !event.player) return;
     if (event.stage === 0) {
@@ -1512,7 +1528,6 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
       event.player.setAttribute(LOADED_ATTRIBUTE, "");
     }
     syncVarbits(event.player);
-    ensureGnome(event.player);
   }
 
   // ==========================================================================
@@ -1557,6 +1572,17 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
     },
   });
 
+  const device = createDevice(api, {
+    FIXED_DEVICE,
+    TOAD_BY_COLOUR: new Map([...COLOUR_BY_TOAD].map(([toadId, colour]) => [colour, toadId])),
+    loadedColour,
+    unload: unloadDevice,
+    flockColour: (npcId) => SHEEP_COLOUR_BY_NPC.get(npcId),
+    dyeFlock,
+    aimingLine: () => transcriptMessage(AIMING_VARIANT),
+  });
+  const mourner = createMourner(api, { MOURNER_ID: ARANDAR_MOURNER_ID });
+
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction("Arianwyn", { "Talk-to": talkToArianwyn });
@@ -1576,8 +1602,12 @@ const HQ_TRAPDOOR_TILE = { x: 2543, y: 3327, z: 0 };
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("ladders:climb", claimHqLadder);
   api.onPlayerLogin(handleLogin);
-  api.onPlayerLogout(handleLogout);
   api.onCanEquip(canEquipDevice);
+  api.onCustomEvent("player:widget-action", device.widgetAction);
+  api.onCustomEvent("interface:closed", device.closed);
+  api.onItemAction("Fixed device", { Empty: device.empty });
+  api.onCombatHitResolved(mourner.hitResolved);
+  api.onNpcDeath(mourner.died);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
 };

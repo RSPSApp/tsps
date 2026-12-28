@@ -73,10 +73,34 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
 - **fixed** (2026-12-23) A Yommi seed never failed. The Wiki gives 40 to 243 in 256 from level 1 to 99 and "You planted the
   seed incorrectly in the fertile soil". **Second source only:** "The plant withers and dies.", and that a
   failure costs the one seed and leaves the soil, from LostCity's rebuild (quest_legends.rs2).
+- **fixed** (2026-12-27) A box, menu or line of the quest went on for a player moved away, dead or with another feature's box or
+  window over it, and its end closed that window: the quest started, the totem was handed in and seeds were given that way.
+  Every chatbox is now the quest's own (`Talk.LegendsQuest.js`), as is what follows one a tick or more later. A box
+  opened on a walk stays up while the steps already queued are walked; a new walk click ends it. **Ours:** no recording has a talk
+  cut short, or a box opened on a walk.
+- **fixed** (2026-12-27) Echned did not see a glowing dagger the player wore, though live takes it from the hand, and it went
+  with the box that says so instead of as Nezikchened comes, whose first line, "A terrible fear comes over you...", was
+  missing ([rsprox.com e3c9417b](https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/) t1356, worn slot 3 on Continue).
+  [fa746e61](https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/) shows 747 in pack slot 2 at t7148,
+  Continue at t7198 and removal at t7199. Attack changes the weapon on the thrust and removes Viyeldi 14 ticks later (e3c9417b t1174-1188, fa746e61 t6852-6866).
+  **Ours:** from further off Attack walks up to Viyeldi first, as Talk-to does, and strikes on arrival if the dagger is still worn;
+  both recorded clicks come from the tile beside him. Echned checks all stores before replacing a dark dagger. Each dagger handed to Echned, Ungadulu or
+  Viyeldi is the very one offered, or nothing is taken.
+- **fixed** (2026-12-27) Radimus, talked to between two training claims, welcomed the player to the hall again. He says "Hello
+  again! Would you like to continue with your training?" and asks Yes or No
+  ([rsprox.com fa746e61](https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/) t8632-8637, t8656-8660 and t8679-8683, one
+  recording).
+- **fixed** (2026-12-27) Radimus, talked to with the four claims made, said his last line again. The quest ends on that click, as
+  it did with the line still up (fa746e61 t8699-8700, one recording). After an interruption, or clicked over any other chatbox, he says the line again at once.
+- **fixed** (2026-12-27) Gujuo's parting lines had the default head, whatever was recorded for them, and eleven lines that the
+  private table lacks now have public evidence: [rsprox.com 827919fb](https://rsprox.com/recordings/827919fbaf5a48eebdce9056b9ef46e5/) t961 and t5210-5250,
+  [rsprox.com 189a3dd8](https://rsprox.com/recordings/189a3dd87a9e497aace800f48c3bfed1/) t4931-4935 and e3c9417b t1342, t1352 and t2796.
+- **fixed** (2026-12-27) Radimus took any gilded totem and any finished notes in the pack at the hand-in. **Ours:** he takes the
+  two he was shown, or neither.
 - **open** The barrels by the winch do nothing when smashed (see Not built).
 - **open** Echned's hit for "I don't have the dagger" is a tenth of the player's hitpoints; the Wiki notes one hit of 13 at 75.
-- **open** An item with no use on an NPC or on another item says nothing; live says "Nothing interesting happens." This is
-  the server's item handling, not the quest's.
+- **fixed** (2026-12-25) An item with no use on an NPC said nothing; it says "Nothing interesting happens.", as live does and
+  as an item used on another item already did. This is the server's item handling, not the quest's.
 - **fixed** The boulders of the Viyeldi caves walked about; a full unblessed bowl could not be emptied; the bowl shown to
   Gujuo and declined ended the talk; he stepped out where he could not walk to the player.
 

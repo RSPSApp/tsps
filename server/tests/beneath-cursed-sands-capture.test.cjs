@@ -1497,7 +1497,10 @@ test("the head guard down: stage 20 three ticks after his fall, the aftermath's 
   const [guard] = npcsNear(f, C.NPC.HEADGUARD);
   landHit(f.player, guard, guard.getHitpoints());
   await drive(f, 80, () => lineTick(f, /^Nice job keeping things low profile/) !== undefined);
-  const fell = f.npcAnims.find((a) => a.npc === C.NPC.HEADGUARD && a.id === C.SEQ.DEATH).tick;
+  const fell = f.npcAnims.find((a) => a.npc === C.NPC.HEADGUARD && a.id === 9101)?.tick;
+  assert.ok(fell, "he falls with human_death_loop (rsprox 227/00101 t9015)");
+  assert.ok(!f.npcAnims.some((a) => a.npc === C.NPC.HEADGUARD && a.id === C.SEQ.DEATH), "not with the ordinary death");
+  assert.equal(firstCall(f, (c) => c.name === "sendSoundEffect" && c.args[0] === 512, fell), fell, "with sound 512");
   const stage = stageTick(f, C.STAGE.GUARD_DEFEATED);
   assert.equal(stage - fell, 3, "t929 fall, t932 stage 20");
   const jumps = f.trail.filter((p, i) => i > 0 && p.tick > stage
@@ -1507,6 +1510,98 @@ test("the head guard down: stage 20 three ticks after his fall, the aftermath's 
   assert.equal(copy - fell, 5, "t934");
   assert.equal(firstCall(f, (c) => c.name === "sendCameraMoveTo", copy) - copy, 2, "t936");
   assert.equal(firstCall(f, isFadeIn, copy) - copy, 3, "t937");
+});
+
+/** The fight won: ticks until the head guard's fall. */
+async function fellGuard(t) {
+  const f = await guardScene(t);
+  watchNpcs(f);
+  const [guard] = npcsNear(f, C.NPC.HEADGUARD);
+  landHit(f.player, guard, guard.getHitpoints());
+  const fall = () => f.npcAnims.find((a) => a.ref === guard && a.id === 9101);
+  for (let i = 0; i < 20 && !fall(); i++) h.tick(f);
+  assert.ok(fall(), "he falls");
+  return { f, guard, fell: fall().tick };
+}
+const queued = (npc) => core.World.getRemoveNPCQueue().includes(npc);
+const headGuards = (f) => [...core.World.getNpcs()].filter((npc) => npc && npc.getOwner?.() === f.player && npc.getId() === C.NPC.HEADGUARD);
+
+test("the head guard lies until the aftermath's copy takes him, five ticks after his fall; the other guard's fall is heard (rsprox 227/00101 t9015-t9020)", async (t) => {
+  const { f, guard, fell } = await fellGuard(t);
+  const [other] = npcsNear(f, C.NPC.GUARD_2_COMBAT);
+  const heard = [];
+  const sender = f.player.getPacketSender();
+  const areaSound = sender.sendAreaSound.bind(sender);
+  sender.sendAreaSound = (...args) => { heard.push({ tick: f.tick, args }); return areaSound(...args); };
+  const at = [other.getLocation().getX(), other.getLocation().getY(), other.getLocation().getZ()];
+  const lying = () => {
+    assert.ok(guard.isRegistered() && !queued(guard), `lying ${f.tick - fell} ticks after the fall`);
+    assert.ok(guard.hasFlag("movement:walk-through-entities"), "he blocks no tile");
+    assert.equal(guard.getHitpoints(), 0);
+  };
+  const tick = h.tick;
+  t.after(() => { h.tick = tick; });
+  let taken;
+  h.tick = (g) => {
+    tick(g);
+    if (g !== f) return;
+    if (f.tick - fell < 5) lying();
+    else taken ??= { tick: f.tick, registered: guard.isRegistered(), queued: queued(guard) };
+  };
+  lying();
+  // Attacked as he lies: no swing of the player's, no second death.
+  h.tick(f);
+  h.tick(f);
+  h.tick(f);
+  const swings = f.animations.length;
+  await f.connection.dispatch([{ type: "npc_option", index: guard.getIndex(), clickType: 2 }]);
+  landHit(f.player, guard, 10);
+  await drive(f, 80, () => lineTick(f, /^Nice job keeping things low profile/) !== undefined);
+  assert.equal(f.animations.length, swings, "not attacked");
+  assert.equal(f.npcAnims.filter((a) => a.ref === guard && a.id === 9101).length, 1, "one death");
+  assert.deepEqual(taken, { tick: fell + 5, registered: false, queued: false }, "the copy takes him");
+  const otherFell = f.npcAnims.find((a) => a.ref === other && a.id === C.SEQ.DEATH).tick;
+  assert.equal(otherFell - fell, 3);
+  // sendAreaSound(id, x, y, z, loops, delay, range).
+  assert.deepEqual(heard.filter((s) => s.args[0] === 512), [{ tick: otherFell, args: [512, ...at, 1, 0, 10] }]);
+  h.ticks(f, 40);
+  assert.equal(headGuards(f).length, 0, "gone, and not respawned");
+});
+
+// `by`: the most ticks until he is gone. A logout and a teleport end the scene before the aftermath's copy is due; a
+// death takes long enough that the copy comes first.
+const CUT_OFF = {
+  "a logout": { by: 1, cut: (f) => {
+    // Player.onLogout leaves the area first (callArea "leave", logout true); the event alone doesn't.
+    require("../dist/plugins/PluginManager").PluginManager.callArea(f.player.getArea(), "leave", f.player, true);
+    h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  } },
+  "a teleport": { by: 1, cut: (f) => f.player.moveTo(new core.Location(...AT.camp)) },
+  "the player's death": { by: 5, cut: (f) => { f.player.setAttribute("admin:infinite-health", false); f.player.setHitpoints(0); } },
+};
+for (const [name, { by, cut }] of Object.entries(CUT_OFF)) {
+  // 0: with his fall, before his death is settled; 3: as he lies.
+  for (const after of [0, 3]) {
+    test(`${name} ${after} ticks after the head guard's fall: he goes with the scene and does not come back`, async (t) => {
+      const { f, guard } = await fellGuard(t);
+      h.ticks(f, after);
+      assert.ok(guard.isRegistered(), "lying");
+      cut(f);
+      h.ticks(f, by);
+      assert.ok(!guard.isRegistered(), "gone");
+      h.ticks(f, 40);
+      assert.equal(headGuards(f).length, 0, "not respawned");
+    });
+  }
+}
+test("a server stop called off as the head guard lies: the copy still takes him, and the scene goes on to 22", async (t) => {
+  const { f, guard } = await fellGuard(t);
+  h.ticks(f, 3);
+  h.PM.emitServerShutdown({ timestamp: Date.now() });
+  await drive(f, 200, () => h.stage(f) >= C.STAGE.GUARD_TALKED);
+  assert.equal(h.stage(f), C.STAGE.GUARD_TALKED, JSON.stringify(f.said.slice(-3)));
+  assert.ok(!guard.isRegistered());
+  assert.equal(headGuards(f).length, 0);
 });
 
 test("the finale and the camp: every scripted step a walk; the pan walks from three ticks on; 'Excuse me...' before the two come back; Maisa's 'still going' line once (t8449-t8745)", async (t) => {

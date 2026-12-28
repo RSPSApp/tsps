@@ -7,6 +7,7 @@ Server.installProductionPathResolver();
 
 const { Equipment } = require("../dist/game/model/container/impl/Equipment");
 const { ItemIds } = require("../dist/util/IdEnums");
+const { CombatType } = require("../dist/game/content/combat/CombatType");
 
 const CrystalHalberd = require("../plugins/items/CrystalHalberd.plugin");
 
@@ -22,6 +23,7 @@ CrystalHalberd.attach({
     Bank: {},
     ItemIdentifiers: require("../dist/util/ItemIdentifiers").ItemIdentifiers,
     World: { getProcessCycle: () => cycle },
+    CombatType,
   },
   persistAttribute() {},
   onCustomEvent() {},
@@ -77,11 +79,13 @@ function createPlayer(weapon = null, inventory = []) {
 }
 
 function hit({ accurate = true, damage = 5 } = {}) {
-  return { isAccurate: () => accurate, getTotalDamage: () => damage };
+  return { isAccurate: () => accurate, getTotalDamage: () => damage, getCombatType: () => CombatType.MELEE };
 }
 
 function strike(player, options) {
-  CrystalHalberd._test.onHitResolved({ attacker: player, target: {}, hit: hit(options) });
+  const queued = hit(options);
+  CrystalHalberd._test.onHitQueued({ player, hit: queued });
+  CrystalHalberd._test.onHitResolved({ attacker: player, hit: queued });
 }
 
 test("charges start at 2,500 and one is spent per successful hit", () => {

@@ -74,10 +74,11 @@ function draw(player, clan) {
   const sender = player.getPacketSender();
   const row = (text, child, last = -1, editable = 1) => sender.sendClientScript(EDITABLE_ROW_SCRIPT, text, uid(child), editable, last);
   const owner = isOwner(player, clan);
+  const clanOwner = Core.ownerOf(clan);
   sender.sendClientScript(
     STATIC_ROWS_SCRIPT,
     "Clan Size:<br>Owner:<br>Creation Date:",
-    [clan.members.length, Core.ownerOf(clan)?.name ?? "", runeDateText(clan.creationTime)].map(highlight).join("<br>"),
+    [clan.members.length, clanOwner ? Core.shownName(clanOwner.account, clanOwner.name) : "", runeDateText(clan.creationTime)].map(highlight).join("<br>"),
   );
   row(`Name:|${highlight(clan.name)}|${owner ? "Rename" : "Report"}`, NAME_ROW);
   row("Home World:|---", HOME_WORLD_ROW);

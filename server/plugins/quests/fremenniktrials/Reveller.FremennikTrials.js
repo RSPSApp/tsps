@@ -27,7 +27,9 @@
  */
 module.exports = function attachFremennikTrialsReveller(api, ctx) {
   const { Animation, HitDamage, HitMask, Location, ObjectIdentifiers, Skill } = api.core;
-  const { startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { endTalk } = require("./Talk.FremennikTrials");
+  const { loadTranscripts } = require("../QuestRuntime");
+  const { holdSceneClicks } = require("../QuestScenes");
   const CameraShake = require("../../interface/CameraShake.plugin");
   const { I, T, FLAG, NPC, STAGE_STARTED, STAGE_COMPLETE } = ctx;
 
@@ -63,6 +65,7 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
   const EXPLOSION_TILE = { x: 2659, y: 3685, z: 0 };
   const EXPLOSION_RANGE = 10;
   const DRUNK_SHAKE = [3, 0, 20, 2]; // cam_shake axis=3 random=0 amplitude=20 rate=2 (t3294)
+  const SEQ_PUT_INSIDE = 827; // the click on the pipe (rsprox.com b1a6e22d t2385)
   const CHATHAP3 = 569; // the player's pipe line (t5697)
 
   /** Ticks after the "As you wish" continue (1002236 t3285 / t5836). */
@@ -75,6 +78,7 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
     sober: "You drink from your keg. You don't feel at all drunk.",
     won: "Congratulations! You have completed the Revellers' trial.",
     lit: "You light the string of the strange object. It starts to hiss slightly.",
+    putInside: "You put the lit strange object in the pipe.",
     bang: "You hear a loud bang from outside. It echoes through the drain.",
     switched: "You empty the keg and refill it with low alcohol beer.",
     exploded: "The strange object you lit earlier explodes in your inventory!",
@@ -98,8 +102,13 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
   const FUSE_DAMAGE_FRACTION = 0.04;
   const FUSE_DAMAGE_MIN = 2;
 
-  /** A drinking scene in progress: player -> true. */
-  const drinking = new WeakMap();
+  /**
+   * The contest a player is in, from "As you wish" until its shake is over: { drinking (held, before the talk goes
+   * on), competing() (not taken away since), shaking (the camera), chat (the talk after it) }.
+   */
+  const contests = new WeakMap();
+  /** Players between the pipe's click and the object going in. */
+  const placing = new WeakSet();
   /** The lit objects' fuses: player -> tokens, oldest first. */
   const fuses = new WeakMap();
   /** Manni's win menu is showing: player -> true. */
@@ -168,41 +177,76 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
     return (steps) => find(steps) ?? [];
   }
 
+  /** Lets go of the player and of their camera, whatever ended the contest; its talk is left as it is. */
+  function leaveContest(player, contest) {
+    if (contests.get(player) !== contest) return false;
+    contests.delete(player);
+    if (contest.drinking) ctx.release(player);
+    if (contest.shaking) player.getPacketSender().sendCameraReset();
+    return true;
+  }
+
+  function endContest(player, contest) {
+    if (leaveContest(player, contest)) contest.chat.close();
+  }
+
+  /** Every tick, and as the chat closes or changes: it is off once the player is taken away, or its talk is not what is on screen. */
+  function watchContest(player, contest = contests.get(player)) {
+    if (!contest || contests.get(player) !== contest) return false;
+    if (contest.competing() && !contest.chat.lost()) return true;
+    endContest(player, contest);
+    return false;
+  }
+
+  const isDrinking = (player) => {
+    const contest = contests.get(player);
+    return contest?.drinking === true && contest.competing();
+  };
+
   /**
    * The drinking scene after "As you wish ..." (1002236 t3285-3300 lost, t5836-5848 won): the
-   * chatbox closes, both drink, the keg goes, then the rest of the talk plays.
+   * chatbox closes, both drink, the keg goes, then the rest of the talk plays. Live ignores clicks
+   * meanwhile (t5839), so the player is held where they stand. One who dies, is moved, no longer has the keg or
+   * gets another chat on screen is let go at once and the contest is off: no more drinks, no vote, no shaking camera.
    */
   function startDrinking(player, npc, npcId) {
-    if (drinking.get(player) || !ctx.held(player, I.KEG_OF_BEER)) return false;
+    if (isDrinking(player) || !ctx.held(player, I.KEG_OF_BEER)) return false;
     const win = switched(player);
-    drinking.set(player, true);
-    player.getPacketSender().sendInterfaceRemoval();
-    player.getDialogueManager().reset();
+    if (contests.has(player)) endContest(player, contests.get(player));
+    endTalk(player);
+    const contest = { drinking: true, competing: ctx.staying(player), shaking: false, chat: ctx.sceneChat(player) };
+    contests.set(player, contest);
     npc?.performAnimation?.(new Animation(SEQ_TANKARD_DRINK));
-    const stop = () => drinking.delete(player);
-    ctx.later(player, SCENE.MESSAGE, () => player.sendMessage(MSG.manniDrinks));
-    ctx.later(player, SCENE.DRINK, () => {
+    player.getMovementQueue().reset().setBlockMovement(true);
+    ctx.everyTick(player, () => watchContest(player, contest));
+    const stop = () => endContest(player, contest);
+    const step = (ticks, fn) => ctx.later(player, ticks, () => { if (watchContest(player, contest)) fn(); });
+    step(SCENE.MESSAGE, () => player.sendMessage(MSG.manniDrinks));
+    step(SCENE.DRINK, () => {
+      if (!ctx.held(player, I.KEG_OF_BEER)) return stop();
       player.sendMessage(win ? MSG.sober : MSG.drunk);
       player.performAnimation(new Animation(SEQ_KEG_DRINK));
       if (!win) player.getPacketSender().sendSound(SYNTH_LIQUID, 0, 0);
     });
-    ctx.later(player, SCENE.KEG_GONE, () => {
+    step(SCENE.KEG_GONE, () => {
       if (!ctx.held(player, I.KEG_OF_BEER)) return stop();
       ctx.take(player, I.KEG_OF_BEER, 1);
-      if (!win) CameraShake.send(player.getPacketSender(), "atmospheric", ...DRUNK_SHAKE);
-      ctx.later(player, (win ? SCENE.WIN_TALK : SCENE.LOSS_TALK) - SCENE.KEG_GONE, () => {
-        stop();
-        const live = npc?.isRegistered?.() === true ? npc : null;
-        startTranscript(api, player, npcId, ctx.PAGE, win ? V.win : V.again,
-          tailAfter("As you wish"), live);
-      });
+      if (win) return;
+      CameraShake.send(player.getPacketSender(), "atmospheric", ...DRUNK_SHAKE);
+      contest.shaking = true;
+    });
+    step(win ? SCENE.WIN_TALK : SCENE.LOSS_TALK, () => {
+      contest.drinking = false;
+      ctx.release(player);
+      const live = npc?.isRegistered?.() === true ? npc : null;
+      contest.chat.speak(() => ctx.play(player, npcId, win ? V.win : V.again, tailAfter("As you wish"), live));
     });
     return true;
   }
 
   /** Live ignores Talk-to on Manni while the contest plays (1002236 t5839). */
   function blockTalkWhileDrinking(event) {
-    if (!isManni(event.npcId) || !drinking.get(event.player)) return;
+    if (!isManni(event.npcId) || !isDrinking(event.player)) return;
     event.handled = true;
   }
 
@@ -215,7 +259,11 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
       const npc = event.npc;
       event.after = () => startDrinking(player, npc, npcId);
     } else if (text.startsWith("Come back if'n you fanshy a rematch!")) {
-      event.before = () => player.getPacketSender().sendCameraReset();
+      event.before = () => {
+        // The camera is still again as he goes on.
+        const contest = contests.get(player);
+        if (contest) leaveContest(player, contest);
+      };
     } else if (text.startsWith("I jusht can't (hic) believe it!")) {
       // Live sends it as this line opens; the trial is passed on its continue (KrSm12).
       event.before = () => {
@@ -233,7 +281,7 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
     winMenu.delete(player);
     if (text !== "no") return;
     event.end = true;
-    ctx.later(player, 1, () => ctx.play(player, npcId, V.again, noOption));
+    ctx.play(player, npcId, V.again, noOption);
   }
 
   /** The again talk's "No" branch, from its player line. */
@@ -279,7 +327,7 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
 
   // ---- The keg on the table ------------------------------------------------------------------
 
-  /** The keg respawns at once (t3262 obj_del + obj_add in one tick). Ours: one tick. */
+  /** The keg respawns at once (t3262 obj_del + obj_add in one tick). Ours: two ticks later, as the respawn task runs. */
   function kegSpawn() {
     return [{ id: I.KEG_OF_BEER, location: { ...KEG_TILE }, amt: 1, respawn: 1, members: true }];
   }
@@ -288,7 +336,8 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
     if (event.groundItemId !== I.KEG_OF_BEER) return;
     const { x, y, z } = event.location;
     if (x !== KEG_TILE.x || y !== KEG_TILE.y || z !== KEG_TILE.z) return;
-    if (!ctx.held(event.player, I.KEG_OF_BEER)) return;
+    // Wiki: one left in the bank counts too.
+    if (!ctx.owns(event.player, I.KEG_OF_BEER)) return;
     event.handled = true;
     event.player.sendMessage(MSG.haveKeg);
   }
@@ -338,6 +387,8 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
       const index = list.indexOf(token);
       if (index < 0) return;
       list.splice(index, 1);
+      // Ours: it waits for one who is dying.
+      if (player.getHitpoints() <= 0 || player.isDyingReturn()) return lightFuse(player);
       if (!ctx.held(player, I.LIT_STRANGE_OBJECT)) return;
       ctx.take(player, I.LIT_STRANGE_OBJECT, 1);
       player.sendMessage(MSG.exploded);
@@ -355,12 +406,41 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
     if (event.objectId !== PIPE || !ctx.inRellekka(event.player)) return false;
     const { player } = event;
     if (!ctx.held(player, I.LIT_STRANGE_OBJECT)) return;
+    // The message and the player's line (t5697); the bang waits for the keg switch.
+    placed(player, branch("8t8UoA"));
+    return true;
+  }
+
+  /**
+   * The pipe's own Put-inside (rsprox.com b1a6e22d t2384-2386, 1ceb8397 t2236-2238): the reach a tick after
+   * the player turns to it, then a tick later the object goes, with "in the pipe" for "into the pipe".
+   */
+  function putInside(event) {
+    const { player } = event;
+    if (event.objectId !== PIPE || !ctx.inRellekka(player) || !ctx.held(player, I.LIT_STRANGE_OBJECT)) return false;
+    if (placing.has(player)) return true; // one click, one object
+    placing.add(player);
+    ctx.later(player, 2, () => placing.delete(player));
+    ctx.laterHere(player, 1, () => {
+      player.performAnimation(new Animation(SEQ_PUT_INSIDE));
+      ctx.laterHere(player, 1, () => {
+        if (!ctx.held(player, I.LIT_STRANGE_OBJECT)) return;
+        placed(player, clickedBranch);
+      });
+    });
+    return true;
+  }
+
+  /** The lit object's branch, with the click's own message. */
+  function clickedBranch(steps) {
+    return branch("8t8UoA")(steps).map((step) => (step.type === "message" ? { ...step, text: MSG.putInside } : step));
+  }
+
+  function placed(player, steps) {
     ctx.take(player, I.LIT_STRANGE_OBJECT, 1);
     fuses.get(player)?.shift();
     ctx.setFlag(player, FLAG.FIRECRACKER);
-    // The message and the player's line (t5697); the bang waits for the keg switch.
-    ctx.play(player, MANNI_ID, V.distraction, branch("8t8UoA"));
-    return true;
+    ctx.play(player, MANNI_ID, V.distraction, steps);
   }
 
   /** Wiki: anything else in the pipe. An unlit strange object keeps "Nothing interesting happens.". */
@@ -385,7 +465,7 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
     player.sendMessage(MSG.bang);
     player.getPacketSender().sendAreaSound(SOUND_EXPLOSION, EXPLOSION_TILE.x, EXPLOSION_TILE.y, EXPLOSION_TILE.z,
       1, 0, EXPLOSION_RANGE);
-    ctx.later(player, 1, () => {
+    ctx.laterStaying(player, 1, () => {
       if (!ctx.held(player, I.LOW_ALCOHOL_KEG) || !ctx.held(player, I.KEG_OF_BEER)) return;
       ctx.take(player, I.LOW_ALCOHOL_KEG, 1);
       ctx.setFlag(player, FLAG.LOW_ALCOHOL);
@@ -511,7 +591,9 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
   }
 
   function logout({ player }) {
-    drinking.delete(player);
+    const contest = contests.get(player);
+    if (contest) endContest(player, contest);
+    placing.delete(player);
     fuses.delete(player);
     winMenu.delete(player);
   }
@@ -537,11 +619,14 @@ module.exports = function attachFremennikTrialsReveller(api, ctx) {
   api.registerDefinitionSource("ground_items", { name: "fremennik-trials-keg", load: kegSpawn });
   api.onGroundItemPickup(takeKeg, { atCast: true });
   api.onNpcInteraction(blockTalkWhileDrinking);
+  holdSceneClicks(api, isDrinking, (player) => endContest(player, contests.get(player)));
+  ctx.watchScene(isDrinking, watchContest);
   api.onCustomEvent("npc-dialogue:menu", poisonMenu);
   api.onItemOnNpc(workmanDrink);
   api.onItemOnItem("Tinderbox", "Strange object", lightStrangeObject);
   api.onItemOnItem("Keg of beer", "Low alcohol keg", kegOnKeg);
   api.onItemOnObject("Lit strange object", "Pipe", placeObject);
+  api.onObjectInteraction("Pipe", { "Put-inside": putInside });
   api.onItemOnObject(placeOther, { fallback: true });
   api.onPlayerLogin(login);
   api.onPlayerLogout(logout);

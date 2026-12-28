@@ -16,6 +16,36 @@ them up then. In an rsprox capture (rev 243, Edgeville Dungeon chaos druids, #69
 druid to another (tick 192); the new one cast on them at 193, and the first kept following them, was beside them
 at 198 and gave up at 199.
 
+## Players fighting players
+
+In single-way combat an attack holds both players (Wiki: [PJ timer](https://oldschool.runescape.wiki/w/PJ_timer),
+[PvP world](https://oldschool.runescape.wiki/w/PvP_world)): the one attacked, and the one attacking, hit back or not.
+Nobody else may attack either of them for 20 ticks in the Wilderness, singles-plus included, or 16 on a PvP world
+(`Combat.pvpPjTimerMs`, `Combat.holdsOffPvp`). Every hit starts it again, a kill's too.
+
+- Somebody who has not been hit back may still turn on another player.
+- When the player attacked stands in multi-combat, the attacker in single-way is not held until they hit back.
+- Whoever is already fighting the attacker goes on, player or monster: a fight that comes out of multi-combat is not
+  ended by a hold on somebody else. For players that is the last one to hit them, a 0 included, for as long as the timer
+  runs from that hit; a monster's hit since does not change it.
+- A swing at a monster ends the attacker's hold (Jagex, PJ Timer Beta & Chat Changes, 1 December 2021): "if Player A
+  should attack the NPC themselves in this time, the PJ Timer will be removed".
+- In Bounty Hunter and Deadman only the player attacked is held (`pvp:pj-timer` answers `both: false`). For Deadman that
+  is our choice: the Wiki's PJ timer page and Jagex's newest post (Deadman: Annihilation, 10 November 2025) support it;
+  Chambers of Xeric (5 January 2017), Poll 70 (30 April 2020) and Deadman: Armageddon - First Look (21 May 2024) lean the
+  other way (docs/deadman-mode-preparation.md, "PJ timer").
+- Anywhere else players may fight, only the player attacked is held, for 10 ticks as before.
+
+Ours, where the Wiki says nothing:
+
+- The attacker is held from the swing, not from when the first arrow or spell lands.
+- Someone who has attacked two players may be hit back by both.
+- In singles-plus a monster may still attack the attacker (below).
+- Attacking a monster with a cannon, or with a special that is no swing, ends the attacker's hold too, and so does
+  hurting one with dynamite(p).
+
+No recording shows a third player trying it.
+
 An aggressive NPC that has taken a player but not hit them yet holds them in single-way combat for 8 ticks
 (the PJ timer's length), so a second one doesn't take them while the first walks in (`NpcAggression`). Ours: no
 recording shows the walk-in window (the druids' Bind lands on its cast tick); this reads the Wiki's single-way

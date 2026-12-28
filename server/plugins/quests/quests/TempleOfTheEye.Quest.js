@@ -4625,6 +4625,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     varbitId: VARBIT_TOTE,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleLengthMs: 9955,
+    scrollItemZoom: 400,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.RUNECRAFTING.getIndex(), amount: 5000, label: "Runecraft" }],
     // The scroll, its model and jingle as captured.

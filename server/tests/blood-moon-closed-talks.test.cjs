@@ -122,8 +122,8 @@ const TALKS = {
       const f = besieged(t, "bridge", [3168, 7855, 1]);
       f.player.setAttribute(`${Q}siege-defence`, null);
       await h.dispatch(f, { type: "object_option", id: h.core.ObjectIdentifiers.DOORS_46, x: 3167, y: 7860, clickType: 1 });
-      until(f, () => at(f) === "2975,7687,0");
-      f.player.setAttribute(`${Q}siege-defence`, { ...f.player.getAttribute(`${Q}siege-defence`), integrity: 0, qualified: true });
+      until(f, () => at(f) === "2975,7682,0");
+      f.player.setAttribute(`${Q}siege-defence`, { ...f.player.getAttribute(`${Q}siege-defence`), shots: 3, qualified: true, hp: Array(8).fill(0) });
       until(f, () => text(f));
       return f;
     },

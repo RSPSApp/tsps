@@ -61,6 +61,11 @@ const CASES = [
     message: "It looks about as open as it's ever going to be.", box: false, sound: null },
   { loc: "vmq1_prisondoor", at: [3205, 3471, 2], from: [3205, 3472, 2],
     message: "The gate is securely locked.", box: true, sound: LOCKED_SOUND },
+  // Sophanem's boarded-up west gate, from the recorded stop tile and from its other tile (rsprox 331 ticks 14796-14798).
+  { loc: "contact_barricade", at: [3265, 2784, 0], from: [3266, 2784, 0],
+    message: "The gates are securely boarded up. There's no way through.", box: true, sound: null, delay: 1 },
+  { loc: "contact_barricade", at: [3265, 2784, 0], from: [3266, 2785, 0],
+    message: "The gates are securely boarded up. There's no way through.", box: true, sound: null, delay: 1 },
 ];
 
 let core;
@@ -220,6 +225,8 @@ const ROUTES = [
   { loc: "frisb_abode_door_locked", at: [2347, 3801, 0], from: [2349, 3801, 0], end: [2348, 3801], tick: 1 },
   { loc: "fortis_door_l_locked", at: [1500, 3223, 0], from: [1500, 3221, 0], end: [1500, 3222], tick: 1 },
   { loc: "fai_varrock_resting_broken_door", at: [3152, 3403, 0], from: [3154, 3403, 0], end: [3152, 3403], tick: 1, face: null },
+  // rsprox 331: the last step onto 3266,2784 on tick 14796, the turn on 14797, the box on 14798.
+  { loc: "contact_barricade", at: [3265, 2784, 0], from: [3267, 2784, 0], end: [3266, 2784], tick: 2 },
 ];
 
 for (const r of ROUTES) {

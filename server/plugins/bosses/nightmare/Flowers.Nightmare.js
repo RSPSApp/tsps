@@ -148,9 +148,9 @@ function processPlayer(fight, player) {
     const amount = Common.randomInt(1, flowers.maxHit);
     fight.at(1, () => {
       if (!player.isRegistered()) return;
-      Common.damage(player, amount, fight);
-      CombatAchievements.imperfect(fight, player, "got hit by a corpse flower.");
-      fight.healShield(amount * 2);
+      const dealt = Common.damage(player, amount, fight);
+      if (dealt > 0) CombatAchievements.imperfect(fight, player, "got hit by a corpse flower.");
+      fight.healShield(dealt * 2);
     });
   }
 }

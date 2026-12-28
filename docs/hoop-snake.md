@@ -20,6 +20,36 @@ stunned snake up, and then rolls or releases the hoop snake item (21624).
 
 The recordings have 11 stuns and 17 misses in 28 blunt attempts.
 
+## Tar Bubbles in the way
+
+A rolled snake turns Tar Bubbles (7801) into the Passive Tar Monster (7805), which stands still and does
+nothing for 22 ticks, then is Tar Bubbles again where it lies (708 2471 -> 2493; the emerged monster's
+stun lasts as long, 709 91 -> 113, 710 435 -> 457). One of the five recorded stuns ended after 23.
+
+Two animations go with it, both on the monster itself:
+
+- `fossil_npc_lavabeast_spawn` (7675): on the Tar Bubbles on the roll tick, so they rise as the snake
+  gets there. The client delay is 180 at 708 2464 and 210 at 708 3150, which is 30 for each tile up to
+  the last one within one square of them (the 6th and the 7th). Only these two stuns of bubbles are
+  recorded, so that rule rests on them. An emerged monster gets no animation at the roll.
+- `fossil_npc_lavabeast_despawn` (7676): two ticks before it is bubbles again, in all five recorded stuns
+  (708 2491, 3175, 3184; 709 111; 710 455). That is 20 ticks after the stun, 21 in the one that lasted 23. Nothing more is sent when it turns back.
+
+The snake is on its Nth tile on tick 2N - 1, and catches a monster whose own (south-west) tile is within
+one square of it. That gives all five recorded stuns:
+
+| roll | monster at the roll | its tile | first tile within one square | stunned after |
+| --- | --- | --- | --- | --- |
+| 710 434, north from 3677, 3768 | emerged (7804) | 3676, 3769 | 1st | 1 tick |
+| 708 3150, east from 3672, 3744 | emerged (7804) | 3676, 3744 | 3rd | 5 ticks |
+| 708 2464, south from 3683, 3753 | Tar Bubbles (7801) | 3683, 3748 | 4th | 7 ticks |
+| 709 82, south from 3683, 3752 | emerged (7804) | 3683, 3746 | 5th | 9 ticks |
+| 708 3150, the same roll | Tar Bubbles (7801) | 3680, 3745 | 7th | 13 ticks |
+
+The three rolls that stunned nothing (708 1866, 2249, 3475) pass no monster that closely. Whom the snake
+catches is settled at the roll: varbit 252 (`fossil_activity_stuntarmonster`) goes to 1 then (708 2464),
+and those bubbles had moved a square by the time they were stunned.
+
 ## From the Wiki
 
 [Hoop Snake](https://oldschool.runescape.wiki/w/Hoop_Snake): a stun lasts about 10 ticks.
@@ -29,6 +59,8 @@ ticks.
 [Hoop snake (item)](https://oldschool.runescape.wiki/w/Hoop_snake_(item)): Roll and Release. The
 snake can be rolled anywhere, not only on Fossil Island. With a full inventory, the item "can
 appear on the ground".
+Both pages say the roll goes up to 6 tiles. The recorded rolls end 7 squares away, and the code
+follows the recordings.
 
 ## Ours
 
@@ -39,6 +71,5 @@ appear on the ground".
 
 ## Not built
 
-- A rolled snake stunning the Tar Monsters it hits. The recordings show tar monsters turning
-  passive (`fossil_tarmonster_passive`, 7805) after a roll at them. The Tar Swamp's tar monsters
-  have no plugin yet.
+- The Tar Monster (7804) that comes out of its bubbles when a player steps near. So its own stun is not
+  built either: 7679, spotanim 80 at height 150 and area sound 2727 (708 3155, 709 91, 710 435).

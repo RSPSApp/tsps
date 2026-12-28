@@ -170,14 +170,16 @@ const REACHES_FLYERS = /halberd|salamander|swamp lizard/;
 
 /**
  * Kree'arra, his bodyguards and the aviansies fly (`flying` in the data): only a halberd or salamander reaches them in
- * melee, also with a special that deals magic damage, as the Voidwaker's (Wiki, Kree'arra). Armadyl's spiritual warriors,
+ * melee, also with a special that deals magic damage, as the Voidwaker's (Wiki, Kree'arra), and the eldritch nightmare
+ * staff's without an autocast spell (`reachesFlyers`, the special's own answer). Armadyl's spiritual warriors,
  * rangers and mages don't fly, and "can now be hit with all melee attacks" (Wiki, each page's changes, 25 June 2025).
  */
 function deniesMelee(attacker, target, method) {
   if (!attacker?.isPlayer?.() || !target?.isNpc?.()) return null;
   const id = target.getId();
   const faction = Common.factionForNpc(id);
-  if (!faction?.flying?.some(([lo, hi]) => id >= lo && id <= hi) || method?.type?.() !== Common.core.CombatType.MELEE) return null;
+  if (!faction?.flying?.some(([lo, hi]) => id >= lo && id <= hi)) return null;
+  if (method?.type?.() !== Common.core.CombatType.MELEE && method?.reachesFlyers?.(attacker) !== false) return null;
   const { Equipment, ItemDefinition } = Common.core;
   const weapon = attacker.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() ?? -1;
   const name = weapon > 0 ? ItemDefinition.forId(weapon)?.getName?.()?.toLowerCase?.() ?? "" : "";

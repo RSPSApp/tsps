@@ -25,7 +25,8 @@ export type PlayerDesignControllerDeps = {
     getSeqFrameLoader: () => SeqFrameLoader | undefined;
     getBasTypeLoader: () => BasTypeLoader | undefined;
     getSkeletalSeqLoader: () => SkeletalSeqLoader | undefined;
-    varManager: VarManager;
+    // The cache builds VarManager after this controller, so each use reads the live manager.
+    getVarManager: () => VarManager | undefined;
     widgetManager: WidgetManager;
     playerEcs: PlayerEcs;
     getControlledPlayerServerId: () => number;
@@ -144,8 +145,8 @@ export class PlayerDesignController {
             if (len <= 0) return false;
             let v = (colors[idx] ?? 0) | 0;
             if (idx === SKIN_COLOUR_ROW) {
-                // Skin's Halloween colours (8-11) are offered only once the server's varbits unlock them.
-                v = stepSkinColour(v, dir, (varbit) => this.deps.varManager?.getVarbit?.(varbit) ?? 0);
+                // Skin's Halloween colours (8-11) and red (13) are offered only once the server's varbits unlock them.
+                v = stepSkinColour(v, dir, (varbit) => this.deps.getVarManager()?.getVarbit?.(varbit) ?? 0);
             } else {
                 v = (v + (dir === 1 ? 1 : -1) + len) % len;
             }
@@ -168,7 +169,7 @@ export class PlayerDesignController {
                 pa.kits = defKits.slice(0, 7).map((n) => Number(n) | 0);
             }
             // Mirror gender into player_design_bodytype for CS2 UI (script3755) and other scripts.
-            this.deps.varManager?.setVarbit?.(VARBIT_PLAYER_DESIGN_BODYTYPE, newGender);
+            this.deps.getVarManager()?.setVarbit?.(VARBIT_PLAYER_DESIGN_BODYTYPE, newGender);
             return was !== newGender;
         };
 
@@ -301,7 +302,7 @@ export class PlayerDesignController {
                     seqTypeLoader: this.deps.getSeqTypeLoader(),
                     seqFrameLoader: this.deps.getSeqFrameLoader(),
                     skeletalSeqLoader: this.deps.getSkeletalSeqLoader(),
-                    varManager: this.deps.varManager,
+                    varManager: this.deps.getVarManager(),
                     basTypeLoader: this.deps.getBasTypeLoader(),
                 });
             } catch {}
@@ -309,7 +310,7 @@ export class PlayerDesignController {
 
         // Keep the bodytype varbit in sync with current gender for CS2 state (A/B buttons).
         if ((pa.gender | 0) !== gender) {
-            this.deps.varManager?.setVarbit?.(
+            this.deps.getVarManager()?.setVarbit?.(
                 VARBIT_PLAYER_DESIGN_BODYTYPE,
                 (pa.gender | 0) === 1 ? 1 : 0,
             );
@@ -348,7 +349,7 @@ export class PlayerDesignController {
     private syncPlayerDesignAppearanceToUi(pa: PlayerAppearance): void {
         // Expose gender to CS2 (A/B button state uses player_design_bodytype varbit).
         try {
-            this.deps.varManager?.setVarbit?.(14021, ((pa.gender ?? 0) | 0) === 1 ? 1 : 0);
+            this.deps.getVarManager()?.setVarbit?.(14021, ((pa.gender ?? 0) | 0) === 1 ? 1 : 0);
         } catch {}
 
         // Keep the model widget fed even if the local ECS player isn't spawned yet.

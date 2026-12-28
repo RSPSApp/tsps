@@ -17,7 +17,8 @@
  * order first: a total level, worn items (any one set), an item used on the loc once before (a
  * rope tied to the Elid crevice), a completed quest (`quest`: the Prifddinas gates, Dorgesh-Kaan's doors),
  * a started quest (`questStarted`: the Troll Stronghold's roof ladder),
- * a skill level or a Slayer task (`skill`, `slayerTask`: Araxxor's lair). The first one the player lacks plays its refusal: a
+ * a skill level or a Slayer task (`skill`, `slayerTask`: Araxxor's lair), no pet "following" or in the "pack"
+ * (`noPet`: the stairs into Harmony's flooded tunnel). The first one the player lacks plays its refusal: a
  * game message, a message box, or an NPC's line.
  *
  * A loc whose option asks first (`ask`: "Climb out of the window?") shows the game's question and
@@ -499,7 +500,23 @@ function meets(player, entry, requirement) {
   if (requirement.questStarted !== undefined) return questStarted(player, requirement.questStarted);
   if (requirement.skill !== undefined) return player.getSkillManager().getCurrentLevel(core.Skill[requirement.skill.toUpperCase()]) >= requirement.atLeast;
   if (requirement.slayerTask !== undefined) return onSlayerTask(player, requirement.slayerTask);
+  if (requirement.noPet === "following") return !petFollows(player);
+  if (requirement.noPet === "pack") return !petInPack(player);
   return true;
+}
+
+/** Whether a pet follows the player, as the Pets plugin answers. */
+function petFollows(player) {
+  const query = { player, pet: null };
+  pluginApi.emitCustomEvent("pets:current", query);
+  return query.pet != null;
+}
+
+/** Whether the player carries a pet, as the Pets plugin lists them. */
+function petInPack(player) {
+  const query = { pets: [] };
+  pluginApi.emitCustomEvent("pets:definitions", query);
+  return query.pets.some(({ itemId }) => player.getInventory().contains(itemId));
 }
 
 /** Whether the player's Slayer task is one of `names` (araxyte or spider), as the Slayer plugin answers. */

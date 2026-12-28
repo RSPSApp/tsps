@@ -48,7 +48,7 @@ function player({ hunter = 99, unlocked = true, held = [] } = {}) {
     setAttribute: (k, v) => attributes.set(k, v),
     sendMessage: (m) => sent.messages.push(m),
     getPacketSender: () => ({ sendInterfaceRemoval: () => {} }),
-    getSkillManager: () => ({ getMaxLevel: () => hunter, getCurrentLevel: () => hunter, addExperiences: (skill, xp) => { p.xp = (p.xp ?? 0) + xp; } }),
+    getSkillManager: () => ({ getMaxLevel: () => hunter, getCurrentLevel: () => hunter, getExperience: () => 0, addExperiences: (skill, xp) => { p.xp = (p.xp ?? 0) + xp; } }),
     getDialogueManager: () => ({ startDialogues: (chain) => sent.dialogues.push(chain) }),
     getInventory: () => ({
       contains: (id) => (items.get(id) ?? 0) > 0,

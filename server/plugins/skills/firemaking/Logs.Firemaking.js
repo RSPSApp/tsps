@@ -34,7 +34,6 @@ const LIGHT_ATTEMPT_INTERVAL_TICKS = 4;
 const FIRST_LIGHT_ROLL_TICKS = 3;
 const FIRE_CATCH_DELAY_TICKS = 1;
 const TEND_INTERVAL_TICKS = 9;
-const MAX_ACTION_DISTANCE = 25;
 // Ground logs are "Take" (op3) and "Light" (op4) in the cache.
 const LIGHT_GROUND_OPTION = 4;
 
@@ -169,22 +168,16 @@ function grantFiremakingLogXp(player, log, bow = false) {
   pluginApi.emitCustomEvent("firemaking:success", { player, skill: Skill.FIREMAKING, itemId: log.itemId, bow: bow === true });
 }
 
-function dropAshes(player, location) {
-  if (
-    !player ||
-    typeof player.getUsername !== "function" ||
-    typeof player.getPrivateArea !== "function"
-  ) {
+function dropAshes(player, location, area) {
+  // An area that has closed took its fires with it.
+  if (typeof player?.getUsername !== "function" || area?.isDestroyed()) {
     return;
   }
-  const existingAshes = ItemOnGroundManager.getGroundItem(
-    player.getUsername(),
-    ItemIds.ASHES,
-    location,
-    player.getPrivateArea()
-  );
-  if (!existingAshes) {
-    ItemOnGroundManager.registerLocation(player, new Item(ItemIds.ASHES, 1), location);
+  // Only the player's own ashes count: another player's on the tile are not theirs, and an Ironman may not take them.
+  const lying = ItemOnGroundManager.ownedBy(player.getUsername()).some((stack) => stack.getItem().getId() === ItemIds.ASHES
+    && stack.getPosition().equals(location) && stack.getPrivateArea() === area);
+  if (!lying) {
+    ItemOnGroundManager.registerLocation(player, new Item(ItemIds.ASHES, 1), location, area);
   }
 }
 
@@ -357,7 +350,8 @@ function burnOut(object, state) {
   state.expired = true;
   ObjectManager.deregister(object, true);
   if (state.baseObject) ObjectManager.register(state.baseObject, true);
-  dropAshes(state.ownerPlayer, state.location);
+  // Where the fire burnt, wherever its player has gone since.
+  dropAshes(state.ownerPlayer, state.location, state.privateArea);
 }
 
 /** "firemaking:burn-out" { object }: a fire whose tile is needed burns down at once, with its ashes. */
@@ -848,7 +842,7 @@ function handleItemOnItem(event, activeSessions) {
 }
 
 function handleItemOnGroundItem(event, activeSessions) {
-  const { player, inventoryItemId, groundItemId, location } = event;
+  const { player, inventoryItemId, groundItem, groundItemId, location } = event;
   if (inventoryItemId !== TINDERBOX_ID) {
     return;
   }
@@ -858,43 +852,24 @@ function handleItemOnGroundItem(event, activeSessions) {
     return;
   }
 
-  if (
-    Math.abs(player.getLocation().getX() - location.x) > MAX_ACTION_DISTANCE ||
-    Math.abs(player.getLocation().getY() - location.y) > MAX_ACTION_DISTANCE
-  ) {
-    player.getMovementQueue().reset();
+  // The log that was clicked, when the player may take it: never another on its tile.
+  if (!ItemOnGroundManager.canOperate(player, groundItem, ItemOnGroundManager.takeOperation(groundItemId))) {
     return;
   }
 
-  const position = new Location(location.x, location.y, location.z);
-  player.getMovementQueue().walkToGroundItem(position, () => {
-    // A trade that opened, a teleport or a death on the way ends the use, as for a log's own Light.
-    if (player.busy()) return;
-    // The player's own log before anybody else's, as their Take picks it.
-    const groundItem = ItemOnGroundManager.getOperableGroundItem(
-      player,
-      groundItemId,
-      position,
-      ItemOnGroundManager.takeOperation(groundItemId)
-    );
-    if (!groundItem) {
-      return;
-    }
-
-    event.handled = true;
-    player.setPositionToFace(position);
-    if (!mayBurn(player, groundItem)) return;
-    startFiremakingAttempt(
-      player,
-      log,
-      {
-        mode: SESSION_MODE.GROUND,
-        location: position,
-        groundItem,
-      },
-      activeSessions
-    );
-  });
+  // A refusal says why itself.
+  event.handled = true;
+  if (!mayBurn(player, groundItem)) return;
+  startFiremakingAttempt(
+    player,
+    log,
+    {
+      mode: SESSION_MODE.GROUND,
+      location: new Location(location.x, location.y, location.z),
+      groundItem,
+    },
+    activeSessions
+  );
 }
 
 function handleGroundItemLight(event, activeSessions) {

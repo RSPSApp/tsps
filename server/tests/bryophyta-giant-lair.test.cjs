@@ -26,7 +26,7 @@ const core = {
   Projectile: {},
   Item,
   Location,
-  RegionManager: { blocked: () => false },
+  RegionManager: { canMoveIsBlocked: () => true },
   World: { getProcessCycle: () => 1000 },
   Equipment: { WEAPON_SLOT: 3 },
   ItemDefinition: { forId: (id) => ({ getName: () => (id === 1351 ? "Bronze axe" : id === 7409 ? "Magic secateurs" : "Abyssal whip") }) },

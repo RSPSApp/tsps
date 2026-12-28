@@ -90,7 +90,7 @@ function createCaptain(api, { stageOf, advance }) {
       player.sendMessage(BANKED_LINE);
     } else if (player.getInventory().isFull()) {
       player.sendMessage(NO_SPACE_LINE);
-      ItemOnGroundManager.registerLocation(player, new api.core.Item(Item.METAL_KEY, 1), npc.getLocation().clone());
+      ItemOnGroundManager.registerLocation(player, new api.core.Item(Item.METAL_KEY, 1), npc.getLocation().clone(), npc.getPrivateArea());
     } else {
       player.getInventory().adds(Item.METAL_KEY, 1);
       player.sendMessage(KEY_LINE);

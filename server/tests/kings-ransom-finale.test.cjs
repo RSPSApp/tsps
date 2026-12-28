@@ -82,6 +82,10 @@ test("the fortress wall opens for a Black Knight and nobody else", async (t) => 
   wear(heraldic, { ...BLACK, helm: HERALDIC_HELM });
   await push(heraldic);
   assert.equal(h.shown(heraldic)?.text, "Hey, what are you doing? You can't go in there.");
+  const robed = actor(t, 75, [3016, 3516, 0]);
+  wear(robed, { helm: 1017, body: 426, legs: 428 });
+  await push(robed);
+  assert.equal(h.shown(robed)?.text, "Hey, what are you doing? You can't go in there.", "robes pass on permanent Deadman alone");
   const knight = h.spawn(plain, 4331, [3014, 3516, 0]);
   await h.continueLine(plain);
   await push(plain);

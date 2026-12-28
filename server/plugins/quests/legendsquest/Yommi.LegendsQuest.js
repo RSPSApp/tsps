@@ -387,7 +387,7 @@ function register(api, common) {
 
   function replacePole(player, tile) {
     ownLocs.show(player, LOC.TOTEM_POLE_GOOD, tile, { ticks: TICKS.POLE });
-    common.mesbox(player, TEXT.POLE_REPLACE, () => common.later(player, 1, () => {
+    common.mesbox(player, TEXT.POLE_REPLACE, () => common.after(player, 1, () => {
       if (common.stage(player) >= STAGE.REPLACED || !common.has(player, ITEM.YOMMI_TOTEM)) return;
       common.take(player, ITEM.YOMMI_TOTEM, 1);
       common.advance(player, STAGE.REPLACED);

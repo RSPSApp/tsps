@@ -689,7 +689,8 @@ module.exports = function registerTheHeartOfDarknessQuest(api) {
   }
 
   function handleStatementBoxes(event) {
-    if (event.stepId === "hod-slept" || event.stepId === "hod-departed") {
+    // Nq0dbp: "Amoxliatl banishes you from Tapoyauik.", a messagebox live (rsprox 1140 tick 7693, 1695 tick 4934).
+    if (event.stepId === "hod-slept" || event.stepId === "hod-departed" || event.stepId === "Nq0dbp") {
       event.handled = true;
       event.box = { statement: true };
     }

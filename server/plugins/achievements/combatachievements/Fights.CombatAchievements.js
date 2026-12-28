@@ -5,7 +5,7 @@
  * player and an NPC to the NPC's death it keeps, per player:
  *   - every hit the player dealt: tick, combat type, melee attack type, special attack, weapon
  *   - every hit the player took, from any NPC: tick, the NPC, its combat type, the damage
- *   - the killing blow and the player's prayers when it landed
+ *   - the killing blow, the damage that took the last hitpoint, and the player's prayers when it landed
  * and, per NPC, which player last lowered its Defence.
  * Only NPCs with rules are tracked, and hits taken only while the player is in such a fight: every
  * other hit in the world would otherwise cost something, and the history grew for as long as a
@@ -24,6 +24,7 @@
 const Data = require("./Data.CombatAchievements");
 const Progress = require("./Progress.CombatAchievements");
 const Derived = require("./DerivedRules.CombatAchievements");
+const { attackWeaponId } = require("../../combat/effects/AttackWeapon");
 
 const MELEE_ATTACK_TYPES = ["stab", "slash", "crush"];
 /** The protection prayer that blocks each combat type (PrayerHandler names). */
@@ -39,6 +40,8 @@ const fights = new WeakMap();
 const taken = new WeakMap();
 /** player -> the last tick they hit, or were hit by, an NPC with rules. */
 const lastFought = new WeakMap();
+/** HitDamage -> { player, blow }: the damage of a player's hit that is queued, and what would be their killing blow. */
+const queued = new WeakMap();
 /** npc -> { level, by }: its Defence when last seen, and the player who last lowered it. */
 const defence = new WeakMap();
 /** NPC name (lower case) -> [{ task, test }]. */
@@ -83,16 +86,6 @@ function combatTypeName(hit) {
   const type = hit?.getCombatType?.();
   if (typeof type === "number") return String(core?.CombatType?.[type] ?? "").toUpperCase();
   return String(type ?? "").toUpperCase();
-}
-
-/**
- * Whether this hit kills the NPC. A resolved hit's damage is queued, not yet taken (HitQueue
- * applies it after the hit resolves), so it kills when the queued damage reaches the hitpoints.
- */
-function lethal(npc) {
-  const hitpoints = Number(npc.getHitpoints?.() ?? 1);
-  const queued = Number(npc.getCombat?.()?.getHitQueue?.()?.getQueuedDamage?.() ?? 0);
-  return hitpoints <= queued;
 }
 
 function weaponId(player) {
@@ -196,7 +189,22 @@ function prayersOf(player) {
   return active;
 }
 
-/** onCombatHitResolved: damage taken from NPCs, and the blow that kills an NPC. */
+/** What a player's fight notes when poison, venom, a rebound or somebody else took the last hitpoint. */
+const NOT_THEIRS = { type: "", special: false, weapon: -1 };
+
+/**
+ * "combat:damage-applied" { target, hit }: damage has landed. What takes an NPC's last hitpoint is the killing blow for
+ * everyone in its fight. This is not known as a hit resolves: its damage is only queued then, beside poison's and others'.
+ */
+function damageApplied({ target, hit }) {
+  if (!isNpc(target) || target.getHitpoints() > 0 || !(hit?.getHealthLost?.() > 0)) return;
+  const dealt = queued.get(hit);
+  for (const [player, record] of fights.get(target) ?? []) {
+    record.killingBlow = { ...(dealt?.player === player ? dealt.blow : NOT_THEIRS), tick: tick(), prayers: prayersOf(player) };
+  }
+}
+
+/** onCombatHitResolved: damage taken from NPCs, and a player's hit on one, whose damage is still to land. */
 function onHitResolved({ attacker, target, hit }) {
   if (isPlayer(target) && isNpc(attacker) && watched(attacker)) noteDefence(attacker, target);
   if (isPlayer(attacker) && isNpc(target) && watched(target)) noteDefence(target, attacker);
@@ -221,17 +229,18 @@ function onHitResolved({ attacker, target, hit }) {
     taken.set(target, log);
     return;
   }
-  if (isPlayer(attacker) && isNpc(target) && watched(target) && lethal(target)) {
-    const fight = recordFor(attacker, target);
-    // Only the first lethal blow: a later hit landing on the same tick hits a dead NPC.
-    if (fight.killingBlow) return;
-    fight.killingBlow = {
+  if (isPlayer(attacker) && isNpc(target) && watched(target)) {
+    const fight = fights.get(target)?.get(attacker);
+    const damages = (hit?.getHits?.() ?? []).filter((damage) => damage.getDamage() > 0);
+    if (!fight || damages.length === 0) return;
+    const blow = {
       tick: tick(),
       type: combatTypeName(hit),
       special: fight.dealt.at(-1)?.special ?? false,
-      weapon: weaponId(attacker),
+      weapon: attackWeaponId(hit, attacker),
       prayers: prayersOf(attacker),
     };
+    for (const damage of damages) queued.set(damage, { player: attacker, blow });
   }
 }
 
@@ -350,8 +359,8 @@ function judge(npc, byPlayer, list, event, loweredBy) {
   }
 }
 
-/** An Echo boss's fight, or a quest's own (Kills.CombatAchievements.js), finishes no task here. */
-const uncounted = (npc) => !!npc?.getAttribute?.("echo-boss:encounter") || npc?.getAttribute?.("combat-achievements:quest-kill") === true;
+/** An Echo boss's fight finishes no task here. */
+const uncounted = (npc) => !!npc?.getAttribute?.("echo-boss:encounter");
 
 /** "combat-achievements:felled" { npc }: it has had its killing hit, and its death is still to come (onNpcDeath). */
 function felledNpc({ npc } = {}) {
@@ -386,7 +395,8 @@ module.exports = function attachFights(api) {
   api.onCustomEvent("combat-achievements:felled", felledNpc);
   api.onPlayerDealtDamage(onDealt);
   api.onCombatHitResolved(onHitResolved);
+  api.onCustomEvent("combat:damage-applied", damageApplied);
   api.onCustomEvent("combat:defence-lowered", defenceLowered);
 };
 
-Object.assign(module.exports, { onKill, onFelled, onDealt, onHitResolved, onNpcDeath, summary, rules, _test: { taken, defence } });
+Object.assign(module.exports, { onKill, onFelled, onDealt, onHitResolved, damageApplied, onNpcDeath, summary, rules, _test: { taken, defence } });

@@ -57,6 +57,7 @@ Compared on 23 December 2026.
 | Stats restored on leaving | [Wiki, Exit portal, revision 14843334](https://oldschool.runescape.wiki/w/Exit_portal_(Clan_Wars)?oldid=14843334) | The free-for-all portal's restore, also after logging out or losing the connection |
 | Four members' arenas | Enum 935 | Refused on a free world |
 | Attack isn't the left click on a teammate, "as if you were all wearing the same team cape" | [Update of 24 July 2014](https://oldschool.runescape.wiki/w/Update:F2P_Trial_Expansion_%26_More?oldid=13217193); the cache's `clanwars_teamcape_*` | [The same capes](#teams) |
+| No mithril seeds | [Update of 20 October 2016](https://oldschool.runescape.wiki/w/Update:Halloween_2016?oldid=11842712) | [Refused](https://github.com/RSPSApp/tsps/blob/main/server/docs/mithril-seeds.md#places-without-flowers), here and in the free-for-all |
 | Leaving the chat-channel during a battle needs a right-click | Script 1658 | The client's own script, from `clanwars_myteam` |
 
 ### Left out
@@ -67,7 +68,6 @@ Compared on 23 December 2026.
 | Ammunition, skull and charges after a battle | No source says any of it is given back, so none is |
 | Where fighters land, the two jails and the preparation wall | Not marked in the maps or on the Wiki. The tiles are [TSPS choices](#arenas) |
 | What the PJ timer does | It protects somebody fighting "in single-way combat areas" (enum 932 and the Wiki). Wasteland is all multi-way, by the [update of 26 June 2014](https://oldschool.runescape.wiki/w/Update:Midsummer_Event?oldid=14354395), and no source gives another arena single-way ground, so there is nowhere for it to act |
-| Mithril seeds being blocked | They can't be planted anywhere in TSPS yet, so there is nothing to block |
 | Tournament areas | Not part of the Challenge portal |
 
 ## A battle from start to finish
@@ -255,7 +255,8 @@ level 109 form, with no drops and no Prayer experience
 ([Ghast, revision 15368042](https://oldschool.runescape.wiki/w/Ghast?oldid=15368042)).
 
 - Two ghasts start at 3410,4936 and 3438,4983. Killed ghasts don't return.
-- A ghast's hit that would do damage rots one piece of food instead, or hurts if there is none.
+- A ghast's attack misses 7 times in 10, whatever the player wears. Otherwise it rots one piece of food, or does
+  1 to 3 damage if there is none (Ghast page, which describes ghasts in general).
 - Deaths to a ghast are safe and score nobody a kill.
 
 ## TSPS choices
@@ -270,7 +271,7 @@ No source settles these. A recording of a team battle would replace them.
 | Hill markers | On the square's open tiles only. Ethereal's middle island is narrow and shows seven |
 | Skull timing | First points four ticks after taking it; 100 ticks on the ground before it returns |
 | Symbols | One sprite each, beside it. The traveller lands next to the facing symbol |
-| Ghasts | How many, where they start, that they don't return, and that a hit always rots food |
+| Ghasts | How many, where they start and that they don't return. They stay melee attackers, so Protect from Melee stops the rot and the damage |
 | Watchers | Go to their own team's jail |
 | Place in the team | Kept for 200 ticks after taking the jail's portal, so a 1v1 doesn't end while somebody walks back |
 | Empty sides | A team with nobody left loses. If both are empty, or time ends level, nobody wins |

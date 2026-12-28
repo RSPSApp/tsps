@@ -1,6 +1,8 @@
 const { settleAtShutdown } = require("../QuestShutdown");
 const { landing } = require("../../world/Landing");
 const { hasKey } = require("../../items/KeyAvailability");
+const { ownsAnywhere } = require("../OwnedItems.Quests");
+const CHATHEADS = require("../data/haunted-mine-chatheads.json");
 /**
  * Haunted Mine (members).
  *
@@ -10,41 +12,29 @@ const { hasKey } = require("../../items/KeyAvailability");
  * the mischievous ghost, the water-powered lift, the Treus Dayth fight, the
  * crystal-mine key and the crystal outcrop that completes the quest.
  *
- * Stages live on varp 382 ("hauntedmine" in the cache varp dump; the quest's sibling
- * state is varp 383 "hauntedmine_bits"). The captured 1768.bin route (revision 227.1) and
- * a full rev 243 run pin the stage values:
- *   1 started, 3 crawled through the cart tunnel past the cart (4913; the other tunnels
- *   leave it at 1), 5 lift down, 7 Dayth room, 8 Treus appeared, 9 Treus killed,
- *   10 large door opened with the crystal-mine key, 11 shard cut/complete. Legacy saves
- *   (old mapping 1-8) are migrated once on login under "haunted-mine:schema".
- * The lever/cart/lift sub-state is persisted in the "quest.haunted_mine.bits"
- * attribute and mirrored to the cache varbits in varp 383 (pointspuzzlestarted 2384,
- * levers 2385-2392, liftpoweredonce 2393, liftpowerednow 2394, begincart_fungus 2395,
- * endcart_fungus 2396, heardaboutkey 2397). The track itself is Track.HauntedMine.js.
+ * Stages live on varp 382 ("hauntedmine" in the cache varp dump; the quest's sibling state is varp 383
+ * "hauntedmine_bits"), as recorded:
+ *   1 started, 3 crawled through the cart tunnel past the cart (4913; the other tunnels leave it at 1), 5 lift down,
+ *   7 Dayth room, 8 Treus appeared, 9 Treus killed, 10 large door opened with the crystal-mine key, 11 shard
+ *   cut/complete. Legacy saves (old mapping 1-8) are migrated once on login under "haunted-mine:schema".
+ * The lever/cart/lift sub-state is persisted in the "quest.haunted_mine.bits" attribute and mirrored to the cache
+ * varbits in varp 383 (pointspuzzlestarted 2384, levers 2385-2392, liftpoweredonce 2393, liftpowerednow 2394,
+ * begincart_fungus 2395, endcart_fungus 2396, heardaboutkey 2397). The track itself is Track.HauntedMine.js, Treus's
+ * fight Encounter.HauntedMine.js, and Talk.HauntedMine.js ends a talk whose player has left it.
  *
- * Rewards per the OSRS Wiki: 2 Quest points, 22,000 Strength XP, a salve shard cut
- * from the outcrop, and the ability to make the Salve amulet (access to the crystal
- * shortcut and Tarn's Lair, noted in the reward lines).
+ * Rewards per the OSRS Wiki: 2 Quest points, 22,000 Strength XP, a salve shard cut from the outcrop, and the ability
+ * to make the Salve amulet.
  *
- * Source: OSRS Wiki, "Haunted Mine", "Abandoned Mine" and "Haunted Mine/Quick guide";
- * the words are the "Haunted Mine" wiki transcript page.
- *
- * Captured presentation: the interface 144 cart run with actors 3610 and camera tracks,
- * Treus spawn at 2788,4458 (sequence 1437) and the ghost at 2802,4516 walking to the valve.
+ * The recordings followed are in docs/quests/haunted-mine/README.md, with what none of them shows.
  *
  * Gaps:
- * - Only one derailment (CRASH_H, sink 37_47) and the success run are captured; the other
- *   sinks are placed by the Wiki diagram, and the cart that comes back to the start uses
- *   the Wiki's message with the captured panel/camera pattern.
- * - The flooded chamber is walked across normally (captured route). Cache 241 clips
- *   the one crossing tile; installFloodedChannelFix clears only that BLOCKED_TILE
- *   after each region load, leaving every other terrain flag and object unchanged.
- * - Walking the fungus out through the main-entrance stairs reuses the cart-tunnel
- *   crumble line, which mentions crawling.
- * - A few system lines have no wiki transcript and are authored: the unpowered lift,
- *   the Agility 15 / chisel / Crafting 35 requirements and the full-inventory refusals.
- * - Damp tinderboxes never dry out, and the level-4 chisel crate (4975) has no
- *   placement in this cache, so the chisel must be brought.
+ * - The flooded chamber is walked across normally (recorded route). The cache clips the one crossing tile;
+ *   installFloodedChannelFix clears only that BLOCKED_TILE after each region load, leaving every other terrain flag
+ *   and object unchanged.
+ * - A few system lines have no wiki transcript and are authored: the unpowered lift, the Agility 15 /
+ *   Crafting 35 requirements and the full-pack refusal at the cart.
+ * - Damp tinderboxes never dry out, and the level-4 chisel crate (4975) has no placement in this cache, so the chisel
+ *   must be brought.
  */
 module.exports = function registerHauntedMineQuest(api) {
   const {
@@ -53,6 +43,7 @@ module.exports = function registerHauntedMineQuest(api) {
     Boundary,
     CacheDefinitions,
     CountdownTask,
+    Flag,
     ForceMovement,
     ForceMovementTask,
     GameObject,
@@ -68,11 +59,13 @@ module.exports = function registerHauntedMineQuest(api) {
     ObjectManager,
     RegionManager,
     TaskManager,
+    World,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
-  const { cartOutcome, LEVER_JUNCTION_VARBITS } = require("../hauntedmine/Track.HauntedMine");
+  const { registerQuest, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
+  const { cartOutcome, LEVER_JUNCTION_VARBITS, PANEL_ROUTES } = require("../hauntedmine/Track.HauntedMine");
   const Scenes = createQuestScenes(api);
+  const talks = require("../hauntedmine/Talk.HauntedMine")({ api, pages: new Set(["Haunted Mine", "Zealot"]) });
 
   const ZEALOT_NPC_ID = NpcIdentifiers.ZEALOT; // 3611
   const TREUS_DAYTH_NPC_ID = NpcIdentifiers.TREUS_DAYTH; // 3616
@@ -91,8 +84,10 @@ module.exports = function registerHauntedMineQuest(api) {
   const CHISEL_ITEM_ID = ItemIdentifiers.CHISEL; // 1755
   const TINDERBOX_ITEM_ID = ItemIdentifiers.TINDERBOX; // 590
   const DAMP_TINDERBOX_ITEM_ID = ItemIdentifiers.DAMP_TINDERBOX; // 4073
+  const ASHES_ITEM_ID = ItemIdentifiers.ASHES; // 592
 
   const CART_TUNNEL_OBJECT_IDS = new Set([
+    CacheDefinitions.getLocId("lotr_back_entrance1_inside"), // 15830, the southern tunnel's way out
     ObjectIdentifiers.CART_TUNNEL, // 4913
     ObjectIdentifiers.CART_TUNNEL_2, // 4914
     ObjectIdentifiers.CART_TUNNEL_3, // 4915
@@ -131,7 +126,6 @@ module.exports = function registerHauntedMineQuest(api) {
     ObjectIdentifiers.CRYSTAL_OUTCROP_3, // 4928
   ]);
   const WATER_VALVE_OBJECT_ID = ObjectIdentifiers.WATER_VALVE; // 4924
-  const FLOODED_LIFT_OBJECT_ID = ObjectIdentifiers.LIFT_4; // 4942, floors the flooded chamber up to the lift room
   const DAYTH_STAIRS_OBJECT_ID = ObjectIdentifiers.STAIRS_29; // 4971, flooded chamber down to Treus Dayth
   const LIFT_DOWN_OBJECT_IDS = new Set([
     ObjectIdentifiers.LIFT, // 4937
@@ -162,9 +156,7 @@ module.exports = function registerHauntedMineQuest(api) {
 
   // The two searchable level-4 carts: the central start cart by the fungus pool and the
   // northern cart by Ladder 10 that the fungus is sent to.
-  const CART_START_TILE = { x: 2778, y: 4506 };
   const CART_END_TILE = { x: 2774, y: 4537 };
-  const LIFT_ROOM_TILE = { x: 2807, y: 4492 };
   const LEVEL_6_LIGHT_LEVEL = 0;
   const FLOODED_CHANNEL_TILE = { x: 2725, y: 4453 };
   const FLOODED_CHANNEL_REGION = 10821;
@@ -179,11 +171,13 @@ module.exports = function registerHauntedMineQuest(api) {
   const TREUS_CAMERA = [[2788, 4454, 400], [2788, 4458, 80]];
   const TREUS_CAMERA_WIDE = [[2782, 4455, 800], [2788, 4455, 80]];
   const TREUS_TILE = { x: 2788, y: 4458 };
+  /** The key scene, recorded: the camera turns to the key as it hops off the crate, and four ticks later the player speaks. */
+  const KEY_CAMERA = [[2792, 4456, 400], [2788, 4455, 80]];
+  const KEY_LINE_TICKS = 4;
   const KEY_GRAB_ANIMATION = 832; // human_pickuptable
   const KEY_GRAB_ANIMATION_DELAY = 10;
   const KEY_FLOAT_SOUND = 432; // ghast_appear
-  /** The key NPC each player last reached for, for the float that follows. */
-  const grabbedKey = new WeakMap();
+  const VOICE_TEXT = "You hear a disembodied voice laughing at you....<col=800000>Poor puny mortal.<br><col=800000>I'm going to have fun with you.";
   const GHOST_START = { x: 2802, y: 4516 };
   const GHOST_VALVE = { x: 2807, y: 4496 };
   const GHOST_PATH = (() => {
@@ -221,24 +215,28 @@ module.exports = function registerHauntedMineQuest(api) {
   });
   const GHOST_FACE_TICKS = GHOST_PATH.length + 1;
   const GHOST_CLOSE_TICKS = 24;
+  /** Recorded twice: a tick later for a player who has caught the lift, with nothing to hear. */
+  const GHOST_CLOSE_UNSEEN_TICKS = 25;
   const GHOST_LEAVE_TICKS = 28;
-  /** Captured: the second lift line lands 2 ticks after the first (LocTeleports' afterMove). */
-  const LIFT_MESSAGE_TICKS = 2;
-  // Captured first descent. The transcript's second line drops "chamber" ("middle of a flooded
-  // with water"); the capture's wording is used.
+  /**
+   * The lift's descent, recorded in ticks from the move: the second line at +2, as the player starts to swim off it, a tile
+   * a tick south, and lands at +5.
+   */
+  const LIFT_LINE_TICKS = 2;
+  const LIFT_LANDED_TICKS = 5;
   const LIFT_FIRST_LINE = "You get in the lift. Now powered, the lift descends further into the mines...";
+  const LIFT_AGAIN_LINE = "The lift descends further into the mines...";
+  // The transcript drops "chamber" ("middle of a flooded with water").
   const LIFT_SECOND_LINE = "...plunging you straight into the middle of a chamber flooded with water.";
   const LIFT_LANDING = { x: 2725, y: 4456 };
   const LIFT_SOUND = 1610;
-  /** Captured: the forced walk off the lift lands the player at 2725,4452. */
-  const LIFT_LANDING_WALK = { x: 2725, y: 4452 };
-  /** Captured: liftpowerednow drops about 8 ticks after the descent. */
-  const LIFT_POWER_DROP_TICKS = 8;
+  /** The swim's 777 and 776: stand, turn, walk, turn180, turn90cw, turn90ccw, run. */
+  const SWIM_ANIMATIONS = Object.freeze([777, 777, 776, 777, 777, 777, -1]);
 
   // Captured sounds and animations (rev 243 run unless noted).
   const POINTS_CHANGE_SOUND = 1612; // points_change, every lever pull
   const CART_AWAY_SOUND = 1602; // cart_away, each leg of the cart's run
-  const CART_SINK_SOUND = 1658; // capture 1846, cart sinking
+  const CART_SINK_SOUND = 1658; // capture 1846 (Leagues V), cart sinking
   const SQUEAKY_VALVE_SOUND = 1541; // squeaky_valve, opened and closed
   const FUNGUS_PICK_SOUND = 2581;
   const CRYSTAL_CUT_ANIMATION = 9401; // human_pickuptable_walkmerge
@@ -255,6 +253,8 @@ module.exports = function registerHauntedMineQuest(api) {
   const CENTREPIECE = 10;
 
   const VARP_HAUNTED_MINE = 382; // "hauntedmine"
+  const BANK_INTERFACE_ID = 12;
+  const VARBIT_BUSY = 12393; // busy
   const VARBIT_PUZZLE_STARTED = 2384; // hauntedmine_pointspuzzlestarted (varp 383 bit 0)
   const VARBIT_ANIMATE_START = 2518; // hauntedmine_animate_start (bit 13)
   const VARBIT_ANIMATE_SUCCESS = 2519; // hauntedmine_animate_success (bit 14)
@@ -287,9 +287,14 @@ module.exports = function registerHauntedMineQuest(api) {
   const BIT_PUZZLE_STARTED = 1 << 7;
   // 1 << 8 was the old cart-tutorial flag; left unused so old saves keep their meaning.
   const BIT_KEY_RETURNED = 1 << 9;
+  /** The Zealot has told of his key (varbit 2397): only then is there anything to steal. */
+  const BIT_HEARD_ABOUT_KEY = 1 << 10;
+  /** The player has found the valve locked, which the Zealot's talk asks for. */
+  const BIT_VALVE_TRIED = 1 << 11;
 
   const SCHEMA_ATTRIBUTE = "haunted-mine:schema";
-  const SCHEMA_VERSION = 1;
+  /** 1: the recorded stage values; 2: heardaboutkey is its own bit. */
+  const SCHEMA_VERSION = 2;
   const LEVERS_ATTRIBUTE = "haunted-mine:levers";
 
   // Interface 144 is the points/track panel. Component 155 is its Start button.
@@ -297,6 +302,10 @@ module.exports = function registerHauntedMineQuest(api) {
   // The mounted modern main modal; 164:16 is the classic root and is ignored on the default layout.
   const POINTS_SETTINGS_TARGET_UID = CacheDefinitions.getComponentId("toplevel_osrs_stretch:mainmodal") ?? ((161 << 16) | 16);
   const POINTS_SETTINGS_START_BUTTON = (POINTS_SETTINGS_GROUP << 16) | 155;
+  /** toplevel_mainmodal_open with no backdrop, sent before the panel. */
+  const MAIN_MODAL_SCRIPT = 2524;
+  /** The panel's layers, one per outcome, each drawing the way the cart went; all hidden until a run ends. */
+  const PANEL_ROUTE_LAYERS = new Map(PANEL_ROUTES.map((route) => [route, CacheDefinitions.getComponentId(`hauntedmine_controls:${route}`)]));
 
   // Levers A-H each toggle the captured cache varbit for that junction. The physical A and B
   // levers are crossed in the cache: object A drives varbit HAUNTEDMINE_LEVER_B (2385) and
@@ -312,23 +321,18 @@ module.exports = function registerHauntedMineQuest(api) {
     [ObjectIdentifiers.LEVER_33, 2392], // K
   ]);
   // Quest Helper's lever route: A, B, E and I on; C, D, J and K off.
-  /*
-   * Haunted Mine's levels are separate z0 map areas, so ClimbLinks cannot pair them.
-   * These are the captured 1768 landings for the cart/fungus/valve ladders.
+  /**
+   * Haunted Mine's levels are separate z0 map areas, so ClimbLinks cannot pair them. A ladder takes the player from the
+   * tile they climb it on to the same tile of the next level (recorded): the shift between the levels, by ladder.
    */
-  const HAUNTED_LADDER_LINKS = new Map([
-    ['3422,9625', { down: { x: 2783, y: 4569 } }],
-    ['2782,4569', { up: { x: 3421, y: 9625 } }],
-    ['2798,4567', { down: { x: 2734, y: 4504 } }],
-    ['2734,4503', { up: { x: 2798, y: 4568 } }],
-    ['2725,4486', { down: { x: 2789, y: 4487 } }],
-    ['2789,4486', { up: { x: 2725, y: 4487 } }],
-    ['3413,9633', { down: { x: 2772, y: 4577 } }],
-    ['2797,4599', { down: { x: 2733, y: 4534 } }],
-    ['2733,4535', { up: { x: 2798, y: 4599 } }],
-    ['2710,4540', { down: { x: 2774, y: 4539 } }],
-    ['2774,4540', { up: { x: 2710, y: 4539 } }],
-    ['2732,4529', { down: { x: 2796, y: 4528 } }],
+  const LADDER_ANIMATION = 828;
+  const LADDER_SHIFTS = new Map([
+    [ObjectIdentifiers.LADDER_48, [-640, -5056]], // 4965, level 1 down to 2
+    [ObjectIdentifiers.LADDER_49, [640, 5056]], // 4966, up again
+    [ObjectIdentifiers.LADDER_52, [-64, -64]], // 4969, level 2 down to 3
+    [ObjectIdentifiers.LADDER_53, [64, 64]], // 4970
+    [ObjectIdentifiers.LADDER_50, [64, 0]], // 4967, level 3 down to 4
+    [ObjectIdentifiers.LADDER_51, [-64, 0]], // 4968
   ]);
 
   // Captured stair transitions missing from LocTeleports (4971 Walk-down).
@@ -383,6 +387,12 @@ module.exports = function registerHauntedMineQuest(api) {
   const V_LEAVE_BEFORE_SHARD = "inside-the-mine-taking-the-crystal-mine-key-trying-to-leave-through-the-cart-tunnel-before-cutting-a-shard";
   const V_CUT = "inside-the-mine-chiseling-a-crystal-outcrop";
 
+  // Lines that change something, by how they begin.
+  const LAST_HISTORY_LINE = "Further, Zamorak's then ruler upon the land";
+  const KEY_LINES = ["Further, I have come into possession of a key", "Indeed? My own inquiries have led me into possession of a key"];
+  /** The transcript opens the first talk with two greetings; live says the second one. */
+  const UNSAID_GREETING = "Hello there. What are you doing here?";
+
   // Condition step ids on the "Haunted Mine" page.
   const C_BEFORE_SIXTH_LEVEL = "ZMc1L2";
   const C_AFTER_SIXTH_LEVEL = "qfcjFk";
@@ -390,6 +400,8 @@ module.exports = function registerHauntedMineQuest(api) {
   const C_VALVE_LOCKED = "9rwlRu";
   const C_VALVE_UNLOCKED = "u2Bebu";
   const C_VALVE_CLOSED = "Pqa1M3";
+  const C_BEFORE_ASKING = "tAqKN7";
+  const C_AFTER_ASKING = "QJchG1";
   const C_NO_LIGHT = "6VVRI1";
   const C_HAS_LIGHT = "cq3L1v";
   const MY_CONDITION_IDS = new Set([
@@ -399,6 +411,8 @@ module.exports = function registerHauntedMineQuest(api) {
     C_VALVE_LOCKED,
     C_VALVE_UNLOCKED,
     C_VALVE_CLOSED,
+    C_BEFORE_ASKING,
+    C_AFTER_ASKING,
     C_NO_LIGHT,
     C_HAS_LIGHT,
     C_KEY_NOT_RETURNED,
@@ -410,8 +424,11 @@ module.exports = function registerHauntedMineQuest(api) {
   const A_KEY_FLOATS = "gGSELk";
   const M_DISEMBODIED_VOICE = "y31713";
   const A_TREUS_APPEARS = "jQG-HE";
-  const A_VALVE_OPENED = "TbCdkn"; // "You open the valve. Water begins to flow..."
-  const A_COMPLETE = "mFurEC"; // "Congratulations! Quest complete!"
+  const M_TREUS_KILLED = "GQhnoa";
+  const M_KEY_TAKEN = "Csacl-";
+  const M_VALVE_LOCKED = "PDqlbO";
+  const M_VALVE_UNLOCKED = "Ri-oE-";
+  const M_VALVE_OPENED = "TbCdkn"; // "You open the valve. Water begins to flow..."
 
   let quest;
 
@@ -423,10 +440,10 @@ module.exports = function registerHauntedMineQuest(api) {
   const liveGhost = new WeakMap();
   const ghostTimer = new WeakMap();
   const liveCarts = new WeakMap();
-  /** The cart run in progress, by player: { origin, sink, sunk } (see startPointsPuzzle). */
+  /** The cart run in progress, by player: { here, held, route, sink, sunk } (see startPointsPuzzle). */
   const liveRuns = new WeakMap();
-  /** Where the cart-moved line started, by player: the panel reopens only if they are still there. */
-  const reopenAfterLine = new WeakMap();
+  /** The cart whose fungus the player is asked about, by player: the bit that holds it. */
+  const searchedCart = new WeakMap();
 
   function bits(player) {
     return Number(player.getAttribute(BITS_ATTRIBUTE)) || 0;
@@ -485,9 +502,18 @@ module.exports = function registerHauntedMineQuest(api) {
   function migrateSave(player) {
     if ((Number(player.getAttribute(SCHEMA_ATTRIBUTE)) || 0) >= SCHEMA_VERSION) return;
     const stage = quest.getStage(player);
-    const migrated = LEGACY_STAGE.get(stage);
-    if (migrated !== undefined && migrated !== stage) quest.setStage(player, migrated);
+    if ((Number(player.getAttribute(SCHEMA_ATTRIBUTE)) || 0) < 1) {
+      const migrated = LEGACY_STAGE.get(stage);
+      if (migrated !== undefined && migrated !== stage) quest.setStage(player, migrated);
+    }
+    // Before schema 2 the key could be stolen from the start on: a quest under way or done keeps that.
+    if (stage >= STAGE_STARTED) setBit(player, BIT_HEARD_ABOUT_KEY);
     player.setAttribute(SCHEMA_ATTRIBUTE, SCHEMA_VERSION);
+  }
+
+  function hearAboutKey(player) {
+    setBit(player, BIT_HEARD_ABOUT_KEY);
+    sendStateVarps(player);
   }
 
   function markNewSave(player) {
@@ -497,16 +523,15 @@ module.exports = function registerHauntedMineQuest(api) {
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
 
   const hasFungus = (player) => held(player, GLOWING_FUNGUS_ITEM_ID);
-  const hasCrystalKey = (player) => held(player, CRYSTAL_MINE_KEY_ITEM_ID);
   const hasPortableLight = (player) => held(player, TINDERBOX_ITEM_ID);
 
   function liftPowered(player) {
     return hasBit(player, BIT_VALVE_OPEN) || hasBit(player, BIT_LIFT_POWERED_ONCE);
   }
 
-  /** heardaboutkey: set from the start until the key goes back to the Zealot (capture: 383 = 615). */
+  /** heardaboutkey: from the Zealot's line about it until the key goes back to him. */
   function heardAboutKey(player) {
-    return quest.getStage(player) >= STAGE_STARTED && !hasBit(player, BIT_KEY_RETURNED);
+    return hasBit(player, BIT_HEARD_ABOUT_KEY) && !hasBit(player, BIT_KEY_RETURNED);
   }
 
   function atTile(location, tile) {
@@ -529,6 +554,72 @@ module.exports = function registerHauntedMineQuest(api) {
         new Location(location.getX(), location.getY(), location.getZ())
       );
     player.sendMessage("You don't have enough inventory space, so it drops to the ground.");
+  }
+
+  /** The words of a game message on the transcript: a variant's first, or the one with `stepId`. */
+  function messageText(variant, stepId = null, page = PAGE) {
+    const find = (steps) => {
+      for (const step of steps ?? []) {
+        if (step.type === "message" && (stepId === null || step.id === stepId)) return step.text;
+        const inner = find(step.steps);
+        if (inner) return inner;
+      }
+      return null;
+    };
+    return find(loadTranscripts(api)?.[page]?.variants?.[variant]);
+  }
+
+  /** Says one of the page's game messages, leaving whatever window is up alone. */
+  const tell = (player, ...message) => player.sendMessage(messageText(...message));
+
+  /** Runs `then` in `ticks` ticks; `stay` is asked on each of them, and once it fails `left` runs instead, at once. */
+  function wait(player, ticks, stay, then, left = null) {
+    Scenes.later(player, 1, () => {
+      if (!stay()) return void left?.();
+      if (ticks <= 1) return void then();
+      wait(player, ticks - 1, stay, then, left);
+    });
+  }
+
+  /**
+   * The scenes that hold the player, recorded with varbit busy: the key and the summon, a cart's run and the lift's swim.
+   * A click on the world, a tab, the run orb or Escape does nothing meanwhile (recorded for the key, clicked again twice).
+   * Each lets go the moment its player is taken out of it.
+   */
+  const holds = new WeakMap();
+
+  const isHeld = (player) => holds.has(player);
+
+  /** Holds the player still. The varbit follows a tick later; the points panel, a busy modal, keeps its own (`busy: false`). */
+  function hold(player, { busy = true } = {}) {
+    const movement = player.getMovementQueue();
+    movement.setBlockMovement(true).reset();
+    const held = { generation: movement.getBlockMovementGeneration(), sentBusy: false };
+    holds.set(player, held);
+    if (busy) Scenes.later(player, 1, () => {
+      if (holds.get(player) !== held || otherWindow(player) || player.getPacketSender().isBusyModal() || player.isTeleportingReturn()) return;
+      player.getPacketSender().sendVarbit(VARBIT_BUSY, 1);
+      held.sentBusy = true;
+    });
+    return held;
+  }
+
+  function letGo(player, held = holds.get(player)) {
+    if (!held || holds.get(player) !== held) return;
+    holds.delete(player);
+    const movement = player.getMovementQueue();
+    if (movement.getBlockMovementGeneration() === held.generation) movement.setBlockMovement(false);
+    const sender = player.getPacketSender();
+    if (held.sentBusy && !sender.isBusyModal() && player.getInterfaceId() !== BANK_INTERFACE_ID && !player.isTeleportingReturn()) {
+      sender.sendVarbit(VARBIT_BUSY, 0);
+    }
+  }
+
+  /** `talks.here`, with the player still on the tile they are on now and no other window or chat up. */
+  function stands(player) {
+    const here = talks.here(player), from = player.getLocation(), sender = player.getPacketSender();
+    return () => here() && atTile(player.getLocation(), { x: from.getX(), y: from.getY() })
+      && !otherWindow(player) && !sender.isBusyModal();
   }
 
   /** Mirrors the persisted sub-state to the cache's hauntedmine_bits varbits. */
@@ -563,6 +654,13 @@ module.exports = function registerHauntedMineQuest(api) {
     return V_START;
   }
 
+  /** Talk-to: the quest's own playback of what `selectVariant` picks, so that the talk has an owner. */
+  function talkTo({ player, npc, npcId }) {
+    const picked = selectVariant({ npcId, player });
+    if (!picked) return false;
+    return talks.play(player, npcId, typeof picked === "string" ? { page: PAGE, variant: picked } : picked, undefined, npc);
+  }
+
   /** The repeat question in the talk-again menus, answered {{tact|above}} on the Wiki transcript. */
   const HISTORY_AGAIN_OPTION = "Can you explain the history of these mines again?";
   /** The first line of the history the Zealot tells in the starting-out conversation. */
@@ -592,13 +690,10 @@ module.exports = function registerHauntedMineQuest(api) {
     const { player, npc, npcId, option } = event;
     if (npcId !== ZEALOT_NPC_ID || option !== HISTORY_AGAIN_OPTION) return;
     event.end = true;
-    api.emitCustomEvent("npc-dialogue:start", {
-      player, npc, npcId, variant: V_START, handled: false,
-      select: (steps) => {
-        const history = historySteps(steps);
-        return history ? [{ player: HISTORY_AGAIN_OPTION }, ...history] : [];
-      },
-    });
+    talks.play(player, npcId, { page: PAGE, variant: V_START }, (steps) => {
+      const history = historySteps(steps);
+      return history ? [{ player: HISTORY_AGAIN_OPTION }, ...history] : [];
+    }, npc);
   }
 
   /** Answers the page's gameplay conditions; other pages get null. */
@@ -607,11 +702,14 @@ module.exports = function registerHauntedMineQuest(api) {
     if (stepId === C_BEFORE_SIXTH_LEVEL) return !hasBit(player, BIT_REACHED_DEPTHS);
     if (stepId === C_AFTER_SIXTH_LEVEL) return hasBit(player, BIT_REACHED_DEPTHS);
     if (stepId === C_AFTER_VALVE) {
-      return hasBit(player, BIT_VALVE_KEY_USED) && !hasBit(player, BIT_REACHED_DEPTHS);
+      // The player's line there is that they need a key: the valve has been tried, and found locked.
+      return hasBit(player, BIT_VALVE_TRIED) && !hasBit(player, BIT_VALVE_KEY_USED);
     }
     if (stepId === C_VALVE_LOCKED) return !hasBit(player, BIT_VALVE_KEY_USED);
     if (stepId === C_VALVE_UNLOCKED) return hasBit(player, BIT_VALVE_KEY_USED);
     if (stepId === C_VALVE_CLOSED) return false;
+    if (stepId === C_BEFORE_ASKING) return !hasBit(player, BIT_HEARD_ABOUT_KEY);
+    if (stepId === C_AFTER_ASKING) return hasBit(player, BIT_HEARD_ABOUT_KEY);
     if (stepId === C_NO_LIGHT) return !hasPortableLight(player);
     if (stepId === C_HAS_LIGHT) return hasPortableLight(player);
     if (stepId === C_KEY_NOT_RETURNED) return !hasBit(player, BIT_KEY_RETURNED);
@@ -619,57 +717,61 @@ module.exports = function registerHauntedMineQuest(api) {
     return null;
   }
 
-  /** "Yes." starts the quest. */
-  /** Wiki: 35 Crafting and Priest in Peril. */
-  const CRAFTING_REQUIREMENT = 35;
-
   function questIsComplete(player, key) {
     const request = { player, key, complete: undefined };
     api.emitCustomEvent("quest:is-complete", request);
     return request.complete === true;
   }
 
-  function meetsSkillRequirements(player) {
-    return player.getSkillManager().getMaxLevel(Skill.CRAFTING) >= CRAFTING_REQUIREMENT;
-  }
-
-  function notifySkillRequirements(player) {
-    if (!meetsSkillRequirements(player)) {
-      player.sendMessage(
-        `You need a Crafting level of at least ${CRAFTING_REQUIREMENT} to start this quest.`
-      );
-    }
-  }
-
+  /** "Yes." is for those who have done Priest in Peril; the Wiki asks for its Crafting level only at the outcrop. */
   function handleStartHook(event) {
     const { player, npcId, hook } = event;
-    if (npcId !== ZEALOT_NPC_ID || hook !== START_HOOK) return;
-    if (quest.getStage(player) === 0) {
-      if (!meetsSkillRequirements(player)) {
-        event.end = true;
-        notifySkillRequirements(player);
-        return;
-      }
-      if (!questIsComplete(player, "priest_in_peril")) {
-        event.end = true;
-        player.sendMessage("You must complete Priest in Peril to start this quest.");
-        return;
-      }
-      quest.setStage(player, STAGE_STARTED);
-      markNewSave(player);
-      sendStateVarps(player);
+    if (npcId !== ZEALOT_NPC_ID || hook !== START_HOOK || quest.getStage(player) > 0 || questIsComplete(player, "priest_in_peril")) return;
+    event.end = true;
+    player.sendMessage("You must complete Priest in Peril to start this quest.");
+  }
+
+  function startQuest(player) {
+    if (quest.getStage(player) !== 0 || !questIsComplete(player, "priest_in_peril")) return;
+    quest.setStage(player, STAGE_STARTED);
+    markNewSave(player);
+    sendStateVarps(player);
+    player.sendMessage(questStartMessage(player, PAGE));
+  }
+
+  function andThen(event, action) {
+    const previous = event.after;
+    event.after = () => { previous?.(); action(); };
+  }
+
+  /** The talks' recorded words and heads, and the lines that change something once they are continued. */
+  function handleLine(event) {
+    const { player, step, playing } = event;
+    if (playing?.page !== PAGE && playing?.page !== ZEALOT_PAGE) return;
+    const speaker = typeof step?.player === "string" ? "player" : "Zealot", words = step?.player ?? step?.text ?? step?.npc;
+    if (words === UNSAID_GREETING) {
+      event.skip = true;
+      return;
     }
+    event.expression = CHATHEADS[speaker][words] ?? event.expression;
+    // Live writes the river's name with a capital; the Wiki's transcript doesn't.
+    event.text = String(event.text ?? "").replace("the river Salve", "the River Salve");
+    if (speaker === "player") return;
+    // The quest starts as the history has been told, with the menu that follows it.
+    if (words.startsWith(LAST_HISTORY_LINE)) andThen(event, () => startQuest(player));
+    if (KEY_LINES.some((line) => words.startsWith(line)) && !hasBit(player, BIT_HEARD_ABOUT_KEY)) andThen(event, () => hearAboutKey(player));
   }
 
   // ==========================================================================
   // Treus Dayth and the mischievous ghost
   // ==========================================================================
 
-  const TREUS_SUMMON_SOUND = 1595; // RSProx 1768, tick 5917.
+  const TREUS_SUMMON_SOUND = 1595;
 
   function spawnTreus(player) {
     const existing = liveTreus.get(player);
     if (existing?.isRegistered?.()) return;
+    // Others in the room see him too (recorded: 8904ca58 t18386, another player's); only his own fighter can hit him.
     const treus = api.spawnNpc({
       id: TREUS_DAYTH_NPC_ID,
       x: TREUS_TILE.x,
@@ -677,16 +779,24 @@ module.exports = function registerHauntedMineQuest(api) {
       z: LEVEL_6_LIGHT_LEVEL,
       wanderRadius: 0,
       owner: player,
-      ownerOnly: true,
+      ownerOnly: false,
     });
     if (!treus) return;
     liveTreus.set(player, treus);
     treus.performAnimation?.(new Animation(CacheDefinitions.getSeqId("bossghost_summon")));
-    player.getPacketSender().sendSoundEffect(TREUS_SUMMON_SOUND); // RSProx 1768: summon tick.
+    player.getPacketSender().sendSoundEffect(TREUS_SUMMON_SOUND);
     treusEncounter.start(player, treus);
     Scenes.camera(player, TREUS_CAMERA[0], TREUS_CAMERA[1], { rate: 0, rate2: 100 });
-    Scenes.later(player, 2, () => Scenes.camera(player, TREUS_CAMERA_WIDE[0], TREUS_CAMERA_WIDE[1], { rate: 1, rate2: 50 }));
-    Scenes.later(player, 7, () => player.getPacketSender().sendCameraReset());
+    const here = talks.here(player), held = holds.get(player) ?? hold(player);
+    held.summoned = true;
+    const over = () => {
+      player.getPacketSender().sendCameraReset();
+      letGo(player, held);
+    };
+    wait(player, 2, here, () => {
+      Scenes.camera(player, TREUS_CAMERA_WIDE[0], TREUS_CAMERA_WIDE[1], { rate: 1, rate2: 50 });
+      wait(player, 5, here, over, over);
+    }, over);
   }
 
   function removeTreus(player) {
@@ -698,11 +808,8 @@ module.exports = function registerHauntedMineQuest(api) {
   }
 
   function stopGhost(player) {
-    const timer = ghostTimer.get(player);
-    if (timer) {
-      timer.stop();
-      ghostTimer.delete(player);
-    }
+    ghostTimer.get(player)?.task.stop();
+    ghostTimer.delete(player);
     // The ghost's queued moves check liveGhost, so they lapse without cancelling other scenes.
     const ghost = liveGhost.get(player);
     if (ghost) api.removeNpc(ghost);
@@ -752,9 +859,21 @@ module.exports = function registerHauntedMineQuest(api) {
     spawnGhost(player);
     if (!liveGhost.get(player)) return;
     setBit(player, BIT_GHOST_SEEN);
-    const timer = new CountdownTask(player, GHOST_CLOSE_TICKS, () => closeValve(player));
-    ghostTimer.set(player, timer);
-    TaskManager.submit(timer);
+    turnBack(player, GHOST_CLOSE_TICKS, World.getProcessCycle());
+  }
+
+  /** The ghost, who appeared on `since`, shuts the valve in `ticks`. */
+  function turnBack(player, ticks, since) {
+    const task = new CountdownTask(player, ticks, () => closeValve(player));
+    ghostTimer.set(player, { task, since });
+    TaskManager.submit(task);
+  }
+
+  /** The player gets away on the lift: the ghost goes on to the valve without them. */
+  function outrunGhost(player) {
+    const since = ghostTimer.get(player)?.since;
+    stopGhost(player);
+    if (since !== undefined) turnBack(player, Math.max(1, since + GHOST_CLOSE_UNSEEN_TICKS - World.getProcessCycle()), since);
   }
 
   /**
@@ -767,8 +886,9 @@ module.exports = function registerHauntedMineQuest(api) {
     if (!hasBit(player, BIT_VALVE_OPEN)) return;
     clearBit(player, BIT_VALVE_OPEN);
     sendStateVarps(player);
+    if (!onCartLevel(player.getLocation())) return;
     player.getPacketSender().sendSound(SQUEAKY_VALVE_SOUND, 1, 0);
-    startTranscript(api, player, MISCHIEVOUS_GHOST_NPC_ID, PAGE, V_GHOST_WINS);
+    tell(player, V_GHOST_WINS);
   }
 
   /** The corridor rows the ghost waits for while the water runs (captured at 2802,4515). */
@@ -787,16 +907,24 @@ module.exports = function registerHauntedMineQuest(api) {
     }
   }
 
-  function handleNpcDeath(event) {
-    if (event.npcId !== TREUS_DAYTH_NPC_ID) return;
-    const killer = event.killer?.isPlayer?.() ? event.killer : null;
-    if (!killer || liveTreus.get(killer) !== event.npc) return;
-    treusEncounter.stop(killer, { removeNpc: false, retire: false });
-    liveTreus.delete(killer);
-    if (quest.getStage(killer) < STAGE_TREUS_DEAD) {
-      quest.setStage(killer, STAGE_TREUS_DEAD);
-    }
-    startTranscript(api, killer, TREUS_DAYTH_NPC_ID, PAGE, V_TREUS_KILLED);
+  /** His death plays on the killing hit's own tick, and the machinery falls silent with it. */
+  function treusFalls(event) {
+    const { npc } = event, owner = npc?.getOwner?.();
+    if (npc?.getId?.() !== TREUS_DAYTH_NPC_ID || liveTreus.get(owner) !== npc) return;
+    // Settle this owner-only fight before NPCDeathTask snapshots the damage map.
+    const combat = npc.getCombat();
+    for (const damager of combat.getRecentDamagers()) if (damager !== owner) combat.removeDamager(damager);
+    event.animateNow = true;
+  }
+
+  /** The kill is his own fighter's, however he fell: nobody else can hit him. */
+  function treusFell({ npc }) {
+    const player = npc.getOwner?.();
+    if (!player || liveTreus.get(player) !== npc) return;
+    liveTreus.delete(player);
+    treusEncounter.fall(player);
+    if (quest.getStage(player) < STAGE_TREUS_DEAD) quest.setStage(player, STAGE_TREUS_DEAD);
+    if (talks.here(player)()) talks.play(player, TREUS_DAYTH_NPC_ID, { page: PAGE, variant: V_TREUS_KILLED });
   }
 
   // ==========================================================================
@@ -804,7 +932,7 @@ module.exports = function registerHauntedMineQuest(api) {
   // ==========================================================================
 
   /**
-   * Steals the Zealot's key once the quest has been started. rsprox captures (rec 3063 ticks
+   * Steals the Zealot's key once he has told of it. rsprox captures (rec 3063 ticks
    * 6202/6206, Leagues rec 1768 tick 5020): the steal plays human_pickpocket and sound 2581 with
    * the key message and the key on the tick the player reaches him, and no Thieving XP; with the
    * key already held he only gets the "already picked" line (no animation or sound).
@@ -812,16 +940,18 @@ module.exports = function registerHauntedMineQuest(api) {
   function pickpocketZealot(event) {
     const { player, npcId } = event;
     if (npcId !== ZEALOT_NPC_ID) return false;
-    // "Zealot" transcript page: before the quest, and once the key has gone back to him.
-    if (!quest.isStarted(player)) {
-      startTranscript(api, player, ZEALOT_NPC_ID, ZEALOT_PAGE, V_ZEALOT_PICKPOCKET_BEFORE);
+    // "Zealot" transcript page: before he has told of the key (Wiki, Zealot: "before learning about the key"), and once it
+    // has gone back to him.
+    if (!hasBit(player, BIT_HEARD_ABOUT_KEY)) {
+      tell(player, V_ZEALOT_PICKPOCKET_BEFORE, null, ZEALOT_PAGE);
       return;
     }
     if (hasBit(player, BIT_KEY_RETURNED)) {
-      startTranscript(api, player, ZEALOT_NPC_ID, ZEALOT_PAGE, V_ZEALOT_PICKPOCKET_KEY_BACK);
+      tell(player, V_ZEALOT_PICKPOCKET_KEY_BACK, null, ZEALOT_PAGE);
       return;
     }
-    if (held(player, ZEALOTS_KEY_ITEM_ID) || keyOnGround(player)) {
+    // Ours: a key that lies in the bank, a grave or on the ground (full inventory) counts as picked; the recordings hold it.
+    if (ownsAnywhere(api, player, ZEALOTS_KEY_ITEM_ID)) {
       player.sendMessage(ZEALOT_ALREADY_PICKED_MESSAGE);
       return;
     }
@@ -829,28 +959,13 @@ module.exports = function registerHauntedMineQuest(api) {
     Sounds.sendSound(player, Sound.THIEVING_PICKPOCKET);
     player.sendMessage(ZEALOT_PICKPOCKET_MESSAGE);
     giveItem(player, ZEALOTS_KEY_ITEM_ID);
-    player.getPacketSender().sendVarbit(VARBIT_HEARD_ABOUT_KEY, 1);
   }
 
-  /**
-   * Ours: a key that dropped to the ground (full inventory) counts as picked until it despawns, so
-   * the steal is not repeated with its animation, sound and message; no source covers this case.
-   */
-  function keyOnGround(player) {
-    return api.getItemOnGroundManager().ownedBy(player.getUsername())
-      .some((groundItem) => groundItem.getItem().getId() === ZEALOTS_KEY_ITEM_ID);
-  }
-
-  /** Take on the innocent-looking key: first take wakes Treus; later takes claim it. */
-  /**
-   * Captured (rev 243 run, ticks 1475-1476): the player reaches for the key, which hops a tile
-   * north off the crate and is back on it the tick after.
-   */
-  function keyFloats(player) {
+  /** The player reaches for the key, which hops a tile north off the crate and is back on it the tick after (recorded). */
+  function keyFloats(player, key) {
     player.performAnimation(new Animation(KEY_GRAB_ANIMATION, KEY_GRAB_ANIMATION_DELAY));
     player.getPacketSender().sendSound(KEY_FLOAT_SOUND, 1, 0);
-    const key = grabbedKey.get(player);
-    grabbedKey.delete(player);
+    Scenes.camera(player, KEY_CAMERA[0], KEY_CAMERA[1], { rate: 0, rate2: 100 });
     if (!key?.isRegistered?.()) return;
     const rest = key.getSpawnPosition().clone();
     key.teleportInView(new Location(rest.getX(), rest.getY() + 1, rest.getZ()));
@@ -860,25 +975,42 @@ module.exports = function registerHauntedMineQuest(api) {
     }));
   }
 
+  /** The first reach wakes Treus. Ours: a player taken elsewhere before he comes has the key to reach for again. */
+  function reachForKey(player, key) {
+    const held = hold(player);
+    keyFloats(player, key);
+    const reset = () => player.getPacketSender().sendCameraReset();
+    wait(player, KEY_LINE_TICKS, stands(player), () => {
+      reset();
+      talks.play(player, INNOCENT_LOOKING_KEY_NPC_ID, { page: PAGE, variant: V_TAKE_KEY },
+        (steps) => steps.filter((step) => step.id !== A_KEY_FLOATS), key, () => { if (!held.summoned) letGo(player, held); });
+    }, () => {
+      reset();
+      letGo(player, held);
+    });
+  }
+
+  /** With Treus gone the key comes along: its box a tick after it is in the pack, while the crate is empty for a tick. */
+  function takeCrystalKey(player, key) {
+    // Recorded: taking the key leaves the stage at 9; the large door sets 10.
+    player.performAnimation(new Animation(KEY_GRAB_ANIMATION, KEY_GRAB_ANIMATION_DELAY));
+    giveItem(player, CRYSTAL_MINE_KEY_ITEM_ID);
+    wait(player, 1, stands(player), () => talks.play(player, INNOCENT_LOOKING_KEY_NPC_ID, { page: PAGE, variant: V_TAKE_CRYSTAL_KEY }, undefined, key));
+    if (!key?.isRegistered?.()) return;
+    TaskManager.submit(new CountdownTask(key, 1, () => key.setVisible(false)));
+    TaskManager.submit(new CountdownTask(key, 2, () => key.setVisible(true)));
+  }
+
+  /** Take on the innocent-looking key. Wiki (Crystal-mine key): one lost is taken again here, also after the quest. */
   function takeInnocentKey(event) {
-    const { player, npcId } = event;
+    const { player, npcId, npc } = event;
     if (npcId !== INNOCENT_LOOKING_KEY_NPC_ID) return false;
-    if (event.npc) grabbedKey.set(player, event.npc);
-    if (hasCrystalKey(player) || quest.isComplete(player)) {
-      startTranscript(api, player, INNOCENT_LOOKING_KEY_NPC_ID, PAGE, V_KEY_AGAIN);
-      return;
-    }
-    if (liveTreus.get(player)?.isRegistered?.()) {
-      startTranscript(api, player, INNOCENT_LOOKING_KEY_NPC_ID, PAGE, V_KEY_WHILE_TREUS);
-      return;
-    }
-    if (quest.getStage(player) >= STAGE_TREUS_DEAD) {
-      // Captured: taking the key leaves the stage at 9; the large door sets 10.
-      giveItem(player, CRYSTAL_MINE_KEY_ITEM_ID);
-      startTranscript(api, player, INNOCENT_LOOKING_KEY_NPC_ID, PAGE, V_TAKE_CRYSTAL_KEY);
-      return;
-    }
-    startTranscript(api, player, INNOCENT_LOOKING_KEY_NPC_ID, PAGE, V_TAKE_KEY);
+    if (isHeld(player)) return;
+    if (hasKey(api, player, CRYSTAL_MINE_KEY_ITEM_ID) || ownsAnywhere(api, player, CRYSTAL_MINE_KEY_ITEM_ID)) return void tell(player, V_KEY_AGAIN);
+    if (liveTreus.get(player)?.isRegistered?.()) return void tell(player, V_KEY_WHILE_TREUS);
+    if (quest.getStage(player) >= STAGE_TREUS_DEAD) return void takeCrystalKey(player, npc);
+    // Ours: before the quest the crate has nothing to say.
+    if (quest.isStarted(player)) reachForKey(player, npc);
   }
 
   // ==========================================================================
@@ -887,21 +1019,11 @@ module.exports = function registerHauntedMineQuest(api) {
 
   function handleDialogueAction(event) {
     const { player, stepId } = event;
-    // Message steps carry the wiki's stage directions; side effects only, the
-    // NpcDialogues runtime still prints the line.
     if (event.kind === "message") {
-      if (stepId === M_DISEMBODIED_VOICE) {
-        // Captured: a click-through message box (229); Treus appears when it is continued.
-        event.box = { statement: true };
-        return;
-      }
-      if (stepId === A_VALVE_OPENED) {
-        // Captured: squeaky_valve with the line, liftpowerednow on. The ghost waits for the
-        // player to walk up the corridor (GhostCorridor).
-        setBit(player, BIT_VALVE_OPEN);
-        sendStateVarps(player);
-        player.getPacketSender().sendSound(SQUEAKY_VALVE_SOUND, 1, 0);
-      }
+      // Recorded: click-through boxes (229), and one with the key (193). Treus appears when the voice's is continued.
+      if (stepId === M_DISEMBODIED_VOICE) event.text = VOICE_TEXT;
+      if (stepId === M_DISEMBODIED_VOICE || stepId === M_TREUS_KILLED) event.box = { statement: true };
+      if (stepId === M_KEY_TAKEN) event.box = { items: [CRYSTAL_MINE_KEY_ITEM_ID] };
       return;
     }
     if (stepId === A_RETURN_KEY) {
@@ -914,16 +1036,7 @@ module.exports = function registerHauntedMineQuest(api) {
     }
     if (stepId === A_RECEIVE_FUNGUS) {
       event.handled = true;
-      clearBit(player, BIT_FUNGUS_IN_CART_START);
-      clearBit(player, BIT_FUNGUS_IN_CART_END);
-      sendStateVarps(player);
-      giveItem(player, GLOWING_FUNGUS_ITEM_ID);
-      return;
-    }
-    // Stage directions: the capture shows neither as a message.
-    if (stepId === A_KEY_FLOATS) {
-      event.handled = true;
-      keyFloats(player);
+      takeCartFungus(player);
       return;
     }
     if (stepId === A_TREUS_APPEARS) {
@@ -933,17 +1046,6 @@ module.exports = function registerHauntedMineQuest(api) {
         quest.setStage(player, STAGE_TREUS_ENCOUNTERED);
       }
       return;
-    }
-    if (stepId === A_COMPLETE) {
-      event.handled = true;
-      if (!mayCutCrystal(player)) return;
-      if (player.getInventory().getFreeSlots() < 1) {
-        player.sendMessage("You don't have enough inventory space to cut a shard.");
-        return;
-      }
-      // The outcrop stays cuttable after the quest; only completion is once-only.
-      player.getInventory().adds(SALVE_SHARD_ITEM_ID, 1);
-      if (!quest.isComplete(player)) quest.complete(player);
     }
   }
 
@@ -986,16 +1088,17 @@ module.exports = function registerHauntedMineQuest(api) {
     const { player, object } = event;
     event.handled = true;
     if (player.getInventory().getFreeSlots() < 1) {
-      player.sendMessage("You don't have enough inventory space to pick the fungus.");
+      player.sendMessage("You don't have enough inventory space to hold the fungus.");
       return;
     }
     player.getInventory().adds(GLOWING_FUNGUS_ITEM_ID, 1);
+    keepFromSunlight(player);
     player.getPacketSender().sendSound(FUNGUS_PICK_SOUND, 1, 0);
     if (object) {
       player.getPacketSender().sendObjectRemoval(object);
       Scenes.later(player, 1, () => player.getPacketSender().sendObject(object));
     }
-    startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_FUNGUS_PICK);
+    tell(player, V_FUNGUS_PICK);
   }
 
   /**
@@ -1018,7 +1121,7 @@ module.exports = function registerHauntedMineQuest(api) {
     if (!mayCutCrystal(player)) return;
     if (quest.getStage(player) === STAGE_TREUS_DEAD) quest.setStage(player, STAGE_DOOR_UNLOCKED);
     if (!held(player, CHISEL_ITEM_ID)) {
-      player.sendMessage("You need a chisel to cut a shard from the crystal.");
+      player.sendMessage("You don't have anything suitable for cutting the crystals.");
       return;
     }
     if (player.getSkillManager().getCurrentLevel(Skill.CRAFTING) < CRAFTING_SHARD_REQUIREMENT) {
@@ -1026,16 +1129,15 @@ module.exports = function registerHauntedMineQuest(api) {
       return;
     }
     if (player.getInventory().getFreeSlots() < 1) {
-      player.sendMessage("You don't have enough inventory space to cut a shard.");
+      player.sendMessage("You don't have enough inventory space to hold the crystal.");
       return;
     }
     player.performAnimation(new Animation(CRYSTAL_CUT_ANIMATION, CRYSTAL_CUT_DELAY));
     player.getPacketSender().sendSound(CRYSTAL_CUT_SOUND, 1, CRYSTAL_CUT_DELAY);
-    if (quest.isComplete(player)) {
-      player.getInventory().adds(SALVE_SHARD_ITEM_ID, 1);
-      return;
-    }
-    startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_CUT);
+    player.getInventory().adds(SALVE_SHARD_ITEM_ID, 1);
+    if (quest.isComplete(player)) return;
+    tell(player, V_CUT);
+    quest.complete(player);
   }
 
   /**
@@ -1058,11 +1160,49 @@ module.exports = function registerHauntedMineQuest(api) {
       packet.sendObject(new GameObject(INACTIVE_LEVER_LOC_ID, object.getLocation().clone(), object.getType(), object.getFace(), null));
       Scenes.later(player, 1, () => player.getPacketSender().sendObject(object));
     }
-    startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_LEVER);
+    tell(player, V_LEVER);
   }
 
-  function openPointsPanel(player) {
-    player.getPacketSender().sendSubInterface(POINTS_SETTINGS_TARGET_UID, POINTS_SETTINGS_GROUP, 0);
+  /** The panel, a busy modal, with the way the last run went drawn on it (`route`, a layer of the panel) as it comes back. */
+  function openPointsPanel(player, route = null) {
+    const packet = player.getPacketSender();
+    packet.sendInterfaceScript(MAIN_MODAL_SCRIPT, [-1, -1]);
+    packet.sendSubInterface(POINTS_SETTINGS_TARGET_UID, POINTS_SETTINGS_GROUP, 0);
+    packet.setBusyModal(true);
+    if (route !== null) packet.sendInterfaceDisplayState(PANEL_ROUTE_LAYERS.get(route), false);
+  }
+
+  /** The panel closes and opens in a run, which stays busy. */
+  function closePointsPanel(player) {
+    const packet = player.getPacketSender();
+    packet.holdBusyModal(() => packet.closeInterface(POINTS_SETTINGS_GROUP));
+  }
+
+  function hideRoutes(player) {
+    for (const layer of PANEL_ROUTE_LAYERS.values()) player.getPacketSender().sendInterfaceDisplayState(layer, true);
+  }
+
+  function otherWindow(player) {
+    return player.getInterfaceId() > 0 || player.getPacketSender().hasModalInterface(POINTS_SETTINGS_GROUP);
+  }
+
+  function releasePanel(player) {
+    const sender = player.getPacketSender();
+    if (sender.getSubInterfaceAt(POINTS_SETTINGS_TARGET_UID)?.groupId === POINTS_SETTINGS_GROUP) return;
+    // Main screens and teleports can take over busy. A chatbox or a bare sub-interface cannot.
+    if (player.getInterfaceId() > 0 || player.isTeleportingReturn()) return;
+    sender.setBusyModal(false);
+  }
+
+  function interruptRun({ player, type, groupId }) {
+    const run = liveRuns.get(player);
+    if (run && groupId !== POINTS_SETTINGS_GROUP && (type === 0 || type === 3)) abortRun(player, run);
+  }
+
+  function panelClosed({ player, interfaceId }) {
+    if (interfaceId !== POINTS_SETTINGS_GROUP) return;
+    hideRoutes(player);
+    releasePanel(player);
   }
 
   /** Opens the cache's points-settings panel (interface 144). */
@@ -1109,7 +1249,7 @@ module.exports = function registerHauntedMineQuest(api) {
 
   /**
    * Start on the points panel sends the start cart down the track as the levers stand. Captured
-   * (rev 243 success, capture 1846 sinking): animate_start for a tick while the cart actor rolls
+   * (rev 243 success, capture 1846 (Leagues V) sinking): animate_start for a tick while the cart actor rolls
    * north out of the start, then the panel reopens on the outcome's varbit while the camera cuts
    * to where it ends: rolling into the end cart, sinking into the flooded track, or (Wiki) back at
    * the start.
@@ -1120,14 +1260,16 @@ module.exports = function registerHauntedMineQuest(api) {
     ensurePuzzleStarted(player);
     const outcome = cartOutcome(junctionSetting(player));
     const packet = player.getPacketSender();
-    const run = { origin: player.getLocation(), sink: null, sunk: null };
+    const run = { here: talks.here(player), held: hold(player, { busy: false }), route: outcome.route, sink: null, sunk: null };
     liveRuns.set(player, run);
     watchRun(player, run);
     packet.sendVarbit(VARBIT_ANIMATE_START, 1);
     const first = spawnCart(player, CART_ONE_START, { x: CART_ONE_START.x, y: CART_ONE_START.y + 1 });
+    hideRoutes(player);
     Scenes.camera(player, CART_CAMERA_START[0], CART_CAMERA_START[1], snap);
     runLater(player, run, 1, () => {
-      packet.sendVarbit(VARBIT_ANIMATE_START, 0).closeInterface(POINTS_SETTINGS_GROUP);
+      packet.sendVarbit(VARBIT_ANIMATE_START, 0);
+      closePointsPanel(player);
       packet.sendSound(CART_AWAY_SOUND, 1, 0);
       Scenes.camera(player, CART_CAMERA_SLOW[0], CART_CAMERA_SLOW[1], slow);
       walkCart(first, { x: CART_ONE_START.x, y: CART_ONE_START.y + 3 });
@@ -1140,26 +1282,11 @@ module.exports = function registerHauntedMineQuest(api) {
     });
   }
 
-  /**
-   * Nothing holds the player during a run, so they can teleport or walk off before it ends. A run
-   * belongs to the cart level it started on: one more than this many tiles away, or on another
-   * plane, has left it. The whole track is within 20 tiles of the points panel.
-   */
-  const RUN_RADIUS = 32;
-
-  function leftRun(player, origin) {
-    // A dying player keeps their tile through the death animation; the run is over for them too.
-    if (player.isDyingReturn?.() === true || player.getHitpoints?.() <= 0) return true;
-    const at = player.getLocation();
-    return at.getZ() !== origin.getZ()
-      || Math.max(Math.abs(at.getX() - origin.getX()), Math.abs(at.getY() - origin.getY())) > RUN_RADIUS;
-  }
-
-  /** A run step: dropped once the run has ended, and ends the run if its player has left. */
+  /** A run step: dropped once the run has ended, and ends the run if its player has died or been taken away. */
   function runLater(player, run, ticks, callback) {
     Scenes.later(player, ticks, () => {
       if (liveRuns.get(player) !== run) return;
-      if (leftRun(player, run.origin)) {
+      if (!run.here() || otherWindow(player)) {
         abortRun(player, run);
         return;
       }
@@ -1167,7 +1294,7 @@ module.exports = function registerHauntedMineQuest(api) {
     });
   }
 
-  /** Checks every tick, so a player who leaves between steps keeps no mine camera or panel. */
+  /** Checks every tick, so a player taken away between steps keeps no mine camera or panel. */
   function watchRun(player, run) {
     runLater(player, run, 1, () => watchRun(player, run));
   }
@@ -1183,11 +1310,15 @@ module.exports = function registerHauntedMineQuest(api) {
     }
     if (run.sink) packet.sendVarbit(run.sink.varbit, 0);
     if (run.sunk) packet.sendObjectRemoval(run.sunk);
-    packet.closeInterface(POINTS_SETTINGS_GROUP);
+    if (packet.getSubInterfaceAt(POINTS_SETTINGS_TARGET_UID)?.groupId === POINTS_SETTINGS_GROUP) {
+      packet.closeInterface(POINTS_SETTINGS_GROUP);
+    }
+    releasePanel(player);
     endRun(player);
   }
 
   function endRun(player) {
+    letGo(player, liveRuns.get(player)?.held);
     liveRuns.delete(player);
     removeCarts(player);
     player.getPacketSender().sendCameraReset();
@@ -1197,14 +1328,15 @@ module.exports = function registerHauntedMineQuest(api) {
   function cartArrives(player, run) {
     const packet = player.getPacketSender();
     packet.sendVarbit(VARBIT_ANIMATE_SUCCESS, 1);
-    openPointsPanel(player);
+    openPointsPanel(player, run.route);
     Scenes.camera(player, CART_CAMERA_END[0], CART_CAMERA_END[1], snap);
     let second = null;
     runLater(player, run, 1, () => {
       second = spawnCart(player, CART_TWO_START, { x: CART_TWO_START.x, y: CART_TWO_START.y - 1 });
     });
     runLater(player, run, 2, () => {
-      packet.sendVarbit(VARBIT_ANIMATE_SUCCESS, 0).closeInterface(POINTS_SETTINGS_GROUP);
+      packet.sendVarbit(VARBIT_ANIMATE_SUCCESS, 0);
+      closePointsPanel(player);
       packet.sendSound(CART_AWAY_SOUND, 1, 0);
       Scenes.camera(player, CART_CAMERA_END_SLOW[0], CART_CAMERA_END_SLOW[1], slow);
       walkCart(second, { x: CART_TWO_START.x - 3, y: CART_TWO_START.y });
@@ -1212,29 +1344,36 @@ module.exports = function registerHauntedMineQuest(api) {
     runLater(player, run, 7, () => {
       endRun(player);
       if (!hasBit(player, BIT_FUNGUS_IN_CART_START)) {
-        openPointsPanel(player);
+        openPointsPanel(player, run.route);
         return;
       }
       clearBit(player, BIT_FUNGUS_IN_CART_START);
       setBit(player, BIT_FUNGUS_IN_CART_END);
       sendStateVarps(player);
-      // The panel comes back once the player continues past the line (capture).
-      reopenAfterLine.set(player, run.origin);
-      startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_CART_MOVED);
+      // 73c0ea1a t1019: the panel returns on Continue, while busy stays set.
+      let reopened = false;
+      talks.play(player, ZEALOT_NPC_ID, { page: PAGE, variant: V_CART_MOVED }, (steps) => [...steps, { type: "play", play: () => {
+        if (run.here()) {
+          reopened = true;
+          openPointsPanel(player, run.route);
+        }
+        return [];
+      } }], null, () => { if (!reopened) releasePanel(player); });
     });
   }
 
-  /** Capture 1846: the cart drops into the flooded track at its sink, taking any fungus with it. */
+  /** Capture 1846 (Leagues V): the cart drops into the flooded track at its sink, taking any fungus with it. */
   function cartSinks(player, run, sink) {
     const packet = player.getPacketSender();
     packet.sendVarbit(sink.varbit, 1);
-    openPointsPanel(player);
+    openPointsPanel(player, run.route);
     Scenes.camera(player, [sink.x, sink.y + 4, 400], [sink.x - 1, sink.y, 100], snap);
     const sunk = new GameObject(FLOODED_CART_LOC_ID, new Location(sink.x, sink.y, 0), CENTREPIECE, 1, null);
     run.sink = sink;
     runLater(player, run, 2, () => {
       run.sunk = sunk;
-      packet.sendVarbit(sink.varbit, 0).closeInterface(POINTS_SETTINGS_GROUP);
+      packet.sendVarbit(sink.varbit, 0);
+      closePointsPanel(player);
       packet.sendObject(sunk);
       Scenes.camera(player, [sink.x + 1, sink.y + 4, 400], [sink.x, sink.y, 100], slow);
       packet.sendSound(CART_SINK_SOUND, 1, 0);
@@ -1247,7 +1386,7 @@ module.exports = function registerHauntedMineQuest(api) {
       player.sendMessage("Oh dear, the mine cart seems to have sunk.");
       packet.sendObjectRemoval(sunk);
       endRun(player);
-      openPointsPanel(player);
+      openPointsPanel(player, run.route);
     });
   }
 
@@ -1258,30 +1397,17 @@ module.exports = function registerHauntedMineQuest(api) {
   function cartReturns(player, run) {
     const packet = player.getPacketSender();
     packet.sendVarbit(VARBIT_ANIMATE_RETURNED, 1);
-    openPointsPanel(player);
+    openPointsPanel(player, run.route);
     Scenes.camera(player, CART_CAMERA_START[0], CART_CAMERA_START[1], snap);
     runLater(player, run, 2, () => {
-      packet.sendVarbit(VARBIT_ANIMATE_RETURNED, 0).closeInterface(POINTS_SETTINGS_GROUP);
+      packet.sendVarbit(VARBIT_ANIMATE_RETURNED, 0);
+      closePointsPanel(player);
       packet.sendSound(CART_AWAY_SOUND, 1, 0);
     });
     runLater(player, run, 5, () => {
       player.sendMessage("How useful, it's come right back to where it started.");
       endRun(player);
-      openPointsPanel(player);
-    });
-  }
-
-  /** Reopens the points panel once the "I wonder if that cart..." line is continued. */
-  function handleDialogueLine(request) {
-    const { player } = request;
-    const origin = reopenAfterLine.get(player);
-    if (!origin) return;
-    if (!request.pages?.some((entry) => entry.variants?.includes?.(V_CART_MOVED))) return;
-    reopenAfterLine.delete(player);
-    // The chatbox closes the main modal as the line ends; reopen the panel on the next tick, unless
-    // the player has left the cart level since the run ended.
-    request.after = () => Scenes.later(player, 1, () => {
-      if (!leftRun(player, origin)) openPointsPanel(player);
+      openPointsPanel(player, run.route);
     });
   }
 
@@ -1299,40 +1425,53 @@ module.exports = function registerHauntedMineQuest(api) {
       player.sendMessage("The cart is empty.");
       return;
     }
-    startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_RETRIEVE, (steps) => steps.filter((step) => step.type === "choice"));
+    searchedCart.set(player, atEnd ? BIT_FUNGUS_IN_CART_END : BIT_FUNGUS_IN_CART_START);
+    talks.play(player, ZEALOT_NPC_ID, { page: PAGE, variant: V_RETRIEVE }, (steps) => steps.filter((step) => step.type === "choice"));
   }
 
-  /** The valve's own line for a step id, for a turn that skips the key's line. */
-  function onlyStep(stepId) {
-    return (steps) => {
-      for (const step of steps) {
-        const found = (step.steps ?? []).find((inner) => inner.id === stepId);
-        if (found) return [found];
-      }
-      return [];
-    };
+  /** "Take it.": the fungus of the cart that was searched, if it is still there. */
+  function takeCartFungus(player) {
+    const cart = searchedCart.get(player);
+    searchedCart.delete(player);
+    if (cart === undefined || !hasBit(player, cart)) return;
+    if (player.getInventory().getFreeSlots() < 1) {
+      player.sendMessage("You don't have enough inventory space to take the fungus.");
+      return;
+    }
+    clearBit(player, cart);
+    sendStateVarps(player);
+    player.getInventory().adds(GLOWING_FUNGUS_ITEM_ID, 1);
+    keepFromSunlight(player);
   }
 
   /**
-   * Turn on the valve. Captured: locked until the key has been used on it; after that a turn
-   * reopens it with only "You open the valve..." and the squeak, and a turn while it is open gets
-   * "The valve is already open." with no sound or varbit (capture 3063, ticks 3095 and 3098).
+   * Turn on the valve. Recorded: once the key has been used on it a turn reopens it with only "You open the valve..." and
+   * the squeak, and a turn while it is open gets "The valve is already open." with no sound or varbit (rsprox.net 3063).
    */
   function turnValve(event) {
     const { player } = event;
     event.handled = true;
     if (!hasBit(player, BIT_VALVE_KEY_USED)) {
-      startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_VALVE);
+      setBit(player, BIT_VALVE_TRIED);
+      tell(player, V_VALVE, M_VALVE_LOCKED);
       return;
     }
     if (hasBit(player, BIT_VALVE_OPEN)) {
       player.sendMessage("The valve is already open.");
       return;
     }
-    startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_VALVE, onlyStep(A_VALVE_OPENED));
+    openValve(player);
   }
 
-  /** The Zealot's key on the valve. Captured: the key unlocks it and stays in the inventory. */
+  /** squeaky_valve with the line, liftpowerednow on. The ghost waits for the player to walk up the corridor (GhostCorridor). */
+  function openValve(player) {
+    tell(player, V_VALVE, M_VALVE_OPENED);
+    setBit(player, BIT_VALVE_OPEN);
+    sendStateVarps(player);
+    player.getPacketSender().sendSound(SQUEAKY_VALVE_SOUND, 1, 0);
+  }
+
+  /** The Zealot's key on the valve. Recorded: the key unlocks it, stays in the inventory, and the valve opens with it. */
   function useKeyOnValve(event) {
     const { player } = event;
     event.handled = true;
@@ -1340,12 +1479,12 @@ module.exports = function registerHauntedMineQuest(api) {
       turnValve(event);
       return;
     }
+    tell(player, V_VALVE, M_VALVE_UNLOCKED);
     setBit(player, BIT_VALVE_KEY_USED);
-    sendStateVarps(player);
-    startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_VALVE);
+    openValve(player);
   }
 
-  /** Players whose first descent has yet to soak their tinderbox (a logout or a server stop soaks it at once). */
+  /** Players whose descent has yet to soak their tinderbox (a logout or a server stop soaks it at once). */
   const pendingDamp = new WeakSet();
 
   function dampTinderbox(player) {
@@ -1355,56 +1494,57 @@ module.exports = function registerHauntedMineQuest(api) {
     return true;
   }
 
-  /**
-   * Takes the water-powered lift down to the flooded level. Captured first descent: "You get in
-   * the lift. Now powered, ..." with stage 5, the move to 2725,4456 and lift sound 1610 on the
-   * tick it is used, the second line 2 ticks later, a walk off the lift to 2725,4452, and
-   * liftpowerednow dropping about 8 ticks after. Later descents are LocTeleports' own entries.
-   */
+  function swim(player, swimming) {
+    player.setRenderAnimations(swimming ? SWIM_ANIMATIONS : null);
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
+  }
+
+  /** Off the lift, a tile a tick south as a swim, held until the shallows. */
+  function swimAshore(player) {
+    const movement = player.getMovementQueue(), held = hold(player), here = talks.here(player);
+    swim(player, true);
+    const land = (arrived = false) => {
+      pendingDamp.delete(player);
+      // On +5 the final stroke is still queued for this tick's movement pass.
+      if (!arrived) movement.clearHeldStep();
+      letGo(player, held);
+      if (player.getRenderAnimations() === SWIM_ANIMATIONS) swim(player, false);
+    };
+    const stroke = (tick) => {
+      if (tick === LIFT_LINE_TICKS) player.sendMessage(LIFT_SECOND_LINE);
+      if (tick === LIFT_LINE_TICKS + 1 && dampTinderbox(player)) tell(player, V_LIFT_TINDERBOX);
+      if (tick >= LIFT_LINE_TICKS) movement.stepWhileHeld(0, -1);
+      if (tick === LIFT_LANDED_TICKS) return land(true);
+      wait(player, 1, here, () => stroke(tick + 1), land);
+    };
+    wait(player, 1, here, () => stroke(1), land);
+  }
+
+  /** Takes the water-powered lift down to the flooded level. The first descent also sets stage 5. */
   function takeLiftDown(event) {
     const { player } = event;
     event.handled = true;
+    if (player.getMovementQueue().isMovementBlocked()) return;
     if (!liftPowered(player)) {
       player.sendMessage("The lift doesn't seem to be working. Water must need to flow through the mechanism.");
       return;
     }
-    if (!hasFungus(player)) {
-      startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_LIFT_NO_FUNGUS);
-      return;
-    }
-    if (hasBit(player, BIT_REACHED_DEPTHS)) {
-      event.handled = false; // LocTeleports owns the later descents.
-      return;
-    }
-    stopGhost(player);
+    const first = !hasBit(player, BIT_REACHED_DEPTHS);
+    outrunGhost(player);
     setBit(player, BIT_REACHED_DEPTHS);
     setBit(player, BIT_LIFT_POWERED_ONCE);
-    sendStateVarps(player);
     if (quest.getStage(player) < STAGE_LIFT_DOWN) quest.setStage(player, STAGE_LIFT_DOWN);
-    player.getMovementQueue().reset();
-    player.sendMessage(LIFT_FIRST_LINE);
+    player.sendMessage(first ? LIFT_FIRST_LINE : LIFT_AGAIN_LINE);
     player.moveTo(new Location(LIFT_LANDING.x, LIFT_LANDING.y, 0));
     player.getPacketSender().sendSound(LIFT_SOUND, 1, 0);
-    Scenes.later(player, LIFT_MESSAGE_TICKS, () => {
-      player.sendMessage(LIFT_SECOND_LINE);
-      player.getMovementQueue().addCheckpoint(new Location(LIFT_LANDING_WALK.x, LIFT_LANDING_WALK.y, 0));
-    });
     pendingDamp.add(player);
-    Scenes.later(player, LIFT_MESSAGE_TICKS + 1, () => {
-      if (!dampTinderbox(player)) return;
-      startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_LIFT_TINDERBOX);
-    });
-    Scenes.later(player, LIFT_POWER_DROP_TICKS, () => {
-      if (!hasBit(player, BIT_VALVE_OPEN)) return;
-      clearBit(player, BIT_VALVE_OPEN);
-      sendStateVarps(player);
-    });
+    swimAshore(player);
   }
 
   /**
    * Cart tunnels and the main entrance: crawling in past the cart (4913) is the stage-3 entrance
-   * (the other tunnels leave the stage at 1, as captured); carried fungus crumbles in the daylight
-   * (or the player is refused leaving before cutting a shard); then LocTeleports moves the player.
+   * (the other tunnels leave the stage at 1, as captured), and the player is refused leaving before cutting a
+   * shard; then LocTeleports moves the player, and the daylight does for a carried fungus as they come out.
    */
   function handleCartTunnel(event) {
     const { player, objectId } = event;
@@ -1426,12 +1566,8 @@ module.exports = function registerHauntedMineQuest(api) {
       !quest.isComplete(player)
     ) {
       event.handled = true;
-      startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_LEAVE_BEFORE_SHARD);
-      return;
+      tell(player, V_LEAVE_BEFORE_SHARD);
     }
-    if (!hasFungus(player)) return;
-    player.getInventory().deleteNumber(GLOWING_FUNGUS_ITEM_ID, 1);
-    startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_FUNGUS_EXIT);
   }
 
   /** Captured: walking down the stairs (4971) to Treus Dayth's level sets stage 7. */
@@ -1450,21 +1586,27 @@ module.exports = function registerHauntedMineQuest(api) {
     const actions = ObjectDefinition.forId(event.objectId)?.getInteractions?.() ?? [];
     const down = actions.some((action) => /down/i.test(action || ""));
     const stair = HAUNTED_STAIR_LINKS.get(`${event.objectId}:${location.getX()},${location.getY()}`);
-    const link = stair ?? HAUNTED_LADDER_LINKS.get(`${location.getX()},${location.getY()}`);
-    if (!link) return;
-    const destination = down ? link.down : link.up;
+    const shift = isInsideMine(location) && LADDER_SHIFTS.get(event.objectId), from = event.player.getLocation();
+    const destination = shift ? { x: from.getX() + shift[0], y: from.getY() + shift[1] } : down ? stair?.down : stair?.up;
     if (!destination) return;
     event.handled = true;
-    if (event.objectId === DAYTH_STAIRS_OBJECT_ID && down) reachTreusRoom(event.player);
+    if (event.objectId === DAYTH_STAIRS_OBJECT_ID && down) {
+      if (!hasFungus(event.player)) {
+        talks.play(event.player, ZEALOT_NPC_ID, { page: PAGE, variant: V_LIFT_NO_FUNGUS });
+        return;
+      }
+      reachTreusRoom(event.player);
+    }
     api.emitCustomEvent(down ? "ladders:climbDown" : "ladders:climbUp", {
       player: event.player,
       object,
+      ...(shift ? { animation: LADDER_ANIMATION } : {}),
       destination: new Location(destination.x, destination.y, 0),
     });
   }
 
   function handleObjectInteraction(event) {
-    const { player, objectId } = event;
+    const { objectId } = event;
     if (objectId === CLIMB_OVER_CART_OBJECT_ID) {
       climbOverCart(event);
       return;
@@ -1479,15 +1621,6 @@ module.exports = function registerHauntedMineQuest(api) {
     }
     if (objectId === WATER_VALVE_OBJECT_ID) {
       turnValve(event);
-      return;
-    }
-    if (objectId === DAYTH_STAIRS_OBJECT_ID) {
-      reachTreusRoom(player);
-      return; // The ladder links own the descent.
-    }
-    if (objectId === FLOODED_LIFT_OBJECT_ID) {
-      event.handled = true;
-      player.moveTo(new Location(LIFT_ROOM_TILE.x, LIFT_ROOM_TILE.y, 0));
       return;
     }
     if (LIFT_DOWN_OBJECT_IDS.has(objectId)) {
@@ -1511,6 +1644,7 @@ module.exports = function registerHauntedMineQuest(api) {
 
   function handleItemOnObject(event) {
     const { player, itemId, objectId, object } = event;
+    if (itemId === CHISEL_ITEM_ID && CRYSTAL_OUTCROP_OBJECT_IDS.has(objectId)) return cutCrystal(event);
     if (itemId === ZEALOTS_KEY_ITEM_ID && objectId === WATER_VALVE_OBJECT_ID) {
       useKeyOnValve(event);
       return;
@@ -1518,12 +1652,14 @@ module.exports = function registerHauntedMineQuest(api) {
     if (itemId !== GLOWING_FUNGUS_ITEM_ID || objectId !== SEARCHABLE_MINE_CART_OBJECT_ID) return;
     event.handled = true;
     if (atTile(object?.getLocation?.(), CART_END_TILE) || hasBit(player, BIT_FUNGUS_IN_CART_END)) {
-      startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_PLACE_BACK);
+      tell(player, V_PLACE_BACK);
       return;
     }
     if (hasBit(player, BIT_FUNGUS_IN_CART_START)) return;
     // Captured: the message, begincart_fungus on, and the player turns to the cart.
-    player.getInventory().deleteNumber(GLOWING_FUNGUS_ITEM_ID, 1);
+    const inventory = player.getInventory();
+    if (inventory.getItems()[event.itemSlot]?.getId() !== GLOWING_FUNGUS_ITEM_ID) return;
+    inventory.deleteAtSlot(event.itemSlot, 1);
     setBit(player, BIT_FUNGUS_IN_CART_START);
     sendStateVarps(player);
     if (object) player.setPositionToFace(object.getLocation());
@@ -1548,7 +1684,7 @@ module.exports = function registerHauntedMineQuest(api) {
         return; // let Doors open the leaf normally
       }
       request.handled = true;
-      startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_LARGE_DOOR);
+      tell(player, V_LARGE_DOOR);
       return;
     }
   }
@@ -1557,46 +1693,83 @@ module.exports = function registerHauntedMineQuest(api) {
   // Items
   // ==========================================================================
 
-  /** A dropped glowing fungus crumbles instead of hitting the floor. */
-  function dropFungus(event) {
-    const { player } = event;
-    player.getInventory().deleteNumber(GLOWING_FUNGUS_ITEM_ID, 1);
-    startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_FUNGUS_DROP);
+  /** Drop, on the fungus clicked. Ours: its ashes stay in the pack, as recorded in the daylight (the Wiki doesn't say where they go). */
+  function dropFungus({ player, slot }) {
+    const inventory = player.getInventory();
+    if (inventory.getItems()[slot]?.getId() !== GLOWING_FUNGUS_ITEM_ID) return;
+    inventory.deleteAtSlot(slot, 1);
+    inventory.adds(ASHES_ITEM_ID, 1);
+    tell(player, V_FUNGUS_DROP);
   }
 
-  /** Teleporting out of the mine with the fungus crumbles it in the sunlight. */
-  function crumbleOnTeleport(event) {
-    const { player, destination } = event;
-    if (!destination || !hasFungus(player)) return;
-    const x = destination.getX?.() ?? destination.x;
-    const y = destination.getY?.() ?? destination.y;
-    if (!Number.isInteger(x) || !Number.isInteger(y) || isInsideMine(x, y)) return;
-    player.getInventory().deleteNumber(GLOWING_FUNGUS_ITEM_ID, 1);
-    startTranscript(api, player, ZEALOT_NPC_ID, PAGE, V_FUNGUS_TELEPORT);
+  /** Every fungus carried crumbles to ashes in the pack, with the page's line for where (recorded on landing outside). */
+  function crumble(player, variant) {
+    const inventory = player.getInventory(), amount = inventory.getAmount(GLOWING_FUNGUS_ITEM_ID);
+    if (amount < 1) return;
+    inventory.deleteNumber(GLOWING_FUNGUS_ITEM_ID, amount);
+    inventory.adds(ASHES_ITEM_ID, amount);
+    tell(player, variant);
   }
 
-  function isInsideMine(x, y) {
-    return (
-      (x >= 2600 && x <= 3020 && y >= 4300 && y <= 4720) ||
-      (x >= 3300 && x <= 3520 && y >= 9500 && y <= 9750) ||
-      (x >= 3340 && x <= 3560 && y >= 3140 && y <= 3310)
-    );
+  /** Level 4 of the mine: the carts, the levers and the valve. */
+  function onCartLevel(location) {
+    const x = location.getX(), y = location.getY();
+    return x >= 2756 && x <= 2820 && y >= 4480 && y <= 4543;
+  }
+
+  function isInsideMine(location) {
+    const x = location.getX(), y = location.getY();
+    // The upper tunnels are in 53_150. The five lower floors occupy 42/43_69..71.
+    return location.getZ() === 0 && ((x >> 6) === 53 && (y >> 6) === 150
+      || x >= 2688 && x < 2816 && y >= 4416 && y < 4608);
+  }
+
+  /** Out of the mine by a teleport, on the tick it lands. */
+  function crumbleOutside({ player }) {
+    if (player && hasFungus(player) && !isInsideMine(player.getLocation())) crumble(player, V_FUNGUS_TELEPORT);
+  }
+
+  /** Out by a cart tunnel, which has a line of its own. */
+  function crumbleAtTunnel({ player, objectId }) {
+    if ((MINE_EXIT_OBJECT_IDS.has(objectId) || CART_TUNNEL_OBJECT_IDS.has(objectId)) && hasFungus(player) && !isInsideMine(player.getLocation())) crumble(player, V_FUNGUS_EXIT);
+  }
+
+  /** Players whose fungus is looked at each tick, for whatever else takes it out of the mine. */
+  const carrying = new WeakSet();
+
+  function keepFromSunlight(player) {
+    if (carrying.has(player)) return;
+    carrying.add(player);
+    const look = () => {
+      crumbleOutside({ player });
+      if (hasFungus(player)) Scenes.later(player, 1, look);
+      else carrying.delete(player);
+    };
+    Scenes.later(player, 1, look);
   }
 
   // ==========================================================================
   // Lifecycle
   // ==========================================================================
 
+  // Bank withdrawals and death reclaims can give the player fungus without a mine click.
+  // Sorted graves restore the original slot directly, bypassing inventory:acquired.
+  function regainFungus({ player, itemId, reason }) {
+    if (itemId !== undefined && itemId !== GLOWING_FUNGUS_ITEM_ID) return;
+    if (reason !== undefined && reason !== "grave-storage") return;
+    if (hasFungus(player)) keepFromSunlight(player);
+  }
+
   function handleLogin({ player }) {
     migrateSave(player);
     refreshQuestList(player);
     sendStateVarps(player);
+    if (hasFungus(player)) keepFromSunlight(player);
   }
 
-  /** Death closes the panel; nothing of a cart run, or the panel's reopen, may follow it. */
+  /** Death closes the panel; nothing of a cart run may follow it. */
   function handleDying({ player }) {
     if (!player) return;
-    reopenAfterLine.delete(player);
     const run = liveRuns.get(player);
     if (run) abortRun(player, run);
   }
@@ -1605,11 +1778,11 @@ module.exports = function registerHauntedMineQuest(api) {
     dampTinderbox(player); // the descent soaked it, even if its line never got to play
     Scenes.cancel(player);
     liveRuns.delete(player);
-    reopenAfterLine.delete(player);
+    holds.delete(player);
     removeCarts(player);
     stopGhost(player);
     removeTreus(player);
-    player.getPacketSender().sendCameraReset().closeSubInterface?.((161 << 16) | 1);
+    player.getPacketSender().sendCameraReset();
   }
 
   // ==========================================================================
@@ -1718,14 +1891,14 @@ module.exports = function registerHauntedMineQuest(api) {
     varpId: VARP_HAUNTED_MINE,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     questPoints: 2,
     xpRewards: [{ skillId: Skill.STRENGTH.getIndex(), amount: 22000, label: "Strength" }],
     scrollItemId: SALVE_AMULET_ITEM_ID,
-    otherRewards: [
-      "Ability to make the Salve amulet",
-      "Access to the crystal outcrop shortcut",
-      "Access to Tarn's Lair",
-    ],
+    otherRewards: ["Access to Tarn's Lair"],
     buildJournal,
     onReward: grantReward,
   });
@@ -1735,20 +1908,29 @@ module.exports = function registerHauntedMineQuest(api) {
   api.onRegionLoaded(installFloodedChannelFix);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
-  api.onCustomEvent("npc-dialogue:choice", handleZealotChoice);
-  api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
-  api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  talks.listen("npc-dialogue:hook", handleStartHook);
+  talks.listen("npc-dialogue:choice", handleZealotChoice);
+  talks.listen("npc-dialogue:action", handleDialogueAction);
+  talks.listen("npc-dialogue:line", handleLine);
+  talks.holdAll();
+  holdSceneClicks(api, isHeld);
+  api.onCustomEvent("interface:opened", interruptRun);
+  api.onCustomEvent("interface:closed", panelClosed);
   api.onCustomEvent("door:toggle", handleDoorToggle);
   api.onCustomEvent("ladders:climb", claimHauntedLadder);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onInterfaceActionButton(POINTS_SETTINGS_START_BUTTON, startPointsPuzzle);
   api.onItemAction("Glowing fungus", { Drop: dropFungus });
-  api.onNpcInteraction("Zealot", { Pickpocket: pickpocketZealot });
+  api.onNpcInteraction("Zealot", { "Talk-to": talkTo, Pickpocket: pickpocketZealot });
   api.onNpcInteraction("Innocent-looking key", { Take: takeInnocentKey });
-  api.onNpcDeath(handleNpcDeath);
-  api.onCanTeleport(crumbleOnTeleport);
+  api.onNpcBeforeDeath(treusFalls);
+  api.onNpcDeathAnimation(treusFell);
+  api.onCustomEvent("inventory:acquired", regainFungus);
+  api.onCustomEvent("bank:withdrawn-items", regainFungus);
+  api.onCustomEvent("persistence:save", regainFungus);
+  api.onCustomEvent("teleport:landed", crumbleOutside);
+  api.onCustomEvent("loc-teleports:arrived", crumbleAtTunnel);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   settleAtShutdown(api, dampTinderbox);

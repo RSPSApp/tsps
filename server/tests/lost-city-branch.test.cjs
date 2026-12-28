@@ -145,14 +145,15 @@ test("a branch does not come to a player who left, and the busy varbit goes down
     assert.equal(h.stage(f), 3 + expected, name);
     assert.notEqual(busy(f).at(-1)?.[1], 1, name);
   }
-  // A teleport cast meanwhile leaves the player at the tree when the branch is due: they get it and still go.
+  // A teleport cast meanwhile stops the cut, though the player still stands at the tree when the branch is due.
   const cast = actor(t);
   await click(cast);
   for (let i = 0; i < 6 && !swings(cast).length; i++) h.tick(cast);
   h.tick(cast);
   core.TeleportHandler.teleport(cast.player, new core.Location(3222, 3218, 0), core.TeleportType.NORMAL, false);
   h.ticks(cast, 8);
-  assert.equal(branches(cast), 1);
+  assert.equal(branches(cast), 0);
+  assert.equal(h.stage(cast), 3);
   assert.equal(cast.player.getLocation().getX(), 3222);
   assert.equal(busy(cast).at(-1)[1], 0);
 
@@ -178,3 +179,25 @@ test("the level and a free slot are still needed", async (t) => {
   assert.equal(branches(full), 0);
   assert.deepEqual(busy(full), []);
 });
+
+// 577cff7c t2623-2624 (knife first), f4478f73 t967-973 (branch first).
+for (const [from, to] of [[7, 19], [19, 7]]) {
+  test(`carving slots ${from} on ${to} keeps earlier and later Dramen branches`, async t => {
+    const I = core.ItemIdentifiers;
+    const items = Array(28).fill(I.LOGS);
+    items[7] = I.KNIFE;
+    items[18] = items[19] = items[20] = I.DRAMEN_BRANCH;
+    const f = h.actor(t, { stage: 4, at: BESIDE, done: [], items });
+    f.player.getSession().setTurnPacketProcessor(() => f.connection.processTurnPackets());
+    const skills = f.player.getSkillManager();
+    skills.setMaxLevels(core.Skill.CRAFTING, 31);
+    skills.setCurrentLevel(core.Skill.CRAFTING, 31, false);
+    h.ticks(f, 4);
+    await h.dispatch(f, { type: "inventory_use_on", slot: from, itemId: items[from],
+      target: { kind: "inventory", slot: to, itemId: items[to] } });
+    assert.equal(h.stage(f), 5);
+    const expected = items.slice();
+    expected[19] = I.DRAMEN_STAFF;
+    assert.deepEqual(f.player.getInventory().getItems().map(item => item.getId()), expected);
+  });
+}

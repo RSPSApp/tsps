@@ -83,7 +83,7 @@ function setup() {
       return npc;
     },
     removeNpc() {},
-    getItemOnGroundManager() { return { getGroundItem: () => undefined, registerLocation: () => {} }; },
+    getItemOnGroundManager() { return { getGroundItem: () => undefined, registerLocation: () => {}, ownedBy: () => [] }; },
     sendMultiChatboxPrompt(player, prompt, ...pairs) { lastPrompt = { prompt, pairs }; return true; },
     getWorld() { return { getNpcs: () => [] }; },
   }, { get(target, key) { return target[key] ?? (() => {}); } });
@@ -115,6 +115,8 @@ function setup() {
     sendTypedMessage(type, text, from) { messages.push({ type, text, from }); return sender; },
     sendInterfaceRemoval() { return sender; },
     hasInterruptibleInterface() { return false; },
+    getChatboxGroupId() { return -1; },
+    getChatboxOwner() {},
   }, { get(target, key) { return target[key] ?? (() => sender); } });
   const player = {
     getAttribute: (key) => attrs.get(key),
@@ -155,7 +157,7 @@ function setup() {
     isNpc: () => false,
     getEquipment: () => ({ getItems: () => [], getAmount: () => 0 }),
     getBanks: () => [],
-    getDialogueManager: () => ({ isActive: () => false, startDialogues() {}, getCurrent() { return null; } }),
+    getDialogueManager: () => ({ isActive: () => false, startDialogues() {}, getCurrent() { return null; }, getOwner() {}, reset() {} }),
     getPrivateArea: () => player.__area ?? null,
     setMobileInteraction(target) { player.target = target; },
     setPositionToFace(target) { player.face = target; },
@@ -187,7 +189,16 @@ function setup() {
     restoreState(saved);
     for (const fn of hooks.login) fn({ player });
   };
-  const emit = (name, event) => { const full = { player, ...event }; api.emitCustomEvent(name, full); if (name === 'npc-dialogue:line') lastLineSpeakerId = full.speakerId ?? null; return full; };
+  // What the dialogue player gives with every line and action: the step, the page being played and where its talk began.
+  const complete = (name, { stepId, text, pages }) => (/^npc-dialogue:(line|action)$/.test(name)
+    ? { step: stepId ? { type: 'action', id: stepId, text } : { text }, playing: { page: pages?.[0]?.page ?? player.page }, startedOn: player.getLocation().clone() } : {});
+  const emit = (name, event) => {
+    const given = Object.fromEntries(Object.entries(event).filter(([, value]) => value !== undefined));
+    const full = { player, ...complete(name, event), ...given };
+    api.emitCustomEvent(name, full);
+    if (name === 'npc-dialogue:line') lastLineSpeakerId = full.speakerId ?? null;
+    return full;
+  };
   const action = (npcId, stepId) => emit('npc-dialogue:action', { npcId, stepId });
   // A line's event comes as its chain is built; `before` runs as it shows, as the dialogue player does.
   const line = (npcId, text, step) => { const full = emit('npc-dialogue:line', { npcId, text, step }); full.before?.(); return full; };
@@ -200,7 +211,12 @@ function setup() {
   };
   const tickOnce = () => {
     tick++;
-    for (const task of [...tasks]) if (!executed.has(task) && task.due <= tick) { executed.add(task); task.run(); }
+    for (const task of [...tasks]) if (!executed.has(task) && task.due <= tick) {
+      if (task.run) { executed.add(task); task.run(); continue; }
+      task.due = tick + 1; // a repeating Task
+      task.execute();
+      if (!task.isRunning()) executed.add(task);
+    }
   };
   const answerPrompt = (label) => {
     const index = lastPrompt.pairs.indexOf(label);
@@ -247,7 +263,9 @@ const isShipTarget = (camera) => camera[0] === 'target' && Number.isInteger(came
 
 function load(harness, file) {
   require(path.join(__dirname, '..', 'plugins', 'quests', 'quests', file))(harness.api);
-  return runtime.getRegisteredQuests().find((quest) => file.startsWith(quest.name.replace(/\s/g, '')) || file.toLowerCase().startsWith(quest.key.split('_').map((w) => w[0]).join(''))) ?? runtime.getRegisteredQuests().at(-1);
+  const loaded = runtime.getRegisteredQuests().find((quest) => file.startsWith(quest.name.replace(/\s/g, '')) || file.toLowerCase().startsWith(quest.key.split('_').map((w) => w[0]).join(''))) ?? runtime.getRegisteredQuests().at(-1);
+  harness.player.page = loaded.name;
+  return loaded;
 }
 
 test('Pandemonium uses the captured varbit stages and the real raft cargo route', () => {
@@ -350,8 +368,7 @@ test('Pandemonium uses the captured varbit stages and the real raft cargo route'
   assert.equal(quest.getStage(h.player), 42);
   const PortTasks = require('../plugins/skills/sailing/porttasks/Common.PortTasks');
   PortTasks.setSlots(h.player, [null, null, null, null, null]);
-  h.hooks.objects[0]({ player: h.player, objectId: h.core.ObjectIdentifiers.LEDGER_TABLE_3, clickType: 1 });
-  h.tickOnce();
+  h.emit('port-tasks:task-completed', { task: { id: 599 } });
   assert.equal(quest.getStage(h.player), 44);
   h.inventory.set(h.core.ItemIdentifiers.CAPTAINS_LOG, 1);
   const raft = h.sailing.boats[0];
@@ -368,8 +385,12 @@ test('Pandemonium uses the captured varbit stages and the real raft cargo route'
   assert.equal(quest.getStage(h.player), 46);
   assert.equal(h.inventory.get(h.core.ItemIdentifiers.CAPTAINS_LOG) ?? 0, 0, 'the starter log is replaced');
   assert.equal(h.inventory.get(h.core.ItemIdentifiers.CAPTAINS_LOG_2), 1, 'by the full captain\'s log (31986)');
-  h.action(h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, 'C5l2Ww');
-  assert.equal(quest.getStage(h.player), 48);
+  inTalk(h);
+  h.player.moveTo(new h.core.Location(3050, 2968, 0));
+  h.emit('npc-dialogue:action', { npcId: h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, stepId: 'C5l2Ww', kind: 'message' });
+  assert.equal(quest.getStage(h.player), 46, 'Old Grog is still there');
+  h.tickOnce(); h.tickOnce(); h.tickOnce();
+  assert.equal(quest.getStage(h.player), 48, 'three ticks after the box (rsprox 243 ticks 1838-1841)');
   h.line(h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, 'Old Grog speaks.', { speaker: 'Old Grog' });
   assert.equal(h.lastLineSpeakerId, 14976, 'Old Grog chathead');
   h.action(h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, 'SJ3WVd');
@@ -394,13 +415,17 @@ test('Pandemonium shows the live intro HUD steps, crew lines and stop-to-arrive 
     const ship = StaticShips.all()[0];
     const briefing = h.emit('npc-dialogue:line', { npcId: h.core.NpcIdentifiers.WILL, text: 'Over to you, [player name]! Take the helm when ready.',
       step: { speaker: 'Anne' }, pages: [{ page: 'Pandemonium', variants: ['at-the-boat-talking-to-anne-or-will'] }] });
-    briefing.before(); briefing.after();
+    briefing.before();
     assert.equal(quest.getStage(h.player), 8);
-    assert.deepEqual(steps(), [1], 'helm step after the briefing');
+    assert.deepEqual(steps(), []);
+    h.tickOnce();
+    assert.deepEqual(steps(), [1], 'the helm step a tick after the line shows (rsprox 243 ticks 609-610)');
     assert.deepEqual(h.hints.at(-1), [new h.core.Location(ship.boat.deckBaseX + 4, ship.boat.deckBaseY + 5, 0), 3, 70, 0], 'arrow west of the helm');
     clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0);
     assert.equal(quest.getStage(h.player), 10);
-    assert.deepEqual(says(), ['Anne|We need to be going south.']);
+    assert.deepEqual(says(), [], 'not on the tick the wheel is taken');
+    h.tickOnce();
+    assert.deepEqual(says(), ['Anne|We need to be going south.'], 'a tick later (rsprox 243 ticks 615-616)');
     clickAction(h, 59553, 'Sails', h.core.CacheDefinitions.getObject(59553).actions, 1);
     assert.deepEqual(steps(), [1, 2, 3], 'heading, then stop-the-boat once the sails are set');
     h.api.emitCustomEvent('sailing:gust', { player: h.player, boat: ship.boat });
@@ -417,7 +442,8 @@ test('Pandemonium shows the live intro HUD steps, crew lines and stop-to-arrive 
     assert.equal(quest.getStage(h.player), 10, 'still sailing until the player stops');
     h.api.emitCustomEvent('sailing:set-supplied-sails', { player: h.player, boat: ship.boat, mode: 'stop', accepted: false });
     assert.equal(quest.getStage(h.player), 12, 'live arrives six tiles short of the wreck root, on the stop');
-    assert.equal(steps().at(-1), 0);
+    h.tickOnce();
+    assert.equal(steps().at(-1), 0, 'the step goes a tick after the stop (rsprox 243 ticks 729-730)');
     h.emit('npc-dialogue:line', { npcId: h.core.NpcIdentifiers.WILL, text: '*sigh*', pages: [{ page: 'Pandemonium', variants: ['reaching-the-salvaging-point'] }] }).before?.();
     assert.equal(quest.getStage(h.player), 14);
     assert.equal(steps().at(-1), 7, 'the hook step');
@@ -436,8 +462,9 @@ function underWay(h, quest) {
   const ship = StaticShips.all()[0];
   const briefing = h.emit('npc-dialogue:line', { npcId: h.core.NpcIdentifiers.WILL, text: 'Over to you, [player name]! Take the helm when ready.',
     step: { speaker: 'Anne' }, pages: [{ page: 'Pandemonium', variants: ['at-the-boat-talking-to-anne-or-will'] }] });
-  briefing.before(); briefing.after();
+  briefing.before();
   clickAction(h, 59620, 'Helm', ['Navigate', 'Escape'], 0);
+  h.tickOnce(); // the crew's heading and its step
   clickAction(h, 59553, 'Sails', h.core.CacheDefinitions.getObject(59553).actions, 1);
   assert.equal(quest.getStage(h.player), 10);
   return ship;
@@ -724,6 +751,16 @@ test('Pandemonium boards the ship and goes to the shipyard in the dark (rsprox 2
   }
 });
 
+/** The player is in one of the quest's talks, whose chatbox is up, until the returned call. */
+function inTalk(h) {
+  let owner = {};
+  const sender = h.player.getPacketSender(), leave = () => { owner = undefined; };
+  h.player.getDialogueManager = () => ({ isActive: () => !!owner, getOwner: () => owner, getCurrent: () => owner, reset: leave });
+  Object.assign(sender, { getChatboxOwner: () => owner, getChatboxGroupId: () => (owner ? 229 : -1),
+    closeChatboxFor: (of) => { if (of === owner) leave(); } });
+  return leave;
+}
+
 test('Pandemonium Old Grog leaves in the dark (rsprox 242, 1002482 ticks 4114-4118)', () => {
   const h = setup();
   const quest = load(h, 'Pandemonium.Quest.js');
@@ -732,6 +769,7 @@ test('Pandemonium Old Grog leaves in the dark (rsprox 242, 1002482 ticks 4114-41
   const grogId = h.core.CacheDefinitions.getNpcId('sailing_intro_grog');
   let gone = null;
   const fades = watchFades(h);
+  inTalk(h);
   h.api.removeNpc = (npc) => { if (npc.getId() === grogId) gone = fades.log.length; };
   h.emit('npc-dialogue:action', { npcId: h.core.NpcIdentifiers.SQUAWKING_STEVE_BEANIE, stepId: 'C5l2Ww', kind: 'message' });
   assert.notEqual(h.varbits.get(6719), 2);
@@ -753,15 +791,14 @@ test('Pandemonium Jim\'s camera shots narrow the view, and walking away gives it
     load(h, 'Pandemonium.Quest.js');
     const hidden = [], sender = h.player.getPacketSender();
     sender.sendHideNpcOps = (on) => { hidden.push(on); return sender; };
-    let current = {};
-    h.player.getDialogueManager = () => ({ isActive: () => !!current, getCurrent: () => current });
+    const leave = inTalk(h);
     const board = h.emit('npc-dialogue:action', { npcId: h.core.NpcIdentifiers.JUNIOR_JIM_2, stepId: 'VOIS_P', kind: 'message' });
     for (let i = 0; i < 5; i++) h.tickOnce();
     assert.equal(h.varbits.get(4606), 4, `${ending}: fov_clamp while the box is up`);
     assert.deepEqual(hidden, [true]);
     assert.equal(h.cameras.at(-1)[0], 'look');
     if (ending === 'continue') board.after();
-    current = null;
+    leave();
     h.tickOnce(); h.tickOnce();
     assert.equal(h.varbits.get(4606), 0, ending);
     assert.deepEqual(hidden, [true, false], ending);
@@ -1517,6 +1554,7 @@ test('Pandemonium arrives however the ship stops beside the wreck', () => {
       stop(h);
       assert.equal(quest.getStage(h.player), 12, name);
       assert.ok(lines.includes(ARRIVAL_LINE), `${name}: the crew explain the salvaging`);
+      h.tickOnce();
       assert.equal(steps().at(-1), 0, name);
       assert.equal(h.varbits.get(18315), 1, name);
     } finally {
@@ -1537,6 +1575,7 @@ test('Pandemonium letting go of the helm short of the wreck points back at it, a
     assert.equal(steps().at(-1), 1, 'the helm step');
     clickHelm(h);
     assert.equal(ship.boat.helmPlayerId, h.player.getIndex());
+    h.tickOnce();
     assert.equal(steps().at(-1), 2);
     clickSails(h, 'Set');
     sailTo(ship, 3030, 3047);
@@ -1621,7 +1660,7 @@ test('Pandemonium gangplanks refuse the ship away from Port Sarim', () => {
   const { h, quest } = voyageHarness();
   const StaticShips = require('../plugins/skills/sailing/StaticShips.Sailing');
   const boxes = [];
-  h.player.getDialogueManager = () => ({ isActive: () => false, getCurrent: () => null,
+  h.player.getDialogueManager = () => ({ isActive: () => false, getCurrent: () => null, getOwner() {}, reset() {},
     startDialogues: (builder) => boxes.push(builder.getDialogues().get(0)?.getText?.()) });
   try {
     const ship = underWay(h, quest);

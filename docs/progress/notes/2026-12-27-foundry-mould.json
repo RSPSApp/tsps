@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Giants' Foundry",
+  "note": "2026-12-27, branch fix/foundry-selected-buckets. Direct cooling empties the selected water bucket and leaves the preform for Pick-up. https://rsprox.com/recordings/0a5a5e4d9cec43a49fb253eb2fd4ef22/?from=14390&to=14406#t14399 shows slot 2 at tick 14393, cooling at 14399 and separate pickup at 14403–14404. Output placement with gaps at the jig remains unverified. Duplicate and stale slots tested locally. All four tasks unchanged. Live web and RuneLite unchecked.",
+  "implementedIn": [
+    "server/plugins/minigames/giantsfoundry/Preform.GiantsFoundry.js",
+    "server/tests/p2p-skilling-parity.test.cjs"
+  ]
+}

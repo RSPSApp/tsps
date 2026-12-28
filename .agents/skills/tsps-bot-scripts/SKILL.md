@@ -85,7 +85,7 @@ When something goes wrong, the symptom table is [bot-scripts.md, "When a bot scr
   and every bot running it. Redefine it after a restart.
 - A bot spawned by `bot_plan op run` is not online at once; wait a few seconds, or read `list_bots`, before an
   `execute_code` on it.
-- A client login needs a password of at least 8 characters (`?username=X&password=Y` on the client URL).
+- A client login needs a password of at least 8 characters (`?username=X&password=Y` on the client URL, which works on a `localhost`, `127.0.0.1` or `[::1]` page only).
 - Before pushing: `yarn test:player-sdk` from `server/` (it builds, then runs `player-sdk-api.cjs --check`, the audit, the coverage report and the player SDK, bot, plan and PvP tests, four files at a time; every step exits nonzero on a failure). Do not run the whole test suite with many workers while a server runs in the same
   worktree: use `--test-concurrency=4` and stop the server first.
 - `sdk.llm` is absent in drafts and `execute_code` by design; try a model-using script as a saved file.

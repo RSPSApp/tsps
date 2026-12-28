@@ -53,8 +53,8 @@
  *   quest is in progress; the pre-start "Someone's left their hat here" flavour is not shown.
  * - The monolith's Inspect is folded into its only cache option, Mine; the first Mine after
  *   Muriel plays the inspect transcript and hands over the notebook.
- * - The scrawled notebook, golem primer, warning note and observations still print a one-line
- *   summary: only the notebook's first spread is captured.
+ * - The warning note still prints a one-line summary: its text is on the Wiki's transcript page,
+ *   but no recording shows which interface reads it in.
  * - The hat's camera pan leaves out cam_rotateto (pitch 2, yaw 240), which our packets lack.
  */
 const { onTheWay } = require("../../world/Landing");
@@ -62,7 +62,7 @@ const { onTheWay } = require("../../world/Landing");
 module.exports = function registerFallenFromGraceQuest(api) {
   const { CountdownTask, Item, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, TaskManager } =
     api.core;
-  const { registerQuest, questClosed, refreshQuestList, startTranscript, openLongScroll } = require("../QuestRuntime");
+  const { registerQuest, questClosed, refreshQuestList, startTranscript, openBook, openIndexedBook, bookPagesFromSpreads, openLongScroll } = require("../QuestRuntime");
   const { createQuestLockpicking } = require("../QuestLockpicking");
   const { createDirectionalLock } = require("../QuestPuzzleLocks");
   const mining = require("../../skills/Mining.plugin.js");
@@ -286,7 +286,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
   // taken from 2556,2197 (rsprox P1, opobj3_v2 at that tile).
   const QUEST_FLOOR_DESPAWN_TICKS = 6000; // one hour, re-created on login or zone entry
   const HAT_TILE = new Location(2556, 2198, 0); // wiki map pin, south-west tip
-  const JOURNAL_TILE = new Location(2568, 8660, 0); // table beside the basement chest
+  const JOURNAL_TILE = new Location(2569, 8660, 0); // table beside the basement chest; its other half (2568) can't be reached
   const WARNING_NOTE_TILE = new Location(2575, 8657, 0); // floor by the stairs
   const BASEMENT_TILE = new Location(2575, 8657, 0); // landing of the cathedral stairs
   const CREVICE_X = 2573;
@@ -352,11 +352,27 @@ module.exports = function registerFallenFromGraceQuest(api) {
   const CORMAC_CRYSTAL_MESSAGE_ID = "IjKWK4";
   const QUEST_COMPLETE_ACTION_ID = "gYcOjH";
 
+  // The three books' pages live in data/fallen-from-grace-books.json, each a list of spreads (left and
+  // right page, a page a list of lines). The notebook's first spread is as P1 sends it (tick 161: book 392
+  // titled "Scrawled notes", busy set, human_readbook); its second spread and the primer's two spreads are
+  // the Wiki's interface pictures (Transcript:Scrawled notebook, Transcript:Golem primer; the Wiki lead calls
+  // the primer "Novel materials for crafting fascimiles", its picture "facsimiles" - ours follows the picture).
+  const BOOKS = require("../data/fallen-from-grace-books.json");
+  const NOTEBOOK_SPREADS = BOOKS.notebook;
+  const GOLEM_PRIMER_SPREADS = BOOKS.golemPrimer;
+
+  // The Observations book is the indexed book (680): its spreads carry the "First Page"
+  // button and a contents index, as the Wiki's six interface pictures show. Each chapter
+  // starts on the spread its contents entry opens (Recovery on spread 0's right page,
+  // Misfortune on spread 2, Bloodlust on spread 3, Escape on spread 4); the text is the
+  // Wiki transcript's, broken as the pictures break it, page 3's first line the blank
+  // paragraph break carried over from page 2.
+  const OBSERVATIONS_INDEX = BOOKS.observations.index;
+  const OBSERVATIONS_SPREADS = BOOKS.observations.spreads;
+
+  // No recording shows the warning note's reading interface, so it keeps its summary.
   const READ_MESSAGES = new Map([
-    [SCRAWLED_NOTEBOOK_ITEM_ID, "An almost scientific observation on sunstone: Keenan felt the monolith was watching him."],
-    [GOLEM_PRIMER_ITEM_ID, "A dusty primer on crafting golems out of sunstone."],
     [WARNING_NOTE_ITEM_ID, "Elessia had herself imprisoned in the cathedral. A substitution cipher is scrawled on the back."],
-    [OBSERVATIONS_ITEM_ID, "A delicate book on Elessia, the Mad Angel who once led the first settlers here."],
   ]);
 
   let quest;
@@ -428,7 +444,9 @@ module.exports = function registerFallenFromGraceQuest(api) {
     const manager = api.getItemOnGroundManager();
     if (manager.getGroundItem(player.getUsername(), itemId, tile, player.getPrivateArea())) return;
     if (manager.getGroundItem(null, itemId, tile, null)) return;
+    // It stays the player's own: nobody else can see or take it.
     manager.registerLocation(player, new Item(itemId, 1), tile, player.getPrivateArea(), {
+      goesGlobal: false,
       despawnDelay: QUEST_FLOOR_DESPAWN_TICKS,
     });
   }
@@ -1235,8 +1253,26 @@ module.exports = function registerFallenFromGraceQuest(api) {
       return true;
     }
     if (action === "read" && itemId === SCRAWLED_NOTEBOOK_ITEM_ID) {
+      event.handled = true;
       // As captured (P1 tick 161), the first read sets ffg_keenans_book (15762).
       setFlag(player, FLAG_KEENANS_BOOK);
+      openBook(player, "Scrawled notes", bookPagesFromSpreads(NOTEBOOK_SPREADS));
+      return true;
+    }
+    if (action === "read" && itemId === GOLEM_PRIMER_ITEM_ID) {
+      event.handled = true;
+      openBook(player, "Novel materials for crafting facsimiles", bookPagesFromSpreads(GOLEM_PRIMER_SPREADS));
+      return true;
+    }
+    if (action === "read" && itemId === OBSERVATIONS_ITEM_ID) {
+      event.handled = true;
+      openIndexedBook(player, {
+        title: "Observations",
+        spreads: OBSERVATIONS_SPREADS,
+        spreadOf: (entry) => OBSERVATIONS_INDEX[entry],
+        reading: true,
+      });
+      return true;
     }
     if (action === "read" && READ_MESSAGES.has(itemId)) {
       event.handled = true;
@@ -1593,6 +1629,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
     const stage = quest.getStage(player);
     if (stage < STAGE_GOLEM_POWERED && !quest.isComplete(player)) return;
     event.handled = true;
+    ensureBasementItems(player);
     player.moveTo(BASEMENT_TILE);
   }
 
@@ -1635,6 +1672,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
   function handleLogin({ player }) {
     refreshQuestList(player);
     ensureHat(player);
+    ensureBasementItems(player);
     ensureCavernScene(player);
     syncShortcutVarbit(player);
     startCavernApproachWatch(player);

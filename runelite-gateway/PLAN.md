@@ -59,7 +59,7 @@ Made during planning:
   - **Interface mounts:** every mount targets root 161, so targets are remapped to 548/164/601 through cache enums 1129/1130/1131/1745, as the browser client does. `WIDGET_OPEN`/`CLOSE` carry no target, so the gateway keeps a group → target map.
   - **Zone updates:** these use absolute coordinates and no zone grouping. They are regrouped into `UPDATE_ZONE_PARTIAL_ENCLOSED`. Locs and ground items are re-sent after every rebuild from gateway-side state. Ground-item removals come by stack id only.
   - **Equipment:** inventory 94 is never sent. It is built from appearance, and quantities need the capability bit.
-  - **Public chat** arrives twice (overhead force-chat plus a type-2 chatbox message). It is merged into a single `setChat`, with the crown parsed from `<img=N>`.
+  - **Public chat** arrives twice (overhead force-chat plus a type-2 chatbox message). It is merged into a single `setChat`, with the crown type looked up from the icon of `<img=N>`.
   - **Tick order:** `TICK` comes before sync and other packets go out immediately. The gateway buffers per tick and flushes in OSRS order, ending with `SERVER_TICK_END`.
 - **Client→server gaps the gateway fills.**
   - **Settings and the run orb:** settings reach tsps only as `VARP_TRANSMIT(191)`, which the real client never sends. The gateway maps those buttons to 191 from its varp mirror.

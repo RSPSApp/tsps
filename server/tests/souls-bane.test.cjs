@@ -134,13 +134,13 @@ async function use(f, objectId) {
 /** The creatures of the running room still standing. */
 const alive = (f, ...ids) => f.spawned.filter((npc) => ids.includes(npc.getId()) && !f.gone.has(npc) && npc.__questSceneOwner === f.p);
 
+/** The last hitpoint gone, as the engine has it; the kill counts a tick later. False when the creature comes back. */
 function kill(f, npc) {
-  const before = { npc, killer: f.p, preventDeath: false };
-  PM.emitNpcBeforeDeath(before);
-  if (before.preventDeath) return false;
-  f.gone.add(npc);
-  PM.emitNpcDeath({ npc, killer: f.p });
-  return true;
+  npc.setHitpoints(0);
+  const falls = npc.isDyingFunction() === true;
+  if (falls) f.gone.add(npc);
+  tick(f);
+  return falls;
 }
 
 test('the rift needs a rope, which stays attached', async (t) => {
@@ -310,6 +310,7 @@ test('illusions take no damage and vanish; five real beasts clear the last door'
     const splat = { getDamage: () => total, setDamage: (value) => { total = value; } };
     PM.emitNpcHitModify(illusion, { getHits: () => [splat], updateTotalDamage() {}, getTotalDamage: () => total });
     assert.equal(total, 0);
+    PM.emitCombatHitResolved({ attacker: f.p, target: illusion, hit: {} });
   }
   tick(f, 2);
   assert.ok(f.said.includes('Does this creature really exist?'));
@@ -351,24 +352,26 @@ test("Tolna's three heads must all fall before he is human", async (t) => {
   await enterRift(f);
   for (const [id, stage] of [[1076, 10], [1077, 10], [1075, 11]]) {
     kill(f, alive(f, id)[0]);
-    tick(f);
     assert.equal(stageOf(f), stage);
   }
 });
 
-test("Tolna's heads attack on sight, whatever the player's level or tolerance (#8179)", async (t) => {
+test("Tolna's heads attack on sight, whatever the player's level or tolerance (#8179); the south one waits for its first hit", async (t) => {
   const { NpcAggression } = require('../dist/game/entity/impl/npc/NpcAggression');
   const f = actor(t, 10);
   await enterRift(f);
   const back = f.p.getLocation();
-  f.p.setLocation(new core.Location(back.getX() + 3, back.getY(), 0)); // where the confrontation leaves the player
+  f.p.setLocation(new core.Location(back.getX() + 5, back.getY(), 0)); // ten tiles from the side heads
   t.mock.method(f.p.getSkillManager(), 'getCombatLevel', () => 126);
   t.mock.method(f.p.getAggressionTolerance(), 'finished', () => true);
   const heads = [1075, 1076, 1077].map((id) => alive(f, id)[0]);
   assert.ok(heads.every(Boolean), 'all three heads stand');
   t.mock.method(f.p, 'getLocalNpcs', () => heads); // the client's view, which this test does not send
   NpcAggression.process(f.p);
-  assert.deepEqual(heads.map((npc) => npc.getCombat().getTarget() === f.p), [true, true, true]);
+  assert.deepEqual(heads.map((npc) => npc.getCombat().getTarget() === f.p), [true, false, true]);
+  PM.emitCombatHitResolved({ attacker: f.p, target: heads[1], hit: {} });
+  NpcAggression.process(f.p);
+  assert.equal(heads[1].getCombat().getTarget(), f.p);
 });
 
 /** Dies as the engine has it: no hitpoints left, and nobody to credit, as with a late poison splat. */

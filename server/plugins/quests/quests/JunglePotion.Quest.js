@@ -690,6 +690,7 @@ module.exports = function registerJunglePotionQuest(api) {
     scrollItemZoom: SCROLL_ITEM_ZOOM,
     scrollItemPosition: SCROLL_ITEM_POSITION,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 9955,
     buildJournal,
     onReward: grantReward,
   });

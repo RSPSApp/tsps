@@ -9,6 +9,7 @@
 const Common = require("./Common.LeagueMode");
 const Fragments = require("./Fragments.LeagueMode");
 const { data, isShattered } = require("./Shattered.LeagueMode");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 /** Clue scroll entries in a drop table (NpcDrops' tertiary rows). */
 const CLUE_SCROLL = /^clue scroll \(/i;
@@ -104,10 +105,8 @@ function pyreBurnt({ player, wood }) {
 function scrollBox(player, tier) {
   const percent = value(player, "hotOnTheTrail");
   if (percent === null || !tier || !chance(percent)) return;
-  const allowed = { player, tier, allowed: null };
-  Common.api.emitCustomEvent("treasure-trails:can-receive", allowed);
-  if (allowed.allowed === false) return;
-  const box = core().ItemIdentifiers[`SCROLL_BOX_${tier.toUpperCase()}_`];
+  const box = awardClue(Common.api, player, tier, core().ItemIdentifiers[`SCROLL_BOX_${tier.toUpperCase()}_`]);
+  if (box === null) return;
   player.getInventory().forceAdd(player, new (core().Item)(box, 1));
   player.sendMessage(data.messages.scrollBoxFound.replace("{tier}", tier));
 }

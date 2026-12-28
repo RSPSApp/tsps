@@ -139,7 +139,7 @@ test("the scroll comes with the completion, as live shows it", async (t) => {
   await complete(f);
   assert.equal(f.player.getInterfaceId(), SCROLL);
   assert.equal(h.shown(f), null, "the chat is closed");
-  assert.deepEqual(f.jingles, [{ tick: f.tick, args: [JINGLE, 0] }]);
+  assert.deepEqual(f.jingles, [{ tick: f.tick, args: [JINGLE, 9955] }]);
   const now = (name) => f.calls.filter((call) => call.tick === f.tick && call.name === name).map((call) => call.args);
   const text = new Map(now("sendString").map(([value, uid]) => [uid, value]));
   assert.equal(text.get((SCROLL << 16) | 4), "You have completed Priest in Peril!");

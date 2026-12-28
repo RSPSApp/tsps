@@ -18,6 +18,13 @@ const COMPLETED_ATTRIBUTE = "port-tasks:completed";
 const CREW_CARGO_ATTRIBUTE = "port-tasks:crew-cargo";
 /** Saved task slot owning the physical crate in the player's weapon slot. */
 const CARRIED_SLOT_ATTRIBUTE = "port-tasks:carried-slot";
+/**
+ * The crate (item id, 0 for none) of a delivered or returned crate that waits one tick to leave the hands. Saved, so a
+ * save made in that tick (autosave, shutdown, crash) is told from a crate that is owed: the next login puts it down.
+ * The tick it was set on is only kept in memory.
+ */
+const SETTING_DOWN_ATTRIBUTE = "port-tasks:setting-down";
+const settingDownCycle = new WeakMap();
 
 const MAX_SLOTS = 5;
 /** Tasks a player may hold: 1, and one more at Sailing 7, 28, 56 and 84 (Wiki; not boostable). */
@@ -173,6 +180,8 @@ function refreshEquipment(player) {
 
 /** Puts a crate in the player's hands, for the slot (0-4) it belongs to. */
 function carry(player, crate, slot) {
+  player.setAttribute(SETTING_DOWN_ATTRIBUTE, 0); // a crate picked up now is never one that waited to leave
+  settingDownCycle.delete(player);
   player.setAttribute(CARRIED_SLOT_ATTRIBUTE, slot);
   player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(crate, 1));
   refreshEquipment(player);
@@ -188,8 +197,37 @@ function putDown(player) {
   clearCarrying(player);
 }
 
+/** The crate being set down, while it is still in the hands for its last tick, or undefined. Stale after two cycles. */
+function settingDown(player) {
+  const crate = player.getAttribute(SETTING_DOWN_ATTRIBUTE);
+  const cycle = settingDownCycle.get(player);
+  return crate > 0 && cycle !== undefined && core.World.getProcessCycle() - cycle <= 2 ? crate : undefined;
+}
+
+/**
+ * The tick of the click: only `port_task_last_cargo_taken` clears. The crate leaves the hands on the next tick with
+ * the box and the pay (rsprox 235/03449 t300-301, 235/03461 t6085-6086), `finishSettingDown`.
+ */
+function beginSettingDown(player) {
+  player.setAttribute(SETTING_DOWN_ATTRIBUTE, heldCrate(player));
+  settingDownCycle.set(player, core.World.getProcessCycle());
+  player.getPacketSender().sendVarbit(VARBIT.LAST_CARGO_TAKEN, 0);
+}
+
+/** Puts the crate down for good. False when something else already took it (a cancelled task, a confiscation). */
+function finishSettingDown(player) {
+  const crate = player.getAttribute(SETTING_DOWN_ATTRIBUTE);
+  player.setAttribute(SETTING_DOWN_ATTRIBUTE, 0);
+  settingDownCycle.delete(player);
+  if (!(crate > 0) || heldCrate(player) !== crate) return false;
+  putDown(player);
+  return true;
+}
+
 /** Clear only hand-cargo bookkeeping after another shared owner removed the equipment. */
 function clearCarrying(player) {
+  player.setAttribute(SETTING_DOWN_ATTRIBUTE, 0);
+  settingDownCycle.delete(player);
   player.setAttribute(CARRIED_SLOT_ATTRIBUTE, -1);
   player.getPacketSender().sendVarbit(VARBIT.LAST_CARGO_TAKEN, 0);
   player.getPacketSender().sendVarbit(VARBIT.CARRYING_CARGO, 0);
@@ -214,6 +252,7 @@ module.exports = {
   COMPLETED_ATTRIBUTE,
   CREW_CARGO_ATTRIBUTE,
   CARRIED_SLOT_ATTRIBUTE,
+  SETTING_DOWN_ATTRIBUTE,
   BOARD_SIZE,
   VARBIT,
   VARP_TASKS_COMPLETED,
@@ -235,6 +274,9 @@ module.exports = {
   handsFree,
   carry,
   putDown,
+  settingDown,
+  beginSettingDown,
+  finishSettingDown,
   clearCarrying,
   crateName,
   blue,

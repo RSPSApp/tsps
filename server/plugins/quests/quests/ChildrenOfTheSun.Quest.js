@@ -954,11 +954,6 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     });
   }
 
-  /** The client's word that it has closed an interface, which `holdSceneClicks` does not cover. */
-  function holdClosedWidget(event) {
-    if (event.packet?.type === "widget" && event.packet.action === "close" && lockedScenes.has(event.player)) event.handled = true;
-  }
-
   function removeDelegation(player) {
     for (const spawn of DELEGATION_SPAWNS) removeTracked(player, spawn.key);
     for (const spawn of KINGS_PARTY) removeTracked(player, spawn.key);
@@ -2029,6 +2024,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 6325,
     buildJournal,
   });
 
@@ -2041,7 +2037,6 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("door:toggle", handleDoorToggle);
   api.onCustomEvent("interface:closed", handleInterfaceClosed);
-  api.onCustomEvent("player:input", holdClosedWidget);
   holdSceneClicks(api, (player) => lockedScenes.has(player), leaveScene);
   api.onNpcRoute(reachGuard);
   api.onNpcInteraction("Guard", { Mark: markGuard, Unmark: unmarkGuard });

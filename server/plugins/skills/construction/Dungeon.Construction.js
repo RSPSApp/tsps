@@ -473,9 +473,13 @@ function chosenOubliette(house) {
     if (house.getRoom(position)?.roomKey === "OUBLIETTE") rooms.push(position);
   }
   if (!rooms.length) return null;
-  // Wiki Teleport trap: most expensive, then the one built last. The save keeps no build order,
-  // so equal rooms use the last room in the house grid.
-  return rooms.reduce((best, room) => oublietteValue(house, room) >= oublietteValue(house, best) ? room : best);
+  // Wiki Teleport trap: most expensive, then the one built last. Ours: rooms built before the save
+  // kept an order count as the oldest, the last in the house grid first.
+  const built = position => house.getRoom(position).built ?? 0;
+  return rooms.reduce((best, room) => {
+    const dearer = oublietteValue(house, room) - oublietteValue(house, best);
+    return (dearer || built(room) - built(best)) >= 0 ? room : best;
+  });
 }
 
 function oublietteValue(house, position) {

@@ -50,9 +50,9 @@
  * transforms, varbits, placements) for all ids and tiles.
  *
  * Gaps / approximations:
- *  - The maze has no trap state here; the dirt tunnel is walkable end to end, so wrong
- *    paths cost nothing (no swamp gas, no pit) and the symbol rocks keep their default
- *    Look-at. The tunnel's darkness overlay is not drawn.
+ *  - The symbol rocks' Look-at is Misthalin.plugin.js's (the cave_goblin_markers picture, rsprox
+ *    rec 3182); the tunnel maze's traps are Maze.LostTribe.js (rsprox.net rec 3199: the ceiling
+ *    trap always evades there, so no damage case is simulated) and its darkness is Darkness.plugin.js.
  *  - 17 Mining, 13 Agility and 13 Thieving are checked at the start, and Sigmund's
  *    pickpocket re-checks 13 Thieving.
  *  - The H.A.M. trapdoor is opened by swapping 6434 -> 6435 (open trapdoor) for the
@@ -91,6 +91,7 @@ module.exports = function registerLostTribeQuest(api) {
   const treatyScene = require("../losttribe/Treaty.LostTribe")(api, completeTreaty);
   const cellarHole = require("../losttribe/Cellar.LostTribe")(api);
   const witnesses = require("../losttribe/Witness.LostTribe")(api);
+  const maze = require("../losttribe/Maze.LostTribe")(api);
 
   const PAGE = "The Lost Tribe";
 
@@ -1467,6 +1468,8 @@ module.exports = function registerLostTribeQuest(api) {
     completionValue: STAGE_COMPLETE,
     varbitValue: nativeProgress,
     questPoints: 1,
+    completionJingleId: 154,
+    completionJingleLengthMs: 5869,
     xpRewards: [{ skillId: Skill.MINING.getIndex(), amount: 3000, label: "Mining" }],
     rewardItemId: ItemIdentifiers.RING_OF_LIFE,
     // The scroll as live words it, with the brooch on it (rsprox.com 30e858e7 tick 4197, d00b6958 tick 1690).
@@ -1504,4 +1507,5 @@ module.exports = function registerLostTribeQuest(api) {
   api.onGroundItemPickup(handleGroundItemPickup);
   api.onCustomEvent("quest:stage-changed", sequelChanged);
   api.onPlayerLogin(handleLogin);
+  api.onPlayerLocationChange(maze.moved);
 };

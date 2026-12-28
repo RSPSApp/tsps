@@ -19,6 +19,7 @@ import { CacheDefinitions } from "../../../cache/CacheDefinitions";
 import { PluginManager } from "../../../../plugins/PluginManager";
 import { resolveChatHighlights } from "../../../../net/protocol/ClientProtocol";
 import { CombatRange } from "../CombatRange";
+import { CombatType } from "../CombatType";
 
 type TeleportSpell = {
     level: number;
@@ -185,14 +186,14 @@ const RESURRECT = 8973;
  * the projectile's own.
  */
 const GHOST = {
-    cast: 1873, impact: 1903, rise: 13683, kind: "ghostly", attack: 11101,
+    cast: 1873, impact: 1903, rise: 13683, kind: "ghostly", attack: 11101, style: CombatType.MAGIC,
     travel: { id: 1907, start: 15, startHeight: 110 },
 };
 const SKELETON = {
-    cast: 1874, impact: 1904, rise: 13684, kind: "skeletal", attack: 13672,
+    cast: 1874, impact: 1904, rise: 13684, kind: "skeletal", attack: 13672, style: CombatType.RANGED,
     travel: { id: 1906, start: 57, startHeight: 100 },
 };
-const ZOMBIE = { cast: 1875, impact: 1905, rise: 13685, kind: "zombified", attack: 13681 };
+const ZOMBIE = { cast: 1875, impact: 1905, rise: 13685, kind: "zombified", attack: 13681, style: CombatType.MELEE };
 /** Live's per-spell cast sound, in the cast tick (the *_cast_and_fire sounds). */
 const GHOST_CAST_SOUND: Record<string, number> = { lesser: 5061, superior: 5028, greater: 5063 };
 const SKELETON_CAST_SOUND: Record<string, number> = { lesser: 5025, superior: 5039, greater: 5048 };
@@ -332,7 +333,7 @@ export class ArceuusSpells {
         if (selfSpell?.refusedBeforeItemChecks(player)) return true;
         if (key === "demonic offering" && !ArceuusOfferings.hasDemonicRemains(player) ||
             key === "sinister offering" && !ArceuusOfferings.hasBones(player)) {
-            player.sendMessage("You do not have any suitable remains in your inventory.");
+            player.sendMessage(ArceuusOfferings.nothingToOffer(player, key));
             return true;
         }
         // Guesses: the wording for no herbs, full run energy and no prayer.

@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Garden of Tranquillity",
+  "note": "2026-12-26, branch fix/garden-early-onions: onions and cabbages planted before Lyra or Kragen asks are no longer told to the client as planted, as they do not count (Wiki). Older saves forget such a value at login.",
+  "implementedIn": [
+    "server/tests/garden-elstan-handover-native.test.cjs"
+  ]
+}

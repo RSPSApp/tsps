@@ -1,0 +1,9 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-27, branch fix/goblin-soldier-lines: Green goblin soldier 664 says the five lines of the other green soldiers. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/NpcChatter.plugin.js",
+    "server/plugins/npcs/data/npc-chatter.json",
+    "server/tests/npc-chatter.test.cjs"
+  ]
+}

@@ -344,7 +344,7 @@ closeController.onInterfaceClosed(458);
 assert.equal(chatLocked, 0);
 assert.ok(chat.onKey);
 assert.equal(buffer, "z", "closing must preserve the chat draft");
-input.enqueueTypedChar("a".charCodeAt(0));
+input.keyEvents.push({ keyTyped: -1, keyPressed: "a".charCodeAt(0), code: "KeyA" });
 processWidgetKeyboardInput(closeDeps, {
     input, mx: 0, my: 0, allRoots: [chat], visibleMap: new Map(), getStaticChildren: () => [],
 } as any, widgetManager);

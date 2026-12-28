@@ -49,6 +49,8 @@ const ANIM = Object.freeze({
 // box, a reset animation and this sound, on the tick after the last catch.
 const FULL_INVENTORY_STATEMENT = "You can't carry any more fish.";
 const FULL_INVENTORY_SOUND = 2277;
+/** lavacast: a line cast into lava. */
+const LAVA_CAST_SOUND = 2602;
 
 // tracking_fish_caught: one per item a catch lands, by its amount (rsprox captures 227/00075 and
 // 1000407: karambwanji +12..+18 a catch; 227/01718 t4253: big net boots and mackerel +1 each; 241/1001563
@@ -151,9 +153,9 @@ class FishingTool {
     id, level, animation, loopAnimation = animation, catchAnimation = null, fish, variants, bait = [], worn = [], quest = null, multi = false,
     unlock = null, unlockMessage = "You need to learn this fishing method before you can fish here.",
     requires = [], interval = FISHING_ACTION_INTERVAL_TICKS, firstRoll = null, animateOnRoll = true, unboostable = false, spot = null,
-    vessel = null, stationary = false, moveTicks = null, startMessage = "You begin to fish..", followMessage = null, missMessage = null,
+    vessel = null, stationary = false, moveTicks = null, startMessage = "You begin to fish..", startSound = null, followMessage = null, missMessage = null,
     noToolStatement = null, noBaitStatement = null, noToolMessage = null, levelStatement = null, table = null, barehand = false, clueBase = null,
-    lantern = false, haste = 0,
+    lantern = false, haste = 0, keepsAttempt = false,
   }) {
     this.id = id;
     this.level = level;
@@ -179,6 +181,7 @@ class FishingTool {
     this.stationary = stationary;
     this.moveTicks = moveTicks;
     this.startMessage = startMessage;
+    this.startSound = startSound;
     this.followMessage = followMessage;
     this.missMessage = missMessage;
     this.noToolStatement = noToolStatement;
@@ -189,6 +192,8 @@ class FishingTool {
     this.barehand = barehand;
     this.lantern = lantern;
     this.haste = haste;
+    /** A click on the spot leaves an attempt under way as it is, until it lands a catch. */
+    this.keepsAttempt = keepsAttempt;
   }
 }
 
@@ -301,7 +306,7 @@ const FISH = Object.freeze({
   // Slimy eels give 80 XP in the caves and 65 in Mort Myre (Wiki: Raw slimy eel).
   SLIMY_EEL: new Fish({ id: ItemIds.RAW_SLIMY_EEL, level: 28, rolls: [[10, 80]], xp: 80, caught: "a raw slimy eel" }),
   SWAMP_SLIMY_EEL: new Fish({ id: ItemIds.RAW_SLIMY_EEL, level: 28, rolls: [[10, 80]], xp: 65, caught: "a raw slimy eel" }),
-  LAVA_EEL: new Fish({ id: ItemIds.RAW_LAVA_EEL, level: 53, rolls: [[16, 96]], xp: 60, caught: "a raw lava eel" }),
+  LAVA_EEL: new Fish({ id: ItemIds.RAW_LAVA_EEL, level: 53, rolls: [[16, 96]], xp: 60, caught: "a lava eel" }),
   INFERNAL_EEL: new Fish({ id: ItemIds.INFERNAL_EEL, level: 80, rolls: [[30, 93]], xp: 95, caught: "an infernal eel", petBase: 165000,
     message: () => "You catch an infernal eel. It hardens as you handle it with your ice gloves.",
   }),
@@ -485,8 +490,12 @@ const TOOLS = Object.freeze({
     variants: FISHING_RODS, bait: [ItemIds.FISHING_BAIT], ...BAIT_ROD,
   }),
   LAVA_EEL_ROD: new FishingTool({
+    // rsprox.com 41b45f22d0cc4629a80c3d544dcaea0c ticks 961-967: lavacast (2602) with the first line, the second a tick
+    // later, and the cast animation again while waiting. Clicks on the spot before the catch (962, 963) change nothing;
+    // one after it (965) casts again.
     id: ItemIds.OILY_FISHING_ROD, level: 53, fish: [FISH.LAVA_EEL],
-    variants: OILY_FISHING_RODS, bait: [ItemIds.FISHING_BAIT], ...BAIT_ROD,
+    variants: OILY_FISHING_RODS, bait: [ItemIds.FISHING_BAIT], ...BAIT_ROD, loopAnimation: ANIM.ROD,
+    followMessage: "You attempt to catch an eel.", startSound: LAVA_CAST_SOUND, keepsAttempt: true,
   }),
   // rsprox capture 543 only shows the cast animation here, repeated.
   INFERNAL_EEL_ROD: new FishingTool({
@@ -1128,8 +1137,8 @@ function inventoryBlocks(player, tool) {
 /**
  * Rada's blessing and spirit flakes: a chance to double a catch, with no experience or bait. They
  * stack (Wiki: Fishing enhancers), so one roll covers both: the flakes' 50% first, then the
- * blessing's chance on top. The Wiki (Rada's blessing 4) shows "Rada's blessing enabled you to catch
- * an extra fish." for the blessing; the flakes have no message. An infernal harpoon gives the extra
+ * blessing's chance on top. Credit only the source that landed the
+ * extra fish, after it is cooked or stored. An infernal harpoon gives the extra
  * its own chance to be cooked (Wiki: Infernal harpoon), which gives Cooking XP and uses an infernal
  * charge. That the extra uses no crystal harpoon charge is inferred, not Wiki.
  * Wiki (Spirit flakes): non-fish catches and tertiary items are eligible for the flakes' double
@@ -1139,16 +1148,17 @@ function inventoryBlocks(player, tool) {
 function landExtra(player, tool, variant, fish, amount, flaked, after = undefined) {
   const source = RadasBlessing.rollExtraFish(player, flaked ? SpiritFlakes.EXTRA_FISH_CHANCE : 0);
   if (!source || (source === "blessing" && fish.junk && tool !== TOOLS.STRANGLEWOOD_ROD)) return;
-  const message = source === "blessing" ? RadasBlessing.EXTRA_FISH_MESSAGE : null;
+  const message = source === "blessing" ? RadasBlessing.EXTRA_FISH_MESSAGE : SpiritFlakes.EXTRA_FISH_MESSAGE;
   if (variant.infernal && InfernalHarpoon.tryCookFish(player, fish.id)) {
     countFish(player, amount);
-    if (message) spam(player, message);
+    spam(player, message);
     return;
   }
   if (!hasRoom(player, fish)) return;
-  giveCatch(player, fish.id, amount, 0, tool, after);
-  countFish(player, amount);
-  if (message) spam(player, message);
+  const { credited } = giveCatch(player, fish.id, amount, 0, tool, after);
+  if (credited <= 0) return;
+  countFish(player, credited);
+  spam(player, message);
 }
 
 function landCatch(player, tool, variant, caught, spotId = null) {
@@ -1269,9 +1279,18 @@ function startFishing(player, npc, tool, activeSessions) {
   tool.vessel?.onStart(player);
 
   spam(player, tool.startMessage);
+  if (tool.startSound !== null) player.getPacketSender().sendSoundEffect(tool.startSound, 1, 0, 1);
 
   player.performAnimation(new Animation(variant.animationId ?? tool.animationId));
   return true;
+}
+
+/** Whether the player is fishing this spot with this tool, stood still, and has caught nothing since the line was cast. */
+function attemptGoesOn(player, npc, tool, activeSessions) {
+  const session = activeSessions.get(player);
+  return session !== undefined && !session.landed && session.tool === tool && session.npcIndex === npc.getIndex()
+    && session.spotX === npc.getLocation().getX() && session.spotY === npc.getLocation().getY() && nearSpot(player, npc)
+    && player.getForceMovement() == null && !player.isTeleportingReturn();
 }
 
 /**
@@ -1435,6 +1454,7 @@ class FishingTask extends Task {
       }
       const catchRequest = { player, npcId: session.npcId, caught };
       pluginApi.emitCustomEvent("fishing:catch", catchRequest);
+      session.landed = true;
       const stopAfterCatch = landCatch(player, session.tool, variant, catchRequest.caught, session.npcId);
       // A catch uses up a diabolic worm, and the next roll may come a tick sooner (`haste`).
       if (session.tool.haste > 0 && Math.random() < session.tool.haste) {
@@ -1471,6 +1491,11 @@ function isFishingActive(player) {
  */
 function interruptFishingForInteraction({ player }) {
   stopFishing(activeSessionsRef, player, false);
+}
+
+/** The long home teleport can't be cast while fishing, and the fishing goes on (HomeTeleportSequence). */
+function refuseHomeTeleport(cast) {
+  if (isFishingActive(cast.player)) cast.refused = true;
 }
 
 /** An accepted emote replaces fishing while keeping the emote's animation. */
@@ -1526,11 +1551,13 @@ module.exports = {
     api.onCustomEvent("skills:delay", SkillingTimer.delay);
     api.onCustomEvent("level-up:popup-opened", pauseFishing);
     api.onCustomEvent("player:interaction-cleared", interruptFishingForInteraction);
+    api.onCustomEvent("home-teleport:cast", refuseHomeTeleport);
     api.onCustomEvent("player:emote", interruptFishingForEmote);
 
     // Returning false leaves spots this plugin doesn't fish (aerial...) to others.
     function startFishingInteraction(event) {
       const tool = getSpotTool(event.npcId, event.definition, event.clickType, event.player);
+      if (tool?.keepsAttempt && attemptGoesOn(event.player, event.npc, tool, activeSessions)) return true;
       return tool ? startFishing(event.player, event.npc, tool, activeSessions) : false;
     }
     const actions = Object.fromEntries(FISHING_SPOT_OPTIONS.map((option) => [option, startFishingInteraction]));

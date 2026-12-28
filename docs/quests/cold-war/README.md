@@ -23,6 +23,12 @@ Lumbridge and Rellekka were skipped with `::tele`, and the bards' and Pax's scen
 Newest first. The first group is from the reviews of PR 8307, checked by `server/tests/cold-war-play.test.cjs` (real
 players, every plugin), not replayed in the client.
 
+- **fixed** Play on the cowbells or the penguin bongos did nothing in the penguin suit. As recorded (ColdWar.bin, revision
+  243.1, normal world: cowbells t2210-2214, bongos t3350-3355) the player becomes the penguin with that instrument (npc 836 or
+  838) in its playing stance (5673 or 5674) with its jingle (241 or 240), is busy for four ticks, then is the suit's penguin again; after a step it starts a
+  tick later, and a click on the tick it ends does nothing. Live sends the silence track before the jingle and the area's
+  song again three ticks on; ours sends the song first, as every jingle here does, and the client resumes it. Checked in
+  the client.
 - **fixed** Coming out of the penguin suit with a full inventory deleted it. Taking it off or asking Larry is now refused
   ("You don't have enough inventory space."); out of Larry's reach, on a death or at a login it stays worn (ours).
 - **fixed** A logout during the bards' song left the guard in the booth for good (stage 120, 3299 = 1), and one during

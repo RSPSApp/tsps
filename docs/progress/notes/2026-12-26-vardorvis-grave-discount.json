@@ -1,0 +1,9 @@
+{
+  "item": "Bosses/The Forgotten Four",
+  "note": "2026-12-26, branch fix/vardorvis-grave-discount: a grave from a death at Vardorvis costs a quarter of its fee until the player has 5 kills (Wiki, Vardorvis; Items Kept on Death, Discounted deaths), as at the other three Desert Treasure II bosses. It cost the whole fee from the first death. Awakened kills don't count towards the 5; the quest's kill does, and a death in the quest's fight has the discount. In rsprox 1156 (Leagues VI, corroboration only) a death after 7 kills has no discount (t27066). Checked by server/tests/vardorvis-grave-fee.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/vardorvis/Site.Vardorvis.js",
+    "server/plugins/bosses/vardorvis/Common.Vardorvis.js",
+    "server/tests/vardorvis-grave-fee.test.cjs"
+  ]
+}

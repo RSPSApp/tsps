@@ -1162,12 +1162,16 @@ test("Demonic Pacts' League Home Teleport: Civitas with the league's cast and it
     assert.ok(Math.abs(landed.getX() - 1666) <= 1 && Math.abs(landed.getY() - 3136) <= 1, `Civitas: ${landed.getX()}, ${landed.getY()}`);
 
     graphics.length = 0;
-    cast(2);
+    const announced = [];
+    const announce = core.TeleportHandler.announceDestination;
+    core.TeleportHandler.announceDestination = (_player, tile) => announced.push(tile);
+    try { cast(2); } finally { core.TeleportHandler.announceDestination = announce; }
     assert.deepEqual(graphics[0].slice(0, 1), [3274], "the portal opens under the caster");
     assert.equal(homer.sent.varbits.get(12393), 1, "busy");
     for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
     const lair = homer.getLocation();
     assert.ok(Math.abs(lair.getX() - 1502) <= 1 && Math.abs(lair.getY() - 5592) <= 1, `Yama's Lair: ${lair.getX()}, ${lair.getY()}`);
+    assert.ok(announced.length === 1 && announced[0].equals(lair), "the client is told once where it lands, as the portal opens");
     assert.equal(homer.getAnimation()?.getId(), 12152, "human_yama_portal_fall_on_face");
     assert.equal(homer.sent.varbits.get(12393), 0);
   } finally {
@@ -1308,6 +1312,17 @@ test("the Poison Waste Dungeon belongs to Kandarin, the Poison Waste above it to
   }
 });
 
+test("the Old School Museum under Falador belongs to Asgarnia, not to the Wilderness above its map squares (Wiki, leagueRegion)", () => {
+  for (const league of [4, 5, 6]) {
+    // Both ways in, the staircase in the middle, and the lower level.
+    for (const [x, y] of [[3014, 9951], [3065, 9951], [3039, 9950], [2975, 9950], [2950, 9940]]) {
+      assert.equal(areaAt(x, y, { league }), ASGARNIA, `league ${league}: museum tile ${x},${y}`);
+    }
+    assert.equal(areaAt(3014, 3551, { league }), WILDERNESS, `league ${league}: the ground above`);
+    assert.equal(areaAt(3080, 9951, { league }), WILDERNESS, `league ${league}: Edgeville Dungeon's Wilderness, east of it`);
+  }
+});
+
 test("the Stronghold Slayer Cave belongs to Kandarin in the squares it shares with the Underground Pass (#8258)", () => {
   for (const league of [4, 5, 6]) {
     for (const [x, y] of [[2429, 9824], [2388, 9768], [2405, 9792], [2429, 9807], [2495, 9838], [2380, 9832], [2486, 9838]]) {
@@ -1362,6 +1377,20 @@ test("Misthalin's northeast Lumbridge path and Chasm do not inherit the Desert s
   const denied = { player: pacts, destination: at(3264, 3260), allow: null };
   hooks.onCanTeleport(denied);
   assert.equal(denied.allow, false, "Demonic Pacts still excludes Misthalin");
+});
+
+// Wiki Dorgesh-Kaan South Dungeon and Molanisk: leagueRegion Misthalin. The dungeon's ten molanisks hang all over its square.
+test("the Dorgesh-Kaan South Dungeon is Misthalin's, as the city above it", () => {
+  const { walls } = require("../plugins/skills/data/molanisks.json");
+  for (const league of [2, 4, 5, 6]) {
+    for (const [x, y] of [[2700, 5284], ...walls]) assert.equal(areaAt(x, y, { league }), MISTHALIN, `${league}: ${x},${y}`);
+  }
+  const pacts = character("molanisk-pacts", "league", { login: false });
+  pacts.setAttribute("league:type", 6);
+  pacts.setAttribute("league:areas", [VARLAMORE]);
+  const teleport = { player: pacts, destination: at(2735, 5221), allow: null };
+  hooks.onCanTeleport(teleport);
+  assert.equal(teleport.allow, false, "a Demonic Pacts character can't go there");
 });
 
 /** Native producer setup: a real registered Player, real collision and movement/World/hooks.

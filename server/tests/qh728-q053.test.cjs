@@ -52,7 +52,7 @@ function setup() {
       isStackable: () => id === core.ItemIdentifiers.SHRUNK_OGLEROOT,
     }) },
   };
-  const questCore = { ...core, ...stubs, CountdownTask: undefined, TaskManager: undefined };
+  const questCore = { ...core, ...stubs, TaskManager: { submit() {} } };
   const custom = new Map();
   const variants = [];
   const conditions = [];
@@ -187,6 +187,10 @@ function setup() {
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => inventory,
     getPacketSender: () => sender,
+    // The piano silences the area's music while it is open; this fixture has none playing.
+    getSession: () => ({ getCurrentMusicTrack: () => -1, silenceMusic() {} }),
+    // The main interface the fixture last opened: piano buttons only count while it is the piano.
+    getInterfaceId: () => prompts.at(-1)?.interfaceId ?? -1,
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null }),
     getSkillManager: () => ({
       getCurrentLevel: (skill) => skillLevels.get(skill.getIndex()) ?? 1,
@@ -200,6 +204,8 @@ function setup() {
     getBanks: () => [],
     getLocation: () => location,
     moveTo(next) { location = next; },
+    getIndex: () => 1,
+    performAnimation() {},
     getUsername: () => 'qh728-q053',
     sendMessage: (message) => messages.push(message),
     getDialogueManager: () => ({ startDialogues(chain) { statements.push(JSON.stringify(chain, (key, value) => value instanceof Map ? [...value.values()] : value)); } }),
@@ -273,7 +279,6 @@ function setup() {
     groundItems, xp, variant, condition, line, choice, action, object, onObject, onNpc, useItems,
     playNote,
     emit: (name, event) => api.emitCustomEvent(name, event),
-    drink: (itemId) => itemActions.get('Shrink-me-quick').Drink({ player, itemId }),
     setLocation(x, y, z = 0) { location = new core.Location(x, y, z); },
     getLocation: () => location,
     setFull(value) { full = value; },
@@ -379,13 +384,9 @@ function routeToCompletion(h) {
   assert.equal(h.itemAmounts.get(I.SHRINK_ME_QUICK), 2);
   assert.equal(h.itemAmounts.get(I.SHRUNK_OGLEROOT) ?? 0, 0);
 
-  // Drink one potion in the house; the transcript action enters the mouse hole.
-  h.setLocation(2903, 3466, 0);
-  h.drink(I.SHRINK_ME_QUICK);
-  assert.equal(h.itemAmounts.get(I.SHRINK_ME_QUICK), 1, 'the second potion is kept for the beanstalk');
-  h.action(N.MIAZRQA, 'i7lDh5');
-  assert.deepEqual([h.getLocation().getX(), h.getLocation().getY(), h.getLocation().getZ()],
-    [MOUSE_HOLE_ENTRY.x, MOUSE_HOLE_ENTRY.y, MOUSE_HOLE_ENTRY.z]);
+  // One potion is drunk on the way into the mouse hole, a scene that shrink-me-quick.test.cjs plays; the second is for the beanstalk.
+  h.itemAmounts.set(I.SHRINK_ME_QUICK, 1);
+  h.setLocation(MOUSE_HOLE_ENTRY.x, MOUSE_HOLE_ENTRY.y, MOUSE_HOLE_ENTRY.z);
 
   // Nail climbs mirror the player one plane at a time.
   h.setLocation(2282, 5543, 0);
@@ -547,7 +548,7 @@ test('Grim Tales full-bag finishing branch is recoverable', () => {
   assert.equal(h.itemAmounts.get(I.DWARVEN_HELMET), 1);
 });
 
-test('Grim Tales piano progress uses the cache widget and resumes after relog', () => {
+test('Grim Tales piano progress uses the cache widget, keeps its varbit over a relog and starts over on Play', () => {
   const h = setup();
   h.quest.setStage(h.player, 4);
   h.setLocation(2907, 9876, 0);
@@ -558,6 +559,10 @@ test('Grim Tales piano progress uses the cache widget and resumes after relog', 
   h.login();
   assert.equal(h.varbits.get(3697), 1, 'accepted piano notes survive logout/login');
   h.object(O.PIANO_5, { location: PIANO_TILE });
+  // Play starts the tune over (rsprox.net 3246 ticks 3263 and 4984: grim_pianotrack 10 -> 0 and 1 -> 0).
+  assert.equal(h.varbits.get(3697), 0, 'opening the piano again starts the tune over');
+  h.playNote(77);
+  assert.equal(h.varbits.get(3697), 1);
   h.playNote(70);
   assert.equal(h.varbits.get(3697), 0, 'a wrong next note resets the tune');
   for (const child of [77, 78, 77, 76, 75, 73, 70, 72, 73]) h.playNote(child);

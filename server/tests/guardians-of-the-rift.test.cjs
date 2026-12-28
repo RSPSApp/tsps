@@ -142,7 +142,8 @@ function container(size) {
     getAddableAmount: (item) => (STACKABLE.has(item.getId()) || Shared.core().ItemDefinition.forId(item.getId())?.isStackable?.()
       ? (self.contains(item.getId()) || slots.includes(null) ? item.getAmount() : 0)
       : Math.min(item.getAmount(), slots.filter((slot) => !slot).length)),
-    getItems: () => slots.map((slot) => (slot ? { getId: () => slot.id, getAmount: () => slot.amount } : null)),
+    getItems: () => slots.map((slot) => (slot ? { getId: () => slot.id, getAmount: () => slot.amount, setId: (id) => { slot.id = id; } } : null)),
+    setItem(index, item) { slots[index] = { id: item.getId(), amount: item.getAmount() }; return self; },
     deleteAtSlot(index, amount = 1) {
       if (!slots[index]) return self;
       slots[index].amount -= amount;
@@ -940,7 +941,8 @@ test('emptying into a full inventory is a message box with synth 2277; the colos
   assert.equal(statement(small), 'Your inventory is too full to hold any more essence.');
 });
 
-test('the colossal pouch holds 8/16/27/40 by Runecraft level, and pouches decay with use', () => {
+test('the colossal pouch holds 8/16/27/40 by Runecraft level, and pouches decay with use', (t) => {
+  t.mock.method(Shared.core().Misc, 'getRandom', () => 2); // 0 to 3 an essence on live
   const capacity = (level) => Pouches._test.capacity(fakePlayer('L', { runecraft: level }), Pouches._test.pouchFor(Shared.core().CacheDefinitions.getObjId('rcu_pouch_colossal')));
   assert.deepEqual([24, 25, 50, 75, 85, 99].map(capacity), [0, 8, 16, 27, 40, 40]);
 
@@ -954,7 +956,7 @@ test('the colossal pouch holds 8/16/27/40 by Runecraft level, and pouches decay 
     pouch(player, 'Empty', 'Giant pouch');
     player.inventory.delete(7936, 12);
   }
-  assert.equal(player.inventory.getAmount(degraded), 1, 'Wiki: about 120 essence');
+  assert.equal(player.inventory.getAmount(degraded), 1, '120 essence at 2 each: past 200');
   assert.equal(player.messages.at(-1), 'Your pouch has decayed through use.');
   const request = { player, repaired: 0 };
   for (const handler of hooks.custom['runecrafting:repair-pouches']) handler(request);
@@ -1692,11 +1694,29 @@ test("Felix's shop row follows the player's quests; Cordelia unlocks repairs for
   hooks.npcs['Apprentice Cordelia'].Repair({ player, npcId: Shared.npc('gotr_cordelia_2ops') });
   assert.equal(player.inventory.getAmount(Shared.obj('rcu_pouch_giant')), 1);
   assert.equal(Records.pearls(player), 4);
+
+  // Wiki, Essence pouch: "pouches that are stored in your bank will also be repaired."
+  const asked = () => [answer('NhhTKU'), answer('bapb1V')];
+  assert.deepEqual(asked(), [true, false], 'nothing decayed, carried or banked');
+  hooks.npcs['Apprentice Cordelia'].Repair({ player, npcId: Shared.npc('gotr_cordelia_2ops') });
+  assert.equal(Records.pearls(player), 4, 'no pearl for nothing');
+  player.bank.add(Shared.obj('rcu_pouch_large_degrade'), 1);
+  assert.deepEqual(asked(), [false, true], 'one in the bank');
+  hooks.npcs['Apprentice Cordelia'].Repair({ player, npcId: Shared.npc('gotr_cordelia_2ops') });
+  assert.equal(player.bank.getAmount(Shared.obj('rcu_pouch_large')), 1);
+  assert.equal(player.bank.getAmount(Shared.obj('rcu_pouch_large_degrade')), 0);
+  assert.equal(Records.pearls(player), 3);
+  player.bank.add(Shared.obj('rcu_pouch_medium_degrade'), 1);
+  for (const handler of hooks.custom['npc-dialogue:action']) handler({ npcId: cordelia, player, stepId: 'yZnIPw' });
+  assert.equal(player.bank.getAmount(Shared.obj('rcu_pouch_medium')), 1, 'by the talk too');
+  assert.equal(Records.pearls(player), 2);
 });
 
 test('the abyssal needle stitches the four pouches into a colossal pouch', () => {
   const player = fakePlayer('Stitcher', { runecraft: 85 });
   for (const pouch of ['rcu_pouch_small', 'rcu_pouch_medium', 'rcu_pouch_large', 'rcu_pouch_giant']) player.inventory.add(Shared.obj(pouch), 1);
+  const worn = Object.fromEntries(['medium', 'large', 'giant', 'colossal'].map((key) => [key, { amount: 0, type: 0, decay: 150 }]));
+  player.setAttribute(Pouches.POUCHES_ATTRIBUTE, worn);
   player.levels.Crafting = 50;
   const stitch = hooks.itemOnItem['Abyssal needle|Giant pouch'];
   const stitched = [];
@@ -1711,6 +1731,8 @@ test('the abyssal needle stitches the four pouches into a colossal pouch', () =>
   assert.equal(player.inventory.getAmount(Shared.obj('rcu_pouch_giant')), 0);
   assert.deepEqual(player.messages.slice(-2), ['You attempt to stitch together all of the pouches.', 'Your colossal pouch can hold 40 essence.']);
   assert.equal(player.xpBySkill.Crafting, 1000);
+  const after = player.getAttribute(Pouches.POUCHES_ATTRIBUTE);
+  assert.deepEqual(['medium', 'large', 'giant', 'colossal'].map((key) => after[key].decay), [0, 0, 0, 0], 'the wear of the four goes with them');
 });
 
 // ------------------------------------------------------------------ review fixes

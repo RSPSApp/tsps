@@ -2,6 +2,7 @@ const Common = require('./Common.Leviathan');
 const { own } = require('./Fight.Leviathan');
 const Records = require('./Records.Leviathan');
 const { sendBossKillCount } = require('../../interface/BossKillCount.plugin');
+const { QUEST_KILLS_ATTRIBUTE } = require('../../achievements/combatachievements/Kills.CombatAchievements');
 const MONSTER = Common.MONSTER;
 const BOSS_NAME = 'Leviathan';
 /** m:ss.cc, as the boss lines show a fight's time (0:34.20). */
@@ -43,6 +44,26 @@ function location(event) {
   const at = fight.hazards.playerTile();
   event.location = fight.session.tile(fight.hazards.floor.has(`${at[0]},${at[1]}`) ? [...at, 0] : Common.data.arena.loot);
 }
+/** A normal kill, reported to Combat Achievements by event: an awakened kill, the same NPC's death, is not one of these. */
+function countNormal(player) {
+  const own = Common.normalKills(player) + 1;
+  let announced = false;
+  const announce = kills => { announced = true; sendBossKillCount(player, `Your Leviathan kill count is: <col=ff0000>${kills}</col>.`); };
+  const request = { player, monster: MONSTER, count: own, announce };
+  Common.api.emitCustomEvent('combat-achievements:kill', request);
+  const kills = Number.isInteger(request.total) ? request.total : own;
+  if (!announced) announce(kills);
+  player.setAttribute(Common.KILLS_ATTRIBUTE, kills);
+  player.getPacketSender().sendConfig(Common.ids.varps.kills, kills);
+}
+/** Its own count; the normal one stays put (rsprox 227/1751: normal 52, awakened 1, normal 53). */
+function countAwakened(player) {
+  const kills = Common.count(player, Common.AWAKENED_KILLS_ATTRIBUTE) + 1;
+  sendBossKillCount(player, `Your Leviathan (Awakened) kill count is: <col=ff0000>${kills}</col>.`);
+  player.setAttribute(Common.AWAKENED_KILLS_ATTRIBUTE, kills);
+  player.setAttribute(Common.AWAKENED_APART_ATTRIBUTE, Common.count(player, Common.AWAKENED_APART_ATTRIBUTE) + 1);
+  player.getPacketSender().sendConfig(Common.ids.varps.awakenedKills, kills);
+}
 function died({ npc, killer }) {
   const fight = current(npc, killer);
   if (!fight || fight.rewarded || killer !== fight.player) return;
@@ -51,13 +72,8 @@ function died({ npc, killer }) {
   // six-tick death animation, not to the lethal hit.
   fight.finishedTicks = Math.max(1, Common.core.World.getProcessCycle() - fight.startCycle);
   const { player, session, awakened } = fight;
-  const key = awakened ? Common.AWAKENED_KILLS_ATTRIBUTE : Common.KILLS_ATTRIBUTE;
-  const kills = awakened ? Common.count(player, key) + 1 : Math.max(fight.normalKillsAtStart + 1, Common.normalKills(player));
-  const announce = count => sendBossKillCount(player, `Your Leviathan${awakened ? ' (Awakened)' : ''} kill count is: <col=ff0000>${count}</col>.`);
-  // The generic combat-achievement NPC-death hook owns kill-count achievements.
-  announce(kills);
-  player.setAttribute(key, kills);
-  player.getPacketSender().sendConfig(Common.ids.varps[awakened ? 'awakenedKills' : 'kills'], kills);
+  if (awakened) countAwakened(player);
+  else countNormal(player);
   const bestKey = awakened ? Common.AWAKENED_BEST_ATTRIBUTE : Common.BEST_ATTRIBUTE;
   const previous = Common.count(player, bestKey), ticks = fight.finishedTicks;
   if (!previous || ticks < previous) player.setAttribute(bestKey, ticks);
@@ -83,7 +99,42 @@ function died({ npc, killer }) {
   session.killed?.();
   Common.later(Common.data.rubbleCrumbleTicks, () => { if (!session.ended && session.fight === fight) fight.hazards.crumble(); });
 }
-function counts(request) { const count = Common.count(request.player, Common.KILLS_ATTRIBUTE); if (count) request.counts[MONSTER] = Math.max(count, Number(request.counts[MONSTER]) || 0); }
+/**
+ * Before 27 December 2026 an awakened kill also went into Combat Achievements' count, and from there into this
+ * plugin's at the next normal kill or login. This takes those kills out of both, once: AWAKENED_APART says how many
+ * awakened kills are already out, so a kill counted since is never taken off, nor one taken off before.
+ * Every awakened kill was in Combat Achievements' count. If that is behind this plugin's, staff have reset or lowered
+ * it, and nobody can tell how many this plugin's holds: it stays, so that no real kill is lost.
+ * Returns the count to use, or null when there was nothing to take out.
+ */
+function separateAwakened(player) {
+  const awakened = Common.count(player, Common.AWAKENED_KILLS_ATTRIBUTE);
+  const mixed = awakened - Common.count(player, Common.AWAKENED_APART_ATTRIBUTE);
+  if (mixed <= 0) return null;
+  const request = { player, monster: MONSTER, total: 0 };
+  Common.api.emitCustomEvent('combat-achievements:count', request);
+  const own = Common.count(player, Common.KILLS_ATTRIBUTE), total = Math.max(0, Math.trunc(Number(request.total) || 0));
+  player.setAttribute(Common.AWAKENED_APART_ATTRIBUTE, awakened);
+  if (total < own) return own;
+  // The quest's kill, and the normal kill that set a normal best time, did happen.
+  const quest = Math.max(0, Math.trunc(Number(player.getAttribute(QUEST_KILLS_ATTRIBUTE)?.[MONSTER]) || 0));
+  const certain = quest + (Common.count(player, Common.BEST_ATTRIBUTE) > 0 ? 1 : 0);
+  const kills = Math.min(total, Math.max(total - mixed, certain));
+  player.setAttribute(Common.KILLS_ATTRIBUTE, kills);
+  player.getPacketSender().sendConfig(Common.ids.varps.kills, kills); // a login of ours before this one sent the old count
+  return kills;
+}
+/** Combat Achievements asks at login, before it checks any task; `exact` brings its own count down to a corrected one. */
+function counts(request) {
+  const separated = request.exact ? separateAwakened(request.player) : null;
+  if (separated !== null) {
+    request.counts[MONSTER] = separated;
+    request.exact[MONSTER] = true;
+    return;
+  }
+  const count = Common.count(request.player, Common.KILLS_ATTRIBUTE);
+  if (count) request.counts[MONSTER] = Math.max(count, Number(request.counts[MONSTER]) || 0);
+}
 function best(request) {
   if (request.monster !== MONSTER) return;
   const own = Common.count(request.player, Common.BEST_ATTRIBUTE);
@@ -98,6 +149,7 @@ function login({ player }) {
 function attach(api) {
   api.persistAttribute(Common.KILLS_ATTRIBUTE, 0);
   api.persistAttribute(Common.AWAKENED_KILLS_ATTRIBUTE, 0);
+  api.persistAttribute(Common.AWAKENED_APART_ATTRIBUTE, 0);
   api.persistAttribute(Common.BEST_ATTRIBUTE, 0);
   api.persistAttribute(Common.AWAKENED_BEST_ATTRIBUTE, 0);
   api.onNpcDeath(died);

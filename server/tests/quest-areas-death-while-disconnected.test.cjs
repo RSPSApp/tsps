@@ -23,7 +23,7 @@ const OPENERS = [
   ["quests/BelowIceMountain.Quest.js", "  function startTraining(", "training", "(p)=>startTraining(p)"],
   ["quests/SongOfTheElves.Quest.js", "  class FragmentArea", "ardougne", "(p)=>startBattle(p,'west')"],
   ["valetotems/Scenes.ValeTotems.js", "  class SceneArea", "vale", "(p)=>play(p,'worship')"],
-  ["quests/EthicallyAcquiredAntiquities.Quest.js", "  class EaaScene", "antiquities", "(p)=>{const l=p.getLocation(),s={player:p,actors:[],area:null};scenes.set(p,s);enterArea(p,s,[l.getX()-10,l.getX()+10,l.getY()-10,l.getY()+10]);}"],
+  ["ethicallyacquired/Scene.EthicallyAcquired.js", "  holdSceneClicks(api", "antiquities", "begin"],
   ["quests/BlackKnightsFortress.Quest.js", "  class SabotageScene", "fortress", "(p)=>{const s={area:new SabotageScene(p),returnTile:p.getLocation().clone(),returning:false};scenes.set(p,s);s.area.enter(p);p.moveTo(s.area.tile(10,10,0));}"],
   ["quests/DemonSlayer.Quest.js", "  class DemonSceneArea", "vision", "(p)=>{const s=new DemonSceneArea(p,true);visions.set(p,s);s.enter(p);p.moveTo(new Location(3225,3371,0));}"],
   ["quests/TheWritingsOnTheWall.Quest.js", "  // --- cache ids", "writings", "(p)=>{const s=Scenes.open(p,'x',[[3000,3020,3000,3020,0]]);s.returnTo=p.getLocation().clone();p.moveTo(new api.core.Location(3010,3010,0));}"],

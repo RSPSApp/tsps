@@ -160,6 +160,7 @@ function makePlayer(attributes = {}, items = {}, equipped = []) {
     getLocation: () => location,
     moveTo: (next) => { location = next; },
     getPrivateArea: () => null,
+    getMovementQueue: () => ({ didMovePreviousCycle: () => false }),
     isRegistered: () => true,
     getHitpoints: () => 10,
     getIndex: () => 3100,
@@ -1207,11 +1208,13 @@ test("cleaning results come 5 ticks after the first swing then every 6, with the
   assert.ok(!player.spam.includes("You find a shiny coin."));
 });
 
-test("specimen rocks play the cached pickup animation on a successful Take", () => {
+test("specimen rocks play the recorded pickup animation, line and sound on a Take (rsprox 243/923136)", () => {
   const world = makeApi(questFixtures()), player = cleaner();
   objectAction(world, "Dig Site specimen rocks", "Take", player, ROCKS, 3261, 3440);
   assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 1);
-  assert.equal(player.animations?.at(-1), CacheDefinitions.getSeqId("human_pickuptable"));
+  assert.equal(player.animations?.at(-1), CacheDefinitions.getSeqId("human_pickupfloor"));
+  assert.deepEqual(player.spam, ["You sort through the pile of finds and take a random rock. Now to clean it!"]);
+  assert.deepEqual(player.calls.filter(([key]) => key === "sendSoundEffect").map(([, id]) => id), [2581]);
 });
 
 test("Clean at the specimen table processes successive finds and cancels after relocation", () => {

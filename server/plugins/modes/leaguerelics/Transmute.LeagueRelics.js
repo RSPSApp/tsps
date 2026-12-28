@@ -144,11 +144,8 @@ function plan(player, item, productId) {
   // Loose copies: only the plain ones convert; a preset copy in another slot would come back plain.
   const held = stack ? item.getAmount() : plainAmount(inventory, itemId);
   const amount = Math.min(effect.perCast, held);
-  if (stack && Toggles.on(player, effect.bankToggle) && Common.bankHasRoom(player, unnoted(productId))) {
-    const bank = player.getBank(core.Bank.getTabForItem(player, unnoted(productId)));
-    if (bank.getAddableAmount(new core.Item(unnoted(productId), amount)) >= amount) {
-      return { stack, amount, bank: true };
-    }
+  if (stack && Toggles.on(player, effect.bankToggle) && Common.bankHasRoom(player, unnoted(productId), amount)) {
+    return { stack, amount, bank: true };
   }
   // Loose: each product takes the slot of the item it replaces, so it always fits (a stackable
   // product still needs room for its stack). A stack's product is plain, so it merges only into a plain stack of it (a preset stack of the

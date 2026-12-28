@@ -53,8 +53,9 @@
  * - The mausoleum lock is the real cache Kakurasu interface 665: it opens
  *   after the briefing, shows captured row/column sums and accepts OP1 clicks
  *   on buttons 0-24; only a matching grid advances the quest.
- * - Darkmeyer's bank/shop/attack gating (the newcomers transcripts) and the
- *   Daeyalt mine/Hallowed Sepulchre entrances are not wired.
+ * - Darkmeyer's newcomer bank/shop/attack rules are Access.SinsOfTheFather.js. The
+ *   Daeyalt mine and Hallowed Sepulchre entrances sit in their own plugins (both need
+ *   this quest done); their during-quest refusal line is still theirs to play.
  * - Damien's magical fires (cast, Stamp-out, damage reduction) are
  *   Fires.SinsOfTheFather.js. The medallion's destination UI belongs to A
  *   Taste of Hope; this plugin only answers the medallion once this quest is
@@ -1339,6 +1340,14 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
       else flailMissing(player);
       return;
     }
+    // In the quest's talk with Hameln this option runs on into his own page's talk for after starting the quest
+    // (rsprox 227/910303); the quest's page has no lines for it.
+    if (HAMELN_IDS.has(npcId) && option === "You don't look like locals." && hamelnChoice(player)) {
+      event.end = true;
+      startTranscript(api, player, npcId, "Hameln the Jester", "standard-dialogue-after-starting-sins-of-the-father",
+        (steps) => steps.find((step) => step.type === "choice").options.find((entry) => entry.text === option).steps);
+      return;
+    }
     if (VELIAF_IDS.has(npcId) && flailJustBought.delete(player) && option === "Let's go.") {
       event.end = true;
       castle.resume(player);
@@ -1830,6 +1839,10 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
   function selectVariant(event) {
     const { player, npcId } = event;
     if (!player || !npcId) return null;
+    if (HAMELN_IDS.has(npcId) && !hamelnChoice(player) && quest.getStage(player) !== STAGE.UNSTARTED) {
+      // His own page has a talk for after the quest's lines with him and one for after the quest.
+      return `standard-dialogue-after-${quest.isComplete(player) ? "completing" : "starting"}-sins-of-the-father`;
+    }
     if (quest.isComplete(player)) {
       // Post-Sins Ivan keeps the canonical transcript with the medallion reclaim
       // option. Blood Moon owns Ivan while it is in progress (and after it is
@@ -2398,6 +2411,10 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     cutscenes, stageOf: (player) => quest.getStage(player), advance, wearsDisguise: wearsScented,
   });
   api.onObjectInteraction("Cracked wall", { Enter: darkmeyer.enterCrack });
+  api.onCustomEvent("door:toggle", darkmeyer.talkThroughDoor);
+  require("./Access.SinsOfTheFather")(api, {
+    stageOf: (player) => quest.getStage(player), play,
+  });
   // After every other line handler, so its writes follow theirs on the same line.
   const stageLines = createStageLines({ stageOf: (player) => quest.getStage(player), advance, flags: STAGE_FLAGS });
   api.onCustomEvent("npc-dialogue:line", stageLines.handleLine);

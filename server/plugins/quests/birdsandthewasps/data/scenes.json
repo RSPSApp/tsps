@@ -1,5 +1,5 @@
 {
- "_source": "rsprox capture TheBirdsAndTheWasps (local 1002658, rev 243): Bea's three cutscenes (wasps: ticks 733-781, continues [733, 744, 754, 756, 765, 768]; birds: ticks 1122-1184, continues [1122, 1131, 1148, 1175]; killers: ticks 1512-1597, continues [1512, 1527, 1530, 1554, 1589]). Each segment starts when the player continues the line before it; events are [ticks after that continue, kind, ...]. 'line' and 'mesbox' play the scene variant's next line or message; tiles are source tiles, played in a copy of the farm (build_area: chunks 408-417 x 416-425).",
+ "_source": "rsprox capture TheBirdsAndTheWasps (local 1002658, rev 243): Bea's three cutscenes (wasps: ticks 733-781, continues [733, 744, 754, 756, 765, 768]; birds: ticks 1122-1184, continues [1122, 1131, 1148, 1175]; killers: ticks 1512-1597, continues [1512, 1527, 1530, 1554, 1589]). Each segment starts when the player continues the line before it; events are [ticks after that continue, kind, ...]. 'line' and 'mesbox' play the scene variant's next line or message; tiles are source tiles, played in a copy of the farm (build_area: chunks 408-417 x 416-425). The way back to the farm (the fade in two ticks after 'end', Bea's next line two after that) and the first ticks of the wasps' scene are the public recording's, rsprox.com 40b873ba t2700-2742, t3091-3097 and t3588-3594.",
  "instance": {
   "sourceChunk": [
    408,
@@ -43,16 +43,6 @@
    1
   ]
  ],
- "varps": [
-  [
-   "option_areasounds_override",
-   56
-  ],
-  [
-   "areasounds_override",
-   1
-  ]
- ],
  "npcs": {
   "bea": 3221,
   "wasp": 3222,
@@ -73,31 +63,31 @@
    "segments": [
     [
      [
-      1,
+      0,
       "fadeOut"
      ],
      [
-      1,
+      0,
       "hold"
      ],
      [
-      3,
+      2,
       "open"
      ],
      [
-      3,
+      2,
       "at",
       3317,
       3361
      ],
      [
-      3,
+      2,
       "faceAngle",
       "player",
       1024
      ],
      [
-      3,
+      2,
       "add",
       "bea",
       "bea",
@@ -106,7 +96,7 @@
       1024
      ],
      [
-      4,
+      3,
       "camera",
       [
        3316,
@@ -124,11 +114,11 @@
       ]
      ],
      [
-      5,
+      4,
       "fadeIn"
      ],
      [
-      7,
+      6,
       "line"
      ]
     ],
@@ -323,11 +313,11 @@
       "end"
      ],
      [
-      11,
+      8,
       "fadeIn"
      ],
      [
-      13,
+      10,
       "line"
      ]
     ]
@@ -643,11 +633,11 @@
       "end"
      ],
      [
-      7,
+      4,
       "fadeIn"
      ],
      [
-      9,
+      6,
       "line"
      ]
     ]
@@ -1085,11 +1075,11 @@
       "end"
      ],
      [
-      6,
+      4,
       "fadeIn"
      ],
      [
-      8,
+      6,
       "line"
      ]
     ]

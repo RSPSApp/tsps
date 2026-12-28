@@ -1,3 +1,4 @@
+const { inDelayedAction } = require("./WornItemsDelay");
 let PrayerHandler;
 let core;
 let pluginApi;
@@ -32,7 +33,11 @@ const SAFE_AREA = "You're in a <col=ff0000>safe area</col>.<br>If you die you wi
 // recorded ones together take seven lines, which push the last toggle over the guide risk value: there is room for four.
 const GRAVE_AND_SERVICE = "Some of your items are held in a gravestone and an item retrieval service. If you <col=ffffff>die again</col> before collecting them, those in the service will be <col=ff0000>deleted</col>, and your items will usually be added to <col=ffffff>the same gravestone</col>, with any overflow <col=ff0000>permanently lost</col>.";
 const TWO_SERVICES = "You have items stored in more than one item retrieval service.<br>If you <col=ffffff>die again</col> before collecting those items, they will be <col=ff0000>deleted</col>, and cannot be retrieved.";
+const FINISH_FIRST = "Please finish what you're doing before opening this menu.";
+const REFUSED_SOUND = 2277;
 const previewSettings = new WeakMap();
+/** Player -> the cycle another of the worn-items tab's screens last opened on. */
+const otherScreenOpened = new WeakMap();
 
 /**
  * The toggles open on the player's real state: the skull and Protect Item, and "killed by a player" while any death would
@@ -59,14 +64,15 @@ function getSettings(player) {
  * show as the player set them; with the PvP one off, clientscript 974 heads the lost items "DROPPED near where you die".
  * A PvP death has the level of the ground, and at least 1 (recorded: the PvP toggle alone downgrades a locked cape, 1463).
  * `monsterLevel`: the level of a death to no player, the higher of the level toggle's and the ground's.
+ * `levelToggle`: the level toggle's own, 0 when it is off.
  */
 function costsHere(player, settings) {
   const place = { player, pvp: false };
   pluginApi.emitCustomEvent("items-kept-on-death:place", place);
   if (!place.pvp && !settings.playerKill) {
-    return { ...settings, monsterLevel: Math.max(settings.wildernessLevel, core.PlayerDeathTask.deathWildernessLevel(player, false)) };
+    return { ...settings, levelToggle: settings.wildernessLevel, monsterLevel: Math.max(settings.wildernessLevel, core.PlayerDeathTask.deathWildernessLevel(player, false)) };
   }
-  return { ...settings, playerKill: true, byPlayer: settings.playerKill === true,
+  return { ...settings, levelToggle: settings.wildernessLevel, playerKill: true, byPlayer: settings.playerKill === true,
     wildernessLevel: Math.max(1, settings.wildernessLevel, core.PlayerDeathTask.deathWildernessLevel(player, true)) };
 }
 
@@ -114,11 +120,13 @@ function getKeptItems(player, count, settings) {
     && core.PlayerDeathTask.protectsCosmetics(player, null);
   // The keep hook cannot see these toggles. A PvM preview is 0, so a PvM-only keep still applies.
   player.setAttribute("items-kept-on-death:preview-pvp", settings.playerKill ? 1 : 0);
+  player.setAttribute("items-kept-on-death:preview-level", settings.levelToggle);
   try {
     return core.PlayerDeathTask.getKeptItems(player, count, cosmetics, undefined,
       settings.playerKill ? undefined : null);
   } finally {
     player.setAttribute("items-kept-on-death:preview-pvp", 0);
+    player.setAttribute("items-kept-on-death:preview-level", 0);
   }
 }
 
@@ -344,7 +352,16 @@ function open(player, settings = getSettings(player)) {
     );
 }
 
+/**
+ * Refused on the tick Guide prices or the equipment stats opened, which stays (rsprox 228/02246 t518, t566), and during a
+ * delayed action (228/02229 t238, Leagues V). The other two buttons send no such line. docs/interface-interruption.md.
+ */
 function openFromWornItems({ player }) {
+  if (otherScreenOpened.get(player) === core.World.getProcessCycle() || inDelayedAction(player)) {
+    player.getPacketSender().sendMessage(FINISH_FIRST);
+    player.getPacketSender().sendSoundEffect(REFUSED_SOUND, 1, 0);
+    return true;
+  }
   if (player.busy?.()) {
     player.getPacketSender().sendInterfaceRemoval();
   }
@@ -374,6 +391,7 @@ module.exports = {
     PrayerHandler = api.getPrayerHandler();
     api.onInterfaceActionButton(OPEN_ITEMS_KEPT_ON_DEATH_BUTTON, openFromWornItems);
     api.onInterfaceActionButton(ITEMS_KEPT_SETTINGS_COMPONENT, toggleSetting);
+    api.onCustomEvent?.("worn-items:screen-opened", ({ player }) => otherScreenOpened.set(player, core.World.getProcessCycle()));
   },
   NOTICES: { SAFE_AREA, GRAVE_AND_SERVICE, TWO_SERVICES },
 };

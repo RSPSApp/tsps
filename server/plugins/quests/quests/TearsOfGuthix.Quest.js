@@ -656,7 +656,8 @@ module.exports = function registerTearsOfGuthixQuest(api) {
    * The creature comes and carries the player off. Picked from the menu, or down in While Guthix Sleeps, it takes its
    * first step with the message (226/1696 t404-412, 226/1698 t6858-6864, 227/910655 t2859); `quest`: this quest's own
    * crossing starts a tick later (1001964). Both turn to face the way they go the tick after it arrives, in this quest
-   * too (55eb9510 t5779, 100229f7 t470, 97d9f5be t584, effb0007 t20432).
+   * too (55eb9510 t5779, 100229f7 t470, 97d9f5be t584, effb0007 t20432). The player is busy from the tick after the
+   * message to the tick after the landing (242/911949 t19493-19528, 242/912056 t5775-5811), so they are held here too.
    */
   function attractCreature(player, creature, { into = false, quest: inQuest = false } = {}) {
     const southSide = player.getLocation().getY() <= CHASM_MIDDLE_Y;
@@ -666,15 +667,23 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     const carrier = canCarry(creature) ? creature : null;
     crossings.set(player, { key, destination, carrying: false, carrier, into, start });
     player.sendMessage(ATTRACT_MESSAGE);
+    const movement = player.getMovementQueue();
+    movement.reset();
+    movement.setBlockMovement(true);
+    const hold = movement.getBlockMovementGeneration();
     if (carrier) {
       carriers.add(carrier);
       carrier.setScriptedMovement(true);
       carrier.getMovementQueue?.().reset();
     }
-    // A player who walks away, dies or teleports before the float is left alone, and the creature drifts off again.
+    // A player who dies or is moved before the float is left alone, and the creature drifts off again. Only this hold is
+    // let go: a death's or a teleport's own stays. A teleport they choose is refused while they are held, with nothing
+    // used up (ours: no recording shows one tried).
     const abandon = () => {
       TaskManager.cancelTasks(key);
       crossings.delete(player);
+      if (movement.getBlockMovementGeneration() === hold) movement.setBlockMovement(false);
+      sendBusy(player, false);
       if (carrier) releaseCreature(carrier, false);
     };
     let arrivedTick = carrier ? -1 : 0;
@@ -698,6 +707,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
           abandon();
           return;
         }
+        if (tick === 1) sendBusy(player, true);
         if (arrivedTick < 0) {
           approach();
           if (tick > LIGHT_CREATURE_APPROACH_LIMIT) {
@@ -717,6 +727,10 @@ module.exports = function registerTearsOfGuthixQuest(api) {
         carry(player, carrier, start, destination);
       }
     })());
+  }
+
+  function sendBusy(player, busy) {
+    player.getPacketSender().sendVarbit(api.core.CacheDefinitions.getVarbitId("busy"), busy ? 1 : 0);
   }
 
   /** A live creature that is not already carrying or coming for someone; a second player crosses without one. */
@@ -791,6 +805,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
           crossings.delete(player);
           player.setForceMovement(null);
           movement.setBlockMovement(false);
+          sendBusy(player, false);
           if (carrier) releaseCreature(carrier, false);
           return;
         }
@@ -799,6 +814,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
         if (!into && taken(player)) {
           player.setForceMovement(null);
           if ((player.getHitpoints?.() ?? 1) <= 0) {
+            if (crossing.carrying) sendBusy(player, false);
             crossing.carrying = false;
             setFloating(player, false);
           }
@@ -819,7 +835,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
           if (carrier) carrier.telejump(new Location(step[0] - 1, step[1] - 1, z));
         } else if (tick > TOG_CARRY_FIRST_STEP_TICK) {
           player.setForceMovement(null);
-          // Over the drop, still held: the way down takes the player, and frees the creature once they are gone.
+          // Over the drop, still held and busy: the way down takes the player, and frees the creature once they are gone.
           if (into) {
             this.stop();
             crossings.delete(player);
@@ -841,6 +857,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
         if (tick > floatTicks) {
           this.stop();
           movement.setBlockMovement(false);
+          sendBusy(player, false);
           crossings.delete(player);
           if (carrier) releaseCreature(carrier, true);
         }
@@ -1040,6 +1057,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     TaskManager.cancelTasks(crossing.key);
     player.setForceMovement(null);
     player.getMovementQueue().setBlockMovement(false);
+    sendBusy(player, false);
     if (crossing.carrier) releaseCreature(crossing.carrier, false);
     // One the respawn or something else has moved off the float stays where they are.
     if (crossing.at && player.getLocation().equals(crossing.at)) player.setLocation(crossing.into ? crossing.start.clone() : new Location(...crossing.destination));
@@ -1061,6 +1079,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
     scrollItemZoom: SCROLL_BOWL_ZOOM,
     scrollItemPosition: SCROLL_BOWL_POSITION,
     completionJingleId: QUEST_COMPLETE_1_JINGLE,
+    completionJingleLengthMs: 6325,
     buildJournal,
     onReward: grantReward,
   });

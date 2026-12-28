@@ -4,7 +4,9 @@
  * 2356-2358). The Wiki writes most of those bits as lines of their own.
  *
  * `chats` is { speaker: { words: chat-head animation } }: the speaker as the transcript names them, "player", or
- * "message" for message boxes (null: they have no head). "<br>" parts the bits; a player's box is shown whole.
+ * "message" for message boxes (null: they have no head). "<br>" parts the bits; a player's box is shown whole. A bit in
+ * braces is one live says that the transcript leaves out ("{No, not yet...}<br>Kovac think we need to set up a mould."):
+ * it is shown in its place, and the transcript's own bits find the box.
  */
 const PLAYER = "player", MESSAGE = "message", NAME = "[player name]";
 const BREAK = "<br>", BLANK_ROW = "<br> ";
@@ -12,6 +14,11 @@ const BREAK = "<br>", BLANK_ROW = "<br> ";
 const QUESTION_HEAD = 554, CALM_HEAD = 588, HEADS_BY_ROWS = 4;
 
 const rowsOf = (text) => text.split(BREAK).length;
+const LIVE_ONLY = /^\{(.*)\}$/;
+/** The words the transcript has for a recorded box: its bits without the live-only ones. */
+const transcriptWords = (recorded) => recorded.split(BREAK).filter((bit) => !LIVE_ONLY.test(bit)).join(BREAK);
+/** The bits a recorded box shows, each { bit, live } (live: not in the transcript). */
+const bitsOf = (recorded) => recorded.split(BREAK).map((bit) => ({ bit: bit.replace(LIVE_ONLY, "$1"), live: LIVE_ONLY.test(bit) }));
 const wordsOf = (step) => step?.player ?? step?.npc ?? (step?.type === "line" || step?.type === MESSAGE ? step.text : undefined);
 const speakerOf = (step, npcName) => typeof step.player === "string" ? PLAYER : step.type === MESSAGE ? MESSAGE : step.speaker ?? npcName;
 
@@ -30,14 +37,22 @@ module.exports = function recordedChats(chats, ChatTextLayout) {
   const lines = Object.fromEntries(Object.entries(chats).map(([speaker, recorded]) =>
     [speaker, new Map(Object.entries(recorded).map(([words, head]) => [words.replaceAll(BREAK, " "), { words, head }]))]));
 
-  /** The longest recorded box that `steps` fill from `at` on, one bit a step: { bits, head }. */
+  /** Each speaker's recorded boxes by the transcript's words for them. */
+  const byTranscript = Object.fromEntries(Object.entries(chats).map(([speaker, recorded]) =>
+    [speaker, new Map(Object.entries(recorded).map(([words, head]) => [transcriptWords(words), { words, head }]))]));
+
+  /**
+   * The longest recorded box that `steps` fill from `at` on, one bit a step: { steps, recorded, head }. One step is a
+   * box of its own only where live adds bits to it.
+   */
   function boxAt(steps, at) {
     const speaker = wordsOf(steps[at]) === undefined ? undefined : speakerOf(steps[at]);
-    const recorded = chats[speaker] ?? {};
+    const recorded = byTranscript[speaker] ?? new Map();
     let words = wordsOf(steps[at]), found = null;
-    for (let i = at + 1; i < steps.length && wordsOf(steps[i]) !== undefined && speakerOf(steps[i]) === speaker; i++) {
-      words += BREAK + wordsOf(steps[i]);
-      if (Object.hasOwn(recorded, words)) found = { bits: i - at + 1, head: recorded[words] };
+    for (let i = at; i < steps.length && wordsOf(steps[i]) !== undefined && speakerOf(steps[i]) === speaker; i++) {
+      if (i > at) words += BREAK + wordsOf(steps[i]);
+      const box = recorded.get(words);
+      if (box && (i > at || box.words !== words)) found = { steps: i - at + 1, recorded: box.words, head: box.head };
     }
     return found;
   }
@@ -52,9 +67,17 @@ module.exports = function recordedChats(chats, ChatTextLayout) {
     for (let at = 0; at < result.length; at++) {
       const box = boxAt(result, at);
       if (!box) continue;
-      buildUp(result.slice(at, at + box.bits).map((step) => step.styled ?? wordsOf(step)))
-        .forEach((text, i) => { result[at + i].box = { text, head: box.head }; });
-      at += box.bits - 1;
+      // The live-only bits become steps of their own, spoken as the box's first transcript step is.
+      const own = result.slice(at, at + box.steps);
+      let next = 0;
+      const steps = bitsOf(box.recorded).map(({ bit, live }) => {
+        if (!live) return own[next++];
+        const { id, styled, ...like } = own[0];
+        return like.player !== undefined ? { ...like, player: bit } : like.npc !== undefined ? { ...like, npc: bit } : { ...like, text: bit };
+      });
+      buildUp(steps.map((step) => step.styled ?? wordsOf(step))).forEach((text, i) => { steps[i].box = { text, head: box.head }; });
+      result.splice(at, box.steps, ...steps);
+      at += steps.length - 1;
     }
     return result;
   }

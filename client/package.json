@@ -4,7 +4,7 @@
   "private": true,
   "homepage": "/play",
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=22.16.0"
   },
   "dependencies": {
     "@foxglove/wasm-bz2": "^0.3.0",

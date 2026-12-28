@@ -170,7 +170,7 @@ function createCure(api, { stage, setMulti, STAGE_READ_DIARY, STAGE_MADE_SERUM, 
     const doses = permanent ? SERUM_208 : SERUM_207;
     if (!doses.has(itemId)) return;
     const person = personOf(npcId);
-    if (!person && !VILLAGERS.has(npcId)) return;
+    if (!person && (!VILLAGERS.has(npcId) || stage(player) < STAGE_READ_DIARY)) return;
     event.handled = true;
     if (!person) return cureVillager(event, talk, doses, permanent);
     if (player.getAttribute(person.perm) === true) {
@@ -203,7 +203,7 @@ function createCure(api, { stage, setMulti, STAGE_READ_DIARY, STAGE_MADE_SERUM, 
   }
 
   function cureVillager({ player, npcId, itemId, slot, target: npc }, talk, doses, permanent) {
-    if (stage(player) < STAGE_READ_DIARY || !takeDose(player, doses, itemId, slot)) return;
+    if (!takeDose(player, doses, itemId, slot)) return;
     npc?.getCombat?.()?.reset?.();
     lookLike(npc, VILLAGERS.get(npcId), VILLAGER_CURED_TICKS);
     settle(player); // an earlier villager's, if his thanks were cut short

@@ -5,6 +5,7 @@ const { PlayerStatus } = require("../../src/main/typescript/elvarg/game/model/Pl
 const { Sound } = require("../../src/main/typescript/elvarg/game/Sound");
 const { Sounds } = require("../../src/main/typescript/elvarg/game/Sounds");
 const { takeOut, giveBack, holdContents } = require("./WindowItems");
+const { inDelayedAction } = require("./WornItemsDelay");
 
 // OpenRune cache names: interface.ge_pricechecker and interface.ge_pricechecker_side.
 const PRICE_CHECKER_INTERFACE_ID = 464;
@@ -302,6 +303,8 @@ let pluginApi;
 function handlePriceCheckerButton(player, buttonId) {
   switch (buttonId) {
     case OPEN_PRICE_CHECKER_BUTTON:
+      // Dropped without a word while a delayed action holds the player (rsprox 228/02229 t238, Leagues V: nothing opened).
+      if (inDelayedAction(player)) return true;
       // Live refuses while fighting something alive and opens once the fight is over
       // (rsprox 240/1001355 t1964 refused, t1969 opened). docs/interface-interruption.md.
       if (pluginApi.getCombatFactory().inLiveCombat(player)) {
@@ -312,6 +315,7 @@ function handlePriceCheckerButton(player, buttonId) {
         player.getPacketSender().sendInterfaceRemoval();
       }
       getPriceChecker(player)?.open();
+      pluginApi.emitCustomEvent?.("worn-items:screen-opened", { player });
       return true;
     case PRICE_CHECKER_DEPOSIT_ALL_BUTTON:
       getPriceChecker(player)?.depositAll();

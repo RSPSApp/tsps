@@ -65,7 +65,8 @@ client; `server/tests/frozen-door.test.cjs` drives every part through the real d
 - **approximation** The outer Ashuelot (11295) stands at (2855, 5226), beside the door's arrival tile; the captures were not decoded for positions. The safe-room one (11296) keeps the old tile (2904, 5205).
 - **fixed** The Nex plugin's Assemble hooks used lower-case piece names (`Frozen key piece (armadyl)`) from `nex.json`, which never matched the cache's `Frozen key piece (Armadyl)`: item actions match the name exactly, so Assemble did nothing in game (found by the in-game run). `keyPieceNames` in `nex.json` now carries the cache's spelling.
 - **changed** The fixed 11289 spawn is replaced by the multi-NPCs 11295/11296 in `npc-spawns.json`.
-- **not done** The barrier check "I should probably talk to Ashuelot first." (capture 806) lives in `Chamber.Nex.js`, which another open pull request edits; the "most damage" rule; the completion scroll text
+- **recorded** The barrier: until Ashuelot has been spoken to in the safe room (varbit 13182 below 2) the player says "I should probably talk to Ashuelot first." and does not go through. For a private fight the menu comes first and the line after the pick (capture 806 t43-t49). Pass (normal) and joining a private fight follow it; no recording shows those two. At 0 she is not in the safe room, so the line is never said then: a miniquest completed without her talks (a League pack, `::quest`) is moved to 1 by the barrier, which puts her in the room to be spoken to; an unfinished one (in the safe room by the League Bank Heist, or logged out there after unsealing the door before the miniquest existed) is let through.
+- **not done** The "most damage" rule; the completion scroll text
   of a miniquest; the Wiki's League region note; in-client rendering of the letter and the quest list.
 
 ## Runs

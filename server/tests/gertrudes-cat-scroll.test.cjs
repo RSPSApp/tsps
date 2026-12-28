@@ -47,7 +47,7 @@ test("the scroll comes 9 ticks after the kitten, with live's kitten model, place
   const [shown, ...again] = sent(encodeWidgetSetItem(MODEL, KITTEN_MODEL, 400));
   assert.deepEqual([shown - kitten, again], [SCROLL_TICKS, []], "the kitten at zoom 400, once");
   assert.deepEqual(sent(encodeWidgetSetPosition(MODEL, 79, 126)), [shown], "placed at 79,126");
-  assert.deepEqual(sent(encodePlayJingle(152, 0)), [shown], "jingle 152");
+  assert.deepEqual(sent(encodePlayJingle(152, 6325)), [shown], "jingle 152");
   assert.equal(carries("You have completed Gertrude's Cat!", uid(4)), 1);
   ["1 Quest Point", "1,525 Cooking XP", "A Kitten", "A Chocolate Cake", "Some Stew"].forEach((text, index) => {
     assert.equal(carries(text, uid(FIRST_REWARD + index)), 1, `${text} on reward line ${index + 1}`);

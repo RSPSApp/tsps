@@ -209,7 +209,7 @@ async function main(): Promise<void> {
             workerPool: { resetLoader() {} },
             clientPlugins: { disposeRenderer() {} },
         },
-        destroyMobileLoginInput() {}, disposeSkyboxes() {}, playerHealthBars: new Map(), npcHealthBars: new Map(),
+        earlyScene: { clear() {} }, destroyMobileLoginInput() {}, disposeSkyboxes() {}, playerHealthBars: new Map(), npcHealthBars: new Map(),
         playerRenderer: { cleanupAppearanceCache() {} },
         clearPlayerGeometryRuntimeState() {}, clearInteractHighlightActiveTarget() {},
         clearInteractHighlightHoverTarget() {}, interactHighlightDrawTargets: [],

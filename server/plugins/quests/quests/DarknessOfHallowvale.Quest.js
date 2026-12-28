@@ -276,6 +276,9 @@ module.exports = function registerDarknessOfHallowvaleQuest(api) {
     startedValue: STAGE.STARTED,
     completionValue: STAGE.COMPLETE,
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 5869,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 117],
     questPoints: 2,
     xpRewards: REWARD_XP.map((reward) => ({ skillId: reward.skill.getIndex(), amount: reward.amount, label: reward.label })),
     // Live's scroll (capture t7755, interface 153 lines 9-13) and its model.

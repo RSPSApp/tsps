@@ -24,10 +24,11 @@ const isBookcase = (object) => object.getId() >= 61692 && object.getId() <= 6169
 const bookcase = () => h.core.MapObjects.getObjectsAt(new h.core.Location(...BOOKCASE, 0), null).find(isBookcase).getId();
 const drag = (f, from, to) => h.dispatch(f, { type: "widget_drag", sourceWidgetId: BOOKS, sourceSlot: from, sourceItemId: -1,
   targetWidgetId: BOOKS, targetSlot: to, targetItemId: -1 });
+// rsprox 4288 lines 128555-128581 (p1 line 79477): the placing box, then "Inspect the books?" Yes./No. opens the bookcase.
 const search = async (f) => {
   await h.clickObject(f, bookcase(), BOOKCASE);
-  assert.match(h.shown(f)?.title ?? "", /arrange the Vampyric Houses/, `the bookcase opens again: ${f.messages.at(-1)?.text}`);
-  await h.choose(f, "Rearrange the books");
+  assert.equal(h.shown(f)?.title, "Inspect the books?", `the bookcase opens again: ${f.messages.at(-1)?.text}`);
+  await h.choose(f, "Yes.");
 };
 
 const leave = {
@@ -51,7 +52,10 @@ for (const [name, away] of Object.entries(leave)) {
     await h.dispatch(f, { type: "item_on_object", itemId: GILDED_BOOK, slot: 0, widgetId: h.core.Inventory.INTERFACE_ID,
       objectId: bookcase(), x: BOOKCASE[0], y: BOOKCASE[1] });
     for (let i = 0; i < 15 && !h.shown(f); i++) h.tick(f);
-    await h.choose(f, "Rearrange the books");
+    assert.equal(h.shown(f)?.text, "You place the gilded book on the bookshelf alongside seven other similar ones.");
+    await h.continueLine(f);
+    assert.equal(h.shown(f)?.title, "Inspect the books?");
+    await h.choose(f, "Yes.");
     const start = order(f);
     await drag(f, 0, 1);
     const half = order(f);

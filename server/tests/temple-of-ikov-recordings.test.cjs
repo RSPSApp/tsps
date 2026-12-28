@@ -57,7 +57,7 @@ test("the completion scroll: the longbow's size and place, and the jingle", (t) 
   h.quest().complete(f.player);
   h.ticks(f, 1);
   assert.deepEqual(calls.map(({ name, args }) => [name, ...args]).filter(([name, uid]) => name === "sendJingle" || uid === SCROLL_MODEL),
-    [["sendJingle", 153, 0], ["sendInterfacePosition", SCROLL_MODEL, 78, 128]]);
+    [["sendJingle", 153, 9955], ["sendInterfacePosition", SCROLL_MODEL, 78, 128]]);
   assert.deepEqual(f.calls.filter(({ name, args }) => name === "sendItemOnInterfaces" && args[0] === SCROLL_MODEL)
     .map(({ args }) => args.slice(1)), [[I.YEW_LONGBOW, 400]]);
 });

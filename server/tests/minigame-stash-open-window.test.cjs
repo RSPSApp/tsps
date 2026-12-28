@@ -33,6 +33,8 @@ function actor(t, at) {
 }
 
 async function press(f, [group, child]) {
+  f.player.setNeedsPlacement(false); // a teleport just placed it: that holds the click for one tick
+  f.player.getMovementQueue().setBlockMovement(false); // so does the game's countdown hold, which is not what these tests are about
   await f.connection.dispatch([{ type: "widget_action", widgetId: (group << 16) | child, groupId: group, childId: child, buttonNum: 1, opId: 1, slot: -1, itemId: -1 }]);
   f.connection.processTurnPackets();
 }

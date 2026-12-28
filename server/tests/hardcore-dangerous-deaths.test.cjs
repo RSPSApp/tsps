@@ -212,11 +212,11 @@ for (const [place, { at, enter }] of Object.entries(DANGEROUS)) {
 
 /**
  * The Blood Moon Rises' fights that call a death off and wake the player at a checkpoint (the Wiki, Vampyrium: "with all
- * your items kept"): the quest's stage, what puts the player in, and where they wake (null: another copy of the forest).
+ * your items kept"): the quest's stage, what puts the player in, and where they wake, within how many tiles (null: another copy of the forest).
  */
 const CALLED_OFF = {
   "the Sotfa Forest": { stage: 50, step: "OD8Uux", wakes: null },
-  "the last fight with Lowerniel Drakan": { stage: 100, step: "t7FMNM", wakes: [2507, 7383, 0] },
+  "the last fight with Lowerniel Drakan": { stage: 100, step: "t7FMNM", wakes: [2507, 7383, 0], within: 2 },
 };
 
 function bloodMoonFight({ player }, { stage, step }) {
@@ -254,7 +254,10 @@ function calledOff(t, who, fight) {
   ticks(5);
   mock.mock.restore();
   assert.notEqual(player.getArea(), area, "out of the fight");
-  if (fight.wakes) assert.deepEqual([at.getX(), at.getY(), at.getZ()], fight.wakes);
+  if (fight.wakes) {
+    const [x, y, z] = fight.wakes;
+    assert.ok(at.getZ() === z && Math.max(Math.abs(at.getX() - x), Math.abs(at.getY() - y)) <= fight.within, `woke at ${at.getX()},${at.getY()},${at.getZ()}`);
+  }
   assert.equal(player.getHitpoints(), 99, "healed");
   assert.equal(has(player), LOAD.length, "everything is kept");
   assert.equal(graveOf(player), 0, "no gravestone");
@@ -277,6 +280,21 @@ for (const [place, fight] of Object.entries(CALLED_OFF)) {
     assert.equal(record.lives, 1);
   });
 }
+
+test("the last Drakan fight wakes the player on every tile live was recorded using", (t) => {
+  const recorded = ["2509,7382", "2505,7384", "2509,7383", "2507,7385", "2506,7381"]; // rsprox 239/4272 and 239/4288
+  const fight = CALLED_OFF["the last fight with Lowerniel Drakan"], woke = new Set();
+  const who = hardcore(t, [3222, 3218, 0]);
+  for (let roll = 0; roll < 1; roll += 0.04) {
+    bloodMoonFight(who, fight);
+    const random = t.mock.method(Math, "random", () => roll);
+    PM.emitPlayerBeforeDeath({ player: who.player, preventDeath: false });
+    random.mock.restore();
+    const at = who.player.getLocation();
+    woke.add(`${at.getX()},${at.getY()}`);
+  }
+  assert.deepEqual(recorded.filter((tile) => !woke.has(tile)), []);
+});
 
 test("a death in the Gauntlet costs a Hardcore group a life", async (t) => {
   const record = hardcoreGroup(t);

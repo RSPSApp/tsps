@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-27, branch fix/house-death-plays-out: A death in a player-owned house plays the death animation, says so and leaves by the portal seven ticks after the last hit, as recorded, instead of leaving at once, and keeps a Gnome Restaurant order and a stolen artefact, as leaving by the portal does. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/House.Construction.js",
+    "server/plugins/minigames/gnomerestaurant/Orders.GnomeRestaurant.js",
+    "server/plugins/minigames/stealingartefacts/Session.StealingArtefacts.js",
+    "server/tests/poh-treasure-chest.test.cjs"
+  ]
+}

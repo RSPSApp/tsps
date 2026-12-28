@@ -104,10 +104,11 @@ module.exports = function registerSheepHerderQuest(api) {
    */
   const NUDGE_ORDER = [[1, 0], [0, -1], [0, 1], [-1, 0]];
   /**
-   * After a prod the sheep stands until it wanders home. The recordings' sheep set off on 2-6% of the
-   * ticks they were left alone. Ours: one chance for every tick, in the middle of that.
+   * What a prodded sheep says before it turns for home (Wiki: one that goes "Baa" returns to its initial
+   * location), standing or still running: 32 of the 34 turns in six recordings of the herding follow one. It is
+   * the sheep's ambient line (NpcChatter, every 20 to 38 ticks); the herded sheep said it on 52 of 1,634 ticks.
    */
-  const RETURN_CHANCE = 1 / 25;
+  const HOMEWARD_LINE = "Baa";
   /** A sheep prodded within this many tiles of the gate, counting the step it is taking, jumps in (all 21 jumps). */
   const GATE = [2594, 3362];
   const JUMP_RANGE = 2;
@@ -498,6 +499,7 @@ module.exports = function registerSheepHerderQuest(api) {
     // The first step is the tick after the prod.
     const sinceProd = World.getProcessCycle() - state.cycle;
     if (sinceProd === 0) return;
+    if (World.getProcessCycle() > state.homewardFrom) return releaseSheep(npc);
     if (state.left > 0 && canStep(npc, npc.getLocation(), state.step)) {
       state.left--;
       npc.getMovementQueue().reset();
@@ -507,7 +509,14 @@ module.exports = function registerSheepHerderQuest(api) {
     // Somebody standing in its way only makes it wait: it goes on once they have left (93ca230a5cb74b7a9a70a1184af3e23b
     // t458 to t461, with the player on its fourth tile, and nine more runs).
     if (!isOpen(npc, npc.getLocation(), state.step)) state.left = 0;
-    if (sinceProd > 1 && Math.random() < RETURN_CHANCE) releaseSheep(npc);
+  }
+
+  /** On its "Baa" a standing sheep turns for home at once, a running one after the step it is taking (7cbe4841 t57, t58). */
+  function turnForHome({ npc, text }) {
+    const state = prodded.get(npc);
+    if (!state || text !== HOMEWARD_LINE) return;
+    if (state.left > 0) state.homewardFrom = World.getProcessCycle();
+    else releaseSheep(npc);
   }
 
   /** `pending` is the step it was already taking this tick: it still takes that one, then turns. */
@@ -531,7 +540,7 @@ module.exports = function registerSheepHerderQuest(api) {
       npc.setScriptedMovement(true);
       TaskManager.submit(task);
     }
-    Object.assign(state, { step, left: tiles, cycle: World.getProcessCycle() });
+    Object.assign(state, { step, left: tiles, homewardFrom: Infinity, cycle: World.getProcessCycle() });
   }
 
   const besideGate = (location) =>
@@ -819,6 +828,7 @@ module.exports = function registerSheepHerderQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: COMPLETION_JINGLE,
+    completionJingleLengthMs: 5869,
     journalAsSent: true,
     buildJournal,
     onReward: grantReward,
@@ -833,6 +843,7 @@ module.exports = function registerSheepHerderQuest(api) {
   api.onItemOnObject(handleItemOnObject, { noted: false });
   ignoreInputWhenDue(api);
   api.onCustomEvent("door:toggle", guardPenGate);
+  api.onCustomEvent("npc:chatter", turnForHome);
   api.onCanEquip(canEquipSuit);
   api.onCustomEvent("equipment:changed", takeGlovesOff);
   api.onCustomEvent("quest:stage-changed", stageChanged);

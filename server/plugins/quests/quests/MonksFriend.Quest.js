@@ -687,6 +687,8 @@ module.exports = function registerMonksFriendQuest(api) {
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
+    completionJingleId: 152,
+    completionJingleLengthMs: 6325,
     xpRewards: [{ skillId: Skill.WOODCUTTING.getIndex(), amount: 2000, label: "Woodcutting" }],
     // Six public rsprox.com recordings, e.g. 29dea3267cbf4eecba1aada91edf2acd tick 1020: the blanket, and these lines.
     scrollItemId: CHILDS_BLANKET_ITEM_ID,

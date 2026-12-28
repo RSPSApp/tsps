@@ -1,5 +1,6 @@
 const { Area } = require("../../src/main/typescript/elvarg/game/model/areas/Area");
 const Entering = require("../combat/EnteringInCombat");
+const { holdsHammer, holdsImcandoHammer } = require("../items/Hammers");
 const { PrivateArea } = require("../../src/main/typescript/elvarg/game/model/areas/impl/PrivateArea");
 const { Boundary } = require("../../src/main/typescript/elvarg/game/model/Boundary");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
@@ -94,6 +95,8 @@ const ACTIVITY_DECAY_INTERVAL_TICKS = 3;
 // pest_repair with synth 1728, lifts the barricade or gate one stage and adds 8 to
 // pest_activity_counter; the refusals and a destroyed gate's Open/Close answer with these lines.
 const REPAIR_ANIMATION = 3931;
+// pest_repair_imcando_hammer: rsprox.com 09750be93252494da2f9a660229b5d61 tick 209, another player's repair.
+const IMCANDO_REPAIR_ANIMATION = 8918;
 const REPAIR_SOUND = 1728;
 const REPAIR_ACTIVITY = 8;
 const NO_HAMMER_MESSAGE = "You'll need a hammer to make any repairs!";
@@ -985,7 +988,7 @@ class PestControlMatch {
     }
     if (clickType === 3 && state.damage > 0) {
       const inventory = player.getInventory();
-      if (!inventory.contains(ItemIdentifiers.HAMMER)) {
+      if (!holdsHammer(pluginApi.core, player)) {
         player.sendMessage(NO_HAMMER_MESSAGE);
         return true;
       }
@@ -994,7 +997,7 @@ class PestControlMatch {
         return true;
       }
       inventory.delete(ItemIdentifiers.LOGS, 1);
-      player.performAnimation(new Animation(REPAIR_ANIMATION));
+      player.performAnimation(new Animation(holdsImcandoHammer(pluginApi.core, player) ? IMCANDO_REPAIR_ANIMATION : REPAIR_ANIMATION));
       player.getPacketSender().sendSoundEffect(REPAIR_SOUND, 1, 0);
       state.damage--;
       this.replaceStructure(state);

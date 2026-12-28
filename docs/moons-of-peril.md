@@ -10,9 +10,10 @@ It is one plugin, `server/plugins/bosses/MoonsOfPeril.plugin.js`, with one unit 
 `server/plugins/bosses/moonsofperil/` and its data in `server/plugins/bosses/data/moons-of-peril.json`.
 The Perilous Moons quest lets the player through the statues during its fight stages
 (`moons-of-peril:can-enter`), counts each kill (`moons-of-peril:killed`, re-sent at login for a
-kill whose landing a logout cut short), and opens the camps from the camp stage (10) on
+kill whose landing a logout cut short), opens the camps from the camp stage (10) on
 (`moons-of-peril:camps-open`): crates, stoves, saplings and river spots are this plugin's from
-there, not the quest's own copies (#6552).
+there, not the quest's own copies (#6552); and keeps the Moons' HUD in Neypotzli from the quest's
+glyph line (28) on (`moons-of-peril:hud-open`; `Hud.MoonsOfPeril.js`).
 
 ## Layout
 
@@ -30,6 +31,7 @@ there, not the quest's own copies (#6552).
 | `Camps.MoonsOfPeril.js` | The cooking stove, supply crates, grubs, paste and potions, and Neypotzli's resources fizzling on the way out. |
 | `River.MoonsOfPeril.js` | Bream from the two river spots, and (a spot's `method`) Vampyrium's leechfin: [docs/leechfin-fishing.md](leechfin-fishing.md). |
 | `Chest.MoonsOfPeril.js` | The Lunar Chest and its loot, and Eyatlalli's offerings. |
+| `Hud.MoonsOfPeril.js` | The Neypotzli HUD (`pmoon_hud`, 869) under the fights: open from stage 28 (or once the quest is done) until a fade or the portal takes the atmosphere layer, reopening after; closed outside Neypotzli. |
 | `Scoreboard.MoonsOfPeril.js` | Eyatlalli's Scoreboard: chests opened and deaths, the player's and the world's. |
 | `CombatAchievements.MoonsOfPeril.js` | The ten Combat Achievements judged from the fights and the chest. |
 | `Commands.MoonsOfPeril.js` | `::moon <moon>`, `::moonphase <moon> <focus>`, `::moonhp <hitpoints>`, `::moonreset`, `::moondead [moon]`. |
@@ -109,7 +111,8 @@ Varp 4153, plus bits of 4154 and 4157, carry the fight to the HUD (`pmoon_hud`, 
 
 On entry: `multiway_indicator` 1, `hpbar_hud_basehp` 500, `hpbar_hud_boss` 1, varp `hpbar_hud_npc`
 set to the Moon's id, `pmoon_boss_in_combat` 1, then `pmoon_hud` opens on the HUD overlay and
-music 786 (The Moons of Ruin) plays. `gotr_overlay` (745) opens on the atmosphere layer while the
+music 786 (The Moons of Ruin) plays. The HUD is already open in Neypotzli (`Hud.MoonsOfPeril.js`);
+on entry the portal closes it and the fight opens it again. `gotr_overlay` (745) opens on the atmosphere layer while the
 player walks in. Script 5984 runs with [52840, 12584775] for Blood and [38742, 10861264] for Blue,
 and script 5985 runs when they arrive.
 
@@ -265,7 +268,7 @@ otherwise empty arena immediately shows its current normal-attack circle.
 | 10, then every 6 | Jaguars attack (animation 10959, sounds 8819 and 7878). Each cleaves the two tiles in front for up to 9, and pools hit for up to 6. Jaguar damage heals the Moon 3x and pool damage 2x. A hit shows loc animation `vfx_djinn_blood_pool_attack_01` on the pool tile and projectile 2227 to the Moon. | capture; Wiki |
 | - | Hitting the jaguar by the safe glyph gives back the sapped hitpoints: a heal hitsplat of `floor(damage / 5)`, capped by remaining `pmoon_boss_ad_hp` and missing player HP (recording 1693: 32→6, 10→2, 36→3 capped). `pmoon_boss_ad_hp` counts down to 0. At 0: "This jaguar doesn't possess any of your blood!" | capture; Wiki (up to 25) |
 | ~43 | The floor locs despawn (animation 10980). Jaguars play 10960 and lose their ops. | capture |
-| ~45 | Moon attackable again. The next circle spawns at glyph 1, and the focus becomes 1 eight ticks later. Jaguars are removed two ticks later. | capture |
+| ~45 | Moon attackable again. The focus is 0 again (7 of 7: 1693 tick 2946, 3276 ticks 29975 and 30131, 1104 ticks 24554, 25958, 26114 and 26270). The next circle spawns at glyph 1, and the focus becomes 1 eight ticks later. Jaguars are removed two ticks later. | capture |
 
 ### Blood Rain (Full Moon)
 
@@ -324,7 +327,7 @@ cold (3276 tick 30293, 1104 tick 24201), not damage every tick.
 | - | A player who walks in partway through gets a smaller block: rsprox 1104 enters at tick 21 (the weapon freezes at 22) and gets `ad_hp` 48, six punches. Ours scales the 72 to the time left between the freeze (4) and the burst (51), rounded up to whole punches; one capture, so the exact formula is a fit. In after the burst, nothing freezes. | capture 1104; Wiki (specials scale to the time left on entry) |
 | 9-51 | The Moon loses about 7-8 hitpoints every 8 ticks while away. | capture |
 | 51 | All blocks explode (11035, sound 8924) and are removed a tick later. The circle returns at glyph 5. | capture |
-| 55 | The Moon comes back (`jump=true`, 11011). Focus 4, then 5. | capture |
+| 55 | The Moon comes back (`jump=true`, 11011). The focus is 4 again a tick later (5 freezes of 5: 1693 tick 2767, 3276 tick 30375, 1104 ticks 24270, 26766 and 26958; whenever the block was broken, and for a player who walked in part-way: 1104, in from tick 26921, back at 26958), and 5 at 58. | capture |
 
 Not breaking the block in time does up to 28 damage. With no weapon equipped, the player gets "With no weapon in hand, your hands
 begin to freeze over!" and takes 3-15 damage (Wiki; 9 in the rev-243 local recording, the only one with this message: no archive recording has it), and still has to break the block. Logging out leaves the weapon with Eyatlalli (Wiki). Ours: with room in the hands, the inventory or the bank it comes back as the player leaves; without any it is saved and comes back at the login, at their feet if there is still no room. A lost connection that still holds them in the fight counts as leaving.
@@ -431,8 +434,8 @@ Perilous Moons (`PerilousMoons.Quest.js`) builds the camps in copies of Neypotzl
 The quest opens them (`moons-of-peril:camps-open`) from its camp stage (10) on, so a player gathering
 for Eyatlalli's ritual (stage 23) gets the same crates, grubs and bream as at the Moons and after the
 quest; before the camps Jessamine only warns the player off. The quest's own steps are the knife
-recipes, whose scales line, cutting animation and sounds are from capture 1693 tick 2095. Moonlight moths
-and the moss lizard traps (below) are the Hunter plugin's.
+recipes, whose lines, cutting animation and sounds are from capture 1693 ticks 2095 (the bream's
+scales) and 2180 ("You cut the tail off the lizard."). Moonlight moths and the moss lizard traps (below) are the Hunter plugin's.
 
 | Thing | What happens | Source |
 | --- | --- | --- |
@@ -668,7 +671,15 @@ From capture 1693 and the Wiki, in `PerilousMoons.Quest.js`:
   12860, which the generated dialogue index does not list, so by name they got his own page (his
   post-quest talk). His Talk-to now plays the quest's variant for the stage.
 
-Not done: the Neypotzli HUD (interface 869) and the glyph action.
+Closed (recs 1693, 2278, 2282, 2287): the Neypotzli HUD (869) is open all over Neypotzli from the
+glyph line (28) on, quest done included; a fade or the portal overlay closes it, it opens again
+once the overlay has gone (that tick or the next, 1-4 ticks after the move), and leaving Neypotzli
+closes it. Teumo's basement under Cam Torum lies inside the caverns' bounds but has no HUD (rec 3128,
+rev 232: stage 36, into the basement at tick 1403 without it; the HUD's area is `neypotzli.notHud`).
+A login in Neypotzli opens it (rec 2287 tick 6). At the glyph line Eyatlalli casts (10997) and a glyph (`pmoon_boss_overlay_new`, 13407)
+rises on the player's tile facing south, sinks eight ticks on (10983) and is gone the tick after
+(rise 10981). Ours: asking "Could you remind me what your glyphs look like?" draws the same glyph,
+and the HUD is settled a tick after login.
 
 ## Open questions
 

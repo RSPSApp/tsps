@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Getting Ahead",
+  "note": "2026-12-26, branch fix/dragon-slayer-shutdown: a server stop while Gordon and Mary admire the mounted head now saves the player by Gordon (1249, 3684), with the reward still to come from his next talk. Before, the save held a tile of the scene's own copy of the map, and the next login started at the home tile. A logout in the scene did the same and is fixed too. Dragon Slayer I had the same fault in the voyage to Crandor and the look at Elvarg through the hole: a stop now saves the player on the ship and in Elvarg's lair, as a logout does. Checked by server/tests/shutdown-quest-steps.test.cjs, with the real shutdown, saves and logins. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/shutdown-quest-steps.test.cjs"
+  ]
+}

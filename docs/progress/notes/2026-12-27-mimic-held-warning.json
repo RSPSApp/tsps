@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/The Mimic",
+  "note": "2026-12-27, branch fix/mimic-held-warning: opening an elite or master reward casket with a Mimic in the inventory first gives the Wiki's warning (quoting Mod Ash) and asks; Yes opens the casket if it is still in its slot, No keeps it. The Yes./No. menu after the box is ours, after the recorded Nightmare warning. Verified by server/tests/treasure-trails-reward-screen.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/treasuretrails/trails/Caskets.TreasureTrails.js",
+    "server/tests/treasure-trails-reward-screen.test.cjs"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "item": "Account types & game modes/Ironman",
+  "note": "2026-12-24, branch fix/wilderness-iron-loot-and-rings: an Ironman other players helped with a Chaos Temple zombie pirate keeps the loot in proportion to their damage, rounded down (OSRS Wiki, Zombie pirate, revision 15406559, 28 January 2026; ours: only with the most damage, for which the members of an Ironman group count together, as they do for the share), and gets no blighted supplies from a Revenant maledictus somebody else did the most damage to (OSRS Wiki, Revenants, 25 March 2026). No recording was found. Checked by server/tests/iron-shared-wilderness-kills.test.cjs.",
+  "implementedIn": [
+    "server/plugins/npcs/ZombiePirates.plugin.js",
+    "server/plugins/modes/ironman/Loot.Ironman.js",
+    "server/plugins/npcs/NpcDrops.plugin.js",
+    "server/plugins/npcs/revenants/Maledictus.Revenants.js",
+    "server/tests/iron-shared-wilderness-kills.test.cjs",
+    "docs/ironman.md"
+  ]
+}

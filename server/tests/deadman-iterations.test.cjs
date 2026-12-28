@@ -47,6 +47,14 @@ function character(t, charms = [], profile = "deadman") {
 
 const ask = (name, request) => { PM.emitCustomEvent(name, request); return request; };
 
+test("the Annihilation world announces itself with live's label and type bits (rsprox 236/03915); its activity is ours", () => {
+  assert.deepEqual(core.GameConstants.WORLD_TYPE, { label: "DEADMAN FINALE", flags: 0x24000000, activity: "Deadman: Annihilation" });
+});
+
+test("Annihilation keeps the ordinary PvP overlay: it has no combat brackets here", (t) => {
+  assert.equal(ask("world:map-flags", { player: character(t), flags: 0 }).flags, 0);
+});
+
 test("Annihilation has the rules its Wiki page shares with the permanent world, and none of the others", (t) => {
   const p = character(t, [NIMBLENESS]);
   // Shared: the disabled list and the looting bag.
@@ -57,6 +65,12 @@ test("Annihilation has the rules its Wiki page shares with the permanent world, 
   // The permanent world's alone: the Nimbleness charm's marks and the fee-free Grand Exchange.
   assert.deepEqual(ask("agility:mark", { player: p, items: [[core.ItemIds.MARK_OF_GRACE, 1]] }).items, [[core.ItemIds.MARK_OF_GRACE, 1]]);
   assert.equal(ask("grand-exchange:fee-free", { player: p, free: false }).free, false);
+});
+
+test("Annihilation keeps quests' Defence levels and PK Skull Prevention", (t) => {
+  for (const waiver of ["quest:defence-waived", "skull-prevention:waived"]) {
+    assert.equal(ask(waiver, { player: character(t), waived: false }).waived, false, waiver);
+  }
 });
 
 test("protected characters cannot fight on Annihilation either", (t) => {

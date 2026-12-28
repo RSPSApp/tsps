@@ -70,10 +70,10 @@ such packet.
 
 - **open** Fill with the loose orb held puts the orb in the pouch even when essence is held too. The recorded Fills
   (t623, t636) had no essence, so live's order isn't known.
-- **open** An item no plugin takes gives no "Nothing interesting happens." on an NPC, here the orb's pouch on an
-  Entrana monk (t831). Shared: `UseItemPacketListener.itemOnNpc`.
-- **open** Entrana's monks heal without "You feel a little better." (t841), and the altar writes "Prayer points" where
-  live has "Prayer Points" (t796). Shared code.
+- **fixed** (2026-12-25) An item no plugin takes gave no "Nothing interesting happens." on an NPC, here the orb's pouch
+  on an Entrana monk (t831). Shared: `UseItemPacketListener.itemOnNpc`.
+- **open** Entrana's monks heal without "You feel a little better." (t841). Shared code.
+- **fixed** (2026-12-27) The altar wrote "Prayer points" where live has "Prayer Points" (t796).
 - **fixed** The quest rating box (interface 983) opens with the scroll (t1471; [quest completion](../../quest-completion.md)).
 - **open** Sir Tiffy: "Something else." then "Do you have any jobs for me yet?" closes the chat when Wanted! is done
   and The Slug Menace is not; his transcript page points on to that quest.

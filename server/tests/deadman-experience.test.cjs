@@ -26,6 +26,8 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
+  core.ObjectDefinition.init();
+  core.RegionManager.init();
   House = require("../plugins/skills/construction/Instance.Construction");
   Cove = require("../plugins/minigames/tempoross/Cove.Tempoross");
   rate = core.GameConstants.EXPERIENCE_MULTIPLIER;
@@ -206,6 +208,60 @@ test("Nigel disables and re-enables combat experience; Hitpoints separately", as
   await readLines(f);
   await choose(f, "No.");
   await readLines(f);
+  assert.ok(xp(core.Skill.ATTACK) > 0);
+});
+
+test("a Deadman chest by a bank shows, and its Toggle XP turns combat or Hitpoints experience off and on", async (t) => {
+  // Ardougne's south bank: a chair on an ordinary world, the chest with bank_chest_access 1 (rsprox 241/911399 tick 0).
+  const CHEST = 27273, TILE = [2653, 3287], ACCESS = 13677;
+  const f = fixture(t);
+  const said = [], send = f.player.sendMessage.bind(f.player);
+  f.player.sendMessage = (text, ...rest) => { said.push(text); return send(text, ...rest); };
+  core.RegionManager.loadMapFiles(...TILE);
+  const beside = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => new core.Location(TILE[0] + dx, TILE[1] + dy))
+    .find((at) => !core.RegionManager.blocked(at, null));
+  f.player.setLocation(beside);
+  PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.equal(f.player.getPacketSender().getVarbit(ACCESS), 1);
+  const toggle = async (kind, answer) => {
+    await f.connection.dispatch([{ type: "object_option", id: CHEST, x: TILE[0], y: TILE[1], clickType: 2 }]);
+    for (let i = 0; i < 30 && !options(f).length; i++) {
+      core.TaskManager.process();
+      f.connection.processTurnPackets();
+      f.player.getMovementQueue().process();
+      core.TaskManager.processWalkTo(f.player.getIndex());
+    }
+    await choose(f, kind);
+    await choose(f, answer);
+  };
+  const xp = (skill) => gained(f.player, skill, 1, 10);
+  // The left click, "Open" (Wiki, Deadman chest): refused in Deadman, and nothing for any other character.
+  const REFUSAL = "You can't open this chest in Deadman.";
+  const open = async () => {
+    await f.connection.dispatch([{ type: "object_option", id: CHEST, x: TILE[0], y: TILE[1], clickType: 1 }]);
+    for (let i = 0; i < 30; i++) {
+      core.TaskManager.process();
+      f.connection.processTurnPackets();
+      f.player.getMovementQueue().process();
+      core.TaskManager.processWalkTo(f.player.getIndex());
+    }
+  };
+  await open();
+  assert.equal(said.filter((text) => text === REFUSAL).length, 1);
+  const profile = t.mock.method(f.player, "getProfile", () => "main");
+  await open();
+  profile.mock.restore();
+  assert.equal(said.filter((text) => text === REFUSAL).length, 1);
+  await toggle("Combat experience.", "No.");
+  assert.ok(xp(core.Skill.ATTACK) > 0);
+  await toggle("Combat experience.", "Yes.");
+  assert.equal(said.at(-1), "You will no longer gain combat experience.");
+  assert.equal(xp(core.Skill.ATTACK), 0);
+  await toggle("Combat experience.", "Yes.");
+  assert.equal(said.at(-1), "You will now gain combat experience again.");
+  assert.ok(xp(core.Skill.ATTACK) > 0);
+  await toggle("Hitpoints experience.", "Yes.");
+  assert.equal(xp(core.Skill.HITPOINTS), 0);
   assert.ok(xp(core.Skill.ATTACK) > 0);
 });
 

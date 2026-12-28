@@ -3,6 +3,7 @@ const { Equipment } = require("../../src/main/typescript/elvarg/game/model/conta
 const { EquipPacketListener } = require("../../src/main/typescript/elvarg/net/packet/impl/EquipPacketListener");
 const { examineItem } = require("../../src/main/typescript/elvarg/game/content/ExaminePrice");
 const { WeaponProfiles } = require("../../src/main/typescript/elvarg/game/content/combat/WeaponProfile");
+const { inDelayedAction } = require("./WornItemsDelay");
 
 // OpenRune cache names: component.wornitems:equipment and interface.equipment.
 const OPEN_EQUIPMENT_STATS_BUTTON = (387 << 16) | 1;
@@ -236,17 +237,6 @@ function update(player) {
 }
 
 /**
- * Mid-teleport, mid-obstacle, held by a loc's delay (a ladder climb), mid forced move (a ditch
- * jump) or dying: live drops the click. Recorded only in Leagues V (rsprox 228/02229 t236-238,
- * 227/1000370 t25076; corroboration only).
- */
-function inDelayedAction(player) {
-  const movement = player.getMovementQueue();
-  return player.getHitpoints() <= 0 || player.isLocked?.() || player.isNeedsPlacement?.()
-    || player.getForceMovement?.() != null || movement.isMovementBlocked?.() === true;
-}
-
-/**
  * An object or NPC clicked from in reach this tick, so it runs this cycle: live runs it and the
  * screen does not open. A route with steps left is cancelled instead. Both are recorded only in
  * Leagues V (rsprox 228/02229 t236, a passageway clicked on the same tick; 227/1000561 t12352;
@@ -271,7 +261,9 @@ function openFromWornItems({ player }) {
   }
   // Live stops everything on the open tick: walk, route, face, animation, skilling (Player.stopAction).
   player.stopAction();
-  return open(player);
+  open(player);
+  pluginApi.emitCustomEvent("worn-items:screen-opened", { player });
+  return true;
 }
 
 function open(player) {

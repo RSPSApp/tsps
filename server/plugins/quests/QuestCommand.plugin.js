@@ -147,6 +147,20 @@ function completeAllQuests(api, player) {
   return messages;
 }
 
+/**
+ * One quest back to stage 0, for the command and the admin panel. A quest that hands something out (a port task's crate)
+ * clears it in onReset first, so the reset leaves nothing behind that its own flow can no longer reach; a failing hook is
+ * logged and the stage still resets.
+ */
+function resetQuest(player, quest) {
+  try {
+    quest.onReset?.(player);
+  } catch (error) {
+    console.error(`[quest command] resetting ${quest.name} (${quest.key}) failed:`, error);
+  }
+  setStage(player, quest, 0);
+}
+
 function resetAllQuests(player, quests) {
   let reset = 0;
   let errors = 0;
@@ -193,14 +207,7 @@ function questCommand({ player, parts }) {
       player.sendMessage(quest.isComplete(player) ? `${quest.name} is already complete.` : `${quest.name} can't be completed yet.`);
     }
   } else if (action === "reset") {
-    // A quest that hands something out (a port task's crate) clears it here, so the reset leaves
-    // nothing behind that its own flow can no longer reach.
-    try {
-      quest.onReset?.(player);
-    } catch (error) {
-      console.error(`[quest command] resetting ${quest.name} (${quest.key}) failed:`, error);
-    }
-    setStage(player, quest, 0);
+    resetQuest(player, quest);
   } else if (action !== null) {
     setStage(player, quest, Number(action));
   }
@@ -225,7 +232,7 @@ function adminQuestRequest(event) {
       return;
     }
     if (action === "complete") quest.complete(player);
-    else setStage(player, quest, 0);
+    else resetQuest(player, quest);
     event.message = describe(player, quest);
   }
   event.quests = quests.map(quest => ({ key: quest.key, name: quest.name,

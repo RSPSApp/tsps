@@ -20,6 +20,7 @@ const OUTSIDE = [2401, 3888, 0], LANDING = [2394, 10300, 1], AFTER_CHARGE = [239
 const BORK = 5827, SCENE_GUARDS = [2981, 2982], CAVE_GUARD = 1892, TROLLS = [5823, 5824, 5825, 5826];
 const KILLS = "quest.the_fremennik_isles.troll-kills";
 const FRIS_QUEST = 3311;
+const FRIS_TASK = 3312;
 const SEEN = "quest.the_fremennik_isles.cave-scene";
 const CHAMPION = 18, TEN_TROLLS = 19, COMPLETE = 340;
 const FADE = (161 << 16) | 1, MINIMAP = 6719, CUTSCENE_STATUS = 542, INVENTORY_TAB = (161 << 16) | 79, INVENTORY = 149;
@@ -82,6 +83,7 @@ function actor(t, { stage = CHAMPION, kills = 0, at = OUTSIDE, attributes = {} }
   spy("sendTabInterface", (_slot, group) => { if (group === INVENTORY) f.mounted.add(INVENTORY_TAB); });
   spy("sendVarbit", (id, value) => {
     if (id === FRIS_QUEST) f.wire = value;
+    if (id === FRIS_TASK) f.trolls = value;
     if (id === MINIMAP) note(value ? "minimap off" : "minimap on");
     if (id === CUTSCENE_STATUS) note(value ? "cutscene on" : "cutscene off");
   });
@@ -191,6 +193,7 @@ test("the scene plays on the recording's ticks, from the click to the real cave"
   assert.equal(heard(f)[0], 5, "the player's line, over black");
   assert.deepEqual(since(0), [[0, "fade out"], [3, "minimap off"], [3, "cutscene on"], [3, "camera", 2386, 10292, 550, 232, 100]]);
   assert.equal(f.mounted.has(INVENTORY_TAB), false, "no side tabs");
+  assert.equal(f.trolls, 10, "ten trolls to kill from here (rsprox 970784 t7303)");
   read(f);
 
   const lost = f.end;

@@ -77,8 +77,10 @@ this table follow them; where the Wiki states a value it wins.
 - Going back into the cathedral at stages 18-19 shows the dead angel and the climbable pew; not
   recorded.
 - The hat pan leaves out `cam_rotateto` (pitch 2, yaw 240 over 600 cycles), which our packets lack.
-- The notebook, primer, warning note and observations still print a one-line summary: only the
-  notebook's first spread was recorded.
+- Only the notebook's first spread was recorded (P1 161). Its second spread, the primer's two and
+  the Observations indexed book (680, with its contents jumps) are the Wiki transcripts, broken as
+  the Wiki's interface pictures break them. The warning note still prints a one-line summary: no
+  recording shows which interface reads it.
 
 ## Findings
 
@@ -110,8 +112,11 @@ Newest first. One line each, linked to its issue or PR when there is one.
   since been removed. Not part of this quest.
 - **fixed** Private floor items (the large hat, the journal and the warning note) despawned after
   the default 300 ticks and were re-created only on login or zone entry, so the hat vanished
-  mid-quest. They now use a 6000-tick despawn (`QUEST_FLOOR_DESPAWN_TICKS`). No regression test
-  yet: it needs a `dist/` build and a larger harness.
+  mid-quest. They now use a 6000-tick despawn (`QUEST_FLOOR_DESPAWN_TICKS`).
+- **fixed** One player's hat, journal and note, once public but invisible to others, kept the next
+  player's away; they now stay private (`goesGlobal: false`). The journal lay at 2568,8660, which can't
+  be reached; it is at 2569,8660, the table's other half (from the map: P2's tile isn't noted here).
+  Test: `fallen-from-grace-floor-items.test.cjs`.
 
 ## Capture search (2026-11-03, skipped)
 

@@ -40,4 +40,6 @@ sent once, as spam, by the ferry.
 - Travel needs Dragon Slayer II complete, or the quest's own arrival on Lithkren
   (`dragon-slayer-ii:lithkren-arrived`, gate `dragonSlayerIILithkren`). The cache shows Travel on
   the Fossil Island Jardric from DS2 varbit 6104 65 (rowboat built), before that arrival; until
-  then the click is left to the quest. Live Travel at varbit 65 isn't recorded.
+  then the click is left to the quest, which takes the player over by the same `lithkren` trip, as
+  it does for the rowboat's own Travel and at the end of Dallas's talk
+  (`server/tests/dragon-slayer-ii-lithkren-crossing.test.cjs`). Live Travel at varbit 65 isn't recorded.

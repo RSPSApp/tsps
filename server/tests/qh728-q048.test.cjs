@@ -220,6 +220,13 @@ test('production quest order routes both Gertrude forms between her quests and p
   const lines = productionLines;
   assert.deepEqual(productionOrder, ['ARuffSituation', 'GertrudesCat', 'TailOfTwoCats']);
 
+  // A Ruff Situation plays its talks by the shared named-playback event; this runtime's player has no chatbox for them.
+  PluginManager.createApi('Q048Talks').onCustomEvent('npc-dialogue:start', (request) => {
+    if (request.variant?.page !== 'A Ruff Situation') return;
+    transcripts.push({ npcId: request.npcId, page: request.variant.page, variant: request.variant.variant });
+    request.handled = true;
+    request.cancel = () => true;
+  });
   const registered = runtime.getRegisteredQuests();
   const quest = registered.findLast((entry) => entry.key === 'gertrudes_cat');
   const ruff = registered.findLast((entry) => entry.key === 'a_ruff_situation');
@@ -241,7 +248,7 @@ test('production quest order routes both Gertrude forms between her quests and p
     getLocation: () => new core.Location(3148, 3413, 0),
     getPacketSender: () => packet,
     getSkillManager: () => ({ addExperiences() {} }),
-    getDialogueManager: () => ({ reset() {}, startDialogues() {}, getCurrent() { return null; }, advance() {} }),
+    getDialogueManager: () => ({ reset() {}, startDialogues() {}, getCurrent() { return null; }, getOwner() { return undefined; }, advance() {} }),
     getUsername: () => 'qh728-q048-production',
     sendMessage() {},
     isRegistered: () => true,

@@ -30,6 +30,8 @@ function callFollower(event) {
   }
   // Do not turn a hidden or area-restricted follower into a visible one.
   if (!npc.isVisible() || !services.canSummonPetHere(player, false)) return;
+  // Wiki "Call follower": a dog that can dig does, where a step is buried under the player.
+  if (services.digOnCall(player, npc)) return;
   const region = api.core.RegionManager, here = player.getLocation(), there = npc.getLocation();
   const sameContext = player.getPrivateArea() === npc.getPrivateArea() && here.getZ() === there.getZ();
   if (sameContext && here.isWithinDistance(there, CLOSE_DISTANCE)

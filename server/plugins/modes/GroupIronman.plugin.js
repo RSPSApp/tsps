@@ -65,6 +65,7 @@ module.exports = {
     api.onCustomEvent("account:banned", Variants.memberBanned);
     api.onCustomEvent("side-channels:gim-tab", Tab.gimTab);
     api.onCustomEvent("ironman:mode-changed", Tab.modeChanged);
+    api.onCustomEvent("display-names:changed", Tab.renamed);
     Store.onUpdate(Tab.recordChanged);
     api.onCustomEvent("ironman:change-mode", Unranked.changeMode);
     api.onCustomEvent("group-storage:limit", Wealth.storageLimit);
@@ -115,6 +116,7 @@ module.exports = {
     api.onCustomEvent("ring-of-life:can-escape", Hardcore.ringOfLifeEscape);
     api.onNpcInteraction("Group Storage tutor", { Bank: Node.bank });
     api.onObjectInteraction("Chest", { Bank: Node.chest });
+    api.onCustomEvent("bank:booth-closed", Node.refuseItems);
     api.onItemAction("Group ironman helm", { Teleport: Node.helmTeleport });
     api.onItemAction("Hardcore group ironman helm", { Teleport: Node.helmTeleport });
     api.onServerStartup(Unranked.start);

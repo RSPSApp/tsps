@@ -126,13 +126,16 @@ function hire({ player }) {
 
 /** Puts the glove and falcon on, taking the 500-coin fee unless invested; false (with the reason) when refused. */
 function lend(player) {
-  const I = H.core.ItemIdentifiers, E = H.core.Equipment;
+  const I = H.core.ItemIdentifiers;
   if (!requireLevel(player, Matthias.FALCONRY_LEVEL)) return false;
-  if ([E.WEAPON_SLOT, E.SHIELD_SLOT, E.HANDS_SLOT].some(slot => player.getEquipment().get(slot).getId() > 0)) {
+  if (Matthias.handsFull(player)) {
     player.sendMessage("Remove your weapon, shield and gloves before borrowing a falcon."); return false;
   }
   // Wiki (Falconry): an investor borrows falcons without the 500-coin fee.
-  if (!Matthias.invested(player) && !exchange(player, [[I.COINS, Matthias.FEE]], [])) { player.sendMessage("It costs 500 coins to borrow a falcon."); return false; }
+  const fee = Matthias.invested(player) ? [] : [[I.COINS, Matthias.FEE]];
+  if (!exchange(player, fee, [], false)) { player.sendMessage("It costs 500 coins to borrow a falcon."); return false; }
+  if (!Matthias.freeHands(player)) return false;
+  exchange(player, fee, []);
   gloves(player, I.FALCONERS_GLOVE_2);
   H.players.add(player);
   player.sendMessage("Matthias lends you a falcon. Catch a kebbit, then retrieve the falcon and its prey.");
@@ -270,7 +273,8 @@ function prey(def) {
 /**
  * Wiki (Falconry, "Full inventory"): what doesn't fit is discarded, not dropped, and the falcon is
  * retrieved all the same. A bonecrusher takes the bones through `npc-drops:generated`, as for a kill.
- * "Furs are only discarded if both the player's fur pouch and inventory are full" (19 August 2026).
+ * "Furs are only discarded if both the player's fur pouch and inventory are full" (19 August 2026), and an
+ * open meat pouch collects the raw dashing kebbit the same way.
  */
 function collect(player, npc, def) {
   const generated = { player, npc, npcId: def.npc, drops: prey(def), handled: false };
@@ -279,12 +283,13 @@ function collect(player, npc, def) {
   let fur = false;
   for (const drop of generated.drops) {
     const given = catchExchange(player, [], [[drop.itemId, drop.amount]]);
-    if (drop.itemId === def.fur && (given || pouchTakes(player, drop))) fur = true;
+    const pouched = !given && (drop.itemId === def.fur || drop.itemId === def.meat) && pouchTakes(player, drop);
+    if (drop.itemId === def.fur && (given || pouched)) fur = true;
   }
   return fur;
 }
 
-/** An open fur pouch takes a fur the inventory has no room for. */
+/** An open fur or meat pouch takes a fur or meat the inventory has no room for. */
 function pouchTakes(player, { itemId, amount }) {
   const request = { player, itemId, amount, stored: 0, skill: H.core.Skill.HUNTER };
   H.api.emitCustomEvent("storage:gather", request);

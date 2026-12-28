@@ -1453,7 +1453,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
   }
 
   // rsprox.com f82409b7009a44c5a18eb9b3e21e8fa2 tick 2791.
-  const COMPLETION_SCROLL = { scrollItemZoom: 400, scrollItemPosition: [78, 128], completionJingleId: 152 };
+  const COMPLETION_SCROLL = { scrollItemZoom: 400, scrollItemPosition: [78, 128], completionJingleId: 152, completionJingleLengthMs: 6325 };
 
   quest = registerQuest(api, {
     key: "tower_of_life",

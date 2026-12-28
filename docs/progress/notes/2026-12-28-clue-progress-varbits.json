@@ -1,0 +1,5 @@
+{
+  "item": "Clues, achievements & collections/Master clues",
+  "note": "2026-12-28, fix/clue-progress-varbits: a strange device's Feel sends the client's clue helper its data: trail_hotcold_last_check_coord (varp 3544, kept over logins) and script 6473 with this tile, the last one, and the two distances. The master clue's varbits follow the trail: trail_length_master (steps left), master_clue_progress (the step's fight is won) and master_clue_prev_distance. Sources: rsprox 235/1043 ticks 1934-1979, 240/911351 ticks 602-670, 236/3929 ticks 123-1190, 236/3931 ticks 1278-4115. Watson's hand-over varbits were already sent. Ours: with no master clue in the pack they are 0; live keeps them for a banked one. Task statuses unchanged. Verification: see PR.",
+  "implementedIn": []
+}

@@ -3634,6 +3634,22 @@ test("Varrock's edge: a hop (741, sound 2461), the jump down and the landing wit
   assert.deepEqual(tileOf(player), [3236, 3417, 0]);
 });
 
+test("the Goblin Village tight-gap sidesteps with synth 2451 thrice on the middle tile (rsprox 350)", () => {
+  withDiaries({ complete: ["falador:easy"] }, () => {
+    for (const [at, taken, landing] of [
+      [[2928, 3521, 0], [2928, 3520, 0], [2926, 3522, 0]],
+      [[2927, 3522, 0], [2927, 3523, 0], [2928, 3520, 0]],
+    ]) {
+      const player = createPlayer(...taken, 14);
+      const ticks = timeline(player, 16468, at);
+      const soundTick = ticks.findIndex((entry) => entry.sounds.includes(2451));
+      assert.ok(soundTick >= 0, `${at}: synth 2451 plays`);
+      assert.deepEqual(ticks[soundTick].sounds, [2451], `${at}: only the sidestep sound that tick`);
+      assert.deepEqual(tileOf(player), landing);
+    }
+  });
+});
+
 test("Draynor's first tightrope: a tile a tick from the tick after arriving, creaking every four, paid on the last tile (rsprox 1723)", () => {
   const player = createPlayer(3100, 3278, 3);
   player.setAttribute("agility.progress", { course: "draynor", index: 1 });

@@ -4,7 +4,9 @@ import { WIDGET_XBR_SCALING } from "./uiXbrScaling";
 import { ModelTriangleRenderer } from "./ModelTriangleRenderer";
 import { ModelTriangles } from "../../ui/model/ModelTriangles";
 
-type Texture = { tex: WebGLTexture; w: number; h: number };
+/** The part of a sprite's canvas its pixels fill. */
+export type SpriteTrim = { x: number; y: number; w: number; h: number };
+type Texture = { tex: WebGLTexture; w: number; h: number; trim?: SpriteTrim };
 
 export class GLRenderer {
     gl: WebGL2RenderingContext;

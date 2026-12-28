@@ -10,7 +10,8 @@ Halls in `plugins/interface/partychest/`.
 - **Chest:** Open on the shut chest (loc 26193): the player plays `human_openchest` with sound 52, the next tick the
   loc becomes the open chest (2418) and the tick after the screen mounts. Deposit at the open one goes straight to the
   screen; Shut puts 26193 back. A player the chest refuses (an Ironman, or an
-  unreadable chest file) is told so and the chest stays shut. Offer from the inventory, Confirm. Nothing comes out except through balloons.
+  unreadable chest file) is told so and the chest stays shut. Offer from the inventory, Confirm. Nothing comes out except through balloons and
+  Party Pete's clearing.
   216 individual items: a stackable id counts once, anything else each.
 - On a free world a new account can open the chest, but cannot offer items until it has over 20 hours of play time,
   10 quest points and a total level of 100, or has redeemed membership through a bond. Eligibility is checked again
@@ -33,6 +34,9 @@ Halls in `plugins/interface/partychest/`.
   Pete alone with his chatbox closing, tick 22), and neither sends a sound. The city barmaids (Emily, Kaylee,
   Tina) answer "If there are high value items in the party room chest:" from the chest's Grand Exchange guide price (50,000
   free / 76,000 members), so their party-room line is only offered while there is a party in the chest.
+- **Party Pete's clearing:** he "will also remove items from the chest that fall below a certain threshold of value" (Wiki:
+  Party chest). Every 1,000 ticks he throws out each item whose whole amount in the chest, noted and plain together, is worth under 100 coins at its
+  guide price; an item with no known price stays, and so does everything while balloons are falling or lying about.
 - **Shouts:** while the chest holds that much, Falador's guards, bankers, three men (3109, 3264, 3265), Norman, Emily, Kaylee,
   Tina and the drunken man call out one of five lines over their heads ("Someone's having a big party!"), and once
   the lever is pulled one of five others ("Get to the party room NOW!"), until the last balloon is gone, whatever has left the chest by then. The lines are
@@ -59,8 +63,9 @@ Halls in `plugins/interface/partychest/`.
 
 ## Not done / ours
 
-- Party Pete "will also remove items from the chest that fall below a certain threshold of value" (Wiki): neither the
-  threshold nor when he does it is given, and no recording shows it.
+- Ours: how cheap and how often for Party Pete's clearing of the chest. The Wiki gives neither, and no recording shows it.
+- Ours: the chat line on opening the chest ("Whatever you put in stays there until a balloon takes it, but Party Pete clears out cheap items.").
+  Neither the Wiki nor a recording gives one.
 - Ours: how often Falador shouts. The Wiki has the words and the condition but no interval. Neither rsprox.net's nor rsprox.com's
   text search covers overhead lines, and the 305 recordings round Falador read on 24 December 2026 have none of the ten. Each NPC waits 22 to 57 ticks, about a town
   crier's captured spacing, and 11 to 28 while the balloons are about ("with even greater urgency when it is in

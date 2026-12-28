@@ -45,6 +45,8 @@ const TAIL_STAY_TICKS = 36;
 const TAIL_SWAP_TICKS = 2;
 /** A sunk tail that hasn't shown again is hidden this many ticks after it starts sinking. */
 const TAIL_HIDE_TICKS = 2;
+/** The tail's menu options, one bit each (rsprox 237/04052, 237/04054): Attack while it shows, none from its sinking or breaking on. */
+const TAIL_OPTIONS = Object.freeze({ shown: 0b00010, gone: 0 });
 const UNSHIELD_MESSAGE_TICKS = 1;
 const UNSHIELD_TICKS = 3;
 const BROKEN_SINK_TICKS = 4;
@@ -267,6 +269,7 @@ function showTail(session, side, stay) {
   tail.moveTo(session.tile(side === "west" ? Shared.TAIL_WEST : Shared.TAIL_EAST));
   tail.setFaceAngle(Shared.TAIL_FACE[side]);
   tail.setTypeCustomisation(null);
+  tail.setEnabledOps(TAIL_OPTIONS.shown);
   tail.performAnimation(new core.Animation(Shared.SEQ.TAIL_APPEAR));
   fight.tailUp = fight.phase === "tail";
   schedule(session, TAIL_SLAM_TICKS, () => Attacks.slam(session, side), "tail");
@@ -289,16 +292,32 @@ function sinkTail(session, side) {
 }
 
 /**
- * The tail sinks into its cave and, unless it shows again first (the whole tail's swap shows it
+ * The tail sinks into its cave, which ends the fight of everyone attacking it, and, unless it shows again first (the whole tail's swap shows it
  * on the tick this fires), is hidden once the sinking has played.
  */
 function sink(session, tail) {
   const fight = session.fight;
   const shows = fight.tailShows;
+  tail.setEnabledOps(TAIL_OPTIONS.gone);
+  endFightsOn(session, tail);
   tail.performAnimation(new core.Animation(Shared.SEQ.TAIL_DISAPPEAR));
   schedule(session, TAIL_HIDE_TICKS, () => {
     if (fight.tailShows === shows && tail.isRegistered()) hideTail(tail);
   });
+}
+
+/**
+ * Nobody goes on attacking a sunk tail: at the 48 recorded sinks with players on it, none attacked from the sink's tick on
+ * (the nine recordings with a tail, rsprox 234/00837 to 237/04054). A walk under way goes on; a spell still waiting to be
+ * cast on it is dropped.
+ */
+function endFightsOn(session, tail) {
+  for (const player of session.arenaPlayers()) {
+    const combat = player.getCombat();
+    if (combat.getTarget() !== tail) continue;
+    combat.setCastSpell(null);
+    combat.clearInteraction(false);
+  }
 }
 
 /** Draws the tail as nothing for every viewer, late ones too: each model of its form is -1. */
@@ -314,6 +333,7 @@ function breakTail(session) {
   fight.phase = "final-pending";
   fight.tailUp = false;
   tail.getCombat().reset();
+  tail.setEnabledOps(TAIL_OPTIONS.gone);
   tail.performAnimation(new core.Animation(Shared.SEQ.TAIL_BREAK));
   tail.setNpcTransformationId(Shared.NPC.TAIL_BROKEN);
   session.sound(Shared.TAIL_WEST, Shared.SOUND.TAIL_BREAK);

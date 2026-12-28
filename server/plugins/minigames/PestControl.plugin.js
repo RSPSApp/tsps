@@ -102,6 +102,7 @@ const REPAIR_ACTIVITY = 8;
 const NO_HAMMER_MESSAGE = "You'll need a hammer to make any repairs!";
 const NO_LOGS_MESSAGE = "You'll need some logs to make any repairs!";
 const DESTROYED_GATE_MESSAGE = "It's been totally destroyed!";
+const DAMAGED_GATE_MESSAGE = "It's too damaged to be moved!";
 /** This minigame's name to the Grouping plugin ("grouping:activity", "grouping:members"). */
 const GROUPING_ACTIVITY = "Pest Control";
 
@@ -983,10 +984,18 @@ class PestControlMatch {
       player.sendMessage(DESTROYED_GATE_MESSAGE);
       return true;
     }
+    // rsprox-4025 t264 (gate at damaged_2): only a gate at damage 0 or 1 can still be moved.
+    if (state.kind === "gate" && clickType === 1 && state.damage >= state.maxDamage - 1) {
+      player.sendMessage(DAMAGED_GATE_MESSAGE);
+      return true;
+    }
     if (state.kind === "gate" && clickType === 1) {
       const open = !state.open;
       for (const part of this.structures.values()) {
         if (part.kind !== "gate" || part.group !== state.group) continue;
+        // Live moves only the leaf that can move (rsprox-4025 ticks 752-754): a damaged_2
+        // or destroyed partner stays as it is when the healthier leaf is clicked.
+        if (part.damage >= part.maxDamage - 1) continue;
         part.open = open;
         this.replaceStructure(part);
       }

@@ -36,13 +36,14 @@ Attacks.slam = () => {};
 /** An NPC that records what a viewer would see of it: its form, held angle, customisation and sequences. */
 function fakeNpc(id) {
   const npc = {
-    id, transform: -1, registered: true, at: null, angle: null, custom: undefined, seqs: [],
+    id, transform: -1, registered: true, at: null, angle: null, custom: undefined, seqs: [], ops: undefined,
     isRegistered() { return this.registered; },
     getId() { return this.transform !== -1 ? this.transform : this.id; },
     setNpcTransformationId(next) { this.transform = next; return this; },
     moveTo(tile) { this.at = tile; return this; },
     setFaceAngle(angle) { this.angle = angle; return this; },
     setTypeCustomisation(custom) { this.custom = custom ? custom : {}; return this; },
+    setEnabledOps(mask) { this.ops = mask; return this; },
     performAnimation(animation) { this.seqs.push({ tick: clock.now, id: animation.id }); return this; },
     performGraphic() { return this; },
     getCombat() { return { reset() {} }; },
@@ -80,6 +81,8 @@ function setup() {
 
 const HIDDEN = { models: [-1] };
 const SHOWN = {};
+/** The options live sends (rsprox 237/04052 ticks 80-189, 237/04054): Attack only, or none. */
+const ATTACK = 0b00010, NONE = 0;
 
 test("the tail spawns hidden facing west in the east cave, then shows west facing east a tick later", () => {
   const session = setup();
@@ -93,6 +96,7 @@ test("the tail spawns hidden facing west in the east cave, then shows west facin
   assert.equal(tail.angle, 1536, "out of the west cave it faces east");
   assert.deepEqual(tail.custom, SHOWN, "the customisation is reset as it shows");
   assert.deepEqual(tail.seqs.at(-1), { tick: clock.now, id: Shared.SEQ.TAIL_APPEAR });
+  assert.equal(tail.ops, ATTACK);
 });
 
 test("the whole tail swaps sides in 2 ticks without being hidden, and faces the arena from each side", () => {
@@ -101,7 +105,9 @@ test("the whole tail swaps sides in 2 ticks without being hidden, and faces the 
   const { tail } = session.fight;
   session.run(1 + 36);
   assert.deepEqual(tail.seqs.at(-1).id, Shared.SEQ.TAIL_DISAPPEAR);
+  assert.equal(tail.ops, NONE, "nothing to click from the tick it sinks");
   session.run(2);
+  assert.equal(tail.ops, ATTACK);
   assert.deepEqual(tail.at, Shared.TAIL_EAST);
   assert.equal(tail.angle, 512);
   assert.deepEqual(tail.custom, SHOWN, "it shows on the tick it would be hidden");
@@ -118,6 +124,7 @@ test("the broken tail is hidden with its three models 2 ticks after each sink, u
   session.run(5);
   Fight.breakTail(session);
   assert.equal(tail.getId(), Shared.NPC.TAIL_BROKEN);
+  assert.equal(tail.ops, NONE, "the break takes the options");
   session.run(4);
   assert.equal(tail.seqs.at(-1).id, Shared.SEQ.TAIL_DISAPPEAR, "the broken tail sinks 4 ticks after breaking");
   session.run(1);
@@ -126,9 +133,11 @@ test("the broken tail is hidden with its three models 2 ticks after each sink, u
   assert.deepEqual(tail.custom, { models: [-1, -1, -1] }, "hidden 2 ticks after the sink");
   session.run(12);
   assert.deepEqual(tail.custom, SHOWN, "shown again 18 ticks after breaking");
+  assert.equal(tail.ops, ATTACK);
   assert.deepEqual(tail.at, Shared.TAIL_EAST, "on the other side");
   assert.equal(tail.angle, 512);
   session.run(6 + 2);
+  assert.equal(tail.ops, NONE);
   assert.deepEqual(tail.custom, { models: [-1, -1, -1] });
 });
 

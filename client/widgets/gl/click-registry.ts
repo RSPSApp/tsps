@@ -23,6 +23,8 @@ export type ClickTarget = {
     // (same coordinate space as the GL renderer canvas), and optionally the target id.
     onClick?: (x?: number, y?: number, targetId?: string) => void;
     onMiddleClick?: (x?: number, y?: number, targetId?: string) => void;
+    /** Takes a right click before the menu opens; false leaves it to the menu. */
+    onRightClick?: () => boolean;
     // When true, onClick fires only for a release whose press this target received. A press
     // the widget click path consumed never reaches the registry, so its release must not
     // click whatever that press put under the pointer. The press decides, so the release still
@@ -226,6 +228,11 @@ export class ClickRegistry {
             target.onMiddleClick?.(x, y, target.id);
         } catch {}
         return true;
+    }
+
+    /** Only the topmost target may take it, so one drawn over it keeps its menu. */
+    onRightClick(x: number, y: number): boolean {
+        return this.pick(x, y)?.onRightClick?.() ?? false;
     }
 
     isPressed(id: string): boolean {

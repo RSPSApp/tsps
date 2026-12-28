@@ -96,6 +96,12 @@ export function steerFromHelm(deps: HelmSteeringDeps, tileX: number, tileY: numb
     if (heading !== undefined) deps.sendSetHeading(heading);
 }
 
+/** Steers to a heading (0-15) picked on the minimap. Does nothing off a boat. */
+export function steerToHeading(deps: HelmSteeringDeps, heading: number): void {
+    const entityIndex = deps.getLocalWorldViewId();
+    if (entityIndex >= 0 && deps.getWorldEntity(entityIndex)?.hasPosition) deps.sendSetHeading(heading);
+}
+
 /** Packed heading (0-15) from one fine position to another; undefined when they coincide. */
 export function headingIndexToward(
     fromX: number,

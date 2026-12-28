@@ -229,3 +229,86 @@ test("of two thralls landing on the head in one tick, the one that beats it pays
   assert.deepEqual([energy(killer), energy(late)], [65, 50]);
   assert.equal(ArceuusSpells.hasDeathCharge(late), true, "the other keeps the charge");
 });
+
+test("a click on Attack is refused while the tail is sunk, and taken while it is up", async (t) => {
+  const session = fresh();
+  const player = await charged(t, SUMMIT, { cast: false });
+  const { fight } = session;
+  for (const { npc } of fight.segments) Fight.segmentDown(session, npc);
+  fight.head.setHitpoints(Shared.SHIELD_AT);
+  assert.ok(world.until(() => fight.tailUp, 60), "the tail came up");
+  const { tail } = fight;
+  tail.setNeedsPlacement(false);
+  const targeted = async () => {
+    player.getCombat().reset();
+    await attack(player, tail, 1);
+    world.tick(1);
+    return player.getCombat().getTarget() === tail;
+  };
+  assert.equal(await targeted(), true);
+  player.getCombat().reset();
+  assert.ok(world.until(() => !fight.tailUp, 60), "the tail sank");
+  assert.equal(await targeted(), false);
+});
+
+/** The summit with the whole tail up, nothing else hurting anyone, and the tick it sinks on. */
+function tailUp(session) {
+  const { fight } = session;
+  for (const { npc } of fight.segments) Fight.segmentDown(session, npc);
+  fight.head.setHitpoints(Shared.SHIELD_AT);
+  fight.tailUp = false; // a test before this one may have ended with it up
+  assert.ok(world.until(() => fight.tailUp, 60), "the tail came up");
+  fight.nextAttack = fight.nextSymbols = Infinity;
+  fight.tail.setNeedsPlacement(false);
+  return fight.tail;
+}
+const arrows = (player) => player.getEquipment().get(core.Equipment.AMMUNITION_SLOT).getAmount();
+/** Ticks until the next one is the tail's sink. */
+function untilSink({ fight }) {
+  // The slam is played first; the last of the tail's own events is the sink.
+  const sinksAt = Math.max(...fight.events.filter(({ tag }) => tag === "tail").map(({ at }) => at));
+  assert.ok(world.until(() => core.World.getProcessCycle() === sinksAt - 1, 60));
+  assert.equal(fight.tailUp, true);
+}
+
+test("the tail's sink ends a fight on it before the next shot, and nobody else's", async (t) => {
+  const session = fresh();
+  const player = await charged(t, SUMMIT, { cast: false });
+  const other = await charged(t, [SUMMIT[0] + 1, SUMMIT[1]], { cast: false });
+  const { fight } = session;
+  const tail = tailUp(session);
+  await attack(player, tail, 1);
+  await attack(other, fight.head, 0);
+  untilSink(session);
+  for (const it of [player, other]) {
+    it.setHitpoints(99);
+    it.getCombat().setAttackDelay(1); // ready on the tick of the sink
+  }
+  assert.equal(player.getCombat().getTarget() === tail, true);
+  const [left, othersLeft] = [arrows(player), arrows(other)];
+  world.tick(1);
+  assert.equal(fight.tailUp, false);
+  assert.equal(player.getCombat().getTarget() === null, true, "the fight is over on the tick of the sink");
+  assert.equal(other.getCombat().getTarget() === fight.head, true, "the other goes on with the head");
+  world.tick(1);
+  assert.equal(arrows(player), left, "no arrow at the sunk tail");
+  assert.ok(arrows(other) < othersLeft, "the other shot");
+  assert.ok(world.until(() => fight.tailUp, 10), "the tail came up again");
+  tail.setNeedsPlacement(false);
+  await attack(player, tail, 1);
+  assert.ok(world.until(() => arrows(player) < left, 20), "a new click attacks it");
+});
+
+test("a spell waiting to be cast on the tail is dropped with the fight as it sinks", async (t) => {
+  const session = fresh();
+  const player = await charged(t, SUMMIT, { cast: false });
+  const tail = tailUp(session);
+  untilSink(session);
+  const combat = player.getCombat();
+  combat.setAttackDelay(5);
+  world.castNext(player, "FIRE_BLAST"); // with its runes
+  combat.castSpellOn(tail, core.CombatSpells.FIRE_BLAST);
+  world.tick(1);
+  assert.equal(session.fight.tailUp, false);
+  assert.deepEqual([combat.getTarget() === null, combat.getCastSpell() === null], [true, true]);
+});

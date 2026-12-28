@@ -321,11 +321,12 @@ function rollPlayer(raid, player, foundUnique, teamUnique) {
   const points = raid.lootPoints(player);
   const raidLevel = raid.raidLevel;
   const loot = [];
-  const add = (id, amount = 1) => {
+  // Kept unnoted in the chest, as live holds them; `noted` ones come out as notes (`Rewards.take`).
+  const add = (id, amount = 1, noted = false) => {
     if (loot.length >= LOOT_SLOTS || amount <= 0) return;
     const existing = loot.find((entry) => entry.id === id);
     if (existing) existing.amount += amount;
-    else loot.push({ id, amount });
+    else loot.push(noted ? { id, amount, noted } : { id, amount });
   };
   let remnantSlot = 0;
   if (raid.totalDeaths < 1) {
@@ -350,13 +351,13 @@ function rollPlayer(raid, player, foundUnique, teamUnique) {
     foundUnique = true;
   }
   if (points < DUNG_POINTS && !foundUnique) {
-    add(notedId(I.FOSSILISED_DUNG));
+    add(I.FOSSILISED_DUNG, 1, true);
   } else if (!foundUnique) {
     const factor = raidLevel < 300 ? 1 : 1.15 + 0.01 * ((raidLevel - 300) / 5);
     const table = commonTable(I);
     for (let roll = 0; roll < 3; roll++) {
       const [id, divisor, noted] = Shared.randomOf(table);
-      add(noted ? notedId(id) : id, divisor === 0 ? 1 : Math.max(1, Math.floor((points * factor) / divisor + 1e-9)));
+      add(id, divisor === 0 ? 1 : Math.max(1, Math.floor((points * factor) / divisor + 1e-9)), noted);
     }
   }
   const counts = Raid.killCounts(player);
@@ -388,6 +389,7 @@ module.exports = {
   ATTR_SARCOPHAGUS,
   LOOT_SLOTS,
   lootOf,
+  notedId,
   setLoot,
   hasLoot,
   sealedUnique,

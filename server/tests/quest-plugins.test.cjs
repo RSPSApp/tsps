@@ -3397,6 +3397,59 @@ test('Blood Moon Castle hidden room supplies the chunky potion through Search an
   assert.equal(attributes.get('quest.the_blood_moon_rises.castle-story').northLobbyJerkyClaimed, true);
 });
 
+test('Blood Moon Castle west dining crate holds two mysterious jerky, and refuses both without room for them (rsprox 4288)', () => {
+  const { api, handlers } = mockApi();
+  const items = new Map();
+  let free = 1;
+  const inventory = {
+    contains: id => (items.get(id) ?? 0) > 0,
+    getAmount: id => items.get(id) ?? 0,
+    getFreeSlots: () => free,
+    adds: (id, amount) => { items.set(id, (items.get(id) ?? 0) + amount); free -= amount; return true; },
+  };
+  require('../plugins/quests/quests/TheBloodMoonRises.Quest')(api);
+  const attributes = new Map();
+  const boxes = [];
+  const player = {
+    getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
+    getInventory: () => inventory, sendMessage() {},
+    getDialogueManager: () => bmrBoxes((text, entry) => boxes.push([entry.constructor.name, text])),
+    getPacketSender: () => new Proxy({}, { get: () => () => {} }),
+  };
+  const quest = require('../plugins/quests/QuestRuntime').getRegisteredQuests()
+    .filter(entry => entry.key === 'the_blood_moon_rises').at(-1);
+  quest.setStage(player, 40);
+  // 4288 line 50705: Search at stage 72 (myq6 15464), in the west dining room, with one free slot.
+  attributes.set('quest.the_blood_moon_rises.castle-native-stage', 72);
+  attributes.set('quest.the_blood_moon_rises.castle-room', 8);
+  attributes.set('quest.the_blood_moon_rises.castle-floor', 1);
+  const crate = handlers.objects.find(handler => handler.name === 'searchWestDiningCrate');
+  const keyObjects = handlers.objects.find(handler => handler.name === 'handleCastleKeyObjects');
+  const search = () => {
+    const event = { player, objectId: 61751, definition: { id: 61751 }, location: { x: 2331, y: 7394, z: 0 },
+      option: 'Search', handled: false };
+    crate(event);
+    keyObjects(event); // the castle's other crates' handler leaves this one alone (it waits for stage 74)
+    return event;
+  };
+  assert.equal(search().handled, true);
+  // 4288 line 50724: an objectbox beside the jerky, and nothing is taken.
+  assert.deepEqual(boxes.splice(0), [['ItemStatementDialogue',
+    "You search the crate and find some mysterious jerky, but there's two of them in total and you don't have enough room for them both."]]);
+  assert.equal(items.get(33802) ?? 0, 0);
+  assert.equal(attributes.get('quest.the_blood_moon_rises.castle-story')?.westDiningJerkyClaimed, undefined);
+
+  free = 2;
+  search();
+  assert.deepEqual(boxes.splice(0).map(([, text]) => text), ['You search the crate and find some mysterious jerky.',
+    'You take some mysterious jerky from the crate.']);
+  assert.equal(items.get(33802), 2, 'both jerky the box names');
+  assert.equal(attributes.get('quest.the_blood_moon_rises.castle-story').westDiningJerkyClaimed, true);
+  search();
+  assert.deepEqual(boxes.splice(0).map(([, text]) => text), ['You search the crate, but find nothing of interest.']);
+  assert.equal(items.get(33802), 2);
+});
+
 test('Blood Moon Bedroom offers the recorded chunky potions and jerky and combines the real doses', () => {
   const { api, handlers } = mockApi();
   let prompt;

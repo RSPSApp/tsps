@@ -5,7 +5,7 @@
     "commit": "ede6ea3ada70bd5b19c54fa6c69afe6836ed0524",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "facbd8d0e7a86e44be1e5c8c80d2fefb42df76493f506248222e8c3253a685b2"
+      "sha256": "3908abb49881436d1b3fb1c2b4758bbbb2231c5759f40c48372e10906fb9747a"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -8986,7 +8986,7 @@
       [[2837,10128,0],[2837,10143,0],"Travel Dwarven Ferryman",4896,null,"COINS=2",null,null,null,5],
       [[2855,10145,0],[2863,10133,0],"Travel Dwarven Ferryman",4897,null,"COINS=2",null,null,null,5],
       [[2368,3486,0],[2357,3641,0],"Travel Kathy Corkat",4298,null,"COINS=50",null,"2098<200",null,10,"Piscatoris"],
-      [[2368,3486,0],[2357,3641,0],"Travel Kathy Corkat",4298,null,null,null,"2098=200",null,10,"Piscatoris"],
+      [[2368,3486,0],[2357,3641,0],"Travel Kathy Corkat",4298,null,null,null,"2098>199",null,10,"Piscatoris"],
       [[2357,3641,0],[2368,3486,0],"Travel Kathy Corkat",4299,null,null,null,null,null,10,"Gnome Stronghold"],
       [[1773,2961,0],[1877,2975,0],"Travel Rowboat",58635,null,null,null,"18351=1",null,5],
       [[1877,2975,0],[1773,2961,0],"Travel Rowboat",58634,null,null,null,"18351=1",null,5],

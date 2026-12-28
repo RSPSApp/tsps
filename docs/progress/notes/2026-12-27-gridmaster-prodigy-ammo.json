@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/Relics",
+  "note": "2026-12-27, branch fix/gridmaster-production-prodigy-ammo: Grid Master's Production Prodigy unlock (cache reward 1116; Wiki 'Production Prodigy') also batches headless arrows, regular arrows, bolts and gem-tipped bolts, darts and javelins, 10 times the regular amount per action. A batched dart click reports one line with the total made ('You finish making 100 darts.') on its first set before the XP, so it comes before a level-up message; bolts keep one line per set, and full XP is given per dart, with a leftover partial set made in the same action. Trailblazer Reloaded's Production Prodigy is unchanged. Sources: rsprox 234/3275 tick 15662 (unlock claim), 234/3276 ticks 7869, 8069 and 8087 (batched darts), Wiki. Verified by server/tests/gridmaster-perks-real.test.cjs and server/tests/league-relic-effects-production.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/data/league-relics.json",
+    "server/plugins/skills/fletching/Shared.Fletching.js",
+    "server/tests/gridmaster-perks-real.test.cjs"
+  ]
+}

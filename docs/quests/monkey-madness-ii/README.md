@@ -64,6 +64,22 @@ and neither does walking off the last pillar (ticks 99-105). The Wiki has no fig
 Not recorded, so they give nothing here: the vines (swing and walk-on), the gaps, the slopes of the tank route,
 the monkeybars and a failed crossing.
 
+### Looking into the holes of Kruk's Dungeon
+
+Wiki (Hole): `Look-in` tells whether other players are in that hole's section, `Look-in-all` looks into every section. It
+gives no list of sections: the four caverns, and holes 4 and 5 sharing one, are from the collision map. Recorded:
+
+- `Look-in`, nobody: "You peek down and see no adventurers inside this section of the caverns." (rsprox 241/900138 tick
+  163, main world, hole 2; rsprox 237/1156 tick 22637, a Leagues world, hole 1).
+- `Look-in`, one player: "You peek down and see one adventurer inside this section of the caverns." Only in two recordings
+  that are not in the shared set, so it can't be looked up there (revision 243, main worlds, hole 2).
+- `Look-in-all`, one player: "You peek down and see one adventurer inside one of the caverns." (rsprox 237/1156 tick 22639,
+  hole 1, two ticks after the `Look-in` there saw none).
+
+Ours, no recording shows them: "You peek down and see no adventurers inside any of the caverns." for an empty
+`Look-in-all`; for two or more players, "2 adventurers inside this section of the caverns" (`Look-in`) and "2 adventurers
+inside the caverns" (`Look-in-all`), so the digits and the `Look-in-all` ending are both ours.
+
 ### Kruk's form and Glough's laboratory (Chapter III)
 
 The trapdoor takes any greegree off, and greegrees work again by the monkeybars ([docs](../../greegrees.md)).

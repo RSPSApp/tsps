@@ -240,6 +240,35 @@ test('postquest a click on either Scar stone walks to the shore it is crossed fr
   complete = false;
   assert.equal(click(2025, 2031), undefined, 'the quest routes its own');
 });
+test('a player who logs out on a Scar stone is saved on the shore beside it, and one who stands on a stone hops off it', t => {
+  const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
+  h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });
+  Site.attach(h.api);
+  const x = () => h.p.getLocation().getX();
+  const stone = at => ({ player: h.p, objectId: 49209, location: { x: at, y: 6430, z: 0 }, object: { getLocation: () => new h.core.Location(at, 6430, 0) } });
+  h.p.setLocation(new h.core.Location(2029, 6430, 0));
+  Site.cross(stone(2031));
+  h.step(2);
+  assert.equal(x(), 2031);
+  h.dispatch('onPlayerLogout', { player: h.p });
+  assert.equal(x(), 2029);
+  h.step(6);
+  assert.equal(x(), 2029, 'and the crossing ends there');
+  for (const [on, shore] of [[2031, 2029], [2033, 2035]]) {
+    for (const at of [2031, 2033]) {
+      h.p.setLocation(new h.core.Location(on, 6430, 0));
+      const click = stone(at);
+      Site.stonesFromShore(click);
+      assert.deepEqual(click.destination, { x: on, y: 6430, z: 0 });
+      assert.equal(Site.cross(click), true);
+      h.step(4);
+      assert.equal(x(), shore);
+    }
+  }
+  h.p.setLocation(new h.core.Location(2040, 6430, 0));
+  h.dispatch('onPlayerLogout', { player: h.p });
+  assert.equal(x(), 2040, 'elsewhere they stay where they are');
+});
 test('a player who dies on the Scar stones is not carried on', t => {
   const h = H.harness(t), Site = require('../plugins/bosses/leviathan/Site.Leviathan');
   h.api.onCustomEvent('quest:is-complete', request => { request.complete = true; });

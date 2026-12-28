@@ -230,23 +230,28 @@ function guardian({ player }) {
 /** Whether this is one of the two stones between the Scar's shores, for a player who has done with the quest that handles them until then. */
 const scarStone = ({ player, objectId, location }) => objectId === SCAR_STONE && !!location && location.y === STONES.y && location.z === 0 &&
   STONES.at.includes(location.x) && complete(player);
+/** Whether a player stands on one of the stones, in the water: where a crossing cut short leaves them. */
+const onStone = (player) => {
+  const at = player.getLocation();
+  return at.getZ() === 0 && at.getY() === STONES.y && STONES.at.includes(at.getX());
+};
 /** The shore a player sets off from: neither stone can be walked to, so the click takes them to the last tile before the water. */
 const shoreOf = (player) => (player.getLocation().getX() <= STONES.at[0] ? STONES.west : STONES.east);
 function stonesFromShore(event) {
   const at = event.object?.getLocation?.();
   const location = at && { x: at.getX(), y: at.getY(), z: at.getZ() };
-  if (scarStone({ ...event, location })) event.destination = { x: shoreOf(event.player), y: STONES.y, z: 0 };
+  if (scarStone({ ...event, location })) event.destination = { x: onStone(event.player) ? event.player.getLocation().getX() : shoreOf(event.player), y: STONES.y, z: 0 };
 }
 /**
  * rsprox 1703 ticks 5125 and 8248: one click hops 2029,6430 to 2035,6430 over both stones, two tiles every two ticks (seq 741,
- * sound 2461, exact move 30 to 45). Only one who stands on the stone hops on.
+ * sound 2461, exact move 30 to 45). Only one who stands on the stone hops on. A click from a stone hops back to the shore beside it.
  */
 function cross({ player, objectId, location }) {
   if (!scarStone({ player, objectId, location })) return false;
   const { ForceMovement, ForceMovementTask, Location, TaskManager } = Common.core;
-  const at = player.getLocation(), from = shoreOf(player);
-  if (at.getZ() !== 0 || at.getY() !== STONES.y || at.getX() !== from) return false;
-  const { animation, sound, soundDelay, ticks, startCycle, endCycle } = STONES.hop, dx = from === STONES.west ? 2 : -2;
+  const at = player.getLocation(), from = shoreOf(player), stranded = onStone(player);
+  if (!stranded && (at.getZ() !== 0 || at.getY() !== STONES.y || at.getX() !== from)) return false;
+  const { animation, sound, soundDelay, ticks, startCycle, endCycle } = STONES.hop, dx = (from === STONES.west) !== stranded ? 2 : -2;
   const generation = hold(player);
   const hop = (left) => {
     const start = player.getLocation().clone(), landsAt = start.getX() + dx;
@@ -258,8 +263,12 @@ function cross({ player, objectId, location }) {
       else if (player.isRegistered()) release(player, generation);
     });
   };
-  hop(Math.abs(STONES.east - STONES.west) / 2);
+  hop(stranded ? 1 : Math.abs(STONES.east - STONES.west) / 2);
   return true;
+}
+/** One who logs out part way over is saved on the shore beside them: there is no way off a stone on foot. */
+function ashore({ player }) {
+  if (onStone(player) && complete(player)) player.moveTo(new Common.core.Location(shoreOf(player), STONES.y, 0));
 }
 function recover({ player }) {
   if (!player.getAttribute(Common.INSIDE_ATTRIBUTE) || sessionOf(player)) return;
@@ -302,7 +311,8 @@ function attach(api) {
   api.onBeforeObjectInteraction(readScoreboardParent);
   api.onNpcInteraction('Catalytic Guardian', { 'Talk-to': guardian, Travel: guardian });
   api.onPlayerLogin(recover);
+  api.onPlayerLogout(ashore);
   api.onPlayerDeath(death);
   api.onCustomEvent('gravestones:grave-location', grave);
 }
-module.exports = { attach, Session, sessionOf, travel, climb, leave, cross, escape, quickEscape, boatFromArena, stonesFromShore };
+module.exports = { attach, Session, sessionOf, travel, climb, leave, cross, escape, quickEscape, boatFromArena, stonesFromShore, ashore };

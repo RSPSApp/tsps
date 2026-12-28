@@ -13,15 +13,14 @@
  * progress 11, start height 15, end 40+10 per tile). A hit locks the projectile (end height 11)
  * and, delayed to the landing, plays sequence 424 and spotanim 862 on the target with area sound
  * 3292 range 3. The one miss (tick 546) does not lock, ends at height 0, and plays tile spotanim
- * 858 and area sound 3295 range 3. Throws in that segment land 5 ticks apart; Chris confirms live
- * keeps throwing on one Pelt until walk, another player option, out of range, or out of snowballs.
- * The farthest recorded throw is 10 tiles. Wiki "damaged-in-combat" does not match these sounds;
- * the recording wins.
+ * 858 and area sound 3295 range 3. The same recording throws every 5 ticks from 526 through 572,
+ * including while the thrower is running (ticks 546, 552 and 557), so a walk does not stop the
+ * repeat. The recording is an observer view and has no click packets. The farthest recorded throw
+ * is 10 tiles. Wiki "damaged-in-combat" does not match these sounds; the recording wins.
  *
  * A hit on someone seated on a POH chair (not the Sit down emote): Chris, live — no flinch
- * (sequence 424), impact spotanim and hit sound still play; they stay seated. No public rsprox
- * capture of that case was found in the archive search; seated-chair behaviour follows Chris.
- * Wiki: a hit interrupts emotes; POH Sit-on is furniture, not that emote.
+ * (sequence 424), impact spotanim and hit sound still play; they stay seated. Recording 2392 has
+ * no seated target. Wiki: a hit interrupts emotes; POH Sit-on is furniture, not that emote.
  *
  * Ours, not in that observer recording: option slot 5 (this client keeps Attack, Trade and Follow
  * on 1-3), one snowball consumed from the weapon slot, a miss aimed at the target's tile (the
@@ -128,10 +127,6 @@ function route(event) {
   approach(event.player, event.target);
 }
 
-function onWalk(event) {
-  if (peltingTarget.has(event.player)) stopPelting(event.player);
-}
-
 function approach(player, target) {
   if (!player.isRegistered() || player.getHitpoints() <= 0 || player.busy()) return;
   if (!target?.isRegistered?.() || target.getHitpoints() <= 0) return;
@@ -189,7 +184,6 @@ function register(pluginApi) {
   });
   api.onCustomEvent("player:bootstrap-complete", ({ player }) => refresh(player));
   api.onCustomEvent("player:option-route", route);
-  api.onWalkRoute(onWalk);
   api.onPlayerProcess(({ player }) => {
     refresh(player);
     continuePelting(player);

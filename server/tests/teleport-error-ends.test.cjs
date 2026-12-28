@@ -16,6 +16,10 @@ const { World } = require("../dist/game/World");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 const HomeTeleport = require("../plugins/combat/HomeTeleportSequence");
 const DeathsOffice = require("../plugins/areas/deathsoffice/Instance.DeathsOffice");
+const GodWars = require("../plugins/bosses/godwars/Common.GodWars");
+const ObstacleRunner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+const QuestRuntime = require("../plugins/quests/QuestRuntime");
+const SpiritTrees = require("../plugins/world/SpiritTrees.plugin")._test;
 const FairyRings = require("../plugins/world/FairyRings.plugin")._test;
 
 const START = [3222, 3218], LAND = [3100, 3500], VARROCK = [3213, 3424], EDGEVILLE = [3087, 3496];
@@ -303,4 +307,44 @@ test("a fairy ring lets go of a player when any of its ticks fails", async (t) =
     assertFree(player, here(player), label);
     t.mock.restoreAll();
   }
+});
+
+test("other travels let go of a player when their start fails", async (t) => {
+  const tree = () => ({ getLocation: () => new core.Location(3184, 3509, 0), getId: () => 1295, getDefinition: () => null });
+  const travels = {
+    "a spirit tree": (player) => {
+      player.setAttribute("spirit-trees:last-destination", "Tree Gnome Village");
+      SpiritTrees.lastDestinationOption({ player, object: tree() });
+    },
+    "a wizard's essence mine": (player) => {
+      player.setAttribute("quest.rune_mysteries.stage", 6);
+      const wizard = core.NPC.create(core.NpcIdentifiers.AUBURY_3, new core.Location(...START, 0));
+      PM.emitNpcInteraction({ player, npc: wizard, npcId: wizard.getId(), clickType: 4, handled: false });
+    },
+    "a God Wars altar": (player) => GodWars.altarTeleport(player, new core.Location(...LAND, 0)),
+  };
+  const failing = {
+    "a spirit tree": (player) => failOnce(t, player.getMovementQueue(), "reset", () => player.getMovementQueue().isMovementBlocked()),
+    "a wizard's essence mine": (player) => failOnce(t, player, "setUntargetable"),
+    "a God Wars altar": (player) => failOnce(t, player, "performGraphic"),
+  };
+  for (const [label, start] of Object.entries(travels)) {
+    const { player } = await enter(t);
+    t.mock.method(QuestRuntime, "getRegisteredQuests", () => []); // no quest to ask for
+    const failed = failing[label](player);
+    try { start(player); } catch (error) { assert.equal(error.message, "step failed"); }
+    ticks(12);
+    assert.ok(failed(), `${label}: the start failed`);
+    assertFree(player, here(player), label);
+    t.mock.restoreAll();
+  }
+});
+
+test("a run of steps whose first tick fails lets go of the player", async (t) => {
+  const { player } = await enter(t);
+  let finished = null;
+  assert.throws(() => ObstacleRunner.run({ player }, [{ run: fail }], { onFinish: (completed) => { finished = completed; } }), /step failed/);
+  assert.equal(finished, false, "cut short");
+  assert.equal(ObstacleRunner.isBusy(player), false);
+  assertFree(player, START, "after the error");
 });

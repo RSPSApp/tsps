@@ -249,13 +249,6 @@ function altarTeleport(player, destination, land = () => player.moveTo(destinati
   const { Animation, Sound, Sounds } = core;
   const sender = player.getPacketSender();
   const movement = player.getMovementQueue();
-  movement.reset().setBlockMovement(true);
-  // Busy for the cast, as TeleportHandler: Player.busy() then turns away object, NPC and item clicks (a Pray).
-  player.setTeleporting(true);
-  player.getCombat().reset();
-  player.performAnimation(new Animation(714));
-  player.performGraphic(graphic(111, { height: 92 }));
-  Sounds.playAreaSoundAt(player, Sound.TELEPORT, 5);
   const alive = () => player.isRegistered() && player.getHitpoints() > 0;
   let landed = false;
   later(ALTAR_TELEPORT_STEPS.busy, () => alive() && sender.sendVarbit(BUSY_VARBIT, 1));
@@ -289,6 +282,14 @@ function altarTeleport(player, destination, land = () => player.moveTo(destinati
     syncEssence(player);
     player.sendMessage(ALTAR_TEXTS.teleported);
   });
+  // After the steps that let go of them.
+  movement.reset().setBlockMovement(true);
+  // Busy for the cast, as TeleportHandler: Player.busy() then turns away object, NPC and item clicks (a Pray).
+  player.setTeleporting(true);
+  player.getCombat().reset();
+  player.performAnimation(new Animation(714));
+  player.performGraphic(graphic(111, { height: 92 }));
+  Sounds.playAreaSoundAt(player, Sound.TELEPORT, 5);
 }
 
 /**

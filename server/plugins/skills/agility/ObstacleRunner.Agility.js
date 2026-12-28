@@ -551,14 +551,20 @@ function run(context, steps, { render = null, onFinish = null, busyVarbit = fals
   task.busyVarbit = busyVarbit;
   task.agility = agility;
   task.keepAnimation = keepAnimation;
-  lock(context.player, task);
-  if (render != null) {
-    setRender(context.player, render);
-  }
   // The first tick runs inside `submit` and records the run's baseline, so a move by anything else
   // from here on (the end of a Castle Wars match on the next cycle) ends the run. Content that places
   // the player does it before `run()` or in a `tele` step.
-  TaskManager.submit(task);
+  try {
+    lock(context.player, task);
+    if (render != null) {
+      setRender(context.player, render);
+    }
+    TaskManager.submit(task);
+  } catch (error) {
+    // The first tick failed: the task was never queued, so nothing else would let go of them.
+    task.finish(false);
+    throw error;
+  }
   return task;
 }
 

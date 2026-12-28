@@ -55,9 +55,7 @@ function throughPortal(player, home, target) {
   const start = player.getLocation().clone();
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
   core.World.sendLocalGraphics(portal, start);
-  player.getMovementQueue().setBlockMovement(true).reset();
   const onWay = onTheWay(player);
-  core.TeleportHandler.announceDestination(player, target);
   let tick = 0;
   core.TaskManager.submit(new (class extends core.Task {
     constructor() {
@@ -83,6 +81,9 @@ function throughPortal(player, home, target) {
       player.performGraphic(new core.Graphic(landGraphic, 0, landGraphicHeight));
     }
   })());
+  // After the task that lets go of them.
+  player.getMovementQueue().setBlockMovement(true).reset();
+  core.TeleportHandler.announceDestination(player, target);
 }
 
 /**

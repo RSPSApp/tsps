@@ -19,7 +19,8 @@
  *
  * Not recorded: crossing out of the Myths' Guild (assumed the same, the other way), and the
  * refusal for a player without the quest at any of them; the Wiki gives no line for it either,
- * so REFUSED is our own. So is dropping the clicks made while the player faces the barrier: none is recorded.
+ * so REFUSED is our own. So is what a click made while the player faces the barrier does, as none is recorded: a Pass, a
+ * walk, a spell or a click on another player is dropped; food is eaten, and an attack on something in reach swings.
  */
 
 const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
@@ -74,7 +75,7 @@ function pass(event) {
     { wait: FACE_TICKS },
     { msg: { spam: PASS_MESSAGE } },
     { walk: [to], tilesPerTick: 2, traversalType: 1, arrive: true },
-    // Held for the rest of this tick: a click made while facing the barrier is read now, and would add its own steps to the
+    // Held for the rest of this tick: a Pass or a walk clicked while facing the barrier is read now, and would add its own steps to the
     // crossing or, on a barrier, walk them straight back.
     { wait: 1 },
     // Food eaten or a swing made on that tick plays on.

@@ -377,6 +377,7 @@ class Game {
     if (!this.teams.has(player) || this.over) return;
     this.teams.delete(player);
     for (const team of Common.TEAMS) this.members[team].delete(player);
+    Common.attackOption(player, false);
     clearGameItems(player);
   }
 

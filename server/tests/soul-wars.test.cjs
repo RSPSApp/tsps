@@ -52,6 +52,7 @@ before(() => {
     onItemAction: (name, actions) => { nativeItems.onItemAction(name, actions); for (const [op, fn] of Object.entries(actions)) hooks.items.set(`${name}:${op}`, fn); },
     onItemOnPlayer: (fn) => PluginManager.createApi("SoulWarsBandageNative").onItemOnPlayer(fn),
     onNpcHitModify: (fn) => { const before = hooks.hit; hooks.hit = before ? (event) => { before(event); fn(event); } : fn; },
+    onCombatHitResolved: (fn) => { hooks.resolved = fn; },
     onNpcDeath: (fn) => { (hooks.npcDeath ??= []).push(fn); },
     onItemOnNpc: (fn) => { (hooks.itemOnNpc ??= []).push(fn); },
     onPlayerDeath: (fn) => hooks.death.push(fn),
@@ -490,6 +491,13 @@ test("players get \"Attack\" on each other for the length of a game, and lose it
   assert.deepEqual(players.map(attack), [false, false], 'gone with the game');
 });
 
+test('a player moved out of a game loses "Attack"', () => {
+  const { game, players: [a, b] } = startGame(2);
+  const attack = (p) => [...(p.playerOptions ?? [])].some(([, option]) => option === 'Attack');
+  game.left(a);
+  assert.deepEqual([attack(a), attack(b)], [false, true]);
+});
+
 test('a sanctuary lets the living out only; the ghost waits', () => {
   const { game, players } = startGame(2);
   const [a] = players;
@@ -571,18 +579,29 @@ test('the activity bar falls 3 a tick from 18 ticks in; an empty one removes the
   assert.equal(Supplies.banned(a), true);
 });
 
-test('what refills the activity bar, as recorded: hits on creatures, supplies, a place taken', () => {
-  const { game, players } = startGame(2);
+test('what refills the activity bar, as recorded: hits by their damage, supplies, a place taken, fragments', () => {
+  const { game, players } = startGame(4);
   const [a] = players;
-  const npc = { __soulWars: game };
-  const hit = (damage) => hooks.hit({ npc, hit: { getAttacker: () => ({ getAsPlayer: () => a }), getTotalDamage: () => damage, multiplyRolls() {} } });
+  const enemy = players.find((p) => game.teamOf(p) !== game.teamOf(a)), friend = players.find((p) => p !== a && game.teamOf(p) === game.teamOf(a));
+  const creature = { __soulWars: game };
+  const avatar = [...Avatars.AVATAR_OF].find(([, found]) => found.game === game && found.team === game.teamOf(enemy))[0];
+  avatar.__soulWars = game;
+  const hit = (damage, npc = creature) => hooks.hit({ npc, hit: { getAttacker: () => ({ getAsPlayer: () => a }), getTotalDamage: () => damage, multiplyRolls() {} } });
   const after = (act) => {
     game.activity.set(a, 400);
     act();
-    return game.activity.get(a) - Common.data.activity.drain - 400;
+    return game.activity.get(a) - 400; // the drain is the tick's own
   };
-  assert.equal(after(() => hit(0)), 10);
-  assert.equal(after(() => hit(7)), 20);
+  for (const [damage, gain] of [[0, 7], [2, 21], [15, 112], [49, 350]]) assert.equal(after(() => hit(damage)), gain, `${damage} on a creature`);
+  for (const [damage, gain] of [[0, 10], [1, 20], [3, 40], [5, 60], [6, 70]]) assert.equal(after(() => hit(damage, avatar)), gain, `${damage} on an avatar`);
+  const onPlayer = (target, damage) => hooks.resolved({ attacker: a, target, hit: { getTotalDamage: () => damage } });
+  assert.equal(after(() => onPlayer(enemy, 4)), 35);
+  assert.equal(after(() => onPlayer(enemy, 0)), 0);
+  assert.equal(after(() => onPlayer(friend, 4)), 0);
+  const sacrifice = () => { a.inventory.add(new core.Item(25201, 2)); hooks.objects.get('Soul Obelisk:Sacrifice-fragments')({ player: a, object: null }); };
+  assert.equal(after(sacrifice), 32);
+  game.control.obelisk.holder = game.teamOf(a);
+  assert.equal(after(sacrifice), 128);
   assert.equal(after(() => game.active(a, 'supplies')), 75);
   assert.equal(after(() => game.active(a, 'capture')), 200);
   hit(7);

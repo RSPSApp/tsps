@@ -23,12 +23,11 @@ let clock = 0;
 function started(game) {
   game.activity = new Map();
   for (const player of game.players()) game.activity.set(player, Common.data.activity.max);
-  // `did` names a recorded refill (activity.refill); anything else fills the bar.
-  game.active = (player, did) => {
+  // `did` names a recorded refill (activity.refill), given `times` over; anything else fills the bar.
+  game.active = (player, did, times = 1) => {
     if (!game.teamOf(player)) return;
-    const { max, drain, refill } = Common.data.activity;
-    // The recorded refills are the tick's net change: its drain comes on top.
-    const value = did ? Math.min(max, (game.activity.get(player) ?? max) + refill[did] + drain) : max;
+    const { max, refill } = Common.data.activity;
+    const value = did ? Math.min(max, (game.activity.get(player) ?? max) + refill[did] * times) : max;
     game.activity.set(player, value);
     Common.varbit(player, "soul_wars_activity_value", value);
   };
@@ -157,11 +156,20 @@ function healTeammate(event) {
   game.active(player, "supplies");
 }
 
-/** A hit of one's own on the arena's creatures and avatars keeps the bar up, a miss too (not one on a player). */
+/** A hit of one's own on the arena's creatures and avatars keeps the bar up, the more so the harder it is; a miss counts as 0. */
 function hitCreature({ npc, hit }) {
   const game = npc.__soulWars;
   const player = hit.getAttacker?.()?.getAsPlayer?.();
-  if (game && !game.over && player) game.active?.(player, hit.getTotalDamage() > 0 ? "hit" : "miss");
+  if (game && !game.over && player) game.active?.(player, Avatars.AVATAR_OF.has(npc) ? "avatarHit" : "creatureHit", 1 + hit.getTotalDamage());
+}
+
+/** So does damage to an enemy player as it lands, by the creatures' rule. */
+function hitPlayer({ attacker: player, target, hit }) {
+  const damage = hit.getTotalDamage();
+  if (!player?.isPlayer?.() || !target?.isPlayer?.() || damage <= 0) return;
+  const game = Match.gameOf(player);
+  if (!game || game.over || Match.gameOf(target) !== game || game.teamOf(player) === game.teamOf(target)) return;
+  game.active?.(player, "creatureHit", 1 + damage);
 }
 
 /** Soul Wars bones can be given to a teammate who accepts aid. */
@@ -242,6 +250,7 @@ function attachSupplies(api) {
   for (let dose = 1; dose <= 4; dose++) api.onItemAction(`Potion of power(${dose})`, { Drink: drink });
   api.onItemAction("Bandages", { Heal: heal });
   api.onNpcHitModify(hitCreature);
+  api.onCombatHitResolved(hitPlayer);
   api.onItemOnPlayer(healTeammate);
   api.onItemOnPlayer(giveBones);
   api.onItemAction("Bones", { Bury: bury });

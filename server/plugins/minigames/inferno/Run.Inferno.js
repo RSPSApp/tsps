@@ -1454,6 +1454,12 @@ function completions(player) {
   return Number(player.getAttribute(ATTR_COMPLETIONS) ?? 0);
 }
 
+/** A surge potion's wait stands still between two waves, a pause to log out included (Wiki). */
+function pauseSurge(query) {
+  const session = sessions.get(query.player);
+  if (session && (session.paused || (session.nextWaveAt !== -1 && session.waveStartAt !== -1))) query.paused = true;
+}
+
 /** Playable encounter IDs, read without starting a run or rolling rewards. */
 function describeEncounters({ npcIds }) {
   for (const id of Object.values(ids())) npcIds.add(id);
@@ -1466,5 +1472,5 @@ module.exports = {
   KEH_INTRO_NAME, KEH_INTRO_LINE, KEH_INTRO_SEQ,
   init, spawn, say, sayHeld, closeChatbox, faceTarget, tile, cycle, addJad, sessionOf, describeEncounters,
   enter, leave, completions, setNextWave, processRun, defeatedLine, runDeath, keepItemsInRun, noTeleportOut, guardPassives, supportsCollapse, resumeRun, skipWelcomeScreen, runLogout, holdLogout,
-  tryRevive, onTaskMatch, zukSlayerXp, ZUK_SLAYER_XP, hitReaction, failedRunTokkul, monsterHitpoints, createArea,
+  tryRevive, onTaskMatch, zukSlayerXp, ZUK_SLAYER_XP, hitReaction, failedRunTokkul, monsterHitpoints, createArea, pauseSurge,
 };

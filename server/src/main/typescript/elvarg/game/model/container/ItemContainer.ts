@@ -709,6 +709,7 @@ export abstract class ItemContainer {
       item.getDefinition().isStackable() ||
       this.stackType() == StackType.STACKS
     ) {
+      this.takeFromOtherStacks(item, slot, toContainer);
       this.items[slot].setAmount(
         this.items[slot].getAmount() - item.getAmount()
       );
@@ -745,6 +746,34 @@ export abstract class ItemContainer {
       this.refreshItems();
     }
     return this;
+  }
+
+  /**
+   * One id can sit in two stacks. When the given slot holds less than the amount asked for, takes the rest
+   * from the other stacks of the id: stacks with the same metadata first. A plain delete may then use any
+   * stack of the id. A move keeps to the same metadata and lowers the item's amount to what is really moved.
+   */
+  private takeFromOtherStacks(item: Item, slot: number, toContainer: ItemContainer): void {
+    const asked = this.items[slot];
+    if (asked === item || asked.getId() !== item.getId() || item.getAmount() <= asked.getAmount()) {
+      return;
+    }
+    const meta = JSON.stringify(asked.getMeta() ?? null);
+    let short = item.getAmount() - asked.getAmount();
+    for (const sameMetaOnly of toContainer != null ? [true] : [true, false]) {
+      for (const other of this.items) {
+        if (short <= 0 || other === asked || other.getId() !== item.getId() || other.getAmount() <= 0) continue;
+        if (sameMetaOnly && JSON.stringify(other.getMeta() ?? null) !== meta) continue;
+        const taken = Math.min(short, other.getAmount());
+        other.setAmount(other.getAmount() - taken);
+        short -= taken;
+        if (other.getAmount() <= 0) {
+          other.setId(-1);
+          other.setMeta(null);
+        }
+      }
+    }
+    if (short > 0) item.setAmount(item.getAmount() - short);
   }
 
   public deleteItemAny(optional?: Item[]) {

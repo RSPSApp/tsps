@@ -19,6 +19,8 @@ export class NpcAggression {
      * world NPC doesn't keep a logged-out player alive; getTarget() === player says which player it is.
      */
     private static readonly huntedAt = new WeakMap<NPC, { playerIndex: number; cycle: number }>();
+    /** By player index, the last cycle any hunter took them: past the hold there is nobody to look for. */
+    private static readonly lastHunted = new Map<number, number>();
 
     public static process(player: Player) {
         // Wiki (PJ timer): 8 ticks of single-way protection while a monster is attacking,
@@ -52,6 +54,8 @@ export class NpcAggression {
      */
     private static heldBySingleHunter(player: Player, npcs: NPC[]): boolean {
         const cycle = World.getProcessCycle();
+        const last = NpcAggression.lastHunted.get(player.getIndex());
+        if (last === undefined || cycle - last >= SINGLE_WAY_HOLD_TICKS) return false;
         for (const npc of npcs) {
             if (npc == null || npc.getHitpoints() <= 0 || npc.isMultiCombat() || npc.getCombat().getTarget() !== player) {
                 continue;
@@ -164,6 +168,7 @@ export class NpcAggression {
                     npc.getCombat().attack(player);
                     PluginManager.emitCustomEvent("npc:engaged", { npc, player });
                     NpcAggression.huntedAt.set(npc, { playerIndex: player.getIndex(), cycle: World.getProcessCycle() });
+                    NpcAggression.lastHunted.set(player.getIndex(), World.getProcessCycle());
                     // Any ordinary NPC that engages counts, even under multi rules: a hunter on
                     // a single tile next to the multi area must not join it this tick.
                     if (!npc.isMultiCombat()) {

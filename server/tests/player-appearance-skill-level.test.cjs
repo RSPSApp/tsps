@@ -10,6 +10,7 @@ Server.installProductionPathResolver();
 const { GameConstants } = require("../dist/game/GameConstants");
 const { appearanceSkillLevel, PlayerSession, SKILL_TOTAL_WORLD_FLAG } = require("../dist/net/PlayerSession");
 const { createPlayerSyncState } = require("../dist/net/protocol/ClientProtocol");
+const { SharedAppearances } = require("../dist/net/SharedAppearances");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { Animation } = require("../dist/game/model/Animation");
 const { Direction } = require("../dist/game/model/Direction");
@@ -93,4 +94,29 @@ test("a watcher is resent a known player's appearance only when it changes, and 
   assert.notEqual(block(first), known, "changed: built again");
   const second = visitor("secondactor");
   assert.notDeepEqual(block(second), block(first), "the next player with that index has their own name in it");
+});
+
+test("while a tick's frames are sent everyone gets the same appearance block, and the next tick its own", () => {
+  const viewer = (index) => {
+    const session = new PlayerSession(null);
+    const player = new Player(session, new Location(3200, 3200, 0));
+    player.setIndex(index);
+    session.setPlayer(player);
+    session.playerSyncState = createPlayerSyncState(index, { x: 3200, y: 3200, level: 0 });
+    return session;
+  };
+  const [one, two] = [viewer(1), viewer(2)];
+  const actor = new Player(null, new Location(3201, 3200, 0));
+  actor.setIndex(3);
+  actor.setUsername("sharedactor");
+  const seen = [];
+  SharedAppearances.during(() => { for (const session of [one, two]) seen.push(session.createPlayerView(actor)); });
+  assert.equal(seen[1].appearance, seen[0].appearance, "encoded once");
+  assert.ok(seen.every((view) => view.appearanceDirty), "and sent to both");
+  two.playerSyncState.lastTiles.set(3, { x: 3201, y: 3200, level: 0 });
+  actor.resetUpdating();
+  assert.equal(two.createPlayerView(actor).appearance, seen[0].appearance, "the second viewer remembers it as sent");
+  actor.setUsername("renamedactor");
+  actor.getUpdateFlag().flag(Flag.APPEARANCE);
+  SharedAppearances.during(() => assert.notDeepEqual(one.createPlayerView(actor).appearance, seen[0].appearance));
 });

@@ -54,7 +54,7 @@ export function setManagedMenus(next: MenuTransform | undefined): void {
  * menus, and their left-click/hover order, stay with the widget layer.
  */
 function reachesPlugins(context: MenuTransformContext): boolean {
-    if (context.surface !== "widget" || context.itemId > 0) return true;
+    if (context.surface !== "widget" || context.itemId >= 0) return true;
     const group = context.widgetId >>> 16;
     return context.menu && (group === STATS || group === CA_TASKS || group === QUESTLIST || group === BANKMAIN);
 }

@@ -185,6 +185,20 @@ function take(random = Math.random) {
   return { id: entry.id, amount };
 }
 
+/** Takes the entries `unwanted` picks out of the chest for good, in one write; whether any went. */
+function discard(unwanted) {
+  const now = current();
+  if (now.status !== "ok") return false;
+  const kept = now.chest.filter((entry) => !unwanted(entry));
+  if (kept.length === now.chest.length) return false;
+  try {
+    commit({ chest: kept, confirmed: now.confirmed });
+  } catch {
+    return false;
+  }
+  return true;
+}
+
 /** The chest has the account's offer and the player's save no longer does: the record can go. */
 function forget(account, confirmId) {
   const now = current();
@@ -203,4 +217,4 @@ function reset() {
   file = null;
 }
 
-module.exports = { CAPACITY, MAX_STACK, add, available, chest, configure, confirmedId, deposit, error, forget, reset, take, used };
+module.exports = { CAPACITY, MAX_STACK, add, available, chest, configure, confirmedId, deposit, discard, error, forget, reset, take, used };

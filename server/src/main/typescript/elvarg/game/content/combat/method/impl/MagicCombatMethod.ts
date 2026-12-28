@@ -42,6 +42,15 @@ function impactHeightOf(npcId: number, graphicId: number): number | undefined {
     return impactHeightByNpc.get(npcId) ?? impactHeightByGraphic.get(graphicId);
 }
 
+let standardBookSpellIds: Set<number> | undefined;
+/** Whether `spell` is in the standard book. A powered staff's own spell also answers NORMAL, but goes by the staff's item id. */
+function isStandardBookSpell(spell: CombatSpell): boolean {
+    if (spell.getSpellbook?.() !== MagicSpellbook.NORMAL) return false;
+    standardBookSpellIds ??= new Set((Object.values(getCombatSpells()) as any[])
+        .filter((entry) => entry?.getSpellbook?.() === MagicSpellbook.NORMAL).map((entry) => entry.spellId()));
+    return standardBookSpellIds.has(spell.spellId());
+}
+
 export class MagicCombatMethod extends CombatMethod {
 
     public static SPLASH_GRAPHIC = new Graphic(85, GraphicHeight.SPELL_IMPACT);
@@ -240,17 +249,17 @@ export class MagicCombatMethod extends CombatMethod {
 
     /**
      * The graphic a cast shows on `target`: its impact (or `swapped`, one content gave this cast), or its splash.
-     * A standard-book spell whose impact is at 124 shows both at the height live gives them on this monster
-     * (spell-impact-heights.json). No recording has another book's spell or a swapped impact (the Slayer's
+     * A standard-book spell splashes at the height live gives this monster (spell-impact-heights.json), and lands
+     * at it if its impact is at 124 elsewhere: Entangle, the god spells and Tele Block land at their own. No recording has another book's spell or a swapped impact (the Slayer's
      * staff (e)'s dart) on those monsters, so these keep their own height, as does everything on a player.
      */
     public static landingGraphic(target: Mobile, spell: CombatSpell, accurate: boolean, swapped?: Graphic | null): Graphic | null | undefined {
         const impact = spell.endGraphic();
         const graphic = accurate ? swapped ?? impact : spell.splashGraphic?.() ?? MagicCombatMethod.SPLASH_GRAPHIC;
-        if ((accurate && swapped) || impact?.height !== GraphicHeight.SPELL_IMPACT || !target?.isNpc?.()
-            || spell.getSpellbook?.() !== MagicSpellbook.NORMAL) return graphic;
-        const height = impactHeightOf(target.getAsNpc().getId(), impact.id);
-        return height === undefined ? graphic : Graphic.atHeight(graphic.id, height, graphic.delay);
+        if (accurate && (swapped || impact?.height !== GraphicHeight.SPELL_IMPACT)) return graphic;
+        if (!target?.isNpc?.() || !isStandardBookSpell(spell)) return graphic;
+        const height = impactHeightOf(target.getAsNpc().getId(), impact?.id ?? -1);
+        return height === undefined || !graphic ? graphic : Graphic.atHeight(graphic.id, height, graphic.delay);
     }
 
     private static queueProjectileGraphic(hit: PendingHit): void {

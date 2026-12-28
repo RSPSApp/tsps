@@ -149,10 +149,10 @@ test("a spell's impact and splash show at the monster's own recorded height, by 
       const graphic = accurate ? spotanim("waterbolt_impact") : spotanim("failedspell_impact");
       const hit = (visual) => ({
         getAttacker: () => ({ getHitpoints: () => 10, isPlayer: () => false }), getTarget: () => npc, isAccurate: () => accurate,
-        getTotalDamage: () => 0, getSpellContext: () => null, getQueuedImpact: () => ({}),
+        getTotalDamage: () => 0, getSpellContext: () => null, getQueuedImpact: () => ({ sound: true }),
         getSpell: () => ({
           getProjectileVisual: () => visual, endGraphic: () => spell.endGraphic(), getSpellbook: () => spell.getSpellbook(),
-          impactSound: () => null, spellId: () => -1, finishCast() {},
+          impactSound: () => null, spellId: () => spell.spellId(), finishCast() {},
         }),
       });
       MagicCombatMethod.queueProjectileGraphic(hit({ endCycleOffset: 66, soundQueued: true })); // sent at the cast
@@ -178,14 +178,24 @@ test("Confuse and Weaken land and splash at 200 on a monster and at 124 on a pla
   for (const name of ["CURSE", "WIND_STRIKE"]) assert.deepEqual(heights(name), [[124, 124], [248, 248], [124, 124]], name);
 });
 
+// The splash is one graphic for the whole book, and every recorded one on these monsters is at their own height.
+test("Entangle, the god spells and Tele Block splash at the monster's height and land at their own", () => {
+  for (const [name, own] of Object.entries({ ENTANGLE: 100, SARADOMIN_STRIKE: 128, CLAWS_OF_GUTHIX: 96, FLAMES_OF_ZAMORAK: 0, TELEBLOCK: 0 })) {
+    const heights = [5874, 15194, 2025].map((id) => landingHeights(CombatSpells[name], npcTarget(id)));
+    assert.deepEqual(heights, [[own, 248], [own, 20], [own, 124]], name);
+  }
+});
+
 // No recording has one of these on a black demon, a bull shark, an eagle ray or an osprey.
-test("only standard-book spells take the monster's height, not an Ancient or Arceuus spell or a swapped impact", () => {
+test("only standard-book spells take the monster's height, not an Ancient, Arceuus or powered staff's spell or a swapped impact", () => {
   const { MagicCombatMethod } = require("../dist/game/content/combat/method/impl/MagicCombatMethod");
   const { Graphic } = require("../dist/game/model/Graphic");
   for (const id of [5874, 15194, 15214, 15222]) {
     for (const name of ["SMOKE_RUSH", "SMOKE_BURST", "SMOKE_BLITZ", "SMOKE_BARRAGE"]) assert.deepEqual(landingHeights(CombatSpells[name], npcTarget(id)), [124, 124], name);
     assert.equal(landingHeights(CombatSpells.ICE_BARRAGE, npcTarget(id))[1], 124, "ICE_BARRAGE splash");
     assert.equal(landingHeights(CombatSpells.INFERIOR_DEMONBANE, npcTarget(id))[1], 124, "Arceuus splash");
+    const staff = Object.create(CombatSpells.WIND_STRIKE, { spellId: { value: () => 27275 } }); // Tumeken's shadow
+    assert.deepEqual(landingHeights(staff, npcTarget(id)), [124, 124], "powered staff");
     const white = Graphic.atHeight(spotanim("slayer_magicdart_enchanted_impact"), 124);
     assert.equal(MagicCombatMethod.landingGraphic(npcTarget(id), CombatSpells.MAGIC_DART, true, white), white);
   }

@@ -711,7 +711,7 @@ test("a boost that runs out during the work stops it, held or not, with no water
     ["RANGED", 1451, () => archer(t), shoot, [0, 3, 5], 6],
   ];
   // The Potions plugin's own decay, a minute after the last, on this tick.
-  const runOut = (f) => { for (const cycle of ["potions:boost-cycle", "potions:other-boost-cycle"]) f.player.setAttribute(cycle, 1); h.PM.emitPlayerProcess({ player: f.player }); };
+  const runOut = (f) => { f.player.setAttribute("potions:drain-timer", 25); f.player.setAttribute("potions:boost-cycle", 1); h.PM.emitCustomEvent("stats:restore-timer-sent", { player: f.player }); h.PM.emitPlayerProcess({ player: f.player }); };
   for (const [skill, bit, actorFor, start, waits, late] of works) {
     const current = (f) => f.player.getSkillManager().getCurrentLevel(h.core.Skill[skill]);
     for (const wait of [...waits, ...(late === null ? [] : [late])]) {

@@ -530,8 +530,8 @@ test("a pocket judged as it is picked: a boost that has run out, a last slot fil
     f.player.getSkillManager().setCurrentLevel(THIEVING, 30, false);
     const had = [coins(f), state(f).thieving];
     await pocket.start(f);
-    f.player.setAttribute("potions:other-boost-cycle", 1);
-    require("../plugins/items/Potions.plugin.js")._test.processBoostDecay(f.player);
+    f.player.setAttribute("potions:drain-timer", 25);
+    require("../plugins/items/Potions.plugin.js")._test.sendBoostDrainTimer({ player: f.player });
     assert.equal(f.player.getSkillManager().getCurrentLevel(THIEVING), 29, "run out");
     h.ticks(f, 6);
     assert.deepEqual([h.stage(f), coins(f), state(f).thieving], [6, ...had]);

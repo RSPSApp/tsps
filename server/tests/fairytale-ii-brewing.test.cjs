@@ -59,8 +59,8 @@ test("a Herblore boost that runs out between the click and the mix makes nothing
   const f = enter(t, { ...BREW, levels: { HERBLORE: 56 } });
   setLevel(f, "HERBLORE", 56, 57);
   await mix(f, "STAR_FLOWER", "VIAL_OF_WATER");
-  f.player.setAttribute("potions:other-boost-cycle", 1); // the boost's minute is up
-  require("../plugins/items/Potions.plugin.js")._test.processBoostDecay(f.player);
+  f.player.setAttribute("potions:drain-timer", 25); // the boost's minute is up
+  require("../plugins/items/Potions.plugin.js")._test.sendBoostDrainTimer({ player: f.player });
   assert.equal(f.player.getSkillManager().getCurrentLevel(core.Skill.HERBLORE), 56);
   h.tick(f);
   assert.deepEqual([h.stage(f), count(f, "STAR_FLOWER"), texts(f).at(-1)], [70, 1, "You need a Herblore level of 57 to mix this potion."]);

@@ -489,75 +489,87 @@ test("the minute cycle decays boosts one point toward base and leaves drains to 
   assert.equal(player.levels.get(Skill.HITPOINTS), 110, "hitpoints above base drop on the core's Hitpoints timer");
 });
 
-// Issue 10534. Wiki (Temporary skill boost): "combat skills are on a separate timer to non-combat skills". The 25
-// ticks between them are rsprox 550's (Slayer) and 820's (Mining).
-test("combat skills and the others drain on timers of their own, 25 ticks apart", (t) => {
-  let cycle = 900;
+/** A player whose restore timer is sent every 25 ticks from `from`; `run(to)` plays ticks and returns the drains. */
+function boostClockPlayer(t, from) {
+  let cycle = from;
   t.mock.method(require("../dist/game/World").World, "getProcessCycle", () => cycle);
   const player = createPlayer({ base: 80, current: 80 });
-  const scripts = [];
-  player.getPacketSender = () => ({ sendClientScript: (...args) => { scripts.push(args); } });
-  const COMBAT = [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC], OTHERS = [Skill.SLAYER, Skill.MINING];
-  for (const skill of [...COMBAT, ...OTHERS]) player.levels.set(skill, 85);
-  const drains = new Map([...COMBAT, ...OTHERS].map((skill) => [skill, []]));
+  const sent = [];
+  player.getPacketSender = () => ({ sendClientScript: (_id, _period, left) => { sent.push([cycle, left]); } });
   const run = (to) => {
+    const drains = [];
     for (; cycle <= to; cycle++) {
       const was = new Map(player.levels);
       if (cycle % 25 === 0) sendBoostDrainTimer({ player, remaining: ((1050 - cycle) % 100 + 100) % 100 || 100 });
       processBoostDecay(player);
-      for (const [skill, at] of drains) if (player.levels.get(skill) < was.get(skill)) at.push(cycle);
+      for (const [skill, level] of player.levels) if (level < was.get(skill)) drains.push([cycle, skill]);
     }
+    return drains;
   };
-  run(1090);
-  for (const skill of COMBAT) assert.deepEqual(drains.get(skill), [925, 1025]);
-  for (const skill of OTHERS) assert.deepEqual(drains.get(skill), [950, 1050]);
+  return { player, sent, run, relogAt: (at) => { saveAndLoad(player); resumeTimedEffects({ player }); cycle = at; } };
+}
 
-  // Preserve stretches each cycle by its own 50 ticks.
-  const { PrayerHandler } = core;
-  player.prayerActive[PrayerHandler.PRESERVE] = true;
-  notePreserveActivated({ player, prayerId: PrayerHandler.PRESERVE });
-  run(1350);
-  assert.deepEqual(drains.get(Skill.ATTACK).slice(2), [1175, 1325]);
-  assert.deepEqual(drains.get(Skill.MINING).slice(2), [1200, 1350]);
-
-  // Each keeps its own 15-second segment over a relog: at 1351 the cycles have 74 and 99 ticks left.
-  player.prayerActive[PrayerHandler.PRESERVE] = false;
-  player.setAttribute("potions:preserve-warm-at", 0);
-  const save = { attributes: {} };
-  pauseTimedEffects({ player, save });
-  assert.deepEqual([save.attributes["potions:boost-cycle-left"], save.attributes["potions:other-boost-cycle-left"]], [75 * 600, 100 * 600]);
-  for (const [key, value] of Object.entries(save.attributes)) player.setAttribute(key, value);
-  resumeTimedEffects({ player });
-  cycle = 2000;
-  run(2100);
-  assert.deepEqual([drains.get(Skill.ATTACK).at(-1), drains.get(Skill.MINING).at(-1)], [2075, 2100]);
+// Issue 10534. Wiki (Temporary skill boost): "combat skills are on a separate timer to non-combat skills". Live drains
+// the others as the "Boosts draining" countdown wraps to a full period (rsprox.net 820, Mining at 3225 and 4325).
+test("a boosted skill that is not a combat one drains as the countdown wraps, 75 to 100 ticks after the boost", (t) => {
+  const f = boostClockPlayer(t, 900);
+  assert.deepEqual(f.run(909), []);
+  f.player.levels.set(Skill.MINING, 83);
+  assert.deepEqual(f.run(1300), [[1000, Skill.MINING], [1100, Skill.MINING], [1200, Skill.MINING]]);
+  assert.deepEqual(f.sent.slice(0, 7), [[900, 100], [925, 75], [950, 50], [975, 25], [1000, 100], [1025, 75], [1050, 50]]);
+  assert.deepEqual(f.sent.slice(-5), [[1200, 100], [1225, 100], [1250, 100], [1275, 100], [1300, 100]], "nothing is boosted after 1200");
+  f.player.levels.set(Skill.SLAYER, 82);
+  assert.deepEqual(f.run(1400), [[1400, Skill.SLAYER]], "a new boost starts the countdown again");
 });
 
-test("a save from before the second timer starts it 25 ticks after the combat skills' segment", (t) => {
-  let cycle = 2000;
-  t.mock.method(require("../dist/game/World").World, "getProcessCycle", () => cycle);
-  for (const [saved, other] of [[25, 50], [75, 100], [100, 25], [150, 75]]) {
-    const player = createPlayer({ base: 80, current: 80 });
-    player.getPacketSender = () => ({ sendClientScript() {} });
-    player.setAttribute("potions:boost-cycle-left", saved * 600);
-    sendBoostDrainTimer({ player, remaining: 100 });
-    assert.deepEqual(["potions:boost-cycle", "potions:other-boost-cycle"].map((key) => player.getAttribute(key) / 600 - cycle), [saved, other]);
+test("combat skills keep their own cycle, and another skill's boost joins the countdown they started", (t) => {
+  const f = boostClockPlayer(t, 900);
+  for (const skill of [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC]) f.player.levels.set(skill, 85);
+  f.run(960); // the countdown started at 900 (75), 925 (50), 950 (25)
+  f.player.levels.set(Skill.MINING, 83);
+  const drains = f.run(1125);
+  assert.deepEqual(drains.filter(([, skill]) => skill === Skill.MINING).map(([at]) => at), [975, 1075]);
+  for (const combat of [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC]) {
+    assert.deepEqual(drains.filter(([, skill]) => skill === combat).map(([at]) => at), [1025, 1125]);
   }
 });
 
-test("the overlay's drain timer counts a boost of either kind, and ends with the last one", (t) => {
-  const now = tickClock(t);
-  const player = createPlayer({ base: 80, current: 80 });
-  const scripts = [];
-  player.getPacketSender = () => ({ sendClientScript: (...args) => { scripts.push(args); } });
-  player.levels.set(Skill.MINING, 81);
-  player.setAttribute("potions:boost-cycle", now());
-  player.setAttribute("potions:other-boost-cycle", now() + 15_000);
-  sendBoostDrainTimer({ player });
-  assert.deepEqual(scripts.pop(), [4518, 100, 75], "the combat skills' drain leaves a Mining boost");
-  player.setAttribute("potions:other-boost-cycle", now());
-  sendBoostDrainTimer({ player });
-  assert.deepEqual(scripts.pop(), [4518, 100, 100], "its last point drains this tick");
+test("with Preserve on the other skills drain every 150 ticks, and turning it off is no wrap", (t) => {
+  const { PrayerHandler } = core;
+  const f = boostClockPlayer(t, 900);
+  f.player.levels.set(Skill.MINING, 85);
+  f.player.prayerActive[PrayerHandler.PRESERVE] = true;
+  notePreserveActivated({ player: f.player, prayerId: PrayerHandler.PRESERVE });
+  assert.deepEqual(f.run(1175), [[1025, Skill.MINING], [1175, Skill.MINING]]);
+  f.player.prayerActive[PrayerHandler.PRESERVE] = false;
+  const drains = f.run(1400);
+  assert.ok(drains[0][0] >= 1275 && drains[0][0] <= 1325, `a full countdown after the last drain, not at once: ${drains}`);
+});
+
+// rsprox.com 703 to 704 to 705: the last send before each logout reads 25 and so does the login's; Mining, boosted to
+// 64, is 63 at the wrap 25 ticks into 705.
+test("a login repeats the countdown's last value and drains nothing itself", (t) => {
+  const f = boostClockPlayer(t, 900);
+  f.player.levels.set(Skill.MINING, 83);
+  assert.deepEqual(f.run(960), []);
+  assert.deepEqual(f.sent.at(-1), [950, 25]);
+  for (const at of [2000, 3000]) {
+    f.relogAt(at);
+    assert.deepEqual(f.run(at + 10), []);
+    assert.deepEqual(f.sent.at(-1), [at, 25]);
+  }
+  assert.deepEqual(f.run(3030), [[3025, Skill.MINING]]);
+});
+
+test("where an area holds boosts the other skills' countdown waits too", (t) => {
+  const f = boostClockPlayer(t, 900);
+  f.player.levels.set(Skill.MINING, 83);
+  f.run(960);
+  f.player.boostsHeld = true;
+  assert.deepEqual(f.run(1360), []);
+  assert.deepEqual(f.sent.at(-1), [1350, 100]);
+  f.player.boostsHeld = false;
+  assert.deepEqual(f.run(1380), [[1375, Skill.MINING]]);
 });
 
 test("Preserve stretches the boost cycle to 90 seconds once it has been on for 15", (t) => {
@@ -825,7 +837,10 @@ test("a relog mid-countdown keeps the drain timer's phase, and the phase is save
   resumeTimedEffects({ player });
   cycle = 200;
   sendBoostDrainTimer({ player, remaining: 50 });
-  assert.deepEqual(scripts.pop(), [4518, 100, 25], "the countdown goes on from 50, not a fresh 75");
+  assert.deepEqual(scripts.pop(), [4518, 100, 50], "the login repeats the 50, not a fresh 75 (rsprox.com 197 to 203)");
+  cycle = 225;
+  sendBoostDrainTimer({ player, remaining: 25 });
+  assert.deepEqual(scripts.pop(), [4518, 100, 25], "and goes on from it");
 });
 
 // rsprox_transcripts/239/04288.txt [7725]: the last boosted point drains and 4518 reads [100,100].

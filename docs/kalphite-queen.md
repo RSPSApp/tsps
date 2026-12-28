@@ -106,6 +106,7 @@ starts over when they leave and come back), and rsprox 227/00095 and 227/01864, 
   climb down (tick 5098) and lit once they are back up (tick 5110).
 - Look-inside counts the shared room for an Ironman and the public chamber for anyone else.
 - Her kill in either room counts for the Hard Desert Diary, which counts no other kill in a private area.
+- The Kalphite Queen row of `::teleports` takes an Ironman to the top of the tunnel, not into the public chamber (ours).
 
 Ours: the shared room closes and the braziers go out 500 ticks after the last Ironman leaves, the five minutes the Wiki
 gives for the Queen's reset. A grave from either room, and a login after a logout there, is at the top of the tunnel.

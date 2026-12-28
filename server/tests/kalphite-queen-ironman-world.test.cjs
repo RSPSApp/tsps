@@ -77,3 +77,17 @@ test("no other kill in an Ironman room, nor the Queen's in another private area,
   dead(core.NpcIdentifiers.KALPHITE_QUEEN_2, room);
   assert.deepEqual(tasks, ["kill-the-kalphite-queen"]);
 });
+
+for (const [mode, lands] of [["none", [3508, 9494, 0]], ["ironman", TOP], ["ultimate", TOP]]) {
+  test(`the Kalphite Queen row of ::teleports, ${mode === "none" ? "a normal player" : mode}`, async (t) => {
+    const { GROUP_ID, ROW_UIDS, OP, Destinations } = require("../plugins/interface/TeleportInterface.plugin")._test;
+    const player = actor(t, mode, [3222, 3218, 0]);
+    api.emitCustomEvent("teleports:open", { player, parts: ["teleports"] });
+    world.tick(1);
+    await world.click(player, GROUP_ID, ROW_UIDS[0] & 0xffff, Destinations.byKey("kalphite-queen").id, { op: OP.TELEPORT });
+    assert.ok(world.until(() => at(player)[0] !== 3222, 20), player.messages.at(-1));
+    world.tick(3);
+    assert.deepEqual(at(player), lands);
+    assert.equal(player.getPrivateArea() ?? null, null);
+  });
+}

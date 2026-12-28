@@ -731,6 +731,8 @@
       "name": "Kalphite Queen",
       "tab": "bosses",
       "group": "Bosses",
+      "live": "kalphite-queen:teleport-destination",
+      "unavailable": "The Kalphite Queen's chamber is unavailable.",
       "tile": [
         3508,
         9494,

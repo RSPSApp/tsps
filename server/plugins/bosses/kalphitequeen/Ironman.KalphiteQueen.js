@@ -170,6 +170,11 @@ function onLogin(event) {
   if (isIronman(player) && !player.getPrivateArea() && inChamber(player.getLocation())) player.moveTo(new core.Location(...OUTSIDE));
 }
 
+/** The ::teleports row: an Ironman lands at the top of the tunnel, where their two ways down are; anyone else on the row's tile. */
+function teleportDestination(request) {
+  if (request.player && isIronman(request.player)) request.tile = [...OUTSIDE];
+}
+
 function grave(request) {
   if (roomOf(request.player)) request.tile = { x: OUTSIDE[0], y: OUTSIDE[1], z: OUTSIDE[2] };
 }
@@ -181,6 +186,7 @@ function attach(pluginApi) {
   api.onPlayerLogin(onLogin);
   api.onCustomEvent("ironman:mode-changed", sendAccess);
   api.onCustomEvent("gravestones:grave-location", grave);
+  api.onCustomEvent("kalphite-queen:teleport-destination", teleportDestination);
   api.onNpcDeath(onDeath);
 }
 

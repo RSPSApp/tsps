@@ -1370,6 +1370,21 @@ test('escaped Castle-labyrinth reverse route returns to the landing and keeps th
   assert.equal(refinery.tombPassage(labExit), true, 'lab Entry maps back to the landing source tile');
   assert.deepEqual([p2.getLocation().getX(), p2.getLocation().getY(), p2.getLocation().getZ()], [3166, 7577, 0]);
 
+  // A sentinel orb pulsing on the player says so in red (rsprox 4288 t2730, t2769).
+  p2.attrs.set(PROGRESS, { started: true, phase: 'fight', killed: [] });
+  const orbHits = [];
+  p2.getCombat = () => ({ reset: noop, getHitQueue: () => ({ addPendingDamage: (hits) => orbHits.push(...hits) }) });
+  const sentinel = { getId: () => N.VYREWATCH_SENTINEL_17, getLocation: () => new core.Location(3178, 7460, 0), getMaxHitpoints: () => 100 };
+  area.cast.set("sentinel", sentinel);
+  area.orbs.push({ object: { getLocation: () => p2.getLocation() }, expires: area.ticks + 20, pulse: area.ticks });
+  const messagesBefore = p2.messages.length;
+  area.process(p2);
+  assert.ok(orbHits.length >= 1, 'the pulse hit the player');
+  assert.ok(p2.messages.slice(messagesBefore).includes("<col=ff3045>You're badly hurt by the exploding blood orb!</col>"), `orb line: ${p2.messages.slice(messagesBefore)}`);
+  area.cast.delete("sentinel");
+  area.orbs.length = 0;
+  p2.attrs.set(PROGRESS, { started: true, phase: 'escaped', killed: [0, 1, 2, 3, 4] });
+
   // Other phases keep the old gates.
   const p3 = player('Recovery3');
   p3.getCombat = () => ({ reset: noop });

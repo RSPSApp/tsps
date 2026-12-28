@@ -232,6 +232,7 @@ module.exports = function registerRefinery(api, getQuestStage) {
       const hit = new HitDamage(4, HitMask.RED);
       if (source) hit.setSource(source);
       area.player.getCombat().getHitQueue().addPendingDamage([hit]);
+      area.player.sendMessage("<col=ff3045>You're badly hurt by the exploding blood orb!</col>");
     }
   }
 

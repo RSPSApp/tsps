@@ -6646,21 +6646,21 @@
           "wiki": "https://oldschool.runescape.wiki/w/Sailing",
           "implementedIn": [
             "server/plugins/skills/sailing/Sailing.plugin.js",
-            "server/plugins/skills/sailing/Helm.plugin.js",
-            "server/plugins/skills/sailing/Gangplank.plugin.js",
-            "server/plugins/skills/sailing/Shipwright.plugin.js",
-            "server/plugins/skills/sailing/Shipyard.plugin.js",
-            "server/plugins/skills/sailing/ShipyardFacilities.plugin.js",
-            "server/plugins/skills/sailing/BoatSelection.plugin.js",
-            "server/plugins/skills/sailing/CargoHold.plugin.js",
-            "server/plugins/skills/sailing/Salvaging.plugin.js",
+            "server/plugins/skills/sailing/Helm.Sailing.js",
+            "server/plugins/skills/sailing/Gangplank.Sailing.js",
+            "server/plugins/skills/sailing/Shipwright.Sailing.js",
+            "server/plugins/skills/sailing/Shipyard.Sailing.js",
+            "server/plugins/skills/sailing/ShipyardFacilities.Sailing.js",
+            "server/plugins/skills/sailing/BoatSelection.Sailing.js",
+            "server/plugins/skills/sailing/CargoHold.Sailing.js",
+            "server/plugins/skills/sailing/Salvaging.Sailing.js",
             "server/plugins/skills/sailing/Rapids.Sailing.js",
             "server/plugins/skills/sailing/Sidepanel.Sailing.js",
             "server/src/main/typescript/elvarg/game/content/sailing/Boat.ts",
             "server/src/main/typescript/elvarg/game/content/sailing/Sailing.ts",
             "server/tests/sailing.test.cjs",
             "docs/sailing-osrs-reference.md",
-            "server/plugins/skills/sailing/BoatTeleport.plugin.js",
+            "server/plugins/skills/sailing/BoatTeleport.Sailing.js",
             "docs/port-tasks.md",
             "docs/interaction-modes.md",
             "client/game/InteractionModes.ts",
@@ -6674,7 +6674,6 @@
             "server/tests/sailing-shoals.test.cjs",
             "server/plugins/skills/sailing/Castaway.Sailing.js",
             "server/plugins/skills/sailing/ClueTurtle.Sailing.js",
-            "server/plugins/skills/sailing/Gangplank.Sailing.js",
             "server/tests/sailing-castaway.test.cjs",
             "server/tests/sailing-deck-first-click.test.cjs",
             "server/plugins/skills/sailing/GiantClam.Sailing.js",
@@ -6698,7 +6697,6 @@
             "server/plugins/skills/sailing/seacombat/Effects.SeaCombat.js",
             "server/plugins/combat/Burns.plugin.js",
             "server/tests/sea-combat-special-balls.test.cjs",
-            "server/plugins/skills/sailing/Shipyard.Sailing.js",
             "server/plugins/interface/SkillGuide.plugin.js",
             "server/plugins/interface/skillguide/BoatMaterials.SkillGuide.js",
             "server/tests/skill-guide.test.cjs",
@@ -39401,7 +39399,7 @@
           "implementedIn": [
             "server/plugins/quests/quests/PryingTimes.Quest.js",
             "server/plugins/quests/QuestRuntime.js",
-            "server/plugins/skills/sailing/PortTasks.plugin.js",
+            "server/plugins/skills/sailing/PortTasks.Sailing.js",
             "server/tests/port-tasks.test.cjs",
             "server/tests/quest-plugins.test.cjs",
             "server/tests/prying-times-journal.test.cjs"
@@ -68768,7 +68766,6 @@
             "server/plugins/minigames/bountyhunter/data/crater.json",
             "server/plugins/items/LootKeys.plugin.js",
             "server/tests/bounty-hunter.test.cjs",
-            "server/tests/bounty-hunter-bots.test.cjs",
             "server/tests/bounty-hunter-rewards.test.cjs",
             "server/tests/bounty-hunter-pvp-death-items.test.cjs",
             "server/tests/bounty-hunter-bot-kills.test.cjs",
@@ -78123,7 +78120,7 @@
           },
           "wiki": "https://oldschool.runescape.wiki/w/Barracuda_Trials",
           "implementedIn": [
-            "server/plugins/skills/sailing/BarracudaTrials.plugin.js",
+            "server/plugins/skills/sailing/BarracudaTrials.Sailing.js",
             "server/plugins/skills/sailing/barracudatrials/Common.BarracudaTrials.js",
             "server/plugins/skills/sailing/barracudatrials/Cutscene.BarracudaTrials.js",
             "server/plugins/skills/sailing/barracudatrials/Dev.BarracudaTrials.js",
@@ -93638,7 +93635,7 @@
           },
           "wiki": "https://oldschool.runescape.wiki/w/Raging_Echoes_League/Areas",
           "implementedIn": [
-            "server/plugins/modes/LeagueAreaUnlocks.plugin.js",
+            "server/plugins/modes/AreaUnlocks.LeagueMode.js",
             "server/plugins/modes/leagueareas/Commands.LeagueAreaUnlocks.js",
             "server/plugins/modes/leagueareas/Common.LeagueAreaUnlocks.js",
             "server/plugins/modes/leagueareas/Enforcement.LeagueAreaUnlocks.js",
@@ -93821,7 +93818,7 @@
           },
           "wiki": "https://oldschool.runescape.wiki/w/Raging_Echoes_League/Combat_Masteries",
           "implementedIn": [
-            "server/plugins/modes/LeagueCombatMasteries.plugin.js",
+            "server/plugins/modes/CombatMasteries.LeagueMode.js",
             "server/plugins/modes/leaguemasteries/AttackRate.LeagueCombatMasteries.js",
             "server/plugins/modes/leaguemasteries/Commands.LeagueCombatMasteries.js",
             "server/plugins/modes/leaguemasteries/Common.LeagueCombatMasteries.js",
@@ -93994,7 +93991,7 @@
           },
           "wiki": "https://oldschool.runescape.wiki/w/League_Points",
           "implementedIn": [
-            "server/plugins/modes/LeaguePoints.plugin.js",
+            "server/plugins/modes/Points.LeagueMode.js",
             "server/plugins/modes/league/Rewards.LeagueMode.js",
             "server/plugins/modes/league/Panels.LeagueMode.js",
             "server/tests/league-points.test.cjs",
@@ -94152,7 +94149,7 @@
           },
           "wiki": "https://oldschool.runescape.wiki/w/Demonic_Pacts_League/Demonic_Pacts",
           "implementedIn": [
-            "server/plugins/modes/LeaguePacts.plugin.js",
+            "server/plugins/modes/Pacts.LeagueMode.js",
             "server/plugins/modes/leaguepacts/Commands.LeaguePacts.js",
             "server/plugins/modes/leaguepacts/Common.LeaguePacts.js",
             "server/plugins/modes/leaguepacts/General.LeaguePacts.js",
@@ -96181,9 +96178,7 @@
             "server/plugins/modes/pvp/PresetsWidget.PvpMode.js",
             "server/src/main/typescript/elvarg/game/definition/WorldDefinition.ts",
             "server/src/main/typescript/elvarg/game/model/teleportation/TeleportHandler.ts",
-            "server/data/definitions/world.json",
-            "server/tests/pvp-retreat.test.cjs",
-            "server/docs/bot-combat-training.md"
+            "server/data/definitions/world.json"
           ],
           "devNotes": [
             "Task 0 and task 3 are marked done because the PvP-world core already exists, but not in PvpMode.plugin.js: WorldDefinition.hasGlobalWorldTag(\"pvp\") (WorldDefinition.ts:200) drives Wilderness.plugin.js, which applies the +15 PVP_WORLD_ATTACK_RANGE (Wilderness.plugin.js:48) and mounts the pvp_icons overlay (interface 90), and TeleportHandler.ts:112 blocks teleports above level 20.",
@@ -108769,7 +108764,6 @@
             "server/plugins/items/Food.plugin.js",
             "server/plugins/items/LootKeys.plugin.js",
             "server/data/definitions/item-gameplay.json",
-            "server/tests/pvp-f2p-eat.test.cjs",
             "server/tests/food-effects.test.cjs",
             "server/plugins/items/data/food.json",
             "server/tests/inedible-items.test.cjs"
@@ -109817,8 +109811,7 @@
             "server/tests/rune-pouch.test.cjs",
             "docs/rune-pouch.md",
             "server/plugins/combat/EnchantedBolts.plugin.js",
-            "server/plugins/items/SeekingArrows.plugin.js",
-            "client/game/plugins/runepouch/RunePouchPlugin.ts"
+            "server/plugins/items/SeekingArrows.plugin.js"
           ],
           "devNotes": [
             "This is core-engine, not a plugin (plugin null). Runes are consumed in Spell.canCast: itemsRequired() supplies the Item list, inventory.containsAllItem gates the cast, and inventory.deletes(item) removes itemsToConsume. onSpellRuneBypass lets ElementalStaves.plugin.js supply matching element runes for free; the Staff of the dead 1/8 rune negate is hardcoded at Spell.ts:106 and should move behind a hook if touched.",
@@ -115895,7 +115888,7 @@
           "implementedIn": [
             "server/plugins/areas/Keldagrim.plugin.js",
             "server/plugins/areas/Rellekka.plugin.js",
-            "server/plugins/skills/sailing/Gangplank.plugin.js",
+            "server/plugins/skills/sailing/Gangplank.Sailing.js",
             "server/plugins/world/BarnabyFerry.plugin.js",
             "server/tests/barnaby-ferry.test.cjs",
             "server/plugins/interface/MinigameTeleports.plugin.js",
@@ -117957,12 +117950,6 @@
             "server/src/main/typescript/elvarg/game/entity/impl/player/Player.ts",
             "server/src/main/typescript/elvarg/game/entity/impl/player/persistence/PlayerSave.ts",
             "server/plugins/persistence/SqlitePlayerPersistence.plugin.js",
-            "client/game/plugins/bank/BankConfig.ts",
-            "client/game/plugins/bank/BankPlugin.ts",
-            "client/game/plugins/bank/LICENSE",
-            "client/game/plugins/bank/README.md",
-            "client/game/plugins/bank/bankValue.ts",
-            "client/tests/bank-value.test.ts",
             "server/plugins/interface/BankSettings.plugin.js",
             "server/plugins/interface/banksettings/PotionStorage.BankSettings.js",
             "server/plugins/interface/banksettings/DepositLocks.BankSettings.js",
@@ -127013,13 +127000,11 @@
           "implementedIn": [
             "client/common/ui/gameframeLayout.ts",
             "client/game/widgets/gameframePanes.ts",
-            "client/game/plugins/gameframe317/GameFrame317Plugin.ts",
             "client/tests/gameframe-panes.test.ts",
             "server/plugins/interface/Settings.plugin.js",
             "client/game/useSubscribedGameState.ts",
             "client/tests/game-container-sidebar-lifecycle.test.ts",
-            "client/game/useResponsiveGameframe.ts",
-            "client/game/plugins/statustimer/TimersPlugin.ts"
+            "client/game/useResponsiveGameframe.ts"
           ],
           "devNotes": [
             "Recent work (9446898e, 0c2f9e87, 4cc98580, 2762bf82, 14d4339b, 8f153529): fixed 317 frame and resizable layouts, persisted layout choice with interface remapping, pressed/hover 317 chat stones, and forcing a layout from world.json on login; covered by client/tests/gameframe-panes.test.ts.",
@@ -127368,8 +127353,6 @@
             "client/widgets/menu/utils.ts",
             "client/game/OsrsClient.ts",
             "client/tests/widget-menu-use.test.ts",
-            "client/game/plugins/inventorytags/InventoryTagsPlugin.ts",
-            "client/game/plugins/xptracker/XpTrackerPlugin.ts",
             "server/tests/interface-stop-action.test.cjs",
             "docs/interface-interruption.md"
           ],
@@ -127540,12 +127523,7 @@
             "client/widgets/custom/CustomInterfaceRuntime.ts",
             "server/plugins/interface/CustomShops.plugin.js",
             "server/plugins/objects/BankBooths.plugin.js",
-            "server/plugins/interface/GrandExchange.plugin.js",
-            "client/game/plugins/bank/BankConfig.ts",
-            "client/game/plugins/bank/BankPlugin.ts",
-            "client/game/plugins/bank/LICENSE",
-            "client/game/plugins/bank/README.md",
-            "client/game/plugins/bank/bankValue.ts"
+            "server/plugins/interface/GrandExchange.plugin.js"
           ],
           "devNotes": [
             "Bank storage/packets live in client/network/serverConnection/outgoing/bank.ts; the bank widget group is cache-defined and quantity overlays are client-side.",
@@ -127927,19 +127905,6 @@
             "client/game/widgets/widgetActionHandlers.ts",
             "client/rs/prayer/prayers.ts",
             "docs/interaction-modes.md",
-            "client/game/plugins/combatlevel/CombatLevel.ts",
-            "client/game/plugins/combatlevel/CombatLevelConfig.ts",
-            "client/game/plugins/combatlevel/CombatLevelOverlay.ts",
-            "client/game/plugins/combatlevel/CombatLevelPlugin.ts",
-            "client/game/plugins/combatlevel/LICENSE.txt",
-            "client/game/plugins/itemstats/ItemStatsConfig.ts",
-            "client/game/plugins/itemstats/ItemStatsPlugin.ts",
-            "client/game/plugins/itemstats/README.md",
-            "client/game/plugins/itemstats/consumableStats.ts",
-            "client/game/plugins/itemstats/foodStats.ts",
-            "client/game/plugins/itemstats/itemStats.ts",
-            "client/game/plugins/itemstats/itemStatsPresentation.ts",
-            "client/game/plugins/itemstats/tooltipPosition.ts",
             "docs/attack-options.md"
           ],
           "devNotes": [
@@ -128761,7 +128726,6 @@
             "client/tests/mobile-chat-viewport.test.ts",
             "docs/mobile-controls.md",
             "client/game/useResponsiveGameframe.ts",
-            "client/game/plugins/statustimer/TimersPlugin.ts",
             "client/game/InputManager.ts",
             "client/game/OsrsClient.ts",
             "client/game/widgets/input/widgetKeyboardInput.ts",
@@ -128936,19 +128900,6 @@
             "client/common/ui/gameframeLayout.ts",
             "client/game/OsrsClient.ts",
             "docs/settings.md",
-            "client/game/plugins/idlenotifier/IdleNotifierConfig.ts",
-            "client/game/plugins/idlenotifier/IdleNotifierPlugin.ts",
-            "client/game/plugins/idlenotifier/README.md",
-            "client/game/plugins/idlenotifier/idleAnimations.ts",
-            "client/game/plugins/implings/Impling.ts",
-            "client/game/plugins/implings/ImplingSpawn.ts",
-            "client/game/plugins/implings/ImplingsConfig.ts",
-            "client/game/plugins/implings/ImplingsOverlay.ts",
-            "client/game/plugins/implings/ImplingsPlugin.ts",
-            "client/game/plugins/implings/README.md",
-            "client/game/plugins/statustimer/StatusTimerOverlay.css",
-            "client/game/plugins/statustimer/StatusTimerOverlay.tsx",
-            "client/game/plugins/statustimer/TimersPlugin.ts",
             "server/tests/settings-quest-list-button.test.cjs"
           ],
           "devNotes": [

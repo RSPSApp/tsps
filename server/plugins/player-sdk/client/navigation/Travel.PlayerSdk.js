@@ -116,13 +116,21 @@ function createTravel(core) {
   // Collision as the player's client knows it: its scene's, and the cache map's beyond (ClientCollision).
   const flagsOf = (p) => {
     const known = require("../mirror/ClientCollision.PlayerSdk").flagsFor(p, { RegionManager, World });
-    // An instance lies where the map has no squares: there the scene alone says what is floor.
-    const base = p && inInstance(p) ? require("../mirror/ClientCollision.PlayerSdk").sceneBase(p, { World }) : null;
-    const flags = (x, y, z) => {
-      if (base) return x >= base.baseX && x < base.baseX + 104 && y >= base.baseY && y < base.baseY + 104 ? known(x, y, z) : BLOCKED;
+    const onMap = (x, y) => {
       const region = (x >> 6) * 256 + (y >> 6);
       if (!regions.has(region)) regions.set(region, RegionManager.getRegion(x, y) !== undefined);
-      return regions.get(region) ? known(x, y, z) : BLOCKED;
+      return regions.get(region);
+    };
+    // An instance lies where the map has no squares: there the scene alone says what is floor, and past it the map a straight copy is of.
+    const pastScene = p && inInstance(p) ? require("../mirror/ClientCollision.PlayerSdk").mapPastScene(p, { RegionManager, World }) : null;
+    const base = p && inInstance(p) ? require("../mirror/ClientCollision.PlayerSdk").sceneBase(p, { World }) : null;
+    const flags = (x, y, z) => {
+      if (base) {
+        if (x >= base.baseX && x < base.baseX + 104 && y >= base.baseY && y < base.baseY + 104) return known(x, y, z);
+        const source = pastScene?.(x, y);
+        return source && onMap(source.x, source.y) ? known(x, y, z) : BLOCKED;
+      }
+      return onMap(x, y) ? known(x, y, z) : BLOCKED;
     };
     flags.opened = () => known.opened?.() ?? [];
     return flags;
@@ -143,6 +151,13 @@ function createTravel(core) {
     // the map has none there, so a shut door was a wall (Elemental Workshop II's mind doors).
     if (p && inInstance(p)) {
       const scene = require("../mirror/ClientView.PlayerSdk").track(p, World).scene;
+      const pastScene = require("../mirror/ClientCollision.PlayerSdk").mapPastScene(p, { RegionManager, World });
+      const doorOf = (loc) => {
+        const definition = loc.id < 0 ? null : ObjectDefinition.forPlayer(loc.id, vars);
+        const name = definition?.getName?.() ?? "";
+        const option = Doors.passName(definition?.getInteractions?.(), name);
+        return Doors.isDoor(name, loc.type) && option ? { type: "map-door", menu: `${option} ${name}`, id: loc.id, object: { x: loc.x, y: loc.y, z: loc.z } } : null;
+      };
       let shut = null;
       return (x, y, z) => {
         if (!shut) {
@@ -151,13 +166,19 @@ function createTravel(core) {
           vars = Doors.clientVars(p, World, CacheDefinitions);
           const own = require("../mirror/ClientScene.PlayerSdk").ownTile(p);
           for (const loc of require("../mirror/ClientWorld.PlayerSdk").locsAround(core, scene, own, 52, scene.region).values()) {
-            const definition = loc.id < 0 ? null : ObjectDefinition.forPlayer(loc.id, vars);
-            const name = definition?.getName?.() ?? "";
-            const option = Doors.passName(definition?.getInteractions?.(), name);
-            if (Doors.isDoor(name, loc.type) && option) shut.set(key(loc.x, loc.y, loc.z), { type: "map-door", menu: `${option} ${name}`, id: loc.id, object: { x: loc.x, y: loc.y, z: loc.z } });
+            const door = doorOf(loc);
+            if (door) shut.set(key(loc.x, loc.y, loc.z), door);
           }
         }
-        return shut.get(key(x, y, z)) ?? null;
+        const source = pastScene?.(x, y);
+        if (!source) return shut.get(key(x, y, z)) ?? null;
+        // Past the scene of a straight copy: the doors of the map it copies.
+        RegionManager.getClipping(source.x, source.y, z, null);
+        for (const object of RegionManager.mapObjectsAt(source.x, source.y, z)) {
+          const door = doorOf({ id: object.getId(), type: object.getType(), x, y, z });
+          if (door) return door;
+        }
+        return null;
       };
     }
     return (x, y, z) => {

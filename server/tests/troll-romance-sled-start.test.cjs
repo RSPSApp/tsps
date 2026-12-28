@@ -106,6 +106,20 @@ test("the second ride's last two tiles are at walking speed too (b42dff9d t2275,
   assert.deepEqual(paces, [[0, "2785,3770"], [26, "2794,3719"]]);
 });
 
+test("each ride turns back to the clicked slope (rsprox 243/923733 t2018, 243/923509 t5921, t5974)", async (t) => {
+  for (const [slope, faceTick] of [[FIRST, 19], [SECOND, 27]]) {
+    const f = rider(t, slope.beside);
+    await tick(f, 3);
+    await click(f, slope.slope);
+    const faces = [];
+    const face = f.player.setPositionToFace.bind(f.player);
+    f.player.setPositionToFace = (tile) => { if (tile) faces.push([f.tick, tile.getX(), tile.getY()]); return face(tile); };
+    const start = f.tick + 1;
+    await tick(f, faceTick + 2);
+    assert.deepEqual(faces.at(-1), [start + faceTick, ...slope.slope]);
+  }
+});
+
 test("two clicks in one tick, and more on the way down, are one ride", async (t) => {
   const f = rider(t, FIRST.beside);
   await tick(f, 3);

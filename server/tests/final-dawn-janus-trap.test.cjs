@@ -118,6 +118,7 @@ test("the talk is had in the house; the screen goes dark on its last line and th
   assert.deepEqual(tile(f), HALL);
   assert.equal(varbit(f, MINIMAP), 2);
   assert.equal(varbit(f, CUTSCENE), 1);
+  assert.deepEqual([varbit(f, 4606), varbit(f, 17775)], [3, 2], "the field of view and the roofs with it, as in every other cutscene");
   assert.deepEqual(since(f, f.songs, f.from), [[2, TRACK, SONG_FADES]]);
   assert.deepEqual(actors(f).map((npc) => [npc.getId(), ...tile(f, npc)]).sort(),
     [[DOG, 1645, 3097, 0], [JANUS, 1648, 3104, 0], [VIBIA, 1649, 3092, 0]]);

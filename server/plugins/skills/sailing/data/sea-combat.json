@@ -29,7 +29,7 @@
   ],
   "creatures": [
     { "npc": 15175, "dead": 15176, "name": "Drink troll queen", "reach": 6, "impactHeight": 20 },
-    { "npc": 15194, "dead": 15195, "name": "Bull shark", "reach": 1, "impactHeight": 20, "bountyXp": 3465 },
+    { "npc": 15194, "dead": 15195, "name": "Bull shark", "follows": true, "reach": 1, "impactHeight": 20, "bountyXp": 3465 },
     { "npc": 15196, "dead": 15197, "name": "Hammerhead shark", "reach": 1, "impactHeight": 20, "bountyXp": 8800 },
     { "npc": 15198, "dead": 15199, "name": "Tiger shark", "reach": 1, "impactHeight": 20, "bountyXp": 19910 },
     { "npc": 15200, "dead": 15201, "name": "Great white shark", "reach": 1, "impactHeight": 20, "bountyXp": 40370 },

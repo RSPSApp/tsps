@@ -808,7 +808,7 @@ export class MovementQueue {
         }
         // The "full" flag is collision like a wall's: a diagonal step needs both tiles it
         // cuts past free as well, so a player can't slip between two Castle Wars barricades
-        // (issue 1929). The NPC flag stays destination-only for NPCs.
+        // (issue 1929).
         const dx = next.getX() - source.getX();
         const dy = next.getY() - source.getY();
         if (this.character.isPlayer() && dx !== 0 && dy !== 0) {
@@ -819,7 +819,21 @@ export class MovementQueue {
                 return false;
             }
         }
-        return true;
+        return !this.isCornerHeld(source, dx, dy);
+    }
+
+    /**
+     * An NPC or player holding a tile a diagonal step cuts past stops a size-1 NPC, as a wall there would: it goes
+     * round (rsprox 243/923272 ticks 990-996). A larger NPC's step reads no tile outside its next footprint, and pets
+     * cut past both. Counts in docs/entity-collision.md, "Corners".
+     */
+    private isCornerHeld(source: Location, dx: number, dy: number): boolean {
+        if (dx === 0 || dy === 0 || !this.character.isNpc() || this.character.getSize() !== 1
+            || this.character.getAsNpc().isPet()) {
+            return false;
+        }
+        return this.isDynamicallyOccupied(source.transform(dx, 0), source)
+            || this.isDynamicallyOccupied(source.transform(0, dy), source);
     }
 
     /**

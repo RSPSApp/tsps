@@ -60,7 +60,9 @@ function tellSafeZone(player) {
 
 function showOverlays(player, shown) {
   const sender = player.getPacketSender();
-  sender.sendInterfaceDisplayState(PVP_BLOCK_UID, !shown).sendInterfaceDisplayState(PVP_SAFE_UID, !shown);
+  // On the way out the skull and safe icons are the Wilderness plugin's again: a Deadman world has them up everywhere.
+  if (shown) sender.sendInterfaceDisplayState(PVP_BLOCK_UID, false).sendInterfaceDisplayState(PVP_SAFE_UID, false);
+  else Ferox.api?.emitCustomEvent?.("pvp-icons:remount", { player });
   sender.sendVarbit(PVP_AREA_VARBIT, shown ? 1 : 0);
   // sendPlayerOption, not the legacy sendInteractionOption (a no-op for this client).
   sender.sendPlayerOption(ATTACK_OPTION_SLOT, shown ? "Attack" : "", shown);

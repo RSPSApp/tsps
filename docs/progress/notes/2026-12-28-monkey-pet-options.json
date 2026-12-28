@@ -1,0 +1,11 @@
+{
+  "item": "Quests/Monkey Madness II",
+  "note": "2026-12-28, branch fix/monkey-pet-options: the Crash Site monkey's Transform makes its six forms at 100, 250, 500, 1,000, 1,500 and 2,000 Ape Atoll Agility Course laps and fills their collection log slots, Lap-count tells the laps, and Release asks with live's note (Wiki, Monkey (Monkey Madness II), revision 15419191, and its transcript, 15004494). So the Princely monkey can now be obtained. Ours: the menu is the shared list, and laps done before the quest count, as they already do for Bobawu. No recording has any of the options. Task statuses unchanged.",
+  "implementedIn": [
+    "docs/scenery-search.md",
+    "server/plugins/interface/data/destroy-notes.json",
+    "server/plugins/items/MonkeyBackpacks.plugin.js",
+    "server/plugins/skills/Agility.plugin.js",
+    "server/tests/monkey-backpacks.test.cjs"
+  ]
+}

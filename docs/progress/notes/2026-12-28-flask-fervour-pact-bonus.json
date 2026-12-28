@@ -1,0 +1,9 @@
+{
+  "item": "Leagues/Relics",
+  "note": "2026-12-28, branch fix/flask-fervour-pact-bonus: the Demonic Pact that adds 1% of your defence bonuses to recoil and Thorns style effects now adds it to each Flask of Fervour explosion on a monster, where the explosions ignored it. Sources: the item's Wiki page, and Leagues VI recordings rsprox 237/01158 (59 a hit without the pact, 71 with it, base Prayer 99), 237/01156 (67 at 92, beside Thorns hits of 15), 237/04067 (70, Thorns 14) and 238/04190 (69, Thorns 13). The reduced hit stays 9, as 237/01156 tick 29567 shows with the pact on. Verified by server/tests/league-relic-combat-credit.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/leaguerelics/FlaskOfFervour.LeagueRelics.js",
+    "server/plugins/modes/leaguepacts/Melee.LeaguePacts.js",
+    "server/tests/league-relic-combat-credit.test.cjs"
+  ]
+}

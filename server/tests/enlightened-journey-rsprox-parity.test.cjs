@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
 const h = require("./quest-capture-harness.cjs");
+const { MODES, ownSong } = require("./helpers/own-song.cjs");
 const { encodePlaySong, encodePlayJingle } = require("../dist/net/protocol/ClientProtocol");
 
 const AUGUSTE = 4715;
@@ -74,6 +75,19 @@ for (const [name, stage, items, picks, last] of [
     h.ticks(f, 20);
     assert.deepEqual(f.music.map(([, kind, id]) => [kind, id]), [["song", entrana]], "once");
     assert.equal(f.music[0][0], cleared[0], "with the fade's overlay closing (ticks 1374, 1427)");
+  });
+}
+
+for (const mode of MODES) {
+  test(`a test flight leaves the player's own song on in ${mode} mode`, async (t) => {
+    const f = actor(t, { stage: 20, items: [I.ORIGAMI_BALLOON] });
+    h.ticks(f, 3);
+    const check = ownSong(f.player, mode);
+    await h.talk(f, h.spawn(f, AUGUSTE, AUGUSTE_AT));
+    await playTo(f, "We're doomed.");
+    await h.continueLine(f);
+    h.ticks(f, 20);
+    check(TEST_JINGLE);
   });
 }
 

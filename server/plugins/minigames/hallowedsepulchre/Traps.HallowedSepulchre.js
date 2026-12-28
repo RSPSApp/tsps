@@ -78,7 +78,7 @@ function buildFires(floor, found) {
   const statues = scan(found, floor <= 2 ? fire.active12 : fire.tiered);
   const blasts = new Map(scan(found, [fire.blast]).map((b) => [tileKey(...b.tile), b]));
   const groups = new Map((fire.groups[String(floor)] ?? []).map(([x, y, z, g]) => [tileKey(x, y, z), g]));
-  const [period, a, b] = fire.cycle[String(floor)];
+  const [shared, a, b] = fire.cycle[String(floor)];
   const tier = T().fireTier[String(floor)];
   const fires = [];
   for (const statue of statues) {
@@ -90,7 +90,9 @@ function buildFires(floor, found) {
     const along = statue.face % 2 === 0 ? [0, 1] : [1, 0];
     const tiles = [0, 1, 2].map((i) => [bx + along[0] * i, by + along[1] * i, sz]);
     const group = floor <= 2 ? "A" : groups.get(tileKey(sx, sy, sz)) ?? "X";
-    const readies = group === "A" ? [a] : group === "B" ? [b] : [a, b];
+    const own = (fire.own[String(floor)] ?? []).find((row) => inRect(blast.tile, row.blasts));
+    const period = own?.period ?? shared;
+    const readies = own ? (bx % 2 === 0 ? own.even : own.odd) : group === "A" ? [a] : group === "B" ? [b] : [a, b];
     fires.push({ statue: statue.object, blast: blast.object, tiles, keys: new Set(tiles.map((t) => tileKey(...t))), period, readies, tier, at: statue.tile });
   }
   return fires;

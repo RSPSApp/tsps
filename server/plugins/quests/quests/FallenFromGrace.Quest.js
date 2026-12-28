@@ -891,6 +891,18 @@ module.exports = function registerFallenFromGraceQuest(api) {
     return true;
   }
 
+  /** The rocks by the monolith give the notebook back once it was found, the quest done or not (Wiki, Rocks (Scrawled notebook)). */
+  function handleNotebookRocks(event) {
+    const { player, objectId, clickType, definition } = event;
+    if (objectId !== NOTEBOOK_ROCKS_OBJECT_ID || definition?.getInteractions?.()?.[clickType - 1] !== "Search") return false;
+    if (quest.getStage(player) < STAGE_NOTEBOOK && !quest.isComplete(player)) return false;
+    event.handled = true;
+    // Both lines are ours: no recording found searches the rocks again.
+    if (held(player, SCRAWLED_NOTEBOOK_ITEM_ID)) player.sendMessage("You search the rocks, but find nothing of interest.");
+    else if (give(player, SCRAWLED_NOTEBOOK_ITEM_ID)) player.sendMessage("You search the rocks and find the notebook.");
+    return true;
+  }
+
   function handleTent(event) {
     const { player, objectId } = event;
     if (objectId !== TENT_OBJECT_ID) return false;
@@ -1133,6 +1145,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
     if (handleCathedralDoor(event)) return;
     if (handleCaveEntrance(event)) return;
     if (handleMonolith(event)) return;
+    if (handleNotebookRocks(event)) return;
     if (handleTent(event)) return;
     if (handleChest(event)) return;
     if (handleBookcase(event)) return;

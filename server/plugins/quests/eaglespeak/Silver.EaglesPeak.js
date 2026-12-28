@@ -48,6 +48,8 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
    */
   const STUMBLE = Object.freeze({ landing: [1971, 4880, 2], back: -2, startCycle: 90, endCycle: 120, ticks: 5 });
   const DROP_TILE = Object.freeze([1971, 4885, 2]);
+  /** Threaten is its third option, answered from up to five tiles away: the furthest recorded. */
+  const THREATEN = Object.freeze({ option: 3, range: 5 });
   const OPENING_TILE = Object.freeze([1971, 4886, 2]);
   const CAMERA = Object.freeze({ move: [1964, 4886, 600], look: [1970, 4883, 100] });
   /** The kebbit's escape (t1293-1299): a tile a tick from where it stands to the tunnel's mouth. */
@@ -239,6 +241,11 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
     return inRoom(event.player) && event.npc && liveKebbit(scene) === event.npc ? scene : null;
   }
 
+  /** Live answers Threaten from the opening's tile, without walking up to it (rsprox 243/921668 t17746-17747). */
+  function reachKebbit(event) {
+    if (event.npcId === NPC.KEBBIT && event.clickType === THREATEN.option) event.range = THREATEN.range;
+  }
+
   /** "Hey, give me that!" overhead and in the chatbox, the stare's box and the menu (t1273-1286). */
   function threaten(event) {
     const scene = ownKebbit(event);
@@ -371,6 +378,7 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
   api.onObjectInteraction("Stone pedestal", { Inspect: inspectPedestal });
   api.onObjectInteraction("Rocks", { Inspect: inspectRock });
   api.onObjectInteraction("Opening", { Inspect: inspectOpening });
+  api.onNpcRoute(reachKebbit);
   api.onNpcInteraction("Kebbit", { Threaten: threaten });
   api.onNpcDeath(handleDeath);
 

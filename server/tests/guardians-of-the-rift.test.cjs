@@ -1812,6 +1812,26 @@ test('the abyssal lantern\'s bonus runes come with a guardian essence craft, its
   assert.equal(player.xpBySkill.Runecrafting, 65, 'no experience for them');
 });
 
+test("the Raiments of the Eye's bonus runes come with a guardian essence craft, without experience or stones", (t) => {
+  const Raiments = require('../plugins/skills/runecrafting/Raiments.Runecrafting');
+  // The outfit itself, read off the worn items, is runecrafting-raiments.test.cjs's.
+  t.mock.method(Raiments, 'bonusRunes', (_player, runes) => Raiments.bonusFor(runes, 4));
+  const player = fakePlayer('Raiments');
+  attackPhase(player);
+  player.inventory.adds(Shared.obj(Shared.ITEM.ESSENCE), 10);
+  STACKABLE.add(557);
+  player.__gotrTrip = EARTH;
+  const receipts = [];
+  const success = hooks.custom['runecrafting:success'];
+  hooks.custom['runecrafting:success'] = [...(success ?? []), (event) => receipts.push(event)];
+  t.after(() => { hooks.custom['runecrafting:success'] = success; });
+  assert.equal(claimed(player, Shared.loc(EARTH.altar), 'Craft-rune'), true);
+  assert.equal(player.inventory.getAmount(557), 64, '40, and 60% more');
+  assert.deepEqual([receipts[0].runeAmount, receipts[0].bonusRunes], [64, 24]);
+  assert.equal(player.inventory.getAmount(Shared.obj(Shared.ITEM.ELEMENTAL_STONE)), 10);
+  assert.equal(player.xpBySkill.Runecrafting, 65);
+});
+
 test('Craft-rune with no essence still charges an uncharged cell, and upgrades a weaker one', () => {
   const player = fakePlayer();
   attackPhase(player);

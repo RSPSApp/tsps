@@ -131,6 +131,17 @@ function sounds(player, entries) {
   for (const [id, delay] of entries)
     sound(player, id, delay);
 }
+/** Her own hit sound, an area sound at her centre, once on every tick she takes a hit of any kind: on all 55 in rsprox
+ * 226/01703 and all 34 in 229/911000 (normal worlds), rebounds (1703, 15848 and 15849) and the killing blow (16244)
+ * included. Also on hits of 0 (3285, 3299). */
+function bossHitSound(fight) {
+  const now = api.core.World.getProcessCycle();
+  if (fight.hitSoundTick === now)
+    return;
+  fight.hitSoundTick = now;
+  const at = api.core.Projectile.centreOf(fight.boss), [id, range] = data.sounds.bossHitArea;
+  fight.player.getPacketSender().sendAreaSound(id, at.getX(), at.getY(), at.getZ(), 1, 0, range);
+}
 function graphicAt(player, id, x, y, delay = 0) {
   const graphic = new api.core.Graphic(id);
   graphic.delay = delay;
@@ -187,4 +198,4 @@ module.exports = { data, init, get api() {
     return api;
   }, get core() {
     return api.core;
-  }, later, awakenedStats, formsOf, location, random, protectedFrom, damage, meleeDamage, cancelDamage, remove, sync, fragment, sessions, sessionOf, inBounds, sound, sounds, graphicAt, models, messageBox, objectBox, travel, INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, AWAKENED_KILLS_ATTRIBUTE, BEST_ATTRIBUTE, DEATHS_ATTRIBUTE, MONSTER };
+  }, later, awakenedStats, formsOf, location, random, protectedFrom, damage, meleeDamage, cancelDamage, remove, sync, fragment, sessions, sessionOf, inBounds, sound, sounds, graphicAt, bossHitSound, models, messageBox, objectBox, travel, INSIDE_ATTRIBUTE, KILLS_ATTRIBUTE, AWAKENED_KILLS_ATTRIBUTE, BEST_ATTRIBUTE, DEATHS_ATTRIBUTE, MONSTER };

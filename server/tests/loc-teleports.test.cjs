@@ -1415,6 +1415,22 @@ test("a Climb that Ladders would ask about goes the captured way: the Arceuus li
   assert.deepEqual([visit.player.getLocation().getX(), visit.player.getLocation().getY()], [1608, 3819]);
 });
 
+// rsprox 231/3063 t4197 and 231/3062 t1148 (20 cycles); the crystal shortcut's five in 13 crawls.
+test("the Haunted Mine's cart tunnels hold the crawl as long as live does", () => {
+  const delays = { 4913: 20, 4914: 20, 4915: 20, 4920: 20, 4921: 20, 15830: 20, 29332: 5, 29333: 5 };
+  for (const [id, delay] of Object.entries(delays)) {
+    const entry = data.locs.find((loc) => loc.id === Number(id));
+    const visit = explorer([...entry.to]);
+    const played = [];
+    visit.player.performAnimation = (animation) => played.push([animation.getId(), animation.getDelay()]);
+    const event = { player: visit.player, object: locAt(entry.id, entry.x, entry.y, entry.z), objectId: entry.id, clickType: 1, handled: false };
+    hooks.object(event);
+    assert.equal(event.handled, true);
+    runTicks(visit, 6);
+    assert.deepEqual(played, [[844, delay]], entry.name);
+  }
+});
+
 test("the Hunter Guild stairs fade as captured and land where live OSRS does, both ways", () => {
   // Captured (226/1695, 237/4002): the fade out two ticks after arriving, the minimap off a tick
   // later, the move on tick 4, the fade back in a tick after it, the overlay closed two ticks on.

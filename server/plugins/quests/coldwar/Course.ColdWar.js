@@ -75,6 +75,11 @@ module.exports = function createCourse(api, ids, { stage, inSuit }) {
 
   // ------------------------------------------------------------------ 1. the crusher pool
 
+  /** Out of the pool by a death or a teleport: the swim stays in the water. */
+  function leaveSwim(player) {
+    if (player.getRenderAnimations() === SWIM && !inPool(at(player))) player.setRenderAnimations(null);
+  }
+
   function moved(player) {
     const location = at(player);
     if (location.getZ() === 1 && LEDGE.some(([x, y]) => x === location.getX() && y === location.getY())) {
@@ -85,7 +90,7 @@ module.exports = function createCourse(api, ids, { stage, inSuit }) {
       startCrushers();
       return;
     }
-    if (!inPool(location)) return;
+    if (!inPool(location)) return leaveSwim(player);
     if (location.getX() === POOL_EXIT[0] && location.getY() === POOL_EXIT[1]) {
       player.setRenderAnimations(null);
       player.moveTo(new Location(...FIRST_STONE));
@@ -350,5 +355,5 @@ module.exports = function createCourse(api, ids, { stage, inSuit }) {
     });
   }
 
-  return { objectClick, register, getState, setState, moved, LAPS_ATTRIBUTE, XP };
+  return { objectClick, register, getState, setState, moved, leaveSwim, LAPS_ATTRIBUTE, XP };
 };

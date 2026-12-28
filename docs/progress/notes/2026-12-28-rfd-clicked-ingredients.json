@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Recipe for Disaster",
+  "note": "2026-12-28, fix/rfd-clicked-ingredients: Slicing the red banana, grinding the Tchiki nuts, stuffing the snake and shaking the fruit blast took the first copy of an ingredient in the pack, not the one clicked. They now take the clicked slot, as the quest's other recipes already do. Verified by the `rfd-*` and `recipe-for-disaster*` test files: 182 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/RecipeForDisaster.Quest.js",
+    "server/tests/rfd-clicked-ingredients.test.cjs"
+  ]
+}

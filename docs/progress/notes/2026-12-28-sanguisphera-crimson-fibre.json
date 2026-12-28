@@ -1,0 +1,31 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-28, branch fix/sanguisphera-crimson-fibre: a killed crimson or radiant sanguisphera in the Scar now drops its fibre where it died, for the player alone and for 200 ticks, and the player takes it from the ground, as rsprox 226/1703 shows (drops at ticks 5633, 5638, 5642, 5686, 5705 and 5733). The game's loot notification names it (\"Untradeable drop: Crimson fibre\"), so it follows the player's own loot notification settings. Before, the fibre went straight into the bag with a line of our own, \"The crimson sanguisphera leaves a crimson fibre.\". This closes what 2026-12-26-dt2-sanguisphera-blood-spell.json left. A fibre left to disappear is not the end: with no sphere left, entering that part of the Scar again brings spheres for the veins not yet repaired. Still not as live: 1703 brings a new sphere right after a kill, and ours does not. Verified by server/tests/quest-plugins.test.cjs (the Desert Treasure II tests). Not tested in game. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "sanguisphera-crimson-fibre",
+        "name": "The crimson fibre on the ground",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "1703",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-31",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Killed sanguispheras drop the fibre for the player alone (t5633, t5638, t5642, t5686, t5705, t5733)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1703"
+          }
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/plugins/quests/quests/DesertTreasureII.Quest.js",
+    "server/tests/quest-plugins.test.cjs"
+  ]
+}

@@ -6,7 +6,8 @@ const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
-const ENTRANCE = 56636, STAGE_CRYPT = 46, STAGE_WAVES = 47, STAGE_WAVES_END = 50, WAVES = 6;
+const CULTISTS = new Set([14401, 14402, 14403, 14404, 14405, 14406, 14407, 14408]);
+const ENTRANCE = 56636, STAGE_CRYPT = 46, STAGE_WAVES = 47, STAGE_WAVES_WON = 48, STAGE_WAVES_END = 50, WAVES = 6;
 const FIRST = ["1310,9356", "1312,9356", "1314,9355", "1315,9353"], SOUTH_WAY = new Set(["1311,9346", "1312,9346"]);
 // Beside the hall's east wall: a wave placed round a player here puts a cultist into it.
 const BY_THE_WALL = [1329, 9355, 2];
@@ -17,7 +18,7 @@ before(async () => {
 });
 after(() => h.teardown());
 
-const cultists = (f) => [...h.core.World.getNpcs()].filter((npc) => [14401, 14407].includes(npc?.getId?.())
+const cultists = (f) => [...h.core.World.getNpcs()].filter((npc) => CULTISTS.has(npc?.getId?.())
   && npc.getPrivateArea() === f.player.getPrivateArea() && npc.getHitpoints() > 0);
 const tile = (npc) => `${npc.getSpawnPosition().getX()},${npc.getSpawnPosition().getY()}`;
 const kill = (f, npc) => {
@@ -42,13 +43,13 @@ test("each wave of cultists comes from its recorded tiles, never out of a wall b
     assert.deepEqual(now.map(tile).filter((at) => !SOUTH_WAY.has(at)), [], `wave ${wave}`);
   }
   for (const npc of cultists(f)) kill(f, npc);
-  for (let i = 0; i < 20 && h.stage(f) !== STAGE_WAVES_END; i++) h.tick(f);
-  assert.equal(h.stage(f), STAGE_WAVES_END);
+  for (let i = 0; i < 20 && h.stage(f) !== STAGE_WAVES_WON; i++) h.tick(f);
+  assert.equal(h.stage(f), STAGE_WAVES_WON);
 });
 
 const OUTSIDE = [1306, 3036, 0], IN_HALL = [1331, 9353, 2], ENNIUS = 14331, WAVE = "the-final-dawn:wave";
 const STAGE_ENNIUS = 51, STAGE_ENNIUS_DEAD = 52;
-const everyCultist = (f) => [...h.core.World.getNpcs()].filter((npc) => [14401, 14407].includes(npc?.getId?.())
+const everyCultist = (f) => [...h.core.World.getNpcs()].filter((npc) => CULTISTS.has(npc?.getId?.())
   && npc.getOwner?.() === f.player && npc.isRegistered() && npc.getHitpoints() > 0);
 const enter = async (f) => {
   await h.dispatch(f, { type: "object_option", id: ENTRANCE, x: 1305, y: 3033, clickType: 1 });
@@ -60,6 +61,33 @@ function saved(t, stage, at, wave = 1) {
   for (let i = 0; i < 3; i++) h.tick(f);
   return f;
 }
+// rsprox 3128 (2273-2447) and 1162 (9590-9660), the same by weapon in both: [melee, magic, ranged] of each wave.
+const BY_WEAPON = [[4, 0, 0], [3, 0, 0], [2, 0, 1], [2, 1, 1], [2, 1, 1], [2, 2, 0]];
+const byWeapon = (npcs) => [[14401, 14404], [14405, 14406], [14407, 14408]]
+  .map(([from, to]) => npcs.filter((npc) => npc.getId() >= from && npc.getId() <= to).length);
+
+test("each wave has its recorded brawlers, conjurers and archers", (t) => {
+  for (let wave = 1; wave <= WAVES; wave++) {
+    const f = saved(t, STAGE_WAVES, IN_HALL, wave);
+    assert.deepEqual(byWeapon(everyCultist(f)), BY_WEAPON[wave - 1], `wave ${wave}`);
+    if (wave === 1) assert.deepEqual(everyCultist(f).map((npc) => npc.getId()).sort(), [14401, 14402, 14403, 14404]);
+  }
+});
+
+test("a conjurer casts Fire Blast at the player, for eight at most", (t) => {
+  const f = saved(t, STAGE_WAVES, IN_HALL, WAVES);
+  const mage = everyCultist(f).find((npc) => [14405, 14406].includes(npc.getId()));
+  const { CombatFactory, CombatSpells, MagicCombatMethod } = h.core;
+  const method = CombatFactory.getMethod(mage);
+  method.start(mage, f.player);
+  const spell = mage.getCombat().getCastSpell();
+  assert.equal(spell.spellId(), CombatSpells.FIRE_BLAST.spellId());
+  assert.equal(spell.maximumHit(), 8);
+  assert.equal(spell.castAnimation().getId(), 11423);
+  assert.equal(MagicCombatMethod.hitDelay(mage, f.player, spell), 3);
+  assert.equal(method.attackSpeed(mage), 5);
+});
+
 /** In the hall's own scene with one wave of `count`, every cultist in it. */
 function inAssault(f, count) {
   assert.equal(f.player.getLocation().getZ(), 2, "in the hall");
@@ -74,8 +102,8 @@ test("a login outside places no cultists; the entrance leads back to the saved w
   await enter(f);
   inAssault(f, 4);
   for (const npc of cultists(f)) kill(f, npc);
-  for (let i = 0; i < 20 && h.stage(f) !== STAGE_WAVES_END; i++) h.tick(f);
-  assert.equal(h.stage(f), STAGE_WAVES_END);
+  for (let i = 0; i < 20 && h.stage(f) !== STAGE_WAVES_WON; i++) h.tick(f);
+  assert.equal(h.stage(f), STAGE_WAVES_WON);
 });
 
 test("a player the first wave killed goes back in to that wave, once", async (t) => {
@@ -114,7 +142,8 @@ for (const [where, at] of [["outside", OUTSIDE], ["in the hall", IN_HALL]]) {
       const f = saved(t, stage, at);
       if (at === OUTSIDE) await enter(f);
       assert.equal(f.player.getLocation().getZ(), 2);
-      assert.ok(h.shown(f), `somebody speaks at ${stage}`);
+      for (let i = 0; i < 12 && !h.shown(f)?.text; i++) h.tick(f);
+      assert.ok(h.shown(f)?.text, `somebody speaks at ${stage}`);
     }
   });
   test(`left ${where} during his fight, Ennius is there again`, async (t) => {
@@ -148,7 +177,7 @@ test("a logout looks only at the player's own NPCs, not at every one in the worl
 const ALLIES = ["14395@1313,9355", "14396@1314,9353", "14397@1309,9356", "14398@1315,9355", "14399@1312,9357",
   "14400@1316,9353", "14457@1309,9361", "14458@1312,9366", "14459@1306,9358"];
 const allies = (f) => [...h.core.World.getNpcs()].filter((npc) => npc?.isRegistered?.() && npc.getId() >= 14395
-  && npc.getId() <= 14459 && npc.getId() !== 14401 && npc.getId() !== 14407 && npc.getPrivateArea() === f.player.getPrivateArea())
+  && npc.getId() <= 14459 && !CULTISTS.has(npc.getId()) && npc.getPrivateArea() === f.player.getPrivateArea())
   .map((npc) => `${npc.getId()}@${tile(npc)}`).sort();
 const texts = (f) => f.messages.map((m) => m.text);
 
@@ -172,10 +201,11 @@ test("the hall's defenders stand with the player, and each wave is announced as 
     for (let i = 0; i < 20 && !cultists(f).length && h.stage(f) === STAGE_WAVES; i++) h.tick(f);
     if (wave <= WAVES) assert.ok(texts(f).includes(`<col=ff3045>Wave: ${wave}/6`), `wave ${wave}`);
   }
-  assert.equal(h.stage(f), STAGE_WAVES_END);
+  assert.equal(h.stage(f), STAGE_WAVES_WON);
   assert.equal(texts(f).filter((text) => text === shout).length, 1, "shouted once");
   assert.ok(!texts(f).includes("Another wave of cultists charges in!"));
-  assert.deepEqual(allies(f), ALLIES.filter((ally) => ally.startsWith("1445")));
+  for (let i = 0; i < 2; i++) h.tick(f); // they go as the screen is dark
+  assert.deepEqual(allies(f).filter((ally) => ALLIES.includes(ally)), ALLIES.filter((ally) => ally.startsWith("1445")));
 });
 
 // 03128 ticks 2511, 2617-3104 and 3235: the kualti stand in the hall after the waves, through Ennius and the talk after.

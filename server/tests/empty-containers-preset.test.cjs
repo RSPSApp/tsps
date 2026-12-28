@@ -57,3 +57,33 @@ test("damiana water and damiana tea empty back to a bowl (Scrambled!)", (t) => {
     assert.equal(p.getInventory().getItems()[slot]?.getId(), I.BOWL);
   }
 });
+
+test("burnt stew, curry, gnomebowl, egg, onion and mushroom give their bowl or mould back (Wiki)", async (t) => {
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setIndex(8945); p.setUsername("empty8945"); p.setRegistered(true); p.setAttribute("bot-skip-persistence", true);
+  t.after(() => p.setRegistered(false));
+  const connection = new ClientConnection(channel);
+  connection.player = p;
+  const said = [];
+  t.mock.method(p.getPacketSender(), "sendTypedMessage", (type, line) => { said.push([type, line]); return p.getPacketSender(); });
+  const foods = [
+    [I.BURNT_STEW, "Empty Bowl", I.BOWL, "You remove the burnt stew from the bowl."],
+    [I.BURNT_CURRY, "Empty Bowl", I.BOWL, "You remove the burnt curry from the bowl."],
+    [I.BURNT_GNOMEBOWL, "Empty Bowl", I.GNOMEBOWL_MOULD, "You remove the burnt gnomebowl from the mould."],
+    [I.BURNT_EGG, "Empty", I.BOWL, "You remove the burnt egg from the bowl."],
+    [I.BURNT_ONION, "Empty", I.BOWL, "You remove the burnt onion from the bowl."],
+    [I.BURNT_MUSHROOM, "Empty", I.BOWL, "You remove the burnt mushroom from the bowl."],
+  ];
+  const widgetId = core.CacheDefinitions.getComponentId("inventory:items");
+  for (const [slot, [itemId]] of foods.entries()) p.getInventory().setItem(slot, new core.Item(itemId, 1));
+  for (const [slot, [itemId, option, left, line]] of foods.entries()) {
+    assert.ok(core.CacheDefinitions.getItem(itemId).inventoryActions.includes(option), `${itemId} has ${option}`);
+    await connection.dispatch([{ type: "inventory_action", slot, itemId, widgetId, option }]);
+    connection.processTurnPackets();
+    assert.equal(p.getInventory().getItems()[slot]?.getId(), left, line);
+    assert.deepEqual(said.at(-1), [core.ChatType.SPAM, line]);
+  }
+  assert.equal(p.getInventory().getFreeSlots(), 28 - foods.length, "one for one");
+});

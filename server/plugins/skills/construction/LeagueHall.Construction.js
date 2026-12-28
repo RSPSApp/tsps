@@ -1,6 +1,8 @@
 "use strict";
 
-const { api, Animation, CacheDefinitions, CountdownTask, Item, ItemIdentifiers, TaskManager } = require("./Core.Construction");
+const {
+  api, Animation, CacheDefinitions, CountdownTask, DialogueChainBuilder, Item, ItemIdentifiers, ItemStatementDialogue, PlayerDialogue, TaskManager,
+} = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
 const Menu = require("./Menu.Construction");
@@ -42,6 +44,24 @@ const STAND_TYPE = {
 const TRAILBLAZER_RUG = "TRAILBLAZER_RUG";
 const TRAILBLAZER_LOCS = Array.from({ length: 24 }, (_, i) => Ids.loc(`poh_leaguehall_rug_trailblazer_${String(i + 1).padStart(2, "0")}`));
 const TRAILBLAZER_INSPECT = "A rug released as a reward from Leagues II - Trailblazer, purchased from the League Rewards Shop for 5,000 League Points.";
+/** Inspect on the statue space's pieces: the box's item, its words as sent and the look (rsprox 229/701 ticks 248, 852 and 542). */
+const STATUES = {
+  LEAGUE_STATUE: {
+    item: Ids.obj("poh_leaguehall_statue_simple"), seq: Ids.seq("vm_painting_ponder_var_2"),
+    text: "A statue built from limestone depicting a relic hunter<br>from <col=000080>Leagues II - Trailblazer<col=000000>.",
+  },
+  ORNATE_LEAGUE_STATUE: {
+    item: Ids.obj("poh_leaguehall_statue_decorative"), seq: Ids.seq("vm_painting_ponder"),
+    text: "An ornate statue built from marble and gold leaf<br>depicting a relic hunter from <col=000080>Leagues II - Trailblazer<col=000000>.",
+  },
+  TRAILBLAZER_GLOBE: {
+    item: Ids.obj("trailblazer_statue"), seq: Ids.seq("vm_painting_ponder_var_2"),
+    text: "A globe released as a reward from <col=000080>Leagues II -<br><col=000080>Trailblazer<col=000000>, purchased from the League Rewards Shop<br><col=000000>for <col=000080>4,000 League Points<col=000000>.",
+  },
+};
+/** Spin-globe (rsprox 229/701 ticks 640, 749 and 750): the globe turns and the player says so, without moving. */
+const GLOBE_SPIN = Ids.seq("globe_spin");
+const GLOBE_LINE = ["Oh... It spins!", Ids.seq("chatshock1")];
 const PICK_UP = Ids.seq("human_pickuptable");
 const INSPECT = Ids.seq("vm_display_case_ponder");
 const OPEN_CASE = Ids.seq("human_openhighcupboard");
@@ -486,10 +506,24 @@ function inspectDisplay(event, found) {
     showBox(event.player, TRAILBLAZER_INSPECT);
     return true;
   }
+  const statue = STATUES[furniture.buildableKey];
+  if (statue) {
+    event.player.performAnimation(new Animation(statue.seq));
+    event.player.getDialogueManager().startDialogues(
+      new DialogueChainBuilder().add(new ItemStatementDialogue(0, statue.item, statue.text)));
+    return true;
+  }
   const kind = kindOf(furniture);
   if (!kind) return false;
   event.player.performAnimation(new Animation(INSPECT));
   showBox(event.player, furniture.leagueDisplay ? filledInspect(kind, furniture.leagueDisplay) : emptyInspect(kind));
+  return true;
+}
+
+function spinGlobe(event, { house, furniture }) {
+  if (furniture.buildableKey !== "TRAILBLAZER_GLOBE") return false;
+  for (const occupant of house.getPlayers()) occupant.getPacketSender().sendObjectAnimation(event.object, new Animation(GLOBE_SPIN));
+  event.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, ...GLOBE_LINE)));
   return true;
 }
 
@@ -543,6 +577,7 @@ function useFurniture(event) {
   const option = String(clickOption(event)).toLowerCase();
   if (option === "inspect") return inspectDisplay(event, found);
   if (option === "remove-trophy" || option === "remove-banner" || option === "remove-outfit") return takeDisplay(event, found);
+  if (option === "spin-globe") return spinGlobe(event, found);
   if (option === "open") return openCase(event, found);
   if (option === "close") return closeCase(event, found);
   if (option === "view-trophies") return viewTrophies(event, found);

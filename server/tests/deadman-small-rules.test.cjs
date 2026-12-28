@@ -77,6 +77,61 @@ test("the PvP overlay is told the minutes of protection left and whether the pla
   assert.deepEqual(shown(), [0, 0, 0]);
 });
 
+/** A character of `profile`, and `at(x, y)`: what of the PvP overlay they see on that tile, then the grounds script 1137 was sent. */
+function overlaySeen(t, profile) {
+  const p = character(t, [], profile), shown = {}, grounds = [];
+  const sender = p.getPacketSender(), hide = sender.sendInterfaceDisplayState, script = sender.sendClientScript;
+  const names = { 43: "overlay", 47: "crossed", 50: "level row" };
+  sender.sendInterfaceDisplayState = function (uid, hidden) {
+    if (uid >> 16 === 90 && names[uid & 0xffff]) shown[names[uid & 0xffff]] = !hidden;
+    return hide.call(this, uid, hidden);
+  };
+  sender.sendClientScript = function (id, ...args) {
+    if (id === 1137) grounds.push(...args);
+    return script.call(this, id, ...args);
+  };
+  const at = (x, y, z = 0) => {
+    p.setLocation(new core.Location(x, y, z));
+    grounds.length = 0;
+    core.AreaManager.process(p);
+    PM.emitPlayerProcess({ player: p });
+    return [["overlay", "crossed", "level row"].filter((name) => shown[name]).join(", "), ...grounds];
+  };
+  return { p, at };
+}
+
+test("the PvP overlay comes back after the Clan Wars free-for-all arena, for a Deadman and a main character", (t) => {
+  for (const [profile, field] of [["deadman", "overlay, level row"], ["main", ""]]) {
+    const { at } = overlaySeen(t, profile);
+    assert.equal(at(3200, 3300)[0], field, profile);
+    const ferox = at(3128, 3629)[0];
+    assert.match(ferox, /^overlay, crossed/, profile);
+    assert.match(at(3327, 4751)[0], /^overlay/, `${profile}: the arena`);
+    assert.equal(at(3128, 3629)[0], ferox, `${profile}: out by the portal`);
+    assert.equal(at(3200, 3300)[0], field, profile);
+    at(3327, 4751);
+    assert.equal(at(3200, 3300)[0], field, `${profile}: out by a teleport`);
+  }
+});
+
+test("the PvP overlay is up everywhere, says what ground it is and how long a skull lasts (rsprox 241/911399, 911426)", (t) => {
+  const { p, at } = overlaySeen(t, "deadman");
+  assert.deepEqual(at(3094, 3107), ["overlay, crossed, level row", 2], "Tutorial Island: No PvP");
+  assert.deepEqual(at(3238, 3194), ["overlay, crossed, level row", 1], "Lumbridge: Guarded");
+  assert.deepEqual(at(3058, 9776), ["overlay, level row", 0], "the Dwarven Mine: Deadman");
+  assert.deepEqual(at(3061, 3376), ["overlay, crossed, level row", 1], "Falador again");
+  assert.deepEqual(at(3061, 3376), ["overlay, crossed, level row"], "nothing sent while it stays the same");
+  assert.deepEqual(at(3100, 3600), ["overlay, level row", 0], "into the Wilderness");
+  assert.deepEqual(at(3200, 3300), ["overlay, level row"], "and out of it: the overlay stays");
+  assert.deepEqual(overlaySeen(t, "main").at(3238, 3194), [""], "nothing for a main character");
+
+  const skull = () => { at(3200, 3300); return p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId("deadman_skullduration")); };
+  for (const [ticks, half] of [[1000, 20], [951, 20], [950, 19], [1, 1], [0, 0], [1e6, 255]]) {
+    p.setSkullTimer(ticks);
+    assert.equal(skull(), half, `${ticks} ticks`);
+  }
+});
+
 test("PK Skull Prevention is locked and off, as the client has it on a Deadman world (script 2520)", (t) => {
   const LOCKED = "This setting cannot be enabled on Deadman worlds.";
   const clicks = {

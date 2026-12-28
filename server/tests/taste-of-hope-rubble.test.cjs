@@ -33,6 +33,7 @@ test("the climb behind the distracted guard ends on the ledge that leads to the 
   // Off that tile either way: the first vent is reached from wherever the player steps to.
   f.player.getMovementQueue().requestWalk(new h.core.Location(3643, 3207, 1));
   h.ticks(f, 6);
+  while (h.core.World.getProcessCycle() % 14 !== 5) h.tick(f); // the vent is not blowing steam
   await h.clickObject(f, 32551, [3644, 3214]);
   h.ticks(f, 20);
   assert.deepEqual(at(), [3644, 3214, 2], "through the first vent");

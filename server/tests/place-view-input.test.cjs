@@ -224,6 +224,7 @@ test('every way out of a view ends it', async (t) => {
     const f = viewer(st); look(f);
     f.p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0, false);
     f.p.appendDeath();
+    ticks(10); // the death plays out first (#10994)
     assert.equal(f.p.isDyingReturn(), false, 'safe, as in the house');
     assert.deepEqual(tileOf(f.p.getLocation()), exit); free(f);
   });
@@ -247,15 +248,18 @@ test('every way out of a view ends it', async (t) => {
     ticks(5);
     assert.deepEqual(tileOf(f.p.getLocation()), [3222, 3218, 0]); free(f);
   });
-  await t.test('the owner leaves while a guest looks', (st) => {
+  await t.test('the owner leaves while a guest looks: the house opens again for the guest', (st) => {
     const owner = viewer(st), guest = connect(st, exit);
     House.visitHouse(guest.p, owner.p.getUsername(), null);
     assert.ok(House.houseFor(guest.p) === House.houseFor(owner.p));
     guest.p.setNeedsPlacement(false);
     look(guest);
+    const left = House.houseFor(guest.p) ?? House.houseFor(owner.p);
     House.releaseHouse(owner.p, true);
     ticks(55);
-    assert.deepEqual(tileOf(guest.p.getLocation()), exit); free(guest);
+    const house = House.houseFor(guest.p); // open while the owner is logged in, inside or not
+    assert.ok(house && house !== left && house.owner === owner.p); free(guest);
+    House.releaseHouse(guest.p, true);
   });
 });
 

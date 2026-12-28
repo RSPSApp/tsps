@@ -360,41 +360,47 @@ test("the king's pen writes", async (t) => {
 });
 
 /** f239706f and d98bfe20: 65 of 121 lobsters raised approval, each with Frodi's "Thanks!", and nothing was said at 75% (96 of 127). */
-test("a lobster fished for Frodi raises approval half the time, with his thanks", async (t) => {
-  const FRODI = 3655, CAGE_SPOT = 3657, LOBSTER_POT = 301, { World, NpcDefinition, Skill, ChatType } = h.core;
+test("lobsters, tuna and swordfish go to Frodi as they are caught, and raise approval half the time with his thanks", async (t) => {
+  const FRODI = 3655, CAGE_SPOT = 3657, LOBSTER_POT = 301, HARPOON = 311, { World, NpcDefinition, Skill, ChatType } = h.core;
   const random = Math.random;
   let roll;
   t.after(() => { Math.random = random; });
   // Every cast lands, so the roll under test is Frodi's alone.
   h.PM.createApi("ThroneOfMiscellaniaCatches").onCustomEvent("fishing:catch-chance", (event) => { if (roll !== undefined) event.chance = 1; });
   t.after(() => { roll = undefined; });
-  for (const [value, gain] of [[0.49, 1], [0.5, 0]]) {
-    const f = actor(t, { at: [2577, 3853, 0], stage: 90, items: [LOBSTER_POT], attributes: { [NATIVE_APPROVAL]: 95 } });
+  // The harpoon's roll picks its fish; both recorded lines are checked (rsprox 227/910508 ticks 1961 and 1967).
+  const FISH = { 377: "a lobster", 359: "a raw tuna", 371: "a raw swordfish" }, seen = new Set();
+  for (const [value, gain, option, full] of [[0.49, 1, "Cage"], [0.5, 0, "Cage", true], [0.49, 1, "Harpoon", true], [0.99, 0, "Harpoon"]]) {
+    const tool = option === "Cage" ? LOBSTER_POT : HARPOON;
+    const f = actor(t, { at: [2577, 3853, 0], stage: 90, items: full ? [tool, ...Array(27).fill(1511)] : [tool], attributes: { [NATIVE_APPROVAL]: 95 } });
     f.player.getSkillManager().setMaxLevels(Skill.FISHING, 99, false).setCurrentLevel(Skill.FISHING, 99, false);
     const frodi = h.spawn(f, FRODI, [2576, 3852, 0]), spot = h.spawn(f, CAGE_SPOT, [2577, 3854, 0]);
     const tick = () => { h.tick(f); World.updateLocalNpcs(f.player, f.npcs); };
     tick();
     assert.ok(f.player.getLocalNpcs().includes(frodi), "the player sees him");
     f.messages.length = 0;
+    const xp = f.player.getSkillManager().getExperience(Skill.FISHING);
     roll = value;
     Math.random = () => value;
-    await f.connection.dispatch([{ type: "npc_option", index: spot.getIndex(), clickType: NpcDefinition.forId(CAGE_SPOT).getActions().indexOf("Cage") + 1 }]);
-    const caught = () => f.messages.filter(({ text }) => text.startsWith("You catch a lobster"));
+    await f.connection.dispatch([{ type: "npc_option", index: spot.getIndex(), clickType: NpcDefinition.forId(CAGE_SPOT).getActions().indexOf(option) + 1 }]);
+    const caught = () => f.messages.filter(({ text }) => text.startsWith("You catch"));
     for (let i = 0; i < 20 && !caught().length; i++) tick();
     Math.random = random;
     roll = undefined;
-    assert.deepEqual(caught().map(({ type, text }) => [type, text]).sort(), [
-      [ChatType.SPAM, "You catch a lobster and give it to Fisherman Frodi."], [ChatType.SPAM, "You catch a lobster."],
-    ]);
-    assert.deepEqual([f.player.getAttribute(NATIVE_APPROVAL) - 95, has(f, LOBSTER), frodi.getForcedChat() || null], [gain, 0, gain ? "Thanks!" : null]);
+    const lines = caught(), fish = Object.values(FISH).find((name) => lines[0]?.text === `You catch ${name} and give it to Fisherman Frodi.`);
+    assert.ok(fish && lines.length === 1 && lines[0].type === ChatType.SPAM, JSON.stringify(lines));
+    seen.add(fish);
+    assert.deepEqual([f.player.getAttribute(NATIVE_APPROVAL) - 95, Object.keys(FISH).filter((id) => has(f, Number(id))), frodi.getForcedChat() || null], [gain, [], gain ? "Thanks!" : null]);
+    assert.ok(f.player.getSkillManager().getExperience(Skill.FISHING) > xp, "the experience is the player's");
     assert.ok(!f.messages.some(({ text }) => text === ENOUGH), "nothing is said at 96");
   }
+  assert.ok(seen.has("a lobster") && seen.size > 1, [...seen].join());
 });
 
 /** No public recording of the other work: it is as it was, with our notice at 96. */
 const ENOUGH = "You have gained enough support to become regent. Speak to King Vargas.";
 test("other work raises approval every time, and says so at 75%", async (t) => {
-  for (const [event, itemId] of [["mining:success", 453], ["woodcutting:success", 1517], ["miscellania:tended", undefined], ["fishing:success", 359]]) {
+  for (const [event, itemId] of [["mining:success", 453], ["woodcutting:success", 1517], ["miscellania:tended", undefined], ["fishing:success", 383]]) {
     const f = actor(t, { at: [2577, 3853, 0], stage: 90, attributes: { [NATIVE_APPROVAL]: 94 } }), told = () => f.messages.filter(({ text }) => text === ENOUGH).length;
     const seen = [];
     for (let i = 0; i < 3; i++) {

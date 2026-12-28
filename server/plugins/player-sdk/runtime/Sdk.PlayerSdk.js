@@ -423,16 +423,15 @@ class PlayerSDK {
 
   // Closed doors and gates on a tile (in one of its walls or across it), as route waypoints list them.
   _doorsAt(p, x, y, z) {
-    const { MapObjects, ObjectDefinition, RegionManager } = this.core;
+    const { ObjectDefinition, RegionManager, World, CacheDefinitions } = this.core;
+    const Doors = require("../client/navigation/Doors.PlayerSdk");
     RegionManager.getClipping(x, y, z, null); // loads the region's map objects
     const found = [];
-    for (const object of MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? []) {
-      const at = object.getLocation();
-      if (at.getX() !== x || at.getY() !== y || at.getZ() !== z) continue;
-      const definition = ObjectDefinition.forPlayer(object.getId(), require("../client/navigation/Doors.PlayerSdk").clientVars(p, this.core.World, this.core.CacheDefinitions));
+    for (const { id, type } of require("../client/mirror/ClientCollision.PlayerSdk").locsAt(p, x, y, z, this.core)) {
+      const definition = ObjectDefinition.forPlayer(id, Doors.clientVars(p, World, CacheDefinitions));
       const name = definition?.getName?.() ?? "";
-      const option = require("../client/navigation/Doors.PlayerSdk").passName(definition?.getInteractions?.(), name);
-      if (require("../client/navigation/Doors.PlayerSdk").isDoor(name, object.getType()) && option) found.push({ id: object.getId(), name, option, x, y, z });
+      const option = Doors.passName(definition?.getInteractions?.(), name);
+      if (Doors.isDoor(name, type) && option) found.push({ id, name, option, x, y, z });
     }
     return found;
   }
@@ -553,11 +552,7 @@ function templateTile(scene, x, y, z) {
   return { x: chunk.chunkX * 8 + (x & 7), y: chunk.chunkY * 8 + (y & 7), z: chunk.plane };
 }
 
-/** A palette entry of a region rebuild (TemplatedInstanceArea.packTemplateChunk), or null for an empty zone. */
-function unpackChunk(packed) {
-  if (packed === undefined || packed < 0) return null;
-  return { plane: (packed >> 24) & 3, chunkX: (packed >> 14) & 0x3ff, chunkY: (packed >> 3) & 0x7ff, rotation: (packed >> 1) & 3 };
-}
+const { unpackChunk } = require("../client/mirror/Scene.PlayerSdk");
 
 // The sailing panel's varbits a client reads about its own boat (sailing's SailingContent VARBIT): the sails, and its role aboard.
 const SAILING_MOVE_MODE_VARBIT = 19175;

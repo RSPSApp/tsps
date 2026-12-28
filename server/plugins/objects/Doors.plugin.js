@@ -607,6 +607,25 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // Harmony Island's windmill doors: rsprox 231/3032, the east leaf at ticks 1029-1033 and the west one at 4318-4324. Only
+    // the clicked leaf opens, two ticks after a walked arrival, and it is shut again two ticks later.
+    // GreatBrainRobbery.Quest decides who may pass (door:toggle).
+    ...[["brain_mill_doubledoorl", "brain_mill_doubledoorl_open", 3786, 0], ["brain_mill_doubledoorr", "brain_mill_doubledoorr_open", 3787, 2]]
+      .map(([shut, open, x, face]) => Object.freeze({
+        closed: [[core.CacheDefinitions.getLocId(shut), x, 2822, 0, 3]],
+        opened: [
+          [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, 2822, 0, 3],
+          [core.CacheDefinitions.getLocId(open), x, 2821, 0, face],
+        ],
+        crossY: 2822,
+        walkOver: true,
+        strictCrossing: true,
+        operateBeforeMovement: true,
+        operateBeforeMovementApproachDelay: 1,
+        deferInitialFaceUntilApproachDelay: true,
+        closeTicks: 2,
+        openSoundId: 62,
+      })),
     // The metal doors of the vault in Zemouregal's Base (mah3_base_door 50517 and its mirror 50518): a revision 243
     // The Curse of Arrav recording, ticks 11095-11097. CurseOfArrav.Quest decides who may pass (door:toggle).
     Object.freeze({
@@ -760,6 +779,29 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 81,
     }),
+    // The Wizards' Guild's two double doors (west: rsprox 232/3139 ticks 2427-2432, 241/911601 ticks 327-331; east:
+    // 232/3139 ticks 2497-2499, 2519-2521): the opener steps onto the clicked leaf's row and walks through, both leaves
+    // open inwards, and the door is back two ticks later. ArdougneMagicGuildDiary decides who may pass (door:toggle).
+    ...[
+      { x: 2584, face: 2, inside: 2585, crossX: 2585, left: 3088, right: 3087 },
+      { x: 2597, face: 0, inside: 2596, crossX: 2597, left: 3087, right: 3088 },
+    ].map(({ x, face, inside, crossX, left, right }) => Object.freeze({
+      closed: [
+        [O.MAGIC_GUILD_DOOR, x, left, 0, face],
+        [O.MAGIC_GUILD_DOOR_2, x, right, 0, face],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, left, 0, face],
+        [core.CacheDefinitions.getLocId("inaccastledoubledoorl"), inside, left, 0, face === 2 ? 1 : 3],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, right, 0, face],
+        [core.CacheDefinitions.getLocId("inaccastledoubledoorr"), inside, right, 0, face === 2 ? 3 : 1],
+      ],
+      crossX,
+      standOnRow: true,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 46,
+    })),
     // The Shrimp and Parrot's kitchen door (Pt2 ticks 77-81), the kitchen's panel into Mr Olbors' garden (Push,
     // ticks 145-148) and Scarface Pete's locked side door (the miscellaneous key, ticks 160-162), all door_open. His front
     // door behind Garv and his treasure room's door as the partner crosses them (rsprox.com
@@ -1948,6 +1990,20 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 79,
     }),
+    // The Warriors' Guild shot put room's heavy doors (15660 war_strength_door_m and 15658, east edge of x=2852).
+    // Live, 15660 going in (rsprox 226/1698 ticks 3660-3662): INVISWALL on the doorway and the actionless leaf 15661 on
+    // the tile inside (rot 3), shut two ticks later. No recording shows 15658: its leaf 15659 turns the other way, as
+    // the cyclops room's pair does. ShotPut.WarriorsGuild has the push, its sounds and the Strength check, and opens
+    // them through door:open.
+    ...[[O.HEAVY_DOOR_3, O.HEAVY_DOOR_4, 3551, 3], [O.HEAVY_DOOR, O.HEAVY_DOOR_2, 3552, 1]].map(([door, leaf, y, face]) => Object.freeze({
+      closed: [[door, 2852, y, 1, 2]],
+      opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2852, y, 1, 2], [leaf, 2853, y, 1, face]],
+      crossX: 2853,
+      walkOver: true,
+      strictCrossing: true,
+      closeTicks: 2,
+      silent: true,
+    })),
     // Tower of Life's entrance (21814 tol_tower_wall_door, a south-edge wall, face 3, at 2649,3225; the
     // tower is south). The Wiki: the builder's outfit is needed to enter the tower at any time during the
     // quest, so the door lets only the checked player through and shuts behind them, as the guild doors
@@ -2923,7 +2979,10 @@ function gateHingeTransform(x, y, rotation, opening) {
 
 function findAdjacentGatePartner(objectId, x, y, z, privateArea) {
   for (const [dx, dy] of GATE_PARTNER_OFFSETS) {
-    const partner = core.MapObjects.get(objectId, cloneLocation(x + dx, y + dy, z), privateArea ?? null);
+    const location = cloneLocation(x + dx, y + dy, z);
+    // An instance's copied map keeps its own locs, which are not in MapObjects.
+    const partner = core.MapObjects.get(objectId, location, privateArea ?? null)
+      ?? privateArea?.resolveObject?.(objectId, location);
     if (partner) {
       return partner;
     }

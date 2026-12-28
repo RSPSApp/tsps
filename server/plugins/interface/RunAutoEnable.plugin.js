@@ -8,6 +8,7 @@
  *   walk carries on as a run.
  * Only run that ran out counts ("After your run energy has naturally depleted"): turning run off
  * by hand is never overridden, and turning it back on by hand clears the wait.
+ * Ours: where the player can only walk (`setWalkOnly`), it waits until they can run again.
  */
 const SETTING_ID = 389;
 const THRESHOLD_VARBIT = 11031;
@@ -67,7 +68,7 @@ function process({ player }) {
   if (running) depleted = false;
   else if (was.running && energy <= RAN_OUT_AT_MOST) depleted = true;
   const limit = threshold(player);
-  if (depleted && !running && limit > 0 && energy >= limit) {
+  if (depleted && !running && limit > 0 && energy >= limit && !player.isWalkOnly?.()) {
     player.setRunning(true);
     player.getPacketSender().sendConfig(OPTION_RUN_VARP, 1);
     player.getPacketSender().sendRunStatus();

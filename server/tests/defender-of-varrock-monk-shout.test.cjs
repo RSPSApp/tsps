@@ -84,3 +84,15 @@ test("the invaded palace's Monk of Zamorak shouts a random line overhead every 1
     for (const { text } of said) assert.ok(LINES.includes(text), `a recorded upon-arrival line: ${text}`);
   }
 });
+
+test("he shuffles between his cage's two tiles (rsprox 1636, ticks 3554-3703)", (t) => {
+  join(t);
+  const id = core.CacheDefinitions.getNpcId(MONK_ID);
+  const row = require('../data/definitions/npc-spawns.json').find((spawn) => spawn.id === id);
+  assert.deepEqual([row.x, row.y], MONK_TILE);
+  const monk = PM.createApi('DefenderOfVarrockMonkWalkTest').spawnNpc({ id, x: row.x, y: row.y, z: 0, wanderRadius: row.wanderRadius });
+  core.World.wakeRegions();
+  const seen = new Set();
+  for (let i = 0; i < 400; i++) { tick(); seen.add(`${monk.getLocation().getX()},${monk.getLocation().getY()}`); }
+  assert.deepEqual([...seen].sort(), ['3916,4948', '3917,4948']);
+});

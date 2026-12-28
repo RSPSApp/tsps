@@ -64,8 +64,8 @@ owed ("Sandbags.|Silk.|Bowl.|Never mind." at 757 and 765, "Sandbags.|Bowl.|Never
 - An empty sack on any sand pit (the cache's "Sand pit" and "Sandpit" locs, Sailing's charting landmark apart): one sandbag
   a use, "You fill the bag with sand." (spam), zep_fill_sandbag 5155 and
   sand_bucket 2584 (799-825). Neither this nor a bucket of sand on an empty sack needs the quest, and a bucket on a
-  sandbag takes the sand back (Wiki: Sandbag). Ours: the emptied bucket or sack is kept and nothing is said. Filling a
-  sack from a sand pile ("Sand") is not built.
+  sandbag takes the sand back (Wiki: Sandbag). Ours: the emptied bucket or sack is kept and nothing is said. A sand pile
+  ("Sand") fills a sack too ([sand piles](../../sand-piles.md)).
 - The capture bought its 12 willow branches and destroyed the sapling; planting and cutting follow the Wiki. Auguste's
   sapling goes in any tree patch and the Farming plugin grows it as a willow tree (Wiki: Auguste's sapling): the
   willow's level, payment, growth and XP, its pot left over, the transcript's "You have now planted Auguste's sapling.

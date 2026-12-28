@@ -576,6 +576,8 @@ const PETS = [
     chance: 8000,
   },
   { enumName: "WRATH_RIFT_GUARDIAN", petId: NpcIdentifiers.RIFT_GUARDIAN_30, houseNpcId: NpcIdentifiers.RIFT_GUARDIAN_29, morphId: 0, itemId: ItemIdentifiers.RIFT_GUARDIAN_15, familyItemId: ItemIdentifiers.RIFT_GUARDIAN, dialogue: -1, skill: Skill.RUNECRAFTING, chance: 8000 },
+  // The Greatish guardian: no altar gives it, only the Guardian's eye (pets/RiftGuardian.Pets.js).
+  { enumName: "GOTR_RIFT_GUARDIAN", petId: NpcIdentifiers.GREATISH_GUARDIAN_2, houseNpcId: NpcIdentifiers.GREATISH_GUARDIAN, morphId: 0, itemId: ItemIdentifiers.GREATISH_GUARDIAN, familyItemId: ItemIdentifiers.RIFT_GUARDIAN, dialogue: -1, skill: Skill.RUNECRAFTING, chance: 8000 },
 ];
 
 // Cache puppy followers and their inventory forms have the same colour order;

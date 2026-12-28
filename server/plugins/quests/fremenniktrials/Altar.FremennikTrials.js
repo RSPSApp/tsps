@@ -6,28 +6,31 @@
  * Charos(a) is worn; the easy Fremennik Diary adds one. Fish and lyre are swapped as they are in the Bard's trial, whose
  * altar this is (Bard.FremennikTrials.js). The lyre must have no charges left, and she takes no noted fish.
  *
+ * She also enchants a lyre for good (https://oldschool.runescape.wiki/w/Enchanted_lyre(i) rev 15370507): for 1,000 each of
+ * raw shark, raw manta ray, raw sea turtle and raw bass, 200 fewer of each for every Fremennik Diary tier completed, noted
+ * or not and in as many visits as it takes. Once they are paid she enchants any other plain lyre for nothing.
+ *
  * Ours:
  * - The Wiki has Fossegrimen's words for the shark only; the other fish get the same.
  * - Without a lyre she says what the Wiki gives for the permanent enchantment.
  * - A lyre whose charges have run out (3690) is taken as a plain one is; the Wiki names only the plain one.
- * - "Ask about a permanent lyre enchantment." is left out of her menu, as the permanent lyre doesn't exist here yet.
+ * - "Present offering." takes every fish held that she still needs, and no more; the Wiki doesn't say how many it takes.
+ * - The permanent enchantment has the look and sound of the other, and no message: the Wiki names only an animation.
  */
 const { isThere, placeOf } = require("../../world/LastClick");
 
-const PERMANENT_OPTION = "Ask about a permanent lyre enchantment.";
 /** Her menu's branch for each fish the player holds. */
 const FISH_STEPS = { shark: "2cvrfE", mantaRay: "ehMRZB", seaTurtle: "RASV7G", bassWithCharos: "2us9h1" };
 
 /**
- * Her talk (a transcript's steps) without the permanent lyre, and with the fish branches emptied: the exchange answers
- * those. The Fremennik Exiles' talk holds the same menu, so it goes through here too.
+ * Her talk (a transcript's steps) with the fish branches emptied: the exchange answers those. The Fremennik Exiles' talk
+ * holds the same menu, so it goes through here too.
  */
 function altarTalk(steps) {
   const fishSteps = new Set(Object.values(FISH_STEPS));
   return steps.map((step) => ({
     ...step,
-    ...(step.options ? { options: step.options.filter(({ text }) => text !== PERMANENT_OPTION)
-      .map((option) => (option.steps ? { ...option, steps: altarTalk(option.steps) } : option)) } : {}),
+    ...(step.options ? { options: step.options.map((option) => (option.steps ? { ...option, steps: altarTalk(option.steps) } : option)) } : {}),
     ...(step.steps ? { steps: fishSteps.has(step.id) ? [] : altarTalk(step.steps) } : {}),
   }));
 }
@@ -38,7 +41,7 @@ module.exports = function attachFremennikTrialsAltar(api, ctx) {
 
   const PAGE_FOSSEGRIMEN = "Fossegrimen";
   const STANDARD = "standard-dialogue";
-  const NO_LYRE = "obtaining-an-imbued-lyre";
+  const IMBUED_LYRE = "obtaining-an-imbued-lyre";
   const STEP_NO_LYRE = "F8nBwx";
   const STEP_BASS_REFUSED = "bjOvrz";
   /** "You do not have a raw shark to offer." and the others: a message box, as in the trial (1001364 t2686). */
@@ -59,16 +62,36 @@ module.exports = function attachFremennikTrialsAltar(api, ctx) {
   const LYRE_BY_CHARGES = new Map([
     [2, I.ENCHANTED_LYRE_2_], [3, I.ENCHANTED_LYRE_3_], [4, I.ENCHANTED_LYRE_4_], [5, I.ENCHANTED_LYRE_5_],
   ]);
+  /** The fish of the permanent enchantment, in the order she counts them. */
+  const PERMANENT_FISH = [["shark", I.RAW_SHARK], ["mantaRay", I.RAW_MANTA_RAY], ["seaTurtle", I.RAW_SEA_TURTLE], ["bass", I.RAW_BASS]];
+  const PERMANENT_COST = 1000;
+  const PERMANENT_DIARY_DISCOUNT = 200;
+  const DIARY_TIERS = ["easy", "medium", "hard", "elite"];
+  const STEP_PRESENT = "3sRg1z";
+  /** Her branches that enchant the lyre for good: as the last fish are given, and on any later visit. */
+  const STEPS_IMBUE = ["f39p62", "LuHNIe"];
+  /** Persisted: the fish given so far by {@link PERMANENT_FISH}'s keys, and `paid` once they were enough. */
+  const PERMANENT_ATTRIBUTE = "fossegrimen.permanent-offering";
   const UNCHARGED_LYRES = [I.LYRE, I.ENCHANTED_LYRE];
 
   const complete = (player) => ctx.quest?.isComplete(player) === true;
   const wearsCharos = (player) => player.getEquipment().getItems()
     [api.core.Equipment.RING_SLOT]?.getId() === I.RING_OF_CHAROS_A_;
 
-  function easyDiaryDone(player) {
-    const request = { player, diary: "fremennik", tier: "easy", complete: false };
+  function diaryDone(player, tier) {
+    const request = { player, diary: "fremennik", tier, complete: false };
     api.emitCustomEvent("diary:is-complete", request);
     return request.complete === true;
+  }
+
+  const diariesDone = (player) => DIARY_TIERS.filter((tier) => diaryDone(player, tier)).length;
+  const offered = (player) => player.getAttribute(PERMANENT_ATTRIBUTE) ?? {};
+
+  /** How many of each fish she still needs, in her order. */
+  function stillNeeded(player) {
+    const given = offered(player);
+    const cost = given.paid ? 0 : PERMANENT_COST - PERMANENT_DIARY_DISCOUNT * diariesDone(player);
+    return PERMANENT_FISH.map(([key]) => Math.max(0, cost - (given[key] ?? 0)));
   }
 
   function firstSlot(player, itemIds) {
@@ -89,8 +112,8 @@ module.exports = function attachFremennikTrialsAltar(api, ctx) {
     if (npc) ctx.altar.faceEachOther(player, npc);
     if (offering.charos && !wearsCharos(player)) return reply(STANDARD, STEP_BASS_REFUSED);
     const lyreSlot = firstSlot(player, UNCHARGED_LYRES);
-    if (lyreSlot < 0) return reply(NO_LYRE, STEP_NO_LYRE);
-    const charges = offering.charges + (easyDiaryDone(player) ? DIARY_BONUS : 0);
+    if (lyreSlot < 0) return reply(IMBUED_LYRE, STEP_NO_LYRE);
+    const charges = offering.charges + (diaryDone(player, "easy") ? DIARY_BONUS : 0);
     ctx.altar.bless(player, {
       lyreSlot, fishSlot, lyre: LYRE_BY_CHARGES.get(charges), messages: MESSAGES, line: BLESSING, blessingAfterRunner: afterMenu,
     });
@@ -110,8 +133,7 @@ module.exports = function attachFremennikTrialsAltar(api, ctx) {
     return (event) => {
       const { player } = event;
       if (!complete(player)) return;
-      // The Fremennik Exiles' talk has this menu too, and the Trials' talk guard does not follow that quest's page.
-      if (away(player) || !isThere(player, placeOf(event))) {
+      if (left(event)) {
         event.end = true;
         return;
       }
@@ -120,8 +142,78 @@ module.exports = function attachFremennikTrialsAltar(api, ctx) {
     };
   }
 
+  /** Whether the player has left: The Fremennik Exiles' talk has this menu too, and the Trials' talk guard does not follow that quest's page. */
+  const left = (event) => away(event.player) || !isThere(event.player, placeOf(event));
+
+  /** Player -> what their last offering came to: "nothing", "some" or "enough". */
+  const presented = new WeakMap();
+
+  /** "You present your offering.": the fish are hers as the box opens. */
+  function presentPermanent(event) {
+    const { player } = event;
+    if (!complete(player)) return;
+    if (left(event)) {
+      event.end = true;
+      return;
+    }
+    event.box = { statement: true };
+    const given = { ...offered(player) };
+    const needed = stillNeeded(player);
+    let taken = 0;
+    PERMANENT_FISH.forEach(([key, fish], index) => {
+      for (const id of [fish, api.core.ItemDefinition.forId(fish).getNoteId()]) {
+        const amount = Math.min(needed[index], player.getInventory().getAmount(id));
+        if (amount <= 0) continue;
+        ctx.take(player, id, amount);
+        given[key] = (given[key] ?? 0) + amount;
+        needed[index] -= amount;
+        taken += amount;
+      }
+    });
+    const enough = needed.every((amount) => amount === 0);
+    if (enough) given.paid = true;
+    player.setAttribute(PERMANENT_ATTRIBUTE, given);
+    if (enough) presented.set(player, "enough");
+    else presented.set(player, taken > 0 ? "some" : "nothing");
+  }
+
+  /** The lyre is enchanted for good as her line about it comes. */
+  function imbue(event) {
+    const { player } = event;
+    if (!complete(player) || !offered(player).paid) return;
+    const lyreSlot = firstSlot(player, UNCHARGED_LYRES);
+    if (lyreSlot < 0 || left(event)) {
+      event.end = true;
+      return;
+    }
+    ctx.altar.bless(player, { lyreSlot, fishSlot: lyreSlot, lyre: I.ENCHANTED_LYRE_I_, messages: [] });
+  }
+
+  /** The transcript's blanks for what she still needs. */
+  function countFish(event) {
+    if (event.npcId !== NPC.FOSSEGRIMEN || !event.player || !String(event.text ?? "").includes("[number]")) return;
+    const needed = stillNeeded(event.player);
+    event.text = event.text.replaceAll("[number]", () => String(needed.shift() ?? 0));
+  }
+
+  /** The permanent enchantment's conditions, or null for another. */
+  function permanentCondition(player, value) {
+    if (value.includes("any part of the fremennik diary")) return diariesDone(player) === 0;
+    const tier = /has completed the fremennik (\w+) diary/.exec(value)?.[1];
+    if (tier) return diariesDone(player) === DIARY_TIERS.indexOf(tier) + 1;
+    if (value.includes("presents nothing")) return presented.get(player) === "nothing";
+    if (value.includes("presents some fish")) return presented.get(player) === "some";
+    if (value.includes("presents enough fish")) return presented.get(player) === "enough";
+    if (value.includes("an unenchanted lyre")) return (firstSlot(player, UNCHARGED_LYRES) >= 0) !== value.includes("does not have");
+    return null;
+  }
+
   function talk(player, npc) {
     if (npc) ctx.altar.faceEachOther(player, npc);
+    if (offered(player).paid) {
+      playTalk(api, player, NPC.FOSSEGRIMEN, PAGE_FOSSEGRIMEN, IMBUED_LYRE, undefined, npc);
+      return true;
+    }
     playTalk(api, player, NPC.FOSSEGRIMEN, PAGE_FOSSEGRIMEN, STANDARD, altarTalk, npc);
     return true;
   }
@@ -140,6 +232,8 @@ module.exports = function attachFremennikTrialsAltar(api, ctx) {
 
   function answerCondition({ player, npcId, value }) {
     if (npcId !== NPC.FOSSEGRIMEN || !complete(player)) return null;
+    const permanent = permanentCondition(player, value);
+    if (permanent !== null) return permanent;
     const offering = OFFERINGS.find(({ item }) => value.includes(item.toLowerCase()));
     if (!offering) return null;
     const held = ctx.held(player, offering.fish);
@@ -149,7 +243,11 @@ module.exports = function attachFremennikTrialsAltar(api, ctx) {
     return held;
   }
 
+  api.persistAttribute(PERMANENT_ATTRIBUTE, {});
   ctx.condition(answerCondition);
+  ctx.line(countFish);
+  ctx.action(STEP_PRESENT, presentPermanent);
+  for (const id of STEPS_IMBUE) ctx.conditionStep(id, imbue);
   for (const id of STEPS_NO_FISH) ctx.action(id, (event) => { event.box = { statement: true }; });
   for (const offering of OFFERINGS) {
     ctx.conditionStep(offering.step, presentFish(offering));

@@ -1,0 +1,10 @@
+{
+  "item": "Minigames/Tithe Farm",
+  "note": "2026-12-28, branch fix/tithe-farm-entry-exit: the farm door works as two normal-world recordings show it (rsprox 243/971002 ticks 225-249 and 5367-5379, 243/976016 ticks 1417-1442 and 5878-5889). Farmer Gricoller asks whether the player knows what they are doing; \"I'm an expert\" goes in and is remembered; the first way in says that the minigame teleport is open; the screen fades with both door sounds. Without seeds he sends the player to the table (his transcript). Leaving asks nothing and drops the run's seeds, fruit, fertiliser and score. Before, the door let players in at once, had no fade or sound, and asked \"Leave and discard this batch\" on the way out. Ours: the items go as the player is moved, a tick or two before live takes them, and \"I don't want to do this anymore.\" only closes the chat. Not covered: the open leaf as the player steps out. Verified by server/tests/tithe-entry.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/farming/Tithe.Farming.js",
+    "server/plugins/skills/farming/Patches.Farming.js",
+    "server/plugins/interface/MinigameTeleports.plugin.js",
+    "server/tests/tithe-entry.test.cjs"
+  ]
+}

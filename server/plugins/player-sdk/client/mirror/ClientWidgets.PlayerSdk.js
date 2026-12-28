@@ -39,6 +39,17 @@ function clearGroup(widgets, state, group) {
   for (const uid of [...widgets.playerHead]) if (uid >>> 16 === group) widgets.playerHead.delete(uid);
 }
 
+/** What is mounted in a group closes with it, and what is mounted in that (client WidgetManager.closeSubInterface). */
+function closeWithin(widgets, state, group) {
+  for (const [mounted, mount] of [...widgets.mounts]) if (mount.targetUid >>> 16 === group && widgets.mounts.has(mounted)) closeMounted(widgets, state, mounted);
+}
+
+function closeMounted(widgets, state, group) {
+  widgets.mounts.delete(group);
+  clearGroup(widgets, state, group);
+  closeWithin(widgets, state, group);
+}
+
 const cString = (buffer, at) => {
   let end = at;
   while (end < buffer.length && buffer[end] !== 0) end++;
@@ -123,7 +134,7 @@ function apply(state, frame, tick = 0) {
   switch (opcode) {
     case OP.TRIGGER_ONDIALOGABORT: state.prompt = null; break;
     case OP.WIDGET_OPEN: widgets.opened.set(p.readUInt16BE(0), { modal: p[2] === 1 }); break;
-    case OP.WIDGET_CLOSE: widgets.opened.delete(p.readUInt16BE(0)); clearGroup(widgets, state, p.readUInt16BE(0)); break;
+    case OP.WIDGET_CLOSE: widgets.opened.delete(p.readUInt16BE(0)); clearGroup(widgets, state, p.readUInt16BE(0)); closeWithin(widgets, state, p.readUInt16BE(0)); break;
     case OP.WIDGET_SET_ROOT: widgets.root = p.readUInt16BE(0); break;
     case OP.WIDGET_OPEN_SUB: {
       const target = p.readInt32BE(0), group = p.readUInt16BE(4), type = p[6];
@@ -132,8 +143,8 @@ function apply(state, frame, tick = 0) {
         // the old mount without unloading it), so what was just sent to it stays (a second diary row clicked while the journal is open).
         // Lines the new text did not overwrite stay too, as sent: a reader takes the count the client is given (the diary journal: varp
         // 334, script 6845's second argument), not every line that has text.
-        if (mounted === group && mount.targetUid === target) continue;
-        if (mount.targetUid === target || mounted === group) { widgets.mounts.delete(mounted); clearGroup(widgets, state, mounted); }
+        if (mounted === group && mount.targetUid === target) closeWithin(widgets, state, group);
+        else if (mount.targetUid === target || mounted === group) closeMounted(widgets, state, mounted);
       }
       widgets.mounts.set(group, { targetUid: target, type });
       // Opening keeps what was sent to the group before it opened (the diary journal's lines): if_settext loads a group
@@ -154,7 +165,7 @@ function apply(state, frame, tick = 0) {
     }
     case OP.WIDGET_CLOSE_SUB: {
       const target = p.readInt32BE(0);
-      for (const [group, mount] of widgets.mounts) if (mount.targetUid === target) { widgets.mounts.delete(group); clearGroup(widgets, state, group); }
+      for (const [group, mount] of widgets.mounts) if (mount.targetUid === target) closeMounted(widgets, state, group);
       break;
     }
     case OP.WIDGET_SET_TEXT: widgets.text.set(p.readInt32BE(0), cString(p, 4).value); break;

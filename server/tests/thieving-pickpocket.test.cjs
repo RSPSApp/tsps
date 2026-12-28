@@ -520,6 +520,31 @@ test('in combat a pickpocket is refused with the recorded line and never starts'
     assert.deepEqual([log, submitted], [[], []]);
 });
 
+// rsprox 241/911456 ticks 2199-2202 and 241/900064 ticks 246-250: no line and no attempt until the first hit on the player.
+test('for three ticks after their own attack a pickpocket does nothing, until something hits the player', (t) => {
+    const who = player({ level: 99 });
+    let since = 1;
+    let attacked = false;
+    who.getCombat = () => ({ ticksSinceSwing: () => since });
+    t.mock.method(combat, 'inCombat', (mobile) => mobile === who && attacked);
+    combat.isBeingAttacked = (mobile) => mobile === who && attacked;
+    t.after(() => { delete combat.isBeingAttacked; });
+    const said = [];
+    who.sendMessage = (text) => said.push(text);
+    const click = () => {
+        submitted.length = log.length = said.length = 0;
+        Thieving._test.pickpocket({ player: who, npc: npc(), npcId: 0, definition: { getName: () => 'Man' } });
+        return [...log, ...said];
+    };
+    for (since = 1; since <= 3; since++) assert.deepEqual([click(), submitted], [[], []], `${since} ticks after the attack`);
+    since = 3;
+    attacked = true;
+    assert.deepEqual(click(), ["You can't pickpocket during combat."]);
+    since = 4;
+    attacked = false;
+    assert.deepEqual(click(), ["spam: You attempt to pick the man's pocket."]);
+});
+
 test('a stun blocks pickpocketing for 8 of its 9 ticks', (t) => {
     const blocked = attempt(t, { who: player({ level: 1, stunLeft: 2 }) });
     assert.deepEqual([blocked.click, blocked.next], [[], []], 'two ticks of the stun left: no attempt');

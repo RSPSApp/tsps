@@ -1,0 +1,8 @@
+{
+  "item": "Leagues/Demonic Pacts",
+  "note": "2026-12-28, branch fix/thorns-remembered-autocast: Thorns pays the melee weapon's style after a swap from an autocasting staff. The spell that stays remembered without a staff counted as autocasting, so every style paid Attack. Verified by server/tests/league-pacts-melee.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/modes/leaguepacts/Melee.LeaguePacts.js",
+    "server/tests/league-pacts-melee.test.cjs"
+  ]
+}

@@ -448,7 +448,8 @@ function thornsExperience(player, attacker, damage) {
   const { Skill } = core;
   const rate = 4 * (attacker.getCombatXpMultiplier?.(player) ?? 1);
   const held = weapon(player);
-  const melee = player.getCombat().getAutocastSpell?.() == null && (held === null || isMeleeWeapon(held));
+  // A spell kept while no staff is wielded is only remembered (Autocasting.isActive), not autocast.
+  const melee = !core.Autocasting.isActive(player) && (held === null || isMeleeWeapon(held));
   const indices = melee ? player.getFightType().getStyle().skill(core.CombatType.MELEE) : [Skill.ATTACK.getIndex()];
   const skills = player.getSkillManager();
   for (const index of indices) skills.addExperience(Skill.values()[index], (damage * rate) / indices.length, true);

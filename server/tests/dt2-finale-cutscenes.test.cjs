@@ -123,6 +123,7 @@ function fixture() {
     startFinalWights: () => { state.wightsStarted = true; },
     setFinalAftermath: (p, v) => p.setAttribute(A.FINAL_AFTERMATH_PROGRESS, v),
     rewardFinalQuest() {},
+    talkAftermath: (p, npcId) => talks.push({ npcId, variant: "the-desert-treasure-aftermath" }),
     startTranscript: (_api, p, npcId, page, variant) => { transcripts.push({ npcId, variant }); return true; },
   };
   const fixtureSpawned = new Map();

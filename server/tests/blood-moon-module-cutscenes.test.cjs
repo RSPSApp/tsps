@@ -58,6 +58,18 @@ function turn(f, count = 1) {
 const until = (f, done, limit = 200) => { for (let i = 0; i < limit && !done(); i++) turn(f); assert.ok(done(), `not reached; at ${at(f)}, "${text(f)}", said: ${JSON.stringify(f.said.slice(-3))}`); };
 const camCall = (f, kind, ...prefix) => f.cams.find((c) => c[0] === kind && prefix.every((v, i) => c[i + 1] === v));
 const held = (f) => f.player.getMovementQueue().isMovementBlocked();
+const ACKNOWLEDGE = (959 << 16) | 1; // warning_interface:pausebutton_1, the "Vampyrium awaits..." warning Books.TheBloodMoonRises puts in front of "Use the portal?"
+/** Continues the portal talk to its question, acknowledging the warning if it stands there, then answers Yes. */
+async function answerPortalQuestion(f) {
+  for (let i = 0; i < 120 && h.shown(f)?.who !== "menu"; i++) {
+    if (f.player.getInterfaceId?.() === 959) {
+      await f.connection.dispatch([{ type: "dialogue_continue", widgetId: ACKNOWLEDGE, childIndex: -1 }]);
+      turn(f, 1);
+    } else if (text(f)) await h.continueLine(f);
+    else turn(f);
+  }
+  await h.choose(f, "Yes.");
+}
 
 test("portal arrival (66->72): swirl, Ivan and Veliaf land, venators run them down, camera released at 2341,7372", async (t) => {
   const f = hero(t, { at: [3162, 7710, 0], stage: 40, attributes: {
@@ -66,7 +78,13 @@ test("portal arrival (66->72): swirl, Ivan and Veliaf land, venators run them do
   } });
   const portal = new h.core.GameObject(61216, new h.core.Location(3161, 7710, 0), 10, 0, null);
   assert.equal(h.PM.emitObjectInteraction({ player: f.player, object: portal, objectId: 61216, location: { x: 3161, y: 7710, z: 0 }, clickType: 1, option: "Enter", handled: false }), true, "the portal transcript opens");
-  await h.converse(f, async () => {}, ["Yes."]);
+  await answerPortalQuestion(f);
+  for (let i = 0, idle = 0; i < 300 && idle < 4; i++) {
+    const line = h.shown(f);
+    if (!line?.text || line.who === "menu") { idle++; turn(f); continue; }
+    idle = 0;
+    await h.continueLine(f);
+  }
   turn(f, 60);
   assert.ok(camCall(f, "sendCameraMoveTo", 2331, 7365, 230), `arrival shot (p1 tick 3376): ${JSON.stringify(f.cams.slice(0, 6))}`);
   assert.ok(camCall(f, "sendCameraLookAt", 2324, 7373, 120), "arrival look-at");
@@ -161,8 +179,7 @@ const portalHero = (t) => hero(t, { at: [3162, 7710, 0], stage: 40, attributes: 
 async function openPortal(f) {
   const portal = new h.core.GameObject(61216, new h.core.Location(3161, 7710, 0), 10, 0, null);
   assert.equal(h.PM.emitObjectInteraction({ player: f.player, object: portal, objectId: 61216, location: { x: 3161, y: 7710, z: 0 }, clickType: 1, option: "Enter", handled: false }), true, "the portal transcript opens");
-  for (let i = 0; i < 50 && h.shown(f)?.who !== "menu"; i++) { if (text(f)) await h.continueLine(f); else turn(f); }
-  await h.choose(f, "Yes.");
+  await answerPortalQuestion(f);
 }
 const doorsHero = (t) => hero(t, { at: [3167, 7860, 1], stage: 60, items: [h.core.ItemIdentifiers.HALLOWED_FLAIL, h.core.ItemIdentifiers.BLISTERWOOD_STAKE], attributes: {
   [`${Q}preparations`]: PREPARED, [`${Q}preparations-complete`]: true } });

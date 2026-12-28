@@ -7899,7 +7899,14 @@ test('DT2 enters the barricaded house through its ruins scene and restores Kason
 test('DT2 ruins scene torn down before its fade-in tick reopens the screen', () => {
   const { api, handlers } = mockApi(), runtime = require('../plugins/quests/QuestRuntime');
   const original = runtime.startTranscript, played = [], packets = [];
-  const sender = new Proxy({}, { get: (_t, name) => name === 'getSubInterfaceAt' ? () => ({ groupId: 174 }) : (...args) => { packets.push([name, ...args]); return sender; } });
+  const layers = new Map();
+  const sender = new Proxy({}, { get: (_t, name) => {
+    if (name === 'getSubInterfaceAt') return (uid) => layers.get(uid);
+    if (name === 'mountSubInterface') return (uid, group, type, opts) => { packets.push([name, uid, group, type, opts]); const mount = { targetUid: uid, groupId: group }; layers.set(uid, mount); return mount; };
+    if (name === 'closeSubInterfaceMount') return (mount) => { if (layers.get(mount.targetUid) === mount) layers.delete(mount.targetUid); };
+    if (name === 'closeSubInterface') return (uid) => { packets.push([name, uid]); layers.delete(uid); };
+    return (...args) => { packets.push([name, ...args]); return sender; };
+  } });
   runtime.startTranscript = (...args) => { played.push(args[4]); return true; };
   try {
     require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
@@ -12857,6 +12864,7 @@ test('DT2 asylum gate plays the captured pan and releases a player who leaves it
     getInventory: () => ({ getAmount: () => 0, getItems: () => [], setItems() {}, refreshItems() {}, capacity: () => 28, getFreeSlots: () => 28, adds() {}, deleteNumber() {} }),
     getBank: () => ({ getAmount: () => 0, getItems: () => [] }),
     getBanks: () => [],
+    getTrading: () => noTrade(),
     setPositionToFace() {},
     getNpcViewDistance: () => null, setNpcViewDistance() {},
   };

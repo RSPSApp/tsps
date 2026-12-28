@@ -2306,6 +2306,7 @@ module.exports = function registerDesertTreasureII(api) {
   }
 
   const ruinsStarted = new WeakMap(); // player -> ticks the scene has gone without its chat
+  const ruinsBlack = new WeakMap(); // player -> the mount of the scene's fade to black, for `reopen` if it ends before the fade-in tick
   const RUINS_QUIET_TICKS = 2;
   // The ruins cutscene's captured camera (rsprox 1703 [2044], [2052], [2058]): rates 232/100,
   // the arc and turn as the player backs away, and the shot that finds Kasonde.
@@ -2337,7 +2338,7 @@ module.exports = function registerDesertTreasureII(api) {
     p.getMovementQueue?.().reset?.();
     // rsprox 1703 [2041-2045]: a fade out, the cutscene copy at +2 (cutscene_status, tabs and
     // minimap off), the camera over the Strangled at +3, and the fade back in at +4.
-    ghorrock.fadeOut(p);
+    ruinsBlack.set(p, ghorrock.fadeOut(p));
     nextTicks(p, 2, () => { if (inRuinsScene(p)) setCutsceneInterface(p, true); });
     nextTicks(p, 3, () => { if (inRuinsScene(p)) ruinsCamShot(p, [1204, 3395, 700], [1184, 3395, 100]); });
     nextTicks(p, 4, () => { if (inRuinsScene(p)) ghorrock.fadeIn(p); });
@@ -2366,7 +2367,8 @@ module.exports = function registerDesertTreasureII(api) {
         owned.kasonde = null;
       }
       endRuinsCamera(p);
-      ghorrock.reopen(p); // left before the scene's own fade-in tick: the screen opens all the same
+      ghorrock.reopen(p, ruinsBlack.get(p)); // left before the scene's own fade-in tick: the screen opens all the same
+      ruinsBlack.delete(p);
       return;
     }
     // Something other than the player's own clicks closed the chat (a random event's, say): the scene starts over.
@@ -3071,6 +3073,10 @@ module.exports = function registerDesertTreasureII(api) {
       if (!stillComing()) { over = true; cleanup(); return screen.lift(() => ghorrock.fadeIn(p), false); }
       action();
     });
+    // Asked every tick, so whoever teleports out, is taken elsewhere or dies has their screen, minimap, camera and feet
+    // back at once, not only at the scene's next captured step.
+    const watch = () => step(1, watch);
+    watch();
     step(2, () => {
       setCutsceneInterface(p, true);
       sender().sendSong?.(DUKE.music.asylum);
@@ -4781,9 +4787,8 @@ module.exports = function registerDesertTreasureII(api) {
         p.setAttribute("desert-treasure-ii:first-medallion-meeting-pending", false);
         const meeting = spawned.get(p);
         if (meeting?.meetingFigure) { api.removeNpc(meeting.meetingFigure); meeting.meetingFigure = null; }
-        ghorrock.reopen(p);
       }
-      if (ruinsStarted.has(p)) ghorrock.reopen(p); // died before the ruins scene's fade-in tick
+      if (ruinsStarted.has(p)) { ghorrock.reopen(p, ruinsBlack.get(p)); ruinsBlack.delete(p); } // died before the ruins scene's fade-in tick
       p.__dt2BoardingScene = null;
       stranglewood?.leaveCutscene?.(p); // with its chat: the argument can open while the player is dying
       setCutsceneInterface(p, false);

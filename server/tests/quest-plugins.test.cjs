@@ -12813,7 +12813,7 @@ test('DT2 asylum gate plays the captured pan and releases a player who leaves it
   const core = {
     ...base.core,
     TemplatedInstanceArea: TestArea,
-    TaskManager: { submit: task => tasks.push(task), cancelTasks() {} },
+    TaskManager: { submit: task => { task.setRunning?.(true); tasks.push(task); }, cancelTasks() {} },
     NPC: { create: (id, location) => ({
       id, location, animations: [], graphics: [],
       setOwner() {}, setOwnerOnly() {}, setScriptedMovement() {}, getLocation() { return this.location; },
@@ -12828,7 +12828,10 @@ test('DT2 asylum gate plays the captured pan and releases a player who leaves it
   const api = new Proxy(base, {
     get: (target, prop) => prop === 'core' ? core
       : prop === 'getItemOnGroundManager' ? () => ({ ownedBy: () => [], registerLocation() {} })
-      : prop === 'onObjectInteraction' ? (name) => { if (typeof name === 'function') objects.push(name); }
+      : prop === 'onObjectInteraction' ? (name, actions) => {
+          if (typeof name === 'function') objects.push(name);
+          else if (actions) for (const [option, handler] of Object.entries(actions)) objects.push(event => event.option === option ? handler(event) : false);
+        }
         : typeof target[prop] === 'function' ? target[prop].bind(target) : target[prop],
   });
   const tick = (count = 1) => {
@@ -12846,7 +12849,13 @@ test('DT2 asylum gate plays the captured pan and releases a player who leaves it
   require('../plugins/bosses/dukesucellus/Common.DukeSucellus').init(api);
   const quest = runtime.getRegisteredQuests().at(-1);
   const attrs = new Map(), varbits = new Map(), packets = [];
-  const sender = new Proxy({}, { get: (_t, name) => name === 'getSubInterfaceAt' ? () => ({ groupId: 174 }) : (...args) => { packets.push([name, ...args]); if (name === 'sendVarbit') varbits.set(args[0], args[1]); return sender; } });
+  let mountedFade = null;
+  const sender = new Proxy({}, { get: (_t, name) => name === 'getSubInterfaceAt'
+    ? (uid) => uid === ((161 << 16) | 1) ? mountedFade : { groupId: 174 }
+    : name === 'mountSubInterface' ? (...args) => { packets.push([name, ...args]); mountedFade = { groupId: args[1] }; return mountedFade; }
+    : name === 'closeSubInterfaceMount' ? (...args) => { packets.push([name, ...args]); if (mountedFade === args[0]) mountedFade = null; return sender; }
+    : name === 'closeSubInterface' ? (...args) => { packets.push([name, ...args]); if (args[0] === ((161 << 16) | 1)) mountedFade = null; return sender; }
+    : (...args) => { packets.push([name, ...args]); if (name === 'sendVarbit') varbits.set(args[0], args[1]); return sender; } });
   const player = {
     isPlayer: () => true, getAsPlayer() { return this; }, getUsername: () => 'dt2-asylum-test', getDisplayName: () => 'dt2-asylum-test',
     getIndex: () => 1, isRegistered: () => true, getHitpoints: () => 99, getTeleportSerial: () => serial,
@@ -12870,13 +12879,15 @@ test('DT2 asylum gate plays the captured pan and releases a player who leaves it
   };
   const source = (x, y, z = 0) => new core.Location(5000 + x - 2872, 6000 + y - 6336, z);
   const at = () => [player.location.getX() - 5000 + 2872, player.location.getY() - 6000 + 6336, player.location.getZ()];
-  const interact = (id, x, y, z = 0, option = 'Open') => objects.find(h => h.name === 'handleObjectInteraction')({ player, objectId: id, option, location: source(x, y, z), object: {} });
-  quest.setStage(player, 7);
+  const runObjects = (event) => { for (const h of objects) if (h(event)) return true; return false; };
+  const interact = (id, x, y, z = 0, option = 'Open') => runObjects({ player, objectId: id, option, location: source(x, y, z), object: {} });
+  quest.setStage(player, 9);
   attrs.set('desert-treasure-ii:sucellus-captain-accepted', true);
-  objects.find(h => h.name === 'handleObjectInteraction')({ player, objectId: 49513, definition: { id: 49091 }, location: new core.Location(2926, 10354, 0) });
-  tick(3);
+  runObjects({ player, objectId: 49513, definition: { id: 49091 }, location: new core.Location(2926, 10354, 0) });
+  tick(16); // main's entry ride: the prison is placed after the title (rsprox 1703, 9009-9025)
   const area = attrs.get('desert-treasure-ii:sucellus-area');
   assert.ok(area instanceof TestArea, 'in the prison');
+  tick(4); // the entry ride lights and releases at arrival+2 (tick 18): let it finish, as walking to the gate would
   attrs.set('desert-treasure-ii:sucellus-prison-complete', true);
   player.moveTo(source(3039, 6432));
   interact(49138, 3039, 6433);

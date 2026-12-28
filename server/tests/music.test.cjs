@@ -1911,7 +1911,7 @@ test("the next song after a scene's silence and jingle starts at once", async t 
   assert.deepEqual(await f.songs(11), [[FIGHT, 0, 0, 0, 0]]);
 });
 
-test("a jingle over an area track changes neither its end nor the next song's fades; after a plugin's silence and jingle the next song starts at once", async t => {
+test("a jingle over an area track has its length count from the jingle's end, and leaves the next song's fades alone; after a plugin's silence and jingle the next song starts at once", async t => {
   const f = await songFadeSession(t, 'jingletrack');
   const sender = f.player.getPacketSender();
   f.areaTrack = OTHER;
@@ -1920,7 +1920,8 @@ test("a jingle over an area track changes neither its end nor the next song's fa
   assert.ok(endsAt > 20, 'the area track has an end time');
   assert.deepEqual(await f.songs(20), []);
   sender.sendJingle(172);
-  assert.equal(f.session.musicTrackEndsAt, endsAt, 'a jingle leaves it alone');
+  const { Music } = f.core;
+  assert.equal(f.session.musicTrackEndsAt, 21 + Music.jingleTicks(172) + Music.lengthTicks(OTHER) + 1, 'the client starts it over after the jingle');
   await f.sent();
   f.areaTrack = BOSS;
   assert.deepEqual(await f.songs(21), [[BOSS, 0, 60, 60, 0]], 'after a jingle over a playing track');
@@ -2083,5 +2084,22 @@ for (const [name, mode, recorded] of [['Area', 0, '237/01141 t10188, 237/01089 t
     set(MASTER, 5);
     assert.deepEqual(await f.sent(), [], 'the music volume is');
     assert.equal(tasks.length, 0);
+  });
+}
+
+for (const [name, mode] of [['Area', 0], ['Shuffle', 1]]) {
+  test(`${name} mode: after a plugin's silence and jingle the song plays its length from the jingle's end, then the music moves on (rsprox 240/911348 t1502-t1793)`, async t => {
+    const f = await songFadeSession(t, `jingleend${name}`), { Music } = f.core;
+    f.areaTrack = OTHER;
+    await f.songs(10);
+    f.player.applyAudioSettingFromClient(Music.MODE_VARP, mode);
+    await f.songs(11);
+    f.player.getPacketSender().sendSong(SILENCE).sendJingle(87);
+    assert.deepEqual((await f.sent()).map(([id]) => id), [SILENCE, OTHER]);
+    const end = 12 + Music.jingleTicks(87) + Music.lengthTicks(OTHER) + 1;
+    assert.deepEqual(await f.songs(12), []);
+    assert.deepEqual(await f.songs(end - 1), []);
+    assert.deepEqual((await f.songs(end)).map(([id]) => id), [SILENCE]);
+    assert.equal((await f.songs(end + 2)).length, 1, 'the next one');
   });
 }

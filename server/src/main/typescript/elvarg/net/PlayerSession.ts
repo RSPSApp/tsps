@@ -306,8 +306,9 @@ export class PlayerSession {
    * The track sent with a jingle. Only silence counts as the last song: the area's track, sent again after a plugin's
    * silence, does not undo it while the jingle plays, as a song that cuts it short starts at once (rsprox 227/01858
    * ticks 13440 and 13474). Once the jingle is over (`Music.jingleTicks`) that track plays again, and the next song
-   * fades in over it; so it does after a later jingle, which then plays over a song and not over silence. When the
-   * track ends does not change.
+   * fades in over it; so it does after a later jingle, which then plays over a song and not over silence. The track
+   * starts over as the jingle ends, so its length counts from then: all 1,060 recorded songs that came back after a
+   * jingle and played out ended their length and a tick later (rsprox 240/911348 ticks 1502, 1517 and 1793).
    */
   public noteJingleTrack(track: number, jingleId: number, lengthMs = 0): void {
     this.songSilent = track === Music.SILENCE_TRACK;
@@ -315,6 +316,9 @@ export class PlayerSession {
     const overSilence = track !== Music.SILENCE_TRACK && this.lastSongSent === Music.SILENCE_TRACK;
     const jingleTicks = Music.jingleTicks(jingleId, lengthMs);
     this.resumedTrackAt = overSilence && jingleTicks !== undefined ? this.musicTick + 1 + jingleTicks : -1;
+    const length = Music.lengthTicks(track);
+    // Without a known jingle length, from now.
+    this.musicTrackEndsAt = length === undefined ? -1 : this.musicTick + 1 + (jingleTicks ?? 0) + length + 1;
   }
 
   /**

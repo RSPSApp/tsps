@@ -222,6 +222,10 @@ as the jingle ends (86 of 104 jingles; the others were cut short by another jing
 the song came at another moment, and none stayed silent). With the music or master volume at 0 live
 mostly sends no song until the next area change, so a muted recording doesn't show when music returns.
 
+The song starts over as the jingle ends, so its length counts from then, as live's does: in 1,060 of 1,060
+recorded cases it ended its length and a tick after it came back (rsprox 240/911348 ticks 1502, 1517 and
+1793). A jingle with no known length counts from its start.
+
 After a plugin's own silence and a jingle, a song that comes while the jingle plays starts without fades.
 Once the jingle has ended the area track is playing again, and the next song has the usual fades (0/60/60/0,
 27 of 27; rsprox 240/911378 ticks 5534, 5547 and 5580). A later jingle, such as a level's, then plays over

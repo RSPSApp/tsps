@@ -99,8 +99,8 @@ test('every seagull that fights is heard hitting, being hit and dying (#4745)', 
   }
 });
 
-test('abyssal demons are heard dying, the Catacombs one also attacking, the greater one attacking once', () => {
-  for (const id of [415, 7241, 7410]) {
+test('abyssal demons are heard dying, the Wilderness Slayer Cave\'s too, the Catacombs one also attacking, the greater one attacking once', () => {
+  for (const id of [415, 7241, 7410, 11239]) {
     assert.deepEqual(fight(id), { hit: [[278, 0]], attack: [[276, 0]], death: [[277, 0]] }, `abyssal demon ${id}`);
   }
 });

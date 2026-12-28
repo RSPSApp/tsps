@@ -221,7 +221,9 @@ to (`PendingHit.setTriggersVengeance`).
 hits to land on it (head icon 1 ranged, 2 magic, 0 melee), and that style does a quarter of its
 damage (recorded: protected magic peaked at 7 against 31 unprotected). A league's prayer penetration
 lets its share through, and a quarter of the rest lands with it (the sum is ours). The Wiki has a prayer
-switch needed only without prayer penetration in the preferred style.
+switch needed only without prayer penetration in the preferred style. Our Echo applies the same
+rule to prayer-piercing attacks. Damage XP follows the reduced roll, including the quarter
+that gets through without penetration.
 
 **The enrage**: once the Echo is below 660 HP when a set is decided, 8 ticks before it (when the set
 before it, or the special, fires its last shot), every set alternates, starting with the style it

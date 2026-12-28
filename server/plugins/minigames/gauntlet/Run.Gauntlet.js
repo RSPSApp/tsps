@@ -278,7 +278,7 @@ module.exports = function registerGauntletRun(api) {
   api.onCustomEvent("npc-drops:roll", gauntletDrops);
   api.onCanAttack(safeStartRoom);
   api.onCanAttack(scriptedDontAttack);
-  PrayerPenetration.cutQueued(api, (npc, hit) => npc.__gauntletHunllef?.prays(hit) === true);
+  PrayerPenetration.cutQueued(api, (npc, hit) => npc.__gauntletHunllef?.prays(hit) === true && !hit.bypassesProtectionPrayer?.());
   api.onNpcHitModify(hitHunllef);
   api.onNpcBeforeDeath(hunllefDying);
   api.onNpcDeath(hunllefDied);

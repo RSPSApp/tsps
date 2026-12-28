@@ -7203,15 +7203,14 @@ module.exports = function registerDesertTreasureII(api) {
     if (!Number.isInteger(attackType)) return null;
     return attackType === 3 ? 3 : attackType === 4 ? 4 : 0;
   }
-  function finalFigurePrays(npc, hit) {
-    const style = finalFigureStyle(npc, hit);
-    return style !== null && npc.__dt2FinalFigurePrayer === style;
+  function finalFigurePrays(npc, hit, style = finalFigureStyle(npc, hit)) {
+    return style !== null && npc.__dt2FinalFigurePrayer === style && !hit.bypassesProtectionPrayer?.();
   }
   function handleFinalFigureHit({ npc, hit }) {
     const style = finalFigureStyle(npc, hit);
     if (style === null) return;
     const attacker = hit.getAttacker();
-    if (npc.__dt2FinalFigurePrayer === style && !hit.bypassesProtectionPrayer?.() && !PrayerPenetration.cut(api, npc, hit)) {
+    if (finalFigurePrays(npc, hit, style) && !PrayerPenetration.cut(api, npc, hit)) {
       for (const damage of hit.getHits?.() ?? []) damage.setDamage(0);
       hit.updateTotalDamage?.();
     }

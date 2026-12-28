@@ -52,10 +52,10 @@ function land(npc, ticks = 4) {
 
 const attackStarts = (attacker, target, style) => h.PM.emitCustomEvent("combat:attack-started", { attacker, target, method: method(style) });
 
-function swing(player, npc, style, damage = 10) {
+function swing(player, npc, style, damage = 10, { bypassProtectionPrayer = false } = {}) {
   const xp = experience(player);
   attackStarts(player, npc, style);
-  const hit = new core.PendingHit(player, npc, method(style), { damage, delay: 0, rollAccuracy: false });
+  const hit = new core.PendingHit(player, npc, method(style), { damage, delay: 0, rollAccuracy: false, bypassProtectionPrayer });
   core.CombatFactory.addPendingHit(hit);
   return { rolled: hit.getTotalDamage(), xp: experience(player) - xp };
 }
@@ -617,22 +617,24 @@ test("the prayer penetration pacts let their share of a prayed hit through at th
   }
 });
 
-test("prayer penetration lets its share of every prayed hit through, and pays for that share, at the bosses with a prayer of their own", (t) => {
-  holdDeath(t);
+function prayedTargets(t, style) {
   const Pacts = require("../plugins/modes/leaguepacts/Common.LeaguePacts");
   const Demons = require("../plugins/bosses/tormenteddemons/Shared.TormentedDemons");
+  const { EchoFight } = require("../plugins/bosses/thermonuclear/EchoFight.ThermonuclearSmokeDevil");
+  const player = fighter(t);
+  pactHolders.add(player);
+  Pacts.save(player, [Pacts.nodes.find((each) => each.varbit === "talent_prayer_pen_all").index]);
+  const demon = monster(t, Demons.DEMON_IDS[0]);
+  Demons.setPrayer(demon, style);
+  const devil = monster(t, core.NpcIdentifiers.THERMONUCLEAR_SMOKE_DEVIL);
+  devil.__thermonuclearEchoSession = { fight: Object.assign(Object.create(EchoFight.prototype), { core, boss: devil, protecting: style, stopped: false }) };
+  return { player, demon, devil };
+}
+
+function otherPrayingBosses(t) {
   const { HunllefFight } = require("../plugins/minigames/gauntlet/Hunllef.Gauntlet");
   const { EchoHunllefFight } = require("../plugins/minigames/gauntlet/EchoHunllef.Gauntlet");
-  const { EchoFight } = require("../plugins/bosses/thermonuclear/EchoFight.ThermonuclearSmokeDevil");
-  const node = Pacts.nodes.find((each) => each.varbit === "talent_prayer_pen_all");
-  const pacts = fighter(t);
-  pactHolders.add(pacts);
-  Pacts.save(pacts, [node.index]);
-  const main = fighter(t);
   const { NpcIdentifiers: N } = core;
-  const gorilla = monster(t, N.DEMONIC_GORILLA, 380);
-  const demon = monster(t, Demons.DEMON_IDS?.[0] ?? N.TORMENTED_DEMON, 600);
-  Demons.setPrayer(demon, "melee");
   const hunllef = (Fight, extra) => {
     const npc = monster(t, N.CRYSTALLINE_HUNLLEF, 1000);
     npc.__gauntletHunllef = Object.assign(Object.create(Fight.prototype), {
@@ -640,17 +642,25 @@ test("prayer penetration lets its share of every prayed hit through, and pays fo
     });
     return npc;
   };
-  const devil = monster(t, N.THERMONUCLEAR_SMOKE_DEVIL, 500);
-  devil.__thermonuclearEchoSession = { fight: Object.assign(Object.create(EchoFight.prototype), { core, boss: devil, protecting: "melee", stopped: false }) };
-  const figure = monster(t, N.DEMONIC_GORILLA_7 ?? N.GOBLIN, 450);
+  const figure = monster(t, N.GOBLIN, 450);
   Object.assign(figure, { __dt2FinalFigure: true, __dt2FinalFigurePrayer: 0 });
+  return { hunllef: hunllef(HunllefFight, {}), echo: hunllef(EchoHunllefFight, { triple: true }), figure };
+}
+
+test("prayer penetration lets its share of every prayed hit through, and pays for that share, at the bosses with a prayer of their own", (t) => {
+  holdDeath(t);
+  const { player: pacts, demon, devil } = prayedTargets(t, "melee");
+  const { hunllef, echo, figure } = otherPrayingBosses(t);
+  const main = fighter(t);
+  const { NpcIdentifiers: N } = core;
+  const gorilla = monster(t, N.DEMONIC_GORILLA, 380);
   // What a 40 is worth with the pacts' 25%, the masteries' 60% and neither, and the part of it the boss then takes.
   const targets = {
     gorilla: [gorilla, [10, 24, 0], 1],
     demon: [demon, [10, 24, 0], 0.8], // Its fire shield takes 20% off.
     akkha: [akkha(t, pacts).npc, [10, 24, 0], 1],
-    hunllef: [hunllef(HunllefFight, {}), [10, 24, 0], 1],
-    echo: [hunllef(EchoHunllefFight, { triple: true }), [10, 24, 0], 1],
+    hunllef: [hunllef, [10, 24, 0], 1],
+    echo: [echo, [10, 24, 0], 1],
     figure: [figure, [10, 24, 0], 1],
     devil: [devil, [17, 28, 10], 1], // Its prayer leaves a quarter of the rest.
   };
@@ -675,11 +685,48 @@ test("prayer penetration lets its share of every prayed hit through, and pays fo
     const mastered = lost(master, npc);
     assert.equal(mastered.lost, Math.floor(byMasteries * kept), `${name}: the masteries' 60%`);
     assert.ok(samePay(mastered.xp, paid(master, byMasteries)), `${name}: paid for the 60% (${mastered.xp})`);
-    assert.equal(lost(main, npc).lost, bare, `${name}: no share without it`);
+    const plain = lost(main, npc);
+    assert.equal(plain.lost, bare, name + ": no share without it");
+    assert.ok(samePay(plain.xp, paid(main, bare)), name + ": XP without penetration was " + plain.xp);
     npc.setHitpoints(1);
     if (name !== "akkha") assert.equal(lost(pacts, npc).lost, 1, `${name}: the last hitpoint can be taken`);
   }
   assert.equal(gorilla.getId(), N.DEMONIC_GORILLA, "what goes through its prayer does not change it");
+});
+
+test("a prayer-piercing hit pays only for what the boss lets through", (t) => {
+  const { player, demon, devil } = prayedTargets(t, "melee");
+  const { hunllef, echo, figure } = otherPrayingBosses(t);
+  const open = monster(t, core.NpcIdentifiers.GOBLIN);
+  // The demon and Echo smoke devil still protect against a bypassing hit. The others let it through.
+  for (const [npc, share, damage] of [[demon, 10, 8], [devil, 17, 17], [hunllef, 40, 40], [echo, 40, 40], [figure, 40, 40]]) {
+    const before = npc.getHitpoints();
+    const hit = swing(player, npc, "MELEE", 40, { bypassProtectionPrayer: true });
+    land(npc);
+    assert.equal(before - npc.getHitpoints(), damage);
+    assert.ok(Math.abs(hit.xp - swing(player, open, "MELEE", share).xp) <= 1, "XP for " + share + ", got " + hit.xp);
+  }
+});
+
+test("Karil's second hit is half the original roll before each hit meets the prayer", (t) => {
+  const { player, demon, devil } = prayedTargets(t, "ranged");
+  const { ItemIdentifiers: I, Equipment: E } = core;
+  for (const [slot, id] of [[E.HEAD_SLOT, I.KARILS_COIF], [E.BODY_SLOT, I.KARILS_LEATHERTOP], [E.LEG_SLOT, I.KARILS_LEATHERSKIRT],
+    [E.WEAPON_SLOT, I.KARILS_CROSSBOW], [E.AMULET_SLOT, I.AMULET_OF_THE_DAMNED]]) {
+    player.getEquipment().setItem(slot, new core.Item(id));
+  }
+  // Force the amulet's proc. The demon takes 80% of 10 and 5. The Echo takes 17 and 8.
+  for (const [npc, first, both] of [[demon, 10, 12], [devil, 17, 25]]) {
+    const before = npc.getHitpoints();
+    const random = t.mock.method(Math, "random", () => 0);
+    try {
+      assert.equal(swing(player, npc, "RANGED", 40).rolled, first);
+    } finally {
+      random.mock.restore();
+    }
+    land(npc);
+    assert.equal(before - npc.getHitpoints(), both);
+  }
 });
 
 test("a shot in flight as the boss turns its prayer is cut to the share as it lands", (t) => {

@@ -11,10 +11,10 @@
  * - `cutQueued`: `cut` as a player's hit is queued, before its XP, so that only the share is paid for (rsprox 237/1158).
  *   The boss still asks `cut` as the hit lands: its prayer can turn while a shot is in flight.
  *
- * Hits that ignore protection prayers altogether (Verac's set, some specials) are `hit.bypassesProtectionPrayer()`.
+ * Each boss decides whether its prayer stops a hit marked `hit.bypassesProtectionPrayer()`.
  */
 
-/** Hit -> the NPC whose prayer let a share of it through. */
+/** Hit -> the NPC whose prayer has already been accounted for, including a fully blocked hit. */
 const through = new WeakMap();
 
 function ask(api, npc, hit, combatType, cutByAsker) {
@@ -44,10 +44,16 @@ function cut(api, npc, hit, kept = 0) {
 
 /** Cuts a player's hit as it is queued at an NPC for which `prays(npc, hit)`. */
 function cutQueued(api, prays, kept = 0) {
-  api.onPlayerDealtDamage(({ target, hit }) => {
-    if (hit.bypassesProtectionPrayer?.() || !target?.isNpc?.() || !prays(target, hit)) return;
-    cut(api, target, hit, kept);
-  });
+  // Let equipment finish building follow-ups (Karil's second hit uses half the first roll) before
+  // applying the prayer to each hit. XP is awarded immediately after combat:hit-queued.
+  function onHitQueued({ target, hit }) {
+    if (!target?.isNpc?.() || hit.isStatusDamage?.() || !prays(target, hit)) return;
+    if (cut(api, target, hit, kept)) return;
+    // No penetration. Remember the reduction so the Echo smoke devil's quarter is taken only once.
+    hit.multiplyRolls(kept);
+    through.set(hit, target);
+  }
+  api.onCustomEvent("combat:hit-queued", onHitQueued);
 }
 
 module.exports = { atRoll, cut, cutQueued };

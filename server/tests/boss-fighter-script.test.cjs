@@ -257,6 +257,18 @@ test("started again with another pack, that is the trip; started again part way 
   assert.deepEqual(await nextTrip({ minFood: 10 }), [0, 10], "monkfish instead: that is what it packs");
 });
 
+test("a run that got its kills, started again as a plan does with little food left, packs the whole trip", async (t) => {
+  const s = await scenario(t, { at: AT_THE_BARS, seed: 2, ...kitFor("average"), inventory: ["Prayer potion(4)", ...Array(12).fill("Shark")], bank: [["Shark", 50], ["Prayer potion(4)", 10]] });
+  const done = await s.runScript("boss_fighter", { kills: 1 }, { maxTicks: 1500 });
+  assert.equal(done.status, "finished", done.why);
+  assert.equal(inLair(s.sdk.client.read.getPlayer()), false);
+  s.player.getInventory().resetItems();
+  applySetup(s.player, { inventory: ["Shark", "Shark"] }, s.core);
+  const again = await s.runScript("boss_fighter", { kills: 1 }, { maxTicks: 1500, until: (sdk) => inLair(sdk.client.read.getPlayer()) });
+  assert.equal(again.reached, true, again.why);
+  assert.equal(s.sdk.client.read.countInventoryItems(/^shark$/i), 12);
+});
+
 test("with no food it says what to pack instead of setting out", async (t) => {
   const s = await scenario(t, { at: AT_THE_BARS, equipment: ["Rune scimitar"] });
   const run = await s.runScript("boss_fighter", {}, { maxTicks: 20 });

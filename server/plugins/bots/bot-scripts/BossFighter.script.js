@@ -124,8 +124,11 @@ const bossFighter = {
         ctx.state.visit = null;
         Fight.rest(ctx);
         if (!leaving) noteDeath(ctx);
-        else if (leaving === "kills done" || !ctx.params.restock) return "stop";
-        else ctx.state.needsRestock = true;
+        else {
+          // Said before it stops too: a plan starts a finished run again, and that one packs this trip's list, not what is left of it.
+          ctx.state.needsRestock = ctx.params.restock;
+          if (leaving === "kills done" || !ctx.params.restock) return "stop";
+        }
         await ctx.sdk.client.actions.waitForTicks(1);
         return undefined;
       },

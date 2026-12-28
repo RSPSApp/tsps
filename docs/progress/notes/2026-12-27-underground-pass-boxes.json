@@ -1,0 +1,82 @@
+{
+  "item": "Quests/Underground Pass",
+  "note": "2026-12-27, branch fix/underground-pass-rsprox-parity: busy (varbit 12393) goes up the tick after a Common.UndergroundPass message box, item box or menu opens and comes down as it closes, and the box a crossing ends with (the cave entrance and exit, the rock pile, the boulder, the unicorn room's tunnel, the temple doors) keeps busy and the fade up until it closes, by its Continue or by walking off (rsprox.com recordings 8034ff95a06a4edab1d5749a82a9639f t632-637, t1700-1706, t1731-1736, t1767-1774 and c8df92f4cf4b4463ae64a527ce666da5 t2712-2715). A box or menu walked away from no longer leaves busy up, and Koftik in the lair speaks as the arrival box is continued, not four ticks later (8034ff95 t2107-2108), with busy and the fade up until he is done (8034ff95 t2108-2145, c8df92f4 t4151-4186). \"I'll take my chances.\" to Koftik outside has the recorded chat animation 562 (8034ff95 t616, c8df92f4 t2698). Ours: a death, a teleport, a move, another feature's chatbox or a window over it ends a box or a menu; its answer then does nothing, and what came in its place stays open. The fade of the dwarves' tunnel and of the landing below the temple goes with its box too. The cloths' prompt and the wrap and light menus are as they were. Checked by server/tests/underground-pass-boxes.test.cjs and underground-pass-talk.test.cjs.",
+  "implementedIn": [
+    "server/tests/underground-pass-boxes.test.cjs",
+    "server/tests/underground-pass-talk.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "docs/quests/underground-pass/README.md",
+          "date": "2026-12-27"
+        },
+        "rsprox": [
+          {
+            "id": "rsprox.com:8034ff95a06a4edab1d5749a82a9639f",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 661",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Every quest talk from King Lathas to the hand-in, with the heads and chat animations of its lines; \"I'll take my chances.\" to Koftik outside has chat animation 562 (t616); Koftik in the lair speaks as the arrival box is continued, and busy and the fade stay up until he is done (t2107-2145); a box is busy from the tick after it opens until it closes (t1700-1706)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8034ff95a06a4edab1d5749a82a9639f/?from=400&to=3857"
+          },
+          {
+            "id": "rsprox.com:c8df92f4cf4b4463ae64a527ce666da5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 620",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same talks a second time; 562 again (t2698); an ending box walked away from closes with busy and the fade (t2712-2715); both stay up through Koftik's first talk in the lair (t4151-4186)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/c8df92f4cf4b4463ae64a527ce666da5/?from=2500&to=5881"
+          },
+          {
+            "id": "rsprox.com:0854cee583594b4780c42e46a87c517e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-02",
+            "worldActivity": "normal world 312",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "King Lathas, Koftik outside and at the bridge."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/0854cee583594b4780c42e46a87c517e/?from=4200&to=4589"
+          },
+          {
+            "id": "rsprox.com:b5ead0dab5ec488cbb70c70ae3a3dbeb",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-08",
+            "worldActivity": "normal world 333",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "King Lathas, Koftik outside and at the bridge."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/b5ead0dab5ec488cbb70c70ae3a3dbeb/?from=10700&to=11162"
+          }
+        ],
+        "notes": "Dialogue is the npc-dialogues.json page \"Underground Pass\"; the quest's talks and boxes are over when their player is gone (server/plugins/quests/undergroundpass/Chats.UndergroundPass.js, Common.UndergroundPass.js). Tested Talk-to options work from reachable distances and over the tested boxes, and a talk opened in the middle of a walk stays up (server/tests/underground-pass-clicks.test.cjs).",
+        "uncovered": [
+          "Not built: busy (12393) through a conversation (c8df92f4 t2705 clears it as Koftik outside is done); here only his first talk in the lair has it.",
+          "The player does not turn to walking Koftik (4531) on the lair Continue as at 8034ff95 t2108 (2171,4729,1) and c8df92f4 t4151 (2171,4726,1).",
+          "Koftik repeats the cloth handout on each retry before Continue sets FOUND_BRIDGE. Escaping twice gave cloth totals 1, 2 and 3. There is no two-cloth cap.",
+          "Not built: the box that warns of levels below the recommended ones before the offer (8034ff95 t419).",
+          "What ends a talk or a box whose player dies, teleports, is moved, or gets another chatbox or a window over it is our choice, and so is the completion scroll waiting for a window opened over King Lathas's last menu.",
+          "The paladins after the first meeting, Kamen, Kardia, the slaves, Niloof and Klank asked again, and King Lathas refused or asked before the quest: not found in the reviewed public windows; they follow the Wiki or main's own capture, which is not public."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

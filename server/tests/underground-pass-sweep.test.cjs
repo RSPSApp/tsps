@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const H = require("./between-a-rock-harness.cjs");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
-const { STAGE, BIT, ITEM, BITS_ATTRIBUTE, SCHEMA_ATTRIBUTE } = require("../plugins/quests/undergroundpass/Common.UndergroundPass");
+const { STAGE, BIT, NPC, ITEM, BITS_ATTRIBUTE, SCHEMA_ATTRIBUTE } = require("../plugins/quests/undergroundpass/Common.UndergroundPass");
 const { LOC } = require("../plugins/quests/undergroundpass/Lair.UndergroundPass");
 const Upper = require("../plugins/quests/undergroundpass/Upper.UndergroundPass");
 const JsonPersistence = require("../plugins/persistence/JsonPlayerPersistence.plugin");
@@ -21,7 +21,7 @@ const ALL_ELEMENTS = (1 << BIT.VENOM) | (1 << BIT.DOVE) | (1 << BIT.ASHES) | (1 
 before(async () => {
   core = await H.boot();
   for (const [x, y] of [[2158, 4566], [2136, 4578], [2143, 4647], [2482, 9607], [2396, 9595], [2368, 9719], [2173, 4725],
-    [2443, 9718], [2460, 9699]]) {
+    [2443, 9718], [2460, 9699], [2579, 3292], [2315, 9801], [2442, 9608], [2430, 9675], [2418, 9681], [2451, 9689]]) {
     core.RegionManager.loadMapFiles(x, y);
   }
   JsonPersistence.register({
@@ -136,6 +136,47 @@ test("interruption: a logout while stepping through the temple doors saves no cl
   assert.equal(g.player.hasFlag?.("movement:ignore-clipping") ?? false, false);
   assert.equal(f.player.hasFlag?.("movement:ignore-clipping") ?? false, false);
 });
+
+/** A talk, a box and a menu with nothing answered yet, at the stages where the next answer would give something. */
+const OPEN = {
+  "King Lathas's offer": { stage: STAGE.NOT_STARTED, at: [2579, 3292, 1], npc: [NPC.LATHAS, [2578, 3292, 1]] },
+  "King Lathas's thanks": { stage: STAGE.DOLL, at: [2579, 3292, 1], npc: [NPC.LATHAS, [2578, 3292, 1]] },
+  "Niloof": { stage: STAGE.LAIR, at: [2316, 9801, 0], npc: [NPC.NILOOF, [2315, 9801, 0]] },
+  "Koftik's way out": { stage: STAGE.DOLL, at: [2443, 9608, 0], npc: [NPC.KOFTIK_END, [2442, 9608, 0]] },
+  "the spear trap's menu": { stage: STAGE.BRIDGE, at: [2429, 9675, 0], loc: [Upper.LOC.SPEAR_TRAP, [2430, 9675]] },
+  "the flat rock's lone box": { stage: STAGE.BRIDGE, at: [2418, 9680, 0], loc: [Upper.LOC.FLAT_ROCK, [2418, 9681]] },
+  "the pipe's box": { stage: STAGE.BRIDGE, at: [2451, 9688, 0], loc: [Upper.LOC.PIPE, [2451, 9689]] },
+};
+for (const [name, open] of Object.entries(OPEN)) {
+  test(`interruption: logging out with ${name} open saves the stage reached, and the next login starts it afresh`, async (t) => {
+    const start = async (f) => {
+      if (open.npc) await H.talk(f, H.spawn(f, ...open.npc));
+      else await H.objectOption(f, ...open.loc);
+      for (let i = 0; i < 6 && !H.shown(f); i++) H.tick(f);
+      return H.shown(f)?.text;
+    };
+    for (const lines of [0, 1, 3]) {
+      const f = player(t, open);
+      QuestRuntime.getRegisteredQuests().findLast((entry) => entry.key === "biohazard").setStage(f.player, 16);
+      for (const skill of [core.Skill.RANGED, core.Skill.AGILITY, core.Skill.THIEVING]) f.player.getSkillManager().setMaxLevels(skill, 60).setCurrentLevel(skill, 60, false);
+      const first = await start(f);
+      assert.ok(first, "it is up");
+      for (let i = 0; i < lines && H.shown(f)?.who !== "menu" && H.shown(f); i++) await H.continueLine(f);
+      if (!H.shown(f)) continue; // answered to its end
+      H.ticks(f, 1);
+      const had = [stage(f), Number(f.player.getAttribute(BITS_ATTRIBUTE)) | 0], said = f.messages.length;
+      const g = relog(t, f);
+      H.ticks(g, 4);
+      assert.deepEqual([stage(g), Number(g.player.getAttribute(BITS_ATTRIBUTE)) | 0], had, `${lines} lines in`);
+      assert.equal(stage(f), had[0], "nothing runs on for the player who left");
+      assert.equal(f.messages.length, said);
+      assert.equal(H.shown(g), null, "nothing is up after the login");
+      assert.equal(g.player.getMovementQueue().isMovementBlocked?.() ?? false, false);
+      assert.deepEqual(xy(g), open.at);
+      if (had[0] === open.stage) assert.equal(await start(g), first, "and it opens as before");
+    }
+  });
+}
 
 /** Loc ids on a tile of the shared world. */
 const locsAt = (x, y, z = 0) => (core.MapObjects.mapObjects.get(core.MapObjects.getHash(x, y, z)) ?? []).map((o) => o.getId());

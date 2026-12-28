@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Great Brain Robbery",
+  "note": "2026-12-28, branch fix/harmony-windmill-door-refusal: each of Harmony Island's two windmill doors lets only the player who opened it through and shuts two ticks later. Before, an opened door stood open for everybody, so somebody who never started the quest could walk into the windmill. Sources: rsprox 3032 (rev 231, main game) ticks 1029-1033 and 4318-4324; the refusal's line and landing are rsprox 808 (rev 234) ticks 3866-3876 and 3279 (rev 234) ticks 18933-18945, both Grid Master. Verified by server/tests/harmony-tunnel.test.cjs. Limits: the way in was not recorded and is taken to work the same; not tried in a client. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/Doors.plugin.js",
+    "server/tests/harmony-tunnel.test.cjs"
+  ]
+}

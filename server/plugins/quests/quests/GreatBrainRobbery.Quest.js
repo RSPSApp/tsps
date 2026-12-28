@@ -1258,7 +1258,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   // Objects and items
   // ==========================================================================
 
-  /** Somebody on Harmony who never started the quest, trying the windmill or the statue (the Wiki's Harmony Island page). Ours: where they land. */
+  /** Somebody on Harmony who never started the quest, trying the windmill or the statue (the Wiki's Harmony Island page; rsprox 234/808 tick 3876). */
   function sendAway(player) {
     if (quest.isStarted(player)) return false;
     player.sendMessage(SENT_AWAY_LINE);

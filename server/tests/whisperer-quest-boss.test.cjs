@@ -142,7 +142,7 @@ test("Desert Treasure II's Whisperer has her own levels and hits for less", asyn
 test("a failed chant's damage, sanity loss and healing all land with its message", async (t) => {
   const v = await fight(t, { quest: false, at: [2655, 6378] });
   const { boss, player } = v, hits = [], add = player.addTickHit.bind(player);
-  player.addTickHit = (hit) => { hits.push([v.tickNow(), hit.getDamage()]); return add(hit); };
+  player.addTickHit = (hit) => { hits.push([v.tickNow(), hit.getSplatType(true) ?? 16, hit.getDamage()]); return add(hit); };
   v.fight.rotation = ["souls", "souls", "souls"];
   boss.setHitpoints(700);
   v.until(() => v.fight.special?.kind === "souls", 22, "the chant");
@@ -150,7 +150,7 @@ test("a failed chant's damage, sanity loss and healing all land with its message
   v.until(() => { if (!failed()) v.fight.sanity = 100; return failed(); }, 60, "nobody disturbs it");
   const { tick } = failed();
   assert.equal(tick, v.tickNow());
-  assert.deepEqual([hits.filter(([at]) => at === tick), v.fight.sanity, boss.getHitpoints()], [[[tick, 40]], 60, 775]);
+  assert.deepEqual([hits.filter(([at]) => at === tick), v.fight.sanity, boss.getHitpoints()], [[[tick, 71, 40], [tick, 16, 40]], 60, 775]);
   v.ticks(1);
   assert.deepEqual(hits.filter(([at]) => at > tick), [], "and nothing a tick later");
 });
@@ -169,7 +169,7 @@ test("her hit sound plays once on every tick she takes something: a rebound, two
   sender.sendAreaSound = (id, ...args) => {
     if (id === 7487) {
       const centre = core.Projectile.centreOf(boss);
-      assert.deepEqual(args, [centre.getX(), centre.getY(), centre.getZ(), 1, 0, 9]);
+      assert.deepEqual(args, [centre.getX(), centre.getY(), centre.getZ(), 1, 0, 10]);
       sounds.push(v.tickNow());
     }
     return play(id, ...args);
@@ -241,4 +241,105 @@ test("the map's own quest Whisperer never stands in the Shadow Realm's cathedral
   assert.equal(rows.length, 2, "the map has one of each");
   for (const { id, x, y, level } of rows)
     assert.equal(v.PM.emitCanSpawnNpc(id, new v.core.Location(x, y, level)), false, `${id} at ${x},${y}`);
+});
+
+// 3285 20989/20990: 39 sanity (a 71 splat) at the blast's +1, 39 hitpoints at +2 with the column hits.
+test("a screech's sanity drains at the blast's +1 and its hitpoints land with the columns at +2", async (t) => {
+  const v = await fight(t, { quest: false, at: [2655, 6372] });
+  v.survives = false;
+  v.fight.rotation = ["screech", "screech", "screech"];
+  v.fight.nextAttack = v.fight.tick + 1;
+  const seen = [], add = v.player.addTickHit.bind(v.player);
+  v.player.addTickHit = (hit) => { seen.push([v.tickNow(), hit.getSplatType(true) ?? 16, hit.getDamage(), hit.getHealthLost()]); return add(hit); };
+  v.boss.setHitpoints(720);
+  v.until(() => v.fight.special?.kind === "screech" && v.fight.special.active, 40, "the screech");
+  const columns = v.fight.special.columns, columnHits = [];
+  for (const column of columns) {
+    const addColumn = column.npc.addTickHit.bind(column.npc);
+    column.npc.addTickHit = (hit) => { columnHits.push([v.tickNow(), hit.getDamage()]); return addColumn(hit); };
+  }
+  assert.equal(v.core.RegionManager.blocked(new v.core.Location(columns[0].materialX, columns[0].y, 0), Common.sessionOf(v.player).area), true, "the pillar blocks its tile");
+  let castTick = null;
+  v.until(() => {
+    if (castTick === null && v.fight.special?.pendingBlast) castTick = v.tickNow();
+    return castTick !== null && seen.some(([at]) => at === castTick + 1);
+  }, 60, "the first blast's sanity splat");
+  const sanity = seen.find(([at]) => at === castTick + 1);
+  assert.deepEqual(sanity.slice(1), [71, 45, 0], "a sanity-only splat at +1");
+  assert.equal(columnHits.length, 0, "the columns are not hit yet");
+  assert.equal(v.player.getHitpoints(), 99, "hitpoints untouched at +1");
+  v.tick();
+  const hp = seen.find(([at, splat, damage]) => at === castTick + 2 && splat === 16 && damage === 45);
+  assert.ok(hp, "the hitpoints splat lands at +2");
+  assert.equal(hp[3], 45, "45 health lost");
+  assert.ok(columnHits.length >= 8, "the column hits land on +2");
+  assert.ok(columnHits.every(([at]) => at === castTick + 2));
+  assert.equal(v.player.getHitpoints(), 54);
+});
+
+test("a seeds special registers its seeds in both realms, and a realm switch fades out and jumps a tick later", async (t) => {
+  const v = await fight(t, { quest: false, at: [2655, 6372] });
+  v.fight.rotation = ["seeds", "seeds", "seeds"];
+  v.fight.nextAttack = v.fight.tick + 1;
+  v.boss.setHitpoints(720);
+  v.until(() => v.fight.special?.kind === "seeds" && v.fight.special.active, 40, "the seeds");
+  const area = Common.sessionOf(v.player).area, ids = [Common.data.objects.seedReal, Common.data.objects.seedLight, Common.data.objects.seedDark];
+  const seeds = () => [...v.core.World.getObjects()].filter((o) => o.getPrivateArea() === area && ids.includes(o.getId()));
+  // Patterns 0/1 have 24 seeds and 2/3 have 28; both realms get the same set.
+  const normalSeeds = seeds().filter((o) => o.getId() === Common.data.objects.seedReal).length;
+  assert.ok([24, 28].includes(normalSeeds), "normal realm seeds are registered");
+  assert.equal(seeds().filter((o) => o.getId() !== Common.data.objects.seedReal).length, normalSeeds, "shadow realm seeds are registered too");
+  const scripts = [], sender = v.player.getPacketSender(), script = sender.sendClientScript.bind(sender);
+  sender.sendClientScript = (id, ...args) => { scripts.push([id, ...args]); return script(id, ...args); };
+  v.fight.switchRealm(true);
+  assert.equal(v.fight.shadow, false, "still in the normal realm on the click tick");
+  v.tick();
+  assert.equal(v.fight.shadow, true, "the realm changes a tick later");
+  assert.ok(v.player.getLocation().getX() < 2500);
+  assert.deepEqual(scripts.map(([id]) => id), [1833, 1833], "fade out, then in");
+  assert.equal(seeds().filter((o) => o.getId() !== Common.data.objects.seedReal).length, normalSeeds, "the shadow seeds survive the rebuild");
+  v.ticks(4);
+  assert.ok(scripts.some(([id]) => id === 1834), "script 1834 three ticks after the fade in");
+});
+
+test("a barrage during her bind leaves it landing, and takes hold four ticks after its cast", async (t) => {
+  const v = await fight(t, { quest: false, at: [2655, 6372] });
+  v.fight.nextAttack = Infinity;
+  const lines = [], send = v.player.sendMessage.bind(v.player);
+  v.player.sendMessage = (text) => { lines.push(text); return send(text); };
+  const { CombatFactory, TimerKey } = v.core;
+  // Far enough that she has not reached the player when the spell takes hold.
+  v.player.moveTo(new v.core.Location(2655, 6383, 0));
+  v.tick();
+  v.fight.bind();
+  for (let i = 0; i < 4; i++) v.tick();
+  // As the spell's cast does, ahead of the fight's own turn in the fifth tick.
+  v.input(() => CombatFactory.freezeTicks(v.boss, 32, null, v.player, "ice"));
+  const cast = v.fight.boundAt + 5;
+  assert.equal(v.boss.getTimers().has(TimerKey.FREEZE), false, "not frozen on the cast");
+  v.until(() => v.boss.getNpcTransformationId() === npcs.boss, 10, "she changes back");
+  assert.equal(v.fight.tick - cast, 4);
+  assert.ok(lines.includes(Common.data.messages.bind), "the bind landed");
+  assert.equal(v.player.getTimers().has(TimerKey.FREEZE), false, "and let go");
+  assert.equal(v.boss.getTimers().has(TimerKey.FREEZE), true);
+});
+
+test("after a chase melee she changes back three ticks on and steps after the player once", async (t) => {
+  const v = await fight(t, { quest: false, at: [2655, 6375] });
+  v.survives = false;
+  v.fight.nextAttack = Infinity;
+  let meleeTick = null;
+  const melee = v.fight.melee.bind(v.fight);
+  v.fight.melee = () => { meleeTick = v.fight.tick; melee(); };
+  v.fight.bind();
+  v.until(() => meleeTick !== null, 20, "she reaches the player and swings");
+  const from = v.boss.getLocation().clone(), p = v.player.getLocation();
+  v.player.moveTo(new v.core.Location(p.getX(), p.getY() + 4, 0));
+  for (let i = 0; i < 2; i++) v.tick();
+  assert.equal(v.boss.getNpcTransformationId(), npcs.melee);
+  assert.equal(v.boss.getLocation().getY() - from.getY(), 1, "one step");
+  v.tick();
+  assert.equal(v.boss.getNpcTransformationId(), npcs.boss);
+  v.tick();
+  assert.equal(v.boss.getLocation().getY() - from.getY(), 1, "and no more");
 });

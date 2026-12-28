@@ -172,7 +172,8 @@ class TightropeRoom extends Raid.Room {
         return;
       }
       Shared.repeat(crossing, 1, () => {
-        if (!player.__coxBalancing) return false;
+        // Also when the way back has begun, which has its own.
+        if (!player.__coxBalancing || player.__coxCrossing !== kept) return false;
         player.getPacketSender().sendSound(CROSS.SOUND, 2, 0);
         return true;
       });

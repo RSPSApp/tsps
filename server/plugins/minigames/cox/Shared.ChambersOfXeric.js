@@ -578,6 +578,11 @@ function holdStill(player) {
  * TaskManager.cancelTasks(player) elsewhere can't leave them held in the walk's pose.
  */
 function balanceWalk(player, destination, walkAnimation, done) {
+  // A death holds the player itself: the walk's own hold would replace that one, and then let go.
+  if (player.getHitpoints() <= 0) {
+    done?.(false);
+    return;
+  }
   const { Flag, Direction, Location } = core();
   const setRender = (id) => {
     player.setSkillAnimation(id);

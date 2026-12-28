@@ -730,7 +730,7 @@ module.exports = function registerHeroesQuest(api) {
 
   /**
    * Grip's death. Pt2 tick 189: the Phoenix member's kill (stage 4, through the side room's arrowslit) writes stage 5
-   * and Grip's keyring falls on his tile for anyone to take. The Black Arm
+   * and Grip's keyring falls on his tile for anyone to take, as it does at every later Phoenix stage. The Black Arm
    * member's own kill (stages 11 and 12, the solo deviation) leaves it private, in reach. The Phoenix member who owns no
    * candlestick is handed one (the solo stand-in for the partner's candlestick, see the header).
    */
@@ -741,8 +741,9 @@ module.exports = function registerHeroesQuest(api) {
     const stage = quest.getStage(player);
     const phoenix = isPhoenix(player) && (stage === STAGE_PHOENIX_CHARLIE || stage === STAGE_PHOENIX_GRIP);
     const blackArm = mayKillGrip(player);
-    // The Wiki's finished Phoenix helper earns no new stage or solo reward.
-    const helper = isPhoenix(player) && stage === STAGE_COMPLETE;
+    // From stage 6 (the armband in hand, the partner perhaps still without the keyring) to the Wiki's finished helper: the
+    // keyring only, no new stage or solo reward.
+    const helper = isPhoenix(player) && stage >= STAGE_PHOENIX_ARMBAND;
     if (!phoenix && !helper && !blackArm) return;
     const at = event.location
       ? new Location(event.location.x, event.location.y, event.location.z)

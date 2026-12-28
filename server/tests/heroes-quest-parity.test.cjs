@@ -923,7 +923,8 @@ function clearKeyrings() {
 }
 const take = (f, item) => f.connection.dispatch([{ type: "ground_item_action", itemId: item.getItem().getId(), x: item.getPosition().getX(), y: item.getPosition().getY(), optionIndex: 3 }]);
 
-for (const stage of [4, 15]) {
+// Stage 6: the Phoenix member has handed the candlestick in and wears the armband, and the partner still needs the keyring.
+for (const [stage, after, candlesticks] of [[4, 5, 1], [5, 5, 1], [6, 6, 0], [15, 15, 0]]) {
   test(`a Phoenix member's kill at stage ${stage}: the keyring lies in the partner's sight at once, for 199 ticks, and the partner takes it (138 t587-593)`, async (t) => {
     t.after(clearKeyrings);
     const shooter = actor(t, { at: [2780, 3198, 0], stage });
@@ -957,11 +958,91 @@ for (const stage of [4, 15]) {
       assert.equal(count(partner, I.GRIPS_KEYRING), 1);
       assert.equal(keyringOnFloor().length, 0);
     }
-    assert.equal(count(shooter, I.PETES_CANDLESTICK), stage === 4 ? 1 : 0);
-    assert.equal(h.stage(shooter), stage === 4 ? 5 : 15);
+    assert.deepEqual([count(shooter, I.PETES_CANDLESTICK), floor(I.PETES_CANDLESTICK).length], [candlesticks, 0]);
+    assert.equal(h.stage(shooter), after);
     assert.equal(h.stage(partner), 11, "the partner's own stage waits for the chest");
   });
 }
+
+/** One Attack click on a Grip of one Hitpoint, and the ticks until he is gone. Is he? */
+async function clickGrip(f, others = [], most = 90) {
+  const grip = h.spawn(f, NPC.GRIP[0], [2774, 3197, 0]);
+  equip(f);
+  grip.setHitpoints(1);
+  await f.connection.dispatch([{ type: "npc_option", index: grip.getIndex(), clickType: 2 }]);
+  for (let i = 0; i < most && grip.isRegistered(); i++) together(f, ...others);
+  const gone = !grip.isRegistered();
+  if (!gone) core.World.getNpcs().remove(grip);
+  return gone;
+}
+
+// Every stage of either gang, by a real Attack click. Those who may kill him: the stage after, the candlesticks given, whose the keyring is.
+const GRIP_KILLS = {
+  [PHOENIX]: { 4: [5, 1, "anyone's"], 5: [5, 1, "anyone's"], 6: [6, 0, "anyone's"], 15: [15, 0, "anyone's"] },
+  [BLACK_ARM]: { 11: [11, 0, "the killer's"], 12: [12, 0, "the killer's"] },
+};
+for (const [name, gang, from, stages] of [
+  ["a Phoenix member", PHOENIX, [2780, 3198, 0], [0, 1, 2, 3, 4, 5, 6, 15]],
+  ["a Black Arm member", BLACK_ARM, [2776, 3197, 0], [0, 1, 7, 8, 9, 10, 11, 12, 13, 15]],
+  ["a player of neither gang", 0, [2776, 3197, 0], [0]],
+]) {
+  for (const stage of stages) {
+    const [after, candlesticks, whose] = GRIP_KILLS[gang]?.[stage] ?? [stage, 0, null];
+    test(`${name} at stage ${stage} clicks Attack on Grip: ${whose ? `he dies and one keyring falls, ${whose}` : "refused, and nothing falls"}`, async (t) => {
+      t.after(clearKeyrings);
+      const f = actor(t, { at: from, gang, stage });
+      settle(f);
+      assert.equal(await clickGrip(f, [], whose ? 90 : 20), whose !== null, "he dies");
+      const owners = keyringOnFloor().map((item) => item.getOwner());
+      assert.deepEqual(owners, whose ? [whose === "anyone's" ? undefined : f.player.getUsername()] : []);
+      assert.deepEqual([h.stage(f), count(f, I.PETES_CANDLESTICK), floor(I.PETES_CANDLESTICK).length], [after, candlesticks, 0]);
+    });
+  }
+}
+
+for (const stage of [6, 15]) {
+  test(`a helper at stage ${stage} who has a keyring, carried, worn or banked, leaves no second one`, async (t) => {
+    t.after(clearKeyrings);
+    const keyring = () => new core.Item(I.GRIPS_KEYRING, 1);
+    for (const [where, put] of Object.entries({
+      carried: (f) => give(f, I.GRIPS_KEYRING),
+      worn: (f) => f.player.getEquipment().setItem(core.Equipment.RING_SLOT, keyring()),
+      banked: (f) => f.player.getBank(0).add(keyring(), false),
+      nowhere: () => {},
+    })) {
+      const f = actor(t, { at: [2780, 3198, 0], stage });
+      settle(f);
+      put(f);
+      assert.equal(await clickGrip(f), true, where);
+      assert.deepEqual([keyringOnFloor().length, count(f, I.PETES_CANDLESTICK), h.stage(f)], [where === "nowhere" ? 1 : 0, 0, stage], where);
+      clearKeyrings();
+    }
+  });
+}
+
+test("the candlestick handed in before the partner has the keyring, which is then lost: another kill leaves them another", async (t) => {
+  t.after(clearKeyrings);
+  const shooter = actor(t, { at: [2780, 3198, 0], stage: 4 });
+  const partner = actor(t, { at: [2776, 3197, 0], gang: BLACK_ARM, stage: 11 });
+  settle(shooter, partner);
+  assert.equal(await clickGrip(shooter, [partner]), true);
+  assert.deepEqual([keyringOnFloor().length, h.stage(shooter)], [1, 5]);
+  shooter.player.moveTo(new core.Location(...beside(NPC.STRAVEN)));
+  together(shooter, partner);
+  const straven = h.spawn(shooter, ...NPC.STRAVEN);
+  await h.converse(shooter, () => h.talk(shooter, straven), []);
+  assert.deepEqual([h.stage(shooter), count(shooter, I.PETES_CANDLESTICK), count(shooter, I.THIEVES_ARMBAND)], [6, 0, 1]);
+  for (let i = 0; i < 200 && keyringOnFloor().length; i++) together(shooter, partner);
+  assert.equal(keyringOnFloor().length, 0, "nobody took it in time");
+  shooter.player.moveTo(new core.Location(2780, 3198, 0));
+  together(shooter, partner);
+  assert.equal(await clickGrip(shooter, [partner]), true);
+  assert.equal(keyringOnFloor().length, 1, "another for the partner");
+  await take(partner, keyringOnFloor()[0]);
+  for (let i = 0; i < 12; i++) together(shooter, partner);
+  assert.deepEqual([count(partner, I.GRIPS_KEYRING), keyringOnFloor().length], [1, 0]);
+  assert.deepEqual([h.stage(shooter), count(shooter, I.PETES_CANDLESTICK), count(shooter, I.THIEVES_ARMBAND), h.stage(partner)], [6, 0, 1, 11]);
+});
 
 test("a killer who goes as Grip falls: one keyring for the partner at most, and Grip is gone", async (t) => {
   t.after(clearKeyrings);

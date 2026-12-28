@@ -1367,18 +1367,6 @@
     "If the player has not completed any Hunters' Rumours:": 1
    }
   },
-  "Disciple of Yama": {
-   "quest": {
-    "If the player has completed A Kingdom Divided and has signed Yama's contract:": 1,
-    "If the player has completed A Kingdom Divided, but has not signed Yama's contract:": 1,
-    "If the player has not completed A Kingdom Divided:": 1,
-    "If the player is currently required to kill a demon while it is bound:": 1,
-    "If the player is currently required to kill a demon with a heavy ranged weapon:": 1,
-    "If the player is currently required to kill a demon with a magic spell:": 1,
-    "If the player is currently required to kill a demon with a special attack:": 1,
-    "If the player is currently required to kill a demon with a two-handed melee weapon:": 1
-   }
-  },
   "Dishop Dennis": {
    "items": {
     "If the player destroyed their quest reward lamp:": 1,

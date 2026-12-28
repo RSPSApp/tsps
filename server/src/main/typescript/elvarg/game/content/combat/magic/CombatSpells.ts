@@ -468,7 +468,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 91, 0, 20, 43, 31);
         },
         endGraphic() {
-            return new Graphic(92, GraphicHeight.HIGH);
+            return new Graphic(92, GraphicHeight.SPELL_IMPACT);
         },
         maximumHit() {
             return 2;
@@ -503,7 +503,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 103, 0, 20, 43, 31);
         },
         endGraphic() {
-            return new Graphic(104, GraphicHeight.HIGH);
+            return new Graphic(104, GraphicHeight.SPELL_IMPACT);
         },
         startGraphic() {
             return new Graphic(102, GraphicHeight.SPELL_CAST);
@@ -530,7 +530,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 94, 0, 20, 43, 31);
         },
         endGraphic: () => {
-            return new Graphic(95, GraphicHeight.HIGH);
+            return new Graphic(95, GraphicHeight.SPELL_IMPACT);
         },
         maximumHit: () => {
             return 4;
@@ -563,7 +563,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 97, 0, 20, 43, 31);
         },
         endGraphic() {
-            return new Graphic(98, GraphicHeight.HIGH);
+            return new Graphic(98, GraphicHeight.SPELL_IMPACT);
         },
         maximumHit() {
             return 6;
@@ -599,7 +599,7 @@ export class CombatSpells {
         },
 
         endGraphic() {
-            return new Graphic(107, GraphicHeight.HIGH);
+            return new Graphic(107, GraphicHeight.SPELL_IMPACT);
         },
 
         startGraphic() {
@@ -638,7 +638,7 @@ export class CombatSpells {
         },
 
         endGraphic() {
-            return new Graphic(101, GraphicHeight.HIGH);
+            return new Graphic(101, GraphicHeight.SPELL_IMPACT);
         },
 
         maximumHit() {
@@ -680,7 +680,7 @@ export class CombatSpells {
         },
 
         endGraphic: () => {
-            return new Graphic(119, GraphicHeight.HIGH);
+            return new Graphic(119, GraphicHeight.SPELL_IMPACT);
         },
 
         maximumHit: () => {
@@ -723,7 +723,7 @@ export class CombatSpells {
         },
 
         endGraphic() {
-            return new Graphic(110, GraphicHeight.HIGH);
+            return new Graphic(110, GraphicHeight.SPELL_IMPACT);
         },
 
         startGraphic() {
@@ -758,7 +758,7 @@ export class CombatSpells {
         },
 
         endGraphic: () => {
-            return new Graphic(181, GraphicHeight.HIGH);
+            return new Graphic(181, GraphicHeight.SPELL_IMPACT);
         },
 
         startGraphic: () => {
@@ -791,7 +791,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 121, 0, 20, 43, 31);
         },
         endGraphic() {
-            return new Graphic(122, GraphicHeight.HIGH);
+            return new Graphic(122, GraphicHeight.SPELL_IMPACT);
         },
         maximumHit() {
             return 10;
@@ -824,7 +824,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 124, 0, 20, 43, 31);
         },
         endGraphic() {
-            return new Graphic(125, GraphicHeight.HIGH);
+            return new Graphic(125, GraphicHeight.SPELL_IMPACT);
         },
         maximumHit() {
             return 11;
@@ -857,7 +857,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 127, 0, 20, 43, 31);
         },
         endGraphic() {
-            return new Graphic(128, GraphicHeight.HIGH);
+            return new Graphic(128, GraphicHeight.SPELL_IMPACT);
         },
         maximumHit() {
             return 12;
@@ -903,7 +903,7 @@ export class CombatSpells {
                 ;
         },
         endGraphic() {
-            return new Graphic(147);
+            return new Graphic(147, GraphicHeight.SPELL_IMPACT);
         },
         maximumHit() {
             return 15;
@@ -940,7 +940,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 133, 0, 20, 43, 31);
         },
         endGraphic() {
-            return new Graphic(134, GraphicHeight.HIGH);
+            return new Graphic(134, GraphicHeight.SPELL_IMPACT);
         },
         maximumHit() {
             return 13;
@@ -976,7 +976,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 136, 0, 20, 43, 31);
         },
         endGraphic() {
-            return new Graphic(137, GraphicHeight.HIGH);
+            return new Graphic(137, GraphicHeight.SPELL_IMPACT);
         },
         maximumHit() {
             return 14;
@@ -1014,7 +1014,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 88, 0, 20, 43, 31);
         },
         endGraphic() {
-            return new Graphic(89);
+            return Graphic.atHeight(89, GraphicHeight.SPELL_IMPACT);
         },
         maximumHit() {
             return 25;
@@ -1052,7 +1052,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 178, 0, 20, 43, 31);
         },
         endGraphic() {
-            return new Graphic(180, GraphicHeight.HIGH);
+            return new Graphic(180, GraphicHeight.SPELL_IMPACT);
         },
         startGraphic() {
             return Graphic.atHeight(177, BIND_CAST_HEIGHT);
@@ -1082,7 +1082,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 328, 0, 20, 43, 31);
         },
         endGraphic() {
-            return new Graphic(329);
+            return Graphic.atHeight(329, GraphicHeight.SPELL_IMPACT); // rsprox 1836, the one recording of it.
         },
         maximumHit() {
             return 10; // Magic / 10 and the Slayer's staff (e) are added by plugins/items/SlayersStaff.plugin.js.
@@ -1112,7 +1112,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 139, 0, 20, 43, 31);
         },
         endGraphic: () => {
-            return new Graphic(140, GraphicHeight.HIGH);
+            return new Graphic(140, GraphicHeight.SPELL_IMPACT);
         },
         maximumHit: () => {
             return 15;
@@ -1145,7 +1145,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 130, 0, 20, 43, 31);
         },
         endGraphic: () => {
-            return new Graphic(131, GraphicHeight.HIGH);
+            return new Graphic(131, GraphicHeight.SPELL_IMPACT);
         },
         maximumHit: () => {
             return 16;
@@ -1179,7 +1179,7 @@ export class CombatSpells {
             return undefined;
         },
         endGraphic: () => {
-            return new Graphic(76);
+            return Graphic.atHeight(76, 128); // Every recorded send (rsprox 1768, 911689, 912107).
         },
         maximumHit: () => {
             return 20;
@@ -1214,7 +1214,7 @@ export class CombatSpells {
             return null;
         },
         endGraphic: (): Graphic => {
-            return new Graphic(77);
+            return Graphic.atHeight(77, 96); // Every recorded send (rsprox 3344, 4020, 923493).
         },
         maximumHit: (): number => {
             return 20;
@@ -1282,7 +1282,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 159, 0, 20, 43, 31);
         },
         endGraphic: (): Graphic => {
-            return new Graphic(160, GraphicHeight.HIGH);
+            return new Graphic(160, GraphicHeight.SPELL_IMPACT);
         },
         maximumHit: (): number => {
             return 17;
@@ -1316,7 +1316,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 162, 0, 20, 43, 31);
         },
         endGraphic() {
-            return new Graphic(163, GraphicHeight.HIGH);
+            return new Graphic(163, GraphicHeight.SPELL_IMPACT);
         },
         maximumHit() {
             return 18;
@@ -1351,7 +1351,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 168, 0, 20, 43, 31);
         },
         endGraphic() {
-            return new Graphic(169);
+            return new Graphic(169, GraphicHeight.SPELL_IMPACT);
         },
         startGraphic() {
             return new Graphic(167, GraphicHeight.SPELL_CAST);
@@ -1379,7 +1379,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 165, 0, 20, 43, 31);
         },
         endGraphic() {
-            return new Graphic(166, GraphicHeight.HIGH);
+            return new Graphic(166, GraphicHeight.SPELL_IMPACT);
         },
         maximumHit() {
             return 19;
@@ -1414,7 +1414,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 171, 0, 20, 43, 31);
         },
         endGraphic: function () {
-            return new Graphic(172);
+            return new Graphic(172, GraphicHeight.SPELL_IMPACT);
         },
         startGraphic: function () {
             return new Graphic(170, GraphicHeight.SPELL_CAST);
@@ -1481,7 +1481,7 @@ export class CombatSpells {
         members: true,
         castAnimation: () => new Animation(7855),
         castProjectile: (cast, castOn) => Projectile.createProjectile(cast, castOn, 1456, 0, 20, 43, 31),
-        endGraphic: () => new Graphic(1457, GraphicHeight.HIGH),
+        endGraphic: () => new Graphic(1457, GraphicHeight.SPELL_IMPACT),
         maximumHit: () => 21,
         startGraphic: () => new Graphic(1455, GraphicHeight.SPELL_CAST),
         baseExperience: () => 44.5,
@@ -1507,7 +1507,7 @@ export class CombatSpells {
         members: true,
         castAnimation: () => new Animation(7855),
         castProjectile: (cast, castOn) => Projectile.createProjectile(cast, castOn, 1462, 0, 20, 43, 31),
-        endGraphic: () => new Graphic(1463, GraphicHeight.HIGH),
+        endGraphic: () => new Graphic(1463, GraphicHeight.SPELL_IMPACT),
         maximumHit: () => 23,
         startGraphic: () => new Graphic(1461, GraphicHeight.SPELL_CAST),
         baseExperience: () => 48.2,
@@ -1704,7 +1704,7 @@ export class CombatSpells {
             return Projectile.createProjectile(cast, castOn, 174, 0, 20, 43, 31);
         },
         endGraphic() {
-            return new Graphic(80, GraphicHeight.HIGH); // Live, a Stun that lands shows stunned; 107 is Weaken's impact.
+            return Graphic.atHeight(80, GraphicHeight.SPELL_IMPACT); // Live, a Stun that lands shows stunned; 107 is Weaken's impact.
         },
         startGraphic() {
             return new Graphic(173, GraphicHeight.SPELL_CAST);

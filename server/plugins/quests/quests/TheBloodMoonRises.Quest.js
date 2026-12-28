@@ -6597,6 +6597,10 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       return;
     }
     if (event.stepId === "XqVfhB" && stage(player) === STAGE.CASTLE) {
+      // The stockpile shot's timed cuts must not outrun this talk: once the group
+      // cuts to the ruined village here, stop the shot where it stands (no move
+      // back) so a fast reader is not dragged through the castle afterwards.
+      shots.stop(player, { moveBack: false });
       cleanupCastleActors({ player });
       player.moveTo(new Location(BLOOD_HUNT_SCENE_ARRIVAL.x, BLOOD_HUNT_SCENE_ARRIVAL.y,
         BLOOD_HUNT_SCENE_ARRIVAL.z));
@@ -9450,7 +9454,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (player) palace.cleanup(player);
   }
   const sotfaForest = require("../bmr/SotfaForest.TheBloodMoonRises")({ api, stage, STAGE, nativeStage: setBloodHuntNativeStage, Scenes,
-    startAmbush: playForestAmbush });
+    startAmbush: playForestAmbush, shots });
   const bridge = require("../bmr/Bridge.TheBloodMoonRises")({ api, stage, attribute: SIEGE_DEFENCE_ATTRIBUTE,
     sync: player => quest.setStage(player, STAGE.SIEGE),
     ready: preparationReady,

@@ -72,7 +72,8 @@ before(async () => {
   const squares = [];
   for (let x = 2304; x < 2624; x += 64) squares.push([x + 5, 7365], [x + 5, 7429]);
   squares.push([3597, 9617]);
-  squares.push([3669, 3219], [3166, 7972], [2633, 7827], [2974, 7454], [2718, 7852], [2960, 7814]);
+  squares.push([3597, 9617], [3669, 3219], [3166, 7972], [2633, 7827], [2974, 7454], [2718, 7852], [2960, 7814],
+    [2900, 7815], [3030, 7815], [2900, 7880], [2965, 7880], [3030, 7880]);
   await h.setup(squares, { definitions: true });
   rooms = require("../plugins/quests/bmr/CastleDoors.TheBloodMoonRises")(h.core.ItemIdentifiers).CASTLE_ROOM;
 });
@@ -204,4 +205,63 @@ test("the First Blood escape unlocks pitch before the arc, then tilts with zero 
   assert.deepEqual(f.cameras[rotateIndex].slice(1, 3), [-48, 0], "the tilt is -48 pitch with zero yaw");
   h.ticks(f, 50);
   assert.ok(f.cameras.some((c) => c[0] === "sendCameraUnlock" && c[1] === false), "the closing unlock is still sent");
+});
+
+test("the blood stockpile shot stops at the village cut: a fast reader ends with the party, unheld", async (t) => {
+  // The stockpile shot runs 229 ticks of timed cuts whatever the talk does. At a
+  // fast reading speed the talk's last line ("Then I'll just have to avoid him.")
+  // lands the player with the party long before the shot ends, and the shot used
+  // to drag them through the castle and leave them held at its end.
+  for (const speed of [1, 3, 6, 8]) {
+    const f = h.actor(t, { at: [2534, 7384, 0], stage: 40, attributes: {
+      [`${Q}castle-refiner`]: { total: 53, destroyed: true },
+      [`${Q}castle-throne-puzzle`]: { keyClaimed: true },
+      [`${Q}castle-story`]: { stockpileDestroyed: true } } });
+    fireLine(f, "escape-from-castle-drakan-destroying-the-blood-stockpile", "This must be it.", "Ivan Strom");
+    h.ticks(f, 1);
+    assert.equal(at(f), "2534,7378,0", `speed ${speed}: the shot staged the player in the stockpile`);
+    // 32 talk steps to the village cut (XqVfhB), at this reading speed.
+    h.ticks(f, 32 * speed);
+    h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, stepId: "XqVfhB" });
+    assert.equal(at(f), "2576,7838,0", `speed ${speed}: the cut lands in the ruined village`);
+    assert.equal(blocked(f), false, `speed ${speed}: the shot released its hold at the cut`);
+    // 17 steps to the last line, whose continuation lands the player with the party.
+    h.ticks(f, 17 * speed);
+    const last = { player: f.player, text: "Then I'll just have to avoid him.",
+      step: { player: true },
+      pages: [{ page: "The Blood Moon Rises", variants: ["escape-from-castle-drakan-destroying-the-blood-stockpile"] }] };
+    h.PM.emitCustomEvent("npc-dialogue:line", last);
+    last.after?.();
+    assert.equal(at(f), "2633,7827,0", `speed ${speed}: the last line lands the player with the party`);
+    h.ticks(f, 260);
+    assert.equal(at(f), "2633,7827,0", `speed ${speed}: the shot does not move the player afterwards`);
+    assert.equal(blocked(f), false, `speed ${speed}: not held after the talk`);
+    assert.equal(h.stage(f), 45, `speed ${speed}: no later stage than the talk gives (ESCAPE)`);
+  }
+});
+
+test("the First Blood escape shot stops when the forest begins: the player stays in the forest", async (t) => {
+  // The escape shot's camp teleports (+41/+65) and its move-back to the arena fire
+  // on the shot's own clock, after "Veliaf?" has already sent the player into their
+  // own copy of the forest. Beginning the forest must stop the shot where it stands.
+  for (const speed of [1, 25]) {
+    const f = h.actor(t, { at: [2718, 7852, 0], stage: 50, attributes: {
+      [`${Q}blood-hunt`]: { drawbridgeRepaired: true, cogHandedIn: true, nativeStage: 94, firstBloodDefeated: true } } });
+    recordCamera(f);
+    // The "Ivan?"/"Veliaf?" lines are still open, so the forest waits for them
+    // (prepare's poll path) instead of beginning at once.
+    f.player.getDialogueManager = () => ({ isActive: () => true });
+    h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, stepId: "OD8Uux" });
+    h.ticks(f, speed); // "Ivan?"
+    h.ticks(f, speed); // "Veliaf?"
+    fireLine(f, "blood-hunt-after-dealing-enough-damage-to-lowerniel", "Veliaf?");
+    delete f.player.getDialogueManager;
+    const camp = at(f);
+    assert.ok(!["2718,7852,0", "2960,7814,0", "2960,7820,0"].includes(camp),
+      `speed ${speed}: the forest copy began (the player is in the instance, at ${camp})`);
+    h.ticks(f, 120);
+    assert.equal(at(f), camp, `speed ${speed}: still where the forest put them, not dragged back to the arena`);
+    assert.equal(blocked(f), false, `speed ${speed}: controls given back`);
+    assert.equal(h.stage(f), 50, `speed ${speed}: still Blood Hunt (94->98 is the ambush's own step)`);
+  }
 });

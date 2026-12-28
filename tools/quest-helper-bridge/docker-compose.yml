@@ -1,0 +1,16 @@
+services:
+  quest-helper-bridge:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tsps-quest-helper-bridge:latest
+    container_name: tsps-quest-helper-bridge
+    restart: unless-stopped
+    environment:
+      QUEST_HELPER_PORT: ${QUEST_HELPER_PORT:-16471}
+      QUEST_HELPER_TOKEN: ${QUEST_HELPER_TOKEN:?QUEST_HELPER_TOKEN must be set in .env (24+ characters)}
+      JAVA_TOOL_OPTIONS: ${QUEST_HELPER_JAVA_OPTS:--Xmx1024m -Djava.awt.headless=true}
+    ports:
+      # Bound to loopback by default so a reverse proxy (Caddy/Nginx/Cloudflare Tunnel) handles TLS & rate limiting
+      - "127.0.0.1:${QUEST_HELPER_PORT:-16471}:${QUEST_HELPER_PORT:-16471}"
+    mem_limit: 1536m

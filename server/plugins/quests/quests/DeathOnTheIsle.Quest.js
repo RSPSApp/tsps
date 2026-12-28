@@ -1656,10 +1656,10 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       // No way out of the play by teleport, as before; elsewhere in the theatre the usual rules hold.
       canTeleport: () => performing(player) ? false : null,
     });
-    // 1106 tick 6889 (instance H): the audience, Stradius by the wings, and Hutza (13836, "Leave")
-    // at the stage door facing south.
-    for (const [id,x,y] of [[CONSTANTINIUS,1459,2938],[COZYAC,1458,2926],[PAVO,1457,2939],[XOCOTLA,1457,2932],[PATZI,1459,2929],[STRADIUS,1472,2925]]) Scenes.actor(scene, id, [x,y]);
-    Scenes.actor(scene, HUTZA_2, [1472, 2928], [1472, 2927]);
+    // 1106 tick 6889 (instance H): the audience, Stradius by the wings, and Hutza (13836, "Leave") at the stage door.
+    // They all watch the stage: Hutza north, the others east (F2494-2495, B5380-5381).
+    for (const [id,x,y] of [[CONSTANTINIUS,1459,2938],[COZYAC,1458,2926],[PAVO,1457,2939],[XOCOTLA,1457,2932],[PATZI,1459,2929],[STRADIUS,1472,2925]]) Scenes.actor(scene, id, [x,y], [x + 1,y]);
+    Scenes.actor(scene, HUTZA_2, [1472, 2928], [1472, 2929]);
     syncSpawns(player);
   }
 

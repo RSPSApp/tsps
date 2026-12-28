@@ -1249,6 +1249,14 @@ test("Clodius struck on his way in is faced on his mark", async (t) => {
   assert.ok(from.some((tile) => tile !== "1469,2937"), `struck short of his mark: ${from.join(" ")}`);
 });
 
+// F2494-2495, B5380-5381: [facing] angle 1536 for the audience and Stradius, 1024 for Hutza, 512 for Naiatli and none (south) for Clodius.
+test("the stage opens with everyone turned as recorded", async (t) => {
+  const f = actor(t, START[0]);
+  const facing = (name) => { const npc = X.ownActor(f, name), here = npc.getLocation(), to = npc.getPositionToFace(); return [to.getX() - here.getX(), to.getY() - here.getY()]; };
+  for (const name of ["Constantinius", "Cozyac", "Pavo", "Xocotla", "Patzi", "Stradius"]) assert.deepEqual(facing(name), [1, 0], name);
+  assert.deepEqual([facing("Hutza"), facing("Naiatli"), facing("Clodius")], [[0, 1], [-1, 0], [0, -1]]);
+});
+
 /** Back to the theatre with a clear chat, past Hutza if he has to, and on to the end of the play. */
 async function playsOn(f, what) {
   for (let i = 0; i < 2; i++) { await X.send(f, { type: "interface_close" }); tick(f, 3); }

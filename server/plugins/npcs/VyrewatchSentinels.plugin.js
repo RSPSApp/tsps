@@ -6,6 +6,9 @@
  *   tolerant of such a player; a player in the full disguise is left alone;
  * - once it is done nobody, disguised or not, except a player who carries a garlic cocktail.
  *
+ * Recorded: the full disguise is left alone (rsprox 231/3050, 231/3053), a piece taken off is answered at once
+ * (231/411 tick 685) and putting it back on doesn't end the fight (ticks 697-702). After the quest: the Wiki only.
+ *
  * Only the sentinels of the open world: one in a private area follows its own scene. The disguise is the one
  * Darkmeyer's bank and shops ask for (Access.SinsOfTheFather.js): an unscented piece does not count.
  */
@@ -13,7 +16,7 @@ const NAME = "Vyrewatch Sentinel";
 const VYRE_NOBLE = /^vyre noble (?!.*unscented)/i;
 const FINAL_QUEST = "the_blood_moon_rises";
 
-/** Sentinels already watched: a respawn adds the same NPC again. */
+/** Sentinels already watched, should one be added twice (a respawn is a new NPC). */
 const watched = new WeakSet();
 
 let api;

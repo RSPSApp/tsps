@@ -91,6 +91,8 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
    * b9e15fc81e874479a697afdb35598566 t1370-1385; 885e3d5b022c47b7b33b0f2f78374532 t1854-1860).
    */
   const WARLORD_MAX_RANGE = 10;
+  /** Wiki (Transcript:Tree Gnome Village): "If not attacked for around 30 seconds". No recording leaves him alone for that long. */
+  const WARLORD_IMPATIENT_TICKS = 50;
   /** The tiles tried for his home beside the talking warlord: west, east, south, north, then the corners. */
   const WARLORD_HOME_STEPS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
   const ELKOY_OUTSIDE_MAZE_ID = 6265;
@@ -1140,6 +1142,7 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
       super(1, fighter, false);
       this.player = player;
       this.fighter = fighter;
+      this.age = 0;
     }
 
     execute() {
@@ -1150,7 +1153,10 @@ module.exports = function registerTreeGnomeVillageQuest(api) {
       }
       const combat = fighter.getCombat();
       const movement = fighter.getMovementCoordinator();
-      if (fighter.getHitpoints() <= 0 || combat.getTarget() || movement.isPlayerRetreat()) return;
+      if (fighter.getHitpoints() <= 0) return;
+      this.age++;
+      if (Math.min(this.age, combat.ticksSinceAttackedByPlayer()) === WARLORD_IMPATIENT_TICKS) fighter.forceChat("Bah, enough of you!");
+      if (combat.getTarget() || movement.isPlayerRetreat()) return;
       if (!fighter.getLocation().equals(fighter.getSpawnPosition())) movement.endRetreat();
       else if (player.getLocation().getZ() === fighter.getLocation().getZ()
         && !combat.isOutsideAggressionRange(player) && !combat.getHitQueue().hasPendingWork()) combat.attack(player);

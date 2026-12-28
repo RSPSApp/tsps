@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Tree Gnome Village",
+  "note": "2026-12-28, fix/khazard-warlord-impatient: the Khazard warlord says \"Bah, enough of you!\" when he has not been attacked for 50 ticks, about 30 seconds (Wiki transcript). No recording leaves him alone for that long. Verified by a test in the quest's fight. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TreeGnomeVillage.Quest.js",
+    "server/tests/tree-gnome-village-capture.test.cjs"
+  ]
+}

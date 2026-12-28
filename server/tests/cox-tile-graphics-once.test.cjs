@@ -26,4 +26,9 @@ test("three raiders each see a tile's graphic once, and one too far away not at 
   const far = new Location(at.getX() + 60, at.getY(), at.getZ());
   cox.Shared.graphicAt(players, GFX, far);
   for (const calls of seen) assert.equal(calls.length, 1, "out of view");
+  // The callers name who is in the room: a raider a few tiles off in the next one sees it too.
+  players[2].setLocation(new Location(at.getX() + 3, at.getY(), at.getZ()));
+  cox.Shared.graphicAt(players.slice(0, 2), GFX, at);
+  for (const calls of seen) assert.equal(calls.length, 2, "once more for each of the three");
+  cox.Shared.graphicAt([], GFX, at);
 });

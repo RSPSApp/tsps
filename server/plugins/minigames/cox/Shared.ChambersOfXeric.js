@@ -435,9 +435,9 @@ function areaSound(viewers, id, location, { loops = 1, delay = 0, range = 10 } =
   }
 }
 
-/** A graphic on a tile, shown once to every given viewer near enough to see it. */
-function graphicAt(viewers, id, location, options) {
-  for (const viewer of viewers) if (location.isViewableFrom(viewer.getLocation())) viewer.getPacketSender().sendGraphic(gfx(id, options), location);
+/** A graphic on a tile, shown once to every raider near enough to see it, also from the next room: one viewer's sender reaches them all. */
+function graphicAt([viewer], id, location, options) {
+  viewer?.getPacketSender().sendGlobalGraphic(gfx(id, options), location);
 }
 
 /** Unblockable damage: a puzzle's, a trap's, a pool's of poison. A boss's hit is `bossHit`. */

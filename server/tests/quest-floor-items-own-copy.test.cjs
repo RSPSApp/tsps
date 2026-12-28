@@ -250,6 +250,8 @@ test("The Final Dawn: the knife in the house is an ordinary spawn, and every pla
     h.quest().setStage(f.player, 18);
     login(f);
     assert.deepEqual([own(f, I.KNIFE, KNIFE), own(f, POTATO_SACK, SACK)], [1, 1], "in their own copy");
+    // t980 and rsprox 237/1162 t8559: a bucket and cheese lie there too.
+    assert.deepEqual([own(f, I.BUCKET, [1644, 3093, 0]), own(f, I.CHEESE, [1646, 3094, 0])], [1, 1], "in their own copy");
     for (let i = 0; i < 101; i++) worldTick(f); // the street's knife comes back
   }
 });

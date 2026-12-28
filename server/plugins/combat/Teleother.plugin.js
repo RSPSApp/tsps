@@ -9,6 +9,9 @@ const SPELLS = new Map([
 ]);
 // The Lunar Tele Group spells ask each player beside the caster in a window too (Wiki, Tele Group Moonclan); it is
 // this one, the cache's only such window ("teleport:offer" { caster, target, place, accept }).
+// Wiki (Tele Group Moonclan): only a player who has been to Lunar Isle gets its window. Lunar Diplomacy's stage once
+// Captain Bentley has sailed them there, the only way to the island before the quest is done.
+const LUNAR_ISLE_STAGE = 125;
 const CAST_TICKS = 10;
 const TARGET_RANGE = 10;
 const COOLDOWN_ATTRIBUTE = "teleother:next-cast-at";
@@ -115,8 +118,15 @@ function impactType(core) {
   return impactTeleport;
 }
 
+function visitedLunarIsle(api, player) {
+  const quest = { player, key: "lunar_diplomacy", stage: null };
+  api.emitCustomEvent("quest:get-stage", quest);
+  return quest.stage === null || quest.stage >= LUNAR_ISLE_STAGE;
+}
+
 /** Asks `target`; `accept` runs once, on their Accept. */
 function showOffer(api, { caster, target, place, accept }) {
+  if (place === "Moonclan" && !visitedLunarIsle(api, target)) return;
   const cache = api.core.CacheDefinitions;
   const group = mustId(cache.getInterfaceId("teleport_other"), "teleport_other");
   const sender = target.getPacketSender();

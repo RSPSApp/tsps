@@ -70,6 +70,9 @@ test("the roof: the Drunken Dwarf walks up, is knocked away, and the troll child
     [[4305, "'Ello, matey!"], [716, "Aaaargh - matey!"], [759, "Ooh. Food for me?"]]);
   assert.equal(dwarf.isRegistered(), false, "knocked away");
   assert.deepEqual(tileOf(child), [2841, 3690]);
+  assert.equal(f.player.getAttribute(PATCH), 9);
+  h.ticks(f, 3);
+  assert.equal(f.player.getAttribute(PATCH), 13, "the crop shoots up three ticks into the child's line (243/974863 tick 14309)");
   await playThrough(f, () => false);
   h.ticks(f, 3);
   assert.deepEqual(CAST.flatMap((id) => owned(f, id)), [], "the cast is gone with the conversation");

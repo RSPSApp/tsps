@@ -18,7 +18,7 @@ const CANNOT_WEAR = "You cannot wear that without drowning.";
 const CANNOT_REMOVE = "You can't remove that without drowning.";
 const NO_WAY_BACK = "If you remove that, how will you get back to the other side of the flooded tunnel?";
 const NO_GEAR = "You cannot go diving without your diving helmet and diving apparatus!";
-const STATUE = [22355, 3795, 2844], WINDMILL_DOOR = [22435, 3786, 2822], LIBRARY_LADDER = [22164, 3819, 2843], TUNNEL_LADDER = [22372, 3831, 9254];
+const STATUE = [22355, 3795, 2844], WINDMILL_DOOR = [22435, 3786, 2822], WINDMILL_DOOR_EAST = [22437, 3787, 2822], LIBRARY_LADDER = [22164, 3819, 2843], TUNNEL_LADDER = [22372, 3831, 9254];
 const DONE = "complete";
 const HEAD_BUTTON = 15, CAPE_BUTTON = 16, AMULET_BUTTON = 17;
 let core, nextName = 1;
@@ -291,6 +291,44 @@ test("somebody who never started the quest is sent off Harmony by the statue and
     await done.climb(thing);
     ticks(3);
     assert.equal(done.messages.includes(away), false);
+  }
+});
+
+test("somebody who never started the quest can't walk in through a windmill door that another player opened", async (t) => {
+  for (const [door, inside] of [[WINDMILL_DOOR, [3786, 2822, 0]], [WINDMILL_DOOR_EAST, [3787, 2822, 0]]]) {
+    const stranger = diver(t, [inside[0], 2820, 0], { quest: null }), opener = diver(t, inside);
+    await opener.climb(door);
+    ticks(1);
+    assert.equal(core.MapObjects.get(door[0], new core.Location(door[1], door[2], 0), null), null, "the door is open");
+    await stranger.walk(inside);
+    ticks(5);
+    assert.ok(stranger.at()[1] <= 2821, `outside the windmill, at ${stranger.at()}`);
+  }
+});
+
+test("each windmill door lets only its opener through and is shut two ticks later (rsprox 3032 ticks 1029-1033 and 4318-4324)", async (t) => {
+  const shut = ([id, x, y]) => core.MapObjects.get(id, new core.Location(x, y, 0), null) != null;
+  for (const [door, from, inside] of [[WINDMILL_DOOR, [3785, 2824, 0], [3786, 2822, 0]], [WINDMILL_DOOR_EAST, [3788, 2824, 0], [3787, 2822, 0]]]) {
+    const outside = [inside[0], 2821, 0], opener = diver(t, from);
+    const sounds = [], sender = opener.player.getPacketSender(), send = sender.sendSoundEffect.bind(sender);
+    sender.sendSoundEffect = (id, ...rest) => { sounds.push(id); return send(id, ...rest); };
+    await opener.climb(door);
+    const seen = [];
+    for (let tick = 0; tick < 8 && String(opener.at()) !== String(outside); tick++) {
+      ticks(1);
+      seen.push([String(opener.at()), shut(door)]);
+    }
+    const arrived = seen.findIndex(([tile]) => tile === String(inside));
+    assert.deepEqual(seen.slice(arrived), [[String(inside), true], [String(inside), true], [String(outside), false]]);
+    assert.equal(sounds.filter((id) => id === 62).length, 1);
+    ticks(1);
+    assert.equal(shut(door), false);
+    ticks(1);
+    assert.equal(shut(door), true);
+    await opener.climb(door);
+    ticks(4);
+    assert.deepEqual(opener.at(), inside, "and back in");
+    assert.equal(shut(door), true);
   }
 });
 

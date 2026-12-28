@@ -11,10 +11,11 @@ import { SceneBuilder } from "../rs/scene/SceneBuilder";
 import { CacheSystem } from "../rs/cache/CacheSystem";
 import { getCacheLoaderFactory } from "../rs/cache/loader/CacheLoaderFactory";
 import { LocModelLoader } from "../rs/config/loctype/LocModelLoader";
+import { MinimapFloorStore } from "../game/scene/MinimapFloorStore";
 import { MinimapImageRenderer } from "../rs/map/MinimapImageRenderer";
 import { loadCache, loadCacheInfos, loadCacheList } from "../scripts/cache/load-util";
 
-function emptyState(levels: number[], types: LocLoadType[]) {
+function emptyState(levels: number[], types: LocLoadType[], grounds: number[] = []) {
     return {
         cache: { info: { name: "test", game: "oldschool" } },
         cacheSystem: { getIndex: () => ({ archiveExists: () => false }) },
@@ -31,7 +32,10 @@ function emptyState(levels: number[], types: LocLoadType[]) {
         minimapImageRenderer: { renderMinimap(_scene: Scene, level: number) {
             levels.push(level);
             return new Int32Array(304 * 304);
-        } },
+        }, renderTerrain(_scene: Scene, level: number) {
+            grounds.push(level);
+            return new Uint32Array(64 * 64 * 2);
+        }, collectPlacements: () => ({ walls: new Uint8Array(), sprites: new Int16Array() }) },
     } as any;
 }
 
@@ -40,7 +44,7 @@ const input: SdMapLoaderInput = {
     minimizeDrawCalls: true, loadedTextureIds: new Set(),
 };
 
-test("foreground maps rasterize only the requested floor; a later floor skips geometry", async (t) => {
+test("foreground maps draw only the requested floor and no picture; a later floor skips geometry", async (t) => {
     const globals = globalThis as any;
     const before = { OffscreenCanvas: globals.OffscreenCanvas, ImageData: globals.ImageData };
     t.after(() => Object.assign(globals, before));
@@ -49,21 +53,28 @@ test("foreground maps rasterize only the requested floor; a later floor skips ge
         getContext() { return { putImageData() {} }; }
         async convertToBlob() { return new Blob(["minimap"]); }
     };
-    const levels: number[] = [], types: LocLoadType[] = [];
-    const state = emptyState(levels, types), loader = new SdMapDataLoader();
+    const levels: number[] = [], types: LocLoadType[] = [], grounds: number[] = [];
+    const state = emptyState(levels, types, grounds), loader = new SdMapDataLoader();
     const built = await loader.load(state, { ...input, minimapLevel: 2 });
-    assert.deepEqual(levels, [2], "three other floor rasters must not delay map readiness");
-    assert.equal(built.data?.minimapBlobs?.length, 4);
-    assert.equal(built.data?.minimapBlobs?.[0], undefined);
-    assert.ok(built.data?.minimapBlobs?.[2] instanceof Blob);
+    assert.deepEqual(grounds, [2], "three other floors must not delay map readiness");
+    assert.deepEqual(levels, [], "the picture is only for the world map and the map editor");
+    assert.equal(built.data?.minimapTerrain?.[0], undefined);
+    assert.ok(built.data?.minimapTerrain?.[2]);
+    assert.equal(built.data?.minimapPlacements?.length, 4);
 
-    levels.length = 0;
+    grounds.length = 0;
+    for (const partial of ["doorOnly", "locOnly"] as const) {
+        const { data } = await loader.load(state, { ...input, [partial]: true, minimapLevel: 2 });
+        assert.equal(data?.minimapPlacements?.length, 4, `${partial}: opened doors and felled trees reach every floor`);
+    }
+    assert.deepEqual(grounds, [], "and the ground is kept");
     t.mock.method(SceneBuffer.prototype, "addTerrainSteps", () => assert.fail("a minimap floor never repacks terrain"));
     state.textureLoader.getTextureIds = () => assert.fail("a minimap floor never collects geometry textures");
     const floor = await loader.load(state, { ...input, minimapOnly: true, minimapLevel: 1 });
     assert.deepEqual(levels, [1]);
     assert.equal(types.at(-1), LocLoadType.NO_MODELS);
-    assert.deepEqual(Object.keys(floor.data!).sort(), ["mapX", "mapY", "minimapBlobs"]);
+    assert.deepEqual(grounds, [1]);
+    assert.deepEqual(Object.keys(floor.data!).sort(), ["mapX", "mapY", "minimapBlobs", "minimapPlacements", "minimapTerrain"]);
     assert.ok(floor.data?.minimapBlobs[1] instanceof Blob);
 });
 
@@ -86,7 +97,7 @@ test("minimap input preserves submitted dynamic values when the renderer changes
     assert.equal(submitted.mapRegionReplacements?.get(1)?.terrainData[0], 1);
 });
 
-test("metadata-only minimaps retain every floor and the Lumbridge bridge raster", () => {
+test("metadata-only minimaps retain every floor and the Lumbridge bridge", () => {
     const info = loadCacheList(loadCacheInfos()).latest, cache = loadCache(info);
     const factory = getCacheLoaderFactory(info, CacheSystem.fromFiles(info, cache.files));
     const types = factory.getLocTypeLoader();
@@ -101,6 +112,7 @@ test("metadata-only minimaps retain every floor and the Lumbridge bridge raster"
         for (let floor = 0; floor < 4; floor++) {
             assert.deepEqual(renderer.renderMinimap(metadata, floor), renderer.renderMinimap(full, floor),
                 `${mapX},${mapY} floor ${floor} has the same raster without packing loc models`);
+            assert.deepEqual(renderer.collectPlacements(metadata, floor, 6), renderer.collectPlacements(full, floor, 6));
         }
     }
 });
@@ -115,14 +127,14 @@ test("missing floor requests deduplicate, retry after failure and reject replace
     const renderer: any = Object.create(GameRenderer.prototype);
     renderer.minimapSources = new Map(); renderer.minimapRequests = new Map();
     renderer.osrsClient = {
-        inputManager: { cleanUp() {} },
+        inputManager: { cleanUp() {} }, minimapFloors: new MinimapFloorStore(8),
         setMinimapImageUrl: (...args: any[]) => installed.push(args as any),
         workerPool: { queueMinimap: () => new Promise((resolve, reject) => { resolves.push(resolve); rejects.push(reject); }) },
     };
     renderer.registerMinimapSource({ mapX: 50, mapY: 50, minimapInput: input });
     installed.length = 0;
-    const first = renderer.requestMinimapImage(50, 50, 1);
-    await renderer.requestMinimapImage(50, 50, 1);
+    const first = renderer.requestMinimapFloor(50, 50, 1);
+    await renderer.requestMinimapFloor(50, 50, 1);
     assert.equal(resolves.length, 1);
     renderer.registerMinimapSource({ mapX: 50, mapY: 50, minimapInput: input });
     installed.length = 0;
@@ -130,7 +142,7 @@ test("missing floor requests deduplicate, retry after failure and reject replace
     await first;
     assert.equal(installed.length, 0, "a previous scene's floor must not overwrite its replacement");
 
-    const second = renderer.requestMinimapImage(50, 50, 1);
+    const second = renderer.requestMinimapFloor(50, 50, 1);
     resolves[1]({ minimapBlobs: [undefined, new Blob(["current"])] });
     await second;
     assert.equal(installed.length, 1);
@@ -138,13 +150,13 @@ test("missing floor requests deduplicate, retry after failure and reject replace
     t.mock.method(console, "warn", () => {});
     let now = 1000;
     t.mock.method(Date, "now", () => now);
-    const failed = renderer.requestMinimapImage(50, 50, 2);
+    const failed = renderer.requestMinimapFloor(50, 50, 2);
     rejects[2](new Error("temporary cache failure"));
     await failed;
-    await renderer.requestMinimapImage(50, 50, 2);
+    await renderer.requestMinimapFloor(50, 50, 2);
     assert.equal(resolves.length, 3, "a failure must not retry every HUD frame");
     now += 1001;
-    const retried = renderer.requestMinimapImage(50, 50, 2);
+    const retried = renderer.requestMinimapFloor(50, 50, 2);
     assert.equal(resolves.length, 4);
     renderer.clearMinimapSources();
     resolves[3]({ minimapBlobs: [undefined, undefined, new Blob(["cleared"])] });
@@ -154,7 +166,7 @@ test("missing floor requests deduplicate, retry after failure and reject replace
 
     renderer.registerMinimapSource({ mapX: 50, mapY: 50, minimapInput: input });
     installed.length = 0;
-    const stopped = renderer.requestMinimapImage(50, 50, 3);
+    const stopped = renderer.requestMinimapFloor(50, 50, 3);
     GameRenderer.prototype.cleanUp.call(renderer);
     resolves[4]({ minimapBlobs: [undefined, undefined, undefined, new Blob(["stopped"])] });
     await stopped;
@@ -170,30 +182,49 @@ test("both backends accept another plane's cached square before requesting a mis
     const { WebGPUUi } = require("../render/webgpu/ui/WebGPUUi");
     for (const backend of ["webgl", "webgpu"]) {
         let requests = 0;
-        const urls = new Map<number, string>();
+        const urls = new Map<number, string>(), floors = new MinimapFloorStore(8);
         const renderer: any = Object.create(GameRenderer.prototype);
         renderer.minimapSources = new Map(); renderer.minimapRequests = new Map();
         renderer.minimapIcons = new Map();
         renderer.osrsClient = {
+            minimapFloors: floors,
             setMinimapImageUrl: (_x: number, _y: number, url: string | undefined, level: number) => {
                 if (url) urls.set(level, url);
             },
             workerPool: { queueMinimap: async (_source: SdMapLoaderInput, level: number) => {
                 requests++;
                 assert.equal(level, 0);
-                return { minimapBlobs: [new Blob(["ground floor"])] };
+                return { mapX: 50, mapY: 50, minimapBlobs: [new Blob(["ground floor"])],
+                    minimapTerrain: [new Uint32Array(8192)], minimapPlacements: [placements] };
             } },
         };
-        const cached = { mapX: 50, mapY: 50, minimapInput: input,
-            minimapBlobs: [undefined, new Blob(["upper floor"])] };
+        const placements = { walls: new Uint8Array(), sprites: new Int16Array() };
+        const cached = { mapX: 50, mapY: 50, minimapInput: input, minimapTerrain: [undefined, new Uint32Array(8192)],
+            minimapPlacements: Array.from({ length: 4 }, () => placements) };
         if (backend === "webgl") registerMinimapData(renderer, cached);
         else WebGPUUi.prototype.registerMinimapData.call({ renderer, minimapIcons: new Map() }, cached);
         assert.equal(requests, 0, `${backend}: installing cached geometry cannot wait for minimap work`);
-        assert.ok(urls.has(1));
-        assert.equal(urls.has(0), false);
-        await renderer.requestMinimapImage(50, 50, 0);
+        assert.ok(floors.get(50, 50, 1));
+        assert.equal(floors.get(50, 50, 0), undefined);
+        await renderer.requestMinimapFloor(50, 50, 0);
         assert.equal(requests, 1);
-        assert.ok(urls.has(0), `${backend}: the ground floor arrives through the on-demand path`);
+        assert.ok(floors.get(50, 50, 0), `${backend}: the ground floor arrives through the on-demand path`);
+        assert.ok(urls.has(0), `${backend}: with its picture for the world map`);
         for (const url of urls.values()) URL.revokeObjectURL(url);
     }
+});
+
+test("every change to the floors raises the version, so the minimap redraws", () => {
+    const floors = new MinimapFloorStore(8);
+    const placements = [{ walls: new Uint8Array(), sprites: new Int16Array() }];
+    const changed = (what: string, change: () => void, expected = true) => {
+        const before = floors.version;
+        change();
+        assert.equal(floors.version > before, expected, what);
+    };
+    changed("a floor arrives", () => floors.install({ mapX: 50, mapY: 50, minimapTerrain: [new Uint32Array(1)], minimapPlacements: placements }));
+    changed("a door build", () => floors.install({ mapX: 50, mapY: 50, minimapPlacements: placements }));
+    changed("a build with no floor", () => floors.install({ mapX: 50, mapY: 50 }), false);
+    changed("a square unloads", () => floors.remove(50, 50));
+    changed("the scene is replaced", () => floors.clear());
 });

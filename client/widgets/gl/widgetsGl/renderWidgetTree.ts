@@ -23,6 +23,7 @@ import {
     withStackedIf1ButtonEntries as UI_withStackedIf1ButtonEntries,
 } from "../../../widgets/menu/utils";
 import { MinimapRenderer, getMinimapMaps } from "../MinimapRenderer";
+import type { MinimapRasterMap } from "../minimapRaster";
 import { createMinimapGeometry } from "../../../game/scene/minimapProjection";
 import { drawChooseOptionMenu } from "../choose-option";
 import { isChatMessageAreaWidget } from "../../../game/widgets/interaction/chatboxClickThrough";
@@ -2577,10 +2578,14 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         y: maskY,
                         width: maskW,
                         height: maskH,
+                        spriteWidth: minimapMask.width,
+                        spriteHeight: minimapMask.height,
+                        scale: minimapRenderScale,
                     });
                     osrsClient.minimapGeometry = createMinimapGeometry({
                         plane: playerLevel,
                         scale: minimapRenderScale,
+                        zoom: minimapZoom,
                         worldX, worldY, centerX, centerY,
                         project: (relX, relY) => minimapRenderer.relativeToScreen(relX, relY),
                         contains: (px, py) => minimapMask.contains(
@@ -2588,21 +2593,20 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                             ((py - maskY) / maskH) * minimapMask.height),
                     });
 
-                    // Instances have one combined image, located at the scene origin.
+                    // Instances have one combined floor, located at the scene origin.
                     const minimapMaps = getMinimapMaps(osrsClient.renderer, playerTileX, playerTileY);
+                    const minimapFloors: MinimapRasterMap[] = [];
                     for (const { mapX, mapY, baseX, baseY, size } of minimapMaps) {
-                        const url = osrsClient.getMinimapImageUrl?.(mapX, mapY, playerLevel);
-                        if (!url) continue;
-
-                        // Get or trigger load of minimap tile texture
-                        const tileTex = tc.getTextureFromUrl(url);
-                        if (!tileTex) continue;
-
-                        const relX = (baseX - worldX) * 4;
-                        const relY = (worldY - baseY - size) * 4;
-
-                        minimapRenderer.drawTile(tileTex, relX, relY, size * 4);
+                        const floor = osrsClient.getMinimapFloor?.(mapX, mapY, playerLevel);
+                        if (floor) minimapFloors.push({ ...floor, baseX, baseY, size });
                     }
+                    minimapRenderer.drawFloors(
+                        minimapFloors,
+                        osrsClient.getMapSceneSprites?.(),
+                        playerFineX,
+                        playerFineY,
+                        minimapZoom,
+                    );
 
                     const minimapIconProvider = osrsClient.renderer as
                         | {
@@ -2630,18 +2634,11 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                                 : tc.getBySpriteId(icon.spriteId | 0);
                             if (!iconTex) continue;
 
-                            const iconWorldX = baseX + (icon.localX | 0) + 0.5;
-                            const iconWorldY = baseY + (icon.localY | 0) + 0.5;
-                            const iconScreen = minimapRenderer.relativeToScreen(
-                                (iconWorldX - worldX) * 4,
-                                (worldY - iconWorldY) * 4,
-                            );
-                            minimapRenderer.drawOverlay(
+                            minimapRenderer.drawIcon(
                                 iconTex,
-                                iconScreen.x,
-                                iconScreen.y,
-                                iconTex.w * minimapRenderScale,
-                                iconTex.h * minimapRenderScale,
+                                (baseX + (icon.localX | 0)) * 128 + 64 - playerFineX,
+                                (baseY + (icon.localY | 0)) * 128 + 64 - playerFineY,
+                                minimapZoom,
                             );
                         }
                     }

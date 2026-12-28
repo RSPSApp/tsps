@@ -43,11 +43,15 @@ function flagsFor(player, api = core()) {
   const mapFlag = palette ? (x, y, z) => Scene.paletteClipAt(palette, x, y, z) : (x, y, z) => RegionManager.getMapClipping(x, y, z);
   const sent = sentOverlay(api, scene, palette, mapFlag, inScene);
   const copied = palette && straightCopy(palette);
-  return (x, y, z) => {
+  const flags = (x, y, z) => {
     if (copied && !inScene(x, y)) return RegionManager.getMapClipping(x - copied.x, y - copied.y, z);
     if (palette || inScene(x, y)) return sent.get(tileKey(x, y, z)) ?? mapFlag(x, y, z);
     return RegionManager.getMapClipping(x, y, z);
   };
+  // The tiles its client has more open than the map: something it was sent took a loc away (a door opened, rubble cleared).
+  flags.opened = () => [...sent].map(([k, flag]) => ({ tile: k.split(",").map(Number), flag }))
+    .filter(({ tile, flag }) => (mapFlag(...tile) & ~flag) !== 0).map(({ tile: [x, y, z] }) => ({ x, y, z }));
+  return flags;
 }
 
 const straightCopies = new WeakMap();

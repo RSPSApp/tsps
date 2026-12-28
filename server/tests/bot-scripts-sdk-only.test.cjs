@@ -299,7 +299,9 @@ test("sdk.planTravel remembers a failure for a while: a bot that can't get somew
   const original = Travel.createTravel;
   const ownTile = ClientScene.ownTile;
   let plans = 0;
-  Travel.createTravel = () => ({ plan: () => { plans++; return null; } });
+  // Both are on the map as everyone has it, and the search closed on the map alone: the answer holds for whoever asks.
+  const ground = { groundOf: () => "", sameGround: () => true };
+  Travel.createTravel = () => ({ ...ground, plan: (p, goal, { proof }) => { plans++; if (proof) proof.map = true; return null; } });
   // Where each fake player's client stands (its own tile, as its player sync would place it).
   ClientScene.ownTile = (player) => player.tile;
   try {
@@ -314,6 +316,7 @@ test("sdk.planTravel remembers a failure for a while: a bot that can't get somew
     // past requirements there is a way: that answer is this player's (another may meet them)
     const gate = { type: "object", menu: "Open Gate", from: [3150, 9905, 0], to: [3150, 9904, 0] };
     Travel.createTravel = () => ({
+      ...ground,
       plan: (p, goal, { ignoreRequirements }) => { plans++; return ignoreRequirements ? { legs: [{ kind: "transport", transport: gate }], cost: 9 } : null; },
       unmet: () => ["Agility 70"],
     });
@@ -324,7 +327,7 @@ test("sdk.planTravel remembers a failure for a while: a bot that can't get somew
     sdk(named("b")).planTravel(3157, 9901, 0);
     assert.equal(plans, 6, "b is asked about on its own");
     // a way whose transports this player meets is the route, from the one search
-    Travel.createTravel = () => ({ plan: () => { plans++; return { legs: [{ kind: "transport", transport: gate }], cost: 9 }; }, unmet: () => [] });
+    Travel.createTravel = () => ({ ...ground, plan: () => { plans++; return { legs: [{ kind: "transport", transport: gate }], cost: 9 }; }, unmet: () => [] });
     assert.equal(sdk(at(3000, 3000)).planTravel(3010, 3000, 0).result, "planned");
     assert.equal(plans, 7, "met: planned once");
   } finally {
@@ -342,6 +345,8 @@ test("sdk.planTravel: a search stopped by the planner's own bound is not a prove
   let plans = 0, limited = true;
   // The generator form, as the live planner: its default bound stops the search with tiles still open.
   Travel.createTravel = () => ({
+    groundOf: () => "",
+    sameGround: () => true,
     planning: function* () { plans++; return limited ? { limited: true } : { legs: [{ kind: "walk", tiles: [{ x: 2952, y: 3451, z: 0 }] }], cost: 9 }; },
     unmet: () => [],
   });

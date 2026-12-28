@@ -42,6 +42,7 @@ import { createHdLocFaceProfileResolver, hdAuthoredFaceProfileIndex, hdAuthoredM
 import { hdVoidDenseLoc } from "../../game/plugins/hd/HdVoidMaterial";
 import { hdTzHaarProfileIndex } from "../../game/plugins/hd/HdTzHaarReskin";
 import { loadMinimapBlob, type MinimapData } from "../../game/worker/MinimapData";
+import type { MinimapPlacements } from "../../rs/map/MinimapImageRenderer";
 import { RenderDataLoader, RenderDataResult } from "../../game/worker/RenderDataLoader";
 import { WorkerState } from "../../game/worker/RenderDataWorker";
 import { AnimationDrawRange, AnimationFrames } from "../AnimationFrames";
@@ -2048,7 +2049,11 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 ? await loadMinimapBlob(state.minimapImageRenderer, scene, level, usedBorderSize)
                 : transparentPng1x1();
             if (mapProfileEnabled) console.timeEnd(`load map ${mapX},${mapY}`);
-            return { data: { mapX, mapY, minimapBlobs }, transferables: [] };
+            const minimapTerrain: Uint32Array[] = new Array(Scene.MAX_LEVELS);
+            minimapTerrain[level] = state.minimapImageRenderer.renderTerrain(scene, level, usedBorderSize);
+            const minimapPlacements: MinimapPlacements[] = new Array(Scene.MAX_LEVELS);
+            minimapPlacements[level] = state.minimapImageRenderer.collectPlacements(scene, level, usedBorderSize);
+            return { data: { mapX, mapY, minimapBlobs, minimapTerrain, minimapPlacements }, transferables: [] };
         }
 
         this.init();
@@ -2521,29 +2526,22 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
         const npcVertices = npcSceneBuf.vertexBuf.byteArray().slice();
         const npcIndices = npcSceneBuf.indices.slice();
 
-        const minimapBlobs: Blob[] = shouldLoadPartial ? [] : new Array(Scene.MAX_LEVELS);
-        if (!shouldLoadPartial && !farOnly) {
-            const levels = minimapLevel === undefined || isInstance || overrideRenderPos
-                ? [0, 1, 2, 3] : [Math.max(0, Math.min(Scene.MAX_LEVELS - 1, minimapLevel | 0))];
-            if (typeof OffscreenCanvas !== "undefined") {
+        const minimapTerrain: (Uint32Array | undefined)[] = shouldLoadPartial ? [] : new Array(Scene.MAX_LEVELS);
+        const minimapPlacements: MinimapPlacements[] = [];
+        if (!farOnly) {
+            if (!shouldLoadPartial) {
+                const levels = minimapLevel === undefined || isInstance || overrideRenderPos
+                    ? [0, 1, 2, 3] : [Math.max(0, Math.min(Scene.MAX_LEVELS - 1, minimapLevel | 0))];
                 for (const level of levels) {
-                    minimapBlobs[level] = await loadMinimapBlob(
-                        state.minimapImageRenderer,
-                        scene,
-                        level,
-                        usedBorderSize,
-                    );
+                    minimapTerrain[level] = state.minimapImageRenderer.renderTerrain(scene, level, usedBorderSize);
                 }
-            } else {
-                const transparent = transparentPng1x1();
-                for (const level of levels) {
-                    minimapBlobs[level] = transparent;
-                }
+            }
+            for (let level = 0; level < Scene.MAX_LEVELS; level++) {
+                minimapPlacements[level] = state.minimapImageRenderer.collectPlacements(scene, level, usedBorderSize);
             }
         }
 
-        // Extract dynamic minimap icons for ordinary loc changes as well. The
-        // raster minimap image remains static on partial updates, but map
+        // Extract dynamic minimap icons for ordinary loc changes as well: map
         // function icons need to appear/disappear with their locs.
         const minimapIcons: MinimapIcon[][] = shouldLoadDoorOnly
             ? []
@@ -2724,6 +2722,8 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             doorDrawRangesInteractLodAlphaPlanes.buffer,
             ...bridgeSurfaceFlags.flat().map((column) => column.buffer),
             ...tilePresenceByLevel.map((a) => a.buffer),
+            ...minimapTerrain.flatMap((terrain) => (terrain ? [terrain.buffer] : [])),
+            ...minimapPlacements.flatMap(({ walls, sprites }) => [walls.buffer, sprites.buffer]),
             ...(sceneLocs.roofLocPlanes ? [sceneLocs.roofLocPlanes.buffer] : []),
             ...tileLocOffsetsByLevel.map((a) => a.buffer),
             ...tileLocIdsByLevel.map((a) => a.buffer),
@@ -2763,7 +2763,8 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
                 groundColors: sceneBuf.groundColors,
                 collisionDatas: scene.collisionMaps,
 
-                minimapBlobs,
+                minimapTerrain,
+                minimapPlacements,
                 minimapIcons,
                 worldMapIcons,
 

@@ -1371,10 +1371,12 @@ export class Bank extends ItemContainer {
             }
         }
         const removedSounds: Sound[] = [];
-        for (let item of from.getValidItems()) {
+        // What the container held as the deposit began: an item banked since is an emptied Item (id -1) in it.
+        const deposit = onlySlot === undefined ? { items: from.getValidItems() } : undefined;
+        for (let item of deposit?.items ?? from.getValidItems()) {
             const slot = from.getItems().indexOf(item);
             if (onlySlot !== undefined && slot !== onlySlot) continue;
-            if (getPluginManager().emitCanBankItem(player, item, { container: from, slot, bulk: onlySlot === undefined, emptyAll }) === false) {
+            if (getPluginManager().emitCanBankItem(player, item, { container: from, slot, bulk: onlySlot === undefined, emptyAll, deposit }) === false) {
                 continue;
             }
             // A worn item whose Remove is refused (a Giants' Foundry preform) cannot be banked off either.

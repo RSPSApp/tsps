@@ -57,6 +57,7 @@ module.exports = function attachBoat(context) {
     BOARD: 832, // human_pickuptable
     JUMP: 769, // human_steppingstonejump
     CLIMB: 4727, // myq3_outcrop_wall_climb
+    CLIMB_DOWN: 4728, // myq3_outcrop_wall_slide_down
   });
   const SOUND = Object.freeze({
     HAMMER: 2101, // hammer_wood
@@ -678,20 +679,25 @@ module.exports = function attachBoat(context) {
     return climb(player, DOCK_ROCK, WALL_TOP, 512);
   }
 
-  /** Ours (not captured): Climb-down is Climb-up backwards, as the transport table has it. */
+  /** Climb-down (rsprox 393 t285-286): a slide down, myq3_outcrop_wall_slide_down over 30/180 cycles, climb_wall once, and the leap line. */
   function climbDownRock({ player }) {
-    return climb(player, WALL_TOP, DOCK_ROCK, 1536);
+    return climb(player, WALL_TOP, DOCK_ROCK, 1536, { cycles: [30, 180], seq: SEQ.CLIMB_DOWN, sounds: [[SOUND.CLIMB, 0]], message: "You leap down the rocks." });
   }
 
-  function climb(player, from, to, angle) {
+  function climb(player, from, to, angle, down = null) {
     if (!player) return false;
     if (climbing.has(player)) return true;
     if (!onTile(player, from)) return false;
     climbing.add(player);
     lock(player, true);
-    slide(player, to, [0, 150], angle, SEQ.CLIMB);
-    common.sound(player, SOUND.CLIMB);
-    common.sound(player, SOUND.CLIMB, 80);
+    slide(player, to, down?.cycles ?? [0, 150], angle, down?.seq ?? SEQ.CLIMB);
+    if (down) {
+      for (const [sound, delay] of down.sounds) common.sound(player, sound, delay);
+      player.sendMessage(down.message);
+    } else {
+      common.sound(player, SOUND.CLIMB);
+      common.sound(player, SOUND.CLIMB, 80);
+    }
     common.later(player, CLIMB_TICKS, () => {
       climbing.delete(player);
       lock(player, false);

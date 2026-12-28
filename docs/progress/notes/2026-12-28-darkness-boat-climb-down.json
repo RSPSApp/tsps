@@ -1,0 +1,30 @@
+{
+  "item": "Quests/Darkness of Hallowvale",
+  "note": "2026-12-28, branch fix/boat-climb-down: Climb-down from the wall top at the Meiyerditch dock is the recorded slide (myq3_outcrop_wall_slide_down over 30/180 cycles, climb_wall once) with \"You leap down the rocks.\", not Climb-up backwards. Verified by server/tests/darkness-of-hallowvale-boat.test.cjs (23 pass, the new climb-down case included; with the plugin put back to main that case fails, 22 pass). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/hallowvale/Boat.DarknessOfHallowvale.js",
+    "server/tests/darkness-of-hallowvale-boat.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "rsprox": [
+          {
+            "id": "231/393",
+            "visibility": "public",
+            "revision": 231,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Climb-down from the wall top: exactmove delays 30/180, sequence 4728, synth 2453 once, \"You leap down the rocks.\" (t285-286)."
+            ],
+            "excerptRef": "https://rsprox.net/download/393"
+          }
+        ],
+        "notes": "The climb-down now plays as recorded in 231/393."
+      }
+    ]
+  }
+}

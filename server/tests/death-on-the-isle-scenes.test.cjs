@@ -11,6 +11,22 @@ let core, I;
 before(async () => { ({ core, I } = await X.setup()); });
 after(h.teardown);
 
+/** What the client is sent about the player's own `names`, tick by tick, as the session's sync builds it. */
+function sentAbout(f, names) {
+  const sent = [], session = f.player.getSession(), flush = session.flushClient;
+  session.flushClient = function (...args) {
+    const result = flush.apply(this, args);
+    for (const name of names) {
+      const npc = X.ownActor(f, name);
+      if (!npc) continue;
+      sent.push({ tick: f.tick, name, ...session.createNpcView(npc) });
+      npc.resetUpdating();
+    }
+    return result;
+  };
+  return sent;
+}
+
 /** Reads on until `text` is on screen. */
 async function readUntil(f, text, picks = []) {
   for (let i = 0; i < 200 && !h.shown(f)?.text?.startsWith(text); i++) if (!await X.goOn(f, picks)) tick(f);
@@ -1127,7 +1143,7 @@ test("the whole quest with real packets: no talk is asked for twice, and the pac
 const progress = (f) => [h.stage(f), f.player.getAttribute(X.flag("fight.step")) ?? 0, f.player.getAttribute(finalFight) ?? 0];
 // F2532-2607, B5424-5497: each of Naiatli's hits, state and next line a tick after the swing, and the cast's runs between them.
 test("the play: every blow lands a tick after the swing, and the cast run to their marks", async (t) => {
-  const f = actor(t, { stage: 42, at: X.ON_STAGE, flags: ["on.stage"] }), beats = [], tiles = [];
+  const f = actor(t, { stage: 42, at: X.ON_STAGE, flags: ["on.stage"] }), beats = [], tiles = [], sent = sentAbout(f, ["Naiatli", "Clodius"]);
   assert.deepEqual([where(f, "Naiatli"), where(f, "Clodius")], [[1465, 2932], [1473, 2937]]);
   const see = (text) => {
     for (const { tick: when, id } of f.sounds.splice(0)) beats.push([when, id]);
@@ -1140,6 +1156,10 @@ test("the play: every blow lands a tick after the swing, and the cast run to the
   assert.deepEqual(hits.map(([, , ...said]) => said), [
     ["Argh! You're stronger than I thought... I need to regroup!", [45, 1, 1]], [],
     ["I can't keep up with this!", [45, 3, 4]], [farewell, [45, 3, 5]],
+  ]);
+  // F2533, F2558, F2570, F2591; B5425, B5453, B5467, B5492: [hit] and [headbar] fill of 30. No bar goes out at any other time.
+  assert.deepEqual(sent.filter(({ hits, health }) => hits || health).map(({ name, hits, health }) => [name, hits?.map(({ damage }) => damage), health?.current, health?.max]), [
+    ["Naiatli", [3], 24, 30], ["Clodius", [5], 5, 30], ["Naiatli", [8], 10, 30], ["Naiatli", [4], 2, 30],
   ]);
   const path = (who) => tiles.filter(([name]) => name === who).map(([, tile]) => tile.join()).filter((tile, i, all) => tile !== all[i - 1]);
   assert.deepEqual(path("Naiatli"), ["1465,2932", "1467,2933", "1469,2935", "1470,2936", "1470,2934", "1470,2932", "1472,2931"]);

@@ -326,6 +326,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   const STAGE_SWING_SOUND = 2500;
   const STAGE_HIT_SOUND = 513;
   const STAGE_FALL_SOUND = 512;
+  // What each blow leaves on the bar, of 30: Naiatli 24, 10 and 2 (F2533, F2570, F2591; B5425, B5467, B5492), Clodius 5 (F2558, B5453).
+  const STAGE_BAR = 30;
   const FINAL_STRIKE = 5, BRAVO = 6;
   const FINAL_STRIKE_ACTION = "SWcdkt";
   // The cast runs: Naiatli to her next mark, Clodius in at "Aha, villain!", at the player, and back off (B5432-5476).
@@ -1709,20 +1711,21 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     player.getPacketSender().sendSound(STAGE_SWING_SOUND, 1, 0);
   }
 
-  function land(player, npc, damage) {
-    npc.showHitsplat?.(damage, { mine: 17, others: 17 });
+  /** The hit with what it leaves on the actor's bar: scripted, so none of it comes off the actor's own hitpoints. */
+  function land(player, npc, damage, left) {
+    npc.showHitsplat?.(damage, { mine: 17, others: 17 }, { current: left, max: STAGE_BAR });
     player.getPacketSender().sendSound(STAGE_HIT_SOUND, 1, 0);
   }
 
   /** One of Naiatli's three blows: the hit, its state and her next line come together, a tick after the swing (F2532, F2569, F2590, B5424, B5466, B5491). */
-  function stageStrike(event, damage, value, step = null) {
+  function stageStrike(event, damage, left, value, step = null) {
     const { player } = event, npc = castMember(player, NAIATLI);
     event.handled = true;
     if (!canPerform({ player, npc })) { event.end = true; return; }
     swing(player, npc);
     event.wait = resume => Scenes.later(player, 1, Talk.during(player, () => {
       if (!canPerform({ player, npc })) return;
-      land(player, npc, damage);
+      land(player, npc, damage, left);
       setFinalFight(player, value);
       if (step != null) setFightStep(player, step);
       resume();
@@ -1737,7 +1740,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     swing(player, npc);
     setFinalFight(player, 3);
     run(npc, CLODIUS_ENGAGE);
-    Scenes.later(player, 1, () => { if (canPerform({ player, npc })) land(player, npc, 5); });
+    Scenes.later(player, 1, () => { if (canPerform({ player, npc })) land(player, npc, 5, 5); });
     Scenes.later(player, 2, () => run(npc, CLODIUS_OFF));
   }
 
@@ -2289,11 +2292,11 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         });
         return;
       case '33aVQJ':
-        return stageStrike(event, 3, 1);
+        return stageStrike(event, 3, 24, 1);
       case '-7LlHY':
         return strikeClodius(event);
       case 'Ek_VQn':
-        return stageStrike(event, 8, 4, 3);
+        return stageStrike(event, 8, 10, 4, 3);
       case '_5FOD1': case 'PZ_3g5':
         event.handled = true;
         run(castMember(player, NAIATLI), NAIATLI_RUNS[fightStep(player)]);
@@ -2326,7 +2329,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         Talk.carried(event);
         return;
       case FINAL_STRIKE_ACTION:
-        return stageStrike(event, 4, FINAL_STRIKE);
+        return stageStrike(event, 4, 2, FINAL_STRIKE);
       case "wdaiPu":
         // 1106 ticks 6952-6955: the fade back into the villa, where the held gear comes back.
         fadeStep(event, () => {

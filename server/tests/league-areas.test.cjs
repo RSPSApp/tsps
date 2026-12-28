@@ -1982,6 +1982,30 @@ test("Waystones spawn only in Demonic Pacts and their second Channel option view
     assert.equal(player.sent.varbits.get(LAST_VIEWED), viewed, name);
   }});
 
+test("the area teleport never lands on a blocked tile: not in a Waystone, not on the map's own walls", (t) => {
+  if (core.RegionManager.regions.size === 0) core.RegionManager.init();
+  const Areas = require("../plugins/modes/leagueareas/Common.LeagueAreaUnlocks");
+  const Teleport = require("../plugins/modes/leagueareas/Teleport.LeagueAreaUnlocks");
+  const oldLeague = worldLeague;
+  t.after(() => { worldLeague = oldLeague; });
+  worldLeague = 6;
+  hooks.onServerStartup({});
+  const spread = Areas.data.interface.teleportSpread;
+  for (const id of [KARAMJA, ASGARNIA, KANDARIN, MORYTANIA, DESERT, TIRANNWN, FREMENNIK, WILDERNESS, KOUREND, VARLAMORE]) {
+    const area = Areas.area(id);
+    const { x, y, z } = area.teleport;
+    const landed = new Set();
+    // 500 casts over 25 tiles: a tile that can be picked is missed with a chance of about 1 in 10^9.
+    for (let cast = 0; cast < 500; cast++) {
+      const to = Teleport.destination(area);
+      assert.ok(Math.abs(to.getX() - x) <= spread && Math.abs(to.getY() - y) <= spread && to.getZ() === z, area.name);
+      assert.ok(!core.RegionManager.blocked(to, null), `${area.name}: ${to.getX()},${to.getY()} is blocked`);
+      landed.add(`${to.getX()},${to.getY()}`);
+    }
+    assert.ok(landed.size > 1, `${area.name} keeps its spread`);
+  }
+});
+
 test("a Demonic Pacts Paddewwa cast in the desert completes the task without moving (Wiki, League changes)", () => {
   const previous = worldLeague;
   try {

@@ -13,10 +13,12 @@
  * progress 11, start height 15, end 40+10 per tile). A hit locks the projectile (end height 11)
  * and, delayed to the landing, plays sequence 424 and spotanim 862 on the target with area sound
  * 3292 range 3. The one miss (tick 546) does not lock, ends at height 0, and plays tile spotanim
- * 858 and area sound 3295 range 3. The same recording throws every 5 ticks from 526 through 572,
- * including while the thrower is running (ticks 546, 552 and 557), so a walk does not stop the
- * repeat. The recording is an observer view and has no click packets. The farthest recorded throw
- * is 10 tiles. Wiki "damaged-in-combat" does not match these sounds; the recording wins.
+ * 858 and area sound 3295 range 3. Throws in that segment land 5 ticks apart. The recording is an
+ * observer view and has no click packets: the thrower is seen running on ticks 546, 552 and 557,
+ * and nothing in the clip shows a cancel. Chris: one Pelt keeps throwing every 5 ticks while the
+ * player does nothing else, and any action, including a walk, stops that loop. A new Pelt can
+ * start a new loop. The farthest recorded throw is 10 tiles. Wiki "damaged-in-combat" does not
+ * match these sounds; the recording wins for the throw itself.
  *
  * A hit on someone seated on a POH chair (not the Sit down emote): Chris, live — no flinch
  * (sequence 424), impact spotanim and hit sound still play; they stay seated. Recording 2392 has
@@ -44,6 +46,13 @@ const MISS_SOUND = 3295;
 const shown = new WeakMap();
 const readyAt = new WeakMap();
 const peltingTarget = new WeakMap();
+/** Packets the client sends on its own, or that only turn the camera. They are not a player action. */
+const NOT_A_PLAYER_ACTION = new Set([
+  "hello", "ping", "login", "login_forget", "handshake", "logout", "raw",
+  "varp_transmit", "plugin_message", "local_trigger",
+  "character_select", "character_create", "character_delete",
+  "chat_filter", "face",
+]);
 /** POH Sit-on; Construction registers the real check at attach time. */
 let chairSittingCheck = () => false;
 let api = null;
@@ -127,6 +136,21 @@ function route(event) {
   approach(event.player, event.target);
 }
 
+/** A walk click, and the walk route it starts, ends the repeat. The approach walk does not emit this. */
+function onWalk({ player }) {
+  stopPelting(player);
+}
+
+/** Any other player action ends the repeat. The Pelt click itself arrives first, then route starts a new loop. */
+function cancelOnAction({ player }) {
+  stopPelting(player);
+}
+
+function cancelOnInput({ player, packet }) {
+  if (NOT_A_PLAYER_ACTION.has(packet?.type)) return;
+  stopPelting(player);
+}
+
 function approach(player, target) {
   if (!player.isRegistered() || player.getHitpoints() <= 0 || player.busy()) return;
   if (!target?.isRegistered?.() || target.getHitpoints() <= 0) return;
@@ -184,6 +208,13 @@ function register(pluginApi) {
   });
   api.onCustomEvent("player:bootstrap-complete", ({ player }) => refresh(player));
   api.onCustomEvent("player:option-route", route);
+  api.onWalkRoute(onWalk);
+  api.onCustomEvent("player:input", cancelOnInput);
+  api.onCustomEvent("player:world-input", cancelOnAction);
+  api.onCustomEvent("player:widget-action", cancelOnAction);
+  api.onCustomEvent("player:movement-input", cancelOnAction);
+  api.onCustomEvent("player:interaction-cleared", cancelOnAction);
+  api.onCustomEvent("player:interaction-stop", cancelOnAction);
   api.onPlayerProcess(({ player }) => {
     refresh(player);
     continuePelting(player);

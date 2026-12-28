@@ -189,6 +189,51 @@ test('a wielded snowball pelts with the recorded throw, and a hit plays the reco
  assert.equal(shots.length,2,'one Pelt repeats on the 5th tick');
  advance.mock.restore();
 });
+test('a repeating pelt keeps throwing while the player does nothing, and stops after a walk or another action',(t)=>{
+ const Pelt=require('../plugins/items/holidaytoys/Pelt.HolidayToys.js');
+ const shots=[];
+ t.mock.method(core.Projectile.prototype,'sendProjectile',function(){shots.push(this.projectileId);});
+ t.mock.method(core.Sounds,'playAreaSound',()=>{});
+ t.mock.method(Math,'random',()=>0);
+ let cycle=core.World.getProcessCycle();
+ const advance=t.mock.method(core.World,'getProcessCycle',()=>cycle);
+ const arm=(thrower,victim)=>{
+  thrower.p.setLocation(new core.Location(3221,3218,0));victim.p.setLocation(new core.Location(3224,3219,0));
+  thrower.p.setRegistered(true);victim.p.setRegistered(true);
+  thrower.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT,new core.Item(10501,10));
+  Pelt._test.throwAt(thrower.p,victim.p);
+ };
+ const waitRepeat=thrower=>{
+  for(let i=0;i<5;i++){cycle++;Pelt._test.continuePelting(thrower.p);}
+ };
+ const idleThrower=player('gublinch_snowball',true),idleVictim=player('gublinch_snowball');
+ arm(idleThrower,idleVictim);
+ const afterFirst=shots.length;
+ waitRepeat(idleThrower);
+ assert.equal(shots.length,afterFirst+1,'doing nothing lets the pelt repeat');
+ const walker=player('gublinch_snowball',true),walkVictim=player('gublinch_snowball');
+ arm(walker,walkVictim);
+ const beforeWalk=shots.length;
+ PM.emitWalkRoute({player:walker.p,destination:{x:3220,y:3218,z:0},handled:false});
+ waitRepeat(walker);
+ assert.equal(shots.length,beforeWalk,'a walk stops the repeating pelt');
+ Pelt._test.throwAt(walker.p,walkVictim.p);
+ waitRepeat(walker);
+ assert.equal(shots.length,beforeWalk+2,'a new Pelt starts a new loop after a walk');
+ const actor=player('gublinch_snowball',true),actionVictim=player('gublinch_snowball');
+ arm(actor,actionVictim);
+ const beforeAction=shots.length;
+ PM.emitCustomEvent('player:world-input',{player:actor.p,packet:{type:'inventory_action'},handled:false});
+ waitRepeat(actor);
+ assert.equal(shots.length,beforeAction,'another action stops the repeating pelt');
+ const clicker=player('gublinch_snowball',true),clickVictim=player('gublinch_snowball');
+ arm(clicker,clickVictim);
+ const beforeClick=shots.length;
+ PM.emitCustomEvent('player:widget-action',{player:clicker.p,packet:{type:'widget_action'},handled:false});
+ waitRepeat(clicker);
+ assert.equal(shots.length,beforeClick,'an interface action stops the repeating pelt');
+ advance.mock.restore();
+});
 test('a snowball hit on someone seated on a POH chair skips the flinch but still splashes',(t)=>{
  const Pelt=require('../plugins/items/holidaytoys/Pelt.HolidayToys.js');
  const thrower=player('gublinch_snowball',true),victim=player('gublinch_snowball');

@@ -49,9 +49,11 @@
  *   the dungeon's own (plugins/areas/PoisonWasteDungeon.plugin.js), for everyone.
  * - the crystal chime is required in the inventory to damage the terrorbirds: a rule of every
  *   warped creature (plugins/skills/data/slayer-gear.json, needsCarried).
- *   Recorded camera/fade tracks play for the diary vision, Dumpling reveal, spirit tree
- *   and final cutscene, and the final action teleports to Hazelmere's house. Unused or
+ *   Recorded camera/fade tracks play for the diary vision, Dumpling reveal and spirit tree. Unused or
  *   lost lamps can be reclaimed from Hazelmere; lamps already rubbed for XP are not.
+ * - the final scene (pathofglouphrie/FinalScene.PathOfGlouphrie.js) starts by itself after the last terrorbird, as live's.
+ *   Ours (no recording): the heavy door starts it again for a player who left it early, and Hazelmere at his house
+ *   takes up his last words with one who left during those.
  * - the storeroom chests, the singing bowl's Inspect and the crystal chime follow rsprox 1694 (main game, rev 226)
  *   t2968-t3032: item boxes with live's words, the bowl's Inspect box followed by "Use the bowl to create a crystal
  *   chime?" for a player holding the seed, and the chime's box 5 ticks after the song (seq 8459, sound 8). Live holds
@@ -207,7 +209,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   // The form without options (pog_hatch_open_door_noop) that live puts there for the terrorbird fight.
   const HEAVY_DOOR_FIGHT_OBJECT_ID = ObjectIdentifiers.HEAVY_DOOR_11; // 49601
   const HEAVY_DOOR_TILE = new Location(1521, 4319, 1);
-  const HAZELMERE_HOUSE_TILE = new Location(2678, 3086, 1);
+  const HAZELMERE_HOUSE_TILE = new Location(2677, 3086, 1); // he stands on 2678
   const SEWER_ENTRANCE_OBJECT_ID = ObjectIdentifiers.SEWER_ENTRANCE; // 49868
   const SEWER_LADDER_UP_OBJECT_ID = 49700; // pog_sewer_pipe_side_ladder
   const SEWER_LADDER_DOWN_OBJECT_ID = 49701; // pog_sewer_ladder_top
@@ -244,7 +246,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     "AocdR6", // post-quest lamp hand-out preamble
   ]);
   const COMPLETE_STEP_ID = "Lv5xyo";
-  const FINAL_READY_ACTION_IDS = new Set(["05g2kM", "5N6PuB"]);
+  const ARRIVED_STEP_ID = "5N6PuB"; // "The player and Hazelmere teleport out, arriving at his house."
   const TREE_CHIME_ACTION_ID = "QJ5K9p";
   const TOADS_GIVE_STEP_ID = "fVX5us";
   const LONGRAMBLE_HEARD_LINES = ["Hmm, I'd better have a look myself", "Hello again. Where did you say that outlet was?"];
@@ -318,13 +320,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     [[2534, 3172, 200], [2534, 3168, 100]],
   ];
   const TREE_CAMERA_TRACK = [[2339, 3101, 620], [2339, 3114, 260]];
-  const FINAL_CAMERA_TRACKS = [
-    [[1392, 4381, 420], [1402, 4386, 220]],
-    [[1390, 4383, 700], [1392, 4383, 30]],
-    [[1395, 4383, 500], [1378, 4383, 300]],
-    [[1389, 4389, 300], [1395, 4389, 275]],
-    [[1387, 4389, 400], [1385, 4381, 300]],
-  ];
 
   const STOREROOM_LANDING = new Location(2789, 4243, 0);
   const TUNNEL_BACK_LANDING = new Location(2544, 9570, 0);
@@ -374,6 +369,14 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const birdsByPlayer = new Map();
   const fightDoorByPlayer = new Map();
   const Scenes = createQuestScenes(api);
+  const finalScene = require("../pathofglouphrie/FinalScene.PathOfGlouphrie").createFinalScene(api, {
+    house: HAZELMERE_HOUSE_TILE,
+    escaped: (player) => { if (quest.getStage(player) < STAGE_FINAL_CUTSCENE) quest.setStage(player, STAGE_FINAL_CUTSCENE); },
+    home: (player) => {
+      player.setPositionToFace(new Location(2678, 3086, 1));
+      playLastWords(player);
+    },
+  });
   const discs = require("../glouphrie/Discs.EyesOfGlouphrie")(api);
   const machine = require("../pathofglouphrie/Machine.PathOfGlouphrie")(api, { discs, mayOperate: mayOperateMachine, onSolved: activateMachine });
   const MACHINE_MIGRATION_ATTRIBUTE = "the-path-of-glouphrie:migration";
@@ -502,6 +505,12 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
         "<str>Arposandra by Hazelmere.</str>",
         "",
         "<col=ff0000>QUEST COMPLETE!</col>",
+      ];
+    }
+    if (stage >= STAGE_FINAL_CUTSCENE) {
+      return [
+        "<col=800000>Hazelmere</col> saved me from the terrorbirds' trap. I should",
+        "speak to him at his house, east of Yanille.",
       ];
     }
     if (stage >= STAGE_BIRDS_DEAD) {
@@ -722,15 +731,19 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     Scenes.later(player, ticks, () => finishCutscene(player));
   }
 
-  function playFinalCutscene(player) {
-    Scenes.cancel(player);
-    Scenes.controls(player, true, true);
-    Scenes.fade(player, true);
-    Scenes.camera(player, FINAL_CAMERA_TRACKS[0][0], FINAL_CAMERA_TRACKS[0][1]);
-    FINAL_CAMERA_TRACKS.slice(1).forEach((track, index) => {
-      Scenes.later(player, (index + 1) * 4, () => Scenes.camera(player, track[0], track[1]));
-    });
-    Scenes.later(player, 4, () => Scenes.fade(player, false));
+  /** Hazelmere's last words, at his house after the final scene: the rest of its transcript. */
+  function playLastWords(player) {
+    startTranscript(api, player, HAZELMERE_NPC_ID, PAGE, FINAL_VARIANT,
+      (steps) => steps.slice(steps.findIndex((step) => step.id === ARRIVED_STEP_ID) + 1));
+  }
+
+  /** The tick after the last terrorbird is gone (rsprox 226/1694 t4255, 243/970523 t6285). Whoever cannot see it then has the door. */
+  function startFinalScene(player) {
+    const at = player.getLocation();
+    const inDepths = at.getX() >= WARPED_DEPTHS_ZONE.minX && at.getX() <= WARPED_DEPTHS_ZONE.maxX
+      && at.getY() >= WARPED_DEPTHS_ZONE.minY && at.getY() <= WARPED_DEPTHS_ZONE.maxY && at.getZ() === WARPED_DEPTHS_ZONE.levels[0];
+    if (!inDepths || player.getHitpoints() <= 0 || player.getPrivateArea() || quest.getStage(player) !== STAGE_BIRDS_DEAD) return;
+    finalScene.play(player);
   }
 
   function handleStartHook({ player, npcId, hook }) {
@@ -822,17 +835,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       grantLamps(player);
       return;
     }
-    if (FINAL_READY_ACTION_IDS.has(stepId)) {
-      event.handled = true;
-      finishCutscene(player);
-      player.moveTo(HAZELMERE_HOUSE_TILE);
-      if (quest.getStage(player) < STAGE_FINAL_CUTSCENE) quest.setStage(player, STAGE_FINAL_CUTSCENE);
-      return;
-    }
     if (stepId === COMPLETE_STEP_ID) {
       event.handled = true;
       event.end = true;
-      finishCutscene(player);
       if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_FINAL_CUTSCENE) quest.complete(player);
     }
   }
@@ -857,7 +862,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       }
       return true;
     }
-    playVariant(player, npcId, HAZELMERE_HOUSE_VARIANT);
+    if (stage === STAGE_FINAL_CUTSCENE) playLastWords(player);
+    else playVariant(player, npcId, HAZELMERE_HOUSE_VARIANT);
     return true;
   }
 
@@ -1719,7 +1725,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   /**
    * During the fight (stage 44) the player alone sees the heavy door without options, as in live's copy of the chamber
-   * (rsprox 1694 t4075, 970523 t6003). The map's own door is back once the three are dead: it starts the final scene here.
+   * (rsprox 1694 t4075, 970523 t6003). The map's own door is back once the three are dead: it starts the final scene again
+   * for a player who left it.
    */
   function showFightDoor(player) {
     if (quest.getStage(player) !== STAGE_WARPED_DEPTHS || fightDoorByPlayer.has(player)) return;
@@ -1747,10 +1754,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       player.sendMessage("You can hear muffled squawking beyond the heavy door.");
       return true;
     }
-    if (!quest.isComplete(player)) {
-      playFinalCutscene(player);
-      playVariant(player, HAZELMERE_NPC_ID, FINAL_VARIANT);
-    }
+    if (!quest.isComplete(player)) finalScene.play(player);
     return true;
   }
 
@@ -1825,7 +1829,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       const stage = quest.getStage(owner);
       if (stage >= STAGE_TREE_CHIMED && stage < STAGE_COMPLETE) quest.setStage(owner, STAGE_BIRDS_DEAD);
       removeFightDoor(owner);
-      owner.sendMessage("The last terrorbird falls. The heavy door to the east is unguarded.");
+      Scenes.later(owner, 1, () => startFinalScene(owner));
     }
   }
 

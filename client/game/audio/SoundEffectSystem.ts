@@ -378,6 +378,8 @@ export class SoundEffectSystem {
                 this.pendingRetries.delete(soundId);
                 if (raw && requests && !this.disposed) {
                     const now = performance.now();
+                    // Kept even when every play waiting for it is too late: a sound that is slow to decode would never play.
+                    this.decode(soundId, raw);
                     for (const queued of requests) {
                         const elapsedMs = Math.max(0, now - queued.queuedAtMs);
                         if (elapsedMs > (queued.options.delayMs ?? 0) + MAX_LATE_MS) continue;

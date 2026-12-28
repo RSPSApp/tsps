@@ -195,6 +195,27 @@ async function soundRetryLifecycle(): Promise<void> {
                 `landing after ${landsAfter} ms`,
             );
         }
+
+        // A dropped sound keeps its decode: its next play starts at once instead of decoding, and dropping, again.
+        let loads = 0;
+        const slow = new SoundEffectSystem({
+            available: () => true,
+            decodesOffThread: true,
+            loadWithRetry: () => {
+                loads++;
+                return retry;
+            },
+        } as unknown as SoundEffectLoader);
+        (slow as any).ensureContext = () => ({ state: "running" });
+        let starts = 0;
+        (slow as any).startOneShot = () => starts++;
+        slow.playSoundEffect(13);
+        now += 201;
+        await retry;
+        await Promise.resolve();
+        assert.equal(starts, 0, "a first play that lands too late is dropped");
+        slow.playSoundEffect(13);
+        assert.deepEqual([starts, loads], [1, 1], "the next play starts at once, without another decode");
     } finally {
         performance.now = realNow;
     }

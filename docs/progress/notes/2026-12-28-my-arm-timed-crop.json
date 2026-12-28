@@ -1,0 +1,7 @@
+{
+  "item": "Quests/My Arm's Big Adventure",
+  "note": "2026-12-28: the crop, the spade and the harvest XP follow the recordings (rsprox 243/974863 ticks 14264-14888, the same in 243/975956 ticks 7055-7497). The planted tubers shoot up (patch varbit 2799 from 9 to 13) three ticks into the troll child's \"Ooh. Food for me?\" and are ripe (15) as the Giant Roc dies; before, the patch looked freshly planted until the harvest. My Arm has the player's spade from the Farming XP message until his thanks, and gives it back in the same slot. Each of his eleven picks pays 45 Farming XP, 495 in all, four ticks apart; before, 315 (the Wiki's 45 x 7) came at once. Ours: a harvest cut short gives the spade back and pays the remaining picks at once, at the next login after a crash; a spade that no longer fits is left at the player's feet. my-arms-soil-patch and my-arms-cutscene-cast run by the author: pass.",
+  "implementedIn": [
+    "server/tests/my-arms-soil-patch.test.cjs"
+  ]
+}

@@ -190,7 +190,7 @@ test("a citizen: 52 past the whisper's answer, 54 with Old Man Ral's name, 60 on
   choose(p, "Can you introduce me to Old Man Ral?");
   assert.equal(stageOf(p), 60, "t773: on the choice");
   proceed(p, seen);
-  assert.ok(texts(seen, PLAYER_TEXT).includes("Can you introduce me to Old Man Ral?"));
+  assert.equal(texts(seen, PLAYER_TEXT).filter((text) => text === "Can you introduce me to Old Man Ral?").length, 1, "said once");
   assert.deepEqual(menu(p).options, ["What do you do here?", "I'm lost... Can you help me?", "Do you know about the Myreque?",
     "- More questions -"], "t777: the standard menu");
 });

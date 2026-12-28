@@ -52,6 +52,7 @@
  * - Journal lines are written here (the wiki publishes no journal text).
  */
 const { died } = require("../../world/Landing");
+const { ownsAnywhere } = require("../OwnedItems.Quests");
 
 module.exports = function registerMountainDaughterQuest(api) {
   const {
@@ -406,7 +407,8 @@ module.exports = function registerMountainDaughterQuest(api) {
   const has = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
   const guaranteeBanked = (player) => (player.getBanks?.() ?? [])
     .some((bank) => Number(bank?.getAmount?.(SAFETY_GUARANTEE_ITEM_ID) ?? 0) > 0);
-  const guaranteeLost = (player) => !has(player, SAFETY_GUARANTEE_ITEM_ID) && !guaranteeBanked(player);
+  /** Still the player's: carried, banked, in their grave or with Death. Not on the ground, where one dropped may be left for another. */
+  const owned = (player, itemId) => ownsAnywhere(api, player, itemId, { ground: false });
   const rockCount = (player) => player.getInventory().getAmount(MUDDY_ROCK_ITEM_ID);
 
   function freeSlots(player) {
@@ -462,9 +464,8 @@ module.exports = function registerMountainDaughterQuest(api) {
     return player.getEquipment().get(Equipment.HEAD_SLOT)?.getId?.() === BEARHEAD_ITEM_ID;
   }
 
-  /** Carried or banked: one dropped and lost must be there to fetch again. */
-  const hasCorpse = (player) => has(player, CORPSE_ITEM_ID)
-    || (player.getBanks?.() ?? []).some((bank) => Number(bank?.getAmount?.(CORPSE_ITEM_ID) ?? 0) > 0);
+  /** One dropped and lost must be there to fetch again. */
+  const hasCorpse = (player) => owned(player, CORPSE_ITEM_ID);
   const carryingCorpse = (player) => has(player, CORPSE_ITEM_ID);
   const hasNecklace = (player) => has(player, NECKLACE_ITEM_ID);
   const kendalDead = (player) => flag(player, KENDAL_DEAD_ATTRIBUTE);
@@ -627,8 +628,9 @@ module.exports = function registerMountainDaughterQuest(api) {
       case "uNsunA":
         return !has(player, SAFETY_GUARANTEE_ITEM_ID) && guaranteeBanked(player);
       case "dyJhiP":
+        return !has(player, SAFETY_GUARANTEE_ITEM_ID) && !guaranteeBanked(player);
       case "Kg7hP8":
-        return guaranteeLost(player);
+        return !owned(player, SAFETY_GUARANTEE_ITEM_ID);
       // White pearl bush.
       case "INNns-":
         return wearingGloves(player) && !has(player, WHITE_PEARL_ITEM_ID) && !has(player, WHITE_PEARL_SEED_ITEM_ID);
@@ -691,17 +693,6 @@ module.exports = function registerMountainDaughterQuest(api) {
     return true;
   }
 
-  /** The necklace is still the player's: carried, in a bank tab, in their grave or with Death, or kept by an item retrieval service. */
-  function necklaceOwned(player) {
-    if (hasNecklace(player) || player.getBanks().some((bank) => (bank?.getAmount(NECKLACE_ITEM_ID) ?? 0) > 0)) return true;
-    const stored = { player, grave: null, office: [] };
-    api.emitCustomEvent("gravestones:state", stored);
-    if ([...(stored.grave?.items ?? []), ...(stored.office ?? [])].some((item) => item?.id === NECKLACE_ITEM_ID && item.amount > 0)) return true;
-    const kept = { player, items: [] };
-    api.emitCustomEvent("item-retrieval:items", kept);
-    return kept.items.some((item) => item?.itemId === NECKLACE_ITEM_ID && item.amount > 0);
-  }
-
   /** The player dropped it and it still lies there: Ragnar refuses a second one. */
   const necklaceDropped = (player) => api.getItemOnGroundManager().ownedBy(player.getUsername())
     .some((dropped) => dropped.getItem().getId() === NECKLACE_ITEM_ID);
@@ -711,11 +702,11 @@ module.exports = function registerMountainDaughterQuest(api) {
    * recording has a lost necklace. For one dropped and still on the ground it ends in the Wiki's refusal.
    */
   const needsNecklace = (player) => !flag(player, BURIED_ATTRIBUTE)
-    && (!flag(player, NECKLACE_ATTRIBUTE) || !necklaceOwned(player));
+    && (!flag(player, NECKLACE_ATTRIBUTE) || !owned(player, NECKLACE_ITEM_ID));
 
   /** False when he refuses, which ends the talk. */
   function receiveNecklace(player) {
-    if (necklaceOwned(player)) return true;
+    if (owned(player, NECKLACE_ITEM_ID)) return true;
     if (necklaceDropped(player)) {
       // Wiki (Asleif's necklace): "If you try to obtain two necklaces using the drop trick, a message will yield ...".
       player.sendMessage("You only need one piece of jewelry.");
@@ -731,7 +722,7 @@ module.exports = function registerMountainDaughterQuest(api) {
     const { player, npcId, text } = event;
     if (!BRUNDT_NPC_IDS.has(npcId) || !String(text).startsWith("Okay, here's another")) return;
     event.before = () => {
-      if (relationsOf(player) === 50 && guaranteeLost(player)) give(player, SAFETY_GUARANTEE_ITEM_ID);
+      if (relationsOf(player) === 50 && !owned(player, SAFETY_GUARANTEE_ITEM_ID)) give(player, SAFETY_GUARANTEE_ITEM_ID);
     };
   }
 

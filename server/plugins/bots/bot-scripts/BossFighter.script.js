@@ -2,8 +2,8 @@
 
 // Bot script: fights a boss as a player does, trip after trip (boss-fighter/). It walks to the lair, fights, prays,
 // dodges, eats and loots by what its client shows, leaves when supplies run low, restocks at a bank and goes back.
-// A boss is a table in boss-fighter/data/; how well the player fights is the skill parameter. The gear, the food
-// and the bank it draws on are the account's own: a new bot's come from its plan.
+// What a boss does comes from `sdk.data`; how this script takes it on is a table in boss-fighter/data/. How well the player
+// fights is the skill parameter. The gear, the food and what is in the bank are the account's own: a new bot's come from its plan.
 
 const Fight = require("./boss-fighter/Fight.BotScripts");
 const Supplies = require("./boss-fighter/Supplies.BotScripts");
@@ -51,7 +51,19 @@ async function enter({ sdk, params, state, log }, boss) {
   return "stop";
 }
 
-const bossOf = (ctx) => BOSSES[ctx.params.boss];
+/**
+ * A boss as the script plays it: what `sdk.data` knows about it (its size, its attacks, its lair, its bank), and over that the
+ * script's own table: when it eats and what it always picks up.
+ */
+function bossTable(data, id) {
+  const table = BOSSES[id];
+  const monster = data.db.monsters({ npc: table.npc })[0];
+  if (!monster) throw new Error(`sdk.data.db.monsters does not know ${table.npc}`);
+  const fight = data.server.bossFight(table.npc);
+  if (!fight) throw new Error(`sdk.data.server.bossFight does not know ${table.npc}`);
+  return { ...fight, ...table, size: monster.size };
+}
+const bossOf = (ctx) => ctx.state.boss;
 
 const bossFighter = {
   id: "boss_fighter",
@@ -71,6 +83,7 @@ const bossFighter = {
   },
   onStart(ctx) {
     const { sdk, state } = ctx;
+    state.boss = bossTable(sdk.data, ctx.params.boss);
     // The trip's list is what the player set out with. Started again part way through a trip, it keeps the fuller list.
     const food = Supplies.foodCount(sdk);
     if (!state.packed || food >= state.packedFood) {
@@ -167,4 +180,4 @@ const bossFighter = {
   },
 };
 
-module.exports = { script: bossFighter, BOSSES };
+module.exports = { script: bossFighter, BOSSES, bossTable };

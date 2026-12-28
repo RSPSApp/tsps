@@ -552,10 +552,15 @@ rather than copies, and a script that needs more than an account has says so (it
 fight, loot, leave when supplies run low, restock at a bank, go back. It packs again what the player carried when it started, so it
 runs on your own player with your own gear; a new bot's kit and bank come from `plans/default/default-boss_fighter.json`.
 
-- **A boss is a table**, `boss-fighter/data/<boss>.json`, listed in `BOSSES`: its name, size and minions, the lair's bounds, the way in
-  and out, the bank, what each projectile means (`style`, `landsAfter` ticks), which tile graphics are about to land
-  (`fallingGraphics`), and the style to protect from between them (`restingStyle`). Take ids and ticks from the boss's captures.
-  A new boss is a new table first. Add code, as a general rule the table switches on, only for a mechanic the table cannot say.
+- **What the boss does comes from `sdk.data`, never from the script's files**, so a change to the content reaches the bot.
+  `sdk.data.db.monsters` gives its size. `sdk.data.server.bossFight(npc)` gives what each projectile means (`style`, `landsAfter`
+  ticks), the tile graphics about to land (`fallingGraphics`), the style to protect from between them (`restingStyle`), its
+  `minions`, the `lair`, the objects in and out and the `bank`. The boss's plugin declares it as `bossFight`, built from the
+  constants the fight runs on; add the plugin to `BOSS_FIGHTS` in `scripts/player-sdk-data.cjs` and run that script. A test fails
+  when the export is stale.
+- **How the script takes it on is a table**, `boss-fighter/data/<boss>.json`, listed in `BOSSES`: when to eat (`safeHitpoints`) and
+  what it always picks up. A new boss is these two first. Add code, as a general rule they switch on, only for a mechanic they
+  cannot say.
 - **Skill** (`learner`, `average`, `expert`) is how late it notices a cue, how often it misses one and when it eats
   (`Skill.BotScripts.js`). `reactionTicks` and `mistakePercent` replace the level's own.
 - **Files**: `Cues` (what it saw coming, prayer and dodging, pure functions), `Fight` (one tick), `Supplies` (food, potions, the bank).

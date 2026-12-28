@@ -330,9 +330,10 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   const STAGE_BAR = 30;
   const FINAL_STRIKE = 5, BRAVO = 6;
   const FINAL_STRIKE_ACTION = "SWcdkt";
-  // The cast runs: Naiatli to her next mark, Clodius in at "Aha, villain!", at the player, and back off (B5432-5476).
+  // The cast runs: Naiatli to her next mark, Clodius in at "Aha, villain!" and back off (B5432-5476). He goes the whole way in
+  // whether or not he is struck, and a tick later faces 1474,2887 (rsprox.net 1695 t6976-6979; F2555-2558 and B5450-5453 strike him on the last step).
   const NAIATLI_RUNS = [[], [[1466, 2932], [1470, 2936]], [], [[1470, 2932], [1471, 2932], [1472, 2931]]];
-  const CLODIUS_IN = [[1473, 2938], [1470, 2938]], CLODIUS_ENGAGE = [[1469, 2937]];
+  const CLODIUS_IN = [[1473, 2938], [1470, 2938], [1469, 2937]], CLODIUS_FACE = [1474, 2887];
   const CLODIUS_OFF = [[1470, 2938], [1473, 2938], CLODIUS_TILE];
   // The Adala fight: she has 60 HP and stops on her last hit point (1106 ends on 1, 1695's
   // overkill on 0); the onlookers take their op-less forms (tick 6639) and call out.
@@ -1548,7 +1549,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     at('Aha, villain! This is where you fall!', STAGE_ON_STAGE, STAGE_CASE_CLOSED - 1, () => {
       advance(STAGE_STRUCK);
       setFinalFight(player, 2); setFightStep(player, 2);
-      run(castMember(player, CLODIUS), CLODIUS_IN);
+      run(castMember(player, CLODIUS), CLODIUS_IN, CLODIUS_FACE);
     });
     if (text === "You're no match for me!") event.overheadTicks = 1;
     if (text === 'And so I take my leave from this mortal coil!') {
@@ -1559,6 +1560,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         if (fallen(player) || !canPerform({ player, npc })) return;
         setFightStep(player, FALLEN);
         lockCast(player, 2);
+        npc.setMobileInteraction(null); // F2605, B5495
         npc.performAnimation(new Animation(STAGE_FALL_SEQ));
         player.getPacketSender().sendSound(STAGE_FALL_SOUND, 1, 0);
       }, 'after');
@@ -1668,8 +1670,9 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     start(player, npc) {
       player.getCombat().reset();
       const event = { player, npc, npcId: npc.getId() };
-      if (event.npcId === NAIATLI) talkNaiatli(event);
-      else if (event.npcId === CLODIUS) attackClodius(event);
+      // Attack is a talk here: she turns to the player as for Talk-to (F2546, F2581, B5439, B5481).
+      if (event.npcId === NAIATLI && talkNaiatli(event)) npc.setMobileInteraction(player);
+      if (event.npcId === CLODIUS) attackClodius(event);
     }
     hits() { return []; }
   }
@@ -1709,11 +1712,13 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
    * Talk-to on her first line and her last, Attack between, and Clodius after his entry (enabled_ops F2494-2607, B5380-5497).
    */
   function direct(player) {
-    arrive(castMember(player, NAIATLI));
+    for (const id of [NAIATLI, CLODIUS]) arrive(castMember(player, id));
     if (locked.has(player)) return;
     const npc = castMember(player, NAIATLI), step = fightStep(player), [x, y] = NAIATLI_MARKS[step];
     if (!npc) return;
     const there = npc.getLocation().getX() === x && npc.getLocation().getY() === y;
+    // She lets go of a player who steps away from her (F2592-2593).
+    if (npc.getInteractingMobile() === player && !npc.getLocation().isWithinDistance(player.getLocation(), 1)) npc.setMobileInteraction(null);
     if (!there && npc.getMovementQueue().size() === 0 && player.getPacketSender().getChatboxGroupId() < 0) runNaiatli(player);
     const clodius = step === 2 && finalFight(player) < 3;
     const talks = step === 0 || (step === 3 && finalFight(player) >= FINAL_STRIKE);
@@ -1722,9 +1727,9 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   }
 
   /** The swing and the target's block. No combat formula, no XP. */
-  function swing(player, npc) {
+  function swing(player, npc, at = npc.getLocation()) {
     lockCast(player, 1);
-    player.setPositionToFace(npc.getLocation());
+    player.setPositionToFace(at);
     player.performAnimation(new Animation(STAGE_SWING_SEQ));
     npc.performAnimation(new Animation(STAGE_BLOCK_SEQ));
     player.getPacketSender().sendSound(STAGE_SWING_SOUND, 1, 0);
@@ -1751,14 +1756,17 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     }));
   }
 
-  /** Clodius has had his turn from the swing on (F2557-2561, B5452-5456); he runs off by himself. */
+  /**
+   * Clodius has had his turn from the swing on (F2557-2561, B5452-5456); he runs off by himself. Struck on his way in, he
+   * is faced on his mark, and Naiatli is turned to the player.
+   */
   function strikeClodius(event) {
     const { player } = event, npc = castMember(player, CLODIUS);
     event.handled = true;
     if (!canPerform({ player, npc })) { event.end = true; return; }
-    swing(player, npc);
+    swing(player, npc, new Location(...CLODIUS_IN.at(-1), 0));
+    castMember(player, NAIATLI)?.setMobileInteraction(player);
     setFinalFight(player, 3);
-    run(npc, CLODIUS_ENGAGE);
     Scenes.later(player, 1, () => { if (canPerform({ player, npc })) land(player, npc, 5, 5); });
     Scenes.later(player, 2, () => run(npc, CLODIUS_OFF));
   }

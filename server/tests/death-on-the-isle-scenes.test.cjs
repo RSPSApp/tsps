@@ -1183,6 +1183,72 @@ test("Naiatli lets go of the player as she runs, and faces west on each mark", a
   }
 });
 
+// F2546, F2581, B5439, B5481: [facing] the player once her Attack option starts a talk.
+test("Naiatli turns to the player who attacks her, and lets go when they step away or she falls", async (t) => {
+  for (const [turn, line] of [[1, "Face me!"], [3, "How could you be this powerful?"], [4, "I must make my last stand..."]]) await X.each(async (t) => {
+    const f = actor(t, START[turn]);
+    await X.toActor("Naiatli")(f);
+    assert.ok(h.shown(f)?.text?.startsWith(line), h.shown(f)?.text);
+    assert.equal(X.ownActor(f, "Naiatli").getInteractingMobile() === f.player, true, line);
+  });
+  const f = actor(t, START[4]), npc = () => X.ownActor(f, "Naiatli");
+  await X.toActor("Naiatli")(f);
+  await readUntil(f, farewell);
+  assert.equal(npc().getInteractingMobile() === f.player, true);
+  // F2592-2593: the player walks off the farewell. F2601-2605: Talk-to turns her again, and she lets go as she falls.
+  const from = at(f);
+  await X.send(f, { type: "move", worldX: 1470, worldY: 2934, modifierFlags: 0, run: true });
+  until(f, () => Math.max(Math.abs(at(f)[0] - 1472), Math.abs(at(f)[1] - 2931)) > 1);
+  tick(f);
+  assert.notDeepEqual(at(f), from);
+  assert.equal(npc().getInteractingMobile(), null, "she does not follow the player round the stage");
+  await X.toActor("Naiatli")(f);
+  assert.equal(h.shown(f)?.text, farewell);
+  assert.equal(npc().getInteractingMobile() === f.player, true);
+  await X.proceed(f);
+  until(f, () => f.sounds.some(({ id }) => id === 512));
+  assert.equal(npc().getInteractingMobile(), null, "nor from the floor");
+});
+
+// F2555-2558, B5450-5453 and rsprox.net 1695 t6976-6981.
+test("Clodius's turn: he runs to his mark and faces south, and the player and Naiatli turn as he is struck", async (t) => {
+  const f = actor(t, { ...START[1], at: [1470, 2935, 0] }), sent = sentAbout(f, ["Naiatli", "Clodius"]), facing = [];
+  await X.perform(f, "Naiatli");
+  const his = sent.filter(({ name }) => name === "Clodius"), first = his.findIndex(({ x, y }) => x === 1469 && y === 2937);
+  assert.ok(first > 0, "the whole way, though nobody has struck him");
+  assert.deepEqual(his.slice(first).map(({ faceTile }) => faceTile).filter(Boolean), [{ x: 1474, y: 2887 }]);
+  assert.deepEqual(his.slice(first, first + 2).map(({ faceTile }) => faceTile), [undefined, { x: 1474, y: 2887 }], "a tick after his last step");
+  await X.send(f, { type: "npc_option", index: X.ownActor(f, "Clodius").getIndex(), clickType: 1 });
+  for (let i = 0; i < 12; i++) {
+    X.fightTick(f);
+    const to = f.player.getPositionToFace();
+    facing.push([f.tick, to?.getX(), to?.getY(), f.player.getInteractingMobile()]);
+  }
+  const swung = f.sounds.find(({ id }) => id === 2500).tick, struck = f.sounds.find(({ id }) => id === 513).tick;
+  assert.equal(struck, swung + 1);
+  assert.deepEqual(facing.filter(([when]) => when === struck).map(([, ...to]) => to), [[1469, 2937, null]]);
+  assert.equal(sent.find((view) => view.name === "Naiatli" && view.tick === struck).interactionIndex >= 0, true);
+  assert.equal(sent.some((view) => view.name === "Clodius" && view.interactionIndex >= 0), false, "he never turns to the player");
+});
+
+test("Clodius struck on his way in is faced on his mark", async (t) => {
+  const from = [];
+  for (const tile of ["1473,2937", "1472,2938", "1470,2938"]) {
+    const f = actor(t, { ...START[1], at: [1470, 2937, 0] }), him = () => String(where(f, "Clodius")), heard = () => f.sounds.some(({ id }) => id === 2500);
+    let struckAt;
+    await X.toActor("Naiatli")(f);
+    for (let i = 0; i < 60 && !(him() === tile && X.ownActor(f, "Clodius").getEnabledOps() === 1); i++) if (!await X.goOn(f, [])) X.fightTick(f);
+    assert.equal(him(), tile);
+    await X.send(f, { type: "npc_option", index: X.ownActor(f, "Clodius").getIndex(), clickType: 1 });
+    for (let i = 0; i < 12 && !heard(); i++) { struckAt = him(); X.fightTick(f); }
+    assert.ok(heard(), `struck, clicked at ${tile}`);
+    const to = f.player.getPositionToFace();
+    assert.deepEqual([to.getX(), to.getY()], [1469, 2937], `clicked at ${tile}, struck at ${struckAt}`);
+    from.push(struckAt);
+  }
+  assert.ok(from.some((tile) => tile !== "1469,2937"), `struck short of his mark: ${from.join(" ")}`);
+});
+
 /** Back to the theatre with a clear chat, past Hutza if he has to, and on to the end of the play. */
 async function playsOn(f, what) {
   for (let i = 0; i < 2; i++) { await X.send(f, { type: "interface_close" }); tick(f, 3); }

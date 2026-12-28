@@ -19,7 +19,8 @@
  * equally likely. The third line is the Wiki's (Transcript:Bookcase), "You don't find anything you'd ever want
  * to read."; every recording has "...anything that you'd ever want to read.", the recorded
  * difference. The plain sacks (loc `sacks`, local 1000075, 1001339): "There's nothing
- * interesting in these sacks." on arrival.
+ * interesting in these sacks." on arrival. Apple baskets (Hosidius, the Tithe Farm and
+ * the Old School Museum): "These aren't your apples!" (Wiki, Apple basket).
  *
  * Shelves with a line of their own answer it in a message box on the handler tick, with no "You search
  * the books...": the 17 kinds of Old Bookshelf in the Wise Old Man's house in Draynor (22 shelves, 12
@@ -88,6 +89,7 @@ const BOOKS_DELAY = 1;
 const BOOK_SHELVES = ["fai_varrock_shelf_books", "fai_varrock_shelves_books"];
 const COOP_EGG = "You search the coop and find an egg.";
 const COOP_FULL = "You search the coop and find an egg but you don't have room to take it.";
+const NOT_YOUR_APPLES = "These aren't your apples!";
 const SACKS_NOTHING = "There's nothing interesting in these sacks.";
 const ANTIQUARIAN_BOOKS = "The bookshelf contains lots of antiquarian books.";
 const TOY_HORSIE = "The bookshelf contains lots of antiquarian books,<br>and a little toy horsie.";
@@ -422,9 +424,13 @@ function searchSacks({ objectId, player }) {
   player.sendMessage(SACKS_NOTHING);
 }
 
+function searchApples({ player }) {
+  player.sendMessage(NOT_YOUR_APPLES);
+}
+
 module.exports = {
   name: "ScenerySearch",
-  description: "Searching haystacks and hay bales, which can hide a needle or prick you, plain crates, boxes, sacks, bookcases and book shelves, which hold nothing, crates that hold something (Armadyl's Eyrie, Land's End, Ape Atoll and others), Wydin's potato, cabbage and raw chicken crates in Port Sarim, which give one at a time, chicken coops, which give an egg on every search, and the Icyene Graveyard's mud mound, dug with a spade.",
+  description: "Searching haystacks and hay bales, which can hide a needle or prick you, plain crates, boxes, sacks, apple baskets, bookcases and book shelves, which hold nothing, crates that hold something (Armadyl's Eyrie, Land's End, Ape Atoll and others), Wydin's potato, cabbage and raw chicken crates in Port Sarim, which give one at a time, chicken coops, which give an egg on every search, and the Icyene Graveyard's mud mound, dug with a spade.",
   dependsOn: ["Quests"],
   register(api) {
     core = api.core;
@@ -445,5 +451,6 @@ module.exports = {
     api.onObjectInteraction("Old Bookshelf", { Search: searchBooks }, fallback);
     api.onObjectInteraction("Shelf", { Search: searchBookShelf }, fallback);
     api.onObjectInteraction("Sacks", { Search: searchSacks }, fallback);
+    api.onObjectInteraction("Apple basket", { Search: searchApples }, fallback);
   },
 };

@@ -212,6 +212,11 @@ export class PlayerSession {
   /** The area track that just ended, which the next pick skips; -1 otherwise. */
   private musicEndedTrack = -1;
   private musicTick = 0;
+  /**
+   * The tick a song sent now goes out on. Plugins and clicks send theirs before that tick's flush, when `musicTick` is
+   * still the tick before; the flush sends its own on the tick itself.
+   */
+  private songTick = 0;
   private startingAreaTrack = false;
   /** Whether `holdAreaMusicForWindow` keeps the next area's music waiting. */
   private musicWaitsForWindow = false;
@@ -303,7 +308,7 @@ export class PlayerSession {
    */
   private areaTrackEnd(track: number, fades: SongFades = SONG_NO_FADES): number {
     const length = Music.lengthTicks(track);
-    return length === undefined ? -1 : this.musicTick + length + (fades.fadeInDelay > 0 ? 3 : 1);
+    return length === undefined ? -1 : this.songTick + length + (fades.fadeInDelay > 0 ? 3 : 1);
   }
 
   /**
@@ -312,7 +317,7 @@ export class PlayerSession {
    * 10701, 10736 and 11251). A song that has ended or is silenced, or that a jingle is over, is not playing.
    */
   private sentTrackEnd(track: number, fades?: SongFades): number {
-    const playing = this.getSentSong() === track && this.sentSongEndsAt > this.musicTick && this.musicTick >= this.jingleEndsAt;
+    const playing = this.getSentSong() === track && this.sentSongEndsAt > this.songTick && this.songTick >= this.jingleEndsAt;
     return playing && (fades?.fadeInDelay ?? 0) > 0 ? this.sentSongEndsAt : this.areaTrackEnd(track, fades);
   }
 
@@ -327,7 +332,7 @@ export class PlayerSession {
 
   /** Whether the jingle over a plugin's silence has ended, so the track sent with it plays again. */
   private trackResumed(): boolean {
-    return this.resumedTrackAt >= 0 && this.musicTick >= this.resumedTrackAt;
+    return this.resumedTrackAt >= 0 && this.songTick >= this.resumedTrackAt;
   }
 
   /**
@@ -356,12 +361,12 @@ export class PlayerSession {
     if (track === Music.SILENCE_TRACK || this.trackResumed()) this.lastSongSent = track;
     const overSilence = track !== Music.SILENCE_TRACK && this.lastSongSent === Music.SILENCE_TRACK;
     const jingleTicks = Music.jingleTicks(jingleId, lengthMs);
-    this.resumedTrackAt = overSilence && jingleTicks !== undefined ? this.musicTick + 1 + jingleTicks : -1;
+    this.resumedTrackAt = overSilence && jingleTicks !== undefined ? this.songTick + jingleTicks : -1;
     const length = Music.lengthTicks(track);
     // Without a known jingle length, from now.
-    this.musicTrackEndsAt = length === undefined ? -1 : this.musicTick + 1 + (jingleTicks ?? 0) + length + 1;
+    this.musicTrackEndsAt = length === undefined ? -1 : this.songTick + (jingleTicks ?? 0) + length + 1;
     this.sentSongEndsAt = this.musicTrackEndsAt;
-    this.jingleEndsAt = jingleTicks === undefined ? -1 : this.musicTick + 1 + jingleTicks;
+    this.jingleEndsAt = jingleTicks === undefined ? -1 : this.songTick + jingleTicks;
   }
 
   private noteSent(track: number): void {
@@ -724,7 +729,7 @@ export class PlayerSession {
       const areaTracks = typeof privateArea?.getMusicTracks === "function"
         ? PluginManager.callArea(privateArea, "getMusicTracks", player)
         : null;
-      this.musicTick = tick;
+      this.musicTick = this.songTick = tick;
       const singleTrack = Number.isInteger(areaTrack) && areaTrack >= 0 && areaTrack < 0xffff;
       const ownPlaylist = !singleTrack && Array.isArray(areaTracks) && areaTracks.length > 0;
       const tracks: readonly number[] = singleTrack ? [areaTrack as number] : ownPlaylist ? areaTracks : musicArea;
@@ -811,6 +816,7 @@ export class PlayerSession {
         player.getPacketSender().sendConfig(Music.CURRENT_TRACK_VARP, -1);
       }
     });
+    this.songTick = tick + 1;
     if (!this.isBinaryChannelOpen()) return;
 
     const initialSync = !this.playerSyncState;

@@ -1137,12 +1137,12 @@ test('another song takes over from the area track, and the area track sent again
   assert.deepEqual(await songs(800), []);
   player.getPacketSender().sendSong(FIRST, { fadeOutDelay: 0, fadeOutSpeed: 0, fadeInDelay: 0, fadeInSpeed: 0 });
   await Promise.resolve();
-  assert.deepEqual(await songs(700 + end), [], 'the same track sent again (the volume restart) plays its full length from then');
-  assert.deepEqual(await songs(800 + end), [147]);
+  assert.deepEqual(await songs(800 + end), [], 'the same track sent again (the volume restart) plays its full length from then: tick 801');
+  assert.deepEqual(await songs(801 + end), [147]);
   assert.equal(session.getCurrentMusicTrack(), -1, 'between tracks there is none for a jingle to resume');
   player.setLocation(new Location(1240, 10150, 0));
-  assert.deepEqual(await songs(800 + end + 1), [], 'a step to another part of the same area waits out the gap');
-  assert.deepEqual(await songs(800 + end + 2), [SECOND], 'then another of its tracks, never the one that ended');
+  assert.deepEqual(await songs(801 + end + 1), [], 'a step to another part of the same area waits out the gap');
+  assert.deepEqual(await songs(801 + end + 2), [SECOND], 'then another of its tracks, never the one that ended');
 });
 
 test("the Champions' Guild basement plays Title Fight, and its arena Victory is Mine", async t => {
@@ -1293,7 +1293,8 @@ test('Skip Track starts another unlocked track in Shuffle mode only', async t =>
   assert.ok(Progress.isUnlocked(player, sent[0]));
   assert.equal(session.getCurrentMusicTrack(), sent[0]);
   assert.deepEqual(await songs(12), [sent[0]], 'its song packet');
-  const end = 11 + core.Music.lengthTicks(sent[0]) + 3; // it fades in
+  const end = 12 + core.Music.lengthTicks(sent[0]) + 3; // it fades in
+  assert.deepEqual(await songs(end - 1), []);
   assert.deepEqual(await songs(end), [147], 'and runs its length before the next');
 });
 
@@ -1642,7 +1643,8 @@ test('playlists: choosing one switches to Shuffle and plays from it; an empty on
   assert.equal(player.getPacketSender().getVarbit(19731), 1);
   assert.equal(session.getCurrentMusicTrack(), alKharid.track.id, "the playlist's track starts");
   assert.deepEqual(await songs(11), [alKharid.track.id]);
-  const end = 10 + core.Music.lengthTicks(alKharid.track.id) + 3; // it fades in
+  const end = 11 + core.Music.lengthTicks(alKharid.track.id) + 3; // it fades in
+  assert.deepEqual(await songs(end - 1), []);
   assert.deepEqual(await songs(end), [147]);
   assert.deepEqual(await songs(end + 2), [alKharid.track.id], 'a one-track playlist plays its track again');
   choose(2);
@@ -2071,7 +2073,7 @@ for (const [name, mode, recorded] of [['Area', 0, '237/01141 t10188, 237/01089 t
       assert.deepEqual(await f.sent(), [[SILENCE, 0, 0, 0, 0]]);
       tasks.shift().execute();
       assert.deepEqual(await f.sent(), [[OTHER, 0, 0, 0, 0]]);
-      if (mode !== 2) assert.equal(f.session.musicTrackEndsAt, tick + f.core.Music.lengthTicks(OTHER) + 1);
+      if (mode !== 2) assert.equal(f.session.musicTrackEndsAt, tick + 1 + f.core.Music.lengthTicks(OTHER) + 1, 'from the next tick, as the task sends it');
       tick += 10;
     };
     await rises(MUSIC);
@@ -2090,7 +2092,7 @@ for (const [name, mode, recorded] of [['Area', 0, '237/01141 t10188, 237/01089 t
 test('a song that fades in ends two ticks later than one that does not, in every music mode (rsprox 236/03934 t2366-t3038, 227/00552 t14834-t15275)', async t => {
   const f = await songFadeSession(t, 'fadeend'), { Music } = f.core, out = f.player.getPacketSender();
   const none = { fadeOutDelay: 0, fadeOutSpeed: 0, fadeInDelay: 0, fadeInSpeed: 0 };
-  /** `song`, sent on `tick`, plays to `extra` ticks after its length; returns the tick it ended on. */
+  /** `song`, going out on `tick`, plays to `extra` ticks after its length; returns the tick it ended on. */
   const plays = async (song, tick, extra) => {
     const end = tick + Music.lengthTicks(song) + extra;
     assert.deepEqual(await f.songs(end - 1), []);
@@ -2112,14 +2114,14 @@ test('a song that fades in ends two ticks later than one that does not, in every
     f.session.setCurrentMusicTrack(song);
     out.sendSong(song);
     assert.deepEqual(await f.sent(), [[song, 0, 60, 60, 0]], `${mode}, over ${before}`);
-    end = await plays(song, tick, 3);
+    end = await plays(song, tick + 1, 3); // sent before the next tick's flush
     await f.songs(end + 2);
     tick = end + 10;
     await f.songs(tick);
     f.session.setCurrentMusicTrack(song);
     out.sendSong(song, none);
     await f.sent();
-    end = await plays(song, tick, 1);
+    end = await plays(song, tick + 1, 1);
     await f.songs(end + 2);
   }
 });
@@ -2128,6 +2130,7 @@ test('the playing song sent again keeps its end with fades and starts over witho
   const f = await songFadeSession(t, 'resend'), { Music } = f.core, out = f.player.getPacketSender();
   const none = { fadeOutDelay: 0, fadeOutSpeed: 0, fadeInDelay: 0, fadeInSpeed: 0 }, fading = { ...none, fadeOutSpeed: 60, fadeInDelay: 60 };
   const length = Music.lengthTicks(OTHER);
+  /** Sent as plugins and clicks do, before the flush of the tick after the last one: it goes out on that tick. */
   const send = async (fades) => { out.sendSong(OTHER, fades); await f.sent(); };
   const quiet = async (tick) => assert.deepEqual(await f.songs(tick), []);
   /** Ends on `end` and not before; the same song again two ticks later, and the tick that is. */
@@ -2150,24 +2153,24 @@ test('the playing song sent again keeps its end with fades and starts over witho
   start = await endsOn(start + length + 1);
   await quiet(start + 10);
   await send(none);
-  start = await endsOn(start + 10 + length + 1);
+  start = await endsOn(start + 11 + length + 1);
   // Single: the playing song picked again in the Music tab.
   f.player.applyAudioSettingFromClient(Music.MODE_VARP, Music.SINGLE_MODE);
   await quiet(start + 10);
   f.session.setCurrentMusicTrack(OTHER);
   await send();
   start = await endsOn(start + length + 1);
-  // Already ended: it counts from now.
+  // Already ended: it counts from the tick it is sent.
   await f.songs(start + length + 1);
   f.session.setCurrentMusicTrack(OTHER);
   await send(fading);
-  start = await endsOn(start + length + 1 + length + 3);
-  // While a jingle plays it cuts the jingle and counts from now; after the jingle it plays on.
+  start = await endsOn(start + length + 2 + length + 3);
+  // While a jingle plays it cuts the jingle and counts from then; after the jingle it plays on.
   await quiet(start + 10);
   out.sendJingle(87);
   await f.sent();
   await send(fading);
-  start = await endsOn(start + 10 + length + 3);
+  start = await endsOn(start + 11 + length + 3);
   await quiet(start + 10);
   out.sendJingle(87);
   await f.sent();
@@ -2189,7 +2192,7 @@ test('the playing song sent again keeps its end with fades and starts over witho
   await f.sent();
   await quiet(start + 20);
   await send(fading);
-  await endsOn(start + 10 + length + 1);
+  await endsOn(start + 11 + length + 1);
 });
 
 test('a volume raised from 0 during a jingle starts its song over, and in the gap after a track sends nothing (rsprox 237/01156 t22851-t22853, 227/00239 t2232-t2234)', async t => {
@@ -2256,6 +2259,7 @@ test("the song a player picked on Single ends and starts over on time, also afte
   const id = second.track.id, turn = core.Music.lengthTicks(id) + 3;
   await songs(1002);
   const ends = session.musicTrackEndsAt;
+  assert.equal(ends, 1002 + core.Music.lengthTicks(id) + 3, 'from the tick the pick goes out on; it fades in');
   for (const end of [ends, ends + turn]) {
     assert.deepEqual(await songs(end - 1), []);
     assert.deepEqual(await songs(end), [147]);

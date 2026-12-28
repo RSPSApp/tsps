@@ -49,6 +49,8 @@ const SPAWN_SMOKE_SOUND_RANGE = 4;
 const CLUEHELPER_NPC_VARP = "cluehelper_npc_id";
 const HINT_ARROW_VARBIT = "current_hint_arrow";
 const HINT_ARROW_NPC = 3;
+// The most master_clue_prev_distance's 12 bits hold.
+const MAX_PREV_DISTANCE = 4095;
 let catalogues = new Map();
 const uris = new WeakMap();
 // A trail's live fight (Wiki "Saradomin wizard", "Double agent"): player -> { npc, token }, and back.
@@ -250,13 +252,15 @@ function stateOf(player, slot, random = Math.random) {
   return { tier, item: replacement, slot, state, step };
 }
 
+function trailIn(item, slot) {
+  const tier = item && item.getAmount() > 0 ? tierOfItem(item.getId()) : null;
+  const state = tier ? item.getMetaValue(metaKey(tier)) : null;
+  return tier && validState(tier, item, state) && data(tier).byItem.get(item.getId()).itemId === item.getId()
+    ? [{ tier, item, slot, state, step: data(tier).byRow.get(state.row) }] : [];
+}
+
 function trails(player) {
-  return player.getInventory().getItems().flatMap((item, slot) => {
-    const tier = item && item.getAmount() > 0 ? tierOfItem(item.getId()) : null;
-    const state = tier ? item.getMetaValue(metaKey(tier)) : null;
-    return tier && validState(tier, item, state) && data(tier).byItem.get(item.getId()).itemId === item.getId()
-      ? [{ tier, item, slot, state, step: data(tier).byRow.get(state.row) }] : [];
-  });
+  return player.getInventory().getItems().flatMap(trailIn);
 }
 
 function startedTrails(player) {
@@ -889,6 +893,20 @@ function sendVarbit(player, name, value) {
   if (id != null) player.getPacketSender().sendVarbit(id, value);
 }
 
+/**
+ * The master clue's own varbits: the steps left, whether its step's fight is won (the clue helper then marks Uri instead of a
+ * double agent) and the device's last distance, carried or banked; all 0 without one (rsprox 236/3929 ticks 497-559 and 783-1190,
+ * 236/3931 ticks 2610 and 3029).
+ */
+function sendMasterProgress(player) {
+  const master = trail => data(trail.tier).oneItem;
+  const state = (trails(player).find(master)
+    ?? player.getBanks().flatMap(bank => bank?.getItems().flatMap(trailIn) ?? []).find(master))?.state;
+  sendVarbit(player, "trail_length_master", state ? state.length - state.completed : 0);
+  sendVarbit(player, "master_clue_progress", state?.defeated === true ? 1 : 0);
+  sendVarbit(player, "master_clue_prev_distance", Math.min(state?.previous ?? 0, MAX_PREV_DISTANCE));
+}
+
 /** The fight is over: the arrow varbit and the clue-helper NPC varp go back as on the death tick. */
 function resetEncounterVars(player, active, clearNpc = true) {
   // A dead or departed Brassican Mage stays in the varp until the next trail NPC (rsprox 1034 ticks 3744-3764, 3931 ticks 3947-4092).
@@ -927,6 +945,7 @@ function encounterDied({ npc }) {
     const state = { ...trail.state, defeated: true, revision: trail.state.revision + 1 };
     trail.item.setMetaValue(metaKey(trail.tier), state);
     player.getInventory().refreshItems();
+    if (data(trail.tier).oneItem) sendMasterProgress(player);
     if (trail.step.family === "emote" && emoteReady(player, trail.step)) uri = spawnUri(player, { ...trail, state });
   }
   // A double agent's death hands cluehelper_npc_id straight to Uri, with no -1 between (227/01768.txt tick 10821).
@@ -1002,6 +1021,7 @@ function restore({ player }) {
   const uri = core.CacheDefinitions.getVarbitId("emote_uri_transform");
   const hard = Number(player.getAttribute(completedAttribute({ name: "hard" }))) || 0;
   if (uri != null && hard >= URI_TRANSFORM_HARD_CLUES) player.getPacketSender().sendVarbit(uri, 1);
+  sendMasterProgress(player);
 }
 
 function categoryCount(request) {
@@ -1075,6 +1095,9 @@ module.exports = function attachTreasureTrails(pluginApi) {
   api.onCustomEvent("audio:play-song", songPlayed);
   api.onCustomEvent("collection-log:category-count", categoryCount);
   api.onPlayerLogin(restore);
+  const progressed = ({ player, tier }) => { if (tier === "master") sendMasterProgress(player); };
+  api.onCustomEvent("treasure-trails:trail-started", progressed);
+  api.onCustomEvent("treasure-trails:step-done", progressed);
   api.onPlayerLogout(leave);
   api.onPlayerDisconnect(leave);
   api.onPlayerDeath(leave);
@@ -1082,6 +1105,6 @@ module.exports = function attachTreasureTrails(pluginApi) {
   api.onNpcDeath(killDrop);
 };
 
-Object.assign(module.exports, { META_PREFIX, EMOTE_RADIUS, MUSIC_RADIUS, data, tierOfItem, trailLength, stateOf, trails, read, checkSteps,
+Object.assign(module.exports, { sendMasterProgress, META_PREFIX, EMOTE_RADIUS, MUSIC_RADIUS, data, tierOfItem, trailLength, stateOf, trails, read, checkSteps,
   advance, nextItem, partOffered, puzzleSlot, lightSlot, boxSlot, auxiliarySlot, handOutPuzzle, summon, liveEncounter, encounterOn, partsText, wearing, TORN_PARTS, MASTER_PARTS, startedTrails, stillHeld, rollable, talk, search, keyDrop, killDrop, holdsKillStep, dig, emote, encounterDied,
   songPlayed, emoteReady, answered, clueText, isMasterTask, restore, categoryCount, completedAttribute, metaKey, requirementWaived, stepState });

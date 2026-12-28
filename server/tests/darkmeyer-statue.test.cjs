@@ -106,10 +106,11 @@ test("at full Prayer it only says so, and takes nothing", (t) => {
   assert.deepEqual(pending(f.p), []);
 });
 
-test("the Old School Museum's copy (same id) is left alone", (t) => {
+test("the Old School Museum's copy (same id) restores Prayer and takes no Hitpoints", (t) => {
   const f = actor(t);
-  assert.equal(pray(f, MUSEUM), false);
-  assert.equal(f.p.getSkillManager().getCurrentLevel(core.Skill.PRAYER), 10);
+  assert.equal(pray(f, MUSEUM), true);
+  assert.equal(f.p.getSkillManager().getCurrentLevel(core.Skill.PRAYER), 70);
+  assert.deepEqual(f.typed, [[core.ChatType.SPAM, "You recharge your Prayer Points."]]);
   core.TaskManager.process();
   assert.deepEqual(pending(f.p), []);
 });

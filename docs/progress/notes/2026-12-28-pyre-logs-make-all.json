@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Shades of Mort'ton",
+  "note": "2026-12-28, fix/pyre-logs-make-all: Sacred oil made one pyre log per use, so a full pack took a click for each. With oil and logs for more than one, the make menu now asks how many, then makes one every 4 ticks. Both are on the Wiki's [Sacred oil](https://oldschool.runescape.wiki/w/Sacred_oil) page (update of 31 July 2024). When a vial is spent, the next one in the pack with enough oil is used. A walk or another use of the oil stops it, and using it again makes them no faster, the last one included. A single log with none made just before still comes at once, as recorded: rsprox 243/970717 tick 12, 243/921037 tick 226. Serum 207 is made one at a time as well. Verified by the Shades of Mort'ton, serum and pyre test files and remaining-rituals-parity: 235 passed, 0 failed. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ShadesOfMortton.Quest.js",
+    "server/tests/shades-of-mortton-capture.test.cjs"
+  ]
+}

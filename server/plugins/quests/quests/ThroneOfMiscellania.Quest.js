@@ -68,8 +68,8 @@
  *    but its heir-choice menu still shows; the quest simply does not start.
  *  - The throne-room guard turns away anyone without Heroes' Quest; once he
  *    lets the player pass, the Throne Room Doors walk them through.
- *  - Brand's flowers and cake are consumed as their hand-over dialogue starts
- *    ("No" still loses them); Astrid takes hers as she thanks the player.
+ *  - Brand and Astrid take a gift as they thank the player for it: "No, I was just
+ *    showing you." keeps it.
  *  - Items granted with a full inventory are not dropped to the ground as the
  *    wiki annotations say, except Queen Sigrid's second treaty.
  */
@@ -760,6 +760,14 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     accept: acceptProposal,
   });
 
+  /** Prince Brand's thanks for a gift (Wiki transcript) -> the step it is. */
+  const BRAND_THANKS = new Map([["Thank you! They're lovely!", BIT_S1_GIVE], ["Thank you! It's lovely!", BIT_S2_GIVE]]);
+
+  function receiveBrandGift(player, bit) {
+    if (astrid.take(player)) creditCourtship(player, bit, 1);
+    else talks.end(player);
+  }
+
   /** Princess Astrid's yes: the proposal's own answer, held back until she gives it. */
   function acceptProposal(player, npcId) {
     handleChoice({ player, npcId, option: "Yes", replied: true });
@@ -1255,6 +1263,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
     }
     if (npcId === GUARD_NPC_ID && text.startsWith("I am a member of the Heroes' Guild")) event.before = () => grantAudience(player);
     if (isAstrid(npcId)) astrid.noteLine(event);
+    if (isBrand(npcId) && BRAND_THANKS.has(text) && courted(player, true)) event.before = () => receiveBrandGift(player, BRAND_THANKS.get(text));
     const line = event.text;
     if (npcId === DERRIK_NPC_ID && quest.getStage(player) === STAGE_PEN) {
       const hasBar = held(player, IRON_BAR_ITEM_ID);
@@ -1421,10 +1430,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
         return;
       }
       if (targetAstrid) return astrid.offer(event, V_ASTRID_FLOWERS);
-      player.getInventory().deleteNumber(itemId, 1);
-      setBits(player, bits(player) | BIT_S1_GIVE);
-      addAffection(player, 1);
-      playVariant(player, npcId, V_BRAND_FLOWERS);
+      astrid.offer(event, V_BRAND_FLOWERS);
       return;
     }
     if (RING_ITEM_IDS.has(itemId)) {
@@ -1464,10 +1470,7 @@ module.exports = function registerThroneOfMiscellaniaQuest(api) {
         );
         return;
       }
-      player.getInventory().deleteNumber(itemId, 1);
-      setBits(player, bits(player) | BIT_S2_GIVE);
-      addAffection(player, 1);
-      playVariant(player, npcId, V_BRAND_CAKE);
+      astrid.offer(event, V_BRAND_CAKE);
       return;
     }
     playVariant(player, npcId, targetBrand ? V_BRAND_IRRELEVANT : V_ASTRID_IRRELEVANT);

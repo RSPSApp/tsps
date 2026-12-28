@@ -1170,6 +1170,61 @@ for (const [name, ids, effect] of [
     requiresFoodPermission: true, shareable: false, effect });
 }
 
+// Poison chalice (https://oldschool.runescape.wiki/w/Poison_chalice): one of seven results, by the page's
+// odds in 32, each with its line, and a cocktail glass left. No recording drinks one; its lines are spam as
+// the kebab's same "very dodgy" line is (rsprox.net 1104 tick 20583).
+/** Heals `percent` of base Hitpoints, never above base. */
+function chaliceHeal(player, percent) {
+  heal(player, Math.floor((getMaxLevel(player, Skill.HITPOINTS) * percent) / 100));
+}
+/** Takes `amount` Hitpoints, or none where that would kill (Wiki: "nullified at low health"). */
+function chaliceHurt(player, amount) {
+  const left = getCurrentLevel(player, Skill.HITPOINTS) - amount;
+  if (left > 0) player.setHitpoints(left);
+}
+/**
+ * The worst result's damage: the most of 49, 39, 29, 19 and 9 that leaves 3 Hitpoints, else none. The page says
+ * only "up to 49"; the steps fit every hit a player reports on its talk page (39 at 42, 49 and 50 Hitpoints,
+ * 49 at 58, 9 at 14 and 15).
+ */
+function chaliceWorstDamage(hitpoints) {
+  return [49, 39, 29, 19, 9].find((damage) => hitpoints - damage >= 3) ?? 0;
+}
+const CHALICE_COMBAT_SKILLS = [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE];
+const CHALICE_RESULTS = [
+  { weight: 9, line: "You feel a lot better.", apply: (player) => {
+    chaliceHeal(player, 15);
+    boostSkill(player, Skill.THIEVING, 1, 0);
+  } },
+  { weight: 8, line: "You feel a little strange.", apply: (player) => {
+    for (const skill of CHALICE_COMBAT_SKILLS) lowerSkillByCurrent(player, skill, 1, 0);
+    boostSkill(player, Skill.CRAFTING, 1, 0);
+  } },
+  { weight: 7, line: "It has a slight taste of apricot.", apply: () => {} },
+  { weight: 4, line: "It heals some health.", apply: (player) => chaliceHeal(player, 5) },
+  { weight: 2, line: "That tasted a bit dodgy. You feel a bit ill.", apply: (player) =>
+    chaliceHurt(player, Math.floor((getMaxLevel(player, Skill.HITPOINTS) * 5) / 100)) },
+  // Ours: each skill rolls its own 1 to 3.
+  { weight: 1, line: "That tasted very dodgy. You feel very ill.", apply: (player) => {
+    chaliceHurt(player, chaliceWorstDamage(getCurrentLevel(player, Skill.HITPOINTS)));
+    for (const skill of CHALICE_COMBAT_SKILLS) lowerSkillByCurrent(player, skill, 1 + Math.floor(Math.random() * 3), 0);
+  } },
+  { weight: 1, line: "Wow! That was amazing! You feel really invigorated.", apply: (player) => {
+    chaliceHeal(player, 30);
+    for (const skill of CHALICE_COMBAT_SKILLS) boostSkill(player, skill, 4, 0);
+  } },
+];
+/** Rolls a result, applies it and returns its line. */
+function drinkPoisonChalice(player) {
+  let roll = Math.floor(Math.random() * CHALICE_RESULTS.reduce((sum, { weight }) => sum + weight, 0));
+  const result = CHALICE_RESULTS.find(({ weight }) => (roll -= weight) < 0);
+  result.apply(player);
+  return result.line;
+}
+registerDrink({ name: "Poison chalice", chains: [[Items.POISON_CHALICE]], emptyItemId: Items.COCKTAIL_GLASS,
+  drink: { messages: (_itemId, line) => [line] },
+  requiresFoodPermission: true, shareable: false, effect: drinkPoisonChalice });
+
 // Sailing drinks (Wiki pages of each; they heal nothing). rsprox captures (rec 237/04103, the same
 // session for all): human_eat, sound 2401, two spam lines, the glass left. The cocktails drain
 // Attack, Strength, Defence and Sailing 2 + 2% of current (captured 99 -> 96, 97 -> 94) and boost one

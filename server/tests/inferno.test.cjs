@@ -283,6 +283,7 @@ function createWorld() {
     },
     StatementDialogue: { send: (player, text, canContinue) => (player.boxes ??= []).push([world.cycle, text, canContinue]) },
     ChatType: { GAME: 0, SPAM: 105 },
+    Music: { MODE_VARP: 18, AREA_MODE: 0, SILENCE_TRACK: 147 },
     TaskManager: { submit: (task) => world.tasks.push({ task, remaining: task.delay }) },
     Animation: class { constructor(id, delay = 0) { Object.assign(this, { id, delay }); } },
     Graphic: class {

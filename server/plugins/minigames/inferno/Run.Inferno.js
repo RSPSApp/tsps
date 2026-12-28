@@ -6,6 +6,7 @@
 // recordings. They sit in region 9043.
 const { FINAL_WAVE, JAD_WAVE, TRIPLE_JAD_WAVE, ZUK_WAVE, waveAt } = require("./Waves.Inferno");
 const CombatAchievements = require("./CombatAchievements.Inferno");
+const { playsOwnSong } = require("../../quests/QuestScenes");
 
 let api;
 let core;
@@ -247,11 +248,14 @@ function closeChatbox(player) {
  * Live's wave end: the song to silence and the wave jingle on the one tick (seven completions in the
  * recordings, and Zuk's fall too). The client is told nothing to resume - live sends no track with
  * either jingle - so the session's current track is cleared first, or `sendJingle` puts the arena
- * track back with it and the music restarts under the jingle.
+ * track back with it and the music restarts under the jingle. On Single or Shuffle the player's own
+ * song goes on after the jingle instead: the recordings are all in Area mode.
  */
 function silenceAndJingle(player, jingle) {
-  player.getPacketSender().sendSong(SILENCE_SONG, NO_SONG_FADES);
-  player.getSession?.().setCurrentMusicTrack?.(-1);
+  if (!playsOwnSong(api, player)) {
+    player.getPacketSender().sendSong(SILENCE_SONG, NO_SONG_FADES);
+    player.getSession?.().setCurrentMusicTrack?.(-1);
+  }
   player.getPacketSender().sendJingle(jingle);
 }
 
@@ -1006,7 +1010,7 @@ function processRun({ player }) {
   // The inferno track, restarted: two ticks after the next wave's message (eight after the
   // completion), and replayed every ~501 ticks so it never just stops mid-wave.
   if (session.songAt !== -1 && now >= session.songAt) {
-    player.getPacketSender().sendSong(WAVE_SONG, NO_SONG_FADES);
+    if (!playsOwnSong(api, player)) player.getPacketSender().sendSong(WAVE_SONG, NO_SONG_FADES);
     session.songAt = now + SONG_LOOP_TICKS;
   }
   if (session.zuk) {

@@ -3414,8 +3414,8 @@ class EditorChrome {
             if (!hasTileRange) {
                 const destination = { tileX: selection.tileX, tileY: selection.tileY, plane: selection.plane };
                 const paste = createActionButton("Paste area", createDuplicateIcon, () => {
-                    void Promise.resolve().then(() => navigator.clipboard.readText()).then(contents => {
-                        this.plugin.pasteArea(contents, destination);
+                    void Promise.resolve().then(() => navigator.clipboard.readText()).then(async contents => {
+                        await this.plugin.pasteArea(contents, destination);
                         this.toast("Area pasted. Undo takes it back; Save keeps it.");
                     }).catch(error => this.toast(`Paste failed: ${error instanceof Error ? error.message : String(error)}`));
                 });

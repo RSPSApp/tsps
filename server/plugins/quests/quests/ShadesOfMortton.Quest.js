@@ -305,6 +305,12 @@ module.exports = function registerShadesOfMorttonQuest(api) {
    * of 5 experience per dose of oil used" in Firemaking. Every one burns on the funeral pyres (shades-of-mortton.json).
    */
   const PYRE_XP_PER_DOSE = 5;
+  const PYRE_LOG_TICKS = 4;
+  const SERUM_207_TICKS = 3;
+  /** The cycle each player's next pyre logs, serum or sanctified vial may be made, so asking again and again makes them no faster. */
+  const nextMake = new WeakMap();
+  /** The cycle of each player's last attempt to build. */
+  const lastAttempt = new WeakMap();
   const PYRE_LOG_RECIPES = new Map([
     [ItemIdentifiers.LOGS, { product: ItemIdentifiers.PYRE_LOGS, doses: 2 }],
     [ItemIdentifiers.OAK_LOGS, { product: ItemIdentifiers.OAK_PYRE_LOGS, doses: 2 }],
@@ -765,9 +771,16 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     player.performAnimation(new api.core.Animation(api.core.CacheDefinitions.getSeqId("human_herbing_vial")));
     player.getPacketSender().sendSound(SERUM_207_SOUND, 1, 0);
     player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You make serum 207.");
+    nextMake.set(player, api.core.World.getProcessCycle() + SERUM_207_TICKS);
     if (quest.getStage(player) === STAGE_READ_DIARY) {
       quest.setStage(player, STAGE_MADE_SERUM);
     }
+  }
+
+  /** Pyre logs, serum 207 and sanctifying: a new use of any ends the one still running. */
+  function endMaking(player) {
+    TaskManager.cancelTasks(player.getIndex());
+    if (player.getAttribute(ACTION_ATTRIBUTE)?.kind === ACTION_SANCTIFY) player.setAttribute(ACTION_ATTRIBUTE, null);
   }
 
   /** Ashes finish serum 207; sacred oil turns logs into pyre logs. */
@@ -795,19 +808,21 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       const slotOf = (id, clicked) => (inventory.forSlot(clicked)?.getId?.() === id ? clicked : inventory.getSlotForItemId(id));
       const vialSlot = slotOf(ItemIdentifiers.TARROMIN_POTION_UNF_, used === ItemIdentifiers.TARROMIN_POTION_UNF_ ? event.usedItemSlot : event.usedWithItemSlot);
       const ashesSlot = slotOf(ItemIdentifiers.ASHES, used === ItemIdentifiers.ASHES ? event.usedItemSlot : event.usedWithItemSlot);
-      api.core.TaskManager.cancelTasks(player.getIndex());
-      makeSerum207(player, vialSlot, ashesSlot);
+      endMaking(player);
+      // One at a time: used again while the last one is being made, it goes on every 3 ticks from that one.
+      const wait = (nextMake.get(player) ?? -1) - api.core.World.getProcessCycle();
+      if (wait <= 0) makeSerum207(player, vialSlot, ashesSlot);
       // Wiki (Serum 207): no Make-X, it carries on until the vials or ashes run out, 0 then 2 then every 3 ticks
       // (rsprox 227/01846: the second "You make serum 207." two ticks on, into vial slot 10 with the ashes of slot 12).
-      // A player-keyed task, so a walk or another click stops it.
+      // A player-keyed task, so a walk or another use stops it.
       let tick = 0;
-      let next = 2;
+      let next = wait > 0 ? wait : wait === 0 ? SERUM_207_TICKS : 2;
       api.core.TaskManager.submit(new (class extends api.core.Task {
         constructor() { super(1, player.getIndex(), false); }
         execute() {
           if (!player.isRegistered() || player.getHitpoints() <= 0) { this.stop(); return; }
           if (++tick < next) return;
-          next += 3;
+          next += SERUM_207_TICKS;
           const vial = inventory.getSlotForItemId(ItemIdentifiers.TARROMIN_POTION_UNF_);
           const ashes = inventory.getSlotForItemId(ItemIdentifiers.ASHES);
           if (vial < 0 || ashes < 0 || player.getSkillManager().getCurrentLevel(Skill.HERBLORE) < SERUM_207_LEVEL) {
@@ -835,15 +850,69 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     if (oil.getId() !== oilId || log.getId() !== logId || oil.getAmount() !== 1 || log.getAmount() !== 1) return;
 
     event.handled = true;
+    endMaking(player);
     if (quest.getStage(player) < STAGE_CREATED_SACRED_OIL) {
       player.sendMessage("This sacred oil doesn't seem fresh. You should make your own.");
       return;
     }
-    const remaining = doseCount(oilId, SACRED_OIL_ITEM_IDS) - recipe.doses;
-    if (remaining < 0) {
+    if (doseCount(oilId, SACRED_OIL_ITEM_IDS) < recipe.doses) {
       player.sendMessage(`This needs ${recipe.doses} doses of sacred oil.`);
       return;
     }
+    const most = makeablePyreLogs(player, logId, recipe);
+    if (most <= 1) {
+      makeAllPyreLogs(player, logId, recipe, 1, oilSlot, logSlot);
+      return;
+    }
+    player.getPacketSender().sendCreationMenu(new api.core.CreationMenu("How many would you like to make?", [recipe.product], {
+      execute: (itemId, amount) => makeAllPyreLogs(player, logId, recipe, Math.min(amount, most), oilSlot, logSlot),
+    }, { maxAmount: most }));
+  }
+
+  /** The slots of the vials with enough oil for one of these logs; a log never takes from two vials (ours). */
+  function oilSlots(player, recipe) {
+    return player.getInventory().getItems().flatMap((item, slot) => item && SACRED_OIL_ITEM_IDS.includes(item.getId())
+      && doseCount(item.getId(), SACRED_OIL_ITEM_IDS) >= recipe.doses ? [slot] : []);
+  }
+
+  function makeablePyreLogs(player, logId, recipe) {
+    const inventory = player.getInventory();
+    const fromOil = oilSlots(player, recipe)
+      .reduce((sum, slot) => sum + Math.floor(doseCount(inventory.forSlot(slot).getId(), SACRED_OIL_ITEM_IDS) / recipe.doses), 0);
+    return Math.min(inventory.getAmount(logId), fromOil);
+  }
+
+  /**
+   * The menu's amount, one every 4 ticks (Wiki, Sacred oil; the menu is from 31 July 2024). The clicked vial and logs go
+   * first. No recording shows the menu, so the first coming with its answer is ours, as a single one comes with the click;
+   * either waits only when the last log was made less than 4 ticks ago.
+   */
+  function makeAllPyreLogs(player, logId, recipe, amount, firstOil, firstLog) {
+    const inventory = player.getInventory();
+    // Keyed to the player's action: a walk or another use of the oil stops it.
+    const goOn = (ticks, left, oilAt, logAt) => api.core.TaskManager.submit(new api.core.CountdownTask(player.getIndex(), ticks, () => {
+      if (player.isRegistered() && player.getHitpoints() > 0) make(left, oilAt, logAt);
+    }));
+    const make = (left, oilAt, logAt) => {
+      const vials = oilSlots(player, recipe);
+      const oilSlot = vials.includes(oilAt) ? oilAt : vials[0];
+      const logSlot = inventory.forSlot(logAt)?.getId() === logId ? logAt : inventory.getSlotForItemId(logId);
+      if (oilSlot === undefined || logSlot < 0) return;
+      makePyreLogs(player, oilSlot, logSlot, recipe);
+      nextMake.set(player, api.core.World.getProcessCycle() + PYRE_LOG_TICKS);
+      if (left > 1) goOn(PYRE_LOG_TICKS, left - 1, oilSlot, logSlot);
+    };
+    endMaking(player);
+    const wait = (nextMake.get(player) ?? 0) - api.core.World.getProcessCycle();
+    if (wait > 0) goOn(wait, amount, firstOil, firstLog);
+    else make(amount, firstOil, firstLog);
+  }
+
+  function makePyreLogs(player, oilSlot, logSlot, recipe) {
+    const inventory = player.getInventory();
+    const oil = inventory.forSlot(oilSlot);
+    const log = inventory.forSlot(logSlot);
+    const remaining = doseCount(oil.getId(), SACRED_OIL_ITEM_IDS) - recipe.doses;
     const logName = log.getDefinition().getName().toLowerCase();
     oil.setId(SACRED_OIL_ITEM_IDS[SACRED_OIL_ITEM_IDS.length - remaining] ?? ItemIdentifiers.VIAL);
     inventory.deleteAtSlot(logSlot, 1, false);
@@ -882,10 +951,10 @@ module.exports = function registerShadesOfMorttonQuest(api) {
 
   /**
    * Runs `step` every `ticks` until it returns false, the player walks away or logs out, or
-   * another loop replaces it.
+   * another loop replaces it. The first one waits out what is left of the last thing made.
    */
-  function repeatAction(player, ticks, step) {
-    const token = { start: player.getLocation().clone() };
+  function repeatAction(player, ticks, step, kind) {
+    const token = { kind, start: player.getLocation().clone() };
     player.setAttribute(ACTION_ATTRIBUTE, token);
     const run = () => {
       if (!isOnline(player) || player.getAttribute(ACTION_ATTRIBUTE) !== token) return;
@@ -898,10 +967,17 @@ module.exports = function registerShadesOfMorttonQuest(api) {
         player.setAttribute(ACTION_ATTRIBUTE, null);
         return;
       }
+      const cycle = api.core.World.getProcessCycle();
+      const wait = (nextMake.get(player) ?? 0) - cycle;
+      if (wait > 0) {
+        later(wait, run);
+        return;
+      }
       if (step() === false) {
         player.setAttribute(ACTION_ATTRIBUTE, null);
         return;
       }
+      nextMake.set(player, cycle + ticks);
       later(ticks, run);
     };
     run();
@@ -1064,6 +1140,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   /** One attempt; false ends the building. */
   function attemptBuild(player) {
     lastBuildTick = templeTicks;
+    lastAttempt.set(player, api.core.World.getProcessCycle());
     const boost = hammerBoost(player);
     if (boost === null) {
       player.sendMessage("You need a hammer to repair this temple.");
@@ -1181,7 +1258,9 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       nextBuildTick(player, active);
       return;
     }
-    const token = { kind: ACTION_REPAIR, start: player.getLocation().clone(), ticks: 0, cycle: 0 };
+    // Started afresh on the tick of an attempt, the next one still comes 4 ticks after it.
+    const ticks = lastAttempt.get(player) === api.core.World.getProcessCycle() ? BUILD_FIRST_ATTEMPT - BUILD_ATTEMPT_TICKS : 0;
+    const token = { kind: ACTION_REPAIR, start: player.getLocation().clone(), ticks, cycle: 0 };
     player.setAttribute(ACTION_ATTRIBUTE, token);
     buildTick(player, token);
   }
@@ -1262,22 +1341,23 @@ module.exports = function registerShadesOfMorttonQuest(api) {
 
   /** Wiki (31 July 2024): sanctifying carries on through the rest of the vials. */
   function sanctifyLoop(player, steps) {
-    let made = 0;
+    endMaking(player);
+    const vials = steps.includes(sanctifyOilOnce) ? [...OLIVE_TO_SACRED.keys(), ...SERUM_207_ITEM_IDS] : SERUM_207_ITEM_IDS;
+    if (!vials.some((id) => held(player, id))) {
+      player.sendMessage("You have nothing to sanctify.");
+      return;
+    }
     repeatAction(player, SANCTIFY_TICKS, () => {
       if (!altarLit) return false;
       for (const step of steps) {
         const result = step(player);
-        if (result === "done") {
-          made++;
-          return true;
-        }
+        if (result === "done") return true;
         if (result === "refused") return false;
         if (result === "sanctity") {
           showBox(player, new api.core.StatementDialogue(0, OIL_SANCTITY_MESSAGE));
           return false;
         }
       }
-      if (made === 0) player.sendMessage("You have nothing to sanctify.");
       return false;
     }, ACTION_SANCTIFY);
   }

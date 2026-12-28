@@ -44,6 +44,12 @@ The plain sacks (loc `sacks`; recordings local 1000075, 1001339) send "There's n
 interesting in these sacks." on arrival. Other "Sacks" locs (the Digsite's sample sacks, for
 example) are left to their own handlers.
 
+## Apple baskets
+
+"Apple basket" locs (Hosidius, the Tithe Farm, the Old School Museum) send "These aren't your apples!"
+([Wiki](https://oldschool.runescape.wiki/w/Apple_basket); no recording searches one). A fallback handler,
+as the books and sacks are.
+
 ## Crates and boxes
 
 From rsprox captures (rsprox.net index, revisions 227-242). The Wiki's Crate page quotes no

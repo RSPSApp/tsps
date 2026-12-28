@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Spirits of the Elid",
+  "note": "2026-12-28, fix/darkness-first-bite: In the dark the insects bit on the same tick as \"Tiny biting insects swarm all over you!\". The first bite now lands two ticks later, then one a tick. Recorded: rsprox 232/3199 ticks 10419-10423. The insects are heard as well: 1582 with both lines, then 1581 every tick, and nothing on the tick the darkness ends (232/3199 ticks 10404-10423, 231/3015 ticks 1096-1115, both by leaving). A carried Firemaking or max cape counts as a light, but could be dropped in the dark. It is now refused with the same line as a candle when it is the only light. Recorded for the max cape: rsprox 232/3199 tick 10362. Verified by the darkness, light and skillcape test files: 542 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/Darkness.plugin.js",
+    "server/plugins/items/skillcapes/Common.SkillCapes.js",
+    "server/tests/darkness.test.cjs",
+    "server/tests/light-sources.test.cjs"
+  ]
+}

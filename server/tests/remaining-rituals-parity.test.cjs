@@ -472,6 +472,7 @@ test("Shades of Mort'ton repairs to native 100/20, sanctifies serum and complete
   assert.equal(inventory.forSlot(oilSlot).getId(), I.SACRED_OIL_4_);
 
   inventory.setItem(serumSlot, new h.core.Item(I.SERUM_207_4_, 1));
+  h.core.World.processCycle += 4; // the flame takes 4 ticks a vial
   h.itemOnObject(I.SERUM_207_4_, O.FLAMING_FIRE_ALTAR);
   assert.equal(inventory.getAmount(I.SERUM_208_4_), 1);
   assert.equal(inventory.forSlot(serumSlot).getId(), I.SERUM_208_4_);
@@ -490,6 +491,7 @@ test("Shades of Mort'ton repairs to native 100/20, sanctifies serum and complete
     });
   }
   const xpBefore = h.xp.length;
+  h.core.World.processCycle += 4;
   preparePyreLogs(I.MAGIC_LOGS, true);
   assert.equal(h.quest.getStage(h.player), 70);
   assert.equal(inventory.forSlot(0).getId(), I.MAGIC_PYRE_LOGS, 'output occupies the first free slot');
@@ -504,6 +506,7 @@ test("Shades of Mort'ton repairs to native 100/20, sanctifies serum and complete
     [I.REDWOOD_LOGS, I.REDWOOD_PYRE_LOGS, 4], [I.ROSEWOOD_LOGS, I.ROSEWOOD_PYRE_LOGS, 4],
   ]) {
     const xpAt = h.xp.length;
+    h.core.World.processCycle += 4; // the next pyre logs wait out the last ones' 4 ticks
     preparePyreLogs(logs, false);
     assert.equal(inventory.getAmount(logs), 0, `log ${logs} is used`);
     assert.equal(inventory.getAmount(product), 1, `pyre logs ${product} are made`);

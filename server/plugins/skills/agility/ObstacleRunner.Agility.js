@@ -512,8 +512,9 @@ function lock(player, task) {
 
 /** Ends a run's BUSY and full stall, once: at a `letGo` step or as it is released. */
 function letGo(player, task) {
-  if (task.busyVarbit) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+  // The stall first: an error in sending BUSY must not leave it on.
   if (task.agility) player.getCombat().releaseFullStall();
+  if (task.busyVarbit) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
   task.busyVarbit = false;
   task.agility = false;
 }

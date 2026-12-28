@@ -361,3 +361,14 @@ test("a run of steps whose first tick fails lets go of the player", async (t) =>
   assert.equal(ObstacleRunner.isBusy(player), false);
   assertFree(player, START, "after the error");
 });
+
+test("an obstacle whose busy fails to clear still ends the full stall", async (t) => {
+  const { player } = await enter(t);
+  ObstacleRunner.run({ player }, [{ wait: 2 }, { run: () => {} }], { busyVarbit: true, agility: true });
+  assert.equal(player.getCombat().isHeldStall(), true, "stalled on the obstacle");
+  const failed = failOnce(t, player.getPacketSender(), "sendVarbit", (id, value) => id === BUSY_VARBIT && value === 0);
+  ticks(5);
+  assert.ok(failed(), "busy's clear failed");
+  assert.equal(player.getCombat().isHeldStall(), false, "free to act");
+  assertFree(player, START, "after the error");
+});

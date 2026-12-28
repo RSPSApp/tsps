@@ -13,7 +13,10 @@ const ROOT = path.resolve(__dirname, "..");
 const OUT = path.join(ROOT, "plugins", "player-sdk", "data");
 
 /** The boss plugins that describe their fight (`bossFight`): sdk.data.server.bossFight. */
-const BOSS_FIGHTS = ["bosses/Scurrius.plugin"];
+const BOSS_FIGHTS = [
+  "bosses/ChaosElemental.plugin", "bosses/ChaosFanatic.plugin", "bosses/CrazyArchaeologist.plugin", "bosses/KingBlackDragon.plugin",
+  "bosses/Scurrius.plugin", "bosses/wildernessbosses/Scorpia.WildernessBosses",
+];
 
 async function build() {
   require(path.join(ROOT, "dist/Server")).Server.installProductionPathResolver();
@@ -79,13 +82,20 @@ async function build() {
 
   // Each boss plugin's own `bossFight`, with its NPC and object ids as the names a client shows.
   const npcName = (npc) => (typeof npc === "string" ? npc : core.CacheDefinitions.getNpc(npc).name);
-  const way = (at) => at && { ...at, object: typeof at.object === "string" ? at.object : core.CacheDefinitions.getObject(at.object).name };
   const tile = ([x, y, z]) => ({ x, y, z });
+  const way = (at) => at && {
+    ...at,
+    ...(at.object && { object: typeof at.object === "string" ? at.object : core.CacheDefinitions.getObject(at.object).name }),
+    ...(at.tile && { tile: tile(at.tile) }),
+    ...(at.inside && { inside: tile(at.inside) }),
+  };
   const bossFights = Object.fromEntries(BOSS_FIGHTS.map((file) => req(file).bossFight).map(({ npc, entrance, ...fight }) => [npcName(npc), JSON.parse(JSON.stringify({
     minions: [], projectiles: {}, fallingGraphics: {}, restingStyle: null, ...fight,
     ...(fight.minions && { minions: fight.minions.map(npcName) }),
-    ...(entrance && { entrance: { ...way(entrance), tile: tile(entrance.tile) } }),
+    ...(fight.healers && { healers: fight.healers.map(npcName) }),
+    ...(entrance && { entrance: way(entrance) }),
     exit: way(fight.exit),
+    centre: fight.centre && tile(fight.centre),
     bank: tile(fight.bank),
   }))]).sort(([a], [b]) => (a < b ? -1 : 1)));
 

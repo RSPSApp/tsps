@@ -10,12 +10,15 @@
  *   her 8 every 3 ticks (a curse) while within 3 tiles of her, despawns after 25 ticks without
  *   healing, and never comes back that fight.
  */
+const Banks = require("../Banks.Bosses");
 const Common = require("./Common.WildernessBosses");
 
 const SCORPIA = 6615;
 const GUARDIAN = 6617;
 const CAVERN = 26762; // wilderness_scorpion_entrance
 const CREVICE = 26763; // wilderness_scorpion_exit
+const ENTER_OPTION = "Enter";
+const LEAVE_OPTION = "Use";
 const LONG_CRAWL = 2796;
 
 /** Each pit cavern and the crevice nearest it: [cavern tile, cave arrival, crevice tile, pit arrival]. */
@@ -179,11 +182,24 @@ function died({ npc, preventDeath }) {
 function attach(pluginApi) {
   core = pluginApi.core;
   PrayerHandler = pluginApi.getPrayerHandler();
-  pluginApi.onObjectInteraction("Cavern", { Enter: enterCave });
-  pluginApi.onObjectInteraction("Crevice", { Use: leaveCave });
+  pluginApi.onObjectInteraction("Cavern", { [ENTER_OPTION]: enterCave });
+  pluginApi.onObjectInteraction("Crevice", { [LEAVE_OPTION]: leaveCave });
   pluginApi.onNpcHitModify(hitModify);
   pluginApi.onCombatHitResolved(hitResolved);
   pluginApi.onNpcBeforeDeath(died);
 }
 
-module.exports = { attach, GUARDIAN_KILLED_ATTRIBUTE, _test: { WAYS, reach, callGuardians, fightOf, died } };
+/** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
+const bossFight = {
+  npc: SCORPIA,
+  restingStyle: "ranged",
+  bank: Banks.EDGEVILLE,
+  // Ours: the cave between its ways out, and where to wait for her.
+  lair: { minX: 3216, maxX: 3248, minY: 10328, maxY: 10356, z: 0 },
+  centre: [3233, 10338, 0],
+  healers: [GUARDIAN],
+  entrance: { object: CAVERN, tile: [...WAYS[0][3], 0], options: { public: ENTER_OPTION } },
+  exit: { object: CREVICE, option: LEAVE_OPTION },
+};
+
+module.exports = { attach, bossFight, GUARDIAN_KILLED_ATTRIBUTE, _test: { WAYS, reach, callGuardians, fightOf, died } };

@@ -19,6 +19,8 @@ const EXPLOSION_COOLDOWN_ATTACKS = 12;
 /** Both specials are green projectiles that land four ticks after the cast (Wiki; the spell's gfx). */
 const SPECIAL_LANDING_TICKS = 4;
 const SPECIAL_PROJECTILE = 551;
+/** The standard red attack. */
+const MAGIC_PROJECTILE = 554;
 /** The explosion's max hit is 31 (Wiki infobox: "21 (Magic attack), 31 (Special attack)"). */
 const EXPLOSION_MAX_HIT = 31;
 
@@ -145,7 +147,7 @@ function combatClass(api) {
         // impact land on the tick the blast does (#1862).
         const end = Projectile.arrivalCycles(character, target, 67, 10);
         this.landing = Projectile.ticksToLand(end);
-        const projectile = Projectile.createProjectile(character, target, 554, 62, end, 31, 43);
+        const projectile = Projectile.createProjectile(character, target, MAGIC_PROJECTILE, 62, end, 31, 43);
         projectile.sendProjectile();
         if (Misc.getRandom(1) === 0) {
           TaskManager.submit(
@@ -231,7 +233,25 @@ function combatClass(api) {
   return ChaosFanaticCombatMethod;
 }
 
+const Banks = require("./Banks.Bosses");
+
+/** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
+const bossFight = {
+  npc: "Chaos Fanatic",
+  restingStyle: "magic",
+  bank: Banks.EDGEVILLE,
+  // Ours: it stands in the open, so these are the ground the fight stays on, where to wait for it and the way up to it.
+  lair: { minX: 2966, maxX: 2994, minY: 3834, maxY: 3860, z: 0 },
+  centre: [2979, 3841, 0],
+  entrance: { tile: [2979, 3828, 0], inside: [2979, 3840, 0] },
+  projectiles: {
+    [MAGIC_PROJECTILE]: { style: "magic" },
+    [SPECIAL_PROJECTILE]: { area: 0, landsAfter: SPECIAL_LANDING_TICKS },
+  },
+};
+
 module.exports = {
+  bossFight,
   EXPLOSION_HIT_ATTRIBUTE,
   name: "ChaosFanatic",
   description: "The Chaos Fanatic's attack mix of explosions, a disarming projectile and standard magic.",

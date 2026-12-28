@@ -1,0 +1,10 @@
+{
+  "id": "scorpia",
+  "name": "Scorpia",
+  "npc": "Scorpia",
+  "safeHitpoints": 40,
+  "alwaysLoot": [
+    "Odium shard 3",
+    "Malediction shard 3"
+  ]
+}

@@ -11,6 +11,16 @@
  * - The three soldiers round the table (4089-4091) face its middle and play the sitting-eating
  *   animation. Viewers only had them in sight 5-9 ticks at a time and saw it about once each,
  *   so the 4-7 tick interval is an estimate.
+ * - Talk-to them, and to the archer (4097) and guard (4100) by the south gate, is refused as
+ *   captured (rsprox 3250 ticks 11392-11396; 3252 ticks 3663 and 3730): "The soldier is busy
+ *   eating.", "The archer won't talk whilst on duty." and "The guard won't talk whilst on
+ *   duty." as game messages. The archer refusal is the ground-floor one only: 4097 also
+ *   stands three times upstairs (level 1), where Death Plateau's variant selector gives
+ *   those archers the quest's talk.
+ * - Talk-to the drilling soldiers (4086), the sparring soldiers (4087) and both sergeants
+ *   (4084, 4085) is refused the same way (rsprox 3250 ticks 10903, 10950, 11020, 11046 and
+ *   11064): "The soldier is busy training." and "The Sergeant is busy training the
+ *   soldiers." The wandering soldier (4088) talks normally (3250 tick 11149).
  */
 
 const PUNCH = 422;
@@ -18,6 +28,12 @@ const KICK = 423;
 const BLOCK = 424;
 const DEFEND = 425;
 const SITTING_EATING = 1145;
+
+const SOLDIER_BUSY_EATING = "The soldier is busy eating.";
+const SOLDIER_BUSY_TRAINING = "The soldier is busy training.";
+const SERGEANT_BUSY_TRAINING = "The Sergeant is busy training the soldiers.";
+const ARCHER_ON_DUTY = "The archer won't talk whilst on duty.";
+const GUARD_ON_DUTY = "The guard won't talk whilst on duty.";
 
 const DRILL_TICKS = 5;
 /** The drill moves weighted by how often the captures saw each. */
@@ -37,6 +53,10 @@ function defineSoldiers({ NpcIdentifiers: N, Location }) {
     drilled: N.SOLDIER_2,
     sparring: N.SOLDIER_3,
     eating: new Set([N.SOLDIER_5, N.SOLDIER_6, N.SOLDIER_7]),
+    training: new Set([N.SOLDIER_2, N.SOLDIER_3]),
+    sergeants: new Set([N.SERGEANT, N.SERGEANT_2]),
+    archer: N.ARCHER_4,
+    guard: N.GUARD_51,
     center: new Location(2895, 3536, 0),
     // The sergeant's tile is 2893,3541; his soldiers stand in two rows south of him.
     sergeantFaces: [0, -1],
@@ -117,6 +137,26 @@ function train() {
   }
 }
 
+/** The eating and training soldiers, both sergeants, and the ground-floor archer and guard refuse a Talk-to (see the header). */
+function talkRefusal(event) {
+  const plane = event.npc?.getLocation?.()?.getZ?.() ?? 0;
+  const line = SOLDIERS.eating.has(event.npcId)
+    ? SOLDIER_BUSY_EATING
+    : SOLDIERS.training.has(event.npcId)
+      ? SOLDIER_BUSY_TRAINING
+      : SOLDIERS.sergeants.has(event.npcId)
+        ? SERGEANT_BUSY_TRAINING
+        : event.npcId === SOLDIERS.archer && plane === 0
+          ? ARCHER_ON_DUTY
+          : event.npcId === SOLDIERS.guard
+            ? GUARD_ON_DUTY
+            : null;
+  if (!line) return false;
+  event.handled = true;
+  event.player.sendMessage(line);
+  return true;
+}
+
 function startTraining() {
   const task = new core.Task(1, "burthorpe-soldiers", false);
   task.execute = train;
@@ -132,5 +172,8 @@ module.exports = {
     core = pluginApi.core;
     defineSoldiers(core);
     pluginApi.onServerStartup(startTraining);
+    for (const name of ["Soldier", "Sergeant", "Archer", "Guard"]) {
+      pluginApi.onNpcInteraction(name, { "Talk-to": talkRefusal });
+    }
   },
 };

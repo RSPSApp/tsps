@@ -129,6 +129,10 @@ for (const [name, type, part, tier, damage] of [
     assert.equal(saved(s).damage, 0, "a save on the tick of the build");
     assert.equal(saved(s).parts[part], tier);
     await s.ticks(1);
+    // The sidepanel has the new maximum a tick before the boat's hitpoints; the dock's list has both.
+    const old = Math.min(before - damage, s.max());
+    assert.deepEqual(shown(s), { ...full(s.max()), hp: old }, "the new maximum first");
+    await s.ticks(1);
     assert.deepEqual(shown(s), full(s.max()), "shown with the rebuilt boat");
     if (part === "hull") assert.notEqual(s.max(), before);
     await s.ticks(6);

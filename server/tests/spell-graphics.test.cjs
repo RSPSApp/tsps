@@ -149,7 +149,8 @@ test("a spell's impact and splash show at the monster's own recorded height, by 
         getAttacker: () => ({ getHitpoints: () => 10, isPlayer: () => false }), getTarget: () => npc, isAccurate: () => accurate,
         getTotalDamage: () => 0, getSpellContext: () => null, getQueuedImpact: () => ({}),
         getSpell: () => ({
-          getProjectileVisual: () => visual, endGraphic: () => spell.endGraphic(), impactSound: () => null, spellId: () => -1, finishCast() {},
+          getProjectileVisual: () => visual, endGraphic: () => spell.endGraphic(), getSpellbook: () => spell.getSpellbook(),
+          impactSound: () => null, spellId: () => -1, finishCast() {},
         }),
       });
       MagicCombatMethod.queueProjectileGraphic(hit({ endCycleOffset: 66, soundQueued: true })); // sent at the cast
@@ -159,11 +160,32 @@ test("a spell's impact and splash show at the monster's own recorded height, by 
   }
 });
 
-// rsprox 1718 and 3275: on the same giant rats and goblins a strike lands at 124, Confuse and Weaken at 200.
-test("Confuse and Weaken show their impact at 200 on a monster and at 124 on a player", () => {
+/** The height a spell's impact and its splash show at on `target`. */
+function landingHeights(spell, target) {
   const { MagicCombatMethod } = require("../dist/game/content/combat/method/impl/MagicCombatMethod");
-  const npc = (id) => ({ isNpc: () => true, getAsNpc: () => ({ getId: () => id }) });
-  const heights = (spell) => [npc(2864), npc(5874), { isNpc: () => false }]
-    .map((target) => MagicCombatMethod.atTargetHeight(target, CombatSpells[spell].endGraphic()).getHeight());
-  assert.deepEqual(["CONFUSE", "WEAKEN", "CURSE", "WIND_STRIKE"].map(heights), [[200, 248, 124], [200, 248, 124], [124, 248, 124], [124, 248, 124]]);
+  return [true, false].map((accurate) => MagicCombatMethod.landingGraphic(target, spell, accurate).getHeight());
+}
+const npcTarget = (id) => ({ isNpc: () => true, getAsNpc: () => ({ getId: () => id }) });
+const playerTarget = { isNpc: () => false };
+
+// rsprox 1718 and 3275: on the same giant rats and goblins a strike lands at 124, Confuse and Weaken at 200. Their
+// splashes: Weaken's 3275 ticks 14218 and 14228, Confuse's 910454 (a necromancer).
+test("Confuse and Weaken land and splash at 200 on a monster and at 124 on a player", () => {
+  const heights = (name) => [npcTarget(2864), npcTarget(5874), playerTarget].map((target) => landingHeights(CombatSpells[name], target));
+  for (const name of ["CONFUSE", "WEAKEN"]) assert.deepEqual(heights(name), [[200, 200], [248, 248], [124, 124]], name);
+  for (const name of ["CURSE", "WIND_STRIKE"]) assert.deepEqual(heights(name), [[124, 124], [248, 248], [124, 124]], name);
+});
+
+// No recording has one of these on a black demon, a bull shark, an eagle ray or an osprey.
+test("only standard-book spells take the monster's height, not an Ancient or Arceuus spell or a swapped impact", () => {
+  const { MagicCombatMethod } = require("../dist/game/content/combat/method/impl/MagicCombatMethod");
+  const { Graphic } = require("../dist/game/model/Graphic");
+  for (const id of [5874, 15194, 15214, 15222]) {
+    for (const name of ["SMOKE_RUSH", "SMOKE_BURST", "SMOKE_BLITZ", "SMOKE_BARRAGE"]) assert.deepEqual(landingHeights(CombatSpells[name], npcTarget(id)), [124, 124], name);
+    assert.equal(landingHeights(CombatSpells.ICE_BARRAGE, npcTarget(id))[1], 124, "ICE_BARRAGE splash");
+    assert.equal(landingHeights(CombatSpells.INFERIOR_DEMONBANE, npcTarget(id))[1], 124, "Arceuus splash");
+    const white = Graphic.atHeight(spotanim("slayer_magicdart_enchanted_impact"), 124);
+    assert.equal(MagicCombatMethod.landingGraphic(npcTarget(id), CombatSpells.MAGIC_DART, true, white), white);
+  }
+  assert.deepEqual(landingHeights(CombatSpells.MAGIC_DART, npcTarget(5874)), [248, 248]);
 });

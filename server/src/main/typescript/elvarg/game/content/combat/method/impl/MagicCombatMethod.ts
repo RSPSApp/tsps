@@ -26,9 +26,9 @@ import { lazyRequire } from "../../../../../util/LazyRequire";
 
 const getCombatSpells = lazyRequire(() => require("../../magic/CombatSpells").CombatSpells);
 
-/** NPC id -> the height a standard spell's impact and splash show at on it; 124 for every other target. */
+/** NPC id -> the height a standard-book spell's impact and splash show at on it; 124 for every other target. */
 let impactHeightByNpc: Map<number, number> | undefined;
-/** Impact graphic -> its height on any other monster (Confuse and Weaken). */
+/** Impact graphic -> the height it and its spell's splash show at on any other monster (Confuse and Weaken). */
 let impactHeightByGraphic: Map<number, number>;
 function impactHeightOf(npcId: number, graphicId: number): number | undefined {
     if (!impactHeightByNpc) {
@@ -239,18 +239,18 @@ export class MagicCombatMethod extends CombatMethod {
     }
 
     /**
-     * A standard spell's impact or splash (height 124) at the height live gives it on this monster
-     * (spell-impact-heights.json); any other graphic, and every other target, as it is.
+     * The graphic a cast shows on `target`: its impact (or `swapped`, one content gave this cast), or its splash.
+     * A standard-book spell whose impact is at 124 shows both at the height live gives them on this monster
+     * (spell-impact-heights.json). No recording has another book's spell or a swapped impact (the Slayer's
+     * staff (e)'s dart) on those monsters, so these keep their own height, as does everything on a player.
      */
-    public static atTargetHeight<T extends Graphic | null | undefined>(target: Mobile, graphic: T): T {
-        if (!graphic || graphic.height !== GraphicHeight.SPELL_IMPACT || !target?.isNpc?.()) return graphic;
-        const height = impactHeightOf(target.getAsNpc().getId(), graphic.id);
-        return height === undefined ? graphic : Graphic.atHeight(graphic.id, height, graphic.delay) as T;
-    }
-
-    /** The graphic a cast shows on `target`: its impact (or `swapped`, one content gave this cast), or its splash. */
     public static landingGraphic(target: Mobile, spell: CombatSpell, accurate: boolean, swapped?: Graphic | null): Graphic | null | undefined {
-        return MagicCombatMethod.atTargetHeight(target, accurate ? swapped ?? spell.endGraphic() : spell.splashGraphic?.() ?? MagicCombatMethod.SPLASH_GRAPHIC);
+        const impact = spell.endGraphic();
+        const graphic = accurate ? swapped ?? impact : spell.splashGraphic?.() ?? MagicCombatMethod.SPLASH_GRAPHIC;
+        if ((accurate && swapped) || impact?.height !== GraphicHeight.SPELL_IMPACT || !target?.isNpc?.()
+            || spell.getSpellbook?.() !== MagicSpellbook.NORMAL) return graphic;
+        const height = impactHeightOf(target.getAsNpc().getId(), impact.id);
+        return height === undefined ? graphic : Graphic.atHeight(graphic.id, height, graphic.delay);
     }
 
     private static queueProjectileGraphic(hit: PendingHit): void {

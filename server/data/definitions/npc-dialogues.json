@@ -20356,8 +20356,12 @@
               "text": "Dialogue 2",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "gSjnd_"
+                  "type": "line",
+                  "speaker": "Sandwich lady",
+                  "text": "It's a nice change to be invited to a party as a guest, not as the caterer.",
+                  "speaker_ids": [
+                    5510
+                  ]
                 }
               ]
             },
@@ -20365,8 +20369,12 @@
               "text": "Dialogue 3",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "r85Zyo"
+                  "type": "line",
+                  "speaker": "Sandwich lady",
+                  "text": "The food's not bad. I love parties - they're a great chance to restock my tray while keeping my costs down.",
+                  "speaker_ids": [
+                    5510
+                  ]
                 }
               ]
             }
@@ -29361,8 +29369,19 @@
           ]
         },
         {
-          "type": "unavailable",
-          "id": "YjDNk8"
+          "type": "line",
+          "speaker": "King Roald",
+          "text": "Get outta here!",
+          "presentation": "overhead",
+          "speaker_ids": [
+            1399,
+            4163,
+            5215,
+            8042,
+            11019,
+            12621,
+            16902
+          ]
         },
         {
           "type": "line",
@@ -29406,12 +29425,19 @@
           ]
         },
         {
-          "type": "unavailable",
-          "id": "jp-vgl"
+          "type": "line",
+          "speaker": "Hans",
+          "text": "Hahaha who does this mugger think he is?",
+          "presentation": "overhead",
+          "speaker_ids": [
+            3105
+          ]
         },
         {
-          "type": "unavailable",
-          "id": "Bb5UQr"
+          "type": "line",
+          "speaker": "Kaylee",
+          "text": "Yeaaaaah!",
+          "presentation": "overhead"
         },
         {
           "type": "line",
@@ -29453,12 +29479,25 @@
           ]
         },
         {
-          "type": "unavailable",
-          "id": "qaKGMM"
+          "type": "line",
+          "speaker": "King Roald",
+          "text": "You're a joke!",
+          "presentation": "overhead",
+          "speaker_ids": [
+            1399,
+            4163,
+            5215,
+            8042,
+            11019,
+            12621,
+            16902
+          ]
         },
         {
-          "type": "unavailable",
-          "id": "JfQ23G"
+          "type": "line",
+          "speaker": "Crunchy",
+          "text": "My granny can dance better than that!",
+          "presentation": "overhead"
         },
         {
           "type": "line",
@@ -29498,8 +29537,13 @@
           "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "f3lD2P"
+          "type": "line",
+          "speaker": "Hans",
+          "text": "We love you Pete!",
+          "presentation": "overhead",
+          "speaker_ids": [
+            3105
+          ]
         },
         {
           "type": "line",
@@ -150974,8 +151018,9 @@
       ],
       "collecting-mementos-at-the-general-store": [
         {
-          "type": "unavailable",
-          "id": "-lqMnp"
+          "type": "line",
+          "speaker": "Shop keeper/Shop assistant",
+          "text": "Can I help you at all?"
         },
         {
           "type": "choice",
@@ -151019,8 +151064,9 @@
                       "text": "Please give me a tinderbox."
                     },
                     {
-                      "type": "unavailable",
-                      "id": "6vAayA"
+                      "type": "line",
+                      "speaker": "Shop keeper/Shop assistant",
+                      "text": "Sheesh, sure, you can have a tinderbox if it'll stop you raving like that!"
                     },
                     {
                       "type": "message",
@@ -293445,14 +293491,26 @@
       ],
       "the-ruins-of-ullek-the-champion-of-scabaras-shadow-rift-attack": [
         {
-          "type": "unavailable",
-          "id": "E46S1g"
+          "type": "line",
+          "speaker": "Champion of Scabaras",
+          "text": "We are born in the shadows!",
+          "presentation": "overhead",
+          "speaker_ids": [
+            11482,
+            11483
+          ]
         }
       ],
       "the-ruins-of-ullek-the-champion-of-scabaras-shadow-flames-attack": [
         {
-          "type": "unavailable",
-          "id": "6Y_4jv"
+          "type": "line",
+          "speaker": "Champion of Scabaras",
+          "text": "The children of Scabaras are eternal!",
+          "presentation": "overhead",
+          "speaker_ids": [
+            11482,
+            11483
+          ]
         }
       ],
       "the-ruins-of-ullek-talking-to-mehhar-after-killing-the-high-priest-of-scabaras": [
@@ -337823,8 +337881,7 @@
       ],
       "at-port-as-a-crew-member-with-ghostspeak": [
         {
-          "type": "unavailable",
-          "id": "Bu7A94"
+          "npc": "What ye' want, Cap'n?"
         },
         {
           "type": "choice",
@@ -337930,8 +337987,7 @@
       ],
       "at-port-as-a-crew-member-without-ghostspeak": [
         {
-          "type": "unavailable",
-          "id": "w-L7IV"
+          "npc": "Woooo wooo wooooo woooo."
         },
         {
           "type": "message",
@@ -976435,15 +976491,13 @@
                   "player": "About Lucien..."
                 },
                 {
-                  "type": "unavailable",
-                  "id": "PjwFd1"
+                  "npc": "He will be made to pay, my friend, and I assure you, when the day of his reckoning comes, I will be there."
                 },
                 {
                   "player": "So will I, Mazchna."
                 },
                 {
-                  "type": "unavailable",
-                  "id": "G6ZVuB"
+                  "npc": "Then we will fight, side by side, my friend. We will fight in honour of Turael and Duradel, and we will see them avenged!"
                 }
               ],
               "id": "KrQMU9"
@@ -1020906,8 +1020960,7 @@
                   "text": "If Throne of Miscellania has been completed:",
                   "steps": [
                     {
-                      "type": "unavailable",
-                      "id": "UKmoQr"
+                      "player": "I've already got a marriage lined up, thanks."
                     }
                   ],
                   "id": "Cw8Ces"
@@ -1157227,8 +1157280,7 @@
         "player": "Hi."
       },
       {
-        "type": "unavailable",
-        "id": "BfzpbP"
+        "npc": "Shhh. Don't talk to me."
       },
       {
         "player": "What? Why?"
@@ -1162380,12 +1162432,12 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "type": "unavailable",
-          "id": "wOv4L7"
+          "npc": "Eeeep!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "NslUg7"
+          "npc": "*Whistle*",
+          "presentation": "overhead"
         }
       ]
     }
@@ -1210922,8 +1210974,12 @@
                                           "id": "jgX9Nd"
                                         },
                                         {
-                                          "type": "unavailable",
-                                          "id": "t5dgKt"
+                                          "type": "line",
+                                          "speaker": "Emily",
+                                          "text": "Mmmmm... the secret is in the gold. Drop a gold coin into asgarnian ale and you'll get this weird golden ale that the dwarves seem to love, I think they're genetically attracted to gold.",
+                                          "speaker_ids": [
+                                            1315
+                                          ]
                                         }
                                       ],
                                       "id": "cb-Mx3"
@@ -1210937,8 +1210993,12 @@
                                       "player": "Sorry, no deal."
                                     },
                                     {
-                                      "type": "unavailable",
-                                      "id": "n52Q8v"
+                                      "type": "line",
+                                      "speaker": "Emily",
+                                      "text": "Your loss! Next customer please!",
+                                      "speaker_ids": [
+                                        1315
+                                      ]
                                     }
                                   ]
                                 }
@@ -1270636,8 +1270696,18 @@
               "player": "Yes, I have some here."
             },
             {
-              "type": "unavailable",
-              "id": "Gq26Ow"
+              "type": "line",
+              "speaker": "Holgart",
+              "text": "Superb, this looks great.",
+              "speaker_ids": [
+                5068,
+                5069,
+                5070,
+                5072,
+                5073,
+                7324,
+                7789
+              ]
             },
             {
               "type": "action",
@@ -1377851,16 +1377921,16 @@
       ],
       "overhead-dialogue-battling-another-pet-in-the-arena-in-the-menagerie": [
         {
-          "type": "unavailable",
-          "id": "tHPk9v"
+          "npc": "Gah",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "AaxsaE"
+          "npc": "Ha!",
+          "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "JE2cOF"
+          "npc": "Hng!",
+          "presentation": "overhead"
         }
       ]
     }
@@ -1539757,8 +1539827,9 @@
       ],
       "crypt-assault-talking-to-servius-talking-to-a-tonali-archer-or-tonali-warrior-outside-of-the-crypt-of-tonali-before-entering-it-for-the-first-time": [
         {
-          "type": "unavailable",
-          "id": "j6xm1q"
+          "type": "line",
+          "speaker": "[Tonali Archer/Tonali Warrior]",
+          "text": "The crypt is under attack! It must be defended!"
         }
       ],
       "crypt-assault-entering-the-temple": [
@@ -1765670,7 +1765741,7 @@
                                       "steps": [
                                         {
                                           "type": "call",
-                                          "branch": "jump-c199b1767b2442b5"
+                                          "branch": "jump-2ad2c0165b9593ad"
                                         }
                                       ]
                                     }
@@ -1765747,22 +1765818,19 @@
                   "player": "What is that noticeboard for?"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "klOh6k"
+                  "npc": "It lets you view any of your S.T.A.S.H units that you have built around Gielinor."
                 },
                 {
                   "player": "Oh that seems really useful! It's a bit of a shame I need to come here everytime to check though."
                 },
                 {
-                  "type": "unavailable",
-                  "id": "4mBWch"
+                  "npc": "Well it's just a board with some notes on it. I'm sure you could figure something out."
                 },
                 {
                   "player": "I suppose you're right, I don't suppose you have a spare one I could buy off you to save me the hassle?"
                 },
                 {
-                  "type": "unavailable",
-                  "id": "laQtIG"
+                  "npc": "No, but I could write down the instructions to make one. Then all you'd need is a house with a study to build it in, and a bolt of cloth."
                 },
                 {
                   "type": "choice",
@@ -1765776,8 +1765844,7 @@
                           "text": "If the player doesn't have enough coins:",
                           "steps": [
                             {
-                              "type": "unavailable",
-                              "id": "NZwU7r"
+                              "npc": "I'm not giving it away for free, 500 coins is just covering my expenses!"
                             },
                             {
                               "type": "end"
@@ -1765790,8 +1765857,7 @@
                           "text": "If the player's inventory is full",
                           "steps": [
                             {
-                              "type": "unavailable",
-                              "id": "hsQScs"
+                              "npc": "You don't have enough space for it."
                             },
                             {
                               "type": "end"
@@ -1765804,8 +1765870,7 @@
                           "text": "If the player has enough coins and an empty inventory slot:",
                           "steps": [
                             {
-                              "type": "unavailable",
-                              "id": "zwGig9"
+                              "npc": "Here you go."
                             },
                             {
                               "type": "action",
@@ -1765830,8 +1765895,7 @@
                       "text": "No",
                       "steps": [
                         {
-                          "type": "unavailable",
-                          "id": "ZM61lG"
+                          "npc": "Alright, feel free to carry on using mine."
                         },
                         {
                           "type": "end"
@@ -1766159,27 +1766223,24 @@
           ]
         }
       ],
-      "jump-c199b1767b2442b5": [
+      "jump-2ad2c0165b9593ad": [
         {
           "player": "What is that noticeboard for?"
         },
         {
-          "type": "unavailable",
-          "id": "klOh6k"
+          "npc": "It lets you view any of your S.T.A.S.H units that you have built around Gielinor."
         },
         {
           "player": "Oh that seems really useful! It's a bit of a shame I need to come here everytime to check though."
         },
         {
-          "type": "unavailable",
-          "id": "4mBWch"
+          "npc": "Well it's just a board with some notes on it. I'm sure you could figure something out."
         },
         {
           "player": "I suppose you're right, I don't suppose you have a spare one I could buy off you to save me the hassle?"
         },
         {
-          "type": "unavailable",
-          "id": "laQtIG"
+          "npc": "No, but I could write down the instructions to make one. Then all you'd need is a house with a study to build it in, and a bolt of cloth."
         },
         {
           "type": "choice",
@@ -1766193,8 +1766254,7 @@
                   "text": "If the player doesn't have enough coins:",
                   "steps": [
                     {
-                      "type": "unavailable",
-                      "id": "NZwU7r"
+                      "npc": "I'm not giving it away for free, 500 coins is just covering my expenses!"
                     },
                     {
                       "type": "end"
@@ -1766207,8 +1766267,7 @@
                   "text": "If the player's inventory is full",
                   "steps": [
                     {
-                      "type": "unavailable",
-                      "id": "hsQScs"
+                      "npc": "You don't have enough space for it."
                     },
                     {
                       "type": "end"
@@ -1766221,8 +1766280,7 @@
                   "text": "If the player has enough coins and an empty inventory slot:",
                   "steps": [
                     {
-                      "type": "unavailable",
-                      "id": "zwGig9"
+                      "npc": "Here you go."
                     },
                     {
                       "type": "action",
@@ -1766247,8 +1766305,7 @@
               "text": "No",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "ZM61lG"
+                  "npc": "Alright, feel free to carry on using mine."
                 },
                 {
                   "type": "end"

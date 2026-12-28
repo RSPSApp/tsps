@@ -17990,8 +17990,12 @@
               "text": "Dialogue 2",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "gSjnd_"
+                  "type": "line",
+                  "speaker": "Sandwich lady",
+                  "text": "It's a nice change to be invited to a party as a guest, not as the caterer.",
+                  "speaker_ids": [
+                    5510
+                  ]
                 }
               ]
             },
@@ -17999,8 +18003,12 @@
               "text": "Dialogue 3",
               "steps": [
                 {
-                  "type": "unavailable",
-                  "id": "r85Zyo"
+                  "type": "line",
+                  "speaker": "Sandwich lady",
+                  "text": "The food's not bad. I love parties - they're a great chance to restock my tray while keeping my costs down.",
+                  "speaker_ids": [
+                    5510
+                  ]
                 }
               ]
             }
@@ -26995,8 +27003,19 @@
           ]
         },
         {
-          "type": "unavailable",
-          "id": "YjDNk8"
+          "type": "line",
+          "speaker": "King Roald",
+          "text": "Get outta here!",
+          "presentation": "overhead",
+          "speaker_ids": [
+            1399,
+            4163,
+            5215,
+            8042,
+            11019,
+            12621,
+            16902
+          ]
         },
         {
           "type": "line",
@@ -27040,12 +27059,19 @@
           ]
         },
         {
-          "type": "unavailable",
-          "id": "jp-vgl"
+          "type": "line",
+          "speaker": "Hans",
+          "text": "Hahaha who does this mugger think he is?",
+          "presentation": "overhead",
+          "speaker_ids": [
+            3105
+          ]
         },
         {
-          "type": "unavailable",
-          "id": "Bb5UQr"
+          "type": "line",
+          "speaker": "Kaylee",
+          "text": "Yeaaaaah!",
+          "presentation": "overhead"
         },
         {
           "type": "line",
@@ -27087,12 +27113,25 @@
           ]
         },
         {
-          "type": "unavailable",
-          "id": "qaKGMM"
+          "type": "line",
+          "speaker": "King Roald",
+          "text": "You're a joke!",
+          "presentation": "overhead",
+          "speaker_ids": [
+            1399,
+            4163,
+            5215,
+            8042,
+            11019,
+            12621,
+            16902
+          ]
         },
         {
-          "type": "unavailable",
-          "id": "JfQ23G"
+          "type": "line",
+          "speaker": "Crunchy",
+          "text": "My granny can dance better than that!",
+          "presentation": "overhead"
         },
         {
           "type": "line",
@@ -27132,8 +27171,13 @@
           "presentation": "overhead"
         },
         {
-          "type": "unavailable",
-          "id": "f3lD2P"
+          "type": "line",
+          "speaker": "Hans",
+          "text": "We love you Pete!",
+          "presentation": "overhead",
+          "speaker_ids": [
+            3105
+          ]
         },
         {
           "type": "line",
@@ -148608,8 +148652,9 @@
       ],
       "collecting-mementos-at-the-general-store": [
         {
-          "type": "unavailable",
-          "id": "-lqMnp"
+          "type": "line",
+          "speaker": "Shop keeper/Shop assistant",
+          "text": "Can I help you at all?"
         },
         {
           "type": "choice",
@@ -148653,8 +148698,9 @@
                       "text": "Please give me a tinderbox."
                     },
                     {
-                      "type": "unavailable",
-                      "id": "6vAayA"
+                      "type": "line",
+                      "speaker": "Shop keeper/Shop assistant",
+                      "text": "Sheesh, sure, you can have a tinderbox if it'll stop you raving like that!"
                     },
                     {
                       "type": "message",

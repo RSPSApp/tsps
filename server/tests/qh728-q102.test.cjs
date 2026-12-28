@@ -285,15 +285,6 @@ function takeDampSticks(h, player) {
   return entry;
 }
 
-function findDialogueStep(steps, id) {
-  for (const step of steps || []) {
-    if (step?.id === id) return step;
-    const nested = findDialogueStep(step?.steps, id);
-    if (nested) return nested;
-  }
-  return null;
-}
-
 // The transcript runner: the id index picks the pages, the plugin's variant selector picks
 // the variant, and the runner's own flatten/chooseCondition picks the branch.
 function resolveTranscript(h, player, npcId) {
@@ -880,7 +871,7 @@ test('Bailey full-bag action ab-u4V drops one recoverable torch and retry hands 
   assert.equal(p.items.get(I.UNLIT_TORCH), 1, 'freeing a slot lets the retry deliver a torch');
 });
 
-test('Holgart swamp tar keeps the canonical unavailable marker and cannot repair the boat', () => {
+test('back at Holgart: swamp tar alone does not mend the boat, the paste does', () => {
   const h = harness();
   const p = makePlayer('sea-slug-tar');
   p.items.set(I.SWAMP_TAR, 1);
@@ -889,13 +880,16 @@ test('Holgart swamp tar keeps the canonical unavailable marker and cannot repair
   assert.equal(variant(h, p, N.HOLGART), 'talking-to-holgart');
   assert.equal(h.quest.getStage(p), 2);
   assert.equal(variant(h, p, N.HOLGART), 'talking-to-holgart-talking-to-holgart-again');
-  assert.equal(condition(h, p, 'If the player has swamp tar:', N.HOLGART), true);
+  const asked = () => ['3Vzp8j', 'OtijM_'].map(stepId => h.conditions.at(-1)({ player: p, npcId: N.HOLGART, text: 'If the player has swamp tar:', stepId }));
+  assert.deepEqual(asked(), [true, false], "I'm afraid not.");
+  action(h, p, N.HOLGART, '9PPZhe');
+  assert.equal(h.quest.getStage(p), 2, 'nothing to mend it with');
 
-  const unavailable = findDialogueStep(
-    dialogues['Sea Slug'].variants['talking-to-holgart-talking-to-holgart-again'],
-    'Gq26Ow'
-  );
-  assert.equal(unavailable?.type, 'unavailable', 'the generated branch still carries Gq26Ow');
-  action(h, p, N.HOLGART, 'Gq26Ow');
-  assert.equal(h.quest.getStage(p), 2, 'the unavailable marker does not repair the boat');
+  p.items.set(I.SWAMP_PASTE, 1);
+  assert.equal(variant(h, p, N.HOLGART), 'talking-to-holgart-talking-to-holgart-again');
+  assert.deepEqual(asked(), [false, true], 'Yes, I have some here.');
+  const repair = action(h, p, N.HOLGART, '9PPZhe');
+  assert.deepEqual([repair.handled, repair.end], [true, true], 'the conversation ends for the cutscene');
+  assert.deepEqual([p.items.get(I.SWAMP_PASTE) ?? 0, p.items.get(I.SWAMP_TAR), h.quest.getStage(p)], [0, 1, 3]);
+  assert.deepEqual(h.sceneCalls.at(-1), ['boatRepair', p]);
 });

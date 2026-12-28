@@ -353,68 +353,103 @@ function pusher(t, objectId = core.ObjectIdentifiers.HEAVY_DOOR_3, at = DOOR) {
   const xp = [];
   t.mock.method(p.getSkillManager(), "addExperiences", (skill, amount) => xp.push([tick, skill === core.Skill.STRENGTH, amount]));
   const push = () => ShotPut.pushHeavyDoor({ player: p, object, objectId, location: at });
-  return { p, sent, xp, push };
+  /** Ticks with the player's movement, so the step through the open door is taken. */
+  const walk = (ticks) => {
+    for (let i = 0; i < ticks; i++) { advance(1); p.getMovementQueue().process(); p.setNeedsPlacement(false); }
+  };
+  t.after(() => advance(4));
+  return { p, sent, xp, push, walk };
 }
 
 test("the heavy door: the push and its sound, then a tick later the message, the door's sound, the XP and the step", (t) => {
   // rsprox_transcripts/226/1698.txt ticks 3659-3660, door 15660.
-  const { p, sent, xp, push } = pusher(t);
+  const { p, sent, xp, push, walk } = pusher(t);
   const start = tick;
   push();
   assert.deepEqual(sent.messages, [], "no message on the push's own tick");
   assert.deepEqual(xp, [], "and no XP");
   assert.deepEqual(sent.animations, [{ tick: start, id: 2572 }]);
   assert.deepEqual(sent.sounds.map(({ id }) => id), [1927]);
-  advance(1);
+  walk(1);
   assert.deepEqual(sent.messages, [CREAKS]);
   assert.deepEqual(sent.sounds.map(({ id }) => id), [1927, 1926]);
   assert.deepEqual(xp, [[start + 1, true, 1]]);
-  advance(3);
+  walk(3);
   assert.equal(p.getLocation().getX(), DOOR.x + 1, "through the door");
 });
 
 test("the heavy door: a second click before the player is through is ignored, and the door works again after", (t) => {
-  const { p, sent, xp, push } = pusher(t);
+  const { p, sent, xp, push, walk } = pusher(t);
   push();
   push();
-  advance(1);
-  push();
-  advance(3);
+  walk(4);
   assert.deepEqual(sent.messages, [CREAKS]);
   assert.equal(xp.length, 1);
   assert.equal(p.getLocation().getX(), DOOR.x + 1);
   push();
-  advance(4);
+  walk(4);
   assert.equal(p.getLocation().getX(), DOOR.x, "and back out");
   assert.equal(xp.length, 2);
 });
 
+/** The wall locs on a tile of the shot put room's doorway: [id, rotation]. */
+function walls(x, y) {
+  return core.MapObjects.getObjectsAt(new core.Location(x, y, 1), null).filter((o) => o.getType() === 0).map((o) => [o.getId(), o.getFace()]);
+}
+
+test("the heavy doors: the leaf stands turned open while the player goes through, and shuts two ticks later, both ways", (t) => {
+  // rsprox 226/1698 ticks 3660-3662, door 15660 (15658 mirrors it): inviswall on the doorway, the leaf inside.
+  for (const [door, leaf, y, face] of [[15660, 15661, 3551, 3], [15658, 15659, 3552, 1]]) {
+    const { p, push, walk } = pusher(t, door, { x: 2852, y, z: 1 });
+    for (const to of [2853, 2852]) {
+      push();
+      assert.deepEqual(walls(2852, y), [[door, 2]], "shut during the push");
+      walk(1);
+      assert.deepEqual([walls(2852, y), walls(2853, y)], [[[38848, 2]], [[leaf, face]]], "open");
+      assert.equal(p.getLocation().getX(), to, "and through on the same tick");
+      walk(1);
+      assert.deepEqual(walls(2853, y), [[leaf, face]], "still open a tick later");
+      walk(1);
+      assert.deepEqual([walls(2852, y), walls(2853, y)], [[[door, 2]], []], "shut again");
+    }
+  }
+});
+
+test("the heavy door: a player who can't move when it gives gets no XP and leaves it shut", (t) => {
+  const { p, sent, xp, push, walk } = pusher(t);
+  push();
+  p.getMovementQueue().setBlockMovement(true);
+  walk(2);
+  assert.deepEqual([sent.messages, xp, walls(2852, 3551)], [[], [], [[15660, 2]]]);
+  assert.equal(p.getLocation().getX(), DOOR.x);
+});
+
 test("the heavy door 15658 keeps push sequence 4188", (t) => {
-  const { p, sent, push } = pusher(t, core.ObjectIdentifiers.HEAVY_DOOR, { x: 2852, y: 3552, z: 1 });
+  const { p, sent, push, walk } = pusher(t, core.ObjectIdentifiers.HEAVY_DOOR, { x: 2852, y: 3552, z: 1 });
   push();
   assert.deepEqual(sent.animations.map(({ id }) => id), [4188]);
-  advance(4);
+  walk(4);
   assert.deepEqual(sent.messages, [CREAKS]);
   assert.equal(p.getLocation().getX(), 2853);
 });
 
 test("the heavy door: a push another system cancels does not keep the door shut", (t) => {
-  const { p, sent, push } = pusher(t);
+  const { p, sent, push, walk } = pusher(t);
   push();
   core.TaskManager.cancelTasks(p);
-  advance(2);
+  walk(2);
   assert.equal(p.getLocation().getX(), DOOR.x);
   push();
-  advance(4);
+  walk(4);
   assert.deepEqual(sent.messages, [CREAKS]);
   assert.equal(p.getLocation().getX(), DOOR.x + 1);
 });
 
 test("the heavy door: the step no longer happens once the player has left", (t) => {
-  const { p, sent, xp, push } = pusher(t);
+  const { p, sent, xp, push, walk } = pusher(t);
   push();
   p.moveTo(new core.Location(3222, 3218, 0));
-  advance(4);
+  walk(4);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3222, 3218]);
   assert.deepEqual(sent.messages, []);
   assert.deepEqual(xp, []);

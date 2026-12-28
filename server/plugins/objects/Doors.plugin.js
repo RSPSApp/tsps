@@ -1948,6 +1948,20 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 79,
     }),
+    // The Warriors' Guild shot put room's heavy doors (15660 war_strength_door_m and 15658, east edge of x=2852).
+    // Live, 15660 going in (rsprox 226/1698 ticks 3660-3662): INVISWALL on the doorway and the actionless leaf 15661 on
+    // the tile inside (rot 3), shut two ticks later. No recording shows 15658: its leaf 15659 turns the other way, as
+    // the cyclops room's pair does. ShotPut.WarriorsGuild has the push, its sounds and the Strength check, and opens
+    // them through door:open.
+    ...[[O.HEAVY_DOOR_3, O.HEAVY_DOOR_4, 3551, 3], [O.HEAVY_DOOR, O.HEAVY_DOOR_2, 3552, 1]].map(([door, leaf, y, face]) => Object.freeze({
+      closed: [[door, 2852, y, 1, 2]],
+      opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2852, y, 1, 2], [leaf, 2853, y, 1, face]],
+      crossX: 2853,
+      walkOver: true,
+      strictCrossing: true,
+      closeTicks: 2,
+      silent: true,
+    })),
     // Tower of Life's entrance (21814 tol_tower_wall_door, a south-edge wall, face 3, at 2649,3225; the
     // tower is south). The Wiki: the builder's outfit is needed to enter the tower at any time during the
     // quest, so the door lets only the checked player through and shuts behind them, as the guild doors

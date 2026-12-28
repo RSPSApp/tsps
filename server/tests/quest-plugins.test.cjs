@@ -9454,23 +9454,20 @@ test('Desert Treasure II last medallion route traps the player, requires solving
     assert.equal(spawnedFigure.hitpoints, 450);
     assert.equal(p.movementBlocked, false);
     p.location = new core.Location(3086, 9260, 0);
-    let attackStyle = 1;
     p.isPlayer = () => true; p.getAsPlayer = () => p;
-    p.getFightType = () => ({ getBonusType: () => attackStyle });
     const hitFor = (style, bypass = false) => {
-      attackStyle = style;
       const part = { damage: 10, setDamage(value) { this.damage = value; } };
-      const hit = { getAttacker: () => p, getHits: () => [part], getTotalDamage: () => part.damage, updateTotalDamage() {}, bypassesProtectionPrayer: () => bypass };
+      const hit = { getAttacker: () => p, getCombatType: () => style, getHits: () => [part], getTotalDamage: () => part.damage, updateTotalDamage() {}, bypassesProtectionPrayer: () => bypass };
       for (const hook of npcHitHooks) hook({ npc: spawnedFigure, hit });
       return part.damage;
     };
-    assert.equal(hitFor(1), 10);
-    assert.equal(hitFor(1), 10);
-    assert.equal(hitFor(1), 10, 'the third attack lands before the Figure changes her prayer');
-    assert.equal(hitFor(1), 0, 'the Figure blocks the attack style she prayed against');
-    assert.equal(hitFor(1, true), 10, 'a hit that bypasses protection prayers goes through hers (issue 5037)');
-    assert.equal(hitFor(1), 0, 'she still prays against melee after the third hit');
-    assert.equal(hitFor(4), 10, 'switching from melee to ranged bypasses her current protection');
+    assert.equal(hitFor(core.CombatType.MELEE), 10);
+    assert.equal(hitFor(core.CombatType.MELEE), 10);
+    assert.equal(hitFor(core.CombatType.MELEE), 10, 'the third attack lands before the Figure changes her prayer');
+    assert.equal(hitFor(core.CombatType.MELEE), 0, 'the Figure blocks the attack style she prayed against');
+    assert.equal(hitFor(core.CombatType.MELEE, true), 10, 'a hit that bypasses protection prayers goes through hers (issue 5037)');
+    assert.equal(hitFor(core.CombatType.MELEE), 0, 'she still prays against melee after the third hit');
+    assert.equal(hitFor(core.CombatType.RANGED), 10, 'switching from melee to ranged bypasses her current protection');
     assert.equal(spawnedFigure.chat, undefined, 'live shows her prayer as a headicon, with no words');
 
     const figureAttack = () => resolvedHitHooks.forEach(hook => hook({ attacker: spawnedFigure, target: p, hit: { getTotalDamage: () => 20 } }));

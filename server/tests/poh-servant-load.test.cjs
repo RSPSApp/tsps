@@ -464,6 +464,39 @@ test("a guest led to an owner beside a wall is set down on the owner's side of i
   assert.equal(core.RegionManager.canMovestart(f.owner.getLocation(), led, 1, 1, f.house), true, "no wall between them");
 });
 
+/** Nothing of a talk is left on `p`'s screen, and none is running. */
+function assertTalkOver(p, message) {
+  assert.equal(p.getPacketSender().getChatboxGroupId(), -1, message);
+  assert.equal(p.getDialogueManager().isActive(), false, message);
+}
+
+test("a talk that ends without another line closes the chatbox", (t) => {
+  const f = visit(t, 0);
+  // No tile to be led to.
+  const ring = t.mock.method(require("../plugins/skills/construction/CombatRings.Construction"), "inRing", () => true);
+  f.talk();
+  f.next();
+  f.choose(1);
+  assert.notEqual(f.guest.getPacketSender().getChatboxGroupId(), -1, "Lead on! is up");
+  f.next();
+  assertTalkOver(f.guest, "an owner in a combat ring");
+  assert.deepEqual(f.fades, []);
+  ring.mock.restore();
+  // The way there and the way out are black with no line left up.
+  f.talk();
+  f.next();
+  f.choose(1);
+  f.next();
+  assertTalkOver(f.guest, "led to the owner");
+  assert.equal(f.fades.length, 1);
+  for (let i = 0; i < 12; i++) f.tick();
+  // The servant is dismissed while a line is up.
+  f.talk();
+  assert.equal(Servants.fireServant(f.owner), true);
+  f.next();
+  assertTalkOver(f.guest, "the servant left");
+});
+
 test("a servant with no order to greet waits to be spoken to; an item used on it, or a guest's own way, is only a talk", (t) => {
   const f = visit(t, 0);
   for (let i = 0; i < 8; i++) f.tick();

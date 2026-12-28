@@ -142,6 +142,7 @@ function linesOf(table, situation) {
 /**
  * Plays a conversation, then `onEnd` once its last line is continued. A step is
  * `{ npc, lines }`, `{ player: line }` or `{ mesbox: text }`; `vars` fill {cost}-style blanks.
+ * An `onEnd` that shows nothing further (the servant is gone, there is nowhere to lead a guest) closes the last line.
  */
 function converse(player, steps, onEnd = null, vars = {}) {
   const entries = [];
@@ -153,8 +154,15 @@ function converse(player, steps, onEnd = null, vars = {}) {
   if (!entries.length) { onEnd?.(); return; }
   const builder = new DialogueChainBuilder();
   entries.forEach((entry, index) => builder.add(entry(index)));
-  builder.add(onEnd ? new ActionDialogue(entries.length, { execute: onEnd }) : new EndDialogue(entries.length));
-  player.getDialogueManager().startDialogues(builder);
+  const dialogues = player.getDialogueManager();
+  const last = onEnd ? new ActionDialogue(entries.length, { execute: () => {
+    onEnd();
+    if (dialogues.getCurrent() !== last) return;
+    player.getPacketSender().closeChatForPlayerAction();
+    dialogues.reset();
+  } }) : new EndDialogue(entries.length);
+  builder.add(last);
+  dialogues.startDialogues(builder);
 }
 function npcSays(def, situation, npcId = def.id) { return { npc: npcId, lines: linesOf(LINES[def.key], situation) }; }
 function playerSays(situation) { return { player: LINES.player[situation] }; }
@@ -657,10 +665,6 @@ function chooseOutfit(player, runtime, outfit) {
       persist(player);
       runtime.npc.setNpcTransformationId?.(outfit === 1 ? DEMON_BUTLER_OUTFIT : -1);
     }
-    // Wiki Transcript:Demon butler marks these last lines as the end of the dialogue.
-    // converse's onEnd is an ActionDialogue, which runs this and leaves the chatbox up.
-    player.getPacketSender().sendInterfaceRemoval();
-    player.getDialogueManager().reset();
   };
   if (outfit === 0) {
     converse(player, [

@@ -60,6 +60,17 @@ test("from a walk away, in to the shale and out again", async (t) => {
   assert.deepEqual(h.at(f), DEMONS);
 });
 
+test("the step over the fire is sent as a walk, both ways", async (t) => {
+  for (const [from, to] of [[DEMONS, SHALE], [SHALE, DEMONS]]) {
+    const f = stand(t, from), sent = [];
+    const traverse = f.player.setTemporaryMovementType.bind(f.player);
+    t.mock.method(f.player, "setTemporaryMovementType", (type) => { sent.push([h.at(f), type]); return traverse(type); });
+    await click(f);
+    h.ticks(f, 4);
+    assert.deepEqual(sent, [[to, 1]]); // 1 is a walk: two tiles without it are a run
+  }
+});
+
 test("two clicks on one tick pass once", async (t) => {
   const f = stand(t, DEMONS);
   await click(f);

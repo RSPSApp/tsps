@@ -33,7 +33,7 @@ function pass({ player, object, objectId }) {
     return true;
   }
   ObstacleRunner.run({ player, object }, [
-    { walk: [to], tilesPerTick: 2, arrive: true },
+    { walk: [to], tilesPerTick: 2, traversalType: 1, arrive: true },
     { wait: 1 },
     { face: [fire.x, fire.y] },
   ]);

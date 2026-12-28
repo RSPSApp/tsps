@@ -53,7 +53,9 @@ keeps the song. The hook is asked every tick, so it can follow the content's sta
 it returns changes, the session plays the new one and unlocks it, and when it ends Area mode goes on
 as for any area track (Area shuffle below). For a boss, return the arrival track or silence (`Music.SILENCE_TRACK`)
 until the fight starts and the fight's track while it lasts, and send no song from the fight
-itself. Examples: the Nightmare Zone dream, Chambers of Xeric's floors, Phantom Muspah's lair, the
+itself. An area with a playlist of its own (`getMusicTracks`) starts its first
+track on entry, unless its `keepsPlayingSong` says the song the player came with plays on to its end, as
+upstairs in the Tower of Life after the quest. Examples: the Nightmare Zone dream, Chambers of Xeric's floors, Phantom Muspah's lair, the
 Leviathan's island, Duke Sucellus's asylum, the Nightmare's dream and the Grotesque Guardians' roof.
 Like any area track, these play only in Area mode. Shuffle and Single keep the player's own music,
 and entering still unlocks the track. Ours: every capture of these areas is in Area mode, and the

@@ -679,8 +679,10 @@ export class PlayerSession {
         this.lastMusicMode = musicMode;
         this.lastResolvedMusicTracks = tracks;
         // A track that also belongs to the new area plays on; otherwise one of the area's starts.
-        const keep = musicMode === 0 && previousMusicMode === 0 && tracks.includes(this.lastMusicTrack);
-        const opening = ownPlaylist && selectionChanged && musicMode === Music.AREA_MODE;
+        const keepsSong = ownPlaylist && this.lastMusicTrack >= 0 && typeof privateArea?.keepsPlayingSong === "function"
+          && PluginManager.callArea(privateArea, "keepsPlayingSong", player) === true;
+        const keep = musicMode === 0 && previousMusicMode === 0 && (keepsSong || tracks.includes(this.lastMusicTrack));
+        const opening = ownPlaylist && !keepsSong && selectionChanged && musicMode === Music.AREA_MODE;
         const track = opening ? tracks[0] : keep ? this.lastMusicTrack
           : Music.pickAreaTrack(tracks, musicMode === 0 ? this.musicEndedTrack : -1, Math.random, replay);
         // Entering an area unlocks all its tracks, in every music mode: the picked one first, then the rest.

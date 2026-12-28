@@ -29,15 +29,13 @@
  * is timed as recorded (rsprox.com ea2716803db74e4eaff10031ee015b01 t20-t118,
  * 5da7a0577277491b8173df00b3aa4767 t26-t231); each successful build takes one set of
  * materials while there are any and the pool is under 100% (see RESOURCE_UNITS_MOST) and spends
- * 1% resources for +1% repair; walls show the repair
- * state (cache locs 4068-4078 and corners 4079-4089) and the cache's broken altar
+ * a rolled part of it (buildUnits), which decides its Crafting XP and sanctity, for +1%
+ * repair; walls show the repair state (cache locs 4068-4078 and corners 4079-4089) and the cache's broken altar
  * (4092) becomes the unlit (4091) and lit (4090) fire altar. Sacred oil needs 10%
  * sanctity and costs 0.9% a dose; serum 208 needs 20% and costs 5% a dose.
  *
- * Open: a build spends more than on live, and so gives more Crafting XP (tip.it: about 76 per
- * 1% of supplies) and sanctity (see BUILD_UNITS). The success chance is lower than recorded
- * (68 of 83). No public recording: how fast idle repair decays and the altar's repair
- * thresholds. Those are the TUNABLE constants below.
+ * Open: how much repair a build gives. No public recording: a plain hammer's chance, how
+ * fast idle repair decays and the altar's repair thresholds. Those are the TUNABLE constants below.
  */
 const { holdsHammer } = require("../../items/Hammers");
 
@@ -104,9 +102,11 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   const MULTI_APOTHECARY = 1 << 30;
   // temple_fullpool_warning (varbit 10970): the full pool has been told, until a set goes in again (rsprox 1846 t9163, t9231).
   const MULTI_FULL_POOL_WARNING = 1 << 31;
-  // Wiki (Flamtaer bracelet): 80 charges, one per build, about 75% more sanctity.
+  // Wiki (Flamtaer bracelet): 80 charges, about 75% more sanctity. rsprox 1846 from t9074: it helps with, and takes a
+  // charge for, 130 of 173 builds, and those give twice the sanctity (t9086-t9095: 67 units, 60 to 64%).
   const FLAMTAER_BRACELET_CHARGES = 80;
-  const FLAMTAER_BRACELET_SANCTITY = 1.75;
+  const FLAMTAER_BRACELET_CHANCE = 0.75;
+  const FLAMTAER_BRACELET_SANCTITY = 2;
   // Mod Ash (Wiki, Flamtaer hammer): an invisible +40 Crafting while building.
   const FLAMTAER_HAMMER_BOOST = 40;
   const REPAIR_CRAFTING_LEVEL = 20;
@@ -120,9 +120,9 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   const BUILD_LASTS = 101;
   /** A shade's hit does not turn the builder on it (ea271680 t42-t110, auto-retaliate on). */
   const NO_RETALIATE_FLAG = "combat:no-retaliate";
-  // TUNABLE (unverified). Sanctity is kept in tenths of a percent.
-  const BUILD_SANCTITY_TENTHS = 30; // capture 1846: 3% in all
-  const BUILD_CRAFTING_XP = 76; // tip.it: "around 76 exp per 1% of used building supplies"
+  // Recorded: 222 of 268 attempts build, at Crafting 61, 72 and 84 alike, each with a Flamtaer hammer (5da7a057 42 of 50,
+  // ea271680 26 of 33, rsprox 1846 154 of 185). Ours: the same with a plain hammer.
+  const BUILD_CHANCE = 0.83;
   // Recorded: the pool in live's units (varbit 11, temple_resources: varp 340 from bit 14): 150 are the HUD's 1%, a set
   // adds 800 (ea271680 t23, 5da7a057 t29).
   const RESOURCE_UNITS_PER_PERCENT = 150;
@@ -133,11 +133,12 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   // t9378). So the pool holds up to one set past 100%.
   const RESOURCE_UNITS_MOST = RESOURCE_UNITS_FULL + RESOURCE_UNITS_PER_SET - 1;
   const RESOURCE_UNITS_SHIFT = 14;
-  // Open difference: it stays 1%, where the 68 builds of the two recordings spend 7 to 56 units. The maintainers' reading,
-  // from rsprox 1846 (a Leagues world, up to 62 units at Crafting 84) and those two (up to 56 at 72, 50 at 61): an even
-  // roll from 0 to half of the Crafting level plus the Flamtaer hammer's 40, raised to at least 7. Half the units are the
-  // Crafting experience, and 28 units give 1% sanctity. A plain hammer is not recorded clearly.
-  const BUILD_UNITS = RESOURCE_UNITS_PER_PERCENT;
+  // What a build spends: an even roll from 0 to half of the Crafting level with the Flamtaer hammer's 40, raised to at
+  // least 7. Recorded: 7 to 62 units at Crafting 84 (rsprox 1846, a Leagues world, 187 builds, 18 of them 7), to 56 at 72
+  // (ea271680) and to 50 at 61 (5da7a057). Half the units are the Crafting experience (tip.it: about 76 for 1% of the
+  // supplies), and 28 give 1% sanctity (Wiki: about 5% for 1%). Ours: a last build spends what is left.
+  const BUILD_UNITS_LEAST = 7;
+  const BUILD_UNITS_PER_SANCTITY_PERCENT = 28;
   const REPAIR_IDLE_DECAY_TICKS = 100; // -1% a minute once nobody has built for a minute
   const SANCTITY_DECAY_TICKS = 100; // Wiki: -1% per minute
   const SHADE_KILL_SANCTITY_TENTHS = 20; // Wiki: 2% per shade killed near the temple
@@ -399,7 +400,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
 
   function setSanctity(player, tenths) {
     const before = sanctityOf(player);
-    player.setAttribute(SANCTITY_TENTHS_ATTRIBUTE, Math.max(0, Math.min(1000, Math.round(tenths))));
+    player.setAttribute(SANCTITY_TENTHS_ATTRIBUTE, Math.max(0, Math.min(1000, Math.round(tenths * 100) / 100)));
     // "shades-of-mortton:full-sanctity" { player }: sanctity just reached 100% (rsprox 1846 t9256).
     if (before < 1000 && sanctityOf(player) === 1000) api.emitCustomEvent("shades-of-mortton:full-sanctity", { player });
     if (!hudShown.has(player)) syncTemple(player);
@@ -905,7 +906,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   }
 
   /**
-   * One bracelet charge per build; Wiki: it disappears after 80. Capture 1846 words every build:
+   * One bracelet charge for a build it helps with; Wiki: it disappears after 80. Capture 1846 words each:
    * spam down to 2 left, then a red game message for the last charge and the crumble.
    */
   function useBraceletCharge(player) {
@@ -1036,6 +1037,12 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     }
   }
 
+  /** What a build takes of the pool. */
+  function buildUnits(player, boost) {
+    const most = Math.floor((player.getSkillManager().getCurrentLevel(Skill.CRAFTING) + boost) / 2);
+    return Math.min(unitsOf(player), Math.max(BUILD_UNITS_LEAST, Math.floor(Math.random() * (most + 1))));
+  }
+
   /** One attempt; false ends the building. */
   function attemptBuild(player) {
     lastBuildTick = templeTicks;
@@ -1045,14 +1052,11 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       return false;
     }
     const adding = canAddSet(player);
-    if (unitsOf(player) < BUILD_UNITS && !adding) {
+    if (unitsOf(player) < BUILD_UNITS_LEAST && !adding) {
       player.sendMessage("You have run out of building resources.");
       return false;
     }
-    // TUNABLE: a Crafting roll; the Flamtaer hammer adds an invisible +40.
-    const level = player.getSkillManager().getCurrentLevel(Skill.CRAFTING) + boost;
-    const chance = Math.max(0.25, Math.min(0.6, 0.25 + (level - REPAIR_CRAFTING_LEVEL) / 200));
-    if (Math.random() >= chance) return true;
+    if (Math.random() >= BUILD_CHANCE) return true;
     // Only a build takes a set, and the first one moves the quest, not the click (ea271680 t20-t23, 5da7a057 t26-t29).
     // A full pool takes no set and says so once, then nothing until a set goes in again; a failed attempt says nothing
     // (rsprox 1846 t9163, t9235, t9239). Ours: only with a set to put in (the recorded builder had them).
@@ -1061,14 +1065,15 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       player.sendMessage(FULL_POOL_MESSAGE);
       player.setAttribute(FULL_POOL_WARNED_ATTRIBUTE, true);
     }
-    if (unitsOf(player) < BUILD_UNITS) return true;
+    if (unitsOf(player) < BUILD_UNITS_LEAST) return true;
     if (quest.getStage(player) < STAGE_REBUILD_TEMPLE) quest.setStage(player, STAGE_REBUILD_TEMPLE);
-    setUnits(player, unitsOf(player) - BUILD_UNITS);
+    const units = buildUnits(player, boost);
+    setUnits(player, unitsOf(player) - units);
     setTempleRepaired(templeRepaired + 1);
-    player.getSkillManager().addExperiences(Skill.CRAFTING, BUILD_CRAFTING_XP);
-    let gain = BUILD_SANCTITY_TENTHS;
-    if (wearingBracelet(player)) {
-      gain = Math.round(gain * FLAMTAER_BRACELET_SANCTITY);
+    player.getSkillManager().addExperiences(Skill.CRAFTING, units / 2);
+    let gain = units * 10 / BUILD_UNITS_PER_SANCTITY_PERCENT;
+    if (wearingBracelet(player) && Math.random() < FLAMTAER_BRACELET_CHANCE) {
+      gain *= FLAMTAER_BRACELET_SANCTITY;
       useBraceletCharge(player);
     }
     setSanctity(player, sanctityOf(player) + gain);
@@ -1142,7 +1147,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
       player.sendMessage(`You need a Crafting level of ${REPAIR_CRAFTING_LEVEL} to repair this temple.`);
       return;
     }
-    if (unitsOf(player) < BUILD_UNITS && !canAddSet(player)) {
+    if (unitsOf(player) < BUILD_UNITS_LEAST && !canAddSet(player)) {
       player.sendMessage(REPAIR_MATERIALS_MESSAGE);
       return;
     }

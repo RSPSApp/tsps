@@ -1,8 +1,19 @@
 import type { MinimapGeometry } from './SceneGeometry';
 
+/** cos and sin * 65536 of a camera yaw in 1/2048 turns, at the client's 14-bit precision. */
+export function minimapRotation(cameraYaw: number): { cos16: number; sin16: number } {
+    // OSRS: angle / 326.11 = radians, negative for minimap rotation
+    const radians = -cameraYaw / 326.11;
+    const yaw = ((Math.round((radians * 8192) / Math.PI) & 16383) * Math.PI) / 8192;
+    return { cos16: Math.trunc(Math.cos(yaw) * 65536), sin16: Math.trunc(Math.sin(yaw) * 65536) };
+}
+
 export type MinimapProjectionInput = {
     plane: number;
+    /** Device pixels per minimap pixel. */
     scale: number;
+    /** Minimap pixels per tile. */
+    zoom: number;
     worldX: number;
     worldY: number;
     centerX: number;
@@ -18,15 +29,18 @@ export function createMinimapGeometry(input: MinimapProjectionInput): MinimapGeo
     const inside = (x: number, y: number, padding: number) =>
         [[0, 0], [-padding, -padding], [-padding, padding], [padding, -padding], [padding, padding]]
             .every(([dx, dy]) => input.contains(x + dx, y + dy));
+    // RuneLite: 20 tiles at 4 pixels a tile, so 80 minimap pixels at every zoom.
+    const reach = Math.trunc((20 * 128 * 4) / input.zoom);
     const project = (x: number, y: number) => input.project((x - input.worldX) * 4, (input.worldY - y) * 4);
     return {
         drawnAt: input.now ?? performance.now(), plane: input.plane, scale: input.scale,
         worldToMinimap(x, y) {
-            const relX = (x - input.worldX) * 4;
-            const relY = (input.worldY - y) * 4;
-            // RuneLite's localToMinimap stops at 80 minimap pixels before zoom is applied.
-            if (relX * relX + relY * relY >= 80 * 80) return undefined;
-            const p = input.project(relX, relY);
+            const fineX = (x - input.worldX) * 128;
+            const fineY = (y - input.worldY) * 128;
+            if (fineX * fineX + fineY * fineY >= reach * reach) return undefined;
+            // Not cut to whole pixels as in RuneLite: Quest Helper takes its arrow's direction from
+            // two of these points a few pixels apart.
+            const p = project(x, y);
             return [p.x, p.y];
         },
         projectMarker(x, y, padding = 6 * input.scale) {

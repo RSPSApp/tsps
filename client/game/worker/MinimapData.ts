@@ -1,10 +1,19 @@
 import * as pako from "pako";
 
-import { MinimapImageRenderer } from "../../rs/map/MinimapImageRenderer";
+import { MinimapImageRenderer, type MinimapPlacements } from "../../rs/map/MinimapImageRenderer";
 import { Scene } from "../../rs/scene/Scene";
 import { crc32 } from "../../rs/util/Crc32";
 
-export type MinimapData = { mapX: number; mapY: number; minimapBlobs: Blob[] };
+/** One floor, built on demand. Every array is indexed by plane. */
+export type MinimapData = {
+    mapX: number;
+    mapY: number;
+    /** The floor as a picture, for the world map and the map editor. */
+    minimapBlobs: Blob[];
+    /** What the minimap itself is drawn from. */
+    minimapTerrain: Uint32Array[];
+    minimapPlacements: MinimapPlacements[];
+};
 
 function pngChunk(type: string, bytes: Uint8Array) {
     const chunk = new Uint8Array(bytes.length + 12);

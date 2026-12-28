@@ -205,20 +205,10 @@ export function clearMinimapIconsForMap(host: WebGLOsrsRendererHost, mapX: numbe
 export function registerMinimapData(host: WebGLOsrsRendererHost, mapData: SdMapData): void {
 
         host.registerMinimapSource?.(mapData);
+        host.osrsClient.minimapFloors.install(mapData);
         const mapX = mapData.mapX | 0;
         const mapY = mapData.mapY | 0;
         for (let level = 0; level < Scene.MAX_LEVELS; level++) {
-            const blob = mapData.minimapBlobs?.[level];
-            if (blob) {
-                const url = URL.createObjectURL(blob);
-                if (typeof host.osrsClient.setMinimapImageUrl === "function") {
-                    host.osrsClient.setMinimapImageUrl(mapX, mapY, url, level);
-                } else {
-                    const key = getMapPlaneId(mapX, mapY, level);
-                    host.osrsClient.minimapImageUrls.set(key, url);
-                }
-            }
-
             const key = getMapPlaneId(mapX, mapY, level);
             const icons = mapData.minimapIcons?.[level];
             if (icons === undefined) continue;

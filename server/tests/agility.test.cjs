@@ -1685,7 +1685,7 @@ test("the Catherby grapple rocks (17042) no longer climb barehanded: that is the
 
 test("the Strong Tree crosses barehanded at 78 Agility, with no grapple fired (Wiki: Shortcuts)", () => {
   const tree = [2873, 3134, 0];
-  const fires = (player) => player.state.animations.includes(4455); // ShortcutAnim.FIRE_GRAPPLE
+  const fires = (player) => player.state.animations.includes(4230); // xbows_human_fire_and_reload
   const short = createPlayer(2874, 3142, 0, 77);
   operate(short, 17074, tree);
   assert.deepEqual(tileOf(short), [2874, 3142, 0], "refused: no crossbow, and short of the barehanded 78");
@@ -1693,10 +1693,26 @@ test("the Strong Tree crosses barehanded at 78 Agility, with no grapple fired (W
   operate(climber, 17074, tree);
   assert.deepEqual(tileOf(climber), [2874, 3136, 0], "barehanded across the north channel at 78");
   assert.ok(!fires(climber), "no grapple fired");
+});
+
+test("the Strong Tree grapple crosses both channels in one click, as recorded (rsprox-361)", () => {
+  const tree = [2873, 3134, 0];
   const geared = createPlayer(2874, 3142, 0, 53, { skills: { strength: 21, ranged: 42 }, worn: grappleGear() });
   operate(geared, 17074, tree);
-  assert.deepEqual(tileOf(geared), [2874, 3136, 0], "the grapple still crosses at 53");
-  assert.ok(fires(geared), "fires the grapple");
+  assert.deepEqual(tileOf(geared), [2874, 3127, 0], "one click: island, then the south bank");
+  assert.equal(geared.state.animations.filter((anim) => anim === 4230).length, 2, "fired at each tree");
+  assert.ok(geared.state.animations.includes(4464) && geared.state.animations.includes(4465), "the recorded swims");
+  assert.ok(geared.state.sounds.includes(2928) && geared.state.sounds.includes(2929), "fire and swim sounds");
+  assert.deepEqual(geared.state.spam.filter((line) => line.includes("successfully grapple")), [
+    "You successfully grapple the tree on the island.",
+    "You successfully grapple the tree on the opposite shore.",
+  ]);
+  const islander = createPlayer(2874, 3136, 0, 53, { skills: { strength: 21, ranged: 42 }, worn: grappleGear() });
+  operate(islander, 17074, tree);
+  assert.deepEqual(tileOf(islander), [2874, 3142, 0], "from the island, one grapple to the north bank");
+  assert.deepEqual(islander.state.spam.filter((line) => line.includes("successfully grapple")), [
+    "You successfully grapple the tree on the island.",
+  ]);
 });
 
 test("as captured (rsprox 4001, rev 237): a grapple wall fades out 5 ticks into the climb, lands with the fade in, and clears BUSY 2 ticks later", () => {

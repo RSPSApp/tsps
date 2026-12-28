@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Defender of Varrock",
+  "note": "2026-12-28, branch fix/dov-dream-song: as Zemouregal appears in the dream, song 779 is sent with the silence and jingle 304, as recorded (rsprox 226/1636 tick 3492). Before, the dream stayed silent after the jingle. Verified by server/tests/remaining-varrock-keldagrim-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Scenes.DefenderOfVarrock.js",
+    "server/plugins/quests/data/defender-of-varrock-scenes.json",
+    "server/tests/remaining-varrock-keldagrim-parity.test.cjs"
+  ]
+}

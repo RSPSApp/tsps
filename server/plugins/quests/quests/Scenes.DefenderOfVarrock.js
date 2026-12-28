@@ -482,6 +482,8 @@ function createScenes(api, ctx) {
           }
           song(player, D.silence);
           player.getPacketSender().sendJingle(D.jingle).sendSound(Z.appearSound, 1, 0);
+          // Silence, the jingle and this song in one tick (rsprox 226/1636 t3492): the client plays it as the jingle ends.
+          song(player, D.zemouregalMusic);
           at(player, state, 2, () => {
             drop(state, "arrav");
             zemouregal?.setNpcTransformationId?.(Z.active);

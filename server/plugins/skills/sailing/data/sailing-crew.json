@@ -169,7 +169,6 @@
         {"met": true, "sailing40": false, "variant": "speaking-to-jenkins-again-before-sailing-level-40"},
         {"variant": "initial-dialogue-with-ghostspeak"}
       ],
-      "markers": {"Bu7A94": "skip", "w-L7IV": "skip"},
       "noBoat": {
         "ghostspeak": [{"npc": "This some 'ghost ship' joke? If not, I reckon yer boat ain't here."}],
         "withoutGhostspeak": [

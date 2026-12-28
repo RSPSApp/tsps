@@ -3483,31 +3483,6 @@ module.exports = function registerRecipeForDisasterQuest(api) {
 
   /** Emily's messages as she is paid: "You hand over the chocolate and money.", "You hand over the pizza and money." */
   const CHOCOLATE_PAID = "47j4vt", PIZZA_PAID = "jgX9Nd";
-  /**
-   * The pizza deal's two answers stop before Emily's last line (t5dgKt, n52Q8v): the Wiki leaves out the colon
-   * after her name there, so the data lacks it. It is the chocolate deal's: the secret once she is paid, "Your
-   * loss!" once she is refused.
-   */
-  function fillPizzaDeal(steps) {
-    const after = (list, last) => {
-      for (const step of list ?? []) {
-        const at = (step?.steps ?? []).findIndex(last);
-        const found = at >= 0 ? step.steps.slice(at + 1)
-          : after(step?.steps, last) ?? after((step?.options ?? []).filter((option) => option.text !== "Sorry, that pizza is mine."), last);
-        if (found) return found;
-      }
-      return null;
-    };
-    const ends = {
-      t5dgKt: after(steps, (step) => step?.id === CHOCOLATE_PAID),
-      n52Q8v: after(steps, (step) => step?.player === "Sorry, no deal."),
-    };
-    const fill = (list) => list.flatMap((step) => ends[step?.id] ?? [{ ...step,
-      ...(Array.isArray(step?.steps) ? { steps: fill(step.steps) } : {}),
-      ...(Array.isArray(step?.options) ? { options: step.options.map((option) => ({ ...option, steps: fill(option.steps ?? []) })) } : {}) }]);
-    return fill(steps);
-  }
-
   function fillDwarfBartenderJump(steps, npcId, variant, speaker) {
     const sourceVariant = variant.endsWith("-again")
       ? "the-golden-nectar-talking-to-emily-again" : "the-golden-nectar-talking-to-emily";
@@ -3515,7 +3490,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const sourceOption = source?.find((step) => step.type === "choice")?.options
       ?.find((option) => option.text === "What can you tell me about dwarves and ale?");
     if (!sourceOption?.steps) return steps;
-    const secretTalk = fillPizzaDeal(sourceOption.steps);
+    const secretTalk = sourceOption.steps;
     const replaceSpeaker = (value) => {
       if (Array.isArray(value)) return value.map(replaceSpeaker);
       if (!value || typeof value !== "object") return value;
@@ -3552,7 +3527,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       }
       return { ...step, ...(Array.isArray(step.steps) ? { steps: fill(step.steps) } : {}) };
     });
-    return fill(fillPizzaDeal(steps));
+    return fill(steps);
   }
 
   const DWARF_REMAKE_VARIANT = "getting-the-recipe-talking-to-rohak-after-he-has-made-the-rock-cake";

@@ -1458,6 +1458,11 @@
    }
   },
   "Dragon Slayer I": {
+   "scene": {
+    "If the player doesn't have any normal logs or coins:": 1,
+    "If the player has logs but not enough coins:": 1,
+    "If the sawmill operator has already made 9 planks:": 1
+   },
    "quest": {
     "Before starting the Rune Mysteries quest.": 1
    },

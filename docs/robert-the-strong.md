@@ -17,8 +17,8 @@ No recording of the fight was found on rsprox.net or rsprox.com (searched for NP
   `ds2_robert_spec_travel` 1476). It deals "50+ damage" and turns every prayer off as it lands. Protect from
   Missiles does not reduce it: the Wiki names only the pillars as a way to avoid it.
 - Behind any of the four pillars it does nothing. Whether the player is behind one is the server's own line of
-  sight from him as he fires, so standing at a pillar's side is not enough (Wiki: "Make sure you are completely
-  behind the pillar").
+  sight as he fires, and it must be blocked both ways: a player his ordinary arrows reach is not hidden, and
+  standing at a pillar's side is not enough (Wiki: "Make sure you are completely behind the pillar").
 - A player who stays there is teleported next to him with "Face me you coward!", which deals no damage. One who
   steps back into his sight first is not.
 

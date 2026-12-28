@@ -32,8 +32,15 @@ module.exports = function createRobertSpecial(api, { arena }) {
     }
   })();
 
-  /** His line to a tile, drawn from him as his ordinary shots are (CombatRange): at a pillar's edge the way back can differ. */
-  const clear = (robert, tile) => RegionManager.canProjectileAttackReturn(robert.getLocation(), tile, 1, robert.getPrivateArea());
+  /**
+   * Whether his line to a tile is clear, drawn either way: at a pillar's edge the two can differ. His ordinary shots
+   * draw it from the player (CombatRange), so a player he can shoot is never hidden; only his own line sees one who
+   * stands at a pillar's side, not "completely behind" it (Wiki).
+   */
+  const clear = (robert, tile) => {
+    const from = robert.getLocation(), area = robert.getPrivateArea();
+    return RegionManager.canProjectileAttackReturn(from, tile, 1, area) || RegionManager.canProjectileAttackReturn(tile, from, 1, area);
+  };
   const sees = (robert, player) => clear(robert, player.getLocation());
 
   /** Back to his ordinary attacks. */

@@ -133,6 +133,29 @@ test("beside a pillar is not behind it", async (t) => {
   assert.ok(g.player.getHitpoints() <= 49);
 });
 
+// At a pillar's edge the line from him and the line to him can differ; his ordinary arrows need only the second.
+for (const [his, theirs] of [[[1826, 5223], [1832, 5229]], [[1819, 5230], [1824, 5224]]]) {
+  test(`a player he can shoot from ${his} is not hidden at ${theirs}`, async (t) => {
+    const g = await fight(t);
+    g.robert.moveTo(new core.Location(...his, 2));
+    g.robert.setNeedsPlacement(false); // the client update that places a moved NPC does not run here
+    g.place(theirs);
+    g.robert.getCombat().attack(g.player);
+    g.heal();
+    g.until(() => g.shots.length > 1, 20);
+    assert.deepEqual([g.robert.getLocation().getX(), g.robert.getLocation().getY()], his, "his ordinary arrows reach them from there");
+    g.until(() => g.arrows().length === 1);
+    assert.deepEqual([g.robert.getLocation().getX(), g.robert.getLocation().getY()], his);
+    assert.deepEqual(g.arrows()[0].end, theirs);
+    g.heal();
+    for (let i = 0; i < 5 && g.player.getHitpoints() === 99; i++) g.tick();
+    assert.ok(g.player.getHitpoints() <= 49, `hit to ${g.player.getHitpoints()}`);
+    g.until(() => g.shots.at(-1).id !== TRAVEL, 10);
+    assert.ok(!g.said.some(({ text }) => text === PULL));
+    assert.deepEqual(g.at(), theirs);
+  });
+}
+
 test("a player who comes back out after the arrow is not pulled", async (t) => {
   const g = await fight(t);
   g.until(g.shouted);

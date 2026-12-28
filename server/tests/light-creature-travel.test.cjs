@@ -15,6 +15,7 @@ const { NPC } = require("../dist/game/entity/impl/npc/NPC");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
+const { MODES, ownSong } = require("./helpers/own-song.cjs");
 
 const LIGHT_CREATURE = 5435;
 const LANTERN = 4702;
@@ -221,6 +222,16 @@ test("the way down plays as recorded, tick for tick", (t) => {
   assert.equal(p.getDialogueManager().isActive(), false);
   assert.equal(quest("while_guthix_sleeps").getStage(p), 900);
 });
+
+for (const mode of MODES) {
+  test(`the way down leaves the player's own song on in ${mode} mode`, (t) => {
+    const { p } = player(t, `ltsong${mode}`, 900, [3226, 9529]), check = ownSong(p, mode);
+    overTheDrop(p, creature(3226, 9527));
+    tick(28);
+    assert.deepEqual(at(p), [4075, 4601, 0]);
+    check();
+  });
+}
 
 // 226/1698 t6858-6905: wgs 710, 740 as they land; Movario's spell puts the fade three ticks later.
 test("the quest's first descent has no menu, Movario's light spell and the player's line", (t) => {

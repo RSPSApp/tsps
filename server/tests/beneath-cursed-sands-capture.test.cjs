@@ -5,6 +5,7 @@
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { MODES, ownSong } = require("./helpers/own-song.cjs");
 
 const AT = {
   jamila: [3311, 2779, 0], camp: [3378, 2792, 0], outer: [3326, 2741, 0], entry: [3348, 2759, 0], ruins: [3411, 2786, 0],
@@ -791,8 +792,9 @@ test("the High Priest in Sophanem takes the crate (90) and talks on to 92 (t7761
 // ---- the finale, the Akh and the ending (t8434-t9447) --------------------------------------------------------------
 
 /** Maisa at the necropolis at 92, the finale scene played through to the Akh fight (98). */
-async function toAkh(t) {
+async function toAkh(t, ready = () => {}) {
   const f = actor(t, [3325, 2741, 0], { stage: C.STAGE.PRIEST_TALKED, spawn: C.NPC.MAISA_OUTER, levels: 99, offset: [1, 0] });
+  ready(f);
   f.player.setAttribute("admin:infinite-health", true);
   await h.talk(f, f.npc);
   await finish(f, [], 30);
@@ -809,6 +811,20 @@ test("the finale: 94 at Maisa's 'Let's not waste any more time then.', the camp 
   assert.ok(akh, "bcs_menaphite_akh_combat");
   endedClean(f);
 });
+
+for (const mode of MODES) {
+  test(`the finale, the camp and the Akh leave the player's own song on in ${mode} mode`, async (t) => {
+    let check;
+    const f = await toAkh(t, ({ player }) => { check = ownSong(player, mode); });
+    for (let i = 0; i < 40 && h.stage(f) < C.STAGE.AKH_FIGHT; i++) { await finish(f, [], 10); h.tick(f); }
+    const [akh] = npcsNear(f, C.NPC.AKH, 30);
+    landHit(f.player, akh, akh.getHitpoints());
+    for (let i = 0; i < 20 && h.stage(f) < C.STAGE.AKH_DEAD; i++) h.tick(f);
+    assert.equal(h.stage(f), C.STAGE.AKH_DEAD);
+    h.ticks(f, 4);
+    check();
+  });
+}
 
 test("the Akh dead: 100, Osman after the fight, 'Osman departs.' and 102 (t9105-t9172)", async (t) => {
   const f = await toAkh(t);

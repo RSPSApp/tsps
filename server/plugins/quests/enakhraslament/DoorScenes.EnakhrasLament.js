@@ -233,9 +233,7 @@ function createDoorScenes(api, { released = () => {} } = {}) {
 
   /** Silence, then the jingle; the copy's own track is silence too, so the temple's music waits for the end. */
   function music(player, { jingle, jingleLengthMs }) {
-    const session = player.getSession?.();
-    if (typeof session?.setCurrentMusicTrack === "function") session.setCurrentMusicTrack(SILENCE);
-    else player.getPacketSender().sendSong(SILENCE);
+    Scenes.song(player, SILENCE);
     player.getPacketSender().sendJingle(jingle, jingleLengthMs);
   }
 

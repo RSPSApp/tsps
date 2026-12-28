@@ -11,7 +11,7 @@ const { onTheWay, taken, talkOn, watchScene } = require("../../world/Landing");
 
 module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   const { createQuestLockpicking } = require("../QuestLockpicking");
-  const { setCutsceneInterface } = require("../QuestScenes");
+  const { setCutsceneInterface, stopSong } = require("../QuestScenes");
   const core = api.core;
   const { I, N, S, PAGE, attrs: A } = dt2;
 
@@ -21,7 +21,6 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   const KNOCKOUT_HEAD = N.MYSTERIOUS_FIGURE_3; // 12298, chathead of "Pathetic."
   const KNOCKOUT_HEAD_ANIM = 588;
   const WAKE_ANIM = 8328;
-  const PRISON_SONG = 147;
   const HOLDING_INVENTORY_VARBIT = 14283; // holding_inventory_location: 3 while the gear is in the chest
   const CELL_LOCK_PICKED_VARBIT = 15124; // varp 3786 bit 31
   const HORN_ROOM_VARBIT = 15158; // varp 3956 bit 0
@@ -375,7 +374,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     dt2.storeFinalCellGear(p);
     p.moveTo(tile(...CELL_LANDING));
     face(p, 1024);
-    sender(p).sendSong?.(PRISON_SONG);
+    stopSong(api, p); // the cell has no music
     syncVarbits(p);
   }
 

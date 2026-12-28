@@ -30,7 +30,6 @@ const FALL_LIGHT_SLOT = 5;
 const LAND_SOUND = 1792; // light_creature_down
 const FOV_CLAMP = 4606, FOV_FALL = 3;
 const MINIMAP_STATE = 6719, MINIMAP_OFF = 2;
-const SILENCE = 147;
 const SILENCE_FADES = { fadeOutDelay: 0, fadeOutSpeed: 50, fadeInDelay: 0, fadeInSpeed: 0 };
 const MUSIC_HOLD = "music:hold";
 /** Movario's light spell: human_caststrike, movario_light_casting, movario_light_travel and its synth. */
@@ -120,7 +119,7 @@ module.exports = function registerDescent({ api, isFirst, enter, inChasm, landed
         enter(player, expected.clone());
         player.setPositionToFace(tile([...DROP_FACE, DROP_TILE[2]]));
         player.getMovementQueue().setBlockMovement(true);
-        sender.sendSong(SILENCE, SILENCE_FADES);
+        Scenes.stopSong(player, SILENCE_FADES);
         descent.release();
         descent.release = () => {};
       },

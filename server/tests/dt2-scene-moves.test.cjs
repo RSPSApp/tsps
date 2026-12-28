@@ -21,6 +21,7 @@ const { PacketSender } = require("../dist/net/packet/PacketSender");
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
 const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
+const { MODES, ownSong } = require("./helpers/own-song.cjs");
 
 const QUEST = "Desert Treasure II - The Fallen Empire", CHAPTERS_STAGE = 7, PREFIX = "desert-treasure-ii:";
 const BOAT = 49491, PRISON_DOOR = 49513, VARROCK_TELEPORT = 8007;
@@ -322,6 +323,14 @@ test("the Figure's knockout locks the player up in the cell", async (t) => {
   v.ticks(12);
   assert.equal(v.player.getAttribute(CELL_ACTIVE), true);
 });
+for (const mode of MODES) {
+  test(`the cell leaves the player's own song on in ${mode} mode`, async (t) => {
+    const v = await atVaultDoor(t), check = ownSong(v.player, mode);
+    v.ticks(12);
+    assert.equal(v.player.getAttribute(CELL_ACTIVE), true);
+    check();
+  });
+}
 
 for (const [who, leave] of Object.entries(WAYS_OUT)) {
   test(`the Figure's knockout locks up no player ${who}`, async (t) => {

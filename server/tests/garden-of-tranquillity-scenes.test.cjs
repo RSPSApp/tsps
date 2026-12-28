@@ -5,6 +5,7 @@
 // - the Falador guards scene: the trolley used on the statue at capture tick 6513 (= 0), to the trolley loaded at 6672;
 // - the finale: the continue on King Roald's last line at capture tick 7831 (= 0), to the Queen's lines at 8020;
 // - a logout inside either scene puts the player at the scene's exit.
+const { MODES, ownSong } = require('./helpers/own-song.cjs');
 const assert = require('node:assert/strict');
 const { test, before } = require('node:test');
 const path = require('node:path');
@@ -583,3 +584,14 @@ test('a logout inside the finale saves the player in the garden and reports the 
   assert.deepEqual(calls.aborted.filter(([who]) => who === p).map(([, logout]) => logout), [true]);
   assert.equal(done.length, 0);
 });
+
+for (const mode of MODES) {
+  test(`both scenes leave the player's own song on in ${mode} mode`, (t) => {
+    for (const [play, jingle] of [[playFalador, 26], [playFinale, 8]]) {
+      const { p, tick } = play(t);
+      const check = ownSong(p, mode);
+      tick(5);
+      check(jingle);
+    }
+  });
+}

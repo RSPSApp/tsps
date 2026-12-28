@@ -1596,7 +1596,7 @@ test('the hits recorded in 101743 and 104062 respawn where they did', () => {
   }
 });
 
-test("floor 4's north corridor: its fires burn on a 40-tick cycle, and each spot is safe through every third burn (local 1000598)", () => {
+test("floor 4's north corridor: its fires burn on a 40-tick cycle, and each spot is safe through every third burn (rsprox 227/910631)", () => {
   const { run } = trapFloor(4, 1, Common.data.floors[3].variants[1].start);
   const burns = (x) => {
     const fire = run.traps.fires.find((f) => f.tiles.some((tile) => tile.join() === `${x},5877,2`));

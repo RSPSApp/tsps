@@ -6,7 +6,7 @@ After a teleport the client keeps the last scene on screen (`client/render/Scene
 
 The server tells the player's own client where the teleport lands, as soon as it can't be called off:
 
-- `TeleportHandler.teleport` does it as it starts. The home and minigame teleport's own cast does it when it locks (tick 21 of 24), a long item cast 10 ticks before it lands. A new teleport with a cast of its own calls `TeleportHandler.announceDestination(player, destination)` once the player can no longer stop it; without that call it still works, and loads on landing.
+- `TeleportHandler.teleport` does it as a standard teleport starts. Combat-interruptible trips can be cancelled until landing, so they load on arrival. The home and minigame teleport's own cast does it when it locks (tick 21 of 24), a long item cast 10 ticks before it lands. A new teleport with a cast of its own calls `TeleportHandler.announceDestination(player, destination)` once the player can no longer stop it; without that call it still works, and loads on landing.
 - The message is the plugin channel `teleport:destination` with `{ x, y, level }`, sent only to the teleporting player. The RuneLite gateway drops it and older browser tabs ignore it.
 - The replaced map regions there (`MapRegionReplacementManager`) go out just before it, and the landing leaves those out. A teleport within the present scene sends none: the client has them.
 

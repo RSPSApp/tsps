@@ -13,7 +13,6 @@ export type SampledAnimationRow = {
     data: string;
 };
 type SampledAnimationDataset = { key: "customSampledAnimations"; rows: SampledAnimationRow[] };
-const dataset = (rows: SampledAnimationRow[]): SampledAnimationDataset => ({ key: "customSampledAnimations", rows });
 let packets: SampledAnimationDataset[][] | undefined;
 
 const bundles = new Map<number, {
@@ -66,27 +65,29 @@ export const customAnimationRows = () => [...bundles.values()].flatMap(bundle =>
 
 /** Cache the packet batches until registrations change. The first packet replaces the old set. */
 export function sampledAnimationPackets(): SampledAnimationDataset[][] {
-    if (packets) return packets;
-    const next: SampledAnimationDataset[][] = [];
-    let prefix = [dataset([])];
-    let batch: SampledAnimationRow[] = [];
-    for (const row of customAnimationRows()) {
+    return packets ??= animationPackets("customSampledAnimations", customAnimationRows());
+}
+
+export function animationPackets<Key extends string, Row>(key: Key, rows: Row[]): Array<Array<{ key: Key; rows: Row[] }>> {
+    const next: Array<Array<{ key: Key; rows: Row[] }>> = [];
+    let prefix = [{ key, rows: [] as Row[] }];
+    let batch: Row[] = [];
+    for (const row of rows) {
         try {
-            encodeContentData("server", [...prefix, dataset([...batch, row])]);
+            encodeContentData("server", [...prefix, { key, rows: [...batch, row] }]);
         } catch (error) {
             if (!batch.length || !(error instanceof Error) ||
                 error.message !== `Server packet ${ServerPacketId.GAMEMODE_DATA} exceeds short length`) {
                 throw error;
             }
-            next.push([...prefix, dataset(batch)]);
+            next.push([...prefix, { key, rows: batch }]);
             prefix = [];
             batch = [];
             // Verify the row on its own before it becomes the next batch.
-            encodeContentData("server", [dataset([row])]);
+            encodeContentData("server", [{ key, rows: [row] }]);
         }
         batch.push(row);
     }
-    next.push(batch.length ? [...prefix, dataset(batch)] : prefix);
-    packets = next;
-    return packets;
+    next.push(batch.length ? [...prefix, { key, rows: batch }] : prefix);
+    return next;
 }

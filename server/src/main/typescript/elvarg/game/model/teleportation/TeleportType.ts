@@ -14,6 +14,8 @@ export interface TeleportTypeOptions {
     repeatEndAnimation?: boolean;
     /** The cast sound is an area sound of this range at the caster's tile, heard by players nearby. */
     areaSoundRange?: number;
+    /** Leave the caster targetable so content can stop the pending teleport on combat. */
+    combatInterruptible?: boolean;
 }
 
 /** An animation with both a client delay and a priority. */

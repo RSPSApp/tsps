@@ -67,6 +67,25 @@ test("a death plays 836 three ticks after 0 hitpoints and respawns seven after",
   assert.deepEqual(dieAndWatch(mortal(t)), { animation: 3, line: 7, restored: 7 });
 });
 
+test("a lethal hit during interruptible travel keeps the player on the death tile until respawn", (t) => {
+  const { TeleportHandler } = require("../dist/game/model/teleportation/TeleportHandler");
+  const { TeleportType } = require("../dist/game/model/teleportation/TeleportType");
+  const player = mortal(t);
+  const start = player.getLocation().clone();
+  const type = new TeleportType(3, TeleportType.NORMAL.getStartAnimation(), null,
+    TeleportType.NORMAL.getEndAnimation(), null, null, null, { combatInterruptible: true, busy: true });
+  let arrived = false;
+  TeleportHandler.teleport(player, new Location(3213, 3424, 0), type, false, () => { arrived = true; });
+  const seen = dieAndWatch(player, tick => {
+    if (tick < 7) {
+      assert.equal(player.getLocation().equals(start), true);
+      assert.equal(player.getMovementQueue().isMovementBlocked(), true);
+    }
+  });
+  assert.equal(arrived, false);
+  assert.deepEqual(seen, { animation: 3, line: 7, restored: 7 });
+});
+
 test("a death a plugin settles as quick (the Wintertodt's cold) takes 1 and 5", (t) => {
   quick.on = true;
   try {

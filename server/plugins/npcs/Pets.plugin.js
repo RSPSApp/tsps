@@ -857,6 +857,14 @@ function answerOwnsPet(request) {
 function answerPetDefinitions(request) {
   request.pets = PETS;
 }
+/** The menagerie's NPC for a pet whose forms share one item: the chosen one, as a drop would show it. */
+function answerHouseNpc(request) {
+  const pet = PET_BY_ITEM_ID.get(request.itemId);
+  if (!pet || pet.familyItemId) return;
+  const form = PET_BY_ID.get(getStoredVariant(request.player, pet)) ?? pet;
+  request.npcId = form.houseNpcId ?? form.petId;
+}
+
 function answerPetEligibility(request) {
   request.eligible = Acquisition.eligible(request.player, getPetForItemId(request.itemId));
 }
@@ -2701,6 +2709,7 @@ module.exports = {
     api.onCustomEvent("pets:rat-pits-cat-died", killRatPitsCat);
     api.onCustomEvent("pets:owns", answerOwnsPet);
     api.onCustomEvent("pets:definitions", answerPetDefinitions);
+      api.onCustomEvent("pets:house-npc", answerHouseNpc);
     api.onCustomEvent("pets:eligible", answerPetEligibility);
     api.onCustomEvent("pets:release", releasePet);
     api.onCustomEvent("pets:award", awardPetRequest);

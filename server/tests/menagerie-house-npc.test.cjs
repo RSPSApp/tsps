@@ -96,3 +96,45 @@ test('every unique menagerie pet definition names a non-follower house NPC', () 
   }
   assert.deepEqual(missing, []);
 });
+
+/** The follower dropped, changed by its own Metamorphosis as often as asked, and picked up again. */
+async function changeForm(t, f, objName, times) {
+  const itemId = core.CacheDefinitions.getObjId(objName), inventory = f.p.getInventory();
+  await send(f, {type: 'inventory_action', itemId, slot: inventory.getSlotForItemId(itemId), widgetId: 149 << 16, option: 'Drop', optionIndex: 5});
+  const follower = f.p.getAttribute('pets:current');
+  assert.ok(follower, objName + ' is out');
+  for (let i = 0; i < times; i++) await pick(f, follower, 'Metamorphosis');
+  await pick(f, follower, 'Pick-up');
+  assert.equal(inventory.getAmount(itemId), 1);
+}
+
+async function pick(f, npc, option) {
+  f.p.getPacketSender().sendInterfaceRemoval();
+  npc.setLocation(f.p.getLocation().clone().add(1, 0));
+  const clickType = npc.getDefinition().getActions().indexOf(option) + 1;
+  assert.ok(clickType > 0, option);
+  await send(f, {type: 'npc_option', index: npc.getIndex(), clickType});
+}
+
+// Metamorphosis keeps the item for these: the house shows the form the player left the pet in.
+for (const [objName, changes, house] of [
+  ['venenatis_pet', 0, 'poh_venenatis_pet'], ['venenatis_pet', 1, 'poh_venenatis_pet_legacy'],
+  ['jad_pet', 0, 'poh_jadpet'], ['molepet', 0, 'poh_mole_pet'],
+]) {
+  test(`${objName} after ${changes} Metamorphosis roams as ${house} and Pick-up gives it back`, async t => {
+    const f = await storeOnHouse(t, objName), inventory = f.p.getInventory();
+    if (changes) {
+      // Take it back, change it in the house as anywhere else, and store it again.
+      await pick(f, f.h.getNpcs().find(n => n.isRegistered()), 'Pick-up');
+      await changeForm(t, f, objName, changes);
+      await send(f, {type: 'item_on_object', objectId: f.object.getId(), x: f.object.getLocation().getX(),
+        y: f.object.getLocation().getY(), itemId: f.itemId, slot: inventory.getSlotForItemId(f.itemId), widgetId: 149 << 16});
+    }
+    assert.equal(inventory.getAmount(f.itemId), 0);
+    const roaming = f.h.getNpcs().filter(n => n.isRegistered());
+    assert.deepEqual(roaming.map(n => core.CacheDefinitions.getNpcNames().get(n.getId())), [house]);
+    await pick(f, roaming[0], 'Pick-up');
+    assert.equal(inventory.getAmount(f.itemId), 1);
+    assert.equal(roaming[0].isRegistered(), false);
+  });
+}

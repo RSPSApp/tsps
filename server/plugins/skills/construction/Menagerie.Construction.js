@@ -334,8 +334,7 @@ function houseNpcForItem(player, itemId) {
   const slot = slotOf(itemId);
   if (slot >= 0) {
     const pet = pets().get(slot);
-    const form = pet?.forms.get(itemId);
-    return form?.npcId ?? pet?.npcId ?? -1;
+    return chosenForm(player, pet?.forms.get(itemId) ?? pet)?.npcId ?? -1;
   }
   return EXTRA_NPC_BY_ITEM.get(itemId) ?? -1;
 }
@@ -368,7 +367,15 @@ function storedPet(player, slot) {
     return itemId === null ? undefined : {itemId, npcId: EXTRA_NPC_BY_ITEM.get(itemId) ?? -1};
   }
   const pet = pets().get(slot);
-  return pet?.forms.get(player.getAttribute(FORMS_ATTRIBUTE)?.[slot]) ?? pet;
+  return chosenForm(player, pet?.forms.get(player.getAttribute(FORMS_ATTRIBUTE)?.[slot]) ?? pet);
+}
+
+/** Forms that Metamorphosis changes share their item: the Pets plugin knows which one the player left it in. */
+function chosenForm(player, pet) {
+  if (!pet) return pet;
+  const request = { player, itemId: pet.itemId, npcId: pet.npcId };
+  api.emitCustomEvent("pets:house-npc", request);
+  return { ...pet, npcId: request.npcId };
 }
 
 /** Sends the extras inventory, owned by interface 211 so closing it stops the transmit. */

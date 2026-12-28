@@ -993,6 +993,9 @@ class PestControlMatch {
       const open = !state.open;
       for (const part of this.structures.values()) {
         if (part.kind !== "gate" || part.group !== state.group) continue;
+        // Live moves only the leaf that can move (rsprox-4025 ticks 752-754): a damaged_2
+        // or destroyed partner stays as it is when the healthier leaf is clicked.
+        if (part.damage >= part.maxDamage - 1) continue;
         part.open = open;
         this.replaceStructure(part);
       }

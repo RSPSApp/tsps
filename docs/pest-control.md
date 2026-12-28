@@ -49,7 +49,8 @@ one stage a click (rsprox.net recordings 4014, 4020, 4023, 4025, rev 237):
 - Open or Close on a destroyed gate: "It's been totally destroyed!", and the gate stays as
   it is (clicks at recording 4025 ticks 251 and 257). At damage 2 (`_damaged_2`) the gate
   cannot be moved either: "It's too damaged to be moved!" (4025 tick 264); only damage 0
-  and 1 gates open and close.
+  and 1 gates open and close, and clicking the healthier leaf moves only that leaf — a
+  damaged partner stays as it is (4025 ticks 752-754).
 - Ours: the refusals answer on arrival, as the repair does; the captures show them a tick
   after it.
 

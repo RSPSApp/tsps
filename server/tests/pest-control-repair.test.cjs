@@ -178,6 +178,34 @@ test("Open or Close on a destroyed gate says it has been totally destroyed", () 
   }
 });
 
+test("clicking the healthier leaf moves only it; a damaged_2 or destroyed partner stays (rsprox-4025 ticks 752-754)", () => {
+  const { player, sent, match } = startMatch();
+  try {
+    const first = structure(match, "gate");
+    const [healthy, partner] = [...match.structures.values()]
+      .filter((state) => state.kind === "gate" && state.group === first.group);
+    assert.equal(partner && healthy !== partner, true, "two leaves in the group");
+    for (const partnerDamage of [partner.maxDamage - 1, partner.maxDamage]) {
+      healthy.damage = 1;
+      healthy.open = false;
+      partner.damage = partnerDamage;
+      partner.open = false;
+      match.replaceStructure(healthy);
+      match.replaceStructure(partner);
+      sent.length = 0;
+      assert.equal(match.handleObject(player, healthy.object, 1), true);
+      assert.equal(healthy.open, true, `healthy leaf opens (partner damage ${partnerDamage})`);
+      assert.equal(partner.open, false, "the immovable partner does not move");
+      assert.deepEqual(messages(sent), [], "no refusal line for clicking the healthy leaf");
+      assert.equal(match.handleObject(player, healthy.object, 1), true);
+      assert.equal(healthy.open, false, "healthy leaf shuts again");
+      assert.equal(partner.open, false, "the immovable partner still does not move");
+    }
+  } finally {
+    if (!match.ended) match.finish(false, "test over");
+  }
+});
+
 /** Walks the player from one tile to the next with the real movement queue, and back; true when both arrive. */
 function walksThrough(player, from, to) {
   const step = (start, end) => {

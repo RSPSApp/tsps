@@ -235,8 +235,14 @@
           4646
         ],
         "dead": [
-          3350,
-          4647
+          [
+            3350,
+            4647
+          ],
+          [
+            3350,
+            4644
+          ]
         ],
         "exits": [
           [
@@ -263,8 +269,14 @@
           4646
         ],
         "dead": [
-          3373,
-          4647
+          [
+            3373,
+            4647
+          ],
+          [
+            3374,
+            4648
+          ]
         ],
         "exits": [
           [
@@ -303,6 +315,29 @@
     "win": 98
   },
   "inviteTicks": 100,
+  "legacy": {
+    "$comment": "Legacy Duels, captured in rsprox 1591-1596, 1599, 1600, 1603 and 1604 (rev 225.1, October 2024, a Legacy Duels world: sixteen duels, most from both sides). still: where two who can't move start. acceptDelay and confirmDelay: ticks from the last option change, and from the second screen opening, before an accept is taken. leaveHint: ticks from the record line to the first reminder, and between them. whip and boxing: the option sets cache script 6193 compares with (229630939 ticked Boxing in 1591 and 1592).",
+    "still": [
+      [
+        3357,
+        4645
+      ],
+      [
+        3358,
+        4645
+      ]
+    ],
+    "acceptDelay": 3,
+    "confirmDelay": 4,
+    "leaveHint": 17,
+    "returnWithin": 2,
+    "whip": 229499867,
+    "boxing": 229630939,
+    "unofficialColour": {
+      "opaque": "e00a19",
+      "transparent": "ff3045"
+    }
+  },
   "messages": {
     "unofficial": "<col=ef1020>As this is an unofficial duel, you will not receive rank or reward points for participating.</col>",
     "challenging": "Challenging {name}...",
@@ -316,6 +351,7 @@
     "wins": "{label} Duel wins: <col=ef1020>{wins}</col> / {count}",
     "over": "The fight is over.",
     "cantReach": "I can't reach that!",
+    "noForfeit": "Forfeiting is not permitted in this battle.",
     "quitTitle": "Are you sure you wish to quit this Duel?",
     "sharing": "Sending load-out sharing offer...",
     "shareOffer": "wishes to share load-outs with you.",
@@ -346,7 +382,37 @@
     "groupTournaments": "Official 1v1 Tournaments group",
     "groupUnofficial": "Join an unofficial tournament",
     "noTournaments": "Tournaments aren't available here.",
-    "leftArena": "This isn't a suitable place for PvP Arena recruitment, so you will be removed from the recruitment group."
+    "leftArena": "This isn't a suitable place for PvP Arena recruitment, so you will be removed from the recruitment group.",
+    "legacyUnofficial": "<col={colour}>As this is an unofficial duel, you will not receive rank or reward points for participating.",
+    "legacyInvited": "{name} is inviting you to a duel.",
+    "cancellingPrevious": "Cancelling previous challenge. Challenging {name}...",
+    "optionChange": "Duel Option change - {option} {state}!",
+    "optionWarning": "<col=ff0000>An option has changed - check before accepting!</col>",
+    "noTwoHanded": "Beware: You won't be able to use two-handed weapons such as bows.",
+    "noStyleLeft": "You can't have no melee, no magic, no ranged, how would you fight?",
+    "stylesWithoutSwitching": "You can't restrict attack types and have no weapon switching.",
+    "funWithoutSwitching": "Both opponents require fun weapons wielded to use no switching with a fun weapons duel.",
+    "acceptTooSoon": "The options have recently changed - please wait a moment before accepting them.",
+    "confirmTooSoon": "Please take a moment to review the options before confirming them.",
+    "waitingFor": "Waiting for {name}...",
+    "hasAccepted": "{name} has accepted.",
+    "checkOptions": "Please check the options before confirming.",
+    "noForfeitFun": "You can't have No Forfeit and Fun Weapons.",
+    "noForfeitNoMelee": "You can't have No Forfeit and No Melee, you could run out of ammo.",
+    "funNoRightHand": "You can't have Fun Weapons and Nothing in your Right Hand.",
+    "noFunWeapon": "Fun Weapons is selected but you do not have a 'fun weapon'.",
+    "opponentNoFunWeapon": "Fun Weapons is selected but your oppponent does not have a 'fun weapon'.",
+    "noSpace": "You do not have enough space for the items removed.",
+    "opponentNoSpace": "Your opponent does not have enough space for the items removed.",
+    "useOff": "Use of {what} has been turned off for this duel.",
+    "noFlowers": "You can't plant your flowers here.",
+    "cantEquip": "You can't equip that during this duel.",
+    "noSwitching": "You can't do that within a duel with no weapon switching enabled.",
+    "onlyFunWeapons": "This is a 'fun weapon' duel. You can only use 'fun weapons' such as flowers or a rubber chicken.",
+    "legacyRecord": "Legacy Duel wins: <col=ef1020>{wins}</col> Legacy Duel losses: <col=ef1020>{losses}</col>",
+    "winnerMayLeave": "You can leave via the gateway when you're ready.",
+    "loserMayLeave": "Please leave when you're ready.",
+    "noLogout": "You shouldn't log out in here. Use the gateways to leave first."
   },
   "characterAttributes": {
     "$comment": "Per-character attributes the fight starts afresh and Stash puts back (key -> the arena's starting value): the ring of recoil's damage count, the imbued heart's cooldown, a divine potion's effect (which drops the boosted levels back when it ends).",

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Tears of Guthix",
+  "note": "2026-12-28, branch fix/lantern-light-creature-sight: a lantern used on a light creature that is out of sight walks the player until it is in sight, and not only until within 10 tiles (rsprox.com 117ff6dd t16046); Attract is as it was. Verified by server/tests/tears-of-guthix-chasm.test.cjs. Not tried in a live client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TearsOfGuthix.Quest.js",
+    "server/tests/tears-of-guthix-chasm.test.cjs"
+  ]
+}

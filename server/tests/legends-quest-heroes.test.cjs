@@ -11,6 +11,8 @@ const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 const { STAGE, NPC, ITEM, ATTR, LOC } = require("../plugins/quests/legendsquest/Common.LegendsQuest");
 const Demon = require("../plugins/quests/legendsquest/Demon.LegendsQuest");
+const { Server } = require("../dist/Server");
+const { GameConstants } = require("../dist/game/GameConstants");
 
 const BESIDE = [2851, 2917, 0], POLE = [2852, 2917, 0], AWAY = [3222, 3218, 0];
 const BUSY = 12393, TABLET = 8007, SKELETON_ATTACK = 776, RECOIL = 2550;
@@ -610,6 +612,117 @@ test("the player who dies on the tick a hero falls has beaten him, and comes bac
   f.player.appendDeath();
   go(f, 14);
   await startsAgain(f, "both", 1);
+});
+
+test("the player who dies on the tick Nezikchened falls has not beaten him: the stage stays and he is fought again", async (t) => {
+  const f = actor(t, { heroes: 7 });
+  await summon(f);
+  go(f, 20);
+  beat(f);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  go(f, 14);
+  await startsAgain(f, "both", 7);
+});
+
+/** The real server stop with its shutdown hooks, called off because its saves fail. */
+async function stopCalledOff() {
+  const saves = GameConstants.PLAYER_PERSISTENCE, { refusedAtShutdown } = saves, { error } = console;
+  let refused = 0;
+  saves.refusedAtShutdown = () => { refused++; return Promise.reject(new Error("write failed")); };
+  // Only the failure made here is kept from the hook log.
+  console.error = (...args) => { if (!String(args[0]).startsWith("[shutdown] Persistence failed")) error(...args); };
+  try {
+    await Server.gracefulShutdown("test");
+  } finally {
+    saves.refusedAtShutdown = refusedAtShutdown;
+    console.error = error;
+  }
+  assert.deepEqual([refused, Server.isShuttingDown()], [1, false], "stopped and called off");
+}
+
+/** Fights on, with the totem on the pole whenever nobody is there, to stage 35 and his going. Returns who was beaten. */
+async function playOn(f) {
+  const fought = [];
+  for (let i = 0; i < 250 && h.stage(f) !== STAGE.DEMON_FINAL; i++) {
+    heal(f);
+    assert.ok(standing(f) <= (common.units.demon.active(f.player) ? 2 : 0), `${standing(f)} in the world`);
+    const npc = own(f);
+    if (!common.units.demon.active(f.player)) {
+      assert.deepEqual([held(f), lastBusy(f)], [false, 0], "nothing holds the player");
+      await summon(f);
+    } else if (npc && !held(f) && npc.getHitpoints() > 0) {
+      fought.push(npc.getId());
+      beat(f, npc);
+    }
+    go(f);
+  }
+  assert.equal(h.stage(f), STAGE.DEMON_FINAL, `played on to the end, after ${fought}`);
+  until(f, () => standing(f) === 0, "his going", 20);
+  assert.deepEqual([held(f), lastBusy(f), common.units.demon.active(f.player)], [false, 0, false]);
+  return fought;
+}
+
+/** Runs `check` for every tick and names all that fail, not only the first. */
+async function everyTick(from, to, check) {
+  const broken = [];
+  for (let tick = from; tick <= to; tick++) {
+    try { await check(tick); } catch (err) { broken.push(`+${tick}: ${err.message.split("\n")[0]}`); }
+  }
+  assert.deepEqual(broken, []);
+}
+
+for (const [index, name] of ["San Tojalon", "Irvig Senay", "Ranalph Devere"].entries()) {
+  const gone = index === 0 ? 5 : 10, back = gone + 3, mask = (2 << index) - 1;
+  for (const [part, from, to] of [["farewell", 0, gone - 1], ["gap", gone, back - 1], ["return", back, back + (index === 2 ? 16 : 18)]]) {
+    test(`a server stop called off at every tick of ${name}'s ${part}: he stays beaten and it is played on to stage 35`, async (t) => {
+      await everyTick(from, to, async (tick) => {
+        const f = actor(t, { heroes: mask >> 1 });
+        try {
+          await summon(f);
+          go(f, 22);
+          heal(f);
+          beat(f);
+          go(f, tick);
+          assert.equal(own(f)?.getId(), part === "farewell" ? HEROES[index] : part === "gap" ? undefined : tick === back + 18 ? HEROES[index + 1] : NPC.NEZIKCHENED);
+          await stopCalledOff();
+          assert.equal(beaten(f), mask);
+          assert.deepEqual(await playOn(f), [...HEROES.slice(index + 1), NPC.NEZIKCHENED]);
+          assert.equal(beaten(f), 7);
+        } finally { common.units.demon.reset(f.player); }
+      });
+    });
+  }
+}
+
+test("a server stop called off at every tick of his first speech: it is played on to stage 35", async (t) => {
+  for (const heroes of [0, 7]) await everyTick(0, heroes ? 16 : 18, async (tick) => {
+    const f = actor(t, { heroes });
+    try {
+      await summon(f);
+      go(f, tick);
+      await stopCalledOff();
+      assert.deepEqual(await playOn(f), [...(heroes ? [] : HEROES), NPC.NEZIKCHENED]);
+    } finally { common.units.demon.reset(f.player); }
+  });
+});
+
+test("a server stop called off at every tick of his end: he goes, and the pole is replaced", async (t) => {
+  await everyTick(0, 19, async (tick) => {
+    const f = actor(t, { heroes: 7 });
+    try {
+      await summon(f);
+      go(f, 18);
+      heal(f);
+      beat(f);
+      go(f, tick);
+      await stopCalledOff();
+      go(f, 20);
+      assert.deepEqual([standing(f), common.units.demon.active(f.player), held(f), lastBusy(f), h.stage(f)], [0, false, false, 0, STAGE.DEMON_FINAL]);
+      await useTotem(f);
+      until(f, () => box(f).startsWith("You remove the corrupted totem pole"), "the pole's box", 5);
+    } finally { common.units.demon.reset(f.player); }
+  });
 });
 
 test("with the heroes beaten before, or Viyeldi alive, no hero comes", async (t) => {

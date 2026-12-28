@@ -107,6 +107,9 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
   Each hero stays beaten however he reaches zero. The Wiki covers retention of all three together. At 20 tiles from the
   current NPC (larger coordinate difference) or 1,000 ticks since the hero appeared or the demon was released, combat
   continues. At 21 tiles or +1,001 it ends. Use the totem again to resume. Spawn selection and fallback are inferred.
+  A server stop that is called off ends the fight if it falls in a hero's last lines, in the gap before the demon is back or in
+  the demon's own last lines. Whoever was beaten stays beaten and the totem carries on from there. A player who dies on the
+  tick the demon falls has not won: the stage stays 32 and he is fought again.
 - **open** The barrels by the winch do nothing when smashed (see Not built).
 - **open** Echned's hit for "I don't have the dagger" is a tenth of the player's hitpoints; the Wiki notes one hit of 13 at 75.
 - **fixed** (2026-12-25) An item with no use on an NPC said nothing; it says "Nothing interesting happens.", as live does and

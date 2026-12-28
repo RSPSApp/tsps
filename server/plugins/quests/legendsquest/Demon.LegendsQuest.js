@@ -571,6 +571,7 @@ function playerLeft({ player }) {
 
 /** He plays his death and is gone DEATH_TICKS later; `after` runs as he goes. */
 function dies(player, fight, after) {
+  fight.dying = true;
   fight.npc.setEnabledOps?.(0);
   common.anim(fight.npc, ANIM.DEATH);
   common.sound(player, SOUND.DEATH);
@@ -581,9 +582,9 @@ function dies(player, fight, after) {
   });
 }
 
-/** Plays an ending's held steps; cut short (death, logout, a teleport) he goes at once. */
+/** Plays an ending's held steps; cut short (death, logout, a teleport) or finished unplayed by a server stop, he goes at once. */
 function ending(player, fight, steps) {
-  const task = common.run(player, steps, { onFinish: (completed) => { if (!completed && fights.get(player) === fight) end(player); } });
+  const task = common.run(player, steps, { onFinish: () => { if (!fight.dying && fights.get(player) === fight) end(player); } });
   if (fight.pole) fight.ending = task;
 }
 
@@ -794,6 +795,9 @@ function held(player, fight, steps, then) {
     if (fights.get(player) !== fight) return;
     if (!completed) return end(player);
     if (!here()) return;
+    // A server stop finishes the steps without running them, and can be called off. With the demon not brought back
+    // there is nothing to go on from: the attempt ends, and the pole calls whoever is still to be beaten.
+    if (!fight.npc) return end(player);
     fight.held = null;
     player.getCombat().releaseFullStall();
     then();
@@ -891,7 +895,8 @@ function endTotem(player) {
   const { npc } = fight;
   common.message(player, TEXT.KILLING_BLOW);
   common.advance(player, common.STAGE.DEMON_FINAL);
-  // Ours: one who is on their way out has won all the same, without the scene.
+  // Ours: one who is being taken away by now (a teleport, a forced move) has won all the same, without the scene. One who
+  // died on the tick he fell has not: `watch` has ended the fight before this runs, the stage stays 32 and he is fought again.
   if (common.talks.gone(player)) return end(player);
   ending(player, fight, [
     { run: () => {

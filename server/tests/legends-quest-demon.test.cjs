@@ -428,6 +428,25 @@ test("totem with Viyeldi slain: a hero comes in his place, and once all three ar
   assert.ok(f.messages.slice(again).some((m) => m.text === TEXT.RAGE));
 });
 
+test("a server stop called off at every tick of his end in the octagram and at the spring: he goes, the stage is kept and nothing holds the player", (t) => {
+  const broken = [];
+  for (const [kind, from, at, tile, won, last] of [
+    [FIGHT.OCTAGRAM, STAGE.BOOK_USED, OCTAGRAM.player, OCTAGRAM.ungadulu, STAGE.DEMON_FIRE, 17],
+    [FIGHT.SPRING, STAGE.DAGGER, SPRING.player, SPRING.boulder, STAGE.DEMON_SPRING, 13],
+  ]) for (let after = 0; after <= last; after++) {
+    const f = player(t, { stage: from, at });
+    const npc = summon(f, kind, tile);
+    ticks(f, 2);
+    finish(f, npc);
+    ticks(f, after);
+    H.PM.emitServerShutdown({ timestamp: Date.now() });
+    ticks(f, 20);
+    if (npc.isRegistered() || common.units.demon.active(f.player) || common.isBusy(f.player) || stage(f) !== won) broken.push(`${kind} +${after}`);
+    common.units.demon.reset(f.player);
+  }
+  assert.deepEqual(broken, []);
+});
+
 test("he cannot be fought while he speaks his end, and a hit then does not start it twice", (t) => {
   const f = player(t, { stage: STAGE.DAGGER, at: [2387, 4691, 0] });
   const npc = summon(f, FIGHT.SPRING, SPRING.boulder, { holyForce: true });

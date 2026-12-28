@@ -161,7 +161,7 @@ class Match {
       // The rank floor can take less than the 15: only that comes back.
       this.taken.set(player, before - Rank.rank(player));
       Common.varbit(player, "pvpa_upfront_paid", 1);
-      Common.varbit(player, "pvpa_invitation_fightworld", data().world);
+      Common.varbit(player, "pvpa_invitation_fightworld", Common.core.GameConstants.WORLD_NUMBER);
       Group.invited(player);
       player.sendMessage(Common.message("rankedInvited"));
       popup(player, "rankedInvitedPopup");

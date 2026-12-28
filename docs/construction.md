@@ -355,8 +355,10 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   ticks 5098-5100).
 - **Build menu names:** the furniture row's name, sentence-cased ("Spice Rack" is sent as
   "Spice rack", "Oak Telescope" as "Oak telescope"; recs 271 and 2804). Under it come the first four
-  materials. The spice rack has six, and live words its four spices as "4 dose spice shaker", "of each
-  colour" (rec 271): `menuMaterials` in `furniture.json`.
+  materials. Pieces with more have live's own lines, `menuMaterials` in `furniture.json`: the spice rack
+  ("4 dose spice shaker", "of each colour", rec 271), the three rune cases ("Earth, Air, Fire", "and
+  Water runes", rsprox 229/2631 tick 24) and the dark altar ("5k Blood & Soul runes", rsprox 227/910377
+  tick 4071, Leagues V). The occult altars have more than four too; no recording shows their rows.
 - **Crystal ball, elemental sphere, crystal of power:** change an elemental staff's element;
   battlestaffs cost 100 and mystic staffs 1,000 runes of the new element (Wiki).
 - **Bookcases:** `poh_bookcase` (910) lists enum 5210's books and shows the found ones from

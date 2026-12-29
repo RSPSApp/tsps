@@ -1,8 +1,0 @@
-{
-  "item": "Quests/A Kingdom Divided",
-  "note": "2026-12-27, branch parity/quests-akd-archive: Rose's diary in the Library Historical Archive as rsprox.com 9405d683 has it (ticks 4865-4888). Archeio's Teleport casts during the quest too; Istoria's pocket has its two lines, animation, sound and stage 32; the display case gives the diary in an item box with its sound. A lost key or diary can be had again, as the Wiki says, and the diary's Inspect has the Wiki's words. Verified by server/tests/akd-historical-archive.test.cjs. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/akd/Archive.AKingdomDivided.js",
-    "server/plugins/quests/quests/AKingdomDivided.Quest.js"
-  ]
-}

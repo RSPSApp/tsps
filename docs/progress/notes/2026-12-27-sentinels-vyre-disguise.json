@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Sins of the Father",
-  "note": "2026-12-27, branch fix/sentinels-vyre-disguise: Vyrewatch Sentinels leave a player in full vyre noble clothing alone, never grow tolerant of anyone else, and stop attacking on sight after The Blood Moon Rises unless a garlic cocktail is carried. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/npcs/VyrewatchSentinels.plugin.js",
-    "server/tests/vyrewatch-sentinels-aggression.test.cjs"
-  ]
-}

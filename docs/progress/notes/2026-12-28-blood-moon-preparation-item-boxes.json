@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Blood Moon Rises",
-  "note": "2026-12-28, fix/blood-moon-preparation-item-boxes: during Hallowed Preparations each item handed over, taken or made is shown in an item box, as live does, instead of a chat line: Efaritay's daeyalt ore, coins and hallowed marks, the stew and leaves, the cupboard's, shelves', workbench's, crates' and chests' items, the enhanced sickle and the hallowed flail (rsprox 239/4288, ticks 21529-22627). Verification: see PR.",
-  "implementedIn": [
-    "server/tests/blood-moon-stew.test.cjs"
-  ]
-}

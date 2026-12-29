@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Defender of Varrock",
-  "note": "2026-12-26, branch fix/quest-reward-scrolls: the completion scroll shows Zemouregal's Base Access, then the XP lines, with no Kudos line, as live. Verified by server/tests/quest-scroll-reward-order.test.cjs. Not tested in game.",
-  "implementedIn": [
-    "server/tests/quest-scroll-reward-order.test.cjs"
-  ]
-}

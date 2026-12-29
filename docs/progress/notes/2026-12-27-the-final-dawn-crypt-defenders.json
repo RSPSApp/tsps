@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Final Dawn",
-  "note": "2026-12-27, fix/final-dawn-crypt-defenders: in the crypt assault the Queen (14396), Captain Vibia (14395), the four assault defenders (14397-14400) and the three kualti (14457-14459) now stand in the hall at their recorded tiles and facings (rsprox 237/01162, a Leagues VI world, tick 9590, and rsprox 232/03128, world 367, a normal world, tick 2273); each wave opens with the red 'Wave: N/6' line instead of the made-up 'Another wave of cultists charges in!', the first with the Queen's 'Defend the warriors, [player]! We can't let too many fall!', with the player's display name, overhead and in the chatbox as an npc_say line (01162 ticks 9592-9660, 03128 ticks 2275-2447); the Queen's party leaves when the sixth wave falls and the kualti stay (01162 ticks 9681-9682 and 03128 ticks 2510-2511: everyone leaves, and the kualti are back a tick later). The kualti also stand in the hall for a player who logs in there or comes back through the entrance after the waves, in the Ennius fight or after it (stages 50-52; 03128 ticks 2511, 2617-3104 and 3235); the Queen's party only for the waves. Verified by server/tests/final-dawn-cultist-waves.test.cjs. Limits: the defenders stand; their fight with the cultists and losing too many of them are not implemented, and the first wave's line comes as the player enters rather than after the Queen's talk.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TheFinalDawn.Quest.js",
-    "server/tests/final-dawn-cultist-waves.test.cjs"
-  ]
-}

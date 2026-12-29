@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Impetuous Impulses",
-  "note": "2026-12-28, branch fix/elnock-jars-message: Elnock's jar offer now answers \"Elnock gives you three impling jars.\" with synth 2266, as recorded (a Leagues recording, mahogany-homes leagues contract-runs 20241212 tick 33257); it said \"Elnock takes the impling and gives you three impling jars.\" with no sound. Verified by server/tests/impetuous-impulses.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/impetuousimpulses/Elnock.ImpetuousImpulses.js",
-    "server/tests/impetuous-impulses.test.cjs"
-  ]
-}

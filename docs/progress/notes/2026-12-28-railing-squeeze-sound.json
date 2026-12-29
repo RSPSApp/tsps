@@ -1,8 +1,0 @@
-{
-  "item": "World, NPCs & transport/Agility shortcuts",
-  "note": "2026-12-28, branch fix/railing-squeeze-sound: both ornate railings (16552 and 17000, Slayer Tower/Morytania) now play synth 2490 with the squeeze-window move, as in rsprox-362-rev230 (ticks 5340 and 6219); they were silent. Verified by server/tests/agility.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/data/agility-shortcuts.json",
-    "server/tests/agility.test.cjs"
-  ]
-}

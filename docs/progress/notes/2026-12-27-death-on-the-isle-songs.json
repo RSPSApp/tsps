@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Death on the Isle",
-  "note": "2026-12-27, branch fix/death-on-the-isle-play-rsprox-parity: Song 810 plays upstairs from the accusation's first lit tick until Adala gives in (rsprox.com f56c6e47712843e9a9e87cd26aec2db0 t1652), and 242 on the stage, from the tick the prop sword is in hand until \"Bravo!\" (t2494-2607; 38f9b57f0467402589c594a3266f8584 t5380-5497). The second song live names with 810 (774) is not sent. Task statuses unchanged. Not tried in a live client.",
-  "implementedIn": [
-    "server/plugins/quests/quests/DeathOnTheIsle.Quest.js"
-  ]
-}

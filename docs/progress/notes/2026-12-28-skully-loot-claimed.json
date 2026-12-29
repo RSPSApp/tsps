@@ -1,9 +1,0 @@
-{
-  "item": "Account types & game modes/Ironman",
-  "note": "2026-12-28, branch fix/skully-loot-claimed: Skully answers \"How much loot have I claimed?\" for Ironmen in their conversation and for others in his menu, with the keys claimed, their value and the value destroyed, which are saved. Source: OSRS Wiki, Transcript:Skully and Loot key. Ours: a key counts when it is opened or destroyed with its own Destroy, and counting starts with this change. A key's own Destroy is now refused only on dangerous ground (the Wilderness, a PvP world, Bounty Hunter's crater) and only at 1,000,000 coins or more, as the Wiki has it, when Destroy is used and again when its question is answered. Verified by server/tests/skully-ironman-talk.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/items/LootKeys.plugin.js",
-    "server/plugins/minigames/bountyhunter/Area.BountyHunter.js",
-    "server/tests/skully-ironman-talk.test.cjs"
-  ]
-}

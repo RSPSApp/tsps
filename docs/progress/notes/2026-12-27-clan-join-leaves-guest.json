@@ -1,8 +1,0 @@
-{
-  "item": "Social & multiplayer/Clan system",
-  "note": "2026-12-27, branch fix/clan-join-leaves-guest: a guest of a clan who joins it leaves its guest channel, so the channel lists them once, and their pending application to that clan is withdrawn with the Guest Info flags (#10841). Verified by server/tests/clans.test.cjs. Not looked at in a running client. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/interface/clans/Core.Clans.js",
-    "server/plugins/interface/clans/Guests.Clans.js"
-  ]
-}

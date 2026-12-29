@@ -1,9 +1,0 @@
-{
-  "item": "Bosses/King Black Dragon",
-  "note": "2026-12-27, branch fix/echo-kbd-dragon-melee: An Echo black dragon melees, and walks up to, a player under it or within halberd range, and breathes at any other (Wiki, King Black Dragon (Echo)); it picked melee at random and only when adjacent. Its melee hits up to 21, taken from the ordinary black dragon with the same Attack, Strength and Defence; it was 1, as the dump has no max hit for it. Verified by server/tests/echo-king-black-dragon.test.cjs. Limits: no recording of the fight, and no source for the melee max hit; not tried in a client. Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/bosses/kingblackdragon/Echo.KingBlackDragon.js",
-    "server/tests/echo-king-black-dragon.test.cjs",
-    "docs/king-black-dragon.md"
-  ]
-}

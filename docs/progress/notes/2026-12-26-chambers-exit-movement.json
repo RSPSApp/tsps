@@ -1,7 +1,0 @@
-{
-  "item": "Raids/Chambers of Xeric",
-  "note": "2026-12-26, branch fix/chambers-exit-safety-rsprox-parity: Check pending movement on entry and cancel raid shoves on departure, including one-tick Guardian pushes and pending ejections. Leave relocated players and new outside movements alone. Our safety choices, no public recording. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/cox-exit-safety.test.cjs"
-  ]
-}

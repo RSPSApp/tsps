@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Emir's Arena (Duel Arena)",
-  "note": "2026-12-28, branch fix/mubariz-build-placeholder: asked \"What kind of fights are happening today?\", Mubariz names the week's ranked build (Zerker, 1 Def Pure or Max/Med), the one ranked duels use that week. Before, he read out the transcript's blank, \"[Zerker/1 Def Pure/Max/Med]\". Source: the Wiki's Emir's Arena page, whose weekly rotation gives the same build each week, and Transcript:Mubariz for the line and its colour; no recording holds the line. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/duelarena/Rank.DuelArena.js",
-    "server/tests/pvp-arena-ranked.test.cjs"
-  ]
-}

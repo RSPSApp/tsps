@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Monkey Madness II",
-  "note": "2026-12-28, fix/kruks-dungeon-busy-varbit: the wall support, ledge, pillars, log, pressure pads and squeeze of Kruk's Dungeon set the client's BUSY varbit (12393) as they start and clear it as the player is let go, and the squeeze lets go a tick after the far side (rsprox 241/900138 ticks 9-148, main world). The vines, gaps, monkeybars and falls are not recorded and send none.",
-  "implementedIn": [
-    "server/tests/mm2-kruk-dungeon-native.test.cjs"
-  ]
-}

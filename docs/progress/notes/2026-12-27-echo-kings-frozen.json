@@ -1,8 +1,0 @@
-{
-  "item": "Bosses/Dagannoth Kings",
-  "note": "2026-12-27, branch fix/echo-kings-frozen: an Echo Dagannoth Kings kill finishes A Frozen King when Rex is struck last while held in place (rsprox 227/910520 tick 17425). Verified by server/tests/echo-combat-achievement-fights.test.cjs. Limits: the rare Death to the Archer, Seer and Warrior King from an Echo kill are left out, their rule there is not known; not tried in a client. Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/bosses/dagannothkings/Echo.DagannothKings.js",
-    "server/tests/echo-combat-achievement-fights.test.cjs"
-  ]
-}

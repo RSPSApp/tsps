@@ -1,9 +1,0 @@
-{
-  "item": "World, NPCs & transport/Object interactions",
-  "note": "2026-12-27, branch fix/lumbridge-axe-logs: logs with a bronze axe on them give it (Take-axe), stand empty for 49 ticks and refuse a player with an axe (rsprox 226/1695, 241/911405); the two ground axes beside the Lumbridge farms' logs are removed. Verified by server/tests/scenery-take.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/objects/SceneryTake.plugin.js",
-    "server/plugins/objects/data/take-from.json",
-    "server/tests/scenery-take.test.cjs"
-  ]
-}

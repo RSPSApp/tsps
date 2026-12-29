@@ -1,5 +1,0 @@
-{
-  "item": "Consumables/Potions",
-  "note": "2026-12-28, fix/surge-potion-rules: a surge potion's wait ends on entering and leaving a Fortis Colosseum run, and stands still between Colosseum and Inferno waves and between Doom of Mokhaiotl's delve levels. In a PvP area the special attack energy comes six ticks after the drink, and not at all more than 15 tiles away. Source: Wiki, Surge potion, with its 29 May 2025 update; no recording shows these. Missing: the raids (their resets and the Theatre of Blood's pause). Task statuses unchanged. Verification: see PR.",
-  "implementedIn": []
-}

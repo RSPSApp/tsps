@@ -1,9 +1,0 @@
-{
-  "item": "World, NPCs & transport/Spell teleports",
-  "note": "2026-12-28, branch fix/long-teleport-cast-interruptions: until tick 21, the home and minigame teleports' cast ends when a window opens or closes (rsprox 240/911370 t7348), when a quest's journal or overview opens (240/911348 t1756, t1820 and t1835) and when the player uses a spell or an item on an inventory item, drags an inventory item or takes a worn item off (osrs-docs, Queues). It went on beside each. The world map still leaves it alone (241/911458), and so do the other floaters, for which no recording was found. Verified by server/tests/teleport-ends-actions.test.cjs. Not tried in a live client. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/combat/HomeTeleportSequence.js",
-    "server/plugins/combat/HomeTeleports.plugin.js",
-    "server/tests/teleport-ends-actions.test.cjs"
-  ]
-}

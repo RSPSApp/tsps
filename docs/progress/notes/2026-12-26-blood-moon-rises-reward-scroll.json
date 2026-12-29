@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Blood Moon Rises",
-  "note": "2026-12-26, branch fix/quest-reward-scrolls: the completion scroll lists The Sunspear, Access to Vampyrium, then A Tome of Experience, in live's order (the tome was first). Verified by server/tests/quest-scroll-reward-order.test.cjs. Not tested in game.",
-  "implementedIn": [
-    "server/tests/quest-scroll-reward-order.test.cjs"
-  ]
-}

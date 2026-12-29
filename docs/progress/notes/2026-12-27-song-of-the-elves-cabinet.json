@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Song of the Elves",
-  "note": "2026-12-27, branch parity/quests-elena-cabinet: Elena's cabinet in East Ardougne answers a Search outside the quest's chapter of her escape with \"You search the cabinet but find nothing of interest.\" (rsprox 242/900272 tick 398). In that chapter it asks \"Which would you like to take?\", shows the chemical taken in an item box and plays one line for it, not two (rsprox 236/911323 ticks 1503-1511). Another clear liquid taken after Elena has hers no longer undoes the hand-over. Verified by server/tests/song-of-the-elves-cabinet.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/song-of-the-elves-cabinet.test.cjs"
-  ]
-}

@@ -1,8 +1,0 @@
-{
-  "item": "Quests/While Guthix Sleeps",
-  "note": "2026-12-27, branch fix/wgs-light-beam: the rose-tinted lens's light beam plays as recorded (rsprox 226/01698): the animation, eight flashes with their sounds, the glowing seed and the box without a continue, and the seed is enriched 8 ticks later. Verified by server/tests/wgs-seed-beam.test.cjs. Not looked at in a running client. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/wgs/Fellowship.WhileGuthixSleeps.js",
-    "server/tests/wgs-seed-beam.test.cjs"
-  ]
-}

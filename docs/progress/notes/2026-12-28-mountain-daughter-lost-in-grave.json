@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Mountain Daughter",
-  "note": "2026-12-28, fix/mountain-daughter-lost-in-grave: Brundt replaced the safety guarantee, and the Kendal's lair gave a second corpse of Asleif, while the first was still in the player's grave or at Death's Office: both looked in the inventory and bank only. They now use the quests' shared check (`OwnedItems.Quests.js`), as the necklace already did in its own copy of it, which is gone. One dropped on the ground can still be replaced, as before. What Svidi is told is unchanged. Verified by the `mountain-daughter*` test files: 149 passed, 0 failed, on 1a6da43b23 with this fix and other separate ones, one of them in the same file (the tall tree takes swamp paste). Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/MountainDaughter.Quest.js",
-    "server/tests/mountain-daughter-safety-guarantee.test.cjs",
-    "server/tests/mountain-daughter-kendal.test.cjs"
-  ]
-}

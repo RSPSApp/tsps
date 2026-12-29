@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Thieving",
-  "note": "2026-12-28, branch fix/pickpocket-after-attack: a pickpocket clicked within three ticks of the player's own attack does nothing, until something hits them, where it was attempted and could succeed. Sources: rsprox 241/911456 ticks 2199-2202 and 241/900064 ticks 246-250 (no line and no attempt, then the combat refusal on the tick of the first hit on the player); Leagues V recording 227/910396 ticks 2149-2151 agrees. Not known: what live does after the third tick when nothing hits the player. Verified by server/tests/thieving-pickpocket.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/thieving/Pickpocket.Thieving.js",
-    "server/tests/thieving-pickpocket.test.cjs"
-  ]
-}

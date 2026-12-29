@@ -1,8 +1,0 @@
-{
-  "item": "Clues, achievements & collections/Combat achievements",
-  "note": "2026-12-27, branch fix/praying-to-the-gods-shared-dose: a dose of a prayer-restoring potion from Stat Restore Pot Share, given or taken, starts Praying to the Gods over (Wiki: Praying to the Gods). Verified by server/tests/chaos-boss-combat-achievements.test.cjs and server/tests/lunar-potion-share.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/achievements/combatachievements/tasks/ChaosFanatic.CombatAchievements.js",
-    "server/plugins/items/Potions.plugin.js"
-  ]
-}

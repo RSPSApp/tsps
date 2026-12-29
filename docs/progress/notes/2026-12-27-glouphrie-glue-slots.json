@@ -1,5 +1,0 @@
-{
-  "item": "Quests/The Eyes of Glouphrie",
-  "note": "2026-12-27, branch fix/glouphrie-glue-slots. Mixing magic glue consumes the selected powder and sap. https://rsprox.com/recordings/0854cee583594b4780c42e46a87c517e/?from=2023&to=2033#t2031 shows glue in powder slot 0 with sap in 9. https://rsprox.com/recordings/dcbee9961a27437eb608e8d6c704ae2d/?from=1580&to=1592#t1590 shows glue in sap slot 6 with powder in 8. Spare ingredients tested locally. Earlier gaps and live clients unchecked. Task statuses unchanged, including the third task still in progress.",
-  "implementedIn": ["server/plugins/quests/quests/EyesOfGlouphrie.Quest.js", "server/tests/eyes-of-glouphrie-repair.test.cjs"]
-}

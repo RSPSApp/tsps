@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Dragon Slayer II",
-  "note": "2026-12-28, branch fix/dragon-slayer-ii-named-bob: the cat's lines answer only for the cat, and Sarah Corvo's only for Sarah Corvo. From the dream chapter on they answered for every NPC named Bob or Sarah, so a Mahogany Homes contract at Bob's could not be handed in. Verified by server/tests/mahogany-homes-contract-work.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/mahogany-homes-contract-work.test.cjs"
-  ]
-}

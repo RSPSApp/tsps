@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Fairytale II - Cure a Queen",
-  "note": "2026-12-27, branch parity/quests-gorak-cloud-banks (PR #10832): the Gorak Plane's cloud banks have their Enter-cloud. The inner rim lets the player through into the ring of cloud and back (rsprox 227/910356 t7853-7860, Leagues, agreeing with the Wiki) or doesn't yield to them; the outer rim leaves them lost elsewhere in the ring (t7875-7884). Not recorded: the way back in, a failed try, and how live picks the tile. Verified by server/tests/gorak-plane-clouds.test.cjs and in game; details in docs/gorak-plane.md. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/areas/GorakPlane.plugin.js",
-    "server/tests/gorak-plane-clouds.test.cjs"
-  ]
-}

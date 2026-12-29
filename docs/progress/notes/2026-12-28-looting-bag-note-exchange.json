@@ -1,9 +1,0 @@
-{
-  "item": "Economy, trading & banking/Banks & tabs",
-  "note": "2026-12-28, fix/looting-bag-note-exchange: Using a looting bag note on a banker, bank booth or bank chest did nothing useful. It now becomes a looting bag, as the [Wiki](https://oldschool.runescape.wiki/w/Looting_bag_note) says, in the same way as the rune pouch note. A player who already has a bag, carried or banked, keeps the note. Verified by the bank booth, bank note, looting bag and item inspect test files: 65 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/objects/BankBooths.plugin.js",
-    "docs/item-inspects.md",
-    "server/tests/rune-pouch-note.test.cjs"
-  ]
-}

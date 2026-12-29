@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Shadow of the Storm",
-  "note": "2026-12-29, branch fix/agrith-shadow-quick: the existing underground rockfall timer resumes on login during the storm, stays single across repeated login notifications, and cancels on zone exit or logout. Focused real-player tests cover boundaries, damage and task cleanup. The existing random interval distribution is unchanged and exact live timing parity remains unverified; task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/ShadowOfTheStorm.Quest.js",
-    "server/tests/shadow-of-the-storm-stairs.test.cjs"
-  ]
-}

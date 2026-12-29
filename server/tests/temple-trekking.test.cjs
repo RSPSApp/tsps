@@ -143,6 +143,27 @@ test('each undead lumberjack has a 25% outfit-piece chance, capped at one per en
   assert.equal(capped.drops.some((d) => outfitIds.includes(d.itemId)), false, 'no second piece in one encounter');
 });
 
+test("the trail-end signs list this world's completed treks in each direction", () => {
+  const Signs = require('../plugins/minigames/templetrekking/Signs.TempleTrekking');
+  const read = (id) => {
+    const sent = [];
+    const event = { object: { getId: () => id }, player: { sendMessage: (m) => sent.push(m) }, handled: false };
+    Signs.readSign(event);
+    return { sent, handled: event.handled };
+  };
+  Signs.noteCompletion('ramble');
+  Signs.noteCompletion('ramble');
+  Signs.noteCompletion('temple');
+  Signs.noteCompletion('nowhere');
+  assert.deepEqual(read(Signs.RESCUED_SIGN), {
+    sent: [`A total of ${Signs.completed.ramble} souls have been rescued from Burgh de Rott.`], handled: true,
+  });
+  assert.deepEqual(read(Signs.SOLDIERS_SIGN), {
+    sent: [`A total of ${Signs.completed.temple} soldiers of fortune have been escorted to Burgh de Rott to fight against the Vampyric hordes.`], handled: true,
+  });
+  assert.deepEqual(read(99999), { sent: [], handled: false }, "other signs are not ours");
+});
+
 test('each follower is on the side its direction starts from, with a token per route', () => {
   for (const direction of ['temple', 'ramble']) {
     const followers = Common.data.followers.filter((entry) => entry.direction === direction);

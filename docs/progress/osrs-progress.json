@@ -74674,13 +74674,12 @@
               {
                 "id": "signs",
                 "name": "Signs counting escorts",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "OSRS Wiki \"Mechanics\": sign at each end; no code"
-                ]
+                "uncovered": [],
+                "notes": "Both trail-end signs are readable: the Burgh de Rott gate sign (23275) lists souls rescued from Burgh (ramble completions) and the Paterdomus sign (23276) lists soldiers escorted to Burgh (temple completions), each a world total since the last server restart as the Wiki states. Implemented 2026-12-29 and verified by server/tests/temple-trekking.test.cjs."
               },
               {
                 "id": "death",

@@ -9,6 +9,8 @@ const { test, before, beforeEach } = require("node:test");
 const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 const { PluginManager } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
 const { World } = require("../dist/game/World");
 const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
 const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects");
@@ -238,19 +240,42 @@ test("a shutdown after the glow ends leaves the restored stones alone and permit
   assert.ok(player.getLocation().getY() > 3660);
 });
 
+function rider() {
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setRegistered(true);
+  p.setLocation(new core.Location(3156, 3620, 0));
+  players.push(p);
+  return p;
+}
+
+for (const [window, uid, group] of [["level-up", (162 << 16) | 568, 233], ["main interface", (161 << 16) | 16, 187]]) {
+  test(`a ${window} opened after tick 11 stays open through the pad landing`, () => {
+    const player = rider();
+    const sender = player.getPacketSender();
+    T.activate(player, 0, 1, true);
+    tick(11);
+    assert.equal(player.getAnimation().getId(), 3945);
+    if (group === 233) sender.sendChatboxInterface(233);
+    else sender.sendSubInterface(uid, group, 0);
+    const replacement = sender.getSubInterfaceAt(uid);
+    assert.equal(replacement.groupId, group);
+    player.performAnimation(new core.Animation(828, core.Priority.HIGH));
+    sender.sendVarbit(12393, 1);
+    tick(1);
+    assert.equal(player.getLocation().getY(), 3620);
+    tick(1);
+    const at = player.getLocation();
+    assert.ok(at.getX() >= 3226 && at.getX() <= 3228 && at.getY() >= 3666 && at.getY() <= 3668);
+    assert.equal(sender.getSubInterfaceAt(uid), replacement);
+    assert.equal(player.getAnimation().getId(), 828);
+    assert.equal(sender.getVarbit(12393), 1);
+  });
+}
+
 test("the portal animates each traveller at 11 and clears only its own effects at 13", () => {
-  const { Player } = require("../dist/game/entity/impl/player/Player");
-  const { PlayerSession } = require("../dist/net/PlayerSession");
-  function rider() {
-    const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
-    const p = new Player(new PlayerSession(channel));
-    p.setRegistered(true);
-    p.setLocation(new core.Location(3156, 3620, 0));
-    players.push(p);
-    return p;
-  }
   const stays = rider(), stepsOff = rider(), blocked = rider(), moved = rider();
-  const covered = rider();
+  const covered = rider(), returned = rider();
   const busy = (p) => p.getPacketSender().getVarbit(12393);
   T.activate(stays, 0, 1, true);
   tick(10);
@@ -270,7 +295,8 @@ test("the portal animates each traveller at 11 and clears only its own effects a
   const sender = blocked.getPacketSender();
   const { baseVar, startBit } = core.CacheDefinitions.getVarbit(12393);
   sender.sendConfig(baseVar, sender.getVarp(baseVar) | (1 << startBit));
-  moved.moveTo(moved.getLocation().clone());
+  moved.setTeleporting(true);
+  returned.moveTo(returned.getLocation().clone());
   tick(1);
   assert.equal(busy(stays), 1);
   tick(1);
@@ -282,7 +308,8 @@ test("the portal animates each traveller at 11 and clears only its own effects a
   assert.equal(busy(blocked), 1);
   for (const p of [stepsOff, blocked, moved]) assert.equal(p.getLocation().getY(), 3620);
   assert.equal(busy(moved), 0);
-  assert.equal(covered.getLocation().getY(), 3620);
+  assert.ok(returned.getLocation().getY() > 3660);
+  assert.ok(covered.getLocation().getY() > 3660);
   assert.equal(covered.getPacketSender().getSubInterfaceAt(modal), replacement);
   assert.equal(busy(covered), 0);
 });
@@ -304,4 +331,16 @@ test("Tele Block refuses activation before the stones change", () => {
   assert.equal(T.active.size, 0);
   assert.deepEqual(locs, []);
   assert.match(blocked.log[0], /teleport block.*1 minute, 40 seconds/);
+});
+
+test("Tele Block still allows saving a destination at Wilderness stones", () => {
+  const player = rider();
+  const timer = player.getCombat().getTeleblockTimer();
+  timer.start(60);
+  handlers.Obelisk["Set Destination"]({ player, objectId: LEVEL_13 });
+  assert.equal(player.getInterfaceId(), 187);
+  tick(1);
+  T.chooseDestination({ player, groupId: 187, childId: 3, action: 1 });
+  assert.equal(player.getAttribute("wilderness-obelisks:destination"), 2);
+  assert.equal(timer.finished(), false);
 });

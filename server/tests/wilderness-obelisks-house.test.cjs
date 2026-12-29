@@ -165,6 +165,35 @@ test("Teleport to destination needs the hard diary and a choice, then goes to th
   assert.ok(onPad(player.getLocation(), [3154, 3618]), `on level 13's pad, at ${player.getLocation()}`);
 });
 
+test("Tele Block still allows saving a destination at the house obelisk", () => {
+  const { player } = housePlayer("blockedmenu");
+  const timer = player.getCombat().getTeleblockTimer();
+  timer.start(60);
+  handlers.Obelisk["Set destination"]({ player, objectId: HOUSE_OBELISK });
+  assert.equal(player.getInterfaceId(), 187);
+  tick(1);
+  T.chooseDestination({ player, groupId: 187, childId: 3, action: 0 });
+  assert.equal(player.getAttribute("wilderness-obelisks:destination"), 1);
+  assert.equal(timer.finished(), false);
+});
+
+for (const option of ["Activate", "Teleport to destination"]) {
+  test(`house ${option} clears Tele Block before entering the Wilderness`, (t) => {
+    t.mock.method(Math, "random", () => 0.7);
+    const { player } = housePlayer("blockedtrip");
+    player.setAttribute("wilderness-obelisks:destination", 1);
+    const timer = player.getCombat().getTeleblockTimer();
+    timer.start(60);
+    handlers.Obelisk[option]({ player, objectId: HOUSE_OBELISK });
+    assert.equal(player.getInterfaceId(), WARNING);
+    assert.equal(timer.finished(), true);
+    assert.equal(answer(player, 1).handled, true);
+    tick(2);
+    assert.ok(onPad(player.getLocation(), option === "Activate" ? [2978, 3864] : [3154, 3618]));
+    assert.equal(landed.length, 1);
+  });
+}
+
 test("Don't go, or closing the warning, teleports nobody", () => {
   const { player } = housePlayer("pohobel3");
   handlers.Obelisk.Activate({ player, objectId: HOUSE_OBELISK });

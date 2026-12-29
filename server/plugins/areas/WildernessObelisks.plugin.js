@@ -211,8 +211,6 @@ function activate(player, index, to, chosen) {
     active.delete(index);
     try {
       for (const traveller of core.World.getPlayers()) {
-        const effect = activation.effects?.get(traveller);
-        if (effect && !stillHere(traveller, effect)) continue;
         carry(traveller, obelisk, data.obelisks[to], chosen);
       }
     } finally {
@@ -351,7 +349,8 @@ function current(player, group) {
     retire(player);
     return null;
   }
-  if (available(player) && owns(player, attempt) && !isTeleblocked(player)
+  if (available(player) && owns(player, attempt)
+      && (group === data.menu.interface || !isTeleblocked(player))
       && attempt.tile.equals(player.getLocation()) && player.getPrivateArea?.() === attempt.area
       && stillHere(player, attempt)) return attempt;
   retire(player);
@@ -382,7 +381,7 @@ function setDestination(event) {
   if (!hardDiary(player)) return player.sendMessage(data.messages.needsDiary);
   const { menu } = data;
   const sender = player.getPacketSender();
-  if (!available(player) || isTeleblocked(player)) return true;
+  if (!available(player)) return true;
   retire(player);
   sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]);
   player.setInterfaceId(menu.interface);
@@ -404,7 +403,7 @@ function teleportAllowed(player, to) {
 
 /** The house obelisk's option: the recorded warning screen, its answer taking the player to obelisk `to`. */
 function houseTeleport(player, to, chosen) {
-  if (!available(player) || isTeleblocked(player) || !teleportAllowed(player, to)) return true;
+  if (!available(player) || !teleportAllowed(player, to)) return true;
   retire(player);
   const { warning } = data.house;
   const sender = player.getPacketSender();

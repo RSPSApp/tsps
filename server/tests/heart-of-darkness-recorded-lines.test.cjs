@@ -29,7 +29,7 @@ before(async () => {
 });
 
 /** The two units over one fake player: every later() lands after its tick count, the packets are kept. */
-function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = [], holding = {} } = {}) {
+function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = [], holding = {}, freeSlots = 28 } = {}) {
   const sent = { varbits: [], sounds: [], shakes: [], projectiles: [], objectAnimations: [], messages: [], animations: [], xp: [], boxes: [], held: [], plays: [], damage: [], locs: [] };
   let pickaxe = { id: 1265 };
   const attrs = new Map(), items = new Map(), tasks = [];
@@ -40,7 +40,7 @@ function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = 
     attrs, items,
     getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
     getLocation: () => new core.Location(1606, 9631, 0), isRegistered: () => true,
-    getInventory: () => ({ getAmount: (id) => items.get(id) ?? 0, getFreeSlots: () => 28, deleteNumber(id, amount) { items.set(id, items.get(id) - amount); }, adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); } }),
+    getInventory: () => ({ getAmount: (id) => items.get(id) ?? 0, getFreeSlots: () => freeSlots, deleteNumber(id, amount) { items.set(id, items.get(id) - amount); }, adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); } }),
     sendMessage: (text) => sent.messages.push({ tick: now, text }),
     performAnimation: (animation) => sent.animations.push({ tick: now, id: animation.getId() }),
     getPacketSender: () => ({
@@ -288,4 +288,30 @@ test("after the second trial the medical box says the bandages are no longer nee
   assert.deepEqual(f.sent.boxes.map((box) => box.text), ["You no longer have any need for these bandages.", "You no longer have any need for these bandages."]);
   assert.equal(f.player.items.get(29884) ?? 0, 0);
   assert.deepEqual(prompts, []);
+});
+
+// RSProx 1695 tick 57930 (main game) and 1140 tick 177388: the first barrel click without a
+// pickaxe plays Itzla's remark, then the take box; a full pack gets the refusal mesbox instead.
+test("the pickaxe barrel: Itzla remarks first, then takes; full pack refuses with a mesbox", () => {
+  const take = (f) => f.handlers.Barrel["Take-pickaxe"]({ player: f.player, objectId: 54517, definition: { id: 54517 } });
+  const f = units({ stage: 58 });
+  assert.equal(take(f), true);
+  assert.deepEqual(f.sent.boxes, [
+    { type: "line", speaker: "Prince Itzla Arkan", text: "How are you with a pickaxe, iknami? I must confess, my own skills with one are rather poor." },
+    { type: "message", id: "hod-barrel-take", text: "You take a pickaxe from the barrel.", items: [1265] },
+  ]);
+  assert.equal(f.player.items.get(1265), 1);
+  f.sent.boxes.length = 0;
+  assert.equal(take(f), true);
+  assert.deepEqual(f.sent.boxes.map((box) => box.text), ["You search the barrel, but find nothing of interest."],
+    "holding a pickaxe, no remark repeats");
+
+  const full = units({ stage: 58, freeSlots: 0 });
+  assert.equal(take(full), true);
+  assert.deepEqual(full.sent.boxes.map((box) => box.text), [
+    "How are you with a pickaxe, iknami? I must confess, my own skills with one are rather poor.",
+    "You don't have enough room to take a pickaxe.",
+  ]);
+  assert.equal(full.player.items.get(1265) ?? 0, 0, "a full pack takes nothing");
+  assert.deepEqual(full.sent.messages, [], "no plain free-space message");
 });

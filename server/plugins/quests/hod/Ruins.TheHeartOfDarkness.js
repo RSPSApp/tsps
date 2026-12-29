@@ -155,11 +155,22 @@ module.exports = function ruins(shared) {
   }
   function answerCondition() { return null; }
 
+  const BARREL_LINE = 'How are you with a pickaxe, iknami? I must confess, my own skills with one are rather poor.';
+
   function barrel({ player, objectId, definition }) {
     if ((objectId ?? definition?.id) !== BARREL || stage(player) < S.RUINS) return false;
     if (held(player, PICKAXE)) { box(player, 'You search the barrel, but find nothing of interest.'); return true; }
-    if (player.getInventory().getFreeSlots() < 1) { player.sendMessage('You need some free inventory space.'); return true; }
-    player.getInventory().adds(PICKAXE, 1); box(player, 'You take a pickaxe from the barrel.', [PICKAXE]); return true;
+    // RSProx 1695 (t57930) and 1140 (t177388): Itzla remarks on the pickaxe first, then the
+    // take (or the full-pack refusal) box; a later click in 1140 goes straight to the box.
+    const first = !state(player).barrelRemarked;
+    if (first) change(player, { barrelRemarked: true });
+    const full = player.getInventory().getFreeSlots() < 1;
+    if (!full) player.getInventory().adds(PICKAXE, 1);
+    const boxStep = full
+      ? { type: 'message', id: 'hod-barrel-full', text: "You don't have enough room to take a pickaxe." }
+      : { type: 'message', id: 'hod-barrel-take', text: 'You take a pickaxe from the barrel.', items: [PICKAXE] };
+    play(player, NPC.ITZLA, V.AGAIN, () => [...(first ? [{ type: 'line', speaker: 'Prince Itzla Arkan', text: BARREL_LINE }] : []), boxStep]);
+    return true;
   }
 
   function bestPickaxe(player) {

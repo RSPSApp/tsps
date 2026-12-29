@@ -1,0 +1,8 @@
+{
+  "item": "Economy, trading & banking/Shops",
+  "note": "2026-12-28, branch fix/mermaid-tears-shop-unit: shops paid in mermaid's tears now name the currency as live does (\"Merfolk trident: currently costs 400 mermaid tears.\", rsprox 712), instead of falling back to \"400 x Mermaid's tear.\"; the too-few line reads \"You don't have enough mermaid tears.\" Verified: see PR. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/Shopkeepers.plugin.js",
+    "server/tests/shops.test.cjs"
+  ]
+}

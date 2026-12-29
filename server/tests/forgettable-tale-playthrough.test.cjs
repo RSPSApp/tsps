@@ -113,9 +113,17 @@ async function cross(f, { group, rides, out }, picks = []) {
   await click(f, 8924, [1864, 4957], picks);
 }
 
-for (const [name, breaks] of [["the quest from start to end, each click once", null], ...Object.entries(BREAKS).map(([kind, open]) => [`${kind} just as each step is taken: the quest goes on without a second click or a login`, open])]) test(name, async (t) => {
+/** The hooks of a server stop, and the world going on: a stop whose saves fail is called off. */
+const stopCalledOff = () => h.PM.emitServerShutdown({ timestamp: Date.now() });
+const EVERY_TICK = "a server stop called off on every tick of the quest: it goes on to its end";
+for (const [name, breaks] of [["the quest from start to end, each click once", null], [EVERY_TICK, null], ...Object.entries(BREAKS).map(([kind, open]) => [`${kind} just as each step is taken: the quest goes on without a second click or a login`, open])]) test(name, async (t) => {
   const f = h.actor(t, { at: [2826, 10214, 0], stage: 0, done: ["giant_dwarf", "fishing_contest"], attributes: { "quest.giant_dwarf.company": 3 } });
   f.breaks = breaks;
+  if (name === EVERY_TICK) {
+    const { tick } = h;
+    h.tick = (actor) => { stopCalledOff(); tick(actor); };
+    t.after(() => { h.tick = tick; });
+  }
   for (const skill of ["COOKING", "FARMING"]) f.player.getSkillManager().setMaxLevels(h.core.Skill[skill], 30).setCurrentLevel(h.core.Skill[skill], 30, false);
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
   h.PM.emitCustomEvent("player:bootstrap-complete", { player: f.player });
@@ -207,4 +215,21 @@ for (const [name, breaks] of [["the quest from start to end, each click once", n
   await settle(f);
   stage(18);
   assert.equal(amount(f, I.DWARVEN_STOUT_M_), 2);
+});
+
+test("a server stop called off at each tick of the ride into the tunnel: the player is in it, free, and plays on", async (t) => {
+  for (let when = 0; when <= 34; when++) {
+    const f = h.actor(t, { at: [2919, 10165, 0], stage: 12, done: ["giant_dwarf"], attributes: { "quest.forgettable_tale.boarding": true } });
+    h.PM.emitCustomEvent("player:bootstrap-complete", { player: f.player });
+    h.ticks(f, 3);
+    await h.dispatch(f, { type: "object_option", id: 7028, x: 2919, y: 10164, clickType: 1 });
+    h.ticks(f, when);
+    const riding = f.player.getMovementQueue().isMovementBlocked() || h.stage(f) === 13;
+    stopCalledOff();
+    h.ticks(f, 36);
+    assert.deepEqual([h.stage(f), at(f), f.player.getMovementQueue().isMovementBlocked()], [13, START, false], `stopped at ${when}, ${riding ? "riding" : "not yet riding"}: ${JSON.stringify(f.messages.slice(-2))}`);
+    await settle(f);
+    await click(f, 8879, [1862, 4954]);
+    assert.deepEqual([amount(f, GREEN), amount(f, YELLOW)], [1, 1], `the box, after a stop at ${when}`);
+  }
 });

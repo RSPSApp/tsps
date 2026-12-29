@@ -1295,6 +1295,11 @@ module.exports = function registerAKingdomDividedQuest(api) {
     const stage = stageOf(player);
 
     if (MARTIN_STORY_IDS.has(npcId)) {
+      if (npcId === NpcIdentifiers.MARTIN_HOLT_3 && stage >= STAGE_MEETING && stage < STAGE_ACCORD &&
+        helpedValue(player, "lovakengj") < HELPED_TASK_STARTED.lovakengj) {
+        event.handled = true;
+        return true;
+      }
       const variant = martinVariant(player);
       if (!variant) return false;
       if (stage === STAGE_SETTLEMENT) {
@@ -1594,8 +1599,14 @@ module.exports = function registerAKingdomDividedQuest(api) {
         }
       }
       if (text.includes("Evil only triumphs when the good do nothing") && stage >= STAGE_MEETING && stage < STAGE_ACCORD) {
-        player.setAttribute(MARTIN_PRISON_ATTRIBUTE, 1);
-        sendHelped(player, "lovakengj");
+        event.before = () => {
+          const currentStage = stageOf(player);
+          if (currentStage < STAGE_MEETING || currentStage >= STAGE_ACCORD ||
+            helpedValue(player, "lovakengj") < HELPED_TASK_STARTED.lovakengj ||
+            countAttribute(player, MARTIN_PRISON_ATTRIBUTE)) return;
+          player.setAttribute(MARTIN_PRISON_ATTRIBUTE, 1);
+          sendHelped(player, "lovakengj");
+        };
         return;
       }
       if (text.includes(MARTIN_ARRESTS_TEXT) && stage >= STAGE_MEETING && stage < STAGE_ACCORD) {

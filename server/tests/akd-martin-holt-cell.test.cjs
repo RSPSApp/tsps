@@ -14,8 +14,8 @@ before(() => h.setup([[1434, 9946], [1496, 3557]], { definitions: true }));
 after(() => h.teardown());
 
 /** At the meeting, sent to Martin by Commander Fullore. The login sends the House's varbit, which Quest Helper reads. */
-async function sentToMartin(t, at) {
-  const f = h.actor(t, { stage: 122, at, attributes: { "quest.a_kingdom_divided.recruited": 31, [HELPED]: 6 } });
+async function sentToMartin(t, at, helped = 6, stage = 122) {
+  const f = h.actor(t, { stage, at, attributes: { "quest.a_kingdom_divided.recruited": 31, [HELPED]: helped } });
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
   await h.dispatch(f, { type: "interface_close" }); // the login's welcome screen
   return f;
@@ -32,7 +32,7 @@ const corridorCases = [
   [[1437, 9947, 0], MARTIN_SPAWN],
   [[1438, 9946, 0], MARTIN_SPAWN],
   [[1440, 9950, 0], MARTIN_SPAWN],
-  [[1437, 9946, 0], [1432, 9946, 0]],
+  [[1437, 9946, 0], [1432, 9945, 0]],
   [[1440, 9950, 0], [1433, 9947, 0]],
 ];
 
@@ -49,6 +49,58 @@ for (const [at, martinAt] of corridorCases) {
     assert.ok(f.player.getLocation().getX() >= 1437, "the player stays outside the cell");
   });
 }
+
+for (const helped of [0, 5]) {
+  test(`Martin withholds the passphrase before Fullore sends the player (favour ${helped})`, async (t) => {
+    const f = await sentToMartin(t, [1437, 9946, 0], helped);
+    const martin = h.spawn(f, MARTIN, [1433, 9946, 0]);
+    const before = f.player.getPacketSender().getVarbit(LOVAKENGJ_VARBIT);
+    const said = await h.converse(f, () => click(f, martin));
+    assert.ok(!said.some((line) => line.includes("Evil only triumphs")), said.join("\n"));
+    assert.equal(f.player.getAttribute(TOLD) ?? 0, 0);
+    assert.equal(f.player.getPacketSender().getVarbit(LOVAKENGJ_VARBIT), before);
+  });
+}
+
+test("the earlier Legless Faun conversation is still available", async (t) => {
+  const f = await sentToMartin(t, [1437, 9946, 0], 0, 76);
+  const martin = h.spawn(f, MARTIN, MARTIN_SPAWN);
+  await click(f, martin);
+  assert.match(h.shown(f)?.text ?? "", /Now this is more like it!/);
+  assert.equal(f.player.getAttribute(TOLD) ?? 0, 0);
+});
+
+test("the prison conversation records the passphrase when Martin says it", async (t) => {
+  const f = await sentToMartin(t, [1437, 9946, 0]);
+  const martin = h.spawn(f, MARTIN, [1433, 9946, 0]);
+  const jorra = h.spawn(f, JORRA, JORRA_SPAWN);
+  const before = jorra.getContentId(f.player);
+  const assertWaiting = () => {
+    assert.equal(f.player.getAttribute(TOLD) ?? 0, 0);
+    assert.equal(f.player.getPacketSender().getVarbit(LOVAKENGJ_VARBIT), 4);
+    assert.equal(jorra.getContentId(f.player), before);
+  };
+
+  await click(f, martin);
+  assert.equal(h.shown(f)?.text, "Martin!");
+  assertWaiting();
+  await h.dispatch(f, { type: "interface_close" });
+  assert.equal(h.shown(f), null);
+  assertWaiting();
+
+  await click(f, martin);
+  assert.equal(h.shown(f)?.text, "Martin!");
+  for (let i = 0; i < 30 && h.shown(f) && !h.shown(f).text.includes("Evil only triumphs"); i++) {
+    assertWaiting();
+    await h.continueLine(f);
+  }
+  assert.match(h.shown(f)?.text ?? "", /Evil only triumphs/);
+  assert.equal(f.player.getAttribute(TOLD), 1);
+  assert.equal(f.player.getPacketSender().getVarbit(LOVAKENGJ_VARBIT), 6);
+  assert.notEqual(jorra.getContentId(f.player), before);
+  await h.dispatch(f, { type: "interface_close" });
+  assert.equal(f.player.getAttribute(TOLD), 1);
+});
 
 test("after the talk Jorra is in the Graveyard of Heroes and takes the passphrase", async (t) => {
   const f = await sentToMartin(t, [1437, 9946, 0]);

@@ -151,3 +151,33 @@ test('each follower is on the side its direction starts from, with a token per r
     assert.deepEqual(Object.keys(Common.data.directions[direction].tokens), ['1', '2', '3']);
   }
 });
+
+test('a revealed ghast keeps to the player: stuck or follower-targeted, it never switches to the follower', () => {
+  const Combat = require('../plugins/minigames/templetrekking/Combat.TempleTrekking');
+  Common.init({
+    core: {
+      CombatFactory: { getMethod: () => ({}) },
+      CombatRange: { canReach: () => false },
+      RegionManager: { canMove: () => false },
+    },
+    emitCustomEvent() {},
+  });
+  const ghastId = Common.data.events.ghasts.npcs[0];
+  const player = { name: 'player' };
+  const follower = { name: 'follower', isRegistered: () => true, getHitpoints: () => 50 };
+  const ghast = (current, stuckTicks = 0) => {
+    const attacks = [];
+    const npc = {
+      __trekRevealed: true, __trekReadyAt: 0, __trekStuckTicks: stuckTicks, __trekLastX: 12, __trekLastY: 10,
+      getId: () => ghastId, isRegistered: () => true, getHitpoints: () => 50,
+      getLocation: () => ({ getX: () => 12, getY: () => 10, getZ: () => 0 }),
+      getSize: () => 1,
+      getCombat: () => ({ getTarget: () => current, attack: (t) => attacks.push(t) }),
+    };
+    Combat.tickCombat({ tickCount: 100, player, npc: follower }, { monsters: new Set([npc]) });
+    return attacks;
+  };
+  assert.deepEqual(ghast(follower), [player], 'revealed ghast leaves the follower for the player');
+  assert.deepEqual(ghast(player, 999), [player], 'stuck revealed ghast stays on the player');
+  assert.equal(ghast(follower)[0], player);
+});

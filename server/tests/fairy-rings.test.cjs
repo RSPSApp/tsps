@@ -635,6 +635,22 @@ test("an invalid code: the same outcome at the ring being used (Wiki, Fairy ring
   assert.ok(!(f.p.getAttribute(T.USED_CODES_ATTRIBUTE) ?? "").includes(invalid), "not in the travel log");
 });
 
+// Wiki (Fairy ring, citing Mod Ash): AJS penguin, AKQ grey chinchompa, BIQ/DLQ jackal, DIP
+// unattackable Abyssal Sire spawn, CLR unattackable small ninja monkey, DLR badger, DIQ servant.
+test("the special rings map to their Wiki stowaway creatures and cache ids", () => {
+  const expected = new Map([["AJS", 2063], ["AKQ", 2910], ["BIQ", 4185], ["DLQ", 4185], ["DIP", 5917], ["CLR", 1462], ["DLR", 2126]]);
+  for (const [code, id] of expected) {
+    assert.equal(T.stowawayIdFor(null, { code }), id, code);
+    const npc = CacheDefinitions.getNpc(id);
+    assert.ok(npc && npc.name, `${code}: ${id} is a cache NPC`);
+  }
+  assert.equal(CacheDefinitions.getNpc(5917).actions.filter(Boolean).length, 0, "the Abyssal Sire spawn is unattackable");
+  assert.equal(CacheDefinitions.getNpc(1462).actions.filter(Boolean).length, 0, "the small ninja monkey is unattackable");
+  assert.equal(T.stowawayIdFor(null, { code: "DIQ", house: { servant: 225 } }), 225, "the player's hired servant");
+  assert.equal(T.stowawayIdFor(null, { code: "DIQ", house: { servant: null } }), T.DEFAULT_SERVANT_ID, "a default servant without one");
+  for (const code of ["AIR", "AJR", "DKS"]) assert.equal(T.stowawayIdFor(null, { code }), null, `${code} has no stowaway`);
+});
+
 test("the rings' Zanaris, Configure and Last-destination options, as the cache names them, have handlers", () => {
   const options = T.ringOptions();
   // 29495: the common ring; 29560: Zanaris' ring (no Zanaris option).

@@ -1,0 +1,19 @@
+{
+  "item": "World, NPCs & transport/Fairy rings",
+  "note": "2026-12-28, branch fix/fairy-ring-stowaway-creatures: teleporting away from the special fairy rings now rolls the Wiki's 1/6 chance (also for a same-ring trip or invalid code) and brings the source ring's stowaway creature through on the tick after landing. It appears on the landing tile facing south, walks three tiles away over the next three ticks while facing the player, stops facing the player on tick 7, and is gone on tick 10. Recorded for DLR's badger 2126 and AJS's penguin 2063 (rsprox.com d53c688b ticks 3651-3661, 3701-3711, 3732-3742; e4097f31 ticks 4259-4269). AKQ, BIQ/DLQ, DIP and CLR use the Wiki's grey chinchompa 2910, jackal 4185, unattackable Spawn 5917 and small ninja monkey 1462; DIQ uses the player's hired POH servant (or Rick 221 when none is hired, ours) from Construction's fairy-ring reply. No public recording shows those six rings' creatures. Verified by server/tests/fairy-ring-stowaway-creatures.test.cjs and server/tests/fairy-rings.test.cjs. Also checked in game through the agent MCP on the worktree server: from AJS's ring to DLR, a penguin 2063 appeared on the landing tile on the tick after landing (tick 125), walked south-west on ticks 126-128, wandered back on 133-134 and was gone at tick 135, with no visual client capture. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "handle-world-state-edge-cases",
+        "removeUncovered": [
+          "On main: stowaway creatures are not implemented, so none comes through from AJS or DLR.",
+          "No public recording shows the creatures of AKQ, BIQ, DLQ, DIP, CLR and DIQ (Wiki). They are not built."
+        ],
+        "uncovered": [
+          "No public recording shows the creatures of AKQ, BIQ, DLQ, DIP, CLR or DIQ: their ids are the Wiki's and cache's, and DIQ's servant falls back to Rick (221) without a hired servant (ours)."
+        ],
+        "notes": "Stowaway creatures are implemented for the seven Wiki rings; the two recorded rings (DLR badger 2126, AJS penguin 2063) match the recording's spawn, walk, facing reset and despawn ticks."
+      }
+    ]
+  }
+}

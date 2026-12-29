@@ -1,0 +1,30 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-28, branch fix/crystal-ball-feel: changing an elemental staff at the study crystal ball (and the sphere/crystal of power) now plays the recorded feedback: a game message \"The staff feels very light|damp|heavy|hot for a moment.\" by the chosen element (Air/Water/Earth/Fire) with synth 2230, including when the staff already is that element (rsprox 2794, rev 229: t974, t2753, t2842, t2861). The refusals for the wrong staff tier or kind are unchanged. Verified: see PR. Task statuses are unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-client-feedback",
+        "state": "unverified",
+        "rsprox": [
+          {
+            "id": "229/2794",
+            "visibility": "public",
+            "revision": 229,
+            "captureDate": "2025-04-03",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Choosing an element at the crystal ball (13659) makes the staff feel a way with synth 2230: an air staff choosing Air feels light and stays air (t974); air->Water feels damp (t2753), Water->Earth heavy (t2842), Earth->Fire hot (t2861)."
+            ]
+          }
+        ],
+        "notes": "Staff element changes at the crystal ball give the recorded feel line and synth 2230 (rsprox 2794)."
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/plugins/skills/construction/Study.Construction.js",
+    "server/tests/construction-crystal-ball.test.cjs"
+  ]
+}

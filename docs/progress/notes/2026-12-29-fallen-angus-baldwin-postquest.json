@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Fallen from Grace",
+  "note": "2026-12-29, branch fix/angus-baldwin-postquest-talk: after completing Fallen from Grace, Angus and Baldwin now play their post-quest talks (Transcript:Angus / Transcript:Baldwin, 'after-completing-fallen-from-grace') when the quest stage is complete, instead of the generic fallback's pre-quest refusal lines (Angus turning his back, Baldwin ignoring the player). Wiki transcript evidence only; no recording of these talks was found. Verified by server/tests/fallen-from-grace-postquest.test.cjs (real dispatch talks). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/FallenFromGrace.Quest.js",
+    "server/tests/fallen-from-grace-postquest.test.cjs"
+  ]
+}

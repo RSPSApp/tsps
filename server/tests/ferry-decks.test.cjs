@@ -150,3 +150,16 @@ test("each recorded departure sends cue 171 for 4,500 ms", t => {
     h.ticks(f, 8);
   }
 });
+
+test("area music falls silent immediately before the short cue on each route", t => {
+  for (const [route, at] of routes) {
+    const f = traveller(t, at), session = f.player.getSession();
+    session.setCurrentMusicTrack(180);
+    const sent = t.mock.method(session, "sendClientPacket");
+    assert.ok(Voyages.travel(f.player, route));
+    const music = sent.mock.calls.map(call => call.arguments[0])
+      .filter(frame => frame[0] === encodePlaySong(0)[0] || frame[0] === encodePlayJingle(0)[0]);
+    assert.deepEqual(music.slice(-2), [encodePlaySong(147, SONG_NO_FADES), encodePlayJingle(171, 4500)], route);
+    h.ticks(f, 8);
+  }
+});

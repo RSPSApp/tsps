@@ -139,7 +139,7 @@ function createPlayer({ at = new Location(3046, 3236, 0), items = [], worn = [],
     sendSong: (id) => { sent.songs.push(id); return sender; },
     sendSoundEffect: (id) => { sent.sounds.push(id); return sender; },
     sendConfig: (id, value) => { sent.configs.set(id, value); return sender; },
-    sendJingle: (id) => { sent.jingles.push(id); return sender; },
+    sendJingle: (id, length, options) => { sent.jingles.push(id); sent.silenceFirst = options?.silenceFirst; return sender; },
     sendInterface: (id) => { sent.interfaces.push(id); return sender; },
     sendClientScript: (id, ...args) => { sent.scripts.push([id, ...args]); return sender; },
     sendInterfaceScript: (id, args) => { sent.scripts.push([id, ...args]); return sender; },
@@ -634,7 +634,7 @@ test("every loc trigger names a cache loc and existing routes", () => {
 test("Veos's ship fades with the sea's song and says where it sails as the player lands", () => {
   const player = createPlayer({ at: new Location(1826, 3691, 0) });
   click(player, "Cabin Boy Herbert", "Port Sarim");
-  assert.deepEqual(player.sent.songs, [147]);
+  assert.equal(player.sent.silenceFirst, true);
   assert.deepEqual(player.sent.jingles, [171]);
   tick(2);
   assert.equal(player.sent.messages.length, 0);

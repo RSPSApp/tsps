@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/black-mask-requirements.test.cjs
 // The black mask requires 20 Strength, 10 Defence and 40 Combat to
 // equip. The imbued entry (25276) carried the skill requirements but
-// not the combat requirement every sibling entry has, so a low-combat
+// not the combat requirement the unnoted ordinary masks (8901-8921)
+// and the imbued series (11774-11784) all carry, so a low-combat
 // player could wear it. Real dispatch: every plugin loaded, real
 // players, the real equip path.
 process.env.DISABLE_PLAYER_BOTS = "1";

@@ -9,9 +9,9 @@
     "aspects": [
       {
         "id": "connect-dialogue-animation-and-ui",
-        "state": "wiki-verified",
+        "state": "unverified",
         "rsprox": [],
-        "notes": "Wiki transcript (Transcript:Guard (Combat Training Camp)): crossbow-guard-normal, crossbow-guard-three-guard-near-ogre-cage and mace-guard variants. No capture mentions either post-quest line (rsprox_find over the indexed corpus: 0 matches for both). Kind by id: 1111 carries human walk anims (mace guard); 1112's only spawns are the three guards south of the ogre cage; 1113 is the other crossbow guard (1112/1113 cache definitions are otherwise identical)."
+        "notes": "Camp-guard-specific evidence only (broad aspect state unchanged): Wiki transcript (Transcript:Guard (Combat Training Camp)): crossbow-guard-normal, crossbow-guard-three-guard-near-ogre-cage and mace-guard variants. No capture mentions either post-quest line (rsprox_find over the indexed corpus: 0 matches for both). Kind by id: 1111 carries human walk anims (mace guard); 1112's only spawns are the three guards south of the ogre cage; 1113 is the other crossbow guard (1112/1113 cache definitions are otherwise identical)."
       }
     ]
   }

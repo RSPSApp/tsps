@@ -74,7 +74,7 @@ async function useOnHopper(f, itemId, kind, team = f.team) {
   f.c.processTurnPackets();
   core.TaskManager.processWalkTo(f.p.getIndex()); f.p.getMovementQueue().process();
 }
-function ticks(f, n = 1) { while (n-- > 0) { core.TaskManager.process(); core.ItemOnGroundManager.process(); f.p.getMovementQueue().process(); } }
+function ticks(f, n = 1) { while (n-- > 0) { core.TaskManager.process(); core.ItemOnGroundManager.process(); core.TaskManager.processWalkTo(f.p.getIndex()); f.p.getMovementQueue().process(); } }
 /** Everything for `bottles` bottles, and three burning boilers. */
 function stock(f, bottles) {
   for (const [kind, needed] of Object.entries(Common.BREW_REQUIRED)) f.state.hoppers[kind] = needed * bottles;
@@ -153,4 +153,49 @@ test('a bottle left on the belt also waits for one that started by itself', asyn
   ticks(f);
   assert.ok(f.state.bottle && f.state.bottle !== first);
   assert.deepEqual([lies(first), lies(f.state.bottle)], [false, true]);
+});
+
+/** Lay a bottle on the belt and click Take on it from beside it. */
+async function take(f) {
+  if (!f.state.bottle) f.game.completeBrew(f.team);
+  const [x, y, z] = Common.BASE[f.team].conveyor;
+  f.p.setLocation(new core.Location(x, y + (f.team === 'blue' ? 1 : -1), z));
+  const before = f.state.score;
+  await f.c.dispatch([{type:'ground_item_action',itemId:B.rum,x,y,option:'Take'}]);
+  f.c.processTurnPackets();
+  core.TaskManager.processWalkTo(f.p.getIndex()); ticks(f, 3);
+  return f.state.score - before;
+}
+/** How many bottles a player who put these in may take, each deposit through the hopper. */
+async function bottlesFor(t, ...puts) {
+  const f=actor(t);
+  for (const [kind, id, amount] of puts) {
+    standAt(f.p,'blue',kind);
+    for (let i=0;i<amount;i++) { f.inv.setItem(0,new core.Item(id,1)); await useOnHopper(f,id,kind); ticks(f, 2); }
+  }
+  let taken=0;
+  while (taken < 9 && await take(f)) taken++;
+  assert.ok(f.state.bottle, 'the one refused is still on the belt');
+  return taken;
+}
+
+test('a bottle can be taken for each share of the ingredients put in, and no more', async t => {
+  assert.equal(await bottlesFor(t), 0, 'nothing put in');
+  for (const [kind, id] of [['bark',B.bark],['sweetgrub',B.sweetgrubs],['bitternut',B.bitternut]])
+    assert.equal(await bottlesFor(t, [kind,id,2]), 2, `${kind}: one each`);
+  assert.equal(await bottlesFor(t, ['colour',B.blueWater,2]), 0);
+  assert.equal(await bottlesFor(t, ['colour',B.blueWater,3]), 1, 'recording 1849 tick 1299');
+  assert.equal(await bottlesFor(t, ['water',I.BUCKET_OF_WATER,4]), 0);
+  assert.equal(await bottlesFor(t, ['water',I.BUCKET_OF_WATER,5]), 1, 'recording 1849 tick 1389');
+  assert.equal(await bottlesFor(t, ['water',I.BUCKET_OF_WATER,25]), 3, 'the Wiki: 10, 10 and 5 buckets');
+});
+
+test('with water and other shares a bottle costs one of each, which gives the recorded 11 to 9', async t => {
+  const f=actor(t);
+  for (const [kind, amount] of [['bark',4],['sweetgrub',4],['bitternut',1],['colour',4],['water',7]]) f.game.deposit(f.p, kind, amount);
+  assert.equal(f.game.bottlesOwed(f.p), 11, 'recording 1849 tick 1666');
+  assert.equal(await take(f), 1);
+  assert.equal(f.game.bottlesOwed(f.p), 9, 'tick 2085');
+  assert.equal(await take(f), 1);
+  assert.equal(f.game.bottlesOwed(f.p), 8, 'ours: no water left, so one');
 });

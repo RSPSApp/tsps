@@ -329,8 +329,12 @@ function completeLap(player, course) {
   const reward = { player, course: course.key, count: 1, xp: course.lapBonus };
   pluginApi.emitCustomEvent("agility:lap-reward", reward);
   const laps = { ...getLaps(player) };
-  laps[course.key] = (laps[course.key] ?? 0) + Math.max(1, reward.count | 0);
-  player.setAttribute(LAPS_ATTRIBUTE, laps);
+  // Ape Atoll only tracks laps after Monkey Madness II (Wiki: Ape Atoll Agility Course).
+  const countsLap = course.key !== BOBAWU_COURSE || countsLapsFor(player);
+  if (countsLap) {
+    laps[course.key] = (laps[course.key] ?? 0) + Math.max(1, reward.count | 0);
+    player.setAttribute(LAPS_ATTRIBUTE, laps);
+  }
   const found = rollMarkOfGrace(player, course);
   if (reward.xp > 0) {
     addAgilityXp(player, reward.xp, course);
@@ -343,7 +347,7 @@ function completeLap(player, course) {
   if (course.diaryTask) {
     pluginApi.emitCustomEvent("diary:task", { player, ...course.diaryTask });
   }
-  if (!player.getAttribute(LAP_COUNTER_OFF_ATTRIBUTE)) {
+  if (countsLap && !player.getAttribute(LAP_COUNTER_OFF_ATTRIBUTE)) {
     player.sendMessage(`Your ${course.name} lap count is: <col=ff0000>${laps[course.key]}</col>.`);
   }
   resetProgressVarbits(player, course);

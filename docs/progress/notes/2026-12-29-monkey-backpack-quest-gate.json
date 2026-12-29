@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Monkey Madness II",
+  "note": "2026-12-29, branch fix/monkey-backpack-quest-gate: Ape Atoll lap totals now advance only after canonical Monkey Madness II completion, including automatic quest completions. This supersedes the earlier note that pre-quest laps count. Follows the OSRS Wiki Ape Atoll Agility Course monkey backpacks requirement. Course XP and lap events remain available; saved totals and owned monkey forms are preserved. Historical totals cannot distinguish pre-quest laps and are not rewritten. Verified through the real final obstacle with real players and canonical quest state in server/tests/monkey-backpacks.test.cjs. Native client rendering and exact live packet/timing parity are unverified; task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/Agility.plugin.js",
+    "server/tests/monkey-backpacks.test.cjs",
+    "docs/agility-courses.md"
+  ]
+}

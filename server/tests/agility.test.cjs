@@ -344,6 +344,10 @@ for (const course of COURSES.filter((entry) => entry.countsLaps !== false)) {
     groundItems.length = 0;
     const player = createPlayer(3200, 3200, 0, 99, { worn: LAP_GEAR[course.key]?.() ?? [], held: [...(LAP_ITEMS[course.key] ?? [])] });
     answerForm(LAP_FORMS[course.key]);
+    const previousQuestAnswer = hooks.answers["quest:is-complete"];
+    if (course.key === "ape-atoll") hooks.answers["quest:is-complete"] = (request) => {
+      request.complete = request.key === "monkey_madness_ii";
+    };
     const random = Math.random;
     if (LAP_ALWAYS_SUCCEEDS.has(course.key)) Math.random = () => 0;
     MithGrapple.breakChance = 1; // never on Shayzien's course (Wiki)
@@ -353,6 +357,8 @@ for (const course of COURSES.filter((entry) => entry.countsLaps !== false)) {
       Math.random = random;
       MithGrapple.breakChance = 0;
       answerForm(null);
+      if (previousQuestAnswer) hooks.answers["quest:is-complete"] = previousQuestAnswer;
+      else delete hooks.answers["quest:is-complete"];
     }
 
     assert.equal(player.getAttribute("agility.laps")?.[course.key], 1);

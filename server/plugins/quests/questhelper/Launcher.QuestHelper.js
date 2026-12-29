@@ -40,7 +40,7 @@ function bridgeEnv(env,javaHome,token,port){
   return {...child,JAVA_HOME:javaHome,QUEST_HELPER_TOKEN:token,QUEST_HELPER_PORT:String(port),QUEST_HELPER_BIND:'127.0.0.1',QUEST_HELPER_EXIT_WITH_PARENT:'1'};
 }
 
-// Without a limit Java takes up to a quarter of the machine's memory. This is enough for hundreds of players asking.
+// Without a limit Java takes up to a quarter of the machine's memory. This is enough for the 128 sessions a bridge holds by default.
 const HEAP_MB=768;
 const JAVA_OPTION_VARIABLES=['JAVA_TOOL_OPTIONS','JDK_JAVA_OPTIONS','_JAVA_OPTIONS'];
 /** The bridge's heap limit as a Java argument; none when the admin's own Java options set one. */

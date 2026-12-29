@@ -264,7 +264,7 @@ public final class BridgeServer {
   }
 
   /**
-   * Reads a request as {@link JsonParser} does, but keeps each repeated name and value once. Gson makes
+   * Reads a request as {@link JsonParser} does, but refuses an empty one and keeps each repeated name and value once. Gson makes
    * new objects for every one, and a session holds its newest snapshot: thousands of scene objects with
    * the same few names and numbers, which took most of a session's memory. Values are immutable.
    */

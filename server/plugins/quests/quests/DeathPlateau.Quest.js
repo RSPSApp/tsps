@@ -483,7 +483,7 @@ module.exports = function registerDeathPlateauQuest(api) {
     }
     if (value === "if harold is drunk:") return player.getAttribute(DRUNK_ATTRIBUTE) === true;
     if (value === "if harold is not drunk:") return player.getAttribute(DRUNK_ATTRIBUTE) !== true;
-    if (value.includes("does not have an asgarnian ale")) return !has(ASGARNIAN_ALE_ITEM_ID);
+    if (value.includes("does not have an asgarnian ale") || value.includes("doesn't have an asgarnian ale")) return !has(ASGARNIAN_ALE_ITEM_ID);
     if (value.includes("has an asgarnian ale")) return has(ASGARNIAN_ALE_ITEM_ID);
     if (value.includes("does not have a blurberry special")) return !has(BLURBERRY_SPECIAL_ITEM_ID) && !has(PREMADE_BLURBERRY_ITEM_ID);
     if (value.includes("has not yet read the iou")) return quest.getStage(player) < STAGE_COMBINATION;
@@ -569,7 +569,7 @@ module.exports = function registerDeathPlateauQuest(api) {
     const statement = (chat) => ({ statement: true, chat, also: [] });
     return new Map([
       ["V7kRZ2", statement(false)], ["iNb2x7", statement(false)], ["fFxxw6", statement(false)],
-      ["_ELP6x", box([I.ASGARNIAN_ALE])], ["7gOtrA", box([I.ASGARNIAN_ALE])],
+      ["_ELP6x", box([I.ASGARNIAN_ALE])], ["7gOtrA", box([I.ASGARNIAN_ALE])], ["apqfHp", box([I.ASGARNIAN_ALE])],
       ["VZS4Rq", box([I.BLURBERRY_SPECIAL])],
       ["yRPY5M", box([I.COINS])], ["cDHDvP", box([I.COINS])], ["11H3eu", box([I.COINS])],
       ["3zkB8U", box([I.COINS], false)], ["qkdQJ5", box([I.COINS], false)],

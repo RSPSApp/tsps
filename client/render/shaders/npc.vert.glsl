@@ -71,6 +71,7 @@ struct NpcInfo {
     float footprintHalf; // half its footprint, in units (0: the ground under its centre)
     float transparency; // 0 opaque to 1 invisible
     bool noWaterFade; // drawn as the water's surface (ActorWaterFade.ts)
+    bool flattened; // drawn flat under a boat (ActorFlatten.ts)
 };
 
 ivec2 getDataTexCoordFromIndex(int index) {
@@ -95,7 +96,7 @@ NpcInfo decodeNpcInfo(int offset) {
     info.rotation = data.b >> 2;
 
     // Unpack per-actor HSL override from 2nd texel
-    // R: hue(7) | sat(7) << 7,  G: lum(7) | amount(8) << 7 | noWaterFade << 15
+    // R: hue(7) | sat(7) << 7 | flattened << 14,  G: lum(7) | amount(8) << 7 | noWaterFade << 15
     info.hslOverride = vec4(
         float(int(data1.r) & 0x7F),           // hue (0-127)
         float((int(data1.r) >> 7) & 0x7F),    // sat (0-127)
@@ -103,6 +104,7 @@ NpcInfo decodeNpcInfo(int offset) {
         float((int(data1.g) >> 7) & 0xFF)     // amount (0-255)
     );
     info.noWaterFade = (data1.g & 0x8000u) != 0u;
+    info.flattened = (data1.r & 0x4000u) != 0u;
     // B: its fade (0-255)
     info.transparency = float(data1.b & 0xFFu) / 255.0;
 
@@ -120,6 +122,8 @@ void main() {
     NpcInfo npcInfo = decodeNpcInfo(getDrawId() + u_npcDataOffset);
     Vertex vertex = decodeVertex(a_vertex.x, a_vertex.y, a_vertex.z, u_brightness, npcInfo.hslOverride);
     vertex.pos += vec3(float(a_positionFraction & 1023u), -float((a_positionFraction >> 10u) & 1023u), float((a_positionFraction >> 20u) & 1023u)) / 1024.0;
+    // OSRS scales it to a hundredth of its height, five units up.
+    if (npcInfo.flattened) vertex.pos.y = vertex.pos.y * 0.01 - 5.0;
 
     v_color = vertex.color;
 

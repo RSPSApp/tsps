@@ -13,6 +13,8 @@ export type ClientGroundItemStack = GroundItemStackMessage & {
     gePrice: number;
     haPrice: number;
     tradeable: boolean;
+    /** Mesh input only: its place in the drawn pile, 0 at the bottom (getDrawnStacks). */
+    pileLayer?: number;
 };
 
 export type GroundItemOverlayEntry = {
@@ -294,6 +296,28 @@ export class GroundItemStore {
             for (const stack of list) {
                 result.push({ ...stack, tile: { ...stack.tile } });
             }
+        }
+        return result;
+    }
+
+    /**
+     * What is drawn of every pile, bottom first. Native shows at most three items of a tile
+     * (GroundItemPile.updateItemPile): the most valuable on top, and under it the first two of
+     * other kinds.
+     */
+    getDrawnStacks(): ClientGroundItemStack[] {
+        const result: ClientGroundItemStack[] = [];
+        for (const pile of this.pilesByTile.values()) {
+            const drawn: ClientGroundItemStack[] = [];
+            for (const id of pile) {
+                const stack = this.stacksById.get(id);
+                if (!stack || drawn.some((other) => other.itemId === stack.itemId)) continue;
+                drawn.push(stack);
+                if (drawn.length === 3) break;
+            }
+            const [top, ...under] = drawn;
+            if (top) [...under, top].forEach((stack, pileLayer) =>
+                result.push({ ...stack, tile: { ...stack.tile }, pileLayer }));
         }
         return result;
     }

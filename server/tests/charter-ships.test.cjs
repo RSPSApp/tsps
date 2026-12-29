@@ -293,7 +293,7 @@ test("a picked port asks first, then pays and lands on the deck on the captured 
   assert.equal(player.varbit("settings_warning_confirmation_charter_ships"), 1);
   assert.equal(player.varbit("chartering_previous_destination"), row("catherby").id);
   assert.deepEqual(player.sent.typed.at(-1), { type: "spam", text: "You pay 1,000 coins and sail to Catherby." });
-  assert.deepEqual(player.sent.jingles.at(-1), [171, 0]);
+  assert.deepEqual(player.sent.jingles.at(-1), [171, 4500]);
   assert.equal(player.blocked, true);
   const fadeOut = player.sent.subs.at(-1);
   assert.equal(fadeOut.id, 174);

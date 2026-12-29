@@ -2528,6 +2528,6604 @@
                 ]
               ]
             }
+          },
+          {
+            "params": {
+              "boss": "gemstone-crab",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "skills": {
+                "mining": 60
+              },
+              "inventory": [
+                "Rune pickaxe",
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "gemstone-crab",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "skills": {
+                "mining": 60
+              },
+              "inventory": [
+                "Rune pickaxe",
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "gemstone-crab",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory"
+              ],
+              "skills": {
+                "mining": 60
+              },
+              "inventory": [
+                "Rune pickaxe",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "the-mimic",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "magic": 99
+              },
+              "equipment": [
+                "Trident of the seas (full)",
+                "Ancestral hat",
+                "Occult necklace",
+                "Ancestral robe top",
+                "Ancestral robe bottom",
+                "Tormented bracelet",
+                "Eternal boots",
+                "Mage's book"
+              ],
+              "inventory": [
+                "Mimic",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Mimic",
+                  20
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "the-mimic",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "magic": 85
+              },
+              "equipment": [
+                "Trident of the seas (full)",
+                "Ahrim's hood",
+                "Amulet of glory(4)",
+                "Ahrim's robetop",
+                "Ahrim's robeskirt",
+                "Barrows gloves",
+                "Infinity boots",
+                "Mage's book"
+              ],
+              "inventory": [
+                "Mimic",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Mimic",
+                  20
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "the-mimic",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "magic": 75
+              },
+              "equipment": [
+                "Trident of the seas (full)",
+                "Mystic hat",
+                "Amulet of glory(4)",
+                "Mystic robe top",
+                "Mystic robe bottom",
+                "Mystic gloves",
+                "Mystic boots",
+                "Unholy book"
+              ],
+              "inventory": [
+                "Mimic",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Mimic",
+                  20
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "grotesque-guardians",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "slayer": 99,
+                "ranged": 99,
+                "agility": 80
+              },
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 46
+              },
+              "varbits": {
+                "slayer_master": 5,
+                "gargboss_unlocked_roof": 1
+              },
+              "attributes": {
+                "grotesque-guardians:roof-unlocked": true
+              },
+              "equipment": [
+                "Ghrazi rapier",
+                "Avernic defender",
+                "Slayer helmet (i)",
+                "Amulet of torture",
+                "Infernal cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Primordial boots",
+                "Ferocious gloves",
+                "Berserker ring (i)"
+              ],
+              "inventory": [
+                "Bow of faerdhinen (c)",
+                "Rock hammer",
+                "Super combat potion(4)",
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Coins",
+                  500000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "grotesque-guardians",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "slayer": 85,
+                "ranged": 85
+              },
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 46
+              },
+              "varbits": {
+                "slayer_master": 5,
+                "gargboss_unlocked_roof": 1
+              },
+              "attributes": {
+                "grotesque-guardians:roof-unlocked": true
+              },
+              "equipment": [
+                "Abyssal whip",
+                "Dragon defender",
+                "Slayer helmet (i)",
+                "Amulet of fury",
+                "Fire cape",
+                "Fighter torso",
+                "Obsidian platelegs",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring",
+                [
+                  "Diamond bolts (e)",
+                  150
+                ]
+              ],
+              "inventory": [
+                "Dragon crossbow",
+                "Rock hammer",
+                "Super combat potion(4)",
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Diamond bolts (e)",
+                  2000
+                ],
+                [
+                  "Coins",
+                  500000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "grotesque-guardians",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "slayer": 75,
+                "ranged": 75
+              },
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 46
+              },
+              "varbits": {
+                "slayer_master": 5,
+                "gargboss_unlocked_roof": 1
+              },
+              "attributes": {
+                "grotesque-guardians:roof-unlocked": true
+              },
+              "equipment": [
+                "Abyssal whip",
+                "Rune defender",
+                "Slayer helmet (i)",
+                "Amulet of glory(4)",
+                "Obsidian cape",
+                "Rune platebody",
+                "Rune platelegs",
+                "Rune boots",
+                "Mithril gloves",
+                [
+                  "Broad bolts",
+                  150
+                ]
+              ],
+              "inventory": [
+                "Rune crossbow",
+                "Rock hammer",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Broad bolts",
+                  2000
+                ],
+                [
+                  "Coins",
+                  500000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "royal-titans",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 99,
+                "agility": 80
+              },
+              "equipment": [
+                "Bow of faerdhinen (c)",
+                "Crystal helm",
+                "Necklace of anguish",
+                "Ava's assembler",
+                "Crystal body",
+                "Crystal legs",
+                "Pegasian boots",
+                "Zaryte vambraces",
+                "Archers ring (i)"
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "royal-titans",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 85
+              },
+              "equipment": [
+                "Dragon crossbow",
+                "Karil's coif",
+                "Amulet of glory(4)",
+                "Ava's accumulator",
+                "Karil's leathertop",
+                "Karil's leatherskirt",
+                "Barrows gloves",
+                "Snakeskin boots",
+                "Book of law",
+                "Archers ring",
+                [
+                  "Diamond bolts (e)",
+                  300
+                ]
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Diamond bolts (e)",
+                  3000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "royal-titans",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 75,
+                "slayer": 55
+              },
+              "equipment": [
+                "Rune crossbow",
+                "Snakeskin bandana",
+                "Amulet of glory(4)",
+                "Ava's accumulator",
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Black d'hide vambraces",
+                "Snakeskin boots",
+                "Rune kiteshield",
+                [
+                  "Broad bolts",
+                  300
+                ]
+              ],
+              "inventory": [
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Broad bolts",
+                  3000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "araxxor",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "slayer": 95,
+                "ranged": 80,
+                "magic": 80
+              },
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 124
+              },
+              "varbits": {
+                "slayer_master": 5
+              },
+              "equipment": [
+                "Noxious halberd",
+                "Slayer helmet (i)",
+                "Amulet of rancour",
+                "Infernal cape",
+                "Torva platebody",
+                "Torva platelegs",
+                "Avernic treads (max)",
+                "Ferocious gloves",
+                "Ultor ring",
+                "Rada's blessing 4"
+              ],
+              "inventory": [
+                "Anti-venom+(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Anti-venom+(4)",
+                  100
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "araxxor",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 90,
+                "strength": 90,
+                "defence": 90,
+                "hitpoints": 92,
+                "prayer": 77,
+                "slayer": 95
+              },
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 124
+              },
+              "varbits": {
+                "slayer_master": 5
+              },
+              "equipment": [
+                "Noxious halberd",
+                "Slayer helmet (i)",
+                "Amulet of torture",
+                "Fire cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Primordial boots",
+                "Ferocious gloves",
+                "Berserker ring (i)",
+                "Rada's blessing 4"
+              ],
+              "inventory": [
+                "Anti-venom+(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Anti-venom+(4)",
+                  100
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "araxxor",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 82,
+                "strength": 82,
+                "defence": 80,
+                "hitpoints": 85,
+                "prayer": 70,
+                "slayer": 95
+              },
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 124
+              },
+              "varbits": {
+                "slayer_master": 5
+              },
+              "equipment": [
+                "Abyssal bludgeon",
+                "Slayer helmet (i)",
+                "Amulet of torture",
+                "Fire cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring (i)"
+              ],
+              "inventory": [
+                "Anti-venom+(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Anti-venom+(4)",
+                  100
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "cerberus",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "slayer": 93,
+                "agility": 80,
+                "ranged": 80,
+                "magic": 80
+              },
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 31
+              },
+              "varbits": {
+                "slayer_master": 5
+              },
+              "equipment": [
+                "Emberlight",
+                "Avernic defender",
+                "Slayer helmet (i)",
+                "Amulet of rancour",
+                "Infernal cape",
+                "Torva platebody",
+                "Torva platelegs",
+                "Avernic treads (max)",
+                "Ferocious gloves",
+                "Ultor ring",
+                "Rada's blessing 4"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "cerberus",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 88,
+                "strength": 88,
+                "defence": 85,
+                "hitpoints": 88,
+                "prayer": 77,
+                "slayer": 93,
+                "agility": 80
+              },
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 31
+              },
+              "varbits": {
+                "slayer_master": 5
+              },
+              "equipment": [
+                "Arclight",
+                "Dragon defender",
+                "Slayer helmet (i)",
+                "Amulet of torture",
+                "Fire cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Primordial boots",
+                "Barrows gloves",
+                "Berserker ring (i)",
+                "Rada's blessing 4"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "cerberus",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 80,
+                "strength": 80,
+                "defence": 78,
+                "hitpoints": 82,
+                "prayer": 70,
+                "slayer": 93,
+                "agility": 80
+              },
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 31
+              },
+              "varbits": {
+                "slayer_master": 5
+              },
+              "equipment": [
+                "Arclight",
+                "Dragon defender",
+                "Slayer helmet",
+                "Amulet of glory(4)",
+                "Fire cape",
+                "Fighter torso",
+                "Obsidian platelegs",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring"
+              ],
+              "inventory": [
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "dagannoth-kings",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 99,
+                "magic": 99,
+                "agility": 90
+              },
+              "equipment": [
+                "Ghrazi rapier",
+                "Avernic defender",
+                "Neitiznot faceguard",
+                "Amulet of torture",
+                "Infernal cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Primordial boots",
+                "Barrows gloves",
+                "Berserker ring (i)"
+              ],
+              "inventory": [
+                "Bow of faerdhinen (c)",
+                "Trident of the seas (full)",
+                "Occult necklace",
+                "Super combat potion(4)",
+                "Ranging potion(4)",
+                "Superantipoison(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Superantipoison(4)",
+                  50
+                ]
+              ],
+              "varbits": {
+                "dag_island_quick_travel": 1,
+                "5451": 1
+              },
+              "attributes": {
+                "prayer:rigour-unlocked": true
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "dagannoth-kings",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 85,
+                "magic": 85,
+                "agility": 85
+              },
+              "equipment": [
+                "Abyssal whip",
+                "Dragon defender",
+                "Helm of neitiznot",
+                "Amulet of glory(4)",
+                "Fire cape",
+                "Fighter torso",
+                "Obsidian platelegs",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring",
+                [
+                  "Diamond bolts (e)",
+                  150
+                ]
+              ],
+              "inventory": [
+                "Dragon crossbow",
+                "Trident of the seas (full)",
+                "Super combat potion(4)",
+                "Ranging potion(4)",
+                "Superantipoison(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Diamond bolts (e)",
+                  2000
+                ],
+                [
+                  "Superantipoison(4)",
+                  50
+                ]
+              ],
+              "varbits": {
+                "dag_island_quick_travel": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "dagannoth-kings",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 75,
+                "magic": 75,
+                "agility": 85
+              },
+              "equipment": [
+                "Abyssal whip",
+                "Dragon defender",
+                "Helm of neitiznot",
+                "Amulet of glory(4)",
+                "Obsidian cape",
+                "Fighter torso",
+                "Rune platelegs",
+                "Rune boots",
+                "Barrows gloves",
+                "Berserker ring",
+                [
+                  "Diamond bolts (e)",
+                  150
+                ]
+              ],
+              "inventory": [
+                "Rune crossbow",
+                "Trident of the seas (full)",
+                "Superantipoison(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Diamond bolts (e)",
+                  2000
+                ],
+                [
+                  "Superantipoison(4)",
+                  50
+                ]
+              ],
+              "varbits": {
+                "dag_island_quick_travel": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "phantom-muspah",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 99,
+                "agility": 70
+              },
+              "equipment": [
+                "Bow of faerdhinen (c)",
+                "Crystal helm",
+                "Crystal body",
+                "Crystal legs",
+                "Necklace of anguish",
+                "Ava's assembler",
+                "Pegasian boots",
+                "Zaryte vambraces",
+                "Archers ring (i)"
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "phantom-muspah",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 90,
+                "agility": 70,
+                "hitpoints": 92,
+                "defence": 85
+              },
+              "equipment": [
+                "Bow of faerdhinen",
+                "Crystal helm",
+                "Crystal body",
+                "Crystal legs",
+                "Amulet of fury",
+                "Ava's accumulator",
+                "Snakeskin boots",
+                "Barrows gloves",
+                "Archers ring"
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "phantom-muspah",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 80,
+                "agility": 70
+              },
+              "equipment": [
+                "Rune crossbow",
+                [
+                  "Adamant bolts",
+                  400
+                ],
+                "Archer helm",
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Amulet of glory(4)",
+                "Ava's accumulator",
+                "Snakeskin boots",
+                "Black d'hide vambraces"
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Adamant bolts",
+                  3000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "alchemical-hydra",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 99,
+                "agility": 90,
+                "slayer": 99,
+                "magic": 70
+              },
+              "equipment": [
+                "Bow of faerdhinen (c)",
+                "Crystal helm",
+                "Crystal body",
+                "Crystal legs",
+                "Necklace of anguish",
+                "Ava's assembler",
+                "Boots of brimstone",
+                "Zaryte vambraces",
+                "Archers ring (i)"
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Anti-venom+(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Anti-venom+(4)",
+                  50
+                ]
+              ],
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 113
+              },
+              "varbits": {
+                "slayer_master": 5
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "alchemical-hydra",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 90,
+                "agility": 90,
+                "slayer": 95
+              },
+              "equipment": [
+                "Bow of faerdhinen",
+                "Slayer helmet (i)",
+                "Crystal body",
+                "Crystal legs",
+                "Amulet of fury",
+                "Ava's accumulator",
+                "Boots of stone",
+                "Barrows gloves",
+                "Archers ring"
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Superantipoison(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Superantipoison(4)",
+                  50
+                ]
+              ],
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 113
+              },
+              "varbits": {
+                "slayer_master": 5
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "alchemical-hydra",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 85,
+                "agility": 90,
+                "slayer": 95
+              },
+              "equipment": [
+                "Rune crossbow",
+                [
+                  "Adamant bolts",
+                  400
+                ],
+                "Archer helm",
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Amulet of glory(4)",
+                "Ava's accumulator",
+                "Boots of stone",
+                "Black d'hide vambraces"
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Superantipoison(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Adamant bolts",
+                  3000
+                ],
+                [
+                  "Superantipoison(4)",
+                  50
+                ]
+              ],
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 113
+              },
+              "varbits": {
+                "slayer_master": 5
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "abyssal-sire",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 99,
+                "slayer": 99
+              },
+              "equipment": [
+                "Scorching bow",
+                "Slayer helmet (i)",
+                "Masori body (f)",
+                "Masori chaps (f)",
+                "Necklace of anguish",
+                "Ava's assembler",
+                "Pegasian boots",
+                "Zaryte vambraces",
+                "Archers ring (i)",
+                [
+                  "Dragon arrow",
+                  500
+                ]
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Superantipoison(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Stamina potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Dragon arrow",
+                  5000
+                ],
+                [
+                  "Superantipoison(4)",
+                  50
+                ],
+                [
+                  "Stamina potion(4)",
+                  50
+                ]
+              ],
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 42
+              },
+              "varbits": {
+                "slayer_master": 5
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "abyssal-sire",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 90,
+                "slayer": 95
+              },
+              "equipment": [
+                "Scorching bow",
+                "Slayer helmet (i)",
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Amulet of fury",
+                "Ava's accumulator",
+                "Snakeskin boots",
+                "Barrows gloves",
+                "Archers ring",
+                [
+                  "Amethyst arrow",
+                  500
+                ]
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Superantipoison(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Stamina potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Amethyst arrow",
+                  5000
+                ],
+                [
+                  "Superantipoison(4)",
+                  50
+                ],
+                [
+                  "Stamina potion(4)",
+                  50
+                ]
+              ],
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 42
+              },
+              "varbits": {
+                "slayer_master": 5
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "abyssal-sire",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 80,
+                "slayer": 87
+              },
+              "equipment": [
+                "Magic shortbow (i)",
+                "Archer helm",
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Amulet of glory(4)",
+                "Ava's accumulator",
+                "Snakeskin boots",
+                "Black d'hide vambraces",
+                [
+                  "Rune arrow",
+                  500
+                ]
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Superantipoison(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Rune arrow",
+                  5000
+                ],
+                [
+                  "Superantipoison(4)",
+                  50
+                ]
+              ],
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 42
+              },
+              "varbits": {
+                "slayer_master": 5
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "kalphite-queen",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 99,
+                "agility": 70
+              },
+              "equipment": [
+                "Keris partisan of breaching",
+                "Avernic defender",
+                "Neitiznot faceguard",
+                "Amulet of torture",
+                "Infernal cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Primordial boots",
+                "Barrows gloves",
+                "Berserker ring (i)"
+              ],
+              "inventory": [
+                "Bow of faerdhinen (c)",
+                "Ava's assembler",
+                "Necklace of anguish",
+                "Crystal body",
+                "Crystal legs",
+                "Super combat potion(4)",
+                "Ranging potion(4)",
+                "Superantipoison(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Rope",
+                "Rope",
+                [
+                  "Shantay pass",
+                  5
+                ],
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Superantipoison(4)",
+                  50
+                ],
+                [
+                  "Rope",
+                  100
+                ],
+                [
+                  "Shantay pass",
+                  200
+                ],
+                [
+                  "Super combat potion(4)",
+                  50
+                ]
+              ],
+              "attributes": {
+                "prayer:rigour-unlocked": true
+              },
+              "varbits": {
+                "5451": 1
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "kalphite-queen",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 85,
+                "agility": 70
+              },
+              "equipment": [
+                "Abyssal whip",
+                "Dragon defender",
+                "Helm of neitiznot",
+                "Amulet of fury",
+                "Fire cape",
+                "Fighter torso",
+                "Dragon platelegs",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring"
+              ],
+              "inventory": [
+                "Bow of faerdhinen",
+                "Ava's accumulator",
+                "Super combat potion(4)",
+                "Ranging potion(4)",
+                "Superantipoison(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Rope",
+                "Rope",
+                [
+                  "Shantay pass",
+                  5
+                ],
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Superantipoison(4)",
+                  50
+                ],
+                [
+                  "Rope",
+                  100
+                ],
+                [
+                  "Shantay pass",
+                  200
+                ],
+                [
+                  "Super combat potion(4)",
+                  50
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "kalphite-queen",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 75
+              },
+              "equipment": [
+                "Dragon scimitar",
+                "Rune defender",
+                "Helm of neitiznot",
+                "Amulet of glory(4)",
+                "Obsidian cape",
+                "Rune platebody",
+                "Rune platelegs",
+                "Rune boots",
+                "Combat bracelet"
+              ],
+              "inventory": [
+                "Magic shortbow (i)",
+                [
+                  "Rune arrow",
+                  300
+                ],
+                "Super strength(4)",
+                "Ranging potion(4)",
+                "Superantipoison(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Rope",
+                "Rope",
+                [
+                  "Shantay pass",
+                  5
+                ],
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Superantipoison(4)",
+                  50
+                ],
+                [
+                  "Rope",
+                  100
+                ],
+                [
+                  "Shantay pass",
+                  200
+                ],
+                [
+                  "Super strength(4)",
+                  50
+                ],
+                [
+                  "Rune arrow",
+                  5000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "zulrah",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 99,
+                "magic": 99,
+                "agility": 90
+              },
+              "equipment": [
+                "Bow of faerdhinen (c)",
+                "Crystal helm",
+                "Necklace of anguish",
+                "Ava's assembler",
+                "Crystal body",
+                "Crystal legs",
+                "Pegasian boots",
+                "Barrows gloves",
+                "Archers ring (i)"
+              ],
+              "inventory": [
+                "Trident of the seas (full)",
+                "Occult necklace",
+                "Imbued saradomin cape",
+                "Ancestral robe top",
+                "Ancestral robe bottom",
+                "Ranging potion(4)",
+                "Anti-venom+(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                [
+                  "Zul-andra teleport",
+                  3
+                ],
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "attributes": {
+                "zulrah:access": 3
+              },
+              "varbits": {
+                "snakeboss_info": 3
+              },
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Anti-venom+(4)",
+                  50
+                ],
+                [
+                  "Anti-venom(4)",
+                  50
+                ],
+                [
+                  "Zul-andra teleport",
+                  100
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "zulrah",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 85,
+                "magic": 85,
+                "agility": 85
+              },
+              "equipment": [
+                "Bow of faerdhinen (c)",
+                "Archer helm",
+                "Amulet of fury",
+                "Ava's accumulator",
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Snakeskin boots",
+                "Barrows gloves",
+                "Archers ring"
+              ],
+              "inventory": [
+                "Trident of the seas (full)",
+                "Occult necklace",
+                "Ahrim's robetop",
+                "Ahrim's robeskirt",
+                "Ranging potion(4)",
+                "Anti-venom+(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                [
+                  "Zul-andra teleport",
+                  3
+                ],
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "attributes": {
+                "zulrah:access": 3
+              },
+              "varbits": {
+                "snakeboss_info": 3
+              },
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Anti-venom+(4)",
+                  50
+                ],
+                [
+                  "Anti-venom(4)",
+                  50
+                ],
+                [
+                  "Zul-andra teleport",
+                  100
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "zulrah",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 75,
+                "magic": 78,
+                "agility": 80
+              },
+              "equipment": [
+                "Magic shortbow (i)",
+                [
+                  "Rune arrow",
+                  300
+                ],
+                "Archer helm",
+                "Amulet of glory(4)",
+                "Ava's accumulator",
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Snakeskin boots",
+                "Black d'hide vambraces"
+              ],
+              "inventory": [
+                "Trident of the seas (full)",
+                "Mystic robe top",
+                "Mystic robe bottom",
+                "Ranging potion(4)",
+                "Anti-venom(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                [
+                  "Zul-andra teleport",
+                  3
+                ],
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "attributes": {
+                "zulrah:access": 3
+              },
+              "varbits": {
+                "snakeboss_info": 3
+              },
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Anti-venom+(4)",
+                  50
+                ],
+                [
+                  "Anti-venom(4)",
+                  50
+                ],
+                [
+                  "Zul-andra teleport",
+                  100
+                ],
+                [
+                  "Rune arrow",
+                  5000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "callisto",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "magic": 99,
+                "slayer": 80
+              },
+              "spellbook": "ancient",
+              "equipment": [
+                "Kodai wand",
+                "Elidinis' ward (f)",
+                "Slayer helmet (i)",
+                "Occult necklace",
+                "Imbued saradomin cape",
+                "Ancestral robe top",
+                "Ancestral robe bottom",
+                "Eternal boots",
+                "Tormented bracelet",
+                "Magus ring"
+              ],
+              "inventory": [
+                [
+                  "Death rune",
+                  1000
+                ],
+                [
+                  "Blood rune",
+                  500
+                ],
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Stamina potion(4)",
+                "Stamina potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Coins",
+                  10000000
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Stamina potion(4)",
+                  50
+                ],
+                [
+                  "Death rune",
+                  20000
+                ],
+                [
+                  "Blood rune",
+                  20000
+                ]
+              ],
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 98
+              },
+              "varbits": {
+                "slayer_master": 7,
+                "slayer_target_bossid": 9
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "callisto",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "magic": 88,
+                "slayer": 80
+              },
+              "spellbook": "ancient",
+              "equipment": [
+                "Ancient staff",
+                "Slayer helmet (i)",
+                "Occult necklace",
+                "Saradomin cape",
+                "Ahrim's robetop",
+                "Ahrim's robeskirt",
+                "Infinity boots",
+                "Barrows gloves",
+                "Seers ring (i)"
+              ],
+              "inventory": [
+                [
+                  "Death rune",
+                  1000
+                ],
+                [
+                  "Blood rune",
+                  500
+                ],
+                [
+                  "Water rune",
+                  1500
+                ],
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Stamina potion(4)",
+                "Stamina potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Coins",
+                  10000000
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Stamina potion(4)",
+                  50
+                ],
+                [
+                  "Death rune",
+                  20000
+                ],
+                [
+                  "Blood rune",
+                  20000
+                ],
+                [
+                  "Water rune",
+                  20000
+                ]
+              ],
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 98
+              },
+              "varbits": {
+                "slayer_master": 7,
+                "slayer_target_bossid": 9
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "callisto",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "magic": 78,
+                "slayer": 80
+              },
+              "spellbook": "ancient",
+              "equipment": [
+                "Ancient staff",
+                "Mystic hat",
+                "Amulet of glory(4)",
+                "Saradomin cape",
+                "Mystic robe top",
+                "Mystic robe bottom",
+                "Mystic boots",
+                "Mystic gloves",
+                "Seers ring"
+              ],
+              "inventory": [
+                [
+                  "Death rune",
+                  1000
+                ],
+                [
+                  "Blood rune",
+                  500
+                ],
+                [
+                  "Water rune",
+                  1500
+                ],
+                [
+                  "Chaos rune",
+                  1000
+                ],
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Stamina potion(4)",
+                "Stamina potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Coins",
+                  10000000
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Stamina potion(4)",
+                  50
+                ],
+                [
+                  "Death rune",
+                  20000
+                ],
+                [
+                  "Blood rune",
+                  20000
+                ],
+                [
+                  "Water rune",
+                  20000
+                ],
+                [
+                  "Chaos rune",
+                  20000
+                ]
+              ],
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 98
+              },
+              "varbits": {
+                "slayer_master": 7,
+                "slayer_target_bossid": 9
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "venenatis",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 99,
+                "strength": 99,
+                "slayer": 80
+              },
+              "equipment": [
+                "Inquisitor's mace",
+                "Avernic defender",
+                "Slayer helmet (i)",
+                "Amulet of torture",
+                "Infernal cape",
+                "Inquisitor's hauberk",
+                "Inquisitor's plateskirt",
+                "Primordial boots",
+                "Barrows gloves",
+                "Berserker ring (i)"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Stamina potion(4)",
+                "Stamina potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Coins",
+                  10000000
+                ],
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Stamina potion(4)",
+                  50
+                ]
+              ],
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 98
+              },
+              "varbits": {
+                "slayer_master": 7,
+                "slayer_target_bossid": 10
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "venenatis",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 85,
+                "strength": 85,
+                "slayer": 80
+              },
+              "equipment": [
+                "Abyssal bludgeon",
+                "Slayer helmet (i)",
+                "Amulet of fury",
+                "Fire cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Stamina potion(4)",
+                "Stamina potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Coins",
+                  10000000
+                ],
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Stamina potion(4)",
+                  50
+                ]
+              ],
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 98
+              },
+              "varbits": {
+                "slayer_master": 7,
+                "slayer_target_bossid": 10
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "venenatis",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 75,
+                "strength": 75,
+                "slayer": 80
+              },
+              "equipment": [
+                "Dragon mace",
+                "Dragon defender",
+                "Helm of neitiznot",
+                "Amulet of glory(4)",
+                "Fire cape",
+                "Rune platebody",
+                "Rune platelegs",
+                "Rune boots",
+                "Rune gloves"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Stamina potion(4)",
+                "Stamina potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Coins",
+                  10000000
+                ],
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Stamina potion(4)",
+                  50
+                ]
+              ],
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 98
+              },
+              "varbits": {
+                "slayer_master": 7,
+                "slayer_target_bossid": 10
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "vet-ion",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 99,
+                "strength": 99,
+                "slayer": 80
+              },
+              "equipment": [
+                "Inquisitor's mace",
+                "Avernic defender",
+                "Slayer helmet (i)",
+                "Amulet of torture",
+                "Infernal cape",
+                "Inquisitor's hauberk",
+                "Inquisitor's plateskirt",
+                "Primordial boots",
+                "Barrows gloves",
+                "Berserker ring (i)"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Stamina potion(4)",
+                "Stamina potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Coins",
+                  10000000
+                ],
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Stamina potion(4)",
+                  50
+                ]
+              ],
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 98
+              },
+              "varbits": {
+                "slayer_master": 7,
+                "slayer_target_bossid": 11
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "vet-ion",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 85,
+                "strength": 85,
+                "slayer": 80
+              },
+              "equipment": [
+                "Abyssal bludgeon",
+                "Slayer helmet (i)",
+                "Amulet of fury",
+                "Fire cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Stamina potion(4)",
+                "Stamina potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Coins",
+                  10000000
+                ],
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Stamina potion(4)",
+                  50
+                ]
+              ],
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 98
+              },
+              "varbits": {
+                "slayer_master": 7,
+                "slayer_target_bossid": 11
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "vet-ion",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 75,
+                "strength": 75,
+                "slayer": 80
+              },
+              "equipment": [
+                "Dragon mace",
+                "Dragon defender",
+                "Helm of neitiznot",
+                "Amulet of glory(4)",
+                "Fire cape",
+                "Rune platebody",
+                "Rune platelegs",
+                "Rune boots",
+                "Rune gloves"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Stamina potion(4)",
+                "Stamina potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Coins",
+                  10000000
+                ],
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Stamina potion(4)",
+                  50
+                ]
+              ],
+              "varps": {
+                "slayer_count": 5000,
+                "slayer_count_original": 5000,
+                "slayer_target": 98
+              },
+              "varbits": {
+                "slayer_master": 7,
+                "slayer_target_bossid": 11
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "corporeal-beast",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 99,
+                "strength": 99
+              },
+              "equipment": [
+                "Osmumten's fang",
+                "Elysian spirit shield",
+                "Torva full helm",
+                "Amulet of rancour",
+                "Infernal cape",
+                "Torva platebody",
+                "Torva platelegs",
+                "Primordial boots",
+                "Ferocious gloves",
+                "Ultor ring"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Stamina potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Stamina potion(4)",
+                  50
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "corporeal-beast",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 90,
+                "strength": 90
+              },
+              "equipment": [
+                "Zamorakian spear",
+                "Helm of neitiznot",
+                "Amulet of torture",
+                "Fire cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring (i)"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Stamina potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Stamina potion(4)",
+                  50
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "corporeal-beast",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 80,
+                "strength": 80
+              },
+              "equipment": [
+                "Dragon spear",
+                "Helm of neitiznot",
+                "Amulet of glory(4)",
+                "Fire cape",
+                "Rune platebody",
+                "Rune platelegs",
+                "Rune boots",
+                "Rune gloves",
+                "Berserker ring"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Stamina potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Stamina potion(4)",
+                  50
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "general-graardor",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 99,
+                "strength": 99,
+                "agility": 80,
+                "magic": 80
+              },
+              "equipment": [
+                "Ghrazi rapier",
+                "Avernic defender",
+                "Torva full helm",
+                "Amulet of torture",
+                "Infernal cape",
+                "Torva platebody",
+                "Torva platelegs",
+                "Primordial boots",
+                "Ferocious gloves",
+                "Ultor ring",
+                "War blessing"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Ecumenical key",
+                [
+                  "Law rune",
+                  3
+                ],
+                [
+                  "Fire rune",
+                  2
+                ],
+                [
+                  "Water rune",
+                  1
+                ],
+                [
+                  "Air rune",
+                  3
+                ],
+                "Hammer",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Ecumenical key",
+                  20
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Fire rune",
+                  500
+                ],
+                [
+                  "Water rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  500
+                ]
+              ],
+              "varbits": {
+                "godwars_entrance": 1,
+                "godwars_entrance_rope": 1,
+                "godwars_saradomin_rope1": 1,
+                "godwars_saradomin_rope2": 1
+              },
+              "attributes": {
+                "godwars:entrance-rope": true,
+                "godwars:rope-3967": true,
+                "godwars:rope-3968": true
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "general-graardor",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 90,
+                "strength": 90,
+                "agility": 80,
+                "magic": 80
+              },
+              "equipment": [
+                "Abyssal whip",
+                "Dragon defender",
+                "Helm of neitiznot",
+                "Amulet of fury",
+                "Fire cape",
+                "Fighter torso",
+                "Obsidian platelegs",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring",
+                "War blessing"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Ecumenical key",
+                [
+                  "Law rune",
+                  3
+                ],
+                [
+                  "Fire rune",
+                  2
+                ],
+                [
+                  "Water rune",
+                  1
+                ],
+                [
+                  "Air rune",
+                  3
+                ],
+                "Hammer",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Ecumenical key",
+                  20
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Fire rune",
+                  500
+                ],
+                [
+                  "Water rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  500
+                ]
+              ],
+              "varbits": {
+                "godwars_entrance": 1,
+                "godwars_entrance_rope": 1,
+                "godwars_saradomin_rope1": 1,
+                "godwars_saradomin_rope2": 1
+              },
+              "attributes": {
+                "godwars:entrance-rope": true,
+                "godwars:rope-3967": true,
+                "godwars:rope-3968": true
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "general-graardor",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 80,
+                "strength": 80,
+                "agility": 80,
+                "magic": 80
+              },
+              "equipment": [
+                "Dragon scimitar",
+                "Rune defender",
+                "Helm of neitiznot",
+                "Amulet of glory(4)",
+                "Obsidian cape",
+                "Rune platebody",
+                "Rune platelegs",
+                "Rune boots",
+                "Rune gloves",
+                "Warrior ring",
+                "War blessing"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Ecumenical key",
+                [
+                  "Law rune",
+                  3
+                ],
+                [
+                  "Fire rune",
+                  2
+                ],
+                [
+                  "Water rune",
+                  1
+                ],
+                [
+                  "Air rune",
+                  3
+                ],
+                "Hammer",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Ecumenical key",
+                  20
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Fire rune",
+                  500
+                ],
+                [
+                  "Water rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  500
+                ]
+              ],
+              "varbits": {
+                "godwars_entrance": 1,
+                "godwars_entrance_rope": 1,
+                "godwars_saradomin_rope1": 1,
+                "godwars_saradomin_rope2": 1
+              },
+              "attributes": {
+                "godwars:entrance-rope": true,
+                "godwars:rope-3967": true,
+                "godwars:rope-3968": true
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "kree-arra",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 99,
+                "agility": 80,
+                "magic": 80
+              },
+              "equipment": [
+                "Bow of faerdhinen (c)",
+                "Crystal helm",
+                "Necklace of anguish",
+                "Ava's assembler",
+                "Crystal body",
+                "Crystal legs",
+                "Armadyl d'hide boots",
+                "Barrows gloves",
+                "Archers ring (i)"
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Ecumenical key",
+                [
+                  "Law rune",
+                  3
+                ],
+                [
+                  "Fire rune",
+                  2
+                ],
+                [
+                  "Water rune",
+                  1
+                ],
+                [
+                  "Air rune",
+                  3
+                ],
+                9419,
+                "Rune crossbow",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Ecumenical key",
+                  20
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Fire rune",
+                  500
+                ],
+                [
+                  "Water rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  500
+                ],
+                [
+                  9419,
+                  20
+                ]
+              ],
+              "varbits": {
+                "godwars_entrance": 1,
+                "godwars_entrance_rope": 1,
+                "godwars_saradomin_rope1": 1,
+                "godwars_saradomin_rope2": 1
+              },
+              "attributes": {
+                "godwars:entrance-rope": true,
+                "godwars:rope-3967": true,
+                "godwars:rope-3968": true
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "kree-arra",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 90,
+                "agility": 80,
+                "magic": 80
+              },
+              "equipment": [
+                "Rune crossbow",
+                [
+                  "Diamond bolts (e)",
+                  200
+                ],
+                "Archer helm",
+                "Amulet of fury",
+                "Ava's accumulator",
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Snakeskin boots",
+                "Barrows gloves",
+                "Archers ring",
+                "Book of law"
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Ecumenical key",
+                [
+                  "Law rune",
+                  3
+                ],
+                [
+                  "Fire rune",
+                  2
+                ],
+                [
+                  "Water rune",
+                  1
+                ],
+                [
+                  "Air rune",
+                  3
+                ],
+                9419,
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Ecumenical key",
+                  20
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Fire rune",
+                  500
+                ],
+                [
+                  "Water rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  500
+                ],
+                [
+                  9419,
+                  20
+                ]
+              ],
+              "varbits": {
+                "godwars_entrance": 1,
+                "godwars_entrance_rope": 1,
+                "godwars_saradomin_rope1": 1,
+                "godwars_saradomin_rope2": 1
+              },
+              "attributes": {
+                "godwars:entrance-rope": true,
+                "godwars:rope-3967": true,
+                "godwars:rope-3968": true
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "kree-arra",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 80,
+                "agility": 80,
+                "magic": 80
+              },
+              "equipment": [
+                "Rune crossbow",
+                [
+                  "Runite bolts",
+                  200
+                ],
+                "Archer helm",
+                "Amulet of glory(4)",
+                "Ava's accumulator",
+                "Red d'hide body",
+                "Red d'hide chaps",
+                "Snakeskin boots",
+                "Rune gloves"
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Ecumenical key",
+                [
+                  "Law rune",
+                  3
+                ],
+                [
+                  "Fire rune",
+                  2
+                ],
+                [
+                  "Water rune",
+                  1
+                ],
+                [
+                  "Air rune",
+                  3
+                ],
+                9419,
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Ecumenical key",
+                  20
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Fire rune",
+                  500
+                ],
+                [
+                  "Water rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  500
+                ],
+                [
+                  9419,
+                  20
+                ]
+              ],
+              "varbits": {
+                "godwars_entrance": 1,
+                "godwars_entrance_rope": 1,
+                "godwars_saradomin_rope1": 1,
+                "godwars_saradomin_rope2": 1
+              },
+              "attributes": {
+                "godwars:entrance-rope": true,
+                "godwars:rope-3967": true,
+                "godwars:rope-3968": true
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "commander-zilyana",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 99,
+                "strength": 99,
+                "agility": 80,
+                "magic": 80
+              },
+              "equipment": [
+                "Ghrazi rapier",
+                "Avernic defender",
+                "Torva full helm",
+                "Amulet of torture",
+                "Infernal cape",
+                "Torva platebody",
+                "Torva platelegs",
+                "Primordial boots",
+                "Ferocious gloves",
+                "Ultor ring",
+                "Holy blessing"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Ecumenical key",
+                [
+                  "Law rune",
+                  3
+                ],
+                [
+                  "Fire rune",
+                  2
+                ],
+                [
+                  "Water rune",
+                  1
+                ],
+                [
+                  "Air rune",
+                  3
+                ],
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Ecumenical key",
+                  20
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Fire rune",
+                  500
+                ],
+                [
+                  "Water rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  500
+                ]
+              ],
+              "varbits": {
+                "godwars_entrance": 1,
+                "godwars_entrance_rope": 1,
+                "godwars_saradomin_rope1": 1,
+                "godwars_saradomin_rope2": 1
+              },
+              "attributes": {
+                "godwars:entrance-rope": true,
+                "godwars:rope-3967": true,
+                "godwars:rope-3968": true
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "commander-zilyana",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 90,
+                "strength": 90,
+                "agility": 80,
+                "magic": 80
+              },
+              "equipment": [
+                "Abyssal whip",
+                "Dragon defender",
+                "Helm of neitiznot",
+                "Amulet of fury",
+                "Fire cape",
+                "Fighter torso",
+                "Obsidian platelegs",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring",
+                "Holy blessing"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Ecumenical key",
+                [
+                  "Law rune",
+                  3
+                ],
+                [
+                  "Fire rune",
+                  2
+                ],
+                [
+                  "Water rune",
+                  1
+                ],
+                [
+                  "Air rune",
+                  3
+                ],
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Ecumenical key",
+                  20
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Fire rune",
+                  500
+                ],
+                [
+                  "Water rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  500
+                ]
+              ],
+              "varbits": {
+                "godwars_entrance": 1,
+                "godwars_entrance_rope": 1,
+                "godwars_saradomin_rope1": 1,
+                "godwars_saradomin_rope2": 1
+              },
+              "attributes": {
+                "godwars:entrance-rope": true,
+                "godwars:rope-3967": true,
+                "godwars:rope-3968": true
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "commander-zilyana",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 80,
+                "strength": 80,
+                "agility": 80,
+                "magic": 80
+              },
+              "equipment": [
+                "Dragon scimitar",
+                "Rune defender",
+                "Helm of neitiznot",
+                "Amulet of glory(4)",
+                "Obsidian cape",
+                "Rune platebody",
+                "Rune platelegs",
+                "Rune boots",
+                "Rune gloves",
+                "Warrior ring",
+                "Holy blessing"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Ecumenical key",
+                [
+                  "Law rune",
+                  3
+                ],
+                [
+                  "Fire rune",
+                  2
+                ],
+                [
+                  "Water rune",
+                  1
+                ],
+                [
+                  "Air rune",
+                  3
+                ],
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Ecumenical key",
+                  20
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Fire rune",
+                  500
+                ],
+                [
+                  "Water rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  500
+                ]
+              ],
+              "varbits": {
+                "godwars_entrance": 1,
+                "godwars_entrance_rope": 1,
+                "godwars_saradomin_rope1": 1,
+                "godwars_saradomin_rope2": 1
+              },
+              "attributes": {
+                "godwars:entrance-rope": true,
+                "godwars:rope-3967": true,
+                "godwars:rope-3968": true
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "kril-tsutsaroth",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 99,
+                "strength": 99,
+                "agility": 80,
+                "magic": 80
+              },
+              "equipment": [
+                "Ghrazi rapier",
+                "Avernic defender",
+                "Torva full helm",
+                "Amulet of torture",
+                "Infernal cape",
+                "Torva platebody",
+                "Torva platelegs",
+                "Primordial boots",
+                "Ferocious gloves",
+                "Ultor ring",
+                "Unholy blessing"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Ecumenical key",
+                [
+                  "Law rune",
+                  3
+                ],
+                [
+                  "Fire rune",
+                  2
+                ],
+                [
+                  "Water rune",
+                  1
+                ],
+                [
+                  "Air rune",
+                  3
+                ],
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Ecumenical key",
+                  20
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Fire rune",
+                  500
+                ],
+                [
+                  "Water rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  500
+                ]
+              ],
+              "varbits": {
+                "godwars_entrance": 1,
+                "godwars_entrance_rope": 1,
+                "godwars_saradomin_rope1": 1,
+                "godwars_saradomin_rope2": 1
+              },
+              "attributes": {
+                "godwars:entrance-rope": true,
+                "godwars:rope-3967": true,
+                "godwars:rope-3968": true
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "kril-tsutsaroth",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 90,
+                "strength": 90,
+                "agility": 80,
+                "magic": 80
+              },
+              "equipment": [
+                "Abyssal whip",
+                "Dragon defender",
+                "Helm of neitiznot",
+                "Amulet of fury",
+                "Fire cape",
+                "Fighter torso",
+                "Obsidian platelegs",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring",
+                "Unholy blessing"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Ecumenical key",
+                [
+                  "Law rune",
+                  3
+                ],
+                [
+                  "Fire rune",
+                  2
+                ],
+                [
+                  "Water rune",
+                  1
+                ],
+                [
+                  "Air rune",
+                  3
+                ],
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Ecumenical key",
+                  20
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Fire rune",
+                  500
+                ],
+                [
+                  "Water rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  500
+                ]
+              ],
+              "varbits": {
+                "godwars_entrance": 1,
+                "godwars_entrance_rope": 1,
+                "godwars_saradomin_rope1": 1,
+                "godwars_saradomin_rope2": 1
+              },
+              "attributes": {
+                "godwars:entrance-rope": true,
+                "godwars:rope-3967": true,
+                "godwars:rope-3968": true
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "kril-tsutsaroth",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 80,
+                "strength": 80,
+                "agility": 80,
+                "magic": 80
+              },
+              "equipment": [
+                "Dragon scimitar",
+                "Rune defender",
+                "Helm of neitiznot",
+                "Amulet of glory(4)",
+                "Obsidian cape",
+                "Rune platebody",
+                "Rune platelegs",
+                "Rune boots",
+                "Rune gloves",
+                "Warrior ring",
+                "Unholy blessing"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Ecumenical key",
+                [
+                  "Law rune",
+                  3
+                ],
+                [
+                  "Fire rune",
+                  2
+                ],
+                [
+                  "Water rune",
+                  1
+                ],
+                [
+                  "Air rune",
+                  3
+                ],
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Ecumenical key",
+                  20
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Fire rune",
+                  500
+                ],
+                [
+                  "Water rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  500
+                ]
+              ],
+              "varbits": {
+                "godwars_entrance": 1,
+                "godwars_entrance_rope": 1,
+                "godwars_saradomin_rope1": 1,
+                "godwars_saradomin_rope2": 1
+              },
+              "attributes": {
+                "godwars:entrance-rope": true,
+                "godwars:rope-3967": true,
+                "godwars:rope-3968": true
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "hueycoatl",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 99,
+                "strength": 99
+              },
+              "equipment": [
+                "Inquisitor's mace",
+                "Avernic defender",
+                "Inquisitor's great helm",
+                "Amulet of torture",
+                "Infernal cape",
+                "Inquisitor's hauberk",
+                "Inquisitor's plateskirt",
+                "Primordial boots",
+                "Ferocious gloves",
+                "Ultor ring"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ]
+              ],
+              "varbits": {
+                "huey_intro": 1
+              },
+              "attributes": {
+                "hueycoatl:taala-intro": true
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "hueycoatl",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 90,
+                "strength": 90
+              },
+              "equipment": [
+                "Dragon mace",
+                "Dragon defender",
+                "Helm of neitiznot",
+                "Amulet of fury",
+                "Fire cape",
+                "Fighter torso",
+                "Obsidian platelegs",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ]
+              ],
+              "varbits": {
+                "huey_intro": 1
+              },
+              "attributes": {
+                "hueycoatl:taala-intro": true
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "hueycoatl",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 80,
+                "strength": 80
+              },
+              "equipment": [
+                "Rune mace",
+                "Rune defender",
+                "Helm of neitiznot",
+                "Amulet of glory(4)",
+                "Obsidian cape",
+                "Rune platebody",
+                "Rune platelegs",
+                "Rune boots",
+                "Rune gloves"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ]
+              ],
+              "varbits": {
+                "huey_intro": 1
+              },
+              "attributes": {
+                "hueycoatl:taala-intro": true
+              }
+            }
+          },
+          {
+            "params": {
+              "boss": "moons-of-peril",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 99,
+                "strength": 99
+              },
+              "equipment": [
+                "Zamorakian hasta",
+                "Avernic defender",
+                "Neitiznot faceguard",
+                "Amulet of torture",
+                "Infernal cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Primordial boots",
+                "Ferocious gloves",
+                "Ultor ring"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "moons-of-peril",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 90,
+                "strength": 90
+              },
+              "equipment": [
+                "Dragon scimitar",
+                "Dragon defender",
+                "Helm of neitiznot",
+                "Amulet of fury",
+                "Fire cape",
+                "Fighter torso",
+                "Obsidian platelegs",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "moons-of-peril",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 80,
+                "strength": 80
+              },
+              "equipment": [
+                "Dragon scimitar",
+                "Rune defender",
+                "Helm of neitiznot",
+                "Amulet of glory(4)",
+                "Obsidian cape",
+                "Rune platebody",
+                "Rune platelegs",
+                "Rune boots",
+                "Rune gloves"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "mad-angel",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 99,
+                "strength": 99,
+                "magic": 80
+              },
+              "equipment": [
+                "Ghrazi rapier",
+                "Avernic defender",
+                "Neitiznot faceguard",
+                "Amulet of torture",
+                "Infernal cape",
+                "Bandos chestplate",
+                "Bandos tassets",
+                "Primordial boots",
+                "Ferocious gloves",
+                "Ultor ring"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                [
+                  "Ardeaglais teleport",
+                  2
+                ],
+                [
+                  "Law rune",
+                  2
+                ],
+                [
+                  "Air rune",
+                  10
+                ],
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "attributes": {
+                "quest.fallen_from_grace.flags": 128
+              },
+              "varbits": {
+                "15767": 1
+              },
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Ardeaglais teleport",
+                  100
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  5000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "mad-angel",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 90,
+                "strength": 90,
+                "magic": 80
+              },
+              "equipment": [
+                "Abyssal whip",
+                "Dragon defender",
+                "Helm of neitiznot",
+                "Amulet of fury",
+                "Fire cape",
+                "Fighter torso",
+                "Obsidian platelegs",
+                "Dragon boots",
+                "Barrows gloves",
+                "Berserker ring"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                [
+                  "Ardeaglais teleport",
+                  2
+                ],
+                [
+                  "Law rune",
+                  2
+                ],
+                [
+                  "Air rune",
+                  10
+                ],
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "attributes": {
+                "quest.fallen_from_grace.flags": 128
+              },
+              "varbits": {
+                "15767": 1
+              },
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Ardeaglais teleport",
+                  100
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  5000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "mad-angel",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "attack": 80,
+                "strength": 80,
+                "magic": 80
+              },
+              "equipment": [
+                "Dragon scimitar",
+                "Rune defender",
+                "Helm of neitiznot",
+                "Amulet of glory(4)",
+                "Obsidian cape",
+                "Rune platebody",
+                "Rune platelegs",
+                "Rune boots",
+                "Rune gloves"
+              ],
+              "inventory": [
+                "Super combat potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                [
+                  "Ardeaglais teleport",
+                  2
+                ],
+                [
+                  "Law rune",
+                  2
+                ],
+                [
+                  "Air rune",
+                  10
+                ],
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "attributes": {
+                "quest.fallen_from_grace.flags": 128
+              },
+              "varbits": {
+                "15767": 1
+              },
+              "bank": [
+                [
+                  "Super combat potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Ardeaglais teleport",
+                  100
+                ],
+                [
+                  "Law rune",
+                  500
+                ],
+                [
+                  "Air rune",
+                  5000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "hespori",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 99,
+                "farming": 99,
+                "agility": 70
+              },
+              "attributes": {
+                "farming:state": {
+                  "offset": 0,
+                  "patches": {
+                    "34630:1246:10086:0": {
+                      "crop": "HESPORI",
+                      "status": "grown",
+                      "stage": 3,
+                      "weeds": 0,
+                      "compost": 0,
+                      "watered": false,
+                      "checked": false,
+                      "protected": false,
+                      "lives": 0,
+                      "plantExperiencePending": true,
+                      "nextAt": 0,
+                      "plantedAt": 0
+                    }
+                  },
+                  "tools": {},
+                  "autoWeed": false
+                }
+              },
+              "varbits": {
+                "7908": 7
+              },
+              "equipment": [
+                "Bow of faerdhinen (c)",
+                "Crystal helm",
+                "Necklace of anguish",
+                "Ava's assembler",
+                "Crystal body",
+                "Crystal legs",
+                "Pegasian boots",
+                "Barrows gloves",
+                "Archers ring (i)"
+              ],
+              "inventory": [
+                "Spade",
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Anti-venom+(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  20
+                ],
+                [
+                  "Prayer potion(4)",
+                  50
+                ],
+                [
+                  "Anti-venom+(4)",
+                  20
+                ],
+                [
+                  "Rune arrow",
+                  2000
+                ],
+                [
+                  "Diamond bolts (e)",
+                  2000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "hespori",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 85,
+                "farming": 85,
+                "agility": 70
+              },
+              "attributes": {
+                "farming:state": {
+                  "offset": 0,
+                  "patches": {
+                    "34630:1246:10086:0": {
+                      "crop": "HESPORI",
+                      "status": "grown",
+                      "stage": 3,
+                      "weeds": 0,
+                      "compost": 0,
+                      "watered": false,
+                      "checked": false,
+                      "protected": false,
+                      "lives": 0,
+                      "plantExperiencePending": true,
+                      "nextAt": 0,
+                      "plantedAt": 0
+                    }
+                  },
+                  "tools": {},
+                  "autoWeed": false
+                }
+              },
+              "varbits": {
+                "7908": 7
+              },
+              "equipment": [
+                "Rune crossbow",
+                [
+                  "Diamond bolts (e)",
+                  300
+                ],
+                "Archer helm",
+                "Amulet of fury",
+                "Ava's accumulator",
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Snakeskin boots",
+                "Barrows gloves",
+                "Archers ring",
+                "Book of law"
+              ],
+              "inventory": [
+                "Spade",
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Anti-venom+(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  20
+                ],
+                [
+                  "Prayer potion(4)",
+                  50
+                ],
+                [
+                  "Anti-venom+(4)",
+                  20
+                ],
+                [
+                  "Rune arrow",
+                  2000
+                ],
+                [
+                  "Diamond bolts (e)",
+                  2000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "hespori",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 75,
+                "farming": 65,
+                "agility": 70
+              },
+              "attributes": {
+                "farming:state": {
+                  "offset": 0,
+                  "patches": {
+                    "34630:1246:10086:0": {
+                      "crop": "HESPORI",
+                      "status": "grown",
+                      "stage": 3,
+                      "weeds": 0,
+                      "compost": 0,
+                      "watered": false,
+                      "checked": false,
+                      "protected": false,
+                      "lives": 0,
+                      "plantExperiencePending": true,
+                      "nextAt": 0,
+                      "plantedAt": 0
+                    }
+                  },
+                  "tools": {},
+                  "autoWeed": false
+                }
+              },
+              "varbits": {
+                "7908": 7
+              },
+              "equipment": [
+                "Magic shortbow (i)",
+                [
+                  "Rune arrow",
+                  500
+                ],
+                "Archer helm",
+                "Amulet of glory(4)",
+                "Ava's accumulator",
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Snakeskin boots",
+                "Black d'hide vambraces"
+              ],
+              "inventory": [
+                "Spade",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Anti-venom+(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  20
+                ],
+                [
+                  "Prayer potion(4)",
+                  50
+                ],
+                [
+                  "Anti-venom+(4)",
+                  20
+                ],
+                [
+                  "Rune arrow",
+                  2000
+                ],
+                [
+                  "Diamond bolts (e)",
+                  2000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "maggot-king",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "attributes": {
+                "sailing:amenity-bankchest-sangvesti": 1
+              },
+              "varbits": {
+                "15621": 1
+              },
+              "skills": {
+                "ranged": 99,
+                "agility": 80
+              },
+              "equipment": [
+                "Zaryte crossbow",
+                "Twisted buckler",
+                "Masori mask (f)",
+                "Necklace of anguish",
+                "Ava's assembler",
+                "Masori body (f)",
+                "Masori chaps (f)",
+                "Pegasian boots",
+                "Zaryte vambraces",
+                "Venator ring",
+                [
+                  "Diamond dragon bolts (e)",
+                  500
+                ]
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Anti-venom+(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Anti-venom+(4)",
+                  100
+                ],
+                [
+                  "Diamond dragon bolts (e)",
+                  2000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "maggot-king",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "attributes": {
+                "sailing:amenity-bankchest-sangvesti": 1
+              },
+              "varbits": {
+                "15621": 1
+              },
+              "skills": {
+                "ranged": 90,
+                "agility": 80
+              },
+              "equipment": [
+                "Armadyl crossbow",
+                "Dragonfire ward",
+                "Armadyl helmet",
+                "Necklace of anguish",
+                "Ava's assembler",
+                "Armadyl chestplate",
+                "Armadyl chainskirt",
+                "Ranger boots",
+                "Barrows gloves",
+                "Archers ring",
+                [
+                  "Diamond bolts (e)",
+                  500
+                ]
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Anti-venom+(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Anti-venom+(4)",
+                  100
+                ],
+                [
+                  "Diamond bolts (e)",
+                  2000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "maggot-king",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "attributes": {
+                "sailing:amenity-bankchest-sangvesti": 1
+              },
+              "varbits": {
+                "15621": 1
+              },
+              "skills": {
+                "ranged": 80,
+                "agility": 80
+              },
+              "equipment": [
+                "Rune crossbow",
+                "Book of law",
+                "Archer helm",
+                "Amulet of glory(4)",
+                "Ava's accumulator",
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Snakeskin boots",
+                "Black d'hide vambraces",
+                [
+                  "Diamond bolts (e)",
+                  500
+                ]
+              ],
+              "inventory": [
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Anti-venom+(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Anti-venom+(4)",
+                  100
+                ],
+                [
+                  "Diamond bolts (e)",
+                  2000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "revenant-maledictus",
+              "skill": "expert"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 99
+              },
+              "equipment": [
+                {
+                  "item": "Craw's bow",
+                  "meta": {
+                    "revenant-weapon:charges": 16000
+                  }
+                },
+                "Armadyl helmet",
+                "Necklace of anguish",
+                "Ava's assembler",
+                "Armadyl chestplate",
+                "Armadyl chainskirt",
+                "Pegasian boots",
+                {
+                  "item": 21816,
+                  "meta": {
+                    "charges": 16000
+                  }
+                },
+                "Archers ring (i)"
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Coins",
+                  1000000
+                ],
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Rune arrow",
+                  4000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "revenant-maledictus",
+              "skill": "average"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 85
+              },
+              "equipment": [
+                {
+                  "item": "Craw's bow",
+                  "meta": {
+                    "revenant-weapon:charges": 16000
+                  }
+                },
+                "Archer helm",
+                "Amulet of fury",
+                "Ava's accumulator",
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Snakeskin boots",
+                {
+                  "item": 21816,
+                  "meta": {
+                    "charges": 16000
+                  }
+                },
+                "Archers ring"
+              ],
+              "inventory": [
+                "Ranging potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark",
+                "Shark"
+              ],
+              "bank": [
+                [
+                  "Coins",
+                  1000000
+                ],
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Rune arrow",
+                  4000
+                ]
+              ]
+            }
+          },
+          {
+            "params": {
+              "boss": "revenant-maledictus",
+              "skill": "learner"
+            },
+            "setup": {
+              "replace": [
+                "inventory",
+                "equipment"
+              ],
+              "skills": {
+                "ranged": 75
+              },
+              "equipment": [
+                "Magic shortbow (i)",
+                [
+                  "Rune arrow",
+                  800
+                ],
+                "Archer helm",
+                "Amulet of glory(4)",
+                "Ava's accumulator",
+                "Black d'hide body",
+                "Black d'hide chaps",
+                "Snakeskin boots",
+                {
+                  "item": 21816,
+                  "meta": {
+                    "charges": 16000
+                  }
+                }
+              ],
+              "inventory": [
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Prayer potion(4)",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish",
+                "Swordfish"
+              ],
+              "bank": [
+                [
+                  "Coins",
+                  1000000
+                ],
+                [
+                  "Ranging potion(4)",
+                  50
+                ],
+                [
+                  "Prayer potion(4)",
+                  200
+                ],
+                [
+                  "Rune arrow",
+                  4000
+                ]
+              ]
+            }
           }
         ]
       }

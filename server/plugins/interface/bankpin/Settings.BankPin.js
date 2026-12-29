@@ -318,6 +318,7 @@ function canBank(event) {
     if (!Keypad.check(player, pin)) return;
     Common.unlock(player);
     player.sendMessage(Common.data.messages.correct);
+    player.getPacketSender().sendSoundEffect(Keypad.CORRECT_SOUND, 1, 0);
     Common.later(player, 1, openBank);
   }, { onForgotten: () => deleteAfterDelay(player) });
   // Live (rsprox.net 4269 t38-42, 4287 t31-34): the player stops following the banker a tick after the

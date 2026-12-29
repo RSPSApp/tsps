@@ -17,6 +17,7 @@ module.exports = {
   name: "AbyssalSire",
   description: "The Abyssal Sire in the Abyssal Nexus: its chambers, lungs, tentacles and miasma fight, the kill, the Font of Consumption and the Overseer.",
   members: true,
+  bossFight: require("./abyssalsire/Facts.AbyssalSire").bossFight,
   register(api) {
     Common.init(api);
     Lair.attach(api);

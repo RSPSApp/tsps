@@ -310,6 +310,14 @@ export abstract class ItemContainer {
       return this;
     }
 
+    // What moves is the selected slot's item. A request that is a stored stack, here or at the destination, or
+    // that carries other metadata, is copied before anything reads or changes it.
+    const selected = this.items[slot];
+    if (this.items.includes(item) || to.getItems().includes(item) ||
+      JSON.stringify(item.getMeta() ?? null) !== JSON.stringify(selected.getMeta() ?? null)) {
+      item = item.clone().setMeta(selected.getMeta());
+    }
+
     if (!to.canTake(item)) {
       to.full();
       return this;
@@ -327,6 +335,43 @@ export abstract class ItemContainer {
         );
         return this;
       }
+    }
+
+    // Settle what arrives before anything is taken. canTake only looks for the id: the destination's stack of it
+    // can carry other metadata, or have less room than the request.
+    if (item.getAmount() > 0) {
+      const arriving = to instanceof Bank
+        ? item.clone().setId(getItemDefinition().unnotedId(item.getId())).toPlainForm()
+        : item;
+      item.setAmount(to.getAddableAmount(arriving));
+      if (item.getAmount() <= 0) {
+        to.full();
+        return this;
+      }
+    }
+
+    // Items held one to a slot each keep their own metadata, so several of them move one at a time.
+    if (!item.getDefinition().isStackable() && this.stackType() !== StackType.STACKS && item.getAmount() > 1) {
+      const id = item.getId();
+      for (let left = item.getAmount(), from = slot; left > 0 && from >= 0; left--, from = this.getSlotForItemId(id)) {
+        const one = this.items[from].clone().setAmount(1);
+        const arriving = to instanceof Bank
+          ? one.clone().setId(getItemDefinition().unnotedId(id)).toPlainForm()
+          : one;
+        if (!to.canTake(one) || to.getAddableAmount(arriving) < 1) {
+          to.full();
+          break;
+        }
+        this.switchItem(to, one, false, from, false);
+      }
+      if (sort && this.getAmount(id) <= 0) {
+        this.sortItems();
+      }
+      if (refresh) {
+        this.refreshItems();
+        to.refreshItems();
+      }
+      return this;
     }
 
     this.deleteItemContainer(item, slot, refresh, to);
@@ -702,6 +747,10 @@ export abstract class ItemContainer {
       placeholderBankId = Bank.placeholderBankId(item.getId());
       leavePlaceHolder = placeholderBankId >= 0 && !Bank.hasPlaceholder(this.getPlayer(), item.getId());
     }
+    // A request that is another of the stored stacks would change while the stacks are taken from.
+    if (item !== this.items[slot] && this.items.includes(item)) {
+      item = item.clone();
+    }
     if (item.getAmount() > this.getAmount(item.getId())) {
       item.setAmount(this.getAmount(item.getId()));
     }
@@ -709,6 +758,7 @@ export abstract class ItemContainer {
       item.getDefinition().isStackable() ||
       this.stackType() == StackType.STACKS
     ) {
+      this.takeFromOtherStacks(item, slot, toContainer);
       this.items[slot].setAmount(
         this.items[slot].getAmount() - item.getAmount()
       );
@@ -745,6 +795,34 @@ export abstract class ItemContainer {
       this.refreshItems();
     }
     return this;
+  }
+
+  /**
+   * One id can sit in two stacks. When the given slot holds less than the amount asked for, takes the rest
+   * from the other stacks of the id: stacks with the same metadata first. A plain delete may then use any
+   * stack of the id. A move keeps to the same metadata and lowers the item's amount to what is really moved.
+   */
+  private takeFromOtherStacks(item: Item, slot: number, toContainer: ItemContainer): void {
+    const asked = this.items[slot];
+    if (asked === item || asked.getId() !== item.getId() || item.getAmount() <= asked.getAmount()) {
+      return;
+    }
+    const meta = JSON.stringify(asked.getMeta() ?? null);
+    let short = item.getAmount() - asked.getAmount();
+    for (const sameMetaOnly of toContainer != null ? [true] : [true, false]) {
+      for (const other of this.items) {
+        if (short <= 0 || other === asked || other.getId() !== item.getId() || other.getAmount() <= 0) continue;
+        if (sameMetaOnly && JSON.stringify(other.getMeta() ?? null) !== meta) continue;
+        const taken = Math.min(short, other.getAmount());
+        other.setAmount(other.getAmount() - taken);
+        short -= taken;
+        if (other.getAmount() <= 0) {
+          other.setId(-1);
+          other.setMeta(null);
+        }
+      }
+    }
+    if (short > 0) item.setAmount(item.getAmount() - short);
   }
 
   public deleteItemAny(optional?: Item[]) {

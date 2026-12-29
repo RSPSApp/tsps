@@ -33,20 +33,69 @@ class QueriesDataSkilling {
 
   /**
    * What a player learns about a boss's fight from the wiki, by the boss's name; null for one TSPS has not described:
-   * `{ minions, minionWeapon?, minionSpell?, healers?, restingStyle, fromAfar?, lair?, centre?, floor?, projectiles, fallingGraphics, animations?, pools?, entrance?, exit?, arena?, calledBy?, wokenBy?, oneKill?, haunts?, healing?, quest?, bank }`. `restingStyle` is the style it uses between them, `bank` the tile players set out from. `projectiles` and
-   * `fallingGraphics` are by id: the `style` to protect from, `immuneFor` how long the boss then takes no damage, or the `area` (tiles around where it lands) to step out of, and `landsAfter`
+   * `{ minions, minionWeapon?, minionSpell?, healers?, restingStyle, fromAfar?, lair?, centre?, floor?, projectiles, fallingGraphics, animations?, pools?, entrance?, exit?, arena?, calledBy?, wokenBy?, oneKill?, haunts?, healing?, quest?, prize?, remains?, lairs?, follow?, binds?, planted?, retrieval?, walls?, shelter?, names?, forms?, finish?, orbs?, cage?, tramples?, pursuers?, cover?, atOnce?, stalkers?, refuses?, rooms?, phases?, poolTiles?, poolsMild?, teleport?, bank }`. `restingStyle` is the style it uses between them, `bank` the tile players set out from. `projectiles` and
+   * `fallingGraphics` are by id: the `style` to protect from (`hits`: its hardest hit, for a fight in which two can land on one tick), `immuneFor` how long the boss then takes no damage, or the `area` (tiles around where it lands) to step out of, and `landsAfter`
    * in ticks. `pools` are the ids of objects that hurt
    * whoever stands on them. `fromAfar`: the style it uses on a player
    * out of its melee reach. `oneKill`: it comes up once each time the player goes in. `animations` are the boss's wind-ups by id: a `style`, or the `shape` of what it hits (`front`: the tiles
-   * before it, `dash`: `length` tiles it runs over), or `keepMoving` for as many ticks (a volley at wherever the player stands), and `landsAfter`. `minionSpell` is the
+   * before it, `dash`: `length` tiles it runs over, `under`: where the player stood and `length` tiles round it), or `keepMoving` for as many ticks (a volley at wherever the player stands), and `landsAfter`. `minionSpell` is the
    * spell that kills its minions. `entrance` and `exit` are the objects and options to click. `centre` is where to wait for a boss that is out
    * of sight. `arena` is the part of the lair the boss
    * is fought in, with the object that is the way in and out of it; `calledBy` the object that brings the boss back after a kill;
    * `minionWeapon` the kind of weapon only which kills the minions; `wokenBy` the NPCs (ids, in order) to use
    * `option` on until it comes up; `haunts` the tiles a boss that moves about its lair turns up
    * at, its spawn first; `quest` the quest of a boss that is gone once it is complete. An exit that `shows` is there only inside: the lair lies
-   * over open ground. An entrance with an `item` is gone in by using that item's option on the entrance's tile. An
-   * entrance's `outer` is a door on the way there that no planned route takes (someone there turns the unprepared away), and `to` where it leads.
+   * over open ground. An entrance with an `item` is gone in by using that item's option on the entrance's tile, and `prize` is an
+   * item to open for the reward after the kill. An entrance or exit with `confirm` asks first: the answer to click. A boss that is never
+   * killed leaves `remains` (the NPC ids, the option on them, the bag slots it fills); one that moves between `lairs` has the object in
+   * each that leads after it in `follow`.
+   * `rousedBy` is what is killed until the boss comes up (`npcs`, by name), what the game then `says` to everyone there and
+   * how many ticks it `stays`; a hint arrow or its `haunts` lead to it.
+   * `builtBank` is a bank chest nearer the lair that is there once the player has built it (its `varbit` at 1).
+   * `remains` with an `object` lie in that scenery instead, and a boss that is `planted` comes up once for each seed grown. `binds` holds the player
+   * fast from what the game `says` until it says they are `freed`, or for as long as it `lasts`: every click to move works it loose.
+   * A fight of several bodies or phases (`names`) has `forms`, by NPC id: the `style` that hurts it, what it `uses`, whether it
+   * `repeats` its last style, and which is the `last`; a form not listed takes nothing. With `squad` they are several bosses in one lair instead,
+   * each a kill of its own, `names` in the order to take them on. `finish` is the item used on it at or below
+   * `threshold` hitpoints. `orbs` are graphics to walk into before they arrive, `cage` the graphic on each wall of a cell with one
+   * opening, and `tramples` a body that hurts whoever is under it.
+   * `refuses` is what the game says to a player it will not fight. `walls` are NPCs that hurt whoever stands on them (all of their tiles), `shelter` the NPC that marks the one tile a blast spares and how many ticks it `lasts`.
+   * `pursuers` are the ids of objects that step after the player, one tile at a time. `cover`: a blast over the whole room, `from` its middle, that
+   * spares whoever has one of its `objects` in between; its `animations` by id say how many ticks after each it `landsAfter`, and `unless` is the NPC
+   * whose coming says it is another attack. A form with `kite` hits harder the longer it stands, and is made to walk (a number: it comes after the
+   * player and strikes what it reaches, so many tiles ahead is far enough, `swings` the ticks each of its animations keeps it, and `frozenBy` the spells that hold it still, the strongest first);
+   * `spread` is how many tiles players keep between them where what hits one hits its neighbours, `leeches` that its minions drain whoever is beside them, and `wilderness` that the way there crosses the Wilderness;
+   * `roomStyle` is the style of what it does to everyone in its room and `minionStyles` each minion's, by name; `bySpell` says that a trip there and
+   * home best starts with a teleport spell; its entrance may name a `key` it takes and what the way there asks to be worn (`wears`); one with `smite` has a shield
+   * that Smite drains, in the ticks between its attacks (one `every` so many). A form with `lure` is shielded until it has stood over that tile (it
+   * `follows` the player to within so many) and the game has `said` it is weakened; one that `alternates` changes style with every attack.
+   * One that `rests` is not a fight until it is woken. While one with `guards` is up, those NPCs can be hurt and go first, each at a living `object`;
+   * one with `within` is fought from that near, whatever the weapon's reach; the `helpers` (NPC ids) of a form are killed as they come.
+   * `atOnce`: the prayer that counts is the one up as it attacks, not as it lands; an animation that `switches` tells its next attacks are the other
+   * style. A falling graphic that `lasts` stays on the floor that many ticks; `stalkers` are graphics that step after the player in any direction.
+   * A form that `takesTurns` keeps to what it `uses` until its first attack of the other style since it came up, then changes with every attack; a
+   * `steady` one is always met with the prayer for what it `uses`. A projectile that is `wide` covers so many tiles each way from the one it
+   * lands on, its south-west one, as a pool object does with `poolTiles`; `poolsMild`: a pool hurts less than what else comes down.
+   * `phases`: it comes up in one of a few set `orders`, after the `opening` and before the `closing` one: each phase the `form`, where it is (`at`),
+   * the south-west corners of the `clouds` it throws (`cloudTiles` wide) and the style it `turns` begin with; `rises` and `dives` are its animations.
+   * `teleport`: the player's own `item` that leads to the lair (its `option`, and the `tile` it lands on), and out of it while there is no exit.
+   * `waves` are graphics that roll over the floor, each tile's delay the moment it gets there, to step over as they come; `fallen` the NPC ids a boss that is beaten without dying lies there as until it comes round.
+   * An exit that is `shut` opens only once the boss is dead.
+   * `burster`: the helper (`npc`) that stops `near` the player and bursts `landsAfter` ticks later, `length` tiles round it.
+   * `row`: helpers (`styles` by NPC id) that attack once each from west to east, the `first` so many ticks after they stand up, then `every` so many.
+   * `rooms`: the lairs of a boss that has several alike, each `{ lair, floor, centre, entrance: { tile }, exit: { tile } }`; the first is the one above.
+   * With `beaten` (a varbit) each room is a boss of its own (`npc`) that stays down, for this player, until the `prize` is taken: one round is all of them.
+   * `prize` is an item to open, or an `object` at `tile` whose `option` opens it and whose `takeAll` component sends all of it to the bank.
+   * `glyphs`: the lit ground (`npc`, `size` tiles wide) to fight a boss from, which moves round it over `places`; anywhere else burns.
+   * `moon`: what a Moon of Peril (`corner`, `size`) does besides: `jaguars` (`marks` lights the player's own, `strikes` the tiles they hit), `ice` (the
+   * `blocks`, `focus` which one holds the weapon, `frozen` while one does), `storms` and the `braziers` they put `out`, `clones` to turn to before
+   * they strike `strikesAfter` ticks up, and the `shield` to stand behind, outside its `ring`.
+   * A wind-up of shape `half` covers half the floor, on the hand (`side`) it swings from; one with `strikes` lands on each of those ticks, and with `flick` the
+   * prayer blocks all of it only when it goes up just as it lands. A falling graphic with a `beat` comes again within that many ticks, so
+   * it is no surprise after the first. One that is `unprayed` hurts only whoever has a protection prayer up. An orb that `stays` is a mark to stand on until what was thrown gets there.
+   * `lair.except` are bounds inside a lair that are not part of it.
+   * `retrieval` is the object that keeps what a death in the lair lost, and shuts the lair until it is empty.
+   * An entrance's `outer` is a door on the way there that no planned route takes (someone there turns the unprepared away), and `to` where it leads.
    */
   bossFight(npc) {
     return require("./DataServer.PlayerSdk").DataServer.bossFight(npc);

@@ -5163,6 +5163,458 @@
         3387,
         0
       ]
+    },
+    {
+      "table": "transports",
+      "from": [2400, 3889, 0],
+      "to": [2394, 10300, 1],
+      "menu": "Open Cave",
+      "id": 21584,
+      "removed": "after The Fremennik Isles the eastern cave has caved in: rsprox 3026 t1595 refuses a completed player, and the source row requires fris_quest 3311=340, so no completed route goes this way (the western entrance remains, and mid-quest entry is the scene, not this transport)"
+    },
+    {
+      "table": "transports",
+      "from": [2401, 3888, 0],
+      "to": [2394, 10300, 1],
+      "menu": "Open Cave",
+      "id": 21584,
+      "removed": "after The Fremennik Isles the eastern cave has caved in: rsprox 3026 t1595 refuses a completed player, and the source row requires fris_quest 3311=340, so no completed route goes this way (the western entrance remains, and mid-quest entry is the scene, not this transport)"
+    },
+    {
+      "table": "transports",
+      "from": [2403, 3889, 0],
+      "to": [2394, 10300, 1],
+      "menu": "Open Cave",
+      "id": 21584,
+      "removed": "after The Fremennik Isles the eastern cave has caved in: rsprox 3026 t1595 refuses a completed player, and the source row requires fris_quest 3311=340, so no completed route goes this way (the western entrance remains, and mid-quest entry is the scene, not this transport)"
+    },
+    {
+      "table": "transports",
+      "from": [
+        1644,
+        3571,
+        0
+      ],
+      "to": [
+        1643,
+        3572,
+        1
+      ],
+      "menu": "Climb-up Staircase",
+      "id": 24250,
+      "added": {
+        "ticks": 1
+      }
+    },
+    {
+      "table": "transports",
+      "from": [
+        1643,
+        3572,
+        1
+      ],
+      "to": [
+        1644,
+        3571,
+        0
+      ],
+      "menu": "Climb-down Staircase",
+      "id": 24252,
+      "added": {
+        "ticks": 1
+      }
+    },
+    {
+      "table": "transports",
+      "from": [
+        1646,
+        3571,
+        0
+      ],
+      "to": [
+        1647,
+        3572,
+        1
+      ],
+      "menu": "Climb-up Staircase",
+      "id": 24251,
+      "added": {
+        "ticks": 1
+      }
+    },
+    {
+      "table": "transports",
+      "from": [
+        1647,
+        3572,
+        1
+      ],
+      "to": [
+        1646,
+        3571,
+        0
+      ],
+      "menu": "Climb-down Staircase",
+      "id": 24254,
+      "added": {
+        "ticks": 1
+      }
+    },
+    {
+      "table": "transports",
+      "from": [
+        2845,
+        10333,
+        0
+      ],
+      "to": [
+        2902,
+        10337,
+        0
+      ],
+      "menu": "Enter Cave",
+      "id": 46905,
+      "added": {
+        "quests": "Secrets of the North",
+        "ticks": 3
+      }
+    },
+    {
+      "table": "transports",
+      "from": [
+        2902,
+        10337,
+        0
+      ],
+      "to": [
+        2845,
+        10333,
+        0
+      ],
+      "menu": "Enter Crevice",
+      "id": 46596,
+      "added": {
+        "quests": "Secrets of the North",
+        "ticks": 3
+      }
+    },
+    {
+      "table": "transports",
+      "from": [3358, 10246, 0],
+      "to": [3283, 3773, 0],
+      "menu": "Exit Cave",
+      "id": 47147,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3337, 10286, 0],
+      "to": [3261, 3831, 0],
+      "menu": "Exit Cave",
+      "id": 47148,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3381, 10286, 0],
+      "to": [3321, 3829, 0],
+      "menu": "Exit Cave",
+      "id": 47148,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [3206, 3681, 0],
+      "to": [2964, 4254, 2],
+      "menu": "Enter Cave",
+      "id": 678,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [2964, 4254, 2],
+      "to": [3206, 3681, 0],
+      "menu": "Exit Cave exit",
+      "id": 679,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2872, 5279, 2],
+      "to": [2872, 5269, 2],
+      "menu": "Grapple Pillar",
+      "id": 26380,
+      "added": { "ticks": 9, "items": "WORN_CROSSBOW=1&WORN_MITH_GRAPPLE=1" }
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2872, 5269, 2],
+      "to": [2872, 5279, 2],
+      "menu": "Grapple Pillar",
+      "id": 26380,
+      "added": { "ticks": 9, "items": "WORN_CROSSBOW=1&WORN_MITH_GRAPPLE=1" }
+    },
+    {
+      "table": "transports",
+      "from": [2857, 3613, 0],
+      "to": [2857, 3611, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2856, 3613, 0],
+      "to": [2856, 3611, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2834, 3627, 0],
+      "to": [2834, 3629, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2834, 3629, 0],
+      "to": [2834, 3627, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2833, 3627, 0],
+      "to": [2833, 3629, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2833, 3629, 0],
+      "to": [2833, 3627, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2822, 3635, 0],
+      "to": [2820, 3635, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2909, 3686, 0],
+      "to": [2911, 3686, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2911, 3686, 0],
+      "to": [2909, 3686, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2909, 3687, 0],
+      "to": [2911, 3687, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [2911, 3687, 0],
+      "to": [2909, 3687, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": null,
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2820, 3635, 0],
+      "to": [2822, 3635, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": "CLIMBING_BOOTS=1",
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2857, 3611, 0],
+      "to": [2857, 3613, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": "CLIMBING_BOOTS=1",
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [2856, 3611, 0],
+      "to": [2856, 3613, 0],
+      "menu": "Climb Rocks",
+      "id": 3748,
+      "expectedItems": "CLIMBING_BOOTS=1",
+      "items": "WORN_CLIMBING_BOOTS=1"
+    },
+    {
+      "table": "transports",
+      "from": [1509, 9675, 0],
+      "to": [1461, 9632, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "varbits": "9819>27", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [1510, 9675, 0],
+      "to": [1461, 9632, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51375,
+      "added": { "varbits": "9819>27", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [1461, 9631, 0],
+      "to": [1510, 9675, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "varbits": "9819>27", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [1461, 9632, 0],
+      "to": [1510, 9675, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "varbits": "9819>27", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [1461, 9633, 0],
+      "to": [1510, 9675, 0],
+      "menu": "Pass-through Entrance",
+      "id": 51377,
+      "added": { "varbits": "9819>27", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [1681, 3771, 0],
+      "to": [1688, 3771, 1],
+      "menu": "Climb Stairs",
+      "id": 27851,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1688, 3771, 1],
+      "to": [1681, 3771, 0],
+      "menu": "Climb Stairs",
+      "id": 27852,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1681, 3772, 0],
+      "to": [1688, 3772, 1],
+      "menu": "Climb Stairs",
+      "id": 27851,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1688, 3772, 1],
+      "to": [1681, 3772, 0],
+      "menu": "Climb Stairs",
+      "id": 27852,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1557, 3786, 0],
+      "to": [1557, 3786, 1],
+      "menu": "Climb Metal ladder",
+      "id": 28539,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1557, 3786, 1],
+      "to": [1557, 3786, 0],
+      "menu": "Climb Metal ladder",
+      "id": 28540,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1511, 3770, 0],
+      "to": [1511, 3770, 1],
+      "menu": "Climb Metal ladder",
+      "id": 28539,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1511, 3770, 1],
+      "to": [1511, 3770, 0],
+      "menu": "Climb Metal ladder",
+      "id": 28540,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1790, 3722, 0],
+      "to": [1790, 3722, 1],
+      "menu": "Climb Ladder",
+      "id": 27634,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1790, 3722, 1],
+      "to": [1790, 3722, 0],
+      "menu": "Climb Ladder",
+      "id": 27636,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1806, 3738, 0],
+      "to": [1806, 3738, 1],
+      "menu": "Climb Ladder",
+      "id": 27634,
+      "added": { "ticks": 2 }
+    },
+    {
+      "table": "transports",
+      "from": [1806, 3738, 1],
+      "to": [1806, 3738, 0],
+      "menu": "Climb Ladder",
+      "id": 27635,
+      "added": { "ticks": 2 }
     }
   ]
 }

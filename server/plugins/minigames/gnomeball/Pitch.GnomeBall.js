@@ -13,7 +13,7 @@
  *   carries the 25-XP win bonus; 52 XP per skill per won game). The fifth goal resets the
  *   score. Hit or miss, the ball is lost and a new one must be asked from the referee.
  * - Tackle: a successful player tackle knocks a baller out for a few seconds;
- *   P = lerp(31/256, 201/256, (Agility - 1) / 98), or 221/256 against a baller holding the
+ *   P = lerp(31/256, 201/256, (Agility - 1) / 98), or 221/256 against a yellow or orange baller holding the
  *   ball. A successful tackle transfers the held ball back to the player.
  *   A baller that tackles the carrier deals damage (the Wiki says 1-2; the capture shows 1)
  *   and takes the ball. Ballers chase carriers within eight tiles and check for a tackle
@@ -24,20 +24,19 @@
  *
  * Dropping a gnome ball never puts one on the floor: it "magically returns to the ref".
  *
- * From rsprox captures (rev 234, the one recorded game):
+ * From RSProx (rev 234 Grid Master unless noted):
  * - Through the gate, the weapon and shield go to the inventory and the Gnome Ball HUD (139)
  *   opens in the overlay slot; it closes on leaving the pitch.
- * - Shoot says "You throw the ball at the goal..." on the click; the next tick the player
- *   throws (783, area sound 1576) and the ball flies at the goal (projectile 55, 5 client
- *   cycles a tile); three ticks after that comes "... and miss.". A scored goal was not
- *   recorded, so its "You score a goal!" is ours. With no ball: "You need a ball in your hand
- *   to throw."
+ * - Normal worlds, revision 243: rsprox.com 36efc1fd t1990-1994 and 2371751f t1348-1352
+ *   show a four-tile goal. The latter also misses at t1314-1318. Both release at cycle 41.
+ *   Only the goal has sound 1575 at release and jingle 3 on arrival.
  * - Tackle: 778 and sound 1571 with the baller going down (203) on a hit, 780 and 1572 with
  *   the baller dodging (204) on a miss; no message. A baller already down answers "That gnome
  *   is being tackled.". A baller tackling the carrier plays 210, the player falls (779,
  *   sounds 1574 and 518) and takes 1 damage.
  */
 
+const { staying } = require("../../world/Landing");
 const { settleAtShutdown } = require("../../quests/QuestShutdown");
 
 const BALLER_NAME = "Gnome baller";
@@ -78,8 +77,13 @@ const SOUND = Object.freeze({
 });
 const BALL_PROJECTILE = 55;
 const BALL_THROW_HEIGHT = 40;
-// Animation 783 lasts 48 client cycles; release after its final frame advances.
-const BALL_THROW_RELEASE_CYCLES = 49;
+const PASS_RELEASE_CYCLES = 49;
+const SHOT_RELEASE_CYCLES = 41;
+const SHOT_HEIGHT = 163;
+const MISS_HEIGHT = 10;
+const GOAL_SOUND = 1575;
+const GOAL_JINGLE = 3;
+const GOAL_JINGLE_MS = 3530;
 const WINGER_CATCH_ANIMATION = 200; // cache: gnome_catch
 const WINGER_THROW_ANIMATION = 201; // cache: gnome_throw
 // shortcut: five ticks stands in for the Wiki's "a few seconds", use captures for exact timing.
@@ -130,9 +134,9 @@ function shotChance(distance, rangedLevel) {
   return Math.min(1, Math.max(0, threshold / 256));
 }
 
-/** Wiki: lerp(31/256, 201/256, (Agility - 1) / 98); 221/256 while the baller holds the ball. */
-function tackleChance(agilityLevel, ballerHasBall = false) {
-  const top = ballerHasBall ? TACKLE_HOLDING_MAX : TACKLE_MAX;
+/** Wiki: lerp(31/256, 201/256, (Agility - 1) / 98); 221/256 only for yellow and orange carriers (Wiki: Gnome baller). */
+function tackleChance(agilityLevel, carrierBonus = false) {
+  const top = carrierBonus ? TACKLE_HOLDING_MAX : TACKLE_MAX;
   const t = Math.max(0, Math.min(1, (agilityLevel - 1) / 98));
   return TACKLE_MIN + (top - TACKLE_MIN) * t;
 }
@@ -196,6 +200,7 @@ function unequipWeapon(player) {
 }
 
 function equipBall(player) {
+  delete sessions.get(player).shot;
   player.getEquipment().setItem(core.Equipment.WEAPON_SLOT,
     new core.Item(GNOMEBALL, 1).setMetaValue(IN_PLAY_BALL_META, true));
   player.getEquipment().refreshItems();
@@ -258,7 +263,7 @@ function routeShot(event) {
   // Repeated clicks after releasing the ball must not start a walk to the goal either.
   event.destination = event.sourceLocation;
   const session = sessions.get(event.player);
-  if (session && isCarrying(event.player)) session.shotGrace = SHOT_GRACE_TICKS;
+  if (session && isCarryingGameBall(event.player)) session.shotGrace = SHOT_GRACE_TICKS;
 }
 
 function routePass(event) {
@@ -269,7 +274,7 @@ function routePass(event) {
 }
 
 /** Runs `action` after `ticks` game ticks. */
-function later(ticks, action) {
+function later(ticks, action, current = null) {
   const { Task } = core;
   const task = new (class extends Task {
     constructor() {
@@ -277,7 +282,10 @@ function later(ticks, action) {
     }
     execute() {
       this.stop();
-      action();
+      if (!current || current()) action();
+    }
+    onTick() {
+      if (current && !current()) this.stop();
     }
   })();
   api.getTaskManager().submit(task);
@@ -285,22 +293,28 @@ function later(ticks, action) {
 }
 
 /** Animation, sound, and a ball flying at a goal or winger. Returns its travel ticks. */
-function throwBall(player, goal, target = null) {
+function throwBall(player, goal, target = null, scored = false) {
   // `gnomeball:thrown` { player }: a ball thrown, at the goal or to a winger (Grid Master's tile).
   api.emitCustomEvent("gnomeball:thrown", { player });
   const from = player.getLocation();
-  const flight = BALL_THROW_RELEASE_CYCLES + 5 * Math.max(1, from.getDistance(goal));
+  const release = target ? PASS_RELEASE_CYCLES : SHOT_RELEASE_CYCLES;
+  const flight = release + 5 * Math.max(1, from.getDistance(goal));
+  // PacketSender takes quarter heights. A miss lands low, two tiles north in the one recorded miss.
+  const startHeight = target ? BALL_THROW_HEIGHT : SHOT_HEIGHT / 4;
+  const endHeight = target || scored ? startHeight : MISS_HEIGHT / 4;
+  const to = target || scored ? goal : tile(goal.getX(), goal.getY() + 2, goal.getZ());
   player.performAnimation(new core.Animation(PLAYER.THROW));
   player.getPacketSender()
     .sendAreaSound(SOUND.THROW, from.getX(), from.getY(), from.getZ(), 1, 10, 5)
-    .sendProjectile(from, goal, 0, flight, BALL_PROJECTILE, BALL_THROW_HEIGHT, BALL_THROW_HEIGHT, target, BALL_THROW_RELEASE_CYCLES, 15, 11);
+    .sendProjectile(from, to, 0, flight, BALL_PROJECTILE, startHeight, endHeight, target, release, 15, 11);
+  if (scored) player.getPacketSender().sendSoundEffect(GOAL_SOUND, 1, 0);
   return Math.ceil(flight / 30);
 }
 
 function shootGoal(event) {
   const { player } = event;
   const session = sessions.get(player);
-  if (!session || !isCarrying(player)) {
+  if (!session || !isCarryingGameBall(player)) {
     player.sendMessage(NO_BALL_MESSAGE);
     return true;
   }
@@ -311,16 +325,25 @@ function shootGoal(event) {
   const ranged = player.getSkillManager().getCurrentLevel(core.Skill.RANGED);
   const scored = random() < shotChance(distance, ranged);
   clearCarriedBall(player);
-  player.sendMessage(THROW_MESSAGE);
+  const sender = player.getPacketSender();
+  const opens = sender.getInterruptibleInterfaceOpens();
+  const present = staying(player);
+  const shot = {};
+  session.shot = shot;
+  // An intervening modal or prompt counts even when answered before our next tick.
+  const current = () => sessions.get(player) === session && session.shot === shot && inPitch(player)
+    && present() && player.isRegistered?.() !== false && player.getForceMovement?.() == null
+    && !player.getUpdateFlag().flagged?.(core.Flag.FORCED_MOVEMENT)
+    && sender.getInterruptibleInterfaceOpens() === opens;
+  sender.sendTypedMessage(core.ChatType.SPAM, THROW_MESSAGE);
   later(1, () => {
-    if (sessions.get(player) !== session || !inPitch(player)) return;
-    const travelTicks = throwBall(player, goal);
+    const travelTicks = throwBall(player, goal, null, scored);
     later(travelTicks, () => {
-      if (sessions.get(player) !== session || !inPitch(player)) return;
+      delete session.shot;
       if (scored) scoreGoal(player, session);
-      else player.sendMessage(MISS_MESSAGE);
-    });
-  });
+      else sender.sendTypedMessage(core.ChatType.SPAM, MISS_MESSAGE);
+    }, current);
+  }, current);
   return true;
 }
 
@@ -337,9 +360,9 @@ function scoreGoal(player, session) {
     session.won = true;
     player.sendMessage("You win the game!");
   } else {
-    player.sendMessage("You score a goal!");
+    player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, "... and score!");
   }
-  player.getPacketSender().sendVarbit(SCORE_VARBIT, session.goals);
+  player.getPacketSender().sendVarbit(SCORE_VARBIT, session.goals).sendJingle(GOAL_JINGLE, GOAL_JINGLE_MS);
   return true;
 }
 
@@ -420,7 +443,10 @@ function tackleBaller(event) {
   player.setPositionToFace(npc.getLocation());
   npc.setPositionToFace(player.getLocation());
   const agility = player.getSkillManager().getCurrentLevel(core.Skill.AGILITY);
-  if (random() < tackleChance(agility, holderSession !== null)) {
+  const team = npc.getRealId();
+  const carrierBonus = holderSession !== null
+    && (team === core.NpcIdentifiers.GNOME_BALLER || team === core.NpcIdentifiers.GNOME_BALLER_5);
+  if (random() < tackleChance(agility, carrierBonus)) {
     if (holderSession) {
       if (!unequipWeapon(player)) return true;
       clearNpcBall(holderSession);
@@ -572,7 +598,12 @@ function attach(pluginApi) {
   api.onPlayerLogout(endOnLogout);
   api.onPlayerDisconnect(endOnLogout);
   // A game with the player's own ball ends, or the next login would take it for the referee's.
-  settleAtShutdown(api, (player) => { if (sessions.get(player)?.ownBall) endSession(player); });
+  settleAtShutdown(api, (player) => {
+    const session = sessions.get(player);
+    if (!session) return;
+    delete session.shot;
+    if (session.ownBall) endSession(player);
+  });
   api.onPlayerDeath(endOnDeath);
   api.onPlayerLogin(login);
 }

@@ -1,0 +1,55 @@
+{
+  "item": "Quests/Regicide",
+  "note": "2026-12-26, branch fix/regicide-rsprox-parity: the barrel, tar, limestone, quicklime, sulphur, mixes, rabbit and fused bomb are taken from the slot they were used from. With two held the one used goes, and one moved or dropped before the step that takes it leaves the other alone: no quicklime, no guard led away, no shot, also when the player logs out part-way. The shots at 8085242c t5788, bc569379 t8094 and f62310d8 t2463 give context only. Slot and cancellation rules are local safeguards.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "uncovered": [
+          "Immediate sulphur, first-free mix slots and cancellation of furnace, grinding and forest guard work on departure remain unimplemented. Heat progression at the still is unresolved.",
+          "Tracking the offered instance and slot across inventory moves while allowing bank rearrangements is a local safeguard.",
+          "The tent projectile follows map completion by one tick in all three runs despite different map delays. The fixed server timing and 86-tick guard absence differ. A fired shot counts. Cancelling a loaded shot can lose a bomb if another copy is held."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:8085242c3b824818850ad2ace1237307",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 506",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tent move, map completion and projectile t5786/5787/5788."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8085242c3b824818850ad2ace1237307/?from=2138&to=6152"
+          },
+          {
+            "id": "rsprox.com:bc569379cf424414a50ea90176dae961",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 305",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Guard away t8048–8135.",
+              "Tent move, map completion and projectile t8087/8093/8094."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/bc569379cf424414a50ea90176dae961/?from=3978&to=8135"
+          },
+          {
+            "id": "rsprox.com:f62310d81d9a4cc683d168777d967000",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 500",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tent move, map completion and projectile t2461/2462/2463."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/f62310d81d9a4cc683d168777d967000/?from=2150&to=2474"
+          }
+        ]
+      }
+    ]
+  }
+}

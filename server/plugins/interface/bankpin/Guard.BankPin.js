@@ -41,6 +41,7 @@ function guard(request) {
     if (!Keypad.check(player, pin)) return;
     Common.unlock(player);
     player.sendMessage(Common.data.messages.correct);
+    player.getPacketSender().sendSoundEffect(Keypad.CORRECT_SOUND, 1, 0);
     if (typeof request.resume !== "function") return;
     const delay = Number.isInteger(request.delay) && request.delay >= 0 ? request.delay : 1;
     if (delay === 0) request.resume();

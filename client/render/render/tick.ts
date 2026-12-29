@@ -187,6 +187,7 @@ import {
 import { KNOWN_WATER_TEXTURE_IDS } from "../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "./hostInterface";
 import { updateWorldEntityMotion } from "./worldEntityMotion";
+import { updateWorldEntityOverlap } from "../../game/worldview/WorldEntityOverlap";
 import { syncLocAnimationSmoothing } from "./locs";
 
 export function tickPass(host: WebGLOsrsRendererHost, 
@@ -242,6 +243,7 @@ export function tickPass(host: WebGLOsrsRendererHost,
 
         host.worldEntityAnimator?.tick(clientCycle);
         host.osrsClient.worldViewManager.interpolateEntities(host.osrsClient.getFrameCycle());
+        updateWorldEntityOverlap(host.osrsClient);
         updateWorldEntityMotion(host);
 
         // Propagate listener position for positional audio and advance ambient loops.

@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Song of the Elves",
+  "note": "2026-12-29, branch fix/sote-sacks-hefin: every West Ardougne grain sack tile answers the tinderbox, and the wandering Hefin elf talks wherever she stands. Verified by server/tests/sote-grain-sack-tiles.test.cjs, server/tests/sote-hefin-wander.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/sote-grain-sack-tiles.test.cjs",
+    "server/tests/sote-hefin-wander.test.cjs"
+  ]
+}

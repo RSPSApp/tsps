@@ -2237,7 +2237,9 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         return;
       case "1XIQ80":
         setFlag(player, "icon.found");
-        if (!hasItem(player, ICON)) addItem(player, ICON);
+        if (!hasItem(player, ICON)) {
+          player.getInventory().forceAdd(player, new api.core.Item(ICON, 1));
+        }
         player.getPacketSender().sendVarbit(VARBIT_ATES_PIECE_HUNT, 2);
         setFlag(player, "statue.migrated");
         return;

@@ -20,6 +20,7 @@ module.exports = function isolatedPluginRuntime(name) {
   process.env.PLAYER_SAVE_DATABASE_PATH = databasePath;
   process.env.LEGACY_PLAYER_SAVE_DIRECTORY = path.join(directory, 'legacy');
   process.env.PLAYER_SAVE_IMPORT_LEGACY_JSON = '0';
+  process.env.TSPS_CLANS_FILE = path.join(directory, 'clans.json');
   process.env.TSPS_WORLD_ADMIN_SOCKET = path.join(directory, 'admin.sock');
   process.env.WORLD_ADMIN_TOKEN = crypto.randomBytes(32).toString('hex');
   const ownPersistence = () => {

@@ -1334,7 +1334,7 @@ export class OsrsClient {
     /** Mesh input only. Menus, labels and plugins continue to read the ground item store. */
     getGroundItemMeshStacks(): ClientGroundItemStack[] {
         this.pruneBurningLogMeshes();
-        const stacks = this.groundItems.getAllStacks();
+        const stacks = this.groundItems.getDrawnStacks();
         for (const { stack } of this.burningLogMeshes.values()) stacks.push(stack);
         for (const preview of this.editorGroundItemPreview) {
             if (!this.groundItems.getStacksAt(preview.tile.x, preview.tile.y, preview.tile.level)

@@ -302,12 +302,22 @@ function askAmount(player, title, then) {
   player.getPacketSender().sendEnterAmountPrompt(title);
 }
 
+const COFFER_SOUND = 2115;
+/** The deposit box's coin pile: coins_100, the obj live draws whatever the total. */
+const COINS_100 = 1001;
+
 function depositCoins(player, amount) {
   const count = Math.min(amount, coins(player));
   if (!(count > 0)) return;
   player.getInventory().deleteNumber(core.ItemIdentifiers.COINS, count);
   stateOf(player).coffer += count;
   syncCoffer(player);
+  // A deposit sounds synth 2115 and shows the new total in an item box with coins_100 (1001):
+  // rsprox.com a9829b21d13e470c8fb74998389a0c03 t792, aaf0f478a9954e2ea02b5c8ce10c21a0 (rev 241).
+  player.getPacketSender().sendSound(COFFER_SOUND);
+  const { DialogueChainBuilder, ItemStatementDialogue } = core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,
+    COINS_100, `The coffer now contains ${core.Misc.insertCommasToNumber(String(stateOf(player).coffer))} coins.`)));
 }
 
 function withdrawCoins(player, amount) {
@@ -826,4 +836,4 @@ function attachFurnace(api) {
 }
 
 module.exports = attachFurnace;
-module.exports._test = { init, tick, stateOf, putOre, smelt, takeBars, take, fillBucket, foremanCondition, foremanPaid, enterRoom, leaveRoom, logout, coolWithWater, stairs, checkPot, useOreOnBelt, checkDispenser };
+module.exports._test = { init, tick, stateOf, putOre, smelt, takeBars, take, fillBucket, foremanCondition, foremanPaid, enterRoom, leaveRoom, logout, coolWithWater, stairs, checkPot, useOreOnBelt, checkDispenser, depositCoins };

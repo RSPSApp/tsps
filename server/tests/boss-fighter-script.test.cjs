@@ -8,10 +8,11 @@ const { scenario: world } = require("./helpers/scenario.cjs");
 const { loadNpcDefinitions } = require("./helpers/seeded-fights.cjs");
 const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const Cues = require("../plugins/bots/bot-scripts/boss-fighter/Cues.BotScripts");
+const Phases = require("../plugins/bots/bot-scripts/boss-fighter/Phases.BotScripts");
 const Supplies = require("../plugins/bots/bot-scripts/boss-fighter/Supplies.BotScripts");
-const { attackDue, newVisit, reasonToLeave } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
+const { attackDue, leavesBelow, look, newVisit, nextOfSquad, reasonToLeave } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
 const { skillOf } = require("../plugins/bots/bot-scripts/boss-fighter/Skill.BotScripts");
-const { BOSSES, bossTable } = require("../plugins/bots/bot-scripts/BossFighter.script");
+const { BOSSES, bossTable, script } = require("../plugins/bots/bot-scripts/BossFighter.script");
 const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
 const scurrius = bossTable({ server: DataServer, db: { monsters: () => [{ size: 3, attackTypes: [] }] } }, "scurrius");
 const Lair = require("../plugins/bosses/scurrius/Common.Scurrius");
@@ -36,13 +37,22 @@ test("the boss table names the game's own ids, tiles and minions", () => {
 });
 
 test("a boss's own file holds only the player's choices: what the boss does is sdk.data's", () => {
-  const choices = new Set(["id", "name", "npc", "safeHitpoints", "alwaysLoot", "leaves"]);
+  const choices = new Set(["id", "name", "npc", "safeHitpoints", "alwaysLoot", "leaves", "keepFood"]);
   for (const boss of Object.values(BOSSES)) {
     assert.deepEqual(Object.keys(boss).filter((key) => !choices.has(key)), [], boss.id);
     const fight = DataServer.bossFight(boss.npc);
-    for (const fact of ["lair", "entrance", "bank", "restingStyle"]) assert.notEqual(fight[fact], undefined, `${boss.id}: ${fact}`);
+    for (const fact of ["entrance", "bank", "restingStyle"]) assert.notEqual(fight[fact], undefined, `${boss.id}: ${fact}`);
+    assert.ok(fight.lair ?? fight.lairs, `${boss.id}: lair`);
     for (const name of boss.leaves ?? []) assert.ok(fight.minions.includes(name), `${boss.id} has a minion ${name}`);
   }
+});
+
+test("it leaves with the food its way home costs, but a small bag does not turn it round at the door", () => {
+  const kings = BOSSES["dagannoth-kings"], below = (minFood, packedFood, boss = kings) => leavesBelow({ params: { minFood }, state: { packedFood } }, boss);
+  assert.equal(below(4, 17), 8);
+  assert.equal(below(12, 17), 12, "the run's own minFood counts where it is more");
+  assert.equal(below(4, 10), 5);
+  assert.equal(below(4, 17, BOSSES.scurrius), 4);
 });
 
 test("Skotizo: sdk.data lists all his minions, and the script goes for his altars alone", () => {
@@ -50,16 +60,27 @@ test("Skotizo: sdk.data lists all his minions, and the script goes for his altar
   assert.deepEqual(bossTable({ server: DataServer, db: { monsters: () => [{ size: 3, attackTypes: [] }] } }, "skotizo").minions, ["Awakened Altar"]);
 });
 
-test("cues: protects from the next attack to land, through its landing tick, then from melee again", () => {
+test("cues: protects from the next attack to land, on its landing tick already from the one after it, then from melee again", () => {
   const memory = Cues.newMemory();
   const flying = [{ id: MAGIC, tick: 100, target: { index: 1 } }, { id: RANGED, tick: 103, target: { index: 1 } }, { id: RANGED, tick: 100, target: { index: 2 } }];
   Cues.remember(memory, scurrius, seen(103, flying), SHARP, never);
   assert.equal(memory.attacks.length, 2, "another player's projectile is not mine");
-  assert.equal(Cues.incomingStyle(memory, scurrius, 104), "magic");
-  assert.equal(Cues.incomingStyle(memory, scurrius, 105), "ranged");
+  assert.equal(Cues.incomingStyle(memory, scurrius, 103), "magic");
+  // It lands now: a prayer clicked now is up for the tick after.
+  assert.equal(Cues.incomingStyle(memory, scurrius, 104), "ranged");
+  assert.equal(Cues.incomingStyle(memory, scurrius, 107), "ranged", "nothing after it: no reason to change yet");
   assert.equal(Cues.incomingStyle(memory, scurrius, 108), "melee");
   Cues.remember(memory, scurrius, seen(104, flying), SHARP, never);
   assert.equal(memory.attacks.length, 2, "a cue is remembered once");
+});
+
+test("cues: of two attacks that land together the harder is prayed against", () => {
+  const boss = { ...scurrius, projectiles: { 1: { style: "ranged", hits: 30, landsAfter: 3 }, 2: { style: "magic", hits: 50, landsAfter: 3 } } };
+  for (const ids of [[1, 2], [2, 1]]) {
+    const memory = Cues.newMemory();
+    Cues.remember(memory, boss, seen(100, ids.map((id) => ({ id, tick: 100, target: { index: 1 } }))), SHARP, never);
+    assert.equal(Cues.incomingStyle(memory, boss, 101), "magic", String(ids));
+  }
 });
 
 test("cues: a slow player notices late, a mistake is never noticed", () => {
@@ -99,10 +120,15 @@ test("leaving: in danger without food at once, otherwise between kills once the 
   const calm = { fighting: false, looting: false, hurt: false, food: 10, minFood: 4, enoughKills: false };
   assert.equal(reasonToLeave(calm), null);
   assert.equal(reasonToLeave({ ...calm, fighting: true, hurt: true, food: 0 }), "out of food");
+  assert.equal(reasonToLeave({ ...calm, fighting: true, hurt: true, food: 0, nearly: true }), null, "a boss about to fall is finished first");
   assert.equal(reasonToLeave({ ...calm, fighting: true, food: 1 }), null);
   assert.equal(reasonToLeave({ ...calm, looting: true, food: 1 }), null);
   assert.equal(reasonToLeave({ ...calm, food: 1 }), "supplies are low");
   assert.equal(reasonToLeave({ ...calm, enoughKills: true }), "kills done");
+  assert.equal(reasonToLeave({ ...calm, full: true }), "the bag is full");
+  assert.equal(reasonToLeave({ ...calm, full: true, fighting: true }), null);
+  assert.equal(reasonToLeave({ ...calm, ammoLow: true }), "ammunition is low");
+  assert.equal(reasonToLeave({ ...calm, ammoLow: true, fighting: true }), null);
 });
 
 test("skill: a plan's reaction and mistakes replace the level's, zero included", () => {
@@ -151,6 +177,297 @@ test("cues: a pool on the floor hurts at once: stepped out of, and never stepped
   assert.deepEqual(Cues.dodgeTile(memory, boss, { tick: 100, me, corner: null, reach: 1, blocked: () => false }), { x: 2, y: 0, z: undefined });
   Cues.remember(memory, boss, seen(101), SHARP, never);
   assert.equal(Cues.landsOnIn(memory, me, 101), null, "gone with the pool");
+});
+
+test("started again right after a death with the same gear on, it throws away what the service holds; at any other time it leaves it", () => {
+  const start = (state, tick, worn = ["Whip"]) => {
+    const read = { tick: () => tick, getEquipment: () => worn.map((name) => ({ name, count: 1 })), getInventory: () => [], inventory: () => [], self: () => 1,
+      getPlayer: () => ({ x: 3200, y: 3200, z: 0 }), getTemplateTile: () => null, getChat: () => [] };
+    const sdk = { client: { read }, data: { server: DataServer, db: { monsters: () => [{ size: 4, attackTypes: [] }] } } };
+    script.onStart({ sdk, state, params: { boss: "grotesque-guardians", skill: "expert", minFood: 4 } });
+    return state.belongings;
+  };
+  assert.equal(start({ lastDeath: 100, worn: ["Whip"] }, 130), "discard");
+  assert.equal(start({ lastDeath: 100, worn: ["Whip"] }, 1000), null, "long ago: those may be the player's own things");
+  assert.equal(start({ lastDeath: 100, worn: ["Whip", "Helm"] }, 130), null, "without its gear nothing is thrown away");
+  assert.equal(start({}, 130), null);
+});
+
+test("cues: a blast round the boss is left, and so is the ground under it", () => {
+  const boss = { ...scurrius, size: 2, floor: { minX: 0, maxX: 9, minY: 0, maxY: 9 }, animations: { 5: { shape: "around", length: 1, landsAfter: 2 } } };
+  const memory = Cues.newMemory();
+  const me = { x: 3, y: 4, z: 0 };
+  // A body that has grown since: its own size counts.
+  Cues.remember(memory, boss, { ...seen(100), me, bodies: [{ index: 7, animation: 5, animationTick: 100, x: 4, y: 4, size: 3 }] }, SHARP, never);
+  assert.equal(Cues.landsOnIn(memory, me, 100), 2);
+  assert.equal(Cues.landsOnIn(memory, { x: 7, y: 7 }, 100), 2);
+  assert.equal(Cues.landsOnIn(memory, { x: 2, y: 4 }, 100), null);
+  const aside = Cues.stepAside(Cues.newMemory(), boss, { tick: 100, me: { x: 4, y: 5, z: 0 }, corner: { x: 4, y: 4 }, size: 3, blocked: () => false });
+  assert.deepEqual(aside, { x: 3, y: 5, z: 0 });
+});
+
+test("cues: a cell with one opening is left by it, and an orb is walked into before it arrives", () => {
+  const boss = { ...scurrius, size: 1, cage: { graphic: 8, closesAfter: 4 }, orbs: { 9: { landsAfter: 10 } } };
+  const memory = Cues.newMemory();
+  const me = { x: 5, y: 5, z: 0 };
+  const graphics = [{ id: 9, tick: 100, x: 8, y: 5 }, { id: 9, tick: 100, x: 5, y: 9 }];
+  for (let x = 3; x <= 7; x++) for (let y = 3; y <= 7; y++) {
+    if (Math.max(Math.abs(x - 5), Math.abs(y - 5)) === 2 && !(x === 7 && y === 4)) graphics.push({ id: 8, tick: 100, x, y });
+  }
+  Cues.remember(memory, boss, { ...seen(100), me, graphics }, SHARP, never);
+  const open = () => false;
+  assert.deepEqual(Cues.wayOut(memory, { tick: 100, me, blocked: open }), { x: 8, y: 4, z: 0 });
+  assert.deepEqual(Cues.wayOut(memory, { tick: 100, me, blocked: () => true }), { x: 7, y: 4, z: 0 }, "a wall beyond: the opening itself is safe");
+  assert.equal(Cues.wayOut(memory, { tick: 100, me: { x: 8, y: 4 }, blocked: open }), null, "out already");
+  assert.deepEqual([Cues.orbToTake(memory, 100, me).x, Cues.orbToTake(memory, 100, me).y], [8, 5]);
+  Cues.remember(memory, boss, { ...seen(101), me: { x: 8, y: 5, z: 0 }, graphics: [] }, SHARP, never);
+  assert.equal(memory.orbs.length, 1, "the one it stands on is taken");
+  Cues.remember(memory, boss, { ...seen(111), me, graphics: [] }, SHARP, never);
+  assert.equal(memory.orbs.length, 0);
+  assert.equal(memory.cage, null, "the flames are out");
+});
+
+test("cues: a helper that runs up to burst: out of its blast once it is near, not before", () => {
+  const boss = { ...scurrius, size: 3, floor: { minX: 0, maxX: 20, minY: 0, maxY: 20 }, burster: { npc: "Ruptura Araxyte", near: 2, landsAfter: 3, length: 3 } };
+  const memory = Cues.newMemory();
+  const me = { x: 9, y: 10, z: 0 };
+  const corner = { x: 10, y: 9 };
+  const dodge = (tick) => Cues.dodgeTile(memory, boss, { tick, me, corner, reach: 1, blocked: () => false });
+  Cues.remember(memory, boss, { ...seen(100), me, bursters: [{ index: 3, x: 5, y: 10, size: 1 }] }, SHARP, never);
+  assert.equal(dodge(100), null, "four tiles off it is left to come");
+  Cues.remember(memory, boss, { ...seen(101), me, bursters: [{ index: 3, x: 7, y: 10, size: 1 }] }, SHARP, never);
+  const to = dodge(101);
+  assert.ok(Math.max(Math.abs(to.x - 7), Math.abs(to.y - 10)) > 3, "more than its blast away");
+});
+
+test("cues: a row that attacks one after another is prayed against in turn, each a tick before it attacks", () => {
+  const boss = { ...scurrius, restingStyle: "magic", row: { styles: { 1: "ranged", 2: "magic", 3: "melee" }, first: 3, every: 2 } };
+  const memory = Cues.newMemory();
+  const callers = [{ index: 8, id: 3, x: 12 }, { index: 7, id: 1, x: 10 }, { index: 9, id: 2, x: 11 }];
+  const styles = [];
+  for (let tick = 100; tick <= 107; tick++) {
+    Cues.remember(memory, boss, { ...seen(tick), callers }, SHARP, never);
+    styles.push(Cues.incomingStyle(memory, boss, tick));
+  }
+  // They attack at 103, 105 and 107; a prayer clicked after a tick is up from the next one's end.
+  assert.deepEqual(styles, ["ranged", "ranged", "ranged", "magic", "magic", "melee", "melee", "melee"]);
+});
+
+const blasting = { ...scurrius, size: 5, floor: { minX: 0, maxX: 20, minY: 0, maxY: 20 }, cover: { objects: [7], from: { x: 10, y: 10 }, animations: { 50: { landsAfter: 5 } } } };
+const windingUp = (more) => ({ ...seen(100), me: { x: 10, y: 5, z: 0 }, bodies: [{ index: 9, x: 8, y: 8, size: 5, animation: 50, animationTick: 100 }], ...more });
+
+test("a blast over the whole room: behind what stands in its way, unless it turns out another attack", () => {
+  const covers = [{ x: 12, y: 6 }];
+  const memory = Cues.newMemory();
+  Cues.remember(memory, blasting, windingUp({ covers }), SHARP, never);
+  const behind = Cues.shelterNow(memory, 100);
+  assert.deepEqual([behind.x, behind.y], [12, 5]);
+  assert.equal(Cues.shelterNow(memory, 105) !== null, true, "until it has gone off");
+  assert.equal(Cues.shelterNow(memory, 106), null);
+  Cues.remember(memory, blasting, windingUp({ covers, otherSign: true }), SHARP, never);
+  assert.equal(Cues.shelterNow(memory, 101), null);
+  const bare = Cues.newMemory();
+  Cues.remember(bare, blasting, windingUp({ covers: [{ x: 18, y: 18 }] }), SHARP, never);
+  assert.equal(Cues.shelterNow(bare, 100), null, "none it can reach in time");
+});
+
+test("the one safe tile: the same tile for the next blast is a new warning, one mark that stays is not", () => {
+  const titans = { ...scurrius, shelter: { npc: 14154, lasts: 11 } }, mark = { x: 2911, y: 9567 };
+  const memory = Cues.newMemory(), sheltered = [];
+  for (let tick = 0; tick <= 34; tick++) {
+    const up = tick <= 6 || (tick >= 22 && tick <= 28);
+    Cues.remember(memory, titans, { ...seen(tick), shelter: up ? mark : null }, SHARP, never);
+    if (Cues.shelterNow(memory, tick)) sheltered.push(tick);
+  }
+  const ticks = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  assert.deepEqual(sheltered, [...ticks(0, 11), ...ticks(22, 33)]);
+});
+
+test("the Mimic's candy lands when its projectile does, near or far", () => {
+  const mimic = DataServer.bossFight("The Mimic");
+  const id = Number(Object.keys(mimic.projectiles)[0]);
+  for (const [speed, ticks] of [[63, 3], [68, 3], [73, 3], [93, 4]]) {
+    const memory = Cues.newMemory();
+    Cues.remember(memory, { ...scurrius, ...mimic }, seen(100, [{ id, tick: 100, speed, to: { x: 5, y: 5, z: 0 } }]), SHARP, never);
+    assert.deepEqual(memory.falling.map(({ landsAt }) => landsAt), [100 + ticks], `${speed} cycles`);
+  }
+});
+
+test("a walk goes round what hurts, two tiles at a time", () => {
+  const memory = Cues.newMemory();
+  const me = { x: 5, y: 5, z: 0 };
+  const to = { x: 5, y: 8, z: 0 };
+  assert.equal(Cues.cleanStep(memory, { me, to, blocked: () => false }), to);
+  memory.pools = new Set(["4,6", "5,6", "6,6"]);
+  const step = Cues.cleanStep(memory, { me, to, blocked: () => false });
+  assert.ok(Math.abs(step.x - 5) === 2 && step.y === 6, JSON.stringify(step));
+  assert.equal(Cues.cleanStep(memory, { me, to, blocked: () => true }), to, "no such walk");
+});
+
+test("a body that is led about: out of its reach, in the player's own, towards the middle", () => {
+  const memory = Cues.newMemory();
+  const boss = { floor: blasting.floor };
+  const body = { x: 2, y: 2 };
+  const away = Cues.kiteTile(memory, boss, { tick: 1, me: { x: 7, y: 4, z: 0 }, body, size: 5, reach: 10, blocked: () => false });
+  const { tiles } = Cues.distanceTo(away, body, 5);
+  assert.ok(tiles >= Cues.KITE_TILES && tiles <= 10 && away.x > 7);
+});
+
+test("Smite between two attacks of a shielded boss, protection before the next begins", () => {
+  const boss = { ...scurrius, restingStyle: "ranged", smite: { every: 5 }, projectiles: { 1: { style: "ranged", landsAfter: 2 } } };
+  const memory = Cues.newMemory();
+  const prayed = [];
+  for (let tick = 100; tick <= 106; tick++) {
+    const began = tick - (tick % 5);
+    Cues.remember(memory, boss, seen(tick, [{ id: 1, tick: began, target: { index: 1 } }]), SHARP, never);
+    prayed.push(Cues.incomingStyle(memory, boss, tick));
+  }
+  assert.deepEqual(prayed, ["ranged", "ranged", "smite", "smite", "ranged", "ranged", "ranged"]);
+});
+
+test("prayed before it attacks: what it last did, the other style once it signals, the other each time when it alternates", () => {
+  const boss = { ...scurrius, atOnce: true, restingStyle: "ranged", projectiles: { 1: { style: "magic", landsAfter: 3 } }, animations: { 70: { switches: true, landsAfter: 1 } } };
+  const memory = Cues.newMemory();
+  assert.equal(Cues.incomingStyle(memory, boss, 99), "ranged");
+  const thrown = [{ id: 1, tick: 100, target: { index: 1 } }];
+  Cues.remember(memory, boss, seen(100, thrown), SHARP, never);
+  assert.equal(Cues.incomingStyle(memory, boss, 100), "magic");
+  assert.equal(Cues.incomingStyle(memory, { ...boss, alternates: true }, 100), "ranged");
+  const sways = { index: 9, x: 0, y: 0, size: 6, animation: 70, animationTick: 102 };
+  for (const tick of [102, 103]) Cues.remember(memory, boss, { ...seen(tick, thrown), bodies: [sways] }, SHARP, never);
+  assert.equal(Cues.incomingStyle(memory, boss, 103), "ranged", "turned once, though the last one still flies");
+});
+
+test("a boss that keeps to one style until it takes turns: its own, then the other of what it did last", () => {
+  const boss = { ...scurrius, atOnce: true, takesTurns: true, restingStyle: "ranged" };
+  const memory = Cues.newMemory();
+  const after = (...styles) => { Object.assign(memory, { styles, last: styles.at(-1) ?? null }); return Cues.incomingStyle(memory, boss, 100); };
+  assert.deepEqual([after(), after("ranged", "ranged"), after("ranged", "magic"), after("ranged", "magic", "ranged")], ["ranged", "ranged", "ranged", "magic"]);
+  memory.last = "ranged";
+  assert.equal(Cues.incomingStyle(memory, { ...boss, takesTurns: false, steady: true, restingStyle: "magic" }, 100), "magic", "a steady one, whatever it slips in");
+});
+
+test("a blow aimed where the player stood: before the step it took as the wind-up showed", () => {
+  const boss = { ...scurrius, animations: { 58: { shape: "under", length: 1, landsAfter: 6 } } };
+  const memory = Cues.newMemory();
+  const swings = { index: 9, x: 10, y: 10, size: 5, animation: 58, animationTick: 101 };
+  Cues.remember(memory, boss, { ...seen(100), me: { x: 3, y: 3, z: 0 }, bodies: [] }, SHARP, never);
+  Cues.remember(memory, boss, { ...seen(101), me: { x: 3, y: 5, z: 0 }, bodies: [swings] }, SHARP, never);
+  assert.equal(Cues.landsOnIn(memory, { x: 3, y: 5 }, 101), null, "where it stepped to is safe");
+  assert.equal(Cues.landsOnIn(memory, { x: 3, y: 3 }, 101), 6);
+});
+
+test("a wide shot covers its tiles from the south-west one it is thrown at", () => {
+  const memory = Cues.newMemory();
+  Cues.remember(memory, { ...scurrius, projectiles: { 5: { wide: 3, landsAfter: 3 } } }, seen(100, [{ id: 5, tick: 100, to: { x: 3, y: 3 } }]), SHARP, never);
+  assert.deepEqual([[3, 3], [5, 5], [2, 3], [6, 5]].map(([x, y]) => Cues.landsOnIn(memory, { x, y }, 100) !== null), [true, true, false, false]);
+});
+
+test("nothing but mild pools around: into one just before a blow lands, and never into pools that are not", () => {
+  const memory = Cues.newMemory();
+  for (let x = -4; x <= 10; x++) for (let y = -4; y <= 10; y++) if (x !== 3 || y !== 3) memory.pools.add(`${x},${y}`);
+  memory.falling.push({ landsAt: 106, until: 106, noticedAt: 100, tiles: new Set(["3,3"]) });
+  const boss = { ...scurrius, floor: { minX: -4, maxX: 10, minY: -4, maxY: 10 }, poolsMild: true };
+  const dodge = (tick, facts = boss) => Cues.dodgeTile(memory, facts, { tick, me: { x: 3, y: 3, z: 0 }, corner: null, reach: 7, blocked: () => false });
+  assert.equal(dodge(101), null, "no sooner than it must");
+  assert.ok(dodge(103));
+  assert.equal(dodge(103, { ...boss, poolsMild: false }), null);
+});
+
+test("set orders: which one the boss is on, what the phase brings, and a place to stand clear of it", () => {
+  const phase = (form, x, clouds = [], turns) => ({ form, at: { x, y: 10 }, clouds, ...(turns && { turns }) });
+  const phases = { opening: phase(1, 0), orders: [[phase(2, 0), phase(1, 20)], [phase(2, 0), phase(3, 0, [{ x: 0, y: 0 }], "magic")]], closing: phase(1, 0, [{ x: 5, y: 5 }]), rises: 73, dives: 72, cloudTiles: 3 };
+  const course = Phases.newCourse();
+  const up = (id, x, animationTick) => Phases.follow(course, phases, { id, x, y: 10, animation: 73, animationTick });
+  assert.equal(up(1, 0, 1), true);
+  assert.equal(up(1, 0, 1), false, "still the same phase");
+  up(2, 0, 10);
+  assert.equal(Phases.ahead(course, phases, 1).known, null, "either order can follow");
+  up(3, 0, 20);
+  const now = Phases.ahead(course, phases, 0);
+  assert.equal(now.turns, "magic");
+  assert.deepEqual([Phases.turnStyle(now), Phases.turnStyle(now, "magic"), Phases.turnStyle(now, "ranged")], ["magic", "ranged", "magic"]);
+  assert.equal(Phases.ahead(course, phases, 1).known, phases.closing);
+  const stand = Phases.standTile(course, Cues.newMemory(), { tick: 1, me: { x: 1, y: 1, z: 0 }, corner: { x: 0, y: 6 }, size: 1, reach: 7, blocked: () => false, phase: now, later: null, floor: { minX: 0, maxX: 9, minY: 0, maxY: 9 } });
+  assert.ok(!now.covered.has(`${stand.x},${stand.y}`));
+  up(1, 0, 30);
+  assert.equal(Phases.ahead(course, phases, 1).known, phases.orders[0][0], "round again");
+});
+
+test("what stays on the floor hurts from its landing until it is gone, and nobody misses it for good", () => {
+  const boss = { ...scurrius, fallingGraphics: { 5: { landsAfter: 2, lasts: 4 } } };
+  const memory = Cues.newMemory();
+  const tile = { x: 3, y: 3 };
+  const careless = { reactionTicks: [0, 0], mistakePercent: 100 };
+  const at = (tick) => { Cues.remember(memory, boss, seen(tick, [], [{ id: 5, tick: 100, ...tile }]), careless, never); return Cues.landsOnIn(memory, tile, tick); };
+  assert.deepEqual([100, 102, 103, 106, 107].map(at), [null, 0, 0, 0, null]);
+});
+
+test("a graphic that steps after the player: every tile it can be on next is one to leave", () => {
+  const memory = Cues.newMemory();
+  const boss = { ...scurrius, stalkers: { 6: { lasts: 12 } } };
+  Cues.remember(memory, boss, seen(100, [], [{ id: 6, tick: 100, x: 5, y: 5 }]), SHARP, never);
+  assert.deepEqual([Cues.landsOnIn(memory, { x: 6, y: 6 }, 100), Cues.landsOnIn(memory, { x: 7, y: 5 }, 100)], [0, null]);
+});
+
+test("a blast with nothing safe within three tiles is run from as far as it takes", () => {
+  const memory = Cues.newMemory();
+  const boss = { floor: { minX: 0, maxX: 40, minY: 0, maxY: 40 }, size: 6 };
+  const body = { x: 17, y: 20 };
+  const tiles = new Set(Cues.bodyTiles({ x: 13, y: 16 }, 14));
+  memory.falling.push({ landsAt: 103, until: 103, noticedAt: 100, tiles });
+  const to = Cues.dodgeTile(memory, boss, { tick: 100, me: { x: 19, y: 19, z: 0 }, corner: body, reach: 10, blocked: () => false });
+  assert.equal(to.y, 15, "one row past the blast");
+});
+test("a spot to fight from: across the floor too, and never where an awake tentacle grows", () => {
+  const memory = Cues.newMemory();
+  memory.pools = new Set(Cues.bodyTiles({ x: 10, y: 20 }, 9));
+  const boss = { floor: { minX: 0, maxX: 40, minY: 0, maxY: 40 } };
+  const spot = Cues.attackTile(memory, boss, { tick: 100, me: { x: 14, y: 5, z: 0 }, body: { x: 12, y: 34 }, size: 6, reach: 10, blocked: () => false });
+  assert.ok(Cues.inReach(spot, { x: 12, y: 34 }, 6, 10));
+  assert.ok(!memory.pools.has(`${spot.x},${spot.y}`));
+});
+test("a lure: past the tile, away from the body, as far as the body keeps off, and on the floor", () => {
+  const boss = { floor: { minX: 0, maxX: 23, minY: 0, maxY: 28 } };
+  const body = { x: 8, y: 14 };
+  assert.deepEqual(Cues.lureTile(boss, { lure: { x: 15, y: 12, follows: 4 }, body, size: 6 }), { x: 20, y: 7 });
+  assert.deepEqual(Cues.lureTile(boss, { lure: { x: 6, y: 21, follows: 4 }, body, size: 6 }), { x: 1, y: 26 });
+  assert.deepEqual(Cues.lureTile(boss, { lure: { x: 20, y: 21, follows: 4 }, body, size: 6 }), { x: 15, y: 26 }, "nothing past it: from the near side");
+});
+
+test("a squad: the one it is on, then whoever is on the player, then by the table's order", () => {
+  const boss = { names: ["Supreme", "Prime", "Rex"] };
+  const me = { index: 4 };
+  const king = (index, name, on = null) => ({ index, name, interactingPlayer: on !== null, interactingIndex: on });
+  const next = (mainIndex, ...kings) => nextOfSquad(boss, { mainIndex }, kings, me).name;
+  assert.equal(next(null, king(3, "Rex"), king(2, "Prime"), king(1, "Supreme")), "Supreme");
+  assert.equal(next(null, king(3, "Rex", 4), king(2, "Prime", 9), king(1, "Supreme")), "Rex");
+  assert.equal(next(2, king(1, "Supreme", 4), king(2, "Prime"), king(3, "Rex", 4)), "Prime");
+});
+
+test("fighting from: the nearest tile in reach of the target that no pool lies on", () => {
+  const boss = { ...scurrius, floor: { minX: 0, maxX: 20, minY: 0, maxY: 20 } };
+  const memory = Cues.newMemory();
+  Cues.remember(memory, boss, { ...seen(100), pools: [{ x: 7, y: 10 }] }, SHARP, never);
+  const spot = Cues.attackTile(memory, boss, { tick: 100, me: { x: 4, y: 10, z: 0 }, body: { x: 8, y: 9 }, size: 3, reach: 1, blocked: () => false });
+  assert.deepEqual([spot.x, Math.abs(spot.y - 10)], [7, 1]);
+});
+
+test("the attack style: the one the boss defends worst against, and of two alike the strength one", () => {
+  const style = (slot, attack, stance) => ({ slot, attack, stance });
+  const halberd = [style(0, "stab", "controlled"), style(1, "slash", "aggressive"), style(3, "stab", "defensive")];
+  const picked = (slot, styles, defence, bonuses) => {
+    const clicks = [];
+    const did = Supplies.pickStyle({
+      client: { queries: { getCombatStyle: () => ({ slot, styles }) }, read: { getEquipment: () => [{ id: 1 }] }, write: { setCombatStyle: (to) => clicks.push(to) } },
+      data: { db: { monsters: () => [{ bonuses: { defence } }], item: () => ({ bonuses }) } },
+    }, 13668);
+    return did ? clicks : did;
+  };
+  assert.deepEqual(picked(0, halberd, { stab: 80, slash: 20, crush: 0 }, [80, 80, 0]), [1]);
+  assert.equal(picked(1, halberd, { stab: 80, slash: 20, crush: 0 }, [80, 80, 0]), false, "chosen already");
+  assert.deepEqual(picked(0, [style(0, "crush", "accurate"), style(1, "crush", "aggressive")], { stab: 0, slash: 0, crush: 15 }, [0, 0, 90]), [1]);
+  assert.equal(picked(0, [style(0, "ranged", "accurate"), style(1, "ranged", "aggressive")], { stab: 0, slash: 0, crush: 0 }, [0, 0, 0]), false, "not a melee weapon");
 });
 
 test("cues: a volley after its wind-up: never standing still, never into a pool, and noticed late at worst", () => {
@@ -205,11 +522,36 @@ test("attacking: another target at once; the one it faces again only when no blo
   assert.equal(due(112), true);
 });
 
+test("a boss someone else is fighting: its death is not the player's kill", () => {
+  const died = (chat) => {
+    const visit = newVisit();
+    const npc = { index: 5, name: "Scurrius", hitpoints: 0, maxHitpoints: 100, options: ["Attack"], x: 1, y: 1, distance: 1 };
+    look({ client: { read: { getNearbyNpcs: () => [npc], getChat: () => chat } } }, scurrius, visit, { index: 1 }, "public", 100);
+    return visit.killedAt;
+  };
+  assert.equal(died([]), 100);
+  assert.equal(died([{ text: "Someone else is fighting that.", tick: 95 }]), -Infinity);
+  assert.equal(died([{ text: "Someone else is fighting that.", tick: 40 }]), 100, "said long ago, since then it was the player's");
+});
+
+test("a gargoyle down to its hammer stays down while its health bar fades", () => {
+  const boss = { npc: "Dusk", minions: [], forms: { 7884: { style: "ranged", uses: "ranged" } }, finish: { threshold: 9, items: ["Rock hammer"] } };
+  const dawn = (hitpoints) => ({ index: 4, id: 7884, name: "Dawn", hitpoints, maxHitpoints: 450, options: ["Attack"] });
+  const visit = newVisit();
+  const seen = (hitpoints, tick) => look({ client: { read: { getNearbyNpcs: () => [dawn(hitpoints)] } } }, boss, visit, { index: 1 }, "private", tick).main.hitpoints;
+  assert.equal(seen(450, 1), 450, "untouched");
+  assert.equal(seen(0, 2), 0);
+  assert.equal(seen(450, 14), 0, "the bar faded: a client shows no wound");
+  assert.equal(seen(45, 15), 45, "healed, with a bar to show it");
+});
+
 test("restocking: a part-used potion comes back as a full one", () => {
   const sdk = { client: { read: { getBankItems: () => [{ name: "Prayer potion(4)" }, { name: "Shark" }] } } };
   assert.equal(Supplies.bankName(sdk, "Prayer potion(2)"), "Prayer potion(4)");
   assert.equal(Supplies.bankName(sdk, "Shark"), "Shark");
   assert.equal(Supplies.bankName(sdk, "Lobster"), null);
+  const used = { client: { read: { getBankItems: () => [{ name: "Trident of the seas" }] } } };
+  assert.equal(Supplies.bankName(used, "Trident of the seas (full)"), "Trident of the seas", "it has cast since");
 });
 
 /** Which of these a fresh player drank from when `act` was called once, whether it clicked and what it remembers. */
@@ -314,6 +656,25 @@ test("home hurt, it eats from the bank before it packs, so the trip starts well 
   const { hitpoints, maxHitpoints } = s.sdk.client.read.getPlayer();
   assert.ok(hitpoints >= maxHitpoints * 0.8, `${hitpoints} of ${maxHitpoints}`);
   assert.equal(s.sdk.client.read.countInventoryItems(/^shark$/i), 5);
+});
+
+test("an arrow Ava's device draws in while it packs goes back in the bank, and the last of the food comes along", async (t) => {
+  const s = await scenario(t, { at: [3254, 3420], inventory: [], bank: [["Prayer potion(4)", 7], ["Shark", 50]] });
+  let drawn = false;
+  const run = await s.run((sdk) => Supplies.restock(sdk, [{ name: "Prayer potion(4)", amount: 7 }, { name: "Shark", amount: 21 }]), {
+    maxTicks: 100,
+    until: (sdk) => {
+      if (!drawn && sdk.client.read.countInventoryItems(/^prayer potion/i) === 7) {
+        drawn = true;
+        s.player.getInventory().addItem(new s.core.Item(888, 1));
+      }
+      return false;
+    },
+  });
+  assert.equal(drawn, true);
+  assert.deepEqual(run.result, [], run.why);
+  assert.equal(s.sdk.client.read.countInventoryItems(/^shark$/i), 21);
+  assert.equal(s.sdk.client.read.countInventoryItems(/^mithril arrow$/i), 0);
 });
 
 test("after a death without its gear it stops and says so", async (t) => {
@@ -498,4 +859,17 @@ test("a powered staff fights from range: the client works out magic at its seven
   const run = await s.run(async (sdk) => { sdk.client.write.setCombatStyle(LONGRANGE); await sdk.client.actions.waitForTicks(2); }, { maxTicks: 10 });
   assert.equal(run.status, "finished", run.why);
   assert.deepEqual(reach(), { style: "magic", distance: 9 });
+});
+
+test("a body that comes after the player: it runs on so that none of its swings reaches it, at the tick each comes", () => {
+  const { runTile, runInto, newMemory } = require("../plugins/bots/bot-scripts/boss-fighter/Cues.BotScripts");
+  const boss = { floor: { minX: 0, maxX: 20, minY: 0, maxY: 20 } };
+  // It swings again five ticks after its last: on tick 105.
+  const chase = { tick: 102, body: { x: 8, y: 8, animation: 1, animationTick: 100 }, size: 5, swings: { 1: 5 }, blocked: () => false };
+  const beside = { x: 7, y: 10, z: 0 };
+  assert.equal(runInto(beside, { ...chase, me: beside, ticks: 0 }).struck, false, "two ticks for a shot end before it swings");
+  assert.equal(runInto(beside, { ...chase, me: beside, ticks: 2 }).struck, true, "any longer does not");
+  const to = runTile(newMemory(), boss, { ...chase, me: beside, reach: 10, ticks: 4, kite: 8 });
+  assert.equal(runInto(to, { ...chase, me: beside, ticks: 4 }).struck, false, "it is out of its reach by then");
+  assert.equal(runInto(beside, { ...chase, tick: 110, me: beside, ticks: 0 }).struck, true, "one overdue may swing on any tick");
 });

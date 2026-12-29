@@ -16,7 +16,8 @@
  *   screen fades out; +4 the player stands in the real cave, minimap and tabs back, still in black; +7 the screen fades in and
  *   the cave's music starts.
  *
- * After the quest the same entrance leads straight to the exit's own side (Transports: 21584 to 2394,10300,1).
+ * After the quest the caves have caved in: a completed player clicking the trapdoor is refused
+ * (rsprox 3026 t1595, fris_quest 340 at login) and stays outside.
  *
  * Ours, for want of a source: a player who has seen the scene through, or already killed a troll, goes straight in too; one
  * who logs out during it comes back outside and sees it again.
@@ -84,7 +85,7 @@ const CAVE_GUARD_COMBAT = { maxHit: 11 };
 
 const SEEN_ATTRIBUTE = "quest.the_fremennik_isles.cave-scene";
 
-module.exports = function createCaveEntry(api, { trollKills, isOver, onSeen, onOpen = () => {} }) {
+module.exports = function createCaveEntry(api, { trollKills, isOver, isComplete = () => false, onSeen, onOpen = () => {} }) {
   const { Location, NpcDefinition, NpcIdentifiers, PlayerSession } = api.core;
   const scenes = createQuestScenes(api, { onEnd, recoveryAttribute: "fremennik-isles:cave-mouth" });
   /** Players between the click and the copy. */
@@ -102,6 +103,10 @@ module.exports = function createCaveEntry(api, { trollKills, isOver, onSeen, onO
   /** The eastern cave mouth, for a player the quest lets in. */
   function enter(player) {
     if (entering.has(player) || scenes.get(player)) return;
+    if (isComplete(player)) {
+      player.sendMessage("The caves appear to have caved in after your great troll battle. You cannot get in!");
+      return;
+    }
     if (seen(player)) {
       player.moveTo(new Location(...LANDING));
       return;

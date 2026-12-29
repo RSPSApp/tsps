@@ -1,0 +1,29 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-29, branch fix/poh-telescope-anims (follow-up fix/poh-telescope-test-isolation): Observing through a study telescope now plays human_use_telescope (3649) on the player and poh_use_telescope (3650) on the telescope when the interaction executes, in the forecast, no-star and basement branches alike, as recorded (rsprox 2804 rev229: above-ground clicks t2069 and t2864 coincide with both animations; basement click t2943 -> animations t2944, dialogue t2945). The telescope animation goes to every occupant of the house, following the other furniture loc animations. Verified by server/tests/construction-telescope-anims.test.cjs (isolated plugin runtime). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Study.Construction.js",
+    "server/tests/construction-telescope-anims.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "poh-telescope-observe-anims",
+        "name": "Telescope Observe animations",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "229/2804",
+            "visibility": "local",
+            "revision": 229,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": ["Observe click t2069: sequence 3649 on the player and loc_anim 3650 on the telescope the same tick.", "Observe click t2864 (no-star branch): both animations again.", "Basement Observe click t2943: both animations at t2944, underground line at t2945."]
+          }
+        ],
+        "notes": "observe() now plays both animations before branching, and sends the loc animation to all house occupants."
+      }
+    ]
+  }
+}

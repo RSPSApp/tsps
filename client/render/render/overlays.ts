@@ -1,3 +1,4 @@
+import { npcHeightOffset } from "../../game/scene/ActorHeight";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
@@ -440,7 +441,8 @@ function resolveNpcAnchorOnGround(host: WebGLOsrsRendererHost,
                     ? movementSeqId | 0
                     : -1;
             const overlayFrame = overlaySeqId >= 0 ? movementFrame | 0 : -1;
-            const animHeightOffsetTiles = host.getSequenceVerticalOffsetTiles(seqId);
+            const animHeightOffsetTiles = npcHeightOffset(npcEcs, host.osrsClient.seqTypeLoader, ecsId,
+                () => ({ movementSeqId, idleSeqId })) / 128;
 
             let model =
                 seqId >= 0

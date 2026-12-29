@@ -75,6 +75,11 @@ export class Boat {
      * nothing that looks for a player's boat at sea takes it for one.
      */
     mooredFor?: number;
+    /**
+     * The draw mode live gives this ship (WorldEntitySync.drawModeOf), where it isn't the one its
+     * owner gives it: The Zenith is shown to one player, but is nobody's.
+     */
+    drawMode?: number;
     readonly deckRegionX: number;
     readonly deckRegionY: number;
     readonly sizeX: number;

@@ -1580,6 +1580,16 @@ function rowOfBot(record, bot) {
   return typeof row === "number" ? record.rows[row] : row;
 }
 
+/** The bots a run set out together with the bot `username`: the others on its row of the same run (another run of the plan is another team). */
+function teamOf(username) {
+  const key = String(username ?? "").toLowerCase();
+  for (const [, record] of state.deployed) {
+    const bot = (record.bots ?? []).find((name) => name.toLowerCase() === key);
+    if (bot) return record.bots.filter((name) => name !== bot && record.rowOf.get(name) === record.rowOf.get(bot));
+  }
+  return [];
+}
+
 /** Whether the run the bot `username` plays in sets the on/off option `flag` for it. */
 function botFlag(username, flag) {
   const key = String(username ?? "").toLowerCase();
@@ -1684,6 +1694,6 @@ function reset() {
 module.exports = {
   useShipped, readShipped, replaceShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
   coerceVariables, resolveVariables, substitute, refOf, pathValue, pathSpec, expand, expandRows, triggerOf, chosen, leaves, isGroup, scopedVariables, allSpecs, triggerWith, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
-  triggered, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH, killActions, runKill, runKills, normalizeOnKill, runOutOfFood, normalizeOnOutOfFood, BOT_FLAGS, runFlags, botFlag, noBotDrops, normalizeRetry, retryOf, DEFAULT_RETRY, withholdsCurrency, ON_KILL, KILL_QUIET_TICKS,
+  triggered, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH, killActions, runKill, runKills, normalizeOnKill, runOutOfFood, normalizeOnOutOfFood, BOT_FLAGS, runFlags, botFlag, teamOf, noBotDrops, normalizeRetry, retryOf, DEFAULT_RETRY, withholdsCurrency, ON_KILL, KILL_QUIET_TICKS,
   normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,
 };

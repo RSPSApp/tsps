@@ -1,0 +1,15 @@
+{
+  "item": "World, NPCs & transport/Minecarts",
+  "note": "2026-12-29, branch fix/minecarts-rsprox-parity: an old destination pick no longer takes a fare after a replacement dialogue, window, prompt or same-tile move. Tested with real interface packets in server/tests/lovakengj-minecart-menu.test.cjs. This interruption policy is a local safeguard. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "handle-world-state-edge-cases",
+        "notes": "A Lovakengj destination pick belongs to the original menu and placement. A covering prompt can be answered immediately without reviving the pick.",
+        "uncovered": [
+          "No qualifying capture used for interrupted menu choices. Pending rides and deferred menus after conductor conversations need their own interruption audit."
+        ]
+      }
+    ]
+  }
+}

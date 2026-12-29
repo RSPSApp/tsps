@@ -22,6 +22,8 @@ const Minions = require("./Minions.Araxxor");
 const CombatAchievements = require("./CombatAchievements.Araxxor");
 
 const SPECIAL_ANIMATION = Object.freeze({ ball: 11476, splatter: 11478, drip: 11477 });
+/** Captured: the ball lands two ticks after she rears. */
+const BALL_LANDS_TICKS = 2;
 const BALL_ANIMATION = 11491;
 const BALL_BURST_ANIMATION = 11492;
 
@@ -118,7 +120,7 @@ function startSpecial(npc, target) {
     // Captured: the ball lands on the tile the player stood on at the cast.
     const landing = { x: pos.getX(), y: pos.getY() };
     Shared.playCaptured(target.isPlayer?.() ? target.getAsPlayer() : null, Shared.SOUND.ball);
-    later(2, target, () => {
+    later(BALL_LANDS_TICKS, target, () => {
       // A corpse keeps 1 HP so players can walk to it: never start a ball off one.
       if (alive(npc) && npc.getAttribute?.(Shared.ATTR_DYING) !== true) startBall(npc, target, landing);
     });
@@ -424,6 +426,8 @@ function attach(pluginApi) {
 }
 
 module.exports = {
+  SPECIAL_ANIMATION,
+  BALL_LANDS_TICKS,
   attach,
   initFight,
   checkStandardHatch,

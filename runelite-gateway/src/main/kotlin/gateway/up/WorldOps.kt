@@ -87,6 +87,7 @@ object WorldOps {
         TspsWriter().u16AddLE(index).u16AddLE(item).u16Add(slot).i32(component).u8Add(if (controlKey) 1 else 0).fixed(OPPLAYER_U)
 
     private val WORLD_ENTITY_OPCODES = intArrayOf(220, 221, 222, 223, 224)
+    private const val EXAMINE_WORLD_ENTITY = 225
     private const val WORLD_MAP_CLICK = 105
     private const val TELEPORT = 212
 
@@ -103,6 +104,9 @@ object WorldOps {
         }
         return w.fixed(WORLD_ENTITY_OPCODES[op - 1])
     }
+
+    /** OPWORLDENTITY6: Examine, by the boat's config. */
+    fun examineWorldEntity(id: Int): ByteArray = TspsWriter().u16AddLE(id).fixed(EXAMINE_WORLD_ENTITY)
 
     /** A world-map click (a developer teleport in tsps): i32 `level << 28 | x << 14 | z` as intIME. */
     fun worldMapClick(level: Int, x: Int, z: Int): ByteArray = TspsWriter().i32ime((level shl 28) or (x shl 14) or z).fixed(WORLD_MAP_CLICK)

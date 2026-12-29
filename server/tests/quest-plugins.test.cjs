@@ -18949,14 +18949,14 @@ test('DT2 leaves shared Smith and Terry NPC conversations available outside thei
 
 test('DT2 shared NPC hooks fall through outside their own chapter and cannot spawn another chapter boss', () => {
   const { api, handlers } = mockApi(), runtime = require('../plugins/quests/QuestRuntime');
-  const original = runtime.startTranscript;
-  runtime.startTranscript = () => { throw Error('wrong chapter dialogue'); };
+  const original = runtime.startTranscript, played = [];
+  runtime.startTranscript = (_api, _p, _npcId, _page, variant) => { played.push(variant); return true; };
   try {
     require('../plugins/quests/quests/DesertTreasureII.Quest')(api);
     const quest = runtime.getRegisteredQuests().at(-1), attrs = new Map();
     const player = { getAttribute:key=>attrs.get(key), setAttribute:(key,value)=>attrs.set(key,value), getPacketSender:()=>new Proxy({}, {get:()=>()=>{}}) };
     const ids = api.core.NpcIdentifiers;
-    for (const stage of [0, 1, 6, 12]) {
+    for (const stage of [0, 1, 6]) {
       quest.setStage(player,stage);
       for (const name of ['Elissa','Barus','Kasonde','Ramarno','Prescott','Wizard Persten','Captain Malleta','Ketla','Catalytic Guardian'])
         assert.equal(handlers.npcInteractions.get(name)['Talk-to']({player,npcId:ids[name.toUpperCase().replaceAll(' ','_')]}),false,name+' retains its normal dialogue');
@@ -18966,6 +18966,14 @@ test('DT2 shared NPC hooks fall through outside their own chapter and cannot spa
     attrs.set('desert-treasure-ii:medallions-placed', 14);
     for (const [name,id] of [['Wizard Persten',ids.WIZARD_PERSTEN_5],['Captain Malleta',ids.CAPTAIN_MALLETA],['Ketla',ids.KETLA]])
       assert.equal(handlers.npcInteractions.get(name)['Talk-to']({player,npcId:id}),false,'unrelated NPCs cannot trigger Vardorvis');
+    assert.deepEqual(played,[],'no dialogue plays outside the chapter');
+    // After completion Malleta plays her post-quest variant instead of falling through;
+    // the other NPCs still fall through at completion.
+    quest.setStage(player,quest.completionValue);
+    assert.equal(handlers.npcInteractions.get('Captain Malleta')['Talk-to']({player,npcId:ids.CAPTAIN_MALLETA}),true);
+    assert.deepEqual(played,['standard-dialogue-after-completing-desert-treasure-ii']);
+    for (const name of ['Elissa','Barus','Kasonde','Ramarno','Prescott','Wizard Persten','Ketla','Catalytic Guardian'])
+      assert.equal(handlers.npcInteractions.get(name)['Talk-to']({player,npcId:ids[name.toUpperCase().replaceAll(' ','_')]}),false,name+' retains its normal dialogue at completion');
   } finally { runtime.startTranscript = original; }
 });
 
@@ -23580,6 +23588,14 @@ test('ForgettableTale yields Blue Opal Director 5999 to Giant Dwarf and keeps it
       if (prop === 'onNpcsInteraction') return (names, actions) => {
         for (const name of names) if (actions?.['Talk-to']) interactions.push({ name, action: actions['Talk-to'] });
       };
+      // Forgettable Tale plays its own people's talks through NpcDialogues, for their cancel.
+      if (prop === 'emitCustomEvent') return (name, event) => {
+        if (name === 'npc-dialogue:start') {
+          started.push({ npcId: event.npcId, page: event.variant.page, variant: event.variant.variant });
+          event.handled = true;
+        }
+        return target[prop]?.(name, event);
+      };
       return target[prop];
     },
   });
@@ -23601,6 +23617,8 @@ test('ForgettableTale yields Blue Opal Director 5999 to Giant Dwarf and keeps it
     getAttribute: key => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => ({ getAmount: () => 0 }),
+    getLocation: () => ({ clone() { return this; }, equals: () => true }),
+    getDialogueManager: () => ({ getOwner: () => undefined }),
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
   };
   const talk = (npcId, name) => {

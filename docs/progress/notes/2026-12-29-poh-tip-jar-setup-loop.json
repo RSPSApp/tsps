@@ -1,0 +1,29 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-29, branch fix/poh-tip-jar-setup-loop: The tip jar's Setup now follows the recorded loop (rsprox 253 rev229: state mesbox at t190, Continue -> \"Select an option\" menu at t279, each toggle re-shows the mesbox with the new state, \"No changes\" closes it). Menu labels are the recorded ones: Mute/Unmute donation notifications?, Enable/Disable banking on logout?, No changes — previously the toggle applied silently with invented labels and no re-show. Verified by server/tests/construction-tip-jar-setup.test.cjs (real dispatch in a real house). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/TipJar.Construction.js",
+    "server/tests/construction-tip-jar-setup.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "poh-tip-jar-setup-loop",
+        "name": "Tip jar Setup state box and toggle loop",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "229/0253",
+            "visibility": "local",
+            "revision": 229,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": ["Setup click t190 -> mesbox \"Donation notifications: Active (green) / Attempt to bank on logout: Disabled (red)\"; Continue t279 -> \"Select an option\" (Mute donation notifications? | Enable banking on logout? | No changes).", "Picking mute re-shows the mesbox as Muted; picking bank-on-logout re-shows it as Enabled; labels flip to Unmute/Disable; No changes closes the menu."]
+          }
+        ],
+        "notes": "setup() now loops show-state -> menu until No changes, with the recorded labels and colours."
+      }
+    ]
+  }
+}

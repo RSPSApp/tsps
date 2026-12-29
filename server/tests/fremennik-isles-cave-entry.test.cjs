@@ -325,7 +325,6 @@ test("once seen, or with a troll killed, or the quest further on, the cave mouth
     ["seen", { attributes: { [SEEN]: 1 } }],
     ["a troll killed", { kills: 1 }],
     ["ten trolls", { stage: TEN_TROLLS, kills: 10 }],
-    ["complete", { stage: COMPLETE, kills: 10 }],
   ]) {
     const f = actor(t, options);
     click(f, EAST_CAVE);
@@ -333,6 +332,40 @@ test("once seen, or with a troll killed, or the quest further on, the cave mouth
     assert.deepEqual(f.at(), LANDING, name);
     assert.deepEqual(f.log, [], `${name}: no fade, no scene`);
   }
+});
+
+test("once the quest is complete the caved-in cave mouth refuses entry (rsprox 3026 t1595)", (t) => {
+  const f = actor(t, { stage: COMPLETE, kills: 10 });
+  const sender = f.player.getPacketSender();
+  const messages = [];
+  t.mock.method(sender, "sendMessage", (message) => { messages.push(message); return sender; });
+  click(f, EAST_CAVE);
+  tick(4);
+  assert.deepEqual(f.at(), OUTSIDE, "still outside");
+  assert.equal(f.inScene(), false);
+  assert.deepEqual(f.log, [], "no fade, no scene");
+  assert.ok(messages.includes("The caves appear to have caved in after your great troll battle. You cannot get in!"), messages.join(" / "));
+});
+
+test("once the quest is complete the western trapdoor leads into the caves (rsprox 3026 t1682-t1690)", (t) => {
+  core.RegionManager.loadMapFiles(2316, 3894);
+  const f = actor(t, { stage: COMPLETE, kills: 10, at: [2316, 3894, 0] });
+  const sender = f.player.getPacketSender();
+  const messages = [], sounds = [];
+  t.mock.method(sender, "sendMessage", (message) => { messages.push(message); return sender; });
+  t.mock.method(sender, "sendSoundEffect", (...args) => { sounds.push(args); return sender; });
+  click(f, [21585, 2316, 3894]);
+  tick(4);
+  assert.deepEqual(f.at(), [2420, 10279, 1]);
+  assert.equal(f.inScene(), false);
+  assert.ok(messages.includes("You climb down some crudely-hewn steps."), messages.join(" / "));
+  assert.deepEqual(sounds.filter((args) => args[0] === 860), [[860, 1, 0, 0]]);
+});
+
+test("no travel route goes through the caved-in mouth, and the western entrance stays", () => {
+  const rows = Object.values(require("../plugins/agent/data/transports.json").transports).flat();
+  assert.deepEqual(rows.filter((row) => row[3] === 21584), [], "a completed player is refused at 21584, so nothing may path through it");
+  assert.ok(rows.some((row) => row[3] === 21585), "the western entrance is still routable");
 });
 
 test("having seen it is saved, and so is the way out of a scene the server stopped in", (t) => {
@@ -504,4 +537,17 @@ test("a dead runt or female is back nine ticks after it goes, a guard four", (t)
 
 test("guards and runts look five tiles for a fight", () => {
   for (const id of [CAVE_GUARD, 5823]) assert.equal(core.NpcDefinition.forId(id).getHuntRangeFor(1), 5, `${id}`);
+});
+
+test("ringing the Jatizso warning bell is ignored, with its sound (rsprox 3027 t5180)", (t) => {
+  core.RegionManager.loadMapFiles(2374, 3801);
+  const f = actor(t, { stage: CHAMPION, at: [2373, 3801, 2] });
+  const sender = f.player.getPacketSender();
+  const messages = [], sounds = [];
+  t.mock.method(sender, "sendMessage", (message) => { messages.push(message); return sender; });
+  t.mock.method(sender, "sendSoundEffect", (...args) => { sounds.push(args); return sender; });
+  click(f, [21394, 2374, 3801]);
+  until("the bell message", () => messages.includes("You ring the warning bell, but everyone ignores it!"), 10);
+  assert.ok(messages.includes("You ring the warning bell, but everyone ignores it!"), `messages: ${messages.join(" | ")}`);
+  assert.deepEqual(sounds.filter(args => args[0] === 3385), [[3385, 1, 0, 0]]);
 });

@@ -19,6 +19,8 @@ function hitDelay(style, distance) {
   return 0;
 }
 
+/** Ticks Dawn's stone ball is in the air. */
+const STONE_BALL_TICKS = 3;
 /** Cycles before a projectile shows. */
 const LAUNCH = 30;
 
@@ -113,8 +115,8 @@ function methods() {
       if (fight.attacks.dawn % dawn.stoneBall.every === 0) {
         npc.performAnimation(new Animation(ids.seqs.dawnStun));
         const tile = target.getLocation();
-        shoot(npc, target, ids.spotanims.stoneBall, 3 * 30);
-        Common.later(3, () => {
+        shoot(npc, target, ids.spotanims.stoneBall, STONE_BALL_TICKS * 30);
+        Common.later(STONE_BALL_TICKS, () => {
           if (fight.stopped) return;
           for (const player of fight.roof.players()) {
             if (Common.chebyshev(player.getLocation(), tile) > 1) continue;
@@ -238,4 +240,4 @@ function attach(api) {
   api.onCombatHitRoll(partialProtection);
 }
 
-module.exports = { attach, methods, hitDelay, flightEnd, distanceTo, nextEnragedStyle };
+module.exports = { STONE_BALL_TICKS, attach, methods, hitDelay, flightEnd, distanceTo, nextEnragedStyle };

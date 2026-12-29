@@ -20,7 +20,8 @@
  * converted once at login (STAGE_VERSION_ATTRIBUTE).
  *
  * Not from a capture: the ring used too soon, leaving the fight by its door, Surok throwing the
- * player out before Zaff, the books' search message, and which tiles the failed exits land on.
+ * player out before Zaff, and which tiles the failed exits land on. The library bookcases'
+ * search lines are rsprox 3222's (diary t950/t953, tome t1939, ants t1941).
  */
 const { aboard, died } = require("../../world/Landing");
 const HatOfTheEye = require("../../skills/runecrafting/HatOfTheEye.Runecrafting");
@@ -146,6 +147,7 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   const CHAOS_ALTAR_OBJECT_ID = ObjectIdentifiers.ALTAR_55; // 34769
   const FIGHT_DOOR_OBJECT_ID = 23056; // surok_newdoor, only in the fight's copy
   const HISTORY_BOOKCASE_OBJECT_ID = 23091; // surok_bookcase: the western of the north-east pair
+  const DIARY_BOOKCASE_OBJECT_ID = 23092; // surok_bookcase2: the eastern of the north-east pair
 
   const STATUE_SOUND_TILE = { x: 3283, y: 3467 };
   const TUNNEL_ENTRY_TILE = { x: 3179, y: 5191, z: 0 };
@@ -1791,11 +1793,33 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   }
 
   function searchHistoryBookcase(player) {
-    if (quest.getStage(player) < STAGE_BRIEFED || held(player, HISTORY_ITEM_ID) || inBank(player, HISTORY_ITEM_ID)) {
+    if (quest.getStage(player) < STAGE_BRIEFED || inBank(player, HISTORY_ITEM_ID)) {
       player.sendMessage("You search the bookcase but find nothing of interest.");
       return;
     }
-    if (giveItem(player, HISTORY_ITEM_ID)) player.sendMessage("You find the history of the Dagon'hai.");
+    if (held(player, HISTORY_ITEM_ID)) {
+      // rsprox 3222 t1941: the second search finds only the ants.
+      player.sendMessage("You see a little family of ants climbing up the spine of a book called 'I Conquered White Wolf Mountain', but nothing else of interest.");
+      return;
+    }
+    if (giveItem(player, HISTORY_ITEM_ID)) player.sendMessage("You find a musty old tome.");
+  }
+
+  /** The eastern bookcase: Sin'keth's diary first (rsprox 3222 t950), then its titles (t953). Before the briefing it searches as any bookcase. */
+  function searchDiaryBookcase(player) {
+    if (quest.getStage(player) < STAGE_BRIEFED) return false;
+    // Banked counts as already found, as the history bookcase's banked branch above; no
+    // recording searches it with the diary banked.
+    if (inBank(player, DIARY_ITEM_ID)) {
+      player.sendMessage("You search the bookcase but find nothing of interest.");
+      return true;
+    }
+    if (held(player, DIARY_ITEM_ID)) {
+      player.sendMessage("'The King of Varrock and I', 'Moby Richard the Pirate', 'A Series of Catastrophic and Highly Unpredictable Occurrences', 'Found', 'Conan the Librarian'. Nothing here that interests you...");
+      return true;
+    }
+    if (giveItem(player, DIARY_ITEM_ID)) player.sendMessage("You find an old diary.");
+    return true;
   }
 
   function leaveByDoor(player) {
@@ -1818,6 +1842,8 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     } else if (objectId === HISTORY_BOOKCASE_OBJECT_ID) {
       event.handled = true;
       searchHistoryBookcase(player);
+    } else if (objectId === DIARY_BOOKCASE_OBJECT_ID) {
+      if (searchDiaryBookcase(player)) event.handled = true;
     } else if (objectId === FIGHT_DOOR_OBJECT_ID && fights.has(player)) {
       event.handled = true;
       leaveByDoor(player);

@@ -1,0 +1,39 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-29, branch fix/poh-cage-door-refusal: Pick-lock and Force on an oubliette cage door from outside the cage now answer \"Why do you want to go in there?\" and leave the door shut, as recorded (rsprox 2873 rev230: the cage spans 1970-1973, 5722-5725; the player approaches its southern door from 1972,5721 and stays outside for both refusals, Pick-lock click t2709 line t2715 and Force click t2718 line t2718). From inside the unlocked cage the door keeps main's answer \"The door is not locked.\" and swings open; no live interior recording was checked. Plain dungeon doors keep the recorded unlocked answer and opening (rsprox 2881 rev230 t4220). Challenge-mode locked rolls are unchanged and remain unrecorded. Verified by server/tests/construction-oubliette-cage.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Dungeon.Construction.js",
+    "server/tests/construction-oubliette-cage.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "poh-cage-door-breakin-refusal",
+        "name": "Oubliette cage door Pick-lock/Force refusal",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "230/2873",
+            "visibility": "local",
+            "revision": 230,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": ["Exterior approach (player at 1972,5721, outside the 1970-1973 x 5722-5725 cage): Pick-lock click on poh_cage_dungeon_oak_door (13314) at t2709 -> \"Why do you want to go in there?\" at t2715, door stays shut.", "Force click at t2718 from the same exterior tile -> the same line, door stays shut."]
+          },
+          {
+            "id": "230/2881",
+            "visibility": "local",
+            "revision": 230,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": ["Contrast (already on main): Pick-lock on an unlocked plain dungeon door at t4220 -> \"The door is not locked.\" and the door opens."]
+          }
+        ],
+        "notes": "breakIn scopes the cage refusal by buildable key and by the player standing outside the cage ring; interior and plain doors keep the recorded unlocked answer and opening.",
+        "uncovered": ["Pick-lock/Force on a cage door while challenge-locked: no recording found; the existing roll path is kept.", "Interior Pick-lock/Force in live: no live interior recording checked; main's open-door behaviour is kept."]
+      }
+    ]
+  }
+}

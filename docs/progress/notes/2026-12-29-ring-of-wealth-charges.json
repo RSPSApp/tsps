@@ -1,0 +1,66 @@
+{
+  "item": "World, NPCs & transport/Jewellery teleports",
+  "note": "2026-12-29, branch fix/jewellery-teleports-rsprox-parity: Ring of Wealth teleports now report the remaining charges in purple on arrival, including the final use. See docs/teleport-tablets.md and server/tests/ring-of-wealth-charges.test.cjs for packet checks. This covers charge feedback only.",
+  "implementedIn": ["server/tests/ring-of-wealth-charges.test.cjs"],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:c759baeb903c4c51ba4ee018e126ddef",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-21",
+            "worldActivity": "normal world 303",
+            "qualifiesForTargetMode": true,
+            "covered": ["t360: worn Ring of Wealth changes to 11982 with the purple four charges left message."]
+          },
+          {
+            "id": "rsprox.com:a79a51ca2e3140cba24fc316d0111fa0",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-21",
+            "worldActivity": "normal world 488",
+            "qualifiesForTargetMode": true,
+            "covered": ["Inventory t888 and t12810: three charges left and run out of charges, with items 11984 and 2572. Worn t3146 and t9010: two charges left and one charge left, with items 11986 and 11988."]
+          },
+          {
+            "id": "rsprox.com:ea0b4c2543c549a9821d030c85f9e416",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-05",
+            "worldActivity": "normal world 317",
+            "qualifiesForTargetMode": true,
+            "covered": ["Worn ring: t9606, t10587, t12702, t14749 and t17373 show three, two, one, exhausted and four charges respectively in colour 7f007f alongside the slot 12 updates."]
+          },
+          {
+            "id": "rsprox.com:7b165cd314be44e180e095c99d66531b",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-19",
+            "worldActivity": "normal world 478",
+            "qualifiesForTargetMode": true,
+            "covered": ["t11862: one charge left after the inventory submenu click on the two-charge ring."]
+          },
+          {
+            "id": "rsprox.com:89a6431368f14e4c9a6a64583f68cc9a",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 544",
+            "qualifiesForTargetMode": true,
+            "covered": ["t991 and t993: repeated inventory submenu click, one four-charges-left message and slot 3 changes to 11982 at t995."]
+          }
+        ],
+        "notes": "Ring of Wealth reports the count in words or exhaustion on the same tick as the item changes. The same wording for imbued variants is inferred.",
+        "uncovered": [
+          "Verify imbued and alternate ring variants, empty and refused uses, and cancellations against normal-world recordings.",
+          "Other jewellery menus, message channels, effects, sound range and landing variation still need comparison across all routes."
+        ],
+        "removeUncovered": ["Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."]
+      }
+    ]
+  }
+}

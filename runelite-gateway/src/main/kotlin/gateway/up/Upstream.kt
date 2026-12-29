@@ -47,6 +47,7 @@ import net.rsprot.protocol.game.incoming.resumed.ResumePObjDialog
 import net.rsprot.protocol.game.incoming.resumed.ResumePCountDialog
 import net.rsprot.protocol.game.incoming.social.FriendListAdd
 import net.rsprot.protocol.game.incoming.worldentities.OpWorldEntity
+import net.rsprot.protocol.game.incoming.worldentities.OpWorldEntity6
 import net.rsprot.protocol.game.incoming.social.FriendListDel
 import net.rsprot.protocol.game.incoming.social.IgnoreListAdd
 import net.rsprot.protocol.game.incoming.social.IgnoreListDel
@@ -170,6 +171,7 @@ class Upstream(
                 val index = worldEntityIndex(message.index)
                 if (message.op in 1..5 && index != null) send(WorldOps.worldEntity(message.op, index, message.controlKey)) else DropCounter.up(message)
             }
+            is OpWorldEntity6 -> send(WorldOps.examineWorldEntity(message.id))
             is ClickWorldMap -> send(WorldOps.worldMapClick(message.level, message.x, message.z))
             is Teleport -> send(WorldOps.teleport(message.level, message.x, message.z))
             is OpPlayer -> send(TspsClientPacket.playerOp(PlayerOps.toTsps(message.op), message.index, message.controlKey))

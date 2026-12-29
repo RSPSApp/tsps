@@ -14,6 +14,27 @@ const OUT = path.join(ROOT, "plugins", "player-sdk", "data");
 
 /** The boss plugins that describe their fight (`bossFight`, one or a list): sdk.data.server.bossFight. */
 const BOSS_FIGHTS = [
+  "npcs/revenants/Facts.Maledictus",
+  "skills/farming/Facts.Hespori",
+  "bosses/maggotking/Facts.MaggotKing",
+  "bosses/madangel/Facts.MadAngel",
+  "bosses/moonsofperil/Facts.MoonsOfPeril",
+  "bosses/hueycoatl/Facts.Hueycoatl",
+  "bosses/godwars/Facts.GodWars",
+  "bosses/corporealbeast/Facts.CorporealBeast",
+  "bosses/wildernessbosses/Facts.WildernessBosses",
+  "bosses/Zulrah.plugin.js",
+  "bosses/KalphiteQueen.plugin.js",
+  "bosses/AbyssalSire.plugin.js",
+  "bosses/AlchemicalHydra.plugin.js",
+  "bosses/PhantomMuspah.plugin.js",
+  "bosses/DagannothKings.plugin",
+  "bosses/GrotesqueGuardians.plugin",
+  "bosses/RoyalTitans.plugin",
+  "bosses/Araxxor.plugin",
+  "bosses/Cerberus.plugin",
+  "bosses/Mimic.plugin",
+  "bosses/GemstoneCrab.plugin",
   "bosses/Vorkath.plugin",
   "bosses/ShellbaneGryphon.plugin",
   "bosses/Amoxliatl.plugin", "bosses/Skotizo.plugin",
@@ -95,16 +116,30 @@ async function build() {
     ...(at.inside && { inside: tile(at.inside) }),
     ...(at.outer && { outer: { ...way(at.outer), to: tile(at.outer.to) } }),
   };
-  const bossFights = Object.fromEntries(BOSS_FIGHTS.flatMap((file) => req(file).bossFight).map(({ npc, entrance, ...fight }) => [npcName(npc), JSON.parse(JSON.stringify({
+  // The Slayer gear a monster asks for, by its name (player-sdk-skill-methods.cjs slayerNeeds): the combat rows' `needs`.
+  const slayerNeeds = require("./player-sdk-skill-methods.cjs").slayerNeeds(core);
+  const finishOf = ({ finish } = {}) => finish && { threshold: finish.threshold, items: [...finish.items, ...finish.consumed] };
+  const bossFights = Object.fromEntries(BOSS_FIGHTS.map((file) => req(file).bossFight).flatMap((facts) => (typeof facts === "function" ? facts(core) : facts)).map(({ npc, entrance, ...fight }) => [npcName(npc), JSON.parse(JSON.stringify({
     minions: [], projectiles: {}, fallingGraphics: {}, restingStyle: null, ...fight,
     ...(fight.minions && { minions: [...new Set(fight.minions.map(npcName))] }),
+    ...(fight.minionStyles && { minionStyles: Object.fromEntries(Object.entries(fight.minionStyles).map(([id, style]) => [npcName(Number(id)), style])) }),
     ...(fight.healers && { healers: fight.healers.map(npcName) }),
     ...(entrance && { entrance: way(entrance) }),
     exit: way(fight.exit),
+    ...(fight.teleport && { teleport: way(fight.teleport) }),
+    finish: finishOf(new Map(slayerNeeds).get(npcName(npc))),
+    names: fight.names?.map(npcName),
+    ...(fight.burster && { burster: { ...fight.burster, npc: npcName(fight.burster.npc) } }),
+    ...(fight.prize && { prize: way(fight.prize) }),
     calledBy: way(fight.calledBy),
+    follow: way(fight.follow),
+    retrieval: way(fight.retrieval),
+    lairs: fight.lairs?.map((lair) => ({ ...lair, centre: tile(lair.centre) })),
+    rooms: fight.rooms?.map((room) => ({ ...room, centre: tile(room.centre), entrance: way(room.entrance), exit: way(room.exit) })),
     haunts: fight.haunts?.map(tile),
     centre: fight.centre && tile(fight.centre),
     bank: tile(fight.bank),
+    ...(fight.builtBank && { builtBank: { ...fight.builtBank, tile: tile(fight.builtBank.tile) } }),
     ...(fight.arena && { arena: { ...fight.arena, way: way(fight.arena.way) } }),
   }))]).sort(([a], [b]) => (a < b ? -1 : 1)));
 
@@ -121,8 +156,7 @@ async function build() {
     fireNames: [...(Cooking.FIRE_OBJECT_NAMES ?? [])].sort(),
     smeltingRecipes: (Smithing.SMELTING_RECIPES ?? []).map((r) => JSON.parse(JSON.stringify(r))),
     objectCatalogues,
-    // The Slayer gear a monster asks for, by its name (player-sdk-skill-methods.cjs slayerNeeds): the combat rows' `needs`.
-    slayerNeeds: Object.fromEntries([...require("./player-sdk-skill-methods.cjs").slayerNeeds(core)].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+    slayerNeeds: Object.fromEntries([...slayerNeeds].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
   };
   // The quest each item is worn after, by item id (Equipment.Quests' own table): sdk.data.canWearWithStats' `questDone`.
   const { quests: wornAfter } = req("quests/data/quest-equipment.json");

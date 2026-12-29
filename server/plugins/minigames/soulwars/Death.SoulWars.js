@@ -147,6 +147,12 @@ function pass({ player, object }) {
     player.sendMessage(Common.message("enemyBarrier"));
     return true;
   }
+  // From the barrier's own tile "across" is that same tile: step over the wall, on the side it faces (W, N, E, S).
+  if (here[0] === bx && here[1] === by) {
+    const [dx, dy] = [[-1, 0], [0, 1], [1, 0], [0, -1]][object.getFace()];
+    across[0] += dx;
+    across[1] += dy;
+  }
   player.moveTo(game.area.at(across));
   return true;
 }

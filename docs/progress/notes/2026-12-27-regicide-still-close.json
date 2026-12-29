@@ -1,0 +1,14 @@
+{
+  "item": "Quests/Regicide",
+  "note": "2026-12-27, branch fix/regicide-rsprox-parity: close only the current still mount. Preserve other prompts and menus and award naphtha once for a full bar. Interruption behaviour is inferred.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "uncovered": [
+          "Closing only the still's own mount and preserving covering menus and prompts are local choices. No public recording followed shows these interruptions."
+        ]
+      }
+    ]
+  }
+}

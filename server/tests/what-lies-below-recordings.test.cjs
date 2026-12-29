@@ -958,6 +958,30 @@ test("Tunnel portal refuses unattuned, wrong-attuned, banked and absent hats", a
   }
 });
 
+test("the library bookcases give the diary and the tome, then their second-search lines (3222 t950/t953/t1939/t1941)", async (t) => {
+  const I = h.core.ItemIdentifiers;
+  const f = enter(t, { stage: BRIEFED, at: LIBRARY });
+  const said = () => f.messages.map(({ text }) => text);
+  await h.clickObject(f, 23092, [3216, 3494], 1);
+  assert.equal(f.player.getInventory().getAmount(I.SINKETHS_DIARY), 1, said().join(" / "));
+  assert.ok(said().includes("You find an old diary."), said().join(" / "));
+  await h.clickObject(f, 23092, [3216, 3494], 1);
+  assert.ok(said().includes("'The King of Varrock and I', 'Moby Richard the Pirate', 'A Series of Catastrophic and Highly Unpredictable Occurrences', 'Found', 'Conan the Librarian'. Nothing here that interests you..."), said().join(" / "));
+  await h.clickObject(f, 23091, [3215, 3494], 1);
+  assert.equal(f.player.getInventory().getAmount(I.DAGONHAI_HISTORY), 1, said().join(" / "));
+  assert.ok(said().includes("You find a musty old tome."), said().join(" / "));
+  await h.clickObject(f, 23091, [3215, 3494], 1);
+  assert.ok(said().includes("You see a little family of ants climbing up the spine of a book called 'I Conquered White Wolf Mountain', but nothing else of interest."), said().join(" / "));
+
+  // A banked diary counts as found, as the history bookcase's banked branch: no second diary.
+  const banked = enter(t, { stage: BRIEFED, at: LIBRARY, name: "bankeddiary" });
+  banked.player.getBank(0).add(new h.core.Item(I.SINKETHS_DIARY, 1), false);
+  await h.clickObject(banked, 23092, [3216, 3494], 1);
+  assert.equal(banked.player.getInventory().getAmount(I.SINKETHS_DIARY), 0, "no second diary from the bookcase");
+  const bankedSaid = () => banked.messages.map(({ text }) => text);
+  assert.ok(bankedSaid().includes("You search the bookcase but find nothing of interest."), bankedSaid().join(" / "));
+});
+
 test("Tunnel portal retains the existing talisman, tiara and Runecraft cape passes", async (t) => {
   const I = h.core.ItemIdentifiers;
   for (const id of [I.CHAOS_TALISMAN, I.CHAOS_TIARA, I.CATALYTIC_TIARA, I.RUNECRAFT_CAPE]) {

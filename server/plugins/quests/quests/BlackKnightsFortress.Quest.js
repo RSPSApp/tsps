@@ -57,6 +57,47 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
     player.getInventory().forceAdd(player, new Item(COINS_ITEM_ID, REWARD_COINS));
   }
 
+  /** The completion scroll is held back behind the reward mesbox, as live holds it (see openRewardBox). */
+  const ANNOUNCE_PENDING_ATTRIBUTE = "black-knights-fortress:announce-pending";
+
+  /** The held-back jingle, chat line and scroll, once. */
+  function announcePending(player) {
+    if (!player.getAttribute(ANNOUNCE_PENDING_ATTRIBUTE)) return false;
+    player.setAttribute(ANNOUNCE_PENDING_ATTRIBUTE, 0);
+    if (!quest.isComplete(player)) return false;
+    // End the reward dialogue first: left active, it holds the scroll behind a second Continue
+    // (the runtime waits for the chatbox to close before opening 153).
+    player.getDialogueManager?.()?.reset?.();
+    quest.announceCompletion(player);
+    return true;
+  }
+
+  /**
+   * The mesbox Sir Amik hands the coins over in (local capture 20261029T203602): it opens a tick
+   * after his last line closes (10232 -> 10233) and the scroll and jingle come only as it is
+   * continued (10237). A tick later than the ending action, so the transcript's own ending does
+   * not remove it in the same tick. The coins are already paid by complete(), so closing the box
+   * without continuing keeps the award; the announcement then follows a tick after it closes.
+   */
+  function openRewardBox(player) {
+    TaskManager.submit(new CountdownTask({}, 1, () => {
+      if (!player.getAttribute(ANNOUNCE_PENDING_ATTRIBUTE) || player.isRegistered?.() === false) return;
+      player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder()
+        .add(new StatementDialogue(0, "Sir Amik hands you 2500 coins."))
+        .add(new api.core.ActionDialogue(1, { execute: () => announcePending(player) })));
+    }));
+  }
+
+  /** The reward box closed some other way than its Continue (Escape): announce a tick later, once no dialogue holds the player. */
+  function handleInterfaceClosed({ player }) {
+    if (!player.getAttribute(ANNOUNCE_PENDING_ATTRIBUTE)) return;
+    TaskManager.submit(new CountdownTask({}, 1, () => {
+      if (!player.getAttribute(ANNOUNCE_PENDING_ATTRIBUTE)) return;
+      if (player.getDialogueManager().getCurrent()) return;
+      announcePending(player);
+    }));
+  }
+
   function questStarted(player, key) {
     const request = { player, key, started: false };
     api.emitCustomEvent("quest:is-started", request);
@@ -385,7 +426,11 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
     }
     if (stepId === QUEST_COMPLETE_ACTION_ID) {
       if (!quest.isComplete(player) && quest.getStage(player) >= STAGE_RETURN_TO_AMIK) {
-        quest.complete(player);
+        // The coins land with the completion; the jingle and scroll wait behind the reward
+        // mesbox, which opens on the next tick and announces as it is continued.
+        player.setAttribute(ANNOUNCE_PENDING_ATTRIBUTE, 1);
+        quest.complete(player, { scroll: false, announce: false });
+        openRewardBox(player);
       }
       event.handled = true;
       event.end = true;
@@ -600,6 +645,7 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
     if (state && player.getPrivateArea() !== state.area) cleanup(player);
   }
   function handleLogin({ player }) {
+    announcePending(player); // a logout on the reward mesbox: the scroll shows at the next login
     if (!player.getAttribute(SCENE_ATTRIBUTE)) return;
     player.moveTo(new Location(3031, 3506, 1));
     cleanup(player);
@@ -808,5 +854,7 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
   api.onCustomEvent("player:died", handleDied);
   holdSceneClicks(api, (player) => scenes.has(player));
   api.onPlayerLogin(handleLogin);
+  api.onCustomEvent("interface:closed", handleInterfaceClosed);
   api.persistAttribute(SCENE_ATTRIBUTE, 0, { boundToPlace: true });
+  api.persistAttribute(ANNOUNCE_PENDING_ATTRIBUTE, 0);
 };

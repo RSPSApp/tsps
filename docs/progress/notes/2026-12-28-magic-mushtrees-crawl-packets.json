@@ -1,0 +1,126 @@
+{
+  "item": "World, NPCs & transport/Magic mushtrees",
+  "note": "2026-12-28, Magic Mushtrees now sets busy, faces the tree, guards fades and resets animation on arrival. The server uses fixed +4/+6 timing from crawl start.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "branch fix/magic-mushtrees-rsprox-parity",
+          "date": "2026-12-28"
+        },
+        "rsprox": [
+          {
+            "id": "rsprox.com:80a088344f3443b8a83f25b6a623ee8d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 504",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Open +1 sets busy (12393) to 1 (t9968); button 608:8 faces (3674,3871,0), plays anim 844, script 2158, sound 2266, clears 174:4, fades out (948 [0,255,0,0,50]), and closes 608 while keeping busy 1 (t9971); +3 moves to (3760,3758,0) with anim -1 (t9974); +4 clears busy 0, resets anim -1, clears 174:4, and fades in (948 [0,0,0,255,50]) (t9975); +6 closes 174 (t9977)."
+            ]
+          },
+          {
+            "id": "rsprox.com:fbaa54ea908c4aa683981e972b6369d3",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 490",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "608:8 pause t1056, crawl t1057, move to Verdant Valley (3760,3758,0) t1060 (+3), fade-in t1061 and close t1063."
+            ]
+          },
+          {
+            "id": "rsprox.com:832babad1e2b4c2d95c87d16d32050e7",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 515",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Same open/busy/crawl/fade/anim-reset/close sequence with +4 fade-in and +6 close (t1346-1356)."
+            ]
+          },
+          {
+            "id": "rsprox.com:7ee001a15a4d4ea3bef83c504c35875a",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-17",
+            "worldActivity": "normal world 386",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Crawl t11108, map complete t11112 (+4), fade-in t11113 (+5), close t11115 (+7)."
+            ]
+          },
+          {
+            "id": "rsprox.com:bd8de61084f14fdeb7f618206fe01c4b",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-18",
+            "worldActivity": "normal world 462",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Crawl t3393, map complete and fade-in t3398 (+5), close t3400 (+7)."
+            ]
+          },
+          {
+            "id": "rsprox.com:82ff82a5edc74a4eadcdd4629179d92a",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-03",
+            "worldActivity": "normal world 359",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Same rev 242 open/busy/crawl/fade/anim-reset/close sequence with +4 fade-in and +6 close (t2548-2557, t23319-23329)."
+            ]
+          },
+          {
+            "id": "rsprox.com:ce5ed824fd194e6ebaa3ea49e05b3a49",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-17",
+            "worldActivity": "normal world 478",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Crawl t8930, map complete t8934 (+4), fade-in t8935 (+5), close t8937 (+7)."
+            ]
+          },
+          {
+            "id": "rsprox.com:06d830d66c0b475c88eeb720c1191620",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 426",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Crawl t795, move t798, map complete, busy clear and fade-in t801 (+6), close t803 (+8)."
+            ]
+          },
+          {
+            "id": "rsprox.com:39bcd91eebfe4701bb2ebf8e557af1a7",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-08",
+            "worldActivity": "normal world 424",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Crawl t7460, move t7463, map complete t7465, busy clear and fade-in t7466 (+6), close t7468 (+8)."
+            ]
+          }
+        ],
+        "notes": "Busy rises at open +1. Crawl faces the tree with 844, 2158, 2266, blank 174:4 and 948. Move and animation reset follow at +3. Busy clears with reset and fade-in. The overlay closes two ticks later.",
+        "uncovered": [
+          "Server fade-in and close are fixed at +4/+6. Live also shows +5/+7 and +6/+8. The deciding condition is unverified.",
+          "The plugin omits the paired HP HUD clears and surrounding region and timer refreshes.",
+          "Escape and walk-away menu closes were not seen in the scanned opens."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

@@ -219,6 +219,12 @@ function join(player) {
   }
 }
 
+/** Whether a totem stands that the ents still visit; the old totem shown before the miniquest is not one. */
+function hasVisitedTotem(player) {
+  const { questHolds } = require("./Totems.ValeTotems");
+  return SITES.some((site) => get(player, site, "base_carved") === 1 && !questHolds(player, site));
+}
+
 /** On login: the saved varps go back to the client. */
 function restore({ player }) {
   if (!player) return;
@@ -228,7 +234,7 @@ function restore({ player }) {
     const id = Shared.core().CacheDefinitions.getVarpId(name);
     if (id != null && Number.isInteger(value)) sender.sendConfig(id, Trails.persistentValue(name, value));
   }
-  if (snapshot || inValley(player.getLocation())) join(player);
+  if (inValley(player.getLocation()) || hasVisitedTotem(player)) join(player);
 }
 
 function enterSquare({ player, location }) {

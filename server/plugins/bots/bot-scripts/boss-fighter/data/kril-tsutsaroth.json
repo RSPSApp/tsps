@@ -1,0 +1,12 @@
+{
+  "id": "kril-tsutsaroth",
+  "name": "K'ril Tsutsaroth",
+  "npc": "K'ril Tsutsaroth",
+  "safeHitpoints": 60,
+  "alwaysLoot": [
+    "Steam battlestaff",
+    "Zamorakian spear",
+    "Staff of the dead",
+    "Zamorak hilt"
+  ]
+}

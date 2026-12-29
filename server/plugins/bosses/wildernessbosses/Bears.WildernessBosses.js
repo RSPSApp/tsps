@@ -284,10 +284,9 @@ function hitModify({ npc, hit: pending }) {
   checkRoar(npc, bear, incoming);
 }
 
-const FREEZE_SPELLS = () => [
-  core.CombatSpells.BIND, core.CombatSpells.SNARE, core.CombatSpells.ENTANGLE,
-  core.CombatSpells.ICE_RUSH, core.CombatSpells.ICE_BURST, core.CombatSpells.ICE_BLITZ, core.CombatSpells.ICE_BARRAGE,
-];
+/** The spells that hold it still, the strongest first. */
+const FREEZE_SPELL_NAMES = Object.freeze(["Ice Barrage", "Ice Blitz", "Ice Burst", "Ice Rush", "Entangle", "Snare", "Bind"]);
+const FREEZE_SPELLS = () => FREEZE_SPELL_NAMES.map((name) => core.CombatSpells[name.toUpperCase().replace(" ", "_")]);
 
 /** Wiki: the first freeze always lands when the bear isn't frozen and the caster's magic accuracy is positive. */
 function hitRoll(event) {
@@ -341,4 +340,9 @@ function attach(pluginApi) {
   for (const bear of Object.values(BEARS)) Common.FIGHTS.set(bear.key, { spawned, reset, playerTick: Traps.playerTick });
 }
 
-module.exports = { attach, _test: { BEARS, awayStep, knockBack, checkRoar, lairOf, RANGED, rangedHitTicks, impactGraphic, ranged, melee } };
+/** What a player learns of the fight (Facts.WildernessBosses.js). */
+const FACTS = Object.freeze({ crescent: RANGED.projectile, orb: ORB.projectile, rangedMax: BEARS[6609].rangedMax, frozenBy: FREEZE_SPELL_NAMES,
+  /** How long each of its attacks keeps it, by animation. */
+  swings: Object.freeze({ [ANIMATION.melee]: SPEED.melee, [ANIMATION.ranged]: SPEED.ranged, [ANIMATION.magic]: SPEED.magic }) });
+
+module.exports = { attach, FACTS, _test: { BEARS, awayStep, knockBack, checkRoar, lairOf, RANGED, rangedHitTicks, impactGraphic, ranged, melee } };

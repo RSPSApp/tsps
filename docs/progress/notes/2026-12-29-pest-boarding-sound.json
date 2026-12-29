@@ -1,0 +1,30 @@
+{
+  "item": "Minigames/Pest Control",
+  "note": "2026-12-29, branch fix/pest-gangplank-sound: boarding a lander over its gangplank now plays synth 3120 with 5 loops on the boarding tick (recording 4006 rev 237, world 344, click t18, synth t20). Refused boardings (combat level, 4,000 points, follower, entry refusal) stay silent. Verified by server/tests/pest-control-leave.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/PestControl.plugin.js",
+    "server/tests/pest-control-leave.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-lobby-and-team-rules",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "237/4006",
+            "visibility": "local",
+            "revision": 237,
+            "captureDate": null,
+            "worldActivity": "normal world 344",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Boarding over the novice lander's gangplank (14315 at 2658,2639): click t18, synth 3120 with 5 loops at t20 as the player is put on the lander."
+            ]
+          }
+        ],
+        "notes": "Boarding sounds synth 3120 (5 loops) once, only on a successful boarding."
+      }
+    ]
+  }
+}

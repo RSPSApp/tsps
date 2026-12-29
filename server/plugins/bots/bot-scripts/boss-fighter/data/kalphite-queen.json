@@ -1,0 +1,12 @@
+{
+  "id": "kalphite-queen",
+  "name": "Kalphite Queen",
+  "npc": "Kalphite Queen",
+  "safeHitpoints": 50,
+  "alwaysLoot": [
+    "Dragon chainbody",
+    "Dragon 2h sword",
+    "Kq head",
+    "Jar of sand"
+  ]
+}

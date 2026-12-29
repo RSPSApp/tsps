@@ -58,6 +58,8 @@ test("one tick's changes in two squares reload them as one batch", async () => {
 
 function rendererFixture() {
     const applied: string[] = [];
+    const minimap: string[] = [];
+    const textures: string[] = [];
     const builds = new Map<string, () => void>();
     const square = (mapX: number, mapY: number) => ({
         refreshPartial: (data: any) => applied.push(`${mapX},${mapY} ${data.doorOnly ? "door" : "loc"}`),
@@ -65,17 +67,17 @@ function rendererFixture() {
     const squares = new Map([["50,53", square(50, 53)], ["51,53", square(51, 53)]]);
     const renderer: any = {
         mapLoadEpoch: 0, instanceActive: false, mapsToLoad: new Denque(), device: {}, sceneFrameHold: { isHolding: false },
-        world: { uploadMapTextures() {} },
+        world: { uploadMapTextures: (loaded: any) => textures.push(loaded) },
         osrsClient: { loadedCache: {}, seqTypeLoader: {} },
         mapManager: { getMap: (x: number, y: number) => squares.get(`${x},${y}`), loadingMapIds: new Set<number>() },
         locUpdates: { isCurrent: () => true, applied() {} },
         overlays: { onMapLocsRefreshed() {}, onMapAdded() {} },
-        ui: { registerMinimapData() {} },
+        ui: { registerMinimapData: ({ mapX, mapY, doorOnly }: any) => minimap.push(`${mapX},${mapY} ${doorOnly ? "door" : "loc"}`) },
         // A worker build: finishes when the test says so, then hands its result over as
         // loadMapData does (to the batch, or straight to the upload queue).
         loadMapData(mapX: number, mapY: number, _gen: unknown, partial: string, batch: any) {
             return new Promise<void>((resolve) => builds.set(`${mapX},${mapY}`, () => {
-                const queued = { mapData: { mapX, mapY, doorOnly: partial === "door", locOnly: partial === "loc" }, locVersion: 0 };
+                const queued = { mapData: { mapX, mapY, loadedTextures: `${mapX},${mapY}`, doorOnly: partial === "door", locOnly: partial === "loc" }, locVersion: 0 };
                 if (batch) batch.ready.push(queued);
                 else this.mapsToLoad.push(queued);
                 resolve();
@@ -89,11 +91,11 @@ function rendererFixture() {
         builds.get(square)!();
         await new Promise<void>((resolve) => setImmediate(resolve));
     };
-    return { renderer, applied, finish };
+    return { renderer, applied, minimap, textures, finish };
 }
 
 test("a batch's squares are applied in the same frame once all have built", async () => {
-    const { renderer, applied, finish } = rendererFixture();
+    const { renderer, applied, minimap, textures, finish } = rendererFixture();
     const batch = { remaining: 2, ready: [] };
     renderer.queueLocReload(51, 53, "door", batch);
     renderer.queueLocReload(50, 53, "loc", batch);
@@ -106,6 +108,8 @@ test("a batch's squares are applied in the same frame once all have built", asyn
     await finish("50,53");
     renderer.applyReadyMaps(2);
     assert.deepEqual(applied, ["51,53 door", "50,53 loc"], "both squares change in one frame");
+    assert.deepEqual(minimap, applied, "the minimap gets the door-only build too");
+    assert.deepEqual(textures, ["51,53", "50,53"], "and its textures are uploaded");
     assert.equal(renderer.mapsToLoad.length, 0);
 });
 

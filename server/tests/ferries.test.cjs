@@ -746,7 +746,7 @@ test("quest plugins hand crossings over with ferries:travel", () => {
 
 test("Barnaby's three destinations fade, sail and arrive without casting a teleport or charging twice", () => {
   // rsprox 224/01440.txt ticks 15777-15780: Brimhaven lands on the ship's deck.
-  const destinations = [[2683, 3263, 1], [2775, 3233, 1], [2916, 3225, 0]];
+  const destinations = [[2683, 3263, 1], [2775, 3233, 1], [2915, 3221, 1]];
   for (const [index, port] of BarnabyFerry._test.PORTS.entries()) {
     const player = createPlayer({ coins: 100 });
     const sail = () => BarnabyFerry._test.sail(player, port, BarnabyFerry._test.fareFor(player));

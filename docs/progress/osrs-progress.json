@@ -103277,13 +103277,12 @@
               {
                 "id": "specials",
                 "name": "Special attacks",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Dragon claws (50%, four-hit split) and burning claws (35%, three hits, burn 15/30/45%) agree. Rune claws' Impale differs: next attack after 6 ticks (server/plugins/combat/specials/RuneClaws.SpecialAttack.js:8 and :42), Wiki one tick slower than usual (5); ours also raises the Attack level by 10% (:40), Wiki gives only 10% damage."
-                ]
+                "uncovered": [],
+                "notes": "Dragon claws (50%, four-hit split) and burning claws (35%, three hits, burn 15/30/45%) agree. Rune claws' Impale corrected to the Wiki: 10% increased damage (no Attack/Strength level boost) and the next attack one tick later than usual (5 ticks), implemented 2026-12-29 and verified by server/tests/rune-claws-special.test.cjs."
               },
               {
                 "id": "effects",

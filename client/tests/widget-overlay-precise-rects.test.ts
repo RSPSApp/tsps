@@ -30,7 +30,8 @@ const widgetManager: any = {
     consumeRootDirty() {}, consumeAllRootDirty() {},
     getPreciseDirtyWidgets: () => [],
     getPreciseDirtyRects: () => preciseRects,
-    beginFrame() { calls.push("beginFrame"); preciseRects = []; },
+    consumePreciseDirty() { preciseRects = []; },
+    beginFrame() { calls.push("beginFrame"); },
 };
 
 const overlay: any = new WidgetsOverlay(undefined as any, {
@@ -80,7 +81,7 @@ assert.equal(presented[0].full, false, "as a partial pass, not the whole UI");
 assert.deepEqual(redrawn, [[OLD, NEW]], "the tree is redrawn inside exactly those rects");
 assert.deepEqual(cleared, [OLD, NEW], "which are cleared first");
 assert.deepEqual(presented[0].rects, [OLD, NEW], "and presented");
-assert.ok(calls.includes("beginFrame"), "the frame ends, which drops the rects");
+assert.ok(calls.includes("beginFrame"), "the frame ends");
 
 // Consumed: the next frame is clean again.
 frame();

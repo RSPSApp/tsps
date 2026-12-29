@@ -1,8 +1,9 @@
 /**
- * Horvik (Varrock sword shop): an air rune used on him, with a pestle and mortar
- * also carried, is the corrupted-platebody claim from his transcript
+ * Horvik (Varrock sword shop): Talk-to with an air rune and a pestle and mortar
+ * in the pack is the corrupted-platebody claim from his transcript
  * (Transcript:Horvik, "Claiming Corrupted Platebody"): he takes the air rune and
- * the pestle and mortar and gives a corrupted platebody. The variant's "receive"
+ * the pestle and mortar and gives a corrupted platebody. Without either
+ * ingredient Talk-to keeps his ordinary shop talk. The variant's "receive"
  * step is the exchange point.
  */
 const HORVIK = 2882; // horvik
@@ -25,20 +26,26 @@ function fitsPlatebody(player) {
   return inventory.getFreeSlots() + freed >= 1;
 }
 
-function useAirRune(event) {
-  const { player, target, itemId } = event;
-  if (target?.getId?.() !== HORVIK || itemId !== AIR_RUNE) return;
-  if (player.getInventory().getAmount(PESTLE_AND_MORTAR) < 1 || !fitsPlatebody(player)) return;
-  const start = { player, npc: target, npcId: HORVIK, variant: CLAIM_VARIANT, exact: true, handled: false };
+function claimEligible(player) {
+  return player.getInventory().getAmount(AIR_RUNE) >= 1
+    && player.getInventory().getAmount(PESTLE_AND_MORTAR) >= 1
+    && fitsPlatebody(player);
+}
+
+/** Talk-to with the ingredients in hand plays the claim; anyone else keeps the shop talk. */
+function talkClaim(event) {
+  const { player, npc, npcId } = event;
+  if (npcId !== HORVIK || !claimEligible(player)) return false;
+  const start = { player, npc, npcId: HORVIK, variant: CLAIM_VARIANT, exact: true, handled: false };
   api.emitCustomEvent("npc-dialogue:start", start);
-  event.handled = start.handled === true;
+  return start.handled === true;
 }
 
 /** The claim variant's receive step: air rune and pestle out, corrupted platebody in. */
 function receivePlatebody(event) {
   if (event.action !== "receive" || event.stepId !== RECEIVE_STEP || event.npcId !== HORVIK) return;
   const { player } = event;
-  if (player.getInventory().getAmount(AIR_RUNE) < 1 || player.getInventory().getAmount(PESTLE_AND_MORTAR) < 1 || !fitsPlatebody(player)) return;
+  if (!claimEligible(player)) return;
   event.handled = true;
   player.getInventory().deleteNumber(AIR_RUNE, 1);
   player.getInventory().deleteNumber(PESTLE_AND_MORTAR, 1);
@@ -47,11 +54,11 @@ function receivePlatebody(event) {
 
 module.exports = {
   name: "Horvik",
-  description: "Horvik in Varrock takes an air rune and a pestle and mortar for a corrupted platebody, from his transcript's claim.",
-  _test: { useAirRune, receivePlatebody, CLAIM_VARIANT, RECEIVE_STEP },
+  description: "Horvik in Varrock takes an air rune and a pestle and mortar (Talk-to) for a corrupted platebody, from his transcript's claim.",
+  _test: { talkClaim, receivePlatebody, claimEligible, fitsPlatebody, CLAIM_VARIANT, RECEIVE_STEP },
   register(pluginApi) {
     api = pluginApi;
-    api.onItemOnNpc(useAirRune);
+    api.onNpcInteraction("Horvik", { "Talk-to": talkClaim });
     api.onCustomEvent("npc-dialogue:action", receivePlatebody);
   },
 };

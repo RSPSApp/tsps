@@ -4139,6 +4139,9 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     return true;
   }
 
+  /** Players with a castle portal departure already pending: a repeat click starts no second one. */
+  const portalDepartures = new WeakSet();
+
   /**
    * A castle way through (Blood_moon_rises_p1): two ticks after the player arrives at the door or stair,
    * the screen fades out with its synth (56 delay 20 for doors, 11977 delay 15 for stairs); the player is
@@ -8023,16 +8026,19 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     // blood teleport spotanim (Blood_moon_rises_p1 ticks 5049-5052 and 5801-5803). One moved away or
     // dead meanwhile is not taken through (ours; no recording leaves mid-departure).
     if ([61771, 61772, 61773].includes(transition.id)) {
+      if (portalDepartures.has(player)) return;
+      portalDepartures.add(player);
       const start = player.getLocation().clone();
       const movement = player.getMovementQueue();
       let aborted = false;
       const gone = () => !player.getLocation().equals(start) || player.getHitpoints() <= 0;
       movement.reset().setBlockMovement(true);
       Scenes.later(player, 1, () => {
-        if (gone()) { aborted = true; movement.setBlockMovement(false); return; }
+        if (gone()) { aborted = true; portalDepartures.delete(player); movement.setBlockMovement(false); return; }
         player.getPacketSender().sendSoundEffect(3952, 1, 0);
       });
       Scenes.later(player, 2, () => {
+        portalDepartures.delete(player);
         movement.setBlockMovement(false);
         if (aborted || gone()) return;
         player.moveTo(new Location(...transition.landing));

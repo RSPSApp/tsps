@@ -24,9 +24,10 @@
             ]
           }
         ],
-        "notes": "Portal departure is sound-then-teleport with the spotanim and no fade, unlike the castle doors and stairs. The destination room/floor commit on the successful move; a cancelled departure (ours) leaves source state untouched.",
+        "notes": "Portal departure is sound-then-teleport with the spotanim and no fade, unlike the castle doors and stairs. The destination room/floor commit on the successful move; a cancelled departure (ours) leaves source state untouched, and a repeat click while one is pending starts no second departure. Portal 61772 returns from the Servants' Quarters to the Chapel Library in the transition table (the Guest Storeroom returns by its moon door); that return departure itself is not directly recorded.",
         "uncovered": [
           "Leaving or dying between the synth and the teleport: no recording found (the trip is cancelled, ours).",
+          "The chapel return departure (61772): the route is in the transition table but no recording of that click was pinned; the guest and chapel outbound departures above are the recorded ones.",
           "The bookcase passage (61615/61619) departure timing: no recording pinned."
         ]
       }

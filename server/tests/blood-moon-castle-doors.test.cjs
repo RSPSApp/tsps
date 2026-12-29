@@ -260,8 +260,12 @@ const untilSound = async (f, sound) => { for (let i = 0; i < 10 && !sound(); i++
 test("a castle portal: synth 3952 at +1 after arrival, through with spotanim 3808 at +2, no fade (Blood_moon_rises_p1 t5049-5052)", async (t) => {
   const { f, door, graphics, mounts, sound } = await portalTrip(t);
   const at0 = f.tick;
-  await h.dispatch(f, { type: "object_option", id: door.id, x: door.x, y: door.y, clickType: 1 });
+  // Two clicks in the same turn start only one departure.
+  const clickPacket = { type: "object_option", id: door.id, x: door.x, y: door.y, clickType: 1 };
+  await f.connection.dispatch([clickPacket, clickPacket]);
+  h.tick(f);
   await untilSound(f, sound);
+  assert.equal(f.calls.filter(({ name, args }) => name === "sendSoundEffect" && args[0] === 3952).length, 1, "one synth for the double click");
   let landingTick = null;
   for (let i = 0; i < 10 && landingTick === null; i++) { h.tick(f); if (at(f) === door.landing.join()) landingTick = f.tick; }
   assert.ok(landingTick !== null, "landed");

@@ -1,10 +1,10 @@
 // Run after `yarn build`: node --test tests/vampyre-slayer-garlic-cupboard.test.cjs
 //
 // Morgan's garlic cupboard through real object dispatch with every plugin loaded (the
-// Vampyre Slayer quest handler owns 2612/2613): Open, then Search gives a clove of garlic
-// as a game message — the long line first, the short line after (rsprox 3202 ticks 14960
-// and 14962, recorded post-quest) — and a full inventory gets the no-room message box and
-// no garlic (3202 tick 15295).
+// Vampyre Slayer quest handler owns 2612/2613). After the quest, Open then Search gives a
+// clove as a game message — long line first, short after (rsprox 3202 ticks 14960/14962);
+// in-quest it comes in an item box with synth 2582 (rsprox 105381). A full inventory gets
+// the no-room message box and no garlic (3202 tick 15295).
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -39,6 +39,25 @@ test("searching the open cupboard gives a clove, long line first then short (rsp
     "You take a clove of garlic.",
   ]);
   assert.equal(h.shown(f), null, "no item box opens");
+  assert.equal(f.player.getInventory().getAmount(GARLIC), 2);
+  assert.ok(!f.calls.some((c) => c.name === "sendSoundEffect" && c.args[0] === 2582), "no search sound after the quest");
+});
+
+test("in-quest the clove comes in an item box with synth 2582 (rsprox 105381)", async (t) => {
+  const f = h.actor(t, { stage: 2, at: [3097, 3270, 1] });
+  await openCupboard(f);
+  f.messages.length = 0;
+  f.calls.length = 0;
+  await h.clickObject(f, 2613, CUPBOARD, 1);
+  const box1 = h.shown(f);
+  assert.ok(box1, "the item box opens");
+  assert.match(box1.text, /contains garlic\. You take a clove\./);
+  assert.ok(f.calls.some((c) => c.name === "sendSoundEffect" && c.args[0] === 2582), "synth 2582 plays");
+  await h.continueLine(f);
+  await h.clickObject(f, 2613, CUPBOARD, 1);
+  const box2 = h.shown(f);
+  assert.ok(box2, "the item box opens again");
+  assert.match(box2.text, /clove of garlic from the cupboard\./);
   assert.equal(f.player.getInventory().getAmount(GARLIC), 2);
 });
 

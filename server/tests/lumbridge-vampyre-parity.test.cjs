@@ -258,6 +258,7 @@ test('Morgan marks the legends and the relieved talk in vampire_secondary', () =
 
 test("Morgan's cupboard words a second clove differently", () => {
   const h = harness('VampyreSlayer'), p = player(), boxes = [];
+  h.quest.setStage(p, 3);
   p.getDialogueManager = () => ({ startDialogues: chain => boxes.push(chain.getDialogues().get(0)) });
   const object = { getDefinition: () => ({ getInteractions: () => ['Search', 'Close'] }) };
   const search = () => h.hooks.onObjectInteraction[0]({ player: p, object, objectId: O.CUPBOARD_19, clickType: 1 });
@@ -267,6 +268,21 @@ test("Morgan's cupboard words a second clove differently", () => {
     'The cupboard contains garlic. You take a clove.',
     'You take a clove of garlic.',
   ]);
+  assert.equal(p.items.get(I.GARLIC), 2);
+});
+
+test("Morgan's cupboard in-quest gives the clove in an item box (rsprox 105381)", () => {
+  const h = harness('VampyreSlayer'), p = player(), boxes = [];
+  h.quest.setStage(p, 2);
+  p.getDialogueManager = () => ({ startDialogues: chain => boxes.push(chain.getDialogues().get(0)) });
+  const object = { getDefinition: () => ({ getInteractions: () => ['Search', 'Close'] }) };
+  const search = () => h.hooks.onObjectInteraction[0]({ player: p, object, objectId: O.CUPBOARD_19, clickType: 1 });
+  search(); search();
+  assert.deepEqual(boxes.map(box => [box.constructor.name, box.getText()]), [
+    ['ItemStatementDialogue', 'The cupboard contains garlic. You take a clove.'],
+    ['ItemStatementDialogue', 'You take a clove of garlic from the cupboard.'],
+  ]);
+  assert.deepEqual(p.messages, [], 'rsprox 105381: the box logs the line, so no game message repeats it');
   assert.equal(p.items.get(I.GARLIC), 2);
 });
 

@@ -1,6 +1,42 @@
 {
   "item": "World, NPCs & transport/Object interactions",
-  "note": "2026-12-28, branch fix/garlic-cupboard: Morgan's garlic cupboard in Draynor (2612/2613), owned by the Vampyre Slayer handler, now matches rsprox 3202: Search gives a clove of garlic as a game message, first \"The cupboard contains garlic. You take a clove.\" (tick 14960) and after that \"You take a clove of garlic.\" (tick 14962), with no item box and no sound; a full inventory gets the no-room message box (tick 15295) and no garlic. Verified: see PR. Object interactions remains in progress. The first/next wording follows whether the player already holds garlic, as recorded; the recording shows one session, so whether the long line returns after a relog once the garlic is gone is not settled.",
+  "note": "2026-12-28, branch fix/garlic-cupboard: Morgan's garlic cupboard in Draynor (2612/2613), owned by the Vampyre Slayer handler, now splits by quest stage as recorded. In-quest (rsprox 105381, a fresh-account playthrough recorded after the 2026-06-30 rewrite) Search gives the clove in an item box with synth 2582, a second clove reading \"You take a clove of garlic from the cupboard.\" After the quest (rsprox 3202, rev 232, 2025-08-28, its player post-quest) Search gives the clove as a game message instead: \"The cupboard contains garlic. You take a clove.\" first (tick 14960), \"You take a clove of garlic.\" after (tick 14962), no box and no sound; a full inventory gets the no-room mesbox (tick 15295) and no garlic at any stage. Verified: see PR. Object interactions remains in progress. The first/next wording follows whether the player already holds garlic, as recorded; the recordings show single sessions, so whether the long line returns after a relog once the garlic is gone is not settled.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "unverified",
+        "rsprox": [
+          {
+            "id": "232/3202",
+            "visibility": "public",
+            "revision": 232,
+            "captureDate": "2025-08-28",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Post-quest Search of the open garlic cupboard (2613) gives a clove as a game message: \"The cupboard contains garlic. You take a clove.\" first (t14960), \"You take a clove of garlic.\" after (t14962), no item box and no sound; a full inventory gets the no-room mesbox (t15295) and no garlic."
+            ]
+          },
+          {
+            "id": "105381",
+            "visibility": "public",
+            "revision": null,
+            "captureDate": null,
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "In-quest Search of the garlic cupboard gives the clove in an item box with synth 2582; a second clove reads \"You take a clove of garlic from the cupboard.\" (fresh-account playthrough recorded after the 2026-06-30 rewrite, per docs/quests/vampyre-slayer/README.md; its world and exact revision are not in the citation)."
+            ]
+          }
+        ],
+        "notes": "The garlic cupboard search splits by Vampyre Slayer stage: item box with sound in-quest (105381), game messages after completion (232/3202).",
+        "uncovered": [
+          "Searching the cupboard before starting Vampyre Slayer (stage 0) is not recorded; it follows the post-quest game-message form here."
+        ]
+      }
+    ]
+  },
   "implementedIn": [
     "server/plugins/quests/quests/VampyreSlayer.Quest.js",
     "server/tests/vampyre-slayer-garlic-cupboard.test.cjs",

@@ -329,6 +329,23 @@ export abstract class ItemContainer {
       }
     }
 
+    // More than the slot holds: the rest comes from other stacks, so settle what arrives before anything is taken.
+    const selected = this.items[slot];
+    if (item !== selected && item.getAmount() > selected.getAmount() &&
+      (item.getDefinition().isStackable() || this.stackType() == StackType.STACKS)) {
+      // A request that is itself one of the stored stacks would change while they are taken from.
+      if (this.items.includes(item)) item = item.clone();
+      item.setMeta(selected.getMeta());
+      const arriving = to instanceof Bank
+        ? item.clone().setId(getItemDefinition().unnotedId(item.getId())).toPlainForm()
+        : item;
+      item.setAmount(to.getAddableAmount(arriving));
+      if (item.getAmount() <= 0) {
+        to.full();
+        return this;
+      }
+    }
+
     this.deleteItemContainer(item, slot, refresh, to);
 
     // Noted items should not be in bank. Un-note if it's noted. The unnoted
@@ -701,6 +718,10 @@ export abstract class ItemContainer {
     if (toContainer instanceof Inventory && this instanceof Bank && this.getPlayer().isPlaceholders()) {
       placeholderBankId = Bank.placeholderBankId(item.getId());
       leavePlaceHolder = placeholderBankId >= 0 && !Bank.hasPlaceholder(this.getPlayer(), item.getId());
+    }
+    // A request that is another of the stored stacks would change while the stacks are taken from.
+    if (item !== this.items[slot] && this.items.includes(item)) {
+      item = item.clone();
     }
     if (item.getAmount() > this.getAmount(item.getId())) {
       item.setAmount(this.getAmount(item.getId()));

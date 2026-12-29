@@ -57,3 +57,40 @@ test("one stack is taken from as before", () => {
   assert.equal(inventory.getAmount(COINS), 40);
   assert.equal(bank.getAmount(COINS), 60);
 });
+
+test("a move takes no more than the destination has room for", () => {
+  const { bank, inventory } = banker(new Item(COINS, 100), new Item(COINS, 100));
+  inventory.setItem(0, new Item(COINS, 2147483647 - 100));
+  bank.switchItem(inventory, new Item(COINS, 150), false, 0, false);
+  assert.equal(inventory.getAmount(COINS), 2147483647);
+  assert.equal(bank.getAmount(COINS), 100);
+});
+
+test("a move of single items stops at the free slots", () => {
+  const LOBSTER = 379;
+  const { bank, inventory } = banker(new Item(LOBSTER, 3), new Item(LOBSTER, 3));
+  for (let slot = 3; slot < inventory.capacity(); slot++) inventory.setItem(slot, new Item(COINS, 1));
+  bank.switchItem(inventory, new Item(LOBSTER, 5), false, 0, false);
+  assert.equal(inventory.getAmount(LOBSTER), 3);
+  assert.equal(bank.getAmount(LOBSTER), 3);
+});
+
+test("a request that is one of the stored stacks loses nothing", () => {
+  const second = new Item(COINS, 100);
+  const { bank, inventory } = banker(new Item(COINS, 40), second);
+  bank.switchItem(inventory, second, false, 0, false);
+  assert.equal(bank.getAmount(COINS) + inventory.getAmount(COINS), 140);
+  assert.equal(inventory.getAmount(COINS), 100);
+
+  const again = new Item(COINS, 100);
+  const next = banker(new Item(COINS, 40), again);
+  next.bank.deletedItem(again, 0, false);
+  assert.equal(next.bank.getAmount(COINS), 40);
+});
+
+test("what arrives keeps the metadata of the stacks it came from", () => {
+  const { bank, inventory } = banker(new Item(COINS, 100, { marked: true }), new Item(COINS, 100, { marked: true }));
+  bank.switchItem(inventory, new Item(COINS, 150), false, 0, false);
+  assert.equal(inventory.getAmount(COINS), 150);
+  assert.deepEqual(inventory.getItems()[0].getMeta(), { marked: true });
+});

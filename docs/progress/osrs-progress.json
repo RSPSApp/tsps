@@ -51817,14 +51817,14 @@
             "searchHints": [
               "text:Contact!"
             ],
-            "verifiedCommit": "932dcc15bd4cae08d13a6702dcdec8c4a5c45e2a",
+            "verifiedCommit": "0ef979c470e7b80a1ef33d0a00a7bddd478b2a3f",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record an interrupted High Priest start and return, a wrong Maisa answer, a second quiz and a failed persuasion followed by an Osman retry. Include logout and recovery before the fight and an unclaimed Keris."
+                "Record a qualifying normal-world RSProx capture exercising Contact! core flows, refusal/failure states, and logout/recovery edge cases."
               ]
             },
             "aspects": [
@@ -51843,29 +51843,14 @@
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "rsprox-partial",
-                "provenance": "seeded-from-pr",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "rsprox": [
-                  {
-                    "id": "rsprox.com:7539c31931d0430dbba4779a72d1d18c",
-                    "visibility": "public",
-                    "revision": 242,
-                    "captureDate": "2026-11-09",
-                    "worldActivity": "normal world 307",
-                    "qualifiesForTargetMode": true,
-                    "covered": [
-                      "The uninterrupted route uses Maisa’s two quiz menus and Osman’s topic and persuasion menus (t1580, t1586, t1639, t1749).",
-                      "Contact 50 remains through Maisa’s request to speak face to face. The player’s promise to go to Al Kharid sets 60 (t1590–1600).",
-                      "The wedge answer leaves Contact at 60 until Osman agrees to meet outside Sophanem (t1751–1762)."
-                    ]
-                  }
-                ],
+                "rsprox": [],
                 "uncovered": [
-                  "The capture follows correct answers. Wrong answers, interrupted talks, retries and a quiz before reading the parchment still need comparison.",
-                  "Osman’s initial menu lacks the exit at t1639. Dialogue wording, heads, facing and busy timing differ. Other NPCs and the cutscenes are outside this dialogue check."
+                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
                 ],
-                "notes": "Maisa and Osman advance Contact on the agreement lines at t1600 and t1762. The same timing on retries and cancelling displaced conversations are local choices."
+                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
               },
               {
                 "id": "implement-objectives-and-world-interactions",

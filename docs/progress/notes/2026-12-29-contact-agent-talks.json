@@ -22,6 +22,14 @@
               "The uninterrupted route uses Maisa’s two quiz menus and Osman’s topic and persuasion menus (t1580, t1586, t1639, t1749)."
             ]
           }
+        ],
+        "notes": "Maisa and Osman advance Contact on the agreement lines at t1600 and t1762. The same timing on retries and cancelling displaced conversations are local choices.",
+        "uncovered": [
+          "The capture follows correct answers. Wrong answers, interrupted talks, retries and a quiz before reading the parchment still need comparison.",
+          "Osman’s initial menu lacks the exit at t1639. Dialogue wording, heads, facing and busy timing differ. Other NPCs and the cutscenes are outside this dialogue check."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
         ]
       }
     ]

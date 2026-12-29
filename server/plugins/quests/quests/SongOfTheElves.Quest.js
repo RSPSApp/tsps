@@ -268,6 +268,12 @@ module.exports = function registerSongOfTheElves(api) {
     "attack-on-lletya", "after-the-attack", "preparations-at-the-dwarf-camp",
     "sealing-the-underground-pass", "the-fragment-of-seren", "the-war-s-end",
   ];
+  // Talk that follows Essyllt's death. A chapter number alone does not mean he is dead: 18 begins before the
+  // siege, and 19 as soon as he arrives.
+  const AFTER_ESSYLLT = new Set([
+    "sealing-the-underground-pass-attack-of-the-iorwerth-upon-killing-essyllt",
+    "the-fragment-of-seren-the-fragment-freed-at-last",
+  ]);
   // Shared named NPCs whose generic transcript picker would otherwise stop at an
   // older "standard" variant after this quest. Keyed by cache NPC name; the page
   // and variant must both exist in the cross-page dialogue index.
@@ -798,7 +804,14 @@ module.exports = function registerSongOfTheElves(api) {
     const candidates = page.variants.map((variant) => ({ variant, chapter: chapterFor(variant) }))
       .filter((entry) => entry.chapter >= 0);
     if (!candidates.length) return null;
-    const current = candidates.filter((entry) => entry.chapter === currentChapter(player));
+    let current = candidates.filter((entry) => entry.chapter === currentChapter(player));
+    if (player.getAttribute(CAMP_BATTLE) !== true && current.some((entry) => AFTER_ESSYLLT.has(entry.variant))) {
+      current = current.filter((entry) => !AFTER_ESSYLLT.has(entry.variant));
+      // Nothing else for this chapter: their talk at the dwarf camp, if they have one.
+      if (!current.length) {
+        current = candidates.filter((entry) => entry.variant.startsWith("preparations-at-the-dwarf-camp-talking-to-") && !entry.variant.endsWith("-at-lletya"));
+      }
+    }
     const selected = current.find((entry) => !entry.variant.includes("again")) ?? current[0] ?? candidates[0];
     return { page: PAGE, variant: selected.variant };
   }
@@ -1743,7 +1756,8 @@ module.exports = function registerSongOfTheElves(api) {
       return startTranscript(api, player, event.npcId, PAGE, "preparations-at-the-dwarf-camp-talking-to-elena-after-talking-to-baxtorian",
         steps => campElenaSupplySteps(player, steps));
     }
-    if (npcName === "elena" && currentChapter(player) === 18 && player.getArea?.() instanceof DwarvenCampArea) {
+    // Wherever she is met during the siege; her only other chapter 18 talk follows Essyllt's death.
+    if (npcName === "elena" && currentChapter(player) === 18 && player.getAttribute(CAMP_BATTLE) !== true) {
       return startTranscript(api, player, event.npcId, PAGE,
         "preparations-at-the-dwarf-camp-talking-to-elena-after-placing-the-explosives");
     }

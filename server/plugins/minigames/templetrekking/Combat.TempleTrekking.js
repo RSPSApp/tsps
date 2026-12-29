@@ -115,9 +115,12 @@ function hiddenGhast(trek, npc) {
   return Common.data.events.ghasts.npcs.includes(npc.getId()) && !npc.__trekRevealed;
 }
 
-/** A ghast made visible by a filled druid pouch turns on the player only (Wiki: hidden ghasts alone go for the follower). */
+/**
+ * A ghast made visible by a filled druid pouch turns on the player only (Wiki: hidden ghasts alone go for the follower).
+ * The flag alone decides: the reveal transforms the npc to its visible id, so the hidden ids never match afterwards.
+ */
 function revealedGhast(npc) {
-  return Common.data.events.ghasts.npcs.includes(npc.getId()) && npc.__trekRevealed;
+  return npc.__trekRevealed === true;
 }
 
 function foodSlots(player) {

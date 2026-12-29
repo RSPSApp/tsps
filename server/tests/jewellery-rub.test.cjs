@@ -42,3 +42,238 @@ for (const [id, noun, row] of [
       : encodeChatMessage("game", text, "", "", -1, ChatType.SPAM)]);
   });
 }
+
+const chat = (162 << 16) | 568;
+const modal = (161 << 16) | 16;
+const busy = 12393;
+const answer = childIndex => ({ type: "dialogue_continue", widgetId: h.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex });
+const walk = { type: "move", worldX: 3225, worldY: 3218, modifierFlags: 0, run: false };
+
+async function send(f, packet) {
+  await f.connection.dispatch([packet]);
+  f.connection.processTurnPackets();
+}
+
+const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+for (const [route, id, charged, first] of [
+  ["Dueling Rub", 2554, 2556, /Arena/],
+  ["Skills page one", 11968, 11970, /Fishing Guild/],
+  ["Skills page two", 11968, 11970, /Woodcutting Guild/],
+  ["Worn Burning", burning, 21169, /^Okay,/],
+  ["Burning Rub", burning, 21169, /Chaos Temple/],
+]) {
+  for (const timing of ["during", "after"]) {
+    test(`${route} rejects a reply ${timing} a movement-only hold`, async t => {
+      const worn = route === "Worn Burning";
+      const f = actor(t, id, worn), p = f.player, sender = p.getPacketSender();
+      const held = () => worn ? p.getEquipment().getItems()[h.core.Equipment.AMULET_SLOT] : p.getInventory().getItems()[0];
+      if (id === 11968) sender.sendVarbit(h.core.CacheDefinitions.getVarbitId("zeah_playerhasvisited"), 1);
+      async function open() {
+        await h.dispatch(f, worn ? lava : rub(id));
+        if (route === "Skills page two") await send(f, answer(5));
+        assert.match(h.MultiChatboxPrompt.getPending(p)?.options[0], first);
+      }
+      await open();
+      runner.run({ player: p }, [{ wait: 3 }], { busyVarbit: false });
+      assert.ok(p.isLocked());
+      if (timing === "after") h.ticks(f, 6);
+      // A stale reply must stop before prompt selection closes all interfaces,
+      // even when the movement block would also refuse the resulting cast.
+      const removal = t.mock.method(sender, "sendInterfaceRemoval");
+      await send(f, answer(1));
+      assert.equal(removal.mock.callCount(), 0);
+      assert.equal(p.isLocked(), timing === "during");
+      assert.equal(p.getMovementQueue().isMovementBlocked(), timing === "during");
+      assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+      assert.equal(sender.getVarbit(busy), 0);
+      h.ticks(f, 14);
+      assert.equal(p.isLocked(), false);
+      assert.equal(p.getLocation().getX(), 3222);
+      assert.equal(held().getId(), id);
+      await open();
+      await send(f, answer(1));
+      if (route === "Burning Rub") await send(f, answer(1));
+      h.ticks(f, 14);
+      assert.equal(held().getId(), charged);
+    });
+  }
+}
+
+const interruptions = {
+  "same-tile move": p => p.moveTo(p.getLocation().clone()),
+  "forced movement": p => p.setForceMovement(new h.core.ForceMovement(p.getLocation().clone(), new h.core.Location(2, 0), 0, 300, 1, -1)),
+  "queued step": p => p.getMovementQueue().walkStep(1, 0),
+  walk: (p, f) => send(f, walk),
+  Escape: (p, f) => send(f, { type: "interface_close" }),
+  run: (p, f) => send(f, { type: "varp_transmit", varpId: 173, value: p.isRunningReturn() ? 0 : 1 }),
+  prayer: (p, f) => {
+    const id = h.core.CacheDefinitions.getComponentId("orbs:prayerbutton");
+    return send(f, button(id >>> 16, id & 65535, 1));
+  },
+  emote: (p, f) => send(f, button(216, 2, 1, 2)),
+  "direct emote": (p, f) => send(f, { type: "emote", index: 2 }),
+  dialogue: p => p.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(new h.core.StatementDialogue(0, "Another talk."))),
+  bank: p => p.getBank(0).open(),
+  "busy modal": p => p.getPacketSender().setBusyModal(true),
+  "later busy write": p => p.getPacketSender().sendVarbit(busy, 1),
+  logout: p => p.onLogout(),
+  shutdown: () => h.PM.emitServerShutdown({}),
+};
+
+for (const worn of [false, true]) {
+  const label = worn ? "Burning warning" : "Dueling Rub";
+  const id = worn ? burning : 2554, slot = worn ? 2 : 0;
+  const container = p => worn ? p.getEquipment() : p.getInventory();
+  const held = p => container(p).getItems()[slot];
+  const reply = () => answer(worn ? 1 : 2);
+  async function open(f) {
+    await h.dispatch(f, worn ? lava : rub(id));
+    const prompt = h.MultiChatboxPrompt.getPending(f.player);
+    assert.match(prompt?.options[worn ? 0 : 1], worn ? /^Okay,/ : /Castle Wars/);
+  }
+  async function stale(f) {
+    await send(f, reply());
+    h.ticks(f, 7);
+    assert.equal(h.MultiChatboxPrompt.getPending(f.player), null);
+    assert.equal(held(f.player)?.getId(), id);
+    assert.ok(f.player.getLocation().getX() > 3200);
+  }
+  async function finish(f) {
+    await send(f, reply());
+    h.ticks(f, 7);
+    assert.equal(held(f.player).getId(), worn ? 21169 : 2556);
+  }
+  for (const [name, interrupt] of Object.entries(interruptions)) {
+    test(`${label} retires on ${name}`, async t => {
+      const f = actor(t, id, worn), p = f.player;
+      await open(f);
+      await interrupt(p, f);
+      h.tick(f);
+      await stale(f);
+      if (name === "dialogue") assert.equal(h.shown(f)?.text, "Another talk.");
+      if (name === "bank") assert.equal(p.getInterfaceId(), 12);
+      if (name.includes("busy") || name === "bank") assert.equal(p.getPacketSender().getVarbit(busy), 1);
+      if (name === "shutdown") { await open(f); await finish(f); }
+    });
+  }
+
+  for (const kind of ["close", "remount", "creation", "modal 0", "modal 3", "main", "bot main"]) {
+    test(`${label} yields to ${kind} before the guard tick`, async t => {
+      const f = actor(t, id, worn), p = f.player, sender = p.getPacketSender();
+      if (kind === "bot main") p.setPlayerBot(true);
+      await open(f);
+      if (kind === "close") sender.closeSubInterface(chat);
+      if (kind === "remount") sender.sendSubInterface(chat, 219, 0);
+      if (kind === "creation") sender.sendCreationMenu(new h.core.CreationMenu("Make?", [1985], { execute() {} }));
+      if (kind.startsWith("modal")) sender.sendSubInterface(modal, 392, Number(kind.at(-1)));
+      if (kind.endsWith("main")) sender.sendInterface(392);
+      const replacement = sender.getSubInterfaceAt(chat), window = sender.getSubInterfaceAt(modal);
+      await stale(f);
+      if (kind.startsWith("modal")) assert.ok(window);
+      if (kind.endsWith("main")) assert.equal(p.getInterfaceId(), 392);
+      if (kind === "remount" || kind === "creation") assert.ok(replacement);
+      if (kind === "remount" || kind === "creation" || kind === "close") assert.equal(sender.getSubInterfaceAt(chat), replacement);
+      assert.equal(sender.getSubInterfaceAt(modal), window);
+    });
+  }
+
+  for (const amount of [true, false]) for (const instant of [true, false]) {
+    test(`${label} yields to ${instant ? "instant" : "held"} ${amount ? "amount" : "text"} then retries`, async t => {
+      const f = actor(t, id, worn), p = f.player, sender = p.getPacketSender(), answers = [];
+      await open(f);
+      const action = { execute: value => answers.push(value) };
+      if (amount) {
+        p.setEnteredAmountAction(action);
+        sender.sendEnterAmountPrompt("How many?");
+      } else {
+        p.setEnteredSyntaxAction(action);
+        sender.sendEnterInputPrompt("Who?");
+      }
+      if (!instant) h.tick(f);
+      await send(f, amount ? { type: "dialogue_amount", amount: 7 } : { type: "dialogue_input", value: "abc" });
+      await stale(f);
+      assert.deepEqual(answers, [amount ? 7 : "abc"]);
+      await open(f);
+      await finish(f);
+    });
+  }
+
+  test(`${label} survives occupied Inventory after walking`, async t => {
+    const f = actor(t, id, worn);
+    await h.dispatch(f, walk);
+    await open(f);
+    await send(f, button(161, 62, 1));
+    h.ticks(f, 2);
+    assert.ok(f.player.getInventory().getItems()[0].getId() > 0);
+    assert.ok(h.MultiChatboxPrompt.getPending(f.player));
+    await finish(f);
+  });
+
+  for (const change of ["moved", "removed", "replaced", "changed"]) {
+    test(`${label} cannot spend ${change} jewellery or its duplicate`, async t => {
+      const f = actor(t, id, worn), p = f.player, item = held(p), inv = p.getInventory();
+      inv.setItem(5, new h.core.Item(id, 1));
+      await open(f);
+      if (change === "changed") item.setId(worn ? 21169 : 2556);
+      else if (change === "replaced") container(p).setItem(slot, new h.core.Item(id, 1));
+      else if (!worn && change === "removed") await send(f, button(149, 0, 7, 0, id));
+      else {
+        container(p).setItem(slot, new h.core.Item(-1, 0));
+        if (change === "moved") inv.setItem(4, item);
+      }
+      const before = held(p)?.getId();
+      await send(f, reply());
+      h.ticks(f, 7);
+      assert.equal(p.getLocation().getX(), 3222);
+      assert.equal(held(p)?.getId(), before);
+      assert.equal(inv.getItems()[5].getId(), id);
+      assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+    });
+  }
+
+  for (const kind of ["death", "spell", "tablet"]) {
+    test(`${label} gives way to ${kind}`, async t => {
+      const f = actor(t, id, worn), p = f.player;
+      for (const rune of [8007, 563, 554, 556, 556, 556]) p.getInventory().add(new h.core.Item(rune, 1), false);
+      p.getSkillManager().setMaxLevels(h.core.Skill.MAGIC, 99, false).setCurrentLevels(h.core.Skill.MAGIC, 99, false);
+      await open(f);
+      if (kind === "death") {
+        p.setHitpoints(0);
+        p.appendDeath();
+      } else if (kind === "spell") {
+        const widget = h.core.CacheDefinitions.getSpellByName("Varrock Teleport").widgetId;
+        await send(f, button(widget >>> 16, widget & 65535, 1));
+      } else await send(f, { type: "inventory_action", widgetId: 149 << 16, slot: 1, itemId: 8007, option: "Break" });
+      await send(f, reply());
+      h.ticks(f, 8);
+      assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+      assert.notEqual(p.getLocation().getX(), 3222);
+      if (kind !== "death") {
+        assert.ok(Math.abs(p.getLocation().getX() - 3212) <= 5);
+        assert.equal(held(p).getId(), id);
+      }
+    });
+  }
+
+  test(`${label} cannot outlive an unwatched modal that closed in the same turn`, async t => {
+    const f = actor(t, id, worn), p = f.player;
+    p.setPlayerBot(true);
+    await open(f);
+    const sender = p.getPacketSender(), opens = sender.getInterruptibleInterfaceOpens();
+    sender.sendInterface(392);
+    assert.equal(sender.getInterruptibleInterfaceOpens(), opens);
+    p.setInterfaceId(-1);
+    await stale(f);
+  });
+
+  test(`${label} leaves a replacement question usable`, async t => {
+    const f = actor(t, id, worn), p = f.player, answers = [];
+    await open(f);
+    h.MultiChatboxPrompt.showPrompt("Other", p, "Another question?", ["Yes", () => answers.push(1), "No", () => answers.push(2)]);
+    h.tick(f);
+    assert.equal(h.MultiChatboxPrompt.getPending(p)?.title, "Another question?");
+    await send(f, answer(1));
+    assert.deepEqual(answers, [1]);
+    assert.equal(held(p).getId(), id);
+  });
+}

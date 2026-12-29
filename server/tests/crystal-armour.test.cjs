@@ -381,24 +381,39 @@ test("an unprotected crystal armour piece reverts to seeds for the killer on a P
       PlayerDeathTask: { isPvpDeath: (player, killer) => killer != null && killer !== player },
     },
   }));
-  const { deathSeeds } = CrystalArmour._test;
+  const { deathSeeds, answerLostToPvpKiller } = CrystalArmour._test;
   const victim = {};
   const killer = {};
-  const death = (id, { kept = false, shouldDropItems = true, who = killer } = {}) => ({
-    player: victim, killer: who, item: item(id), kept, shouldDropItems, handled: false, extraDrops: [],
-  });
-  // Body: 3 seeds, handled so the piece itself is not kept or dropped as armour.
-  const body = death(obj("crystal_chestplate"));
+  const death = (id, { kept = false, shouldDropItems = true, who = killer, preset = false, lostOnDeath = false, meta = {} } = {}) => {
+    const worn = item(id, meta);
+    worn.setAmount = (n) => { worn.amount = n; };
+    worn.isLostOnDeath = () => lostOnDeath;
+    worn.isPresetItem = () => preset;
+    return { player: victim, killer: who, item: worn, kept, shouldDropItems, handled: false, dropEligible: false, extraDrops: [] };
+  };
+  // Body: the worn item itself becomes 3 seeds, charges cleared, unhandled but drop-eligible so
+  // the seeds flow through the normal loot path (the killer's loot key included).
+  const bodyId = obj("crystal_chestplate");
+  const body = death(bodyId, { meta: { "crystal-armour": { charges: 1234 } } });
   deathSeeds(body);
-  assert.equal(body.handled, true);
-  assert.equal(body.extraDrops.length, 1);
-  assert.equal(body.extraDrops[0].getId(), ItemIdentifiers.CRYSTAL_ARMOUR_SEED);
-  assert.equal(body.extraDrops[0].getAmount(), 3, "a body reverts to three seeds");
+  assert.equal(body.item.getId(), ItemIdentifiers.CRYSTAL_ARMOUR_SEED);
+  assert.equal(body.item.amount, 3, "a body reverts to three seeds");
+  assert.equal(body.item.getMetaValue("crystal-armour"), undefined, "loaded charges are forfeited");
+  assert.equal(body.handled, false, "the drop is left to the normal loot path");
+  assert.equal(body.dropEligible, true, "the seeds are eligible death loot");
+  assert.deepEqual(body.extraDrops, [], "no bypassing extra drops");
   // Inactive helm in a clan colour: still its piece's one seed.
   const helm = death(obj("crystal_helmet_inactive_cadarn"));
   deathSeeds(helm);
-  assert.equal(helm.handled, true);
-  assert.equal(helm.extraDrops[0].getAmount(), 1, "a helm reverts to one seed");
+  assert.equal(helm.item.getId(), ItemIdentifiers.CRYSTAL_ARMOUR_SEED);
+  assert.equal(helm.item.amount, 1, "a helm reverts to one seed");
+  // Preset and lost-on-death pieces never become seeds.
+  for (const event of [death(obj("crystal_platelegs"), { preset: true }), death(obj("crystal_platelegs"), { lostOnDeath: true })]) {
+    const before = event.item.getId();
+    deathSeeds(event);
+    assert.equal(event.item.getId(), before, "preset pieces stay preset pieces");
+    assert.equal(event.dropEligible, false);
+  }
   // Protected, PvM and non-crystal items are left alone.
   for (const event of [
     death(obj("crystal_platelegs"), { kept: true }),
@@ -406,10 +421,17 @@ test("an unprotected crystal armour piece reverts to seeds for the killer on a P
     death(obj("crystal_platelegs"), { shouldDropItems: false }),
     death(ItemIds.RUNE_AXE),
   ]) {
+    const before = event.item.getId();
     deathSeeds(event);
-    assert.equal(event.handled, false);
-    assert.deepEqual(event.extraDrops, []);
+    assert.equal(event.item.getId(), before);
+    assert.equal(event.dropEligible, false);
   }
+  // The Items Kept on Death preview counts a crystal piece lost to the killer (not a preset one).
+  const lost = (id, opts = {}) => { const query = { item: death(id, opts).item, lost: false }; answerLostToPvpKiller(query); return query.lost; };
+  assert.equal(lost(obj("crystal_chestplate")), true, "a plain piece is lost to the killer");
+  assert.equal(lost(obj("crystal_helmet_deadman")), true, "a Deadman piece is lost to the killer too");
+  assert.equal(lost(obj("crystal_chestplate"), { preset: true }), false, "a preset piece is not");
+  assert.equal(lost(ItemIds.RUNE_AXE), false, "non-crystal items are not ours to answer");
 });
 
 test("the full set of active pieces shows the crystal armour text in the equipment effects panel", () => {

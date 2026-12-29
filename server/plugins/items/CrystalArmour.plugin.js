@@ -290,14 +290,30 @@ function attach(api) {
  * A PvP death (Wiki, Crystal equipment: "Upon death in the Wilderness, the killer will receive
  * the seed form of the crystal equipment"): an unprotected piece reverts to its seeds as death
  * loot for the killer instead of being kept. A protected piece (event.kept) stays with the victim,
- * and a death that drops nothing (event.shouldDropItems false) leaves the piece alone.
+ * and a death that drops nothing (event.shouldDropItems false) leaves the piece alone. Preset
+ * pieces never revert: they are lost on death for nobody's gain.
+ *
+ * The worn item itself becomes the seeds (charges and colour forfeited, as Revert does) and the
+ * drop stays unhandled but eligible, so the seeds flow through the normal loot path — including
+ * a killer's loot key — instead of bypassing it as extra drops would.
  */
 function deathSeeds(event) {
-  const piece = pieceByItemId.get(event.item?.getId?.());
+  const item = event.item;
+  const piece = pieceByItemId.get(item?.getId?.());
   if (!piece || event.kept || event.shouldDropItems === false) return;
+  if (item.isLostOnDeath?.() === true || item.isPresetItem?.() === true) return;
   if (!core.PlayerDeathTask.isPvpDeath(event.player, event.killer)) return;
-  event.extraDrops.push(new core.Item(core.ItemIdentifiers.CRYSTAL_ARMOUR_SEED, piece.seeds));
-  event.handled = true;
+  item.setId(core.ItemIdentifiers.CRYSTAL_ARMOUR_SEED);
+  item.setAmount(piece.seeds);
+  item.setMetaValue?.(CHARGES_META_KEY, undefined);
+  event.dropEligible = true;
+}
+
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: an unprotected crystal piece is lost to the killer as seeds (preset pieces never are). */
+function answerLostToPvpKiller(query) {
+  const item = query?.item;
+  if (!item || item.isLostOnDeath?.() === true || item.isPresetItem?.() === true) return;
+  if (pieceByItemId.has(item.getId())) query.lost = true;
 }
 
 /** Every piece and colour shares one amount. */
@@ -323,6 +339,7 @@ module.exports = {
     BankCharges.register(api, BANK_CHARGES);
     api.registerIncomingDamageModifier((entity, hitDamage) => onIncomingDamage(entity, hitDamage));
     api.onPlayerDeathItemDrop(deathSeeds);
+    api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
     for (const piece of PIECES) {
       api.onItemAction(piece.itemName, { Check: checkCharges, Revert: dismantle });
       api.onItemAction(`${piece.itemName} (inactive)`, { Revert: dismantle });
@@ -335,6 +352,6 @@ module.exports = {
     PIECES, START_CHARGES, MAX_CHARGES, addShardCharges, dismantle, checkCharges,
     wearsBlessing, blessedMeleeAccuracy, blessedMeleeDamage, blessedMagicAccuracy, blessedMagicDamage, blessingBonuses,
     pieceOf: (id) => pieceByItemId.get(id), inactiveOf: (id) => inactiveByActive.get(id), activeOf: (id) => activeByInactive.get(id),
-    deathSeeds,
+    deathSeeds, answerLostToPvpKiller,
   },
 };

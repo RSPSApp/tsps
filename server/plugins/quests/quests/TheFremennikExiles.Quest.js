@@ -1643,7 +1643,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       if (!meetsRequirements(player)) return null;
       return "starting-out-brundt-the-chieftain";
     }
-    if (stage < STAGE_INVESTIGATING) {
+    if (stage < STAGE_REPORTED) {
       return "starting-out-brundt-the-chieftain-when-talked-to-again-before-going-to-investigate";
     }
     if (stage < STAGE_EXILED) {

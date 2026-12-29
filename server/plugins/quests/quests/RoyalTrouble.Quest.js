@@ -658,14 +658,15 @@ module.exports = function registerRoyalTroubleQuest(api) {
     return Math.max(0, Number(player.getAttribute(DIARY_CHAPTERS_ATTRIBUTE)) || 0) & 0x1f;
   }
 
-  /** Capture 91 read the whole diary once and set only diarychapter1read. */
-  function readNextDiaryChapter(player) {
+  /** rsprox 243/975876 tick 3881: one Read marks all five chapters together. */
+  function readDiaryChapters(player, itemId) {
     const mask = diaryChapters(player);
+    const available = (1 << (BURNT_DIARY_ITEM_IDS.indexOf(itemId) + 1)) - 1;
+    player.setAttribute(DIARY_CHAPTERS_ATTRIBUTE, mask | available);
     for (let bit = 0; bit < 5; bit++) {
-      if ((mask & (1 << bit)) !== 0) continue;
-      player.setAttribute(DIARY_CHAPTERS_ATTRIBUTE, mask | (1 << bit));
-      player.getPacketSender().sendVarbit(VARBIT_DIARY_READ_1 + bit, 1);
-      return;
+      if ((available & (1 << bit)) !== 0 && (mask & (1 << bit)) === 0) {
+        player.getPacketSender().sendVarbit(VARBIT_DIARY_READ_1 + bit, 1);
+      }
     }
   }
 
@@ -1839,7 +1840,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (BURNT_DIARY_ITEM_IDS.includes(itemId)) {
       event.handled = true;
       setAttributeFlag(player, DIARY_READ_ATTRIBUTE, true);
-      readNextDiaryChapter(player);
+      readDiaryChapters(player, itemId);
       if (chapters(player) >= 5) advanceMisc(player, MISC_DIARY);
       openDiary(player);
       return;

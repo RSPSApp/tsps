@@ -92,6 +92,11 @@ function harness(questModule, completedQuests = new Set()) {
     const inventory = {
       getAmount: (id) => items.get(id) ?? 0,
       getFreeSlots: () => 28,
+      getCopiedItems: () => {
+        const copied = [...items].filter(([, amount]) => amount > 0).map(([id, amount]) => new core.Item(id, amount));
+        while (copied.length < 28) copied.push(new core.Item(-1, 0));
+        return copied;
+      },
       isFull: () => false,
       getItems: () => [...items].filter(([, amount]) => amount > 0).map(([id]) => ({ getId: () => id })),
       deleteAtSlot: (slot, amount) => inventory.deleteNumber(inventory.getItems()[slot].getId(), amount),
@@ -640,8 +645,7 @@ test('Royal Trouble: investigation route, lift repair, diary, boss and rewards',
   assert.equal(p.varbits.get(2157), 0);
   h.itemAction(p, I.BURNT_DIARY_5);
   assert.equal(p.varbits.get(2141), 100, 'reading the completed diary reaches 100');
-  assert.equal(p.varbits.get(2149), 1, 'the first read marks only diary chapter 1');
-  assert.equal(p.varbits.get(2150) ?? 0, 0, 'the first read does not mark every chapter');
+  assert.deepEqual([2149, 2150, 2151, 2152, 2153].map(id => p.varbits.get(id)), [1, 1, 1, 1, 1], 'the completed diary marks all five chapters on one Read');
   h.object(p, O.CREVICE_12);
   assert.equal(p.varbits.get(2157) ?? 0, 0, 'the watched flag lands when the scene ends');
   assert.equal(p.getLocation().getY(), 10276, 'the recorded kids scene places the camera over the room');
@@ -693,7 +697,7 @@ test('Royal Trouble: investigation route, lift repair, diary, boss and rewards',
   assert.equal(p.attributes.get('quest.points'), points);
 });
 
-test('Royal Trouble: reading the diary marks one chapter per read', () => {
+test('Royal Trouble: reading the diary marks its available chapters together', () => {
   const h = harness(royal(), new Set(['fremennik_trials', 'heroes_quest', 'throne_of_miscellania']));
   const partial = h.player();
   h.quest.setStage(partial, 80);
@@ -707,10 +711,12 @@ test('Royal Trouble: reading the diary marks one chapter per read', () => {
   h.quest.setStage(p, 20);
   p.items.set(I.BURNT_DIARY, 1);
   h.itemAction(p, I.BURNT_DIARY);
-  assert.equal(p.varbits.get(2149), 1, 'capture 91: the first read marks diary chapter 1');
+  assert.equal(p.varbits.get(2149), 1, 'a one-page diary marks chapter 1');
   assert.equal(p.varbits.get(2150) ?? 0, 0, 'the first read does not mark every chapter');
   h.itemAction(p, I.BURNT_DIARY);
-  assert.equal(p.varbits.get(2150), 1, 'the second read advances to chapter 2');
+  assert.equal(p.varbits.get(2150) ?? 0, 0, 'rereading one page does not mark a missing chapter');
+  h.itemAction(p, I.BURNT_DIARY_5);
+  assert.deepEqual([2149, 2150, 2151, 2152, 2153].map(id => p.varbits.get(id)), [1, 1, 1, 1, 1]);
   h.login(p);
   assert.equal(p.varbits.get(2149), 1, 'login restores the read chapters');
   assert.equal(p.varbits.get(2150), 1);

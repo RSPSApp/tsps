@@ -101,3 +101,20 @@ test("married to Brand, day 93 reads the son of the king but still the king's da
     "", "Year 5 of trials, day 95", "", "Beigarth says that just", "because they're at peace now",
     "doesn't mean they always will", "be. He says he has a plan.", ""]);
 });
+
+
+test("one Read marks all collected diary chapters together and repeated Read keeps them read", async (t) => {
+  const f = h.actor(t, { stage: 20, at: [2575, 10247, 0], items: [BURNT_DIARY_5],
+    attributes: { "royal-trouble:chapters": 5 } });
+  const slot = f.player.getInventory().getSlotForItemId(BURNT_DIARY_5);
+  const from = f.calls.length;
+  await h.dispatch(f, { type: "inventory_action", itemId: BURNT_DIARY_5, slot, widgetId: 149 << 16, option: "Read" });
+  assert.equal(f.player.getAttribute("royal-trouble:diary-chapters"), 31);
+  const flags = f.calls.slice(from).filter(c => c.name === "sendVarbit" && c.args[0] >= 2149 && c.args[0] <= 2153);
+  assert.deepEqual(flags.map(c => c.args), [2149, 2150, 2151, 2152, 2153].map(id => [id, 1]));
+  assert.equal(new Set(flags.map(c => c.tick)).size, 1, "all five flags on the same Read");
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.tick(f);
+  await h.dispatch(f, { type: "inventory_action", itemId: BURNT_DIARY_5, slot, widgetId: 149 << 16, option: "Read" });
+  assert.equal(f.player.getAttribute("royal-trouble:diary-chapters"), 31);
+});

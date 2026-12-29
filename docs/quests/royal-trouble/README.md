@@ -26,10 +26,13 @@ replayed in this pass; the captured completion clears and counters were mirrored
   letter (tick 21965, line 471946) and **0** on completion (tick 22002, line 473530), as captured.
 - **fixed** `royal_misc_knowaboutteens` (varbit 2161) is now set with the final Vargas turn-in and
   left **1** after completion, as captured at tick 21981, line 472571.
-- **fixed** Reading the burnt diary marked all five `royal_misc_diarychapterNread` bits. Capture 91
-  reads the complete diary once (item 7965, tick 21559) and sets only `diarychapter1read`
-  (varbit 2149); the next read advances to chapter 2. Each read now marks the next unread chapter,
-  and login restores the same mask.
+- **fixed** Reading the complete burnt diary marks all five `royal_misc_diarychapterNread` bits
+  together. [Normal-world recording 243/975876](https://rsprox.com/recordings/7077741c4fef4651b3aa9f4692a20b6e/)
+  sets varbits 2149–2153 on one Read at tick 3881, as archive 227/91 does at tick 21559.
+  Repeated Read retains the mask, and login restores it. Earlier notes misread the recorded flags.
+- **fixed** Fire-remains searches check capacity for the resulting diary before changing carried
+  pages or search progress. Replacing a carried diary works with a full pack. The refusal is a
+  project safeguard; no live full-pack search was recorded.
 - Covered by `server/tests/remaining-miscellania-parity.test.cjs`.
 
 ## Runs
@@ -48,4 +51,5 @@ replayed in this pass; the captured completion clears and counters were mirrored
   clears both `villagers_aboutthefts` bits and `diarychapter1read`.
 - **Not checked:** a full native playthrough, the lift build order as a real player, the kids
   cutscene visuals, the sea snake fight, reward pacing, and audio/jingle parity. The diary read
-  count is inferred from the single captured read; a second read is unit-tested, not observed.
+  flags now follow both the normal-world and League captures above; repeat Read is tested,
+  not observed in those excerpts.

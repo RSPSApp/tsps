@@ -476,10 +476,10 @@ const bossFighter = {
         if (leaving === Fight.KILLED && takesEachOnce(ctx)) ctx.state.room = Math.max(0, roomToDo(ctx));
         if (leaving === Fight.DONE && allBeaten(ctx)) await openChest(ctx, bossOf(ctx));
         if (leaving === Fight.DONE || [Fight.CANNOT_HURT, Fight.NO_HARM, Fight.NOT_ITS_TASK].includes(leaving) || !ctx.params.restock) return "stop";
-        // Its one kill made, it goes straight back in while it has the food and the thing that lets it in.
+        // Its one kill made, it goes straight back in while it has the food and the thing that lets it in; before waves it packs all of it again.
         const { sdk, params } = ctx;
-        const { item, key = item } = bossOf(ctx).entrance;
-        const ready = Supplies.foodCount(sdk) >= params.minFood && (!key || sdk.client.read.getInventory().some((held) => held.name === key));
+        const { horde, entrance: { item, key = item } } = bossOf(ctx);
+        const ready = !horde && Supplies.foodCount(sdk) >= params.minFood && (!key || sdk.client.read.getInventory().some((held) => held.name === key));
         ctx.state.needsRestock = ![Fight.KILLED, Fight.TAKEN].includes(leaving) || !ready;
         await ctx.sdk.client.actions.waitForTicks(1);
         return undefined;

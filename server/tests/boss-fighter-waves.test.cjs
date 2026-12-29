@@ -94,20 +94,23 @@ test("after the cape it packs again at the bank outside and goes back in", async
   const s = await bossScenario(t, { at: [2440, 5170], seed: 1, params: { boss: "tztok-jad", skill: "expert", kills: 2 }, respawns: false });
   const { read } = s.sdk.client;
   let banked = false;
+  const sharks = () => read.getInventory().filter(({ name }) => name === "Shark").length;
   const capes = () => read.getInventory().filter(({ name }) => name === "Fire cape").length;
   let earned = 0;
   const run = await s.runScript("boss_fighter", { boss: "tztok-jad", skill: "expert", kills: 2 }, {
     maxTicks: 7000,
     until: () => {
+      // It comes out with six sharks left, which is no trip for another 63 waves.
+      if (!banked && read.getPlayer().y < 5120) for (let have = sharks(); have < 6; have++) s.player.getInventory().add(new s.core.Item(385, 1));
       earned = Math.max(earned, capes());
       if (read.isBankOpen()) banked = true;
       const me = read.getPlayer();
-      return banked && me.y < 5120 && read.getChat({ limit: 5 }).some(({ text }) => text.includes("Wave: 1<"));
+      return earned > 0 && me.y < 5120 && read.getChat({ limit: 5 }).some(({ text }) => text.includes("Wave: 1<"));
     },
   });
   s.clear();
   assert.equal(earned, 1, run.logs.join("\n"));
   assert.ok(run.logs.includes("Kill 1: TzTok-Jad"), run.logs.join("\n"));
-  assert.ok(banked);
-  assert.ok(read.getInventory().filter(({ name }) => name === "Shark").length >= 15, "the whole trip packed again");
+  assert.ok(banked, "it went back in without a visit to the bank");
+  assert.ok(sharks() >= 15, "the whole trip packed again");
 });

@@ -32,6 +32,16 @@ test("the ladders added to the routes take the player where they lead", async (t
   assert.deepEqual(stuck, []);
 });
 
+test("the Ardougne Sewers are left by their ladder from where the manhole lands, the manhole closed", async (t) => {
+  const bot = await scenario(t, { at: [2631, 9694, 0] });
+  const { result } = await bot.run(async (sdk) => {
+    const walked = await sdk.client.actions.walkTo(2632, 3295, 0, { z: 0, timeoutTicks: 40 });
+    const me = sdk.client.read.getPlayer();
+    return { ok: walked.success === true, at: [me.x, me.y, me.z ?? me.plane] };
+  }, { maxTicks: 60 });
+  assert.deepEqual(result, { ok: true, at: [2632, 3295, 0] });
+});
+
 // The Stalker Den's rope has a loc at each end, 57275 west and 57276 east, and only the near one can be reached.
 test("the Stalker Den's rope is climbed from its near end both ways, once Shadows of Custodia is done", async (t) => {
   const data = require("../plugins/agent/data/transports.json");

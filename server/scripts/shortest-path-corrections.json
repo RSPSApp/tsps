@@ -2959,14 +2959,6 @@
     },
     {
       "table": "transports",
-      "from": [2632, 9695, 0],
-      "to": [2632, 3295, 0],
-      "menu": "Climb-up Ladder",
-      "id": 17385,
-      "removed": "the game refuses it or leads elsewhere, also with every level at 99 and every quest finished, and the source states no need"
-    },
-    {
-      "table": "transports",
       "from": [2928, 9659, 0],
       "to": [2928, 3259, 0],
       "menu": "Climb-up Ladder",

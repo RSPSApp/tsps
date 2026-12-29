@@ -389,24 +389,24 @@ function sanfewChains() {
 /**
  * Sanfew serum used on a nail beast (Wiki): deals 20-40 damage per dose and grants melee
  * experience (here Attack, equal to the damage dealt). No weapon may be equipped: a wielded
- * weapon is unequipped into the pack first, and with no room for it nothing happens.
+ * weapon comes off through the shared unequip first, and if that fails (a full pack, a gear
+ * lock) no dose is spent. A dead or dying beast refuses the dose, and the damage (and the
+ * experience) is capped at the hitpoints left once already-queued damage lands.
  */
 function sanfewDose(trek, player, target, itemId) {
   if (!trek?.room || target?.__templeTrek !== trek || !Common.data.events.nailBeasts.npcs.includes(target.getId())) return false;
   const chain = sanfewChains().find((doses) => doses.includes(itemId));
   if (!chain) return false;
-  const { Equipment, HitDamage, HitMask, Item, Skill } = Common.core;
-  const inventory = player.getInventory();
+  const hitQueue = target.getCombat().getHitQueue();
+  const remaining = target.getHitpoints() - hitQueue.getQueuedDamage();
+  if (target.getHitpoints() <= 0 || target.isDyingFunction?.() || remaining <= 0) return false;
+  const { Equipment, EquipPacketListener, HitDamage, HitMask, Skill } = Common.core;
   const wielded = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
-  if (wielded && wielded.getId() > 0) {
-    if (inventory.getFreeSlots() < 1) return false;
-    inventory.adds(wielded.getId(), wielded.getAmount());
-    player.getEquipment().set(Equipment.WEAPON_SLOT, new Item(-1, 0));
-    player.getEquipment().refreshItems();
-  }
-  const damage = Common.randomInt(20, 40);
-  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack().setSource(player)]);
+  if (wielded && wielded.getId() > 0 && !EquipPacketListener.unequip(player, Equipment.WEAPON_SLOT)) return false;
+  const damage = Math.min(Common.randomInt(20, 40), remaining);
+  hitQueue.addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack().setSource(player)]);
   player.getSkillManager().addExperiences(Skill.ATTACK, damage);
+  const inventory = player.getInventory();
   inventory.deleteNumber(itemId, 1);
   const next = chain[chain.indexOf(itemId) + 1];
   inventory.adds(next ?? Common.core.ItemIdentifiers.VIAL, 1);

@@ -151,6 +151,8 @@ test('sanfew serum on a nail beast deals 20-40 damage and Attack XP per dose, we
     markAttack() { return this; }
     setSource(source) { this.source = source; return this; }
   }
+  const unequipCalls = [];
+  let unequipOk = true;
   Common.init({
     core: {
       ItemIdentifiers,
@@ -158,36 +160,38 @@ test('sanfew serum on a nail beast deals 20-40 damage and Attack XP per dose, we
       Skill: { ATTACK: 'ATTACK' },
       HitDamage: FakeHit,
       HitMask: { RED: 'RED' },
-      Item: class { constructor(id, amount = 1) { this.id = id; this.amount = amount; } getId() { return this.id; } getAmount() { return this.amount; } },
+      EquipPacketListener: { unequip: (player, slot) => { unequipCalls.push([player, slot]); return unequipOk; } },
     },
     emitCustomEvent() {},
   });
   t.mock.method(Math, 'random', () => 0.5);
   const nailId = Common.data.events.nailBeasts.npcs[0];
-  const rig = ({ wielded = 0, freeSlots = 5 } = {}) => {
-    const spent = [], gained = [], hits = [], unequipped = [];
+  const rig = ({ wielded = 0, hp = 100, dying = false, queued = 0 } = {}) => {
+    const spent = [], gained = [], hits = [];
     const player = {
       getInventory: () => ({
-        getFreeSlots: () => freeSlots,
         deleteNumber: (id, n) => spent.push([id, n]),
         adds: (id, n) => gained.push([id, n]),
         refreshItems() {},
       }),
       getEquipment: () => ({
         getItems: () => { const items = []; items[3] = wielded ? { getId: () => wielded, getAmount: () => 1 } : null; return items; },
-        set: (slot, item) => unequipped.push([slot, item.getId()]),
-        refreshItems() {},
       }),
       getSkillManager: () => ({ addExperiences: (skill, xp) => gained.push([skill, xp]) }),
     };
     const target = {
       __trekRevealed: false,
       getId: () => nailId,
-      getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (h) => hits.push(...h) }) }),
+      getHitpoints: () => hp,
+      isDyingFunction: () => dying,
+      getCombat: () => ({ getHitQueue: () => ({
+        addPendingDamage: (h) => hits.push(...h),
+        getQueuedDamage: () => queued,
+      }) }),
     };
     const trek = { room: { key: 'nailBeasts' } };
     target.__templeTrek = trek;
-    return { player, target, trek, spent, gained, hits, unequipped };
+    return { player, target, trek, spent, gained, hits };
   };
   // Bare hands: one dose spent for the next dose down, damage and XP both 30 at the mocked roll.
   const bare = rig();
@@ -197,16 +201,36 @@ test('sanfew serum on a nail beast deals 20-40 damage and Attack XP per dose, we
   assert.deepEqual(bare.spent, [[ItemIdentifiers.SANFEW_SERUM_4_, 1]]);
   assert.ok(bare.gained.some(([id, n]) => id === ItemIdentifiers.SANFEW_SERUM_3_ && n === 1), 'next dose handed back');
   assert.ok(bare.gained.some(([skill, xp]) => skill === 'ATTACK' && xp === 30), 'Attack XP equals the damage');
-  // Wielding with room: the weapon comes off into the pack first.
+  // Wielding: the shared unequip takes the weapon off first, keeping its stored data.
+  unequipCalls.length = 0; unequipOk = true;
   const armed = rig({ wielded: ItemIdentifiers.RUNE_AXE });
   assert.equal(Combat.sanfewDose(armed.trek, armed.player, armed.target, ItemIdentifiers.SANFEW_SERUM_1_), true);
-  assert.deepEqual(armed.unequipped, [[3, -1]], 'weapon slot cleared');
-  assert.ok(armed.gained.some(([id]) => id === ItemIdentifiers.RUNE_AXE), 'weapon joins the pack');
+  assert.deepEqual(unequipCalls, [[armed.player, 3]], 'EquipPacketListener.unequip on the weapon slot');
   assert.ok(armed.gained.some(([id]) => id === ItemIdentifiers.VIAL), 'last dose leaves a vial');
-  // Wielding with a full pack: nothing happens.
-  const full = rig({ wielded: ItemIdentifiers.RUNE_AXE, freeSlots: 0 });
-  assert.equal(Combat.sanfewDose(full.trek, full.player, full.target, ItemIdentifiers.SANFEW_SERUM_4_), false);
-  assert.deepEqual(full.hits, [], 'no dose spent without room to unequip into');
+  // Unequip refused (full pack, gear lock): no dose is spent.
+  unequipCalls.length = 0; unequipOk = false;
+  const refused = rig({ wielded: ItemIdentifiers.RUNE_AXE });
+  assert.equal(Combat.sanfewDose(refused.trek, refused.player, refused.target, ItemIdentifiers.SANFEW_SERUM_4_), false);
+  assert.deepEqual(refused.hits, [], 'no dose spent when the unequip fails');
+  assert.deepEqual(refused.spent, []);
+  // Dead or dying beasts refuse the dose before anything is unequipped or spent.
+  unequipCalls.length = 0; unequipOk = true;
+  for (const dead of [rig({ hp: 0, wielded: ItemIdentifiers.RUNE_AXE }), rig({ dying: true, wielded: ItemIdentifiers.RUNE_AXE })]) {
+    assert.equal(Combat.sanfewDose(dead.trek, dead.player, dead.target, ItemIdentifiers.SANFEW_SERUM_4_), false, 'no dose on a dead or dying beast');
+    assert.deepEqual(dead.hits, []);
+    assert.deepEqual(dead.spent, []);
+  }
+  assert.deepEqual(unequipCalls, [], 'the weapon stays on when the dose is refused');
+  // Damage already queued counts against the cap: 50 hp with 35 queued leaves 15, so the
+  // mocked 30 roll lands as 15 damage and 15 XP.
+  const capped = rig({ hp: 50, queued: 35 });
+  assert.equal(Combat.sanfewDose(capped.trek, capped.player, capped.target, ItemIdentifiers.SANFEW_SERUM_4_), true);
+  assert.equal(capped.hits[0].damage, 15, 'damage capped at the remaining hitpoints');
+  assert.ok(capped.gained.some(([skill, xp]) => skill === 'ATTACK' && xp === 15), 'XP capped with the damage');
+  // Queued damage covering the remaining hitpoints refuses the dose outright.
+  const covered = rig({ hp: 30, queued: 30 });
+  assert.equal(Combat.sanfewDose(covered.trek, covered.player, covered.target, ItemIdentifiers.SANFEW_SERUM_4_), false);
+  assert.deepEqual(covered.spent, [], 'no dose spent on a beast the queued damage already kills');
 });
 
 test('each follower is on the side its direction starts from, with a token per route', () => {

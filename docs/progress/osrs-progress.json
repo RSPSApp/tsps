@@ -74566,7 +74566,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "20-40 damage per dose (Wiki) with Attack XP equal to the damage; the Wiki says only \"melee experience\" without an amount or skill, and no dose animation or message is stated. A wielded weapon is unequipped into the pack first, and with no room for it the dose is not spent."
+                  "20-40 damage per dose (Wiki) with Attack XP equal to the damage; the Wiki says only \"melee experience\" without an amount or skill, and no dose animation or message is stated. A wielded weapon is unequipped through the shared EquipPacketListener.unequip first, and if that fails no dose is spent. A dead or dying beast refuses the dose, and damage and XP are capped at the hitpoints left after already-queued damage."
                 ]
               },
               {

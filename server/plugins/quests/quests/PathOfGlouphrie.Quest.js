@@ -776,6 +776,14 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     if (text.includes("[player name]")) {
       event.text = text.replace(/\[player name\]/gi, String(player.getDisplayName()));
     }
+    // rsprox 1694 t2882-t2884: Golrie's first talk opens with the hob-gob greeting; the dump
+    // variant opens with his post-quest lines instead.
+    if (isGolrie(npcId) && event.playing?.variant === "the-king-s-little-dumpling-talking-to-golrie") {
+      if (text === "Hello, Golrie. How's it going?") event.text = "Hello, Golrie. How did you get out?";
+      else if (text === "Better now I'm on the right side of these bars.")
+        event.text = "These hob-gobs aren't very smart are they? Didn't take much to lure them inside.";
+      if (event.text !== text) return;
+    }
     if (npcId === KING_BOLREN_NPC_ID && text.includes("Did you have a look down in the caves?")) {
       if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_GOLRIE_TOLD);
       return;

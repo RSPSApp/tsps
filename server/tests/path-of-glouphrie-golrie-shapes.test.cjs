@@ -26,6 +26,8 @@ for (const stage of [2, 4]) {
     const f = h.actor(t, { stage, at: TILE, done: ["waterfall_quest"], attributes: PEBBLE });
     const golrie = h.spawn(f, GOLRIE, [TILE[0] + 1, TILE[1], 0]);
     const said = await h.converse(f, () => h.talk(f, golrie), [DEVICE]);
+    assert.ok(said.some((line) => line.includes("Hello, Golrie. How did you get out?")), said.join("\n"));
+    assert.ok(said.includes("Golrie: These hob-gobs aren't very smart are they? Didn't take much to lure them inside."), said.join("\n"));
     assert.ok(said.includes("Golrie: A device?"), said.join("\n"));
     assert.ok(said.some((line) => line.includes("small tunnel into the storeroom")), said.join("\n"));
     assert.equal(h.stage(f), 6);

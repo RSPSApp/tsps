@@ -67,6 +67,9 @@ const ENTER_TRIES = 8;
 const PRIZE_TICKS = 3;
 /** From the click on a reward chest to its lid being up. */
 const CHEST_TICKS = 5;
+/** How long it stands open before it can be opened again, and how often it is (something left in it, a click that was lost). */
+const CHEST_SHUTS_TICKS = 10;
+const CHEST_TRIES = 4;
 /** Nearer than this it walks; a teleport takes no longer than so many ticks. */
 const TELEPORT_FROM_TILES = 60;
 const TELEPORT_TICKS = 10;
@@ -83,6 +86,8 @@ const READY_HITPOINTS_RATIO = 0.75;
 /** How long a team waits at the way in for the last of it, and how near they stand. */
 const GATHER_TICKS = 500;
 const GATHER_TILES = 8;
+/** So many such waits before it gives the team up. */
+const GATHER_WAITS = 3;
 /** How long a player who died waits for its gear to be handed back before the script ends. */
 const REGEAR_TICKS = 60;
 /** A plan that gears its bot again after a death starts the script anew within this many ticks. */
@@ -193,7 +198,8 @@ async function enter(ctx, boss) {
   }
   const option = entrance.options[Fight.lairOf(boss, params)];
   await makeReady(ctx);
-  await gather(ctx);
+  const together = await gather(ctx);
+  if (together !== true) return together;
   await makeReady(ctx);
   await Supplies.readySpell(sdk, Object.values(boss.forms ?? {}).flatMap((form) => form.frozenBy ?? []));
   if (entrance.item) await walkTo(ctx, entrance.tile, 0, `the way in to ${boss.name}`);
@@ -238,15 +244,47 @@ async function makeReady({ sdk, state }) {
   }
 }
 
-/** At the way in, waits until the whole team (`party`) is in sight, or for as long as it is worth waiting for the last of them. */
+/**
+ * Who of the team is with this player at the way in, or in the lair ahead of it: the plan names the team (its briefing). A player
+ * who runs the script on their own account has no such list and goes by who stands on this side of the way in.
+ */
+function teamHere({ sdk, params, state }) {
+  const { read } = sdk.client;
+  const boss = bossOf({ state });
+  const team = params.briefing?.team;
+  const inside = (at) => (boss.lairs ?? [boss.lair]).some((lair) => at.x >= lair.minX && at.x <= lair.maxX && at.y >= lair.minY && at.y <= lair.maxY && at.z === lair.z);
+  const me = read.getPlayer();
+  return read.getNearbyPlayers().filter((other) => {
+    if (team && !team.includes(other.name.toLowerCase())) return false;
+    return inside(other) ? !!team : near(me, other, GATHER_TILES);
+  }).length;
+}
+
+/**
+ * At the way in, waits until the whole team (`party`) is there: true then. It never goes in short of them: after a long wait it
+ * packs again if it has eaten too much meanwhile and waits on (undefined), and in the end gives up ("stop").
+ */
 async function gather(ctx) {
-  const { state, params, sdk } = ctx;
-  const { actions, read } = sdk.client;
-  for (let waited = 0; waited < GATHER_TICKS && state.diedAt === null; waited++) {
-    if (read.getNearbyPlayers({ radius: GATHER_TILES }).length >= params.party - 1) return;
-    await actions.waitForTicks(1);
+  const { state, params, sdk, log } = ctx;
+  if (params.party <= 1) return true;
+  for (let waited = 0; waited < GATHER_TICKS; waited++) {
+    if (teamHere(ctx) >= params.party - 1) {
+      state.waits = 0;
+      return true;
+    }
+    await sdk.client.actions.waitForTicks(1);
     lookAfter(ctx);
+    if (state.diedAt !== null) return undefined;
   }
+  state.waits = (state.waits ?? 0) + 1;
+  const here = `${teamHere(ctx) + 1} of ${params.party}`;
+  if (state.waits >= GATHER_WAITS) {
+    log(`Only ${here} of the team came; stopping`);
+    return "stop";
+  }
+  log(`Only ${here} of the team are here; waiting on`);
+  state.needsRestock = params.restock && Supplies.foodCount(sdk) < params.minFood;
+  return undefined;
 }
 
 /** Where it restocks: at the bank chest near the lair if the player has built it (`builtBank`), else at the nearest bank. */
@@ -260,19 +298,35 @@ const roomToDo = ({ sdk, state }) => state.boss.rooms.findIndex((room) => !sdk.c
 const takesEachOnce = ({ state }) => !!state.boss.rooms?.[0].beaten;
 const allBeaten = (ctx) => takesEachOnce(ctx) && roomToDo(ctx) < 0;
 
-/** Walks to the chest the reward is in, opens it and sends all of it to the bank. */
+/**
+ * Walks to the chest the reward is in and sends what is in it to the bank, until this round's own reward is out of it: what was
+ * left there before comes out first. False, with the reason told, when it does not get that far.
+ */
 async function openChest(ctx, { prize, name }) {
   const { read, write, actions } = ctx.sdk.client;
+  const within = (condition, ticks) => actions.waitForCondition(condition, ticks).then(() => true, () => false);
+  const shown = () => read.isInterfaceOpen(prize.takeAll >> 16);
   await walkTo(ctx, prize.tile, 1, `the chest of ${name}`);
-  if (ctx.state.diedAt !== null) return;
-  const chest = read.findNearbyLoc(prize.object, { option: prize.option });
-  if (!chest) throw new Error(`No ${prize.object} at ${prize.tile.x}, ${prize.tile.y}`);
-  write.interactLoc(chest.x, chest.y, chest.id, prize.option);
-  await actions.waitForTicks(CHEST_TICKS);
-  write.clickComponent(prize.takeAll);
-  await actions.waitForTicks(PRIZE_TICKS);
-  await actions.closeInterface();
+  for (let tries = 0; tries < CHEST_TRIES && ctx.state.diedAt === null && allBeaten(ctx); tries++) {
+    // It stands open for a moment after each time.
+    const chest = await actions.waitForCondition(() => read.findNearbyLoc(prize.object, { option: prize.option }), CHEST_SHUTS_TICKS).catch(() => null);
+    if (!chest) throw new Error(`No ${prize.object} at ${prize.tile.x}, ${prize.tile.y}`);
+    write.interactLoc(chest.x, chest.y, chest.id, prize.option);
+    if (!(await within(shown, CHEST_TICKS))) continue;
+    write.clickComponent(prize.takeAll);
+    // It shuts once all of it is in the bank, and only then.
+    if (await within(() => !shown(), CHEST_TICKS)) continue;
+    await actions.closeInterface();
+    ctx.log(`Could not bank what is in the chest of ${name}; is there room in the bank?`);
+    return false;
+  }
+  if (ctx.state.diedAt !== null) return false;
+  if (allBeaten(ctx)) {
+    ctx.log(`The chest of ${name} did not give this round's reward`);
+    return false;
+  }
   ctx.log("Opened the chest");
+  return true;
 }
 
 /** Opens what a beaten boss's reward is in (`prize`): the item that let the player in, once it is out again. */
@@ -323,7 +377,10 @@ const bossFighter = {
     party: { type: "number", label: "Go in together with so many players (1 = alone)", default: 1, min: 1, max: 40 },
     lootValue: { type: "number", label: "Least value (coins) of loot to pick up", default: 1000, min: 0 },
     restock: { type: "boolean", label: "Restock at a bank and go back; off ends after one trip", default: true },
+    briefing: { type: "json", label: "Briefing from the plan", hidden: true, default: {} },
   },
+  // The plan keeps the briefing (who is in its team) current while it plays; any other change is a new start.
+  onParams: (_ctx, changed) => (changed.some((name) => name !== "briefing") ? "restart" : undefined),
   onStart(ctx) {
     const { sdk, state } = ctx;
     state.boss = bossTable(sdk.data, ctx.params.boss);
@@ -347,6 +404,7 @@ const bossFighter = {
     const ammo = Supplies.wornAmmo(sdk);
     if (!state.ammo || !Supplies.ammoLow(sdk, state.ammo)) state.ammo = ammo;
     state.kills = 0;
+    state.waits = 0;
     state.fruitless = 0;
     state.deaths = 0;
     state.diedAt = null;
@@ -466,8 +524,9 @@ const bossFighter = {
       name: "open the chest",
       when: allBeaten,
       async run(ctx) {
-        await openChest(ctx, bossOf(ctx));
+        if (!(await openChest(ctx, bossOf(ctx)))) return ctx.state.diedAt === null ? "stop" : undefined;
         ctx.state.room = 0;
+        return undefined;
       },
     },
     {

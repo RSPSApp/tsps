@@ -449,7 +449,7 @@ only the server knows is *insider knowledge*. It never goes into `sdk`, `CLIENT_
 2. **It passes the fact to the script as an argument**: a declared parameter the script reads from `ctx.params`. For the shipped
    scripts that is the hidden **`briefing`** parameter (`type: "json"`, `Briefing.PARAM`, with `liveParams: true` and `Briefing.keep(ctx)` in
    `onStart`): the bots host (`plugins/bots/Briefing.Bots.js`) refreshes it every two ticks while the script runs. **It is deliberately
-   narrow, and per script**: every script gets `bots` (the plan's bots); PvP and minigame scripts add
+   narrow, and per script**: every script gets `bots` (the plan's bots) and `team` (the other bots on its row of the same run: who `boss_fighter` goes in with); PvP and minigame scripts add
    their own `instance`. Nothing a client shows is
    in it: who attacks whom, overhead prayers, health bars (food), deaths and the world's type (`sdk.worldTag`) are noticed by the script itself
    (what `pvp_fighter` keeps in its own state); and tuning values are plain parameters (`retreatChance` of `pvp_fighter`).
@@ -470,7 +470,7 @@ interface, or work it out from what is shown?* If not, it is insider knowledge: 
 ### How a plan talks to a running script
 
 A script cannot ask the server and cannot hear another bot except as a player does. The plan talks to it, through `sdk.plan`:
-**change its arguments while it runs** (`bot_plan params`, or `plan update` with `applyToRuns` on a live plan; the agent MCP does the same). A script that declares `onParams(ctx, changed, previous)` (or `liveParams: true`, re-reading `ctx.params` each turn) keeps running: `ctx.params` is updated in place and `onParams` is told what changed. Any other script starts again with the new parameters (so it re-reads them in `onStart`), and `restart: true` forces that for a parameter that means "start over". A script that caches a parameter (a route, a target, a loadout) must recompute it in `onParams`, or not opt in, **give it items or levels** (a trigger or `sdk.plan.setup`), and **say it
+**change its arguments while it runs** (`bot_plan params`, or `plan update` with `applyToRuns` on a live plan; the agent MCP does the same). A script that declares `onParams(ctx, changed, previous)` (or `liveParams: true`, re-reading `ctx.params` each turn) keeps running: `ctx.params` is updated in place and `onParams` is told what changed. Any other script starts again with the new parameters (so it re-reads them in `onStart`), and `restart: true` forces that for a parameter that means "start over". A script that caches a parameter (a route, a target, a loadout) must recompute it in `onParams`, return `"restart"` from it for a change it can't take under way (`boss_fighter` takes only its briefing live), or not opt in, **give it items or levels** (a trigger or `sdk.plan.setup`), and **say it
 something in game** (chat, clan chat, a trade), which the script reads like any player. A leader's decision, a new target, a
 changed goal reach a script this way, never through a server read.
 
@@ -579,6 +579,9 @@ runs on your own player with your own gear; a new bot's kit and bank come from `
 - **After a death** it waits for its worn gear to come back (a new bot's plan restores it) and stops if it does not: it does not
   fetch a grave.
 - **Held in single-way combat** by something else, it kills that first, when the game says it is already under attack.
+- **A team** (`party`) waits at the way in until that many are there, and never goes in short of them: a bot counts the players its plan
+  names as its `team` (the briefing), on this side of the way in or gone in ahead of it; your own player counts who stands beside it. After three waits of
+  about five minutes it says how many came and stops.
 - **Everywhere**, also walking, it eats and cures poison, and it puts back on gear knocked off it.
 - **`kills`** ends the script after that many. A plan starts a finished script again on its bots, so there it ends a visit, not the run.
 - **What is covered**, for bosses, minigames and raids: [docs/bot-coverage.json](../../../docs/bot-coverage.json), checked by

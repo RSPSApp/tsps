@@ -136,7 +136,7 @@ function decide(sdk, boss, visit, { me, tick, skill, random, npcs, locs, blocked
     visit.shieldAt = null;
   }
   if (moon.ice) {
-    const blocks = moon.ice.blocks.map((corner) => ({ corner, npc: npcs.find((npc) => npc.x === corner.x && npc.y === corner.y) }));
+    const blocks = moon.ice.blocks.map((corner) => ({ corner, npc: npcs.find((npc) => npc.id === corner.npc && npc.x === corner.x && npc.y === corner.y) }));
     if (blocks.some(({ npc }) => npc)) {
       const block = read.getVarbit(moon.ice.frozen) ? blocks[read.getVarbit(moon.ice.focus)] : null;
       const landsIn = Cues.landsOnIn(memory, me, tick);

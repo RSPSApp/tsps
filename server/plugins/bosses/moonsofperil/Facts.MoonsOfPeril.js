@@ -21,7 +21,7 @@ const OWN = {
   },
   blue: {
     // The weapon is in the block the focus names: punched out of it before it bursts.
-    ice: { blocks: freeze.blocks.map(({ tile }) => at("blue", tile)), focus: varbits.focus, frozen: varbits.wearPrevent, size: 2 },
+    ice: { blocks: freeze.blocks.map(({ npc, tile }) => ({ ...at("blue", tile), npc })), focus: varbits.focus, frozen: varbits.wearPrevent, size: 2 },
     storms: storm.npc,
     // Out, each heals it until it is lit again.
     braziers: [

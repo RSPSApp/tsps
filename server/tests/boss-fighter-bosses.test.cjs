@@ -10,7 +10,7 @@ const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 const { ANIMATION } = require("../plugins/quests/quests/IdesOfMilk.Quest");
 const Cues = require("../plugins/bots/bot-scripts/boss-fighter/Cues.BotScripts");
 const { inLair } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
-const { shielded } = require("../plugins/bots/bot-scripts/boss-fighter/Moons.BotScripts");
+const { shielded, decide } = require("../plugins/bots/bot-scripts/boss-fighter/Moons.BotScripts");
 const { BOSSES, bossTable } = require("../plugins/bots/bot-scripts/BossFighter.script");
 
 /** The serpent whole again: its fight outlives a player, and keeps count of its own parts. */
@@ -137,16 +137,19 @@ async function twoTrips(t, id, options) {
   return trips.food;
 }
 
+/** How far apart a team may be as the first of it goes in: at the way in, or just through it. */
+const TOGETHER_TILES = 16;
+const nameOf = (scene) => scene.player.getUsername().toLowerCase();
+
 async function setOut(t, id, params, { at, maxTicks = 4000, passes = [], onTrip = () => {}, onTick = () => {} }) {
   const { team: players = 1 } = FIGHTS[id];
   const s = await bossScenario(t, { at, seed: 3, params, boss: FIGHTS[id].boss, lair: FIGHTS[id].lair, squad: FIGHTS[id].squad, world: FIGHTS[id].world, passes });
   const team = [];
   const scenes = [s];
-  for (let n = 1; n < players; n++) {
-    const mate = await bossScenario(t, { at, seed: 3, params });
-    scenes.push(mate);
-    team.push(mate.startScript("boss_fighter", params));
-  }
+  for (let n = 1; n < players; n++) scenes.push(await bossScenario(t, { at, seed: 3, params }));
+  // As the plan's briefing names them to each.
+  const briefed = (scene) => ({ ...params, briefing: { team: scenes.filter((other) => other !== scene).map(nameOf) } });
+  for (const mate of scenes.slice(1)) team.push(mate.startScript("boss_fighter", briefed(mate)));
   const table = bossTable(s.sdk.data, id);
   const food = [];
   let inside = false;
@@ -154,7 +157,7 @@ async function setOut(t, id, params, { at, maxTicks = 4000, passes = [], onTrip 
   let banked = true;
   // The most it carried on the way: it may eat before it goes in.
   let packed = 0;
-  const run = await s.runScript("boss_fighter", params, {
+  const run = await s.runScript("boss_fighter", players > 1 ? briefed(s) : params, {
     maxTicks, team,
     until: (sdk) => {
       onTick(sdk);
@@ -163,6 +166,8 @@ async function setOut(t, id, params, { at, maxTicks = 4000, passes = [], onTrip 
       if (sdk.client.read.isBankOpen()) banked = true;
       if (now && !inside && banked) {
         banked = false;
+        const here = sdk.client.read.getPlayer();
+        for (const mate of scenes) assert.ok(mate.player.getLocation().getDistance(s.player.getLocation()) <= TOGETHER_TILES, `${nameOf(mate)} is with it as it goes in at ${here.x}, ${here.y}`);
         food.push(packed);
         packed = 0;
         // A trip on which nobody has to eat needs no bank: this one has eaten something.
@@ -402,13 +407,46 @@ test("the Mad Angel's cues: the half each swing covers, a mark to stay on, and P
     if (Cues.incomingStyle(memory, boss, 100 + after) === "magic") magic.push(after + 1);
   }
   assert.deepEqual(magic, smite.enragedStrikeTicks.map((tick) => tick + 1));
-  // Two throws: on the mark of the last, for as long as the ball is in the air.
-  const balls = Cues.newMemory();
+  // Two throws: on the mark of the last, for as long as the ball is in the air, which is shorter once it is enraged.
   const mark = (tick, x) => ({ id: blast.shadow, tick, x, y: 2217 });
-  seen(balls, 100, me, -1, { graphics: [mark(100, 2536)] });
-  assert.equal(Cues.orbToTake(balls, 100, me).x, 2536, "it stays on the one it is on");
-  seen(balls, 106, me, -1, { graphics: [mark(100, 2536), mark(106, 2535)] });
-  assert.equal(Cues.orbToTake(balls, 106, me).x, 2535);
+  const ball = (tick, x, speed) => ({ id: blast.projectile, tick, to: { x, y: 2217 }, speed });
+  for (const [cycles, ticks] of [[blast.flightCycles, 6], [blast.enragedFlightCycles, 5]]) {
+    const balls = Cues.newMemory();
+    const shown = { graphics: [mark(100, 2536)], projectiles: [ball(100, 2536, cycles)] };
+    seen(balls, 100, me, -1, shown);
+    assert.equal(Cues.orbToTake(balls, 100, me).x, 2536, "it stays on the one it is on");
+    const next = { graphics: [...shown.graphics, mark(100 + ticks, 2535)], projectiles: [...shown.projectiles, ball(100 + ticks, 2535, cycles)] };
+    seen(balls, 100 + ticks, me, -1, next);
+    assert.equal(Cues.orbToTake(balls, 100 + ticks, me).x, 2535);
+    // No throw after it: the mark counts until the ball lands and not a tick longer.
+    seen(balls, 100 + 2 * ticks, me, -1, next);
+    assert.equal(Cues.orbToTake(balls, 100 + 2 * ticks, me)?.x, 2535);
+    seen(balls, 101 + 2 * ticks, me, -1, next);
+    assert.equal(Cues.orbToTake(balls, 101 + 2 * ticks, me), null, `${cycles} cycles`);
+  }
+});
+
+test("the Mad Angel's balls: each mark comes with the ball thrown at it, calm and enraged", async (t) => {
+  const { blast, specials, npcs } = require("../plugins/bosses/data/mad-angel.json");
+  const params = { boss: "mad-angel", skill: "expert", kills: 1 };
+  const s = await bossScenario(t, { ...FIGHTS["mad-angel"], seed: 1, params });
+  const speeds = new Set();
+  await s.runScript("boss_fighter", params, {
+    maxTicks: 1500,
+    until: ({ client: { read } }) => {
+      for (const mark of read.getGraphics().filter(({ id }) => id === blast.shadow)) {
+        const ball = read.getProjectiles().find((each) => each.id === blast.projectile && each.tick === mark.tick && each.to.x === mark.x && each.to.y === mark.y);
+        if (mark.tick === read.tick()) assert.ok(ball, `a ball for the mark of tick ${mark.tick}`);
+        if (ball) speeds.add(ball.speed);
+      }
+      // It outlives the smite it starts with once enraged, to the blast after it.
+      s.core.World.getNpcs().forEach((npc) => {
+        if (npc?.getId() === npcs.fighting && npc.getHitpoints() > 0 && npc.getHitpoints() < specials.enrageAt / 2) npc.setHitpoints(specials.enrageAt / 2);
+      });
+      return speeds.size === 2;
+    },
+  });
+  assert.deepEqual([...speeds].sort(), [blast.enragedFlightCycles, blast.flightCycles]);
 });
 
 test("the Mad Angel: from Seers' Village by scroll to the cathedral, home by spell, packed again and back", async (t) => {
@@ -433,6 +471,92 @@ test("the Moons of Peril: from Cam Torum's bank through the three arenas to the 
   const round = ["the Blood Moon", "the Blue Moon", "the Eclipse Moon", "Opened the chest"];
   assert.deepEqual(lines, [...round, ...round]);
   assert.ok(bank() > inTheBank, "what was in the chest is in the bank");
+});
+
+test("a team at the way in: a stranger inside is none of them, and it waits for the one who is late", async (t) => {
+  const outside = [2968, 4254, 2];
+  const params = { boss: "corporeal-beast", skill: "expert", party: 2 };
+  const s = await bossScenario(t, { at: outside, seed: 1, params });
+  const stranger = await bossScenario(t, { at: [2978, 4254, 2], seed: 1, params });
+  const late = await bossScenario(t, { at: [3130, 3631], seed: 1, params });
+  const { Location } = s.core;
+  const boss = bossTable(s.sdk.data, "corporeal-beast");
+  let tick = 0;
+  let wentIn = null;
+  const run = await s.runScript("boss_fighter", { ...params, briefing: { team: [nameOf(late)] } }, {
+    maxTicks: 200,
+    until: (sdk) => {
+      tick += 1;
+      if (tick === 80) late.player.moveTo(new Location(2968, 4255, 2));
+      if (wentIn === null && inLair(sdk, boss)) wentIn = tick;
+      return wentIn !== null;
+    },
+  });
+  assert.equal(run.reached, true, run.why);
+  assert.ok(wentIn > 80, `went in at ${wentIn}, the other came at 80`);
+  for (const scene of [late, stranger, s]) scene.clear();
+});
+
+test("a team at the way in: nobody else comes, so it does not go in and says why it stops", async (t) => {
+  const params = { boss: "corporeal-beast", skill: "expert", party: 2 };
+  const s = await bossScenario(t, { at: [2968, 4254, 2], seed: 1, params });
+  const stranger = await bossScenario(t, { at: [2978, 4254, 2], seed: 1, params });
+  const boss = bossTable(s.sdk.data, "corporeal-beast");
+  const run = await s.runScript("boss_fighter", { ...params, briefing: { team: ["someone else"] } }, { maxTicks: 1700, until: (sdk) => inLair(sdk, boss) });
+  assert.equal(run.status, "finished", run.why);
+  assert.match(String(run.logs.at(-1)), /Only 1 of 2 of the team came; stopping/);
+  for (const scene of [stranger, s]) scene.clear();
+});
+
+/** At the Lunar Chest with all three Moons down and coins from an earlier time still in it. */
+async function atTheChest(t) {
+  const Common = require("../plugins/bosses/moonsofperil/Common.MoonsOfPeril");
+  const params = { boss: "moons-of-peril", skill: "expert" };
+  const s = await bossScenario(t, { at: [1512, 9578], seed: 3, params });
+  for (const moon of Common.MOONS) Common.setDead(s.player, moon, true);
+  s.player.setAttribute("moons-of-peril:chest", [{ id: s.core.ItemIdentifiers.COINS, amount: 7 }]);
+  const banked = (id) => s.player.getBank(0).getAmount(id);
+  return { s, params, Common, banked, down: () => Common.MOONS.filter((moon) => Common.isDead(s.player, moon)).length };
+}
+
+test("the Lunar Chest: what an earlier round left in it comes out first, then this round's reward", async (t) => {
+  const { s, params, banked, down } = await atTheChest(t);
+  const items = () => s.player.getBank(0).getValidItems().reduce((sum, item) => sum + item.getAmount(), 0);
+  const [coins, before] = [banked(s.core.ItemIdentifiers.COINS), items()];
+  let since = 0;
+  const run = await s.runScript("boss_fighter", params, { maxTicks: 100, until: () => { since += down() === 0 ? 1 : 0; return since > 12; } });
+  assert.equal(run.reached, true, run.why);
+  assert.equal(run.logs.filter((line) => /Opened the chest/.test(line)).length, 1);
+  assert.ok(banked(s.core.ItemIdentifiers.COINS) >= coins + 7);
+  assert.ok(items() > before + 7, "this round's reward is in the bank too");
+  assert.equal(s.player.getAttribute("moons-of-peril:chest") ?? null, null, "nothing is left in the chest");
+});
+
+test("the Lunar Chest: a bank that takes nothing stops it, with the reason", async (t) => {
+  const { s, params, down } = await atTheChest(t);
+  const { Bank } = s.core;
+  const takes = Bank.takesDeliveries;
+  Bank.takesDeliveries = () => false;
+  t.after(() => { Bank.takesDeliveries = takes; });
+  const run = await s.runScript("boss_fighter", params, { maxTicks: 100 });
+  assert.equal(run.status, "finished", run.why);
+  assert.match(String(run.logs.at(-1)), /Could not bank what is in the chest/);
+  assert.equal(down(), 3, "this round's reward is still to be had");
+});
+
+test("the Blue Moon: a storm where an ice block stands is no ice block, and the brazier is lit all the same", async (t) => {
+  const s = await bossScenario(t, { at: [1440, 9656], seed: 1, params: { boss: "moons-of-peril", skill: "expert" } });
+  const table = bossTable(s.sdk.data, "moons-of-peril");
+  const room = table.rooms.find(({ moon }) => moon.ice);
+  const [brazier] = room.moon.braziers;
+  const loc = { id: brazier.object, x: brazier.x, y: brazier.y };
+  const play = (npcs) => decide({ client: { read: { getVarbit: (id) => (id === brazier.out ? 1 : 0) } } }, { ...table, ...room }, { memory: Cues.newMemory() }, {
+    me: { x: brazier.x, y: brazier.y, z: 0 }, tick: 100, skill: { reactionTicks: [0, 0], mistakePercent: 0 }, random: () => 0.5, npcs, locs: [loc], blocked: () => false,
+  });
+  const [block] = room.moon.ice.blocks;
+  const at = { index: 5, x: block.x, y: block.y, size: 1 };
+  assert.deepEqual(play([{ ...at, id: room.moon.storms }]), { use: loc });
+  assert.deepEqual(play([{ ...at, id: block.npc }]), {}, "the block itself: nothing frozen in it, nothing to do");
 });
 
 test("the Moons' shield: a player is spared where the line from the Moon crosses it", () => {

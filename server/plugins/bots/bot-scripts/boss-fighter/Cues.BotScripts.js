@@ -27,6 +27,12 @@ const aimedAt = (projectile, myIndex) => projectile.target?.index === undefined 
 /** The ticks a projectile flies: the table's, else as long as the client draws it (30 client cycles a tick). */
 const flightTicks = (projectile, cue) => cue.landsAfter ?? Math.max(1, Math.ceil(projectile.speed / 30));
 
+/** How long an orb's mark counts: so long as is known (`landsAfter`), or as the ball thrown at it that tick flies (`projectile`). */
+function orbFlight(orb, mark, projectiles) {
+  const ball = projectiles.find((each) => each.id === orb.projectile && each.tick === mark.tick && each.to.x === mark.x && each.to.y === mark.y);
+  return ball ? flightTicks(ball, {}) : orb.landsAfter ?? 0;
+}
+
 /** The tiles within `radius` of one, as the memory's keys. */
 function tilesAround({ x, y }, radius) {
   const tiles = new Set();
@@ -154,7 +160,7 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
   for (const graphic of graphics) {
     const orb = boss.orbs?.[graphic.id];
     if (orb && firstSight(`o${graphic.id}@${graphic.tick}:${graphic.x},${graphic.y}`)) {
-      memory.orbs.push({ x: graphic.x, y: graphic.y, noticedAt: noticedAt(tick, skill, random), until: graphic.tick + orb.landsAfter, stays: orb.stays });
+      memory.orbs.push({ x: graphic.x, y: graphic.y, noticedAt: noticedAt(tick, skill, random), until: graphic.tick + orbFlight(orb, graphic, projectiles), stays: orb.stays });
     }
     if (boss.waves?.includes(graphic.id)) {
       rollOn(memory, graphic, tick, skill, random);

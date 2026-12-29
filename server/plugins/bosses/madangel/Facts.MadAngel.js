@@ -6,8 +6,6 @@ const Banks = require("../Banks.Bosses");
 const TABLETS = require("../../combat/data/teleport-tablets.json");
 
 const { arena, blast, npcs, pew, smite, spawn, sweep } = DATA;
-/** Client cycles in a tick: what its data tells a ball's flight in. */
-const CYCLES_PER_TICK = 30;
 /** Its lightning shows on the player this long before it lands. */
 const STRIKE_LANDS_AFTER = 1;
 
@@ -53,8 +51,8 @@ const bossFight = {
     [smite.anim]: strikes(smite.strikeTicks),
     [smite.enragedAnim]: strikes(smite.enragedStrikeTicks),
   },
-  // The mark of a thrown ball: whoever stands on it as it lands sends it back.
-  orbs: { [blast.shadow]: { landsAfter: blast.flightCycles / CYCLES_PER_TICK, stays: true } },
+  // The mark of a thrown ball: whoever stands on it as it lands sends it back. The ball tells how long it flies: enraged, a tick less.
+  orbs: { [blast.shadow]: { projectile: blast.projectile, stays: true } },
   entrance: { object: pew.climbId, options: { private: "Climb" }, tile: pew.outside },
   exit: { object: pew.exitId, option: "Quick-exit", tile: pew.inside },
   teleport: { item: "Ardeaglais teleport", option: "Teleport", tile: TABLETS.scrolls["ardeaglais teleport"] },

@@ -152,8 +152,8 @@ function resolveParams(script, given = {}, options = {}) {
  * Changes a running script's arguments without restarting it: `given` replaces the run's parameters (checked,
  * defaults filled); `ctx.params` is updated in place and the script's `onParams(ctx, changed, previous)` hook is
  * told which changed. Only a script that declares `onParams` (or `liveParams: true`, re-reading `ctx.params`
- * itself each turn) takes it; returns false for any other (the host then restarts it, as before) and for a run
- * that is not going.
+ * itself each turn) takes it; returns false for any other (the host then restarts it, as before), for one whose
+ * `onParams` returns "restart" (it can't take that change under way) and for a run that is not going.
  */
 function applyLiveParams(execution, given) {
   const live = execution?.status === "running" ? execution.live : null;
@@ -162,8 +162,7 @@ function applyLiveParams(execution, given) {
   const previous = { ...live.ctx.params };
   const changed = Object.keys(next).filter((key) => JSON.stringify(next[key]) !== JSON.stringify(previous[key]));
   for (const key of changed) live.ctx.params[key] = next[key];
-  if (changed.length) live.script.onParams?.(live.ctx, changed, previous);
-  return true;
+  return !(changed.length && live.script.onParams?.(live.ctx, changed, previous) === "restart");
 }
 
 /** `name value` text (as typed in the ::bots prompt) applied onto earlier overrides. */

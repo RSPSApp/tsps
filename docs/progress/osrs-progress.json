@@ -75544,7 +75544,7 @@
                 "uncovered": [
                   "The buy dialogue wording is not on the Wiki; the purchase tops the player up to the arrows needed to finish the round at the flat 100 coins the Target page states."
                 ],
-                "notes": "Wiki and code comparison only; no public recording read, no test run. Implemented 2026-12-29: mid-round Talk-to with the Competition Judge offers replacement arrows for a flat 100 coins when the player is short of the arrows needed to finish; verified by server/tests/archery-judge-native.test.cjs through native packets."
+                "notes": "Wiki and code comparison only; no public recording read, no test run. Implemented 2026-12-29: mid-round Talk-to with the Competition Judge offers replacement arrows for a flat 100 coins when the player is short of the arrows needed to finish; the loan is reconciled to the shots left at purchase and cleanup never collects restricted copies; verified by server/tests/archery-judge-native.test.cjs through native packets and server/tests/archery-competition.test.cjs."
               },
               {
                 "id": "leaving-and-cleanup",

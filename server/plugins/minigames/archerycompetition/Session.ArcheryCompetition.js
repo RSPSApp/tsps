@@ -190,7 +190,10 @@ function buyArrows(player) {
   if (!hasArrowRoom(player, missing)) return 0;
   player.getInventory().deleteNumber(core.ItemIdentifiers.COINS, REPLACEMENT_FEE);
   player.getInventory().addItem(new core.Item(core.ItemIdentifiers.BRONZE_ARROW, missing));
-  session.provided += missing;
+  // Reconcile the loan with the shots left: lost arrows are written off, so the outstanding
+  // loan is exactly the arrows still to fire. Adding to the old balance would leave a phantom
+  // remainder after a paid-out round for the cleanup to collect from the player's own arrows.
+  session.provided = SHOTS_PER_ROUND - session.fired;
   return missing;
 }
 
@@ -200,17 +203,15 @@ function isRestrictedArrow(item) {
 }
 
 /**
- * Takes `amount` bronze arrows, plain copies first: the judge's arrows are plain, so a preset (untradeable,
- * unbankable) arrow is never spent while his are kept.
+ * Takes `amount` plain bronze arrows only: the judge's arrows are plain, so a preset (untradeable,
+ * unbankable) copy is never collected, however short the plain stacks fall.
  */
 function takeArrows(inventory, amount) {
   if (typeof inventory.getItems !== "function") {
     inventory.deleteNumber(core.ItemIdentifiers.BRONZE_ARROW, amount);
     return;
   }
-  const restricted = isRestrictedArrow;
-  const slots = inventory.getItems().map((item, slot) => (item?.getId() === core.ItemIdentifiers.BRONZE_ARROW ? slot : -1)).filter((slot) => slot >= 0);
-  slots.sort((a, b) => Number(restricted(inventory.getItems()[a])) - Number(restricted(inventory.getItems()[b])));
+  const slots = inventory.getItems().map((item, slot) => (item?.getId() === core.ItemIdentifiers.BRONZE_ARROW && !isRestrictedArrow(item) ? slot : -1)).filter((slot) => slot >= 0);
   let left = amount;
   for (const slot of slots) {
     if (left <= 0) break;
@@ -218,6 +219,16 @@ function takeArrows(inventory, amount) {
     inventory.deleteAtSlot(slot, taken);
     left -= taken;
   }
+}
+
+/** Plain (non-preset) bronze arrows in the pack; the fallback inventory counts every copy it holds. */
+function plainInventoryArrows(inventory) {
+  if (typeof inventory.getItems !== "function") return inventory.getAmount(core.ItemIdentifiers.BRONZE_ARROW);
+  let held = 0;
+  for (const item of inventory.getItems()) {
+    if (item?.getId?.() === core.ItemIdentifiers.BRONZE_ARROW && !isRestrictedArrow(item)) held += item.getAmount();
+  }
+  return held;
 }
 
 /** The shot leaves the bow: one worn bronze arrow is used and the result is pending (Targets). */
@@ -284,7 +295,7 @@ function endRound(player) {
     left -= taken;
   }
   const inventory = player.getInventory();
-  const remove = Math.min(left, inventory.getAmount(core.ItemIdentifiers.BRONZE_ARROW));
+  const remove = Math.min(left, plainInventoryArrows(inventory));
   if (remove > 0) takeArrows(inventory, remove);
   if (player.isRegistered?.() !== false) sendVarps(player, null);
 }
@@ -325,6 +336,7 @@ Object.assign(module.exports, {
   startRound,
   shotsLeft,
   plainArrowsHeld,
+  plainInventoryArrows,
   missingArrows,
   buyArrows,
   useArrow,

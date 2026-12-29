@@ -79,6 +79,7 @@ function leaveWaiting(player) {
 }
 
 function forget({ player }) {
+  dropAbsent();
   if (inQueue(player)) player.moveTo(Common.toLocation(Common.LOBBY_RETURN));
   for (const team of Common.TEAMS) queues[team].delete(player);
 }

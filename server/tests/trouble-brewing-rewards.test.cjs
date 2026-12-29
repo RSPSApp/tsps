@@ -120,6 +120,20 @@ test('a player who teleports out of the waiting room gives up their place: the g
   Lobby.tick();
   assert.deepEqual([red, blue, second].map((f) => Games.gameOf(f.p) !== null), [false, true, true]);
   assert.deepEqual(tileOf(red.p), [3222, 3218, 0]);
+  // While that round runs, a place for the next one is given up the same way.
+  const wait = () => { red.p.moveTo(new core.Location(...Common.WAITING.red.spawn)); red.p.needsPlacement = false; Lobby.queues.red.add(red.p); };
+  wait(); Lobby.tick();
+  assert.equal(Lobby.inQueue(red.p), true);
+  red.p.moveTo(new core.Location(3222, 3218, 0)); red.p.needsPlacement = false;
+  Lobby.tick();
+  assert.equal(Lobby.inQueue(red.p), false);
+  // One who logs out before the next tick stays where the teleport put them; one still in the room goes to the lobby.
+  wait(); red.p.moveTo(new core.Location(3222, 3218, 0));
+  PM.emitPlayerLogout({player: red.p, username: red.p.getUsername()});
+  assert.deepEqual([tileOf(red.p), Lobby.inQueue(red.p)], [[3222, 3218, 0], false]);
+  wait();
+  PM.emitPlayerLogout({player: red.p, username: red.p.getUsername()});
+  assert.deepEqual([tileOf(red.p), Lobby.inQueue(red.p)], [Common.LOBBY_RETURN, false]);
 });
 
 test('a player saved in a waiting room by a server stop is back in the lobby at login, with their items', async t => {

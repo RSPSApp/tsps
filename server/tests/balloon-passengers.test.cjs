@@ -324,3 +324,248 @@ test("The last click checks the level and the chosen log supply again", async ()
     assert.equal(f.player.getAttribute(STORED).logs, change === "stock" ? 0 : 2);
   });
 });
+
+async function airborne(t, tick, { stored = false, logical = false } = {}) {
+  const f = passenger(t);
+  if (stored) {
+    f.player.setAttribute("balloon-transport:stored-logs", { logs: 2 });
+    f.player.setAttribute("balloon-transport:log-preference", "storage");
+  }
+  if (logical) f.player.setPlayerBot(true);
+  await flyOption(f);
+  await pick(f);
+  assert.equal(Travel.flying(f.player), true);
+  assert.equal(logs(f), stored ? 2 : 1);
+  h.ticks(f, tick);
+  return f;
+}
+
+function clear(f) {
+  assert.equal(Travel.flying(f.player), false);
+  assert.equal(sender(f).getSubInterfaceAt(FADE), undefined);
+  assert.notEqual(f.player.getInterfaceId(), MAP);
+}
+
+for (const [name, replace] of Object.entries(replacements)) test("Passenger yields to " + name + " before and after landing", async () => {
+  for (let tick = 0; tick < 6; tick++) await each(async (t) => {
+    const f = await airborne(t, tick);
+    const check = await replace(f, sender(f));
+    h.ticks(f, 8);
+    await check();
+    if (name !== "remount") clear(f);
+    assert.deepEqual(at(f), tick < 4 ? ENTRANA.slice(0, 2) : TAVERLEY);
+    assert.equal(logs(f), tick < 4 ? 2 : 1);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  });
+});
+
+function watchFade(t, f) {
+  const mount = t.mock.method(sender(f), "mountSubInterface");
+  return () => mount.mock.calls.filter(({ arguments: [target, group] }) => target === FADE && group === 174).length;
+}
+
+test("A normal passenger mounts the landing fade on tick five", async (t) => {
+  const f = await airborne(t, 4);
+  const fades = watchFade(t, f);
+  h.tick(f);
+  assert.equal(fades(), 1);
+  h.tick(f);
+  clear(f);
+});
+
+for (const [name, exit] of Object.entries(exits)) test("Passenger " + name + " on each flight and landing tick", async (context) => {
+  for (let tick = 0; tick < 6; tick++) await each(async (t) => {
+    const f = await airborne(t, tick);
+    const fades = watchFade(context, f);
+    exit(f);
+    h.ticks(f, 10);
+    clear(f);
+    const arrived = tick >= 4 || name === "logout" || name === "shutdown";
+    const boardings = f.messages.filter(({ text }) => /board the balloon and fly/.test(text));
+    assert.equal(boardings.length, Number(arrived), "tick " + tick);
+    if (name !== "death") assert.equal(logs(f), arrived ? 1 : 2);
+    if (["teleport", "tablet", "move"].includes(name)) assert.deepEqual(at(f), [3222, 3218]);
+    if (name === "shutdown" || name === "logout") assert.deepEqual(at(f), TAVERLEY);
+    assert.equal(fades(), 0);
+    if (name === "shutdown") {
+      assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+      const stan = h.spawn(f, 4723, [2940, 3420, 0]);
+      f.npc = stan;
+      await flyOption(f);
+    }
+  });
+});
+
+test("A later hold and fade belong to their new owner", async () => {
+  for (let tick = 0; tick < 6; tick++) await each(async (t) => {
+    const f = await airborne(t, tick);
+    const replacement = sender(f).mountSubInterface(FADE, 174, 1);
+    const movement = f.player.getMovementQueue();
+    movement.setBlockMovement(true);
+    h.ticks(f, 8);
+    assert.equal(movement.isMovementBlocked(), true);
+    assert.equal(sender(f).getSubInterfaceAt(FADE), replacement);
+    assert.equal(logs(f), tick < 4 ? 2 : 1);
+    movement.setBlockMovement(false);
+  });
+});
+
+test("A foreign fade already in place prevents payment", async (t) => {
+  const f = passenger(t);
+  await flyOption(f);
+  const replacement = sender(f).mountSubInterface(FADE, 174, 1);
+  await pick(f);
+  h.ticks(f, 8);
+  assert.equal(sender(f).getSubInterfaceAt(FADE), replacement);
+  assert.equal(logs(f), 2);
+  assert.deepEqual(at(f), ENTRANA.slice(0, 2));
+});
+
+const Storage = require("../plugins/world/balloontransport/Storage.BalloonTransport");
+
+function fillBag(f) {
+  const inventory = f.player.getInventory();
+  inventory.adds(995, 1);
+  inventory.adds(1513, inventory.getFreeSlots());
+  assert.equal(inventory.getFreeSlots(), 0);
+}
+
+function repeatCleanup(f) {
+  exits.shutdown(f);
+  exits.shutdown(f);
+  exits.logout(f);
+  h.ticks(f, 9);
+  clear(f);
+}
+
+test("A full bag sends the interrupted fare to storage once", async (t) => {
+  const f = await airborne(t, 1);
+  fillBag(f);
+  exits.sameTile(f);
+  h.tick(f);
+  assert.equal(Storage.stored(f.player, "logs"), 1);
+  repeatCleanup(f);
+  assert.equal(logs(f), 1);
+  assert.equal(Storage.stored(f.player, "logs"), 1);
+});
+
+test("A deposit during flight leaves at most 100 stored and returns the fare once", async (t) => {
+  const f = passenger(t);
+  f.player.getInventory().delete(LOG, 1);
+  f.player.setAttribute(STORED, { logs: 100 });
+  Storage.setPreference(f.player, "storage");
+  await flyOption(f);
+  await pick(f);
+  assert.equal(Storage.stored(f.player, "logs"), 99);
+  Storage.storeType(f.player, "logs");
+  assert.equal(logs(f), 0);
+  assert.equal(Storage.stored(f.player, "logs"), 100);
+  h.ticks(f, 9);
+  assert.deepEqual(at(f), ENTRANA.slice(0, 2));
+  assert.equal(Storage.stored(f.player, "logs"), 100);
+  assert.equal(logs(f), 1);
+  repeatCleanup(f);
+  assert.equal(Storage.stored(f.player, "logs"), 100);
+  assert.equal(logs(f), 1);
+});
+
+for (const exit of ["death", "logout"]) test("Full bag and crate leave one private fare on " + exit, async (t) => {
+  const f = await airborne(t, 1);
+  fillBag(f);
+  f.player.setAttribute(STORED, { logs: 100 });
+  const drop = t.mock.method(h.core.ItemOnGroundManager, "registerLocation");
+  if (exit === "logout") exits.sameTile(f);
+  exits[exit](f);
+  h.tick(f);
+  repeatCleanup(f);
+  const fares = drop.mock.calls.filter(({ arguments: [owner, item] }) => owner === f.player && item.getId() === LOG);
+  assert.equal(fares.length, 1);
+  const pile = fares[0].result;
+  assert.equal(pile.getItem().getAmount(), 1);
+  assert.equal(pile.getOwner(), f.player.getUsername());
+  assert.equal(pile.getgoesGlobal(), false);
+  assert.equal(Storage.stored(f.player, "logs"), 100);
+});
+
+test("An aborted stored fare is refunded once without affecting a second passenger", async (t) => {
+  const other = passenger(t);
+  const f = await airborne(t, 0, { stored: true });
+  assert.equal(f.player.getAttribute("balloon-transport:stored-logs").logs, 1);
+  exits.sameTile(f);
+  await flyOption(other);
+  await pick(other);
+  h.ticks(other, 8);
+  assert.deepEqual(at(other), TAVERLEY);
+  assert.equal(logs(other), 1);
+  assert.equal(f.player.getAttribute("balloon-transport:stored-logs").logs, 2);
+  assert.equal(logs(f), 2);
+  clear(f);
+  clear(other);
+});
+
+test("A passenger with a logical map only lands once", async (t) => {
+  const f = await airborne(t, 0, { logical: true });
+  assert.equal(sender(f).getSubInterfaceAt(MAIN), undefined);
+  await pick(f);
+  h.ticks(f, 8);
+  clear(f);
+  assert.deepEqual(at(f), TAVERLEY);
+  assert.equal(logs(f), 1);
+});
+
+test("The flight holds clicks until arrival and ignores duplicate map picks", async () => {
+  for (let tick = 0; tick < 4; tick++) await each(async (t) => {
+    const f = await airborne(t, tick);
+    equip(f);
+    const map = sender(f).getSubInterfaceAt(MAIN), overlay = sender(f).getSubInterfaceAt(FADE);
+    const before = f.player.isRunningReturn();
+    await pick(f);
+    for (const packet of [...Object.values(clicks(f)), widget(161, 62), { type: "emote", index: 0, loop: false }]) {
+      await send(f, packet);
+      assert.equal(sender(f).getSubInterfaceAt(MAIN), map, packet.type);
+      assert.equal(sender(f).getSubInterfaceAt(FADE), overlay);
+      assert.equal(f.player.isRunningReturn(), before);
+      assert.equal(f.player.isTeleportingReturn(), false);
+    }
+    h.ticks(f, 8);
+    clear(f);
+    assert.deepEqual(at(f), TAVERLEY);
+    assert.equal(logs(f), 1);
+  });
+});
+
+test("An early close on arrival cannot put the fade back or charge again", async (t) => {
+  const f = await airborne(t, 4);
+  const fades = watchFade(t, f);
+  await send(f, { type: "interface_close" });
+  h.ticks(f, 6);
+  clear(f);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(fades(), 0);
+  assert.deepEqual(at(f), TAVERLEY);
+  assert.equal(logs(f), 1);
+  f.npc = h.spawn(f, 4723, [2940, 3420, 0]);
+  await flyOption(f);
+});
+
+test("A teleport owns busy through the handoff and a later health bar stays usable", async () => {
+  const { encodeVarbit } = require("../dist/net/protocol/ClientProtocol");
+  for (let tick = 0; tick < 6; tick++) await each(async (t) => {
+    const f = await airborne(t, tick), { player } = f;
+    const session = player.getSession(), packets = [], sendPacket = session.sendClientPacket.bind(session);
+    session.sendClientPacket = (packet) => { packets.push(packet); return sendPacket(packet); };
+    const values = () => packets.flatMap((p) => [0, 1].filter((v) => p.equals(encodeVarbit(12393, v))));
+    exits.teleport(f);
+    h.tick(f);
+    assert.deepEqual(values(), [1]);
+    h.ticks(f, 7);
+    assert.deepEqual(values(), [1, 0]);
+  });
+  for (const tick of [0, 4, 5]) await each(async (t) => {
+    const f = await airborne(t, tick), { player } = f;
+    h.PM.emitCustomEvent("boss-hud:show", { player, npcId: 123, current: 88, maximum: 99 });
+    h.ticks(f, 8);
+    h.PM.emitCustomEvent("boss-hud:update", { player, current: 77 });
+    assert.equal(sender(f).getVarbit(6099), 77);
+  });
+});

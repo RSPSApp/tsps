@@ -1,0 +1,15 @@
+{
+  "item": "World, NPCs & transport/Balloon transport",
+  "note": "2026-12-29, branch fix/balloon-transport-rsprox-parity: Before landing, cancellation tries the paid source first, then inventory if storage was full or storage (100 per type) if the bag was full. If both are full, the fare drops at the passenger's feet for the owner alone. Cancellation releases only its own movement hold, map and fade. After landing the fare stands. Valid logout and server stop still land the passenger. Interruption behavior is inferred (no public recording found). Verified by server/tests/balloon-passengers.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "handle-world-state-edge-cases",
+        "notes": "Passenger cancellation, logout and called-off shutdown are server safeguards. No live interruption evidence is claimed.",
+        "uncovered": [
+          "Verify interruption, logout, relog, replacement windows and fare recovery during repeat passenger journeys against live."
+        ]
+      }
+    ]
+  }
+}

@@ -11,7 +11,7 @@
  * (human_rubber_chicken_ready, golden_tench_ready). They attack monsters with it too. No recording shows either attack.
  *
  * Not done: the chicken's fumble, whose chance no source gives. Slot 5 is Recruit here (Clans.plugin.js), so that comes
- * back when the weapon goes.
+ * back when the weapon goes, unless a snowball is taking the slot (Pelt.HolidayToys.js).
  */
 const WHACK_SLOT = 5;
 const WHACK_DELAY = 30;
@@ -27,11 +27,17 @@ function wields(player) {
   return weapons.has(player.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId?.());
 }
 
+function wieldsSnowball(player) {
+  const id = core.CacheDefinitions.getObjId("gublinch_snowball");
+  return id != null && player.getEquipment()?.get(core.Equipment.WEAPON_SLOT)?.getId?.() === id;
+}
+
 function showOption(player) {
   const worn = wields(player);
   if (worn === whacking.has(player)) return;
   if (worn) whacking.add(player);
   else whacking.delete(player);
+  if (!worn && wieldsSnowball(player)) return;
   player.getPacketSender().sendPlayerOption(WHACK_SLOT, worn ? "Whack" : "Recruit", false);
 }
 

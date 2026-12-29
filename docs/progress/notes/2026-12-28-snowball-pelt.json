@@ -1,0 +1,83 @@
+{
+  "item": "Holiday & seasonal events/Holiday reward items",
+  "note": "2026-12-28, branch cursor/snowball-pelting-4dda: a wielded snowball pelts another player. Outside PvP, Pelt is the priority option on slot 5 once a snowball is wielded; Recruit stays until then and comes back after the last ball, and changing between a Whack weapon and a snowball lets only the incoming option write the slot. A second bootstrap resends Pelt. The throw uses sequence 5063, spotanim 860, projectile 861 and area sound 2708 (rsprox 229/2392 ticks 526-577). A hit plays the target's own block, including human_shield_defence 1156 (rsprox.com 895a5b0defb74ee892310b77cafecab6 tick 4997) or human_unarmedblock 424 (rsprox.com 906d6a4b1d644dd2bb7e1dbba6ad3cf2 tick 794), with impact spotanim 862 and sound 3292. A miss lands on one of the eight tiles beside the target, with splash 858 and sound 3295 (rsprox.com 6366d6da84db489b8ef6bed2074c1e25 ticks 1938, 1948, 1958 and 1968: target on (3169, 3491), misses on (3170, 3492), (3168, 3491), (3168, 3490) and (3170, 3491); b3eefa68d8784f479bce7777e1decbe7 tick 4199 lands on (3163, 3486) beside a player on (3163, 3485); babfd30feea449b28afc486f74586d88 tick 16910 lands on (3169, 3487) beside a player on (3170, 3488)). A hit on someone seated on a POH chair or a workbench stool skips the flinch and leaves them seated. One Pelt repeats every 5 ticks until the thrower walks or does another action. Castle Wars match refusal is still missing. Verified by server/tests/holiday-toys.test.cjs, server/tests/construction-poh-sitting.test.cjs and server/tests/construction-workbench-shared-stool.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "snowball-pelt",
+        "name": "Pelt another player with a snowball",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6366d6da84db489b8ef6bed2074c1e25",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 444",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Misses land on a tile beside the target: (3169, 3491) to (3170, 3492), (3168, 3491), (3168, 3490) and (3170, 3491) (t1938, t1948, t1958, t1968)."
+            ]
+          },
+          {
+            "id": "rsprox.com:b3eefa68d8784f479bce7777e1decbe7",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-09",
+            "worldActivity": "normal world 424",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A miss lands on (3163, 3486) beside a player on (3163, 3485) (t4199)."
+            ]
+          },
+          {
+            "id": "rsprox.com:babfd30feea449b28afc486f74586d88",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 371",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A miss lands on (3169, 3487) beside a player on (3170, 3488) (t16910)."
+            ]
+          },
+          {
+            "id": "rsprox.com:895a5b0defb74ee892310b77cafecab6",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 564",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A hit plays human_shield_defence 1156 (t4997)."
+            ]
+          },
+          {
+            "id": "rsprox.com:906d6a4b1d644dd2bb7e1dbba6ad3cf2",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 387",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A hit plays human_unarmedblock 424 (t794)."
+            ]
+          }
+        ],
+        "notes": "The throw packets also follow rsprox.net 2392. Slot 5 ownership matches Clans Recruit and WhackWeapons.",
+        "uncovered": [
+          "Castle Wars match refusal: Wiki says snowballs cannot be thrown during a match.",
+          "rsprox.com 8ed5e631d67b4b98b56d3bac56626bd0 ticks 93 and 97 land the miss splash on (3160, 3488); those ticks do not show the target's tile."
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/plugins/items/holidaytoys/Pelt.HolidayToys.js",
+    "server/plugins/items/WhackWeapons.plugin.js",
+    "server/plugins/skills/construction/House.Construction.js",
+    "server/tests/holiday-toys.test.cjs",
+    "server/tests/construction-poh-sitting.test.cjs",
+    "server/tests/construction-workbench-shared-stool.test.cjs"
+  ]
+}

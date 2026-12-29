@@ -262,6 +262,48 @@ test("a later exactmove drops an ordinary loc click; the click that stood the pl
   assert.ok(seated.p.getLocation().getDistance(seatedTable.getLocation()) <= 1, "and walked to the table");
 });
 
+test("a snowball hit does not stand someone up from a POH chair", (t) => {
+  const Pelt = require("../plugins/items/holidaytoys/Pelt.HolidayToys.js");
+  const who = actor(t, { parlour: { CHAIR_1: "OAK_CHAIR" } });
+  Object.assign(who.p.getAttribute("construction:house"), { owned: true, location: 1, style: 0, locked: false });
+  const chair = seatOf(who.house, "OAK_CHAIR");
+  who.p.moveTo(frontOf(chair, "parlour"));
+  who.p.setNeedsPlacement(false);
+  sit(who, chair);
+  settle(who);
+  const ready = who.p.getSkillAnimation();
+  assert.ok(House.isSittingOnChair(who.p), "seated on the chair");
+
+  const guestChannel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const guest = new Player(new PlayerSession(guestChannel));
+  guest.setUsername("pohsnowguest");
+  guest.setAttribute("bot-skip-persistence", true);
+  guest.setLongUsername(core.Misc.stringToLongBigInt(guest.getUsername()));
+  guest.setLocation(who.p.getLocation().transform(-3, 0));
+  guest.setNeedsPlacement(false);
+  assert.equal(core.World.getPlayers().add(guest), true);
+  t.after(() => {
+    try { House.releaseHouse(guest, true); } finally { core.World.getPlayers().remove(guest); }
+    core.TaskManager.cancelTasks(guest);
+  });
+  assert.equal(House.canVisitHouse(guest, who.house), true);
+  House.visitHouse(guest, who.p.getUsername(), 1);
+  assert.equal(House.houseFor(guest), who.house);
+  Pelt.register(PM.createApi("PeltSitTest"));
+  Pelt.setSittingOnChairCheck(House.isSittingOnChair);
+  guest.setRegistered(true);
+  guest.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(C.getObjId("gublinch_snowball"), 3));
+  t.mock.method(Math, "random", () => 0);
+  const flinch = [];
+  t.mock.method(who.p, "performAnimation", (animation) => { flinch.push(animation.getId()); });
+  Pelt._test.throwAt(guest, who.p);
+  assert.deepEqual(flinch, [], "no block flinch while seated");
+  tick(who);
+  assert.ok(House.isSittingOnChair(who.p), "still seated after processChair");
+  assert.equal(who.p.getSkillAnimation(), ready, "ready pose unchanged");
+  assert.ok(who.p.getLocation().equals(chair.getLocation()), "still on the chair tile");
+});
+
 test("a guest sees the occupied chair hidden, including on enter and redraw, and Sit-on is refused", (t) => {
   const who = actor(t, { parlour: { CHAIR_1: "OAK_CHAIR" } });
   Object.assign(who.p.getAttribute("construction:house"), { owned: true, location: 1, style: 0, locked: false });

@@ -394,7 +394,7 @@ still be true when such a tool has already returned.
 **There are no hidden reads and no debt.** A script has `sdk` and nothing else: no `withHidden`, no server access, no event bus
 (`on`/`every`). The facts a client could not know (`PLAN_READS` in `Reads.PlayerSdk.js`: is that player a bot, which instance, the
 server's events) can be read only by the plan's side (the bots host,
-`plugins/bots/Briefing.Bots.js`, through `planView()`), which writes the script's **briefing** (below). `tests/player-sdk-surface.test.cjs`
+`plugins/bots/Briefing.Bots.js`), which writes the script's **briefing** (below). `tests/player-sdk-surface.test.cjs`
 fails on any script that names a plan read, imports the reads module or touches the event bus.
 
 **The briefing is the last resort, not a convenience.** A new script declares no `briefing` unless it needs a fact no client could ever see (today only the plan's bot roster). Before adding a field ask *"could the script read this from `sdk`, or remember it from what it saw (chat, shouts, hitsplats, nearby locs)?"*; if yes, do that instead. Scripts that once had briefing fields now read the game as a player does. A field is added only with a registered reason (`FIELDS`), and a reviewer should reject one that is a convenience.

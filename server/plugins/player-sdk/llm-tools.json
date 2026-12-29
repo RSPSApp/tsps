@@ -331,7 +331,7 @@
   },
   "actions_skipTutorial": {
     "signature": "sdk.client.actions.skipTutorial({ randomizeAppearance = true } = {})",
-    "description": "Make a new character's first steps: accept a random design if the designer is open.",
+    "description": "Make a new character's first steps: keep its own name on the Set display name screen, then accept a random design if the designer is open.",
     "section": "Getting about"
   },
   "actions_smithAtAnvil": {
@@ -656,12 +656,12 @@
   },
   "queries_onCooldown": {
     "signature": "sdk.client.queries.onCooldown(handle, kind)",
-    "description": "Whether an action of this kind was just done and cannot be repeated yet, from what the client saw: \"food\" and \"potion\" (an item left the inventory under the eating animation within 3 ticks; a potion is an item named with its dose), \"stun\" (the \"You've been stunned!\" line within 5 ticks).",
+    "description": "Whether an action of this kind was just done and cannot be repeated yet, from what the client saw: \"food\" and \"potion\" (an item left the inventory under the eating animation, and a click now would still come within its 3 ticks; a potion is an item named with its dose), \"stun\" (the \"You've been stunned!\" line within 5 ticks).",
     "section": "queries"
   },
   "queries_planSail": {
     "signature": "sdk.client.queries.planSail(x, y, { tolerance = 2 } = {})",
-    "description": "A route over open water from the boat this player is aboard to within `tolerance` tiles of (x, y), the whole hull kept off the land (a wider berth first, a narrower one where a channel needs it; SeaRoutes.PlayerSdk.js): `{ result: \"planned\", waypoints: [{ x, y }], length, clearance }`, `{ result: \"no-route\", reason }` or `{ result: \"not-aboard\" }`. actions.sailTo steers along it. It keeps out of reefs, storms and the sea's other hazards, as the map draws them, unless no other way is found.",
+    "description": "A route over open water from the boat this player is aboard to within `tolerance` tiles of (x, y), the whole hull kept off the land (a wider berth first, a narrower one where a channel needs it; SeaRoutes.PlayerSdk.js): `{ result: \"planned\", waypoints: [{ x, y }], length, clearance }`, `{ result: \"no-route\", reason }` or `{ result: \"not-aboard\" }`. actions.sailTo steers along it. It keeps out of reefs, storms and the sea's other hazards, as the map draws them, unless no other way is found, and goes round the places where aggressive sea creatures live when that is not far longer.",
     "section": "queries"
   },
   "queries_planTravel": {
@@ -686,7 +686,7 @@
   },
   "queries_questStates": {
     "signature": "sdk.client.queries.questStates(query = {})",
-    "description": "The quest list and its overviews: `{ name, state, members, difficulty, requirements, startNpc, start }` per quest. `state` is \"not_started\", \"in_progress\" or \"complete\" (the quest's var as sent, against the cache row's states); `requirements` (`skills` by name, `quests` by name, `questPoints`, `combat`) is in `unmetRequirements`' shape; `start` is the overview's \"Show on Map\" point. `query`: `name` (one quest), `state` (only quests in it).",
+    "description": "The quest list and its overviews: `{ name, state, members, difficulty, requirements, startNpc, start }` per quest. `state` is \"not_started\", \"in_progress\" or \"complete\" (the quest's var as sent, against the cache row's states); `requirements` (`skills` by name, `quests` by name, `questPoints`, `combat`) is in `unmetRequirements`' shape, without Defence levels on the permanent Deadman world; `start` is the overview's \"Show on Map\" point. `query`: `name` (one quest), `state` (only quests in it).",
     "section": "queries"
   },
   "queries_routeExists": {
@@ -1011,7 +1011,7 @@
   },
   "read_getNearbyNpcs": {
     "signature": "sdk.client.read.getNearbyNpcs({ radius = DEFAULT_RADIUS, ships = false } = {})",
-    "description": "NPCs the player can see within `radius` tiles: index, id, shownId (the form a multi-NPC is drawn in), name, position, options, health. `ships`: those on other ships' decks too, each with `sea`, the tile it is over (x and y stay the deck's).",
+    "description": "NPCs the player can see within `radius` tiles: index, id, shownId (the form a multi-NPC is drawn in), name, position, options, health, the bars over it (`bars`: id, percent; a boss's countdown is one). `ships`: those on other ships' decks too, each with `sea`, the tile it is over (x and y stay the deck's).",
     "section": "read"
   },
   "read_getNearbyPlayers": {
@@ -1036,7 +1036,7 @@
   },
   "read_getProjectiles": {
     "signature": "sdk.client.read.getProjectiles({ sinceTick = this.tick() - 10 } = {})",
-    "description": "Projectiles sent to this client, newest last; `sinceTick` keeps the recent ones.",
+    "description": "Projectiles sent to this client, newest last: id, from, to, `speed` (the client cycles, 30 a tick, from `tick` to its landing) and `target`, who it flies at (`index`, `player`: a player or an NPC), or null for a tile. `sinceTick` keeps the recent ones.",
     "section": "read"
   },
   "read_getPrompt": {
@@ -1439,6 +1439,11 @@
     "description": "Turn autocast off through the combat tab's autocast selector (one click).",
     "section": "write"
   },
+  "write_bankConsume": {
+    "signature": "sdk.client.write.bankConsume(slot)",
+    "description": "Eat or Drink an inventory slot from the open bank's side panel: the bank stays open.",
+    "section": "write"
+  },
   "write_bankDeposit": {
     "signature": "sdk.client.write.bankDeposit(slot, amount = 1)",
     "description": "Deposit an inventory slot into the bank.",
@@ -1452,6 +1457,11 @@
   "write_bankDepositInventory": {
     "signature": "sdk.client.write.bankDepositInventory()",
     "description": "Click Deposit inventory in the bank.",
+    "section": "write"
+  },
+  "write_bankUnequip": {
+    "signature": "sdk.client.write.bankUnequip(equipmentSlot)",
+    "description": "Remove a worn item from the open bank's worn items panel: the bank stays open.",
     "section": "write"
   },
   "write_bankWear": {
@@ -1552,6 +1562,11 @@
   "write_examineObject": {
     "signature": "sdk.client.write.examineObject(id)",
     "description": "Click Examine on a map object by its id.",
+    "section": "write"
+  },
+  "write_examineWorldEntity": {
+    "signature": "sdk.client.write.examineWorldEntity(id)",
+    "description": "Click Examine on a ship by its config id.",
     "section": "write"
   },
   "write_face": {
@@ -1811,7 +1826,7 @@
   },
   "write_worldEntityOption": {
     "signature": "sdk.client.write.worldEntityOption(index, clickType = 1)",
-    "description": "Click an option on a world entity (a ship) by index.",
+    "description": "Click an option (1-5) on a world entity (a ship) by index.",
     "section": "write"
   }
 }

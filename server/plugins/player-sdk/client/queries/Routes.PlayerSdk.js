@@ -196,17 +196,6 @@ class SdkQueriesRoutes {
     return { minX, minY, rows: Array.from({ length: maxY - minY + 1 }, (_, i) => row(minY + i)) };
   }
 
-  /**
-   * The open water inside a box, for a script that steers its own way (a race round marks): `{ minX, minY, rows }`, one text a row from
-   * `minY` up, "~" where a hull may lie and "#" where it may not. A box is `{ minX, maxX, minY, maxY }`, at most 512 tiles a side.
-   */
-  seaMap({ minX, maxX, minY, maxY }) {
-    if (maxX - minX >= SEA_MAP_SIDE || maxY - minY >= SEA_MAP_SIDE) throw new RangeError(`seaMap takes a box of at most ${SEA_MAP_SIDE} tiles a side`);
-    const { BoatManager } = this.core;
-    const row = (y) => Array.from({ length: maxX - minX + 1 }, (_, i) => (BoatManager.isSailable(minX + i, y, 0) ? "~" : "#")).join("");
-    return { minX, minY, rows: Array.from({ length: maxY - minY + 1 }, (_, i) => row(minY + i)) };
-  }
-
   /** Whether walkTo is avoiding the door on this tile (one that would not open). */
   isDoorTemporarilyBlocked(x, y, z) {
     const until = this.blockedDoors.get(`${x},${y},${z}`);

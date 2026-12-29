@@ -1,0 +1,5 @@
+{
+  "item": "World, NPCs & transport/NPC spawns",
+  "note": "2026-12-30, branch fix/brimhaven-dungeon-duplicates: removes 26 Brimhaven Dungeon spawns (fire giants, greater demons, baby green dragons) listed on plane 1, inside solid rock, under the 26 that stand on the same tiles on plane 2. Verified by server/tests/duplicate-and-missing-spawns.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": ["server/tests/duplicate-and-missing-spawns.test.cjs"]
+}

@@ -273,6 +273,7 @@ const REASONS = Object.freeze({
   "read.getPrayerState": "packets: the prayer varbits the server sent (ClientView) and the head icons on the client scene",
   "read.getProjectiles": "packets: the map, hint, projectile, graphic and event packets (ClientView)",
   "read.getPrompt": "packets: the interface mount, widget text, item and script packets (ClientView widgets)",
+  "read.getChatChannel": "packets: the friends chat packet (ClientView chatChannel)",
   "read.getClan": "packets: the clan settings and clan channel packets, full and delta (ClientView clans)",
   "read.getShop": "packets: the interface mount, widget text, item and script packets (ClientView widgets)",
   "read.getSkill": "packets: the skill levels and xp the server sent (ClientView skills)",

@@ -148,7 +148,7 @@ component from the cache's layout, All of them), `craftJewelry`, `enchantItem`, 
 An action that uses, drops, casts on or offers an inventory item (`dropItem`, `useItemOnLoc`, `useItemOnNpc`, `useItemOnItem`, `enchantItem`,
 `offerTradeItems`, the skills above) also takes a string as the item's whole name: `dropItem("Logs")` leaves Oak logs alone, and a RegExp
 is for anything wider. `equipItem` and `eatFood` try the whole name first, then a name that contains it ("Prayer potion" for any dose).
-Groups: `sdk.client.read.getClan(clanType)` (the clan packets: 0 your clan, 1 your Group Ironman group, 2 a guest clan),
+Groups: `sdk.client.read.getChatChannel()` (the chat-channel's tab: its name, owner and members), `sdk.client.read.getClan(clanType)` (the clan packets: 0 your clan, 1 your Group Ironman group, 2 a guest clan),
 `sdk.client.queries.getGroup()` (the group as its tab draws it: leader, who is online, prestige, Hardcore lives) and
 `sdk.client.queries.accountMode()` (the ironman varbit). Group chat arrives in `getChat` as type `clan` with the group's `channel`.
 Trade: `tradeWith`, `offerTradeItems`, `acceptTrade`, `declineTrade`, `trade` (a whole

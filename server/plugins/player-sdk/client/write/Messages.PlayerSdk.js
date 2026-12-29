@@ -96,9 +96,11 @@ function groundItemOption(itemId, x, y, option = "Take") {
 }
 
 /** A player menu option: by name (Attack, Trade with, Follow) or by its 1-based slot. */
-function playerOption(index, option) {
-  const slot = typeof option === "number" ? option : PLAYER_OPTIONS[lower(option)];
-  if (!slot) throw new Error(`No player option "${option}"; use Attack, Trade with, Follow or a slot 1-8`);
+/** `offered` (slot to name) is what the server put on this client's player menu: Challenge, Fight... */
+function playerOption(index, option, offered = new Map()) {
+  const slot = typeof option === "number" ? option
+    : PLAYER_OPTIONS[lower(option)] ?? [...offered].find(([, name]) => name && lower(name) === lower(option))?.[0];
+  if (!slot) throw new Error(`No player option "${option}"; use Attack, Trade with, Follow, another option the menu shows here, or a slot 1-8`);
   return { type: "player_option", index, option: slot };
 }
 

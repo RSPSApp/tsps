@@ -10,7 +10,7 @@
  *   the pad's nine tiles; at 13 the teleport, each player to a tile of the destination's pad.
  *   Tele Blocked players stay behind.
  * - Set Destination (after the hard Wilderness Diary) opens the menu (187) listing the six by
- *   level; the choice is varbit wilderness_portal_choice (1-6), saved with the player.
+ *   level. Save the menu row and send the stone number in wilderness_portal_choice.
  * - Whoever has logged out or left the pad by the teleport stays. A shutdown puts glowing stones
  *   back and ends every activation, so none is left going.
  * - The superior garden's obelisk (data `house`, rsprox recording 2884) takes only its user, to a
@@ -153,7 +153,7 @@ function randomTile(obelisk) {
 // 3930 t319-321 and 3931 t607-609: the travellers animate with the nine portal graphics.
 // Membership at landing still comes from the pad, so a step off never carries the player.
 function showPortal(player) {
-  const effect = { serial: player.getTeleportSerial?.(), starts: player.getTeleportStarts?.() };
+  const effect = snapshot(player);
   holdBusy(player, effect);
   effect.animation = playPortal(player);
   return effect;
@@ -212,7 +212,7 @@ function activate(player, index, to, chosen) {
     try {
       for (const traveller of core.World.getPlayers()) {
         const effect = activation.effects?.get(traveller);
-        if (effect && (effect.serial !== traveller.getTeleportSerial?.() || effect.starts !== traveller.getTeleportStarts?.())) continue;
+        if (effect && !stillHere(traveller, effect)) continue;
         carry(traveller, obelisk, data.obelisks[to], chosen);
       }
     } finally {
@@ -283,12 +283,9 @@ function teleportToDestination(event) {
 
 /** Both obelisk menus belong to the player, tile and exact window that opened them. */
 function watch(player, group, travel = {}) {
-  const sender = player.getPacketSender();
   const attempt = {
     ...travel, group, firstTick: true, tile: player.getLocation().clone(), area: player.getPrivateArea?.(),
-    serial: player.getTeleportSerial?.(), starts: player.getTeleportStarts?.(),
-    mount: sender.getSubInterfaceAt?.(MAIN_MODAL), chat: sender.getSubInterfaceAt?.(CHATBOX_MODAL),
-    opens: sender.getInterruptibleInterfaceOpens?.(), windows: player.getInterfaceOpens?.(),
+    ...snapshot(player),
   };
   pending.set(player, attempt);
   const { Task, TaskManager } = core;
@@ -330,20 +327,33 @@ function retire(player, restoreInput = false) {
   player.setInterfaceId(-1);
 }
 
+function snapshot(player) {
+  const sender = player.getPacketSender();
+  return {
+    serial: player.getTeleportSerial?.(), starts: player.getTeleportStarts?.(),
+    windows: player.getInterfaceOpens?.(), opens: sender.getInterruptibleInterfaceOpens?.(),
+    mount: sender.getSubInterfaceAt?.(MAIN_MODAL), chat: sender.getSubInterfaceAt?.(CHATBOX_MODAL),
+  };
+}
+
+function stillHere(player, attempt) {
+  const sender = player.getPacketSender();
+  return player.getTeleportSerial?.() === attempt.serial && player.getTeleportStarts?.() === attempt.starts
+    && sender.getSubInterfaceAt?.(MAIN_MODAL) === attempt.mount && sender.getSubInterfaceAt?.(CHATBOX_MODAL) === attempt.chat
+    && sender.getInterruptibleInterfaceOpens?.() === attempt.opens && player.getInterfaceOpens?.() === attempt.windows
+    && !player.getEnteredAmountAction?.() && !player.getEnteredSyntaxAction?.();
+}
+
 function current(player, group) {
   const attempt = pending.get(player);
   if (!attempt || attempt.group !== group) return null;
-  const sender = player.getPacketSender();
   if (group === IN_TRANSIT && player.getMovementQueue().getBlockMovementGeneration() !== attempt.hold) {
     retire(player);
     return null;
   }
   if (available(player) && owns(player, attempt) && !isTeleblocked(player)
       && attempt.tile.equals(player.getLocation()) && player.getPrivateArea?.() === attempt.area
-      && player.getTeleportSerial?.() === attempt.serial && player.getTeleportStarts?.() === attempt.starts
-      && sender.getSubInterfaceAt?.(CHATBOX_MODAL) === attempt.chat
-      && sender.getInterruptibleInterfaceOpens?.() === attempt.opens && player.getInterfaceOpens?.() === attempt.windows
-      && !player.getEnteredAmountAction?.() && !player.getEnteredSyntaxAction?.()) return attempt;
+      && stillHere(player, attempt)) return attempt;
   retire(player);
   return null;
 }

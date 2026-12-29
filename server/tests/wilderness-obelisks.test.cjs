@@ -250,6 +250,7 @@ test("the portal animates each traveller at 11 and clears only its own effects a
     return p;
   }
   const stays = rider(), stepsOff = rider(), blocked = rider(), moved = rider();
+  const covered = rider();
   const busy = (p) => p.getPacketSender().getVarbit(12393);
   T.activate(stays, 0, 1, true);
   tick(10);
@@ -259,6 +260,9 @@ test("the portal animates each traveller at 11 and clears only its own effects a
     assert.equal(busy(p), 1);
     assert.equal(p.getAnimation().getId(), 3945);
   }
+  const modal = (161 << 16) | 16;
+  covered.getPacketSender().sendSubInterface(modal, 187, 0);
+  const replacement = covered.getPacketSender().getSubInterfaceAt(modal);
   stepsOff.setLocation(new core.Location(3154, 3620, 0));
   stepsOff.performAnimation(new core.Animation(828, core.Priority.HIGH));
   stepsOff.getPacketSender().sendVarbit(12393, 1);
@@ -278,6 +282,9 @@ test("the portal animates each traveller at 11 and clears only its own effects a
   assert.equal(busy(blocked), 1);
   for (const p of [stepsOff, blocked, moved]) assert.equal(p.getLocation().getY(), 3620);
   assert.equal(busy(moved), 0);
+  assert.equal(covered.getLocation().getY(), 3620);
+  assert.equal(covered.getPacketSender().getSubInterfaceAt(modal), replacement);
+  assert.equal(busy(covered), 0);
 });
 
 test("the saved menu row and client stone number use different orders", () => {

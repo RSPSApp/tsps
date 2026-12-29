@@ -8890,6 +8890,10 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         boxes.box(player, "There's nothing more to find here."); // rsprox 4288 tick 14901
         return;
       }
+      if (inventory.getFreeSlots() < 1) {
+        player.sendMessage(NO_ROOM);
+        return;
+      }
       inventory.adds(HUNT_ITEMS.dustyBook, 1);
       boxes.box(player, "The bookshelf contains a number of dusty looking books, one of which catches your eye. You take the book from the shelf.", [HUNT_ITEMS.dustyBook]); // p1 line 92550
       return;

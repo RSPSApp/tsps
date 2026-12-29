@@ -20,6 +20,7 @@
  * thoughts; a wrong one ends it: "That is not the right greeting." and the penguin's refusal. The third right move
  * clears both varbits and the penguin talks.
  */
+const { restoreSideTabs } = require("../QuestScenes");
 const SUIT_REACH = 20; // ours: no capture measured it; the spell broke 28 tiles from Larry at Lumbridge (t1663)
 const TRANSFORM_TICKS = 7;
 const DETRANSFORM_TICKS = 3;
@@ -90,8 +91,7 @@ module.exports = function createSuit(api, ids, state, hooks = {}) {
       sender.closeSubInterface((161 << 16) | 82);
       return;
     }
-    sender.sendTabInterface(88, IF.EMOTES).sendGameframeTabSetup(IF.EMOTES);
-    sender.sendTabInterface(6, player.getSpellbook().getInterfaceId());
+    restoreSideTabs(player, [88, 82], api);
   }
 
   function later(player, ticks, run) {

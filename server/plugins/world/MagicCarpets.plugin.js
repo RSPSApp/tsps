@@ -17,6 +17,7 @@
  * Diary). Rogue Trader's discount (100 coins, 75 with the ring) follows its 914 varbit, and both paid titles are recorded with
  * it (1003246 t1364, t3717); the "not enough coins" message is this server's wording. The discount is asked of plugins/npcs/RogueTrader.plugin.js by the "rogue-trader:cheap-flights" event.
  */
+const { restoreSideTabs } = require("../quests/QuestScenes");
 const DATA = require("./data/magic-carpets.json");
 const { maySetOff, tileOf, placeOf } = require("./LastClick");
 
@@ -51,7 +52,6 @@ const COMBAT_TAB = 76;
 const MAGIC_TAB = 82;
 /** Tabs live closes for the flight, with the group each one gets back: stats, journal, inventory, worn, prayer, settings, emotes. */
 const HIDDEN_TABS = [[77, 320], [78, 629], [79, 149], [80, 387], [81, 541], [87, 116], [88, 216]];
-const COMBAT_INTERFACE = 593;
 const SIDEBUTTON_SWITCH_SCRIPT = 915;
 /** toplevel_sidebutton_switch arguments live sends on take-off and on landing. */
 const TAKEOFF_TAB = 9;
@@ -224,15 +224,8 @@ function hideTabs(player) {
 }
 
 function restoreTabs(player) {
-  const sender = player.getPacketSender();
-  sender.sendTabInterface(0, COMBAT_INTERFACE);
-  // A re-mounted combat tab starts from its cache text; live writes "Category: <name>" back on it.
-  core.WeaponInterfaceManager.sendCategoryText(player);
-  sender.sendTabInterface(6, player.getSpellbook().getInterfaceId());
-  for (const [slot, group] of HIDDEN_TABS) sender.sendTabInterface(slot, group);
-  player.getInventory().refreshItems();
-  player.getEquipment().refreshItems();
-  sender.sendClientScript(SIDEBUTTON_SWITCH_SCRIPT, LANDING_TAB);
+  restoreSideTabs(player, [COMBAT_TAB, MAGIC_TAB, ...HIDDEN_TABS.map(([slot]) => slot)], pluginApi);
+  player.getPacketSender().sendClientScript(SIDEBUTTON_SWITCH_SCRIPT, LANDING_TAB);
 }
 
 /**

@@ -103293,7 +103293,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [],
-                "notes": "Claw weapons now refuse to equip while a crab claw (7537) is worn on the hands, with the Wiki's line \"You need to remove your claw first.\"; implemented 2026-12-29 and verified by server/tests/crab-claw-refusal.test.cjs through the real equip path. The reverse direction (crab claw over wielded claws) is not stated on the Wiki page and is not refused."
+                "notes": "Claw weapons refuse to equip while a crab claw (7537) is worn on the hands (\"You need to remove your claw first.\"), and the crab claw refuses while claw weapons are wielded (\"You need to remove your claws first.\"); implemented 2026-12-29 and verified by server/tests/crab-claw-refusal.test.cjs through the real equip path."
               }
             ]
           }

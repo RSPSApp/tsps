@@ -93,9 +93,21 @@ test("claw weapons refuse while a crab claw is worn, with the Wiki line", () => 
       try {
         const bareSkills = bare.getSkillManager();
         for (const skill of core.Skill.values()) { bareSkills.setMaxLevels(skill, 99, false); bareSkills.setCurrentLevels(skill, 99, false); }
-        bare.getInventory().add(new core.Item(13652, 1));
-        EquipPacketListener.equip(bare, 13652, 0, 3214);
-        assert.equal(bare.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId?.(), 13652, "dragon claws equip with bare hands");
+        const bareSent = [];
+        const bareSender = bare.getPacketSender();
+        const bareOriginal = bareSender.sendMessage.bind(bareSender);
+        bareSender.sendMessage = (message) => { bareSent.push(message); return bareOriginal(message); };
+        try {
+          bare.getInventory().add(new core.Item(13652, 1));
+          EquipPacketListener.equip(bare, 13652, 0, 3214);
+          assert.equal(bare.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getId?.(), 13652, "dragon claws equip with bare hands");
+          bare.getInventory().add(new core.Item(core.ItemIdentifiers.CRAB_CLAW, 1));
+          EquipPacketListener.equip(bare, core.ItemIdentifiers.CRAB_CLAW, bare.getInventory().getSlotForItemId(core.ItemIdentifiers.CRAB_CLAW), 3214);
+          assert.notEqual(bare.getEquipment().get(core.Equipment.HANDS_SLOT)?.getId?.(), core.ItemIdentifiers.CRAB_CLAW, "crab claw refused over wielded claws");
+          assert.ok(bareSent.includes("You need to remove your claws first."), "reverse Wiki refusal line sent");
+        } finally {
+          bareSender.sendMessage = bareOriginal;
+        }
       } finally {
         bare.setRegistered(false);
         core.World.getPlayers().remove(bare);

@@ -65,6 +65,7 @@ const NPC = Object.freeze({
   TYRAS_GUARD: 3434, // regicide_tyras_guard, in the camp
   TENT_GUARD: 3436, // regicide_tyras_camp_tent_guard
   HINING: 3437, // regicide_general_hining
+  QUARTERMASTER: 3438, // regicidegeneralshopkeeper
   LAZY_GUARD: 1114, // regicide_tyras_lazy_guard, by the catapult (shown as 8762)
   CHEMIST: 1146,
   ARIANWYN: 3432, // regicide_good_elf3

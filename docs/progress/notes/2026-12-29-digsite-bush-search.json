@@ -1,0 +1,30 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-29, branch fix/bush-cupboard-search: the Digsite's ordinary bush (digsitebush 2357 at 3329,3420) now answers Search as recorded: the search animation (832) with \"You search the bush...You find nothing of interest.\" — instead of doing nothing. It is a fallback in ScenerySearch behind any handler of its own; the sample bush (2358) remains the teddy bush in Finds.DigSite.js, and the other Bush locs carry no options. Verified by server/tests/scenery-search-bush.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/ScenerySearch.plugin.js",
+    "server/tests/scenery-search-bush.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "232/3228",
+            "visibility": "local",
+            "revision": 232,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "digsitebush (2357) at 3329,3420: Search clicks at t663/t669/t671/t673 each answer sequence 832 with the game message \"You search the bush...You find nothing of interest.\""
+            ]
+          }
+        ],
+        "notes": "The bush search plays sequence 832 with its nothing-found line on each reply."
+      }
+    ]
+  }
+}

@@ -25,11 +25,20 @@ async function search(t, { stage, attributes = {} }) {
 }
 
 test("unsolved altar search answers with a mesbox, not a plain game message", async (t) => {
-  const { f } = await search(t, { stage: CASTLE_STAGE });
+  const f = h.actor(t, { at: PLAYER_TILE, stage: CASTLE_STAGE });
+  await h.clickObject(f, ALTAR, ALTAR_TILE);
+  const groupAfterClick = f.player.getPacketSender().getChatboxGroupId();
+  await h.converse(f, async () => {});
+  assert.equal(groupAfterClick, 229, "messagebox 229 is open right after the search click");
   // The recorded answer is a mesbox (4288: message_game type=mesbox, messagebox 229);
   // on the wire that is a typed message (type 115), not the plain game message it was.
   assert.ok(f.messages.some((m) => m.text === "You search the altar, but find nothing of interest." && m.type === 115), JSON.stringify(f.messages));
   assert.ok(!f.messages.some((m) => m.text === "You search the altar, but find nothing of interest." && m.type === undefined), JSON.stringify(f.messages));
+  // The statement box itself was shown: its text went to the messagebox (229:3), and the
+  // branch ending closed the chatbox again.
+  assert.ok(f.calls.some((c) => c.name === "sendString" && c.args[1] === ((229 << 16) | 3)
+    && String(c.args[0]).includes("You search the altar, but find nothing of interest.")), JSON.stringify(f.calls.filter((c) => c.name === "sendString")));
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1);
 });
 
 test("solved altar search gives the ancient symbol", async (t) => {

@@ -1293,6 +1293,11 @@ module.exports = function registerContactQuest(api) {
         "give him two hours, so I should look for him in the caves.",
       ];
     }
+    if (stage === STAGE_BOSS_FIGHT) {
+      return [
+        "I should defeat the <col=800000>Giant Scarab</col>.",
+      ];
+    }
     if (stage >= STAGE_OSMAN_AGREED) {
       return [
         "Osman has agreed to meet Maisa. He told me to meet him outside",

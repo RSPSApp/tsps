@@ -113,6 +113,17 @@ const { taken } = require("../../world/Landing");
 const CHAT_TARGET = (162 << 16) | 568;
 const PRAYERS = 541, EMOTES = 216, RUN_TOGGLE = 173;
 const talks = new Map();
+const BUSY = 12393;
+
+// Both recorded finished swords raise busy one cycle after Hand-in, including
+// the fast Continue at t3299. A later write, even of the same value, owns it.
+function hold(player, talk) {
+  if (talk.opened == null || Shared.tick() === talk.opened || talk.writes != null) return;
+  const sender = player.getPacketSender();
+  if (sender.getBusyWrites() !== talk.initialWrites || sender.getVarbit(BUSY)) return;
+  sender.sendVarbit(BUSY, 1);
+  talk.writes = sender.getBusyWrites();
+}
 
 function interrupts(player, packet) {
   if (!packet) return false;
@@ -145,6 +156,7 @@ function retire(player) {
   if (!talk) return;
   talks.delete(player);
   const sender = player.getPacketSender();
+  if (talk.writes != null && sender.getBusyWrites() === talk.writes) sender.sendVarbit(BUSY, 0);
   if (talk.mount || !sender.getSubInterfaceAt(CHAT_TARGET)) sender.closeChatboxFor(talk.owner, talk.mount);
   const manager = player.getDialogueManager();
   if (manager.getOwner() === talk.owner) manager.reset();
@@ -162,7 +174,8 @@ function check({ player, packet, targetUid }) {
   if (talk.cancel && talk.continued && same && targetUid == null &&
       sender.getInterruptibleInterfaceOpens() === talk.opens + 1 &&
       (!mount || mount.groupId === sender.getChatboxGroupId())) rememberBox(player, talk);
-  if (!same || talk.mount !== mount || sender.getInterruptibleInterfaceOpens() !== talk.opens ||
+  if ((talk.writes != null && sender.getBusyWrites() !== talk.writes) ||
+      !same || talk.mount !== mount || sender.getInterruptibleInterfaceOpens() !== talk.opens ||
       player.getInterfaceOpens() !== talk.windows || sender.hasInputPrompt() || interrupts(player, packet) ||
       !player.isRegistered() || player.isLoggingOut() || taken(player) || player.getForceMovement() ||
       player.getUpdateFlag().flagged(Shared.core().Flag.FORCED_MOVEMENT) ||
@@ -170,6 +183,11 @@ function check({ player, packet, targetUid }) {
       player.getTeleportSerial() !== talk.serial || !player.getLocation().equals(talk.tile) ||
       !Shared.inRoom(player.getLocation())) {
     retire(player);
+    return false;
+  }
+  hold(player, talk);
+  if (talk.declined != null) {
+    if (Shared.tick() !== talk.declined) retire(player);
     return false;
   }
   if (packet?.type === "dialogue_continue") talk.continued = true;
@@ -335,8 +353,13 @@ function handOver(player, swordInHand) {
 function offerCommission(player, title) {
   const talk = talks.get(player);
   const pairs = ["Yes.", () => nameCommission(player), "No.", () => retire(player)];
-  function beforeSelect() {
+  function beforeSelect(index) {
     if (talks.get(player) !== talk || !check({ player })) return false;
+    // No at t3304 leaves the menu up until t3305.
+    if (index === 1 && talk.opened != null) {
+      talk.declined = Shared.tick();
+      return false;
+    }
     if (!hasCommission(player)) return true;
     retire(player);
     return false;
@@ -363,6 +386,11 @@ function handIn({ player }) {
   if (!ruined && Shared.get(player, Shared.VARBIT.COMPLETION) < MAX_COMPLETION) {
     say(player, "Hmm... sword not finished yet. Keep working.", null, ONE_ROW_HEAD);
     return;
+  }
+  if (!ruined) {
+    const talk = talks.get(player);
+    talk.opened = Shared.tick();
+    talk.initialWrites = player.getPacketSender().getBusyWrites();
   }
   const swordInHand = {
     weapon: player.getEquipment().get(Shared.core().Equipment.WEAPON_SLOT),

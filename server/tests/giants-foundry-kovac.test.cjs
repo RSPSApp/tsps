@@ -281,3 +281,65 @@ test("direct Commission grants immediately and keeps the original words on repea
   assert.deepEqual(Kovac.words(f.player), first);
   assert.match(h.shown(f).text, /already/);
 });
+
+const busy = f => sender(f).getVarbit(12393);
+
+test("finished sword holds busy from the following tick through the new commission line", async t => {
+  const f = smith(t);
+  await open(f, "hand");
+  assert.equal(busy(f), 0);
+  h.tick(f);
+  assert.equal(busy(f), 1);
+  await h.continueLine(f);
+  await h.continueLine(f);
+  assert.equal(busy(f), 1);
+  await h.choose(f, "Yes.");
+  assert.equal(busy(f), 1);
+  assert.match(h.shown(f).text, /Make .* sword/);
+  await h.continueLine(f);
+  assert.equal(busy(f), 0);
+});
+
+test("fast Continue holds busy and No closes one tick later", async t => {
+  const f = smith(t);
+  await open(f, "report");
+  assert.equal(busy(f), 1);
+  await h.continueLine(f);
+  await h.choose(f, "No.");
+  assert.equal(busy(f), 1);
+  h.tick(f);
+  assert.equal(busy(f), 0);
+  assert.equal(sender(f).getChatboxGroupId(), -1);
+  assert.ok(!Kovac.hasCommission(f.player));
+});
+
+test("all teleport types release only the hand-in's busy write", async () => {
+  for (const [name, type] of Object.entries(h.core.TeleportType)) await each(async t => {
+    const f = smith(t);
+    await open(f, "hand");
+    h.tick(f);
+    assert.equal(busy(f), 1);
+    h.core.TeleportHandler.teleport(f.player, new h.core.Location(3222, 3218, 0), type, false);
+    await stale(f, "hand", name);
+    h.tick(f);
+    if (type.getStartTick() > 1) assert.equal(busy(f), Number(!!type.getOptions().busy), name);
+    h.ticks(f, 9);
+    assert.equal(busy(f), 0, name);
+    assert.equal(f.player.getLocation().getX(), 3222, name);
+  });
+});
+
+test("a later packed, modal, bank or obstacle busy write survives stale Continue", async () => {
+  for (const name of ["packed", "modal", "bank", "obstacle", "movement"]) await each(async t => {
+    const f = smith(t);
+    await open(f, "hand");
+    h.tick(f);
+    assert.equal(busy(f), 1);
+    if (name === "packed") sender(f).sendConfig(3077, sender(f).getVarp(3077));
+    else if (name === "bank") f.player.getBank(0).open();
+    else if (name === "modal") sender(f).sendInterface(392).setBusyModal(true);
+    else runner.run({ player: f.player }, [{ wait: 3 }], { busyVarbit: name === "obstacle" });
+    await stale(f, "hand", name);
+    assert.equal(busy(f), Number(name !== "movement"), name);
+  });
+});

@@ -203,10 +203,13 @@ for (const name of Object.keys(STEPS)) {
       if (!h.shown(f) || h.shown(f).who === "menu") return;
       const what = `${other} on tick ${ticks}`;
       if (closed) f.player.getPacketSender().sendInterfaceRemoval();
+      const serial = f.player.getTeleportSerial();
       open(f);
       const [group, owner] = box(f), from = f.trace.length, stage = h.stage(f);
       tick(f, 25);
-      assert.deepEqual(box(f), [group, owner], `${what}: the box went`);
+      // A scene that ends by moving them closes a menu with the move (dialogue-click-close.md); every other box stays.
+      const gone = other.startsWith("a menu") && f.player.getTeleportSerial() !== serial;
+      assert.deepEqual(box(f), gone ? [-1, undefined] : [group, owner], `${what}: ${gone ? "the menu outlived the move" : "the box went"}`);
       const later = f.trace.slice(from).map(([, words]) => words).filter((words) => /^"|^head|^jingle|^camera/.test(words) && !words.includes(OTHER_TEXT));
       assert.deepEqual(later, [], `${what}: the scene went on`);
       assert.equal(h.stage(f), stage, what);
@@ -521,25 +524,26 @@ for (const name of ["the rage let go, and Tolna leaving", "the bridge of hope"])
 /** A make menu replaces the mount but leaves the old dialogue's group and owner behind. */
 async function replaceWithMenu(f) {
   const [open, stays] = WINDOWS["a make menu"], sender = f.player.getPacketSender();
-  const [group] = box(f), stage = h.stage(f), from = f.trace.length;
+  const [group] = box(f), stage = h.stage(f), from = f.trace.length, serial = f.player.getTeleportSerial();
   open(f);
   const slot = (162 << 16) | 568, menu = sender.getSubInterfaceAt(slot);
   assert.equal(menu?.groupId, 270);
   tick(f, 10);
-  assert.equal(sender.getSubInterfaceAt(slot)?.groupId, 270);
-  assert.ok(stays(f));
+  // Where the scene it ends moves them, the menu closes with the move (dialogue-click-close.md): off the screen, too.
+  const moved = f.player.getTeleportSerial() !== serial;
+  assert.deepEqual([sender.getSubInterfaceAt(slot)?.groupId === 270, stays(f)], [!moved, !moved]);
   assert.equal(f.player.getDialogueManager().isActive(), false);
   assert.equal(h.stage(f), stage);
   assertFree(f, "under the make menu");
   assert.deepEqual(f.trace.slice(from).filter(([, words]) => /^"|^head|^jingle|^camera|^dark/.test(words)), []);
   await send(f, { type: "dialogue_continue", widgetId: (group << 16) | (group === 229 ? 4 : 5), childIndex: -1 });
-  assert.equal(sender.getSubInterfaceAt(slot), menu);
-  sender.closeSubInterfaceMount(menu);
+  assert.equal(sender.getSubInterfaceAt(slot), moved ? undefined : menu);
+  if (!moved) sender.closeSubInterfaceMount(menu);
   tick(f, 2);
   assert.equal(box(f)[0], -1);
 }
 
-test("a make menu over the first timed anger line survives without input", () => each(async (t) => {
+test("a make menu over the first timed anger line is left until a move", () => each(async (t) => {
   await replaceWithMenu(await atBox(t, SCENE_BOXES["the voice's first line, timed"]));
 }));
 
@@ -554,7 +558,7 @@ for (const [name, count] of [
   ["the last beast, and Tolna's mind", 3], ["the way into the room of hopelessness", 6],
   ["the bridge of hope", 1], ["Brana and the heads", 16],
 ]) {
-  test(`${name}: a make menu stays over every scene box`, async () => {
+  test(`${name}: a make menu over every scene box ends the hold`, async () => {
     for (let index = 1; index <= count; index++) await each(async (t) => {
       const step = STEPS[name], f = visitor(t, step.stage, step.options), seen = new Set();
       await step.start(f);

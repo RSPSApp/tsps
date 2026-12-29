@@ -645,7 +645,7 @@ test('on time, equal kills is a draw', () => {
   assert.ok(players[0].messages.includes('Time remaining: 12:30'));
 });
 
-test('levels raised in a game return to the player\'s own however it is left; lowered ones stay', () => {
+test('levels return to the player\'s own however a game is left, raised or lowered', () => {
   const ways = [(game, a) => game.remove(a), (game, a) => game.area.leave(a, false), (game, a) => game.area.leave(a, true), (game) => game.finish(null)];
   for (const leave of ways) {
     const { game, players } = startGame(4);
@@ -653,11 +653,12 @@ test('levels raised in a game return to the player\'s own however it is left; lo
     const skills = a.getSkillManager();
     hooks.objects.get('Potion of power table:Take-1')({ player: a, object: { getId: () => 40469 } });
     hooks.items.get('Potion of power(4):Drink')({ player: a, itemId: 25203 });
-    skills.setCurrentLevel(core.Skill.DEFENCE, 60);
+    const lowered = [core.Skill.DEFENCE, core.Skill.PRAYER, core.Skill.HITPOINTS];
+    for (const skill of lowered) skills.setCurrentLevel(skill, 9);
     leave(game, a);
     assert.equal(skills.getCurrentLevel(core.Skill.ATTACK), 99);
     assert.equal(skills.getCurrentLevel(core.Skill.MAGIC), 99);
-    assert.equal(skills.getCurrentLevel(core.Skill.DEFENCE), 60);
+    for (const skill of lowered) assert.equal(skills.getCurrentLevel(skill), 99);
     if (!game.over) game.finish(null);
     ticks(5);
   }

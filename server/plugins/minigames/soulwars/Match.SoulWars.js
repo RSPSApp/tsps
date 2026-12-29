@@ -402,22 +402,19 @@ function takeBack(player) {
   }
 }
 
-/** The skills the game's potion raises (`drink`). */
-const POTION_SKILLS = ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC"];
-
-/** Levels raised above the player's own return to it; lowered ones stay. */
-function resetRaisedLevels(player) {
+/** Every level returns to the player's own, raised or lowered. */
+function restoreLevels(player) {
   const skills = player.getSkillManager();
-  for (const skill of POTION_SKILLS) {
-    const own = Common.maxLevel(player, skill);
-    if (Common.level(player, skill) > own) skills.setCurrentLevel(Common.core.Skill[skill], own, true);
+  for (const skill of Common.core.Skill.values()) {
+    const own = skills.getRestingLevel?.(skill) ?? skills.getMaxLevel(skill);
+    if (skills.getCurrentLevel(skill) !== own) skills.setCurrentLevel(skill, own, true);
   }
 }
 
 /** Every Soul Wars item goes when a game ends or is left (Wiki: bandages vanish; recorded: cleared slots). */
 function clearGameItems(player) {
   player.setAttribute(IN_GAME_ATTRIBUTE, false);
-  resetRaisedLevels(player);
+  restoreLevels(player);
   const { items } = Common.data;
   // Before the window or trade closes: the player's own then come back into the room this makes and, when that is not
   // enough, onto the ground in the lobby they are sent to.

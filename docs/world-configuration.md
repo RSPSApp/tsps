@@ -990,6 +990,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `SunfireRunes` | SunfireRunes | items | yes | Sunfire runes: a minimum hit of 10% on offensive fire spells cast with them, and 100 of them on a burnt page for a searing page. (members only) |
 | `SurgePotion` | SurgePotion | items | yes | Surge potions restore 25% special attack energy a dose, with a five-minute wait between doses that a house pool, the free-for-all portal, the Fortis Colosseum or a death ends. In a PvP area the energy comes six ticks late. (members only) |
 | `TarnishedItems` | TarnishedItems | items | yes | Lets players polish the tarnished weapons and jewellery from Vampyrium (64 Crafting) into a random item from the Wiki's table, for 200-250 Crafting XP. |
+| `TeaStallDisplayCup` | TeaStallDisplayCup | items | yes | The tea stall's display cup can't be taken; the Tea Seller refuses it with her line. |
 | `TelegrabPlaces` | TelegrabPlaces | items | yes | Telekinetic Grab doesn't work close to the Tower of Life. |
 | `TelegrabRefusals` | TelegrabRefusals | items | yes | Quest items, Karamjan rum and achievement diary rewards can't be taken with Telekinetic Grab. |
 | `TeleportAnchoringScroll` | TeleportAnchoringScroll | items | yes | Read the teleport anchoring scroll to unlock protection from Abyssal demon and Elder Chaos druid player teleports. (members only) |

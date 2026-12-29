@@ -8,7 +8,7 @@ const { GroundItemSpawnDefinitionLoader } = require("../dist/game/definition/loa
 
 h.key = "olafs_quest";
 before(async () => {
-  await h.setup([[2703, 10155], [3804, 3010], [3811, 2953], [3616, 3197], [3168, 2413], [3133, 2413], [3184, 3726], [2650, 3218]], { definitions: true });
+  await h.setup([[2703, 10155], [3804, 3010], [3811, 2953], [3616, 3197], [3168, 2413], [3133, 2413], [3184, 3726], [2650, 3218], [3271, 3413]], { definitions: true });
   new GroundItemSpawnDefinitionLoader().load();
 });
 after(h.teardown);
@@ -90,6 +90,37 @@ test("Meiyerditch's buckets: neither a take nor Telekinetic Grab gets one", asyn
     assert.deepEqual([has(f, id), has(f, ordinary)], [0, 0]);
     assert.ok(pile(id, at), "still there");
   }
+});
+
+test("Varrock tea stall's display cup: taking it gets the Tea Seller's refusal and the cup stays (rsprox 3220)", async (t) => {
+  const CUP = 1978, at = [3271, 3413, 0];
+  assert.ok(pile(CUP, at), "the display cup is there");
+  const f = visitor(t, at);
+  await take(f, CUP, at);
+  assert.equal(has(f, CUP), 0, "no cup taken");
+  const shown = h.shown(f);
+  assert.ok(shown, "the Tea Seller answers");
+  assert.equal(shown.npcId, 8687);
+  assert.match(shown.text, /Hey! Put that back! Those are for display only!/);
+  assert.equal(f.player.getDialogueManager().getCurrent().expression, 614, "the angry head (chatang1), as at 3220 tick 1006");
+  assert.ok(pile(CUP, at), "still there");
+  await h.continueLine(f);
+  // A cup of tea dropped elsewhere is an ordinary take.
+  const droppedAt = [3270, 3413, 0];
+  ItemOnGroundManager.registerLocation(f.player, new h.core.Item(CUP, 1), new h.core.Location(...droppedAt), null);
+  for (let i = 0; i < 6; i++) { h.tick(f); ItemOnGroundManager.process(); }
+  await take(f, CUP, droppedAt);
+  assert.equal(has(f, CUP), 1, "the dropped cup can be taken");
+  // Telekinetic Grab is not refused here: it behaves as on main (law spent, cup taken).
+  const { Skill, Item, ItemIdentifiers, CacheDefinitions } = h.core;
+  f.player.getSkillManager().setMaxLevels(Skill.MAGIC, 99);
+  f.player.getSkillManager().setCurrentLevel(Skill.MAGIC, 99, false);
+  for (const rune of [ItemIdentifiers.LAW_RUNE, ItemIdentifiers.AIR_RUNE]) f.player.getInventory().add(new Item(rune, 5), false);
+  const spell = CacheDefinitions.getSpellByName("Telekinetic Grab");
+  await run(f, { type: "spell_on_ground", spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId, groundItemId: CUP, x: at[0], y: at[1] });
+  assert.equal(has(f, ItemIdentifiers.LAW_RUNE), 4, "one law rune spent");
+  assert.equal(has(f, CUP), 2, "the display cup is grabbed");
+  assert.equal(pile(CUP, at), null, "the display cup is gone");
 });
 
 test("Trouble Brewing's guides: two takes in one tick give one guide, and the next take after the pickup animation gives another", async (t) => {

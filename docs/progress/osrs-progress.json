@@ -107020,13 +107020,12 @@
               {
                 "id": "wilderness-players",
                 "name": "No casting on players in the Wilderness",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Wiki: powered staff spells cannot be cast on players there except Thammaron and accursed. Tridents, warped, Shadow and Eye of Ayak refuse; Sanguinesti and Zorya's tome have no such check, nor do the League-only lithic sceptre and Nature's reprisal."
-                ]
+                "uncovered": [],
+                "notes": "Powered staff spells refuse player targets outside the safe-PvP places for every staff except the accursed/Thammaron sceptres (ANYWHERE) — Sanguinesti (default places), Zorya's tome (refusesPlayer), lithic sceptre and Nature's reprisal (default places) all refuse in the Wilderness, as the Wiki states. Verified 2026-12-29 by server/tests/powered-staves-players.test.cjs (matrix: only the two sceptres cast on a player in the Wilderness, Bounty Hunter, PvP Arena and Last Man Standing). The earlier audit line claiming Sanguinesti/Zorya had no check predates the PowerStaff refusal wiring."
               },
               {
                 "id": "charges-and-effects",

@@ -1,7 +1,7 @@
 /** The four Tower of Ascension trials: RSProx 1695 and the OSRS Wiki walkthrough. */
 module.exports = function tower(shared) {
   const { api, PAGE, S, Scenes, play, after, locate, variantSteps, advance, held, stage, stopFollowing } = shared;
-  const { Animation, CombatMethod, CombatType, Graphic, HitDamage, HitMask, Location, PendingHit, PrayerHandler, Skill } = api.core;
+  const { Animation, CombatMethod, CombatType, Graphic, HitDamage, HitMask, Location, NPC, PathFinder, PendingHit, PrayerHandler, Skill } = api.core;
   const ObstacleRunner = require('../../skills/agility/ObstacleRunner.Agility');
   const { crossingFor } = require('../../objects/WallDoor.Doors');
   const { holdSceneClicks } = require('../QuestScenes');
@@ -490,13 +490,20 @@ module.exports = function tower(shared) {
     });
   }
 
-  /** A beaten brawler walks back to his post, and takes a knee there unless the trial is already won. */
+  /**
+   * A beaten brawler walks back to his post, and takes a knee there unless the trial is already won. It is a routed walk,
+   * round the arena's walls, with the straight steps mostly before the diagonal ones as recorded (RSProx 1695 ticks 3510 and
+   * 3612). The longest way back is 11 steps; whoever isn't there after 12 ticks kneels where he is, so the trial never hangs.
+   */
   function toPost(scene, npc, ticks = 12) {
     const { at: [x, y], facing } = npc.__hodPost, { __hodTrial } = npc;
     if (__hodTrial !== scene) return;
     const tile = npc.getLocation();
     if (ticks > 0 && (tile.getX() !== x || tile.getY() !== y)) {
-      if (!npc.getMovementQueue().isMovings()) Scenes.walk(npc, npc.__hodPost.at);
+      if (!npc.getMovementQueue().isMovings()) {
+        const post = Scenes.tileFor(npc, npc.__hodPost.at);
+        PathFinder.calculateWalkRoute(npc, post.getX(), post.getY());
+      }
       Scenes.later(scene, 1, () => toPost(scene, npc, ticks - 1));
       return;
     }
@@ -575,6 +582,8 @@ module.exports = function tower(shared) {
     npc.__hodDefeated = true;
     npc.getCombat().reset();
     if (npc.__hodTrial) {
+      // Beaten, he passes the prince and the other brawlers on his way back (RSProx 1695 tick 3633, 1140 tick 6465).
+      npc.setFlag(NPC.WALK_THROUGH_ENTITIES_FLAG, true);
       scene.fighters.delete(npc);
       npc.setEnabledOps(0);
       npc.performAnimation(new Animation(HIT));

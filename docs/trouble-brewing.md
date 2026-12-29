@@ -52,7 +52,7 @@ blue player's round:
 
 - A bottle takes 63 ticks (38 seconds on the Wiki; rsprox recording 1849 ticks 2003-2066). It starts on the tick the last thing
   it needs goes in, a log in the recording.
-- After a bottle, the next one starts by itself about 34 seconds later (57 ticks). An ingredient or a log starts it at once
+- After a bottle, the next one starts by itself about 34 seconds later (58 ticks). An ingredient or a log starts it at once
   (Wiki), also while the last bottle is still on the belt. Lighting a boiler does not, as the Wiki names only those two.
 - A bottle nobody takes breaks when the next one arrives, or after about 34 seconds when none is brewing (Wiki).
 

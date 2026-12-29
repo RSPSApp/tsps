@@ -189,7 +189,7 @@ class Game {
     const [x, y, z] = Common.BASE[team].conveyor;
     const ground = Common.core.ItemOnGroundManager.registerLocation(
       owner, new Common.core.Item(itemIds().rum, 1), new Common.core.Location(x, y, z),
-      owner.getPrivateArea?.() ?? null, { public: true, despawnDelay: Common.BOTTLE_LIFETIME + Common.BREW_TICKS + 1 }); // the longest tick() leaves it
+      owner.getPrivateArea?.() ?? null, { public: true, despawnDelay: Common.GAME_TICKS }); // tick() breaks it
     if (ground) this.ground.add(ground);
     state.bottle = ground;
     state.bottleAge = 0;
@@ -269,14 +269,7 @@ class Game {
         boiler.logs--;
         if (boiler.logs === 0) boiler.lit = false;
       }
-      if (state.bottle) {
-        state.bottleAge++;
-        // While the next bottle brews this one waits for it, and breaks when it arrives (Wiki).
-        if (state.bottleAge > Common.BOTTLE_LIFETIME && state.brewing === 0) {
-          this.breakBottle(state);
-          state.cooldown = 0;
-        }
-      }
+      if (state.bottle) state.bottleAge++;
       if (state.brewing > 0) {
         state.brewing--;
         if (state.brewing === 0) {
@@ -288,6 +281,8 @@ class Game {
       } else {
         this.startBrew(team);
       }
+      // While the next bottle brews this one waits for it, and breaks when it arrives (Wiki).
+      if (state.bottleAge > Common.BOTTLE_LIFETIME && state.brewing === 0) this.breakBottle(state);
     }
 
     for (const entry of this.monkeys.values()) {

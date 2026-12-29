@@ -142,3 +142,15 @@ test('a bottle left on the belt breaks when the next arrives, or by itself when 
   ticks(f, 5);
   assert.equal(f.state.bottle, null); assert.equal(lies(second), false, 'nothing brews: gone after about 34 seconds');
 });
+
+test('a bottle left on the belt also waits for one that started by itself', async t => {
+  const f=actor(t); stock(f, 2);
+  const first=firstBottle(f);
+  ticks(f, 58);
+  assert.equal(f.state.brewing, Common.BREW_TICKS, 'the next one starts by itself');
+  ticks(f, Common.BREW_TICKS - 1);
+  assert.equal(f.state.bottle, first); assert.ok(lies(first), 'until the tick before the next arrives');
+  ticks(f);
+  assert.ok(f.state.bottle && f.state.bottle !== first);
+  assert.deepEqual([lies(first), lies(f.state.bottle)], [false, true]);
+});

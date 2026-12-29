@@ -162,15 +162,23 @@ module.exports = function ruins(shared) {
     if (held(player, PICKAXE)) { box(player, 'You search the barrel, but find nothing of interest.'); return true; }
     // RSProx 1695 (t57930) and 1140 (t177388): Itzla remarks on the pickaxe first, then the
     // take (or the full-pack refusal) box; a later click in 1140 goes straight to the box.
+    // The pickaxe arrives with the box (1695: in the pack at t4222, with the take box), not at
+    // the click, and the remark is only spent once the box is reached (barrelAction below):
+    // closing the remark with Escape keeps both the pickaxe and the remark for the next click.
     const first = !state(player).barrelRemarked;
-    if (first) change(player, { barrelRemarked: true });
     const full = player.getInventory().getFreeSlots() < 1;
-    if (!full) player.getInventory().adds(PICKAXE, 1);
     const boxStep = full
       ? { type: 'message', id: 'hod-barrel-full', text: "You don't have enough room to take a pickaxe." }
       : { type: 'message', id: 'hod-barrel-take', text: 'You take a pickaxe from the barrel.', items: [PICKAXE] };
     play(player, NPC.ITZLA, V.AGAIN, () => [...(first ? [{ type: 'line', speaker: 'Prince Itzla Arkan', text: BARREL_LINE }] : []), boxStep]);
     return true;
+  }
+
+  /** The barrel box reached: spend the remark, and hand over the pickaxe with the take box. */
+  function barrelAction({ player, stepId }) {
+    if (!player || (stepId !== 'hod-barrel-take' && stepId !== 'hod-barrel-full')) return;
+    change(player, { barrelRemarked: true });
+    if (stepId === 'hod-barrel-take' && !held(player, PICKAXE)) player.getInventory().adds(PICKAXE, 1);
   }
 
   function bestPickaxe(player) {
@@ -476,6 +484,7 @@ module.exports = function ruins(shared) {
   function register() {
     api.persistAttribute(STATE_ATTRIBUTE);
     api.onObjectInteraction('Barrel', { 'Take-pickaxe': barrel });
+    api.onCustomEvent('npc-dialogue:action', barrelAction);
     api.onObjectInteraction('Rocks', { Mine: rocks });
     api.onObjectInteraction('Lever', { Pull: lever });
     api.onObjectInteraction('Markings', { Inspect: mural });

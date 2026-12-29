@@ -64,13 +64,13 @@ function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = 
     later: (_key, ticks, run) => tasks.push({ at: now + ticks, run }),
     actor: () => null, hold: () => {}, controls: () => {}, fade: () => {}, open: () => ({}),
   };
-  const objects = {}, npcs = {};
+  const objects = {}, npcs = {}, custom = {};
   const api = new Proxy({
     core, persistAttribute: () => {},
     onObjectInteraction: (name, actions) => { objects[name] = actions; },
     onNpcsInteraction: (_names, actions) => { npcs.actions = actions; },
     onItemOnNpc: (fn) => { npcs.itemOnNpc = fn; },
-    onItemOnObject: () => {}, onCustomEvent: () => {}, onObjectRoute: () => {},
+    onItemOnObject: () => {}, onCustomEvent: (name, fn) => { (custom[name] ??= []).push(fn); }, onObjectRoute: () => {},
     emitCustomEvent: (name, request) => { if (name === "mining:best-pickaxe") request.pickaxe = pickaxe; }, sendMultiChatboxPrompt: () => {},
   }, { get: (known, key) => known[key] ?? (() => {}) });
   const shared = {
@@ -93,7 +93,8 @@ function units({ stage = 64, scene = { name: "ruins" }, order = null, touches = 
       for (let index = tasks.findIndex((task) => task.at === now); index >= 0; index = tasks.findIndex((task) => task.at === now)) tasks.splice(index, 1)[0].run();
     }
   };
-  return { player, sent, tick, ruins, tower, handlers: objects, npcs, setScene: (value) => { scene = value; }, stage: () => current, losePickaxe: () => { pickaxe = null; } };
+  return { player, sent, tick, ruins, tower, handlers: objects, npcs, setScene: (value) => { scene = value; }, stage: () => current, losePickaxe: () => { pickaxe = null; },
+    emitAction: (stepId) => (custom["npc-dialogue:action"] ?? []).forEach((fn) => fn({ player, stepId })) };
 }
 
 test("each mural gives its riddle and its number word, and every order reads out to the door", () => {
@@ -300,11 +301,23 @@ test("the pickaxe barrel: Itzla remarks first, then takes; full pack refuses wit
     { type: "line", speaker: "Prince Itzla Arkan", text: "How are you with a pickaxe, iknami? I must confess, my own skills with one are rather poor." },
     { type: "message", id: "hod-barrel-take", text: "You take a pickaxe from the barrel.", items: [1265] },
   ]);
-  assert.equal(f.player.items.get(1265), 1);
+  assert.equal(f.player.items.get(1265) ?? 0, 0, "the pickaxe arrives with the box (1695 t4222), not at the click");
+  f.emitAction("hod-barrel-take");
+  assert.equal(f.player.items.get(1265), 1, "reaching the take box hands it over");
   f.sent.boxes.length = 0;
   assert.equal(take(f), true);
   assert.deepEqual(f.sent.boxes.map((box) => box.text), ["You search the barrel, but find nothing of interest."],
     "holding a pickaxe, no remark repeats");
+
+  const escaped = units({ stage: 58 });
+  assert.equal(take(escaped), true);
+  escaped.sent.boxes.length = 0;
+  assert.equal(take(escaped), true);
+  assert.deepEqual(escaped.sent.boxes.map((box) => box.text), [
+    "How are you with a pickaxe, iknami? I must confess, my own skills with one are rather poor.",
+    "You take a pickaxe from the barrel.",
+  ], "Escape on the remark: no pickaxe, and the remark is not lost");
+  assert.equal(escaped.player.items.get(1265) ?? 0, 0);
 
   const full = units({ stage: 58, freeSlots: 0 });
   assert.equal(take(full), true);
@@ -312,6 +325,11 @@ test("the pickaxe barrel: Itzla remarks first, then takes; full pack refuses wit
     "How are you with a pickaxe, iknami? I must confess, my own skills with one are rather poor.",
     "You don't have enough room to take a pickaxe.",
   ]);
+  full.emitAction("hod-barrel-full");
   assert.equal(full.player.items.get(1265) ?? 0, 0, "a full pack takes nothing");
   assert.deepEqual(full.sent.messages, [], "no plain free-space message");
+  full.sent.boxes.length = 0;
+  assert.equal(take(full), true);
+  assert.deepEqual(full.sent.boxes.map((box) => box.text), ["You don't have enough room to take a pickaxe."],
+    "the refusal box spends the remark");
 });

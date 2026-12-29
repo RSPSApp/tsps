@@ -523,6 +523,7 @@ test("plugin items survive runtime ID reuse, a save without the plugin, and rein
   const { pluginAliases } = require("../dist/game/cache/PluginAliases");
   const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
   const { SqlitePlayerPersistence } = require("../plugins/persistence/SqlitePlayerPersistence.plugin");
+  const whip = 4151;
   const alias = "frost-king:sword";
   t.after(() => pluginAliases.install(new Map()));
   for (const Persistence of [JsonPlayerPersistence, SqlitePlayerPersistence]) {
@@ -561,14 +562,39 @@ test("plugin items survive runtime ID reuse, a save without the plugin, and rein
     assert.equal(absent.getBank(0).getAmount(SWORD), 0);
     assert.equal(absent.getEquipment().getAmount(SWORD), 0);
     const again = write(absent);
-    pluginAliases.install(new Map([["item:" + alias, LOBSTER], ["item:other:sword", SWORD]]));
+    pluginAliases.install(new Map([["item:" + alias, whip], ["item:other:sword", SWORD]]));
     const restored = actor(t, HOME).player;
     read(again).applyToPlayer(restored);
-    assert.equal(restored.getInventory().getAmount(LOBSTER), 1);
+    assert.equal(restored.getInventory().getAmount(whip), 1);
     assert.equal(restored.getInventory().getAmount(COINS), 50);
     assert.equal(restored.getEquipment().getItems()[3].getMeta().mark, "first");
-    assert.equal(restored.getEquipment().getAmount(LOBSTER), 1);
-    assert.equal(restored.getBank(0).getAmount(LOBSTER), 4);
-    assert.equal(restored.getAttribute(WAITING)[0].id, LOBSTER);
+    assert.equal(restored.getEquipment().getAmount(whip), 1);
+    assert.equal(restored.getBank(0).getAmount(whip), 4);
+    assert.equal(restored.getAttribute(WAITING)[0].id, whip);
+  }
+});
+
+test("returning gear respects both hands and grave records never create sparse office slots", t => {
+  const { pluginAliases } = require("../dist/game/cache/PluginAliases");
+  const shield = 1171;
+  pluginAliases.install(new Map([["item:demo:sword", SWORD], ["item:demo:shield", shield]]));
+  t.after(() => pluginAliases.install(new Map()));
+  for (const Persistence of [require("../plugins/persistence/JsonPlayerPersistence.plugin").JsonPlayerPersistence,
+    require("../plugins/persistence/SqlitePlayerPersistence.plugin").SqlitePlayerPersistence]) {
+    const codec = Object.create(Persistence.prototype);
+    for (const [slot, id, other, alias] of [[3, SWORD, shield, "demo:sword"], [5, shield, SWORD, "demo:shield"]]) {
+      const raw = JSON.parse(JSON.stringify(PlayerSave().fromPlayer(actor(t, HOME).player), codec.replacer.bind(codec)), codec.reviver.bind(codec));
+      raw.equipment[8 - slot] = { id: other, amount: 1 };
+      raw.attributes["plugin-cache:unavailable"] = [
+        { container: "equipment", slot, record: { id: alias, amount: 1 } },
+        { container: "gravestones:office", slot: "9", record: { id: alias, amount: 2 } },
+      ];
+      const player = actor(t, HOME).player;
+      codec.hydratePlayerSave(raw).applyToPlayer(player);
+      assert.equal(player.getInventory().getAmount(id), 1);
+      assert.equal(player.getEquipment().getAmount(id), 0);
+      assert.equal(player.getEquipment().getAmount(other), 1);
+      assert.deepEqual(player.getAttribute("gravestones:office"), [{ id, amount: 2 }]);
+    }
   }
 });

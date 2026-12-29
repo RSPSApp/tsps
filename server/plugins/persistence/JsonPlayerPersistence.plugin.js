@@ -387,7 +387,7 @@ class JsonPlayerPersistence extends PlayerPersistence {
   }
 
   hydratePlayerSave(raw) {
-    const parsed = PluginItems.restore(raw && typeof raw === "object" ? raw : {}, Item.pluginAliases);
+    const parsed = PluginItems.restore(raw && typeof raw === "object" ? raw : {}, Item.pluginAliases, PlayerSave.canRestoreEquipment);
 
     const save = Object.assign(
       new PlayerSave(),

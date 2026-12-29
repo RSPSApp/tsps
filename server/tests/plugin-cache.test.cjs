@@ -184,3 +184,20 @@ test("item records are restored by kind and unavailable items wait for space", (
   assert.deepEqual(save.inventory, [{ id: 55001, amount: 1 }]);
   assert.ok(!attrs["plugin-cache:unavailable"]);
 });
+
+test("a full Death's Office keeps the returning item pending until a slot opens", () => {
+  const { restore } = require("../plugins/persistence/PluginItems");
+  const { OFFICE_SLOTS } = require("../plugins/world/gravestones/Common.Gravestones");
+  const office = Array.from({ length: OFFICE_SLOTS }, () => ({ id: 995, amount: 1 }));
+  const held = { container: "gravestones:office", slot: "9", record: { id: "demo:key", amount: 2 } };
+  const attributes = { "gravestones:office": office, "plugin-cache:unavailable": [held] };
+  const aliases = { itemId: name => name === "demo:key" ? 55000 : undefined };
+  restore({ attributes }, aliases);
+  assert.deepEqual(attributes["plugin-cache:unavailable"], [held]);
+  assert.equal(office.length, OFFICE_SLOTS);
+  office[2] = null;
+  restore({ attributes }, aliases);
+  assert.deepEqual(office[2], { id: 55000, amount: 2 });
+  assert.equal(office[9].id, 995);
+  assert.equal(attributes["plugin-cache:unavailable"], undefined);
+});

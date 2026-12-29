@@ -1,5 +1,6 @@
 "use strict";
 
+const { OFFICE_SLOTS } = require("../world/gravestones/Common.Gravestones");
 const WINDOW = "inventory:window-items";
 const HELD = "plugin-cache:unavailable";
 const GRAVE = "gravestones:grave";
@@ -49,7 +50,7 @@ function reclaimRow({ id, amount, meta }) {
   return meta ? [id, amount, meta] : [id, amount];
 }
 
-function restore(save, pluginAliases) {
+function restore(save, pluginAliases, canRestoreEquipment) {
   const attributes = save.attributes ?? {};
   const waiting = [];
   function decode(record) {
@@ -105,7 +106,15 @@ function restore(save, pluginAliases) {
       waiting.push(held);
       continue;
     }
-    if (container === OFFERS || container === PRESETS || container === OFFICE) {
+    if (container === OFFICE) {
+      const office = attributes[OFFICE] ??= [];
+      const free = office.findIndex(row => !row);
+      if (free >= 0) office[free] = item;
+      else if (office.length < OFFICE_SLOTS) office.push(item);
+      else waiting.push(held);
+      continue;
+    }
+    if (container === OFFERS || container === PRESETS) {
       const rows = attributes[container] ??= container === OFFERS ? {} : [];
       if (rows[slot]) waiting.push(held);
       else rows[slot] = item;
@@ -116,7 +125,8 @@ function restore(save, pluginAliases) {
       continue;
     }
     const slots = container === "inventory" ? save.inventory : container === "equipment" ? save.equipment : save.banks?.get?.(container);
-    if (Array.isArray(slots) && slot >= 0 && slot < slots.length && !(slots[slot]?.id > 0)) slots[slot] = item;
+    if (Array.isArray(slots) && slot >= 0 && slot < slots.length && !(slots[slot]?.id > 0) &&
+        (container !== "equipment" || canRestoreEquipment(slots, slot, item.id))) slots[slot] = item;
     else if (Number.isInteger(container) && save.banks instanceof Map) {
       if (!slots) save.banks.set(container, []);
       save.banks.get(container).push(item);

@@ -107,7 +107,9 @@ function chop(event) {
     }
     if (ticks % chopTicks !== 0) return true;
     Shared.animate(player, axe.animationId);
-    if (Math.random() >= chopChance(player, axe)) return true;
+    const attempt = { player, object: event.object, logId: Shared.ITEM.BRUMA_ROOT, success: Math.random() < chopChance(player, axe) };
+    Shared.api().emitCustomEvent("woodcutting:attempt", attempt);
+    if (!attempt.success) return true;
     takeRoot(player);
     if (!isFull(player)) return true;
     player.sendMessage("Your inventory is too full to hold any more roots.");

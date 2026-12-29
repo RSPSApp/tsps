@@ -1,0 +1,8 @@
+{
+  "item": "Leagues/Relics",
+  "note": "2026-12-29, branch fix/league-relic-limits: Bruma chopping asks the existing Lumberjack attempt handler, so the Echo axe uses its separate 50% chance after a failed chop. Axe ownership, the selected relic and its league still gate the effect. Source: https://oldschool.runescape.wiki/w/Echo_axe and https://oldschool.runescape.wiki/w/Lumberjack_(Raging_Echoes_League). Verified by server/tests/league-relic-effects-gathering.test.cjs, including successful first rolls, the second-roll boundary, off/fletch modes, full inventory and the last free slot. Wiki-led; no new recording parity credit. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/wintertodt/Supplies.Wintertodt.js",
+    "server/tests/league-relic-effects-gathering.test.cjs"
+  ]
+}

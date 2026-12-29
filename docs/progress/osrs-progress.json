@@ -74560,12 +74560,12 @@
               {
                 "id": "sanfew",
                 "name": "Sanfew serum on nail beasts",
-                "state": "unimplemented",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "OSRS Wiki \"Events\": 20-40 damage and Attack XP; no handler"
+                  "20-40 damage per dose (Wiki) with Attack XP equal to the damage; the Wiki says only \"melee experience\" without an amount or skill, and no dose animation or message is stated. A wielded weapon is unequipped through the shared EquipPacketListener.unequip first, and if that fails no dose is spent. A dead or dying beast refuses the dose, and damage and XP are capped at the hitpoints left after already-queued damage."
                 ]
               },
               {
@@ -81303,15 +81303,14 @@
               {
                 "id": "gang-meeting-note",
                 "name": "Gang meeting info item (Read, contents, cleanup)",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "No Read handler for item 13394, so the recorded location cannot be read back.",
-                  "Deleting banked notes when no meeting is listed is not built."
+                  "Deleting banked notes when no meeting is listed is not built (the board schedule here always lists a next meeting)."
                 ],
-                "notes": "Wiki and code comparison only; no public recording read, no test run."
+                "notes": "Notes now record the meeting slot they were taken for on the item; Read shows that recorded location with the transcript's out-of-date line, and checking the board again deletes inventory notes that do not match the current meeting (banked notes kept), per the Wiki behaviour. Implemented 2026-12-29 and verified by server/tests/kourend-activities-native.test.cjs."
               },
               {
                 "id": "captain-ginea-dialogue",

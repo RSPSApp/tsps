@@ -1737,7 +1737,6 @@ module.exports = function registerGrimTalesQuest(api) {
   api.onCustomEvent("interface:closed", handlePianoClosed);
   api.persistAttribute(PIANO_PROGRESS_ATTRIBUTE, 0);
   api.onNpcInteraction("Grimgnash", { "Talk-To": talkToGrimgnash });
-  api.onNpcInteraction("Drain pipe", { "Talk-to": talkIntoPipe });
   api.onNpcInteraction("Miazrqa", { "Talk-to": talkToMiazrqa });
   api.onNpcInteraction("Sylas", { "Talk-to": talkToSylas });
   api.onNpcDialogueVariant(selectVariant);

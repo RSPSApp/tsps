@@ -761,7 +761,10 @@ and the tap-to-drop hotkey both write, so 4507 is transmitted and saved the same
 sends 3053=2 when the account has no saved hotkey varps (live guest-352 tick 0: Friend
 Login/Logout Off, the three hotkey rows at 0). Saved assignments live on 4504-4507; see
 [mobile-controls.md](mobile-controls.md#hotkey-bar). This first pass keeps the live
-default slots. Assigning or reordering hotkeys is follow-on work.
+default slots as the starting bar. Customise opens Hotkey Settings; finishing
+assignment, Clear slot and loadout controls is follow-on work. The cache
+research for those three buttons is in
+[mobile-controls.md](mobile-controls.md#hotkey-settings-follow-on).
 
 ## Containers on death
 

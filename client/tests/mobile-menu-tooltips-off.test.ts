@@ -25,7 +25,8 @@ function openMenuWithTooltipsOff() {
         clickMode3: ClickMode.NONE, saveClickX: -1, saveClickY: -1,
         get leftClickX() { return this.clickMode3 === ClickMode.LEFT ? this.saveClickX : -1; },
         get leftClickY() { return this.clickMode3 === ClickMode.LEFT ? this.saveClickY : -1; },
-        getInteractionMouseX: () => CLICK_X, getInteractionMouseY: () => CLICK_Y,
+        mouseX: CLICK_X, mouseY: CLICK_Y,
+        getInteractionMouseX() { return this.mouseX; }, getInteractionMouseY() { return this.mouseY; },
         dragX: -1, dragY: -1, pickX: CLICK_X, pickY: CLICK_Y,
         clearPick() { this.pickX = -1; this.pickY = -1; },
         getContextMenuAnchor: (x: number, y: number) => ({ x, y }),
@@ -82,7 +83,9 @@ try {
     assert.equal(ui?.menu?.open, true, "the Choose Option overlay gets the open menu");
 
     input.clearPick();
-    host.stats.frameCount = 101;
+    input.mouseX = CLICK_X + 1;
+    // Mouse menus ignore the next 10 frames after opening. The live close happened later.
+    host.stats.frameCount = 120;
     checkInteractions(host);
     assert.equal(client.menuOpen, true, "the next frame with tooltips off leaves the open menu alone");
     assert.ok(client.menuState.actions.length > 0, "menuState still has the rows the overlay will invoke");

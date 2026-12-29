@@ -40,8 +40,9 @@ clears it on explicit hide, so the first tap and taps after closing both open ch
 ## Hotkey bar
 
 This is a first pass. The bar mounts with the live default slots, tap-to-drop,
-NPC tagging and tile highlighting. Assigning or reordering those slots in Hotkey
-Settings is follow-on work.
+NPC tagging and tile highlighting. Customise opens Hotkey Settings (891). Some
+drag-assigns write a removable slot. Clear slot, Make active and Clear loadout
+still do nothing, and finishing Hotkey Settings is follow-on work.
 
 The mobile gameframe opens `osm_hotkeys` (892) on `toplevel_osm:hotkeys` (601:40). Enum 1745
 maps no standard 161 child onto that pane, so the login mount addresses 601:40 directly; a
@@ -97,10 +98,54 @@ The name sits just above the NPC, with the same black shadow as other overhead t
 Tile flag bit 3 fills the tile; bit 1 alone is outline only. The cache default highlight
 colour is struct 318 param 1230. Display all NPC names (varbit 14178) uses the same
 fonts and struct 324's default colour. No rsprox capture of 892, 601 or 891 was found,
-and this was not tried on a phone. Hotkey customization, including Controls >
-Hotkey settings, assigning slots, and long-press expand, is out of scope for this
-pass and belongs in a follow-on PR. Those Wiki paths still have no proven cache
-opener.
+and this was not tried on a phone. Customise already opens Hotkey Settings, and a
+drag of a removable hotkey onto a slot can rewrite that slot's varbit. Clear slot,
+Make active and Clear loadout still play the cache click sound and leave the
+slots unchanged. Toggle run cannot be removed, and Inventory Tab cannot be
+assigned. Completing Hotkey Settings, including those buttons, Controls >
+Hotkey settings and long-press expand, belongs in a follow-on PR. Those Wiki
+paths still have no proven cache opener.
+
+### Hotkey Settings follow-on
+
+2026-12-29 cache research for Clear slot, Make active and Clear loadout. This
+first pass still leaves those clicks as the cache click sound. 1:1 live parity
+is not established yet: the official mobile client is outside RSProx, public
+rsprox.com search found login defaults for varp 4504 (`56725590`) and no open of
+891, and the Wiki news posts describe five hotkeys and three loadouts without
+naming these buttons.
+
+After Customise opens 891 and script 2095 runs, setup 2116 labels the three
+controls and binds each click to opsound 489. A cache-VM probe of those widgets
+showed flags 0, no transmit, and no varbit change on click. The server never
+sees the clicks.
+
+The cache does contain two named handlers that no CS2 script invokes:
+
+- 5247 `osm_hotkey_settings_new_btn_make_active` copies the viewed loadout onto
+  Active (`11534`–`11538`) through 7447. It leaves the viewed loadout (`11539`)
+  unchanged and does not redraw the settings slots. Running it in the VM with
+  Loadout 1 viewed copied `[22, 23, 8, 9, 21]` onto Active and left Loadout 1
+  intact.
+- 5248 `osm_hotkey_settings_new_btn_clear_loadout` writes `0` into all five
+  slots of the viewed loadout through 7448. It also does not redraw. Running it
+  with Loadout 1 viewed zeroed Loadout 1 only.
+
+Empty is `0`: enum 5607 has no key 0, script 2119 draws `---` and hides the X,
+and live login captures show those varbits arriving as 0 before the defaults.
+Clear slot has no cache script. The only single-slot writer in CS2 is
+drag-assign 5246. Script 7426 (`osm_hotkey_removed_sideeffects`) exists for tile
+highlight, walk and entity side effects, and no CS2 script invokes it either.
+Long-press swap 7415 copies a numbered loadout onto Active and refuses during
+the tutorial; 5247 has no tutorial check.
+
+A follow-on still needs a live official-mobile observation of the three clicks
+with before-and-after varbits, or the native client's click handlers. Open
+questions: whether live runs 5247 and 5248 on those clicks; Clear slot's write,
+including tutorial `action_blocking` (7444) and 7426 side effects; whether Clear
+loadout or Make active refuse during the tutorial; whether Make active switches
+the dropdown back to Active; how 891 redraws after Clear loadout; any confirm
+dialog or chat line.
 
 ## Phone layout
 

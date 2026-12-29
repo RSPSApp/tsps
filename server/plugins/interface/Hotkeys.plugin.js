@@ -18,8 +18,9 @@
  * (5246) write varbits in the client. Left-side panels follow varbit 11558: layout scripts 916
  * and 7418 call 919. Portrait left-handed layout is a different client path.
  *
- * No mobile capture of 892/601/891 was found. Controls > Hotkey settings and long-press expand
- * are Wiki paths whose cache opener is still unproven.
+ * No mobile capture of 892/601/891 was found. Customise opens 891. Some drag-assigns write a
+ * removable slot. Clear slot, Make active and Clear loadout still do nothing. Controls >
+ * Hotkey settings and long-press expand are Wiki paths whose cache opener is still unproven.
  */
 const VARPS_ATTRIBUTE = "hotkeys:varps";
 const HOTKEY_VARPS = [3053, 4504, 4505, 4506, 4507];
@@ -83,7 +84,7 @@ function clickCustomise(event) {
 
 module.exports = {
   name: "Hotkeys",
-  description: "Mobile hotkey bar assignments, loadouts and Hotkey Settings, saved from the varps the cache scripts write.",
+  description: "Mobile hotkey bar assignments, loadouts and Hotkey Settings varps, saved from the varps the cache scripts write. Customise opens Hotkey Settings; Clear slot, Make active and Clear loadout are still unfinished.",
   VARPS_ATTRIBUTE,
   HOTKEY_VARPS,
   DEFAULT_VARPS,

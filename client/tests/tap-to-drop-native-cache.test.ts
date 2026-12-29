@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import ts from "typescript";
 import { createCacheVm } from "../scripts/cache/cs2-sweep";
 import { Inventory } from "../rs/inventory/Inventory";
 import { createScriptEvent } from "../rs/cs2/Cs2Vm";
@@ -19,7 +22,7 @@ const INVENTORY_TAB = 3;
 const { vm } = createCacheVm();
 const manager = vm.context.widgetManager;
 const vars = vm.context.varManager;
-const client = { settings: { tapToDrop: false } };
+const client: any = { settings: { tapToDrop: false } };
 (manager as any).osrsClient = client;
 manager.resize(844, 390);
 manager.onLoadListener = (_id: number, widget: any) => {
@@ -44,7 +47,48 @@ const run = (scriptId: number, ints: number[] = []) => {
     vm.runScriptEvent(createScriptEvent({ args: [scriptId, ...ints] }), 200000);
     assert.equal(vm.lastError, null);
 };
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+// Drive the production follow-up after 876, not cache script 2359 by itself.
+const osrsSource = ts.createSourceFile(
+    "OsrsClient.ts",
+    fs.readFileSync(path.resolve(__dirname, "../game/OsrsClient.ts"), "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+);
+let tapRefresh = "";
+let runWithInts = "";
+const findRefresh = (node: ts.Node) => {
+    if (ts.isMethodDeclaration(node) && node.name.getText(osrsSource) === "scheduleMobileTapToDropRefresh") {
+        tapRefresh = node.getText(osrsSource).replace(/^private\s+/, "");
+    }
+    if (ts.isMethodDeclaration(node) && node.name.getText(osrsSource) === "runClientScriptWithInts") {
+        runWithInts = node.getText(osrsSource);
+    }
+    ts.forEachChild(node, findRefresh);
+};
+findRefresh(osrsSource);
+assert.ok(tapRefresh, "OsrsClient still schedules the tap-to-drop refresh");
+assert.ok(runWithInts, "OsrsClient still runs cache scripts by id");
+const refreshProto = new Function(
+    "MOBILE_ROOT_INTERFACE_ID",
+    "SCRIPT_MOBILE_TAP_TO_DROP_REFRESH",
+    ts.transpileModule("class Methods {" + tapRefresh + "\n" + runWithInts + "}; return Methods.prototype;", {
+        compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS },
+    }).outputText,
+)(MOBILE_ROOT, 2359);
+Object.setPrototypeOf(client, refreshProto);
+Object.assign(client, {
+    widgetManager: manager,
+    cs2Vm: vm,
+    mobileTapToDropRefreshQueued: false,
+});
+const refreshTapToDrop = async () => {
+    client.scheduleMobileTapToDropRefresh();
+    await settle();
+};
+
+async function main() {
 try {
     assert.equal(ClientState.isShiftPressed(), false);
 
@@ -89,7 +133,7 @@ try {
     assert.equal(client.settings.tapToDrop, true, "login script 876 publishes tap-to-drop from varbit 16111");
     assert.equal(vars.getVarcInt(171), -1, "login script 876 closes the side tab");
     assert.equal(overlayHidden(), false, "876 does not hide the overlay that toplevel onLoad showed");
-    run(2359);
+    await refreshTapToDrop();
     assert.equal(overlayHidden(), true, "refresh after 876 hides the overlay while the inventory tab is closed");
     vm.run(vm.context.loadScript(914), [1, DISPLAY_ENUM, INVENTORY_TAB], []);
     assert.equal(vm.lastError, null);
@@ -118,11 +162,11 @@ try {
 
     // Relog restore that arrives after 876: the varbit alone is not enough until 2359 runs.
     vars.setVarbit(16111, 0);
-    run(2359);
+    await refreshTapToDrop();
     vars.setVarbit(16111, 1);
     assert.equal(client.settings.tapToDrop, false, "a late varbit 16111 does not itself rewrite SETTAPTODROP");
     assert.equal(overlayHidden(), true);
-    run(2359);
+    await refreshTapToDrop();
     assert.equal(client.settings.tapToDrop, true, "refresh after a late varbit restore publishes tap-to-drop");
     assert.equal(items()[0].actions[0], "Drop", "inventory primary action follows the restored varbit");
     assert.equal(overlayHidden(), false, "inventory tab highlight follows the restored varbit");
@@ -135,3 +179,8 @@ try {
     ClientState.shiftClickDrop = false;
 }
 console.log("native tap-to-drop setting, item exceptions, highlight, restore, and action dispatch passed");
+}
+main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+});

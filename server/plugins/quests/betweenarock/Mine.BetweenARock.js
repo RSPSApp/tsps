@@ -225,7 +225,7 @@ function endLeap(player) {
   const queue = player.getMovementQueue();
   if (jump.force && player.getForceMovement() === jump.force) player.setForceMovement(null);
   if (queue.getBlockMovementGeneration() === jump.hold) queue.setBlockMovement(false);
-  if (jump.busy && out.getBusyWrites() === jump.busyWrites) out.sendVarbit(BUSY_VARBIT, 0);
+  if (jump.busyWrites !== null && out.getBusyWrites() === jump.busyWrites) out.sendVarbit(BUSY_VARBIT, 0);
   if (jump.panned && out.getCameraState().mode === "controlled") out.sendCameraReset();
 }
 
@@ -239,8 +239,7 @@ function checkLeap(player, jump = leaping.get(player)) {
   if (player.isRegistered() && inside(player) && !taken(player) && ctx.wearingHelmet(player)
     && timers.get(player) === jump.timer && player.getTeleportSerial() === jump.serial
     && player.getLocation().equals(jump.at) && player.getForceMovement() === jump.force
-    && player.getMovementQueue().getBlockMovementGeneration() === jump.hold && !foreignBusy(player)
-    && player.getPacketSender().getBusyWrites() === jump.busyWrites) return true;
+    && player.getMovementQueue().getBlockMovementGeneration() === jump.hold && !player.isLocked()) return true;
   endLeap(player);
   return false;
 }
@@ -258,7 +257,7 @@ function leap(player, from, to, angle, { pan, placeAtTakeoff } = {}) {
   const force = new ForceMovement(new Location(from[0], from[1], 0), new Location(to[0] - from[0], to[1] - from[1]), 30, 60, angle, -1);
   player.setForceMovement(force);
   const jump = {
-    force, busy: false, busyWrites: out.getBusyWrites(), timer: timers.get(player),
+    force, busyWrites: null, timer: timers.get(player),
     hold: player.getMovementQueue().getBlockMovementGeneration(),
     serial: player.getTeleportSerial(), at: player.getLocation().clone(),
   };
@@ -267,8 +266,8 @@ function leap(player, from, to, angle, { pan, placeAtTakeoff } = {}) {
   player.performAnimation(new Animation(longJump, 20));
   out.sendSound(FIRE_JUMP_SOUND, 0, 20);
   core.TaskManager.submit(new core.CountdownTask(player, 1, () => {
-    if (!current()) return;
-    jump.busy = true;
+    // A modal can claim busy between takeoff and this first tick.
+    if (!current() || out.getVarbit(BUSY_VARBIT)) return;
     out.sendVarbit(BUSY_VARBIT, 1);
     jump.busyWrites = out.getBusyWrites();
   }));

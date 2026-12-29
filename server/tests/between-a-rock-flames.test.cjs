@@ -47,6 +47,7 @@ for (const { from, wall, to, angle, moves, looks } of crossings) {
     assert.deepEqual(H.callsNamed(f, "sendCameraReset", jump.tick).map(({ tick }) => tick - jump.tick), [23]);
     assert.equal(f.player.getForceMovement(), null);
     assert.deepEqual(H.xy(f.player.getLocation()), [...to, 0]);
+    assert.equal(f.player.getPacketSender().getVarbit(12393), 0);
     assert.equal(f.player.getHitpoints(), 45);
   });
 }
@@ -57,10 +58,10 @@ async function jumping(t, route = crossings[1], offset = 5) {
   const f = visitor(t, route.from);
   Mine.startTimer(f.player);
   H.ticks(f, 17);
-  await H.objectOption(f, 5978, route.wall);
+  await H.objectOption(f, route.id ?? 5978, route.wall);
   H.ticks(f, offset);
   assert.ok(f.player.getMovementQueue().isMovementBlocked());
-  assert.equal(f.player.getPacketSender().getVarbit(12393), 1);
+  assert.equal(f.player.getPacketSender().getVarbit(12393), Number(offset > 0));
   if (offset >= 4) assert.equal(f.player.getPacketSender().getCameraState().mode, "controlled");
   return f;
 }
@@ -111,24 +112,60 @@ test("death at +5 cancels the second pan before respawn", async (t) => {
   assert.equal(Mine.timeLeft(f.player), 0);
 });
 
-for (const owner of ["bank", "modal", "obstacle", "another busy writer"]) {
-  test(owner + " keeps its busy bit past the old landing", async (t) => {
+function expectLanding(f, offset, to) {
+  const p = f.player;
+  let held = true;
+  for (let tick = offset; tick < 23; tick++) {
+    held &&= p.getMovementQueue().isMovementBlocked();
+    assert.equal(p.getHitpoints(), 50);
+    H.tick(f);
+  }
+  assert.deepEqual(H.xy(p.getLocation()), [...to, 0]);
+  assert.deepEqual({
+    held, blocked: p.getMovementQueue().isMovementBlocked(),
+    hp: p.getHitpoints(), busy: p.getPacketSender().getVarbit(12393),
+  }, { held: true, blocked: false, hp: 45, busy: 1 });
+  assert.equal(p.getPacketSender().getCameraState().mode, "follow");
+}
+
+for (const owner of ["bank", "modal", "another busy writer"]) {
+  test(owner + " keeps busy without cancelling the landing", async (t) => {
     const f = await jumping(t), p = f.player;
     if (owner === "another busy writer") p.getPacketSender().sendVarbit(12393, 1);
     if (owner === "bank") p.getBank(0).open();
     if (owner === "modal") p.getPacketSender().setBusyModal(true);
-    if (owner === "obstacle") {
-      p.setAttribute("agility.obstacle", 1);
-      p.getMovementQueue().setBlockMovement(true);
-      p.getPacketSender().sendVarbit(12393, 1);
-    }
-    H.ticks(f, 24);
+    expectLanding(f, 5, crossings[1].to);
     if (owner === "bank") assert.equal(p.getInterfaceId(), 12);
     if (owner === "modal") assert.ok(p.getPacketSender().isBusyModal());
-    assert.equal(p.getMovementQueue().isMovementBlocked(), owner === "obstacle");
-    stopped(f, 1);
   });
 }
+
+test("a modal opened before +1 still owns busy on landing", async (t) => {
+  const f = await jumping(t, crossings[1], 0);
+  f.player.getPacketSender().setBusyModal(true);
+  expectLanding(f, 0, crossings[1].to);
+});
+
+const straight = { id: 5977, from: [2389, 4967], wall: [2388, 4967], to: [2387, 4967] };
+for (const route of [...crossings, straight]) {
+  test(`XP drops Setup from ${route.from} keeps the flame hold and landing hit`, async (t) => {
+    const f = await jumping(t, route, 2);
+    await H.button(f, 160, 6, { buttonNum: 2, opId: 2 });
+    assert.equal(f.player.getInterfaceId(), 137);
+    expectLanding(f, 3, route.to);
+    assert.ok(f.player.getPacketSender().isBusyModal());
+  });
+}
+
+test("a replacement obstacle keeps movement and busy past the old landing", async (t) => {
+  const f = await jumping(t), p = f.player;
+  p.setAttribute("agility.obstacle", 1);
+  p.getMovementQueue().setBlockMovement(true);
+  p.getPacketSender().sendVarbit(12393, 1);
+  H.ticks(f, 24);
+  assert.ok(p.getMovementQueue().isMovementBlocked());
+  stopped(f, 1);
+});
 
 for (const busyVarbit of [false, true]) {
   test(`obstacle with busyVarbit=${busyVarbit} releases movement and permits another jump`, async (t) => {

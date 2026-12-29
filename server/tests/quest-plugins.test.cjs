@@ -19008,12 +19008,16 @@ test('DT2 shared NPC hooks fall through outside their own chapter and cannot spa
     for (const [name,id] of [['Wizard Persten',ids.WIZARD_PERSTEN_5],['Captain Malleta',ids.CAPTAIN_MALLETA],['Ketla',ids.KETLA]])
       assert.equal(handlers.npcInteractions.get(name)['Talk-to']({player,npcId:id}),false,'unrelated NPCs cannot trigger Vardorvis');
     assert.deepEqual(played,[],'no dialogue plays outside the chapter');
-    // After completion Malleta plays her post-quest variant instead of falling through;
-    // the other NPCs still fall through at completion.
+    // After completion Malleta and the Catalytic Guardian play their post-quest variants instead of
+    // falling through; the other NPCs still fall through at completion.
     quest.setStage(player,quest.completionValue);
     assert.equal(handlers.npcInteractions.get('Captain Malleta')['Talk-to']({player,npcId:ids.CAPTAIN_MALLETA}),true);
     assert.deepEqual(played,['standard-dialogue-after-completing-desert-treasure-ii']);
-    for (const name of ['Elissa','Barus','Kasonde','Ramarno','Prescott','Wizard Persten','Ketla','Catalytic Guardian'])
+    // The Catalytic Guardian offers his ride back from his own page.
+    assert.notEqual(handlers.npcInteractions.get('Catalytic Guardian')['Talk-to']({player,npcId:ids.CATALYTIC_GUARDIAN}),false);
+    assert.equal(played.at(-1),'standard-dialogue-after-completion-of-desert-treasure-ii');
+    assert.equal(played.length,2);
+    for (const name of ['Elissa','Barus','Kasonde','Ramarno','Prescott','Wizard Persten','Ketla'])
       assert.equal(handlers.npcInteractions.get(name)['Talk-to']({player,npcId:ids[name.toUpperCase().replaceAll(' ','_')]}),false,name+' retains its normal dialogue at completion');
   } finally { runtime.startTranscript = original; }
 });

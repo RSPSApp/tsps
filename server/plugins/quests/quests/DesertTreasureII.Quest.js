@@ -3810,10 +3810,9 @@ module.exports = function registerDesertTreasureII(api) {
       showScarMemoryGrowth(p, area, index, true);
       scarLive.sound(p, 1183);
       if (next === SCAR_MEMORY_GROWTHS.length) {
-        // The room is solved: end the underwater air at once so it cannot run out during the exit fade and pull the player back.
+        // The room is solved: stop the underwater air at once so it cannot run out during the exit fade and pull the
+        // player back. The breath display keeps its last value.
         p.setAttribute(SCAR_MEMORY_UNDERWATER, false);
-        p.setAttribute(SCAR_MAZE_THREE_AIR, 100);
-        p.getPacketSender().sendVarbit(15211, 100);
         scarLive.finishMemoryRoom(p, {
           area,
           exit: area.tile(57, 26, 0),

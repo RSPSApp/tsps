@@ -56,10 +56,11 @@ test("the memory room's air does not run out after its fourth growth is touched"
   v.player.setAttribute(PREFIX + "scar-maze-three-air", 1);
   v.player.setAttribute(PREFIX + "scar-memory-order", [0, 1, 2, 3]);
   v.player.setAttribute(PREFIX + "scar-memory-step", 3);
+  const shown = varbit(v, AIR_VARBIT);
   v.input(() => v.clickObject(GROWTH, [growth.getX(), growth.getY()], "Touch"));
   v.ticks(8);
   assert.ok(!v.messages.some((line) => /run out of air/.test(line)), `the air does not run out: ${JSON.stringify(v.messages)}`);
   assert.equal(v.player.getAttribute(PREFIX + "scar-memory-complete"), true, "the room is marked solved");
   assert.deepEqual(v.at(), [exit.getX(), exit.getY(), exit.getZ()], "the player is out at the room's exit");
-  assert.equal(varbit(v, AIR_VARBIT), 100, "the air is full again");
+  assert.equal(varbit(v, AIR_VARBIT), shown, "the breath display is left as it was");
 });

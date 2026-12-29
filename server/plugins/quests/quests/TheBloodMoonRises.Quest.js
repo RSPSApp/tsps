@@ -4139,8 +4139,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     return true;
   }
 
-  /** Players with a castle portal departure already pending: a repeat click starts no second one. */
-  const portalDepartures = new WeakSet();
+  /** Players with a castle portal departure already pending, keyed by that departure's token: a repeat
+   * click starts no second one, and only the current departure's callbacks clear pending or release
+   * the movement lock (an aborted departure's late callback must not unlock a newer one). */
+  const portalDepartures = new WeakMap();
+  let portalDepartureSeq = 0;
 
   /**
    * A castle way through (Blood_moon_rises_p1): two ticks after the player arrives at the door or stair,
@@ -8027,17 +8030,21 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     // dead meanwhile is not taken through (ours; no recording leaves mid-departure).
     if ([61771, 61772, 61773].includes(transition.id)) {
       if (portalDepartures.has(player)) return;
-      portalDepartures.add(player);
+      const token = ++portalDepartureSeq;
+      portalDepartures.set(player, token);
+      const current = () => portalDepartures.get(player) === token;
       const start = player.getLocation().clone();
       const movement = player.getMovementQueue();
       let aborted = false;
       const gone = () => !player.getLocation().equals(start) || player.getHitpoints() <= 0;
       movement.reset().setBlockMovement(true);
       Scenes.later(player, 1, () => {
+        if (!current()) return;
         if (gone()) { aborted = true; portalDepartures.delete(player); movement.setBlockMovement(false); return; }
         player.getPacketSender().sendSoundEffect(3952, 1, 0);
       });
       Scenes.later(player, 2, () => {
+        if (!current()) return;
         portalDepartures.delete(player);
         movement.setBlockMovement(false);
         if (aborted || gone()) return;

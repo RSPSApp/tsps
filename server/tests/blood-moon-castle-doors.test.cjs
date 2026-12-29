@@ -319,6 +319,41 @@ test("a portal departure cancelled by teleporting out during the wait lands nowh
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
 });
 
+test("a portal departure cancelled then retried at once keeps its lock until it lands (the old callback must not unlock it)", async (t) => {
+  const { f, door, graphics, sound } = await portalTrip(t);
+  const clickPacket = { type: "object_option", id: door.id, x: door.x, y: door.y, clickType: 1 };
+  const front = door.front;
+  const adjacent = [...reach(front)].find((tile) => {
+    const [x, y] = tile.split(",").map(Number);
+    return Math.abs(x - front[0]) + Math.abs(y - front[1]) === 1;
+  });
+  assert.ok(adjacent, "a walkable tile beside the portal front");
+  // Both clicks go in as the post-arrival object interaction the packet listener emits, so each
+  // handler runs synchronously: A locks now, and B (below) locks before A's +2 callback's tick.
+  const portal = h.core.MapObjects.getObjectsAt(new h.core.Location(door.x, door.y, 0), null).find((o) => o.getId() === door.id);
+  assert.ok(portal, "portal object at its tile");
+  const clickPortal = () => h.PM.emitObjectInteraction({ player: f.player, object: portal, definition: h.core.ObjectDefinition.forPlayer(door.id, f.player) ?? undefined,
+    objectId: door.id, location: { x: door.x, y: door.y, z: 0 }, clickType: 1, option: "Enter", handled: false });
+  clickPortal(); // departure A starts, lock held
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "A holds the lock");
+  // Cancel A before its sound tick by stepping away; A's +1 callback aborts and clears pending.
+  f.player.moveTo(new h.core.Location(...adjacent.split(",").map(Number)));
+  h.ticks(f, 1);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "A aborted and released");
+  // Step back to the front and click again at once: B starts now, while A's +2 callback is still queued.
+  f.player.moveTo(new h.core.Location(...front));
+  clickPortal();
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "B holds the lock from its click");
+  h.tick(f); // A's late callback runs here: it must not clear B's pending state or release B's lock
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "B's movement lock survives A's late callback");
+  h.ticks(f, 4);
+  assert.equal(at(f), door.landing.join(), "the retry lands");
+  assert.equal(f.player.getAttribute(ROOM), door.to);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "lock released after landing");
+  assert.ok(graphics.some(([, id]) => id === 3808), JSON.stringify(graphics));
+  assert.ok(sound(), "B's synth sent");
+});
+
 test("the castle stairs fade out with synth 11977 delay 15, then land (Blood_moon_rises_p1 t3994-4000)", async (t) => {
   const f = inCastle(t, { room: rooms.LOBBY, floor: 1, tile: [2319, 7371, 0] });
   const door = doorAt(2315, 7370);

@@ -76,9 +76,17 @@ const fold = (y) => (y >= UNDERGROUND_DY ? y - UNDERGROUND_DY : y);
 const pointBox = (x, y) => ({ minX: x, maxX: x, minY: y, maxY: y });
 const around = (box, x, y) => ({ minX: Math.min(box.minX, x), maxX: Math.max(box.maxX, x), minY: Math.min(box.minY, y), maxY: Math.max(box.maxY, y) });
 const gap = (a0, a1, b0, b1) => Math.max(0, b0 - a1, a0 - b1);
+/**
+ * The least two stretches of Y lie apart when a whole number of maps (6400 tiles: the surface, the underground under it) may be taken off.
+ * The same on either side of every map's edge: one step never changes it by more than a tile, which the search counts on.
+ */
+const mapGap = (a0, a1, b0, b1) => {
+  const low = b0 - a1, high = b1 - a0;
+  const over = ((low % UNDERGROUND_DY) + UNDERGROUND_DY) % UNDERGROUND_DY; // how far the least of their differences is past a whole map
+  return over === 0 || over + high - low >= UNDERGROUND_DY ? 0 : Math.min(over, UNDERGROUND_DY - over - (high - low));
+};
 /** The tiles between two boxes, one underground counted where it lies under the surface if that is nearer. */
-const apart = (a, b) => Math.max(gap(a.minX, a.maxX, b.minX, b.maxX),
-  Math.min(gap(a.minY, a.maxY, b.minY, b.maxY), gap(fold(a.minY), fold(a.maxY), fold(b.minY), fold(b.maxY))));
+const apart = (a, b) => Math.max(gap(a.minX, a.maxX, b.minX, b.maxX), mapGap(a.minY, a.maxY, b.minY, b.maxY));
 
 /** Binary min-heap of [cost, tileKey]. */
 class Heap {

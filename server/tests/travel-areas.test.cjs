@@ -296,6 +296,18 @@ test("two boats from one quay: the one that lands near the goal, not the first t
   assert.deepEqual(without.hops.filter((hop) => hop.via).map((hop) => hop.via.menu), ["Far"], "one it may not use is still not taken");
 });
 
+test("over the edge between two maps (Y 6400): the short way across it, not two dear boats round it", () => {
+  const corridor = (x, y) => x === 3216 && y >= 6396 && y <= 6410;
+  const getFlag = (x, y) => (corridor(x, y) || (x === 3700 && y === 6400) || (x === 3216 && y === 12796) ? 0 : BLOCK_WALK);
+  const stairs = { type: "stairs", from: [3216, 6396, 0], to: [3216, 12796, 0], ticks: 1, menu: "Stairs", id: 1 };
+  const boats = [{ type: "boat", from: [3216, 6410, 0], to: [3700, 6400, 0], ticks: 100, menu: "Out", id: 2 },
+    { type: "boat", from: [3700, 6400, 0], to: [3216, 12796, 0], ticks: 100, menu: "Back", id: 3 }];
+  const areas = createAreas({ getFlag, transports: [stairs, ...boats], doorAt: noDoor });
+  const route = drive(areas.route({ x: 3216, y: 6410, z: 0 }, { x: 3216, y: 12796, z: 0 }, { goalReach: 0 }));
+  assert.equal(route.cost, 15);
+  assert.deepEqual(route.hops.filter((hop) => hop.via).map((hop) => hop.via.menu), ["Stairs"]);
+});
+
 test("islands, caves and boats: the coarse route costs about what an exhaustive search finds", () => {
   let seed = 11;
   const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };

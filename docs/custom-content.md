@@ -130,8 +130,11 @@ a missing plugin stays closed until it returns.
 
 Restart the server after asset changes. The browser receives definitions, models, animations
 and graphics at login and requests sprites when first displayed. No plugin code is sent.
-Install the full directory for asset bundles. The current Plugin Hub ZIP carries only the
-manifest and JavaScript entry.
+The [Plugin Hub packager](https://github.com/RSPSApp/tsps-plugins#optional-cache-assets)
+includes the declared files in the release ZIP. The server installs the entire bundle together.
+Both the ZIP and its combined expanded files must fit within 64 MiB. Missing files,
+undeclared files in `cache/`, links and unsafe paths are rejected. Plugins without assets
+can omit both the `cache` property and directory and keep their existing two-file ZIP.
 
 ## Custom items
 

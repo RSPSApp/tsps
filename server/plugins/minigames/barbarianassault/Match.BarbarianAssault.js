@@ -419,9 +419,11 @@ class BarbarianAssaultMatch {
     })());
   }
 
+  /** OSRS Wiki, each Penance monster's drops: always 2 red, 2 green and 2 blue eggs. */
   dropEgg(npc) {
-    const call = randomOf([data.CALL.RED, data.CALL.GREEN, data.CALL.BLUE]);
-    this.addTeamGroundItem(data.EGG_ITEM[call], npc.getLocation());
+    for (const call of [data.CALL.RED, data.CALL.GREEN, data.CALL.BLUE]) {
+      for (let egg = 0; egg < 2; egg++) this.addTeamGroundItem(data.EGG_ITEM[call], npc.getLocation());
+    }
   }
 
   processOnce() {

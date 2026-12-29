@@ -849,6 +849,23 @@ test("a dropped coloured egg is visible to and takeable by a Collector who is no
   assert.equal(match.players.get(collector).bag[call], 1, "the Collector has the egg in the bag");
 });
 
+test("a killed Penance monster drops two eggs of each colour", (t) => {
+  const { match } = eggChecks(t, (m) => {
+    m.reserve = { fighter: 0, ranger: 0, healer: 0, runner: 0 };
+    const npc = { getLocation: () => new core.Location(1889, 5460, 0) };
+    m.npcs.add(npc);
+    m.npcMeta.set(npc, { type: "fighter" });
+    m.killNpc(npc, null);
+    return [...m.groundItems].find((item) => data.EGG_CALL[item.getItem().getId()]);
+  });
+  const dropped = {};
+  for (const item of match.groundItems) {
+    const call = data.EGG_CALL[item.getItem().getId()];
+    if (call) dropped[call] = (dropped[call] ?? 0) + item.getItem().getAmount();
+  }
+  assert.deepEqual(dropped, { [data.CALL.RED]: 2, [data.CALL.GREEN]: 2, [data.CALL.BLUE]: 2 });
+});
+
 test("the Queen's yellow egg is visible to and takeable by the whole team", (t) => {
   eggChecks(t, (m) => {
     m.arena = data.ARENA.queen;

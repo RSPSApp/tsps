@@ -60,6 +60,7 @@ module.exports = function registerVampyreSlayerQuest(api) {
   const GARLIC_SEARCH_SOUND = 2582;
   const FIRST_CLOVE_MESSAGE = "The cupboard contains garlic. You take a clove.";
   const NEXT_CLOVE_MESSAGE = "You take a clove of garlic from the cupboard.";
+  const NEXT_CLOVE_MESSAGE_AFTER_QUEST = "You take a clove of garlic.";
 
   const MORGAN_GREET_ATTR = "vampyre-slayer:morgan-greeted";
   const HARLOW_GREET_ATTR = "vampyre-slayer:harlow-greeted";
@@ -363,15 +364,25 @@ module.exports = function registerVampyreSlayerQuest(api) {
       // rsprox 3202 t15295: mesbox 229, no game message of its own.
       const { DialogueChainBuilder, StatementDialogue, EndDialogue } = api.core;
       player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-        .add(new StatementDialogue(0, "The cupboard contains garlic, but you don't have room to hold it at the moment."))
+        .add(new StatementDialogue(0, "The cupboard contains garlic, but you don't<br>have room to hold it at the moment."))
         .add(new EndDialogue(1)));
       return;
     }
-    const text = hasItem(player, GARLIC_ITEM_ID) ? NEXT_CLOVE_MESSAGE : FIRST_CLOVE_MESSAGE;
+    // The two recordings are from different quest states, so live differs by stage:
+    // in-quest (rsprox 105381, a fresh-account playthrough recorded after the 2026-06-30
+    // rewrite) the clove comes in an item box with synth 2582; after the quest (rsprox
+    // 3202, rev 232, 2025-08-28, its player post-quest at varp 178 = 3) it is a game
+    // message with no box and no sound (t14960/t14962). Not yet started follows the
+    // post-quest form (ours: no recording of stage 0 searching).
+    const inQuest = quest.getStage(player) === STAGE_STARTED || quest.getStage(player) === STAGE_HARLOW;
+    const first = !hasItem(player, GARLIC_ITEM_ID);
     player.getInventory().adds(GARLIC_ITEM_ID, 1);
-    player.getPacketSender().sendSoundEffect(GARLIC_SEARCH_SOUND, 1, 0, 0);
-    // rsprox 105381: the box is the only chat line; it logs its own words.
-    itemBox(player, GARLIC_ITEM_ID, text);
+    if (inQuest) {
+      player.getPacketSender().sendSoundEffect(GARLIC_SEARCH_SOUND, 1, 0, 0);
+      itemBox(player, GARLIC_ITEM_ID, first ? FIRST_CLOVE_MESSAGE : NEXT_CLOVE_MESSAGE);
+    } else {
+      player.sendMessage(first ? FIRST_CLOVE_MESSAGE : NEXT_CLOVE_MESSAGE_AFTER_QUEST);
+    }
   }
 
   function useGarlicCupboard(event) {

@@ -1,9 +1,0 @@
-{
-  "item": "World, NPCs & transport/NPC dialogue",
-  "note": "2026-12-28, branch feat/party-pete-clears-junk: Party Pete throws cheap items out of the Falador party chest, as the Wiki's Party chest page says he does. Ours, as neither the Wiki nor a recording gives them: every 1,000 ticks, whatever is worth under 100 coins at guide price for all there is of it, noted and plain together; an item with no known price stays, and nothing goes while balloons are about. Verified by server/tests/party-room-junk.test.cjs.",
-  "implementedIn": [
-    "server/plugins/minigames/partyroom/Room.PartyRoom.js",
-    "server/plugins/minigames/partyroom/Store.PartyRoom.js",
-    "server/tests/party-room-junk.test.cjs"
-  ]
-}

@@ -1,9 +1,0 @@
-{
-  "item": "Quests/Sea Slug",
-  "note": "2026-12-28, fix/lost-speaker-lines: 34 lines that the Wiki writes without a colon after the speaker's name play again; the talk used to stop, or skip, at each (Mazchna on Lucien, Private Paldon, Emily's secret, Watson's noticeboard, two old events). Holgart's return talk is one of them: \"Superb, this looks great.\" He now takes the swamp paste in that talk and mends the boat. Its two Wiki conditions say swamp tar where he asks for the paste, so they are answered by the paste; no recording has the return talk. Verified by server/tests/sea-slug-capture.test.cjs and server/tests/qh728-q102.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/SeaSlug.Quest.js",
-    "server/tests/sea-slug-capture.test.cjs",
-    "server/tests/qh728-q102.test.cjs"
-  ]
-}

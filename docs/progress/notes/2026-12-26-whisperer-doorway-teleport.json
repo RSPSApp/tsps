@@ -1,8 +1,0 @@
-{
-  "item": "Bosses/The Forgotten Four",
-  "note": "2026-12-26, branch fix/whisperer-doorway-teleport: only a walked or run step goes through the cathedral's doorway. Any move from north of it to south of it within its columns did, so a player who had finished Desert Treasure II and entered the Earth Altar from Guardians of the Rift (3622,9505 to 2655,4830) was taken to the Whisperer and lost the game. Checked by server/tests/whisperer.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/bosses/whisperer/Site.Whisperer.js",
-    "server/tests/whisperer.test.cjs"
-  ]
-}

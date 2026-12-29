@@ -1,9 +1,0 @@
-{
-  "item": "Quests/The Blood Moon Rises",
-  "note": "2026-12-28, fix/blood-moon-server-stop: a server stop during the bridge defence, or while the fall-back talk after it is open, brings the player back in the palace hall with their own gear, and one in the blood refinery at its tunnel, both as a logout there does; before, the first left them on the bridge and the second, once the lab was cleared and left, at the respawn point. Verification: see PR.",
-  "implementedIn": [
-    "server/plugins/quests/bmr/Bridge.TheBloodMoonRises.js",
-    "server/plugins/quests/bmr/Refinery.TheBloodMoonRises.js",
-    "server/tests/shutdown-quest-steps.test.cjs"
-  ]
-}

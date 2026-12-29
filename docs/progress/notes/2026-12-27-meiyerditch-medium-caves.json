@@ -1,8 +1,0 @@
-{
-  "item": "World, NPCs & transport/Agility shortcuts",
-  "note": "2026-12-27, branch parity/quests-meiyerditch-medium-caves: the two 74 Agility caves in the Meiyerditch Laboratories are crawled through as recorded (rsprox 227/910303, 227/910312, 227/910335, 227/910575): from the tile before the cave, a tick facing it, the long crawl with its sound and BUSY, and the far side a tick later, instead of a guessed six-tick duck under a wall. Not recorded: the way north, which mirrors the way south, and the refusal below 74. Verified by server/tests/meiyerditch-medium-caves.test.cjs; details in docs/agility-shortcuts.md. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/agility/shortcuts/Morytania.Agility.js",
-    "server/tests/meiyerditch-medium-caves.test.cjs"
-  ]
-}

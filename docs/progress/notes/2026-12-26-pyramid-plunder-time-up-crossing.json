@@ -1,4 +1,0 @@
-{
-  "item": "Minigames/Pyramid Plunder",
-  "note": "2026-12-26, branch fix/pyramid-plunder-time-up-crossing: when the five minutes ran out while a player walked over the disarmed speartrap, the walk carried on after they were put outside and pulled them back into the room; some then stood on a tile with no way off it. Ending a run now ends that walk. Seen in repeated full rounds on a local server's content (5 of 20 long runs pulled back, 0 of 18 after). Verified by server/tests/pyramid-plunder.test.cjs. Task statuses unchanged."
-}

@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Death on the Isle",
-  "note": "2026-12-27, branch fix/death-on-the-isle-play-rsprox-parity: The play needs Hutza's admission, the worn prop sword and a place on the stage. Hutza checks for an existing sword in the pack, in hand or in the Head Butler's two stores, and hands out a new one only when there is none anywhere. Naiatli's hit, state and next line come a tick after each swing. Clodius changes state on the swing (F2557/B5452), and the impact and his line come one tick later (F2558/B5453). Each hit empties the actor's bar to its recorded value: Naiatli 24, 10 and 2 of 30, Clodius 5. Naiatli faces west on each mark, Clodius runs all the way to his, the actors and the player turn as recorded, and Hutza and the audience face the stage. The cast run to their recorded marks, and Naiatli falls only when her farewell is answered (rsprox.com f56c6e47712843e9a9e87cd26aec2db0 t2494-2607 and 38f9b57f0467402589c594a3266f8584 t5380-5497). A play broken off resumes from its saved turn. An accepted farewell resumes at applause. The Butler offers unreturned personal slots even after completion. Ours: the refusals, the retry, and what happens to a play broken off. Task statuses unchanged. Not tried in a live client.",
-  "implementedIn": [
-    "server/plugins/quests/quests/DeathOnTheIsle.Quest.js"
-  ]
-}

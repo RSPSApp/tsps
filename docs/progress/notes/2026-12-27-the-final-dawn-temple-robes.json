@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Final Dawn",
-  "note": "2026-12-27, fix/final-dawn-temple-robes: in the temple basement while wearing the emissary robes, every piece of gear the player tries to put on is refused with \"You should leave your robes on while you're in the temple.\", one line per attempt (rsprox 1162 ticks 8386-8389); the emissary hood, top, bottom and sandals still go on, and out of the temple the same gear goes on (1162 ticks 8415-8417). Taking a robe piece off there is refused too, as the Wiki guide says (\"While in the basement you will be unable to unequip your robes.\"). Ours: the basement's bounds (1664-1727, 9680-9720), and the unequip refusal reuses the equip line because no capture shows one.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TheFinalDawn.Quest.js",
-    "server/tests/final-dawn-temple-patrol.test.cjs"
-  ]
-}

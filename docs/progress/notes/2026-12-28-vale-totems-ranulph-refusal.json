@@ -1,7 +1,0 @@
-{
-  "item": "Minigames/Vale Totems",
-  "note": "2026-12-28, fix/vale-totems-ranulph-refusal: a player who can't start the miniquest now gets live's refusal from Ranulph: the player's \"Hello.\", \"Oh, sorry! I was lost in thought. You gave me quite the start! You see, I'm rather busy at the moment. Can you come back later?\" and the message box \"You do not meet all of the requirements to start the Vale Totems miniquest.\" (rsprox 1098, Leagues VI world 626, ticks 21869-21873, Fletching 11 with Children of the Sun done). This replaces two made-up lines. Ours: a player without Children of the Sun gets the same refusal, as no recording shows that case. Verification: see PR.",
-  "implementedIn": [
-    "server/tests/vale-totems-quest.test.cjs"
-  ]
-}

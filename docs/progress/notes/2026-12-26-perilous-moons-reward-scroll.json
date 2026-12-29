@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Perilous Moons",
-  "note": "2026-12-26, branch fix/quest-reward-scrolls: the completion scroll shows Access to Neypotzli before the XP lines and no longer adds the Moons of Peril and lesser nagua lines live doesn't show. Verified by server/tests/quest-scroll-reward-order.test.cjs. Not tested in game.",
-  "implementedIn": [
-    "server/tests/quest-scroll-reward-order.test.cjs"
-  ]
-}

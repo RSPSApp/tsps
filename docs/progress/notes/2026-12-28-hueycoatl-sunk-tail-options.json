@@ -1,5 +1,0 @@
-{
-  "item": "Bosses/The Hueycoatl",
-  "note": "2026-12-28, branch fix/hueycoatl-sunk-tail-options: the Hueycoatl's tail can only be clicked while it is up. Every show switches Attack on, every sink and the break switch it off, on the ticks live does (rsprox 237/04052, 237/04054). Each sink also ends the fight of everyone attacking it, as at all 48 recorded sinks with players on it. Verified by server/tests/hueycoatl-tail-head.test.cjs and server/tests/hueycoatl-death-charge.test.cjs.",
-  "implementedIn": ["server/plugins/bosses/hueycoatl/Fight.Hueycoatl.js"]
-}

@@ -1,5 +1,0 @@
-{
-  "item": "Quests/Death on the Isle",
-  "note": "2026-12-27, branch fix/death-on-the-isle-full-inventory: when the case closes with something picked up inside sitting where the held items go, the Head Butler keeps the player's inventory and equipment, says so in two game messages and holding_inventory_location stays 5; talking to him offers them back (\"Collect your items?\" Yes./No.), as RSProx 1106 (Leagues VI world) shows at ticks 6955-7067. Before, the held items came back and anything that did not fit was dropped on the floor. The exact space rule is ours: live's is not recorded. He also keeps them when a carried stackable would become a second stack of a held one, or a two-handed weapon would be worn with a shield. A claim takes the villa outfit off first, so a player who went back into the villa after the case closed gets their things back without it. Verified by server/tests/qh728-q016.test.cjs. Task statuses unchanged. Not tried in a live client.",
-  "implementedIn": ["server/tests/qh728-q016.test.cjs"]
-}

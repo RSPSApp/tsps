@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Brimhaven Agility Arena",
-  "note": "2026-12-28, branch fix/jackie-graceful-revert: using a recoloured (skillcapecolour) graceful piece on Pirate Jackie the Fruit now starts her colour-removing question from the Wiki transcript, and Yes reverts that piece to its default colour for free (no tickets back). Verified by server/tests/brimhaven-agility-arena-store.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/brimhavenagilityarena/Store.BrimhavenAgilityArena.js",
-    "server/tests/brimhaven-agility-arena-store.test.cjs"
-  ]
-}

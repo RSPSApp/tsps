@@ -1,7 +1,0 @@
-{
-  "item": "Bosses/Nex",
-  "note": "2026-12-28, branch fix/nex-icicles-spare-altar: her Containment icicles rise on open tiles only. One stood on the altar's own tile, and taking it away took the altar, the only way out, from every client until the scene was loaded anew. Verified by server/tests/nex-icicles-altar.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/nex-icicles-altar.test.cjs"
-  ]
-}

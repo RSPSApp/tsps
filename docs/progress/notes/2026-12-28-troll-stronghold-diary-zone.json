@@ -1,8 +1,0 @@
-{
-  "item": "Clues, achievements & collections/Achievement diaries",
-  "note": "2026-12-28, fix/troll-stronghold-diary-zone: Mad Eadgar's Cave no longer completes \"Enter the Troll Stronghold.\" The task's zone reached over the cave, which is on the same level east of the Stronghold; it now ends at the Stronghold's last floor. Verified by the diary's test file. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/achievements/diaries/FremennikDiary.AchievementDiaries.js",
-    "server/tests/fremennik-diary.test.cjs"
-  ]
-}

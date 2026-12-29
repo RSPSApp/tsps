@@ -1,7 +1,0 @@
-{
-  "item": "Quests/A Ruff Situation",
-  "note": "2026-12-26, branch fix/ruff-situation-rsprox-parity: The dog is the client's follower, item included, until the goblins have gone, and barks to herself at the bank and in her den. The goblins' puppy opens its line and is picked up on its Continue; a window, another chat or a move before the next tick stops it. Their leaving is a held scene that ends when its player is taken away (ours). No status change.",
-  "implementedIn": [
-    "server/plugins/quests/ruff/Scenes.ARuffSituation.js"
-  ]
-}

@@ -1,7 +1,0 @@
-{
-  "item": "Raids/Theatre of Blood",
-  "note": "2026-12-28, branch fix/verzik-webs-after-death: Verzik's web volley ends when she dies. The rest of it was still shot from her body once it was gone, and each shot failed with a TypeError. Verified by server/tests/theatre-of-blood.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/theatre-of-blood.test.cjs"
-  ]
-}

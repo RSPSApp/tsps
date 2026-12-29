@@ -1,7 +1,0 @@
-{
-  "item": "Client & interfaces/Audio & music",
-  "note": "2026-12-28, branch fix/late-sounds-dropped: A sound effect that is not loaded in time no longer plays long after its moment. As in OSRS's own sound queue, one that lands more than 10 client cycles (200 ms) past its delay is dropped; one that lands sooner plays at once, or at its delay. The next play of the same sound is unaffected. Verified by client/tests/cache-streaming. Limits: not listened to in a browser; a first play still waits for the decode off the main thread, a few milliseconds for most sounds. Existing task statuses are unchanged.",
-  "implementedIn": [
-    "client/game/audio/SoundEffectSystem.ts"
-  ]
-}

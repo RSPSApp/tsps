@@ -1,9 +1,0 @@
-{
-  "item": "Skills/Sailing",
-  "note": "2026-12-28: an enemy ship's crew can be fought from the player's own deck with ranged and magic (The Red Reef's two pirate ships, NPCs 15677-15684). Before, an Attack click on them only gave \"That enemy cannot be fired on by boats.\" or nothing, so the ships could only be sunk with a cannon. Shots go at the weapon's own range, melee gets \"I can't reach that!\", and too far off the player walks along the deck first. The line about boats still comes, and the player's own attack follows it. The captain shoots an iron arrow every five ticks at a player within seven tiles who has done nothing; the others take up a bow only as the last one aboard. With both cannoneers dead the ship's cannons stop. With the whole crew dead the ship counts as sunk, seven ticks after the last of them is gone. Core: an Attack click on an NPC aboard another ship now starts the fight where a plugin allows one across decks; anything else stays as it was. An NPC's shot or spell across decks is timed by the distance at sea, for the hit and the projectile. Evidence: Wiki (The Red Reef, Boat combat); rsprox 238/4152 ticks 749-903 and 241/900144 ticks 3854-4037. Not done: the ship's sinking animation (13429), a captain taking over the steering, and moving crews, as our pirate ships lie still. Ours: seven tiles as the bow's range is the furthest recorded shot.",
-  "implementedIn": [
-    "server/src/main/typescript/elvarg/game/model/Projectile.ts",
-    "server/tests/sea-combat-enemy-crew-fight.test.cjs",
-    "server/tests/sea-combat-enemy-crew.test.cjs"
-  ]
-}

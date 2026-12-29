@@ -1,9 +1,0 @@
-{
-  "item": "Minigames/Warriors' Guild",
-  "note": "2026-12-28, branch fix/heavy-door-leaf-swings: a heavy door by the shot put room stands turned open while a player goes through and shuts two ticks later, for everyone in sight, instead of vanishing for that player alone (rsprox 226/1698 ticks 3660-3662, door 15660; 15658 mirrors it, unrecorded). A player who can't move when the door gives gets no XP and leaves it shut. Verified by server/tests/warriors-guild-live-parity.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/areas/warriors-guild/ShotPut.WarriorsGuild.js",
-    "server/plugins/objects/Doors.plugin.js",
-    "server/tests/warriors-guild-live-parity.test.cjs"
-  ]
-}

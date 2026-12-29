@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Fallen From Grace",
-  "note": "2026-12-28, fix/fallen-from-grace-notebook-rocks: Searching the rocks beside the sunstone monolith did nothing once the scrawled notebook had been found. They now give another one to a player who carries none, during the quest and after it, as the [Wiki](https://oldschool.runescape.wiki/w/Rocks_(Scrawled_notebook)) says. The house bookcase already hands out the notebook, the golem primer and Observations once they have been found. Verified by the `fallen-from-grace*` test files: 39 passed, 0 failed, on 1a6da43b23 with this fix and unrelated ones that touch other files. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/FallenFromGrace.Quest.js",
-    "server/tests/fallen-from-grace-floor-items.test.cjs"
-  ]
-}

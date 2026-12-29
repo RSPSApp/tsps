@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Nature Spirit",
-  "note": "2026-12-28, branch fix/mort-myre-fungi-two: with the Morytania hard diary done, picking from the Bloom's fungi on the log gives two Mort Myre fungi and the spam line \"You pick two mushrooms from the log.\" (rsprox 1635 ticks 69 and 1151). Before, the second fungi was given but the line still said \"You pick a mushroom from the log.\". Verified by server/tests/nature-spirit-capture.test.cjs (14/14). Task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/NatureSpirit.Quest.js",
-    "server/tests/nature-spirit-capture.test.cjs"
-  ]
-}

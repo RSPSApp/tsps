@@ -1,8 +1,0 @@
-{
-  "item": "Client & interfaces/Audio & music",
-  "note": "2026-12-26, branch fix/audio-varp-mirror: a volume slider's new level is now what the server's own copy of the client's settings holds, without being sent back. A canoe ride or a quest scene that holds the area sounds at the player's volume therefore uses the level just set, not the one from login. Verified by server/tests/window-option-clicks.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/src/main/typescript/elvarg/game/entity/impl/player/Player.ts",
-    "server/tests/window-option-clicks.test.cjs"
-  ]
-}

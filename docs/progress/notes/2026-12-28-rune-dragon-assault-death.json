@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Dragon Slayer II",
-  "note": "2026-12-28, branch fix/rune-dragon-assault-death: the rune dragon of the assault on the ships (8091) and the other eleven dragons before the last two now lie as long as their ordinary kinds when they die (6 ticks red, blue and black; 5 the others) and have their hit and death sounds, as the assault's adamant dragon already did. Inferred: no recording has any of the assault's dragons; brutal green and brutal red have no recorded ordinary death either. Verified by server/tests/lithkren-vault-mural.test.cjs. No task status changes.",
-  "implementedIn": [
-    "server/data/definitions/npc-combat-defs.json",
-    "server/tests/lithkren-vault-mural.test.cjs"
-  ]
-}

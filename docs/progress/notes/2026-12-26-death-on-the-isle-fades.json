@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Death on the Isle",
-  "note": "2026-12-26, branch fix/death-on-the-isle-rsprox-parity: The arrest and final return continue through equipment refreshes. The final return fades in one tick after the move (rsprox.com f56c6e47712843e9a9e87cd26aec2db0 t2640-2644). The quest cancels interrupted fades when displaced (no public recording).",
-  "implementedIn": [
-    "server/plugins/quests/quests/DeathOnTheIsle.Quest.js"
-  ]
-}

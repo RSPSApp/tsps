@@ -1,8 +1,0 @@
-{
-  "item": "World, NPCs & transport/NPC dialogue",
-  "note": "2026-12-28, fix/varrock-tramp-stingy-player: the Varrock Tramp now remembers the last player who turned him down (\"Sorry, you'll have to earn it yourself...\" or \"I haven't got any.\"). Every 25 ticks he shouts one of his three Wiki overhead lines about them (\"I hate [name]!\", \"[name] is mean!\", \"Don't ask [name] for anything - [he's/she's/they're] stingy!\") and skips a beat while he is talking. That player hears \"I know I've asked you before, but have you any spare change this time?\" in place of the greeting, and the talk goes on as anyone's: the \"What would you like to say?\" menu with a coin, \"I haven't got any.\" / \"Yeah, right, they all say that.\" without (232/3216 ticks 2629-2632 and 2890-2893); he forgets them once they pay. While they are logged in he uses their display name as it is now. Anyone else is greeted with \"Got any spare change, mate? That stingy [name] wouldn't give me anything.\" Sources: rsprox 232/3216 (normal world 367) ticks 2622-3366, and Leagues V recordings 227/1723 tick 11292-11314, 227/20241127T174836 ticks 2149-2161 and 227/20241209T073519 ticks 2240-2415. Ours: the memory never runs out and the beat falls on world ticks divisible by 25. Verification: see PR.",
-  "implementedIn": [
-    "server/plugins/npcs/Tramp.plugin.js",
-    "server/tests/npc-handovers-talk.test.cjs"
-  ]
-}

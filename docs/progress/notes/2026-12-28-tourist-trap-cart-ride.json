@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Tourist Trap",
-  "note": "2026-12-28, branch fix/tourist-trap-cart-rides: the player's mine cart ride is live's scene both ways, in place of a fade: the player as the cart runs along the track in a private copy of the mine with its slaves, two squares every other tick, and lands 37 ticks after the jump (rsprox 243/923978 ticks 6267-6304 and 6483-6520). Ana's own ride in the barrel is still not shown.",
-  "implementedIn": [
-    "server/plugins/quests/touristtrap/CartRide.TouristTrap.js",
-    "server/tests/tourist-trap-escape.test.cjs"
-  ]
-}

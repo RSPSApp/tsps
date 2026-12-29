@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Warriors' Guild",
-  "note": "2026-12-27, branch fix/warriors-guild-heavy-doors: pushing a heavy door by the shot put room plays the two sounds recorded for door 15660 (rsprox 226/1698 ticks 3659-3660). A second click is ignored until the player is through, and the step only happens while the player is still at the door. Verified by server/tests/warriors-guild-live-parity.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/areas/warriors-guild/ShotPut.WarriorsGuild.js",
-    "server/tests/warriors-guild-live-parity.test.cjs"
-  ]
-}

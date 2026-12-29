@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Hunter",
-  "note": "2026-12-29, branch fix/imp-box-refusal-lines: imp-in-a-box refusals for Gnomeball and Karamjan rum use the replies quoted on their OSRS Wiki item pages (https://oldschool.runescape.wiki/w/Gnomeball and https://oldschool.runescape.wiki/w/Karamjan_rum). Other refusals and banking rules are unchanged. Verified through native inventory-use and Bank-form input in server/tests/imp-in-a-box-refusals.test.cjs, retaining items and charges for both box states and full inventories. Task statuses unchanged; the Wiki-described message-box presentation remains unimplemented; existing game-chat delivery is retained.",
-  "implementedIn": [
-    "server/plugins/skills/hunter/MagicBoxes.Hunter.js",
-    "server/tests/imp-in-a-box-refusals.test.cjs"
-  ]
-}

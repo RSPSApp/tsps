@@ -1,9 +1,0 @@
-{
-  "item": "Leagues/Leagues V - Raging Echoes",
-  "note": "2026-12-28, branch fix/lumberjack-kindling (issue #5586, one part): at the Wintertodt the Echo axe, set to fletch, turns each bruma root into kindling as it is chopped (Wiki, Echo axe), with the Fletching XP and no knife. No recording has the axe there: the lines, the kindling staying in the inventory and a burning axe leaving the roots alone are ours (server/docs/leagues.md). Verified by server/tests/league-relic-effects-gathering.test.cjs; not tried in a client. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/wintertodt/Supplies.Wintertodt.js",
-    "server/plugins/modes/leaguerelics/Lumberjack.LeagueRelics.js",
-    "server/tests/league-relic-effects-gathering.test.cjs"
-  ]
-}

@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { clientVersion } from "../../../scripts/client-version.mjs";
 
-const version = clientVersion();
+const protocolSource = readFileSync(new URL("../../../client/network/serverConnection/protocolCompatibility.ts", import.meta.url), "utf8");
+const protocolVersion = Number(protocolSource.match(/^export const WIRE_PROTOCOL_VERSION = (\d+);/m)?.[1]);
+if (!(protocolVersion > 0)) throw new Error("Could not read the client's wire protocol version");
 const result = spawnSync("yarn", ["build"], {
     cwd: fileURLToPath(new URL("../../../client/", import.meta.url)),
     env: {
@@ -25,4 +26,4 @@ rmSync(output, { recursive: true, force: true });
 mkdirSync(output, { recursive: true });
 cpSync(new URL("../../../server/caches/caches.json", import.meta.url), new URL("caches.json", output));
 
-writeFileSync(new URL("../../../client/build/client-release.json", import.meta.url), JSON.stringify({ clientVersion: version }) + "\n");
+writeFileSync(new URL("../../../client/build/client-release.json", import.meta.url), JSON.stringify({ protocolVersion }) + "\n");

@@ -32,23 +32,19 @@ This PR contains the TSPS/web-client side only. Native installers must inject th
 profile and implement the acknowledgement command; installer generation, signing
 and `/host` download controls are separate.
 
-## Required client version
+## Choosing the client
 
-`/api/world-info` advertises one `clientVersion` identifier. Server builds and web
-releases derive it from the same workflow inputs using `scripts/client-version.mjs`.
-Server-only changes keep the same identifier. The generated server module is
-compiled into the runtime, including browser-host snapshots, so older running
-worlds keep their own requirement without consulting a global latest pointer.
+Worlds advertise `protocolVersion`, the `WIRE_PROTOCOL_VERSION` that login already
+checks, in `/api/world-info`. Relayed worlds send it when they register, and the relay
+returns it from `/worlds?worldId=<id>`. A world that sends none predates the field and
+speaks protocol 1.
 
-The wrapper reads the build ID from the world's `/api/world-info`. For a relayed
-world it uses the relay's `/worlds?worldId=<id>` HTTP lookup. The browser host
-registers the ID from the running snapshot's `dist/client-release.json`; a
-standalone TSPS server sends its compiled ID when registering directly.
-The wrapper uses the exact signed release and reports an error when the running
-world does not advertise a build.
+The wrapper downloads the newest signed client for that protocol from the
+`client-protocol-<n>` release and keeps one installed client per protocol, so players
+can move between older and newer worlds. The bundle's `client-release.json` records the
+protocol it speaks. How the releases are published:
+[client-release README](../.github/scripts/client-release/README.md).
 
-The wrapper verifies the installed bundle's `client-release.json` against the
-selected release. TSPS registers `DesktopPlugin` only in a Tauri window with a
-launch profile. It acknowledges startup on the next frame after initialization.
-Login uses the existing wire-protocol and cache revision checks. The minimum
-wrapper version is 0.1.2.
+TSPS registers `DesktopPlugin` only in a Tauri window with a launch profile. It
+acknowledges startup on the next frame after initialization. Login still checks the
+wire protocol and cache revision. The minimum wrapper version is 0.1.2.

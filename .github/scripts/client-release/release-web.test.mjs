@@ -13,7 +13,7 @@ test("shared releases contain game files and omit installed profile, launcher an
         const dist = join(root, "build"), out = join(root, "release");
         mkdirSync(join(dist, "static"), { recursive: true });
         mkdirSync(join(dist, "caches"));
-        writeFileSync(join(dist, "client-release.json"), JSON.stringify({ clientVersion: "a".repeat(64) }));
+        writeFileSync(join(dist, "client-release.json"), JSON.stringify({ protocolVersion: 3 }));
         writeFileSync(join(dist, "index.html"), "<html>Shared client</html>");
         writeFileSync(join(dist, "static/game.js"), "console.log('client');");
         writeFileSync(join(dist, "caches/caches.json"), JSON.stringify([{ name: "osrs-test", revision: 242 }]));
@@ -21,6 +21,7 @@ test("shared releases contain game files and omit installed profile, launcher an
         writeFileSync(join(dist, "desktop-startup.html"), "owner branding");
         writeFileSync(join(dist, "desktop-icon.png"), "owner icon");
         const release = packageWebRelease(dist, out, "0.1.2", "https://github.com/RSPSApp/tsps/releases/download/client-v0.1.2/");
+        assert.equal(release.manifest.protocolVersion, 3);
         const entries = spawnSync("tar", ["-tzf", release.archive], { encoding: "utf8" });
         assert.equal(entries.status, 0);
         assert.match(entries.stdout, /static\/game.js/);
@@ -35,6 +36,11 @@ test("shared releases contain game files and omit installed profile, launcher an
         assert.throws(() => packageWebRelease(dist, out, "../bad", "https://example.com/"), /stable client version/);
         assert.throws(() => packageWebRelease(dist, out, "0.1.2", "http://example.com/"), /HTTPS/);
         assert.throws(() => packageWebRelease(dist, join(dist, "release"), "0.1.2", "https://example.com/"), /outside/);
+        for (const protocolVersion of [undefined, 0, "1", 1.5]) {
+            writeFileSync(join(dist, "client-release.json"), JSON.stringify({ protocolVersion }));
+            assert.throws(() => packageWebRelease(dist, out, "0.1.2", "https://example.com/"), /protocol version/);
+        }
+        writeFileSync(join(dist, "client-release.json"), JSON.stringify({ protocolVersion: 3 }));
         symlinkSync(join(root, "secret"), join(dist, "static/link"));
         assert.throws(() => packageWebRelease(dist, out, "0.1.2", "https://example.com/"), /links or special files/);
     } finally { rmSync(root, { recursive: true, force: true }); }

@@ -94,8 +94,10 @@ export class EquipPacketListener {
     }
     player.getPacketSender().sendSpecialAttackState(false);
     const autocastSpell = player.getCombat().getAutocastSpell();
-    const forgotten = autocastSpell != null && Wilderness.isIn(player)
-      && player.getCombat().ticksSinceSwingAtPlayer() < EquipPacketListener.PVP_AUTOCAST_TICKS;
+    // A staff that can't cast it drops it before the styles are assigned, so the new weapon takes its own style.
+    const forgotten = autocastSpell != null && ((Wilderness.isIn(player)
+      && player.getCombat().ticksSinceSwingAtPlayer() < EquipPacketListener.PVP_AUTOCAST_TICKS)
+      || (player.getEquipment().hasStaffEquipped() && !getAutocasting().canAutocast(player, autocastSpell)));
     if (forgotten) {
       getAutocasting().setAutocast(player, null);
     }

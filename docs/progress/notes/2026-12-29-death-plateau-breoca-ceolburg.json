@@ -1,6 +1,6 @@
 {
   "item": "Quests/Death Plateau",
-  "note": "2026-12-29, branch fix/death-plateau-breoca-ceolburg: after completing Death Plateau, Breoca and Ceolburg now give their relieved random talks (Transcript:Breoca / Transcript:Ceolburg, 'standard-dialogue-after-completing-death-plateau') when the quest is complete, instead of the troll-panic random set the generic fallback played. Before completion they still give the panic set (control test). Wiki transcript evidence only; no recording of these talks was found. Verified by server/tests/death-plateau-postquest.test.cjs (real dispatch talks). Task statuses unchanged.",
+  "note": "2026-12-29, branch fix/death-plateau-breoca-ceolburg: after completing Death Plateau, Breoca and Ceolburg now give their relieved random talks (Transcript:Breoca / Transcript:Ceolburg, 'standard-dialogue-after-completing-death-plateau') when the quest is complete, instead of the troll-panic random set the generic fallback played. Before completion they still give the panic set (control test). Evidence differs per NPC: Ceolburg's completed-stage branch is corroborated by rsprox capture 3250 (rev 233, normal world 367; varp 314 already 80 at t0, i.e. post-completion; Talk-to at t10656 answered at t10657 and t10738 at t10739; all five completion replies present). Breoca's post-quest wording is Wiki-transcript only; no recording of Breoca's talk was found. Verified by server/tests/death-plateau-postquest.test.cjs (real dispatch talks). Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/quests/DeathPlateau.Quest.js",
     "server/tests/death-plateau-postquest.test.cjs"
@@ -9,9 +9,9 @@
     "aspects": [
       {
         "id": "implement-dialogue-branches",
-        "notes": "Wiki transcript evidence: Breoca/Ceolburg standard-dialogue-after-completing-death-plateau variants selected at the completion stage; no recording of these talks was found, so no rsprox entry is claimed.",
+        "notes": "Ceolburg: independently corroborated by rsprox capture 3250 (rev 233, world 367; varp 314=80 at t0; Talk-to t10656->reply t10657 and t10738->t10739; all five completion variants present). Breoca: Wiki transcript evidence only (Transcript:Breoca standard-dialogue-after-completing-death-plateau).",
         "uncovered": [
-          "A recording of Breoca's or Ceolburg's post-quest talk: none found in the local capture database (Wiki transcript only)."
+          "A recording of Breoca's post-quest talk: none found (Wiki transcript only). Ceolburg's completion branch is covered by capture 3250."
         ]
       }
     ]

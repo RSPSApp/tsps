@@ -16,6 +16,7 @@
  * 243/923870: click at 4392, flight from 4393), unless the player can't use his Travel option just then.
  */
 const Common = require("./Common.Quetzals");
+const Boarding = require("./Boarding.Quetzals");
 const Renu = require("./Renu.Quetzals");
 const { talkMaySetOff, tileOf } = require("../LastClick");
 
@@ -43,7 +44,7 @@ const FORTIS_LANDING = { id: 1, x: 1700, y: 3141, z: 0 };
 const askedOn = new WeakMap();
 
 function startFirstTripMenu(player, firstTime) {
-  askedOn.set(player, tileOf(player));
+  askedOn.set(player, { at: tileOf(player), current: Boarding.question(player) });
   Common.api.emitCustomEvent("npc-dialogue:start", {
     player,
     npcId: REGULUS_VARROCK_ID,
@@ -90,6 +91,7 @@ function travel(event) {
   const destination = destinationForNpc(npcId);
   if (!destination) return false;
   event.handled = true;
+  if (!Boarding.reached(player)) return true;
   if (!Common.questComplete(player, CHILDREN_OF_THE_SUN)) {
     player.sendMessage(Common.message("childrenOfTheSun"));
     return true;
@@ -106,9 +108,12 @@ function travel(event) {
 
 function acceptFirstTrip(event) {
   if (event.stepId !== FIRST_TRIP_ACTION || event.npcId !== REGULUS_VARROCK_ID) return;
-  if (!talkMaySetOff(event, { from: askedOn.get(event.player) })) return;
+  const question = askedOn.get(event.player);
+  askedOn.delete(event.player);
+  if (!talkMaySetOff(event, { from: question?.at })) return;
   event.handled = true;
   event.end = true;
+  if (!question?.current()) return;
   Renu.fly(event.player, FORTIS_LANDING, { recordDestination: false, onLand: () => arriveInFortis(event.player) });
 }
 
@@ -164,8 +169,9 @@ function travelBeside(player, npc, npcId) {
     player.sendMessage("I can't reach that!");
     return;
   }
+  const current = Boarding.approach(player);
   player.getMovementQueue().walkToEntity(npc, () => {
-    if (!player.busy()) travel({ player, npcId });
+    if (current() && !player.busy() && npc.isRegistered()) travel({ player, npcId });
   });
 }
 
@@ -173,10 +179,11 @@ function travelBeside(player, npc, npcId) {
 function departFromTalk(event) {
   const { player, npc, npcId } = event;
   if ((npcId !== REGULUS_VARROCK_ID && npcId !== REGULUS_FORTIS_ID) || String(event.text) !== DEPARTING) return;
+  const current = Boarding.question(player);
   const previous = event.after;
   event.after = () => {
     previous?.();
-    travelBeside(player, npc, npcId);
+    if (current()) travelBeside(player, npc, npcId);
   };
 }
 

@@ -19,7 +19,8 @@
  *   sound or dialogue.
  */
 const Common = require("./Common.Quetzals");
-const { maySetOff, tileOf } = require("../LastClick");
+const Boarding = require("./Boarding.Quetzals");
+const { maySetOff } = require("../LastClick");
 
 const { sceneLayers } = require("../AtmosphereOverlay");
 
@@ -49,8 +50,7 @@ const PET_HOLD_TICKS = 5;
 
 const flights = new WeakSet();
 const petting = new WeakSet();
-/** The tile each player opened the map on. */
-const openedOn = new WeakMap();
+
 
 /** Regulus hands over the feed: the Fortis quetzal becomes Renu, waiting to be fed. */
 function introduce({ player }) {
@@ -89,13 +89,7 @@ function unlockOnLogin({ player }) {
   if (Object.keys(values).length > 0) Common.setVarbits(player, values);
 }
 
-function openMap({ player }) {
-  openedOn.set(player, tileOf(player));
-  Common.openMenu(player, MENU);
-  Common.later(player, 1, () => {
-    if (player.getInterfaceId() === Common.menu(MENU).group) Common.busy(player, true);
-  });
-}
+const openMap = Boarding.open;
 
 /** Renu flies to the sites the system has (client script 5015), once she is the player's. */
 function canFly(player, site) {
@@ -131,7 +125,7 @@ function fly(player, site, { recordDestination = true, onLand } = {}) {
   const sender = player.getPacketSender();
   if (recordDestination) Common.setVarbits(player, { [Common.LAST_DESTINATION]: site.id });
   const fromMap = player.getInterfaceId() === Common.menu(MENU).group;
-  if (fromMap) Common.closeMenu(player);
+  if (fromMap) Boarding.close(player, true);
   sender.sendSoundEffect(FLIGHT_SOUND, FLIGHT_SOUND_LOOPS, FLIGHT_SOUND_DELAY, 255);
   const display = flightDisplay(player, fromMap);
   Common.timeline(player, {
@@ -162,22 +156,23 @@ function fly(player, site, { recordDestination = true, onLand } = {}) {
 function chooseSite(event) {
   const site = Common.clickedSite(event, MENU);
   if (site === undefined) return;
-  if (!site || flights.has(event.player) || !canFly(event.player, site)) return;
-  if (!maySetOff(event.player, { from: openedOn.get(event.player), menu: Common.menu(MENU).group })) {
-    Common.closeMenu(event.player);
+  const { player } = event, map = Boarding.mapFor(player);
+  if (!map) return;
+  if (!map.current() || !maySetOff(player, { from: map.at, menu: Common.menu(MENU).group })) {
+    Boarding.close(player);
     return;
   }
-  fly(event.player, site);
+  if (site && !flights.has(player) && canFly(player, site)) fly(player, site);
 }
 
 function travel({ player }) {
-  if (petting.has(player)) return true;
+  if (!Boarding.reached(player) || petting.has(player) || flights.has(player)) return true;
   openMap({ player });
   return true;
 }
 
 function travelToLastDestination({ player }) {
-  if (petting.has(player)) return true;
+  if (!Boarding.reached(player) || petting.has(player) || flights.has(player)) return true;
   const site = Common.siteById(Common.varbit(player, Common.LAST_DESTINATION));
   if (!site || !canFly(player, site)) {
     openMap({ player });
@@ -231,17 +226,11 @@ function pet({ player, npc }) {
   return true;
 }
 
-function mapClosed({ player, interfaceId }) {
-  if (interfaceId !== Common.menu(MENU).group) return;
-  player.setInterfaceId(-1);
-  if (!flights.has(player)) Common.busy(player, false);
-}
-
 function attach(api) {
   api.onPlayerLogin(unlockOnLogin);
   api.onNpcInteraction("Renu", { Travel: travel, "Last-destination": travelToLastDestination, Pet: pet });
   api.onInterfaceActionClick(chooseSite);
-  api.onCustomEvent("interface:closed", mapClosed);
+  Boarding.attach(api);
   api.onCustomEvent("quetzal:introduce", introduce);
   api.onCustomEvent("quetzal:unlock", unlock);
   api.onCustomEvent("quetzal:open", openMap);

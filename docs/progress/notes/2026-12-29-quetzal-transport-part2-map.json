@@ -1,0 +1,55 @@
+{
+  "item": "World, NPCs & transport/Quetzal transport",
+  "note": "2026-12-29, branch fix/quetzal-transport-part2-rsprox-parity: Bind Renu's destination click and delayed departures to the original interaction. A covered or interrupted map cannot start a trip. See server/tests/quetzal-flights.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "notes": "Bind Renu's destination click and delayed departures to the original interaction. A covered or interrupted map cannot start a trip.",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:db1b0bf56dc14a249764b799c6712f10",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 387",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t43-58, 392-396: map, departure at 51 and 396, return fade at 56."
+            ]
+          },
+          {
+            "id": "rsprox.com:04eb1852931f475dba1c443615896fd2",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 387",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t434-445, 504-516: departure at 438 and 512, return fade at 443.",
+              "t423-430: Primio leaves Varrock immediately, minimap and busy at +1, Fortis at +4, release at +5."
+            ]
+          },
+          {
+            "id": "rsprox.com:fdb28a3281ba44d09ada522e9321a817",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 425",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t1296-1307: repeated Tal Teklan selection, departure at 1302 and return fade at 1307."
+            ]
+          }
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Interrupted trips, locked sites and direct routes need separate capture evidence."
+        ]
+      }
+    ]
+  }
+}

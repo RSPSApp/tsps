@@ -33,7 +33,7 @@ before(async () => {
     onObjectInteraction: (name, options) => { handlers[name] = options; },
     onInterfaceActionClick() {},
     onCustomEvent() {},
-    onPlayerLogin() {},
+    onPlayerLogin() {}, onPlayerLogout() {},
     onServerShutdown() {},
     emitCustomEvent: (name, request) => {
       if (name === "diary:is-reward-claimed" && request.diary === "wilderness" && request.tier === "hard") request.claimed = rewardClaimed;
@@ -227,4 +227,27 @@ test("construction:exit-house takes a player in their house out, as the portal d
   const outside = { player, to, handled: false };
   api.emitCustomEvent("construction:exit-house", outside);
   assert.equal(outside.handled, false, "not in a house: nothing to leave");
+});
+
+test("a house warning cannot answer for a replacement or a displaced player", () => {
+  const { player } = housePlayer("obguard");
+  const sender = player.getPacketSender();
+  const open = () => handlers.Obelisk.Activate({ player, objectId: HOUSE_OBELISK });
+  open();
+  sender.sendSubInterface(MAIN_MODAL, WARNING, 0);
+  const replacement = sender.getSubInterfaceAt(MAIN_MODAL);
+  assert.equal(answer(player, 1).handled, false);
+  tick(2);
+  assert.ok(replacement);
+  assert.equal(sender.getSubInterfaceAt(MAIN_MODAL), replacement);
+  sender.closeSubInterface(MAIN_MODAL);
+  player.setInterfaceId(-1);
+  open();
+  player.moveTo(player.getLocation().clone());
+  assert.equal(answer(player, 1).handled, false);
+  open();
+  T.resetActive();
+  assert.equal(answer(player, 1).handled, false);
+  tick(2);
+  assert.equal(exits.length, 0);
 });

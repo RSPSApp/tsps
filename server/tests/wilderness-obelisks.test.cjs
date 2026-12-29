@@ -33,7 +33,7 @@ before(async () => {
     onObjectInteraction: (name, options) => { handlers[name] = options; },
     onInterfaceActionClick() {},
     onCustomEvent() {},
-    onPlayerLogin() {},
+    onPlayerLogin() {}, onPlayerLogout() {},
     onServerShutdown() {},
     emitCustomEvent: (name, request) => {
       if (name === "diary:is-reward-claimed" && request.diary === "wilderness" && request.tier === "hard") request.claimed = rewardClaimed;

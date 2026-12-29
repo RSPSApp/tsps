@@ -103277,13 +103277,12 @@
               {
                 "id": "effects",
                 "name": "Unique effects",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Wiki: claws cannot be wielded with a crab claw equipped ('You need to remove your claw first.'). No such refusal found in server code."
-                ]
+                "uncovered": [],
+                "notes": "Claw weapons refuse to equip while a crab claw (7537) is worn on the hands (\"You need to remove your claw first.\"), and the crab claw refuses while claw weapons are wielded (\"You need to remove your claws first.\"); implemented 2026-12-29 and verified by server/tests/crab-claw-refusal.test.cjs through the real equip path."
               }
             ]
           }

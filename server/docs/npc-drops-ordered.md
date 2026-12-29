@@ -15,7 +15,9 @@ Sources: [Jagex's DT2 tweaks and drop rates](https://secure.runescape.com/m=news
 Validation: build the server, then run `node --test tests/dt2-ordered-rewards.test.cjs tests/*drop*.test.cjs`. The standalone suite covers the actual roller, cyclic progress, table isolation, serialization into another Player, first receipts, endpoint boundaries, exclusive clues, independent pets, supply bundles and failure atomicity. Canonical four-boss integration also passed separately on the installation work branch with the twice-regenerated source artifact.
 
 Ordered access rates use `NpcDrops:bossRareMultiplier` under the same rules as flat
-pre-rolls: only boss tables and effective access chances rarer than 1/100 are boosted.
+pre-rolls: only boss tables are boosted, and there only an access to nothing but uniques
+(rows of a unique section or of the cache's boss collection log) whose effective chance
+is rarer than 1/10.
 The selected source endpoint is checked after scaling, so a common endpoint stays
 unboosted. Grouped tertiary rewards combine the boss and per-kill tertiary modifiers.
 If boosts push an exclusive group above 100%, it awards exactly one outcome in
@@ -24,5 +26,5 @@ still fail closed. Conditional quantities and handled-item filtering retain the
 ordinary kill context on both new paths.
 
 Deterministic actual-roller regressions compare flat, ordered and grouped 1/200
-accesses, non-boss exclusions, the strict 1/100 boundary, source scaling endpoints,
+accesses, non-boss exclusions, ordinary accesses unboosted at any rarity, source scaling endpoints,
 combined modifiers, saturation and one-outcome exclusivity.

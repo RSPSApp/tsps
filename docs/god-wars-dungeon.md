@@ -153,4 +153,3 @@ Ours, with nothing to go by: a kill is judged as of the killing hit, so what lan
 ## Not done
 
 - Kree'arra's melee (only when nobody attacks him, per the Wiki) and his knock-back.
-- Monsters of different gods fighting each other.

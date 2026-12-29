@@ -39,7 +39,7 @@ before(async () => {
 
 function harness() {
   const hooks = {}, events = {}, tasks = [], npcs = [];
-  const api = new Proxy({ core: { ...core, World: { ...core.World, getNpcsNear: () => npcs }, TaskManager: {
+  const api = new Proxy({ core: { ...core, Bank: { owns: (p, id) => p.getInventory().getAmount(id) > 0 || p.banked.has(id) }, World: { ...core.World, getNpcsNear: () => npcs }, TaskManager: {
     submit(task) { task.setRunning?.(true); tasks.push(task); }, cancelTasks(key) { tasks.filter(t => t.key === key).forEach(t => t.stop?.()); },
   }, ObjectManager: { register: () => {}, deregister: () => {} } },
     getObjectManager: () => ({ register: () => {}, deregister: () => {} }),
@@ -57,13 +57,13 @@ function player(items = []) {
   let loc = new core.Location(1428, 9565, 1);
   const inv = {
     getAmount: id => counts.get(id) ?? 0,
-    getFreeSlots: () => 28,
+    getFreeSlots: () => p.free,
     adds(id, n) { counts.set(id, (counts.get(id) ?? 0) + n); },
     deleteNumber(id, n) { counts.set(id, (counts.get(id) ?? 0) - n); },
   };
   const sender = new Proxy({ sendVarbit() { return sender; }, sendConfig() { return sender; }, sendInterfaceRemoval() { return sender; },
     sendString() { return sender; } }, { get: (t, k) => t[k] ?? (() => sender) });
-  const p = { attrs, getAttribute: k => attrs.get(k), setAttribute: (k, v) => attrs.set(k, v), getInventory: () => inv,
+  const p = { free: 28, attrs, banked: new Set(), getAttribute: k => attrs.get(k), setAttribute: (k, v) => attrs.set(k, v), getInventory: () => inv,
     getLocation: () => loc, moveTo: to => { loc = to; }, sendMessage() {}, getPacketSender: () => sender,
     getSkillManager: () => ({ getMaxLevel: () => 99 }), getEquipment: () => ({ get: () => null }),
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; } }), setUntargetable() {}, isRegistered: () => true,
@@ -121,4 +121,22 @@ test("the Blacksmith opens his reclaim talk when an infused talisman is missing 
   const action = h.events["npc-dialogue:action"][0];
   action({ player: oneLost, stepId: "0HnCSc", kind: "message" });
   assert.equal(oneLost.getInventory().getAmount(ITEMS.INFUSED_WATER), 1, "the Blacksmith hands back the water talisman");
+});
+
+test("a banked talisman is not lost, and nothing is handed over without room for all of them", () => {
+  const h = harness();
+  const variant = h.hooks.onNpcDialogueVariant[0];
+  const banked = player();
+  h.quest.setStage(banked, 16);
+  banked.banked.add(ITEMS.ENCHANTED_WATER);
+  banked.banked.add(ITEMS.ENCHANTED_EARTH);
+  assert.notEqual(variant({ npcId: NAHTA, player: banked }), V.NAHTA_RECLAIM, "both are in the bank");
+  const action = h.events["npc-dialogue:action"][0];
+  const full = player();
+  h.quest.setStage(full, 16);
+  full.free = 1;
+  const event = { player: full, stepId: "h81BZw", kind: "message" };
+  action(event);
+  assert.equal(event.end, true, "the talk ends before the hand-over line");
+  assert.equal(full.getInventory().getAmount(ITEMS.ENCHANTED_WATER) + full.getInventory().getAmount(ITEMS.ENCHANTED_EARTH), 0);
 });

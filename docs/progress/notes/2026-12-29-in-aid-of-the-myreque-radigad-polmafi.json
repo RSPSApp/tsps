@@ -1,0 +1,8 @@
+{
+  "item": "Quests/In Aid of the Myreque",
+  "note": "2026-12-29, branch fix/in-aid-radigad-polmafi-postquest: after In Aid of the Myreque, Radigad Ponfit (route parent spawn 9626 at (3509, 9831, 0), resolving to 5051) and Polmafi Ferdygris (route parent 9628 at (3514, 9838, 0), resolving to 5052) talk from their own pages' after-finishing variants, and after Darkness of Hallowvale Polmafi's talk advances again, via later-quest branches in the In Search selectVariant. With only In Search complete they still give the In Search after-completion talks (controls). On main the generic fallback played the In Search variants at both later stages (probed). Wiki transcript evidence; the local capture database was grepped for their post-In-Aid/Darkness lines and contains none. The implement-dialogue-branches aspect stays rsprox-partial (two NPCs' talks do not verify the quest-wide aspect; no state change claimed). Verified by server/tests/in-aid-of-the-myreque-radigad-polmafi-postquest.test.cjs (real dispatch talks at the real route spawns). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/InSearchOfTheMyreque.Quest.js",
+    "server/tests/in-aid-of-the-myreque-radigad-polmafi-postquest.test.cjs"
+  ]
+}

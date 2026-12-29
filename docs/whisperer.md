@@ -422,5 +422,10 @@ A kill on this server was compared with the three ordinary-world runs. Changed t
 - Engine-wide: a rebuilt scene's locs are now sent before the NPC sync, so they appear on the teleport tick
   (`tests/scene-rebuild-locs.test.cjs`). Login is unchanged.
 
+Ours, none of it recorded: the zero-sanity damage goes on through a melee and the enrage, and reaching zero again
+starts one ramp over. When the enrage comes, a switch out of the Shadow Realm still waiting is dropped and a screen
+faded out for it, or for a special's exit, fades back in. The sanity HUD is only closed and reopened after a kill
+while its slot still holds it, so the exit's fade plays out.
+
 Not done: synth 154 during a bind (live plays it after some clicks and not others; no rule found), the area sound `-1`,
 and the engine's player hurt voice.

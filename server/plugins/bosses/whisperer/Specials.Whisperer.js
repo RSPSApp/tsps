@@ -291,11 +291,11 @@ function finish(fight, result, holdTicks = 0) {
     // Hold the fight until the realm exit; the end effects play for the realm the player is in.
     fight.transitionUntil = fight.tick + hold;
     fight.nextAttack = fight.transitionUntil + 16;
-    let fading = false;
+    fight.exitFade = false;
     fight.at(hold - 1, () => {
       Common.setVisited(fight, false);
       if (fight.alive() && fight.shadow && fight.playerInRealm()) {
-        fading = true;
+        fight.exitFade = true;
         Common.realmFadeOut(fight);
       }
       // Her stance goes now, or with the teleport when there is one (ordinary-world runs 197, 275, 356, 4033).
@@ -303,6 +303,8 @@ function finish(fight, result, holdTicks = 0) {
         Common.stance(fight, null);
     });
     fight.at(hold, () => {
+      const fading = fight.exitFade;
+      fight.exitFade = false;
       if (fading && fight.playerInRealm()) {
         fight.setShadow(false);
         Common.realmFadeIn(fight);

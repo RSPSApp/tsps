@@ -2888,3 +2888,108 @@ test('seeds and covers leave live\'s invisible locs, a fallen column its own unt
     assert.equal(added.length,columns.length*2);
     assert.deepEqual(removed.filter(id=>id===47577),[]);
 });
+
+/** A fight at zero sanity, and the zero-sanity hits it deals over `ticks` more ticks as [tick, damage]. */
+function darkness(t) {
+    const f = fixture(), hits = [];
+    let cycle = 1000;
+    t.mock.method(core.World, 'getProcessCycle', () => cycle);
+    t.mock.method(Common, 'damage', (fight, amount) => hits.push([cycle - 1000, amount]));
+    t.mock.method(Common, 'landNow', () => {});
+    t.mock.method(Common, 'meleeDamage', () => {});
+    f.session.startedAt = 1000;
+    f.fight.nextAttack = Infinity;
+    const run = ticks => { for (let i = 0; i < ticks; i++) { cycle++; f.fight.process(); } };
+    return { ...f, hits, run, at: () => cycle - 1000 };
+}
+
+test('zero sanity keeps hitting through a melee', t => {
+    const f = darkness(t);
+    f.fight.changeSanity(-100);
+    f.run(4);
+    f.fight.melee();
+    f.run(4);
+    assert.deepEqual(f.hits, [[3, 10], [5, 20], [7, 30]]);
+});
+
+test('zero sanity keeps hitting through the enrage', t => {
+    const f = darkness(t);
+    f.fight.changeSanity(-100);
+    f.run(2);
+    beforeDeath({ npc: f.boss, preventDeath: false });
+    f.run(4);
+    assert.deepEqual(f.hits, [[3, 10], [5, 20]]);
+});
+
+test('reaching zero sanity again starts one ramp over, not a second beside it', t => {
+    const f = darkness(t);
+    f.fight.changeSanity(-100);
+    f.run(1);
+    f.fight.changeSanity(15);
+    f.run(1);
+    f.fight.changeSanity(-15);
+    f.run(7);
+    assert.deepEqual(f.hits, [[5, 10], [7, 20], [9, 30]]);
+});
+
+/** The fight's client scripts, with what it schedules for later held back. */
+function fades(t) {
+    const f = fixture(), scripts = [], queued = [];
+    f.player.getPacketSender = () => new Proxy({}, { get: (_, key) => (...args) => {
+        if (key === 'sendClientScript') scripts.push(args);
+        return undefined;
+    } });
+    t.mock.method(Common, 'later', (ticks, action) => queued.push(action));
+    const fadesIn = () => scripts.filter(([id, , , , opacity]) => id === 1833 && opacity === 255).length;
+    const fadesOut = () => scripts.filter(([id, , opacity]) => id === 1833 && opacity === 255).length;
+    return { ...f, scripts, queued, fadesIn, fadesOut };
+}
+
+test('the enrage drops a switch out of the Shadow Realm still waiting, and fades back in', t => {
+    const f = fades(t);
+    f.fight.setShadow(true);
+    assert.equal(f.fight.switchRealm(false), true);
+    beforeDeath({ npc: f.boss, preventDeath: false });
+    for (const action of f.queued.splice(0)) action();
+    assert.equal(f.fight.shadow, true, 'she is fought where she was beaten down');
+    assert.equal(f.player.getLocation().getX(), 2400);
+    assert.deepEqual([f.fadesOut(), f.fadesIn()], [1, 1]);
+});
+
+test('the enrage on the tick a special would move the player back gives the screen back', t => {
+    const f = fades(t);
+    f.fight.setShadow(true);
+    startSpecial(f.fight, 'seeds');
+    for (let i = 0; i < 40 && !f.fight.special.active; i++) Specials.process(f.fight);
+    f.fight.special.left = 0;
+    for (let i = 0; i < 10 && !f.fadesOut(); i++) f.fight.process();
+    assert.deepEqual([f.fadesOut(), f.fadesIn()], [1, 0], 'faded out, the move a tick away');
+    beforeDeath({ npc: f.boss, preventDeath: false });
+    assert.deepEqual([f.fadesOut(), f.fadesIn()], [1, 1]);
+    for (let i = 0; i < 10; i++) f.fight.process();
+    assert.equal(f.fight.shadow, true);
+    assert.equal(f.fadesIn(), 1);
+});
+
+test('the sanity HUD leaves the slot alone after a kill once something else is in it', t => {
+    for (const [other, expected] of [[false, ['close', 'open']], [true, []]]) {
+        const f = achievementFixture(t), sent = [], later = [];
+        const { helper, interface: hud } = Common.data.sanity;
+        let mounted = hud;
+        t.mock.method(Common, 'later', (ticks, action) => later.push([ticks, action]));
+        const sender = new Proxy({}, { get: (_, key) => {
+            if (key === 'getSubInterfaceAt') return () => mounted === null ? undefined : { groupId: mounted };
+            return (uid, id) => {
+                if (uid === helper && key === 'closeSubInterface') { sent.push('close'); mounted = null; }
+                if (uid === helper && key === 'sendSubInterface') { sent.push('open'); mounted = id; }
+                return sender;
+            };
+        } });
+        f.player.getPacketSender = () => sender;
+        f.kill();
+        if (other) mounted = 174; // the exit tentacle's fade
+        for (const [ticks, action] of later.sort((a, b) => a[0] - b[0]))
+            if (ticks <= Common.data.sanity.afterKill.reopen) action();
+        assert.deepEqual(sent, expected);
+    }
+});

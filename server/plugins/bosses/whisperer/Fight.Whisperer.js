@@ -121,20 +121,22 @@ class Fight {
   }
   /** Zero sanity: the line on the tick sanity reaches zero, then a hit at +3 and every 2 ticks after, each
    *  ceil(k * max hitpoints / 10) (ordinary-world run 329 10, 331 20, 333 30, 335 40 capped at 26 with 99 HP),
-   *  until sanity recovers or the fight ends. */
+   *  until sanity recovers or the fight ends. Not one of `events`: a melee and the enrage drop those, and the
+   *  darkness goes on through both. Reaching zero again starts the one ramp over. */
   startInsanity() {
     this.player.sendMessage(Common.data.messages.insanity);
     this.insanityHits = 0;
-    this.at(Common.data.sanity.zeroDelayTicks, () => this.insanityHit());
+    this.insanityAt = this.tick + Common.data.sanity.zeroDelayTicks;
   }
   insanityHit() {
+    this.insanityAt = null;
     if (!this.alive() || this.sanity > 0 || this.player.getHitpoints() <= 0)
       return;
     const step = this.insanityHits = (this.insanityHits ?? 0) + 1;
     const max = this.player.getSkillManager().getMaxLevel(Common.core.Skill.HITPOINTS);
     Common.damage(this, Math.min(99, Math.ceil(step * max / 10)));
     Common.landNow(this);
-    this.at(Common.data.sanity.zeroIntervalTicks, () => this.insanityHit());
+    this.insanityAt = this.tick + Common.data.sanity.zeroIntervalTicks;
   }
   sanityTick() {
     const sanity = Common.data.sanity, now = Common.core.World.getProcessCycle();
@@ -241,6 +243,8 @@ class Fight {
     for (const event of due)
       if (this.alive())
         event.action();
+    if (this.insanityAt != null && this.tick >= this.insanityAt)
+      this.insanityHit();
     this.processTentacles();
     if (this.waking || this.transitionUntil > this.tick)
       return;
@@ -679,6 +683,15 @@ function beforeDeath(event) {
     fight.events = fight.events.filter(event => event.launched || event.fired);
     fight.boundUntil = 0;
     fight.specialAt = null;
+    // She is fought where she was beaten down: a move out of the Shadow Realm still on its way is dropped, and a
+    // screen already faded out for it, or for a special's exit, fades back in.
+    const leaving = fight.realmSwitch === false;
+    if (leaving)
+      fight.realmSwitch = null;
+    if (leaving || fight.exitFade) {
+      fight.exitFade = false;
+      Common.realmFadeIn(fight);
+    }
     if (fight.boss.getNpcTransformationId() === fight.npcs.melee)
       fight.boss.setNpcTransformationId(fight.npcs.boss);
     fight.boss.getMovementQueue().reset();
@@ -889,8 +902,13 @@ function leaveArenaOpen(fight) {
   // The sanity HUD goes away for a moment after the kill count (7/7; live reopens it at +2 to +5).
   const { helper, interface: hud, afterKill } = Common.data.sanity;
   const still = () => !fight.session.ended && fight.session.fight === fight;
-  Common.later(afterKill.close, () => still() && fight.player.getPacketSender().closeSubInterface(helper));
-  Common.later(afterKill.reopen, () => still() && fight.player.getPacketSender().sendSubInterface(helper, hud, 1));
+  // The fades use the same slot: the exit tentacle's, clicked just after the kill, is left to play.
+  const free = () => {
+    const mounted = fight.player.getPacketSender().getSubInterfaceAt?.(helper)?.groupId;
+    return still() && (mounted === undefined || mounted === hud);
+  };
+  Common.later(afterKill.close, () => free() && fight.player.getPacketSender().closeSubInterface(helper));
+  Common.later(afterKill.reopen, () => free() && fight.player.getPacketSender().sendSubInterface(helper, hud, 1));
   // Recorded kills show her again 15 ticks after the kill count (3281, 3299, ordinary-world run 836 -> 851);
   // the Wiki's 30 loses to the recordings.
   Common.later(Common.data.respawnTicks, () => {

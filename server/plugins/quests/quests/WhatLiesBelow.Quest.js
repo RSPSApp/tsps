@@ -23,6 +23,7 @@
  * player out before Zaff, the books' search message, and which tiles the failed exits land on.
  */
 const { aboard, died } = require("../../world/Landing");
+const HatOfTheEye = require("../../skills/runecrafting/HatOfTheEye.Runecrafting");
 
 module.exports = function registerWhatLiesBelowQuest(api) {
   const {
@@ -1779,7 +1780,10 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   function useTunnelPortal(player) {
     const passes = TUNNEL_PASSES.some((itemId) => held(player, itemId)
       || player.getEquipment().contains?.(itemId));
-    if (!passes) {
+    const attunedHat = TUNNEL_PASSES.includes(HatOfTheEye.attunedTiara(player))
+      && [...HatOfTheEye.HAT_IDS].some((itemId) => held(player, itemId)
+        || player.getEquipment().contains?.(itemId));
+    if (!passes && !attunedHat) {
       player.sendMessage("You need a chaos talisman or a chaos tiara to pass through this portal.");
       return;
     }

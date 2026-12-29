@@ -74665,13 +74665,12 @@
               {
                 "id": "lumberjack",
                 "name": "Lumberjack outfit and boost",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Bridge.TempleTrekking.js:23 rolls a 1/3 (33.3%) drop chance; OSRS Wiki Lumberjack outfit states 25%."
-                ]
+                "uncovered": [],
+                "notes": "Outfit-piece chance corrected to the Wiki's 25% per undead lumberjack killed (one piece per encounter, no duplicates), implemented 2026-12-29 and verified by server/tests/temple-trekking.test.cjs."
               },
               {
                 "id": "signs",

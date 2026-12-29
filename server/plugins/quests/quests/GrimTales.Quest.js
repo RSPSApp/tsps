@@ -609,7 +609,8 @@ module.exports = function registerGrimTalesQuest(api) {
     }
     if (stage === STAGE_RUPERT_MET) return "looking-for-miazrqa-s-pendant";
     if (stage === STAGE_PENDANT_TASK) return "looking-for-miazrqa-s-pendant-talking-to-miazrqa-again-before-leaving";
-    if (stage === STAGE_PENDANT_FOUND) return "looking-for-miazrqa-s-pendant-returning-miazrqa-s-pendant";
+    if (stage === STAGE_PENDANT_FOUND && held(player, MIAZRQAS_PENDANT_ITEM_ID)) return "looking-for-miazrqa-s-pendant-returning-miazrqa-s-pendant";
+    if (stage === STAGE_PENDANT_FOUND) return "looking-for-miazrqa-s-pendant-talking-to-miazrqa-again-before-leaving";
     return "looking-for-miazrqa-s-pendant-talking-to-miazrqa-again";
   }
 
@@ -896,7 +897,8 @@ module.exports = function registerGrimTalesQuest(api) {
         }
         break;
       case "6CrztP": // You hand over the pendant.
-        if (held(player, MIAZRQAS_PENDANT_ITEM_ID)) player.getInventory().deleteNumber(MIAZRQAS_PENDANT_ITEM_ID, 1);
+        if (!held(player, MIAZRQAS_PENDANT_ITEM_ID)) return;
+        player.getInventory().deleteNumber(MIAZRQAS_PENDANT_ITEM_ID, 1);
         if (quest.getStage(player) === STAGE_PENDANT_FOUND) quest.setStage(player, STAGE_RUPERT_FREED);
         break;
       case "kDhVWf": // Congratulations! Quest complete!

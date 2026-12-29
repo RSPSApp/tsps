@@ -9,7 +9,7 @@
     "aspects": [
       {
         "id": "connect-dialogue-animation-and-ui",
-        "state": "unknown",
+        "state": "unverified",
         "rsprox": [],
         "notes": "Leela-specific evidence only (broad aspect state unchanged): Wiki transcript (Transcript:Leela, \"after-the-completion-of-prince-ali-rescue\"): opening line \"Al Kharid will forever owe you for your help in saving Prince Ali. It's good to know that we have you as a friend.\" No capture mentions that line (rsprox_find over the indexed corpus: 0 matches)."
       }

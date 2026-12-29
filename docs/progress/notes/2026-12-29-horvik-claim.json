@@ -1,0 +1,18 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-29, branch fix/horvik-claim: Horvik now answers an air rune used on him (with a pestle and mortar also carried) with his corrupted-platebody claim: he takes the air rune and the pestle and mortar and gives a corrupted platebody, instead of doing nothing. Without the pestle and mortar the air rune does nothing. Verified by server/tests/horvik-claim.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/Horvik.plugin.js",
+    "server/tests/horvik-claim.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "wiki-verified",
+        "rsprox": [],
+        "notes": "Wiki transcript (Transcript:Horvik, Claiming Corrupted Platebody) and Wiki: Corrupted armour items table (Platebody takes a pestle and mortar and an air rune from Horvik in Varrock). No local capture contains the exchange lines."
+      }
+    ]
+  }
+}

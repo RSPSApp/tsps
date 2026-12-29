@@ -1,6 +1,6 @@
 {
   "item": "Quests/The Fremennik Isles",
-  "note": "2026-12-29, branch fix/isles-west-cave-entry: a completed player clicking the western cave trapdoor (21585) is now taken into the caves at (2420,10279,1) (rsprox 3026 click t1682, teleport t1690; Wiki Ice Troll Caves: after completion the caves can only be accessed using the western entrance), instead of the pre-bridge Bork refusal every click used to play. The middle cave and incomplete players keep the refusal. Verified by server/tests/fremennik-isles-cave-entry.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-29, branch fix/isles-west-cave-entry: a completed player clicking the western cave trapdoor (21585) arrives with the climb-down line and sound 860 at (2420,10279,1) (rsprox 3026 click t1682, arrival t1690; Wiki Ice Troll Caves: after completion the caves can only be accessed using the western entrance), instead of the pre-bridge Bork refusal every click used to play. The middle cave and incomplete players keep the refusal. Verified by server/tests/fremennik-isles-cave-entry.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/quests/TheFremennikIsles.Quest.js",
     "server/tests/fremennik-isles-cave-entry.test.cjs"
@@ -19,12 +19,12 @@
             "worldActivity": "normal world 367",
             "qualifiesForTargetMode": true,
             "covered": [
-              "fris_quest (3311) is 340 at login. Clicking fris_troll_trapdoor_final (21585) at (2316,3894) at t1682 teleports the player to (2420,10279,1) at t1690."
+              "fris_quest (3311) is 340 at login. Clicking fris_troll_trapdoor_final (21585) at (2316,3894) at t1682 walks the player up and at t1690 sends gamemessage You climb down some crudely-hewn steps., teleports to (2420,10279,1) and plays synth 860 on that tick; no climb animation. Music follows from the area (track 224 at t1691); no minimap change at arrival."
             ],
             "excerptRef": "https://rsprox.net/download/3026"
           }
         ],
-        "notes": "Only the completed western entry is claimed; the eastern refusal is #11464's. The Wiki (Ice Troll Caves) confirms the western entrance is the post-quest access.",
+        "notes": "Only the completed western entry is claimed; the eastern refusal is #11464's. The Wiki (Ice Troll Caves) confirms the western entrance is the post-quest access. The handler tick is the arrival tick (the walk-up is the engine approach, t1682-t1690 in the recording), so line, sound and move land together as recorded.",
         "uncovered": [
           "Western and middle cave clicks mid-quest (after the bridges, before completion): no recording found; unchanged."
         ]

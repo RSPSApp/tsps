@@ -1985,6 +1985,10 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       // t1682, teleport to (2420,10279,1) at t1690; Wiki, Ice Troll Caves). The middle cave
       // keeps the refusal below.
       if (event.objectId === WEST_CAVE && quest.isComplete(player)) {
+        // The arrival tick carries the line and synth 860 with the move (rsprox 3026 t1690);
+        // the walk-up is the engine's approach, so the handler tick is the arrival tick.
+        player.sendMessage("You climb down some crudely-hewn steps.");
+        player.getPacketSender().sendSoundEffect(860, 1, 0, 0);
         player.moveTo(new Location(2420, 10279, 1));
         return;
       }

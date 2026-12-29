@@ -115,9 +115,25 @@ assert.strictEqual(withPosedSeqHandItems(armed, rockingReady, 4079, 0, true, roc
 assert.strictEqual(withPosedSeqHandItems(armed, undefined, -1, 0, false, standReady, 808), armed,
     "human_ready leaves a hand alone when the sequence stores -1");
 
-// anma_human_ready_sack holds the undead chicken. Idle hand items apply only because that stand defines them.
-const sackStand = withPosedSeqHandItems(armed, undefined, -1, 0, false, { leftHandItem: -1, rightHandItem: 10487 + 512 }, 5363);
-assert.equal(sackStand.equip[EquipmentSlot.WEAPON], 10487);
-assert.equal(sackStand.equip[EquipmentSlot.SHIELD], 1201, "a -1 left hand keeps the worn shield");
+// Walking the Barbarian Outpost log uses movement sequence 762, whose hand fields are both 0.
+// A whip and dragon defender must stay equipped when no action is active.
+const armedWalk = new PlayerAppearance(0, [0, 0, 0, 0, 0], [0, 1, 2, 3, 4, 5, 6], (() => {
+    const e = new Array(14).fill(-1);
+    e[EquipmentSlot.WEAPON] = 4151;
+    e[EquipmentSlot.SHIELD] = 12954;
+    return e;
+})());
+const walkHands = { leftHandItem: 0, rightHandItem: 0 };
+const walking = withPosedSeqHandItems(armedWalk, undefined, -1, 0, false, walkHands, 762);
+assert.strictEqual(walking, armedWalk, "movement sequence 762 leaves worn hands alone");
+assert.equal(walking.equip[EquipmentSlot.WEAPON], 4151, "walking keeps the worn whip");
+assert.equal(walking.equip[EquipmentSlot.SHIELD], 12954, "walking keeps the worn dragon defender");
+
+// anma_human_ready_sack holds the undead chicken, but it is not a seated ready pose.
+assert.strictEqual(
+    withPosedSeqHandItems(armed, undefined, -1, 0, false, { leftHandItem: -1, rightHandItem: 10487 + 512 }, 5363),
+    armed,
+    "a standing idle pose does not replace the worn hands",
+);
 
 console.log("seq-hand-items ok");

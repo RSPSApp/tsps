@@ -470,6 +470,7 @@ test('coffer amounts under a thousand are refused with the multiples box; whole 
   Coffer.withdraw(p);
   entered.execute(300);
   assert.equal(dialogue.getDialogues().get(0).getText(), "You can only withdraw multiples of 1,000 coins.");
+  assert.equal(dialogue.getDialogues().get(0).getItemId?.(), undefined, "the refusal is a plain message box (229:3), not the opening balance's item box (193)");
   assert.equal(Profile.coffer(p), 0);
   assert.deepEqual(sounds, []);
   dialogue.getDialogues().get(1).send(p);
@@ -480,6 +481,7 @@ test('coffer amounts under a thousand are refused with the multiples box; whole 
   prompts.at(-1).choices[depositChoice + 1]();
   entered.execute(500);
   assert.equal(dialogue.getDialogues().get(0).getText(), "You can only deposit multiples of 1,000 coins.");
+  assert.equal(dialogue.getDialogues().get(0).getItemId?.(), undefined, "the deposit refusal is a plain message box (229:3) too");
   assert.equal(coins(), 410472);
   assert.deepEqual(sounds, []);
   dialogue.getDialogues().get(1).send(p);

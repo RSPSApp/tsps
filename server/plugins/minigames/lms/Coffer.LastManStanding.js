@@ -32,10 +32,10 @@ function deposit(player) {
   const inventory = player.getInventory();
   const held = inventory.getAmount(coinId());
   amountPrompt(player, Common.message("deposit", { max: held.toLocaleString("en-GB") }), (amount) => {
-    // Under a whole thousand is refused with the multiples box, then the menu reopens
-    // (rsprox-428-rev232 tick 2408: 500 entered).
+    // Under a whole thousand is refused with the plain multiples box, then the menu reopens
+    // (rsprox-428-rev232 tick 2408: 500 entered; messagebox 229, not the opening balance's item box).
     if (amount < STEP) {
-      box(player, Common.message("onlyDeposit"), () => menu(player));
+      refuseBox(player, Common.message("onlyDeposit"));
       return;
     }
     const room = MAX - Profile.coffer(player);
@@ -54,10 +54,10 @@ function deposit(player) {
 function withdraw(player) {
   const stored = Profile.coffer(player);
   amountPrompt(player, Common.message("withdraw", { max: stored.toLocaleString("en-GB") }), (amount) => {
-    // Under a whole thousand is refused with the multiples box, then the menu reopens
-    // (rsprox-428-rev232 tick 2122: 300 entered).
+    // Under a whole thousand is refused with the plain multiples box, then the menu reopens
+    // (rsprox-428-rev232 tick 2122: 300 entered; messagebox 229, not the opening balance's item box).
     if (amount < STEP) {
-      box(player, Common.message("onlyWithdraw"), () => menu(player));
+      refuseBox(player, Common.message("onlyWithdraw"));
       return;
     }
     const inventory = player.getInventory();
@@ -95,6 +95,21 @@ function menu(player) {
   } else {
     Common.api.sendMultiChatboxPrompt(player, title, "Withdraw money.", () => withdraw(player), "Cancel.", () => {});
   }
+}
+
+/** The multiples refusal: a plain message box (229:3 in the recording), Continue back to the menu. The opening balance above keeps its item box. */
+function refuseBox(player, line) {
+  const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = Common.core;
+  const chain = new DialogueChainBuilder();
+  chain.add(new StatementDialogue(0, line));
+  chain.add(new ActionDialogue(1, {
+    execute: () => {
+      player.getDialogueManager().reset();
+      player.getPacketSender().sendInterfaceRemoval();
+      menu(player);
+    },
+  }));
+  player.getDialogueManager().startDialogues(chain);
 }
 
 /** An object box with coins (captured: coins_10000 with coins stored, coins_1000 when empty). */

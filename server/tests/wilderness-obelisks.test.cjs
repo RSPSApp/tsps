@@ -214,3 +214,19 @@ test("a departing activator cannot start a pad or take another traveller's landi
     players = [];
   }
 });
+
+test("a shutdown after the glow ends leaves the restored stones alone and permits a retry", () => {
+  const player = fakePlayer([3156, 3620]);
+  for (let elapsed = 0; elapsed < 13; elapsed++) {
+    assert.equal(T.activate(player, 0, 1, false), true);
+    tick(elapsed);
+    locs.length = 0;
+    T.resetActive();
+    assert.equal(locs.length, elapsed < 10 ? 4 : 0, "restore the stones exactly once");
+    tick(13 - elapsed);
+    assert.equal(player.getLocation().getY(), 3620);
+  }
+  T.activate(player, 0, 1, false);
+  tick(13);
+  assert.ok(player.getLocation().getY() > 3660);
+});

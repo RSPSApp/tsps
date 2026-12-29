@@ -154,7 +154,11 @@ function activate(player, index, to, chosen) {
     graphicAt(nearby(obelisk), timeline.smokeGraphic, timeline.smokeHeight, centre);
     for (const viewer of nearby(obelisk)) viewer.getPacketSender().sendAreaSound(timeline.areaSound, centre[0], centre[1], 0, 1, 0, timeline.areaSoundRadius);
   });
-  later(timeline.revertAt, () => going() && setStones(obelisk, obelisk.id));
+  later(timeline.revertAt, () => {
+    if (!going()) return;
+    setStones(obelisk, obelisk.id);
+    activation.restored = true;
+  });
   later(timeline.portalAt, () => {
     if (!going()) return;
     const viewers = nearby(obelisk);
@@ -185,7 +189,9 @@ function activate(player, index, to, chosen) {
 
 /** Server shutdown: glowing stones go back and no activation is left going. */
 function resetActive() {
-  for (const index of active.keys()) setStones(data.obelisks[index], data.obelisks[index].id);
+  for (const [index, activation] of active) {
+    if (!activation.restored) setStones(data.obelisks[index], data.obelisks[index].id);
+  }
   active.clear();
 }
 

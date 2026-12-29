@@ -35,15 +35,16 @@ water source this way; Trouble Brewing claims the pump only to refuse a bowl or 
 The five hoppers on the top floor of a base take the ingredients. From rsprox recording 1849 (Leagues V, ticks 542-1666), a
 blue player's round:
 
-- An ingredient goes in the tick after the click (ticks 854-855), with `brew_use_barley` (4238) and the spam message "You store
+- An ingredient goes in the tick after the click when standing at the hopper (ticks 854-855), with `brew_use_barley` (4238) and the spam message "You store
   the scrapey tree bark in the hopper." (also "sweetgrubs", "bitternut", "water", "blue water"). The first one in the pack goes,
-  whichever was used, and an emptied bucket or bowl takes the first free slot.
+  whichever was used, and an emptied bucket or bowl takes the first free slot (tick 918: water from slot 15, the bucket in slot 1).
 - Water goes on by itself: every bucket from one click, one each two ticks (ticks 1091-1096). The others go in one a click.
 - The wrong hopper: "This is not the scrapey bark hopper.", naming the item's own hopper (also "water").
 - Something that is no ingredient: "Nothing interesting happens.", at the other team's hopper too.
-- Cooking XP is the Wiki's: 200 for a bitternut, 100 for bark, sweetgrubs and coloured water, none for water. The recording has
-  the same proportions, multiplied by the league. The Wiki's Hopper page gives 100 for water; the recording has none.
+- Cooking XP is the Wiki's: 200 for a bitternut, 100 for bark, sweetgrubs and coloured water, none for water. The recording is
+  from before the cut of 15 January 2025 and has 16 times the 640 and 320 of then, with the league's rate. The Wiki's Hopper page gives 100 for water; the recording has none.
 - Ours: the names "sweetgrub", "bitternut", "red water" and "blue water" in the wrong-hopper message.
+- Ours: a new click on the hopper starts again a tick later, so clicking pours faster than waiting.
 - Ours: walking away or another click ends the pouring, and the other team's hopper takes no ingredient and says nothing.
 
 ## Brewin' guides

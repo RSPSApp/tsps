@@ -19,6 +19,12 @@
             ],
             "excerptRef": "https://rsprox.net/download/1849"
           }
+        ],
+        "removeUncovered": [
+          "Stations.TroubleBrewing.js:51-73 one bucket per click; the Wiki's Changes of 21 Feb 2024: all buckets from one click"
+        ],
+        "uncovered": [
+          "The other team's hopper given an ingredient, pouring interrupted or clicked again, and the wrong-hopper names other than scrapey bark and water are not recorded."
         ]
       },
       {
@@ -32,10 +38,14 @@
             "worldActivity": "Leagues V",
             "qualifiesForTargetMode": false,
             "covered": [
-              "Cooking XP on bark, blue water, sweetgrubs and bitternut deposits in the Wiki's proportions, times the league's rate; none for water."
+              "Cooking XP on bark, blue water and sweetgrubs (5,120) and a bitternut (10,240): 16 times the Wiki's 320 and 640 of before 15 January 2025; none for water."
             ],
             "excerptRef": "https://rsprox.net/download/1849"
           }
+        ],
+        "state": "wiki-verified",
+        "removeUncovered": [
+          "No Cooking XP anywhere in the game."
         ]
       }
     ]

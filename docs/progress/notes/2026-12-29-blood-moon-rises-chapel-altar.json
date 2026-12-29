@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Blood Moon Rises",
-  "note": "2026-12-29, branch fix/blood-moon-rises-chapel-altar: searching the Castle Drakan chapel altar (61701 at 2382,7393) at the castle stage before the basin puzzle is solved now answers with a mesbox (statement box), 'You search the altar, but find nothing of interest.', instead of a plain game message. The transcript step's box hook in onTranscriptAction now sets a statement box for that step (rsprox 4288 rev 239: altar click t11884, mesbox same tick, lines 133842-133846 and 135036; messagebox 229). Once the four basins are poured the search still gives the ancient symbol with its object box (Blood_moon_rises_p1 t5750; pinned by test). Before the castle stage the altar handler does not fire (control test). The implement-objectives-and-world-interactions aspect stays rsprox-partial (no state change claimed). Verified by server/tests/blood-moon-rises-chapel-altar.test.cjs (real dispatch). Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TheBloodMoonRises.Quest.js",
-    "server/tests/blood-moon-rises-chapel-altar.test.cjs"
-  ]
-}

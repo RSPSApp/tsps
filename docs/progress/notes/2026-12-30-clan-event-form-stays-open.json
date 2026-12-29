@@ -1,4 +1,0 @@
-{
-  "item": "Social & multiplayer/Clan system",
-  "note": "2026-12-30, branch fix/clan-event-form-stays-open: the clan event form now stays open after an event type or activity is picked from the chatbox list. Verified by server/tests/clans.test.cjs. No rendered client was checked. Task statuses are unchanged."
-}

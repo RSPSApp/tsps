@@ -3,6 +3,7 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const { scenario, boot } = require("./helpers/scenario.cjs");
+const { loadNpcDefinitions } = require("./helpers/seeded-fights.cjs");
 const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
@@ -15,6 +16,8 @@ const SEEDS = 10;
 const looted = new Map();
 let facts = null;
 
+// The NPCs fight as they do on a server.
+before(async () => { await boot(); loadNpcDefinitions(); });
 before(async () => {
   await boot();
   facts = bossFight(PM.getCoreApi());
@@ -51,8 +54,8 @@ for (const skill of ["expert", "average", "learner"]) {
   });
 }
 
-test("chest after chest: it restocks what it set out with and goes back for the next", async (t) => {
-  const { s, run, chests } = await runBarrows(t, { seed: 3, params: { chests: 5 }, maxTicks: 9000 });
+for (const seed of [1, 2, 3]) test(`chest after chest: it restocks what it set out with and goes back for the next (seed ${seed})`, async (t) => {
+  const { s, run, chests } = await runBarrows(t, { seed, params: { chests: 5 }, maxTicks: 9000 });
   assert.equal(run.status, "finished", run.error);
   assert.deepEqual(chests.map(({ killed }) => killed), [6, 6, 6, 6, 6], run.logs.join("\n"));
   const bag = s.sdk.client.read.getInventory();

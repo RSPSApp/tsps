@@ -267,13 +267,20 @@ const barrows = {
         const { sdk, state } = ctx;
         const { read, actions } = sdk.client;
         const me = read.getPlayer();
+        const { chest, lock } = state.facts.tunnels;
+        // What the chest gave is shown over the bag, which cannot be clicked until that is closed.
+        if (read.isInterfaceOpen(chest.interface)) {
+          sdk.client.write.closeModal();
+          await actions.waitForTicks(1);
+          return;
+        }
         const brother = brotherNear(ctx, me);
         if (brother && brother.index !== (state.visit?.mainIndex ?? brother.index)) state.visit = null;
         if (me.hitpoints <= me.maxHitpoints * NO_ESCAPE_RATIO && Supplies.foodCount(sdk) === 0 && breakTablet(ctx)) state.needsBank = true;
         else if (brother) fight(ctx, me);
         else {
           state.visit = null;
-          lookAfter(ctx);
+          if (!read.isInterfaceOpen(lock.interface)) lookAfter(ctx);
           if (inBox(me, state.facts.tunnels)) inTunnels(ctx);
           else inCrypt(ctx, cryptAt(me, state.facts.crypts), beatenOf(sdk, state.facts));
         }

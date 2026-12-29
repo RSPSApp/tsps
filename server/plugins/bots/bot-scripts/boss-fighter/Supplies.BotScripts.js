@@ -110,13 +110,16 @@ function curePoison(sdk) {
   return drinkFor(sdk, ({ curesPoison }) => curesPoison, (a, b) => spared(a) - spared(b)) !== null;
 }
 
+/** An item's name without what tells its charges: a trident is "(full)" until its first cast. */
+const uncharged = (name) => name.replace(/ \((?:full|\d+)\)$/, "");
+
 /** Puts back on what was knocked out of its hands or off its body; true when it clicked. */
 function wearAgain(sdk, names) {
   const read = sdk.client.read;
-  const worn = new Set(read.getEquipment().map((item) => item.name));
-  const missing = names.filter((name) => !worn.has(name));
+  const worn = new Set(read.getEquipment().map((item) => uncharged(item.name)));
+  const missing = names.map(uncharged).filter((name) => !worn.has(name));
   if (!missing.length) return false;
-  const item = read.getInventory().find((held) => missing.includes(held.name));
+  const item = read.getInventory().find((held) => missing.includes(uncharged(held.name)));
   if (!item) return false;
   return Gear.equip(sdk, item.id);
 }

@@ -26,7 +26,7 @@ const tile = (location) => [location.getX(), location.getY(), location.getZ()];
 
 const floorOf = (at) => ({ minX: at.getX() - FLOOR.west, maxX: at.getX() + FLOOR.east, minY: at.getY() - FLOOR.south, maxY: at.getY() + FLOOR.north, z: at.getZ() });
 
-function factsOf({ brothers, links, map, roomLocation, roomBounds, puzzle, prompt, confirm, decline }) {
+function factsOf({ brothers, links, map, roomLocation, roomBounds, puzzle, prompt, confirm, decline, rewards }) {
   // Each tunnel has a doorway of two leaves at either end; `room` is the one that end opens into.
   const doorsOf = ([varbit, ...rooms]) => map.doors.filter((door) => door.varbit === varbit).map(({ x, y }) => {
     const off = (room) => Math.max(Math.abs(x - roomLocation(room).getX()), Math.abs(y - roomLocation(room).getY()));
@@ -55,7 +55,7 @@ function factsOf({ brothers, links, map, roomLocation, roomBounds, puzzle, promp
       passages: links.map((link) => ({ rooms: link.slice(1), doors: doorsOf(link) })),
       door: { object: "Door", option: "Open" },
       ladder: { object: "Ladder", option: "Climb-up" },
-      chest: { object: "Chest", option: "Open", room: CHEST_ROOM, tile: [map.chest.x, map.chest.y, 0], says: "Your Barrows chest count is" },
+      chest: { object: "Chest", option: "Open", room: CHEST_ROOM, tile: [map.chest.x, map.chest.y, 0], says: "Your Barrows chest count is", interface: rewards },
       // The lock's picture: the model that goes with each row of three.
       lock: puzzle,
     },

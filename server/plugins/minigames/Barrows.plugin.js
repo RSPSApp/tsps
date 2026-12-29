@@ -1424,7 +1424,7 @@ function bossFight(core) {
   const uid = (child) => (PUZZLE_ID << 16) | child;
   return require("./barrows/Facts.Barrows").factsOf({
     brothers: BROTHERS, links: DOOR_LINKS, map: getTunnelMap(), roomLocation, roomBounds: { minX, maxX, minY, maxY, z: 0 },
-    prompt: TUNNEL_PROMPT, confirm: TUNNEL_YES, decline: TUNNEL_NO,
+    prompt: TUNNEL_PROMPT, confirm: TUNNEL_YES, decline: TUNNEL_NO, rewards: REWARDS_ID,
     puzzle: { interface: PUZZLE_ID, first: uid(PUZZLE_SEQUENCE_MODELS[0]), options: PUZZLE_OPTION_MODELS.map((model, slot) => ({ model: uid(model), button: uid(PUZZLE_BUTTONS[slot]) })),
       answers: Object.fromEntries(PUZZLES.map(({ sequence, options }) => [sequence[0], options[0]])) },
   });

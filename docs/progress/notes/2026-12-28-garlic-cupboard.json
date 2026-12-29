@@ -1,8 +1,9 @@
 {
   "item": "World, NPCs & transport/Object interactions",
-  "note": "2026-12-28, branch fix/garlic-cupboard: searching the garlic cupboard in Morgan's house in Draynor (garliccupboardopen 2613) now gives a clove of garlic, first with \"The cupboard contains garlic. You take a clove.\" and after that \"You take a clove of garlic.\"; a full inventory gets the mesbox \"The cupboard contains garlic, but you don't have room to hold it at the moment.\" and no garlic (rsprox 3202 ticks 14959-15100). It stays a fallback behind any cupboard's own handler. Verified: see PR. Object interactions remains in progress.",
+  "note": "2026-12-28, branch fix/garlic-cupboard: Morgan's garlic cupboard in Draynor (2612/2613), owned by the Vampyre Slayer handler, now matches rsprox 3202: Search gives a clove of garlic as a game message, first \"The cupboard contains garlic. You take a clove.\" (tick 14960) and after that \"You take a clove of garlic.\" (tick 14962), with no item box and no sound; a full inventory gets the no-room message box (tick 15295) and no garlic. Verified: see PR. Object interactions remains in progress. The first/next wording follows whether the player already holds garlic, as recorded; the recording shows one session, so whether the long line returns after a relog once the garlic is gone is not settled.",
   "implementedIn": [
-    "server/plugins/objects/ScenerySearch.plugin.js",
-    "server/tests/scenery-search-garlic-cupboard.test.cjs"
+    "server/plugins/quests/quests/VampyreSlayer.Quest.js",
+    "server/tests/vampyre-slayer-garlic-cupboard.test.cjs",
+    "server/tests/lumbridge-vampyre-parity.test.cjs"
   ]
 }

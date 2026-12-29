@@ -262,11 +262,11 @@ test("Morgan's cupboard words a second clove differently", () => {
   const object = { getDefinition: () => ({ getInteractions: () => ['Search', 'Close'] }) };
   const search = () => h.hooks.onObjectInteraction[0]({ player: p, object, objectId: O.CUPBOARD_19, clickType: 1 });
   search(); search();
-  assert.deepEqual(boxes.map(box => [box.constructor.name, box.getText()]), [
-    ['ItemStatementDialogue', 'The cupboard contains garlic. You take a clove.'],
-    ['ItemStatementDialogue', 'You take a clove of garlic from the cupboard.'],
+  assert.deepEqual(boxes, [], 'rsprox 3202 t14960/t14962: game messages, no box');
+  assert.deepEqual(p.messages, [
+    'The cupboard contains garlic. You take a clove.',
+    'You take a clove of garlic.',
   ]);
-  assert.deepEqual(p.messages, [], 'rsprox 105381: the box logs the line, so no game message repeats it');
   assert.equal(p.items.get(I.GARLIC), 2);
 });
 
@@ -277,7 +277,7 @@ test("Morgan's cupboard with a full inventory shows the recorded no-room box and
   const object = { getDefinition: () => ({ getInteractions: () => ['Search', 'Close'] }) };
   h.hooks.onObjectInteraction[0]({ player: p, object, objectId: O.CUPBOARD_19, clickType: 1 });
   assert.deepEqual(boxes.map(box => [box.constructor.name, box.getText()]), [
-    ['StatementDialogue', "The cupboard contains garlic, but you don't have room to hold it at the moment."],
+    ['StatementDialogue', "The cupboard contains garlic, but you don't<br>have room to hold it at the moment."],
   ]);
   assert.deepEqual(p.messages, []);
   assert.equal(p.items.get(I.GARLIC) ?? 0, 0);

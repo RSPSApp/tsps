@@ -57,9 +57,8 @@ module.exports = function registerVampyreSlayerQuest(api) {
   // rsprox 105381: Open says its message, animates a tick later and swaps the loc the tick after.
   const CUPBOARD_OPEN_ANIMATION = 536;
   const CUPBOARD_OPEN_SOUND = 58;
-  const GARLIC_SEARCH_SOUND = 2582;
   const FIRST_CLOVE_MESSAGE = "The cupboard contains garlic. You take a clove.";
-  const NEXT_CLOVE_MESSAGE = "You take a clove of garlic from the cupboard.";
+  const NEXT_CLOVE_MESSAGE = "You take a clove of garlic.";
 
   const MORGAN_GREET_ATTR = "vampyre-slayer:morgan-greeted";
   const HARLOW_GREET_ATTR = "vampyre-slayer:harlow-greeted";
@@ -335,12 +334,6 @@ module.exports = function registerVampyreSlayerQuest(api) {
     event.handled = true;
   }
 
-  function itemBox(player, itemId, text) {
-    const { DialogueChainBuilder, ItemStatementDialogue, EndDialogue } = api.core;
-    player.getDialogueManager().startDialogues(
-      new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)).add(new EndDialogue(1)));
-  }
-
   /** Open and Close each last 299 ticks, then the map's cupboard is back (rsprox 3202 t15159-15458). */
   function swapCupboard(object, id) {
     const next = new GameObject(id, object.getLocation().clone(), object.getType(), object.getFace(), object.getPrivateArea());
@@ -363,15 +356,14 @@ module.exports = function registerVampyreSlayerQuest(api) {
       // rsprox 3202 t15295: mesbox 229, no game message of its own.
       const { DialogueChainBuilder, StatementDialogue, EndDialogue } = api.core;
       player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-        .add(new StatementDialogue(0, "The cupboard contains garlic, but you don't have room to hold it at the moment."))
+        .add(new StatementDialogue(0, "The cupboard contains garlic, but you don't<br>have room to hold it at the moment."))
         .add(new EndDialogue(1)));
       return;
     }
     const text = hasItem(player, GARLIC_ITEM_ID) ? NEXT_CLOVE_MESSAGE : FIRST_CLOVE_MESSAGE;
     player.getInventory().adds(GARLIC_ITEM_ID, 1);
-    player.getPacketSender().sendSoundEffect(GARLIC_SEARCH_SOUND, 1, 0, 0);
-    // rsprox 105381: the box is the only chat line; it logs its own words.
-    itemBox(player, GARLIC_ITEM_ID, text);
+    // rsprox 3202 t14960 and t14962: game messages with the clove, no box and no sound.
+    player.sendMessage(text);
   }
 
   function useGarlicCupboard(event) {

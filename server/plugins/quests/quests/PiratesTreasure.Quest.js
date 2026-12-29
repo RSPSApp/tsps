@@ -344,6 +344,9 @@ module.exports = function registerPiratesTreasureQuest(api) {
     }
 
     if (npcId === WYDIN_NPC_ID) {
+      if (stage >= STAGE_COMPLETE) {
+        return { page: "Wydin", variant: "after-he-hires-the-player-during-pirate-s-treasure" };
+      }
       if (isEmployed(player, 2)) {
         return { page: "Pirate's Treasure", variant: "retrieving-the-rum-talking-to-wydin-after-getting-the-job" };
       }

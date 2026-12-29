@@ -1,0 +1,18 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-29, branch fix/wydin-after-hire: after Pirate's Treasure, Wydin (2890 in Port Sarim) now gives his after-he-hires talk (\"Is it nice and tidy round the back now?\") and opens the Food Store from its buy option, instead of the plain shop greeting forever. Before the quest he still greets shoppers, and during the rum run he still uses the employment talk. Verified by server/tests/wydin-after-hire.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/PiratesTreasure.Quest.js",
+    "server/tests/wydin-after-hire.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "wiki-verified",
+        "rsprox": [],
+        "notes": "Wiki transcript (Transcript:Wydin, \"after-he-hires-the-player-during-pirate-s-treasure\"): opening line \"Is it nice and tidy round the back now?\" with the \"Can I buy something please?\" option opening the Food Store. No local capture contains the tidy-back-room lines (all capture directories grepped)."
+      }
+    ]
+  }
+}

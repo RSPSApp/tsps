@@ -19,6 +19,7 @@
  *   on the Wilderness warning screen (475); "Enter Wilderness" plays the portal seq and 2 ticks
  *   later lands the player outside the house.
  */
+const { taken } = require("../world/Landing");
 const fs = require("fs");
 const path = require("path");
 
@@ -112,6 +113,10 @@ function isTeleblocked(player) {
   return player?.getCombat?.()?.getTeleblockTimer?.()?.finished?.() === false;
 }
 
+function available(player) {
+  return player?.isRegistered?.() && !player.isLoggingOut?.() && !taken(player) && player.getForceMovement?.() == null;
+}
+
 /** Runs `action` `ticks` ticks from now (a world task: an obelisk outlives its activator). */
 function later(ticks, action) {
   const { Task, TaskManager } = core;
@@ -134,7 +139,7 @@ function randomTile(obelisk) {
 
 /** The recorded sequence; `to` is the destination's index, `chosen` whether it was set. */
 function activate(player, index, to, chosen) {
-  if (active.has(index)) return false;
+  if (active.has(index) || !available(player) || player.getPrivateArea?.() != null) return false;
   const obelisk = data.obelisks[index];
   const { timeline } = data;
   const activation = { to, chosen };
@@ -160,8 +165,7 @@ function activate(player, index, to, chosen) {
     active.delete(index);
     const destination = data.obelisks[to];
     for (const traveller of core.World.getPlayers()) {
-      if (!traveller?.isRegistered?.() || !onPad(traveller, obelisk)) continue;
-      if (traveller.getHitpoints?.() <= 0 || traveller.isDyingReturn?.() === true) continue;
+      if (!available(traveller) || traveller.getPrivateArea?.() != null || !onPad(traveller, obelisk)) continue;
       if (isTeleblocked(traveller)) {
         // Since 2 March 2017 a refused teleport names the time left (Wiki, Tele Block); TeleBlock has the captured line.
         traveller.sendMessage(core.TeleBlock.attemptMessage(traveller));

@@ -196,3 +196,21 @@ test("a shutdown mid-activation puts the stones back and ends it, so none is lef
   tick(11);
   assert.equal(activator.getLocation().getY(), 3620, "the cancelled activation teleports nobody");
 });
+
+test("a departing activator cannot start a pad or take another traveller's landing", () => {
+  for (const leaving of ["isLoggingOut", "isTeleportingReturn", "isDyingReturn", "getForceMovement", "getPrivateArea"]) {
+    const first = fakePlayer([3155, 3619]);
+    const other = fakePlayer([3156, 3620]);
+    first[leaving] = () => true;
+    assert.equal(T.activate(first, 0, 1, false), false, leaving);
+    assert.equal(T.active.size, 0);
+    delete first[leaving];
+    assert.equal(T.activate(first, 0, 1, false), true);
+    tick(12);
+    first[leaving] = () => true;
+    tick(1);
+    assert.equal(first.getLocation().getY(), 3619, leaving);
+    assert.ok(other.getLocation().getY() > 3660);
+    players = [];
+  }
+});

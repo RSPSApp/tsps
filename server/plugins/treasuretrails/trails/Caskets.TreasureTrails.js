@@ -159,6 +159,8 @@ function milestoneDrops(player, tier, count, random = Math.random) {
 // Live captures (rsprox.net): opening a casket says the trail is complete, then the count, the
 // collection log and the treasure's worth, the last two lines in red.
 const COMPLETED = "Well done, you've completed the Treasure Trail!";
+// Live captures rsprox-1035 (reward interface 73 at t601) and rsprox-3931: jingle 193 plays as the reward interface opens.
+const REWARD_JINGLE = 193;
 const completedCount = (count, tier) => `<col=ef1020>You have completed ${count} ${tier.name} Treasure Trail${count === 1 ? "" : "s"}.</col>`;
 
 /** The rewards' Grand Exchange worth, as the casket's last message gives it (shared with the beginner casket). */
@@ -237,6 +239,7 @@ function open(event) {
     Runtime.restore({ player });
     const sender = player.getPacketSender();
     const group = Runtime.data(tier).rewardInterface;
+    sender.sendJingle(REWARD_JINGLE);
     sender.sendInterface(group);
     sender.sendInterfaceScript(1065, [(group << 16) | 3], undefined, undefined, {
       [Runtime.data(tier).rewardInventory]: { capacity: Math.max(3, slots.length), slots },

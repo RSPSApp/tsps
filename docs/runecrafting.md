@@ -174,14 +174,20 @@ Altar](https://oldschool.runescape.wiki/w/Ourania_Altar)).
 - Using a runecrafting tiara on any Hat of the Eye, or a hat on a tiara, attunes the player's hats
   to that tiara without consuming either. An item box shows the hat and the tiara with "You attune
   your hat to the power of the tiara.". The attunement is saved as `hat-of-the-eye:tiara`
-  (0 for none), shared by all four hat colours, and replaced by a later tiara.
+  (0 for none), shared by all four hat colours, and replaced by a later tiara. The Wiki transcript
+  supplies this line and the two-item box; its timing has not been verified against a recording.
 - **Check** shows the hat and tiara in an item box naming the attunement. The exact Wiki wording is
-  kept, including its recorded slips: "The hat of the eye is currently attuned to an Air Taiara.",
+  kept, including its transcript spellings: "The hat of the eye is currently attuned to an Air Taiara.",
   "an Earth Tiara.", "a Catlytic Tiara." and "an Elemental Tiara.". Unattuned, or with an unknown
   saved id, only the hat is shown with "The hat of the eye is not attuned to any runecraft tiaras.".
 - A worn attuned hat works as the tiara for the mysterious ruins: it shows Enter, enters the
   matching altar, and `runecrafting:hat-attuned` syncs the ruins' varbits while worn. A hat attuned
   to the Elemental Tiara opens every elemental ruins; the Catalytic Tiara opens the catalytic ones.
+- The [Tunnel of Chaos](https://oldschool.runescape.wiki/w/Tunnel_of_Chaos) portal accepts a hat
+  attuned to a Chaos or Catalytic Tiara, carried or worn. The Wiki's hat-as-tiara rule supplies the
+  substitution; carrying follows this portal's existing tiara pass rule. A banked hat, an unattuned
+  hat and other attunements do not grant access. A hat-portal interaction has not been verified
+  against a recording.
 
 ## Swampbark and bloodbark
 

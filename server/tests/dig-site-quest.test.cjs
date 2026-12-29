@@ -595,7 +595,7 @@ test("chemical chest item packets reject the wrong or missing key and another ch
   assert.equal(count(f, I.CHEST_KEY_2), 1);
 });
 
-test("the broken sample chest hints on Search and gives the rock sample on Open (rsprox 3231 t4951/t4984-4986)", async (t) => {
+test("the broken sample chest hints on Search and gives the rock sample on Open (rsprox 3231 t4951/t4983-4986)", async (t) => {
   const f = actor(t, 6);
   const I = core.ItemIdentifiers;
   const at = new core.Location(3367, 3338, 0);

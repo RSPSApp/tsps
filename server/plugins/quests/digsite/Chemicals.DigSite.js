@@ -79,7 +79,7 @@ function closeChest({ object, objectId }) {
 /**
  * The broken sample chest: Search on the shut chest only hints (t4951, two ticks after the click
  * as the player walks up); Open plays the swing and sound, then a tick later swaps to chestopen
- * with the sample's item box (t4984-4986). The swap is the generic open loc, whose Search and
+ * with the sample's item box (t4983-4986). The swap is the generic open loc, whose Search and
  * Shut the household-chest plugin already answers.
  */
 function searchSampleChest({ player, objectId }) {

@@ -1,6 +1,6 @@
 {
   "item": "Quests/The Dig Site",
-  "note": "2026-12-29, branch fix/digsite-sample-chest: the broken sample chest (2380) in the Digsite house now hints on Search and gives the cracked rock sample on Open, swapping to the generic open chest (378) whose Search and Shut already worked; the first swap is registered with LocRevert so the spot reverts to the broken chest (rsprox 3231 t4951, t4984-4986, shut t5249, reverted t5548). Verified by server/tests/dig-site-quest.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-29, branch fix/digsite-sample-chest: the broken sample chest (2380) in the Digsite house now hints on Search and gives the cracked rock sample on Open, swapping to the generic open chest (378) whose Search and Shut already worked; the first swap is registered with LocRevert so the spot reverts to the broken chest (rsprox 3231 t4951, t4983-4986, shut t5249, reverted t5548). Verified by server/tests/dig-site-quest.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/digsite/Chemicals.DigSite.js",
     "server/tests/dig-site-quest.test.cjs"
@@ -20,7 +20,7 @@
             "qualifiesForTargetMode": true,
             "covered": [
               "Search (op1) click t4949: t4951 gamemessage Perhaps I'd better open it! and the chest stays shut.",
-              "Open (op2) click t4984: seq 536 and synth 58 at t4985; t4986 swap to chestopen (378), cracked sample (674) and item box (193) You find a rock sample."
+              "Open (op2) click t4983: seq 536 and synth 58 at t4985; t4986 swap to chestopen (378), cracked sample (674) and item box (193) You find a rock sample."
             ],
             "excerptRef": "https://rsprox.net/download/3231"
           }

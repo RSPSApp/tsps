@@ -368,6 +368,50 @@ test("ranged hit modifiers now reach the ranged max-hit formula", () => {
   void CombatType;
 });
 
+test("an unprotected crystal armour piece reverts to seeds for the killer on a PvP death (Wiki: Crystal equipment)", () => {
+  class FakeItem {
+    constructor(id, amount = 1) { this.id = id; this.amount = amount; }
+    getId() { return this.id; }
+    getAmount() { return this.amount; }
+  }
+  CrystalArmour.register(makeApi({
+    core: {
+      Equipment, ItemIdentifiers, Skill, CacheDefinitions, Bank: {},
+      Item: FakeItem,
+      PlayerDeathTask: { isPvpDeath: (player, killer) => killer != null && killer !== player },
+    },
+  }));
+  const { deathSeeds } = CrystalArmour._test;
+  const victim = {};
+  const killer = {};
+  const death = (id, { kept = false, shouldDropItems = true, who = killer } = {}) => ({
+    player: victim, killer: who, item: item(id), kept, shouldDropItems, handled: false, extraDrops: [],
+  });
+  // Body: 3 seeds, handled so the piece itself is not kept or dropped as armour.
+  const body = death(obj("crystal_chestplate"));
+  deathSeeds(body);
+  assert.equal(body.handled, true);
+  assert.equal(body.extraDrops.length, 1);
+  assert.equal(body.extraDrops[0].getId(), ItemIdentifiers.CRYSTAL_ARMOUR_SEED);
+  assert.equal(body.extraDrops[0].getAmount(), 3, "a body reverts to three seeds");
+  // Inactive helm in a clan colour: still its piece's one seed.
+  const helm = death(obj("crystal_helmet_inactive_cadarn"));
+  deathSeeds(helm);
+  assert.equal(helm.handled, true);
+  assert.equal(helm.extraDrops[0].getAmount(), 1, "a helm reverts to one seed");
+  // Protected, PvM and non-crystal items are left alone.
+  for (const event of [
+    death(obj("crystal_platelegs"), { kept: true }),
+    death(obj("crystal_platelegs"), { who: null }),
+    death(obj("crystal_platelegs"), { shouldDropItems: false }),
+    death(ItemIds.RUNE_AXE),
+  ]) {
+    deathSeeds(event);
+    assert.equal(event.handled, false);
+    assert.deepEqual(event.extraDrops, []);
+  }
+});
+
 test("the full set of active pieces shows the crystal armour text in the equipment effects panel", () => {
   const shown = (player) => {
     const request = { player, lines: [], setTexts: [] };

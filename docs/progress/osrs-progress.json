@@ -111101,12 +111101,12 @@
               {
                 "id": "pvp-death",
                 "name": "Reverting to seeds on a PvP death",
-                "state": "unimplemented",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Wiki: an unprotected piece reverts to seeds dropped for the killer. These untradeables have no death rule and stay with the victim (PlayerDeath.ts)."
+                  "Wiki: an unprotected piece reverts to seeds dropped for the killer. Ours: an unprotected active or inactive piece of any colour reverts to its seeds (helm 1, body 3, legs 2) as death loot on a PvP death (CrystalArmour.plugin.js deathSeeds); a protected piece stays with the victim and a PvM death keeps the piece. Crystal weapons' seed form on death is not covered here."
                 ]
               },
               {

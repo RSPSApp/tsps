@@ -286,6 +286,20 @@ function attach(api) {
   signetIds = new Set([ELVEN_SIGNET, CELESTIAL_SIGNET, CELESTIAL_SIGNET_UNCHARGED_].filter((id) => id != null));
 }
 
+/**
+ * A PvP death (Wiki, Crystal equipment: "Upon death in the Wilderness, the killer will receive
+ * the seed form of the crystal equipment"): an unprotected piece reverts to its seeds as death
+ * loot for the killer instead of being kept. A protected piece (event.kept) stays with the victim,
+ * and a death that drops nothing (event.shouldDropItems false) leaves the piece alone.
+ */
+function deathSeeds(event) {
+  const piece = pieceByItemId.get(event.item?.getId?.());
+  if (!piece || event.kept || event.shouldDropItems === false) return;
+  if (!core.PlayerDeathTask.isPvpDeath(event.player, event.killer)) return;
+  event.extraDrops.push(new core.Item(core.ItemIdentifiers.CRYSTAL_ARMOUR_SEED, piece.seeds));
+  event.handled = true;
+}
+
 /** Every piece and colour shares one amount. */
 const BANK_CHARGES = {
   group: 4337, attribute: "bank-charges:crystal-armour", max: MAX_CHARGES, step: CHARGES_PER_SHARD, materials: [["CRYSTAL_SHARD", 1]],
@@ -308,6 +322,7 @@ module.exports = {
     api.onCustomEvent("equipment:effects", addSetText);
     BankCharges.register(api, BANK_CHARGES);
     api.registerIncomingDamageModifier((entity, hitDamage) => onIncomingDamage(entity, hitDamage));
+    api.onPlayerDeathItemDrop(deathSeeds);
     for (const piece of PIECES) {
       api.onItemAction(piece.itemName, { Check: checkCharges, Revert: dismantle });
       api.onItemAction(`${piece.itemName} (inactive)`, { Revert: dismantle });
@@ -320,5 +335,6 @@ module.exports = {
     PIECES, START_CHARGES, MAX_CHARGES, addShardCharges, dismantle, checkCharges,
     wearsBlessing, blessedMeleeAccuracy, blessedMeleeDamage, blessedMagicAccuracy, blessedMagicDamage, blessingBonuses,
     pieceOf: (id) => pieceByItemId.get(id), inactiveOf: (id) => inactiveByActive.get(id), activeOf: (id) => activeByInactive.get(id),
+    deathSeeds,
   },
 };

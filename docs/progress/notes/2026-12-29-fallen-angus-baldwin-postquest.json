@@ -4,5 +4,18 @@
   "implementedIn": [
     "server/plugins/quests/quests/FallenFromGrace.Quest.js",
     "server/tests/fallen-from-grace-postquest.test.cjs"
-  ]
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "dialogue-branches",
+        "state": "wiki-verified",
+        "notes": "Wiki transcript evidence: Transcript:Angus and Transcript:Baldwin, 'after-completing-fallen-from-grace' variants selected at the completion stage; no recording of these talks was found, so no rsprox entry is claimed.",
+        "uncovered": [
+          "A recording of Angus's or Baldwin's post-quest talk: none found in the local capture database (Wiki transcript only).",
+          "Angus/Baldwin talks at intermediate stages still use the generic fallback, as before."
+        ]
+      }
+    ]
+  }
 }

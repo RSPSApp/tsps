@@ -23,6 +23,16 @@ test("post-quest Angus marvels that the player didn't die, instead of turning aw
   assert.ok(!lines.some((line) => line.includes("turns his back")), JSON.stringify(lines));
 });
 
+test("control: before completion Angus and Baldwin still turn away (stage gate pinned)", async (t) => {
+  for (const [npcId, refusal] of [[ANGUS, "turns his back"], [BALDWIN, "otherwise ignores you"]]) {
+    const f = h.actor(t, { at: [2930, 3530, 0], stage: 2 }); // STAGE_STARTED, mid-quest
+    const npc = h.spawn(f, npcId, [2931, 3530, 0]);
+    const lines = await h.converse(f, () => h.talk(f, npc));
+    const all = [...lines, ...f.messages.map((m) => m.text)];
+    assert.ok(all.some((line) => line.includes(refusal)), `${npcId}: ${JSON.stringify(all)}`);
+  }
+});
+
 test("post-quest Baldwin talks about the Angel being gone, instead of ignoring the player", async (t) => {
   const lines = await talkPostQuest(t, BALDWIN);
   assert.ok(lines.some((line) => line.includes("So the Angel has gone then?")), JSON.stringify(lines));

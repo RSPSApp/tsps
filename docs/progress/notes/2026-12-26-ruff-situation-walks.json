@@ -1,0 +1,45 @@
+{
+  "item": "Quests/A Ruff Situation",
+  "note": "2026-12-26, branch review/ruff-situation-part2-r3: The stray dog's three walks are the recorded ones, tick by tick: she looks round every third tick, whines or sniffs for a player within 3 tiles and goes on, and barks for one further off. The banker and the Grand Exchange guard mind her. What comes at a walk's end waits while something else is open. How often she barks for a player who stays away is ours. rsprox.com:669f0e7b69064cc08e0d278cd38744bd Walks t2267-2322, 2393-2521, 2974-3104. rsprox.com:888015630a794f03acbd58de3a13f651 Walks t615-661, 732-860, 1293-1423. No status change.",
+  "implementedIn": [
+    "server/plugins/quests/ruff/Walk.ARuffSituation.js"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:669f0e7b69064cc08e0d278cd38744bd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 566",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Walks t2267-2322, 2393-2521, 2974-3104."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/669f0e7b69064cc08e0d278cd38744bd/?from=2267&to=3303"
+          },
+          {
+            "id": "rsprox.com:888015630a794f03acbd58de3a13f651",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 426",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Walks t615-661, 732-860, 1293-1423."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/888015630a794f03acbd58de3a13f651/?from=558&to=1591"
+          }
+        ],
+        "uncovered": [
+          "The three-tile threshold and twelve-tick bark interval for a player who stays away are server choices. Walk endings wait for other interfaces to close."
+        ],
+        "notes": "Walk fixtures place the player on recorded tiles and check turns, sequences and area sounds. The dog tracks the player when barking. The banker and guard track her at A2453/2489 and B792/828."
+      }
+    ]
+  }
+}

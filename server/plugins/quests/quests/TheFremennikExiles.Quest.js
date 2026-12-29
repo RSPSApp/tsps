@@ -1420,6 +1420,9 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   }
 
   function bardurVariants(player, stage) {
+    // After the quest he apologises for his exile behaviour (Transcript:Bardur, "after-completing-the-fremennik-exiles");
+    // without this the generic fallback plays his hostile pre-Trials talk.
+    if (stage >= STAGE_COMPLETE) return { page: "Bardur", variant: "after-completing-the-fremennik-exiles" };
     if (stage < STAGE_EXILED || stage >= STAGE_MARKET) return null;
     if (stage < STAGE_COMPONENTS) return "being-exiled-bardur";
     if (player.getAttribute(BARDUR_GOT_ATTRIBUTE) === true) {

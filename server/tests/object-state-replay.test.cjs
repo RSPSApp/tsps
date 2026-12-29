@@ -383,7 +383,11 @@ test("logging in beside the open Varrock manhole replaces its closed cache place
       player, object, objectId: object.getId(), clickType, location: { x, y, z },
     }));
   };
-  const opener = { getPrivateArea: () => null, performAnimation() {} };
+  const opener = {
+    getPrivateArea: () => null,
+    performAnimation() {},
+    getPacketSender: () => ({ sendTypedMessage() {}, sendSound() {} }),
+  };
   function loginFrames() {
     const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
     const session = new PlayerSession(channel);

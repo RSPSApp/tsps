@@ -219,6 +219,22 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // Rellekka's cloth doors part with curtain_open 59 (local 1002313 ticks 86, 92, 2355, 3510) and
     // close with the same synth (local 1001646 tick 1425).
     [core.CacheDefinitions.getLocId("viking_fur_door"), { open: new Sound(59, 1, 0, 0), close: new Sound(59, 1, 0, 0) }],
+    // Pollnivneach's desert curtain doors (desertdoorclosed 1533 -> desertdooropen 1534, in place):
+    // Open plays curtain_open (59) on the swap tick (rsprox 3168 rev 232 click t3945 at 3490,3054, swap
+    // and synth t3950; rsprox 3792 rev 235 click t14970 at 3291,3030, swap and synth t14973). The
+    // timed close (t2654 in 3168, 499 ticks after the swap) is silent. Manual Closes are recorded
+    // only on Leagues V (rsprox 1757 rev 227 click t21527 at 3364,2999, swap back and synth t21529;
+    // rsprox 1788 rev 227 clicks t8901 at 3358,2999 and t9204 at 3350,2957, swaps and synth
+    // t8903/t9206) and play the same curtain_open (59) (docs/door-sounds.md).
+    [core.CacheDefinitions.getLocId("desertdoorclosed"), { open: new Sound(59, 1, 0, 0), close: new Sound(59, 1, 0, 0), silentTimedClose: true }],
+    // The members' gate leaves (1727/1728) at their ordinary placements open with iron_door_open
+    // (71), not the generic gate pair (67/66) their "Gate" name would give: 20261024T220030
+    // (rev 241) clicks t1657 at 2935,3450 and t6319 at 2816,3183, swaps and synth 71 on t1661/t6323;
+    // priest-in-peril scrubbed (rev 241) click t20395 at 2935,3451, swap and synth 71 the same tick.
+    // No timed shut is recorded at these placements (the gates shut off-scene), so the timed shut
+    // is silent here and its interval is the shared door timer's, an assumption (see the note).
+    [1727, { open: new Sound(71, 1, 0, 0), silentTimedClose: true }],
+    [1728, { open: new Sound(71, 1, 0, 0), silentTimedClose: true }],
   ]);
   // Double doors whose leaves open by role rather than as their own id + 1: the clicked leaf as
   // `clicked`, its partner as `partner`. Neitiznot's palisade gate: whichever leaf is clicked opens
@@ -463,6 +479,12 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // adjacent tiles (capture 1637; matching cache pair).
     Object.freeze([O.LARGE_DOOR_100, O.LARGE_DOOR_101,
       NAMELESS_DOOR_LEAF_IDS.LARGE_DOOR_100_OPEN, NAMELESS_DOOR_LEAF_IDS.LARGE_DOOR_101_OPEN]),
+    // The members' gate leaves (1727/1728) at their ordinary placements (2935,3450-3451 face 2 and
+    // 2816,3182-3183 face 0): both leaves swing to the far side as metalgateopenl/r (1571/1572) and
+    // the player walks through themselves (20261024T220030 rev 241 clicks t1657/t6319; priest-in-peril
+    // scrubbed rev 241 click t20395). The Edgeville Dungeon placement stays a pass-through gate
+    // above, which takes its clicks first.
+    Object.freeze([1727, 1728, 1571, 1572]),
     // Tutorial Island mining exit: same metal gate as 1727/1728 (9717 is the left leaf).
     Object.freeze([O.GATE_92, O.GATE_93, O.GATE_29, O.GATE_30]),
     // Tutorial Island rat cage: same metal gate, face 0 (9719 is the left/south leaf).
@@ -517,6 +539,8 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     [O.LARGE_DOOR_8, O.LARGE_DOOR_10],
     [O.LARGE_DOOR_79, O.LARGE_DOOR_80],
     [25749, 25751],
+    // The members' gate leaves at their ordinary placements (see DOUBLE_DOOR_ID_FAMILIES).
+    [1727, 1728],
     // Murder Mystery mansion gate (issue 4053): closed 26130/26131, open 26132/26133.
     [O.GATE_177, O.GATE_178],
     [O.GATE_179, O.GATE_180],
@@ -561,6 +585,8 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     [O.DOORS_22, O.DOORS_26],
     [O.DOORS_29, O.DOORS_31],
     [O.DOORS_30, O.DOORS_32],
+    [1727, 1571],
+    [1728, 1572],
     [O.GATE_177, O.GATE_179],
     [O.GATE_178, O.GATE_180],
     [O.LARGE_DOOR_99, O.LARGE_DOOR_18],
@@ -2404,6 +2430,13 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // The Poison Waste Dungeon's gate to its last chamber (pog_sewer_grate_door_instance_closed 49889 at
     // 1506,4319,1), rsprox 1694 (rev 226): inviswall, open leaf and sound 69 together at tick 4073.
     [O.METAL_GATE_5, { open: O.METAL_GATE_8, openSoundId: 69 }],
+    // Slepe dungeon corridor doors (slp_dungeon_door 39510 at 3728,9766/9775, 3738,9780 and 3746,9780 and
+    // slp_dungeon_door_2 39512 at 3728,9752, plane 1; rsprox 392 rev 231): inviswall on the gate tile,
+    // slp_dungeon_door_open (39511) on the tile past the face turned a quarter, sound 71, the player
+    // steps across and the door is back two ticks later (clicks t210/t216/t2351/t2363, swaps
+    // t214/t220/t2357/t2365). A family, so every placement of the two ids works.
+    [O.GATE_209, { open: core.CacheDefinitions.getLocId("slp_dungeon_door_open"), openSoundId: 71, operateBeforeMovement: true }],
+    [O.GATE_210, { open: core.CacheDefinitions.getLocId("slp_dungeon_door_open"), openSoundId: 71, operateBeforeMovement: true }],
     // The three golems' doors in the Water Ravine Dungeon (Spirits of the Elid; rsprox 3bcd4d93, rev 243, t1086-1088,
     // 1104-1106, 1161-1163, 1180-1182), one open leaf for all three. The quest decides who may pass (door:toggle).
     ...["elid_blackgolem_door", "elid_whitegolem_door", "elid_greygolem_door"].map((door) =>
@@ -3461,6 +3494,7 @@ function familyGateAt(objectId, x, y, z, face) {
     // The boundary crossed is the blocked edge: x for west, x + 1 for east, y + 1 for north, y for south.
     ...(f === 0 || f === 2 ? { crossX: f === 0 ? x : x + 1 } : { crossY: f === 1 ? y + 1 : y }),
     walkOver: true,
+    operateBeforeMovement: family.operateBeforeMovement === true,
     closeTicks: family.closeTicks,
     openSoundId: family.openSoundId,
   };
@@ -3874,6 +3908,19 @@ function openPassThroughGate(player, gate, x, y, z, privateArea, anchorKey) {
 function toggleDoor({ player, object, objectId, definition, location, clickType }) {
   if (!player || !object || !location) return false;
   if (DORGESH_CITY_DOOR_IDS.has(objectId) || DORGESH_CITY_DOOR_IDS.has(definition?.id)) return false;
+  // The members' gate at its two ordinary placements (2935,3450-3451 and 2816,3182-3183) is
+  // members-only: on a free world the generic border-object refusal in FreeToPlay is not enough
+  // here (at 2816 every neighbouring tile is free land, so it does not fire), so refuse explicitly
+  // with its line. The Edgeville Dungeon placement keeps its own warning flow.
+  const gateX = location.getX?.() ?? location.x;
+  const gateY = location.getY?.() ?? location.y;
+  if ((objectId === 1727 || objectId === 1728)
+    && core.WorldDefinition?.isMembersWorld?.() === false
+    && ((gateX === 2935 && (gateY === 3450 || gateY === 3451))
+      || (gateX === 2816 && (gateY === 3182 || gateY === 3183)))) {
+    player.sendMessage("You need to be on a members' world to go through here.");
+    return true;
+  }
   const request = { player, object, objectId, definition, location, clickType, handled: false };
   api.emitCustomEvent("door:toggle", request);
   if (request.handled) return true;
@@ -3964,7 +4011,8 @@ function routeWallDoor(event) {
   if (isPassThroughOpenLeaf(event.object)) return;
   event.blockAccessFlags = (event.blockAccessFlags ?? 0) | 0x5;
   const at = event.object.getLocation();
-  const gate = passThroughGateAt(event.objectId, at.getX(), at.getY(), at.getZ());
+  const gate = passThroughGateAt(event.objectId, at.getX(), at.getY(), at.getZ())
+    ?? familyGateAt(event.objectId, at.getX(), at.getY(), at.getZ(), event.object.getFace?.());
   if (event.clickType === 1 && gate?.operateBeforeMovement === true) {
     event.operateBeforeMovement = true;
     event.operateBeforeMovementApproachDelay = gate.operateBeforeMovementApproachDelay;

@@ -31,11 +31,13 @@ for (const owned of [true, false]) {
     const fakeRequire = name => name === 'node:fs' ? fakeFs : require(name);
     fakeRequire.cache = { [path.resolve(__dirname, '../dist/game/GameConstants.js')]: { exports: { GameConstants: { PLAYER_PERSISTENCE: persistence } } } };
     const fixture = { exports: {} };
+    const env = { TSPS_CLANS_FILE: path.resolve('other-clans.json') };
     vm.runInNewContext(fs.readFileSync(helper, 'utf8'), {
       module: fixture, require: fakeRequire, __dirname: path.dirname(helper),
-      process: { env: {}, once(event, handler) { handlers[event] = handler; } },
+      process: { env, once(event, handler) { handlers[event] = handler; } },
     });
     fixture.exports('test');
+    assert.equal(env.TSPS_CLANS_FILE, path.join(directory, 'clans.json'));
     await handlers.beforeExit();
     assert.equal(removed, true);
     removed = false;

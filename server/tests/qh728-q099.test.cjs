@@ -57,10 +57,12 @@ function harness() {
       let location = new core.Location(definition.x, definition.y, definition.z);
       const npc = { ...definition, getId: () => definition.id, getIndex: () => npc.index, index: nextIndex++,
         getLocation: () => location, moveTo: to => { location = to; }, isNpc: () => true, isPlayer: () => false,
-        getAsNpc: () => npc, isRegistered: () => !npc.removed, setPositionToFace: noop, forceChat: noop, performAnimation: noop,
+        getAsNpc: () => npc, isRegistered: () => !npc.removed, setPositionToFace: () => npc, forcePositionToFace: () => npc, forceChat: noop, performAnimation: noop,
         getArea: () => null, setArea: noop,
         getMovementQueue: () => ({ reset() { return this; }, addSteps: to => { npc.walkingTo = to; } }),
-        setFollowing: target => { npc.following = target; }, setMobileInteraction: noop, setMovementSteps: noop,
+        setFollowing: target => { npc.following = target; }, setMovementSteps: noop,
+        setFlag: () => npc, getInteractingMobile: () => npc.interacting ?? null,
+        setMobileInteraction: target => { npc.interacting = target; return npc; },
         getOwner: () => definition.owner,
       };
       npcs.push(npc); return npc;
@@ -85,9 +87,10 @@ function harness() {
       h.emit('npc-dialogue:action', event);
       return event;
     },
-    message(p, npcId, text) {
-      const event = { player: p, npcId, text, kind: 'message', pages: [PAGE], handled: false };
+    message(p, npcId, stepId, text, continued = true) {
+      const event = { player: p, npcId, stepId, text, kind: 'message', pages: [PAGE], handled: false };
       h.emit('npc-dialogue:action', event);
+      if (continued) event.after?.();
       return event;
     },
     hook(p, npcId, hook) { h.emit('npc-dialogue:hook', { player: p, npcId, hook }); },
@@ -213,7 +216,7 @@ test('Ruff inspection completion survives a closed conversation and relog: dog I
   assert.equal(h.quest.getStage(p), 35);
   assert.equal(p.varbits.get(STAGE_VARBIT), 35);
   p.moveTo(new core.Location(3197, 3414, 0));
-  h.tick(1);
+  h.tick(9);
   const dog = h.npcs.findLast(npc => !npc.removed && npc.id === N.STRAY_DOG_8);
   assert.ok(dog.walkingTo, 'the Cooks Guild route starts after the recovered line');
   assert.equal(h.hooks.onPlayerProcess, undefined, 'players without a route cost nothing');
@@ -232,7 +235,7 @@ test('Ruff dog sniff reminder cannot skip the goblin trade; the second-puppy con
   clean(p);
   h.namedNpcs.get('Stray dog').Interact({ player: p, npcId: N.STRAY_DOG_8 });
   assert.equal(transcripts.at(-1).variant, 'cutscene-interacting-with-the-stray-dog');
-  h.message(p, N.STRAY_DOG_8, 'The stray dog sniffs the air...');
+  h.message(p, N.STRAY_DOG_8, 'gI5-qO', 'The stray dog sniffs the air...');
   h.tick(3);
   assert.equal(h.quest.getStage(p), 60, 'reminder must not jump past the stuffed-dog barter');
   assert.equal(p.varbits.get(STAGE_VARBIT), 60);
@@ -245,7 +248,7 @@ test('Ruff dog sniff reminder cannot skip the goblin trade; the second-puppy con
   clean(q);
   h.namedNpcs.get('Stray dog').Interact({ player: q, npcId: N.STRAY_DOG_8 });
   assert.equal(transcripts.at(-1).variant, 'looking-for-the-third-puppy');
-  const sniff = h.message(q, N.STRAY_DOG_8, 'The stray dog sniffs the air...');
+  const sniff = h.message(q, N.STRAY_DOG_8, 'Xte5qy', 'The stray dog sniffs the air...', false);
   assert.deepEqual(sniff.box, { statement: true }, 'an ordinary box: no timer closes it');
   h.tick(12);
   assert.equal(h.quest.getStage(q), 75, 'it waits for its Continue');

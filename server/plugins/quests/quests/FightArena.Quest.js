@@ -404,6 +404,9 @@ module.exports = function registerFightArenaQuest(api) {
 
   function doorGuardVariant(player) {
     const stage = quest.getStage(player);
+    // After the quest he recognises the player as the General's pet's killer and orders them out
+    // (Transcript:Door Guard, "standard-dialogue-after-completion-of-fight-arena").
+    if (quest.isComplete(player)) return { page: "Door Guard", variant: "standard-dialogue-after-completion-of-fight-arena" };
     // The jail return is the stage-8 leg only. After the scorpion (stage 10)
     // and Bouncer (stage 11) it would teleport into a sealed cell, so those
     // stages fall back to the Door Guard's own generated page.

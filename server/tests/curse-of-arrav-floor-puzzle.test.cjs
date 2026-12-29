@@ -198,18 +198,18 @@ test("the whole floor by clicks, the lever, and the copy without tiles", async (
 });
 
 test("another colour's tile hurts, a raised one can't be stepped on, and nor can one further off", async (t) => {
-  const f = await descend(t);
+  // The first pair of neighbours along the edge, walkable one after the other, of two pairs of colours. About one pattern in
+  // 22 has none, so another copy is tried then.
+  let f, found = -1;
+  for (let visit = 0; visit < 20 && found < 0; visit++) {
+    f = await descend(t);
+    const colours = grid(f).map(([colour]) => colour);
+    found = Array.from({ length: 12 }, (_, y) => [colours[y * 12 + 11], colours[y * 12 + 10]])
+      .findIndex(([from, to]) => !PAIRS.find((pair) => pair.includes(from)).includes(to) && RAISES[from] !== to);
+  }
+  assert.ok(found >= 0, "a pattern with such neighbours on its edge");
   // The tile can hurt for all of a new player's 10.
   f.player.getSkillManager().setMaxLevel(h.core.Skill.HITPOINTS, 99).setCurrentLevel(h.core.Skill.HITPOINTS, 99);
-  // The first pair of neighbours along the edge, walkable one after the other, of two pairs of colours.
-  const colours = grid(f).map(([colour]) => colour);
-  let found = null;
-  for (let y = 0; y < 12 && !found; y++) {
-    const from = colours[y * 12 + 11], to = colours[y * 12 + 10];
-    const pair = PAIRS.find((candidate) => candidate.includes(from));
-    if (!pair.includes(to) && RAISES[from] !== to) found = y;
-  }
-  if (found === null) return t.skip("this pattern has no such neighbours on its edge");
   f.player.moveTo(real(f, 3749, 4709 + found));
   h.ticks(f, 2);
   const hp = f.player.getHitpoints();

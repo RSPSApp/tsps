@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Death on the Isle",
+  "note": "2026-12-29, branch fix/death-on-the-isle: the Head Butler is spawned inside the villa, and the fountain icon is not lost when the pack is full. Verified by server/tests/death-on-the-isle-head-butler-spawn.test.cjs, server/tests/death-on-the-isle-icon-full-bag.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/death-on-the-isle-head-butler-spawn.test.cjs",
+    "server/tests/death-on-the-isle-icon-full-bag.test.cjs"
+  ]
+}

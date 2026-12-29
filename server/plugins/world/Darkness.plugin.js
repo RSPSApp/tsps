@@ -143,7 +143,29 @@ const DARKNESS_LEVEL_VARBIT = 278;
 const MINIMAP_STATE_VARBIT = 6719;
 const MINIMAP_HIDDEN = 2;
 const DARKNESS_OVERLAYS = [null, 97, 98, 96];
-const DARKNESS_OVERLAY_FAMILY = [96, 97, 98];
+// Other scenes use these same groups. Only the exact mount we opened belongs to us.
+const darknessMounts = new WeakMap();
+
+function holdDarkness(player, wanted) {
+  const sender = player.getPacketSender();
+  const target = AtmosphereOverlay.OVERLAY_ATMOSPHERE_UID;
+  if (!sender.getSubInterfaceAt) return;
+  const current = sender.getSubInterfaceAt(target);
+  const mine = darknessMounts.get(player);
+  if (current && current !== mine) {
+    darknessMounts.delete(player);
+    return;
+  }
+  if (current?.groupId === wanted) return;
+  darknessMounts.delete(player);
+  // Mounting a group also closes it at any other target where it is already open.
+  if (wanted === null || sender.isSubInterfaceOpen?.(wanted)) {
+    if (current) sender.closeSubInterfaceMount(current);
+    return;
+  }
+  const mount = sender.mountSubInterface?.(target, wanted, 1);
+  if (mount) darknessMounts.set(player, mount);
+}
 
 /**
  * Each dark area, with the varbit of a Fire of Eternal Light that lights it for good, if any (Wiki: Fire of
@@ -296,7 +318,7 @@ function showDarkness(player, level) {
     if (level === 0) shownLevel.delete(player);
     else shownLevel.set(player, level);
   }
-  AtmosphereOverlay.hold(player, DARKNESS_OVERLAYS[level], DARKNESS_OVERLAY_FAMILY);
+  holdDarkness(player, DARKNESS_OVERLAYS[level]);
 }
 
 /** Out of the dark: no insects, no darkness on the screen. */

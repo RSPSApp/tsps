@@ -111,7 +111,7 @@ test("Teleport to Destination plays the recorded sequence and lands on the chose
   player.log.length = 0;
   locs.length = 0;
   tick(7);
-  assert.deepEqual(player.log, ["anim 86 h124 3156,3619", "area 1930 3156,3619 r7"]);
+  assert.deepEqual(player.log, [], "3930 and 3931 have no smoke or area sound before the portal");
   tick(3);
   assert.deepEqual(locs, ["14829@3154,3618", "14829@3158,3618", "14829@3154,3622", "14829@3158,3622"], "the stones back at 10");
   tick(1);

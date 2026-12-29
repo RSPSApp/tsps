@@ -6,7 +6,7 @@
  *   destination is "completely random, and players may even be teleported to the same location";
  *   Teleport to Destination's is the one the player set.
  * - The recorded sequence, by ticks after the click: the four stones glow with synth 204 four
- *   times; at 7 a smokepuff and area sound 1930; at 10 the stones are back; at 11 the portal on
+ *   times; at 10 the stones are back; at 11 the portal on
  *   the pad's nine tiles; at 13 the teleport, each player to a tile of the destination's pad.
  *   Tele Blocked players stay behind.
  * - Set Destination (after the hard Wilderness Diary) opens the menu (187) listing the six by
@@ -186,13 +186,6 @@ function activate(player, index, to, chosen) {
   const going = () => active.get(index) === activation;
   setStones(obelisk, data.glowing);
   for (let i = 0; i < timeline.glowSounds; i++) player.getPacketSender().sendSound(timeline.glowSound, 1, timeline.glowSoundDelay);
-  // Recorded: the smoke and sound on the pad's middle column, its south row (3156,3619 at level 13).
-  const centre = [obelisk.corner[0] + 2, obelisk.corner[1] + 1];
-  later(timeline.smokeAt, () => {
-    if (!going()) return;
-    graphicAt(nearby(obelisk), timeline.smokeGraphic, timeline.smokeHeight, centre);
-    for (const viewer of nearby(obelisk)) viewer.getPacketSender().sendAreaSound(timeline.areaSound, centre[0], centre[1], 0, 1, 0, timeline.areaSoundRadius);
-  });
   later(timeline.revertAt, () => {
     if (!going()) return;
     setStones(obelisk, obelisk.id);

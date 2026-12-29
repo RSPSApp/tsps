@@ -16,10 +16,9 @@
     "script": 217,
     "title": "Select Obelisk destination"
   },
-  "_timeline": "Recorded, in ticks after the click: the stones glow and synth 204 plays four times (delay 10) at once; the smokepuff and area sound at 7; the stones back at 10; the portal on the pad's nine tiles at 11; the teleport at 13.",
+  "_timeline": "Recorded, in ticks after the click: the stones glow and synth 204 plays four times (delay 10) at once; the stones back at 10; the portal on the pad's nine tiles at 11; the teleport at 13.",
   "timeline": {
     "glowSound": 204, "glowSounds": 4, "glowSoundDelay": 10,
-    "smokeAt": 7, "smokeGraphic": 86, "smokeHeight": 124, "areaSound": 1930, "areaSoundRadius": 7,
     "revertAt": 10,
     "portalAt": 11, "portalGraphic": 661, "portalHeight": 92,
     "teleportAt": 13

@@ -14,8 +14,6 @@ const path = require("node:path");
 const { test, before, after, mock } = require("node:test");
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "membergate-f2p-"));
-process.env.PLAYER_SAVE_DATABASE_PATH = path.join(temp, "players.sqlite");
-process.env.PLAYER_SAVE_IMPORT_LEGACY_JSON = "0";
 process.env.DISABLE_PLAYER_BOTS = "1";
 const worldFile = path.join(temp, "data", "definitions", "world.json");
 fs.mkdirSync(path.dirname(worldFile), { recursive: true });
@@ -30,6 +28,7 @@ try {
   process.chdir(cwd);
 }
 require("../dist/Server").Server.installProductionPathResolver();
+require("./helpers/isolated-plugin-runtime.cjs")("membergate-f2p");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
@@ -66,15 +65,10 @@ before(async () => {
   PM.emitServerStartup({});
 });
 
-after(async () => {
+after(() => {
   if (persistence) core.GameConstants.PLAYER_PERSISTENCE = persistence;
   PM.emitServerShutdown({});
-  const writer = persistence?.writer;
-  if (writer) {
-    persistence.writer = null;
-    await writer.terminate();
-  }
-  persistence?.database?.close();
+  // The isolated-runtime helper flushes and closes its own temp database on exit.
   fs.rmSync(temp, { recursive: true, force: true });
 });
 

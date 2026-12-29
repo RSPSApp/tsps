@@ -1,5 +1,6 @@
 /** Black Knight Catacombs: Wiki route, cache scenery, Silif's rescue and escort. */
 const {talkMaySetOff}=require('../../world/LastClick');
+const {landing}=require('../../world/Landing');
 const {createQuestScenes,holdSceneClicks}=require('../QuestScenes');
 module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play,ATTRIBUTES,mark=(p,k,v)=>p.setAttribute(k,v)}){
  const {Area,Boundary,Location,Item,ItemOnGroundManager,Skill,MagicSpellbook,CombatType,Animation,World}=api.core;
@@ -233,11 +234,23 @@ function cleanup({player}){if(Scenes.get(player)?.name==='wgs-dark-squall-develo
   api.core.ObjectManager.register(new api.core.GameObject(next,e.object.getLocation().clone(),e.object.getType(),e.object.getFace(),null),true);
   return true;
  }
+ // rsprox 1698 ticks 4649-4651 (in) and 4697-4699 (out): the gate opens with an invisible wall (38848) left on the crossing, the
+ // opener steps over and it is shut two ticks later. The open gate has no option, so it must not stay for the next player.
+ const CELL_BLOCKER=38848,CELL_OPEN_TICKS=2;
  function openCell(e){
   if(!active(e.player)||id(e)!==CELL)return false;const p=e.player;
   if(!held(p,CELL_KEY)&&stage(p)<520){p.sendMessage('The cell is locked. Find its key in the inner base.');return true;}
-  api.core.ObjectManager.deregister(e.object,true);
-  api.core.ObjectManager.register(new api.core.GameObject(CELL+1,new Location(4131,4791,2),0,1,null),true);
+  if(p.getForceMovement())return true;
+  const {GameObject,ObjectManager,TaskManager,CountdownTask,ForceMovement,ForceMovementTask}=api.core;
+  const entering=p.getLocation().getX()<4132;
+  const from=new Location(entering?4131:4132,4791,2),to=new Location(entering?4132:4131,4791,2);
+  if(!p.getLocation().equals(from))p.moveTo(from.clone());
+  const blocker=new GameObject(CELL_BLOCKER,e.object.getLocation().clone(),e.object.getType(),e.object.getFace(),null);
+  const open=new GameObject(CELL+1,new Location(4131,4791,2),0,1,null);
+  ObjectManager.deregister(e.object,true);ObjectManager.register(blocker,true);ObjectManager.register(open,true);
+  TaskManager.submit(landing(new ForceMovementTask(p,1,new ForceMovement(from.clone(),new Location(entering?1:-1,0),0,30,entering?1:3,819)),p));
+  followers.get(p)?.moveTo(to.clone()); // Silif, when he is following, is not left behind the gate
+  TaskManager.submit(new CountdownTask({},CELL_OPEN_TICKS,()=>{ObjectManager.deregister(open,true);ObjectManager.deregister(blocker,true);ObjectManager.register(e.object,true);}));
   advance(p,520);return true;
  }
  function silif({player,npcId,npc}){

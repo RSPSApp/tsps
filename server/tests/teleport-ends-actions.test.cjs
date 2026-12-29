@@ -695,3 +695,82 @@ test("a moving bot's refused click leaves busy alone and a called-off stop allow
   for (let i = 0; i < 26; i++) tick();
   assert.ok(f.p.getLocation().equals(new core.Location(3222, 3218, 0)));
 });
+
+function sail(t, f) {
+  core.RegionManager.loadMapFiles(3035, 2915);
+  core.Sailing.giveBoat(f.p, "sloop", "the_pandemonium");
+  assert.equal(core.Sailing.board(f.p, "the_pandemonium"), null);
+  const boat = core.Sailing.instanceAboard(f.p);
+  assert.ok(boat);
+  core.BoatManager.teleport(boat, { fineX: 3035 * 128, fineY: 2915 * 128 });
+  f.p.needsPlacement = false;
+  t.after(() => { if (!f.p.isLoggingOut()) f.p.onLogout(); });
+}
+
+async function boatQuestion(f) {
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), 229);
+  await send(f, { type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 });
+  assert.equal(core.MultiChatboxPrompt.getPending(f.p)?.title, "Accept that your boat will be lost at sea?");
+}
+
+function respawnCaster(t) {
+  const f = actor(t, [I.SOUL_RUNE, I.LAW_RUNE]);
+  f.p.setSpellbook(core.MagicSpellbook.ARCEUUS);
+  f.p.setAttribute("respawn-point:point", "falador");
+  return f;
+}
+
+// Wiki: Respawn Teleport. Several spell centres differ from the corresponding death tiles.
+for (const [point, tile] of Object.entries({
+  falador: [2971, 3338], camelot: [2758, 3480], edgeville: [3095, 3470], ferox: [3150, 3635],
+  prifddinas: [3264, 6076], kourend: [1629, 3673], fortis: [1681, 3134], lumbridge: null, unknown: null,
+})) {
+  test(`Respawn Teleport lands at the selected point: ${point}`, async t => {
+    const f = respawnCaster(t);
+    f.p.setAttribute("respawn-point:point", point === "lumbridge" ? null : point);
+    const spawn = core.GameConstants.DEFAULT_LOCATION;
+    await cast(f, "Respawn Teleport");
+    for (let i = 0; i < 6; i++) tick();
+    const loc = f.p.getLocation();
+    assert.deepEqual([loc.getX(), loc.getY(), loc.getZ()], [...(tile ?? [spawn.getX(), spawn.getY()]), 0], f.messages.join(" | "));
+    for (const id of [I.SOUL_RUNE, I.LAW_RUNE]) assert.equal(f.p.getInventory().getAmount(id), 0);
+  });
+}
+
+for (const reason of ["level", "runes", "deep", "teleblock", "No", "lost rune"]) {
+  test(`Respawn Teleport spends nothing on refusal: ${reason}`, async t => {
+    const f = respawnCaster(t);
+    if (reason === "level") f.p.getSkillManager().setCurrentLevel(core.Skill.MAGIC, 33, false);
+    if (reason === "runes") f.p.getInventory().delete(I.SOUL_RUNE, 1);
+    if (reason === "deep") {
+      f.p.setLocation(new core.Location(3093, 3740));
+      f.p.setWildernessLevel(28);
+    }
+    if (reason === "teleblock") {
+      f.p.setLocation(new core.Location(3100, 3530));
+      f.p.getCombat().getTeleblockTimer().start(100);
+    }
+    const aboard = reason === "No" || reason === "lost rune";
+    if (aboard) sail(t, f);
+    await cast(f, "Respawn Teleport");
+    if (aboard) {
+      await boatQuestion(f);
+      if (reason === "lost rune") f.p.getInventory().delete(I.SOUL_RUNE, 1);
+      await send(f, pitReply(reason === "No" ? 3 : 1));
+    }
+    assert.equal(f.p.isTeleportingReturn(), false);
+    assert.equal(f.p.getInventory().getAmount(I.LAW_RUNE), 1);
+    assert.equal(f.p.getInventory().getAmount(I.SOUL_RUNE), reason.includes("rune") ? 0 : 1);
+  });
+}
+
+test("Respawn Teleport uses the current point on boat confirmation", async t => {
+  const f = respawnCaster(t);
+  sail(t, f);
+  await cast(f, "Respawn Teleport");
+  await boatQuestion(f);
+  f.p.setAttribute("respawn-point:point", "edgeville");
+  await send(f, pitReply());
+  for (let i = 0; i < 6; i++) tick();
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [3095, 3470]);
+});

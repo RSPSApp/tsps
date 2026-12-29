@@ -26,6 +26,7 @@ type TeleportSpell = {
     experience: number;
     runes: Item[];
     destination: Location;
+    resolve?: (player: Player) => Location;
     cooldown?: { attribute: string; duration: number };
     /** A quest the teleport needs completed (Wiki: Arceuus spellbook). */
     quest?: { key: string; name: string; message?: string };
@@ -144,16 +145,26 @@ class ArceuusTeleportSpell extends Spell {
                 return true;
             }
         }
-        if (!TeleportHandler.checkReqs(player, this.data.destination) || !this.canCast(player, false)) {
+        const destination = this.data.resolve?.(player) ?? this.data.destination;
+        if (!TeleportHandler.checkReqs(player, destination) || !this.canCast(player, false)) {
             return true;
         }
-        TeleportHandler.confirm(player, this.data.destination, () => {
+        TeleportHandler.confirm(player, destination, () => {
+            // Confirmation rechecks the original tile. Check a changed point before paying, too.
+            const current = this.data.resolve?.(player) ?? destination;
+            if (!current.equals(destination) && !TeleportHandler.checkReqs(player, current)) return;
             if (!this.canCast(player, true)) return;
             player.getSkillManager().addExperiences(Skill.MAGIC, this.data.experience);
-            TeleportHandler.teleport(player, this.data.destination, TeleportType.ARCEUUS, false);
+            TeleportHandler.teleport(player, current, TeleportType.ARCEUUS, false);
         });
         return true;
     }
+}
+
+function respawnDestination(player: Player): Location {
+    const request = { player, spell: true, location: null as Location | null };
+    PluginManager.emitCustomEvent("respawn-point:location", request);
+    return request.location ?? GameConstants.DEFAULT_LOCATION.clone();
 }
 
 const rune = (id: number, amount = 1) => new Item(id, amount);
@@ -310,7 +321,11 @@ export class ArceuusSpells {
         ["draynor manor teleport", teleport(17, 16, [rune(557), rune(555), rune(563)], 3108, 3352)],
         ["battlefront teleport", teleport(23, 19, [rune(557), rune(554), rune(563)], 1348, 3739)],
         ["mind altar teleport", teleport(28, 22, [rune(558), rune(563, 2)], 2980, 3510)],
-        ["respawn teleport", teleport(34, 27, [rune(566), rune(563)], GameConstants.DEFAULT_LOCATION.getX(), GameConstants.DEFAULT_LOCATION.getY(), GameConstants.DEFAULT_LOCATION.getZ())],
+        ["respawn teleport", new ArceuusTeleportSpell({
+            level: 34, experience: 27, runes: [rune(566), rune(563)],
+            // Playerless catalogues still need a representative tile.
+            destination: GameConstants.DEFAULT_LOCATION.clone(), resolve: respawnDestination,
+        })],
         ["salve graveyard teleport", teleport(40, 30, [rune(566, 2), rune(563)], 3432, 3461, 0, undefined, PRIEST_IN_PERIL)],
         ["fenkenstrain's castle teleport", teleport(48, 50, [rune(557), rune(566), rune(563)], 3548, 3528, 0, undefined, PRIEST_IN_PERIL)],
         ["west ardougne teleport", teleport(61, 68, [rune(566, 2), rune(563, 2)], 2500, 3291, 0, undefined, { key: "biohazard", name: "Biohazard" })],

@@ -1,0 +1,8 @@
+{
+  "item": "Armour & jewellery/Capes & skillcapes",
+  "note": "2026-12-29, fix/combined-max-cape-light: combined max capes retain their existing warmth and shared perks without acting as light sources. Firemaking capes and ordinary max capes, including the worn form, still light dark areas when carried or equipped. Sources: https://oldschool.runescape.wiki/w/Max_cape#Variants and https://oldschool.runescape.wiki/w/Light_sources. Verified with real player containers, native equip and movement, darkness levels, candle brightness and last-light exclusions in server/tests/darkness.test.cjs. Task statuses unchanged; this corrects the light classification, not all cape behavior.",
+  "implementedIn": [
+    "server/plugins/world/Darkness.plugin.js",
+    "server/tests/darkness.test.cjs"
+  ]
+}

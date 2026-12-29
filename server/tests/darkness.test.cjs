@@ -474,3 +474,86 @@ test("the Sophanem Dungeon is dark (rsprox 3015/3016), and the bank above it is 
   assert.equal(display.getVarbit(278), 1, "a lit sapphire lantern (2), as 3015 keeps it");
   assert.equal(display.getVarbit(6719), 0, "the minimap back");
 });
+
+
+test("combined max capes keep warmth without becoming lights on real players", async () => {
+  const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  const { PluginManager } = require("../dist/plugins/PluginManager");
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { EquipPacketListener } = require("../dist/net/packet/impl/EquipPacketListener");
+  const Capes = require("../plugins/items/skillcapes/Common.SkillCapes");
+  const Darkness = require("../plugins/world/Darkness.plugin");
+  const core = PluginManager.getCoreApi(), areas = [];
+  const api = { core, registerArea: area => areas.push(area), onItemDropPolicy() {}, onCanAttack() {}, log() {},
+    emitCustomEvent(name, request) { if (name === "skillcape:has-perk") Capes.answerPerk(request); } };
+  Capes.init(api);
+  Darkness.register(api);
+  const cave = areas.find(area => area.getName() === "Lumbridge Swamp Caves");
+  const player = new Player(null);
+  const display = screen();
+  // Only the disconnected client's output is replaced; containers, levels, wear and movement are native.
+  const sender = new Proxy(display, { get: (target, key) => key in target ? target[key] : () => sender });
+  player.getPacketSender = () => sender;
+  for (const skill of core.Skill.values()) {
+    player.getSkillManager().setMaxLevel(skill, 99);
+    player.getSkillManager().setCurrentLevel(skill, 99);
+  }
+  player.setHitpoints(99);
+  player.setLocation(new core.Location(3200, 9550, 0));
+  const inventory = player.getInventory();
+  const combined = require("../plugins/items/data/skillcapes.json").combined;
+  const Warmth = require("../plugins/minigames/wintertodt/Warmth.Wintertodt");
+  const id = name => core.CacheDefinitions.getObjId(name);
+  const check = (light, why) => {
+    assert.equal(Darkness.hasLightSource(player), light, why);
+    assert.equal(Darkness.brightness(player), light ? 3 : 0, why);
+    cave.process(player);
+    assert.equal(display.getVarbit(278), light ? 0 : 3, why);
+  };
+  for (const row of combined) {
+    inventory.resetItems(); player.getEquipment().resetItems();
+    const cape = id(row.cape);
+    inventory.add(new core.Item(cape), false);
+    assert.equal(Capes.hasPerk(player, "FIREMAKING", true), true, "the retained perk is unchanged");
+    check(false, row.cape + " carried");
+    EquipPacketListener.equip(player, cape, inventory.getSlotForItemId(cape), core.Inventory.INTERFACE_ID);
+    assert.equal(player.getEquipment().getItems()[core.Equipment.CAPE_SLOT].getId(), cape, "native wear");
+    player.getMovementQueue().process();
+    assert.equal(Capes.hasPerk(player, "FIREMAKING"), true, "worn warmth perk retained");
+    check(false, row.cape + " worn");
+    if (["skillcape_max_firecape", "skillcape_max_infernalcape"].includes(row.cape)) {
+      assert.equal(Warmth.warmItems(player, core), 1, row.cape + " remains warm clothing");
+    }
+  }
+  for (const name of ["skillcape_firemaking", "skillcape_firemaking_trimmed", "skillcape_max", "skillcape_max_worn"]) {
+    inventory.resetItems(); player.getEquipment().resetItems();
+    const cape = id(name);
+    inventory.add(new core.Item(cape), false);
+    check(true, name + " carried");
+    assert.equal(Darkness.wouldLeaveInDark(player, inventory.getItems()[inventory.getSlotForItemId(cape)]), true);
+    EquipPacketListener.equip(player, cape, inventory.getSlotForItemId(cape), core.Inventory.INTERFACE_ID);
+    assert.ok(player.getEquipment().getItems()[core.Equipment.CAPE_SLOT].getId() > 0, "native cape equipped");
+    check(true, name + " worn");
+  }
+  inventory.resetItems(); player.getEquipment().resetItems();
+  inventory.add(new core.Item(id("skillcape_max_infernalcape")), false);
+  const I = core.ItemIdentifiers;
+  inventory.add(new core.Item(I.CANDLE), false);
+  check(false, "an extinguished candle adds no light");
+  for (let n = 1; n <= 3; n++) {
+    inventory.add(new core.Item(I.LIT_CANDLE), false);
+    assert.equal(Darkness.brightness(player), n, "only the actual candles contribute");
+    cave.process(player);
+    assert.equal(display.getVarbit(278), 3 - n);
+  }
+  const candle = inventory.getItems().find(item => item.getId() === I.LIT_CANDLE);
+  assert.equal(Darkness.wouldLeaveInDark(player, candle), false, "other candles remain");
+  inventory.resetItems();
+  inventory.add(new core.Item(id("skillcape_max_infernalcape")), false);
+  inventory.add(new core.Item(I.LIT_CANDLE), false);
+  const last = inventory.getItems().find(item => item.getId() === I.LIT_CANDLE);
+  assert.equal(Darkness.wouldLeaveInDark(player, last), true, "a combined cape cannot replace the last real light");
+  inventory.add(new core.Item(id("skillcape_firemaking")), false);
+  assert.equal(Darkness.wouldLeaveInDark(player, last), false, "a genuine cape remains a light");
+});

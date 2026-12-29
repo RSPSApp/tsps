@@ -1066,10 +1066,14 @@ export class PacketSender {
    */
   public closeChatboxQuestion(): this {
     if (this.player.getCreationMenu?.()) {
-      // A make menu may cover a line that is still counted as up: the mounted menu goes, not only its selection. A newer
-      // line may instead have covered the menu, which then only loses the selection.
-      if (this.getSubInterfaceAt(CHATBOX_MODAL_TARGET_UID)?.groupId === CREATION_MENU_GROUP_ID) this.closeCreationMenu();
-      else this.player.setCreationMenu?.(null);
+      // A make menu may cover a line that is still counted as up: the mounted menu goes, and the line under it, which is no
+      // longer on screen. A newer line may instead have covered the menu, which then only loses the selection.
+      if (this.getSubInterfaceAt(CHATBOX_MODAL_TARGET_UID)?.groupId === CREATION_MENU_GROUP_ID) {
+        if (this.chatboxGroupId >= 0) this.player.getSession().sendClientPacket(encodeTriggerOnDialogAbort());
+        this.closeCreationMenu();
+        return this.closeCurrentChatbox();
+      }
+      this.player.setCreationMenu?.(null);
     }
     if (this.chatboxGroupId >= 0) {
       if (!MultiChatboxPrompt.getPending(this.player) && !this.player.getDialogueManager?.()?.isAwaitingAnswer?.()) return this;

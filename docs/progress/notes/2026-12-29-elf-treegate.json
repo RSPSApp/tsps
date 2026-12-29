@@ -1,0 +1,41 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-29, branch fix/elf-treegate: Lletya's elf treegate (elf_village_treegate 8742, Pass) now animates and carries the player through: on the opening tick both leaves (2305,3191 face 0 and 2305,3195 face 2, shape 10) play treegate_open (2315) with synth 93 twice; the next tick the player glides to the tile on the other side (exactmove 30 to 100 cycles, loc_merge on the south leaf with direction bounds as recorded); four ticks after opening the north leaf plays treegate_close (2313) with synth 92 once — base game recordings rsprox 2968 (rev 230, click t26 idle at 2306,3194 east side, opening t26, glide to 2304,3194 at t27, close t30) and rsprox 2972 (rev 230, clicks t22083 west side and t22769 east side, same pattern). Verified by server/tests/elf-treegate.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/Doors.plugin.js",
+    "server/tests/elf-treegate.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "230/2968",
+            "visibility": "local",
+            "revision": 230,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "elf_village_treegate (8742) at 2305,3191: Pass click t26 with the player idle at 2306,3194; treegate_open (2315) loc_anims at 2305,3191 rotation 0 and 2305,3195 rotation 2 with synth 93 twice on t26; exactmove glide to 2304,3194 (delay 30 to 100, angle 512) with loc_merge on 2305,3191 at t27; treegate_close (2313) loc_anim at 2305,3195 rotation 2 with synth 92 on t30."
+            ]
+          },
+          {
+            "id": "230/2972",
+            "visibility": "local",
+            "revision": 230,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "elf_village_treegate (8742): Pass click t22083 from the west (idle at 2304,3192, walking to 2304,3194); opening t22088 with both leaves' treegate_open and synth 93 twice; glide east to 2306,3194 at t22089 (exactmove angle 1536, loc_merge minx -1 maxx 1); close anim and synth 92 at t22092. East-side click t22769 repeats the pattern westward (glide t22770, close t22773)."
+            ]
+          }
+        ],
+        "notes": "The treegate animates both leaves open, glides the player through on the next tick and closes four ticks after opening."
+      }
+    ]
+  }
+}

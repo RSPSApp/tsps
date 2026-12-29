@@ -4023,6 +4023,73 @@ function isOpenLeaf(definition) {
   return hasAction(actions, "close") && !hasAction(actions, "open");
 }
 
+// Lletya's elf treegate (elf_village_treegate 8742, Pass): two scenery leaves at 2305,3191 (face 0)
+// and 2305,3195 (face 2) stay in place and animate. Live (rsprox 2968 rev 230 click t26 beside the
+// gate; rsprox 2972 rev 230 clicks t22083/t22769): on the click tick both leaves play
+// treegate_open (2315) and synth 93 plays twice; the next tick the player glides through to the
+// tile on the other side (exactmove start 30, end 100 cycles, with a loc_merge on the south leaf);
+// four ticks after the opening the north leaf plays treegate_close (2313) with synth 92. The player
+// crosses east-west at y=3194 from the stand tiles 2304,3194 / 2306,3194.
+const TREEGATE_ID = 8742;
+const TREEGATE_LEAVES = Object.freeze([[2305, 3191, 0], [2305, 3195, 2]]);
+const TREEGATE_OPEN_ANIM = 2315;
+const TREEGATE_CLOSE_ANIM = 2313;
+const TREEGATE_OPEN_SOUND = 93;
+const TREEGATE_CLOSE_SOUND = 92;
+const TREEGATE_CLOSE_TICKS = 4;
+const treegatesBusy = new WeakSet();
+
+function passTreegate({ player, object, objectId }) {
+  if (objectId !== TREEGATE_ID || !player || treegatesBusy.has(player)) return false;
+  const here = player.getLocation();
+  if (here.getZ() !== 0 || here.getY() !== 3194 || (here.getX() !== 2304 && here.getX() !== 2306)) return false;
+  const eastward = here.getX() === 2304;
+  const destination = new core.Location(eastward ? 2306 : 2304, 3194, 0);
+  treegatesBusy.add(player);
+  const sender = player.getPacketSender();
+  const leaves = TREEGATE_LEAVES
+    .map(([x, y]) => core.MapObjects.get(TREEGATE_ID, new core.Location(x, y, 0), null))
+    .filter(Boolean);
+  for (const leaf of leaves) sender.sendObjectAnimation(leaf, new core.Animation(TREEGATE_OPEN_ANIM));
+  sender.sendSound(TREEGATE_OPEN_SOUND, 1, 0);
+  sender.sendSound(TREEGATE_OPEN_SOUND, 1, 0);
+
+  const from = here.clone();
+  const serial = player.getTeleportSerial?.();
+  const glide = new core.Task(1, false);
+  glide.execute = () => {
+    glide.stop();
+    if (player.isRegistered?.() === false || player.getHitpoints?.() === 0
+      || player.getTeleportSerial?.() !== serial || !player.getLocation().equals(from)) {
+      treegatesBusy.delete(player);
+      return;
+    }
+    const fm = new core.ForceMovement(from.clone(),
+      new core.Location(destination.getX() - from.getX(), 0, 0), 30, 100, eastward ? 1 : 3, -1);
+    player.setForceMovement(fm);
+    player.moveTo(destination.clone());
+    const southLeaf = leaves.find((leaf) => leaf.getLocation().getY() === 3191);
+    if (southLeaf) {
+      player.mergeObject(southLeaf, 30, 100, eastward
+        ? { minX: -1, minZ: 0, maxX: 1, maxZ: 3 }
+        : { minX: 1, minZ: 0, maxX: -1, maxZ: 3 });
+    }
+  };
+  core.TaskManager.submit(glide);
+
+  const northLeaf = leaves.find((leaf) => leaf.getLocation().getY() === 3195) ?? null;
+  const shut = new core.Task(TREEGATE_CLOSE_TICKS, false);
+  shut.execute = () => {
+    shut.stop();
+    treegatesBusy.delete(player);
+    if (player.isRegistered?.() === false || !northLeaf) return;
+    sender.sendObjectAnimation(northLeaf, new core.Animation(TREEGATE_CLOSE_ANIM));
+    sender.sendSound(TREEGATE_CLOSE_SOUND, 1, 0);
+  };
+  core.TaskManager.submit(shut);
+  return true;
+}
+
 function registerWallDoorRoutes() {
   // Explicit routes retain priority for objects whose usable tile differs from the wall edge.
   api.onObjectRoute(routeWallDoor);
@@ -4044,6 +4111,8 @@ module.exports = {
     }
     // Pushed walls that are pass-through gates (Edgeville Dungeon's odd looking wall).
     api.onObjectInteraction("Odd looking wall", { Push: pushPassThroughWall });
+    // Lletya's animated treegate (Pass, not Open): guarded to loc 8742 inside.
+    api.onObjectInteraction("Tree", { Pass: passTreegate });
     api.onRegionLoaded(({ regionId }) => reapplyOpenDoorsForRegion(regionId));
     api.onServerStartup(registerWallDoorRoutes);
     api.onCustomEvent("player:world-input", holdStandStepInput);

@@ -65,6 +65,9 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
     if (!player.getAttribute(ANNOUNCE_PENDING_ATTRIBUTE)) return false;
     player.setAttribute(ANNOUNCE_PENDING_ATTRIBUTE, 0);
     if (!quest.isComplete(player)) return false;
+    // End the reward dialogue first: left active, it holds the scroll behind a second Continue
+    // (the runtime waits for the chatbox to close before opening 153).
+    player.getDialogueManager?.()?.reset?.();
     quest.announceCompletion(player);
     return true;
   }

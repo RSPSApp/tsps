@@ -327,8 +327,10 @@ test('Black Knights listening and private sabotage commit only when the captured
   h.runAt(1);
   assert.ok(h.current(), 'the reward mesbox is the current dialogue a tick after the last line');
   assert.match(h.current().getDialogues().get(0).getText(), /Sir Amik hands you 2500 coins\./);
-  h.current().getDialogues().get(1).send(h.player); // Continue on the mesbox
+  h.current().getDialogues().get(1).send(h.player); // the one Continue on the mesbox
   assert.ok(h.packets.filter(p => p.key === 'sendJingle' && p.args[0] === 152).length > jingles152Before, 'the completion jingle follows the mesbox Continue');
+  assert.equal(h.current(), null, 'the reward dialogue has ended, so no second Continue is needed');
+  assert.ok(h.packets.some(p => p.key === 'sendInterface' && p.args[0] === 153), 'scroll 153 opens on that same Continue');
   h.action(N.SIR_AMIK_VARZE_4, 'uMmzNj'); assert.equal(h.inventory.get(I.COINS), 2500);
 });
 

@@ -149,3 +149,36 @@ test("an easy job that runs out of time, or a hard one finished, leaves the othe
   handIn(g);
   assert.equal(g.p.getAttribute(LOCKOUTS).easy, now + 300000, "a hard delivery doesn't end the easy wait");
 });
+
+// Normal world 516, 6f37459388a94c658b8aebe41fa1d8a2 t11083-11097.
+test("Meegle can order a Short green guy on an easy job", async t => {
+  const f = actor(t), other = actor(t);
+  const { items, recipients } = require("../plugins/minigames/gnomerestaurant/data/gnome-restaurant-orders.json");
+  const customers = recipients.filter(row => row.tier === "easy");
+  const drink = core.CacheDefinitions.getObjId("sgg");
+  const index = items.easy.findIndex(row => row.id === drink);
+  assert.ok(index >= 0, "easy orders include the player-made cocktail");
+  const rolls = [(index + 0.5) / items.easy.length, (customers.findIndex(row => row.name === "Meegle") + 0.5) / customers.length];
+  Restaurant._test.offerOrder(f.p, "easy", () => rolls.shift());
+  assert.match(line(f), /Meegle wants a Short green guy/i);
+  await continueLines(f);
+  await choose(f, 1);
+  const job = Restaurant._test.sessionOf(f.p);
+  assert.equal(job.tier, "easy");
+  assert.equal(job.itemId, drink);
+  assert.equal(job.npcName, "Meegle");
+  assert.equal(Restaurant._test.sessionOf(other.p), undefined);
+  const inv = f.p.getInventory();
+  inv.adds(core.ItemIdentifiers.PREMADE_SGG, 1);
+  const target = { getCurrentDefinition: () => ({ getName: () => "Meegle" }) };
+  Restaurant._test.deliver({ player: f.p, itemId: core.ItemIdentifiers.PREMADE_SGG, target });
+  assert.equal(Restaurant._test.sessionOf(f.p), job);
+  assert.equal(inv.getAmount(core.ItemIdentifiers.PREMADE_SGG), 1);
+  assert.equal(inv.getAmount(core.ItemIdentifiers.ALUFT_ALOFT_BOX), 1);
+  inv.adds(core.ItemIdentifiers.LOGS, inv.getFreeSlots() - 1);
+  handIn(f);
+  assert.equal(inv.getAmount(drink), 0);
+  assert.equal(inv.getAmount(core.ItemIdentifiers.PREMADE_SGG), 1);
+  assert.equal(Restaurant._test.creditsOf(f.p), 1);
+  assert.equal(Restaurant._test.creditsOf(other.p), 0);
+});

@@ -24,10 +24,10 @@ On rsprox.net, message searches for those phrases, the second answer, "Kelda hop
 
 | | Recording | World, revision | The quest |
 | --- | --- | --- | --- |
-| A | [`3038ef54`](https://rsprox.com/recordings/3038ef54154c46ea9989051591be23bb/?from=1400&to=6399) | 547, 242 | ticks 1400-6651: the start to the Red Axe's first talk |
+| A | [`3038ef54`](https://rsprox.com/recordings/3038ef54154c46ea9989051591be23bb/?from=1400&to=6651) | 547, 242 | ticks 1400-6651: the start to the Red Axe's first talk |
 | B | [`f0da29f3`](https://rsprox.com/recordings/f0da29f3acf84751a16bf9cf54d3e906/?from=10370&to=16885) | 377, 243 | ticks 10370-16872: the start to the end |
 | C | [`327b24a2`](https://rsprox.com/recordings/327b24a21c014aa1ae5d4efdccc117b8/?from=100&to=2110) | 311, 243 | ticks 102-2104: the brewed stout to the end |
-| D | [`13805143`](https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=1370&to=1700) | 531, 243 | start and request, reminders through 32670 |
+| D | [`13805143`](https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=1370&to=1700) | 531, 243 | start and request |
 | E | [`179baf67`](https://rsprox.com/recordings/179baf6748454011ad1770edf5cf495f/?from=11559&to=11835) | 327, 243 | 11559-11585 Veldaban, 11830 reward |
 | F | [`462c4b27`](https://rsprox.com/recordings/462c4b27737d454a9931ec754ad71435/?from=2858&to=3600) | 311, 243 | 2858-3096 reminder and exchange, 3230-3582 Khorvak, Gauss and Rind |
 | G | [`174c8983`](https://rsprox.com/recordings/174c8983604340598e46167e0051fae1/?from=9613&to=9790) | 351, 242 | ticks 9613-9786: back into the archive by the southern cart, and the report |
@@ -98,8 +98,9 @@ The packet tests cover all 28 director greetings with corresponding memberships 
 ### The Kelda hops and stout
 
 The patch (varbit 823) is raked, planted, grown and picked as a hops patch: `Patch.ForgettableTale.js` has the ticks. The hops are
-grown on the fourth of the player's five-minute growth ticks (A 2678-4328, B 11518-13167) and the stout done on the third (A
-4677-5829, B 13369-14659).
+grown on the fourth of the player's five-minute growth ticks (A 2678-4328, B 11518-13167) and trained Barbarian farmers can plant by hand.
+We infer the stout's third growth tick from A 4677-5829 and B 13369-14659. The duration is set when the hops go in
+and starts when yeast is added, so delaying yeast delays completion.
 
 H also shows the pick (animation 2292 and sound 2437 at 350, XP at 353). Brewing handles the vat sequence 11743, sound 2444 and item box at 461-462.
 

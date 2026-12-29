@@ -1,5 +1,67 @@
 {
   "item": "Quests/Forgettable Tale...",
   "note": "2026-12-26, branch fix/forgettable-tale-rsprox-parity: the Kelda hops patch is worked as live's: a rake swing every four ticks with a weed and 4 Farming XP each, the seeds planted three ticks after the dibbing with \"You plant 4 seeds in the hops patch.\" and 9 XP, a harvest that takes three ticks and gives 10 XP. It grows a stage on each of the player's Farming growth ticks and is grown on the fourth (15 to 20 minutes, as the Wiki says; 15 before), and the weeds come back on the bare patch (rsprox.com f0da29f3acf84751a16bf9cf54d3e906 ticks 11490-11518, 11660-13167, 13227-13230, 13668-14169; 3038ef54154c46ea9989051591be23bb ticks 2647-2678, 2827-4328, 4556-4559). Verified by server/tests/forgettable-tale-patch.test.cjs. Task statuses unchanged.",
-  "implementedIn": ["server/plugins/quests/forgettabletale/Patch.ForgettableTale.js", "server/tests/forgettable-tale-patch.test.cjs"]
+  "implementedIn": [
+    "server/plugins/quests/forgettabletale/Patch.ForgettableTale.js",
+    "server/tests/forgettable-tale-patch.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "register-quest-state-and-requirements",
+        "state": "rsprox-partial",
+        "notes": "Existing planted hops count growth ticks since their saved planting time. A saved bare patch with a clock can regrow weeds."
+      },
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:3038ef54154c46ea9989051591be23bb",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-04",
+            "worldActivity": "normal world 547",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Rake click t2647, raking t2653-2669, planting t2675-2678, growth t2827, 3329, 3832 and 4328, harvest t4556-4559 and returning weeds t4835, 5332 and 5829."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/3038ef54154c46ea9989051591be23bb/?from=2647&to=6309"
+          },
+          {
+            "id": "rsprox.com:f0da29f3acf84751a16bf9cf54d3e906",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-11-30",
+            "worldActivity": "normal world 377",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Rake click t11490, raking and planting t11497-11518, growth t11660-13167, picking t13227-13230 and weeds t13668-14169."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/f0da29f3acf84751a16bf9cf54d3e906/?from=11490&to=15932"
+          },
+          {
+            "id": "rsprox.com:829dc68753894a83b73424f8b3191bb8",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Harvest click t346, picking animation 2292 and sound 2437 at t350, Farming XP at t353."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/829dc68753894a83b73424f8b3191bb8/?from=346&to=353"
+          }
+        ],
+        "notes": "The patch now uses four-tick rake cycles and three-tick planting and harvest actions with sounds and Farming XP. The fourth growth tick matures the hops. Patch clicks and growth [A](https://rsprox.com/recordings/3038ef54154c46ea9989051591be23bb/?from=2647&to=6309) and [B](https://rsprox.com/recordings/f0da29f3acf84751a16bf9cf54d3e906/?from=11490&to=15932), harvest [H](https://rsprox.com/recordings/829dc68753894a83b73424f8b3191bb8/?from=346&to=353).",
+        "uncovered": [
+          "A swing of the rake that pulls nothing (rsprox.com 3038ef54 t2661-2669) is not built.",
+          "Planting and harvesting do not reproduce the busy pulses (rsprox.com 3038ef54 t2676-2678 and t4557-4559)."
+        ],
+        "removeUncovered": [
+          "Compared and not built: the patch's raking, planting and picking over their ticks with sounds and XP and its growth on the player's growth ticks (rsprox.com 3038ef54 t2653-4559, f0da29f3 t11490-13230); it is instant, and grown at 15 minutes."
+        ]
+      }
+    ]
+  }
 }

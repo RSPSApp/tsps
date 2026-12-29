@@ -344,3 +344,19 @@ test("Sherlock's tentacle task does not complete when native Wield refuses its A
   assert.notEqual(f.state().taskDone, true);
   assert.ok(f.messages.some(({ text }) => /75.*Attack|Attack.*75/.test(text)), "normal wield requirement is reported");
 });
+
+
+test("Sherlock requires equipping the qualifying weapon inside the task area", async t => {
+  const f = whipTask(t, { at: [3404, 3565, 2] }), I = h.core.ItemIdentifiers;
+  await wieldForSherlock(f, I.ABYSSAL_TENTACLE);
+  assert.notEqual(f.state().taskDone, true);
+  f.player.moveTo(new h.core.Location(3416, 3565, 2));
+  f.player.getInventory().setItem(5, new h.core.Item(I.IRON_FULL_HELM));
+  await h.dispatch(f, { type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0,
+    slot: 5, itemId: I.IRON_FULL_HELM, buttonNum: 3 });
+  assert.equal(f.player.getEquipment().getItems()[h.core.Equipment.HEAD_SLOT].getId(), I.IRON_FULL_HELM);
+  assert.equal(f.player.getEquipment().getWeapon().getId(), I.ABYSSAL_TENTACLE);
+  assert.notEqual(f.state().taskDone, true, "equipping another slot cannot complete the task");
+  await wieldForSherlock(f, I.ABYSSAL_WHIP);
+  assert.equal(f.state().taskDone, true);
+});

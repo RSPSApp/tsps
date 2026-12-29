@@ -11,25 +11,35 @@
  * rsprox 229/2392, world 301 Trade-Free, ticks 526-577: each throw plays sequence 5063 and
  * spotanim 860, area sound 2708 range 5 on the thrower, and projectile 861 (start 62, angle 15,
  * progress 11, start height 15, end 40+10 per tile). A hit locks the projectile (end height 11)
- * and, delayed to the landing, plays sequence 424 and spotanim 862 on the target with area sound
- * 3292 range 3. The one miss (tick 546) does not lock, ends at height 0, and plays tile spotanim
- * 858 and area sound 3295 range 3. Throws in that segment land 5 ticks apart. The recording is an
- * observer view and has no click packets: the thrower is seen running on ticks 546, 552 and 557,
- * and nothing in the clip shows a cancel. Chris: one Pelt keeps throwing every 5 ticks while the
- * player does nothing else, and any action, including a walk, stops that loop. A new Pelt can
- * start a new loop. The farthest recorded throw is 10 tiles. Wiki "damaged-in-combat" does not
- * match these sounds; the recording wins for the throw itself.
+ * and, delayed to the landing, plays the target's own block and spotanim 862 on the target with
+ * area sound 3292 range 3. A miss does not lock, ends at height 0, and plays tile spotanim 858
+ * and area sound 3295 range 3 on a tile beside the target (rsprox.com 6366d6da84db489b8ef6bed2074c1e25
+ * ticks 1938, 1948, 1958 and 1968: target on (3169, 3491), misses on (3170, 3492), (3168, 3491),
+ * (3168, 3490) and (3170, 3491); the same beside-the-target landing in b3eefa68d8784f479bce7777e1decbe7
+ * tick 4199 and babfd30feea449b28afc486f74586d88 tick 16910). Flight time follows the distance to
+ * that landing tile. Throws in 2392 land 5 ticks apart. The recording is an observer view and has
+ * no click packets: the thrower is seen running on ticks 546, 552 and 557, and nothing in the clip
+ * shows a cancel. Chris: one Pelt keeps throwing every 5 ticks while the player does nothing else,
+ * and any action, including a walk, stops that loop. A new Pelt can start a new loop. The farthest
+ * recorded throw is 10 tiles. Wiki "damaged-in-combat" does not match these sounds; the recording
+ * wins for the throw itself.
  *
- * A hit on someone seated on a POH chair (not the Sit down emote): Chris, live — no flinch
- * (sequence 424), impact spotanim and hit sound still play; they stay seated. Recording 2392 has
- * no seated target. Wiki: a hit interrupts emotes; POH Sit-on is furniture, not that emote.
+ * A hit plays the target's block (rsprox.com 895a5b0defb74ee892310b77cafecab6 tick 4997,
+ * human_shield_defence 1156; 906d6a4b1d644dd2bb7e1dbba6ad3cf2 tick 794, human_unarmedblock 424).
+ * A hit on someone seated on a POH chair or a workbench stool (not the Sit down emote): Chris,
+ * live — no flinch, impact spotanim and hit sound still play; they stay seated. Recording 2392 has
+ * no seated target. Wiki: a hit interrupts emotes; POH Sit-on is furniture, not that emote. The
+ * stool ends its seat on any other animation (Workbench.Construction.js).
  *
  * Ours, not in that observer recording: option slot 5 (this client keeps Attack, Trade and Follow
- * on 1-3), one snowball consumed from the weapon slot, a miss aimed at the target's tile (the
- * recorded miss landed one tile west of the runner), and walking into the 10-tile reach.
+ * on 1-3; Clans puts Recruit there, and WhackWeapons takes it for a fun weapon), one snowball
+ * consumed from the weapon slot, a miss aimed at one of the eight tiles around the target, and
+ * walking into the 10-tile reach. Slot 5 is left alone until a snowball is wielded; Recruit comes
+ * back when it goes, unless a Whack weapon is taking the slot.
  */
 const PELT_SLOT = 5;
 const PELT = "Pelt";
+const RECRUIT = "Recruit";
 const RANGE = 10;
 const THROW_TICKS = 5;
 const SNOWBALL = "gublinch_snowball";
@@ -38,10 +48,11 @@ const THROW_SPOT = "gub_xmas_2006_snowball_throw_spotanim";
 const PROJECTILE = "gub_xmas_2006_snowball_throw_proj_anim";
 const IMPACT_SPOT = "gub_xmas_2006_snowball_impact_anim";
 const MISS_SPOT = "gublinch_miss_spotanim";
-const HIT_SEQ = "human_unarmedblock";
 const THROW_SOUND = 2708;
 const HIT_SOUND = 3292;
 const MISS_SOUND = 3295;
+/** The eight tiles around the target. A miss picks one of them. */
+const MISS_OFFSETS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
 
 const shown = new WeakMap();
 const readyAt = new WeakMap();
@@ -53,11 +64,12 @@ const NOT_A_PLAYER_ACTION = new Set([
   "character_select", "character_create", "character_delete",
   "chat_filter", "face",
 ]);
-/** POH Sit-on; Construction registers the real check at attach time. */
-let chairSittingCheck = () => false;
+/** POH Sit-on and the workbench stool; Construction registers the real check at attach time. */
+let sittingCheck = () => false;
 let api = null;
 let core = null;
 let ids = null;
+let whackWeapons = null;
 
 function resolve() {
   if (ids) return ids;
@@ -73,7 +85,6 @@ function resolve() {
     projectile: need(cache.getSpotanimId(PROJECTILE), PROJECTILE),
     impact: need(cache.getSpotanimId(IMPACT_SPOT), IMPACT_SPOT),
     miss: need(cache.getSpotanimId(MISS_SPOT), MISS_SPOT),
-    hitSeq: need(cache.getSeqId(HIT_SEQ), HIT_SEQ),
   };
   return ids;
 }
@@ -81,6 +92,15 @@ function resolve() {
 function wielding(player) {
   const weapon = player.getEquipment()?.get(core.Equipment.WEAPON_SLOT);
   return weapon?.getId?.() === resolve().snowball && weapon.getAmount() > 0;
+}
+
+/** The same four weapons WhackWeapons.plugin.js puts Whack on. */
+function wieldsWhack(player) {
+  if (!whackWeapons) {
+    const { GOLDEN_TENCH, RUBBER_CHICKEN, SEVERED_LEG_2, STALE_BAGUETTE } = core.ItemIdentifiers;
+    whackWeapons = new Set([GOLDEN_TENCH, RUBBER_CHICKEN, SEVERED_LEG_2, STALE_BAGUETTE]);
+  }
+  return whackWeapons.has(player.getEquipment()?.get(core.Equipment.WEAPON_SLOT)?.getId?.());
 }
 
 function inPvp(player) {
@@ -93,14 +113,26 @@ function hitChance(player) {
   return Math.min(100, 59 + (59 * (level - 1)) / 98);
 }
 
+function missTile(target) {
+  const [dx, dy] = MISS_OFFSETS[Math.floor(Math.random() * MISS_OFFSETS.length)];
+  return target.getLocation().transform(dx, dy);
+}
+
 function refresh(player) {
   if (!player?.getPacketSender) return;
   const want = wielding(player);
-  const priority = want && !inPvp(player);
-  const state = `${want ? 1 : 0}:${priority ? 1 : 0}`;
-  if (shown.get(player) === state) return;
-  shown.set(player, state);
-  player.getPacketSender().sendPlayerOption(PELT_SLOT, want ? PELT : "", priority);
+  if (!want && !shown.has(player)) return;
+  if (want) {
+    const priority = !inPvp(player);
+    const state = `1:${priority ? 1 : 0}`;
+    if (shown.get(player) === state) return;
+    shown.set(player, state);
+    player.getPacketSender().sendPlayerOption(PELT_SLOT, PELT, priority);
+    return;
+  }
+  shown.delete(player);
+  if (wieldsWhack(player)) return;
+  player.getPacketSender().sendPlayerOption(PELT_SLOT, RECRUIT, false);
 }
 
 function stopPelting(player) {
@@ -175,24 +207,26 @@ function throwAt(player, target) {
   peltingTarget.set(player, target);
   const id = resolve();
   const from = player.getLocation();
-  const to = target.getLocation().clone();
+  const hit = Math.random() * 100 < hitChance(player);
+  const to = hit ? target.getLocation().clone() : missTile(target);
   const distance = from.getDistance(to);
   const end = 40 + 10 * distance;
-  player.setPositionToFace(to);
+  player.setPositionToFace(target.getLocation().clone());
   player.performAnimation(new core.Animation(id.throwSeq));
   player.performGraphic(new core.Graphic(id.throwSpot));
   core.Sounds.playAreaSound({ soundId: THROW_SOUND, x: from.getX(), y: from.getY(), level: from.getZ(), radius: 5, source: player });
   player.getEquipment().deleteAtSlot(core.Equipment.WEAPON_SLOT, 1);
   refresh(player);
   if (!wielding(player)) stopPelting(player);
-  const hit = Math.random() * 100 < hitChance(player);
   const shot = new core.Projectile(from, to, hit ? target : null, id.projectile, 62, end, hit ? 15 : 16, hit ? 11 : 0, player.getPrivateArea())
     .withAngle(15).withProgress(11).withSource(player);
   shot.sendProjectile();
   if (hit) {
-    if (!chairSittingCheck(target)) target.performAnimation(new core.Animation(id.hitSeq, end));
+    const block = target.getBlockAnim?.() ?? -1;
+    if (!sittingCheck(target) && block >= 0) target.performAnimation(new core.Animation(block, end));
     target.performGraphic(core.Graphic.delayed(id.impact, end));
-    core.Sounds.playAreaSound({ soundId: HIT_SOUND, x: to.getX(), y: to.getY(), level: to.getZ(), radius: 3, delay: end, source: target });
+    const at = target.getLocation();
+    core.Sounds.playAreaSound({ soundId: HIT_SOUND, x: at.getX(), y: at.getY(), level: at.getZ(), radius: 3, delay: end, source: target });
   } else {
     player.getPacketSender().sendGlobalGraphic(core.Graphic.delayed(id.miss, end), to);
     core.Sounds.playAreaSound({ soundId: MISS_SOUND, x: to.getX(), y: to.getY(), level: to.getZ(), radius: 3, delay: end, source: player });
@@ -228,7 +262,7 @@ function register(pluginApi) {
 }
 
 function setSittingOnChairCheck(check) {
-  chairSittingCheck = typeof check === "function" ? check : () => false;
+  sittingCheck = typeof check === "function" ? check : () => false;
 }
 
 module.exports = { register, setSittingOnChairCheck, _test: { hitChance, throwAt, refresh, continuePelting, stopPelting, setSittingOnChairCheck, PELT_SLOT, RANGE, THROW_TICKS } };

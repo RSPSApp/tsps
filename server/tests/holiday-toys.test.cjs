@@ -12,6 +12,7 @@ before(async()=>{
  await CachePipeline.initialize(path.resolve(__dirname,'..'));core=PM.getCoreApi();c=core.CacheDefinitions;core.ObjectDefinition.init();
  require('../plugins/world/HolidayRewards.plugin.js').register(PM.createApi('HolidayRewards'));
  require('../plugins/items/HolidayToys.plugin.js').register(PM.createApi('HolidayToys'));
+ require('../plugins/items/WhackWeapons.plugin.js').register(PM.createApi('WhackWeapons'));
 });
 function player(symbol,worn=false){
  const p=new Player(null);p.setUsername('toyqa');p.getSession=()=>({sendClientPacket:()=>true});
@@ -176,7 +177,8 @@ test('a wielded snowball pelts with the recorded throw, and a hit plays the reco
  assert.equal(thrower.p.getEquipment().get(core.Equipment.WEAPON_SLOT).getAmount(),3);
  assert.equal(shots.length,1);
  assert.deepEqual([shots[0].id,shots[0].delay,shots[0].speed,shots[0].startHeight,shots[0].endHeight,shots[0].lock,shots[0].angle,shots[0].progress],[861,62,70,15,11,true,15,11]);
- assert.deepEqual(victim.log.anims,[424]);
+ assert.deepEqual(victim.log.anims,[victim.p.getBlockAnim()]);
+ assert.equal(victim.p.getBlockAnim(),424);
  assert.deepEqual(areas.map(a=>[a.soundId,a.radius,a.delay??0]),[[2708,5,0],[3292,3,70]]);
  Pelt._test.throwAt(thrower.p,victim.p);
  assert.equal(shots.length,1,'the next throw waits the recorded 5 ticks');
@@ -244,24 +246,80 @@ test('a snowball hit on someone seated on a POH chair skips the flinch but still
  t.after(()=>Pelt._test.setSittingOnChairCheck(()=>false));
  const gfx=[];victim.p.performGraphic=g=>gfx.push(g.getId());
  Pelt._test.throwAt(thrower.p,victim.p);
- assert.deepEqual(victim.log.anims,[],'no human_unarmedblock on a seated chair');
+ assert.deepEqual(victim.log.anims,[],'no block flinch on a seated chair');
  assert.deepEqual(gfx,[c.getSpotanimId('gub_xmas_2006_snowball_impact_anim')]);
 });
-test('a missed snowball uses the recorded unlocked projectile, tile splash and landing sound',(t)=>{
+test('a snowball hit plays the target\'s own block, including a kiteshield\'s 1156',(t)=>{
+ const Pelt=require('../plugins/items/holidaytoys/Pelt.HolidayToys.js');
+ const thrower=player('gublinch_snowball',true),victim=player('gublinch_snowball');
+ thrower.p.setLocation(new core.Location(3221,3218,0));victim.p.setLocation(new core.Location(3224,3219,0));
+ thrower.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT,new core.Item(10501,2));
+ require('../plugins/items/ItemDefinitionLoader.plugin.js').register({log(){},onPlayerLogin(){},registerContentEndpoint(){}});
+ victim.p.getEquipment().setItem(core.Equipment.SHIELD_SLOT,new core.Item(core.ItemIdentifiers.BRONZE_KITESHIELD,1));
+ assert.equal(victim.p.getBlockAnim(),1156);
+ t.mock.method(Math,'random',()=>0);
+ Pelt._test.throwAt(thrower.p,victim.p);
+ assert.deepEqual(victim.log.anims,[1156]);
+});
+test('a missed snowball uses the recorded unlocked projectile, tile splash and landing sound beside the target',(t)=>{
  const Pelt=require('../plugins/items/holidaytoys/Pelt.HolidayToys.js');
  const thrower=player('gublinch_snowball',true),victim=player('gublinch_snowball');
  thrower.p.setLocation(new core.Location(3229,3218,0));victim.p.setLocation(new core.Location(3237,3223,0));
  thrower.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT,new core.Item(10501,2));
  const shots=[],areas=[],gfx=[];
- t.mock.method(core.Projectile.prototype,'sendProjectile',function(){shots.push([this.projectileId,this.delay,this.speed,this.startHeight,this.endHeight,this.lockon==null]);});
+ t.mock.method(core.Projectile.prototype,'sendProjectile',function(){shots.push([this.projectileId,this.delay,this.speed,this.startHeight,this.endHeight,this.lockon==null,this.end.getX(),this.end.getY()]);});
  t.mock.method(core.Sounds,'playAreaSound',o=>areas.push([o.soundId,o.radius,o.delay??0,o.x,o.y]));
  thrower.p.getPacketSender().sendGlobalGraphic=(g,at)=>gfx.push([g.getId(),g.getDelay(),at.getX(),at.getY()]);
  t.mock.method(Math,'random',()=>0.99);
  Pelt._test.throwAt(thrower.p,victim.p);
- assert.deepEqual(shots,[[861,62,120,16,0,true]]);
- assert.deepEqual(gfx,[[858,120,3237,3223]]);
- assert.deepEqual(areas,[[2708,5,0,3229,3218],[3295,3,120,3237,3223]]);
+ const landX=gfx[0][2],landY=gfx[0][3];
+ const dx=Math.abs(landX-3237),dy=Math.abs(landY-3223);
+ assert.ok(dx<=1&&dy<=1&&(dx+dy)>0,'a miss lands on one of the eight tiles beside the target');
+ const flight=40+10*Math.max(Math.abs(landX-3229),Math.abs(landY-3218));
+ assert.deepEqual(shots,[[861,62,flight,16,0,true,landX,landY]]);
+ assert.deepEqual(gfx,[[858,flight,landX,landY]]);
+ assert.deepEqual(areas,[[2708,5,0,3229,3218],[3295,3,flight,landX,landY]]);
  assert.deepEqual(victim.log.anims,[]);
+});
+test('slot 5 stays Recruit until a snowball is wielded, Recruit returns after the last ball, and Whack and Pelt do not overwrite each other',(t)=>{
+ const Pelt=require('../plugins/items/holidaytoys/Pelt.HolidayToys.js');
+ const fresh=player('gublinch_snowball');
+ const login=[];
+ fresh.p.getPacketSender().sendPlayerOption=(slot,option,priority)=>{login.push([slot,option,priority]);};
+ Pelt._test.refresh(fresh.p);
+ PM.emitCustomEvent('player:bootstrap-complete',{player:fresh.p});
+ assert.deepEqual(login,[],'a login with nothing wielded leaves Recruit alone');
+ const thrower=player('gublinch_snowball',true);
+ thrower.p.setLocation(new core.Location(3221,3218,0));
+ const victim=player('gublinch_snowball');
+ victim.p.setLocation(new core.Location(3224,3219,0));
+ thrower.p.setRegistered(true);victim.p.setRegistered(true);
+ const options=[];
+ thrower.p.getPacketSender().sendPlayerOption=(slot,option,priority)=>{options.push([slot,option,priority]);};
+ thrower.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT,new core.Item(10501,1));
+ Pelt._test.refresh(thrower.p);
+ assert.deepEqual(options,[[5,'Pelt',true]]);
+ t.mock.method(Math,'random',()=>0);
+ t.mock.method(core.Projectile.prototype,'sendProjectile',()=>{});
+ t.mock.method(core.Sounds,'playAreaSound',()=>{});
+ Pelt._test.throwAt(thrower.p,victim.p);
+ assert.equal(thrower.p.getEquipment().get(core.Equipment.WEAPON_SLOT)?.getAmount?.()??0,0);
+ assert.deepEqual(options.at(-1),[5,'Recruit',false],'the last snowball puts Recruit back');
+ const swap=player('gublinch_snowball');
+ const swapOpts=[];
+ swap.p.getPacketSender().sendPlayerOption=(slot,option)=>{if(slot===5)swapOpts.push(option);};
+ const wear=(id,amount=1)=>{
+  swap.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT,new core.Item(id,amount));
+  PM.emitCustomEvent('equipment:changed',{player:swap.p});
+ };
+ wear(core.ItemIdentifiers.RUBBER_CHICKEN);
+ assert.equal(swapOpts.at(-1),'Whack');
+ wear(10501,3);
+ assert.equal(swapOpts.at(-1),'Pelt','chicken to snowball leaves Pelt, not Recruit');
+ wear(core.ItemIdentifiers.RUBBER_CHICKEN);
+ assert.equal(swapOpts.at(-1),'Whack','snowball to chicken leaves Whack, not Recruit');
+ wear(-1,0);
+ assert.equal(swapOpts.at(-1),'Recruit');
 });
 test('every colour of toy horsey plays its sequence with the Wiki overhead (#783)',()=>{
  for(const colour of ['black','brown','grey','white']){

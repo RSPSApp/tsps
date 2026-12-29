@@ -22,9 +22,16 @@ async function talk(t, stage) {
 }
 
 test("after the rescue the Border Guard waves the player through for free", async (t) => {
-  const lines = await talk(t, STAGE_COMPLETE);
+  const f = h.actor(t, { at: PLAYER_TILE, stage: STAGE_COMPLETE });
+  f.player.getInventory().add(new h.core.Item(995, 50));
+  const npc = h.spawn(f, GUARD, GATE_TILE);
+  assert.equal(npc.getContentId?.(f.player) ?? npc.getId?.(), GUARD);
+  const lines = await h.converse(f, () => h.talk(f, npc));
   assert.ok(lines.some((line) => line.includes("You may pass for free, you are a friend of Al-Kharid.")), JSON.stringify(lines));
   assert.ok(!lines.some((line) => line.includes("You must pay a toll of 10 gold coins")), JSON.stringify(lines));
+  for (let i = 0; i < 6; i++) h.tick(f);
+  assert.ok(f.player.getLocation().getX() > PLAYER_TILE[0], `far side of the gate: ${f.player.getLocation().getX()},${f.player.getLocation().getY()}`);
+  assert.equal(f.player.getInventory().getAmount(995), 50, "no toll charged");
 });
 
 test("control: before the rescue the Border Guard still demands the toll", async (t) => {

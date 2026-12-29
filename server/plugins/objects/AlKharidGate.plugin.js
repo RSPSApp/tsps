@@ -135,10 +135,23 @@ function payToll({ player, object }) {
   crossGate(player, gateTile(object), { fromClick: true });
 }
 
+/** The gate tile nearest a guard who was talked to (no gate click remembered one). */
+function gateNearGuard(npc) {
+  if (!npc) return null;
+  const at = npc.getLocation();
+  for (let dy = 0; dy <= 3; dy++) for (const dir of dy === 0 ? [0] : [-dy, dy]) {
+    for (const dx of [0, -1, 1]) {
+      const probe = new core.Location(at.getX() + dx, at.getY() + dir, at.getZ());
+      for (const id of GATE_LEAF_IDS) if (core.MapObjects.get(id, probe, null)) return gateTile({ getLocation: () => probe });
+    }
+  }
+  return null;
+}
+
 function handleDialogueAction(event) {
   if (!BORDER_GUARD_IDS.has(event.npcId)) return;
   if (event.stepId === PAY_AND_CROSS_STEP) {
-    const gate = rememberedGate(event.player);
+    const gate = rememberedGate(event.player) ?? gateNearGuard(event.npc);
     if (!gate || !canCross(event.player, gate)) return;
     if (!tryPay(event.player)) return;
     event.player.setAttribute(GATE_ATTRIBUTE, null);
@@ -148,8 +161,8 @@ function handleDialogueAction(event) {
     return;
   }
   if (event.stepId === FREE_CROSS_STEP) {
-    const gate = rememberedGate(event.player);
-    if (!gate || !atGate(event.player.getLocation(), gate)) return;
+    const gate = rememberedGate(event.player) ?? gateNearGuard(event.npc);
+    if (!gate || !canCross(event.player, gate)) return;
     event.player.setAttribute(GATE_ATTRIBUTE, null);
     event.handled = true;
     event.end = false;

@@ -244,7 +244,8 @@ const JEWELLERY = [
     destinations: [
       { label: "Chaos Temple", tile: [3235, 3637, 0] },
       { label: "Bandit Camp", tile: [3038, 3651, 0] },
-      { label: "Lava Maze", tile: [3027, 3839, 0] },
+      // The recorded warning refers to level 41 even though our fixed tile is just south of it.
+      { label: "Lava Maze", tile: [3027, 3839, 0], warningLevel: 41 },
     ],
   },
   {

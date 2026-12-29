@@ -166,7 +166,19 @@ function statement(player, text) {
 }
 
 const CHATBOX_TARGET = (162 << 16) | 568;
+const BUSY_VARBIT = 12393;
 const offers = new Map();
+
+// The teleport takes over busy with its own write. Neither a refusal nor an
+// interruption can release a newer writer, a busy modal or a bank.
+function releaseWarning(offer) {
+  if (!offer.warning) return;
+  const { player } = offer, sender = player.getPacketSender();
+  if (sender.getBusyWrites() === offer.writes && !sender.isBusyModal()
+      && player.getInterfaceId() !== pluginApi.core.Bank.MAIN_INTERFACE_ID) {
+    sender.sendVarbit(BUSY_VARBIT, 0);
+  }
+}
 
 function retireChoice({ player }) {
   const offer = offers.get(player);
@@ -177,6 +189,7 @@ function retireChoice({ player }) {
     pluginApi.core.MultiChatboxPrompt.forget(player);
     sender.closeChatboxFor(offer, offer.mount);
   }
+  releaseWarning(offer);
 }
 
 function retireChoices() {
@@ -204,13 +217,13 @@ function checkCoveredChoice({ player, packet }) {
   if (offer && !currentChoice(offer)) retireChoice(offer);
 }
 
-function showChoice(player, item, title, ...options) {
+function showChoice(player, item, title, options, warning = false) {
   const source = findItem(player, item);
   if (source?.item !== item) return;
   retireChoice({ player });
   const { MultiChatboxPrompt, Task, TaskManager } = pluginApi.core;
   const sender = player.getPacketSender();
-  const offer = { player, ...source, id: item.getId(), tile: player.getLocation().clone(),
+  const offer = { player, warning, ...source, id: item.getId(), tile: player.getLocation().clone(),
     movementGeneration: player.getMovementQueue().getBlockMovementGeneration(),
     serial: player.getTeleportSerial(), starts: player.getTeleportStarts() };
 
@@ -226,12 +239,25 @@ function showChoice(player, item, title, ...options) {
     return true;
   }
 
+  if (warning) {
+    sender.sendVarbit(BUSY_VARBIT, 1);
+    offer.writes = sender.getBusyWrites();
+    for (let i = 1; i < options.length; i += 2) {
+      const select = options[i];
+      options[i] = () => {
+        try { select(); } finally { releaseWarning(offer); }
+      };
+    }
+  }
   if (!sender.withChatboxOwner(offer, () =>
-    MultiChatboxPrompt.showPrompt(module.exports.name, player, title, options, beforeSelect))) return;
+    MultiChatboxPrompt.showPrompt(module.exports.name, player, title, options, beforeSelect))) {
+    releaseWarning(offer);
+    return;
+  }
   offer.mount = sender.getSubInterfaceAt(CHATBOX_TARGET);
   offer.opens = sender.getInterruptibleInterfaceOpens();
   offer.mainOpens = player.getInterfaceOpens();
-  offer.writes = sender.getBusyWrites();
+  offer.writes ??= sender.getBusyWrites();
   player.getMovementQueue().reset();
   offers.set(player, offer);
   TaskManager.submit(new (class extends Task {
@@ -254,15 +280,11 @@ function confirmAndTeleport(player, item, destination) {
     return;
   }
   const target = destinationTile(player, destination);
-  const level = Wilderness.levelAt(target.getX(), target.getY());
-  showChoice(
-    player, item,
-    `That's in level ${level} Wilderness.`,
-    `Okay, teleport to level ${level} Wilderness.`,
-    () => teleport(player, item, destination),
-    "No.",
-    () => {},
-  );
+  const level = destination.warningLevel ?? Wilderness.levelAt(target.getX(), target.getY());
+  showChoice(player, item, `That's in level ${level} Wilderness!`, [
+    `Okay, teleport to level ${level} Wilderness.`, () => teleport(player, item, destination),
+    "Cancel.", () => {},
+  ], true);
 }
 
 /** Shows the destination list, paging with "More..." when it does not fit. */
@@ -279,7 +301,7 @@ function promptDestinations(player, item, destinations, includeNowhere) {
     const rest = destinations.slice(PROMPT_PAGE_SIZE - 1);
     page = [...shown, ["More...", () => promptDestinations(player, item, rest, includeNowhere)]];
   }
-  showChoice(player, item, "Where would you like to teleport to?", ...page.flat());
+  showChoice(player, item, "Where would you like to teleport to?", page.flat());
 }
 
 function sendRub(player, piece) {

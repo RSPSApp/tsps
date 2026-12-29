@@ -277,3 +277,75 @@ for (const worn of [false, true]) {
     assert.equal(held(p).getId(), id);
   });
 }
+
+for (const route of ["worn", "submenu", "Rub"]) {
+  test(`Burning ${route} shows the level 41 warning and hands busy to the cast`, async t => {
+    const f = actor(t, burning, route === "worn"), p = f.player, sender = p.getPacketSender();
+    const session = p.getSession(), sendFrame = session.sendClientPacket.bind(session), frames = [];
+    session.sendClientPacket = frame => { frames.push(frame); return sendFrame(frame); };
+    const { encodeRunClientScript, encodeVarbit } = require("../dist/net/protocol/ClientProtocol");
+    if (route === "Rub") {
+      await h.dispatch(f, rub(burning));
+      await send(f, answer(3));
+    } else await h.dispatch(f, route === "worn" ? lava : { ...rub(burning), subOpId: 3 });
+    const script = encodeRunClientScript(58, ["That's in level 41 Wilderness!", "Okay, teleport to level 41 Wilderness.|Cancel."]);
+    assert.equal(sender.getSubInterfaceAt(chat)?.groupId, 219);
+    assert.equal(frames.filter(frame => frame.equals(script)).length, 1);
+    const on = encodeVarbit(busy, 1), off = encodeVarbit(busy, 0);
+    assert.ok(frames.some(frame => frame.equals(on)));
+    h.ticks(f, 2);
+    assert.equal(sender.getVarbit(busy), 1);
+    await send(f, answer(1));
+    assert.ok(p.isTeleportingReturn());
+    const item = () => route === "worn" ? p.getEquipment().get(2) : p.getInventory().getItems()[0];
+    for (let i = 0; i < 7 && item().getId() === burning; i++) {
+      assert.equal(frames.some(frame => frame.equals(off)), false);
+      h.tick(f);
+    }
+    assert.equal(item().getId(), 21169);
+    assert.equal(frames.filter(frame => frame.equals(off)).length, 1);
+    assert.equal(sender.getVarbit(busy), 0);
+  });
+}
+
+for (const end of ["cancel", "refused", "logout", "shutdown", "replacement", "second click"]) {
+  test(`Burning busy ends on ${end}`, async t => {
+    const f = actor(t, burning, true), p = f.player, sender = p.getPacketSender();
+    await h.dispatch(f, lava);
+    assert.equal(sender.getVarbit(busy), 1);
+    if (end === "refused") {
+      p.getMovementQueue().setBlockMovement(true);
+      await send(f, answer(1));
+    } else if (end === "replacement") sender.sendSubInterface(chat, 219, 0);
+    else if (end === "second click") {
+      await send(f, lava);
+      h.tick(f);
+      assert.equal(sender.getVarbit(busy), 1);
+      await send(f, answer(2));
+    } else if (end === "cancel") await send(f, answer(2));
+    else interruptions[end](p);
+    h.ticks(f, 6);
+    assert.equal(sender.getVarbit(busy), 0);
+    assert.equal(p.getEquipment().get(2).getId(), burning);
+    assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+  });
+}
+
+for (const type of ["ANCIENT", "LUNAR", "ARCEUUS", "LEVER", "LADDER_UP", "PURO_PURO"]) {
+  test(`Burning warning releases busy when ${type} takes over without writing it`, async t => {
+    const f = actor(t, burning, true), p = f.player, sender = p.getPacketSender();
+    await h.dispatch(f, lava);
+    assert.equal(sender.getVarbit(busy), 1);
+    const writes = sender.getBusyWrites();
+    const landing = new h.core.Location(3223, 3218, 0);
+    h.core.TeleportHandler.teleport(p, landing, h.core.TeleportType[type], false);
+    await send(f, answer(1));
+    h.ticks(f, 14);
+    assert.ok(landing.equals(p.getLocation()));
+    assert.equal(p.isTeleportingReturn(), false);
+    assert.equal(h.MultiChatboxPrompt.getPending(p), null);
+    assert.equal(p.getEquipment().get(h.core.Equipment.AMULET_SLOT).getId(), burning);
+    assert.equal(sender.getVarbit(busy), 0);
+    assert.equal(sender.getBusyWrites(), writes + 1);
+  });
+}

@@ -66,6 +66,7 @@ const respawnPoints = new Map();
 Jewellery.register({
   getBonusManager: () => ({ update() {} }),
   core: {
+    Bank: { MAIN_INTERFACE_ID: 12 },
     Task: class {},
     MultiChatboxPrompt: {
       showPrompt(name, player, title, pairs, beforeSelect) {
@@ -134,6 +135,7 @@ function createPlayer({ farming = 1, clientType = 0, visitedKourend = true } = {
     getMovementQueue: () => ({ reset() {}, isMovementBlocked: () => false, getBlockMovementGeneration: () => 0 }),
     getTeleportSerial: () => 0,
     getTeleportStarts: () => 0,
+    isTeleportingReturn: () => false,
     getInterfaceOpens: () => 0,
     getInterfaceId: () => -1,
     getPacketSender: () => ({
@@ -349,8 +351,8 @@ test("the burning amulet asks before teleporting into the Wilderness", () => {
   inventoryClick(player, amulet, "Rub");
   pick("Lava Maze");
   assert.equal(teleports.length, 0);
-  assert.match(prompts.at(-1).title, /^That's in level \d+ Wilderness\.$/);
-  pick("No.");
+  assert.equal(prompts.at(-1).title, "That's in level 41 Wilderness!");
+  pick("Cancel.");
   assert.equal(teleports.length, 0);
 
   inventoryClick(player, amulet, "Rub");

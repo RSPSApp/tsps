@@ -321,7 +321,8 @@ module.exports = function registerForgettableTaleQuest(api) {
   const LIB_BOOK = 8;
   const LIB_ALL = LIB_ADMIN | LIB_LETTER | LIB_REPORT | LIB_BOOK;
 
-  const LETTER_OFFERED = 0;
+  const LETTER_NONE = -1; // nothing saved: he has not asked, or has been told no
+  const LETTER_OFFERED = 0; // the player has taken it on
   const LETTER_DELIVERED = 1;
   const LETTER_REFUSED = 2;
   const LETTER_REWARDED = 3;
@@ -546,7 +547,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
   }
 
   function letterState(player) {
-    return numberAttribute(player, LETTER_ATTRIBUTE);
+    return player.getAttribute(LETTER_ATTRIBUTE) == null ? LETTER_NONE : numberAttribute(player, LETTER_ATTRIBUTE);
   }
 
   function setLetterState(player, value) {
@@ -919,19 +920,14 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
         ? "brewing-speaking-to-rind-after-losing-the-kelda-hops"
         : "brewing-speaking-to-rind-after-harvesting-the-kelda-hops";
     }
-    if (farming(player) >= 4) {
-      if (held(player, LETTER) || letterState(player) === LETTER_OFFERED) {
-        return "brewing-talking-to-rind-after-offering-to-deliver-his-letter";
-      }
-      if (letterState(player) === LETTER_DELIVERED) {
-        return "brewing-talking-to-rind-after-delivering-his-letter";
-      }
-      if (letterState(player) === LETTER_REFUSED || letterState(player) === LETTER_REWARDED) {
-        return "brewing-talking-to-rind-after-finishing-or-refusing-his-letter-delivery";
-      }
-      return "brewing-talking-to-rind-again";
+    if (held(player, LETTER)) return LETTER_ASKED_VARIANT;
+    switch (letterState(player)) {
+      case LETTER_OFFERED: return LETTER_ASKED_VARIANT;
+      case LETTER_DELIVERED: return "brewing-talking-to-rind-after-delivering-his-letter";
+      case LETTER_REFUSED:
+      case LETTER_REWARDED: return "brewing-talking-to-rind-after-finishing-or-refusing-his-letter-delivery";
+      default: return "brewing-talking-to-rind-again";
     }
-    return "brewing-talking-to-rind-again";
   }
 
   function rowdyVariant(player) {
@@ -1028,6 +1024,22 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     return [...steps.filter((step) => step.type !== "jump"), ...first.slice(ask + 1)];
   }
 
+  const LETTER_ASKED_VARIANT = "brewing-talking-to-rind-after-offering-to-deliver-his-letter";
+
+  /**
+   * "No, sorry, I've lost your letter." is one more answer to Rind's question, for a player who has lost it: the transcript has it in
+   * a menu of its own after the others, which neither of them leads to.
+   */
+  function withLostLetter(steps) {
+    const [asks, after] = steps.filter((step) => step.type === "choice"), lostIf = steps.find((step) => step.type === "condition");
+    const answers = after.options.map((option) => ({ ...option, condition: lostIf.text, condition_id: lostIf.id }));
+    return steps.filter((step) => step !== after && step !== lostIf)
+      .map((step) => (step === asks ? { ...step, options: [...step.options, ...answers] } : step));
+  }
+
+  /** Variants whose steps are put right as they are played. */
+  const SELECT = { [GAUSS_AGAIN_VARIANT]: gaussAsksAgain, [LETTER_ASKED_VARIANT]: withLostLetter };
+
   /**
    * The quest plays its own people's talks, so that each ends with its player. Named Talk-to hooks count as handled unless
    * they return false: anything the quest has no line for is the NPC's own talk.
@@ -1037,7 +1049,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     if (event.handled) return false;
     const variant = selectVariant({ npcId, player });
     if (typeof variant !== "string") return false;
-    event.handled = play(player, npcId, variant, { npc, select: variant === GAUSS_AGAIN_VARIANT ? gaussAsksAgain : undefined });
+    event.handled = play(player, npcId, variant, { npc, select: SELECT[variant] });
     return event.handled ? undefined : false;
   }
 
@@ -1212,7 +1224,6 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
       askingElse.delete(player);
     }
     if (DIRECTOR_IDS.has(npcId) && event.playing?.page === PAGE) event.steps = directorsUsual(option);
-    if (event.npcId === RIND && event.option === "Alright, I'll deliver that letter for you.") setLetterState(event.player, LETTER_OFFERED);
   }
 
   /** Wiki: 22 Cooking and 17 Farming. */

@@ -143,3 +143,11 @@ test("a seed lost after Rind's leave: the talk broken off gives none, the next o
   h.ticks(f, 3);
   assert.deepEqual([held(), h.stage(f)], [0, 6]);
 });
+
+test("a save with Rind's letter taken on is asked about it, and one that never spoke of it is offered it", async (t) => {
+  for (const [letter, words] of [[0, /Have you been able to deliver that letter yet/], [undefined, /deliver this letter to a friend in Falador/]]) {
+    const f = loaded(t, 6, { seeds: 15, farming: 4, "plant-time": Date.now(), ...(letter !== undefined && { letter }) }, letter === 0 ? [I.LETTER_3] : []);
+    const said = await h.converse(f, () => h.talk(f, h.spawn(f, N.RIND_THE_GARDENER, BESIDE)));
+    assert.ok(said.some((line) => words.test(line)), `${letter}: ${JSON.stringify(said)}`);
+  }
+});

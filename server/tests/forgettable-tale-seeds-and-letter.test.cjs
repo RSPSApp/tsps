@@ -86,7 +86,7 @@ test("spare seeds are planted only while the quest still needs hops", async (t) 
 });
 
 test("Elstan reads the letter once", async (t) => {
-  const f = near(t, { stage: PLANTED, items: [LETTER] });
+  const f = near(t, { stage: PLANTED, items: [LETTER], attributes: { [LETTER_STATE]: 0 } });
   const talk = talkTo(f, ELSTAN);
   await h.converse(f, talk);
   assert.deepEqual([count(f, LETTER), f.player.getAttribute(LETTER_STATE)], [0, 1]);

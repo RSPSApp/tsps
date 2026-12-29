@@ -16,7 +16,7 @@ const AT = [2913, 10221, 0], BESIDE = [2914, 10221, 0];
 let I, N;
 before(async () => {
   h.key = "forgettable_tale";
-  await h.setup([AT]);
+  await h.setup([AT, [2853, 10203]]);
   I = h.core.ItemIdentifiers;
   N = h.core.NpcIdentifiers;
 });
@@ -256,7 +256,7 @@ test("what was asked and given is sent again at the login", (t) => {
 });
 const I_CABBAGE = () => I.CABBAGE;
 
-test("a seed, the hops, the stout or the letter in the bank is not lost", async (t) => {
+test("a seed, the hops or the stout in the bank is not lost", async (t) => {
   const cases = [
     [4, N.DRUNKEN_DWARF_2, { attributes: { seeds: ALL_SEEDS }, stack: [[() => I.KELDA_SEED, 3]] }, () => I.KELDA_SEED, [RED_AXE], /problems with the seeds/],
     [7, N.RIND_THE_GARDENER, {}, () => I.KELDA_HOPS, [], /seem to have mislaid them/],
@@ -280,4 +280,72 @@ test("Veldaban hears of the kebabs, and the quest moves on with the player's las
   await h.continueLine(f);
   assert.equal(h.shown(f).text, "Watch out kebabs, I come for you!");
   assert.deepEqual([h.stage(f), varbit(f, STAGE)], [17, 130]);
+});
+
+const DELIVER = "Alright, I'll deliver that letter for you.", STAY = "I'd rather just sit here and stare at this patch, thanks.";
+const OFFER = /deliver this letter to a friend in Falador/, ASKS = /Have you been able to deliver that letter yet/;
+/** At the patch with Rind's leave, the seeds raked in and planted by packets, and Rind beside it. */
+async function planted(t) {
+  const f = actor(t, 5, { attributes: { seeds: ALL_SEEDS }, items: [I.RAKE, I.SEED_DIBBER], stack: [[I.KELDA_SEED, 4]] });
+  f.player.getSkillManager().setMaxLevels(h.core.Skill.FARMING, 30).setCurrentLevel(h.core.Skill.FARMING, 30, false);
+  f.player.moveTo(new h.core.Location(2852, 10203, 0));
+  h.ticks(f, 2);
+  for (let i = 0; i < 3; i++) await h.dispatch(f, { type: "object_option", id: 8877, x: 2853, y: 10203, clickType: 1 });
+  const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === I.KELDA_SEED);
+  await h.dispatch(f, { type: "item_on_object", itemId: I.KELDA_SEED, slot, widgetId: 149 << 16, objectId: 8877, x: 2853, y: 10203 });
+  h.ticks(f, 3);
+  assert.equal(h.stage(f), 6);
+  f.rind = h.spawn(f, N.RIND_THE_GARDENER, [2851, 10203, 0]);
+  return f;
+}
+const rind = (f, ...picks) => h.converse(f, () => h.talk(f, f.rind), picks);
+const says = (said, words) => said.some((line) => words.test(line));
+
+test("Rind offers his letter first, again after a no, and gives it with the yes (the Wiki's words; not recorded)", async (t) => {
+  const f = await planted(t);
+  assert.ok(says(await rind(f, STAY), OFFER));
+  const again = await rind(f, STAY);
+  assert.ok(says(again, OFFER) && !says(again, ASKS), JSON.stringify(again));
+  // The yes, broken off before he hands it over: he offers it again.
+  await h.talk(f, f.rind);
+  assert.ok(await until(f, "Happy to hear that!", [DELIVER]));
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  h.ticks(f, 2);
+  assert.equal(amount(f, I.LETTER_3), 0);
+  assert.ok(says(await rind(f, DELIVER), OFFER));
+  assert.equal(amount(f, I.LETTER_3), 1);
+  assert.ok(says(await rind(f, "No, I haven't been to Falador yet, but I will soon."), ASKS));
+  assert.equal(amount(f, I.LETTER_3), 1);
+});
+
+test("Rind's letter: a lost one is copied and a banked one is not, it is delivered once, and pays once", async (t) => {
+  const f = await planted(t), LOST = "No, sorry, I've lost your letter.";
+  await rind(f, DELIVER);
+  f.player.getInventory().deleteNumber(I.LETTER_3, 1);
+  f.player.getBank(0).add(new h.core.Item(I.LETTER_3, 1), false);
+  await h.talk(f, f.rind);
+  for (let i = 0; i < 20 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
+  assert.equal(h.shown(f)?.who, "menu");
+  assert.ok(!h.shown(f).text.includes(LOST), h.shown(f).text);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  h.ticks(f, 2);
+  f.player.getBank(0).deleteNumber(I.LETTER_3, 1);
+  assert.ok(says(await rind(f, LOST), /I've got a copy/));
+  assert.equal(amount(f, I.LETTER_3), 1);
+  const elstan = h.spawn(f, N.ELSTAN, [2852, 10202, 0]);
+  assert.ok(says(await h.converse(f, () => h.talk(f, elstan)), /Most enlightening/));
+  assert.equal(amount(f, I.LETTER_3), 0);
+  assert.ok(says(await rind(f), /have these two seeds as a reward/));
+  assert.equal(amount(f, I.MARRENTILL_SEED), 2);
+  for (let i = 0; i < 2; i++) {
+    const said = await rind(f);
+    assert.ok(says(said, /growing your seeds into hops/) && !says(said, OFFER), JSON.stringify(said));
+  }
+  assert.deepEqual([amount(f, I.MARRENTILL_SEED), amount(f, I.LETTER_3)], [2, 0]);
+
+  const g = await planted(t);
+  await rind(g, DELIVER);
+  assert.ok(says(await rind(g, "No, I've decided not to deliver it after all."), /sad to hear that/));
+  assert.equal(amount(g, I.LETTER_3), 0);
+  assert.ok(!says(await rind(g), OFFER), "not offered after that (Wiki)");
 });

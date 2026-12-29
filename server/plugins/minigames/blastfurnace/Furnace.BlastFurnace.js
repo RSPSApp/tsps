@@ -72,6 +72,7 @@ let core;
 let pluginApi;
 let ORES = [];
 let BARS = [];
+let TAKE_ORDER = [];
 const inRoom = new Set();
 /** Online conveyor NPCs; each load is also saved on its owner's furnace state. */
 const belt = [];
@@ -121,8 +122,10 @@ function init(api) {
       ...recipe,
       varbit: barVarbits.get(recipe.barId),
       ingredients: recipe.ingredients.map(([id, amount]) => [id, id === Items.COAL ? amount / 2 : amount]),
-    }))
-    .sort((a, b) => usesCoal(b) - usesCoal(a));
+    }));
+  // Take offers iron before steel (rev 242 e5f91789 t170), even though steel gets the coal first.
+  TAKE_ORDER = BARS.map((bar) => bar.barId);
+  BARS.sort((a, b) => usesCoal(b) - usesCoal(a));
 }
 
 function usesCoal(bar) {
@@ -548,7 +551,7 @@ function takeBars({ player }) {
     }
     cool(player);
   }
-  const bars = BARS.filter((bar) => (state.bars[bar.barId] ?? 0) > 0).map((bar) => bar.barId);
+  const bars = TAKE_ORDER.filter((id) => (state.bars[id] ?? 0) > 0);
   if (!bars.length) {
     setDispenser(player, DISPENSER_EMPTY);
     statement(player, "The dispenser doesn't contain any bars.");

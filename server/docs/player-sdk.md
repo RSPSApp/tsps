@@ -922,8 +922,9 @@ a ceiling only goes down, and the files a script's reads go through hold none of
   past the sender is not seen. Chat is complete: a line a recorded method sends is kept from the call, and every other chat frame (the
   friends chat, clans, Group Ironman, private messages, trade and duel requests, which content sends raw) is decoded from the frame
   (`Frames.decodeChat`), as types `channel`, `clan`, `public`, `private`, `private_out`, `request`, `game` or `typed` (a game line on
-  another chat type). `from` is the name as the chatbox shows it: a sender with chat icons (an ironman, a moderator) has an `<img=N>`
-  tag for each before the name. Take them off (`from.replace(/<img=\d+>/g, "")`) before replying to the name or comparing it.
+  another chat type). `from` is `null` for a line without a sender, such as a game message. Otherwise it is the name as the
+  chatbox shows it, with an `<img=N>` tag before the name for each chat icon. Use `from?.replace(/<img=\d+>/g, "") ?? null`
+  to strip the tags and keep senderless lines as `null`. Only compare or reply to a name when one is present.
   The clan frames (`CLAN_SETTINGS_FULL` / `_DELTA`,
   `CLAN_CHANNEL_FULL` / `_DELTA`) are decoded into the mirror's clans (`Frames.applyClan`).
 * **A watched bot is flushed only once it has a world slot.** A plan's script starts as the bot is spawned, before the world adds it; a

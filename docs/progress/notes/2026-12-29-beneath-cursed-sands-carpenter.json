@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Beneath Cursed Sands",
+  "note": "2026-12-29, branch fix/beneath-cursed-sands-carpenter-postquest: after completing Beneath Cursed Sands, the Carpenter (4203, at his home tile (3311, 2771, 0)) now plays his relieved talk (Transcript:Carpenter, 'standard-dialogue-after-finishing-beneath-cursed-sands': 'Much better now that we've finally got rid of those spots.') via a completion case in the BCS Talk selector, instead of 'That conversation isn't available right now.'. Before completion he does not play that talk (control test). Corroborated by rsprox capture 331 (rev 230): bcs_questcomplete_type varbit 13851 = 2, and the dialogue at ticks 6943-6944. The BCS npcInteraction interceptor now forwards the chosen page to play(), so a non-BCS-page variant selected there plays on its own page. The implement-dialogue-branches aspect stays rsprox-partial (no state change claimed). Verified by server/tests/beneath-cursed-sands-carpenter-postquest.test.cjs (real dispatch talks, real spawn at the real tile). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/beneathcursedsands/Common.BeneathCursedSands.js",
+    "server/plugins/quests/beneathcursedsands/Talk.BeneathCursedSands.js",
+    "server/tests/beneath-cursed-sands-carpenter-postquest.test.cjs"
+  ]
+}

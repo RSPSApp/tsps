@@ -172,7 +172,8 @@ function process() {
       continue;
     }
     if (session.paused) continue;
-    if (Common.interrupted(player, session.location) || Common.wieldedMachete(player) !== session.machete) {
+    if (Common.interrupted(player, session.location) || Common.wieldedMachete(player) !== session.machete ||
+        Common.level(player, "WOODCUTTING") < session.jungle.level) {
       stop(player);
       continue;
     }

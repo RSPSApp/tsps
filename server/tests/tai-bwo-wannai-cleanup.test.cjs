@@ -283,6 +283,61 @@ for (const kind of ['NORMAL', 'TELE_TAB', 'forced movement', 'same-tile moveTo']
   });
 }
 
+for (const decay of [false, true]) {
+  test((decay ? 'Boost expiry' : 'Direct drain') + ' resets only the animation Hack owns', (t) => {
+    mockRandom(t, () => 0);
+    for (const replacement of [null, 855, 819]) {
+      const { p, assertCancelled } = pendingCut(t);
+      const skills = p.getSkillManager();
+      if (decay) {
+        skills.setMaxLevel(core.Skill.WOODCUTTING, 9);
+        p.setAttribute('potions:drain-timer', 25);
+        p.setAttribute('potions:boost-cycle', 1);
+        PluginManager.emitCustomEvent('stats:restore-timer-sent', { player: p });
+        PluginManager.emitPlayerProcess({ player: p });
+      } else {
+        skills.setCurrentLevel(core.Skill.WOODCUTTING, 9);
+      }
+      assert.equal(Common.level(p, 'WOODCUTTING'), 9);
+      if (replacement === 819) {
+        p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new Location(1, 0), 0, 150, 1, 819));
+      }
+      if (replacement) p.performAnimation(replacement);
+      const movement = p.getForceMovement();
+      tick();
+      assert.equal(p.getAnimation().getId(), replacement ?? 65535);
+      assert.equal(p.getForceMovement(), movement);
+      tick(4);
+      assertCancelled();
+    }
+  });
+}
+
+for (const [tile, level, tool] of [[LIGHT, 10, 'machette'], [MEDIUM, 20, 'machette_opal'], [DENSE, 35, 'machette_jade']]) {
+  test('Hack stops when Woodcutting drops below ' + level + ' before the result', (t) => {
+    const p = villager(t, { woodcutting: level, machete: tool });
+    const cuts = captureCuts(p);
+    const original = locAt(tile);
+    const initialXp = xp(p);
+    mockRandom(t, () => 0);
+    hackPacket(p, tile);
+    tick(6);
+    p.getSkillManager().setCurrentLevel(core.Skill.WOODCUTTING, level - 1);
+    tick(1);
+    assert.equal(Jungle._sessions.has(p), false);
+    p.getSkillManager().setCurrentLevel(core.Skill.WOODCUTTING, level);
+    tick(10);
+    assert.equal(locAt(tile), original);
+    assert.equal(xp(p), initialXp);
+    assert.equal(Favour.points(p), 0);
+    assert.equal(p.getAttribute(Events.COUNTER) ?? 0, 0);
+    assert.deepEqual(cuts, []);
+    hackPacket(p, tile);
+    tick(7);
+    assert.equal(cuts.length, 4, 'a fresh cut works');
+  });
+}
+
 test('a hack: the result 7 ticks after the click (01858), the jungle one stage down in place, its spar, XP, then favour 3 ticks on', (t) => {
   const p = villager(t);
   mockRandom(t, () => 0);

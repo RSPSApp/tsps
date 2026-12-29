@@ -1,0 +1,13 @@
+{
+  "item": "Minigames/Tai Bwo Wannai Cleanup",
+  "note": "2026-12-29, branch fix/tai-bwo-wannai-cleanup-rsprox-parity: a Woodcutting drain below the jungle requirement now stops Hack before it can disturb an event, change the bush or award XP, favour and a spar. The Light Jungle, Medium Jungle and Dense Jungle Wiki pages give the 10, 20 and 35 gates. Rechecking them during play is a safety inference. Verified by server/tests/tai-bwo-wannai-cleanup.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-the-match-state-machine",
+        "notes": "A player who falls below the Woodcutting requirement must click again after recovering. This is a server safeguard, with no recorded drain timing claimed.",
+        "uncovered": ["Normal-world responses to a level drain during Hack and recovery after the drain remain unverified."]
+      }
+    ]
+  }
+}

@@ -414,7 +414,22 @@ module.exports = function registerPlagueCityQuest(api) {
     return START_VARIANT;
   }
 
+  /** Another quest's completion, asked through the quest runtime (the SheepHerder pattern). */
+  function otherQuestComplete(player, key) {
+    const request = { player, key };
+    api.emitCustomEvent("quest:is-complete", request);
+    return request.complete === true;
+  }
+
   function alrenaVariant(stage, player) {
+    // Her own page moves on past this quest: after Mourning's End Part II Elena is taken again,
+    // and after Song of the Elves she thanks the player outright.
+    if (otherQuestComplete(player, "song_of_the_elves")) {
+      return { page: "Alrena", variant: "standard-dialogue-after-song-of-the-elves" };
+    }
+    if (otherQuestComplete(player, "mournings_end_part_ii")) {
+      return { page: "Alrena", variant: "standard-dialogue-after-mourning-s-end-part-ii" };
+    }
     if (stage < STAGE_FIND_DWELLBERRIES) return null;
     if (stage >= STAGE_FREED_ELENA) return "after-freeing-elena-talking-to-alrena-after-freeing-elena";
     if (stage >= STAGE_SHOWN_PICTURE) return "entering-west-ardougne-talking-to-alrena-after-jethick-asks-for-elena-s-picture";

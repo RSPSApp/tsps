@@ -74560,12 +74560,12 @@
               {
                 "id": "sanfew",
                 "name": "Sanfew serum on nail beasts",
-                "state": "unimplemented",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "OSRS Wiki \"Events\": 20-40 damage and Attack XP; no handler"
+                  "20-40 damage per dose (Wiki) with Attack XP equal to the damage; the Wiki says only \"melee experience\" without an amount or skill, and no dose animation or message is stated. A wielded weapon is unequipped through the shared EquipPacketListener.unequip first, and if that fails no dose is spent. A dead or dying beast refuses the dose, and damage and XP are capped at the hitpoints left after already-queued damage."
                 ]
               },
               {

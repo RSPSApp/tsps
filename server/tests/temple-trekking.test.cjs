@@ -143,6 +143,108 @@ test('each undead lumberjack has a 25% outfit-piece chance, capped at one per en
   assert.equal(capped.drops.some((d) => outfitIds.includes(d.itemId)), false, 'no second piece in one encounter');
 });
 
+test('sanfew serum on a nail beast deals 20-40 damage and Attack XP per dose, weapon unequipped first', (t) => {
+  const Combat = require('../plugins/minigames/templetrekking/Combat.TempleTrekking');
+  const { ItemIdentifiers } = require('../dist/util/ItemIdentifiers');
+  class FakeHit {
+    constructor(damage, mask) { this.damage = damage; this.mask = mask; }
+    markAttack() { return this; }
+    setSource(source) { this.source = source; return this; }
+  }
+  const unequipCalls = [];
+  let unequipOk = true;
+  Common.init({
+    core: {
+      ItemIdentifiers,
+      Equipment: { WEAPON_SLOT: 3 },
+      Skill: { ATTACK: 'ATTACK' },
+      HitDamage: FakeHit,
+      HitMask: { RED: 'RED' },
+      EquipPacketListener: { unequip: (player, slot) => { unequipCalls.push([player, slot]); return unequipOk; } },
+    },
+    emitCustomEvent() {},
+  });
+  t.mock.method(Math, 'random', () => 0.5);
+  const nailId = Common.data.events.nailBeasts.npcs[0];
+  const rig = ({ wielded = 0, hp = 100, dying = false, queued = 0 } = {}) => {
+    const spent = [], gained = [], hits = [];
+    const player = {
+      getInventory: () => ({
+        deleteNumber: (id, n) => spent.push([id, n]),
+        adds: (id, n) => gained.push([id, n]),
+        refreshItems() {},
+      }),
+      getEquipment: () => ({
+        getItems: () => { const items = []; items[3] = wielded ? { getId: () => wielded, getAmount: () => 1 } : null; return items; },
+      }),
+      getSkillManager: () => ({ addExperiences: (skill, xp) => gained.push([skill, xp]) }),
+    };
+    const target = {
+      __trekRevealed: false,
+      getId: () => nailId,
+      getHitpoints: () => hp,
+      isDyingFunction: () => dying,
+      getCombat: () => ({ getHitQueue: () => ({
+        addPendingDamage: (h) => hits.push(...h),
+        getQueuedDamage: () => queued,
+      }) }),
+    };
+    const trek = { room: { key: 'nailBeasts' } };
+    target.__templeTrek = trek;
+    return { player, target, trek, spent, gained, hits };
+  };
+  // Bare hands: one dose spent for the next dose down, damage and XP both 30 at the mocked roll.
+  const bare = rig();
+  assert.equal(Combat.sanfewDose(bare.trek, bare.player, bare.target, ItemIdentifiers.SANFEW_SERUM_4_), true);
+  assert.equal(bare.hits.length, 1);
+  assert.equal(bare.hits[0].damage, 30, '20-40 damage (mocked roll)');
+  assert.deepEqual(bare.spent, [[ItemIdentifiers.SANFEW_SERUM_4_, 1]]);
+  assert.ok(bare.gained.some(([id, n]) => id === ItemIdentifiers.SANFEW_SERUM_3_ && n === 1), 'next dose handed back');
+  assert.ok(bare.gained.some(([skill, xp]) => skill === 'ATTACK' && xp === 30), 'Attack XP equals the damage');
+  // Wielding: the shared unequip takes the weapon off first, keeping its stored data.
+  unequipCalls.length = 0; unequipOk = true;
+  const armed = rig({ wielded: ItemIdentifiers.RUNE_AXE });
+  assert.equal(Combat.sanfewDose(armed.trek, armed.player, armed.target, ItemIdentifiers.SANFEW_SERUM_1_), true);
+  assert.deepEqual(unequipCalls, [[armed.player, 3]], 'EquipPacketListener.unequip on the weapon slot');
+  assert.ok(armed.gained.some(([id]) => id === ItemIdentifiers.VIAL), 'last dose leaves a vial');
+  // Unequip refused (full pack, gear lock): no dose is spent, reported distinctly so the
+  // click is marked handled and only the unequip's own message shows.
+  unequipCalls.length = 0; unequipOk = false;
+  const refused = rig({ wielded: ItemIdentifiers.RUNE_AXE });
+  assert.equal(Combat.sanfewDose(refused.trek, refused.player, refused.target, ItemIdentifiers.SANFEW_SERUM_4_), "weapon-refused");
+  assert.deepEqual(refused.hits, [], 'no dose spent when the unequip fails');
+  assert.deepEqual(refused.spent, []);
+  const Trek = require('../plugins/minigames/templetrekking/Trek.TempleTrekking');
+  const originalTrekOf = Trek.trekOf;
+  Trek.trekOf = () => refused.trek;
+  try {
+    const event = { player: refused.player, target: refused.target, itemId: ItemIdentifiers.SANFEW_SERUM_4_, handled: false };
+    Combat.sanfewOnNailBeast(event);
+    assert.equal(event.handled, true, 'a weapon-refused dose on a living beast marks the click handled');
+    assert.deepEqual(refused.spent, [], 'still no dose spent');
+  } finally {
+    Trek.trekOf = originalTrekOf;
+  }
+  // Dead or dying beasts refuse the dose before anything is unequipped or spent.
+  unequipCalls.length = 0; unequipOk = true;
+  for (const dead of [rig({ hp: 0, wielded: ItemIdentifiers.RUNE_AXE }), rig({ dying: true, wielded: ItemIdentifiers.RUNE_AXE })]) {
+    assert.equal(Combat.sanfewDose(dead.trek, dead.player, dead.target, ItemIdentifiers.SANFEW_SERUM_4_), false, 'no dose on a dead or dying beast');
+    assert.deepEqual(dead.hits, []);
+    assert.deepEqual(dead.spent, []);
+  }
+  assert.deepEqual(unequipCalls, [], 'the weapon stays on when the dose is refused');
+  // Damage already queued counts against the cap: 50 hp with 35 queued leaves 15, so the
+  // mocked 30 roll lands as 15 damage and 15 XP.
+  const capped = rig({ hp: 50, queued: 35 });
+  assert.equal(Combat.sanfewDose(capped.trek, capped.player, capped.target, ItemIdentifiers.SANFEW_SERUM_4_), true);
+  assert.equal(capped.hits[0].damage, 15, 'damage capped at the remaining hitpoints');
+  assert.ok(capped.gained.some(([skill, xp]) => skill === 'ATTACK' && xp === 15), 'XP capped with the damage');
+  // Queued damage covering the remaining hitpoints refuses the dose outright.
+  const covered = rig({ hp: 30, queued: 30 });
+  assert.equal(Combat.sanfewDose(covered.trek, covered.player, covered.target, ItemIdentifiers.SANFEW_SERUM_4_), false);
+  assert.deepEqual(covered.spent, [], 'no dose spent on a beast the queued damage already kills');
+});
+
 test('poison or venom on one boat part afflicts every other living part', () => {
   const Boat = require('../plugins/minigames/templetrekking/Boat.TempleTrekking');
   const applied = [];

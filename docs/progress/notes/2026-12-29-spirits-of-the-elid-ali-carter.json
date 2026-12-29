@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Spirits of the Elid",
+  "note": "2026-12-29, branch fix/spirits-of-the-elid-ali-carter-postquest: after completing Spirits of the Elid, Ali the Carter (4746 at his Nardah tile (3421, 2914, 0)) now plays his after-completion talk (Transcript:Ali the Carter, 'standard-dialogue-after-completion-of-the-spirits-of-the-elid': 'You look glum.' / dried-up business) via a completion branch in the Spirits selectVariant, instead of the pre-quest water-selling talk the generic fallback played on main (probed at completion). Before the quest he still sells water (control test). Wiki transcript evidence only; the local capture database was grepped for his post-quest lines and contains none. The implement-dialogue-branches aspect stays rsprox-partial (no state change claimed). Verified by server/tests/spirits-of-the-elid-ali-carter-postquest.test.cjs (real dispatch talk at the real spawn tile). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/SpiritsOfTheElid.Quest.js",
+    "server/tests/spirits-of-the-elid-ali-carter-postquest.test.cjs"
+  ]
+}

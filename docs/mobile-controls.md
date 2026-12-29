@@ -37,6 +37,71 @@ Menu cleanup preserves focus on that input so subsequent frames cannot dismiss t
 The bridge initializes an unset chat-keyboard toggle to closed before the tap's script runs and
 clears it on explicit hide, so the first tap and taps after closing both open chat.
 
+## Hotkey bar
+
+This is a first pass. The bar mounts with the live default slots, tap-to-drop,
+NPC tagging and tile highlighting. Assigning or reordering those slots in Hotkey
+Settings is follow-on work.
+
+The mobile gameframe opens `osm_hotkeys` (892) on `toplevel_osm:hotkeys` (601:40). Enum 1745
+maps no standard 161 child onto that pane, so the login mount addresses 601:40 directly; a
+UID whose group is not 161 is not remapped. Desktop roots never open 892. Cache script 7408
+draws the five slots from varbits 11534-11538.
+
+Login sends the packed varps those scripts read. Live desktop captures still send them at
+tick 0 (`guest-352`: VarpSmall 3053=2; VarpLarge 4504=56725590, 4505=354715094, 4506=19170776,
+4507=405073990). Those values are the defaults until the player changes them. Assignments,
+the three loadouts, the accordion lock, tap-to-drop (varbit 16111 on 4507) and All Settings
+408/413/414/415 are written in the client; the browser transmits 3053 and 4504-4507, and
+`Hotkeys.plugin.js` saves them in `hotkeys:varps`. Show hotkeys (varbit 11557) hides 892:1.
+Left-side panel opening follows varbit 11558 through layout scripts 916, 7418 and 919; that is
+not the portrait left-handed layout. After login script 876, and whenever varp 4507 changes,
+the client re-runs cache script 2359 so tap-to-drop, inventory primary actions and the red
+overlay on 601:112 follow 16111.
+
+Customise on the hotkey button (892:16 op 2) is a no-op in cache script 7413. Scripts 7409
+and 7408 draw the toggle and the five slots as graphic children with no ops of their own, so
+a tap or long-press uses the parent button: its menu, its onOp, and its transmit flags
+(892:16 flags 124). The server opens `hotkey_settings_new` (891) and runs
+`hotkey_settings_new_init` (2095). 891 has no cache onLoad. Loadout swap and lock stay in
+scripts 7415/7414.
+
+NPC tagging (hotkey 25, script 7583, varbit 11518) only flips that varbit and redraws the
+slot. Login script 876 invokes 7581, which installs Tag / Tag-All (`clientop_npc_set`,
+scripts 7580/6688/6689). A later hotkey tap does not, so the client re-runs 7581 whenever
+varp 3416 changes. Login restore sends the saved highlight bits before the handshake. The login
+handshake, including while the client is still on the loading screen, clears
+the world without wiping those varbits, so script 876's 7578/6687 pass sees
+varbit 14168 and stores the cache outline style. A full world reset on that
+handshake would drop the restore, 6687 would store colour -1, and a later Tag
+would keep the NPC without an outline until 6684 ran. Tag still runs when the
+menu treats the row as an NPC option. Mobile layout turns hover tooltips off, so
+the world pass must leave an open Choose Option alone: closing it on the next
+frame emptied `menuState` while the overlay stayed up, and Tag invoked a missing
+row.
+Tag runs cache script 6688, which stores the NPC and creates the name overlay;
+the outline, tiles and name then follow 14168-14171 the way 6687 and 6698 ask.
+The client waits for those cache scripts to stream in before running them. Cache script 7423 ignores the tagging hotkey's second
+op; the client handles Show / Hide tagged NPCs by toggling 14168 and re-running 6684.
+All Settings row 261 calls 6466, which returns immediately on mobile client type 7
+because it gates on 1445. Tile highlighting (hotkey 3, script 7585, varbit 16112) invokes
+7587, which installs Mark tile (`clientop_tile_set`, script 4762); the client also
+re-runs 7587 when varp 4660 changes. The world menu shows those ops, Tag outlines the NPC
+(`highlight_npc_*` / `highlight_group_*`), and Mark tile uses `highlight_tile_*`. Tile
+highlighting also sets minimenu walk block mode 4, so a tap marks instead of walking. The
+browser transmits varps 3416 and 4660 so those modes survive relog. A tagged NPC then
+draws the way cache scripts 6687 and 6695/6698 ask: outline and tiles from the highlight
+flags, and the name from the entity overlay those scripts create. Display name Normal
+uses p12_full (495); Bold uses b12_full (496). Name colour is the cache text colour.
+The name sits just above the NPC, with the same black shadow as other overhead text.
+Tile flag bit 3 fills the tile; bit 1 alone is outline only. The cache default highlight
+colour is struct 318 param 1230. Display all NPC names (varbit 14178) uses the same
+fonts and struct 324's default colour. No rsprox capture of 892, 601 or 891 was found,
+and this was not tried on a phone. Hotkey customization, including Controls >
+Hotkey settings, assigning slots, and long-press expand, is out of scope for this
+pass and belongs in a follow-on PR. Those Wiki paths still have no proven cache
+opener.
+
 ## Phone layout
 
 These are ours: no capture of the official mobile client covers them. Each one changes only what

@@ -682,15 +682,42 @@ export function registerWidgetOps(handlers: HandlerMap): void {
         ctx.pushInt(w ? 1 : 0);
     });
 
-    // Entity overlays (if/cc_find_entityoverlay): this client has none, so none is found.
+    const entityOverlays = (ctx: HandlerContext) =>
+        (ctx.widgetManager as any)?.osrsClient?.entityOverlayManager as
+            | { findWidget(id: number): any; get(id: number): { children: Map<number, any> } | undefined }
+            | undefined;
+
     handlers.set(Opcodes.IF_FIND_ENTITYOVERLAY, (ctx) => {
-        ctx.popInt();
-        ctx.pushInt(0);
+        const id = ctx.popInt();
+        const widget = entityOverlays(ctx)?.findWidget(id);
+        if (widget) ctx.setActiveWidget(widget);
+        ctx.pushInt(widget ? 1 : 0);
     });
 
     handlers.set(Opcodes.CC_FIND_ENTITYOVERLAY, (ctx) => {
-        ctx.intStackSize -= 2;
-        ctx.pushInt(0);
+        const childIndex = ctx.popInt();
+        const id = ctx.popInt();
+        const child = entityOverlays(ctx)?.get(id)?.children.get(childIndex);
+        if (child) ctx.setActiveWidget(child);
+        ctx.pushInt(child ? 1 : 0);
+    });
+
+    handlers.set(103, (ctx) => {
+        const childIndex = ctx.popInt();
+        const type = ctx.popInt();
+        const id = ctx.popInt();
+        const child = (ctx.widgetManager as any)?.osrsClient?.entityOverlayManager?.createChild(
+            id,
+            type,
+            childIndex,
+            ctx.widgetManager,
+        );
+        if (child) ctx.setActiveWidget(child);
+    });
+
+    handlers.set(104, (ctx) => {
+        const id = ctx.popInt();
+        (ctx.widgetManager as any)?.osrsClient?.entityOverlayManager?.deleteAll(id, ctx.widgetManager);
     });
 
     // cc_find_parent / cc_find_layer: the active component becomes its parent (the layer a

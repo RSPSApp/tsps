@@ -1591,6 +1591,10 @@ export class WidgetManager {
                 for (const widget of this.getAllGroupRoots(parent.group)) stack.push({ widget, containerUid });
             }
         }
+        // 6695 sets 6697 on the overlay root, which is not mounted in the gameframe.
+        for (const overlay of (this as any).osrsClient?.entityOverlayManager?.widgets?.() ?? []) {
+            if (overlay) stack.push({ widget: overlay });
+        }
         // Keep alternate mounts: a later hidden mount must not suppress an earlier visible one.
         const visitedByMount = new Map<number | undefined, Set<number>>();
         while (stack.length) {

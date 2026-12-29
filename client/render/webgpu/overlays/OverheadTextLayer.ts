@@ -57,6 +57,7 @@ export class OverheadTextLayer {
     scale = 1.0;
 
     private font?: BitmapFont;
+    private fonts = new Map<number, BitmapFont>();
     private spriteIndex?: CacheIndex;
     private modIconArchiveId = -1;
 
@@ -104,7 +105,6 @@ export class OverheadTextLayer {
 
         const stacks = args.state.actor2dStacks;
         this.ensureFont();
-        const fontAscent = this.font ? this.font.maxAscent || this.font.ascent || 12 : 12;
 
         // Textures are drawn at `scale` (device pixel ratio), so every pixel offset that
         // relates to the texture has to use the same scale.
@@ -122,6 +122,8 @@ export class OverheadTextLayer {
             );
             const tex = this.getTextTexture(entry, args.time);
             if (!tex) continue;
+            const entryFont = this.fontFor(entry.fontId);
+            const fontAscent = entryFont ? entryFont.maxAscent || entryFont.ascent || 12 : 12;
 
             const alpha = Math.max(0, Math.min(1, entry.life));
             if (alpha <= 0) continue;
@@ -241,6 +243,7 @@ export class OverheadTextLayer {
         for (const texture of this.frameDisposables) this.screen.releaseTexture(texture);
         this.frameDisposables.length = 0;
         this.font = undefined;
+        this.fonts.clear();
         this.spriteIndex = undefined;
     }
 
@@ -251,12 +254,12 @@ export class OverheadTextLayer {
         this.ensureFont();
         const segments = this.parseSegments(entry.text, entry.modIcon);
         const style = this.resolveOverheadStyle(entry, time, segments);
-        const key = style.dynamic ? undefined : this.buildCacheKey(style.colour, segments);
+        const font = this.fontFor(entry.fontId);
+        const key = style.dynamic ? undefined : this.buildCacheKey(style.colour, segments, font ? entry.fontId ?? this.fontId : this.fontId);
         if (key) {
             const cached = this.textCache.get(key);
             if (cached) return cached;
         }
-        const font = this.font;
         if (!font) return undefined;
 
         const measure = this.measureSegments(font, segments);
@@ -425,8 +428,9 @@ export class OverheadTextLayer {
     private buildCacheKey(
         color: number,
         segments: Array<{ type: "icon"; iconIndex: number } | { type: "text"; text: string }>,
+        fontId: number = this.fontId,
     ): string {
-        let key = `${color >>> 0}|m${getCustomModIconsRevision()}`;
+        let key = `${color >>> 0}|f${fontId}|m${getCustomModIconsRevision()}`;
         for (let i = 0; i < segments.length; i++) {
             const seg = segments[i];
             if (seg.type === "icon") key += `|icon:${seg.iconIndex}`;
@@ -617,19 +621,31 @@ export class OverheadTextLayer {
 
     private ensureFont(): void {
         if (this.font) return;
-        try {
-            const cache = this.host.osrsClient.cacheSystem;
-            if (!cache) return;
-            const ids = [this.fontId, FONT_BOLD_12, FONT_PLAIN_11];
-            for (const id of ids) {
-                const font = BitmapFont.tryLoad(cache, id);
-                if (font) {
-                    this.font = font;
+        this.font = this.fontFor(this.fontId) ?? this.fontFor(FONT_BOLD_12) ?? this.fontFor(FONT_PLAIN_11);
+        if (this.font && !this.fonts.has(this.fontId)) {
+            for (const [id, font] of this.fonts) {
+                if (font === this.font) {
                     this.fontId = id;
                     break;
                 }
             }
+        }
+    }
+
+    private fontFor(id?: number): BitmapFont | undefined {
+        const want = id && id > 0 ? id | 0 : this.fontId;
+        const cached = this.fonts.get(want);
+        if (cached) return cached;
+        try {
+            const cache = this.host.osrsClient.cacheSystem;
+            if (!cache) return undefined;
+            const font = BitmapFont.tryLoad(cache, want);
+            if (font) {
+                this.fonts.set(want, font);
+                return font;
+            }
         } catch {}
+        return want === this.fontId ? undefined : this.fontFor(this.fontId);
     }
 
     private ensureSpriteIndex(): void {

@@ -402,8 +402,30 @@ export function deriveMenuEntriesForWidget(
         // component that is not a target offers only Cancel, and a click on it ends the selection.
         if (isSelectionActive()) return [{ option: "Cancel" }];
     }
+    w = widgetOrParentOps(w, getWidgetByUid);
     const entries = deriveRawMenuEntriesForWidget(w, onlyBasic, getWidgetFlags, getWidgetByUid, getWidgetOpMask);
     return onlyBasic ? entries : transformWidgetMenuEntries(w, entries);
+}
+
+/** A graphic child with no ops of its own uses the parent button's menu (mobile hotkeys). */
+function widgetOrParentOps(w: any, getWidgetByUid?: (uid: number) => any): any {
+    if ((w?.fileId | 0) !== -1 || typeof getWidgetByUid !== "function") return w;
+    const actions: any[] = Array.isArray(w?.actions) ? w.actions : [];
+    const selfHasOps =
+        actions.some((action) => !!sanitizeText(action)) ||
+        !!sanitizeText(w?.targetVerb) ||
+        !!(w?.onOp || w?.eventHandlers?.onOp);
+    if (selfHasOps) return w;
+    const parentUid = typeof w?.parentUid === "number" ? w.parentUid | 0 : -1;
+    if (parentUid < 0) return w;
+    const parent = getWidgetByUid(parentUid);
+    if (!parent) return w;
+    const parentActions: any[] = Array.isArray(parent.actions) ? parent.actions : [];
+    const parentHasOps =
+        parentActions.some((action) => !!sanitizeText(action)) ||
+        !!sanitizeText(parent.targetVerb) ||
+        !!(parent.onOp || parent.eventHandlers?.onOp);
+    return parentHasOps ? parent : w;
 }
 
 /**

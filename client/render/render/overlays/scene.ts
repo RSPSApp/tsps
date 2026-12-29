@@ -190,6 +190,10 @@ import type { WebGLOsrsRenderer } from "../../WebGLOsrsRenderer";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
 import { RENDER_CONSTANTS } from "../constants";
 import { headingIndicatorTriangles } from "../../../game/sailing/HeadingIndicator";
+import {
+    collectNpcHighlightTileEntries,
+    mergeTileHighlightEntries,
+} from "../../../game/highlights/npcHighlightDraw";
 
 export function ensureOverlayUpdateArgs(host: WebGLOsrsRendererHost, scenePass: boolean): OverlayUpdateArgs {
 
@@ -273,7 +277,10 @@ export function populateTileMarkerOverlayState(host: WebGLOsrsRendererHost,
             }
         }
         const hasActiveDestination = activeDestX !== 0 || activeDestY !== 0;
-        const nativeTileHighlights = host.osrsClient.tileHighlightManager.getRenderEntries();
+        const nativeTileHighlights = mergeTileHighlightEntries(
+            host.osrsClient.tileHighlightManager.getRenderEntries(),
+            collectNpcHighlightTileEntries(host.osrsClient),
+        );
         const shouldOwnDestinationTile =
             tileMarkersConfig.enabled &&
             tileMarkersConfig.showDestinationTile &&

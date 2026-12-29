@@ -90,6 +90,9 @@ import {
     VARBIT_FOLLOWEROPS_DEPRIORITISED,
     VARBIT_HOTKEY_CANNOT_CLOSE_SIDEPANEL,
     VARBIT_KEYBINDING_ESC_TO_CLOSE,
+    VARP_SETTINGS_MOBILE_4,
+    VARP_NPC_HIGHLIGHT_SETTINGS,
+    VARP_TILE_HIGHLIGHT_SETTINGS,
     VARBIT_CAMERA_ZOOM_MOUSE_DISABLED,
     VARBIT_MINIMENU_LONG_PRESS,
     VARBIT_MOUSECAM_DISABLED,
@@ -363,6 +366,8 @@ import type { GroundItemsServerPayload } from "../network/serverConnection/types
 import { ClientGroundItemStack, GroundItemStore } from "./data/ground/GroundItemStore";
 import { PlayerEcs } from "./ecs/PlayerEcs";
 import { ModelHighlightManager } from "./highlights/ModelHighlightManager";
+import { EntityOverlayManager } from "./highlights/EntityOverlayManager";
+import { clientOwnedOps } from "./menu/ClientOwnedOps";
 import { TileHighlightManager } from "./highlights/TileHighlightManager";
 import { PlayerInteractionSystem } from "./interactions/PlayerInteractionSystem";
 import { IProjectileManager } from "./interfaces/IProjectileManager";
@@ -532,9 +537,25 @@ const SCRIPT_MOBILE_POPOUT_LAYOUT = 3938;
 /** The popout interface (728) root, mounted at toplevel_osm:popout (601:131). */
 const POPOUT_ROOT_UID = (728 << 16) | 0;
 const MOBILE_ROOT_INTERFACE_ID = 601;
+/** Login bootstrap: script 876 runs 7431 (SETTAPTODROP) and closes the side tab (`varc 171 = -1`). */
+const SCRIPT_LOGIN_BOOTSTRAP = 876;
+/**
+ * Cache script 2359: SETTAPTODROP from varbit 16111, rebuild inventory 149, then the
+ * red inventory overlay (2386). All Settings row 413 and the tap-to-drop hotkey already
+ * invoke it; a server-only varbit 16111 update does not, and 876 does not hide the overlay
+ * after closing the tab.
+ */
+const SCRIPT_MOBILE_TAP_TO_DROP_REFRESH = 2359;
+/** Script 7583 flips tagging varbit 11518 and redraws the slot; it does not install Tag. 7581 does. */
+const SCRIPT_NPC_TAGGING_REFRESH = 7581;
+/** Script 7587 installs or removes Mark tile from varbit 16112. */
+const SCRIPT_TILE_HIGHLIGHT_REFRESH = 7587;
+/** Script 6684 rebuilds NPC highlight colour and flags from varbit 14168. */
+const SCRIPT_NPC_HIGHLIGHT_STYLE = 6684;
 const VARC_CHATBOX_SELECTED_TAB = 41;
 /** VarClientID.OSM_CHATBOX_DISABLED: the mobile chatbox is toggled off. */
-const VARC_OSM_CHATBOX_DISABLED = 1220;const ACCOUNT_TYPE_MAIN = 0;
+const VARC_OSM_CHATBOX_DISABLED = 1220;
+const ACCOUNT_TYPE_MAIN = 0;
 const SCRIPT_HIGHLIGHT_SCREEN_COMPONENT = 2463;
 const SCRIPT_HIGHLIGHT_TEXTBOX_DEFAULT = 2465;
 // Chatbox search: its title says whether this one is a spawn search, and 138 closes it.
@@ -759,6 +780,7 @@ export class OsrsClient {
     readonly runeLite: RuneLite;
     readonly clientPlugins: ClientPluginManager = new ClientPluginManager();
     readonly modelHighlightManager = new ModelHighlightManager();
+    readonly entityOverlayManager = new EntityOverlayManager();
     private highlightedAgilityCourse: number | undefined;
     readonly tileHighlightManager: TileHighlightManager = new TileHighlightManager();
 
@@ -3541,7 +3563,31 @@ export class OsrsClient {
 
                     // A negative id carries only vars and inventories, with no script to run.
                     const script = scriptId >= 0 ? this.cs2Vm.context.loadScript(scriptId) : null;
-                    if (script) this.cs2Vm.run(script, intArgs, stringArgs, undefined, longArgs);
+                    const afterLoginBootstrap = () => {
+                        // 876 closes the side tab without hiding the tap-to-drop overlay that
+                        // toplevel onLoad may already have shown, and it does not rebuild
+                        // inventory ops after SETTAPTODROP. 2359 does both. 7581/6684 then
+                        // install Tag and rebuild the outline style from the restored bits.
+                        this.scheduleMobileTapToDropRefresh();
+                        this.scheduleMobileHotkeyFeatureRefresh();
+                    };
+                    if (script) {
+                        try {
+                            this.cs2Vm.run(script, intArgs, stringArgs, undefined, longArgs);
+                        } finally {
+                            if (scriptId === SCRIPT_LOGIN_BOOTSTRAP) afterLoginBootstrap();
+                        }
+                    } else if (scriptId === SCRIPT_LOGIN_BOOTSTRAP) {
+                        void this.clientScripts.loadWithRetry(scriptId).then((loaded) => {
+                            try {
+                                if (loaded && this.cs2Vm) {
+                                    this.cs2Vm.run(loaded, intArgs, stringArgs, undefined, longArgs);
+                                }
+                            } finally {
+                                afterLoginBootstrap();
+                            }
+                        });
+                    }
                 }
             } else if ((payload as any)?.action === "set_varbits") {
                 // Server-initiated varbit sync without running a script
@@ -4098,7 +4144,15 @@ export class OsrsClient {
                 subscribeHandshake(({ id, name, appearance, chatIcons, chatPrefix, isAdmin, membersWorld }) => {
                     try {
                         if (this.controlledPlayerServerId !== -1 && this.controlledPlayerServerId !== (id | 0)) {
-                            this.resetWorld(true);
+                            // Login restore varbits arrive before this handshake. LOADING_GAME
+                            // is still that login: onLoginSuccess can move there before this
+                            // handler runs. A full reset then drops 14168, and script 876
+                            // rebuilds the NPC outline style with highlighting off.
+                            const hoppingWorld =
+                                this.gameState === GameState.LOGGED_IN ||
+                                this.gameState === GameState.RECONNECTING ||
+                                this.gameState === GameState.PLEASE_WAIT;
+                            this.resetWorld(hoppingWorld);
                         }
                         this.runeLite.pluginManager.setWorldActive(true);
                         const isMembersWorld = membersWorld !== false;
@@ -4831,6 +4885,78 @@ export class OsrsClient {
         const script = this.cs2Vm.context?.loadScript?.(scriptId | 0);
         if (!script) return;
         this.cs2Vm.run(script, args, []);
+    }
+
+    /** Runs a cache script once its JS5 group has streamed in, then calls `done`. */
+    runClientScriptWhenReady(scriptId: number, args: number[], done?: () => void): void {
+        if (!this.cs2Vm) {
+            done?.();
+            return;
+        }
+        const id = scriptId | 0;
+        const script = this.cs2Vm.context?.loadScript?.(id);
+        if (script) {
+            this.cs2Vm.run(script, args, []);
+            done?.();
+            return;
+        }
+        void this.clientScripts.loadWithRetry(id).then((loaded) => {
+            try {
+                if (loaded && this.cs2Vm) this.cs2Vm.run(loaded, args, []);
+            } finally {
+                done?.();
+            }
+        });
+    }
+
+    private mobileTapToDropRefreshQueued = false;
+
+    /**
+     * Replay cache script 2359 on the mobile toplevel so tap-to-drop, inventory primary
+     * actions, and the red overlay follow varbit 16111. Queued while a CS2 script is
+     * running: All Settings and the hotkey already invoke 2359 themselves.
+     */
+    private scheduleMobileTapToDropRefresh(): void {
+        if (this.mobileTapToDropRefreshQueued) return;
+        this.mobileTapToDropRefreshQueued = true;
+        setTimeout(() => {
+            this.mobileTapToDropRefreshQueued = false;
+            const widgets = this.widgetManager;
+            if (!widgets || widgets.rootInterface !== MOBILE_ROOT_INTERFACE_ID) return;
+            if (this.cs2Vm?.isRunning()) {
+                this.scheduleMobileTapToDropRefresh();
+                return;
+            }
+            this.runClientScriptWithInts(SCRIPT_MOBILE_TAP_TO_DROP_REFRESH, []);
+        }, 0);
+    }
+
+    private mobileHotkeyFeatureRefreshQueued = false;
+
+    /**
+     * Replay the cache scripts that install Tag / Tag-All and Mark tile, then rebuild the
+     * NPC highlight style from varbit 14168. The tagging hotkey (7583) only flips varbit
+     * 11518; login 876 already invokes 7581/7587, but a later toggle or a restored varp
+     * would otherwise leave the world menu without those ops, and 6687's login pass with
+     * 14168 off leaves tagged NPCs without an outline.
+     */
+    private scheduleMobileHotkeyFeatureRefresh(): void {
+        if (this.mobileHotkeyFeatureRefreshQueued) return;
+        this.mobileHotkeyFeatureRefreshQueued = true;
+        setTimeout(() => {
+            this.mobileHotkeyFeatureRefreshQueued = false;
+            const widgets = this.widgetManager;
+            if (!widgets) return;
+            if (this.cs2Vm?.isRunning()) {
+                this.scheduleMobileHotkeyFeatureRefresh();
+                return;
+            }
+            this.runClientScriptWhenReady(SCRIPT_NPC_TAGGING_REFRESH, [], () => {
+                this.runClientScriptWhenReady(SCRIPT_TILE_HIGHLIGHT_REFRESH, [], () => {
+                    this.runClientScriptWhenReady(SCRIPT_NPC_HIGHLIGHT_STYLE, []);
+                });
+            });
+        }, 0);
     }
 
     /** A custom panel's hotkeys, then the side panel's. True when the key goes no further. */
@@ -7676,6 +7802,13 @@ export class OsrsClient {
                 }
                 this.applyAudioVarpChange(varpId, newValue);
                 if (varpId === VARP_POPOUT_PANEL_SETTINGS) this.scheduleMobilePopoutLayout();
+                // Toplevel 901 and inventory 6007 do not watch varp 4507, so a restored or
+                // server-sent varbit 16111 would otherwise leave tap-to-drop stale.
+                if (varpId === VARP_SETTINGS_MOBILE_4) this.scheduleMobileTapToDropRefresh();
+                // 7583 flips 11518 without invoking 7581, so Tag never appears unless we reinstall.
+                if (varpId === VARP_NPC_HIGHLIGHT_SETTINGS || varpId === VARP_TILE_HIGHLIGHT_SETTINGS) {
+                    this.scheduleMobileHotkeyFeatureRefresh();
+                }
                 this.renderer?.onVarpChange(varpId);
                 if (!this._serverVarpSync && TRANSMIT_VARPS.has(varpId) && isServerConnected()) {
                     try {
@@ -9583,7 +9716,9 @@ export class OsrsClient {
         this.continuousMovement?.reset();
         if (fullReset) {
             this.modelHighlightManager.reset();
+            this.entityOverlayManager.reset();
             this.highlightedAgilityCourse = undefined;
+            clientOwnedOps.reset();
         }
         this.mobileChatKeyboard?.hide();
         console.log(`[OsrsClient] Resetting world state (fullReset=${fullReset})...`);
@@ -9728,6 +9863,8 @@ export class OsrsClient {
             } catch (err) {
                 console.warn("[OsrsClient] VarManager clear error:", err);
             }
+            this.settings.tapToDrop = false;
+            ClientState.shiftClickDrop = false;
 
             // Reset transmit cycles (var/stat/inv change tracking)
             try {

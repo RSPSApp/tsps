@@ -250,6 +250,7 @@ export function acquireOverheadTextEntry(host: WebGLOsrsRendererHost, ): Overhea
         };
         entry.modIcon = undefined;
         entry.pattern = undefined;
+        entry.fontId = undefined;
         return entry;
     
 }

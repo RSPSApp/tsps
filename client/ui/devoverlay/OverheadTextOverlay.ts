@@ -138,6 +138,7 @@ export class OverheadTextOverlay implements Overlay {
 
     fontId: number = DEFAULT_OVERHEAD_FONT_ID;
     scale: number = 1.0;
+    private fonts = new Map<number, BitmapFont>();
 
     private app!: PicoApp;
     private positions?: VertexBuffer;
@@ -219,7 +220,6 @@ export class OverheadTextOverlay implements Overlay {
 
         const stacks = args.state.actor2dStacks;
         this.ensureFont();
-        const fontAscent = this.font ? this.font.maxAscent || this.font.ascent || 12 : 12;
 
         // First pass: project anchors, claim the per-actor element offset, and
         // collect layout metrics for the overlap pass.
@@ -239,6 +239,8 @@ export class OverheadTextOverlay implements Overlay {
             );
             const tex = this.getTextTexture(entry, args);
             if (!tex) continue;
+            const entryFont = this.fontFor(entry.fontId);
+            const fontAscent = entryFont ? entryFont.maxAscent || entryFont.ascent || 12 : 12;
 
             const alpha = Math.max(0, Math.min(1, entry.life));
             if (alpha <= 0) continue;
@@ -399,6 +401,7 @@ export class OverheadTextOverlay implements Overlay {
         this.iconCache.clear();
         this.segmentsCache.clear();
         this.font = undefined;
+        this.fonts.clear();
         this.spriteIndex = undefined;
         try {
             this.screenProgram?.delete?.();
@@ -413,14 +416,14 @@ export class OverheadTextOverlay implements Overlay {
         this.ensureFont();
         const segments = this.parseSegments(entry.text, entry.modIcon);
         const style = this.resolveOverheadStyle(entry, args, segments);
-        const key = style.dynamic ? undefined : this.buildCacheKey(style.colour, segments);
+        const font = this.fontFor(entry.fontId);
+        const key = style.dynamic ? undefined : this.buildCacheKey(style.colour, segments, font ? entry.fontId ?? this.fontId : this.fontId);
         if (key) {
             const cached = this.textCache.get(key);
             if (cached) {
                 return cached;
             }
         }
-        const font = this.font;
         if (!font) return undefined;
 
         const measure = this.measureSegments(font, segments);
@@ -608,9 +611,10 @@ export class OverheadTextOverlay implements Overlay {
     private buildCacheKey(
         color: number,
         segments: Array<{ type: "icon"; iconIndex: number } | { type: "text"; text: string }>,
+        fontId: number = this.fontId,
     ): string {
         // PERF: Build key without intermediate array allocation
-        let key = `${color >>> 0}|m${getCustomModIconsRevision()}`;
+        let key = `${color >>> 0}|f${fontId}|m${getCustomModIconsRevision()}`;
         for (let i = 0; i < segments.length; i++) {
             const seg = segments[i];
             if (seg.type === "icon") key += `|icon:${seg.iconIndex}`;
@@ -822,18 +826,29 @@ export class OverheadTextOverlay implements Overlay {
 
     private ensureFont(): void {
         if (this.font) return;
-        try {
-            const cache = this.ctx.getCacheSystem();
-            const ids = [this.fontId, FONT_BOLD_12, FONT_PLAIN_11];
-            for (const id of ids) {
-                const font = BitmapFont.tryLoad(cache, id);
-                if (font) {
-                    this.font = font;
+        this.font = this.fontFor(this.fontId) ?? this.fontFor(FONT_BOLD_12) ?? this.fontFor(FONT_PLAIN_11);
+        if (this.font && !this.fonts.has(this.fontId)) {
+            for (const [id, font] of this.fonts) {
+                if (font === this.font) {
                     this.fontId = id;
                     break;
                 }
             }
+        }
+    }
+
+    private fontFor(id?: number): BitmapFont | undefined {
+        const want = id && id > 0 ? id | 0 : this.fontId;
+        const cached = this.fonts.get(want);
+        if (cached) return cached;
+        try {
+            const font = BitmapFont.tryLoad(this.ctx.getCacheSystem(), want);
+            if (font) {
+                this.fonts.set(want, font);
+                return font;
+            }
         } catch {}
+        return want === this.fontId ? undefined : this.fontFor(this.fontId);
     }
 
     private ensureSpriteIndex(): void {

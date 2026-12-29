@@ -1,0 +1,30 @@
+{
+  "item": "Client & interfaces/Mobile controls",
+  "note": "2026-12-28, branch feat/mobile-hotkeys-tap-to-drop: a mobile login now mounts osm_hotkeys (892) on toplevel_osm:hotkeys (601:40) and sends the live packed hotkey varps 3053 and 4504-4507 (desktop login defaults until the player changes them). Assignments, loadouts and All Settings 408/413/414/415 persist from the transmitted varps. The hotkey toggle and slots are graphic children with no ops of their own, so a tap or long-press uses the parent button's menu, onOp and transmit flags; Customise then opens hotkey_settings_new (891) and runs script 2095. NPC tagging's hotkey script 7583 only flips varbit 11518, so the client re-runs 7581 when varp 3416 changes and Tag / Tag-All appear. Saved highlight bits 14168-14171 are restored before the login handshake. That handshake, including while the client is still loading, clears the world without wiping those varbits, so script 876 rebuilds the cache outline style from varbit 14168. A full reset on the login handshake would drop the restore, 6687 would store colour -1, and Tag would keep the NPC without an outline until 6684 ran. Tag still runs when the menu treats the row as an NPC option. Mobile layout turns hover tooltips off, so the world pass leaves an open Choose Option alone; closing it on the next frame emptied menuState while the overlay stayed up, and Tag invoked a missing row. Tag runs cache script 6688, which stores the NPC and creates the name overlay. The client waits for those cache scripts to stream in before running them. A tagged NPC then draws the cache outline, tiles and name: 6687 flags choose outline, tile outline and tile fill, and 6695/6698 create an entity overlay for the name in p12_full or b12_full with the cache text colour (varp 3541 stores colour+1; 0 means struct 320's default). Overlay var-transmit and timer scripts run even though the overlay is not mounted in the gameframe. Show / Hide tagged NPCs on the tagging hotkey toggles the same mode, which cache script 7423 ignores. Saved highlight bits 14168-14171 come back on varp 3416. Tile highlighting installs Mark tile, marks tiles, and blocks walking while the mode is on; varps 3416 and 4660 persist those modes. Left-side panels follow varbit 11558 through the cache layout scripts. Desktop roots do not open 892. Tap-to-drop now re-runs cache script 2359 after login script 876 and whenever varp 4507 changes, so the red inventory overlay (601:112), Drop/Empty primary actions, All Settings 413 and the tap-to-drop hotkey stay in sync. Verified by server/tests/mobile-gameframe.test.cjs, server/tests/mobile-hotkeys.test.cjs, client/tests/mobile-hotkeys-varps.test.ts, client/tests/tap-to-drop-native-cache.test.ts, client/tests/mobile-hotkey-clientops.test.ts, client/tests/npc-outline-hook.test.ts and client/tests/mobile-menu-tooltips-off.test.ts. This is a first pass: the bar mounts with the live default slots, tap-to-drop, NPC tagging and tile highlighting. Hotkey customization, including assigning or reordering slots, is out of scope and belongs in a follow-on PR. No public capture of the mobile hotkey interfaces, and not tried on a phone. Controls > Hotkey settings and long-press expand still have no proven cache opener. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/net/protocol/ClientProtocol.ts",
+    "server/plugins/interface/Hotkeys.plugin.js",
+    "server/plugins/interface/Settings.plugin.js",
+    "client/common/vars.ts",
+    "client/game/OsrsClient.ts",
+    "client/game/menu/ClientOwnedOps.ts",
+    "client/game/widgets/WidgetActionRouter.ts",
+    "client/game/highlights/ModelHighlightManager.ts",
+    "client/game/highlights/EntityOverlayManager.ts",
+    "client/game/highlights/npcHighlightDraw.ts",
+    "client/render/render/interact/highlight.ts",
+    "client/render/render/interact/menu.ts",
+    "client/rs/cs2/handlers/ClientOps.ts",
+    "client/game/widgets/widgetActionPayload.ts",
+    "server/tests/mobile-gameframe.test.cjs",
+    "server/tests/mobile-hotkeys.test.cjs",
+    "client/tests/mobile-hotkeys-varps.test.ts",
+    "client/tests/tap-to-drop-native-cache.test.ts",
+    "client/tests/mobile-hotkey-clientops.test.ts",
+    "client/tests/npc-outline-hook.test.ts",
+    "client/tests/mobile-menu-tooltips-off.test.ts",
+    "client/render/render/interact/check.ts",
+    "docs/mobile-controls.md",
+    "docs/settings.md"
+  ]
+}

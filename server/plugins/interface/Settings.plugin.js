@@ -200,9 +200,14 @@ const SETTINGS_VALUES_ATTRIBUTE = "settings:values";
 // cache's toggle script (3965) flips Anti Drag (115), precise timing (82) and Esc closes (57)
 // there before the click is sent, and the buff bar's relic op (script 3231) flips Display Relics
 // (127) with no click at all. The Minimenu rows (4503) flip there too, and the spacing slider
-// changes its varbit with no click at all. The rows saved from them are the settings.json rows on
-// these varps; other bits (the collection-log notifications on 2856) belong to their own plugins.
-const TRANSMITTED_SETTING_VARPS = new Set([1224, 1734, 2856, 4503, 3075]);
+// changes its varbit with no click at all. All Settings 408/414/415 flip varbits on 3053 in the
+// client (scripts 7451-7453). Tap to drop (413) is varbit 16111 on 4507, which the All Settings
+// toggle and the tap-to-drop hotkey both write in the client. NPC tagging (416, varbit 11518 on
+// 3416) and tile highlighting (410, varbit 16112 on 4660) are flipped by hotkey scripts 7583/7585.
+// The rows saved from them are the settings.json rows on these varps; other bits (the
+// collection-log notifications on 2856, Friend Login/Logout on 3053, hotkey loadout 3 and the
+// accordion lock on 4507) belong to their own plugins or stay on the whole varp Hotkeys.plugin.js keeps.
+const TRANSMITTED_SETTING_VARPS = new Set([1224, 1734, 2856, 4503, 3075, 3053, 4507, 3416, 4660]);
 // Of varp 3075 only World Switcher confirmation (row 347, varbit 4100) is taken from a
 // transmit. The client's World Switcher asks before a hop with "Yes, and don't ask again", which
 // turns it off in the client and sends the varp (client/game/worldswitcher/WorldSwitcher.ts). The

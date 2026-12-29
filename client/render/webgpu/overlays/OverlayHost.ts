@@ -3,6 +3,11 @@ import { sceneTileHeight } from "../../../game/scene/SceneGeometry";
 import { getClientCycle } from "../../../network/ServerConnection";
 import { hintArrow } from "../../../game/HintArrow";
 import { baseNpcTypeId } from "../../../custom/npcs/NpcModelOverrideRegistry";
+import {
+    collectNpcHighlightTileEntries,
+    collectTaggedNpcHighlightNames,
+    mergeTileHighlightEntries,
+} from "../../../game/highlights/npcHighlightDraw";
 import { mat4, vec3, vec4 } from "gl-matrix";
 import { Scene } from "../../../rs/scene/Scene";
 import type { HitsplatEventPayload } from "../../../game/GameRenderer";
@@ -395,6 +400,7 @@ export class OverlayHost {
         };
         entry.modIcon = undefined;
         entry.pattern = undefined;
+        entry.fontId = undefined;
         return entry;
     }
 
@@ -1362,6 +1368,48 @@ export class OverlayHost {
         } catch {}
 
         try {
+            const ne = osrsClient.npcEcs;
+            for (const label of collectTaggedNpcHighlightNames(osrsClient)) {
+                if (overheadTexts.length >= overheadTextMaxEntries) break;
+                if (osrsClient.clientPlugins?.hideActor?.("npc", label.ecsId)) continue;
+                const localX = ne.getX(label.ecsId) | 0;
+                const localY = ne.getY(label.ecsId) | 0;
+                const mid = ne.getMapId(label.ecsId) | 0;
+                const mapX = (mid >> 8) & 0xff;
+                const mapY = mid & 0xff;
+                let baseWorldX = mapX * 64 + localX / 128.0;
+                let baseWorldZ = mapY * 64 + localY / 128.0;
+                const worldViewId = ne.getWorldViewId(label.ecsId) | 0;
+                if (worldViewId >= 0) {
+                    const projected = projectDeckToWorld(this.renderer, worldViewId, baseWorldX * 128, baseWorldZ * 128);
+                    if (!projected) continue;
+                    baseWorldX = projected.x / 128;
+                    baseWorldZ = projected.y / 128;
+                }
+                const npcTypeId = ne.getNpcTypeId(label.ecsId) | 0;
+                const anchor = this.resolveNpcOverlayAnchor(label.ecsId, baseWorldX, baseWorldZ, npcTypeId);
+                const overhead = this.acquireOverheadTextEntry();
+                overhead.worldX = anchor.worldX;
+                overhead.worldZ = anchor.worldZ;
+                overhead.plane = ne.getLevel(label.ecsId) | 0;
+                overhead.text = label.text;
+                overhead.color = label.color;
+                overhead.colorId = -1;
+                overhead.fontId = label.fontId;
+                overhead.effect = 0;
+                overhead.modIcon = undefined;
+                overhead.pattern = undefined;
+                overhead.duration = 1;
+                overhead.remaining = 1;
+                overhead.life = 1;
+                overhead.footprintRadius = this.getNpcFootprintRadius(npcTypeId);
+                overhead.groupKey = undefined;
+                overhead.heightOffsetTiles = anchor.logicalHeightTiles + 15 / 128;
+                overheadTexts.push(overhead);
+            }
+        } catch {}
+
+        try {
             if (localPlayerTextIdx !== undefined) {
                 this.appendPlayerOverheadText(
                     localPlayerTextIdx,
@@ -1727,7 +1775,10 @@ export class OverlayHost {
             typeof osrsClient.tileHighlightManager.getRenderEntries
         > = [];
         try {
-            nativeTileHighlights = osrsClient.tileHighlightManager.getRenderEntries();
+            nativeTileHighlights = mergeTileHighlightEntries(
+                osrsClient.tileHighlightManager.getRenderEntries(),
+                collectNpcHighlightTileEntries(osrsClient),
+            );
         } catch {}
 
         const shouldOwnDestinationTile =

@@ -1,0 +1,33 @@
+{
+  "item": "Skills/Thieving",
+  "note": "2026-12-28, branch fix/tea-stall-display-cup: Varrock's tea stall display cup (1978 at 3271,3413,0) can no longer be taken by hand; the Tea Seller answers \"Hey! Put that back! Those are for display only!\" and the cup stays (rsprox 3220). Stealing from the stall itself is unchanged, and a cup of tea dropped anywhere else takes normally. Verified: see PR. Task statuses are unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-client-feedback",
+        "state": "unverified",
+        "rsprox": [
+          {
+            "id": "232/3220",
+            "visibility": "public",
+            "revision": 232,
+            "captureDate": "2025-09-01",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Take on the tea stall's display cup (1978 at 3271,3413,0) is refused by the Tea Seller's dialogue, \"Hey! Put that back! Those are for display only!\" (ticks 8623-8663 and again at 8737), and the cup stays."
+            ]
+          }
+        ],
+        "notes": "The stall display cup refuses a hand take with the Tea Seller's line (rsprox 3220).",
+        "uncovered": [
+          "Telekinetic Grab on the display cup is not recorded in 3220 and is not refused here."
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/plugins/items/TeaStallDisplayCup.plugin.js",
+    "server/tests/display-ground-spawns.test.cjs"
+  ]
+}

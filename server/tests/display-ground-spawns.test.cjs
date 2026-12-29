@@ -8,7 +8,7 @@ const { GroundItemSpawnDefinitionLoader } = require("../dist/game/definition/loa
 
 h.key = "olafs_quest";
 before(async () => {
-  await h.setup([[2703, 10155], [3804, 3010], [3811, 2953], [3616, 3197], [3168, 2413], [3133, 2413], [3184, 3726], [2650, 3218]], { definitions: true });
+  await h.setup([[2703, 10155], [3804, 3010], [3811, 2953], [3616, 3197], [3168, 2413], [3133, 2413], [3184, 3726], [2650, 3218], [3271, 3413]], { definitions: true });
   new GroundItemSpawnDefinitionLoader().load();
 });
 after(h.teardown);
@@ -90,6 +90,26 @@ test("Meiyerditch's buckets: neither a take nor Telekinetic Grab gets one", asyn
     assert.deepEqual([has(f, id), has(f, ordinary)], [0, 0]);
     assert.ok(pile(id, at), "still there");
   }
+});
+
+test("Varrock tea stall's display cup: taking it gets the Tea Seller's refusal and the cup stays (rsprox 3220)", async (t) => {
+  const CUP = 1978, at = [3271, 3413, 0];
+  assert.ok(pile(CUP, at), "the display cup is there");
+  const f = visitor(t, at);
+  await take(f, CUP, at);
+  assert.equal(has(f, CUP), 0, "no cup taken");
+  const shown = h.shown(f);
+  assert.ok(shown, "the Tea Seller answers");
+  assert.equal(shown.npcId, 8687);
+  assert.match(shown.text, /Hey! Put that back! Those are for display only!/);
+  assert.ok(pile(CUP, at), "still there");
+  await h.continueLine(f);
+  // A cup of tea dropped elsewhere is an ordinary take.
+  const droppedAt = [3270, 3413, 0];
+  ItemOnGroundManager.registerLocation(f.player, new h.core.Item(CUP, 1), new h.core.Location(...droppedAt), null);
+  for (let i = 0; i < 6; i++) { h.tick(f); ItemOnGroundManager.process(); }
+  await take(f, CUP, droppedAt);
+  assert.equal(has(f, CUP), 1, "the dropped cup can be taken");
 });
 
 test("Trouble Brewing's guides: two takes in one tick give one guide, and the next take after the pickup animation gives another", async (t) => {

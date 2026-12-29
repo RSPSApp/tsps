@@ -979,6 +979,14 @@ function bow(npc, guest, delay = 0) {
  */
 function guestTalk(guest, runtime) {
   if (runtime.due !== undefined || (payLeft(runtime.house.save.servant) === 0 && !payFromMoneyBag(runtime.house.owner))) { guest.sendMessage("The servant is busy."); return; }
+  if (runtime.arrivals) {
+    if (runtime.arrivals[0].guest === guest) {
+      runtime.npc.getMovementQueue().reset();
+      runtime.npc.setScriptedMovement(false);
+    }
+    runtime.arrivals = runtime.arrivals.filter(arrival => arrival.guest !== guest);
+    if (!runtime.arrivals.length) runtime.arrivals = undefined;
+  }
   const def = definition(runtime.house.save), head = runtime.npc.getId();
   const reply = (line, situation, action) => () => { if (withGuest(guest, runtime)) converse(guest, [playerSays(line), npcSays(def, situation, head)], action); };
   const out = ["Can you show me out?", reply("guestOut", "guestOut", () => showOut(guest, runtime))];

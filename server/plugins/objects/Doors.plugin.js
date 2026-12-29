@@ -48,6 +48,8 @@ const DOOR_NAMES = new Set([
   "Kitchen gate",
   // The vault in Zemouregal's Base (50517/50518, the only locs of the name with Open): a pass-through gate below.
   "Metal doors",
+  // Tai Bwo Wannai's bamboo door (779): a pass-through gate below.
+  "Bamboo Door",
 ]);
 
 // Always name locs by their core.ObjectIdentifiers property (O.DOOR_358), never a raw id: the
@@ -909,6 +911,21 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       operateBeforeMovement: true,
       closeTicks: 2,
       openSoundId: 81,
+    }),
+    // Tai Bwo Wannai bamboo door (tbwt_bamboo_door 779 at 2802,3058, face 2): rsprox 3030 ticks
+    // 1225-1229: inviswall on the doorway and tbwt_bamboo_door_inactive (780) a tile east, synth 40
+    // as the player steps through westward, and the closed door back two ticks later, silent.
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("tbwt_bamboo_door"), 2802, 3058, 0, 2]],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2802, 3058, 0, 2],
+        [core.CacheDefinitions.getLocId("tbwt_bamboo_door_inactive"), 2803, 3058, 0, 3],
+      ],
+      crossX: 2802,
+      walkOver: true,
+      operateBeforeMovement: true,
+      closeTicks: 2,
+      openSoundId: 40,
     }),
     // Underground Pass, Kardia's door (cavewitch_door 3270): the user's capture "Underground Pass" (rev 243.1)
     // ticks 4403-4408 (in) and 4448-4452 (out). Live swaps in inviswall on the doorway and witchdoor (3271)

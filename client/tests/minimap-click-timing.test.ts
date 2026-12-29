@@ -165,7 +165,7 @@ async function main() {
             { getTransmitCycles: () => ({ cycleCntr: 0 }),
                 getSpellSelection: () => ({ getWidgetTargetMask: () => 0 }) } as any,
             { cachedHoverHits: null } as any,
-            { input, collectFromAllRoots: () => [dragHandle], getWidgetFlags: () => 0 } as any,
+            { input, collectFromAllRoots: () => [minimap, dragHandle], getWidgetFlags: () => 0 } as any,
             { invalidateWidgetRender: noop, getWidgetByUid: noop } as any,
             { clickedWidget: null, resolveClickedWidgetParent: noop,
                 handleTradeRequestChatClick: () => false, isWidgetDraggable: () => true } as any,
@@ -201,6 +201,49 @@ async function main() {
     input.clickMode2 = ClickMode.NONE;
     flushInput();
     assert.equal(sent.length, 2, "a press with no saved position cannot walk on release");
+
+    // A window of another interface over the minimap (the mobile layout's world map) keeps its
+    // presses, whether the widget click path takes them or not, also when one closes it.
+    const { collectInputWidgetsAtPoint } = await import("../game/widgets/interaction/widgetClickProbe");
+    const mapWindow: any = { uid: 595 << 16, groupId: 595, fileId: 0, childIndex: -1, type: 0,
+        isIf3: true, noClickThrough: true, x: 0, y: 0, width: 200, height: 200 };
+    let roots = [minimap, mapWindow];
+    const layers: any = { getInputRoots: () => roots, getStaticChildrenByParentUid: () => [],
+        getAllGroupRoots: () => [], getWidgetByUid: () => undefined, getWidgetFlags: () => 0,
+        interfaceParents: new Map() };
+    const pressWindow = (draggable: boolean) => {
+        roots = [minimap, mapWindow];
+        input.mouseX = input.saveClickX = input.leftClickX = 120;
+        input.mouseY = input.saveClickY = input.leftClickY = 100;
+        input.clickMode2 = input.clickMode3 = ClickMode.LEFT;
+        processWidgetClickInput(
+            { getTransmitCycles: () => ({ cycleCntr: 0 }),
+                getSpellSelection: () => ({ getWidgetTargetMask: () => 0 }) } as any,
+            { cachedHoverHits: null } as any,
+            { input, collectFromAllRoots: (x: number, y: number) => collectInputWidgetsAtPoint(layers, x, y),
+                getWidgetFlags: () => 0 } as any,
+            { invalidateWidgetRender: noop, getWidgetByUid: noop } as any,
+            { clickedWidget: null, resolveClickedWidgetParent: noop,
+                handleTradeRequestChatClick: () => false, isWidgetDraggable: () => draggable } as any,
+            (() => ({ option: "", target: "" })) as any,
+            true,
+        );
+    };
+    const release = () => {
+        input.clickMode2 = input.clickMode3 = ClickMode.NONE;
+        flushInput();
+    };
+    pressWindow(false);
+    assert.equal(input.clickMode3, ClickMode.LEFT, "nothing on the window takes this press");
+    flushInput();
+    release();
+    assert.equal(sent.length, 2, "a press on a window over the minimap does not walk");
+    pressWindow(true);
+    assert.equal(input.clickMode3, ClickMode.NONE, "the window takes this press");
+    flushInput();
+    roots = [minimap];
+    release();
+    assert.equal(sent.length, 2, "nor on release, once the press has closed the window");
 
     // Exercise the actual frame-synchronized input owner and HUD cap, rather than
     // calling the bridge directly: a stationary press can fall between HUD redraws.

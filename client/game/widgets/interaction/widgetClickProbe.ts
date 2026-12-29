@@ -29,6 +29,23 @@ export function isPointerOverMinimapClickTarget(
     return hit?.id === "minimap:click-to-walk";
 }
 
+/**
+ * Whether a window of another interface lies over the minimap, among the widgets hit at a point.
+ * The hit test drops what a no-click-through widget covers, so the minimap is missing from them.
+ * The frame and the minimap's own interface are not windows.
+ */
+export function isMinimapUnderWindow(
+    hits: readonly { uid?: number }[] | undefined,
+    minimapUid: number,
+    rootInterface: number,
+): boolean {
+    if (!hits?.length || hits.some((hit) => hit.uid === minimapUid)) return false;
+    return hits.some((hit) => {
+        const group = (hit.uid ?? 0) >>> 16;
+        return group !== minimapUid >>> 16 && group !== rootInterface;
+    });
+}
+
 export function getWorldClickBlockingWidgetAtPoint(
     widgetManager: WidgetManager | undefined,
     clickedWidget: any,

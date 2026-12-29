@@ -53,6 +53,7 @@ const AFTER = new Map([
   ["Agnar", "after-the-fremennik-trials"],
   ["Yrsa", "after-the-fremennik-trials"],
   ["Peer the Seer", "standard-dialogue-after-the-fremennik-trials-without-a-skeletal-piece"],
+  ["Reinn (Sunset Coast)", "standard-dialogue-after-completing-the-fremennik-trials"],
   ["Swensen the Navigator", "after-the-fremennik-trials"],
   ["Olaf the Bard", "after-the-fremennik-trials"],
   ["Fish monger", "after-the-fremennik-trials"],
@@ -292,8 +293,17 @@ function handOverFleece(player, playing) {
   return true;
 }
 
-/** Condition text -> answer, for the pages above only. */
+/** Condition text -> answer, for the pages above only. Whether a Colosseum title is reached, the Colosseum plugin answers. */
+function colosseumRankReached(player, rank) {
+  const request = { player, rank, reached: false };
+  api.emitCustomEvent("colosseum:has-rank", request);
+  return request.reached === true;
+}
+
 const CONDITIONS = new Map([
+  // Reinn's after-Trials Colosseum branch (Transcript:Reinn (Sunset Coast)).
+  ["If the player is a Rookie:", (player) => !colosseumRankReached(player, "Brawler")],
+  ["If the player is Brawler or higher:", (player) => colosseumRankReached(player, "Brawler")],
   ["If the player's inventory is full:", (player) => freeSlots(player) <= 0],
   ["If the player has inventory space but doesn't have a pet rock in their inventory, bank, or player-owned house:",
     (player) => freeSlots(player) > 0 && !petRockKept(player)],

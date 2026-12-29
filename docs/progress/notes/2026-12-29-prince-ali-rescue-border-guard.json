@@ -1,0 +1,21 @@
+{
+  "item": "Quests/Prince Ali Rescue",
+  "note": "2026-12-29, branch fix/prince-ali-rescue-border-guard-postquest: from the rescue on (stage 100+), the Al Kharid Border Guard (4287 at (3267, 3226, 0)) now waves the player through for free on Talk-to as well as at the gate (Transcript:Border Guard, 'after-completing-prince-ali-rescue-quest') via a completion branch in the Prince Ali Rescue selectVariant, and the variant's final free-cross action now crosses the player through the existing AlKharidGate path (gate derived from the guard when no gate click remembered one), instead of demanding the 10-coin toll. Before the rescue he still demands the toll (control test). Captured wording wins over the dump: rsprox 1318 rev 223 at t1924 sends 'You may pass for free! You are a friend of Al Kharid.' (the dump words it 'You may pass for free, you are a friend of Al-Kharid.'), rewritten by an AlKharidGate line hook. The rescue-stage threshold follows the gate's existing free-passage rule (stage 100+). Verified by server/tests/prince-ali-rescue-border-guard-postquest.test.cjs (real dispatch talk at the real spawn tile). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/PrinceAliRescue.Quest.js",
+    "server/plugins/objects/AlKharidGate.plugin.js",
+    "server/tests/prince-ali-rescue-border-guard-postquest.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "notes": "Guard-specific evidence only (see note text): the Border Guard after-completing-prince-ali-rescue-quest variant is selected from the rescue stage (the gate's existing free-passage threshold, stage 100+), with captured wording from rsprox 1318 rev 223 t1924 over the dump's. One NPC's talk does not verify this quest-wide aspect, so its state is unchanged.",
+        "uncovered": [
+          "Talk-to free passage from the west side in a recording: capture 1318 shows the line east of the gate (t1924); the crossing itself reuses the gate's existing free-passage path. The quest-wide aspect remains unverified."
+        ]
+      }
+    ]
+  }
+}

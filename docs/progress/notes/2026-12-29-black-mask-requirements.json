@@ -1,0 +1,8 @@
+{
+  "item": "Armour & jewellery/Melee armour",
+  "note": "2026-12-29: the imbued black mask entry (25276) now carries the 40 Combat requirement in item-gameplay.json alongside its 20 Strength and 10 Defence, matching the unnoted ordinary masks (8901-8921) and the imbued series (11774-11784), which all carry combatRequirement 40, and the Wiki (\"requires 20 Strength, 10 Defence, and 40 Combat to equip\"); without it a low-combat player could wear the imbued mask. Verified by server/tests/black-mask-requirements.test.cjs through the real equip path (refused below 40 Combat with Strength/Defence met, equips above it). Wiki-verified requirements data; no RSProx capture of the numbers.",
+  "implementedIn": [
+    "server/data/definitions/item-gameplay.json",
+    "server/tests/black-mask-requirements.test.cjs"
+  ]
+}

@@ -485,6 +485,9 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
       return null;
     }
     if (npcId === CYREG_NPC_ID) {
+      if (stage >= STAGE_COMPLETE && !questComplete(player, "sins_of_the_father")) {
+        return { page: "Cyreg Paddlehorn", variant: "standard-dialogue-after-completion-of-in-search-of-the-myreque" };
+      }
       if (stage < STAGE_STARTED) return null;
       if (stage < STAGE_REFUSED_DELIVERY) return "convincing-cyreg-paddlehorn-talking-to-cyreg";
       if (stage < STAGE_PERSUADED_BOATMAN) return "convincing-cyreg-paddlehorn-talking-to-cyreg-again";
@@ -492,6 +495,9 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
       return "convincing-cyreg-paddlehorn-talking-to-cyreg-after-fixing-the-boaty";
     }
     if (npcId === CURPILE_NPC_ID) {
+      if (stage >= STAGE_COMPLETE) {
+        return { page: "Curpile Fyod", variant: "standard-dialogue-after-completion-of-in-search-of-the-myreque" };
+      }
       if (stage < STAGE_REACHED_HOLLOWS) return null;
       if (stage < STAGE_QUESTIONED_BY_CURPILE) return "convincing-curpile-fyod-talking-to-curpile-fyod";
       if (stage < STAGE_ANSWERED_QUESTIONS) return "convincing-curpile-fyod-talking-to-curpile-fyod-again-before-convincing-him";
@@ -589,10 +595,14 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
     }
   }
 
-  function natureSpiritComplete(player) {
-    const request = { player, key: "nature_spirit", complete: undefined };
+  function questComplete(player, key) {
+    const request = { player, key, complete: undefined };
     api.emitCustomEvent("quest:is-complete", request);
     return request.complete === true;
+  }
+
+  function natureSpiritComplete(player) {
+    return questComplete(player, "nature_spirit");
   }
 
   function handleStartHook(event) {

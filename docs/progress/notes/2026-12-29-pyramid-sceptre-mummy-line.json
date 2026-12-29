@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Pyramid Plunder",
+  "note": "2026-12-29, branch fix/pyramid-sceptre-mummy-line: finding the Pharaoh's sceptre now plays the Guardian mummy's line after the item box (\"You have found my Master's Sceptre - You have been here long enough. Begone.\", Transcript:Guardian mummy, 'obtaining-a-pharaoh-s-sceptre-from-pyramid-plunder'), with or without inventory space; the full-pack message now reads \"You find a golden sceptre but don't have space to carry it. Clear some space in your pack and pick the sceptre up, if you want it...\" as in the transcript (the previous wording was unchecked). Wiki transcript evidence only; no recording of this find was found. Verified by server/tests/pyramid-plunder.test.cjs (sceptre test: item box then mummy line; full pack drops outside with the mummy line). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/pyramidplunder/Common.PyramidPlunder.js",
+    "server/tests/pyramid-plunder.test.cjs"
+  ]
+}

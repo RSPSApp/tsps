@@ -137,6 +137,8 @@ import {
 } from "../../../game/menu/WorldMenuBuilder";
 import { isMenuEntryPermittedInWorld, worldEntityPicking } from "../../../game/worldview/WorldEntityPermissions";
 import { WorldEntityPicking } from "../../../rs/config/worldentitytype/WorldEntityType";
+import { appendNpcClientOps, appendTileClientOps } from "../../../game/menu/ClientOwnedOps";
+import { MINIMENU_BLOCK_WALK } from "../../../ui/menu/minimenuFilters";
 import {
     advanceAnimation,
     computeMovementOrientation,
@@ -330,7 +332,11 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
             return;
         }
 
+        // Mobile layout turns hover tooltips off. Closing here used to wipe an open
+        // Choose Option on the next frame, then return before the overlay bridge, so
+        // the menu stayed on screen with an empty menuState and Tag did nothing.
         if (
+            !host.osrsClient.menuOpen &&
             !picked &&
             !leftClicked &&
             !host.osrsClient.tooltips &&
@@ -504,6 +510,7 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                     },
                 };
                 menuEntries.push(walkHereEntry);
+                appendTileClientOps(menuEntries, walkTile ? { tileX, tileY, plane: (walkTile as any)?.plane } : undefined, host);
             }
 
             const ray = host.screenToRay(anchorX, anchorY);
@@ -832,6 +839,19 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                 // The NPC 'Attack' options setting moves only Attack: a higher-level NPC's other
                 // options (Pickpocket, Talk-to) stay the left click.
                 const followerDeprioritized = isFollowerLowPriority;
+                // Tag / Tag-All sit under the NPC's own ops: insert them before those ops so the
+                // reverse display order keeps Talk-to / Attack as the left click.
+                appendNpcClientOps(menuEntries, {
+                    uid: sid | 0,
+                    typeId: npcType.id,
+                    name: npcType.name,
+                    combatLevel: npcType.combatLevel,
+                    localX,
+                    localY,
+                    tileX: worldTileX,
+                    tileY: worldTileY,
+                    plane: npcPlane,
+                }, host);
 
                 // OSRS: Non-attack options first (4..0).
                 for (let actionIdx = 4; actionIdx >= 0; actionIdx--) {
@@ -1686,7 +1706,10 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                 }
             } else if (clicked) {
                 host.clearInteractHighlightActiveTarget();
-                try {
+                // Tile highlighting sets walk block mode 4, so a tap marks instead of walking.
+                if (host.osrsClient.minimenuBlockModes?.[MINIMENU_BLOCK_WALK] === 0) {
+                    host.osrsClient.closeMenu();
+                } else try {
                     // Fallback: route like Walk here
                     const sx = inputManager.leftClickX | 0;
                     const sy = inputManager.leftClickY | 0;

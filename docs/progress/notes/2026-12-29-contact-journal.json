@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Contact!",
+  "note": "2026-12-29, branch fix/contact-journal: the journal shows the boss-fight line during the Giant Scarab fight. Verified by server/tests/contact-journal.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/contact-journal.test.cjs"
+  ]
+}

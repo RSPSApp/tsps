@@ -96,6 +96,7 @@ module.exports = function registerPandemoniumQuest(api) {
   const STEVE_NPC_ID = NpcIdentifiers.SQUAWKING_STEVE_BEANIE; // 14968
   const STEVE_NPC_ID_2 = NpcIdentifiers.SQUAWKING_STEVE_BEANIE_2; // 14969
   const RIBS_NPC_ID = NpcIdentifiers.RIBS; // 14971
+  const TOBIAS_IDS = new Set([NpcIdentifiers.CAPTAIN_TOBIAS, NpcIdentifiers.CAPTAIN_TOBIAS_2]);
   const JIM_NPC_ID = NpcIdentifiers.JUNIOR_JIM_2; // 14975, Junior Jim on the docks
   const OLD_GROG_NPC_ID = NpcIdentifiers.OLD_GROG; // 14977
   const PORT_MASTER_SARIM_NPC_ID = NpcIdentifiers.PORT_MASTER; // 15459, Port Sarim
@@ -234,6 +235,12 @@ module.exports = function registerPandemoniumQuest(api) {
 
   // Condition step ids on the "Pandemonium" page (research pack).
   const CANNOT_START_CONDITION_ID = "W3C3C9";
+  const TOBIAS_NO_GLOVES_CONDITION_ID = "SttHf4";
+  const TOBIAS_GLOVES_CONDITION_ID = "9PHLnz";
+  const KARAMJA_GLOVES_IDS = new Set([
+    ItemIdentifiers.KARAMJA_GLOVES, ItemIdentifiers.KARAMJA_GLOVES_1, ItemIdentifiers.KARAMJA_GLOVES_2,
+    ItemIdentifiers.KARAMJA_GLOVES_3, ItemIdentifiers.KARAMJA_GLOVES_4, ItemIdentifiers.KARAMJA_GLOVES_1_2,
+  ]);
   const INTERVIEW_NO_SPACE_CONDITION_ID = "CCJ1aq";
   const BACK_NO_SPACE_CONDITION_ID = "jS98T4";
   const DEPLOY_NO_SPACE_CONDITION_ID = "XUpDAq";
@@ -1416,6 +1423,13 @@ module.exports = function registerPandemoniumQuest(api) {
       if (stage >= STAGE_SENT_TO_RIBS) return RIBS_FIRST_VARIANT;
       return null;
     }
+    // After the quest Tobias's ferry talk is the post-quest variant (Transcript:Captain
+    // Tobias, "standard-dialogue-after-completing-pandemonium"), not the pre-quest trip offer.
+    if (TOBIAS_IDS.has(npcId)) {
+      return complete
+        ? { page: "Captain Tobias", variant: "standard-dialogue-after-completing-pandemonium" }
+        : null;
+    }
     if (npcId === OLD_GROG_NPC_ID) {
       if (!complete && stage >= STAGE_JIM_DONE && stage < STAGE_GROG_DONE) return STEVE_FINALE_VARIANT;
       return null;
@@ -1438,7 +1452,14 @@ module.exports = function registerPandemoniumQuest(api) {
   const hasTools = (player) => held(player, HAMMER_ITEM_ID) && held(player, SAW_ITEM_ID);
 
   /** Answers the wiki prose conditions, scoped by the page's own step ids. */
+  function wornKaramjaGloves(player) {
+    const worn = player?.getEquipment?.()?.getItems?.()?.[api.core.Equipment.HANDS_SLOT];
+    return worn ? KARAMJA_GLOVES_IDS.has(worn.getId()) : false;
+  }
+
   function answerCondition({ player, stepId }) {
+    if (stepId === TOBIAS_GLOVES_CONDITION_ID) return wornKaramjaGloves(player);
+    if (stepId === TOBIAS_NO_GLOVES_CONDITION_ID) return !wornKaramjaGloves(player);
     if (ASK_STEVE_FOR_CUP_CONDITION_IDS.has(stepId)) return quest.getStage(player) < STAGE_CUP_GIVEN && !ownsCup(player);
     switch (stepId) {
       case CANNOT_START_CONDITION_ID:

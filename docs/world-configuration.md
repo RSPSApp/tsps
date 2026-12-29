@@ -763,6 +763,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `GroupStorage` | GroupStorage | interface | yes | Group Ironman's shared group storage at the Group storage chests: 80 spaces (up to 200 with unlocks), one member at a time, Save to keep changes, deposit-only for leavers, members' items fixed on free-to-play worlds. |
 | `Grouping` | Grouping | interface | yes | Player groups of up to five with their own chat-channel, and the Grouping tab's activity chat-channels: ::group to form, invite, accept, promote, kick, leave or disband, kept across logins. A Group Ironman's group takes only Group Ironmen and keeps leavers for seven days. |
 | `HitpointsXpRate` | Hitpoints XP Rate | interface | yes | Tells the client the player's Hitpoints XP rate, so XP drops predict hits correctly. |
+| `Hotkeys` | Hotkeys | interface | yes | Mobile hotkey bar assignments, loadouts and Hotkey Settings varps, saved from the varps the cache scripts write. Customise opens Hotkey Settings; Clear slot, Make active and Clear loadout are still unfinished. |
 | `IgnoreList` | IgnoreList | interface | yes | The ignore list is handled by FriendsChatManager and PlayerRelations. |
 | `ItemsKeptOnDeath` | ItemsKeptOnDeath | interface | yes | Items Kept on Death screen showing what you would keep or lose, with skull, Protect Item, PvP and Wilderness level toggles. |
 | `KillLog` | KillLog | interface | yes | The Boss Kill Log: each boss's kill count and the player's resettable streak, opened from the ring of wealth and the POH adventure log. (members only) |
@@ -1151,6 +1152,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Karim` | Karim | npcs | yes | Karim sells a kebab for one coin through his Talk-to dialogue. |
 | `Killerwatt` | Killerwatt | npcs | yes | Killerwatts grow into their armed form when clicked, chase on a melee first attack, and answer at range with magical ranged attacks; hits are re-rolled to the Wiki's boots maxima. (members only) |
 | `LostProperty` | LostProperty | npcs | yes | Adds the Lost Property interface of Perdu and Chris, which sells back quest and diary rewards only to players who have unlocked them. |
+| `LouieLegs` | LouieLegs | npcs | yes | Louie Legs in Al Kharid takes an acorn and bones (Talk-to) for corrupted platelegs and a corrupted plateskirt together, from his transcript's claim. |
 | `LumbridgeGuide` | LumbridgeGuide | npcs | yes | Plays the Lumbridge Guide's live dialogue and answers its conditions: first or later greeting, owed experience, and the Amulet of the Eye recovery. |
 | `MagicalMelee` | MagicalMelee | npcs | yes | Banshees, icefiends, pyrefiends, pyrelords, bloodvelds and jellies, with their superiors, roll their melee against Magic defence; dust devils and choke devils against Ranged defence. |
 | `MakeOverMage` | MakeOverMage | npcs | yes | Makeover Mage and the ::makeover command: change body kits and colours, pick pronouns, unlock Halloween skins and demonic red skin; new accounts see it at creation. |

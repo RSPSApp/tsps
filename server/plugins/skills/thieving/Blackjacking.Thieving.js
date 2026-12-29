@@ -114,7 +114,7 @@ function knockOut(event) {
     return;
   }
   for (const other of core.World.getNpcs()) {
-    if (!other || other === npc || !supported(other.getId()) || other.getPrivateArea() !== npc.getPrivateArea()) continue;
+    if (!other || other === npc || !supported(other.getContentId(player)) || other.getPrivateArea() !== npc.getPrivateArea()) continue;
     if (other.getLocation().getZ() !== player.getLocation().getZ() || !other.getLocation().isWithinDistance(player.getLocation(), 15)) continue;
     if (core.RegionManager.canProjectileAttackBounds(player.getLocation(), other.getLocation(), 1, 1, other.getSize(), other.getSize(), null)) {
       player.sendMessage("Perhaps I shouldn't do this here, I think another bandit will see me.");

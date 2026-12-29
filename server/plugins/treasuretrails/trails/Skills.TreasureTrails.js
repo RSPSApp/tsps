@@ -28,6 +28,9 @@ const MASTER_NOT_DONE = "Come back to me when you've completed your challenge.";
 const MASTER_NEXT_CLUE = "You've been given a new clue!";
 const CHATHAP1 = 567;
 const CHATHAP2 = 568;
+/** chatquiz1, as recorded for the refusal below (rsprox 1036 rev235, tick 1060). */
+const CHATQUIZ1 = 554;
+const REFUSAL = "That's nice, but.... I don't really need one of those.";
 let api;
 let core;
 // The transcript's completion message, kept from the last talk to him.
@@ -195,11 +198,35 @@ function listen(event) {
   else api.onCustomEvent(event, payload => performed(event, payload?.player, payload));
 }
 
+/** Every item a trail can be held as a clue scroll (its steps' clue items, all tiers). */
+let clueScrollIds = null;
+function isClueScroll(itemId) {
+  if (clueScrollIds === null) {
+    clueScrollIds = new Set();
+    for (const tier of require("./Tiers.TreasureTrails").TIERS) {
+      for (const step of Runtime.data(tier).steps) if (step.itemId != null) clueScrollIds.add(step.itemId);
+    }
+  }
+  return clueScrollIds.has(itemId);
+}
+
+/** Anything that is not a clue scroll shown to Sherlock gets his dismissal (rsprox 1036 tick 1060: a spade). */
+function useItemOnSherlock(event) {
+  if (event.handled) return;
+  const { player, itemId } = event;
+  const npcId = event.target?.getId?.() ?? event.npcId;
+  if (!player || npcId !== core.CacheDefinitions.getNpcId("sherlock")) return;
+  if (isClueScroll(itemId)) return;
+  event.handled = true;
+  Dialogue.play(player, npcId, [{ npc: REFUSAL, animation: CHATQUIZ1 }]);
+}
+
 module.exports = function attachSkills(pluginApi) {
   api = pluginApi;
   core = api.core;
   doneMessage = null;
   api.onBeforeNpcInteraction(talk);
+  api.onItemOnNpc(useItemOnSherlock);
   for (const event of new Set(Object.values(CHALLENGES).map(challenge => challenge.event))) listen(event);
 };
 

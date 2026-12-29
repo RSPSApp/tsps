@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Pandemonium",
+  "note": "2026-12-29, branch fix/pandemonium-tobias-postquest: after completing Pandemonium, Captain Tobias (real spawn captain_tobias 3644 at (3028, 3216, 0), resolving to 14978/14979) now plays his post-quest ferry talk (Transcript:Captain Tobias, 'standard-dialogue-after-completing-pandemonium') via a completion branch in the Pandemonium selectVariant, instead of the pre-quest trip offer the generic fallback played on main (probed at completion: pre-quest lines). Before completion he still makes the pre-quest offer (control test). The variant's Karamja-gloves price conditions are answered in the plugin (worn gloves quote 15 coins, tested with gloves 4 worn), and booking charges what the talk quotes: the Pandemonium drop-off is 30 coins even in gloves while Musa Point stays 15 in gloves (both amounts tested via the destination choice; the shared Port Sarim fare in PiratesTreasure now charges the route fare). Wiki transcript evidence only; the local capture database was grepped for his post-quest lines and contains none. The implement-dialogue-branches aspect stays rsprox-partial (no state change claimed). Verified by server/tests/pandemonium-tobias-postquest.test.cjs (real dispatch talks at the real spawn tile). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Pandemonium.Quest.js",
+    "server/plugins/quests/quests/PiratesTreasure.Quest.js",
+    "server/tests/pandemonium-tobias-postquest.test.cjs"
+  ]
+}

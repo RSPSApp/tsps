@@ -708,12 +708,13 @@ module.exports = function registerPiratesTreasureQuest(api) {
   }
 
   function sailFromPortSarimToPandemonium(player) {
-    sailFromPortSarim(player, PANDEMONIUM_LANDING, "the Pandemonium", "port-sarim-pandemonium");
+    // Tobias's post-Pandemonium quote: Musa Point is 15 coins in Karamja gloves, but the
+    // Pandemonium drop-off stays 30 either way (Transcript:Captain Tobias).
+    sailFromPortSarim(player, PANDEMONIUM_LANDING, "the Pandemonium", "port-sarim-pandemonium", FARE);
   }
 
-  function sailFromPortSarim(player, destination, port, route) {
+  function sailFromPortSarim(player, destination, port, route, fare = boatFare(player)) {
     if (sailing.has(player)) return;
-    const fare = boatFare(player);
     if (player.getInventory().getAmount(COINS_ITEM_ID) < fare) {
       player.sendMessage("You don't have enough coins to pay for passage.");
       return;

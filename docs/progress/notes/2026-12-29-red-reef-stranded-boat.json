@@ -1,5 +1,0 @@
-{
-  "item": "Quests/The Red Reef",
-  "note": "2026-12-29, branch fix/red-reef-stranded-boat: a boat left beside the Zenith goes back to its last port when its owner is taken ashore. A teleport and a dive are tested in red-reef-stranded-boat.test.cjs; a death has no case of its own and no rendered client was checked. This is a local safeguard, with no claim about live behaviour. Task statuses unchanged.",
-  "implementedIn": ["server/tests/red-reef-stranded-boat.test.cjs"]
-}

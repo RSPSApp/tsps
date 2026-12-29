@@ -1,0 +1,7 @@
+{
+  "item": "Economy, trading & banking/Banks & tabs",
+  "note": "2026-12-29, branch fix/bank-tables: Bank tables and the Bank buffalo open the bank. Verified by server/tests/bank-objects-open.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/bank-objects-open.test.cjs"
+  ]
+}

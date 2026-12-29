@@ -1991,6 +1991,8 @@ module.exports = function registerDesertTreasureII(api) {
       clone.__skipDefaultRespawn = true;
       clone.setMaxHitpoints?.(1);
       clone.setHitpoints?.(1);
+      // Hold the cover tile: clones are aggressive ranged attackers and would chase the player off the line.
+      clone.getMovementQueue?.()?.setBlockMovement?.(true);
       area.add(clone);
       api.core.World.getAddNPCQueue().push(clone);
       return clone;

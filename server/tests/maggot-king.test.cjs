@@ -632,3 +632,35 @@ test("Camping shutdown callback retires the run instead of saving it for a new e
       "no persisted Camping counter or login catch-up");
   } finally { Instance.sessionOf(owner)?.area.leave(owner, false); }
 });
+
+test("closing a session hides the boss health bar at once after a death or a teleport out", () => {
+  const events = [];
+  const emit = api.emitCustomEvent;
+  api.emitCustomEvent = (name, event) => {
+    if (name.startsWith("boss-hud:")) events.push([name, event]);
+    return emit(name, event);
+  };
+  const hidesOf = (owner) => events.filter(([name, event]) => name === "boss-hud:hide" && event.player === owner);
+  try {
+    // A teleport out or a death closes the session while the bar is still up.
+    const leaving = player(40, true);
+    assert.equal(Instance.enter(leaving), true);
+    advance(ENTRY_TICKS);
+    const leavingSession = Instance.sessionOf(leaving);
+    leavingSession.area.leave(leaving, false);
+    assert.equal(leavingSession.ended, true);
+    assert.deepEqual(hidesOf(leaving).map(([, event]) => [event.fade, event.afterTicks]), [[false, 0]], "cleared at once");
+
+    // Killed, then out before the four-tick death fade has run.
+    const killed = player(41, true);
+    assert.equal(Instance.enter(killed), true);
+    advance(ENTRY_TICKS);
+    const killedSession = Instance.sessionOf(killed);
+    Instance.onBossDeath({ npc: killedSession.boss, killer: killed });
+    killedSession.area.leave(killed, false);
+    advance(8);
+    assert.deepEqual(hidesOf(killed).map(([, event]) => [event.fade, event.afterTicks]), [[false, 0]], "one hide, not the cancelled fade");
+  } finally {
+    api.emitCustomEvent = emit;
+  }
+});

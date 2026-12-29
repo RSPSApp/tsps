@@ -1,5 +1,0 @@
-{
-  "item": "Quests/The Ribbiting Tale of a Lily Pad Labour Dispute",
-  "note": "2026-12-29, branch fix/ribbiting-hop-lost-line: a hop-off line closed without continuing opens again, so the player is not held in the cutscene until logout. Tested in ribbiting-tale-hop-off.test.cjs; not checked in a rendered client. Task statuses unchanged.",
-  "implementedIn": ["server/tests/ribbiting-tale-hop-off.test.cjs"]
-}

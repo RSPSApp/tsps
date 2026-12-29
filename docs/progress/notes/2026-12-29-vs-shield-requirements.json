@@ -1,0 +1,8 @@
+{
+  "item": "Armour & jewellery/Melee armour",
+  "note": "2026-12-29: V's shield now carries both Wiki wield requirements in item-gameplay.json (40 Defence and 60 Slayer); the entry only had the Defence requirement, so the Slayer requirement was never enforced. Matched by item id (Wiki version id 24266). Verified by server/tests/vs-shield-requirements.test.cjs through the real equip path (refused at 39 Defence and at 59 Slayer, equips at 40/60). Wiki-verified requirements data; no RSProx capture of the numbers.",
+  "implementedIn": [
+    "server/data/definitions/item-gameplay.json",
+    "server/tests/vs-shield-requirements.test.cjs"
+  ]
+}

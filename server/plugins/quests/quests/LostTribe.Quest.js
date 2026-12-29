@@ -143,6 +143,7 @@ module.exports = function registerLostTribeQuest(api) {
   const SIGMUND_LEAVING_DESPAWN_TICKS = 15;
   const SIGMUND_LEAVING_TICKS = 30;
   const DUKE_HORACIO_ID = NpcIdentifiers.DUKE_HORACIO; // 815
+  const NARDOK_ID = NpcIdentifiers.NARDOK; // 996, the Dorgeshuun company store keeper
   const DONIE_IDS = new Set([NpcIdentifiers.DONIE, NpcIdentifiers.GEE]); // 921, 6816
   const RELDO_IDS = new Set([NpcIdentifiers.RELDO, NpcIdentifiers.RELDO_2]); // 4242/4243
   const GENERAL_IDS = new Set([
@@ -688,6 +689,15 @@ module.exports = function registerLostTribeQuest(api) {
       return true;
     }
     return false;
+  }
+
+  /** Nardok sells to the surface-dweller only once the tribe is at peace: his after-quest pitch (rsprox 3187 ticks 1677-1679). */
+  function talkNardok(event) {
+    const { player, npcId } = event;
+    if (npcId !== NARDOK_ID) return false;
+    if (quest.getStage(player) < STAGE_COMPLETE) return false;
+    playVariant(player, npcId, "after-the-lost-tribe");
+    return true;
   }
 
   /** The Goblin Bow by Mistag starts his friendly greeting; the Goblin Salute scares him. */
@@ -1480,6 +1490,7 @@ module.exports = function registerLostTribeQuest(api) {
   api.onNpcInteraction("General Bentnoze", { "Talk-to": talkGenerals });
   api.onNpcInteraction("General Wartface", { "Talk-to": talkGenerals });
   api.onNpcInteraction("Mistag", { "Talk-to": talkMistag });
+  api.onNpcInteraction("Nardok", { "Talk-to": talkNardok });
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemAction("Goblin symbol book", { Read: readSymbolBook });
   api.onInterfaceActionClick(turnSymbolBookPage);

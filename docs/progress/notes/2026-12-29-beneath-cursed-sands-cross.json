@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Beneath Cursed Sands",
-  "note": "2026-12-29, branch fix/beneath-cursed-sands-cross: the first stepping stone can be crossed without asking Zahur again. Verified by server/tests/beneath-cursed-sands-capture.test.cjs; no rendered client was checked. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/beneath-cursed-sands-capture.test.cjs"
-  ]
-}

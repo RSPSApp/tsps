@@ -2793,7 +2793,7 @@ module.exports = function registerSongOfTheElves(api) {
       for (const npc of state.essylltAdds ?? []) api.removeNpc(npc);
       state.essylltAdds?.clear();
     }
-    const boss = api.spawnNpc({ id: NpcIdentifiers.ESSYLLT_5, x: 2448, y: 6118, z: 0, wanderRadius: 0,
+    const boss = api.spawnNpc({ id: NpcIdentifiers.ESSYLLT_5, x: 2454, y: 6092, z: 0, wanderRadius: 0,
       owner: player, ownerOnly: true });
     if (!boss) {
       player.sendMessage("Essyllt could not be reached in the chaos. Speak to Elena to draw him out again.");

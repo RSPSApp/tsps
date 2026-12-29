@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Fishing",
+  "note": "2026-12-29: the spirit angler outfit now carries its Wiki wield requirement in item-gameplay.json (35 Fishing on the headband, top, waders and boots); the entries had none, so anyone could wear it. Matched by item id (Wiki version ids 25592, 25594, 25596, 25598). Verified by server/tests/spirit-angler-requirements.test.cjs through the real equip path (refused at 34 Fishing, equips at 35). Wiki-verified requirements data; no RSProx capture of the numbers.",
+  "implementedIn": [
+    "server/data/definitions/item-gameplay.json",
+    "server/tests/spirit-angler-requirements.test.cjs"
+  ]
+}

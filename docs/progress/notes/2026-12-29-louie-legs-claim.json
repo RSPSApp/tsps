@@ -1,0 +1,18 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-29, branch fix/louie-legs-claim: Talk-to Louie Legs with an acorn and bones in the pack (and pack space for both pieces) now plays his corrupted-legwear claim: he takes the acorn and the bones and gives corrupted platelegs and a corrupted plateskirt together, instead of the shop talk. Without the ingredients, or without room for both pieces, Talk-to keeps the ordinary shop talk and nothing is taken. The set was introduced during the 2016 Christmas corrupt cluefest and remains obtainable this way (Wiki: Corrupted platelegs). Verified by server/tests/louie-legs-claim.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/LouieLegs.plugin.js",
+    "server/tests/louie-legs-claim.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "wiki-verified",
+        "rsprox": [],
+        "notes": "Wiki transcript (Transcript:Louie Legs, Claiming Corrupted Platelegs/Plateskirt) and Wiki: Corrupted platelegs (\"bring an acorn and bones to Louie Legs\"; \"The corrupted plateskirt will also be obtained at the same time\"). No local capture contains the exchange lines (all capture directories grepped for \"special secret\", \"acorn and the bones\" and \"mysterious legwear\")."
+      }
+    ]
+  }
+}

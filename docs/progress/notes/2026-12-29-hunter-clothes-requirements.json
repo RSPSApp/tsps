@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Hunter",
+  "note": "2026-12-29: Hunter camouflage gear and the strung rabbit foot now carry their Wiki wield requirements in item-gameplay.json (jungle camo top/legs 4 Hunter, desert camo top/legs 10 Hunter, strung rabbit foot 24 Hunter); the entries had none, so anyone could wear them. Matched by item id (Wiki version ids 10057, 10059, 10061, 10063, 10132). Verified by server/tests/hunter-clothes-requirements.test.cjs through the real equip path (refused below the level, equips at it). Wiki-verified requirements data; no RSProx capture of the numbers.",
+  "implementedIn": [
+    "server/data/definitions/item-gameplay.json",
+    "server/tests/hunter-clothes-requirements.test.cjs"
+  ]
+}

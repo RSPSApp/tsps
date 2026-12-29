@@ -143,6 +143,7 @@ function register(api, common) {
     CAMP_GUARDS: [NPC.TYRAS_GUARD, NPC.CAMP_GUARD],
     LAZY_GUARD: [NPC.LAZY_GUARD, 8762],
     CHEMIST: [NPC.CHEMIST],
+    QUARTERMASTER: [NPC.QUARTERMASTER],
     ARIANWYN: [NPC.ARIANWYN, 8865, 8866, 8867, 8868, 9014, 9248],
   });
   const GROUP = new Map();
@@ -280,6 +281,10 @@ function register(api, common) {
         // t4378 at stage 11; Ours before it: his own page has only the after-Song-of-the-Elves line.
         return s >= STAGE.STARTED ? regicide(V.BRIBE) : null;
       case "CHEMIST": return s === STAGE.BOOK ? regicide(V.CHEMIST) : null;
+      // After the quest his camp talk is the finished-regicide variant (Transcript:Quartermaster,
+      // "standard-dialogue-after-finishing-regicide"), not the before-stocked one.
+      case "QUARTERMASTER": return s >= STAGE.COMPLETE
+        ? { page: "Quartermaster", variant: "standard-dialogue-after-finishing-regicide" } : null;
       case "ARIANWYN": return s === STAGE.SCROLL ? regicide(V.ARIANWYN) : null;
       default: return null;
     }

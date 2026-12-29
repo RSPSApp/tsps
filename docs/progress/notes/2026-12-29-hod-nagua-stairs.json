@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Heart of Darkness",
-  "note": "2026-12-29, branch fix/hod-nagua-stairs: taking the ruins stairs again at that stage resumes the Nagua scene instead of skipping it. Verified by server/tests/heart-of-darkness-recorded-lines.test.cjs; no rendered client was checked. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/heart-of-darkness-recorded-lines.test.cjs"
-  ]
-}

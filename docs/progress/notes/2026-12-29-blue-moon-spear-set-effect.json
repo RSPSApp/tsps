@@ -1,5 +1,0 @@
-{
-  "item": "Bosses/Moons of Peril",
-  "note": "2026-12-29, branch fix/blue-moon-spear-set-effect: The combat tab shows the Set Effect button with a Blue Moon spear wielded, so Frostweaver can be switched on. Verified by server/tests/frostweaver-set-effect.test.cjs. Task statuses unchanged.",
-  "implementedIn": ["server/tests/frostweaver-set-effect.test.cjs"]
-}

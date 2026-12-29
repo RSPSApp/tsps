@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Fremennik Exiles",
-  "note": "2026-12-29, branch fix/bardur-postquest-talk: after completing The Fremennik Exiles, Bardur now plays his post-quest apology talk (Transcript:Bardur, 'after-completing-the-fremennik-exiles': sorry for how he acted while the player was exiled), selected when the quest stage is complete. Before this, his variant selection returned null after the market stage and the generic fallback played his hostile pre-Trials outerlander talk. Wiki transcript evidence only; no recording of this talk was found, and the item-on-Bardur post-quest variant is not claimed. Verified by server/tests/fremennik-exiles-bardur-postquest.test.cjs (real dispatch talk). Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TheFremennikExiles.Quest.js",
-    "server/tests/fremennik-exiles-bardur-postquest.test.cjs"
-  ]
-}

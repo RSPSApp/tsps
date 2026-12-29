@@ -1,5 +1,0 @@
-{
-  "item": "Quests/A Porcine of Interest",
-  "note": "2026-12-29, branch fix/porcine-spare-goggles: Spria replaces lost reinforced goggles after the Sourhog is dead, so the cave can be entered again for the foot. Tested at stages 6 and 7 in porcine-of-interest-item-boxes.test.cjs; the cave return itself and a rendered client were not checked. Task statuses unchanged.",
-  "implementedIn": ["server/tests/porcine-of-interest-item-boxes.test.cjs"]
-}

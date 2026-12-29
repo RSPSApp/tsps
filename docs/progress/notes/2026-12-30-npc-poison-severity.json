@@ -1,9 +1,0 @@
-{
-  "item": "Combat, prayers & spellbooks/Status effects",
-  "note": "2026-12-30, branch fix/npc-poison-severity: listed poisonous monsters now start their poison at the starting damage their OSRS Wiki page gives for their id (for example cave slime 3, cave crawler 8, Scorpia 20) instead of the same default 6. Venom, unlisted monsters and a boss plugin's own poison are unchanged. Verified by server/tests/npc-poison-severity.test.cjs. No rendered client was checked. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/combat/NpcPoison.plugin.js",
-    "server/plugins/combat/data/npc-poison.json",
-    "server/tests/npc-poison-severity.test.cjs"
-  ]
-}

@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Barbarian Assault",
-  "note": "2026-12-27: a Penance Runner that reaches the cave in the south escapes. The cave can't be walked on, so runners came to a stand two tiles from its middle and stayed there: nobody was told, no points were lost and the wave could not end until something else killed them. A defender's bait lies until it is eaten: it went from sight after 300 ticks while its tile still refused new bait. Checked by server/tests/barbarian-assault.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/barbarianassault/Match.BarbarianAssault.js",
-    "server/tests/barbarian-assault.test.cjs"
-  ]
-}

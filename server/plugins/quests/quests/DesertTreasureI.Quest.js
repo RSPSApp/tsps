@@ -477,7 +477,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   // registered at the end of this file.
   const questRef = { getStage: (player) => quest.getStage(player) };
   const dt1 = require("../dt1/Common.DesertTreasureI")(api);
-  const mirrors = require("../dt1/Mirrors.DesertTreasureI")(api, { quest: questRef, stageMirrors: STAGE_MIRRORS });
+  const mirrors = require("../dt1/Mirrors.DesertTreasureI")(api, { quest: questRef, stageMirrors: STAGE_MIRRORS, spent: (player) => questRef.getStage(player) >= STAGE_PLACING });
   const smokeDungeon = require("../dt1/SmokeDungeon.DesertTreasureI")(api, {
     quest: questRef,
     stageHunt: STAGE_HUNT,

@@ -18,7 +18,7 @@
  */
 const { died } = require("../../world/Landing");
 
-module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirrors }) {
+module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirrors, spent }) {
   const { Location, Animation, ObjectIdentifiers, Projectile, Sound } = api.core;
   const common = require("./Common.DesertTreasureI")(api);
   const { later, fade, closeFade } = common;
@@ -43,7 +43,9 @@ module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirror
     [ObjectIdentifiers.MYSTICAL_MIRROR_4, { view: [2839, 3733], move: [2827, 3739, 1000], look: [2839, 3737, 100] }],
   ]);
   // Each mirror is a multiloc (varbit 392) whose root, one id below, is the cactus.
-  for (const [id, view] of [...VIEWS]) VIEWS.set(id - 1, view);
+   for (const [id, view] of [...VIEWS]) VIEWS.set(id - 1, view);
+   // Whether every diamond is earned, from the quest plugin: once they are, the spells have
+   // faded (rsprox 3199 t8049, with all four warriors dead).
 
   /** Players looking into a mirror: where they stood and what to put back. */
   const looking = new Map();
@@ -55,6 +57,10 @@ module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirror
   function lookIntoMirror({ player, objectId, object }) {
     const view = viewFor(objectId);
     if (!view || quest.getStage(player) < stageMirrors) return false;
+    if (spent?.(player)) {
+      player.sendMessage("The spell seems to have faded from this mirror.");
+      return true;
+    }
     if (looking.has(player)) return true;
     // A teleport or a death holds the player already, and lets go of them during the view.
     if (player.isTeleportingReturn?.() || player.getHitpoints?.() <= 0) return true;

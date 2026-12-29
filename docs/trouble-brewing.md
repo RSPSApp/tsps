@@ -25,7 +25,8 @@ Each team's base has a water pump (`brew_water_pump`, loc 15936): blue at 3807,2
 - Bowl on the pump: "That bowl is too small to hold a useful amount of water, try a bucket
   instead." and nothing changes.
 - Ours: the other team's pump does nothing (not captured), like the other team stations.
-- Ours: the watering hole still fills every bucket at once (not captured).
+- The watering hole on the middle island (loc 15935) fills only the bucket used on it, one a click (Wiki). Ours: it has the
+  pump's animation, sound and message, as no recording of it was found.
 
 Your own team's bucket goes on to `plugins/world/WaterSources.plugin.js`, which fills every
 water source this way; Trouble Brewing claims the pump only to refuse a bowl or the other team.

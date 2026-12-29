@@ -14,7 +14,7 @@ const deadline = Date.now() + 10000;
 })();`;
 
 /** For fixtures that start every plugin. Never open live persistence or bind a shared TCP port. */
-module.exports = function isolatedPluginRuntime(name) {
+module.exports = function isolatedPluginRuntime(name, options = {}) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), `tsps-${name}-`));
   const databasePath = path.join(directory, 'players.sqlite');
   process.env.PLAYER_SAVE_DATABASE_PATH = databasePath;
@@ -23,11 +23,12 @@ module.exports = function isolatedPluginRuntime(name) {
   process.env.TSPS_CLANS_FILE = path.join(directory, 'clans.json');
   process.env.TSPS_WORLD_ADMIN_SOCKET = path.join(directory, 'admin.sock');
   process.env.WORLD_ADMIN_TOKEN = crypto.randomBytes(32).toString('hex');
-  // Every other env-configured persistent store startup may open or migrate, pointed at this
-  // fixture's disposable directory unless the caller already set the env (its own temp path).
-  // Stores with no env override still default under data/saves and are untouched here.
+  // Every other env-configured persistent store startup may open or migrate also points at this
+  // fixture's disposable directory, unconditionally: an inherited configured path from the test
+  // launcher must never be opened or rewritten by a fixture. A caller that needs its own store
+  // file passes it explicitly via `options.stores` (env name -> path); inherited env is not
+  // honoured. Stores with no env override still default under data/saves and are untouched here.
   const stores = {
-    TSPS_CLANS_FILE: 'clans.json',
     TSPS_GROUPS_FILE: 'groups.json',
     TSPS_GROUP_STORAGE_FILE: 'group-storage.json',
     TSPS_GROUP_IRONMAN_FILE: 'group-ironman.json',
@@ -37,9 +38,12 @@ module.exports = function isolatedPluginRuntime(name) {
     TSPS_DISPLAY_NAMES_FILE: 'display-names.json',
   };
   for (const [env, file] of Object.entries(stores)) {
-    if (!process.env[env]) process.env[env] = path.join(directory, file);
+    process.env[env] = path.join(directory, file);
   }
-  if (!process.env.TSPS_PARTY_ROOM_DIR) process.env.TSPS_PARTY_ROOM_DIR = directory;
+  process.env.TSPS_PARTY_ROOM_DIR = directory;
+  for (const [env, value] of Object.entries(options.stores ?? {})) {
+    process.env[env] = value;
+  }
   const ownPersistence = () => {
     const constants = require.cache[path.resolve(__dirname, '../../dist/game/GameConstants.js')]?.exports.GameConstants;
     const persistence = constants?.PLAYER_PERSISTENCE;

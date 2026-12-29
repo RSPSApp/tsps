@@ -1,6 +1,6 @@
 {
   "item": "World, NPCs & transport/NPC dialogue",
-  "note": "2026-12-28, branch fix/jonny-talk-refusal: at Shield of Arrav's gang-task stage, Talk-to on Jonny the Beard (5213 and its 14138/14139 forms) is refused with the game message \"Jonny the Beard is not interested in talking.\" and no dialogue opens (rsprox 1663, rev 226, tick 44440, player at varp 145 = 3). At other stages his standard dialogue plays as before. Verified: see PR. Task statuses are unchanged.",
+  "note": "2026-12-28, branch fix/jonny-talk-refusal: while Shield of Arrav varp 145 is 3, Talk-to on Jonny the Beard (5213 and its 14138/14139 forms) is refused with the game message \"Jonny the Beard is not interested in talking.\" and no dialogue opens (rsprox 1663, rev 226: click at tick 7537, refusal at tick 7540; that player's varp 145 is 3 and varp 146 is 4). The guard is on the client varp TSPS sends for 145, not the internal quest stage: TSPS's Shield sync sends 8 for the Phoenix gang task (internal stage 3), where his standard dialogue plays instead. Verified: see PR. Task statuses are unchanged.",
   "parity": {
     "aspects": [
       {
@@ -15,13 +15,13 @@
             "worldActivity": "normal world",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Talk-to on Jonny the beard (5213) at the Shield of Arrav gang-task stage (varp 145 = 3) is refused with the game message \"Jonny the Beard is not interested in talking.\" (tick 44440); no dialogue opens."
+              "Talk-to on Jonny the beard (5213) with Shield of Arrav varp 145 = 3 (and varp 146 = 4): click at tick 7537, refused with the game message \"Jonny the Beard is not interested in talking.\" at tick 7540; no dialogue opens."
             ]
           }
         ],
-        "notes": "Jonny the Beard's gang-task Talk-to refusal is a game message, scoped to Shield of Arrav stage 3 (rsprox 1663).",
+        "notes": "Jonny the Beard's Talk-to refusal is scoped to client varp 145 = 3 exactly as recorded in rsprox 1663; TSPS's internal stage 3 (Phoenix gang task) sends varp 145 = 8 and keeps his standard dialogue.",
         "uncovered": [
-          "Jonny Talk-to at Shield stages other than the gang task is not in recording 1663; it keeps the standard dialogue box there."
+          "Jonny Talk-to at other varp 145 values is not in recording 1663; it keeps the standard dialogue box there."
         ]
       }
     ]

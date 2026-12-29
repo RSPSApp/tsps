@@ -18,7 +18,7 @@ const DARKNESS_SWARM_MESSAGE = "Tiny biting insects swarm all over you!";
 
 // OSRS Wiki Light sources table, lit variants only. Carried sources light a dark area from
 // the inventory (or equipped); worn lamps only work while equipped. The Firemaking cape (and
-// the max capes that keep its perk) works from either, asked of the Skillcapes plugin.
+// the ordinary max cape) works from either.
 const CARRIED_LIGHT_SOURCE_IDS = new Set([
   // OSRS Wiki, Kandarin headgear 1: "When worn or in the player's inventory: Functions as a
   // light source". Every tier; it is also kept on Drop as the last light (Wiki changes, 18 May 2017).
@@ -44,8 +44,8 @@ const CARRIED_LIGHT_SOURCE_IDS = new Set([
   ItemIds.MINING_HELMET, // lit mining helmet (OSRS Wiki, Mining helmet: it needn't be worn for its light)
 ]);
 
-/** The capes the table lists. They light through the Skillcapes plugin's perk, so only isLightSource needs them. */
-const CAPE_LIGHT_SOURCE_IDS = new Set([ItemIds.FIREMAKING_CAPE, ItemIds.FIREMAKING_CAPE_T_, ItemIds.MAX_CAPE]);
+/** The capes on the Light sources table, including the ordinary worn max cape. */
+const CAPE_LIGHT_SOURCE_IDS = new Set([ItemIds.FIREMAKING_CAPE, ItemIds.FIREMAKING_CAPE_T_, ItemIds.MAX_CAPE, ItemIds.MAX_CAPE_3]);
 
 const EQUIPPED_LIGHT_SOURCE_IDS = new Set([
   // Charged abyssal lanterns (every log colour/type; unlit 26822 has no light).
@@ -118,7 +118,7 @@ const SOPHANEM_DUNGEON_BOUNDS = [
  * How lit a dark area is: each light source's brightness (Wiki, Light sources: "There are three levels
  * of brightness, and these will stack (for example, the brightness of three candles is equivalent to
  * the brightness of one bullseye lantern)... a brightness level above three makes no difference"),
- * per carried or worn copy. The Firemaking cape (and the capes with its perk) and a built Fire of
+ * per carried or worn copy. The Firemaking cape, the ordinary max cape and a built Fire of
  * Eternal Light are 3.
  */
 const BRIGHTNESS = new Map([
@@ -171,15 +171,14 @@ function containerHasLightSource(container, ids, excludedItem) {
   return false;
 }
 
-function carriesFiremakingCape(player, excludedInventoryItem) {
-  const request = { player, skill: "FIREMAKING", inventory: true, except: excludedInventoryItem, result: false };
-  pluginApi?.emitCustomEvent("skillcape:has-perk", request);
-  return request.result === true;
+function carriesLightCape(player, excludedInventoryItem) {
+  return containerHasLightSource(player?.getInventory?.(), CAPE_LIGHT_SOURCE_IDS, excludedInventoryItem)
+    || containerHasLightSource(player?.getEquipment?.(), CAPE_LIGHT_SOURCE_IDS);
 }
 
 /** The summed brightness of what the player carries and wears, at most 3. */
 function brightness(player, excludedInventoryItem) {
-  if (carriesFiremakingCape(player, excludedInventoryItem)) return FULL_BRIGHTNESS;
+  if (carriesLightCape(player, excludedInventoryItem)) return FULL_BRIGHTNESS;
   let total = 0;
   const count = (container, ids, excluded) => {
     for (const item of container?.getItems?.() ?? []) {
@@ -194,7 +193,7 @@ function brightness(player, excludedInventoryItem) {
 }
 
 function hasLightSource(player, excludedInventoryItem) {
-  if (containerHasLightSource(player?.getInventory?.(), CARRIED_LIGHT_SOURCE_IDS, excludedInventoryItem) || carriesFiremakingCape(player, excludedInventoryItem)) {
+  if (containerHasLightSource(player?.getInventory?.(), CARRIED_LIGHT_SOURCE_IDS, excludedInventoryItem) || carriesLightCape(player, excludedInventoryItem)) {
     return true;
   }
   const equipment = player?.getEquipment?.();

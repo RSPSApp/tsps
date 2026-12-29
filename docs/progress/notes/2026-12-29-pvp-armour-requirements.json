@@ -1,8 +1,0 @@
-{
-  "item": "Minigames/Bounty Hunter",
-  "note": "2026-12-29: PvP (Bounty Hunter) gear wield requirements corrected to the Wiki infobox values in item-gameplay.json: Vesta's spear/longsword and Statius's warhammer require 75 Attack (warhammer 75 Strength), Morrigan's thrown weapons 75 Ranged, every PvP armour piece 78 Defence (the entries carried 78 in the wrong skill or Defence 20, so almost anyone could equip them), and Zuriel's staff 30 Attack and 75 Magic. Verified by server/tests/pvp-armour-requirements.test.cjs through the real equip path (refused below the level, equips at it). Wiki-verified requirements data; no RSProx capture of the numbers.",
-  "implementedIn": [
-    "server/data/definitions/item-gameplay.json",
-    "server/tests/pvp-armour-requirements.test.cjs"
-  ]
-}

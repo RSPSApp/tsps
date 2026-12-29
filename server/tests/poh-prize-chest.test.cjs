@@ -5,6 +5,7 @@
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
+process.env.TSPS_CLANS_FILE = path.join(require("./helpers/isolated-plugin-runtime.cjs")("poh-prize-chest"), "clans.json");
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
@@ -192,10 +193,10 @@ function gamesHouse(owner) {
   assert.ok(object);
   return { house, furniture, object };
 }
-function shootAt(f, scene) {
+function shootAt(f, scene, action = "throw-at") {
   const object = scene.object, at = object.getLocation(), id = object.getId();
   const definition = core.ObjectDefinition.forPlayer(id, f.p) ?? core.ObjectDefinition.forId(id);
-  const option = definition.getInteractions().findIndex(action => action?.toLowerCase() === "throw-at");
+  const option = definition.getInteractions().findIndex(entry => entry?.toLowerCase() === action);
   assert.notEqual(option, -1);
   const location = { x: at.getX(), y: at.getY(), z: at.getZ() };
   f.p.moveTo(new core.Location(location.x - 1, location.y, location.z));
@@ -363,6 +364,40 @@ test("a game given up on one dartboard keeps the prize offered on the other", as
   for (let shot = 1; shot < 10; shot++) { shootAt(owner, a); gameTicks(3); }
   assert.ok(owner.strings.some(value => value.text === "Winner!"));
   assert.ok(owner.messages.includes("A little key appears in your pack!"));
+});
+
+test("throwing a dart plays synth 2696 on the throw tick (rsprox-2758 t753)", async t => {
+  const owner = gamesActor(t), scene = gamesHouse(owner);
+  const sounds = [];
+  const sender = owner.p.getPacketSender(), sendSound = sender.sendSound.bind(sender);
+  t.mock.method(sender, "sendSound", (id) => { sounds.push(id); return sendSound(id); });
+  equipDarts(owner);
+  shootAt(owner, scene); await chooseGamePrompt(owner, "No"); gameTicks(1);
+  assert.ok(sounds.includes(2696), `dart throw sound 2696 sent (got ${JSON.stringify(sounds)})`);
+});
+
+test("shooting at the archery target plays synth 2693 on the throw tick (rsprox-2760 t423)", async t => {
+  const owner = gamesActor(t);
+  const Instance = require("../plugins/skills/construction/Instance.Construction");
+  const save = Instance.createDefaultHouseSave();
+  save.rooms[1][4][6] = { roomKey: "GAMES_ROOM", rotation: 0, furniture: { RANGING_GAME: "ARCHERY_TARGET", PRIZE_CHEST: "OAK_PRIZE_CHEST" } };
+  owner.p.setAttribute("construction:house", save);
+  assert.equal(House.enterHouse(owner.p, false), true);
+  const house = House.houseFor(owner.p);
+  const furniture = house.furnitureEntries().find(entry => entry.furniture.buildableKey === "ARCHERY_TARGET")?.furniture;
+  assert.ok(furniture, "the archery target is built");
+  const object = house.furnitureObjects.find(candidate => {
+    const loc = candidate.getLocation();
+    return house.getFurnitureAt({ x: loc.getX(), y: loc.getY(), z: loc.getZ() }, candidate.getId(), candidate.getType()) === furniture;
+  });
+  assert.ok(object);
+  const sounds = [];
+  const sender = owner.p.getPacketSender(), sendSound = sender.sendSound.bind(sender);
+  t.mock.method(sender, "sendSound", (id) => { sounds.push(id); return sendSound(id); });
+  owner.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.CacheDefinitions.getObjId("shortbow"), 1));
+  owner.p.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(core.CacheDefinitions.getObjId("bronze_arrow"), 10));
+  shootAt(owner, { house, object }, "shoot-at"); gameTicks(1); // no prize on this house: the shot fires without the offer prompt
+  assert.ok(sounds.includes(2693), `arrow loose sound 2693 sent (got ${JSON.stringify(sounds)})`);
 });
 
 test("winning on the other dartboard does not take the key for the prize's board", async t => {

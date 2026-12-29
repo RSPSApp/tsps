@@ -1,6 +1,6 @@
 {
   "item": "Quests/The Dig Site",
-  "note": "2026-12-29, branch fix/digsite-sample-chest: the broken sample chest (2380) in the Digsite house now hints on Search and gives the cracked rock sample on Open, swapping to the generic open chest (378) whose Search and Shut already worked (rsprox 3231 t4951 and t4984-4986). Verified by server/tests/dig-site-quest.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-29, branch fix/digsite-sample-chest: the broken sample chest (2380) in the Digsite house now hints on Search and gives the cracked rock sample on Open, swapping to the generic open chest (378) whose Search and Shut already worked; the first swap is registered with LocRevert so the spot reverts to the broken chest (rsprox 3231 t4951, t4984-4986, shut t5249, reverted t5548). Verified by server/tests/dig-site-quest.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/digsite/Chemicals.DigSite.js",
     "server/tests/dig-site-quest.test.cjs"
@@ -25,9 +25,8 @@
             "excerptRef": "https://rsprox.net/download/3231"
           }
         ],
-        "notes": "The sample is given once (already owned, held or banked, it is not given again; ours where unrecorded). A full pack refuses before opening (ours). The open chest's later revert to shut is not timed here.",
+        "notes": "The sample is given once (already owned, held or banked, it is not given again; ours where unrecorded). A full pack refuses before opening (ours). The first swap is registered with LocRevert like the household chests: shut as 375 or left open, the spot reverts to 2380 after 299 ticks (rsprox 3231: 375 at t5249, 2380 again at t5548).",
         "uncovered": [
-          "Re-opening after Shut, and the open chest's revert-to-shut timing: recorded clicks exist (t4991-5001, shut back by t~5000+) but the revert interval is not established.",
           "Full-pack and already-owned-sample openings: no recording found."
         ]
       }

@@ -633,6 +633,19 @@ test("the broken sample chest hints on Search and gives the rock sample on Open 
   assert.deepEqual(sounds, [58]);
   assert.equal(count(f, I.CRACKED_SAMPLE), 1);
   assert.equal(f.player.getDialogueManager().getCurrent()?.getText?.(), "You find a rock sample.");
+
+  // Shut it (generic chest), let the revert run out: the spot is the broken chest again
+  // (rsprox 3231: 375 shut at t5249, 2380 back at t5548), so the next player gets the hint.
+  clickLoc(f, 378, at.getX(), at.getY(), "Shut", sample(378));
+  for (let i = 0; i < 12 && !sample(375); i++) cycle();
+  assert.ok(sample(375), "shut to the generic closed chest");
+  for (let i = 0; i < 310 && !sample(2380); i++) cycle();
+  assert.ok(sample(2380), "reverted to the broken sample chest, not left as an ordinary chest");
+  const second = actor(t, 6);
+  second.player.setLocation(new core.Location(3366, 3338, 0));
+  clickLoc(second, 2380, at.getX(), at.getY(), "Search", sample(2380));
+  for (let i = 0; i < 12 && !second.messages.includes("Perhaps I'd better open it!"); i++) cycle();
+  assert.ok(second.messages.includes("Perhaps I'd better open it!"), second.messages.join(" / "));
 });
 
 test("a chest key removed during the queued approach cannot unlock the chemical chest", async (t) => {

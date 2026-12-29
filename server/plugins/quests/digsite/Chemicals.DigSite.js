@@ -3,6 +3,7 @@
  * and what happens to anyone who drops one.
  */
 const S = require("./State.DigSite");
+const LocRevert = require("../../objects/LocRevert");
 
 const { STAGE, PAGE } = S;
 
@@ -100,8 +101,15 @@ function openSampleChest({ player, object, objectId }) {
     player.performAnimation(new S.shared.core.Animation(SAMPLE_OPEN_ANIMATION));
     player.getPacketSender().sendSound(SAMPLE_OPEN_SOUND, 1, 0);
     S.work(player, 1, () => {
-      if (!S.shared.core.MapObjects.get(object.getId(), object.getLocation())) return;
-      replaceChest(SAMPLE_CHEST_SHUT_ID, SAMPLE_CHEST_OPEN_ID, object.getLocation().clone());
+      const at = object.getLocation().clone();
+      const current = S.shared.core.MapObjects.get(SAMPLE_CHEST_SHUT_ID, at);
+      if (!current) return;
+      // Registered with LocRevert like the household chests: unshut, the spot goes back to the
+      // broken chest after 299 ticks (rsprox 3231: shut as 375 at t5249, 2380 again at t5548).
+      const next = new S.shared.core.GameObject(SAMPLE_CHEST_OPEN_ID, at.clone(), current.getType(), current.getFace(), current.getPrivateArea() ?? null);
+      S.shared.core.ObjectManager.deregister(current, true);
+      S.shared.core.ObjectManager.register(next, true);
+      LocRevert.swapped(S.shared.core, current, next);
       if (!S.owned(player, I.CRACKED_SAMPLE)) {
         player.getInventory().adds(I.CRACKED_SAMPLE, 1);
         S.dialogue(player, S.itemBox(I.CRACKED_SAMPLE, "You find a rock sample."));

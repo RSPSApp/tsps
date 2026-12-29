@@ -1303,6 +1303,15 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
       case "UPl9kU": // recovering a lost tome from Ivan (none after a completion without experience)
         if (tomeLost(player)) give(player, TOME_ITEM_ID, 1);
         return;
+      case "4aL_8b": // Mordan hands you a severed leg (after Blood Moon Rises)
+        if (!MORDAN_IDS.has(event.npcId)) return;
+        if (freeSlots(player) < 1) {
+          player.sendMessage("You don't have enough inventory space.");
+          event.end = true;
+          return;
+        }
+        give(player, ItemIdentifiers.SEVERED_LEG_2, 1); // 24792
+        return;
       case "ZoWCuH": // Ivan's post-Sins Drakan's medallion reclaim interface
       case "R8U1L0":
         if (!IVAN_IDS.has(event.npcId) || !quest.isComplete(player)) return;
@@ -1750,6 +1759,9 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
 
   function mordanChoice(player) {
     const stage = quest.getStage(player);
+    if (stage >= STAGE.COMPLETE && questComplete(player, BLOOD_MOON_KEY)) {
+      return { page: "Mordan Nikazsi", variant: "after-completion-of-the-blood-moon-rises" };
+    }
     if (stage < STAGE.DARKMEYER || stage >= STAGE.COMPLETE) return null;
     const talk = "the-branches-of-darkmeyer-infiltrating-darkmeyer-talking-to-mordan";
     if (stage < STAGE.DESMODUS_TASK) return `${talk}-before-talking-to-desmodus`;
@@ -1781,6 +1793,8 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     if (!choice) return false;
     if (choice.run) {
       choice.run(player);
+    } else if (choice.page) {
+      startTranscript(api, player, npcId, choice.page, choice.variant, undefined, event.npc);
     } else if (choice.say) {
       say(player, npcId, choice.say);
     } else if (choice.from) {

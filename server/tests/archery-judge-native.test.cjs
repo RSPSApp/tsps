@@ -122,6 +122,70 @@ test('a full pack whose only bronze arrows are a preset stack is refused before 
   assert.equal(Session.sessionOf(f.player), null, 'no round started');
 });
 
+test('mid-round, lost arrows can be bought back from the judge for a flat 100 coins', async (t) => {
+  const f = harness(t);
+  const inventory = f.player.getInventory();
+  await talk(f);
+  await f.choose("Sure, I'll give it a go.");
+  await f.finish();
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), 800);
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.BRONZE_ARROW), 10);
+
+  // Lose three of the judge's arrows: the buy option appears mid-round.
+  inventory.deleteNumber(core.ItemIdentifiers.BRONZE_ARROW, 3);
+  await talk(f);
+  await f.choose('Can I buy more arrows?');
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), 800, 'nothing paid before the judge names the fee');
+  await f.finish();
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), 700, 'flat 100 coins regardless of the three missing');
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.BRONZE_ARROW), 10, 'topped back up to a full round');
+
+  // Short of the fee, the judge refuses and nothing changes hands.
+  inventory.deleteNumber(core.ItemIdentifiers.BRONZE_ARROW, 4);
+  inventory.deleteNumber(core.ItemIdentifiers.COINS, 650);
+  await talk(f);
+  await f.choose('Can I buy more arrows?');
+  await f.finish();
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), 50, 'no fee taken without 100 coins');
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.BRONZE_ARROW), 6, 'no arrows handed over');
+});
+
+test('replacement purchase then a paid-out round: logout cleanup never collects a preset stack', async (t) => {
+  const f = harness(t);
+  const inventory = f.player.getInventory();
+  await talk(f);
+  await f.choose("Sure, I'll give it a go.");
+  await f.finish();
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.BRONZE_ARROW), 10);
+
+  // Lose every judge arrow, buy the replacements, then add the player's own preset stack.
+  const plainSlot = inventory.getItems().findIndex((item) => item?.getId?.() === core.ItemIdentifiers.BRONZE_ARROW);
+  inventory.deleteAtSlot(plainSlot, 10);
+  assert.equal(Session.buyArrows(f.player), 10);
+  const boughtSlot = inventory.getItems().findIndex((item) => item?.getId?.() === core.ItemIdentifiers.BRONZE_ARROW);
+  const preset = new core.Item(core.ItemIdentifiers.BRONZE_ARROW, 50);
+  preset.setMetaValue(core.Item.PRESET_META, true);
+  inventory.add(preset, false);
+
+  // Wear the plain replacements and shoot the round out.
+  const equipment = f.player.getEquipment();
+  equipment.getItems()[core.Equipment.AMMUNITION_SLOT] = new core.Item(core.ItemIdentifiers.BRONZE_ARROW, 10);
+  equipment.refreshItems();
+  inventory.deleteAtSlot(boughtSlot, 10);
+  Session._test.setAttackRoll(() => 1234);
+  for (let i = 0; i < 10; i++) {
+    assert.equal(Session.useArrow(f.player), true, `shot ${i + 1}`);
+    assert.ok(Session.scoreShotFor(f.player), `shot ${i + 1} lands`);
+  }
+  Session.claimTickets(f.player);
+
+  PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  const presetTotal = inventory.getItems()
+    .filter((item) => item?.getId?.() === core.ItemIdentifiers.BRONZE_ARROW && item.isPresetItem?.())
+    .reduce((sum, item) => sum + item.getAmount(), 0);
+  assert.equal(presetTotal, 50, 'cleanup after payout preserves the preset stack whole');
+});
+
 test('a full pack with a plain bronze arrow stack still starts a round', async (t) => {
   const f = harness(t);
   const inventory = f.player.getInventory();

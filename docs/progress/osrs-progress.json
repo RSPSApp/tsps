@@ -74665,13 +74665,12 @@
               {
                 "id": "lumberjack",
                 "name": "Lumberjack outfit and boost",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Bridge.TempleTrekking.js:23 rolls a 1/3 (33.3%) drop chance; OSRS Wiki Lumberjack outfit states 25%."
-                ]
+                "uncovered": [],
+                "notes": "Outfit-piece chance corrected to the Wiki's 25% per undead lumberjack killed (one piece per encounter, no duplicates), implemented 2026-12-29 and verified by server/tests/temple-trekking.test.cjs."
               },
               {
                 "id": "signs",
@@ -75537,14 +75536,14 @@
               {
                 "id": "arrow-replacement",
                 "name": "Buying replacement arrows for 100 coins",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Wiki (Target): players who lose any of the 10 arrows may buy more for 100 coins. No code offers this."
+                  "The buy dialogue wording is not on the Wiki; the purchase tops the player up to the arrows needed to finish the round at the flat 100 coins the Target page states."
                 ],
-                "notes": "Wiki and code comparison only; no public recording read, no test run."
+                "notes": "Wiki and code comparison only; no public recording read, no test run. Implemented 2026-12-29: mid-round Talk-to with the Competition Judge offers replacement arrows for a flat 100 coins when the player is short of the arrows needed to finish; the loan is reconciled to the shots left at purchase and cleanup never collects restricted copies; verified by server/tests/archery-judge-native.test.cjs through native packets and server/tests/archery-competition.test.cjs."
               },
               {
                 "id": "leaving-and-cleanup",
@@ -78294,10 +78293,9 @@
                   }
                 ],
                 "uncovered": [
-                  "Differs on main: the missing reagents box does not set varbit busy (4184 t268-269, 4187 t80-88).",
                   "No public recording on a normal world: both hopper refusals, a lever pulled with a potion in the vessel, and leaving with a mix set."
                 ],
-                "notes": "Now as recorded: the hopper takes the paste and opens its box a tick after the animation, with busy set while it is up (4186 t129-t132, 4187 t103-t105); a pull animates all three mixers and fills the vessel again (4186 t138-t141, 4187 t68-t70); the vessel's varbit clears a tick after the emptying (4186 t144-t146)."
+                "notes": "Now as recorded: the hopper takes the paste and opens its box a tick after the animation, with busy set while it is up (4186 t129-t132, 4187 t103-t105); a pull animates all three mixers and fills the vessel again (4186 t138-t141, 4187 t68-t70); the vessel's varbit clears a tick after the emptying (4186 t144-t146). The missing-reagents box now also holds varbit busy while it is up (4184 t268-269, 4187 t80-88), implemented 2026-12-29 and verified by server/tests/mixology-mixing.test.cjs."
               },
               {
                 "id": "objectives-and-rewards",
@@ -81720,13 +81718,14 @@
               {
                 "id": "messages",
                 "name": "Messages",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "All ten lines on Transcript:Golem (sunstone) differ or are absent: none is used verbatim, and the side-finished line is not sent."
-                ]
+                  "Whether the count line singularises at one golem, and whether the gift line is sent when the reward goes to storage instead of the ground, are not on the transcript."
+                ],
+                "notes": "All ten Transcript:Golem (sunstone) lines are now sent verbatim (the two green lines in green, the gift line naming the reward), implemented 2026-12-29 and verified by server/tests/golem-crafting.test.cjs over the real object interaction path."
               },
               {
                 "id": "ids",
@@ -103044,13 +103043,12 @@
               {
                 "id": "felling-attack-requirements",
                 "name": "Attack level to wield felling axes",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Steel, black, mithril, adamant and rune felling axes (Wiki 5, 10, 20, 30, 40 Attack) and the crystal felling axe (70 Attack, 50 Agility) have no requirements in item-gameplay.json, so they equip at level 1. Dragon (60) and 3rd age (65) have them."
-                ]
+                "uncovered": [],
+                "notes": "Steel, black, mithril, adamant, rune and crystal (incl. inactive) felling axes now carry their Wiki wield requirements (5/10/20/30/40 Attack; crystal 70 Attack and 50 Agility), implemented 2026-12-29 and verified by server/tests/felling-axe-requirements.test.cjs. Bronze and iron felling axes require Attack 1, which needs no entry."
               },
               {
                 "id": "other-attack-requirements",
@@ -127844,9 +127842,10 @@
                   }
                 ],
                 "uncovered": [
-                  "Live plays jingle 193 as the reward interface opens; main does not send it. All tiers share this code.",
+                  "The beginner casket opens the same reward screen on its own path; whether live plays jingle 193 there is unverified.",
                   "Drop rates and the Mimic offer: three caskets are too few to judge."
-                ]
+                ],
+                "notes": "Jingle 193 now plays as the reward interface opens on the trails caskets' shared open path (rsprox-1035: reward interface 73 at t601; rsprox-3931 caskets), implemented 2026-12-29 and verified by server/tests/treasure-trails-reward-screen.test.cjs."
               },
               {
                 "id": "connect-journals-and-interfaces",

@@ -91,6 +91,25 @@ test("after Song of the Elves Omart has only his own page again", async (t) => {
   assert.equal((await answers(f, h.spawn(f, N.OMART, NPC_AT)))[1], "Omart: Hello.");
 });
 
+// Transcript:Guard (Combat Training Camp): the refusal until Biohazard is complete,
+// then each guard kind's own talk (1111 mace, 1112 the three by the ogre cage, 1113 crossbow).
+test("the camp guards refuse entry before Biohazard and each gives their own talk after it", async (t) => {
+  const firstNpcLine = async (f, npc) => (await answers(f, npc)).find((line) => !line.startsWith("PLAYER: ")) ?? null;
+  for (const id of [1111, 1112, 1113]) {
+    const { f, npc } = meet(t, id, 0);
+    assert.equal(await firstNpcLine(f, npc), "Guard: This is a restricted area. You can only enter under the authority of King Lathas.", String(id));
+  }
+  const after = [
+    [1111, "Guard: What do you want? Leave us be!"],
+    [1112, "Guard: Well hello brave warrior. These ogres have been terrorising the area, they've eaten four children this week alone."],
+    [1113, "Guard: Hello soldier."],
+  ];
+  for (const [id, line] of after) {
+    const f = h.actor(t, { at: PLAYER_AT, stage: 16, done: ["plague_city", "biohazard"] });
+    assert.equal(await firstNpcLine(f, h.spawn(f, id, NPC_AT)), line, String(id));
+  }
+});
+
 test("Elena asks about the king once, and wishes she knew more after that", async (t) => {
   const { f, npc } = meet(t, N.ELENA_2, 16);
   const FIRST = "Elena: Not bad, did you speak to the king?", AGAIN = "Elena: Not bad, I do wish you could tell me what's going on with the plague though.";

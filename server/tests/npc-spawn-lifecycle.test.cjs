@@ -187,6 +187,27 @@ test("a blocked wanderer keeps its destination while someone can see it, and dro
   assert.equal(man.getMovementQueue().hasPendingWork(), false, "unseen, it gives the walk up");
 });
 
+for (const [bridge, x, y, angle] of [["east", 1777, 3746, 1024], ["south-east", 1780, 3731, 512]]) {
+  test(`Stealing artefacts: the ${bridge} bridge guard faces along the bridge on spawn`, () => {
+    const { PlayerSession } = require("../dist/net/PlayerSession");
+    const { encodeNpcSync, createNpcSyncState } = require("../dist/net/protocol/ClientProtocol");
+    const { NpcUpdateDecoder } = require("../plugins/player-sdk/client/mirror/Sync.PlayerSdk.js");
+    const id = NpcIdentifiers.PATROLMAN_6;
+    const rows = require("../data/definitions/npc-spawns.json").filter(row => row.id === id && row.x === x && row.y === y);
+    spawnFile(rows);
+    const guards = live(id);
+    assert.equal(guards.length, 1);
+    const session = new PlayerSession({});
+    const tile = { x, y: y + 1, level: 0 };
+    const frame = encodeNpcSync(1, tile, [session.createNpcView(guards[0])], createNpcSyncState());
+    // Skip the packet and NPC_INFO headers, then check the spawn as the client sees it.
+    const { spawns } = new NpcUpdateDecoder().decode(frame.subarray(14), {
+      localTileX: tile.x, localTileY: tile.y, level: tile.level, clientCycle: 0,
+    });
+    assert.deepEqual(spawns.map(s => [s.typeId, s.tileX, s.tileY, s.level, s.rot]), [[id, x, y, 0, angle]]);
+  });
+}
+
 test("Death Plateau's wounded soldier stays seated at the road fork", (t) => {
   const woundedSoldier = NpcIdentifiers.SOLDIER_8;
   const row = require("../data/definitions/npc-spawns.json").find(spawn => spawn.id === woundedSoldier);

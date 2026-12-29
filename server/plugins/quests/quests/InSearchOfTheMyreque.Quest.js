@@ -485,7 +485,13 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
       return null;
     }
     if (npcId === CYREG_NPC_ID) {
-      if (stage >= STAGE_COMPLETE && !questComplete(player, "sins_of_the_father")) {
+      if (stage >= STAGE_COMPLETE && questComplete(player, "the_blood_moon_rises")) {
+        return { page: "Cyreg Paddlehorn", variant: "standard-dialogue-after-completion-of-the-blood-moon-rises" };
+      }
+      if (stage >= STAGE_COMPLETE && questComplete(player, "sins_of_the_father")) {
+        return { page: "Cyreg Paddlehorn", variant: "standard-dialogue-after-completion-of-sins-of-the-father" };
+      }
+      if (stage >= STAGE_COMPLETE) {
         return { page: "Cyreg Paddlehorn", variant: "standard-dialogue-after-completion-of-in-search-of-the-myreque" };
       }
       if (stage < STAGE_STARTED) return null;
@@ -502,6 +508,19 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
       if (stage < STAGE_QUESTIONED_BY_CURPILE) return "convincing-curpile-fyod-talking-to-curpile-fyod";
       if (stage < STAGE_ANSWERED_QUESTIONS) return "convincing-curpile-fyod-talking-to-curpile-fyod-again-before-convincing-him";
       return "convincing-curpile-fyod-talking-to-curpile-fyod-again-after-convincing-him";
+    }
+    // After In Aid (and Darkness for Polmafi) the members talk from their own pages'
+    // after-finishing variants, not the In Search after-completion fallback.
+    if (npcId === NpcIdentifiers.RADIGAD_PONFIT && stage >= STAGE_COMPLETE && questComplete(player, "in_aid_of_the_myreque")) {
+      return { page: "Radigad Ponfit", variant: "standard-dialogue-after-finishing-in-aid-of-the-myreque" };
+    }
+    if (npcId === NpcIdentifiers.POLMAFI_FERDYGRIS && stage >= STAGE_COMPLETE) {
+      if (questComplete(player, "darkness_of_hallowvale")) {
+        return { page: "Polmafi Ferdygris", variant: "standard-dialogue-after-finishing-darkness-of-hallowvale" };
+      }
+      if (questComplete(player, "in_aid_of_the_myreque")) {
+        return { page: "Polmafi Ferdygris", variant: "standard-dialogue-after-finishing-in-aid-of-the-myreque" };
+      }
     }
     const member = MEMBERS.get(npcId);
     if (member) {

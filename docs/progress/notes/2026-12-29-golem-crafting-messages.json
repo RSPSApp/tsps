@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Golem crafting",
+  "note": "2026-12-29: all ten Transcript:Golem (sunstone) lines are now sent verbatim — the side-finished line (previously absent), the already-crafted, station-clear, wrong-side core, combined chisel-and-hammer, sunstone, core and fur refusals, and the two green completion lines (the gift line naming the reward item) — where previously every line differed or was missing. The messages aspect is now wiki-verified, with the count line's singular form and the gift line when the reward is stored left uncovered. Verified by server/tests/golem-crafting.test.cjs over the real object interaction path. Wiki-verified (Transcript:Golem (sunstone)); no RSProx capture of these lines.",
+  "implementedIn": [
+    "server/plugins/minigames/golemcrafting/Activity.GolemCrafting.js",
+    "server/tests/golem-crafting.test.cjs"
+  ]
+}

@@ -76,7 +76,7 @@ function playerFixture(t, { at = [2939, 3421], registered = true, privateArea = 
   let currentPrivateArea = privateArea;
   let carriedLogs = logs;
   const varbits = new Map();
-  const sender = new Proxy({}, { get: (_target, key) => key === 'sendVarbit'
+  const sender = new Proxy({}, { get: (_target, key) => key === 'withChatboxOwner' ? (_owner, show) => show() : key === 'sendVarbit'
     ? (id, value) => varbits.set(id, value)
     : () => sender });
   const player = {

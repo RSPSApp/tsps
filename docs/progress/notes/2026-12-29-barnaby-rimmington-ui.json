@@ -1,0 +1,52 @@
+{
+  "item": "World, NPCs & transport/Boats & Sailing routes",
+  "note": "2026-12-29, branch fix/boats-sailing-routes-rsprox-parity: The Rimmington crossing sets busy on the tick after payment and releases it at fade-in. Verified by server/tests/barnaby-rimmington.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:ba7ba008e2e84947a5ee401cb30b2ea4",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 343",
+            "qualifiesForTargetMode": true,
+            "covered": ["Rimmington: payment t5316, busy t5317, landing t5319, fade-in and busy clear t5321, close t5323."]
+          },
+          {
+            "id": "rsprox.com:e57070ebe74b41f9bae223cace785a1c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-27",
+            "worldActivity": "normal world 317",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Rimmington: fade at t3829, busy from t3830 until fade-in at t3833."
+            ]
+          },
+          {
+            "id": "rsprox.com:93016b8ba75f4a3390e0351f3ffc9e04",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 407",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Rimmington: fade at t2010, busy from t2011 until fade-in at t2014."
+            ]
+          }
+        ],
+        "notes": "The Rimmington crossing sets busy on the tick after payment and releases it at fade-in.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Fade-in varies between four and five ticks after payment. Existing four-tick timing retained. Interruption handling is local policy. Other ships, dialogue, HUD and music transitions remain unaudited."
+        ]
+      }
+    ]
+  }
+}

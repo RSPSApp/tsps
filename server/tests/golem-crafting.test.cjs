@@ -123,6 +123,8 @@ test("continuous shaping input reaches fifteen ticks after ordinary twenty-tick 
     click(f.player); tick();
     assert.equal(stage(f.player), side + 2, "FEATURE_ABSENCE_FAST15: fifteen ordinary spam ticks complete one unique side");
     assert.equal(f.player.getPacketSender().getVarbit(bit(`golem_1_${["north", "east", "south", "west"][side]}_progress`)), 5);
+    assert.equal(f.messages.filter(s => s === "You finish crafting the golem from this angle.").length, side + 1,
+      "each finished side says so, as the transcript records");
   }
   assert.equal(f.inv.getAmount(id("SUNSTONE")), 0);
   assert.equal(f.inv.getAmount(id("SUNSTONE_CORE")), 1, "sixty shaping ticks do not consume the core");
@@ -139,6 +141,8 @@ test("continuous shaping input reaches fifteen ticks after ordinary twenty-tick 
   const gift = core.ItemOnGroundManager.getGroundItem(f.player.getUsername(), id("UNCUT_SAPPHIRE"),
     f.player.getLocation(), f.player.getPrivateArea());
   assert.ok(gift); assert.equal(gift.getItem().getAmount(), 1);
+  assert.ok(f.messages.some(s => s === "<col=00ff00>As you complete the golem it leaves a gift on the ground for you: Uncut sapphire.</col>"),
+    "the ground gift is announced by reward name, in green");
   click(f.player);
   assert.equal(gift.getItem().getAmount(), 1);
   assert.equal(skills.getExperience(core.Skill.CRAFTING) - crafting, 2440 * core.GameConstants.EXPERIENCE_MULTIPLIER);
@@ -165,7 +169,7 @@ test("four unique cardinal sides each take twenty area ticks; repetition cannot 
   assert.equal(stage(f.player), 1, "nineteen ticks do not finish the first side");
   tick(); assert.equal(stage(f.player), 2);
   click(f.player); tick(20); assert.equal(stage(f.player), 2);
-  assert.ok(f.messages.some(s => /already shaped/.test(s)));
+  assert.ok(f.messages.some(s => s === "You've already crafted this side of the golem."));
   for (const s of [1, 2, 3]) carve(f, s);
   assert.equal(stage(f.player), 5);
   assert.ok(f.inv.contains(id("SUNSTONE_CORE")), "shaping never spends the core");
@@ -237,6 +241,12 @@ test("unmet quest, unboostable level, tools and four-stone cost conserve inputs"
     // the raw cache action. Send the listener input to verify the server gate too.
     click(f.player);
     if (options.quest === false) assert.ok(f.messages.some(s => /Fallen From Grace/.test(s)));
+    if (options.remove === "CHISEL" || options.remove === "HAMMER") {
+      assert.ok(f.messages.some(s => s === "You need a chisel and a hammer to craft a golem."), options.remove + " refusal is the transcript's combined line");
+    }
+    if (options.remove === "SUNSTONE") {
+      assert.ok(f.messages.some(s => s === "You don't have enough sunstone to assemble a golem."));
+    }
     assert.equal(stage(f.player), 0); assert.equal(f.inv.getAmount(id("SUNSTONE")), before);
   }
 });
@@ -246,6 +256,7 @@ test("front-only completion consumes one core and fur, grants Crafting only, and
   const skills = f.player.getSkillManager(), crafting = skills.getExperience(core.Skill.CRAFTING),
     hunter = skills.getExperience(core.Skill.HUNTER);
   position(f.player, (front() + 1) % 4); click(f.player);
+  assert.ok(f.messages.some(s => s === "You can't insert a sunstone core from this side of the golem."));
   assert.equal(stage(f.player), 5); assert.ok(f.inv.contains(id("SUNSTONE_CORE")));
   assert.ok(f.inv.contains(id("WYRMSCRAIG_GOAT_FUR")));
   assert.equal(skills.getExperience(core.Skill.CRAFTING), crafting);
@@ -262,7 +273,7 @@ test("front-only completion consumes one core and fur, grants Crafting only, and
   assert.equal(gift.getItem().getAmount(), 1);
   click(f.player); assert.equal(stage(f.player), 0); assert.equal(skills.getExperience(core.Skill.CRAFTING), awarded);
   assert.equal(gift.getItem().getAmount(), 1, "repeat input does not duplicate the gift");
-  assert.ok(f.messages.some(s => /previous golem/.test(s)), "completed NPC holds station while active");
+  assert.ok(f.messages.some(s => s === "You should let the station clear before starting another golem."), "completed NPC holds station while active");
 });
 test("two players' private station transforms and progress stay independent", t => {
   const a = actor(t), b = actor(t); start(a);
@@ -460,7 +471,7 @@ test("the gift's Jeweller's chisel fills its collection log slot; a gem does not
     const f = actor(t); shaped(f); position(f.player, front());
     Math.random = () => roll;
     try { click(f.player); tick(3); } finally { Math.random = random; }
-    assert.ok(f.messages.some(text => text.startsWith("You have crafted 1 sunstone golem")), "finished");
+    assert.ok(f.messages.some(text => text === "<col=00ff00>You have crafted 1 golems on Wyrmscraig.</col>"), "finished");
     assert.equal(Progress.obtained(f.player, chisel), logged);
     assert.equal(f.messages.some(text => /collection log.*Jeweller's chisel/.test(text)), logged === 1);
   }

@@ -536,6 +536,9 @@ standing still: two Torum guards (13054) at (1434,3123,0) and (1437,3123,0), fac
 
 Rows these PRs placed or moved by hand, because the sync can't express them. Each names the recording that backs it and the
 tick of its first `add` there. Recordings are normal worlds unless marked.
+- **Stealing artefacts:** The two bridge guards (6980) share a cache direction. At (1777,3746) the east guard faces north
+  (rsprox.com 217b60fcdf4c450c8b336b8448cf4714 t415 and 68af9cfd89fc42c7ba5ec91a8eedd215 t5074). At (1780,3731)
+  the south-east guard faces west (the latter recording at t4095 and t5073). These are initial directions only.
 - **The Red Reef (#7191):** two `rsprox` rows, both standing still, as the multinpc parents the quest shows and hides by `trr`.
   The grove Floopa `trr_floopa_grove` (15011) at 3194,2490 (238/04152 tick 169, 241/900144 tick 541, facing south). The Last Light parrot
   `sailing_islands_last_light_parrot` (15045) at 2860,2326,2, in place of the shown 15046 (238/04152 tick 1374,

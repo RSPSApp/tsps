@@ -1,0 +1,40 @@
+{
+  "item": "Clues, achievements & collections/Master clues",
+  "note": "2026-12-29: opening a trails reward casket now plays jingle 193 as the reward interface opens (rsprox-1035: reward interface 73 at t601; rsprox-3931: two reward caskets), shared by the easy-to-master tiers' open path; live played the jingle and main sent nothing. The beginner casket opens the same screen on its own path and stays unverified, recorded in the aspect's uncovered lines. Verified by server/tests/treasure-trails-reward-screen.test.cjs (jingle 193 exactly once per tier as interface 73 opens).",
+  "implementedIn": [
+    "server/plugins/treasuretrails/trails/Caskets.TreasureTrails.js",
+    "server/tests/treasure-trails-reward-screen.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-rewards-and-unlocks",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "1035",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2026-01-19",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Jingle 193 as the reward interface opens (reward interface 73 at t601)."
+            ]
+          },
+          {
+            "id": "3931",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-02-14",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Jingle 193 as the reward interface opens (two reward caskets)."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

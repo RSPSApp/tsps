@@ -1,0 +1,113 @@
+{
+  "item": "Minigames/Stealing artefacts",
+  "note": "2026-12-29, branch fix/stealing-artefacts-rsprox-parity: The east bridge guard now spawns facing north and the south-east guard west (rsprox.com 217b60fcdf4c450c8b336b8448cf4714 t415 and 68af9cfd89fc42c7ba5ec91a8eedd215 t4095, t5073-5074). Checked through decoded NPC updates in server/tests/npc-spawn-lifecycle.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-and-artefact-rules",
+        "state": "wiki-verified",
+        "rsprox": [
+          {
+            "id": "rsprox.com:69c9c9da099a4a46807693a128acd551",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 404",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t144: Khaled appears as 6764 resolving to 6971 in the food hall."
+            ]
+          },
+          {
+            "id": "rsprox.com:217b60fcdf4c450c8b336b8448cf4714",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 622",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t680 and t725: Khaled appears as 6764 resolving to 6971."
+            ]
+          }
+        ],
+        "notes": "Stealing artefacts, Captain Khaled and the Drawers page and transcript support base 49 Thieving, six assigned houses, a lockpick or hair clip and the correct and wrong drawer messages. The activity last changed on 10 January 2024 when favour was removed.",
+        "uncovered": [
+          "The incomplete Khaled transcript leaves the assignment wording open. Neither food hall sighting shows a task or a drawer interaction. The server spawns 6971 directly."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "carry-state-machine",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Stealing artefacts documents loss on teleport and logout. Session removes the item in the teleport permission check and on logout or disconnect.",
+        "uncovered": [
+          "Check teleport refusals, random events, destruction, death, interrupted delivery and recovery against a full run."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "objectives-and-rewards",
+        "state": "wiki-verified",
+        "rsprox": [],
+        "notes": "Drawers lists five equal drops and 750 Thieving XP. Stealing artefacts gives 500 to 1,000 coins and 40 times current Thieving on delivery, matching the reward calculation.",
+        "uncovered": [
+          "Live reward timing, the random coin distribution, full packs and repeated delivery attempts remain unchecked."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "chase-mechanics-and-cleanup",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Patrolman and Patrolwoman identify the guards. The Wiki describes facing-dependent lures and relocation near the general store. The server checks distance and adjacent passage.",
+        "uncovered": [
+          "Directional detection, patrol paths, lures, pursuit after displacement, simultaneous carriers and the exact catch and reset sequence need further work."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "bridge-guard-spawns",
+        "name": "Bridge guard spawns",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:217b60fcdf4c450c8b336b8448cf4714",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 622",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t415: guard 6980 appears at (1777,3746,0) facing north."
+            ]
+          },
+          {
+            "id": "rsprox.com:68af9cfd89fc42c7ba5ec91a8eedd215",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-16",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t4095 and t5073: guard 6980 appears at (1780,3731,0) facing west.",
+              "t5074: the other 6980 appears at (1777,3746,0) facing north."
+            ]
+          }
+        ],
+        "notes": "The two spawn rows now specify separate directions. These sightings establish appearance only.",
+        "uncovered": [
+          "The east guard also faces (1777,3747) at t415 and (1778,3749) at t5074. The south-east guard has a facing reset at t4095 and t5073. These extra updates are not reproduced. The guards retain default wandering. Their idle bounds and facing after a lure or a return to view remain open."
+        ]
+      }
+    ]
+  }
+}

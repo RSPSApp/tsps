@@ -1,0 +1,35 @@
+{
+  "item": "World, NPCs & transport/Balloon transport",
+  "note": "2026-12-29, branch fix/balloon-transport-rsprox-parity: The balloon map shows its close button and marks the departure station with the balloon (rsprox.com cec4b21fd7f34e5b97e5112fd9de3008 t1480). Verified by server/tests/balloon-passengers.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/balloon-passengers.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:cec4b21fd7f34e5b97e5112fd9de3008",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 411",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "After Yes at t1479, map 469 shows the close button and model 19485 on the Entrana marker at t1480. Grand Tree selection opens the boarding message at t1484, continued at t1487."
+            ]
+          }
+        ],
+        "notes": "The departure marker at the other five stations is inferred from Entrana and the map components.",
+        "uncovered": [
+          "Check other departure markers, repeat passenger animations, assistant dialogue and crash or bail outcomes against normal-world recordings."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "item": "Minigames/Trouble Brewing",
+  "note": "2026-12-29, branch fix/trouble-brewing-next-bottle: An ingredient or a log starts the next bottle of rum at once instead of after the wait, and a bottle left on the belt stays until the next one arrives (Wiki). Verified by server/tests/trouble-brewing-bottles.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "brewing",
+        "rsprox": [
+          {
+            "id": "1849",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-08",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The last log goes in and the brew starts on the same tick (t2003); the bottle is done 63 ticks later (t2066)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1849"
+          }
+        ],
+        "removeUncovered": [
+          "Recipe, logs, kettle, flowers, store and 20-minute round match; deposits do not skip the brew cooldown (Wiki: they do)"
+        ],
+        "uncovered": [
+          "The wait between two bottles and an ingredient skipping it: only the Wiki has them, the recorded round made one bottle."
+        ]
+      }
+    ]
+  }
+}

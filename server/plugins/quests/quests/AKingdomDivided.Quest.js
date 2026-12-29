@@ -3418,7 +3418,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
   /** A respawn policy (`player:respawn`): taking the death in `onPlayerDeath` would stop the later death hooks. */
   function handlePlayerRespawn(event) {
     const { player } = event;
-    if (!player || event.handled) return;
+    // An escape crystal asks too, and it is not a death: the policy of the current respawn choice answers that.
+    if (!player || event.handled || event.escape) return;
     if (respawnPoint(player) !== RESPAWN_KOUREND) return;
     event.handled = true;
     player.moveTo(new Location(KOUREND_CASTLE_RESPAWN.x, KOUREND_CASTLE_RESPAWN.y, KOUREND_CASTLE_RESPAWN.z));

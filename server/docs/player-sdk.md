@@ -151,6 +151,9 @@ is for anything wider. `equipItem` and `eatFood` try the whole name first, then 
 Groups: `sdk.client.read.getChatChannel()` (the chat-channel's tab: its name, owner and members), `sdk.client.read.getClan(clanType)` (the clan packets: 0 your clan, 1 your Group Ironman group, 2 a guest clan),
 `sdk.client.queries.getGroup()` (the group as its tab draws it: leader, who is online, prestige, Hardcore lives) and
 `sdk.client.queries.accountMode()` (the ironman varbit). Group chat arrives in `getChat` as type `clan` with the group's `channel`.
+Steering your own way: `sdk.client.queries.walkMap(box)` (each tile's next steps inside a box: a maze, a floor of hazards) and
+`sdk.client.queries.seaMap(box)` (the open water in one). What is on other ships' decks comes with `ships: true` in `getNearbyNpcs` and
+`getNearbyLocs`, each with `sea`, the tile it is over. `interactPlayer` clicks any option the player menu shows here (`"Challenge"`).
 Trade: `tradeWith`, `offerTradeItems`, `acceptTrade`, `declineTrade`, `trade` (a whole
 trade in one call: request, offer, check what the other side offers, accept both screens),
 `serveTrades` (keep accepting trades that match a rule, for a bot that buys or sells).

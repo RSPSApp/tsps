@@ -426,6 +426,7 @@ import {
     STANDARD_GAMEFRAME_ROOT,
     isCloseOnOutsideClickModalTarget,
     loadGameframePaneRedirect,
+    setRootKeepingModalSize,
 } from "./widgets/gameframePanes";
 import { NotificationDisplay } from "./widgets/NotificationDisplay";
 import { PlayerDesignController } from "./widgets/PlayerDesignController";
@@ -3106,7 +3107,8 @@ export class OsrsClient {
                             this.varManager.setVarbit(VARBIT_POPOUT_OPEN, 0);
                         }
                     }
-                    this.widgetManager.setRootInterface(payload.groupId, transfers);
+                    setRootKeepingModalSize(this.widgetManager, this.varManager, payload.groupId, transfers,
+                        transferredTargets);
                     this.widgetInputController.invalidateHoverCache();
                     // PERF: Clear CS2 handler caches when switching root interfaces
                     // This prevents memory leaks from stale cached widget references

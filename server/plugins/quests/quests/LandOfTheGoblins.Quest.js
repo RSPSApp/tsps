@@ -2325,7 +2325,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   };
   const BIGHEAD_TEST_VARIANT = "the-temple-of-tribes-talking-to-high-priest-bighead-2";
 
-  /** The test variant with the pass line after the victory line, deep in its correct-answer branch. */
+  /** The test variant with the pass line after the completion action, deep in its correct-answer branch. */
   function withBigheadPassLine(steps) {
     const walk = (list) => {
       const out = [];
@@ -2333,7 +2333,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
         if (Array.isArray(step.steps)) step = { ...step, steps: walk(step.steps) };
         if (Array.isArray(step.options)) step = { ...step, options: step.options.map((option) => ({ ...option, steps: walk(option.steps) })) };
         out.push(step);
-        if (step.text?.includes("war will end in victory")) out.push(BIGHEAD_PASS_LINE);
+        if (step.id === "jarIa4") out.push(BIGHEAD_PASS_LINE);
       }
       return out;
     };
@@ -2367,7 +2367,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return;
     }
     if (option === "Talk-to" && npcId === HIGH_PRIEST_BIGHEAD_NPC_ID &&
-        questActive(player) && quest.getStage(player) === STAGE_BIGHEAD) {
+        questActive(player) && quest.getStage(player) === STAGE_BIGHEAD &&
+        !hasBit(player, BIT_ASK_ABOUT_ZANIK)) {
       const variant = selectVariant({ npcId, player });
       if (variant !== BIGHEAD_TEST_VARIANT) return;
       event.handled = true;

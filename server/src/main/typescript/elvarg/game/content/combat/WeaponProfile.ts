@@ -321,6 +321,10 @@ export class WeaponProfiles {
         });
         this.add(WeaponInterfaces.HALBERD, { attackDistance: 2 });
         this.add(WeaponInterfaces.WHIP, { attackAnimation: 1658, attackSpeed: 4, attackSound: Sound.WEAPON_WHIP });
+        // Every banner item page checked states 4 ticks (4037/4039, 8966-8971, 11891/11892, 13328,
+        // 24413, 25056, 25721-25729, 25822, 26424); none carries a cache speed, so the interface
+        // default governs. The western banner 2's per-item 5 above still wins for that item.
+        this.add(WeaponInterfaces.BANNER, { attackSpeed: 4 });
         // Wiki "Sound effects": dragon and burning claws attack with dragonclaws_normal in every
         // style (rsprox_transcripts/235/03327.txt, 237/04008.txt); the other claws keep the
         // style's sound.

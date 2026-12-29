@@ -93,7 +93,11 @@ function checkBoard(event) {
   const { player } = event;
   if (event.objectId !== INFORMATION) return false;
   if (!hasTalked(player)) {
-    player.sendMessage("Come over here and talk to me before you mess around with that.");
+    // She calls the player over herself (transcript): her dialogue box, not a game message.
+    player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+      new core.NpcDialogue(0, GINEA, "Come over here and talk to me before you mess around with that."),
+      new core.EndDialogue(1),
+    ));
     event.handled = true;
     return true;
   }

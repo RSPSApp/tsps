@@ -17,6 +17,7 @@ import { Graphic } from "../../game/model/Graphic";
 import type { Animation } from "../../game/model/Animation";
 import type { NPC } from "../../game/entity/impl/npc/NPC";
 import { World } from "../../game/World";
+import { MultiChatboxPrompt } from "../../game/model/menu/MultiChatboxPrompt";
 import { DonatorRights } from "../../game/model/rights/DonatorRights";
 import { InterfaceLayoutRegistry } from "../../game/definition/InterfaceLayoutDefinition";
 import { Misc } from "../../util/Misc";
@@ -1038,6 +1039,26 @@ export class PacketSender {
     return this;
   }
 
+  /**
+   * A question still waiting for its answer (an option menu, a make-X menu) ends when the player is
+   * moved: live sends trigger_ondialogabort and if_closesub on the tick of the move (rsprox 237/01149
+   * tick 10898, 235/03897 tick 78, 234/03276 tick 6520). A line of a talk stays: a scene moves the player under it.
+   */
+  public closeChatboxQuestion(): this {
+    if (this.chatboxGroupId >= 0) {
+      // A newer line can cover a make menu without clearing the pending selection.
+      if (this.player.getCreationMenu?.()) this.player.setCreationMenu(null);
+      if (!MultiChatboxPrompt.getPending(this.player) && !this.player.getDialogueManager?.()?.isAwaitingAnswer?.()) return this;
+      this.player.getSession().sendClientPacket(encodeTriggerOnDialogAbort());
+      return this.closeCurrentChatbox();
+    }
+    if (this.player.getCreationMenu?.()) {
+      if (this.getSubInterfaceAt(CHATBOX_MODAL_TARGET_UID)?.groupId === CREATION_MENU_GROUP_ID) return this.closeCreationMenu();
+      this.player.setCreationMenu?.(null);
+    }
+    return this;
+  }
+
   public isChatboxInterface(groupId: number): boolean {
     return groupId === this.chatboxGroupId;
   }
@@ -1491,6 +1512,10 @@ export class PacketSender {
   // legacy opcode via PlayerSession.write(), which is an unported no-op stub, so the menu
   // never reached the client at all.
   sendCreationMenu(menu: any): this {
+    if (this.player.getDialogueManager?.()?.refusesQuestion?.()) {
+      this.player.getDialogueManager().reset();
+      return this.sendInterfaceRemoval();
+    }
     if (
       !menu ||
       typeof menu.getItems !== "function" ||

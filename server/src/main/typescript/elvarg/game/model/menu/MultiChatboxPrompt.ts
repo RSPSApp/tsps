@@ -80,6 +80,12 @@ export class MultiChatboxPrompt {
       options.push({ text: "Cancel", callback: () => {} });
     }
 
+    if (player.getDialogueManager?.()?.refusesQuestion?.()) {
+      player.getDialogueManager().reset();
+      player.getPacketSender().sendInterfaceRemoval();
+      return false;
+    }
+
     // A multi prompt takes ownership from any native dialogue that showed it.
     // Conversely, a later native dialogue must not resume this prompt's callbacks.
     player.getDialogueManager?.()?.reset?.();
@@ -112,6 +118,11 @@ export class MultiChatboxPrompt {
       title: pending.title,
       options: pending.options.map((option) => option.text),
     };
+  }
+
+  /** Another menu takes the interface over: the prompt can't be answered any more. */
+  public static forget(player: any): void {
+    MultiChatboxPrompt.pendingPrompts.delete(player);
   }
 
   private static ownedPrompt(player: any): PendingMultiChatboxPrompt | null {

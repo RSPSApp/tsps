@@ -507,6 +507,16 @@ for (const [how, go] of [["logs out", cox.logout], ["leaves the channel", leaveC
     t.after(() => { World.nextPlayerOrderShuffleCycle = 0; });
     await enter(second, leader, third);
     await go(second);
+    if (go === leaveChannel) {
+      // Begin can be pressed while the leader's landing is still pending.
+      await cox.press(leader, cox.Shared.INTERFACE.PARTY_TAB, 14);
+      assert.ok(leader.player.getPacketSender().isChatboxInterface(OPTIONS));
+      cox.until(() => inside(party.raid, leader));
+      assert.equal(leader.player.getPacketSender().isChatboxInterface(OPTIONS), false);
+      await firstOption(leader);
+      assert.equal(party.raid.stage, cox.RaidState.STAGE.WAITING);
+    }
+    cox.until(() => inside(party.raid, leader));
     await beginRaid(leader);
     assert.deepEqual([party.raid.stage, told(leader, ON_THE_WAY)], [cox.RaidState.STAGE.STARTED, false]);
     cox.ticks(6);

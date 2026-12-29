@@ -22,8 +22,6 @@ const Lair = require("./Lair.Mimic");
 const VOLLEY_TILES = 6;
 const VOLLEY_RADIUS = 3;
 const VOLLEY_TRIES = 500;
-/** The soonest a candy lands after it is thrown. */
-const CANDY_LANDS_AFTER = 2;
 /** Pink candy damage: Wiki says about 10; NR rolls 8-12 (NR-only range). */
 const PINK_MIN = 8;
 const PINK_MAX = 12;
@@ -190,7 +188,7 @@ function throwCandy(boss, target, tile, candy, method) {
     Math.abs(boss.getLocation().getY() - tile.getY()),
   );
   const flight = 40 + 18 + distance * 5;
-  const landTicks = Math.max(CANDY_LANDS_AFTER, Math.ceil(flight / 30));
+  const landTicks = Math.max(2, Math.ceil(flight / 30));
   // Tile-targeted: createProjectile centres on a victim mobile, so a ground tile
   // needs the raw constructor (Abyssal Sire's spawn throw does the same). The
   // fight runs in a PrivateArea, which must be passed or nobody inside sees it.
@@ -385,4 +383,4 @@ function attach(api) {
   api.onNpcDeath(bossDied);
 }
 
-module.exports = { CANDY_LANDS_AFTER, attach, methodClass, stompHit, bossDied, pickTiles };
+module.exports = { attach, methodClass, stompHit, bossDied, pickTiles };

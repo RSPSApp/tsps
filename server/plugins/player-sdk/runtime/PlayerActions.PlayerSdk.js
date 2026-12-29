@@ -143,6 +143,8 @@ const HOP_TRIES = 3;
 /** Holes with no way down until a rope hangs in them, by the id the map gives them: the two of the Kalphite Lair. */
 const ROPED_HOLES = new Set([3827, 23609]);
 const ROPE_TICKS = 10;
+/** The rope that can be tied: a note of one is named the same. */
+const ROPE = 954;
 /** What a player takes away and then walks across: webs, and the plants of the Tar Swamp. */
 const CLEARED_WAY = /^(slash web|chop (thick vines?|tendrils)|clear vines)$/i;
 const WEB_CUT_TICKS = 6;
@@ -856,14 +858,14 @@ class PlayerActions {
   /** Ties a rope from the bag in a hole that has none; true once it hangs there or the player is down. */
   async _hangRope(transport, landed, ticks) {
     const { read, write } = this.sdk.client;
-    const ropes = () => read.getInventory().filter((item) => item.name === "Rope");
+    const ropes = () => read.getInventory().filter((item) => item.id === ROPE);
     const [rope] = ropes();
     const hole = read.getNearbyLocs({ radius: 4 }).find((loc) => loc.id === transport.id);
     if (!rope || !hole) return false;
-    const had = ropes().length;
+    const had = ropes().length, until = read.tick() + ticks;
     write.useItemOnLoc(rope.slot, hole.x, hole.y, hole.id);
     if (!await this._waitUntil(() => landed() || ropes().length < had, Math.min(ROPE_TICKS, ticks))) return false;
-    await this.sdk.client.actions.waitForTicks(1);
+    if (read.tick() < until) await this.sdk.client.actions.waitForTicks(1);
     return true;
   }
 
@@ -927,6 +929,8 @@ class PlayerActions {
       if (clicked.error && ROPED_HOLES.has(transport.id) && await this._hangRope(transport, landed, budget())) {
         // Tying it takes the player down with it, or leaves it hanging there to climb.
         if (landed()) return ok(`Rope on ${transport.menu}`, { clicked: { id: transport.id, option: "Rope", name: transport.menu } });
+        // Out of time: it stays up here, the rope tied for the next walk.
+        if (!budget()) return outOfTime({ id: transport.id, option: "Rope", name: transport.menu });
         clicked = this.sdk.client.actions.clickTransport(transport);
       }
       if (clicked.error) return fail("blocked", clicked.error);

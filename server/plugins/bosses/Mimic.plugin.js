@@ -33,14 +33,14 @@ const Retrieval = require("./mimic/Retrieval.Mimic");
 /** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
 function bossFight(core) {
   const ids = Shared.ids(core);
-  const lands = Fight.CANDY_LANDS_AFTER;
   return {
     npc: ids.BOSS,
     restingStyle: "melee",
     bank: Banks.HOSIDIUS_KITCHEN,
     lair: Shared.ARENA,
+    // How long a candy flies is up to how far it is thrown: read off the projectile.
     // Its helpers are left alone: they drop nothing and come back with the next volley.
-    projectiles: { [Shared.CANDY.PINK.projectile]: { area: 0, landsAfter: lands } },
+    projectiles: { [Shared.CANDY.PINK.projectile]: { area: 0 } },
     wokenBy: { npcs: [ids.CHALLENGE], option: "Challenge" },
     oneKill: true,
     entrance: { object: "Strange casket", item: "Mimic", tile: Shared.WATSON_TILE, options: { private: "Use" }, confirm: "Fight the Mimic" },

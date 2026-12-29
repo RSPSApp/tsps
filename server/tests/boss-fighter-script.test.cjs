@@ -271,6 +271,28 @@ test("a blast over the whole room: behind what stands in its way, unless it turn
   assert.equal(Cues.shelterNow(bare, 100), null, "none it can reach in time");
 });
 
+test("the one safe tile: the same tile for the next blast is a new warning, one mark that stays is not", () => {
+  const titans = { ...scurrius, shelter: { npc: 14154, lasts: 11 } }, mark = { x: 2911, y: 9567 };
+  const memory = Cues.newMemory(), sheltered = [];
+  for (let tick = 0; tick <= 34; tick++) {
+    const up = tick <= 6 || (tick >= 22 && tick <= 28);
+    Cues.remember(memory, titans, { ...seen(tick), shelter: up ? mark : null }, SHARP, never);
+    if (Cues.shelterNow(memory, tick)) sheltered.push(tick);
+  }
+  const ticks = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  assert.deepEqual(sheltered, [...ticks(0, 11), ...ticks(22, 33)]);
+});
+
+test("the Mimic's candy lands when its projectile does, near or far", () => {
+  const mimic = DataServer.bossFight("The Mimic");
+  const id = Number(Object.keys(mimic.projectiles)[0]);
+  for (const [speed, ticks] of [[63, 3], [68, 3], [73, 3], [93, 4]]) {
+    const memory = Cues.newMemory();
+    Cues.remember(memory, { ...scurrius, ...mimic }, seen(100, [{ id, tick: 100, speed, to: { x: 5, y: 5, z: 0 } }]), SHARP, never);
+    assert.deepEqual(memory.falling.map(({ landsAt }) => landsAt), [100 + ticks], `${speed} cycles`);
+  }
+});
+
 test("a walk goes round what hurts, two tiles at a time", () => {
   const memory = Cues.newMemory();
   const me = { x: 5, y: 5, z: 0 };

@@ -7,7 +7,7 @@
 const randomBetween = ([min, max], random) => min + Math.floor(random() * (max - min + 1));
 
 function newMemory() {
-  return { seen: new Map(), attacks: [], falling: [], pools: new Set(), moving: null, immune: null, last: null, cage: null, orbs: [], shelter: null, begun: null, turns: [], styles: [], stood: new Map() };
+  return { seen: new Map(), attacks: [], falling: [], pools: new Set(), moving: null, immune: null, last: null, cage: null, orbs: [], shelter: null, marked: false, begun: null, turns: [], styles: [], stood: new Map() };
 }
 
 /** For how many ticks a player remembers where it stood. */
@@ -142,7 +142,10 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
     if (!fall || !firstSight(`g${graphic.id}@${graphic.tick}:${graphic.x},${graphic.y}`)) continue;
     falls(graphic.tick, fall.landsAfter, tilesAround(graphic, fall.area ?? 0), fall.lasts);
   }
-  if (shelter && firstSight(`s${shelter.x},${shelter.y}`)) {
+  // Its mark is up for one blast: gone, the next may be on the same tile.
+  if (!shelter) memory.marked = false;
+  else if (!memory.marked) {
+    memory.marked = true;
     // Nobody misses the only safe tile: at worst it is seen late.
     memory.shelter = { x: shelter.x, y: shelter.y, from: tick + randomBetween(skill.reactionTicks, random), until: tick + boss.shelter.lasts };
   }

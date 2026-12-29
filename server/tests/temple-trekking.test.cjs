@@ -143,6 +143,72 @@ test('each undead lumberjack has a 25% outfit-piece chance, capped at one per en
   assert.equal(capped.drops.some((d) => outfitIds.includes(d.itemId)), false, 'no second piece in one encounter');
 });
 
+test('sanfew serum on a nail beast deals 20-40 damage and Attack XP per dose, weapon unequipped first', (t) => {
+  const Combat = require('../plugins/minigames/templetrekking/Combat.TempleTrekking');
+  const { ItemIdentifiers } = require('../dist/util/ItemIdentifiers');
+  class FakeHit {
+    constructor(damage, mask) { this.damage = damage; this.mask = mask; }
+    markAttack() { return this; }
+    setSource(source) { this.source = source; return this; }
+  }
+  Common.init({
+    core: {
+      ItemIdentifiers,
+      Equipment: { WEAPON_SLOT: 3 },
+      Skill: { ATTACK: 'ATTACK' },
+      HitDamage: FakeHit,
+      HitMask: { RED: 'RED' },
+      Item: class { constructor(id, amount = 1) { this.id = id; this.amount = amount; } getId() { return this.id; } getAmount() { return this.amount; } },
+    },
+    emitCustomEvent() {},
+  });
+  t.mock.method(Math, 'random', () => 0.5);
+  const nailId = Common.data.events.nailBeasts.npcs[0];
+  const rig = ({ wielded = 0, freeSlots = 5 } = {}) => {
+    const spent = [], gained = [], hits = [], unequipped = [];
+    const player = {
+      getInventory: () => ({
+        getFreeSlots: () => freeSlots,
+        deleteNumber: (id, n) => spent.push([id, n]),
+        adds: (id, n) => gained.push([id, n]),
+        refreshItems() {},
+      }),
+      getEquipment: () => ({
+        getItems: () => { const items = []; items[3] = wielded ? { getId: () => wielded, getAmount: () => 1 } : null; return items; },
+        set: (slot, item) => unequipped.push([slot, item.getId()]),
+        refreshItems() {},
+      }),
+      getSkillManager: () => ({ addExperiences: (skill, xp) => gained.push([skill, xp]) }),
+    };
+    const target = {
+      __trekRevealed: false,
+      getId: () => nailId,
+      getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (h) => hits.push(...h) }) }),
+    };
+    const trek = { room: { key: 'nailBeasts' } };
+    target.__templeTrek = trek;
+    return { player, target, trek, spent, gained, hits, unequipped };
+  };
+  // Bare hands: one dose spent for the next dose down, damage and XP both 30 at the mocked roll.
+  const bare = rig();
+  assert.equal(Combat.sanfewDose(bare.trek, bare.player, bare.target, ItemIdentifiers.SANFEW_SERUM_4_), true);
+  assert.equal(bare.hits.length, 1);
+  assert.equal(bare.hits[0].damage, 30, '20-40 damage (mocked roll)');
+  assert.deepEqual(bare.spent, [[ItemIdentifiers.SANFEW_SERUM_4_, 1]]);
+  assert.ok(bare.gained.some(([id, n]) => id === ItemIdentifiers.SANFEW_SERUM_3_ && n === 1), 'next dose handed back');
+  assert.ok(bare.gained.some(([skill, xp]) => skill === 'ATTACK' && xp === 30), 'Attack XP equals the damage');
+  // Wielding with room: the weapon comes off into the pack first.
+  const armed = rig({ wielded: ItemIdentifiers.RUNE_AXE });
+  assert.equal(Combat.sanfewDose(armed.trek, armed.player, armed.target, ItemIdentifiers.SANFEW_SERUM_1_), true);
+  assert.deepEqual(armed.unequipped, [[3, -1]], 'weapon slot cleared');
+  assert.ok(armed.gained.some(([id]) => id === ItemIdentifiers.RUNE_AXE), 'weapon joins the pack');
+  assert.ok(armed.gained.some(([id]) => id === ItemIdentifiers.VIAL), 'last dose leaves a vial');
+  // Wielding with a full pack: nothing happens.
+  const full = rig({ wielded: ItemIdentifiers.RUNE_AXE, freeSlots: 0 });
+  assert.equal(Combat.sanfewDose(full.trek, full.player, full.target, ItemIdentifiers.SANFEW_SERUM_4_), false);
+  assert.deepEqual(full.hits, [], 'no dose spent without room to unequip into');
+});
+
 test('each follower is on the side its direction starts from, with a token per route', () => {
   for (const direction of ['temple', 'ramble']) {
     const followers = Common.data.followers.filter((entry) => entry.direction === direction);

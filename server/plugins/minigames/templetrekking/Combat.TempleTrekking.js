@@ -377,6 +377,49 @@ function feed(trek) {
   if (trek.room) Followers.feedFromPack(trek);
 }
 
+/** Sanfew serum dose chains (both copies), most doses first; the last dose leaves a vial. */
+function sanfewChains() {
+  const I = Common.core.ItemIdentifiers;
+  return [
+    [I.SANFEW_SERUM_4_, I.SANFEW_SERUM_3_, I.SANFEW_SERUM_2_, I.SANFEW_SERUM_1_],
+    [I.SANFEW_SERUM_4__2, I.SANFEW_SERUM_3__2, I.SANFEW_SERUM_2__2, I.SANFEW_SERUM_1__2],
+  ];
+}
+
+/**
+ * Sanfew serum used on a nail beast (Wiki): deals 20-40 damage per dose and grants melee
+ * experience (here Attack, equal to the damage dealt). No weapon may be equipped: a wielded
+ * weapon is unequipped into the pack first, and with no room for it nothing happens.
+ */
+function sanfewDose(trek, player, target, itemId) {
+  if (!trek?.room || target?.__templeTrek !== trek || !Common.data.events.nailBeasts.npcs.includes(target.getId())) return false;
+  const chain = sanfewChains().find((doses) => doses.includes(itemId));
+  if (!chain) return false;
+  const { Equipment, HitDamage, HitMask, Item, Skill } = Common.core;
+  const inventory = player.getInventory();
+  const wielded = player.getEquipment().getItems()[Equipment.WEAPON_SLOT];
+  if (wielded && wielded.getId() > 0) {
+    if (inventory.getFreeSlots() < 1) return false;
+    inventory.adds(wielded.getId(), wielded.getAmount());
+    player.getEquipment().set(Equipment.WEAPON_SLOT, new Item(-1, 0));
+    player.getEquipment().refreshItems();
+  }
+  const damage = Common.randomInt(20, 40);
+  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack().setSource(player)]);
+  player.getSkillManager().addExperiences(Skill.ATTACK, damage);
+  inventory.deleteNumber(itemId, 1);
+  const next = chain[chain.indexOf(itemId) + 1];
+  inventory.adds(next ?? Common.core.ItemIdentifiers.VIAL, 1);
+  inventory.refreshItems();
+  return true;
+}
+
+function sanfewOnNailBeast(event) {
+  if (event.handled) return;
+  const trek = Trek.trekOf(event.player);
+  if (sanfewDose(trek, event.player, event.target, event.itemId)) event.handled = true;
+}
+
 function attachCombat(api) {
   const impl = { room: (trek) => null, start: startCombat, tick: tickCombat };
   for (const key of ["ghasts", "snails", "snakes", "vampyres", "nailBeasts", "shades"]) {
@@ -386,10 +429,11 @@ function attachCombat(api) {
   api.onNpcBeforeDeath(beforeDeath);
   api.onCombatHitResolved(hitResolved);
   api.onItemOnNpc(pouchOnGhast);
+  api.onItemOnNpc(sanfewOnNailBeast);
   api.onCustomEvent("vampyres:guthix-balance", guthixBalance);
   api.onCustomEvent("npc-drops:generated", snakeRemains);
   api.onNpcDeath(nailBeastDrops);
   api.onNpcInteraction("Swamp snake", { Skin: skinSnake });
 }
 
-module.exports = { attachCombat, eventRoom, monsterDied, pickTarget, spawnTiles, tickCombat };
+module.exports = { attachCombat, eventRoom, monsterDied, pickTarget, spawnTiles, tickCombat, sanfewDose };

@@ -180,10 +180,10 @@ const CHAT_CLOSING_TABS = new Set([149, 387, 541, 77, 218, 216, 399, 712, 259, 1
  */
 const SIDE_PAGES = [(629 << 16) | 43, (707 << 16) | 7, (727 << 16) | 8];
 /**
- * Buttons beside those tabs that do the same: All Settings and the bonds, the minimap's orbs, which each client layout has its own of, and, in
+ * Buttons beside those tabs that do the same: All Settings, House Options and the bonds, the minimap's orbs, which each client layout has its own of, and, in
  * windows that can be up from before, a skill guide's View-journal, the adviser's quest, the log's Combat Achievements and three crosses.
  */
-const CHAT_CLOSING_BUTTONS = ["settings_side:settings_open", "settings_side:bondoptions", "skill_guide_v2:quest_journal_button_trigger",
+const CHAT_CLOSING_BUTTONS = ["settings_side:settings_open", "settings_side:houseoptions", "settings_side:bondoptions", "skill_guide_v2:quest_journal_button_trigger",
   "cr_ui:quests_journal_buttons", "collection:combat_achievements", "settings:close", "journalscroll:close", "ca_overview:ca_buttons_click",
   ...["orbs", "orbs_nomap", "orbs_osm", "orbs_osm_nomap"].flatMap((orbs) => ["healthbutton", "prayerbutton", "xp_drops"].map((name) => `${orbs}:${name}`)),
   "orbs:triggers"]; // the grid's orb on a Grid Master world

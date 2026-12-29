@@ -55,20 +55,64 @@ async function buy(f, entry, op=2) {
   await send(f,{type:'widget_action',widgetId:uid,groupId:uid>>>16,childId:uid&65535,slot:entry*12,buttonNum:op});
 }
 function balance(f) { return f.p.getAttribute(Common.PIECES_ATTRIBUTE) ?? 0; }
-test('the waiting-room spawn is inside the room, north of its door and outside the arena', () => {
-  // Talking to San Fan / Fancy Dan / Honest Jimmy is what enters the waiting room (Wiki), so the
-  // spawn must be inside it. Landing south of the door put the player outside, where the only
-  // visible way in was the door - and opening it leaves the queue, so the player bounced.
-  for (const team of Common.TEAMS) {
-    const { spawn, door } = Common.WAITING[team];
-    const [x, y, z] = spawn;
-    const doorY = Number(door.split(',')[1]);
-    assert.equal(z, 0, `${team} spawn is on the ground floor`);
-    assert.ok(y < doorY, `${team} spawn must be north of its door, inside the room`);
-    assert.ok(y > Common.ARENA.maxY, `${team} spawn must be outside the arena area`);
-    assert.ok(x >= Common.WAITING[team].bounds.minX && x <= Common.WAITING[team].bounds.maxX,
-      `${team} spawn is within the waiting room's x bounds`);
+const tileOf = (p) => [p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()];
+/** Every tile a player can walk to from `from` with the doors shut, up to `limit` of them. */
+function walkable(from, limit = 400) {
+  const seen = new Map([[from.join(), from]]);
+  for (const [x, y, z] of seen.values()) {
+    for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+      const to = [x + dx, y + dy, z];
+      if (!seen.has(to.join()) && core.RegionManager.canMove(x, y, ...to, 1, 1, null)) seen.set(to.join(), to);
+    }
+    if (seen.size > limit) break;
   }
+  return [...seen.values()];
+}
+async function openDoor(f, team) {
+  const [x, y] = Common.WAITING[team].door.split(',').map(Number);
+  await send(f, {type:'object_option',id:15984,x,y,clickType:1});
+  for (let i = 0; i < 12; i++) { core.TaskManager.processWalkTo(f.p.getIndex()); f.p.getMovementQueue().process(); core.TaskManager.process(); }
+}
+
+test('players wait inside the walled room: they cannot walk out of it, and its door leads back to the lobby', async t => {
+  const Lobby = require('../plugins/minigames/troublebrewing/Lobby.TroubleBrewing');
+  for (const team of Common.TEAMS) {
+    const {spawn, bounds} = Common.WAITING[team];
+    const room = walkable(spawn);
+    assert.ok(room.length > 50, `${team}: the room has floor (${room.length} tiles)`);
+    for (const [x, y] of room) {
+      assert.ok(x >= bounds.minX && x <= bounds.maxX && y >= bounds.minY && y <= bounds.maxY, `${team}: ${x},${y} is in the room`);
+      assert.ok(y > Common.ARENA.maxY, 'and none of it is the arena');
+    }
+    const f = actor(t);
+    f.p.moveTo(new core.Location(...spawn)); f.p.needsPlacement = false;
+    Lobby.queues[team].add(f.p);
+    await openDoor(f, team);
+    assert.equal(Lobby.inQueue(f.p), false, `${team}: the door gives up the place`);
+    assert.deepEqual(tileOf(f.p), Common.LOBBY_RETURN);
+  }
+  assert.deepEqual(Common.WAITING.blue.spawn, [3820, 3016, 0], 'where rsprox 1849 tick 399 puts a player');
+});
+
+test('a player saved in a waiting room by a server stop is back in the lobby at login, with their items', async t => {
+  const Lobby = require('../plugins/minigames/troublebrewing/Lobby.TroubleBrewing');
+  for (const team of Common.TEAMS) {
+    const f = actor(t);
+    f.inv.adds(core.ItemIdentifiers.LOGS, 1);
+    f.p.moveTo(new core.Location(...Common.WAITING[team].spawn)); f.p.needsPlacement = false;
+    PM.emitPlayerLogin({player: f.p, username: f.p.getUsername()});
+    assert.deepEqual(tileOf(f.p), Common.LOBBY_RETURN, team);
+    assert.equal(f.inv.getAmount(core.ItemIdentifiers.LOGS), 1);
+    // Anyone who gets in without a place in the queue can use the door too.
+    f.p.moveTo(new core.Location(...Common.WAITING[team].spawn)); f.p.needsPlacement = false;
+    assert.equal(Lobby.inQueue(f.p), false);
+    await openDoor(f, team);
+    assert.deepEqual(tileOf(f.p), Common.LOBBY_RETURN, `${team}: by the door`);
+  }
+  const outside = actor(t);
+  outside.p.moveTo(new core.Location(3802, 3013, 0)); outside.p.needsPlacement = false;
+  PM.emitPlayerLogin({player: outside.p, username: outside.p.getUsername()});
+  assert.deepEqual(tileOf(outside.p), [3802, 3013, 0], 'the ground beside the building is the open island');
 });
 
 test('round award and old saved balance buy a cache-priced reward through native Trade', async t => {

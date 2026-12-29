@@ -57,17 +57,16 @@ const FLOWERS = {
 };
 
 /**
- * The spawn is INSIDE the room, north of its door: talking to San Fan / Fancy Dan / Honest Jimmy
- * is what enters the waiting room (Wiki), and the door is the way out. Landing on the tile south
- * of the door put the player outside, where the only visible way in was the door - and opening it
- * leaves the queue, so the player bounced between the room and the lobby.
+ * The two rooms are the halves of one building between the doors: talking to San Fan / Fancy Dan / Honest Jimmy
+ * enters one (Wiki), and its door is the way out. The blue spawn is recorded (rsprox 1849 tick 399); the red one
+ * is its mirror image, as no recording of it was found.
  */
 const WAITING = {
-  red: { spawn: [3802, 3013, 0], bounds: { minX: 3796, maxX: 3808, minY: 3010, maxY: 3022 }, door: "3802,3015,0" },
-  blue: { spawn: [3824, 3013, 0], bounds: { minX: 3818, maxX: 3830, minY: 3010, maxY: 3022 }, door: "3823,3015,0" },
+  red: { spawn: [3805, 3016, 0], bounds: { minX: 3803, maxX: 3812, minY: 3010, maxY: 3019 }, door: "3802,3015,0" },
+  blue: { spawn: [3820, 3016, 0], bounds: { minX: 3813, maxX: 3822, minY: 3010, maxY: 3019 }, door: "3823,3015,0" },
 };
 const LOBBY_RETURN = [3812, 3027, 0];
-const ARENA = { minX: 3772, maxX: 3844, minY: 2940, maxY: 3012, z: 0 };
+const ARENA = { minX: 3772, maxX: 3844, minY: 2940, maxY: 3009, z: 0 };
 
 const SWEETGRUB_MOUNDS = new Set([
   "3778,3003,0", "3783,2949,0", "3788,2973,0", "3801,2995,0", "3803,2949,0",

@@ -1,0 +1,25 @@
+{
+  "item": "Minigames/Trouble Brewing",
+  "note": "2026-12-29, branch fix/trouble-brewing-waiting-rooms: Players wait inside the waiting rooms, on the recorded tile for the blue team (rsprox 1849 tick 399) and its mirror image for the red, instead of outdoors beside the doors. The door always leads out, and a login in a room after a server stop goes to the lobby. Verified by server/tests/trouble-brewing-rewards.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "lobby",
+        "rsprox": [
+          {
+            "id": "1849",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-08",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Honest Jimmy puts the player in the blue waiting room at 3820,3016 (t399); they walk about inside and go to the blue base when the game starts (t424)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1849"
+          }
+        ]
+      }
+    ]
+  }
+}

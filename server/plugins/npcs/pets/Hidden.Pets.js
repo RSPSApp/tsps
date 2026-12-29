@@ -19,8 +19,8 @@ const ZONES = [
   { name: "Coral Nurseries", box: [3264, 3327, 8832, 8895, 1], sea: true, refusal: NOT_HERE },
   { name: "Fossil Island underwater", box: [3712, 3839, 10240, 10367, 1], sea: true, instances: true, refusal: NOT_HERE },
   { name: "Sorceress's Garden", box: [2880, 2943, 5440, 5503, 0], refusal: "Your pet stays in your pack, frightened by something." },
-  { name: "Trouble Brewing, red waiting room", box: [3796, 3808, 3010, 3022, 0] },
-  { name: "Trouble Brewing, blue waiting room", box: [3818, 3830, 3010, 3022, 0] },
+  { name: "Trouble Brewing, red waiting room", box: [3803, 3812, 3010, 3019, 0] },
+  { name: "Trouble Brewing, blue waiting room", box: [3813, 3822, 3010, 3019, 0] },
 ];
 
 let api, services;

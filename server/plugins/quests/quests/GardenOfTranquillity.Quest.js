@@ -97,7 +97,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   const PAGE = "Garden of Tranquillity";
   const talks = require("../garden/Talk.GardenOfTranquillity")(api, PAGE);
-  const START_HOOK = "quest:garden-of-tranquillity:start";
 
   const VARP_GARDEN = 553;
   const VARBIT_GARDEN_QUEST = 961; // "garden_quest", varp 553 bits 0-5
@@ -1267,14 +1266,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   // Dialogue events
   // ==========================================================================
 
-  function handleStartHook(event) {
-    if (event.end) return;
-    const { player, npcId, hook } = event;
-    if (hook !== START_HOOK || !ELLAMARIA_NPC_IDS.has(npcId)) return;
-    if (stage(player) === 0) startQuest(player);
-  }
-
-  /** "Yes.": stage 0 -> 10, the message, then the List (capture tick 133). */
+  /** Only m-VVpe reaches the handover. The no-room refusal leaves the quest unstarted. */
   function startQuest(player) {
     quest.setStage(player, STAGE_SENT_TO_WOM);
     player.sendMessage(questStartMessage(player, quest.name));
@@ -2285,7 +2277,6 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:condition", handleConditionEvent);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:menu", dantaeraMenu);

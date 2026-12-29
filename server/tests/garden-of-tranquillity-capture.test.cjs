@@ -1705,11 +1705,43 @@ async function audience(t, distance = 1, beforeClick) {
   QuestRuntime.getRegisteredQuests().find(q => q.key === 'creature_of_fenkenstrain').setStage(f.p, 7); // Already complete, with no queued reward popup.
   const queen = f.npc(npcId('queen_ellamaria'), [3228, 3477, 0]);
   if (beforeClick) await beforeClick(f);
+  await openOffer(f, queen);
+  return { ...f, queen };
+}
+
+async function openOffer(f, queen) {
   await f.clickNpc(queen, 1);
   const lines = await f.talk([1, 1, 1, 1, 1, 1, 1], { stop: l => l[0] === 'options' && l[1].includes('Yes.') });
   assert.deepEqual(lines.at(-1), ['options', ['Yes.', 'No.']]);
-  return f;
 }
+
+test('a full pack refuses the List without starting, then one free slot lets Yes start once', async t => {
+  const f = await audience(t);
+  const inventory = f.p.getInventory();
+  for (let i = 0; i < 28; i++) inventory.add(new core.Item(952, 1));
+  assert.equal(f.amount(952), 28);
+  const check = (stage, count) => {
+    assert.equal(quest.getStage(f.p), stage);
+    assert.equal(f.messages().filter(m => /started a new quest.*Garden of Tranquillity/.test(m)).length, count);
+    assert.equal(f.amount(I().LIST), count);
+    assert.equal(core.World.getItems().filter(item => item.getItem().getId() === I().LIST
+      && item.getPosition().equals(f.p.getLocation())).length, 0);
+  };
+  await f.choose(1);
+  assert.match(f.read()[2], /do not appear to have room enough to carry it/);
+  check(0, 0);
+  await f.cont();
+  f.step();
+  assert.equal(f.sender.getChatboxGroupId(), -1);
+  check(0, 0);
+
+  inventory.delete(952, 1);
+  assert.equal(f.amount(952), 27);
+  await openOffer(f, f.queen);
+  check(0, 0);
+  await f.choose(1);
+  check(10, 1);
+});
 
 const { CreationMenu } = require('../dist/game/model/menu/CreationMenu');
 const mainTarget = (161 << 16) | 16;

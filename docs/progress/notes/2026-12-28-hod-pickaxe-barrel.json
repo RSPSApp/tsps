@@ -1,6 +1,6 @@
 {
   "item": "Quests/The Heart of Darkness",
-  "note": "2026-12-28, branch fix/hod-pickaxe-barrel: the pickaxe barrel in the ruins now plays Prince Itzla's remark on the first click without a pickaxe (\"How are you with a pickaxe, iknami? I must confess, my own skills with one are rather poor.\", rsprox 1695 tick 57930 and 1140 tick 177388) before the take box, and a full pack gets the recorded refusal mesbox (\"You don't have enough room to take a pickaxe.\") instead of an invented plain message. Ours (inferred from the two recordings): the remark plays once, on the first click without a pickaxe; a later click in 1140 goes straight to the take box. Verified by server/tests/heart-of-darkness-recorded-lines.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-28, branch fix/hod-pickaxe-barrel: with a full pack, the pickaxe barrel in the ruins now answers with the recorded refusal mesbox (\"You don't have enough room to take a pickaxe.\", rsprox 1140 ticks 7072-7074, Leagues VI) through the ruins box helper, instead of an invented plain message; with room it still grants at once with the take box (rsprox 1695 tick 4222). Verified by server/tests/heart-of-darkness-recorded-lines.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/hod/Ruins.TheHeartOfDarkness.js",
     "server/tests/heart-of-darkness-recorded-lines.test.cjs"
@@ -19,7 +19,7 @@
             "worldActivity": "not named by the recording",
             "qualifiesForTargetMode": false,
             "covered": [
-              "First barrel click: Itzla's pickaxe remark, then the take box 'You take a pickaxe from the barrel.' (ticks 57930-58092)."
+              "With room, the barrel grants the pickaxe at once and shows the take box 'You take a pickaxe from the barrel.' (tick 4222, after the separate entry conversation)."
             ]
           },
           {
@@ -30,7 +30,7 @@
             "worldActivity": "Leagues VI",
             "qualifiesForTargetMode": false,
             "covered": [
-              "First barrel click with a full pack: Itzla's remark, then the refusal mesbox \"You don't have enough room to take a pickaxe.\"; a later click goes straight to the take box (ticks 177388, 177627)."
+              "With a full pack, the barrel answers with the refusal mesbox (229) \"You don't have enough room to take a pickaxe.\" (ticks 7072-7074); a later click with room gives the take box (tick 7100)."
             ],
             "excerptRef": "https://rsprox.net/download/1140"
           }

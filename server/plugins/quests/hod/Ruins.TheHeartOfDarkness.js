@@ -155,30 +155,12 @@ module.exports = function ruins(shared) {
   }
   function answerCondition() { return null; }
 
-  const BARREL_LINE = 'How are you with a pickaxe, iknami? I must confess, my own skills with one are rather poor.';
-
   function barrel({ player, objectId, definition }) {
     if ((objectId ?? definition?.id) !== BARREL || stage(player) < S.RUINS) return false;
     if (held(player, PICKAXE)) { box(player, 'You search the barrel, but find nothing of interest.'); return true; }
-    // RSProx 1695 (t57930) and 1140 (t177388): Itzla remarks on the pickaxe first, then the
-    // take (or the full-pack refusal) box; a later click in 1140 goes straight to the box.
-    // The pickaxe arrives with the box (1695: in the pack at t4222, with the take box), not at
-    // the click, and the remark is only spent once the box is reached (barrelAction below):
-    // closing the remark with Escape keeps both the pickaxe and the remark for the next click.
-    const first = !state(player).barrelRemarked;
-    const full = player.getInventory().getFreeSlots() < 1;
-    const boxStep = full
-      ? { type: 'message', id: 'hod-barrel-full', text: "You don't have enough room to take a pickaxe." }
-      : { type: 'message', id: 'hod-barrel-take', text: 'You take a pickaxe from the barrel.', items: [PICKAXE] };
-    play(player, NPC.ITZLA, V.AGAIN, () => [...(first ? [{ type: 'line', speaker: 'Prince Itzla Arkan', text: BARREL_LINE }] : []), boxStep]);
-    return true;
-  }
-
-  /** The barrel box reached: spend the remark, and hand over the pickaxe with the take box. */
-  function barrelAction({ player, stepId }) {
-    if (!player || (stepId !== 'hod-barrel-take' && stepId !== 'hod-barrel-full')) return;
-    change(player, { barrelRemarked: true });
-    if (stepId === 'hod-barrel-take' && !held(player, PICKAXE)) player.getInventory().adds(PICKAXE, 1);
+    // RSProx 1140 t7074: a full pack gets the refusal mesbox, where ours sent a plain message.
+    if (player.getInventory().getFreeSlots() < 1) { box(player, "You don't have enough room to take a pickaxe."); return true; }
+    player.getInventory().adds(PICKAXE, 1); box(player, 'You take a pickaxe from the barrel.', [PICKAXE]); return true;
   }
 
   function bestPickaxe(player) {
@@ -484,7 +466,6 @@ module.exports = function ruins(shared) {
   function register() {
     api.persistAttribute(STATE_ATTRIBUTE);
     api.onObjectInteraction('Barrel', { 'Take-pickaxe': barrel });
-    api.onCustomEvent('npc-dialogue:action', barrelAction);
     api.onObjectInteraction('Rocks', { Mine: rocks });
     api.onObjectInteraction('Lever', { Pull: lever });
     api.onObjectInteraction('Markings', { Inspect: mural });

@@ -31,6 +31,7 @@ const TEXTS = require("./data/texts.json");
 const ENTRY_TILES = { west: [3347, 2759], east: [3349, 2759] };
 const DIG_TILE = [3411, 2786];
 const PILLAR = { INTERFACE: 750, CLOCKWISE: 7, ANTICLOCKWISE: 8, CONFIRM: 9 };
+const DISC_GAP_MESSAGE = "There's a disc shaped gap on one side of the pillar."; // rsprox 101 t9456
 const STONEPLAQUE = { INTERFACE: 748, BACKGROUND: 1, FIRST: 3 };
 const ROTATION_START = 3;
 
@@ -239,7 +240,14 @@ function register(api, common, talk) {
     }
     if (itemId === ITEM.EMBLEM && objectId === LOC.PILLAR && atRuins(event) && s === STAGE.EMBLEM) {
       event.handled = true;
-      return talk.play(player, V.PILLAR);
+      // rsprox 101 t9452-t9465: the first use opens with the short disc-gap mesbox (varbit
+      // 13846 set as it opens, t9456) instead of the inspect variant's long first line; a
+      // repeat use goes straight to the placement choice (t9463).
+      if (common.field(player, "FOUND_PILLAR") < 1) {
+        common.setFlag(player, "FOUND_PILLAR");
+        return talk.play(player, V.PILLAR, { select: (steps) => steps.map((step, i) => i === 0 ? { ...step, text: DISC_GAP_MESSAGE } : step) });
+      }
+      return talk.play(player, V.PILLAR, { select: (steps) => steps.slice(1) });
     }
   }
 

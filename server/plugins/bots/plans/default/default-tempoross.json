@@ -1,0 +1,43 @@
+{
+  "id": "default-tempoross",
+  "name": "Tempoross (default setup)",
+  "description": "The levels and tools of a player who fishes at Tempoross.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "tempoross"
+    ]
+  },
+  "onDeath": [
+    "restore",
+    "return"
+  ],
+  "rows": [
+    {
+      "script": "tempoross",
+      "count": 1,
+      "params": {},
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "fishing": 75,
+          "cooking": 75,
+          "construction": 50,
+          "agility": 60,
+          "hitpoints": 60
+        },
+        "inventory": [
+          "Dragon harpoon",
+          "Rope",
+          "Hammer",
+          "Bucket of water",
+          "Bucket of water",
+          "Bucket of water",
+          "Bucket of water"
+        ]
+      }
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 
 // The bank players set out from to each boss, named by its `bossFight` (sdk.data.server.bossFight): a tile by the bank to stand on.
 module.exports = Object.freeze({
+  BURGH_DE_ROTT: [3496, 3212, 0],
   CANIFIS: [3512, 3480, 0],
   CASTLE_WARS: [2442, 3083, 0],
   CAM_TORUM: [1453, 9567, 1],
@@ -22,9 +23,12 @@ module.exports = Object.freeze({
   KOUREND_CASTLE: [1612, 3681, 2],
   LLETYA: [2352, 3163, 0],
   LUMBRIDGE_CASTLE: [3208, 3220, 2],
+  MOR_UL_REK_OUTER: [2446, 5178, 0],
+  MOR_UL_REK_INNER: [2544, 5140, 0],
   MOUNT_KARUULM: [1324, 3824, 0],
   NEITIZNOT: [2337, 3807, 0],
   PISCATORIS: [2329, 3689, 0],
+  PRIFDDINAS_SOUTH: [3295, 6059, 0],
   QUETZACALLI_GORGE: [1519, 3229, 0],
   SEERS_VILLAGE: [2725, 3493, 0],
   SHANTAY_PASS: [3308, 3120, 0],

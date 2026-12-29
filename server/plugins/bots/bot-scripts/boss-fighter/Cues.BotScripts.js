@@ -194,7 +194,8 @@ function remember(memory, boss, { tick, myIndex, projectiles, graphics, me = nul
     } else if (windUp.switches) {
       memory.turns.push({ noticedAt: noticedAt(tick, skill, random) });
     } else if (windUp.style) {
-      const noticed = noticedAt(tick, skill, random);
+      // Nobody misses the one blow the whole fight is about: at worst it is noticed late.
+      const noticed = windUp.watched ? tick + randomBetween(skill.reactionTicks, random) : noticedAt(tick, skill, random);
       for (const after of windUp.strikes ?? [windUp.landsAfter]) {
         memory.attacks.push({ style: windUp.style, begunAt: body.animationTick, landsAt: body.animationTick + after, noticedAt: noticed, flick: windUp.flick && skill.flicks });
       }

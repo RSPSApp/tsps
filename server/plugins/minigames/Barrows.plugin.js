@@ -124,6 +124,8 @@ const MAP_USED_ATTRIBUTE = "his-faithful-servants:crypt-map-studied";
 const WARNINGS_VARBIT = 12434;
 const WARNINGS_ATTRIBUTE = "barrows:warnings-condensed";
 const TUNNEL_PROMPT = "You've found a hidden tunnel, do you want to enter?";
+const TUNNEL_YES = "Yeah I'm fearless!";
+const TUNNEL_NO = "No way, that looks scary!";
 // His transcripts' warning branches: the Strange Old Man page's conditions and screams, and the
 // His Faithful Servants page's two "If the warnings are ..." directions and its scream.
 const WARNINGS_PAGE_SCREAM = { "Strange Old Man": "AAAAAAAAARRRRRRGGGGGHHHHHHHH?", "His Faithful Servants": "AAAAAAAAARRRRRRGGGGGHHHHHHHH!" };
@@ -195,9 +197,10 @@ const BROTHERS = [
     crypt: new Location(3578, 9706, 3), spawn: new Location(3575, 9708, 3), killedVarbit: 462,
   },
 ];
+const TUNNEL_BOX = { minX: 3520, maxX: 3583, minY: 9664, maxY: 9727 };
 const BOUNDS = [
   new Boundary(3545, 3584, 3265, 3306, 0),
-  new Boundary(3520, 3583, 9664, 9727, 0),
+  new Boundary(TUNNEL_BOX.minX, TUNNEL_BOX.maxX, TUNNEL_BOX.minY, TUNNEL_BOX.maxY, 0),
   new Boundary(3521, 3582, 9662, 9724, 3),
 ];
 const EQUIPMENT = [
@@ -534,8 +537,8 @@ function searchCrypt(player, index) {
     // (WARNINGS_VARBIT) skip the box: the menu itself is titled with the line (StrangeOldLockpickBarrows.bin tick 23).
     const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = pluginApi.core;
     const menu = (title) => pluginApi.sendMultiChatboxPrompt(player, title,
-      "Yeah I'm fearless!", () => enterTunnel(player, run, brother),
-      "No way, that looks scary!", () => player.getPacketSender().sendInterfaceRemoval());
+      TUNNEL_YES, () => enterTunnel(player, run, brother),
+      TUNNEL_NO, () => player.getPacketSender().sendInterfaceRemoval());
     if (warningsCondensed(player)) {
       menu(TUNNEL_PROMPT);
       return;
@@ -1414,7 +1417,21 @@ function describeEncounters({ npcIds }) {
   for (const id of CREATURES) npcIds.add(id);
 }
 
+/** What a player knows of the Barrows, for sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
+function bossFight(core) {
+  initRegionBuildingAnalysisCoreAccess({ getRegionManager: () => core.RegionManager });
+  const { minX, maxX, minY, maxY } = TUNNEL_BOX;
+  const uid = (child) => (PUZZLE_ID << 16) | child;
+  return require("./barrows/Facts.Barrows").factsOf({
+    brothers: BROTHERS, links: DOOR_LINKS, map: getTunnelMap(), roomLocation, roomBounds: { minX, maxX, minY, maxY, z: 0 },
+    prompt: TUNNEL_PROMPT, confirm: TUNNEL_YES, decline: TUNNEL_NO, rewards: REWARDS_ID, spade: core.ItemIdentifiers.SPADE,
+    puzzle: { interface: PUZZLE_ID, first: uid(PUZZLE_SEQUENCE_MODELS[0]), options: PUZZLE_OPTION_MODELS.map((model, slot) => ({ model: uid(model), button: uid(PUZZLE_BUTTONS[slot]) })),
+      answers: Object.fromEntries(PUZZLES.map(({ sequence, options }) => [sequence[0], options[0]])) },
+  });
+}
+
 module.exports = {
+  bossFight,
   name: "Barrows",
   description: "Adds the Barrows minigame: the six brothers' crypts and puzzle door, the prayer drain, the reward chest, the Barrows minimap, the strange old lockpick on the tunnel doors and the Strange Old Man's condensed tunnel warnings.",
   members: true,

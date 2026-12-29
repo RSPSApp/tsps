@@ -37,6 +37,11 @@ function freshCaves() {
 const REVENANTS = require("../data/definitions/npc-spawns.json").filter(({ name, x, y }) => /^Revenant /.test(name) && x >= 3136 && x <= 3271 && y >= 10036 && y <= 10249).map(({ x, y }) => [x, y]);
 
 const FIGHTS = {
+  // The first of TzHaar-Ket-Rak's Challenges; all six are in boss-fighter-waves.test.cjs.
+  "jaltok-jad": { at: [2544, 5111], passes: [[2545, 5110]] },
+  // All 63 waves of the Fight Cave, from outside it.
+  "tztok-jad": { at: [2440, 5170], maxTicks: 6500 },
+  zalcano: { at: [3283, 6058], maxTicks: 3000, team: 4 },
   "revenant-maledictus": { at: [3130, 3631], maxTicks: 4000, world: freshCaves, passes: REVENANTS },
   hespori: { at: [1253, 3741] },
   "maggot-king": { at: [2679, 7850], maxTicks: 2500 },
@@ -908,4 +913,40 @@ test("the Revenant maledictus: orks until the caves say it has come, then straig
   assert.deepEqual([others, orksOnceUp], [0, 0], "nothing else on the way");
   assert.ok(run.logs.some((line) => /^Kill 1/.test(line)));
   assert.ok(s.sdk.client.read.getPlayer().y < 10000, "out of the caves");
+});
+
+test("Zalcano: from Prifddinas to her prison, each on a tile of its own, home for food and back", async (t) => {
+  let shared = 0;
+  let worked = 0;
+  const food = await twoTrips(t, "zalcano", { at: [3295, 6059], minFood: 7, maxTicks: 5000, onTick: (sdk) => {
+    const me = sdk.client.read.getPlayer();
+    const { rock, furnace, altar } = sdk.data.server.bossFight("Zalcano").tephra;
+    const beside = ({ x, y }, size) => me.x >= x - 1 && me.x <= x + size && me.y >= y - 1 && me.y <= y + size;
+    if (me.targetIndex >= 0 || !me.animation || me.animation < 0 || !sdk.client.read.getNearbyLocs({ radius: 6 }).some((loc) => [rock, furnace, altar].some(({ id, size }) => loc.id === id && beside(loc, size)))) return;
+    worked += 1;
+    if (sdk.client.read.getNearbyPlayers({ radius: 5 }).some((other) => other.x === me.x && other.y === me.y)) shared += 1;
+  } });
+  assert.equal(food[1], food[0], "it packed the trip it set out with again");
+  assert.ok(worked > 50 && shared < worked * 0.1, `${shared} of ${worked} ticks on another's tile`);
+});
+
+test("Zalcano's ore: a golem before anything, some kept for the next one, and her armour finished with the last of it", async (t) => {
+  const { decide } = require("../plugins/bots/bot-scripts/boss-fighter/Tephra.BotScripts");
+  const s = await bossScenario(t, { ...FIGHTS.zalcano, seed: 1, params: { boss: "zalcano", skill: "expert" } });
+  const boss = bossTable(s.sdk.data, "zalcano");
+  const { rock, furnace, altar, fallen } = boss.tephra;
+  const locs = [{ id: rock.id, x: 3025, y: 6057 }, { id: furnace.id, x: 3041, y: 6048 }, { id: altar.id, x: 3023, y: 6048 }];
+  const her = { index: 1, id: 9049, x: 3031, y: 6048, size: 5, hitpoints: 300 };
+  const at = (visit, seen) => decide(boss, visit, { me: { x: 3028, y: 6050, z: 0 }, body: her, golems: [], locs, dropped: [], free: 10, players: 1, tick: 1, skill: { picksStyle: true }, ...seen, bag: { ore: 0, refined: 0, imbued: 0, ...seen.bag } });
+  const visit = {};
+  const golem = { index: 2, x: 3033, y: 6060 };
+  assert.equal(at(visit, {}).kind, "mine");
+  assert.equal(at(visit, { free: 0, bag: { ore: 20 } }).kind, "refine");
+  assert.equal(at(visit, { bag: { refined: 20 } }).kind, "imbue");
+  assert.deepEqual(at(visit, { bag: { refined: 3, imbued: 9 }, golems: [golem] }).npc, golem);
+  assert.equal(at(visit, { bag: { imbued: 6 } }).kind, "throw");
+  assert.equal(at(visit, { bag: { imbued: 5 } }).kind, "mine", "the last few are for the golems");
+  assert.equal(at(visit, { bag: { imbued: 5 }, body: { ...her, hitpoints: 30 } }).kind, "throw", "unless they finish her armour");
+  assert.equal(at(visit, { dropped: [{ x: 3030, y: 6050, id: 1 }] }).kind, "take");
+  assert.deepEqual([at(visit, { bag: { imbued: 9 }, body: { ...her, id: fallen } })].map(({ kind, option }) => [kind, option]), [["chip", "Mine"]]);
 });

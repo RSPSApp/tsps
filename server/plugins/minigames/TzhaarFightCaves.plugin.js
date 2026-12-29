@@ -844,6 +844,7 @@ function describeEncounters({ npcIds }) {
 }
 
 module.exports = {
+  bossFight: (coreApi) => require("./tzhaar/Facts.TzhaarFightCaves").factsOf({ core: coreApi, bounds: BOUNDS, exit: EXIT, entrance: coreApi.ObjectIdentifiers.CAVE_ENTRANCE_44, wait: RESUME }),
   name: "TzhaarFightCaves",
   description: "Adds the TzHaar Fight Cave: 63 waves ending with TzTok-Jad, healers, wave resume on logout and the cave's entry and exit.",
   members: true,

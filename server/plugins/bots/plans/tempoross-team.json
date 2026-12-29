@@ -1,0 +1,33 @@
+{
+  "id": "tempoross-team",
+  "name": "Tempoross team",
+  "description": "Players who sail out against Tempoross together, fight after fight: they spread over both islands, and empty the reward pool into the bank between fights.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "tempoross"
+    ]
+  },
+  "variables": {
+    "bots": {
+      "type": "number",
+      "label": "Bots",
+      "default": 4,
+      "min": 2,
+      "max": 20
+    }
+  },
+  "rows": [
+    {
+      "script": "tempoross",
+      "count": "$bots",
+      "params": {},
+      "location": {
+        "x": 3148,
+        "y": 2840,
+        "z": 0
+      },
+      "prefix": "SeaBot"
+    }
+  ]
+}

@@ -1,0 +1,275 @@
+{
+  "id": "default-barrows",
+  "name": "Barrows (default setup)",
+  "description": "The levels, gear and supplies of a player who runs the Barrows.",
+  "category": "minigames",
+  "requires": {
+    "scripts": [
+      "barrows"
+    ]
+  },
+  "onDeath": [
+    "restore",
+    "return"
+  ],
+  "rows": [
+    {
+      "script": "barrows",
+      "count": 1,
+      "params": {
+        "skill": "expert"
+      },
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "attack": 99,
+          "strength": 99,
+          "defence": 99,
+          "ranged": 99,
+          "hitpoints": 99,
+          "magic": 99,
+          "prayer": 99,
+          "agility": 70
+        },
+        "equipment": [
+          "Ancestral hat",
+          "Occult necklace",
+          "Ancestral robe top",
+          "Ancestral robe bottom",
+          "Tormented bracelet",
+          "Eternal boots",
+          "Mage's book",
+          "Trident of the seas (full)",
+          "Imbued saradomin cape",
+          "Seers ring (i)",
+          [
+            "Diamond bolts (e)",
+            500
+          ]
+        ],
+        "inventory": [
+          "Spade",
+          [
+            "Barrows teleport",
+            5
+          ],
+          "Armadyl crossbow",
+          "Abyssal whip",
+          "Dragon defender",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark"
+        ],
+        "bank": [
+          [
+            "Shark",
+            1000
+          ],
+          [
+            "Prayer potion(4)",
+            500
+          ],
+          [
+            "Barrows teleport",
+            100
+          ],
+          [
+            "Diamond bolts (e)",
+            2000
+          ],
+          [
+            "Spade",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "script": "barrows",
+      "count": 1,
+      "params": {
+        "skill": "average"
+      },
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "attack": 80,
+          "strength": 80,
+          "defence": 80,
+          "ranged": 80,
+          "hitpoints": 80,
+          "magic": 80,
+          "prayer": 77,
+          "agility": 70
+        },
+        "equipment": [
+          "Mystic hat",
+          "Amulet of glory(4)",
+          "Mystic robe top",
+          "Mystic robe bottom",
+          "Barrows gloves",
+          "Mystic boots",
+          "Mage's book",
+          "Trident of the seas (full)",
+          "Saradomin cape",
+          [
+            "Broad bolts",
+            500
+          ]
+        ],
+        "inventory": [
+          "Spade",
+          [
+            "Barrows teleport",
+            5
+          ],
+          "Rune crossbow",
+          "Abyssal whip",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark"
+        ],
+        "bank": [
+          [
+            "Shark",
+            1000
+          ],
+          [
+            "Prayer potion(4)",
+            500
+          ],
+          [
+            "Barrows teleport",
+            100
+          ],
+          [
+            "Broad bolts",
+            2000
+          ],
+          [
+            "Spade",
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "script": "barrows",
+      "count": 1,
+      "params": {
+        "skill": "learner"
+      },
+      "setup": {
+        "quests": {
+          "all": "complete"
+        },
+        "skills": {
+          "attack": 75,
+          "strength": 75,
+          "defence": 75,
+          "ranged": 75,
+          "hitpoints": 75,
+          "magic": 75,
+          "prayer": 70,
+          "agility": 70
+        },
+        "equipment": [
+          "Mystic hat",
+          "Amulet of glory(4)",
+          "Mystic robe top",
+          "Mystic robe bottom",
+          "Barrows gloves",
+          "Mystic boots",
+          "Mage's book",
+          "Trident of the seas (full)",
+          "Saradomin cape",
+          [
+            "Broad bolts",
+            500
+          ]
+        ],
+        "inventory": [
+          "Spade",
+          [
+            "Barrows teleport",
+            5
+          ],
+          "Rune crossbow",
+          "Abyssal whip",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Prayer potion(4)",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark",
+          "Shark"
+        ],
+        "bank": [
+          [
+            "Shark",
+            1000
+          ],
+          [
+            "Prayer potion(4)",
+            500
+          ],
+          [
+            "Barrows teleport",
+            100
+          ],
+          [
+            "Broad bolts",
+            2000
+          ],
+          [
+            "Spade",
+            5
+          ]
+        ]
+      }
+    }
+  ]
+}

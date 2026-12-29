@@ -7,6 +7,8 @@
 
 const Fight = require("./boss-fighter/Fight.BotScripts");
 const Moons = require("./boss-fighter/Moons.BotScripts");
+const Tephra = require("./boss-fighter/Tephra.BotScripts");
+const Waves = require("./boss-fighter/Waves.BotScripts");
 const Supplies = require("./boss-fighter/Supplies.BotScripts");
 const Belongings = require("./boss-fighter/Belongings.BotScripts");
 const { LEVEL_IDS, skillOf } = require("./boss-fighter/Skill.BotScripts");
@@ -58,6 +60,9 @@ const BOSSES = Object.freeze(Object.fromEntries([
   require("./boss-fighter/data/maggot-king.json"),
   require("./boss-fighter/data/hespori.json"),
   require("./boss-fighter/data/revenant-maledictus.json"),
+  require("./boss-fighter/data/zalcano.json"),
+  require("./boss-fighter/data/tztok-jad.json"),
+  require("./boss-fighter/data/jaltok-jad.json"),
 ].map((boss) => [boss.id, boss])));
 
 /** Tiles that count as at the outer door, or as within it; ticks for getting through. */
@@ -187,12 +192,28 @@ async function teleportThere({ sdk }, { teleport }) {
   for (let waited = 0; waited < TELEPORT_TICKS && !near(read.getPlayer(), teleport.tile, TELEPORT_FROM_TILES); waited++) await actions.waitForTicks(1);
 }
 
+/** Asks whoever lets people in; one it has not met yet only talks at first (`greeting`). */
+function askIn({ client: { read, write } }, { npc, greeting }, option) {
+  const host = read.findNearbyNpc(npc, { option }) ?? read.findNearbyNpc(npc, { option: greeting });
+  if (host) write.interactNpc(host.index, host.options.includes(option) ? option : greeting);
+}
+
+/** On the open menu of what there is to go into (`menu`), picks the last row the player may enter; true when it clicked one. */
+function pickFrom({ client: { read, write } }, menu) {
+  if (!read.isInterfaceOpen(menu.interface)) return false;
+  const texts = read.getWidgetScripts().findLast(({ scriptId }) => scriptId === menu.script)?.args.filter((arg) => typeof arg === "string") ?? [];
+  const row = (texts.find((text) => text.includes("|"))?.split("|") ?? []).findLastIndex((text) => text.endsWith(menu.rows) && !text.startsWith(menu.closed) && !menu.leaves?.some((name) => text.includes(name)));
+  if (row < 0) return false;
+  write.clickComponentWithOption((menu.interface << 16) | menu.child, 1, row);
+  return true;
+}
+
 /** Goes in by the lair's entrance, answering its question; to a boss in the open it just walks up. */
 async function enter(ctx, boss) {
   const { sdk, params, state, log } = ctx;
   const { read, write, queries, actions } = sdk.client;
   const { entrance } = boss;
-  if (!entrance.object && !entrance.item) {
+  if (!entrance.object && !entrance.item && !entrance.npc) {
     await walkTo(ctx, entrance.inside, 1, boss.name);
     return undefined;
   }
@@ -207,7 +228,8 @@ async function enter(ctx, boss) {
     // An entrance used with an item is used where the player stands: a spade on a mole hill.
     const item = entrance.item && read.getInventory().find((held) => held.name === entrance.item);
     const way = entrance.object && read.findNearbyLoc(entrance.object, entrance.item ? {} : { option });
-    if (item && way) write.useItemOnLoc(item.slot, way.x, way.y, way.id);
+    if (entrance.npc) askIn(sdk, entrance, option);
+    else if (item && way) write.useItemOnLoc(item.slot, way.x, way.y, way.id);
     else if (item) write.useItem(item.slot, option);
     // A lever someone just pulled has no options until it is up again.
     else if (way && !entrance.item) write.interactLoc(way.x, way.y, way.id, option);
@@ -219,6 +241,7 @@ async function enter(ctx, boss) {
         state.visit = Fight.newVisit();
         return undefined;
       }
+      if (entrance.menu && pickFrom(sdk, entrance.menu)) continue;
       if (queries.getWarning()?.question) await actions.answerWarning(true);
       const dialog = read.getDialog();
       if (dialog?.options?.includes(entrance.confirm)) write.clickDialog(dialog.options.indexOf(entrance.confirm));
@@ -432,6 +455,8 @@ const bossFighter = {
         ctx.state.partUsed = true;
         const boss = bossOf(ctx);
         if (boss.moon) Moons.turn(ctx, boss, skillOf(ctx.params), Fight);
+        else if (boss.horde) Waves.turn(ctx, boss, skillOf(ctx.params), Fight);
+        else if (boss.tephra) Tephra.turn(ctx, boss, skillOf(ctx.params), Fight);
         else Fight.turn(ctx, boss, skillOf(ctx.params));
         await ctx.sdk.client.actions.waitForTicks(1);
       },
@@ -451,10 +476,10 @@ const bossFighter = {
         if (leaving === Fight.KILLED && takesEachOnce(ctx)) ctx.state.room = Math.max(0, roomToDo(ctx));
         if (leaving === Fight.DONE && allBeaten(ctx)) await openChest(ctx, bossOf(ctx));
         if (leaving === Fight.DONE || [Fight.CANNOT_HURT, Fight.NO_HARM, Fight.NOT_ITS_TASK].includes(leaving) || !ctx.params.restock) return "stop";
-        // Its one kill made, it goes straight back in while it has the food and the thing that lets it in.
+        // Its one kill made, it goes straight back in while it has the food and the thing that lets it in; before waves it packs all of it again.
         const { sdk, params } = ctx;
-        const { item, key = item } = bossOf(ctx).entrance;
-        const ready = Supplies.foodCount(sdk) >= params.minFood && (!key || sdk.client.read.getInventory().some((held) => held.name === key));
+        const { horde, entrance: { item, key = item } } = bossOf(ctx);
+        const ready = !horde && Supplies.foodCount(sdk) >= params.minFood && (!key || sdk.client.read.getInventory().some((held) => held.name === key));
         ctx.state.needsRestock = ![Fight.KILLED, Fight.TAKEN].includes(leaving) || !ready;
         await ctx.sdk.client.actions.waitForTicks(1);
         return undefined;

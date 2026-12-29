@@ -33,7 +33,7 @@ class QueriesDataSkilling {
 
   /**
    * What a player learns about a boss's fight from the wiki, by the boss's name; null for one TSPS has not described:
-   * `{ minions, minionWeapon?, minionSpell?, healers?, restingStyle, fromAfar?, lair?, centre?, floor?, projectiles, fallingGraphics, animations?, pools?, entrance?, exit?, arena?, calledBy?, wokenBy?, oneKill?, haunts?, healing?, quest?, prize?, remains?, lairs?, follow?, binds?, planted?, retrieval?, walls?, shelter?, names?, forms?, finish?, orbs?, cage?, tramples?, pursuers?, cover?, atOnce?, stalkers?, refuses?, rooms?, phases?, poolTiles?, poolsMild?, teleport?, bank }`. `restingStyle` is the style it uses between them, `bank` the tile players set out from. `projectiles` and
+   * `{ minions, minionWeapon?, minionSpell?, healers?, restingStyle, fromAfar?, lair?, centre?, floor?, projectiles, fallingGraphics, animations?, pools?, entrance?, exit?, arena?, calledBy?, wokenBy?, oneKill?, haunts?, healing?, quest?, prize?, remains?, lairs?, follow?, binds?, planted?, retrieval?, walls?, shelter?, names?, forms?, finish?, orbs?, cage?, tramples?, pursuers?, cover?, atOnce?, stalkers?, refuses?, rooms?, phases?, poolTiles?, poolsMild?, teleport?, horde?, bank }`. `restingStyle` is the style it uses between them, `bank` the tile players set out from. `projectiles` and
    * `fallingGraphics` are by id: the `style` to protect from (`hits`: its hardest hit, for a fight in which two can land on one tick), `immuneFor` how long the boss then takes no damage, or the `area` (tiles around where it lands) to step out of, and `landsAfter`
    * in ticks. `pools` are the ids of objects that hurt
    * whoever stands on them. `fromAfar`: the style it uses on a player
@@ -49,6 +49,21 @@ class QueriesDataSkilling {
    * item to open for the reward after the kill. An entrance or exit with `confirm` asks first: the answer to click. A boss that is never
    * killed leaves `remains` (the NPC ids, the option on them, the bag slots it fills); one that moves between `lairs` has the object in
    * each that leads after it in `follow`.
+   * `tephra` is a boss no weapon hurts (Zalcano): the names of its ore as it is mined, `refined` and `imbued`, the objects for each (`rock`, `furnace`, `altar`,
+   * with how many tiles across), the `golem` that mends it, its id once `fallen`, what `empowers` a throw, its `range` and when the shockwave comes.
+   * `horde` is a fight against waves of mixed monsters (npc "TzTok-Jad", the Fight Cave): the `monsters` by id, each with the `order` to kill
+   * them in, the style it `uses` and what it does to a player `close` to it, the animations of its `blows` and how many ticks lie between
+   * them (`every`), whether one blow is to `draw` it off the boss and which is the `last`; `over` is how the game says it is won, where
+   * that is not the last one's death. An entrance may be an `npc` to ask, with a `menu` of what there is to go into. An animation that is
+   * `watched` is one nobody misses.
+   * `reward` is what pays for the rounds of an activity: the object, its option, the varbit of what is owed and the tool it is searched with. `cove` is
+   * Tempoross's (npc "Tempoross"), its tiles on the chart every crew has its own copy of: the `islands`, `tethers` and `crates`, what the `hud` script's
+   * numbers are, how long a wave takes, what the fish and the spirit pool do to him and at which share of his energy he is `calm`.
+   * `crypts` and `tunnels` are the Barrows' (npc "Barrows", its brothers a `squad`): each brother's `mound`, crypt and the varbit that shows him `beaten`,
+   * what the coffin over the tunnels asks, the floor of each tunnel room, the `passages` between them with the leaves of their doors, the `chest` and the
+   * answer to each picture on its `lock`.
+   * `cold` is the Wintertodt's (npc "Wintertodt"): its `corners`, what the `hud` script's numbers are, the `varbits` of the rest between rounds, the warmth and
+   * the rewards owed, the outline nothing reaches (`safe`), the names of what is gathered and brewed there and the id of the `snow` that warns; `camp` is outside.
    * `rousedBy` is what is killed until the boss comes up (`npcs`, by name), what the game then `says` to everyone there and
    * how many ticks it `stays`; a hint arrow or its `haunts` lead to it.
    * `builtBank` is a bank chest nearer the lair that is there once the player has built it (its `varbit` at 1).

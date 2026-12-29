@@ -1,4 +1,6 @@
-import { playerHeightOffset } from "./ActorHeight";
+import { RS_TO_RADIANS } from "../../rs/MathConstants";
+import { flattenedHeight } from "./ActorFlatten";
+import { npcHeightOffset, playerHeightOffset } from "./ActorHeight";
 import { WorldEntityPicking } from "../../rs/config/worldentitytype/WorldEntityType";
 import { worldEntityPicking } from "../worldview/WorldEntityPermissions";
 import { tileSurfaceKind } from "./TileSurface";
@@ -49,6 +51,15 @@ export type FlatPoints = {
     originY?: number;
     originZ?: number;
 };
+
+/** A graphic attached to an actor: three points a face in model units, and how high it is drawn in tiles. */
+export type AttachedGfxMesh = { points: Float32Array; height: number };
+
+function nearest(a: number | undefined, b: number | undefined): number | undefined {
+    return a === undefined || (b !== undefined && b < a) ? b : a;
+}
+
+const idleMovement = ({ idleSeqId }: NpcType) => ({ movementSeqId: idleSeqId, idleSeqId });
 
 /** How far from its anchor tile a loc's footprint or model is looked for. */
 const LOC_SEARCH_RANGE = 6;
@@ -142,6 +153,9 @@ export class SceneRaycaster {
     ) => ReadonlyArray<readonly [number, number, number]> | undefined;
     /** The same triangles for picking, as flat x, y, z values valid until the next call. */
     npcPickTrianglesProvider?: (ecsId: number, serverId: number) => FlatPoints | undefined;
+    /** The clickable graphics attached to an actor (AttachedGfxPick), if it has any. */
+    attachedGfxProvider?: (kind: "player" | "npc", serverId: number) => readonly AttachedGfxMesh[] | undefined;
+    private gfxPoints = new Float32Array(0);
     /**
      * The fog the last frame drew, in tiles: its end, its height (0 = unlimited) and the ground it
      * stands on. A finite height draws a circular ring (shaders/includes/fog.glsl), so hits are
@@ -1035,7 +1049,9 @@ export class SceneRaycaster {
             // ponytail: coarse cull before posing the model; assumes no animation reaches
             // further than the model's height past its footprint or above 1.5x its height.
             const reach = size * 0.5 + heightTiles;
-            if (!rayCrossesFootprint(ray, worldX - reach, worldZ - reach, worldX + reach, worldZ + reach)) continue;
+            const serverId = npcEcs.getServerId(ecsId) | 0;
+            const graphics = this.attachedGfxProvider?.("npc", serverId);
+            if (!graphics && !rayCrossesFootprint(ray, worldX - reach, worldZ - reach, worldX + reach, worldZ + reach)) continue;
             const groundY = this.sampleStandingHeightAt(worldX, worldZ, npcPlane | 0,
                 npcFootprint(npcEcs, this.osrsClient.npcTypeLoader, ecsId));
             const coarse = rayBoxEntry(
@@ -1043,12 +1059,14 @@ export class SceneRaycaster {
                 worldX - reach, groundY - heightTiles * 1.5 - 0.5, worldZ - reach,
                 worldX + reach, groundY + 0.5, worldZ + reach,
             );
-            if (Number.isNaN(coarse) || coarse > maxDistance) continue;
+            const reached = !Number.isNaN(coarse) && coarse <= maxDistance;
+            if (!graphics && !reached) continue;
 
             const isFishingSpot = String(npcType.name ?? "").toLowerCase().includes("fishing spot");
-            const serverId = npcEcs.getServerId(ecsId) | 0;
             let tHit: number | undefined;
-            if (isFishingSpot) {
+            if (!reached) {
+                // Only its graphics can be under the mouse.
+            } else if (isFishingSpot) {
                 tHit = this.intersectFishingSpot(
                     ray,
                     maxDistance,
@@ -1075,6 +1093,11 @@ export class SceneRaycaster {
                     );
                     if (boxHit && boxHit.tMin <= maxDistance) tHit = Math.max(boxHit.tMin, 0);
                 }
+            }
+            if (graphics) {
+                tHit = nearest(tHit, this.intersectAttachedGfx(ray, maxDistance, graphics, size === 1, worldX,
+                    groundY - npcHeightOffset(npcEcs, this.osrsClient.seqTypeLoader, ecsId, () => idleMovement(npcType!)) / 128.0,
+                    worldZ, npcEcs.getRotation(ecsId), this.osrsClient.worldViewManager?.flattenedNpcs?.has(ecsId)));
             }
             if (tHit === undefined) continue;
 
@@ -1143,8 +1166,9 @@ export class SceneRaycaster {
             const interactId = baseNpcTypeId(npcEcs.getNpcTypeId(ecsId) | 0);
             if (interactId < 0) return;
             let heightTiles = 0;
+            let npcType: NpcType | undefined;
             try {
-                let npcType: NpcType | undefined = this.osrsClient.npcTypeLoader.load(interactId);
+                npcType = this.osrsClient.npcTypeLoader.load(interactId);
                 while (npcType?.transforms) {
                     npcType = npcType.transform(this.osrsClient.varManager, this.osrsClient.npcTypeLoader);
                 }
@@ -1169,10 +1193,17 @@ export class SceneRaycaster {
                 [worldX - half, groundY - height, worldZ - half],
                 [worldX + half, groundY - 0.05, worldZ + half],
             );
-            if (!boxHit || boxHit.tMin > maxDistance) return;
+            let tHit = boxHit && boxHit.tMin <= maxDistance ? Math.max(boxHit.tMin, 0) : undefined;
             const serverId = npcEcs.getServerId(ecsId) | 0;
+            const graphics = this.attachedGfxProvider?.("npc", serverId);
+            if (graphics) {
+                tHit = nearest(tHit, this.intersectAttachedGfx(ray, maxDistance, graphics, size === 1, worldX,
+                    groundY - npcHeightOffset(npcEcs, this.osrsClient.seqTypeLoader, ecsId, () => idleMovement(npcType!)) / 128.0,
+                    worldZ, npcEcs.getRotation(ecsId) + this.deckHeading(worldViewId)));
+            }
+            if (tHit === undefined) return;
             hits.push({
-                t: Math.max(boxHit.tMin, 0),
+                t: tHit,
                 interactType: InteractType.NPC,
                 interactId,
                 mapId: view.overlayMapId,
@@ -1244,7 +1275,8 @@ export class SceneRaycaster {
                 const maxX = worldX + PLAYER_PICK_HALF_SIZE;
                 const minZ = worldZ - PLAYER_PICK_HALF_SIZE;
                 const maxZ = worldZ + PLAYER_PICK_HALF_SIZE;
-                if (!rayCrossesFootprint(ray, minX, minZ, maxX, maxZ)) continue;
+                const graphics = this.attachedGfxProvider?.("player", pe.getServerIdForIndex(pid) ?? -1);
+                if (!graphics && !rayCrossesFootprint(ray, minX, minZ, maxX, maxZ)) continue;
 
                 // The deck scene gives the height; the box goes where the deck is drawn.
                 const groundY = this.sampleStandingHeightAt(px / 128.0, py / 128.0, playerPlane | 0, playerFootprint(pe, pid)) -
@@ -1254,9 +1286,12 @@ export class SceneRaycaster {
                 const maxY = Math.max(groundY, topY);
 
                 const entry = rayBoxEntry(ray, minX, minY, minZ, maxX, maxY, maxZ);
-                if (Number.isNaN(entry)) continue;
-                const tHit = Math.max(entry, 0);
-                if (tHit < 0 || tHit > maxDistance) continue;
+                let tHit = Number.isNaN(entry) ? undefined : Math.max(entry, 0);
+                if (graphics) {
+                    tHit = nearest(tHit, this.intersectAttachedGfx(ray, maxDistance, graphics, true, worldX, groundY, worldZ,
+                        pe.getRotation(pid) + this.deckHeading(worldViewId)));
+                }
+                if (tHit === undefined || tHit > maxDistance) continue;
 
                 hits.push({
                     t: tHit,
@@ -1664,6 +1699,33 @@ export class SceneRaycaster {
             if (t !== undefined && t <= maxDistance && t < bestT) bestT = t;
         }
         return Number.isFinite(bestT) ? bestT : undefined;
+    }
+
+    /** How far the deck an actor stands on is turned, which its graphics turn with. */
+    private deckHeading(worldViewId: number): number {
+        return worldViewId < 0 ? 0 : this.osrsClient.worldViewManager.getWorldEntity(worldViewId)?.position.orientation ?? 0;
+    }
+
+    /** The nearest of an actor's graphics, turned with it and placed where it stands. */
+    private intersectAttachedGfx(
+        ray: Ray, maxDistance: number, meshes: readonly AttachedGfxMesh[], boxOnly: boolean,
+        worldX: number, groundY: number, worldZ: number, rotation: number, flat = false,
+    ): number | undefined {
+        const angle = (rotation & 2047) * RS_TO_RADIANS, cos = Math.cos(angle), sin = Math.sin(angle);
+        let hit: number | undefined;
+        for (const { points, height } of meshes) {
+            if (points.length === 0) continue;
+            if (this.gfxPoints.length < points.length) this.gfxPoints = new Float32Array(points.length);
+            const originY = groundY - height;
+            for (let i = 0; i < points.length; i += 3) {
+                this.gfxPoints[i] = worldX + (points[i] * cos + points[i + 2] * sin) * MODEL_WORLD_SCALE;
+                this.gfxPoints[i + 1] = originY + (flat ? flattenedHeight(points[i + 1]) : points[i + 1]) * MODEL_WORLD_SCALE;
+                this.gfxPoints[i + 2] = worldZ + (points[i + 2] * cos - points[i] * sin) * MODEL_WORLD_SCALE;
+            }
+            hit = nearest(hit, this.intersectNpcModel(ray, maxDistance,
+                { points: this.gfxPoints, count: points.length / 3, originY }, boxOnly, worldX, originY, worldZ));
+        }
+        return hit;
     }
 
     private flattenPoints(points: ReadonlyArray<readonly [number, number, number]> | undefined): FlatPoints | undefined {

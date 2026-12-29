@@ -1600,6 +1600,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         return this.actors?.getActorGfxManager();
     }
 
+    getActorGfxCache() {
+        return this.actors?.getActorGfxCache();
+    }
+
     override registerHitsplat(event: HitsplatEventPayload): void {
         this.overlays?.registerHitsplat(event);
     }

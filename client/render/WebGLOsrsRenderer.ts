@@ -1,3 +1,4 @@
+import { attachedGfxMeshes } from "./gfx/AttachedGfxPick";
 import { WeatherMapRefresh } from "./loader/WeatherMapRefresh";
 import { recordNpcSnowContact, type NpcGroundContact, type SnowActorSubmissions } from "./npc/NpcGroundContact";
 import { sceneTileHeight } from "../game/scene/SceneGeometry";
@@ -895,6 +896,8 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
                 npcTypeId: baseNpcTypeId(this.osrsClient.npcEcs.getNpcTypeId(ecsId)),
                 plane: 0,
             });
+        this.sceneRaycaster.attachedGfxProvider = (kind, serverId) =>
+            attachedGfxMeshes(this.gfxManager, this.gfxRenderer?.getCache(), this.osrsClient.spotAnimTypeLoader, kind, serverId);
         this.sceneRaycaster.npcPickTrianglesProvider = (ecsId, serverId) =>
             render.buildNpcPickTriangles(this, {
                 kind: "npc",

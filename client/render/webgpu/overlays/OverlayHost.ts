@@ -1,3 +1,4 @@
+import { attachedGfxMeshes } from "../../gfx/AttachedGfxPick";
 import { sceneTileHeight } from "../../../game/scene/SceneGeometry";
 import { getClientCycle } from "../../../network/ServerConnection";
 import { hintArrow } from "../../../game/HintArrow";
@@ -279,6 +280,9 @@ export class OverlayHost {
                 npcTypeId: baseNpcTypeId(this.osrsClient.npcEcs.getNpcTypeId(ecsId)),
                 plane: 0,
             });
+        this.sceneRaycaster.attachedGfxProvider = (kind, serverId) =>
+            attachedGfxMeshes(this.renderer.getActorGfxManager(), this.renderer.getActorGfxCache(),
+                this.osrsClient.spotAnimTypeLoader, kind, serverId);
         this.sceneRaycaster.npcPickTrianglesProvider = (ecsId, serverId) =>
             buildNpcPickTriangles(this.typedHost, {
                 kind: "npc",

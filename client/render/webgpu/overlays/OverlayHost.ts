@@ -721,6 +721,11 @@ export class OverlayHost {
         return { x: localX | 0, y: localY | 0 };
     }
 
+    /** The boat the player is on, or -1: what is on it is not limited as another boat's is. */
+    getControlledPlayerWorldViewId(): number {
+        return getControlledPlayerWorldViewId(this.renderer);
+    }
+
     /** The world entity a deck map id belongs to (loc/NPC highlight transforms). */
     getWorldEntityIndexForMapId(mapId: number): number | undefined {
         return getWorldEntityIndexForMapId(this.renderer, mapId);

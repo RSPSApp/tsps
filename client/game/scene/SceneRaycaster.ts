@@ -1,3 +1,5 @@
+import { WorldEntityPicking } from "../../rs/config/worldentitytype/WorldEntityType";
+import { worldEntityPicking } from "../worldview/WorldEntityPermissions";
 import { tileSurfaceKind } from "./TileSurface";
 import { getMapWarpActions } from "../../common/gamemode/GamemodeContentStore";
 import { mat4, vec3 } from "gl-matrix";
@@ -76,6 +78,8 @@ export interface SceneRaycastHit {
     tileY?: number;
     locLevel?: number;
     locTypeRot?: number;
+    /** For loc hits: a part of a boat with no menu of its own, so the boat's own applies. */
+    hull?: boolean;
     /** For NPC hits: server ID for direct lookup (avoids iterating all NPCs) */
     npcServerId?: number;
     /** For NPC hits: ECS ID for direct access to NPC data */
@@ -111,6 +115,8 @@ export class SceneRaycaster {
     /** Each square's animated locs by animatedLocKey, rebuilt when the square replaces its list. */
     private animatedLocIndex: WeakMap<readonly LocAnimated[], Map<number, LocAnimated[]>> = new WeakMap();
     // Scratch for one raycast, reused: the hover pick runs on every frame the camera moves.
+    /** The square being tested is a boat whose bare hull can be clicked. */
+    private pickHull = false;
     private visitedAnchors = new Uint8Array(0);
     private readonly resolvedLocTypes = new Map<number, LocType>();
     private readonly playersByMap = new Map<number, number[]>();
@@ -412,8 +418,17 @@ export class SceneRaycaster {
         for (let i = 0; i < visibleCount; i++) {
             const map = visibleMaps[i] as WebGLMapSquare | undefined;
             if (!map || map.farOnly || (options?.roofHover && this.mapManager.worldEntityMapIds.has(map.id))) continue;
-            // A boat drawn flat takes no clicks, nor does anything on it.
-            if (this.mapManager.worldEntityMapIds?.has(map.id) && this.osrsClient.worldViewManager.isFlattenedMap(map.id)) continue;
+            this.pickHull = false;
+            const boat = this.mapManager.worldEntityMapIds?.has(map.id)
+                ? this.osrsClient.worldViewManager?.getWorldEntityByMap?.(map.id)
+                : undefined;
+            if (boat) {
+                // A boat drawn flat takes no clicks, nor does anything on it.
+                if (boat.flattened) continue;
+                const picking = worldEntityPicking(this.osrsClient, boat, this.getControlledPlayerWorldViewId());
+                if (picking === WorldEntityPicking.Nothing) continue;
+                this.pickHull = picking !== WorldEntityPicking.Contents;
+            }
 
             // For world entity maps (ships), transform the ray to account for the
             // bobbing/rotation animation so loc hit-testing matches the rendered position.
@@ -795,7 +810,11 @@ export class SceneRaycaster {
         const packedIds = packedOffsets ? map.tileLocIdsByLevel : undefined;
         const packedTypeRots = packedOffsets ? map.tileLocTypeRotByLevel : undefined;
 
-        for (let level = startPlane; level < endPlane; level++) {
+        // A boat's hull is clicked on every level; what stands on it, on its deck's level.
+        const fromLevel = this.pickHull ? 0 : startPlane;
+        const toLevel = this.pickHull ? Scene.MAX_LEVELS : endPlane;
+        for (let level = fromLevel; level < toLevel; level++) {
+            const onPlane = level >= startPlane && level < endPlane;
             const offsets = packedIds && level < packedOffsets!.length ? packedOffsets![level] : undefined;
             const ids = offsets ? packedIds![level] : undefined;
             const levelTypeRots = offsets ? packedTypeRots?.[level] : undefined;
@@ -848,8 +867,10 @@ export class SceneRaycaster {
                         // Loc id 0 is a real loc (Dwarf Cannon's remains multiloc).
                         if (!(locId >= 0)) continue;
                         const locType = this.getResolvedLocType(locId, resolvedLocTypes);
-                        if (!locType || (!roofHover && !this.isLocTypeInteractive(locType) &&
-                            !getMapWarpActions(locId, anchorWorldX, anchorWorldY, level))) continue;
+                        if (!locType) continue;
+                        const hull = !roofHover && !this.isLocTypeInteractive(locType) &&
+                            !getMapWarpActions(locId, anchorWorldX, anchorWorldY, level);
+                        if (hull ? !this.pickHull : !onPlane) continue;
 
                         // Type/rotations are fetched only for an anchor with a loc worth testing.
                         if (!usePacked && locTypeRots === undefined) {
@@ -955,6 +976,7 @@ export class SceneRaycaster {
                             tileY: anchorWorldY,
                             locLevel: level,
                             locTypeRot: packedTypeRot,
+                            ...(hull && { hull }),
                         });
                     }
                 }
@@ -1113,7 +1135,7 @@ export class SceneRaycaster {
         npcEcs.forEachActive?.((ecsIdRaw: number) => {
             const ecsId = ecsIdRaw | 0;
             const worldViewId = npcEcs.getWorldViewId(ecsId) | 0;
-            if (worldViewId < 0 || !npcEcs.isLinked(ecsId) || this.osrsClient.worldViewManager.isFlattened(worldViewId)) return;
+            if (worldViewId < 0 || !npcEcs.isLinked(ecsId) || this.osrsClient.worldViewManager?.isFlattened?.(worldViewId)) return;
             const view = this.osrsClient.worldViewManager.getWorldView(worldViewId);
             if (!view) return;
             const npcPlane = npcEcs.getLevel(ecsId) | 0;
@@ -1176,7 +1198,7 @@ export class SceneRaycaster {
         for (let i = 0; i < n; i++) {
             if (pe.getIsHidden(i)) continue;
             const worldViewId = pe.getWorldViewId(i) | 0;
-            if (worldViewId >= 0 && this.osrsClient.worldViewManager.isFlattened(worldViewId)) continue;
+            if (worldViewId >= 0 && this.osrsClient.worldViewManager?.isFlattened?.(worldViewId)) continue;
             const mapId =
                 worldViewId >= 0
                     ? this.osrsClient.worldViewManager.getWorldView(worldViewId)?.overlayMapId

@@ -77,10 +77,15 @@ export class WorldViewManager {
 
     /** `isFlattened`, for the map square a boat's deck is drawn as. */
     isFlattenedMap(mapId: number): boolean {
+        return this.getWorldEntityByMap(mapId)?.flattened === true;
+    }
+
+    /** The boat whose deck is drawn as this map square. */
+    getWorldEntityByMap(mapId: number): WorldEntity | undefined {
         for (const entity of this.worldEntities.values()) {
-            if (entity.flattened && this.worldViews.get(entity.worldViewId)?.overlayMapId === mapId) return true;
+            if (this.worldViews.get(entity.worldViewId)?.overlayMapId === mapId) return entity;
         }
-        return false;
+        return undefined;
     }
 
     findWorldViewAt(tileX: number, tileY: number): WorldView | undefined {

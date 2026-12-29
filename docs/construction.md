@@ -832,7 +832,12 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   the chest's collision.
 - **Sitting:** Sit-on walks the player to the seat's front tile, then teleports them onto it
   with `chair_sit` (delay 17) and an exactmove. The next tick plays the ready pose and swaps
-  the seat to its invisible loc. A walk click, or Sit-on on the seat already sat on, gets the
+  the seat to its invisible loc for every occupant, and keeps that loc as a house stand-in
+  so a player who comes in, or a furniture redraw, is sent it after the real seat (like the
+  workbench stool). The ready pose holds the seat model, so the furniture loc is hidden
+  rather than drawn under the seated player (rsprox.net 257 tick 5675 and 262 tick 1001;
+  3951 ticks 38 and 149). The invisible loc has no Sit-on option. Dining benches do the
+  same hide, and also flash the inactive half. A walk click, or Sit-on on the seat already sat on, gets the
   player up: teleport back, `chair_get_up`, exactmove, appearance, and the seat loc restored
   (rsprox.net 257 ticks 464, 584 and 3394; 2860 tick 3727). The sit exactmove always glides from
   the front onto the seat, and the get-up one from the seat back to the get-up tile. RSProx prints

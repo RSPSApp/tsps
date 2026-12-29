@@ -1,0 +1,60 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-28, branch cursor/poh-chair-fixes-4dda: sitting on a POH chair, bench, throne or garden bench hides the occupied seat for every player in the house, including after a furniture redraw and after house re-entry. The seated ready pose holds the seat model, so the worn weapon and shield stay hidden while that pose is held; chair_sit_ready_rocking_chair3 (4079) and chair_sit_ready_chair3 (4077) hold item 8800. A walk or other movement pose leaves the worn hands alone. Seated ready poses are exempt from the crowd idle optimization, so a stationary remote sitter keeps the pose and seat model. rsprox.net 257 ticks 5674-5675, 262 tick 1001, and 3951 ticks 38 and 149. Verified by server/tests/construction-poh-sitting.test.cjs, client/tests/seq-hand-items.test.ts, and client/tests/player-draw-batching.test.ts. No live client run. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/construction/House.Construction.js",
+    "server/tests/construction-poh-sitting.test.cjs",
+    "docs/construction.md",
+    "client/rs/config/player/Equipment.ts",
+    "client/tests/seq-hand-items.test.ts",
+    "client/render/player/PlayerRenderer.ts",
+    "client/render/webgpu/actors/actorPlayers.ts",
+    "client/tests/player-draw-batching.test.ts"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-client-feedback",
+        "rsprox": [
+          {
+            "id": "257",
+            "visibility": "public",
+            "revision": 229,
+            "captureDate": "2025-03-10",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "An occupied seat answers \"Someone is already sitting there!\" (t5674), and the seated ready pose holds the seat model while the furniture loc stays hidden (t5675)."
+            ],
+            "excerptRef": "https://rsprox.net/download/257"
+          },
+          {
+            "id": "262",
+            "visibility": "public",
+            "revision": 229,
+            "captureDate": "2025-03-10",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The seated ready pose holds the seat model, and the occupied seat loc stays hidden under the sitter (t1001)."
+            ],
+            "excerptRef": "https://rsprox.net/download/262"
+          },
+          {
+            "id": "3951",
+            "visibility": "public",
+            "revision": 236,
+            "captureDate": "2026-03-05",
+            "worldActivity": "High Risk World",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Corroboration: the seated ready pose holds the seat model while the furniture loc stays hidden (t38, t149)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3951"
+          }
+        ],
+        "notes": "Occupied POH seats stay hidden, and the seated ready pose keeps the held seat model after the sit action ends."
+      }
+    ]
+  }
+}

@@ -373,9 +373,25 @@ module.exports = function registerContactQuest(api) {
     if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_CUTSCENE_1_DONE);
   }
 
+  // rsprox 101: between the burials line and "Anyway, I've let myself become distracted..." the
+  // High Priest adds this quarantine sentence; the dump's variant (from the Wiki) drops it.
+  const QUARANTINE_STEP = {
+    type: "line",
+    speaker: "High Priest",
+    text: "Thankfully, since the quarantine started, the Pharaoh has still allowed the dead to be transported here if that was their wish. However, I fear he will soon prevent that as well.",
+    speaker_ids: [4206, 11502, 11602, 11603, 11604, 11605],
+  };
+
   /** Back at the temple, the High Priest takes up the talk by himself (capture tick 1004). */
   function afterBridge(player) {
-    startTranscript(api, player, NpcIdentifiers.HIGH_PRIEST_2, PAGE, VARIANTS.AFTER_BRIDGE);
+    startTranscript(api, player, NpcIdentifiers.HIGH_PRIEST_2, PAGE, VARIANTS.AFTER_BRIDGE, (steps) => {
+      const out = [];
+      for (const step of steps) {
+        out.push(step);
+        if (step.text?.includes("less traditional burials")) out.push(QUARANTINE_STEP);
+      }
+      return out;
+    });
   }
 
   /** Nineteen ticks after Jex's "Huh?" (capture tick 2120): contact 90 and the cave's Osman shown. */

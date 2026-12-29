@@ -13,6 +13,10 @@
  */
 
 const Orders = require("./Orders.GnomeRestaurant");
+const Talk = require("./Talk.GnomeRestaurant");
+const LOOT_SOURCE = 8, LOOT_CATEGORY = 3;
+const HAPPY = 567;
+const ALUFT_PLAYER_HANDING_OVER = 4540;
 const DATA = require("./data/gnome-restaurant-orders.json");
 
 const PREMADE_IDS = new Set(DATA.premadeIds);
@@ -78,7 +82,8 @@ function giveTip(player, session) {
     const coins = rollEasyTip();
     // A coin stack near the cap keeps what fits; the rest lands under the player.
     inventory.forceAdd(player, new core.Item(COINS_ID, coins));
-    player.sendMessage(`You are given ${coins} coins as a tip.`);
+    player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, `${session.npcName} gives you some coins as a tip.`);
+    api.emitCustomEvent("loot-tracker:add", { player, source: LOOT_SOURCE, category: LOOT_CATEGORY, items: [[COINS_ID, coins]] });
     return;
   }
   const unique = { player, minigame: "gnome-restaurant", kind: "unique", multiplier: 1 };
@@ -121,18 +126,74 @@ function deliver(event) {
     event.player.sendMessage("You need your Aluft Aloft box to hand in a delivery.");
     return;
   }
-  inventory.deleteNumber(session.itemId, 1);
+  if (event.slot != null) {
+    if (inventory.getItems()[event.slot]?.getId() !== session.itemId) return;
+    inventory.deleteAtSlot(event.slot);
+  } else inventory.deleteNumber(session.itemId, 1);
   inventory.deleteNumber(Orders.boxId(), 1);
-  const { tokens } = Orders.completeDelivery(event.player, session);
-  event.player.sendMessage(`You hand over your delivery of ${session.itemName} to ${session.npcName}.`);
-  giveTip(event.player, session);
-  if (tokens > 0) event.player.sendMessage("You've earned a reward token for your deliveries!");
-  api.emitCustomEvent?.("gnome-restaurant:delivered", { player: event.player, tier: session.tier });
+  pay(event.player, session, false);
+}
+
+function pay(player, session, talked) {
+  const { tokens, after } = Orders.completeDelivery(player, session);
+  if (!talked) player.sendMessage(`You hand over your delivery of ${session.itemName} to ${session.npcName}.`);
+  giveTip(player, session);
+  if (tokens > 0) player.sendMessage("You've earned a reward token for your deliveries!");
+  api.emitCustomEvent("gnome-restaurant:delivered", { player, tier: session.tier });
+  return after;
+}
+
+function credits(player, count) {
+  const amount = count === 1 ? "one credit" : `${count} credits`;
+  const items = Orders.tokenItems(player);
+  const detail = items ? `You may get ${items} pieces of gnome food delivered to you.`
+    : "You are not eligible to get gnome food delivered to you yet.";
+  Talk.line(player, new core.StatementDialogue(0, `You have ${amount} towards your free delivery token. ${detail}`));
+}
+
+// A matching item elsewhere in the bag cannot stand in for either offered object.
+function held(inventory, id) {
+  const slot = inventory.getSlotForItemId(id);
+  if (slot < 0) return;
+  const item = inventory.getItems()[slot];
+  return { slot, present: () => inventory.getItems()[slot] === item && item.getId() === id && item.getAmount() === 1 };
+}
+
+function talk(event) {
+  const { player, npc, definition, clickType } = event;
+  const session = Orders.sessionOf(player);
+  if (!session || definition?.getActions()?.[clickType - 1] !== "Talk-to" || npcNameOf(event) !== session.npcName) return;
+  const inv = player.getInventory();
+  const dish = held(inv, session.itemId), box = held(inv, Orders.boxId());
+  if (!box) return;
+  event.handled = true;
+  if (Date.now() >= session.deadline) return Orders.expire(player, session);
+  if (!dish) {
+    const text = DATA.premadeIds.some(id => inv.contains(id))
+      ? "Premade dishes will not do I'm afraid. Only hand made Gnome Cuisine is good enough for customers of Aluft Aloft."
+      : `Although you have found your customer you don't appear to have brought the correct food with you! You need a ${session.itemName.toLowerCase()}!`;
+    return Talk.line(player, new core.StatementDialogue(0, text));
+  }
+  const text = `You hand over your delivery of a ${session.itemName.toLowerCase()} to ${session.npcName}`;
+  Talk.line(player, new core.StatementDialogue(0, text), () => {
+    if (Orders.sessionOf(player) !== session || !dish.present() || !box.present() ||
+        !npc.isRegistered() || npc.getCurrentDefinition(player)?.getName() !== session.npcName) return;
+    if (Date.now() >= session.deadline) return Orders.expire(player, session);
+    player.performAnimation(new core.Animation(ALUFT_PLAYER_HANDING_OVER));
+    inv.deleteAtSlot(dish.slot, 1, false);
+    inv.deleteAtSlot(box.slot);
+    const count = pay(player, session, true);
+    if (npc.getId() === core.NpcIdentifiers.FROONO) {
+      const thanks = new core.NpcDialogue(0, npc.getId(), "Hee Hee Hee. It worked! Thanks mister.", "Froono", HAPPY);
+      Talk.line(player, thanks, () => credits(player, count));
+    } else credits(player, count);
+  });
 }
 
 function attach(pluginApi) {
   init(pluginApi);
   pluginApi.onItemOnNpc(deliver);
+  pluginApi.onBeforeNpcInteraction(talk);
 }
 
 module.exports = attach;

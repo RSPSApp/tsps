@@ -6,7 +6,7 @@
  *
  * Gianne jnr. hands out an easy (6 minutes, coins tip) or hard (11 minutes, item tip) order:
  * a random gnome dish or cocktail and a random customer, plus an Aluft Aloft box carrying the
- * details. The dish is handed over with item-on-NPC (Delivery.GnomeRestaurant.js) within the
+ * details. The dish is handed over by talking or item-on-NPC (Delivery.GnomeRestaurant.js) within the
  * limit; the box must be held. Confirming refusal locks hard orders for 5:30 (Wiki mechanics);
  * easy orders retain the transcript's five-minute wait. 12 credits earn a reward token. Only
  * one order at a time; logout, death and
@@ -34,6 +34,7 @@ const TIMEOUT_LINE = "Your food order has timed out. Make sure you're somewhere 
 const TOKEN_SPACE_LINE = "You need a free inventory space to carry your reward token.";
 const TOKEN_GRANT_LINE = "You have earned a reward token.";
 const FOOD_LINE = (name) => `Here you go ${name}, your food delivery - still warm!`;
+const CREDIT_FIELD = 2480;
 const CREDITS_ATTRIBUTE = "gnome-restaurant:credits";
 const LOCKOUTS_ATTRIBUTE = "gnome-restaurant:lockouts";
 /** Completed deliveries, by tier: the collection log's two Gnome Restaurant lines (cache script 2735). */
@@ -492,6 +493,7 @@ function deliverFood(player, order) {
   }
   // The order's credits are spent only now that its food has been handed over.
   player.setAttribute(CREDITS_ATTRIBUTE, Math.max(0, creditsOf(player) - order.spent));
+  player.getPacketSender().sendVarbit(CREDIT_FIELD, creditsOf(player));
   const name = player.getDisplayName?.() ?? player.getUsername?.() ?? "";
   // Transcript: the line is the gnome's overhead chat, not a game message.
   if (order.npc) {
@@ -627,7 +629,7 @@ function categoryShown(event) {
   if (event?.category === "Gnome Restaurant") sendDeliveries(event.player);
 }
 
-/** +150 Cooking XP (the wiki's hard figure, used for both) and the tier's credits. */
+/** World 516 t12216 gives 80 Cooking XP for the easy delivery. */
 function completeDelivery(player, session) {
   clearOrder(player);
   const count = Math.min(deliveries(player, session.tier) + 1, Number.MAX_SAFE_INTEGER);
@@ -653,6 +655,7 @@ function awardCredits(player, amount) {
   const before = creditsOf(player);
   const after = Math.min(MAX_CREDITS, before + amount);
   player.setAttribute(CREDITS_ATTRIBUTE, after);
+  player.getPacketSender().sendVarbit(CREDIT_FIELD, after);
   // The token stores the credits; only one exists at a time, however many 12s are reached.
   // An order already on its way owns the credits, so don't hand out a second spendable token.
   let tokens = 0;

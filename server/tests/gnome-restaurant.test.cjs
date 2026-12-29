@@ -110,7 +110,7 @@ function player({ cooking = 99, items = {} } = {}) {
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getPacketSender: () => ({ getChatboxOwner() {}, getSubInterfaceAt() {}, getChatboxGroupId: () => -1,
-      isBusyModal: () => false, hasInputPrompt: () => false, getVarbit: () => 0, sendVarbit() {}, sendConfig() {} }),
+      isBusyModal: () => false, hasInputPrompt: () => false, getVarbit: () => 0, sendVarbit() {}, sendConfig() {}, sendTypedMessage() {} }),
     getInterfaceId: () => -1,
     getMovementQueue: () => ({ size: () => 0, getDestination: () => null, getBlockMovementGeneration: () => 0 }),
     getTeleportSerial: () => 0, getForceMovement: () => null,
@@ -249,14 +249,14 @@ test("the correct dish to the assigned gnome pays the easy coin tip once", () =>
   assert.equal(sessionOf(cook), undefined);
   assert.equal(cook.inventory.getAmount(2217), 0);
   assert.equal(cook.inventory.getAmount(BOX), 0);
-  assert.equal(cook.xp, 150);
+  assert.equal(cook.xp, 80);
   assert.equal(creditsOf(cook), 1);
   assert.ok(cook.inventory.getAmount(COINS) >= 2 && cook.inventory.getAmount(COINS) <= 500);
   assert.ok(cook.messages.some((message) => message === "You hand over your delivery of Toad crunchies to Burkor."));
 
   const again = deliverTo(cook, "Burkor", 2217);
   assert.equal(again.handled, false, "no order left to deliver");
-  assert.equal(cook.xp, 150, "no second reward");
+  assert.equal(cook.xp, 80, "no second reward");
 });
 
 test("a wrong dish, a premade dish, a wrong recipient and a missing box all give nothing", () => {

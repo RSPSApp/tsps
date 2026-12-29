@@ -217,7 +217,9 @@ function guardTests(name, open, stale, verify) {
       verify(f, label);
       if (["remount", "creation", "statement"].includes(label)) {
         assert.ok(mount);
-        assert.equal(sender(f).getSubInterfaceAt(CHAT), mount);
+        // Another statement owns the same 229:4 Continue, so it answers that packet itself.
+        if (label === "statement" && name === "handover") assert.equal(h.shown(f), null);
+        else assert.equal(sender(f).getSubInterfaceAt(CHAT), mount);
       }
       if (label === "bank") assert.equal(f.player.getInterfaceId(), 12);
       if (label === "stopCalledOff") { await check(f); assert.match(h.shown(f).text, /current customer/); }
@@ -342,4 +344,152 @@ test("occupied Inventory preserves the choice and confirmation clears the box", 
   assert.equal(session(f), undefined);
   assert.equal(inventory(f).getAmount(box()), 0);
   assert.equal(sender(f).getVarbit(2478), 0);
+});
+
+async function handover(f) {
+  offer(f);
+  const inv = inventory(f);
+  inv.adds(session(f).itemId, 1);
+  f.player.closeInterruptibleInterfaces();
+  f.customer = h.spawn(f, h.core.NpcIdentifiers.FROONO, [2438, 3501, 1]);
+  await h.talk(f, f.customer);
+  assert.equal(h.shown(f)?.text, "You hand over your delivery of a fruit batta to Froono");
+  assert.equal(sender(f).getSubInterfaceAt(CHAT)?.groupId ?? sender(f).getChatboxGroupId(), 229);
+  assert.equal(Orders.creditsOf(f.player), 0);
+}
+
+test("handover sequence plays once on valid Continue and never after interruption or lost custody", async t => {
+  for (const route of ["walk", "missing box", "valid"]) {
+    const f = cook(t);
+    const animation = t.mock.method(f.player, "performAnimation");
+    const count = () => animation.mock.calls.filter(call => call.arguments[0]?.getId?.() === 4540).length;
+    await handover(f);
+    assert.equal(count(), 0);
+    if (route === "walk") await walk(f);
+    if (route === "missing box") inventory(f).deleteNumber(box(), 1);
+    await reply(f, 229);
+    await reply(f, 229);
+    assert.equal(count(), route === "valid" ? 1 : 0, route);
+  }
+});
+
+test("Froono payout follows Continue once, with XP, tip, loot scripts, counters and credit box", async t => {
+  const f = cook(t);
+  const scripts = [], out = sender(f), script = out.sendClientScript.bind(out);
+  out.sendClientScript = (...args) => { scripts.push(args); return script(...args); };
+  f.player.setAttribute("loot-tracker:next-key", 59395);
+  const xp = () => f.player.getSkillManager().getExperience(h.core.Skill.COOKING);
+  const initial = xp();
+  await handover(f);
+  const dish = session(f).itemId;
+  await send(f, widget(161, 62));
+  h.tick(f);
+  assert.equal(inventory(f).getAmount(dish), 1);
+  assert.equal(inventory(f).getAmount(box()), 1);
+  const rng = t.mock.method(Math, "random", () => 0);
+  await reply(f, 229);
+  rng.mock.restore();
+  assert.equal(h.shown(f)?.text, "Hee Hee Hee. It worked! Thanks mister.");
+  assert.equal(inventory(f).getAmount(dish), 0);
+  assert.equal(inventory(f).getAmount(box()), 0);
+  assert.equal(inventory(f).getAmount(995), 2);
+  assert.equal(xp() - initial, 80);
+  const diary = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
+  assert.ok(diary.doneTasks(f.player, { key: "western" }).has("complete-a-delivery-for-the-gnome-restaurant"));
+  assert.equal(session(f), undefined);
+  assert.ok(f.messages.some(m => m.type === h.core.ChatType.SPAM && m.text === "Froono gives you some coins as a tip."));
+  assert.deepEqual(scripts.filter(([id]) => [7197, 7198].includes(id)), [[7197, 8, 59395, 3, -1], [7198, 8, 59395, 995, 2]]);
+  assert.deepEqual([11960, 2480, 2478, 2479, 2483, 2484].map(id => out.getVarbit(id)), [1, 1, 0, 0, 0, 0]);
+  await reply(f, 231);
+  assert.equal(h.shown(f)?.text, "You have one credit towards your free delivery token. You are not eligible to get gnome food delivered to you yet.");
+  await reply(f, 229);
+  await reply(f, 229);
+  assert.equal(inventory(f).getAmount(995), 2);
+  assert.equal(Orders.creditsOf(f.player), 1);
+});
+
+for (const which of ["dish", "box"]) test("handover custody of the exact " + which + " object and slot", async () => {
+  for (const change of ["moved", "substituted", "gone", "changed id"]) await each(async t => {
+    const f = cook(t);
+    await handover(f);
+    const job = session(f), inv = inventory(f);
+    const id = which === "dish" ? job.itemId : box();
+    const slot = inv.getSlotForItemId(id);
+    inv.adds(id, 1);
+    if (change === "moved") inv.swap(slot, 12);
+    if (change === "substituted") inv.setItem(slot, new h.core.Item(id, 1));
+    if (change === "gone") inv.deleteAtSlot(slot);
+    if (change === "changed id") inv.getItems()[slot].setId(995);
+    const before = inv.getItems().slice();
+    await reply(f, 229);
+    assert.equal(session(f), job, change);
+    assert.equal(Orders.creditsOf(f.player), 0, change);
+    assert.equal(sender(f).getVarbit(11960), 0, change);
+    before.forEach((item, slot) => assert.equal(inv.getItems()[slot], item, change));
+  });
+});
+
+guardTests("handover", handover, f => reply(f, 229), (f, label) => {
+  assert.equal(Orders.creditsOf(f.player), 0, label);
+  assert.equal(sender(f).getVarbit(11960), 0, label);
+  assert.equal(inventory(f).getAmount(995), 0, label);
+});
+
+test("handover retry after called-off shutdown pays once", async t => {
+  const f = cook(t);
+  await handover(f);
+  exits.stopCalledOff();
+  await reply(f, 229);
+  assert.equal(Orders.creditsOf(f.player), 0);
+  await h.talk(f, f.customer);
+  await reply(f, 229);
+  assert.equal(Orders.creditsOf(f.player), 1);
+  exits.stopCalledOff();
+  await reply(f, 231);
+  assert.equal(h.shown(f), null);
+});
+
+test("handover loses custody on a bank deposit even when a duplicate remains", async t => {
+  const f = cook(t);
+  await handover(f);
+  const job = session(f), inv = inventory(f);
+  inv.adds(job.itemId, 1);
+  f.player.getBank(0).open();
+  h.core.Bank.deposits(f.player, job.itemId, inv.getSlotForItemId(job.itemId), 1);
+  assert.equal(inv.getAmount(job.itemId), 1);
+  await reply(f, 229);
+  assert.equal(f.player.getInterfaceId(), 12);
+  assert.equal(session(f), job);
+  assert.equal(Orders.creditsOf(f.player), 0);
+  assert.equal(inv.getAmount(box()), 1);
+});
+
+test("handover from three tiles walks up and another player cannot collect", async t => {
+  const f = cook(t, [3222, 3218, 0]), other = cook(t);
+  offer(f);
+  inventory(f).adds(session(f).itemId, 1);
+  f.player.closeInterruptibleInterfaces();
+  const npc = h.spawn(f, h.core.NpcIdentifiers.FROONO, [3225, 3218, 0]);
+  await f.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 1 }]);
+  for (let i = 0; i < 15 && !h.shown(f); i++) h.worldTick(f);
+  assert.match(h.shown(f)?.text, /hand over/);
+  assert.ok(f.player.getLocation().getX() > 3222);
+  await reply(other, 229);
+  assert.equal(Orders.creditsOf(other.player), 0);
+  assert.equal(Orders.creditsOf(f.player), 0);
+  await reply(f, 229);
+  assert.equal(Orders.creditsOf(f.player), 1);
+});
+
+test("handover past the deadline cancels without consuming the dish or rewarding a stale Continue", async t => {
+  const f = cook(t);
+  await handover(f);
+  const job = session(f);
+  job.deadline = Date.now() - 1;
+  await reply(f, 229);
+  assert.equal(session(f), undefined);
+  assert.equal(inventory(f).getAmount(job.itemId), 1);
+  assert.equal(inventory(f).getAmount(box()), 0);
+  assert.equal(Orders.creditsOf(f.player), 0);
+  assert.match(h.shown(f)?.text, /delivery is too late/);
 });

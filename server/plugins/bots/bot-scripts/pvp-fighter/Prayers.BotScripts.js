@@ -39,11 +39,10 @@ function isOn(sdk, state, id) {
 
 function set(sdk, state, id, on) {
   if (!Number.isInteger(id)) return;
+  // One seen on since was taken, even if another has replaced it.
   const refused = (state.prayerRefusals ??= {});
-  if (isOn(sdk, state, id) === on) {
-    if (on) refused[id] = 0;
-    return;
-  }
+  for (const clicked of Object.keys(refused)) if (sdk.client.read.prayerActive(sdk.client.read.self(), Number(clicked))) delete refused[clicked];
+  if (isOn(sdk, state, id) === on) return;
   if (on && (refused[id] ?? 0) >= REFUSALS) return;
   if (on) refused[id] = (refused[id] ?? 0) + 1;
   const tick = sdk.client.read.tick();

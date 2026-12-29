@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Cooking",
+  "note": "2026-12-29, fix/empty-hot-drinks: Empty returns the matching bowl, empty cup or porcelain cup for hot-water bowls, nettle-water and plain/milky nettle tea in bowls and cups. Wiki options and active-cache variants checked. Native inventory-action tests cover all eight variants, full packs, repeated/stale inputs and unrelated vessel controls. Floor messages and sound follow existing liquid containers; exact output on these variants remains unverified. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/EmptyContainers.plugin.js",
+    "server/tests/container-options.test.cjs",
+    "docs/container-options.md"
+  ]
+}

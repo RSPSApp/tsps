@@ -34,7 +34,7 @@ function player(t, items = []) {
   t.mock.method(p.getPacketSender(), "sendMessage", (m) => { messages.push(m); return p.getPacketSender(); });
   t.mock.method(p.getPacketSender(), "sendTypedMessage", (_type, m) => { messages.push(m); return p.getPacketSender(); });
   t.mock.method(core.Sounds, "sendSound", (_p, sound) => sounds.push(sound.getId?.() ?? sound.id));
-  return { p, messages, sounds };
+  return { p, channel, messages, sounds };
 }
 
 function click(p, slot, option) {
@@ -171,4 +171,109 @@ test("outside The Final Dawn, Empty on Potatoes(3) empties it", (t) => {
   click(f.p, 0, "Empty");
   assert.equal(f.p.getInventory().getAmount(obj("sack_empty")), 1);
   assert.equal(f.p.getInventory().getAmount(obj("potato")), 3);
+});
+
+// Cache gamevals distinguish the regular and porcelain nettle cups sharing "Cup of tea".
+const NETTLE_VESSELS = [
+  ["bowl_hot_water", "bowl_empty", "bowl"],
+  ["bowl_nettlewater", "bowl_empty", "bowl"],
+  ["bowl_nettletea", "bowl_empty", "bowl"],
+  ["bowl_nettletea_milky", "bowl_empty", "bowl"],
+  ["cup_of_nettletea", "cup_empty", "cup"],
+  ["cup_of_nettletea_milky", "cup_empty", "cup"],
+  ["chinacup_of_nettletea", "chinacup_empty", "cup"],
+  ["chinacup_of_nettletea_milky", "chinacup_empty", "cup"],
+];
+
+function nativeContainer(f) {
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  f.connection = new ClientConnection(f.channel);
+  f.connection.player = f.p;
+  return f;
+}
+
+function emptyPacket(slot, itemId) {
+  return { type: "inventory_action", slot, itemId, widgetId: core.CacheDefinitions.getComponentId("inventory:items"), option: "Empty" };
+}
+
+function containerTurn(f) {
+  f.connection.processTurnPackets();
+  const queue = f.p.getMovementQueue();
+  queue.beginCycle();
+  queue.process();
+}
+
+for (const [full, empty, vessel] of NETTLE_VESSELS) {
+  test(`native Empty on ${full} returns its vessel in an ordinary and full pack`, async (t) => {
+    const itemId = obj(full);
+    assert.ok(itemId > 0 && obj(empty) > 0);
+    assert.ok(core.CacheDefinitions.getItem(itemId).inventoryActions.includes("Empty"));
+    for (const filled of [false, true]) {
+      const f = nativeContainer(player(t, filled ? Array(28).fill([obj("logs")]) : []));
+      const slot = filled ? 27 : 0;
+      const item = new core.Item(itemId, 1);
+      item.setMetaValue(core.Item.PRESET_META, true);
+      item.setMetaValue(core.Item.UNTRADEABLE_META, true);
+      f.p.getInventory().setItem(slot, item);
+      await f.connection.dispatch([emptyPacket(slot, itemId)]);
+      containerTurn(f);
+      assert.equal(idAt(f.p, slot), obj(empty), `${full} leaves the right vessel`);
+      assert.equal(f.p.getInventory().getItems()[slot].isPresetItem(), true);
+      assert.equal(f.p.getInventory().getItems()[slot].isUntradeable(), true);
+      assert.equal(f.p.getInventory().getFreeSlots(), filled ? 0 : 27);
+      if (filled) assert.equal(f.p.getInventory().getAmount(obj("logs")), 27);
+      assert.deepEqual(f.messages, [`You empty the contents of the ${vessel} on the floor.`]);
+      assert.deepEqual(f.sounds, [2401]); // Existing liquid feedback; target-specific live output unverified.
+    }
+  });
+
+  test(`native Empty on ${full} rejects repeated queued and stale inventory clicks`, async (t) => {
+    const itemId = obj(full);
+    const f = nativeContainer(player(t, [[itemId], [itemId]]));
+    await f.connection.dispatch([emptyPacket(0, itemId), emptyPacket(0, itemId)]);
+    containerTurn(f);
+    containerTurn(f);
+    assert.equal(idAt(f.p, 0), obj(empty));
+    assert.equal(idAt(f.p, 1), itemId, "another copy is not emptied");
+    assert.equal(f.messages.length, 1);
+    assert.deepEqual(f.sounds, [2401]);
+    await f.connection.dispatch([emptyPacket(1, itemId)]);
+    f.p.getInventory().setItem(1, new core.Item(obj("logs"), 1));
+    containerTurn(f);
+    assert.equal(idAt(f.p, 1), obj("logs"), "changed slot is retained");
+    await f.connection.dispatch([emptyPacket(0, itemId), emptyPacket(1, itemId)]);
+    containerTurn(f);
+    assert.equal(idAt(f.p, 0), obj(empty));
+    assert.equal(idAt(f.p, 1), obj("logs"));
+    assert.equal(f.messages.length, 1);
+    assert.deepEqual(f.sounds, [2401]);
+  });
+}
+
+
+test("native Empty preserves the existing handlers for other tea cups", async (t) => {
+  const controls = [
+    ...["display_tea", "cup_of_tea", "zogre_cup_of_tea_sithix", "cup_hot_water", "cup_damiana_tea", "cup_damiana_tea_milky"].map((name) => [name, name]),
+    ...["clay", "china", "giltchina"].flatMap((material) => ["tea", "tea_milky"].map((tea) => [`poh_${material}cup_${tea}`, `poh_${material}cup_empty`])),
+  ];
+  const f = nativeContainer(player(t, controls.map(([name]) => [obj(name)])));
+  for (const [slot, [full, empty]] of controls.entries()) {
+    await f.connection.dispatch([emptyPacket(slot, obj(full))]);
+    containerTurn(f);
+    assert.equal(idAt(f.p, slot), obj(empty), full);
+  }
+  assert.deepEqual(f.messages, Array(6).fill("You empty the vial."));
+  assert.deepEqual(f.sounds, []);
+});
+
+test("native Empty still handles ordinary water vessels", async (t) => {
+  const controls = [["bucket_water", "bucket_empty"], ["bowl_water", "bowl_empty"], ["cup_water", "cup_empty"], ["jug_water", "jug_empty"]];
+  const f = nativeContainer(player(t, controls.map(([name]) => [obj(name)])));
+  for (const [slot, [full, empty]] of controls.entries()) {
+    await f.connection.dispatch([emptyPacket(slot, obj(full))]);
+    containerTurn(f);
+    assert.equal(idAt(f.p, slot), obj(empty));
+  }
+  assert.equal(f.messages.length, controls.length);
+  assert.deepEqual(f.sounds, [4951, 2401, 2401, 2401]);
 });

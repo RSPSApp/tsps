@@ -2317,6 +2317,13 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     ...ENTRANCE_GUARD_NPC_IDS,
   ]);
 
+  // rsprox 1694: passing the test ends with this line before Wormnose asks about Yu'biusk; the
+  // dump's test variant ends at the victory line and the post-test variant opens at the question.
+  const BIGHEAD_PASS_LINE = {
+    type: "line", speaker: "High Priest Bighead",
+    text: "You have passed test. Now I answer your questions.", speaker_ids: [11267],
+  };
+
   /** Wiki action/unavailable markers precede the real post-test Bighead questions. */
   function withoutWikiMarkers(steps) {
     let start = 0;
@@ -2337,10 +2344,14 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     }
     if (option === "Talk-to" && npcId === HIGH_PRIEST_BIGHEAD_NPC_ID &&
         questActive(player) && quest.getStage(player) >= STAGE_TEST) {
+      const firstAfterTest = quest.getStage(player) === STAGE_TEST;
       const variant = selectVariant({ npcId, player });
       if (!variant) return;
       event.handled = true;
-      startTranscript(api, player, npcId, PAGE, variant, withoutWikiMarkers);
+      startTranscript(api, player, npcId, PAGE, variant, (steps) => {
+        const rest = withoutWikiMarkers(steps);
+        return firstAfterTest ? [BIGHEAD_PASS_LINE, ...rest] : rest;
+      });
       return;
     }
     if (option === "Buy-sphere" && npcId === OLDAK_LAB_NPC_ID) {

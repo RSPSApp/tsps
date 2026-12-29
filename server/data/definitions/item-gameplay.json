@@ -27417,7 +27417,7 @@
   {"id":33800,"name":"Silvthrill ballista","equipmentType":"WEAPON","weaponInterface":"BALLISTA","blockAnim":7219,"standAnim":7220,"walkAnim":7223,"runAnim":7221,"standTurnAnim":7220,"turn180Anim":7220,"turn90CWAnim":7220,"turn90CCWAnim":7220},
   {"id":34027,"name":"Hallowfell","equipmentType":"WEAPON","weaponInterface":"TWO_HANDED_SWORD","blockAnim":14471,"standAnim":14465,"walkAnim":14466,"runAnim":14468,"standTurnAnim":2561,"turn180Anim":2561,"turn90CWAnim":2561,"turn90CCWAnim":2561,"requirements":[75,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
   {"id":34607,"name":"Imbued ancient cape (Deadman)","requirements":[0,0,0,0,0,0,75,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
-  {"id":34619,"name":"Abyssal tentacle","equipmentType":"WEAPON","weaponInterface":"WHIP","blockAnim":1659,"standAnim":808,"walkAnim":1660,"runAnim":1661,"standTurnAnim":823,"turn180Anim":820,"turn90CWAnim":821,"turn90CCWAnim":821},
+  {"id":34619,"name":"Abyssal tentacle","equipmentType":"WEAPON","weaponInterface":"WHIP","blockAnim":1659,"standAnim":808,"walkAnim":1660,"runAnim":1661,"standTurnAnim":823,"turn180Anim":820,"turn90CWAnim":821,"turn90CCWAnim":821,"requirements":[75,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},
   {"id":34625,"name":"Imbued ancient max cape","requirements":[99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99]},
   {"id":34627,"name":"Imbued ancient max hood","requirements":[99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99]},
   {"id":34633,"name":"Imbued ancient cape","requirements":[0,0,0,0,0,0,75,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},

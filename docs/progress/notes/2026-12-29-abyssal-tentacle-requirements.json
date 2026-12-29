@@ -1,0 +1,8 @@
+{
+  "item": "Weapons & equipment/Whips",
+  "note": "2026-12-29: the abyssal tentacle requires 75 Attack to wield. The main entry (12006) carries that, but the duplicate entry (34619) had no requirements in item-gameplay.json, so anyone could wield that form. Verified by server/tests/abyssal-tentacle-requirements.test.cjs through the real equip path (refused at 74 Attack, equips at 75). Wiki-verified (Abyssal tentacle page, version id 12006); no RSProx capture of the numbers.",
+  "implementedIn": [
+    "server/data/definitions/item-gameplay.json",
+    "server/tests/abyssal-tentacle-requirements.test.cjs"
+  ]
+}

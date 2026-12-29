@@ -1,0 +1,43 @@
+{
+  "item": "Minigames/Trouble Brewing",
+  "note": "2026-12-29, branch fix/trouble-brewing-hoppers: The hoppers take ingredients as in rsprox recording 1849: one click pours every bucket of water, a bucket each two ticks, and the others go in one a click, each with its message and animation. The wrong hopper says which one the item belongs in. Each deposit but water gives the Wiki's Cooking XP. Verified by server/tests/trouble-brewing-hoppers.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "hopper",
+        "rsprox": [
+          {
+            "id": "1849",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-08",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Water: one click pours all three buckets, at t1092, 1094 and 1096 (again t1389-1393); bark, blue water, sweetgrubs and a bitternut go in one a click (t849, 1295, 1552, 1666), each with its message and sequence 4238.",
+              "Wrong hopper (t836, 843, 899, 910, 1084) and no ingredient (t542, 868) messages."
+            ],
+            "excerptRef": "https://rsprox.net/download/1849"
+          }
+        ]
+      },
+      {
+        "id": "deposit-xp",
+        "rsprox": [
+          {
+            "id": "1849",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-08",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Cooking XP on bark, blue water, sweetgrubs and bitternut deposits in the Wiki's proportions, times the league's rate; none for water."
+            ],
+            "excerptRef": "https://rsprox.net/download/1849"
+          }
+        ]
+      }
+    ]
+  }
+}

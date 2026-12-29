@@ -170,3 +170,17 @@ Seventeen local Blast Furnace recordings (rsprox 1001645, 1001650, 1001651, 1001
 - None of these recordings has a player without cold gloves, so the 16-tick molten timer stays
   unverified.
 
+## Taking iron and steel together
+
+Steel uses coal first when smelting. At the dispenser, **iron is the first choice**.
+The menu uses the Smithing recipe list before applying the coal priority. Other mixed
+orders are inferred. The quantity is capped again by the selected metal's stock.
+
+- [Rev 242, world 495](https://rsprox.com/recordings/e5f91789ff874b0d9e54d05941f559c6/?from=169&to=173#t170)
+  offers iron then steel at tick 170. Choosing 27 on the first button gives one iron.
+  At [tick 1291](https://rsprox.com/recordings/e5f91789ff874b0d9e54d05941f559c6/?from=1290&to=1294#t1291)
+  the same button offers 23 and gives 23 iron.
+- [Rev 241, world 352](https://rsprox.com/recordings/aaf0f478a9954e2ea02b5c8ce10c21a0/?from=168&to=175#t168)
+  leaves 27 steel after the iron is taken. [World 386](https://rsprox.com/recordings/4b72f2d7a9a941dfa076718969478247/?from=66&to=72#t66)
+  offers 26 iron first, then gives the remaining single steel bar on Take without
+  another quantity menu. The server still shows a menu for that single bar.

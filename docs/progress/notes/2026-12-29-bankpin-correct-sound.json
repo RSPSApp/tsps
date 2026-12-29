@@ -32,7 +32,7 @@
             "worldActivity": "normal world 367",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Correct PIN for the Grand Exchange clerk's guard: \"You have correctly entered your PIN.\" with synth 2274 (t37)."
+              "Grand Exchange clerk clicked t37 (keypad opens); the correct PIN answer at t40 brings \"You have correctly entered your PIN.\", synth 2274 and the offers interface (465) on that tick."
             ]
           }
         ],

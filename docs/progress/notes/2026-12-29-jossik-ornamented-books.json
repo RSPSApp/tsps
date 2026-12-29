@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Horror from the Deep",
+  "note": "2026-12-29, branch fix/jossik-ornamented-books: Jossik recognises completed prayerbooks in their ornamented forms, including copies equipped or kept in the bank, using the canonical GodBooks forms. The Wiki describes the ornament kits as cosmetic and completed books as reclaimable from Jossik. Task statuses unchanged. Other quest acceptance criteria are outside this change.",
+  "implementedIn": [
+    "server/plugins/npcs/JossikPrayerbooks.plugin.js",
+    "server/tests/jossik-prayerbooks.test.cjs",
+    "server/tests/horror-from-the-deep-jossik.test.cjs"
+  ]
+}

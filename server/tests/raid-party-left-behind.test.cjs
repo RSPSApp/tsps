@@ -613,6 +613,12 @@ const answer = async (client, option) => {
   await client.connection.dispatch([{ type: "dialogue_continue", widgetId: core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: choice }]);
   ticks(12);
 };
+/** A move ends the question: a late press of its first option reaches nothing. */
+const answerAfterMove = async (client) => {
+  assert.equal(core.MultiChatboxPrompt.getPending(client.player), null, "the question ended with the move");
+  await client.connection.dispatch([{ type: "dialogue_continue", widgetId: core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: 1 }]);
+  ticks(12);
+};
 
 /** The entrance's warning, up to its question. */
 async function askedAtTheTombs(client) {
@@ -641,7 +647,8 @@ test("Tombs of Amascut: the entrance's question is void once the party has moved
     ticks(2);
     const room = begin(raid, [leader, second], "HET_PUZZLE");
     const from = at(waiting);
-    await answer(waiting, "Yes.");
+    if (leaves) await answerAfterMove(waiting);
+    else await answer(waiting, "Yes.");
     assert.equal(raid.room === room && !room.destroyed && room.isStarted(), true, "the party's room stands");
     assert.equal(raid.players.includes(waiting.player), false);
     assert.deepEqual(at(waiting), from);
@@ -658,7 +665,7 @@ test("Tombs of Amascut: a question about going on is void for a member the party
   await abandon(raid, leader);
   const room = raid.room;
   room.start();
-  await answer(other, "Yes.");
+  await answerAfterMove(other);
   assert.equal(raid.players.includes(other.player), false);
   assert.equal(raid.room === room && !room.destroyed, true);
   assert.equal(TombsShared.inLobby(other.player.getLocation()), true);
@@ -716,7 +723,8 @@ test("Theatre of Blood: the entrance's question is void away from it, or out of 
     if (change === "away") { waiting.player.moveTo(new core.Location(VARROCK.x, VARROCK.y, 0)); }
     if (change === "left") raid.letGo(waiting.player);
     const from = change === "none" ? null : at(waiting);
-    await answer(waiting, "Enter the Theatre without any escape crystals.");
+    if (change === "away") await answerAfterMove(waiting);
+    else await answer(waiting, "Enter the Theatre without any escape crystals.");
     assert.equal(waiting.player.getArea?.() === raid.area, change === "none", change);
     if (from) assert.deepEqual(at(waiting), from);
     raid.dispose();
@@ -749,7 +757,8 @@ test("Chambers of Xeric: the entrance's warning is void away from it", async (t)
     await client.connection.dispatch([{ type: "dialogue_continue", widgetId: (229 << 16) | 4, childIndex: -1 }]);
     ticks(1);
     if (away) place(client, VARROCK);
-    await answer(client, "Accept warning and proceed.");
+    if (away) await answerAfterMove(client);
+    else await answer(client, "Accept warning and proceed.");
     assert.equal(!!CoxRaid.raidOf(player), !away);
   }
   CoxParties.disband(CoxParties.partyOf(player));

@@ -1,0 +1,28 @@
+{
+  "item": "Client & interfaces/Emotes",
+  "note": "2026-12-29, https://github.com/RSPSApp/tsps/pull/11351: When a cutscene restores the emote tab, the server sends the emote interaction options again without requiring a relog. Revision 235 recording 907, tick 124, shows the tab opening and events for slots 0–55. The server restores options 1 and 2 as at login. The recording sends options 1–3. A server regression test verified the tab and options without a client run. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/quest-scene-emotes-after-tabs.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-server-state",
+        "rsprox": [
+          {
+            "id": "907",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": null,
+            "worldActivity": "normal members world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The emote tab returns and interaction events cover slots 0–55 at tick 124."
+            ],
+            "excerptRef": "https://rsprox.net/download/907"
+          }
+        ]
+      }
+    ]
+  }
+}

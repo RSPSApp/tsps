@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Path of Glouphrie",
+  "note": "2026-12-29, https://github.com/RSPSApp/tsps/pull/11354: Golrie gives his introductory quest dialogue and advances the device step immediately after King Bolren starts the quest, as the Wiki route describes. The opened storeroom chests replace missing discs before the machine runs, checking the inventory and bank. The merged PR tested both dialogue entry points and recovery. Live disc replacement was not established. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/path-of-glouphrie-golrie-shapes.test.cjs"
+  ]
+}

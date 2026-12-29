@@ -1372,7 +1372,7 @@ test("Climb asks which way on both party room staircases, and either answer lead
       late.moveTo(new core.Location(from[0], from[1] - 2, 0));
       dead.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 0, false);
       for (const player of [late, dead]) {
-        assert.ok(core.MultiChatboxPrompt.getPending(player), "still asking");
+        assert.equal(!!core.MultiChatboxPrompt.getPending(player), player === dead, "a move ends the question");
         await nativeChoice(player, answer);
       }
       ticks(3);

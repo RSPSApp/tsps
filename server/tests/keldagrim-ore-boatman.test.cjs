@@ -56,7 +56,7 @@ const carried = (f) => f.p.getInventory().getAmount(I.GOLD_ORE);
 const banked = (f) => f.p.getBanks().reduce((total, bank) => total + (bank?.getAmount(I.GOLD_ORE) ?? 0), 0);
 
 /** Talks to him, picking `picks` in turn, to the end; what was said, and each menu's options. `at` runs as a menu opens. */
-async function talk(f, picks, at = {}) {
+async function talk(f, picks, at = {}, moved = false) {
   const { p, npc } = f;
   const event = { player: p, npc, npcId: npc.getId(), definition: npc.getCurrentDefinition(p), clickType: 1, handled: false };
   PM.emitBeforeNpcInteraction?.(event);
@@ -69,6 +69,11 @@ async function talk(f, picks, at = {}) {
     let choice = null;
     if (menu) {
       at[menus.length]?.();
+      if (moved && !core.MultiChatboxPrompt.getPending(p)) {
+        await f.connection.dispatch([{ type: "dialogue_continue", widgetId: core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: menu.options.indexOf(left[0]) + 1 }]);
+        f.connection.processTurnPackets();
+        return { said, menus, ended: true };
+      }
       menus.push([...menu.options]);
       const wanted = left.shift();
       choice = menu.options.indexOf(wanted) + 1;
@@ -195,8 +200,10 @@ test("he ships nothing once the two are no longer together", async (t) => {
     (f) => f.p.moveTo(new core.Location(TILE[0], TILE[1] - 12, 0)),
   ]) {
     const f = customer(t, 12);
-    const { said } = await talk(f, [SEND, "Yes."], { 1: () => part(f) });
-    assert.equal(said.at(-1), "Yes, it does.", String(part));
+    const moves = String(part).includes("moveTo");
+    const { said, ended = false } = await talk(f, [SEND, "Yes."], { 1: () => part(f) }, moves);
+    assert.equal(ended, moves, "only a move ends the question itself");
+    if (!moves) assert.equal(said.at(-1), "Yes, it does.", String(part));
     assert.deepEqual([carried(f), banked(f)], [12, 0], String(part));
   }
 });

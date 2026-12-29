@@ -926,7 +926,9 @@ test("flowers grown in a fight stay behind, picked or not", async (t) => {
   WAYS_OUT["being moved elsewhere"](f);
   assert.equal(session.over, true);
   ownAgain(f, "moved out with the menu open");
-  await choose(f, "Pick the flowers.");
+  assert.equal(box(f), -1, "the move ended the menu");
+  await f.c.dispatch([{ type: "dialogue_continue", widgetId: (OPTIONS << 16) | 1, childIndex: 1 }]);
+  f.c.processTurnPackets();
   ownAgain(f, "chosen outside");
 });
 

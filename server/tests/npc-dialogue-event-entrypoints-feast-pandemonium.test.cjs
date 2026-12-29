@@ -649,7 +649,7 @@ test('RFD feast cancels on real death without consuming its pending retry', asyn
   assert.equal(f.player.isUntargetable(), true, 'the real death task retains its own protection after scene cleanup');
 });
 
-test('RFD stale final-fade callback preserves a replacement native prompt and pending retry', async t => {
+test('RFD stale final-fade callback preserves a replacement talk and pending retry', async t => {
   const f = rfdFeastFixture(t), { player } = f;
   await rfdHandover(f); await f.enter();
   let finalLine = false;
@@ -660,14 +660,14 @@ test('RFD stale final-fade callback preserves a replacement native prompt and pe
   }
   assert.equal(finalLine,true);
   f.tick(8); // The final fade-out (capture tick 741) is now on screen.
-  PM.createApi('RfdReplacement').sendMultiChatboxPrompt(player,'Keep this question', 'Yes',()=>{},'No',()=>{});
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0,'Keep this line')));
   const replacement = player.getDialogueManager().getCurrent();
   f.tick(4);
   assert.equal(!!player.getPrivateArea(),false);
   assert.equal(player.getAttribute(RFD_FEAST_PENDING),true,'an abandoned final fade must not commit');
   assert.equal(player.getAttribute(RFD_FEAST_SEEN),false,'a replaced final fade cannot mark the feast seen');
   assert.equal(player.getDialogueManager().getCurrent(),replacement);
-  assert.equal(MultiChatboxPrompt.getPending(player).title,'Keep this question');
+  assert.equal(player.getDialogueManager().getCurrent().getText(),'Keep this line');
   assert.equal(f.owned().length,0);
 });
 
@@ -1673,19 +1673,19 @@ test('Pandemonium closing the chat as Deploy goes dark leaves the player on the 
   await pandemoniumDeploy(f); f.tick(SCENE_OPENING); await f.finish();
 });
 
-test('Pandemonium native scene cancellation preserves a replacement prompt and permits an item-safe retry', async t => {
+test('Pandemonium native scene cancellation preserves a replacement talk and permits an item-safe retry', async t => {
   const f = pandemoniumCinematicFixture(t);
   await pandemoniumDeploy(f); f.tick(SCENE_OPENING);
   const old = f.player.getPrivateArea();
   await f.advance(); f.tick(5);
   assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.OLD_CUP),0);
-  PM.createApi('PandemoniumReplacement').sendMultiChatboxPrompt(f.player,'Keep this choice','Yes',()=>{},'No',()=>{});
+  f.player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0,'Keep this line')));
   const replacement = f.player.getDialogueManager().getCurrent();
   f.tick(3);
   assert.equal(old.isDestroyed(),true);
   assert.equal(f.quest.getStage(f.player),14);
   assert.equal(f.player.getDialogueManager().getCurrent(),replacement);
-  assert.equal(MultiChatboxPrompt.getPending(f.player).title,'Keep this choice');
+  assert.equal(f.player.getDialogueManager().getCurrent().getText(),'Keep this line');
   assert.ok(f.ship(),'the owner can retry from their actual tutorial ship');
   f.player.closeInterruptibleInterfaces();
   await pandemoniumDeploy(f); f.tick(SCENE_OPENING); await f.finish();
@@ -1731,12 +1731,12 @@ test('Pandemonium cancellation preserves a later pose that was already sent with
   await pandemoniumDeploy(f);f.tick(SCENE_OPENING);
   for(let n=0;n<100&&!f.poses.some(pose=>pose.id===10044);n++)await f.advance();
   assert.ok(f.poses.some(pose=>pose.id===10044));
-  PM.createApi('PandemoniumLaterPose').sendMultiChatboxPrompt(f.player,'Later pose','Yes',()=>{},'No',()=>{});
+  f.player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0,'Later pose')));
   f.player.performAnimation(new core.Animation(829)); // The existing food animation, from a later feature callback.
   f.player.getSession().flush(core.World.getProcessCycle());f.player.resetUpdating();
   const start=f.poses.length;f.tick();
   assert.equal(f.quest.getStage(f.player),14);
-  assert.equal(MultiChatboxPrompt.getPending(f.player).title,'Later pose');
+  assert.equal(f.player.getDialogueManager().getCurrent().getText(),'Later pose');
   assert.ok(!f.poses.slice(start).some(pose=>pose.id===core.Animation.DEFAULT_RESET_ANIMATION.getId()),'the earlier scene cannot reset a later flushed pose');
 });
 

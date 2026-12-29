@@ -25,7 +25,7 @@
             ]
           }
         ],
-        "notes": "Castle doors and stairs fade over 15 cycles as recorded; a moved-away or dead player is not taken through mid-fade (ours). Portals (61771, 61772, 61773) and the bookcase passage (61615, 61619) still move plainly.",
+        "notes": "Castle doors and stairs fade over 15 cycles as recorded; a moved-away or dead player is not taken through mid-fade (ours), and the destination room and floor only commit when the move succeeds, so a cancelled trip leaves the source room and floor untouched. Portals (61771, 61772, 61773) and the bookcase passage (61615, 61619) still move plainly.",
         "uncovered": [
           "The castle portals' synth 3952, teleport spotanim 3808 and timings (guest portal p1 t5049-5052): recorded, not yet played.",
           "Leaving or dying during the two-tick fade wait: no recording found (the trip is cancelled, ours)."

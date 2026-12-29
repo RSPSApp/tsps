@@ -259,6 +259,49 @@ test("a castle door fades out with synth 56 delay 20, then lands (Blood_moon_ris
   assert.ok(f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 56 && args[2] === 20), JSON.stringify(f.calls.filter((c) => c.name === "sendSoundEffect")));
 });
 
+test("a door trip cancelled before the fade leaves the source room and floor untouched", async (t) => {
+  const door = doorAt(2342, 7373);
+  const f = inCastle(t, { room: door.from, floor: door.fromFloor, tile: door.front });
+  const away = [...reach(door.front)].find((tile) => tile !== door.front.join());
+  await h.dispatch(f, { type: "object_option", id: door.id, x: door.x, y: door.y, clickType: 1 });
+  f.player.moveTo(new h.core.Location(...away.split(",").map(Number)));
+  h.ticks(f, 6);
+  assert.equal(at(f), away);
+  assert.equal(f.player.getAttribute(ROOM), door.from);
+  assert.equal(f.player.getAttribute(FLOOR), door.fromFloor);
+  assert.ok(!f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 56), "no fade sound");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("a door trip cancelled during the fade (after fade-out) leaves the source room and floor untouched", async (t) => {
+  const door = doorAt(2342, 7373);
+  const f = inCastle(t, { room: door.from, floor: door.fromFloor, tile: door.front });
+  const away = [...reach(door.front)].find((tile) => tile !== door.front.join());
+  await h.dispatch(f, { type: "object_option", id: door.id, x: door.x, y: door.y, clickType: 1 });
+  h.ticks(f, 2);
+  assert.ok(f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 56), "the fade-out already played");
+  f.player.moveTo(new h.core.Location(...away.split(",").map(Number)));
+  h.ticks(f, 4);
+  assert.equal(at(f), away);
+  assert.equal(f.player.getAttribute(ROOM), door.from);
+  assert.equal(f.player.getAttribute(FLOOR), door.fromFloor);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("a stairs trip cancelled before the fade leaves the source room and floor untouched", async (t) => {
+  const door = doorAt(2315, 7370);
+  const f = inCastle(t, { room: rooms.LOBBY, floor: 1, tile: [2319, 7371, 0] });
+  const away = [...reach([2319, 7371, 0])].find((tile) => tile !== "2319,7371,0");
+  await h.dispatch(f, { type: "object_option", id: door.id, x: door.x, y: door.y, clickType: 1 });
+  f.player.moveTo(new h.core.Location(...away.split(",").map(Number)));
+  h.ticks(f, 6);
+  assert.equal(at(f), away);
+  assert.equal(f.player.getAttribute(ROOM), rooms.LOBBY);
+  assert.equal(f.player.getAttribute(FLOOR), 1);
+  assert.ok(!f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 11977), "no fade sound");
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
 test("the refiner sounds 9499 on a place and 9499+2195 on a mixture (Blood_moon_rises_p1 t6085, t6092)", async (t) => {
   const { PURE_ESSENCE_4, VIAL_OF_BLOOD_5, CHEMICAL_VIAL } = h.core.ItemIdentifiers;
   const f = inCastle(t, { room: rooms.LABORATORY, floor: 1, tile: [2520, 7384, 0], items: [PURE_ESSENCE_4, VIAL_OF_BLOOD_5] });

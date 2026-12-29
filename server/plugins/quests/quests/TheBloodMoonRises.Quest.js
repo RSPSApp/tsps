@@ -4203,14 +4203,19 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       player.getLocation?.()?.getZ?.() === 0 && currentFloor === 2;
     if (currentFloor !== transition.fromFloor && !recoveredGroundFloor) return false;
     request.handled = true;
-    if (recoveredGroundFloor) {
-      player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, CASTLE_GROUND_FLOOR);
-      syncCastleRoom(player);
-    }
-    player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
-    player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor);
-    syncCastleRoom(player, transition.facing);
-    castleFadeTrip(player, new Location(...transition.landing), 11977, 15, () => syncCastleActors(player));
+    // The destination room and floor commit only when the fade trip actually lands: a trip cancelled
+    // by moving away or dying leaves the source room and floor untouched (rsprox 4288: the room
+    // varbit changes on the transition tick, after the fade out).
+    castleFadeTrip(player, new Location(...transition.landing), 11977, 15, () => {
+      if (recoveredGroundFloor) {
+        player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, CASTLE_GROUND_FLOOR);
+        syncCastleRoom(player);
+      }
+      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
+      player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor);
+      syncCastleRoom(player, transition.facing);
+      syncCastleActors(player);
+    });
     return true;
 
   }
@@ -7996,10 +8001,13 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       player.setAttribute(CASTLE_UNLOCKED_PASSAGES_ATTRIBUTE,
         [...unlockedPassages, `${transition.id}:${x},${y},${z}:${transition.from}->${transition.to}`]);
     }
-    player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
-    player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor);
-    syncCastleRoom(player, transition.facing);
     const afterMove = () => {
+      // The destination room and floor commit only now, when the move succeeds: a fade trip
+      // cancelled by moving away or dying leaves the source room and floor untouched (rsprox 4288:
+      // the room varbit changes on the transition tick, after the fade out).
+      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
+      player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor);
+      syncCastleRoom(player, transition.facing);
       syncCastleActors(player);
       if (transition.to === CASTLE_ROOM.SECRET_ROOM) syncCastleBookKey(player);
       // First entry to the throne room sets castle_drakan_worldmap_notification and shows the hint box

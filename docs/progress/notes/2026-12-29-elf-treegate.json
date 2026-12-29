@@ -30,7 +30,7 @@
             "worldActivity": "normal world 367",
             "qualifiesForTargetMode": true,
             "covered": [
-              "elf_village_treegate (8742): Pass click t22083 from the west (idle at 2304,3192, walking to the stand tile 2304,3194); opening t22088 with both leaves' treegate_open and synth 93 twice; glide east to 2306,3194 at t22089 (exactmove angle 1536, loc_merge on the clicked south leaf); close anim on the north leaf and synth 92 at t22092. East-side click t22769 repeats the pattern westward (glide t22770, close t22773)."
+              "elf_village_treegate (8742): Pass click t22083 from the west — player walks (2303,3192) to (2304,3192) on the click tick, idles at t22084, walks to (2304,3193) at t22085 and arrives at the stand tile (2304,3194) at t22086; opening t22088 with both leaves' treegate_open and synth 93 twice; glide east to 2306,3194 at t22089 (exactmove angle 1536, loc_merge on the clicked south leaf); close anim on the north leaf and synth 92 at t22092. East-side click t22769 repeats the pattern westward (glide t22770, close t22773)."
             ]
           },
           {

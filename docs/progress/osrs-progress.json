@@ -104495,7 +104495,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [],
-                "notes": "Shadow sword (10858) now swings every 6 ticks via a per-item profile overriding its cache param, matching the Wiki infobox; verified by server/tests/weapon-speed-corrections.test.cjs through WeaponProfiles.itemAttackSpeed."
+                "notes": "Shadow sword (10858) swings every 7 ticks from its cache param (14), which is correct: the Wiki combat-styles table says 7 and the infobox's 6 is a stale leftover from a 24 July 2025 edit. No override is registered for it; asserted at 7 by server/tests/weapon-speed-corrections.test.cjs through WeaponProfiles.itemAttackSpeed."
               },
               {
                 "id": "styles",

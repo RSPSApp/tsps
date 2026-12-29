@@ -332,10 +332,9 @@ export class WeaponProfiles {
             itemIds: [ItemIdentifiers.DRAGON_CLAWS, ItemIdentifiers.DRAGON_CLAWS_OR_, ItemIdentifiers.DRAGON_CLAWS_CR_, ItemIdentifiers.BURNING_CLAWS],
             attackSound: Sound.DRAGON_CLAWS_ATTACK,
         });
-        // Wiki infobox speeds the cache params disagree with: the shadow sword swings every 6 ticks
-        // (its cache param resolves 7), the western banner 2 every 5 (cache resolves 6), and the
-        // royal sceptre every 4 (it has no cache speed, so it fell back to its interface's 6).
-        this.register({ itemIds: [ItemIdentifiers.SHADOW_SWORD], attackSpeed: 6 });
+        // Wiki infobox speeds the cache params disagree with: the western banner 2 every 5
+        // (cache resolves 6), and the royal sceptre every 4 (it has no cache speed, so it fell
+        // back to its interface's 6).
         this.register({ itemIds: [ItemIdentifiers.WESTERN_BANNER_2], attackSpeed: 5 });
         this.register({ itemIds: [ItemIdentifiers.ROYAL_SCEPTRE], attackSpeed: 4 });
         this.add(WeaponInterfaces.BALLISTA, {

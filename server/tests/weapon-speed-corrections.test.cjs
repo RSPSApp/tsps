@@ -1,8 +1,7 @@
 // Run after `yarn build`: node --test tests/weapon-speed-corrections.test.cjs
-// Four obtainable weapons swing at the wrong speed here, not the speed
-// their Wiki infoboxes state: the shadow sword (10858) resolves 7 ticks
-// against the Wiki's 6, the western banner 2 (13142) resolves 6 against
-// the Wiki's 5, and the royal sceptre (12439) has no cache speed and fell
+// Three obtainable weapons swing at the wrong speed here, not the speed
+// their Wiki infoboxes state: the western banner 2 (13142) resolves 6
+// against the Wiki's 5, and the royal sceptre (12439) has no cache speed and fell
 // back to its interface's 6 against the Wiki's 4. Per-item profiles now
 // carry the Wiki speeds. Banners carry no cache speed either and fell
 // back to their interface's 5 against their pages' 4, so the BANNER
@@ -29,10 +28,11 @@ before(async () => {
 });
 after(() => PM.emitServerShutdown({}));
 
-test("shadow sword swings every 6 ticks, western banner 2 every 5 and royal sceptre every 4, as their Wiki infoboxes state", () => {
-  assert.equal(WeaponProfiles.itemAttackSpeed(10858, undefined, -1), 6, "shadow sword (10858)");
+test("western banner 2 swings every 5 ticks and royal sceptre every 4, as their Wiki infoboxes state", () => {
   assert.equal(WeaponProfiles.itemAttackSpeed(13142, undefined, -1), 5, "western banner 2 (13142)");
   assert.equal(WeaponProfiles.itemAttackSpeed(12439, undefined, -1), 4, "royal sceptre (12439)");
+  assert.equal(WeaponProfiles.itemAttackSpeed(10858, undefined, -1), 7,
+    "shadow sword (10858) keeps its cache-param 7: the Wiki infobox's 6 is stale (combat-styles table says 7)");
 });
 
 test("banners resolve to their pages' 4 ticks through the BANNER interface profile", () => {

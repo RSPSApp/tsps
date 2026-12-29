@@ -20,12 +20,12 @@ before(async () => {
   for (const { id, name, x, y, level = 0 } of spawns) if (name === "Enormous Tentacle") PluginManager.spawnNpc({ id, x, y, z: level, wanderRadius: 0 }, "FishingTrawlerBot");
 });
 
-async function sail(t, { seed = 1, at = PORT_KHAZARD, params = {}, setup = {}, kit = true, maxTicks = 2000 }) {
+async function sail(t, { seed = 1, at = PORT_KHAZARD, params = {}, setup = {}, kit = true, maxTicks = 2000, onTick }) {
   const s = await scenario(t, { at, seed });
   if (kit) for (const part of Plan.expandSetup({ script: SCRIPT, params: {} })) applySetup(s.player, part, s.core);
   applySetup(s.player, setup, s.core);
   const xp = s.player.getSkillManager().getExperience(s.core.Skill.FISHING);
-  const run = await s.runScript(SCRIPT, params, { maxTicks });
+  const run = await s.runScript(SCRIPT, params, { maxTicks, until: () => { onTick?.(s); return false; } });
   const gained = Math.round(s.player.getSkillManager().getExperience(s.core.Skill.FISHING) - xp);
   const fish = s.player.getBank(0).getItems().filter((item) => item?.getId?.() > 0 && /^Raw /.test(s.core.CacheDefinitions.getItem(item.getId()).name)).reduce((sum, item) => sum + item.getAmount(), 0);
   t.diagnostic(`seed ${seed}: ${run.status} in ${run.ticks} ticks, ${fish} fish, ${gained} xp ${run.error ?? ""}; ${run.logs.join("; ")}`);
@@ -39,6 +39,13 @@ test(`alone it brings the trawler home with a catch, on ${SEEDS} of ${SEEDS} see
     assert.ok(run.logs.every((line) => line !== "The trawler sank"));
     assert.ok(fish >= 10 && gained > 0, `${fish} fish`);
   }
+});
+
+test("out of breath, it walks to the net and still gets its share", async (t) => {
+  const { run, fish } = await sail(t, { params: { trips: 1 }, onTick: ({ player }) => player.setRunning(false) });
+  assert.equal(run.status, "finished", run.error);
+  assert.match(run.logs.at(-1), /took its share of the catch$/);
+  assert.ok(fish >= 10, `${fish} fish`);
 });
 
 test("a beginner without tools takes them from the crates, and stops when the rope is gone", async (t) => {

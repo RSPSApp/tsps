@@ -22,6 +22,8 @@ const SWING_TICKS = 4;
 const TAKE_TICKS = 15;
 const NET_TICKS = 6;
 const REWARD_TICKS = 12;
+/** The way from the gangplank round to the net, at a walk, and some to spare: aboard again too soon, the catch is thrown back. */
+const TO_THE_NET_TICKS = 40;
 
 const bag = (sdk, which) => sdk.client.read.getInventory(which);
 const held = (sdk, name) => bag(sdk, { notes: false }).filter((item) => item.name === name).reduce((sum, item) => sum + item.count, 0);
@@ -181,7 +183,7 @@ const fishingTrawler = {
         const gained = read.getSkill(state.facts.skill.name).experience;
         await actions.waitForTicks(2);
         click(sdk, { ...reward, ids: [reward.loc] });
-        const paid = await until(sdk, () => read.getSkill(state.facts.skill.name).experience > gained, REWARD_TICKS);
+        const paid = await until(sdk, () => read.getSkill(state.facts.skill.name).experience > gained, TO_THE_NET_TICKS);
         await actions.dismissBlockingUI();
         log(`Trip ${state.trips}: helped for ${state.best} of ${enough.most}, ${paid ? "took its share of the catch" : "no share of the catch"}`);
         state.best = 0;

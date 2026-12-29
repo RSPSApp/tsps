@@ -22,6 +22,12 @@
         "quests": {
           "all": "complete"
         },
+        "inventory": [
+          [
+            "Coins",
+            1000
+          ]
+        ],
         "boat": {
           "type": "skiff",
           "parts": {

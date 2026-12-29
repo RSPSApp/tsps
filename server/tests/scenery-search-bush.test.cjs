@@ -1,9 +1,10 @@
-// node --test tests/scenery-search-bush-cupboard.test.cjs
-// The Digsite sample bush (digsitebush 2357 at 3329,3420): Search gives the game message
-// "You search the bush...You find nothing of interest." (rsprox 3228 ticks 663-673). The
-// Elid cupboards (elid_cupboard_open 10383 / _withrobes 10385 at 3420,2927-2930): Search
-// gives "You search the cupboard but find nothing." (rsprox 3018 ticks 83-90). Both are
-// fallbacks behind any handler of their own; other bushes and cupboards keep their rules.
+// node --test tests/scenery-search-bush.test.cjs
+// The Digsite's ordinary bush (digsitebush 2357 at 3329,3420): Search plays sequence 832
+// with the game message "You search the bush...You find nothing of interest." (rsprox 3228
+// ticks 663-673: messages and 832 together at t665, 669, 671, 673). The sample bush (2358)
+// is the teddy bush in Finds.DigSite.js. A fallback behind any handler of its own; the
+// other Bush locs carry no options. (The Elid cupboards already answer through
+// SpiritsOfTheElid.Quest.js and need no fallback here.)
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, test } = require("node:test");
@@ -27,13 +28,14 @@ before(async () => {
 function fixture() {
   const player = new Player(null);
   player.setLocation(new core.Location(3329, 3421, 0));
-  const sent = [];
+  const sent = [], anims = [];
   const sender = new Proxy({}, { get: (_target, key) => () => sender });
   player.getPacketSender = () => sender;
   player.getSession = () => ({ sendClientPacket: () => true });
   player.isRegistered = () => true;
   player.sendMessage = (message) => sent.push(message);
-  return { player, sent };
+  player.performAnimation = (animation) => anims.push(animation.getId());
+  return { player, sent, anims };
 }
 
 function search(f, objectId, tile) {
@@ -45,33 +47,15 @@ function search(f, objectId, tile) {
   return PluginManager.emitObjectInteraction({ player: f.player, object, objectId, clickType, location, handled: false });
 }
 
-test("the Digsite bush gives its nothing-found line (rsprox 3228 ticks 663-673)", () => {
+test("the Digsite bush plays 832 with its nothing-found line (rsprox 3228 ticks 663-673)", () => {
   const f = fixture();
   assert.equal(C.getLocId("digsitebush"), 2357);
   assert.equal(search(f, 2357, [3329, 3420, 0]), true);
+  assert.deepEqual(f.anims, [832]);
   assert.deepEqual(f.sent, ["You search the bush...You find nothing of interest."]);
 });
 
-test("the Elid cupboards give their nothing-found line (rsprox 3018 ticks 83-90)", () => {
-  for (const [name, id, tile] of [
-    ["elid_cupboard_open", 10383, [3420, 2927, 0]],
-    ["elid_cupboard_open_withrobes", 10385, [3420, 2930, 0]],
-  ]) {
-    const f = fixture();
-    assert.equal(C.getLocId(name), id);
-    assert.equal(search(f, id, tile), true);
-    assert.deepEqual(f.sent, ["You search the cupboard but find nothing."]);
-  }
-});
-
-test("other cupboards fall through the fallback; plain bushes offer no Search", () => {
-  const f = fixture();
-  // The garlic cupboard (2613, also named "Cupboard" with a Search option) is not an Elid
-  // cupboard: the fallback declines it and sends nothing.
-  assert.equal(search(f, 2613, [3420, 2927, 0]), false);
-  assert.deepEqual(f.sent, []);
-  // The other Bush-named locs (bush2 1125, bim_bush 41456) carry no options at all, so no
-  // Search click can reach the fallback; digsitebush is the only searchable Bush.
+test("the other Bush locs offer no Search, so the fallback guards only 2357", () => {
   for (const id of [1125, 41456]) {
     const object = new GameObject(id, new core.Location(3329, 3420, 0), 10, 0, null);
     assert.equal(object.getDefinition().getInteractions()?.includes("Search") ?? false, false, `loc ${id} offers no Search`);

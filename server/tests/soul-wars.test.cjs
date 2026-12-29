@@ -1760,3 +1760,19 @@ test("an explosive potion is not used on a barricade outside the player's game, 
   assert.equal(p.inventory.getAmount(25211), 1);
   assert.equal(p.globalGraphics, undefined);
 });
+
+test("a base barrier passed from its own tile leads into the base", () => {
+  const { game, players } = startGame(2);
+  // The cache's base barriers: [team, x, y, the side of the tile the wall is on, the tile across it].
+  const barriers = [
+    ['blue', 2135, 2905, 2, [2136, 2905]], ['blue', 2140, 2899, 1, [2140, 2900]], ['blue', 2140, 2911, 3, [2140, 2910]],
+    ['red', 2274, 2913, 1, [2274, 2914]], ['red', 2274, 2925, 3, [2274, 2924]], ['red', 2279, 2919, 0, [2278, 2919]],
+  ];
+  for (const [team, x, y, face, into] of barriers) {
+    const player = players.find((each) => game.teamOf(each) === team);
+    const id = team === 'blue' ? 40454 : 40457;
+    place(game, player, x, y);
+    hooks.objects.get(`${team === 'blue' ? 'Blue' : 'Red'} Barrier:Pass`)({ player, object: { getId: () => id, getFace: () => face, getLocation: () => game.area.at([x, y, 0]) } });
+    assert.deepEqual(game.area.templateOf(player.location).slice(0, 2), into, `${team} barrier at ${x},${y}`);
+  }
+});

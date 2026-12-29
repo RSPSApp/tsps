@@ -93,11 +93,11 @@ async function beforeAgreement(f, agent) {
   await h.choose(f, agent === MAISA ? "Leela." : WEDGE);
   const last = agent === MAISA ? "Yes. No more secret messages" : "Menaphos wouldn't be happy";
   for (let i = 0; i < 6 && !h.shown(f)?.text.startsWith(last); i++) {
-    if (agent === MAISA) assert.equal(h.stage(f), agent.stage, h.shown(f)?.text);
+    assert.equal(h.stage(f), agent.stage, h.shown(f)?.text);
     await h.continueLine(f);
   }
   assert.ok(h.shown(f)?.text.startsWith(last));
-  if (agent === MAISA) assert.equal(h.stage(f), agent.stage);
+  assert.equal(h.stage(f), agent.stage);
 }
 
 async function inventoryTab(f) {
@@ -161,7 +161,6 @@ for (const [name, agent] of Object.entries({ Maisa: MAISA, Osman: OSMAN })) {
     test(`${name} ignores stale Continue after a same-tick ${packet.type} answer`, async (t) => {
       const f = actor(t, agent);
       await beforeAgreement(f, agent);
-      const stage = h.stage(f);
       const stale = reply(f);
       const answers = [];
       const action = { execute(value) { answers.push(value); } };
@@ -176,16 +175,11 @@ for (const [name, agent] of Object.entries({ Maisa: MAISA, Osman: OSMAN })) {
       f.connection.processTurnPackets(); // Answer before the next talk watcher tick.
       h.ticks(f, 4);
       assert.deepEqual(answers, [packet.amount ?? packet.value]);
-      assert.equal(h.stage(f), stage);
+      assert.equal(h.stage(f), agent.stage);
       assert.equal(h.shown(f), null);
-      if (agent === MAISA) {
-        await beforeAgreement(f, agent);
-        await h.continueLine(f);
-        assert.equal(h.stage(f), agent.stage + 10);
-      } else {
-        await h.talk(f, f.agent);
-        assert.equal(h.shown(f)?.who, name);
-      }
+      await beforeAgreement(f, agent);
+      await h.continueLine(f);
+      assert.equal(h.stage(f), agent.stage + 10);
     });
   }
 
@@ -377,3 +371,4 @@ function agreementTests(name, agent, words, tick) {
 }
 
 agreementTests("Maisa", MAISA, "Alright. I'll go to Al Kharid", 1600);
+agreementTests("Osman", OSMAN, "Hmm... Alright, you have my curiosity.", 1762);

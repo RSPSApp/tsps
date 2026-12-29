@@ -709,12 +709,6 @@ module.exports = function registerContactQuest(api) {
         api.emitCustomEvent("sorceress-s-garden:osman-helped", { player });
         return;
       }
-      if (value === "it could drive a wedge between the menaphite cities") {
-        if (stage === STAGE_MAISA_CONVINCED) {
-          quest.setStage(player, STAGE_OSMAN_AGREED);
-        }
-        return;
-      }
       if (
         value === "it must be boring here" ||
         value === "there might be treasures underneath sophanem" ||
@@ -748,6 +742,8 @@ module.exports = function registerContactQuest(api) {
     [MAISA_NPC_IDS, "Alright. I'll go to Al Kharid and see what I can do.", (player) => advance(player, STAGE_MAISA_CONVINCED)],
     // 1743: osman_told on "So, you've convinced Maisa...".
     [new Set([OSMAN_NPC_ID]), "So, you've convinced Maisa", (player) => sendVarbit(player, VARBIT_OSMAN_TOLD)],
+    // 1762: Osman agrees after hearing how breaking quarantine would help him.
+    [new Set([OSMAN_NPC_ID]), "Hmm... Alright, you have my curiosity.", (player) => advance(player, STAGE_OSMAN_AGREED)],
     // 2082: osman_met on "Give me two hours."
     [new Set([OSMAN_NPC_ID]), "Give me two hours.", (player) => sendVarbit(player, VARBIT_OSMAN_MET)],
     // 2939: told_priest on the player's "Disguised among the dead?"
@@ -764,6 +760,7 @@ module.exports = function registerContactQuest(api) {
       [STAGE_ASKED_ABOUT_TUNNELS]: [STAGE_STARTED, STAGE_CUTSCENE_1_DONE],
       [STAGE_JEX_TOLD]: [STAGE_ASKED_ABOUT_TUNNELS],
       [STAGE_MAISA_CONVINCED]: [STAGE_JEX_TOLD, STAGE_BODY_SEARCHED],
+      [STAGE_OSMAN_AGREED]: [STAGE_MAISA_CONVINCED],
     }[stage] ?? [];
     if (previous.includes(quest.getStage(player))) quest.setStage(player, stage);
   }

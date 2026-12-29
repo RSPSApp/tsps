@@ -52,7 +52,7 @@ test("listed poisonous monsters poison from their own starting damage, not the d
   assert.equal(apply(480).severity, 15, "cave slime starts at 3");
   assert.equal(apply(406).severity, 40, "cave crawler starts at 8");
   assert.equal(apply(6615).severity, 100, "Scorpia starts at 20");
-  assert.equal(apply(239).severity, 40, "King Black Dragon starts at 8");
+  assert.equal(apply(239).severity, 30, "King Black Dragon poisons by its breath only and is not listed");
   assert.equal(apply(6102).severity, 55, "bush snake starts at 11");
 });
 

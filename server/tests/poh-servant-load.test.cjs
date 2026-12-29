@@ -6,7 +6,7 @@
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { before, after, test } = require("node:test");
+const { before, after, test, mock } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
@@ -19,7 +19,14 @@ before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   core = PM.getCoreApi();
   core.ObjectDefinition.init();
-  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  const config = require("../dist/game/definition/WorldDefinition");
+  const readConfig = config.readWorldConfig;
+  const noAdmin = mock.method(config, "readWorldConfig", (...args) => {
+    const actual = readConfig(...args);
+    return { ...actual, plugins: { ...actual.plugins, PvpMode: false, TutorialIsland: false, WorldAdmin: false } };
+  });
+  try { PM.loadFromDirectory(path.resolve(__dirname, "../plugins")); }
+  finally { noAdmin.mock.restore(); }
   core.RegionManager.init();
   PM.emitServerStartup({});
   House = require("../plugins/skills/construction/House.Construction");
@@ -513,4 +520,77 @@ test("a servant with no order to greet waits to be spoken to; an item used on it
   f.next();
   assert.ok(House.houseFor(f.guest) === f.house);
   assert.deepEqual(f.fades, []);
+});
+
+
+test("closing an owner's empty house preserves drinks in the house they are visiting", (t) => {
+  const f = visit(t, 0);
+  const host = servantHouse(t);
+  host.house.save.doorMode = 1;
+  House.visitHouse(f.owner, host.owner.getUsername(), 1);
+  assert.ok(House.houseFor(f.owner) === host.house);
+  assert.equal(f.house.isDestroyed(), false, "the guest keeps the first house open");
+  const inventory = f.owner.getInventory();
+  inventory.add(new core.Item(core.ItemIdentifiers.BEER_3, 1));
+  inventory.add(new core.Item(core.ItemIdentifiers.BEER, 1));
+  f.house.exitHouse(f.guest, new core.Location(2954, 3224, 0));
+  assert.equal(f.house.isDestroyed(), true, "the last guest closed the first house");
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.BEER_3), 1, "the drink stays in the visited house");
+  assert.ok(House.houseFor(f.owner) === host.house);
+  host.house.exitHouse(f.owner, new core.Location(2954, 3224, 0));
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.BEER_3), 0, "the actual departure removes the house drink");
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.BEER), 1, "an ordinary beer stays");
+});
+
+test("a guest who talks before their arrival turn is not greeted a second time", (t) => {
+  const f = visit(t, 0, { greet: true });
+  const second = player(t);
+  second.moveTo(new core.Location(2954, 3224, 0));
+  second.setNeedsPlacement(false);
+  House.visitHouse(second, f.owner.getUsername(), 1);
+  assert.ok(House.houseFor(second) === f.house);
+  second.setNeedsPlacement(false);
+  const { NPCOptionPacketListener } = require("../dist/net/packet/impl/NPCOptionPacketListener");
+  const option = f.npc.getCurrentDefinition(second).getActions().indexOf("Talk-to") + 1;
+  assert.ok(option > 0, "the cache exposes Talk-to");
+  new NPCOptionPacketListener().executeOption(second, f.npc.getIndex(), option);
+  for (let i = 0; i < 8 && !second.getDialogueManager().isActive(); i++) {
+    core.TaskManager.processWalkTo(second.getIndex());
+    second.getMovementQueue().process();
+    core.TaskManager.process();
+  }
+  assert.equal(second.getDialogueManager().getCurrent()?.getText(), GUEST_TALKS[0][0], "the native NPC click reached the servant");
+  second.closeInterruptibleInterfaces();
+  assert.equal(second.getDialogueManager().isActive(), false);
+  for (let i = 0; i < 12; i++) f.tick();
+  assert.equal(f.guest.getDialogueManager().getCurrent()?.getText(), GUEST_TALKS[0][0], "the first arrival is still greeted");
+  assert.equal(second.getDialogueManager().isActive(), false, "the completed manual greeting consumed the second arrival");
+  assert.equal(f.bows.length, 2, "one bow per arrival");
+});
+
+
+test("talking to an approaching servant releases the completed arrival's movement", (t) => {
+  const f = visit(t, 0, { greet: true, entrance: false });
+  for (let i = 0; i < 4 && !f.npc.isScriptedMovement(); i++) f.tick();
+  assert.equal(f.npc.isScriptedMovement(), true, "the arrival approach started");
+  const at = f.npc.getLocation();
+  const tile = LOAD_STEPS.map(([dx, dy]) => at.transform(dx, dy)).find(tile => canStepFrom(f.house, tile)
+    && core.RegionManager.canMovestart(at, tile, 1, 1, f.house));
+  assert.ok(tile, "an adjacent reachable guest tile");
+  f.guest.moveTo(tile);
+  f.guest.setNeedsPlacement(false);
+  const { NPCOptionPacketListener } = require("../dist/net/packet/impl/NPCOptionPacketListener");
+  const option = f.npc.getCurrentDefinition(f.guest).getActions().indexOf("Talk-to") + 1;
+  assert.ok(option > 0);
+  new NPCOptionPacketListener().executeOption(f.guest, f.npc.getIndex(), option);
+  for (let i = 0; i < 8 && !f.guest.getDialogueManager().isActive(); i++) {
+    core.TaskManager.processWalkTo(f.guest.getIndex());
+    f.guest.getMovementQueue().process();
+    core.TaskManager.process();
+  }
+  assert.equal(f.guest.getDialogueManager().getCurrent()?.getText(), GUEST_TALKS[0][0]);
+  f.guest.closeInterruptibleInterfaces();
+  for (let i = 0; i < 4; i++) f.tick();
+  assert.equal(f.npc.isScriptedMovement(), false, "no approach is left without an arrival");
+  assert.equal(f.bows.length, 1, "the arrival was greeted once");
 });

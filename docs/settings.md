@@ -444,7 +444,7 @@ open. Every shake goes through `CameraShake.send`, so its row and its group's ma
 | --- | --- | --- |
 | Barrows chest (283) | `Barrows.plugin.js` | Slot 0, random 5 when the chest is looted, and again on each arrival in the tunnels while the run stays looted; the camera resets when the player leaves the tunnels. |
 | Great Olm (428) | `cox/Olm.ChambersOfXeric.js` | Slots 0-2, random 2-5 each, with every volley of falling crystals (between sides and in the final stand); the camera resets with the last volley before the Olm rises, and as it dies. |
-| Lizardman Shamans (427) | `cox/Shamans.ChambersOfXeric.js` | Slot 0, random 10, sine amplitude 5, a tick after a jump lands on the raider (the 3x3 it crushes). |
+| Lizardman Shamans (427) | `cox/Shamans.ChambersOfXeric.js` | Slot 0, random 10, sine amplitude 5, a tick after a jump lands on the raider (the 3x3 it crushes); the camera resets 2 ticks later. |
 
 - **Sources.** rsprox 237/04055 and 227/01885 (Barrows: the looting tick, a teleport back into a
   looted run's chest room, the reset on leaving); 234/00820 and 234/03282 (the Olm's transitions and

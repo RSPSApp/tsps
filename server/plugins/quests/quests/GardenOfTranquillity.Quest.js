@@ -96,7 +96,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   // ==========================================================================
 
   const PAGE = "Garden of Tranquillity";
-  const START_HOOK = "quest:garden-of-tranquillity:start";
+  const talks = require("../garden/Talk.GardenOfTranquillity")(api, PAGE);
 
   const VARP_GARDEN = 553;
   const VARBIT_GARDEN_QUEST = 961; // "garden_quest", varp 553 bits 0-5
@@ -1266,12 +1266,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   // Dialogue events
   // ==========================================================================
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (hook !== START_HOOK || !ELLAMARIA_NPC_IDS.has(npcId)) return;
-    if (stage(player) === 0) startQuest(player);
-  }
-
-  /** "Yes.": stage 0 -> 10, the message, then the List (capture tick 133). */
+  /** Only m-VVpe reaches the handover. The no-room refusal leaves the quest unstarted. */
   function startQuest(player) {
     quest.setStage(player, STAGE_SENT_TO_WOM);
     player.sendMessage(questStartMessage(player, quest.name));
@@ -1301,6 +1296,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   function handleDialogueChoice(choice) {
+    if (choice.end) return;
     const { player, npcId, option } = choice;
     const text = String(option ?? "").toLowerCase();
     // The gardeners' own four options in this quest's talk: the Wiki gives them no lines here, as they are the
@@ -1663,6 +1659,12 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       return;
     }
     const option = String(event.definition?.getActions?.()?.[click - 1] ?? "").toLowerCase();
+
+    if (option === "talk-to" && ELLAMARIA_NPC_IDS.has(npcId) && stage(player) === 0) {
+      const variant = selectVariant(event);
+      if (talks.play(player, npcId, variant, npc)) event.handled = true;
+      return;
+    }
 
     if (TROLLEY_CONTENT_IDS.has(npcId)) {
       const cargo = vget(player, VARBIT_TROLLEY);
@@ -2271,10 +2273,10 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     onReward: grantReward,
   });
 
+  talks.register();
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:condition", handleConditionEvent);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:menu", dantaeraMenu);

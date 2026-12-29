@@ -1697,3 +1697,194 @@ test('a second trolley click cannot replace an unfinished Big-push',async(t)=>{
   f.place(3234,3226);await f.clickNpc(trolley,4);await f.clickNpc(trolley,3);f.step(5);
   assert.deepEqual(at(trolley),[3239,3226],'the first four-tile route finishes unchanged');
 });
+
+async function audience(t, distance = 1, beforeClick) {
+  const f = fixture(t, [3228, 3477 - distance, 0]);
+  f.p.getSkillManager().setMaxLevel(core.Skill.FARMING, 25);
+  f.p.getSkillManager().setCurrentLevel(core.Skill.FARMING, 25);
+  QuestRuntime.getRegisteredQuests().find(q => q.key === 'creature_of_fenkenstrain').setStage(f.p, 7); // Already complete, with no queued reward popup.
+  const queen = f.npc(npcId('queen_ellamaria'), [3228, 3477, 0]);
+  if (beforeClick) await beforeClick(f);
+  await openOffer(f, queen);
+  return { ...f, queen };
+}
+
+async function openOffer(f, queen) {
+  await f.clickNpc(queen, 1);
+  const lines = await f.talk([1, 1, 1, 1, 1, 1, 1], { stop: l => l[0] === 'options' && l[1].includes('Yes.') });
+  assert.deepEqual(lines.at(-1), ['options', ['Yes.', 'No.']]);
+}
+
+test('a full pack refuses the List without starting, then one free slot lets Yes start once', async t => {
+  const f = await audience(t);
+  const inventory = f.p.getInventory();
+  for (let i = 0; i < 28; i++) inventory.add(new core.Item(952, 1));
+  assert.equal(f.amount(952), 28);
+  const check = (stage, count) => {
+    assert.equal(quest.getStage(f.p), stage);
+    assert.equal(f.messages().filter(m => /started a new quest.*Garden of Tranquillity/.test(m)).length, count);
+    assert.equal(f.amount(I().LIST), count);
+    assert.equal(core.World.getItems().filter(item => item.getItem().getId() === I().LIST
+      && item.getPosition().equals(f.p.getLocation())).length, 0);
+  };
+  await f.choose(1);
+  assert.match(f.read()[2], /do not appear to have room enough to carry it/);
+  check(0, 0);
+  await f.cont();
+  f.step();
+  assert.equal(f.sender.getChatboxGroupId(), -1);
+  check(0, 0);
+
+  inventory.delete(952, 1);
+  assert.equal(f.amount(952), 27);
+  await openOffer(f, f.queen);
+  check(0, 0);
+  await f.choose(1);
+  check(10, 1);
+});
+
+const { CreationMenu } = require('../dist/game/model/menu/CreationMenu');
+const mainTarget = (161 << 16) | 16;
+const interruptions = {
+  'move away': f => f.p.moveTo(new core.Location(3200, 3200, 0)),
+  'same tile relocation': f => f.p.moveTo(f.p.getLocation().clone()),
+  death: f => { f.p.setHitpoints(0); f.p.appendDeath(); },
+  logout: f => { PM.emitPlayerLogout({ player: f.p }); f.p.setRegistered(false); },
+  'forced movement': f => core.TaskManager.submit(new core.ForceMovementTask(f.p, 6,
+    new core.ForceMovement(f.p.getLocation().clone(), new core.Location(0, -1, 0), 0, 170, 2, 0))),
+  'amount prompt': f => { f.p.setEnteredAmountAction({ execute() {} }); f.sender.sendEnterAmountPrompt('How many?'); },
+  bank: f => f.p.getBank(0).open(),
+  modal: f => f.sender.sendSubInterface(mainTarget, 94, 0),
+  creation: f => f.sender.sendCreationMenu(new CreationMenu('Make?', [1985], { execute() {} })),
+  escape: f => f.send({ type: 'interface_close' }),
+  walk: f => f.send({ type: 'move', x: 3228, y: 3475, running: false }),
+  tablet: async f => {
+    f.p.getInventory().add(new core.Item(I().VARROCK_TELEPORT, 1));
+    await f.send({ type: 'inventory_action', itemId: I().VARROCK_TELEPORT, slot: f.slot(I().VARROCK_TELEPORT), widgetId: 149 << 16, option: 'Break' });
+    assert.ok(f.p.isTeleportingReturn());
+  },
+  spell: async f => {
+    f.p.getSkillManager().setCurrentLevel(core.Skill.MAGIC, 99);
+    for (const name of ['LAW_RUNE', 'FIRE_RUNE', 'AIR_RUNE']) f.p.getInventory().add(new core.Item(I()[name], 3));
+    const { widgetId } = core.CacheDefinitions.getSpellByName('Varrock Teleport');
+    await f.send({ type: 'widget_action', widgetId, groupId: widgetId >>> 16, childId: widgetId & 65535, slot: -1, buttonNum: 1 });
+    assert.ok(f.p.isTeleportingReturn());
+  },
+};
+for (const [name, interrupt] of Object.entries(interruptions)) {
+  test('Ellamaria cannot accept a stale Yes after ' + name, async t => {
+    const f = await audience(t);
+    await interrupt(f);
+    await f.send({ type: 'dialogue_continue', widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 });
+    f.step(2);
+    assert.equal(quest.getStage(f.p), 0);
+    assert.equal(f.amount(I().LIST), 0);
+    if (name === 'bank') assert.ok(f.sender.isSubInterfaceOpen(12));
+    if (name === 'modal') assert.equal(f.sender.getSubInterfaceAt(mainTarget)?.groupId, 94);
+    if (name === 'creation') assert.ok(f.sender.isSubInterfaceOpen(270));
+    if (name === 'amount prompt') assert.ok(f.sender.hasInputPrompt());
+  });
+}
+
+test('Ellamaria answers from two, three and five tiles, even over another box', async t => {
+  for (const distance of [2, 3, 5]) {
+    const f = await audience(t, distance, f => f.p.getDialogueManager().startDialogues(
+      new core.DialogueChainBuilder().add(new core.StatementDialogue(0, 'Another box'))));
+    await f.choose(1);
+    assert.equal(quest.getStage(f.p), 10);
+    assert.equal(f.amount(I().LIST), 1);
+  }
+});
+
+test('a called-off shutdown leaves the opening audience playable for both players', async t => {
+  const a = await audience(t);
+  const b = await audience(t);
+  PM.emitServerShutdown({});
+  await a.choose(1);
+  await b.choose(2);
+  assert.equal(quest.getStage(a.p), 10);
+  assert.equal(a.amount(I().LIST), 1);
+  assert.equal(quest.getStage(b.p), 0);
+  assert.equal(b.amount(I().LIST), 0);
+});
+
+test('a different dialogue can take over the Queen’s menu', async t => {
+  const f = await audience(t);
+  f.p.getDialogueManager().startDialogues(new core.DialogueChainBuilder()
+    .add(new core.StatementDialogue(0, 'Another box')).add(new core.StatementDialogue(1, 'Next box')));
+  f.step(2);
+  assert.equal(f.read()[2], 'Another box');
+  await f.cont();
+  assert.equal(f.read()[2], 'Next box');
+  assert.equal(quest.getStage(f.p), 0);
+});
+
+test('the Queen’s first line cannot be continued after relocation', async t => {
+  const f = fixture(t, [3228, 3476, 0]);
+  await f.clickNpc(f.npc(npcId('queen_ellamaria'), [3228, 3477, 0]), 1);
+  f.step(2);
+  assert.equal(f.sender.getChatboxGroupId(), 217);
+  f.p.moveTo(new core.Location(3238, 3476, 0));
+  await f.cont();
+  assert.equal(f.sender.getChatboxGroupId(), -1);
+});
+
+test('Inventory preserves the Queen\'s menu and accepts Yes', async t => {
+  const f = await audience(t);
+  await f.send({ type: 'widget_action', widgetId: (161 << 16) | 62, groupId: 161, childId: 62, buttonNum: 1 });
+  f.step();
+  assert.equal(quest.getStage(f.p), 0);
+  assert.deepEqual(core.MultiChatboxPrompt.getPending(f.p)?.options, ['Yes.', 'No.']);
+  await f.choose(1);
+  assert.equal(quest.getStage(f.p), 10);
+  assert.equal(f.amount(I().LIST), 1);
+});
+
+for (const [name, packet] of [
+  ['run orb', { type: 'varp_transmit', varpId: 173, value: 1 }],
+  ['emote', { type: 'widget_action', widgetId: (216 << 16) | 2, groupId: 216, childId: 2, buttonNum: 1, slot: 2 }],
+]) {
+  test(name + ' dismisses the offer and a stale Yes does nothing', async t => {
+    const f = await audience(t);
+    await f.send(packet);
+    f.step();
+    assert.ok(!core.MultiChatboxPrompt.getPending(f.p));
+    await f.send({ type: 'dialogue_continue', widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 });
+    assert.equal(quest.getStage(f.p), 0);
+    assert.equal(f.amount(I().LIST), 0);
+  });
+}
+
+for (const packet of [{ type: 'dialogue_amount', amount: 3 }, { type: 'dialogue_input', value: 'rose' }]) {
+  test('Ellamaria cannot accept a stale Yes after answering ' + packet.type + ' on the same turn', async t => {
+    const f = await audience(t);
+    const answers = [];
+    const action = { execute: value => answers.push(value) };
+    if (packet.type === 'dialogue_amount') {
+      f.p.setEnteredAmountAction(action);
+      f.sender.sendEnterAmountPrompt('How many?');
+    } else {
+      f.p.setEnteredSyntaxAction(action);
+      f.sender.sendEnterInputPrompt('What flower?');
+    }
+    assert.ok(f.sender.hasInputPrompt());
+    await f.send(packet);
+    assert.deepEqual(answers, [packet.amount ?? packet.value]);
+    assert.equal(f.sender.hasInputPrompt(), false);
+    await f.send({ type: 'dialogue_continue', widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: 1 });
+    assert.equal(quest.getStage(f.p), 0);
+    assert.equal(f.amount(I().LIST), 0);
+  });
+}
+
+test('walk first, then use the List on Ellamaria', async t => {
+  const f = fixture(t, [3228, 3476, 0]);
+  setStage(f, 10);
+  f.p.getInventory().adds(I().LIST, 1);
+  const queen = f.npc(npcId('queen_ellamaria'), [3228, 3477, 0]);
+  await f.send({ type: 'move', x: 3227, y: 3476, running: false });
+  await f.send({ type: 'item_on_npc', targetIndex: queen.getIndex(), itemId: I().LIST, slot: f.slot(I().LIST), widgetId: 149 << 16 });
+  f.step(3);
+  assert.ok(f.sender.getChatboxGroupId() > 0);
+  assert.equal(quest.getStage(f.p), 10);
+});

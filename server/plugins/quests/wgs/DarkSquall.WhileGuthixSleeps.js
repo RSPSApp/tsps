@@ -233,11 +233,13 @@ function cleanup({player}){if(Scenes.get(player)?.name==='wgs-dark-squall-develo
   api.core.ObjectManager.register(new api.core.GameObject(next,e.object.getLocation().clone(),e.object.getType(),e.object.getFace(),null),true);
   return true;
  }
+ // The open gate has no option of its own, so it shuts again for the next player, who has to open it to get to Silif.
+ const CELL_OPEN_TICKS=10;
  function openCell(e){
   if(!active(e.player)||id(e)!==CELL)return false;const p=e.player;
   if(!held(p,CELL_KEY)&&stage(p)<520){p.sendMessage('The cell is locked. Find its key in the inner base.');return true;}
-  api.core.ObjectManager.deregister(e.object,true);
-  api.core.ObjectManager.register(new api.core.GameObject(CELL+1,new Location(4131,4791,2),0,1,null),true);
+  const open=new api.core.GameObject(CELL+1,new Location(4131,4791,2),0,1,null);
+  api.core.TaskManager.submit(new api.core.TimedObjectReplacementTask(e.object,open,CELL_OPEN_TICKS,true));
   advance(p,520);return true;
  }
  function silif({player,npcId,npc}){

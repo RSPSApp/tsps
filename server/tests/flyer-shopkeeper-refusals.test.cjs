@@ -113,3 +113,14 @@ test("Dommik refuses the expired flyer (Transcript:Dommik)", async (t) => {
   assert.deepEqual(f.said, REFUSAL("-off"));
   assert.equal(f.player.getInventory().getAmount(FLYER), 1, "the flyer is not taken");
 });
+
+test("Ranael refuses the expired flyer (Transcript:Ranael)", async (t) => {
+  const f = await showFlyer(t, 2878, [3316, 3164], [3315, 3164]);
+  assert.deepEqual(f.said, [
+    "Hi! I have this money off voucher!",
+    "So I see! Unfortunately it seems to have expired yesterday! Nevermind.",
+    "But I only just got it!",
+    "I'm sorry, there's nothing I can do. Goodbye.",
+  ]);
+  assert.equal(f.player.getInventory().getAmount(FLYER), 1, "the flyer is not taken");
+});

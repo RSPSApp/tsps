@@ -100,6 +100,7 @@ function takeFlyer({ player, npc }) {
 const FLYER_REFUSALS = new Map([
   [2875, "using-an-al-kharid-flyer-on-zeke"],
   [2876, "using-al-kharid-flyer-on-louie-legs"],
+  [2878, "using-al-kharid-flyer-on-ranael"],
   [2879, "using-an-al-kharid-flyer-on-dommik"],
 ]);
 

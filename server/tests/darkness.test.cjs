@@ -476,7 +476,7 @@ test("the Sophanem Dungeon is dark (rsprox 3015/3016), and the bank above it is 
 });
 
 
-test("combined max capes keep warmth without becoming lights on real players", async () => {
+test("combined max capes retain the shared Firemaking perk without providing light", async () => {
   const { CachePipeline } = require("../dist/game/cache/CachePipeline");
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   const { PluginManager } = require("../dist/plugins/PluginManager");
@@ -515,15 +515,15 @@ test("combined max capes keep warmth without becoming lights on real players", a
     inventory.resetItems(); player.getEquipment().resetItems();
     const cape = id(row.cape);
     inventory.add(new core.Item(cape), false);
-    assert.equal(Capes.hasPerk(player, "FIREMAKING", true), true, "the retained perk is unchanged");
+    assert.equal(Capes.hasPerk(player, "FIREMAKING", true), true, "the carried cape keeps the shared Firemaking flag");
     check(false, row.cape + " carried");
     EquipPacketListener.equip(player, cape, inventory.getSlotForItemId(cape), core.Inventory.INTERFACE_ID);
     assert.equal(player.getEquipment().getItems()[core.Equipment.CAPE_SLOT].getId(), cape, "native wear");
     player.getMovementQueue().process();
-    assert.equal(Capes.hasPerk(player, "FIREMAKING"), true, "worn warmth perk retained");
+    assert.equal(Capes.hasPerk(player, "FIREMAKING"), true, "the worn cape keeps the shared Firemaking flag");
     check(false, row.cape + " worn");
     if (["skillcape_max_firecape", "skillcape_max_infernalcape"].includes(row.cape)) {
-      assert.equal(Warmth.warmItems(player, core), 1, row.cape + " remains warm clothing");
+      assert.equal(Warmth.warmItems(player, core), 1, row.cape + " counts separately as Wintertodt warm clothing");
     }
   }
   for (const name of ["skillcape_firemaking", "skillcape_firemaking_trimmed", "skillcape_max", "skillcape_max_worn"]) {

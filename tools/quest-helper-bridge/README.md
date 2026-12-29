@@ -31,7 +31,8 @@ Once built, `yarn start` starts the bridge with the server. The server makes a t
 free loopback port, and the bridge exits when the server does. It does this only when
 `QUEST_HELPER_TOKEN` and `QUEST_HELPER_URL` are unset; `QUEST_HELPER_AUTOSTART=0` turns it off. Its Java heap is
 at most 768 MB; `QUEST_HELPER_HEAP_MB` changes that, and a heap limit in `JAVA_TOOL_OPTIONS`,
-`JDK_JAVA_OPTIONS` or `_JAVA_OPTIONS` replaces it.
+`JDK_JAVA_OPTIONS` or `_JAVA_OPTIONS` replaces it. It holds at most 128 open sessions;
+`QUEST_HELPER_MAX_SESSIONS` changes that. An open guide takes 4 to 5 MB of heap, so raise both together.
 
 To run one bridge yourself, the bridge and the game server share a secret of at least 24
 characters. From the repository root, `yarn bridge` reads `QUEST_HELPER_TOKEN` from `.env`, finds a JDK 21 and starts the built
@@ -75,7 +76,7 @@ build/install/offline-quest-helper-bridge/bin/offline-quest-helper-bridge
 
 Then give each world `QUEST_HELPER_URL=https://<bridge host>` and the same `QUEST_HELPER_TOKEN`.
 For a browser-hosted world, the page that starts its WebContainer puts them in its environment.
-The bridge a game server starts itself ignores these settings and stays private to that server.
+The bridge a game server starts itself ignores these settings, except `QUEST_HELPER_MAX_SESSIONS`, and stays private to that server.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -85,7 +86,7 @@ The bridge a game server starts itself ignores these settings and stays private 
 | `QUEST_HELPER_RATE_PER_MIN` | 6000 shared, off otherwise | Requests per caller address per minute; more get 429. |
 | `QUEST_HELPER_TRUST_PROXY` | off | `1` counts the last `X-Forwarded-For` hop as the caller. Set it only when every request comes through a proxy that appends it. |
 | `QUEST_HELPER_THREADS` | 8 shared, 2 otherwise | HTTP worker threads. Shared bridges also drop requests that take over 30 s to arrive. |
-| `QUEST_HELPER_MAX_SESSIONS` | 128 | Open sessions across every world. |
+| `QUEST_HELPER_MAX_SESSIONS` | 128 | Open sessions across every world, from 1 to 100000. |
 | `QUEST_HELPER_MAX_SESSIONS_PER_CALLER` | 32 shared, off otherwise | Open sessions one caller address may hold, so one world can't take every slot. |
 | `QUEST_HELPER_SESSION_IDLE_MS` | 1800000 | Idle time before a session is stopped. |
 

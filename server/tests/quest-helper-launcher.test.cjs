@@ -57,12 +57,12 @@ test('a browser-hosted world with a token but no bridge URL still says it has no
 });
 
 test('the bridge the server starts stays private even when shared-bridge settings are set',async()=>{
- const env={QUEST_HELPER_BIND:'0.0.0.0',QUEST_HELPER_SHARED:'1',QUEST_HELPER_ALLOWED_ORIGINS:'bad',QUEST_HELPER_TRUST_PROXY:'1',QUEST_HELPER_MAX_SESSIONS:'1',KEEP:'yes'};
+ const env={QUEST_HELPER_BIND:'0.0.0.0',QUEST_HELPER_SHARED:'1',QUEST_HELPER_ALLOWED_ORIGINS:'bad',QUEST_HELPER_TRUST_PROXY:'1',QUEST_HELPER_MAX_SESSIONS_PER_CALLER:'1',KEEP:'yes'};
  const {instance,spawned}=launcher({env});
  assert.equal(await instance.start(),true);
  const childEnv=spawned[0][2].env;
  assert.equal(childEnv.QUEST_HELPER_BIND,'127.0.0.1');assert.equal(childEnv.KEEP,'yes');
- for(const key of ['QUEST_HELPER_SHARED','QUEST_HELPER_ALLOWED_ORIGINS','QUEST_HELPER_TRUST_PROXY','QUEST_HELPER_MAX_SESSIONS'])assert.equal(key in childEnv,false,key);
+ for(const key of ['QUEST_HELPER_SHARED','QUEST_HELPER_ALLOWED_ORIGINS','QUEST_HELPER_TRUST_PROXY','QUEST_HELPER_MAX_SESSIONS_PER_CALLER'])assert.equal(key in childEnv,false,key);
  instance.stop();
 });
 
@@ -221,4 +221,13 @@ test('the bridge the server starts has a heap limit, and an admin can choose ano
  // A value that can't be used is as good as none: it does not take the admin's own limit away.
  for(const value of ['0','-1','lots','512m'])assert.deepEqual(await heapOf({QUEST_HELPER_HEAP_MB:value,JAVA_TOOL_OPTIONS:'-Xmx2g'}),[],value);
  assert.deepEqual(await heapOf({QUEST_HELPER_HEAP_MB:'1536',JAVA_TOOL_OPTIONS:'-Xmx2g'}),['-Xmx1536m']);
+});
+
+test('an admin can choose how many sessions the bridge the server starts holds',async()=>{
+ const sessionsOf=async env=>{const {instance,spawned}=launcher({env});assert.equal(await instance.start(),true);instance.stop();return spawned[0][2].env.QUEST_HELPER_MAX_SESSIONS;};
+ assert.equal(await sessionsOf({}),undefined);
+ assert.equal(await sessionsOf({QUEST_HELPER_MAX_SESSIONS:'300'}),'300');
+ assert.equal(await sessionsOf({QUEST_HELPER_MAX_SESSIONS:'100000'}),'100000');
+ // The bridge refuses to start on a value like these, so they leave it at its own limit.
+ for(const value of ['','0','-1','1.5','lots','100001'])assert.equal(await sessionsOf({QUEST_HELPER_MAX_SESSIONS:value}),undefined,value);
 });

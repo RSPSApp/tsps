@@ -1,8 +1,0 @@
-{
-  "item": "Raids/Tombs of Amascut",
-  "note": "2026-12-27, branch fix/crondis-container-kept: a failed attempt at the Path of Crondis leaves the water container in the inventory, emptied, and the pair on the floor where it lies, as in a solo recording (rev 243); before, everyone lost theirs. Growing the palm or leaving the raid still takes it, also from a member who was logged out then. Verified by server/tests/raid-party-left-behind.test.cjs. Existing task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/toa/Crondis.TombsOfAmascut.js",
-    "server/tests/raid-party-left-behind.test.cjs"
-  ]
-}

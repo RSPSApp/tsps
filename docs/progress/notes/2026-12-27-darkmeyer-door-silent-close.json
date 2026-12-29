@@ -1,8 +1,0 @@
-{
-  "item": "World, NPCs & transport/Doors, ladders & stairs",
-  "note": "2026-12-27, branch fix/darkmeyer-door-silent-close: Darkmeyer's lower- and middle-tier doors make no sound when they close by themselves. All 39 recorded closes of theirs with a player near are silent (docs/door-sounds.md). Verified by server/tests/object-state-replay.test.cjs. The upper-tier doors are not recorded. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/objects/Doors.plugin.js",
-    "server/tests/object-state-replay.test.cjs"
-  ]
-}

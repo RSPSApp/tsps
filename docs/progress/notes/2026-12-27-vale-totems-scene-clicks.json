@@ -1,4 +1,0 @@
-{
-  "item": "Minigames/Vale Totems",
-  "note": "2026-12-27, branch fix/vale-totems-scene-clicks: Escape, a click on an object, the run orb and the other chat-closing clicks during the break scene's lines no longer close them and leave the player held in the instance until they logged out; the scenes register the shared holdSceneClicks guard, so the line stays until continued and the scene goes on to the broken totem and releases the player. Verified by server/tests/quest-scene-clicks.test.cjs and server/tests/vale-totems-scenes.test.cjs. Limits: no recording shows a player trying those clicks; live marks the player busy during a cutscene, as the shared guard's other scenes note; not replayed in a client. Existing task statuses are unchanged. PR: https://github.com/RSPSApp/tsps/pull/10918"
-}

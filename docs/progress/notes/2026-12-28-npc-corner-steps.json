@@ -1,7 +1,0 @@
-{
-  "item": "Core engine/Movement & pathfinding",
-  "note": "2026-12-28, branch fix/npc-corner-steps: A size-1 NPC no longer cuts diagonally past a corner that a player or another NPC holds: it takes one side, then the other, and waits while both are held, as recorded (rsprox 243/923272 ticks 990-996, 243/970379 ticks 6877-6880, and counts over 756 recordings in docs/entity-collision.md). Larger NPCs, pets and NPCs outside entity collision step as before. Verified by server/tests/entity-collision. Limits: ducks and Varlamore's wealthy citizens, recorded cutting past, are treated as ordinary. Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/src/main/typescript/elvarg/game/model/movement/MovementQueue.ts"
-  ]
-}

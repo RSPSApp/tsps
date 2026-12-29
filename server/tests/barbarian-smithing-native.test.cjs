@@ -487,3 +487,16 @@ test('removing the real anvil during the first-output delay preserves inputs and
   await f.use(); await selectProduct(f, I.BRONZE_SPEAR); finishFirst(f);
   assert.equal(p.getInventory().getAmount(I.BRONZE_SPEAR), 1);
 });
+
+test('a zamorakian spear used on the barbarian anvil is refused (rsprox 1529)', async t => {
+  const f = fixture(t), p = f.p;
+  const messages = [];
+  const sendMessage = p.sendMessage.bind(p);
+  p.sendMessage = (message, ...rest) => { messages.push(message); return sendMessage(message, ...rest); };
+  p.getInventory().adds(core.ItemIdentifiers.ZAMORAKIAN_SPEAR, 1);
+  await f.use(core.ItemIdentifiers.ZAMORAKIAN_SPEAR);
+  assert.deepEqual(messages, ["You can't forge that here."]);
+  assert.equal(p.getCreationMenu(), null, 'no creation menu opens');
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.ZAMORAKIAN_SPEAR), 1, 'the spear stays');
+  assert.equal(Sessions.typeOf(p), null);
+});

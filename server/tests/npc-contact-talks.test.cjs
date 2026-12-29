@@ -369,7 +369,7 @@ function belongings({ player }) {
 }
 
 /** Plays a talk `start` opens, `cut` as its line number `at` shows; what the player had then and has afterwards, and the lines shown. */
-async function played(f, start, picks, at = 0, cut = null) {
+async function played(f, start, picks, at = 0, cut = null, closesMenu = false) {
   const queue = [...picks];
   let had = belongings(f), lines = 0;
   await start();
@@ -377,7 +377,22 @@ async function played(f, start, picks, at = 0, cut = null) {
     const shown = h.shown(f);
     if (!shown) { idle++; h.tick(f); continue; }
     idle = 0;
-    if (++lines === at) { had = belongings(f); cut(f); }
+    if (++lines === at) {
+      had = belongings(f);
+      const prompt = closesMenu && shown.who === "menu" ? h.MultiChatboxPrompt.getPending(f.player) : null;
+      const selected = prompt?.options.indexOf(queue[0]);
+      cut(f);
+      if (prompt) {
+        assert.ok(selected >= 0, "the expected option was present before movement");
+        assert.equal(h.MultiChatboxPrompt.getPending(f.player) ?? null, null, "movement closes the question");
+        queue.shift();
+        await f.connection.dispatch([{ type: "dialogue_continue",
+          widgetId: h.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: selected + 1 }]);
+        h.tick(f);
+        assert.equal(h.shown(f), null, "an answer to the closed question does not reopen it");
+        continue;
+      }
+    }
     if (shown.who !== "menu") { await h.continueLine(f); continue; }
     if (!queue.length) break;
     await h.choose(f, queue.shift());
@@ -485,18 +500,18 @@ test("Mortimer's talk after the pick ends with a player who dies or leaves", asy
 
 test("Ghrim in person collects nothing and opens nothing once the two are parted", async (t) => {
   const id = npcId("misc_advisor_ghrim_2ops");
+  const away = (f) => f.player.moveTo(new core.Location(HOME[0], HOME[1] + 20, 0));
   const inPerson = async (line, cut) => {
     const f = wanting(t);
     const npc = beside(f, id);
     const start = () => h.PM.emitCustomEvent("npc-dialogue:start", { player: f.player, npc, npcId: id, handled: false });
-    const result = await played(f, start, [FARING, "Yes"], line, cut && (() => cut(f, npc)));
+    const result = await played(f, start, [FARING, "Yes"], line, cut && (() => cut(f, npc)), cut === away);
     f.player.setRegistered(true);
     return { ...result, kingdom: f.player.getAttribute(KINGDOM) };
   };
   const whole = await inPerson(0, null);
   assert.equal(whole.kingdom.points, 0, "he collects when nobody leaves");
   assert.equal(JSON.parse(whole.has).at(-1), require("../plugins/world/ManagingMiscellania.plugin.js")._test.Interface.GROUP);
-  const away = (f) => f.player.moveTo(new core.Location(HOME[0], HOME[1] + 20, 0));
   const gone = (f, npc) => core.World.getNpcs().remove(npc);
   for (const cut of [DEAD, LEFT, away, gone]) {
     for (let line = 1; line <= whole.lines; line++) {
@@ -520,7 +535,12 @@ test("Honest Jimmy counts the people waiting for Trouble Brewing", async (t) => 
   assert.equal(empty.at(-1), "Honest Jimmy: Then sling yer 'ook!");
   const [a, b, c] = [player(t), player(t), player(t)].map((other) => other.player);
   t.after(() => { queues.red.clear(); queues.blue.clear(); });
-  queues.red.add(a); queues.blue.add(b); queues.blue.add(c);
+  // Only a player in the waiting room keeps a place.
+  const { WAITING } = require("../plugins/minigames/troublebrewing/Common.TroubleBrewing");
+  for (const [other, team] of [[a, "red"], [b, "blue"], [c, "blue"]]) {
+    other.setLocation(new h.core.Location(...WAITING[team].spawn));
+    queues[team].add(other);
+  }
   const some = await talk(f, CONTACT.JIMMY, [JIMMY_COUNT]);
   assert.ok(some.includes("Honest Jimmy: There is one person on Dan's team..."), JSON.stringify(some));
   assert.ok(some.includes("Honest Jimmy: ... and there are 2 people on San's team. Anything else?"), JSON.stringify(some));

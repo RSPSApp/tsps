@@ -8,6 +8,7 @@ const { isArtworkId, isValidArtwork, readArtwork, saveArtwork } = require("../..
 // lives in WorldAdmin.plugin.js (`actions`); this file never touches world config itself.
 
 const MAX_BODY_BYTES = 1024 * 1024;
+const MAX_PLUGIN_BYTES = 64 * 1024 * 1024;
 const PANEL_DIRECTORY = path.join(__dirname, "panel");
 const PAGE_FILE = path.join(PANEL_DIRECTORY, "page.html");
 const PANEL_ASSETS = new Map([
@@ -77,10 +78,10 @@ function checkChanges(changes, worldSettingKeys) {
   return changes;
 }
 
-function readBody(request) {
+function readBody(request, limit = MAX_BODY_BYTES) {
   return new Promise((resolve, reject) => {
     const declared = Number(request.headers["content-length"]);
-    if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+    if (Number.isFinite(declared) && declared > limit) {
       request.resume();
       reject(new HttpError(413, "request body too large"));
       return;
@@ -91,7 +92,7 @@ function readBody(request) {
     request.on("data", (chunk) => {
       if (tooLarge) return;
       size += chunk.length;
-      if (size > MAX_BODY_BYTES) {
+      if (size > limit) {
         tooLarge = true;
         chunks.length = 0;
         reject(new HttpError(413, "request body too large"));
@@ -219,7 +220,7 @@ function createRequestHandler(access, actions, worldSettingKeys) {
       if (method !== "POST") throw new HttpError(405, "Method not allowed");
       if (!originAllowed(request)) throw new HttpError(403, "Cross-origin request refused");
       if (request.headers["content-type"] !== "application/zip") throw new HttpError(415, "Select a plugin ZIP.");
-      const result = actions.importPlugin(await readBody(request));
+      const result = actions.importPlugin(await readBody(request, MAX_PLUGIN_BYTES));
       send(response, result.status, result.body);
       return;
     }
@@ -273,4 +274,4 @@ function createRequestHandler(access, actions, worldSettingKeys) {
   };
 }
 
-module.exports = { createRequestHandler, HttpError, MAX_BODY_BYTES, send, readJson };
+module.exports = { createRequestHandler, HttpError, MAX_BODY_BYTES, MAX_PLUGIN_BYTES, send, readJson };

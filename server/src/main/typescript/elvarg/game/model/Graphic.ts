@@ -1,3 +1,4 @@
+import { pluginAliases } from "../cache/PluginAliases";
 import { GraphicHeight } from "./GraphicHeight";
 import { Priority } from "./Priority";
 export class Graphic {
@@ -6,24 +7,24 @@ export class Graphic {
     public height: GraphicHeight;
     public priority: Priority;
 
-    constructor(id: number);
+    constructor(id: number | string);
     /**
      * @deprecated The value decides what it is: 0-2 read as a Priority, a GraphicHeight value (50, 92, 96, 100,
      * 124) as a height, anything else as a delay. Use `Graphic.delayed(id, delay)`.
      */
-    constructor(id: number, delay: number);
+    constructor(id: number | string, delay: number);
     /** @deprecated A height outside GraphicHeight reads as a delay. Use `Graphic.atHeight(id, height)`. */
-    constructor(id: number, height: GraphicHeight);
+    constructor(id: number | string, height: GraphicHeight);
     /**
      * @deprecated A height of GraphicHeight.LOW (0), 1 or 2 reads as a Priority: the delay is dropped and sent as
      * the height (`new Graphic(144, 80, GraphicHeight.LOW)` is delay 0, height 80). Use `Graphic.delayed(id, delay,
      * height)` or `Graphic.atHeight(id, height, delay)`.
      */
-    constructor(id: number, delay: number, height: GraphicHeight);
-    constructor(id: number, priority: Priority);
-    constructor(id: number, height: GraphicHeight, priority: Priority);
-    constructor(id: number, delayOrHeight?: number, heightArg?: number) {
-        this.id = id;
+    constructor(id: number | string, delay: number, height: GraphicHeight);
+    constructor(id: number | string, priority: Priority);
+    constructor(id: number | string, height: GraphicHeight, priority: Priority);
+    constructor(id: number | string, delayOrHeight?: number, heightArg?: number) {
+        this.id = typeof id === "string" ? pluginAliases.resolve("spotanim", id) : id;
         if (
             typeof heightArg === "number" &&
             (heightArg === Priority.LOW ||

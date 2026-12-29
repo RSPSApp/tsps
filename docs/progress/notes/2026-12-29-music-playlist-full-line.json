@@ -1,0 +1,30 @@
+{
+  "item": "World, NPCs & transport/Music regions",
+  "note": "2026-12-29, branch fix/music-playlist-full-line: adding a track to a playlist that already holds 100 tracks now sends \"You can't add any more tracks to playlist N as it already contains the maximum of 100 tracks.\" instead of nothing (recording 3934 rev 236, world 367, t4832). Verified by server/tests/music.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/Music.plugin.js",
+    "server/tests/music.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "236/3934",
+            "visibility": "local",
+            "revision": 236,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Adding a track to the full playlist 1 (click t4832): \"You can't add any more tracks to playlist 1 as it already contains the maximum of 100 tracks.\" on the click tick, no varbit change."
+            ]
+          }
+        ],
+        "notes": "The full-playlist refusal line is sent; add/remove lines were already sent."
+      }
+    ]
+  }
+}

@@ -1,8 +1,0 @@
-{
-  "item": "Economy, trading & banking/Banks & tabs",
-  "note": "2026-12-28, fix/genie-lamp-bank (#11282): the bank and deposit boxes refuse the random events' lamp (2528), the Book of Knowledge and the other experience lamps and books whose Wiki page says they can't be banked, the champion's lamp, training manual, A Taste of Hope's tome and dark relic among them; the rest of a Deposit inventory still goes. One item: \"A magical force prevents you from banking this item!\" (rsprox 227/910249 ticks 5155-5156, 234/03275 tick 22383). Deposit inventory, once: \"Some of your items cannot be stored in the bank.\" (242/900174 tick 5653, the random events' lamp; 243/976507 tick 139), or \"Your items ...\" when it takes nothing (243/920585 tick 12172). One banked before can still be taken out. Ours: \"Your items ...\" only when the player carries nothing but these, and the line said for the first one that is not in a locked slot. Verified by server/tests/unbankable-rewards.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/items/UnbankableRewards.plugin.js",
-    "server/tests/unbankable-rewards.test.cjs"
-  ]
-}

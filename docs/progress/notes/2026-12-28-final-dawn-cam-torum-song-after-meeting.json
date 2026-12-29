@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Final Dawn",
-  "note": "2026-12-28, fix/final-dawn-cam-torum-song-after-meeting: the city's track is sent once more as the picture comes back after the meeting with Highlord Katlo, with live's fades (rsprox 232/3128 tick 1294, normal world 367, and 237/1162 tick 8874, Leagues VI; it is first sent at ticks 1233 and 8827).",
-  "implementedIn": [
-    "server/tests/final-dawn-cam-torum-arrival.test.cjs"
-  ]
-}

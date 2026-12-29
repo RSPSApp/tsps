@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Throne of Miscellania",
-  "note": "2026-12-28, branch fix/throne-of-miscellania-heir-reply: Once Princess Astrid is won, King Vargas answers 'Yes, Your Majesty.' to recommending Prince Brand with 'As you wish. I will pay heed to your recommendation.' instead of the earlier approval talk's 'Good luck!' (Transcript:Throne of Miscellania revision 15263296). npc-dialogues.json is the export of the matching osrsreboxed-db change. Verified by server/tests/throne-of-miscellania-loose-ends.test.cjs. Not tried in a live client. Task statuses unchanged.",
-  "implementedIn": [
-    "server/data/definitions/npc-dialogues.json",
-    "server/tests/throne-of-miscellania-loose-ends.test.cjs"
-  ]
-}

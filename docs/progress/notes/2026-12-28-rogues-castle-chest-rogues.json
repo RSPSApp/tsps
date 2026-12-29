@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Thieving",
-  "note": "2026-12-28, branch fix/rogues-castle-chest-rogues: looting the Rogues' chest in Rogues' Castle now sets the castle's rogues (wilderness_rogue) on the thief. On the loot tick each one within five tiles says \"Someone's stealing from us, get them!\", and from the next tick they come for the thief, facing them then (rsprox 462 and 463, rev 233, world 367: seven and four rogues; in 462 the first stab lands three ticks after the shout, in 463 the thief runs off unhit); the plain rogues outside the castle do not. Before, nothing reacted, which made the chest much safer than live. Ours: the five-tile reach, the distance of the furthest recorded shouter. Verification: see PR. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/items/WildernessChests.plugin.js",
-    "server/tests/wilderness-chests.test.cjs"
-  ]
-}

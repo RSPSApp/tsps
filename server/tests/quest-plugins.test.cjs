@@ -5017,6 +5017,19 @@ test('Blood Moon solid key requires the symbol, shield assembly, and southern wa
   assert.equal(inventory.contains(I.ANCIENT_SHIELD), false);
   object({ player, definition: { getName: () => 'Crate' }, location: { x: 2439, y: 7378, z: 0 }, handled: false });
   assert.equal(inventory.contains(I.ANCIENT_SHIELD), true, 'the captured crate supplies the ancient shield after the symbol is found');
+  // Before assembly, while the mount is still empty: the bare shield gets live's near-fit
+  // mesbox (rsprox 4288 ticks 13914, 13921) and stays in the bag.
+  const bareShield = handlers.itemOnObject.find((handler) => handler.name === 'handleBareShieldOnMount');
+  assert.ok(bareShield, 'a bare-shield-on-mount handler is registered');
+  const bareEvent = { player, itemId: I.ANCIENT_SHIELD, objectId: 61699, location: { x: 2543, y: 7361, z: 0 }, handled: false };
+  bareShield(bareEvent);
+  assert.equal(bareEvent.handled, true);
+  assert.equal(boxes.at(-1),
+    "You try to place the shield on the mount. It almost fits, bit it doesn't quite sit in place properly.");
+  assert.equal(inventory.contains(I.ANCIENT_SHIELD), true, 'the bare shield is not consumed');
+  const awayEvent = { player, itemId: I.ANCIENT_SHIELD, objectId: 61699, location: { x: 2439, y: 7378, z: 0 }, handled: false };
+  bareShield(awayEvent);
+  assert.equal(awayEvent.handled, false, 'the bare shield on another object is unaffected');
   handlers.itemOnItem.find((handler) => handler.name === 'handleAncientShieldAssembly')({
     player, usedItemId: I.ANCIENT_SYMBOL, usedWithItemId: I.ANCIENT_SHIELD, handled: false,
   });
@@ -5035,6 +5048,13 @@ test('Blood Moon solid key requires the symbol, shield assembly, and southern wa
   assert.equal(prompts.at(-1).title, 'Search the compartment?');
   prompts.at(-1).pairs[1]();
   assert.equal(inventory.contains(I.SOLID_KEY), true, 'searching the mounted shield yields the solid key');
+
+  // With the shield mounted, the bare shield no longer gets the empty-mount line.
+  const boxesBefore = boxes.length;
+  const occupiedEvent = { player, itemId: I.ANCIENT_SHIELD, objectId: 61699, location: { x: 2543, y: 7361, z: 0 }, handled: false };
+  bareShield(occupiedEvent);
+  assert.equal(occupiedEvent.handled, false, 'an occupied mount does not claim the bare shield');
+  assert.equal(boxes.length, boxesBefore, 'no near-fit mesbox on an occupied mount');
 });
 
 test('Blood Moon Castle supplies the tinderbox, gated explosive barrel, and first emblem in their rooms', () => {
@@ -15695,10 +15715,12 @@ test('Blood Moon prayer at either real Castle Drakan shrine unlocks its cache tr
   ['quest.the_blood_moon_rises.stage',30],
   ['quest.the_blood_moon_rises.slepe-story',{refineryComplete:true}],
   ['the-blood-moon-rises:refinery-progress',{started:true,phase:'escaped',killed:[0,1,2,3,4]}],
- ]),bits=new Map();const player={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getPacketSender:()=>({sendVarbit:(id,v)=>bits.set(id,v)}),sendMessage(){}};
+ ]),bits=new Map(),boxes=[],sounds=[];const player={getAttribute:k=>attrs.get(k),setAttribute:(k,v)=>attrs.set(k,v),getPacketSender:()=>({sendVarbit:(id,v)=>bits.set(id,v),sendSound:(id,v,d)=>sounds.push([id,v,d])}),getDialogueManager:()=>bmrBoxes(text=>boxes.push(text)),sendMessage(){}};
  const pray=handlers.objects.find(handler=>{const event={player,objectId:61225,definition:{id:61226,getName:()=>'Shrine'},location:{x:3168,y:7707,z:0},option:'Pray-to',handled:false};return handler(event)===true;});
  assert.ok(pray,'the active stage claims the cache Shrine/Pray-to action');
  assert.equal(attrs.get('quest.the_blood_moon_rises.castle-shrine-prayed'),true);assert.equal(bits.get(15470),1);
+ assert.deepEqual(boxes,["You pray to the odd shrine, and a strange sensation washes over you. You feel that your Drakan's Medallion can now bring you back here."],'the recorded mesbox text');
+ assert.deepEqual(sounds,[[2655,1,0]],'synth 2655 with the box (Blood_moon_rises_p1 t3303)');
  bits.clear();handlers.playerLogin.find(login=>login.name==='syncCastleShrine')({player});assert.equal(bits.get(15470),1,'the prayer unlock is restored after relog');
  const blocked={player,objectId:61225,definition:{id:61226,getName:()=>'Shrine'},location:{x:3168,y:7707,z:0},option:'Pray-to',handled:false};
  attrs.set('quest.the_blood_moon_rises.stage',20);assert.equal(handlers.objects.some(handler=>handler(blocked)===true),false,'the unrelated hideout chapter cannot claim a shrine click');
@@ -23558,6 +23580,14 @@ test('ForgettableTale yields Blue Opal Director 5999 to Giant Dwarf and keeps it
       if (prop === 'onNpcsInteraction') return (names, actions) => {
         for (const name of names) if (actions?.['Talk-to']) interactions.push({ name, action: actions['Talk-to'] });
       };
+      // Forgettable Tale plays its own people's talks through NpcDialogues, for their cancel.
+      if (prop === 'emitCustomEvent') return (name, event) => {
+        if (name === 'npc-dialogue:start') {
+          started.push({ npcId: event.npcId, page: event.variant.page, variant: event.variant.variant });
+          event.handled = true;
+        }
+        return target[prop]?.(name, event);
+      };
       return target[prop];
     },
   });
@@ -23579,6 +23609,8 @@ test('ForgettableTale yields Blue Opal Director 5999 to Giant Dwarf and keeps it
     getAttribute: key => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getInventory: () => ({ getAmount: () => 0 }),
+    getLocation: () => ({ clone() { return this; }, equals: () => true }),
+    getDialogueManager: () => ({ getOwner: () => undefined }),
     getPacketSender: () => new Proxy({}, { get: () => () => {} }),
   };
   const talk = (npcId, name) => {

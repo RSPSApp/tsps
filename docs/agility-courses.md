@@ -339,8 +339,15 @@ course's `marks` block:
   of the trapdoor and the exit ladder.
 - **The deathslide's failure is a guess:** the Wiki says Agility, Strength and carried weight all
   count, with no formula; it fails on Agility alone here (never from 80), partway down onto the
-  spikes for 10-30 damage and 160 XP. A helmet is refused with the trainer's line (Wiki), as a
-  message rather than his dialogue.
+  spikes for 10-30 damage and 160 XP.
+- **Helmet refusal** (1858 ticks 15985-15990): the Agility Trainer (5926, `werewolf_trainer_2`)
+  says his line in a chathead dialogue, with chathead sequence 6551
+  (`LORE_WOLF_CHATHEAD_IDLE`): "You need to take your headgear off before you try the Deathslide,
+  otherwise you won't be able to get a good enough grip with your teeth." (with the Ring of
+  Charos; the Wiki's without-ring line is "That headgear won't help you here, human! Take it
+  off!", played with the same chathead sequence: no capture covers that variant). The dialogue
+  opens three ticks after the click, after the walk to the slide's tile; no slide animation or
+  sound plays.
 - **Lines (1849, 1858):** the deathslide's grip and landing lines and "You give the stick to the
   werewolf." are spam; the player's yell comes with the slide, two ticks after the grip; arriving
   below the trapdoor says "You climb down through the trapdoor..." (spam). The trainer calls out
@@ -349,11 +356,16 @@ course's `marks` block:
   Boss wherever the stick lands (captured landings 3538,9912 and 3543,9911).
 - **The stick** goes when the player leaves by the ladder or teleports, even to elsewhere on the course ("The
   werewolf trainer removes your stick as you leave.", 1849 and 910371, on the landing tick), or logs out (Wiki).
-- **Not done:** the helmet refusal is the Agility Trainer's chathead dialogue in 1858, but stays a
-  game message (a precondition can only send a message); the stick trainer's idle shouts; the
-  Skullball course; putting a logged-out player back at the entrance (the Wiki's "may").
+- **Not done:** the stick trainer's idle shouts; the Skullball course; putting a logged-out
+  player back at the entrance (the Wiki's "may").
 
 ## Ape Atoll Agility Course
+
+- **Lap tracking:** Ape Atoll totals advance only after canonical Monkey Madness II completion,
+  including completion granted by a game mode ([Wiki](https://oldschool.runescape.wiki/w/Ape_Atoll_Agility_Course#Monkey_backpacks)).
+  Course experience and lap events still apply before completion. Existing saved totals and owned
+  monkey forms remain intact; totals saved by older versions do not identify pre-quest laps, so
+  this change does not attempt historical repair.
 
 - **File:** `ApeAtoll.Agility.js`. The player must be a small or medium ninja monkey or Kruk, which
   the course asks the Greegrees plugin through `greegree:form` ([greegrees.md](greegrees.md)).

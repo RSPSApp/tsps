@@ -488,6 +488,23 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   rev 236, tick 9490, a centrepiece). Removing it gives the statue back (Wiki: Greenman statue
   (Construction)). Ours: with no free slot it stays up, "You don't have enough inventory space."; and
   removing its whole room, which no source covers, gives nothing back.
+- **Annihilation exit portal:** the garden and formal garden centrepieces also offer "Exit portal
+  (Annihilation unlock)". A hammer and saw build it on an empty centrepiece from 10 iron bars and the
+  Annihilation exit portal blueprints, for 100 Construction experience, and it draws
+  `poh_exit_portal_wilderness` (60789). The blueprints are not returned when it is removed. It has the
+  same Enter, Lock and Remove board advert as the regular exit portal, and it counts toward the house's
+  one required exit portal. Wiki: Exit portal, Annihilation exit portal blueprints, Garden; cache rows
+  9654 and hotspot builddata 6107/6108 on `osrs-243_2026-12-09`. The garden build menu lists row 9654
+  last, after the Greenman statue, as "Exit portal (Annihilation unlock)", level 1, with "Iron bar: 10"
+  and "Annihilation exit portal blueprints: 1" (rsprox 3950, rev 236, world 367, tick 9454). The pick
+  plays `human_poh_build` (3676) and synth 938 and takes the bars and the blueprints (tick 9457); loc
+  60789 stands there on the next tick (tick 9458). Remove asks "Really remove it?" (tick 9475); Yes
+  leaves the centrepiece empty and returns no blueprints (tick 9479). In that recording, using the
+  blueprints on a standing ordinary exit portal says "Nothing interesting happens." (tick 9433). One live house load
+  also places the loc (rsprox.com 5b9207d6c0634e9f9c5525b89a48e311 tick 23, rev 242, world 330). The
+  3950 player already carried the blueprints, so whether live hides the row until the Wilderness theme
+  is unlocked is not recorded. Recording 3950 clicks Remove on this portal and does not click Enter.
+  The blueprints themselves are untradeable and only given after that unlock.
 - **A loc for each space:** the pumpkin, the Greenman statue and the Forestry beehives have a different
   loc for each garden space (`objectIdByHotspot` in `furniture.json`): `_rot2` for the garden's first big
   plant space, `_rot3` for its second, `_small` for the formal garden's. Recorded for the pumpkin on all
@@ -815,7 +832,12 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   the chest's collision.
 - **Sitting:** Sit-on walks the player to the seat's front tile, then teleports them onto it
   with `chair_sit` (delay 17) and an exactmove. The next tick plays the ready pose and swaps
-  the seat to its invisible loc. A walk click, or Sit-on on the seat already sat on, gets the
+  the seat to its invisible loc for every occupant, and keeps that loc as a house stand-in
+  so a player who comes in, or a furniture redraw, is sent it after the real seat (like the
+  workbench stool). The ready pose holds the seat model, so the furniture loc is hidden
+  rather than drawn under the seated player (rsprox.net 257 tick 5675 and 262 tick 1001;
+  3951 ticks 38 and 149). The invisible loc has no Sit-on option. Dining benches do the
+  same hide, and also flash the inactive half. A walk click, or Sit-on on the seat already sat on, gets the
   player up: teleport back, `chair_get_up`, exactmove, appearance, and the seat loc restored
   (rsprox.net 257 ticks 464, 584 and 3394; 2860 tick 3727). The sit exactmove always glides from
   the front onto the seat, and the get-up one from the seat back to the get-up tile. RSProx prints

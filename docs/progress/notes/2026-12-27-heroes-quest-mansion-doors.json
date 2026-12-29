@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Heroes' Quest",
-  "note": "2026-12-27, branch fix/heroes-quest-rsprox-parity: Garv's front door and the treasure room's door open for everyone for two ticks with the wall left in the doorway (https://rsprox.com/recordings/138051431dec44398b88a3d836df84a0/?from=368&to=370, ticks 521-523, 617-619, 639-641 and 651-653), in place of a leaf only the walker saw and an ordinary door. Verified by server/tests/heroes-quest-parity.test.cjs. Task statuses unchanged."
-}

@@ -54,7 +54,7 @@ const loc = (x, y) => new core.Location(x, y, 0);
 
 function fakePlayer(x = 1519, y = 3732, coins = 100) {
   let tile = loc(x, y);
-  let money = coins;
+  let money = coins, mount;
   const player = {
     messages: [], scripts: [], dialogues: [], interface: -1, blocked: false,
     getLocation: () => tile,
@@ -64,14 +64,18 @@ function fakePlayer(x = 1519, y = 3732, coins = 100) {
     getHitpoints: () => 99,
     sendMessage: (m) => player.messages.push(m),
     getInterfaceId: () => player.interface,
+    setInterfaceId: (id) => { player.interface = id; },
     getMovementQueue: () => ({ setBlockMovement: (b) => { player.blocked = b; }, reset() {} }),
     getDialogueManager: () => ({ startDialogues: (chain) => player.dialogues.push(chain) }),
     getPacketSender: () => ({
       // This legacy mock models main-slot occupancy; native lifetime identity is checked in npc-services-room.
-      getSubInterfaceAt: (targetUid) => targetUid === ((161 << 16) | 16) && player.interface >= 0
-        ? Object.freeze({ targetUid, groupId: player.interface, type: 0 }) : undefined,
-      sendInterfaceRemoval: () => { player.interface = -1; },
-      sendInterface: (id) => { player.interface = id; },
+      getSubInterfaceAt: (targetUid) => mount?.targetUid === targetUid ? mount : undefined,
+      closeSubInterfaceMount: (current) => { if (mount === current) mount = undefined; },
+      sendInterfaceRemoval: () => { player.interface = -1; mount = undefined; },
+      sendInterface: (id) => {
+        player.interface = id;
+        mount = { targetUid: (161 << 16) | 16, groupId: id, type: 0 };
+      },
       sendClientScript: (...args) => player.scripts.push(args),
       sendInterfaceFlagsRange() {}, sendSubInterface() {}, closeSubInterface() {},
     }),
@@ -103,9 +107,10 @@ test('Travel on a conductor opens the list; a pick rides there for 20 coins', ()
   const player = fakePlayer();
   assert.equal(Travel.travelNpc({ player, npc: { getId: () => 7227 } }), true);
   assert.equal(player.interface, Common.ids.menu);
-  const [, , title, labels] = player.scripts.at(-1);
-  assert.equal(title, 'Select a destination');
-  assert.equal(labels.split('|').length, 12);
+  const [script, title, labels, numbered] = player.scripts.at(-1);
+  assert.deepEqual([script, title, numbered], [217, 'Minecart rides: 20 coins', 1]);
+  assert.equal(labels.split('|').length, 13);
+  assert.equal(labels.split('|').at(-1), '(Cancel)');
   const pick = { player, groupId: Common.ids.menu, childId: 3, slot: 0, handled: false };
   Travel.chooseOption(pick);
   assert.equal(pick.handled, true);

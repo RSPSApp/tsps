@@ -1,8 +1,0 @@
-{
-  "item": "World, NPCs & transport/Agility shortcuts",
-  "note": "2026-12-28, branch fix/broken-raft-too-far: grappling the Broken Raft from beyond three tiles of a bank's firing tile now refuses at once with \"I can't do that from here, get closer.\", as in rsprox-347-rev230 (refused ticks 1922-1937 from (3245,3182) and farther; accepted from (3246,3182) tick 1940 and (3259,3177) tick 4052). The barehanded Jump-to crossing is unchanged. Verified by server/tests/river-lum-raft.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/agility/shortcuts/Misthalin.Agility.js",
-    "server/tests/river-lum-raft.test.cjs"
-  ]
-}

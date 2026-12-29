@@ -8,7 +8,7 @@ recorded (`docs/agents/sources.md`).
 
 ## Asking for a perk
 
-Every plugin that cares about a cape asks one question:
+Plugins checking the shared skill perks ask:
 
 ```js
 const request = { player, skill: "COOKING", inventory: false, result: false };
@@ -19,7 +19,11 @@ if (request.result) { /* the perk applies */ }
 The skill's own cape (untrimmed, trimmed, or its worn id) answers, as does the max cape. The
 combined max capes keep only the Cooking, Crafting, Runecraft and Firemaking perks (Wiki: Max
 cape). `inventory: true` also counts a carried cape (the Prayer cape's holy wrench, the
-Firemaking cape's light, the Slayer cape's repeat chance).
+Slayer cape's repeat chance). Combined max capes retain the shared Firemaking perk flag.
+Wintertodt checks its warm clothing list separately. The fire and infernal max capes count
+as warm clothing. Darkness uses its own light-source list: the Firemaking cape and ordinary
+max cape (including its worn form) light dark areas from the inventory or equipment.
+Combined max capes do not provide light.
 
 | Perk | Where |
 | --- | --- |

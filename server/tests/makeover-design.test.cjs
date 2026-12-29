@@ -19,7 +19,7 @@ before(async () => {
 });
 
 function designer(look, attributes = {}) {
-  const state = { look: [...look], canChange: true, removed: false, varbits: [], attributes: { ...attributes } };
+  const state = { look: [...look], canChange: true, removed: false, varbits: [], messages: [], attributes: { ...attributes } };
   const owner = { getAttribute: (key) => state.attributes[key], setAttribute: (key, value) => { state.attributes[key] = value; } };
   const appearance = {
     player: owner,
@@ -31,7 +31,7 @@ function designer(look, attributes = {}) {
     setCanChangeAppearance: (value) => { state.canChange = value; },
   };
   const sender = { sendInterfaceRemoval: () => { state.removed = true; }, sendVarbit: (id, value) => state.varbits.push([id, value]) };
-  return { state, player: { ...owner, getInterfaceId: () => DESIGNER, getAppearance: () => appearance, getPacketSender: () => sender } };
+  return { state, player: { ...owner, getInterfaceId: () => DESIGNER, getAppearance: () => appearance, getPacketSender: () => sender, sendMessage: (message) => state.messages.push(message) } };
 }
 
 const selectable = (part) => CacheDefinitions.getIdentKits().filter((kit) => !kit.nonSelectable && kit.bodyPartId === part).map((kit) => kit.id);
@@ -116,7 +116,30 @@ test('body type B takes the first female kit of each part; Confirm closes the de
   assert.equal(state.look[1], selectable(7)[0], 'female head');
   assert.deepEqual(state.varbits.at(-1), [14021, 1]);
   clickDesign({ player, buttonId: button(74) });
+  assert.deepEqual(state.messages, [], 'no purpose recorded: an account-creation confirm is silent (Grid Master rsprox 3275 t36)');
   assert.equal(state.removed, true);
   assert.equal(state.canChange, false);
   assert.equal(clickDesign({ player, buttonId: button(16) }), false, 'no changes once confirmed');
+});
+
+test('the appearance packet path answers the applied line for a makeover session, once (rsprox 1552 t51)', () => {
+  const { ChangeAppearancePacketListener } = require('../dist/net/packet/impl/ChangeAppearancePacketListener');
+  const look = [0, 0, 18, 26, 33, 36, 42, 10, 0, 0, 0, 0, 0];
+  const { state, player } = designer(look, { "makeover-mage:design-purpose": "makeover" });
+  const kits = look.slice(1, 8);
+  const colors = look.slice(8, 13);
+  ChangeAppearancePacketListener.apply(player, 0, kits, colors);
+  assert.deepEqual(state.messages, ["Your changes have been applied!"]);
+  assert.equal(state.removed, true);
+  ChangeAppearancePacketListener.apply(player, 0, kits, colors);
+  assert.deepEqual(state.messages, ["Your changes have been applied!"], 'a second apply after confirmation is a no-op');
+});
+
+test('an account-creation packet confirm is silent (Grid Master rsprox 3275 t36)', () => {
+  const { ChangeAppearancePacketListener } = require('../dist/net/packet/impl/ChangeAppearancePacketListener');
+  const look = [0, 0, 18, 26, 33, 36, 42, 10, 0, 0, 0, 0, 0];
+  const { state, player } = designer(look, { "makeover-mage:design-purpose": "creation" });
+  ChangeAppearancePacketListener.apply(player, 0, look.slice(1, 8), look.slice(8, 13));
+  assert.deepEqual(state.messages, []);
+  assert.equal(state.removed, true);
 });

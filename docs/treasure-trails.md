@@ -289,6 +289,10 @@ assumption.
       `farming:planted`, and core `prayer:activated`.
   - **Every elite task is assigned:** skullball (`skullball:goal`) and the Dorgesh-Kaan lamps
     (`dorgesh-kaan-lamps:fixed`) have their own plugins.
+- **Sherlock's master whip task:** equipping a plain abyssal tentacle in front of the Slayer Tower
+  abyssal demons also counts, alongside the plain, frozen and volcanic abyssal whips. The equip action
+  must put one of those weapons on while the player is in the task area. Shattered Relics ornament kits
+  do not qualify ([Wiki Sherlock/Master](https://oldschool.runescape.wiki/w/Sherlock/Master)).
 - **Kill steps** (elite cryptic, Wiki cryptic clues: "pick up the clue or casket that it drops"):
   killing one of the step's NPCs while holding the clue takes the clue and drops the next one, or
   the casket, on the NPC's tile. The drop is the killer's alone and keeps the trail's meta.

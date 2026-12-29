@@ -152,18 +152,23 @@ const CROP_LOW = { POTATO: 101, ONION: 105, CABBAGE: 107, TOMATO: 112, SWEETCORN
     BARLEY: 103, HAMMERSTONE: 104, ASGARNIAN: 108, KRANDORIAN: 121, WILDBLOOD: 128 };
 // Post-August-2026 low/high parameters published by each frag's Wiki yield calculator.
 const CORAL_CTS = { ELKHORN_CORAL: [85, 182], PILLAR_CORAL: [25, 180], UMBRAL_CORAL: [-50, 178] };
-/**
- * Wiki (Grape seed, the "with sulphurous fertiliser" yield charts, revised from October 2026): a vine treated with sulphurous
- * fertiliser has its upper value multiplied by 1.2 after the boosts, floored (170 to 204, with magic secateurs 186 to 223,
- * with Attas too 195 to 234), and the lower value unchanged.
- */
-function saveLifeChance(crop, level, secateurs = false, cape = false, diary = 0, attas = false, sulphurous = false) {
+// Wiki: Grape seed, ordinary grape yield charts; regular, secateurs, Attas, both.
+const GRAPE_CTS = [
+    [[-50, 170], [-44, 186], [-52, 178], [-46, 195]],
+    [[-50, 204], [-44, 223], [-52, 213], [-46, 234]],
+];
+// Wiki: Grape seed, Zamorak's grape yield charts, in the same boost order.
+const ZAMORAK_GRAPE_CTS = [
+    [[-70, 151], [-64, 166], [-73, 158], [-67, 174]],
+    [[-50, 181], [-44, 199], [-52, 189], [-46, 208]],
+];
+function saveLifeChance(crop, level, secateurs = false, cape = false, diary = 0, attas = false, sulphurous = false, blessing = false) {
     let low, high;
     if (crop.type === "HERB") { low = HERB_LOW[crop.key]; high = 80; }
     else if (CORAL_CTS[crop.key]) { [low, high] = CORAL_CTS[crop.key]; }
     else if (crop.type === "SEAWEED") { low = 150; high = 210; }
     else if (crop.key === "CACTUS") { low = -76; high = 178; }
-    else if (crop.key === "GRAPE") { low = -50; high = 180; }
+    else if (crop.key === "GRAPE") { [low, high] = (blessing ? ZAMORAK_GRAPE_CTS : GRAPE_CTS)[Number(sulphurous)][Number(secateurs) + 2 * Number(attas)]; }
     else if (crop.key === "SNAPE_GRASS") { low = 148; high = 195; }
     else if (crop.key === "WATERMELON") { low = 126; high = 180; }
     else if (crop.key === "YANILLIAN") { low = 116; high = 180; }
@@ -178,9 +183,9 @@ function saveLifeChance(crop, level, secateurs = false, cape = false, diary = 0,
     const { yield: rates } = Data.FORMULAS;
     const items = (secateurs && ["ALLOTMENT", "HERB", "HOPS", "GRAPES", "BUSH", "CELASTRUS", "CORAL"].includes(crop.type) ? rates.secateursMultiplier : 0)
         + (cape && crop.type === "HERB" ? rates.farmingCapeMultiplier : 0);
-    const boost = (value) => Math.floor((Math.floor(value * (1 + items)) + diary) * (attas ? 1 + rates.attasMultiplier : 1));
+    const boost = (value) => crop.key === "GRAPE" ? value : Math.floor((Math.floor(value * (1 + items)) + diary) * (attas ? 1 + rates.attasMultiplier : 1));
     level = Math.max(1, Math.min(99, level));
-    const top = sulphurous && crop.type === "GRAPES" ? Math.floor(boost(high) * 6 / 5) : boost(high);
+    const top = boost(high);
     const chance = (1 + Math.floor((boost(low) * (99 - level) + top * (level - 1)) / 98 + 0.5)) / rates.denominator;
     return Math.max(0, Math.min((rates.denominator - 1) / rates.denominator, chance));
 }

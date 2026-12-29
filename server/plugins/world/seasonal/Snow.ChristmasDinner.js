@@ -28,7 +28,8 @@ function take(api,{player,object}){
   const c=api.core,id=c.CacheDefinitions.getObjId('gublinch_snowball'),seq=c.CacheDefinitions.getSeqId('gub_xmas_human_snowball_making');
   if(id===null||seq===null)return true;
   let tick=0,animation;
-  function animate(){animation=new c.Animation(seq);player.performAnimation(animation);}
+  // Same making sound as a conjured pile: synth 3287, Wiki gublinch_make_snowball; the sequence has no frame sound.
+  function animate(){animation=new c.Animation(seq);player.performAnimation(animation);player.getPacketSender().sendSound(3287,1,0);}
   const task=new(class extends c.Task{
     constructor(){super(1,player.getIndex(),false);}
     execute(){

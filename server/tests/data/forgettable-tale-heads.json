@@ -1,0 +1,265 @@
+{
+  "2227": {
+    "player": [
+      [576,"I'm deep underground now, but how am I supposed to get across here?","3038ef54:6308 327b24a2:568"],
+      [589,"Pesky human huh? Well, I think I have enough info now. I'd better explore the rest of these mines.","3038ef54:6651 f0da29f3:15531 327b24a2:898"],
+      [588,"Looks like another chasm I need to cross.","f0da29f3:15575 327b24a2:942"],
+      [588,"There's the Red Axe director again!","f0da29f3:16298 327b24a2:1541"],
+      [571,"Chaos dwarves!!!","f0da29f3:16417 327b24a2:1660"],
+      [571,"I must tell Veldaban!!!","f0da29f3:16425 327b24a2:1668"],
+      [571,"Nooooooo!","f0da29f3:16445 327b24a2:1688"],
+      [590,"Er, what? Where am I? Errrrr... I must tell Veldaban... something. Yes... ehm. I don't remember what though. Errr...","f0da29f3:16464 327b24a2:1706"],
+      [589,"What the Guthix is this? Another chasm? And even more tracks!","327b24a2:1258"]
+    ],
+    "Red Axe Henchman": [
+      [554,"What's the new plan?","3038ef54:6561 f0da29f3:15441 327b24a2:808",2413],
+      [614,"My axe on his head would be more useful!","3038ef54:6582 f0da29f3:15462 327b24a2:829",2413],
+      [554,"We are nearly ready with our next test.","3038ef54:6598 f0da29f3:15478 327b24a2:845",2413],
+      [588,"Our slaves are too weak, it will never work.","3038ef54:6617 f0da29f3:15497 327b24a2:864",2413],
+      [589,"It was a great plan! Sabotaging the base of the statue and bribing that boatman to crash into it!","3038ef54:6632 f0da29f3:15512 327b24a2:879",2413]
+    ],
+    "Ogre shaman": [
+      [600,"Me dead human!","3038ef54:6568 f0da29f3:15448 327b24a2:815",2418],
+      [575,"More little fire lookers?","3038ef54:6605 f0da29f3:15485 327b24a2:852",2418]
+    ],
+    "Red Axe Director": [
+      [588,"No, not yet... He may still prove useful to us.","3038ef54:6574 f0da29f3:15454 327b24a2:821",2411],
+      [589,"Forget about the human and the statue for now. Our experiments are more important.","3038ef54:6590 f0da29f3:15470 327b24a2:837",2411],
+      [588,"This time they'll survive, I hope.","3038ef54:6611 f0da29f3:15491 327b24a2:858",2411],
+      [611,"Yes... things would have been so much easier with the statue.","3038ef54:6624 f0da29f3:15504 327b24a2:871",2411],
+      [615,"And we would have gotten away with it too, if it wasn't for that pesky human.","3038ef54:6642 f0da29f3:15522 327b24a2:889",2411]
+    ]
+  },
+  "2375": {
+    "player": [
+      [588,"I need some help.","3038ef54:2599 f0da29f3:11454 462c4b27:3547"],
+      [589,"I have four Kelda seeds here, but need some advice on growing them.","3038ef54:2606 f0da29f3:11460 462c4b27:3554"],
+      [567,"Thanks! Is there anything else I need to know?","3038ef54:2628 f0da29f3:11476 462c4b27:3571"],
+      [567,"Thank you! Your advice is much appreciated!","3038ef54:2640 f0da29f3:11483 462c4b27:3579"]
+    ],
+    "Rind the gardener": [
+      [555,"Yes, [player name]? What can a humble gardener like myself help you with?","3038ef54:2602 f0da29f3:11456 462c4b27:3550"],
+      [567,"Marvelous, those seeds are quite rare don't you know!","3038ef54:2611 f0da29f3:11466 462c4b27:3558"],
+      [590,"First of all, you must remember that these seeds only grow underground. Sunlight is harmful to them, for some strange reason.","3038ef54:2615 f0da29f3:11469 462c4b27:3562"],
+      [589,"There is a patch in the palace garden that you're more than welcome to use.","3038ef54:2624 f0da29f3:11473 462c4b27:3567"],
+      [569,"Just take care of the weed in the patch and plant your seeds. They'll grow into hops very quickly, if you're lucky. Kelda seeds have a remarkably fast grow rate.","3038ef54:2632 f0da29f3:11479 462c4b27:3574"]
+    ]
+  },
+  "2392": {
+    "player": [
+      [555,"Excuse me, can you tell me what's behind that boarded up tunnel to the south?","3038ef54:6070 f0da29f3:14950 327b24a2:332"],
+      [589,"I need to go through there. Can you open up the tunnel for me?","3038ef54:6081 f0da29f3:14957 327b24a2:341"],
+      [554,"Then who do I talk to? I really need to get in.","3038ef54:6088 f0da29f3:14964 327b24a2:349"]
+    ],
+    "Cart conductor": [
+      [590,"Why, that part of the mines hasn't been used in a long time. I don't rightly know what you would find behind there.","3038ef54:6074 f0da29f3:14953 327b24a2:336"],
+      [588,"I don't have the authority to do that kind of thing.","3038ef54:6085 f0da29f3:14960 327b24a2:345"],
+      [554,"I don't know. Perhaps you have an influential friend?","3038ef54:6091 f0da29f3:14967 327b24a2:353"]
+    ]
+  },
+  "2393": {
+    "player": [
+      [588,"Hold on a second there, I need your help!","3038ef54:1728 f0da29f3:10656 13805143:1630"],
+      [589,"No, I try not to get drunk, it's not good for you. But I do need help in brewing some beer.","3038ef54:1735 f0da29f3:10664 13805143:1638"],
+      [589,"I need to brew Kelda stout, but I haven't got enough seeds to grow the hops.","3038ef54:1742 f0da29f3:10670 13805143:1645"],
+      [554,"Do you know where I can find any seeds?","3038ef54:1750 f0da29f3:10675 13805143:1652"],
+      [554,"But you're not going to just give it to me, are you?","3038ef54:1756 f0da29f3:10681 13805143:1660"],
+      [554,"Alright then, what do you want for it?","3038ef54:1761 f0da29f3:10686 13805143:1667"],
+      [567,"Sure, let me just get that from the bank!","3038ef54:1768"],
+      [554,"Do you have any Kelda seeds?","3038ef54:2126 3038ef54:2127 f0da29f3:10997"],
+      [567,"Look, I've got it here!","3038ef54:2133 f0da29f3:11002"],
+      [554,"Now how about those seeds?","3038ef54:2139 f0da29f3:11007"],
+      [554,"Wow, really?","3038ef54:2147 f0da29f3:11014"],
+      [589,"I suppose you wouldn't ever have a proper job or do some decent hard work, no.","3038ef54:2154 f0da29f3:11020"],
+      [588,"Nothing...","3038ef54:2161 f0da29f3:11028"],
+      [614,"What?? Where am I going to get that!","f0da29f3:10693 13805143:1675"]
+    ],
+    "Rowdy dwarf": [
+      [600,"Help, from me? You musht be more drunk than I am.","3038ef54:1731 f0da29f3:10659 13805143:1634"],
+      [600,"Mmmm, beer.","3038ef54:1739 f0da29f3:10668 13805143:1642"],
+      [600,"Mmmm, Kelda stout.","3038ef54:1747 f0da29f3:10673 13805143:1649"],
+      [600,"I might... oh yesh, I jusht might have a sheed like that.","3038ef54:1753 f0da29f3:10678 13805143:1656"],
+      [600,"No.","3038ef54:1759 f0da29f3:10684 13805143:1664"],
+      [600,"Lemme think... oh yesh. Get me... some broken glass.","3038ef54:1764"],
+      [601,"Where's my ehm... What wash it again? Oh yesh... some broken glass.","3038ef54:2129"],
+      [567,"Shplendid! Give that to me please!","3038ef54:2136 f0da29f3:11004"],
+      [601,"Well, I've got a Kelda hop seed right here! Pashed down generation after generation in my family...","3038ef54:2142 f0da29f3:11010"],
+      [601,"Nah, I'm just kidding! Here, have the seed, you won't catch me farming in shome dirt patch anyway!","3038ef54:2150 f0da29f3:11017"],
+      [600,"What wash that?","3038ef54:2158 f0da29f3:11025"],
+      [600,"Lemme think... oh yesh. Get me... a white apron.","f0da29f3:10689"],
+      [614,"You can at least make the effort.","f0da29f3:10696 13805143:1679"],
+      [601,"Where's my ehm... What wash it again? Oh yesh... a white apron.","f0da29f3:10999"],
+      [601,"Where's my ehm... What wash it again? Oh yesh... a brown toy horsey.","13805143:2367,2397,14919,32670 462c4b27:2858,3085"],
+      [600,"Lemme think... oh yesh. Get me... a brown toy horsey.","13805143:1671"]
+    ]
+  },
+  "2402": {
+    "Gauss": [
+      [567,"A good day to you, sir!","3038ef54:2520 f0da29f3:11376 462c4b27:3469"],
+      [589,"A fair bit if I say so myself, yes. What do you want to know?","3038ef54:2529 f0da29f3:11384 462c4b27:3479"],
+      [590,"Ah, very rare that is! Very rare indeed. This place doesn't stock it. Don't think the Laughing Miner does either.","3038ef54:2536 f0da29f3:11390 462c4b27:3487"],
+      [588,"Then you'll probably need some seeds!","3038ef54:2547 f0da29f3:11398 462c4b27:3495"],
+      [568,"Have a toast to our good health with me and I'll tell you!","3038ef54:2553 f0da29f3:11403 462c4b27:3502"],
+      [567,"Hurrah for the human!","3038ef54:2561 f0da29f3:11411 462c4b27:3510"],
+      [567,"Cheers!","3038ef54:2566 f0da29f3:11415 462c4b27:3516"],
+      [589,"That was fun! Here, I've got one Kelda seed left. A sociable human like you is more than welcome to it.","3038ef54:2572 f0da29f3:11420 462c4b27:3522"]
+    ],
+    "player": [
+      [567,"And to you!","3038ef54:2523 f0da29f3:11379 462c4b27:3472"],
+      [588,"Say, you know a lot about beer, right?","3038ef54:2525 f0da29f3:11381 462c4b27:3475"],
+      [554,"Do you know anything about Kelda stout?","3038ef54:2533 f0da29f3:11387 462c4b27:3483"],
+      [588,"Yes, that's what I heard, so I'm going to brew it myself.","3038ef54:2543 f0da29f3:11394 462c4b27:3491"],
+      [554,"Have you got any?","3038ef54:2550 f0da29f3:11401 462c4b27:3499"],
+      [589,"Drinking is bad for you, but I'll make an exception this time.","3038ef54:2557 f0da29f3:11406 462c4b27:3506"],
+      [588,"Cheers!","3038ef54:2564 f0da29f3:11413 462c4b27:3513"]
+    ]
+  },
+  "2408": {
+    "player": [
+      [588,"I need to know about the Red Axe...","3038ef54:1573 3038ef54:1614 3038ef54:5884 f0da29f3:10539 f0da29f3:10572 f0da29f3:14778 327b24a2:169 13805143:1504 13805143:1547"],
+      [554,"What, what do you mean?","3038ef54:1579 f0da29f3:10545 13805143:1510"],
+      [588,"You don't look very sober to me!","3038ef54:1586 f0da29f3:10550 13805143:1517"],
+      [589,"Have you ever considered to stop drinking? It's bad for you.","3038ef54:1596 f0da29f3:10559 13805143:1525"],
+      [588,"Yes, here you go.","3038ef54:1622 f0da29f3:10578 13805143:1555"],
+      [554,"What's the REALLY good stuff then?","3038ef54:1630 f0da29f3:10584 13805143:1562"],
+      [588,"Hey, er, I don't think that's good for you.","3038ef54:1638 f0da29f3:10591 13805143:1570"],
+      [554,"What am I supposed to do with a seed?","3038ef54:1645 f0da29f3:10597 13805143:1578"],
+      [554,"Where do I get the other seeds then?","3038ef54:1654 f0da29f3:10606 13805143:1589"],
+      [591,"Right, I think what you're trying to say is... I need to find some other drunken dwarves, collect Kelda seeds from them until I have four, then grow them into hops so I can make Kelda stout.","3038ef54:1668"],
+      [615,"Maybe that's just because I don't drink as much as you.","3038ef54:1681 f0da29f3:10626 13805143:1609"],
+      [568,"I've got some Kelda stout right here. I just brewed it in the Laughing Miner!","3038ef54:5890 f0da29f3:14783 327b24a2:175"],
+      [554,"Are you sure? This is pretty bad stuff.","3038ef54:5897 f0da29f3:14789 327b24a2:183"],
+      [588,"Here you go then.","3038ef54:5906 f0da29f3:14796 327b24a2:191"],
+      [555,"The what? The Magenta Accordion? That's not a mining company!","3038ef54:5924 f0da29f3:14808 327b24a2:206"],
+      [588,"Alright, if you say so...","3038ef54:5932 f0da29f3:14815 327b24a2:213"],
+      [589,"That was very interesting! I'll ignore that part with the pink dragons though...","3038ef54:6001 f0da29f3:14878 327b24a2:277"],
+      [569,"But I shall investigate that tunnel immediately! South of the cart station, just south of the carts to White Wolf mountain?","3038ef54:6005 f0da29f3:14882 327b24a2:281"]
+    ],
+    "Drunken Dwarf": [
+      [600,"THE RED AXE WILL COME FOR YOU!","3038ef54:1576 f0da29f3:10542 13805143:1507"],
+      [601,"I don't know... I c-c-c-can't think shtraight when I'm *hic* sober.","3038ef54:1582 f0da29f3:10547 13805143:1513"],
+      [601,"DON'T contradict me! Or I won't tell you about ehm... about the... whatever it is you wanted to know.","3038ef54:1590 f0da29f3:10553 13805143:1521"],
+      [601,"I'll shtop, right after you get me shome of the good shtuff!","3038ef54:1603 f0da29f3:10563 13805143:1529"],
+      [600,"Did you get me shome of the good stuff yet?","3038ef54:1618 f0da29f3:10575 13805143:1551"],
+      [601,"What wash that? *hic* No no no, this ish noooooo good! I want some of the REALLY good stuff.","3038ef54:1625 f0da29f3:10581 13805143:1558"],
+      [602,"Some of them original Kelda Stout! Ash blue ash the river! Ash strong ash ole Dondakan's rock. Ash foul tasting ash ash.","3038ef54:1633 f0da29f3:10587 13805143:1565"],
+      [601,"I know, but get me shome of it anyway. 'ere, have a seed.","3038ef54:1642 f0da29f3:10594 13805143:1574"],
+      [601,"You silly human! Silly shilly silly *hic* human. You need FOUR seeds, and grow them into hops.","3038ef54:1648 f0da29f3:10600 13805143:1582"],
+      [605,"Hop hop hop! *hic*","3038ef54:1652 f0da29f3:10604 13805143:1586"],
+      [601,"Some of me drinking buddies might have 'em. They're quite rare, you shee. Oh yesh, quite rare.","3038ef54:1657 f0da29f3:10609 13805143:1592"],
+      [601,"Drinking buddies. Yes, find me some drinking buddies. No, find the other seeds. Yes.","3038ef54:1664 f0da29f3:10614 13805143:1596"],
+      [600,"You're awfully shmart for a human!","3038ef54:1678 f0da29f3:10623 13805143:1606"],
+      [600,"I want my Kelda shtout!","3038ef54:5887 f0da29f3:14781 327b24a2:172"],
+      [600,"Now there'sh a good human, gimme that!","3038ef54:5894 f0da29f3:14786 327b24a2:179"],
+      [601,"You want to hear about the Red Kebabsh or what? I mean... the Red Axe.","3038ef54:5901 f0da29f3:14792 327b24a2:187"],
+      [600,"Ooooh, THAT'sh the good shtuff!","3038ef54:5909 f0da29f3:14798 327b24a2:194"],
+      [590,"The Red Axe? You want to know about them, do you? Then let me tell you my tale. It is long and quite unforgettable...","3038ef54:5912 f0da29f3:14800 327b24a2:197"],
+      [589,"A long time ago, quite a while ago, yes... I resigned from my mining company, the Magenta Accordion.","3038ef54:5919 f0da29f3:14804 327b24a2:202"],
+      [589,"It is, it is! It's one of the many minor companies, not part of the Consortium.","3038ef54:5928 f0da29f3:14811 327b24a2:210"],
+      [590,"Right, so I had just left my company. I'd had enough of slaving away in the mines and decided to become an explorer. Oh yes, like my cousin.","3038ef54:5935 f0da29f3:14817 327b24a2:216"],
+      [590,"I explored this old mine, you know, just south of Keldagrim. I think it's boarded up now. Some amazing things I saw there.","3038ef54:5943 f0da29f3:14822 327b24a2:221"],
+      [588,"First of all...","3038ef54:5948 f0da29f3:14826 327b24a2:225"],
+      [571,"...and then I nearly fell into the Abyss! But I...","3038ef54:5957 f0da29f3:14836 327b24a2:235"],
+      [567,"...so I had to run for my life, but then...","3038ef54:5971 f0da29f3:14850 327b24a2:249"],
+      [571,"...pink dragons...","3038ef54:5983 f0da29f3:14862 327b24a2:261"],
+      [601,"...and I don't really remember anything after that. People think I'm a drunken fool.","3038ef54:5995 f0da29f3:14874 327b24a2:273"],
+      [601,"If you shay sho... I just want to smash up shome shtuff now.","3038ef54:6010 f0da29f3:14886 327b24a2:285"]
+    ]
+  },
+  "4895": {
+    "player": [
+      [588,"Hello there. I'm looking for some Kelda hop seeds.","3038ef54:2272 f0da29f3:11133 462c4b27:3230"],
+      [589,"It sounds ghastly to me. But I want to brew some to help out, errr, a friend of mine.","3038ef54:2279 f0da29f3:11141 462c4b27:3238"],
+      [555,"Borrow?? How can I borrow a seed? I can hardly give it back once I've grown it.","3038ef54:2288 f0da29f3:11148 462c4b27:3246"],
+      [554,"What if I offer you a drink?","3038ef54:2298 f0da29f3:11156 462c4b27:3257"],
+      [589,"I just thought I'd save myself the trouble of waiting for you to ask me this time.","3038ef54:2304 f0da29f3:11162 462c4b27:3263"],
+      [588,"No, but it seems just about everyone else has!","3038ef54:2313 f0da29f3:11168 462c4b27:3271"],
+      [588,"That's not the point!","3038ef54:2322 f0da29f3:11175 462c4b27:3278"],
+      [614,"Look!","3038ef54:2330 f0da29f3:11182 462c4b27:3285"],
+      [614,"Dwarven stout, here!","3038ef54:2332 f0da29f3:11184 462c4b27:3288"],
+      [614,"Now do you want it or not? I'm not asking you again!","3038ef54:2335 f0da29f3:11186 462c4b27:3291"]
+    ],
+    "Khorvak, a dwarven engineer": [
+      [600,"Oh, we've got an expert here! Kelda shtout is delishious!","3038ef54:2276 f0da29f3:11136 462c4b27:3234"],
+      [600,"Oh, I've got a sheed you might like to borrow!","3038ef54:2284 f0da29f3:11145 462c4b27:3242"],
+      [600,"Then we've got no deal!","3038ef54:2293 f0da29f3:11152 462c4b27:3250"],
+      [600,"Ah, err, are you offering?","3038ef54:2301 f0da29f3:11159 462c4b27:3260"],
+      [600,"I've never ashked you for a drink in my life!","3038ef54:2309 f0da29f3:11165 462c4b27:3267"],
+      [601,"Well it'sh hardly a big deal, ish it? We've got a huge shupply of dwarven shtouts right here.","3038ef54:2316 f0da29f3:11171 462c4b27:3274"],
+      [601,"And a dwarven shtout against a Kelda hop seed? I'm not sure if that'sh a fair trade.","3038ef54:2325 f0da29f3:11178 462c4b27:3281"],
+      [600,"Alright, you talked me into it.","3038ef54:2339 f0da29f3:11190 462c4b27:3295"],
+      [601,"Hmm, that shtout was delicious... here, have my invaluable Kelda hop sheed now, it wash my lasht one.","3038ef54:2342 f0da29f3:11193 462c4b27:3298"]
+    ]
+  },
+  "5999": {
+    "[company name] Director": [
+      [567,"Hello again, [player name], come in!","327b24a2:429"],
+      [555,"Ah, and what would be lurking behind this particular tunnel?","327b24a2:441"],
+      [571,"The Red Axe!","327b24a2:449"],
+      [590,"This is indeed an important issue. They've gone too far this time. A major company willingly leaving the Consortium has never happened before.","327b24a2:452"],
+      [589,"Forthwith, [player name], forthwith! I'll order the removal at once!","327b24a2:461"]
+    ],
+    "player": [
+      [554,"Can you help me with a boarded up tunnel?","327b24a2:437"],
+      [589,"I think it leads to something that might be related to the Red Axe.","327b24a2:445"],
+      [588,"Can you help me get the boarding removed then?","327b24a2:457"],
+      [588,"Thanks! I'll investigate the tunnel immediately!","327b24a2:465"]
+    ]
+  },
+  "6000": {
+    "[company name] Director": [
+      [567,"Hello again, [player name], come in!","3038ef54:6167"],
+      [555,"Ah, and what would be lurking behind this particular tunnel?","3038ef54:6177 f0da29f3:15057"],
+      [571,"The Red Axe!","3038ef54:6186 f0da29f3:15064"],
+      [590,"This is indeed an important issue. They've gone too far this time. A major company willingly leaving the Consortium has never happened before.","3038ef54:6189 f0da29f3:15067"],
+      [589,"Forthwith, [player name], forthwith! I'll order the removal at once!","3038ef54:6197 f0da29f3:15074"],
+      [568,"Welcome back, [player name], it's great to see you again!","f0da29f3:15048"]
+    ],
+    "player": [
+      [554,"Can you help me with a boarded up tunnel?","3038ef54:6174 f0da29f3:15054"],
+      [589,"I think it leads to something that might be related to the Red Axe.","3038ef54:6181 f0da29f3:15060"],
+      [588,"Can you help me get the boarding removed then?","3038ef54:6194 f0da29f3:15072"],
+      [588,"Thanks! I'll investigate the tunnel immediately!","3038ef54:6201 f0da29f3:15078"]
+    ]
+  },
+  "6045": {
+    "player": [
+      [554,"What have those grumpy little guys done now?","3038ef54:1395 f0da29f3:10368 13805143:1302"],
+      [567,"Oh dear, is that serious?","3038ef54:1404 f0da29f3:10375 13805143:1310"],
+      [554,"So what happens now?","3038ef54:1412 f0da29f3:10385 13805143:1318"],
+      [567,"Very interested!","3038ef54:1421 f0da29f3:10394 13805143:1329"],
+      [555,"Are you asking me to... spy on them? Isn't that treason?","3038ef54:1427 f0da29f3:10400 13805143:1336"],
+      [554,"So where would you like me to go?","3038ef54:1437 f0da29f3:10409 13805143:1344"],
+      [554,"Yes?","3038ef54:1445 f0da29f3:10416 13805143:1351"],
+      [556,"Yes, I do believe I have. Smashed glasses, wrecked house? Poor personal hygiene standards? Brother or cousin to that other drunken dwarf?","3038ef54:1455 f0da29f3:10424 13805143:1362"],
+      [567,"Sounds like just the job for me!","3038ef54:1490 f0da29f3:10452 13805143:1391"],
+      [590,"Well, here I am... at the drunken dwarf's relative's residence, who is also drunken. I wonder what drunken tales he can tell me.","3038ef54:1565 f0da29f3:10527 13805143:1477"],
+      [554,"You mean, half the world has suddenly become a sailor?","f0da29f3:10361 13805143:1294"],
+      [572,"Veldaban, I must tell you something incredibly important!","f0da29f3:16573 327b24a2:1841"],
+      [571,"I must tell you about... about...","f0da29f3:16580 327b24a2:1848"],
+      [590,"...about my incredible craving for a kebab. Mmm, kebabs. A kebab and a beer, that sounds great right now.","f0da29f3:16583 327b24a2:1852"],
+      [590,"Mmm, yes, I'll be perfectly alright... just after I've had my beer and a kebab. Yes. I'll have a beer and a kebab in the Laughing Miner. Yum!","f0da29f3:16593 327b24a2:1860"],
+      [13963,"Watch out kebabs, I come for you!","f0da29f3:16598 327b24a2:1865 179baf67:11582"]
+    ],
+    "Commander Veldaban": [
+      [589,"They've left the city! They were already boycotting the trade floor, but now they've completely left the city.","3038ef54:1398 f0da29f3:10371 13805143:1306"],
+      [590,"It's never happened before! At the moment it's unclear yet if they've left the Consortium as well. The directors are in turmoil!","3038ef54:1407 f0da29f3:10378 13805143:1313"],
+      [589,"Well... I may require your services again. Are you interested in hearing more?","3038ef54:1415 f0da29f3:10388 13805143:1321"],
+      [589,"We need some more information about what the Red Axe is up to.","3038ef54:1423 f0da29f3:10397 13805143:1332"],
+      [589,"The other directors of the Consortium don't think so and are likely to expel the Red Axe completely anyway.","3038ef54:1431 f0da29f3:10404 13805143:1340"],
+      [589,"That's the problem. We don't know where they moved their headquarters to. But we may have one lead...","3038ef54:1440 f0da29f3:10412 13805143:1347"],
+      [590,"There is a dwarf, all the way to the northeast in Keldagrim-East. He talks about kebabs a lot. Don't suppose you've met him?","3038ef54:1447 f0da29f3:10418 13805143:1354"],
+      [611,"That's him, poor fellow. He didn't always used to be like that.","3038ef54:1461 f0da29f3:10429 13805143:1367"],
+      [590,"But he seems to know something about the Red Axe for some odd reason. He speaks of them sometimes in one of his many rants.","3038ef54:1465 f0da29f3:10433 13805143:1371"],
+      [589,"Problem is, no one believes him. Everyone thinks he's completely mad. And perhaps they're right.","3038ef54:1473 f0da29f3:10437 13805143:1376"],
+      [590,"But if he does indeed know something about the Red Axe or where their headquarters may be, we need to find out.","3038ef54:1477 f0da29f3:10441 13805143:1380"],
+      [555,"What do you say then, [player name]? Do you want to help the Black Guard with this?","3038ef54:1483 f0da29f3:10447 13805143:1384"],
+      [568,"Excellent, good luck to you in your quest! May Guthix protect you!","3038ef54:1493 f0da29f3:10456 13805143:1395"],
+      [571,"[player name]! Have you heard?","f0da29f3:10359 13805143:1291"],
+      [588,"No, not that. It's the Red Axe!","f0da29f3:10365 13805143:1298"],
+      [554,"What is it, [player name]?","f0da29f3:16577 327b24a2:1845"],
+      [555,"Errr, are you alright? Don't you have any important information about the Red Axe?","f0da29f3:16589 327b24a2:1856"],
+      [610,"Poor [player name], I think you've been bewitched.","f0da29f3:16602 327b24a2:1868"]
+    ]
+  }
+}

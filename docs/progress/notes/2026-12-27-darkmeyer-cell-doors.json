@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Sins of the Father",
-  "note": "2026-12-27, branch parity/quests-darkmeyer-cell-doors: Open on the two cell doors of Lord Jovkai's prison talks to whoever is behind the bars instead of swinging the door: the prisoner's six lines with their recorded chat heads (rsprox 3052 ticks 7087-7095, a normal world) and Maria's talk while she is held (rsprox 1140 ticks 21325-21327, Leagues). Ours: an empty cell's door stays shut with 'Nothing interesting happens.' Task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/Darkmeyer.SinsOfTheFather.js",
-    "server/tests/sins-darkmeyer.test.cjs"
-  ]
-}

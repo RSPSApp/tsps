@@ -13,6 +13,7 @@ const { DialogueChainBuilder } = require("../dist/game/model/dialogues/builders/
 const { ItemStatementDialogue } = require("../dist/game/model/dialogues/entries/impl/ItemStatementDialogue");
 const { ActionDialogue } = require("../dist/game/model/dialogues/entries/impl/ActionDialogue");
 
+const { Animation } = require("../dist/game/model/Animation");
 const plugin = require("../plugins/skills/PrayerUnlocks.plugin");
 
 let loginHook = null;
@@ -26,7 +27,7 @@ let bypassHook = null;
 let knightWaves = null;
 
 plugin.register({
-  core: { PrayerData, PrayerHandler, ItemIdentifiers: ItemIds, DialogueChainBuilder, ItemStatementDialogue, ActionDialogue },
+  core: { Animation, PrayerData, PrayerHandler, ItemIdentifiers: ItemIds, DialogueChainBuilder, ItemStatementDialogue, ActionDialogue },
   persistAttribute(key, value) { defaultAttributes.push([key, value]); },
   onPlayerLogin(handler) { loginHook = handler; },
   onPrayerDisabled(handler) { prayerDisabledHook = handler; },
@@ -55,7 +56,10 @@ function player({ attributes = {}, items = [] } = {}) {
   const messages = [];
   const inventory = items.slice();
   const dialogues = [];
+  const presentation = [];
   return {
+    presentation,
+    performAnimation: (animation) => presentation.push(["seq", animation.getId()]),
     dialogues,
     getDialogueManager: () => ({ startDialogues: (chain) => dialogues.push([...chain.getDialogues().values()]) }),
     attrs,
@@ -71,7 +75,11 @@ function player({ attributes = {}, items = [] } = {}) {
         if (index !== -1) inventory.splice(index, 1);
       },
     }),
-    getPacketSender: () => ({ sendVarbit: (id, value) => varbits.push([id, value]) }),
+    getPacketSender: () => ({
+      sendVarbit: (id, value) => varbits.push([id, value]),
+      sendSoundEffect: (...args) => presentation.push(["sound", ...args]),
+      sendTab: (tab) => presentation.push(["tab", tab]),
+    }),
     busy: () => false,
     sendMessage: (text) => messages.push(text),
   };
@@ -223,6 +231,8 @@ test("the arcane and torn scrolls unlock Augury and Preserve", () => {
     // Transcript pages; rsprox 227/910486 [7959] shows Augury's.
     assertBox(p, item, `You study the scroll and learn a new prayer: <col=7f0000>${learn.split(" ").at(-1)}</col>`);
     assert.notEqual(denied(prayer, p).disabled, true, name);
+    assert.deepEqual(p.presentation, prayer === "AUGURY"
+      ? [["seq", 7403], ["sound", 2655, 1, 0, 1], ["tab", 5]] : [], name);
   }
 });
 

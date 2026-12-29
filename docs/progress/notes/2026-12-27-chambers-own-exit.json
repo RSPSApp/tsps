@@ -1,7 +1,0 @@
-{
-  "item": "Raids/Chambers of Xeric",
-  "note": "2026-12-27, branch fix/chambers-own-exit: Supplies are checked again as a raider who leaves (the steps, an escape crystal, the channel or a kick) is moved out, and the inside mark stays until then, as when a raid is destroyed. A raider moved elsewhere meanwhile stays there. Our safety choice, no public recording. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/cox-exit-safety.test.cjs"
-  ]
-}

@@ -89,3 +89,78 @@ test("going up the stairs lands in Uzer with no sandstorm sound or fade", async 
   assert.deepEqual(sounds, []);
   assert.equal(overlays.includes(FADE_OVERLAY), false);
 });
+
+function stormActor(t, stage = 100, tile = [2721, 4886, 0]) {
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
+    close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(null), session = new PlayerSession(channel);
+  p.setSession(session);
+  session.setPlayer(p);
+  p.setUsername("stormqa" + next++);
+  p.setLocation(new core.Location(...tile));
+  p.setAttribute("bot-skip-persistence", true);
+  p.setAttribute("quest.shadow_of_the_storm.helpers", (1 << 5) | (1 << 7) | (1 << 13));
+  assert.equal(core.World.getPlayers().add(p), true);
+  p.setNeedsPlacement(false);
+  const quest = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === "shadow_of_the_storm");
+  quest.setStage(p, stage);
+  const sounds = [], sender = p.getPacketSender(), sound = sender.sendSoundEffect.bind(sender);
+  t.mock.method(sender, "sendSoundEffect", (id, ...rest) => { if (id === 1384) sounds.push(core.World.processCycle); return sound(id, ...rest); });
+  const login = () => PM.emitPlayerLogin({ player: p, username: p.getUsername(), isNewAccount: false });
+  const tick = (count) => { for (let i = 0; i < count; i++) {
+    core.World.processCycle++;
+    core.TaskManager.process();
+    p.getMovementQueue().process();
+    PM.updatePlayerZones(p);
+    require("../dist/game/content/combat/hit/HitQueue").HitQueue.processAll(core.World.processCycle);
+    p.resetUpdating();
+  } };
+  t.after(() => { PM.emitPlayerLogout({ player: p, username: p.getUsername() }); core.World.getPlayers().remove(p); });
+  return { p, quest, login, tick, sounds };
+}
+
+test("storm rockfalls resume below ground after login without duplicating the timer", (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const f = stormActor(t);
+  f.login();
+  f.login();
+  const hp = f.p.getHitpoints();
+  f.tick(9);
+  assert.equal(f.sounds.length, 4, "one fall every two ticks after two login notifications");
+  assert.equal(f.p.getHitpoints(), hp - 4, "each fall lands one damage on the next tick");
+  f.p.moveTo(new core.Location(3491, 3090, 0));
+  f.tick(1);
+  f.tick(34);
+  const count = f.sounds.length;
+  f.tick(35);
+  assert.equal(f.sounds.length, count, "no falls after leaving the underground zone");
+  PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
+  f.p.setRegistered(false);
+  f.tick(35);
+  assert.equal(f.sounds.length, count, "no offline falls");
+  f.p.setRegistered(true);
+  f.p.setLocation(new core.Location(2721, 4886, 0));
+  f.login();
+  f.tick(5);
+  assert.equal(f.sounds.length, count + 2, "one restored timer after a relog");
+  f.quest.setStage(f.p, 120);
+  f.tick(35);
+  const ended = f.sounds.length;
+  f.tick(35);
+  assert.equal(f.sounds.length, ended, "no falls after the storm ends");
+});
+
+test("storm rockfalls start only in the underground zone during stages 90 through 110", (t) => {
+  t.mock.method(Math, "random", () => 0);
+  for (const [stage, tile, expected] of [[90, [2700, 4875, 0], true], [110, [2745, 4925, 0], true],
+    [80, [2721, 4886, 0], false], [120, [2721, 4886, 0], false], [130, [2721, 4886, 0], false],
+    [100, [2699, 4886, 0], false], [100, [2746, 4886, 0], false], [100, [2721, 4874, 0], false],
+    [100, [2721, 4926, 0], false], [100, [2721, 4886, 1], false]]) {
+    const f = stormActor(t, stage, tile);
+    f.login();
+    f.tick(4);
+    assert.equal(f.sounds.length > 0, expected, `stage ${stage}, tile ${tile}`);
+    PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
+    f.p.setRegistered(false);
+  }
+});

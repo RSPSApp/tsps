@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Final Dawn",
-  "note": "2026-12-28, fix/final-dawn-itzla-sun-chamber-first-talk: the first talk to Prince Itzla in the Sun Chamber at stage 55 is the crypt opening (\"Can you believe this place was down here all this time?...\") ending with live's \"I wonder if this room might play a role in finding a way forward...\", then the chamber's menu at once, and vmq4_itzla_puzzle_initial_chat (16706) is set as that last line shows (rsprox 237/1162 ticks 9982-9987, Leagues VI world 739, and 232/3128 ticks 3279-3286 on normal members world 367, both at stage 55 in the chamber). A save with an altar already imbued has had that talk (the imbue needs the menu's altar option): it gets the progress line \"I think we're making progress, [player name].\" as both recordings do after an imbue (1162 ticks 10020 and 10045, 3128 ticks 3324 and 3360), and 16706 is 1 at login. Before any imbue, later talks keep the Wiki's \"This room is fascinating...\", which neither recording shows. The Moon Chamber Itzla (14281) plays his own talk at stage 55 (1162 tick 10088, \"Ah, the teleporter seems to have separated us.\" with chatcon1; the rest is the Wiki's), so going there first no longer uses the opening; vmq4_itzla_moon_puzzle_initial_chat (16713) is set as the Wiki's last first-time line shows, which no recording reaches (ours). Verification: see PR.",
-  "implementedIn": [
-    "server/tests/final-dawn-sun-chamber-itzla.test.cjs"
-  ]
-}

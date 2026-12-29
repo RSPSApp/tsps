@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Cold War",
-  "note": "2026-12-27, branch parity/quests-penguin-instruments: Play on the cowbells and the penguin bongos in the penguin suit turns the player into the penguin with that instrument (836, 838) in its playing stance (5673, 5674) for four ticks with the instrument's jingle (241, 240), busy and held meanwhile, a tick later for a player who has just stepped; it did nothing before (ColdWar.bin, revision 243.1, normal world, t2210-2214 and t3350-3355). Verified by server/tests/cold-war-play.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/coldwar/Instruments.ColdWar.js"
-  ]
-}

@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Legends' Quest",
-  "note": "2026-12-27, branch fix/legends-quest-rsprox-parity: Radimus Erkle, talked to between two training claims, says \"Hello again! Would you like to continue with your training?\" and asks Yes or No, in place of the welcome to the hall (rsprox.com fa746e61 t8632-8637, one recording). Verified by server/tests/legends-quest-talk-guild.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/legendsquest/TalkGuild.LegendsQuest.js",
-    "server/tests/legends-quest-talk-guild.test.cjs"
-  ]
-}

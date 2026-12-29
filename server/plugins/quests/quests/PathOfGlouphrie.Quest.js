@@ -264,6 +264,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const CONDITION_ONE_LAMP = "801q-d";
 
   const BITS_ATTRIBUTE = "quest.the_path_of_glouphrie.bits";
+  const GOLRIE_GREETED_ATTRIBUTE = "quest.the_path_of_glouphrie.golrie-greeted";
+  const VARBIT_GOLRIE_CHAT = 8463; // roving_golrie_chat
   const LAMPS_ATTRIBUTE = "quest.the_path_of_glouphrie.lamps";
   const REDEEMED_LAMPS_ATTRIBUTE = "quest.the_path_of_glouphrie.redeemed_lamps";
   const BIRD_ATTRIBUTE = "the-path-of-glouphrie:terrorbird";
@@ -485,6 +487,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     sendWatcher(player);
     machine.sendVarps(player);
     sendVarbit(player, VARBIT_GOLRIE_RETURN, hasBit(player, BIT_GATE) ? 1 : 0);
+    sendVarbit(player, VARBIT_GOLRIE_CHAT, player.getAttribute(GOLRIE_GREETED_ATTRIBUTE) ? 1 : 0);
     sendVarbit(player, VARBIT_LONGRAMBLE_DONE, hasBit(player, BIT_LONGRAMBLE_MET) ? 1 : 0);
     sendVarbit(player, VARBIT_LONGRAMBLE_DELIVERY, hasBit(player, BIT_LONGRAMBLE_TRADED) ? 1 : 0);
     sendVarbit(player, VARBIT_KING_BOLREN_DONE, hasBit(player, BIT_BOLREN_DONE) ? 1 : 0);
@@ -775,6 +778,24 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     if (!player || typeof text !== "string") return;
     if (text.includes("[player name]")) {
       event.text = text.replace(/\[player name\]/gi, String(player.getDisplayName()));
+    }
+    // rsprox 1694 t2882-t2884: Golrie's first talk opens with the hob-gob greeting; the dump
+    // variant opens with his post-quest lines instead. His reply sets roving_golrie_chat (8463):
+    // only rewrite while it is clear, so a return visit (or an Escape after his reply) gets the
+    // usual greeting again, while closing before his reply keeps the first greeting for next time.
+    if (isGolrie(npcId) && event.playing?.variant === "the-king-s-little-dumpling-talking-to-golrie" &&
+        !player.getAttribute(GOLRIE_GREETED_ATTRIBUTE)) {
+      if (text === "Hello, Golrie. How's it going?") event.text = "Hello, Golrie. How did you get out?";
+      else if (text === "Better now I'm on the right side of these bars.") {
+        event.text = "These hob-gobs aren't very smart are they? Didn't take much to lure them inside.";
+        // The reply firing sets the flag (npc-dialogue:line runs at chain build, so the flag
+        // must wait for the before hook): closing on the player's line keeps the greeting.
+        event.before = () => {
+          player.setAttribute(GOLRIE_GREETED_ATTRIBUTE, true);
+          sendVarbit(player, VARBIT_GOLRIE_CHAT, 1);
+        };
+      }
+      if (event.text !== text) return;
     }
     if (npcId === KING_BOLREN_NPC_ID && text.includes("Did you have a look down in the caves?")) {
       if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_GOLRIE_TOLD);
@@ -1976,6 +1997,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   });
 
   api.persistAttribute(BITS_ATTRIBUTE);
+  api.persistAttribute(GOLRIE_GREETED_ATTRIBUTE);
   api.persistAttribute(LAMPS_ATTRIBUTE);
   api.persistAttribute(REDEEMED_LAMPS_ATTRIBUTE, null);
   api.persistAttribute(MONOLITH_ATTRIBUTE, null);

@@ -356,7 +356,10 @@ module.exports = function registerRibbitingTaleQuest(api) {
     TaskManager.submit(new (class extends Task {
       execute() {
         if (scenes.get(player) === scene) {
-          if (player.isRegistered() && isAlive(player) && player.getLocation().equals(scene.at)) return;
+          if (player.isRegistered() && isAlive(player) && player.getLocation().equals(scene.at)) {
+            keepLineUp(player, scene);
+            return;
+          }
           cleanScene(player, false);
         }
         this.stop();
@@ -374,7 +377,17 @@ module.exports = function registerRibbitingTaleQuest(api) {
       }
     })(1));
   }
+  /**
+   * A line closed any other way than by its continue (Escape, another interface) takes the rest of the scene with it
+   * and would leave the player held until a relog: it opens again from the last hop.
+   */
+  function keepLineUp(player, scene) {
+    if (scene.line === undefined || player.getDialogueManager().isActive()) scene.lost = 0;
+    else if (++scene.lost >= 2) playHop(player, scene.line);
+  }
   function playHop(player, anchor) {
+    const scene = scenes.get(player);
+    if (scene) Object.assign(scene, { line: anchor ?? null, lost: 0 });
     startTranscript(api, player, MARCELLUS_NPC_ID, PAGE, HOP_VARIANT, steps => {
       if (!anchor) return steps;
       return steps.slice(steps.findIndex(step => step.id === anchor) + 1);
@@ -415,6 +428,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
   function frogHop(player, stepId, cuthbert) {
     const scene = scenes.get(player);
     if (!scene) return;
+    scene.line = undefined; // no line during the hop
     freeze(player);
     later(scene, 1, () => {
       const npc = scene.actors.get(cuthbert ? "cuthbert" : "sue");
@@ -439,6 +453,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
   function finishHop(player) {
     const scene = scenes.get(player);
     if (!scene) return;
+    scene.line = undefined;
     advance(player, STAGE_TERMS); freeze(player); fade(player, true);
     later(scene, 2, () => {
       const area = scene.area; scene.area = null;

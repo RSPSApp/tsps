@@ -1,8 +1,0 @@
-{
-  "item": "Quests/The Final Dawn",
-  "note": "2026-12-27: what happens in Janus's house is told in item boxes and message boxes with their sounds, as recorded, where it was chat lines without a sound: the forced window, the dog's bones (big bones too, in live's words), the opened coin purse, the sand, the cut branch, the blackjack, the sack and blackjack shown to Vibia, and Janus's key (rsprox 232/3128 ticks 974-1151, a normal world; 237/1162 ticks 8552-8752, Leagues). Forcing the window (animation 3685, sound 2097) and searching Janus (827) come a tick before their boxes. The purse gives its five coins once, and the potted fan and the plant pot answer Inspect. Ours: the box for Alan's bones and for the branch shown to Vibia, meat in the dog's line, coins at the player's feet with no room, and the box of a purse taken again for a lost one, which opens empty; the emptied purse's box is the Wiki's. Still missing: the Wiki's boxes for a bucket or a full purse on the pot, a bucket, the empty purse or the branch on the fan, and the empty purse on the branch; the bones and meats the Wiki has the dog accept beyond bones, big bones, Alan's bones, cooked meat, raw beef and raw chicken, the window's menu and the inner door's combination lock with its box and sound (2419). Covered by server/tests/final-dawn-house-boxes.test.cjs.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TheFinalDawn.Quest.js",
-    "server/tests/final-dawn-house-boxes.test.cjs"
-  ]
-}

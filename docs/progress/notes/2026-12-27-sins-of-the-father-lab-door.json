@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Sins of the Father",
-  "note": "2026-12-27, branch parity/quests-lab-door: the double door from the Meiyerditch Laboratories to the tunnels south of them is walked through and shuts behind the player two ticks later, as recorded (rsprox 241/900105, rsprox.net 395 and 1636), instead of standing open as an ordinary door. Until the quest's mutated bloodveld is dead it answers \"The door is damaged and can't be opened.\" (rsprox.net 101, Leagues V; the turning point is the Wiki's, Meiyerditch Laboratories). Ours: from the south it always opens. Verified by server/tests/sins-lab-door.test.cjs and docs/quests/sins-of-the-father/README.md. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/objects/Doors.plugin.js",
-    "server/tests/sins-lab-door.test.cjs"
-  ]
-}

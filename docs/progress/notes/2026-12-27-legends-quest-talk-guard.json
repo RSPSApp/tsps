@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Legends' Quest",
-  "note": "2026-12-27, branch fix/legends-quest-rsprox-parity: every chatbox of the quest belongs to the quest and ends when its player is moved, teleported, forced along or dead, or when another feature's box, menu or window comes over it, which stays open; what follows a box a tick or more later comes only to a player still there. Ours: no recording has a talk cut short. Verified by server/tests/legends-quest-exits.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/legendsquest/Talk.LegendsQuest.js",
-    "server/tests/legends-quest-exits.test.cjs"
-  ]
-}

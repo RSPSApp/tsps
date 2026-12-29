@@ -315,6 +315,45 @@ for (const [food, stage, slot] of [['BUCKET_OF_MILK', 2, 7], ['SEASONED_SARDINE'
   });
 }
 
+for (const [milkSlot, refill, spare] of [[0, false, false], [27, false, false], [27, true, false], [0, true, true]]) {
+  test(`Fluffs returns one bucket at the hand-over tick (slot ${milkSlot}, concurrent delivery ${refill}, spare ${spare})`, async (t) => {
+    const f = fixture(t, [3307, 3513, 1]);
+    const fluffs = f.npc(N().GERTRUDES_CAT_2, [3306, 3513, 1]);
+    const inventory = f.p.getInventory();
+    quest.setStage(f.p, 2);
+    for (let slot = 0; slot < 28; slot++) {
+      inventory.setItem(slot, new core.Item(slot === milkSlot || (spare && slot === 1) ? I().BUCKET_OF_MILK : I().LOGS, 1));
+    }
+    const floor = () => core.ItemOnGroundManager.ownedBy(f.p.getUsername());
+    t.after(() => { for (const item of floor()) core.ItemOnGroundManager.deregister(item); });
+    const milkPacket = (slot) => ({ type: 'item_on_npc', targetIndex: fluffs.getIndex(),
+      itemId: I().BUCKET_OF_MILK, slot, widgetId: 149 << 16 });
+    // Native client input, real movement, inventory and registered item-on-NPC handler.
+    await f.send(milkPacket(milkSlot));
+    assert.equal(inventory.getAmount(I().BUCKET_OF_MILK), spare ? 1 : 0);
+    assert.equal(inventory.getAmount(I().BUCKET), 0, 'the bucket waits for the next tick');
+    assert.equal(quest.getStage(f.p), 2);
+    if (spare) await f.send(milkPacket(1));
+    // Controlled concurrent delivery, not a player action or a claim of live input timing.
+    if (refill) f.give(I().RAW_SARDINE);
+    f.step();
+    assert.equal(quest.getStage(f.p), 3);
+    assert.equal(inventory.getAmount(I().BUCKET_OF_MILK), spare ? 1 : 0);
+    assert.equal(inventory.getAmount(I().LOGS), spare ? 26 : 27);
+    assert.equal(inventory.getAmount(I().RAW_SARDINE), refill ? 1 : 0);
+    const buckets = floor().filter((item) => item.getItem().getId() === I().BUCKET);
+    assert.equal(inventory.getAmount(I().BUCKET), refill ? 0 : 1);
+    assert.equal(buckets.reduce((sum, item) => sum + item.getItem().getAmount(), 0), refill ? 1 : 0);
+    for (const item of buckets) {
+      assert.ok(item.getPosition().equals(f.p.getLocation()));
+      assert.ok(core.ItemOnGroundManager.canInteract(f.p, item));
+    }
+    f.step(2);
+    assert.equal(inventory.getAmount(I().BUCKET) + floor().reduce((sum, item) => sum + (item.getItem().getId() === I().BUCKET ? item.getItem().getAmount() : 0), 0), 1);
+    assert.equal(f.log.filter((entry) => entry[1] === 'npc-say' && entry[3] === 'Mew!').length, 1);
+  });
+}
+
 test('milk and the seasoned sardine: the reach, then the stage, the item and her "Mew!" a tick later, no chat message (ticks 449-480)', async (t) => {
   const f = fixture(t, [3307, 3513, 1]);
   const fluffs = f.npc(N().GERTRUDES_CAT_2, [3306, 3513, 1]);

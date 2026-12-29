@@ -1,7 +1,0 @@
-{
-  "item": "Quests/While Guthix Sleeps",
-  "note": "2026-12-26, branch fix/quest-reward-scrolls: the completion scroll lists its rewards again (it showed only 5 Quest Points: the quest passed a `rewardLines` field registerQuest never read, which now throws): Ancient Guthixian Temple / Access on two lines, then 80,000 Thieving, 75,000 Farming, 75,000 Herblore and 50,000 Hunter XP, as live. Verified by server/tests/quest-scroll-reward-order.test.cjs. Not tested in game.",
-  "implementedIn": [
-    "server/tests/quest-scroll-reward-order.test.cjs"
-  ]
-}

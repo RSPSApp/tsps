@@ -196,7 +196,9 @@ export function performWorldEntryAction(host: WebGLOsrsRendererHost,
         menuCtx?: MenuClickContext,
     ): void {
 
-        const approxTile = host.osrsClient.menuTile ?? tileForMenu;
+        // A ground item can be drawn over a neighbouring tile: its own tile wins over the one under the mouse.
+        const itemTile = e.targetType === MenuTargetType.OBJ ? e.tile : undefined;
+        const approxTile = itemTile ?? host.osrsClient.menuTile ?? tileForMenu;
         const isLocEntry = e.targetType === MenuTargetType.LOC && typeof e.targetId === "number";
         const resolvedLocTile =
             approxTile && isLocEntry

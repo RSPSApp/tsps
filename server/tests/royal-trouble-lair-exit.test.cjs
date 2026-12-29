@@ -119,7 +119,10 @@ test("into the snake's lair: line, seq 2594 and squeeze_in, a tick later 2616,10
 });
 
 test("into the teenagers' scene: line, move, seq 2594 and squeeze_in, with no squeeze_out (91 t21570, 243/975876 t3895)", async (t) => {
-  const f = h.actor(t, { stage: 20, at: [2585, 10259, 0], attributes: { "royal-trouble:chapters": 5, "royal-trouble:diary-read": true } });
+  // A completed read in an older save can carry only the first chapter flag.
+  const f = h.actor(t, { stage: 20, at: [2585, 10259, 0], attributes: {
+    [MISC]: 100, "royal-trouble:chapters": 5, "royal-trouble:diary-read": true, "royal-trouble:diary-chapters": 1,
+  } });
   f.player.getSkillManager().setMaxLevels(h.core.Skill.AGILITY, 99).setCurrentLevels(h.core.Skill.AGILITY, 99);
   assert.deepEqual(await crossing(f, [15194, [2585, 10260]], CRACK_LINE, [2571, 10276]),
     { across: 0, animations: [[0, 2594]], sounds: [[0], []] });

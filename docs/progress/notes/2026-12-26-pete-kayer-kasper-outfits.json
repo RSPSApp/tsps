@@ -1,9 +1,0 @@
-{
-  "item": "Minigames/Last Man Standing",
-  "note": "2026-12-26, issue https://github.com/RSPSApp/tsps/issues/7855: in the extended training of Pete Kayer's Taste Vengeance, Kasper changes outfit right after each blow, as before, now by way of a half-changed one for a tick (docs/pete-kayers-challenges.md). The six half-changed outfits are the cache's; when he wears them is ours. Verified by server/tests/pete-kayers-vengeance.test.cjs. Task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/minigames/petekayer/Vengeance.PeteKayer.js",
-    "server/plugins/minigames/data/pete-kayers-challenges.json",
-    "server/tests/pete-kayers-vengeance.test.cjs"
-  ]
-}

@@ -94,6 +94,48 @@ test('players wait inside the walled room: they cannot walk out of it, and its d
   assert.deepEqual(Common.WAITING.blue.spawn, [3820, 3016, 0], 'where rsprox 1849 tick 399 puts a player');
 });
 
+test('a player who teleports out of the waiting room gives up their place: the game leaves them and their items alone', async t => {
+  const Lobby = require('../plugins/minigames/troublebrewing/Lobby.TroubleBrewing');
+  const Games = require('../plugins/minigames/troublebrewing/Game.TroubleBrewing');
+  const red = actor(t), blue = actor(t), second = actor(t);
+  t.after(() => Games.current?.finish());
+  for (const [f, team] of [[red, 'red'], [blue, 'blue']]) {
+    f.p.moveTo(new core.Location(...Common.WAITING[team].spawn)); f.p.needsPlacement = false;
+    Lobby.queues[team].add(f.p);
+  }
+  for (let i = 0; i < Common.START_COUNTDOWN - 5; i++) Lobby.tick();
+  assert.equal(Lobby.inQueue(red.p) && Lobby.inQueue(blue.p), true, 'both wait while they stay in their rooms');
+  red.p.moveTo(new core.Location(3222, 3218, 0)); red.p.needsPlacement = false;
+  red.inv.adds(core.ItemIdentifiers.SHARK, 5);
+  for (let i = 0; i < 10; i++) Lobby.tick();
+  assert.equal(Lobby.inQueue(red.p), false);
+  assert.equal(Games.current, null, 'the countdown stops without a red team');
+  assert.deepEqual(tileOf(red.p), [3222, 3218, 0]);
+  assert.equal(Lobby.inQueue(blue.p), true, 'the player still in the room keeps their place');
+  // Someone else fills the red side: a whole countdown again, and only the two in the rooms play.
+  second.p.moveTo(new core.Location(...Common.WAITING.red.spawn)); second.p.needsPlacement = false;
+  Lobby.queues.red.add(second.p);
+  for (let i = 0; i < Common.START_COUNTDOWN - 1; i++) Lobby.tick();
+  assert.equal(Games.current, null);
+  Lobby.tick();
+  assert.deepEqual([red, blue, second].map((f) => Games.gameOf(f.p) !== null), [false, true, true]);
+  assert.deepEqual(tileOf(red.p), [3222, 3218, 0]);
+  // While that round runs, a place for the next one is given up the same way.
+  const wait = () => { red.p.moveTo(new core.Location(...Common.WAITING.red.spawn)); red.p.needsPlacement = false; Lobby.queues.red.add(red.p); };
+  wait(); Lobby.tick();
+  assert.equal(Lobby.inQueue(red.p), true);
+  red.p.moveTo(new core.Location(3222, 3218, 0)); red.p.needsPlacement = false;
+  Lobby.tick();
+  assert.equal(Lobby.inQueue(red.p), false);
+  // One who logs out before the next tick stays where the teleport put them; one still in the room goes to the lobby.
+  wait(); red.p.moveTo(new core.Location(3222, 3218, 0));
+  PM.emitPlayerLogout({player: red.p, username: red.p.getUsername()});
+  assert.deepEqual([tileOf(red.p), Lobby.inQueue(red.p)], [[3222, 3218, 0], false]);
+  wait();
+  PM.emitPlayerLogout({player: red.p, username: red.p.getUsername()});
+  assert.deepEqual([tileOf(red.p), Lobby.inQueue(red.p)], [Common.LOBBY_RETURN, false]);
+});
+
 test('a player saved in a waiting room by a server stop is back in the lobby at login, with their items', async t => {
   const Lobby = require('../plugins/minigames/troublebrewing/Lobby.TroubleBrewing');
   for (const team of Common.TEAMS) {

@@ -24,7 +24,7 @@
   "cluehelper_skillchallenge_elite_22": {"event": "prayer:activated", "match": {"prayerId": {"prayer": ["CHIVALRY"]}}},
   "cluehelper_skillchallenge_elite_23": {"event": "smithing:success", "match": {"itemId": {"item": ["SHAYZIEN_PLATEBODY_2_", "SHAYZIEN_PLATEBODY_3_", "SHAYZIEN_PLATEBODY_4_", "SHAYZIEN_BODY_5_"]}}},
   "cluehelper_skillchallenge_elite_nickel": {"event": "mining:success", "match": {"itemId": {"item": ["NICKEL_ORE"]}}},
-  "cluehelper_skillchallenge_master_0": {"event": "equipment:changed", "worn": {"slot": "WEAPON_SLOT", "item": ["ABYSSAL_WHIP", "VOLCANIC_ABYSSAL_WHIP", "FROZEN_ABYSSAL_WHIP"]}, "area": {"x": [3405, 3430], "y": [3555, 3580], "z": 2}},
+  "cluehelper_skillchallenge_master_0": {"event": "equipment:changed", "match": {"equipped": true, "itemId": {"item": ["ABYSSAL_WHIP", "VOLCANIC_ABYSSAL_WHIP", "FROZEN_ABYSSAL_WHIP", "ABYSSAL_TENTACLE"]}}, "worn": {"slot": "WEAPON_SLOT", "item": ["ABYSSAL_WHIP", "VOLCANIC_ABYSSAL_WHIP", "FROZEN_ABYSSAL_WHIP", "ABYSSAL_TENTACLE"]}, "area": {"x": [3405, 3430], "y": [3555, 3580], "z": 2}},
   "cluehelper_skillchallenge_master_1": {"event": "smithing:success", "match": {"itemId": {"item": ["RUNE_MED_HELM"]}}},
   "cluehelper_skillchallenge_master_2": {"event": "spirit-trees:travelled", "match": {"planted": true}},
   "cluehelper_skillchallenge_master_17": {"event": "shades-of-mortton:cremated", "match": {"remains": {"item": ["FIYR_REMAINS", "FIYR_REMAINS_2", "FIYR_REMAINS_3"]}}},

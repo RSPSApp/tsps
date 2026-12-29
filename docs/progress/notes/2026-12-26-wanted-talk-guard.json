@@ -1,0 +1,19 @@
+{
+  "item": "Quests/Wanted!",
+  "note": "2026-12-26, branch fix/wanted-rsprox-parity: Guarded Wanted! talks stop when the player dies, teleports, is moved or starts a forced move, or a replacement chatbox, bank, creation menu or prompt takes over. These are local safeguards. Verified by server/tests/wanted-talks.test.cjs and server/tests/wanted-talks-windows.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/wanted/Talk.Wanted.js",
+    "server/plugins/quests/quests/Wanted.Quest.js"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "notes": "Guarded Wanted! conversations stop on displacement or interruption. A stale reply cannot advance the talk or take its items.",
+        "uncovered": [
+          "Cancellation on death, teleport, forced movement, relocation or a replacement window or chatbox is a local policy without recording evidence."
+        ]
+      }
+    ]
+  }
+}

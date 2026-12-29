@@ -2467,7 +2467,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     const at = matthew.getLocation();
     Scenes.later(Scenes.get(player) ?? player, 3, () => {
       removeWizard(player, "matthew");
-      dropFor(player, ItemIdentifiers.BONES, [at.getX(), at.getY(), at.getZ()]);
+      dropFor(player, ItemIdentifiers.BONES, [at.getX(), at.getY(), at.getZ()], { public: true });
     });
   }
 
@@ -2816,14 +2816,26 @@ module.exports = function registerShadowOfTheStormQuest(api) {
    * after a climb down lands 2 (6fda120d t4470), 3 (572), 10 (ours t2036), 13 (db1de8c7 t14228) and 18 (3333). The spread is ours.
    */
   function keepRocksFalling(player) {
+    if (rockfalls.has(player) || !stormRaging(player) || !inUnderground(player)) return;
     const stay = {};
     rockfalls.set(player, stay);
-    const next = () => Scenes.later(player, 2 + Math.floor(Math.random() * 29), () => {
-      if (rockfalls.get(player) !== stay || !stormRaging(player) || !inUnderground(player)) return;
+    const next = () => Scenes.later(stay, 2 + Math.floor(Math.random() * 29), () => {
+      if (rockfalls.get(player) !== stay) return;
+      if (player.isRegistered() === false || !stormRaging(player) || !inUnderground(player)) {
+        stopRocksFalling({ player });
+        return;
+      }
       if (free(player)) fallingRocks(player, false);
       next();
     });
     next();
+  }
+
+  function stopRocksFalling({ player }) {
+    const stay = rockfalls.get(player);
+    if (!stay) return;
+    rockfalls.delete(player);
+    TaskManager.cancelTasks(stay);
   }
 
   /** Ours t1906 (3333 t2237, 572 t1239): coming up into the storm. The overlay closes going back down (t2027). */
@@ -3343,6 +3355,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     settleRituals(player);
     syncShadowVarbits(player);
     handleZoneEnter({ player });
+    keepRocksFalling(player);
     if (quest.getStage(player) === STAGE_RITUAL_DONE && !(helperBits(player) & BIT_TANYA) && inThroneRoom(player)) {
       beginPortalClosing(player);
     }
@@ -3375,6 +3388,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
     if (!player) return;
     restoreRitualView(player);
     sandstorms.delete(player);
+    stopRocksFalling({ player });
     Scenes.end(player, true);
     removeAllWizards(player);
     removeWalkers(player);
@@ -3588,6 +3602,7 @@ module.exports = function registerShadowOfTheStormQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcInteraction(handleNpcInteraction);
   api.onZoneEnter(UNDERGROUND_ZONE, handleZoneEnter);
+  api.onZoneExit(UNDERGROUND_ZONE, stopRocksFalling);
   api.onZoneEnter(THRONE_ZONE, handleZoneEnter);
   api.onZoneExit(THRONE_ZONE, handleThroneZoneExit);
   api.onZoneEnter(UZER_ZONE, handleUzerEnter);

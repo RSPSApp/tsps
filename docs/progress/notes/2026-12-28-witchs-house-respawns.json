@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Witch's House",
-  "note": "2026-12-28, fix/witchs-house-respawns: the diary comes back after 22 ticks and the ball after 92, instead of 30 and 100, as recorded (diary 21-22 in rsprox 243/923010 and 243/923261; ball 90-94 in six recordings). Task statuses unchanged.",
-  "implementedIn": [
-    "server/data/definitions/ground-items.json",
-    "server/plugins/quests/quests/WitchsHouse.Quest.js"
-  ]
-}

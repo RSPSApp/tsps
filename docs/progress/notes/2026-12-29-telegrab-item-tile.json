@@ -1,0 +1,5 @@
+{
+  "item": "Skills/Magic",
+  "note": "2026-12-29, branch fix/telegrab-item-tile: a spell cast on a ground item names the tile the item is on, so Telekinetic Grab no longer fails when the item is drawn over a neighbouring tile. Tested in ground-item-spell-tile.test.ts; not checked in a rendered client. Task statuses unchanged.",
+  "implementedIn": ["client/tests/ground-item-spell-tile.test.ts"]
+}

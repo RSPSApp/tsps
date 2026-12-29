@@ -667,6 +667,7 @@ test("native tutorial producers defer the whole kit until the orb and preserve i
   await p.button(925, 13);
   assert.equal(stage(p.player), 1);
   assert.equal(p.player.getInterfaceId(), 679);
+  assert.equal(p.player.getAttribute("makeover-mage:design-purpose"), "creation", "Grid Master opens the designer as creation, not makeover");
   p.player.getPacketSender().sendInterfaceRemoval();
   assert.equal(stage(p.player), 1, "generic designer close is not confirmation");
   await p.appearance();
@@ -674,8 +675,13 @@ test("native tutorial producers defer the whole kit until the orb and preserve i
   const resumed = actor("gridmaster", PlayerSave.fromPlayer(p.player));
   await resumed.login(false);
   assert.equal(resumed.player.getInterfaceId(), 679, "saved designer phase resumes");
+  assert.equal(resumed.player.getAttribute("makeover-mage:design-purpose"), "creation", "the resumed Grid Master design keeps its creation purpose");
+  const resumedMessages = [];
+  const resumedSend = resumed.player.sendMessage.bind(resumed.player);
+  resumed.player.sendMessage = (message, ...rest) => { resumedMessages.push(message); return resumedSend(message, ...rest); };
   await resumed.appearance();
   assert.equal(stage(resumed.player), 2);
+  assert.ok(!resumedMessages.includes("Your changes have been applied!"), "a creation confirm is silent (Grid Master rsprox 3275 t36)");
   assert.equal(resumed.player.getPacketSender().getVarbit(18035), 1, "the second welcome flashes the cache orb");
   assert.equal(resumed.player.getPacketSender().isSubInterfaceOpen(925), true);
   assert.deepEqual(inventory(resumed.player), []);
@@ -719,7 +725,11 @@ test("native tutorial producers defer the whole kit until the orb and preserve i
   const legacy = actor(); await legacy.login(false); await legacy.trigger(160, 1);
   assert.equal(stage(legacy.player), 3); assert.deepEqual(inventory(legacy.player), [], "legacy characters already received their original kit");
   const overflow = actor(); await overflow.login(true);
+  const overflowMessages = [];
+  const overflowSend = overflow.player.sendMessage.bind(overflow.player);
+  overflow.player.sendMessage = (message, ...rest) => { overflowMessages.push(message); return overflowSend(message, ...rest); };
   await overflow.button(925, 13); await overflow.button(679, 74);
+  assert.ok(!overflowMessages.includes("Your changes have been applied!"), "a fresh Grid Master button confirm is silent");
   overflow.player.getInventory().add(new Item(CacheDefinitions.getObjId("bronze_arrow"), 2147483647));
   const overflowBefore = inventory(overflow.player);
   await overflow.trigger(160, 1);

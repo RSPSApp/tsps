@@ -7,7 +7,7 @@ const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
 const BITS = "quest.regicide.varp329";
-const AT = { koftik: [2012, 4713, 1], chemist: [2934, 3207, 0], hining: [2186, 3150, 0], tent: [2186, 3146, 0],
+const AT = { exit: [2311, 3216, 0], koftik: [2012, 4713, 1], chemist: [2934, 3207, 0], hining: [2186, 3150, 0], tent: [2186, 3146, 0],
   lathas: [2579, 3292, 1], road: [2600, 3297, 0], iorwerth: [2205, 3252, 0], tracker: [2242, 3150, 0],
   catapult: [2183, 3188, 0], swamp: [2262, 3128, 0] };
 const NPC = { KOFTIK: 3413, CHEMIST: 1146, HINING: 3437, LATHAS: 9228, MESSENGER: 3439, IORWERTH: 638, TRACKER: 889, LAZY_GUARD: 1114, ARIANWYN: 3432 };
@@ -133,6 +133,69 @@ test("Lathas starts it on Yes, with the start message as the player's next line 
   assert.ok(texts(f).some((text) => /You've started a new quest: .*Regicide/.test(text)));
   assert.ok(texts(f).some((text) => /\|Very well\. Anything else I should know\?$/.test(text)), "the player's line after Yes");
   assert.ok(heads(f).includes(9228), "if_setnpchead kinglathas");
+});
+
+test("each head moves as live's does, a line with the player's name in it too (8085 t1162-t1173, t2185, t2468)", async (t) => {
+  /** Talks to `npc` and returns the head's animation with each line shown until `last`. */
+  const heads = async (where, stage, npc, last, picks, extra = {}) => {
+    const f = actor(t, where, { stage, spawn: npc, ...extra });
+    const sender = f.player.getPacketSender(), original = sender.sendInterfaceAnimation.bind(sender), sent = [];
+    sender.sendInterfaceAnimation = (uid, anim) => { sent.push(typeof anim === "number" ? anim : anim.getId()); return original(uid, anim); };
+    await h.talk(f, f.npc);
+    await until(f, last, picks);
+    return sent;
+  };
+  assert.deepEqual((await heads("lathas", 1, NPC.LATHAS, "I assume you have a plan?", ["I assume you have a plan?"])).slice(0, 3), [589, 590, 567]);
+  assert.deepEqual((await heads("iorwerth", 3, NPC.IORWERTH, "Ahh... ")).slice(0, 2), [589, 590], "Hello there, I'm ...; Ahh... ...");
+  assert.equal((await heads("tracker", 4, NPC.TRACKER, "No I'm "))[2], 589, "No I'm ...!");
+  assert.equal((await heads("iorwerth", 11, NPC.IORWERTH, "Good day ", undefined, { bits: 1 << 15, items: [ITEM.BOOK] }))[1], 589, "Good day ... (8085 t3271, bc56 t5237)");
+});
+
+test("every named line uses the recorded speaker, words and head, including calm defaults", async (t) => {
+  const expected = {
+    "Arianwyn|Are you the human by the name [player name]?": 588,
+    "Koftik|Hello [player name]. How's things?": 567,
+    "Lord Iorwerth|Ahh... [player name]. Welcome to Tirannwn. I understand you've been sent here to rid us of that criminal Tyras. I offer my full support.": 590,
+    "Lord Iorwerth|Good day [player name]. Have you had any luck with that book?": 589,
+    "Lord Iorwerth|Good day [player name]. How may I help you now?": 588,
+    "Lord Iorwerth|[player name] how goes your search... Any luck hunting down that brigand?": 555,
+    "Morvran|Are you the human by the name of [player name]?": 592,
+    "player|Hello there, I'm [player name]. Your scouts said that I should come and see you.": 589,
+    "player|No I'm [player name]! Lord Iorwerth said you might be able to help me.": 589,
+  };
+  const lines = require("../plugins/quests/regicide/data/lines.json").lines;
+  assert.deepEqual(Object.fromEntries(Object.entries(lines).filter(([key]) => key.includes("[player name]"))), expected);
+  const seen = new Set();
+  for (const [where, stage, spawn, bits, items] of [
+    ["iorwerth", 3, NPC.IORWERTH], ["iorwerth", 5, NPC.IORWERTH], ["iorwerth", 10, NPC.IORWERTH],
+    ["iorwerth", 11, NPC.IORWERTH, 1 << 15, [ITEM.BOOK]], ["tracker", 4, NPC.TRACKER],
+    ["koftik", 15, NPC.KOFTIK], ["exit", 2, null, 2], ["road", 13, null, 0, [ITEM.IORWERTHS_MESSAGE]],
+  ]) {
+    const f = actor(t, where, { stage, spawn, bits, items });
+    const sender = f.player.getPacketSender(), send = sender.sendInterfaceAnimation.bind(sender);
+    let animation;
+    sender.sendInterfaceAnimation = (uid, anim) => { animation = typeof anim === "number" ? anim : anim.getId(); return send(uid, anim); };
+    if (spawn) await h.talk(f, f.npc);
+    else if (where === "exit") login(f);
+    else {
+      f.player.moveTo(new core.Location(2603, 3297, 0));
+      h.tick(f);
+      await h.dispatch(f, { type: "move", worldX: 2599, worldY: 3297, modifierFlags: 0, run: false });
+    }
+    for (let i = 0; i < 60; i++) {
+      const line = h.shown(f);
+      if (!line) { h.tick(f); continue; }
+      if (line.who === "menu") break;
+      const key = (line.who === "PLAYER" ? "player" : line.who) + "|" + line.text.replace(f.player.getDisplayName(), "[player name]");
+      if (key in expected) {
+        assert.equal(animation, expected[key], key);
+        seen.add(key);
+        if (!(stage === 3 && line.who === "PLAYER")) break;
+      }
+      await h.continueLine(f);
+    }
+  }
+  assert.deepEqual(seen, new Set(Object.keys(expected)));
 });
 
 test("without 10 Crafting Lathas's Yes is refused; 56 Agility is not needed to start (Wiki requirements)", async (t) => {
@@ -335,6 +398,26 @@ test("Arianwyn meets the player on the road, opens the letter and goes (t4686-t4
   await h.continueLine(f);
   h.ticks(f, 14);
   assert.equal(Array.from(core.World.getNpcs()).filter((npc) => npc && npc.getId() === NPC.ARIANWYN && npc.getOwner?.() === f.player).length, 0, "t4781: she has gone");
+});
+
+test("Talk-to on Arianwyn with the letter open goes on from it, and not from the start again (8085 t6124-t6125)", async (t) => {
+  const f = actor(t, "road", { stage: 13, items: [ITEM.IORWERTHS_MESSAGE] });
+  f.player.moveTo(new core.Location(2603, 3297, 0));
+  h.tick(f);
+  await h.dispatch(f, { type: "move", worldX: 2575, worldY: 3297, modifierFlags: 0, run: false });
+  for (let i = 0; i < 14 && !h.shown(f); i++) h.tick(f);
+  await until(f, "You show the message to the elf");
+  await h.continueLine(f);
+  h.ticks(f, 2);
+  assert.equal(f.player.getInterfaceId(), 463);
+  const from = f.said.length;
+  const her = Array.from(core.World.getNpcs()).find((npc) => npc && npc.getId() === NPC.ARIANWYN && npc.getOwner?.() === f.player);
+  await h.talk(f, her);
+  h.ticks(f, 6);
+  assert.equal(h.shown(f)?.text, "I had no idea! Why would the king do this?");
+  assert.ok(!f.said.slice(from).some((line) => /Are you the human/.test(line.text)), JSON.stringify(f.said.slice(from)));
+  await finish(f);
+  assert.equal(h.stage(f), 14);
 });
 
 // Audit of #7551: her line four ticks on checked the stage only, so a death or teleport while held opened it at the
@@ -566,7 +649,8 @@ test("a death before the catapult fires ends the shot: the bomb is back and a la
 
 test("a logout while the bribed guard is away gives the rabbit back, as he is back on login", async (t) => {
   const f = actor(t, "catapult", { stage: 11, items: [ITEM.RABBIT], spawn: NPC.LAZY_GUARD });
-  h.PM.emitCustomEvent("regicide:guard-bribed", { player: f.player });
+  await h.talk(f, f.npc);
+  await finish(f);
   h.ticks(f, 3);
   assert.equal(count(f, ITEM.RABBIT), 0);
   h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
@@ -608,4 +692,70 @@ test("the catapult guard before stage 11 has his camp talk, not the post-war lin
   assert.ok(f.said.some((line) => line.text === "I can see how that would be distracting."));
   assert.equal(count(f, ITEM.RABBIT), 1);
   assert.equal(bit(f, 3), 0);
+});
+
+/** Where one of the quest's items may be when its owner asks Iorwerth for another. */
+const PLACES = {
+  "in the bank": (f, id) => f.player.getBank(0).add(new core.Item(id, 1), false),
+  "on the ground": (f, id) => core.ItemOnGroundManager.registerLocation(f.player, new core.Item(id, 1), new core.Location(2210, 3255, 0), null),
+  "in a grave": (f, id) => {
+    const inventory = f.player.getInventory();
+    inventory.add(new core.Item(id, 1), false);
+    for (let n = 0; n < 3; n++) inventory.add(new core.Item(core.ItemIdentifiers.RUNE_PLATEBODY, 1), false); // kept in its place
+    f.player.setHitpoints(0);
+    f.player.appendDeath();
+    h.ticks(f, 15);
+    f.player.moveTo(new core.Location(2206, 3252, 0));
+    h.ticks(f, 2);
+  },
+};
+for (const [name, id, stage, given, bits] of [["pendant", ITEM.PENDANT, 5, /^Your scout refused/, 0], ["book", ITEM.BOOK, 11, /^I lost my copy/, 0],
+  ["scroll", ITEM.IORWERTHS_MESSAGE, 13, /I have lost the message/, 0]]) {
+  test(`Iorwerth gives another ${name} for a lost one, and none while the player still has it somewhere`, async (t) => {
+    const lost = actor(t, "iorwerth", { stage, bits, spawn: NPC.IORWERTH });
+    await h.talk(lost, lost.npc);
+    await finish(lost);
+    assert.ok(lost.said.some((line) => given.test(line.text)), JSON.stringify(lost.said));
+    assert.equal(count(lost, id), 1);
+    for (const [where, put] of Object.entries(PLACES)) {
+      const f = actor(t, "iorwerth", { stage, bits, spawn: NPC.IORWERTH });
+      put(f, id);
+      assert.equal(count(f, id), 0, where);
+      const from = f.said.length;
+      await h.talk(f, f.npc);
+      await finish(f);
+      assert.ok(f.said.length > from, `${where}: he answers`);
+      assert.ok(!f.said.slice(from).some((line) => given.test(line.text)), `${where}: ${JSON.stringify(f.said.slice(from))}`);
+      assert.equal(count(f, id), 0, `${where}: no second one`);
+    }
+    // A full pack: told so, nothing given or dropped, and the next talk gives it.
+    const full = actor(t, "iorwerth", { stage, bits, spawn: NPC.IORWERTH });
+    full.player.getInventory().add(new core.Item(1205, 28), false);
+    assert.equal(full.player.getInventory().getFreeSlots(), 0);
+    await h.talk(full, full.npc);
+    await finish(full);
+    assert.ok(full.said.some((line) => /don't have enough room for it/.test(line.text)), JSON.stringify(full.said));
+    assert.equal(count(full, id), 0);
+    assert.equal(core.ItemOnGroundManager.ownedBy(full.player.getUsername()).length, 0);
+    full.player.getInventory().delete(1205, 1);
+    await h.talk(full, full.npc);
+    await finish(full);
+    assert.equal(count(full, id), 1);
+  });
+}
+
+for (const replacement of [false, true]) test(`Lathas rejects a ${replacement ? "replacement" : "returned"} message and accepts a fresh talk`, async (t) => {
+  const f = actor(t, "lathas", { stage: 14, spawn: NPC.LATHAS, items: [ITEM.IORWERTHS_MESSAGE, ITEM.IORWERTHS_MESSAGE] });
+  await h.talk(f, f.npc);
+  assert.ok(h.shown(f));
+  await f.connection.dispatch([{ type: "inventory_move", from: 0, to: 8 }, { type: "inventory_move", from: replacement ? 1 : 8, to: 0 }]);
+  await h.continueLine(f);
+  h.ticks(f, 3);
+  assert.equal(h.shown(f), null);
+  assert.equal(h.stage(f), 14);
+  assert.equal(count(f, ITEM.IORWERTHS_MESSAGE), 2);
+  assert.ok(!f.said.some(({ text }) => text.startsWith("Anyway, I'll send word")));
+  await h.talk(f, f.npc);
+  await finish(f);
+  assert.equal(h.stage(f), 15);
 });

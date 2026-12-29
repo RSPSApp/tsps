@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Runecraft",
-  "note": "2026-12-28, branch fix/dark-altar-venerate: Venerate at the Arceuus Dark Altar plays human_pray (645) and synth 3423 and sets varbit busy (12393), and the dense essence blocks turn dark the next tick with the Prayer drain and Runecraft XP as busy is cleared (rsprox 3899, rev 235, world 367, ticks 5470-5471); before, the blocks changed at once with none of these. A player who walks up prays after the arrive delay, two ticks after the last step (same recording, last step on tick 5468); one already standing there prays at once. Without dense essence the altar answers in an item box showing a dense block, \"The Dark Altar ignores anyone who approaches it without bringing suitable essence for it to infest.\" (rsprox 1672, rev 226, world 481, ticks 422-423); before, nothing happened. Using a block on the altar takes the same route, arrive delay included (ours). Verification: see PR. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/Runecrafting.plugin.js",
-    "server/tests/dark-altar-world-poh-native.test.cjs"
-  ]
-}

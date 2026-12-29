@@ -7370,7 +7370,7 @@ export class OsrsClient {
     }
 
     private releaseMinimapImageUrl(url: string): void {
-        const textureCache = (this.renderer?.canvas as any)?.__textureCache;
+        const textureCache = (((this.renderer as any)?.getWidgetsGLCanvas?.() ?? this.renderer?.canvas) as any)?.__textureCache;
         if (textureCache && typeof textureCache.evictUrl === "function") {
             try {
                 textureCache.evictUrl(url);

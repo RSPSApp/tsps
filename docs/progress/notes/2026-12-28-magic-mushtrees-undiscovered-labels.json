@@ -1,0 +1,101 @@
+{
+  "item": "World, NPCs & transport/Magic mushtrees",
+  "note": "2026-12-28, Use at a listed Magic Mushtree unlocks it. Undiscovered destinations show Not yet found in 608.",
+  "implementedIn": [
+    "server/tests/magic-mushtrees-parity.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "add-world-definitions",
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "branch fix/magic-mushtrees-rsprox-parity",
+          "date": "2026-12-28"
+        },
+        "rsprox": [
+          {
+            "id": "rsprox.com:80a088344f3443b8a83f25b6a623ee8d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 504",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Use on Mushroom Meadow 30924 (3674,3871,0) at t9966 and arrival at Verdant Valley (3760,3758,0) at t9974."
+            ]
+          }
+        ],
+        "notes": "Rev 243 MapObjects confirms all four loc placements. CS2 2159–2161 binds keys 1–4. The recording shows 30924 at Mushroom Meadow and the Verdant Valley landing.",
+        "uncovered": [
+          "House on the Hill, Sticky Swamp and Mushroom Meadow landing tiles were not seen in the rev 242–243 public interface scan."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "handle-world-state-edge-cases",
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "branch fix/magic-mushtrees-rsprox-parity",
+          "date": "2026-12-28"
+        },
+        "rsprox": [
+          {
+            "id": "rsprox.com:80a088344f3443b8a83f25b6a623ee8d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 504",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Undiscovered trees 1 and 3 show \"<col=8f8f8f>1.</col> Not yet found\" and \"<col=8f8f8f>3.</col> Not yet found\" while discovered trees 2 and 4 show \"Verdant Valley\" and \"Mushroom Meadow\" (t9967, t16966)."
+            ]
+          },
+          {
+            "id": "rsprox.com:fbaa54ea908c4aa683981e972b6369d3",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 490",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Undiscovered trees 1 and 3 show \"Not yet found\" and discovered trees 2 and 4 show their names on open (t1053)."
+            ]
+          },
+          {
+            "id": "rsprox.com:832babad1e2b4c2d95c87d16d32050e7",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 515",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Undiscovered trees 1 and 3 show \"Not yet found\" and discovered trees 2 and 4 show their names on open (t1347)."
+            ]
+          },
+          {
+            "id": "rsprox.com:82ff82a5edc74a4eadcdd4629179d92a",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-03",
+            "worldActivity": "normal world 359",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Undiscovered trees 1 and 3 show \"Not yet found\" while discovered trees 2 and 4 show \"Verdant Valley\" and \"Mushroom Meadow\" (t2548, t23319)."
+            ]
+          }
+        ],
+        "notes": "Trees 1 and 3 display Not yet found while 2 and 4 show their names. Use unlocks a tree per the Wiki.",
+        "uncovered": [
+          "First discovery, its trigger and any discovery message were not seen in these opens.",
+          "Undiscovered-button refusal wording and relog persistence remain unverified."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

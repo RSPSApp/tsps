@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Sins of the Father",
-  "note": "2026-12-27, branch fix/lost-flail-medallion: a lost Ivandis flail or Drakan's medallion can be replaced while the quest is under way. Vertida's and Kael's options, the graveyard spawns' too, closed the chat with no answer; they now play A Taste of Hope's own talk: the flail for 20,000 coins (as rsprox 227/102 shows during the quest), the medallion free (Wiki). The same change stops an unanswered price question from swallowing the next dialogue choice. Verified by server/tests/sins-lost-flail-medallion.test.cjs. Not looked at in a running client. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/TasteOfHope.Quest.js"
-  ]
-}

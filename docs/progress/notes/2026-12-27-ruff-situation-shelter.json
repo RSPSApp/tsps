@@ -1,4 +1,0 @@
-{
-  "item": "Quests/A Ruff Situation",
-  "note": "2026-12-27, branch fix/ruff-situation-rsprox-parity: Corrected what the docs say of stage 105. Left at any of its nine lines, the talk after the third rescue does not stall the quest: the dog only gives her two reminder lines, and Talia starts the walk to the shelter again. No behaviour or status change."
-}

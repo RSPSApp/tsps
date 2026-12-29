@@ -1,7 +1,0 @@
-{
-  "item": "Quests/A Night at the Theatre",
-  "note": "2026-12-26, branch fix/quest-reward-scrolls: the completion scroll shows 4 Antique Lamps after the quest points, as live (rsprox 226/1695 tick 11112, normal world; the leagues-v recording 227/101 tick 27498 matches); it showed only the points (the same unread `rewardLines` field as While Guthix Sleeps). Verified by server/tests/quest-scroll-reward-order.test.cjs. Not tested in game.",
-  "implementedIn": [
-    "server/tests/quest-scroll-reward-order.test.cjs"
-  ]
-}

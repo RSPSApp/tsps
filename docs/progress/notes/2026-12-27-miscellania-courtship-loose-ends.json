@@ -1,8 +1,0 @@
-{
-  "item": "Quests/Throne of Miscellania",
-  "note": "2026-12-27, branch fix/miscellania-courtship-loose-ends: King Vargas changes the heir with the player's \"Yes, Your Majesty.\" and no longer as the other heir is named, so \"No, I changed my mind.\" or leaving the talk keeps the trust and the courtship. A ring talk left open ends as another talk begins: it no longer swallows the first answer of the next talk with Prince Brand, or takes a later \"Yes\" for the proposal. An heir who has the ring and says yes to \"will you marry me?\" is now engaged when asked later in the quest or after it too. Queen Sigrid's other treaty comes as her \"How silly of you. I'll make you another.\" is continued, on the ground for a full pack, without a message of ours. Source: the Wiki's Transcript:Throne of Miscellania, revision 15263296; no recording of an ordinary world shows these. Verified by server/tests/throne-of-miscellania-loose-ends.test.cjs. Prince Brand's anthem and the other items still aren't dropped for a full pack. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/quests/quests/ThroneOfMiscellania.Quest.js",
-    "server/tests/throne-of-miscellania-loose-ends.test.cjs"
-  ]
-}

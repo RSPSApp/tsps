@@ -233,6 +233,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     ObjectIdentifiers.ROPE_BRIDGE_11, // 21315
   ]);
   const EAST_CAVE = ObjectIdentifiers.CAVE_30; // 21584
+  const IZSO_BELL = ObjectIdentifiers.BELL_3; // 21394, on Jatizso's upper floor
   const WEST_CAVE = ObjectIdentifiers.CAVE_31; // 21585
   const MIDDLE_CAVE = ObjectIdentifiers.CAVE_32; // 21586
 
@@ -2067,6 +2068,15 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     if (objectId === SPINNING_WHEEL) {
       spinYakHair(event);
     }
+    if (objectId === IZSO_BELL && objectOption(event) === "Ring-bell") {
+      // Ringing the warning bell (rsprox 3027 t5180, the tick after the click): everyone ignores it.
+      // No animation or spotanim accompanies it in the capture. The bell is not quest content
+      // (Wiki infobox: Quest: No), so ringing it at any stage says the same.
+      event.handled = true;
+      const { player } = event;
+      player.sendMessage("You ring the warning bell, but everyone ignores it!");
+      player.getPacketSender().sendSoundEffect(3385, 1, 0, 0);
+    }
   }
 
   // ==========================================================================
@@ -2291,7 +2301,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   api.persistAttribute(TROLL_KILLS_ATTRIBUTE);
   api.persistAttribute(HEAD_GIVEN_ATTRIBUTE, 0);
   api.persistAttribute(COMBAT_XP_ATTRIBUTE, 0);
-  const caveEntry = createCaveEntry(api, { trollKills, isOver: (player) => stageOf(player) > STAGE_CHAMPION, onSeen: publishStage,
+  const caveEntry = createCaveEntry(api, { trollKills, isOver: (player) => stageOf(player) > STAGE_CHAMPION, isComplete: (player) => quest.isComplete(player), onSeen: publishStage,
     onOpen: (player) => player.getPacketSender().sendVarbit(VARBIT_TASK, TROLLS_TO_KILL) });
 
   const jesterShow = createPerformance(api, { onSuccess: performed });

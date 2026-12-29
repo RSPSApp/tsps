@@ -69,6 +69,25 @@ function openAir({ getFlag, hasFloor }) {
   };
 }
 
+/** How many goals' least costs are kept (createAreas' `leastTo`); how far beside its origin a transport is worked from. */
+const LEASTS_KEPT = 64;
+const BESIDE = 2;
+const fold = (y) => (y >= UNDERGROUND_DY ? y - UNDERGROUND_DY : y);
+const pointBox = (x, y) => ({ minX: x, maxX: x, minY: y, maxY: y });
+const around = (box, x, y) => ({ minX: Math.min(box.minX, x), maxX: Math.max(box.maxX, x), minY: Math.min(box.minY, y), maxY: Math.max(box.maxY, y) });
+const gap = (a0, a1, b0, b1) => Math.max(0, b0 - a1, a0 - b1);
+/**
+ * The least two stretches of Y lie apart when a whole number of maps (6400 tiles: the surface, the underground under it) may be taken off.
+ * The same on either side of every map's edge: one step never changes it by more than a tile, which the search counts on.
+ */
+const mapGap = (a0, a1, b0, b1) => {
+  const low = b0 - a1, high = b1 - a0;
+  const over = ((low % UNDERGROUND_DY) + UNDERGROUND_DY) % UNDERGROUND_DY; // how far the least of their differences is past a whole map
+  return over === 0 || over + high - low >= UNDERGROUND_DY ? 0 : Math.min(over, UNDERGROUND_DY - over - (high - low));
+};
+/** The tiles between two boxes, one underground counted where it lies under the surface if that is nearer. */
+const apart = (a, b) => Math.max(gap(a.minX, a.maxX, b.minX, b.maxX), mapGap(a.minY, a.maxY, b.minY, b.maxY));
+
 /** Binary min-heap of [cost, tileKey]. */
 class Heap {
   constructor() { this.items = []; }
@@ -263,6 +282,64 @@ function createAreas({ getFlag, transports = [], doorAt = () => null, approaches
     return a;
   };
 
+  // The transports that cost less than the tiles they pass over (boats, gliders, a cave to elsewhere), those between the same two areas
+  // taken together: the box they start in, the box they land in and the least cost.
+  let jumpGroups = null;
+  const jumps = () => {
+    if (jumpGroups) return jumpGroups;
+    const groups = new Map();
+    for (const row of transports) {
+      const [fx, fy, fz] = row.from, [tx, ty, tz] = row.to;
+      const cost = Math.max(1, row.ticks ?? Math.max(Math.abs(fx - tx), Math.abs(fold(fy) - fold(ty))));
+      if (cost >= apart(pointBox(fx, fy), pointBox(tx, ty))) continue;
+      const k = areaKey(fx, fy, fz) + ">" + areaKey(tx, ty, tz);
+      const group = groups.get(k) ?? { from: pointBox(fx, fy), to: pointBox(tx, ty), cost };
+      groups.set(k, { from: around(group.from, fx, fy), to: around(group.to, tx, ty), cost: Math.min(group.cost, cost) });
+    }
+    // A row whose origin is a blocked loc is worked from beside it.
+    jumpGroups = [...groups.values()].map(({ from: { minX, maxX, minY, maxY }, ...rest }) =>
+      ({ ...rest, from: { minX: minX - BESIDE, maxX: maxX + BESIDE, minY: minY - BESIDE, maxY: maxY + BESIDE } }));
+    return jumpGroups;
+  };
+
+  /**
+   * The least a way from (x, y) to `goal` can cost: the tiles between them, or those to a jump and the least from where it lands. Without
+   * the jumps the search took the first boat it came to for the best (Rellekka to Neitiznot by way of Jatizso, 241 for 63): the walk to
+   * the next one seemed to cost more than the whole way round. Which jumps the player may use is left out: it can only be more.
+   */
+  const leasts = new Map();
+  const leastTo = (goal) => {
+    const k = key(goal.x, goal.y, goal.z), end = pointBox(goal.x, goal.y);
+    let kept = leasts.get(k);
+    // `kept` goes from the least cost up.
+    const least = (box) => {
+      let cost = apart(box, end);
+      for (const jump of kept) {
+        if (jump.cost >= cost) break;
+        cost = Math.min(cost, jump.cost + apart(box, jump.from));
+      }
+      return cost;
+    };
+    if (!kept) {
+      kept = [];
+      const open = jumps().map((jump) => ({ jump, cost: jump.cost + apart(jump.to, end) }));
+      while (open.length) {
+        let next = 0;
+        for (let i = 1; i < open.length; i++) if (open[i].cost < open[next].cost) next = i;
+        const { jump: { from }, cost } = open[next];
+        open[next] = open[open.length - 1];
+        open.pop();
+        // No nearer than without it, from anywhere: most of them, for any one goal.
+        if (cost >= least(from) + Math.max(from.maxX - from.minX, from.maxY - from.minY)) continue;
+        kept.push({ from, cost });
+        for (const other of open) other.cost = Math.min(other.cost, other.jump.cost + apart(other.jump.to, from) + cost);
+      }
+      if (leasts.size >= LEASTS_KEPT) leasts.delete(leasts.keys().next().value);
+      leasts.set(k, kept);
+    }
+    return (x, y) => least(pointBox(x, y));
+  };
+
   /**
    * The coarse route from `from` to within `goalReach` of `to`: A* over the areas' nodes, the start and goal joined by walking inside
    * their areas, transports only when `usable(transport)`. A generator (yields every `slice` nodes), returning
@@ -334,8 +411,16 @@ function createAreas({ getFlag, transports = [], doorAt = () => null, approaches
     let best = null;
     const direct = toEnd.get(fromKey);
     if (direct) best = { cost: direct.cost, node: null, end: direct.end };
-    const fold = (y) => (y >= UNDERGROUND_DY ? y - UNDERGROUND_DY : y);
-    const h = (k) => { const n = unkey(k); return Math.max(0, Math.max(Math.abs(n.x - to.x), Math.min(Math.abs(n.y - to.y), Math.abs(fold(n.y) - fold(to.y)))) - goalReach); };
+    const least = leastTo(to);
+    const estimates = new Map();
+    const h = (k) => {
+      let estimate = estimates.get(k);
+      if (estimate === undefined) {
+        const n = unkey(k);
+        estimates.set(k, estimate = Math.max(0, least(n.x, n.y) - goalReach));
+      }
+      return estimate;
+    };
     const g = new Map(), parent = new Map(), viaOf = new Map(), closed = new Set();
     const heap = new Heap();
     for (const k of startArea.nodes.keys()) {

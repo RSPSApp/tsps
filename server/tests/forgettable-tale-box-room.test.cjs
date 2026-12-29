@@ -89,6 +89,8 @@ test("harvesting the kelda hops with a full inventory leaves them on the patch",
 test("dialogue hand-outs with a full inventory go to the floor, not nowhere", (t) => {
   const p = talePlayer(t, 9052);
   QuestRuntime.questNamed("Forgettable Tale...").setStage(p, 8);
+  p.setAttribute("quest.forgettable_tale.letter", 1); // delivered
+  p.setAttribute("quest.forgettable_tale.seeds", 1); // and lost
   const inv = fillInventory(p);
   const registered = [];
   const ground = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager").ItemOnGroundManager;

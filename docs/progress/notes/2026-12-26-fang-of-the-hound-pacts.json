@@ -1,9 +1,0 @@
-{
-  "item": "Leagues/Demonic Pacts",
-  "note": "2026-12-26, branch fix/echo-kbd. The Fang of the hound's Flames of Cerberus counts as a fire cast for the pact that burns up to 6% of maximum Hitpoints for double that in damage, and the fire burn pact's bounces show the Flames on each target they hit. The Wiki (https://oldschool.runescape.wiki/w/Fang_of_the_hound) says the effect benefits from pacts without naming them, so counting it as a cast is an interpretation. Tested in server/tests/league-pacts-magic.test.cjs. Existing task statuses are unchanged.",
-  "implementedIn": [
-    "server/plugins/items/FangOfTheHound.plugin.js",
-    "server/plugins/modes/leaguepacts/Magic.LeaguePacts.js",
-    "server/tests/league-pacts-magic.test.cjs"
-  ]
-}

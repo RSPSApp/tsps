@@ -65,6 +65,9 @@ wording the Wiki leaves out.
   follow, as that page says, and speaks with its own head. Ours: with another pet or a quest's companion (Zanik) following it stays carried.
 - **Milk and sardine (ticks 449-480):** `human_pickupfloor`, the item goes, and a tick later the
   stage moves (and the empty bucket comes back) with Fluffs' "Mew!" overhead. No chat message.
+  The empty bucket uses the quest runtime's safe item delivery: if the backpack fills before
+  that tick, it is placed under the player instead. This is the project's item-conservation rule;
+  a recorded full-backpack hand-over has not established live OSRS's overflow behaviour.
 - **Seasoning the sardine:** doogle leaves on a raw sardine is the message box "You rub the doogle leaves
   over the sardine." Both items stay until it is continued; then the leaves go, the seasoned sardine takes
   the raw one's slot and the chat says "Nothing interesting happens." (rsprox.com, normal worlds, revision

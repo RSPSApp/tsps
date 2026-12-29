@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Throne of Miscellania",
-  "note": "2026-12-26, branch fix/throne-of-miscellania-rsprox-parity: Ghrim's corrected anthem and Queen Sigrid's treaty come as the last box of their talk is continued (rsprox.com recording f239706f20b8484bb5f80e85bd0a026c (rev 243, normal world 459, 2026-12-20), ticks 1775 and 1934), Derrik's nib and the king's pen with the line that says so (2160, 2257, with sound 1856). The client has stage 60 with Ghrim's line (1759); it is saved with the item, so a player who leaves the talk before its close has neither and can have it again (ours: no public recording). A treaty lost during the king's talk ends it at stage 70. Verified by server/tests/throne-of-miscellania-capture.test.cjs."
-}

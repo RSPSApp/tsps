@@ -1,5 +1,0 @@
-{
-  "item": "Bosses/Callisto",
-  "note": "2026-12-28, PR #10469: leaving a Wilderness boss's lair never lands the player on (3360, 10297), a tile of the Escape Caves' northern landing area that is open but walled in on every side. About one exit in five to that area (one in fifteen of all exits from these lairs) ended there. The rule rests on the tile's collision in the map; no recording shows it. Verified by server/tests/wilderness-bosses.test.cjs. Task statuses unchanged.",
-  "implementedIn": ["server/tests/wilderness-bosses.test.cjs"]
-}

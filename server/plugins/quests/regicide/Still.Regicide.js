@@ -29,7 +29,10 @@
  * coal ("You don't have any coal."), closing early keeping the tar in the still (Operate reopens it) and
  * losing the progress, and progress kept nowhere across a logout.
  */
+const { staying } = require("../../world/Landing");
+
 const GROUP = 286;
+const MAIN_TARGET = (161 << 16) | 16;
 const VARP_SETTINGS = 331;
 const VARP_TOTAL = 330;
 const RESET = 0x24002001;
@@ -82,6 +85,7 @@ function register(api, common, { random = Math.random } = {}) {
     still.open = true;
     send(player, still);
     player.getPacketSender().sendInterface(GROUP);
+    still.mount = player.getPacketSender().getSubInterfaceAt(MAIN_TARGET);
     const token = ++still.token;
     const tick = () => {
       if (!still.open || still.token !== token || still.done) return;
@@ -89,6 +93,16 @@ function register(api, common, { random = Math.random } = {}) {
       if (!still.done || still.total < DONE) common.later(player, UPDATE_TICKS, tick);
     };
     common.later(player, UPDATE_TICKS, tick);
+    // Ours: a player moved away from it with the window up has it closed, and a window put in its place without a word to it
+    // closes it as well.
+    const here = staying(player);
+    const watch = () => common.later(player, 1, () => {
+      if (!still.open || still.token !== token) return;
+      if (!mounted(player, still)) return leave(player, still, false);
+      if (here()) return watch();
+      closeStill(player, still);
+    });
+    watch();
   }
 
   function fail(player, still) {
@@ -130,16 +144,26 @@ function register(api, common, { random = Math.random } = {}) {
     common.sound(player, still.valve === VALVE.CONTROLLED ? SOUND.mid_pressure : SOUND.low_pressure);
   }
 
+  function mounted(player, still) {
+    return still.mount?.groupId === GROUP && player.getPacketSender().getSubInterfaceAt(MAIN_TARGET) === still.mount;
+  }
+
+  function closeStill(player, still) {
+    const sender = player.getPacketSender();
+    if (!mounted(player, still) || !sender.closeSubInterfaceMount(still.mount)) return;
+    if (player.getInterfaceId() === GROUP && !sender.getSubInterfaceAt(MAIN_TARGET)) player.setInterfaceId(-1);
+    if (still.open) leave(player, still);
+  }
+
   function button(event) {
     const { player } = event;
     const still = player && stills.get(player);
     if (!still?.open) return;
     const child = (event.buttonId ?? event.componentId ?? 0) & 0xffff;
     event.handled = true;
-    if (still.done) {
-      if (child === BUTTON.CLOSE) player.getPacketSender().sendInterfaceRemoval();
-      return;
-    }
+    if (!mounted(player, still)) return;
+    if (child === BUTTON.CLOSE) return closeStill(player, still);
+    if (still.done) return;
     switch (child) {
       case BUTTON.PRESSURE_DOWN: case BUTTON.PRESSURE_UP: case BUTTON.TAR_DOWN: case BUTTON.TAR_UP: {
         const field = child <= BUTTON.PRESSURE_UP ? "valve" : "tar";
@@ -157,9 +181,6 @@ function register(api, common, { random = Math.random } = {}) {
         still.fuel += FUEL_PER_COAL;
         if (still.heat > MAX) fail(player, still);
         return;
-      case BUTTON.CLOSE:
-        player.getPacketSender().sendInterfaceRemoval();
-        return;
       default:
     }
   }
@@ -167,7 +188,10 @@ function register(api, common, { random = Math.random } = {}) {
   function closed({ player, interfaceId }) {
     if (!player || interfaceId !== GROUP) return;
     const still = stills.get(player);
-    if (!still?.open) return;
+    if (still?.open) leave(player, still);
+  }
+  /** `box`: whether the naphtha's may come, with nothing in the window's place. */
+  function leave(player, still, box = true) {
     still.open = false;
     // A full bar counts even in the tick or two before the run marks itself done (t2785: full; closed at t2804).
     if (!still.done && still.total < DONE) {
@@ -186,13 +210,13 @@ function register(api, common, { random = Math.random } = {}) {
       common.take(player, ITEM.BARREL);
     }
     common.sound(player, SOUND.pressure_off);
-    common.itemBox(player, ITEM.BARREL_NAPHTHA, "You get a barrel of naphtha from the still.");
+    if (box && common.guard.clear(player)) common.itemBox(player, ITEM.BARREL_NAPHTHA, "You get a barrel of naphtha from the still.");
   }
 
-  function fill(player) {
+  function fill(player, slot) {
+    if (!common.takeFrom(player, slot, ITEM.BARREL_TAR)) return;
     common.setFlag(player, "HAD_TAR");
     common.message(player, "You add the coal tar to the still.");
-    common.take(player, ITEM.BARREL_TAR);
     common.give(player, ITEM.BARREL);
     open(player);
   }
@@ -209,7 +233,7 @@ function register(api, common, { random = Math.random } = {}) {
     if (!player || objectId !== LOC.STILL || itemId !== ITEM.BARREL_TAR) return;
     event.handled = true;
     if (common.flag(player, "HAD_TAR")) return open(player);
-    fill(player);
+    if (common.clicked(event)) fill(player, event.itemSlot);
   }
 
   api.onObjectInteraction(objectInteraction);

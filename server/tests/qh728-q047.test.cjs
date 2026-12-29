@@ -207,9 +207,10 @@ test('Garden stage 0 -> 40: start hook, list, Ring of Charos and diplomacy test'
   assert.equal(h.quest.getStage(p), 0);
   assert.equal(h.variant(p, N.QUEEN_ELLAMARIA), 'starting-off-talking-to-ellamaria');
   (h.events['npc-dialogue:hook'] ?? []).forEach(fn => fn({ player: p, npcId: N.QUEEN_ELLAMARIA, hook: START_HOOK }));
-  assert.equal(h.quest.getStage(p), 10, 'accepting starts the quest');
-  assert.equal(h.variant(p, N.QUEEN_ELLAMARIA), 'starting-off-talking-to-queen-ellamaria-again');
+  assert.equal(h.quest.getStage(p), 0, 'the hook precedes the room check');
   h.action(p, N.QUEEN_ELLAMARIA, 'm-VVpe');
+  assert.equal(h.quest.getStage(p), 10, 'the List handover starts the quest');
+  assert.equal(h.variant(p, N.QUEEN_ELLAMARIA), 'starting-off-talking-to-queen-ellamaria-again');
   assert.equal(p.inventory.getAmount(I.LIST), 1, 'list 6479');
 
   h.condition(p, 'vIsD1i', N.WISE_OLD_MAN);

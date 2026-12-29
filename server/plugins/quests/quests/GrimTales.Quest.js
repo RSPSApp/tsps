@@ -1476,6 +1476,18 @@ module.exports = function registerGrimTalesQuest(api) {
     if (objectId === DRAIN_PIPE_OBJECT_ID) {
       if (event.clickType === 3) {
         if (beardHangs(player)) climbBeard(event);
+        else if (quest.isComplete(player)) {
+          // After the quest Rupert is gone and the beard with him: the rusty pipe takes no climb
+          // (rsprox 3243 t1178, the click's own tick; grim_quest 60, grim_beard_climb 4 at login).
+          event.handled = true;
+          api.core.StatementDialogue.send(player, "The drain pipe is much too old and rusty to climb. You decide not to risk using it.");
+        }
+        return;
+      }
+      if (quest.isComplete(player)) {
+        // After the quest there is nobody to talk to (rsprox 3243: click t1117, line t1119).
+        event.handled = true;
+        player.sendMessage("You talk into the drain pipe. You feel a bit silly.");
         return;
       }
       talkIntoPipe(event);

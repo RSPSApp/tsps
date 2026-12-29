@@ -1,8 +1,0 @@
-{
-  "item": "Skills/Construction",
-  "note": "2026-12-28, branch fix/league-hall-globe-and-rugs: Inspect on the League hall's League statue, ornate League statue and Trailblazer globe plays the look and shows live's box, and Spin-globe turns the globe with \"Oh... It spins!\". Source: rsprox 229/701 ticks 248, 542, 640 and 852. The Trailblazer and Raging Echoes rugs were built already. Verified by server/tests/construction-league-hall.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/skills/construction/LeagueHall.Construction.js",
-    "server/tests/construction-league-hall.test.cjs"
-  ]
-}

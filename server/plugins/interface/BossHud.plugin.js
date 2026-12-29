@@ -18,6 +18,8 @@
  *   Set clearContainer to empty the container when the hide completes. With `npcId` it does
  *   nothing unless the HUD still shows that npc (a late hide never takes another boss's HUD).
  * - "boss-hud:reset" { player } - hides it and empties its container (the Doom's delve change).
+ *   Pass the same scope object to repeat a reset only while no new bar has taken over.
+ *   The initial reset can also clearValues. A repeat only resets the display.
  * - "boss-hud:extra" { player, current, maximum, colours?, hidden? } - the second bar under the
  *   first (rev 241, hpbar_hud_show_extra_bar): the Smorks under Bork, Ocellus' first phase. Live
  *   sets varp 5991, varbits 16570/16571 (current, maximum), colours on 303:24-26 and runs 10152
@@ -191,11 +193,16 @@ function hideHud({ player, npcId, fade = true, afterTicks = HIDE_AFTER_TICKS, cl
   })());
 }
 
-function resetHud({ player }) {
+function resetHud({ player, scope, clearValues = false }) {
   if (!player) return;
   const state = stateOf(player);
-  unwatch(player, state);
-  state.mode = null;
+  if (scope && scope.generation != null && scope.generation !== state.generation) return;
+  if (scope) scope.generation = ++state.generation;
+  if (clearValues) clear(player, false);
+  else {
+    unwatch(player, state);
+    state.mode = null;
+  }
   const sender = player.getPacketSender();
   sender.sendInterfaceDisplayState(HP, true);
   sender.sendInterfaceScript(CLEAR_SCRIPT, [CONTAINER]);

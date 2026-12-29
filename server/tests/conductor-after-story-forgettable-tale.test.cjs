@@ -36,7 +36,7 @@ test("the stage after the meeting is overheard is 105 while the scene plays and 
     assert.equal(h.stage(f), EAVESDROPPED);
     assert.equal(sent(), 105, "the scene begins");
   });
-  assert.ok(said.some((line) => /Pesky human, huh/.test(line)), JSON.stringify(said));
+  assert.ok(said.some((line) => /Pesky human huh/.test(line)), JSON.stringify(said));
   h.ticks(f, 2);
   assert.equal(sent(), 110, "the scene is over");
   assert.deepEqual([...new Set(f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === STAGE).map((c) => c.args[1]).filter((v) => v >= 105))], [105, 110], "105 as it begins, 110 only once, after the closing line");

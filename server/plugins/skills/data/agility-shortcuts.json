@@ -2384,11 +2384,13 @@
       "between": {
         "ends": [[2900,3680,0],[2903,3680,0]],
         "cross": [
+          {"sound":2454,"loops":4,"delay":10},
           {"move":"to","anim":"CLIMB_ROCKS","speed":[0,60]},
           {"anim":-1}
         ]
       },
       "fail": {"low":170,"high":253,"cross":true,"hit":[1,4]},
+      "note": "climb sound 2454 loops 4 (rsprox 3, rev 223, tick 22)",
       "unverified": "the failure's damage (no capture)"
     },
     {
@@ -2400,11 +2402,13 @@
       "between": {
         "ends": [[2900,3680,0],[2903,3680,0]],
         "cross": [
+          {"sound":2454,"loops":4,"delay":10},
           {"move":"to","anim":"CLIMB_ROCKS","speed":[0,60]},
           {"anim":-1}
         ]
       },
       "fail": {"low":170,"high":253,"cross":true,"hit":[1,4]},
+      "note": "climb sound 2454 loops 4 (rsprox 3, rev 223, tick 22)",
       "unverified": "the failure's damage (no capture)"
     },
     {
@@ -2706,7 +2710,7 @@
       "object": 27985,
       "at": [1751,3854,0],
       "level": 69,
-      "refuse": "You can't use that from here!"
+      "refuse": "There is absolutely no way that you could climb up a slope like that."
     },
     {
       "name": "Stepping stones (Hosidius)",

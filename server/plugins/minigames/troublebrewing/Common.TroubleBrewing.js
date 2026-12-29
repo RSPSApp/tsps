@@ -59,7 +59,7 @@ const FLOWERS = {
 /**
  * The two rooms are the halves of one building between the doors: talking to San Fan / Fancy Dan / Honest Jimmy
  * enters one (Wiki), and its door is the way out. The blue spawn is recorded (rsprox 1849 tick 399); the red one
- * is its mirror image, as no recording shows it.
+ * is its mirror image, as no recording of it was found.
  */
 const WAITING = {
   red: { spawn: [3805, 3016, 0], bounds: { minX: 3803, maxX: 3812, minY: 3010, maxY: 3019 }, door: "3802,3015,0" },

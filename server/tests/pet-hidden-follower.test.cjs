@@ -100,6 +100,15 @@ test("Nomad's camp beside the waiting area shows the pet", async (t) => {
   assert.equal(hiddenLines(f), 0);
 });
 
+test("the ground beside Trouble Brewing's waiting rooms shows the pet", async (t) => {
+  const f = actor(t), n = await follower(f);
+  for (const at of [[3802, 3013, 0], [3824, 3013, 0]]) {
+    go(f, n, at);
+    assert.equal(n.isVisible(), true, String(at));
+  }
+  assert.equal(hiddenLines(f), 0);
+});
+
 test("a sea pet stays in sight under water, and Chaos Elemental Jr. alone on the trawler", async (t) => {
   const f = actor(t), n = await follower(f, itemOf("PET_CHAOS_ELEMENTAL"));
   go(f, n, PLACES["Coral Nurseries"]);

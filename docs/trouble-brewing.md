@@ -8,7 +8,7 @@ The two rooms are the halves of the building south of the lobby: Fancy Dan's red
 blue one in the east (x 3813-3822), both y 3010-3019, each with a door on its outer wall.
 
 - Joining the blue team puts the player on 3820,3016 (rsprox recording 1849 tick 399, by Honest Jimmy's Join-Team).
-- Ours: the red team's tile is the mirror image, 3805,3016. No recording shows it.
+- Ours: the red team's tile is the mirror image, 3805,3016. No recording of it was found.
 - Ours: the door gives up the place and leads to the lobby at 3812,3027.
 - A player saved in a room by a server stop has lost their place, so a login there puts them in the lobby too.
 

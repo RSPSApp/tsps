@@ -352,7 +352,7 @@
       "batch": {
         "SMITHING": ["smelt", "smith", "cannonballs"],
         "CRAFTING": ["leather", "glassblowing", "gems", "pottery", "battlestaves", "spinning"],
-        "FLETCHING": ["logs", "shields", "chisel", "boltTips"]
+        "FLETCHING": ["logs", "shields", "chisel", "carvedBolts", "boltTips"]
       }
     },
     "unchainedTalent": {

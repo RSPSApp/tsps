@@ -209,7 +209,7 @@ test("The Craftsman: the Wiki's activities all at once, through Smithing's own s
   equip(player, F.rumpleBowString, F.dragonOnABit, F.imcandosApprentice);
   for (const [skill, kind] of [["SMITHING", "smelt"], ["SMITHING", "smith"], ["SMITHING", "cannonballs"], ["CRAFTING", "leather"],
     ["CRAFTING", "glassblowing"], ["CRAFTING", "gems"], ["CRAFTING", "pottery"], ["CRAFTING", "battlestaves"], ["CRAFTING", "spinning"],
-    ["FLETCHING", "logs"], ["FLETCHING", "chisel"], ["FLETCHING", fletchingGroup("SAPPHIRE_BOLT_TIPS")]]) {
+    ["FLETCHING", "logs"], ["FLETCHING", "chisel"], ["FLETCHING", fletchingGroup("KEBBIT_BOLTS")], ["FLETCHING", fletchingGroup("SAPPHIRE_BOLT_TIPS")]]) {
     assert.equal(actions(player, skill, kind), 28, `${skill} ${kind}`);
   }
   for (const [skill, kind] of [["CRAFTING", "jewellery"], ["CRAFTING", "weaving"], ["FLETCHING", "arrows"], ["COOKING", "cook"]]) {

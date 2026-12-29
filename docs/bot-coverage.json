@@ -15,8 +15,8 @@
         "server/tests/boss-fighter-bosses.test.cjs"
       ],
       "live": {
-        "date": "2026-12-25",
-        "result": "Expert bot from Edgeville through the Abyss: 2 kills on the first trip without a death, home when its food ran out, restocked, back in and a third kill. An earlier run failed (no kill on its first trip): it arrived with no run energy and could not get round the lungs in time; fixed with stamina potions and run kept on."
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Edgeville through the Abyss: 4 kills on its first trip without a death, then home when supplies ran low."
       },
       "notes": "Seeded fights: expert 20 of 20, also from a tired start; average 9 of 20; learner 0 of 20 (its bow cannot stun the Sire in time). It stuns the Sire, kills the four lungs, fights the second phase from beside it, runs from the explosion and stays off miasma and awake tentacles. Needs an abyssal demon or Sire task. Uses the north-west chamber, the next one when it is taken."
     },
@@ -34,8 +34,8 @@
         "server/tests/boss-fighter-bosses.test.cjs"
       ],
       "live": {
-        "date": "2026-12-25",
-        "result": "Expert bot from Mount Karuulm's bank: 3 kills on the first trip without a death, home when supplies ran low, restocked, back in and a fourth kill."
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Mount Karuulm's bank: 3 kills in a row on its first trip without a death."
       },
       "notes": "Seeded fights: expert 30 of 30, average 29 of 30, learner 0 of 10 (its rune crossbow is too slow). It leads the Hydra over each phase's vent, prays for the next style before the attack, and stays off poison, currents and fire. A death's items at Orrvor quo Maten are not collected by the bot: he is an NPC, and the retrieval rule clicks objects; the plan restores the kit."
     },
@@ -72,8 +72,8 @@
         "server/tests/boss-fighter-bosses.test.cjs"
       ],
       "live": {
-        "date": "2026-12-25",
-        "result": "From Canifis by the spider cave on the worktree server, five bots: all four expert bots and the average one killed Araxxor on their first trip, banked and came back; two experts had a second kill within 20 minutes and one died on a later kill. Loot of harvested corpses was in their banks. (Afterwards the bot was made to wait by a corpse that is yet to appear, tested headless.)"
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Canifis through the spider cave: a kill on each of two trips, home for supplies in between, no death."
       },
       "notes": "Headless: expert 39 of 40, average 26 of 30, learner 0 of 30 (a 92 Slayer boss). Needs an araxyte or spider task, which the kits set."
     },
@@ -117,8 +117,8 @@
         "server/tests/boss-fighter-bosses.test.cjs"
       ],
       "live": {
-        "date": "2026-12-25",
-        "result": "Four bots walked from Falador through Taverley Dungeon and spread over her three rooms: two experts made 6 and 7 kills in a row on their first trip, the average bot 4 with a restock at Falador and the walk back in between, the learner died."
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Falador through Taverley Dungeon: 6 kills in a row, home for supplies, then 2 more, no death."
       },
       "notes": "Expert 10/10 and average 16/16 headless, learner 0/12 (its fights are too slow for the food it carries). Her three souls are prayed against in turn (row), the fire wall is passed by its Quick Pass option, and a room where someone else is fighting is left for the next one (rooms). Needs 80 Agility for the way from Taverley Dungeon and a hellhound task."
     },
@@ -219,8 +219,8 @@
         "server/tests/boss-fighter-bosses.test.cjs"
       ],
       "live": {
-        "date": "2026-12-25",
-        "result": "Two bots from the Neitiznot bank by boat and through the Waterbirth dungeon: the expert killed ten kings on its first trip, went home for supplies and came back for more; the average one killed four, went home and set out again (it died twice)."
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Neitiznot by boat and through the Waterbirth dungeon: 4 kings, among them each of the three, before it ran out of food and died; it went back and killed another."
       },
       "notes": "All three kings in one trip (squad, in the order Supreme, Prime, Rex), each in its weapon. Expert 20/20 (three kings), average 18/20, learner 0/20. Kits have sailed with Jarvald before (varbit dag_island_quick_travel)."
     },
@@ -271,10 +271,10 @@
         "server/tests/boss-fighter-bosses.test.cjs"
       ],
       "live": {
-        "date": "2026-12-24",
-        "result": "On a local server a plan bot fought the Gemstone Crab until it burrowed, mined its shell for three gems and was fighting the next one"
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Tal Teklan: outlasted the crab until it burrowed and went on to the next mine."
       },
-      "notes": "Expert 10 of 10, average and learner 8 of 8. The crab cannot be killed: a win is outlasting it and mining the shell. Following it to the next mine by the cave and banking the gems are covered by the trip test, not seen live."
+      "notes": "Expert 10 of 10, average and learner 8 of 8. The crab cannot be killed: a win is outlasting it and mining the shell. Banking the gems is covered by the trip test, not seen live."
     },
     {
       "id": "giant-mole",
@@ -316,8 +316,8 @@
         "server/tests/boss-fighter-bosses.test.cjs"
       ],
       "live": {
-        "date": "2026-12-25",
-        "result": "On a local server an expert plan bot walked from Canifis up the Slayer Tower, beat the Grotesque Guardians twice in a row, banked and went back to the roof; an average one beat them too, and three learners that died emptied the magical chest and went back up"
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Canifis up the Slayer Tower: 2 kills in a row, then out of food; no death seen."
       },
       "notes": "Expert 20 of 20, average 8 of 8. A learner loses (0 of 8). Bow or crossbow for Dawn, melee for Dusk, a rock hammer to finish both. The kit has the roof unlocked and a gargoyle task. It rings the bell: Quick-start is not offered to a player who has not unlocked it. Bolts it fired are replaced at the bank."
     },
@@ -349,8 +349,8 @@
         "server/tests/boss-fighter-bosses.test.cjs"
       ],
       "live": {
-        "date": "2026-12-25",
-        "result": "Expert bot from the Shantay Pass: tied its own rope in both holes, killed her on its first trip, went home when its food ran out, restocked and killed her again on the second. No death."
+        "date": "2026-12-29",
+        "result": "Expert plan bot from the Shantay Pass: tied its ropes, killed her on its first trip, went home and restocked; on the second trip it ran out of food and died, and set out again."
       },
       "notes": "Seeded fights: expert 20 of 20 from a tired start, average 4 of 20, learner 0 of 20. Melee for the crawling form, ranged for the airborne one, Protect from Magic throughout. One kill a trip. Content gap, not fixed here: her overhead protections (Wiki: ranged and magic, then melee) are not in the encounter; the bot already uses the right styles."
     },
@@ -406,8 +406,8 @@
         "server/tests/boss-fighter-bosses.test.cjs"
       ],
       "live": {
-        "date": "2026-12-24",
-        "result": "On a local server a plan bot walked from Hosidius up to Watson's strange casket and beat the Mimic five times, opening each casket for its reward and fetching a new one from the bank"
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Hosidius: 6 kills in 16 minutes without a death."
       },
       "notes": "Expert 10 of 10, average 8 of 8. The trident of the seas: it is weak to magic. A learner loses (0 of 8). Its helpers are left alone. Caskets come from the plan's bank, not from clue scrolls. Hosidius' staircases were missing from the travel data and are added."
     },
@@ -465,8 +465,8 @@
         "server/tests/boss-fighter-bosses.test.cjs"
       ],
       "live": {
-        "date": "2026-12-25",
-        "result": "Expert bot from Keldagrim's bank: 5 kills on the first trip without a death, out when supplies ran low, home by the Weiss boat, restocked, back in and killed it again."
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Keldagrim by boat and through the salt mine: 2 kills in a row on its first trip without a death."
       },
       "notes": "Seeded fights: expert 30 of 30 (20 of 20 after Smite was added), average 9 of 20, learner 0 of 20 (one missed magic attack hits up to 79). Fought at range in every form; led about in its melee form, a spike for cover from the shockwave, Smite between the shield's attacks. The travel data gained the salt mine's cave to the Ghorrock Dungeon."
     },
@@ -484,8 +484,8 @@
         "server/tests/boss-fighter-bosses.test.cjs"
       ],
       "live": {
-        "date": "2026-12-25",
-        "result": "From Falador's bank, one bot a skill level: the expert killed both titans 5 times over two trips (the game's own count), looted them, banked and went back in; the average bot 2 kills, home for food and back out; the learner ran out of food, restocked and went back."
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Falador: 3 kills on its first trip without a death."
       },
       "notes": "Expert 44/44 headless, average 6/8, learner 1/8. Ranged, one titan at a time, the blast's safe tile, loots one body. Also fixed for others: Vorkath's spawn is crumbled on the way out too, his lair is left by the right ice, Dawn's faded health bar no longer hides that she waits for the hammer. Vorkath's own item retrieval (Torfinn) is not used yet: after a death its gear stays there."
     },
@@ -679,8 +679,8 @@
         "server/tests/boss-fighter-bosses.test.cjs"
       ],
       "live": {
-        "date": "2026-12-25",
-        "result": "2026-12-25, worktree server, expert from the Lletya bank: 3 kills over 2 bank trips; out by scroll, home on foot through the tree gate, packed again and back by teleport"
+        "date": "2026-12-29",
+        "result": "Expert plan bot from Lletya's bank by boat: 2 kills over two visits, home for supplies in between, no death in 16 minutes."
       },
       "notes": "Headless expert 18/20 rested, 17/20 tired; average about 1 in 4, learner none in 20. Known weakness: minFood defaults to 4, so it can go back in for a second kill with too little food and leave again."
     },

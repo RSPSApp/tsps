@@ -24,7 +24,7 @@ const CAPE_TICKS = 12;
 
 const tileOf = ([x, y, z]) => ({ x, y, z });
 const stage = (sdk, { progress }) => sdk.client.read.getVarp(progress.varp);
-const has = (sdk, name) => [...sdk.client.read.getInventory(), ...sdk.client.read.getEquipment()].some((item) => item.name === name);
+const has = (sdk, name) => [...sdk.client.read.getInventory({ notes: false }), ...sdk.client.read.getEquipment()].some((item) => item.name === name);
 
 const mageArena = {
   id: "mage_arena",

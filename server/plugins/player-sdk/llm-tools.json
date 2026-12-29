@@ -985,8 +985,8 @@
     "section": "read"
   },
   "read_getInventory": {
-    "signature": "sdk.client.read.getInventory()",
-    "description": "The inventory: occupied slots with id, name, amount and options.",
+    "signature": "sdk.client.read.getInventory({ notes = true } = {})",
+    "description": "The inventory: occupied slots with id, name, amount and options. A bank note is called what it stands for and does none of its work: `{ notes: false }` leaves the notes out, for a look at what can be used.",
     "section": "read"
   },
   "read_getInventoryItem": {

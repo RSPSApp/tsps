@@ -146,7 +146,7 @@ async function follow(ctx, way) {
   const [next] = way;
   if (!state.map.floor.has(key(...next)) && !openNow(ctx, next)) {
     state.crust.delete(key(...next));
-    const slot = read.getInventory().find((item) => item.id === vessel.id)?.slot;
+    const slot = read.getInventory({ notes: false }).find((item) => item.id === vessel.id)?.slot;
     if (slot === undefined) return void (state.leaving ??= "its water is out");
     // The water goes where it faces, and a click on the lava turns it there.
     click(next);
@@ -248,7 +248,7 @@ function pickGoal(ctx) {
   if (chamber) {
     const { open, blocked: shut, rock } = facts.chamber;
     const { blocked } = chamber;
-    if (!blocked && !read.getInventory().some((item) => item.id === rock.item)) {
+    if (!blocked && !read.getInventory({ notes: false }).some((item) => item.id === rock.item)) {
       return { name: "rock", at: beside(chamber.rock), loc: () => locOf(ctx, [rock.id], chamber.rock), option: "Take" };
     }
     return { name: `chamber ${chamber.name}`, at: beside({ ...chamber, width: 2 }), loc: () => locOf(ctx, [blocked ? shut : open], chamber), option: blocked ? "Mine" : "Block" };

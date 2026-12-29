@@ -48,7 +48,7 @@ function goIn(ctx, run) {
   const me = read.getPlayer();
   const barrier = locNamed(sdk, state.facts.barrier.name, state.facts.barrier.option);
   if (!barrier) return write.walk(run.arena.x + 5, run.arena.y - 3, true);
-  const junk = read.getInventory().find(({ id }) => spent.has(id));
+  const junk = read.getInventory({ notes: false }).find(({ id }) => spent.has(id));
   if (junk && read.getInventory().length >= BAG) return write.dropItem(junk.slot);
   if (due(run.job, { tick: read.tick(), name: "barrier", sign: `${me.x},${me.y}`, motion: -1, works: false })) write.interactLoc(barrier.x, barrier.y, barrier.id, state.facts.barrier.option);
 }
@@ -121,7 +121,7 @@ const gauntlet = {
         await actions.waitForTicks(2);
         await actions.dismissBlockingUI();
         if (!taken()) throw new Error("The reward chest stays shut: the bag may be full");
-        const got = read.getInventory().filter(({ name, count }) => count > (before.get(name) ?? 0)).map(({ name, count }) => `${count - (before.get(name) ?? 0)} ${name}`);
+        const got = read.getInventory({ notes: false }).filter(({ name, count }) => count > (before.get(name) ?? 0)).map(({ name, count }) => `${count - (before.get(name) ?? 0)} ${name}`);
         log(`Reward: ${got.join(", ") || "nothing new"}`);
       },
     },

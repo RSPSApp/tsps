@@ -29,7 +29,7 @@ const HURT = 0.4;
 const SIDES = [[0, 1], [0, -1], [1, 0], [-1, 0]];
 
 const me = (sdk) => sdk.client.read.getPlayer();
-const items = (sdk, id) => sdk.client.read.getInventory().filter((item) => item.id === id);
+const items = (sdk, id) => sdk.client.read.getInventory({ notes: false }).filter((item) => item.id === id);
 const held = (sdk, id) => items(sdk, id).reduce((sum, { count }) => sum + count, 0);
 const free = (sdk) => 28 - sdk.client.read.getInventory().length;
 const locs = (sdk, ids) => sdk.client.read.getNearbyLocs({ radius: SCENE }).filter(({ id }) => ids.includes(id));
@@ -292,7 +292,7 @@ const mageTrainingArena = {
         const walked = await actions.walkTo(bank.x, bank.y, 3, { z: bank.z, timeoutTicks: TRAVEL_TICKS });
         if (!walked.success) throw new Error(`Could not reach the bank: ${walked.message}`);
         await Supplies.restock(sdk, runes.map((name) => ({ name, amount: ALL })));
-        const more = read.getInventory().some(({ name, count }) => count > (pack.find((item) => item.name === name)?.count ?? 0));
+        const more = read.getInventory({ notes: false }).some(({ name, count }) => count > (pack.find((item) => item.name === name)?.count ?? 0));
         if (!more && state.packed) {
           log("It has no runes left for the rooms, nor has its bank");
           return "stop";

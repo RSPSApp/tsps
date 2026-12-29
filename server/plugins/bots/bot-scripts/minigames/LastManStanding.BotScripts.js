@@ -86,7 +86,7 @@ function decideInArena(ctx, here) {
 function keyChest(sdk, here) {
   const facts = factsOf(sdk);
   const keys = facts.keys.map((name) => sdk.data.cache.obj(name));
-  if (!sdk.client.read.getInventory().some((item) => keys.includes(item.id))) return null;
+  if (!sdk.client.read.getInventory({ notes: false }).some((item) => keys.includes(item.id))) return null;
   const chests = new Set(facts.chests.map((name) => sdk.data.cache.loc(name)));
   return sdk.client.read.getNearbyLocs({ radius: CHEST_RADIUS })
     .filter((loc) => chests.has(loc.id))

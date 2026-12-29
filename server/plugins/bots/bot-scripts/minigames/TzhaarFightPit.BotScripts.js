@@ -21,7 +21,7 @@ const ENGAGE_DISTANCE = 12;
 const CHASE_STEP = 20;
 
 const tileOf = ([x, y, z]) => ({ x, y, z });
-const foodCount = (sdk) => sdk.client.read.getInventory().filter(({ id }) => sdk.data.server.isFood(id)).length;
+const foodCount = (sdk) => sdk.client.read.getInventory({ notes: false }).filter(({ id }) => sdk.data.server.isFood(id)).length;
 
 function pass(ctx, door) {
   const now = ctx.sdk.client.read.tick();

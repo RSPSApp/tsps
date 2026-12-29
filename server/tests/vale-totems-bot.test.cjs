@@ -15,6 +15,7 @@ const SCRIPT = "vale_totems";
 const FACTS = require("../plugins/player-sdk/data/server.json").bossFights["Vale Totems"];
 const AT_THE_BANK = [1417, 3350, 0];
 const SEEDS = 3;
+const NOTED_KNIFE = 947;
 
 before(async () => {
   await boot();
@@ -64,6 +65,12 @@ test("it says what it lacks and stops", async (t) => {
   assert.deepEqual(none.run.logs, ["It has no knife"]);
   const low = await carve(t, { kit: false, setup: { skills: { fletching: 19 } } });
   assert.deepEqual(low.run.logs, ["The first totem asks for 20 fletching"]);
+});
+
+test("a noted knife carves nothing: it takes the real one from the bank", async (t) => {
+  const bank = [["Knife", 1], ["Oak longbow", 8]];
+  const { run, built } = await carve(t, { kit: false, setup: { skills: { fletching: 40 }, inventory: [[NOTED_KNIFE, 1], ["Oak logs", 5], ["Oak longbow", 4]], bank }, maxTicks: 3000 });
+  assert.equal(built, 1, `${run.logs.join("; ")} ${run.error ?? ""}`);
 });
 
 test("a totem is finished before the next, and its site cleared before it is built", () => {

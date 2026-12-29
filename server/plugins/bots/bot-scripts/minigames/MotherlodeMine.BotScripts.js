@@ -22,7 +22,7 @@ const SEARCH_TICKS = 15;
 const TRAVEL_TICKS = 3000;
 
 const inMine = ({ sdk, state }) => inBox(sdk.client.read.getPlayer(), state.facts.lair);
-const items = (sdk, name) => sdk.client.read.getInventory().filter((item) => (name instanceof RegExp ? name.test(item.name) : item.name === name));
+const items = (sdk, name) => sdk.client.read.getInventory({ notes: false }).filter((item) => (name instanceof RegExp ? name.test(item.name) : item.name === name));
 const sackOf = (sdk, { sack }) => sdk.client.read.getVarbit(sack.varbit);
 const roomOf = (sdk, { sack }) => (sdk.client.read.getVarbit(sack.biggerVarbit) > 0 ? sack.biggerHolds : sack.holds);
 const locsOf = (sdk, { object, option }) => sdk.client.read.getNearbyLocs({ radius: SCENE }).filter((loc) => loc.name === object && loc.options.includes(option));

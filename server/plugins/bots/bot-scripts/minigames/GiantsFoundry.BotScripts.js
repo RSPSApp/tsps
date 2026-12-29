@@ -26,7 +26,7 @@ const SHAPE_TICKS = 1500;
 const HANDS = [3, 5];
 
 const me = (sdk) => sdk.client.read.getPlayer();
-const held = (sdk, name) => sdk.client.read.getInventory().filter((item) => item.name === name).reduce((sum, { count }) => sum + count, 0);
+const held = (sdk, name) => sdk.client.read.getInventory({ notes: false }).filter((item) => item.name === name).reduce((sum, { count }) => sum + count, 0);
 const worn = (sdk, name) => sdk.client.read.getEquipment().some((item) => item.name === name);
 const shows = (sdk, varbit) => sdk.client.read.getVarbit(varbit);
 

@@ -35,7 +35,7 @@ function blind(sdk, state, tick) {
   const { read, write } = sdk.client;
   const { guard, powder } = state.facts;
   const me = read.getPlayer();
-  const held = read.getInventory().find(({ name }) => name === powder);
+  const held = read.getInventory({ notes: false }).find(({ name }) => name === powder);
   const seen = read.getNearbyNpcs({ radius: guard.throwRange }).filter(({ id, index }) => guard.ids.includes(id) && (state.blinded.get(index) ?? -Infinity) - tick < BLIND_LEFT);
   const target = nearest(me, seen);
   if (!held || !target) return false;
@@ -68,7 +68,7 @@ function take(sdk, state, step, tick) {
 
 /** Whether the step it is at is behind it. On a trap's tile it waits to hear that it is disarmed: a click before that would call the search off. */
 function done(sdk, state, step, me) {
-  if (step.kind === "take") return sdk.client.read.getInventory().some(({ name }) => name === state.facts.powder);
+  if (step.kind === "take") return sdk.client.read.getInventory({ notes: false }).some(({ name }) => name === state.facts.powder);
   return on(me, step.to) && (step.kind !== "search" || state.disarmed);
 }
 
@@ -123,7 +123,7 @@ const roguesDen = {
         const { read, actions } = sdk.client;
         await actions.waitForTicks(3);
         await actions.dismissBlockingUI();
-        const prize = read.getInventory().find(({ name }) => state.facts.prizes.includes(name));
+        const prize = read.getInventory({ notes: false }).find(({ name }) => state.facts.prizes.includes(name));
         state.runs++;
         state.found += Number(Boolean(prize));
         state.inside = false;

@@ -22,7 +22,7 @@ const TRAVEL_TICKS = 3000;
 /** Plots this far apart in x share a lane, and are worked together. */
 const LANE = 2;
 
-const items = (sdk, name) => sdk.client.read.getInventory().filter((item) => (name instanceof RegExp ? name.test(item.name) : item.name === name));
+const items = (sdk, name) => sdk.client.read.getInventory({ notes: false }).filter((item) => (name instanceof RegExp ? name.test(item.name) : item.name === name));
 const count = (sdk, name) => items(sdk, name).reduce((sum, item) => sum + item.count, 0);
 const inField = ({ sdk, state }) => {
   const { x, y, z } = sdk.client.read.getPlayer();

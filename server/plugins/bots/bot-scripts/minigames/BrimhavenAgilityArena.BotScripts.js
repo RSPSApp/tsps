@@ -75,7 +75,7 @@ function sawClear(sdk, state, gap) {
   return fell;
 }
 
-const tickets = (sdk, { reward }) => sdk.client.read.getInventory().filter(({ name }) => name === reward.ticket).reduce((sum, { count }) => sum + count, 0);
+const tickets = (sdk, { reward }) => sdk.client.read.getInventory({ notes: false }).filter(({ name }) => name === reward.ticket).reduce((sum, { count }) => sum + count, 0);
 
 const brimhavenAgilityArena = {
   id: "brimhaven_agility_arena",

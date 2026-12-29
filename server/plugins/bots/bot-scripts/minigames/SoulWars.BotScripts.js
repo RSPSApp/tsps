@@ -87,7 +87,7 @@ function hunt(ctx, here, map, nowMs) {
   const { sdk } = ctx;
   const { fragment, obelisk, places, souls } = factsOf(sdk);
   const memo = ctx.minigame.memo;
-  const fragments = sdk.client.read.getInventory().filter((item) => item.id === fragment).reduce((sum, item) => sum + (item.count ?? item.amount ?? 1), 0);
+  const fragments = sdk.client.read.getInventory({ notes: false }).filter((item) => item.id === fragment).reduce((sum, item) => sum + (item.count ?? item.amount ?? 1), 0);
   if (fragments >= FRAGMENTS_TO_CHARGE) {
     if (near(obelisk, map, 4)) return locAt(ctx, obelisk, /^Soul Obelisk$/, "Sacrifice-fragments");
     return { do: "travel", ...arenaTile(ctx, obelisk), tolerance: 3 };
@@ -158,7 +158,7 @@ function arena(ctx, here, nowMs) {
   if (map.x >= x0 && map.x <= x1 && map.y >= y0 && map.y <= y1) {
     // In its base: what it has run out of from the tables (asked once a visit), then out through its barrier.
     memo.asked ??= [];
-    const has = (items) => sdk.client.read.getInventory().some((item) => items.includes(item.id));
+    const has = (items) => sdk.client.read.getInventory({ notes: false }).some((item) => items.includes(item.id));
     // On its way to a table.
     if (memo.taking && nowMs < memo.taking.until && !has(memo.taking.items)) return { do: "wait" };
     memo.taking = null;
@@ -180,10 +180,10 @@ function arena(ctx, here, nowMs) {
   const orders = [];
   const hp = S.client.read.hitpoints(self);
   const idle = varbit(sdk, "soul_wars_activity_value") < ACTIVITY_LOW;
-  if (hp < S.client.read.maxLevel(self, "hitpoints") * (idle ? 1 : HEAL_BELOW) && sdk.client.read.getInventory().some((item) => item.id === bandages)) {
+  if (hp < S.client.read.maxLevel(self, "hitpoints") * (idle ? 1 : HEAL_BELOW) && sdk.client.read.getInventory({ notes: false }).some((item) => item.id === bandages)) {
     orders.push({ do: "item", item: bandages, option: "Heal" });
   } else if (idle) {
-    const dose = sdk.client.read.getInventory().find((item) => potions.includes(item.id));
+    const dose = sdk.client.read.getInventory({ notes: false }).find((item) => potions.includes(item.id));
     if (!dose) return hunt(ctx, here, map, nowMs);
     orders.push({ do: "item", item: dose.id, option: "Drink" });
   }

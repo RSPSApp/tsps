@@ -26,8 +26,8 @@ const FARES = [["Coins", 10_000], ["Law rune", 50], ["Air rune", 200], ["Fire ru
 /** What the box says. */
 const ORDER = /wants a (.+)\.$/;
 
-const bag = (sdk) => sdk.client.read.getInventory();
-const held = (sdk, name) => bag(sdk).find((item) => item.name === name) ?? null;
+const bag = (sdk, which) => sdk.client.read.getInventory(which);
+const held = (sdk, name) => bag(sdk, { notes: false }).find((item) => item.name === name) ?? null;
 const until = (sdk, condition, ticks) => sdk.client.actions.waitForCondition(condition, ticks).then(() => true, () => false);
 
 /** The order in what the box says: `Your delivery box says: <customer> wants a <dish>.` */

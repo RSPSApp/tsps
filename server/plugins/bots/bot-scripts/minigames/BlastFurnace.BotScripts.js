@@ -22,7 +22,7 @@ const FRUITLESS = 6;
 const NOT_ALLOWED = /foreman's permission/i;
 
 const me = (sdk) => sdk.client.read.getPlayer();
-const held = (sdk, name) => sdk.client.read.getInventory().filter((item) => item.name === name).reduce((sum, { count }) => sum + count, 0);
+const held = (sdk, name) => sdk.client.read.getInventory({ notes: false }).filter((item) => item.name === name).reduce((sum, { count }) => sum + count, 0);
 const banked = (sdk, name) => sdk.client.read.getBankItems().filter((item) => item.name === name).reduce((sum, { count }) => sum + count, 0);
 const inside = (sdk, { room }) => inBox(me(sdk), room);
 const shows = (sdk, { varbit }) => sdk.client.read.getVarbit(varbit);
@@ -149,11 +149,11 @@ const blastFurnace = {
     },
     {
       name: "load the belt",
-      when: ({ sdk, state }) => sdk.client.read.getInventory().some(({ name }) => state.ores.has(name)),
+      when: ({ sdk, state }) => sdk.client.read.getInventory({ notes: false }).some(({ name }) => state.ores.has(name)),
       async run({ sdk, state }) {
         const { read } = sdk.client;
-        const carried = () => read.getInventory().filter(({ name }) => state.ores.has(name)).length;
-        const ore = read.getInventory().find(({ name }) => state.facts.bars.some((bar) => bar.ore.name === name));
+        const carried = () => read.getInventory({ notes: false }).filter(({ name }) => state.ores.has(name)).length;
+        const ore = read.getInventory({ notes: false }).find(({ name }) => state.facts.bars.some((bar) => bar.ore.name === name));
         const before = carried();
         const loaded = await click(sdk, state.facts.belt, () => carried() < before || NOT_ALLOWED.test(read.getDialog()?.text ?? ""));
         if (NOT_ALLOWED.test(read.getDialog()?.text ?? "")) state.owing = true;

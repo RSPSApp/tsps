@@ -25,8 +25,8 @@ const PROTECTION = "Protect from Melee";
 const EXPECTED = /expected to start in (\d+) minutes?/;
 
 const tile = ([x, y, z]) => ({ x, y, z });
-const carried = ({ sdk, state }) => sdk.client.read.getInventory().filter(({ name }) => name === state.facts.document).reduce((sum, { count }) => sum + count, 0);
-const manuals = ({ sdk, state }) => sdk.client.read.getInventory().filter(({ name }) => name === state.facts.pays.with).reduce((sum, { count }) => sum + count, 0);
+const carried = ({ sdk, state }) => sdk.client.read.getInventory({ notes: false }).filter(({ name }) => name === state.facts.document).reduce((sum, { count }) => sum + count, 0);
+const manuals = ({ sdk, state }) => sdk.client.read.getInventory({ notes: false }).filter(({ name }) => name === state.facts.pays.with).reduce((sum, { count }) => sum + count, 0);
 
 async function go({ sdk }, place, near, what) {
   const walked = await sdk.client.actions.walkTo(place.x, place.y, near, { z: place.z, teleports: true, charters: true, timeoutTicks: TRAVEL_TICKS });

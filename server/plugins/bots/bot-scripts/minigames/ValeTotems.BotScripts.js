@@ -16,7 +16,7 @@ const DECORATE_TICKS = 16;
 const RUMMAGE_TICKS = 4;
 const FRUITLESS = 6;
 
-const bag = (sdk) => sdk.client.read.getInventory();
+const bag = (sdk, which) => sdk.client.read.getInventory(which);
 const count = (list, name) => list.filter((item) => item.name === name).reduce((sum, item) => sum + (item.count ?? item.amount ?? 1), 0);
 const until = (sdk, condition, ticks) => sdk.client.actions.waitForCondition(condition, ticks).then(() => true, () => false);
 const spot = ({ at }) => ({ x: at[0], y: at[1] });
@@ -110,7 +110,7 @@ async function work(ctx, seen, job) {
 
 /** The nearest site where something can be done now, with what. */
 function choose({ sdk, state }) {
-  const carried = bag(sdk);
+  const carried = bag(sdk, { notes: false });
   const open = state.facts.sites.map((site) => look(sdk, state.facts, site)).map((seen) => ({ ...spot(seen.site), seen, job: step(seen, state.facts, carried) })).filter(({ job }) => job !== null);
   // One that is begun first: it is where it stands, or was driven off from.
   const begun = open.filter(({ seen }) => seen.wood > 0);
@@ -120,15 +120,15 @@ function choose({ sdk, state }) {
 /** Rummages through the offerings carried until they or the room run out. */
 async function rummage(sdk, { offerings }) {
   const { write } = sdk.client;
-  const held = () => count(bag(sdk), offerings.item);
+  const held = () => count(bag(sdk, { notes: false }), offerings.item);
   while (held() >= offerings.cost && bag(sdk).length < BAG) {
     const before = held();
-    write.useItem(bag(sdk).find(({ name }) => name === offerings.item).slot, offerings.rummage);
+    write.useItem(bag(sdk, { notes: false }).find(({ name }) => name === offerings.item).slot, offerings.rummage);
     if (!(await until(sdk, () => held() < before, RUMMAGE_TICKS))) return;
   }
 }
 
-const hasKnife = (sdk, { knives }) => [...bag(sdk), ...sdk.client.read.getEquipment()].some(({ name }) => knives.includes(name));
+const hasKnife = (sdk, { knives }) => [...bag(sdk, { notes: false }), ...sdk.client.read.getEquipment()].some(({ name }) => knives.includes(name));
 
 const valeTotems = {
   id: "vale_totems",

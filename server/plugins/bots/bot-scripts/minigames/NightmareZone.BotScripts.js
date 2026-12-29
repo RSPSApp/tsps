@@ -80,7 +80,7 @@ function keepUp(ctx) {
   const { sdk, state } = ctx;
   if (health(ctx) < EAT_AT && Supplies.eat(sdk)) return true;
   if (varbit(ctx, state.facts.absorption.varbit) < ABSORB_UNDER) {
-    const dose = sdk.client.read.getInventory().find(({ name }) => name.startsWith("Absorption"));
+    const dose = sdk.client.read.getInventory({ notes: false }).find(({ name }) => name.startsWith("Absorption"));
     if (dose) return sdk.client.write.useItem(dose.slot, "Drink"), true;
   }
   return Supplies.antifire(sdk, state.potions, sdk.client.read.tick()) || Supplies.restorePrayer(sdk) || Supplies.boost(sdk, "melee") || Supplies.dropVial(sdk);

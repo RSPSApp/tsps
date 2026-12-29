@@ -14,8 +14,8 @@ const PACK_SLOTS = 28;
 /** Clicks in a row that come to nothing before it gives a batch up. */
 const FRUITLESS = 6;
 
-const held = (sdk, id) => sdk.client.read.getInventory().filter((item) => item.id === id).reduce((sum, { count }) => sum + count, 0);
-const slotOf = (sdk, id, not = -1) => sdk.client.read.getInventory().find((item) => item.id === id && item.slot !== not)?.slot ?? -1;
+const held = (sdk, id) => sdk.client.read.getInventory({ notes: false }).filter((item) => item.id === id).reduce((sum, { count }) => sum + count, 0);
+const slotOf = (sdk, id, not = -1) => sdk.client.read.getInventory({ notes: false }).find((item) => item.id === id && item.slot !== not)?.slot ?? -1;
 
 function station(sdk, object, option) {
   const loc = nearest(sdk.client.read.getPlayer(), sdk.client.read.getNearbyLocs({ radius: SCENE }).filter((near) => near.name === object && (!option || near.options.includes(option))));

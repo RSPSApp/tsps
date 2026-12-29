@@ -33,7 +33,7 @@ function pace(sdk, run) {
   const { read, write } = sdk.client;
   if (read.runToggled(read.self()) !== run) write.setRun(run);
 }
-const carries = (sdk, names) => sdk.client.read.getInventory().some(({ name }) => names.includes(name));
+const carries = (sdk, names) => sdk.client.read.getInventory({ notes: false }).some(({ name }) => names.includes(name));
 
 async function walk(sdk, tile, distance, what) {
   const { x, y, z } = tileOf(tile);

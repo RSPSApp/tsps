@@ -24,9 +24,9 @@ const JOB_TICKS = 15;
 const AVOID_TICKS = 60;
 
 const until = (sdk, condition, ticks) => sdk.client.actions.waitForCondition(condition, ticks).then(() => true, () => false);
-const bag = (sdk) => sdk.client.read.getInventory();
-const count = (sdk, id) => bag(sdk).filter((item) => item.id === id).reduce((sum, item) => sum + item.amount, 0);
-const slotOf = (sdk, id) => bag(sdk).find((item) => item.id === id)?.slot;
+const bag = (sdk, which) => sdk.client.read.getInventory(which);
+const count = (sdk, id) => bag(sdk, { notes: false }).filter((item) => item.id === id).reduce((sum, item) => sum + item.amount, 0);
+const slotOf = (sdk, id) => bag(sdk, { notes: false }).find((item) => item.id === id)?.slot;
 const room = (sdk) => BAG - bag(sdk).length;
 const place = ([x, y]) => ({ x, y });
 const playing = (sdk, { field }) => { const { x, y } = sdk.client.read.getPlayer(); return x >= field.minX && x <= field.maxX && y >= field.minY && y <= field.maxY; };

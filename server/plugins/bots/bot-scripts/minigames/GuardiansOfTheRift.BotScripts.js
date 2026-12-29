@@ -44,8 +44,8 @@ const PACK = 28;
 const ROOM_WANTED = 22;
 const POUCHES = ["Colossal pouch", "Giant pouch", "Large pouch", "Medium pouch", "Small pouch"];
 
-const pack = ({ sdk }) => sdk.client.read.getInventory();
-const held = (ctx, name) => pack(ctx).filter((item) => item.name === name).reduce((sum, { count }) => sum + count, 0);
+const pack = ({ sdk }, which) => sdk.client.read.getInventory(which);
+const held = (ctx, name) => pack(ctx, { notes: false }).filter((item) => item.name === name).reduce((sum, { count }) => sum + count, 0);
 const room = (ctx) => PACK - pack(ctx).length;
 const varOf = ({ sdk, state }, name) => sdk.client.read.getVarbit(state.facts.vars[name]);
 const running = (ctx) => ctx.sdk.client.read.getVarp(ctx.state.facts.vars.game) > 0 && varOf(ctx, "finished") === 0;
@@ -85,7 +85,7 @@ async function toil(ctx, loc, option, enough, gained) {
   }
 }
 
-const pouchOf = (ctx) => pack(ctx).find(({ name }) => POUCHES.includes(name));
+const pouchOf = (ctx) => pack(ctx, { notes: false }).find(({ name }) => POUCHES.includes(name));
 
 /** Puts what essence it holds into its pouch, unless that is full. */
 async function fillPouch(ctx) {
@@ -295,8 +295,8 @@ async function playGame(ctx) {
   if (!preparing && bare(ctx) && room(ctx) > 0 && (pieces() >= facts.tiles.broken.fragments || hasTile(ctx))) {
     return void (await click(ctx, named(ctx, facts.tables.weak), facts.tables.weak.option, () => Boolean(cellOf(ctx))));
   }
-  if (pack(ctx).filter(({ name }) => name.endsWith(" rune")).length >= RUNE_KINDS) {
-    const runes = () => pack(ctx).some(({ name }) => name.endsWith(" rune"));
+  if (pack(ctx, { notes: false }).filter(({ name }) => name.endsWith(" rune")).length >= RUNE_KINDS) {
+    const runes = () => pack(ctx, { notes: false }).some(({ name }) => name.endsWith(" rune"));
     return void (await click(ctx, named(ctx, facts.pool), facts.pool.option, () => !runes()));
   }
   const loaded = held(ctx, essence) + state.pouched;

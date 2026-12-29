@@ -71,7 +71,7 @@ const supplies = (sdk, facts) => {
   const found = new Set(loot(sdk, facts).map(({ name }) => name));
   return Supplies.packed(sdk).filter(({ name }) => !found.has(name));
 };
-const loot = (sdk, { artefacts, sceptre }) => sdk.client.read.getInventory().filter(({ name }) => name.startsWith(sceptre) || artefacts.some((one) => one.name === name));
+const loot = (sdk, { artefacts, sceptre }) => sdk.client.read.getInventory({ notes: false }).filter(({ name }) => name.startsWith(sceptre) || artefacts.some((one) => one.name === name));
 
 const pyramidPlunder = {
   id: "pyramid_plunder",

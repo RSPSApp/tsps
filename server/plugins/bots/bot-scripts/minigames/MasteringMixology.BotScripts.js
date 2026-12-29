@@ -22,7 +22,7 @@ const PICK_TICKS = 25;
 const FRUITLESS = 8;
 
 const until = (sdk, condition, ticks) => sdk.client.actions.waitForCondition(condition, ticks).then(() => true, () => false);
-const bag = (sdk) => sdk.client.read.getInventory();
+const bag = (sdk, which) => sdk.client.read.getInventory(which);
 const inside = ({ sdk, state }) => [state.facts.room, state.facts.lobby].some((box) => inBox(sdk.client.read.getPlayer(), box));
 const stock = (sdk, { hopperVarbit }) => sdk.client.read.getVarbit(hopperVarbit);
 
@@ -90,7 +90,7 @@ async function mix(sdk, facts, type) {
     }
     if (!(await until(sdk, ready, PULL_TICKS))) return false;
   }
-  const count = () => bag(sdk).filter(({ id }) => id === unfinished).length;
+  const count = () => bag(sdk, { notes: false }).filter(({ id }) => id === unfinished).length;
   const before = count();
   write.interactLoc(vessel.at[0], vessel.at[1], vessel.id, vessel.option);
   return until(sdk, () => count() > before, WALK_TICKS);
@@ -177,7 +177,7 @@ const masteringMixology = {
         const { facts } = state;
         const { read, write, actions } = sdk.client;
         const finished = carried(sdk, facts, "finished").sort((a, b) => b.potion.xp - a.potion.xp);
-        const weed = bag(sdk).find(({ name }) => name === facts.digweed.item);
+        const weed = bag(sdk, { notes: false }).find(({ name }) => name === facts.digweed.item);
         if (weed) {
           write.useItemOnItem(weed.slot, finished[0].slot);
           await actions.waitForTicks(2);
@@ -225,10 +225,10 @@ const masteringMixology = {
     },
     {
       name: "fill the hopper",
-      when: ({ sdk, state }) => bag(sdk).some(({ name }) => state.facts.reagents.some(({ paste }) => paste === name)) && !bag(sdk).some(({ name }) => state.facts.herbs.some(({ item }) => item === name)),
+      when: ({ sdk, state }) => bag(sdk, { notes: false }).some(({ name }) => state.facts.reagents.some(({ paste }) => paste === name)) && !bag(sdk, { notes: false }).some(({ name }) => state.facts.herbs.some(({ item }) => item === name)),
       async run({ sdk, state }) {
         const { hopper, reagents } = state.facts;
-        const pasted = () => bag(sdk).some(({ name }) => reagents.some(({ paste, ...reagent }) => paste === name && stock(sdk, reagent) < hopper.holds));
+        const pasted = () => bag(sdk, { notes: false }).some(({ name }) => reagents.some(({ paste, ...reagent }) => paste === name && stock(sdk, reagent) < hopper.holds));
         click(sdk, hopper);
         if (!(await until(sdk, () => !pasted(), WALK_TICKS)) && ++state.failed > FRUITLESS) throw new Error("The hopper takes nothing");
         await sdk.client.actions.waitForTicks(1);
@@ -237,9 +237,9 @@ const masteringMixology = {
     },
     {
       name: "refine the herbs",
-      when: ({ sdk, state }) => bag(sdk).some(({ name }) => state.facts.herbs.some(({ item }) => item === name)),
+      when: ({ sdk, state }) => bag(sdk, { notes: false }).some(({ name }) => state.facts.herbs.some(({ item }) => item === name)),
       async run({ sdk, state }) {
-        const herbs = () => bag(sdk).filter(({ name }) => state.facts.herbs.some(({ item }) => item === name)).length;
+        const herbs = () => bag(sdk, { notes: false }).filter(({ name }) => state.facts.herbs.some(({ item }) => item === name)).length;
         const before = herbs();
         click(sdk, state.facts.refiner);
         await until(sdk, () => herbs() === 0, REFINE_TICKS);

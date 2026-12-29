@@ -26,8 +26,8 @@ const PICKUP_TICKS = 10;
 const FALL_TICKS = 10;
 
 const tileOf = ([x, y, z]) => ({ x, y, z });
-const held = (sdk, name) => sdk.client.read.getInventory().filter((item) => item.name === name).reduce((sum, { count }) => sum + count, 0);
-const owns = (sdk, name) => [...sdk.client.read.getInventory(), ...sdk.client.read.getEquipment()].some((item) => item.name === name);
+const held = (sdk, name) => sdk.client.read.getInventory({ notes: false }).filter((item) => item.name === name).reduce((sum, { count }) => sum + count, 0);
+const owns = (sdk, name) => [...sdk.client.read.getInventory({ notes: false }), ...sdk.client.read.getEquipment()].some((item) => item.name === name);
 const health = (sdk) => { const { hitpoints, maxHitpoints } = sdk.client.read.getPlayer(); return hitpoints / maxHitpoints; };
 const floorOf = (me, floors) => Object.keys(floors).find((name) => floors[name].areas.some((area) => inBox(me, area))) ?? null;
 /** The set it can bring to life that pays most. */
@@ -128,12 +128,12 @@ const warriorsGuild = {
       when: ({ sdk, state }) => {
         const { read } = sdk.client;
         const best = state.facts.defenders[bestOwned(sdk, state.facts)];
-        return Boolean(best) && read.getInventory().some(({ name }) => name === best) && freeHand(sdk);
+        return Boolean(best) && read.getInventory({ notes: false }).some(({ name }) => name === best) && freeHand(sdk);
       },
       async run({ sdk, state, log }) {
         const { read, write, actions } = sdk.client;
         const best = state.facts.defenders[bestOwned(sdk, state.facts)];
-        write.useItem(read.getInventory().find(({ name }) => name === best).slot, 1);
+        write.useItem(read.getInventory({ notes: false }).find(({ name }) => name === best).slot, 1);
         await actions.waitForTicks(2);
         log(`Wears the ${best.toLowerCase()}`);
       },
@@ -199,7 +199,7 @@ const warriorsGuild = {
         if (!opened.success) throw new Error(`Could not open the bank: ${opened.message}`);
         // The defenders it has outgrown stay here.
         const best = defenders[bestOwned(sdk, state.facts)];
-        for (const { name } of read.getInventory().filter((item) => defenders.includes(item.name) && item.name !== best)) await actions.depositItem(name, -1);
+        for (const { name } of read.getInventory({ notes: false }).filter((item) => defenders.includes(item.name) && item.name !== best)) await actions.depositItem(name, -1);
         const heal = ({ id }) => Number(sdk.data.server.foodBite(id)?.food?.heal ?? 0);
         const [food] = read.getBankItems().filter(({ id }) => sdk.data.server.isFood(id)).sort((a, b) => heal(b) - heal(a));
         const room = PACK_SLOTS - SPARE_SLOTS - read.getInventory().length;

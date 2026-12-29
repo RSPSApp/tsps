@@ -33,7 +33,7 @@ const key = ({ x, y }) => `${x},${y}`;
 
 /** What it has of everything, worn or carried. */
 function stock(sdk, items) {
-  const all = [...sdk.client.read.getInventory(), ...sdk.client.read.getEquipment()];
+  const all = [...sdk.client.read.getInventory({ notes: false }), ...sdk.client.read.getEquipment()];
   const count = (id) => all.filter((item) => item.id === id).reduce((sum, item) => sum + item.count, 0);
   const tier = (kind) => items[kind].findLastIndex((id) => count(id) > 0);
   return { count, tier };

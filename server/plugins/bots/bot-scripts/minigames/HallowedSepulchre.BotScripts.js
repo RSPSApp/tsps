@@ -125,7 +125,7 @@ function floorTurn(ctx, floor) {
 function keepUp(sdk) {
   const { read, write } = sdk.client;
   const me = read.getPlayer();
-  const pack = read.getInventory();
+  const pack = read.getInventory({ notes: false });
   const food = me.hitpoints < EAT_BELOW && pack.find(({ id }) => sdk.data.server.isFood(id));
   if (food) write.useItem(food.slot, 1);
   const potion = me.runEnergy < TIRED && pack.find(({ name }) => ENERGY.test(name));

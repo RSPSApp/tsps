@@ -44,8 +44,8 @@ const at = ([x, y]) => ({ x, y });
 const fieldOf = ({ sdk, state }) => state.facts.fields.find(({ bounds }) => inside(bounds, sdk.client.read.getPlayer())) ?? null;
 const text = ({ sdk }, screen, child) => sdk.client.read.getWidgetText((screen << 16) | child) ?? "";
 const roleNow = ({ sdk, state }) => ROLES.find((role) => sdk.client.read.isInterfaceOpen(state.facts.roles[role].screen)) ?? null;
-const held = ({ sdk }, id) => sdk.client.read.getInventory().find((item) => item.id === id) ?? null;
-const count = ({ sdk }, id) => sdk.client.read.getInventory().reduce((sum, item) => sum + (item.id === id ? item.amount : 0), 0);
+const held = ({ sdk }, id) => sdk.client.read.getInventory({ notes: false }).find((item) => item.id === id) ?? null;
+const count = ({ sdk }, id) => sdk.client.read.getInventory({ notes: false }).reduce((sum, item) => sum + (item.id === id ? item.amount : 0), 0);
 const npcs = ({ sdk }, ...names) => sdk.client.read.getNearbyNpcs({ radius: SCENE }).filter((npc) => names.includes(npc.name) && npc.hitpoints !== 0);
 /** Its own arena's objects: the scene shows the other one's too. */
 function locs(ctx, ids) {
@@ -90,7 +90,7 @@ function call(ctx, role) {
   const { sdk, state } = ctx;
   const { roles, calls } = state.facts;
   const wanted = text(ctx, roles[role].screen, roles[role].shout);
-  const horn = sdk.client.read.getInventory().find(({ id }) => roles[role].horn.includes(id));
+  const horn = sdk.client.read.getInventory({ notes: false }).find(({ id }) => roles[role].horn.includes(id));
   if (!horn || !calls[wanted] || state.called === wanted) return;
   state.called = wanted;
   sdk.client.write.useItem(horn.slot, calls[wanted].tell);
@@ -264,7 +264,7 @@ const PLAY = {
     const { read, write } = sdk.client;
     const { machines, penance, vials, spring, mates, roles } = state.facts;
     const me = read.getPlayer();
-    const vial = read.getInventory().find(({ id }) => vials.full.includes(id));
+    const vial = read.getInventory({ notes: false }).find(({ id }) => vials.full.includes(id));
     if (!vial && held(ctx, vials.empty)) return useLoc(ctx, [spring], "Take-from");
     const hurt = mates.map(({ name, health }) => {
       const [, now, most] = /(\d+)\/(\d+)/.exec(text(ctx, roles.healer.screen, health)) ?? [0, 1, 1];

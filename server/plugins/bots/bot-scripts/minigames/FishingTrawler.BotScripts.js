@@ -23,12 +23,12 @@ const TAKE_TICKS = 15;
 const NET_TICKS = 6;
 const REWARD_TICKS = 12;
 
-const bag = (sdk) => sdk.client.read.getInventory();
-const held = (sdk, name) => bag(sdk).filter((item) => item.name === name).reduce((sum, item) => sum + item.count, 0);
+const bag = (sdk, which) => sdk.client.read.getInventory(which);
+const held = (sdk, name) => bag(sdk, { notes: false }).filter((item) => item.name === name).reduce((sum, item) => sum + item.count, 0);
 const until = (sdk, condition, ticks) => sdk.client.actions.waitForCondition(condition, ticks).then(() => true, () => false);
 const within = ({ x, y }, box) => x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY;
-const hasAxe = (sdk) => [...bag(sdk), ...sdk.client.read.getEquipment()].some(({ name }) => /(^| )axe$/i.test(name));
-const bucketIn = (sdk, { bucket }) => bag(sdk).find(({ id }) => id === bucket.empty || id === bucket.full);
+const hasAxe = (sdk) => [...bag(sdk, { notes: false }), ...sdk.client.read.getEquipment()].some(({ name }) => /(^| )axe$/i.test(name));
+const bucketIn = (sdk, { bucket }) => bag(sdk, { notes: false }).find(({ id }) => id === bucket.empty || id === bucket.full);
 
 /** Where the player is: "deck", "sea", "wreck" or "ashore". */
 function whereabouts(me, { deck, boat, wreck }) {
@@ -69,7 +69,7 @@ const jobs = {
     const { read, write } = sdk.client;
     if (!(await climb(sdk, state.facts, true))) return;
     const loc = nearest(read.getPlayer(), read.getNearbyLocs({ radius: SCENE }).filter(({ id }) => net.ids.includes(id)));
-    const rope = bag(sdk).find(({ name }) => name === net.item);
+    const rope = bag(sdk, { notes: false }).find(({ name }) => name === net.item);
     if (!loc || !rope) return;
     write.useItemOnLoc(rope.slot, loc.x, loc.y, loc.id);
     await until(sdk, () => read.getVarbit(varbits.ripped) === 0, apart(read.getPlayer(), loc) > 2 ? NET_TICKS : 2);

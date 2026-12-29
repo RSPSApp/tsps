@@ -17,7 +17,7 @@ const ROUNDS_PAID = 10;
 
 const tileOf = ([x, y, z]) => ({ x, y, z });
 const amount = (items, wanted) => items.filter(({ name }) => name === wanted).reduce((sum, { count }) => sum + count, 0);
-const held = (sdk, name) => amount(sdk.client.read.getInventory(), name);
+const held = (sdk, name) => amount(sdk.client.read.getInventory({ notes: false }), name);
 const count = (sdk, { countVarp }) => sdk.client.read.getVarp(countVarp);
 
 async function fetchCoins(sdk, { item, amount: fee }) {
@@ -64,7 +64,7 @@ const archeryCompetition = {
         const { facts } = state;
         await actions.dismissBlockingUI();
         if (!read.getEquipment().some(({ name }) => name === facts.arrow)) {
-          const arrows = read.getInventory().find(({ name }) => name === facts.arrow);
+          const arrows = read.getInventory({ notes: false }).find(({ name }) => name === facts.arrow);
           if (!arrows) throw new Error("The judge's arrows are gone");
           write.useItem(arrows.slot, 1);
           await actions.waitForTicks(WEAR_TICKS);

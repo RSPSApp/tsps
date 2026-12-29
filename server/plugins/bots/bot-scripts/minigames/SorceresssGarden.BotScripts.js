@@ -25,7 +25,7 @@ const STAMINA = "Stamina potion(4)";
 const POTIONS = 2;
 const isStamina = /^Stamina potion/;
 
-const items = (sdk, name) => sdk.client.read.getInventory().filter((item) => item.name === name);
+const items = (sdk, name) => sdk.client.read.getInventory({ notes: false }).filter((item) => item.name === name);
 const until = (sdk, condition, ticks) => sdk.client.actions.waitForCondition(condition, ticks).then(() => true, () => false);
 const at = (loc, [x, y]) => loc.x === x && loc.y === y;
 
@@ -206,7 +206,7 @@ const sorceresssGarden = {
         const opened = await actions.openBank();
         if (!opened.success) throw new Error(`Could not open the bank: ${opened.message}`);
         await actions.withdrawItem(brew.glass, params.glasses - items(sdk, brew.glass).length);
-        const potions = sdk.client.read.getInventory().filter(({ name }) => isStamina.test(name)).length;
+        const potions = sdk.client.read.getInventory({ notes: false }).filter(({ name }) => isStamina.test(name)).length;
         if (potions < POTIONS) await actions.withdrawItem(STAMINA, POTIONS - potions);
         await actions.closeBank();
         if (!items(sdk, brew.glass).length) throw new Error(`No ${brew.glass.toLowerCase()} left in the bank`);

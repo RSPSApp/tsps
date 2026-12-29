@@ -22,8 +22,8 @@ const BETTING_TICKS = 150;
 const between = ([min, max]) => min + Math.floor(Math.random() * (max - min + 1));
 const until = (sdk, condition, ticks) => sdk.client.actions.waitForCondition(condition, ticks).then(() => true, () => false);
 const number = (text) => Number(String(text ?? "").replace(/\D/g, "")) || 0;
-const purse = (sdk) => sdk.client.read.getInventory().filter((item) => item.name === "Coins").reduce((sum, item) => sum + item.amount, 0);
-const catInBag = (sdk, { cats }) => sdk.client.read.getInventory().find((item) => cats.includes(item.id));
+const purse = (sdk) => sdk.client.read.getInventory({ notes: false }).filter((item) => item.name === "Coins").reduce((sum, item) => sum + item.amount, 0);
+const catInBag = (sdk, { cats }) => sdk.client.read.getInventory({ notes: false }).find((item) => cats.includes(item.id));
 
 const ratPits = {
   id: "rat_pits",

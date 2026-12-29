@@ -28,8 +28,8 @@ const JAR_ROOM = 2;
 const JARS_TAKEN = 10;
 
 const key = (x, y) => `${x},${y}`;
-const held = (sdk, name) => sdk.client.read.getInventory().filter((item) => item.name === name).reduce((sum, { count }) => sum + count, 0);
-const owns = (sdk, name) => [...sdk.client.read.getInventory(), ...sdk.client.read.getEquipment()].some((item) => item.name === name);
+const held = (sdk, name) => sdk.client.read.getInventory({ notes: false }).filter((item) => item.name === name).reduce((sum, { count }) => sum + count, 0);
+const owns = (sdk, name) => [...sdk.client.read.getInventory({ notes: false }), ...sdk.client.read.getEquipment()].some((item) => item.name === name);
 
 /** What it should have in hand and has in its pack: the staff on the way to Zanaris, its net there. */
 function handful(sdk, { zanaris, maze, net }) {
@@ -38,7 +38,7 @@ function handful(sdk, { zanaris, maze, net }) {
   const there = inBox(me, zanaris.box) || inBox(me, maze);
   const wanted = there ? [net.magic, net.plain] : zanaris.staffs;
   if (read.getEquipment().some(({ name }) => wanted.includes(name))) return null;
-  return read.getInventory().find(({ name }) => wanted.includes(name)) ?? null;
+  return read.getInventory({ notes: false }).find(({ name }) => wanted.includes(name)) ?? null;
 }
 
 /** The maze as steps: where a walk goes from each tile, and the wheat one can push through. */
@@ -147,7 +147,7 @@ const impetuousImpulses = {
       when: ({ sdk, state }) => held(sdk, state.facts.net.magic) > 0 && !sdk.client.read.getEquipment().some(({ name }) => name === state.facts.net.magic),
       async run({ sdk, state }) {
         const { read, write, actions } = sdk.client;
-        write.useItem(read.getInventory().find(({ name }) => name === state.facts.net.magic).slot, 1);
+        write.useItem(read.getInventory({ notes: false }).find(({ name }) => name === state.facts.net.magic).slot, 1);
         await actions.waitForTicks(2);
       },
     },

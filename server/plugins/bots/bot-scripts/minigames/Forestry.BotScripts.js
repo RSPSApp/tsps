@@ -96,16 +96,16 @@ const forestry = {
     const { read } = sdk.client;
     const { level, tree } = facts.groves[params.grove];
     if (read.getSkill("woodcutting").level < level) throw new Error(`It takes level ${level} Woodcutting to cut a ${tree.toLowerCase()}`);
-    if (![...read.getInventory(), ...read.getEquipment()].some(({ name }) => name === facts.kit)) throw new Error(`Nothing comes of cutting trees without a ${facts.kit.toLowerCase()}`);
+    if (![...read.getInventory({ notes: false }), ...read.getEquipment()].some(({ name }) => name === facts.kit)) throw new Error(`Nothing comes of cutting trees without a ${facts.kit.toLowerCase()}`);
   },
   tasks: [
     {
       name: "make room",
-      when: ({ sdk, state }) => !state.event && sdk.client.read.getInventory().length >= NEARLY_FULL && sdk.client.read.getInventory().some(isLog),
+      when: ({ sdk, state }) => !state.event && sdk.client.read.getInventory().length >= NEARLY_FULL && sdk.client.read.getInventory({ notes: false }).some(isLog),
       async run(ctx) {
         const { sdk, params } = ctx;
         const { read, actions } = sdk.client;
-        const names = new Set(read.getInventory().filter(isLog).map(({ name }) => name));
+        const names = new Set(read.getInventory({ notes: false }).filter(isLog).map(({ name }) => name));
         if (params.logs === "drop") {
           for (const name of names) await actions.dropItem(name);
           return;

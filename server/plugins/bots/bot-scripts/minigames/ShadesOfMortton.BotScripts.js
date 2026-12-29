@@ -22,7 +22,7 @@ const PACK_SLOTS = 28;
 const CHEST_ROOM = 3;
 
 const tileOf = ([x, y, z]) => ({ x, y, z });
-const held = (sdk, name) => sdk.client.read.getInventory().filter((item) => item.name === name).reduce((sum, { count }) => sum + count, 0);
+const held = (sdk, name) => sdk.client.read.getInventory({ notes: false }).filter((item) => item.name === name).reduce((sum, { count }) => sum + count, 0);
 const health = (sdk) => { const { hitpoints, maxHitpoints } = sdk.client.read.getPlayer(); return hitpoints / maxHitpoints; };
 const onMe = (me, npc) => npc.interactingPlayer && npc.interactingIndex === me.index;
 const worn = (sdk) => health(sdk) < EAT_AT && Supplies.foodCount(sdk) === 0;

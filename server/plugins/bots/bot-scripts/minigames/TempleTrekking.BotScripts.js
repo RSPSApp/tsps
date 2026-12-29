@@ -25,7 +25,7 @@ const FAILURES = 3;
 const OTHER_WAY = { temple: "ramble", ramble: "temple" };
 const PROTECTION = "Protect from Melee";
 
-const carried = ({ sdk }, name) => sdk.client.read.getInventory().filter((item) => item.name === name);
+const carried = ({ sdk }, name) => sdk.client.read.getInventory({ notes: false }).filter((item) => item.name === name);
 const showing = ({ sdk }, name) => sdk.client.read.isInterfaceOpen(sdk.data.cache.interface(name));
 const within = (tile, box) => tile.x >= box.minX && tile.x <= box.maxX && tile.y >= box.minY && tile.y <= box.maxY;
 /** Beyond the bridge, or over the river: `far` is the first tile there. */
@@ -133,14 +133,14 @@ function event(ctx, at) {
   if (tick - state.eventAt > EVENT_TICKS) return giveUp(ctx);
   if (foe || hidden) state.quietAt = tick;
   if (companion && companion.hitpoints < companion.maxHitpoints * FEED_AT) {
-    const food = read.getInventory().find(({ id }) => facts.supplies.includes(id));
+    const food = read.getInventory({ notes: false }).find(({ id }) => facts.supplies.includes(id));
     if (food) {
       if (due(ctx, `feed ${food.slot} ${companion.hitpoints}`)) write.useItemOnNpc(food.slot, companion.index);
       return;
     }
   }
   if (hidden) {
-    const pouch = read.getInventory().find(({ id }) => id === facts.ghast.pouch);
+    const pouch = read.getInventory({ notes: false }).find(({ id }) => id === facts.ghast.pouch);
     if (pouch) {
       if (due(ctx, `show ${hidden.index}`)) write.useItemOnNpc(pouch.slot, hidden.index);
       return;
@@ -181,8 +181,8 @@ async function claim(ctx, [token]) {
 /** Food for the one it takes along, kept by itself: it eats that on the way. */
 async function supply({ sdk, state }, npc) {
   const { read, write, actions } = sdk.client;
-  const theirs = read.getInventory().find(({ id }) => state.facts.supplies.includes(id));
-  if (!theirs || !read.getInventory().some(({ id }) => sdk.data.server.isFood(id) && !state.facts.supplies.includes(id))) return;
+  const theirs = read.getInventory({ notes: false }).find(({ id }) => state.facts.supplies.includes(id));
+  if (!theirs || !read.getInventory({ notes: false }).some(({ id }) => sdk.data.server.isFood(id) && !state.facts.supplies.includes(id))) return;
   write.useItemOnNpc(theirs.slot, npc.index);
   await actions.waitForCondition(() => read.getDialog() !== null, CLAIM_TICKS).catch(() => null);
   await actions.dismissBlockingUI();

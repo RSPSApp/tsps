@@ -28,8 +28,8 @@ const FOE_REACH = 6;
 
 const spot = ({ x, y }) => `${x},${y}`;
 const varOf = ({ sdk, state }, name) => sdk.client.read.getVarbit(state.facts.vars[name]);
-const sparsHeld = ({ sdk, state }) => sdk.client.read.getInventory().filter(({ name }) => state.facts.jungles.some(({ spar }) => spar === name)).reduce((sum, { count }) => sum + count, 0);
-const sticksHeld = ({ sdk, state }) => sdk.client.read.getInventory().filter(({ name }) => name === state.facts.sticks).reduce((sum, { count }) => sum + count, 0);
+const sparsHeld = ({ sdk, state }) => sdk.client.read.getInventory({ notes: false }).filter(({ name }) => state.facts.jungles.some(({ spar }) => spar === name)).reduce((sum, { count }) => sum + count, 0);
+const sticksHeld = ({ sdk, state }) => sdk.client.read.getInventory({ notes: false }).filter(({ name }) => name === state.facts.sticks).reduce((sum, { count }) => sum + count, 0);
 const foeOf = ({ sdk }) => {
   const { read } = sdk.client;
   const me = read.getPlayer().index;
@@ -41,7 +41,7 @@ function banefulSlot({ sdk, state }, foe) {
   const victim = state.facts.victims.find(({ id }) => id === foe.id || id === foe.shownId);
   if (!victim) return -1;
   const { food, potions } = victim;
-  return sdk.client.read.getInventory().find((item) => (food ? sdk.data.server.isFood(item.id) : potions.some((name) => item.name.startsWith(`${name}(`))))?.slot ?? -1;
+  return sdk.client.read.getInventory({ notes: false }).find((item) => (food ? sdk.data.server.isFood(item.id) : potions.some((name) => item.name.startsWith(`${name}(`))))?.slot ?? -1;
 }
 
 /** The nearest of these locs with the option, those it got nothing out of lately left out. */

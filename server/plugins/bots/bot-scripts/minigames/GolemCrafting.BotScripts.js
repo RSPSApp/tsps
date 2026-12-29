@@ -25,7 +25,7 @@ const FRUITLESS = 8;
 
 const BESIDE = { north: [0, 1], east: [1, 0], south: [0, -1], west: [-1, 0] };
 
-const held = (sdk, name) => sdk.client.read.getInventory().filter((item) => item.name === name).length;
+const held = (sdk, name) => sdk.client.read.getInventory({ notes: false }).filter((item) => item.name === name).length;
 const until = (sdk, condition, ticks) => sdk.client.actions.waitForCondition(condition, ticks).then(() => true, () => false);
 const furIn = (sdk, { furs }) => furs.find((name) => held(sdk, name) > 0) ?? null;
 const spot = ({ at }) => ({ x: at[0], y: at[1] });
@@ -33,7 +33,7 @@ const atWork = (sdk, { plinths }) => {
   const me = sdk.client.read.getPlayer();
   return me.z === plinths[0].at[2] && apart(me, spot(plinths[0])) <= AT_WORK;
 };
-const owns = (sdk, start) => [...sdk.client.read.getInventory(), ...sdk.client.read.getEquipment()].some(({ name }) => name.startsWith(start));
+const owns = (sdk, start) => [...sdk.client.read.getInventory({ notes: false }), ...sdk.client.read.getEquipment()].some(({ name }) => name.startsWith(start));
 
 /** The plinths as they stand: `stage` 0 empty, 1 to 4 a base with so many sides less one shaped, 5 ready for its core. */
 function plinthsOf(sdk, { plinths, strokes, options }) {
@@ -77,7 +77,7 @@ const jobs = {
   },
   async chisel({ sdk, state }) {
     const { chisel, stone, core } = state.facts;
-    const bag = sdk.client.read.getInventory();
+    const bag = sdk.client.read.getInventory({ notes: false });
     sdk.client.write.useItemOnItem(bag.find(({ name }) => name === chisel).slot, bag.find(({ name }) => name === stone.item).slot);
     return until(sdk, () => held(sdk, core.item) > 0, ACT_TICKS);
   },

@@ -30,7 +30,7 @@ const inFort = (sdk, at) => M.inBox(at, factsOf(sdk).fort, 0);
 const inArena = (sdk, at) => M.inBox(at, factsOf(sdk).crater, 0) && !inFort(sdk, at);
 
 function food(sdk) {
-  return sdk.client.read.getInventory().filter((item) => sdk.data.isFood(item.id)).length;
+  return sdk.client.read.getInventory({ notes: false }).filter((item) => sdk.data.isFood(item.id)).length;
 }
 
 function wearsNothing(sdk) {

@@ -27,7 +27,7 @@ const NO_WAY = /can't reach that/i;
 const PAID = /You have completed .* contracts? with a total of/i;
 
 const me = (sdk) => sdk.client.read.getPlayer();
-const held = (sdk, name) => sdk.client.read.getInventory().filter((item) => item.name === name).reduce((sum, { count }) => sum + count, 0);
+const held = (sdk, name) => sdk.client.read.getInventory({ notes: false }).filter((item) => item.name === name).reduce((sum, { count }) => sum + count, 0);
 const plain = (text) => String(text ?? "").replace(/<[^>]*>/g, "");
 
 async function goTo(sdk, { x, y, z }, tolerance, what) {

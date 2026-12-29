@@ -137,7 +137,7 @@ const LEAP = 15;
 /** Rubs a carried piece of jewellery (`item` is how its name begins) for one of its places; whether it brought the player away. */
 async function rub(sdk, { item, place }) {
   const { read, write, actions } = sdk.client;
-  const piece = read.getInventory().find(({ name }) => name.startsWith(item));
+  const piece = read.getInventory({ notes: false }).find(({ name }) => name.startsWith(item));
   if (!piece) return false;
   const from = read.getPlayer();
   write.useItemSubOption(piece.slot, "Rub", place);

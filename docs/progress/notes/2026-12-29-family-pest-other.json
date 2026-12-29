@@ -1,8 +1,7 @@
 {
   "item": "Quests/Family Crest",
-  "note": "2026-12-29, branch fix/family-pest-other: Dimintheis's Other option during Family Pest has its reply. Verified by server/tests/family-pest-other-option.test.cjs, server/tests/upstream-family-pest.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "note": "2026-12-29, branch fix/family-pest-other: Dimintheis's Other option during Family Pest has its reply. Verified by server/tests/family-pest-other-option.test.cjs; no rendered client was checked. Task statuses unchanged.",
   "implementedIn": [
-    "server/tests/family-pest-other-option.test.cjs",
-    "server/tests/upstream-family-pest.test.cjs"
+    "server/tests/family-pest-other-option.test.cjs"
   ]
 }

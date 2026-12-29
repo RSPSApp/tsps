@@ -34,6 +34,20 @@ const MENU_CHOICES = 3;
 const PAUSE_BUTTON = 1;
 const VIEW_DISTANCE = 15;
 const IN_TRANSIT = -1;
+const BUSY = 12393;
+
+// A second action may set the same bit again, including through a packed varp.
+function holdBusy(player, attempt) {
+  const sender = player.getPacketSender();
+  if (sender.getVarbit(BUSY)) return;
+  sender.sendVarbit(BUSY, 1);
+  attempt.writes = sender.getBusyWrites();
+}
+
+function releaseBusy(player, attempt) {
+  const sender = player.getPacketSender();
+  if (attempt.writes !== undefined && sender.getBusyWrites() === attempt.writes) sender.sendVarbit(BUSY, 0);
+}
 
 let api = null;
 let core = null;
@@ -232,7 +246,7 @@ function teleportToDestination(event) {
 function watch(player, group, travel = {}) {
   const sender = player.getPacketSender();
   const attempt = {
-    ...travel, group, tile: player.getLocation().clone(), area: player.getPrivateArea?.(),
+    ...travel, group, firstTick: true, tile: player.getLocation().clone(), area: player.getPrivateArea?.(),
     serial: player.getTeleportSerial?.(), starts: player.getTeleportStarts?.(),
     mount: sender.getSubInterfaceAt?.(MAIN_MODAL), chat: sender.getSubInterfaceAt?.(CHATBOX_MODAL),
     opens: sender.getInterruptibleInterfaceOpens?.(), windows: player.getInterfaceOpens?.(),
@@ -243,6 +257,11 @@ function watch(player, group, travel = {}) {
     constructor() { super(1, false); }
     execute() {
       if (pending.get(player) !== attempt || !current(player, group)) return this.stop();
+      // 3930 t304-306 and 3886 t2489-2492: busy starts the tick after the list opens.
+      if (group === data.menu.interface && attempt.firstTick) {
+        attempt.firstTick = false;
+        holdBusy(player, attempt);
+      }
       if (group === IN_TRANSIT && --attempt.remaining === 0) {
         this.stop();
         land(player, attempt);
@@ -256,16 +275,18 @@ function owns(player, attempt) {
     && player.getPacketSender().getSubInterfaceAt?.(MAIN_MODAL) === attempt.mount;
 }
 
-function retire(player) {
+function retire(player, restoreInput = false) {
   const attempt = pending.get(player);
   if (!attempt) return;
   pending.delete(player);
+  releaseBusy(player, attempt);
   if (attempt.group === IN_TRANSIT) {
     release(player, attempt);
     return;
   }
   if (!owns(player, attempt)) return;
   const sender = player.getPacketSender();
+  if (restoreInput) sender.sendInterfaceScript(SCRIPT_RESTORE_INPUT);
   sender.closeSubInterface(MAIN_MODAL);
   player.setInterfaceId(-1);
 }
@@ -405,12 +426,15 @@ function chooseDestination(event) {
   if (!hardDiary(player)) return retire(player);
   player.setAttribute(DESTINATION_ATTRIBUTE, sub + 1);
   player.getPacketSender().sendVarbit(choiceVarbit, sub + 1);
-  player.getPacketSender().sendInterfaceScript(SCRIPT_RESTORE_INPUT);
-  retire(player);
+  retire(player, true);
 }
 
 function menuClosed({ player, interfaceId }) {
-  if (pending.get(player)?.group === interfaceId) pending.delete(player);
+  const attempt = pending.get(player);
+  if (attempt && attempt.group === interfaceId) {
+    pending.delete(player);
+    releaseBusy(player, attempt);
+  }
 }
 
 function login({ player }) {

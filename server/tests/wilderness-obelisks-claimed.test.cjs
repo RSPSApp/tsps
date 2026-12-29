@@ -169,11 +169,14 @@ test("registered obelisk destination requires the claimed Wilderness hard reward
     }
   }
   click(p, "Set Destination");
+  assert.equal(sender.getVarbit(12393), 0);
   assert.ok(p.getInventory().getItems()[0].getId() > 0);
   await send({ type: "widget_action", widgetId: (161 << 16) | 62, groupId: 161, childId: 62, buttonNum: 1, slot: 0 });
   TaskManager.process();
   assert.equal(p.getInterfaceId(), 187);
-  assert.equal(PM.emitInterfaceActionClick(choice), true);
+  assert.equal(sender.getVarbit(12393), 1, "the list sets busy on its next tick");
+  await send({ type: "dialogue_continue", widgetId: choice.buttonId, childIndex: 1 });
+  assert.equal(sender.getVarbit(12393), 0, "the choice ends busy");
   assert.equal(p.getAttribute("wilderness-obelisks:destination"), 2);
   assert.notEqual(p.getInterfaceId(), 187);
   click(p, "Teleport to Destination"); assert.equal(obelisks._test.active.size, 1);

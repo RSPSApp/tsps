@@ -306,3 +306,23 @@ test("a teleport that does not set busy takes over the house passage", () => {
     assert.equal(player.getMovementQueue().isMovementBlocked(), false, name);
   }
 });
+
+test("the destination list releases only its own busy write", () => {
+  for (const kind of ["existing", "packed", "repeated", "shutdown", "teleport"]) {
+    const { player } = housePlayer("list" + players.length);
+    const sender = player.getPacketSender();
+    if (kind === "existing") sender.sendVarbit(12393, 1);
+    handlers.Obelisk["Set destination"]({ player, objectId: HOUSE_OBELISK });
+    tick(1);
+    assert.equal(sender.getVarbit(12393), 1);
+    if (kind === "packed") {
+      const { baseVar } = core.CacheDefinitions.getVarbit(12393);
+      sender.sendConfig(baseVar, sender.getVarp(baseVar));
+    }
+    if (kind === "repeated") sender.sendVarbit(12393, 1);
+    if (kind === "teleport") player.setTeleporting(true);
+    else T.resetActive();
+    tick(1);
+    assert.equal(sender.getVarbit(12393), ["shutdown", "teleport"].includes(kind) ? 0 : 1, kind);
+  }
+});

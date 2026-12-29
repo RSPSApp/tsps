@@ -171,6 +171,24 @@ test("the goblin outpost's inner double doors send nicedoor open/close to the op
   ]);
 });
 
+test("Dorgesh-Kaan's inner door opens with synth 71 and closes with synth 70", (t) => {
+  // rsprox 1694: Open dorgesh_inner_door_closed (22914) at 2709,5362 click t412 -> the leaf
+  // stands as its open id at 2708,5362 rotation 1 with synth 71 on t415. rsprox 3188: Close
+  // of that leaf at 2741,5362 click t889 -> back to 22914 at 2741,5363 rotation 3 with
+  // synth 70 on t890 (and the reopen there at t892-893 sounds 71 again).
+  RegionManager.loadMapFiles(2709, 5362);
+  const player = addPlayer(t, "dorgeshinner", new Location(2709, 5363, 0));
+  const sent = recordSounds(t);
+  t.after(() => cleanUp([[2708, 5362], [2709, 5362]]));
+  operate(player, "dorgesh_inner_door_closed", 2709, 5362);
+  assert.deepEqual(leaves([[2708, 5362], [2709, 5362]]), [["dorgesh_inner_door_open", 2708, 5362, 1]]);
+  operate(player, "dorgesh_inner_door_open", 2708, 5362);
+  assert.deepEqual(sent.map(({ kind, to, id }) => ({ kind, to: to === player, id })), [
+    { kind: "synth", to: true, id: 71 },
+    { kind: "synth", to: true, id: 70 },
+  ]);
+});
+
 test("Draul Leptoc's house doors in Varrock open and close with the big wooden door synths", (t) => {
   // rsprox: Open fai_varrock_castle_door -> synth 44 (42 recordings, the user's Romeo & Juliet capture at
   // 3165,3433 ticks 986 and 1495); that capture's Close of fai_varrock_castle_door_open (tick 2236) -> synth 43.

@@ -1065,7 +1065,7 @@ export function registerClientOps(handlers: HandlerMap): void {
             | {
                 createNpc(uid: number, overlayType: number, widgets?: any): number;
                 getNpc(uid: number): number;
-                deleteNpc(uid: number): void;
+                deleteNpc(uid: number, widgets?: any): void;
             }
             | undefined;
     handlers.set(7200, (ctx) => {
@@ -1082,7 +1082,7 @@ export function registerClientOps(handlers: HandlerMap): void {
         ctx.pushInt(entityOverlays(ctx)?.getNpc(ctx.popInt()) ?? -1);
     });
     handlers.set(7210, (ctx) => {
-        entityOverlays(ctx)?.deleteNpc(ctx.popInt());
+        entityOverlays(ctx)?.deleteNpc(ctx.popInt(), ctx.widgetManager);
     });
 
     const currentNpcTarget = () => clientOwnedOps.npcTarget;

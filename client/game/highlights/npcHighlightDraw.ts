@@ -60,14 +60,30 @@ function npcIsTagged(client: HighlightClient, serverId: number, groupKey: string
     );
 }
 
-function npcWorldTile(ne: NonNullable<HighlightClient["npcEcs"]>, ecsId: number): { x: number; y: number } {
+/** Fine coords sit at the actor centre; the footprint starts on the southwest tile. */
+function npcSouthwestWorldTile(
+    ne: NonNullable<HighlightClient["npcEcs"]>,
+    ecsId: number,
+    size: number,
+): { x: number; y: number } {
     const mapId = ne.getMapId(ecsId) | 0;
     const mapX = (mapId >> 8) & 0xff;
     const mapY = mapId & 0xff;
+    const half = (Math.max(1, size | 0) * 64) | 0;
     return {
-        x: mapX * 64 + ((ne.getX(ecsId) | 0) >> 7),
-        y: mapY * 64 + ((ne.getY(ecsId) | 0) >> 7),
+        x: mapX * 64 + (((ne.getX(ecsId) | 0) - half) >> 7),
+        y: mapY * 64 + (((ne.getY(ecsId) | 0) - half) >> 7),
     };
+}
+
+/** An individual Tag and its name overlay belong to this NPC index's current actor. */
+export function retireNpcHighlight(
+    client: HighlightClient,
+    serverId: number,
+    widgets?: { unregisterWidget?(uid: number): void },
+): void {
+    client.modelHighlightManager?.npc.removeTarget(serverId | 0);
+    client.entityOverlayManager?.deleteNpc(serverId | 0, widgets);
 }
 
 function npcFootprint(client: HighlightClient, ecsId: number, typeId: number): number {
@@ -94,8 +110,8 @@ export function collectNpcHighlightTileEntries(client: HighlightClient): TileHig
         const groupKey = npcHighlightGroupKey(type as any, client.varManager);
         const style = npcHighlightStyleFor(client, serverId, typeId, groupKey);
         if (!style || !highlightDrawsTile(style) || !npcIsTagged(client, serverId, groupKey)) return;
-        const origin = npcWorldTile(ne, ecsId);
         const size = npcFootprint(client, ecsId, typeId);
+        const origin = npcSouthwestWorldTile(ne, ecsId, size);
         const plane = ne.getLevel(ecsId) | 0;
         for (let dx = 0; dx < size; dx++) {
             for (let dy = 0; dy < size; dy++) {
@@ -164,7 +180,6 @@ export function collectTaggedNpcHighlightNames(
     const allColour = allNpcNameColour(client);
     const out: Array<{ ecsId: number; serverId: number; text: string; color: number; fontId: number }> = [];
     ne.forEachActive((ecsId: number) => {
-        if ((ne.getWorldViewId?.(ecsId) ?? -1) >= 0) return;
         const serverId = ne.getServerId(ecsId) | 0;
         const typeId = ne.getNpcTypeId(ecsId) | 0;
         let type = client.npcTypeLoader?.load(typeId);

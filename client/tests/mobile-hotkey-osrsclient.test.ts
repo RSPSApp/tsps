@@ -213,9 +213,14 @@ client.runClientScriptWithInts = (scriptId: number, args: number[]) => {
     ranScripts.push(scriptId);
     runWithInts(scriptId, args);
 };
-client.runClientScriptWhenReady = (scriptId: number, args: number[], done?: () => void) => {
+client.runClientScriptWhenReady = (
+    scriptId: number,
+    args: number[],
+    done?: () => void,
+    stillValid?: () => boolean,
+) => {
     ranScripts.push(scriptId);
-    runWhenReady(scriptId, args, done);
+    runWhenReady(scriptId, args, done, stillValid);
 };
 
 async function main() {

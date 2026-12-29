@@ -54,9 +54,14 @@ export class EntityOverlayManager {
         return this.npcByUid.get(npcUid | 0) ?? -1;
     }
 
-    deleteNpc(npcUid: number): void {
+    deleteNpc(npcUid: number, widgets?: { unregisterWidget?(uid: number): void }): void {
         const id = this.npcByUid.get(npcUid | 0);
         if (id === undefined) return;
+        this.deleteAll(id, widgets);
+        const overlay = this.overlays.get(id);
+        if (overlay && typeof overlay.widget?.uid === "number") {
+            widgets?.unregisterWidget?.(overlay.widget.uid);
+        }
         this.overlays.delete(id);
         this.npcByUid.delete(npcUid | 0);
     }

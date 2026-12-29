@@ -55,6 +55,15 @@ export class ModelHighlightSlots {
         this.revision++;
     }
 
+    /** Drop one NPC index from every slot. Tag-All lives on the type and group stores. */
+    removeTarget(key: Target): void {
+        let changed = false;
+        for (const slot of this.slots.values()) {
+            if (slot.targets.delete(key)) changed = true;
+        }
+        if (changed) this.revision++;
+    }
+
     reset(): void {
         this.slots.clear();
         this.revision++;

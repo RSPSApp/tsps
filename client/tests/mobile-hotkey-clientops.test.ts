@@ -8,6 +8,7 @@ import {
     collectNpcHighlightTileEntries,
     collectTaggedNpcHighlightNames,
     DEFAULT_NPC_HIGHLIGHT_COLOUR,
+    retireNpcHighlight,
 } from "../game/highlights/npcHighlightDraw";
 import { FONT_PLAIN_12 } from "../ui/fonts";
 import {
@@ -357,6 +358,48 @@ try {
         names.some((entry) => entry.text === hansName && entry.fontId === FONT_PLAIN_12 && entry.color === DEFAULT_NPC_HIGHLIGHT_COLOUR),
         "a tagged NPC shows its name in p12_full and the cache text colour",
     );
+
+    client.npcEcs = {
+        ...hansEcs,
+        getWorldViewId: () => 3,
+    };
+    assert.ok(
+        collectTaggedNpcHighlightNames(client).some((entry) => entry.text === hansName),
+        "a tagged NPC on a boat deck still yields its name for the world-view projection",
+    );
+
+    // Stationary 2×2 at southwest (3204, 3204): centre fine coords are one tile north-east.
+    client.npcEcs = {
+        ...hansEcs,
+        getX: () => 4 * 128 + 2 * 64,
+        getY: () => 4 * 128 + 2 * 64,
+        getSize: () => 2,
+    };
+    const footprint = collectNpcHighlightTileEntries(client).map((entry) => `${entry.x},${entry.y}`).sort();
+    assert.deepEqual(
+        footprint,
+        ["3204,3204", "3204,3205", "3205,3204", "3205,3205"],
+        "a 2×2 NPC highlights its southwest footprint, not the tiles past its centre",
+    );
+
+    client.npcEcs = hansEcs;
+    highlights.group.set(6, "hans-group", 0, true);
+    const overlayUid = overlays.get(overlays.getNpc(42))?.widget?.uid;
+    retireNpcHighlight(client, 42, manager);
+    assert.equal(highlights.npc.has(6, 42, 0), false, "despawning a tagged NPC drops that index's Tag");
+    assert.equal(highlights.group.has(6, "hans-group", 0), true, "Tag-All groups stay after one NPC despawns");
+    assert.equal(overlays.getNpc(42), -1, "despawning a tagged NPC removes its name overlay");
+    if (typeof overlayUid === "number") {
+        assert.equal(manager.getWidgetByUid(overlayUid), undefined, "despawning unregisters the name overlay widget");
+    }
+    assert.equal(
+        collectTaggedNpcHighlightNames(client).some((entry) => entry.text === hansName),
+        false,
+        "a new NPC at the same index does not inherit the previous actor's name",
+    );
+    highlights.group.set(6, "hans-group", 0, false);
+    tag.onClick();
+    assert.equal(highlights.npc.has(6, 42, 0), true, "Tag still stores the NPC after a despawn cleanup");
     vars.setVarbit(14169, 0);
     assert.equal(collectTaggedNpcHighlightNames(client).length, 0, "Display name Off hides the tagged NPC name");
     vars.setVarbit(14169, 1);

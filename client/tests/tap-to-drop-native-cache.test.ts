@@ -58,6 +58,7 @@ const osrsSource = ts.createSourceFile(
 );
 let tapRefresh = "";
 let runWithInts = "";
+let runWhenReady = "";
 const findRefresh = (node: ts.Node) => {
     if (ts.isMethodDeclaration(node) && node.name.getText(osrsSource) === "scheduleMobileTapToDropRefresh") {
         tapRefresh = node.getText(osrsSource).replace(/^private\s+/, "");
@@ -65,23 +66,33 @@ const findRefresh = (node: ts.Node) => {
     if (ts.isMethodDeclaration(node) && node.name.getText(osrsSource) === "runClientScriptWithInts") {
         runWithInts = node.getText(osrsSource);
     }
+    if (ts.isMethodDeclaration(node) && node.name.getText(osrsSource) === "runClientScriptWhenReady") {
+        runWhenReady = node.getText(osrsSource);
+    }
     ts.forEachChild(node, findRefresh);
 };
 findRefresh(osrsSource);
 assert.ok(tapRefresh, "OsrsClient still schedules the tap-to-drop refresh");
 assert.ok(runWithInts, "OsrsClient still runs cache scripts by id");
+assert.ok(runWhenReady, "OsrsClient still waits for a streaming cache script");
 const refreshProto = new Function(
     "MOBILE_ROOT_INTERFACE_ID",
     "SCRIPT_MOBILE_TAP_TO_DROP_REFRESH",
-    ts.transpileModule("class Methods {" + tapRefresh + "\n" + runWithInts + "}; return Methods.prototype;", {
-        compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS },
-    }).outputText,
+    ts.transpileModule(
+        "class Methods {" + tapRefresh + "\n" + runWithInts + "\n" + runWhenReady + "}; return Methods.prototype;",
+        {
+            compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS },
+        },
+    ).outputText,
 )(MOBILE_ROOT, 2359);
 Object.setPrototypeOf(client, refreshProto);
 Object.assign(client, {
     widgetManager: manager,
     cs2Vm: vm,
     mobileTapToDropRefreshQueued: false,
+    clientScripts: {
+        loadWithRetry: async (id: number) => vm.context.loadScript(id),
+    },
 });
 const refreshTapToDrop = async () => {
     client.scheduleMobileTapToDropRefresh();
@@ -170,6 +181,30 @@ try {
     assert.equal(client.settings.tapToDrop, true, "refresh after a late varbit restore publishes tap-to-drop");
     assert.equal(items()[0].actions[0], "Drop", "inventory primary action follows the restored varbit");
     assert.equal(overlayHidden(), false, "inventory tab highlight follows the restored varbit");
+
+    // A missing 2359 lookup must retry once the script streams in.
+    assert.equal(overlayHidden(), false, "the inventory overlay is visible before the delayed refresh");
+    vars.setVarbit(16111, 0);
+    const realLoad = vm.context.loadScript.bind(vm.context);
+    let misses = 1;
+    vm.context.loadScript = (id: number) => {
+        if ((id | 0) === 2359 && misses > 0) {
+            misses--;
+            return null;
+        }
+        return realLoad(id);
+    };
+    client.clientScripts.loadWithRetry = async (id: number) => {
+        await settle();
+        return realLoad(id);
+    };
+    client.scheduleMobileTapToDropRefresh();
+    await settle();
+    assert.equal(overlayHidden(), false, "a missing 2359 lookup leaves the overlay until the script streams in");
+    await settle();
+    await settle();
+    assert.equal(overlayHidden(), true, "the retried tap-to-drop refresh hides the overlay after 2359 loads");
+    vm.context.loadScript = realLoad;
 
     manager.rootInterface = 161;
     vm.runScriptEvent(createScriptEvent({ args: [7431] }), 200000);

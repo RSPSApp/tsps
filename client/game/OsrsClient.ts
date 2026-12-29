@@ -367,6 +367,7 @@ import { ClientGroundItemStack, GroundItemStore } from "./data/ground/GroundItem
 import { PlayerEcs } from "./ecs/PlayerEcs";
 import { ModelHighlightManager } from "./highlights/ModelHighlightManager";
 import { EntityOverlayManager } from "./highlights/EntityOverlayManager";
+import { retireNpcHighlight } from "./highlights/npcHighlightDraw";
 import { clientOwnedOps } from "./menu/ClientOwnedOps";
 import { TileHighlightManager } from "./highlights/TileHighlightManager";
 import { PlayerInteractionSystem } from "./interactions/PlayerInteractionSystem";
@@ -4888,21 +4889,30 @@ export class OsrsClient {
     }
 
     /** Runs a cache script once its JS5 group has streamed in, then calls `done`. */
-    runClientScriptWhenReady(scriptId: number, args: number[], done?: () => void): void {
+    runClientScriptWhenReady(
+        scriptId: number,
+        args: number[],
+        done?: () => void,
+        stillValid?: () => boolean,
+    ): void {
         if (!this.cs2Vm) {
             done?.();
             return;
         }
         const id = scriptId | 0;
+        const runIfValid = (loaded: any) => {
+            if (stillValid && !stillValid()) return;
+            if (loaded && this.cs2Vm) this.cs2Vm.run(loaded, args, []);
+        };
         const script = this.cs2Vm.context?.loadScript?.(id);
         if (script) {
-            this.cs2Vm.run(script, args, []);
+            runIfValid(script);
             done?.();
             return;
         }
         void this.clientScripts.loadWithRetry(id).then((loaded) => {
             try {
-                if (loaded && this.cs2Vm) this.cs2Vm.run(loaded, args, []);
+                runIfValid(loaded);
             } finally {
                 done?.();
             }
@@ -4927,7 +4937,12 @@ export class OsrsClient {
                 this.scheduleMobileTapToDropRefresh();
                 return;
             }
-            this.runClientScriptWithInts(SCRIPT_MOBILE_TAP_TO_DROP_REFRESH, []);
+            this.runClientScriptWhenReady(
+                SCRIPT_MOBILE_TAP_TO_DROP_REFRESH,
+                [],
+                undefined,
+                () => this.widgetManager?.rootInterface === MOBILE_ROOT_INTERFACE_ID,
+            );
         }, 0);
     }
 
@@ -8681,7 +8696,10 @@ export class OsrsClient {
             level: decodeBase.level | 0,
         });
 
-        this.npcEcs.removeForNpcInfo(decoded, npcId => this.despawnNpcBinary(npcId));
+        const continuing = new Set(decoded.spawns.map((spawn) => spawn.npcId | 0));
+        this.npcEcs.removeForNpcInfo(decoded, (npcId) =>
+            this.despawnNpcBinary(npcId, continuing.has(npcId | 0)),
+        );
 
         for (const spawn of decoded.spawns) {
             this.spawnNpcBinary(spawn, payload.loopCycle | 0);
@@ -9259,9 +9277,13 @@ export class OsrsClient {
         }
     }
 
-    private despawnNpcBinary(serverId: number): void {
+    private despawnNpcBinary(serverId: number, continuing = false): void {
         const sid = serverId | 0;
         if (sid <= 0) return;
+        // A type change arrives as a removal and an add of the same index. A true
+        // despawn ends that actor, so its Tag and name overlay must not stick to
+        // the next NPC that reuses the index. Tag-All groups stay.
+        if (!continuing) retireNpcHighlight(this, sid, this.widgetManager);
         const instanceKey = `sid:${sid}`;
         const existingInstance = this.npcInstances.instanceMap.get(instanceKey);
         // Keep OSRS-style global NPC index array in sync for menuAction packet gates.

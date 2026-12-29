@@ -58,7 +58,8 @@ the three loadouts, the accordion lock, tap-to-drop (varbit 16111 on 4507) and A
 Left-side panel opening follows varbit 11558 through layout scripts 916, 7418 and 919; that is
 not the portrait left-handed layout. After login script 876, and whenever varp 4507 changes,
 the client re-runs cache script 2359 so tap-to-drop, inventory primary actions and the red
-overlay on 601:112 follow 16111.
+overlay on 601:112 follow 16111. If 2359 is still streaming, that refresh waits for the
+script and then checks that the mobile root is still active.
 
 Customise on the hotkey button (892:16 op 2) is a no-op in cache script 7413. Scripts 7409
 and 7408 draw the toggle and the five slots as graphic children with no ops of their own, so
@@ -95,6 +96,10 @@ draws the way cache scripts 6687 and 6695/6698 ask: outline and tiles from the h
 flags, and the name from the entity overlay those scripts create. Display name Normal
 uses p12_full (495); Bold uses b12_full (496). Name colour is the cache text colour.
 The name sits just above the NPC, with the same black shadow as other overhead text.
+A tagged NPC on a boat deck keeps that name; the renderer projects it with the actor.
+The tile highlight starts on the NPC's southwest tile, then covers its size.
+When that NPC despawns, its Tag and name overlay leave with it, so a later NPC at the
+same index does not inherit them. Tag-All groups stay.
 Tile flag bit 3 fills the tile; bit 1 alone is outline only. The cache default highlight
 colour is struct 318 param 1230. Display all NPC names (varbit 14178) uses the same
 fonts and struct 324's default colour. No rsprox capture of 892, 601 or 891 was found,

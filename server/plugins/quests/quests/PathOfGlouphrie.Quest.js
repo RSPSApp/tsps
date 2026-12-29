@@ -487,6 +487,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     sendWatcher(player);
     machine.sendVarps(player);
     sendVarbit(player, VARBIT_GOLRIE_RETURN, hasBit(player, BIT_GATE) ? 1 : 0);
+    sendVarbit(player, VARBIT_GOLRIE_CHAT, player.getAttribute(GOLRIE_GREETED_ATTRIBUTE) ? 1 : 0);
     sendVarbit(player, VARBIT_LONGRAMBLE_DONE, hasBit(player, BIT_LONGRAMBLE_MET) ? 1 : 0);
     sendVarbit(player, VARBIT_LONGRAMBLE_DELIVERY, hasBit(player, BIT_LONGRAMBLE_TRADED) ? 1 : 0);
     sendVarbit(player, VARBIT_KING_BOLREN_DONE, hasBit(player, BIT_BOLREN_DONE) ? 1 : 0);
@@ -787,8 +788,12 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       if (text === "Hello, Golrie. How's it going?") event.text = "Hello, Golrie. How did you get out?";
       else if (text === "Better now I'm on the right side of these bars.") {
         event.text = "These hob-gobs aren't very smart are they? Didn't take much to lure them inside.";
-        player.setAttribute(GOLRIE_GREETED_ATTRIBUTE, true);
-        sendVarbit(player, VARBIT_GOLRIE_CHAT, 1);
+        // The reply firing sets the flag (npc-dialogue:line runs at chain build, so the flag
+        // must wait for the before hook): closing on the player's line keeps the greeting.
+        event.before = () => {
+          player.setAttribute(GOLRIE_GREETED_ATTRIBUTE, true);
+          sendVarbit(player, VARBIT_GOLRIE_CHAT, 1);
+        };
       }
       if (event.text !== text) return;
     }

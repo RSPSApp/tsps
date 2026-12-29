@@ -57,6 +57,34 @@ test("Escape after Golrie's greeting reply: the return talk uses the usual greet
   assert.equal(h.stage(f), 6);
 });
 
+test("Escape on the player's greeting line: no flag or varbit, and the greeting plays again next talk", async (t) => {
+  const f = h.actor(t, { stage: 4, at: TILE, done: ["waterfall_quest"], attributes: PEBBLE });
+  const golrie = h.spawn(f, GOLRIE, [TILE[0] + 1, TILE[1], 0]);
+  await h.talk(f, golrie);
+  for (let idle = 0, i = 0; i < 300 && idle < 4; i++) {
+    const line = h.shown(f);
+    if (!line) { idle++; h.tick(f); continue; }
+    idle = 0;
+    if (line.text?.includes("Hello, Golrie. How did you get out?")) {
+      await f.connection.dispatch([{ type: "interface_close" }]);
+      break;
+    }
+    if (line.who === "menu") break;
+    await h.continueLine(f);
+  }
+  assert.notEqual(f.player.getPacketSender().getVarbit(8463), 1, "the reply never showed, so 8463 stays clear");
+  const said = await h.converse(f, () => h.talk(f, golrie), [DEVICE]);
+  assert.ok(said.some((line) => line.includes("These hob-gobs aren't very smart are they? Didn't take much to lure them inside.")), said.join("\n"));
+  assert.equal(f.player.getPacketSender().getVarbit(8463), 1, "the reply on the return talk sets it");
+});
+
+test("a login after Golrie's reply resends 8463 from the saved flag", async (t) => {
+  const f = h.actor(t, { stage: 6, at: TILE, done: ["waterfall_quest"], attributes: PEBBLE });
+  f.player.setAttribute("quest.the_path_of_glouphrie.golrie-greeted", true);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.equal(f.player.getPacketSender().getVarbit(8463), 1, "syncVarbits sends roving_golrie_chat from the flag");
+});
+
 test("asked again at stage 6, Golrie points back to the storeroom", async (t) => {
   const f = h.actor(t, { stage: 6, at: TILE, done: ["waterfall_quest"], attributes: PEBBLE });
   const golrie = h.spawn(f, GOLRIE, [TILE[0] + 1, TILE[1], 0]);

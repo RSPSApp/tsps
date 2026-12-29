@@ -1315,6 +1315,10 @@ module.exports = function registerRoyalTroubleQuest(api) {
   function handleHoleGuardTalk(event) {
     const { player, npcId } = event;
     if (npcId !== HOLE_GUARD_NPC_ID) return false;
+    if (quest.isComplete(player)) {
+      startTranscript(api, player, HOLE_GUARD_NPC_ID, "Guard (Etceteria)", "standard-dialogue-after-royal-trouble");
+      return true;
+    }
     if (!questActive(player) || royalMisc(player) < MISC_BOSS) return false;
     // npc 1100's index has no Royal Trouble page (only 1099's does), so the
     // index cannot pick the variant; play it straight from the page instead.

@@ -17,7 +17,7 @@ const CASES = [
   [772, "Ashild", [2603, 3858, 0], "Thank you for finding my tools for me."],
   [767, "Arnor", [2615, 3899, 0], "Thank you for finding my sword for me."],
 ];
-before(() => h.setup(CASES.map(([, , [x, y]]) => [x - 1, y]), { definitions: true }));
+before(() => h.setup([...CASES.map(([, , [x, y]]) => [x - 1, y]), [2618, 3865]], { definitions: true }));
 after(() => h.teardown());
 
 for (const [id, name, [x, y, z], thanks] of CASES) {
@@ -30,6 +30,16 @@ for (const [id, name, [x, y, z], thanks] of CASES) {
     assert.ok(lines.some((line) => line.includes("I did! Thank you for the reward.")), `${name}: ${JSON.stringify(lines)}`);
   });
 }
+
+test("after Royal Trouble the Etceteria cave-exit guard lets the player back down", async (t) => {
+  const f = h.actor(t, { at: [2618, 3865, 0], stage: h.quest().completionValue });
+  const npc = h.spawn(f, 1100, [2619, 3865, 0]);
+  assert.equal(npc.getContentId?.(f.player) ?? npc.getId?.(), 1100);
+  const lines = await h.converse(f, () => h.talk(f, npc));
+  assert.ok(lines.some((line) => line.includes("I'm surprised you managed to get out of there without breaking any bones.")), JSON.stringify(lines));
+  assert.ok(lines.some((line) => line.includes("I'm to let you go back down if you want.")), JSON.stringify(lines));
+  assert.ok(!lines.some((line) => line.includes("I'm guarding the entrance")), JSON.stringify(lines));
+});
 
 test("control: before Royal Trouble Haming opens the investigation menu, no thanks", async (t) => {
   const f = h.actor(t, { at: [2603, 3881, 0], stage: 0 });

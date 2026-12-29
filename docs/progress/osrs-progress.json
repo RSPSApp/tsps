@@ -127844,9 +127844,10 @@
                   }
                 ],
                 "uncovered": [
-                  "Live plays jingle 193 as the reward interface opens; main does not send it. All tiers share this code.",
+                  "The beginner casket opens the same reward screen on its own path; whether live plays jingle 193 there is unverified.",
                   "Drop rates and the Mimic offer: three caskets are too few to judge."
-                ]
+                ],
+                "notes": "Jingle 193 now plays as the reward interface opens on the trails caskets' shared open path (rsprox-1035: reward interface 73 at t601; rsprox-3931 caskets), implemented 2026-12-29 and verified by server/tests/treasure-trails-reward-screen.test.cjs."
               },
               {
                 "id": "connect-journals-and-interfaces",

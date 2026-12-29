@@ -58,7 +58,7 @@ async function takeWay({ sdk, log }, way, arrived, { ticks = WAY_TICKS } = {}) {
 
 /**
  * Searches what pays for the rounds until nothing is owed, putting it in the bank whenever the bag is full. `reward` is
- * `{ object, option, varbit, tool }`, `tool` being what it is searched with and who hands it out (`{ name, npc, option }`); `mine(name)` says which items it works with, of which it keeps those it came with.
+ * `{ object, option, varbit, tool }`, `tool` being what it is searched with and who hands it out (`{ id, name, npc, option }`); `mine(item)` says which items it works with, of which it keeps those it came with.
  */
 async function emptyReward({ sdk, log }, { reward, bank }, mine) {
   const { read, write, actions } = sdk.client;
@@ -67,22 +67,26 @@ async function emptyReward({ sdk, log }, { reward, bank }, mine) {
   if (!walked.success) throw new Error(`Could not reach the bank: ${walked.message}`);
   const { tool } = reward;
   // What it came with, not a second axe or torch it was given.
-  const kept = new Set(read.getInventory().map(({ name }) => name).filter(mine));
-  if (tool) kept.add(tool.name);
+  const kept = new Set(read.getInventory().filter(mine).map(({ id }) => id));
+  if (tool) kept.add(tool.id);
+  const hasTool = () => read.getInventory().some(({ id }) => id === tool.id);
   const full = () => read.getInventory().length >= BAG;
   const bankRest = async () => {
     const opened = await actions.openBank();
     if (!opened.success) throw new Error(`Could not open the bank: ${opened.message}`);
-    for (const name of new Set(read.getInventory().map((item) => item.name))) if (!kept.has(name)) await actions.depositItem(name, -1);
+    const rest = new Map(read.getInventory().filter(({ id }) => !kept.has(id)).map((item) => [item.id, item]));
+    for (const item of rest.values()) await actions.depositItem(item, -1);
     await actions.closeBank();
   };
   // Nothing is handed out to a full bag.
   if (full()) await bankRest();
-  if (tool && !read.getInventory().some(({ name }) => name === tool.name)) {
+  if (tool && !hasTool()) {
     const giver = read.getNearbyNpcs({ radius: SCENE }).find((npc) => npc.id === tool.npc);
     if (!giver) throw new Error(`Nobody in sight has a ${tool.name}`);
     write.interactNpc(giver.index, tool.option);
-    await actions.waitForCondition(() => read.getInventory().some(({ name }) => name === tool.name), WAY_TICKS * 2).catch(() => null);
+    await actions.waitForCondition(hasTool, WAY_TICKS * 2).catch(() => null);
+    // It may have taken the last slot.
+    if (full()) await bankRest();
   }
   while (owed() > 0) {
     const before = owed();

@@ -15,7 +15,7 @@ const DISABLED = 4;
 /** The shrines that cook, one on each island (docs/tempoross.md). */
 const SHRINES = { south: [3035, 2827], north: [3039, 2873] };
 
-/** The fight's facts; the names of items and scenery come from the cache. Tiles in the cove are the template's: each crew has a copy. */
+/** The fight's facts; the names of scenery come from the cache. Tiles in the cove are the template's: each crew has a copy. */
 function bossFight(core) {
   const itemName = (id) => core.ItemDefinition.forId(id).getName();
   return {
@@ -23,7 +23,7 @@ function bossFight(core) {
     camp: box(LOBBY.zone),
     bank: [3155, 2834, 0],
     entrance: { object: "Rope ladder", option: "Quick-climb", alone: "Solo-start", tile: LOBBY.dockTile, deck: box(LOBBY.boat) },
-    reward: { object: "Reward pool", option: "Big-search", varbit: VARBIT.PERMITS, tool: { name: itemName(core.ItemIdentifiers.SMALL_FISHING_NET), npc: NPC.REWARD_ANGLER, option: "Take-net" } },
+    reward: { object: "Reward pool", option: "Big-search", varbit: VARBIT.PERMITS, tool: { id: core.ItemIdentifiers.SMALL_FISHING_NET, name: itemName(core.ItemIdentifiers.SMALL_FISHING_NET), npc: NPC.REWARD_ANGLER, option: "Take-net" } },
     skill: { name: "fishing", level: DATA.fishingLevel },
     cove: {
       shrine: LOC.SHRINE,
@@ -44,11 +44,11 @@ function bossFight(core) {
       pool: { damage: [DATA.damage.poolMin, DATA.damage.poolMax], ticks: DATA.ticks.pool, open: F.regenFullTicks },
       points: DATA.points.firstPermit,
       npcs: { spots: [NPC.SPOT_NORTH, NPC.SPOT_SOUTH], jumping: NPC.SPOT_SPECIAL, pool: NPC.POOL, fire: NPC.FIRE },
+      // Things by id: a bank note has the name of what it is for and does none of its work.
       // What catches the fish, and the levels it takes to use it; a boost counts.
-      harpoons: HARPOONS.flatMap(({ ids, level, agility = 1 }) => ids.map((id) => ({ name: itemName(core.ItemIdentifiers[id]), levels: { fishing: level, agility } }))),
+      harpoons: HARPOONS.flatMap(({ ids, level, agility = 1 }) => ids.map((id) => ({ id: core.ItemIdentifiers[id], levels: { fishing: level, agility } }))),
       items: {
-        raw: itemName(ITEM.RAW), cooked: itemName(ITEM.COOKED), crystallised: itemName(ITEM.CRYSTALLISED),
-        rope: itemName(ITEM.ROPE), hammer: itemName(ITEM.HAMMER), bucket: itemName(ITEM.BUCKET), water: itemName(ITEM.BUCKET_OF_WATER),
+        raw: ITEM.RAW, cooked: ITEM.COOKED, crystallised: ITEM.CRYSTALLISED, rope: ITEM.ROPE, hammer: ITEM.HAMMER, bucket: ITEM.BUCKET, water: ITEM.BUCKET_OF_WATER,
       },
     },
   };

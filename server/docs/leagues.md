@@ -346,7 +346,9 @@ data `panels`):
 **The bottom-left label.** 656:33, the label of 656:32, is static text this cache has as "Demonic
 Pacts", and no script writes it. Each mount of the panel on an older league sends that league's own
 with IF_SETTEXT (`journal.buttonText`, `league/Journal.LeagueMode.js`): "Masteries" on Raging Echoes
-(its cache, OpenRS2 2023), "Info" on Trailblazer Reloaded (OpenRS2 1642). The op stays "View Demonic
+(its cache, OpenRS2 2023), "Info" on Trailblazer Reloaded (OpenRS2 1642). Twisted and Trailblazer
+reuse Reloaded's Info button on this panel. View Areas in Twisted explains the fixed Great Kourend
+and Kebos Lowlands region in chat. The op stays "View Demonic
 Pacts" (both older caches said "View Info"): no server packet sets an op, and every cache script that
 sets one from its arguments also replaces the listeners script 3225 gives the button.
 

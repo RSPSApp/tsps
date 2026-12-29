@@ -1556,7 +1556,8 @@ test('playlists: a row op adds the unlocked track to the playlist, or removes it
   player.setAttribute(Playlists.PLAYLISTS_ATTRIBUTE, [Array.from({ length: 100 }, (_, i) => 200 + i)]);
   messages.length = 0;
   op(alKharid.slot, 3);
-  assert.deepEqual(messages, [], 'a full playlist takes no more');
+  // rsprox-3934-rev236 tick 4832: a full playlist refuses with this line, on the click tick.
+  assert.deepEqual(messages, ["You can't add any more tracks to playlist 1 as it already contains the maximum of 100 tracks."]);
   varbits.length = 0;
   player.setAttribute(Playlists.PLAYLISTS_ATTRIBUTE, [[100, 0, 101], [], [101]]);
   Playlists.send(player);

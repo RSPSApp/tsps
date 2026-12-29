@@ -441,6 +441,69 @@ test('a withdrawal fills only what the coin stack can hold, and the coffer keeps
   assert.equal(Profile.coffer(p), 4000, 'nothing taken, nothing deducted');
 });
 
+test('coffer amounts under a thousand are refused with the multiples box; whole thousands sound 2115 (rsprox-428)', (t) => {
+  const Coffer = require('../plugins/minigames/lms/Coffer.LastManStanding');
+  const p = realPlayer(t);
+  const prompts = [];
+  const initWith = (extra) => Common.init({
+    core,
+    getPluginConfig: (_key, fallback) => fallback,
+    getSkillManager: () => require('../dist/game/content/skill/SkillManager').SkillManager,
+    emitCustomEvent() {},
+    ...extra,
+  });
+  initWith({ sendMultiChatboxPrompt: (player, title, ...choices) => prompts.push({ title, choices }) });
+  t.after(() => initWith({}));
+  let entered;
+  t.mock.method(p, 'setEnteredAmountAction', (action) => { entered = action; });
+  const sounds = [];
+  t.mock.method(p.getPacketSender(), 'sendSound', (...args) => sounds.push(args));
+  let dialogue;
+  t.mock.method(p.getDialogueManager(), 'startDialogues', (chain) => { dialogue = chain; });
+  const coins = () => p.getInventory().getAmount(id('coins'));
+  p.getInventory().add(new (require('../dist/game/model/Item').Item)(id('coins'), 410472), false);
+
+  // Depositing 500 (rsprox-428 tick 2408): box, no coins moved, menu reopens on Continue.
+  Coffer.menu(p);
+  assert.equal(prompts.at(-1).title, "Coffer (Empty)");
+  entered = undefined;
+  Coffer.withdraw(p);
+  entered.execute(300);
+  assert.equal(dialogue.getDialogues().get(0).getText(), "You can only withdraw multiples of 1,000 coins.");
+  assert.equal(dialogue.getDialogues().get(0).getItemId?.(), undefined, "the refusal is a plain message box (229:3), not the opening balance's item box (193)");
+  assert.equal(Profile.coffer(p), 0);
+  assert.deepEqual(sounds, []);
+  dialogue.getDialogues().get(1).send(p);
+  assert.equal(prompts.at(-1).title, "Coffer (Empty)", "the menu reopens after the refusal box");
+
+  Coffer.menu(p);
+  const depositChoice = prompts.at(-1).choices.findIndex((choice) => choice === "Deposit money.");
+  prompts.at(-1).choices[depositChoice + 1]();
+  entered.execute(500);
+  assert.equal(dialogue.getDialogues().get(0).getText(), "You can only deposit multiples of 1,000 coins.");
+  assert.equal(dialogue.getDialogues().get(0).getItemId?.(), undefined, "the deposit refusal is a plain message box (229:3) too");
+  assert.equal(coins(), 410472);
+  assert.deepEqual(sounds, []);
+  dialogue.getDialogues().get(1).send(p);
+  assert.equal(prompts.at(-1).title, "Coffer (Empty)");
+
+  // Ticks 1724-1725 and 2272: whole thousands sound 2115 and reopen the menu.
+  Coffer.menu(p);
+  prompts.at(-1).choices[prompts.at(-1).choices.findIndex((choice) => choice === "Deposit money.") + 1]();
+  entered.execute(410472);
+  assert.equal(Profile.coffer(p), 410000, "410,472 entered deposits 410,000");
+  assert.equal(coins(), 472);
+  assert.deepEqual(sounds, [[2115, 100, 0]]);
+  assert.equal(prompts.at(-1).title, "Coffer (410,000 coins)");
+
+  Coffer.withdraw(p);
+  entered.execute(1500);
+  assert.equal(Profile.coffer(p), 409000, "1,500 entered withdraws 1,000");
+  assert.equal(coins(), 1472);
+  assert.deepEqual(sounds, [[2115, 100, 0], [2115, 100, 0]]);
+  assert.equal(prompts.at(-1).title, "Coffer (409,000 coins)");
+});
+
 test('a withdrawal answered after a High Stakes fee was paid can take only what is left', (t) => {
   const Coffer = require('../plugins/minigames/lms/Coffer.LastManStanding');
   const p = realPlayer(t);

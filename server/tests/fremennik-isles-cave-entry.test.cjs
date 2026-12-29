@@ -362,6 +362,12 @@ test("once the quest is complete the western trapdoor leads into the caves (rspr
   assert.deepEqual(sounds.filter((args) => args[0] === 860), [[860, 1, 0, 0]]);
 });
 
+test("no travel route goes through the caved-in mouth, and the western entrance stays", () => {
+  const rows = Object.values(require("../plugins/agent/data/transports.json").transports).flat();
+  assert.deepEqual(rows.filter((row) => row[3] === 21584), [], "a completed player is refused at 21584, so nothing may path through it");
+  assert.ok(rows.some((row) => row[3] === 21585), "the western entrance is still routable");
+});
+
 test("having seen it is saved, and so is the way out of a scene the server stopped in", (t) => {
   const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
   const reload = (from) => {

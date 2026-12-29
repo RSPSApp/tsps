@@ -5163,6 +5163,30 @@
         3387,
         0
       ]
+    },
+    {
+      "table": "transports",
+      "from": [2400, 3889, 0],
+      "to": [2394, 10300, 1],
+      "menu": "Open Cave",
+      "id": 21584,
+      "removed": "after The Fremennik Isles the eastern cave has caved in: rsprox 3026 t1595 refuses a completed player, and the source row requires fris_quest 3311=340, so no completed route goes this way (the western entrance remains, and mid-quest entry is the scene, not this transport)"
+    },
+    {
+      "table": "transports",
+      "from": [2401, 3888, 0],
+      "to": [2394, 10300, 1],
+      "menu": "Open Cave",
+      "id": 21584,
+      "removed": "after The Fremennik Isles the eastern cave has caved in: rsprox 3026 t1595 refuses a completed player, and the source row requires fris_quest 3311=340, so no completed route goes this way (the western entrance remains, and mid-quest entry is the scene, not this transport)"
+    },
+    {
+      "table": "transports",
+      "from": [2403, 3889, 0],
+      "to": [2394, 10300, 1],
+      "menu": "Open Cave",
+      "id": 21584,
+      "removed": "after The Fremennik Isles the eastern cave has caved in: rsprox 3026 t1595 refuses a completed player, and the source row requires fris_quest 3311=340, so no completed route goes this way (the western entrance remains, and mid-quest entry is the scene, not this transport)"
     }
   ]
 }

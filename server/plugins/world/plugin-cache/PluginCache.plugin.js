@@ -13,73 +13,68 @@ const ranges = {
   model: [5000000, 5999999], sprite: [2500000, 2599999],
   animation: [60000, 65534], graphic: [60000, 65534],
 };
-const NAME = /^([a-z0-9][a-z0-9-]*):([a-z0-9][a-z0-9_/-]*)$/;
-
-const ROWS = { "items.json": "item", "npcs.json": "npc", "objects.json": "loc" };
-const FOLDERS = { models: "model", animations: "animation", graphics: "graphic", sprites: "sprite" };
-const cacheKind = kind => kind === "animation" ? "seq" : kind === "graphic" ? "spotanim" : kind;
-
-function readBundle({ namespace, directory }, ownerOf) {
-  if (typeof namespace !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(namespace)) throw new Error("Invalid cache namespace");
-  const manifest = path.join(directory, "plugin.json");
-  const cacheIds = fs.existsSync(manifest) ? JSON.parse(fs.readFileSync(manifest, "utf8")).cacheIds : undefined;
-  if (cacheIds !== undefined && (!cacheIds || typeof cacheIds !== "object" || Array.isArray(cacheIds))) {
-    throw new Error("plugin.json cacheIds must map asset names to IDs");
-  }
-  const rows = [], assets = new Map(), names = new Map(), ids = new Map(), claims = new Map();
-  function claim(name, kind, id, file) {
-    if (typeof name !== "string" || NAME.exec(name)?.[1] !== namespace) throw new Error(`Expected a name like ${namespace}:sword, got ${name}`);
-    if (names.has(name)) throw new Error(`Duplicate plugin cache name: ${name}`);
-    const owner = Number.isInteger(id) && ownerOf?.(kind, id);
-    if (owner) throw new Error(`${kind} ${id} claimed by ${owner} and ${name}`);
-    const [first, last] = ranges[kind];
-    if (!Number.isInteger(id) || id < first || id > last) throw new Error(`cache/${file}: ${name} needs an explicit ${kind} ID in ${first}..${last}`);
-    const key = `${kind}:${id}`;
-    if (claims.has(key)) throw new Error(`${kind} ${id} claimed by ${claims.get(key)} and ${name}`);
-    claims.set(key, name);
-    names.set(name, kind);
-    ids.set(name, id);
-  }
-  for (const [file, bytes] of Files.readFolder(path.join(directory, "cache"))) {
-    const [group, ...rest] = file.split("/");
-    if (rest.some(part => part.startsWith(".")) || group.startsWith(".")) continue;
-    if (!rest.length && Object.hasOwn(ROWS, group)) {
-      const list = JSON.parse(bytes);
-      if (!Array.isArray(list)) throw new Error(`${file} must be a list`);
-      for (const row of list) {
-        if (!row || Object.keys(row).some(key => !["id", "add", "copyFrom", "fields"].includes(key))) throw new Error(`${file}: expected id, add, copyFrom and fields only`);
-        const kind = ROWS[group];
-        claim(row.add, kind, row.id, file);
-        rows.push({ kind, name: row.add, baseId: row.copyFrom ?? null, fields: row.fields ?? {} });
-      }
-      continue;
-    }
-    if (!Object.hasOwn(FOLDERS, group)) throw new Error(`Unknown plugin cache file: ${file}`);
-    const kind = FOLDERS[group];
-    const folder = kind === "animation" || kind === "graphic";
-    const suffix = kind === "model" ? ".dat" : ".png";
-    if (folder ? rest.length < 2 : !file.endsWith(suffix)) throw new Error(`Invalid ${kind} file: ${file}`);
-    const key = `${group}/${folder ? rest[0] : rest.join("/").slice(0, -suffix.length)}`;
-    const name = `${namespace}:${key}`;
-    if (!assets.has(name)) {
-      claim(name, kind, cacheIds?.[key], file);
-      assets.set(name, { kind, name, files: new Map() });
-    }
-    const asset = assets.get(name);
-    if (kind === "graphic" && rest.join("/") === `${rest[0]}/graphic.json`) {
-      asset.links = JSON.parse(bytes);
-      if (!asset.links || typeof asset.links !== "object" || Array.isArray(asset.links) || Object.keys(asset.links).some(key => !["model", "animation"].includes(key))) throw new Error(`${name}: expected model and animation`);
-    } else asset.files.set(folder ? rest.slice(1).join("/") : "", bytes);
-  }
-  for (const key of Object.keys(cacheIds ?? {})) {
-    if (!assets.has(`${namespace}:${key}`)) throw new Error(`plugin.json cacheIds: missing asset cache/${key}`);
-  }
-  return { namespace, rows, assets: [...assets.values()], names, ids, claims };
+const groups = { items: "item", npcs: "npc", objects: "loc", models: "model", sprites: "sprite", animations: "animation", graphics: "graphic" };
+function cacheKind(kind) {
+  if (kind === "animation") return "seq";
+  if (kind === "graphic") return "spotanim";
+  if (kind === "object") return "loc";
+  return kind;
 }
+const isMap = value => value && typeof value === "object" && !Array.isArray(value);
 
-function lookup(ids, name) {
-  if (!ids.has(name)) throw new Error(`Unknown plugin cache name: ${name}`);
-  return ids.get(name);
+function readBundle({ namespace, directory }, ownerOf, next) {
+  const manifest = JSON.parse(fs.readFileSync(path.join(directory, "plugin.json"), "utf8"));
+  if (typeof namespace !== "string" || manifest.id !== namespace || !/^[a-z][a-z0-9-]*$/.test(namespace)) throw new Error("Expected the plugin.json id as namespace");
+  if (!isMap(manifest.cache)) throw new Error("Expected plugin.json cache maps");
+  const files = Files.readFolder(path.join(directory, "cache"));
+  const rows = [], assets = [], ids = new Map();
+  for (const [group, declarations] of Object.entries(manifest.cache)) {
+    if (!Object.hasOwn(groups, group) || !isMap(declarations)) throw new Error(`Invalid cache group: ${group}`);
+    const kind = groups[group];
+    const [first, last] = ranges[kind];
+    for (const alias of Object.keys(declarations).sort()) {
+      const file = declarations[alias];
+      if (!/^[a-z0-9][a-z0-9_-]*$/.test(alias) || typeof file !== "string" || !file || file.split("/").some(part => !part || part.startsWith("."))) {
+        throw new Error(`Invalid cache declaration: ${group}.${alias}`);
+      }
+      const name = `${namespace}:${alias}`;
+      let id = next[kind] ?? first;
+      while (id <= last && ownerOf(kind, id)) id++;
+      if (id > last) throw new Error(`No free ${kind} IDs for ${name}`);
+      next[kind] = id + 1;
+      ids.set(`${cacheKind(kind)}:${name}`, id);
+      if (kind === "animation" || kind === "graphic") {
+        const parts = new Map();
+        for (const [key, bytes] of files) {
+          if (!key.startsWith(file + "/")) continue;
+          parts.set(key.slice(file.length + 1), bytes);
+          files.delete(key);
+        }
+        if (!parts.size) throw new Error(`Missing cache/${file}`);
+        let links;
+        if (kind === "graphic" && parts.has("graphic.json")) {
+          links = JSON.parse(parts.get("graphic.json"));
+          if (!isMap(links) || Object.keys(links).some(key => !["model", "animation"].includes(key))) throw new Error(`${name}: expected model and animation`);
+          parts.delete("graphic.json");
+        }
+        assets.push({ kind, name, id, files: parts, links });
+        continue;
+      }
+      const bytes = files.get(file);
+      if (!bytes) throw new Error(`Missing cache/${file}`);
+      files.delete(file);
+      if (kind === "sprite" || kind === "model") {
+        if (!file.endsWith(kind === "sprite" ? ".png" : ".dat")) throw new Error(`Invalid ${kind} file: ${file}`);
+        assets.push({ kind, name, id, files: new Map([["", bytes]]) });
+      } else {
+        const row = JSON.parse(bytes);
+        if (!isMap(row) || Object.keys(row).some(key => !["copyFrom", "fields"].includes(key))) throw new Error(`cache/${file}: expected copyFrom and fields only`);
+        rows.push({ kind, name, id, baseId: row.copyFrom ?? null, fields: row.fields ?? {} });
+      }
+    }
+  }
+  for (const file of files.keys()) if (!file.split("/").some(part => part.startsWith("."))) throw new Error(`Undeclared cache/${file}`);
+  return { namespace, rows, assets, ids };
 }
 
 function existingOwners(api, sprites) {
@@ -100,31 +95,33 @@ function existingOwners(api, sprites) {
       if (indexes.get(kind).archiveExists(id)) return "base cache";
     } else if (cache.hasDefinition(cacheKind(kind), id)) return "base cache";
   }
-  return { owners, ownerOf };
+  return ownerOf;
 }
 
 function load(api, source, { prepareAnimations, sprites }, previous) {
   const { CacheDefinitions: cache, ItemDefinition, encodeContentData } = api.core;
-  const { names, ids } = source;
+  const { ids } = source;
   function resolve(value, target) {
     if (Array.isArray(value)) return value.map(entry => resolve(entry, target));
     if (!target || typeof value !== "string") return value;
-    const id = lookup(ids, value);
-    if (cacheKind(names.get(value)) !== target) throw new Error(`${value} is not a ${target}`);
+    const [prefix, local, extra] = value.split(":");
+    const name = Object.hasOwn(groups, prefix) && cacheKind(groups[prefix]) === target
+      ? `${source.namespace}:${local}` : value;
+    const id = ids.get(`${target}:${name}`);
+    if (id === undefined || extra !== undefined) throw new Error(`Unknown plugin cache name: ${value} (${target})`);
     return id;
   }
 
   const models = [], images = [], animated = [];
-  const references = [...names].map(([name, kind]) => `${cacheKind(kind)}:${ids.get(name)}`);
-  const rows = source.rows.map(({ kind, name, baseId, fields }) => {
+  const references = [...ids].map(([key, id]) => `${key.split(":")[0]}:${id}`);
+  const rows = source.rows.map(({ kind, name, id, baseId, fields }) => {
     if (typeof fields !== "object" || Array.isArray(fields)) throw new Error(`${name}: fields must be an object`);
     for (const [key, value] of Object.entries(fields)) fields[key] = resolve(value, Fields.fieldOf(kind, key)?.ref);
-    return { kind, id: ids.get(name), baseId, fields };
+    return { kind, id, baseId, fields };
   });
   const result = Document.check(api.core, { rows }, references);
   if (!result.ok) throw new Error(result.problems.join(", "));
-  for (const { kind, name, files, links } of source.assets) {
-    const id = ids.get(name);
+  for (const { kind, name, id, files, links } of source.assets) {
     const bytes = files.get("");
     if (kind === "sprite") {
       Assets.decodeSprite(bytes);
@@ -169,29 +166,31 @@ function load(api, source, { prepareAnimations, sprites }, previous) {
 function collect(api) {
   const bundles = [];
   api.emitCustomEvent("cache:collect", { bundles });
-  if (!bundles.length) return;
+  if (!bundles.length) return api.core.Item.pluginAliases.install(new Map());
   const providers = {};
   api.emitCustomEvent("cache:providers", providers);
-  const { owners, ownerOf } = existingOwners(api, providers.sprites);
-  const ids = new Map(), animations = [];
+  const ownerOf = existingOwners(api, providers.sprites);
+  const ids = new Map(), animations = [], next = {};
   bundles.sort((a, b) => a?.namespace < b?.namespace ? -1 : a?.namespace > b?.namespace ? 1 : 0);
   for (const bundle of bundles) {
     try {
       if (bundles.filter(other => other?.namespace === bundle?.namespace).length > 1) throw new Error("Duplicate namespace");
-      const source = readBundle(bundle, ownerOf);
+      const candidate = { ...next };
+      const source = readBundle(bundle, ownerOf, candidate);
       load(api, source, providers, animations);
-      for (const [key, name] of source.claims) owners.set(key, name);
+      Object.assign(next, candidate);
       for (const [name, id] of source.ids) ids.set(name, id);
     } catch (error) {
       console.error(`[plugin-cache] ${bundle?.namespace}: ${error.message}`);
     }
   }
-  if (ids.size) api.emitCustomEvent("cache:ready", { idOf: name => lookup(ids, name) });
+  const aliases = api.core.Item.pluginAliases;
+  aliases.install(ids);
+  if (ids.size) api.emitCustomEvent("cache:ready", { idOf: (name, kind) => aliases.resolve(cacheKind(kind), name) });
 }
 
 module.exports = {
   name: "PluginCache",
-  _test: { readBundle },
   description: "Registers plugin cache bundles for the world's existing login and sprite delivery.",
   dependsOn: ["CacheEditorCatalog", "ItemDefinitionLoader", "CustomAnimations", "CustomSprites"],
   register(api) {

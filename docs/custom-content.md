@@ -22,10 +22,11 @@ server/plugins/bosses/frost-king/
   FrostKing.plugin.js
   plugin.json
   cache/
-    items.json
-    npcs.json
-    objects.json
-    models/key.dat
+    items/sword.json
+    items/key.json
+    npcs/boss.json
+    objects/chest.json
+    models/sword.dat
     sprites/icon.png
     animations/attack/seq.dat
     animations/attack/frames/...
@@ -33,9 +34,9 @@ server/plugins/bosses/frost-king/
     graphics/trail/graphic.json
 ```
 
-Put the IDs of models, sprites, animations and graphics in the plugin's main `plugin.json`.
-Use paths relative to `cache/`, without file extensions. An animation or graphic folder has one
-ID for the whole folder. Include only the assets you ship.
+In `plugin.json`, give each asset a local name and a path relative to `cache/`. An animation
+or graphic uses a directory. The server prefixes each name with the plugin ID, so two
+plugins can both declare a sword. Include only the groups you use.
 
 ```json
 {
@@ -44,26 +45,47 @@ ID for the whole folder. Include only the assets you ship.
   "name": "FrostKing",
   "version": "1.0.0",
   "description": "Adds the Frost King encounter.",
-  "cacheIds": {
-    "models/key": 5000000,
-    "sprites/icon": 2500000,
-    "animations/attack": 60000,
-    "graphics/trail": 60000
+  "cache": {
+    "items": { "sword": "items/sword.json", "key": "items/key.json" },
+    "npcs": { "boss": "npcs/boss.json" },
+    "objects": { "chest": "objects/chest.json" },
+    "models": { "sword": "models/sword.dat" },
+    "sprites": { "icon": "sprites/icon.png" },
+    "animations": { "attack": "animations/attack" },
+    "graphics": { "trail": "graphics/trail" }
   }
 }
 ```
 
-The server reads this directory at startup. The current Plugin Hub ZIP accepts only the
-manifest and JavaScript entry, so install the full directory when shipping asset files.
-An enabled plugin opts in through the existing event hooks.
+For example, `cache/items/sword.json` copies a base item and gives it a new name and model.
+
+```json
+{
+  "copyFrom": 4151,
+  "fields": { "name": "Frost sword", "model": "models:sword" }
+}
+```
+
+- NPC and object files have the same shape. Optional `copyFrom` is a base cache ID.
+  The [cache editor field table](https://github.com/RSPSApp/tsps/blob/main/server/plugins/tools/cache-editor/Fields.CacheEditor.js)
+  lists supported fields. Only additions are allowed.
+- A reference can use a number, a local group reference like `models:sword` or a qualified
+  name like `frost-king:sword` from the same bundle. The field selects the asset kind.
+- Use cache-format models and PNGs up to 512 × 512. For animations use the
+  [editor export format](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/cache-editor.md), including any custom
+  `framemap-<id>.dat`. Skeletal sequences use `keyframes.dat` in place of `frames/`.
+  A graphic can link its own model and animation through `graphic.json`, e.g.
+  `{"model":"models:sword","animation":"animations:attack"}`.
+
+An enabled plugin contributes its directory through the existing hooks.
 
 ```js
-let keyId;
+let bossId;
 function collect({ bundles }) {
   bundles.push({ namespace: "frost-king", directory: __dirname });
 }
 function ready({ idOf }) {
-  keyId = idOf("frost-king:key");
+  bossId = idOf("frost-king:boss");
 }
 
 module.exports = {
@@ -76,57 +98,40 @@ module.exports = {
 };
 ```
 
-Use the ID in gameplay handlers after startup. Leave handlers inactive when their IDs are
-unavailable. The server logs a rejected bundle and continues with the others. The ready event
-exposes only successfully registered names and an unknown lookup throws.
+Use qualified names in gameplay handlers after startup. When two kinds share an alias,
+pass the kind to a direct lookup, e.g. `idOf("frost-king:sword", "model")`.
+An unknown or ambiguous lookup throws.
 
-For example, `cache/items.json` can add an item with its own model.
-
-```json
-[
-  {
-    "id": 55000,
-    "add": "frost-king:key",
-    "copyFrom": 983,
-    "fields": { "name": "Frost key", "model": "frost-king:models/key" }
-  }
-]
+```js
+player.getInventory().addItem("frost-king:sword", 1);
+if (player.getInventory().contains("frost-king:key")) {
+  player.getInventory().deleteItem("frost-king:key", 1);
+  player.performAnimation("frost-king:attack");
+  player.performGraphic("frost-king:trail");
+}
 ```
 
-- Use the same array format for NPCs and objects. Optional `copyFrom` is a base cache ID.
-  The [cache editor field table](https://github.com/RSPSApp/tsps/blob/main/server/plugins/tools/cache-editor/Fields.CacheEditor.js)
-  lists supported fields. Only additions are allowed.
-- Use a unique lowercase namespace with letters, digits and hyphens. File names become
-  `namespace:folder/name` without the extension. Reference fields accept numbers or names
-  from the same bundle. Use `idOf("frost-king:sprites/icon")` for the icon.
-- Use cache-format models and PNGs up to 512 × 512. For animations use the
-  [editor export format](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/cache-editor.md), including any custom
-  `framemap-<id>.dat`. Skeletal sequences use `keyframes.dat` in place of `frames/`.
-  A graphic can link its own model and animation through `graphic.json`, e.g.
-  `{"model":"frost-king:models/key","animation":"frost-king:animations/attack"}`.
-- Restart the server after changes. The browser receives definitions, models, animations and
-  graphics at login. It requests sprites when first displayed. No plugin code is sent.
+### Keeping saved items stable
 
-### Choosing fixed IDs
+**Keep the plugin ID and item alias stable once a player may own the item.** The save
+stores `"frost-king:sword"`. You can move the file by updating its path. Reusing the
+alias for a different item would change what returning players receive.
 
-Every row in `items.json`, `npcs.json` and `objects.json` requires an integer `id`. The server
-uses your declared numbers exactly. **Never change or reuse an item ID once players may have
-the item.** Player saves store the number, so reusing it can turn an existing item into a different one.
+At startup the server processes bundles in namespace order and names in alphabetical
+order within each kind. It skips numbers used by the base cache, editor, custom items
+and previously loaded assets. A rejected bundle publishes nothing and consumes no numbers.
+Runtime numbers may change on restart. Use aliases for references in your own saved data.
 
-| Kind | Inclusive ID range |
-| --- | --- |
-| Item | 55000–65022 |
-| NPC | 55000–65534 |
-| Object | 64400–65534 |
-| Model | 5000000–5999999 |
-| Sprite | 2500000–2599999 |
-| Animation | 60000–65534 |
-| Graphic | 60000–65534 |
+Ordinary items keep their numeric IDs. Inventory, equipment and bank items from an absent
+plugin stay in the player save until the plugin returns. The server tries the original slot
+first. If occupied, a bank item goes back into its tab and carried or worn items use a free
+inventory slot. If the inventory is full, they stay saved until a later login. Group storage that needs
+a missing plugin stays closed until it returns.
 
-IDs are unique within each kind. An animation and a graphic can both use 60000. The base
-cache, editor content and existing custom items take priority. The server checks bundles in
-ascending namespace order. The first valid bundle keeps the ID. A clash rejects the entire
-later bundle and logs both owners, the kind and the number. Other plugins continue loading.
+Restart the server after asset changes. The browser receives definitions, models, animations
+and graphics at login and requests sprites when first displayed. No plugin code is sent.
+Install the full directory for asset bundles. The current Plugin Hub ZIP carries only the
+manifest and JavaScript entry.
 
 ## Custom items
 

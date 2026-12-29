@@ -34,12 +34,31 @@ function emptySlots(length = CAPACITY) {
   return Array.from({ length }, () => null);
 }
 
+let aliases;
+
+function init(api) {
+  aliases = api.core.Item.pluginAliases;
+}
+
+const savedId = id => aliases?.savedItem(id) ?? id;
+const liveId = id => typeof id === "string" ? aliases?.itemId(id) ?? id : id;
+
+function mapJournal(journal, convert) {
+  return journal.map(entry => ({ ...entry, items: entry.items.map(([id, amount]) => [convert(id), amount]) }));
+}
+
+function unavailable(groupId) {
+  const storage = load().get(Number(groupId));
+  return storage?.slots.some(item => typeof item?.id === "string") ||
+    storage?.journal.some(entry => entry.items.some(([id]) => typeof id === "string"));
+}
+
 function revive(record) {
   const slots = emptySlots(MAX_CAPACITY);
   for (const [slot, id, amount] of record.items ?? []) {
-    if (Number.isInteger(slot) && slot >= 0 && slot < MAX_CAPACITY && id > 0 && amount > 0) slots[slot] = { id, amount };
+    if (Number.isInteger(slot) && slot >= 0 && slot < MAX_CAPACITY && (id > 0 || typeof id === "string") && amount > 0) slots[slot] = { id: liveId(id), amount };
   }
-  return { slots, ended: Number(record.ended) || 0, journal: Array.isArray(record.journal) ? record.journal : [] };
+  return { slots, ended: Number(record.ended) || 0, journal: Array.isArray(record.journal) ? mapJournal(record.journal, liveId) : [] };
 }
 
 function load() {
@@ -61,8 +80,8 @@ function load() {
 
 function serialise(groupId, { slots, ended, journal }) {
   const items = [];
-  slots.forEach((item, slot) => item && items.push([slot, item.id, item.amount]));
-  return { groupId, items, ...(ended ? { ended } : {}), ...(journal.length ? { journal } : {}) };
+  slots.forEach((item, slot) => item && items.push([slot, savedId(item.id), item.amount]));
+  return { groupId, items, ...(ended ? { ended } : {}), ...(journal.length ? { journal: mapJournal(journal, savedId) } : {}) };
 }
 
 const isKept = ({ slots, journal }) => slots.some(Boolean) || journal.length > 0;
@@ -155,4 +174,4 @@ function reset() {
   storages = null;
 }
 
-module.exports = { FILE_ENV, CAPACITY, MAX_CAPACITY, slotsOf, isEmpty, commit, replace, all, journalOf, forget, end, endedAt, reset };
+module.exports = { init, unavailable, FILE_ENV, CAPACITY, MAX_CAPACITY, slotsOf, isEmpty, commit, replace, all, journalOf, forget, end, endedAt, reset };

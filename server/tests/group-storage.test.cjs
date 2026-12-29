@@ -492,3 +492,20 @@ test("the bank's Group Storage button opens the storage with Back to bank, which
   press(dana, "bankmain:gim_storage", 1);
   assert.equal(said(dana), Access.MESSAGE.NOT_MEMBER);
 });
+
+test("group slots and pending transfers keep their alias across world changes", t => {
+  const aliases = core.Item.pluginAliases;
+  t.after(() => aliases.install(new Map()));
+  const name = "item:frost-king:key";
+  aliases.install(new Map([[name, WHIP]]));
+  Store.commit(99, [{ id: WHIP, amount: 5 }], [{ sequence: 1, items: [[WHIP, -2]] }]);
+  Store.reset();
+  aliases.install(new Map([["item:other:key", WHIP]]));
+  assert.ok(Store.unavailable(99));
+  Store.commit(100, [{ id: COINS, amount: 5 }]);
+  Store.reset();
+  aliases.install(new Map([[name, BRONZE_DAGGER]]));
+  assert.equal(Store.unavailable(99), false);
+  assert.equal(Store.slotsOf(99)[0].id, BRONZE_DAGGER);
+  assert.deepEqual(Store.journalOf(99)[0].items, [[BRONZE_DAGGER, -2]]);
+});

@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Song of the Elves",
+  "note": "2026-12-29, https://github.com/RSPSApp/tsps/pull/11338: Answering “Go ahead” when fetching Elena advances to the meeting after the closing line, as the other endings already did. The merged PR verified all four endings with a real player and dialogue. The verification did not include a client playthrough. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/song-of-the-elves-first-meeting.test.cjs"
+  ]
+}

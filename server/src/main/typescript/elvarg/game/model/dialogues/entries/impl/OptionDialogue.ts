@@ -1,5 +1,6 @@
 import { DialogueOption } from "../../DialogueOption";
 import { Dialogue } from "../Dialogue";
+import { MultiChatboxPrompt } from "../../../menu/MultiChatboxPrompt";
 import { Player } from "../../../../entity/impl/player/Player";
 import { DialogueOptionAction} from '../../DialogueOptionAction'
 
@@ -42,6 +43,8 @@ export class OptionDialogue extends Dialogue {
 
     public static send(player: Player, title: string, options: string[]): void {
         const sender = player.getPacketSender();
+        // The menu is the same interface a plugin's prompt uses: this one replaces it.
+        MultiChatboxPrompt.forget(player);
         sender.sendInterfaceScript(2379);
         sender.sendChatboxInterface(219, true);
         sender.sendClientScript(58, title || "Select an Option", options.join("|"));

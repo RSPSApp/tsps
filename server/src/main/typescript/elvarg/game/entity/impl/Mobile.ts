@@ -236,6 +236,7 @@ export abstract class Mobile extends Entity {
             if (this.getPositionToFace()?.equals(following.getLocation())) this.setPositionToFace(null);
         }
         for (const listener of Mobile.teleportListeners) listener(this, target);
+        if (this.isPlayer()) this.getAsPlayer().getPacketSender?.()?.closeChatboxQuestion?.();
     }
 
     /**

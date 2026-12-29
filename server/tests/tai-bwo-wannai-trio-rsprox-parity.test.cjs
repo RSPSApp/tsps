@@ -569,16 +569,17 @@ const OTHERS = {
   "a lone item box": [193, (player) => h.core.ItemStatementDialogue.send(player, SEAWEED, ELSE)],
   "a menu": [219, (player) => h.PM.createApi("TrioOtherMenu").sendMultiChatboxPrompt(player, ELSE, "One", () => {}, "Two", () => {})],
 };
-for (const win of [false, true]) for (const [kind, [group, open]] of Object.entries(OTHERS)) test(`${kind} on any tick of ${win ? "the win" : "a watched hunt"}, the talk closed first or not: the hunt is off, that stays and closes on its answer`, async () => {
+for (const win of [false, true]) for (const [kind, [group, open]] of Object.entries(OTHERS)) test(`${kind} on any tick of ${win ? "the win" : "a watched hunt"}, the talk closed first or not: the hunt is off, ${kind === "a menu" ? "and it ends as they are moved back" : "that stays and closes on its answer"}`, async () => {
   for (const close of [true, false]) for (let tick = 0; tick < (win ? 30 : 25); tick++) {
     const over = [], f = await setOff({ after: (leave) => over.push(leave) }, { win }), before = state(f, "tamayu"), sender = f.player.getPacketSender(), where = `tick ${tick}, ${close ? "closed" : "not closed"}`;
     pass(f, tick);
     if (close) sender.sendInterfaceRemoval();
     open(f.player);
-    const mark = marks(f);
+    const mark = marks(f), serial = f.player.getTeleportSerial();
     pass(f, 25);
     assert.deepEqual(heardSince(f, mark), [], where);
-    assert.equal(sender.getChatboxGroupId(), group, where);
+    const ended = kind === "a menu" && f.player.getTeleportSerial() !== serial;
+    assert.equal(sender.getChatboxGroupId(), ended ? -1 : group, where);
     assert.deepEqual([at(f), state(f, "tamayu"), f.player.getPrivateArea()], [BY_TAMAYU, before, null], where);
     assert.equal(f.player.getMovementQueue().isMovementBlocked?.() ?? false, false);
     await f.connection.dispatch([{ type: "dialogue_continue", widgetId: group === 219 ? h.MultiChatboxPrompt.OPTIONS_WIDGET_ID : (group << 16) | (group === 229 ? 4 : 0), childIndex: group === 219 ? 1 : -1 }]);

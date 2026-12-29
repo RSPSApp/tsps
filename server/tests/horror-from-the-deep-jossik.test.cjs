@@ -149,3 +149,23 @@ test("a dropped casket can't be taken back (Wiki)", async (t) => {
   h.ticks(f, 3);
   assert.deepEqual([has(f, "RUSTY_CASKET"), H.said(f).includes("It is too old and fragile to pick up.")], [0, true]);
 });
+
+test("native Rewards recognises a banked ornamented book after walking to Jossik", async t => {
+  const god = require('../plugins/items/data/god-books.json').gods.Armadyl;
+  const f = enter(t, { stage: 10, flags: FLAG.BOOK, at: [2505, 3641, 1] });
+  f.player.getBank(4).adds(god.ornamented[0].id, 1);
+  const start = f.player.getLocation().clone();
+  const npc = h.spawn(f, NPC.JOSSIK, [2509, 3641, 1]);
+  await f.connection.dispatch([{ type: 'npc_option', index: npc.getIndex(), clickType: REWARDS }]);
+  for (let tick = 0; tick < 20 && f.player.getInterfaceId() !== 302; tick++) h.worldTick(f);
+  assert.ok(!f.player.getLocation().equals(start), 'the native interaction walks to Jossik');
+  assert.equal(f.player.getInterfaceId(), 302);
+  assert.equal(f.player.getPacketSender().getVarp(265), 3);
+  await f.connection.dispatch([{ type: 'widget_action', widgetId: (302 << 16) | 7,
+    groupId: 302, childId: 7, buttonNum: 1, slot: -1, itemId: -1 }]);
+  h.worldTick(f);
+  assert.equal(f.player.getInventory().getAmount(god.complete), 1);
+  assert.equal(f.player.getInventory().getAmount(god.damaged), 0);
+  assert.equal(f.player.getBanks().reduce((sum, bank) => sum + (bank?.getAmount(god.ornamented[0].id) ?? 0), 0), 1);
+  assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.COINS), 0);
+});

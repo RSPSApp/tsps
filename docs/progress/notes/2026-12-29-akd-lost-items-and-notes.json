@@ -1,0 +1,7 @@
+{
+  "item": "Quests/A Kingdom Divided",
+  "note": "2026-12-29, https://github.com/RSPSApp/tsps/pull/11358: Before their quest uses, melted ice chunks replace a missing cold key and the hatching area replaces a missing lizardman egg. Talking to Martin restores the Settlement Ruins assassin after logout, a project recovery rule. Research notes advance the quest without rewinding later stages. The merged PR verified the logout event, item recovery and later-stage controls without a client disconnect. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/akd-lost-items.test.cjs"
+  ]
+}

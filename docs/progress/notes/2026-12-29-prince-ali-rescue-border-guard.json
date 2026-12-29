@@ -10,10 +10,10 @@
     "aspects": [
       {
         "id": "implement-dialogue-branches",
-        "state": "wiki-verified",
-        "notes": "Border Guard after-completing-prince-ali-rescue-quest variant selected from the rescue stage (the gate's existing free-passage threshold, stage 100+); captured wording from rsprox 1318 rev 223 t1924 used over the dump's.",
+        "state": "unverified",
+        "notes": "Guard-specific evidence only (see note text): the Border Guard after-completing-prince-ali-rescue-quest variant is selected from the rescue stage (the gate's existing free-passage threshold, stage 100+), with captured wording from rsprox 1318 rev 223 t1924 over the dump's. One NPC's talk does not verify this quest-wide aspect, so its state is unchanged.",
         "uncovered": [
-          "Talk-to free passage from the west side in a recording: capture 1318 shows the line east of the gate (t1924); the crossing itself reuses the gate's existing free-passage path."
+          "Talk-to free passage from the west side in a recording: capture 1318 shows the line east of the gate (t1924); the crossing itself reuses the gate's existing free-passage path. The quest-wide aspect remains unverified."
         ]
       }
     ]

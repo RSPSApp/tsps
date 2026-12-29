@@ -5,14 +5,12 @@ import { getSpriteOverride } from "../widgets/gl/spriteOverrides";
 import { buttons } from "./Buttons";
 import { client } from "./Game";
 import { hints } from "./Hints";
-import { Orb, ORBS } from "./Orb";
+import { pluginOrbs } from "./Orb";
 import { fromRows, rowsOf } from "./PluginContent";
 import { skillsTab } from "./SkillsTab";
 import { windows } from "./Windows";
 
 // Everything here waits for rows of installed plugins (PluginContent.ts) and does nothing without them.
-
-const orbs = Array.from({ length: ORBS }, (_, index) => new Orb(index));
 
 /** The pictures of the rows are asked for at once, and everything is drawn again when they are there. */
 const images = fromRows(() => [
@@ -35,5 +33,5 @@ function loadImages(): string {
 
 export const contentPlugins: ClientPlugin[] = [
     { widgetOverlay: { signature: loadImages, draw: () => [] } },
-    skillsTab, windows, buttons, hints, ...orbs,
+    skillsTab, windows, buttons, hints, pluginOrbs,
 ];

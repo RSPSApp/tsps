@@ -308,6 +308,8 @@ export interface ClientPlugin {
     cameraFollowTarget?: CameraFollow;
     remoteView?(): RemoteView | undefined;
     readonly screenButton?: ScreenButton;
+    /** Click targets for overlays that come and go while this plugin is active. */
+    screenButtons?(): readonly ScreenButton[];
     widgetHint?: Hint;
     itemDragDelay?(keys: readonly number[]): number;
     hideActor?(kind: "player" | "npc", index: number): boolean;
@@ -573,7 +575,13 @@ export class ClientPluginManager {
     }
 
     screenButtons(): readonly ScreenButton[] {
-        return this.buttonCache ??= this.implementing("screenButton").map(plugin => plugin.screenButton!);
+        const fixed = this.buttonCache ??= this.implementing("screenButton").map(plugin => plugin.screenButton!);
+        const providers = this.implementing("screenButtons");
+        if (!providers.length) return fixed;
+        if (providers.length === 1 && !fixed.length) return providers[0].screenButtons!();
+        const buttons = [...fixed];
+        for (const plugin of providers) buttons.push(...plugin.screenButtons!());
+        return buttons;
     }
 
     widgetHint(widget: Parameters<Hint>[0]): string[] | undefined {

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { actorMove } from "../content/ActorMove";
 import { setCombatLevel, varbitForScript } from "../content/CombatLevel";
 import { follow, followedPlace, isRaised, placeOf, raisedDeck } from "../content/Hooks";
+import { pluginOrbs } from "../content/Orb";
 import { loadPluginContent } from "../content/PluginContent";
 import { addQuestRows } from "../content/Quests";
 import { seatedAction } from "../content/Seats";
@@ -177,6 +178,41 @@ for (const order of [[0, 1], [1, 0]]) {
     assert.equal(followedPlace()?.x, 9);
     manager.replace([]);
     console.error = error;
+}
+
+// Orbs arrive separately, wrap at the canvas edge and leave with their world.
+{
+    manager.replace([pluginOrbs]);
+    client.widgetManager = {
+        canvasWidth: 600, canvasHeight: 190,
+        getWidgetByUid: () => ({ _absX: 400, _absY: 100, width: 57, height: 34, _absWidth: 57, _absHeight: 34 }),
+        isEffectivelyHidden: () => false,
+    };
+    const rows = Array.from({ length: 5 }, (_, skill) => ({
+        kind: "orb", name: "Orb" + skill, skill, ball: 1, empty: 2, icon: 3,
+        press: "press" + skill, target: "Target" + skill, options: [["Choose", "choose" + skill]],
+    }));
+    client.skillsMap = new Map(rows.map(({ skill }) => [skill, { currentLevel: 5, baseLevel: 10 }]));
+    loadPluginContent([{ kind: "reset" }, ...rows.slice(0, 3)]);
+    const first = manager.widgetOverlays()[0];
+    assert.equal(manager.screenButtons().length, 3);
+    loadPluginContent(rows.slice(3));
+    const overlays = manager.widgetOverlays();
+    assert.equal(overlays[0], first);
+    assert.equal(new Set(overlays.map(o => o.movable?.name)).size, 5);
+    assert.equal(overlays[4].menuEntries!()[0].target, "Target4");
+    for (const overlay of overlays) {
+        overlay.draw({ sprite: () => undefined, fontLoader: () => undefined, renderer: {}, place: () => overlay.movable!.place!() } as any);
+    }
+    assert.deepEqual(manager.screenButtons().map(button => button.area()), [
+        [436, 122], [436, 156], [379, 122], [379, 156], [322, 122],
+    ].map(([x, y]) => ({ x, y, w: 57, h: 34 })));
+    loadPluginContent([{ kind: "reset" }, { ...rows[4] }]);
+    assert.equal(manager.widgetOverlays().length, 1);
+    assert.equal(manager.screenButtons()[0].area(), undefined);
+    loadPluginContent([{ kind: "reset" }]);
+    assert.deepEqual(manager.widgetOverlays(), []);
+    assert.deepEqual(manager.screenButtons(), []);
 }
 
 console.log("plugin content: ok");

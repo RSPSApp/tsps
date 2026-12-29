@@ -316,7 +316,7 @@ api.onCustomEvent("client-content:collect", ({ rows }) => {
 | `kind` | What it shows |
 | --- | --- |
 | `skill`, `combatSkill`, `quest` | Sent for you by `Skill.register` and `registerQuest` |
-| `orb` | How much is left of a skill, as an orb at the minimap with a click and options |
+| `orb` | Each row adds a clickable skill orb beside the minimap. Orbs wrap into a new column at the bottom of the window. |
 | `sideTab` | A side tab for these interfaces while one of them is open |
 | `itemMark` | A number on the picture of items, taken from their name |
 
@@ -351,6 +351,7 @@ class LookoutPlugin extends Plugin {
 | `cameraFollowTarget` | A target for the normal camera to follow |
 | `remoteView` | The scene and minimap to display |
 | `screenButton` | A clickable overlay region |
+| `screenButtons()` | The current click targets for overlays that appear or disappear while the plugin is active |
 | `widgetHint` | Tooltip lines for a widget |
 
 Return `undefined` to let the next plugin supply a camera target, view or transform.

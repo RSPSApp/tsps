@@ -216,10 +216,19 @@ module.exports = function registerWorldTools(ctx) {
         if (!doors.has(key)) {
           // Load collision before reading map objects in this region.
           RegionManager.getClipping(x, y, z, null);
-          const candidates = [];
-          for (const object of [...(MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? []), ...owned]) {
+          // Match scene: hide shared locs first, then let personal locs replace the same tile and shape.
+          const visible = new Map();
+          for (const object of MapObjects.mapObjects.get(MapObjects.getHash(x, y, z)) ?? []) {
             const at = tile(object.getLocation());
-            if (at.x !== x || at.y !== y || at.z !== z || isHidden(object)) continue;
+            if (at.x === x && at.y === y && at.z === z && !isHidden(object)) visible.set(object.getType(), object);
+          }
+          for (const object of owned) {
+            const at = tile(object.getLocation());
+            if (at.x === x && at.y === y && at.z === z) visible.set(object.getType(), object);
+          }
+          const candidates = [];
+          for (const object of visible.values()) {
+            const at = tile(object.getLocation());
             const definition = ObjectDefinition.forPlayer(object.getId(), p);
             const name = definition?.getName?.() ?? "";
             const option = definition?.getInteractions?.()?.find((value) => /^(open|release|pay-toll\(\d+gp\))$/i.test(value ?? ""));

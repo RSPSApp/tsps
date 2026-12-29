@@ -96,7 +96,7 @@ test("an owner's object on the same tile stays when the map loc is hidden", () =
   }
 });
 
-test("plan_route has no door where one is hidden from the player", () => {
+function gateRoute() {
   const player = playerAtLumbridge();
   player.setLocation(new core.Location(3009, 3849, 0)); // inside the pen round the King Black Dragon's ladder
   const ctx = createContext(core, { registerTool() {} });
@@ -105,16 +105,49 @@ test("plan_route has no door where one is hidden from the player", () => {
   ctx.tool = (name, _description, _schema, handler) => { if (name === "plan_route") route = handler; };
   registerWorldTools(ctx);
   const plan = () => route({ player: player.getUsername(), x: 3004, y: 3849, exact: true });
+  core.RegionManager.getClipping(3008, 3849, 0, null);
+  const leaves = [3849, 3850].map((y) =>
+    core.MapObjects.mapObjects.get(core.MapObjects.getHash(3008, y, 0)).find((object) => object.getType() === 0));
+  return { player, plan, leaves };
+}
+
+test("plan_route has no door where one is hidden from the player", () => {
+  const { player, plan, leaves } = gateRoute();
   const doors = (planned) => planned.waypoints.filter((point) => point.door).length;
 
   const shut = plan();
   assert.equal(shut.result, "planned");
   assert.ok(doors(shut) > 0, "the way out is the gate");
-  for (const y of [3849, 3850]) {
-    const leaf = core.MapObjects.mapObjects.get(core.MapObjects.getHash(3008, y, 0)).find((object) => object.getType() === 0);
+  for (const leaf of leaves) {
     assert.ok(core.ObjectManager.hideMapObjectFor(player, leaf.getId(), leaf.getLocation()));
   }
   const open = plan();
   assert.equal(open.result, "planned");
   assert.equal(doors(open), 0, "no gate for them");
 });
+
+for (const mode of ["hide", "suppress", "replace"]) {
+  test(`plan_route offers only the gate leaves in the owner's scene (${mode})`, (t) => {
+    const { player, plan, leaves } = gateRoute();
+    for (const leaf of leaves) {
+      const at = leaf.getLocation();
+      if (mode === "hide") assert.ok(core.ObjectManager.hideMapObjectFor(player, leaf.getId(), at));
+      if (mode === "suppress") core.ObjectManager.suppressShared(player, leaf, true);
+      // Exchange the two gate IDs without hiding either shared leaf.
+      const id = mode === "replace" ? leaves.find((other) => other !== leaf).getId() : leaf.getId();
+      if (mode === "replace") assert.notEqual(id, leaf.getId());
+      const owned = new core.GameObject(id, at.clone(), leaf.getType(), leaf.getFace(), null).setOwner(player);
+      core.MapObjects.add(owned);
+      t.after(() => core.MapObjects.remove(owned));
+    }
+    const visible = scene(core, player, 15).objects.filter((o) => o.x === 3008 && [3849, 3850].includes(o.y) && o.type === 0);
+    assert.equal(visible.length, 2);
+    const route = plan();
+    assert.equal(route.result, "planned");
+    const candidates = route.waypoints.flatMap((point) => point.doors ?? []);
+    assert.ok(candidates.length > 0);
+    for (const door of candidates) {
+      assert.equal(door.id, visible.find((o) => o.x === door.x && o.y === door.y)?.id);
+    }
+  });
+}

@@ -250,6 +250,10 @@ function curatorVariant(player) {
 }
 
 function selectVariant({ npcId, player }) {
+  // Orlando Smith after the quest: his own page's after-quiz talk, not the quiz-start variants.
+  if (npcId === 6001 && S.stageOf(player) >= STAGE.COMPLETE) {
+    return { page: "Orlando Smith", variant: "talking-to-him-after-completing-the-natural-history-quiz" };
+  }
   if (EXAMINER_NPC_IDS.has(npcId)) return examinerVariant(player);
   const student = STUDENTS.get(npcId);
   if (student) return studentVariant(player, student);

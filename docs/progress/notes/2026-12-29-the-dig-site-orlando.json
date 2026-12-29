@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Dig Site",
+  "note": "2026-12-29, branch fix/the-dig-site-orlando-postquest: after completing The Dig Site, Orlando Smith (6001 at his spawn tile (1759, 4955, 0)) now thanks the player from his own page's after-quiz variant (Transcript:Orlando Smith, 'talking-to-him-after-completing-the-natural-history-quiz') via a completion branch in the Exams variant selector, instead of the quiz-start talk the generic fallback played on main (probed at completion). Before the quest he still gives the quiz-start talk (control test). Wiki transcript evidence only for main-game parity; the same words appear only in a Leagues capture (rsprox-1844), which does not qualify. The implement-dialogue-branches aspect stays rsprox-partial (one NPC's talk does not verify the quest-wide aspect; no state change claimed). Verified by server/tests/the-dig-site-orlando-postquest.test.cjs (real dispatch talk at the real spawn tile). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/digsite/Exams.DigSite.js",
+    "server/tests/the-dig-site-orlando-postquest.test.cjs"
+  ]
+}

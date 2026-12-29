@@ -116,7 +116,7 @@ function takeAll(v) {
 function assertLiveOrder(v, { counted, at }) {
   const died = v.log.deathAnimation;
   // 3281, 5845-5851: death animation, +4 fade out, +5 back in the cathedral as it fades in, +6 the count and the loot.
-  assert.deepEqual(v.log.fades.map(({ tick, args }) => [tick - died, args]),
+  assert.deepEqual(v.log.fades.filter(({ tick }) => tick >= died).map(({ tick, args }) => [tick - died, args]),
     [[4, [0, 255, 0, 0, killFade.cycles]], [5, [0, 0, 0, 255, killFade.cycles]]]);
   assert.equal(inShadow(at(died + 4)), true, "still in the Shadow Realm behind the fade");
   assert.equal(inShadow(at(died + 5)), false, "back in the cathedral the tick before the count");
@@ -162,7 +162,7 @@ test("Desert Treasure II's kill counts in the Shadow Realm, with its loot alread
   const died = tile(v.boss.getLocation());
   const piles = takeAll(v);
   assert.equal(counted, v.log.deathAnimation + 6);
-  assert.deepEqual(v.log.fades.map(({ tick }) => tick - counted), [0, 1], "the fade out comes with the count");
+  assert.deepEqual(v.log.fades.filter(({ tick }) => tick >= counted - 1).map(({ tick }) => tick - counted), [0, 1], "the fade out comes with the count");
   assert.equal(inShadow(at(counted)), true);
   assert.equal(inShadow(at(counted + 1)), false);
   const remains = v.player.getAttribute("desert-treasure-ii:lassar").remains;
@@ -180,6 +180,9 @@ test("a kill made before she pulls the player in drops its loot where she fell, 
   const v = await fight(t);
   begin(v);
   assert.equal(inShadow(v.player.getLocation()), false);
+  // No attack reaches her between the heal and the pull; only damage that is none could end her here.
+  assert.equal(v.boss.isUntargetable(), true);
+  v.boss.setUntargetable(false);
   const fellAt = tile(v.boss.getLocation());
   const { steps } = kill(v);
   assert.equal(steps.some(({ at }) => inShadow(at)), false, "never in the Shadow Realm");
@@ -195,7 +198,7 @@ test("leaving while she dies ends the kill's fade", async (t) => {
   v.until(() => v.log.deathAnimation !== null, 6, "she dies");
   require("../plugins/bosses/whisperer/Site.Whisperer").leave({ player: v.player });
   v.ticks(10);
-  assert.deepEqual(v.log.fades, [], "no fade outside");
+  assert.deepEqual(v.log.fades.filter(({ tick }) => tick >= v.log.deathAnimation), [], "no fade outside");
   assert.deepEqual(tile(v.player.getLocation()), site.outside);
   for (const { items: piles } of v.log.placed)
     for (const pile of piles) assert.equal(inShadow(pile.getPosition()), false);

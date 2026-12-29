@@ -54,6 +54,33 @@ test("a walk in the same turn as the final Continue cancels the delayed map", as
   assert.notEqual(f.player.getInterfaceId(), GLIDER_MAP, "the delayed map must not open after walking away");
 });
 
+async function toFinalLine(t) {
+  const { f, npc } = actor(t, STAGE_COMPLETE);
+  await h.talk(f, npc, TALK_TO);
+  await h.choose(f, "Can you take me on the glider?");
+  await h.continueLine(f);
+  assert.ok(h.shown(f)?.text?.includes("Of course!"), JSON.stringify(h.shown(f)));
+  return { f, npc };
+}
+const finalContinue = (f) => {
+  const group = f.player.getPacketSender().getChatboxGroupId();
+  return { type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 };
+};
+
+test("a close in the same turn as the final Continue cancels the delayed map", async (t) => {
+  const { f } = await toFinalLine(t);
+  await f.connection.dispatch([finalContinue(f), { type: "interface_close" }]);
+  for (let i = 0; i < 4; i++) h.tick(f);
+  assert.notEqual(f.player.getInterfaceId(), GLIDER_MAP, "the delayed map must not open after a close");
+});
+
+test("a new Talk-to in the same turn as the final Continue cancels the delayed map", async (t) => {
+  const { f, npc } = await toFinalLine(t);
+  await f.connection.dispatch([finalContinue(f), { type: "npc_option", index: npc.getIndex(), clickType: TALK_TO }]);
+  for (let i = 0; i < 4; i++) h.tick(f);
+  assert.notEqual(f.player.getInterfaceId(), GLIDER_MAP, "the delayed map must not open after a new talk");
+});
+
 test("control: before the quest Bleemadge still welcomes the player to Gnome Air", async (t) => {
   const { f, npc } = actor(t, 0);
   const lines = await h.converse(f, () => h.talk(f, npc, TALK_TO));

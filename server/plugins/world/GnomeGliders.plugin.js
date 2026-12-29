@@ -269,26 +269,42 @@ function openMap(event) {
   return true;
 }
 
-/** A transcript's "open_interface Gnome glider map" step (Bleemadge's post-Grand Tree menu) opens the same map as the direct Glider option. */
+/**
+ * A transcript's "open_interface Gnome glider map" step (Bleemadge's post-Grand Tree menu)
+ * opens the same map as the direct Glider option. It cannot open inside the action: the
+ * dialogue's own close removes the main interface as the branch ends. So it opens one tick
+ * later (the capture shows the map on the final Continue's tick), under a per-request token
+ * captured with the player's tile, teleport serial and movement state. A walk in the same
+ * turn, a map close, or any new interaction before that tick invalidates the token.
+ */
+const pendingDialogueOpens = new Map();
+function cancelPendingDialogueOpen(player) {
+  pendingDialogueOpens.delete(player);
+}
 function openMapFromDialogue(event) {
   if (event.action !== "open_interface" || event.target !== "Gnome glider map") return;
   const { player, npc, definition } = event;
   if (!npc || !definition) return;
-  // The conversation closes its window as it ends; the map opens on the next tick, as the
-  // direct Glider option's map is not under a dialogue. A walk (or teleport) in the same
-  // turn as that final Continue cancels it: the player has left the pilot.
   event.handled = true;
-  const tile = tileOf(player), serial = player.getTeleportSerial?.();
   const queue = player.getMovementQueue?.();
-  const destination = queue?.getDestination?.() ?? null, lastMove = queue?.getLastMoveCycle?.();
+  const token = {
+    tile: tileOf(player),
+    serial: player.getTeleportSerial?.(),
+    destination: queue?.getDestination?.() ?? null,
+    lastMove: queue?.getLastMoveCycle?.(),
+  };
+  pendingDialogueOpens.set(player, token);
   api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
-    if (!tile?.equals?.(tileOf(player))) return;
-    if (serial !== undefined && player.getTeleportSerial?.() !== serial) return;
+    if (pendingDialogueOpens.get(player) !== token) return;
+    pendingDialogueOpens.delete(player);
+    if (!token.tile?.equals?.(tileOf(player))) return;
+    if (token.serial !== undefined && player.getTeleportSerial?.() !== token.serial) return;
+    if (player.busy?.()) return;
     const now = player.getMovementQueue?.();
-    if (lastMove !== undefined && now?.getLastMoveCycle?.() !== lastMove) return;
+    if (token.lastMove !== undefined && now?.getLastMoveCycle?.() !== token.lastMove) return;
     const dest = now?.getDestination?.() ?? null;
-    if (dest && !dest.equals?.(tile)) return;
-    if (!dest && destination && !destination.equals?.(tile)) return;
+    if (dest && !dest.equals?.(token.tile)) return;
+    if (!dest && token.destination && !token.destination.equals?.(token.tile)) return;
     openMap({ player, npc, definition });
   }));
 }
@@ -323,6 +339,7 @@ function chooseDestination(event) {
 
 /** Closing the map without flying. */
 function mapClosed({ player, interfaceId }) {
+  if (interfaceId === GLIDER_MAP) cancelPendingDialogueOpen(player);
   // Teleports close interfaces before asserting busy. Retire the trip now,
   // but let its next tick see the incoming owner before releasing busy.
   if (interfaceId === GLIDER_MAP && player.getInterfaceId() !== GLIDER_MAP) trips.get(player)?.close(true);
@@ -356,6 +373,11 @@ module.exports = {
     for (const name of PILOT_NAMES) api.onNpcInteraction(name, PILOT_ACTIONS);
     api.onInterfaceActionClick(chooseDestination);
     api.onCustomEvent("npc-dialogue:action", openMapFromDialogue);
+    const cancelOnInteraction = (event) => { if (event.player) cancelPendingDialogueOpen(event.player); };
+    // The client's own close (IF_CLOSE), as opposed to the dialogue's branch-end close.
+    api.onCustomEvent("interface:close", cancelOnInteraction);
+    api.onBeforeNpcInteraction?.(cancelOnInteraction);
+    api.onBeforeObjectInteraction?.(cancelOnInteraction);
     api.onCustomEvent("interface:closed", mapClosed);
     api.onPlayerLogin(restoreVarbits);
     api.onPlayerDisconnect(leave);

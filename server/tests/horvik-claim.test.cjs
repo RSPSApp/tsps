@@ -100,6 +100,20 @@ test("an air rune with pestle and mortar claims the corrupted platebody (Transcr
   assert.equal(f.inv.getAmount(PLATEBODY), 1, "the corrupted platebody is received");
 });
 
+test("a full pack with stacked air runes still fits the platebody (slots freed per item)", async (t) => {
+  const f = await actor(t, [AIR_RUNE, PESTLE]);
+  f.inv.adds(AIR_RUNE, 4);
+  for (let id = 1000; f.inv.getFreeSlots() > 0; id++) f.inv.adds(id, 1);
+  assert.equal(f.inv.getFreeSlots(), 0);
+  await f.useOnHorvik(AIR_RUNE);
+  assert.deepEqual(f.said, [
+    "I've always wondered what would happen if I crushed an air rune. Have this on me.",
+  ]);
+  assert.equal(f.inv.getAmount(AIR_RUNE), 4, "one air rune taken from the stack");
+  assert.equal(f.inv.getAmount(PESTLE), 0, "the pestle and mortar is taken");
+  assert.equal(f.inv.getAmount(PLATEBODY), 1, "the corrupted platebody is received");
+});
+
 test("an air rune without the pestle and mortar does nothing", async (t) => {
   const f = await actor(t, [AIR_RUNE]);
   await f.useOnHorvik(AIR_RUNE);

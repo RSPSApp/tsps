@@ -10,6 +10,7 @@ blue one in the east (x 3813-3822), both y 3010-3019, each with a door on its ou
 - Joining the blue team puts the player on 3820,3016 (rsprox recording 1849 tick 399, by Honest Jimmy's Join-Team).
 - Ours: the red team's tile is the mirror image, 3805,3016. No recording of it was found.
 - Ours: the door gives up the place and leads to the lobby at 3812,3027.
+- Ours: a player who leaves the room another way, as by a teleport, gives up their place too.
 - A player saved in a room by a server stop has lost their place, so a login there puts them in the lobby too.
 
 ## Water pumps

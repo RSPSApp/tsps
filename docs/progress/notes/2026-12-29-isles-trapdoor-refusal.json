@@ -1,10 +1,12 @@
 {
   "item": "Quests/The Fremennik Isles",
-  "note": "2026-12-29, branch fix/isles-trapdoor-refusal: a completed player clicking the eastern cave trapdoor (21584) now gets the caved-in refusal and stays outside (rsprox 3026 click t1593, line t1595, fris_quest 340 at login), instead of being sent straight to the cave's exit side. Scene entry and mid-quest straight-in entry are unchanged. Verified by server/tests/fremennik-isles-cave-entry.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-29, branch fix/isles-trapdoor-refusal: a completed player clicking the eastern cave trapdoor (21584) now gets the caved-in refusal and stays outside (rsprox 3026 click t1593, line t1595, fris_quest 340 at login), instead of being sent straight to the cave's exit side. The three 21584 transport rows (which required completion, fris_quest 340) are removed by correction and transports.json regenerated, so travel no longer routes completed players through the trapdoor. This does not remove access to the caves: after the quest they are reached by the western entrance (Wiki, Ice Troll Caves), whose transports are unchanged. Scene entry and mid-quest straight-in entry are unchanged. Verified by server/tests/fremennik-isles-cave-entry.test.cjs and server/tests/import-shortest-path.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/quests/TheFremennikIsles.Quest.js",
     "server/plugins/quests/fremennikisles/CaveEntry.FremennikIsles.js",
-    "server/tests/fremennik-isles-cave-entry.test.cjs"
+    "server/tests/fremennik-isles-cave-entry.test.cjs",
+    "server/scripts/shortest-path-corrections.json",
+    "server/plugins/agent/data/transports.json"
   ],
   "parity": {
     "aspects": [
@@ -25,7 +27,7 @@
             "excerptRef": "https://rsprox.net/download/3026"
           }
         ],
-        "notes": "Only the completed case is changed; the transports.json condition previously read as straight-in entry after the quest is contradicted by this capture.",
+        "notes": "Only the completed case is changed. The transports.json rows that read as straight-in entry after the quest are contradicted by this capture and removed. Completed players still reach the caves by the western entrance (Wiki, Ice Troll Caves: after the quest the caves can only be accessed using the western entrance).",
         "uncovered": [
           "Entry at stages 19-20 (trolls killed, head taken, quest not complete) is not recorded in this capture and is unchanged."
         ]

@@ -347,6 +347,12 @@ test("once the quest is complete the caved-in cave mouth refuses entry (rsprox 3
   assert.ok(messages.includes("The caves appear to have caved in after your great troll battle. You cannot get in!"), messages.join(" / "));
 });
 
+test("no travel route goes through the caved-in mouth, and the western entrance stays", () => {
+  const rows = Object.values(require("../plugins/agent/data/transports.json").transports).flat();
+  assert.deepEqual(rows.filter((row) => row[3] === 21584), [], "a completed player is refused at 21584, so nothing may path through it");
+  assert.ok(rows.some((row) => row[3] === 21585), "the western entrance is still routable");
+});
+
 test("having seen it is saved, and so is the way out of a scene the server stopped in", (t) => {
   const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
   const reload = (from) => {

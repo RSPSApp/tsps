@@ -81720,13 +81720,14 @@
               {
                 "id": "messages",
                 "name": "Messages",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "All ten lines on Transcript:Golem (sunstone) differ or are absent: none is used verbatim, and the side-finished line is not sent."
-                ]
+                  "Whether the count line singularises at one golem, and whether the gift line is sent when the reward goes to storage instead of the ground, are not on the transcript."
+                ],
+                "notes": "All ten Transcript:Golem (sunstone) lines are now sent verbatim (the two green lines in green, the gift line naming the reward), implemented 2026-12-29 and verified by server/tests/golem-crafting.test.cjs over the real object interaction path."
               },
               {
                 "id": "ids",

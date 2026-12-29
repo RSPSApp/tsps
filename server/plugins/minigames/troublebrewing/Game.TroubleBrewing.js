@@ -95,16 +95,16 @@ class Game {
     share[kind === "water" ? "water" : "other"] += Math.floor(total / Common.BREW_REQUIRED[kind]);
   }
 
-  /** How many bottles the player may still take, before water's extra cost. */
+  /** The player's shares; water's extra cost can make them fewer bottles. */
   bottlesOwed(player) {
     const { water, other } = this.shareOf(player);
     return water + other;
   }
 
   /**
-   * A bottle taken costs one share, and one more of water when there is any. The Wiki: "up to 10 buckets of water may be
-   * deducted", 25 buckets being three bottles. In rsprox 1849 a player with one share of water and ten others goes from 11
-   * to 9 for a bottle (ticks 2082 and 2085).
+   * A bottle taken costs one share, and one more of water when there is any. The Wiki: a bitternut is a bottle, and "up to 10
+   * buckets of water may be deducted", 25 buckets being three. Ours: that the extra one is water's when there are others
+   * too. rsprox 1849 goes from 11 to 9 for a bottle, ten of them not water, without showing why (docs/trouble-brewing.md).
    */
   spendShare(player) {
     const share = this.shareOf(player);

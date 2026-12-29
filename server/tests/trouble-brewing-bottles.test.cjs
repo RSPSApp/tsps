@@ -190,12 +190,12 @@ test('a bottle can be taken for each share of the ingredients put in, and no mor
   assert.equal(await bottlesFor(t, ['water',I.BUCKET_OF_WATER,25]), 3, 'the Wiki: 10, 10 and 5 buckets');
 });
 
-test('a bottle costs a share of water on top of another, as recorded', async t => {
+test('with water and other shares a bottle costs one of each, which gives the recorded 11 to 9', async t => {
   const f=actor(t);
   for (const [kind, amount] of [['bark',4],['sweetgrub',4],['bitternut',1],['colour',4],['water',7]]) f.game.deposit(f.p, kind, amount);
   assert.equal(f.game.bottlesOwed(f.p), 11, 'recording 1849 tick 1666');
   assert.equal(await take(f), 1);
   assert.equal(f.game.bottlesOwed(f.p), 9, 'tick 2085');
   assert.equal(await take(f), 1);
-  assert.equal(f.game.bottlesOwed(f.p), 8, 'no water left: one each');
+  assert.equal(f.game.bottlesOwed(f.p), 8, 'ours: no water left, so one');
 });

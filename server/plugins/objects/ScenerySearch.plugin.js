@@ -79,6 +79,12 @@
  * 1047 ticks 2375-2377, an easy-clue search spot): Search gives the game message "You
  * search the food barrel, but nothing inside looks particularly tasty." A fallback, so a
  * handler of its own still answers first.
+ *
+ * The Digsite sample bush (digsitebush, rsprox 232/03228 ticks 663-673): Search gives "You search
+ * the bush...You find nothing of interest." The other Bush locs carry no options. The Elid
+ * cupboards (elid_cupboard_open/_withrobes, rsprox 231/03018 ticks 83-90): Search gives "You
+ * search the cupboard but find nothing." Both are fallbacks behind their own handlers (the
+ * garlic and Vyvin cupboards keep theirs).
  */
 const { afterArrival, isDelayed, ignoreInputWhenDue } = require("./ArriveDelay");
 const { ownsAnywhere } = require("../quests/OwnedItems.Quests");
@@ -455,6 +461,21 @@ function searchSacks({ objectId, player }) {
   player.sendMessage(SACKS_NOTHING);
 }
 
+// The Digsite's sample bush (digsitebush at 3329,3420, rsprox 232/03228 ticks 663-673): Search
+// answers "You search the bush...You find nothing of interest."; other bushes keep their own rules.
+function searchBush({ objectId, player }) {
+  if (objectId !== locId("digsitebush")) return false;
+  player.sendMessage("You search the bush...You find nothing of interest.");
+}
+
+// The Elid (Sophanem dungeon) cupboards (elid_cupboard_open/_withrobes at 3420,2927-2930,
+// rsprox 231/03018 ticks 83-90): Search answers "You search the cupboard but find nothing.";
+// other cupboards (garlic, Vyvin's) keep their own handlers.
+function searchCupboard({ objectId, player }) {
+  if (objectId !== locId("elid_cupboard_open") && objectId !== locId("elid_cupboard_open_withrobes")) return false;
+  player.sendMessage("You search the cupboard but find nothing.");
+}
+
 function searchApples({ player }) {
   player.sendMessage(NOT_YOUR_APPLES);
 }
@@ -486,5 +507,7 @@ module.exports = {
     api.onObjectInteraction("Study desk", { Search: searchChemistDesk }, fallback);
     api.onObjectInteraction("Shelves", { Search: searchChemistShelves }, fallback);
     api.onObjectInteraction("Food pot", { Search: searchFoodPot }, fallback);
+    api.onObjectInteraction("Bush", { Search: searchBush }, fallback);
+    api.onObjectInteraction("Cupboard", { Search: searchCupboard }, fallback);
   },
 };

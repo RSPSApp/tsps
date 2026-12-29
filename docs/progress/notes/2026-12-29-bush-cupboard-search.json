@@ -1,0 +1,41 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-29, branch fix/bush-cupboard-search: two scenery Search options that did nothing now answer as recorded. The Digsite sample bush (digsitebush at 3329,3420): \"You search the bush...You find nothing of interest.\" The Elid cupboards (elid_cupboard_open/_withrobes at 3420,2927-2930): \"You search the cupboard but find nothing.\" Both are fallbacks behind any handler of their own, so other bushes (which carry no options) and other cupboards (garlic, Vyvin's) keep their rules. Verified by server/tests/scenery-search-bush-cupboard.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/ScenerySearch.plugin.js",
+    "server/tests/scenery-search-bush-cupboard.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "232/3228",
+            "visibility": "local",
+            "revision": 232,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "digsitebush (2357) at 3329,3420: Search clicks at t663/t669/t671/t673 each answer the game message \"You search the bush...You find nothing of interest.\""
+            ]
+          },
+          {
+            "id": "231/3018",
+            "visibility": "local",
+            "revision": 231,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "elid_cupboard_open_withrobes (10385) at 3420,2930 and elid_cupboard_open (10383) at 3420,2927: Search clicks at t83/t90 answer the game message \"You search the cupboard but find nothing.\""
+            ]
+          }
+        ],
+        "notes": "Both searches answer their recorded nothing-found line on the handler tick."
+      }
+    ]
+  }
+}

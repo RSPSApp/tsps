@@ -112,6 +112,8 @@ let random = Math.random;
 
 /** player -> { goals, won, ownBall, ticks } */
 const sessions = new Map();
+// A cancelled stop can discard the game before the winner walks off the pitch.
+const pendingWins = new WeakSet();
 
 const tile = (x, y, z) => new core.Location(x, y, z);
 
@@ -122,6 +124,22 @@ function isCarrying(player) {
 function isCarryingGameBall(player) {
   return isCarrying(player)
     && player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getMetaValue(IN_PLAY_BALL_META) === true;
+}
+
+function personalBallSlot(player) {
+  if (sessions.get(player)?.ownBall || player.getAttribute(OWED_BALL_ATTRIBUTE) === true) return -1;
+  return player.getInventory().getItems().findIndex(item =>
+    item.getId() === GNOMEBALL && item.getMetaValue(IN_PLAY_BALL_META) !== true);
+}
+
+// Wielding another weapon puts the displaced game ball in the clicked inventory slot.
+function reclaimGameBalls(player) {
+  const pack = player.getInventory();
+  pack.getItems().forEach((item, slot) => {
+    if (item.getId() === GNOMEBALL && item.getMetaValue(IN_PLAY_BALL_META) === true) {
+      pack.deleteAtSlot(slot, 1);
+    }
+  });
 }
 
 function isPlaying(player) {
@@ -225,11 +243,13 @@ function beginGame(player) {
     player.sendMessage("You already have a ball in play.");
     return false;
   }
-  const session = sessionFor(player);
+  reclaimGameBalls(player);
   if (!unequipWeapon(player)) return false;
+  const session = sessionFor(player);
   clearNpcBall(session);
-  if (player.getInventory().getAmount(GNOMEBALL) > 0) {
-    player.getInventory().deleteNumber(GNOMEBALL, 1);
+  const slot = personalBallSlot(player);
+  if (slot >= 0) {
+    player.getInventory().deleteAtSlot(slot, 1);
     session.ownBall = true;
   }
   equipBall(player);
@@ -248,14 +268,23 @@ function giveBall(player) {
 }
 
 /** Ends the session: the carried ball goes back to the referee. */
-function endSession(player, { reward = false } = {}) {
+function endSession(player, { reward = false, shutdown = false } = {}) {
   const session = sessions.get(player);
-  if (!session) return;
+  const pending = !shutdown && pendingWins.delete(player);
+  if (!session) {
+    if (reward && pending) giveBall(player);
+    return;
+  }
+  if (shutdown) {
+    if (session.won && !session.ownBall) pendingWins.add(player);
+    player.getPacketSender().sendVarbit(SCORE_VARBIT, 0);
+  }
   clearNpcBall(session);
   sessions.delete(player);
   clearCarriedBall(player);
+  reclaimGameBalls(player);
   if (session.ownBall) giveBall(player);
-  else if (reward && session.won) giveBall(player);
+  if (reward && (pending || (session.won && !session.ownBall))) giveBall(player);
 }
 
 /** A Shoot click on the goal buys the shot a few ticks before ballers may tackle. */
@@ -428,17 +457,11 @@ function passToWinger({ player, npc }) {
   return true;
 }
 
-function checkPassWeapon({ player }) {
-  const session = sessions.get(player);
-  if (session?.pass && player.getEquipment().getSlot(core.Equipment.WEAPON_SLOT) >= 0) clearNpcBall(session);
-}
-
-function settleGame(player) {
+function checkEquipment({ player }) {
   const session = sessions.get(player);
   if (!session) return;
-  delete session.shot;
-  if (session.pass) clearNpcBall(session);
-  if (session.ownBall) endSession(player);
+  reclaimGameBalls(player);
+  if (session.pass && player.getEquipment().getSlot(core.Equipment.WEAPON_SLOT) >= 0) clearNpcBall(session);
 }
 
 /** Tackle knocks a baller down; a held ball changes hands, with no XP or score. */
@@ -560,7 +583,6 @@ function createPitch() {
         if (mount) player.getPacketSender().closeSubInterfaceMount(mount);
         finishGateStep(player);
       } else gateSteps.delete(player);
-      if (!sessions.has(player)) return;
       // A win pays out only when the player walks off the pitch, not on logout.
       endSession(player, { reward: !logout });
     }
@@ -594,6 +616,7 @@ function endOnDeath({ player }) {
 
 function login({ player }) {
   if (!player) return;
+  reclaimGameBalls(player);
   // Recover only marked game balls; an equipped reward belongs to the player.
   if (isCarryingGameBall(player)) {
     if (inPitch(player)) sessionFor(player);
@@ -625,9 +648,8 @@ function attach(pluginApi) {
   api.onItemDropPolicy(dropPolicy);
   api.onPlayerLogout(endOnLogout);
   api.onPlayerDisconnect(endOnLogout);
-  // A game with the player's own ball ends, or the next login would take it for the referee's.
-  api.onCustomEvent("equipment:changed", checkPassWeapon);
-  settleAtShutdown(api, settleGame);
+  api.onCustomEvent("equipment:changed", checkEquipment);
+  settleAtShutdown(api, player => endSession(player, { shutdown: true }));
   api.onPlayerDeath(endOnDeath);
   api.onPlayerLogin(login);
 }
@@ -635,6 +657,7 @@ function attach(pluginApi) {
 module.exports = {
   attach,
   inPitch,
+  personalBallSlot,
   unequipWeapon,
   gateSteps,
   scoreGoal,

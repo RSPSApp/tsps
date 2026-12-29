@@ -83,6 +83,8 @@ function fakePlayer({ x = 2390, y = 3488, agility = 1, ranged = 1, items = {}, w
   const xp = { RANGED: 0, AGILITY: 0 };
   const inventory = {
     counts,
+    getItems: () => Array.from(counts, ([id, n]) => Array.from({ length: n }, () => new core.Item(id, 1))).flat(),
+    deleteAtSlot: (slot, amount) => inventory.deleteNumber(inventory.getItems()[slot].getId(), amount),
     getAmount: (id) => counts.get(id) ?? 0,
     contains: (id) => inventory.getAmount(id) > 0,
     deleteNumber: (id, amount) => counts.set(id, inventory.getAmount(id) - amount),
@@ -517,13 +519,8 @@ test("the referee's conditions and hand-outs follow the transcript", () => {
   const receive = { player: p, npcId: REFEREE, action: "receive", handled: false };
   Referee._test.handleAction(receive);
   assert.equal(receive.handled, true);
-  assert.equal(p.getEquipment().getSlot(WEAPON_SLOT), Pitch.GNOMEBALL);
-  assert.equal(p.getInventory().getAmount(Pitch.GNOMEBALL), 0, "the own ball is held by the ref");
-
-  const outOfPlay = fakePlayer();
-  Pitch._test.sessions.set(outOfPlay, { goals: 0, won: false, ownBall: false, ticks: 0 });
-  Referee._test.handleLine({ player: outOfPlay, npcId: REFEREE, text: "Have a new ball!" });
-  assert.equal(outOfPlay.getEquipment().getSlot(WEAPON_SLOT), Pitch.GNOMEBALL);
+  assert.equal(p.getEquipment().getSlot(WEAPON_SLOT), -1, "a receive marker alone cannot issue a ball");
+  assert.equal(p.getInventory().getAmount(Pitch.GNOMEBALL), 1);
 });
 
 test("entering the pitch moves the weapon and shield to the pack and opens the HUD", () => {

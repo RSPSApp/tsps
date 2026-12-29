@@ -944,6 +944,10 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     if (event.giver === "Rowdy dwarf" && rowdyVariant(event.player)) event.held = true;
   }
 
+  /** Players whose pick is not this quest's: the cart conductor's own talk, or Khorvak's for Between a Rock.... */
+  const askingElse = new WeakSet();
+  const SCHEMATICS_OPTION = "Talk about multicannon schematics.";
+
   const GAUSS_VARIANT = "getting-the-seeds-talking-to-gauss";
   const GAUSS_AGAIN_VARIANT = "getting-the-seeds-talking-to-gauss-again";
   const KHORVAK_VARIANT = "getting-the-seeds-talking-to-khorvak";
@@ -960,6 +964,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     const stage = stageOf(player);
     if (stage < STAGE_BEER_GIVEN || stage >= STAGE_RIND_ASKED) return null;
     if (hasSeed(player, SEED_KHORVAK)) return null;
+    if (askingElse.has(player)) return null;
     return hasAsked(player, SEED_KHORVAK) ? KHORVAK_AGAIN_VARIANT : KHORVAK_VARIANT;
   }
 
@@ -972,9 +977,6 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     if (stageOf(player) !== STAGE_STOUT_COLLECTED || taleBegun(player)) return null;
     return "brewing-talking-to-the-king-s-axe-inn-barman-after-brewing-kelda-stout";
   }
-
-  /** Players who have picked "Ask any other question.": the cart conductor gives his own talk. */
-  const askingElse = new WeakSet();
 
   function conductorVariant(player) {
     const stage = stageOf(player);
@@ -1217,7 +1219,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
       }
       return;
     }
-    if (CONDUCTOR_IDS.has(npcId) && option === "Ask any other question." && event.playing?.page === PAGE) {
+    if (event.playing?.page === PAGE && ((CONDUCTOR_IDS.has(npcId) && option === "Ask any other question.") || (npcId === KHORVAK && option === SCHEMATICS_OPTION))) {
       event.end = true;
       askingElse.add(player);
       api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, handled: false });

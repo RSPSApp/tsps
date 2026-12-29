@@ -151,10 +151,23 @@ test("Khorvak talks of the seeds at once, notes he is asked with his offer, and 
   void khorvak;
 });
 
-test("with Between a Rock... asking for his schematics too, Khorvak still offers both", async (t) => {
-  const f = actor(t, 3, { attributes: { seeds: 1, "quest.between_a_rock.stage": 80 } });
-  await talkTo(f, N.KHORVAK_A_DWARVEN_ENGINEER);
-  assert.equal(h.shown(f).text, "Talk about multicannon schematics.|Talk about Kelda hop seeds.");
+test("with Between a Rock... asking for his schematics too, Khorvak offers both, and each leads to its quest's talk", async (t) => {
+  const SCHEMATICS = "Talk about multicannon schematics.", ASK = /^PLAYER: I'm looking for schematics to modify/;
+  for (const asked of [0, KHORVAK_SEED]) {
+    const f = actor(t, 3, { attributes: { seeds: 1, "seeds-asked": asked, "quest.between_a_rock.stage": 80 } });
+    const khorvak = await talkTo(f, N.KHORVAK_A_DWARVEN_ENGINEER);
+    assert.equal(h.shown(f).text, `${SCHEMATICS}|Talk about Kelda hop seeds.`);
+    f.player.getPacketSender().sendInterfaceRemoval();
+    h.ticks(f, 2);
+    const said = await h.converse(f, () => h.talk(f, khorvak), [SCHEMATICS, "No, I've had enough of buying drinks for people!"]);
+    assert.ok(said.some((line) => ASK.test(line)), JSON.stringify(said));
+    assert.equal(amount(f, I.SCHEMATICS_2), 1, "his schematic");
+    const after = await h.converse(f, () => h.talk(f, khorvak), [SCHEMATICS]);
+    assert.deepEqual(after.filter((line) => !line.startsWith("MENU")), ["PLAYER: Thanks for that schematic.", "Khorvak, a dwarven engineer: Sho have you been shot out of a cannon yet?", "PLAYER: No, fortunately not."]);
+    f.player.getInventory().add(new h.core.Item(I.DWARVEN_STOUT, 1), false);
+    await h.converse(f, () => h.talk(f, khorvak), ["Talk about Kelda hop seeds.", "What if I offer you a drink?"]);
+    assert.equal(varbit(f, GIVEN.khorvak), 1, "and his seed after it");
+  }
 });
 
 test("Gauss: asked with the player's answer, and his second talk leads to the toast too (A t2553-2572, B t11403-11420)", async (t) => {

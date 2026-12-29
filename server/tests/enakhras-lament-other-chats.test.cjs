@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/enakhras-lament-other-chats.test.cjs
 //
 // A scene of Enakhra's Lament knows its own chat. When any other (a talk, a lone box, a menu, an item box) takes its place, or
-// has opened on the way to it, nothing of the scene happens and that chat stays: ours, no public recording shows it. But a
+// has opened on the way to it, nothing of the scene happens and that chat stays: ours, no recording shows it. But a
 // scene in its own copy moves the player back as it ends, and a move closes an open menu (live: dialogue-click-close.md).
 const assert = require('node:assert/strict');
 require('./helpers/clean-hook-log.cjs');

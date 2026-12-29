@@ -1,6 +1,6 @@
 /**
  * The chat a scene of Enakhra's Lament has up: its own lines, and no other. Whatever else opens (a talk, a box, a menu, an
- * item box) ends the scene on its next tick and is left as it is. Ours: no public recording opens one. A menu does not
+ * item box) ends the scene on its next tick and is left as it is. Ours: no recording opens one. A menu does not
  * outlast the move back out of a scene's copy: a move closes it, as anywhere else.
  */
 

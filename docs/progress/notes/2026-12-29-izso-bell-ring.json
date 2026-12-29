@@ -24,9 +24,9 @@
             "excerptRef": "https://rsprox.net/download/3027"
           }
         ],
-        "notes": "The bell click is handled for any player; no other bell behaviour is recorded.",
+        "notes": "The Ring-bell click is handled for any player at any quest stage: the Wiki's Bell (Jatizso) infobox lists Quest: No, so the bell has no stage-specific role, and the capture shows no animation or spotanim with the message (t5180 has only the gamemessage and synth 3385).",
         "uncovered": [
-          "Whether the bell does anything at other quest stages is not recorded."
+          "Ringing is recorded once, mid-quest (rsprox 3027); other stages rest on the Wiki's Quest: No classification, not a recording."
         ]
       }
     ]

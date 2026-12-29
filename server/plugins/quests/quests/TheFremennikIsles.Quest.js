@@ -2068,8 +2068,10 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     if (objectId === SPINNING_WHEEL) {
       spinYakHair(event);
     }
-    if (objectId === IZSO_BELL) {
+    if (objectId === IZSO_BELL && objectOption(event) === "Ring-bell") {
       // Ringing the warning bell (rsprox 3027 t5180, the tick after the click): everyone ignores it.
+      // No animation or spotanim accompanies it in the capture. The bell is not quest content
+      // (Wiki infobox: Quest: No), so ringing it at any stage says the same.
       event.handled = true;
       const { player } = event;
       player.sendMessage("You ring the warning bell, but everyone ignores it!");

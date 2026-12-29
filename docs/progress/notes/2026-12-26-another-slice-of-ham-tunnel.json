@@ -1,4 +1,53 @@
 {
   "item": "Quests/Another Slice of H.A.M.",
-  "note": "2026-12-26, branch fix/another-slice-of-ham-rsprox-parity: the tunnel's guards run on their own clock from the first one's run, the show fight has the recorded beats and sounds, the sergeants come through the side room's door behind the player, and the one talked to first speaks first (rsprox.com 70d75f90624e4db28046ffbd5c264556 t1723-1944, f46dc50168b44648b4c41aea7090c7d0 t1754-2008). A guard who joins a show fight, not the one who begins it, says \"Die goblin!\" (five of eight), and the ladder up takes one tick and no fade (feb24aa0a0934000981703d1363a167c t6464, t6604, t6741). Task statuses unchanged."
+  "note": "2026-12-26, branch fix/another-slice-of-ham-rsprox-parity: the tunnel's guards run on their own clock from the first one's run, the show fight has the recorded beats and sounds, the sergeants come through the side room's door behind the player, and the one talked to first speaks first (rsprox.com 70d75f90624e4db28046ffbd5c264556 t1723-1944, f46dc50168b44648b4c41aea7090c7d0 t1754-2008). A guard who joins a show fight, not the one who begins it, says \"Die goblin!\" (five of eight), and the ladder up takes one tick and no fade (feb24aa0a0934000981703d1363a167c t6464, t6604, t6741). Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:70d75f90624e4db28046ffbd5c264556",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 625",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The tunnel: the guard's run and call (t1778-1797), the patrol and the fight with the sergeant left behind (t1803-1919), the third guard (t1854-1898), the side room's door (t1801-1805, t1847-1849, t1909-1913), the last guard (t1932-1939)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/70d75f90624e4db28046ffbd5c264556/?from=640&to=2107"
+          },
+          {
+            "id": "rsprox.com:f46dc50168b44648b4c41aea7090c7d0",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 531",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The tunnel (t1806-2008)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/f46dc50168b44648b4c41aea7090c7d0/?from=585&to=2173"
+          },
+          {
+            "id": "rsprox.com:feb24aa0a0934000981703d1363a167c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 352",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The hole (t6329-6338) and the tunnel four times, with the show fights and the ladder up, which takes one tick and no fade (t6464, t6604, t6741, t6874)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/feb24aa0a0934000981703d1363a167c/?from=4361&to=6879"
+          }
+        ],
+        "uncovered": [
+          "Inferred shout probability 5/8 for joining guards (70d t1895, f46 t1876, feb24 t6456/6597/6802), zero observed in eight initiators. The roll on the other guard's swing is inferred. Combat shuffle to adjacent tiles omitted."
+        ]
+      }
+    ]
+  }
 }

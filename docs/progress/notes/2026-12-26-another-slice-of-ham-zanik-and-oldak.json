@@ -1,4 +1,50 @@
 {
   "item": "Quests/Another Slice of H.A.M.",
-  "note": "2026-12-26, branch fix/another-slice-of-ham-rsprox-parity: Zanik follows as she says she comes along; Oldak gives a Dorgesh-kaan sphere to come back with, Zanik speaks as the view returns, and a player who walks off from her lines falls with a cry (rsprox.com 70d75f90624e4db28046ffbd5c264556 t998, t1240-1258; f46dc50168b44648b4c41aea7090c7d0 t942, t1212-1232). Task statuses unchanged."
+  "note": "2026-12-26, branch fix/another-slice-of-ham-rsprox-parity: Zanik follows as she says she comes along; Oldak gives a Dorgesh-kaan sphere to come back with, Zanik speaks as the view returns, and a player who walks off from her lines falls with a cry (rsprox.com 70d75f90624e4db28046ffbd5c264556 t998, t1240-1258; f46dc50168b44648b4c41aea7090c7d0 t942, t1212-1232). Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:70d75f90624e4db28046ffbd5c264556",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 625",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Zanik follows with her own line (t998). Oldak's trip and sphere (t1240-1257) and the fall of a player who walks off (t1258)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/70d75f90624e4db28046ffbd5c264556/?from=640&to=2107"
+          },
+          {
+            "id": "rsprox.com:f46dc50168b44648b4c41aea7090c7d0",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 531",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Zanik (t942), Oldak's trip (t1212-1232)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/f46dc50168b44648b4c41aea7090c7d0/?from=585&to=2173"
+          },
+          {
+            "id": "rsprox.com:feb24aa0a0934000981703d1363a167c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-22",
+            "worldActivity": "normal world 352",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Oldak's trip with its landing (t5552-5586)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/feb24aa0a0934000981703d1363a167c/?from=4361&to=6879"
+          }
+        ]
+      }
+    ]
+  }
 }

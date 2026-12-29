@@ -102,6 +102,7 @@ test("Varrock tea stall's display cup: taking it gets the Tea Seller's refusal a
   assert.ok(shown, "the Tea Seller answers");
   assert.equal(shown.npcId, 8687);
   assert.match(shown.text, /Hey! Put that back! Those are for display only!/);
+  assert.equal(f.player.getDialogueManager().getCurrent().expression, 614, "the angry head (chatang1), as at 3220 tick 1006");
   assert.ok(pile(CUP, at), "still there");
   await h.continueLine(f);
   // A cup of tea dropped elsewhere is an ordinary take.
@@ -110,6 +111,16 @@ test("Varrock tea stall's display cup: taking it gets the Tea Seller's refusal a
   for (let i = 0; i < 6; i++) { h.tick(f); ItemOnGroundManager.process(); }
   await take(f, CUP, droppedAt);
   assert.equal(has(f, CUP), 1, "the dropped cup can be taken");
+  // Telekinetic Grab is not refused here: it behaves as on main (law spent, cup taken).
+  const { Skill, Item, ItemIdentifiers, CacheDefinitions } = h.core;
+  f.player.getSkillManager().setMaxLevels(Skill.MAGIC, 99);
+  f.player.getSkillManager().setCurrentLevel(Skill.MAGIC, 99, false);
+  for (const rune of [ItemIdentifiers.LAW_RUNE, ItemIdentifiers.AIR_RUNE]) f.player.getInventory().add(new Item(rune, 5), false);
+  const spell = CacheDefinitions.getSpellByName("Telekinetic Grab");
+  await run(f, { type: "spell_on_ground", spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId, groundItemId: CUP, x: at[0], y: at[1] });
+  assert.equal(has(f, ItemIdentifiers.LAW_RUNE), 4, "one law rune spent");
+  assert.equal(has(f, CUP), 2, "the display cup is grabbed");
+  assert.equal(pile(CUP, at), null, "the display cup is gone");
 });
 
 test("Trouble Brewing's guides: two takes in one tick give one guide, and the next take after the pickup animation gives another", async (t) => {

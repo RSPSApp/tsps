@@ -15,7 +15,7 @@
             "worldActivity": "normal world",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Take on the tea stall's display cup (1978 at 3271,3413,0) is refused by the Tea Seller's dialogue, \"Hey! Put that back! Those are for display only!\" (ticks 8623-8663 and again at 8737), and the cup stays."
+              "Take on the tea stall's display cup (1978 at 3271,3413,0) at tick 1003 is refused by the Tea Seller's dialogue with the angry head (614), \"Hey! Put that back! Those are for display only!\" (tick 1006, again at tick 1017), and the cup stays."
             ]
           }
         ],

@@ -122,6 +122,34 @@ test('a full pack whose only bronze arrows are a preset stack is refused before 
   assert.equal(Session.sessionOf(f.player), null, 'no round started');
 });
 
+test('mid-round, lost arrows can be bought back from the judge for a flat 100 coins', async (t) => {
+  const f = harness(t);
+  const inventory = f.player.getInventory();
+  await talk(f);
+  await f.choose("Sure, I'll give it a go.");
+  await f.finish();
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), 800);
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.BRONZE_ARROW), 10);
+
+  // Lose three of the judge's arrows: the buy option appears mid-round.
+  inventory.deleteNumber(core.ItemIdentifiers.BRONZE_ARROW, 3);
+  await talk(f);
+  await f.choose('Can I buy more arrows?');
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), 800, 'nothing paid before the judge names the fee');
+  await f.finish();
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), 700, 'flat 100 coins regardless of the three missing');
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.BRONZE_ARROW), 10, 'topped back up to a full round');
+
+  // Short of the fee, the judge refuses and nothing changes hands.
+  inventory.deleteNumber(core.ItemIdentifiers.BRONZE_ARROW, 4);
+  inventory.deleteNumber(core.ItemIdentifiers.COINS, 650);
+  await talk(f);
+  await f.choose('Can I buy more arrows?');
+  await f.finish();
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), 50, 'no fee taken without 100 coins');
+  assert.equal(inventory.getAmount(core.ItemIdentifiers.BRONZE_ARROW), 6, 'no arrows handed over');
+});
+
 test('a full pack with a plain bronze arrow stack still starts a round', async (t) => {
   const f = harness(t);
   const inventory = f.player.getInventory();

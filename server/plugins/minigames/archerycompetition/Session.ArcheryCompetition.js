@@ -20,6 +20,7 @@ const PLAYED_ATTRIBUTE = "archery-competition:played";
 
 const RANGED_LEVEL = 40;
 const ENTRY_FEE = 200;
+const REPLACEMENT_FEE = 100;
 const SHOTS_PER_ROUND = 10;
 const ARROWS_PER_ROUND = 10;
 
@@ -126,8 +127,8 @@ function attackRoll(player) {
  * Room for the judge's 10 plain bronze arrows: a free slot or a plain stack they join. A preset
  * (or other meta) arrow stack doesn't take them, so it doesn't count as room.
  */
-function hasArrowRoom(player) {
-  return player.getInventory().getAddableAmount(new core.Item(core.ItemIdentifiers.BRONZE_ARROW, ARROWS_PER_ROUND)) >= ARROWS_PER_ROUND;
+function hasArrowRoom(player, amount = ARROWS_PER_ROUND) {
+  return player.getInventory().getAddableAmount(new core.Item(core.ItemIdentifiers.BRONZE_ARROW, amount)) >= amount;
 }
 
 function canStart(player) {
@@ -152,6 +153,45 @@ function startRound(player) {
 function shotsLeft(player) {
   const session = sessions.get(player);
   return session ? SHOTS_PER_ROUND - session.fired : 0;
+}
+
+/** Plain bronze arrows the player actually holds: pack stacks (never a preset copy) plus a plain worn stack. */
+function plainArrowsHeld(player) {
+  let held = 0;
+  const inventory = player.getInventory();
+  if (typeof inventory.getItems === "function") {
+    for (const item of inventory.getItems()) {
+      if (item?.getId?.() === core.ItemIdentifiers.BRONZE_ARROW && !isRestrictedArrow(item)) held += item.getAmount();
+    }
+  } else {
+    held += inventory.getAmount(core.ItemIdentifiers.BRONZE_ARROW);
+  }
+  const ammo = player.getEquipment().getItems()[core.Equipment.AMMUNITION_SLOT];
+  if (ammo?.getId?.() === core.ItemIdentifiers.BRONZE_ARROW && ammo.getAmount() > 0 && !isRestrictedArrow(ammo)) held += ammo.getAmount();
+  return held;
+}
+
+/**
+ * Arrows the player is short of to finish the round: Wiki (Target), players who lose any of the
+ * provided 10 arrows may buy more for 100 coins, regardless of the amount missing.
+ */
+function missingArrows(player) {
+  const session = sessions.get(player);
+  if (!session || session.finished) return 0;
+  return Math.max(0, SHOTS_PER_ROUND - session.fired - plainArrowsHeld(player));
+}
+
+/** Sells the missing arrows for the flat replacement fee; 0 when there is nothing to sell or it cannot be paid. */
+function buyArrows(player) {
+  const session = sessions.get(player);
+  const missing = missingArrows(player);
+  if (!session || missing <= 0) return 0;
+  if (coins(player) < REPLACEMENT_FEE) return 0;
+  if (!hasArrowRoom(player, missing)) return 0;
+  player.getInventory().deleteNumber(core.ItemIdentifiers.COINS, REPLACEMENT_FEE);
+  player.getInventory().addItem(new core.Item(core.ItemIdentifiers.BRONZE_ARROW, missing));
+  session.provided += missing;
+  return missing;
 }
 
 /** A preset (untradeable, unbankable) copy: never one of the judge's plain arrows. */
@@ -264,6 +304,7 @@ module.exports = function registerSession(pluginApi) {
 Object.assign(module.exports, {
   RANGED_LEVEL,
   ENTRY_FEE,
+  REPLACEMENT_FEE,
   SHOTS_PER_ROUND,
   ARROWS_PER_ROUND,
   accuracy,
@@ -283,6 +324,9 @@ Object.assign(module.exports, {
   canStart,
   startRound,
   shotsLeft,
+  plainArrowsHeld,
+  missingArrows,
+  buyArrows,
   useArrow,
   scoreShotFor,
   claimTickets,

@@ -12,6 +12,7 @@ const path = require("node:path");
 const { before, after, test, mock } = require("node:test");
 process.env.DISABLE_PLAYER_BOTS = "1";
 require("../dist/Server").Server.installProductionPathResolver();
+require("./helpers/isolated-plugin-runtime.cjs")("slp-dungeon-doors");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
@@ -142,5 +143,11 @@ test("face 1 door_2 at 3728,9752 opens northward and walks the player across (rs
 test("face 0 door at 3738,9780 opens westward and walks the player across (rsprox 392)", async (t) => {
   await cross(t, {
     id: DOOR, x: 3738, y: 9780, from: [3739, 9780], stand: [3739, 9780], to: [3737, 9780], leafAt: [3737, 9780], leafFace: 1,
+  });
+});
+
+test("face 2 door at 3746,9780 opens eastward and walks the player across (rsprox 392)", async (t) => {
+  await cross(t, {
+    id: DOOR, x: 3746, y: 9780, from: [3745, 9780], stand: [3745, 9780], to: [3747, 9780], leafAt: [3747, 9780], leafFace: 3,
   });
 });

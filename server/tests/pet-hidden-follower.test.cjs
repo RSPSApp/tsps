@@ -70,7 +70,7 @@ const PLACES = {
   "Sorceress's Garden": [2911, 5470, 0],
   "a seasonal garden": [2890, 5470, 0],
   "Soul Wars waiting area": [2195, 2842, 0],
-  "Trouble Brewing waiting room": [3802, 3013, 0],
+  "Trouble Brewing waiting room": [3820, 3016, 0],
 };
 
 for (const [name, at] of Object.entries(PLACES)) {

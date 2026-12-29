@@ -98,7 +98,7 @@ function nearby(obelisk) {
   const players = [];
   for (const player of core.World.getPlayers()) {
     const at = player?.getLocation?.();
-    if (at && at.getZ() === 0 && Math.abs(at.getX() - (x + 2)) <= VIEW_DISTANCE && Math.abs(at.getY() - (y + 2)) <= VIEW_DISTANCE) players.push(player);
+    if (at && player.getPrivateArea?.() == null && at.getZ() === 0 && Math.abs(at.getX() - (x + 2)) <= VIEW_DISTANCE && Math.abs(at.getY() - (y + 2)) <= VIEW_DISTANCE) players.push(player);
   }
   return players;
 }
@@ -150,6 +150,32 @@ function randomTile(obelisk) {
   return new core.Location(x, y, 0);
 }
 
+// 3930 t319-321 and 3931 t607-609: the travellers animate with the nine portal graphics.
+// Membership at landing still comes from the pad, so a step off never carries the player.
+function showPortal(player) {
+  const effect = { serial: player.getTeleportSerial?.(), starts: player.getTeleportStarts?.() };
+  holdBusy(player, effect);
+  effect.animation = playPortal(player);
+  return effect;
+}
+
+function playPortal(player) {
+  const before = player.getAnimationGeneration();
+  player.performAnimation(new core.Animation(house.seq));
+  const after = player.getAnimationGeneration();
+  return after !== before ? after : null;
+}
+
+function endPortal(player, effect) {
+  releaseBusy(player, effect);
+  if (player.getAnimationGeneration() === effect.animation) player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
+}
+
+function clearPortal(activation) {
+  for (const [player, effect] of activation.effects ?? []) endPortal(player, effect);
+  activation.effects?.clear();
+}
+
 /** The recorded sequence; `to` is the destination's index, `chosen` whether it was set. */
 function activate(player, index, to, chosen) {
   if (active.has(index) || !available(player) || player.getPrivateArea?.() != null) return false;
@@ -175,34 +201,50 @@ function activate(player, index, to, chosen) {
   later(timeline.portalAt, () => {
     if (!going()) return;
     const viewers = nearby(obelisk);
+    activation.effects = new Map();
+    for (const viewer of viewers) {
+      if (available(viewer) && onPad(viewer, obelisk) && !isTeleblocked(viewer)) {
+        activation.effects.set(viewer, showPortal(viewer));
+      }
+    }
     for (const tile of padTiles(obelisk)) graphicAt(viewers, timeline.portalGraphic, timeline.portalHeight, tile);
   });
   later(timeline.teleportAt, () => {
     if (!going()) return;
     active.delete(index);
-    const destination = data.obelisks[to];
-    for (const traveller of core.World.getPlayers()) {
-      if (!available(traveller) || traveller.getPrivateArea?.() != null || !onPad(traveller, obelisk)) continue;
-      if (isTeleblocked(traveller)) {
-        // Since 2 March 2017 a refused teleport names the time left (Wiki, Tele Block); TeleBlock has the captured line.
-        traveller.sendMessage(core.TeleBlock.attemptMessage(traveller));
-        continue;
+    try {
+      for (const traveller of core.World.getPlayers()) {
+        const effect = activation.effects?.get(traveller);
+        if (effect && (effect.serial !== traveller.getTeleportSerial?.() || effect.starts !== traveller.getTeleportStarts?.())) continue;
+        carry(traveller, obelisk, data.obelisks[to], chosen);
       }
-      // Spam, as all 9 recorded arrivals are (e.g. 236/03931.txt:45746); the random line, unrecorded, alike.
-      traveller.getPacketSender().sendTypedMessage(core.ChatType.SPAM, chosen ? data.messages.chosen : data.messages.random);
-      const from = traveller.getLocation?.()?.clone?.() ?? null;
-      const landing = randomTile(destination);
-      traveller.moveTo(landing);
-      // As the core's teleports do ("teleport:landed"): where it began, for content that remembers it.
-      api?.emitCustomEvent?.("teleport:landed", { player: traveller, from, fromInstance: false, to: landing });
+    } finally {
+      clearPortal(activation);
     }
   });
   return true;
 }
 
+function carry(traveller, obelisk, destination, chosen) {
+  if (!available(traveller) || traveller.getPrivateArea?.() != null || !onPad(traveller, obelisk)) return;
+  if (isTeleblocked(traveller)) {
+    // Since 2 March 2017 a refused teleport names the time left (Wiki, Tele Block); TeleBlock has the captured line.
+    traveller.sendMessage(core.TeleBlock.attemptMessage(traveller));
+    return;
+  }
+  // Spam, as all 9 recorded arrivals are (e.g. 236/03931.txt:45746); the random line, unrecorded, alike.
+  traveller.getPacketSender().sendTypedMessage(core.ChatType.SPAM, chosen ? data.messages.chosen : data.messages.random);
+  const from = traveller.getLocation?.()?.clone?.() ?? null;
+  const landing = randomTile(destination);
+  traveller.moveTo(landing);
+  // As the core's teleports do ("teleport:landed"): where it began, for content that remembers it.
+  api?.emitCustomEvent?.("teleport:landed", { player: traveller, from, fromInstance: false, to: landing });
+}
+
 /** Server shutdown: glowing stones go back and no activation is left going. */
 function resetActive() {
   for (const [index, activation] of active) {
+    clearPortal(activation);
     if (!activation.restored) setStones(data.obelisks[index], data.obelisks[index].id);
   }
   active.clear();
@@ -317,6 +359,13 @@ function promptReply({ player, packet }) {
 }
 
 function logout({ player }) {
+  for (const activation of active.values()) {
+    const effect = activation.effects?.get(player);
+    if (effect) {
+      activation.effects.delete(player);
+      endPortal(player, effect);
+    }
+  }
   retire(player);
 }
 
@@ -370,10 +419,9 @@ function enterWilderness(player, { to, chosen }) {
   const movement = player.getMovementQueue();
   movement.reset();
   movement.setBlockMovement(true);
-  player.performAnimation(new core.Animation(house.seq));
   watch(player, IN_TRANSIT, {
     to, chosen, remaining: data.house.teleportAt,
-    hold: movement.getBlockMovementGeneration(), animation: player.getAnimationGeneration(),
+    hold: movement.getBlockMovementGeneration(), animation: playPortal(player),
   });
 }
 

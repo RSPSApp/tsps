@@ -51,7 +51,9 @@ beforeEach(() => {
 function fakePlayer(at, { teleblocked = false } = {}) {
   let tile = new core.Location(at[0], at[1], 0);
   const player = {
-    attributes: {}, log: [], interfaceId: -1,
+    attributes: {}, log: [], interfaceId: -1, generation: 0, busy: 0, writes: 0,
+    performAnimation: (seq) => { player.generation++; player.log.push("seq " + seq.getId()); },
+    getAnimationGeneration: () => player.generation,
     getLocation: () => tile,
     moveTo: (to) => { tile = to; player.log.push(`move ${to.getX()},${to.getY()}`); },
     isRegistered: () => true,
@@ -62,11 +64,16 @@ function fakePlayer(at, { teleblocked = false } = {}) {
     getInterfaceId: () => player.interfaceId,
     getCombat: () => ({ getTeleblockTimer: () => ({ finished: () => !teleblocked, secondsRemaining: () => (teleblocked ? 100 : 0) }) }),
     getPacketSender: () => ({
+      getBusyWrites: () => player.writes,
+      getVarbit: () => player.busy,
       sendSound: (id, volume, delay) => player.log.push(`synth ${id} delay ${delay}`),
       sendAreaSound: (id, x, y, z, loops, delay, radius) => player.log.push(`area ${id} ${x},${y} r${radius}`),
       sendGraphic: (graphic, location) => player.log.push(`anim ${graphic.getId()} h${graphic.getHeight()} ${location.getX()},${location.getY()}`),
       sendClientScript: (id, ...args) => player.log.push(`script ${id} ${JSON.stringify(args)}`),
-      sendVarbit: (id, value) => player.log.push(`varbit ${id}=${value}`),
+      sendVarbit: (id, value) => {
+        if (id === 12393) { player.writes++; player.busy = value; }
+        player.log.push("varbit " + id + "=" + value);
+      },
       sendInterfaceScript() {}, sendSubInterface: (uid, id) => player.log.push(`open ${id}`), closeSubInterface() {}, sendInterfaceFlagsRange() {},
       sendTypedMessage: (type, m) => player.log.push(`${type === core.ChatType.SPAM ? "spam" : "message"} ${m}`),
     }),
@@ -229,4 +236,46 @@ test("a shutdown after the glow ends leaves the restored stones alone and permit
   T.activate(player, 0, 1, false);
   tick(13);
   assert.ok(player.getLocation().getY() > 3660);
+});
+
+test("the portal animates each traveller at 11 and clears only its own effects at 13", () => {
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  function rider() {
+    const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+    const p = new Player(new PlayerSession(channel));
+    p.setRegistered(true);
+    p.setLocation(new core.Location(3156, 3620, 0));
+    players.push(p);
+    return p;
+  }
+  const stays = rider(), stepsOff = rider(), blocked = rider(), moved = rider();
+  const busy = (p) => p.getPacketSender().getVarbit(12393);
+  T.activate(stays, 0, 1, true);
+  tick(10);
+  assert.equal(busy(stays), 0);
+  tick(1);
+  for (const p of players) {
+    assert.equal(busy(p), 1);
+    assert.equal(p.getAnimation().getId(), 3945);
+  }
+  stepsOff.setLocation(new core.Location(3154, 3620, 0));
+  stepsOff.performAnimation(new core.Animation(828, core.Priority.HIGH));
+  stepsOff.getPacketSender().sendVarbit(12393, 1);
+  blocked.getCombat().getTeleblockTimer().start(60);
+  const sender = blocked.getPacketSender();
+  const { baseVar, startBit } = core.CacheDefinitions.getVarbit(12393);
+  sender.sendConfig(baseVar, sender.getVarp(baseVar) | (1 << startBit));
+  moved.moveTo(moved.getLocation().clone());
+  tick(1);
+  assert.equal(busy(stays), 1);
+  tick(1);
+  assert.ok(stays.getLocation().getY() > 3660);
+  assert.equal(busy(stays), 0);
+  assert.equal(stays.getAnimation().getId(), core.Animation.DEFAULT_RESET_ANIMATION.getId());
+  assert.equal(stepsOff.getAnimation().getId(), 828);
+  assert.equal(busy(stepsOff), 1);
+  assert.equal(busy(blocked), 1);
+  for (const p of [stepsOff, blocked, moved]) assert.equal(p.getLocation().getY(), 3620);
+  assert.equal(busy(moved), 0);
 });

@@ -142,3 +142,122 @@ for (const cover of ["creation", "direct", "modal 0", "modal 3", "dialogue", "sa
     await retry(f);
   });
 }
+
+const FADE = (161 << 16) | 1, BUSY = 12393;
+const away = () => new h.core.Location(3222, 3218, 0);
+const landed = p => p.getLocation().equals(new h.core.Location(1669, 3833, 0));
+const overlay = p => p.getPacketSender().getSubInterfaceAt(FADE);
+async function select(f, ...packets) {
+  await f.connection.dispatch(packets);
+  f.connection.processTurnPackets();
+}
+async function board(f) {
+  await open(f, cart);
+  h.tick(f);
+  await select(f, pick(0));
+  assert.ok(f.player.getMovementQueue().isMovementBlocked());
+}
+
+test("Travel respects the first action in a turn and preserves a queued first step", async t => {
+  const walk = { type: "move", worldX: 1218, worldY: 3736, modifierFlags: 0 };
+  for (const order of ["walk first", "pick first", "queued"]) {
+    const f = traveller(t, false, start), p = f.player, movement = p.getMovementQueue();
+    await open(f, cart);
+    h.tick(f);
+    if (order === "queued") {
+      movement.addFirstStep(new h.core.Location(1218, 3736, 0));
+      assert.equal(movement.hasRoute(), false);
+      await select(f, pick(0));
+      assert.equal(movement.size(), 1);
+    } else {
+      await select(f, ...(order === "walk first" ? [walk, pick(0)] : [pick(0), walk]));
+    }
+    assert.equal(p.getInventory().getAmount(COINS), order === "pick first" ? 20 : 40, order);
+    h.ticks(f, 7);
+    assert.notEqual(p.getInterfaceId(), MENU);
+    assert.ok(order === "pick first" ? landed(p) : p.getLocation().equals(new h.core.Location(1218, 3736, 0)), order);
+  }
+});
+
+test("only the accepted selection pays, using the current fare and inventory", async t => {
+  for (const mode of ["paid", "lost", "completed", "reset"]) {
+    const f = traveller(t, mode === "reset", start), p = f.player, inv = p.getInventory();
+    await open(f, cart);
+    if (mode === "lost") inv.delete(COINS, 21);
+    if (mode === "completed") h.quest().setStage(p, h.quest().completionValue);
+    if (mode === "reset") h.quest().setStage(p, 0);
+    await select(f, pick(0), pick(0));
+    const balance = mode === "lost" ? 19 : mode === "completed" ? 40 : 20;
+    assert.equal(inv.getAmount(COINS), balance, mode);
+    h.ticks(f, 7);
+    assert.equal(inv.getAmount(COINS), balance);
+    assert.equal(landed(p), mode !== "lost");
+  }
+});
+
+const exits = {
+  logout(p) { p.onLogout(); },
+  death(p) { p.setHitpoints(0); p.appendDeath(); },
+  cancelled(p) { h.core.TaskManager.cancelTasks(p); },
+  same(p) { p.moveTo(p.getLocation().clone()); },
+  displaced(p) { p.getLocation().setX(p.getLocation().getX() + 1); },
+  forced(p) {
+    const { TaskManager, ForceMovementTask, ForceMovement, Location } = h.core;
+    TaskManager.submit(new ForceMovementTask(p, 4, new ForceMovement(p.getLocation().clone(), new Location(1, 0, 0), 0, 30, 0, -1)));
+    assert.ok(p.getForceMovement());
+  },
+};
+for (const kind of [...Object.keys(exits), "NORMAL", "ANCIENT", "ARCEUUS", "LUNAR", "LEVER", "LADDER_UP",
+  "LADDER_DOWN", "TELE_TAB", "TELE_SCROLL", "PURO_PURO"]) {
+  test("Travel yields to " + kind + " throughout the ride", async t => {
+    for (let offset = 0; offset < 6; offset++) {
+      const f = traveller(t, false, start), p = f.player;
+      await board(f);
+      h.ticks(f, offset);
+      assert.equal(landed(p), offset >= 3);
+      if (exits[kind]) exits[kind](p);
+      else h.core.TeleportHandler.teleport(p, away(), h.core.TeleportType[kind], false);
+      if (kind === "logout") assert.equal(overlay(p), undefined);
+      h.tick(f);
+      assert.equal(overlay(p), undefined, "interrupted at +" + offset);
+      h.ticks(f, 13);
+      assert.equal(overlay(p), undefined, "fade at +" + offset);
+      assert.equal(p.getMovementQueue().isMovementBlocked(), false, "movement at +" + offset);
+      if (!exits[kind]) assert.ok(p.getLocation().equals(away()), kind);
+      else if (kind !== "death") {
+        assert.equal(p.getInventory().getAmount(COINS), 20);
+        assert.equal(p.getLocation().getY(), offset >= 3 ? 3833 : 3737);
+      }
+      assert.equal(p.getPacketSender().getVarbit(BUSY), 0, "busy at +" + offset);
+    }
+  });
+}
+
+test("a failed shutdown flush retires unpaid and paid trips at every step", async t => {
+  const { Server } = require("../dist/Server");
+  const saves = h.core.GameConstants.PLAYER_PERSISTENCE;
+  const exit = t.mock.method(process, "exit", () => {});
+  const flush = t.mock.method(saves, "refusedAtShutdown", async () => { throw new Error("write failed"); });
+  for (let offset = -1; offset < 6; offset++) {
+    const f = traveller(t, false, start), p = f.player;
+    if (offset < 0) await open(f, cart);
+    else { await board(f); h.ticks(f, offset); }
+    await Server.gracefulShutdown("test");
+    assert.equal(flush.mock.callCount(), offset + 2);
+    assert.equal(exit.mock.callCount(), 0);
+    assert.equal(Server.isShuttingDown(), false);
+    assert.equal(overlay(p), undefined);
+    assert.notEqual(p.getInterfaceId(), MENU);
+    assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(p.getPacketSender().getVarbit(BUSY), 0);
+    await select(f, pick(0));
+    h.ticks(f, 7);
+    assert.equal(landed(p), offset >= 3);
+    assert.equal(p.getInventory().getAmount(COINS), offset < 0 ? 40 : 20);
+    p.moveTo(new h.core.Location(...start));
+    h.ticks(f, 2);
+    await board(f);
+    h.ticks(f, 7);
+    assert.ok(landed(p));
+  }
+});

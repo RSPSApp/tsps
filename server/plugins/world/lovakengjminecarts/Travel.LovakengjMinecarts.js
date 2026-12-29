@@ -3,7 +3,7 @@
  * transcripts):
  * - Travel on a conductor or a station's minecart, or "Can I go for a ride?" in their talk, opens
  *   the destination list: the fare, twelve stations and Cancel (the cache's generic menu);
- * - a ride costs 20 coins from the pack (taken on arrival), free once The Forsaken Tower is complete,
+ * - a ride costs 20 coins from the pack (taken on selection), free once The Forsaken Tower is complete,
  *   when the conductors' talk is their after-the-quest one; without them the conductor says
  *   "Minecart rides are 20 coins."; one ride at a time;
  * - picking the station the player is at gets the conductor's "already there" line, and no charge;
@@ -11,7 +11,8 @@
  * The six conductors the generated spawns lack (the stations added in 2024) are placed here.
  */
 const Common = require("./Common.LovakengjMinecarts");
-const { maySetOff, talkMaySetOff, tileOf } = require("../LastClick");
+const { OVERLAY_ATMOSPHERE_UID, sceneLayers } = require("../AtmosphereOverlay");
+const { isThere, maySetOff, talkMaySetOff, tileOf } = require("../LastClick");
 
 const MAIN_MODAL_TARGET_UID = (161 << 16) | 16;
 const CHATBOX_TARGET_UID = (162 << 16) | 568;
@@ -23,9 +24,13 @@ const PAUSE_BUTTON_EVENTS = 1;
 const OPEN_ACTION = /Lovakengj Minecart Network interface opens/i;
 const COINS = 995;
 
+const FADE_OVERLAY = 174;
+const FADE_SCRIPT = 948;
+const FADE_CYCLES = 50;
+
 const pendingMenus = new WeakMap();
 /** Players mid-ride: one ride at a time, whatever else they click meanwhile. */
-const riding = new WeakSet();
+const riding = new WeakMap();
 const AFTER_QUEST = "standard-dialogue-after-completing-the-forsaken-tower";
 
 function conductorOf(npc) {
@@ -64,6 +69,7 @@ function openMenu(player, from) {
   sender.sendInterfaceFlagsRange((menu << 16) | MENU_OPTIONS_CHILD, 0, MENU_LAST_INDEX, PAUSE_BUTTON_EVENTS, 0);
   pendingMenus.set(player, {
     from, at: tileOf(player), serial: player.getTeleportSerial?.(),
+    mainOpens: player.getInterfaceOpens?.(), starts: player.getTeleportStarts?.(),
     mount: sender.getSubInterfaceAt(MAIN_MODAL_TARGET_UID),
     opens: sender.getInterruptibleInterfaceOpens?.(),
   });
@@ -82,55 +88,90 @@ function conductorSays(player, station, { variant = null, line = null }) {
   player.getDialogueManager().startDialogues(chain);
 }
 
-const canPay = (player) => Common.freeRides(player) || player.getInventory().getAmount(COINS) >= Common.data.fare;
-
 function refuseFare(player, from) {
   if (from) conductorSays(player, from, { line: Common.data.messages.fare });
   else player.sendMessage(Common.data.messages.fare);
 }
 
-/**
- * The ride from `from` (the station the player is at) to `to`. The fare is taken as the player
- * arrives, so a ride that never arrives (a logout, a death on the way) costs nothing.
- */
+// Unlike a fire-and-forget fade, the ride must retain the exact mount returned
+// before interface-open hooks can replace it, even with the same group.
+function openRideFade(player, out) {
+  const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
+  return player.getPacketSender().mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
+}
+
+function unavailable(player) {
+  return !player.isRegistered() || player.isLoggingOut?.() || !Common.core.World.isPlayerSessionConnected(player)
+    || player.isDyingReturn?.() || player.getHitpoints() <= 0 || player.isTeleportingReturn() || player.getForceMovement?.();
+}
+
+// f50eb361 t10003 pays on selection. Interrupted trips keep that payment (inferred):
+// never debit, refund or move a passenger from a stale callback after logout or death.
 function ride(player, from, to) {
-  if (riding.has(player)) return false;
+  if (riding.has(player) || unavailable(player)) return false;
   if (from && from.key === to.key) {
     if (to.alreadyThere) conductorSays(player, to, { variant: to.alreadyThere });
     return false;
   }
-  if (!canPay(player)) {
-    refuseFare(player, from);
-    return false;
+  if (!Common.freeRides(player)) {
+    const inventory = player.getInventory();
+    if (inventory.getAmount(COINS) < Common.data.fare) {
+      refuseFare(player, from);
+      return false;
+    }
+    inventory.delete(COINS, Common.data.fare);
+    inventory.refreshItems?.();
   }
-  riding.add(player);
-  const movement = player.getMovementQueue?.();
-  movement?.setBlockMovement?.(true);
-  movement?.reset?.();
-  Common.fade(player, true);
-  Common.later(Common.data.travelTicks, () => {
-    riding.delete(player);
-    const disconnected = !Common.core.World.isPlayerSessionConnected(player) || player.isRegistered?.() === false;
-    const dying = player.isDyingReturn?.() === true || player.getHitpoints?.() <= 0;
-    if (disconnected || dying || !canPay(player)) {
-      // No ride: the screen comes back where they are (death keeps its own movement block).
-      Common.closeFade(player);
-      if (!dying) {
-        movement?.setBlockMovement?.(false);
-        if (!disconnected) refuseFare(player, from);
+
+  const { Task, TaskManager } = Common.core;
+  const layers = sceneLayers(player);
+  const movement = player.getMovementQueue();
+  const starts = player.getTeleportStarts?.();
+  let at = tileOf(player), serial = player.getTeleportSerial?.(), tick = 0;
+  movement.setBlockMovement(true);
+  movement.reset();
+  const generation = movement.getBlockMovementGeneration?.();
+  function releaseMovement() {
+    if (generation === movement.getBlockMovementGeneration?.()) movement.setBlockMovement(false);
+  }
+
+  const task = new (class extends Task {
+    constructor() { super(1, player, false); }
+    execute() {
+      if (unavailable(player) || starts !== player.getTeleportStarts?.()
+          || serial !== player.getTeleportSerial?.() || !isThere(player, { from: at })) return this.stop();
+      tick++;
+      if (tick === Common.data.travelTicks) {
+        releaseMovement();
+        at = Common.toLocation(to.arrive);
+        player.moveTo(at);
+        serial = player.getTeleportSerial?.();
+        layers.lift(() => openRideFade(player, false));
       }
-      return;
+      if (tick === Common.data.travelTicks + 2) this.stop();
     }
-    if (!Common.freeRides(player)) {
-      player.getInventory().delete(COINS, Common.data.fare);
-      player.getInventory().refreshItems?.();
+    stop() {
+      super.stop();
+      if (riding.get(player) !== this) return;
+      riding.delete(player);
+      releaseMovement();
+      layers.close();
     }
-    movement?.setBlockMovement?.(false);
-    player.moveTo(Common.toLocation([...to.arrive, 0]));
-    Common.fade(player, false);
-    Common.later(2, () => Common.closeFade(player));
-  });
+  })();
+  riding.set(player, task);
+  TaskManager.submit(task);
+  layers.darken(() => openRideFade(player, true));
   return true;
+}
+
+function leave({ player }) {
+  riding.get(player)?.stop();
+  const pending = pendingMenus.get(player);
+  if (pending) retire(player, pending);
+}
+
+function shutdown() {
+  for (const player of Common.core.World.getPlayers()) if (player) leave({ player });
 }
 
 // Close only this list. A new main, a creation menu or an input prompt belongs to its opener.
@@ -159,9 +200,10 @@ function chooseOption(event) {
   if (!pending) return;
   const { player } = event, sender = player.getPacketSender();
   // The open count also sees a prompt already answered since the previous tick.
-  if (player.getInterfaceId() !== Common.ids.menu || sender.getInterruptibleInterfaceOpens?.() !== pending.opens
+  if (player.getInterfaceOpens?.() !== pending.mainOpens || player.getTeleportStarts?.() !== pending.starts
+      || player.getInterfaceId() !== Common.ids.menu || sender.getInterruptibleInterfaceOpens?.() !== pending.opens
       || (pending.mount && sender.getSubInterfaceAt(MAIN_MODAL_TARGET_UID) !== pending.mount)
-      || sender.hasInputPrompt?.() || player.getTeleportSerial?.() !== pending.serial || player.getForceMovement?.() != null) {
+      || player.getMovementQueue().size?.() > 0 || sender.hasInputPrompt?.() || player.getTeleportSerial?.() !== pending.serial || player.getForceMovement?.() != null) {
     retire(player, pending);
     return;
   }
@@ -246,7 +288,8 @@ function attach(api) {
   api.onCustomEvent("interface:opened", covered);
   api.onCustomEvent("interface:close", closeMenu);
   api.onCustomEvent("interface:closed", menuClosed);
-  api.onPlayerLogout(closeMenu);
+  api.onPlayerLogout(leave);
+  api.onServerShutdown(shutdown);
   api.onServerStartup(onStartup);
 }
 

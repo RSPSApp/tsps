@@ -1,0 +1,31 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-29, branch fix/slp-dungeon-doors: Slepe dungeon corridor doors (slp_dungeon_door 39510 and slp_dungeon_door_2 39512, plane 1) are pass-through family doors opening into slp_dungeon_door_open (39511) with synth 71: inviswall on the gate tile, the open leaf on the tile past the door's face turned a quarter, the player steps across on the opening tick and the door is back two ticks later — base game recording rsprox 392 (rev 231) clicks t210/t216/t2351/t2363 at 3728,9766 (face 3, leaf south at 3728,9765 rotation 0), 3728,9775 and 3728,9752 (face 1, leaf north rotation 2), 3738,9780 (face 0, leaf west rotation 1) and 3746,9780 (face 2, leaf east rotation 3), swaps with synth 71 on t214/t220/t2357/t2365 and the t206 opening shut again at t208. Verified by server/tests/slp-dungeon-doors.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/Doors.plugin.js",
+    "server/tests/slp-dungeon-doors.test.cjs",
+    "server/tests/wooden-gate.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "231/392",
+            "visibility": "local",
+            "revision": 231,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "slp_dungeon_door (39510) at 3728,9766 face 3: Open click t210, inviswall at 3728,9766, slp_dungeon_door_open (39511) rotation 0 at 3728,9765 with synth 71 on t214. slp_dungeon_door_2 (39512) at 3728,9752 face 1: click t202, opening t206 with 39511 rotation 2 at 3728,9753 and synth 71, shut again at t208. Face 0 door at 3738,9780: click t2351, opening t2357 with 39511 rotation 1 at 3737,9780 and synth 71. Face 2 door at 3746,9780: click t2363, opening t2365 with 39511 rotation 3 at 3747,9780 and synth 71."
+            ]
+          }
+        ],
+        "notes": "Slepe dungeon corridor doors open pass-through style with synth 71 in every recorded face."
+      }
+    ]
+  }
+}

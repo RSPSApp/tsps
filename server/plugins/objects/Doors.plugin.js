@@ -2430,6 +2430,13 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // The Poison Waste Dungeon's gate to its last chamber (pog_sewer_grate_door_instance_closed 49889 at
     // 1506,4319,1), rsprox 1694 (rev 226): inviswall, open leaf and sound 69 together at tick 4073.
     [O.METAL_GATE_5, { open: O.METAL_GATE_8, openSoundId: 69 }],
+    // Slepe dungeon corridor doors (slp_dungeon_door 39510 at 3728,9766/9775, 3738,9780 and 3746,9780 and
+    // slp_dungeon_door_2 39512 at 3728,9752, plane 1; rsprox 392 rev 231): inviswall on the gate tile,
+    // slp_dungeon_door_open (39511) on the tile past the face turned a quarter, sound 71, the player
+    // steps across and the door is back two ticks later (clicks t210/t216/t2351/t2363, swaps
+    // t214/t220/t2357/t2365). A family, so every placement of the two ids works.
+    [O.GATE_209, { open: core.CacheDefinitions.getLocId("slp_dungeon_door_open"), openSoundId: 71, operateBeforeMovement: true }],
+    [O.GATE_210, { open: core.CacheDefinitions.getLocId("slp_dungeon_door_open"), openSoundId: 71, operateBeforeMovement: true }],
     // The three golems' doors in the Water Ravine Dungeon (Spirits of the Elid; rsprox 3bcd4d93, rev 243, t1086-1088,
     // 1104-1106, 1161-1163, 1180-1182), one open leaf for all three. The quest decides who may pass (door:toggle).
     ...["elid_blackgolem_door", "elid_whitegolem_door", "elid_greygolem_door"].map((door) =>
@@ -3487,6 +3494,7 @@ function familyGateAt(objectId, x, y, z, face) {
     // The boundary crossed is the blocked edge: x for west, x + 1 for east, y + 1 for north, y for south.
     ...(f === 0 || f === 2 ? { crossX: f === 0 ? x : x + 1 } : { crossY: f === 1 ? y + 1 : y }),
     walkOver: true,
+    operateBeforeMovement: family.operateBeforeMovement === true,
     closeTicks: family.closeTicks,
     openSoundId: family.openSoundId,
   };
@@ -4003,7 +4011,8 @@ function routeWallDoor(event) {
   if (isPassThroughOpenLeaf(event.object)) return;
   event.blockAccessFlags = (event.blockAccessFlags ?? 0) | 0x5;
   const at = event.object.getLocation();
-  const gate = passThroughGateAt(event.objectId, at.getX(), at.getY(), at.getZ());
+  const gate = passThroughGateAt(event.objectId, at.getX(), at.getY(), at.getZ())
+    ?? familyGateAt(event.objectId, at.getX(), at.getY(), at.getZ(), event.object.getFace?.());
   if (event.clickType === 1 && gate?.operateBeforeMovement === true) {
     event.operateBeforeMovement = true;
     event.operateBeforeMovementApproachDelay = gate.operateBeforeMovementApproachDelay;

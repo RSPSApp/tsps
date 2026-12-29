@@ -35,6 +35,20 @@ test("with staff and icon Eblis combines them into an Ancient sceptre", async (t
   assert.equal(f.player.getInventory().getAmount(I.ANCIENT_ICON), 0, "the icon was consumed");
 });
 
+test("the symbols branch hands over one Ancient signet, unless the pack is full", async (t) => {
+  const I = h.core.ItemIdentifiers;
+  const f = actor(t, [I.ANCIENT_STAFF]);
+  await h.converse(f, () => h.talk(f, h.spawn(f, EBLIS, NPC_AT)), ["Have you got any symbols of your god?"]);
+  assert.equal(f.player.getInventory().getAmount(I.ANCIENT_SIGNET), 1, "the signet is in the pack");
+
+  const full = actor(t, [I.ANCIENT_STAFF]);
+  for (let i = 0; i < 27; i++) full.player.getInventory().add(new h.core.Item(1511, 1), false);
+  assert.ok(full.player.getInventory().isFull(), "pack is full");
+  const said = await h.converse(full, () => h.talk(full, h.spawn(full, EBLIS, NPC_AT)), ["Have you got any symbols of your god?"]);
+  assert.equal(full.player.getInventory().getAmount(I.ANCIENT_SIGNET), 0, "no signet claimed into a full pack");
+  assert.ok(!said.some((line) => line.includes("signet")) && !full.messages.some((m) => m.text.includes("signet")), said.join(" | "));
+});
+
 test("without the icon the offer is not made", async (t) => {
   const I = h.core.ItemIdentifiers;
   const f = actor(t, [I.ANCIENT_STAFF]);

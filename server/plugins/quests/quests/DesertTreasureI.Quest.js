@@ -239,6 +239,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   const ANCIENT_STAFF = ItemIdentifiers.ANCIENT_STAFF;
   const ANCIENT_ICON = ItemIdentifiers.ANCIENT_ICON;
   const ANCIENT_SCEPTRE = ItemIdentifiers.ANCIENT_SCEPTRE;
+  const ANCIENT_SIGNET = ItemIdentifiers.ANCIENT_SIGNET;
   const BANDITS_BREW = ItemIdentifiers.BANDITS_BREW;
   const WARM_KEY = ItemIdentifiers.WARM_KEY;
   const SILVER_BAR = ItemIdentifiers.SILVER_BAR;
@@ -1331,6 +1332,16 @@ module.exports = function registerDesertTreasureIQuest(api) {
 
   function handleAction(actionEvent) {
     const { player, npcId, stepId } = actionEvent;
+    if (stepId === "ZyuH4y") {
+      // "Eblis gives you a little signet.": one signet, and only into a pack with room —
+      // a full pack is not told the hand-over happened.
+      if (player.getInventory().isFull?.() === true) {
+        actionEvent.handled = true;
+        return;
+      }
+      if (!has(player, ANCIENT_SIGNET)) give(player, ANCIENT_SIGNET);
+      return;
+    }
     if (stepId === "98G5-C") {
       // "You've been given an Ancient sceptre.": staff and icon combine, irreversibly.
       if (has(player, ANCIENT_STAFF) && has(player, ANCIENT_ICON)) {

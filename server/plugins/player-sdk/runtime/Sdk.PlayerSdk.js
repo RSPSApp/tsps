@@ -281,7 +281,9 @@ class PlayerSDK {
     if (route) return yield* planned(route);
     // A way is known past requirements, so what this player lacks is known too, whether or not this second search reached its bound
     // (review #9192: Karamja, the Crafting Guild and Neitiznot answered "search-limit" and walkTo "cant_reach", not what to get).
-    return (yield* (viaTeleport({ exact, failed }) ?? none())) || remember(mine, { result: "needs-requirements", needs }, { ground });
+    // Remembered only on the ground it was worked out for: a gate shut meanwhile closes a way that is open again with the gate.
+    const lacks = { result: "needs-requirements", needs };
+    return (yield* (viaTeleport({ exact, failed }) ?? none())) || (travel.groundOf(p, { failed }) === ground ? remember(mine, lacks, { ground }) : lacks);
   }
 
   /**

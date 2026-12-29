@@ -93,6 +93,27 @@ test("a \"no way\" is given again only to a player whose ground it holds on", as
   assert.equal(ask(other), "no-route");
 });
 
+test("what a player lacks for a way is not remembered when a gate they avoid was shut during the search", async (t) => {
+  // The gate of the pen round the King Black Dragon's ladder, open for this player, shut part-way through a search and open again after it.
+  const { scenario } = require("./helpers/scenario.cjs");
+  const Travel = require("../plugins/player-sdk/client/navigation/Travel.PlayerSdk");
+  const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects"), { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
+  const { sdk, player, ticks } = await scenario(t, { at: [3009, 3849, 0] });
+  const goal = [3094, 3492, 0], options = { avoid: [3849, 3850].map((y) => `map-door:3008,${y},0>3007,${y},0:Open Gate`), reach: 1 };
+  const leaves = [3849, 3850].map((y) => MapObjects.mapObjects.get(MapObjects.getHash(3008, y, 0)).find((object) => object.getType() === 0));
+  const gate = async (open) => {
+    for (const leaf of leaves) ObjectManager[open ? "hideMapObjectFor" : "showMapObjectFor"](player, leaf.getId(), leaf.getLocation());
+    await ticks(2);
+  };
+  await gate(true);
+  const search = sdk[Travel.PLANNING](...goal, { ...options, slice: 500 });
+  for (let i = 0; i < 15; i++) assert.ok(!search.next().done, "still searching");
+  await gate(false);
+  assert.equal(Travel.drive(search).result, "needs-requirements", "the gate is shut now");
+  await gate(true);
+  assert.equal(sdk.client.queries.planTravel(...goal, options).result, "planned", "and open again");
+});
+
 test("a gate a route avoids is no proof that there is no way: not its other leaf, and not once it stands open", async (t) => {
   // The gate of the pen round the King Black Dragon's ladder, on the border of two areas. A way out planned down in the lair has it shut, as
   // the map does; a bot that found it open could not open it, avoided it, and was told "No route" to the bank beside the open gate.

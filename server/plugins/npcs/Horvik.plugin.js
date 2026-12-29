@@ -32,10 +32,23 @@ function claimEligible(player) {
     && fitsPlatebody(player);
 }
 
+/** One Small Favour stages whose Horvik talks are the quest's own (Ids/State.OneSmallFavour: SETH 55 .. CHICKEN_CAGES 250). */
+const OSF_HORVIK_STAGE_MIN = 55;
+const OSF_HORVIK_STAGE_MAX = 250;
+
+function oneSmallFavourStage(player) {
+  const request = { player, key: "one_small_favour", stage: null };
+  api.emitCustomEvent("quest:get-stage", request);
+  return Number(request.stage) || 0;
+}
+
 /** Talk-to with the ingredients in hand plays the claim; anyone else keeps the shop talk. */
 function talkClaim(event) {
   const { player, npc, npcId } = event;
   if (npcId !== HORVIK || !claimEligible(player)) return false;
+  // An active One Small Favour step owns Horvik's talk (the chicken-cage favour): let it win.
+  const osfStage = oneSmallFavourStage(player);
+  if (osfStage >= OSF_HORVIK_STAGE_MIN && osfStage <= OSF_HORVIK_STAGE_MAX) return false;
   const start = { player, npc, npcId: HORVIK, variant: CLAIM_VARIANT, exact: true, handled: false };
   api.emitCustomEvent("npc-dialogue:start", start);
   return start.handled === true;

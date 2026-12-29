@@ -42,7 +42,7 @@ before(async () => {
 });
 after(() => PM.emitServerShutdown({}));
 
-function actor(t, items) {
+function actor(t, items, osfStage = 0) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const session = new PlayerSession(channel);
   const player = new Player(session, new core.Location(3228, 3438, 0));
@@ -50,6 +50,7 @@ function actor(t, items) {
   player.setLongUsername(core.Misc.stringToLongBigInt("horvik" + next));
   player.setAttribute("bot-skip-persistence", true);
   assert.equal(core.World.getPlayers().add(player), true);
+  if (osfStage) player.setAttribute("quest.one_small_favour.stage", osfStage);
   for (const id of items) player.getInventory().add(new core.Item(id, 1), false);
   const connection = new ClientConnection(channel); connection.player = player;
   session.setPlayer(player);
@@ -112,6 +113,15 @@ test("a full pack with stacked air runes still fits the platebody (slots freed p
   assert.equal(f.inv.getAmount(AIR_RUNE), 4, "one air rune taken from the stack");
   assert.equal(f.inv.getAmount(PESTLE), 0, "the pestle and mortar is taken");
   assert.equal(f.inv.getAmount(PLATEBODY), 1, "the corrupted platebody is received");
+});
+
+test("during One Small Favour's Horvik favour the quest talk wins over the claim", async (t) => {
+  const f = actor(t, [AIR_RUNE, PESTLE], 250);
+  await f.talk();
+  assert.ok(!f.said.some((line) => line.includes("crushed an air rune")), f.said.join(" | "));
+  assert.equal(f.inv.getAmount(AIR_RUNE), 1, "the air rune stays");
+  assert.equal(f.inv.getAmount(PESTLE), 1, "the pestle stays");
+  assert.equal(f.inv.getAmount(PLATEBODY), 0);
 });
 
 test("Talk-to without the pestle and mortar keeps the shop talk and takes nothing", async (t) => {

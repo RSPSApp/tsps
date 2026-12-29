@@ -311,3 +311,95 @@ test("learning Deadeye with Eagle Eye already on lights the Deadeye varbit", (t)
   prompt.options.find((option) => option.text === "Learn Deadeye").callback();
   assert.deepEqual(varbits, [[DEADEYE_UNLOCKED, 1], [PRAYER_DEADEYE, 1]]);
 });
+
+
+test("Augury inventory Read presents learning only after confirmation", async (t) => {
+  const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+  const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+  const { PluginManager } = require("../dist/plugins/PluginManager");
+  const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
+  const { Inventory } = require("../dist/game/model/container/impl/Inventory");
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "prayer-scroll-fixture-"));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(temp, "PrayerUnlocks.plugin.js"),
+    "module.exports = require(" + JSON.stringify(path.resolve(__dirname, "../plugins/skills/PrayerUnlocks.plugin.js")) + ");");
+  PluginManager.loadFromDirectory(temp);
+  const core = PluginManager.getCoreApi();
+  const SCROLL = ItemIds.ARCANE_PRAYER_SCROLL;
+  const BOX = 193 << 16, MENU = MultiChatboxPrompt.OPTIONS_WIDGET_ID;
+  function actor(slot = 8) {
+    const player = new Player(null);
+    player.setRegistered(true);
+    player.setNeedsPlacement(false);
+    let chatbox = -1;
+    const sent = [];
+    // Only the network boundary is replaced; inventory, movement, animation and dialogue are real.
+    const sender = new Proxy({}, { get: (_target, name) => (...args) => {
+      if (name === "isChatboxInterface") return chatbox === args[0];
+      if (name === "getChatboxGroupId") return chatbox;
+      if (name === "sendChatboxInterface") chatbox = args[0];
+      if (name === "sendInterfaceRemoval") chatbox = -1;
+      sent.push([name, ...args]);
+      return sender;
+    } });
+    t.mock.method(player, "getPacketSender", () => sender);
+    player.getSkillManager().setMaxLevel(Skill.PRAYER, 99, false);
+    player.getSkillManager().setMaxLevel(Skill.DEFENCE, 99, false);
+    player.getInventory().setItem(slot, new core.Item(SCROLL, 1));
+    const read = () => ItemActionPacketListener.handleAction(player, Inventory.INTERFACE_ID, SCROLL, slot, 1, "Read");
+    const answer = (choice) => MultiChatboxPrompt.handleInterfaceActionClick({ player, buttonId: MENU, slot: choice });
+    const presentation = () => sent.filter(([name]) => name === "sendSoundEffect" || name === "sendTab");
+    const noPresentation = () => {
+      assert.deepEqual(presentation(), []);
+      assert.notEqual(player.getAnimation()?.getId(), 7403);
+    };
+    t.after(() => { player.setRegistered(false); core.TaskManager.cancelTasks(player); });
+    return { player, read, answer, sent, presentation, noPresentation };
+  }
+  for (const slot of [8, 27]) {
+    const f = actor(slot), { player } = f;
+    player.getInventory().setItem(0, new core.Item(SCROLL, 1));
+    assert.ok(player.getInventory() instanceof Inventory);
+    assert.ok(player.getMovementQueue() instanceof require("../dist/game/model/movement/MovementQueue").MovementQueue);
+    assert.equal(f.read(), true);
+    f.noPresentation();
+    assert.equal(f.answer(1), false, "intro must be continued first");
+    assert.equal(player.getDialogueManager().handleResume(BOX, 0), true);
+    assert.equal(f.answer(2), true, "Cancel");
+    f.noPresentation();
+    assert.equal(player.getInventory().getAmount(SCROLL), 2);
+    f.read();
+    player.getDialogueManager().handleResume(BOX, 0);
+    assert.equal(f.answer(1), true);
+    assert.equal(player.getAnimation()?.getId(), 7403, "Learn starts the recorded read sequence");
+    assert.deepEqual(f.presentation(), [["sendSoundEffect", 2655, 1, 0, 1], ["sendTab", 5]]);
+    assert.ok(player.getGraphic() == null, "the recorded learning has no graphic");
+    assert.equal(player.getAttribute("prayer:augury-unlocked"), true);
+    assert.equal(player.getInventory().getAmount(SCROLL), 1);
+    assert.equal(f.answer(1), false, "double confirmation has no pending menu");
+    assert.equal(player.getInventory().getAmount(SCROLL), 1);
+    const before = f.presentation().length;
+    const remainingSlot = player.getInventory().getItems().findIndex(item => item.getId() === SCROLL);
+    ItemActionPacketListener.handleAction(player, Inventory.INTERFACE_ID, SCROLL, remainingSlot, 1, "Read");
+    assert.equal(f.presentation().length, before, "already learned adds no presentation");
+  }
+  const missing = actor();
+  missing.read();
+  missing.player.getDialogueManager().handleResume(BOX, 0);
+  missing.player.getInventory().deleteNumber(SCROLL, 1);
+  assert.equal(missing.answer(1), true);
+  missing.noPresentation();
+  assert.notEqual(missing.player.getAttribute("prayer:augury-unlocked"), true);
+  assert.equal(missing.read(), false, "stale inventory slot");
+  missing.noPresentation();
+  missing.player.getInventory().setItem(8, new core.Item(ItemIds.BRONZE_DAGGER, 1));
+  assert.equal(missing.read(), false, "a replacement item cannot satisfy the old slot click");
+  missing.noPresentation();
+  const busy = actor();
+  busy.player.setNeedsPlacement(true);
+  busy.read();
+  busy.noPresentation();
+  assert.notEqual(busy.player.getAttribute("prayer:augury-unlocked"), true);
+  assert.equal(busy.player.getInventory().getAmount(SCROLL), 1);
+});

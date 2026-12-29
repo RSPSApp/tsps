@@ -87,7 +87,7 @@ function scrolls() {
       attribute: RIGOUR_UNLOCKED_ATTRIBUTE, varbit: RIGOUR_UNLOCKED_VARBIT },
     { itemId: ItemIdentifiers.ARCANE_PRAYER_SCROLL, prayer: PrayerData.AUGURY, name: "Augury",
       known: ALREADY_LEARNED, // Transcript:Arcane prayer scroll
-      attribute: AUGURY_UNLOCKED_ATTRIBUTE, varbit: AUGURY_UNLOCKED_VARBIT },
+      attribute: AUGURY_UNLOCKED_ATTRIBUTE, varbit: AUGURY_UNLOCKED_VARBIT, learned: { seq: 7403 } },
     ...upgradeScrolls(),
   ];
 }
@@ -304,7 +304,7 @@ function showLearned(player, scroll) {
   const line = `You study the scroll and learn a new prayer: ${name}</col>`;
   if (scroll.learned) {
     player.performAnimation(new Animation(scroll.learned.seq));
-    player.performGraphic(new Graphic(scroll.learned.spotanim));
+    if (scroll.learned.spotanim !== undefined) player.performGraphic(new Graphic(scroll.learned.spotanim));
     player.getPacketSender().sendSoundEffect(SCROLL_LEARNED_SOUND, 1, 0, 1);
     player.getPacketSender().sendTab(PRAYER_TAB);
   }

@@ -52,10 +52,15 @@ Tests: `server/tests/prayer-deadeye-mystic-vigour.test.cjs`.
   +3% Magic damage for Mystic Vigour; both add 5 percentage points to the Defence prayer
   multiplier, on top of a skin prayer (Steel Skin + Deadeye = 120%).
 
+- Learning Augury plays animation 7403, sound 2655 and opens the prayer tab when Learn is
+  confirmed, without adding a graphic. The intro and Cancel play none of them. The active
+  cache names sequence 7403 `qip_watchtower_read_scroll_and_stop`; script 915 is
+  `toplevel_sidebutton_switch` with prayer-tab argument 5. Normal-world presentation parity
+  remains unverified.
+
 ## Not covered
 
 - Ours: an upgrade is only ever the earned scroll. A minigame's unlock bypass (Last Man Standing,
   PvP-mode presets) does not show or apply Deadeye or Mystic Vigour.
-- Rigour, Augury and Preserve play no read animation, sound or prayer tab switch when learnt. The
-  Augury recording has them (animation 7403, sound 2655, the prayer tab).
+- Rigour and Preserve still play no read animation, sound or prayer tab switch when learnt.
 - The refusal for reading below 62 / 63 Prayer is our own wording; no capture or Wiki text has it.

@@ -1,6 +1,6 @@
 {
   "item": "Quests/Grim Tales",
-  "note": "2026-12-29, branch fix/grim-pipe-prestart: before the quest is started, talking into the drain pipe (24723) sends the silly gamemessage (rsprox 3243 t1119) and climbing it sends the rusty-pipe mesbox (t1167), instead of Rupert's intro dialogue. Started-quest pipe behaviour is unchanged. Verified by server/tests/grim-tales-stuck-points.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-29, branch fix/grim-pipe-prestart: after the quest is completed, talking into the drain pipe (24723) sends the silly gamemessage (rsprox 3243 click t1117, line t1119) and climbing it sends the rusty-pipe mesbox (t1178), instead of Rupert's dialogue. The recording's player has completed Grim Tales (grim_quest 60 at login). Active-quest pipe behaviour is unchanged. Verified by server/tests/grim-tales-stuck-points.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/quests/GrimTales.Quest.js",
     "server/tests/grim-tales-stuck-points.test.cjs"
@@ -19,15 +19,16 @@
             "worldActivity": "normal world 367",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Clicking the pipe (24723) at t1117: t1119 gamemessage You talk into the drain pipe. You feel a bit silly. (Grim Tales not started.)",
-              "Climbing the pipe at t1166: t1167 mesbox The drain pipe is much too old and rusty to climb. You decide not to risk using it."
+              "grim_quest (2783) is 60 and grim_beard_climb (3710) is 4 at login: the player has completed Grim Tales.",
+              "Clicking the pipe (24723) at t1117: t1119 gamemessage You talk into the drain pipe. You feel a bit silly.",
+              "Climbing the pipe at t1178: mesbox (229) on the same tick, The drain pipe is much too old and rusty to climb. You decide not to risk using it."
             ],
             "excerptRef": "https://rsprox.net/download/3243"
           }
         ],
-        "notes": "Only the not-started case is claimed; the started quest's pipe talks and beard climbs are unchanged.",
+        "notes": "Only the completed case is claimed; the active quest's pipe talks and beard climbs are unchanged, as is the not-started case (no recording covers it).",
         "uncovered": [
-          "Pipe talk and climb attempts after starting but before Rupert lets his beard down are not recorded."
+          "Pipe talk and climb attempts before starting, and after starting but before Rupert lets his beard down, are not recorded."
         ]
       }
     ]

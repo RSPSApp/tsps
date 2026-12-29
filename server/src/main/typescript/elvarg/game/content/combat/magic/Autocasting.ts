@@ -149,7 +149,7 @@ export class Autocasting {
         // sceptre's own id (rsprox_transcripts/232/03126.txt: 664 = 27679 with the accursed sceptre (a)).
         [ItemIdentifiers.THAMMARONS_SCEPTRE_A_, ItemIdentifiers.THAMMARONS_SCEPTRE_A_],
         [ItemIdentifiers.ACCURSED_SCEPTRE_A_, ItemIdentifiers.ACCURSED_SCEPTRE_A_],
-        // The same script names the two without ether as well (wild_cave_*_uncharged_recol).
+        // The same script names the two without ether as well (wild_cave_*_uncharged_recol; no recording read).
         [ItemIdentifiers.THAMMARONS_SCEPTRE_AU_, ItemIdentifiers.THAMMARONS_SCEPTRE_AU_],
         [ItemIdentifiers.ACCURSED_SCEPTRE_AU_, ItemIdentifiers.ACCURSED_SCEPTRE_AU_],
     ]);

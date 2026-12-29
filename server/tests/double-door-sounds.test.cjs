@@ -190,3 +190,32 @@ test("Draul Leptoc's house doors in Varrock open and close with the big wooden d
     { kind: "synth", to: true, id: 43 },
   ]);
 });
+
+test("the posh doors open with nicedoor_open", (t) => {
+  // 20261018 scrubbed capture: Open poshdoor (1540) at 2524,3495 click t198 -> the leaf stands
+  // as poshdooropen (1541) at 2525,3495 rotation 3 with synth 81 on t200. A successful Close
+  // of that leaf back to 1540 plays nicedoor_close (80) on the swap tick, to the player only.
+  RegionManager.loadMapFiles(2524, 3495);
+  const player = addPlayer(t, "poshdoor", new Location(2526, 3495, 0));
+  const sent = recordSounds(t);
+  t.after(() => cleanUp([[2524, 3495], [2525, 3495]]));
+  operate(player, "poshdoor", 2524, 3495);
+  assert.deepEqual(leaves([[2524, 3495], [2525, 3495]]), [["poshdooropen", 2525, 3495, 3]]);
+  operate(player, "poshdooropen", 2525, 3495);
+  assert.deepEqual(sent.map(({ kind, to, id }) => ({ kind, to: to === player, id })), [
+    { kind: "synth", to: true, id: 81 },
+    { kind: "synth", to: true, id: 80 },
+  ]);
+
+  // rsprox 1694: Open poshdoor_reverse (46863) at 2570,3271 click t6703 -> poshdooropen_reverse
+  // (46864) on the same tile rotation 1, synth 81 on t6704.
+  RegionManager.loadMapFiles(2570, 3271);
+  const cookie = addPlayer(t, "poshdoorrev", new Location(2570, 3272, 0));
+  const sent2 = recordSounds(t);
+  t.after(() => cleanUp([[2570, 3271]]));
+  operate(cookie, "poshdoor_reverse", 2570, 3271);
+  assert.deepEqual(leaves([[2570, 3271]]), [["poshdooropen_reverse", 2570, 3271, 1]]);
+  assert.deepEqual(sent2.map(({ kind, to, id }) => ({ kind, to: to === cookie, id })), [
+    { kind: "synth", to: true, id: 81 },
+  ]);
+});

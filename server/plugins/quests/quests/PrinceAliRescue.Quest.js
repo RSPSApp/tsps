@@ -243,6 +243,12 @@ module.exports = function registerPrinceAliRescueQuest(api) {
     if (LADY_KELI_NPC_IDS.has(npcId)) return keliVariant(stage);
     if (JOE_NPC_IDS.has(npcId)) return joeVariant(stage);
     if (PRINCE_ALI_NPC_IDS.has(npcId)) return princeVariant(stage);
+    // From the rescue on, the gate guard waves the player through for free (the toll
+    // gate's own dialogue choice matches); Talk-to plays the after-quest variant too.
+    if ((npcId === NpcIdentifiers.BORDER_GUARD || npcId === NpcIdentifiers.BORDER_GUARD_2)
+      && stage >= STAGE_PRINCE_SAVED) {
+      return { page: "Border Guard", variant: "after-completing-prince-ali-rescue-quest" };
+    }
     return null;
   }
 

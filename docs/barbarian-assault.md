@@ -183,7 +183,8 @@ floor drop would leave an untracked copy behind.
 
 ## Mechanics
 
-- Collector: eggs drop from penance; the correct colour is the attacker's call.
+- Collector: each Penance Fighter, Ranger, Healer and Runner drops two red, two
+  green and two blue eggs; the correct colour is the attacker's call.
   Wrong colour explodes (5 damage, counts as exploded). The bag holds 2/4/6/7/8 by
   level. Hoppers load five of each colour; both launchers share the pool.
 - Defender: bait is dropped with the item's Drop option. Good bait is the healer's

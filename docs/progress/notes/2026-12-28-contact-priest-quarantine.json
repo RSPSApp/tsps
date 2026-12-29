@@ -1,0 +1,29 @@
+{
+  "item": "Quests/Contact!",
+  "note": "2026-12-28, branch fix/contact-priest-quarantine: the High Priest's after-bridge talk now includes his quarantine sentence between the burials line and the distracted line (rsprox 101 rev 227, Leagues V, used for text only; the line is absent from the dump's variant and the Wiki transcript, so it is inserted by the talk's step transform). Verified by server/tests/remaining-desert-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Contact.Quest.js",
+    "server/tests/remaining-desert-parity.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "unverified",
+        "rsprox": [
+          {
+            "id": "227/101",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": null,
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "After the bridge cutscene, between '...many opt for less traditional burials.' and 'Anyway, I've let myself become distracted...', the High Priest says: 'Thankfully, since the quarantine started, the Pharaoh has still allowed the dead to be transported here if that was their wish. However, I fear he will soon prevent that as well.'"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

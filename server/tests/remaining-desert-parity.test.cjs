@@ -303,6 +303,32 @@ test('Contact: the recorded temple ladder and trapdoor landings are preserved', 
     'later visits: his first line only (capture tick 1932)');
 });
 
+test('Contact: after the bridge, the High Priest\'s talk includes the quarantine line between the burials line and the distracted line (101)', () => {
+  const scenesFile = require.resolve('../plugins/quests/contact/Scenes.Contact');
+  const saved = require.cache[scenesFile];
+  let capturedCtx;
+  require.cache[scenesFile] = { exports: { createContactScenes: (_api, ctx) => { capturedCtx = ctx; return {
+    playBridge() {}, playSpy() {}, playCavern() {}, startFight() {}, enterFight() {}, bossDied() {},
+    kerisTile: () => null, leaveCavern() {}, osmanLeaves() {}, handleLine() {}, loggedOut() {},
+    sourceOf: () => null, isPlaying: () => false }; } } };
+  let h;
+  try { h = harness('../plugins/quests/quests/Contact.Quest'); }
+  finally { if (saved) require.cache[scenesFile] = saved; else delete require.cache[scenesFile]; }
+  const p = player();
+  capturedCtx.afterBridge(p);
+  const call = h.transcripts.at(-1);
+  assert.equal(call[4], 'starting-out-talking-to-high-priest-after-the-cutscene');
+  const burials = "There was once a time when we would care for all of Menaphos' dead here. Now, many opt for less traditional burials.";
+  const distracted = "Anyway, I've let myself become distracted. My focus is often on the dead, but right now our main worry is the living.";
+  const out = call[5]([
+    { type: 'line', speaker: 'High Priest', text: burials },
+    { type: 'line', speaker: 'High Priest', text: distracted },
+  ]);
+  assert.deepEqual(out.map((step) => step.text), [burials,
+    "Thankfully, since the quarantine started, the Pharaoh has still allowed the dead to be transported here if that was their wish. However, I fear he will soon prevent that as well.",
+    distracted], 'the quarantine sentence sits between the burials and distracted lines (rsprox 101)');
+});
+
 test('Contact: the chasm traps are the Traps.Contact module\'s (tests/contact-traps.test.cjs)', () => {
   const h = harness('../plugins/quests/quests/Contact.Quest');
   const p = player();

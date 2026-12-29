@@ -1,0 +1,34 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-29, branch fix/dorgesh-inner-door-sound: Dorgesh-Kaan's inner door (dorgesh_inner_door_closed 22914) now opens with synth 71 on the swap tick instead of the generic door_open (62) — recording 1694 (rev 226, world 367) click t412 at 2709,5362, swap and synth 71 t415. No recorded Close, so close keeps the generic sound (60). Verified by server/tests/double-door-sounds.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/Doors.plugin.js",
+    "docs/door-sounds.md",
+    "server/tests/double-door-sounds.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "226/1694",
+            "visibility": "local",
+            "revision": 226,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "dorgesh_inner_door_closed (22914) at 2709,5362: Open click t412, the leaf swaps to dorgesh_inner_door_open (22913) at 2708,5362 rotation 1 with synth 71 on t415."
+            ]
+          }
+        ],
+        "notes": "The inner door opens with synth 71 as the opener's private synth; close is unrecorded and keeps the generic door close (60).",
+        "uncovered": [
+          "dorgesh_inner_door Close: no recording found; generic door close kept."
+        ]
+      }
+    ]
+  }
+}

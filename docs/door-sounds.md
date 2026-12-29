@@ -99,6 +99,15 @@ The shared door plugin lists both in `DOOR_CLICK_SOUNDS`, and
 `server/tests/double-door-sounds.test.cjs` checks the pair through the door
 plugin.
 
+## Dorgesh-Kaan inner door
+
+`dorgesh_inner_door_closed` (22914) opens with synth 71 as the opener's
+private synth, on the tick the leaf swaps to its open id at 2708,5362
+rotation 1 (recording 1694, click t412, swap and synth t415). No recorded
+Close of it exists, so close keeps the generic door close (60). The shared
+door plugin lists it in `DOOR_CLICK_SOUNDS` with only an open sound, and
+`server/tests/double-door-sounds.test.cjs` checks it through the door plugin.
+
 ## Varrock's wooden doors
 
 `fai_varrock_castle_door` (11773), the door of Draul Leptoc's house and other Varrock buildings, opens

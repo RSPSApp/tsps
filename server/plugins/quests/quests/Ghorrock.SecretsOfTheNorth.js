@@ -130,7 +130,7 @@ const LIGHT_ANIM = 733;
 const OPEN_CHEST_ANIM = 536;
 
 /**
- * What each note says when read. The dungeon's locks are solved from these lines: the letter
+ * What each note says when read: simplified passcode hints, not the published puzzle's clue text. The dungeon's locks are solved from these lines: the letter
  * and map give the direction gate, the Duke note, cipher and list give the word gate, and the
  * numbers and settlements notes give the braziers and the north chest.
  */
@@ -747,6 +747,7 @@ module.exports = function createGhorrock(ctx) {
     itemOnItem,
     itemActions: Object.fromEntries(Object.entries(NOTES).map(([itemId, lines]) =>
       [itemId, ({ player }) => {
+        player.sendMessage("(A simplified passcode hint, not the original note.)");
         for (const line of lines) player.sendMessage(line);
       }])),
     attach() {

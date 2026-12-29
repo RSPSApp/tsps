@@ -80,11 +80,11 @@ function gate(player, tell = true) {
   if (!q.complete) refusal = "You must complete Fallen From Grace to craft golems.";
   else if (player.getSkillManager().getMaxLevel(core.Skill.CRAFTING) < LEVEL
     || player.getSkillManager().getCurrentLevel(core.Skill.CRAFTING) < LEVEL) refusal = "You need a Crafting level of 60 to craft golems.";
-  else if (!["CHISEL", "JEWELLERS_CHISEL"].some(name => player.getInventory().contains(item(name)))) refusal = "You need a chisel to craft golems.";
-  else if (!["HAMMER", "IMCANDO_HAMMER", "IMCANDO_HAMMER_OFF_HAND_"].some(name => {
-    const id = core.ItemIdentifiers[name];
-    return Number.isInteger(id) && (player.getInventory().contains(id) || player.getEquipment().contains(id));
-  })) refusal = "You need a hammer to craft golems.";
+  else if (!["CHISEL", "JEWELLERS_CHISEL"].some(name => player.getInventory().contains(item(name)))
+    || !["HAMMER", "IMCANDO_HAMMER", "IMCANDO_HAMMER_OFF_HAND_"].some(name => {
+      const id = core.ItemIdentifiers[name];
+      return Number.isInteger(id) && (player.getInventory().contains(id) || player.getEquipment().contains(id));
+    })) refusal = "You need a chisel and a hammer to craft a golem.";
   if (refusal && tell) player.sendMessage(refusal);
   return !refusal && !player.busy() && player.getHitpoints() > 0;
 }
@@ -111,10 +111,10 @@ function start(player, n) {
   const s = state(player, n);
   if (s.started) return;
   if (active.get(player)?.some(entry => entry.station === n)) {
-    player.sendMessage("You need to wait for the previous golem to clear the station."); return;
+    player.sendMessage("You should let the station clear before starting another golem."); return;
   }
   if (player.getInventory().getAmount(item("SUNSTONE")) < 4) {
-    player.sendMessage("You need four sunstones to start a golem."); return;
+    player.sendMessage("You don't have enough sunstone to assemble a golem."); return;
   }
   player.getInventory().deleteNumber(item("SUNSTONE"), 4);
   s.started = true;
@@ -124,7 +124,7 @@ function shape(player, object, n) {
   const s = state(player, n), side = sideOf(player, object);
   if (!s.started || side < 0) return;
   if (s.progress[side] === STROKES) {
-    player.sendMessage("You have already shaped this side of the golem."); return;
+    player.sendMessage("You've already crafted this side of the golem."); return;
   }
   const strokeStart = clocks.get(player) ?? 0;
   works.set(player, { station: n, side, object, origin: player.getLocation().clone(),
@@ -156,13 +156,13 @@ function finish(player, object, n) {
   // A loc's quarter-turn rotates the model's south-facing front with it.
   const front = [2, 3, 0, 1][object.getFace() & 3];
   if (sideOf(player, object) !== front) {
-    player.sendMessage("You can't insert the core from this side of the golem."); return;
+    player.sendMessage("You can't insert a sunstone core from this side of the golem."); return;
   }
   if (!player.getInventory().contains(item("SUNSTONE_CORE"))) {
-    player.sendMessage("You need a sunstone core to power the golem."); return;
+    player.sendMessage("You need a sunstone core to finish the golem."); return;
   }
   const fur = FURS.find(([name]) => furAmount(player, item(name)) > 0);
-  if (!fur) { player.sendMessage("You need a suitable hunter fur to complete the golem."); return; }
+  if (!fur) { player.sendMessage("You need to dress the golem in furs from hunted creatures."); return; }
   const npc = api.spawnNpc({ id: required(core.NpcIdentifiers.GOLEM_4, "sunstone golem"),
     x: object.getLocation().getX(), y: object.getLocation().getY(), z: 0,
     owner: player, ownerOnly: true, wanderRadius: 0 });
@@ -178,14 +178,14 @@ function finish(player, object, n) {
   api.emitCustomEvent("storage:gather", gather);
   if (!gather.stored) {
     core.ItemOnGroundManager.registers(player, new core.Item(reward, 1));
-    player.sendMessage("The golem leaves a gift for you on the ground.");
+    player.sendMessage(`<col=00ff00>As you complete the golem it leaves a gift on the ground for you: ${core.ItemDefinition.forId(reward)?.getName() ?? "gift"}.</col>`);
   }
   // The Jeweller's chisel is in the collection log, wherever the gift went.
   api.emitCustomEvent("collection-log:obtain", { player, itemId: reward, amount: 1 });
   const count = (Number(player.getAttribute(COUNT_ATTRIBUTE)) || 0) + 1;
   player.setAttribute(COUNT_ATTRIBUTE, count);
   player.getPacketSender().sendVarbit(bit("golem_crafting_count"), Math.min(65535, count));
-  player.sendMessage(`You have crafted ${count} sunstone golem${count === 1 ? "" : "s"}.`);
+  player.sendMessage(`<col=00ff00>You have crafted ${count} golems on Wyrmscraig.</col>`);
   s.started = false; s.progress = [0, 0, 0, 0];
   sync(player, n);
   const entries = active.get(player) ?? [];
@@ -227,6 +227,7 @@ function process(player) {
       sync(player, w.station);
       if (s.progress[w.side] === STROKES) {
         cancel({ player });
+        player.sendMessage("You finish crafting the golem from this angle.");
         player.performAnimation(new core.Animation(seq("human_golem_chisel_end")));
       } else {
         w.strokeStart = tick;

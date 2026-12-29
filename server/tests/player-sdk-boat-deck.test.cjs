@@ -190,3 +190,27 @@ test("the way to Dognose Island keeps out of the tiger sharks' reach", async (t)
     from = to;
   }
 });
+
+test("whoever is on another ship's deck is seen only when asked for, by the sea tile they are over", async (t) => {
+  const s = await scenario(t, { at: [3069, 2987], skills: { sailing: 50, construction: 50 }, quests: { all: "complete" }, boat: "skiff" });
+  const seen = {};
+  const run = await s.run(async (sdk) => {
+    const { read, actions } = sdk.client;
+    await actions.waitForTicks(4);
+    await actions.interactLoc(/^Gangplank$/, "Board");
+    await actions.waitForTicks(4);
+    await actions.interactLoc(/^Helm$/, "Navigate");
+    // Rum-dashed Ralph stands on his own ship at (3035, 2926).
+    await actions.sailTo(3037, 2920, 3, { timeoutTicks: 400 });
+    await actions.waitForTicks(2);
+    const ralph = (options) => read.getNearbyNpcs(options).find(({ name }) => name === "Rum-dashed Ralph") ?? null;
+    seen.plain = ralph({ radius: 20 });
+    seen.ships = ralph({ radius: 20, ships: true });
+    seen.near = ralph({ radius: 2, ships: true });
+  }, { maxTicks: 600 });
+  assert.equal(run.error ?? null, null);
+  assert.equal(seen.plain, null);
+  assert.deepEqual(seen.ships.options, ["Talk-to"]);
+  assert.ok(Math.max(Math.abs(seen.ships.sea.x - 3035), Math.abs(seen.ships.sea.y - 2926)) <= 4, JSON.stringify(seen.ships.sea));
+  assert.equal(seen.near, null, "a ship further off than the radius");
+});

@@ -192,6 +192,7 @@ const REASONS = Object.freeze({
   "queries.canWear": "a rule over constants, the cache and the map (no live read)",
   "queries.cookable": "a rule over constants, the cache and the map (no live read)",
   "queries.findPath": "derived from read.player, queries.isDoorTemporarilyBlocked",
+  "queries.seaMap": "derived from the sailable-sea rule over the cache's map, as planSail reads it",
   "queries.walkMap": "derived from read.player, the client's collision map (its scene's, the cache's beyond)",
   "queries.findPathWaypoints": "derived from queries.findPath",
   "queries.fireTileClear": "a rule over the map's locs and the decoded scene's loc packets (a fire is a loc the client was sent)",

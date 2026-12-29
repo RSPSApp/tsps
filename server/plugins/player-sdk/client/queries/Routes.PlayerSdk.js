@@ -8,6 +8,8 @@ const { FINE_UNITS_PER_TILE, SeaRoutes, Travel, planRoute } = require("../../run
 const SeaHazards = require("../../data/SeaHazards.PlayerSdk");
 const SeaCreatures = require("../../data/SeaCreatures.PlayerSdk");
 
+/** The longest side of a seaMap box. */
+const SEA_MAP_SIDE = 512;
 /** The longest side of a walkMap box. */
 const WALK_MAP_SIDE = 64;
 
@@ -181,6 +183,17 @@ class SdkQueriesRoutes {
     const from = { x: Math.floor(boat.fineX / FINE_UNITS_PER_TILE), y: Math.floor(boat.fineY / FINE_UNITS_PER_TILE) };
     const hull = require("../mirror/ClientScene.PlayerSdk").deckOf(boat.configId)?.hull;
     return SeaRoutes.planSail((tx, ty) => BoatManager.isSailable(tx, ty, boat.z), from, { x, y }, { hull, tolerance, isHazardous: (tx, ty) => SeaHazards.isHazardous(this.core.readTemplateRegion, tx, ty), isWatched: SeaCreatures.watchedBy(this.core) });
+  }
+
+  /**
+   * The open water inside a box, for a script that steers its own way (a race round marks): `{ minX, minY, rows }`, one text a row from
+   * `minY` up, "~" where a hull may lie and "#" where it may not. A box is `{ minX, maxX, minY, maxY }`, at most 512 tiles a side.
+   */
+  seaMap({ minX, maxX, minY, maxY }) {
+    if (maxX - minX >= SEA_MAP_SIDE || maxY - minY >= SEA_MAP_SIDE) throw new RangeError(`seaMap takes a box of at most ${SEA_MAP_SIDE} tiles a side`);
+    const { BoatManager } = this.core;
+    const row = (y) => Array.from({ length: maxX - minX + 1 }, (_, i) => (BoatManager.isSailable(minX + i, y, 0) ? "~" : "#")).join("");
+    return { minX, minY, rows: Array.from({ length: maxY - minY + 1 }, (_, i) => row(minY + i)) };
   }
 
   /** Whether walkTo is avoiding the door on this tile (one that would not open). */

@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Fremennik Exiles",
+  "note": "2026-12-29, branch fix/exiles-brundt: talking to Brundt during the investigation no longer runs the exile scene. Verified by server/tests/remaining-mine-exiles-parity.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/remaining-mine-exiles-parity.test.cjs"
+  ]
+}

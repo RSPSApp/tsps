@@ -695,10 +695,14 @@ module.exports = function attachHassle(context) {
       event.handled = true; // someone else's vyre
       return;
     }
-    // The bank's own vyrewatch (3717 by the Ver Sinhaza bank) talks from the bank variants instead.
+    // The bank's own vyrewatch (3717 by the Ver Sinhaza bank) talks from the bank variants instead,
+    // with the options' end steps filtered out so their mines teleports are reached.
     if (id === BANK_VYREWATCH_ID) {
       const at = npc.getLocation();
-      if (Math.max(Math.abs(at.getX() - 3597), Math.abs(at.getY() - 3193)) <= 12) return;
+      if (Math.max(Math.abs(at.getX() - 3597), Math.abs(at.getY() - 3193)) <= 12) {
+        event.handled = true;
+        return common.play(player, id, bankVyrewatchVariant(player), withoutEndSteps, VYREWATCH_PAGE, npc);
+      }
     }
     if (state.stage(player) < STAGE.IN_HIDEOUT || !inMeiyerditch(player) || encounters.has(player)) return;
     event.handled = true;
@@ -782,15 +786,28 @@ module.exports = function attachHassle(context) {
     return true;
   }
 
+  /** The bank vyrewatch's variant by quest state and disguise (the after-Sins page answers both branches). */
+  function bankVyrewatchVariant(player) {
+    if (questComplete(player, "sins_of_the_father") || wearsNobleClothing(player)) return VARIANT.bankAfterSins;
+    if (questComplete(player, "darkness_of_hallowvale")) return VARIANT.bankAfterDarkness;
+    return VARIANT.bankBefore;
+  }
+
+  /** The bank variants' mines options carry an end step before their teleport action; drop the ends so the cast runs. */
+  function withoutEndSteps(steps) {
+    return (steps ?? [])
+      .filter((step) => step?.type !== "end")
+      .map((step) => ({
+        ...step,
+        ...(step.steps ? { steps: withoutEndSteps(step.steps) } : {}),
+        ...(step.options ? { options: step.options.map((option) => ({ ...option, steps: withoutEndSteps(option.steps) })) } : {}),
+      }));
+  }
+
   /** The bank's vyrewatch, and the ones patrolling Slepe: their page's first talk is Meiyerditch's. */
   function vyrewatchVariant({ player, npcId }) {
     if (inSlepe(npcId)) return { page: VYREWATCH_PAGE, variant: VARIANT.slepe };
-    if (npcId === BANK_VYREWATCH_ID) {
-      if (questComplete(player, "sins_of_the_father")) return { page: VYREWATCH_PAGE, variant: VARIANT.bankAfterSins };
-      if (tolerated(player)) return { page: VYREWATCH_PAGE, variant: VARIANT.bankTolerated };
-      if (questComplete(player, "darkness_of_hallowvale")) return { page: VYREWATCH_PAGE, variant: VARIANT.bankAfterDarkness };
-      return { page: VYREWATCH_PAGE, variant: VARIANT.bankBefore };
-    }
+    if (npcId === BANK_VYREWATCH_ID) return { page: VYREWATCH_PAGE, variant: bankVyrewatchVariant(player) };
     return npcId === BANK_GUARD && tolerated(player) ? VARIANT.bankTolerated : null;
   }
 

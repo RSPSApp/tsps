@@ -1607,8 +1607,9 @@ module.exports = function registerBiohazardQuest(api) {
   }
 
   function handleNpcDeath(event) {
-    const { killer, npcId, npc } = event ?? {};
-    if (killer && npcId === SICKEST_MOURNER_NPC_ID) giveCageKey(killer, npc);
+    const { killer, npcId, npc, uncredited } = event ?? {};
+    // A death with no credit gives its key as he falls (noteUncreditedKill).
+    if (killer && !uncredited && npcId === SICKEST_MOURNER_NPC_ID) giveCageKey(killer, npc);
   }
 
   /**

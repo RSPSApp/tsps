@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Biohazard",
+  "note": "2026-12-29, branch fix/npc-kill-credit-reflected-poison: A quest NPC killed by a ring of recoil, Vengeance or poison with no kill credit still counts for the quest step; drops, Slayer and kill counts are unchanged. Verified by server/tests/uncredited-kill-quest.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/uncredited-kill-quest.test.cjs"]
+}

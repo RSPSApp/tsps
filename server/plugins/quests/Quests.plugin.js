@@ -122,12 +122,29 @@ module.exports = {
     require("./QuestRuntime").registerQuestWidgets(api);
     require("./QuestScenes").init(api.core);
     require("./ChatheadAnimations.QuestRuntime")(api);
+    // A quest's NPC that dies with no kill credit (recoil, poison) still counts for the quest's step.
+    const deathHandlers = [];
+    const hearingDeaths = (questApi) => new Proxy(questApi, {
+      get: (target, key) => key !== "onNpcDeath" ? target[key] : (handler) => {
+        target.onNpcDeath(handler);
+        deathHandlers.push(handler);
+      },
+    });
+    api.onCustomEvent("npc:uncredited-death", (event) => {
+      for (const handler of deathHandlers) {
+        try {
+          handler(event);
+        } catch (error) {
+          console.warn("[quests] uncredited death handler threw", error);
+        }
+      }
+    });
     for (const quest of questsForWorld(api.core)) {
       const questApi = api.withProfileLabel?.(`Quests/${quest}`) ?? api;
-      require(`./quests/${quest}.Quest`)(questApi);
+      require(`./quests/${quest}.Quest`)(hearingDeaths(questApi));
     }
-    if (api.core.WorldDefinition.isMembersWorld()) require("./SirTiffy.Quests")(api);
+    if (api.core.WorldDefinition.isMembersWorld()) require("./SirTiffy.Quests")(hearingDeaths(api));
     // After every quest, so a later Fremennik quest's own stage window claims a shared Rellekka NPC first.
-    if (api.core.WorldDefinition.isMembersWorld()) require("./fremenniktrials/Townsfolk.FremennikTrials")(api);
+    if (api.core.WorldDefinition.isMembersWorld()) require("./fremenniktrials/Townsfolk.FremennikTrials")(hearingDeaths(api));
   },
 };

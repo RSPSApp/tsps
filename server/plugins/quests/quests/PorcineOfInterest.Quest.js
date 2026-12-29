@@ -585,7 +585,8 @@ module.exports = function registerPorcineOfInterestQuest(api) {
 
   function handleNpcDeath(event) {
     const { npc, killer } = event;
-    if (event.npcId !== QUEST_SOURHOG_NPC_ID) return;
+    // With no kill credit he is seen as he leaves the world (watch), which keeps the own-damage rule below.
+    if (event.npcId !== QUEST_SOURHOG_NPC_ID || event.uncredited) return;
     const owner = killer?.isPlayer?.() && bossByPlayer.get(killer) === npc ? killer : npc?.getOwner?.();
     if (!owner || !owner.isPlayer?.()) return;
     const location = event.location ?? npc?.getLocation?.();

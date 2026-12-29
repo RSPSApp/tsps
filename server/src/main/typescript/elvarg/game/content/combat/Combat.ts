@@ -1066,6 +1066,11 @@ export class Combat {
         return player && player.isRegistered() && this.damageMapContains(player) ? player : null;
     }
 
+    /** getLastDamager without the time limit on their damage. */
+    public getLastRecordedDamager(): Player | null {
+        return this.lastDamager?.isRegistered() ? this.lastDamager : null;
+    }
+
     public getKiller(clearMap: boolean): Player | null {
         let damage = 0;
         let killer: Player | null = null;

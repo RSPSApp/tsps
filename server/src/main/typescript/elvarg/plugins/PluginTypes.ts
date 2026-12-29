@@ -318,6 +318,8 @@ export interface PluginNpcDeathEvent {
    * definition's respawn).
    */
   remains?: { ticks: number; respawnTicks?: number } | null;
+  /** Sent as "npc:uncredited-death" instead: nobody has the kill, `killer` is whose quest step it may be. */
+  uncredited?: boolean;
 }
 
 /** Fired before an NPC enters its death task. Set preventDeath for phase changes. */

@@ -12,6 +12,7 @@ import { NpcCombatSounds } from "../../definition/NpcCombatSounds";
 import { ArceuusSpells } from "../../content/combat/magic/ArceuusSpells";
 import { CombatSpecial } from "../../content/combat/CombatSpecial";
 import { Equipment } from "../../model/container/impl/Equipment";
+import { HitMask } from "../../content/combat/hit/HitMask";
 
 
 export class NPCDeathTask extends Task {
@@ -33,6 +34,8 @@ export class NPCDeathTask extends Task {
     private damagers: Player[] = [];
     private lastDamager: Player | null = null;
     private lastDamagerWeaponId = -1;
+    /** Who damaged it last, however long ago: for a death that leaves no killer. */
+    private lastHurtBy: Player | null = null;
     private lastToAttack: Player | null = null;
     /** Whether the first run has settled who gets the kill. */
     private credited = false;
@@ -59,12 +62,46 @@ export class NPCDeathTask extends Task {
         // Wiki (Death Charge): the last player to hit it, not the top damager, gets the restore.
         this.lastDamager = this.npc.getCombat().getLastDamager();
         this.lastDamagerWeaponId = this.lastDamager?.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId() ?? -1;
+        this.lastHurtBy = this.npc.getCombat().getLastRecordedDamager();
         this.lastToAttack = this.npc.getCombat().getLastToAttack();
         this.killer = this.npc.getCombat().getKiller(true);
         this.credited = true;
         this.npc.getCombat().reset();
         this.npc.getCombat().setUnderAttack(null);
         this.npc.setMobileInteraction(null);
+    }
+
+    /**
+     * A death by recoil, Vengeance, poison or venom that nobody is credited with is still told, as
+     * "npc:uncredited-death", for what waits for the NPC to die (quest steps). It is no kill: onNpcDeath, and so
+     * drops, Slayer and kill counts, hear nothing. It goes to the NPC's owner, else to whose rebound killed it,
+     * else to who damaged it last.
+     */
+    private tellUncredited(): void {
+        const blow = this.npc.getCombat().getHitQueue().getLastAppliedHit();
+        if (!blow || blow.getDamage() <= 0) return;
+        const reflector = blow.isReflected() && blow.getSource()?.isPlayer() ? blow.getSource() as Player : null;
+        if (!reflector && blow.getHitmask() !== HitMask.GREEN) return;
+        const player = [this.npc.getOwner(), reflector, this.lastHurtBy].find((candidate) => candidate?.isRegistered());
+        if (!player) return;
+        const event: PluginNpcDeathEvent = {
+            killer: player,
+            damagers: [],
+            lastDamager: null,
+            lastDamagerWeaponId: -1,
+            lastToAttack: this.lastToAttack,
+            npc: this.npc,
+            npcId: this.npc.getContentId(player),
+            location: {
+                x: this.npc.getLocation().getX(),
+                y: this.npc.getLocation().getY(),
+                z: this.npc.getLocation().getZ(),
+            },
+            remains: null,
+            uncredited: true,
+        };
+        PluginManager.emitCustomEvent("npc:uncredited-death", event);
+        if (event.remains && event.remains.ticks > 0) this.remains = event.remains;
     }
 
     private playDeath(): void {
@@ -134,6 +171,8 @@ export class NPCDeathTask extends Task {
                     PluginManager.emitNpcDeath(event);
                     if (event.remains && event.remains.ticks > 0) this.remains = event.remains;
                     NPCDeathTask.payDeathCharge(this.npc, this.lastDamager);
+                } else {
+                    this.tellUncredited();
                 }
                 this.stop();
                 break;

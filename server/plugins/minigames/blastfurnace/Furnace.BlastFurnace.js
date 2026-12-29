@@ -743,6 +743,9 @@ function takeBars({ player }) {
     player.sendMessage("You don't have enough inventory space.");
     return;
   }
+  // A lone bar goes straight to the receipt (4b72f2d7 t72, 779bb087 t2082).
+  // One free slot alone does not make the stored quantity one.
+  if (bars.length === 1 && state.bars[bars[0]] === 1) return take(player, bars[0], 1);
   const maxAmount = Math.min(player.getInventory().getFreeSlots(), Math.max(...bars.map((id) => state.bars[id])));
   // rsprox rev 241/242: "What would you like to take?" when several metals wait (1001645 tick 168).
   const title = bars.length > 1 ? "What would you like to take?" : "How many would you like to take?";

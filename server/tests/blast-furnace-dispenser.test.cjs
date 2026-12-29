@@ -287,6 +287,44 @@ test("the occupied Inventory tab preserves an early Take through the pour", asyn
   assert.deepEqual(counts(f), [1, 0]);
 });
 
+test("a lone iron or steel bar goes straight to its receipt exactly once", async t => {
+  for (const iron of [0, 1]) {
+    const f = smith(t, iron, 1 - iron);
+    await h.dispatch(f, dispenser);
+    assert.deepEqual(counts(f), [iron, 1 - iron]);
+    assert.equal(f.menus.length, 0);
+    assert.equal(h.shown(f)?.text, `You take one ${iron ? "iron" : "steel"} bar from the dispenser.`);
+    await send(f, select);
+    assert.deepEqual(counts(f), [iron, 1 - iron]);
+    assert.equal(sender(f).getVarbit(iron ? 942 : 943), 0);
+  }
+});
+
+test("one free slot still offers a stack, and no free slot leaves the last bar alone", async t => {
+  for (const bars of [1, 2]) {
+    const f = smith(t, bars, 0);
+    f.player.getInventory().adds(952, bars === 1 ? 28 : 27);
+    if (bars === 1) await h.dispatch(f, dispenser);
+    else await open(f);
+    assert.equal(sender(f).getVarbit(942), bars);
+    assert.deepEqual(counts(f), [0, 0]);
+  }
+});
+
+test("only an uninterrupted early click may collect the lone bar on cooling", async () => {
+  for (const leave of [null, ...Object.values(waitExits)]) await each(async t => {
+    const f = await early(t, 1);
+    readyToTeleport(f);
+    if (leave) await leave(f);
+    h.ticks(f, 8);
+    assert.deepEqual(counts(f), [leave ? 0 : 1, 0]);
+    if (!leave) {
+      assert.equal(f.menus.length, 0);
+      assert.equal(h.shown(f)?.text, "You take one iron bar from the dispenser.");
+    }
+  });
+});
+
 const PRAYERS = 541, THICK_SKIN = 9, QUICK_PRAYER = 4;
 const actions = {
   prayer: widget(PRAYERS, THICK_SKIN),
@@ -310,7 +348,7 @@ function checkWindow(f, closed) {
   assert.equal(sender(f).isBusyModal(), !closed);
 }
 
-for (const count of [2]) {
+for (const count of [2, 1]) {
   for (const closed of [false, true]) test("early Take " + count + " rejects an unrendered " + (closed ? "closed" : "open") + " window", async t => {
     const f = await early(t, count, true);
     mainWindow(f, closed);
@@ -349,4 +387,13 @@ for (const closed of [false, true]) test("open Take rejects an unrendered " + (c
   await send(f, select);
   assert.deepEqual(counts(f), [0, 0]);
   checkWindow(f, closed);
+});
+
+test("occupied Inventory preserves early lone collection", async t => {
+  const f = await early(t, 1);
+  assert.equal(f.player.getInventory().getAmount(952), 1);
+  await send(f, widget(161, 62));
+  h.ticks(f, 8);
+  assert.deepEqual(counts(f), [1, 0]);
+  assert.equal(f.menus.length, 0);
 });

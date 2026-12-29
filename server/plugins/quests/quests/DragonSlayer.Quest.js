@@ -374,10 +374,15 @@ module.exports = function registerDragonSlayerQuest(api) {
   ];
   /** The one recipe an offer uses: draconic if held, else skeletal (one fee, one product per confirmation). */
   const forgeRecipe = (player) => VISAGE_FORGE.find(([visage]) => hasItem(player, visage)) ?? null;
-  /** The smithing-anvil exchange at Oziach's forge: fee taken, visage and shield (carried or worn) traded for the made shield. */
+  /**
+   * The smithing-anvil exchange at Oziach's forge: fee taken, the one chosen visage and the
+   * shield (carried or worn) traded for the made shield. The recipe is chosen when the talk
+   * starts (see the variant selector) and consumed here, so one confirmation exchanges once.
+   */
   function forgeVisageShield(player) {
-    const found = forgeRecipe(player);
-    if (!found || !hasItem(player, ITEM.coins, FORGE_FEE)) return false;
+    const found = VISAGE_FORGE.find(([visage]) => visage === player._oziachForgeVisage);
+    player._oziachForgeVisage = null;
+    if (!found || !hasItem(player, found[0]) || !hasItem(player, ITEM.coins, FORGE_FEE)) return false;
     const [visage, result] = found;
     const equipment = player.getEquipment();
     const wornShield = (equipment.getItems() ?? []).some((item) => item?.getId?.() === ITEM.antiDragonShield);
@@ -385,7 +390,12 @@ module.exports = function registerDragonSlayerQuest(api) {
     player.getInventory().deleteNumber(ITEM.coins, FORGE_FEE);
     player.getInventory().deleteNumber(visage, 1);
     if (hasItem(player, ITEM.antiDragonShield)) player.getInventory().deleteNumber(ITEM.antiDragonShield, 1);
-    else equipment.setItem(api.core.Equipment.SHIELD_SLOT, new api.core.Item(-1, 0));
+    else {
+      equipment.setItem(api.core.Equipment.SHIELD_SLOT, new api.core.Item(-1, 0));
+      equipment.refreshItems({ equipped: true, itemId: ITEM.antiDragonShield, slot: api.core.Equipment.SHIELD_SLOT });
+      api.core.BonusManager.update(player);
+      player.getUpdateFlag().flag(api.core.Flag.APPEARANCE);
+    }
     player.getInventory().adds(result, 1);
     return true;
   }
@@ -972,7 +982,11 @@ module.exports = function registerDragonSlayerQuest(api) {
         }
         // Post-quest talks follow what the player carries: a visage to forge (Transcript:Oziach),
         // else an anti-dragon shield (his idea for storing dragonfire), else the plain greeting.
-        if (hasItem(player, ItemIdentifiers.DRACONIC_VISAGE) || hasItem(player, ItemIdentifiers.SKELETAL_VISAGE)) {
+        // One recipe per talk: draconic if held, else skeletal; the forge conditions and the
+        // exchange both key on this choice, never on whatever else is in the pack.
+        const recipe = forgeRecipe(player);
+        player._oziachForgeVisage = recipe?.[0] ?? null;
+        if (recipe) {
           return { page: OZIACH_PAGE, variant: "after-completing-dragon-slayer-i-if-the-player-has-a-draconic-visage-or-skeletal-visage-in-their-inventory" };
         }
         if (forgeShieldHeld(player)) {
@@ -1075,8 +1089,8 @@ module.exports = function registerDragonSlayerQuest(api) {
       if (value.includes("has an anti-dragon shield")) return forgeShieldHeld(player);
       if (value.includes("does not have level 90 smithing")) return player.getSkillManager().getCurrentLevel(Skill.SMITHING) < 90;
       if (value.includes("has level 90 smithing")) return player.getSkillManager().getCurrentLevel(Skill.SMITHING) >= 90;
-      if (value.includes("has a draconic visage")) return hasItem(player, ItemIdentifiers.DRACONIC_VISAGE);
-      if (value.includes("has a skeletal visage")) return hasItem(player, ItemIdentifiers.SKELETAL_VISAGE) && !hasItem(player, ItemIdentifiers.DRACONIC_VISAGE);
+      if (value.includes("has a draconic visage")) return player._oziachForgeVisage === ItemIdentifiers.DRACONIC_VISAGE && hasItem(player, ItemIdentifiers.DRACONIC_VISAGE);
+      if (value.includes("has a skeletal visage")) return player._oziachForgeVisage === ItemIdentifiers.SKELETAL_VISAGE && hasItem(player, ItemIdentifiers.SKELETAL_VISAGE);
       return null;
     }
 

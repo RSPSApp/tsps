@@ -124,19 +124,27 @@ test("with both visages held, one Yes charges one fee and makes one product", as
   assert.equal(f.inv.getAmount(I().DRAGONFIRE_SHIELD_2), 1, "one dragonfire shield");
   assert.equal(f.inv.getAmount(I().DRAGONFIRE_WARD_2), 0, "no second product");
   assert.equal(f.inv.getAmount(I().SKELETAL_VISAGE), 1, "the other visage is untouched");
+  assert.ok(!f.messages.some((line) => line.includes("You'll need an anti-dragon shield")), "no refusal after the one exchange");
+  assert.equal(f.messages.filter((line) => line.includes("skillfully forges")).length, 1, "one forge announcement");
 });
 
-test("a worn anti-dragon shield is taken in the exchange", async (t) => {
+test("a worn anti-dragon shield is taken in the exchange, with the equipment update sent", async (t) => {
   const f = actor(t);
   f.inv.adds(I().DRACONIC_VISAGE, 1);
   f.inv.adds(I().COINS, 2000000);
   f.player.getEquipment().setItem(core.Equipment.SHIELD_SLOT, new core.Item(I().ANTI_DRAGON_SHIELD, 1));
+  const refreshes = [];
+  const equipment = f.player.getEquipment();
+  const refresh = equipment.refreshItems.bind(equipment);
+  t.mock.method(equipment, "refreshItems", (change) => { refreshes.push(change); return refresh(change); });
   await f.talk();
   await f.choose("Look at this visage.");
   await f.choose("Yes, please!");
   assert.equal(f.inv.getAmount(I().COINS), 750000);
   assert.equal(f.inv.getAmount(I().DRACONIC_VISAGE), 0);
   assert.equal(f.player.getEquipment().get(core.Equipment.SHIELD_SLOT)?.getId?.() ?? -1, -1, "worn shield consumed");
+  assert.ok(refreshes.some((change) => change?.equipped === true && change?.slot === core.Equipment.SHIELD_SLOT && change?.itemId === I().ANTI_DRAGON_SHIELD),
+    `equipment refresh sent: ${JSON.stringify(refreshes)}`);
   assert.equal(f.inv.getAmount(I().DRAGONFIRE_SHIELD_2), 1);
 });
 

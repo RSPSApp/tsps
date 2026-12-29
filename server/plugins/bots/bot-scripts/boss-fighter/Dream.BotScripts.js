@@ -226,7 +226,7 @@ function turn(ctx, onMap, skill, fight, random = Math.random) {
   if (wields !== own && Supplies.dressFor(sdk, wields)) known.struck = null;
   else if (own === "melee" && skill.picksStyle && fight.clickDue(visit, "style", tick, fight.STYLE_TICKS)) Supplies.pickStyle(sdk, dream.forms[0]);
   const { distance: reach = 1 } = queries.attackReach(read.self());
-  const strike = () => { if (fight.attackDue(sdk, visit, me, target.npc, tick)) write.interactNpc(target.npc.index, target.option ?? "Attack"); };
+  const strike = () => { if (fight.attackDue(sdk, visit, me, target.npc, tick, target.option)) write.interactNpc(target.npc.index, target.option ?? "Attack"); };
   if (husks.length) {
     strike();
     return;

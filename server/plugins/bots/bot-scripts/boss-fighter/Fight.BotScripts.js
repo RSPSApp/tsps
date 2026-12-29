@@ -95,8 +95,11 @@ function lairTile(sdk, { realm, delve, lair }) {
   // Or one further down, on another square.
   const up = delve && !within(lair, map) && { ...map, x: map.x - delve.deeper.x, y: map.y - delve.deeper.y };
   if (up && within(lair, up)) return up;
-  return realm && sdk.client.read.getVarbit(realm.varbit) === 1 ? { ...map, x: map.x - realm.offset } : map;
+  return inRealm(map, { realm, lair }) ? { ...map, x: map.x - realm.offset } : map;
 }
+
+/** Whether a map tile lies in a boss's second lair. */
+const inRealm = (map, { realm, lair }) => !!realm && within(lair, { ...map, x: map.x - realm.offset });
 
 /** The boss with its places where they are for this player: moved along when its lair is a copy of the map. */
 function placed(sdk, boss) {
@@ -114,7 +117,8 @@ function placed(sdk, boss) {
     ...(from.z !== undefined && { z: from.z + by.z }),
   };
   return {
-    ...boss, lair: bounds(boss.lair), floor: bounds(boss.floor), arena: bounds(boss.arena), centre: tile(boss.centre), haunts: boss.haunts?.map(tile),
+    ...boss,
+    inRealm: inRealm(mapTile(sdk), boss), lair: bounds(boss.lair), floor: bounds(boss.floor), arena: bounds(boss.arena), centre: tile(boss.centre), haunts: boss.haunts?.map(tile),
     cover: boss.cover && { ...boss.cover, from: tile(boss.cover.from), spots: boss.cover.spots?.map(tile) },
     aura: boss.aura && { ...boss.aura, round: bounds(boss.aura.round) },
     brew: boss.brew && { ...boss.brew, floor: bounds(boss.brew.floor) },
@@ -367,7 +371,7 @@ function struggle(sdk, { struggle: { interface: group, varp, components } }, vis
 function wake(sdk, boss, visit, tick) {
   const pools = sdk.client.read.getNearbyNpcs({ radius: SIGHT });
   const pool = boss.wokenBy.npcs.flatMap((id) => pools.filter((npc) => npc.id === id))[0];
-  if (pool && clickDue(visit, `wake ${pool.index}`, tick, WAY_TICKS)) sdk.client.write.interactNpc(pool.index, boss.wokenBy.option);
+  if (pool?.options.includes(boss.wokenBy.option) && clickDue(visit, `wake ${pool.index}`, tick, WAY_TICKS)) sdk.client.write.interactNpc(pool.index, boss.wokenBy.option);
   return !!pool;
 }
 
@@ -518,8 +522,9 @@ function finishOff(sdk, { finish }, visit, target, tick) {
   return !!item;
 }
 
-/** Whether an attack is due: another target than the one it faces, or the same with no blow struck for a while. */
-function attackDue(sdk, visit, me, target, tick) {
+/** Whether an attack is due: another target than the one it faces, or the same with no blow struck for a while. Never one whose option the game has taken away for now. */
+function attackDue(sdk, visit, me, target, tick, option = "Attack") {
+  if (target.options && !target.options.includes(option)) return false;
   if (sdk.client.queries.attackDelay(sdk.client.read.self()) > 0 || me.targetIndex !== target.index) visit.struckAt = tick;
   return me.targetIndex !== target.index || (tick - visit.struckAt >= IDLE_TICKS && clickDue(visit, "attack", tick, IDLE_TICKS));
 }

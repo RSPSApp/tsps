@@ -107,7 +107,7 @@ function play({ sdk, boss, visit, special, me, tick, around, blocked, clickDue, 
   const { realm, specials } = boss;
   const facts = specials[special.kind];
   const age = tick - special.at;
-  const over = read.getVarbit(realm.varbit) === 1;
+  const over = !!boss.inRealm;
   const stone = read.getInventory().find((item) => item.id === realm.item);
   const cross = () => {
     if (stone && clickDue(visit, "realm", tick, SWITCH_TICKS)) write.useItem(stone.slot, realm.option);

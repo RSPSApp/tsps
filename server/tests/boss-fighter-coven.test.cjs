@@ -31,6 +31,17 @@ test("ranged is prayed against in her shadow phase only, unless a mage is after 
   assert.equal(Coven.styleOf(coven, { phase: 1 }, { mages: [{ interactingPlayer: true, interactingIndex: 4 }], myIndex: 4 }), "magic");
 });
 
+test("the one her ice prison flies at fills up before it closes, and nobody else", () => {
+  const flies = (target, tick = 100, id = data.specials.prison.projectile.id) => [{ id, tick, target }];
+  const me = { index: 4 };
+  assert.equal(Coven.cagedNext(coven, flies({ index: 4, player: true }), me, 101), true);
+  assert.equal(Coven.cagedNext(coven, flies({ index: 5, player: true }), me, 101), false, "a teammate's");
+  assert.equal(Coven.cagedNext(coven, flies({ index: 4, player: false }), me, 101), false, "an NPC of that index");
+  assert.equal(Coven.cagedNext(coven, flies(null), me, 101), false);
+  assert.equal(Coven.cagedNext(coven, flies({ index: 4, player: true }, 100, 1), me, 101), false, "her ordinary shot");
+  assert.equal(Coven.cagedNext(coven, flies({ index: 4, player: true }), me, 120), false, "one of a while ago");
+});
+
 test("the called mage before her, gone to where it stands when it is out of sight", () => {
   const heard = { phase: 0, called: "Fumus, don't fail me!" };
   const fumus = { id: data.npcs.mages.fumus, name: "Fumus", x: 2913, y: 5215, hitpoints: 500 };
@@ -62,4 +73,14 @@ test("the nearest tile that gives up the least; company is put up with before a 
   assert.deepEqual(Coven.standTile(coven, at(2915, 5203), tiles, facts({ danger: new Set(["2915,5200"]) })), { tile: tiles[2], short: 0 });
   const crowded = Coven.standTile(coven, at(2915, 5203), tiles, facts({ others: tiles, danger: new Set(["2915,5203", "2915,5206"]) }));
   assert.deepEqual(crowded.tile, tiles[0]);
+});
+
+test("with a shot ready it makes room for a teammate only after that shot; out of her aisle or her reach at once", () => {
+  const ready = { ready: true, target: NEX };
+  const close = Coven.shortOf(coven, at(2914, 5199), facts({ others: [at(2914, 5200)] }));
+  assert.equal(Coven.shootsFirst(close, ready), true);
+  assert.equal(Coven.shootsFirst(close, { ...ready, ready: false }), false, "between two shots it steps");
+  assert.equal(Coven.shootsFirst(close, { ...ready, target: { ...NEX, unseen: true } }), false);
+  const beside = Coven.shortOf(coven, at(2923, 5202), facts());
+  assert.equal(Coven.shootsFirst(beside, ready), false, "beside her");
 });

@@ -149,7 +149,7 @@ const justDied = (state, tick) => Number.isInteger(state.lastDeath) && tick - st
 function lookAfter(ctx) {
   const { sdk, params } = ctx;
   const me = sdk.client.read.getPlayer();
-  if (params.party > 1 && near(me, bossOf(ctx).entrance.tile, GATHER_TILES * 2)) mates(ctx);
+  if (params.party > 1 && near(me, bossOf(ctx).entrance.tile, GATHER_TILES * 2)) teamHere(ctx); // who goes in ahead of it is seen going
   if (me.hitpoints <= 0) noteDeath(ctx);
   else if (!Supplies.curePoison(sdk) && me.hitpoints <= me.maxHitpoints * skillOf(params).eatAtRatio) Supplies.eat(sdk);
 }

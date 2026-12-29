@@ -33,7 +33,7 @@ function bossFight() {
       siphon: { says: specials.siphon.say, over: specials.siphon.kneelTicks, helper: npcs.reaver },
       // What her virus and her thaw do to whoever stands beside another player.
       spread: 2,
-      prison: { object: objects.icePrison, option: "Attack", lasts: specials.prison.shatterTicks, maxHit: specials.prison.maxHit, phase: fight.phases.findIndex((phase) => phase.specials.includes("prison")) },
+      prison: { projectile: specials.prison.projectile.id, object: objects.icePrison, option: "Attack", lasts: specials.prison.shatterTicks, maxHit: specials.prison.maxHit, phase: fight.phases.findIndex((phase) => phase.specials.includes("prison")) },
     },
   };
 }

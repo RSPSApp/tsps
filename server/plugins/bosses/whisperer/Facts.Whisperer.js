@@ -6,7 +6,7 @@ const data = require("../data/whisperer.json");
 const { ACTIVATION } = require("./Specials.Whisperer");
 const { DESTINATIONS } = require("../../items/RingOfShadows.plugin");
 
-const { binding, items, messages, npcs, objects, projectiles, sanity, site, soulSets, specials, volley } = data;
+const { binding, items, messages, npcs, objects, projectiles, site, soulSets, specials, volley } = data;
 const [minX, maxX, minY, , z] = site.arena;
 const [arrivalX, arrivalY] = site.arrival;
 const TELEPORT = DESTINATIONS.find(({ label }) => label === "Lassar Undercity");
@@ -31,8 +31,8 @@ const bossFight = {
   projectiles: Object.fromEntries(["ranged", "magic"].map((style) => [projectiles[style], { style, landsAfter: volley.impactTicks }])),
   fallingGraphics: {},
   wokenBy: { npcs: [npcs.figure], option: "Disturb" },
-  // The Shadow Realm lies under the cathedral, tile for tile: over there with the fragment, while it glows.
-  realm: { offset: -site.realmOffset, varbit: sanity.realmVarbit, item: items.fragmentActive, option: "Activate" },
+  // The Shadow Realm lies under the cathedral, tile for tile: over there with the fragment, while it glows. A player knows by the place where they are.
+  realm: { offset: -site.realmOffset, item: items.fragmentActive, option: "Activate" },
   pools: [objects.seedDark],
   rays: { npc: npcs.tentacle, ...TENTACLE },
   // Her arms hold the player for as long as it takes her to come: a spell that freezes her breaks it.

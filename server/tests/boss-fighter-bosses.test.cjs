@@ -136,6 +136,15 @@ test("what a kit opens for its player is still open once it has logged in", asyn
   }
 });
 
+test("the doors into Mor Ul Rek's inner city let a player through who has a kit for a fight behind them", async (t) => {
+  for (const boss of ["tzkal-zuk", "jaltok-jad"]) for (const skill of ["learner", "average", "expert"]) {
+    const s = await bossScenario(t, { at: [2474, 5140], seed: 1, params: { boss, skill } });
+    const { status, result, error } = await s.run("return sdk.client.actions.walkTo(2496, 5115, 2, { z: 0 })", { maxTicks: 200 });
+    assert.ok(result?.success, `${boss}, ${skill}: ${status} ${error ?? result?.message}`);
+    s.clear();
+  }
+});
+
 test("every kit can wear all the gear it carries", async (t) => {
   const cannot = [];
   for (const id of Object.keys(BOSSES)) for (const skill of ["learner", "average", "expert"]) {

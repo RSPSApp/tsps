@@ -520,6 +520,9 @@ test("attacking: another target at once; the one it faces again only when no blo
   delay = 0;
   assert.deepEqual([109, 110, 111].map((tick) => due(tick)), [false, false, false]);
   assert.equal(due(112), true);
+  // The Whisperer's Attack goes from her menu for a moment as she changes form: no click then, on whatever the player faces.
+  assert.equal(attackDue(sdk, visit, { targetIndex: null }, { ...boss, options: [] }, 200), false);
+  assert.equal(attackDue(sdk, visit, { targetIndex: null }, { ...boss, options: ["Attack"] }, 200), true);
 });
 
 test("a boss someone else is fighting: its death is not the player's kill", () => {

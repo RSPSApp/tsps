@@ -9538,7 +9538,11 @@
                 ]
               ],
               "attributes": {
-                "inferno:completions": 1
+                "inferno:completions": 1,
+                "mor-ul-rek:access": true
+              },
+              "varbits": {
+                "5646": 1
               }
             }
           },
@@ -9606,7 +9610,13 @@
                   "Prayer potion(4)",
                   300
                 ]
-              ]
+              ],
+              "attributes": {
+                "mor-ul-rek:access": true
+              },
+              "varbits": {
+                "5646": 1
+              }
             }
           },
           {
@@ -9680,7 +9690,13 @@
                   "Runite bolts",
                   5000
                 ]
-              ]
+              ],
+              "attributes": {
+                "mor-ul-rek:access": true
+              },
+              "varbits": {
+                "5646": 1
+              }
             }
           },
           {
@@ -9776,7 +9792,8 @@
               ],
               "attributes": {
                 "inferno:cape-sacrificed": true,
-                "prayer:rigour-unlocked": true
+                "prayer:rigour-unlocked": true,
+                "mor-ul-rek:access": true
               },
               "varbits": {
                 "5451": 1,
@@ -9850,7 +9867,8 @@
                 ]
               ],
               "attributes": {
-                "inferno:cape-sacrificed": true
+                "inferno:cape-sacrificed": true,
+                "mor-ul-rek:access": true
               },
               "varbits": {
                 "5646": 2
@@ -9930,7 +9948,8 @@
                 ]
               ],
               "attributes": {
-                "inferno:cape-sacrificed": true
+                "inferno:cape-sacrificed": true,
+                "mor-ul-rek:access": true
               },
               "varbits": {
                 "5646": 2

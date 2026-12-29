@@ -40,6 +40,12 @@ function listen(coven, heard, lines) {
   return heard;
 }
 
+/** Ticks a projectile counts from the one it is first seen on: it is there by then. */
+const FLIGHT_TICKS = 5;
+/** Whether her ice prison is on its way to this player: inside it nobody eats, and she goes on shooting. */
+const cagedNext = ({ prison }, projectiles, { index }, tick) =>
+  projectiles.some(({ id, target, tick: from }) => id === prison.projectile && tick - from < FLIGHT_TICKS && !!target?.player && target.index === index);
+
 /** The style to pray against: her phase's, or a mage's own for the player it is after. */
 function styleOf(coven, heard, { mages, myIndex }) {
   if (mages.some((mage) => mage.interactingPlayer && mage.interactingIndex === myIndex)) return coven.calls.style;
@@ -79,6 +85,10 @@ function shortOf(coven, tile, facts) {
   const failed = TERM_NAMES.findLastIndex((name) => !TERMS[name](coven, tile, facts));
   return failed + 1;
 }
+
+/** What can wait until the shot that is ready is off: company, or being a little far out. Else two who make room for each other all the time never shoot. */
+const CAN_WAIT = TERM_NAMES.indexOf("apart") + 1;
+const shootsFirst = (short, { ready, target }) => short <= CAN_WAIT && ready && !!target && !target.unseen;
 
 /** The nearest tile of the lair that gives up the least; null when none is safe. */
 function standTile(coven, me, tiles, facts) {
@@ -148,7 +158,10 @@ function turn(ctx, onMap, skill, fight, random = Math.random) {
   const prisons = heard.phase === coven.prison.phase || (heard.phase === coven.prison.phase + 1 && tick - heard.since <= coven.prison.lasts * 2);
   const least = fighting && prisons ? coven.prison.maxHit : boss.safeHitpoints;
   const hurt = me.hitpoints <= Math.min(me.maxHitpoints * 0.76, Math.max(least, me.maxHitpoints * skill.eatAtRatio));
-  if (fighting) {
+  // Before it closes round this player they fill up, over their most if a brew does that.
+  const filling = fighting && me.hitpoints <= me.maxHitpoints && cagedNext(coven, read.getProjectiles(), me, tick);
+  if (filling) Supplies.sustain(sdk, own, true, true);
+  else if (fighting) {
     // A brew takes a drunk boost away: while one lasts it eats what it has, and brews without.
     const solid = hurt && Supplies.boosted(sdk, own) && Supplies.foodCount(sdk) > KEPT_FOOD;
     const dire = hurt && (me.hitpoints <= me.maxHitpoints * DIRE_RATIO || Supplies.brewsLeft(sdk) === 0);
@@ -199,7 +212,7 @@ function turn(ctx, onMap, skill, fight, random = Math.random) {
     return;
   }
   const short = shortOf(coven, me, { ...facts, others: older });
-  if (short > 0) {
+  if (short > 0 && !shootsFirst(short, { ready: queries.attackDelay(read.self()) === 0, target })) {
     const { stand } = visit;
     const kept = stand && shortOf(coven, stand, { ...facts, others: older });
     const to = stand && kept < short && kept <= visit.gaveUp ? { tile: stand, short: kept } : standTile(coven, me, openTiles(visit, boss, blocked, me.z), { ...facts, others });
@@ -218,4 +231,4 @@ function turn(ctx, onMap, skill, fight, random = Math.random) {
   if (!target.unseen && fight.attackDue(sdk, visit, me, target, tick)) write.interactNpc(target.index, "Attack");
 }
 
-module.exports = { turn, listen, styleOf, targetOf, shortOf, standTile };
+module.exports = { turn, listen, cagedNext, styleOf, targetOf, shortOf, standTile, shootsFirst };

@@ -325,7 +325,6 @@ test("once seen, or with a troll killed, or the quest further on, the cave mouth
     ["seen", { attributes: { [SEEN]: 1 } }],
     ["a troll killed", { kills: 1 }],
     ["ten trolls", { stage: TEN_TROLLS, kills: 10 }],
-    ["complete", { stage: COMPLETE, kills: 10 }],
   ]) {
     const f = actor(t, options);
     click(f, EAST_CAVE);
@@ -333,6 +332,19 @@ test("once seen, or with a troll killed, or the quest further on, the cave mouth
     assert.deepEqual(f.at(), LANDING, name);
     assert.deepEqual(f.log, [], `${name}: no fade, no scene`);
   }
+});
+
+test("once the quest is complete the caved-in cave mouth refuses entry (rsprox 3026 t1595)", (t) => {
+  const f = actor(t, { stage: COMPLETE, kills: 10 });
+  const sender = f.player.getPacketSender();
+  const messages = [];
+  t.mock.method(sender, "sendMessage", (message) => { messages.push(message); return sender; });
+  click(f, EAST_CAVE);
+  tick(4);
+  assert.deepEqual(f.at(), OUTSIDE, "still outside");
+  assert.equal(f.inScene(), false);
+  assert.deepEqual(f.log, [], "no fade, no scene");
+  assert.ok(messages.includes("The caves appear to have caved in after your great troll battle. You cannot get in!"), messages.join(" / "));
 });
 
 test("having seen it is saved, and so is the way out of a scene the server stopped in", (t) => {

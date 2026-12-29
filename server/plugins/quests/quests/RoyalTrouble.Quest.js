@@ -343,6 +343,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
   // Capture 91 drops the heavy box on the walkable fight ledge, not the boss island.
   const HEAVY_BOX_TILE = { x: 2613, y: 10278 };
   const HEAVY_BOX_LIFETIME = 500; // despawn=500, neverturnpublic=true (rsprox 227/910409 t7121, 227/910508)
+  const LIFT_ROOM_ZONE = { minX: 2501, maxX: 2509, minY: 10282, maxY: 10291, levels: [0] }; // QH's lift room
   const LIFT_BOTTOM_TILE = { x: 2508, y: 10288, z: 0 };
   const LIFT_TOP_TILE = { x: 2508, y: 10288, z: 1 };
   const CAVE_EXIT_TILE = { x: 2620, y: 3864, z: 0 };
@@ -1963,6 +1964,11 @@ module.exports = function registerRoyalTroubleQuest(api) {
       }
       return;
     }
+    if (zone === LIFT_ROOM_ZONE) {
+      // Below a lift left up top: the player died or teleported out, and nothing else brings it down.
+      if (liftStage(player) === LIFT_AT_TOP) bringLift(player, false);
+      return;
+    }
     if (zone === BOSS_ROOM_ZONE) {
       ensureBoss(player);
       recoverHeavyBox(player);
@@ -2220,6 +2226,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
   api.registerArea(createHazards(api, { onVent: steamVentMessage, onRockfall: rockfallMessage }));
   api.onNpcDeath(handleNpcDeath);
   api.onZoneEnter(DUNGEON_ZONE, handleZoneEnter);
+  api.onZoneEnter(LIFT_ROOM_ZONE, handleZoneEnter);
   api.onZoneEnter(BOSS_ROOM_ZONE, handleZoneEnter);
   api.onZoneExit(BOSS_ROOM_ZONE, handleBossRoomExit);
   api.onPlayerLogin(handleLogin);

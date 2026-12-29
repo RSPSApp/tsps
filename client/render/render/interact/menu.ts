@@ -271,8 +271,11 @@ export function performWorldEntryAction(host: WebGLOsrsRendererHost,
         }
 
         // Facing is server-authoritative via the face direction update mask.
-        // Invoke original handler
-        if (!menuCtx?.worldMenuStateDispatch) {
+        // Tag / Tag-All / Mark tile are client-owned cache ops. A world-dispatch skip
+        // (an NPC opcode inferred over Custom 0) would drop the outline and send an NPC click.
+        const clientOwned =
+            e.option === "Tag" || e.option === "Tag-All" || e.option === "Mark tile";
+        if (clientOwned || !menuCtx?.worldMenuStateDispatch) {
             try {
                 orig?.(e as any, evt, menuCtx);
             } catch {}

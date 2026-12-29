@@ -1,6 +1,11 @@
-type Style = { color: number; width: number; alpha: number };
+export type ModelHighlightStyle = { color: number; width: number; alpha: number; flags: number };
 type Target = number | string;
-type Slot = { style?: Style; targets: Map<Target, Set<number>> };
+type Slot = { style?: ModelHighlightStyle; targets: Map<Target, Set<number>> };
+
+/** Cache script 6687: bit 0 outline, bit 1 tile, bit 3 tile fill, bit 6 always set while on. */
+export const HIGHLIGHT_FLAG_OUTLINE = 1;
+export const HIGHLIGHT_FLAG_TILE = 2;
+export const HIGHLIGHT_FLAG_TILE_FILL = 8;
 
 export class ModelHighlightSlots {
     private readonly slots = new Map<number, Slot>();
@@ -17,7 +22,12 @@ export class ModelHighlightSlots {
 
     configure(slot: number, color: number, width: number, alphaPercent: number, flags: number): void {
         this.getSlot(slot).style = color >= 0 && flags !== 0
-            ? { color: color & 0xffffff, width, alpha: Math.max(0, Math.min(100, alphaPercent)) / 100 }
+            ? {
+                color: color & 0xffffff,
+                width,
+                alpha: Math.max(0, Math.min(100, alphaPercent)) / 100,
+                flags: flags | 0,
+            }
             : undefined;
         this.revision++;
     }
@@ -45,6 +55,15 @@ export class ModelHighlightSlots {
         this.revision++;
     }
 
+    /** Drop one NPC index from every slot. Tag-All lives on the type and group stores. */
+    removeTarget(key: Target): void {
+        let changed = false;
+        for (const slot of this.slots.values()) {
+            if (slot.targets.delete(key)) changed = true;
+        }
+        if (changed) this.revision++;
+    }
+
     reset(): void {
         this.slots.clear();
         this.revision++;
@@ -57,7 +76,18 @@ export class ModelHighlightSlots {
         return false;
     }
 
-    styleFor(key: Target): Style | undefined {
+    get hasTargets(): boolean {
+        for (const { targets } of this.slots.values()) {
+            if (targets.size) return true;
+        }
+        return false;
+    }
+
+    slotStyle(slot: number): ModelHighlightStyle | undefined {
+        return this.slots.get(slot)?.style;
+    }
+
+    styleFor(key: Target): ModelHighlightStyle | undefined {
         for (const { style, targets } of this.slots.values()) {
             if (style && targets.has(key)) return style;
         }
@@ -73,10 +103,14 @@ export class ModelHighlightManager {
     readonly loc = new ModelHighlightSlots();
     readonly locType = new ModelHighlightSlots();
     readonly npcType = new ModelHighlightSlots();
+    readonly npc = new ModelHighlightSlots();
+    readonly group = new ModelHighlightSlots();
 
     reset(): void {
         this.loc.reset();
         this.locType.reset();
         this.npcType.reset();
+        this.npc.reset();
+        this.group.reset();
     }
 }

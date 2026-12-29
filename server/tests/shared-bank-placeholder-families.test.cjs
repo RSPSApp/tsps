@@ -127,3 +127,28 @@ for (const family of FAMILIES.filter(({ name }) => name !== "Onions")) {
     assert.equal(p.getInventory().getAmount(family.base), 0);
   });
 }
+
+for (const family of FAMILIES.filter(({ name }) => name !== "Onions")) {
+  for (const live of [0, 1]) test(`${family.name}: full bank matches each Deposit-All copy with the live stack in tab ${live}`, async (t) => {
+    const p = banker(t), reserved = 1 - live;
+    const key = Object.keys(family.meta)[0];
+    const low = { [key]: 1 };
+    p.getBank(live).add(new core.Item(family.base, 1, low), false);
+    p.getBank(reserved).add(new core.Item(family.form, 1), false);
+    await withdraw(p, family.form);
+    assert.equal(Bank.displayItemId(p.getBank(reserved).getItems()[0]), family.display);
+    for (let slot = 1; slot < Bank.getCapacity(p) - 1; slot++) {
+      p.getBank(0).setItem(slot, new core.Item(core.ItemIdentifiers.BANK_FILLER, 1));
+    }
+    assert.equal(Bank.freeSlots(p), 0);
+    for (const meta of [low, family.meta, { [key]: 2 }]) p.getInventory().add(new core.Item(family.base, 1, meta), false);
+    await deposit(p, family.base);
+    const copies = container => container.getValidItems().filter(item => item.getId() === family.base)
+      .map(item => [item.getAmount(), item.getMeta()]);
+    assert.deepEqual(copies(p.getBank(live)), [[2, low]]);
+    assert.deepEqual(copies(p.getBank(reserved)), [[1, family.meta]]);
+    assert.deepEqual(copies(p.getInventory()), [[1, { [key]: 2 }]]);
+    assert.equal(p.getInventory().getAmount(family.form), 1);
+    assert.equal(Bank.freeSlots(p), 0);
+  });
+}

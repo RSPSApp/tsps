@@ -4,7 +4,7 @@ The server can add items, models, NPCs and interfaces that aren't in the OSRS ca
 receives them at login in the `GAMEMODE_DATA` packet and resolves them alongside cache data, so
 a plugin never brings code to the browser. [Architecture](ARCHITECTURE.md#custom-content) explains
 the pipeline; this page covers custom items and pets, and [what a plugin can add beyond the
-cache](#skills-quests-and-other-content): skills, quests, crops, orbs, mounts and views.
+cache](#skills-quests-and-other-content): skills, quests, crops, orbs and views. What needs its own code in the browser is in a [client plugin](#client-hooks).
 
 Other custom definitions:
 

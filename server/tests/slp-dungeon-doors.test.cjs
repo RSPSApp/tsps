@@ -12,7 +12,7 @@ const path = require("node:path");
 const { before, after, test, mock } = require("node:test");
 process.env.DISABLE_PLAYER_BOTS = "1";
 require("../dist/Server").Server.installProductionPathResolver();
-require("./helpers/isolated-plugin-runtime.cjs")("slp-dungeon-doors");
+process.env.TSPS_CLANS_FILE = path.join(require("./helpers/isolated-plugin-runtime.cjs")("slp-dungeon-doors"), "clans.json");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");

@@ -1,0 +1,47 @@
+{
+  "item": "World, NPCs & transport/Spell teleports",
+  "note": "2026-12-29, branch fix/spell-teleports-rsprox-parity: a Home Teleport refused while walking or gathering no longer clears another action's busy flag. A refused Rat Pits choice releases its own flag. Checked with server/tests/teleport-ends-actions.test.cjs and server/tests/minigame-teleports.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "handle-world-state-edge-cases",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:b0ba3a0f053a4b43a38ac172a1a026bb",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-02",
+            "worldActivity": "normal world 504",
+            "qualifiesForTargetMode": true,
+            "covered": ["t6487-6489: 218:6 op 1 while running, refusal at t6488, route continues without a busy transition."]
+          },
+          {
+            "id": "rsprox.com:7feea696aa1a4ec4b9cf37adbb3c06f2",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-19",
+            "worldActivity": "normal world 360",
+            "qualifiesForTargetMode": true,
+            "covered": ["t459-460: Lumbridge Home Teleport refuses while walking. The next step goes ahead with no change to busy."]
+          },
+          {
+            "id": "rsprox.com:f03e65739d8445d18f22f4a23503114d",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-31",
+            "worldActivity": "normal world 461",
+            "qualifiesForTargetMode": true,
+            "covered": ["t55-56: Home Teleport refuses while running. At t60-61 two clicks yield two refusals and the player keeps running."]
+          }
+        ],
+        "notes": "The refusal does not start the cast or change busy. Preserving an already busy modal and releasing the Rat Pits choice are ownership safeguards inferred from the server's shared flag.",
+        "uncovered": [
+          "These recordings do not establish the result with a pre-existing busy owner or a Rat Pits choice, or while gathering.",
+          "Other spellbooks, Wilderness and teleblock boundaries, interrupted casts and logout recovery need wider normal-world comparison."
+        ],
+        "removeUncovered": ["Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."]
+      }
+    ]
+  }
+}

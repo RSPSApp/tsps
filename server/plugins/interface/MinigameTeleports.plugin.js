@@ -156,18 +156,25 @@ function castMinigameTeleport(event) {
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 1).sendInterface(MINIGAMES_INTERFACE);
 }
 
-function teleportTo(player, x, y, minigameName) {
+function teleportTo(player, x, y, { minigameName, pitChoice = false }) {
   const destination = new core.Location(x, y, 0);
-  if (!core.TeleportHandler.checkReqs(player, destination)) {
-    player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
-    return;
-  }
-  core.TeleportHandler.confirm(player, destination, () => startHomeTeleport(core, player, destination, () => {
+  // The list has already closed. Only a pit choice still holds busy while the checks run.
+  const refused = () => {
+    const sender = player.getPacketSender();
+    if (pitChoice && !sender.isBusyModal() && !player.isTeleportingReturn() && player.getInterfaceId() !== core.Bank.MAIN_INTERFACE_ID) {
+      sender.sendVarbit(BUSY_VARBIT, 0);
+    }
+  };
+  if (!core.TeleportHandler.checkReqs(player, destination)) return refused();
+  const arrived = () => {
     const minute = dateMinutes();
     player.setAttribute(LAST_MINIGAME_TELEPORT_ATTRIBUTE, minute);
     player.getPacketSender().sendConfig(LAST_MINIGAME_TELEPORT_VARP, minute);
     if (minigameName) pluginApi.emitCustomEvent("minigame-teleport:arrived", { player, minigame: minigameName });
-  }), 20, { refused: () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 0) });
+  };
+  core.TeleportHandler.confirm(player, destination, () => {
+    if (!startHomeTeleport(core, player, destination, arrived)) refused();
+  }, 20, { refused });
 }
 
 /** The minigames data key of an entry, for the arrival event (Pest Control's diary task). */
@@ -202,14 +209,14 @@ function chooseMinigame(event) {
     return;
   }
   if (!minigame.choices) {
-    teleportTo(player, minigame.x, minigame.y, minigameName(minigame));
+    teleportTo(player, minigame.x, minigame.y, { minigameName: minigameName(minigame) });
     return;
   }
   // Rat Pits: which pit, in the chatbox; busy stays set until the choice.
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
   const options = minigame.choices.flatMap((choice) => [
     choice.option,
-    () => teleportTo(player, choice.x, choice.y),
+    () => teleportTo(player, choice.x, choice.y, { pitChoice: true }),
   ]);
   pluginApi.sendMultiChatboxPrompt(player, minigame.prompt, ...options, "Cancel", () =>
     player.getPacketSender().sendVarbit(BUSY_VARBIT, 0),

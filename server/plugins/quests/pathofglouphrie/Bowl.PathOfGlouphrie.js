@@ -19,13 +19,15 @@ function createBowl(api, talks, { seed, chime, examined, made }) {
     examined(player);
     talks.showBox(player, new StatementDialogue(0, INSPECT_TEXT), () => {
       const slot = seedSlot(player);
-      if (slot >= 0) talks.ask(player, QUESTION, () => sing(player, slot));
+      if (slot < 0) return;
+      const offered = player.getInventory().getItems()[slot];
+      talks.ask(player, QUESTION, () => sing(player, slot, offered));
     });
   }
 
-  function sing(player, slot) {
+  function sing(player, slot, offered = player.getInventory().getItems()[slot]) {
     const inventory = player.getInventory();
-    if (inventory.getItems()[slot]?.getId() !== seed) {
+    if (inventory.getItems()[slot] !== offered || offered?.getId() !== seed || offered.getAmount() < 1) {
       player.sendMessage("You have nothing to sing into the bowl.");
       return;
     }

@@ -624,7 +624,8 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       player.sendMessage("You have already claimed this experience.");
       return true;
     }
-    talks.ask(player, `Use the lamp to receive ${lampExperience(reward)}?`, () => useLamp(player, itemId, slot));
+    const offered = player.getInventory().getItems()[slot];
+    talks.ask(player, `Use the lamp to receive ${lampExperience(reward)}?`, () => useLamp(player, itemId, slot, offered));
     return true;
   }
 
@@ -635,9 +636,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   }
 
   /** The lamp rubbed must still be in its slot when the question is answered. */
-  function useLamp(player, itemId, slot) {
+  function useLamp(player, itemId, slot, offered) {
     const inventory = player.getInventory();
-    if (inventory.getItems()[slot]?.getId() !== itemId || lampRedeemed(player, itemId)) return;
+    if (inventory.getItems()[slot] !== offered || offered?.getId() !== itemId || offered.getAmount() < 1 || lampRedeemed(player, itemId)) return;
     const reward = LAMP_XP.get(itemId), lampIndex = LAMP_ITEM_IDS.indexOf(itemId);
     const manager = player.getSkillManager();
     const before = manager.getExperience(reward.skill);

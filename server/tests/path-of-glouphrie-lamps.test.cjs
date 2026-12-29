@@ -62,3 +62,21 @@ test("at login the varbits show the lamps used, not the ones given", (t) => {
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
   assert.deepEqual(LAMP_VARBITS.map((id) => varbit(f, id)), [1, 0, 0, 0]);
 });
+
+for (const swap of [false, true]) test(`a lamp ${swap ? "swapped with its twin" : "replaced in place"} needs a fresh offer`, async (t) => {
+  const f = holding(t), inventory = f.player.getInventory(), before = experience(f);
+  const sounds = [], sender = f.player.getPacketSender(), sound = sender.sendSound.bind(sender);
+  sender.sendSound = (id, ...rest) => { sounds.push(id); return sound(id, ...rest); };
+  if (swap) inventory.setItem(1, new h.core.Item(SLAYER_LAMP, 1));
+  await rub(f);
+  if (swap) inventory.swap(0, 1);
+  else inventory.setItem(0, new h.core.Item(SLAYER_LAMP, 1));
+  const replacement = inventory.getItems()[0];
+  await h.choose(f, "Yes.");
+  assert.equal(inventory.getItems()[0], replacement);
+  const result = () => [experience(f) - before, lamps(f), varbit(f, SLAYER_VARBIT), f.player.getAttribute(REDEEMED), sounds];
+  assert.deepEqual(result(), [0, swap ? 2 : 1, 0, 1, []]);
+  await rub(f);
+  await h.choose(f, "Yes.");
+  assert.deepEqual(result(), [20000, swap ? 1 : 0, 1, 3, [2655]]);
+});

@@ -250,6 +250,7 @@ function harness(pluginName, options = {}) {
 }
 
 function player(overrides = {}) {
+  const slots = []; // Repeated reads of an unchanged slot return the same item, as in the live inventory.
   const attrs = new Map(), items = new Map(), varbits = new Map(), messages = [], xp = [], equipment = [], log = [];
   let location = new core.Location(3210, 3220, 0);
   const flags = new Set();
@@ -275,7 +276,9 @@ function player(overrides = {}) {
       getAmount: (id) => items.get(id) ?? 0,
       getItems: () => Array.from({ length: 28 }, (_, slot) => {
         const [id, amount] = [...items.entries()].filter(([, count]) => count > 0)[slot] ?? [-1, 0];
-        return new core.Item(id, amount);
+        const item = slots[slot];
+        if (item?.getId() !== id || item.getAmount() !== amount) slots[slot] = new core.Item(id, amount);
+        return slots[slot];
       }),
       getFreeSlots: () => 28,
       isFull: () => false,

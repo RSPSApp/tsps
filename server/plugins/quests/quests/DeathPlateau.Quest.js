@@ -121,7 +121,7 @@ module.exports = function registerDeathPlateauQuest(api) {
   const READ_IOU_STEP_ID = "abx6jE";
   const GIVE_DENULTH_MAP_STEP_ID = "sdE5c5";
   const GIVE_DENULTH_COMBINATION_STEP_ID = "liaDgz";
-  const GIVE_ALE_STEP_IDS = new Set(["_ELP6x", "7gOtrA"]);
+  const GIVE_ALE_STEP_IDS = new Set(["_ELP6x", "7gOtrA", "apqfHp"]); // apqfHp: the after-quest drink
   const GIVE_BLURBERRY_STEP_ID = "VZS4Rq";
   const GIVE_CERTIFICATE_STEP_ID = "jmuuX8";
 
@@ -377,6 +377,10 @@ module.exports = function registerDeathPlateauQuest(api) {
       return "finding-the-combination-talking-to-eohric";
     }
     if (npcId === HAROLD_NPC_ID) {
+      // After the quest Harold is just the Burthorpe inn's dice player: buy him his ale and he burps.
+      if (quest.isComplete(player)) {
+        return { page: "Harold", variant: "standard-dialogue-after-death-plateau" };
+      }
       if (stage >= STAGE_ALE && stage < STAGE_COMBINATION && !held(player, IOU_ITEM_ID) && !hasCombination(player) && player.getAttribute(GAMBLE_IOU_ATTRIBUTE) === true) {
         gambles.set(player, { phase: "outro", won: true, outOfMoney: true, drunk: player.getAttribute(DRUNK_ATTRIBUTE) === true });
         return GAMBLE_FINISH_VARIANT;

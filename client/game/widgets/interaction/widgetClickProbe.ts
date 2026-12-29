@@ -32,16 +32,19 @@ export function isPointerOverMinimapClickTarget(
 /**
  * Whether a window of another interface lies over the minimap, among the widgets hit at a point.
  * The hit test drops what a no-click-through widget covers, so the minimap is missing from them.
- * The frame and the minimap's own interface are not windows.
+ * The frame and the minimap's own interface are not windows, and neither is a mounted interface's
+ * empty stretch root: a modal pane reaches over the minimap where the modal draws nothing.
  */
 export function isMinimapUnderWindow(
-    hits: readonly { uid?: number }[] | undefined,
+    hits: readonly { uid?: number; type?: number; noClickThrough?: boolean }[] | undefined,
     minimapUid: number,
     rootInterface: number,
 ): boolean {
     if (!hits?.length || hits.some((hit) => hit.uid === minimapUid)) return false;
     return hits.some((hit) => {
-        const group = (hit.uid ?? 0) >>> 16;
+        const uid = hit.uid ?? 0;
+        if (hit.type === 0 && (uid & 0xffff) === 0 && !hit.noClickThrough) return false;
+        const group = uid >>> 16;
         return group !== minimapUid >>> 16 && group !== rootInterface;
     });
 }

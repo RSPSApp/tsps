@@ -204,7 +204,11 @@ async function main() {
 
     // A window of another interface over the minimap (the mobile layout's world map) keeps its
     // presses, whether the widget click path takes them or not, also when one closes it.
-    const { collectInputWidgetsAtPoint } = await import("../game/widgets/interaction/widgetClickProbe");
+    const { collectInputWidgetsAtPoint, isMinimapUnderWindow } = await import("../game/widgets/interaction/widgetClickProbe");
+    // A modal pane over the minimap holds only the mounted interface's empty root there.
+    const paneHits = [{ uid: (164 << 16) | 16, type: 0 }, { uid: 300 << 16, type: 0 }];
+    assert.equal(isMinimapUnderWindow(paneHits, (164 << 16) | 33, 164), false);
+    assert.equal(isMinimapUnderWindow([...paneHits, { uid: (300 << 16) | 4, type: 4 }], (164 << 16) | 33, 164), true);
     const mapWindow: any = { uid: 595 << 16, groupId: 595, fileId: 0, childIndex: -1, type: 0,
         isIf3: true, noClickThrough: true, x: 0, y: 0, width: 200, height: 200 };
     let roots = [minimap, mapWindow];

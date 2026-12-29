@@ -528,7 +528,7 @@ export class InputManager {
     onCanvasTouchCancel?: () => void;
 
     /** The widgets under the last left press, as they were before any script answered it. */
-    pressWidgetHits?: readonly { uid?: number }[];
+    pressWidgetHits?: readonly { uid?: number; type?: number; noClickThrough?: boolean }[];
 
     // === Delta tracking for camera ===
     lastMouseX: number = -1;

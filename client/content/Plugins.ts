@@ -3,7 +3,7 @@ import { getCustomInterface } from "../common/gamemode/GamemodeContentStore";
 import { requestServerSprite } from "../custom/sprites/ServerSprites";
 import { getSpriteOverride } from "../widgets/gl/spriteOverrides";
 import { buttons } from "./Buttons";
-import { client, ClientState, sendChat, type SimpleMenuEntry } from "./Game";
+import { client } from "./Game";
 import { hints } from "./Hints";
 import { Orb, ORBS } from "./Orb";
 import { fromRows, rowsOf } from "./PluginContent";
@@ -13,13 +13,6 @@ import { windows } from "./Windows";
 // Everything here waits for rows of installed plugins (PluginContent.ts) and does nothing without them.
 
 const orbs = Array.from({ length: ORBS }, (_, index) => new Orb(index));
-
-/** "Interact" on your own follower can open at once. */
-function changeMenu(entries: SimpleMenuEntry[]): SimpleMenuEntry[] {
-    const says = rowsOf("orb").find(({ interact }) => interact)?.interact;
-    if (!says) return entries;
-    return entries.map((entry) => (entry.option === "Interact" && entry.npcServerId !== undefined && entry.npcServerId === ClientState.followerIndex ? { ...entry, onClick: () => sendChat(says) } : entry));
-}
 
 /** The pictures of the rows are asked for at once, and everything is drawn again when they are there. */
 const images = fromRows(() => [
@@ -42,6 +35,5 @@ function loadImages(): string {
 
 export const contentPlugins: ClientPlugin[] = [
     { widgetOverlay: { signature: loadImages, draw: () => [] } },
-    { transformMenuEntries: changeMenu },
     skillsTab, windows, buttons, hints, ...orbs,
 ];

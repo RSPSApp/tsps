@@ -35,8 +35,6 @@ export type OrbRow = {
     press: string;
     target: string;
     options: [option: string, says: string][];
-    /** What "Interact" on your own follower says: it opens at once then, without walking to it. */
-    interact?: string;
 };
 
 /** Interfaces that get a side tab of their own while they are open there: in the corner, with this sprite as its picture. */

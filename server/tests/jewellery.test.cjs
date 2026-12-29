@@ -120,7 +120,7 @@ function createPlayer({ farming = 1, clientType = 0, visitedKourend = true } = {
     sendMessage: (message) => messages.push(message),
     getUpdateFlag: () => ({ flag() {} }),
     getPacketSender: () => ({ getVarbit: (id) => (id === ZEAH_VISITED_VARBIT ? Number(visitedKourend) : clientType), getVarp: () => 0,
-      sendVarbit: (id, value) => varbits.set(id, value), sendTypedMessage() {} }),
+      sendVarbit: (id, value) => varbits.set(id, value), sendTypedMessage(type, text) { messages.push(text); } }),
     getSkillManager: () => ({ getMaxLevel: () => farming }),
     performAnimation() {},
   };

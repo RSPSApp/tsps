@@ -200,15 +200,19 @@ function promptDestinations(player, item, destinations, includeNowhere) {
   pluginApi.sendMultiChatboxPrompt(player, "Where would you like to teleport to?", ...page.flat());
 }
 
+function sendRub(player, piece) {
+  if (!piece.rubMessage) return;
+  if (piece.filteredRub) player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, piece.rubMessage);
+  else player.sendMessage(piece.rubMessage);
+}
+
 function rub(player, item) {
   const entry = JEWELLERY_BY_ITEM.get(item.getId());
   if (entry.charges <= 0) {
     player.sendMessage(entry.piece.emptyMessage);
     return;
   }
-  if (entry.piece.rubMessage) {
-    player.sendMessage(entry.piece.rubMessage);
-  }
+  sendRub(player, entry.piece);
   const { destinations } = entry.piece;
   if (destinations.length === 1) {
     confirmAndTeleport(player, item, destinations[0]);
@@ -270,8 +274,8 @@ function submenuRow(event, entry, equipped) {
   const destination = destinationNamed(piece, event.subOption);
   if (destination) {
     // A Rub row rubs the piece first, as Rub does (rsprox 723, 3170); a Teleport row does not.
-    if (piece.rubMessage && entry.charges > 0 && rubbedOption(event, equipped)) {
-      player.sendMessage(piece.rubMessage);
+    if (entry.charges > 0 && rubbedOption(event, equipped)) {
+      sendRub(player, piece);
     }
     confirmAndTeleport(player, item, destination);
     return true;
@@ -323,7 +327,10 @@ function handleJewelleryAction(event) {
     }
     event.handled = true;
     if (destination === "rub") rub(player, item);
-    else confirmAndTeleport(player, item, destination);
+    else {
+      if (piece.confirmWilderness && entry.charges > 0) sendRub(player, piece);
+      confirmAndTeleport(player, item, destination);
+    }
     return;
   }
 

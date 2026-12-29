@@ -5,11 +5,12 @@ The dwarven furnace under Keldagrim (`server/plugins/minigames/BlastFurnace.plug
 ## How it works
 
 - **Getting there:** the stairs in Keldagrim (loc 9084 at 2930, 10196) go down to 1939, 4958, and the stairs in the furnace (9138) go back up to 2931, 10196 **(RSPS: tiles)**.
-- **The coffer** (loc 29330, a multiloc on varbit 5356 that is set while it holds coins) has Use: deposit or withdraw coins.
+- **The coffer** (loc 29330, a multiloc on varbit 5356 that is set while it holds coins) offers Deposit coins and Cancel when carrying coins and the coffer is empty. If both balances are zero, it says "There are no coins in the coffer or your inventory." A funded coffer also offers Withdraw coins. Deposit quotes carried coins and shows a receipt with the new total. Withdraw quotes the remaining coffer balance (wording inferred).
   - The dwarves charge 72,000 coins an hour, "deducted as long as you're in this room with us" (Dumpy's transcript), so 12 coins a tick.
   - The HUD is interface 474 in the overlay slot (161:8). Its script reads varbit 5357 for the amount.
 - **The foreman** lets smiths under 60 Smithing use the furnace for 2,500 coins for ten minutes. This runs through his transcript, both Talk-to and the Pay option: the plugin answers its coin, Smithing and Ring of Charos(a) conditions, and takes the fee on the "Okay, you can use the furnace for ten minutes." line. With the ring, the haggle costs 1,250. The chromium-ingot option is hidden because that content isn't in this server.
 - **The conveyor belt:** Put-ore-on loads every suitable ore you carry, and using one ore on the belt loads just that ore. It needs coins in the coffer, and the foreman's permit under level 60.
+  - Placing ore runs the furnace helper and plays sound 2739. Landing plays 1054 (one sound for simultaneous loads from the same player, inferred).
   - Each ore needs the level of the bar it makes (coal needs 30, for steel).
   - The pot holds 28 primary ores (counted together), and 254 each of coal and tin. Pending conveyor loads count towards those limits; excess stays in the inventory. These capacities are documented on the [Blast Furnace page](https://oldschool.runescape.wiki/w/Blast_Furnace).
   - A full stack of 28 bars of any metal blocks further belt loading, including coal. The bars must be collected first; the refused load stays carried.
@@ -23,9 +24,9 @@ The dwarven furnace under Keldagrim (`server/plugins/minigames/BlastFurnace.plug
   - The pot's ore and the dispenser's bars are sent as varbits 941-959 (RuneLite `BLAST_FURNACE_*`). Melting Pot and Bar dispenser "Check" list them.
 - **The bar dispenser** is loc 9092, a multiloc on varbit 936: 0 empty, 1 pouring, 2 hot, 3 cooled. It pours for 2 ticks, then the bars stay molten for 16 ticks before they cool **(RSPS: timings)**.
   - Molten bars need ice gloves or smiths gloves (i), or a bucket of water thrown on them (animation 2450).
-  - Take opens the skillmulti "How many would you like to take?" menu ("What would you like to take?" when more than one metal is waiting), using take mode 17 and an available-quantity limit, and gives as many as fit in the free inventory slots, with a message box "You take 23 mithril bars from the dispenser." (a single bar: "You take one iron bar from the dispenser.").
+  - A single remaining bar goes straight to its receipt. Otherwise Take opens the skillmulti "How many would you like to take?" menu ("What would you like to take?" when more than one metal is waiting), using take mode 17 and an available-quantity limit, and gives as many as fit in the free inventory slots, with a message box "You take 23 mithril bars from the dispenser." (a single bar: "You take one iron bar from the dispenser.").
   - Ice gloves or smiths gloves (i) see the bars cooled (state 3) the tick the pour ends.
-  - Take clicked while the player's own ore is still on the belt or pouring waits, and the menu opens the tick the bars can be taken. Only a load that will pour bars waits (the belt runs, the coffer pays, the pot and belt hold a whole recipe); coal alone or a stalled belt still gets the empty-dispenser box. Walking off, or a dialogue or interface opened meanwhile, cancels the wait (ours); without cold gloves that tick gives the molten-bars box (ours, no capture without gloves).
+  - Take clicked while the player's own ore is still on the belt or pouring waits, and shows the menu or takes the last bar when ready. Only a load that will pour bars waits (the belt runs, the coffer pays, the pot and belt hold a whole recipe); coal alone or a stalled belt still gets the empty-dispenser box. Walking off, or a dialogue or interface opened meanwhile, cancels the wait (ours); without cold gloves that tick gives the molten-bars box (ours, no capture without gloves).
 - **Also:**
   - The sink fills a bucket of water (`human_pickuptable`, sound 2609, "You fill the bucket from the sink.").
   - The temperature gauge opens interface 30.
@@ -183,4 +184,5 @@ orders are inferred. The quantity is capped again by the selected metal's stock.
 - [Rev 241, world 352](https://rsprox.com/recordings/aaf0f478a9954e2ea02b5c8ce10c21a0/?from=168&to=175#t168)
   leaves 27 steel after the iron is taken. [World 386](https://rsprox.com/recordings/4b72f2d7a9a941dfa076718969478247/?from=66&to=72#t66)
   offers 26 iron first, then gives the remaining single steel bar on Take without
-  another quantity menu. The server still shows a menu for that single bar.
+  another quantity menu. [World 352, rev 242](https://rsprox.com/recordings/779bb0871f9d4f009bdf3ef55b998d92/?from=2078&to=2083#t2078)
+  shows the same for one iron bar after an early Take.

@@ -1381,8 +1381,8 @@
         "server/tests/hallowed-sepulchre-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-27",
-        "result": "On the worktree server a hallowed_sepulchre_solo bot cleared all five floors (70, 88, 105, 168 and 274 ticks), looted the Grand Hallowed Coffin, left by the obelisk and started its next run."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge cleared all five floors (62, 64, 96, 155 and 277 ticks on its best run of each) and went in again."
       },
       "notes": "Needed a content fix: floor 4's north corridor of fire statues had no safe spots; its 40-tick cycle is now the recorded one (local 1000598). The bot does not loot the coffins on the way."
     },
@@ -1625,7 +1625,7 @@
       ],
       "live": {
         "date": "2026-12-29",
-        "result": "Four bots walked from Mos Le'Harmless's bank through the jungle; three made the game and had three to five brews in the hoppers when last read, the fourth waited for the next."
+        "result": "Four bots walked from Mos Le'Harmless's bank through the jungle. Three played a whole game: 4 to 6 brews poured, as many bottles collected, 84 to 156 pieces of eight. The fourth played the next one."
       }
     },
     {
@@ -1698,8 +1698,8 @@
         "server/tests/intelligence-gathering-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-27",
-        "result": "One bot read the board, waited upstairs in Lovakengj for the 02:30 meeting, beat the gang boss and handed in the papers for a training manual. It had come too late for the 02:00 meeting and waited for the next."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge read the board, waited in the house by the Blast Mine, beat the gang boss and got a training manual from Captain Ginea for his papers."
       }
     },
     {

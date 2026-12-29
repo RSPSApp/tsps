@@ -950,6 +950,18 @@ module.exports = function registerObservatoryQuest(api) {
     });
   }
 
+  /** Showing him an item (his page's using-any-item / using-any-noted-item variants). */
+  function handleItemOnProfessor(event) {
+    const { player, itemId } = event;
+    const npcId = event.npcId ?? event.target?.getId?.();
+    if (!player || !PROFESSOR_NPC_IDS.has(npcId)) return;
+    const noted = api.core.ItemDefinition?.forId?.(itemId)?.isNoted?.() === true;
+    const variant = noted ? "using-any-noted-item-on-the-professor" : "using-any-item-on-the-professor";
+    if (startTranscript(api, player, npcId, "Observatory professor", variant, undefined, event.npc ?? event.target)) {
+      event.handled = true;
+    }
+  }
+
   /** Cast the lens from the mould and molten glass: two item boxes two ticks apart (1029-1031). */
   function handleItemOnItem(event) {
     const ids = [event.usedItemId, event.usedWithItemId];
@@ -1219,6 +1231,7 @@ module.exports = function registerObservatoryQuest(api) {
   api.onInterfaceActionClick(telescopeClose);
   api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onItemOnItem(handleItemOnItem);
+  api.onItemOnNpc(handleItemOnProfessor);
   api.onCustomEvent("player:world-input", ignoreClicksWhileViewing);
   api.onCustomEvent("interface:closed", telescopeClosed);
   api.onObjectInteraction(handleObjectInteraction);

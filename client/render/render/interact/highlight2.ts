@@ -1,3 +1,4 @@
+import { flattenedHeight } from "../../../game/scene/ActorFlatten";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
@@ -384,7 +385,7 @@ export function buildLocModelHighlightParts(host: WebGLOsrsRendererHost,
 /** An NPC's current model and where the scene places it, for its highlight and its pick test. */
 function poseNpcModel(host: WebGLOsrsRendererHost,
         target: NpcHighlightTarget,
-    ): { model: Model; sceneX: number; sceneZ: number; baseY: number; cos: number; sin: number } | undefined {
+    ): { model: Model; sceneX: number; sceneZ: number; baseY: number; cos: number; sin: number; flat: boolean } | undefined {
 
         const npcEcs = host.osrsClient.npcEcs;
         const ecsId = target.ecsId | 0;
@@ -458,7 +459,9 @@ function poseNpcModel(host: WebGLOsrsRendererHost,
         const cos = Math.cos(angle);
         const sin = Math.sin(angle);
 
-        return { model, sceneX: centerSceneX, sceneZ: centerSceneZ, baseY, cos, sin };
+        // Under a boat only its flat shape is there to click and outline.
+        const flat = host.osrsClient.worldViewManager?.flattenedNpcs?.has(ecsId) === true;
+        return { model, sceneX: centerSceneX, sceneZ: centerSceneZ, baseY, cos, sin, flat };
 }
 
 export function buildNpcModelHighlightTriangles(host: WebGLOsrsRendererHost, 
@@ -467,7 +470,7 @@ export function buildNpcModelHighlightTriangles(host: WebGLOsrsRendererHost,
 
         const pose = poseNpcModel(host, target);
         if (!pose) return undefined;
-        const { model, sceneX, sceneZ, baseY, cos, sin } = pose;
+        const { model, sceneX, sceneZ, baseY, cos, sin, flat } = pose;
         return host.buildModelTrianglePoints(model, (i) => {
             const vx = model.verticesX[i] | 0;
             const vz = model.verticesZ[i] | 0;
@@ -477,7 +480,7 @@ export function buildNpcModelHighlightTriangles(host: WebGLOsrsRendererHost,
             const rz = -vx * sin + vz * cos;
             return {
                 x: (sceneX + rx) / 128.0,
-                y: baseY + model.verticesY[i] / 128.0,
+                y: baseY + (flat ? flattenedHeight(model.verticesY[i]) : model.verticesY[i]) / 128.0,
                 z: (sceneZ + rz) / 128.0,
             };
         });
@@ -493,7 +496,7 @@ const pickTriangles: FlatPoints = { points: new Float32Array(0), count: 0 };
 export function buildNpcPickTriangles(host: WebGLOsrsRendererHost, target: NpcHighlightTarget): FlatPoints | undefined {
     const pose = poseNpcModel(host, target);
     if (!pose) return undefined;
-    const { model, sceneX, sceneZ, baseY, cos, sin } = pose;
+    const { model, sceneX, sceneZ, baseY, cos, sin, flat } = pose;
     const { indices1, indices2, indices3, faceColors3, faceAlphas } = model;
     const vertexCount = model.verticesCount | 0;
     if (!indices1 || !indices2 || !indices3 || vertexCount <= 0) return undefined;
@@ -507,7 +510,7 @@ export function buildNpcPickTriangles(host: WebGLOsrsRendererHost, target: NpcHi
         const vx = model.verticesX[i] | 0;
         const vz = model.verticesZ[i] | 0;
         vertices[i * 3] = (sceneX + vx * cos + vz * sin) / 128.0;
-        vertices[i * 3 + 1] = baseY + model.verticesY[i] / 128.0;
+        vertices[i * 3 + 1] = baseY + (flat ? flattenedHeight(model.verticesY[i]) : model.verticesY[i]) / 128.0;
         vertices[i * 3 + 2] = (sceneZ - vx * sin + vz * cos) / 128.0;
     }
 

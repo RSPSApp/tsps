@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { mat4, vec3 } from "gl-matrix";
 
+import { ACTOR_FLATTENED, packFlattenedNpc } from "../game/scene/ActorFlatten";
 import { WorldEntity } from "../game/worldview/WorldEntity";
 import { isActorOverHull, updateWorldEntityOverlap } from "../game/worldview/WorldEntityOverlap";
 import { WorldViewManager } from "../game/worldview/WorldViewManager";
+import { packNpcActorData } from "../render/webgpu/actors/actorPacking";
+import { NpcType } from "../rs/config/npctype/NpcType";
 import { WorldEntityAnimator } from "../render/WorldEntityAnimator";
 import { updateWorldEntityMotion } from "../render/render/worldEntityMotion";
 
@@ -96,6 +100,36 @@ assert.ok(isActorOverHull(turned, types[SLOOP], 53.5 * TILE, 50 * TILE, 1));
 turned.setPosition({ x: 50 * TILE, y: 0, z: 50 * TILE, orientation: 256 });
 assert.ok(isActorOverHull(turned, types[SLOOP], 52.3 * TILE, 52.3 * TILE, 1), "north-east along the hull");
 assert.ok(!isActorOverHull(turned, types[SLOOP], 47.7 * TILE, 52.3 * TILE, 1), "beside it");
+
+// A kraken under a boat: flat under your own, not under another player's, which is drawn after it.
+{
+    const over = (mode: number) => scene([{ id: 1, mode, x: 50, y: 50 }], [], [{ type: KRAKEN, x: 50.5, y: 50.5 }]);
+    assert.deepEqual([...over(OWN).worlds.flattenedNpcs], [0]);
+    assert.deepEqual([...over(NOBODY).worlds.flattenedNpcs], [0]);
+    assert.deepEqual([...over(OTHER).worlds.flattenedNpcs], []);
+    const { client } = over(OWN);
+    const data = new Uint16Array([1, 2, 3, 4, 0, 0x8000, 7, 8]);
+    packFlattenedNpc(client, 0, data, 0);
+    assert.equal(data[4], (39188 >> 10) | (((39188 >> 7) & 7) << 7) | ACTOR_FLATTENED);
+    assert.equal(data[5], 0x8000 | (39188 & 127) | (127 << 7), "the full tint, other bits kept");
+    assert.deepEqual([...data.slice(6)], [7, 8]);
+    client.worldViewManager.flattenedNpcs.clear();
+    const plain = new Uint16Array(8);
+    packFlattenedNpc(client, 0, plain, 0);
+    assert.deepEqual([...plain], [0, 0, 0, 0, 0, 0, 0, 0]);
+
+    // The renderers pack it with the NPC: WebGPU's packer, and WebGL's batched and single draws.
+    const packed = new Uint16Array(8);
+    const place = { getWorldX: () => 64, getWorldY: () => 64, getLevel: () => 0, getRotation: () => 0, getServerId: () => 1,
+        getSeqId: () => -1, getSeqDelay: () => 0, getMovementSeqId: () => -1, getNpcTypeId: () => KRAKEN,
+        getColorOverride: () => ({ amount: 0, startCycle: 0, endCycle: 0 }) };
+    packNpcActorData({ seqTypeLoader: { load: () => undefined }, npcEcs: place, worldViewManager: { flattenedNpcs: new Set([3]) },
+        npcTypeLoader: { load: () => new NpcType(KRAKEN, { game: "oldschool", revision: 243 } as any) } } as any,
+    { data: packed, alloc: () => 0 } as any, { getRenderBaseTileX: () => 0, getRenderBaseTileY: () => 0, getLocalTileSpan: () => 64,
+        getTileRenderFlag: () => 0, isBridgeSurface: () => false } as any, 3);
+    assert.equal(packed[4], data[4], "in the tint an NPC config has by default");
+    assert.equal(readFileSync(new URL("../render/render/draw.ts", import.meta.url), "utf8").split("packFlattenedNpc(host.osrsClient").length - 1, 2);
+}
 
 // Both renderers place a deck with the animator: a flat boat is a hundredth of its height, 12 units up.
 {

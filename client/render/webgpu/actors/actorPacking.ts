@@ -1,5 +1,6 @@
 import { npcInterpolation } from "../../npc/NpcInterpolation";
 import { npcFootprint, packFadeAndFootprint, playerFootprint } from "../../../game/scene/ActorFootprint";
+import { packFlattenedNpc } from "../../../game/scene/ActorFlatten";
 import { npcWaterFadeBit } from "../../../game/scene/ActorWaterFade";
 import { getClientCycle } from "../../../network/ServerConnection";
 import { clamp } from "../../../common/utils/MathUtil";
@@ -360,6 +361,7 @@ export function packNpcActorData(
     writer.data[offset + 3] = ecs.getServerId(ecsId);
     packActorColorOverride(writer, index, ecs.getColorOverride(ecsId));
     writer.data[offset + 5] |= npcWaterFadeBit(ecs, ecsId);
+    packFlattenedNpc(client, ecsId, writer.data, offset);
     // Its fade (OSRS npc transparency): 0 opaque to 255 invisible.
     writer.data[index * 8 + 6] = packFadeAndFootprint(
         ecs.getTransparency?.(ecsId, getClientCycle() | 0) ?? 0, npcFootprint(ecs, client.npcTypeLoader, ecsId));

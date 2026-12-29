@@ -1,6 +1,6 @@
 {
   "item": "World, NPCs & transport/Spell teleports",
-  "note": "2026-12-29, branch fix/spell-teleports-rsprox-parity: a Home Teleport refused while walking or gathering no longer clears another action's busy flag. A refused Rat Pits choice releases its own flag. Checked with server/tests/teleport-ends-actions.test.cjs and server/tests/minigame-teleports.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-29, a Home Teleport refused while walking or gathering leaves busy unchanged. A refused, abandoned or superseded Rat Pits prompt releases only its own hold. Stale answers leave later windows and inputs intact. Checked with server/tests/teleport-ends-actions.test.cjs and server/tests/minigame-teleports.test.cjs. Task statuses unchanged.",
   "parity": {
     "aspects": [
       {

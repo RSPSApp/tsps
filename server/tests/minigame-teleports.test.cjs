@@ -30,6 +30,10 @@ function recordingPlayer(at = new Location(3222, 3218, 0)) {
     const attributes = new Map();
     let window = -1;
     const sender = {
+        getBusyWrites: () => 1,
+        getInterruptibleInterfaceOpens: () => 1,
+        getSubInterfaceAt: () => undefined,
+        withChatboxOwner: (owner, present) => present(),
         sendVarbit: (id, value) => (log(`varbit ${id}=${value}`), sender),
         sendConfig: (id, value) => (log(`varp ${id}=${value}`), sender),
         sendInterface: (id) => (window = id, log(`interface ${id}`), sender),
@@ -51,6 +55,7 @@ function recordingPlayer(at = new Location(3222, 3218, 0)) {
         performGraphic: (graphic) => log(`gfx ${graphic.getId()}${graphic.height ? ` h${graphic.height}` : ''}`),
         getPacketSender: () => sender,
         getInterfaceId: () => window,
+        getInterfaceOpens: () => 1,
         setTeleporting: () => {},
         moveTo: (to) => {
             location = to;
@@ -240,7 +245,11 @@ const pluginConfig = {};
 
 function attachPlugins(prompts, quests = [], zones = [], customHooks = [], interfaceHooks = []) {
     const api = {
-        core,
+        core: { ...core, MultiChatboxPrompt: { showPrompt: (plugin, player, title, pairs) => (prompts.push({ title, pairs }), true) } },
+        onPlayerDeath: () => {},
+        onPlayerProcess: () => {},
+        onPlayerLogout: () => {},
+        onServerShutdown: () => {},
         getTaskManager: () => TaskManager,
         getPluginConfig: (key, fallback) => (key in pluginConfig ? pluginConfig[key] : fallback),
         persistAttribute: () => {},

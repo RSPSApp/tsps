@@ -432,6 +432,193 @@ const afterRefusal = {
   dialogue: p => p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, "Another talk."))),
 };
 
+const pitReply = (childIndex = 1) => ({ type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex });
+
+async function openPit(t, { grouping = false, bot = false } = {}) {
+  const f = actor(t, [I.RUNE_AXE, ...runes()], { x: 3213, y: 3424 });
+  if (bot) f.p.setPlayerBot(true);
+  const quest = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find(q => q.key === "ratcatchers");
+  quest.setStage(f.p, quest.completionValue);
+  if (grouping) await button(f, (76 << 16) | 32, 1, 18);
+  else {
+    await cast(f, "Minigame Teleport");
+    await button(f, (951 << 16) | 11);
+  }
+  assert.equal(f.p.getPacketSender().getChatboxGroupId(), 219);
+  assert.equal(f.p.getPacketSender().getVarbit(12393), 1);
+  return f;
+}
+
+function noPitCast(f) {
+  assert.equal(require("../plugins/combat/HomeTeleportSequence").isCasting(f.p), false);
+  for (let i = 0; i < 27; i++) tick();
+  assert.ok(!f.animations.includes(CHALK_CIRCLE));
+  assert.equal(f.p.getAttribute("minigame-teleport:last-minute"), undefined);
+}
+
+for (const grouping of [false, true]) {
+  const route = grouping ? "Grouping" : "list";
+  for (const exit of ["Cancel", "walk", "Escape", "same", "select", "select after clear"]) {
+    test(`Rat Pits via ${route} respects a packed busy write on ${exit}`, async t => {
+      const f = await openPit(t, { grouping }), sender = f.p.getPacketSender();
+      const { baseVar, startBit } = core.CacheDefinitions.getVarbit(12393);
+      const before = sender.getBusyWrites(), mask = 1 << startBit;
+      const clear = exit === "select after clear";
+      const packed = clear ? sender.getVarp(baseVar) & ~mask : sender.getVarp(baseVar) | mask;
+      sender.sendConfig(baseVar, packed);
+      if (exit === "Cancel") await send(f, pitReply(5));
+      else if (exit.startsWith("select")) await send(f, pitReply());
+      else await afterRefusal[exit](f.p, f);
+      noPitCast(f);
+      assert.equal(f.p.getLocation().getX(), 3213);
+      assert.equal(f.p.getLocation().getY(), exit === "walk" ? 3427 : 3424);
+      assert.equal(sender.getVarbit(12393), clear ? 0 : 1);
+      assert.equal(sender.getVarp(baseVar), packed);
+      assert.equal(sender.getBusyWrites(), before + 1);
+    });
+  }
+
+  test(`Rat Pits via ${route} keeps its hold across replay and a neighboring varbit write`, async t => {
+    const f = await openPit(t, { grouping }), sender = f.p.getPacketSender();
+    const { baseVar, startBit } = core.CacheDefinitions.getVarbit(12393);
+    const before = sender.getBusyWrites();
+    assert.equal(core.CacheDefinitions.getVarbit(12392).baseVar, baseVar);
+    sender.sendVarbit(12392, 1);
+    const packed = sender.getVarp(baseVar);
+    sender.replayVarps();
+    assert.equal(sender.getBusyWrites(), before);
+    await send(f, pitReply(5));
+    assert.equal(sender.getBusyWrites(), before + 1);
+    assert.equal(sender.getVarp(baseVar), packed & ~(1 << startBit));
+    assert.equal(sender.getVarbit(12392), 1);
+    sender.sendToggle(baseVar, packed);
+    assert.equal(sender.getBusyWrites(), before + 2);
+  });
+
+  test(`Rat Pits via ${grouping ? "Grouping" : "list"} releases busy before a moving Home refusal`, async t => {
+    const f = await openPit(t, { grouping }), sender = f.p.getPacketSender();
+    await afterRefusal.walk(f.p, f);
+    assert.equal(sender.getChatboxGroupId(), -1);
+    assert.equal(sender.getVarbit(12393), 0);
+    await cast(f, "Lumbridge Home Teleport");
+    assert.equal(f.messages.at(-1), REFUSED);
+    noPitCast(f);
+    assert.equal(f.p.getLocation().getY(), 3427);
+    assert.equal(sender.getVarbit(12393), 0);
+  });
+}
+
+for (const name of ["Escape", "same", "far", "logout", "death", "shutdown"]) {
+  test(`Rat Pits releases its unanswered choice on ${name}`, async t => {
+    const f = await openPit(t), sender = f.p.getPacketSender();
+    if (name === "shutdown") PM.emitServerShutdown({});
+    else await afterRefusal[name](f.p, f);
+    if (name === "death") for (let i = 0; i < 5; i++) tick();
+    assert.equal(sender.getVarbit(12393), 0);
+    assert.equal(sender.isChatboxInterface(219), false);
+  });
+}
+
+test("Rat Pits releases busy if the prompt cannot open", async t => {
+  t.mock.method(core.MultiChatboxPrompt, "showPrompt", () => false);
+  const f = actor(t, [], { x: 3213, y: 3424 });
+  const quest = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find(q => q.key === "ratcatchers");
+  quest.setStage(f.p, quest.completionValue);
+  await button(f, (76 << 16) | 32, 1, 18);
+  assert.equal(f.p.getPacketSender().getVarbit(12393), 0);
+});
+
+test("Rat Pits leaves the obstacle runner busy until its own release", async t => {
+  const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+  const f = await openPit(t), player = f.p, sender = player.getPacketSender();
+  runner.run({ player }, [{ wait: 6 }], { busyVarbit: true });
+  await send(f, pitReply());
+  for (let i = 0; i < 6; i++) {
+    assert.ok(runner.isBusy(player));
+    assert.equal(sender.getVarbit(12393), 1);
+    tick();
+  }
+  assert.ok(!runner.isBusy(player));
+  assert.equal(sender.getVarbit(12393), 0);
+  noPitCast(f);
+});
+
+for (const option of [1, 5]) {
+  test(`Rat Pits option ${option} cannot replace a held modal`, async t => {
+    const f = await openPit(t), sender = f.p.getPacketSender();
+    sender.setBusyModal(true);
+    await f.c.dispatch([pitReply(option)]);
+    sender.holdBusyModal(() => f.c.processTurnPackets());
+    assert.ok(sender.isBusyModal());
+    noPitCast(f);
+    assert.equal(sender.getVarbit(12393), 1);
+    sender.setBusyModal(false);
+  });
+}
+
+for (const name of ["window", "modal3", "creation", "bot window"]) {
+  test(`Rat Pits stale answer preserves ${name}`, async t => {
+    const bot = name === "bot window";
+    const f = await openPit(t, { bot }), sender = f.p.getPacketSender();
+    const made = [];
+    if (name === "creation") sender.sendCreationMenu(new core.CreationMenu("Make?", [I.LOGS], {
+      execute: id => made.push(id),
+    }));
+    else afterRefusal[bot ? "window" : name](f.p);
+    const target = name === "creation" ? (162 << 16) | 568 : (161 << 16) | 16;
+    const mount = sender.getSubInterfaceAt(target);
+    if (!bot) assert.equal(mount?.groupId, name === "creation" ? 270 : 392);
+    await send(f, pitReply());
+    if (bot) assert.equal(f.p.getInterfaceId(), 392);
+    assert.equal(sender.getSubInterfaceAt(target), mount);
+    assert.equal(sender.getVarbit(12393), 0);
+    assert.equal(sender.isChatboxInterface(219), false);
+    if (name === "creation") {
+      await send(f, { type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 1 });
+      assert.deepEqual(made, [I.LOGS]);
+    }
+    noPitCast(f);
+  });
+}
+
+for (const amount of [false, true]) for (const answered of [false, true]) {
+  test(`Rat Pits stale answer preserves ${answered ? "answered" : "pending"} ${amount ? "amount" : "text"}`, async t => {
+    const f = await openPit(t), sender = f.p.getPacketSender(), answers = [];
+    const action = { execute: value => answers.push(value) };
+    if (amount) {
+      f.p.setEnteredAmountAction(action);
+      sender.sendEnterAmountPrompt("How many?");
+    } else {
+      f.p.setEnteredSyntaxAction(action);
+      sender.sendEnterInputPrompt("Who?");
+    }
+    const answer = amount ? { type: "dialogue_amount", amount: 5 } : { type: "dialogue_input", value: "abc" };
+    if (answered) await send(f, answer);
+    await send(f, pitReply());
+    if (!answered) await send(f, answer);
+    assert.deepEqual(answers, [amount ? 5 : "abc"]);
+    assert.equal(sender.getVarbit(12393), 0);
+    noPitCast(f);
+  });
+}
+
+test("Rat Pits Cancel releases the original hold", async t => {
+  const f = await openPit(t);
+  await send(f, pitReply(5));
+  assert.equal(f.p.getPacketSender().getVarbit(12393), 0);
+  noPitCast(f);
+});
+
+test("Rat Pits still accepts a choice after clicking occupied Inventory", async t => {
+  const f = await openPit(t);
+  await button(f, (161 << 16) | 62);
+  tick();
+  await send(f, pitReply());
+  for (let i = 0; i < 27; i++) tick();
+  assert.equal(f.p.getLocation().getX(), 2565);
+  assert.ok(f.p.getAttribute("minigame-teleport:last-minute"));
+});
+
 for (const begin of [refusedHome, refusedPit]) {
   test(`${begin.name} leaves no cast behind the next action`, async t => {
     for (const [name, nextAction] of Object.entries(afterRefusal)) {

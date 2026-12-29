@@ -1,0 +1,8 @@
+{
+  "item": "Clues, achievements & collections/Master clues",
+  "note": "2026-12-29, branch fix/tentacle-master-challenge: Sherlock's master task to equip an abyssal whip in front of the Slayer Tower abyssal demons also accepts the plain abyssal tentacle, as listed by https://oldschool.runescape.wiki/w/Sherlock/Master. The frozen and volcanic whips still qualify; Shattered Relics ornament kits remain excluded. Verified through native Wield and Talk-to with real players, inventory and movement queues in server/tests/treasure-trails-hand-overs-native.test.cjs, including location, the item actually equipped, assigned-clue and wield-requirement checks. No task-status change or claim of all clue variants verified.",
+  "implementedIn": [
+    "server/plugins/treasuretrails/trails/data/skill-challenges.json",
+    "server/tests/treasure-trails-hand-overs-native.test.cjs"
+  ]
+}

@@ -390,12 +390,25 @@ test("the pillar: found (13846), the emblem placed (36), turned to 15 and confir
   assert.equal(h.stage(f), C.STAGE.ENTRY_OPEN, "t1886");
 });
 
-test("using the scarab emblem on the pillar opens with the disc-gap mesbox, then the placement choice (t9456-t9465)", async (t) => {
+test("using the scarab emblem on the pillar: first use sets 13846 and opens with the disc-gap mesbox, repeat goes straight to the choice (t9452-t9465)", async (t) => {
   const f = actor(t, [3417, 2848, 0], { stage: C.STAGE.EMBLEM, fields: { FOUND_MOULD: 4 }, items: [C.ITEM.EMBLEM], offset: [0, 0] });
-  await h.dispatch(f, { type: "item_on_object", objectId: C.LOC.PILLAR, x: 3417, y: 2847, itemId: C.ITEM.EMBLEM, slot: slotOf(f, C.ITEM.EMBLEM), widgetId: 149 << 16 });
-  for (let i = 0; i < 15 && !h.shown(f); i++) h.tick(f);
+  const useEmblem = async () => {
+    await h.dispatch(f, { type: "item_on_object", objectId: C.LOC.PILLAR, x: 3417, y: 2847, itemId: C.ITEM.EMBLEM, slot: slotOf(f, C.ITEM.EMBLEM), widgetId: 149 << 16 });
+    for (let i = 0; i < 15 && !h.shown(f); i++) h.tick(f);
+  };
+  await useEmblem();
   assert.equal(h.shown(f)?.text, "There's a disc shaped gap on one side of the pillar.");
+  assert.equal(f.player.getPacketSender().getVarbit(13846), 1, "t9456: discovery recorded as the box opens");
   await h.continueLine(f);
+  await until(f, "Yes.");
+  await h.choose(f, "No.");
+  for (let i = 0; i < 5; i++) h.tick(f);
+  assert.equal(h.stage(f), C.STAGE.EMBLEM, "declining keeps the emblem for another use");
+  assert.equal(count(f, C.ITEM.EMBLEM), 1);
+
+  await useEmblem();
+  assert.notEqual(h.shown(f)?.text, "There's a disc shaped gap on one side of the pillar.",
+    "t9463: a repeat use goes straight to the placement choice");
   await until(f, "Yes.");
   await h.choose(f, "Yes.");
   for (let i = 0; i < 10 && !opened(f, 750); i++) { if (h.shown(f)) await h.continueLine(f); else h.tick(f); }

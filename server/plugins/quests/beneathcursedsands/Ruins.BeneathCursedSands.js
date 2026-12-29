@@ -240,9 +240,14 @@ function register(api, common, talk) {
     }
     if (itemId === ITEM.EMBLEM && objectId === LOC.PILLAR && atRuins(event) && s === STAGE.EMBLEM) {
       event.handled = true;
-      // rsprox 101 t9456: using the emblem opens with the short disc-gap mesbox, not the
-      // inspect variant's long first line; the placement choice follows it either way.
-      return talk.play(player, V.PILLAR, { select: (steps) => steps.map((step, i) => i === 0 ? { ...step, text: DISC_GAP_MESSAGE } : step) });
+      // rsprox 101 t9452-t9465: the first use opens with the short disc-gap mesbox (varbit
+      // 13846 set as it opens, t9456) instead of the inspect variant's long first line; a
+      // repeat use goes straight to the placement choice (t9463).
+      if (common.field(player, "FOUND_PILLAR") < 1) {
+        common.setFlag(player, "FOUND_PILLAR");
+        return talk.play(player, V.PILLAR, { select: (steps) => steps.map((step, i) => i === 0 ? { ...step, text: DISC_GAP_MESSAGE } : step) });
+      }
+      return talk.play(player, V.PILLAR, { select: (steps) => steps.slice(1) });
     }
   }
 

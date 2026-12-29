@@ -358,13 +358,19 @@ Return `undefined` to let the next plugin supply a camera target, view or transf
 Projectile changes run in plugin order. Each receives the previous result.
 
 A server plugin talks to its client plugin with `network:plugin-message` and `core.encodePluginMessage`.
-Make a world require it with its Plugin Hub ID in `world.json`:
+To require one or more client plugins, add their Client Plugin Hub IDs to the server plugin’s
+`plugin.json`. For example, a plugin that needs Summoning can include this field:
 
 ```json
-"clientProfile": { "required": ["summoning"] }
+"requiredClientPlugins": ["summoning"]
 ```
 
-The client downloads it after the login, and that can fail. If gameplay depends on the client plugin, let
+At startup the server combines requirements from successfully registered plugins with
+`clientProfile.required` in `world.json`. Each ID appears once. Disabling the server plugin and
+restarting removes its requirements unless another plugin or the world still requests them.
+The server leaves `world.json` unchanged. Use Hub IDs only. URLs and file paths are rejected.
+
+The client downloads required plugins after login. Downloads can fail. If gameplay depends on a client plugin, let
 it say when it is ready, and refuse with a clear message until then.
 
 A shot says who fires it with `projectile.withSource(npc)`. A player is only named while they sit in a seat

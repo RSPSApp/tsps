@@ -405,6 +405,7 @@ test("plugin ZIPs can be deleted and re-imported, with access and package checks
   });
   const manifest = {
     format: 1, id: "welcome", name: "Welcome", version: "1.0.0", description: "Greets players",
+    requiredClientPlugins: ["real-weather", "hd"],
     cache: { models: { key: "models/key.dat" }, animations: { walk: "animations/walk" } },
     config: { "Welcome:message": { type: "string", label: "Message", help: "Shown at login.", default: "Welcome!" } },
   };
@@ -421,6 +422,9 @@ test("plugin ZIPs can be deleted and re-imported, with access and package checks
     return zip.toBuffer();
   };
   const small = makeZip("module.exports = {}");
+  const invalid = new AdmZip(small);
+  invalid.updateFile("plugin.json", Buffer.from(JSON.stringify({ ...manifest, requiredClientPlugins: ["../bad"] })));
+  assert.equal((await upload(invalid.toBuffer(), auth)).status, 400);
   assert.equal((await upload(small)).status, 401);
   assert.equal((await upload(small, { ...auth, Origin: "http://elsewhere.test" })).status, 403);
   assert.equal((await upload(small, { ...auth, "Content-Type": "text/plain" })).status, 415);
@@ -461,6 +465,7 @@ test("plugin ZIPs can be deleted and re-imported, with access and package checks
   assert.equal((await remove("welcome", auth)).status, 404);
   const plain = { ...manifest };
   delete plain.cache;
+  delete plain.requiredClientPlugins;
   const oldZip = new AdmZip();
   oldZip.addFile("plugin.json", Buffer.from(JSON.stringify(plain)));
   oldZip.addFile("Welcome.plugin.js", Buffer.from("module.exports = { register() {} };"));

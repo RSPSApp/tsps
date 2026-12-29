@@ -795,7 +795,10 @@ export class PluginManager {
     PluginManager.loadedDirectory = path.resolve(pluginDirectory);
     PluginManager.recordLoadedConfigDeclarations(acceptedDeclarations);
     PluginManager.warnAboutInvalidConfigValues(scopedSettings);
-    PluginManager.emitCustomEvent("plugins:loaded", { names: new Set(PluginManager.loadedPlugins) });
+    PluginManager.emitCustomEvent("plugins:loaded", {
+      names: new Set(PluginManager.loadedPlugins),
+      files: new Set(PluginManager.loadedPluginFiles),
+    });
 
     if (PluginManager.lastPersistenceOverride) {
       console.info(PluginManager.lastPersistenceOverride);

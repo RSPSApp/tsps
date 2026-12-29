@@ -1,0 +1,35 @@
+{
+  "item": "Quests/What Lies Below",
+  "note": "2026-12-29, branch fix/wlb-bookcases: the castle library's east bookcase (23092) now gives Sin'keth's diary with its recorded line and titles line on a second search, and the west bookcase (23091) sends its recorded tome and ants lines instead of the invented ones (rsprox 3222 t950/t953/t1939/t1941). Verified by server/tests/what-lies-below-recordings.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WhatLiesBelow.Quest.js",
+    "server/tests/what-lies-below-recordings.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3222",
+            "visibility": "public",
+            "revision": 232,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Searching bookcase2 (23092) at t949: t950 gamemessage You find an old diary. with Sin'keth's diary (11002); searching again t952: t953 the five-titles line ending Nothing here that interests you...",
+              "Searching bookcase (23091) at t1938: t1939 You find a musty old tome. with the Dagon'hai history (11001); searching again t1941: the ants line about 'I Conquered White Wolf Mountain'."
+            ],
+            "excerptRef": "https://rsprox.net/download/3222"
+          }
+        ],
+        "notes": "Both searches are gated on the briefing stage (50) as recorded mid-quest; the east bookcase before it searches as any bookcase, as on main. The west bookcase's too-early and banked-history wording is unchanged.",
+        "uncovered": [
+          "Searching either bookcase before the briefing stage in the recording's terms: no recording found."
+        ]
+      }
+    ]
+  }
+}

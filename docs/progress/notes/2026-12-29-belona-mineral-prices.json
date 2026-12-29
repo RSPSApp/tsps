@@ -1,6 +1,6 @@
 {
   "item": "Economy, trading & banking/Shops",
-  "note": "2026-12-29, branch fix/belona-mineral-prices: Belona's Mining Guild Mineral Exchange (shop 1454, prices in unidentified minerals) now names its currency the recorded way: price checks read \"Mining gloves: currently costs 40 unidentified minerals.\" and running short reads \"You don't have enough unidentified minerals.\" — instead of \"40 x Unidentified minerals.\" / \"You can't afford that.\". The shop, its stock (Mining gloves 40, Superior mining gloves 100, Soft clay pack 10, Bag full of gems 20) and the item-currency spending already worked; only the unit wording was missing. Verified by server/tests/shops.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-29, branch fix/belona-mineral-prices: Belona's Mining Guild Mineral Exchange (shop 1454, prices in unidentified minerals) now names its currency the recorded way in price checks: \"Mining gloves: currently costs 40 unidentified minerals.\" — instead of \"40 x Unidentified minerals.\". Running short follows the same currency-unit format (\"You don't have enough unidentified minerals.\"); that line is inferred from the format, not itself recorded. The shop, its stock (Mining gloves 40, Superior mining gloves 100, Soft clay pack 10, Bag full of gems 20) and the item-currency spending already worked; only the unit wording was missing. Verified by server/tests/shops.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/npcs/Shopkeepers.plugin.js",
     "server/tests/shops.test.cjs"

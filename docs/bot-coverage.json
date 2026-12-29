@@ -1382,7 +1382,7 @@
       ],
       "live": {
         "date": "2026-12-29",
-        "result": "One plan bot from Lumbridge cleared all five floors (62, 64, 96, 155 and 277 ticks on its best run of each) and went in again."
+        "result": "Two plan bots from Lumbridge each cleared all five floors (at best 62, 64, 96, 155 and 277 ticks) and went in again."
       },
       "notes": "Needed a content fix: floor 4's north corridor of fire statues had no safe spots; its 40-tick cycle is now the recorded one (local 1000598). The bot does not loot the coffins on the way."
     },

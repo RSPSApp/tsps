@@ -54,17 +54,22 @@ function player(coreApi, current) {
   };
 }
 
-test("logging in at stage 850 clamps the 255 demon-fight boost", () => {
+test("a save carrying the demon fight's boost is brought back down at login, and no other boost is", () => {
   const { login, setStage } = load();
   const skills = [0, 1, 2, 3, 4, 5, 6];
-  const current = Object.fromEntries(skills.map((s) => [s, 255]));
-  const p = player(core(), current);
-  setStage(850);
-  login({ player: p });
-  assert.deepEqual(skills.map((s) => current[s]), [99, 99, 99, 99, 99, 99, 99]);
-  // A player whose quest is done keeps any ordinary boost they logged in with.
-  const done = Object.fromEntries(skills.map((s) => [s, 110]));
-  setStage(900);
-  login({ player: player(core(), done) });
-  assert.equal(done[0], 110);
+  const levels = (value) => Object.fromEntries(skills.map((s) => [s, value]));
+  for (const stage of [850, 880]) {
+    setStage(stage);
+    // Interrupted fight: the save holds the marker with the boost.
+    const current = levels(255);
+    const p = player(core(), current);
+    p.setAttribute("while-guthix-sleeps:stone-boost", true);
+    login({ player: p });
+    assert.deepEqual(skills.map((s) => current[s]), skills.map(() => 99), `stage ${stage}`);
+    assert.ok(!p.getAttribute("while-guthix-sleeps:stone-boost"), "recovered once");
+    // An ordinary boost at the same stage stays.
+    const potion = levels(110);
+    login({ player: player(core(), potion) });
+    assert.deepEqual(skills.map((s) => potion[s]), skills.map(() => 110), `stage ${stage}, ordinary boost`);
+  }
 });

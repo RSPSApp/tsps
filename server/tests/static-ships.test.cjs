@@ -129,7 +129,7 @@ test("OPWORLDENTITY options decode with live's byte transforms", () => {
     { type: "world_entity_option", index: 3000, clickType: 5 },
   ]);
   assert.deepEqual(decodeClientPackets(Buffer.from([225, 0x0b, 0x38])), [
-    { type: "world_entity_option", index: 3000, clickType: 6 },
+    { type: "examine_world_entity", id: 3000 },
   ]);
 });
 

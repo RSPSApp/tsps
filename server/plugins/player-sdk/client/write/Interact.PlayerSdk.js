@@ -62,7 +62,12 @@ class SdkWriteInteract {
     return this.send(Messages.examineObject(id));
   }
 
-  /** Click an option on a world entity (a ship) by index. */
+  /** Click Examine on a ship by its config id. */
+  sendExamineWorldEntity(id) {
+    return this.send(Messages.examineWorldEntity(id));
+  }
+
+  /** Click an option (1-5) on a world entity (a ship) by index. */
   sendWorldEntityOption(index, clickType = 1) {
     return this.send(Messages.worldEntityOption(index, clickType));
   }

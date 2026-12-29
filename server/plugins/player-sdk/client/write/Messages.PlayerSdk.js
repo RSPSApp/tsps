@@ -499,6 +499,10 @@ function examineObject(id) {
   return { type: "examine_object", id };
 }
 
+function examineWorldEntity(id) {
+  return { type: "examine_world_entity", id };
+}
+
 function interactionStop() {
   return { type: "interaction_stop" };
 }
@@ -514,7 +518,7 @@ function localTrigger(widgetId, childIndex, itemId = -1, opcodeParam = 1, argsDa
 module.exports = {
   typesCommand,
   movementInput, inventoryMove, bankMove, bankDepositEquipment, chatFilter, clanChat, clanChannelAction, friendsChatAction,
-  reportAbuse, widgetOpenClose, widgetDrag, examineNpc, examineObject, interactionStop, face, localTrigger,
+  reportAbuse, widgetOpenClose, widgetDrag, examineNpc, examineObject, examineWorldEntity, interactionStop, face, localTrigger,
   INVENTORY_GROUP_ID, INVENTORY_ACTION_WIDGET_ID, PRAYER_GROUP_ID, COMBAT_GROUP_ID, EQUIPMENT_GROUP_ID,
   EQUIPMENT_SLOTS, VARP_COMBAT_STYLE, VARP_AUTO_RETALIATE, VARP_RUN, PLAYER_OPTIONS, SHOP_AMOUNTS,
   itemName, itemIdByName, npcOption, objectOption, groundItemOption, playerOption, inventoryItem, inventoryOption,

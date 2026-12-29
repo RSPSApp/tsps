@@ -19,7 +19,7 @@ let dwarfOperated = true;
 let playerIndex = 0;
 let nativeRun = false, mockApi;
 const prompts = [];
-const { init, tick, stateOf, putOre, takeBars, take, fillBucket, foremanCondition, foremanPaid, coolWithWater, stairs, checkDispenser } = BlastFurnace._test;
+const { init, tick, stateOf, putOre, takeBars, take, fillBucket, foremanCondition, foremanPaid, coolWithWater, stairs, checkDispenser, useCoffer, depositCoins, withdrawCoins } = BlastFurnace._test;
 before(async () => {
  await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(process.cwd());
  PluginManager.getCoreApi().RegionManager.init();
@@ -116,7 +116,7 @@ function player({ smithing = 99, items = {}, hands = -1, cape = -1 } = {}) {
       } });
       return sender;
     },
-    getDialogueManager: () => ({ startDialogues: (chain) => { p.dialogues++; p.statement = chain.getDialogues().get(0)?.getText(); } }),
+    getDialogueManager: () => ({ startDialogues: (chain) => { p.dialogues++; p.chain = chain; p.statement = chain.getDialogues().get(0)?.getText(); } }),
     sendMessage: (message) => p.messages.push(message),
     performAnimation() {},
   };
@@ -1144,4 +1144,45 @@ test("Blast Furnace dwarves spawn on their captured tiles and face their machine
   assert.deepEqual(at("Thumpy"), [{ x: 1944, y: 4968, direction: SOUTH, wanderRadius: 0 }]);
   assert.deepEqual(at("Jorzik"), [{ x: 1939, y: 4968, direction: undefined, wanderRadius: 2 }]);
   assert.deepEqual(at("Blast Furnace Foreman"), [{ x: 1944, y: 4958, direction: undefined, wanderRadius: 2 }]);
+});
+
+// The coffer's standing box (rsprox-428-rev232): "The coffer is empty." (t1716) and
+// "You have 410,000 coins stored in the coffer.<br>You need at least 1,000 coins to make a
+// deposit." (t1924, stored 410,472 rounded down, player under 1,000 coins), then the
+// Deposit/Withdraw menu on Continue; deposit and withdraw sound synth 2115 (t1725).
+test("the coffer shows its standing box before the menu, and deposits and withdraws sound 2115", () => {
+  const continuePast = (p) => p.chain.getDialogues().get(1).send(p);
+  const menuChoices = () => prompts.at(-1).choices.filter((choice) => typeof choice === "string");
+
+  const empty = player({ items: { [ItemIds.COINS]: 5000 } });
+  useCoffer({ player: empty });
+  assert.equal(empty.statement, "The coffer is empty.");
+  assert.equal(prompts.some((prompt) => prompt.player === empty), false, "closing the box without continuing opens no menu");
+  continuePast(empty);
+  assert.deepEqual(menuChoices(), ["Deposit coins.", "Withdraw coins.", "Cancel."]);
+
+  const poor = player({ items: { [ItemIds.COINS]: 500 } });
+  stateOf(poor).coffer = 410472;
+  useCoffer({ player: poor });
+  assert.equal(poor.statement, "You have 410,000 coins stored in the coffer.<br>You need at least 1,000 coins to make a deposit.");
+
+  const rich = player({ items: { [ItemIds.COINS]: 5000 } });
+  stateOf(rich).coffer = 409000;
+  useCoffer({ player: rich });
+  assert.equal(rich.statement, "You have 409,000 coins stored in the coffer.");
+
+  const saver = player({ items: { [ItemIds.COINS]: 20 } });
+  depositCoins(saver, 20);
+  assert.equal(stateOf(saver).coffer, 20);
+  assert.equal(saver.inventory.get(ItemIds.COINS), 0);
+  assert.deepEqual(saver.sounds, [2115]);
+
+  withdrawCoins(saver, 20);
+  assert.equal(stateOf(saver).coffer, 0);
+  assert.equal(saver.inventory.get(ItemIds.COINS), 20);
+  assert.deepEqual(saver.sounds, [2115, 2115]);
+
+  const broke = player();
+  useCoffer({ player: broke });
+  assert.equal(broke.statement, "There are no coins in the coffer or your inventory.", "the empty-and-broke case is unchanged");
 });

@@ -1,0 +1,35 @@
+{
+  "item": "Minigames/Blast Furnace",
+  "note": "2026-12-29, branch fix/blast-furnace-coffer-status: using the coffer now shows its standing message box before the Deposit/Withdraw menu — \"The coffer is empty.\" when nothing is stored, otherwise \"You have {stored rounded down to thousands} coins stored in the coffer.\" with \"You need at least 1,000 coins to make a deposit.\" appended when the player carries under 1,000 — and a successful deposit or withdrawal plays synth 2115 with no message (recording 428 rev 232: empty box t1716 then menu t1717-1718, deposit of 410,472 with synth 2115 at t1725, stored-410,000 box with the warning at t1924, stored-409,000 box at t26335). The empty-coffer-and-no-coins statement is unchanged (unrecorded case stays as on main). Verified by server/tests/blast-furnace.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/blastfurnace/Furnace.BlastFurnace.js",
+    "server/tests/blast-furnace.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-coffer-and-dedicated-worlds",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "232/428",
+            "visibility": "local",
+            "revision": 232,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Empty coffer (t1716): mesbox \"The coffer is empty.\", Continue to the Deposit/Withdraw menu (t1717-1718); depositing 410,472 (t1724 count-dialog) removes the coins with synth 2115 and no message (t1725).",
+              "Stored 410,472 with under 1,000 carried (t1924): mesbox \"You have 410,000 coins stored in the coffer.<br>You need at least 1,000 coins to make a deposit.\" Stored 409,000 (t26335 click): the same box without the second sentence, then a withdraw sounding synth 2115."
+            ]
+          }
+        ],
+        "notes": "The standing box precedes the menu on every coffer use after the PIN guard; the stored figure rounds down to thousands. Deposit/withdraw success sounds synth 2115 with no message.",
+        "uncovered": [
+          "Empty coffer with no coins carried: the previous item statement (\"There are no coins in the coffer or your inventory.\") is kept; no recording covers it.",
+          "Depositing under 1,000 coins after the warning box: unrecorded, unchanged."
+        ]
+      }
+    ]
+  }
+}

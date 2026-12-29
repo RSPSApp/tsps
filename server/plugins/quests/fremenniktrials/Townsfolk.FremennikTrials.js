@@ -53,6 +53,7 @@ const AFTER = new Map([
   ["Agnar", "after-the-fremennik-trials"],
   ["Yrsa", "after-the-fremennik-trials"],
   ["Peer the Seer", "standard-dialogue-after-the-fremennik-trials-without-a-skeletal-piece"],
+  ["Reinn (Sunset Coast)", "standard-dialogue-after-completing-the-fremennik-trials"],
   ["Swensen the Navigator", "after-the-fremennik-trials"],
   ["Olaf the Bard", "after-the-fremennik-trials"],
   ["Fish monger", "after-the-fremennik-trials"],

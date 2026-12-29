@@ -1,0 +1,20 @@
+{
+  "item": "Quests/Death to the Dorgeshuun",
+  "note": "2026-12-29, branch fix/death-to-the-dorgeshuun-cave-guard-postquest: after completing Death to the Dorgeshuun, the cave goblin guards (5334 at (3318, 9602, 0)) now greet the player with one of their after-completion random talks (Transcript:Cave goblin guard, 'after-completion-of-death-to-the-dorgeshuun-standard-dialogue') via a completion branch in the DttD dialogue-variant hook, instead of ordering surface-dwellers out of the mines as the generic fallback played on main (probed at completion). Before completion they still order the player out (control test). Wiki transcript evidence only; the local capture database was grepped for their post-quest lines and contains none for them. Verified by server/tests/death-to-the-dorgeshuun-cave-guard-postquest.test.cjs (real dispatch talks at the real spawn tile; any of the variant's three random greetings accepted). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DeathToTheDorgeshuun.Quest.js",
+    "server/tests/death-to-the-dorgeshuun-cave-guard-postquest.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "wiki-verified",
+        "notes": "Wiki transcript evidence: Cave goblin guard after-completion-of-death-to-the-dorgeshuun-standard-dialogue variant selected at the completion stage; no recording of these talks was found, so no rsprox entry is claimed.",
+        "uncovered": [
+          "A recording of the cave goblin guards' after-completion talks: none found in the local capture database (Wiki transcript only)."
+        ]
+      }
+    ]
+  }
+}

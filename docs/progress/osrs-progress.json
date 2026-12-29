@@ -101510,7 +101510,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [],
-                "notes": "Crystal pickaxe (23680) and crystal axe (23673), active and inactive forms, now refuse to equip without Song of the Elves, per their Wiki pages ('requires ... Song of the Elves to create and use'); mining/chopping through the wielded tool is gated by the equip check. Implemented 2026-12-29 and verified by server/tests/quest-equipment.test.cjs. The (cr) LMS copies are left out by data convention."
+                "notes": "Crystal pickaxe (23680) and crystal axe (23673), active and inactive forms, refuse to equip without Song of the Elves, per their Wiki pages ('requires ... Song of the Elves to create and use'); the Mining and Woodcutting tool pickers also skip a carried crystal tool quest:can-equip refuses, so it cannot be used from the pack either. Implemented 2026-12-29 and verified by server/tests/quest-equipment.test.cjs and server/tests/crystal-tools-carried.test.cjs. The (cr) LMS copies are left out by data convention."
               }
             ]
           }

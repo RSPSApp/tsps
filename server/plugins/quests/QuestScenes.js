@@ -64,6 +64,7 @@ const PLANES = 4;
 const TOPLEVEL = 161;
 const COMBAT_TAB = [76, 593];
 const MAGIC_TAB = 82;
+const MUSIC_TAB = [89, 239];
 const TABS = [[77, 320], [78, 629], [79, 149], [80, 387], [81, 541], [87, 116], [88, 216]];
 /** Those slots by name, for a caller that closes or reopens only some of them (Swimming.RecipeForDisaster.js). */
 const SIDE_TABS = { combat: COMBAT_TAB[0], stats: 77, journal: 78, inventory: 79, worn: 80, prayer: 81, magic: MAGIC_TAB, settings: 87, emotes: 88 };
@@ -71,7 +72,7 @@ const ALL_SIDE_TABS = [COMBAT_TAB[0], MAGIC_TAB, ...TABS.map(([tab]) => tab)];
 
 /** `api.core`, kept by `init` and every factory so the module-level tab helpers (also used outside quests) can reach it. */
 let core = null;
-/** `api.emitCustomEvent`, kept by the factory: the reopened emote tab is announced as a tab mount. */
+/** `api.emitCustomEvent`, kept by the factory for callers without their own api. */
 let emit = null;
 
 function init(coreApi) {
@@ -105,22 +106,26 @@ function hideSideTabs(player, slots = ALL_SIDE_TABS) {
  * setup: the client drops a closed tab's op events, so without it the inventory's item options did nothing until a relog
  * (see Scenes.ValeTotems). The login gameframe mounts them as raw packets, so the sender cannot say which were up.
  * `slots` (`SIDE_TABS`) reopens only those, for a caller that closed only those.
+ * A caller outside the scene factories passes its own api for the tab owners' mount notifications.
  */
-function restoreSideTabs(player, slots = ALL_SIDE_TABS) {
+function restoreSideTabs(player, slots = ALL_SIDE_TABS, api = null) {
+  const tabCore = api?.core ?? core;
+  const announce = api?.emitCustomEvent ?? emit;
   const sender = player.getPacketSender();
   if (slots.includes(COMBAT_TAB[0])) {
     sender.sendTabInterface(0, COMBAT_TAB[1]).sendGameframeTabSetup(COMBAT_TAB[1]);
     // Live sends 593:5 "Category: <name>" after every combat-tab mount; a bare re-mount leaves it blank.
-    core?.WeaponInterfaceManager?.sendCategoryText(player);
+    tabCore?.WeaponInterfaceManager?.sendCategoryText(player);
   }
   if (slots.includes(MAGIC_TAB)) {
     const spellbook = player.getSpellbook().getInterfaceId();
     sender.sendTabInterface(6, spellbook).sendGameframeTabSetup(spellbook);
   }
-  for (const [slot, group] of TABS) {
+  // Music is restored only for callers that explicitly closed it (the catapult).
+  for (const [slot, group] of [...TABS, MUSIC_TAB]) {
     if (!slots.includes(slot)) continue;
     sender.sendTabInterface(slot, group).sendGameframeTabSetup(group);
-    if (slot === SIDE_TABS.emotes) emit?.("gameframe:tab-mounted", { player, group }); // Emotes sends its options again
+    announce?.("gameframe:tab-mounted", { player, group });
   }
   player.getInventory().refreshItems();
   player.getEquipment().refreshItems();

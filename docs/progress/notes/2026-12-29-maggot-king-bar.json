@@ -1,0 +1,7 @@
+{
+  "item": "Bosses/Maggot King",
+  "note": "2026-12-29, branch fix/maggot-king-bar: the boss health bar clears after a death or teleport out of the lair. Verified by server/tests/maggot-king.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/maggot-king.test.cjs"
+  ]
+}

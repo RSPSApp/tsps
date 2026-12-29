@@ -3,6 +3,7 @@
 // The `read` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
 // Topic: Items
 
+const Messages = require("../write/Messages.PlayerSdk");
 const { WORN_SLOT_IDS, itemsOf } = require("../../runtime/Queries.PlayerSdk").shared;
 const { clientEquipment, clientInventory, toRegex } = require("../../runtime/Sdk.PlayerSdk").shared;
 
@@ -56,7 +57,7 @@ class SdkReadItems {
    */
   getInventory({ notes = true } = {}) {
     const held = this._sentItems(clientInventory(this.player(), this.core.World));
-    return notes ? held : held.filter(({ id }) => this.core.ItemDefinition.forId(id)?.isNoted?.() !== true);
+    return notes ? held : held.filter(({ id }) => !Messages.isBankNote(this.core, id));
   }
 
   /** The item in an inventory slot, or null. */

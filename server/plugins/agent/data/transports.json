@@ -5,7 +5,7 @@
     "commit": "ede6ea3ada70bd5b19c54fa6c69afe6836ed0524",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "1f2ea6cf36cb30deb23de392a2fe0b1fdb48c6af42e2c42490ad38354e28314c"
+      "sha256": "e73f17c65d37abd5493a5469fe262b37cae35894ec98baf38e86c010f7a0a818"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -1040,7 +1040,7 @@
       [[3208,9616,0],[3208,3216,0],"Climb-up Ladder",17385,null,null,null,null,null,2],
       [[3213,3221,0],[3212,3221,0],"Open Large door",12349,null,null,null,null,null,1],
       [[3212,3221,0],[3213,3221,0],"Open Large door",12349,null,null,null,null,null,1],
-      [[3213,3221,0],[1866,5323,0],"Open Large door",12349,null,null,null,null,null,1],
+      [[3213,3221,0],[1866,5347,0],"Open Large door",12349,null,null,null,null,null,1],
       [[1866,5323,0],[3213,3221,0],"Open Large door",12350,null,null,null,null,null,1],
       [[3213,3222,0],[3212,3222,0],"Open Large door",12350,null,null,null,null,null,1],
       [[3212,3222,0],[3213,3222,0],"Open Large door",12350,null,null,null,null,null,1],
@@ -8008,7 +8008,8 @@
       [[1790,3722,0],[1790,3722,1],"Climb Ladder",27634,null,null,null,null,null,2],
       [[1790,3722,1],[1790,3722,0],"Climb Ladder",27636,null,null,null,null,null,2],
       [[1806,3738,0],[1806,3738,1],"Climb Ladder",27634,null,null,null,null,null,2],
-      [[1806,3738,1],[1806,3738,0],"Climb Ladder",27635,null,null,null,null,null,2]
+      [[1806,3738,1],[1806,3738,0],"Climb Ladder",27635,null,null,null,null,null,2],
+      [[1867,5347,0],[3214,3221,0],"Open Large door",1524,null,null,null,null,null,1]
     ],
     "agility_shortcuts": [
       [[2220,3155,0],[2220,3152,0],"Step-over Tripwire",3921,"1 Agility",null,null,null,null,8],

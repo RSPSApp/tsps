@@ -86,7 +86,7 @@ function travel(ctx, order) {
   if (memo.travel && same(memo.travel.to, tile)) return;
   const trip = { to: tile, done: false };
   memo.travel = trip;
-  Promise.resolve(ctx.sdk.client.actions.walkTo(tile.x, tile.y, order.tolerance ?? 2, { z: tile.z, run: true }))
+  Promise.resolve(ctx.sdk.client.actions.walkTo(tile.x, tile.y, order.tolerance ?? 2, { z: tile.z, run: true, until: () => memo.travel !== trip }))
     .catch(() => null)
     .finally(() => { if (memo.travel === trip) memo.travel = null; });
 }
@@ -105,7 +105,6 @@ function useItem(ctx, order) {
 /** Carries out one order. Returns "stop" when the bot's game is over. */
 function perform(ctx, order, nowMs) {
   const S = ctx.sdk;
-  if (order.do !== "travel") ctx.minigame.travel = null;
   if (order.do !== "walk") ctx.minigame.walkingTo = null;
   switch (order.do) {
     case "wait":
@@ -191,6 +190,8 @@ function defineMinigameScript({ id, name, description, params = {}, play, activi
       const answer = play(ctx, nowMs);
       if (answer === "stop") return "stop";
       const orders = Array.isArray(answer) ? answer : [answer ?? { do: "wait" }];
+      // Its long walk is called off once it is about something else: it would pull the bot back from there.
+      if (!orders.some((order) => order?.do === "travel")) ctx.minigame.travel = null;
       for (const order of orders) {
         if (perform(ctx, order ?? { do: "wait" }, nowMs) === "stop") return "stop";
       }

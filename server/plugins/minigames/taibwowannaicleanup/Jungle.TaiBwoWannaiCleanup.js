@@ -87,19 +87,16 @@ function hack(event) {
 
 // Unlike a stall, the jungle changes between the source and the drop. Keep the shared
 // tracker key, but send each stage with its own sound (rev 243, eb4e4080 t9185, 7518ba2c t702).
-const REGISTER_SOURCE_LOC = 7193;
-const ADD_DROP_LOC = 7194;
 const WOODCUTTING_CATEGORY = 10;
-const UNUSED = -1;
 
 function trackSpar(player, current, next, spar) {
-  const entry = { player };
-  Common.api.emitCustomEvent("loot-tracker:next-key", entry);
-  const sender = player.getPacketSender();
+  const source = { player, locId: current.getId(), category: WOODCUTTING_CATEGORY };
   const [shake, success] = Common.data.sounds.success;
-  if (entry.key !== undefined) sender.sendClientScript(REGISTER_SOURCE_LOC, current.getId(), entry.key, WOODCUTTING_CATEGORY, UNUSED);
+  Common.api.emitCustomEvent("loot-tracker:add-loc-source", source);
   Common.sound(player, shake);
-  if (entry.key !== undefined) sender.sendClientScript(ADD_DROP_LOC, next.getId(), entry.key, spar.getId(), 1);
+  Common.api.emitCustomEvent("loot-tracker:add-loc-item", {
+    player, locId: next.getId(), key: source.key, itemId: spar.getId(), amount: 1,
+  });
   Common.sound(player, success);
 }
 

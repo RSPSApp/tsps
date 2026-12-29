@@ -98,3 +98,42 @@ test("loc loot with nothing found, or without a player, loc or category, sends n
   assert.deepEqual(scripts, []);
   assert.equal(attributes.get("loot-tracker:next-key"), undefined);
 });
+
+test("a loc source takes one shared key and the replacement loc uses it even after another entry", () => {
+  const { hooks, player, scripts, attributes } = fixture();
+  attributes.set("loot-tracker:next-key", 9364);
+  const source = { player, locId: 9010, category: 10 };
+  hooks["loot-tracker:add-loc-source"](source);
+  assert.equal(source.key, 9364);
+  assert.deepEqual(scripts, [[7193, 9010, 9364, 10, -1]]);
+  hooks["loot-tracker:add"]({ player, source: 27, category: 5 });
+  hooks["loot-tracker:add-loc-item"]({ player, locId: 9011, key: source.key, itemId: 6281, amount: 1 });
+  assert.deepEqual(scripts.slice(1), [[7197, 27, 9365, 5, -1], [7194, 9011, 9364, 6281, 1]]);
+  assert.equal(attributes.get("loot-tracker:next-key"), 9366);
+});
+
+test("invalid loc sources and drops send nothing and take no key", () => {
+  const { hooks, player, scripts, attributes } = fixture();
+  for (const invalid of [{ player: null }, { locId: -1 }, { locId: 1.5 }, { category: undefined }]) {
+    const source = { player, locId: 9010, category: 10, ...invalid };
+    hooks["loot-tracker:add-loc-source"](source);
+    assert.equal(source.key, undefined);
+  }
+  for (const invalid of [
+    { player: null }, { locId: -1 }, { locId: 1.5 }, { key: undefined }, { key: 0 }, { key: 1.5 },
+    { itemId: -1 }, { itemId: 1.5 }, { amount: 0 }, { amount: -1 },
+  ]) {
+    hooks["loot-tracker:add-loc-item"]({ player, locId: 9011, key: 1, itemId: 6281, amount: 1, ...invalid });
+  }
+  assert.deepEqual(scripts, []);
+  assert.equal(attributes.get("loot-tracker:next-key"), undefined);
+});
+
+test("add-loc still sends one source and only valid items in order on the same loc and key", () => {
+  const { hooks, player, scripts, attributes } = fixture();
+  const entry = { player, locId: 11730, category: 6, items: [[-1, 1], [1891, 1], [995, 0], [995, 3]] };
+  hooks["loot-tracker:add-loc"](entry);
+  assert.deepEqual(scripts, [[7193, 11730, 1, 6, -1], [7194, 11730, 1, 1891, 1], [7194, 11730, 1, 995, 3]]);
+  assert.equal(entry.key, undefined);
+  assert.equal(attributes.get("loot-tracker:next-key"), 2);
+});

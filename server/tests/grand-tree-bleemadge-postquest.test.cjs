@@ -51,7 +51,12 @@ test("a walk in the same turn as the final Continue cancels the delayed map", as
     { type: "dialogue_continue", widgetId: (group << 16) | 5, childIndex: -1 },
     { type: "move", worldX: PILOT_TILE[0] + 3, worldY: PILOT_TILE[1], modifierFlags: 0 },
   ]);
-  assert.notEqual(f.player.getInterfaceId(), GLIDER_MAP, "the delayed map must not open after walking away");
+  for (let turn = 1; turn <= 4; turn++) {
+    h.tick(f);
+    assert.notEqual(f.player.getInterfaceId(), GLIDER_MAP, `turn ${turn}: the delayed map must not open after walking away`);
+  }
+  const at = f.player.getLocation();
+  assert.notDeepEqual([at.getX(), at.getY()], [PLAYER_TILE[0], PLAYER_TILE[1]], "the walk really moved the player");
 });
 
 async function toFinalLine(t) {
@@ -70,15 +75,20 @@ const finalContinue = (f) => {
 test("a close in the same turn as the final Continue cancels the delayed map", async (t) => {
   const { f } = await toFinalLine(t);
   await f.connection.dispatch([finalContinue(f), { type: "interface_close" }]);
-  for (let i = 0; i < 4; i++) h.tick(f);
-  assert.notEqual(f.player.getInterfaceId(), GLIDER_MAP, "the delayed map must not open after a close");
+  for (let turn = 1; turn <= 4; turn++) {
+    h.tick(f);
+    assert.notEqual(f.player.getInterfaceId(), GLIDER_MAP, `turn ${turn}: the delayed map must not open after a close`);
+  }
 });
 
 test("a new Talk-to in the same turn as the final Continue cancels the delayed map", async (t) => {
   const { f, npc } = await toFinalLine(t);
   await f.connection.dispatch([finalContinue(f), { type: "npc_option", index: npc.getIndex(), clickType: TALK_TO }]);
-  for (let i = 0; i < 4; i++) h.tick(f);
-  assert.notEqual(f.player.getInterfaceId(), GLIDER_MAP, "the delayed map must not open after a new talk");
+  for (let turn = 1; turn <= 4; turn++) {
+    h.tick(f);
+    assert.notEqual(f.player.getInterfaceId(), GLIDER_MAP, `turn ${turn}: the delayed map must not open after a new talk`);
+    assert.ok(h.shown(f), `turn ${turn}: the new conversation survives`);
+  }
 });
 
 test("control: before the quest Bleemadge still welcomes the player to Gnome Air", async (t) => {

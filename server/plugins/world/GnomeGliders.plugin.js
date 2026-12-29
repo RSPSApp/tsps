@@ -218,6 +218,7 @@ class GliderTrip extends Task {
 }
 
 function leave({ player }) {
+  cancelPendingDialogueOpen(player);
   trips.get(player)?.close();
 }
 
@@ -273,11 +274,12 @@ function openMap(event) {
  * A transcript's "open_interface Gnome glider map" step (Bleemadge's post-Grand Tree menu)
  * opens the same map as the direct Glider option. It cannot open inside the action: the
  * dialogue's own close removes the main interface as the branch ends. So it opens one tick
- * later (the capture shows the map on the final Continue's tick), under a per-request token
- * captured with the player's tile, teleport serial and movement state. A walk in the same
- * turn, a map close, or any new interaction before that tick invalidates the token.
+ * later, allowing that dialogue cleanup to settle (the transcript only establishes the
+ * order of actions, not a delay), under a per-request token captured with the player's
+ * tile, teleport serial and movement state. A walk in the same turn, a map close, or any
+ * new interaction before that tick invalidates the token.
  */
-const pendingDialogueOpens = new Map();
+const pendingDialogueOpens = new WeakMap();
 function cancelPendingDialogueOpen(player) {
   pendingDialogueOpens.delete(player);
 }

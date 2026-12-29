@@ -13,7 +13,7 @@ The indices, buttons and arrival tiles come from an rsprox capture of a flight t
 | 2 | Kar-Hewo | Al Kharid | 13 | 3284, 3210, 0 | Captain Dalbur | — |
 | 3 | Lemanto Andra | Digsite | 10 | 3320, 3430, 0 | — (arrival only) | — |
 | 4 | Sindarpos | White Wolf Mountain | 7 | 2850, 3498, 0 | Captain Bleemadge | — |
-| 5 | Lemantolly Undri | Feldip Hills | 21 | 2549, 2972, 0 | Gnormadium Avlafrim | One Small Favour |
+| 5 | Lemantolly Undri | Feldip Hills | 21 | 2549, 2972, 0 | Gnormadium Avlafrim | One Small Favour stage 200 |
 | 6 | Ookookolly Undri | Ape Atoll | 25 | 2711, 2802, 0 | Captain Shoracks | Monkey Madness II |
 
 **The Grand Tree** is needed for every flight.
@@ -46,7 +46,7 @@ The indices, buttons and arrival tiles come from an rsprox capture of a flight t
 
 ## Not modelled
 
-- **The Feldip Hills and Ape Atoll gliders** stay locked until One Small Favour and Monkey Madness II exist here. The quests' own varps will then show the map buttons and the pilots' Glider option.
+- **The Feldip Hills and Ape Atoll pilots** use separate visibility bits. The map and quick route to Feldip Hills unlock at varp 416 = 200, before One Small Favour finishes at 285. The threshold comes from cache script 1288 and the Wiki confirms partial completion. The exact unlock interaction still needs a recording.
 - **The `hpbar_hud` hiding** sent with each fade in the capture is left out.
 - **The message without The Grand Tree** ("You need to have completed The Grand Tree to use the gnome gliders.") is not from a capture.
 - **Captain Errdo's Digsite lines** come from the capture, but Talk-to is still answered by the Wiki transcripts.

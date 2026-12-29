@@ -11,9 +11,8 @@
  *
  * A destination the player may not go to (a league's locked area) is refused before the flight.
  *
- * Needs The Grand Tree. Feldip Hills needs One Small Favour and Ape Atoll needs Monkey Madness II.
- * Both quests are registered, so those destinations open once they are complete. The map hides
- * their buttons until the quests' own varps say otherwise.
+ * Needs The Grand Tree. Feldip Hills needs stage 200 of One Small Favour and Ape Atoll needs Monkey Madness II.
+ * Script 1288 hides their buttons until the quests' own varps say otherwise.
  */
 const fs = require("fs");
 const path = require("path");
@@ -75,10 +74,11 @@ function claimedByContent(player, npc) {
 }
 
 /** A quest this server does not have counts as not done: its gliders stay locked. */
-function questComplete(player, name) {
+function questComplete(player, name, minimumStage) {
   if (!name) return true;
   const quest = QuestRuntime.getRegisteredQuests().find((entry) => entry.name === name);
-  return quest ? quest.isComplete(player) : false;
+  if (!quest) return false;
+  return minimumStage == null ? quest.isComplete(player) : quest.getStage?.(player) >= minimumStage;
 }
 
 function mayFly(player) {
@@ -205,7 +205,7 @@ function quickGlide(event) {
   const origin = originOf(npc, definition.getName());
   const to = BY_OPTION.get(definition.getActions()?.[event.clickType - 1]);
   if (!origin || !to) return false;
-  if (!mayFly(player) || to.index === origin.index || !questComplete(player, to.requires)) return true;
+  if (!mayFly(player) || to.index === origin.index || !questComplete(player, to.requires, to.minimumStage)) return true;
   fly(player, origin, to, true);
   return true;
 }
@@ -218,7 +218,7 @@ function chooseDestination(event) {
   const { player } = event;
   const to = BY_BUTTON.get(childId);
   const origin = DESTINATIONS.find((destination) => destination.index === player.getAttribute(ORIGIN_ATTRIBUTE));
-  if (!to || !origin || to.index === origin.index || !questComplete(player, to.requires)) return;
+  if (!to || !origin || to.index === origin.index || !questComplete(player, to.requires, to.minimumStage)) return;
   if (!maySetOff(player, { from: openedOn.get(player), menu: GLIDER_MAP })) {
     player.getPacketSender().sendInterfaceRemoval();
     return;

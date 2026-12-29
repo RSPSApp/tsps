@@ -8,6 +8,9 @@ const { FINE_UNITS_PER_TILE, SeaRoutes, Travel, planRoute } = require("../../run
 const SeaHazards = require("../../data/SeaHazards.PlayerSdk");
 const SeaCreatures = require("../../data/SeaCreatures.PlayerSdk");
 
+/** The longest side of a walkMap box. */
+const WALK_MAP_SIDE = 64;
+
 // Installed on ClientQueries by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class QueriesQueriesRoutes {
   /** Whether a tile is blocked for the player (walls, objects; its instance's own map). */
@@ -111,6 +114,26 @@ class SdkQueriesRoutes {
       return { ...point, doors: [...doorsAt(point.x, point.y, point.z), ...doorsAt(before.x, before.y, before.z)] };
     });
     return { result: "planned", from, destination, tiles: plan.tiles, waypoints };
+  }
+
+  /**
+   * How a walk goes inside a box on this plane, for a script that plans its own steps (a maze, a floor of hazards): by tile ("x,y"), the
+   * tiles `{ x, y }` one step away, walls and corners counted. A box is `{ minX, maxX, minY, maxY }`, at most 64 tiles a side; tiles nobody can stand on are left out.
+   */
+  walkMap({ minX, maxX, minY, maxY }) {
+    if (maxX - minX >= WALK_MAP_SIDE || maxY - minY >= WALK_MAP_SIDE) throw new RangeError(`walkMap takes a box of at most ${WALK_MAP_SIDE} tiles a side`);
+    const { stepsFrom, BLOCKED } = require("../../../agent/mcp/TravelRoutes.AgentMcp");
+    const { z } = this._here();
+    const getFlag = require("../mirror/ClientCollision.PlayerSdk").flagsFor(this.player(), this.core);
+    const inside = ({ x, y }) => x >= minX && x <= maxX && y >= minY && y <= maxY;
+    const steps = {};
+    for (let x = minX; x <= maxX; x++) {
+      for (let y = minY; y <= maxY; y++) {
+        if (getFlag(x, y, z) & BLOCKED) continue;
+        steps[`${x},${y}`] = stepsFrom(x, y, z, { getFlag, transportsAt: () => [], doorAt: () => null, transports: false }).filter(inside).map((step) => ({ x: step.x, y: step.y }));
+      }
+    }
+    return steps;
   }
 
   /** findPath in rs-sdk's shape: `{ success, waypoints: [{ x, z, level }], reachedDestination }`, z being y. */

@@ -54,6 +54,7 @@ ScenerySearch.register({
         HitMask: { RED: 1 },
     },
     onObjectInteraction: (name, actions) => { hooks[name] = actions; },
+    persistAttribute: () => {},
     onCustomEvent: () => {},
     emitCustomEvent: (name, payload) => emitted.push([name, payload]),
     sendMultiChatboxPrompt: (_player, title, ...options) => { prompts.push({ title, options }); return true; },

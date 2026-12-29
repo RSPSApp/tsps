@@ -74,6 +74,14 @@
  * fai_varrock_chemisty_shelves2 2713, rsprox 3219 ticks 5042 and 4997) likewise
  * answer Search with the game message "It's full of dangerous-looking substances."; other
  * shelves named locs fall through as before.
+ *
+ * The garlic cupboard in Morgan's house in Draynor (garliccupboardopen 2613 at 3096,3269,1,
+ * rsprox 3202 ticks 14959-15100): the first recorded Search gives a clove of garlic with
+ * "The cupboard contains garlic. You take a clove."; every later one, including after closing
+ * and reopening, "You take a clove of garlic." With a full inventory the mesbox "The cupboard
+ * contains garlic, but you don't have room to hold it at the moment." instead, and no garlic.
+ * A fallback behind any Cupboard handler of its own (the Mage Training Arena's cupboards are
+ * theirs); answers only for 2613.
  */
 const { afterArrival, isDelayed, ignoreInputWhenDue } = require("./ArriveDelay");
 const { ownsAnywhere } = require("../quests/OwnedItems.Quests");
@@ -101,6 +109,10 @@ const NOT_YOUR_APPLES = "These aren't your apples!";
 const SACKS_NOTHING = "There's nothing interesting in these sacks.";
 const CHEMIST_DESK_FORMULAE = "Old fragments of formulae for mysterious compounds.";
 const CHEMIST_SHELVES_LINE = "It's full of dangerous-looking substances.";
+const GARLIC_FIRST = "The cupboard contains garlic. You take a clove.";
+const GARLIC_TAKE = "You take a clove of garlic.";
+const GARLIC_FULL = "The cupboard contains garlic, but you don't<br>have room to hold it at the moment.";
+const GARLIC_SEARCHED_ATTRIBUTE = "scenery-search:garlic-cupboard-searched";
 const ANTIQUARIAN_BOOKS = "The bookshelf contains lots of antiquarian books.";
 const TOY_HORSIE = "The bookshelf contains lots of antiquarian books,<br>and a little toy horsie.";
 const TINDERBOXES = "The bookshelf contains lots of antiquarian books,<br>and also a few tinderboxes.";
@@ -439,6 +451,16 @@ function searchChemistShelves({ objectId, player }) {
   player.sendMessage(CHEMIST_SHELVES_LINE);
 }
 
+function searchGarlicCupboard({ objectId, player }) {
+  if (objectId !== locId("garliccupboardopen")) return false;
+  const garlicId = core.CacheDefinitions.getObjId("garlic");
+  if (player.getInventory().fullBoolean(garlicId)) return void mesbox(player, GARLIC_FULL);
+  player.getInventory().adds(garlicId, 1);
+  const first = !player.getAttribute(GARLIC_SEARCHED_ATTRIBUTE);
+  player.setAttribute(GARLIC_SEARCHED_ATTRIBUTE, true);
+  player.sendMessage(first ? GARLIC_FIRST : GARLIC_TAKE);
+}
+
 function searchSacks({ objectId, player }) {
   if (objectId !== locId("sacks")) return false;
   player.sendMessage(SACKS_NOTHING);
@@ -474,5 +496,7 @@ module.exports = {
     api.onObjectInteraction("Apple basket", { Search: searchApples }, fallback);
     api.onObjectInteraction("Study desk", { Search: searchChemistDesk }, fallback);
     api.onObjectInteraction("Shelves", { Search: searchChemistShelves }, fallback);
+    api.persistAttribute(GARLIC_SEARCHED_ATTRIBUTE, null);
+    api.onObjectInteraction("Cupboard", { Search: searchGarlicCupboard }, fallback);
   },
 };

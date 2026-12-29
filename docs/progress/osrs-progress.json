@@ -104486,13 +104486,12 @@
               {
                 "id": "speed",
                 "name": "Attack speed",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "23 of 24 agree. Shadow sword (10858) attacks every 7 ticks (cache param 14); the Wiki says 6."
-                ]
+                "uncovered": [],
+                "notes": "Shadow sword (10858) swings every 7 ticks from its cache param (14), which is correct: the Wiki combat-styles table says 7 and the infobox's 6 is a stale leftover from a 24 July 2025 edit. No override is registered for it; asserted at 7 by server/tests/weapon-speed-corrections.test.cjs through WeaponProfiles.itemAttackSpeed."
               },
               {
                 "id": "styles",
@@ -104851,13 +104850,12 @@
               {
                 "id": "speed",
                 "name": "Attack speed",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "All 34 BANNER ids resolve to 5 ticks (no cache speed; item-combat-styles.json:214). The 15 compared item pages all say 4."
-                ]
+                "uncovered": [],
+                "notes": "Banners now resolve to 4 ticks through a BANNER interface speed profile (no banner carries a cache speed, so they fell back to the interface's 5); every banner page checked states 4 (4037/4039, 8966-8971, 11891/11892, 13328, 24413, 25056, 25721-25729, 25822, 26424), and the western banner 2 keeps its per-item 5. Implemented 2026-12-29 and verified by server/tests/weapon-speed-corrections.test.cjs. The 8650-8680 'Banner' entries (examine 'Unknown', no Wiki page found) take the same interface default."
               },
               {
                 "id": "styles",
@@ -105409,9 +105407,9 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Styles match 17 of 17 (Polestaff; dramen Blunt, lunar Staff, as the Wiki). Western banner 2 swings at 6 ticks, Wiki 5. Royal sceptre has no cache speed and no profile, so it would swing at the interface's 6, Wiki 4.",
-                  "The three mjolnirs (6760, 6762, 6764) swing every 5 ticks here, every 6 on the Wiki."
-                ]
+                  "Mjolnirs probed at the Wiki's 6 ticks through WeaponProfiles.itemAttackSpeed (2026-12-29), contradicting the earlier 5-tick audit line; in-combat confirmation outstanding."
+                ],
+                "notes": "Western banner 2 (5 ticks) and royal sceptre (4 ticks) now carry per-item speed profiles matching their Wiki infoboxes, implemented 2026-12-29 and verified by server/tests/weapon-speed-corrections.test.cjs. Styles match 17 of 17 (Polestaff; dramen Blunt, lunar Staff, as the Wiki)."
               },
               {
                 "id": "requirements",

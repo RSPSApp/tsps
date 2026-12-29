@@ -1,0 +1,47 @@
+{
+  "item": "Minigames/Blast Furnace",
+  "note": "2026-12-29, branch fix/blast-furnace-coffer-status: a Blast Furnace coffer deposit now plays synth 2115 and shows \"The coffer now contains N coins.\" in an item box with coins (rsprox.com a9829b21d13e470c8fb74998389a0c03 t792 and aaf0f478a9954e2ea02b5c8ce10c21a0). Both were silent before. The menu, amounts and withdrawals are unchanged. Verified by server/tests/blast-furnace.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/blastfurnace/Furnace.BlastFurnace.js",
+    "server/tests/blast-furnace.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-coffer-and-dedicated-worlds",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:a9829b21d13e470c8fb74998389a0c03",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-31",
+            "worldActivity": "normal world 352",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Coffer 29330 at 1946,4957: depositing 41,000 sends synth 2115 and an item box (objectbox 193, item 1001) \"The coffer now contains 41,000 coins.\" (t792)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/a9829b21d13e470c8fb74998389a0c03/?from=785&to=793"
+          },
+          {
+            "id": "rsprox.com:aaf0f478a9954e2ea02b5c8ce10c21a0",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-31",
+            "worldActivity": "normal world 352",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same after depositing 20,000: synth 2115 and \"The coffer now contains 20,000 coins.\""
+            ],
+            "excerptRef": "https://rsprox.com/recordings/aaf0f478a9954e2ea02b5c8ce10c21a0/?from=71&to=78"
+          }
+        ],
+        "notes": "A deposit now has its recorded sound and item box.",
+        "uncovered": [
+          "Coffer withdrawal feedback: no Blast Furnace recording found; unchanged.",
+          "The live menu shows only Deposit coins / Cancel while the coffer is empty; the server's menu is unchanged."
+        ]
+      }
+    ]
+  }
+}

@@ -109,7 +109,9 @@ function player({ cooking = 99, items = {} } = {}) {
     messages: [], xp: 0, dialogues: 0, builder: null, inventory,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
-    getPacketSender: () => ({ getChatboxOwner() {}, hasInputPrompt: () => false, getVarbit: () => 0, sendVarbit() {}, sendConfig() {} }),
+    getPacketSender: () => ({ getChatboxOwner() {}, getSubInterfaceAt() {}, getChatboxGroupId: () => -1,
+      isBusyModal: () => false, hasInputPrompt: () => false, getVarbit: () => 0, sendVarbit() {}, sendConfig() {} }),
+    getInterfaceId: () => -1,
     getMovementQueue: () => ({ size: () => 0, getDestination: () => null, getBlockMovementGeneration: () => 0 }),
     getTeleportSerial: () => 0, getForceMovement: () => null,
     getInventory: () => inventory,
@@ -224,7 +226,7 @@ test("an expired order discards the box and the order", () => {
   tick();
   assert.equal(sessionOf(cook), undefined);
   assert.equal(cook.inventory.getAmount(BOX), 0, "the box is discarded");
-  assert.ok(cook.messages.some((message) => /delivery is too late/i.test(message)));
+  assert.match(dialogueTexts(cook)[0], /delivery is too late/i);
 });
 
 test("agent:advance-time moves the deadline and expires the order", () => {
@@ -234,7 +236,7 @@ test("agent:advance-time moves the deadline and expires the order", () => {
   advanceTime(event);
   assert.deepEqual(event.handledBy, ["GnomeRestaurant"]);
   assert.equal(sessionOf(cook), undefined);
-  assert.ok(cook.messages.some((message) => /delivery is too late/i.test(message)));
+  assert.match(dialogueTexts(cook)[0], /delivery is too late/i);
 });
 
 // --- Delivery

@@ -42,6 +42,9 @@ const DELIVERIES_ATTRIBUTE = {
   [TIER_HARD]: "gnome-restaurant:hard-deliveries",
 };
 const MS_PER_MINUTE = 60_000;
+const WARNING_TICKS = 100;
+const CHAT_TARGET = (162 << 16) | 568;
+const TOO_LATE = "Your delivery is too late! Go back to Aluft jnr. to get another order. You discard your delivery box as you don't need it any more.";
 
 const ALREADY_LINE = "You already have a delivery on the go. Check your Aluft Aloft box if you've forgotten the details.";
 const REFUSAL_LINE = "I'm afraid you don't have the required cooking experience for this job. If you want to work for me you'll have to train up to level 29 Cooking.";
@@ -343,6 +346,7 @@ function assign(player, order, retry) {
   const now = Date.now();
   const seconds = DATA.tiers[order.tier].seconds;
   order.deadline = now + seconds * 1000;
+  order.wait = 0;
   sessions.set(player, order);
   const sender = player.getPacketSender();
   sender.sendVarbit(PLAYED, 1);
@@ -390,7 +394,7 @@ function checkBox({ player }) {
     player.sendMessage("You are not currently playing the game, so you don't need this box!");
     return;
   }
-  const minutes = Math.max(1, Math.ceil((session.deadline - Date.now()) / MS_PER_MINUTE));
+  const minutes = Math.max(1, minutesLeft(session, Date.now()));
   const text = `Your current customer is: ${session.npcName} <br> Your current order is: a ${session.itemName.toLowerCase()} <br> You have about ${minutes} minute${minutes === 1 ? "" : "s"} to make your delivery.`;
   Talk.line(player, new core.StatementDialogue(0, text), () =>
     Talk.menu(player, "Do you want details of where to find your customer?", [
@@ -537,14 +541,37 @@ function expire(player, session) {
   clearOrder(player);
   const inventory = player.getInventory();
   if (inventory.contains(BOX_ID)) inventory.deleteNumber(BOX_ID, 1);
-  player.sendMessage("Your delivery is too late! Go back to Aluft jnr. to get another order. You discard your delivery box as you don't need it any more.");
+  if (covered(player)) player.sendMessage(TOO_LATE);
+  else Talk.line(player, new core.StatementDialogue(0, TOO_LATE), undefined, { keepWalk: true });
+}
+
+// Varp 836 counts whole UTC minutes. A delayed check can skip the last
+// warning altogether (world 516, t10653 to t10769).
+function minutesLeft(session, now) {
+  return Math.floor(session.deadline / MS_PER_MINUTE) - Math.floor(now / MS_PER_MINUTE);
+}
+
+function covered(player) {
+  const sender = player.getPacketSender();
+  return sender.getChatboxGroupId() >= 0 || sender.getSubInterfaceAt(CHAT_TARGET) ||
+    sender.hasInputPrompt() || sender.isBusyModal() || player.getInterfaceId() !== -1;
 }
 
 function tick() {
   Talk.tick();
   const now = Date.now();
   for (const [player, session] of [...sessions]) {
-    if (now >= session.deadline) expire(player, session);
+    // The next interval runs from the actual notice, not the missed tick.
+    if (session.wait > 0 && --session.wait > 0) continue;
+    if (covered(player)) continue;
+    const minutes = minutesLeft(session, now);
+    if (minutes <= 0) {
+      expire(player, session);
+      continue;
+    }
+    session.wait = WARNING_TICKS;
+    const left = minutes === 1 ? "a minute" : `${minutes} minutes`;
+    player.sendMessage(`You have less than ${left} to deliver your current Aluft Aloft Delivery.`);
   }
 }
 

@@ -252,6 +252,83 @@ guardTests("take order", question, f => pick(f, 2), (f, label) => {
   assert.equal(f.player.getAttribute("gnome-restaurant:lockouts"), undefined);
 });
 
+test("automatic expiry keeps the queued walk and accepts Continue at arrival", async t => {
+  const f = await walkingCook(t);
+  session(f).deadline = Date.now() - 1;
+  Orders._test.tick();
+  h.ticks(f, 9);
+  assert.equal(f.player.getLocation().getX(), 3227);
+  assert.equal(sender(f).getSubInterfaceAt(CHAT)?.groupId, 229);
+  assert.match(h.shown(f)?.text, /Your delivery is too late!/);
+  await reply(f, 229);
+  assert.equal(h.shown(f), null);
+});
+
+// Tick numbers and UTC seconds from world 516. Open the bank only for
+// windows that cover a scheduled check, keeping the real inventory intact.
+for (const [start, seconds, warnings, end, banks] of [
+  [9470, 6, [9489, 9595, 9695, 9795, 9921, 10036], 10136, [[9577, 9595], [9855, 9921], [10016, 10036]]],
+  [11087, 16, [11107, 11207, 11307, 11407, 11507, 11607], 11766, [[11693, 11766]]],
+  [10184, 14, [10203, 10320, 10420, 10520, 10653], 10769, [[10297, 10320], [10590, 10653], [10735, 10769]]],
+]) {
+  test("countdown from t" + start + " delays each due warning and expiry until the bank closes", t => {
+    const f = cook(t);
+    const base = 1800000000000 + seconds * 1000;
+    let now = base;
+    t.mock.method(Date, "now", () => now);
+    offer(f);
+    const notices = [];
+    for (let tick = start; tick <= end; tick++) {
+      now = base + (tick - start) * 600;
+      if (tick === warnings[0] || banks.some(([, close]) => close === tick)) f.player.closeInterruptibleInterfaces();
+      if (banks.some(([open]) => open === tick)) f.player.getBank(0).open();
+      const before = f.messages.length;
+      Orders._test.tick();
+      for (const { text } of f.messages.slice(before)) if (text.includes("less than")) notices.push([tick, text]);
+      if (tick < end) assert.ok(session(f), "still active at " + tick);
+    }
+    assert.deepEqual(notices, warnings.map((tick, i) => [tick, "You have less than " +
+      (i === 5 ? "a minute" : (6 - i) + " minutes") + " to deliver your current Aluft Aloft Delivery."]));
+    assert.equal(session(f), undefined);
+    assert.equal(inventory(f).getAmount(box()), 0);
+    assert.equal(sender(f).getSubInterfaceAt(CHAT).groupId, 229);
+    assert.match(h.shown(f).text, /Your delivery is too late!/);
+    assert.deepEqual([2478, 2479, 2483, 2484].map(id => sender(f).getVarbit(id)), [0, 0, 0, 0]);
+  });
+}
+
+test("warning waits through order questions, survives called-off shutdown and ends on real logout", async t => {
+  const f = cook(t);
+  await question(f);
+  const warnings = () => f.messages.filter(m => m.text.includes("less than"));
+  Orders._test.tick();
+  assert.equal(warnings().length, 0);
+  exits.stopCalledOff();
+  Orders._test.tick();
+  assert.equal(warnings().length, 1);
+  f.player.onLogout();
+  for (let tick = 0; tick < 101; tick++) Orders._test.tick();
+  assert.equal(session(f), undefined);
+  assert.equal(warnings().length, 1);
+});
+
+test("successful run countdown warns at t12047 and t12147 without ending the job", t => {
+  const f = cook(t);
+  let now = 1800000040000;
+  t.mock.method(Date, "now", () => now);
+  offer(f);
+  const notices = [];
+  for (let tick = 12028; tick <= 12210; tick++, now += 600) {
+    if (tick === 12047) f.player.closeInterruptibleInterfaces();
+    const before = f.messages.length;
+    Orders._test.tick();
+    if (f.messages.slice(before).some(m => m.text.includes("Aluft Aloft Delivery"))) notices.push(tick);
+  }
+  assert.deepEqual(notices, [12047, 12147]);
+  assert.equal(session(f)?.npcName, "Froono");
+  assert.equal(sender(f).getVarbit(2478), 1);
+});
+
 test("occupied Inventory preserves the choice and confirmation clears the box", async t => {
   const f = cook(t);
   await question(f);

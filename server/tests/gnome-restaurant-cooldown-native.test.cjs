@@ -116,6 +116,7 @@ test("low Cooking, reopening an offer, and accepted-order expiry never create a 
   assert.equal(Restaurant._test.sessionOf(f.p), assigned);
   assert.equal(f.p.getAttribute(LOCKOUTS), undefined); await choose(f, 1);
   const order = Restaurant._test.sessionOf(f.p); now = order.deadline;
+  f.p.closeInterruptibleInterfaces();
   Restaurant._test.tick(); assert.equal(Restaurant._test.sessionOf(f.p), undefined);
   assert.equal(f.p.getAttribute(LOCKOUTS), undefined);
   assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.ALUFT_ALOFT_BOX), 0);

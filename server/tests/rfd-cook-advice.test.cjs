@@ -58,7 +58,8 @@ test("the time-bubble talk plays once and goes straight on to the menu", async (
 // a player finished with both quests gets the after-feast talk, not the pre-quest greetings.
 test("after Recipe for Disaster the Cook gives his after-feast talk", async (t) => {
   const f = h.actor(t, { at: [3208, 3215, 0], done: ["cooks_assistant", "recipe_for_disaster"], stage: h.quest().completionValue });
-  const said = await h.converse(f, () => h.talk(f, h.spawn(f, COOK, [3209, 3215, 0])));
+  const said = await h.converse(f, () => h.talk(f, h.spawn(f, COOK, [3209, 3215, 0])), ["Do you have any other quests for me?"]);
   assert.equal(said[0], "Cook: You were seriously great when you defeated the Culinaromancer! I can't believe I nearly caused all of those people to be killed!");
   assert.ok(said.some((line) => line.startsWith("MENU") && line.includes("Could you give me some cooking advice?")), said.join(" | "));
+  assert.ok(said.some((line) => line.includes("I don't have anything for you to do right now, sorry.")), said.join(" | "));
 });

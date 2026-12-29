@@ -1349,6 +1349,12 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const ownPage = pageNames.some(page => page.startsWith("Recipe for Disaster"));
     // The castle Cook's shared menu is the only non-RFD page RFD answers.
     const ownCondition = ownPage || (COOK_IDS.has(npcId) && pageNames.includes("Cook (Lumbridge)"));
+    // After the feast his "any other quests?" menu answers with the no-quests line, not the
+    // members'-world jump into Another Cook's Quest.
+    if (COOK_IDS.has(npcId) && quest.isComplete(player)) {
+      if (stepId === "NMPUpC") return true;
+      if (stepId === "r1C5xz") return false;
+    }
     if (ROHAK_IDS.has(npcId)) {
       const cake = [ItemIdentifiers.DWARVEN_ROCK_CAKE, ItemIdentifiers.DWARVEN_ROCK_CAKE_2];
       // Rohak's talk once the dwarf is freed (Transcript:Rohak), and the quest's lost-cake check.

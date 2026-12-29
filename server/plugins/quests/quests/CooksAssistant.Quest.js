@@ -165,6 +165,7 @@ module.exports = function registerCooksAssistantQuest(api) {
   /** Answer the Cook transcript's prose conditions. */
   function answerCondition({ npcId, player, text }) {
     if (npcId !== COOK_NPC_ID) return null;
+    if (recipeForDisasterComplete(player)) return null; // RFD answers the after-feast menu
     const value = String(text).toLowerCase();
     const inventory = player.getInventory();
     const has = (itemId) => inventory.getAmount(itemId) > 0;

@@ -11,7 +11,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { ItemDefinition } = require("../dist/game/definition/ItemDefinition");
 const { encodeContentData } = require("../dist/net/protocol/ClientProtocol");
-const Ids = require("../plugins/world/plugin-cache/Ids.PluginCache");
+const { CacheIndexDat2 } = require("../dist/game/cache/codec/rs/cache/CacheIndex");
 const PluginCache = require("../plugins/world/plugin-cache/PluginCache.plugin");
 const Animations = require("../plugins/world/CustomAnimations.plugin");
 const Sprites = require("../plugins/world/CustomSprites.plugin");
@@ -23,20 +23,58 @@ function temporary(t) {
   return root;
 }
 
-test("IDs survive removal, reinstall and reordered plugins without reusing a saved number", t => {
-  const file = path.join(temporary(t), "ids.json");
-  const assign = names => {
-    const { ids, commit } = Ids.stage(file, names, (_, id) => id === 55000);
-    commit();
-    return ids;
-  };
-  assert.equal(assign([["one:key", "item"]]).get("one:key"), 55001);
-  assert.equal(assign([["two:key", "item"]]).get("two:key"), 55002);
-  assert.equal(assign([["two:key", "item"], ["one:key", "item"]]).get("one:key"), 55001);
-  assert.throws(() => assign([["one:key", "npc"]]), /cannot change/);
-  assert.throws(() => Ids.stage(file, [["one:key", "item"]], () => true), /already taken/);
-  fs.writeFileSync(file, '{"one:key":{"kind":"item","id":55001},"two:key":{"kind":"item","id":55001}}');
-  assert.throws(() => assign([]), /duplicate ID/);
+function write(directory, file, value) {
+  const target = path.join(directory, file);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, Buffer.isBuffer(value) ? value : JSON.stringify(value));
+}
+
+function checkDeclarations(root) {
+  const owners = new Map();
+  for (const file of fs.readdirSync(root, { recursive: true })) {
+    const base = path.basename(file);
+    const rowKind = { "items.json": "item", "npcs.json": "npc", "objects.json": "loc" }[base];
+    const manifest = base === "plugin.json";
+    if (!manifest && !(rowKind && path.basename(path.dirname(file)) === "cache")) continue;
+    const data = JSON.parse(fs.readFileSync(path.join(root, file)));
+    const declarations = manifest ? Object.entries(data.cacheIds ?? {}).map(([name, id]) =>
+      [name.split("/")[0].slice(0, -1), id, name]) : data.map(row => [rowKind, row.id, row.add]);
+    for (const [kind, id, name] of declarations) {
+      const key = `${kind}:${id}`, owner = `${file} (${name})`;
+      assert.ok(Number.isInteger(id), `Missing ID in ${owner}`);
+      assert.ok(!owners.has(key), `${key}: ${owners.get(key)} and ${owner}`);
+      owners.set(key, owner);
+    }
+  }
+}
+
+test("repository plugins have unique IDs per kind, including disabled bundles", t => {
+  checkDeclarations(path.resolve(__dirname, "../plugins"));
+  const root = temporary(t);
+  write(root, "a/cache/items.json", [{ id: 55000, add: "a:key" }]);
+  write(root, "b/cache/npcs.json", [{ id: 55000, add: "b:npc" }]);
+  checkDeclarations(root);
+  write(root, "b/cache/items.json", [{ id: 55000, add: "b:key" }]);
+  assert.throws(() => checkDeclarations(root), /item:55000.*a:key.*b:key/);
+  fs.rmSync(path.join(root, "b/cache/items.json"));
+  for (const name of ["a", "b"]) write(root, name + "/plugin.json", { cacheIds: { "models/key": 5000000 } });
+  assert.throws(() => checkDeclarations(root), /model:5000000.*plugin.json.*plugin.json/);
+});
+
+test("IDs are required, in range and unique within a bundle", t => {
+  const directory = temporary(t);
+  const read = () => PluginCache._test.readBundle({ namespace: "one", directory });
+  for (const id of [undefined, "55000", 54999, 65023, 55000.5]) {
+    write(directory, "cache/items.json", [{ id, add: "one:key" }]);
+    assert.throws(read, /items.json.*explicit item ID/);
+  }
+  write(directory, "cache/items.json", [{ id: 55000, add: "one:key" }, { id: 55000, add: "one:copy" }]);
+  assert.throws(read, /item 55000.*one:key.*one:copy/);
+  write(directory, "cache/items.json", []);
+  write(directory, "cache/models/ice.dat", Buffer.alloc(1));
+  assert.throws(read, /models\/ice.dat.*explicit model ID/);
+  write(directory, "plugin.json", { cacheIds: { "models/ice": 6000000 } });
+  assert.throws(read, /5000000..5999999/);
 });
 
 test("enabled plugins contribute validated cache data to the normal login and sprite handlers", async t => {
@@ -44,7 +82,7 @@ test("enabled plugins contribute validated cache data to the normal login and sp
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   const hooks = new Map(), endpoints = new Map(), logins = [];
   const api = {
-    root, core: { CacheDefinitions, ItemDefinition, encodeContentData, WorldDefinition: {} },
+    root, core: { CacheDefinitions, CachePipeline, CacheIndexDat2, ItemDefinition, encodeContentData, WorldDefinition: {} },
     onCustomEvent(name, fn) { hooks.set(name, [...hooks.get(name) ?? [], fn]); },
     emitCustomEvent(name, event) { for (const fn of hooks.get(name) ?? []) fn(event); },
     registerContentEndpoint(name, fn) { endpoints.set(name, fn); },
@@ -53,68 +91,91 @@ test("enabled plugins contribute validated cache data to the normal login and sp
   for (const plugin of [Animations, Sprites, Catalog, PluginCache]) plugin.register(api);
   const start = () => api.emitCustomEvent("plugins:loaded", {});
   start();
-  const registry = path.join(root, "data/saves/plugin-cache-ids.json");
-  assert.equal(fs.existsSync(registry), false);
   const directory = path.join(root, "one");
-  function write(file, value) {
-    const target = path.join(directory, "cache", file);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, Buffer.isBuffer(value) ? value : JSON.stringify(value));
-  }
+  const add = (file, data) => write(directory, "cache/" + file, data);
   let id;
-  api.onCustomEvent("cache:collect", ({ bundles }) => bundles.push({ namespace: "one", directory }));
+  const bundles = [{ namespace: "one", directory }];
+  api.onCustomEvent("cache:collect", event => event.bundles.push(...bundles));
   api.onCustomEvent("cache:ready", ({ idOf }) => { id = idOf; });
-  write("items.json", [{ replace: 4151 }]);
   const errors = t.mock.method(console, "error", () => {});
-  start();
-  assert.match(errors.mock.calls.at(-1).arguments[0], /expected add/);
-  write("items.json", [{ add: "one:door", fields: { model: "one:models/missing" } }]);
-  start();
-  assert.match(errors.mock.calls.at(-1).arguments[0], /Unknown plugin cache name/);
-  assert.equal(id, undefined);
-  assert.equal(fs.existsSync(registry), false, "a rejected item must not reserve the future object name");
+  const rejected = pattern => {
+    start();
+    assert.match(errors.mock.calls.at(-1).arguments[0], pattern);
+    assert.equal(id, undefined);
+  };
+  add("items.json", [{ replace: 4151 }]);
+  rejected(/expected id, add/);
+  add("items.json", [{ id: 4151, add: "one:whip" }]);
+  rejected(/item 4151.*base cache.*one:whip/);
+  const customItems = t.mock.method(CacheDefinitions, "getCustomItems", () => [{ id: 55000 }]);
+  add("items.json", [{ id: 55000, add: "one:key" }]);
+  rejected(/item 55000.*custom-items.json.*one:key/);
+  customItems.mock.restore();
+  write(root, "data/definitions/custom-definitions.json", { rows: [{ kind: "item", id: 55000 }] });
+  rejected(/item 55000.*cache editor.*one:key/);
+  write(root, "data/definitions/custom-definitions.json", { rows: [] });
+  add("items.json", [{ id: 55000, add: "one:door", fields: { model: "one:models/missing" } }]);
+  rejected(/Unknown plugin cache name/);
+  assert.equal(CacheDefinitions.hasCustomDefinition("item", 55000), false);
+  write(directory, "plugin.json", { cacheIds: {
+    "models/ice": 5000000, "sprites/icon": 2500000, "animations/walk": 60000, "graphics/trail": 60000,
+  } });
   const graphic = path.resolve(__dirname, "../data/models/zamorak-godsword-special/graphic");
   const { PNG } = require("pngjs");
   const png = PNG.sync.write(new PNG({ width: 2, height: 2 }));
-  write("items.json", [{ add: "one:key", copyFrom: 4151, fields: { name: "Ice key", model: "one:models/ice" } }]);
-  write("npcs.json", [{ add: "one:npc", copyFrom: 1265, fields: { walkSeqId: "one:animations/walk" } }]);
-  write("objects.json", [{ add: "one:door", fields: { name: "Ice door" } }]);
-  write("models/ice.dat", fs.readFileSync(path.join(graphic, "model.dat")));
-  write("sprites/icon.png", png);
-  write("graphics/trail/spotanim.dat", fs.readFileSync(path.join(graphic, "spotanim.dat")));
-  write("graphics/trail/graphic.json", { model: "one:models/ice", animation: "one:animations/walk" });
+  add("items.json", [{ id: 55000, add: "one:key", copyFrom: 4151, fields: { name: "Ice key", model: "one:models/ice" } }]);
+  add("npcs.json", [{ id: 55000, add: "one:npc", copyFrom: 1265, fields: { walkSeqId: "one:animations/walk" } }]);
+  add("objects.json", [{ id: 64400, add: "one:door", fields: { name: "Ice door" } }]);
+  add("models/ice.dat", fs.readFileSync(path.join(graphic, "model.dat")));
+  add("sprites/icon.png", png);
+  add("graphics/trail/spotanim.dat", fs.readFileSync(path.join(graphic, "spotanim.dat")));
   fs.cpSync(path.join(graphic, "anim"), path.join(directory, "cache/animations/walk"), { recursive: true });
-  fs.mkdirSync(path.dirname(registry), { recursive: true });
-  const prior = '{"retired:key":{"kind":"item","id":55001}}';
-  fs.writeFileSync(registry, prior);
   const beforeModels = CacheDefinitions.getCustomModels();
   const beforeSprites = endpoints.get("sprites")(null, []);
   const beforeRows = CacheDefinitions.getCustomDefinitions();
   const beforeAnimations = endpoints.get("custom-animations")();
-  const rename = t.mock.method(fs, "renameSync", () => { throw new Error("registry write failed"); });
-  start();
-  rename.mock.restore();
-  assert.match(errors.mock.calls.at(-1).arguments[0], /registry write failed/);
-  assert.equal(fs.readFileSync(registry, "utf8"), prior);
-  assert.equal(id, undefined);
+  const register = t.mock.method(CacheDefinitions, "registerCustomDefinitions");
+  write(root, "data/definitions/custom-definitions.json", { rows: [], assets: [{ kind: "model", id: 5000000 }] });
+  rejected(/model 5000000.*cache editor.*one:models\/ice/);
+  write(root, "data/definitions/custom-definitions.json", { rows: [] });
+  add("graphics/trail/graphic.json", { model: 5000001 });
+  rejected(/not a model asset/);
+  assert.equal(register.mock.callCount(), 0, "even the last asset is checked before registration");
+  register.mock.restore();
+  add("graphics/trail/graphic.json", { model: "one:models/ice", animation: "one:animations/walk" });
   assert.deepEqual(CacheDefinitions.getCustomDefinitions(), beforeRows);
   assert.deepEqual(CacheDefinitions.getCustomModels(), beforeModels);
   assert.deepEqual(endpoints.get("sprites")(null, []), beforeSprites);
   assert.deepEqual(endpoints.get("custom-animations")(), beforeAnimations);
   assert.equal(ItemDefinition.definitions.has(55000), false);
-  const other = path.join(root, "two");
-  fs.mkdirSync(path.join(other, "cache"), { recursive: true });
-  fs.writeFileSync(path.join(other, "cache/items.json"), JSON.stringify([{ add: "two:key", fields: { name: "Second key" } }]));
+  // Reverse collection order so that a first-come winner would be wrong.
+  for (const [namespace, item] of [["two", 55001], ["zulu", 55000]]) {
+    const dir = path.join(root, namespace);
+    write(dir, "cache/items.json", [{ id: item, add: namespace + ":key", fields: { name: "Second key" } }]);
+    bundles.unshift({ namespace, directory: dir });
+  }
+  const late = path.join(root, "yankee");
+  write(late, "cache/items.json", [{ id: 55002, add: "yankee:unused" }]);
+  write(late, "plugin.json", { cacheIds: { "sprites/picture": 2500000 } });
+  write(late, "cache/sprites/picture.png", png);
+  bundles.unshift({ namespace: "yankee", directory: late });
   const bad = path.join(root, "bad");
-  fs.mkdirSync(path.join(bad, "cache"), { recursive: true });
-  fs.writeFileSync(path.join(bad, "cache/items.json"), JSON.stringify([{ add: "bad:key", fields: { model: "bad:key" } }]));
-  api.onCustomEvent("cache:collect", ({ bundles }) => bundles.push({ namespace: "bad", directory: bad }, { namespace: "two", directory: other }));
+  write(bad, "cache/items.json", [{ id: 55001, add: "bad:key", fields: { model: "bad:key" } }]);
+  bundles.push({ namespace: "bad", directory: bad });
   start();
-  assert.equal(errors.mock.callCount(), 4);
-  assert.match(errors.mock.calls.at(-1).arguments[0], /bad:key is not a model/);
+  assert.match(errors.mock.calls.at(-3).arguments[0], /bad:key is not a model/);
+  assert.match(errors.mock.calls.at(-2).arguments[0], /sprite 2500000.*one:sprites\/icon.*yankee:sprites\/picture/);
+  assert.equal(CacheDefinitions.hasCustomDefinition("item", 55002), false);
+  assert.match(errors.mock.calls.at(-1).arguments[0], /item 55000.*one:key.*zulu:key/);
   assert.throws(() => id("bad:key"), /Unknown plugin cache name/);
-  assert.equal(JSON.parse(fs.readFileSync(registry))["bad:key"], undefined);
-  assert.notEqual(id("one:key"), id("two:key"));
+  assert.throws(() => id("zulu:key"), /Unknown plugin cache name/);
+  assert.equal(id("one:key"), 55000);
+  assert.equal(id("two:key"), 55001);
+  assert.equal(id("one:door"), 64400);
+  assert.equal(id("one:sprites/icon"), 2500000);
+  assert.equal(id("one:models/ice"), 5000000);
+  assert.equal(id("one:animations/walk"), 60000);
+  assert.equal(id("one:graphics/trail"), 60000);
   assert.equal(ItemDefinition.forId(id("two:key")).getName(), "Second key");
   assert.equal(ItemDefinition.forId(id("one:key")).getName(), "Ice key");
   assert.equal(CacheDefinitions.getNpc(id("one:npc")).walkSeqId, id("one:animations/walk"));

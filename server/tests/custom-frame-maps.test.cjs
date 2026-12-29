@@ -41,7 +41,7 @@ const registered = [];
 const CacheDefinitions = {
   getFrameMapData: (id) => (id === 0 ? Uint8Array.from(CACHE_FRAME_MAP) : undefined),
   hasDefinition: () => false,
-  registerCustomAnimations: (seqs, spotanims) => registered.push({ seqs, spotanims }),
+  prepareCustomAnimations: (seqs, spotanims) => () => registered.push({ seqs, spotanims }),
 };
 const core = { CacheDefinitions, encodeContentData };
 

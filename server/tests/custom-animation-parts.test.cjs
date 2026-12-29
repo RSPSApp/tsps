@@ -20,7 +20,7 @@ const CacheDefinitions = {
   // Frame map 0: 255 slots (only its first byte, the slot count, is read).
   getFrameMapData: (id) => (id === 0 ? Uint8Array.from([SLOTS]) : undefined),
   hasDefinition: () => false,
-  registerCustomAnimations: (seqs, spotanims) => registered.push({ seqs, spotanims }),
+  prepareCustomAnimations: (seqs, spotanims) => () => registered.push({ seqs, spotanims }),
 };
 const core = { CacheDefinitions, encodeContentData };
 

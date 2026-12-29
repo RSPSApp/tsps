@@ -14,12 +14,13 @@ Other custom definitions:
 
 ## Bundling a plugin's cache assets
 
-Keep the files beside the plugin. This layout and the stable name allocator adapt
+Keep the files beside the plugin. This layout and the animation support adapt
 [JP-oss23's cache work in #10236](https://github.com/RSPSApp/tsps/pull/10236).
 
 ```text
 server/plugins/bosses/frost-king/
   FrostKing.plugin.js
+  plugin.json
   cache/
     items.json
     npcs.json
@@ -32,7 +33,29 @@ server/plugins/bosses/frost-king/
     graphics/trail/graphic.json
 ```
 
-Include only the files you use. An enabled plugin opts in through the existing event hooks.
+Put the IDs of models, sprites, animations and graphics in the plugin's main `plugin.json`.
+Use paths relative to `cache/`, without file extensions. An animation or graphic folder has one
+ID for the whole folder. Include only the assets you ship.
+
+```json
+{
+  "format": 1,
+  "id": "frost-king",
+  "name": "FrostKing",
+  "version": "1.0.0",
+  "description": "Adds the Frost King encounter.",
+  "cacheIds": {
+    "models/key": 5000000,
+    "sprites/icon": 2500000,
+    "animations/attack": 60000,
+    "graphics/trail": 60000
+  }
+}
+```
+
+The server reads this directory at startup. The current Plugin Hub ZIP accepts only the
+manifest and JavaScript entry, so install the full directory when shipping asset files.
+An enabled plugin opts in through the existing event hooks.
 
 ```js
 let keyId;
@@ -62,6 +85,7 @@ For example, `cache/items.json` can add an item with its own model.
 ```json
 [
   {
+    "id": 55000,
     "add": "frost-king:key",
     "copyFrom": 983,
     "fields": { "name": "Frost key", "model": "frost-king:models/key" }
@@ -82,9 +106,27 @@ For example, `cache/items.json` can add an item with its own model.
   `{"model":"frost-king:models/key","animation":"frost-king:animations/attack"}`.
 - Restart the server after changes. The browser receives definitions, models, animations and
   graphics at login. It requests sprites when first displayed. No plugin code is sent.
-- **Back up `server/data/saves/plugin-cache-ids.json` with player saves.** The server reserves
-  numbers even after removal. Renaming a key creates a different identity. Worlds sharing saves
-  need the same registry. Restore the registry before starting a replacement server.
+
+### Choosing fixed IDs
+
+Every row in `items.json`, `npcs.json` and `objects.json` requires an integer `id`. The server
+uses your declared numbers exactly. **Never change or reuse an item ID once players may have
+the item.** Player saves store the number, so reusing it can turn an existing item into a different one.
+
+| Kind | Inclusive ID range |
+| --- | --- |
+| Item | 55000–65022 |
+| NPC | 55000–65534 |
+| Object | 64400–65534 |
+| Model | 5000000–5999999 |
+| Sprite | 2500000–2599999 |
+| Animation | 60000–65534 |
+| Graphic | 60000–65534 |
+
+IDs are unique within each kind. An animation and a graphic can both use 60000. The base
+cache, editor content and existing custom items take priority. The server checks bundles in
+ascending namespace order. The first valid bundle keeps the ID. A clash rejects the entire
+later bundle and logs both owners, the kind and the number. Other plugins continue loading.
 
 ## Custom items
 

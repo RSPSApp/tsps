@@ -405,6 +405,7 @@ test("plugin ZIPs can be deleted and re-imported, with access and package checks
   });
   const manifest = {
     format: 1, id: "welcome", name: "Welcome", version: "1.0.0", description: "Greets players",
+    cacheIds: { "models/key": 5000000 },
     config: { "Welcome:message": { type: "string", label: "Message", help: "Shown at login.", default: "Welcome!" } },
   };
   const makeZip = (source, filename = "Welcome.plugin.js") => {

@@ -1,0 +1,16 @@
+{
+  "item": "Quests/Icthlarin's Little Helper",
+  "note": "2026-12-29, branch fix/icthlarins-little-helper-rsprox-parity: Empty now replaces the clicked bucket of sap or saltwater even when an earlier slot holds another copy. Tested with inventory packets in server/tests/icthlarins-little-helper-capture.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "The Empty action checks the selected inventory slot and item identity. This is a local inventory consistency fix.",
+        "uncovered": ["Live slot selection when emptying one of several identical buckets remains unverified."],
+        "removeUncovered": []
+      }
+    ]
+  }
+}

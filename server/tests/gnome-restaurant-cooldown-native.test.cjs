@@ -149,3 +149,163 @@ test("an easy job that runs out of time, or a hard one finished, leaves the othe
   handIn(g);
   assert.equal(g.p.getAttribute(LOCKOUTS).easy, now + 300000, "a hard delivery doesn't end the easy wait");
 });
+
+// Normal world 516, 6f37459388a94c658b8aebe41fa1d8a2 t11083-11097.
+test("Meegle can order a Short green guy on an easy job", async t => {
+  const f = actor(t), other = actor(t);
+  const { items, recipients } = require("../plugins/minigames/gnomerestaurant/data/gnome-restaurant-orders.json");
+  const customers = recipients.filter(row => row.tier === "easy");
+  const drink = core.CacheDefinitions.getObjId("sgg");
+  const index = items.easy.findIndex(row => row.id === drink);
+  assert.ok(index >= 0, "easy orders include the player-made cocktail");
+  const rolls = [(index + 0.5) / items.easy.length, (customers.findIndex(row => row.name === "Meegle") + 0.5) / customers.length];
+  Restaurant._test.offerOrder(f.p, "easy", () => rolls.shift());
+  assert.match(line(f), /Meegle wants a Short green guy/i);
+  await continueLines(f);
+  await choose(f, 1);
+  const job = Restaurant._test.sessionOf(f.p);
+  assert.equal(job.tier, "easy");
+  assert.equal(job.itemId, drink);
+  assert.equal(job.npcName, "Meegle");
+  assert.equal(Restaurant._test.sessionOf(other.p), undefined);
+  const inv = f.p.getInventory();
+  inv.adds(core.ItemIdentifiers.PREMADE_SGG, 1);
+  const target = { getCurrentDefinition: () => ({ getName: () => "Meegle" }) };
+  Restaurant._test.deliver({ player: f.p, itemId: core.ItemIdentifiers.PREMADE_SGG, target });
+  assert.equal(Restaurant._test.sessionOf(f.p), job);
+  assert.equal(inv.getAmount(core.ItemIdentifiers.PREMADE_SGG), 1);
+  assert.equal(inv.getAmount(core.ItemIdentifiers.ALUFT_ALOFT_BOX), 1);
+  inv.adds(core.ItemIdentifiers.LOGS, inv.getFreeSlots() - 1);
+  handIn(f);
+  assert.equal(inv.getAmount(drink), 0);
+  assert.equal(inv.getAmount(core.ItemIdentifiers.PREMADE_SGG), 1);
+  assert.equal(Restaurant._test.creditsOf(f.p), 1);
+  assert.equal(Restaurant._test.creditsOf(other.p), 0);
+});
+
+function captureFrames(t, player) {
+  const frames = [];
+  const session = player.getSession(), send = session.sendClientPacket.bind(session);
+  t.mock.method(session, "sendClientPacket", packet => { frames.push(Buffer.from(packet)); return send(packet); });
+  return frames;
+}
+
+function reopen(player) {
+  PM.emitCustomEvent("collection-log:category-shown", { player, category: "Gnome Restaurant" });
+}
+
+for (const [tier, other, field, credits] of [["easy", "hard", 11960, 1], ["hard", "easy", 11961, 3]]) {
+  const key = "gnome-restaurant:" + tier + "-deliveries";
+  test(tier + " deliveries retain totals above the 16-bit display limit", async t => {
+    const { encodeVarbit } = require("../dist/net/protocol/ClientProtocol");
+    let f = actor(t);
+    f.p.setAttribute(key, 65534);
+    f.p.setAttribute("gnome-restaurant:" + other + "-deliveries", 37);
+    reopen(f.p);
+    assert.equal(f.p.getPacketSender().getVarbit(field), 65534);
+    const expected = tier === "easy" ? (37 << 16) | 65535 : (65535 << 16) | 37;
+    function checkDisplay(player, frames) {
+      assert.equal(player.getPacketSender().getVarp(838), expected);
+      assert.equal(frames.filter(frame => frame.equals(encodeVarbit(field, 65535))).length, 1);
+    }
+    let frames = captureFrames(t, f.p);
+    for (const total of [65535, 65536]) {
+      await offer(f, tier);
+      await choose(f, 1);
+      frames.length = 0;
+      handIn(f);
+      checkDisplay(f.p, frames);
+      const save = PlayerSave.fromPlayer(f.p);
+      f = actor(t);
+      save.applyToPlayer(f.p);
+      assert.equal(f.p.getAttribute(key), total);
+      frames = captureFrames(t, f.p);
+      reopen(f.p);
+      checkDisplay(f.p, frames);
+    }
+  });
+
+  test(tier + " deliveries pay once with malformed or missing saved counts", async t => {
+    const events = t.mock.method(PM, "emitCustomEvent");
+    const errors = t.mock.method(console, "error");
+    const save = PlayerSave.fromPlayer(actor(t).p);
+    for (const raw of [[8], true, {}, { toString: null }, 1.5, "8", -1, NaN, Number.MAX_SAFE_INTEGER + 1, undefined, Number.MAX_SAFE_INTEGER]) {
+      if (raw === undefined || Number.isNaN(raw)) delete save.attributes[key];
+      else save.attributes[key] = raw;
+      const f = actor(t);
+      save.applyToPlayer(f.p);
+      // NaN cannot pass through JSON, so exercise it directly on the loaded player.
+      if (Number.isNaN(raw)) f.p.setAttribute(key, raw);
+      const ceiling = raw === Number.MAX_SAFE_INTEGER;
+      reopen(f.p);
+      assert.equal(f.p.getPacketSender().getVarbit(field), ceiling ? 65535 : 0);
+      await offer(f, tier);
+      await choose(f, 1);
+      handIn(f);
+      assert.equal(Restaurant._test.creditsOf(f.p), credits);
+      const delivered = events.mock.calls.filter(({ arguments: [name, event] }) =>
+        name === "gnome-restaurant:delivered" && event.player === f.p && event.tier === tier);
+      assert.equal(delivered.length, 1);
+      assert.equal(f.p.getPacketSender().getVarbit(field), ceiling ? 65535 : 1);
+      const restored = actor(t);
+      PlayerSave.fromPlayer(f.p).applyToPlayer(restored.p);
+      assert.equal(restored.p.getAttribute(key), ceiling ? Number.MAX_SAFE_INTEGER : 1);
+      reopen(restored.p);
+      assert.equal(restored.p.getPacketSender().getVarbit(field), ceiling ? 65535 : 1);
+      assert.equal(errors.mock.callCount(), 0);
+    }
+  });
+}
+
+// The two counters share varp 838. Only the completed tier changes (world 516, t12216).
+test("delivery sends the updated collection count before the log opens", async t => {
+  const { encodeVarbit } = require("../dist/net/protocol/ClientProtocol");
+  const easy = actor(t), hard = actor(t);
+  for (const [f, tier, changed, untouched] of [[easy, "easy", 11960, 11961], [hard, "hard", 11961, 11960]]) {
+    f.p.setAttribute("gnome-restaurant:" + tier + "-deliveries", 6);
+    const sender = f.p.getPacketSender();
+    sender.sendVarbit(untouched, 3);
+    const frames = captureFrames(t, f.p);
+    await offer(f, tier);
+    await choose(f, 1);
+    const job = Restaurant._test.sessionOf(f.p);
+    assert.equal(sender.getVarbit(changed), 0);
+    handIn(f);
+    assert.equal(sender.getVarbit(changed), 7);
+    assert.equal(sender.getVarbit(untouched), 3);
+    assert.equal(frames.filter(frame => frame.equals(encodeVarbit(changed, 7))).length, 1);
+    assert.equal(frames.some(frame => frame.equals(encodeVarbit(untouched, 0))), false);
+    assert.equal(Restaurant._test.sessionOf(f.p), undefined);
+    assert.equal(f.p.getAttribute("gnome-restaurant:" + job.tier + "-deliveries"), 7);
+    const restored = actor(t);
+    PlayerSave.fromPlayer(f.p).applyToPlayer(restored.p);
+    assert.equal(restored.p.getAttribute("gnome-restaurant:" + tier + "-deliveries"), 7);
+  }
+  assert.equal(easy.p.getPacketSender().getVarbit(11961), 3);
+});
+
+test("travel and logout cannot count an unfinished delivery", async t => {
+  const f = actor(t), p = f.p;
+  p.setAttribute("bot-skip-persistence", true);
+  await offer(f, "easy");
+  await choose(f, 1);
+  const job = Restaurant._test.sessionOf(p);
+  const inv = p.getInventory(), box = core.ItemIdentifiers.ALUFT_ALOFT_BOX;
+  const slot = inv.getSlotForItemId(box), item = inv.getItems()[slot];
+  assert.equal(item.getId(), box);
+  p.setForceMovement(new core.ForceMovement(p.getLocation().clone(), new core.Location(1, 0), 0, 60, 0, 819));
+  Restaurant._test.tick();
+  p.setForceMovement(null);
+  p.moveTo(new core.Location(2434, 3403, 1));
+  Restaurant._test.tick();
+  assert.equal(Restaurant._test.sessionOf(p), job);
+  assert.equal(inv.getItems()[slot], item);
+  p.onLogout();
+  assert.equal(Restaurant._test.sessionOf(p), undefined);
+  assert.equal(inv.getAmount(box), 0);
+  assert.equal(p.getPacketSender().getVarbit(11960), 0);
+  const restored = actor(t);
+  PlayerSave.fromPlayer(p).applyToPlayer(restored.p);
+  assert.equal(restored.p.getInventory().getAmount(box), 0);
+  assert.equal(restored.p.getAttribute("gnome-restaurant:easy-deliveries") ?? 0, 0);
+});

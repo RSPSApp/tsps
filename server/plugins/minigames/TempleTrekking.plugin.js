@@ -37,5 +37,6 @@ module.exports = {
     require("./templetrekking/Samaritan.TempleTrekking").attachSamaritan(api);
     require("./templetrekking/Rewards.TempleTrekking").attachRewards(api);
     require("./templetrekking/Commands.TempleTrekking").attachCommands(api);
+    require("./templetrekking/Signs.TempleTrekking").attachSigns(api);
   },
 };

@@ -509,6 +509,22 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
       if (stage < STAGE_ANSWERED_QUESTIONS) return "convincing-curpile-fyod-talking-to-curpile-fyod-again-before-convincing-him";
       return "convincing-curpile-fyod-talking-to-curpile-fyod-again-after-convincing-him";
     }
+    // After In Aid (and Darkness for Polmafi) the members talk from their own pages'
+    // after-finishing variants, not the In Search after-completion fallback.
+    if (npcId === NpcIdentifiers.RADIGAD_PONFIT && stage >= STAGE_COMPLETE && questComplete(player, "in_aid_of_the_myreque")) {
+      return { page: "Radigad Ponfit", variant: "standard-dialogue-after-finishing-in-aid-of-the-myreque" };
+    }
+    if (npcId === NpcIdentifiers.POLMAFI_FERDYGRIS && stage >= STAGE_COMPLETE) {
+      if (questComplete(player, "taste_of_hope") && !questStarted(player, "sins_of_the_father")) {
+        return { page: "Polmafi Ferdygris", variant: "dialogue-after-finishing-a-taste-of-hope-but-haven-t-started-sins-of-the-father" };
+      }
+      if (questComplete(player, "darkness_of_hallowvale")) {
+        return { page: "Polmafi Ferdygris", variant: "standard-dialogue-after-finishing-darkness-of-hallowvale" };
+      }
+      if (questComplete(player, "in_aid_of_the_myreque")) {
+        return { page: "Polmafi Ferdygris", variant: "standard-dialogue-after-finishing-in-aid-of-the-myreque" };
+      }
+    }
     const member = MEMBERS.get(npcId);
     if (member) {
       if (stage >= STAGE_KILLED_HELLHOUND && stage < STAGE_COMPLETE) return member.after;
@@ -605,6 +621,12 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
     const request = { player, key, complete: undefined };
     api.emitCustomEvent("quest:is-complete", request);
     return request.complete === true;
+  }
+
+  function questStarted(player, key) {
+    const request = { player, key, started: undefined };
+    api.emitCustomEvent("quest:is-started", request);
+    return request.started === true;
   }
 
   function natureSpiritComplete(player) {

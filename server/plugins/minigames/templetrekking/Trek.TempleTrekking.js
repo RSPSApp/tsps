@@ -13,6 +13,7 @@
  * Samaritan. docs/temple-trekking.md has the captured timings.
  */
 const Common = require("./Common.TempleTrekking");
+const Signs = require("./Signs.TempleTrekking");
 
 const CHUNK = 8;
 /** Trip anims follow each other every 3 or 4 ticks (live: 10 ticks for three trips). */
@@ -458,6 +459,7 @@ class Trek {
     }
     Common.itemStatement(player, token, text);
     this.finish();
+    Signs.noteCompletion(this.direction);
     Common.api.emitCustomEvent("temple-trekking:completed", { player, route: this.route, direction: this.direction, difficulty: this.follower.difficulty, points });
   }
 

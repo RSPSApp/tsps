@@ -1,0 +1,56 @@
+{
+  "item": "Minigames/Gnome Restaurant",
+  "note": "2026-12-29, branch fix/gnome-restaurant-rsprox-parity: Gianne can offer a Short green guy for an easy job as well as a hard one (rsprox.com 6f37459388a94c658b8aebe41fa1d8a2 t11083, t11087, t11097). Verified by server/tests/gnome-restaurant-cooldown-native.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-and-order-rules",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6f37459388a94c658b8aebe41fa1d8a2",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 516",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The player selects easy at t11083 and Gianne names Meegle and a Short green guy at t11087."
+            ]
+          }
+        ],
+        "notes": "The existing recipe and level gate support this cocktail. The easy pool now includes it.",
+        "uncovered": [
+          "Other easy cocktails and order probabilities are unconfirmed. The introductory conversation, reminder option, chat heads and early box issue differ. Hard orders, refusal and capped token rerolls need further evidence."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "order-state-machine",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6f37459388a94c658b8aebe41fa1d8a2",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 516",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The box confirms Meegle, a Short green guy and about six minutes at t11097."
+            ]
+          }
+        ],
+        "notes": "The easy job keeps that drink and customer for the six-minute order.",
+        "uncovered": [
+          "The server starts on acceptance instead of the offer. The box uses chat lines instead of the recorded message box. Order varbits, countdown messages, busy delays and exact expiry timing remain open."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

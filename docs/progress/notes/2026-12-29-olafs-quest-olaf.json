@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Olaf's Quest",
+  "note": "2026-12-29, branch fix/olafs-quest-olaf-postquest: after Olaf's Quest is complete, Olaf Hradson (4488 at (2724, 3729, 0)) plays his own page's after-quest talk ('Thank you for everything you've done to help me and my family... Honesty is the best policy.', Transcript:Olaf Hradson 'standard-dialogue-after-the-graveyard') via a completion branch at the top of selectOlafVariant, instead of the after-getting-Sven's-map mid-quest lines ('Hey! I'm trying to carve and you're standing in my light!'). Before starting, with The Fremennik Trials complete, he still gives the identify-yourself start (control test). Wiki transcript evidence only; the local capture database was grepped for 'Honesty is the best policy' and contains none. One NPC only; the implement-dialogue-branches aspect stays unverified.",
+  "implementedIn": [
+    "server/plugins/quests/quests/OlafsQuest.Quest.js",
+    "server/tests/olafs-quest-olaf-postquest.test.cjs"
+  ]
+}

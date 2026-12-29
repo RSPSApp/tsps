@@ -74517,13 +74517,12 @@
               {
                 "id": "ghasts",
                 "name": "Ghasts",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Hidden/pouch/rot match; a revealed ghast that gets stuck can switch to the follower (Combat.TempleTrekking.js:189-196). Wiki: \"Only hidden ghasts will attack your follower\""
-                ]
+                "uncovered": [],
+                "notes": "Hidden/pouch/rot match, and a revealed ghast now keeps to the player: targeting the follower turns straight back, and getting stuck retries the player instead of switching (Wiki: \"Only hidden ghasts will attack your follower\"). Implemented 2026-12-29 and verified by server/tests/temple-trekking.test.cjs."
               },
               {
                 "id": "snails",
@@ -74594,13 +74593,12 @@
               {
                 "id": "boat-poison",
                 "name": "Poison spreading across parts",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "OSRS Wiki \"Events\": poison/venom on one part afflicts all; no code"
-                ]
+                "uncovered": [],
+                "notes": "When a hit poisons or venoms one part of the boat creature (head or a tentacle), every other living part takes the same dose (venom spreads as venom), per the Wiki's Events text. Implemented 2026-12-29 and verified by server/tests/temple-trekking.test.cjs through the real hit-resolved hook."
               },
               {
                 "id": "bridge",
@@ -74625,13 +74623,12 @@
               {
                 "id": "abidor",
                 "name": "Abidor Crank",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Samaritan.TempleTrekking.js:29 caps Hitpoints heal at base max level; OSRS Wiki Abidor Crank boosts Hitpoints by 15 up to 15 above base level (Defence formula 3 + floor(Defence / 10) matches the Wiki)."
-                ]
+                "uncovered": [],
+                "notes": "Hitpoints blessing now overheals to 15 above base as the Wiki states (was capped at base); the Defence formula 3 + floor(Defence / 10) already matched. Implemented 2026-12-29 and verified by server/tests/temple-trekking.test.cjs."
               },
               {
                 "id": "points",
@@ -74675,13 +74672,12 @@
               {
                 "id": "signs",
                 "name": "Signs counting escorts",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "OSRS Wiki \"Mechanics\": sign at each end; no code"
-                ]
+                "uncovered": [],
+                "notes": "Both trail-end signs are readable: the Burgh de Rott gate sign (23275) lists souls rescued from Burgh (temple completions, Burgh de Rott to Paterdomus) and the Paterdomus sign (23276) lists soldiers escorted to Burgh (ramble completions, Paterdomus to Burgh de Rott), each a world total since the last server restart as the Wiki states. Other locs named Sign (the Hollows sign 26255) are left to their own hooks. Implemented 2026-12-29 and verified by server/tests/temple-trekking.test.cjs."
               },
               {
                 "id": "death",
@@ -81298,12 +81294,11 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Board does not require talking to Captain Ginea first; Wiki transcript has \"Come over here and talk to me before you mess around with that.\"",
                   "No \"There are no gang meetings listed at the moment.\" state: the board always names the next meeting.",
                   "The note is added without the \"Take a note to remind you of the location?\" choice.",
                   "In-progress line reads \"We believe the meeting is in progress now.\"; Wiki: \"The meeting is expected to be in progress now.\""
                 ],
-                "notes": "Wiki and code comparison only; no public recording read, no test run."
+                "notes": "Wiki and code comparison only; no public recording read, no test run. Board talk-first gate implemented 2026-12-29 (\"Come over here and talk to me before you mess around with that.\"); verified by server/tests/kourend-activities-native.test.cjs."
               },
               {
                 "id": "gang-meeting-note",
@@ -81411,14 +81406,14 @@
               {
                 "id": "training-manual-reading",
                 "name": "Reading a training manual for combat XP",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "No Read handler for item 13396: no skill menu and no XP. Wiki: floor(5/4 * (level^2/4 + 7*level)) below level 72, floor(5/4 * 25 * level) from 72, to Attack, Strength, Defence or Hitpoints."
+                  "The skill menu's option order is not stated on the Wiki page; implemented as Attack/Strength/Defence/Hitpoints on the chosen skill's base level (max level, so draining or boosting and Hitpoints health left do not change the reward), manual consumed and menu closed on the choice."
                 ],
-                "notes": "Wiki and code comparison only; no public recording read, no test run."
+                "notes": "Read handler implemented 2026-12-29 with the Wiki formula (floor(5/4 * (level^2/4 + 7*level)) below 72, floor(5/4 * 25 * level) from 72) verified by server/tests/kourend-activities-native.test.cjs against the Wiki table values."
               },
               {
                 "id": "item-restrictions",
@@ -81685,13 +81680,12 @@
               {
                 "id": "collection-log",
                 "name": "Collection log entry for the Jeweller's chisel",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "The activity emits no collection-log:obtain, and the log counts only NPC drop rolls and that kind of event."
-                ]
+                "uncovered": [],
+                "notes": "The activity emits collection-log:obtain for the gift reward on completion (Activity.GolemCrafting.js finish), so a Jeweller's chisel gift fills its collection log slot and a gem does not, as its test asserts. The earlier 'emits no collection-log:obtain' line predates that wiring. Verified 2026-12-29 by server/tests/golem-crafting.test.cjs."
               },
               {
                 "id": "completed-golem",
@@ -82179,26 +82173,22 @@
               {
                 "id": "bar-drinks",
                 "name": "Sam and Rachael sell drinks for 2 coins",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Both are spawned, but no plugin sells Asgarnian ale, Wizard's mind bomb or Dwarven stout there."
-                ],
-                "notes": "Wiki and code comparison only; no public recording read, no test run."
+                "uncovered": [],
+                "notes": "Already wired: shop 1350 (The Toad and Chicken) in shops.json stocks Asgarnian ale, Wizard's mind bomb and Dwarven stout, 12 each, bound to Tostig (4102), Sam (5613) and Rachael (5614) Trade options; the drinks price at 2 coins from their cache values. The earlier 'no plugin sells' line predates the shop binding. Verified 2026-12-29 by server/tests/games-room-drinks-shop.test.cjs (Trade opens shop 300 on all three; stock rows price at 2)."
               },
               {
                 "id": "drop-warning",
                 "name": "Warning when dropping an item in the Games Room",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Wiki: \"Are you sure you want to put that down? If you start playing a boardgame, you may not get back to retrieve it.\""
-                ],
-                "notes": "Wiki and code comparison only; no public recording read, no test run."
+                "uncovered": [],
+                "notes": "Dropping an item in the Games Room now asks with the Wiki's exact warning text until an item is put down (declining re-asks next drop); the yes is forgotten on teleporting out of the Games Room or going south of Burthorpe Castle's walls, while the castle stairs keep it. Implemented 2026-12-29 and verified by server/tests/games-room-access.test.cjs through the real drop packet. Option wording follows the house-guest drop warning's; not separately recorded for this box."
               }
             ]
           }
@@ -101505,13 +101495,12 @@
               {
                 "id": "crystal-quest",
                 "name": "Song of the Elves for the crystal pickaxe",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Wiki: requires Song of the Elves to use. The quest plugin exists, but neither equipping nor mining checks it."
-                ]
+                "uncovered": [],
+                "notes": "Crystal pickaxe (23680) and crystal axe (23673), active and inactive forms, refuse to equip without Song of the Elves, per their Wiki pages ('requires ... Song of the Elves to create and use'); the Mining and Woodcutting tool pickers also skip a carried crystal tool quest:can-equip refuses, so it cannot be used from the pack either. Implemented 2026-12-29 and verified by server/tests/quest-equipment.test.cjs and server/tests/crystal-tools-carried.test.cjs. The (cr) LMS copies are left out by data convention."
               }
             ]
           }
@@ -101838,8 +101827,9 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Dragon, abyssal, abyssal (bh) and crystal specials match. Dragon candle dagger's Celebrate (25%) and dragon dagger (cr)'s special are not registered. Bone dagger's Backstab works without Death to the Dorgeshuun, which the Wiki requires."
-                ]
+                  "Bone dagger's Backstab works without Death to the Dorgeshuun, which the Wiki requires."
+                ],
+                "notes": "Dragon, abyssal, abyssal (bh) and crystal specials match; dragon dagger (cr) was already registered with the dragon dagger's Puncture. Celebrate (dragon candle dagger, 27810) is registered: 25% drain, always 0 damage, animation 10036 (bday23_candle_special) and spotanim 2364 (fx_dagger01_candle01_special), and no effect on free-to-play worlds, implemented 2026-12-29 and verified by server/tests/dragon-candle-dagger-special.test.cjs."
               },
               {
                 "id": "unique-effects",
@@ -103277,24 +103267,22 @@
               {
                 "id": "specials",
                 "name": "Special attacks",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Dragon claws (50%, four-hit split) and burning claws (35%, three hits, burn 15/30/45%) agree. Rune claws' Impale differs: next attack after 6 ticks (server/plugins/combat/specials/RuneClaws.SpecialAttack.js:8 and :42), Wiki one tick slower than usual (5); ours also raises the Attack level by 10% (:40), Wiki gives only 10% damage."
-                ]
+                "uncovered": [],
+                "notes": "Dragon claws (50%, four-hit split) and burning claws (35%, three hits, burn 15/30/45%) agree. Rune claws' Impale corrected to the Wiki: 10% increased damage (no Attack/Strength level boost) and the next attack one tick later than usual (5 ticks), implemented 2026-12-29 and verified by server/tests/rune-claws-special.test.cjs."
               },
               {
                 "id": "effects",
                 "name": "Unique effects",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Wiki: claws cannot be wielded with a crab claw equipped ('You need to remove your claw first.'). No such refusal found in server code."
-                ]
+                "uncovered": [],
+                "notes": "Claw weapons refuse to equip while a crab claw (7537) is worn on the hands (\"You need to remove your claw first.\"), and the crab claw refuses while claw weapons are wielded (\"You need to remove your claws first.\"); implemented 2026-12-29 and verified by server/tests/crab-claw-refusal.test.cjs through the real equip path."
               }
             ]
           }
@@ -104179,13 +104167,12 @@
               {
                 "id": "specials",
                 "name": "Special attacks",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Rampage (100%, 10% drain of four stats, Strength +10 + a quarter) agrees for the dragon battleaxe (1377). Dragon battleaxe (cr) (28037) has no special (DragonBattleaxe.SpecialAttack.js:55 lists 1377 only)."
-                ]
+                "uncovered": [],
+                "notes": "Rampage (100%, 10% drain of four stats, Strength +10 + a quarter) agrees for the dragon battleaxe (1377) and now also covers the dragon battleaxe (cr) cosmetic variant (28037), implemented 2026-12-29 and verified by server/tests/melee-weapon-specials.test.cjs."
               },
               {
                 "id": "effects",
@@ -104488,13 +104475,12 @@
               {
                 "id": "speed",
                 "name": "Attack speed",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "23 of 24 agree. Shadow sword (10858) attacks every 7 ticks (cache param 14); the Wiki says 6."
-                ]
+                "uncovered": [],
+                "notes": "Shadow sword (10858) swings every 7 ticks from its cache param (14), which is correct: the Wiki combat-styles table says 7 and the infobox's 6 is a stale leftover from a 24 July 2025 edit. No override is registered for it; asserted at 7 by server/tests/weapon-speed-corrections.test.cjs through WeaponProfiles.itemAttackSpeed."
               },
               {
                 "id": "styles",
@@ -104514,7 +104500,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "22 of 24 agree. Spatula (7439) strength +22, Wiki +26. Corrupted armadyl godsword (28537) slash/crush/strength 132/80/112, Wiki 106/64/106."
+                  "24 of 24 agree with the cache. Bonuses come from the cache's item params (ItemDefinition.hydrateFromCache; item-gameplay.json is our overlay and does not replace them): Spatula (7439) strength 22 and Corrupted armadyl godsword (28537) slash/crush/strength 132/80/112 with prayer 7 both match ours; the Wiki's +26 (spatula) and 106/64/106 (corrupted AGS) are the outliers."
                 ]
               },
               {
@@ -104525,7 +104511,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Spatula has no requirement (item-gameplay.json:7441); Wiki: 10 Attack and three Recipe for Disaster subquests. Shadow sword and Giant bronze dagger pages state no level; ours has none."
+                  "Spatula has no requirement in the cache (its cache entry carries none), so ours has none; the Wiki's 10 Attack and three Recipe for Disaster subquests are not in the cache. Shadow sword and Giant bronze dagger pages state no level; ours has none."
                 ]
               },
               {
@@ -104853,13 +104839,12 @@
               {
                 "id": "speed",
                 "name": "Attack speed",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "All 34 BANNER ids resolve to 5 ticks (no cache speed; item-combat-styles.json:214). The 15 compared item pages all say 4."
-                ]
+                "uncovered": [],
+                "notes": "Banners now resolve to 4 ticks through a BANNER interface speed profile (no banner carries a cache speed, so they fell back to the interface's 5); every banner page checked states 4 (4037/4039, 8966-8971, 11891/11892, 13328, 24413, 25056, 25721-25729, 25822, 26424), and the western banner 2 keeps its per-item 5. Implemented 2026-12-29 and verified by server/tests/weapon-speed-corrections.test.cjs. The 8650-8680 'Banner' entries (examine 'Unknown', no Wiki page found) take the same interface default."
               },
               {
                 "id": "styles",
@@ -105411,9 +105396,9 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Styles match 17 of 17 (Polestaff; dramen Blunt, lunar Staff, as the Wiki). Western banner 2 swings at 6 ticks, Wiki 5. Royal sceptre has no cache speed and no profile, so it would swing at the interface's 6, Wiki 4.",
-                  "The three mjolnirs (6760, 6762, 6764) swing every 5 ticks here, every 6 on the Wiki."
-                ]
+                  "Mjolnirs probed at the Wiki's 6 ticks through WeaponProfiles.itemAttackSpeed (2026-12-29), contradicting the earlier 5-tick audit line; in-combat confirmation outstanding."
+                ],
+                "notes": "Western banner 2 (5 ticks) and royal sceptre (4 ticks) now carry per-item speed profiles matching their Wiki infoboxes, implemented 2026-12-29 and verified by server/tests/weapon-speed-corrections.test.cjs. Styles match 17 of 17 (Polestaff; dramen Blunt, lunar Staff, as the Wiki)."
               },
               {
                 "id": "requirements",
@@ -107033,13 +107018,12 @@
               {
                 "id": "wilderness-players",
                 "name": "No casting on players in the Wilderness",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Wiki: powered staff spells cannot be cast on players there except Thammaron and accursed. Tridents, warped, Shadow and Eye of Ayak refuse; Sanguinesti and Zorya's tome have no such check, nor do the League-only lithic sceptre and Nature's reprisal."
-                ]
+                "uncovered": [],
+                "notes": "Powered staff spells refuse player targets outside the safe-PvP places for every staff except the accursed/Thammaron sceptres (ANYWHERE) — Sanguinesti (default places), Zorya's tome (refusesPlayer), lithic sceptre and Nature's reprisal (default places) all refuse in the Wilderness, as the Wiki states. Verified 2026-12-29 by server/tests/powered-staves-players.test.cjs (matrix: only the two sceptres cast on a player in the Wilderness, Bounty Hunter, PvP Arena and Last Man Standing). The earlier audit line claiming Sanguinesti/Zorya had no check predates the PowerStaff refusal wiring."
               },
               {
                 "id": "charges-and-effects",
@@ -111107,12 +111091,12 @@
               {
                 "id": "pvp-death",
                 "name": "Reverting to seeds on a PvP death",
-                "state": "unimplemented",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Wiki: an unprotected piece reverts to seeds dropped for the killer. These untradeables have no death rule and stay with the victim (PlayerDeath.ts)."
+                  "Wiki: an unprotected piece reverts to seeds dropped for the killer. Ours: the worn item itself becomes its seeds (helm 1, body 3, legs 2, charges and colour forfeited) as ordinary death loot on a PvP death, so a killer's loot key can hold them; preset pieces never revert, a protected piece stays with the victim, a PvM death keeps the piece, and the Items Kept on Death preview counts the piece lost to the killer (CrystalArmour.plugin.js deathSeeds/answerLostToPvpKiller). Crystal weapons' seed form on death is not covered here."
                 ]
               },
               {

@@ -1003,6 +1003,16 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     return null;
   }
 
+  /**
+   * As the dialogue hook answers: the conductors and directors have pages of their own, so the quest's is named. One without
+   * it (the White Wolf Mountain and Dwarven Mine conductors, the directors) keeps its own talk there; Talk-to plays ours.
+   */
+  function dialogueVariant(event) {
+    const variant = selectVariant(event);
+    const elsewhere = CONDUCTOR_IDS.has(event.npcId) || DIRECTOR_IDS.has(event.npcId);
+    return elsewhere && typeof variant === "string" ? { page: PAGE, variant } : variant;
+  }
+
   /** "Same as above" after Gauss's question is what follows it the first time he asks. */
   function gaussAsksAgain(steps) {
     const first = loadTranscripts(api)[PAGE].variants[GAUSS_VARIANT];
@@ -1668,6 +1678,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     }
     if (objectId === PUZZLE_EXIT) return;
     if (objectId === STORY_EXIT_PREV) {
+      enterRoom(player, tunnelRoom(player) === ROOM_LIBRARY ? ROOM_CHASM_3 : ROOM_CHASM_1);
       player.moveTo(ROOM1_TILE);
       return;
     }
@@ -2110,7 +2121,7 @@ const DEEPER_VARIANT = "exploring-the-closed-tunnel-room-4-entering-the-next-roo
     onReward: grantReward,
   });
 
-  api.onNpcDialogueVariant(selectVariant);
+  api.onNpcDialogueVariant(dialogueVariant);
   api.onNpcDialogueCondition(answerCondition);
   // A talk that is over does nothing more: asked first, and what its lines and boxes carry is held last.
   for (const name of ["hook", "choice", "action", "menu"]) api.onCustomEvent(`npc-dialogue:${name}`, Talks.endsAt);

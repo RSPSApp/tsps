@@ -1,0 +1,5 @@
+{
+  "item": "Client & interfaces/WebGL world renderer",
+  "note": "2026-12-30, branch fix/msaa-twin-compile: 117 HD's multisampled world pipelines compile in the background once their single-sampled ones are ready, so switching HD on in play no longer builds them on the GPU thread in its first frame. Verified by client/tests/webgpu-scene-pipeline-compile.test.ts; the frame time was not measured in a browser. Task statuses unchanged.",
+  "implementedIn": ["client/tests/webgpu-scene-pipeline-compile.test.ts"]
+}

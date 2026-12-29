@@ -77,6 +77,8 @@ module.exports = function attachLubufu(api, t) {
   function variant({ player, npcId }) {
     if (npcId !== NPC.LUBUFU) return null;
     const value = progress(player);
+    // Finished the quest without becoming his apprentice: his own page's angry line, not the re-offer or a first talk.
+    if (value < LUBUFU.APPRENTICE && t.quest?.isComplete(player)) return { page: "Lubufu", variant: "standard-dialogue-after-tai-bwo-wannai-trio" };
     if (value >= LUBUFU.APPRENTICE) return VARIANT.APPRENTICE;
     if (value === LUBUFU.REFUSED) return VARIANT.REFUSED;
     if (value >= LUBUFU.GIVEN) return VARIANT.DELIVERED;
@@ -266,7 +268,18 @@ module.exports = function attachLubufu(api, t) {
     t.npcAnimation(npc, THINK_EMOTE);
   });
 
-  api.onNpcInteraction("Lubufu", { "Talk-to": t.talkTo(variant) });
+  api.onNpcInteraction("Lubufu", {
+    "Talk-to": (event) => {
+      const { player, npc, npcId } = event;
+      const picked = variant({ player, npc, npcId });
+      if (!picked) return false;
+      if (typeof picked === "object") {
+        startTranscript(api, player, npcId, picked.page, picked.variant, undefined, npc, { scoped: true });
+        return true;
+      }
+      return t.play(player, npcId, picked, undefined, npc);
+    },
+  });
   api.onNpcDialogueVariant(variant);
   api.onNpcDialogueCondition(condition);
   t.onTalk("npc-dialogue:choice", choice);

@@ -2775,6 +2775,12 @@
     "If the player has completed Shield of Arrav:": 2
    }
   },
+  "King Vargas": {
+   "own": {
+    "When Prince Brand is the player's consort": 1,
+    "When Princess Astrid is the player's consort": 1
+   }
+  },
   "King's Ransom": {
    "own": {
     "After showing all 3 pieces of evidence to the guard:": 1,

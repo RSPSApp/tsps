@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Red Reef",
+  "note": "2026-12-29, branch fix/red-reef-elder-katt-postquest: after The Red Reef is complete, Elder Katt (14846 at (3196, 2466, 0)) plays her own page's after-quest talk ('Hello, human. You may enter the Sacred Grove and cut wood from the camphor trees any time you wish.', Transcript:Elder Katt 'standard-dialogue-after-the-red-reef') via a completion branch in selectVariant, instead of the before-quest refusal ('...I'm afraid I can't allow you to enter'). Before starting she still refuses entry (control test). Wiki transcript evidence only; the local capture database was grepped for 'cut wood from the camphor trees' and contains none. One NPC only; the implement-dialogue-branches aspect stays unverified.",
+  "implementedIn": [
+    "server/plugins/quests/quests/RedReef.Quest.js",
+    "server/tests/red-reef-elder-katt-postquest.test.cjs"
+  ]
+}

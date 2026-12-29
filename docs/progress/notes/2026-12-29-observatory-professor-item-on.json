@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Observatory Quest",
+  "note": "2026-12-29, branch fix/observatory-professor-item-on: using an item on the Observatory professor (5366 at (2439, 3186, 0)) now plays his page's using-any-item variant ('Wonderful. You must be very proud to have it.'), and a noted item plays using-any-noted-item-on-the-professor ('I'd rather you show me the actual item, as opposed to the note form.'), instead of 'Nothing interesting happens.' The Observatory plugin registers an item-on handler; it must not use the noted:false filter, which would exclude noted items from the handler entirely. Before the quest the unnoted variant still plays (control test). Transcript evidence only; no capture of either item-on variant was found locally. One entry point only; the implement-dialogue-branches aspect stays unverified.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ObservatoryQuest.Quest.js",
+    "server/tests/observatory-professor-itemon.test.cjs"
+  ]
+}

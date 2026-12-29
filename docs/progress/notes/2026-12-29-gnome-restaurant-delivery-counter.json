@@ -1,0 +1,56 @@
+{
+  "item": "Minigames/Gnome Restaurant",
+  "note": "2026-12-29, branch fix/gnome-restaurant-rsprox-parity: Finishing an order updates its collection counter immediately (rsprox.com 6f37459388a94c658b8aebe41fa1d8a2 t12216 for easy, hard inferred from the paired counter). Verified by server/tests/gnome-restaurant-cooldown-native.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-and-rewards",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6f37459388a94c658b8aebe41fa1d8a2",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 516",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Froono gives coins, the easy delivery count changes from zero to one and one credit is earned at t12216."
+            ]
+          }
+        ],
+        "notes": "Successful delivery now sends the completed tier’s counter immediately. Only the easy counter is recorded. Hard uses the paired field by inference. The server caps each 16-bit display at 65,535 while retaining higher saved totals. No live capture establishes the cap behavior.",
+        "uncovered": [
+          "Tip text and channel, credit varbit, loot tracker scripts and the Cooking XP amount need further work. Hard rewards, rates and token redemption were not verified live."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "delivery-mechanics-and-cleanup",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6f37459388a94c658b8aebe41fa1d8a2",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 516",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The player talks to Froono at t12210, sees the fruit batta handover at t12211 and loses the box and food at t12216."
+            ]
+          }
+        ],
+        "notes": "The existing item-on-NPC route consumes the box and requested food on delivery and grants the credit. The recorded route uses Talk-to.",
+        "uncovered": [
+          "Talk-to handover, staged dialogue, active order varbit resets, the credit message, rejection cases, movement, death, logout and recovery need further verification."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

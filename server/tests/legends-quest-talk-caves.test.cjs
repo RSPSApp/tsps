@@ -376,11 +376,18 @@ test("his later stages each have their own conversation, and every option is ans
       assert.ok(answer[0]?.startsWith("PLAYER: ") && answer.length >= 2, `stage ${stage} "${option}": ${JSON.stringify(answer)}`);
     }
   }
-  for (const stage of [STAGE.REPLACED, STAGE.COMPLETE]) {
-    const { f, npc } = shaman(t, { stage });
+  {
+    const { f, npc } = shaman(t, { stage: STAGE.REPLACED });
     assert.deepEqual(await talk(f, npc, []), [
       "Ungadulu: Tales of your exploits are told throughout the jungle!",
       "Ungadulu: You have done well, Bwana, to have succeeded where so many others have failed. You are a true legend.",
+    ]);
+  }
+  {
+    const { f, npc } = shaman(t, { stage: STAGE.COMPLETE });
+    assert.deepEqual(await talk(f, npc, []), [
+      "Ungadulu: Your Legendary exploits are travelling the whole jungle.",
+      "Ungadulu: Gujuo has been to see me. He told me that you have been given a sacred totem pole. It was constructed by one of my ancestors many moons ago. It is a noble prize Bwana, you have earned it. Look after it well.",
     ]);
   }
 });

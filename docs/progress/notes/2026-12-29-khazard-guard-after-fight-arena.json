@@ -1,0 +1,18 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-29, branch fix/khazard-guard-after-fight-arena: after Fight Arena, the off-duty Khazard Guard (1210) by the armour chest now orders the killer out (\"You're the fiend who killed Bouncer. Leave this place at once!\") instead of replaying the arena-door attack lines forever. His in-quest talks are unchanged. Verified by server/tests/fight-arena-offduty-after.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/FightArena.Quest.js",
+    "server/tests/fight-arena-offduty-after.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "unverified",
+        "rsprox": [],
+        "notes": "Off-duty guard-specific evidence only (broad aspect state unchanged): Wiki transcript (Transcript:Khazard Guard (Off duty), \"after-fight-arena\"): \"You're the fiend who killed Bouncer. Leave this place at once!\" No capture mentions the line (rsprox_find: 0 matches)."
+      }
+    ]
+  }
+}

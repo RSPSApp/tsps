@@ -23,6 +23,8 @@ const GINEA = 6895;
 const TALKED_ATTRIBUTE = "intelligence-gathering:talked-to-ginea";
 const INFORMATION = 27230;
 const GANG_MEETING_INFO = 13394;
+/** Item meta key holding the meeting slot a note recorded when it was taken from the board. */
+const NOTE_SLOT_META = "intelligence-gathering:note-slot";
 const INTELLIGENCE = 13395;
 const TRAINING_MANUAL = 13396;
 
@@ -79,10 +81,38 @@ function statusLine(info) {
   return `The meeting is expected to start in ${info.minutes} minutes.`;
 }
 
-function removeNote(player) {
+/** The meeting slot recorded on a note when it was taken from the board, or null for a note without one. */
+function noteSlot(item) {
+  const slot = item?.getMetaValue?.(NOTE_SLOT_META);
+  return Number.isInteger(slot) ? slot : null;
+}
+
+/** The board deletes inventory notes that do not match the current meeting; banked notes are kept (Wiki). */
+function removeNote(player, currentSlot) {
   const inventory = player.getInventory();
-  const held = inventory.getAmount(GANG_MEETING_INFO);
-  if (held > 0) inventory.deleteNumber(GANG_MEETING_INFO, held);
+  if (typeof inventory.getItems !== "function") {
+    const held = inventory.getAmount(GANG_MEETING_INFO);
+    if (held > 0) inventory.deleteNumber(GANG_MEETING_INFO, held);
+    return;
+  }
+  inventory.getItems().forEach((item, slot) => {
+    if (item?.getId?.() === GANG_MEETING_INFO && noteSlot(item) !== currentSlot) inventory.deleteAtSlot(slot, item.getAmount());
+  });
+}
+
+/** Reading a note shows what was recorded when it was taken, even after that meeting has concluded (Wiki transcript). */
+function readNote(event) {
+  const { player } = event;
+  const item = event.item?.getId?.() === GANG_MEETING_INFO ? event.item
+    : typeof player.getInventory().getItems === "function"
+      ? player.getInventory().getItems().find((entry) => entry?.getId?.() === GANG_MEETING_INFO)
+      : null;
+  const recorded = noteSlot(item);
+  const location = recorded === null ? status().location : MEETINGS[recorded % MEETINGS.length];
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+    new core.StatementDialogue(0, `${location.message}<br><br>Information was correct at the time of writing, but will go out of date.`),
+    new core.EndDialogue(1),
+  ));
 }
 
 function hasTalked(player) {
@@ -102,15 +132,23 @@ function checkBoard(event) {
     return true;
   }
   const info = status();
-  removeNote(player);
+  removeNote(player, info.slot);
   player.sendMessage(info.location.message);
   player.sendMessage(statusLine(info));
   const inventory = player.getInventory();
-  if (inventory.isFull()) {
-    inventory.full();
-  } else {
-    inventory.addItem(new core.Item(GANG_MEETING_INFO, 1));
-    player.sendMessage("You take a note.");
+  // A note for this meeting is only handed out when none is left in the pack: checking again
+  // in the same slot gives the information, not another note (Wiki: bank each note first).
+  const hasCurrentNote = typeof inventory.getItems === "function"
+    && inventory.getItems().some((entry) => entry?.getId?.() === GANG_MEETING_INFO && noteSlot(entry) === info.slot);
+  if (!hasCurrentNote) {
+    if (inventory.isFull()) {
+      inventory.full();
+    } else {
+      const note = new core.Item(GANG_MEETING_INFO, 1);
+      note.setMetaValue?.(NOTE_SLOT_META, info.slot);
+      inventory.addItem(note);
+      player.sendMessage("You take a note.");
+    }
   }
   event.handled = true;
   return true;
@@ -277,6 +315,7 @@ function attach(pluginApi) {
   pluginApi.persistAttribute?.(TALKED_ATTRIBUTE, false);
   bossType = Math.random() < 0.5 ? BOSS_FEMALE : BOSS_MALE;
   pluginApi.onObjectInteraction("Information", { Check: checkBoard });
+  pluginApi.onItemAction("Gang meeting info", { Read: readNote });
   pluginApi.onItemAction("Training manual", { Read: readManual });
   pluginApi.onPlayerDealtDamage(playerAttack);
   pluginApi.onNpcDialogueVariant(onDialogueVariant);
@@ -303,7 +342,7 @@ module.exports = {
     GINEA, INFORMATION, GANG_MEETING_INFO, INTELLIGENCE, TRAINING_MANUAL, GANGSTERS,
     BOSS_FEMALE, BOSS_MALE, SLOT_MS, MEETING_MS, DELIVER_STEP, DELIVERING_VARIANT, MEETINGS,
     isGinea, status, statusLine, checkBoard, spawn, despawn, tick, playerAttack, TALKED_ATTRIBUTE, hasTalked,
-    held, deliveryText, onDialogueVariant, onItemOnNpc, onDialogueAction, answerCondition, onDialogueLine,
+    held, noteSlot, readNote, deliveryText, onDialogueVariant, onItemOnNpc, onDialogueAction, answerCondition, onDialogueLine,
     trainingXp, readManual, MANUAL_SKILLS, MANUAL_LABELS,
     get current() { return current; },
     set bossType(value) { bossType = value; },

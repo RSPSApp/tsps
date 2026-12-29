@@ -163,7 +163,7 @@ for (const phase of ["map", "fare"]) {
 }
 
 const deck = () => new h.core.Location(2674, 3141, 1);
-for (const cover of ["force", "displaced", "bank", "modal", "busy", "movement", "creation", "window", "logout"]) {
+for (const cover of ["force", "displaced", "bank", "modal", "busy", "movement", "creation", "window", "fade out", "fade in", "logout"]) {
   test("paid charter respects " + cover, async (t) => {
     const f = await passenger(t, "paid"), p = f.player, out = p.getPacketSender();
     h.tick(f);
@@ -178,6 +178,8 @@ for (const cover of ["force", "displaced", "bank", "modal", "busy", "movement", 
       case "movement": p.getMovementQueue().setBlockMovement(true); break;
       case "creation": out.sendCreationMenu(new CreationMenu("Make?", [995], { execute() {} })); target = CHAT; break;
       case "window": out.sendInterface(94); target = MAIN; break;
+      case "fade in": h.ticks(f, 3); // fall through
+      case "fade out": out.sendSubInterface(FADE, 174, 1); target = FADE; break;
       case "logout": p.onLogout(); assert.ok(p.getLocation().equals(deck())); return;
     }
     const mount = out.getSubInterfaceAt(target), writes = out.getBusyWrites();

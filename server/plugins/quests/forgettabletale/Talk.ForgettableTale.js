@@ -4,7 +4,7 @@
  * Forgettable Tale...'s talks end when their player is taken out of them (moved, teleporting, in a forced move, dead or gone),
  * when another chatbox comes in their place, and when a window, a make menu or a prompt opens over them. What was still to come
  * then does not: no line, no stage, no item. What took the talk's place stays as it is. A walk closes the chat by itself.
- * Ours: no public recording has a talk cut short.
+ * D t2373 and F t2864 walk away from menu 219. Other interruptions use the same local cancellation rule.
  */
 const { taken, onTheWay, aboard } = require("../../world/Landing");
 

@@ -6,7 +6,7 @@
  * 3038ef54154c46ea9989051591be23bb (A), f0da29f3acf84751a16bf9cf54d3e906 (B), 327b24a21c014aa1ae5d4efdccc117b8 (C),
  * 138051431dec44398b88a3d836df84a0 (D) and 462c4b27737d454a9931ec754ad71435 (F), alike wherever two of them have a line. Its 2408 is
  * the drunken dwarf, whose spawn the recordings name (3198), and its 2227 whoever is not there: the Red Axe's own, or nobody. Any
- * other line, or the same one with another NPC, keeps the default head.
+ * other line, or the same one with another NPC, uses the shared lookup without a quest override.
  */
 const HEADS = require("./data/chatheads.json");
 
@@ -31,7 +31,7 @@ const WORDS = new Map([
 /**
  * How the director greets a member of his company. Recorded: Blue Opal's with the first (C t429), Yellow Fortune's with the first (A
  * t6167) and the last (B t15048). Ours by The Giant Dwarf's transcript, where any director has these four: the two in the middle, all
- * four for each of the seven, and an even draw between them. The quest's page has another line, which no recording shows.
+ * four for each of the seven, and an even draw between them. The quest's page has another line, unseen in the samples checked.
  */
 const GREETING = "Hello [player name]! Have you seen the statue? It looks beautiful! It's a pity it's been overshadowed by the departure of the Red Axe.";
 const GREETINGS = [

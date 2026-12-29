@@ -5,7 +5,7 @@
 // Every talk of Forgettable Tale... left at each of its lines and menus: by a real death, a spell, a teleport tab, a move by the
 // server, a logout, a forced movement, the player's own clicks, another chat over it, or a window, a make menu or a prompt. The
 // answer to the line it still showed is sent after it: nothing more of the talk comes, and what took its place stays up and works.
-// Ours: no public recording leaves a talk of this quest. Real packets, every plugin, the real transcripts.
+// D t2373 and F t2864 walk away from the reminder menu. Other exits are local safeguards. Real packets, every plugin, the real transcripts.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");

@@ -92,6 +92,10 @@ test("each line of the page has its recorded head with its recorded NPC and word
     if (rowOf(line)) found.add(`${line.npcId}|${line.speaker}|${line.words}`);
     assert.ok(isGreeting(line) || !line.words.includes("[company name]"));
   }
+  const rows = Object.values(RECORDED).flatMap((speakers) => Object.values(speakers).flat());
+  assert.equal(rows.length, 199);
+  assert.equal(new Set(rows.map(([, words]) => words)).size, 189);
+  assert.equal(new Set(rows.map(([head, words]) => head + "|" + words)).size, 190);
   const missing = Object.entries(RECORDED).flatMap(([npcId, speakers]) => Object.entries(speakers).flatMap(([speaker, rows]) => rows.map(([, words]) => `${npcId}|${speaker}|${words}`)))
     .filter((key) => !found.has(key) && !/come in!$|great to see you again!$/.test(key));
   assert.deepEqual(missing, []);

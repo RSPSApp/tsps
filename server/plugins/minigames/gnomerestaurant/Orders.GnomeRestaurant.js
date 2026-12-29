@@ -51,7 +51,16 @@ const OFFER_TITLE = "Do you want to take on an easy or a hard delivery?";
 const TAKE_TITLE = "Take this order?";
 const EASY_OPTION = "I think I'll warm up with an easy one.";
 const HARD_OPTION = "The edge of the world is no limit for Aluft Aloft Food Deliveries!";
-const CHANGED_MIND = "I've changed my mind, there's something else I need to do now.";
+const REMINDER = "I could do with a reminder of how this game works.";
+const Talk = require("./Talk.GnomeRestaurant");
+const transcript = require("../../../data/definitions/npc-dialogues.json")[GIANNE_NAME].variants;
+const SELECT = "Select an option";
+const READY = "I'm ready to take an order now...";
+const HAPPY = 567, HAPPY_TWO = 568, HAPPY_THREE = 569, HAPPY_FOUR = 570, QUIZ = 554;
+const START_MINUTE = 836, ACTIVE = 2478, LIMIT = 2479, DISH = 2483, CUSTOMER = 2484, PLAYED = 2487;
+// Only the four assignments seen on world 516 have known client indices.
+const customers = new Map([["Rometti", 6], ["Dalila", 20], ["Meegle", 13], ["Froono", 16]]);
+const dishes = new Map([["Toad batta", 10], ["Fruit batta", 9], ["Short green guy", 8]]);
 const TAKE_EASY = "Easy-peasy! I'll get started.";
 const TAKE_HARD = "Easy-peasy! I'm on the job.";
 const DECLINE_OPTION = "I don't think I can complete this one.";
@@ -75,6 +84,7 @@ const EASY_DELIVERIES_VARBIT = 11960; // collection_aluft_easy_deliveries, varp 
 const sessions = new Map();
 
 function init(pluginApi) {
+  Talk.init(pluginApi);
   api = pluginApi;
   core = pluginApi.core;
   BOX_ID = core.ItemIdentifiers.ALUFT_ALOFT_BOX;
@@ -183,24 +193,42 @@ function rollOrder(tier, rng = Math.random) {
 
 // --- Talking to Gianne jnr.
 
-function npcSays(player, text) {
-  const { DialogueChainBuilder, NpcDialogue, EndDialogue } = core;
-  const builder = new DialogueChainBuilder();
-  builder.add(new NpcDialogue(0, core.NpcIdentifiers.GIANNE_JNR_, text));
-  builder.add(new EndDialogue(1));
-  player.getDialogueManager().startDialogues(builder);
+function npcSays(player, text, next, face) {
+  Talk.line(player, new core.NpcDialogue(0, core.NpcIdentifiers.GIANNE_JNR_, text, GIANNE_NAME, face), next);
 }
 
-/** Gianne's lines, then a multi-chatbox choice (the client's OptionDialogue is not wired). */
-function npcThenPrompt(player, lines, title, pairs) {
-  const { DialogueChainBuilder, NpcDialogue, ActionDialogue } = core;
-  const builder = new DialogueChainBuilder();
-  let index = 0;
-  for (const text of lines) builder.add(new NpcDialogue(index++, core.NpcIdentifiers.GIANNE_JNR_, text));
-  builder.add(new ActionDialogue(index++, {
-    execute: () => api.sendMultiChatboxPrompt(player, title, ...pairs.flatMap(([text, action]) => [text, action])),
-  }));
-  player.getDialogueManager().startDialogues(builder);
+function echo(player, text, next, face) {
+  Talk.line(player, new core.PlayerDialogue(0, text, face), next);
+}
+
+function explain(player, steps, next, faces = []) {
+  const [step, ...rest] = steps;
+  if (!step || step.type) return next();
+  const say = step.npc ? npcSays : echo;
+  say(player, step.npc ?? step.player, () => explain(player, rest, next, faces.slice(1)), faces[0]);
+}
+
+function introduction(player, reminder = false, retry) {
+  const [welcome, choice] = transcript["initial-dialogue"];
+  const [yes, no] = choice.options;
+  const topics = yes.steps.at(-1).options;
+  function questions() {
+    player.getPacketSender().sendVarbit(PLAYED, 1);
+    Talk.menu(player, SELECT, topics.map(({ text, steps }) => [text, () => {
+      if (steps[0]?.player === READY) return ready(player, retry);
+      if (steps.length) explain(player, steps, questions);
+    }]));
+  }
+  const instructions = () => explain(player, yes.steps.slice(3), questions, [HAPPY_FOUR, HAPPY_TWO, HAPPY_THREE]);
+  if (reminder) return echo(player, REMINDER, instructions);
+  npcSays(player, welcome.npc, () => Talk.menu(player, SELECT, [
+    [yes.text, () => echo(player, yes.text, instructions, QUIZ)],
+    [no.text, () => {}],
+  ]), HAPPY_FOUR);
+}
+
+function ready(player, retry) {
+  echo(player, READY, () => tiers(player, retry), HAPPY);
 }
 
 /**
@@ -219,8 +247,8 @@ function questOwnsDialogue(event) {
 }
 
 /** The three entry paths and their delayed callbacks share the same prerequisites. */
-function canOrder(player) {
-  if (sessions.has(player)) { npcSays(player, ALREADY_LINE); return false; }
+function canOrder(player, retry) {
+  if (sessions.has(player) && !(retry && retry === sessionOf(player) && creditsOf(player) >= MAX_CREDITS)) { npcSays(player, ALREADY_LINE); return false; }
   if (cookingLevel(player) < MIN_COOKING) { npcSays(player, REFUSAL_LINE); return false; }
   if (!Tutorial.completed(player)) { npcSays(player, TRAINING_LINE); return false; }
   return true;
@@ -230,15 +258,31 @@ function talkTo(event) {
   if (questOwnsDialogue(event)) return false;
   const { player } = event;
   ensureToken(player);
-  if (!canOrder(player)) return;
+  const capped = creditsOf(player) >= MAX_CREDITS;
+  const retry = capped ? sessionOf(player) : undefined;
+  if (!canOrder(player, retry)) return;
+  if (capped) {
+    const steps = transcript["subsequent-dialogue-with-a-maxed-out-rewards-token"];
+    return explain(player, steps, () => Talk.menu(player, SELECT, [
+      [READY, () => ready(player, retry)], [steps[2].options[1].text, () => {}],
+    ]));
+  }
+  if (!player.getPacketSender().getVarbit(PLAYED) && !creditsOf(player) && !Object.keys(lockoutsOf(player)).length)
+    return introduction(player);
+  ready(player);
+}
+
+function tiers(player, retry) {
+  if (!canOrder(player, retry)) return;
   const available = [TIER_EASY, TIER_HARD].filter((tier) => !isLocked(player, tier));
   if (!available.length) return npcSays(player, `${NO_ORDERS_LINE} ${remainingText(player, TIER_EASY, TIER_HARD)}.`);
-  const pairs = available.map((tier) => [
-    tier === TIER_EASY ? EASY_OPTION : HARD_OPTION,
-    () => offerOrder(player, tier),
-  ]);
-  pairs.push([CHANGED_MIND, () => {}]);
-  api.sendMultiChatboxPrompt(player, OFFER_TITLE, ...pairs.flatMap((pair) => pair));
+  const pairs = available.map(tier => {
+    const text = tier === TIER_EASY ? EASY_OPTION : HARD_OPTION;
+    return [text, () => echo(player, text, () => offerOrder(player, tier, Math.random, retry),
+      tier === TIER_EASY ? HAPPY : undefined)];
+  });
+  pairs.push([REMINDER, () => introduction(player, true, retry)]);
+  Talk.menu(player, OFFER_TITLE, pairs);
 }
 
 function getEasyJob(event) {
@@ -249,51 +293,84 @@ function getHardJob(event) {
   getJob(event, TIER_HARD);
 }
 
-function getJob({ player }, tier) {
+function getJob(event, tier) {
+  const { player } = event;
+  if (creditsOf(player) >= MAX_CREDITS) return talkTo(event);
   ensureToken(player);
-  if (!canOrder(player)) return;
   offerOrder(player, tier);
 }
 
-function offerOrder(player, tier, rng = Math.random) {
-  if (!canOrder(player)) return;
+function offerOrder(player, tier, rng = Math.random, retry) {
+  if (!canOrder(player, retry)) return;
   if (isLocked(player, tier)) return npcSays(player, lockedLine(player, tier));
   const order = rollOrder(tier, rng);
-  npcThenPrompt(player, [`${order.npcName} wants a ${order.itemName}.`, order.hint], TAKE_TITLE, [
-    [tier === TIER_EASY ? TAKE_EASY : TAKE_HARD, () => acceptOrder(player, order)],
-    [tier === TIER_EASY ? DECLINE_OPTION : DECLINE_HARD_OPTION, () => confirmDecline(player, order)],
-  ]);
+  if (!assign(player, order, retry)) return;
+  const recorded = (order.itemName === "Fruit batta" && ["Froono", "Dalila"].includes(order.npcName)) ||
+    (order.npcName === "Meegle" && order.itemName === "Short green guy") ||
+    (order.npcName === "Rometti" && order.itemName === "Toad batta");
+  const face = order.npcName === "Rometti" ? HAPPY_THREE : HAPPY_TWO;
+  npcSays(player, `${order.npcName} wants a ${order.itemName.toLowerCase()}`, () =>
+    npcSays(player, order.hint, () => Talk.menu(player, TAKE_TITLE, [
+      [tier === TIER_EASY ? TAKE_EASY : TAKE_HARD, () => acceptOrder(player, order)],
+      [tier === TIER_EASY ? DECLINE_OPTION : DECLINE_HARD_OPTION, () => confirmDecline(player, order)],
+    ]), customers.has(order.npcName) ? face : undefined), recorded ? HAPPY : undefined);
 }
 
 function confirmDecline(player, order) {
+  if (sessionOf(player) !== order) return;
   const warning = order.tier === TIER_EASY
     ? "Are you sure you want to turn this order down, you'll have to wait 5 minutes before I can give you another easy order. I may have a hard one available for you though..."
     : "Are you sure you want to turn this order down, you'll have to wait 5 minutes for another hard order, although I may be able to give you an easy one.";
-  npcThenPrompt(player, [warning], REFUSE_TITLE, [
+  npcSays(player, warning, () => Talk.menu(player, REFUSE_TITLE, [
     [TAKE_AFTER_WARNING, () => acceptOrder(player, order)],
-    [CONFIRM_REFUSAL, () => declineOrder(player, order.tier)],
-  ]);
+    [CONFIRM_REFUSAL, () => {
+      if (sessionOf(player) === order) declineOrder(player, order.tier);
+    }],
+  ]));
+}
+
+function assign(player, order, retry) {
+  if (!canOrder(player, retry)) return false;
+  const inventory = player.getInventory();
+  if (!inventory.contains(BOX_ID)) {
+    if (!inventory.getFreeSlots()) {
+      player.sendMessage("You need a free inventory space to carry your delivery box.");
+      return false;
+    }
+    inventory.adds(BOX_ID, 1);
+  }
+  if (retry) clearOrder(player);
+  const now = Date.now();
+  const seconds = DATA.tiers[order.tier].seconds;
+  order.deadline = now + seconds * 1000;
+  sessions.set(player, order);
+  const sender = player.getPacketSender();
+  sender.sendVarbit(PLAYED, 1);
+  sender.sendConfig(START_MINUTE, Math.floor(now / MS_PER_MINUTE));
+  sender.sendVarbit(LIMIT, seconds / 60 - 1);
+  sender.sendVarbit(ACTIVE, 1);
+  if (customers.has(order.npcName)) sender.sendVarbit(CUSTOMER, customers.get(order.npcName));
+  if (dishes.has(order.itemName)) sender.sendVarbit(DISH, dishes.get(order.itemName));
+  return true;
+}
+
+function clearOrder(player) {
+  sessions.delete(player);
+  Talk.close(player);
+  const sender = player.getPacketSender();
+  for (const field of [ACTIVE, CUSTOMER, DISH, LIMIT]) sender.sendVarbit(field, 0);
 }
 
 function acceptOrder(player, order) {
-  if (!canOrder(player)) return;
-  const inventory = player.getInventory();
-  if (inventory.getFreeSlots() < 1) {
-    player.sendMessage("You need a free inventory space to carry your delivery box.");
-    return;
-  }
-  sessions.set(player, {
-    tier: order.tier,
-    itemId: order.itemId,
-    itemName: order.itemName,
-    npcName: order.npcName,
-    deadline: Date.now() + DATA.tiers[order.tier].seconds * 1000,
-  });
-  inventory.adds(BOX_ID, 1);
+  if (sessionOf(player) !== order) return;
   npcSays(player, order.tier === TIER_HARD ? START_HARD_LINE : START_LINE);
 }
 
 function declineOrder(player, tier) {
+  if (sessions.has(player)) {
+    clearOrder(player);
+    if (player.getInventory().contains(BOX_ID)) player.getInventory().deleteNumber(BOX_ID, 1);
+  }
   // Spoken warnings round to five minutes; the Wiki specifies 5:30 for hard refusals.
   const duration = tier === TIER_HARD ? HARD_LOCKOUT_MS : EASY_LOCKOUT_MS;
   const lockouts = { ...lockoutsOf(player), [tier]: Date.now() + duration };
@@ -313,8 +390,13 @@ function checkBox({ player }) {
     player.sendMessage("You are not currently playing the game, so you don't need this box!");
     return;
   }
-  player.sendMessage(`Your delivery box says: ${session.npcName} wants a ${session.itemName}.`);
-  player.sendMessage(`You have ${waitText(session.deadline - Date.now())} left to deliver it.`);
+  const minutes = Math.max(1, Math.ceil((session.deadline - Date.now()) / MS_PER_MINUTE));
+  const text = `Your current customer is: ${session.npcName} <br> Your current order is: a ${session.itemName.toLowerCase()} <br> You have about ${minutes} minute${minutes === 1 ? "" : "s"} to make your delivery.`;
+  Talk.line(player, new core.StatementDialogue(0, text), () =>
+    Talk.menu(player, "Do you want details of where to find your customer?", [
+      ["Yes.", () => Talk.line(player, new core.StatementDialogue(0, session.hint))],
+      ["No.", () => {}],
+    ]), { keepWalk: true });
 }
 
 /** player -> the order a used token has pending. */
@@ -323,12 +405,8 @@ const pendingDeliveries = new Map();
 /** The restaurant token shares its name with unrelated minigame tokens. */
 function checkRewardToken({ player, itemId }) {
   if (itemId !== TOKEN_ID) return false;
-  const { DialogueChainBuilder, StatementDialogue, EndDialogue } = core;
   const count = tokenItems(player);
-  const builder = new DialogueChainBuilder();
-  builder.add(new StatementDialogue(0, `You can use this token to order gnome food to deliver. You can currently order ${count} items.`));
-  builder.add(new EndDialogue(1));
-  player.getDialogueManager().startDialogues(builder);
+  Talk.line(player, new core.StatementDialogue(0, `You can use this token to order gnome food to deliver. You can currently order ${count} items.`));
 }
 
 /** A walkable tile beside the player for the delivery gnome, or null when there is none. */
@@ -456,13 +534,14 @@ function cancelPendingDelivery({ player }) {
 
 function expire(player, session) {
   if (sessions.get(player) !== session) return;
-  sessions.delete(player);
+  clearOrder(player);
   const inventory = player.getInventory();
   if (inventory.contains(BOX_ID)) inventory.deleteNumber(BOX_ID, 1);
   player.sendMessage("Your delivery is too late! Go back to Aluft jnr. to get another order. You discard your delivery box as you don't need it any more.");
 }
 
 function tick() {
+  Talk.tick();
   const now = Date.now();
   for (const [player, session] of [...sessions]) {
     if (now >= session.deadline) expire(player, session);
@@ -523,7 +602,7 @@ function categoryShown(event) {
 
 /** +150 Cooking XP (the wiki's hard figure, used for both) and the tier's credits. */
 function completeDelivery(player, session) {
-  sessions.delete(player);
+  clearOrder(player);
   const count = Math.min(deliveries(player, session.tier) + 1, Number.MAX_SAFE_INTEGER);
   player.setAttribute(DELIVERIES_ATTRIBUTE[session.tier], count);
   // The client gets the completed tier immediately, before the collection log opens.
@@ -563,7 +642,7 @@ function awardCredits(player, amount) {
 function abandon({ player }) {
   const session = sessions.get(player);
   if (!session || core.PlayerDeathTask.costsNothing(player)) return;
-  sessions.delete(player);
+  clearOrder(player);
   const inventory = player.getInventory();
   if (inventory.contains(BOX_ID)) inventory.deleteNumber(BOX_ID, 1);
 }
@@ -577,6 +656,7 @@ function abandonOnDeath(event) {
 
 function attach(pluginApi) {
   init(pluginApi);
+  Talk.attach(pluginApi);
   api.persistAttribute(CREDITS_ATTRIBUTE);
   api.persistAttribute(LOCKOUTS_ATTRIBUTE);
   api.persistAttribute(DELIVERIES_ATTRIBUTE[TIER_EASY], 0);
@@ -630,6 +710,7 @@ Object.assign(module.exports, {
     getEasyJob,
     getHardJob,
     offerOrder,
+    assign,
     acceptOrder,
     declineOrder,
     checkBox,

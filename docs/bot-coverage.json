@@ -925,8 +925,8 @@
         "server/tests/barbarian-assault-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-27",
-        "result": "Five bots (plan run-ba-live-1) won all ten waves and killed the Penance Queen (healer: 80 Honour Points for the last wave), then began a second game."
+        "date": "2026-12-29",
+        "result": "Five bots won nine waves in a row and fought the Penance Queen (the run was ended there to load a later build)."
       },
       "notes": "It does not spend its Honour Points. The runner and bait fixes it needs are a content fix for a PR of their own."
     },
@@ -965,8 +965,8 @@
         "server/tests/bounty-hunter-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "12 bots of the top band hunted in the crater: 11 target kills were paid 2 Bounty Hunter points each."
+        "date": "2026-12-29",
+        "result": "The group plan's bots in the crater: 44 were paid for a first target, one or two for a fifth."
       }
     },
     {
@@ -985,8 +985,8 @@
         "server/tests/castle-wars-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "14 bots, seven a side, played a full twenty-minute game: a tie, and all 14 held 2 Castle Wars tickets."
+        "date": "2026-12-29",
+        "result": "60 bots played a full twenty-minute game to a tie; those read afterwards held a Castle Wars ticket and queued again."
       }
     },
     {
@@ -1004,8 +1004,8 @@
         "server/tests/clan-wars-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-27",
-        "result": "Two teams of 5 agreed a battle through their chat-channels and fought it to the last one standing: one team was told it won, the other that it lost. Both had then agreed a second battle."
+        "date": "2026-12-29",
+        "result": "Two teams of five fought six battles in a row, each told who won."
       },
       "notes": "Captains accept the terms as they stand (Last Team Standing on Plateau). Clan Wars pays no rewards."
     },
@@ -1023,8 +1023,8 @@
         "server/tests/pvp-arena-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "4 bots signed up, were paired and fought ranked duels: a winner was read as paid 25 rank and 16 Arena Reward Points, and was in its next duel."
+        "date": "2026-12-29",
+        "result": "Five bots fought 10 to 13 ranked duels each, paid 12 Arena Reward Points for a defeat and 16 to 19 for a victory."
       },
       "notes": "Ranked 1v1 duels, which are what the arena pays for. The arena hands out the gear, so there is no kit. Unranked and legacy duels pay nothing and are not played."
     },
@@ -1077,8 +1077,8 @@
         "server/tests/mage-arena-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "On a local server a plan bot beat Kolodion's five forms, took the cape and the staff and stood in the chamber at full health, not poisoned. An earlier run walked from Lumbridge."
+        "date": "2026-12-29",
+        "result": "One plan bot beat Kolodion's five forms and took the Saradomin cape."
       },
       "notes": "An earlier version died of Kolodion's poison after it had finished; it now cures itself and heals first."
     },
@@ -1096,8 +1096,8 @@
         "server/tests/nightmare-zone-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-27",
-        "result": "One bot paid for a normal Rumble, fought boss after boss for 2,334 ticks and woke itself by the vial with its supplies gone: 159,634 points in all."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge paid for a normal Rumble, fought in it for some 20 minutes, died there (safe) and stopped by Dominic at full health."
       }
     },
     {
@@ -1115,8 +1115,8 @@
         "server/tests/pest-control-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "50 bots filled the veteran and the novice lander (the plan's rows, run without its trigger, which waits for a real player). Both games were won: all 25 veterans were paid 5 commendation points and all 25 novices 3, and they boarded again."
+        "date": "2026-12-29",
+        "result": "50 bots on the plan's two landers: a bot read afterwards had been paid 4 commendation points for its last win and held 16; one that had done too little got none."
       },
       "notes": "Headless, a full lander won 29 of 30 games. Five players, the fewest a lander leaves with, lose."
     },
@@ -1136,8 +1136,8 @@
         "server/tests/soul-wars-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "20 bots played a full match to a draw; 19 were paid 11 to 47 Zeal. They queued again and played on."
+        "date": "2026-12-29",
+        "result": "20 bots played a full match to a draw, the one read afterwards was paid 13 Zeal, and they played on into the next."
       }
     },
     {
@@ -1154,8 +1154,8 @@
         "server/tests/temple-trekking-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-27",
-        "result": "TrekBot escorted Dalcian Fang along the slow route through Mort Myre to Paterdomus, played the events on the way and was paid: \"You gain Mining tome x 1\"."
+        "date": "2026-12-29",
+        "result": "One plan bot brought Fyiona Fray to the temple, was paid (\"You gain Mining tome x 1\") and set out again."
       }
     },
     {
@@ -1194,8 +1194,8 @@
         "server/tests/tzhaar-fight-pit-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "On a local server the group plan's four bots fought at least three rounds, each with a winner; the wins were read from the bots' logs, the TokKul was not."
+        "date": "2026-12-29",
+        "result": "The group plan's four bots fought nine rounds, each with a winner."
       },
       "notes": "Needs two or more players: the group plan logs in four. Kits are the plan's (pvpKit, game fight_pit)."
     },
@@ -1232,8 +1232,8 @@
         "server/tests/archery-competition-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "On a local server a plan bot walked from Lumbridge, paid the judge and shot nine scored rounds in a row, 510 to 880 points and 51 to 88 tickets each."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge shot 43 scored rounds in a row."
       },
       "notes": "It keeps its tickets; it does not spend them."
     },
@@ -1251,8 +1251,8 @@
         "server/tests/brimhaven-agility-arena-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "On a local server a plan bot walked from Lumbridge, paid the fee and earned 15 tickets from 15 arrows."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge earned 34 tickets."
       },
       "notes": "At the default level it tags nearly every arrow (96 tickets of 98 in a long trace); at level 1 about 3 of 8."
     },
@@ -1270,8 +1270,8 @@
         "server/tests/fishing-trawler-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "From Port Khazard it boarded with Murphy, helped for all 255 points it could earn, and took its share of the catch home."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge helped for all 255 points and took its share of the catch from the net."
       }
     },
     {
@@ -1289,8 +1289,8 @@
         "server/tests/forestry-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-27",
-        "result": "Four bots at Draynor's willows saved the first sapling together within two and a half minutes and were paid 350, 363, 364 and 359 Anima-infused bark."
+        "date": "2026-12-29",
+        "result": "Four bots at Draynor's willows played at least nine events together (ritual, sapling, pheasant), 305 to 394 Anima-infused bark each for those read."
       }
     },
     {
@@ -1307,8 +1307,8 @@
         "server/tests/giants-foundry-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "Walked in from Lumbridge, took a commission and handed in a sword of quality 139."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge handed in seven swords of quality 131 to 139."
       }
     },
     {
@@ -1325,8 +1325,8 @@
         "server/tests/gnome-ball-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "From south of the Stronghold it passed the gate, took balls from the referee and won its first game with 5 goals of 10 shots."
+        "date": "2026-12-29",
+        "result": "One plan bot won 30 games in a row."
       }
     },
     {
@@ -1343,8 +1343,8 @@
         "server/tests/gnome-restaurant-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "From outside the Grand Tree it stocked up at the bank and delivered easy orders to Burkor and Perrdur, in 52 and 5 ticks."
+        "date": "2026-12-29",
+        "result": "One plan bot made 12 deliveries."
       }
     },
     {
@@ -1362,8 +1362,8 @@
         "server/tests/guardians-of-the-rift-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "Four bots (rift-guards) closed the rift with 246-314 elemental and 292-384 catalytic energy each, took their rewards and went on into the next game. In the run before, one bot won four games in a row."
+        "date": "2026-12-29",
+        "result": "Four bots (rift-guards) closed the rift four games in a row, 256 to 363 elemental and 327 to 409 catalytic energy each, and took their rewards."
       },
       "notes": "Needs the Whisperer doorway fix (fix/whisperer-doorway-teleport): without it a trip to the Earth altar throws the player out. Alone it wins about half its games; the team won every trial."
     },
@@ -1400,8 +1400,8 @@
         "server/tests/impetuous-impulses-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "On a local server a plan bot went from Lumbridge through the swamp shed to Zanaris, hunted Puro-Puro, traded with Elnock for a jar generator and more jars, banked 26 implings and went in again."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge banked two trips from Puro-Puro and traded for a jar generator."
       }
     },
     {
@@ -1418,8 +1418,8 @@
         "server/tests/mage-training-arena-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "On a local server a plan bot played all four rooms and went round again: 26 Telekinetic, 10 Alchemist, 244 Enchantment and 6 Graveyard Pizazz Points on its account."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge made eight visits through all four rooms."
       }
     },
     {
@@ -1436,8 +1436,8 @@
         "server/tests/mahogany-homes-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "Bought the house the contractors ask for, then finished two contracts (Norman's and Jeff's, 5 points each) from Lumbridge without help."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge finished ten contracts for 50 points."
       }
     },
     {
@@ -1454,8 +1454,8 @@
         "server/tests/mastering-mixology-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "From Lumbridge it sailed to Aldarin, went down to the lab and filled three boards of orders, resin up to 126/70/126."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge filled 31 boards of orders."
       }
     },
     {
@@ -1472,8 +1472,8 @@
         "server/tests/motherlode-mine-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "On a local server a plan bot walked from Lumbridge to the mine, dug pay-dirt, mended the wheels and emptied the sack four times."
+        "date": "2026-12-29",
+        "result": "Plan bots from Lumbridge mended the wheels and emptied the sack twice each."
       },
       "notes": "82 to 83 ores in 626 to 803 ticks in the test."
     },
@@ -1491,8 +1491,8 @@
         "server/tests/pyramid-plunder-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "On a local server a plan bot walked from Lumbridge, played two rounds in a row to room 8 for 14 and 12 artefacts, and banked and restocked after each."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge played four rounds to room 8, 14 to 17 artefacts each."
       },
       "notes": "About one round in twenty ends in room 7 on unlucky locks. Before it restocked it died of poison and wounds within seven rounds (4 of 4 runs); since then no death in more than 50 runs of 15 rounds. Needs the content fix in fix/pyramid-plunder-time-up-crossing: without it a player whose time runs out on the trap can be stranded."
     },
@@ -1510,8 +1510,8 @@
         "server/tests/rogues-den-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "On a local server a plan bot walked from Lumbridge, was let in by Brian O'Richard, went through the whole maze, cracked a safe for a Rogue kit, and went in again."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge went through the maze five times for three Rogue kits."
       },
       "notes": "All 20 runs of the test reach a safe; what the safe gives is its own roll (13 of 20 found something at 80 Thieving). Two runs at the entry levels, 50 and 50, reached it too. The mosaic and gear side rooms are not visited."
     },
@@ -1529,8 +1529,8 @@
         "server/tests/sorceress-garden-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "On a local server a plan bot walked from Lumbridge, picked 10 summer sq'irks unseen and handed in 5 glasses of juice."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge made four trips unseen."
       },
       "notes": "Every garden is picked unseen in the test; summer gives 15,000 Thieving XP in about 670 ticks on 5 of 5 seeds."
     },
@@ -1548,8 +1548,8 @@
         "server/tests/stealing-artefacts-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "On a local server a plan bot heard from Captain Khaled where to go and brought him two artefacts in a row past the guards."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge brought Captain Khaled six artefacts; the guards took about every other one."
       },
       "notes": "The guards take about every other artefact: the western houses' only street is a guard's post. A catch costs it another errand."
     },
@@ -1567,8 +1567,8 @@
         "server/tests/gauntlet-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-27",
-        "result": "On the worktree server a gauntlet_solo bot prepared in the maze (full crystal armour, bow and staff, 18 fish), beat the Crystalline Hunllef (\"Challenge duration: 9:00.60\") and took 7 crystal shards, 147 death runes and 136 nature runes from the reward chest."
+        "date": "2026-12-29",
+        "result": "One plan bot prepared (18 fish, armour, bow and staff) and beat the Crystalline Hunllef twice, the second in 11:48."
       },
       "notes": "Normal Gauntlet only. The Corrupted Gauntlet was tried and is not offered: 0 of 9 full runs and 1 of 4 fights with full attuned gear were won; it needs perfected weapons."
     },
@@ -1586,8 +1586,8 @@
         "server/tests/the-mess-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "On a local server a plan bot walked into the Mess and served 52 dishes, changing between pineapple pizza, stew and meat pie as the soldiers tired of one."
+        "date": "2026-12-29",
+        "result": "One plan bot served 149 dishes."
       }
     },
     {
@@ -1604,8 +1604,8 @@
         "server/tests/tithe-farm-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "On a local server a plan bot walked from Lumbridge, took seeds and filled a sack for 35 points."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge filled a sack for 35 points."
       },
       "notes": "100 fruit in about 3023 ticks, 5 of 5 seeds. An earlier bot whose start tile fell inside Lumbridge Castle ended in the banquet hall of Recipe for Disaster and never got out; not looked into further."
     },
@@ -1624,8 +1624,8 @@
         "server/tests/trouble-brewing-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "One against one, a whole game: a bot poured 4 brews, collected 4 bottles and was paid 84 pieces of eight."
+        "date": "2026-12-29",
+        "result": "Four bots walked from Mos Le'Harmless's bank through the jungle; three made the game and had three to five brews in the hoppers when last read, the fourth waited for the next."
       }
     },
     {
@@ -1642,8 +1642,8 @@
         "server/tests/vale-totems-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "From Lumbridge it travelled to Auburnvale, took its logs and bows from the bank and finished totems at sites 8, 5 and 4 on its first round."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge finished 33 totems."
       }
     },
     {
@@ -1660,8 +1660,8 @@
         "server/tests/volcanic-mine-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "From Lumbridge it paid Pete, played one whole game alone, brought the boulder to its fifth stop and left before the eruption with 1,895 points."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge played three games alone for 2,261, 1,657 and 1,668 points."
       },
       "notes": "Needs the boulder-lane fix (fix/volcanic-mine-boulder-lane): without it the lava beside the boulder cannot be hardened."
     },
@@ -1679,8 +1679,8 @@
         "server/tests/warriors-guild-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "On a local server plan bots earned 200 tokens a visit from animated armour; two of three wore the bronze defender within 45 minutes and one had gone in again for the iron one."
+        "date": "2026-12-29",
+        "result": "One plan bot earned 200 tokens from animated armour, wore the bronze defender and went in again for the iron one."
       },
       "notes": "The whole ladder to the rune and dragon defenders is shown by the headless test; live only its first step."
     },
@@ -1716,8 +1716,8 @@
         "server/tests/golem-crafting-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "From Lumbridge it banked at Castle Wars, rubbed its way to Wyrmscraig and made at least eight golems from its own mined sunstone."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge made 22 golems."
       }
     },
     {
@@ -1734,8 +1734,8 @@
         "server/tests/barracuda-trials-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-27",
-        "result": "On the worktree server a barracuda_trials_solo bot sailed its skiff to Rum-dashed Ralph and beat the Tempor Tantrum's Swordfish (1:14.40), Shark (2:16.20) and Marlin (3:40.80) ranks in a row."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge paid its fare, sailed the Tempor Tantrum and beat its Swordfish (1:13.80), Shark (2:16.80) and Marlin (3:40.20) ranks."
       },
       "notes": "Sails the Tempor Tantrum at every rank. The Jubbly Jive and the Gwenith Glide are not covered: their errands (toads, portals) and boat facilities are still to be added to the facts and the script."
     },
@@ -1754,8 +1754,8 @@
         "server/tests/games-room-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "Two bots challenged each other and played three full games of Runesquares, 41-23, 39-25 and 13-51; both read every result."
+        "date": "2026-12-29",
+        "result": "Two bots played seven full games of Runesquares; both read every result."
       }
     },
     {
@@ -1773,8 +1773,8 @@
         "server/tests/rat-pits-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "The pair plan: both walked down from Keldagrim, one challenged the other, and two matches were played out for 100 coins, 9 rats to 7 and 9 to 5."
+        "date": "2026-12-29",
+        "result": "The pair plan played 22 matches for 100 coins each."
       }
     },
     {
@@ -1791,8 +1791,8 @@
         "server/tests/shades-of-mortton-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "On a local server a plan bot walked from Lumbridge to Mort'ton and played two full rounds: 18 remains burnt on the pyres, 14 bronze chests opened with the keys, the treasure banked in between."
+        "date": "2026-12-29",
+        "result": "One plan bot played five rounds: 45 remains burnt on the pyres and 38 chests opened."
       },
       "notes": "It plays the shades of the streets, not those of the catacombs and their better keys."
     },
@@ -1810,8 +1810,8 @@
         "server/tests/tai-bwo-wannai-cleanup-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "From Lumbridge it walked to the village, heard Murcaily, hacked jungle, mended the fence and was paid 6 and then 22 trading sticks, with a trip to Shilo Village's bank between."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge cleared jungle, mended the fence and was paid nine trading sticks."
       }
     },
     {
@@ -1828,8 +1828,8 @@
         "server/tests/tears-of-guthix-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "On a local server a plan bot walked from Lumbridge into the cave, was let in by Juna, collected tears and left with 2,400 Attack XP; asked again, Juna sent it away until it has new stories."
+        "date": "2026-12-29",
+        "result": "One plan bot was let in by Juna, collected its tears and was then sent away for the week."
       },
       "notes": "Once a week per player, as in the game. The default setup has the rope tied at the swamp's dark hole."
     },
@@ -1847,8 +1847,8 @@
         "server/tests/blast-furnace-bot.test.cjs"
       ],
       "live": {
-        "date": "2026-12-26",
-        "result": "From Lumbridge it smelted two full loads and took out 56 runite bars, banking between them."
+        "date": "2026-12-29",
+        "result": "One plan bot from Lumbridge took out 489 runite bars, banking between loads."
       }
     },
     {

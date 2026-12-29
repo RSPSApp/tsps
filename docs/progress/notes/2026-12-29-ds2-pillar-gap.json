@@ -1,6 +1,6 @@
 {
   "item": "World, NPCs & transport/Agility shortcuts",
-  "note": "2026-12-29, branch fix/ds2-pillar-gap: the Corsair Cove Dungeon pillar shortcut (31809 at 1981,8996,1) now crosses as two recorded spot jumps (synth 2461 delay 15, delays 15/45 cycles, two ticks apart) with the spam \"You cross the gap.\" on the first jump tick, instead of the generic hops with no sound or line — base game recording rsprox 350 (rev 230) click t1363, first jump and spam t1368, second jump t1370. Verified by server/tests/agility.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-29, branch fix/ds2-pillar-gap: the Corsair Cove Dungeon pillar shortcut (31809 at 1981,8996,1) now crosses as two recorded spot jumps with the spam \"You cross the gap.\" on the first jump tick, instead of the generic hops with no sound or line. The animation (human_spot_jump 741) and synth 2461 are delayed 15 cycles; the movement delays are 30/45 cycles — separate figures, not 15/45. The recording crosses southbound (click t1363, jumps t1368/t1370) and returns northbound (click t1382, jumps t1386/t1388) with the same pattern; landings are 8994 south and 8998 north (the north end was one tile beyond the recorded tile and is corrected here). Verified by server/tests/agility.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/skills/agility/shortcuts/Builders.Agility.js",
     "server/plugins/skills/agility/shortcuts/ShortcutData.Agility.js",
@@ -21,11 +21,11 @@
             "worldActivity": "normal world 367",
             "qualifiesForTargetMode": true,
             "covered": [
-              "ds2_ogre_corsair_dungeon_shortcut (31809) at 1981,8996,1: Open click t1363; first spot jump (human_spot_jump 741, exactmove delays 30/45) with spam \"You cross the gap.\" and synth 2461 delay 15 on t1368; second jump with synth 2461 on t1370."
+              "ds2_ogre_corsair_dungeon_shortcut (31809) at 1981,8996,1: Jump-to click t1363 from the north landing (1981,8998,1); first spot jump (human_spot_jump 741 delayed 15 cycles, exactmove movement delays 30/45) with spam \"You cross the gap.\" and synth 2461 delay 15 on t1368; second jump with synth 2461 on t1370, landing (1981,8994,1). Return: Jump-to click t1382 from the south landing; same two jumps at t1386/t1388 landing back at (1981,8998,1)."
             ]
           }
         ],
-        "notes": "The pillar crosses as two sounding spot jumps with the gap line on the first."
+        "notes": "The pillar crosses as two sounding spot jumps with the gap line on the first, in both directions."
       }
     ]
   }

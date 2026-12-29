@@ -26,9 +26,10 @@
             ]
           }
         ],
-        "notes": "The delayed receipt boxes are dropped if the player has moved away or died meanwhile (ours; no recording leaves during the two or three tick wait).",
+        "notes": "The delayed receipt boxes are dropped if the player has moved away or died meanwhile, or if a newer dialogue has taken the chatbox (ours; no recording does either during the wait); the harvest sound sits one tick after the animation, as recorded. A repeat pick while already carrying the herb plays no second animation, sound or box (ours: live's patch is empty after picking, TSPS's stays pickable).",
         "uncovered": [
-          "Leaving, dying or teleporting during the planting (3 tick) or harvest/mix (2 tick) receipt wait: no recording found."
+          "Leaving, dying or teleporting during the planting (3 tick) or harvest/mix (2 tick) receipt wait: no recording found.",
+          "Opening another dialogue during the receipt wait: no recording found (the pending box is suppressed, ours)."
         ]
       }
     ]

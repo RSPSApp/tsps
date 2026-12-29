@@ -6,10 +6,16 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
  const Scenes=createQuestScenes(api,{onEnd:(p,scene)=>{if(scene.name==='wgs-interrogation')restoreInterrogation(p);}});
  const sender=p=>p.getPacketSender();
  function itemBox(p,item,text){const {DialogueChainBuilder,ItemStatementDialogue,EndDialogue}=api.core;p.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,item,text)).add(new EndDialogue(1)));}
- /** The receipt box `ticks` after the click (rsprox 1698): only for a player still on the spot, alive. */
+ /** The receipt box `ticks` after the click (rsprox 1698): only for a player still on the spot, alive, whose
+  * chatbox no newer interaction has taken in the meantime (the item transfer itself already happened). */
  function receiptLater(p,ticks,item,text){
   const at=p.getLocation().clone();
-  Scenes.later(p,ticks,()=>{if(p.isRegistered()&&p.getHitpoints()>0&&p.getLocation().equals(at))itemBox(p,item,text);});
+  Scenes.later(p,ticks,()=>{if(p.isRegistered()&&p.getHitpoints()>0&&p.getLocation().equals(at)&&!p.getDialogueManager().getCurrent?.())itemBox(p,item,text);});
+ }
+ /** A feedback sound `ticks` after the click, for a player still on the spot and alive. */
+ function soundLater(p,ticks,id,delay){
+  const at=p.getLocation().clone();
+  Scenes.later(p,ticks,()=>{if(p.isRegistered()&&p.getHitpoints()>0&&p.getLocation().equals(at))sender(p).sendSoundEffect(id,1,delay);});
  }
  const woodIntro=new WeakSet();
 function releaseWoodIntro(p,resetCamera=false){if(!woodIntro.delete(p))return;Scenes.cancel(p);try{Scenes.closeFade(p)}catch{}Scenes.controls(p,false);if(resetCamera)sender(p).sendCameraReset();}
@@ -353,9 +359,12 @@ function ambush(p){
    player.sendMessage('The herb is still growing.');
    return true;
   }
+  // Feedback only when the herb is newly granted: a repeat pick while carrying it awards nothing (give is idempotent).
+  const alreadyHeld = held(player,ENRICHED_HERB);
   if (give(player, ENRICHED_HERB)) mark(player,HERB_PICKED_ATTRIBUTE, 1);
-  // rsprox 226/1698 ticks 3427-3429: seq 10094 on the click, synth 2581 (delay 15) a tick on, the herb's box two ticks on.
-  if (held(player,ENRICHED_HERB)) {player.performAnimation(new Animation(10094));sender(player).sendSoundEffect(2581,1,15);receiptLater(player,2,ENRICHED_HERB,'You harvest the enriched snapdragon.');}
+  const granted = !alreadyHeld && held(player,ENRICHED_HERB);
+  // rsprox 226/1698 ticks 3427-3429: seq 10094 on the click, synth 2581 (delay 15) at +1, the herb's box at +2.
+  if (granted) {player.performAnimation(new Animation(10094));soundLater(player,1,2581,15);receiptLater(player,2,ENRICHED_HERB,'You harvest the enriched snapdragon.');}
   return true;
  }
  function inspect({player,objectId,definition}){objectId=definition?.id??objectId;if(!PATCHES.includes(objectId)||stage(player)<250)return false;player.sendMessage(stage(player)>=300?'The enriched snapdragon is ready to harvest.':stage(player)>=280?'The enriched snapdragon is growing.':'A specially prepared herb patch.');return true;}

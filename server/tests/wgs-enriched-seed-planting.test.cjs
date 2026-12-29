@@ -41,15 +41,46 @@ test("with a dibber, or with Otto's lesson finished, the seed is planted", async
 });
 
 const HERB = 29530, SERUM = 29532, SUPER_SERUM = 29531;
-test("harvesting the grown herb: seq 10094, synth 2581 delay 15, its box two ticks on (rsprox 226/1698 t3427-3429)", async (t) => {
+test("harvesting the grown herb: seq 10094 at click, synth 2581 delay 15 at +1, its box at +2 (rsprox 226/1698 t3427-3429)", async (t) => {
   const f = h.actor(t, { stage: 300, at: [2963, 3338, 3], items: [] });
   f.player.getPacketSender().sendVarbit(10781, 2); // Fellowship sync at stage 300: the patch shows as ready Herbs (Pick)
   await h.dispatch(f, { type: "object_option", id: PATCH, x: PATCH_AT[0], y: PATCH_AT[1], clickType: 1 });
   h.ticks(f, 3);
   assert.equal(f.player.getInventory().getAmount(HERB), 1);
-  assert.ok(f.animations.some(({ id }) => id === 10094), JSON.stringify(f.animations));
-  assert.ok(f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 2581 && args[2] === 15), JSON.stringify(f.calls));
-  assert.ok(f.said.some(({ text }) => text === "You harvest the enriched snapdragon."), JSON.stringify(f.said));
+  const anim = f.animations.find(({ id }) => id === 10094);
+  const sound = f.calls.find(({ name, args }) => name === "sendSoundEffect" && args[0] === 2581);
+  const box = f.said.find(({ text }) => text === "You harvest the enriched snapdragon.");
+  assert.ok(anim && sound && box, JSON.stringify({ animations: f.animations, calls: f.calls, said: f.said }));
+  assert.equal(sound.args[2], 15);
+  assert.equal(sound.tick - anim.tick, 1, "synth packet one tick after the sequence (t3428 vs t3427)");
+  assert.equal(box.tick - anim.tick, 2, "confirmation two ticks after the sequence (t3429)");
+});
+
+test("a repeat harvest while carrying the herb plays no second feedback and awards nothing", async (t) => {
+  const f = h.actor(t, { stage: 300, at: [2963, 3338, 3], items: [] });
+  f.player.getPacketSender().sendVarbit(10781, 2);
+  const pick = async () => {
+    await h.dispatch(f, { type: "object_option", id: PATCH, x: PATCH_AT[0], y: PATCH_AT[1], clickType: 1 });
+    h.ticks(f, 3);
+    if (h.shown(f)) await h.continueLine(f);
+  };
+  await pick();
+  await pick();
+  assert.equal(f.player.getInventory().getAmount(HERB), 1);
+  assert.equal(f.animations.filter(({ id }) => id === 10094).length, 1, JSON.stringify(f.animations));
+  assert.equal(f.calls.filter(({ name, args }) => name === "sendSoundEffect" && args[0] === 2581).length, 1, JSON.stringify(f.calls));
+  assert.equal(f.said.filter(({ text }) => text === "You harvest the enriched snapdragon.").length, 1, JSON.stringify(f.said));
+});
+
+test("a newer dialogue on the same tile suppresses the pending mix confirmation, keeping the serum", async (t) => {
+  const f = h.actor(t, { stage: 290, at: [2987, 3341, 0], items: [HERB, SERUM] });
+  await h.dispatch(f, { type: "inventory_use_on", slot: 0, itemId: HERB, target: { kind: "inventory", slot: 1, itemId: SERUM } });
+  const { DialogueChainBuilder, StatementDialogue, EndDialogue } = h.core;
+  f.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, "A newer conversation.")).add(new EndDialogue(1)));
+  h.ticks(f, 3);
+  assert.equal(f.player.getInventory().getAmount(SUPER_SERUM), 1, "the mix transfer already happened");
+  assert.equal(h.shown(f)?.text, "A newer conversation.", JSON.stringify(f.said));
+  assert.ok(!f.said.some(({ text }) => text.startsWith("You mix the enriched snapdragon")), JSON.stringify(f.said));
 });
 
 test("taking the enriched seed from Betty's counter: synth 2582 and its box (rsprox 226/1698 t2828)", async (t) => {

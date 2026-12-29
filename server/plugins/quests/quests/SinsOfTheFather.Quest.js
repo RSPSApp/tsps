@@ -1750,6 +1750,9 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
 
   function mordanChoice(player) {
     const stage = quest.getStage(player);
+    if (stage >= STAGE.COMPLETE && questComplete(player, BLOOD_MOON_KEY)) {
+      return { page: "Mordan Nikazsi", variant: "after-completion-of-the-blood-moon-rises" };
+    }
     if (stage < STAGE.DARKMEYER || stage >= STAGE.COMPLETE) return null;
     const talk = "the-branches-of-darkmeyer-infiltrating-darkmeyer-talking-to-mordan";
     if (stage < STAGE.DESMODUS_TASK) return `${talk}-before-talking-to-desmodus`;
@@ -1781,6 +1784,8 @@ module.exports = function registerSinsOfTheFatherQuest(api) {
     if (!choice) return false;
     if (choice.run) {
       choice.run(player);
+    } else if (choice.page) {
+      startTranscript(api, player, npcId, choice.page, choice.variant, undefined, event.npc);
     } else if (choice.say) {
       say(player, npcId, choice.say);
     } else if (choice.from) {

@@ -4233,6 +4233,12 @@ module.exports = function registerDesertTreasureII(api) {
       if (event.npcId === N.KASONDE && progress === 15 && event.text === "We're running out of time! I'm running out of time! Drink that potion. It should strengthen your immunity against the Strangler. Now go!")
         event.after = () => event.player.setAttribute(SERUM_DISCUSSED, true);
     }
+    // After the quest his "Very well. Good luck." sends the player to the Leviathan site's
+    // arrival (the site plugin answers), not into this chapter's copy of the Scar.
+    if (event.player && [N.CATALYTIC_GUARDIAN, N.CATALYTIC_GUARDIAN_2].includes(event.npcId)
+      && event.text === "Very well. Good luck." && stage(event.player) >= S.COMPLETE) {
+      event.after = () => api.emitCustomEvent("leviathan:guardian-arrival", { player: event.player });
+    }
     if (!inChapter(event?.player, "leviathan")) return;
     const scarNow = Number(event.player.getAttribute(SCAR_VARBIT_SENT)) || 0;
     // Persten's camp talks step dt2_scar where live does (rsprox 1703: 100942, 101564, 114774, 134437, 147720).

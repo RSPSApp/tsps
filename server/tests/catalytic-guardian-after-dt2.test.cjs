@@ -22,3 +22,11 @@ test("after Desert Treasure II the Guardian offers the ride back to the Scar", a
   assert.ok(said.includes("Catalytic Guardian: Do you wish to return to the Scar?"), said.join(" | "));
   assert.ok(said.some((line) => line.startsWith("MENU") && line.includes("Yes.")), said.join(" | "));
 });
+
+test("answering Yes. lands the player at the Leviathan site's guardian arrival", async (t) => {
+  const f = h.actor(t, { at: PLAYER_AT, stage: h.quest().completionValue, done: ["desert_treasure_ii"] });
+  const said = await h.converse(f, () => h.talk(f, h.spawn(f, GUARDIAN, NPC_AT)), ["Yes."]);
+  assert.ok(said.includes("Catalytic Guardian: Very well. Good luck."), said.join(" | "));
+  const at = f.player.getLocation();
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], [2021, 6433, 0]);
+});

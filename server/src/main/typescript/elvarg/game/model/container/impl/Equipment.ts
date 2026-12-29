@@ -137,7 +137,8 @@ export class Equipment extends ItemContainer {
         return weaponInterface != null && (
             weaponInterface == WeaponInterfaces.STAFF ||
             weaponInterface == WeaponInterfaces.ANCIENT_STAFF ||
-            weaponInterface == WeaponInterfaces.BLADED_STAFF
+            weaponInterface == WeaponInterfaces.BLADED_STAFF ||
+            weaponInterface == WeaponInterfaces.BLUE_MOON_SPEAR
         );
     }
 

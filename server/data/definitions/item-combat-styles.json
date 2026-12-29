@@ -217,6 +217,7 @@
     "TRIBRID": {"interfaceId":328,"nameLineId":355,"speed":5,"category":31,"specialBar":-1,"specialMeter":-1,"fightTypes":["TRIBRID_MELEE","TRIBRID_RANGED","TRIBRID_MAGIC"]},
     "CHINCHOMPA": {"interfaceId":4446,"nameLineId":4449,"speed":4,"category":7,"specialBar":-1,"specialMeter":-1,"fightTypes":["CHINCHOMPA_SHORT_FUSE","CHINCHOMPA_MEDIUM_FUSE","CHINCHOMPA_LONG_FUSE"]},
     "BLADED_STAFF": {"interfaceId":328,"nameLineId":355,"speed":4,"category":21,"specialBar":-1,"specialMeter":-1,"fightTypes":["BLADED_STAFF_JAB","BLADED_STAFF_SWIPE","BLADED_STAFF_FEND"]},
+    "BLUE_MOON_SPEAR": {"interfaceId":328,"nameLineId":355,"speed":4,"category":22,"specialBar":-1,"specialMeter":-1,"fightTypes":["BLADED_STAFF_JAB","BLADED_STAFF_SWIPE","BLADED_STAFF_FEND"]},
     "BULWARK": {"interfaceId":4705,"nameLineId":4708,"speed":7,"category":28,"specialBar":7699,"specialMeter":7711,"fightTypes":["BULWARK_PUMMEL","BULWARK_BLOCK"]},
     "GUN": {"interfaceId":5855,"nameLineId":5857,"speed":4,"category":8,"specialBar":-1,"specialMeter":-1,"fightTypes":["GUN_AIM_AND_FIRE","GUN_KICK"]},
     "MULTI_MELEE": {"interfaceId":2423,"nameLineId":2426,"speed":4,"category":34,"specialBar":7599,"specialMeter":7611,"fightTypes":["MULTI_MELEE_POKE","MULTI_MELEE_SLASH","MULTI_MELEE_POUND","MULTI_MELEE_BLOCK"]},

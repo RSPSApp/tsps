@@ -44,13 +44,13 @@ async function underTheJump(t, { off = false } = {}) {
   return { raid, room, shaman, second, client: clients[1], player, camera, pass };
 }
 
-test("the shake of a jump that lands on a raider ends 3 ticks after it began", async (t) => {
+test("the shake of a jump that lands on a raider ends 2 ticks after it began", async (t) => {
   const { room, shaman, player, camera, pass } = await underTheJump(t);
   assert.equal(room.jump(shaman, player), true);
   pass(10);
   const [[began, shake], [ended, again], ...more] = camera;
   assert.deepEqual([shake, again, more], [true, false, []]);
-  assert.equal(ended - began, 3);
+  assert.equal(ended - began, 2);
 });
 
 test("two jumps a tick apart: the first shake's end leaves the second going its full time", async (t) => {
@@ -60,7 +60,7 @@ test("two jumps a tick apart: the first shake's end leaves the second going its 
   assert.equal(room.jump(second, player), true);
   pass(12);
   const [[began]] = camera;
-  assert.deepEqual(camera, [[began, true], [began + 1, true], [began + 4, false]]);
+  assert.deepEqual(camera, [[began, true], [began + 1, true], [began + 3, false]]);
 });
 
 test("a raider who leaves the raid while their camera shakes is stilled outside", async (t) => {
@@ -71,7 +71,7 @@ test("a raider who leaves the raid while their camera shakes is stilled outside"
   raid.leave(player);
   pass(10);
   assert.ok(cox.Shared.onMount(player), "outside");
-  assert.ok(camera.some(([tick, shake]) => !shake && tick === began + 3), JSON.stringify(camera));
+  assert.ok(camera.some(([tick, shake]) => !shake && tick === began + 2), JSON.stringify(camera));
   assert.equal(camera.at(-1)[1], false);
 });
 
@@ -82,7 +82,7 @@ test("a raid that ends while a raider's camera shakes still stills it", async (t
   const [[began]] = camera;
   raid.destroy("empty");
   pass(10);
-  assert.ok(camera.some(([tick, shake]) => !shake && tick === began + 3), JSON.stringify(camera));
+  assert.ok(camera.some(([tick, shake]) => !shake && tick === began + 2), JSON.stringify(camera));
   assert.equal(camera.at(-1)[1], false);
 });
 

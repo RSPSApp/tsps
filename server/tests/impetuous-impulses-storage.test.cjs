@@ -29,7 +29,7 @@ before(async () => {
 
 function player({ inventory = [], weapon = null } = {}) {
   const p = new Player(null);
-  p.getSession = () => ({ sendClientPacket: () => true, write: () => true });
+  p.getSession = () => ({ sendClientPacket: () => true, write: () => true, getChannel: () => null });
   p.setUsername("elnockstorage");
   for (const [id, amount] of inventory) p.getInventory().add(new core.Item(id, amount), false);
   if (weapon) p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(weapon, 1));
@@ -62,6 +62,57 @@ function click(p, group, child, action = 1) {
 
 const varbit = (p, id) => p.getPacketSender().getVarbit(id);
 const inv = (p, id) => p.getInventory().getAmount(id);
+
+test("login restores the saved storage quantity before Exchange opens", () => {
+  for (const [child, mode] of [[11, 2], [8, 0], [9, 1], [10, 3]]) {
+    const { p } = player();
+    npcOp(p, "Exchange");
+    click(p, MAIN, child);
+    const { p: loaded, sent } = player();
+    PlayerSave.fromPlayer(p).applyToPlayer(loaded);
+    const quantities = [];
+    loaded.getSession = () => ({
+      sendClientPacket(frame) {
+        if (frame[0] === 42 && frame.readUInt16BE(1) === S.QUANTITY_VARBIT) quantities.push(frame.readInt32BE(3));
+        return true;
+      },
+      write: () => true,
+    });
+    PM.emitPlayerLogin({ player: loaded, username: loaded.getUsername(), isNewAccount: false });
+    assert.deepEqual(quantities, mode ? [mode] : []);
+    assert.equal(varbit(loaded, S.QUANTITY_VARBIT), mode);
+    assert.deepEqual(sent.subs, []);
+    assert.equal(varbit(loaded, S.BUSY_VARBIT), 0);
+    // The tackle box also writes this varbit. Exchange must still restore its own selection.
+    loaded.getPacketSender().sendVarbit(S.QUANTITY_VARBIT, (mode + 1) % 4);
+    npcOp(loaded, "Exchange");
+    assert.equal(varbit(loaded, S.QUANTITY_VARBIT), mode);
+  }
+});
+
+test("login and Exchange fall back to mode zero for a malformed saved quantity", (t) => {
+  const { p } = player();
+  p.setAttribute(S.STORAGE_ATTRIBUTE.jars, 7); // Exchange also restores the low bits of varp 2894.
+  p.setAttribute(S.QUANTITY_ATTRIBUTE, { toString: null });
+  let saved;
+  p.saveLast = () => { saved = PlayerSave.fromPlayer(p); };
+  p.onLogout();
+  assert.deepEqual(saved.attributes[S.QUANTITY_ATTRIBUTE], { toString: null });
+
+  const { p: loaded } = player();
+  saved.applyToPlayer(loaded);
+  const sender = loaded.getPacketSender();
+  const errors = t.mock.method(console, "error");
+  sender.sendConfig(2894, 2055); // All, with unrelated low bits set.
+  PM.emitPlayerLogin({ player: loaded, username: loaded.getUsername(), isNewAccount: false });
+  assert.equal(errors.mock.callCount(), 0);
+  assert.equal(sender.getVarp(2894), 7);
+
+  sender.sendConfig(2894, 2055);
+  assert.equal(npcOp(loaded, "Exchange"), true);
+  assert.equal(errors.mock.callCount(), 0);
+  assert.equal(sender.getVarp(2894), 7);
+});
 
 test("Exchange opens the storage as captured: script 917, both modals, quantity events, busy", () => {
   const { p, sent } = player();

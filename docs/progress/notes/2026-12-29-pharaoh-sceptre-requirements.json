@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Pyramid Plunder",
+  "note": "2026-12-29: Pharaoh's sceptre requires 30 Attack and 30 Magic to wield. The main entries (26945, 26948) carry that, but the nine charge-state variant entries (9044, 9046, 9048, 13074-13078, 16176) had no requirements in item-gameplay.json, so anyone could wield those forms. Verified by server/tests/pharaoh-sceptre-requirements.test.cjs through the real equip path (refused at 29 Attack or 29 Magic, equips at 30/30, for every variant). Wiki-verified (Pharaoh's sceptre page, version ids 26945/26948/26950); no RSProx capture of the numbers.",
+  "implementedIn": [
+    "server/data/definitions/item-gameplay.json",
+    "server/tests/pharaoh-sceptre-requirements.test.cjs"
+  ]
+}

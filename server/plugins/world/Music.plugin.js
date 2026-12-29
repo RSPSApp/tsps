@@ -553,9 +553,11 @@ function togglePlaylistTrack(player, track, playlist) {
   const value = Playlists.valueOf(track);
   const unlockSlot = track && slotByTrackId[track.id];
   if (value === undefined || !unlockSlot || !Progress.isUnlocked(player, canonicalTrackBySlot[unlockSlot.key])) return;
-  // Ours: a full playlist (100 tracks) takes no more, without a message.
   const result = Playlists.toggle(player, playlist, value);
-  if (result === "full") return;
+  if (result === "full") {
+    player.sendMessage(`You can't add any more tracks to playlist ${playlist} as it already contains the maximum of 100 tracks.`);
+    return;
+  }
   const change = result === "added" ? "added a track to" : "removed a track from";
   player.sendMessage(`You've ${change} playlist ${playlist}: <col=${unlockNameColour(player)}>${trackNames[track.id]}`);
 }

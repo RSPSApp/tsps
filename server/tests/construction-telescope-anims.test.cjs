@@ -1,13 +1,15 @@
 // Run after `yarn build`: node --test tests/construction-telescope-anims.test.cjs
 // Observing through a POH telescope plays human_use_telescope (3649) on the player and
-// poh_use_telescope (3650) on the telescope on the click tick, in every branch (rsprox 2804
-// rev229: above-ground click t2069 and t2864, basement click t2943 with the underground line).
+// poh_use_telescope (3650) on the telescope when the interaction executes, in every branch
+// (rsprox 2804 rev229: above-ground clicks t2069/t2864 coincide; basement click t2943 ->
+// animations t2944, underground line t2945).
 // Real engine: every plugin loaded, a real Player, a real seeded house with a study.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
+require("./helpers/isolated-plugin-runtime.cjs")("construction-telescope-anims");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");

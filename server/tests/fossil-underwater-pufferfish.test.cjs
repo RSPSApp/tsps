@@ -7,6 +7,7 @@
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const path = require("node:path");
+if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./helpers/isolated-plugin-runtime.cjs")("fossil-underwater-pufferfish");
 
 process.env.DISABLE_PLAYER_BOTS = "1";
 const { Server } = require("../dist/Server");

@@ -121,12 +121,72 @@ function sendSearched(player) {
   if (id != null) player.getPacketSender().sendVarbit(id, player.getAttribute?.(SEARCHED_ATTRIBUTE) ? 1 : 0);
 }
 
+const CHAT = (162 << 16) | 568;
+const questions = new Map();
+const covered = new WeakSet();
+
+/** One trip question at a time, including the optional inventory/storage choice. */
+function question(player, show) {
+  const sender = player.getPacketSender(), owner = {};
+  if (!sender.withChatboxOwner) return show(owner);
+  const result = sender.withChatboxOwner(owner, () => show(owner));
+  // A single available source goes straight to the flight, with no question.
+  if (sender.getChatboxOwner() !== owner) return result;
+  const here = checkpoint(player), mount = sender.getSubInterfaceAt(CHAT);
+  const box = { owner, mount, current: () => here() && sender.getChatboxOwner() === owner
+    && sender.getSubInterfaceAt(CHAT) === mount && player.getInterfaceId() < 0 };
+  questions.set(player, box);
+  Common.later(1, () => watchQuestion(player, box));
+  return result;
+}
+
+function endQuestion(player, box) {
+  if (questions.get(player) !== box) return;
+  questions.delete(player);
+  const sender = player.getPacketSender(), manager = player.getDialogueManager();
+  if (sender.getChatboxOwner() === box.owner) {
+    Common.core.MultiChatboxPrompt.forget(player);
+    // A creation menu can take this mount without updating the chatbox owner.
+    if (sender.getSubInterfaceAt(CHAT) === box.mount) sender.closeChatboxFor(box.owner);
+    else covered.add(box.owner);
+  }
+  if (manager.getOwner() === box.owner) manager.reset();
+}
+
+function watchQuestion(player, box) {
+  if (questions.get(player) !== box) return;
+  if (!box.current()) return endQuestion(player, box);
+  Common.later(1, () => watchQuestion(player, box));
+}
+
+function beforeInput(input) {
+  const { player, packet } = input, box = questions.get(player);
+  if (!box && packet?.type !== "dialogue_continue") return;
+  const sender = player.getPacketSender();
+  if (!box || box.current()) {
+    if (packet?.type === "dialogue_continue" && covered.has(sender.getChatboxOwner?.())
+        && packet.widgetId >>> 16 === sender.getChatboxGroupId()) input.handled = true;
+    return;
+  }
+  if (packet?.type === "dialogue_continue" && sender.getChatboxOwner() === box.owner
+      && packet.widgetId >>> 16 === sender.getChatboxGroupId()) input.handled = true;
+  endQuestion(player, box);
+}
+
 function say(player, npcId, text, then = null) {
   const { DialogueChainBuilder, NpcDialogue, StatementDialogue, ActionDialogue } = Common.core;
-  const chain = new DialogueChainBuilder();
-  chain.add(npcId ? new NpcDialogue(0, npcId, text) : new StatementDialogue(0, text));
-  if (then) chain.add(new ActionDialogue(1, { execute: then }));
-  player.getDialogueManager().startDialogues(chain);
+  return question(player, (owner) => {
+    const chain = new DialogueChainBuilder();
+    chain.add(npcId ? new NpcDialogue(0, npcId, text) : new StatementDialogue(0, text));
+    chain.add(new ActionDialogue(1, { execute() {
+      const box = questions.get(player);
+      if (box && box.owner !== owner) return;
+      const valid = !box || box.current();
+      if (box) endQuestion(player, box);
+      if (valid) then?.();
+    } }));
+    player.getDialogueManager().startDialogues(chain, owner);
+  });
 }
 
 function fill(text, values) {
@@ -257,14 +317,17 @@ function travel(player, from, to, npcId = null, at = tileOf(player)) {
   // player must still be where they started from.
   // Opening a route flies the balloon controls where its screens are known.
   const controls = opening && Controls.hasRoute(to);
-  const go = () => Storage.chooseSource(player, to, cost, (source) => {
-    if (!maySetOff(player, { from: at })) return;
+  const go = () => question(player, () => Storage.chooseSource(player, to, cost, (source) => {
+    if (!maySetOff(player, { from: at }) || !Common.questComplete(player)
+        || Common.opened(player, to) === opening) return;
+    if (firemaking(player) < to.level) return say(player, npcId, fill(messages.level, { level: to.level }));
     if (to.key === ENTRANA && carriesEntranaContraband(player)) return say(player, npcId, messages.entranaRefused);
     const after = refusal();
     if (after) return say(player, npcId, after);
+    if (occupiedOverlay(player)) return;
     const started = controls ? Controls.takeOff(player, to, cost, source) : fly(player, to, cost, arrived, source);
     if (!started && !flying(player)) say(player, npcId, refusal() ?? fill(messages.needLog, { type: to.logName ?? "normal" }));
-  });
+  }));
   if (controls) return say(player, null, messages.boardControls, go);
   if (to.key !== ENTRANA) return go();
   // Entrana: searched first (the assistants' transcript); the trip is checked again after it.
@@ -285,6 +348,10 @@ function travel(player, from, to, npcId = null, at = tileOf(player)) {
     searched();
   }));
   return true;
+}
+
+function occupiedOverlay(player) {
+  return Number.isInteger(player.getPacketSender().getSubInterfaceAt?.(Common.OVERLAY_ATMOSPHERE_UID)?.groupId);
 }
 
 /** The map again, flying the route: markers hidden, the balloon playing its journey (recorded). */
@@ -382,12 +449,14 @@ function fly(player, to, logs, arrived = null, source = Storage.INVENTORY) {
 /** Logging out mid-flight lands the player (the save is at the destination). */
 function logout({ player }) {
   cancelMap({ player });
+  if (questions.has(player)) endQuestion(player, questions.get(player));
   flights.get(player)?.land(true);
 }
 
 /** A server stop saves everyone without a logout: the flights land, and the map and the fade go. */
 function landEveryone() {
   pendingMaps.clear();
+  for (const [player, box] of questions) endQuestion(player, box);
   for (const player of openMaps.keys()) cancelMap({ player });
   for (const [player, flight] of [...flights]) {
     flight.land(true);
@@ -416,6 +485,7 @@ function cancelOffer({ player }) {
 }
 
 function attach(api) {
+  api.onCustomEvent("player:input", beforeInput);
   api.onCustomEvent("interface:close", cancelOffer);
   api.onCustomEvent("player:world-input", cancelOffer);
   api.persistAttribute(Common.ROUTES_ATTRIBUTE, 0);

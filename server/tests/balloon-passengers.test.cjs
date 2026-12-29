@@ -201,3 +201,126 @@ test("Use on the Entrana basket works during a walk and at range", async () => {
     assert.deepEqual(at(f), TAVERLEY);
   });
 });
+
+const STORED = "balloon-transport:stored-logs", SEARCHED = "balloon-transport:searched";
+const resume = (group) => ({ type: "dialogue_continue", widgetId: group << 16 | (group === 219 ? 1 : group === 231 ? 5 : 4),
+  childIndex: group === 219 ? 2 : -1 });
+
+async function openQuestion(f, phase) {
+  if (phase === "source") f.player.setAttribute(STORED, { logs: 2 });
+  if (phase === "search" || phase === "searched") {
+    f.player.moveTo(new h.core.Location(...TAVERLEY, 0));
+    f.npc = h.spawn(f, 4723, [2940, 3420, 0]);
+    h.ticks(f, 2);
+  }
+  if (phase === "board") f.player.getInventory().adds(1513, 3);
+  await flyOption(f);
+  const child = { source: 17, search: 16, searched: 16, board: 14, refusal: 16 }[phase];
+  await send(f, widget(MAP, child, { slot: -1, opId: 1 }));
+  if (phase === "searched") await send(f, resume(231));
+  const group = sender(f).getChatboxGroupId();
+  assert.equal(group, phase === "source" ? 219 : phase === "search" ? 231 : 229, phase);
+  return resume(group);
+}
+
+for (const phase of ["source", "search", "searched", "board", "refusal"]) {
+  test(phase + " leaves a new box or prompt alone and rejects a stale reply", async () => {
+    for (const [name, replace] of Object.entries(replacements)) await each(async (t) => {
+      const f = passenger(t), packet = await openQuestion(f, phase);
+      const check = await replace(f, sender(f));
+      h.tick(f);
+      if (name !== "dialogue") await send(f, packet);
+      await check();
+      h.ticks(f, 2);
+      assert.equal(Travel.flying(f.player), false, name);
+      assert.ok(!f.player.getAttribute(SEARCHED), name);
+      assert.equal(logs(f), 2);
+      if (phase === "source") assert.equal(f.player.getAttribute(STORED).logs, 2);
+      if (phase === "board") assert.equal(f.player.getInventory().getAmount(1513), 3);
+      if (/amount|text/.test(name)) {
+        assert.ok(sender(f).getChatboxGroupId() < 0);
+        await flyOption(f);
+        assert.equal(f.player.getInterfaceId(), MAP);
+      }
+    });
+  });
+
+  test(phase + " cannot continue after leaving the station or stopping the server", async () => {
+    for (const [name, exit] of Object.entries(exits)) await each(async (t) => {
+      const f = passenger(t), packet = await openQuestion(f, phase);
+      exit(f);
+      await send(f, packet);
+      h.ticks(f, 9);
+      assert.ok(!Travel.flying(f.player), name);
+      assert.ok(!f.player.getAttribute(SEARCHED), name);
+      if (name !== "death") assert.equal(logs(f), 2);
+      if (phase === "source") assert.equal(f.player.getAttribute(STORED).logs, 2);
+      assert.ok(!f.messages.some(({ text }) => /board the balloon and fly/.test(text)), name);
+    });
+  });
+
+  test(phase + " survives the Inventory stone with an occupied slot and can continue", async (t) => {
+    const f = passenger(t), packet = await openQuestion(f, phase);
+    const mount = sender(f).getSubInterfaceAt(CHAT);
+    assert.equal(f.player.getInventory().getItems()[0].getId(), LOG);
+    await send(f, widget(161, 62));
+    h.tick(f);
+    assert.equal(sender(f).getSubInterfaceAt(CHAT), mount);
+    await send(f, packet);
+    if (phase === "search") await send(f, resume(229));
+    if (phase === "refusal") return assert.ok(sender(f).getChatboxGroupId() < 0);
+    assert.equal(Travel.flying(f.player), true);
+    if (phase === "board") return assert.equal(f.player.getInventory().getAmount(1513), 0);
+    h.ticks(f, 8);
+    assert.deepEqual(at(f), phase === "source" ? TAVERLEY : [2808, 3354]);
+    if (phase === "source") assert.equal(f.player.getAttribute(STORED).logs, 1);
+    else assert.equal(logs(f), 1);
+  });
+}
+
+for (const phase of ["Yes", "map", "source", "search", "searched", "board", "refusal"]) {
+  test(phase + " handles player actions without a stale trip", async () => {
+    for (const key of ["a walk", "raw", "Escape", "the run orb", "the quick prayers", "an emote", "a teleport spell", "a teleport tablet"]) {
+      await each(async (t) => {
+        const f = passenger(t);
+        let stale;
+        if (phase === "Yes") await yes(f);
+        else if (phase === "map") await flyOption(f);
+        else stale = await openQuestion(f, phase);
+        equip(f);
+        const action = clicks(f)[key] ?? { type: "move", worldX: at(f)[0] + 4, worldY: at(f)[1], modifierFlags: 0 };
+        await send(f, action);
+        h.ticks(f, 2);
+        if (stale) {
+          assert.notEqual(sender(f).getChatboxGroupId(), stale.widgetId >>> 16, key);
+          await send(f, stale);
+        } else {
+          if (["Escape", "a walk", "raw"].includes(key)) assert.notEqual(f.player.getInterfaceId(), MAP, key);
+          if (f.player.getInterfaceId() === MAP) await send(f, { type: "interface_close" });
+          await pick(f);
+        }
+        h.ticks(f, 8);
+        assert.equal(logs(f), 2, key);
+        assert.ok(!f.player.getAttribute(SEARCHED), key);
+        assert.equal(Travel.flying(f.player), false, key);
+      });
+    }
+  });
+}
+
+test("The last click checks the level and the chosen log supply again", async () => {
+  for (const change of ["level", "stock", "carried"]) await each(async (t) => {
+    const f = passenger(t), reply = await openQuestion(f, "source");
+    if (change === "level") f.player.getSkillManager().setCurrentLevel(h.core.Skill.FIREMAKING, 19, false);
+    if (change === "stock") f.player.setAttribute(STORED, { logs: 0 });
+    if (change === "carried") {
+      f.player.getInventory().deleteNumber(LOG, 2);
+      reply.childIndex = 1;
+    }
+    await send(f, reply);
+    h.ticks(f, 8);
+    assert.deepEqual(at(f), ENTRANA.slice(0, 2));
+    assert.equal(logs(f), change === "carried" ? 0 : 2);
+    assert.equal(f.player.getAttribute(STORED).logs, change === "stock" ? 0 : 2);
+  });
+});

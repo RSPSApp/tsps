@@ -106,6 +106,9 @@ function openMap(player, from, npcId = null) {
   const sender = player.getPacketSender();
   sender.sendInterfaceRemoval();
   sender.sendInterface(Common.ids.map);
+  // rsprox.com cec4b21f t1480. Reset the flying map when choosing another journey.
+  sender.sendInterfaceDisplayState(Common.ids.closeButton, false);
+  sender.sendInterfaceRawModel(Common.ids.markers[Common.data.stations.indexOf(from)], Common.data.flight.balloonModel);
   openMaps.set(player, { from, npcId, at: tileOf(player) });
   return true;
 }

@@ -1285,8 +1285,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
     if (MARTIN_STORY_IDS.has(npcId)) {
       const variant = martinVariant(player);
       if (!variant) return false;
-      if (stage === STAGE_SETTLEMENT) {
-        quest.setStage(player, STAGE_ASSASSIN);
+      // Also at STAGE_ASSASSIN: a logout takes him, and Martin draws him out again.
+      if (stage === STAGE_SETTLEMENT || stage === STAGE_ASSASSIN) {
+        advance(player, STAGE_ASSASSIN);
         spawnAssassin(player, ASSASSIN_SETTLEMENT_ID, 1541, 3893);
         player.sendMessage("An assassin bursts from the ruins!");
       } else if (stage === STAGE_ASSASSIN_DEAD) {
@@ -3027,7 +3028,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
 
   function searchLizardEggs(player) {
     const stage = stageOf(player);
-    if (stage < STAGE_EGG || stage >= STAGE_EGG_TAKEN) {
+    // A lost egg can be taken again until Kaht B'alam has given his key for it.
+    const hasEgg = stage >= STAGE_EGG_TAKEN && amountOwned(player, LIZARDMAN_EGG_ITEM_ID) > 0;
+    if (stage < STAGE_EGG || stage >= STAGE_KEY || hasEgg) {
       player.sendMessage("The eggs are unremarkable.");
       return;
     }
@@ -3038,7 +3041,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
       return;
     }
     if (give(player, LIZARDMAN_EGG_ITEM_ID, 1, "You find the correct egg.")) {
-      quest.setStage(player, STAGE_EGG_TAKEN);
+      advance(player, STAGE_EGG_TAKEN);
       player.sendMessage("Take the egg to Kaht B'alam.");
     }
   }
@@ -3194,8 +3197,8 @@ module.exports = function registerAKingdomDividedQuest(api) {
       lines.push("The final note points to a shack west of fairy ring CIR, south of Mount Karuulm.");
     } else if (itemId === RESEARCH_NOTES_ITEM_ID) {
       lines.push("The note reveals Xamphur was behind the events of The Ascent of Arceuus.");
-      quest.setStage(player, STAGE_NOTES_READ);
-      player.sendMessage("Return to Fullore in the shack basement.");
+      advance(player, STAGE_NOTES_READ);
+      if (stageOf(player) < STAGE_HOUSES) player.sendMessage("Return to Fullore in the shack basement.");
     } else if (itemId === SHAYZIEN_JOURNAL_ITEM_ID) {
       lines.push("King Shayzien VII's journal links his house to Xeric.");
     } else if (itemId === DECLARATION_ITEM_ID) {
@@ -3292,8 +3295,10 @@ module.exports = function registerAKingdomDividedQuest(api) {
     const { player } = event;
     if (!player || typeof player.getAttribute !== "function") return false;
     const stage = stageOf(player);
-    if (stage < STAGE_ASSASSIN_DEAD || stage >= STAGE_COLD_KEY) return false;
-    if (stage <= STAGE_ICE) {
+    // A lost key can be had again until it has opened the panel.
+    const lostKey = stage === STAGE_COLD_KEY && amountOwned(player, COLD_KEY_ITEM_ID) === 0;
+    if (stage < STAGE_ASSASSIN_DEAD || (stage >= STAGE_COLD_KEY && !lostKey)) return false;
+    if (stage <= STAGE_ICE || lostKey) {
       // Melt the ice first, then search the melted chunks.
       if (stage < STAGE_ICE) {
         quest.setStage(player, STAGE_ICE);
@@ -3301,7 +3306,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
         return true;
       }
       if (give(player, COLD_KEY_ITEM_ID, 1, "You find a cold key inside the melted chunks.")) {
-        quest.setStage(player, STAGE_COLD_KEY);
+        advance(player, STAGE_COLD_KEY);
         player.sendMessage("Open the panel on the western wall.");
       }
       return true;

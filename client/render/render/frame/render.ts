@@ -1,3 +1,4 @@
+import { shouldShowPlayerOverheads } from "../tick2";
 import { recorder } from "../../../common/debug/FrameRecorder";
 import { GearVisualRegistry } from "../../../custom/items/GearVisualRegistry";
 import { syncSceneryDetail } from "../../SceneryPolicy";
@@ -886,7 +887,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                     const controlledId = host.osrsClient.controlledPlayerServerId | 0;
                     const controlledIdx = peHs.getIndexForServerId(controlledId);
                     playerAnchorIdx = controlledIdx !== undefined ? controlledIdx : 0;
-                    if (host.shouldRenderPlayerIndex(playerAnchorIdx)) {
+                    if (shouldShowPlayerOverheads(host, playerAnchorIdx)) {
                         const px = peHs.getX(playerAnchorIdx) | 0;
                         const py = peHs.getY(playerAnchorIdx) | 0;
                         playerWorldX = px / 128.0;
@@ -1057,7 +1058,7 @@ export function render(host: WebGLOsrsRendererHost, time: number, deltaTime: num
                 if (count > 0) {
                     for (let i = 0; i < count; i++) {
                         if (overheadPrayers.length >= overheadPrayerMaxEntries) break;
-                        if (!host.shouldRenderPlayerIndex(i)) continue;
+                        if (!shouldShowPlayerOverheads(host, i)) continue;
                         const headIconPk = pe.getHeadIconPk(i);
                         const headIconPrayer = pe.getHeadIconPrayer(i);
                         const customHeadIcons = host.osrsClient.clientPlugins.playerHeadIcons(pe.getServerIdForIndex(i) ?? -1);

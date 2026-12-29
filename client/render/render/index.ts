@@ -277,7 +277,7 @@ export { isPlayerSceneTileMarkerCandidate } from "./tick2";
 export { isNpcSceneTileMarkerCandidate } from "./tick2";
 export { getEffectiveNpcType } from "./tick2";
 export { getCombatTargetPlayerEcsIndex } from "./tick2";
-export { shouldRenderPlayerIndex } from "./tick2";
+export { shouldRenderPlayerIndex, shouldShowPlayerOverheads } from "./tick2";
 export { shouldRenderNpcOwnershipFromMap } from "./tick2";
 export { shouldRenderNpcFromMap } from "./tick2";
 export { _ecsUpdateNpcClient } from "./tick3";

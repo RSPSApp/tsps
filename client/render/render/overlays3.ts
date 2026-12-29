@@ -1,3 +1,4 @@
+import { shouldShowPlayerOverheads } from "./tick2";
 import { playerHeightOffset } from "../../game/scene/ActorHeight";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
@@ -254,7 +255,7 @@ export function appendPlayerOverheadText(host: WebGLOsrsRendererHost,
     ): void {
 
         if (output.length >= maxEntries) return;
-        if (!host.shouldRenderPlayerIndex(index)) return;
+        if (!shouldShowPlayerOverheads(host, index)) return;
         const pe = host.osrsClient.playerEcs;
         const chatState = pe.getOverheadChat(index);
         if (!chatState) return;

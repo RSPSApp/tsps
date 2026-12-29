@@ -4529,7 +4529,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) < 72 ||
       Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== CASTLE_ROOM.RANIS_PARLOUR ||
       !castleStory(player).ranisParlourEmblemPlaced || gibbous.caseItems?.includes("skull") ||
-      hasItem(player, ItemIdentifiers.ORNATE_SKULL)) return;
+      ownsAny(player, ItemIdentifiers.ORNATE_SKULL)) return;
     const manager = api.getItemOnGroundManager?.();
     if (!manager?.registerLocation) return;
     const tile = new Location(2471, 7384, 0);

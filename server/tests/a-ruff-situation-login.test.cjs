@@ -11,11 +11,61 @@ let I, core;
 
 before(async () => { ({ I, core } = await X.setup()); });
 after(h.teardown);
+const api = () => h.PM.createApi("RuffLogin");
+const bootstrap = (f) => api().emitCustomEvent("player:bootstrap-complete", { player: f.player });
+const play = (f) => X.send(f, { type: "widget_action", widgetId: (378 << 16) | 72, groupId: 378, childId: 72, buttonNum: 1, slot: -1, itemId: -1 });
+const settle = async (f) => { await Promise.resolve(); tick(f); };
+
 test("an old completed save is complete, and not rewarded again", (t) => {
   const f = actor(t), crafting = () => f.player.getSkillManager().getExperience(core.Skill.CRAFTING), before_ = crafting();
   for (const [key, value] of Object.entries({ "quest.a_ruff_situation.stage": 10, [VERSION]: 0, "quest.points": 9 })) f.player.setAttribute(key, value);
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
   assert.deepEqual([h.stage(f), f.player.getAttribute("quest.points"), crafting()], [120, 9, before_]);
+});
+
+/** Stage -> what is taken up at the login: the scene's first line, or the dog walking. */
+const recoveryTile = (stage) => ({ 40: X.COOKS, 85: X.CAMP, 95: X.RESCUE, 110: X.SHELTER })[stage];
+const RESUMED = { 40: "Grrrrr...", 85: "Look what we got 'ere.", 95: "Are you okay, little guy?" };
+for (const [stage, words] of Object.entries(RESUMED)) {
+  test(`stage ${stage}: the scene waits for the welcome screen's Play, then plays from its start`, async (t) => {
+    const f = actor(t, { stage: Number(stage), at: recoveryTile(stage) });
+    bootstrap(f);
+    await settle(f);
+    tick(f, 10);
+    assert.equal(varbit(f, X.BUSY), 0, "nothing behind the welcome screen");
+    await play(f);
+    await settle(f);
+    assert.equal(varbit(f, X.BUSY), 1);
+    await until(f, says(words));
+  });
+}
+
+test("a mobile client has no welcome screen, and a logout first leaves nothing to take up", async () => {
+  await each(async (t) => {
+    const f = actor(t, { stage: 85, at: X.CAMP, attributes: { "mobile-client": true } });
+    bootstrap(f);
+    await settle(f);
+    await until(f, says(RESUMED[85]));
+  });
+  await each(async (t) => {
+    const f = actor(t, { stage: 85, at: X.CAMP, attributes: { "mobile-client": true } });
+    bootstrap(f);
+    logout(f);
+    await Promise.resolve();
+    tick(f, 10);
+    assert.equal(varbit(f, X.BUSY), 0);
+    free(f, "logged out");
+  });
+});
+
+test("a walk goes on from its start after a login", async (t) => {
+  for (const [stage, tile, at] of [[20, [3180, 3419], X.BANK], [35, [3198, 3421], X.DEN], [80, [3129, 3441], X.GOBLINS]]) {
+    const f = actor(t, { stage, at });
+    await play(f);
+    await settle(f);
+    tick(f, 14);
+    assert.deepEqual(spot(own(f, 16504)), tile, `stage ${stage}`);
+  }
 });
 
 test("a save made between the trade and the goblins leaving finds them gone and the puppy there", async (t) => {
@@ -74,9 +124,93 @@ test("a save with a dismissed dog, half the den seen, one outlaw beaten or the u
   assert.deepEqual([15890, 15891, 15893].map((id) => varbit(den, id)), [1, 1, 0]);
   const camp = load(90, { [KEYS.killed]: 1 }, X.CAMP);
   tick(camp, 1);
+  assert.equal(h.stage(camp), 90);
   assert.deepEqual([16527, 16528].map((id) => Boolean(own(camp, id))), [false, true]);
   const hunt = load(75, { [KEYS.hunt]: true });
   assert.equal(X.relog(t, hunt).player.getAttribute(KEYS.hunt), true);
+});
+
+for (const [when, at, delayed] of [
+  ["before the rescue actors appear", X.RESCUE, false],
+  ["on logout while another dialogue delays rescue", X.RESCUE, true],
+  ["away from the rescue tile", X.CAMP, false],
+]) test(`both outlaws beaten: a save ${when} recovers at 95`, async (t) => {
+  const f = actor(t, { stage: 90, at, items: X.PUPPIES().slice(0, 2) });
+  for (const id of [16527, 16528]) {
+    if (delayed && id === 16528) X.CHATS["another dialogue"][0](f);
+    const npc = own(f, id);
+    npc.getCombat().addDamage(f.player, npc.getHitpoints());
+    X.beat(f, id);
+  }
+  if (delayed) {
+    tick(f, 5);
+    assert.equal(text(f), X.OTHER);
+    logout(f);
+  }
+  const loaded = X.relog(t, f);
+  const saved = loaded.written.attributes;
+  assert.deepEqual([saved[KEYS.stage], saved[KEYS.killed]], [90, 3]);
+  assert.equal(h.stage(loaded), 95);
+  assert.ok(!own(loaded, 16527) && !own(loaded, 16528));
+  if (delayed) loaded.player.getBank(0).open();
+  await play(loaded);
+  await settle(loaded);
+  if (delayed || at === X.CAMP) {
+    tick(loaded, 10);
+    assert.ok(!loaded.log.some(([, kind]) => kind === "fade"));
+    if (delayed) {
+      assert.ok(X.WINDOWS.bank[1](loaded));
+      loaded.player.getPacketSender().sendInterfaceRemoval();
+    } else {
+      assert.deepEqual(X.at(loaded), X.CAMP.slice(0, 2));
+      await click(loaded, 16504);
+    }
+  }
+  await until(loaded, says(RESUMED[95]));
+  await until(loaded, (it) => h.stage(it) === 105);
+  assert.deepEqual(X.PUPPIES().map((id) => pack(loaded, id)), [1, 1, 1]);
+});
+
+test("a scene that a login takes up waits for another chat or a window to go", async () => {
+  const scenes = [[40, []], [85, []], [95, []]];
+  const over = [...Object.entries(X.CHATS).map(([key, [open, group]]) => [key, open, (f) => f.player.getPacketSender().getChatboxGroupId() === group]),
+    ...Object.entries(X.WINDOWS).map(([key, [open, still]]) => [key, open, still])];
+  for (const [stage, items] of scenes) for (const [kind, show, up] of over) await each(async (t) => {
+    const f = actor(t, { stage, at: recoveryTile(stage), items, attributes: { "mobile-client": true } }), what = `stage ${stage}, ${kind}`;
+    bootstrap(f);
+    show(f); // before the scene is taken up
+    const boxes = f.boxes.length, from = f.log.length;
+    await settle(f);
+    tick(f, 10);
+    assert.ok(up(f), what);
+    assert.deepEqual([h.stage(f), f.boxes.length, f.log.slice(from).filter(([, it]) => it === "fade")], [stage, boxes, []], what);
+    f.player.getPacketSender().sendInterfaceRemoval();
+    f.player.getDialogueManager().reset();
+    f.player.setEnteredAmountAction(null);
+    tick(f, 2);
+    assert.equal(f.log.slice(from).filter(([, it]) => it === "fade").length > 0, true, `${what}: once it has gone`);
+  });
+});
+
+for (const count of [2, 3]) test(`a save at exactly stage 100 with ${count} puppies goes on from its dog`, async (t) => {
+  const f = X.relog(t, actor(t, { at: X.RESCUE, items: X.PUPPIES().slice(0, count) }), { [VERSION]: 1, [KEYS.stage]: 100 });
+  assert.equal(h.stage(f), 100);
+  const inventory = () => X.PUPPIES().map((id) => pack(f, id));
+  const expected = [1, 1, count - 2];
+  assert.deepEqual(inventory(), expected);
+  await click(f, 16504);
+  assert.equal(text(f), "Is that all of them?");
+  assert.equal(h.stage(f), 105);
+  assert.deepEqual(inventory(), expected);
+  if (count === 2) {
+    await until(f, (it) => !h.shown(it));
+    X.go(f, X.DEN);
+    await click(f, 16517, 1, 6);
+    X.go(f, X.RESCUE);
+    await click(f, 16504);
+  }
+  assert.deepEqual(inventory(), [1, 1, 1]);
+  await until(f, (it) => h.stage(it) === 110);
 });
 
 test("the two abandoned review flags survive JSON without changing the quest", (t) => {
@@ -88,3 +222,24 @@ test("the two abandoned review flags survive JSON without changing the quest", (
   assert.equal(h.stage(again), 0);
   assert.equal(varbit(again, 15911), 0);
 });
+
+for (const stage of [40, 85, 95]) {
+  test(`stage ${stage}: Play leaves a relocated save alone and a deferred scene cannot follow a move`, async () => {
+    for (const away of [true, false]) await each(async (t) => {
+      const from = actor(t, { at: away ? X.LUMBRIDGE : recoveryTile(stage), items: stage === 110 ? X.PUPPIES() : [] });
+      const f = X.relog(t, from, { [VERSION]: 1, [KEYS.stage]: stage });
+      if (!away) f.player.getBank(0).open();
+      await play(f);
+      await settle(f);
+      if (!away) {
+        f.player.moveTo(new core.Location(...X.LUMBRIDGE));
+        f.player.getPacketSender().sendInterfaceRemoval();
+      }
+      tick(f, 15);
+      assert.deepEqual(X.at(f), X.LUMBRIDGE.slice(0, 2));
+      assert.equal(h.stage(f), stage);
+      assert.equal(f.log.filter(([, kind]) => kind === "fade").length, 0);
+      free(f, "relocated");
+    });
+  });
+}

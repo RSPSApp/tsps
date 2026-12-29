@@ -18,7 +18,7 @@ Fresh route with real dog routes, three puppies and a stuffed dog crafted from d
 ## Findings
 
 - **fixed** Baraek's paid-fur dialogue gave neither fur nor payment; the fix is merged and verified live (100 → 80 coins, +1 fur). [#1238](https://github.com/RSPSApp/tsps/pull/1238)
-- **open (unconfirmed)** After the den route ended, the stray dog walked off her den tile while the player waited. She was reachable again, and her Interact then started the cook route. Not confirmed as a bug; check the den end state if a rerun shows her missing from the den.
+- **open (unconfirmed)** After the den route ended, the stray dog walked off her den tile while the player waited. She was reachable again, and her Interact then started the cook route. Not confirmed as a bug; check the den end state if a rerun shows her missing from the den. Since 2026-12-26 she is put back on it as each stage comes on.
 
 ## As recorded
 
@@ -55,12 +55,53 @@ nor 15898 set. While a pet is out they stay the pet's, for the client gives a pe
 recording has a pet out). She barks at the bank every six ticks and mutters in her den every ten. The goblins go four ticks into their dark, and the
 talk goes on two ticks after (A t2940 to t2946, B t1260 to t1266). Their puppy is picked up as its line is continued, and is in the pack a tick later.
 
-**Limits of this part.** The guided walks, other private scenes, combat, hand-in and public shelter are still main's.
-A player who leaves the talk after the third rescue is at stage 105. Clicking the dog then only gives her two reminder lines, and Talia
-starts the walk to the shelter again, so the route does not stall. The uninterrupted route test credits both kills directly.
+**The dog's walks** (den: A t2267, B t615; Cooks' Guild: A t2393, B t732; outlaws: A t2974, B t1293). From the tick her stage
+comes on she looks round every third tick. She makes her near sound twice ("Whine" to the den, "Sniff sniff" after), then
+runs a leg. At each stop, a player within 3 tiles gets the near sound and she sets off three ticks later; one further off gets
+"Arf arf!" once, and nothing on the next look. The last stop needs the player within 3 tiles too: the stage follows one tick
+later (two at the Cooks' Guild). `server/tests/helpers/a-ruff-situation-walks.cjs` has all six walks tick by tick. On the way to
+the Cooks' Guild a banker (16525) and a guard (16526) of the player's own mind her: 1, 3 and 7 ticks after her sniff at
+3182,3440, and 1 and 3 after the one at 3165,3463. The guard is by the bank at stages 15 to 30 and about it from 35 to 100, as the
+cache's NPCs 16491 and 16492 turn on the quest's varbit.
+
+**Scenes.** Ticks from the first, dark one.
+
+| Scene | Player moved | Actors | Camera | Light | First line | Recorded |
+| --- | --- | --- | --- | --- | --- | --- |
+| The first puppy | 2 | 2 | 3 | 5 | 6 | A t2521, B t860 |
+| The outlaws | 2 | 3 | 3 | 5 | 6 | A t3104, B t1423 |
+| The third puppy | 2 | 2 | 2 | 2 | 3 | A t3238, B t1525 |
+
+Busy begins at dark and ends as the player is let go. A death, teleport, forced move, another chat or a window ends the scene and lets go of the player (ours: no public
+recording leaves one); the dog at its place starts it again. "Bark bark." and "Woof woof!" in the first scene are the only two boxes of the recordings without "Click here to continue"
+(A t2533 and t2544, B t872 and t882); every other box waits for its Continue.
+
+A puppy is in the pack two ticks after its line closes; it is dark two ticks later and the real map comes two after that.
+From the third puppy the player is put at 3136,3475 (A t3257, B t1544) and takes a step north to 3136,3476 with "Is that all of them?" (A t3259, B t1547).
+
+**Where the recordings differ: the light.** After the real map the light, and the line with it, comes two ticks on in A and three in B:
+
+| After | Real map | Client has built it | Light |
+| --- | --- | --- | --- |
+| the first puppy | A t2585, B t922 | A t2587, B t924 | A t2587, B t925 |
+| the third puppy | A t3257, B t1544 | A t3259, B t1546 | A t3259, B t1547 |
+
+So a puppy's next line is six ticks after it is in the pack in A and seven in B. Both clients report their map at +2. The reason for the extra tick in B is unknown. The server keeps a fixed +2 fallback and reads no map completion event.
+
+**Scene transitions still missing.** At A2523/B862 the server omits five zero-valued camera-shake channels, the player headbar removal and the player sequence reset. The headbar removal and sequence reset also differ on return at A2585/B922.
+At A3107/3240 and B1426/1527 the server omits five zero-valued camera-shake channels, player headbar removals and sequence resets. The headbar removal and sequence reset also differ on return at A3257/B1544.
+Part 3 starts at the combat handoff (A3164–3165/B1483–1484). Live brings back dog 16530 and puppy 16533. The dog steps north, growls, plays sequence 4776 and synth 12127 and engages outlaw 16528. Here the private cast disappears, dog 16504 returns to camp and only the two fighters spawn at the encounter. Combat, the final hand-in and the shelter remain separate.
+
+**Limits of this part.** Combat, the shelter's scene with the hand-in, and the public shelter are not as recorded yet. In the shelter's scene another
+chat or a window opened by the server can still hold the player until a relog.
+A player who leaves the talk after the third rescue is at stage 105: the dog tells it again when she is clicked, and Talia starts the shelter's scene.
+The uninterrupted route test credits both kills directly.
 The goblin waiting spot (15898), waiting puppies at 45 and 100, the Varrock limit, ordinary bank dog 16494 and cat equipment dialogue remain open.
 The second outlaw has 13 HP in osrsreboxed-db instead of the recorded 20 (A3193, B1505).
 The generated dialogue also inherits the spelling “apprencticeship”. Both data corrections belong in osrsreboxed-db.
+
+The player faces west on entry (A3106/B1425), north at combat (A3164/B1483) and west on rescue return (A3257/B1544).
+A login takes up the first, outlaws' and rescue scenes only on their staging or route tiles. Elsewhere the player goes back to the dog.
 
 **Ours, with no public recording:**
 
@@ -72,6 +113,13 @@ The generated dialogue also inherits the spelling “apprencticeship”. Both da
 - A dismissed dog waits in her den with varbit 15897 set: the name (`dogq_stray_follower`) and the cache's NPC 16503 suggest it.
 - At stage 66 the goblins resume after the gift. Before the fourth tick of the fade, interruption leaves the gift resumable. Once the goblins have left, the puppy is available.
   A replacement fade retains its own mount. The delayed pickup checks the talk again before granting the puppy.
+- How often she barks for a player who stays away: every 12 ticks.
+- A full pack: the puppy stays, and the scene plays again.
+- A save at exactly stage 100, which normal play does not write (100 and 105 are set together): the dog takes it on to 105 when she is clicked.
+- A pet picked up while the dog follows: varps 447 and 448 stay at -1 until the next stage change names her again, as before this change. She can still be clicked.
+
+**Not sent:** clientscripts 5931 and 4871.
+The scenes play on the real map's tiles, in an area of the player's own, where live plays them in a copy of the map.
 
 ## Runs
 

@@ -241,6 +241,20 @@ test("after the full moon key breaks, the secret-room door still unlocks plainly
   assert.equal(f.messages.at(-1).text, "You unlock the door.");
 });
 
+test("a castle portal sounds 3952, then teleports with spotanim 3808 and no fade (Blood_moon_rises_p1 t5049-5052)", async (t) => {
+  const door = doorAt(2450, 7372);
+  assert.equal(door.id, 61771);
+  const f = inCastle(t, { room: door.from, floor: door.fromFloor, tile: door.front, story: { gibbousGuestPortalOpened: true } });
+  login(f); // syncs the teleporter varbit (15532) so the multiloc resolves to the active Teleporter
+  const graphics = [];
+  const performGraphic = f.player.performGraphic.bind(f.player);
+  f.player.performGraphic = (graphic) => { graphics.push(graphic.getId()); return performGraphic(graphic); };
+  await click(f, door);
+  assert.equal(at(f), door.landing.join());
+  assert.ok(f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 3952), JSON.stringify(f.calls.filter((c) => c.name === "sendSoundEffect")));
+  assert.ok(graphics.includes(3808), JSON.stringify(graphics));
+});
+
 test("the prisoners' scene leaves the player where the gibbous key can be picked up", () => {
   const cells = reach([2570, 7395, 0]); // rsprox 4288 tick 6531; the key was picked up from 2573,7396
   assert.ok(cells.has("2573,7396,0"));

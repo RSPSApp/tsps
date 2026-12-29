@@ -7969,20 +7969,45 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       player.setAttribute(CASTLE_UNLOCKED_PASSAGES_ATTRIBUTE,
         [...unlockedPassages, `${transition.id}:${x},${y},${z}:${transition.from}->${transition.to}`]);
     }
-    player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
-    player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor);
-    syncCastleRoom(player, transition.facing);
-    player.moveTo(new Location(...transition.landing));
-    syncCastleActors(player);
-    if (transition.to === CASTLE_ROOM.SECRET_ROOM) syncCastleBookKey(player);
-    // First entry to the throne room sets castle_drakan_worldmap_notification and shows the hint box
-    // (rsprox 4288 tick 3178, p1 tick 3504, both on the dining-to-throne door).
-    if (transition.to === CASTLE_ROOM.THRONE && !castleStory(player).worldmapHintShown &&
-      (Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) || 70) < 76) {
-      player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...castleStory(player), worldmapHintShown: true });
-      player.getPacketSender().sendVarbit(15566, 1);
-      boxes.box(player, "While exploring Castle Drakan, you can use your world map to track where you've been and what you've done.");
+    const afterMove = () => {
+      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
+      player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor);
+      syncCastleRoom(player, transition.facing);
+      syncCastleActors(player);
+      if (transition.to === CASTLE_ROOM.SECRET_ROOM) syncCastleBookKey(player);
+      // First entry to the throne room sets castle_drakan_worldmap_notification and shows the hint box
+      // (rsprox 4288 tick 3178, p1 tick 3504, both on the dining-to-throne door).
+      if (transition.to === CASTLE_ROOM.THRONE && !castleStory(player).worldmapHintShown &&
+        (Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) || 70) < 76) {
+        player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...castleStory(player), worldmapHintShown: true });
+        player.getPacketSender().sendVarbit(15566, 1);
+        boxes.box(player, "While exploring Castle Drakan, you can use your world map to track where you've been and what you've done.");
+      }
+    };
+    // The castle portals depart with no fade: synth 3952 a tick after arrival, then through with the
+    // blood teleport spotanim (Blood_moon_rises_p1 ticks 5049-5052 and 5801-5803). One moved away or
+    // dead meanwhile is not taken through (ours; no recording leaves mid-departure).
+    if ([61771, 61772, 61773].includes(transition.id)) {
+      const start = player.getLocation().clone();
+      const movement = player.getMovementQueue();
+      let aborted = false;
+      const gone = () => !player.getLocation().equals(start) || player.getHitpoints() <= 0;
+      movement.reset().setBlockMovement(true);
+      Scenes.later(player, 1, () => {
+        if (gone()) { aborted = true; movement.setBlockMovement(false); return; }
+        player.getPacketSender().sendSoundEffect(3952, 1, 0);
+      });
+      Scenes.later(player, 2, () => {
+        movement.setBlockMovement(false);
+        if (aborted || gone()) return;
+        player.moveTo(new Location(...transition.landing));
+        player.performGraphic(new Graphic(3808));
+        afterMove();
+      });
+      return;
     }
+    player.moveTo(new Location(...transition.landing));
+    afterMove();
   }
 
   /** A moon key tried in the solid door: it does not fit, and the door is solid (rsprox 4288 line 144478). */

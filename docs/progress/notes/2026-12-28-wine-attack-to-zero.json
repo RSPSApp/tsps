@@ -5,5 +5,28 @@
     "server/plugins/items/Food.plugin.js",
     "server/plugins/items/data/food.json",
     "server/tests/food-effects.test.cjs"
-  ]
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-effects-and-expiry",
+        "rsprox": [
+          {
+            "id": "227/910392",
+            "visibility": "local",
+            "revision": 227,
+            "captureDate": null,
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "A jug of wine takes Attack from 1 to 0 (t692)."
+            ]
+          }
+        ],
+        "uncovered": [
+          "The wine's drain to 0 on a normal world, and any recording of the half full wine jug or the bottle of wine: not cited."
+        ]
+      }
+    ]
+  }
 }

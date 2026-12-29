@@ -41,6 +41,25 @@ test("post-quest Tobias quotes the gloves price to a player wearing Karamja glov
   assert.ok(lines.some((line) => line.includes("for 15 coins")), JSON.stringify(lines));
 });
 
+async function bookWithGloves(t, destination) {
+  const f = h.actor(t, { at: PLAYER_TILE, stage: STAGE_COMPLETE });
+  f.player.getEquipment().setItem(h.core.Equipment.HANDS_SLOT, new h.core.Item(13103, 1)); // Karamja gloves 4
+  f.player.getInventory().add(new h.core.Item(995, 100)); // 100 coins
+  const npc = h.spawn(f, SPAWN, DOCK_TILE);
+  const acts = h.core.NpcDefinition?.forId?.(npc.getContentId?.(f.player) ?? SPAWN)?.getActions?.();
+  const click = (acts?.indexOf("Talk-to") ?? 0) + 1;
+  await h.converse(f, () => h.talk(f, npc, click), ["Yes please.", destination]);
+  return f.player.getInventory().getAmount(995);
+}
+
+test("booking to the Pandemonium in gloves charges the quoted 30, not the Musa 15", async (t) => {
+  assert.equal(await bookWithGloves(t, "I'd like to go to the Pandemonium."), 70);
+});
+
+test("booking to Musa Point in gloves charges the quoted 15", async (t) => {
+  assert.equal(await bookWithGloves(t, "I'd like to go to Musa Point."), 85);
+});
+
 test("control: before the quest Tobias still makes the pre-quest trip offer", async (t) => {
   const lines = await talk(t, 0);
   assert.ok(lines.some((line) => line.includes("go on a trip to Karamja?")), JSON.stringify(lines));

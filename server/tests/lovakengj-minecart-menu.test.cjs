@@ -11,7 +11,7 @@ const cart = { type: "object_option", id: 28835, x: 1218, y: 3738, clickType: 1 
 before(async () => {
   h.key = "the_forsaken_tower";
   h.tick = h.worldTick;
-  await h.setup([[1218, 3738], [1590, 3621]], { definitions: true });
+  await h.setup([[1218, 3738], [1590, 3621], [1415, 3578]], { definitions: true });
 });
 after(() => h.teardown());
 
@@ -59,6 +59,7 @@ for (const free of [false, true]) test("Lovakengj Travel shows " + (free ? "Free
   await f.connection.dispatch([pick(12), pick(0)]);
   h.ticks(f, 6);
   assert.notEqual(f.player.getInterfaceId(), MENU);
+  assert.equal(f.player.getPacketSender().getVarbit(12393), 0);
   assert.ok(f.player.getLocation().equals(at));
   assert.equal(f.player.getInventory().getAmount(COINS), 40);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
@@ -136,7 +137,7 @@ for (const cover of ["creation", "direct", "modal 0", "modal 3", "dialogue", "sa
     if (cover !== "same tile") assert.ok(mount);
     h.tick(f);
     await stale(f);
-    assert.equal(sender.getSubInterfaceAt(target), mount);
+    assert.equal(sender.getSubInterfaceAt(target), cover === "same tile" ? undefined : mount);
     if (cover === "creation") assert.ok(p.getCreationMenu());
     p.closeInterruptibleInterfaces();
     await retry(f);
@@ -260,4 +261,281 @@ test("a failed shutdown flush retires unpaid and paid trips at every step", asyn
     h.ticks(f, 7);
     assert.ok(landed(p));
   }
+});
+
+const fadeFrame = args => protocol.encodeWidgetOpenSub(FADE, 174, 1, { postScripts: [{ scriptId: 948, args }] });
+const clear = protocol.encodeWidgetRunScript(2249, [(303 << 16) | 1]);
+const hide = protocol.encodeWidgetSetHidden((303 << 16) | 5, true);
+const text = protocol.encodeWidgetSetText((174 << 16) | 4, "");
+const sound = protocol.encodeSound(1112, { loops: 1, delay: 5 });
+const busy = value => protocol.encodeVarbit(BUSY, value);
+const sent = (f, packet) => f.frames.filter(frame => frame.equals(packet)).length;
+
+// f50eb361 t9997-10009, fbaa54ea t44-55, 8292afa5 t114-123 and 9405d683 t6378-90.
+for (const free of [false, true]) test("recorded " + (free ? "free" : "paid") + " ride packets by tick", async t => {
+  const f = traveller(t, free, start), p = f.player;
+  await open(f, cart);
+  assert.equal(sent(f, busy(1)), 0);
+  h.tick(f);
+  assert.equal(sent(f, busy(1)), 1);
+  const expected = [
+    [protocol.encodeRunClientScript(2158), text, fadeFrame([0, 255, 0, 0, 50]), hide, clear, protocol.encodeWidgetCloseSub(MAIN)],
+    [protocol.encodeVarbit(6719, 2)], [sound], [],
+    [protocol.encodeVarbit(6719, 0), busy(0), text, fadeFrame([0, 0, 0, 255, 50]), hide, clear],
+    [], [protocol.encodeWidgetCloseSub(FADE)], [],
+  ];
+  const relevant = [...expected.flat(), busy(1)];
+  for (const [tick, packets] of expected.entries()) {
+    f.frames.length = 0;
+    if (!tick) await select(f, pick(0));
+    else h.tick(f);
+    assert.deepEqual(f.frames.filter(frame => relevant.some(packet => frame.equals(packet))), packets, "tick +" + tick);
+    assert.equal(landed(p), tick >= 3);
+    assert.equal(p.getPacketSender().getVarbit(BUSY), Number(tick < 4));
+    assert.equal(overlay(p)?.groupId, tick < 6 ? 174 : undefined);
+  }
+});
+
+test("prior and replacement fades and boss bars survive both transitions", async t => {
+  for (const layer of ["fade", "boss"]) for (const offset of [-1, 0, 3, 4]) {
+    const f = traveller(t, true, start), p = f.player, out = p.getPacketSender();
+    let mount;
+    function replace() {
+      if (layer === "fade") mount = out.mountSubInterface(FADE, 174, 1);
+      else h.PM.emitCustomEvent("boss-hud:show", { player: p, npcId: 100, current: 10, maximum: 20 });
+    }
+    if (offset < 0) replace();
+    await board(f);
+    if (offset >= 0) {
+      h.ticks(f, offset);
+      replace();
+      f.frames.length = 0;
+    }
+    h.ticks(f, 7);
+    assert.ok(landed(p));
+    assert.equal(sent(f, clear), 0);
+    assert.equal(sent(f, hide), 0);
+    if (mount) {
+      assert.equal(overlay(p), mount);
+      assert.equal(sent(f, text), 0);
+    } else {
+      f.frames.length = 0;
+      h.PM.emitCustomEvent("boss-hud:reopen", { player: p });
+      const open = protocol.encodeWidgetRunScript(2376, [0, 2, 4, 5, 8, 10, 21, 14, 15, 16, 9, 6, 7, 12, 19, 20, 17, 18, 3]
+        .map(child => (303 << 16) | child));
+      assert.equal(sent(f, open), 1);
+    }
+  }
+});
+
+const runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
+for (const arrival of [false, true]) {
+  test("a later movement hold " + (arrival ? "on ANCIENT arrival" : "at +3") + " settles busy once", async t => {
+    for (const busyVarbit of [false, true]) {
+      const f = traveller(t, false, start), p = f.player;
+      await board(f);
+      h.ticks(f, arrival ? 1 : 3);
+      f.frames.length = 0;
+      const run = () => runner.run({ player: p }, [{ wait: 10 }], { busyVarbit });
+      if (arrival) h.core.TeleportHandler.teleport(p, away(), h.core.TeleportType.ANCIENT, false, run);
+      else run();
+      h.ticks(f, 8);
+      assert.ok(runner.isBusy(p));
+      assert.equal(sent(f, busy(0)), 0);
+      assert.equal(p.getPacketSender().getVarbit(BUSY), 1);
+      h.ticks(f, 12);
+      assert.ok(!runner.isBusy(p));
+      assert.equal(sent(f, busy(0)), 1);
+      assert.equal(p.getPacketSender().getVarbit(BUSY), 0);
+    }
+  });
+}
+
+test("a busy bank, modal, setting or packed write keeps its own lifetime", async t => {
+  for (const kind of ["bank", "modal", "setting", "packed"]) {
+    const f = traveller(t, false, start), p = f.player, out = p.getPacketSender();
+    await board(f);
+    h.tick(f);
+    f.frames.length = 0;
+    if (kind === "bank") p.getBank(0).open();
+    if (kind === "modal") out.setBusyModal(true);
+    if (kind === "setting") h.PM.emitCustomEvent("settings:setting-clicked", { player: p, settingId: 389, handled: false });
+    if (kind === "packed") out.sendConfig(3077, 1 << 16);
+    h.ticks(f, 7);
+    assert.ok(landed(p), kind);
+    assert.equal(sent(f, busy(0)), 0, kind);
+    assert.equal(out.getVarbit(BUSY), 1);
+    if (kind === "bank") assert.equal(p.getInterfaceId(), 12);
+    if (kind === "setting") {
+      await select(f, { type: "dialogue_amount", amount: 37 });
+      assert.equal(out.getVarbit(11031), 37);
+      assert.equal(out.getVarbit(BUSY), 0);
+    }
+  }
+});
+
+const button = (groupId, childId) => ({ type: "widget_action", groupId, childId, widgetId: (groupId << 16) | childId, buttonNum: 1 });
+test("side actions, repeat Travel, Escape and walking leave the paid trip intact", async t => {
+  const orb = h.core.CacheDefinitions.getComponentId("orbs:prayerbutton");
+  for (const packet of [button(161, 62), button(541, 9), button(orb >>> 16, orb & 65535), { type: "emote", index: 0 },
+    cart, { type: "interface_close" }, { type: "move", worldX: 1218, worldY: 3736, modifierFlags: 0 }]) {
+    const f = traveller(t, false, start), p = f.player;
+    await board(f);
+    assert.equal(p.getInventory().get(0).getId(), COINS);
+    await select(f, packet);
+    h.tick(f);
+    assert.equal(overlay(p)?.groupId, 174);
+    assert.equal(p.getPacketSender().getVarbit(BUSY), 1);
+    h.ticks(f, 7);
+    assert.ok(landed(p), packet.type);
+    assert.equal(p.getInventory().getAmount(COINS), 20);
+    assert.equal(p.getPacketSender().getVarbit(BUSY), 0);
+  }
+});
+
+test("unwatched menu lifetime works without a mounted main", async t => {
+  const f = traveller(t, false, start), p = f.player;
+  p.setPlayerBot(true);
+  assert.ok(p.isUnwatchedBot());
+  await open(f, cart);
+  assert.equal(p.getPacketSender().getSubInterfaceAt(MAIN), undefined);
+  p.setInterfaceId(-1);
+  p.setInterfaceId(MENU);
+  await stale(f);
+  await board(f);
+  h.ticks(f, 7);
+  assert.ok(landed(p));
+  assert.equal(p.getPacketSender().getVarbit(BUSY), 0);
+});
+
+test("a same-turn chat reply during the ride still reaches its own prompt", async t => {
+  for (const amount of [false, true]) {
+    const f = traveller(t, false, start), p = f.player, out = p.getPacketSender();
+    await board(f);
+    const replies = [], action = { execute(...args) { replies.push(args); } };
+    if (amount) {
+      p.setEnteredAmountAction(action);
+      out.sendEnterAmountPrompt("How many?");
+    } else {
+      p.setEnteredSyntaxAction(action);
+      out.sendEnterInputPrompt("Name?");
+    }
+    await select(f, amount ? { type: "dialogue_amount", amount: 4 } : { type: "dialogue_input", value: "test" }, pick(0));
+    h.ticks(f, 7);
+    assert.equal(replies.length, 1);
+    assert.ok(replies[0].includes(amount ? 4 : "test"));
+    assert.ok(landed(p));
+    assert.equal(p.getInventory().getAmount(COINS), 20);
+  }
+});
+
+test("a chatbox mount on 162:568 retires an unpaid list even with overlay type", async t => {
+  const f = traveller(t, false, start), out = f.player.getPacketSender();
+  await open(f, cart);
+  h.tick(f);
+  const cover = out.mountSubInterface(CHAT, 270, 1);
+  await stale(f);
+  assert.equal(out.getSubInterfaceAt(CHAT), cover);
+  assert.equal(out.getVarbit(BUSY), 0);
+});
+
+test("an unset extra health bar is initialised, an active one is preserved", async t => {
+  for (const state of [-1, 1]) {
+    const f = traveller(t, false, start), out = f.player.getPacketSender();
+    out.sendConfig(5991, state);
+    await board(f);
+    h.ticks(f, 7);
+    assert.equal(out.getVarp(5991), state === 1 ? 1 : 0);
+    assert.equal(sent(f, clear), state === 1 ? 0 : 2);
+  }
+});
+
+for (const kind of ["early hold", "late hold", "same", "forced", "walk back"]) {
+  test("without a reply Travel retires after " + kind + " and permits a fresh trip", async t => {
+    const f = traveller(t, false, start), p = f.player, out = p.getPacketSender();
+    await open(f, cart);
+    if (kind !== "early hold") h.tick(f);
+    if (kind.endsWith("hold")) runner.run({ player: p }, [{ wait: 4 }], { busyVarbit: false });
+    else if (kind === "walk back") p.getMovementQueue().addFirstStep(new h.core.Location(1218, 3736, 0));
+    else exits[kind](p);
+    h.ticks(f, 2);
+    assert.equal(out.getSubInterfaceAt(MAIN), undefined);
+    assert.notEqual(p.getInterfaceId(), MENU);
+    if (kind.endsWith("hold")) {
+      assert.ok(runner.isBusy(p));
+      assert.equal(out.getVarbit(BUSY), Number(kind === "late hold"));
+    }
+    if (kind === "walk back") {
+      assert.equal(p.getLocation().getY(), 3736);
+      p.getMovementQueue().addFirstStep(new h.core.Location(...start));
+    }
+    h.ticks(f, 10);
+    assert.equal(out.getVarbit(BUSY), 0);
+    if (kind === "forced") p.moveTo(new h.core.Location(...start));
+    await stale(f);
+    await retry(f);
+  });
+}
+
+test("a hold released between ticks still invalidates the pick", async t => {
+  const f = traveller(t, false, start), movement = f.player.getMovementQueue();
+  await open(f, cart);
+  h.tick(f);
+  movement.setBlockMovement(true);
+  movement.setBlockMovement(false);
+  await stale(f);
+  await retry(f);
+});
+
+const restoreChat = protocol.encodeRunClientScript(2158), closeList = protocol.encodeWidgetCloseSub(MAIN);
+// 68af9cfd, normal world 662, revision 241, t6174-77 and t6205-08.
+for (const end of ["continue", "walk", "replacement", "direct close", "later writer"]) {
+  test("same-station refusal owns busy until " + end, async t => {
+    const f = traveller(t, false, [1416, 3578, 0]), p = f.player, out = p.getPacketSender();
+    const npc = h.spawn(f, 12707, [1415, 3578, 0]);
+    await open(f, { type: "npc_option", index: npc.getIndex(), clickType: 3 });
+    h.tick(f);
+    assert.equal(sent(f, busy(1)), 1);
+    f.frames.length = 0;
+    await select(f, pick(11));
+    h.ticks(f, 2);
+    assert.equal(out.getSubInterfaceAt(CHAT)?.groupId, 231);
+    const expected = [restoreChat, protocol.encodeWidgetOpenSub(CHAT, 231, 0), closeList];
+    assert.deepEqual(f.frames.filter(frame => expected.some(packet => frame.equals(packet))), expected);
+    assert.equal(sent(f, busy(0)), 0);
+    assert.equal(out.getVarbit(BUSY), 1);
+    assert.equal(overlay(p), undefined);
+    assert.equal(p.getInventory().getAmount(COINS), 40);
+    if (end === "later writer") out.sendVarbit(BUSY, 1);
+    if (end === "walk") await select(f, { type: "move", worldX: 1417, worldY: 3578, modifierFlags: 0 });
+    else if (end === "direct close") out.closeSubInterfaceMount(out.getSubInterfaceAt(CHAT));
+    else if (end === "replacement") out.mountSubInterface(CHAT, 231, 0);
+    else await select(f, { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 });
+    h.ticks(f, 2);
+    assert.equal(sent(f, busy(0)), Number(end !== "later writer"));
+    assert.equal(out.getVarbit(BUSY), Number(end === "later writer"));
+    assert.equal(out.getSubInterfaceAt(CHAT)?.groupId, end === "replacement" ? 231 : undefined);
+  });
+}
+
+// 4bbd86b7, normal world 343, revision 243, t9430-36.
+for (const free of [false, true]) test("Inventory drink restores chat once, free=" + free, async t => {
+  const f = traveller(t, free, start), p = f.player, out = p.getPacketSender();
+  p.getInventory().set(18, new h.core.Item(12625, 1));
+  await open(f, cart);
+  h.ticks(f, 4);
+  await select(f, button(161, 62));
+  h.ticks(f, 2);
+  assert.equal(out.getSubInterfaceAt(MAIN)?.groupId, MENU);
+  assert.equal(out.getVarbit(BUSY), 1);
+  assert.equal(sent(f, restoreChat), 0);
+  f.frames.length = 0;
+  await select(f, { ...button(149, 0), buttonNum: 2, slot: 18, itemId: 12625 });
+  h.tick(f);
+  assert.equal(p.getInventory().get(18).getId(), 12627);
+  assert.equal(out.getSubInterfaceAt(MAIN), undefined);
+  assert.equal(out.getVarbit(BUSY), 0);
+  const expected = [busy(0), closeList, restoreChat];
+  assert.deepEqual(f.frames.filter(frame => expected.some(packet => frame.equals(packet))), expected);
+  await stale(f);
 });

@@ -65,7 +65,7 @@ function fakePlayer(x = 1519, y = 3732, coins = 100) {
     sendMessage: (m) => player.messages.push(m),
     getInterfaceId: () => player.interface,
     setInterfaceId: (id) => { player.interface = id; },
-    getMovementQueue: () => ({ setBlockMovement: (b) => { player.blocked = b; }, reset() {} }),
+    getMovementQueue: () => ({ isMovementBlocked: () => player.blocked, setBlockMovement: (b) => { player.blocked = b; }, reset() {} }),
     getDialogueManager: () => ({ startDialogues: (chain) => player.dialogues.push(chain) }),
     getPacketSender: () => ({
       // This legacy mock models main-slot occupancy; native lifetime identity is checked in npc-services-room.
@@ -77,6 +77,7 @@ function fakePlayer(x = 1519, y = 3732, coins = 100) {
         mount = { targetUid: (161 << 16) | 16, groupId: id, type: 0 };
       },
       sendClientScript: (...args) => player.scripts.push(args),
+      sendSoundEffect() {}, sendString() {}, getVarp: () => 0, getVarbit: () => 0, sendVarbit() {}, getBusyWrites: () => 1, isBusyModal: () => false,
       sendInterfaceFlagsRange() {}, sendSubInterface() {}, closeSubInterface() {},
       mountSubInterface: (targetUid, groupId) => (mount = { targetUid, groupId }),
     }),

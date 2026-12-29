@@ -11,7 +11,7 @@
  * The six conductors the generated spawns lack (the stations added in 2024) are placed here.
  */
 const Common = require("./Common.LovakengjMinecarts");
-const { OVERLAY_ATMOSPHERE_UID, sceneLayers } = require("../AtmosphereOverlay");
+const { OVERLAY_ATMOSPHERE_UID, sceneLayers, holds } = require("../AtmosphereOverlay");
 const { isThere, maySetOff, talkMaySetOff, tileOf } = require("../LastClick");
 
 const MAIN_MODAL_TARGET_UID = (161 << 16) | 16;
@@ -23,12 +23,21 @@ const MENU_OPTIONS_CHILD = 3;
 const PAUSE_BUTTON_EVENTS = 1;
 const OPEN_ACTION = /Lovakengj Minecart Network interface opens/i;
 const COINS = 995;
+const BUSY = 12393;
+const MINIMAP_STATE = 6719, MINIMAP_OFF = 2;
+const CART_SOUND = 1112, CART_DELAY = 5;
+const RESTORE_CHAT = 2158;
+const SOUND_TICK = 2, RETURN_TICK = 4, CLOSE_TICK = 6;
 
 const FADE_OVERLAY = 174;
+const FADE_MESSAGE = (FADE_OVERLAY << 16) | 4;
+const BOSS_BAR = 12401, HEALTH_MAXIMUM = 6100, EXTRA_BAR = 5991;
 const FADE_SCRIPT = 948;
 const FADE_CYCLES = 50;
 
 const pendingMenus = new WeakMap();
+const refusals = new WeakMap();
+const deferredMenus = new WeakMap();
 /** Players mid-ride: one ride at a time, whatever else they click meanwhile. */
 const riding = new WeakMap();
 const AFTER_QUEST = "standard-dialogue-after-completing-the-forsaken-tower";
@@ -55,6 +64,7 @@ function answerCondition({ player, npcId, npc, text }) {
 }
 
 function openMenu(player, from) {
+  deferredMenus.delete(player);
   if (riding.has(player)) return;
   const labels = Common.data.stations.map((station) => station.label);
   // Both recorded menus have these rows. Cancel has no station, so a pick just closes the list.
@@ -67,12 +77,35 @@ function openMenu(player, from) {
   sender.sendInterface(menu);
   sender.sendClientScript(MENU_SCRIPT, "Minecart rides: " + price, labels.join("|"), 1);
   sender.sendInterfaceFlagsRange((menu << 16) | MENU_OPTIONS_CHILD, 0, MENU_LAST_INDEX, PAUSE_BUTTON_EVENTS, 0);
-  pendingMenus.set(player, {
+  const pending = {
+    generation: player.getMovementQueue().getBlockMovementGeneration?.(),
     from, at: tileOf(player), serial: player.getTeleportSerial?.(),
     mainOpens: player.getInterfaceOpens?.(), starts: player.getTeleportStarts?.(),
     mount: sender.getSubInterfaceAt(MAIN_MODAL_TARGET_UID),
     opens: sender.getInterruptibleInterfaceOpens?.(),
-  });
+  };
+  pendingMenus.set(player, pending);
+  const { Task, TaskManager } = Common.core;
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(1, pending, false); }
+    execute() {
+      // A direct sub-interface close need not emit interface:closed.
+      if (refusals.get(player) === pending) {
+        if (player.getPacketSender().getSubInterfaceAt(CHATBOX_TARGET_UID) === pending.chat && !unavailable(player)) return;
+        endRefusal(player);
+        return this.stop();
+      }
+      if (pendingMenus.get(player) !== pending) return this.stop();
+      if (invalidMenu(player, pending)) {
+        retire(player, pending);
+        return this.stop();
+      }
+      if (!pending.checked) {
+        pending.checked = true;
+        claimBusy(player, pending);
+      }
+    }
+  })());
 }
 
 /** A line from a station's conductor (their transcript variant, or one line). */
@@ -93,11 +126,54 @@ function refuseFare(player, from) {
   else player.sendMessage(Common.data.messages.fare);
 }
 
+// Menu and ride share a single write. Never adopt a pre-existing 1.
+function claimBusy(player, owner) {
+  const sender = player.getPacketSender();
+  if (owner.write == null && sender.getVarbit(BUSY) === 0) {
+    sender.sendVarbit(BUSY, 1);
+    owner.write = sender.getBusyWrites();
+  }
+}
+
+function releaseBusy(player, owner) {
+  const write = owner.write;
+  if (write == null) return;
+  owner.write = null;
+  const out = player.getPacketSender();
+  const { Bank, Task, TaskManager } = Common.core;
+  function finishBusy() {
+    if (out.getBusyWrites() !== write) return true;
+    if (player.isTeleportingReturn() || player.getMovementQueue().isMovementBlocked()) return false;
+    const next = pendingMenus.get(player) ?? refusals.get(player) ?? riding.get(player)?.owner;
+    if (next && next !== owner) next.write = write;
+    else if (!out.isBusyModal() && player.getInterfaceId() !== Bank.MAIN_INTERFACE_ID) out.sendVarbit(BUSY, 0);
+    return true;
+  }
+  if (finishBusy()) return;
+  // A non-busy teleport can hand straight to a movement-only obstacle.
+  // Let both finish, even if the teleport cancels the player's tasks.
+  TaskManager.submit(new (class extends Task {
+    constructor() { super(1, owner, false); }
+    execute() {
+      if (!player.isRegistered() || finishBusy()) this.stop();
+    }
+  })());
+}
+
 // Unlike a fire-and-forget fade, the ride must retain the exact mount returned
 // before interface-open hooks can replace it, even with the same group.
-function openRideFade(player, out) {
+function openRideFade(player, out, scope) {
   const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
-  return player.getPacketSender().mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
+  const sender = player.getPacketSender();
+  sender.sendString("", FADE_MESSAGE);
+  const mount = sender.mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
+  // A scope protects the repeat, but the first reset must also leave an
+  // existing boss or standard health bar alone.
+  if (!sender.getVarbit(BOSS_BAR) && !sender.getVarbit(HEALTH_MAXIMUM) && sender.getVarp(EXTRA_BAR) !== 1) {
+    if (out && sender.getVarp(EXTRA_BAR) === -1) sender.sendConfig(EXTRA_BAR, 0);
+    Common.api.emitCustomEvent("boss-hud:reset", { player, scope });
+  }
+  return mount;
 }
 
 function unavailable(player) {
@@ -107,10 +183,20 @@ function unavailable(player) {
 
 // f50eb361 t10003 pays on selection. Interrupted trips keep that payment (inferred):
 // never debit, refund or move a passenger from a stale callback after logout or death.
-function ride(player, from, to) {
+function ride(player, from, to, owner = {}) {
   if (riding.has(player) || unavailable(player)) return false;
   if (from && from.key === to.key) {
-    if (to.alreadyThere) conductorSays(player, to, { variant: to.alreadyThere });
+    if (to.alreadyThere) {
+      const sender = player.getPacketSender();
+      sender.sendClientScript(RESTORE_CHAT);
+      conductorSays(player, to, { variant: to.alreadyThere });
+      const chat = sender.getSubInterfaceAt(CHATBOX_TARGET_UID);
+      if (chat && owner.mount) {
+        claimBusy(player, owner);
+        owner.chat = chat;
+        refusals.set(player, owner);
+      }
+    }
     return false;
   }
   if (!Common.freeRides(player)) {
@@ -124,7 +210,14 @@ function ride(player, from, to) {
   }
 
   const { Task, TaskManager } = Common.core;
-  const layers = sceneLayers(player);
+  const layers = sceneLayers(player), hud = {};
+  const sender = player.getPacketSender();
+  let minimapOff = false;
+  function restore() {
+    if (minimapOff && sender.getVarbit(MINIMAP_STATE) === MINIMAP_OFF) sender.sendVarbit(MINIMAP_STATE, 0);
+    minimapOff = false;
+    releaseBusy(player, owner);
+  }
   const movement = player.getMovementQueue();
   const starts = player.getTeleportStarts?.();
   let at = tileOf(player), serial = player.getTeleportSerial?.(), tick = 0;
@@ -136,36 +229,49 @@ function ride(player, from, to) {
   }
 
   const task = new (class extends Task {
-    constructor() { super(1, player, false); }
+    constructor() { super(1, player, false); this.owner = owner; }
     execute() {
       if (unavailable(player) || starts !== player.getTeleportStarts?.()
           || serial !== player.getTeleportSerial?.() || !isThere(player, { from: at })) return this.stop();
       tick++;
+      if (tick === 1 && holds(player, layers.black()) && sender.getVarbit(MINIMAP_STATE) === 0) {
+        sender.sendVarbit(MINIMAP_STATE, MINIMAP_OFF);
+        minimapOff = true;
+      }
+      if (tick === SOUND_TICK) sender.sendSoundEffect(CART_SOUND, 1, CART_DELAY, 127);
       if (tick === Common.data.travelTicks) {
         releaseMovement();
         at = Common.toLocation(to.arrive);
         player.moveTo(at);
         serial = player.getTeleportSerial?.();
-        layers.lift(() => openRideFade(player, false));
       }
-      if (tick === Common.data.travelTicks + 2) this.stop();
+      if (tick === RETURN_TICK) {
+        restore();
+        layers.lift(() => openRideFade(player, false, hud), false);
+      }
+      if (tick === CLOSE_TICK) this.stop();
     }
     stop() {
       super.stop();
       if (riding.get(player) !== this) return;
       riding.delete(player);
       releaseMovement();
+      restore();
       layers.close();
     }
   })();
   riding.set(player, task);
   TaskManager.submit(task);
-  layers.darken(() => openRideFade(player, true));
+  claimBusy(player, owner);
+  sender.sendClientScript(RESTORE_CHAT);
+  layers.darken(() => openRideFade(player, true, hud));
   return true;
 }
 
 function leave({ player }) {
+  deferredMenus.delete(player);
   riding.get(player)?.stop();
+  endRefusal(player);
   const pending = pendingMenus.get(player);
   if (pending) retire(player, pending);
 }
@@ -176,7 +282,7 @@ function shutdown() {
 
 // Close only this list. A new main, a creation menu or an input prompt belongs to its opener.
 function retire(player, pending) {
-  pendingMenus.delete(player);
+  closeMenu({ player });
   const sender = player.getPacketSender();
   if (pending.mount) sender.closeSubInterfaceMount(pending.mount);
   if (sender.getSubInterfaceAt(MAIN_MODAL_TARGET_UID)?.groupId === Common.ids.menu) return;
@@ -189,9 +295,27 @@ function beforeReply({ player, packet }) {
   if (player.getPacketSender().hasInputPrompt()) retire(player, pending);
 }
 
+function endRefusal(player) {
+  const owner = refusals.get(player);
+  if (!owner) return;
+  refusals.delete(player);
+  releaseBusy(player, owner);
+}
+
 function covered({ player, type, targetUid }) {
+  if (targetUid === CHATBOX_TARGET_UID) endRefusal(player);
   const pending = pendingMenus.get(player);
   if (pending && (type === 0 || type === 3 || targetUid === CHATBOX_TARGET_UID)) retire(player, pending);
+}
+
+function invalidMenu(player, pending) {
+  const sender = player.getPacketSender(), movement = player.getMovementQueue();
+  return unavailable(player) || movement.isMovementBlocked() || movement.size?.() > 0
+    || movement.getBlockMovementGeneration?.() !== pending.generation || !isThere(player, { from: pending.at })
+    || player.getTeleportStarts?.() !== pending.starts || player.getTeleportSerial?.() !== pending.serial
+    || player.getInterfaceOpens?.() !== pending.mainOpens || player.getInterfaceId() !== Common.ids.menu
+    || sender.getInterruptibleInterfaceOpens?.() !== pending.opens || sender.hasInputPrompt?.()
+    || (pending.mount && sender.getSubInterfaceAt(MAIN_MODAL_TARGET_UID) !== pending.mount);
 }
 
 function chooseOption(event) {
@@ -199,28 +323,44 @@ function chooseOption(event) {
   const pending = pendingMenus.get(event.player);
   if (!pending) return;
   const { player } = event, sender = player.getPacketSender();
-  // The open count also sees a prompt already answered since the previous tick.
-  if (player.getInterfaceOpens?.() !== pending.mainOpens || player.getTeleportStarts?.() !== pending.starts
-      || player.getInterfaceId() !== Common.ids.menu || sender.getInterruptibleInterfaceOpens?.() !== pending.opens
-      || (pending.mount && sender.getSubInterfaceAt(MAIN_MODAL_TARGET_UID) !== pending.mount)
-      || player.getMovementQueue().size?.() > 0 || sender.hasInputPrompt?.() || player.getTeleportSerial?.() !== pending.serial || player.getForceMovement?.() != null) {
+  if (invalidMenu(player, pending)) {
     retire(player, pending);
     return;
   }
   event.handled = true;
-  retire(player, pending);
+  // Keep the client list mounted through the selection packets, but clear
+  // its server id first so maySetOff checks every other reason to be busy.
+  pendingMenus.delete(player);
+  player.setInterfaceId(-1);
   const index = event.slot ?? event.action;
   const to = Common.data.stations[index];
-  if (to && maySetOff(player, { from: pending.at })) ride(player, pending.from, to);
+  if (!to || !maySetOff(player, { from: pending.at }) || !ride(player, pending.from, to, pending)) {
+    if (refusals.get(player) !== pending) releaseBusy(player, pending);
+  }
+  if (pending.mount) sender.closeSubInterfaceMount(pending.mount);
 }
 
 function closeMenu({ player }) {
+  const pending = pendingMenus.get(player);
   pendingMenus.delete(player);
+  if (pending) releaseBusy(player, pending);
 }
 
 /** Any close of the list (a dialogue, a teleport, another interface): its pick is gone. */
 function menuClosed({ player, interfaceId }) {
-  if (interfaceId === Common.ids.menu) pendingMenus.delete(player);
+  if (refusals.get(player)?.chat.groupId === interfaceId) endRefusal(player);
+  if (interfaceId !== Common.ids.menu || !pendingMenus.has(player)) return;
+  closeMenu({ player });
+  const sender = player.getPacketSender();
+  if (player.getInterfaceId() === -1 && !sender.hasInputPrompt() && !sender.getSubInterfaceAt(CHATBOX_TARGET_UID)) {
+    sender.sendClientScript(RESTORE_CHAT);
+  }
+}
+
+// PacketSender resets the main id before closing the mount, then announces interface:closed.
+function menuChanging({ player, previousId, interfaceId }) {
+  const pending = pendingMenus.get(player);
+  if (pending && previousId === Common.ids.menu && interfaceId === -1) releaseBusy(player, pending);
 }
 
 /** Travel on a conductor: straight to the list. */
@@ -245,11 +385,17 @@ function onAction(event) {
   const station = Common.ids.conductors.get(event.npcId) ?? conductorOf(event.npc) ?? Common.stationAt(event.player.getLocation());
   event.handled = true;
   event.end = true;
-  // The conversation closes its window as it ends; the list opens on the next tick.
+  // The conversation closes its window as it ends. A newer main may
+  // already be gone by the next tick, or may never have had a mount.
+  const { player } = event;
+  const mainOpens = player.getInterfaceOpens?.(), serial = player.getTeleportSerial?.();
+  deferredMenus.set(player, event);
   Common.later(1, () => {
-    // A main opened after this conversation owns its current lifetime.
-    if (event.player.getPacketSender().getSubInterfaceAt(MAIN_MODAL_TARGET_UID)) return;
-    openMenu(event.player, station);
+    if (deferredMenus.get(player) !== event) return;
+    deferredMenus.delete(player);
+    if (unavailable(player) || serial !== player.getTeleportSerial?.() || mainOpens !== player.getInterfaceOpens?.()
+        || player.getPacketSender().getSubInterfaceAt(MAIN_MODAL_TARGET_UID)) return;
+    openMenu(player, station);
   });
 }
 
@@ -287,6 +433,7 @@ function attach(api) {
   api.onCustomEvent("player:input", beforeReply);
   api.onCustomEvent("interface:opened", covered);
   api.onCustomEvent("interface:close", closeMenu);
+  api.onCustomEvent("interface:changed", menuChanging);
   api.onCustomEvent("interface:closed", menuClosed);
   api.onPlayerLogout(leave);
   api.onServerShutdown(shutdown);

@@ -66,7 +66,7 @@ import { graphicAgeMs, TILE_GFX_LIFT_UNITS, type GfxInstance, type GfxManager } 
 import type { GfxCache } from "../../gfx/GfxCache";
 import { resolveGfxFaceProfile, type GfxAttachment } from "../../gfx/GfxFaceScope";
 import { resolveLiveNpcFaceProfile, resolveNpcFaceProfile } from "../../npc/NpcFaceScope";
-import { actorMove } from "../../../content/ActorMove";
+import { actorMove, attachmentMove } from "../../../content/ActorMove";
 import type { ActorPoint, ActorRef } from "../../../content/Hooks";
 
 /** Actor model clearance, same constant the WebGL renderer uses (npc offset is its negation). */
@@ -1237,9 +1237,14 @@ export class WebGPUActors {
     /** Packs something with this actor's own move instead of that of the deck. */
     private withOwnMove(state: MapActorState, actor: ActorRef, which: ActorPoint, pack: () => void): void {
         const deck = state.uniforms.getWorldEntityTransform();
-        state.uniforms.setWorldEntityTransform(actorMove(this.renderer, actor, which) ?? deck);
-        pack();
-        state.uniforms.setWorldEntityTransform(deck);
+        const move = which === "feet" ? attachmentMove(this.renderer, actor, deck) : actorMove(this.renderer, actor, "body") ?? deck;
+        if (!move) return;
+        state.uniforms.setWorldEntityTransform(move);
+        try {
+            pack();
+        } finally {
+            state.uniforms.setWorldEntityTransform(deck);
+        }
     }
 
     /** The view cull for the player packPlayers is packing (playerCull). */
@@ -1402,7 +1407,7 @@ export class WebGPUActors {
         }
     }
 
-    /** The lists of packMapAttachedGfx have nobody aboard; the graphics on who has a move of their own go along with it. */
+    /** Map lookups exclude deck actors, even when they have no custom transform. */
     private packDeckAttachedGfx(state: MapActorState, map: WebGPUMapSquare): void {
         if (!this.gfx) return;
         const { playerEcs, npcEcs } = this.renderer.osrsClient;
@@ -1411,7 +1416,7 @@ export class WebGPUActors {
     }
 
     private packGfxAboard(state: MapActorState, map: WebGPUMapSquare, actor: ActorRef, serverId: number | undefined, dataIndex: number, attachment: GfxAttachment): void {
-        if (serverId === undefined || !actorMove(this.renderer, actor, "feet")) return;
+        if (serverId === undefined) return;
         const now = getClientCycle() | 0;
         this.withOwnMove(state, actor, "feet", () => {
             for (const inst of this.gfx!.manager.getActorInstances(actor.kind, serverId)) {

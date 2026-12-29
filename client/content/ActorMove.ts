@@ -25,6 +25,11 @@ export function actorMove(host: any, actor: ActorRef, point: ActorPoint): Float3
     return mat4.multiply(out, mat4.multiply(out, out, after), move) as Float32Array;
 }
 
+/** Shore effects use the map pass. Aboard, keep the deck transform unless the actor overrides it. */
+export function attachmentMove(host: any, actor: ActorRef, deck: Float32Array): Float32Array | undefined {
+    return deckOf(host.osrsClient, actor) < 0 ? undefined : actorMove(host, actor, "feet") ?? deck;
+}
+
 const STILL = mat4.create() as Float32Array;
 /** What the model of an NPC aboard a deck is drawn with: its own move, or that of the deck. */
 export const npcMove = (host: any, npc: number): Float32Array =>

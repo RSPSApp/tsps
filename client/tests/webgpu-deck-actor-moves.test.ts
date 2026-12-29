@@ -11,9 +11,10 @@ const { shouldRenderServerNpc } = require("../render/webgpu/actors/actorPacking"
 const { WebGPUActors } = require("../render/webgpu/actors/WebGPUActors");
 
 // A deck with two players and three NPCs. A plugin moves the first of each two tiles to the side, for their models and for what is drawn on them.
-const STILL = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], deck = new Float32Array(STILL), seat = [...STILL];
+const STILL = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], deck = new Float32Array(STILL), seat = [...STILL], feet = [...STILL];
 deck[12] = 100;
 seat[12] = 2;
+feet[12] = 3;
 const actors = (count: number) => {
     const all = Array.from({ length: count }, (_, i) => i);
     return { getX: () => 0, getY: () => 0, getMapId: () => 0, getWorldViewId: () => 7, getAllActiveIndices: () => all, forEachActive: (each: (index: number) => void) => all.forEach(each), getServerIdForIndex: (i: number) => i + 1, getServerId: (i: number) => i + 1, isActive: () => true, isLinked: () => true, getMapX: () => 0, getMapY: () => 0, getNpcTypeId: () => 1 };
@@ -55,13 +56,14 @@ const groups = () => [...byNpcMove(renderer, [0, 1, 2], (row) => row)].map(([mov
 const row = { owns: () => true, update: () => {}, at: (entity: number) => (entity === 7 ? { up: 5, over: 5, x: 0, z: 0, deckX: 0, deckY: 0 } : undefined), all: () => [] };
 const manager = new ClientPluginManager();
 renderer.osrsClient.clientPlugins = manager;
-manager.add({ raisedDecks: row, actorTransform: (_host, { index }) => (index === 0 ? { body: seat, feet: seat } : undefined) });
+manager.add({ raisedDecks: row, actorTransform: (_host, { index }) => (index === 0 ? { body: seat, feet } : undefined) });
 assert.deepEqual(pack(), { "player 0": 102, "player 1": 100, "npc 0": 102, "npc 1": 100, "npc 2": 100 });
-assert.deepEqual([...drawn].sort((a, b) => a[0] - b[0]), [[10, 102], [11, 100], [20, 102], [21, 100], [22, 100], [23, 100]], "each graphic once, with its own actor, and not the one that starts later");
+assert.deepEqual([...drawn].sort((a, b) => a[0] - b[0]), [[10, 103], [11, 100], [20, 103], [21, 100], [22, 100], [23, 100]], "each graphic once, with its own actor, and not the one that starts later");
 // WebGL draws the NPCs that have the same move together.
 assert.deepEqual(groups(), [[102, [0]], [100, [1, 2]]]);
 manager.replace([]);
 assert.deepEqual(pack(), { "player 0": 100, "player 1": 100, "npc 0": 100, "npc 1": 100, "npc 2": 100 });
 assert.deepEqual(groups(), [[100, [0, 1, 2]]]);
+assert.deepEqual([...drawn].sort((a, b) => a[0] - b[0]), [[10, 100], [11, 100], [20, 100], [21, 100], [22, 100], [23, 100]], "ordinary decks keep attached effects and the shore effect is drawn only once");
 assert.equal(npcMove(renderer, 0), deck);
 console.log("deck actor moves: ok");

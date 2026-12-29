@@ -13,7 +13,7 @@ import { resolveGfxFaceProfile, type GfxAttachment } from "./GfxFaceScope";
 import { SpotAnimGpuCache } from "./SpotAnimGpuCache";
 import { dispatchGfxFrameSounds } from "./GfxFrameSounds";
 import { getPainterIndices, hasMixedPriorities } from "../npc/NpcPriorityPass";
-import { actorMove } from "../../content/ActorMove";
+import { attachmentMove } from "../../content/ActorMove";
 import type { ActorRef } from "../../content/Hooks";
 
 type Pass = "opaque" | "alpha";
@@ -266,7 +266,7 @@ export class GfxRenderer {
             entries: T[], baseOffset: number, resolveYOffset: (entry: T) => number, actorOf: (entry: T) => ActorRef,
         ) => {
             const others = entries.filter((entry) => {
-                const move = deck && actorMove(r, actorOf(entry), "feet");
+                const move = deck && attachmentMove(r, actorOf(entry), deck.transform);
                 if (move) renderAttachments([entry], baseOffset, resolveYOffset, false, move);
                 return !move;
             });

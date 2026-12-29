@@ -117,6 +117,12 @@ const BUSY = 12393;
 
 // Both recorded finished swords raise busy one cycle after Hand-in, including
 // the fast Continue at t3299. A later write, even of the same value, owns it.
+function startBusyTimer(player) {
+  const talk = talks.get(player);
+  talk.opened = Shared.tick();
+  talk.initialWrites = player.getPacketSender().getBusyWrites();
+}
+
 function hold(player, talk) {
   if (talk.opened == null || Shared.tick() === talk.opened || talk.writes != null) return;
   const sender = player.getPacketSender();
@@ -235,7 +241,7 @@ function show(player, line, next) {
 }
 
 function say(player, text, next, expression) {
-  // t1153, 1161 and 3298 use the map NPC, with its transformed name.
+  // Direct Commission and t1153, 1161 and 3298 use the map NPC, with its transformed name.
   const npc = talks.get(player).opened != null ? Shared.NPC.KOVAC_MULTI : Shared.NPC.KOVAC;
   show(player, new (Shared.core().NpcDialogue)(0, npc, text, Shared.NPC.KOVAC_NAME, expression), next);
 }
@@ -389,11 +395,7 @@ function handIn({ player }) {
     say(player, "Hmm... sword not finished yet. Keep working.", null, ONE_ROW_HEAD);
     return;
   }
-  if (!ruined) {
-    const talk = talks.get(player);
-    talk.opened = Shared.tick();
-    talk.initialWrites = player.getPacketSender().getBusyWrites();
-  }
+  if (!ruined) startBusyTimer(player);
   const swordInHand = {
     weapon: player.getEquipment().get(Shared.core().Equipment.WEAPON_SLOT),
     words: words(player), started: Shared.field(player, COMMISSION_STARTED),
@@ -410,6 +412,7 @@ function swordCount(request) {
 function commission({ player }) {
   retire(player);
   begin(player, {});
+  startBusyTimer(player);
   if (hasCommission(player)) {
     say(player, `Kovac give commission already. Go make me ${style(player)} sword.`);
     return;

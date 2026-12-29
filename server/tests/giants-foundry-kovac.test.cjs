@@ -357,3 +357,17 @@ test("finished hand-in and the accepted commission use map NPC 11560 on 231:2", 
   assert.equal(f.heads[(231 << 16) | 2], 588);
   assert.equal(h.shown(f).who, "Kovac");
 });
+
+test("direct Commission uses the map head and raises busy the next tick with or without an order", async t => {
+  const f = smith(t, null);
+  for (const repeat of [false, true]) {
+    await h.talk(f, f.npc, 4);
+    assert.equal(h.shown(f).npcId, 11560);
+    assert.equal(f.heads[(231 << 16) | 2], repeat ? 589 : 588);
+    assert.equal(busy(f), 0);
+    h.tick(f);
+    assert.equal(busy(f), 1);
+    await h.continueLine(f);
+    assert.equal(busy(f), 0);
+  }
+});

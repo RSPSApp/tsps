@@ -5163,6 +5163,116 @@
         3387,
         0
       ]
+    },
+    {
+      "table": "transports",
+      "from": [
+        1644,
+        3571,
+        0
+      ],
+      "to": [
+        1643,
+        3572,
+        1
+      ],
+      "menu": "Climb-up Staircase",
+      "id": 24250,
+      "added": {
+        "ticks": 1
+      }
+    },
+    {
+      "table": "transports",
+      "from": [
+        1643,
+        3572,
+        1
+      ],
+      "to": [
+        1644,
+        3571,
+        0
+      ],
+      "menu": "Climb-down Staircase",
+      "id": 24252,
+      "added": {
+        "ticks": 1
+      }
+    },
+    {
+      "table": "transports",
+      "from": [
+        1646,
+        3571,
+        0
+      ],
+      "to": [
+        1647,
+        3572,
+        1
+      ],
+      "menu": "Climb-up Staircase",
+      "id": 24251,
+      "added": {
+        "ticks": 1
+      }
+    },
+    {
+      "table": "transports",
+      "from": [
+        1647,
+        3572,
+        1
+      ],
+      "to": [
+        1646,
+        3571,
+        0
+      ],
+      "menu": "Climb-down Staircase",
+      "id": 24254,
+      "added": {
+        "ticks": 1
+      }
+    },
+    {
+      "table": "transports",
+      "from": [
+        2845,
+        10333,
+        0
+      ],
+      "to": [
+        2902,
+        10337,
+        0
+      ],
+      "menu": "Enter Cave",
+      "id": 46905,
+      "added": {
+        "quests": "Secrets of the North",
+        "ticks": 3
+      }
+    },
+    {
+      "table": "transports",
+      "from": [
+        2902,
+        10337,
+        0
+      ],
+      "to": [
+        2845,
+        10333,
+        0
+      ],
+      "menu": "Enter Crevice",
+      "id": 46596,
+      "added": {
+        "quests": "Secrets of the North",
+        "ticks": 3
+      }
     }
   ]
 }

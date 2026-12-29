@@ -5,7 +5,7 @@
     "commit": "ede6ea3ada70bd5b19c54fa6c69afe6836ed0524",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "87b4cf3e1ff40703a1033b86271204b128817e353c93b763fa269cbb947f1a4b"
+      "sha256": "f204eaaf926f216c45e81e3578ed99b292a369790fd651117f55b50b8dc72625"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -7983,7 +7983,13 @@
       [[2721,2765,0],[2721,2767,0],"Open Bamboo Gate",4788,null,"WORN_4024=1|WORN_4025=1|WORN_4026=1|WORN_4027=1|WORN_4028=1|WORN_4029=1|WORN_4030=1|WORN_4031=1|WORN_19525=1",null,null,null,5],
       [[2721,2767,0],[2721,2765,0],"Open Bamboo Gate",4788,null,"WORN_4024=1|WORN_4025=1|WORN_4026=1|WORN_4027=1|WORN_4028=1|WORN_4029=1|WORN_4030=1|WORN_4031=1|WORN_19525=1",null,null,null,5],
       [[1466,3568,0],[1444,9960,0],"Climb-down Staircase",41922,null,null,null,null,null,2],
-      [[1444,9960,0],[1466,3568,0],"Climb-up Staircase",41923,null,null,null,null,null,2]
+      [[1444,9960,0],[1466,3568,0],"Climb-up Staircase",41923,null,null,null,null,null,2],
+      [[1644,3571,0],[1643,3572,1],"Climb-up Staircase",24250,null,null,null,null,null,1],
+      [[1643,3572,1],[1644,3571,0],"Climb-down Staircase",24252,null,null,null,null,null,1],
+      [[1646,3571,0],[1647,3572,1],"Climb-up Staircase",24251,null,null,null,null,null,1],
+      [[1647,3572,1],[1646,3571,0],"Climb-down Staircase",24254,null,null,null,null,null,1],
+      [[2845,10333,0],[2902,10337,0],"Enter Cave",46905,null,null,"Secrets of the North",null,null,3],
+      [[2902,10337,0],[2845,10333,0],"Enter Crevice",46596,null,null,"Secrets of the North",null,null,3]
     ],
     "agility_shortcuts": [
       [[2220,3155,0],[2220,3152,0],"Step-over Tripwire",3921,"1 Agility",null,null,null,null,8],

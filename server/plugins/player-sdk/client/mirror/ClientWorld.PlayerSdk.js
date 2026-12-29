@@ -142,7 +142,7 @@ function clientWorld(core, p, radius) {
       // The client knows a full bar until it is hit; a bar shows a fraction of the cache's maximum.
       hitpoints: entry.bar ? Math.round(healthRatio(entry) * max) : max, maxHitpoints: max, headIcon: entry.headIcon ?? -1,
       bars: entry.bars,
-      combatLevel: definition?.getCombatLevel?.() ?? 0, interactingIndex: facedIndex(entry), interactingPlayer: facesPlayer(entry),
+      combatLevel: definition?.getCombatLevel?.() ?? 0, size: Math.max(1, definition?.getSize?.() ?? 1), interactingIndex: facedIndex(entry), interactingPlayer: facesPlayer(entry),
       animation: entry.anim?.id ?? null, animationTick: entry.anim?.tick ?? null,
       chat: entry.chat?.text ?? null, chatTick: entry.chat?.tick ?? null,
       options: (definition?.getActions() ?? []).filter((action, slot) => action && Scene.opShown(entry.enabledOps, slot)), x: entry.x, y: entry.y, z: entry.z,

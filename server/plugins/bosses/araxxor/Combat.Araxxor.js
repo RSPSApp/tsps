@@ -402,6 +402,8 @@ function attach(pluginApi) {
 }
 
 module.exports = {
+  BOSS_ANIMATIONS,
+  CLEAVE_LAND_TICKS,
   attach,
   modifyHit,
   combatClass,

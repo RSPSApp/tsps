@@ -16,7 +16,7 @@ class ActionsActionsGettingAbout {
    * closed doors and gates on the way and replans when blocked. On another floor (`z`), or when no
    * walk gets there, it travels: the route joins the walking by the live game's stairs, ladders,
    * shortcuts, boats and other transports this player meets the requirements of (sdk.planTravel),
-   * and clicks each. Arrives within `tolerance` tiles, on floor `z` (default: this one). With `teleports`, the route may start with
+   * and clicks each. A hole that needs a rope (the Kalphite Lair's two) gets one from the bag. Arrives within `tolerance` tiles, on floor `z` (default: this one). With `teleports`, the route may start with
    * a teleport this player can cast (a spell or home teleport, its levels met and its runes in the bag or from a worn staff; a rune pouch is not counted) when that is quicker; off by default.
    * With `charters`, the route may take a charter ship and pays its fare (200 to 5,200 coins); off by default: when a ship is the only
    * way, the walk fails with `needs_requirements` and names it.

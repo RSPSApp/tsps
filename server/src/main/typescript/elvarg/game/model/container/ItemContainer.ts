@@ -337,9 +337,9 @@ export abstract class ItemContainer {
       }
     }
 
-    // More than the slot holds: the rest comes from other stacks, so settle what arrives before anything is taken.
-    if (item.getAmount() > selected.getAmount() &&
-      (item.getDefinition().isStackable() || this.stackType() == StackType.STACKS)) {
+    // Settle what arrives before anything is taken. canTake only looks for the id: the destination's stack of it
+    // can carry other metadata, or have less room than the request.
+    if (item.getAmount() > 0) {
       const arriving = to instanceof Bank
         ? item.clone().setId(getItemDefinition().unnotedId(item.getId())).toPlainForm()
         : item;

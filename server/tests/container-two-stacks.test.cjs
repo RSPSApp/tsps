@@ -137,3 +137,28 @@ test("room for a deposit is measured with the selected stack's metadata", () => 
   assert.equal(made.bank.getAmount(COINS), 2147483647 + 100);
   assert.equal(made.inventory.getAmount(COINS), 0);
 });
+
+/** An inventory with no free slot, whose only coins carry other metadata than the bank's. */
+function fullInventory() {
+  const made = banker(new Item(COINS, 100), new Item(-1, 0));
+  made.inventory.setItem(0, new Item(COINS, 5, { marked: true }));
+  for (let slot = 1; slot < made.inventory.capacity(); slot++) made.inventory.setItem(slot, new Item(379, 1));
+  return made;
+}
+
+for (const [name, amount] of [["part of a slot", 40], ["exactly the slot", 100]]) {
+  test(`a full inventory with another stack of the id takes nothing: ${name}`, () => {
+    const made = fullInventory();
+    made.bank.switchItem(made.inventory, new Item(COINS, amount), false, 0, false);
+    assert.equal(made.bank.getAmount(COINS), 100);
+    assert.equal(made.inventory.getAmount(COINS), 5);
+  });
+}
+
+test("a move from one slot takes no more than the matching stack has room for", () => {
+  const { bank, inventory } = banker(new Item(COINS, 100), new Item(-1, 0));
+  inventory.setItem(0, new Item(COINS, 2147483647 - 30));
+  bank.switchItem(inventory, new Item(COINS, 40), false, 0, false);
+  assert.equal(inventory.getAmount(COINS), 2147483647);
+  assert.equal(bank.getAmount(COINS), 70);
+});

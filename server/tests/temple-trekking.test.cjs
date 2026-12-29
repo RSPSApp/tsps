@@ -97,6 +97,28 @@ test("the Morytania Diary's hard companion comes with the thanks, before the tok
   assert.equal(thanked, 3);
 });
 
+test('Abidor Crank raises Hitpoints by 15 up to 15 above base, and Defence by the Wiki formula', () => {
+  const Samaritan = require('../plugins/minigames/templetrekking/Samaritan.TempleTrekking');
+  Common.init({
+    core: { Graphic: class {}, Item: class {}, Skill: { HITPOINTS: 'hp', DEFENCE: 'def' }, Bank: { owns: () => false } },
+    emitCustomEvent() {},
+  });
+  const levels = { hp: 10, def: 55 };
+  const skills = {
+    getMaxLevel: (s) => (s === 'hp' ? 10 : 60),
+    getCurrentLevel: (s) => levels[s],
+    setCurrentLevel: (s, level) => { levels[s] = level; },
+  };
+  const player = {
+    getSkillManager: () => skills,
+    getInventory: () => ({ getItems: () => [], refreshItems() {} }),
+    performGraphic() {},
+  };
+  Samaritan._test.bless({ player });
+  assert.equal(levels.hp, 25, 'full Hitpoints rise 15 above base, not capped at base');
+  assert.equal(levels.def, 69, 'Defence boost is 3 + floor(60/10) = 9 over base 60');
+});
+
 test('each follower is on the side its direction starts from, with a token per route', () => {
   for (const direction of ['temple', 'ramble']) {
     const followers = Common.data.followers.filter((entry) => entry.direction === direction);

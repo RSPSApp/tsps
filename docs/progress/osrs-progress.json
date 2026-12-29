@@ -74625,13 +74625,12 @@
               {
                 "id": "abidor",
                 "name": "Abidor Crank",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Samaritan.TempleTrekking.js:29 caps Hitpoints heal at base max level; OSRS Wiki Abidor Crank boosts Hitpoints by 15 up to 15 above base level (Defence formula 3 + floor(Defence / 10) matches the Wiki)."
-                ]
+                "uncovered": [],
+                "notes": "Hitpoints blessing now overheals to 15 above base as the Wiki states (was capped at base); the Defence formula 3 + floor(Defence / 10) already matched. Implemented 2026-12-29 and verified by server/tests/temple-trekking.test.cjs."
               },
               {
                 "id": "points",

@@ -21,6 +21,10 @@ const CUPBOARDS = [
   { shut: 17302, open: 17303, item: "SPECIMEN_JAR", text: "You find a specimen jar." }, // south
   { shut: 17300, open: 17301, item: "ROCK_PICK", text: "You find a rock pick." }, // north
 ];
+/** The Exam Centre bookcases (rsprox 3232 rev 232): the Chemicals shelf at (3366,3334) holds the book on chemicals
+ * (711) on every search; the Earth Sciences shelves beside it only carry their label mesbox. */
+const BOOKCASE_BOOK = { id: 17319, x: 3366, y: 3334 };
+const BOOKCASE_EARTH = { id: 17320, tiles: [[3364, 3332], [3364, 3334], [3364, 3335]] };
 const WORKMAN_NPC_ID = 3628;
 const WORKMAN_PAGE = "Digsite workman";
 
@@ -251,6 +255,37 @@ function searchCupboard({ player, objectId }) {
   return true;
 }
 
+function searchBookcase({ player, object, objectId }) {
+  const at = object?.getLocation?.();
+  const x = at?.getX?.(), y = at?.getY?.();
+  const isBook = objectId === BOOKCASE_BOOK.id && x === BOOKCASE_BOOK.x && y === BOOKCASE_BOOK.y;
+  const isEarth = objectId === BOOKCASE_EARTH.id && BOOKCASE_EARTH.tiles.some(([tx, ty]) => tx === x && ty === y);
+  if (!isBook && !isEarth) return false;
+  if (!S.mayStart(player)) return true;
+  player.sendMessage("You search through the bookcase...");
+  if (isBook) {
+    if (!S.hasRoom(player)) { player.getInventory().full(); return true; } // ours: no recording searches with a full pack
+    // The book lands in the pack on the box's Continue, as recorded (3232: box t1138, pack update on resume t1145);
+    // room is rechecked there, and a player meanwhile dead or gone gets nothing.
+    const { ActionDialogue, DialogueChainBuilder, EndDialogue, ItemStatementDialogue } = S.shared.core;
+    const manager = player.getDialogueManager();
+    const award = new ActionDialogue(1, { execute: () => {
+      if (manager.getCurrent?.() !== award) return;
+      if (player.isRegistered() && player.getHitpoints() > 0 && S.hasRoom(player)) S.give(player, items().BOOK_ON_CHEMICALS);
+      manager.reset();
+      player.getPacketSender().sendInterfaceRemoval();
+    }});
+    const builder = new DialogueChainBuilder().add(new ItemStatementDialogue(0, items().BOOK_ON_CHEMICALS, "You find a book on chemicals.")).add(award);
+    if (EndDialogue) builder.add(new EndDialogue(2));
+    manager.startDialogues(builder);
+    return true;
+  }
+  // rsprox 3232 ticks 1034-1036 (and 1906-1907): the label box a tick after the search line.
+  const text = "The label on this shelf reads 'Earth Sciences'; however, the helpful books have been taken. It looks like the other students got to them first.";
+  S.work(player, 1, () => S.dialogue(player, (index) => new S.shared.core.StatementDialogue(index, text)));
+  return true;
+}
+
 function searchSacks({ player, objectId }) {
   if (objectId === KEY_SACKS_ID) {
     player.sendMessage("There is nothing under the sack.");
@@ -474,6 +509,7 @@ function attach(api) {
   api.onObjectInteraction("Cupboard", { Open: openCupboard, Close: shutCupboard, Search: searchCupboard });
   api.onObjectInteraction("Sacks", { Search: searchSacks });
   api.onObjectInteraction("Specimen tray", { Search: siftSpecimenTray });
+  api.onObjectInteraction("Bookcase", { Search: searchBookcase });
   api.onItemOnObject(handleItemOnObject);
   api.onCustomEvent("thieving:loot", filterWorkmanLoot);
   api.onCustomEvent("thieving:pickpocket-target", notePickpocket);

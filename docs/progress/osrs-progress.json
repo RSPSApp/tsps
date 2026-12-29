@@ -74517,13 +74517,12 @@
               {
                 "id": "ghasts",
                 "name": "Ghasts",
-                "state": "unverified",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Hidden/pouch/rot match; a revealed ghast that gets stuck can switch to the follower (Combat.TempleTrekking.js:189-196). Wiki: \"Only hidden ghasts will attack your follower\""
-                ]
+                "uncovered": [],
+                "notes": "Hidden/pouch/rot match, and a revealed ghast now keeps to the player: targeting the follower turns straight back, and getting stuck retries the player instead of switching (Wiki: \"Only hidden ghasts will attack your follower\"). Implemented 2026-12-29 and verified by server/tests/temple-trekking.test.cjs."
               },
               {
                 "id": "snails",
@@ -82185,14 +82184,12 @@
               {
                 "id": "drop-warning",
                 "name": "Warning when dropping an item in the Games Room",
-                "state": "unimplemented",
+                "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [
-                  "Wiki: \"Are you sure you want to put that down? If you start playing a boardgame, you may not get back to retrieve it.\""
-                ],
-                "notes": "Wiki and code comparison only; no public recording read, no test run."
+                "uncovered": [],
+                "notes": "Dropping an item in the Games Room now asks with the Wiki's exact warning text until an item is put down (declining re-asks next drop); the yes is forgotten on teleporting out of the Games Room or going south of Burthorpe Castle's walls, while the castle stairs keep it. Implemented 2026-12-29 and verified by server/tests/games-room-access.test.cjs through the real drop packet. Option wording follows the house-guest drop warning's; not separately recorded for this box."
               }
             ]
           }
@@ -104505,7 +104502,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "22 of 24 agree. Spatula (7439) strength +22, Wiki +26. Corrupted armadyl godsword (28537) slash/crush/strength 132/80/112, Wiki 106/64/106."
+                  "24 of 24 agree with the cache. Bonuses come from the cache's item params (ItemDefinition.hydrateFromCache; item-gameplay.json is our overlay and does not replace them): Spatula (7439) strength 22 and Corrupted armadyl godsword (28537) slash/crush/strength 132/80/112 with prayer 7 both match ours; the Wiki's +26 (spatula) and 106/64/106 (corrupted AGS) are the outliers."
                 ]
               },
               {
@@ -104516,7 +104513,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Spatula has no requirement (item-gameplay.json:7441); Wiki: 10 Attack and three Recipe for Disaster subquests. Shadow sword and Giant bronze dagger pages state no level; ours has none."
+                  "Spatula has no requirement in the cache (its cache entry carries none), so ours has none; the Wiki's 10 Attack and three Recipe for Disaster subquests are not in the cache. Shadow sword and Giant bronze dagger pages state no level; ours has none."
                 ]
               },
               {

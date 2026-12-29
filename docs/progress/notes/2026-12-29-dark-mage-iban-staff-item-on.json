@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Underground Pass",
+  "note": "2026-12-29, branch fix/dark-mage-iban-staff-item-on: using a broken or whole Iban's staff on the Dark Mage (4558 at (2457, 3309, 0), resolving to 7753) after Underground Pass now plays his page's item-on variants ('You show the mage your broken staff.' then the repair service; recharge/upgrade menu for a whole staff) instead of 'Nothing interesting happens.' The Ardougne Iban staff diary plugin gains an onItemOnNpc handler splicing the Staves services after the broken variant's jump-above (as its Staves option already did), and answers the whole-staff variant's not-completed condition. Before Underground Pass the broken staff still does nothing (control test). Repair text is the transcript's; no capture of the item-on entry was found locally. One entry point only; the implement-dialogue-branches aspect stays unverified.",
+  "implementedIn": [
+    "server/plugins/achievements/diaries/ArdougneIbanStaffDiary.AchievementDiaries.js",
+    "server/tests/ardougne-iban-staff-darkmage-itemon.test.cjs"
+  ]
+}

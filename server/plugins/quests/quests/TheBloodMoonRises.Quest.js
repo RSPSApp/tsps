@@ -9090,7 +9090,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       [event.itemId]);
   }
 
-  /** The bare ancient shield on the empty mount: near enough to try, not enough to sit (other-submissions/Blood_moon_rises_p1 line 155123; the "bit" is live's). */
+  /** The bare ancient shield on the empty mount: near enough to try, not enough to sit (rsprox 4288 ticks 13914, 13921; the "bit" is live's). */
   function handleBareShieldOnMount(event) {
     const player = event?.player;
     if (!player || quest.isComplete(player) || stage(player) !== STAGE.CASTLE ||

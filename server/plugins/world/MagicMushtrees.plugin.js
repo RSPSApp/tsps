@@ -24,7 +24,7 @@
 const fs = require("fs");
 const path = require("path");
 const { maySetOff, tileOf } = require("./LastClick");
-const { aboard } = require("./Landing");
+const { died } = require("./Landing");
 const { sceneLayers } = require("./AtmosphereOverlay");
 
 const INTERFACE = 608;
@@ -37,6 +37,7 @@ const DISCOVERED_ATTRIBUTE = "magic-mushtrees:discovered";
 const NAME_COMPONENTS = [5, 9, 13, 17];
 const BUTTONS = [4, 8, 12, 16];
 const MAIN_MODAL = (161 << 16) | 16;
+const CHATBOX_MODAL = (162 << 16) | 566;
 const SCRIPT_MAINMODAL_OPEN = 2524;
 /** chatdefault_restoreinput: the chatbox's input back after the menu, as the game sends it. */
 const SCRIPT_RESTORE_INPUT = 2158;
@@ -55,11 +56,17 @@ const UNDISCOVERED_LABEL = "Not yet found";
 /** Calibrated: no public recording clicks an undiscovered button. */
 const UNDISCOVERED = "You haven't discovered that Magic Mushtree yet.";
 
-/** The tile each player opened the menu on. */
-const openedOn = new WeakMap();
+/** Open menu sessions keyed by player: { from, fromTile, mount }. */
+const openMenus = new WeakMap();
+/** Players with an open mushtree menu, for safe iteration on server shutdown. */
+const openMenuPlayers = new Set();
+/** Active crawls keyed by player: { task }. */
+const activeCrawls = new Map();
 /** Players whose busy varbit (12393) is currently held by this plugin. */
 const busyHeld = new WeakSet();
-/** Pending 1-tick menu-open busy tasks, keyed by player. */
+/** A close can precede TeleportHandler claiming busy in the same call stack. */
+const pendingReleases = new Map();
+/** Watch the menu for prompts even after the initial busy write. */
 const menuBusyTasks = new WeakMap();
 
 let core = null;
@@ -81,16 +88,33 @@ function anotherBusyHolder(player) {
   const sender = player.getPacketSender?.();
   return sender?.isBusyModal?.() === true
     || player.getInterfaceId?.() === BANK_INTERFACE_ID
+    || (core?.PlayerStatus && player.getStatus?.() === core.PlayerStatus.BANKING)
     || player.isTeleportingReturn?.() === true;
 }
 
+function deferRelease(player) {
+  if (!busyHeld.has(player)) return;
+  const { Task, TaskManager } = core;
+  const task = new (class extends Task {
+    constructor() { super(1, player, false); }
+    execute() {
+      this.stop();
+      if (pendingReleases.get(player) === this) clearBusy(player);
+    }
+  })();
+  pendingReleases.set(player, task);
+  TaskManager.submit(task);
+}
+
 function setBusy(player) {
+  pendingReleases.delete(player);
   if (busyHeld.has(player)) return;
   busyHeld.add(player);
   if (!anotherBusyHolder(player)) player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
 }
 
 function clearBusy(player) {
+  pendingReleases.delete(player);
   if (!busyHeld.has(player)) return;
   busyHeld.delete(player);
   if (!player.isRegistered?.() || anotherBusyHolder(player)) return;
@@ -104,17 +128,50 @@ function cancelMenuBusyTask(player) {
   task.stop();
 }
 
-function scheduleMenuBusy(player) {
+function dropMenu(player, { keepBusy = false } = {}) {
+  cancelMenuBusyTask(player);
+  openMenus.delete(player);
+  openMenuPlayers.delete(player);
+  player.setAttribute(MENU_ATTRIBUTE, null);
+  if (!keepBusy) clearBusy(player);
+}
+
+function menuStillActive(player, session) {
+  if (!session || openMenus.get(player) !== session) return false;
+  if (player.getInterfaceId?.() !== INTERFACE) return false;
+  const sender = player.getPacketSender?.();
+  if (sender?.getInterruptibleInterfaceOpens?.() !== session.opens) return false;
+  if (session.mount && sender?.getSubInterfaceAt?.(MAIN_MODAL) !== session.mount) return false;
+  if (player.getCreationMenu?.() != null) return false;
+  if (player.getEnteredAmountAction?.() != null || player.getEnteredSyntaxAction?.() != null) return false;
+  if (player.getDialogueManager?.()?.isActive?.() === true) return false;
+  const chatbox = sender?.getChatboxGroupId?.();
+  if (Number.isInteger(chatbox) && chatbox >= 0) return false;
+  return true;
+}
+
+function closeOwnMenu(player, session, { keepBusy = false, restoreInput = true } = {}) {
+  if (!session || openMenus.get(player) !== session) return;
+  const sender = player.getPacketSender();
+  const stillMounted = session.mount ? sender.getSubInterfaceAt(MAIN_MODAL) === session.mount
+    : player.getInterfaceId?.() === INTERFACE;
+  dropMenu(player, { keepBusy });
+  if (player.getInterfaceId?.() === INTERFACE) player.setInterfaceId(-1);
+  if (!stillMounted) return;
+  if (restoreInput) sender.sendInterfaceScript(SCRIPT_RESTORE_INPUT);
+  if (session.mount) sender.closeSubInterfaceMount(session.mount);
+  else sender.closeSubInterface(MAIN_MODAL);
+}
+
+function scheduleMenuBusy(player, session) {
   cancelMenuBusyTask(player);
   const { Task, TaskManager } = core;
   const task = new (class extends Task {
     constructor() { super(1, player, false); }
     execute() {
-      if (menuBusyTasks.get(player) === this) menuBusyTasks.delete(player);
-      this.stop();
-      if (!player.isRegistered?.() || player.getInterfaceId?.() !== INTERFACE) return;
-      const from = player.getAttribute(MENU_ATTRIBUTE);
-      if (from === null || from === undefined) return;
+      if (openMenus.get(player) !== session) return this.stop();
+      if (!player.isRegistered?.()) return dropMenu(player);
+      if (!menuStillActive(player, session)) return closeOwnMenu(player, session, { restoreInput: false });
       setBusy(player);
     }
   })();
@@ -144,20 +201,28 @@ function discover(player, index) {
 
 function useMushtree(event) {
   const { player, object } = event;
+  if (activeCrawls.has(player)) return;
+  if (died(player) || (player.getHitpoints?.() ?? 1) <= 0 || player.isTeleportingReturn?.() === true) return;
   const sender = player.getPacketSender();
   const here = mushtreeAt(object.getLocation());
   if (here < 0) return;
   discover(player, here);
+  cancelMenuBusyTask(player);
   player.setAttribute(MENU_ATTRIBUTE, here);
-  openedOn.set(player, tileOf(player));
+  const fromTile = tileOf(player);
   sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]);
   player.setInterfaceId(INTERFACE);
   sender.sendSubInterface(MAIN_MODAL, INTERFACE, 0);
+  const mount = sender.getSubInterfaceAt?.(MAIN_MODAL) ?? null;
+  pendingReleases.delete(player);
+  const session = { from: here, fromTile, mount, opens: sender.getInterruptibleInterfaceOpens?.() };
+  openMenus.set(player, session);
+  openMenuPlayers.add(player);
   mushtrees.forEach(({ name }, index) => {
     const label = discovered(player, index) ? name : UNDISCOVERED_LABEL;
     sender.sendString(`<col=8f8f8f>${index + 1}.</col> ${label}`, (INTERFACE << 16) | NAME_COMPONENTS[index]);
   });
-  scheduleMenuBusy(player);
+  scheduleMenuBusy(player, session);
 }
 
 /** The captured crawl: face & fade out, three ticks later move + anim -1, a tick later busy 0 + fade in, two ticks later close overlay. */
@@ -179,19 +244,49 @@ function crawlTo(player, fromTree, landing) {
       movement.setBlockMovement(false);
     }
   };
-  const stillAboard = aboard(player);
+  const startTile = player.getLocation().clone();
+  const startArea = player.getPrivateArea?.() ?? null;
+  const startSerial = player.getTeleportSerial?.();
+  let landed = false;
+  let finished = false;
+  let landedArea = null;
+  let landedSerial = null;
   let tick = 0;
-  TaskManager.submit(new (class extends Task {
+
+  const takenAway = () => !player.isRegistered?.()
+    || died(player)
+    || (player.getHitpoints?.() ?? 1) <= 0
+    || player.isTeleportingReturn?.() === true
+    || player.getForceMovement?.() != null;
+
+  const interruptedBeforeLanding = () => takenAway()
+    || (player.getPrivateArea?.() ?? null) !== startArea
+    || (startSerial !== undefined && player.getTeleportSerial?.() !== startSerial)
+    || !startTile.equals(player.getLocation());
+
+  const interruptedAfterLanding = () => takenAway()
+    || (player.getPrivateArea?.() ?? null) !== landedArea
+    || (landedSerial !== undefined && player.getTeleportSerial?.() !== landedSerial);
+
+  const crawl = { task: null };
+  const task = new (class extends Task {
     constructor() { super(1, player, false); }
     execute() {
       tick++;
-      if (!player.isRegistered()) {
+      if (!landed && interruptedBeforeLanding()) {
         this.stop();
         return;
       }
-      if (tick === MOVE_TICKS && stillAboard()) {
+      if (landed && interruptedAfterLanding()) {
+        this.stop();
+        return;
+      }
+      if (tick === MOVE_TICKS) {
         player.moveTo(new Location(landing[0], landing[1], landing[2]));
         player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+        landed = true;
+        landedArea = player.getPrivateArea?.() ?? null;
+        landedSerial = player.getTeleportSerial?.();
       }
       if (tick === FADE_IN_TICKS) {
         releaseHold();
@@ -200,16 +295,27 @@ function crawlTo(player, fromTree, landing) {
         layers.lift(() => fade(player, false), true);
       }
       if (tick >= CLOSE_OVERLAY_TICKS) {
+        finished = true;
         layers.close();
         this.stop();
       }
     }
     stop() {
+      if (activeCrawls.get(player) === crawl) activeCrawls.delete(player);
       releaseHold();
       clearBusy(player);
+      if (!finished && player.isRegistered?.()) {
+        layers.close();
+        if (!landed && !died(player) && (player.getHitpoints?.() ?? 1) > 0 && player.isTeleportingReturn?.() !== true) {
+          player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+        }
+      }
       super.stop();
     }
-  })());
+  })();
+  crawl.task = task;
+  activeCrawls.set(player, crawl);
+  TaskManager.submit(task);
 }
 
 function chooseMushtree(event) {
@@ -217,9 +323,19 @@ function chooseMushtree(event) {
   if ((event.groupId ?? (buttonId >>> 16)) !== INTERFACE) return;
   const index = BUTTONS.indexOf(event.childId ?? (buttonId & 0xffff));
   const { player } = event;
-  const from = player.getAttribute(MENU_ATTRIBUTE);
+  const session = openMenus.get(player);
+  const from = session?.from ?? player.getAttribute(MENU_ATTRIBUTE);
   if (index < 0 || from === null || from === undefined) return;
   event.handled = true;
+  if (activeCrawls.has(player)) return;
+  if (!menuStillActive(player, session)) {
+    closeOwnMenu(player, session, { restoreInput: false });
+    return;
+  }
+  if (player.getForceMovement?.() != null || !maySetOff(player, { from: session.fromTile, menu: INTERFACE })) {
+    closeOwnMenu(player, session);
+    return;
+  }
   if (index === from) {
     player.sendMessage(ALREADY_THERE);
     return;
@@ -228,30 +344,53 @@ function chooseMushtree(event) {
     player.sendMessage(UNDISCOVERED);
     return;
   }
-  cancelMenuBusyTask(player);
-  player.setAttribute(MENU_ATTRIBUTE, null);
   const target = mushtrees[index].landing;
   const allowed = core.TeleportHandler?.destinationAllowed
     ? core.TeleportHandler.destinationAllowed(player, new core.Location(target[0], target[1], target[2]))
     : true;
-  const going = allowed && maySetOff(player, { from: openedOn.get(player), menu: INTERFACE });
-  if (going) {
-    crawlTo(player, mushtrees[from]?.tree, target);
-  } else {
-    clearBusy(player);
-    player.getPacketSender().sendInterfaceScript(SCRIPT_RESTORE_INPUT);
+  if (!allowed) {
+    closeOwnMenu(player, session);
+    return;
   }
-  // As captured: the interface closes once the fade has started.
-  player.getPacketSender().closeSubInterface(MAIN_MODAL);
-  player.setInterfaceId(-1);
+  crawlTo(player, mushtrees[from]?.tree, target);
+  // As captured: the interface closes once the fade has started (restore input was already sent by crawlTo).
+  closeOwnMenu(player, session, { keepBusy: true, restoreInput: false });
 }
 
 function menuClosed({ player, interfaceId }) {
   if (interfaceId !== INTERFACE) return;
-  cancelMenuBusyTask(player);
-  player.setAttribute(MENU_ATTRIBUTE, null);
-  clearBusy(player);
+  if (!openMenus.has(player) && player.getAttribute(MENU_ATTRIBUTE) == null) return;
+  dropMenu(player, { keepBusy: true });
+  // TeleportHandler blocks movement before closing the menu and claims busy afterwards.
+  if (player.getMovementQueue().isMovementBlocked()) deferRelease(player);
+  else clearBusy(player);
   player.getPacketSender().sendInterfaceScript(SCRIPT_RESTORE_INPUT);
+}
+
+function interfaceOpened({ player, groupId, targetUid }) {
+  if (!player || !openMenus.has(player)) return;
+  if ((targetUid === MAIN_MODAL && groupId !== INTERFACE) || targetUid === CHATBOX_MODAL) {
+    closeOwnMenu(player, openMenus.get(player), { restoreInput: false });
+  }
+}
+
+function playerLoggedOut({ player }) {
+  if (!player) return;
+  dropMenu(player);
+  const crawl = activeCrawls.get(player);
+  if (crawl) crawl.task.stop();
+}
+
+/** Called-off shutdown safe: release every open menu and active crawl without stranding the player. */
+function settleOnShutdown() {
+  for (const player of pendingReleases.keys()) clearBusy(player);
+  for (const player of [...openMenuPlayers]) {
+    const session = openMenus.get(player);
+    if (session) closeOwnMenu(player, session);
+  }
+  for (const crawl of [...activeCrawls.values()]) {
+    crawl.task.stop();
+  }
 }
 
 module.exports = {
@@ -267,5 +406,8 @@ module.exports = {
     api.onObjectInteraction("Magic Mushtree", { Use: useMushtree });
     api.onInterfaceActionClick(chooseMushtree);
     api.onCustomEvent("interface:closed", menuClosed);
+    api.onCustomEvent("interface:opened", interfaceOpened);
+    api.onPlayerLogout(playerLoggedOut);
+    api.onServerShutdown(settleOnShutdown);
   },
 };

@@ -95,4 +95,6 @@ Choosing the tree the player is at: `"You are already at that Magic Mushtree."` 
 | Sticky Swamp | 30924 at (3677, 3755, 0) | (3676, 3755, 0) |
 | Mushroom Meadow | 30924 at (3674, 3871, 0) | (3676, 3871, 0) |
 
-**Not publicly recorded:** rev 242–243 `rsprox.com` normal-world recordings cover Mushroom Meadow to Verdant Valley; House on the Hill, Sticky Swamp, and Mushroom Meadow landings rest on the earlier rsprox.net captures, and clicking an undiscovered tree, first-time discovery chat messages, and mid-crawl interruptions have no public recording.
+The scanned rev 242–243 normal-world opens show Mushroom Meadow to Verdant Valley. The other landings, first discovery, refusal clicks and interruptions remain unverified in those windows.
+
+While the menu is open, a replacement modal, dialogue or input prompt retires the menu and preserves the replacement. During the crawl, death, teleport, forced movement, instance changes, logout or shutdown stop pending work. Moving away before +3 prevents the landing. Cleanup after landing leaves the move in place. These are defensive server rules.

@@ -37,6 +37,8 @@ before(async () => {
     onInterfaceActionClick() {},
     onCustomEvent() {},
     onPlayerLogin: (hook) => { loginHook = hook; },
+    onPlayerLogout() {},
+    onServerShutdown() {},
     emitCustomEvent: (name, request) => {
       if (name === "spirit-trees:grown") request.patches.push(...grown);
       if (name === "spirit-trees:travelled") travelled.push(request);

@@ -1,6 +1,6 @@
 {
   "item": "Quests/Prince Ali Rescue",
-  "note": "2026-12-29, branch fix/prince-ali-rescue-border-guard-postquest: from the rescue on (stage 100+), the Al Kharid Border Guard (4287 at (3267, 3226, 0)) now waves the player through for free on Talk-to as well as at the gate (Transcript:Border Guard, 'after-completing-prince-ali-rescue-quest') via a completion branch in the Prince Ali Rescue selectVariant, and the variant's final free-cross action now crosses the player through the existing AlKharidGate path (gate derived from the guard when no gate click remembered one), instead of demanding the 10-coin toll. Before the rescue he still demands the toll (control test). Wiki transcript evidence only; the local capture database was grepped for his post-quest line and contains none. Verified by server/tests/prince-ali-rescue-border-guard-postquest.test.cjs (real dispatch talk at the real spawn tile). Task statuses unchanged.",
+  "note": "2026-12-29, branch fix/prince-ali-rescue-border-guard-postquest: from the rescue on (stage 100+), the Al Kharid Border Guard (4287 at (3267, 3226, 0)) now waves the player through for free on Talk-to as well as at the gate (Transcript:Border Guard, 'after-completing-prince-ali-rescue-quest') via a completion branch in the Prince Ali Rescue selectVariant, and the variant's final free-cross action now crosses the player through the existing AlKharidGate path (gate derived from the guard when no gate click remembered one), instead of demanding the 10-coin toll. Before the rescue he still demands the toll (control test). Captured wording wins over the dump: rsprox 1318 rev 223 at t1924 sends 'You may pass for free! You are a friend of Al Kharid.' (the dump words it 'You may pass for free, you are a friend of Al-Kharid.'), rewritten by an AlKharidGate line hook. The rescue-stage threshold follows the gate's existing free-passage rule (stage 100+). Verified by server/tests/prince-ali-rescue-border-guard-postquest.test.cjs (real dispatch talk at the real spawn tile). Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/quests/PrinceAliRescue.Quest.js",
     "server/plugins/objects/AlKharidGate.plugin.js",
@@ -11,9 +11,9 @@
       {
         "id": "implement-dialogue-branches",
         "state": "wiki-verified",
-        "notes": "Wiki transcript evidence: Border Guard after-completing-prince-ali-rescue-quest variant selected from the rescue stage; no recording of this talk was found, so no rsprox entry is claimed.",
+        "notes": "Border Guard after-completing-prince-ali-rescue-quest variant selected from the rescue stage (the gate's existing free-passage threshold, stage 100+); captured wording from rsprox 1318 rev 223 t1924 used over the dump's.",
         "uncovered": [
-          "A recording of the Border Guard's free-passage talk: none found in the local capture database (Wiki transcript only)."
+          "Talk-to free passage from the west side in a recording: capture 1318 shows the line east of the gate (t1924); the crossing itself reuses the gate's existing free-passage path."
         ]
       }
     ]

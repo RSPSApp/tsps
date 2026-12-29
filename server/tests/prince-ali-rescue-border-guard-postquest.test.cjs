@@ -27,7 +27,9 @@ test("after the rescue the Border Guard waves the player through for free", asyn
   const npc = h.spawn(f, GUARD, GATE_TILE);
   assert.equal(npc.getContentId?.(f.player) ?? npc.getId?.(), GUARD);
   const lines = await h.converse(f, () => h.talk(f, npc));
-  assert.ok(lines.some((line) => line.includes("You may pass for free, you are a friend of Al-Kharid.")), JSON.stringify(lines));
+  // Captured wording (rsprox 1318 rev 223, t1924), not the dump's: "You may pass for
+  // free! You are a friend of Al Kharid."
+  assert.ok(lines.some((line) => line.includes("You may pass for free! You are a friend of Al Kharid.")), JSON.stringify(lines));
   assert.ok(!lines.some((line) => line.includes("You must pay a toll of 10 gold coins")), JSON.stringify(lines));
   for (let i = 0; i < 6; i++) h.tick(f);
   assert.ok(f.player.getLocation().getX() > PLAYER_TILE[0], `far side of the gate: ${f.player.getLocation().getX()},${f.player.getLocation().getY()}`);

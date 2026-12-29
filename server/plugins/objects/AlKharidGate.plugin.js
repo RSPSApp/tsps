@@ -106,6 +106,15 @@ function interceptGate(event) {
   startGuardDialogue(event.player, event.object);
 }
 
+/** The captured free-passage line (rsprox 1318 rev 223, t1924), which the dump words differently. */
+const FREE_PASS_CAPTURED = "You may pass for free! You are a friend of Al Kharid.";
+function guardLine(request) {
+  if (!BORDER_GUARD_IDS.has(request.npcId)) return;
+  if (typeof request.text === "string" && request.text.startsWith("You may pass for free")) {
+    request.text = FREE_PASS_CAPTURED;
+  }
+}
+
 function answerCondition({ player, npcId, text }) {
   if (!BORDER_GUARD_IDS.has(npcId)) return null;
   const value = String(text).toLowerCase();
@@ -308,5 +317,6 @@ module.exports = {
     registry.onObjectInteraction("Gate", { "Pay-toll(10gp)": payToll });
     registry.onNpcDialogueCondition(answerCondition);
     registry.onCustomEvent("npc-dialogue:action", handleDialogueAction);
+    registry.onCustomEvent("npc-dialogue:line", guardLine);
   },
 };

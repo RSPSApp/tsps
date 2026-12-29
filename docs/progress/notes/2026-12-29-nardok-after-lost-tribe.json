@@ -1,0 +1,30 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-29, branch fix/nardok-after-lost-tribe: after The Lost Tribe, Nardok (996 in Dorgeshuun) now pitches his bone weapons and opens Nardok's Bone Weapons from his after-quest talk, instead of refusing surface-dwellers forever. Before completion he still refuses. Verified by server/tests/nardok-after-lost-tribe.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/LostTribe.Quest.js",
+    "server/tests/nardok-after-lost-tribe.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "232/3187",
+            "visibility": "local",
+            "revision": 232,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "dorgesh_oldak-style Talk-to on Nardok (996 at 3324,9607) after The Lost Tribe: opening line \"Psst... wanna buy some weapons?\" at t1677 with the options menu following at t1679."
+            ]
+          }
+        ],
+        "notes": "Post-quest talk plays the pitch variant and its shop opens on \"I might be.\""
+      }
+    ]
+  }
+}

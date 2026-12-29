@@ -1,6 +1,6 @@
 {
   "item": "Skills/Construction",
-  "note": "2026-12-29, branch fix/poh-bell-pull-ring: Ringing the dining-room bell-pull now plays its recorded feedback on the click tick — the spam line \"You ring the bell.\", the outcome line, poh_bell_use_crude/posh on the player, bell_pull_crude/posh on the pull and synth 2192 (rsprox 274 rev229: no servant hired, hire-first refusal at t4805/t5132; rsprox 2944 rev230: servant hired, \"The servant is on the way.\" at t106/t887). With no servant hired the bell-pull now answers with the hire-first line instead of the beds line. Verified by server/tests/construction-bell-pull.test.cjs (real dispatch in a real house, both outcomes). Task statuses unchanged.",
+  "note": "2026-12-29, branch fix/poh-bell-pull-ring: Ringing the dining-room bell-pull now plays its recorded feedback when the interaction executes (after any walk-up) — the spam line \"You ring the bell.\", the outcome line, poh_bell_use_crude/posh on the player, bell_pull_crude/posh on the pull and synth 2192 (rsprox 274 rev229: no servant hired, hire-first refusal with feedback at t4805/t5132; rsprox 2944 rev230: servant hired, click t74 -> feedback t106 after the approach and click t887 -> feedback the same tick, \"The servant is on the way.\"). With no servant hired the bell-pull now answers with the hire-first line instead of the beds line. Verified by server/tests/construction-bell-pull.test.cjs (real dispatch in a real house, both outcomes and both pull tiers). Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/skills/construction/Servants.Construction.js",
     "server/tests/construction-bell-pull.test.cjs"
@@ -28,7 +28,7 @@
             "captureDate": null,
             "worldActivity": "normal world 367",
             "qualifiesForTargetMode": true,
-            "covered": ["Servant hired: Ring clicks t106 and t887 play the same feedback with \"The servant is on the way.\" as the outcome line."]
+            "covered": ["Servant hired (crude pull): Ring click t74 -> feedback at t106 after the walk-up and click t887 -> feedback the same tick, each with \"The servant is on the way.\" as the outcome line."]
           }
         ],
         "notes": "ringBell sends the recorded feedback then the hire-first / not-back / beds / on-the-way outcome; the success path then calls the servant as before."

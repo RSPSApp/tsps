@@ -936,7 +936,8 @@ const BELL_RING_SOUND = 2192;
 /**
  * Ringing the dining-room bell-pull (rsprox 274/2944: the spam "You ring the bell.", the
  * outcome line, poh_bell_use_crude/posh on the player, bell_pull_crude/posh on the pull and
- * synth 2192, all on the click tick, whether a servant is hired or not).
+ * synth 2192 when the interaction executes — after any walk-up, e.g. click t74 -> feedback
+ * t106 in 2944, coinciding at t887 — whether a servant is hired or not).
  */
 function ringBell(event, furniture) {
   const player = event.player;

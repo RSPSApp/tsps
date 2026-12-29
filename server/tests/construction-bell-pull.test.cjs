@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/construction-bell-pull.test.cjs
 // Ringing the dining-room bell-pull (rsprox 274 rev229 ticks 4805-5632 with no servant hired,
-// rsprox 2944 rev230 ticks 106/887 with one): on the click tick the spam "You ring the bell.",
+// rsprox 2944 rev230 click t74 -> feedback t106 and click t887 with one): when the
+// interaction executes, the spam "You ring the bell.",
 // the outcome line (hire-first refusal or "The servant is on the way."), poh_bell_use_posh on
 // the player, bell_pull_posh on the pull and synth 2192. Real engine: every plugin, a real
 // Player, a real house, clicks through the object-interaction dispatcher.

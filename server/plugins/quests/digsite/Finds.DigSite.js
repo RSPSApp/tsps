@@ -265,8 +265,19 @@ function searchBookcase({ player, object, objectId }) {
   player.sendMessage("You search through the bookcase...");
   if (isBook) {
     if (!S.hasRoom(player)) { player.getInventory().full(); return true; } // ours: no recording searches with a full pack
-    S.give(player, items().BOOK_ON_CHEMICALS);
-    S.dialogue(player, S.itemBox(items().BOOK_ON_CHEMICALS, "You find a book on chemicals."));
+    // The book lands in the pack on the box's Continue, as recorded (3232: box t1138, pack update on resume t1145);
+    // room is rechecked there, and a player meanwhile dead or gone gets nothing.
+    const { ActionDialogue, DialogueChainBuilder, EndDialogue, ItemStatementDialogue } = S.shared.core;
+    const manager = player.getDialogueManager();
+    const award = new ActionDialogue(1, { execute: () => {
+      if (manager.getCurrent?.() !== award) return;
+      if (player.isRegistered() && player.getHitpoints() > 0 && S.hasRoom(player)) S.give(player, items().BOOK_ON_CHEMICALS);
+      manager.reset();
+      player.getPacketSender().sendInterfaceRemoval();
+    }});
+    const builder = new DialogueChainBuilder().add(new ItemStatementDialogue(0, items().BOOK_ON_CHEMICALS, "You find a book on chemicals.")).add(award);
+    if (EndDialogue) builder.add(new EndDialogue(2));
+    manager.startDialogues(builder);
     return true;
   }
   // rsprox 3232 ticks 1034-1036 (and 1906-1907): the label box a tick after the search line.

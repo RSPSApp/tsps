@@ -25,9 +25,10 @@
             "excerptRef": "https://rsprox.net/download/3222"
           }
         ],
-        "notes": "Both searches are gated on the briefing stage (50) as recorded mid-quest; the east bookcase before it searches as any bookcase, as on main. The west bookcase's too-early and banked-history wording is unchanged.",
+        "notes": "Both searches are gated on the briefing stage (50) as recorded mid-quest; the east bookcase before it searches as any bookcase, as on main. The west bookcase's too-early and banked-history wording is unchanged. A banked diary counts as found on the east bookcase, mirroring the west's banked branch (ours; no recording searches it banked).",
         "uncovered": [
-          "Searching either bookcase before the briefing stage in the recording's terms: no recording found."
+          "Searching either bookcase before the briefing stage in the recording's terms: no recording found.",
+          "Searching the east bookcase with the diary banked: no recording found (mirrors the west bookcase's banked branch)."
         ]
       }
     ]

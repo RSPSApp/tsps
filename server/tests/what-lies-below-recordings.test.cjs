@@ -972,6 +972,14 @@ test("the library bookcases give the diary and the tome, then their second-searc
   assert.ok(said().includes("You find a musty old tome."), said().join(" / "));
   await h.clickObject(f, 23091, [3215, 3494], 1);
   assert.ok(said().includes("You see a little family of ants climbing up the spine of a book called 'I Conquered White Wolf Mountain', but nothing else of interest."), said().join(" / "));
+
+  // A banked diary counts as found, as the history bookcase's banked branch: no second diary.
+  const banked = enter(t, { stage: BRIEFED, at: LIBRARY, name: "bankeddiary" });
+  banked.player.getBank(0).add(new h.core.Item(I.SINKETHS_DIARY, 1), false);
+  await h.clickObject(banked, 23092, [3216, 3494], 1);
+  assert.equal(banked.player.getInventory().getAmount(I.SINKETHS_DIARY), 0, "no second diary from the bookcase");
+  const bankedSaid = () => banked.messages.map(({ text }) => text);
+  assert.ok(bankedSaid().includes("You search the bookcase but find nothing of interest."), bankedSaid().join(" / "));
 });
 
 test("Tunnel portal retains the existing talisman, tiara and Runecraft cape passes", async (t) => {

@@ -1808,6 +1808,12 @@ module.exports = function registerWhatLiesBelowQuest(api) {
   /** The eastern bookcase: Sin'keth's diary first (rsprox 3222 t950), then its titles (t953). Before the briefing it searches as any bookcase. */
   function searchDiaryBookcase(player) {
     if (quest.getStage(player) < STAGE_BRIEFED) return false;
+    // Banked counts as already found, as the history bookcase's banked branch above; no
+    // recording searches it with the diary banked.
+    if (inBank(player, DIARY_ITEM_ID)) {
+      player.sendMessage("You search the bookcase but find nothing of interest.");
+      return true;
+    }
     if (held(player, DIARY_ITEM_ID)) {
       player.sendMessage("'The King of Varrock and I', 'Moby Richard the Pirate', 'A Series of Catastrophic and Highly Unpredictable Occurrences', 'Found', 'Conan the Librarian'. Nothing here that interests you...");
       return true;

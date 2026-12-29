@@ -177,6 +177,7 @@ function serverSpawnRendersBeforeMapBatchRefresh(): void {
             visibleMaps: [unbatchedMap, existingMap],
         },
         getEffectiveNpcType: () => ({}),
+        resolveNpcMovementSequenceIds: () => ({ movementSeqId: -1, idleSeqId: -1 }),
         dynamicNpcAnimLoader: { isReady: () => true },
         // As in the renderer, a map draws an NPC only when it owns it: NPC 2 has a
         // valid map draw entry, while NPC 3's stale batch entry is suppressed, so

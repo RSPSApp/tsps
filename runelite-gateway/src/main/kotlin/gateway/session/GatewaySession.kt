@@ -70,7 +70,7 @@ class GatewaySession(
     private var session: Session<GatewaySession>? = null
 
     private val world = EntityWorld(context.allocator, context.huffman)
-    private val boats = WorldEntities(world)
+    private val boats = WorldEntities(world) { handshake.index }
     private var self: Infos? = null
     private val varps = VarpMirror(context.vars)
     private val items = Items(::send)

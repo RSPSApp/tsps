@@ -278,7 +278,11 @@ export function getCombatTargetPlayerEcsIndex(host: WebGLOsrsRendererHost, ): nu
     
 }
 
-export function shouldRenderPlayerIndex(host: WebGLOsrsRendererHost, pid: number): boolean {
+/**
+ * Whether a player's health bar, hits, head icons and chat are shown. Of players stacked on one
+ * tile only one is drawn, but OSRS shows these for all of them (Client.drawActorOverlays).
+ */
+export function shouldShowPlayerOverheads(host: WebGLOsrsRendererHost, pid: number): boolean {
 
         const renderSelf = host.osrsClient.renderSelf !== false;
         const controlledServerId = host.osrsClient.controlledPlayerServerId | 0;
@@ -289,9 +293,16 @@ export function shouldRenderPlayerIndex(host: WebGLOsrsRendererHost, pid: number
         if (!renderSelf && controlledPid !== undefined && (pid | 0) === (controlledPid | 0)) {
             return false;
         }
-        if (host.osrsClient.playerEcs.getIsHidden(pid | 0) || host.osrsClient.clientPlugins?.hideActor?.("player", pid)) {
+        if (host.osrsClient.playerEcs.getIsHidden?.(pid | 0) || host.osrsClient.clientPlugins?.hideActor?.("player", pid)) {
             return false;
         }
+        return true;
+
+}
+
+export function shouldRenderPlayerIndex(host: WebGLOsrsRendererHost, pid: number): boolean {
+
+        if (!shouldShowPlayerOverheads(host, pid)) return false;
         if (!host.isPlayerSceneTileMarkerCandidate(pid)) {
             return true;
         }
@@ -358,6 +369,7 @@ export function shouldRenderNpcOwnershipFromMap(host: WebGLOsrsRendererHost, map
 
 export function shouldRenderNpcFromMap(host: WebGLOsrsRendererHost, map: WebGLMapSquare, ecsId: number): boolean {
         if (host.osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return false;
+        if (host.osrsClient.worldViewManager.isFlattened(host.osrsClient.npcEcs.getWorldViewId(ecsId) | 0)) return false;
 
         if (!host.shouldRenderNpcOwnershipFromMap(map, ecsId)) {
             return false;

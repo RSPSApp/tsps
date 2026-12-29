@@ -155,6 +155,8 @@ export enum MenuOpcode {
     ExamineGroundItem = 1004,
     /** Examine inventory item (deprecated) */
     ExamineInventoryItem = 1005,
+    /** Examine a boat */
+    ExamineWorldEntity = 1013,
 
     // ========================================
     // SYSTEM OPCODES (1006, 1008-1012)

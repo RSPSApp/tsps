@@ -329,7 +329,8 @@ Raw writes: one message a client sends. The return value means sent, not done.
 | `sdk.client.write.pickup(x, y, itemId, option = "Take")` | script + draft + MCP | sends one `ground_item_action` client message | Click Take (or another option) on a ground item. |
 | `sdk.client.write.examineNpc(id)` | script + draft + MCP | sends one `examine_npc` client message | Click Examine on an NPC by its type id. |
 | `sdk.client.write.examineObject(id)` | script + draft + MCP | sends one `examine_object` client message | Click Examine on a map object by its id. |
-| `sdk.client.write.worldEntityOption(index, clickType = 1)` | script + draft + MCP | sends one `world_entity_option` client message | Click an option on a world entity (a ship) by index. |
+| `sdk.client.write.examineWorldEntity(id)` | script + draft + MCP | sends one `examine_world_entity` client message | Click Examine on a ship by its config id. |
+| `sdk.client.write.worldEntityOption(index, clickType = 1)` | script + draft + MCP | sends one `world_entity_option` client message | Click an option (1-5) on a world entity (a ship) by index. |
 | `sdk.client.write.localTrigger(widgetId, childIndex, itemId = -1, opcodeParam = 1, argsData)` | script + draft + MCP | sends one `local_trigger` client message | A raw interface trigger: a click on a child (and item) of a widget with the given option number (1-10). |
 | `sdk.client.write.walk(x, y, run)` | script + draft + MCP | sends one `move` client message | Click a tile to walk there (run: force running on or off for this walk). |
 | `sdk.client.write.movementInput(seq, dx, dy, rotation = 0, duration = 600, active = true, running = false)` | script + draft + MCP | sends one `movement_input` client message | A held movement key (direction dx, dy for `duration` ms, `active` while a key is down). Not a walk: the server hands it to whatever mode listens for it (a boat's helm), and ignores it elsewhere. |

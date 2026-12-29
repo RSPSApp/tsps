@@ -1472,6 +1472,20 @@ test("Stepping stone (Mort Myre Swamp): the leap line lands on the far shore, bo
   }
 });
 
+test("Pillar (Corsair Cove Dungeon): two spot jumps with the gap line on the first, both ways (rsprox 350 ticks 1363-1370)", () => {
+  for (const [from, to] of [[[1981, 8999, 1], [1981, 8994, 1]], [[1981, 8998, 1], [1981, 8994, 1]], [[1981, 8994, 1], [1981, 8998, 1]]]) {
+    const player = createPlayer(...from, 99);
+    const ticks = timeline(player, 31809, [1981, 8996, 1]);
+    assert.deepEqual(tileOf(player), to, `from ${from}`);
+    assert.deepEqual(player.state.spam, ["You cross the gap."], `from ${from}`);
+    assert.deepEqual(player.state.soundDetails, [[2461, 1, 15], [2461, 1, 15]], `from ${from}: synth 2461 on each hop`);
+    const soundTicks = ticks.map((entry, index) => entry.sounds.includes(2461) ? index : -1).filter((index) => index >= 0);
+    const spamTick = ticks.findIndex((entry) => entry.messages.includes("You cross the gap."));
+    assert.equal(spamTick, soundTicks[0], `from ${from}: the line lands with the first jump`);
+    assert.equal(soundTicks[1] - soundTicks[0], 2, `from ${from}: the jumps are two ticks apart`);
+  }
+});
+
 test("logging out on the Champions' Guild south stones lands on the far shore with both XP drops", () => {
   const player = createPlayer(3193, 3346, 0, 52);
   const object = gameObject(62412, 3193, 3344, 0);

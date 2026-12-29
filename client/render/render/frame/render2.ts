@@ -257,6 +257,13 @@ export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boo
             }
 
             const isWorldEntity = host.mapManager.worldEntityMapIds.has(map.id);
+            // A boat in the way is one flat colour with nothing lying on it (WorldEntityOverlap).
+            const flatTint = isWorldEntity ? flattenedBoatTint(host, map.id) : undefined;
+            const sceneTint = flatTint !== undefined ? vec4.clone(host.sceneHslOverride) : undefined;
+            if (flatTint !== undefined) {
+                host.setSceneHslOverrideFromPacked(flatTint, 127);
+                uploadSceneHslOverride(host);
+            }
             const roofMask = showRoofShadows ? undefined : host.roofCutaway.getMask(map);
             // Full and cached far ranges share the same 8-tile chunk identities.
             // The shared range filter selects exactly one mesh for each chunk.
@@ -300,7 +307,7 @@ export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boo
                     );
                 }
 
-                const groundBatch = isLod ? undefined : map.getGroundItemDrawCall(transparent, isInteract, false);
+                const groundBatch = isLod || flatTint !== undefined ? undefined : map.getGroundItemDrawCall(transparent, isInteract, false);
                 if (groundBatch) {
                     const groundDrawRangePlanes = map.getGroundItemDrawRangesPlanes(
                         transparent,
@@ -335,48 +342,10 @@ export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boo
                         roofPlaneLimit, map, isLod, transparent, undefined, roofMask,
                     );
                 }
-
-                // Mode1 overlap ghost: redraw WE with tint + low opacity when actors overlap
-                if (isWorldEntity && weEntityIndex !== undefined && !transparent) {
-                    const weEntity = host.osrsClient.worldViewManager.getWorldEntity(weEntityIndex);
-                    if (weEntity && weEntity.drawMode === 1) {
-                        const weView = host.osrsClient.worldViewManager.getWorldView(weEntityIndex);
-                        const hasOverlap =
-                            weView && (weView.npcIds.size > 0 || weView.playerIds.size > 0);
-                        if (hasOverlap) {
-                            const overlay = host.worldEntityOverlays.get(weEntityIndex);
-                            const weType =
-                                overlay?.configId !== undefined && overlay.configId >= 0
-                                    ? host.osrsClient.worldEntityTypeLoader?.load(overlay.configId)
-                                    : undefined;
-                            if (weType && weType.sceneTintHsl > 0 && host.sceneUniformBuffer) {
-                                host.setSceneHslOverrideFromPacked(weType.sceneTintHsl, 127);
-                                host.sceneUniformBuffer
-                                    .set(4, host.sceneHslOverride as Float32Array)
-                                    .update();
-
-                                host.app.enable(PicoGL.BLEND);
-                                host.app.blendFunc(PicoGL.SRC_ALPHA, PicoGL.ONE_MINUS_SRC_ALPHA);
-
-                                drawCall.uniform("u_worldEntityOpacity", 0.01);
-                                host.drawWithRoofPlaneFilter(
-                                    drawCall,
-                                    drawRanges,
-                                    drawRangePlanes,
-                                    roofPlaneLimit, map, isLod,
-                                );
-                                drawCall.uniform("u_worldEntityOpacity", 1.0);
-
-                                host.app.disable(PicoGL.BLEND);
-
-                                host.clearSceneHslOverride();
-                                host.sceneUniformBuffer
-                                    .set(4, host.sceneHslOverride as Float32Array)
-                                    .update();
-                            }
-                        }
-                    }
-                }
+            }
+            if (sceneTint) {
+                vec4.copy(host.sceneHslOverride, sceneTint);
+                uploadSceneHslOverride(host);
             }
         }
 
@@ -387,6 +356,18 @@ export function renderGeometryPass(host: WebGLOsrsRendererHost, transparent: boo
             host.lastDistanceCulledVisibleMapCount = distanceCulledVisibleMapCount;
         }
     
+}
+
+/** The tint of the boat a deck map belongs to while that boat is drawn flat. */
+function flattenedBoatTint(host: WebGLOsrsRendererHost, mapId: number): number | undefined {
+    const entityIndex = host.getWorldEntityIndexForMapId(mapId);
+    if (entityIndex === undefined) return undefined;
+    const entity = host.osrsClient.worldViewManager.getWorldEntity(entityIndex);
+    return entity?.flattened ? host.osrsClient.worldEntityTypeLoader?.load(entity.configId)?.sceneTintHsl : undefined;
+}
+
+function uploadSceneHslOverride(host: WebGLOsrsRendererHost): void {
+    host.sceneUniformBuffer?.set(4, host.sceneHslOverride as Float32Array).update();
 }
 
 export function renderOpaquePass(host: WebGLOsrsRendererHost, ): void {

@@ -208,7 +208,7 @@ export function drawMinimapMarkers(
     const onDeck = new Map<number, [number, Fine][]>();
     const deckDot = (id: number, frame: number, x: number, y: number, floor: number): void => {
         const deck = decks.get(id);
-        if (!deck || floor !== DECK_LEVEL) return;
+        if (!deck || deck.entity.flattened || floor !== DECK_LEVEL) return;
         const dots = onDeck.get(id);
         if (dots) dots.push([frame, deck.project(x, y)]);
         else onDeck.set(id, [[frame, deck.project(x, y)]]);
@@ -253,6 +253,8 @@ export function drawMinimapMarkers(
     }
 
     for (const [id, { entity, type }] of decks) {
+        // A boat drawn flat in the scene leaves the minimap, with all aboard.
+        if (entity.flattened) continue;
         const place = point({ x: entity.position.x, y: entity.position.z });
         const sprite = place && type.spriteId >= 0 ? textures.peekSpriteById?.(type.spriteId) : undefined;
         if (sprite) {

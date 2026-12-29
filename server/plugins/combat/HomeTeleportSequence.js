@@ -244,7 +244,7 @@ function startCast(core, player, destination, onArrival, cast, itemCast) {
   // while moving, or at work. Refuse the click without clearing the route, ending the work or playing tick 0.
   if (!itemCast && (!standingStill(player) || atWork(core, player))) {
     player.sendMessage("You can't use that teleport at the moment.");
-    player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    // No cast began, so there is no busy flag of ours to clear.
     return null;
   }
   const previous = running.get(player);

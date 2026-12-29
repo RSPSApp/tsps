@@ -181,7 +181,7 @@ async function main(): Promise<void> {
                 getY: () => tileY * 128 + 64,
                 getWorldViewId: (pid: number) => pid === 2 ? 5 : -1,
             },
-            worldViewManager: { getWorldViewByOverlayMapId: () => overlayView },
+            worldViewManager: { isFlattened: () => false, getWorldViewByOverlayMapId: () => overlayView },
         },
         shouldRenderPlayerIndex: () => true,
     };

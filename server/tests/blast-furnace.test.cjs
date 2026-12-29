@@ -24,7 +24,17 @@ before(async () => {
  await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(process.cwd());
  PluginManager.getCoreApi().RegionManager.init();
  mockApi = {
-  core: { ...PluginManager.getCoreApi(), WorldDefinition: { hasGlobalWorldTag: () => dwarfOperated } },
+  core: {
+    ...PluginManager.getCoreApi(),
+    WorldDefinition: { hasGlobalWorldTag: () => dwarfOperated },
+    MultiChatboxPrompt: {
+      showPrompt(_, player, title, choices, beforeSelect) {
+        prompts.push({ player, title, choices: choices.map((choice, i) =>
+          i % 2 ? () => beforeSelect((i - 1) / 2) && choice() : choice) });
+        return true;
+      },
+    },
+  },
   spawnNpc: ({ id }) => {
     const npc = {
       id, removed: false, inViewMoves: [], plainMoves: 0,
@@ -48,7 +58,6 @@ before(async () => {
     }
   },
   getTaskManager: () => ({ submit: (task) => task.setRunning(true) }),
-  sendMultiChatboxPrompt: (player, title, ...choices) => prompts.push({ player, title, choices }),
  };
  init(mockApi);
 });
@@ -74,6 +83,9 @@ function player({ smithing = 99, items = {}, hands = -1, cape = -1 } = {}) {
     getNpcTransformationId: () => -1,
     getMovementQueue: () => ({ size: () => p.moving ? 1 : 0 }),
     getForceMovement: () => null,
+    getUpdateFlag: () => ({ flagged: () => false }),
+    getTeleportSerial: () => 0,
+    getInterfaceOpens: () => 0,
     getRunEnergy: Player.prototype.getRunEnergy,
     getRunEnergyUnits: Player.prototype.getRunEnergyUnits,
     setRunEnergy: Player.prototype.setRunEnergy,
@@ -104,6 +116,11 @@ function player({ smithing = 99, items = {}, hands = -1, cape = -1 } = {}) {
     getSkillManager: () => ({ getCurrentLevel: () => smithing, getMaxLevel: () => smithing, addExperiences: (_, xp) => { p.xp += xp; } }),
     getPacketSender() {
       const sender = new Proxy({}, { get: (_, name) => {
+        if (name === "withChatboxOwner") return (owner, present) => { p.owner = owner; return present(); };
+        if (name === "getChatboxOwner") return () => p.owner;
+        if (name === "getInterruptibleInterfaceOpens") return () => 0;
+        if (name === "getSubInterfaceAt") return () => undefined;
+        if (name === "hasInputPrompt") return () => false;
         if (name === "getVarbit") return (id) => p.varbits.get(id) ?? 0;
         return (...args) => {
           if (name === "sendVarbit") p.varbits.set(args[0], args[1]);

@@ -392,7 +392,7 @@ test("the belt, sink and dispenser give the recorded feedback", () => {
   assert.equal(p.spam.at(-1), "Your ore goes onto the conveyor belt.");
   fillBucket({ player: p });
   assert.equal(p.spam.at(-1), "You fill the bucket from the sink.");
-  assert.deepEqual(p.sounds, [2609]);
+  assert.deepEqual(p.sounds, [2739, 2609]);
   assert.equal(p.inventory.get(ItemIds.BUCKET_OF_WATER), 1);
   stateOf(p).bars[ItemIds.MITHRIL_BAR] = 23;
   p.varbits.set(DISPENSER, 3);

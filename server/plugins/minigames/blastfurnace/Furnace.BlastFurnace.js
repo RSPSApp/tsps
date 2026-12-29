@@ -405,7 +405,9 @@ function askAmount(player, verb, available, then) {
   decisions.set(player, { ...snapshot(player), action });
 }
 
-const DEPOSIT_SCRIPT = 6665;
+const FURNACE_HELPER_SCRIPT = 6665;
+const PUT_DOWN_SOUND = 2739;
+const ORE_IN_FURNACE_SOUND = 1054;
 const COFFER_SOUND = 2115;
 /** The deposit box's coin pile: coins_100, the obj live draws whatever the total. */
 const COINS_100 = 1001;
@@ -418,7 +420,7 @@ function depositCoins(player, amount) {
   syncCoffer(player);
   // A deposit sounds synth 2115 and shows the new total in an item box with coins_100 (1001):
   // rsprox.com a9829b21d13e470c8fb74998389a0c03 t792, aaf0f478a9954e2ea02b5c8ce10c21a0 (rev 241).
-  player.getPacketSender().sendClientScript(DEPOSIT_SCRIPT, 1).sendSound(COFFER_SOUND);
+  player.getPacketSender().sendClientScript(FURNACE_HELPER_SCRIPT, 1).sendSound(COFFER_SOUND);
   const { DialogueChainBuilder, ItemStatementDialogue } = core;
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,
     COINS_100, `The coffer now contains ${core.Misc.insertCommasToNumber(String(stateOf(player).coffer))} coins.`)));
@@ -561,7 +563,11 @@ function putOre(player, onlyItemId = null) {
     // rsprox rev 241/242 (17 recordings, e.g. 1001645 tick 126); Leagues rev 227-234 said "All your ore ...".
     spam(player, "Your ore goes onto the conveyor belt.");
   }
-  if (moved) syncContents(player);
+  if (moved) {
+    // e5f91789 t164 and 24d1d2a7 t52: once for placing the load.
+    player.getPacketSender().sendClientScript(FURNACE_HELPER_SCRIPT, 1).sendSound(PUT_DOWN_SOUND);
+    syncContents(player);
+  }
 }
 
 function putOreOnBelt({ player }) {
@@ -825,6 +831,8 @@ function readGauge({ player }) {
 // --- The furnace's clock: the coffer, the belt and the dispensers.
 
 function tickBelt() {
+  if (!belt.length) return;
+  const landed = new Set();
   for (const ore of [...belt]) {
     if (!Machinery.beltRunning() || Machinery.automated() && stateOf(ore.player).coffer === 0) {
       // Ours: drop a wait for the stalled load, but preserve a wait for bars already pouring.
@@ -848,6 +856,9 @@ function tickBelt() {
     const state = stateOf(ore.player);
     state.conveyor.splice(state.conveyor.indexOf(ore.load), 1);
     state.ores[ore.load.item] = (state.ores[ore.load.item] ?? 0) + ore.load.count;
+    // Several ore types from the same click ride separate NPCs.
+    if (!landed.has(ore.player)) ore.player.getPacketSender().sendSound(ORE_IN_FURNACE_SOUND);
+    landed.add(ore.player);
     syncContents(ore.player);
     if (belt.some((other) => other.player === ore.player)) continue;
     smelt(ore.player);

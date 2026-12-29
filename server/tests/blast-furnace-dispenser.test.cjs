@@ -185,3 +185,35 @@ test("Inventory keeps Take usable, a new creation menu receives its own reply, a
   await send(f, select);
   assert.deepEqual(counts(f), [1, 0]);
 });
+
+const belt = { type: "object_option", id: 9100, x: 1943, y: 4967, clickType: 1 };
+
+test("the belt cues placement and landing once, and stays silent on refusal", async t => {
+  const f = smith(t, 0, 0, [1942, 4967, 0]);
+  const { Skill } = h.core;
+  f.player.getSkillManager().setMaxLevels(Skill.SMITHING, 60, false).setCurrentLevel(Skill.SMITHING, 60, false);
+  const cues = () => f.calls.filter(c => c.name === "sendSoundEffect" && [2739, 1054].includes(c.args[0]))
+    .map(c => c.args[0]);
+  const scripts = [];
+  const script = sender(f).sendClientScript.bind(sender(f));
+  sender(f).sendClientScript = (...args) => {
+    if (args[0] === 6665) scripts.push(args);
+    return script(...args);
+  };
+  await h.dispatch(f, belt);
+  assert.deepEqual(cues(), []);
+  assert.deepEqual(scripts, []);
+  await h.continueLine(f);
+  f.player.getInventory().adds(440, 2);
+  f.player.getInventory().adds(453, 1);
+  await h.dispatch(f, belt);
+  assert.equal(f.player.getInventory().getAmount(440), 0);
+  assert.deepEqual(cues(), [2739]);
+  assert.deepEqual(scripts, [[6665, 1]]);
+  h.ticks(f, 4);
+  assert.deepEqual(cues(), [2739]);
+  h.tick(f);
+  assert.deepEqual(cues(), [2739, 1054]);
+  assert.equal(sender(f).getVarbit(943), 1);
+  assert.equal(sender(f).getVarbit(942), 1);
+});

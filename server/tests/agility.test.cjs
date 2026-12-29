@@ -2116,6 +2116,74 @@ test("Werewolf deathslide failure pays XP without reporting obstacle completion"
   assert.deepEqual(completions.map(({ player, course }) => [player, course]), [[landed, "werewolf"]]);
 });
 
+test("Werewolf deathslide with a helmet: the Agility Trainer's chathead dialogue refuses (rsprox 1858 t15985-15990; Wiki)", () => {
+  const { NpcDialogue } = PluginManager.getCoreApi();
+  const course = COURSES.find(entry => entry.key === "werewolf");
+  const deathslides = course.obstacles.filter(obstacle => obstacle.index === 11);
+  assert.deepEqual(deathslides.map(obstacle => obstacle.object), [11644, 11645, 11646], "all three zip-line locs");
+  const start = [3529, 9910, 0];
+  const helmet = { getId: () => 1149 };
+  const ringOfCharos = { getId: () => 6465 };
+
+  /** Clicks the deathslide and plays the dialogue the server opens, returning the lines and packets. */
+  function refuse(objectId, objectTile, worn) {
+    const player = createPlayer(...start, 60, { worn });
+    const shown = [];
+    const packets = [];
+    const sender = player.getPacketSender;
+    player.getPacketSender = () => {
+      const chain = sender();
+      for (const method of ["sendChatboxInterface", "sendNpcHeadOnInterface", "sendInterfaceAnimation",
+        "sendString", "sendInterfaceFlagsRange", "sendClientScript", "sendTypedMessage"]) {
+        const send = chain[method] ?? (() => chain);
+        chain[method] = (...args) => {
+          const result = send(...args);
+          packets.push([method, ...args]);
+          return result ?? chain;
+        };
+      }
+      return chain;
+    };
+    player.getDialogueManager = () => ({
+      startDialogues: (chain) => {
+        for (const dialogue of chain.getDialogues().values()) {
+          shown.push(dialogue);
+          dialogue.send(player);
+        }
+      },
+    });
+    operate(player, objectId, objectTile);
+    return { player, shown, packets };
+  }
+
+  const text = "You need to take your headgear off before you try the Deathslide, otherwise you won't be able to get a good enough grip with your teeth.";
+  for (const slide of deathslides) {
+    const tile = slide.object === 11644 ? [3528, 9911, 0] : slide.object === 11645 ? [3527, 9910, 0] : [3529, 9910, 0];
+    const withRing = refuse(slide.object, tile, [helmet, ...Array(11), ringOfCharos]);
+    assert.equal(withRing.shown.length, 1, `${slide.object}: the helmet refusal is the trainer's dialogue, not a game message`);
+    assert.ok(withRing.shown[0] instanceof NpcDialogue);
+    assert.equal(withRing.shown[0].getNpcId(), 5926, "the Agility Trainer (werewolf_trainer_2)");
+    assert.equal(withRing.shown[0].getText(), text);
+    assert.deepEqual(withRing.player.state.messages, [`Agility Trainer|${text}`], `${slide.object}: the dialogue history line only, no game message`);
+    assert.ok(withRing.packets.some(([method, id]) => method === "sendChatboxInterface" && id === 231));
+    assert.ok(withRing.packets.some(([method, npc]) => method === "sendNpcHeadOnInterface" && npc === 5926));
+    assert.ok(withRing.packets.some(([method, uid, anim]) => method === "sendInterfaceAnimation" && uid === ((231 << 16) | 2) && anim === 6551),
+      "the captured wolf chathead animation");
+    assert.equal(withRing.player.state.xp, 0);
+    assert.deepEqual(tileOf(withRing.player), [3528, 9910, 0], `${slide.object}: the route brings them to the slide's tile; they do not slide`);
+    assert.deepEqual(withRing.player.state.animations, []);
+    assert.deepEqual(withRing.player.state.sounds, []);
+
+    const human = refuse(slide.object, tile, [helmet, ...Array(11)]);
+    assert.equal(human.shown.length, 1);
+    assert.ok(human.shown[0] instanceof NpcDialogue);
+    assert.equal(human.shown[0].getNpcId(), 5926);
+    assert.equal(human.shown[0].getText(), "That headgear won't help you here, human! Take it off!");
+    assert.equal(human.player.state.xp, 0);
+    assert.deepEqual(tileOf(human.player), [3528, 9910, 0]);
+  }
+});
+
 test("a failure that still crosses moves the player and hurts them (Wiki: Jutting wall)", () => {
   const random = Math.random;
   try {

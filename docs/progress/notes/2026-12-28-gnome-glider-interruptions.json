@@ -1,0 +1,33 @@
+{
+  "item": "World, NPCs & transport/Gnome gliders",
+  "note": "2026-12-28, branch fix/gnome-gliders-rsprox-parity: discard stale map choices, hold clicks during flight and release only the trip’s windows and movement hold when interrupted. Repeated 138:4 in rsprox.com 8f19ae86bd8e4d7b9c65b0830e808e02 t461-465 leads to one landing. Other interruption rules are local safeguards tested in server/tests/gnome-glider-flights.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "handle-world-state-edge-cases",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:8f19ae86bd8e4d7b9c65b0830e808e02",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-28",
+            "worldActivity": "normal world 309",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Repeated 138:4 at t461 and t462 gives one journey, one landing at t462 and one close at t465."
+            ]
+          }
+        ],
+        "notes": "A repeated choice cannot start another flight. The server cancels displaced map sessions and releases only owned mounts and movement holds.",
+        "uncovered": [
+          "Death, forced movement, other clicks, teleport, logout, replacement interfaces and called-off shutdown are local safeguards without live confirmation.",
+          "Login restoration and the timing of pilot changes on interrupted landings need confirmation."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

@@ -16,12 +16,12 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { GameConstants } = require("../../src/main/typescript/elvarg/game/GameConstants");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { Task } = require("../../src/main/typescript/elvarg/game/task/Task");
 const QuestRuntime = require("../quests/QuestRuntime");
 const { maySetOff, tileOf } = require("./LastClick");
-const { aboard } = require("./Landing");
+const { taken } = require("./Landing");
+const { holdSceneClicks } = require("../quests/QuestScenes");
 
 const GLIDER_MAP = 138;
 const PILOT_JOURNEY_VARP = 153;
@@ -56,8 +56,10 @@ const BY_BUTTON = new Map(DESTINATIONS.map((destination) => [destination.button,
 const BY_OPTION = new Map(DESTINATIONS.map((destination) => [`Glider-to ${destination.name}`, destination]));
 const PILOT_NAMES = [...new Set(DESTINATIONS.flatMap((destination) => destination.pilots))];
 
-/** The tile each player opened the map on. */
-const openedOn = new WeakMap();
+const MAIN_MODAL = (161 << 16) | 16;
+const BANK = 12;
+const trips = new Map();
+const pendingReleases = new Set();
 
 let TaskManager;
 let api;
@@ -101,73 +103,130 @@ function fade(player, out, scope, quick) {
   const args = out ? [FADE_COLOUR, 255, FADE_COLOUR, 0, FADE_CYCLES] : [FADE_COLOUR, 0, FADE_COLOUR, 255, FADE_CYCLES];
   const sender = player.getPacketSender();
   sender.sendString("", FADE_MESSAGE);
-  sender.sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, {
+  const mount = sender.mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, {
     postScripts: [{ scriptId: FADE_SCRIPT, args }],
   });
   api.emitCustomEvent("boss-hud:reset", { player, scope, clearValues: out && !quick });
+  return mount;
 }
 
-class SetBusyTask extends Task {
+/** The map and the flight share one lifetime. A prompt can open and be answered
+ * between ticks, so checking only the currently visible window is insufficient. */
+class GliderTrip extends Task {
   constructor(player) {
     super(1);
     this.player = player;
-  }
-
-  execute() {
-    this.stop();
-    if (this.player.getInterfaceId?.() === GLIDER_MAP) this.player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
-  }
-}
-
-/** One flight, tick by tick from the click, as captured. */
-class FlightTask extends Task {
-  constructor(player, from, to, quick) {
-    // Not keyed to the player: a click must not strand them mid-air.
-    super(1);
-    this.player = player;
-    this.from = from;
-    this.to = to;
-    this.quick = quick;
-    this.aboard = aboard(player);
     this.elapsed = 0;
+    this.rememberPosition();
+    const sender = player.getPacketSender();
+    sender.sendInterface(GLIDER_MAP);
+    this.map = sender.getSubInterfaceAt(MAIN_MODAL);
+    // Some sessions open only a logical interface. Keep the original absence as
+    // part of the identity, so losing a rendered map never becomes a logical one.
+    this.interfaceOpens = player.getInterfaceOpens();
+    this.opens = sender.getInterruptibleInterfaceOpens();
+    trips.set(player, this);
+    TaskManager.submit(this);
+  }
+
+  rememberPosition() {
+    this.tile = tileOf(this.player);
+    this.serial = this.player.getTeleportSerial();
+  }
+
+  current() {
+    const { player } = this;
+    const sender = player.getPacketSender();
+    return (!this.map || this.map.groupId === GLIDER_MAP) && !taken(player) && !player.getForceMovement() && player.isRegistered()
+      && player.getTeleportSerial() === this.serial && this.tile.equals(player.getLocation())
+      && player.getInterfaceId() === GLIDER_MAP && player.getInterfaceOpens() === this.interfaceOpens
+      && sender.getSubInterfaceAt(MAIN_MODAL) === this.map
+      && sender.getInterruptibleInterfaceOpens() === this.opens && !sender.hasInputPrompt()
+      && sender.getChatboxGroupId() < 0
+      && (!this.to || sender.getSubInterfaceAt(OVERLAY_ATMOSPHERE_UID) === this.overlay);
   }
 
   execute() {
     const { player, to } = this;
+    if (pendingReleases.has(this)) return this.releaseBusy();
+    if (trips.get(player) !== this) return this.stop();
+    if (!this.current()) return this.close();
     const sender = player.getPacketSender();
+    if (!this.busy) {
+      sender.sendVarbit(BUSY_VARBIT, 1);
+      this.busy = true;
+    }
+    if (!to) return;
     this.elapsed++;
     if (this.elapsed === 1) {
-      if (!this.aboard()) return void this.close(false);
-      if (this.quick) sender.sendVarbit(BUSY_VARBIT, 1);
+      if (!questComplete(player, DATA.requires) || !questComplete(player, to.requires, to.minimumStage)
+          || !mayLand(player, to)) return this.close();
       player.moveTo(to.location.clone());
+      this.rememberPosition();
       api.emitCustomEvent("gnome-gliders:arrived", { player, destination: to });
     } else if (this.elapsed === 3) {
       sender.sendVarbit(PREVIOUS_DESTINATION_VARBIT, to.index);
       player.setAttribute(PREVIOUS_ATTRIBUTE, to.index);
-      fade(player, false, this.hud);
+      this.overlay = fade(player, false, this.hud);
     } else if (this.elapsed === 4) {
       this.close(true);
     }
   }
 
-  close(landed) {
-    const { player, to } = this;
-    const sender = player.getPacketSender();
+  releaseBusy() {
+    const deferred = pendingReleases.delete(this);
     this.stop();
-    sender.sendConfig(PILOT_JOURNEY_VARP, -1);
-    sender.sendVarbit(BUSY_VARBIT, 0);
+    const { player } = this;
+    const sender = player.getPacketSender();
+    if (!trips.has(player) && !sender.isBusyModal() && player.getInterfaceId() !== BANK
+        && (!deferred || player.getInterfaceId() !== GLIDER_MAP) && !player.isTeleportingReturn()) {
+      sender.sendVarbit(BUSY_VARBIT, 0);
+    }
+  }
+
+  close(landed = false, deferBusy = false) {
+    const { player, to } = this;
+    if (trips.get(player) !== this) return;
+    trips.delete(player);
+    const sender = player.getPacketSender();
+    const main = sender.getSubInterfaceAt(MAIN_MODAL);
+    const replacement = (main?.groupId === GLIDER_MAP && main !== this.map)
+      || (player.getInterfaceId() === GLIDER_MAP && player.getInterfaceOpens() !== this.interfaceOpens);
+    player.setAttribute(ORIGIN_ATTRIBUTE, null);
+    if (to && !replacement && sender.getVarp(PILOT_JOURNEY_VARP) === this.journey) {
+      sender.sendConfig(PILOT_JOURNEY_VARP, -1);
+    }
+    if (!this.busy || replacement) this.stop();
+    else if (deferBusy) pendingReleases.add(this);
+    else this.releaseBusy();
     if (landed && to.multinpcVar) {
       sender.sendVarbit(MULTINPC_VISIBLE_VARBIT, 1);
       sender.sendVarbit(MULTINPC_DEST_VARBIT, to.index);
       player.setAttribute(MULTINPC_ATTRIBUTE, to.index);
     }
-    sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
-    sender.sendInterfaceRemoval();
-    player.getMovementQueue().setBlockMovement(false);
-    player.setAttribute(FLYING_ATTRIBUTE, null);
+    if (to) sender.closeSubInterfaceMount(this.overlay);
+    if (this.map?.groupId === GLIDER_MAP && !replacement) sender.closeSubInterfaceMount(this.map);
+    if (!replacement && player.getInterfaceId() === GLIDER_MAP) player.setInterfaceId(-1);
+    if (to) {
+      const queue = player.getMovementQueue();
+      if (queue.getBlockMovementGeneration() === this.hold) queue.setBlockMovement(false);
+      player.setAttribute(FLYING_ATTRIBUTE, null);
+    }
   }
 }
 
+function leave({ player }) {
+  trips.get(player)?.close();
+}
+
+function shutdown() {
+  for (const trip of pendingReleases) trip.releaseBusy();
+  for (const trip of [...trips.values()]) trip.close();
+}
+
+function flying(player) {
+  return !!trips.get(player)?.to;
+}
 /**
  * Whether the player may go where the glider lands: a league area still locked refuses, with its
  * own line, through the checks teleports ask (Wiki, Demonic_Pacts_League/Areas: gnome gliders
@@ -179,18 +238,21 @@ function mayLand(player, to) {
 
 function fly(player, from, to, quick) {
   if (player.getAttribute(FLYING_ATTRIBUTE)) return;
-  if (!mayLand(player, to)) return;
+  if (taken(player) || player.getForceMovement() || !mayLand(player, to)) return;
+  if (quick) leave({ player });
   player.setAttribute(FLYING_ATTRIBUTE, true);
   player.setAttribute(ORIGIN_ATTRIBUTE, null);
   player.getMovementQueue().reset();
   player.getMovementQueue().setBlockMovement(true);
   const sender = player.getPacketSender();
-  sender.sendConfig(PILOT_JOURNEY_VARP, (from.index << 14) | to.index);
-  if (quick) sender.sendInterface(GLIDER_MAP);
-  const flight = new FlightTask(player, from, to, quick);
-  flight.hud = {};
-  fade(player, true, flight.hud, quick);
-  TaskManager.submit(flight);
+  const journey = (from.index << 14) | to.index;
+  sender.sendConfig(PILOT_JOURNEY_VARP, journey);
+  const trip = quick ? new GliderTrip(player) : trips.get(player);
+  trip.to = to;
+  trip.journey = journey;
+  trip.hold = player.getMovementQueue().getBlockMovementGeneration();
+  trip.hud = {};
+  trip.overlay = fade(player, true, trip.hud, quick);
 }
 
 function openMap(event) {
@@ -199,10 +261,9 @@ function openMap(event) {
   if (!origin) return false;
   if (claimedByContent(player, npc)) return true;
   if (!mayFly(player) || player.getAttribute(FLYING_ATTRIBUTE)) return true;
+  leave({ player });
   player.setAttribute(ORIGIN_ATTRIBUTE, origin.index);
-  openedOn.set(player, tileOf(player));
-  player.getPacketSender().sendInterface(GLIDER_MAP);
-  TaskManager.submit(new SetBusyTask(player));
+  new GliderTrip(player);
   return true;
 }
 
@@ -225,8 +286,10 @@ function chooseDestination(event) {
   const to = BY_BUTTON.get(childId);
   const origin = DESTINATIONS.find((destination) => destination.index === player.getAttribute(ORIGIN_ATTRIBUTE));
   if (!to || !origin || to.index === origin.index || !questComplete(player, to.requires, to.minimumStage)) return;
-  if (!maySetOff(player, { from: openedOn.get(player), menu: GLIDER_MAP })) {
-    player.getPacketSender().sendInterfaceRemoval();
+  const trip = trips.get(player);
+  if (!trip || trip.to) return;
+  if (!trip.current() || !mayFly(player) || !maySetOff(player, { from: trip.tile, menu: GLIDER_MAP })) {
+    trip.close();
     return;
   }
   fly(player, origin, to, false);
@@ -234,9 +297,9 @@ function chooseDestination(event) {
 
 /** Closing the map without flying. */
 function mapClosed({ player, interfaceId }) {
-  if (interfaceId !== GLIDER_MAP || player.getAttribute(FLYING_ATTRIBUTE)) return;
-  player.setAttribute(ORIGIN_ATTRIBUTE, null);
-  player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+  // Teleports close interfaces before asserting busy. Retire the trip now,
+  // but let its next tick see the incoming owner before releasing busy.
+  if (interfaceId === GLIDER_MAP && player.getInterfaceId() !== GLIDER_MAP) trips.get(player)?.close(false, true);
 }
 
 function restoreVarbits({ player }) {
@@ -268,6 +331,10 @@ module.exports = {
     api.onInterfaceActionClick(chooseDestination);
     api.onCustomEvent("interface:closed", mapClosed);
     api.onPlayerLogin(restoreVarbits);
+    api.onPlayerDisconnect(leave);
+    api.onPlayerLogout(leave);
+    api.onServerShutdown(shutdown);
+    holdSceneClicks(api, flying);
   },
 };
 

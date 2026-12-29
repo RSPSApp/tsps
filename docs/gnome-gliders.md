@@ -42,9 +42,13 @@ The indices, buttons and arrival tiles come from an rsprox capture of a flight t
 | T + 3 | `pilot_previous_destination` = to, and the fade-in |
 | T + 4 | `pilot_journey` = -1, `busy` = 0 and, landing at Feldip Hills or Ape Atoll, 9576 = 1 and 9575 = to; then both the fade overlay and the map close |
 
-**The quick option (option 4, "Glider-to …")** skips choosing. On the click tick, the server sets `pilot_journey`, opens the map and starts the fade-out. A tick later come `busy` = 1 and the teleport, and the rest follows as above.
+**The quick option (option 4, "Glider-to …")** skips choosing. When the pilot responds, the server sets `pilot_journey`, opens the map and starts the fade-out. A tick later come `busy` = 1 and the teleport, and the rest follows as above.
 
 Both the [map flight](https://rsprox.com/recordings/8f19ae86bd8e4d7b9c65b0830e808e02/?from=457&to=465#t461) at t461/464 and the [quick flight](https://rsprox.com/recordings/1e84a9185c314de2af09c86389960c1d/?from=2476&to=2481#t2477) at t2477/2480 clear the fade message, hide the health bar and empty its container. Map flights reset health values. Quick flights retire any active bar locally without sending health values. A new bar opened during the flight survives the return fade.
+
+## Interrupted flights
+
+The repeated Grand Tree button at t461 and t462 in the map flight above starts one journey. While the flight is held, ordinary clicks cannot dismiss it. A move by another system, death, a replacement window or prompt, disconnect or shutdown ends the attempt. A landing already made stands. The trip closes only its own map and fade and releases its own movement hold. These interruption choices are local safeguards (no public recording verified for them).
 
 ## Not modelled
 

@@ -21,10 +21,17 @@
 const Common = require("./Common.Quetzals");
 const { maySetOff, tileOf } = require("../LastClick");
 
+const { sceneLayers } = require("../AtmosphereOverlay");
+
 const MENU = "quetzal_menu";
 const FLIGHT_SOUND = 8501;
 const FLIGHT_SOUND_LOOPS = 3;
 const FLIGHT_SOUND_DELAY = 55;
+const FADE_MESSAGE = (174 << 16) | 4;
+const FADE_OVERLAY = 174;
+const FADE_SCRIPT = 948;
+const HUD_NPC = 1683;
+const HUD_EXTRA = 5991;
 const FADE_CYCLES = 50;
 const MINIMAP_TICKS = 1;
 const LAND_TICKS = 4;
@@ -95,6 +102,24 @@ function canFly(player, site) {
   return Common.renuUnlocked(player) && Common.siteUsable(player, site);
 }
 
+/** Both fades blank the message and clear the empty health container. Leave a live bar alone. */
+function flightDisplay(player, fromMap) {
+  const sender = player.getPacketSender(), layers = sceneLayers(player), scope = {};
+  function fade(out) {
+    const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
+    sender.sendString("", FADE_MESSAGE);
+    const mount = sender.mountSubInterface(Common.OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, {
+      postScripts: [{ scriptId: FADE_SCRIPT, args }],
+    });
+    if (sender.getVarp(HUD_NPC) <= 0 && sender.getVarp(HUD_EXTRA) <= 0) {
+      Common.api.emitCustomEvent("boss-hud:reset", { player, scope, clearValues: out && fromMap });
+    }
+    return mount;
+  }
+  layers.darken(() => fade(true));
+  return { lift: () => layers.lift(() => fade(false), false), close: layers.close };
+}
+
 /**
  * The captured flight: fade out on the click, land four ticks later, fade back in a tick after.
  * Primio's trips (Primio.Quetzals.js) fly the same way without a last destination, and the first
@@ -105,9 +130,10 @@ function fly(player, site, { recordDestination = true, onLand } = {}) {
   flights.add(player);
   const sender = player.getPacketSender();
   if (recordDestination) Common.setVarbits(player, { [Common.LAST_DESTINATION]: site.id });
-  Common.closeMenu(player);
+  const fromMap = player.getInterfaceId() === Common.menu(MENU).group;
+  if (fromMap) Common.closeMenu(player);
   sender.sendSoundEffect(FLIGHT_SOUND, FLIGHT_SOUND_LOOPS, FLIGHT_SOUND_DELAY, 255);
-  Common.fade(player, true, FADE_CYCLES);
+  const display = flightDisplay(player, fromMap);
   Common.timeline(player, {
     [MINIMAP_TICKS]: () => Common.minimap(player, true),
     [LAND_TICKS]: () => {
@@ -120,14 +146,14 @@ function fly(player, site, { recordDestination = true, onLand } = {}) {
       Common.minimap(player, false);
       Common.busy(player, false);
       player.getMovementQueue().setBlockMovement(false);
-      Common.fade(player, false, FADE_CYCLES);
+      display.lift();
     },
-    [CLOSE_OVERLAY_TICKS]: () => sender.closeSubInterface(Common.OVERLAY_ATMOSPHERE_UID),
+    [CLOSE_OVERLAY_TICKS]: display.close,
   }, {
     onCancel: () => {
       Common.minimap(player, false);
       Common.busy(player, false);
-      sender.closeSubInterface(Common.OVERLAY_ATMOSPHERE_UID);
+      display.close();
     },
     onEnd: () => flights.delete(player),
   });

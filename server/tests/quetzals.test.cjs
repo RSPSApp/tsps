@@ -147,6 +147,13 @@ function createPlayer({ at = new Location(1584, 3053, 0), items = [], varbits = 
     sendVarbit: (id, value) => { varbitValues.set(id, value); return sender; },
     sendConfig: (id, value) => { varpValues.set(id, value); return sender; },
     sendInterfaceScript: (id, args) => { sent.scripts.push([id, ...args]); return sender; },
+    sendString: () => sender,
+    mountSubInterface: (uid, id, type, options) => {
+      sender.sendSubInterface(uid, id, type, options);
+      return sender.mount = { uid, groupId: id };
+    },
+    getSubInterfaceAt: uid => sender.mount?.uid === uid ? sender.mount : null,
+    closeSubInterfaceMount: mount => { if (sender.mount === mount) sender.mount = null; },
     sendSubInterface: (uid, id, type, options) => { sent.subs.push({ uid, id, type, options }); return sender; },
     closeSubInterface: (uid) => { sent.closed.push(uid); return sender; },
     sendInterfaceFlagsRange: (uid, from, to, flags) => { sent.flags.push([uid, from, to, flags]); return sender; },

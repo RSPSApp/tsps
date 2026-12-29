@@ -38,10 +38,10 @@ function look(ctx) {
 }
 
 /** A click for a job: again when the job is a new one, or it has stood about for `patience` ticks. */
-function clicker({ state }, view) {
+function clicker({ sdk, state }, view) {
   const { me, bag, tick } = view;
   const sign = `${me.x},${me.y} ${bag.map(({ id }) => id).join()}`;
-  if (sign !== state.sign || (me.animation ?? -1) >= 0) Object.assign(state, { sign, busyAt: tick });
+  if (sign !== state.sign || sdk.client.read.animating(sdk.client.read.self())) Object.assign(state, { sign, busyAt: tick });
   return (job, click, patience = IDLE_TICKS) => {
     if (state.job === job && tick - Math.max(state.clickedAt, state.busyAt) < patience) return;
     Object.assign(state, { job, clickedAt: tick });
@@ -69,7 +69,8 @@ function follow({ state, log }, view) {
   }
   if (state.event && (name ? name !== state.event.name : view.tick - state.event.seenAt > OVER_TICKS)) {
     log(`${state.event.name}: ${state.event.bark} bark`);
-    state.events++;
+    // One it came back to as it ended is none it took part in.
+    if (state.event.bark > 0) state.events++;
     Object.assign(state, { event: null, memory: null });
   }
   if (name && !state.event) Object.assign(state, { event: { name, bark: 0, late: false, seenAt: view.tick }, memory: null, job: null });

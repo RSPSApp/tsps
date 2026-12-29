@@ -17,6 +17,7 @@ const TRAVEL = { teleports: true, charters: true };
 const ASK_TICKS = 40;
 const GIVE_TICKS = 20;
 const SEEK_TICKS = 5;
+const WALK_UP_TICKS = 30;
 const REFUSED_TICKS = 510;
 const TICK_SECONDS = 0.6;
 const FRUITLESS = 5;
@@ -158,8 +159,10 @@ const gnomeRestaurant = {
         }
         if (!held(sdk, dish) || !held(sdk, state.facts.box.item)) return;
         await until(sdk, () => Boolean(seen()), SEEK_TICKS);
+        // Behind a shut door (a room of the Wizards' Tower) no click reaches them: it walks up to them, which opens it.
+        if (state.failed && seen()) await sdk.client.actions.walkTo(seen().x, seen().y, 0, { z, timeoutTicks: WALK_UP_TICKS });
         const npc = seen();
-        if (npc) write.useItemOnNpc(held(sdk, dish).slot, npc.index);
+        if (npc && held(sdk, dish)) write.useItemOnNpc(held(sdk, dish).slot, npc.index);
         if (npc && (await until(sdk, () => !held(sdk, state.facts.box.item), GIVE_TICKS))) {
           Object.assign(state, { order: null, failed: 0, made: state.made + 1, tier: state.wanted });
           // With a dish gone it stocks up again, or the next order may be for that one.

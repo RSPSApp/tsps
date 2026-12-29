@@ -140,14 +140,26 @@ const pheasant = {
     const [safe, ...struck] = empty.sort((a, b) => nests.get(key(b)) - nests.get(key(a)));
     const landing = struck.length > 0 && view.tick - nests.get(key(safe)) >= facts.strikes - STEP_BACK;
     const exposed = (tile, reach) => landing && struck.some((nest) => apart(nest, tile) <= reach);
+    // Whether the way to a tile leads past a nest that is about to be struck: on some stretch of the walk it is beside one.
+    const between = (from, to, at) => at >= Math.min(from, to) - 1 && at <= Math.max(from, to) + 1;
+    const passes = (tile) => {
+      if (!landing) return false;
+      const way = [view.me, ...(ctx.sdk.client.queries.findPath(tile.x, tile.y).waypoints ?? [])];
+      return way.some((to, n) => n > 0 && struck.some((nest) => between(way[n - 1].x, to.x, nest.x) && between(way[n - 1].y, to.y, nest.y)));
+    };
     const forester = view.bag.some(({ id }) => id === facts.egg) ? view.npcs.find(({ name }) => name === facts.forester) : null;
     const goal = forester ?? safe;
     if (exposed(view.me, 1)) {
-      const { x, y } = nearest(view.me, around(view.me).filter((tile) => !exposed(tile, 1)));
-      return ctx.click("step back", () => write.walk(x, y), 1);
+      const clear = around(view.me).filter((tile) => !exposed(tile, 1)).sort((a, b) => apart(view.me, a) - apart(view.me, b));
+      // The first it can stand on and get to in time: a click at a tree or a nest leaves it beside the one that is struck.
+      const step = clear.find(({ x, y }) => {
+        const { result, tiles } = ctx.sdk.client.queries.findPath(x, y, { exact: true });
+        return result === "planned" && tiles <= STEP_BACK * 2;
+      });
+      return step && ctx.click("step back", () => write.walk(step.x, step.y), 1);
     }
-    // What it wants is beside the nest too: it waits for the bird to have landed.
-    if (!goal || exposed(goal, 2)) return undefined;
+    // What it wants is beside that nest too, or the way there leads past it: it waits for the bird to have landed.
+    if (!goal || exposed(goal, 2) || passes(goal)) return undefined;
     if (forester) return ctx.click("hand in", () => write.interactNpc(forester.index, facts.option));
     return ctx.click(`nest ${key(safe)}`, () => write.interactLoc(safe.x, safe.y, safe.id, facts.take));
   },

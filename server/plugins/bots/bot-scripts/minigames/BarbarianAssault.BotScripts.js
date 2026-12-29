@@ -22,6 +22,9 @@ const CLICK_AGAIN = 6;
 const FEW_ARROWS = 20;
 /** The collector goes to the hopper with this many, or with what it has when no egg is to be had. */
 const HOPPER_LOAD = 5;
+const PACK_SLOTS = 28;
+/** Eggs its bag has no room for go in the pack: these slots stay free, for the Queen's eggs. */
+const FREE_SLOTS = 3;
 /** The healer goes to a teammate under this share of their health. */
 const HURT = 0.6;
 /** A tile with someone else's bait is left alone for so long. */
@@ -112,14 +115,15 @@ function learn({ sdk, state }) {
     if (done) state.waves.push({ wave: Number(done[1]), points: Number(done[2]) });
     if (line.includes(state.facts.joined)) state.queued = true;
     if (line.includes(state.facts.left)) state.queued = false;
-    if (/^The cannon is empty/.test(line)) state.loaded = false;
+    if (/^The cannon (is empty|needs omega eggs)/.test(line)) state.loaded = false;
     // Another defender's bait lies there, which only they can see.
     if (/^There is already bait here/.test(line) && state.dropped) state.taken.set(state.dropped, read.tick() + LEFT_ALONE);
     if (/^You collect a (red|green|blue) egg/.test(line)) state.eggs++;
     if (/^You load \d+ egg/.test(line)) Object.assign(state, { eggs: 0, loaded: true });
     if (/^You load an omega egg|^The hopper is full of omega/.test(line)) state.omega = true;
     if (/^You fire an omega egg/.test(line)) state.omega = false;
-    if (/^You have no eggs to load/.test(line)) state.eggs = 0;
+    // So it says too when the hopper is full of that colour: then some have to be shot first.
+    if (/^You have no eggs to load/.test(line)) Object.assign(state, { eggs: 0, loaded: true });
   }
 }
 
@@ -207,15 +211,17 @@ const PLAY = {
   collector(ctx, heard) {
     const { sdk, state } = ctx;
     const { read } = sdk.client;
-    const { hoppers, launchers, yellowEgg } = state.facts;
+    const { hoppers, launchers, yellowEgg, calls } = state.facts;
     const me = read.getPlayer();
     const lying = read.getGroundItems({ radius: SCENE });
     const queens = nearest(me, lying.filter(({ id }) => id === yellowEgg));
     if (queens) return take(ctx, queens);
     const egg = nearest(me, lying.filter(({ id }) => id === heard?.egg));
-    if (egg && state.eggs < HOPPER_LOAD) return take(ctx, egg);
+    const pack = read.getInventory();
+    if (egg && state.eggs < HOPPER_LOAD && pack.length < PACK_SLOTS - FREE_SLOTS) return take(ctx, egg);
     if (state.eggs) return useLoc(ctx, hoppers, "Load");
-    return state.loaded ? useLoc(ctx, launchers, "Shoot") : false;
+    if (state.loaded) return useLoc(ctx, launchers, "Shoot");
+    return pack.some(({ id }) => Object.values(calls).some((one) => one.egg === id)) && useLoc(ctx, hoppers, "Load");
   },
 
   /** The called bait in a row between the traps, and the traps kept in order. */

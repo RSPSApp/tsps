@@ -1,0 +1,47 @@
+{
+  "item": "Quests/Garden of Tranquillity",
+  "note": "2026-12-28, branch fix/garden-of-tranquillity-rsprox-parity: An interrupted audience with Queen Ellamaria can no longer start the quest. The recordings show the uninterrupted Yes choice only. Cancellation is a local safeguard. rsprox.com:d2b57356b1204747934680bfd36a40b1 t626, rsprox.com:7c14bf15a5ec4c39bda004c1607d6323 t519. Checked in server/tests/garden-of-tranquillity-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/garden-of-tranquillity-capture.test.cjs",
+    "server/plugins/quests/garden/Talk.GardenOfTranquillity.js"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:d2b57356b1204747934680bfd36a40b1",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 550",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t626 The Yes choice opens the player reply and awards the List."
+            ]
+          },
+          {
+            "id": "rsprox.com:7c14bf15a5ec4c39bda004c1607d6323",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 325",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t519 The Yes choice opens the player reply and awards the List."
+            ]
+          }
+        ],
+        "notes": "The opening conversation now owns its chatbox. A stale reply cannot award the List. Interruption handling is a local safeguard.",
+        "uncovered": [
+          "No public recording checked here demonstrates an interruption. Later conversations, the quiz and the finale need separate checks."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

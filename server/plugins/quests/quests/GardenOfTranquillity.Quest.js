@@ -96,6 +96,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   // ==========================================================================
 
   const PAGE = "Garden of Tranquillity";
+  const talks = require("../garden/Talk.GardenOfTranquillity")(api, PAGE);
   const START_HOOK = "quest:garden-of-tranquillity:start";
 
   const VARP_GARDEN = 553;
@@ -1266,7 +1267,9 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   // Dialogue events
   // ==========================================================================
 
-  function handleStartHook({ player, npcId, hook }) {
+  function handleStartHook(event) {
+    if (event.end) return;
+    const { player, npcId, hook } = event;
     if (hook !== START_HOOK || !ELLAMARIA_NPC_IDS.has(npcId)) return;
     if (stage(player) === 0) startQuest(player);
   }
@@ -1301,6 +1304,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   function handleDialogueChoice(choice) {
+    if (choice.end) return;
     const { player, npcId, option } = choice;
     const text = String(option ?? "").toLowerCase();
     // The gardeners' own four options in this quest's talk: the Wiki gives them no lines here, as they are the
@@ -1663,6 +1667,12 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       return;
     }
     const option = String(event.definition?.getActions?.()?.[click - 1] ?? "").toLowerCase();
+
+    if (option === "talk-to" && ELLAMARIA_NPC_IDS.has(npcId) && stage(player) === 0) {
+      const variant = selectVariant(event);
+      if (talks.play(player, npcId, variant, npc)) event.handled = true;
+      return;
+    }
 
     if (TROLLEY_CONTENT_IDS.has(npcId)) {
       const cargo = vget(player, VARBIT_TROLLEY);
@@ -2271,6 +2281,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     onReward: grantReward,
   });
 
+  talks.register();
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);

@@ -227,6 +227,14 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // rsprox 1788 rev 227 clicks t8901 at 3358,2999 and t9204 at 3350,2957, swaps and synth
     // t8903/t9206) and play the same curtain_open (59) (docs/door-sounds.md).
     [core.CacheDefinitions.getLocId("desertdoorclosed"), { open: new Sound(59, 1, 0, 0), close: new Sound(59, 1, 0, 0), silentTimedClose: true }],
+    // The members' gate leaves (1727/1728) at their ordinary placements open with iron_door_open
+    // (71), not the generic gate pair (67/66) their "Gate" name would give: 20261024T220030
+    // (rev 241) clicks t1657 at 2935,3450 and t6319 at 2816,3183, swaps and synth 71 on t1661/t6323;
+    // priest-in-peril scrubbed (rev 241) click t20395 at 2935,3451, swap and synth 71 the same tick.
+    // No timed shut is recorded at these placements (the gates shut off-scene), so the timed shut
+    // is silent here and its interval is the shared door timer's, an assumption (see the note).
+    [1727, { open: new Sound(71, 1, 0, 0), silentTimedClose: true }],
+    [1728, { open: new Sound(71, 1, 0, 0), silentTimedClose: true }],
   ]);
   // Double doors whose leaves open by role rather than as their own id + 1: the clicked leaf as
   // `clicked`, its partner as `partner`. Neitiznot's palisade gate: whichever leaf is clicked opens
@@ -471,6 +479,12 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // adjacent tiles (capture 1637; matching cache pair).
     Object.freeze([O.LARGE_DOOR_100, O.LARGE_DOOR_101,
       NAMELESS_DOOR_LEAF_IDS.LARGE_DOOR_100_OPEN, NAMELESS_DOOR_LEAF_IDS.LARGE_DOOR_101_OPEN]),
+    // The members' gate leaves (1727/1728) at their ordinary placements (2935,3450-3451 face 2 and
+    // 2816,3182-3183 face 0): both leaves swing to the far side as metalgateopenl/r (1571/1572) and
+    // the player walks through themselves (20261024T220030 rev 241 clicks t1657/t6319; priest-in-peril
+    // scrubbed rev 241 click t20395). The Edgeville Dungeon placement stays a pass-through gate
+    // above, which takes its clicks first.
+    Object.freeze([1727, 1728, 1571, 1572]),
     // Tutorial Island mining exit: same metal gate as 1727/1728 (9717 is the left leaf).
     Object.freeze([O.GATE_92, O.GATE_93, O.GATE_29, O.GATE_30]),
     // Tutorial Island rat cage: same metal gate, face 0 (9719 is the left/south leaf).
@@ -525,6 +539,8 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     [O.LARGE_DOOR_8, O.LARGE_DOOR_10],
     [O.LARGE_DOOR_79, O.LARGE_DOOR_80],
     [25749, 25751],
+    // The members' gate leaves at their ordinary placements (see DOUBLE_DOOR_ID_FAMILIES).
+    [1727, 1728],
     // Murder Mystery mansion gate (issue 4053): closed 26130/26131, open 26132/26133.
     [O.GATE_177, O.GATE_178],
     [O.GATE_179, O.GATE_180],
@@ -569,6 +585,8 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     [O.DOORS_22, O.DOORS_26],
     [O.DOORS_29, O.DOORS_31],
     [O.DOORS_30, O.DOORS_32],
+    [1727, 1571],
+    [1728, 1572],
     [O.GATE_177, O.GATE_179],
     [O.GATE_178, O.GATE_180],
     [O.LARGE_DOOR_99, O.LARGE_DOOR_18],
@@ -1010,47 +1028,6 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
         [core.CacheDefinitions.getLocId("inacmetalgateopenr"), 3132, 9918, 0, 2],
       ],
       crossY: 9918,
-      walkOver: true,
-      operateBeforeMovement: true,
-      closeTicks: 2,
-      openSoundId: 71,
-    }),
-    // The members' gate's other placements (the same membergatel/r leaves): at 2935,3450-3451 (face 2),
-    // crossed eastward in base game submission 20261024T220030 (rev 241, click t1657 on 1728 at
-    // 2935,3450, swap and synth 71 t1661) and priest-in-peril scrubbed capture (rev 241, click t20395
-    // on 1727 at 2935,3451, swap and synth 71 the same tick): inviswalls on both gate tiles, the
-    // metalgateopen leaves (1571/1572) on the tiles east; and at 2816,3182-3183 (face 0), crossed
-    // westward in 20261024T220030 (click t6319 on 1728 at 2816,3183, swap and synth 71 t6323): the
-    // same leaves on the tiles west. Sound 71 either way, as at Edgeville.
-    Object.freeze({
-      closed: [
-        [core.CacheDefinitions.getLocId("membergatel"), 2935, 3451, 0, 2],
-        [core.CacheDefinitions.getLocId("membergater"), 2935, 3450, 0, 2],
-      ],
-      opened: [
-        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2935, 3451, 0, 2],
-        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2935, 3450, 0, 2],
-        [core.CacheDefinitions.getLocId("metalgateopenl"), 2936, 3451, 0, 1],
-        [core.CacheDefinitions.getLocId("metalgateopenr"), 2936, 3450, 0, 3],
-      ],
-      crossX: 2936,
-      walkOver: true,
-      operateBeforeMovement: true,
-      closeTicks: 2,
-      openSoundId: 71,
-    }),
-    Object.freeze({
-      closed: [
-        [core.CacheDefinitions.getLocId("membergatel"), 2816, 3182, 0, 0],
-        [core.CacheDefinitions.getLocId("membergater"), 2816, 3183, 0, 0],
-      ],
-      opened: [
-        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2816, 3182, 0, 0],
-        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2816, 3183, 0, 0],
-        [core.CacheDefinitions.getLocId("metalgateopenl"), 2815, 3182, 0, 3],
-        [core.CacheDefinitions.getLocId("metalgateopenr"), 2815, 3183, 0, 1],
-      ],
-      crossX: 2816,
       walkOver: true,
       operateBeforeMovement: true,
       closeTicks: 2,
@@ -3923,6 +3900,19 @@ function openPassThroughGate(player, gate, x, y, z, privateArea, anchorKey) {
 function toggleDoor({ player, object, objectId, definition, location, clickType }) {
   if (!player || !object || !location) return false;
   if (DORGESH_CITY_DOOR_IDS.has(objectId) || DORGESH_CITY_DOOR_IDS.has(definition?.id)) return false;
+  // The members' gate at its two ordinary placements (2935,3450-3451 and 2816,3182-3183) is
+  // members-only: on a free world the generic border-object refusal in FreeToPlay is not enough
+  // here (at 2816 every neighbouring tile is free land, so it does not fire), so refuse explicitly
+  // with its line. The Edgeville Dungeon placement keeps its own warning flow.
+  const gateX = location.getX?.() ?? location.x;
+  const gateY = location.getY?.() ?? location.y;
+  if ((objectId === 1727 || objectId === 1728)
+    && core.WorldDefinition?.isMembersWorld?.() === false
+    && ((gateX === 2935 && (gateY === 3450 || gateY === 3451))
+      || (gateX === 2816 && (gateY === 3182 || gateY === 3183)))) {
+    player.sendMessage("You need to be on a members' world to go through here.");
+    return true;
+  }
   const request = { player, object, objectId, definition, location, clickType, handled: false };
   api.emitCustomEvent("door:toggle", request);
   if (request.handled) return true;

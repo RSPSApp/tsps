@@ -65,7 +65,7 @@ function load(api, bundle, { loadAnimations, sprites }, previous) {
   const source = readBundle(bundle, names);
   const taken = new Set(Assets.assetsOf(root).map(row => `${row.kind}:${row.id}`));
   for (const model of cache.getCustomModels()) taken.add(`model:${model.id}`);
-  const ids = Ids.assign(path.join(root, "data/saves/plugin-cache-ids.json"), names, (kind, id) =>
+  const { ids, commit } = Ids.stage(path.join(root, "data/saves/plugin-cache-ids.json"), names, (kind, id) =>
     taken.has(`${kind}:${id}`) || (kind === "sprite" && sprites.has(id)) || cache.hasDefinition(cacheKind(kind), id));
   function resolve(value, target) {
     if (Array.isArray(value)) return value.map(entry => resolve(entry, target));
@@ -101,15 +101,32 @@ function load(api, bundle, { loadAnimations, sprites }, previous) {
     }
   }
 
-  if (animated.length) {
-    const entries = [...animated, ...models.map(({ id }) => ({ id, kind: "model" }))];
-    loadAnimations([...previous, ...entries]);
-    previous.push(...entries);
+  const owner = `plugin:${source.namespace}`;
+  const oldRows = cache.getCustomDefinitions().filter(row => cache.getCustomDefinitionOwner(row.kind, row.id) === owner);
+  const oldModels = cache.getCustomModels();
+  const items = rows.filter(row => row.kind === "item");
+  const oldItems = items.map(({ id }) => [id, ItemDefinition.definitions.get(id)]);
+  const entries = animated.length ? [...animated, ...models.map(({ id }) => ({ id, kind: "model" }))] : [];
+  // Registration is synchronous. Publish the ID file last, undoing the bundle if any step fails.
+  cache.registerCustomDefinitions(rows, owner);
+  try {
+    for (const row of items) ItemDefinition.registerCustom(row.id, row.baseId ?? -1);
+    cache.setCustomModels([...oldModels, ...models]);
+    for (const { id, png } of images) sprites.set(id, png);
+    if (entries.length) loadAnimations([...previous, ...entries]);
+    commit();
+  } catch (error) {
+    cache.registerCustomDefinitions(oldRows, owner);
+    for (const [id, item] of oldItems) {
+      if (item) ItemDefinition.definitions.set(id, item);
+      else ItemDefinition.definitions.delete(id);
+    }
+    cache.setCustomModels(oldModels);
+    for (const { id } of images) sprites.delete(id);
+    if (entries.length) loadAnimations(previous);
+    throw error;
   }
-  cache.registerCustomDefinitions(rows, `plugin:${source.namespace}`);
-  for (const row of rows) if (row.kind === "item") ItemDefinition.registerCustom(row.id, row.baseId ?? -1);
-  cache.setCustomModels([...cache.getCustomModels(), ...models]);
-  for (const { id, png } of images) sprites.set(id, png);
+  previous.push(...entries);
   return ids;
 }
 

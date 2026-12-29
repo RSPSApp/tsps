@@ -12,6 +12,7 @@ export interface SkeletalSeqLoader {
 }
 
 export class IndexSkeletalSeqLoader implements SkeletalSeqLoader {
+    private animationRevision = CustomAnimationRegistry.revision;
     seqs: Map<number, SkeletalSeq> = new Map();
 
     archiveCache: Map<number, Archive> = new Map();
@@ -22,6 +23,7 @@ export class IndexSkeletalSeqLoader implements SkeletalSeqLoader {
     ) {}
 
     load(id: number): SkeletalSeq | undefined {
+        if (this.animationRevision !== CustomAnimationRegistry.revision) this.clearCache();
         const cached = this.seqs.get(id);
         if (cached) {
             return cached;
@@ -62,6 +64,7 @@ export class IndexSkeletalSeqLoader implements SkeletalSeqLoader {
     }
 
     clearCache(): void {
+        this.animationRevision = CustomAnimationRegistry.revision;
         this.seqs.clear();
         this.archiveCache.clear();
     }

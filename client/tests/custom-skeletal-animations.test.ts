@@ -35,9 +35,9 @@ const loader = new IndexSkeletalSeqLoader(
     { getArchive: () => { throw new Error("a custom animation doesn't read the cache"); } } as any,
     { load: (id: number) => Dat2SeqBase.load(info, id, CustomAnimationRegistry.frameMap(id)!) } as any,
 );
-const seq = loader.load(type.skeletalId)!;
 /** Where a point at the second bone (0, 100, 0) is at `tick`. */
 const handAt = (tick: number): number[] => {
+    const seq = loader.load(type.skeletalId)!;
     seq.skeletalBase.updateAnimMatrices(seq, tick);
     return [...vec3.transformMat4(vec3.create(), [0, 100, 0], seq.skeletalBase.bones[1].getFinalMatrix(0) as mat4)].map((value) => Math.round(value) + 0);
 };
@@ -45,7 +45,11 @@ assert.deepEqual(handAt(0), [0, 100, 0]);
 assert.deepEqual(handAt(25), [-100, 0, 0], "a quarter turn");
 assert.deepEqual(handAt(50), [0, -100, 0], "half a turn");
 
+CustomAnimationRegistry.register({ kind: "reset" });
+const still = Files.animationFiles(skeletalFiles({ angle: 0 }), "still", { getFrameMapData: () => undefined });
+CustomAnimationRegistry.register(Files.animationRow(still, 50000, "still", GROUP));
+assert.deepEqual(handAt(25), [0, 100, 0], "the second world reuses the group without the quarter turn");
 CustomAnimationRegistry.clear();
-loader.clearCache();
+assert.throws(() => loader.load(type.skeletalId), /doesn't read the cache/, "a reset drops decoded custom sequences");
 assert.equal(CustomAnimationRegistry.keyframes(GROUP), undefined);
 console.log("custom-skeletal-animations: ok");

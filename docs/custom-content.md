@@ -70,13 +70,13 @@ For example, `cache/items.json` can add an item with its own model.
 ```
 
 - Use the same array format for NPCs and objects. Optional `copyFrom` is a base cache ID.
-  The [cache editor field table](../server/plugins/tools/cache-editor/Fields.CacheEditor.js)
+  The [cache editor field table](https://github.com/RSPSApp/tsps/blob/main/server/plugins/tools/cache-editor/Fields.CacheEditor.js)
   lists supported fields. Only additions are allowed.
 - Use a unique lowercase namespace with letters, digits and hyphens. File names become
   `namespace:folder/name` without the extension. Reference fields accept numbers or names
   from the same bundle. Use `idOf("frost-king:sprites/icon")` for the icon.
 - Use cache-format models and PNGs up to 512 × 512. For animations use the
-  [editor export format](../server/docs/agents/cache-editor.md), including any custom
+  [editor export format](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/cache-editor.md), including any custom
   `framemap-<id>.dat`. Skeletal sequences use `keyframes.dat` in place of `frames/`.
   A graphic can link its own model and animation through `graphic.json`, e.g.
   `{"model":"frost-king:models/key","animation":"frost-king:animations/attack"}`.

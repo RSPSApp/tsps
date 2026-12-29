@@ -13,10 +13,10 @@ const frameMap = (parents) => Buffer.concat([Buffer.from([0, ...u16(parents.leng
 const curve = (to) => Buffer.concat([Buffer.from([1, 64, 3, ...u16(2), 0, 0, 0, 0]),
   Buffer.from(u16(0)), floats([0, 0, 0, 50, to]), Buffer.from(u16(50)), floats([to, 50, to, 0, 0])]);
 
-function skeletalFiles({ curves = 1 } = {}) {
+function skeletalFiles({ curves = 1, angle = Math.PI } = {}) {
   let seed = 1;
   // The last curve of a kind counts; the ones before it only make the file bigger.
-  const list = Array.from({ length: curves }, (_, i) => curve(i === curves - 1 ? Math.PI : (seed = (seed * 16807) % 2147483647) / 1e9));
+  const list = Array.from({ length: curves }, (_, i) => curve(i === curves - 1 ? angle : (seed = (seed * 16807) % 2147483647) / 1e9));
   return new Map([
     ["seq.dat", Buffer.from([13, 0, 0, 0, 0, 15, ...u16(0), ...u16(50), 0])],
     ["keyframes.dat", Buffer.concat([Buffer.from([1, ...u16(30000), ...u16(0), ...u16(50), 0, ...u16(curves)]), ...list])],

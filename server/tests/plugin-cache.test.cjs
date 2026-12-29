@@ -25,12 +25,16 @@ function temporary(t) {
 
 test("IDs survive removal, reinstall and reordered plugins without reusing a saved number", t => {
   const file = path.join(temporary(t), "ids.json");
-  const assign = names => Ids.assign(file, names, (_, id) => id === 55000);
+  const assign = names => {
+    const { ids, commit } = Ids.stage(file, names, (_, id) => id === 55000);
+    commit();
+    return ids;
+  };
   assert.equal(assign([["one:key", "item"]]).get("one:key"), 55001);
   assert.equal(assign([["two:key", "item"]]).get("two:key"), 55002);
   assert.equal(assign([["two:key", "item"], ["one:key", "item"]]).get("one:key"), 55001);
   assert.throws(() => assign([["one:key", "npc"]]), /cannot change/);
-  assert.throws(() => Ids.assign(file, [["one:key", "item"]], () => true), /already taken/);
+  assert.throws(() => Ids.stage(file, [["one:key", "item"]], () => true), /already taken/);
   fs.writeFileSync(file, '{"one:key":{"kind":"item","id":55001},"two:key":{"kind":"item","id":55001}}');
   assert.throws(() => assign([]), /duplicate ID/);
 });
@@ -49,7 +53,8 @@ test("enabled plugins contribute validated cache data to the normal login and sp
   for (const plugin of [Animations, Sprites, Catalog, PluginCache]) plugin.register(api);
   const start = () => api.emitCustomEvent("plugins:loaded", {});
   start();
-  assert.equal(fs.existsSync(path.join(root, "data/saves/plugin-cache-ids.json")), false);
+  const registry = path.join(root, "data/saves/plugin-cache-ids.json");
+  assert.equal(fs.existsSync(registry), false);
   const directory = path.join(root, "one");
   function write(file, value) {
     const target = path.join(directory, "cache", file);
@@ -63,10 +68,11 @@ test("enabled plugins contribute validated cache data to the normal login and sp
   const errors = t.mock.method(console, "error", () => {});
   start();
   assert.match(errors.mock.calls.at(-1).arguments[0], /expected add/);
-  write("items.json", [{ add: "one:key", fields: { model: "one:models/missing" } }]);
+  write("items.json", [{ add: "one:door", fields: { model: "one:models/missing" } }]);
   start();
   assert.match(errors.mock.calls.at(-1).arguments[0], /Unknown plugin cache name/);
   assert.equal(id, undefined);
+  assert.equal(fs.existsSync(registry), false, "a rejected item must not reserve the future object name");
   const graphic = path.resolve(__dirname, "../data/models/zamorak-godsword-special/graphic");
   const { PNG } = require("pngjs");
   const png = PNG.sync.write(new PNG({ width: 2, height: 2 }));
@@ -78,6 +84,24 @@ test("enabled plugins contribute validated cache data to the normal login and sp
   write("graphics/trail/spotanim.dat", fs.readFileSync(path.join(graphic, "spotanim.dat")));
   write("graphics/trail/graphic.json", { model: "one:models/ice", animation: "one:animations/walk" });
   fs.cpSync(path.join(graphic, "anim"), path.join(directory, "cache/animations/walk"), { recursive: true });
+  fs.mkdirSync(path.dirname(registry), { recursive: true });
+  const prior = '{"retired:key":{"kind":"item","id":55001}}';
+  fs.writeFileSync(registry, prior);
+  const beforeModels = CacheDefinitions.getCustomModels();
+  const beforeSprites = endpoints.get("sprites")(null, []);
+  const beforeRows = CacheDefinitions.getCustomDefinitions();
+  const beforeAnimations = endpoints.get("custom-animations")();
+  const rename = t.mock.method(fs, "renameSync", () => { throw new Error("registry write failed"); });
+  start();
+  rename.mock.restore();
+  assert.match(errors.mock.calls.at(-1).arguments[0], /registry write failed/);
+  assert.equal(fs.readFileSync(registry, "utf8"), prior);
+  assert.equal(id, undefined);
+  assert.deepEqual(CacheDefinitions.getCustomDefinitions(), beforeRows);
+  assert.deepEqual(CacheDefinitions.getCustomModels(), beforeModels);
+  assert.deepEqual(endpoints.get("sprites")(null, []), beforeSprites);
+  assert.deepEqual(endpoints.get("custom-animations")(), beforeAnimations);
+  assert.equal(ItemDefinition.definitions.has(55000), false);
   const other = path.join(root, "two");
   fs.mkdirSync(path.join(other, "cache"), { recursive: true });
   fs.writeFileSync(path.join(other, "cache/items.json"), JSON.stringify([{ add: "two:key", fields: { name: "Second key" } }]));
@@ -86,9 +110,10 @@ test("enabled plugins contribute validated cache data to the normal login and sp
   fs.writeFileSync(path.join(bad, "cache/items.json"), JSON.stringify([{ add: "bad:key", fields: { model: "bad:key" } }]));
   api.onCustomEvent("cache:collect", ({ bundles }) => bundles.push({ namespace: "bad", directory: bad }, { namespace: "two", directory: other }));
   start();
-  assert.equal(errors.mock.callCount(), 3);
+  assert.equal(errors.mock.callCount(), 4);
   assert.match(errors.mock.calls.at(-1).arguments[0], /bad:key is not a model/);
   assert.throws(() => id("bad:key"), /Unknown plugin cache name/);
+  assert.equal(JSON.parse(fs.readFileSync(registry))["bad:key"], undefined);
   assert.notEqual(id("one:key"), id("two:key"));
   assert.equal(ItemDefinition.forId(id("two:key")).getName(), "Second key");
   assert.equal(ItemDefinition.forId(id("one:key")).getName(), "Ice key");

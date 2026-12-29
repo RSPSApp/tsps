@@ -10,7 +10,7 @@ const ranges = {
 };
 const NAME = /^([a-z0-9][a-z0-9-]*):([a-z0-9][a-z0-9_/-]*)$/;
 
-function assign(file, names, occupied) {
+function stage(file, names, occupied) {
   const saved = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) throw new Error(`Invalid ID registry: ${file}`);
   const used = new Set();
@@ -41,13 +41,18 @@ function assign(file, names, occupied) {
     }
     ids.set(name, saved[name].id);
   }
-  if (changed) {
+  function commit() {
+    if (!changed) return;
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const temp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(temp, JSON.stringify(saved, null, 2) + "\n");
-    fs.renameSync(temp, file);
+    try {
+      fs.writeFileSync(temp, JSON.stringify(saved, null, 2) + "\n");
+      fs.renameSync(temp, file);
+    } finally {
+      if (fs.existsSync(temp)) fs.unlinkSync(temp);
+    }
   }
-  return ids;
+  return { ids, commit };
 }
 
-module.exports = { NAME, assign };
+module.exports = { NAME, stage };

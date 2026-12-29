@@ -173,7 +173,7 @@ function drag(handle: any, by: number, pointer: Pointer, grip = HANDLE / 2): str
     }
     pointer.up(x + by * scale, y);
     for (let i = 0; i < 3; i++) frame();
-    assert.equal(interaction.clickedWidget, null, "nothing stays held");
+    assert.ok(interaction.clickedWidget === null, "nothing stays held");
     return [...new Set(scripts)];
 }
 

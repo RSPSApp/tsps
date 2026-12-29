@@ -5254,6 +5254,8 @@ test('Blood Moon crossing preserves the captured native stages and starts the sh
   assert.equal(boss.flags['combat:no-retaliate'], true, 'early player hits cannot retarget Lowerniel from Vanescula');
   assert.equal(boss.scriptedMovement, undefined,
     'First Blood leaves Lowerniel on the normal NPC combat path instead of pausing scripted movement each tick');
+  const random = Math.random;
+  Math.random = () => 0; // every attack is the spear combo
   try {
     worldCycle = 102;
     area.process(boss);
@@ -5300,7 +5302,7 @@ test('Blood Moon crossing preserves the captured native stages and starts the sh
     for (let i = 0; i < 12; i++) { worldCycle++; area.process(boss); }
     assert.equal(graphics.length, graphicsBefore, 'safe sparkles disappear once Lowerniel passes 2,900 HP');
     assert.equal(messages.length, messagesBefore, 'the fight sends no game message');
-  } finally { api.core.World.getProcessCycle = originalCycle; }
+  } finally { api.core.World.getProcessCycle = originalCycle; Math.random = random; }
 });
 
 test('Blood Moon post-breach chapter restores actors and follows the captured native 124–136 handoff', () => {

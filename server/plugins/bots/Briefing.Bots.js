@@ -7,10 +7,12 @@
 //
 // What it carries is only what no client could see, and only for the scripts that need it:
 //   every script:        bots (the plan's bots, lower case)
+//   every script:        team (the other bots on its row of the same run)
 //   PvP and minigames:   instance (its own; a client draws only its own instance's players)
 // Everything a client shows (who attacks whom, prayers, health bars, deaths, the world's type) a script notices itself.
 
 const { planView } = require("../player-sdk/plan/Handles.PlayerSdk");
+const { teamOf } = require("../player-sdk/plan/Plan.PlayerSdk");
 const { ClientQueries } = require("../player-sdk/runtime/Queries.PlayerSdk");
 const { PARAMS_ATTRIBUTE } = require("../player-sdk/runtime/ScriptRuntime.PlayerSdk");
 
@@ -21,6 +23,7 @@ const { PARAMS_ATTRIBUTE } = require("../player-sdk/runtime/ScriptRuntime.Player
  */
 const FIELDS = Object.freeze({
   bots: "Which players are the plan's bots is the server's record; nothing on a player's screen says it.",
+  team: "Which players a run of a plan set out together is the server's record; a player who stands beside them looks no different.",
   instance: "Which private instance the player is in (a minigame's game) is the server's; the client draws only that instance's players.",
 });
 
@@ -34,6 +37,7 @@ function briefingFor(entry, entries) {
   const self = ClientQueries.handleOf(entry.player);
   const brief = {
     bots: entries.map((each) => lower(each.username)),
+    team: teamOf(entry.username).map(lower),
   };
   brief.instance = view.instance(self) ?? null;
   return brief;

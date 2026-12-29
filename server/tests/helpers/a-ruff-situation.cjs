@@ -47,8 +47,18 @@ function actor(t, { stage = 0, at: tile = SHELTER, items = [], attributes = {}, 
     assert.equal(typeof real, "function", name);
     target[name] = function (...args) { write(...args); return real.apply(this, args); };
   };
+  // The harness resets update flags immediately after flushClient. Read the real player view before that reset.
+  const session = f.player.getSession();
+  spy(session, "flushClient", () => {
+    if (!f.player.getUpdateFlag().flagged(core.Flag.FACE_POSITION)) return;
+    const tile = f.player.getPositionToFace();
+    if (tile) note("face", session.createPlayerView(f.player).faceDirection, tile.getX(), tile.getY());
+  });
   spy(sender, "sendSoundEffect", (id) => note("synth", id));
-  spy(sender, "sendAreaSound", (id, x, y) => note("sound", id, x, y));
+  spy(sender, "sendAreaSound", (id, x, y, z, loops, delay, range) => {
+    note("sound", id, x, y);
+    note("area", id, x, y, z, loops, delay, range);
+  });
   // The camera packets with their rates, height mode, cycles, easing and tracking.
   f.cameras = [];
   for (const [name, kind] of [["sendCameraMoveTo", "eye"], ["sendCameraLookAt", "look"]]) spy(sender, name, (x, y, height, options) => {
@@ -192,7 +202,11 @@ const CLICKS = {
   Escape: (f) => send(f, { type: "interface_close" }),
   "the run orb": (f) => send(f, { type: "varp_transmit", varpId: 173, value: f.player.isRunningReturn() ? 0 : 1 }),
   "an emote": (f) => send(f, widget(216, 2, { slot: 0 })),
-  "a side tab": (f) => send(f, widget(149, 0, { buttonNum: 2, slot: 0, itemId: 995 })),
+  "Inventory tab": (f) => send(f, widget(161, 62)),
+  "coin action": (f) => {
+    assert.equal(f.player.getInventory().getItems()[0]?.getId(), 995);
+    return send(f, widget(149, 0, { buttonNum: 2, slot: 0, itemId: 995 }));
+  },
 };
 const OTHER = "Something else has your attention.";
 /** A chat of something else's over the quest's; none closes what is open first. */

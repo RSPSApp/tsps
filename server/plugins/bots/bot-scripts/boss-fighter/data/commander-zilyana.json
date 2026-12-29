@@ -1,0 +1,12 @@
+{
+  "id": "commander-zilyana",
+  "name": "Commander Zilyana",
+  "npc": "Commander Zilyana",
+  "safeHitpoints": 60,
+  "alwaysLoot": [
+    "Saradomin sword",
+    "Saradomin's light",
+    "Armadyl crossbow",
+    "Saradomin hilt"
+  ]
+}

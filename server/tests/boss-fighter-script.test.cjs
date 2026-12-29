@@ -658,6 +658,25 @@ test("home hurt, it eats from the bank before it packs, so the trip starts well 
   assert.equal(s.sdk.client.read.countInventoryItems(/^shark$/i), 5);
 });
 
+test("an arrow Ava's device draws in while it packs goes back in the bank, and the last of the food comes along", async (t) => {
+  const s = await scenario(t, { at: [3254, 3420], inventory: [], bank: [["Prayer potion(4)", 7], ["Shark", 50]] });
+  let drawn = false;
+  const run = await s.run((sdk) => Supplies.restock(sdk, [{ name: "Prayer potion(4)", amount: 7 }, { name: "Shark", amount: 21 }]), {
+    maxTicks: 100,
+    until: (sdk) => {
+      if (!drawn && sdk.client.read.countInventoryItems(/^prayer potion/i) === 7) {
+        drawn = true;
+        s.player.getInventory().addItem(new s.core.Item(888, 1));
+      }
+      return false;
+    },
+  });
+  assert.equal(drawn, true);
+  assert.deepEqual(run.result, [], run.why);
+  assert.equal(s.sdk.client.read.countInventoryItems(/^shark$/i), 21);
+  assert.equal(s.sdk.client.read.countInventoryItems(/^mithril arrow$/i), 0);
+});
+
 test("after a death without its gear it stops and says so", async (t) => {
   const s = await scenario(t, { at: AT_THE_BARS, seed: 1, ...kitFor("learner") });
   let died = false;
@@ -840,4 +859,17 @@ test("a powered staff fights from range: the client works out magic at its seven
   const run = await s.run(async (sdk) => { sdk.client.write.setCombatStyle(LONGRANGE); await sdk.client.actions.waitForTicks(2); }, { maxTicks: 10 });
   assert.equal(run.status, "finished", run.why);
   assert.deepEqual(reach(), { style: "magic", distance: 9 });
+});
+
+test("a body that comes after the player: it runs on so that none of its swings reaches it, at the tick each comes", () => {
+  const { runTile, runInto, newMemory } = require("../plugins/bots/bot-scripts/boss-fighter/Cues.BotScripts");
+  const boss = { floor: { minX: 0, maxX: 20, minY: 0, maxY: 20 } };
+  // It swings again five ticks after its last: on tick 105.
+  const chase = { tick: 102, body: { x: 8, y: 8, animation: 1, animationTick: 100 }, size: 5, swings: { 1: 5 }, blocked: () => false };
+  const beside = { x: 7, y: 10, z: 0 };
+  assert.equal(runInto(beside, { ...chase, me: beside, ticks: 0 }).struck, false, "two ticks for a shot end before it swings");
+  assert.equal(runInto(beside, { ...chase, me: beside, ticks: 2 }).struck, true, "any longer does not");
+  const to = runTile(newMemory(), boss, { ...chase, me: beside, reach: 10, ticks: 4, kite: 8 });
+  assert.equal(runInto(to, { ...chase, me: beside, ticks: 4 }).struck, false, "it is out of its reach by then");
+  assert.equal(runInto(beside, { ...chase, tick: 110, me: beside, ticks: 0 }).struck, true, "one overdue may swing on any tick");
 });

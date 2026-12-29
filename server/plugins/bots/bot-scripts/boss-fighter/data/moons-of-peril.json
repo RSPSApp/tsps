@@ -1,0 +1,7 @@
+{
+  "id": "moons-of-peril",
+  "name": "the Moons of Peril",
+  "npc": "Blood Moon",
+  "safeHitpoints": 50,
+  "alwaysLoot": []
+}

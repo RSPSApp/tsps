@@ -946,7 +946,7 @@
   },
   "read_getGraphics": {
     "signature": "sdk.client.read.getGraphics({ sinceTick = this.tick() - 10 } = {})",
-    "description": "Spot graphics on tiles (a boss's ground attack), newest last.",
+    "description": "Spot graphics on tiles (a boss's ground attack), newest last; `delay` is how many client cycles (30 a tick) after `tick` each shows.",
     "section": "read"
   },
   "read_getGroundItems": {

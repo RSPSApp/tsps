@@ -4139,6 +4139,12 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     return true;
   }
 
+  /** Players with a castle portal departure already pending, keyed by that departure's token: a repeat
+   * click starts no second one, and only the current departure's callbacks clear pending or release
+   * the movement lock (an aborted departure's late callback must not unlock a newer one). */
+  const portalDepartures = new WeakMap();
+  let portalDepartureSeq = 0;
+
   /**
    * A castle way through (Blood_moon_rises_p1): two ticks after the player arrives at the door or stair,
    * the screen fades out with its synth (56 delay 20 for doors, 11977 delay 15 for stairs); the player is
@@ -8019,14 +8025,43 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         boxes.box(player, "While exploring Castle Drakan, you can use your world map to track where you've been and what you've done.");
       }
     };
-    // Doors fade through with synth 56 (p1 ticks 3983-3988); the portals and the bookcase passage are
-    // recorded departing differently (the guest portal: synth 3952 and a teleport spotanim, p1 t5049-5052),
-    // so they keep the plain move until those are played.
-    if ([61615, 61619, 61771, 61772, 61773].includes(transition.id)) {
+    // The castle portals depart with no fade: synth 3952 a tick after arrival, then through with the
+    // blood teleport spotanim (Blood_moon_rises_p1 ticks 5049-5052 and 5801-5803). One moved away or
+    // dead meanwhile is not taken through (ours; no recording leaves mid-departure).
+    if ([61771, 61772, 61773].includes(transition.id)) {
+      if (portalDepartures.has(player)) return;
+      const token = ++portalDepartureSeq;
+      portalDepartures.set(player, token);
+      const current = () => portalDepartures.get(player) === token;
+      const start = player.getLocation().clone();
+      const movement = player.getMovementQueue();
+      let aborted = false;
+      const gone = () => !player.getLocation().equals(start) || player.getHitpoints() <= 0;
+      movement.reset().setBlockMovement(true);
+      Scenes.later(player, 1, () => {
+        if (!current()) return;
+        if (gone()) { aborted = true; portalDepartures.delete(player); movement.setBlockMovement(false); return; }
+        player.getPacketSender().sendSoundEffect(3952, 1, 0);
+      });
+      Scenes.later(player, 2, () => {
+        if (!current()) return;
+        portalDepartures.delete(player);
+        movement.setBlockMovement(false);
+        if (aborted || gone()) return;
+        player.moveTo(new Location(...transition.landing));
+        player.performGraphic(new Graphic(3808));
+        afterMove();
+      });
+      return;
+    }
+    // The bookcase passage keeps the plain move until its departure is recorded (p1 t5545-5567 shows
+    // only its reveal; no pinned timing for the crossing itself).
+    if ([61615, 61619].includes(transition.id)) {
       player.moveTo(new Location(...transition.landing));
       afterMove();
       return;
     }
+    // Doors fade through with synth 56 (p1 ticks 3983-3988).
     castleFadeTrip(player, new Location(...transition.landing), 56, 20, afterMove);
   }
 

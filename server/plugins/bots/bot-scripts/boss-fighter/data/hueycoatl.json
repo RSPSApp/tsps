@@ -1,0 +1,12 @@
+{
+  "id": "hueycoatl",
+  "name": "the Hueycoatl",
+  "npc": "The Hueycoatl",
+  "safeHitpoints": 50,
+  "alwaysLoot": [
+    "Dragon hunter wand",
+    "Tome of earth (empty)",
+    "Hueycoatl hide",
+    "Huberte"
+  ]
+}

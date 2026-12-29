@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-29, branch fix/louie-legs-claim: Louie Legs now answers an acorn used on him (with bones also carried) with his corrupted-legwear claim: he takes the acorn and the bones and gives corrupted platelegs or a corrupted plateskirt, instead of doing nothing. Without bones the acorn does nothing. Verified by server/tests/louie-legs-claim.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/LouieLegs.plugin.js",
+    "server/tests/louie-legs-claim.test.cjs"
+  ]
+}

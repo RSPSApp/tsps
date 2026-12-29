@@ -1,0 +1,48 @@
+/**
+ * Louie Legs (Al Kharid): an acorn used on him, with bones also carried, is the
+ * corrupted-legwear claim from his transcript (Transcript:Louie Legs, "Claiming
+ * Corrupted Platelegs/Plateskirt"): he takes the acorn and the bones and gives
+ * corrupted platelegs or a corrupted plateskirt in exchange. The variant's
+ * "receive" step (O1-LpY) is the exchange point.
+ */
+const LOUIE = 2876; // louie_legs
+const ACORN = 5312;
+const BONES = 526;
+const CLAIM_VARIANT = "claiming-corrupted-platelegs-plateskirt";
+const RECEIVE_STEP = "O1-LpY";
+const LEGWEAR = [20842, 20844]; // corrupted platelegs, corrupted plateskirt
+
+let core;
+let api;
+
+function useAcorn(event) {
+  const { player, target, itemId } = event;
+  if (target?.getId?.() !== LOUIE || itemId !== ACORN) return;
+  if (player.getInventory().getAmount(BONES) < 1) return;
+  const start = { player, npc: target, npcId: LOUIE, variant: CLAIM_VARIANT, exact: true, handled: false };
+  api.emitCustomEvent("npc-dialogue:start", start);
+  event.handled = start.handled === true;
+}
+
+/** The claim variant's receive step: acorn and bones out, one mysterious legwear in. */
+function receiveLegwear(event) {
+  if (event.action !== "receive" || event.stepId !== RECEIVE_STEP || event.npcId !== LOUIE) return;
+  const { player } = event;
+  if (player.getInventory().getAmount(ACORN) < 1 || player.getInventory().getAmount(BONES) < 1) return;
+  event.handled = true;
+  player.getInventory().deleteNumber(ACORN, 1);
+  player.getInventory().deleteNumber(BONES, 1);
+  player.getInventory().adds(LEGWEAR[Math.floor(Math.random() * LEGWEAR.length)], 1);
+}
+
+module.exports = {
+  name: "LouieLegs",
+  description: "Louie Legs in Al Kharid takes an acorn and bones for corrupted platelegs or a corrupted plateskirt, from his transcript's claim.",
+  _test: { useAcorn, receiveLegwear, CLAIM_VARIANT, RECEIVE_STEP, LEGWEAR },
+  register(pluginApi) {
+    api = pluginApi;
+    core = api.core;
+    api.onItemOnNpc(useAcorn);
+    api.onCustomEvent("npc-dialogue:action", receiveLegwear);
+  },
+};

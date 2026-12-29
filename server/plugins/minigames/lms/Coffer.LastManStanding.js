@@ -32,6 +32,12 @@ function deposit(player) {
   const inventory = player.getInventory();
   const held = inventory.getAmount(coinId());
   amountPrompt(player, Common.message("deposit", { max: held.toLocaleString("en-GB") }), (amount) => {
+    // Under a whole thousand is refused with the multiples box, then the menu reopens
+    // (rsprox-428-rev232 tick 2408: 500 entered).
+    if (amount < STEP) {
+      box(player, Common.message("onlyDeposit"), () => menu(player));
+      return;
+    }
     const room = MAX - Profile.coffer(player);
     const coins = Math.min(room, inventory.getAmount(coinId()), Math.floor(amount / STEP) * STEP);
     if (coins < STEP) return;
@@ -39,6 +45,8 @@ function deposit(player) {
     inventory.refreshItems();
     Profile.setCoffer(player, Profile.coffer(player) + coins);
     refreshed(player);
+    // A successful deposit sounds synth 2115 (rsprox-428 tick 1725), then the menu reopens.
+    player.getPacketSender().sendSound(Common.data.sounds.coffer, 100, 0);
     menu(player);
   });
 }
@@ -46,6 +54,12 @@ function deposit(player) {
 function withdraw(player) {
   const stored = Profile.coffer(player);
   amountPrompt(player, Common.message("withdraw", { max: stored.toLocaleString("en-GB") }), (amount) => {
+    // Under a whole thousand is refused with the multiples box, then the menu reopens
+    // (rsprox-428-rev232 tick 2122: 300 entered).
+    if (amount < STEP) {
+      box(player, Common.message("onlyWithdraw"), () => menu(player));
+      return;
+    }
     const inventory = player.getInventory();
     // What the coin stack can still hold, in steps of 1,000; the coffer keeps the rest.
     const room = Math.floor((MAX_STACK - inventory.getAmount(coinId())) / STEP) * STEP;
@@ -62,6 +76,8 @@ function withdraw(player) {
     Profile.setCoffer(player, Profile.coffer(player) - coins);
     inventory.add(new Common.core.Item(coinId(), coins), true);
     refreshed(player);
+    // A successful withdrawal sounds synth 2115 (rsprox-428 tick 2272), then the menu reopens.
+    player.getPacketSender().sendSound(Common.data.sounds.coffer, 100, 0);
     menu(player);
   });
 }

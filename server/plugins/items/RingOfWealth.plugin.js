@@ -87,6 +87,15 @@ function sourceMatches(player, event, item) {
   return container?.getItems?.()[event.slot] === item;
 }
 
+// Indexed by the number left after the teleport, including the spent ring.
+const CHARGE_MESSAGES = [
+  "run out of charges",
+  "one charge left",
+  "two charges left",
+  "three charges left",
+  "four charges left",
+];
+
 function consumeCharge(player, item) {
   const state = ringState(item.getId());
   if (!state) {
@@ -101,9 +110,7 @@ function consumeCharge(player, item) {
   }
   item.setId(state.nextId);
   refresh(player);
-  if (state.charges === 1) {
-    player.sendMessage("Your ring of wealth has run out of charges.");
-  }
+  player.sendMessage(`<col=7f007f>Your Ring of Wealth has ${CHARGE_MESSAGES[state.charges - 1]}.</col>`);
   return true;
 }
 

@@ -1,0 +1,45 @@
+// Run after `yarn build`: node --test tests/eblis-after-staff.test.cjs
+//
+// Eblis (688) at his real spawn (3185,2983): once Desert Treasure I is complete and his
+// ancient staff bought, his Talk-to is his own standard talk — show him the ancient icon
+// and he offers to combine staff and icon into an Ancient sceptre (Transcript:Eblis).
+// Real packets, every plugin.
+const assert = require("node:assert/strict");
+const { before, after, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+
+const EBLIS = 688;
+const PLAYER_AT = [3186, 2983, 0], NPC_AT = [3185, 2983, 0];
+
+before(async () => {
+  h.key = "desert_treasure_i";
+  await h.setup([[3185, 2983]], { definitions: true });
+});
+after(() => h.teardown());
+
+function actor(t, items) {
+  const f = h.actor(t, { at: PLAYER_AT, stage: h.quest().completionValue, done: ["desert_treasure_i"], items });
+  f.player.setAttribute("desert-treasure-i:staff-bought", 1);
+  return f;
+}
+
+test("with staff and icon Eblis combines them into an Ancient sceptre", async (t) => {
+  const I = h.core.ItemIdentifiers;
+  const f = actor(t, [I.ANCIENT_STAFF, I.ANCIENT_ICON]);
+  const said = await h.converse(f, () => h.talk(f, h.spawn(f, EBLIS, NPC_AT)),
+    ["I found this weird icon. Do you know what it is?", "Yes, please!"]);
+  assert.ok(said.includes("Eblis: Greetings!"), said.join(" | "));
+  assert.ok(said.some((line) => line.includes("combine your Ancient staff with the icon to create an Ancient sceptre")), said.join(" | "));
+  assert.equal(f.player.getInventory().getAmount(I.ANCIENT_SCEPTRE), 1, "the sceptre is in the pack");
+  assert.equal(f.player.getInventory().getAmount(I.ANCIENT_STAFF), 0, "the staff was consumed");
+  assert.equal(f.player.getInventory().getAmount(I.ANCIENT_ICON), 0, "the icon was consumed");
+});
+
+test("without the icon the offer is not made", async (t) => {
+  const I = h.core.ItemIdentifiers;
+  const f = actor(t, [I.ANCIENT_STAFF]);
+  const said = await h.converse(f, () => h.talk(f, h.spawn(f, EBLIS, NPC_AT)));
+  assert.ok(said.includes("Eblis: Greetings!"), said.join(" | "));
+  assert.ok(!said.some((line) => line.includes("I found this weird icon")), said.join(" | "));
+  assert.equal(f.player.getInventory().getAmount(I.ANCIENT_STAFF), 1, "the staff stays");
+});

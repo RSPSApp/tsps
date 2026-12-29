@@ -1,6 +1,6 @@
 {
   "item": "World, NPCs & transport/Doors, ladders & stairs",
-  "note": "2026-12-29, branch fix/poshdoor-open-sound: the posh doors (poshdoor 1540 and poshdoor_reverse 46863) open with nicedoor_open (81) on the swap tick instead of the generic door_open (62) — submission 20261018 (rev 241, world 662) click t198 at 2524,3495, swap and synth 81 t200; recording 1694 (rev 226, world 367) click t6703 at 2570,3271, swap and synth 81 t6704. No player-made Close of either door is recorded, so close keeps the generic sound (60). Verified by server/tests/double-door-sounds.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-29, branch fix/poshdoor-open-sound: the posh doors (poshdoor 1540 and poshdoor_reverse 46863) open with nicedoor_open (81) on the swap tick instead of the generic door_open (62) — submission 20261018 (rev 241, world 662) click t198 at 2524,3495, swap and synth 81 t200; recording 1694 (rev 226, world 367) click t6703 at 2570,3271, swap and synth 81 t6704. A successful Close of poshdooropen (1541) back to 1540 plays nicedoor_close (80) on the swap tick to the player only; the reverse door has no recorded Close and keeps the generic close (60). Verified by server/tests/double-door-sounds.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/objects/Doors.plugin.js",
     "docs/door-sounds.md",
@@ -35,7 +35,10 @@
             ]
           }
         ],
-        "notes": "Both posh door families open with nicedoor_open (81) as the opener's private synth; close is unrecorded and keeps the generic door close (60)."
+        "notes": "Both posh door families open with nicedoor_open (81) as the opener's private synth. Closing poshdooropen (1541) plays nicedoor_close (80) on the swap tick; poshdoor_reverse has no recorded Close and keeps the generic door close (60).",
+        "uncovered": [
+          "poshdoor_reverse Close: no recording found; generic door close kept."
+        ]
       }
     ]
   }

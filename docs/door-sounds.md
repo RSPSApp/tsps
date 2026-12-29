@@ -83,17 +83,21 @@ the other three, so the plugin treats it the same way.
 
 The posh doors (`poshdoor` 1540 and `poshdoor_reverse` 46863) open with
 `nicedoor_open` (81) as the opener's private synth, on the tick the leaf
-swaps, instead of the generic `door_open` (62).
+swaps, instead of the generic `door_open` (62). Closing `poshdooropen`
+(1541) back to 1540 plays the paired `nicedoor_close` (80) the same way.
 
 | Cache door family | Where | Recordings |
 | --- | --- | --- |
 | `poshdoor` (1540) / `poshdooropen` (1541) | 2524,3495 | Submission 20261018 (rev 241): click t198, swap to `poshdooropen` at 2525,3495 rotation 3 and synth 81 on t200 |
 | `poshdoor_reverse` (46863) / `poshdooropen_reverse` (46864) | 2570,3271 | Recording 1694 (rev 226): click t6703, swap on the same tile to rotation 1 and synth 81 on t6704 |
 
-No player-made Close of either door is recorded, so both keep the generic
-door close (60). The shared door plugin lists both in `DOOR_CLICK_SOUNDS`
-with only an open sound, and `server/tests/double-door-sounds.test.cjs`
-checks the pair through the door plugin.
+Successful Close clicks of `poshdooropen` back to `poshdoor` play synth 80
+on the swap tick, to the player only (the stuck-door response — synth 61, no
+swap, rsprox 2297 ticks 99-100 — is separate). No recorded Close of the
+reverse door exists, so `poshdoor_reverse` keeps the generic door close (60).
+The shared door plugin lists both in `DOOR_CLICK_SOUNDS`, and
+`server/tests/double-door-sounds.test.cjs` checks the pair through the door
+plugin.
 
 ## Varrock's wooden doors
 

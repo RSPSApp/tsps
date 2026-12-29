@@ -193,8 +193,8 @@ test("Draul Leptoc's house doors in Varrock open and close with the big wooden d
 
 test("the posh doors open with nicedoor_open", (t) => {
   // 20261018 scrubbed capture: Open poshdoor (1540) at 2524,3495 click t198 -> the leaf stands
-  // as poshdooropen (1541) at 2525,3495 rotation 3 with synth 81 on t200. No recorded Close:
-  // the close keeps the generic door sound.
+  // as poshdooropen (1541) at 2525,3495 rotation 3 with synth 81 on t200. A successful Close
+  // of that leaf back to 1540 plays nicedoor_close (80) on the swap tick, to the player only.
   RegionManager.loadMapFiles(2524, 3495);
   const player = addPlayer(t, "poshdoor", new Location(2526, 3495, 0));
   const sent = recordSounds(t);
@@ -204,7 +204,7 @@ test("the posh doors open with nicedoor_open", (t) => {
   operate(player, "poshdooropen", 2525, 3495);
   assert.deepEqual(sent.map(({ kind, to, id }) => ({ kind, to: to === player, id })), [
     { kind: "synth", to: true, id: 81 },
-    { kind: "synth", to: true, id: 60 },
+    { kind: "synth", to: true, id: 80 },
   ]);
 
   // rsprox 1694: Open poshdoor_reverse (46863) at 2570,3271 click t6703 -> poshdooropen_reverse

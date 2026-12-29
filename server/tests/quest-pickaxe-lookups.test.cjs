@@ -38,6 +38,11 @@ function miner(t, pickaxe) {
   }
   const quest = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === "family_crest");
   assert.ok(quest); quest.setStage(p, 7);
+  // A crystal pickaxe is gated behind Song of the Elves (quest:can-equip): complete it for that case.
+  if (pickaxe === core.ItemIdentifiers.CRYSTAL_PICKAXE) {
+    const sote = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === "song_of_the_elves");
+    assert.ok(sote); sote.setStage(p, sote.completionValue);
+  }
   if (pickaxe) p.getInventory().add(new core.Item(pickaxe, 1), false);
   const messages = [], boxes = [];
   t.mock.method(p.getPacketSender(), "sendMessage", (m) => { messages.push(m); return p.getPacketSender(); });

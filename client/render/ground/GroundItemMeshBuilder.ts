@@ -143,7 +143,8 @@ export function buildGroundItemGeometry(
             level: heightSamplePlane,
             planeCullLevel: basePlane,
             contourGround: ContourGroundType.CENTER_TILE,
-            priority: 10,
+            // A pile's upper items win where their faces meet, as they are painted last.
+            priority: 10 + (stack.pileLayer ?? 0),
             interactType: InteractType.OBJ,
             interactId: stack.id | 0,
         };

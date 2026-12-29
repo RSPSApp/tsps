@@ -262,7 +262,7 @@ export class GroundItemMeshes {
             )
             .map(
                 (stack) =>
-                    `${stack.tile.x},${stack.tile.y},${stack.tile.level},${stack.itemId},${stack.quantity},${stack.id}`,
+                    `${stack.tile.x},${stack.tile.y},${stack.tile.level},${stack.itemId},${stack.quantity},${stack.id},${stack.pileLayer ?? 0}`,
             )
             .join("|");
     }

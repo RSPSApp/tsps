@@ -11,6 +11,9 @@
 const DATA = require("./data/npc-poison.json").npcs;
 const SEVERITY_PER_DAMAGE = 5;
 const DEFAULT_SEVERITY = 30;
+/** Wiki: Bryophyta only poisons on members' worlds. */
+const MEMBERS_ONLY_POISON = new Set([8195]);
+let core = null;
 
 const normalizeName = (value) => String(value ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -28,6 +31,10 @@ function onNpcPoison(event) {
   const npc = event.attacker;
   const definition = npc?.getCurrentDefinition?.() ?? npc?.getAsNpc?.()?.getCurrentDefinition?.();
   const id = definition?.getId?.() ?? npc?.getId?.();
+  if (MEMBERS_ONLY_POISON.has(id) && !core.WorldDefinition.isMembersWorld()) {
+    event.handled = true;
+    return;
+  }
   const severity = poisonSeverity(id, definition?.getName?.());
   if (severity !== null) event.severity = severity;
 }
@@ -37,6 +44,7 @@ module.exports = {
   description: "Ordinary poisonous NPCs start their poison at the starting damage the Wiki lists for them, instead of the same default severity for every monster.",
   members: false,
   register(api) {
+    core = api.core;
     api.onCustomEvent("combat:npc-poison", onNpcPoison);
   },
   _test: { poisonSeverity, onNpcPoison },

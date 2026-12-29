@@ -70,3 +70,15 @@ test("unlisted monsters, venom, handled events and another plugin's severity are
   assert.equal(apply(480, { handled: true }).severity, 30, "a handled event is untouched");
   assert.equal(apply(480, { severity: 45 }).severity, 45, "a severity another plugin set is untouched");
 });
+
+test("Bryophyta poisons on members' worlds only", (t) => {
+  const { WorldDefinition } = PluginManager.getCoreApi();
+  let members = false;
+  t.mock.method(WorldDefinition, "isMembersWorld", () => members);
+  const free = apply(8195);
+  assert.equal(free.handled, true, "no shared poison roll on a free world");
+  members = true;
+  const paid = apply(8195);
+  assert.equal(paid.handled, false);
+  assert.ok(paid.severity >= 30);
+});

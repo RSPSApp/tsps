@@ -26,6 +26,7 @@ const core = {
   Projectile: {},
   Item,
   Location,
+  WorldDefinition: { isMembersWorld: () => true },
   RegionManager: { canMoveIsBlocked: () => true },
   World: { getProcessCycle: () => 1000 },
   Equipment: { WEAPON_SLOT: 3 },
@@ -153,4 +154,20 @@ test("a summoning splat nullifies the rest of that hit", () => {
   } finally {
     Math.random = realRandom;
   }
+});
+
+test("her melee poisons on members' worlds only", (t) => {
+  let members = false;
+  let poisoned = 0;
+  t.mock.method(core.WorldDefinition, "isMembersWorld", () => members);
+  core.CombatFactory.poisonEntity = () => { poisoned++; };
+  t.mock.method(Math, "random", () => 0);
+  const method = new (Bryophyta.defineBryophytaCombatMethod())();
+  method.stance = core.CombatType.MELEE;
+  const hit = { getTarget: () => ({ isPlayer: () => true }), getTotalDamage: () => 5 };
+  method.handleAfterHitEffects(hit);
+  assert.equal(poisoned, 0, "free world");
+  members = true;
+  method.handleAfterHitEffects(hit);
+  assert.equal(poisoned, 1, "members' world");
 });

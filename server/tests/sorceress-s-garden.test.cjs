@@ -193,12 +193,14 @@ test("a pick under way is cancelled when the player leaves, is caught, logs out 
   assert.deepEqual(caught.messages, []);
   assert.equal(caught.moves.length, 0);
 
-  const gone = run((p) => { p.isRegistered = () => false; });
-  assert.equal(gone.inventory.get(WINTER_FRUIT) ?? 0, 0, "logged out: no fruit");
+  // Through the real hooks (registered in registerMaze), with the player looking
+  // completely normal again for every later stage.
+  const gone = run((p) => { plugin._test.logout({ player: p }); });
+  assert.equal(gone.inventory.get(WINTER_FRUIT) ?? 0, 0, "logged out through the logout hook: no fruit");
   assert.equal(gone.moves.length, 0);
 
-  const dead = run((p) => { p.getHitpoints = () => 0; });
-  assert.equal(dead.inventory.get(WINTER_FRUIT) ?? 0, 0, "dead: no fruit");
+  const dead = run((p) => { plugin._test.playerDying({ player: p }); });
+  assert.equal(dead.inventory.get(WINTER_FRUIT) ?? 0, 0, "died through the before-death hook: no fruit");
   assert.equal(dead.moves.length, 0);
 });
 
@@ -231,14 +233,23 @@ test("an interrupted pick never finishes, even when things look normal again by 
   advance(1, teleportTick);
   assertNothing(caught, "caught and released");
 
-  // Logged out for a tick, then registered again.
+  // Logged out through the real logout hook, then registered again before any stage fires.
   const gone = player();
   plugin._test.pickFruit({ player: gone, objectId: WINTER_TREE });
   gone.isRegistered = () => false;
-  advance(0, 1);
+  plugin._test.logout({ player: gone });
   gone.isRegistered = () => true;
-  advance(1, teleportTick);
-  assertNothing(gone, "logged out and back");
+  advance(0, teleportTick);
+  assertNothing(gone, "logged out through the hook and back");
+
+  // Death through the real before-death hook, then alive again before any stage fires.
+  const died = player();
+  plugin._test.pickFruit({ player: died, objectId: WINTER_TREE });
+  died.getHitpoints = () => 0;
+  plugin._test.playerDying({ player: died });
+  died.getHitpoints = () => 99;
+  advance(0, teleportTick);
+  assertNothing(died, "died through the hook and alive again");
 
   // A second pick supersedes the first: exactly one fruit, line and put-out.
   const twice = player();

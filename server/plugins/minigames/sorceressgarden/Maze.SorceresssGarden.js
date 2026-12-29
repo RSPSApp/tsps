@@ -286,10 +286,10 @@ function pickFruit(event) {
   api.emitCustomEvent("pets:skilling-roll", { player, skill: core.Skill.THIEVING, petBase: ROCKY_SQIRK_BASE, handled: false });
   const start = player.getLocation();
   // The active pick is recorded and checked by identity at every stage, and cancelled for
-  // good the moment anything interrupts it (caught, logout, death, leaving the tile — the
-  // watcher below sees each within a tick, even if the player is back on the tile, alive or
-  // registered again by the time a stage fires). A new pick replaces the token, so an old
-  // pick's callbacks can never finish.
+  // good the moment anything interrupts it: caught (below), logout and death (the hooks in
+  // registerMaze), or leaving the tile (the watcher below sees it within a tick) — even if
+  // the player is back on the tile, alive or registered again by the time a stage fires. A
+  // new pick replaces the token, so an old pick's callbacks can never finish.
   const pick = { cancelled: false };
   activePicks.set(player, pick);
   const stillPicking = () => activePicks.get(player) === pick && !pick.cancelled && !sessions.has(player) && player.isRegistered?.() !== false && !(player.getHitpoints?.() <= 0)
@@ -372,7 +372,15 @@ function createGarden(season) {
 }
 
 function logout({ player }) {
-  if (player) release(player);
+  if (!player) return;
+  // Logging out abandons any pick under way, permanently (not just the catch).
+  invalidatePick(player);
+  release(player);
+}
+
+/** Death beginning abandons any pick under way, permanently. */
+function playerDying({ player }) {
+  if (player) invalidatePick(player);
 }
 
 module.exports = function registerMaze(pluginApi) {
@@ -381,6 +389,7 @@ module.exports = function registerMaze(pluginApi) {
   for (const key of SEASON_ORDER) api.registerArea(createGarden(SEASONS[key]));
   api.onObjectInteraction("Sq'irk tree", { "Pick-Fruit": pickFruit });
   api.onPlayerLogout(logout);
+  api.onPlayerBeforeDeath(playerDying);
 };
 
 module.exports._test = {
@@ -400,6 +409,8 @@ module.exports._test = {
   sessions,
   activePicks,
   invalidatePick,
+  logout,
+  playerDying,
   _setApi(value) {
     api = value;
   },

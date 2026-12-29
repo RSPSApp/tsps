@@ -54,6 +54,13 @@ function setLevel(f, level) {
   skills.setCurrentLevel(Skill.WOODCUTTING, level, false);
 }
 
+/** Crystal axes are gated behind Song of the Elves (quest:can-equip), so crystal cases complete it. */
+function completeSote(player) {
+  const sote = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === "song_of_the_elves");
+  assert.ok(sote, "Song of the Elves is registered");
+  sote.setStage(player, sote.completionValue);
+}
+
 function login(f) {
   h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
   h.ticks(f, 3);
@@ -130,6 +137,7 @@ test("the Wiki's chops per tree at level 99, for all eight axes", async (t) => {
     CRYSTAL_AXE: 20, CRYSTAL_FELLING_AXE: 18 };
   for (const [axe, chops] of Object.entries(table)) {
     const f = player(t, { items: { [axe]: 1, BUCKET: 1 } });
+    if (axe.includes("CRYSTAL")) completeSote(f.player);
     assert.equal(await open(f, TREES[0], 1), chops, axe);
   }
   const boosted = player(t, { level: 80 });
@@ -158,6 +166,7 @@ test("of several axes the highest tier, then the felling one (Wiki: \"the highes
     [{ DRAGON_AXE: 1, INFERNAL_AXE: 1 }, "INFERNAL_AXE", 175],
   ]) {
     const f = player(t, { items: { ...items, BUCKET: 1 } });
+    if ("CRYSTAL_AXE" in items) completeSote(f.player);
     f.player.getSkillManager().setCurrentLevel(Skill.FIREMAKING, 85, false); // the infernal axe's
     await click(f, TREES[0]);
     await chop(f, TREES[0]);

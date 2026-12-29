@@ -51,6 +51,11 @@ function actor(t, { stage = 7, level = 99, pickaxe = core.ItemIdentifiers.RUNE_P
   }
   const quest = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === "family_crest");
   assert.ok(quest); quest.setStage(p, stage);
+  // A crystal pickaxe is gated behind Song of the Elves (quest:can-equip): complete it for that case.
+  if (pickaxe === core.ItemIdentifiers.CRYSTAL_PICKAXE) {
+    const sote = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === "song_of_the_elves");
+    assert.ok(sote); sote.setStage(p, sote.completionValue);
+  }
   if (pickaxe) p.getInventory().add(new core.Item(pickaxe, 1), false);
   // Random draws miss until a test ticks the world (0.99 misses the gem and ore rolls; runTicks lowers it), so a click's
   // same-tick state is deterministic.

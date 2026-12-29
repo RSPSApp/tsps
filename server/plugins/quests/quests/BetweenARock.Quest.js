@@ -1410,6 +1410,7 @@ module.exports = function registerBetweenARockQuest(api) {
       process(mobile) {
         if (!mobile?.isPlayer?.()) return;
         const player = mobile.getAsPlayer();
+        Mine.checkLeap(player);
         // Not while being fired in or thinking the first thoughts: the helmet is on and the player held.
         if (scenePlaying.has(player)) return;
         const questVisit = stageOf(player) === STAGE_MINE && !quest.isComplete(player) && !avatarKilled(player);

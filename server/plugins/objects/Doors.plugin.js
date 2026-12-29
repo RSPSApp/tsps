@@ -283,6 +283,8 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     O.MYRMEL_DOOR_3,
     O.SHADUM_DOOR_3,
     O.VITUR_DOOR, O.VITUR_DOOR_2,
+    // Blood Hunt fancy-house 3 front and back doors (61844, 61845) are cache Open-only locs with no Close partner.
+    O.DOOR_839, O.DOOR_840,
     // The DT2 final-cell gate (48774) is an Open-only loc; its same-model
     // actionless variant has no Close option, so it swings in place.
     O.GATE_270,

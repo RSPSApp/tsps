@@ -70,7 +70,7 @@ test("it says what it lacks and stops", async (t) => {
 test("a noted knife carves nothing: it takes the real one from the bank", async (t) => {
   const bank = [["Knife", 1], ["Oak longbow", 8]];
   const { run, built } = await carve(t, { kit: false, setup: { skills: { fletching: 40 }, inventory: [[NOTED_KNIFE, 1], ["Oak logs", 5], ["Oak longbow", 4]], bank }, maxTicks: 3000 });
-  assert.equal(built, 1, `${run.logs.join("; ")} ${run.error ?? ""}`);
+  assert.equal(built, 3, `${run.logs.join("; ")} ${run.error ?? ""}`);
 });
 
 test("a totem is finished before the next, and its site cleared before it is built", () => {

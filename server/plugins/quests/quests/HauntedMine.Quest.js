@@ -228,6 +228,8 @@ module.exports = function registerHauntedMineQuest(api) {
   const LIFT_AGAIN_LINE = "The lift descends further into the mines...";
   // The transcript drops "chamber" ("middle of a flooded with water").
   const LIFT_SECOND_LINE = "...plunging you straight into the middle of a chamber flooded with water.";
+  // rsprox 1768: get-in t5810, plunge t5812, this line t5815 (the landing tick).
+  const LIFT_DRY_LINE = "It's unlikely any of your light sources will dry off until you leave this dank cave.";
   const LIFT_LANDING = { x: 2725, y: 4456 };
   const LIFT_SOUND = 1610;
   /** The swim's 777 and 776: stand, turn, walk, turn180, turn90cw, turn90ccw, run. */
@@ -1513,6 +1515,7 @@ module.exports = function registerHauntedMineQuest(api) {
     const stroke = (tick) => {
       if (tick === LIFT_LINE_TICKS) player.sendMessage(LIFT_SECOND_LINE);
       if (tick === LIFT_LINE_TICKS + 1 && dampTinderbox(player)) tell(player, V_LIFT_TINDERBOX);
+      if (tick === LIFT_LINE_TICKS + 3) player.sendMessage(LIFT_DRY_LINE);
       if (tick >= LIFT_LINE_TICKS) movement.stepWhileHeld(0, -1);
       if (tick === LIFT_LANDED_TICKS) return land(true);
       wait(player, 1, here, () => stroke(tick + 1), land);

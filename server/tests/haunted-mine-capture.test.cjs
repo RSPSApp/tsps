@@ -870,7 +870,8 @@ for (const [scene, reach] of Object.entries(HELD_SCENES)) test(`held: ${scene} g
   }
 });
 
-const DESCENT = (first) => [["2725,4456", 777, first], ["2725,4456", 777, ""], ["2725,4455", 777, SECOND], ["2725,4454", 777, ""], ["2725,4453", 777, ""], ["2725,4452", null, ""],
+const DRY = "It's unlikely any of your light sources will dry off until you leave this dank cave.";
+const DESCENT = (first) => [["2725,4456", 777, first], ["2725,4456", 777, ""], ["2725,4455", 777, SECOND], ["2725,4454", 777, ""], ["2725,4453", 777, ""], ["2725,4452", null, DRY],
   ["2725,4452", null, ""], ["2725,4452", null, ""], ["2725,4452", null, ""], ["2725,4452", null, ""]];
 
 test("73c0ea1a t1349-1374, ade3a5a1 t1208-1233: the ghost of a player who catches the lift shuts the valve 25 ticks after he came, unheard", async (t) => {
@@ -891,7 +892,8 @@ test("73c0ea1a t1349-1374, ade3a5a1 t1208-1233: the ghost of a player who catche
   f.calls.length = 0;
   for (let k = 0; k < 12; k++) { rows.push(...texts(f)); f.messages.length = 0; if (!(bits(f) & BIT.valveOpen)) shut ??= f.tick - from; h.tick(f); }
   assert.equal(shut, 25);
-  assert.deepEqual(rows, ["You get in the lift. Now powered, the lift descends further into the mines...", SECOND]);
+  assert.deepEqual(rows, ["You get in the lift. Now powered, the lift descends further into the mines...", SECOND,
+    "It's unlikely any of your light sources will dry off until you leave this dank cave."]);
   assert.ok(!sounds(f).includes(1541));
 });
 

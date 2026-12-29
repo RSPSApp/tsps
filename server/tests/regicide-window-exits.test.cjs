@@ -9,7 +9,13 @@ const h = require("./quest-capture-harness.cjs");
 const { setup, AT, NPC, ITEM, HAD_TAR, DOWN_WELL, DEATH, STILL, LETTER, INDEXED_BOOK, actor, sender, slot, count, bits, tile, move, mine,
   login, logout, until, press, click, useOnLoc, LEAVE, STAY, COVER, forced, free } = require("./helpers/regicide-exits.cjs");
 
-before(setup);
+before(async (t) => {
+  const Still = require("../plugins/quests/regicide/Still.Regicide");
+  const { register } = Still;
+  // Burn queued fuel without cooling so both full-bar cases reach the exit action.
+  t.mock.method(Still, "register", (api, common) => register(api, common, { random: () => 0.3 }), { times: 1 });
+  await setup();
+});
 after(() => h.teardown());
 // The world frees the slots of NPCs gone at the end of its cycle, which the harness does not run: over this file they would run out.
 afterEach(() => h.core.World.getNpcs().releaseHeldSlots());

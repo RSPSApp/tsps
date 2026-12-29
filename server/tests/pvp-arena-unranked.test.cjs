@@ -665,3 +665,17 @@ test('the winner cannot carry the duel load-out through the Gateway in Guide pri
   assert.equal(b.getInventory().getAmount(995), 1234);
   assert.notEqual(open, 464);
 });
+
+test("the load-out's gear needs no quests of the player's own while they fight (Wiki: duellists use a separate profile)", (t) => {
+  const hooks = [];
+  Battle.attachBattle(new Proxy({}, { get: (_, key) => (key === 'onCustomEvent' ? (name, fn) => { if (name === 'quest:equipment-waived') hooks.push(fn); } : () => {}) }), { leftFight() {} });
+  const waived = (player) => {
+    const request = { player, itemId: core.ItemIdentifiers.DRAGON_DAGGER, waived: false };
+    hooks.forEach((hook) => hook(request));
+    return request.waived;
+  };
+  const [a, b] = toFight(t);
+  assert.equal(waived(a), true);
+  assert.equal(waived(b), true);
+  assert.equal(waived(realPlayer(t, 'Watcher', 3368, 3270)), false, 'someone standing by');
+});

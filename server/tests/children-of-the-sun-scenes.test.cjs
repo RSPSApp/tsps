@@ -412,7 +412,7 @@ function anotherLine(f) {
 }
 
 for (const [name, replace] of Object.entries(REPLACEMENTS)) {
-  test(`${name} on any tick of any scene ends the scene there and stays up itself`, async () => {
+  test(`${name} on any tick of any scene ends the scene there and stays up itself${name === "a menu" ? " unless they are moved" : ""}`, async () => {
     await everyTick((f) => {
       f.scene = isHeld(f);
       replace(f);
@@ -421,10 +421,11 @@ for (const [name, replace] of Object.entries(REPLACEMENTS)) {
       sender.sendChatboxInterface = (...args) => { f.opened.push(args[0]); return chatbox(...args); };
     }, async (f, when, scene, wait, [stage, tile]) => {
       const inScene = f.scene || wait < HOLDS[scene][0];
-      const what = `${name}, ${when}`, group = f.player.getPacketSender().getChatboxGroupId();
+      const ended = name === "a menu" && leftOn(tile) !== tile;
+      const what = `${name}, ${when}`, group = ended ? -1 : f.player.getPacketSender().getChatboxGroupId();
       worldTick(f, 25);
       assert.deepEqual([f.player.getPacketSender().getChatboxGroupId(), f.opened], [group, []], what);
-      if (name !== "a box of its own") assert.equal(h.shown(f)?.title ?? h.shown(f)?.text, REPLACED, what);
+      if (name !== "a box of its own" && !ended) assert.equal(h.shown(f)?.title ?? h.shown(f)?.text, REPLACED, what);
       assert.deepEqual([h.stage(f), String(at(f))], [stage, leftOn(tile)], what);
       if (inScene) assert.equal(tailGuard(f), false, what);
       isFree(f, what);

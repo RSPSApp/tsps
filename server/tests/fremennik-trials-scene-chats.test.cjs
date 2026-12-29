@@ -481,7 +481,8 @@ test("what follows an overhead line still comes: it has no chatbox to be laid ov
 
 // ---- the talks that come by themselves ----
 
-/** Talk -> [its player, what starts it, the ticks before it comes]. A chat open by then stays, and the talk does not come. */
+/** Talk -> [its player, what starts it, the ticks before it comes]. A chat open by then stays, and the talk does
+ * not come; but a menu ends with a climb that lands after it opened. */
 const DELAYED = {
   "the bouncer's welcome": () => [{ trials: { BARD: 1 }, items: [I.ENCHANTED_LYRE], at: [2667, 3683, 0] }, (f) => clickObject(f, [4148, 2667, 3683]), 1],
   "Peer at his exit": () => [{ trials: { SEER: 1, MERCHANT: 2 }, flags: 1 << 9, items: [I.SEERS_KEY], at: [2636, 3666, 0] }, (f) => clickObject(f, [4166, 2636, 3667]), 3],
@@ -501,9 +502,10 @@ for (const [name, make] of Object.entries(DELAYED)) test(`${name}: not over a ch
     h.ticks(f, tick);
     if (h.shown(f)) return; // it came first: an ordinary talk, replaced like any other
     open(f);
-    const up = screen(f);
+    const up = screen(f), serial = f.player.getTeleportSerial();
     h.ticks(f, 10);
-    assert.deepEqual(screen(f), up, what);
+    if (up.group === 219 && f.player.getTeleportSerial() !== serial) assert.notEqual(screen(f).group, 219, what);
+    else assert.deepEqual(screen(f), up, what);
   });
 });
 

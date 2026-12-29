@@ -277,8 +277,12 @@ test('native selection after teleport out and back cannot use the former anvil m
   const f = fixture(t, true), p = f.p, I = core.ItemIdentifiers;
   await learn(f, TOPIC_SPEAR, SPEAR_FINAL);
   await f.use();
+  const menu = p.getCreationMenu();
   p.moveTo(new core.Location(2499, 3485, 0)); p.moveTo(new core.Location(2503, 3485, 0));
-  await selectProduct(f, I.BRONZE_SPEAR);
+  const slot = menu.getItems().indexOf(I.BRONZE_SPEAR);
+  assert.ok(slot >= 0);
+  assert.equal(p.getCreationMenu(), null, 'the move ended the menu');
+  await f.send({type: 'dialogue_continue', widgetId: (CREATION_MENU_GROUP_ID << 16) | (CREATION_MENU_FIRST_ITEM_COMPONENT + slot), childIndex: 1}, 1);
   for (let i = 0; i < 6; i++) f.tick();
   assert.equal(p.getInventory().getAmount(I.BRONZE_SPEAR), 0);
   assert.equal(p.getInventory().getAmount(I.BRONZE_BAR), 2);

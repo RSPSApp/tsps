@@ -9,6 +9,9 @@ import { ActionDialogue } from "./entries/impl/ActionDialogue";
 import { EndDialogue } from "./entries/impl/EndDialogue";
 import { MultiChatboxPrompt } from "../menu/MultiChatboxPrompt";
 import { ItemStatementDialogue } from "./entries/impl/ItemStatementDialogue";
+import { DoubleItemStatementDialogue } from "./entries/impl/DoubleItemStatementDialogue";
+import { GraphicStatementDialogue } from "./entries/impl/GraphicStatementDialogue";
+import { StatementDialogue } from "./entries/impl/StatementDialogue";
 import { DialogueIdentifiers } from "../../../util/DialogueIdentifiers";
 
 interface StaticDialogueDefinition {
@@ -33,6 +36,11 @@ export class DialogueManager {
      */
     private index: number;
     private owner: object | undefined;
+    /** The option entry whose answer has been taken: its action may move the player and go on with the chain. */
+    private answered: Dialogue | undefined;
+    /** The player's teleport serial as the current entry was shown. */
+    private shownAt: number | undefined;
+    private movedUnderBox = false;
 
     /**
      * Creates a new {@link DialogueManager} for the given {@link Player}.
@@ -61,6 +69,18 @@ export class DialogueManager {
         return this.isActive() ? this.dialogues.get(this.index) : undefined;
     }
 
+    /** An option entry not answered yet, or an item box with buttons of its own. An ordinary line asks nothing. */
+    public isAwaitingAnswer(): boolean {
+        const current = this.getCurrent();
+        if (current instanceof OptionDialogue) return current !== this.answered;
+        return current instanceof ItemStatementDialogue && current.hasButtons();
+    }
+
+    /** A box's continue is being answered after the player was moved: the menu it leads to isn't shown. */
+    public refusesQuestion(): boolean {
+        return this.movedUnderBox;
+    }
+
     /** Opaque owner of this chain, retained across its native continuations. */
     public getOwner(): object | undefined {
         return this.isActive() ? this.owner : undefined;
@@ -86,7 +106,8 @@ export class DialogueManager {
         const current = this.getCurrent();
         if (current instanceof OptionDialogue) {
             if (widgetId !== OptionDialogue.OPTIONS_WIDGET_ID || !Number.isInteger(childIndex)
-                || childIndex < 1 || childIndex > current.getOptions().length) return false;
+                || childIndex < 1 || childIndex > current.getOptions().length
+                || !this.player.getPacketSender().isChatboxInterface(widgetId >>> 16)) return false;
             this.handleOption(childIndex as DialogueOption);
             return true;
         }
@@ -131,7 +152,17 @@ export class DialogueManager {
             return;
         }
 
-        this.startDialogue(this.index + 1);
+        // Only a box: a talk may move the player as part of itself and then ask.
+        const box = current instanceof StatementDialogue || current instanceof ItemStatementDialogue
+            || current instanceof DoubleItemStatementDialogue || current instanceof GraphicStatementDialogue;
+        // An action can advance again before this continuation returns.
+        const outerMove = this.movedUnderBox;
+        this.movedUnderBox = outerMove || (box && this.shownAt !== this.player.getTeleportSerial?.());
+        try {
+            this.startDialogue(this.index + 1);
+        } finally {
+            this.movedUnderBox = outerMove;
+        }
     }
 
     public startDialogue(index: number) {
@@ -170,11 +201,19 @@ export class DialogueManager {
     }
 
     private startDialogueOption() {
+        this.answered = undefined;
         const dialogue = this.dialogues.get(this.index);
         if (!dialogue) {
             this.player.getPacketSender().sendInterfaceRemoval();
             return;
         }
+        if (this.movedUnderBox && this.isAwaitingAnswer()) {
+            this.reset();
+            this.player.getPacketSender().sendInterfaceRemoval();
+            return;
+        }
+        // Consecutive boxes belong to the same explanation, even after a move.
+        if (!this.movedUnderBox) this.shownAt = this.player.getTeleportSerial?.();
         // Arbitrary action callbacks may open a different feature's prompt.
         // Only visible entries inherit the chain owner; an action that presents
         // owned UI must scope that presentation explicitly.
@@ -189,7 +228,18 @@ export class DialogueManager {
             this.player.getPacketSender().sendInterfaceRemoval();
             return;
         }
-        dialogue.execute(option);
+        this.answered = dialogue;
+        try {
+            dialogue.execute(option);
+        } finally {
+            // A callback may retain its chain for later. Only its own move is deferred until it returns.
+            if (this.answered === dialogue) {
+                this.answered = undefined;
+                if (this.getCurrent() === dialogue && this.shownAt !== this.player.getTeleportSerial?.()) {
+                    this.player.getPacketSender().closeChatboxQuestion();
+                }
+            }
+        }
     }
 
 }

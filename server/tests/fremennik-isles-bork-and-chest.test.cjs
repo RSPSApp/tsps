@@ -544,7 +544,8 @@ test("a pick made after being moved away from the chest gives nothing", (t) => {
   jesterChest(f)();
   assert.ok(core.MultiChatboxPrompt.getPending(f.p), "the menu is open");
   f.p.moveTo(new core.Location(2500, 3800, 0));
-  pickJesterPiece(f, "Take the jester's hat.");
+  assert.equal(core.MultiChatboxPrompt.getPending(f.p), null, "the move ended the menu");
+  core.MultiChatboxPrompt.handleInterfaceActionClick({ player: f.p, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, slot: 1 });
   assert.equal(f.inv.getAmount(I.SILLY_JESTER_HAT), 0, "no piece from far away");
   assert.equal(f.p.getDialogueManager().getCurrent?.(), undefined);
 });

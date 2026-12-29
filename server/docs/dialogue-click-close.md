@@ -25,6 +25,15 @@ The chat closes before the action runs, so a dialogue the action opens itself (a
 spell's menu) is the one left showing. Only the chatbox closes; a main modal follows its own rule
 (the equipment-stats screen stays open through Wield, for example).
 
+## A move ends a question
+
+An option menu still waiting for its answer closes on the tick the player is moved (a teleport, stairs): 237/01149
+tick 10898, 235/03897 tick 78, 234/03276 tick 6520; no recording keeps one open over a move. `Mobile.moveTo` does it through
+`PacketSender.closeChatboxQuestion`. Ours: a make-X menu too, which no recording has. A message box stays, as scenes move the
+player under it, and an answer may move the player and go on with its own chain; but a message or item box that leads
+straight to a menu doesn't open that menu once the player has been moved (`DialogueManager.advance`). Live also closes a box
+that waits for its continue (237/04117 tick 220, 238/04128 tick 4976: a knock-back closes it on the same tick); ours keeps it.
+
 ## Held boxes
 
 A scene can hold its box open: sent without a continue (`if_setevents` events=[], blank text) while the player can't

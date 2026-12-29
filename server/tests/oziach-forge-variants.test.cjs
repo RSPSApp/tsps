@@ -94,7 +94,7 @@ test("with a visage and shield, Oziach forges the dragonfire shield for 1,250,00
   assert.equal(f.inv.getAmount(I().DRAGONFIRE_SHIELD_2), 1, "the made (uncharged) shield");
 });
 
-test("without the fee, the forge takes nothing and gives nothing", async (t) => {
+test("without the fee, the forge takes nothing, gives nothing and says what is needed", async (t) => {
   const f = actor(t);
   f.inv.adds(I().DRACONIC_VISAGE, 1);
   f.inv.adds(I().ANTI_DRAGON_SHIELD, 1);
@@ -106,6 +106,38 @@ test("without the fee, the forge takes nothing and gives nothing", async (t) => 
   assert.equal(f.inv.getAmount(I().DRACONIC_VISAGE), 1);
   assert.equal(f.inv.getAmount(I().ANTI_DRAGON_SHIELD), 1);
   assert.equal(f.inv.getAmount(I().DRAGONFIRE_SHIELD_2), 0);
+  assert.ok(f.messages.some((line) => line.includes("1,250,000 coins")), f.messages.join(" | "));
+  assert.ok(!f.messages.some((line) => line.includes("skillfully forges")), "no success announced");
+  assert.ok(!f.said.some((line) => line.includes("There ye go.")), "no success closing line");
+});
+
+test("with both visages held, one Yes charges one fee and makes one product", async (t) => {
+  const f = actor(t);
+  f.inv.adds(I().DRACONIC_VISAGE, 1);
+  f.inv.adds(I().SKELETAL_VISAGE, 1);
+  f.inv.adds(I().ANTI_DRAGON_SHIELD, 1);
+  f.inv.adds(I().COINS, 3000000);
+  await f.talk();
+  await f.choose("Look at this visage.");
+  await f.choose("Yes, please!");
+  assert.equal(f.inv.getAmount(I().COINS), 1750000, "exactly one fee of 1,250,000");
+  assert.equal(f.inv.getAmount(I().DRAGONFIRE_SHIELD_2), 1, "one dragonfire shield");
+  assert.equal(f.inv.getAmount(I().DRAGONFIRE_WARD_2), 0, "no second product");
+  assert.equal(f.inv.getAmount(I().SKELETAL_VISAGE), 1, "the other visage is untouched");
+});
+
+test("a worn anti-dragon shield is taken in the exchange", async (t) => {
+  const f = actor(t);
+  f.inv.adds(I().DRACONIC_VISAGE, 1);
+  f.inv.adds(I().COINS, 2000000);
+  f.player.getEquipment().setItem(core.Equipment.SHIELD_SLOT, new core.Item(I().ANTI_DRAGON_SHIELD, 1));
+  await f.talk();
+  await f.choose("Look at this visage.");
+  await f.choose("Yes, please!");
+  assert.equal(f.inv.getAmount(I().COINS), 750000);
+  assert.equal(f.inv.getAmount(I().DRACONIC_VISAGE), 0);
+  assert.equal(f.player.getEquipment().get(core.Equipment.SHIELD_SLOT)?.getId?.() ?? -1, -1, "worn shield consumed");
+  assert.equal(f.inv.getAmount(I().DRAGONFIRE_SHIELD_2), 1);
 });
 
 test("with only the shield, Oziach floats his dragonfire-storage idea", async (t) => {

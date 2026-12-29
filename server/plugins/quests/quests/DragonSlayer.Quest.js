@@ -372,15 +372,22 @@ module.exports = function registerDragonSlayerQuest(api) {
     [ItemIdentifiers.DRACONIC_VISAGE, ItemIdentifiers.DRAGONFIRE_SHIELD_2],
     [ItemIdentifiers.SKELETAL_VISAGE, ItemIdentifiers.DRAGONFIRE_WARD_2],
   ];
-  /** The smithing-anvil exchange at Oziach's forge: fee taken, visage and shield traded for the made shield. */
+  /** The one recipe an offer uses: draconic if held, else skeletal (one fee, one product per confirmation). */
+  const forgeRecipe = (player) => VISAGE_FORGE.find(([visage]) => hasItem(player, visage)) ?? null;
+  /** The smithing-anvil exchange at Oziach's forge: fee taken, visage and shield (carried or worn) traded for the made shield. */
   function forgeVisageShield(player) {
-    const found = VISAGE_FORGE.find(([visage]) => hasItem(player, visage));
-    if (!found || !hasItem(player, ITEM.antiDragonShield) || !hasItem(player, ITEM.coins, FORGE_FEE)) return;
+    const found = forgeRecipe(player);
+    if (!found || !hasItem(player, ITEM.coins, FORGE_FEE)) return false;
     const [visage, result] = found;
+    const equipment = player.getEquipment();
+    const wornShield = (equipment.getItems() ?? []).some((item) => item?.getId?.() === ITEM.antiDragonShield);
+    if (!hasItem(player, ITEM.antiDragonShield) && !wornShield) return false;
     player.getInventory().deleteNumber(ITEM.coins, FORGE_FEE);
     player.getInventory().deleteNumber(visage, 1);
-    player.getInventory().deleteNumber(ITEM.antiDragonShield, 1);
+    if (hasItem(player, ITEM.antiDragonShield)) player.getInventory().deleteNumber(ITEM.antiDragonShield, 1);
+    else equipment.setItem(api.core.Equipment.SHIELD_SLOT, new api.core.Item(-1, 0));
     player.getInventory().adds(result, 1);
+    return true;
   }
   const questPoints = (player) => Number(player.getAttribute(QUEST_POINTS_ATTRIBUTE)) || 0;
   const oracleState = (player) => Number(player.getAttribute(ATTR_ORACLE)) || 0;
@@ -1069,7 +1076,7 @@ module.exports = function registerDragonSlayerQuest(api) {
       if (value.includes("does not have level 90 smithing")) return player.getSkillManager().getCurrentLevel(Skill.SMITHING) < 90;
       if (value.includes("has level 90 smithing")) return player.getSkillManager().getCurrentLevel(Skill.SMITHING) >= 90;
       if (value.includes("has a draconic visage")) return hasItem(player, ItemIdentifiers.DRACONIC_VISAGE);
-      if (value.includes("has a skeletal visage")) return hasItem(player, ItemIdentifiers.SKELETAL_VISAGE);
+      if (value.includes("has a skeletal visage")) return hasItem(player, ItemIdentifiers.SKELETAL_VISAGE) && !hasItem(player, ItemIdentifiers.DRACONIC_VISAGE);
       return null;
     }
 
@@ -1164,10 +1171,15 @@ module.exports = function registerDragonSlayerQuest(api) {
   function handleDialogueAction(event) {
     const { player, npcId, stepId } = event;
     // Oziach's forge (Transcript:Oziach): the skillfully-forges message is the exchange point —
-    // 1,250,000 coins, the visage and the anti-dragon shield for the made shield.
+    // 1,250,000 coins, the chosen visage and the anti-dragon shield (carried or worn) for the made
+    // shield. Without the fee or the shield nothing is taken, the success message is suppressed
+    // and the talk ends with what is needed instead.
     if (event.kind === "message" && npcId === OZIACH_NPC_ID && event.playing?.page === OZIACH_PAGE
       && String(event.text).startsWith("Oziach skillfully forges")) {
-      forgeVisageShield(player);
+      if (!forgeVisageShield(player)) {
+        player.sendMessage("You'll need an anti-dragon shield and 1,250,000 coins for me to construct it.");
+        event.end = true;
+      }
       return;
     }
     const stage = quest.getStage(player);

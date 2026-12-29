@@ -35,6 +35,7 @@ module.exports = function registerJunglePotionQuest(api) {
   const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 
   const TRUFITUS_NPC_ID = NpcIdentifiers.TRUFITUS; // 4625
+  const FANELLAMAN_NPC_ID = NpcIdentifiers.FANELLAMAN; // 6426
   const PAGE = "Jungle Potion";
   const CHAT_ANIMATIONS = require("../junglepotion/data/lines.json").lines;
 
@@ -254,6 +255,9 @@ module.exports = function registerJunglePotionQuest(api) {
   }
 
   function selectVariant({ npcId, player }) {
+    if (npcId === FANELLAMAN_NPC_ID && quest.isComplete(player)) {
+      return { page: "Fanellaman", variant: "first-dialogue-after-completing-jungle-potion" };
+    }
     if (npcId !== TRUFITUS_NPC_ID) return null;
     const stage = quest.getStage(player);
     if (stage <= 0) return "starting-off";

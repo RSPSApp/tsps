@@ -74,6 +74,31 @@ test("the Blue Moon spear autocasts Ancient Magicks", (t) => {
   }
 });
 
+// Wiki (Autocast, Accursed sceptre (a), Thammaron's sceptre (a), Dragon hunter wand): the (a) sceptres "can remove the
+// ether and still autocast", so their (au) versions too.
+test("the autocasting sceptres and the Dragon hunter wand autocast Ancient Magicks and the standard book", (t) => {
+  const I = core.ItemIdentifiers, S = core.CombatSpells, B = core.MagicSpellbook;
+  const { CombatFactory } = require("../dist/game/content/combat/CombatFactory");
+  for (const weapon of [I.THAMMARONS_SCEPTRE_A_, I.THAMMARONS_SCEPTRE_AU_, I.ACCURSED_SCEPTRE_A_, I.ACCURSED_SCEPTRE_AU_, I.DRAGON_HUNTER_WAND]) {
+    const f = wielding(t, weapon, B.ANCIENT), lines = [];
+    t.mock.method(f.p, "sendMessage", (line) => lines.push(line));
+    assert.equal(choose(f.p, 46), S.ICE_BARRAGE, `${weapon}`);
+    assert.equal(f.list(), I.ANCIENT_STAFF, `${weapon} opens the Ancient list`);
+    assert.deepEqual(lines, []);
+    assert.equal(Autocasting.isActive(f.p), true);
+    assert.equal(CombatFactory.getMethod(f.p), CombatFactory.MAGIC_COMBAT, `${weapon} attacks with it`);
+    assert.equal(choose(wielding(t, weapon).p, 16), S.FIRE_WAVE, `${weapon} on the standard book`);
+  }
+  // The versions that cast their own spell open no list, and a pick sent anyway is not autocast.
+  for (const weapon of [I.THAMMARONS_SCEPTRE, I.ACCURSED_SCEPTRE]) {
+    const f = wielding(t, weapon, B.ANCIENT);
+    t.mock.method(f.p, "sendMessage", () => {});
+    choose(f.p, 46);
+    assert.equal(f.list(), undefined, `${weapon} opens no list`);
+    assert.equal(Autocasting.isActive(f.p), false, `${weapon}`);
+  }
+});
+
 test("a bladed staff's autocast god spell can be cast with it (Wiki), and a plain god staff can't autocast one", (t) => {
   const I = core.ItemIdentifiers, S = core.CombatSpells;
   const runes = (p) => { for (const id of [554, 556, 565]) p.getInventory().add(new core.Item(id, 100), false); };

@@ -1,0 +1,21 @@
+{
+  "item": "Weapons & equipment/Wands",
+  "note": "2026-12-28, branch fix/autocast-ancients-sceptres-wand (#11335): The Dragon hunter wand autocasts Ancient Magicks (Wiki: Autocast, Dragon hunter wand). Verified by server/tests/autocast-god-staves.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "effects",
+        "removeUncovered": [
+          "Dragon hunter wand dragonbane (+75% accuracy, +40% damage) agrees, but it cannot autocast Ancient Magicks: it is missing from ANCIENT_SPELL_AUTOCAST_STAFFS (Autocasting.ts:39); Wiki says it can. Other autocast lists and the Kodai wand's rune supply were not compared."
+        ],
+        "uncovered": [
+          "The other wands' autocast lists and the Kodai wand's rune supply were not compared."
+        ],
+        "notes": "The Dragon hunter wand: its dragonbane (+75% accuracy, +40% damage) agrees with the Wiki, and it autocasts Ancient Magicks."
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/tests/autocast-god-staves.test.cjs"
+  ]
+}

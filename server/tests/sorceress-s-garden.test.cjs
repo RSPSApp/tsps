@@ -46,6 +46,8 @@ function player({ level = 99, items = {}, name = "tester" } = {}) {
   const p = {
     messages: [],
     sounds: [],
+    anims: [],
+    tile: new core.Location(3321, 3139, 0),
     xp: [],
     moves: [],
     builder: null,
@@ -79,7 +81,8 @@ function player({ level = 99, items = {}, name = "tester" } = {}) {
     setAttribute: (key, value) => attributes.set(key, value),
     getUsername: () => name,
     isRegistered: () => true,
-    getLocation: () => new core.Location(3321, 3139, 0),
+    getLocation: () => p.tile,
+    performAnimation: (anim) => p.anims.push(anim?.getId?.() ?? anim),
     getMovementQueue: () => ({ reset() {}, setBlockMovement() {} }),
     performGraphic: () => {},
   };
@@ -138,14 +141,27 @@ test("an elemental sees its own tile and up to three tiles straight ahead", () =
 
 test("a safe pick grants exactly one sq'irk, its Farming XP and sends the player back", () => {
   const p = player();
+  const { fruit: fruitTick, teleport: teleportTick } = plugin._test.PICK_TICKS;
   plugin._test.pickFruit({ player: p, objectId: WINTER_TREE });
+  // rsprox 227/01863 ticks 3138-3143, counted from the pick animation: sequence 2280 and
+  // synth 3407 at once (t3138), the fruit and its XP two ticks on (t3140), the
+  // elemental-force line and the teleport out five ticks on (t3143).
+  assert.deepEqual(p.anims, [2280]);
+  assert.deepEqual(p.sounds, [3407]);
+  assert.equal(p.inventory.get(WINTER_FRUIT) ?? 0, 0, "no fruit on the pick tick");
+  let elapsed = 0;
+  const to = (ticks) => {
+    for (; elapsed < ticks; elapsed++) core.TaskManager.process();
+  };
+  to(fruitTick);
   assert.equal(p.inventory.get(WINTER_FRUIT), 1);
   assert.equal(xpOf(p, core.Skill.FARMING), 30);
+  assert.equal(p.moves.length, 0, "not put out yet");
+  assert.deepEqual(p.messages, [], "no line yet");
+  to(teleportTick);
   assert.equal(xpOf(p, core.Skill.THIEVING), 0);
-  assert.deepEqual(p.moves.map((at) => [at.getX(), at.getY()]), [[2911, 5470]]);
-  // rsprox 227/01863 ticks 3134-3143: synth 3407, then the elemental-force line as the picker is put out.
-  assert.deepEqual(p.sounds, [3407]);
   assert.deepEqual(p.messages, ["An elemental force emanating from the garden teleports you away."]);
+  assert.deepEqual(p.moves.map((at) => [at.getX(), at.getY()]), [[2911, 5470]]);
   // Wiki (Rocky): Sq'irk tree 10,339, rolled on picking a fruit.
   assert.deepEqual(petRolls.filter((r) => r.player === p).map((r) => [r.skill, r.petBase]), [[core.Skill.THIEVING, 10339]]);
 
@@ -154,6 +170,36 @@ test("a safe pick grants exactly one sq'irk, its Farming XP and sends the player
   assert.equal(low.inventory.get(10844) ?? 0, 0);
   assert.equal(low.moves.length, 0);
   assert.match(low.messages[0], /Thieving level of 25/);
+});
+
+test("a pick under way is cancelled when the player leaves, is caught, logs out or dies", () => {
+  const { teleport: teleportTick } = plugin._test.PICK_TICKS;
+  const run = (breakPick) => {
+    const p = player();
+    plugin._test.pickFruit({ player: p, objectId: WINTER_TREE });
+    breakPick(p);
+    for (let i = 0; i < teleportTick; i++) core.TaskManager.process();
+    return p;
+  };
+  const left = run((p) => { p.tile = new core.Location(2911, 5470, 0); });
+  assert.equal(left.inventory.get(WINTER_FRUIT) ?? 0, 0, "left the tile: no fruit");
+  assert.equal(xpOf(left, core.Skill.FARMING), 0);
+  assert.deepEqual(left.messages, []);
+  assert.equal(left.moves.length, 0);
+
+  const caught = run((p) => { plugin._test.sessions.set(p, {}); });
+  plugin._test.sessions.delete(caught);
+  assert.equal(caught.inventory.get(WINTER_FRUIT) ?? 0, 0, "caught: no fruit");
+  assert.deepEqual(caught.messages, []);
+  assert.equal(caught.moves.length, 0);
+
+  const gone = run((p) => { p.isRegistered = () => false; });
+  assert.equal(gone.inventory.get(WINTER_FRUIT) ?? 0, 0, "logged out: no fruit");
+  assert.equal(gone.moves.length, 0);
+
+  const dead = run((p) => { p.getHitpoints = () => 0; });
+  assert.equal(dead.inventory.get(WINTER_FRUIT) ?? 0, 0, "dead: no fruit");
+  assert.equal(dead.moves.length, 0);
 });
 
 test("brewing consumes the season's fruit and a beer glass, once", () => {

@@ -17,9 +17,11 @@
  * Not copied: 1801 and 1802 are recorded turning back on a player who ran onto their tile
  * before casting; here that player is caught from the shared tile.
  *
- * Picking a fruit grants exactly one sq'irk and the Wiki's Farming XP, plays synth 3407 and
- * says the garden teleports the picker away (rsprox 227/01863 ticks 3134-3143), then puts the
- * player in the central garden, so one fruit per trip by construction.
+ * Picking a fruit, by the ticks from the pick animation (rsprox 227/01863: click t3134, the
+ * animation and synth 3407 at t3138, the fruit and its Farming XP at t3140, the
+ * elemental-force line and the teleport to the central garden at t3143), grants exactly one
+ * sq'irk, so one fruit per trip by construction. A pick already under way is cancelled when
+ * the player is caught, logs out, dies or leaves the tile.
  */
 
 const Gardens = require("./Gardens.SorceresssGarden");
@@ -252,9 +254,11 @@ function entryBlocked(player, season) {
 }
 
 const ROCKY_SQIRK_BASE = 10339;
-/** Picking a fruit (rsprox 227/01863 ticks 3134-3143): synth 3407 as the fruit comes away, then the line below as the garden puts the picker out. */
+/** Picking a fruit (rsprox 227/01863 ticks 3138-3143, counted from the pick animation): sequence 2280 and synth 3407 at once, the fruit and its XP two ticks on, the line below and the teleport out five ticks on. */
+const PICK_ANIMATION = 2280;
 const PICK_SOUND = 3407;
 const PICK_MESSAGE = "An elemental force emanating from the garden teleports you away.";
+const PICK_TICKS = Object.freeze({ fruit: 2, teleport: 5 });
 
 function pickFruit(event) {
   const season = seasonForTree(event.objectId);
@@ -269,18 +273,30 @@ function pickFruit(event) {
   // Rocky (Wiki, Rocky: Sq'irk tree 10,339, "rolled upon picking a fruit from any of the sq'irk trees"), before the
   // fruit as other skilling pets are (a winning pet takes the last backpack slot).
   api.emitCustomEvent("pets:skilling-roll", { player, skill: core.Skill.THIEVING, petBase: ROCKY_SQIRK_BASE, handled: false });
-  const inventory = player.getInventory();
-  const fruit = new core.Item(season.fruitId, 1);
-  // A pet that took the last slot leaves the fruit no room: it goes to the owner's floor, as Mining's ore does.
-  if (inventory.getAddableAmount(fruit) > 0) inventory.add(fruit, false);
-  else core.ItemOnGroundManager.registers(player, fruit);
-  inventory.refreshItems();
-  player.getSkillManager().addExperiences(core.Skill.FARMING, season.farmingXp);
+  const start = player.getLocation();
+  // A pick under way is dropped when the player is caught, logs out, dies or leaves the tile they picked from.
+  const stillPicking = () => !sessions.has(player) && player.isRegistered?.() !== false && !(player.getHitpoints?.() <= 0)
+    && !!start && !!player.getLocation()
+    && player.getLocation().getX() === start.getX() && player.getLocation().getY() === start.getY() && player.getLocation().getZ() === start.getZ();
+  player.performAnimation(new core.Animation(PICK_ANIMATION));
   playSound(player, PICK_SOUND);
-  player.sendMessage(PICK_MESSAGE);
-  // `sorceress-garden:picked` { player, season }: a sq'irk picked, "winter" to "summer" (a league's "Pick a Winter Sq'irk").
-  api.emitCustomEvent("sorceress-garden:picked", { player, season: season.name });
-  player.moveTo(centralGarden());
+  later(PICK_TICKS.fruit, () => {
+    if (!stillPicking()) return;
+    const inventory = player.getInventory();
+    const fruit = new core.Item(season.fruitId, 1);
+    // A pet that took the last slot leaves the fruit no room: it goes to the owner's floor, as Mining's ore does.
+    if (inventory.getAddableAmount(fruit) > 0) inventory.add(fruit, false);
+    else core.ItemOnGroundManager.registers(player, fruit);
+    inventory.refreshItems();
+    player.getSkillManager().addExperiences(core.Skill.FARMING, season.farmingXp);
+    later(PICK_TICKS.teleport - PICK_TICKS.fruit, () => {
+      if (!stillPicking()) return;
+      player.sendMessage(PICK_MESSAGE);
+      // `sorceress-garden:picked` { player, season }: a sq'irk picked, "winter" to "summer" (a league's "Pick a Winter Sq'irk").
+      api.emitCustomEvent("sorceress-garden:picked", { player, season: season.name });
+      player.moveTo(centralGarden());
+    });
+  });
 }
 
 function createGarden(season) {
@@ -348,6 +364,7 @@ module.exports._test = {
   patrolTick,
   entryBlocked,
   pickFruit,
+  PICK_TICKS,
   catchPlayer,
   createGarden,
   sessions,

@@ -38,6 +38,9 @@ test("one free slot, a follower out: Rocky takes the slot and the sq'irk lands o
   t.mock.method(core.ItemOnGroundManager, "registers", (who, item) => { floor.push([who, item.getId()]); });
   t.mock.method(Math, "random", () => 0);
   Maze._test.pickFruit({ player, objectId: WINTER_TREE });
+  // The fruit lands two ticks after the pick animation (rsprox 227/01863 t3140).
+  core.TaskManager.process();
+  core.TaskManager.process();
   assert.equal(inventory.getAmount(core.ItemIdentifiers.ROCKY), 1, "Rocky in the last slot");
   assert.equal(inventory.getAmount(WINTER_FRUIT), 0);
   assert.deepEqual(floor, [[player, WINTER_FRUIT]], "the fruit on the owner's floor");

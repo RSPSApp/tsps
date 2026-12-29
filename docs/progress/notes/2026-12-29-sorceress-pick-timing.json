@@ -1,0 +1,31 @@
+{
+  "item": "Minigames/Sorceress's Garden",
+  "note": "2026-12-29, branch fix/sorceress-pick-timing: picking a sq'irk now plays sequence 2280 and synth 3407, lands the fruit and its Farming XP two ticks on, then says \"An elemental force emanating from the garden teleports you away.\" and teleports to the central garden five ticks on, instead of the invented instant \"You pick a ... sq'irk.\" — timing and wording from Leagues recordings only (recording 1863 rev 227: click t3134, animation and synth t3138, fruit and XP t3140, line and teleport t3143; also the mahogany leagues contract-runs recording of 2024-12-10). The Wiki was checked for the exact line (Sorceress's Garden and Sq'irk tree pages, wiki search): it paraphrases that picking teleports the player outside the maze but never quotes the line, and no main-game recording of a garden pick was found locally, so the wording is inferred from the Leagues evidence. A pick under way is cancelled if the player is caught, logs out, dies or leaves the tile. Verified by server/tests/sorceress-s-garden.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/sorceressgarden/Maze.SorceresssGarden.js",
+    "server/tests/sorceress-s-garden.test.cjs",
+    "server/tests/sorceress-garden-rocky-native.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "patrol-and-pick-state-machine",
+        "state": "unverified",
+        "rsprox": [
+          {
+            "id": "227/1863",
+            "visibility": "local",
+            "revision": 227,
+            "captureDate": null,
+            "worldActivity": "Leagues V world 556",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Picking the winter sq'irk tree (click t3134 at 2891,5475): sequence 2280 and synth 3407 at t3138, the fruit and its Farming XP at t3140, then \"An elemental force emanating from the garden teleports you away.\" at t3143 as the player is teleported to 2911,5470. No \"You pick a winter sq'irk.\" line in any recorded pick."
+            ]
+          }
+        ],
+        "notes": "Evidence is Leagues-only (two recordings); the elemental-force line replaces the previously invented pick line. Main-game pick wording is inferred to match, not recorded."
+      }
+    ]
+  }
+}

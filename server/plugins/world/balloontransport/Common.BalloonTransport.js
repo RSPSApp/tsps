@@ -88,13 +88,22 @@ function later(ticks, action) {
   })());
 }
 
+const overlays = new WeakMap();
+
 /** The fade overlay with the recorded script arguments (flight.fadeStart / fadeEnd). */
 function fade(player, args) {
-  player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
+  const sender = player.getPacketSender();
+  const options = { postScripts: [{ scriptId: FADE_SCRIPT, args }] };
+  const overlay = sender.mountSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, options);
+  overlays.set(player, overlay);
+  return overlay;
 }
 
 function closeFade(player) {
-  player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+  // A new map can replace the bail box before its watcher runs.
+  const overlay = overlays.get(player);
+  overlays.delete(player);
+  if (overlay) player.getPacketSender().closeSubInterfaceMount(overlay);
 }
 
 function questComplete(player) {

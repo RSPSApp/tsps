@@ -222,9 +222,11 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // Pollnivneach's desert curtain doors (desertdoorclosed 1533 -> desertdooropen 1534, in place):
     // Open plays curtain_open (59) on the swap tick (rsprox 3168 rev 232 click t3945 at 3490,3054, swap
     // and synth t3950; rsprox 3792 rev 235 click t14970 at 3291,3030, swap and synth t14973). The
-    // timed close (t2654 in 3168, 499 ticks after the swap) is silent. No recorded player Close, so
-    // the close keeps the generic door sound (docs/door-sounds.md).
-    [core.CacheDefinitions.getLocId("desertdoorclosed"), { open: new Sound(59, 1, 0, 0), silentTimedClose: true }],
+    // timed close (t2654 in 3168, 499 ticks after the swap) is silent. Manual Closes are recorded
+    // only on Leagues V (rsprox 1757 rev 227 click t21527 at 3364,2999, swap back and synth t21529;
+    // rsprox 1788 rev 227 clicks t8901 at 3358,2999 and t9204 at 3350,2957, swaps and synth
+    // t8903/t9206) and play the same curtain_open (59) (docs/door-sounds.md).
+    [core.CacheDefinitions.getLocId("desertdoorclosed"), { open: new Sound(59, 1, 0, 0), close: new Sound(59, 1, 0, 0), silentTimedClose: true }],
   ]);
   // Double doors whose leaves open by role rather than as their own id + 1: the clicked leaf as
   // `clicked`, its partner as `partner`. Neitiznot's palisade gate: whichever leaf is clicked opens

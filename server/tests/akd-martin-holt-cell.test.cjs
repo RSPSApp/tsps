@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/akd-martin-holt-cell.test.cjs
-// A Kingdom Divided: Martin Holt is in a cell with no way in, so he is talked to through its bars (rsprox 243/970867
-// tick 12584). Lady Lovakengj's favour needs it: his words are what put Jorra in the Graveyard of Heroes.
+// A Kingdom Divided: Martin Holt is in a cell with no way in, so he is talked to through its bars (rsprox revision 243,
+// ticks 12584-12589). Lady Lovakengj's favour needs it: his words are what put Jorra in the Graveyard of Heroes.
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -26,10 +26,20 @@ async function click(f, npc) {
   for (let i = 0; i < 30 && !h.shown(f); i++) h.tick(f);
 }
 
-for (const at of [[1437, 9946, 0], [1437, 9945, 0], [1437, 9947, 0], [1438, 9946, 0], [1440, 9950, 0]]) {
-  test(`Martin answers through the bars, clicked from ${at[0]},${at[1]}`, async (t) => {
+const corridorCases = [
+  [[1437, 9946, 0], MARTIN_SPAWN],
+  [[1437, 9945, 0], MARTIN_SPAWN],
+  [[1437, 9947, 0], MARTIN_SPAWN],
+  [[1438, 9946, 0], MARTIN_SPAWN],
+  [[1440, 9950, 0], MARTIN_SPAWN],
+  [[1437, 9946, 0], [1432, 9946, 0]],
+  [[1440, 9950, 0], [1433, 9947, 0]],
+];
+
+for (const [at, martinAt] of corridorCases) {
+  test(`Martin answers through the bars, clicked from ${at[0]},${at[1]} with Martin at ${martinAt[0]},${martinAt[1]}`, async (t) => {
     const f = await sentToMartin(t, at);
-    const martin = h.spawn(f, MARTIN, MARTIN_SPAWN);
+    const martin = h.spawn(f, MARTIN, martinAt);
     assert.equal(martin.getContentId(f.player), MARTIN_JAILED);
     assert.equal(f.player.getPacketSender().getVarbit(LOVAKENGJ_VARBIT), 4);
     const said = await h.converse(f, () => click(f, martin));
@@ -52,8 +62,8 @@ test("after the talk Jorra is in the Graveyard of Heroes and takes the passphras
   assert.equal(f.player.getAttribute("quest.a_kingdom_divided.jorra-task"), 1, said.join("\n"));
 });
 
-const route = (f, npc) => {
-  const event = { player: f.player, npc, npcId: npc.getContentId(f.player), clickType: 1, range: 1, ignoreProjectileClip: false, reachDiagonal: false };
+const route = (f, npc, clickType = 1) => {
+  const event = { player: f.player, npc, npcId: npc.getContentId(f.player), clickType, range: 1, ignoreProjectileClip: false, reachDiagonal: false };
   h.PM.emitNpcRoute(event);
   return [event.range, event.ignoreProjectileClip];
 };
@@ -72,7 +82,9 @@ test("the longer reach is only from the corridor, not from behind the cell's oth
 
 test("nobody else's reach changes", async (t) => {
   const f = await sentToMartin(t, [1437, 9946, 0]);
-  assert.deepEqual(route(f, h.spawn(f, MARTIN, MARTIN_SPAWN)), [3, true]);
+  const martin = h.spawn(f, MARTIN, MARTIN_SPAWN);
+  assert.deepEqual(route(f, martin), [5, true]);
+  assert.deepEqual(route(f, martin, 0), [1, false], "item-on-NPC keeps ordinary reach");
   // His other forms: at the castle, at the Forthos Ruins and at the Kingstown protest.
   for (const id of [10890, 7609, 7017]) assert.deepEqual(route(f, h.spawn(f, id, MARTIN_SPAWN)), [1, false], String(id));
   // Before the quest the cell's occupant is not him.

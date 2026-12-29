@@ -1272,11 +1272,13 @@ module.exports = function registerAKingdomDividedQuest(api) {
   }
 
   // Martin Holt's prison cell has no way in: he is talked to through its bars from the corridor east of them
-  // (rsprox 243/970867 tick 12584, the player at 1437,9946). Not from any other side, through the cell's walls.
+  // (rsprox revision 243, ticks 12584-12589: the player reaches 1437,9946 as Martin wanders to x 1433).
   function reachThroughCellBars(event) {
+    if (event.clickType !== 1) return;
     if (event.npc?.getContentId?.(event.player) !== NpcIdentifiers.MARTIN_HOLT_3) return;
     if (event.player.getLocation().getX() < MARTIN_CELL_CORRIDOR_X) return;
-    event.range = 3;
+    // His walking area extends five tiles west of the corridor.
+    event.range = 5;
     event.ignoreProjectileClip = true;
   }
 

@@ -431,6 +431,14 @@ module.exports = function registerDeathPlateauQuest(api) {
     if (ARCHER_NPC_IDS.has(npcId)) {
       return "finding-the-combination-talking-to-archer-upstairs-in-the-equipment-room";
     }
+    // After the quest Breoca and Ceolburg give their relieved random talks instead of the troll-panic set
+    // (Transcript:Breoca / Transcript:Ceolburg, "standard-dialogue-after-completing-death-plateau").
+    if (quest.isComplete(player) && npcId === NpcIdentifiers.BREOCA) {
+      return { page: "Breoca", variant: "standard-dialogue-after-completing-death-plateau" };
+    }
+    if (quest.isComplete(player) && npcId === NpcIdentifiers.CEOLBURG) {
+      return { page: "Ceolburg", variant: "standard-dialogue-after-completing-death-plateau" };
+    }
     return null;
   }
 

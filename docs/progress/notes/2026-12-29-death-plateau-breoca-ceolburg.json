@@ -1,0 +1,19 @@
+{
+  "item": "Quests/Death Plateau",
+  "note": "2026-12-29, branch fix/death-plateau-breoca-ceolburg: after completing Death Plateau, Breoca and Ceolburg now give their relieved random talks (Transcript:Breoca / Transcript:Ceolburg, 'standard-dialogue-after-completing-death-plateau') when the quest is complete, instead of the troll-panic random set the generic fallback played. Before completion they still give the panic set (control test). Wiki transcript evidence only; no recording of these talks was found. Verified by server/tests/death-plateau-postquest.test.cjs (real dispatch talks). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/DeathPlateau.Quest.js",
+    "server/tests/death-plateau-postquest.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "notes": "Wiki transcript evidence: Breoca/Ceolburg standard-dialogue-after-completing-death-plateau variants selected at the completion stage; no recording of these talks was found, so no rsprox entry is claimed.",
+        "uncovered": [
+          "A recording of Breoca's or Ceolburg's post-quest talk: none found in the local capture database (Wiki transcript only)."
+        ]
+      }
+    ]
+  }
+}

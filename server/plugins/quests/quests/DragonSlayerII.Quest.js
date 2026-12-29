@@ -3321,7 +3321,7 @@ module.exports = function registerDragonSlayerII(api) {
     if (stage(p) < S.KEYS || stage(p) > S.FORGE || !has(p, I.LOCATOR_ORB) || !has(p, I.SPADE) || (Number(p.getAttribute(ATTR_MORYTANIA)) || 0) < 5) return false;
     const { x, y } = p.getLocation();
     const target = orbTarget(p);
-    // Anywhere else the dig is another handler's (clues, Barrows).
+    // Anywhere else the dig is left to the other dig handlers.
     if (!target || Math.max(Math.abs(x - target[0]), Math.abs(y - target[1])) > 1) return false;
     event.handled = true;
     const parts = Number(p.getAttribute(ATTR_PARTS)) || 0;

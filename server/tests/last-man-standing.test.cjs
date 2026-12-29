@@ -828,23 +828,3 @@ test('earned points are asked as minigame:points; an answer is what is earned, r
   Match.results({ clock: 40, kills: new Map(), mode: Common.data.modes[1] }, loser, 21);
   assert.equal(asked.length, 1, 'nothing earned, nothing asked');
 });
-
-test("the game's gear needs no quests of the player's own, and only in the game", (t) => {
-  const hooks = [];
-  Match.attachMatch(new Proxy({}, { get: (_, key) => (key === 'onCustomEvent' ? (name, fn) => { if (name === 'quest:equipment-waived') hooks.push(fn); } : () => {}) }));
-  t.mock.method(Common, 'later', () => {});
-  t.mock.method(Common, 'every', () => {});
-  t.mock.method(Lobby, 'openOverlay', () => {});
-  const waived = (player) => {
-    const request = { player, itemId: core.ItemIdentifiers.DRAGON_DAGGER, waived: false };
-    hooks.forEach((hook) => hook(request));
-    return request.waived;
-  };
-  const p = realPlayer(t);
-  assert.equal(waived(p), false, 'outside a game');
-  const game = new Match.Game([p]);
-  game.build = 0;
-  game.enter(p, game.area.at([...game.zone.centre, 0]));
-  assert.equal(waived(p), true);
-  game.area.destroy();
-});

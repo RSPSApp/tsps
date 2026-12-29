@@ -469,7 +469,7 @@ function savedOutside({ player, save }) {
 
 /** The load-out's items, whatever quests the account did (Wiki, Emir's Arena: duellists "use a separate profile"). */
 function waiveQuests(request) {
-  if (fightOf.has(request.player)) request.waived = true;
+  if (lent(request.player)) request.waived = true;
 }
 
 function excludePvpStats(event) {

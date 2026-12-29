@@ -146,6 +146,7 @@ function createPlayer({ at = new Location(3046, 3236, 0), items = [], worn = [],
     sendInterfaceAnimation: (uid, seq) => { sent.anims.push([uid, seq]); return sender; },
     sendInterfaceDisplayState: (uid, hide) => { if (!hide) sent.shown.push(uid); return sender; },
     sendSubInterface: (uid, id, type, options) => { sent.subs.push({ uid, id, options }); return sender; },
+    getSubInterfaceAt: (uid) => sent.fadeMount?.uid === uid ? sent.fadeMount : undefined,
     mountSubInterface: (uid, id, type, options) => {
       const mount = { uid, id, type };
       if (uid === ((161 << 16) | 1)) sent.fadeMount = mount;

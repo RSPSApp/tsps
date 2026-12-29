@@ -1,17 +1,17 @@
 import { mat4 } from "gl-matrix";
 
-import { aboard, attempt, flyerOf, flyers, isFlyer } from "./Air";
+import { attempt, hooksOf, isRaised, npcsOn, raisedDeck } from "./Hooks";
 
-// What stands on a deck that flies is drawn, from the first picture on. The crew of a boat is drawn in another way.
+// What stands on a raised deck (Hooks.ts) is drawn, from the first picture on. The crew of a boat is drawn in another way.
 
 /** The decks that we are making the list of NPCs for, and when we last did. */
 const asked = new Map<number, number>();
 const ASK_AGAIN_MS = 250;
-const flies = (host: any, view: number) => view >= 0 && isFlyer(host.worldEntityOverlays.get(view)?.configId ?? 0);
+const raised = (host: any, view: number) => view >= 0 && isRaised(host.worldEntityOverlays.get(view)?.configId ?? 0);
 
 /**
  * The client draws the NPCs that are on the list of a deck's scene. The client makes that list anew when an NPC comes in or changes its form,
- * but it looks for NPCs by their tile and not by their deck, finds nobody, and a rider would sit on nothing. So whoever flies says which
+ * but it looks for NPCs by their tile and not by their deck, finds nobody, and the deck would be empty. So whoever is on a raised deck says which
  * scene it belongs to, each time the list of all NPCs goes to the workers that make the pictures.
  */
 let pool: any = null;
@@ -21,7 +21,7 @@ function tellScenes(host: any): void {
     pool = client.workerPool;
     const send = pool.setNpcInstances.bind(pool);
     pool.setNpcInstances = (npcs: any[]) => send(npcs.map((npc) => {
-        const map = flies(host, npc.worldViewId) ? client.worldViewManager.getWorldView(npc.worldViewId)?.overlayMapId : undefined;
+        const map = raised(host, npc.worldViewId) ? client.worldViewManager.getWorldView(npc.worldViewId)?.overlayMapId : undefined;
         return map === undefined ? npc : { ...npc, ownerMapId: map };
     }));
 }
@@ -33,7 +33,7 @@ function tellScenes(host: any): void {
 function keepPlace(host: any, entity: number): boolean {
     const { npcEcs: npcs, worldViewManager } = host.osrsClient;
     const list: number[] = host.mapManager.mapSquares?.get(worldViewManager.getWorldView(entity)?.overlayMapId)?.npcEntityIds ?? [];
-    const missing = aboard(host.osrsClient, entity).filter((npc) => !list.includes(npc));
+    const missing = npcsOn(host.osrsClient, entity).filter((npc) => !list.includes(npc));
     for (const npc of missing) {
         const left = list.findIndex((old) => !npcs.isActive(old) || npcs.getWorldViewId(old) !== entity);
         if (left >= 0) list[left] = npc;
@@ -50,7 +50,7 @@ function watchDecks(host: any): void {
     const set = npcs.setWorldViewId.bind(npcs);
     npcs.setWorldViewId = (npc: number, view: number) => {
         set(npc, view);
-        if (flies(host, view)) keepPlace(host, view);
+        if (raised(host, view)) keepPlace(host, view);
     };
 }
 
@@ -70,7 +70,7 @@ async function draw(host: any, entity: number, now: number): Promise<void> {
                 client.seqTypeLoader, client.seqFrameLoader, client.npcTypeLoader, client.basTypeLoader, geometry);
         }
     } catch (error) {
-        console.warn("[content] no picture of what flies yet", error);
+        console.warn("[content] no picture of who is on a raised deck yet", error);
     } finally {
         if (asked.has(entity)) asked.set(entity, performance.now());
     }
@@ -80,23 +80,24 @@ async function draw(host: any, entity: number, now: number): Promise<void> {
 function showAboard(host: any): void {
     tellScenes(host);
     watchDecks(host);
-    for (const entity of asked.keys()) if (!flies(host, entity)) asked.delete(entity);
-    for (const entity of host.worldEntityOverlays.keys()) if (flies(host, entity) && host.osrsClient.worldViewManager.getWorldEntity(entity)?.hasPosition) void draw(host, entity, performance.now());
+    for (const entity of asked.keys()) if (!raised(host, entity)) asked.delete(entity);
+    for (const entity of host.worldEntityOverlays.keys()) if (raised(host, entity) && host.osrsClient.worldViewManager.getWorldEntity(entity)?.hasPosition) void draw(host, entity, performance.now());
 }
 
-/** The middle of the deck of what flies is the middle of a tile, half a tile from where that of a boat of this size is. */
+/** The middle of a raised deck is the middle of a tile, half a tile from where that of a boat of this size is. */
 const HALF = 0.5;
 
-/** Once for each picture, when the boats have their place: lifts what flies. */
-export function liftFlyers(host: any): void {
-    if (!flyers.length) return;
+/** Once for each picture, when the boats have their place: lifts the raised decks. */
+export function liftDecks(host: any): void {
+    const decks = hooksOf("decks");
+    if (!decks.length) return;
     attempt(() => showAboard(host));
-    for (const row of flyers) attempt(() => row.update(host));
+    for (const row of decks) attempt(() => row.update(host));
     for (const [entity, overlay] of host.worldEntityOverlays) {
-        const flyer = flyerOf(entity), matrix = flyer && host.worldEntityAnimator?.getMovement(entity);
+        const deck = raisedDeck(entity), matrix = deck && host.worldEntityAnimator?.getMovement(entity);
         if (!matrix) continue;
         mat4.translate(matrix, matrix, [-HALF, 0, -HALF]);
-        matrix[13] = -flyer.at.up;
+        matrix[13] = -deck.at.up;
         const middle = (region: number, size: number) => region * 8 + size / 2 + HALF;
         host.worldEntityAnimator.setMovement(entity, matrix, middle(overlay.regionX, overlay.sizeX), middle(overlay.regionY, overlay.sizeZ));
     }

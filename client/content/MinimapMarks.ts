@@ -1,7 +1,8 @@
 import type { MinimapGeometry } from "../game/scene/SceneGeometry";
-import { minimapView, type MapMark } from "./Views";
+import type { MapMark } from "./Hooks";
+import { minimapView } from "./Views";
 
-// What is on the minimap of somebody who looks elsewhere (showOnMinimap of Views.ts), over the game's own marks.
+// What is on the minimap of somebody who looks elsewhere (the `view` of Hooks.ts), over the game's own marks.
 
 type Rect = (x: number, y: number, width: number, height: number, colour: MapMark["colour"]) => void;
 /** The colours of the middle and of the edge round a mark. */

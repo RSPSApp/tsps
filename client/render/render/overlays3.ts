@@ -190,7 +190,7 @@ import { KNOWN_WATER_TEXTURE_IDS } from "../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "./hostInterface";
 import { RENDER_CONSTANTS, DEFAULT_OVERHEAD_CHAT_COLOR, DEFAULT_OVERHEAD_CHAT_COLOR_ID, OVERHEAD_CHAT_COLOR_TABLE, DEFAULT_NPC_HEALTH, MAX_ESTIMATED_HEALTH } from "./constants";
 import { projectDeckToWorld } from "./worldEntityMotion";
-import { riderOf } from "../../content/Air";
+import { aboardRaised } from "../../content/Hooks";
 
 export function trimActorHealthBars(host: WebGLOsrsRendererHost, 
         map: Map<number, ActorHealthBarsState>,
@@ -388,10 +388,10 @@ export function resolvePlayerAnimationHeightOffsetTiles(host: WebGLOsrsRendererH
     
 }
 
-/** How far above the ground somebody is who rides what flies, in tiles. */
-function rideHeight(host: WebGLOsrsRendererHost, index: number): number {
-    const ride = riderOf(host.osrsClient, index, host);
-    return ride ? ride.at.over + ride.up : 0;
+/** How far above the ground somebody is who is on a raised deck, in tiles. */
+function raisedHeight(host: WebGLOsrsRendererHost, index: number): number {
+    const aboard = aboardRaised(host, { kind: "player", index });
+    return aboard ? aboard.at.over + aboard.lift : 0;
 }
 
 export function resolvePlayerLogicalHeightTiles(host: WebGLOsrsRendererHost, index: number, fallback?: number): number {
@@ -403,13 +403,13 @@ export function resolvePlayerLogicalHeightTiles(host: WebGLOsrsRendererHost, ind
                 : typeof fallback === "number" && Number.isFinite(fallback) && fallback > 0
                     ? fallback
                     : host.playerDefaultHeightTiles;
-        return Math.max(0.5, base + host.resolvePlayerAnimationHeightOffsetTiles(index)) + rideHeight(host, index);
+        return Math.max(0.5, base + host.resolvePlayerAnimationHeightOffsetTiles(index)) + raisedHeight(host, index);
     
 }
 
 export function resolvePlayerHitsplatOffset(host: WebGLOsrsRendererHost, index: number, fallback?: number): number {
 
-        const ride = rideHeight(host, index);
+        const ride = raisedHeight(host, index);
         return (host.resolvePlayerLogicalHeightTiles(index, fallback) - ride) * 0.5 + ride;
     
 }

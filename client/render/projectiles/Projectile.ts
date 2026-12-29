@@ -55,7 +55,7 @@ export class Projectile {
     readonly impactSpotId?: number;
 
     private readonly startPos: number;
-    /** These follow whoever flies (content/Shots.ts), and `slope` too. */
+    /** These follow whoever is on a raised deck (content/Shots.ts), and `slope` too. */
     sourceHeightUnits: number;
     destinationHeight: number;
 

@@ -13,8 +13,8 @@ import { resolveGfxFaceProfile, type GfxAttachment } from "./GfxFaceScope";
 import { SpotAnimGpuCache } from "./SpotAnimGpuCache";
 import { dispatchGfxFrameSounds } from "./GfxFrameSounds";
 import { getPainterIndices, hasMixedPriorities } from "../npc/NpcPriorityPass";
-import { isFlyer } from "../../content/Air";
-import { rideMove, riderAboard } from "../../content/Ride";
+import { actorMove } from "../../content/ActorMove";
+import type { ActorRef } from "../../content/Hooks";
 
 type Pass = "opaque" | "alpha";
 
@@ -115,10 +115,6 @@ export class GfxRenderer {
                       yOffset: (r.getWorldEntityDeckHeight?.(0, 0) ?? 0) | 0,
                   }
                 : undefined;
-
-        // On what flies (content/Air.ts), who is aboard has the deck's move, and the rider that of their seat.
-        const flying = deck && deckEntity !== undefined && isFlyer(r.worldEntityOverlays?.get(deckEntity)?.configId ?? 0);
-        const riderMove = flying ? rideMove(r, riderAboard(r, deckEntity), "feet") ?? deck.transform : undefined;
 
         // Opaque faces blend too, for their parts under water (main.frag.glsl, ACTOR_FADE); elsewhere
         // they write alpha 1. The opaque pass has blending off, so turn it on once, at its first graphic.
@@ -265,24 +261,36 @@ export class GfxRenderer {
             }
         };
 
+        /** Graphics on actors. Each goes along with its own actor, when that one is drawn with a move of its own (content/ActorMove.ts). */
+        const renderOnActors = <T extends { inst: GfxInstance; slot: number } & GfxAttachment>(
+            entries: T[], baseOffset: number, resolveYOffset: (entry: T) => number, actorOf: (entry: T) => ActorRef,
+        ) => {
+            const others = entries.filter((entry) => {
+                const move = deck && actorMove(r, actorOf(entry), "feet");
+                if (move) renderAttachments([entry], baseOffset, resolveYOffset, false, move);
+                return !move;
+            });
+            renderAttachments(others, baseOffset, resolveYOffset);
+        };
+
         try {
             // Attached graphics share their actor's lift (packActorLift), which leaves the clearance to the draw.
             if (playerOffset !== undefined) {
                 const playerEntries = this.mgr.getAttachedPlayersForMap(map);
-                renderAttachments(playerEntries, playerOffset, ({ inst }) => {
+                renderOnActors(playerEntries, playerOffset, ({ inst }) => {
                     if (inst.anchor === "offset") {
                         const tiles = inst.yOffsetTiles ?? 0;
                         const units = Math.round(tiles * 128);
                         return units + ACTOR_FLOOR_CLEARANCE;
                     }
                     return ACTOR_FLOOR_CLEARANCE;
-                }, false, riderMove);
+                }, ({ pid }) => ({ kind: "player", index: pid }));
             }
 
             if (npcOffset !== undefined) {
                 const npcEntries = this.mgr.getAttachedNpcsForMap(map);
                 const flattened = r.osrsClient?.worldViewManager?.flattenedNpcs;
-                renderAttachments(npcEntries, npcOffset, ({ inst, ecsId }) => {
+                renderOnActors(npcEntries, npcOffset, ({ inst, ecsId }) => {
                     if (inst.anchor === "offset") {
                         const height = inst.yOffsetTiles ?? 0;
                         const tiles = flattened?.has(ecsId) ? flattenedGraphicHeight(height) : height;
@@ -290,7 +298,7 @@ export class GfxRenderer {
                         return units + ACTOR_FLOOR_CLEARANCE;
                     }
                     return ACTOR_FLOOR_CLEARANCE;
-                }, false, flying ? deck.transform : undefined);
+                }, ({ ecsId }) => ({ kind: "npc", index: ecsId }));
             }
 
             if (worldOffset !== undefined) {

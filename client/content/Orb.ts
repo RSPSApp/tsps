@@ -4,7 +4,7 @@ import { OverlayPosition } from "@runelite/client/ui/overlay/OverlayPosition";
 import { buttons } from "./Buttons";
 import type { Area, ScreenButton } from "./Buttons";
 import { client, sendChat } from "./Game";
-import type { OverlayMenuEntry, ClientPlugin, WidgetOverlay, WidgetOverlayDrawContext } from "./Game";
+import type { ClientPlugin, WidgetOverlay, WidgetOverlayDrawContext } from "./Game";
 import { rowsOf, type OrbRow } from "./PluginContent";
 import { isInTab } from "./Windows";
 
@@ -27,16 +27,12 @@ const colourOf = (part: number) => COLOURS.find(([above]) => part > above)![1];
 /** Over the ball while nothing is out, and while it is pressed. */
 const ASLEEP = new Color(0, 0, 0, 95), PRESSED = new Color(0, 0, 0, 70);
 
-/** What something else does with an orb: a click on it (true when it did something) and its right-click options. */
-export type OrbUse = { press(orb: Area): boolean; menu(): OverlayMenuEntry[] | undefined };
-
 /** How much is left of a plugin's skill, as an orb at the minimap (a row of the kind orb). A click says the row's command; Alt-drag moves the orb. */
 export class Orb implements ClientPlugin {
     private images = 0;
     private drawn: Area | undefined;
 
-    /** `use`: who has the orb of this name now, before the row itself. */
-    constructor(private readonly index: number, private readonly use: (name: string) => OrbUse | undefined) {}
+    constructor(private readonly index: number) {}
 
     private row = (): OrbRow | undefined => rowsOf("orb")[this.index];
     private level = (): Level | undefined => { const row = this.row(); return row && client()?.skillsMap?.get(row.skill); };
@@ -52,7 +48,7 @@ export class Orb implements ClientPlugin {
 
     readonly button: ScreenButton = {
         area: () => (this.level() && !client()?.widgetManager?.isEffectivelyHidden?.(SPECIAL_ORB) ? this.drawn : undefined),
-        press: () => { const row = this.row()!; if (!this.use(row.name)?.press(this.drawn!)) sendChat(row.press); },
+        press: () => sendChat(this.row()!.press),
     };
 
     readonly widgetOverlay: WidgetOverlay = {
@@ -65,7 +61,7 @@ export class Orb implements ClientPlugin {
         menuEntries: () => {
             const row = this.row();
             if (!row) return [];
-            return this.use(row.name)?.menu() ?? row.options.map(([option, says]) => ({ option, target: row.target, onClick: () => sendChat(says) }));
+            return row.options.map(([option, says]) => ({ option, target: row.target, onClick: () => sendChat(says) }));
         },
     };
 

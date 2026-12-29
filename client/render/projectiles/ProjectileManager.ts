@@ -10,7 +10,7 @@ import { BridgePlaneStrategy } from "../../game/scene/PlaneResolver";
 import type { WebGLOsrsRenderer } from "../WebGLOsrsRenderer";
 import { Projectile, ProjectileConfig } from "./Projectile";
 import { projectDeckToWorld } from "../render/worldEntityMotion";
-import { placeOf } from "../../content/Air";
+import { placeOf } from "../../content/Hooks";
 import { moveShots, prepareShot } from "../../content/Shots";
 
 // --- Constants & Configuration ---
@@ -61,8 +61,8 @@ class ProjectileTargetSystem {
             const onDeck = worldViewId >= 0
                 ? projectDeckToWorld(this.renderer as any, worldViewId, osrs.playerEcs.getX(idx), osrs.playerEcs.getY(idx))
                 : undefined;
-            // Somebody who rides what flies sits ahead of the middle.
-            const seat = onDeck ? placeOf(this.renderer, idx) : undefined;
+            // Somebody on a raised deck can be drawn beside their tile.
+            const seat = onDeck ? placeOf(this.renderer, { kind: "player", index: idx }) : undefined;
             return {
                 x: seat ? seat.x * CONSTANTS.TILE_SIZE : onDeck?.x ?? osrs.playerEcs.getX(idx),
                 y: seat ? seat.z * CONSTANTS.TILE_SIZE : onDeck?.y ?? osrs.playerEcs.getY(idx),
@@ -235,7 +235,7 @@ export class ProjectileManager implements IProjectileManager {
     // =========================================================================
 
     public launch(shot: ProjectileLaunch): number {
-        // What flies moves the start and the end of a shot (content/Shots.ts).
+        // Raised decks and plugins move the start and the end of a shot (content/Shots.ts).
         const { shot: launch, launched } = prepareShot(this, shot);
         const receiptCycle = Math.floor(this.getCurrentCycleFloat());
         const startCycle = receiptCycle + launch.startCycleOffset;

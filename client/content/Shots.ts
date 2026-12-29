@@ -1,8 +1,8 @@
 import type { ProjectileLaunch } from "../common/projectiles/ProjectileLaunch";
 import type { ProjectileManager } from "../render/projectiles/ProjectileManager";
-import { attempt, flyerOf, riderOf, shots, type Place, type ShotStart } from "./Air";
+import { aboardRaised, attempt, hooksOf, placeOf, type ActorRef, type Place, type ShotStart } from "./Hooks";
 
-// Shots at and from what flies: until one leaves it stays with who shoots it, and until it lands its end stays with who is hit.
+// Shots at and by actors on raised decks, and shots that a plugin changes (Hooks.ts): until one leaves it stays with who shoots it, and until it lands its end stays with who is hit.
 
 const TILE = 128;
 /** One step of a projectile's slope. */
@@ -17,13 +17,16 @@ interface Moving {
 }
 const moving = new WeakMap<object, Map<number, Moving>>();
 
-/** How far above the ground somebody is who is aboard, in 1/128 tile. */
-function lift(client: any, actor: Actor): number {
-    if (!actor) return 0;
-    const index = actor.kind === "player" ? client.playerEcs?.getIndexForServerId(actor.serverId) : client.npcEcs?.getEcsIdForServer?.(actor.serverId);
-    if (index === undefined) return 0;
-    const ride = actor.kind === "player" ? riderOf(client, index) : { at: flyerOf(client.npcEcs.getWorldViewId?.(index))?.at, up: 0 };
-    return ride?.at ? Math.round((ride.at.over + ride.up) * TILE) : 0;
+/** That actor in this client, when it is there. */
+function refOf(client: any, actor: Actor): ActorRef | undefined {
+    const index = !actor ? undefined : actor.kind === "player" ? client?.playerEcs?.getIndexForServerId(actor.serverId) : client?.npcEcs?.getEcsIdForServer?.(actor.serverId);
+    return index === undefined ? undefined : { kind: actor!.kind, index };
+}
+
+/** How far above the ground somebody is who is on a raised deck, in 1/128 tile. */
+function lift(host: any, actor: Actor): number {
+    const aboard = aboardRaised(host, refOf(host.osrsClient, actor));
+    return aboard ? Math.round((aboard.at.over + aboard.lift) * TILE) : 0;
 }
 
 /** The slope that takes a shot from this place to its end the shortest way. */
@@ -31,13 +34,14 @@ const straight = (from: Place, x: number, y: number, z: number) => Math.atan2(-f
 
 /** The shot as it has to leave now. `launched` is for after that, with its number. */
 export function prepareShot(manager: ProjectileManager, launch: ProjectileLaunch): { shot: ProjectileLaunch; launched?(id: number): void } {
-    const client = manager.renderer.osrsClient;
-    const { start, ...shot }: ProjectileLaunch & { start?: ShotStart } = shots.reduce((before, change) => attempt(() => change(manager, before)) ?? before, launch);
-    const target = shot.target.actor, endHeight = shot.endHeight, up = client ? lift(client, target) : 0;
+    const host: any = manager.renderer, own = refOf(host.osrsClient, launch.source.actor);
+    const { start = () => placeOf(host, own, launch.sourceHeight / TILE), ...shot }: ProjectileLaunch & { start?: ShotStart } = hooksOf("shot").reduce((before, change) => attempt(() => change(manager, before)) ?? before, launch);
+    const target = shot.target.actor, endHeight = shot.endHeight, up = lift(host, target);
     shot.endHeight += up;
-    const from = start && attempt(start);
+    const from = attempt(start);
     if (from) {
-        shot.source = { ...shot.source, tileX: from.x - 0.5, tileY: from.z - 0.5 };
+        // From here on this file says where it leaves, and not who fires it.
+        shot.source = { ...shot.source, actor: undefined, tileX: from.x - 0.5, tileY: from.z - 0.5 };
         shot.sourceHeight = manager.getGroundHeight(from.x * TILE, from.z * TILE, shot.source.plane) + from.up * TILE;
         if (from.straight) {
             const end = manager.resolveEndpointPosition(shot.target);
@@ -60,7 +64,7 @@ export function moveShots(manager: ProjectileManager): void {
             continue;
         }
         // After somebody lands or falls off, the end is at their feet again.
-        if (row.target) projectile.destinationHeight = row.endHeight + lift(manager.renderer.osrsClient, row.target);
+        if (row.target) projectile.destinationHeight = row.endHeight + lift(manager.renderer, row.target);
         const from = row.start && !projectile.hasStarted() ? attempt(row.start) : undefined;
         if (!from) continue;
         projectile.setSource(from.x * TILE, from.z * TILE, -from.up * TILE);

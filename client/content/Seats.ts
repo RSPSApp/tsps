@@ -1,4 +1,4 @@
-import { attempt, seats } from "./Air";
+import { attempt, hooksOf } from "./Hooks";
 
 // Somebody who sits on something: the pose gives them their legs, and what they do or hold gives them their arms.
 
@@ -11,7 +11,7 @@ const CYCLE_MS = 20;
 
 const client = () => (globalThis as any).__osrsClient;
 /** Whether this pose is one of somebody who sits. */
-export const sits = (pose: number): boolean => pose >= 0 && seats.some((seat) => attempt(() => seat.is(pose)));
+export const sits = (pose: number): boolean => pose >= 0 && hooksOf("seated").some((seat) => attempt(() => seat.is(pose)));
 
 let sequences: any = null;
 /** Lets the client find the actions of `seated`. */
@@ -37,7 +37,7 @@ const byFrames = (type: any) => type?.frameIds?.length > 0 && !type.isSkeletalSe
 
 /** Old spells move the whole body and would lift somebody out of their seat; the same action with the legs left out doesn't. */
 function seated(sequence: number): number {
-    if (sequence < 0 || sequence >= SEATED || !read() || seats.some((seat) => attempt(() => seat.whole?.(sequence)))) return sequence;
+    if (sequence < 0 || sequence >= SEATED || !read() || hooksOf("seated").some((seat) => attempt(() => seat.whole?.(sequence)))) return sequence;
     const type = sequences.load(sequence);
     return !byFrames(type) || type.masks?.length ? sequence : SEATED + sequence;
 }

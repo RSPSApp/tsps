@@ -26,7 +26,7 @@ import { ACTOR_AUTHORED_MATERIAL_OFFSET, ACTOR_VERTEX_STRIDE, buildActorNormalDa
 import { LabelPose, LabelRig, POSE_FLOATS_PER_LABEL, needsWholeNumberPose } from "./LabelPose";
 import { WebGLMapSquare } from "../WebGLMapSquare";
 import type { WebGLOsrsRenderer } from "../WebGLOsrsRenderer";
-import { rideMove } from "../../content/Ride";
+import { actorMove } from "../../content/ActorMove";
 
 /**
  * PlayerRenderer encapsulates player-specific render passes and instance data handling.
@@ -2567,7 +2567,7 @@ export class PlayerRenderer {
                 const wvId = playerEcs?.getWorldViewId?.(inst.pid) ?? -1;
                 if (wvId >= 0) {
                     const weTransform =
-                        rideMove(r, inst.pid, "body") ?? r.worldEntityAnimator?.getTransform(wvId) ?? WebGLMapSquare.IDENTITY_MAT4;
+                        actorMove(r, { kind: "player", index: inst.pid }, "body") ?? r.worldEntityAnimator?.getTransform(wvId) ?? WebGLMapSquare.IDENTITY_MAT4;
                     draw.uniform("u_modelYOffset", r.playerYOffset + playerDeckH).uniform(
                         "u_worldEntityTransform",
                         weTransform,
@@ -2899,7 +2899,7 @@ export class PlayerRenderer {
                     const wvIdAlpha = playerEcsAlpha?.getWorldViewId?.(inst.pid) ?? -1;
                     if (wvIdAlpha >= 0) {
                         const weTransform =
-                            rideMove(r, inst.pid, "body") ??
+                            actorMove(r, { kind: "player", index: inst.pid }, "body") ??
                             r.worldEntityAnimator?.getTransform(wvIdAlpha) ??
                             WebGLMapSquare.IDENTITY_MAT4;
                         draw.uniform("u_modelYOffset", r.playerYOffset + alphaDeckH).uniform(

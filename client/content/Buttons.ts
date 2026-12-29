@@ -23,7 +23,16 @@ const client = () => (globalThis as any).__osrsClient;
 
 /** The last one that was added is on top. */
 export class Buttons implements ClientPlugin {
-    readonly rows: ScreenButton[] = [];
+    private readonly rows: ScreenButton[] = [];
+    /** Listens to clicks on this from now on, until the function that this gives is called. */
+    add(button: ScreenButton): () => void {
+        this.rows.push(button);
+        return () => {
+            const at = this.rows.indexOf(button);
+            if (at >= 0) this.rows.splice(at, 1);
+            if (this.held === button) this.held = undefined;
+        };
+    }
     private mouse: Point = { x: -1, y: -1 };
     private held: ScreenButton | undefined;
     private listens: any;

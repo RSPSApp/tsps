@@ -1,4 +1,4 @@
-import { attempt } from "./Air";
+import { attempt } from "./Hooks";
 import { fromRows, rowsOf } from "./PluginContent";
 
 // A small number over the bottom right of what is in an item's picture, wherever the game shows it: the inventory, the bank, a shop, a window.

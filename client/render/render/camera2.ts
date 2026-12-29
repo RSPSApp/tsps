@@ -194,12 +194,11 @@ import { KNOWN_WATER_TEXTURE_IDS } from "../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "./hostInterface";
 import { RENDER_CONSTANTS } from "./constants";
 import { projectDeckToWorld } from "./worldEntityMotion";
-import { follow } from "../../content/Air";
-import { followLooked } from "../../content/Game";
+import { follow } from "../../content/Hooks";
 
-/** The camera, with what content does to it (content/Air.ts): it goes along with a flight, and looks at another place. */
+/** The camera, on the player or on what a plugin lets it follow (content/Hooks.ts). */
 export function updateCameraFollow(host: WebGLOsrsRendererHost, deltaTime?: number, timeSec?: number): void {
-    follow(host, host.getControlledPlayerEcsIndex(), host.getControlledPlayerWorldViewId(), () => followLooked(host, () => followPlayer(host, deltaTime, timeSec)));
+    follow(host, host.getControlledPlayerEcsIndex(), host.getControlledPlayerWorldViewId(), () => followPlayer(host, deltaTime, timeSec));
 }
 
 function followPlayer(host: WebGLOsrsRendererHost, deltaTime?: number, timeSec?: number): void {

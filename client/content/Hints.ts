@@ -1,6 +1,6 @@
 import { Color } from "@runelite/awt/Color";
 import { GLGraphics2D } from "@runelite/client/ui/overlay/GLGraphics2D";
-import { attempt } from "./Air";
+import { attempt } from "./Hooks";
 import { buttons } from "./Buttons";
 import { client, collectInputWidgetsAtPoint } from "./Game";
 import type { ClientPlugin, WidgetNode, WidgetOverlay, WidgetOverlayDrawContext } from "./Game";
@@ -27,7 +27,12 @@ function carried(item: number): number {
 
 /** The boxes at the mouse for the windows of plugins. */
 class Hints implements ClientPlugin {
-    readonly rows: Hint[] = [];
+    private readonly rows: Hint[] = [];
+    /** Asks this too from now on, until the function that this gives is called. */
+    add(hint: Hint): () => void {
+        this.rows.push(hint);
+        return () => { this.rows.splice(this.rows.indexOf(hint) >>> 0, 1); };
+    }
 
     private box(): Box | undefined {
         const game = client(), mouse = buttons.pointer();

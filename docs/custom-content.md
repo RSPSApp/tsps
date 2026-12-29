@@ -319,17 +319,58 @@ api.onCustomEvent("client-content:collect", ({ rows }) => {
 | `orb` | How much is left of a skill, as an orb at the minimap with a click and options |
 | `sideTab` | A side tab for these interfaces while one of them is open |
 | `itemMark` | A number on the picture of items, taken from their name |
-| `flyer` | A creature that carries a player through the air: where the rider sits, its poses and its shots |
-| `commandView` | NPCs that take orders, from an interface or from above |
 
 [PluginContent.ts](https://github.com/RSPSApp/tsps/blob/main/client/content/PluginContent.ts) has the fields.
 A row that misses one is left out and named in the console. Text that a row sends is an ordinary command.
+
+Widgets of `registerCustomInterface` have three more fields for the client: `hint`, lines in a box at the
+mouse, `needs`, what a product takes, and `aimedSprite`, the picture while its button waits for a target.
+
+### Client hooks
+
+What only one plugin draws or steers belongs in a client plugin of
+[tsps-client-plugins](https://github.com/RSPSApp/tsps-client-plugins), not in the client. That plugin
+takes part in the client with `addContentHooks` of
+[Hooks.ts](https://github.com/RSPSApp/tsps/blob/main/client/content/Hooks.ts), and gives everything back
+with the function it returns:
+
+```ts
+async startUp() { this.release = addContentHooks({ decks, transform, camera }); }
+async shutDown() { this.release(); }
+```
+
+| Hook | What it decides |
+| --- | --- |
+| `decks` | Which world entities are above the ground, and how high |
+| `transform` | How one actor aboard a deck is drawn, for their model and for what is at their feet |
+| `seated` | Which idle animations are of somebody who sits, so an action only moves their arms |
+| `shot` | Where a projectile leaves, by who fires it |
+| `camera` | What the camera follows instead of the player |
+| `view` | Which part of the world is loaded and shown, and what the minimap shows |
+
+Several plugins can take part. Each keeps its own decks and actors, and the first one that asks for the
+camera or the view has it. `buttons.add` and `hints.add` in `client/content/` do the same for things on the
+screen that can be clicked, and for boxes at the mouse.
+
+A server plugin talks to its client plugin with `network:plugin-message` and `core.encodePluginMessage`.
+Make a world require it with its Plugin Hub ID in `world.json`:
+
+```json
+"clientProfile": { "required": ["summoning"] }
+```
+
+The client downloads it after the login, and that can fail. If gameplay depends on the client plugin, let
+it say when it is ready, and refuse with a clear message until then.
+
+A shot says who fires it with `projectile.withSource(npc)`. A player is only named while they sit in a seat
+of `core.setSeatedPose`.
 
 ### Views
 
 `core.RemoteView` lets a player see a place without being there. `addLookouts(where)` keeps the world
 awake around the tiles that `where()` returns. `look(player, at, eyes)` sends the player what is near
-`eyes`, with the camera at `at`, until `stopLooking(player)`.
+`eyes`, with the camera at `at`, until `stopLooking(player)`. A client plugin moves the camera there with the
+`camera` and `view` hooks.
 
 ## Ranks and custom crown sprites
 

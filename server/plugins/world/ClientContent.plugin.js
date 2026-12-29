@@ -1,6 +1,6 @@
 "use strict";
 
-// What installed plugins add to the client, as data: a skill in the skills tab, a quest in the quest list, an orb, a creature to fly on
+// What installed plugins add to the client, as data: a skill in the skills tab, a quest in the quest list, an orb
 // (docs/custom-content.md, "Client content"). The client has the code for each kind (client/content/); a plugin only sends rows.
 //
 // "client-content:collect" { rows }: once, when every plugin has its cache ids. A listener pushes rows { kind, ... }.
@@ -16,8 +16,6 @@ const KINDS = {
   orb: ["name", "skill", "ball", "empty", "icon", "press", "target", "options"],
   sideTab: ["groups", "icon"],
   itemMark: ["pattern"],
-  flyer: ["config", "mounts", "poses"],
-  commandView: ["group", "state", "buttons", "icons", "images", "hints", "list", "says", "item"],
 };
 let rows = [];
 

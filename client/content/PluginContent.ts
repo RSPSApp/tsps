@@ -45,49 +45,7 @@ export type SideTabRow = { kind: "sideTab"; groups: number[]; icon: number };
 /** A number on the picture of each item whose name has this pattern (a regular expression): its first group. */
 export type ItemMarkRow = { kind: "itemMark"; pattern: string };
 
-/** A place on a model, in 1/128 tile: ahead of the middle, up from the feet and to the left. */
-export type SpotRow = { ahead: number; up?: number; aside?: number };
-
-/** Creatures that a player flies on. The server moves a deck (BoatManager) with this configuration number and puts rider and mount on it. */
-export type FlyerRow = {
-    kind: "flyer";
-    config: number;
-    /** The NPC types of each: as it stands, fights, flies, comes down and falls. `saddle`: where its rider sits; `mouths`: where its shots leave, by head. */
-    mounts: { stands: number; fights?: number; flies: number; lands: number; falls?: number; saddle?: SpotRow; mouths?: Required<SpotRow>[] }[];
-    /** The riding poses (setSeatedPose on the server), by animation: how far up and ahead they have a rider. */
-    poses: Record<string, { up: number; ahead: number }>;
-    /** Climbing on or off, by animation: how far to the left the rider is in each frame, in 1/128 tile. */
-    climbs?: Record<string, number[]>;
-    /** The animation of a rider who falls off. */
-    tumble?: number;
-    /** A graphic that is dropped straight down from the claws. */
-    drops?: number;
-};
-
-/** NPCs that take orders, aimed from an interface or given from above. content/command has it. */
-export type CommandViewRow = {
-    kind: "commandView";
-    /** The interface with the orders: its hidden text `state` says who is out (CommandView.ts), button `buttons` + i gives order i. */
-    group: number;
-    state: number;
-    buttons: number;
-    /** The pictures of the orders that are aimed, from component `icons` on: [plain, while it waits for its target]. */
-    icons: number;
-    images: [plain: number, chosen: number][];
-    /** What each button does, for the box at the mouse. */
-    hints: string[][];
-    /** The rows of the list in the interface: the first component, how many each has, and which of those take the click. */
-    list: { first: number; each: number; clicks: number[] };
-    /** The command that every order goes to, such as "::company". */
-    says: string;
-    /** The item on the picture for the player. */
-    item: number;
-    /** The orb that opens the list of all of them, by its name, and the row of the list that is left to that orb. */
-    orb?: string;
-    own?: { key: string; says: string };
-};
-
-export type ContentRow = SkillRow | CombatSkillRow | QuestRow | OrbRow | SideTabRow | ItemMarkRow | FlyerRow | CommandViewRow;
+export type ContentRow = SkillRow | CombatSkillRow | QuestRow | OrbRow | SideTabRow | ItemMarkRow;
 type Kind = ContentRow["kind"];
 
 const rows = new Map<Kind, ContentRow[]>();

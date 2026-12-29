@@ -66,7 +66,7 @@ import { graphicAgeMs, TILE_GFX_LIFT_UNITS, type GfxInstance, type GfxManager } 
 import type { GfxCache } from "../../gfx/GfxCache";
 import { resolveGfxFaceProfile, type GfxAttachment } from "../../gfx/GfxFaceScope";
 import { resolveLiveNpcFaceProfile, resolveNpcFaceProfile } from "../../npc/NpcFaceScope";
-import { rideMove } from "../../../content/Ride";
+import { actorMove } from "../../../content/ActorMove";
 
 /** Actor model clearance, same constant the WebGL renderer uses (npc offset is its negation). */
 const NPC_MODEL_Y_OFFSET = ACTOR_FLOOR_CLEARANCE;
@@ -1232,10 +1232,10 @@ export class WebGPUActors {
         }
     }
 
-    /** Packs something with the move of this player's seat instead of that of the deck. */
-    private inSeat(state: MapActorState, pid: number, which: "body" | "feet", pack: () => void): void {
+    /** Packs something with this player's own move instead of that of the deck. */
+    private withOwnMove(state: MapActorState, pid: number, which: "body" | "feet", pack: () => void): void {
         const deck = state.uniforms.getWorldEntityTransform();
-        state.uniforms.setWorldEntityTransform(rideMove(this.renderer, pid, which) ?? deck);
+        state.uniforms.setWorldEntityTransform(actorMove(this.renderer, { kind: "player", index: pid }, which) ?? deck);
         pack();
         state.uniforms.setWorldEntityTransform(deck);
     }
@@ -1271,10 +1271,10 @@ export class WebGPUActors {
         for (const pid of pe.getAllActiveIndices()) {
             if ((pe.getWorldViewId(pid) | 0) === entityIndex) pids.push(pid | 0);
         }
-        // Who sits on what flies has the move of their seat (content/Ride.ts); anybody else that of the deck.
-        const riders = pids.filter((pid) => rideMove(this.renderer, pid, "body"));
-        this.packPlayers(state, map, pids.filter((pid) => !riders.includes(pid)), PLAYER_MODEL_Y_OFFSET + deckHeight);
-        riders.forEach((pid, i) => this.inSeat(state, pid, "body", () => this.packPlayers(state, map, [pid], PLAYER_MODEL_Y_OFFSET + deckHeight, pids.length - riders.length + i)));
+        // Some have a move of their own (content/ActorMove.ts); anybody else that of the deck.
+        const moved = pids.filter((pid) => actorMove(this.renderer, { kind: "player", index: pid }, "body"));
+        this.packPlayers(state, map, pids.filter((pid) => !moved.includes(pid)), PLAYER_MODEL_Y_OFFSET + deckHeight);
+        moved.forEach((pid, i) => this.withOwnMove(state, pid, "body", () => this.packPlayers(state, map, [pid], PLAYER_MODEL_Y_OFFSET + deckHeight, pids.length - moved.length + i)));
 
         const npcEcs = client.npcEcs;
         npcEcs.forEachActive((ecsId) => {
@@ -1398,11 +1398,11 @@ export class WebGPUActors {
             if (dataIndex === undefined) continue;
             this.pushInstanceGeometry(state, map, entry.inst, dataIndex, ACTOR_FLOOR_CLEARANCE, entry);
         }
-        // The list has nobody aboard; the graphics on a rider go along with their seat.
+        // The list has nobody aboard; the graphics on who has a move of their own go along with it.
         const players = this.renderer.osrsClient.playerEcs, now = getClientCycle() | 0;
         for (const [pid, dataIndex] of state.playerByPid) {
-            if (!rideMove(this.renderer, pid, "feet")) continue;
-            this.inSeat(state, pid, "feet", () => {
+            if (!actorMove(this.renderer, { kind: "player", index: pid }, "feet")) continue;
+            this.withOwnMove(state, pid, "feet", () => {
                 for (const inst of runtime.manager.getActorInstances("player", players.getServerIdForIndex(pid) ?? -1)) {
                     if ((inst.startCycle | 0) <= now) this.pushInstanceGeometry(state, map, inst, dataIndex, 0, { pid });
                 }

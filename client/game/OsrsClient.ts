@@ -382,7 +382,7 @@ import { ContinuousMovement, type ContinuousMovementRefusal } from "./movement/C
 import { PlayerMovementSync } from "./movement/PlayerMovementSync";
 import { NpcInstanceFlushController } from "./npc/NpcInstanceFlushController";
 import { ClientPluginManager } from "./plugins/ClientPluginManager";
-import { flyerOf } from "../content/Air";
+import { followedPlace, raisedDeck } from "../content/Hooks";
 import { setCombatLevel } from "../content/CombatLevel";
 import { rowsOf } from "../content/PluginContent";
 import { createHelmSteeringDeps, handleTileClick, headingIndexToward, isHeadingTile, steerToHeading } from "./sailing/HelmSteering";
@@ -1082,7 +1082,8 @@ export class OsrsClient {
     /** The camera target's position in 1/128 tiles (tile centres), or undefined to follow the local player. */
     getCameraTargetPosition(): { x: number; y: number; level: number } | undefined {
         const target = this.cameraTarget;
-        if (!target) return undefined;
+        // Without one of the game, that of a plugin (content/Hooks.ts).
+        if (!target) return followedPlace();
         if ("playerServerId" in target) {
             const index = this.playerEcs.getIndexForServerId(target.playerServerId);
             if (index === undefined) return undefined;
@@ -1518,10 +1519,10 @@ export class OsrsClient {
             headingIndicator.onHeadingSet(heading, performance.now());
         });
         setHelmSteeringHandler((worldX, worldY) => {
-            // From what flies the click is that of a walk, and it leaves the yellow arrow of a heading too.
+            // From a raised deck with an arrow the click is that of a walk, and it leaves the yellow arrow of a heading too.
             const entity = helmSteering.getLocalWorldViewId();
-            const flyer = flyerOf(entity)?.row.arrow ? helmSteering.getWorldEntity(entity)?.position : undefined;
-            const heading = flyer && headingIndexToward(flyer.x, flyer.z, worldX * 128 + 64, worldY * 128 + 64);
+            const from = raisedDeck(entity)?.row.arrow ? helmSteering.getWorldEntity(entity)?.position : undefined;
+            const heading = from && headingIndexToward(from.x, from.z, worldX * 128 + 64, worldY * 128 + 64);
             if (heading !== undefined) headingIndicator.onHeadingSet(heading, performance.now());
             return handleTileClick(helmSteering, worldX, worldY);
         });

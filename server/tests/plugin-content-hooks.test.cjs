@@ -187,3 +187,15 @@ test("getting off a seat gives back the pose from before, and leaves a newer one
   setSeatedPose(player, null);
   assert.equal(pose, newer);
 });
+
+test("a shot of a player names them only while they sit in a seat", () => {
+  const { Projectile } = require("../dist/game/model/Projectile"), { Location } = require("../dist/game/model/Location");
+  let pose = Array(7).fill(1);
+  const player = { isPlayer: () => true, isNpc: () => false, getIndex: () => 4, getRenderAnimations: () => pose, setRenderAnimations: (next) => { pose = next; }, getUpdateFlag: () => ({ flag() {} }), getEquipment: () => ({ getItems: () => ({}) }) };
+  const named = () => Boolean(new Projectile(new Location(1, 1), new Location(2, 2), null, 1, 0, 1, 0, 0, null).withSource(player).sourceIndex);
+  assert.equal(named(), false);
+  setSeatedPose(player, 900);
+  assert.equal(named(), true);
+  setSeatedPose(player, null);
+  assert.equal(named(), false);
+});

@@ -31,7 +31,7 @@ import {
     resolveHeightSamplePlaneForLocal,
     resolveInteractionPlaneForLocal,
 } from "./PlaneResolver";
-import { flyerAt, ownRide } from "../../content/Air";
+import { aboardRaised, ownActor, raisedDeckAt } from "../../content/Hooks";
 
 const PLAYER_INTERACT_BASE = 0x8000;
 // The OSRS client clamps player model AABBs to 32 model units, then adds 8 units
@@ -271,9 +271,9 @@ export class SceneRaycaster {
 
     /** Where an actor stands: the highest ground under its footprint (see ActorFootprint). */
     private sampleStandingHeightAt(worldX: number, worldZ: number, basePlane: number, footprint: number): number {
-        // Who is on a deck in the air is up there.
-        const air = flyerAt(worldX, worldZ);
-        if (air) return this.sampleHeightAt(worldX, worldZ, basePlane, true) - air.up;
+        // Who is on a raised deck is up there.
+        const raised = raisedDeckAt(worldX, worldZ);
+        if (raised) return this.sampleHeightAt(worldX, worldZ, basePlane, true) - raised.up;
         let height = this.sampleHeightAt(worldX, worldZ, basePlane, true);
         const half = (footprint / 2) | 0;
         if (half <= 0) return height;
@@ -354,10 +354,10 @@ export class SceneRaycaster {
         return -(hWorld / 128.0);
     }
 
-    /** From the air, clicks go past trees and houses: you can't use those. */
+    /** From some raised decks clicks go past trees and houses: who is aboard can't use those. */
     raycast(ray: Ray, options?: SceneRaycastOptions): SceneRaycastHit[] {
         const hits = this.raycastAll(ray, options);
-        return ownRide(this.osrsClient) ? hits.filter((hit) => hit.interactType !== InteractType.LOC) : hits;
+        return aboardRaised(this.osrsClient.renderer, ownActor(this.osrsClient))?.row.clicksPastObjects ? hits.filter((hit) => hit.interactType !== InteractType.LOC) : hits;
     }
 
     private raycastAll(ray: Ray, options?: SceneRaycastOptions): SceneRaycastHit[] {

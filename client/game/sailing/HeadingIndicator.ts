@@ -7,7 +7,7 @@ import {
 } from "../InteractionModes";
 import type { WorldEntity } from "../worldview/WorldEntity";
 import { headingIndexToward } from "./HelmSteering";
-import { flyerOf } from "../../content/Air";
+import { raisedDeck } from "../../content/Hooks";
 
 const FINE_UNITS_PER_TILE = 128;
 const RS_ANGLE_TO_RADIANS = Math.PI / 1024;
@@ -284,8 +284,8 @@ export function headingIndicatorTriangles(host: HeadingIndicatorHost, now: numbe
     const mouseInView =
         !!input && input.mouseX >= 0 && input.mouseY >= 0 && !client.menuOpen &&
         (client.camera?.containsScreenPoint(input.mouseX, input.mouseY) ?? true);
-    // Around what flies the white arrow always shows: a click there is where it goes to.
-    const flyer = flyerOf(boatIndex), around = flyer?.row.arrow;
+    // Around a raised deck the white arrow can always show: a click there is where it goes to.
+    const raised = raisedDeck(boatIndex), around = raised?.row.arrow;
     const triangles = headingIndicator.build({
         always: Boolean(around),
         now,
@@ -293,7 +293,7 @@ export function headingIndicatorTriangles(host: HeadingIndicatorHost, now: numbe
         boatIndex,
         sizeX: around ?? view.sizeXEntity,
         sizeZ: around ?? view.sizeZEntity,
-        surfaceHeight: flyer ? -flyer.at.up : host.sampleHeightAtExactPlane(
+        surfaceHeight: raised ? -raised.at.up : host.sampleHeightAtExactPlane(
             boat.position.x / FINE_UNITS_PER_TILE,
             boat.position.z / FINE_UNITS_PER_TILE,
             0,

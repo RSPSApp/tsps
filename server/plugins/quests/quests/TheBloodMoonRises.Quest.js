@@ -6390,6 +6390,10 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (event.kind === "message" && event.stepId === "U-gVTZ" && stage(player) === STAGE.CASTLE) {
       event.box = { items: [ItemIdentifiers.ANCIENT_SYMBOL_3] };
     }
+    // The fruitless altar search is a mesbox in the captures (rsprox 4288), not a plain game message.
+    if (event.kind === "message" && event.stepId === "0ZpdDF" && stage(player) === STAGE.CASTLE) {
+      event.box = { statement: true };
+    }
     if (quest.isComplete(player)) {
       if (event.stepId === "zysH8P") {
         // Canonical post-quest Efaritay recovery for a lost/destroyed tome.

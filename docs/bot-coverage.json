@@ -20,7 +20,19 @@
       "covers": [
         "Bosses/Amoxliatl"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot walked from Quetzacalli Gorge down the lift into the Ruins of Tapoyauik, through the door into her chamber and killed Amoxliatl six times on one trip."
+      },
+      "notes": "Expert and average 8 of 8. It steps off her spikes and out of the icy pools, protects from her icicle and breaks the unstable ice. A learner loses (0 of 8): it reacts in 2 to 5 ticks and the spikes land in 3. The plan's setup gives the Slayer level she asks for."
     },
     {
       "id": "araxxor",
@@ -46,7 +58,7 @@
         "date": "2026-12-24",
         "result": "On a local server a plan bot on the expert kit killed her eight times, pruning her growthlings with an axe. An earlier bot walked there from Varrock."
       },
-      "notes": "Expert 10 of 10, average and learner 8 of 8; about 40, and 4 to 7 kills a trip for expert and learner. The kit carries a Mossy key and an axe. Needs #10264: without it a growthling can come up out of reach, which stops the fight."
+      "notes": "Expert 10 of 10, average and learner 8 of 8; about 40, and 4 to 7 kills a trip for expert and learner. The kit carries a Mossy key and an axe."
     },
     {
       "id": "callisto",
@@ -112,7 +124,19 @@
       "covers": [
         "Bosses/Count Draynor"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot walked from Draynor Village through the manor into the crypt, opened the coffin, staked the Count, climbed out and stopped."
+      },
+      "notes": "Expert 15 of 15, average and learner 8 of 8. A quest's boss, killed once: the plan's setup puts Vampyre Slayer at the coffin with stake, hammer and garlic, and the bot stops when the quest is complete."
     },
     {
       "id": "crazy-archaeologist",
@@ -152,7 +176,19 @@
       "covers": [
         "Bosses/Elvarg"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot walked from Draynor Village to Port Sarim, sailed to Musa Point, went down Karamja's volcano and through Crandor's wall, climbed into her lair, killed Elvarg and climbed out."
+      },
+      "notes": "Expert 15 of 15, average and learner 8 of 8. A quest's boss, killed once: the plan's setup puts Dragon Slayer I at Crandor with the secret wall already open; the voyage and the quest's end at Oziach are not played."
     },
     {
       "id": "the-forgotten-four",
@@ -173,7 +209,19 @@
       "covers": [
         "Bosses/Giant Mole"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot on the expert kit walked from Falador, dug into the Mole Hole and killed her three times, finding her again after each burrow."
+      },
+      "notes": "Expert 20 of 20, average 8 of 8. The learner is never in danger but 7 of 8 fights outlast the test's 1500 ticks. The kit carries a spade and a lit candle. Public tunnels only. Melee kits."
     },
     {
       "id": "god-wars-dungeon-generals",
@@ -234,7 +282,19 @@
       "covers": [
         "Bosses/Kraken"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot on the expert kit walked from the Piscatoris colony into the cove, woke the pools and killed the Kraken four times, left low on supplies, packed again at Arnold and went back in to fight."
+      },
+      "notes": "Expert 20 of 20, average and learner 8 of 8. Magic: a trident of the seas. The plan's setup gives the Slayer task (cave krakens) and level 87. It fights in the public room; the 25,000 coin private room is not used."
     },
     {
       "id": "the-mimic",
@@ -281,7 +341,7 @@
         "date": "2026-12-24",
         "result": "On a local server a plan bot on the expert kit walked from Edgeville to his lair and killed him five times, calling him back from the chest."
       },
-      "notes": "Expert 10 of 10, average and learner 8 of 8; about 50, and 6 to 12 kills a trip for expert and learner. The kit carries a Giant key, so one chest a trip. Melee kits."
+      "notes": "Expert 10 of 10, average and learner 8 of 8; about 50, and 6 to 12 kills a trip for expert and learner. The kit carries a Giant key; each key he drops is another chest. Melee kits."
     },
     {
       "id": "phantom-muspah",
@@ -314,7 +374,7 @@
         "date": "2026-12-24",
         "result": "On a local server a plan bot on the expert kit walked from Hosidius through the webs to her and killed her twice."
       },
-      "notes": "Expert 30 of 30, average 8 of 8, learner 0 of 8 (too weak a kit). Needs #10264: without it a spawn can come up in a wall niche out of reach, and the expert kit then lost up to 8 of 10 fights. The shared lair only: the script does not pay for the private one. Melee kits."
+      "notes": "Expert 30 of 30, average 8 of 8, learner 0 of 8 (too weak a kit). The shared lair only: the script does not pay for the private one. Melee kits."
     },
     {
       "id": "scorpia",
@@ -360,14 +420,38 @@
       "covers": [
         "Bosses/Shellbane gryphon"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot walked from the Great Conch's bank into the cave and killed the Shellbane gryphon four times on one trip."
+      },
+      "notes": "Expert 10 of 10, average 8 of 8, learner 4 of 8. It steps out of the spit and the whirlwinds; it does not counter the knockback or strip off corroding armour. The plan's setup gives the gryphon task and the tortugan shield."
     },
     {
       "id": "skotizo",
       "covers": [
         "Bosses/Skotizo"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot went from the statue in Kourend Castle's yard into the Catacombs, used a dark totem on the altar and killed Skotizo three times, one totem a kill, then walked up to the castle's bank for more."
+      },
+      "notes": "Expert 10 of 10, average 8 of 8. Beside him it protects from melee, out of his reach from magic; it breaks each altar that wakes with Emberlight or Arclight and leaves his spawns and the ankou alone. A learner loses (0 of 8). Totems come from the plan's bank."
     },
     {
       "id": "tempoross",
@@ -381,7 +465,19 @@
       "covers": [
         "Bosses/Thermonuclear smoke devil"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot on the expert kit walked from Castle Wars through the smoky cave, killed the devil five times, left low on supplies, packed again at Castle Wars and killed it a sixth time."
+      },
+      "notes": "Expert 20 of 20, average and learner 8 of 8. Melee with a Slayer helmet; its one attack ignores protection prayers. The plan's setup gives the Slayer task (smoke devils) and level 93."
     },
     {
       "id": "venenatis",
@@ -402,7 +498,19 @@
       "covers": [
         "Bosses/Vorkath"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "Four expert bots from Rellekka's docks killed Vorkath, left when supplies ran low, sailed back, restocked at Seers' Village without a shortage and returned to fight again"
+      },
+      "notes": "Expert 10/10 after the walking fix (30/30 before it, headless); average 4/8 and learner 0/8. Banks at Seers' Village. Crumble Undead needs a magic attack bonus above -64, so the expert wears Barrows gloves."
     },
     {
       "id": "wintertodt",
@@ -437,7 +545,19 @@
       "covers": [
         "Bosses/Deranged archaeologist"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot on the expert kit rowed from the bank island, cut its way through the Tar Swamp and killed the archaeologist nine times in one trip."
+      },
+      "notes": "Expert 15 of 15, average and learner 8 of 8. The kit carries an axe and a rake for the swamp. It banks at the chest on the island to the north, as the Museum Camp's bank has to be built. Melee kits, fought from beside the boss."
     },
     {
       "id": "mad-angel",
@@ -451,7 +571,19 @@
       "covers": [
         "Bosses/Brutus"
       ],
-      "status": "todo"
+      "status": "done",
+      "plans": [
+        "server/plugins/bots/plans/solo/boss_fighter_solo.json",
+        "server/plugins/bots/plans/default/default-boss_fighter.json"
+      ],
+      "tests": [
+        "server/tests/boss-fighter-bosses.test.cjs"
+      ],
+      "live": {
+        "date": "2026-12-24",
+        "result": "On a local server a plan bot on the learner kit walked from Lumbridge, released Brutus, killed him three times, left low on supplies, packed again at the castle's bank and killed him a fourth time. The expert kit killed him three times in one visit."
+      },
+      "notes": "Expert 15 of 15, average and learner 8 of 8. Melee. It steps out of his stomps and charges by his animations: an expert is hit by none, an average player by about a third, a learner by most. Demonic Brutus is not covered."
     },
     {
       "id": "maggot-king",

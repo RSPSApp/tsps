@@ -1,0 +1,12 @@
+{
+  "id": "thermonuclear-smoke-devil",
+  "name": "the Thermonuclear smoke devil",
+  "npc": "Thermonuclear smoke devil",
+  "safeHitpoints": 40,
+  "alwaysLoot": [
+    "Occult necklace",
+    "Smoke battlestaff",
+    "Dragon chainbody",
+    "Pet smoke devil"
+  ]
+}

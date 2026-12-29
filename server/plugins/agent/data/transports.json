@@ -5,7 +5,7 @@
     "commit": "ede6ea3ada70bd5b19c54fa6c69afe6836ed0524",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "1badedd8b05e88f78f6aef05ba6b73aa76228cf8f69e6d7c711aa72caf0c0019"
+      "sha256": "87b4cf3e1ff40703a1033b86271204b128817e353c93b763fa269cbb947f1a4b"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -7964,6 +7964,22 @@
       [[2449,9650,0],[2447,9650,0],"Climb-over Rockslide",3309,null,null,null,null,null,5],
       [[2447,9650,0],[2449,9650,0],"Climb-over Rockslide",3309,null,null,null,null,null,5],
       [[2444,9651,0],[2482,9715,0],"Climb Pile of rocks",3265,null,null,null,null,null,5],
+      [[3672,3803,0],[3672,3800,0],"Chop Thick vine",30646,null,"AXE=1",null,null,null,4],
+      [[3672,3800,0],[3672,3803,0],"Chop Thick vine",30646,null,"AXE=1",null,null,null,4],
+      [[3671,3794,0],[3669,3793,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3669,3793,0],[3671,3794,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3672,3782,0],[3673,3779,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3673,3779,0],[3672,3782,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3674,3772,0],[3674,3770,0],"Clear Vines",30644,null,"5341=1",null,null,null,4],
+      [[3674,3770,0],[3674,3772,0],"Clear Vines",30644,null,"5341=1",null,null,null,4],
+      [[3673,3766,0],[3672,3763,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3672,3763,0],[3673,3766,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3672,3762,0],[3670,3760,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3670,3760,0],[3672,3762,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3670,3748,0],[3670,3745,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3670,3745,0],[3670,3748,0],"Chop Thick vines",30648,null,"AXE=1",null,null,null,4],
+      [[3680,3743,0],[3677,3743,0],"Chop Thick vine",30646,null,"AXE=1",null,null,null,4],
+      [[3677,3743,0],[3680,3743,0],"Chop Thick vine",30646,null,"AXE=1",null,null,null,4],
       [[2721,2765,0],[2721,2767,0],"Open Bamboo Gate",4788,null,"WORN_4024=1|WORN_4025=1|WORN_4026=1|WORN_4027=1|WORN_4028=1|WORN_4029=1|WORN_4030=1|WORN_4031=1|WORN_19525=1",null,null,null,5],
       [[2721,2767,0],[2721,2765,0],"Open Bamboo Gate",4788,null,"WORN_4024=1|WORN_4025=1|WORN_4026=1|WORN_4027=1|WORN_4028=1|WORN_4029=1|WORN_4030=1|WORN_4031=1|WORN_19525=1",null,null,null,5],
       [[1466,3568,0],[1444,9960,0],"Climb-down Staircase",41922,null,null,null,null,null,2],

@@ -1,0 +1,43 @@
+{
+  "item": "World, NPCs & transport/Balloon transport",
+  "note": "2026-12-29, branch fix/balloon-transport-rsprox-parity: A pending map from Yes and a destination choice expire if the player leaves, is taken by a teleport or death, or opens another window. These safeguards are inferred. The uninterrupted map opening is shown by rsprox.com cec4b21fd7f34e5b97e5112fd9de3008 t1479–1480. Verified by server/tests/balloon-passengers.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "add-world-definitions",
+        "state": "wiki-verified",
+        "notes": "OSRS Wiki Balloon transport system (Changes through 4 May 2022) agrees with the station table on all six destinations, boostable Firemaking levels, log types, unlock costs and assistant names.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Independent live checks of all station object positions and assistant transformations remain open."
+        ]
+      },
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:cec4b21fd7f34e5b97e5112fd9de3008",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 411",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Entrana to Grand Tree unlock: Yes t1479, map t1480, selection t1484, Continue and last Magic logs message t1487, route varbit 2870 and 2,000 Firemaking XP t1714, arrival at (2478,3456) t1717."
+            ]
+          }
+        ],
+        "notes": "The Wiki lists three magic logs for the first trip and one thereafter. The last-logs message alone does not establish the count.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Other unlocks, repeat fares, source choice, refusals, weight, pet and Entrana search branches need normal-world checks."
+        ]
+      }
+    ]
+  }
+}

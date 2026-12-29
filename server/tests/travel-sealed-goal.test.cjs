@@ -93,8 +93,8 @@ test("a \"no way\" is given again only to a player whose ground it holds on", as
   assert.equal(ask(other), "no-route");
 });
 
-test("what a player lacks for a way is not remembered when a gate they avoid was shut during the search", async (t) => {
-  // The gate of the pen round the King Black Dragon's ladder, open for this player, shut part-way through a search and open again after it.
+for (const early of [true, false]) test(`missing requirements are not cached when the gate reopens ${early ? "during" : "after"} the restricted search`, async (t) => {
+  // The two leaves of the gate round the King Black Dragon's ladder change for this player alone.
   const { scenario } = require("./helpers/scenario.cjs");
   const Travel = require("../plugins/player-sdk/client/navigation/Travel.PlayerSdk");
   const { MapObjects } = require("../dist/game/entity/impl/object/MapObjects"), { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
@@ -106,12 +106,17 @@ test("what a player lacks for a way is not remembered when a gate they avoid was
     await ticks(2);
   };
   await gate(true);
-  const search = sdk[Travel.PLANNING](...goal, { ...options, slice: 500 });
-  for (let i = 0; i < 15; i++) assert.ok(!search.next().done, "still searching");
+  const travel = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk").shared.travelFor(sdk.core);
+  const planning = t.mock.method(travel, "planning");
+  const search = sdk[Travel.PLANNING](...goal, { ...options, slice: 1 });
+  assert.ok(!search.next().done, "the unrestricted search started with the gate open");
   await gate(false);
-  assert.equal(Travel.drive(search).result, "needs-requirements", "the gate is shut now");
-  await gate(true);
-  assert.equal(sdk.client.queries.planTravel(...goal, options).result, "planned", "and open again");
+  // Pause at the first yield of the restricted search, after it took its own snapshot of the shut gate.
+  while (planning.mock.callCount() < 2) assert.ok(!search.next().done, "the restricted search yields");
+  if (early) await gate(true);
+  assert.equal(Travel.drive(search).result, "needs-requirements", "the search saw the shut gate");
+  if (!early) await gate(true);
+  assert.equal(sdk.client.queries.planTravel(...goal, options).result, "planned", "the next query sees the open gate");
 });
 
 test("a gate a route avoids is no proof that there is no way: not its other leaf, and not once it stands open", async (t) => {

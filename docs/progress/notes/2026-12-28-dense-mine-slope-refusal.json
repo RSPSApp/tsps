@@ -15,7 +15,7 @@
             "worldActivity": "normal world",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Clicking the dense essence mine rocks (27985 at 1751,3854,0) from below refuses with \"There is absolutely no way that you could climb up a slope like that.\" (click tick 2846, message tick 2847) and no movement."
+              "Clicking the dense essence mine rocks (27985 at 1751,3854,0) from below: the player takes one approach step from (1753,3854,0) to (1752,3854,0) at tick 2846, then refuses with \"There is absolutely no way that you could climb up a slope like that.\" at tick 2847, idle at the approach tile and with no crossing."
             ]
           }
         ],

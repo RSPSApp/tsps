@@ -109,8 +109,12 @@ test("the Sangvesti door, bookshelf and chapel altar answer with the recorded li
   assert.ok(door.messages.some((m) => m.text === "The door is securely locked, but perhaps you can find some way nearby to unlock it."),
     JSON.stringify(door.messages));
 
-  const shelf = huntActor(t, [2584, 7862, 0], { crankTurns: 10 });
+  // rsprox 239/4288: the book is taken at tick 14843, before the crank outside is first turned (tick 15065), so it does
+  // not wait for the crank. Here the crank is part turned.
+  const shelf = huntActor(t, [2584, 7862, 0], { crankStarted: true, crankTurns: 3 });
   await h.clickObject(shelf, 61818, [2585, 7861]);
+  assert.match(h.shown(shelf)?.text ?? "", /^The bookshelf contains a number of dusty looking books/);
+  assert.equal(shelf.player.getInventory().getAmount(h.core.ItemIdentifiers.DUSTY_BOOK), 1);
   await h.continueLine(shelf);
   await h.clickObject(shelf, 61818, [2585, 7861]);
   assert.equal(h.shown(shelf).text, "There's nothing more to find here.");

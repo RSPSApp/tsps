@@ -8886,7 +8886,6 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     }
     if (x === 2585 && y === 7861) {
       event.handled = true;
-      if (Number(state.crankTurns) < 10) { player.sendMessage("You should finish operating the nearby crank first."); return; }
       if (inventory.contains(HUNT_ITEMS.viturKey) || inventory.contains(HUNT_ITEMS.dustyBook)) {
         boxes.box(player, "There's nothing more to find here."); // rsprox 4288 tick 14901
         return;

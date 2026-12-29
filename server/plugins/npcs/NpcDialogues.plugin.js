@@ -531,7 +531,13 @@ function sourceSpeakers(steps) {
  * a menu. The wiki writes "same as above" tails ({{tact|above}}) that
  * continue into the previous variant's menu, which is not linked in the dump.
  */
-function collectMenuBefore(record, variantName, { initial = false, callerName } = {}) {
+/** The in-person standard menu a line-plus-jump-tail variant continues into, per page (the Slayer cape bypass). */
+const STANDARD_MENU_SLUGS = {
+  "Konar quo Maten": "standard-dialogue-if-the-player-has-at-least-75-combat-level",
+  Nieve: "standard-dialogue-slayer-master",
+};
+
+function collectMenuBefore(record, variantName, { initial = false, callerName, page } = {}) {
   const variants = record?.variants ?? {};
   const keys = Object.keys(variants);
   const currentSpeakers = initial ? sourceSpeakers(variants[variantName]) : null;
@@ -552,6 +558,21 @@ function collectMenuBefore(record, variantName, { initial = false, callerName } 
     const found = topLevelMenu(variants[keys[i]], initial);
     if (found === null) menu = undefined; // An ambiguous nearer variant rules out older menus.
     else if (found) menu = { step: found, rest: [], record: undefined };
+  }
+  // A variant that is only its line(s) plus a "same as above" tail (the Slayer cape
+  // bypass: the cape line, then the standard menu) continues into that master's
+  // in-person standard menu, named explicitly per page: the nearest earlier menu
+  // on the page is usually a contact-spell or historical one, not the talk menu.
+  if (!menu && !initial && variantName) {
+    const steps = variants[variantName];
+    const tailJump = Array.isArray(steps) && steps.length > 1
+      && steps.slice(1).every((s) => s?.type === "jump" && /^above/i.test(String(s.reference ?? "")));
+    if (tailJump) {
+      const target = page ? STANDARD_MENU_SLUGS[page] : undefined;
+      const slug = target && variants[target] ? target : "standard-dialogue";
+      const found = topLevelMenu(variants[slug], initial);
+      if (found) menu = { step: found, rest: [], record: undefined };
+    }
   }
   return menu;
 }
@@ -1983,7 +2004,7 @@ module.exports = {
           result.context.pageLines = collectPageLines(data[page]);
           // Only a known variant has a well-defined "menu above"; otherwise a
           // page shared by several NPCs could replay an unrelated menu.
-          result.context.pageMenuBefore = result.variant ? collectMenuBefore(data[page], result.variant) : undefined;
+          result.context.pageMenuBefore = result.variant ? collectMenuBefore(data[page], result.variant, { page }) : undefined;
           result.context.pagePreviousVariant = result.variant ? collectPreviousVariant(data[page], result.variant) : undefined;
           result.context.pageInitialMenu = result.variant ? collectMenuBefore(data[page], result.variant,
             { initial: true, callerName: event.definition.getName() }) : undefined;
@@ -2059,7 +2080,7 @@ module.exports = {
         player: request.player, pages: [{ page, variants: Object.keys(record.variants ?? { "standard-dialogue": steps }) }],
         speakerIdByName, pageOptions: pageOptions.byText, pageOptionList: pageOptions.list,
         playing: Object.freeze({ page, variant }),
-        pageLines: collectPageLines(record), pageMenuBefore: collectMenuBefore(record, variant),
+        pageLines: collectPageLines(record), pageMenuBefore: collectMenuBefore(record, variant, { page }),
         pagePreviousVariant: collectPreviousVariant(record, variant),
         pageInitialMenu: collectMenuBefore(record, variant, { initial: true }),
       };

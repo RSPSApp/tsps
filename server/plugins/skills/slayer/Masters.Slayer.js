@@ -740,10 +740,19 @@ function talkToAssignment(event, master) {
 /** Steve's Slayer-master form plays his master's talk; the wyvern-cave Steve keeps his own. */
 const STEVE_MASTER_VARIANT = "standard-dialogue-slayer-master";
 
-function dialogueVariant({ npcId, definition }) {
+/** A worn Slayer (or max) cape overlooks the combat level a master asks (the dump's bypass variant). */
+const CAPE_BYPASS_VARIANT = "getting-a-task-bypassing-the-combat-level-requirement-with-a-slayer-cape";
+
+function dialogueVariant({ player, npcId, definition }) {
   const id = definition?.getId?.() ?? npcId;
-  if (id == null || id !== core.CacheDefinitions.getNpcId("slayer_master_steve")) return null;
-  return STEVE_MASTER_VARIANT;
+  if (id != null && id === core.CacheDefinitions.getNpcId("slayer_master_steve")) return STEVE_MASTER_VARIANT;
+  if (!player || api == null) return null;
+  const master = masterFor(definition);
+  if (!master || Tasks.current(player)) return null;
+  if (player.getSkillManager().getCombatLevel() >= Tasks.combatNeeded(player, master)) return null;
+  const request = { player, skill: "SLAYER", inventory: false, result: false };
+  api.emitCustomEvent("skillcape:has-perk", request);
+  return request.result === true ? CAPE_BYPASS_VARIANT : null;
 }
 
 /** "Slayer Equipment (shop)": matched by id, which the importer preserves across regenerations. */

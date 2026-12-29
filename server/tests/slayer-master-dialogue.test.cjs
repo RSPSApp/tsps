@@ -29,6 +29,7 @@ before(() => {
   core = PluginManager.getCoreApi();
   require("../plugins/skills/Slayer.plugin").register(PluginManager.createApi("Slayer"));
   require("../plugins/npcs/NpcDialogues.plugin").register(PluginManager.createApi("NpcDialogues"));
+  require("../plugins/items/SkillCapes.plugin").register(PluginManager.createApi("SkillCapes"));
   Tasks = require("../plugins/skills/slayer/Tasks.Slayer");
   State = require("../plugins/skills/slayer/State.Slayer");
 });
@@ -477,3 +478,39 @@ test("Aya replaces a Krystilia task even on a monster she assigns, with the capt
     assert.equal(State.varbit(h.player, "slayer_tasks_completed"), 192, "the standard streak stays");
   } finally { h.close(); }
 });
+
+const CAPE_LINE = "Your cape attests that you are experienced enough to be taught by me. I will overlook your lack of experience in combat.";
+const TRADE_OPTION = "Have you any rewards for me, or anything to trade?";
+const DIFFICULTY_OPTION = "Let's talk about the difficulty of my assignments.";
+
+function wearCape(h) {
+  const skills = h.player.getSkillManager();
+  for (const skill of core.Skill.values()) {
+    const level = skill === core.Skill.SLAYER ? 99 : 1;
+    skills.setMaxLevels(skill, level, false);
+    skills.setCurrentLevels(skill, level, false);
+  }
+  const capeId = core.CacheDefinitions.getObjId("skillcape_slayer");
+  assert.ok(capeId != null, "the Slayer cape resolves");
+  h.player.getEquipment().set(core.Equipment.CAPE_SLOT, new core.Item(capeId, 1));
+}
+
+for (const [name, npcId, tail, capeLine] of [
+  ["Duradel", DURADEL, ["Can you sell me a Slayer Skillcape?", "Er... Nothing..."]],
+  ["Chaeldar", 404, ["Er... Nothing..."]],
+  ["Konar quo Maten", 8623, ["I'd rather not."], "Your cape attests that you are experienced enough to serve the balance. I will disregard your lack of experience in combat."],
+  ["Vannaka", 403, ["Er... Nothing..."]],
+]) {
+  test(`a worn Slayer cape plays the bypass line, then the standard menu (Transcript:${name})`, async () => {
+    const h = harness(npcId);
+    try {
+      wearCape(h);
+      await h.option("Talk-to");
+      assert.equal(h.lines[0], capeLine ?? CAPE_LINE, `${name} cape line first`);
+      assert.deepEqual(await h.toMenu(), [ASSIGNMENT, TRADE_OPTION, DIFFICULTY_OPTION, ...tail], `${name} standard menu`);
+      await h.choose(ASSIGNMENT);
+      await h.toMenu();
+      assert.ok(Tasks.current(h.player), "the cape bypasses the combat requirement and a task is set");
+    } finally { h.close(); }
+  });
+}

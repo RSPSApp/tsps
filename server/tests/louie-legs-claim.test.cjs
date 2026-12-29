@@ -100,6 +100,21 @@ test("an acorn with bones in hand claims mysterious legwear (Transcript:Louie Le
   assert.equal(f.inv.getAmount(SKIRT), 1, "corrupted plateskirt received at the same time");
 });
 
+test("a full pack with spare bones still fits both pieces (rsprox-free edge: slots freed per item)", async (t) => {
+  const f = await actor(t, [ACORN, BONES, BONES, BONES]);
+  // Fill every remaining slot so only the exchange's own freed slots can take the rewards.
+  for (let id = 1000; f.inv.getFreeSlots() > 0; id++) f.inv.adds(id, 1);
+  assert.equal(f.inv.getFreeSlots(), 0);
+  await f.useOnLouie(ACORN);
+  assert.deepEqual(f.said, [
+    "This is just what I needed for my special secret... err... I've said too much! Take this and get out of here quickly!",
+  ]);
+  assert.equal(f.inv.getAmount(ACORN), 0);
+  assert.equal(f.inv.getAmount(BONES), 2, "one bones taken, spares kept");
+  assert.equal(f.inv.getAmount(LEGS), 1, "corrupted platelegs received");
+  assert.equal(f.inv.getAmount(SKIRT), 1, "corrupted plateskirt received");
+});
+
 test("an acorn without bones does nothing", async (t) => {
   const f = await actor(t, [ACORN]);
   await f.useOnLouie(ACORN);

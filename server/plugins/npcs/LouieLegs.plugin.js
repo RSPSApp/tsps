@@ -15,10 +15,19 @@ const LEGWEAR = [20842, 20844]; // corrupted platelegs, corrupted plateskirt
 let core;
 let api;
 
-/** Slots the exchange frees: a stack of acorns/bones only frees its slot when its last one goes. */
+/**
+ * Slots the exchange frees: deleting one acorn and one bones frees a slot only where that
+ * item's own slot empties (unstackable spares each keep theirs; a stack frees its slot only
+ * at its last one).
+ */
 function fitsLegwear(player) {
-  const freed = (player.getInventory().getAmount(ACORN) === 1 ? 1 : 0) + (player.getInventory().getAmount(BONES) === 1 ? 1 : 0);
-  return player.getInventory().getFreeSlots() + freed >= LEGWEAR.length;
+  const inventory = player.getInventory();
+  let freed = 0;
+  for (const id of [ACORN, BONES]) {
+    const held = inventory.getItems().find((item) => item?.getId?.() === id);
+    if (held && held.getAmount() === 1) freed++;
+  }
+  return inventory.getFreeSlots() + freed >= LEGWEAR.length;
 }
 
 function useAcorn(event) {

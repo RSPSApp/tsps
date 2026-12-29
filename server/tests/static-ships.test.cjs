@@ -173,6 +173,25 @@ test("the Zenith spawns from its cache template and appears in world-entity sync
   }
 });
 
+test("The Red Reef's ships are private, the pirates' drawn as the player's own and the Zenith as nobody's", () => {
+  // Capture 4152: the Zenith (config 9) came with priority 0 at t1696 and t2037, the pirates with 2.
+  const { WorldEntitySync } = require("../dist/game/content/sailing/WorldEntitySync");
+  const infoFor = (index, { boat }) => WorldEntitySync
+    .flush(fakePlayer(index, new Location(boat.tileX, boat.tileY, 0))).find((packet) => packet[0] === 143);
+  for (const [id, drawMode] of [["the_zenith", 0], ["red_reef_pirate_1", 2], ["red_reef_pirate_2", 2]]) {
+    const owner = fakePlayer(1, new Location(2870, 2506, 0));
+    const ship = StaticShips.spawn(id, { owner, ownerOnly: true }); // as RedReef.Quest spawns them
+    try {
+      const info = infoFor(1, ship);
+      assert.equal(info.readUInt16BE(3), ship.boat.entityIndex);
+      assert.equal(info.at(-2), drawMode, `${id}: the draw mode, before the closing mask`);
+      assert.equal(infoFor(2, ship), undefined, `${id} is not sent to another player`);
+    } finally {
+      StaticShips.dispose(ship);
+    }
+  }
+});
+
 test("boarding validates owner, visibility and root-world range", () => {
   const ship = StaticShips.spawn("the_zenith", { owner: fakePlayer(1, new Location(2870, 2506, 0)), ownerOnly: true });
   const owner = fakePlayer(1, new Location(2870, 2506, 0));

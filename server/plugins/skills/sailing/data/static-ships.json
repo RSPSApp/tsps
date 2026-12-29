@@ -2,6 +2,7 @@
   {
     "id": "the_zenith",
     "configId": 9,
+    "drawMode": 0,
     "sizeX": 16,
     "sizeZ": 32,
     "templateChunkX": 485,

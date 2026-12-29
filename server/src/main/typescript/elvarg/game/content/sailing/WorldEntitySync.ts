@@ -180,6 +180,7 @@ export class WorldEntitySync {
      * boats they stood on) and a hull with only others aboard 1 (37 of 37).
      */
     public static drawModeOf(viewer: Player, boat: Boat): number {
+        if (boat.drawMode !== undefined) return boat.drawMode;
         const owner = boat.mooredFor ?? boat.ownerPlayerId;
         if (owner < 0) return 0;
         return owner === viewer.getIndex?.() ? 2 : 1;

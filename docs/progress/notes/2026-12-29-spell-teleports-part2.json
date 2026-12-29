@@ -1,0 +1,29 @@
+{
+  "item": "World, NPCs & transport/Spell teleports",
+  "note": "2026-12-29, branch fix/spell-teleports-part2-rsprox-parity: Arceuus Respawn Teleport follows the selected point, including changes before boat confirmation. Leaving the Rat Pits boat warning releases the choice's busy flag without cancelling a newer action. Verified by server/tests/teleport-ends-actions.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "notes": "OSRS Wiki Respawn Teleport and Arceuus spellbook specify the current respawn point. The spell uses the listed destination centres for seven alternate points and the world spawn for Lumbridge. These are server packet checks, with no public non-default cast identified.",
+        "uncovered": ["Confirm live Respawn Teleport landing distributions and point changes while a confirmation is open."]
+      },
+      {
+        "id": "handle-world-state-edge-cases",
+        "rsprox": [
+          {
+            "id": "rsprox.com:4a273b34484340e78d0dc41ba96be5a6",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-11",
+            "worldActivity": "normal world 408",
+            "qualifiesForTargetMode": true,
+            "covered": ["An equipment teleport shows the shared boat warning (229 at t505, 219 at t509), then takes the first Yes at t513."]
+          }
+        ],
+        "notes": "The recorded equipment teleport establishes only the shared warning sequence. Tracking the Rat Pits hold through both boxes and protecting later busy writes are server ownership inferences.",
+        "uncovered": ["Rat Pits at sea through Escape, walking and competing interfaces has no matching public trace identified."]
+      }
+    ]
+  }
+}

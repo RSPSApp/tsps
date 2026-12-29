@@ -171,10 +171,11 @@ test("the goblin outpost's inner double doors send nicedoor open/close to the op
   ]);
 });
 
-test("Dorgesh-Kaan's inner door opens with synth 71", (t) => {
+test("Dorgesh-Kaan's inner door opens with synth 71 and closes with synth 70", (t) => {
   // rsprox 1694: Open dorgesh_inner_door_closed (22914) at 2709,5362 click t412 -> the leaf
-  // stands as its open id at 2708,5362 rotation 1 with synth 71 on t415. Close is unrecorded
-  // and keeps the generic door sound.
+  // stands as its open id at 2708,5362 rotation 1 with synth 71 on t415. rsprox 3188: Close
+  // of that leaf at 2741,5362 click t889 -> back to 22914 at 2741,5363 rotation 3 with
+  // synth 70 on t890 (and the reopen there at t892-893 sounds 71 again).
   RegionManager.loadMapFiles(2709, 5362);
   const player = addPlayer(t, "dorgeshinner", new Location(2709, 5363, 0));
   const sent = recordSounds(t);
@@ -184,7 +185,7 @@ test("Dorgesh-Kaan's inner door opens with synth 71", (t) => {
   operate(player, "dorgesh_inner_door_open", 2708, 5362);
   assert.deepEqual(sent.map(({ kind, to, id }) => ({ kind, to: to === player, id })), [
     { kind: "synth", to: true, id: 71 },
-    { kind: "synth", to: true, id: 60 },
+    { kind: "synth", to: true, id: 70 },
   ]);
 });
 

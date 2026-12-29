@@ -1,6 +1,6 @@
 {
   "item": "World, NPCs & transport/Doors, ladders & stairs",
-  "note": "2026-12-29, branch fix/dorgesh-inner-door-sound: Dorgesh-Kaan's inner door (dorgesh_inner_door_closed 22914) now opens with synth 71 on the swap tick instead of the generic door_open (62) — recording 1694 (rev 226, world 367) click t412 at 2709,5362, swap and synth 71 t415. No recorded Close, so close keeps the generic sound (60). Verified by server/tests/double-door-sounds.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-29, branch fix/dorgesh-inner-door-sound: Dorgesh-Kaan's inner door (dorgesh_inner_door_closed 22914) now opens with synth 71 and closes with synth 70 on the swap tick instead of the generic pair (62/60) — opens in recording 1694 (rev 226) click t412 at 2709,5362 swap and synth t415 and in recording 3188 (rev 232) click t892 swap and synth t893; close in recording 3188 click t889 at 2741,5362, swap back to 22914 and synth 70 t890. Every placement is this one loc id, so the id-keyed entry covers them all. Verified by server/tests/double-door-sounds.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/objects/Doors.plugin.js",
     "docs/door-sounds.md",
@@ -22,12 +22,20 @@
             "covered": [
               "dorgesh_inner_door_closed (22914) at 2709,5362: Open click t412, the leaf swaps to dorgesh_inner_door_open (22913) at 2708,5362 rotation 1 with synth 71 on t415."
             ]
+          },
+          {
+            "id": "232/3188",
+            "visibility": "local",
+            "revision": 232,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Same door at 2741,5362: Close click t889, swap back to 22914 at 2741,5363 rotation 3 with synth 70 on t890; reopening click t892 swaps to 22913 rotation 0 with synth 71 on t893."
+            ]
           }
         ],
-        "notes": "The inner door opens with synth 71 as the opener's private synth; close is unrecorded and keeps the generic door close (60).",
-        "uncovered": [
-          "dorgesh_inner_door Close: no recording found; generic door close kept."
-        ]
+        "notes": "The inner door opens with synth 71 and closes with synth 70 as the opener's private synths, at both recorded placements (2709,5362 and 2741,5362); every placement shares loc id 22914, so the id-keyed entry applies to all of them."
       }
     ]
   }

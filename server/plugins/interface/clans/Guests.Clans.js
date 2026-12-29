@@ -71,16 +71,14 @@ const uid = (group, child) => (group << 16) | child;
 let core = null;
 let later = null;
 let openSettingsFor = null;
-let interestNamesFor = () => [];
 let runeDateText = (day) => String(day);
 
 const selectedApplicant = new WeakMap();
 
-function init(apiCore, schedule, openSettings, interestNames, dateText) {
+function init(apiCore, schedule, openSettings, dateText) {
   core = apiCore;
   later = schedule;
   openSettingsFor = openSettings;
-  interestNamesFor = interestNames;
   runeDateText = dateText;
 }
 
@@ -372,9 +370,13 @@ function boardClans(player) {
     .slice(0, BOARD_ROWS);
 }
 
-/** clan_board_addline's fields: name, size, created, its sort key, interests, then the minimums. */
+/**
+ * clan_board_addline's fields: name, size, created, its sort key, interests, then the minimums.
+ * Interests are a 0 or 1 for each id, from 0: script4371 names the ones set.
+ */
 function boardRow(clan) {
-  const interests = interestNamesFor(clan).join(", ") || "No interests listed";
+  const held = Core.settingValue(clan, INTERESTS_SETTING);
+  const interests = Array.from({ length: LAST_BOARD_FILTER + 1 }, (_, id) => (held >> id) & 1).join("");
   return [clan.name, clan.members.length, runeDateText(clan.creationTime), clan.creationTime, interests, clan.applyMinCombat ?? 0, clan.applyMinTotal ?? 0].join("|");
 }
 

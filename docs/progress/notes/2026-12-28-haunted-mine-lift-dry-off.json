@@ -1,6 +1,6 @@
 {
   "item": "Quests/Haunted Mine",
-  "note": "2026-12-28, branch fix/haunted-mine-lift-dry-off: the powered lift's descent now sends its third recorded line, \"It's unlikely any of your light sources will dry off until you leave this dank cave.\", on the landing tick (rsprox 1768 rev 227 ticks 5810/5812/5815, a Leagues V recording used for text and ticks only). Ours (inferred): no recording carries both this line and the tinderbox-soak line, so their relative order on a descent with a tinderbox is taken from the Wiki transcript's listing. Verified by server/tests/haunted-mine-capture.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-28, branch fix/haunted-mine-lift-dry-off: the powered lift's descent now sends its third recorded line, \"It's unlikely any of your light sources will dry off until you leave this dank cave.\", on the landing tick when the player carries a lit flame light source (rsprox 1768 rev 227 ticks 5810/5812/5815, Leagues V, and rsprox 3063 rev 231 normal world, both carrying a lit sapphire lantern; used for text and ticks only). Rev 243 descents with fungus only land silently, as TSPS now does too. Ours (inferred): no recording carries both this line and the tinderbox-soak line, so their relative order on a descent with a tinderbox is taken from the Wiki transcript's listing. Verified by server/tests/haunted-mine-capture.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/quests/HauntedMine.Quest.js",
     "server/tests/haunted-mine-capture.test.cjs"
@@ -19,9 +19,21 @@
             "worldActivity": "Leagues V world 367",
             "qualifiesForTargetMode": false,
             "covered": [
-              "The lift descent's third line, on the landing tick: \"It's unlikely any of your light sources will dry off until you leave this dank cave.\" (ticks 5810-5815)."
+              "The lift descent's third line, on the landing tick, carrying a lit sapphire lantern: \"It's unlikely any of your light sources will dry off until you leave this dank cave.\" (ticks 5810-5815)."
             ],
             "excerptRef": "https://rsprox.net/download/1768"
+          },
+          {
+            "id": "3063",
+            "visibility": "public",
+            "revision": 231,
+            "captureDate": "2025-07-20",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Descents carrying a lit sapphire lantern end with \"It's unlikely any of your light sources will dry off until you leave this dank cave.\" on the landing tick (ticks 2493, 2785, 3266)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3063"
           }
         ]
       }

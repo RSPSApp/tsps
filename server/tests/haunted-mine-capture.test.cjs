@@ -871,7 +871,7 @@ for (const [scene, reach] of Object.entries(HELD_SCENES)) test(`held: ${scene} g
 });
 
 const DRY = "It's unlikely any of your light sources will dry off until you leave this dank cave.";
-const DESCENT = (first) => [["2725,4456", 777, first], ["2725,4456", 777, ""], ["2725,4455", 777, SECOND], ["2725,4454", 777, ""], ["2725,4453", 777, ""], ["2725,4452", null, DRY],
+const DESCENT = (first) => [["2725,4456", 777, first], ["2725,4456", 777, ""], ["2725,4455", 777, SECOND], ["2725,4454", 777, ""], ["2725,4453", 777, ""], ["2725,4452", null, ""],
   ["2725,4452", null, ""], ["2725,4452", null, ""], ["2725,4452", null, ""], ["2725,4452", null, ""]];
 
 test("73c0ea1a t1349-1374, ade3a5a1 t1208-1233: the ghost of a player who catches the lift shuts the valve 25 ticks after he came, unheard", async (t) => {
@@ -892,8 +892,7 @@ test("73c0ea1a t1349-1374, ade3a5a1 t1208-1233: the ghost of a player who catche
   f.calls.length = 0;
   for (let k = 0; k < 12; k++) { rows.push(...texts(f)); f.messages.length = 0; if (!(bits(f) & BIT.valveOpen)) shut ??= f.tick - from; h.tick(f); }
   assert.equal(shut, 25);
-  assert.deepEqual(rows, ["You get in the lift. Now powered, the lift descends further into the mines...", SECOND,
-    "It's unlikely any of your light sources will dry off until you leave this dank cave."]);
+  assert.deepEqual(rows, ["You get in the lift. Now powered, the lift descends further into the mines...", SECOND]);
   assert.ok(!sounds(f).includes(1541));
 });
 
@@ -919,6 +918,16 @@ test("73c0ea1a t1369-1374, ade3a5a1 t1225-1230, 8904ca58 t2843-2848, t4291-4296:
       assert.deepEqual([h.stage(f), bits(f) & BIT.valveOpen, f.player.getMovementQueue().isMovementBlocked()], [Math.max(stage, 5), BIT.valveOpen, false]);
     }
   }
+});
+
+test("with a lit sapphire lantern aboard, the descent ends with the dry-off warning on the landing tick (1768 t5815, 3063)", async (t) => {
+  const f = actor(t, { tile: LIFT_TILE, stage: 1, bits: POWERED, items: [I.GLOWING_FUNGUS, I.SAPPHIRE_LANTERN_3] });
+  await clickLoc(f, LIFT, LIFT_AT);
+  until(f, () => at(f).join() === "2725,4456", "the lift");
+  const rows = descend(f);
+  assert.equal(rows[5][2], DRY, "the landing tick carries the warning");
+  assert.deepEqual(rows.map((row) => row[2]).join(" / ").split(" / ").filter(Boolean), [
+    "You get in the lift. Now powered, the lift descends further into the mines...", SECOND, DRY]);
 });
 
 test("the descent soaks a tinderbox (Wiki), and a player taken out of the swim is let go at once", async (t) => {

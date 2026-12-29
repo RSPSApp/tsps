@@ -228,8 +228,17 @@ module.exports = function registerHauntedMineQuest(api) {
   const LIFT_AGAIN_LINE = "The lift descends further into the mines...";
   // The transcript drops "chamber" ("middle of a flooded with water").
   const LIFT_SECOND_LINE = "...plunging you straight into the middle of a chamber flooded with water.";
-  // rsprox 1768: get-in t5810, plunge t5812, this line t5815 (the landing tick).
+  // rsprox 1768: get-in t5810, plunge t5812, this line t5815 (the landing tick). Both recordings
+  // that show it (1768, and normal-world 3063) carry a lit sapphire lantern; the rev 243 descents
+  // (fungus only) land silently, so the line is gated on a lit flame light source.
   const LIFT_DRY_LINE = "It's unlikely any of your light sources will dry off until you leave this dank cave.";
+  const LIT_FLAME_LIGHT_SOURCES = new Set([
+    ItemIdentifiers.LIT_CANDLE, // 33
+    ItemIdentifiers.LIT_TORCH, // 594
+    ItemIdentifiers.BULLSEYE_LANTERN_3, // 4550 bullseye_lantern_lit
+    ItemIdentifiers.SAPPHIRE_LANTERN_3, // 4702 tog_sapphire_lantern_lit
+    9065, // bullseye_lantern_lit_lunar_quest
+  ]);
   const LIFT_LANDING = { x: 2725, y: 4456 };
   const LIFT_SOUND = 1610;
   /** The swim's 777 and 776: stand, turn, walk, turn180, turn90cw, turn90ccw, run. */
@@ -1515,7 +1524,7 @@ module.exports = function registerHauntedMineQuest(api) {
     const stroke = (tick) => {
       if (tick === LIFT_LINE_TICKS) player.sendMessage(LIFT_SECOND_LINE);
       if (tick === LIFT_LINE_TICKS + 1 && dampTinderbox(player)) tell(player, V_LIFT_TINDERBOX);
-      if (tick === LIFT_LINE_TICKS + 3) player.sendMessage(LIFT_DRY_LINE);
+      if (tick === LIFT_LINE_TICKS + 3 && [...LIT_FLAME_LIGHT_SOURCES].some((id) => player.getInventory().getAmount(id) > 0)) player.sendMessage(LIFT_DRY_LINE);
       if (tick >= LIFT_LINE_TICKS) movement.stepWhileHeld(0, -1);
       if (tick === LIFT_LANDED_TICKS) return land(true);
       wait(player, 1, here, () => stroke(tick + 1), land);

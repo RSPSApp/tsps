@@ -73,8 +73,9 @@ for await (const raw of rl) {
   if (line.includes("gazes upon you")) cur.events.push("gaze");
   if (line.includes("can't use protection prayers")) cur.events.push("LOCK");
   if (/if_buttonx\] com=(prayerbook:prayer|orbs:prayerbutton)/.test(line)) cur.clicks.push(line.replace(/.*com=/, "").slice(0, 60));
-  const crack = /\[map_anim\] id=vfx_vardorvis_spike_warning_01 \(2510\), delay=(\d+), coord=\((\d+), (\d+), \d+\)/.exec(line);
-  if (crack) cur.cracks.push([Number(crack[2]), Number(crack[3]), Number(crack[1])]);
+  const crack = /\[map_anim\] id=vfx_vardorvis_spike_warning_01 \(2510\)(?:, delay=(\d+))?, coord=\((\d+), (\d+), \d+\)/.exec(line);
+  // A transcript leaves out a delay of 0: the crack of a dart in place.
+  if (crack) cur.cracks.push([Number(crack[2]), Number(crack[3]), Number(crack[1] ?? 0)]);
 }
 
 // Carry positions and hitpoints forward.
@@ -155,7 +156,7 @@ console.log(summary.join("\n"));
 // player stood still that tick. Tiles off the arena floor aren't sent, so a dart whose cracks are
 // all predicted but some are missing is counted as "edge".
 if (process.argv.includes("--check")) {
-  const { crackTrail } = createRequire(import.meta.url)("../server/plugins/bosses/vardorvis/Dash.Vardorvis.js");
+  const { sideOf, crackTrail, inPlaceCracks } = createRequire(import.meta.url)("../server/plugins/bosses/vardorvis/Dash.Vardorvis.js");
   const tally = { exact: 0, edge: 0, other: 0 };
   // The spots the fight puts him on (data dash.sides: beside the player, west/east/north/south);
   // darts from or to any other spot (he started far off or on a corner) can't come up there.
@@ -174,9 +175,11 @@ if (process.argv.includes("--check")) {
     // A later dart does not crack a tile an earlier dart of the same dash cracked.
     const cracked = new Set();
     for (let k = i - 1; k >= 0 && ticks[k].events.includes("dart"); k--) for (const [x, y] of ticks[k].cracks) cracked.add(`${x},${y}`);
-    const want = crackTrail(start, land).filter(([x, y]) => !cracked.has(`${x + p[0]},${y + p[1]}`)).map(([x, y, delay]) => `${x},${y}@${delay}`);
+    const inPlace = sideOf(start) !== "O" && sideOf(start) === sideOf(land);
+    const trail = inPlace ? inPlaceCracks(land, first ? 0 : 1) : crackTrail(start, land);
+    const want = trail.filter(([x, y]) => !cracked.has(`${x + p[0]},${y + p[1]}`)).map(([x, y, delay]) => `${x},${y}@${delay}`);
     const got = d.cracks.map(([x, y, delay]) => `${x - p[0]},${y - p[1]}@${delay}`);
-    const subset = got.length > 0 && got.every((c) => want.includes(c));
+    const subset = (got.length > 0 || (inPlace && want.length === 0)) && got.every((c) => want.includes(c));
     const kind = subset && got.length === want.length ? "exact" : subset ? "edge" : "other";
     tally[kind]++;
     const ours = sides.has(String(start)) && sides.has(String(land));

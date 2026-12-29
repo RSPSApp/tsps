@@ -1,0 +1,8 @@
+{
+  "item": "Weapons & equipment/Axes",
+  "note": "2026-12-29: the felling axes now carry their Wiki wield requirements in item-gameplay.json (steel 5, black 10, mithril 20, adamant 30, rune 40 Attack; crystal and crystal inactive 70 Attack and 50 Agility); the entries had none so they equipped at level 1, while dragon (60) and 3rd age (65) already had theirs. Matched by item id (Wiki version ids 28202, 28205, 28208, 28211, 28214, 28220, 28223). The felling-attack-requirements aspect is now wiki-verified. Bronze and iron felling axes require Attack 1 and need no entry. Verified by server/tests/felling-axe-requirements.test.cjs through the real equip path (refused below the level, equips at it); revert-checked. Wiki-verified requirements data; no RSProx capture of the numbers.",
+  "implementedIn": [
+    "server/data/definitions/item-gameplay.json",
+    "server/tests/felling-axe-requirements.test.cjs"
+  ]
+}

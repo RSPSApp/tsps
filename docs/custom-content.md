@@ -328,29 +328,33 @@ mouse, `needs`, what a product takes, and `aimedSprite`, the picture while its b
 
 ### Client hooks
 
-What only one plugin draws or steers belongs in a client plugin of
-[tsps-client-plugins](https://github.com/RSPSApp/tsps-client-plugins), not in the client. That plugin
-takes part in the client with `addContentHooks` of
-[Hooks.ts](https://github.com/RSPSApp/tsps/blob/main/client/content/Hooks.ts), and gives everything back
-with the function it returns:
+Implement custom rendering and controls in a [client plugin](https://github.com/RSPSApp/tsps-client-plugins).
+RuneLite attaches active plugins to [ClientPluginManager](https://github.com/RSPSApp/tsps/blob/main/client/game/plugins/ClientPluginManager.ts).
+Declare the optional hooks directly on the plugin. The manager stops calling them when the plugin stops.
 
 ```ts
-async startUp() { this.release = addContentHooks({ decks, transform, camera }); }
-async shutDown() { this.release(); }
+class LookoutPlugin extends Plugin {
+    cameraFollowTarget() {
+        return this.lookout;
+    }
+
+    private lookout?: { x: number; y: number; level: number };
+}
 ```
 
-| Hook | What it decides |
+| Hook | What it provides |
 | --- | --- |
-| `decks` | Which world entities are above the ground, and how high |
-| `transform` | How one actor aboard a deck is drawn, for their model and for what is at their feet |
-| `seated` | Which idle animations are of somebody who sits, so an action only moves their arms |
-| `shot` | Where a projectile leaves, by who fires it |
-| `camera` | What the camera follows instead of the player |
-| `view` | Which part of the world is loaded and shown, and what the minimap shows |
+| `raisedDecks` | World entities above the ground and their heights |
+| `actorTransform` | An actor's model and foot transforms on a deck |
+| `seatedPoses` | Seated animations and actions that move the whole body |
+| `changeProjectile` | Changes to a projectile before launch |
+| `cameraFollowTarget` | A target for the normal camera to follow |
+| `remoteView` | The scene and minimap to display |
+| `screenButton` | A clickable overlay region |
+| `widgetHint` | Tooltip lines for a widget |
 
-Several plugins can take part. Each keeps its own decks and actors, and the first one that asks for the
-camera or the view has it. `buttons.add` and `hints.add` in `client/content/` do the same for things on the
-screen that can be clicked, and for boxes at the mouse.
+Return `undefined` to let the next plugin supply a camera target, view or transform.
+Projectile changes run in plugin order. Each receives the previous result.
 
 A server plugin talks to its client plugin with `network:plugin-message` and `core.encodePluginMessage`.
 Make a world require it with its Plugin Hub ID in `world.json`:

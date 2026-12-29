@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { byNpcMove, npcMove } from "../content/ActorMove";
-import { addContentHooks } from "../content/Hooks";
+import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
 
 require.extensions[".glsl"] = (module, file) => { module.exports = fs.readFileSync(file, "utf8"); };
 for (const ext of [".png", ".jpg", ".webp"]) require.extensions[ext] = (module, file) => { module.exports = file; };
@@ -53,12 +53,14 @@ const pack = () => {
 const groups = () => [...byNpcMove(renderer, [0, 1, 2], (row) => row)].map(([move, rows]) => [move[12], rows]);
 
 const row = { owns: () => true, update: () => {}, at: (entity: number) => (entity === 7 ? { up: 5, over: 5, x: 0, z: 0, deckX: 0, deckY: 0 } : undefined), all: () => [] };
-const release = addContentHooks({ decks: row, transform: (_host, { index }) => (index === 0 ? { body: seat, feet: seat } : undefined) });
+const manager = new ClientPluginManager();
+renderer.osrsClient.clientPlugins = manager;
+manager.add({ raisedDecks: row, actorTransform: (_host, { index }) => (index === 0 ? { body: seat, feet: seat } : undefined) });
 assert.deepEqual(pack(), { "player 0": 102, "player 1": 100, "npc 0": 102, "npc 1": 100, "npc 2": 100 });
 assert.deepEqual([...drawn].sort((a, b) => a[0] - b[0]), [[10, 102], [11, 100], [20, 102], [21, 100], [22, 100], [23, 100]], "each graphic once, with its own actor, and not the one that starts later");
 // WebGL draws the NPCs that have the same move together.
 assert.deepEqual(groups(), [[102, [0]], [100, [1, 2]]]);
-release();
+manager.replace([]);
 assert.deepEqual(pack(), { "player 0": 100, "player 1": 100, "npc 0": 100, "npc 1": 100, "npc 2": 100 });
 assert.deepEqual(groups(), [[100, [0, 1, 2]]]);
 assert.equal(npcMove(renderer, 0), deck);

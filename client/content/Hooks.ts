@@ -1,6 +1,14 @@
-// The places where a client plugin can take part in how the game is drawn and played, without changing the client. A plugin asks for what it needs
-// with `addContentHooks` and gives it back with the function that it gets, in its `shutDown`. The renderers, the camera, clicks and shots ask this file.
-// It loads nothing else of the client, so all of those can use it. (docs/custom-content.md, "Client hooks")
+import type { WebGLOsrsRenderer } from "../render/WebGLOsrsRenderer";
+import type { WebGPURenderer } from "../render/webgpu/WebGPURenderer";
+import type { ClientPluginManager } from "../game/plugins/ClientPluginManager";
+import type { ProjectileLaunch } from "../common/projectiles/ProjectileLaunch";
+import type { ProjectileManager } from "../render/projectiles/ProjectileManager";
+
+export type SceneHost = WebGLOsrsRenderer | WebGPURenderer;
+
+// Some scene helpers run without a renderer, including during client startup.
+export const clientPlugins = (client = (globalThis as any).__osrsClient): ClientPluginManager | undefined =>
+    client?.clientPlugins;
 
 /** A player or an NPC, by its number in `playerEcs` or `npcEcs`. */
 export interface ActorRef {
@@ -45,7 +53,7 @@ export interface RaisedDecks {
     /** Whether a world entity with this configuration number (as the server sends it) is one of these. */
     owns(configId: number): boolean;
     /** Once for each picture, when every world entity has moved: works out where these are. */
-    update(host: any): void;
+    update(host: SceneHost): void;
     /** Where the world entity with this number is, when it is one of these. */
     at(entityIndex: number): RaisedDeck | undefined;
     all(): Iterable<RaisedDeck>;
@@ -69,7 +77,8 @@ export interface SeatedPoses {
  * `straight` in that place: it goes the shortest way from there, without a curve. Shots by and at somebody aboard leave and end where they are without this.
  */
 export type ShotStart = () => (Place & { straight?: boolean }) | undefined;
-export type ShotChange = (manager: any, shot: any) => any;
+type Shot = ProjectileLaunch & { start?: ShotStart };
+export type ShotChange = (manager: ProjectileManager, shot: Shot) => Shot;
 
 /**
  * What the camera follows instead of the player, in 1/128 tile. `up`: how many tiles higher than usual above the ground there. `exact`: it doesn't trail behind.
@@ -84,7 +93,7 @@ export interface CameraTarget {
     away?: boolean;
 }
 /** Asked for each picture, with the player that the camera follows and the deck they are on, or -1. Nothing: the camera follows them as always. */
-export type CameraFollow = (host: any, player: number | undefined, view: number) => CameraTarget | undefined;
+export type CameraFollow = (host: SceneHost, player: number | undefined, view: number) => CameraTarget | undefined;
 
 /** A dot on the minimap, in tiles. One that lies outside it is drawn at its edge, so it says which way to look. Colours go from 0 to 1. */
 export type MapMark = { x: number; y: number; colour: [number, number, number, number] };
@@ -96,41 +105,6 @@ export interface RemoteView {
     high?: boolean;
     /** What the minimap shows then. `at` is its middle (nothing: the player), and `press` gets a click on it instead of a walk. */
     minimap?: { at?: { x: number; y: number }; marks: MapMark[]; press(tileX: number, tileY: number): void };
-}
-
-/** All of it, each part by itself. */
-export interface ContentHooks {
-    decks?: RaisedDecks;
-    /** How this actor aboard a deck is drawn now. Nothing: it stands there. */
-    transform?: (host: any, actor: ActorRef) => ActorTransform | undefined;
-    seated?: SeatedPoses;
-    shot?: ShotChange;
-    /** The plugin that answers first has the camera, and so it is with the view: two plugins never both change it. */
-    camera?: CameraFollow;
-    view?: () => RemoteView | undefined;
-}
-
-const added = new Set<ContentHooks>();
-/** Takes part from now on, until the function that this gives is called. */
-export function addContentHooks(hooks: ContentHooks): () => void {
-    // Its own object, so the same hooks can be added twice and each goes by itself.
-    const own = { ...hooks };
-    added.add(own);
-    return () => { added.delete(own); };
-}
-/** Everyone's part of this kind, in the order in which they came. */
-export function hooksOf<K extends keyof ContentHooks>(kind: K): NonNullable<ContentHooks[K]>[] {
-    const found: NonNullable<ContentHooks[K]>[] = [];
-    for (const hooks of added) if (hooks[kind]) found.push(hooks[kind]!);
-    return found;
-}
-/** What the first one says that has an answer. */
-export function firstOf<K extends keyof ContentHooks, T>(kind: K, ask: (hook: NonNullable<ContentHooks[K]>) => T | undefined): T | undefined {
-    for (const hooks of added) {
-        const hook = hooks[kind], answer = hook && attempt(() => ask(hook));
-        if (answer) return answer;
-    }
-    return undefined;
 }
 
 const reported = new Set<string>();
@@ -150,14 +124,14 @@ export function attempt<T>(run: () => T): T | undefined {
 
 // ---- Decks ----
 
-export const isRaised = (configId: number): boolean => firstOf("decks", (row) => row.owns(configId)) ?? false;
+export const isRaised = (configId: number): boolean => clientPlugins()?.findDeck((row) => row.owns(configId)) ?? false;
 
 /** Where the raised deck with this number is, with what its plugin says of it. */
-export const raisedDeck = (entityIndex: number | undefined): { row: RaisedDecks; at: RaisedDeck } | undefined =>
-    entityIndex === undefined || entityIndex < 0 ? undefined : firstOf("decks", (row) => { const at = row.at(entityIndex); return at && { row, at }; });
+export const raisedDeck = (entityIndex: number | undefined, plugins = clientPlugins()): { row: RaisedDecks; at: RaisedDeck } | undefined =>
+    entityIndex === undefined || entityIndex < 0 ? undefined : plugins?.findDeck((row) => { const at = row.at(entityIndex); return at && { row, at }; });
 
 /** The one whose scene has this tile. */
-export const raisedDeckAt = (tileX: number, tileY: number): RaisedDeck | undefined => firstOf("decks", (row) => {
+export const raisedDeckAt = (tileX: number, tileY: number): RaisedDeck | undefined => clientPlugins()?.findDeck((row) => {
     for (const at of row.all()) if (tileX >= at.deckX && tileX < at.deckX + 104 && tileY >= at.deckY && tileY < at.deckY + 104) return at;
     return undefined;
 });
@@ -168,12 +142,12 @@ export const raisedDeckAt = (tileX: number, tileY: number): RaisedDeck | undefin
 export const deckOf = (client: any, { kind, index }: ActorRef): number => (kind === "player" ? client.playerEcs : client.npcEcs).getWorldViewId?.(index) ?? -1;
 
 /** How an actor aboard is drawn: the one place where the renderers, shots, clicks and the bars over heads get it. */
-export const transformOf = (host: any, actor: ActorRef): ActorTransform | undefined => firstOf("transform", (transform) => transform(host, actor));
+export const transformOf = (host: any, actor: ActorRef): ActorTransform | undefined => clientPlugins(host.osrsClient)?.actorTransform(host, actor);
 
 const STILL: Move = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 /** Who is on a raised deck: where that is, how they are drawn, and how far that lifts them. Nothing for everybody else. */
 export function aboardRaised(host: any, actor: ActorRef | undefined): { row: RaisedDecks; at: RaisedDeck; feet: Move; lift: number } | undefined {
-    const deck = actor && raisedDeck(deckOf(host.osrsClient, actor));
+    const deck = actor && raisedDeck(deckOf(host.osrsClient, actor), clientPlugins(host.osrsClient));
     if (!deck) return undefined;
     const feet = transformOf(host, actor)?.feet ?? STILL;
     return { ...deck, feet, lift: -feet[13] };
@@ -207,7 +181,7 @@ export function pointOf(host: any, npc: number, at: ArrayLike<number>): Place | 
     const client = host.osrsClient, actor: ActorRef = { kind: "npc", index: npc }, way = client.npcEcs.getRotation(npc) * Math.PI / 1024, feet = tileOf(client, actor), deck = deckOf(client, actor);
     const x = feet.x + at[0] * Math.cos(way) + at[2] * Math.sin(way), z = feet.z + at[2] * Math.cos(way) - at[0] * Math.sin(way);
     if (deck < 0) return { x, z, up: -host.sampleHeightAtExactPlane(feet.x, feet.z, client.npcEcs.getLevel(npc)) - at[1] };
-    const move = host.worldEntityAnimator?.getMovement(deck), raised = raisedDeck(deck);
+    const move = host.worldEntityAnimator?.getMovement(deck), raised = raisedDeck(deck, clientPlugins(client));
     return move && raised ? { x: move[0] * x + move[8] * z + move[12], z: move[2] * x + move[10] * z + move[14], up: raised.at.up - at[1] } : undefined;
 }
 
@@ -226,7 +200,7 @@ export const followedPlace = (): CameraTarget | undefined => followed;
 
 /** Runs `main`, the camera of this renderer, for what a plugin lets it follow. A target that the game itself gave the camera goes first. */
 export function follow(host: any, player: number | undefined, view: number, main: () => void): void {
-    const client = host.osrsClient, target = client.cameraTarget ? undefined : firstOf("camera", (camera) => camera(host, player, view));
+    const client = host.osrsClient, target = client.cameraTarget ? undefined : clientPlugins(client)?.cameraFollowTarget(host, player, view);
     followed = target;
     if (!target) return main();
     const height = client.camFollowHeight;

@@ -1,7 +1,8 @@
+import { ClientPluginManager, type ClientPlugin } from "../game/plugins/ClientPluginManager";
 import assert from "node:assert/strict";
 import { actorMove } from "../content/ActorMove";
 import { setCombatLevel, varbitForScript } from "../content/CombatLevel";
-import { addContentHooks, follow, followedPlace, isRaised, placeOf, raisedDeck, type ContentHooks } from "../content/Hooks";
+import { follow, followedPlace, isRaised, placeOf, raisedDeck } from "../content/Hooks";
 import { loadPluginContent } from "../content/PluginContent";
 import { addQuestRows } from "../content/Quests";
 import { seatedAction } from "../content/Seats";
@@ -13,7 +14,8 @@ import { VarManager } from "../rs/config/vartype/VarManager";
 
 // What the client makes of plugins' rows (client/content/).
 
-const client: any = ((globalThis as any).__osrsClient = {});
+const manager = new ClientPluginManager();
+const client: any = ((globalThis as any).__osrsClient = { clientPlugins: manager });
 
 // A quest has the number that the server gave it.
 {
@@ -33,7 +35,7 @@ const client: any = ((globalThis as any).__osrsClient = {});
     };
     client.seqTypeLoader = { load };
     assert.equal(seatedAction(ACTION, POSE, -1), ACTION, "nobody says that this is a seat");
-    const release = addContentHooks({ seated: { is: (pose) => pose === POSE } });
+    manager.add({ seatedPoses: { is: (pose) => pose === POSE } });
     const seated = seatedAction(ACTION, POSE, -1);
     assert.notEqual(seated, ACTION);
     assert.deepEqual([client.seqTypeLoader.load(seated).frameLengths, client.seqTypeLoader.load(seated).masks], [[2], [1]]);
@@ -41,7 +43,7 @@ const client: any = ((globalThis as any).__osrsClient = {});
     known = new Map();
     length = 5;
     assert.deepEqual(client.seqTypeLoader.load(seated).frameLengths, [5]);
-    release();
+    manager.replace([]);
     assert.equal(seatedAction(ACTION, POSE, -1), ACTION);
 }
 
@@ -99,6 +101,7 @@ function world() {
     moved[14] = 200;
     const actors = { getX: (i: number) => at[i][0] * 128, getY: (i: number) => at[i][1] * 128, getLevel: () => 0, getWorldViewId: (i: number) => at[i][2] };
     const osrsClient: any = {
+        clientPlugins: manager,
         playerEcs: { ...actors, getIndexForServerId: (id: number) => (id < at.length ? id : undefined) }, controlledPlayerServerId: 0,
         npcEcs: { ...actors, getMapId: () => 0, getRotation: () => 0, getEcsIdForServer: (id: number) => (id < 1 ? id : undefined) },
         camera: { viewMatrix: STILL }, camFollowHeight: 10,
@@ -106,19 +109,19 @@ function world() {
     return { osrsClient, worldEntityAnimator: { getTransform: () => moved, getMovement: () => moved }, sampleHeightAtExactPlane: () => 0 } as any;
 }
 const deck = (up: number) => ({ up, over: up, x: 0, z: 0, deckX: 0, deckY: 0 });
-const decks = (entity: number, up: number): ContentHooks["decks"] => ({ owns: (config) => config === entity * 100, update: () => {}, at: (index) => (index === entity ? deck(up) : undefined), all: () => [deck(up)] });
+const decks = (entity: number, up: number): ClientPlugin["raisedDecks"] => ({ owns: (config) => config === entity * 100, update: () => {}, at: (index) => (index === entity ? deck(up) : undefined), all: () => [deck(up)] });
 /** Player 0 sits a tile up and two tiles to the side. */
 const seat = [...STILL];
 seat[12] = 2;
 seat[13] = -1;
-const sits: ContentHooks["transform"] = (_host, { kind, index }) => (kind === "player" && index === 0 ? { body: seat, feet: seat } : undefined);
+const sits: ClientPlugin["actorTransform"] = (_host, { kind, index }) => (kind === "player" && index === 0 ? { body: seat, feet: seat } : undefined);
 const round = (move: ArrayLike<number> | undefined) => move && [move[12], move[13], move[14]].map((value) => Math.round(value * 100) / 100);
 
 // Two on one deck, one of them in a seat: each has the move of their own, for their model and for what is drawn on them.
 {
     const host = world(), player = (index: number) => ({ kind: "player" as const, index }), npc = { kind: "npc" as const, index: 0 };
     for (const point of ["body", "feet"] as const) assert.equal(actorMove(host, player(0), point), undefined, "without a plugin everybody has the move of the deck, as the renderer gives it");
-    const release = addContentHooks({ decks: decks(7, 5), transform: sits });
+    manager.add({ raisedDecks: decks(7, 5), actorTransform: sits });
     for (const point of ["body", "feet"] as const) {
         assert.deepEqual(round(actorMove(host, player(0), point)), [102, -1, 200]);
         assert.deepEqual(round(actorMove(host, player(1), point)), [100, 0, 200], "who isn't in the seat only has the move of the deck");
@@ -129,25 +132,25 @@ const round = (move: ArrayLike<number> | undefined) => move && [move[12], move[1
     assert.deepEqual(placeOf(host, player(0)), { x: 106.5, z: 204.5, up: 6 });
     assert.deepEqual(placeOf(host, player(1)), { x: 106.5, z: 204.5, up: 5 });
     // A shot leaves from who fires it, and from nobody else that is near.
-    const manager: any = { renderer: host, projectiles: new Map(), getGroundHeight: () => 0, resolveEndpointPosition: () => ({ x: 0, y: 0, ground: 0 }) };
-    const shot = (source: any, target: any) => prepareShot(manager, { projectileId: 1, sourceHeight: 0, endHeight: 0, source: { tileX: 1, tileY: 1, plane: 0, actor: source }, target: { tileX: 1, tileY: 1, plane: 0, actor: target } } as any).shot;
+    const projectileManager: any = { renderer: host, projectiles: new Map(), getGroundHeight: () => 0, resolveEndpointPosition: () => ({ x: 0, y: 0, ground: 0 }) };
+    const shot = (source: any, target: any) => prepareShot(projectileManager, { projectileId: 1, sourceHeight: 0, endHeight: 0, source: { tileX: 1, tileY: 1, plane: 0, actor: source }, target: { tileX: 1, tileY: 1, plane: 0, actor: target } } as any).shot;
     assert.deepEqual([shot({ kind: "player", serverId: 0 }, undefined)].map(({ source, sourceHeight }) => [source.tileX, source.tileY, sourceHeight]), [[106, 204, 6 * 128]]);
     assert.deepEqual([shot({ kind: "player", serverId: 3 }, { kind: "player", serverId: 1 })].map(({ source, endHeight }) => [source.tileX, endHeight]), [[1, 5 * 128]]);
     assert.equal(shot(undefined, undefined).source.tileX, 1, "nobody is guessed from the tile");
-    release();
+    manager.replace([]);
     assert.equal(actorMove(host, player(0), "body"), undefined);
     assert.equal(shot({ kind: "player", serverId: 0 }, undefined).source.tileX, 1);
 }
 
 // Two plugins, in either order: each has its own decks and seats, and the first that answers has the camera and the view until it goes.
 for (const order of [[0, 1], [1, 0]]) {
-    const host = world(), wants = [false, false], releases: (() => void)[] = [];
-    const plugins: ContentHooks[] = [0, 1].map((i) => ({
-        decks: decks(7 + i, 5 + i), camera: () => (wants[i] ? { x: i, y: i, level: 0, up: 2, away: true } : undefined),
-        view: () => (wants[i] ? { at: { x: 1000 * (i + 1), y: 1000 }, high: true, minimap: { marks: [], press: () => {} } } : undefined),
+    const host = world(), wants = [false, false];
+    const plugins: ClientPlugin[] = [0, 1].map((i) => ({
+        raisedDecks: decks(7 + i, 5 + i), cameraFollowTarget: () => (wants[i] ? { x: i, y: i, level: 0, up: 2, away: true } : undefined),
+        remoteView: () => (wants[i] ? { at: { x: 1000 * (i + 1), y: 1000 }, high: true, minimap: { marks: [], press: () => {} } } : undefined),
     }));
     const looks = () => { let height = 0; follow(host, 0, -1, () => { height = host.osrsClient.camFollowHeight; }); return [followedPlace()?.x, height]; };
-    for (const i of order) releases[i] = addContentHooks(plugins[i]);
+    manager.replace(order.map(i => plugins[i]));
     assert.deepEqual([raisedDeck(7)?.at.up, raisedDeck(8)?.at.up, raisedDeck(9), isRaised(700), isRaised(900)], [5, 6, undefined, true, false]);
     assert.deepEqual([looks(), viewCorner(), viewRange(25), keepsNpcs(), minimapView()], [[undefined, 10], undefined, 25, false, undefined]);
     wants[1] = true;
@@ -158,9 +161,9 @@ for (const order of [[0, 1], [1, 0]]) {
     host.osrsClient.cameraTarget = { x: 1, y: 1, level: 0 };
     assert.deepEqual(looks(), [undefined, 10]);
     host.osrsClient.cameraTarget = undefined;
-    releases[order[0]]();
+    manager.replace([plugins[order[1]]]);
     assert.deepEqual([looks()[0], raisedDeck(7 + order[0]), raisedDeck(7 + order[1])?.at.up], [order[1], undefined, 5 + order[1]]);
-    releases[order[1]]();
+    manager.replace([]);
     assert.deepEqual([looks(), viewCorner(), viewRange(25), keepsNpcs(), minimapView(), raisedDeck(7), raisedDeck(8)], [[undefined, 10], undefined, 25, false, undefined, undefined, undefined]);
 }
 
@@ -168,10 +171,11 @@ for (const order of [[0, 1], [1, 0]]) {
 {
     const error = console.error;
     console.error = () => {};
-    const releases = [addContentHooks({ camera: () => { throw new Error("broken"); } }), addContentHooks({ camera: () => ({ x: 9, y: 9, level: 0, away: true }) })], host = world();
+    const host = world();
+    manager.replace([{ cameraFollowTarget() { throw new Error("broken"); } }, { cameraFollowTarget: () => ({ x: 9, y: 9, level: 0, away: true }) }]);
     follow(host, 0, -1, () => {});
     assert.equal(followedPlace()?.x, 9);
-    releases.forEach((release) => release());
+    manager.replace([]);
     console.error = error;
 }
 

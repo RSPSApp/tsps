@@ -1,6 +1,6 @@
 import { Color } from "@runelite/awt/Color";
 import { GLGraphics2D } from "@runelite/client/ui/overlay/GLGraphics2D";
-import { attempt } from "./Hooks";
+import { clientPlugins } from "./Hooks";
 import { buttons } from "./Buttons";
 import { client, collectInputWidgetsAtPoint } from "./Game";
 import type { ClientPlugin, WidgetNode, WidgetOverlay, WidgetOverlayDrawContext } from "./Game";
@@ -27,20 +27,13 @@ function carried(item: number): number {
 
 /** The boxes at the mouse for the windows of plugins. */
 class Hints implements ClientPlugin {
-    private readonly rows: Hint[] = [];
-    /** Asks this too from now on, until the function that this gives is called. */
-    add(hint: Hint): () => void {
-        this.rows.push(hint);
-        return () => { this.rows.splice(this.rows.indexOf(hint) >>> 0, 1); };
-    }
-
     private box(): Box | undefined {
         const game = client(), mouse = buttons.pointer();
         if (!contentRevision() || !game?.widgetManager || game.menuOpen || !(mouse.x >= 0)) return undefined;
         for (const widget of collectInputWidgetsAtPoint(game.widgetManager, mouse.x, mouse.y)) {
             const extras = extrasOf(widget);
             if (extras?.needs) return { widget, needs: extras.needs };
-            const lines = extras?.hint ?? this.rows.map((ask) => attempt(() => ask(widget))).find((said) => said?.length);
+            const lines = extras?.hint ?? clientPlugins(game)?.widgetHint(widget);
             if (!lines) continue;
             // The box says it already: not also the name of its option at the mouse.
             (widget as any).suppressHoverText = true;

@@ -46,7 +46,7 @@ export class Orb implements ClientPlugin {
         return { x: Math.round(orb._absX + NEXT_X * scaleX), y: Math.round(orb._absY + (NEXT_Y + this.index * HEIGHT) * scaleY), scaleX, scaleY };
     }
 
-    readonly button: ScreenButton = {
+    readonly screenButton: ScreenButton = {
         area: () => (this.level() && !client()?.widgetManager?.isEffectivelyHidden?.(SPECIAL_ORB) ? this.drawn : undefined),
         press: () => sendChat(this.row()!.press),
     };
@@ -55,7 +55,7 @@ export class Orb implements ClientPlugin {
         movable: { name: `PluginOrb${this.index || ""}`, position: OverlayPosition.BELOW_MINIMAP, place: () => this.beside() },
         signature: () => {
             const now = this.level(), at = this.beside();
-            return now ? `${now.currentLevel}/${now.baseLevel}/${this.images}/${this.awake() ? 1 : 0}${buttons.look(this.button)}/${at?.x},${at?.y},${at?.scaleX}` : "";
+            return now ? `${now.currentLevel}/${now.baseLevel}/${this.images}/${this.awake() ? 1 : 0}${buttons.look(this.screenButton)}/${at?.x},${at?.y},${at?.scaleX}` : "";
         },
         draw: (context) => this.draw(context),
         menuEntries: () => {
@@ -68,7 +68,7 @@ export class Orb implements ClientPlugin {
     private draw(context: WidgetOverlayDrawContext) {
         const now = this.level(), row = this.row();
         if (!now || !row) return [];
-        const look = buttons.look(this.button), frame = context.sprite(look ? FRAME_OVER : FRAME), full = context.sprite(row.ball), icon = context.sprite(row.icon), empty = context.sprite(row.empty);
+        const look = buttons.look(this.screenButton), frame = context.sprite(look ? FRAME_OVER : FRAME), full = context.sprite(row.ball), icon = context.sprite(row.icon), empty = context.sprite(row.empty);
         // An image that is still loading makes the next check draw again.
         this.images = [frame, full, icon, empty].filter(Boolean).length;
         const at = context.place(this.widgetOverlay, WIDTH, HEIGHT);

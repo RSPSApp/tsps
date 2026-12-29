@@ -1,4 +1,5 @@
 import type { ClientPlugin } from "../game/plugins/ClientPluginManager";
+import { clientPlugins } from "./Hooks";
 import { getMousePos } from "../game/InputManager";
 
 // Things that are drawn as an overlay and that can be clicked.
@@ -23,15 +24,8 @@ const client = () => (globalThis as any).__osrsClient;
 
 /** The last one that was added is on top. */
 export class Buttons implements ClientPlugin {
-    private readonly rows: ScreenButton[] = [];
-    /** Listens to clicks on this from now on, until the function that this gives is called. */
-    add(button: ScreenButton): () => void {
-        this.rows.push(button);
-        return () => {
-            const at = this.rows.indexOf(button);
-            if (at >= 0) this.rows.splice(at, 1);
-            if (this.held === button) this.held = undefined;
-        };
+    private get rows(): readonly ScreenButton[] {
+        return clientPlugins()?.screenButtons() ?? [];
     }
     private mouse: Point = { x: -1, y: -1 };
     private held: ScreenButton | undefined;
@@ -51,7 +45,8 @@ export class Buttons implements ClientPlugin {
     };
 
     private at(point: Point): ScreenButton | undefined {
-        for (let i = this.rows.length - 1; i >= 0; i--) if (inside(this.rows[i].area(), point)) return this.rows[i];
+        const rows = this.rows;
+        for (let i = rows.length - 1; i >= 0; i--) if (inside(rows[i].area(), point)) return rows[i];
         return undefined;
     }
     /** "over" with the mouse on it, "down" while it is pressed. */
@@ -63,6 +58,7 @@ export class Buttons implements ClientPlugin {
     pointer = (): Point => this.mouse;
 
     private onInput(type: string, event: MouseEvent | KeyboardEvent): boolean {
+        if (this.held && !this.rows.includes(this.held)) this.held = undefined;
         if (type === "keyPressed") {
             if ((event as KeyboardEvent).key === "Escape") for (const button of this.rows) if (button.area()) button.pressElsewhere?.();
             return false;
@@ -87,7 +83,7 @@ export class Buttons implements ClientPlugin {
             return Boolean(held);
         }
         if (type !== "mousePressed") return Boolean(this.held);
-        for (const other of [...this.rows]) if (other !== button && other.area()) other.pressElsewhere?.();
+        for (const other of this.rows) if (other !== button && other.area()) other.pressElsewhere?.();
         if (!button || mouse.button !== 0) return false;
         this.held = button;
         button.press(this.mouse, mouse.shiftKey || mouse.ctrlKey || mouse.metaKey);

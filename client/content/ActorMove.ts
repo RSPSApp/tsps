@@ -10,7 +10,7 @@ export function actorMove(host: any, actor: ActorRef, point: ActorPoint): Float3
     const client = host.osrsClient, deck = deckOf(client, actor);
     if (deck < 0) return undefined;
     const animator = host.worldEntityAnimator, move = animator?.getTransform(deck), own = transformOf(host, actor);
-    if (!own) return raisedDeck(deck) ? move : undefined;
+    if (!own) return raisedDeck(deck, client.clientPlugins) ? move : undefined;
     const place = animator?.getMovement(deck), view = client.camera?.viewMatrix;
     if (!move || !place || !view) return undefined;
     const from = actor.kind === "player" ? client.playerEcs : undefined, npcs = client.npcEcs, map = from ? 0 : npcs.getMapId(actor.index);

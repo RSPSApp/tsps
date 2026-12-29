@@ -1,4 +1,4 @@
-import { firstOf, type RemoteView } from "./Hooks";
+import { clientPlugins, type RemoteView } from "./Hooks";
 
 // Looking at another part of the world (the `view` of Hooks.ts): what the client loads and draws then.
 
@@ -9,7 +9,7 @@ const MARGIN = 20;
 /** From high up more of the world is on the screen than the client draws on a slow machine: at least so many tiles then. */
 const RANGE = 40;
 
-const now = (): RemoteView | undefined => firstOf("view", (view) => view());
+const now = (): RemoteView | undefined => clientPlugins()?.remoteView();
 
 let corner: { x: number; y: number } | undefined;
 /** The corner of the part that has to be loaded, while somebody looks from afar. */

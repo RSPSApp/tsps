@@ -13,7 +13,6 @@ import { windows } from "./Windows";
 // Everything here waits for rows of installed plugins (PluginContent.ts) and does nothing without them.
 
 const orbs = Array.from({ length: ORBS }, (_, index) => new Orb(index));
-for (const { button } of orbs) buttons.add(button);
 
 /** "Interact" on your own follower can open at once. */
 function changeMenu(entries: SimpleMenuEntry[]): SimpleMenuEntry[] {

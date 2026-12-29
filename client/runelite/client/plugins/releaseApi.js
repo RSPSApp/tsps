@@ -12,7 +12,6 @@ export const releaseApi = {
     "common/world/WaterTextureIds": () => import("../../../common/world/WaterTextureIds"),
     "config/clientEnv": () => import("../../../config/clientEnv"),
     "content/Buttons": () => import("../../../content/Buttons"),
-    "content/Hints": () => import("../../../content/Hints"),
     "content/Hooks": () => import("../../../content/Hooks"),
     "content/widgets": () => import("../../../content/widgets"),
     "custom/archives/ArchivedDefinitionStore": () => import("../../../custom/archives/ArchivedDefinitionStore"),

@@ -1,6 +1,6 @@
 import type { ProjectileLaunch } from "../common/projectiles/ProjectileLaunch";
 import type { ProjectileManager } from "../render/projectiles/ProjectileManager";
-import { aboardRaised, attempt, hooksOf, placeOf, type ActorRef, type Place, type ShotStart } from "./Hooks";
+import { aboardRaised, attempt, clientPlugins, placeOf, type ActorRef, type Place, type ShotStart } from "./Hooks";
 
 // Shots at and by actors on raised decks, and shots that a plugin changes (Hooks.ts): until one leaves it stays with who shoots it, and until it lands its end stays with who is hit.
 
@@ -35,7 +35,7 @@ const straight = (from: Place, x: number, y: number, z: number) => Math.atan2(-f
 /** The shot as it has to leave now. `launched` is for after that, with its number. */
 export function prepareShot(manager: ProjectileManager, launch: ProjectileLaunch): { shot: ProjectileLaunch; launched?(id: number): void } {
     const host: any = manager.renderer, own = refOf(host.osrsClient, launch.source.actor);
-    const { start = () => placeOf(host, own, launch.sourceHeight / TILE), ...shot }: ProjectileLaunch & { start?: ShotStart } = hooksOf("shot").reduce((before, change) => attempt(() => change(manager, before)) ?? before, launch);
+    const { start = () => placeOf(host, own, launch.sourceHeight / TILE), ...shot }: ProjectileLaunch & { start?: ShotStart } = clientPlugins(host.osrsClient)?.changeProjectile(manager, launch) ?? launch;
     const target = shot.target.actor, endHeight = shot.endHeight, up = lift(host, target);
     shot.endHeight += up;
     const from = attempt(start);

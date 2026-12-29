@@ -1,6 +1,6 @@
 import { mat4 } from "gl-matrix";
 
-import { attempt, hooksOf, isRaised, npcsOn, raisedDeck } from "./Hooks";
+import { clientPlugins, isRaised, npcsOn, raisedDeck } from "./Hooks";
 
 // What stands on a raised deck (Hooks.ts) is drawn, from the first picture on. The crew of a boat is drawn in another way.
 
@@ -89,12 +89,9 @@ const HALF = 0.5;
 
 /** Once for each picture, when the boats have their place: lifts the raised decks. */
 export function liftDecks(host: any): void {
-    const decks = hooksOf("decks");
-    if (!decks.length) return;
-    attempt(() => showAboard(host));
-    for (const row of decks) attempt(() => row.update(host));
+    if (!clientPlugins(host.osrsClient)?.updateRaisedDecks(host, () => showAboard(host))) return;
     for (const [entity, overlay] of host.worldEntityOverlays) {
-        const deck = raisedDeck(entity), matrix = deck && host.worldEntityAnimator?.getMovement(entity);
+        const deck = raisedDeck(entity, host.osrsClient.clientPlugins), matrix = deck && host.worldEntityAnimator?.getMovement(entity);
         if (!matrix) continue;
         mat4.translate(matrix, matrix, [-HALF, 0, -HALF]);
         matrix[13] = -deck.at.up;

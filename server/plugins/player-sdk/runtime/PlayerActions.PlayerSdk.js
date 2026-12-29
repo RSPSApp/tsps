@@ -169,6 +169,8 @@ const TRIPS_ASKED_FOR = new Map([
   // The last two are his talk after X Marks the Spot, to a player he has not taken yet.
   ["Talk-to Veos", ["That's great, can you take me there please?", "Where's that?", "I'd like to travel to Port Piscarilius, please.", "Can you take me somewhere?"]],
   ["Talk-to Regulus Cento", ["Let's do it!"]],
+  // Outside The Old Nite in Ferox: it says no portal brings you back, then asks whether to go.
+  ["Enter Castle Wars portal", ["Yes"]],
 ]);
 // Fossil Island's rowboats ask where to; by where the row lands.
 const ROWED_TO = new Map([

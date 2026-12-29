@@ -92,6 +92,10 @@ function init(api) {
   Machinery.init(api);
   ORES = oresOf(core);
   BARS = barsOf(core);
+  // Bars needing coal smelt first, so iron ore with coal in the pot becomes steel.
+  // Take offers iron before steel (rev 242 e5f91789 t170), even though steel gets the coal first.
+  TAKE_ORDER = BARS.map((bar) => bar.barId);
+  BARS.sort((a, b) => usesCoal(b) - usesCoal(a));
 }
 
 /** The ores the belt takes. varbit: RuneLite VarbitID.BLAST_FURNACE_*; level: the bar the ore makes. */
@@ -116,12 +120,10 @@ function oresOf(core) {
 }
 
 /**
- * The bars it makes. Half the coal of a furnace, and iron never fails. Bars needing coal smelt first, so iron
- * ore with coal in the pot becomes steel.
+ * The bars it makes. Half the coal of a furnace, and iron never fails.
  */
 function barsOf(core) {
   const Items = core.ItemIdentifiers;
-  const usesCoal = (bar) => bar.ingredients.some(([id]) => id === Items.COAL) ? 1 : 0;
   const barVarbits = new Map([
     [Items.BRONZE_BAR, 941], [Items.IRON_BAR, 942], [Items.STEEL_BAR, 943], [Items.MITHRIL_BAR, 944],
     [Items.ADAMANTITE_BAR, 945], [Items.RUNITE_BAR, 946], [Items.GOLD_BAR, 947], [Items.SILVER_BAR, 948],
@@ -136,9 +138,6 @@ function barsOf(core) {
       varbit: barVarbits.get(recipe.barId),
       ingredients: recipe.ingredients.map(([id, amount]) => [id, id === Items.COAL ? amount / 2 : amount]),
     }));
-  // Take offers iron before steel (rev 242 e5f91789 t170), even though steel gets the coal first.
-  TAKE_ORDER = BARS.map((bar) => bar.barId);
-  BARS.sort((a, b) => usesCoal(b) - usesCoal(a));
 }
 
 function usesCoal(bar) {

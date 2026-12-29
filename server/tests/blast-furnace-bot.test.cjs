@@ -15,6 +15,10 @@ before(async () => {
   await boot();
   loadNpcDefinitions();
   const { PluginManager } = require("../dist/plugins/PluginManager");
+  // The dwarves work the furnace on a world tagged for it, as the default one is.
+  const world = PluginManager.getCoreApi().WorldDefinition;
+  const { hasGlobalWorldTag } = world;
+  world.hasGlobalWorldTag = (tag) => tag === "blast-furnace" || hasGlobalWorldTag(tag);
   for (const { id, name, x, y, level = 0, wanderRadius = 5 } of spawns) if (name === "Blast Furnace Foreman") PluginManager.spawnNpc({ id, x, y, z: level, wanderRadius }, "BlastFurnaceBot");
 });
 

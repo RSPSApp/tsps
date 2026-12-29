@@ -52,6 +52,12 @@ const FIELDS = {
   "Display info": "info",
 };
 const COLUMNS = ["from", "to", "menu", "id", ...Object.values(FIELDS)];
+/**
+ * The one tile the source keeps for every player's own house, with a jewellery box, a mounted glory and a wall of teleports in it. A
+ * house holds what its owner built, behind a portal, on no fixed tile: routed "through" it, a walk ended in the player's bare house.
+ */
+const PLAYER_HOUSE = "[1858,7051,0]";
+const throughHouse = (from, to) => [from, to].some((end) => JSON.stringify(end) === PLAYER_HOUSE);
 const VARBIT_NEEDS = /^\d+[=&<>]\d+(;\d+[=&<>]\d+)*$/;
 
 // Teleports that start anywhere and are cast, not clicked on the map: the standard, Ancient, Lunar and Arceuus spells and the home
@@ -157,6 +163,10 @@ function readTable(text, type, skipped) {
     const action = click(value("menuOption menuTarget objectID"));
     if (!from || !to || !action) {
       skipped.push(`${type}: ${line}`);
+      continue;
+    }
+    if (throughHouse(from, to)) {
+      skipped.push(`${type} (a player's own house): ${line}`);
       continue;
     }
     const row = [from, to, action.menu, action.id];
@@ -484,8 +494,8 @@ function main() {
   const count = Object.values(data.transports).reduce((sum, rows) => sum + rows.length, 0);
   fs.writeFileSync(OUT_FILE, format(data));
   console.log(`${count} transports from ${data.source.commit.slice(0, 9)} -> ${path.relative(SERVER, OUT_FILE)}`);
-  if (skipped.length) console.log(`skipped ${skipped.length} rows (no destination or click, or a cast the SDK cannot send):\n  ${skipped.join("\n  ")}`);
+  if (skipped.length) console.log(`skipped ${skipped.length} rows (no destination or click, a player's own house, or a cast the SDK cannot send):\n  ${skipped.join("\n  ")}`);
 }
 
 if (require.main === module) main();
-module.exports = { applyCorrections, generate, format, readTeleports };
+module.exports = { applyCorrections, generate, format, readTable, readTeleports };

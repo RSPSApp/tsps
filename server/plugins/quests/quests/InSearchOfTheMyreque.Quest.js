@@ -509,6 +509,19 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
       if (stage < STAGE_ANSWERED_QUESTIONS) return "convincing-curpile-fyod-talking-to-curpile-fyod-again-before-convincing-him";
       return "convincing-curpile-fyod-talking-to-curpile-fyod-again-after-convincing-him";
     }
+    // After In Aid (and Darkness for Polmafi) the members talk from their own pages'
+    // after-finishing variants, not the In Search after-completion fallback.
+    if (npcId === NpcIdentifiers.RADIGAD_PONFIT && stage >= STAGE_COMPLETE && questComplete(player, "in_aid_of_the_myreque")) {
+      return { page: "Radigad Ponfit", variant: "standard-dialogue-after-finishing-in-aid-of-the-myreque" };
+    }
+    if (npcId === NpcIdentifiers.POLMAFI_FERDYGRIS && stage >= STAGE_COMPLETE) {
+      if (questComplete(player, "darkness_of_hallowvale")) {
+        return { page: "Polmafi Ferdygris", variant: "standard-dialogue-after-finishing-darkness-of-hallowvale" };
+      }
+      if (questComplete(player, "in_aid_of_the_myreque")) {
+        return { page: "Polmafi Ferdygris", variant: "standard-dialogue-after-finishing-in-aid-of-the-myreque" };
+      }
+    }
     const member = MEMBERS.get(npcId);
     if (member) {
       if (stage >= STAGE_KILLED_HELLHOUND && stage < STAGE_COMPLETE) return member.after;

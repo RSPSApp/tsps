@@ -79,6 +79,22 @@ into their `_open` locs: the right leaf turns one step clockwise and the left le
 anticlockwise, as recorded. The red set has no recording. It shares model 30746 and the ID layout of
 the other three, so the plugin treats it the same way.
 
+## Posh doors
+
+The posh doors (`poshdoor` 1540 and `poshdoor_reverse` 46863) open with
+`nicedoor_open` (81) as the opener's private synth, on the tick the leaf
+swaps, instead of the generic `door_open` (62).
+
+| Cache door family | Where | Recordings |
+| --- | --- | --- |
+| `poshdoor` (1540) / `poshdooropen` (1541) | 2524,3495 | Submission 20261018 (rev 241): click t198, swap to `poshdooropen` at 2525,3495 rotation 3 and synth 81 on t200 |
+| `poshdoor_reverse` (46863) / `poshdooropen_reverse` (46864) | 2570,3271 | Recording 1694 (rev 226): click t6703, swap on the same tile to rotation 1 and synth 81 on t6704 |
+
+No player-made Close of either door is recorded, so both keep the generic
+door close (60). The shared door plugin lists both in `DOOR_CLICK_SOUNDS`
+with only an open sound, and `server/tests/double-door-sounds.test.cjs`
+checks the pair through the door plugin.
+
 ## Varrock's wooden doors
 
 `fai_varrock_castle_door` (11773), the door of Draul Leptoc's house and other Varrock buildings, opens

@@ -196,6 +196,12 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // Draul Leptoc's house in Varrock opens with big_wooden_door_open 44 (rsprox: 129 of 132 attempts, 42 recordings) and
     // closes with big_wooden_door_close 43 (Romeo & Juliet capture tick 2236).
     [core.CacheDefinitions.getLocId("fai_varrock_castle_door"), { open: new Sound(44, 1, 0, 0), close: new Sound(43, 1, 0, 0) }],
+    // The posh doors swing with nicedoor_open (81) when opened: poshdoor (1540) at 2524,3495
+    // (20261018 scrubbed capture, clicks t198, swap and synth t200) and poshdoor_reverse (46863)
+    // at 2570,3271 (rsprox 1694, click t6703, swap and synth t6704). No player-made Close is
+    // recorded for either, so close keeps the generic door sound.
+    [core.CacheDefinitions.getLocId("poshdoor"), { open: new Sound(81, 1, 0, 0) }],
+    [core.CacheDefinitions.getLocId("poshdoor_reverse"), { open: new Sound(81, 1, 0, 0) }],
     // Rellekka's cloth doors part with curtain_open 59 (local 1002313 ticks 86, 92, 2355, 3510) and
     // close with the same synth (local 1001646 tick 1425).
     [core.CacheDefinitions.getLocId("viking_fur_door"), { open: new Sound(59, 1, 0, 0), close: new Sound(59, 1, 0, 0) }],

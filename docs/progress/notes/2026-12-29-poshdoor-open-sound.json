@@ -1,0 +1,42 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-29, branch fix/poshdoor-open-sound: the posh doors (poshdoor 1540 and poshdoor_reverse 46863) open with nicedoor_open (81) on the swap tick instead of the generic door_open (62) — submission 20261018 (rev 241, world 662) click t198 at 2524,3495, swap and synth 81 t200; recording 1694 (rev 226, world 367) click t6703 at 2570,3271, swap and synth 81 t6704. No player-made Close of either door is recorded, so close keeps the generic sound (60). Verified by server/tests/double-door-sounds.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/Doors.plugin.js",
+    "docs/door-sounds.md",
+    "server/tests/double-door-sounds.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "226/1694",
+            "visibility": "local",
+            "revision": 226,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "poshdoor_reverse (46863) at 2570,3271: Open click t6703, the leaf swaps to poshdoor_reverse_open (46864) on the same tile rotation 1 with synth 81 on t6704."
+            ]
+          },
+          {
+            "id": "241/20261018",
+            "visibility": "local",
+            "revision": 241,
+            "captureDate": null,
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "poshdoor (1540) at 2524,3495: Open click t198, the leaf swaps to poshdooropen (1541) at 2525,3495 rotation 3 with synth 81 on t200."
+            ]
+          }
+        ],
+        "notes": "Both posh door families open with nicedoor_open (81) as the opener's private synth; close is unrecorded and keeps the generic door close (60)."
+      }
+    ]
+  }
+}

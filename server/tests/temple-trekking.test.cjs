@@ -143,6 +143,46 @@ test('each undead lumberjack has a 25% outfit-piece chance, capped at one per en
   assert.equal(capped.drops.some((d) => outfitIds.includes(d.itemId)), false, 'no second piece in one encounter');
 });
 
+test('poison or venom on one boat part afflicts every other living part', () => {
+  const Boat = require('../plugins/minigames/templetrekking/Boat.TempleTrekking');
+  const applied = [];
+  Common.init({
+    core: { CombatFactory: { poisonEntity: (target, severity, orb) => applied.push([target, severity, orb]) } },
+    emitCustomEvent() {},
+  });
+  const part = (name, { poisoned = false, venomed = false, severity = 0, alive = true } = {}) => ({
+    name, isRegistered: () => alive, getHitpoints: () => (alive ? 50 : 0),
+    isPoisoned: () => poisoned, isVenomed: () => venomed, getPoisonDamage: () => severity,
+  });
+  const setup = (head, tentacles) => {
+    const trek = { room: { key: 'boat', state: { head, tentacles: new Set(tentacles) } } };
+    for (const p of [head, ...tentacles]) p.__templeTrek = trek;
+    return trek;
+  };
+  // Poisoned tentacle: spreads its severity to the head and the other tentacle, skipping the already-poisoned and the dead.
+  const head = part('head');
+  const sick = part('sick', { poisoned: true, severity: 30 });
+  const well = part('well');
+  const already = part('already', { poisoned: true, severity: 10 });
+  const dead = part('dead', { alive: false });
+  setup(head, [sick, well, already, dead]);
+  Boat._test.spreadPoison({ target: sick });
+  assert.deepEqual(applied, [[head, 30, 1], [well, 30, 1]], 'ordinary poison spreads at the same severity');
+  // Venomed head: spreads as venom (orb type 2) at its damage value.
+  applied.length = 0;
+  const hotHead = part('hotHead', { poisoned: true, venomed: true, severity: 12 });
+  const t1 = part('t1'), t2 = part('t2');
+  setup(hotHead, [t1, t2]);
+  Boat._test.spreadPoison({ target: hotHead });
+  assert.deepEqual(applied, [[t1, 12, 2], [t2, 12, 2]], 'venom spreads as venom');
+  // An unpoisoned hit spreads nothing.
+  applied.length = 0;
+  const clean = part('clean');
+  setup(clean, [part('other')]);
+  Boat._test.spreadPoison({ target: clean });
+  assert.deepEqual(applied, [], 'no poison, no spread');
+});
+
 test('each follower is on the side its direction starts from, with a token per route', () => {
   for (const direction of ['temple', 'ramble']) {
     const followers = Common.data.followers.filter((entry) => entry.direction === direction);

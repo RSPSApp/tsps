@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Temple Trekking",
+  "note": "2026-12-29: poison or venom on one part of the route-3 boat creature now afflicts every other living part (head and tentacles take the same dose; venom spreads as venom), via the hit-resolved hook applying the engine's poisonEntity at the source part's severity. The boat-poison aspect is now wiki-verified. Verified by server/tests/temple-trekking.test.cjs (poison spreads at equal severity skipping already-poisoned and dead parts; venom spreads as venom; clean hits spread nothing); revert-checked. Wiki-verified (Temple Trekking Events: \"If the player poisons or envenoms one part of the monster, all of them become afflicted\"); no RSProx capture of the spread.",
+  "implementedIn": [
+    "server/plugins/minigames/templetrekking/Boat.TempleTrekking.js",
+    "server/tests/temple-trekking.test.cjs"
+  ]
+}

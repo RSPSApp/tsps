@@ -53,6 +53,7 @@ function createPlayer() {
     sendConfig: (id, value) => { log.push(`varp ${id}=${value}`); return sender; },
     sendVarbit: (id, value) => { log.push(`varbit ${id}=${value}`); return sender; },
     sendInterface: (id) => { interfaceId = id; log.push(`open ${id}`); return sender; },
+    sendString() {},
     sendSubInterface: (_uid, group, _type, options) => {
       log.push(`overlay ${group} fade ${options.postScripts[0].args[1] === 255 ? "out" : "in"}`);
       return sender;

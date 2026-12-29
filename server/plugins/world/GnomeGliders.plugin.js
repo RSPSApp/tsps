@@ -33,6 +33,7 @@ const BUSY_VARBIT = 12393;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY = 174;
 const FADE_SCRIPT = 948;
+const FADE_MESSAGE = (FADE_OVERLAY << 16) | 4;
 /** The captured fade: colour 1512708 over 20 client cycles. */
 const FADE_COLOUR = 1512708;
 const FADE_CYCLES = 20;
@@ -96,11 +97,14 @@ function originOf(npc, name) {
     Math.abs(destination.location.getY() - at.getY()) <= PILOT_RANGE) ?? null;
 }
 
-function fade(player, out) {
+function fade(player, out, scope, quick) {
   const args = out ? [FADE_COLOUR, 255, FADE_COLOUR, 0, FADE_CYCLES] : [FADE_COLOUR, 0, FADE_COLOUR, 255, FADE_CYCLES];
-  player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, {
+  const sender = player.getPacketSender();
+  sender.sendString("", FADE_MESSAGE);
+  sender.sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, {
     postScripts: [{ scriptId: FADE_SCRIPT, args }],
   });
+  api.emitCustomEvent("boss-hud:reset", { player, scope, clearValues: out && !quick });
 }
 
 class SetBusyTask extends Task {
@@ -140,7 +144,7 @@ class FlightTask extends Task {
     } else if (this.elapsed === 3) {
       sender.sendVarbit(PREVIOUS_DESTINATION_VARBIT, to.index);
       player.setAttribute(PREVIOUS_ATTRIBUTE, to.index);
-      fade(player, false);
+      fade(player, false, this.hud);
     } else if (this.elapsed === 4) {
       this.close(true);
     }
@@ -183,8 +187,10 @@ function fly(player, from, to, quick) {
   const sender = player.getPacketSender();
   sender.sendConfig(PILOT_JOURNEY_VARP, (from.index << 14) | to.index);
   if (quick) sender.sendInterface(GLIDER_MAP);
-  fade(player, true);
-  TaskManager.submit(new FlightTask(player, from, to, quick));
+  const flight = new FlightTask(player, from, to, quick);
+  flight.hud = {};
+  fade(player, true, flight.hud, quick);
+  TaskManager.submit(flight);
 }
 
 function openMap(event) {

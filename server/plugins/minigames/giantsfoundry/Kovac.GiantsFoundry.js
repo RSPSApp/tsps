@@ -169,18 +169,35 @@ function clearPreform(player, preserveQuality = false) {
   clearCommission(player);
 }
 
-function handOver(player) {
+function validHandIn(player) {
+  const [first, second] = words(player);
+  const q = Shared.get(player, Shared.VARBIT.PREFORM_QUALITY);
+  return Number.isInteger(q) && q >= 0 && q <= 199 &&
+    PAIRS.some(([a, b]) => a === first && b === second);
+}
+
+function handOver(player, swordInHand) {
+  const weapon = player.getEquipment().get(Shared.core().Equipment.WEAPON_SLOT);
+  if (weapon !== swordInHand.weapon || !Shared.wornPreform(player) || weapon.getAmount() !== 1 ||
+      !validHandIn(player) || words(player).some((word, i) => word !== swordInHand.words[i]) ||
+      Shared.field(player, COMMISSION_STARTED) !== swordInHand.started ||
+      Shared.get(player, Shared.VARBIT.PREFORM_STORED) ||
+      Shared.get(player, Shared.VARBIT.PREFORM_QUALITY) !== swordInHand.quality ||
+      (swordInHand.quality > 0 && Shared.get(player, Shared.VARBIT.COMPLETION) < MAX_COMPLETION)) {
+    player.getDialogueManager().reset();
+    return;
+  }
   const quality = Shared.get(player, Shared.VARBIT.PREFORM_QUALITY);
   const ruined = quality <= 0;
   const started = Number(Shared.field(player, COMMISSION_STARTED, Date.now()));
   const ms = Date.now() - started;
   const xp = ruined ? RUINED_REWARD.xp : swordXp(quality);
   const coins = ruined ? RUINED_REWARD.coins : xp * 2;
+  clearPreform(player);
   pay(player, coins);
   const award = { player, minigame: "giants-foundry", points: quality };
   Shared.api().emitCustomEvent("minigame:points", award);
   Shared.setReputation(player, Shared.reputation(player) + award.points);
-  clearPreform(player);
   Shared.addXp(player, "SMITHING", xp);
   player.setRunEnergy(Math.min(100, player.getRunEnergy() + RUN_ENERGY_BACK));
   player.getPacketSender().sendRunStatus?.();
@@ -224,13 +241,19 @@ function handIn({ player }) {
     Shared.kovacSays(player, `You no sword to hand over. Kovac give commission already. Go make me ${style(player)} sword.`);
     return;
   }
+  if (!validHandIn(player)) return;
   const ruined = Shared.get(player, Shared.VARBIT.PREFORM_QUALITY) <= 0;
   if (!ruined && Shared.get(player, Shared.VARBIT.COMPLETION) < MAX_COMPLETION) {
     Shared.kovacSays(player, "Hmm... sword not finished yet. Keep working.", null, ONE_ROW_HEAD);
     return;
   }
-  if (ruined) Shared.kovacSays(player, "Sword no good. Give it here.", () => handOver(player));
-  else Shared.kovacSays(player, "Hmm... sword look good. Hand over.", () => handOver(player), ONE_ROW_HEAD);
+  const swordInHand = {
+    weapon: player.getEquipment().get(Shared.core().Equipment.WEAPON_SLOT),
+    words: words(player), started: Shared.field(player, COMMISSION_STARTED),
+    quality: Shared.get(player, Shared.VARBIT.PREFORM_QUALITY),
+  };
+  if (ruined) Shared.kovacSays(player, "Sword no good. Give it here.", () => handOver(player, swordInHand));
+  else Shared.kovacSays(player, "Hmm... sword look good. Hand over.", () => handOver(player, swordInHand), ONE_ROW_HEAD);
 }
 
 function swordCount(request) {

@@ -48,6 +48,14 @@ blue player's round:
 - Ours: a new click on the hopper starts again a tick later, so clicking pours faster than waiting.
 - Ours: walking away or another click ends the pouring, and the other team's hopper takes no ingredient and says nothing.
 
+## Bottles
+
+- A bottle takes 63 ticks (38 seconds on the Wiki; rsprox recording 1849 ticks 2003-2066). It starts on the tick the last thing
+  it needs goes in, a log in the recording.
+- After a bottle, the next one starts by itself about 34 seconds later (58 ticks). An ingredient or a log starts it at once
+  (Wiki), also while the last bottle is still on the belt. Lighting a boiler does not, as the Wiki names only those two.
+- A bottle nobody takes breaks when the next one arrives, or after about 34 seconds when none is brewing (Wiki).
+
 ## Brewin' guides
 
 Eight guides lie around the minigame, six by the lobby and two in the arena. They are display copies (item 8990): the

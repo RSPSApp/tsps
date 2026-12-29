@@ -88,6 +88,7 @@ class Game {
     const state = this.stateOf(team);
     state.hoppers[kind] += amount;
     this.addContribution(player, amount);
+    this.startBrew(team);
     return true;
   }
 
@@ -100,6 +101,7 @@ class Game {
       return true;
     }
     boiler.logs = Math.min(Common.MAX_BOILER_LOGS, boiler.logs + amount);
+    this.startBrew(team);
     return true;
   }
 
@@ -157,9 +159,21 @@ class Game {
 
   canBrew(team) {
     const state = this.stateOf(team);
-    if (state.brewing > 0 || state.cooldown > 0 || state.bottle) return false;
+    if (state.brewing > 0) return false;
     if (!state.boilers.every((boiler) => boiler.lit && boiler.logs >= Common.MIN_BOILER_LOGS)) return false;
     return Object.entries(Common.BREW_REQUIRED).every(([kind, needed]) => state.hoppers[kind] >= needed);
+  }
+
+  /**
+   * Start the next bottle if everything is there. An ingredient or a log does this at once (rsprox 1849: the last log and
+   * the brew both at tick 2003), also while the last bottle still lies on the belt; otherwise it waits out the cooldown (Wiki).
+   */
+  startBrew(team) {
+    if (!this.canBrew(team)) return;
+    this.consumeForBrew(team);
+    const state = this.stateOf(team);
+    state.brewing = Common.BREW_TICKS;
+    state.cooldown = 0;
   }
 
   consumeForBrew(team) {
@@ -170,13 +184,23 @@ class Game {
   completeBrew(team) {
     const state = this.stateOf(team);
     const owner = [...this.members[team]][0];
+    this.breakBottle(state);
     if (!owner) return;
     const [x, y, z] = Common.BASE[team].conveyor;
     const ground = Common.core.ItemOnGroundManager.registerLocation(
       owner, new Common.core.Item(itemIds().rum, 1), new Common.core.Location(x, y, z),
-      owner.getPrivateArea?.() ?? null, { public: true, despawnDelay: Common.BOTTLE_LIFETIME });
+      owner.getPrivateArea?.() ?? null, { public: true, despawnDelay: Common.GAME_TICKS }); // tick() breaks it
     if (ground) this.ground.add(ground);
     state.bottle = ground;
+    state.bottleAge = 0;
+  }
+
+  /** The bottle on the belt is gone: packed, or broken by the next one or by lying too long. */
+  breakBottle(state) {
+    if (!state.bottle) return;
+    try { Common.core.ItemOnGroundManager.deregister(state.bottle); } catch { /* already gone */ }
+    this.ground.delete(state.bottle);
+    state.bottle = null;
     state.bottleAge = 0;
   }
 
@@ -189,10 +213,7 @@ class Game {
     if (this.contributed(player) <= 0) {
       return false;
     }
-    try { Common.core.ItemOnGroundManager.deregister(state.bottle); } catch { /* already gone */ }
-    this.ground.delete(state.bottle);
-    state.bottle = null;
-    state.bottleAge = 0;
+    this.breakBottle(state);
     state.score++;
     return true;
   }
@@ -248,18 +269,7 @@ class Game {
         boiler.logs--;
         if (boiler.logs === 0) boiler.lit = false;
       }
-      if (state.bottle) {
-        state.bottleAge++;
-        if (state.bottleAge > Common.BOTTLE_LIFETIME) {
-          if (state.bottle) {
-            try { Common.core.ItemOnGroundManager.deregister(state.bottle); } catch { /* gone */ }
-            this.ground.delete(state.bottle);
-          }
-          state.bottle = null;
-          state.bottleAge = 0;
-          state.cooldown = 0;
-        }
-      }
+      if (state.bottle) state.bottleAge++;
       if (state.brewing > 0) {
         state.brewing--;
         if (state.brewing === 0) {
@@ -268,10 +278,11 @@ class Game {
         }
       } else if (state.cooldown > 0) {
         state.cooldown--;
-      } else if (this.canBrew(team)) {
-        this.consumeForBrew(team);
-        state.brewing = Common.BREW_TICKS;
+      } else {
+        this.startBrew(team);
       }
+      // While the next bottle brews this one waits for it, and breaks when it arrives (Wiki).
+      if (state.bottleAge > Common.BOTTLE_LIFETIME && state.brewing === 0) this.breakBottle(state);
     }
 
     for (const entry of this.monkeys.values()) {

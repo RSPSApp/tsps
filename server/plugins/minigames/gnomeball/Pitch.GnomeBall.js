@@ -162,6 +162,7 @@ function sessionHoldingBall(npc) {
 }
 
 function clearNpcBall(session) {
+  delete session.pass;
   session.passTask?.stop();
   delete session.passTask;
   session.ballHolder?.setNpcTransformationId(-1);
@@ -373,7 +374,7 @@ function passToWinger({ player, npc }) {
     player.sendMessage("Talk to the gnome ball referee first.");
     return true;
   }
-  if (!isCarrying(player)) {
+  if (!isCarryingGameBall(player)) {
     player.sendMessage("You need a gnome ball to pass.");
     return true;
   }
@@ -388,20 +389,22 @@ function passToWinger({ player, npc }) {
   clearCarriedBall(player);
   player.sendMessage("You pass the ball to the gnome winger.");
   const travelTicks = throwBall(player, npc.getLocation(), npc);
-  const canReturn = () => sessions.get(player) === session && !isCarrying(player) && inPitch(player);
+  const present = staying(player);
+  const canReturn = () => {
+    if (sessions.get(player) !== session || session.pass !== pass) return false;
+    if (present() && player.isRegistered?.() !== false && inPitch(player)
+      && player.getForceMovement?.() == null && !player.getUpdateFlag().flagged?.(core.Flag.FORCED_MOVEMENT)
+      && player.getEquipment().getSlot(core.Equipment.WEAPON_SLOT) < 0) return true;
+    clearNpcBall(session);
+    return false;
+  };
+  const pass = {};
+  session.pass = pass;
   session.passTask = later(travelTicks, () => {
-    if (!canReturn()) {
-      clearNpcBall(session);
-      return;
-    }
     npc.setNpcTransformationId(core.NpcIdentifiers.GNOME_WINGER_2);
     npc.setPositionToFace(player.getLocation());
     npc.performAnimation(new core.Animation(WINGER_CATCH_ANIMATION));
     session.passTask = later(WINGER_RETURN_TICKS, () => {
-      if (!canReturn()) {
-        clearNpcBall(session);
-        return;
-      }
       const from = npc.getLocation();
       const to = player.getLocation();
       const flight = 41 + 5 * Math.max(1, from.getDistance(to));
@@ -411,15 +414,28 @@ function passToWinger({ player, npc }) {
       delete session.ballHolder;
       player.getPacketSender().sendProjectile(from, to, 0, flight, BALL_PROJECTILE, BALL_THROW_HEIGHT, BALL_THROW_HEIGHT, player, 41, 15, 11);
       session.passTask = later(Math.ceil(flight / 30), () => {
-        if (!canReturn()) return;
         delete session.passTask;
+        delete session.pass;
         player.performAnimation(new core.Animation(PLAYER.CATCH));
         equipBall(player);
         player.sendMessage("The gnome winger passes the ball back to you.");
-      });
-    });
-  });
+      }, canReturn);
+    }, canReturn);
+  }, canReturn);
   return true;
+}
+
+function checkPassWeapon({ player }) {
+  const session = sessions.get(player);
+  if (session?.pass && player.getEquipment().getSlot(core.Equipment.WEAPON_SLOT) >= 0) clearNpcBall(session);
+}
+
+function settleGame(player) {
+  const session = sessions.get(player);
+  if (!session) return;
+  delete session.shot;
+  if (session.pass) clearNpcBall(session);
+  if (session.ownBall) endSession(player);
 }
 
 /** Tackle knocks a baller down; a held ball changes hands, with no XP or score. */
@@ -598,12 +614,8 @@ function attach(pluginApi) {
   api.onPlayerLogout(endOnLogout);
   api.onPlayerDisconnect(endOnLogout);
   // A game with the player's own ball ends, or the next login would take it for the referee's.
-  settleAtShutdown(api, (player) => {
-    const session = sessions.get(player);
-    if (!session) return;
-    delete session.shot;
-    if (session.ownBall) endSession(player);
-  });
+  api.onCustomEvent("equipment:changed", checkPassWeapon);
+  settleAtShutdown(api, settleGame);
   api.onPlayerDeath(endOnDeath);
   api.onPlayerLogin(login);
 }

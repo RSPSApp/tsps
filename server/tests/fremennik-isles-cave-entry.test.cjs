@@ -347,6 +347,15 @@ test("once the quest is complete the caved-in cave mouth refuses entry (rsprox 3
   assert.ok(messages.includes("The caves appear to have caved in after your great troll battle. You cannot get in!"), messages.join(" / "));
 });
 
+test("once the quest is complete the western trapdoor leads into the caves (rsprox 3026 t1682-t1690)", (t) => {
+  core.RegionManager.loadMapFiles(2316, 3894);
+  const f = actor(t, { stage: COMPLETE, kills: 10, at: [2316, 3894, 0] });
+  click(f, [21585, 2316, 3894]);
+  tick(4);
+  assert.deepEqual(f.at(), [2420, 10279, 1]);
+  assert.equal(f.inScene(), false);
+});
+
 test("having seen it is saved, and so is the way out of a scene the server stopped in", (t) => {
   const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
   const reload = (from) => {

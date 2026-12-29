@@ -138,6 +138,10 @@ test("a player who never prayed at the shrine gets back through the portal on fo
     h.PM.emitObjectInteraction(event);
     assert.equal(event.handled, true, `stage ${stage}`);
     assert.equal(f.player.getAttribute(`${Q}castle-shrine-prayed`), true, `stage ${stage}`);
+    assert.equal(h.shown(f)?.text,
+      "You pray to the odd shrine, and a strange sensation washes over you. You feel that your Drakan's Medallion can now bring you back here.",
+      `stage ${stage}: the recorded mesbox, not a plain message`);
+    assert.equal(f.player.getPacketSender().getVarbit(15470), 1, `stage ${stage}`);
   }
 });
 

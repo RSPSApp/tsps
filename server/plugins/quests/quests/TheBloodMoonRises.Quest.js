@@ -4133,7 +4133,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     if (!player.getAttribute(CASTLE_SHRINE_ATTRIBUTE)) {
       player.setAttribute(CASTLE_SHRINE_ATTRIBUTE, true);
       player.getPacketSender().sendVarbit(CASTLE_SHRINE_VARBIT, 1);
-      player.sendMessage("You pray at the vampyric shrine. Drakan's medallion can now return you to Castle Drakan.");
+      boxes.box(player, "You pray to the odd shrine, and a strange sensation washes over you. You feel that your Drakan's Medallion can now bring you back here."); // Blood_moon_rises_p1 t3303
     }
     return true;
   }

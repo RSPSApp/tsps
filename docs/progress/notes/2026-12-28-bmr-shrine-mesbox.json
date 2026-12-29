@@ -1,0 +1,29 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-28, branch fix/bmr-shrine-mesbox: praying at the Castle Drakan shrine now shows the recorded mesbox (\"You pray to the odd shrine, and a strange sensation washes over you. You feel that your Drakan's Medallion can now bring you back here.\", Blood_moon_rises_p1 tick 3303) instead of an invented plain message; the one-time attribute and varbit 15470 are unchanged. Verified by server/tests/castle-drakan-portal.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheBloodMoonRises.Quest.js",
+    "server/tests/castle-drakan-portal.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "unnumbered-local:blood-moon-rises-p1",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": null,
+            "worldActivity": "world 425, no named activity",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Praying at the odd shrine shows the mesbox 'You pray to the odd shrine, and a strange sensation washes over you. You feel that your Drakan's Medallion can now bring you back here.' (tick 3303)."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

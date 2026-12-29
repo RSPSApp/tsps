@@ -543,6 +543,7 @@ export class WebGPUActors {
             this.packMapProjectiles(state, map);
             if (!flattened) this.packMapWorldGfx(state, map);
             this.packMapAttachedGfx(state, map);
+            if (deck && !flattened) this.packDeckAttachedGfx(state, map);
             this.frameMaps.push(state);
             cosmeticMaps.set(getMapSquareId(map.mapX, map.mapY), map);
         }
@@ -1388,7 +1389,7 @@ export class WebGPUActors {
             for (const entry of entries) {
                 const dataIndex = state.npcByEcsId.get(entry.ecsId);
                 if (dataIndex === undefined) continue;
-                this.withOwnMove(state, { kind: "npc", index: entry.ecsId }, "feet", () => this.pushInstanceGeometry(state, map, entry.inst, dataIndex, ACTOR_FLOOR_CLEARANCE, entry));
+                this.pushInstanceGeometry(state, map, entry.inst, dataIndex, ACTOR_FLOOR_CLEARANCE, entry);
             }
         }
         const playerEntries = runtime.manager.getAttachedPlayersForMap(
@@ -1399,16 +1400,24 @@ export class WebGPUActors {
             if (dataIndex === undefined) continue;
             this.pushInstanceGeometry(state, map, entry.inst, dataIndex, ACTOR_FLOOR_CLEARANCE, entry);
         }
-        // The list has nobody aboard; the graphics on who has a move of their own go along with it.
-        const players = this.renderer.osrsClient.playerEcs, now = getClientCycle() | 0;
-        for (const [pid, dataIndex] of state.playerByPid) {
-            if (!actorMove(this.renderer, { kind: "player", index: pid }, "feet")) continue;
-            this.withOwnMove(state, { kind: "player", index: pid }, "feet", () => {
-                for (const inst of runtime.manager.getActorInstances("player", players.getServerIdForIndex(pid) ?? -1)) {
-                    if ((inst.startCycle | 0) <= now) this.pushInstanceGeometry(state, map, inst, dataIndex, 0, { pid });
-                }
-            });
-        }
+    }
+
+    /** The lists of packMapAttachedGfx have nobody aboard; the graphics on who has a move of their own go along with it. */
+    private packDeckAttachedGfx(state: MapActorState, map: WebGPUMapSquare): void {
+        if (!this.gfx) return;
+        const { playerEcs, npcEcs } = this.renderer.osrsClient;
+        for (const [pid, dataIndex] of state.playerByPid) this.packGfxAboard(state, map, { kind: "player", index: pid }, playerEcs.getServerIdForIndex(pid), dataIndex, { pid });
+        for (const [ecsId, dataIndex] of state.npcByEcsId) this.packGfxAboard(state, map, { kind: "npc", index: ecsId }, npcEcs.getServerId(ecsId), dataIndex, { ecsId });
+    }
+
+    private packGfxAboard(state: MapActorState, map: WebGPUMapSquare, actor: ActorRef, serverId: number | undefined, dataIndex: number, attachment: GfxAttachment): void {
+        if (serverId === undefined || !actorMove(this.renderer, actor, "feet")) return;
+        const now = getClientCycle() | 0;
+        this.withOwnMove(state, actor, "feet", () => {
+            for (const inst of this.gfx!.manager.getActorInstances(actor.kind, serverId)) {
+                if ((inst.startCycle | 0) <= now) this.pushInstanceGeometry(state, map, inst, dataIndex, ACTOR_FLOOR_CLEARANCE, attachment);
+            }
+        });
     }
 
     private pushInstanceGeometry(

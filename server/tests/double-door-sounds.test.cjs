@@ -50,31 +50,31 @@ function recordSounds(t) {
   return sent;
 }
 
-function operate(player, gameval, x, y) {
+function operate(player, gameval, x, y, z = 0) {
   const id = CacheDefinitions.getLocId(gameval);
-  const object = MapObjects.get(id, new Location(x, y, 0), null);
+  const object = MapObjects.get(id, new Location(x, y, z), null);
   assert.ok(object, `${gameval} at ${x},${y}`);
   const option = object.getDefinition().getInteractions().findIndex((name) => name === "Open" || name === "Close");
   assert.ok(option >= 0);
   assert.ok(PluginManager.emitObjectInteraction({
-    player, object, objectId: id, clickType: option + 1, location: { x, y, z: 0 },
+    player, object, objectId: id, clickType: option + 1, location: { x, y, z },
   }));
 }
 
-function cleanUp(tiles) {
+function cleanUp(tiles, z = 0) {
   for (const [x, y] of tiles) {
-    for (const object of [...ObjectManager.objectsAt(new Location(x, y, 0))]) {
+    for (const object of [...ObjectManager.objectsAt(new Location(x, y, z))]) {
       if (!object.isMapOriginal?.()) ObjectManager.deregister(object, true);
     }
   }
 }
 
 // The door leaves on these tiles as [gameval, x, y, rotation].
-function leaves(tiles) {
+function leaves(tiles, z = 0) {
   const names = CacheDefinitions.getLocNames();
   const found = [];
   for (const [x, y] of tiles) {
-    const location = new Location(x, y, 0);
+    const location = new Location(x, y, z);
     const live = ObjectManager.objectsAt(location).filter((object) => object.getType() === 0);
     const mapped = live.length ? live : [];
     for (const object of mapped) found.push([names.get(object.getId()), x, y, object.getFace()]);
@@ -236,4 +236,33 @@ test("the posh doors open with nicedoor_open", (t) => {
   assert.deepEqual(sent2.map(({ kind, to, id }) => ({ kind, to: to === cookie, id })), [
     { kind: "synth", to: true, id: 81 },
   ]);
+});
+
+test("Dorgesh-Kaan's posh inner door opens with synth 71 and shuts silently by itself", (t) => {
+  // rsprox 3191: Open dorgesh_inner_door_posh_closed (22921) at 2701,5354 click t3219 -> the
+  // leaf stands as 22920 at 2701,5355 rotation 2 with synth 71 on t3220. rsprox 3197:
+  // click t4184 at 2733,5363 -> 22920 at 2733,5362 rotation 0 with synth 71 on t4186; its
+  // timed shuts (ticks 2356/4685/5205/6763) carry no synth.
+  RegionManager.loadMapFiles(2701, 5354);
+  const player = addPlayer(t, "dorgeshposh", new Location(2701, 5353, 1));
+  const sent = recordSounds(t);
+  t.after(() => cleanUp([[2701, 5354], [2701, 5355]], 1));
+  operate(player, "dorgesh_inner_door_posh_closed", 2701, 5354, 1);
+  assert.deepEqual(leaves([[2701, 5354], [2701, 5355]], 1), [["dorgesh_inner_door_posh_open", 2701, 5355, 2]]);
+  assert.deepEqual(sent.map(({ kind, to, id }) => ({ kind, to: to === player, id })), [
+    { kind: "synth", to: true, id: 71 },
+  ]);
+  const { TaskManager } = require("../dist/game/task/TaskManager");
+  const before = sent.length;
+  let shut = false;
+  for (let i = 0; i < 505 && !shut; i++) {
+    TaskManager.process();
+    shut = leaves([[2701, 5354], [2701, 5355]], 1).some(([name]) => name === "dorgesh_inner_door_posh_closed");
+  }
+  assert.ok(shut, "the leaf is shut again");
+  const atDoor = sent.slice(before).filter(({ to }) => {
+    const at = to?.getLocation?.();
+    return at && at.getX() === 2701 && (at.getY() === 5354 || at.getY() === 5355);
+  });
+  assert.deepEqual(atDoor, [], "the timed shut plays no sound at this door");
 });

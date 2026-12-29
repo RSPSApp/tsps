@@ -17,7 +17,7 @@ const ENTRANA_ROUTE = "entrana";
 
 /** Players who sailed to Entrana this login (the transcript searches only the first time). */
 const sailedToEntrana = new WeakSet();
-/** The destination each player last picked from Veos's menu, for his closing line. */
+/** The destination each conversation last picked from Veos's menu, for his closing line. */
 const picked = new WeakMap();
 
 function definitionName(event) {
@@ -311,7 +311,7 @@ function lineEntries(event) {
 function rememberChoice(event) {
   for (const entry of lineEntries(event)) {
     const route = entry.choices?.[event.option];
-    if (route) picked.set(event.player, route);
+    if (route && event.startedOn) picked.set(event.startedOn, route);
   }
 }
 
@@ -320,9 +320,9 @@ function sailAfterLine(event) {
   for (const entry of lineEntries(event)) {
     // A quest that sails after this line (Dragon Slayer II's Veos) has already said where.
     if (entry.after !== event.text || event.after) continue;
-    const route = entry.route ?? picked.get(event.player);
+    const route = entry.route ?? picked.get(event.startedOn);
     if (!route) continue;
-    picked.delete(event.player);
+    picked.delete(event.startedOn);
     const previous = event.after;
     event.after = () => {
       previous?.();

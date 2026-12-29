@@ -127,6 +127,18 @@ test("walked up to, he takes the fare as he sails, and only if it is still carri
   }
 });
 
+test("moving on the spot ends the shared ferrymen's last fare lines", async t => {
+  for (const name of ["Andras, out", "Kathy, north", "Sandicrahb, out"]) {
+    const talk = TALKS[name], f = await lastLine(t, talk);
+    assert.ok(h.shown(f), name);
+    f.player.moveTo(f.player.getLocation().clone());
+    await finish(f);
+    assert.deepEqual(place(f), talk.at, name);
+    assert.equal(amount(f, COINS), talk.coins, name);
+    assert.equal(h.shown(f), null);
+  }
+});
+
 test("Larry's boat to the iceberg leaves from where his line began", async (t) => {
   h.key = ARMS;
   for (const state of [null, "not beside", "busy", "refused", "closed"]) {

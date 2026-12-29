@@ -27,7 +27,8 @@ function bless(trek) {
   const { player } = trek;
   const { Graphic, Item, Skill } = Common.core;
   const skills = player.getSkillManager();
-  skills.setCurrentLevel(Skill.HITPOINTS, Math.min(skills.getMaxLevel(Skill.HITPOINTS) + HEAL, skills.getCurrentLevel(Skill.HITPOINTS) + HEAL), true);
+  const hitpoints = skills.getCurrentLevel(Skill.HITPOINTS);
+  skills.setCurrentLevel(Skill.HITPOINTS, Math.max(hitpoints, Math.min(skills.getMaxLevel(Skill.HITPOINTS) + HEAL, hitpoints + HEAL)), true);
   const defence = skills.getMaxLevel(Skill.DEFENCE);
   const boost = Math.min(DEFENCE_BOOST_MAX, 3 + Math.floor(defence / 10));
   skills.setCurrentLevel(Skill.DEFENCE, Math.max(skills.getCurrentLevel(Skill.DEFENCE), defence + boost), true);

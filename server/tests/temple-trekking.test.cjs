@@ -117,6 +117,9 @@ test('Abidor Crank raises Hitpoints by 15 up to 15 above base, and Defence by th
   Samaritan._test.bless({ player });
   assert.equal(levels.hp, 25, 'full Hitpoints rise 15 above base, not capped at base');
   assert.equal(levels.def, 69, 'Defence boost is 3 + floor(60/10) = 9 over base 60');
+  levels.hp = 121;
+  Samaritan._test.bless({ player });
+  assert.equal(levels.hp, 121, 'Hitpoints already over base + 15 are never lowered');
 });
 
 test('each undead lumberjack has a 25% outfit-piece chance, capped at one per encounter', (t) => {

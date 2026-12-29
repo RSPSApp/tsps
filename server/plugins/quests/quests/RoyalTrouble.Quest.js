@@ -658,14 +658,15 @@ module.exports = function registerRoyalTroubleQuest(api) {
     return Math.max(0, Number(player.getAttribute(DIARY_CHAPTERS_ATTRIBUTE)) || 0) & 0x1f;
   }
 
-  /** Capture 91 read the whole diary once and set only diarychapter1read. */
-  function readNextDiaryChapter(player) {
+  /** rsprox 243/975876 tick 3881: one Read marks all five chapters together. */
+  function readDiaryChapters(player, itemId) {
     const mask = diaryChapters(player);
+    const available = (1 << (BURNT_DIARY_ITEM_IDS.indexOf(itemId) + 1)) - 1;
+    player.setAttribute(DIARY_CHAPTERS_ATTRIBUTE, mask | available);
     for (let bit = 0; bit < 5; bit++) {
-      if ((mask & (1 << bit)) !== 0) continue;
-      player.setAttribute(DIARY_CHAPTERS_ATTRIBUTE, mask | (1 << bit));
-      player.getPacketSender().sendVarbit(VARBIT_DIARY_READ_1 + bit, 1);
-      return;
+      if ((available & (1 << bit)) !== 0 && (mask & (1 << bit)) === 0) {
+        player.getPacketSender().sendVarbit(VARBIT_DIARY_READ_1 + bit, 1);
+      }
     }
   }
 
@@ -1503,12 +1504,14 @@ module.exports = function registerRoyalTroubleQuest(api) {
 
   function squeezeFremennikCrack(player) {
     if (!questActive(player)) return;
-    if (chapters(player) < 5 || !diaryRead(player)) {
+    const watched = hasAttribute(player, CUTSCENE_ATTRIBUTE);
+    // Older completed reads can have only the first chapter flag. The milestone survives login.
+    if (chapters(player) < 5 || !diaryRead(player) || (!watched && royalMisc(player) < MISC_DIARY)) {
       playVariant(player, ARMOD_NPC_ID, V_CREVICE_LOCKED);
       return;
     }
     if (!canEnterDeeper(player)) return;
-    if (!hasAttribute(player, CUTSCENE_ATTRIBUTE)) {
+    if (!watched) {
       setAttributeFlag(player, CUTSCENE_ATTRIBUTE, true);
       const sender = player.getPacketSender();
       // Into the scene: the line, the move, seq 2594 and squeeze_in alone (91 t21570, 243/975876 t3895).
@@ -1555,11 +1558,18 @@ module.exports = function registerRoyalTroubleQuest(api) {
       playMessages(player, V_FIRE_NONE);
       return;
     }
-    bits |= bit;
-    player.setAttribute(FIRE_BITS_ATTRIBUTE, bits);
     const found = chapters(player);
     if (found >= 5) {
       playMessages(player, V_FIRE_NONE);
+      return;
+    }
+    const inventory = player.getInventory();
+    const plan = new api.core.Inventory(player).setItems(inventory.getCopiedItems());
+    if (found > 0) {
+      for (const id of BURNT_DIARY_ITEM_IDS) plan.deleted(id, plan.getAmount(id), false);
+    }
+    if (plan.getAddableAmount(new api.core.Item(BURNT_DIARY_ITEM_IDS[found], 1)) !== 1) {
+      inventory.full();
       return;
     }
     if (found === 0) {
@@ -1572,6 +1582,7 @@ module.exports = function registerRoyalTroubleQuest(api) {
       giveItem(player, BURNT_DIARY_ITEM_IDS[found]);
       playMessages(player, V_FIRE_MORE);
     }
+    player.setAttribute(FIRE_BITS_ATTRIBUTE, bits | bit);
     player.setAttribute(CHAPTERS_ATTRIBUTE, found + 1);
     const sender = player.getPacketSender();
     sender.sendVarbit(VARBIT_CHAPTERS, found + 1);
@@ -1831,8 +1842,8 @@ module.exports = function registerRoyalTroubleQuest(api) {
     if (BURNT_DIARY_ITEM_IDS.includes(itemId)) {
       event.handled = true;
       setAttributeFlag(player, DIARY_READ_ATTRIBUTE, true);
-      readNextDiaryChapter(player);
-      if (chapters(player) >= 5) advanceMisc(player, MISC_DIARY);
+      readDiaryChapters(player, itemId);
+      if (itemId === ItemIdentifiers.BURNT_DIARY_5 && chapters(player) >= 5) advanceMisc(player, MISC_DIARY);
       openDiary(player);
       return;
     }

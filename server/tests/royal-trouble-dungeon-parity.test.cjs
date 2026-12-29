@@ -270,3 +270,45 @@ test("steam vents hit 9 every tick; a rockfall rolls once per step under it, 9 o
   assert.deepEqual(of(rocks, "hit").map(([, damage]) => damage), [9, 9], "the next step under them rolls afresh");
   assert.deepEqual(messages(rocks), [rockMessage, rockMessage]);
 });
+
+
+test("fire remains keep the first page available when the pack is full, then accept the last slot once", (t) => {
+  const a = actor(t, [2554, 10295]);
+  const inventory = a.p.getInventory();
+  inventory.adds(385, 28);
+  click(a, FIRST_FIRE, FIRST_FIRE_TILE);
+  play(a, () => false, 5);
+  assert.equal(inventory.getAmount(BURNT_DIARY), 0);
+  assert.equal(Number(a.p.getAttribute("royal-trouble:chapters")) || 0, 0, "no chapter without a page");
+  assert.equal(Number(a.p.getAttribute("royal-trouble:fire-bits")) || 0, 0, "remains are still searchable");
+  inventory.deleteNumber(385, 1);
+  click(a, FIRST_FIRE, FIRST_FIRE_TILE);
+  play(a, () => false, 5);
+  assert.equal(inventory.getAmount(BURNT_DIARY), 1);
+  assert.equal(a.p.getAttribute("royal-trouble:chapters"), 1);
+  click(a, FIRST_FIRE, FIRST_FIRE_TILE);
+  play(a, () => false, 5);
+  assert.equal(inventory.getAmount(BURNT_DIARY), 1, "repeat search grants nothing twice");
+  assert.equal(a.p.getAttribute("royal-trouble:chapters"), 1);
+});
+
+test("fire remains replace a carried diary in a full pack and refuse a missing diary until there is room", (t) => {
+  for (const carriesDiary of [false, true]) {
+    const a = actor(t, [2554, 10295], { "royal-trouble:chapters": 1 });
+    const inventory = a.p.getInventory();
+    if (carriesDiary) inventory.adds(BURNT_DIARY, 1);
+    inventory.adds(385, carriesDiary ? 27 : 28);
+    click(a, FIRST_FIRE, FIRST_FIRE_TILE);
+    play(a, () => false, 5);
+    assert.equal(inventory.getAmount(BURNT_DIARY + 1), carriesDiary ? 1 : 0);
+    assert.equal(a.p.getAttribute("royal-trouble:chapters"), carriesDiary ? 2 : 1);
+    assert.equal(inventory.getAmount(BURNT_DIARY), 0);
+    if (!carriesDiary) {
+      inventory.deleteNumber(385, 1);
+      click(a, FIRST_FIRE, FIRST_FIRE_TILE);
+      play(a, () => false, 5);
+      assert.equal(inventory.getAmount(BURNT_DIARY + 1), 1);
+      assert.equal(a.p.getAttribute("royal-trouble:chapters"), 2);
+    }
+  }
+});

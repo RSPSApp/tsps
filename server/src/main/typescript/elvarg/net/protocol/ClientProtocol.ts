@@ -382,6 +382,7 @@ export type ClientMessage =
   | { type: "spell_on_ground"; spellWidget: number; spellChild: number; spellItemId: number; groundItemId: number; x: number; y: number; modifierFlags?: number }
   | { type: "examine_npc"; id: number }
   | { type: "examine_object"; id: number }
+  | { type: "examine_world_entity"; id: number }
   | { type: "appearance"; gender: number; kits: number[]; colors: number[] }
   | { type: "world_map_click"; x: number; y: number; level: number }
   | { type: "emote"; index: number; loop: boolean }
@@ -789,8 +790,9 @@ export function decodeClientPacket(frame: Buffer): ClientMessage {
       reader.byteAdd();
       return { type: "world_entity_option", index: reader.shortLE(), clickType: 5 };
     }
+    // Examine: unlike the five options it names the ship's config, not the ship (opworldentity6).
     case NativeClientPacket.OPWORLDENTITY6:
-      return { type: "world_entity_option", index: reader.shortAddLE(), clickType: 6 };
+      return { type: "examine_world_entity", id: reader.shortAddLE() };
     case NativeClientPacket.IF_BUTTOND: {
       return {
         type: "widget_drag", targetItemId: reader.shortLE(), targetWidgetId: reader.intLE(),
@@ -1168,6 +1170,8 @@ export const ChatType = {
   NPC_EXAMINE: 28,
   /** An object's examine (rsprox `type=loc_examine`; RuneLite OBJECT_EXAMINE). */
   LOC_EXAMINE: 29,
+  /** A ship's examine (rsprox `type=worldentity_examine`). */
+  WORLDENTITY_EXAMINE: 47,
 } as const;
 
 /**

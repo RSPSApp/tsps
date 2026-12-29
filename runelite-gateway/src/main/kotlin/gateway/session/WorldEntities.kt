@@ -15,7 +15,11 @@ import net.rsprot.protocol.game.outgoing.map.RebuildWorldEntityV2
  * deck scene, its locs and the actors on it only need their world; the boat itself is an avatar
  * moved by WORLDENTITY_INFO.
  */
-class WorldEntities(private val world: EntityWorld) {
+class WorldEntities(
+    private val world: EntityWorld,
+    /** The player this session is for: the owner of a boat tsps marks as theirs. */
+    private val self: () -> Int = { NOBODY },
+) {
     /**
      * A boat's deck scene (REBUILD_WORLDENTITY): [zoneX], [zoneZ] is its south-west zone in the
      * instance, [sizeX] × [sizeZ] its size in zones, [zones] the 4 × 13 × 13 template references
@@ -132,7 +136,7 @@ class WorldEntities(private val world: EntityWorld) {
             reader.u8() // the size again, in tiles
             val configId = reader.u16()
             val at = position(reader)
-            reader.u8() // draw mode
+            val drawMode = reader.u8()
             reader.u8() // mask
             val deck = decks[index] ?: continue
             val avatar =
@@ -147,6 +151,7 @@ class WorldEntities(private val world: EntityWorld) {
                     at.x,
                     at.z,
                     at.angle and ANGLE_MASK,
+                    owner(drawMode),
                 )
             boats[index] = Boat(avatar, at.x, at.z, at.angle and ANGLE_MASK)
             kept += index
@@ -162,6 +167,17 @@ class WorldEntities(private val world: EntityWorld) {
         worldIds.clear()
         order.clear()
     }
+
+    /**
+     * The owner rsprot turns back into the draw mode tsps sent: the session's player for their own
+     * boat (2), anyone else for another player's (1), nobody for the rest (0).
+     */
+    private fun owner(drawMode: Int): Int =
+        when (drawMode) {
+            OWN -> self()
+            OTHERS -> ANOTHER_PLAYER
+            else -> NOBODY
+        }
 
     private class Position(val x: Int, val z: Int, val angle: Int)
 
@@ -185,6 +201,12 @@ class WorldEntities(private val world: EntityWorld) {
         const val MAX_WORLDS = 2048
         const val MOVED = 2
         const val PLACED = 3
+        const val OWN = 2
+        const val OTHERS = 1
+
+        /** Player indices start at 1, so this is never the session's own. */
+        const val ANOTHER_PLAYER = 0
+        const val NOBODY = -1
         const val ANGLE_MASK = 2047
         const val LEVELS = 4
         const val SCENE_ZONES = 13

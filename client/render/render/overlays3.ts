@@ -1,3 +1,5 @@
+import { shouldShowPlayerOverheads } from "./tick2";
+import { playerHeightOffset } from "../../game/scene/ActorHeight";
 import Denque from "denque";
 import { mat4, vec2, vec3, vec4 } from "gl-matrix";
 import { button, folder } from "leva";
@@ -253,7 +255,7 @@ export function appendPlayerOverheadText(host: WebGLOsrsRendererHost,
     ): void {
 
         if (output.length >= maxEntries) return;
-        if (!host.shouldRenderPlayerIndex(index)) return;
+        if (!shouldShowPlayerOverheads(host, index)) return;
         const pe = host.osrsClient.playerEcs;
         const chatState = pe.getOverheadChat(index);
         if (!chatState) return;
@@ -379,33 +381,9 @@ export function mapOverheadColor(host: WebGLOsrsRendererHost, rawColor: number |
     
 }
 
-export function getSequenceVerticalOffsetTiles(host: WebGLOsrsRendererHost, seqId: number | undefined): number {
-
-        const id = seqId == null ? -1 : seqId | 0;
-        if (id < 0) return 0;
-        try {
-            const seqType = host.osrsClient.seqTypeLoader?.load?.(id) as
-                | { verticalOffset?: number }
-                | undefined;
-            const offset = (seqType?.verticalOffset ?? 0) | 0;
-            return offset / 128.0;
-        } catch {
-            return 0;
-        }
-    
-}
-
 export function resolvePlayerAnimationHeightOffsetTiles(host: WebGLOsrsRendererHost, index: number): number {
 
-        const playerEcs = host.osrsClient.playerEcs;
-        const actionSeqId =
-            playerEcs.getAnimActionSeqId?.(index) ?? playerEcs.getAnimSeqId?.(index) ?? -1;
-        const actionDelay = playerEcs.getAnimSeqDelay?.(index) ?? 0;
-        if ((actionSeqId | 0) >= 0 && (actionDelay | 0) === 0) {
-            return host.getSequenceVerticalOffsetTiles(actionSeqId);
-        }
-        const movementSeqId = playerEcs.getAnimMovementSeqId?.(index) ?? -1;
-        return host.getSequenceVerticalOffsetTiles(movementSeqId);
+        return playerHeightOffset(host.osrsClient.playerEcs, host.osrsClient.seqTypeLoader, index) / 128;
     
 }
 

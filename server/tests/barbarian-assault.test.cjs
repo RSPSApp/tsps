@@ -666,6 +666,34 @@ test("a picked-up repair supply comes back after ten ticks", (t) => {
     "the returned log also outlives the world despawn");
 });
 
+test("bait lies until a runner eats it: its tile would refuse new bait long after it was gone from sight", (t) => {
+  const { match, players: [defender] } = createMatch([data.ROLE.DEFENDER]);
+  t.after(() => match.finish(false));
+  match.arena = data.ARENA.normal;
+  match.phase = Match.PHASE.WAVE;
+  defender.location = new core.Location(1889, 5460, 0);
+  Items.give(defender, data.ITEM.TOFU, 1);
+  assert.equal(match.handleBaitDrop(defender, data.ITEM.TOFU), true);
+  const [bait] = match.groundBait.values();
+  assert.ok(bait.groundItem.getDespawnDelay() > ItemOnGroundManager.DESPAWN_DELAY);
+});
+
+test("a runner that comes to a stand at the cave in the south has escaped", (t) => {
+  const { match } = createMatch([data.ROLE.DEFENDER]);
+  t.after(() => match.finish(false));
+  match.arena = data.ARENA.normal;
+  match.phase = Match.PHASE.WAVE;
+  const escaped = [];
+  match.runnerEscaped = (npc) => escaped.push(npc);
+  match.route = () => {};
+  const cave = data.ARENA.normal.lureCave;
+  const runner = (y) => ({ getLocation: () => new core.Location(cave.x, y, 0) });
+  match.processRunner(runner(cave.y + 3));
+  assert.equal(escaped.length, 0, "still on its way");
+  match.processRunner(runner(cave.y + 2));
+  assert.equal(escaped.length, 1, "the cave itself can't be walked on: this is as near as it gets");
+});
+
 test("runner trap repairs accept carried and equipped Imcando hammers", async (t) => {
   const I = core.ItemIdentifiers;
   const variants = [

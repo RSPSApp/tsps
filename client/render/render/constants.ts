@@ -1,4 +1,5 @@
 import { clamp } from "../../common/utils/MathUtil";
+import { ACTOR_FLOOR_CLEARANCE } from "../../game/scene/ActorHeight";
 import { formatActorNameWithLevel } from "../../ui/menu/MenuBridge";
 import type { SdMapData } from "../loader/SdMapData";
 
@@ -390,7 +391,7 @@ export const RENDER_CONSTANTS = {
     MOBILE_TOUCH_QUALITY_PROFILE,
     IOS_SAFARI_QUALITY_PROFILE,
     PLAYER_INTERACT_BASE: 0x8000,
-    ACTOR_GROUND_CLEARANCE_MODEL_UNITS: -10,
+    ACTOR_GROUND_CLEARANCE_MODEL_UNITS: -ACTOR_FLOOR_CLEARANCE,
     LOC_RELOAD_FLUSH_DELAY_MS: 25,
     /** Canvas pixel ratio cap for phones and tablets on the Low graphics preset. */
     HANDHELD_LOW_CANVAS_SCALE: 2,

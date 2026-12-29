@@ -56,6 +56,15 @@ test('an NPC examine is an npc_examine line (28)', async (t) => {
   assert.equal(typeof f.typed[0][1], 'string');
 });
 
+test('a ship examine is a worldentity_examine line (47), by its config', async (t) => {
+  const f = examiner(t);
+  const { decodeClientPackets } = require('../dist/net/protocol/ClientProtocol');
+  await f.conn.dispatch(decodeClientPackets(Buffer.from([225, 0, 13 ^ 128])), true); // [opworldentity6] worldentity=13
+  await f.conn.dispatch([{ type: 'examine_world_entity', id: 14 }], true);
+  assert.deepEqual(f.plain, []);
+  assert.deepEqual(f.typed, [[47, 'Pining for Plunder.'], [47, 'Any more would be cheating.']]);
+});
+
 const MonsterExamine = require('../plugins/interface/MonsterExamine.entry');
 const { NPC } = require('../dist/game/entity/impl/npc/NPC');
 const { World } = require('../dist/game/World');

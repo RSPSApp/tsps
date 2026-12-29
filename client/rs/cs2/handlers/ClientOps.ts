@@ -28,7 +28,7 @@ import { getRootRenderTransform } from "../../../widgets/menu/utils";
 import { Opcodes } from "../Opcodes";
 import type { HandlerContext, HandlerMap } from "./HandlerTypes";
 import { locHighlightKey, type ModelHighlightManager } from "../../../game/highlights/ModelHighlightManager";
-import { menuOptionDisplayText } from "../../../ui/menu/menuOptionDisplayText";
+import { menuEntryDisplayText } from "../../../ui/menu/menuOptionDisplayText";
 import {
     OSRS_INTERFACE_SCALING_DEFAULT_MOBILE_PERCENT,
     OSRS_INTERFACE_SCALING_DEFAULT_PERCENT,
@@ -1106,7 +1106,7 @@ export function registerClientOps(handlers: HandlerMap): void {
     handlers.set(Opcodes.MINIMENU_ENTRY, (ctx) => {
         const snap = getMinMenuSnapshot(ctx);
         // Shown text only (script 4726's mouseover); the snapshot keeps the game's option.
-        ctx.pushString(menuOptionDisplayText(snap.option));
+        ctx.pushString(menuEntryDisplayText(snap));
         ctx.pushString(snap.target);
     });
 

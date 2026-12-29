@@ -585,6 +585,33 @@ test("a viewer is sent a boat in range, its moves, and its removal once out of r
   }
 });
 
+test("a boat is sent as the viewer's own, another player's or nobody's", () => {
+  const drawModeFor = (index, boat) => {
+    const watcher = { ...viewer(boat.tileX + 10, boat.tileY), getIndex: () => index };
+    return decodeWorldEntityInfo(WorldEntitySync.flush(watcher).find((packet) => packet[0] === 143)).spawns[0].drawMode;
+  };
+  const sailed = BoatManager.spawn(7, RAFT, AT_SEA);
+  try {
+    assert.equal(drawModeFor(7, sailed), 2, "its owner's");
+    assert.equal(drawModeFor(8, sailed), 1, "another player's");
+  } finally {
+    BoatManager.dispose(sailed);
+  }
+  const moored = BoatManager.spawn(-1, RAFT, AT_SEA);
+  moored.mooredFor = 7;
+  try {
+    assert.equal(drawModeFor(7, moored), 2, "left at its mooring");
+  } finally {
+    BoatManager.dispose(moored);
+  }
+  const ship = BoatManager.spawnStatic(-1, RAFT, AT_SEA);
+  try {
+    assert.equal(drawModeFor(7, ship), 0, "a ship that is nobody's");
+  } finally {
+    BoatManager.dispose(ship);
+  }
+});
+
 test("a late viewer of a fixed ship is sent its changed locs, each as it is now", () => {
   const loc = (id, x, y = 4) => ({ id, x, y, level: 1, shape: 10, rotation: 0 });
   // The template draws 100 and 101; 200 is the ship's own addition, sent to every viewer.

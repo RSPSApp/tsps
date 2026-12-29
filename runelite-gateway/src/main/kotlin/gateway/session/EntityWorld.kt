@@ -100,8 +100,8 @@ class EntityWorld(allocator: ByteBufAllocator, huffman: HuffmanCodecProvider) {
 
     /**
      * A boat drawn on [level] at fine [fineX], [fineZ], its deck [sizeX] × [sizeZ] zones from
-     * [zoneX], [zoneZ]. tsps sends neither owner nor deck levels: rsprot puts the world the
-     * player is on first whoever owns it, and everyone aboard stands on the deck's level 1.
+     * [zoneX], [zoneZ]. rsprot takes the draw mode from [owner]: a player's index, or -1 for a
+     * ship that is nobody's. tsps sends no deck levels: everyone aboard stands on the deck's level 1.
      */
     fun allocWorldEntity(
         index: Int,
@@ -114,11 +114,12 @@ class EntityWorld(allocator: ByteBufAllocator, huffman: HuffmanCodecProvider) {
         fineX: Int,
         fineZ: Int,
         angle: Int,
+        owner: Int,
     ): WorldEntityAvatar =
         worldEntityAvatars.alloc(
             index,
             configId,
-            NO_OWNER,
+            owner,
             sizeX,
             sizeZ,
             zoneX,
@@ -138,7 +139,6 @@ class EntityWorld(allocator: ByteBufAllocator, huffman: HuffmanCodecProvider) {
     fun update() = protocols.update()
 
     companion object {
-        private const val NO_OWNER = 0
         private const val MAX_LEVEL = 3
         /** OSRS's deck level (docs/sailing-osrs-reference.md); tsps keeps actors on its level 0. */
         const val DECK_LEVEL = 1

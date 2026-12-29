@@ -1564,6 +1564,11 @@
     "description": "Click Examine on a map object by its id.",
     "section": "write"
   },
+  "write_examineWorldEntity": {
+    "signature": "sdk.client.write.examineWorldEntity(id)",
+    "description": "Click Examine on a ship by its config id.",
+    "section": "write"
+  },
   "write_face": {
     "signature": "sdk.client.write.face(target = {})",
     "description": "Turn the character: to a camera rotation (0-2047) or towards a tile.",
@@ -1821,7 +1826,7 @@
   },
   "write_worldEntityOption": {
     "signature": "sdk.client.write.worldEntityOption(index, clickType = 1)",
-    "description": "Click an option on a world entity (a ship) by index.",
+    "description": "Click an option (1-5) on a world entity (a ship) by index.",
     "section": "write"
   }
 }

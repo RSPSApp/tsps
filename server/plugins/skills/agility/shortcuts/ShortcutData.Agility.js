@@ -36,6 +36,7 @@ const MACROS = {
   climbOver: builders.climbOver,
   jump: builders.jump,
   hops: builders.hops,
+  stoneHop: builders.stoneHop,
   stoneHops: builders.stoneHops,
   pipe: builders.pipe,
   tunnel: builders.tunnel,

@@ -130,12 +130,53 @@ function playedPages(data, all) {
       if (found) add(...found, event);
     }
   }
-  // The variants a plugin names itself, for its own Talk-to or scene.
+  // The variants a plugin names itself, for its own Talk-to or scene. A variant slug
+  // shared by several pages (e.g. two NPCs' "standard-dialogue-after-finishing-...")
+  // is credited, when exactly one plugin file names it and that file pairs it with
+  // specific pages in { page, variant } literals, only to those pages: the slug's
+  // transcript page is the one its only plugin names. Slugs named in several files
+  // keep the old global discovery. The emission loop above reaches pages through
+  // selectors anyway, so reachable conditions stay checked either way.
   const named = quotedNames(path.join(__dirname, "../plugins"));
+  const pairedPages = new Map();
+  const slugFiles = new Map();
+  const pluginsDir = path.join(__dirname, "../plugins");
+  const files = [];
+  const collect = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) collect(full);
+      else if (/\.(?:js|cjs)$/.test(entry.name)) files.push(full);
+    }
+  };
+  collect(pluginsDir);
+  for (const file of files) {
+    const text = fs.readFileSync(file, "utf8");
+    for (const [, slug] of text.matchAll(/["'`]([a-z0-9]+(?:-[a-z0-9]+)+)["'`]/g)) {
+      if (!slugFiles.has(slug)) slugFiles.set(slug, new Set());
+      slugFiles.get(slug).add(file);
+    }
+    const pair = (rawPage, variant) => {
+      const page = rawPage.startsWith("Transcript:") ? rawPage.slice(11) : rawPage;
+      if (!Object.hasOwn(data, page) || data[page].activation === "explicit") return;
+      if (!Object.hasOwn(data[page].variants ?? {}, variant)) return;
+      if (!pairedPages.has(variant)) pairedPages.set(variant, new Set());
+      pairedPages.get(variant).add(page);
+    };
+    for (const match of text.matchAll(/\{\s*page\s*:\s*["'`]([^"'`\r\n]+)["'`]\s*,\s*variant\s*:\s*["'`]([^"'`\r\n]+)["'`]/g)) pair(match[1], match[2]);
+    for (const match of text.matchAll(/\{\s*variant\s*:\s*["'`]([^"'`\r\n]+)["'`]\s*,\s*page\s*:\s*["'`]([^"'`\r\n]+)["'`]/g)) pair(match[2], match[1]);
+  }
   for (const npcId of ids) {
     const event = context(npcId);
     for (const { page } of event?.pages ?? []) {
-      for (const variant of Object.keys(data[page].variants ?? {})) if (variant.includes("-") && named.has(variant)) add(page, variant, event);
+      for (const variant of Object.keys(data[page].variants ?? {})) {
+        if (!variant.includes("-") || !named.has(variant)) continue;
+        const paired = pairedPages.get(variant);
+        const scoped = paired && slugFiles.get(variant)?.size === 1;
+        // A page whose fallback talk is this very variant (its only/standard variant)
+        // plays it without any plugin naming it, so it stays credited either way.
+        if (!scoped || paired.has(page) || dialogues.pickVariant(data[page]) === data[page].variants[variant]) add(page, variant, event);
+      }
     }
   }
   return played;

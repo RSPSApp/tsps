@@ -116,7 +116,7 @@ export class WorldEntitySync {
                 sizeX: boat.sizeX,
                 sizeZ: boat.sizeZ,
                 configId: boat.configId,
-                drawMode: 0,
+                drawMode: WorldEntitySync.drawModeOf(player, boat),
                 position,
             });
             state.boats.set(boat.entityIndex, boat);
@@ -171,6 +171,19 @@ export class WorldEntitySync {
                     && BoatManager.canSeeBoat(player, boat)))
             .sort((a, b) => (a === aboard ? -1 : b === aboard ? 1 : distance(a) - distance(b)))
             .slice(0, MAX_BOATS_IN_VIEW);
+    }
+
+    /**
+     * How the client draws a boat among the rest (OSRS worldentity_info `priority`): 2 the viewer's
+     * own, 1 another player's, which is flattened while it lies over anyone or another boat, and 0
+     * a ship that is nobody's. In the recordings the player's own hull always has 2 (275 of 275
+     * boats they stood on) and a hull with only others aboard 1 (37 of 37).
+     */
+    public static drawModeOf(viewer: Player, boat: Boat): number {
+        if (boat.drawMode !== undefined) return boat.drawMode;
+        const owner = boat.mooredFor ?? boat.ownerPlayerId;
+        if (owner < 0) return 0;
+        return owner === viewer.getIndex?.() ? 2 : 1;
     }
 
     private static positionOf(boat: Boat): WorldEntityPosition {

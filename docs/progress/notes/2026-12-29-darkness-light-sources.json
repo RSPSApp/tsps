@@ -1,0 +1,196 @@
+{
+  "item": "World, NPCs & transport/Darkness & light sources",
+  "note": "2026-12-29, branch fix/darkness-light-sources-rsprox-parity: changing brightness or leaving a dark area now preserves another feature's overlay, even when it uses the same group. Normal-world captures establish the ordinary light levels and exits. Replacement ownership is a local regression check. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/darkness-overlay.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "add-world-definitions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:162a4e1eb2d446bd91eed60a3a507608",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-08",
+            "worldActivity": "normal world 619",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Lumbridge Swamp Caves landing (3167,9573,0) sets darkness level 1 at t19220."
+            ]
+          },
+          {
+            "id": "rsprox.com:55eb951085de40f1bdfe8a34ded7649e",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-10",
+            "worldActivity": "normal world 543",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Landing (3170,9572,0) sets darkness level 1 at t5553."
+            ]
+          }
+        ],
+        "notes": "Compared the cave landing with the boundary and the lit sapphire lantern with the Light sources table.",
+        "uncovered": [
+          "Other boundaries, private areas, equipment variants and stacking are not established by these landings."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:162a4e1eb2d446bd91eed60a3a507608",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-08",
+            "worldActivity": "normal world 619",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Unlit sapphire lantern 4701 on tinderbox 590 changes slot 0 to 4702 at t19134."
+            ]
+          },
+          {
+            "id": "rsprox.com:55eb951085de40f1bdfe8a34ded7649e",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-10",
+            "worldActivity": "normal world 543",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same slot change at t5477, followed by level 1 in the caves at t5553."
+            ]
+          }
+        ],
+        "notes": "Both recordings show the lantern selected first.",
+        "uncovered": [
+          "Other ignition routes, fuel, assembly, extinguishing, last-light refusals and attacks require separate comparisons."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:162a4e1eb2d446bd91eed60a3a507608",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-08",
+            "worldActivity": "normal world 619",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Spam lantern lighting line and sound 3226 at t19134, overlay 97 at t19220."
+            ]
+          },
+          {
+            "id": "rsprox.com:55eb951085de40f1bdfe8a34ded7649e",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-10",
+            "worldActivity": "normal world 543",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Spam lantern lighting line and sound 3226 at t5477, overlay 97 at t5553."
+            ]
+          },
+          {
+            "id": "rsprox.com:7471478c65284343bc2a59e9b52ddf2f",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 402",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Temple levels 1, 2, 3 use groups 97, 98, 96 at t4961-4963. Minimap state 2 at t4963 clears at t4972."
+            ]
+          },
+          {
+            "id": "rsprox.com:83b96692b86049ed8052092dd0697aa1",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Temple groups 97, 98, 96 at t11578-11580. Minimap restored with level 2 at t11587."
+            ]
+          }
+        ],
+        "notes": "Checked the visible group and minimap state. The temple can resend the same group within a tick or after another brazier.",
+        "uncovered": [
+          "Repeated temple opens, swarm messages, sounds and bite timing have not been matched packet for packet in this pass."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "handle-world-state-edge-cases",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:162a4e1eb2d446bd91eed60a3a507608",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-08",
+            "worldActivity": "normal world 619",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Chasm crossing t19335 followed by level 0 and closing 97 at t19336."
+            ]
+          },
+          {
+            "id": "rsprox.com:55eb951085de40f1bdfe8a34ded7649e",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-10",
+            "worldActivity": "normal world 543",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Chasm crossing t5668 followed by level 0 and closing 97 at t5669."
+            ]
+          },
+          {
+            "id": "rsprox.com:1b129b1ce3e843878fbbef7a854ec8f8",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 473",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Live candle flare and cancellation at t5390/5396 and t5757/5762."
+            ]
+          },
+          {
+            "id": "rsprox.com:3501e226db054b27b1dcbb7a6652c65d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 620",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Live candle flare and cancellation at t2196/2201 and t2565/2570."
+            ]
+          }
+        ],
+        "notes": "The ordinary exit clears the light overlay. Preserving a foreign mount is tested locally. The flare recordings show a missing hazard, not an explosion.",
+        "uncovered": [
+          "Swamp gas warnings and cancellation are missing. Explosion timing, damage and extinguishing are unresolved.",
+          "Logout, death, forced movement, teleports and shutdown during insect damage still need a full comparison."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

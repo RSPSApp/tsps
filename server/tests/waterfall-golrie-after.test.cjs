@@ -25,3 +25,11 @@ test("after Waterfall Golrie greets the player again and the pebble can be retak
   const pebble = h.core.ItemIdentifiers.GLARIALS_PEBBLE;
   assert.equal(f.player.getInventory().getAmount(pebble), 1, "the retaken pebble is in the pack");
 });
+
+test("after Waterfall Golrie still answers about getting out while the pebble is held", async (t) => {
+  const pebble = h.core.ItemIdentifiers.GLARIALS_PEBBLE;
+  const f = h.actor(t, { at: PLAYER_AT, stage: h.quest().completionValue, items: [pebble] });
+  const said = await h.converse(f, () => h.talk(f, h.spawn(f, GOLRIE, NPC_AT)));
+  assert.ok(said.includes("Golrie: Not yet, but don't worry. I'm sure I'll work something out. I just need some time to think."), said.join(" | "));
+  assert.equal(f.player.getInventory().getAmount(pebble), 1, "the pebble stays with the player");
+});

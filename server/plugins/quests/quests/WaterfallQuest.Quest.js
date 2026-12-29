@@ -868,9 +868,12 @@ module.exports = function registerWaterfallQuest(api) {
   }
 
   function golrieVariant(stage, player) {
-    // After the quest Golrie lets the player look through his junk again (and retake the pebble).
+    // After the quest Golrie lets the player look through his junk again (and retake the pebble) —
+    // unless the pebble is still in hand, when he answers about getting out, as he always has.
     if (stage >= STAGE_COMPLETE) {
-      return { page: "Golrie", variant: "standard-dialogue-after-waterfall-quest" };
+      return hasPebble(player)
+        ? { page: "Golrie", variant: "standard-dialogue-talking-to-golrie-with-the-pebble" }
+        : { page: "Golrie", variant: "standard-dialogue-after-waterfall-quest" };
     }
     if (stage < STAGE_READ_BOOK) return null;
     if (flag(player, GOT_PEBBLE_ATTRIBUTE) && hasPebble(player)) {

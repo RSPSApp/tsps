@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/forgettable-tale-chat-heads.test.cjs
 //
 // Forgettable Tale...: a line said by the recorded speaker, to the recorded NPC, in the recorded words has the recorded chat head and
-// the NPC's own model; every other line of the page has the default head. Read from the client's messages.
+// the NPC's own model; other lines use the shared lookup. Read from the client's messages.
 // data/forgettable-tale-heads.json is written from the recordings alone: by the NPC talked to and the speaker, [head, words, the
 // recordings' first eight letters and ticks, the model where it is not that NPC's]. Its 2408 is the drunken dwarf (3198 is his spawn),
 // 2227 the Red Axe's talk and the lines said to nobody.
@@ -63,7 +63,7 @@ async function wholePage(t, request) {
     const talkers = /final-cutscene$/.test(variant) ? [PUB] : /room-6$/.test(variant) ? [NOBODY] : lines.map((step) => TALKERS[step.speaker]).find(Boolean) ?? [NOBODY];
     for (const npcId of talkers) {
       const f = listener(t, request);
-      f.player.getInventory().add(new h.core.Item(request, 1), false); // so that he keeps asking for it
+      f.player.getInventory().add(new h.core.Item(request, 1), false);
       const start = { player: f.player, npcId, variant: { page: PAGE, variant }, exact: true, select: () => lines, handled: false };
       h.PM.emitCustomEvent("npc-dialogue:start", start);
       assert.ok(start.handled, variant);
@@ -79,13 +79,13 @@ const rowOf = ({ npcId, speaker, words }) => RECORDED[npcId]?.[speaker]?.find(([
 /** The line has its recorded head and model, or the default. */
 function right(line) {
   const row = rowOf(line);
-  if (!row) return assert.equal(line.head, SHARED[line.speaker]?.[line.words] ?? DEFAULT, `no recording has it: ${JSON.stringify(line)}`);
+  if (!row) return assert.equal(line.head, SHARED[line.speaker]?.[line.words] ?? DEFAULT, `no quest override: ${JSON.stringify(line)}`);
   assert.equal(line.head, row[0], `${row[2]}: ${JSON.stringify(line)}`);
   if (line.model !== null) assert.equal(line.model, row[3] ?? line.npcId, `${row[2]}: ${JSON.stringify(line)}`);
 }
 const isGreeting = ({ variant, speaker, words }) => /company-director$/.test(variant) && speaker === DIRECTOR && /come in|pleased to see you|great to see you/i.test(words);
 
-test("each line of the page has its recorded head with its recorded NPC and words, and the default otherwise; each recorded line is there", async (t) => {
+test("each line of the page has its recorded head with its recorded NPC and words, and the shared lookup otherwise; each recorded line is there", async (t) => {
   const found = new Set();
   for (const request of [I.BROKEN_GLASS_2, I.WHITE_APRON, I.BROWN_TOY_HORSEY, I.CABBAGE]) for (const line of await wholePage(t, request)) {
     right(line);
@@ -100,20 +100,24 @@ test("each line of the page has its recorded head with its recorded NPC and word
 test("the seven directors' four greetings: three are recorded and have their heads, the others the default", async (t) => {
   const GREETINGS = ["Hello again, [player name], come in!", "Come in, come in my friend!", "The Blue Opal is pleased to see you again!", "Welcome back, [player name], it's great to see you again!"];
   const HEADS = { 5999: [567, DEFAULT, DEFAULT, DEFAULT], 6000: [567, DEFAULT, DEFAULT, 568] };
-  const variant = Object.keys(variants).find((name) => /talking-to-the-company-director$/.test(name)), line = spoken(variants[variant])[0];
-  for (const npcId of TALKERS[DIRECTOR]) for (const [index, words] of GREETINGS.entries()) {
-    const f = listener(t);
-    t.mock.method(Math, "random", () => index / 4 + 0.1);
-    h.PM.emitCustomEvent("npc-dialogue:start", { player: f.player, npcId, variant: { page: PAGE, variant }, exact: true, select: () => [line], handled: false });
-    t.mock.restoreAll();
+  const companies = [[5998, "Purple Pewter"], [6000, "Yellow Fortune"], [5999, "Blue Opal"], [6021, "Green Gemstone"],
+    [6022, "White Chisel"], [6023, "Silver Cog"], [6024, "Brown Engine"]];
+  for (const [member, [npcId, company]] of companies.entries()) for (const [index, greeting] of GREETINGS.entries()) {
+    const f = listener(t, undefined, { "quest.giant_dwarf.company": member + 1 });
+    h.quest().setStage(f.player, 10);
+    const npc = h.spawn(f, npcId, [2914, 10221, 0]);
+    const roll = t.mock.method(Math, "random", () => index / 4 + 0.1);
+    try { await h.talk(f, npc); } finally { roll.mock.restore(); }
+    const words = greeting.replace("Blue Opal", company);
     assert.deepEqual(shown(f, npcId, DIRECTOR), { npcId, speaker: DIRECTOR, words, head: HEADS[npcId]?.[index] ?? DEFAULT, model: npcId });
   }
 });
 
 /** Talks to the NPC by packet and reads on; the lines shown. */
-async function talk(t, npcId, request, attributes = {}) {
-  const f = listener(t, request, attributes), npc = h.spawn(f, npcId, [2914, 10221, 0]), name = npc.getDefinition().getName();
+async function talk(t, npcId, request, carrying) {
+  const f = listener(t, request), npc = h.spawn(f, npcId, [2914, 10221, 0]), name = npc.getDefinition().getName();
   const seen = [];
+  if (carrying) f.player.getInventory().add(new h.core.Item(request, 1), false);
   await h.talk(f, npc);
   for (let i = 0; i < 40 && h.shown(f) && h.shown(f).who !== "menu"; i++) {
     seen.push(shown(f, npcId, name));
@@ -123,9 +127,9 @@ async function talk(t, npcId, request, attributes = {}) {
 }
 test("by packets: the rowdy dwarf's own words for an item decide the head (A t2129, B t10999)", async (t) => {
   const ASKS = "Where's my ehm... What wash it again? Oh yesh... ";
-  for (const [npcId, request, words, head] of [[2393, I.BROKEN_GLASS_2, "some broken glass.", 601], [2393, I.WHITE_APRON, "a white apron.", 601], [2393, I.CABBAGE, "a cabbage.", DEFAULT],
-    [2393, I.BROWN_TOY_HORSEY, "a brown toy horsey.", DEFAULT]]) {
-    const seen = await talk(t, npcId, request);
+  for (const [npcId, request, words, head, carrying] of [[2393, I.BROKEN_GLASS_2, "some broken glass.", 601], [2393, I.WHITE_APRON, "a white apron.", 601], [2393, I.CABBAGE, "a cabbage.", DEFAULT],
+    [2393, I.BROWN_TOY_HORSEY, "a brown toy horsey.", 601, false], [2393, I.BROWN_TOY_HORSEY, "a brown toy horsey.", 601, true]]) {
+    const seen = await talk(t, npcId, request, carrying);
     assert.deepEqual(seen.find((line) => line.words.startsWith(ASKS)), { npcId, speaker: "Rowdy dwarf", words: ASKS + words, head, model: npcId });
     assert.equal(seen[0].words, "Do you have any Kelda seeds?");
     assert.equal(seen[0].head, RECORDED[2393].player.find(([, text]) => text === seen[0].words)[0]);

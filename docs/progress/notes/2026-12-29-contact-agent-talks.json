@@ -1,0 +1,37 @@
+{
+  "item": "Quests/Contact!",
+  "note": "2026-12-29, branch fix/contact-rsprox-parity: Maisa’s quiz and Osman’s persuasion in Al Kharid stop when the player is moved or another window takes over. This interruption rule is ours. The recording shows uninterrupted talks (rsprox.com 7539c31931d0430dbba4779a72d1d18c t1580–1586, t1639 and t1749). Verified by server/tests/contact-talks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/contact/Talk.Contact.js",
+    "server/tests/contact-talks.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:7539c31931d0430dbba4779a72d1d18c",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-09",
+            "worldActivity": "normal world 307",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The uninterrupted route uses Maisa’s two quiz menus and Osman’s topic and persuasion menus (t1580, t1586, t1639, t1749)."
+            ]
+          }
+        ],
+        "notes": "Maisa and Osman advance Contact on the agreement lines at t1600 and t1762. The same timing on retries and cancelling displaced conversations are local choices.",
+        "uncovered": [
+          "The capture follows correct answers. Wrong answers, interrupted talks, retries and a quiz before reading the parchment still need comparison.",
+          "Osman’s initial menu lacks the exit at t1639. Dialogue wording, heads, facing and busy timing differ. Other NPCs and the cutscenes are outside this dialogue check."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "item": "Quests/Contact!",
+  "note": "2026-12-29, branch fix/contact-rsprox-parity: Contact 60 now waits for the player’s promise to visit Al Kharid after both correct answers (rsprox.com 7539c31931d0430dbba4779a72d1d18c t1590–1600). Verified by server/tests/contact-talks.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:7539c31931d0430dbba4779a72d1d18c",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-09",
+            "worldActivity": "normal world 307",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Contact 50 remains through Maisa’s request to speak face to face. The player’s promise to go to Al Kharid sets 60 (t1590–1600)."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -121,11 +121,35 @@ const COVERS = {
   "a make menu": [(f) => sender(f).sendCreationMenu(new CreationMenu("What would you like to make?", [ITEM.BOOK], { execute() {} })),
     (f) => f.player.getCreationMenu() != null && sender(f).isSubInterfaceOpen(MAKE_MENU)
       && f.calls.filter(({ name, args }) => name === "sendSubInterface" && args[1] === MAKE_MENU).length === 1],
-  "an amount prompt": [(f) => { f.player.setEnteredAmountAction({ execute() {} }); sender(f).sendEnterAmountPrompt("How many?"); },
+  "an amount prompt": [(f, execute = () => {}) => { f.player.setEnteredAmountAction({ execute }); sender(f).sendEnterAmountPrompt("How many?"); },
     (f) => f.player.getEnteredAmountAction() != null],
-  "a text prompt": [(f) => { f.player.setEnteredSyntaxAction({ execute() {} }); sender(f).sendEnterInputPrompt("Whose?"); },
+  "a text prompt": [(f, execute = () => {}) => { f.player.setEnteredSyntaxAction({ execute }); sender(f).sendEnterInputPrompt("Whose?"); },
     (f) => f.player.getEnteredSyntaxAction() != null],
 };
+
+for (const [name, reply, expected] of [
+  ["an amount prompt", { type: "dialogue_amount", amount: 7 }, 7],
+  ["a text prompt", { type: "dialogue_input", value: "Alice" }, "Alice"],
+]) {
+  test(`Lathas's reward: answering ${name} before the next tick ends the old talk`, async (t) => {
+    const f = await open(t, TALKS["Lathas's reward"]);
+    const first = h.shown(f), had = state(f), box = sender(f).getChatboxGroupId();
+    assert.ok(first);
+    const [cover, armed] = COVERS[name], answers = [];
+    cover(f, (value) => answers.push(value));
+    assert.ok(armed(f));
+    await f.connection.dispatch([reply]);
+    f.connection.processTurnPackets();
+    assert.deepEqual(answers, [expected]);
+    assert.equal(armed(f), false);
+
+    await h.dispatch(f, { type: "dialogue_continue", widgetId: (box << 16) | 5, childIndex: -1 });
+    assert.equal(h.shown(f), null);
+    assert.equal(state(f), had);
+    await h.talk(f, f.npc);
+    assert.deepEqual(h.shown(f), first);
+  });
+}
 
 /** Steps worth leaving at: the first, the last, and each whose state differs from the one before or after it. */
 const telling = (states, end) => states.map((had, step) => step).filter((step) => step === 0 || step === states.length - 1

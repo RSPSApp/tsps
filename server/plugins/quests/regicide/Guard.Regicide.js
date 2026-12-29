@@ -153,6 +153,12 @@ module.exports = function createGuard(api) {
    */
   function answered(input) {
     const { player, packet } = input;
+    // A prompt can open and be answered between ticks. End the talk before the prompt's handler clears it.
+    if (packet?.type === "dialogue_amount" || packet?.type === "dialogue_input") {
+      const talk = talks.get(player);
+      if (talk?.owner && player.getPacketSender().hasInputPrompt()) end(player, talk);
+      return;
+    }
     if (packet?.type !== "dialogue_continue") return;
     const sender = player.getPacketSender();
     if (packet.widgetId >>> 16 !== sender.getChatboxGroupId()) return;

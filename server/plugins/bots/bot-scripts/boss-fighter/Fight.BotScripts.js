@@ -429,6 +429,12 @@ function countFruitless(state, visit, target) {
   state.fruitless = target && target.hitpoints < (before ?? target.maxHitpoints) ? 0 : state.fruitless + 1;
 }
 
+/**
+ * The food below which it leaves between kills: the run's `minFood`, or more where the way home costs food too (the boss's
+ * `keepFood`), though never more than half of what it packed: with a small bag it would turn round at the door.
+ */
+const leavesBelow = ({ params, state }, boss) => Math.max(params.minFood, Math.min(boss.keepFood ?? 0, Math.floor((state.packedFood ?? 0) / 2)));
+
 /** Why the player should go now, or null: out of food in danger, or too little left to start (another) kill. */
 function reasonToLeave({ fighting, looting, hurt, food, minFood, enoughKills, killed = false, full = false, ammoLow = false, nearly = false }) {
   if (hurt && food === 0 && !nearly) return "out of food";
@@ -583,7 +589,7 @@ function turn(ctx, onMap, skill, random = Math.random) {
   const awaited = resting && !visit.remains?.taken && tick - visit.killedAt < LOOT_LANDS_TICKS;
   const why = visit.leaving ?? refused(sdk, visit, boss) ?? (state.fruitless >= FRUITLESS_TICKS ? NO_HARM : null) ?? (boss.rooms && main && isTaken(sdk, tick) ? TAKEN : null) ?? reasonToLeave({
     // One that is untouched is not a fight yet; one that went out of sight wounded is looked for.
-    fighting: visit.wounded && (!!main || !!boss.haunts || (!!boss.forms && !boss.squad)), looting: looting || awaited, hurt, food: Supplies.foodCount(sdk), minFood: params.minFood,
+    fighting: visit.wounded && (!!main || !!boss.haunts || (!!boss.forms && !boss.squad)), looting: looting || awaited, hurt, food: Supplies.foodCount(sdk), minFood: leavesBelow(ctx, boss),
     killed: !!boss.oneKill && visit.killedAt > -Infinity,
     full: !!boss.remains && BAG_SLOTS - read.getInventory().length < boss.remains.slots,
     nearly: !!main && visit.wounded && main.hitpoints > 0 && main.hitpoints <= main.maxHitpoints * NEARLY_DEAD_RATIO && me.hitpoints > me.maxHitpoints * NERVE_RATIO,
@@ -676,4 +682,4 @@ function turn(ctx, onMap, skill, random = Math.random) {
 /** Outside: every prayer the fight used goes off. */
 const rest = (ctx) => Prayers.allOff(ctx.sdk, ctx.state);
 
-module.exports = { TAKEN, CANNOT_HURT, NO_HARM, NOT_ITS_TASK, KILLED, turn, lairOf, rest, inLair, beaten, newVisit, attackDue, reasonToLeave, wantsLoot, look, nextOfSquad };
+module.exports = { leavesBelow, TAKEN, CANNOT_HURT, NO_HARM, NOT_ITS_TASK, KILLED, turn, lairOf, rest, inLair, beaten, newVisit, attackDue, reasonToLeave, wantsLoot, look, nextOfSquad };

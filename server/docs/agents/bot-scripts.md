@@ -570,7 +570,7 @@ runs on your own player with your own gear; a new bot's kit and bank come from `
   The boss's plugin declares it as `bossFight`, built from the constants the fight runs on; add the plugin to `BOSS_FIGHTS` in
   `scripts/player-sdk-data.cjs` and run that script. A test fails when the export is stale.
 - **How the script takes it on is a table**, `boss-fighter/data/<boss>.json`, listed in `BOSSES`: only the player's own choices: when to
-  eat (`safeHitpoints`), what it always picks up (`alwaysLoot`) and which minions it does not go for (`leaves`). A test fails on any other field.
+  eat (`safeHitpoints`), what it always picks up (`alwaysLoot`), which minions it does not go for (`leaves`) and how much food it keeps for a costly way home (`keepFood`). A test fails on any other field.
   A new boss is these two first. Add code, as a general rule they switch on, only for a mechanic they cannot say.
 - **With a melee weapon** a player above `learner` picks the attack style the boss defends worst against, by the bonuses it wears and the boss's stat block.
 - **Skill** (`learner`, `average`, `expert`) is how late it notices a cue, how often it misses one and when it eats

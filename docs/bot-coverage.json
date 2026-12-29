@@ -220,9 +220,9 @@
       ],
       "live": {
         "date": "2026-12-29",
-        "result": "Expert plan bot from Neitiznot by boat and through the Waterbirth dungeon: 4 kings, among them each of the three, before it ran out of food and died; it went back and killed another."
+        "result": "Two expert plan bots from Neitiznot by boat and through the Waterbirth dungeon: 11 and 13 kings on the first trip, home alive (one with its food gone), restocked, and 7 and 6 or more on the second."
       },
-      "notes": "All three kings in one trip (squad, in the order Supreme, Prime, Rex), each in its weapon. Expert 20/20 (three kings), average 18/20, learner 0/20. Kits have sailed with Jarvald before (varbit dag_island_quick_travel)."
+      "notes": "All three kings in one trip (squad, in the order Supreme, Prime, Rex), each in its weapon. Expert 20/20 (three kings), average 18/20, learner 0/20, measured before the kits took a Superantipoison in place of a Prayer potion; the expert's ten seeded fights pass with it. The dungeon poisons and bites on the way home, so it keeps food for that (keepFood). Kits have sailed with Jarvald before (varbit dag_island_quick_travel)."
     },
     {
       "id": "doom-of-mokhaiotl",
@@ -350,9 +350,9 @@
       ],
       "live": {
         "date": "2026-12-29",
-        "result": "Expert plan bot from the Shantay Pass: tied its ropes, killed her on its first trip, went home and restocked; on the second trip it ran out of food and died, and set out again."
+        "result": "Expert plan bot from the Shantay Pass: tied its ropes, killed her three times over its trips, restocking in between; on one trip it left when its food ran out. It did not die."
       },
-      "notes": "Seeded fights: expert 20 of 20 from a tired start, average 4 of 20, learner 0 of 20. Melee for the crawling form, ranged for the airborne one, Protect from Magic throughout. One kill a trip. Content gap, not fixed here: her overhead protections (Wiki: ranged and magic, then melee) are not in the encounter; the bot already uses the right styles."
+      "notes": "Seeded fights: expert 34 of 40 with the kit of 2026-12-29 (Rigour, crystal armour and a bow it can wear), average 4 of 20 and learner 0 of 20 with the kits before it. A lost fight is one it leaves when its food runs out. Melee for the crawling form, ranged for the airborne one, Protect from Magic throughout. One kill a trip. Content gap, not fixed here: her overhead protections (Wiki: ranged and magic, then melee) are not in the encounter; the bot already uses the right styles."
     },
     {
       "id": "king-black-dragon",

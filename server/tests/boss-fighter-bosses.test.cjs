@@ -61,6 +61,20 @@ test("every boss of the script has its fight here", () => {
   assert.deepEqual(Object.keys(BOSSES).sort(), Object.keys(FIGHTS).sort());
 });
 
+test("every kit can wear all the gear it carries", async (t) => {
+  const cannot = [];
+  for (const id of Object.keys(BOSSES)) for (const skill of ["learner", "average", "expert"]) {
+    const s = await bossScenario(t, { at: [3094, 3492], seed: 1, params: { boss: id, skill } });
+    const { read, queries } = s.sdk.client;
+    for (const item of [...read.getInventory(), ...read.getEquipment()]) {
+      const worn = (s.sdk.data.db.item(item.id)?.equipSlot ?? -1) >= 0;
+      if (worn && !queries.canWear(read.self(), item.id)) cannot.push(`${id}, ${skill}: ${item.name}`);
+    }
+    s.clear();
+  }
+  assert.deepEqual(cannot, []);
+});
+
 for (const [id, fight] of Object.entries(FIGHTS)) {
   test(`${id}: the expert kit wins at least 8 of 10 seeded fights`, async (t) => {
     const { kills = 1, ...setup } = fight;
@@ -454,6 +468,6 @@ test("the Abyssal Sire from a tired start, as after the walk there: no run energ
 });
 
 test("a whole trip: from the Shantay Pass down two ropes of its own to the Kalphite Queen, home and back", async (t) => {
-  const food = await twoTrips(t, "kalphite-queen", { at: [3308, 3120], minFood: 14, maxTicks: 5000, passes: [[3308, 3120], [3304, 3117]] });
-  assert.deepEqual(food, [15, 15]);
+  const food = await twoTrips(t, "kalphite-queen", { at: [3308, 3120], minFood: 12, maxTicks: 5000, passes: [[3308, 3120], [3304, 3117]] });
+  assert.deepEqual(food, [13, 13]);
 });

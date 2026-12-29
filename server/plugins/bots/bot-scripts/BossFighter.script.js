@@ -196,7 +196,8 @@ async function takePrize({ sdk }, { prize }) {
 
 /**
  * A boss as the script plays it: what `sdk.data` knows about it (its size and fire, its attacks, its lair), and over that the
- * script's own table: when it eats, what it always picks up and which minions it leaves alone (`leaves`).
+ * script's own table: when it eats, what it always picks up, which minions it leaves alone (`leaves`) and the food it keeps for
+ * the way home (`keepFood`).
  */
 function bossTable(data, id) {
   const table = BOSSES[id];

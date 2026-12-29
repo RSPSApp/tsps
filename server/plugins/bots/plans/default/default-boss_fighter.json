@@ -3261,7 +3261,9 @@
                 "equipment"
               ],
               "skills": {
-                "slayer": 95
+                "slayer": 95,
+                "ranged": 80,
+                "magic": 80
               },
               "varps": {
                 "slayer_count": 5000,
@@ -3484,7 +3486,9 @@
               ],
               "skills": {
                 "slayer": 93,
-                "agility": 80
+                "agility": 80,
+                "ranged": 80,
+                "magic": 80
               },
               "varps": {
                 "slayer_count": 5000,
@@ -3700,7 +3704,7 @@
               "equipment": [
                 "Ghrazi rapier",
                 "Avernic defender",
-                "Serpentine helm",
+                "Neitiznot faceguard",
                 "Amulet of torture",
                 "Infernal cape",
                 "Bandos chestplate",
@@ -3715,7 +3719,7 @@
                 "Occult necklace",
                 "Super combat potion(4)",
                 "Ranging potion(4)",
-                "Prayer potion(4)",
+                "Superantipoison(4)",
                 "Prayer potion(4)",
                 "Prayer potion(4)",
                 "Prayer potion(4)",
@@ -3742,10 +3746,18 @@
                 [
                   "Ranging potion(4)",
                   50
+                ],
+                [
+                  "Superantipoison(4)",
+                  50
                 ]
               ],
               "varbits": {
-                "dag_island_quick_travel": 1
+                "dag_island_quick_travel": 1,
+                "5451": 1
+              },
+              "attributes": {
+                "prayer:rigour-unlocked": true
               }
             }
           },
@@ -3785,7 +3797,7 @@
                 "Trident of the seas (full)",
                 "Super combat potion(4)",
                 "Ranging potion(4)",
-                "Prayer potion(4)",
+                "Superantipoison(4)",
                 "Prayer potion(4)",
                 "Prayer potion(4)",
                 "Prayer potion(4)",
@@ -3818,6 +3830,10 @@
                 [
                   "Diamond bolts (e)",
                   2000
+                ],
+                [
+                  "Superantipoison(4)",
+                  50
                 ]
               ],
               "varbits": {
@@ -3859,7 +3875,7 @@
               "inventory": [
                 "Rune crossbow",
                 "Trident of the seas (full)",
-                "Prayer potion(4)",
+                "Superantipoison(4)",
                 "Prayer potion(4)",
                 "Prayer potion(4)",
                 "Prayer potion(4)",
@@ -3890,6 +3906,10 @@
                 [
                   "Diamond bolts (e)",
                   2000
+                ],
+                [
+                  "Superantipoison(4)",
+                  50
                 ]
               ],
               "varbits": {
@@ -4120,7 +4140,8 @@
               "skills": {
                 "ranged": 99,
                 "agility": 90,
-                "slayer": 99
+                "slayer": 99,
+                "magic": 70
               },
               "equipment": [
                 "Bow of faerdhinen (c)",
@@ -4633,12 +4654,13 @@
                 "equipment"
               ],
               "skills": {
-                "ranged": 99
+                "ranged": 99,
+                "agility": 70
               },
               "equipment": [
                 "Keris partisan of breaching",
                 "Avernic defender",
-                "Serpentine helm",
+                "Neitiznot faceguard",
                 "Amulet of torture",
                 "Infernal cape",
                 "Bandos chestplate",
@@ -4650,10 +4672,12 @@
               "inventory": [
                 "Bow of faerdhinen (c)",
                 "Ava's assembler",
+                "Necklace of anguish",
+                "Crystal body",
+                "Crystal legs",
                 "Super combat potion(4)",
                 "Ranging potion(4)",
                 "Superantipoison(4)",
-                "Prayer potion(4)",
                 "Prayer potion(4)",
                 "Prayer potion(4)",
                 "Prayer potion(4)",
@@ -4664,8 +4688,6 @@
                   "Shantay pass",
                   5
                 ],
-                "Shark",
-                "Shark",
                 "Shark",
                 "Shark",
                 "Shark",
@@ -4705,7 +4727,13 @@
                   "Super combat potion(4)",
                   50
                 ]
-              ]
+              ],
+              "attributes": {
+                "prayer:rigour-unlocked": true
+              },
+              "varbits": {
+                "5451": 1
+              }
             }
           },
           {
@@ -4719,7 +4747,8 @@
                 "equipment"
               ],
               "skills": {
-                "ranged": 85
+                "ranged": 85,
+                "agility": 70
               },
               "equipment": [
                 "Abyssal whip",

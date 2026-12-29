@@ -10,7 +10,7 @@ const { applySetup } = require("../plugins/accounts/setup/Setup.AccountSetup");
 const Cues = require("../plugins/bots/bot-scripts/boss-fighter/Cues.BotScripts");
 const Phases = require("../plugins/bots/bot-scripts/boss-fighter/Phases.BotScripts");
 const Supplies = require("../plugins/bots/bot-scripts/boss-fighter/Supplies.BotScripts");
-const { attackDue, look, newVisit, nextOfSquad, reasonToLeave } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
+const { attackDue, leavesBelow, look, newVisit, nextOfSquad, reasonToLeave } = require("../plugins/bots/bot-scripts/boss-fighter/Fight.BotScripts");
 const { skillOf } = require("../plugins/bots/bot-scripts/boss-fighter/Skill.BotScripts");
 const { BOSSES, bossTable, script } = require("../plugins/bots/bot-scripts/BossFighter.script");
 const { DataServer } = require("../plugins/player-sdk/data/DataServer.PlayerSdk");
@@ -37,7 +37,7 @@ test("the boss table names the game's own ids, tiles and minions", () => {
 });
 
 test("a boss's own file holds only the player's choices: what the boss does is sdk.data's", () => {
-  const choices = new Set(["id", "name", "npc", "safeHitpoints", "alwaysLoot", "leaves"]);
+  const choices = new Set(["id", "name", "npc", "safeHitpoints", "alwaysLoot", "leaves", "keepFood"]);
   for (const boss of Object.values(BOSSES)) {
     assert.deepEqual(Object.keys(boss).filter((key) => !choices.has(key)), [], boss.id);
     const fight = DataServer.bossFight(boss.npc);
@@ -45,6 +45,14 @@ test("a boss's own file holds only the player's choices: what the boss does is s
     assert.ok(fight.lair ?? fight.lairs, `${boss.id}: lair`);
     for (const name of boss.leaves ?? []) assert.ok(fight.minions.includes(name), `${boss.id} has a minion ${name}`);
   }
+});
+
+test("it leaves with the food its way home costs, but a small bag does not turn it round at the door", () => {
+  const kings = BOSSES["dagannoth-kings"], below = (minFood, packedFood, boss = kings) => leavesBelow({ params: { minFood }, state: { packedFood } }, boss);
+  assert.equal(below(4, 17), 8);
+  assert.equal(below(12, 17), 12, "the run's own minFood counts where it is more");
+  assert.equal(below(4, 10), 5);
+  assert.equal(below(4, 17, BOSSES.scurrius), 4);
 });
 
 test("Skotizo: sdk.data lists all his minions, and the script goes for his altars alone", () => {

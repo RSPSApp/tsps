@@ -15,8 +15,8 @@ const CURPILE_TILE = [3508, 3440, 0], CURPILE_PLAYER = [3508, 3441, 0];
 before(() => h.setup([[3522, 3285], [3508, 3441]], { definitions: true }));
 after(() => h.teardown());
 
-async function talk(t, id, npcTile, playerTile, stage, resolved = id) {
-  const f = h.actor(t, { at: playerTile, stage });
+async function talk(t, id, npcTile, playerTile, stage, resolved = id, attributes = {}) {
+  const f = h.actor(t, { at: playerTile, stage, attributes });
   const npc = h.spawn(f, id, npcTile);
   assert.equal(npc.getContentId?.(f.player) ?? npc.getId?.(), resolved);
   return h.converse(f, () => h.talk(f, npc));
@@ -26,6 +26,16 @@ test("post-quest Cyreg talks from his after-completion variant", async (t) => {
   const lines = await talk(t, CYREG, CYREG_TILE, CYREG_PLAYER, h.quest().completionValue);
   assert.ok(lines.some((line) => line.includes("led Vanstrom straight to their hideout")), JSON.stringify(lines));
   assert.ok(!lines.some((line) => line.includes("Can I ask you some more questions?")), JSON.stringify(lines));
+});
+
+test("after Sins of the Father Cyreg gives the Sins after-completion variant", async (t) => {
+  const lines = await talk(t, CYREG, CYREG_TILE, CYREG_PLAYER, h.quest().completionValue, CYREG, { "quest.sins_of_the_father.stage": 999 });
+  assert.ok(lines.some((line) => line.includes("But what does it matter now? The Drakans killed the whole lot of them.")), JSON.stringify(lines));
+});
+
+test("after The Blood Moon Rises Cyreg gives the Blood Moon after-completion variant", async (t) => {
+  const lines = await talk(t, CYREG, CYREG_TILE, CYREG_PLAYER, h.quest().completionValue, CYREG, { "quest.sins_of_the_father.stage": 999, "quest.the_blood_moon_rises.stage": 999 });
+  assert.ok(lines.some((line) => line.includes("Oh, it's you. I was actually thinking about you recently.")), JSON.stringify(lines));
 });
 
 test("post-quest Curpile gives his after-completion line", async (t) => {

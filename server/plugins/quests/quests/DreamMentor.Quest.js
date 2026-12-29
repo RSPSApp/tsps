@@ -1051,7 +1051,8 @@ module.exports = function registerDreamMentorQuest(api) {
       startTranscript(api, player, npcId, PAGE, "dream-mentoring");
       return;
     }
-    if (stage === STAGE_VIAL) {
+    // A potion lost before the first dream is brewed again: Cyrisus by the brazier sends the player here for a vial.
+    if (stage === STAGE_VIAL || stage === STAGE_POTION) {
       if (held(player, DREAM_POTION_ITEM_ID)) {
         startTranscript(api, player, npcId, PAGE, "dream-mentoring-talking-to-the-oneiromancer-after-making-the-potion");
         return;
@@ -1061,10 +1062,6 @@ module.exports = function registerDreamMentorQuest(api) {
         return;
       }
       startTranscript(api, player, npcId, PAGE, "dream-mentoring-getting-a-new-dream-vial-if-lost");
-      return;
-    }
-    if (stage === STAGE_POTION) {
-      startTranscript(api, player, npcId, PAGE, "dream-mentoring-talking-to-the-oneiromancer-after-making-the-potion");
       return;
     }
     if (stage === STAGE_DREAM) {

@@ -42,10 +42,17 @@ export class Autocasting {
         ItemIdentifiers.VOLATILE_NIGHTMARE_STAFF_DEADMAN_,
         ItemIdentifiers.ELDRITCH_NIGHTMARE_STAFF,
         ItemIdentifiers.ZURIELS_STAFF, ItemIdentifiers.ZURIELS_STAFF_BH_,
+        // Wiki (Corrupted Volatile Nightmare staff): the corrupted copy too.
+        29602,
         // Wiki (Blue Moon spear, Autocast): it autocasts Ancient Magicks.
         ItemIdentifiers.BLUE_MOON_SPEAR, 29849,
         // Wiki (Shadowflame quadrant): it autocasts spells from all spellbooks.
         ItemIdentifiers.SHADOWFLAME_QUADRANT,
+        // Wiki (Autocast; each weapon's page): Thammaron's and the accursed sceptre's autocasting (a) versions, also
+        // without ether (au), and the Dragon hunter wand.
+        ItemIdentifiers.THAMMARONS_SCEPTRE_A_, ItemIdentifiers.THAMMARONS_SCEPTRE_AU_,
+        ItemIdentifiers.ACCURSED_SCEPTRE_A_, ItemIdentifiers.ACCURSED_SCEPTRE_AU_,
+        ItemIdentifiers.DRAGON_HUNTER_WAND,
         // Wiki (Ancient sceptre; Blood/Ice/Smoke/Shadow ancient sceptre): the sceptre and its four quartz
         // upgrades autocast Ancient Magicks. Cache ancient_sceptre(_trouver), ancient_sceptre_<quartz>(_trouver).
         ...Autocasting.ancientSceptres(),
@@ -98,6 +105,8 @@ export class Autocasting {
         "slayer's staff", "staff of the dead", "toxic staff of the dead", "toxic staff (uncharged)", "toxic staff (deadman)",
         // Wiki (Shadowflame quadrant): every spellbook's spells.
         "shadowflame quadrant",
+        // Wiki (Echo ahrim's staff): the League copy of Ahrim's.
+        "echo ahrim's staff",
     ];
 
     /**
@@ -140,10 +149,15 @@ export class Autocasting {
         [ItemIdentifiers.VOID_KNIGHT_MACE_L_, ItemIdentifiers.VOID_KNIGHT_MACE],
         [ItemIdentifiers.IBANS_STAFF, ItemIdentifiers.IBANS_STAFF], [ItemIdentifiers.IBANS_STAFF_U_, ItemIdentifiers.IBANS_STAFF],
         [ItemIdentifiers.IBANS_STAFF_O_, ItemIdentifiers.IBANS_STAFF], [ItemIdentifiers.IBANS_STAFF_U_O_, ItemIdentifiers.IBANS_STAFF],
+        // Cache autocast_spellpos (sos_skull_sceptre_imbued): on the standard book, Crumble Undead alone.
+        [ItemIdentifiers.SKULL_SCEPTRE_I_, ItemIdentifiers.SKULL_SCEPTRE_I_],
         // Cache autocast_spellpos (wild_cave_*_recol): the standard list and Flames of Zamorak; live sends the
         // sceptre's own id (rsprox_transcripts/232/03126.txt: 664 = 27679 with the accursed sceptre (a)).
         [ItemIdentifiers.THAMMARONS_SCEPTRE_A_, ItemIdentifiers.THAMMARONS_SCEPTRE_A_],
         [ItemIdentifiers.ACCURSED_SCEPTRE_A_, ItemIdentifiers.ACCURSED_SCEPTRE_A_],
+        // The same script names the two without ether as well (wild_cave_*_uncharged_recol; no recording read).
+        [ItemIdentifiers.THAMMARONS_SCEPTRE_AU_, ItemIdentifiers.THAMMARONS_SCEPTRE_AU_],
+        [ItemIdentifiers.ACCURSED_SCEPTRE_AU_, ItemIdentifiers.ACCURSED_SCEPTRE_AU_],
     ]);
 
     /** The weapon's own selector list, or the list of the item it copies (Last Man Standing's br_sotd). */
@@ -164,10 +178,12 @@ export class Autocasting {
         [Autocasting.SELECTOR_SLAYERS_STAFF, new Set([17, 18, ...Autocasting.WAVE_AND_SURGE_SLOTS])],
         [ItemIdentifiers.VOID_KNIGHT_MACE, new Set([17, 19, ...Autocasting.WAVE_AND_SURGE_SLOTS])],
         [ItemIdentifiers.IBANS_STAFF, new Set([...Autocasting.STANDARD_SLOTS, 47])],
+        [ItemIdentifiers.SKULL_SCEPTRE_I_, new Set([17])],
         ...[ItemIdentifiers.STAFF_OF_THE_DEAD, ItemIdentifiers.STAFF_OF_LIGHT, ItemIdentifiers.STAFF_OF_BALANCE]
             .map((list): [number, Set<number>] => [list, new Set([...Autocasting.STANDARD_SLOTS, 17, 18, 19, 20, 52])]),
-        // wild_cave_*_recol: Thammaron's and the accursed sceptre (a), keyed by their own id.
-        ...[ItemIdentifiers.THAMMARONS_SCEPTRE_A_, ItemIdentifiers.ACCURSED_SCEPTRE_A_]
+        // wild_cave_*_recol: Thammaron's and the accursed sceptre (a) and (au), keyed by their own id.
+        ...[ItemIdentifiers.THAMMARONS_SCEPTRE_A_, ItemIdentifiers.ACCURSED_SCEPTRE_A_,
+            ItemIdentifiers.THAMMARONS_SCEPTRE_AU_, ItemIdentifiers.ACCURSED_SCEPTRE_AU_]
             .map((list): [number, Set<number>] => [list, new Set([...Autocasting.STANDARD_SLOTS, 20])]),
     ]);
 
@@ -177,6 +193,19 @@ export class Autocasting {
 
     /** The god-spell slots, which only the matching god's staff may choose. */
     private static readonly GOD_SLOTS = new Set([19, 20, 52]);
+
+    /**
+     * Whether the weapon's selector list for the spell's book holds it. A god spell is in the bladed staves' and
+     * (a) sceptres' own lists only, each with its own god's spell (Wiki: the Zamorak staff cannot autocast Flames
+     * of Zamorak). A spell the selector never offers is left to the spellbook check.
+     */
+    private static weaponLists(weaponId: number, spell: CombatSpell): boolean {
+        const slot = this.resolveAutocastIndex(spell);
+        if (slot === 0) return true;
+        if (this.GOD_SLOTS.has(slot)
+            && (this.ownList(weaponId) === undefined || this.godSpell(weaponId) !== spell)) return false;
+        return this.selectorSlots(this.selectorList(spell.getSpellbook(), weaponId)).has(slot);
+    }
 
     public static autocastSpell(index: number): CombatSpell | null {
         return this.AUTOCAST_SPELLS.get(index) ?? null;
@@ -196,14 +225,9 @@ export class Autocasting {
             return true;
         }
         let spell = this.autocastSpell(slot);
-        // A god spell is in the bladed staves' own lists only, each with its own god's spell; the plain god staves'
-        // standard list has no god slots (Wiki: the Zamorak staff cannot autocast Flames of Zamorak).
-        const weaponId = player.getEquipment().getWeapon().getId();
-        if (spell && this.GOD_SLOTS.has(slot)
-            && (this.ownList(weaponId) === undefined || this.godSpell(weaponId) !== spell)) spell = null;
         // Only a slot the open list places, from the player's own book, can be chosen (a modified client can send any).
-        if (spell && (spell.getSpellbook() !== player.getSpellbook()
-            || !this.selectorSlots(this.selectorList(player.getSpellbook(), weaponId)).has(slot))) spell = null;
+        const weaponId = player.getEquipment().getWeapon().getId();
+        if (spell && (spell.getSpellbook() !== player.getSpellbook() || !this.weaponLists(weaponId, spell))) spell = null;
         if (spell) {
             // The button that opened the selector is the variant the player is choosing, not whatever style the
             // weapon has now: an equipment change in between rewrites it to the setting's own variant.
@@ -253,8 +277,7 @@ export class Autocasting {
 
     /**
      * Why the wielded weapon can't autocast spells from `spellbook`, or null when it can (wiki: Autocast).
-     * Only the ancient staff family autocasts Ancient Magicks (the Staff of the Dead and Staff of Light
-     * don't), and the Ancient staff autocasts nothing else.
+     * Only the listed staves autocast Ancient Magicks (the Staff of the Dead and Staff of Light don't).
      */
     private static weaponRefusal(player: Player, spellbook: MagicSpellbook): string | null {
         const weapon = player.getEquipment().getWeapon();
@@ -266,12 +289,13 @@ export class Autocasting {
             // rsprox_transcripts/234/00843.txt tick 465 (a bladed staff), 237/01107.txt tick 5739.
             return "You cannot autocast Ancient Magicks with that.";
         }
-        // Its Last Man Standing copy (br_ancient_staff) too.
-        if (spellbook === MagicSpellbook.NORMAL && ItemAliases.same(weaponId, ItemIdentifiers.ANCIENT_STAFF)) {
-            return "You can only autocast ancient magicks with that.";
+        // Wiki (Skull sceptre): the plain one autocasts Arceuus spells only. No recording of the line: it has the
+        // recorded Arceuus one's shape.
+        if (spellbook === MagicSpellbook.NORMAL && ItemAliases.same(weaponId, ItemIdentifiers.SKULL_SCEPTRE)) {
+            return "You cannot autocast standard spells with that.";
         }
         if (spellbook === MagicSpellbook.ARCEUUS && !this.canAutocastArceuus(weapon.getDefinition().getName())) {
-            return "You can only autocast regular offensive spells with this staff.";
+            return "You cannot autocast Arceuus spells with that.";
         }
         return null;
     }
@@ -286,7 +310,11 @@ export class Autocasting {
 
     /** Whether the wielded weapon is a staff that can autocast `spell`. */
     public static canAutocast(player: Player, spell: CombatSpell): boolean {
-        return player.getEquipment().hasStaffEquipped() && this.weaponRefusal(player, spell.getSpellbook()) == null;
+        // A god spell stays on a staff that can't cast it until the cast is refused (rsprox_transcripts/235/03344.txt
+        // ticks 5678 and 5691: a Saradomin staff keeps Flames of Zamorak until it is tried).
+        return player.getEquipment().hasStaffEquipped() && this.weaponRefusal(player, spell.getSpellbook()) == null
+            && (this.GOD_SLOTS.has(this.resolveAutocastIndex(spell))
+                || this.weaponLists(player.getEquipment().getWeapon().getId(), spell));
     }
 
     /** The weapon's own defensive or aggressive style (Focus/Pound on a staff, Fend/Swipe on a bladed staff). */
@@ -344,14 +372,16 @@ export class Autocasting {
     /**
      * A refused autocast button turns an existing autocast off (rsprox_transcripts/234/00843.txt tick 465:
      * autocast_set, autocast_defmode and autocast_spell go to 0 with the refusal line, and com_mode goes back to the
-     * style chosen before autocasting, 4 -> 3 -> 1; also 237/01108.txt tick 6692).
+     * style chosen before autocasting, 4 -> 3 -> 1; also 237/01108.txt tick 6692). A cast refused for missing equipment
+     * does the same (Spell.canCast).
      */
-    private static clearForRefusal(player: Player): void {
+    public static clearForRefusal(player: Player): void {
         if (player.getCombat().getAutocastSpell() == null) return;
         this.setAutocast(player, null);
         // The selector's own style (Focus/Fend) is not remembered, so the category still holds the pre-autocast slot.
+        // A category first wielded while autocasting has none: it keeps the style it casts with.
         const slot = player.getAttribute(COMBAT_STYLE_BY_CATEGORY_ATTRIBUTE)?.[player.getWeapon().getCategory()];
-        if (slot !== undefined) getWeaponInterfaceManager().changeCombatStyle(player, slot);
+        getWeaponInterfaceManager().changeCombatStyle(player, slot ?? player.getFightType().getChildId());
     }
 
     public static refreshIndicators(player: Player): void {
@@ -391,7 +421,8 @@ export class Autocasting {
         if (weaponId === ItemIdentifiers.ZAMORAK_STAFF || weaponId === ItemIdentifiers.STAFF_OF_THE_DEAD
             || weaponId === 12902 || weaponId === ItemIdentifiers.TOXIC_STAFF_OF_THE_DEAD
             || weaponId === ItemIdentifiers.TOXIC_STAFF_UNCHARGED__3 || weaponId === ItemIdentifiers.TOXIC_STAFF_DEADMAN_
-            || weaponId === ItemIdentifiers.THAMMARONS_SCEPTRE_A_ || weaponId === ItemIdentifiers.ACCURSED_SCEPTRE_A_) return CombatSpells.FLAMES_OF_ZAMORAK;
+            || weaponId === ItemIdentifiers.THAMMARONS_SCEPTRE_A_ || weaponId === ItemIdentifiers.ACCURSED_SCEPTRE_A_
+            || weaponId === ItemIdentifiers.THAMMARONS_SCEPTRE_AU_ || weaponId === ItemIdentifiers.ACCURSED_SCEPTRE_AU_) return CombatSpells.FLAMES_OF_ZAMORAK;
         return null;
     }
 }

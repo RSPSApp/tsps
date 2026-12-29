@@ -83,7 +83,7 @@ const YANILLE_HOUSE_PORTAL_LOCATION = { x: 2542, y: 3097, z: 0 };
 const YANILLE_HOUSE_PORTAL_FOOTPRINT = api.core.CacheDefinitions.getObject(YANILLE_HOUSE_PORTAL_ID);
 const ARDOUGNE_HARD_POH_TASK = "enter-your-poh-from-yanille";
 const HOUSE_PORTAL_IDS = [...Estate.HOUSE_LOCATIONS.map(location => location.portal), DIARY_PORTAL_ID];
-const EXIT_PORTAL_ID = Ids.loc("poh_exit_portal");
+const EXIT_PORTAL_IDS = [Ids.loc("poh_exit_portal"), Ids.loc("poh_exit_portal_wilderness")];
 const HOUSE_LOCKED_VARBIT = Ids.varbit("poh_house_locked");
 const GARDEN_CENTERPIECE_HOTSPOT_ID = Ids.loc("poh_crude_garden_1"); // the garden's centrepiece space
 const ROOM_DOOR_HOTSPOT_IDS = [...new Set([...Data.ROOM_DOOR_HOTSPOT_IDS, ...Estate.HOUSE_STYLES.flatMap(style => style.doorHotspots)])];
@@ -152,11 +152,10 @@ const OPTIONS_VARBITS = {
   teleportOutside: Ids.varbit("poh_tele_toggle"), defaultBuildingMode: Ids.varbit("poh_teleport_building_mode"),
   doors: Ids.varbit("poh_doors_option"),
 };
-const SETTINGS_TARGET_UID = Ids.component("toplevel_osrs_stretch:side11");
+const SIDE_MODAL_UID = Ids.component("toplevel_osrs_stretch:sidemodal");
 const HOUSE_KICK_OPTION = 7;
 // The click House Options' settings (teleport, default building mode, doors) play.
 const OPTION_SOUND = 2266;
-const houseOptionsOpen = new WeakSet();
 
 // The loading screen for entering a house.
 const LOADING_INTERFACE = Ids.iface("poh_loading");
@@ -1162,24 +1161,32 @@ function syncHouseOptions(player) {
   sender.sendVarbit(OPTIONS_VARBITS.teleportOutside, saved.teleportOutside ? 1 : 0);
   sender.sendVarbit(OPTIONS_VARBITS.defaultBuildingMode, saved.defaultBuildingMode ? 1 : 0);
   sender.sendVarbit(OPTIONS_VARBITS.doors, saved.doorMode ?? 0);
-  if (houseOptionsOpen.has(player)) sender.sendString("Number of rooms: " + (house?.getRoomCount() ?? saved.rooms.flat(2).filter(Boolean).length),
+  if (houseOptionsOpen(player)) sender.sendString("Number of rooms: " + (house?.getRoomCount() ?? saved.rooms.flat(2).filter(Boolean).length),
     (HOUSE_OPTIONS_INTERFACE << 16) | 23);
 }
 
+function houseOptionsOpen(player) {
+  return player.getPacketSender().isSubInterfaceOpen?.(HOUSE_OPTIONS_INTERFACE) === true;
+}
+
+/**
+ * House Options is a side modal, over the side tabs: every one of some 750 recorded openings (rsprox 73, 86, 2568, 3121).
+ * So what closes any modal closes it: a click on the world (3121 tick 2460, 2611 tick 1093), a teleport or the exit
+ * portal (2568 tick 1767, 2559 tick 481), and a hit (Wiki, Ancient Pyramid; no recording has a hit with it open).
+ */
 function openHouseSettings(player) {
-  houseOptionsOpen.add(player);
   const sender = player.getPacketSender();
-  sender.sendSubInterface(SETTINGS_TARGET_UID, HOUSE_OPTIONS_INTERFACE, 1);
+  if (sender.hasInterruptibleInterface()) sender.sendInterfaceRemoval();
+  sender.sendSubInterface(SIDE_MODAL_UID, HOUSE_OPTIONS_INTERFACE, 0);
   for (const child of [1, 5, 6, 8, 9, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22]) {
     sender.sendInterfaceFlags((HOUSE_OPTIONS_INTERFACE << 16) | child, 1 << 1);
   }
   syncHouseOptions(player);
 }
 
-/** Puts the Settings tab back in place of House Options. */
+/** Closes House Options; the Settings tab is still there under it. */
 function closeHouseOptions(player) {
-  if (!houseOptionsOpen.delete(player)) return;
-  player.getPacketSender().sendSubInterface(SETTINGS_TARGET_UID, SETTINGS_SIDE_INTERFACE, 1);
+  if (houseOptionsOpen(player)) player.getPacketSender().closeInterface(HOUSE_OPTIONS_INTERFACE);
 }
 
 function isSeated(player) {
@@ -1209,19 +1216,11 @@ function toggleBuildingMode(player, house, on) {
   enterHouse(player, on, null, "options");
 }
 
-function closeHouseSettings(event) {
-  if (!houseOptionsOpen.has(event.player) || event.player.getInterfaceId() >= 0
-    || event.player.getPacketSender().hasInterruptibleInterface() === true) return;
-  houseOptionsOpen.delete(event.player);
-  event.player.getPacketSender().sendSubInterface(SETTINGS_TARGET_UID, SETTINGS_SIDE_INTERFACE, 1);
-  event.handled = true;
-}
-
 function handleHouseOptions(event) {
   const { player, groupId, childId, action } = event;
   if (action !== 1) return false;
   if (groupId === SETTINGS_SIDE_INTERFACE && childId === 31) { openHouseSettings(player); return true; }
-  if (groupId !== HOUSE_OPTIONS_INTERFACE || !houseOptionsOpen.has(player)) return false;
+  if (groupId !== HOUSE_OPTIONS_INTERFACE || !houseOptionsOpen(player)) return false;
   if (childId === 24) { closeHouseOptions(player); return true; }
   const saved = houseStateFor(player);
   const house = houseFor(player);
@@ -2109,17 +2108,32 @@ function overlayLoc(id, location, type, face) {
   return new GameObject(id, location.clone(), type, face, null);
 }
 
+function clearSeatStandIn(seat) {
+  if (seat.overlay && seat.house.standIns) seat.house.standIns.delete(seat.overlay);
+}
+
+/**
+ * A taken seat swaps to its invisible loc for every occupant. The ready pose holds the
+ * seat model in the weapon hand, so the furniture loc has to leave every client
+ * (rsprox.net 257 tick 5675 and 262 tick 1001 for a watched parlour chair; 3951 ticks 38
+ * and 149 for a garden bench). The stand-in is what a later entrant, or a furniture
+ * redraw, is sent after the real loc.
+ */
 function swapSeatLoc(seat, id) {
   const drawn = drawnSeat(seat);
   if (!drawn) return;
+  clearSeatStandIn(seat);
   seat.overlay = overlayLoc(id, drawn.getLocation(), drawn.getType(), drawn.getFace());
+  if (seat.house.standIns) seat.house.standIns.add(seat.overlay);
   showHouseLoc(seat.house, seat.overlay);
 }
 
 function restoreSeatLoc(seat) {
+  clearSeatStandIn(seat);
   const drawn = drawnSeat(seat);
   if (drawn) showHouseLoc(seat.house, drawn);
   if (seat.diningSide) hideHouseLoc(seat.house, seat.diningSide);
+  seat.overlay = null;
 }
 
 /** Live exactmove angle is the seat face times 512 (257 ticks 114 and 526, 275 tick 7086, 2860 tick 3712). */
@@ -2265,6 +2279,8 @@ function processChair(player) {
     if (seat.diningSide) hideHouseLoc(seat.house, seat.diningSide);
   } else if (seat.settled) {
     player.setForceMovement(null);
+    // A redraw sends the real seat, then the stand-in. Send the invisible loc again so
+    // every occupant, including the sitter, keeps the furniture hidden.
     if (seat.overlay) showHouseLoc(seat.house, seat.overlay);
     else if (seat.kind.family !== "dining") swapSeatLoc(seat, seat.kind.invisible);
   }
@@ -2477,7 +2493,6 @@ function houseCommand({ player }) { openHouseSettings(player); }
 function handleHouseItem(event) { if (onItemOnObject(event)) event.handled = true; }
 function handleHouseInterface(event) { if (selectFurnitureFromInterface(event) || selectRoomFromInterface(event) || handleAdvertisementInterface(event) || handleHouseOptions(event) || handleHouseViewer(event)) event.handled = true; }
 function loginHouse({ player }) {
-  houseOptionsOpen.delete(player);
   kickOptionVisible.delete(player);
   player.getPacketSender().sendPlayerOption(HOUSE_KICK_OPTION, "", false);
   syncHouseOptions(player);
@@ -2623,9 +2638,9 @@ function attach(api) {
   api.onObjectThirdClick(HOUSE_PORTAL_IDS, enterBuildingHouse);
   api.onObjectFourthClick(HOUSE_PORTAL_IDS, promptVisit);
   api.onObjectInteraction("House Advertisement", { View: showAdvertisements, "Add-House": offerAdvert, "Visit-Last": visitLastHouse });
-  api.onObjectFirstClick(EXIT_PORTAL_ID, leaveHouse);
-  api.onObjectSecondClick(EXIT_PORTAL_ID, toggleHouseLock);
-  api.onObjectThirdClick(EXIT_PORTAL_ID, removeAdvertisementAtPortal);
+  api.onObjectFirstClick(EXIT_PORTAL_IDS, leaveHouse);
+  api.onObjectSecondClick(EXIT_PORTAL_IDS, toggleHouseLock);
+  api.onObjectThirdClick(EXIT_PORTAL_IDS, removeAdvertisementAtPortal);
   api.registerCommand("house", houseCommand, PlayerRights.NONE, "Open your house options");
   api.registerCommand("hotspots", Commands.listHotspots, PlayerRights.DEVELOPER, "List the Construction hotspots in the room you stand in");
   api.registerCommand("housemats", Commands.houseMaterials, PlayerRights.DEVELOPER, "Spawn the materials to build a piece of furniture or a room");
@@ -2652,7 +2667,6 @@ function attach(api) {
   api.onInterfaceActionClick(handleHouseInterface);
   api.onCustomEvent("player:option-route", kickGuest);
   api.onCustomEvent("door:toggle", openHouseDoor);
-  api.onCustomEvent("interface:close", closeHouseSettings);
   api.onCustomEvent("interface:closed", closeFurnitureMenu);
   api.onCustomEvent("spell:teleport-arrival", houseTeleportArrival);
   api.onCustomEvent("construction:house-tablet", houseTablet);

@@ -1067,6 +1067,16 @@ export class MovementQueue {
             return;
         }
 
+        // Some places hide a follower instead (Pets, Hidden.Pets): it stays where it is until its owner leaves them.
+        if (ownedPet) {
+            const event = { entity: this.character, following, held: false };
+            PluginManager.emitCustomEvent("movement:pet-follow", event);
+            if (event.held) {
+                this.reset();
+                return;
+            }
+        }
+
         // A pet waits out its owner's teleport windup without dropping follow, so it teleports
         // beside its owner once they land (OSRS 14 Oct 2026: pets follow through teleports).
         if (ownedPet && following.isTeleportingReturn()) {

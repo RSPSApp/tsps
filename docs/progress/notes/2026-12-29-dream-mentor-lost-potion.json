@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Dream Mentor",
+  "note": "2026-12-29, branch fix/dream-mentor-lost-potion: a Potion of Shared Dreaming lost before the first dream can be made again. The Oneiromancer gives another dream vial, as Cyrisus by the brazier already says she will. Verified by server/tests/dream-mentor-lost-potion.test.cjs; not played in a client. Task statuses unchanged.",
+  "implementedIn": ["server/tests/dream-mentor-lost-potion.test.cjs"]
+}

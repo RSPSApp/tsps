@@ -4848,6 +4848,134 @@
     },
     {
       "table": "transports",
+      "from": [3672, 3803, 0],
+      "to": [3672, 3800, 0],
+      "menu": "Chop Thick vine",
+      "id": 30646,
+      "added": { "items": "AXE=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3672, 3800, 0],
+      "to": [3672, 3803, 0],
+      "menu": "Chop Thick vine",
+      "id": 30646,
+      "added": { "items": "AXE=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3671, 3794, 0],
+      "to": [3669, 3793, 0],
+      "menu": "Chop Thick vines",
+      "id": 30648,
+      "added": { "items": "AXE=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3669, 3793, 0],
+      "to": [3671, 3794, 0],
+      "menu": "Chop Thick vines",
+      "id": 30648,
+      "added": { "items": "AXE=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3672, 3782, 0],
+      "to": [3673, 3779, 0],
+      "menu": "Chop Thick vines",
+      "id": 30648,
+      "added": { "items": "AXE=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3673, 3779, 0],
+      "to": [3672, 3782, 0],
+      "menu": "Chop Thick vines",
+      "id": 30648,
+      "added": { "items": "AXE=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3674, 3772, 0],
+      "to": [3674, 3770, 0],
+      "menu": "Clear Vines",
+      "id": 30644,
+      "added": { "items": "5341=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3674, 3770, 0],
+      "to": [3674, 3772, 0],
+      "menu": "Clear Vines",
+      "id": 30644,
+      "added": { "items": "5341=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3673, 3766, 0],
+      "to": [3672, 3763, 0],
+      "menu": "Chop Thick vines",
+      "id": 30648,
+      "added": { "items": "AXE=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3672, 3763, 0],
+      "to": [3673, 3766, 0],
+      "menu": "Chop Thick vines",
+      "id": 30648,
+      "added": { "items": "AXE=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3672, 3762, 0],
+      "to": [3670, 3760, 0],
+      "menu": "Chop Thick vines",
+      "id": 30648,
+      "added": { "items": "AXE=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3670, 3760, 0],
+      "to": [3672, 3762, 0],
+      "menu": "Chop Thick vines",
+      "id": 30648,
+      "added": { "items": "AXE=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3670, 3748, 0],
+      "to": [3670, 3745, 0],
+      "menu": "Chop Thick vines",
+      "id": 30648,
+      "added": { "items": "AXE=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3670, 3745, 0],
+      "to": [3670, 3748, 0],
+      "menu": "Chop Thick vines",
+      "id": 30648,
+      "added": { "items": "AXE=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3680, 3743, 0],
+      "to": [3677, 3743, 0],
+      "menu": "Chop Thick vine",
+      "id": 30646,
+      "added": { "items": "AXE=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
+      "from": [3677, 3743, 0],
+      "to": [3680, 3743, 0],
+      "menu": "Chop Thick vine",
+      "id": 30646,
+      "added": { "items": "AXE=1", "ticks": 4 }
+    },
+    {
+      "table": "transports",
       "from": [3483, 9832, 0],
       "to": [3491, 9876, 0],
       "menu": "Enter Cave entrance",
@@ -4921,6 +5049,120 @@
       "added": {
         "ticks": 2
       }
+    },
+    {
+      "table": "transports",
+      "from": [3508, 9498, 2],
+      "to": [3508, 9493, 0],
+      "menu": "Climb-down Tunnel entrance",
+      "id": 23609,
+      "newMenu": "Climb-down (normal) Tunnel entrance"
+    },
+    {
+      "table": "transports",
+      "from": [3508, 9497, 2],
+      "to": [3508, 9493, 0],
+      "menu": "Climb-down Tunnel entrance",
+      "id": 23609,
+      "newMenu": "Climb-down (normal) Tunnel entrance"
+    },
+    {
+      "table": "transports",
+      "from": [3509, 9496, 2],
+      "to": [3508, 9493, 0],
+      "menu": "Climb-down Tunnel entrance",
+      "id": 23609,
+      "newMenu": "Climb-down (normal) Tunnel entrance"
+    },
+    {
+      "table": "transports",
+      "from": [3510, 9496, 2],
+      "to": [3508, 9493, 0],
+      "menu": "Climb-down Tunnel entrance",
+      "id": 23609,
+      "newMenu": "Climb-down (normal) Tunnel entrance"
+    },
+    {
+      "table": "transports",
+      "from": [3509, 9499, 2],
+      "to": [3508, 9493, 0],
+      "menu": "Climb-down Tunnel entrance",
+      "id": 23609,
+      "newMenu": "Climb-down (normal) Tunnel entrance"
+    },
+    {
+      "table": "transports",
+      "from": [3510, 9499, 2],
+      "to": [3508, 9493, 0],
+      "menu": "Climb-down Tunnel entrance",
+      "id": 23609,
+      "newMenu": "Climb-down (normal) Tunnel entrance"
+    },
+    {
+      "table": "transports",
+      "from": [3511, 9497, 2],
+      "to": [3508, 9493, 0],
+      "menu": "Climb-down Tunnel entrance",
+      "id": 23609,
+      "newMenu": "Climb-down (normal) Tunnel entrance"
+    },
+    {
+      "table": "transports",
+      "from": [3511, 9498, 2],
+      "to": [3508, 9493, 0],
+      "menu": "Climb-down Tunnel entrance",
+      "id": 23609,
+      "newMenu": "Climb-down (normal) Tunnel entrance"
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [
+        3033,
+        3389,
+        1
+      ],
+      "to": [
+        3033,
+        3390,
+        0
+      ],
+      "menu": "Jump Wall",
+      "id": 17051,
+      "newFrom": [
+        3033,
+        3389,
+        1
+      ],
+      "newTo": [
+        3033,
+        3391,
+        0
+      ]
+    },
+    {
+      "table": "agility_shortcuts",
+      "from": [
+        3032,
+        3389,
+        1
+      ],
+      "to": [
+        3032,
+        3388,
+        0
+      ],
+      "menu": "Jump Wall",
+      "id": 17052,
+      "newFrom": [
+        3032,
+        3389,
+        1
+      ],
+      "newTo": [
+        3032,
+        3387,
+        0
+      ]
     }
   ]
 }

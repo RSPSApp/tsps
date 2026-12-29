@@ -570,10 +570,10 @@ test('The Final Dawn safehouse door is owner-scoped and clears both stair routes
   assert.ok(MapObjects.get(56507, new core.Location(1647, 3096, 0), null),
     'unrelated closed safehouse door stays unchanged');
   for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
-  assert.equal(p.getArea(), null, 'logout clears the owner door area');
+  assert.ok(p.getArea() === null, 'logout clears the owner door area');
   p.moveTo(new core.Location(3210, 3220, 0));
   h.login(p);
-  assert.equal(p.getArea(), null, 'far-away login does not open the house area');
+  assert.ok(p.getArea() === null, 'far-away login does not open the house area');
   p.moveTo(new core.Location(1651, 3094, 0));
   for (const fn of h.hooks.onZoneEnter ?? []) fn({ player: p });
   assert.ok(p.getArea()?.getNpcs().length > 0, 'zone re-entry restores owner door state + tracked NPCs');
@@ -680,7 +680,7 @@ test('The Final Dawn interrogation decline restores movement and a login finds t
   for (let step = 0; step < 200 && p.manager.getCurrent(); step++) p.manager.advance();
 
   for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
-  assert.equal(p.getArea(), null, 'logout cleans the interrogation scene');
+  assert.ok(p.getArea() === null, 'logout cleans the interrogation scene');
   h.login(p);
   h.tick(3);
   assert.equal(h.quest.getStage(p), 26, 'stage26 login does not auto-progress');
@@ -734,7 +734,7 @@ test('The Final Dawn Teumo basement registers captured barrels, rejects wrong dr
   for (const [id, x, y, face] of expected) {
     const object = h.objects.find(entry => entry.id === id);
     assert.ok(object, `captured barrel ${id} registered`);
-    assert.equal(object.getOwner(), p, `barrel ${id} is owner-scoped`);
+    assert.ok(object.getOwner() === p, `barrel ${id} is owner-scoped`);
     assert.deepEqual([object.getLocation().getX(), object.getLocation().getY(), object.getLocation().getZ()], [x, y, 0]);
     assert.equal(object.getFace(), face);
   }
@@ -769,7 +769,7 @@ test('The Final Dawn Teumo basement registers captured barrels, rejects wrong dr
   for (const [id] of expected) {
     const live = h.objects.filter(object => object.id === id && object.getOwner() === p2 && !object.removed);
     assert.equal(live.length, 1, `login restores exactly one barrel ${id}`);
-    assert.equal(live[0].getOwner(), p2);
+    assert.ok(live[0].getOwner() === p2);
   }
   assert.ok(h.objects.some(object => object.id === 56497 && object.getOwner() === p2 && !object.removed),
     'login restores the stage31 lit fireplace');
@@ -817,11 +817,11 @@ test('The Final Dawn registers the captured z2 plant/pot owner-scoped', () => {
   assert.ok(plantDef && potDef, 'real cache definitions load');
   RegionManager.init();
   RegionManager.loadMapFiles(1650, 3095, true);
-  assert.equal(MapObjects.get(56470, new core.Location(1650, 3095, 2), null), null,
+  assert.ok(MapObjects.get(56470, new core.Location(1650, 3095, 2), null) === null,
     'plant is not a global z2 map object');
-  assert.equal(MapObjects.get(56472, new core.Location(1645, 3098, 2), null), null,
+  assert.ok(MapObjects.get(56472, new core.Location(1645, 3098, 2), null) === null,
     'pot is not a global z2 map object');
-  assert.equal(MapObjects.get(56470, new core.Location(1650, 3095, 1), null), null,
+  assert.ok(MapObjects.get(56470, new core.Location(1650, 3095, 1), null) === null,
     'other plane remains unchanged');
 
   const h = harness('TheFinalDawn'), p = player();
@@ -916,7 +916,7 @@ test('The Final Dawn crypt uses six captured waves before Ennius', () => {
   const at = mobile => [mobile.getLocation().getX(), mobile.getLocation().getY(), mobile.getLocation().getZ()];
   assert.deepEqual(at(p), [1334, 9353, 2]);
   assert.deepEqual(at(ennius), [1337, 9353, 2]);
-  assert.equal(ennius.attacking, p);
+  assert.ok(ennius.attacking === p);
   assert.equal(ennius.attackDelay, 4);
 
   // Dying to him (or logging out) leaves stage 51: going back into the crypt starts the fight again.
@@ -928,7 +928,7 @@ test('The Final Dawn crypt uses six captured waves before Ennius', () => {
   assert.ok(again && again !== ennius && p.getArea().entities.includes(again), 'a fresh Ennius in the crypt area');
   assert.deepEqual(at(p), [1334, 9353, 2]);
   assert.deepEqual(at(again), [1337, 9353, 2]);
-  assert.equal(again.attacking, p);
+  assert.ok(again.attacking === p);
 });
 
 test('The Final Dawn fragment Touch uses the captured inventory action', () => {
@@ -951,8 +951,8 @@ test('The Final Dawn Teumo basement spawns captured Attala/Servius and the real 
   const attala = h.npcs.find(npc => npc.id === 14338 && !npc.removed);
   const servius = h.npcs.find(npc => npc.id === 14311 && !npc.removed);
   assert.ok(attala && servius, 'captured basement Attala and Servius spawn');
-  assert.equal(attala.getOwner(), p);
-  assert.equal(servius.getOwner(), p);
+  assert.ok(attala.getOwner() === p);
+  assert.ok(servius.getOwner() === p);
   assert.deepEqual([attala.getLocation().getX(), attala.getLocation().getY(), attala.getLocation().getZ()], [1466, 9571, 0]);
   assert.deepEqual([servius.getLocation().getX(), servius.getLocation().getY(), servius.getLocation().getZ()], [1467, 9570, 0]);
 
@@ -977,7 +977,7 @@ test('The Final Dawn Eyatlalli spawns at Neypotzli and real Talk-to gives the fr
 
   const eyatlalli = h.npcs.find(npc => npc.id === 14354 && !npc.removed);
   assert.ok(eyatlalli, 'raw Eyatlalli 14354 spawns');
-  assert.equal(eyatlalli.getOwner(), p);
+  assert.ok(eyatlalli.getOwner() === p);
   assert.deepEqual([eyatlalli.getLocation().getX(), eyatlalli.getLocation().getY(), eyatlalli.getLocation().getZ()], [1439, 9627, 1]);
   const vars = { getVarbit: id => (id === 16663 ? 37 : 0), getVarp: () => 0 };
   const definition = CacheDefinitions.resolveNpc(14354, vars);
@@ -1486,7 +1486,7 @@ test('The Final Dawn Enforcer patrol spots the player and cleans up at the fight
   h.login(p);
   const patrol = h.npcs.find(npc => npc.id === 14266);
   assert.ok(patrol, 'captured patrol spawned');
-  assert.equal(patrol.owner, p);
+  assert.ok(patrol.owner === p);
   assert.equal(patrol.ownerOnly, true);
   p.moveTo(new core.Location(1684, 9705, 0));
   h.tick(1);

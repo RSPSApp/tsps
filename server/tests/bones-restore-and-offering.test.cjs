@@ -174,7 +174,7 @@ test("bull and giant bones, buried on the ground after a question, give back 3 a
   }
 });
 
-/** What can happen to a player between the question and the answer without the question closing. */
+/** What can happen to a player between the question and the answer; a move ends the question. */
 const MEANWHILE = {
   "moved a tile": ({ p }) => { const at = p.getLocation(); p.moveTo(new core.Location(at.getX() + 1, at.getY(), at.getZ())); p.needsPlacement = false; },
   "moved away": ({ p }) => { p.moveTo(new core.Location(...HOME)); p.needsPlacement = false; },
@@ -189,7 +189,7 @@ test("a yes to \"Bury the bones?\" counts only while the player stands, alive, w
       const before = f.xp();
       await f.buryFromGround(ground);
       happens(f);
-      assert.ok(MultiChatboxPrompt.getPending(f.p), `${name}: still asking`);
+      assert.equal(!!MultiChatboxPrompt.getPending(f.p), !name.startsWith("moved"), `${name}: still asking`);
       await f.answer(choice);
       assert.deepEqual([lies(ground), f.xp() - before, f.prayer()], [true, 0, 10], `${name}: nothing is buried`);
       assert.equal(MultiChatboxPrompt.getPending(f.p) ?? null, null, `${name}: the question closes`);
@@ -231,7 +231,7 @@ test("in the Chaos Temple's church too, a yes buries only while the player stand
     const before = f.xp();
     await f.bury();
     happens(f);
-    assert.ok(MultiChatboxPrompt.getPending(f.p), `${name}: still asking`);
+    assert.equal(!!MultiChatboxPrompt.getPending(f.p), !name.startsWith("moved"), `${name}: still asking`);
     await f.answer(YES);
     assert.deepEqual([f.amount(I.BIG_BONES), f.xp() - before], [1, 0], `${name}: the bones stay`);
   }

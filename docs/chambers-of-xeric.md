@@ -162,7 +162,7 @@ The answer to the Reload question, and to the party tab's "Begin the raid.", cou
 - A death under way finishes as the raid's, whatever happens meanwhile: a raider who leaves while dying (the steps, an escape crystal, leaving the channel) goes once they are up at the respawn, and a raid ending (its leader left, and no one else can lead it) waits for its raiders' deaths. A Reload is refused until the death ends. A death that never ends holds them for 10 ticks at most, as a logout's wait does.
 - A raider let go by the raid is still the raid's until the fade moves them out: a death begun or under way in that tick is safe and gets up on Mount Quidamortem with everything, and a logout in it saves them there, not on the raid's map. A death that stops on an error before its death hooks ran is handled the same way; one that stops after them has had the raid's death already and is not counted again (`player:death-failed`).
 
-**Crossings** (the tightrope, tendrils, rubble, fires, the Olm's barrier): a crossing belongs to the raid's map. It ends where the raider is once they die or are out of the raid, without its experience, up to the tick that would give it. A climb through a floor's hole or up its rope ends the same way: a raider who leaves the raid during it goes to Mount Quidamortem, and one who dies during it gets up at the respawn, not on the next floor.
+**Crossings** (the tightrope, tendrils, rubble, fires, the Olm's barrier): a crossing belongs to the raid's map. It ends where the raider is once they die or are out of the raid, without its experience, up to the tick that would give it. The raider is held during it, so a walk click does nothing until the far side (ours: the transcripts list no walk clicks). A climb through a floor's hole or up its rope ends the same way: a raider who leaves the raid during it goes to Mount Quidamortem, and one who dies during it gets up at the respawn, not on the next floor.
 
 **Leaving:**
 - The first room's steps: "You will not be able to rejoin this raid again." (Leave the raid. / Stay.). Out is (1246, 3558) on the mountain.
@@ -363,6 +363,7 @@ Recordings 3282 and 3389.
 
 - The tendrils and the exit's blocking spawns are there from the start.
 - Ranged 7193 with projectile 1291 (sound 385) landing 3 ticks later; the acid (projectile 1293) lands 5-6 ticks later as gfx 1294 with sound 1070.
+- A jump that lands on a raider shakes their camera a tick later (3276 t6310, the Molch shamans), and a camera reset ends it 2 ticks after that: 227/910535 t1239-1241, 227/910565 t925-927 and 227/910613 t891-893 (the Chambers, Leagues V worlds) and 231/911269 t14944-14946 (Molch), read in the maintainers' review of #11349. The shamans' other, weaker shake, as some of their spawns appear, lasts 3 (3276 t6753-6756, t6779-6782).
 - Dying 7196, gone 3 ticks later. After the last: the blockers raise their hands (7159, sound 665) at 5 ticks, the tendrils go at 6, the blockers burst (gfx 1295, sound 1021) at 8.
 
 ## Tightrope, from rsprox captures

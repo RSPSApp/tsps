@@ -4,5 +4,40 @@
   "implementedIn": [
     "server/plugins/skills/data/fletching.json",
     "server/tests/fletching.test.cjs"
-  ]
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-client-feedback",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "242/912187",
+            "visibility": "local",
+            "revision": 242,
+            "captureDate": null,
+            "worldActivity": "normal world 368",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tipping ogre arrows says \"You make 6 ogre arrows.\" (t9364) and \"You make 5 ogre arrows.\" (t9366), filtered."
+            ]
+          },
+          {
+            "id": "242/920275",
+            "visibility": "local",
+            "revision": 242,
+            "captureDate": null,
+            "worldActivity": "normal world 424",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Six ogre arrows (t918, t920), and \"You make an ogre arrow.\" for one (t922)."
+            ]
+          }
+        ],
+        "uncovered": [
+          "The brutal arrow line for a single arrow is inferred from the ogre arrows."
+        ]
+      }
+    ]
+  }
 }

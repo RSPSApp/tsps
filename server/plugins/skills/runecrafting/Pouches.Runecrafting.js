@@ -37,9 +37,11 @@
  * Other plugins: "runecrafting:remove-guardian-essence" { player } empties guardian essence from
  * every pouch (it can't leave Guardians of the Rift), and "runecrafting:repair-pouches"
  * { player, banked, repaired } repairs every decayed pouch, those in the bank too with `banked`.
+ * "runecrafting:missing-pouch" { player, itemId } answers the pouch `missingPouch` finds, for the monsters that drop them.
  */
 
 const { stillTalking } = require("../../npcs/StillTalking");
+const { ownsAnywhere } = require("../../quests/OwnedItems.Quests");
 
 const POUCHES_ATTRIBUTE = "runecrafting:pouches";
 
@@ -543,6 +545,24 @@ function removeGuardianEssence({ player }) {
   }
 }
 
+// ------------------------------------------------------------------ the next pouch
+
+/**
+ * The smallest pouch the player does not have, whole or decayed, by its cache name; null when none is missing. Wiki
+ * (Essence pouch): they come in order of size, not a second time, and not to the owner of a colossal pouch.
+ */
+function missingPouch(player) {
+  const owned = (pouch) => [pouch.item, pouch.degraded].some((name) => name && ownsAnywhere(pluginApi, player, objId(name)));
+  const [colossal] = POUCHES.slice(-1);
+  if (owned(colossal)) return null;
+  return POUCHES.find((pouch) => pouch !== colossal && !owned(pouch))?.item ?? null;
+}
+
+function answerMissingPouch(request) {
+  const name = missingPouch(request.player);
+  request.itemId = name === null ? null : objId(name);
+}
+
 // ------------------------------------------------------------------ the abyssal needle
 
 const STITCHED = ["small", "medium", "large", "giant"];
@@ -618,6 +638,7 @@ function attach(api) {
   api.onItemOnItem("Abyssal needle", "Large pouch", stitch);
   api.onItemOnItem("Abyssal needle", "Giant pouch", stitch);
   api.onCustomEvent("runecrafting:repair-pouches", repairPouches);
+  api.onCustomEvent("runecrafting:missing-pouch", answerMissingPouch);
   api.onCustomEvent("bank:empty-containers", bankEmptyContainers);
   api.onCustomEvent("storage:death-containers", (query) => query.containers.push(deathContainer));
   api.onNpcInteraction("Dark Mage", { Repairs: darkMageRepairs });
@@ -626,4 +647,4 @@ function attach(api) {
   api.onCustomEvent("npc-dialogue:line", darkMageLine);
 }
 
-module.exports = { attach, hasDecayed, words, POUCHES_ATTRIBUTE, _test: { states, capacity, pouchFor } };
+module.exports = { attach, hasDecayed, missingPouch, words, POUCHES_ATTRIBUTE, _test: { states, capacity, pouchFor } };

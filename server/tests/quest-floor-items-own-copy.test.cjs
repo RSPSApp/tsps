@@ -150,6 +150,19 @@ for (const [name, at, items, { room = null, storey = 1, pack = () => [] } = {}] 
   arrive: login, items,
 }));
 
+test("The Blood Moon Rises: the skull in Ranis' parlour counts one kept in the bank, not its placeholder", (t) => {
+  t.after(clear);
+  const visit = (amount) => {
+    h.key = "the_blood_moon_rises";
+    const f = h.actor(t, { done: [], at: [2471, 7382, 0], stage: 40, attributes: { [`${Q}castle-native-stage`]: 78, [`${Q}castle-floor`]: 1,
+      [`${Q}castle-story`]: { ranisParlourEmblemPlaced: true } } });
+    if (amount !== null) f.player.getBank(0).getItems()[0] = new core.Item(I.ORNATE_SKULL, amount);
+    login(f);
+    return own(f, I.ORNATE_SKULL, [2471, 7384, 0]);
+  };
+  assert.deepEqual([visit(null), visit(0), visit(1)], [1, 1, 0], "none kept, a placeholder, one in the bank");
+});
+
 test("The Blood Moon Rises: the crank wheel, both key halves, the bucket, the trapdoor key and the old cog", (t) => everyoneGetsTheirOwn(t, {
   quest: "the_blood_moon_rises",
   player: { at: [2603, 7845, 0], stage: 50, attributes: { [`${Q}blood-hunt`]: { nativeStage: 86, chapelPuzzleSolved: true } } },

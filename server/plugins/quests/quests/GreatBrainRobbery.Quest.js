@@ -788,7 +788,9 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
         owner: player,
         fighting: () => Boolean(entry.barrelchest) && entry.leaving === true,
         ready: () => entry.fighting === true,
-        left: () => {
+        left: (logout) => {
+          // The area is left before the logout's save, which must not keep a tile of a copy that closes now.
+          if (logout) player.setLocation(cloneLocation(MONASTERY_OUTSIDE_TILE));
           player.setAttribute(IN_MONASTERY_ATTRIBUTE, false);
           entry.release?.();
           if (entry.release && !entry.leaving) player.getPacketSender().sendCameraReset();

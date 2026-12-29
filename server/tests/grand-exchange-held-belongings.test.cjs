@@ -12,6 +12,8 @@ const { ShopManager } = require("../dist/game/model/container/shop/ShopManager")
 
 const GE = 465;
 const GE_COLLECT = 402;
+const WORN_ITEMS = 387;
+const GUIDE_PRICES = 464;
 const OFFERS = "grand-exchange-offers";
 const BONES = 536;
 const LOBBY = [3141, 3637, 1];
@@ -147,6 +149,30 @@ test("a Last Man Standing game: shut inside, and the offer outlives a forfeit an
   assert.equal(Match.gameOf(f.player), null);
   assert.ok(!stashed(f));
   await collectsOutside(f);
+});
+
+test("Last Man Standing: Guide prices opens during the countdown's hold, and after GO! not while something else holds the player", async (t) => {
+  const fs = [await intoWaiting(t), await intoWaiting(t), await intoWaiting(t)];
+  for (const f of fs) await enterWaiting(f);
+  const game = new (lms("Match").Game)(fs.map((f) => f.player), lms("Common").data.modes.find((m) => m.key === "casual"));
+  t.after(() => fs.forEach((f) => game.forfeit(f.player)));
+  game.start();
+  const [f] = fs;
+  h.ticks(f, 3);
+  const guidePrices = async () => {
+    f.player.getPacketSender().sendInterfaceRemoval();
+    await f.connection.dispatch([widget(WORN_ITEMS, 3)]);
+    f.connection.processTurnPackets();
+    return f.player.getInterfaceId() === GUIDE_PRICES;
+  };
+  assert.ok(!game.begun && f.player.getMovementQueue().isMovementBlocked(), "the countdown holds the player");
+  assert.ok(await guidePrices(), "a click is answered in the countdown");
+  for (let i = 0; i < 60 && !game.begun; i++) h.tick(f);
+  assert.ok(game.begun && !f.player.getMovementQueue().isMovementBlocked(), "GO!");
+  assert.ok(await guidePrices(), "a click is answered in the game");
+  f.player.getMovementQueue().setBlockMovement(true);
+  assert.equal(await guidePrices(), false, "a click is dropped in a delayed action");
+  f.player.getMovementQueue().setBlockMovement(false);
 });
 
 test("a PvP Arena duel: shut inside, open again for both after it", async (t) => {

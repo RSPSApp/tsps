@@ -1,0 +1,10 @@
+{
+  "item": "Pets/Follower system",
+  "note": "2026-12-28, feat/pets-hide-in-minigames: a pet is hidden, with the red line, in the minigames and areas the Wiki's Hidden follower table lists, and is beside its owner again once they leave. One-off pets following their owner no longer have to be put away to enter; cats and dogs are turned away at the entrances, except at Last Man Standing, where no refusal is known. A pet in the pack is turned away where the table says so. Sea pets stay visible under water. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/pets/Hidden.Pets.js",
+    "server/src/main/typescript/elvarg/game/model/movement/MovementQueue.ts",
+    "server/tests/pet-entrances.test.cjs",
+    "server/tests/pet-hidden-follower.test.cjs"
+  ]
+}

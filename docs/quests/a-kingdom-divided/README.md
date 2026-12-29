@@ -106,17 +106,16 @@ quest on at 34 from a player who no longer has the diary.
 
 ## Findings
 
-- **open / unverified** The durable stage ladder uses eight values that the native quest never
+- **fixed, helper not checked again** The durable stage ladder uses eight values that the native quest never
   holds: `1` (started), `11` (Fullore in Kingstown), `25` (Fullore outside), `35` (note found),
   `57` (assassin), `65` (settlement panel done), `67` (Faun talk) and `119` (lookout).
   `::quest a_kingdom_divided <stage>` at each of those values leaves the pinned Quest Helper
   with **no step** (`helperStatus: unavailable`), because its `loadSteps` keys are the even
   values 0-150 and the cache's 12296 transform thresholds are even too. Every even durable
-  stage does resolve a helper step. Changing the wire mapping to round those eight states to
-  the next native value would fix the blank panel. The two recordings above now show the native
-  values; the change is a follow-up of its own.
-- **checked** `varbitValue` is not defined, so the durable stage is sent straight to varbit
-  12296. Every even durable stage matches its helper key; the completion stage 150 equals the
+  stage does resolve a helper step. Those eight, and five others, are now sent as the value the
+  two recordings above have at that point (`NATIVE_STAGES`; see Wire below).
+- **checked** In the 2026-11-03 audit the durable stage was sent straight to varbit 12296.
+  Every even durable stage matches its helper key; the completion stage 150 equals the
   cache DB row 81 completion threshold 150.
 - **checked** Login re-sends the stage-driven transform varbits: `tomas_lawry_location`
   (12144), `piscquest_queen_vis` (12145), `orson_lookout` (12311), the five `*_helped` bits
@@ -153,10 +152,17 @@ Lawry), 10890 (Martin Holt), 10922 (Fullore), 10943 (Orson) and 11112 (Istoria).
 - **Start:** none played. A fixture account was moved through every durable stage with
   `::quest` to compare the wire value and the helper step; it is not a playthrough.
 - **Wire:** varbit 12296 `akd` in varp 3063 bits 0-8; cache DB row 81 completes at **150**.
-  Stages are sent unchanged: `0, 1, 10, 11, 12, 18, 22, 24, 25, 30, 34, 35, 36, 42, 50, 52,
+  The stages were sent unchanged then: `0, 1, 10, 11, 12, 18, 22, 24, 25, 30, 34, 35, 36, 42, 50, 52,
   56, 57, 58, 60, 62, 64, 65, 66, 67, 70, 74, 78, 82, 84, 88, 90, 92, 94, 104, 106, 110, 119,
   122, 138, 146, 148, 150`. 22 is the Judge of Yama's kill, and 24 the end of the meeting with
-  Councillor Andrews that follows it (recording B, ticks 4181 and 4298).
+  Councillor Andrews that follows it (recording B, ticks 4181 and 4298). Since then
+  `NATIVE_STAGES` (`AKingdomDivided.Quest.js`) sends these as the value live has there, and
+  every other stage as it is:
+
+  | Stage | 1 | 11 | 12 | 25 | 35 | 36 | 56 | 57 | 65 | 66 | 67 | 82 | 119 |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | Sent | 4 | 10 | 14 | 26 | 38 | 40 | 54 | 56 | 66 | 68 | 68 | 80 | 120 |
+
 - **Rewards (source):** 2 Quest Points, the Book of the Dead and two antique lamps (10,000 XP
   each, level 40+); the plugin matches the Wiki. Not observed live.
 - **Not checked:** the whole route (Martin Holt, Tomas Lawry's house, Fuggy, Judge of Yama,

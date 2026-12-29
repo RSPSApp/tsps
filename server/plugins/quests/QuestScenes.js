@@ -64,6 +64,7 @@ const PLANES = 4;
 const TOPLEVEL = 161;
 const COMBAT_TAB = [76, 593];
 const MAGIC_TAB = 82;
+const MUSIC_TAB = [89, 239];
 const TABS = [[77, 320], [78, 629], [79, 149], [80, 387], [81, 541], [87, 116], [88, 216]];
 /** Those slots by name, for a caller that closes or reopens only some of them (Swimming.RecipeForDisaster.js). */
 const SIDE_TABS = { combat: COMBAT_TAB[0], stats: 77, journal: 78, inventory: 79, worn: 80, prayer: 81, magic: MAGIC_TAB, settings: 87, emotes: 88 };
@@ -71,6 +72,8 @@ const ALL_SIDE_TABS = [COMBAT_TAB[0], MAGIC_TAB, ...TABS.map(([tab]) => tab)];
 
 /** `api.core`, kept by `init` and every factory so the module-level tab helpers (also used outside quests) can reach it. */
 let core = null;
+/** `api.emitCustomEvent`, kept by the factory for callers without their own api. */
+let emit = null;
 
 function init(coreApi) {
   if (coreApi) core = coreApi; // a mock api without core must not clear it
@@ -103,19 +106,27 @@ function hideSideTabs(player, slots = ALL_SIDE_TABS) {
  * setup: the client drops a closed tab's op events, so without it the inventory's item options did nothing until a relog
  * (see Scenes.ValeTotems). The login gameframe mounts them as raw packets, so the sender cannot say which were up.
  * `slots` (`SIDE_TABS`) reopens only those, for a caller that closed only those.
+ * A caller outside the scene factories passes its own api for the tab owners' mount notifications.
  */
-function restoreSideTabs(player, slots = ALL_SIDE_TABS) {
+function restoreSideTabs(player, slots = ALL_SIDE_TABS, api = null) {
+  const tabCore = api?.core ?? core;
+  const announce = api?.emitCustomEvent ?? emit;
   const sender = player.getPacketSender();
   if (slots.includes(COMBAT_TAB[0])) {
     sender.sendTabInterface(0, COMBAT_TAB[1]).sendGameframeTabSetup(COMBAT_TAB[1]);
     // Live sends 593:5 "Category: <name>" after every combat-tab mount; a bare re-mount leaves it blank.
-    core?.WeaponInterfaceManager?.sendCategoryText(player);
+    tabCore?.WeaponInterfaceManager?.sendCategoryText(player);
   }
   if (slots.includes(MAGIC_TAB)) {
     const spellbook = player.getSpellbook().getInterfaceId();
     sender.sendTabInterface(6, spellbook).sendGameframeTabSetup(spellbook);
   }
-  for (const [slot, group] of TABS) if (slots.includes(slot)) sender.sendTabInterface(slot, group).sendGameframeTabSetup(group);
+  // Music is restored only for callers that explicitly closed it (the catapult).
+  for (const [slot, group] of [...TABS, MUSIC_TAB]) {
+    if (!slots.includes(slot)) continue;
+    sender.sendTabInterface(slot, group).sendGameframeTabSetup(group);
+    announce?.("gameframe:tab-mounted", { player, group });
+  }
   player.getInventory().refreshItems();
   player.getEquipment().refreshItems();
 }
@@ -174,10 +185,10 @@ const CHAT_CLOSING_TABS = new Set([149, 387, 541, 77, 218, 216, 399, 712, 259, 1
  */
 const SIDE_PAGES = [(629 << 16) | 43, (707 << 16) | 7, (727 << 16) | 8];
 /**
- * Buttons beside those tabs that do the same: All Settings and the bonds, the minimap's orbs, which each client layout has its own of, and, in
+ * Buttons beside those tabs that do the same: All Settings, House Options and the bonds, the minimap's orbs, which each client layout has its own of, and, in
  * windows that can be up from before, a skill guide's View-journal, the adviser's quest, the log's Combat Achievements and three crosses.
  */
-const CHAT_CLOSING_BUTTONS = ["settings_side:settings_open", "settings_side:bondoptions", "skill_guide_v2:quest_journal_button_trigger",
+const CHAT_CLOSING_BUTTONS = ["settings_side:settings_open", "settings_side:houseoptions", "settings_side:bondoptions", "skill_guide_v2:quest_journal_button_trigger",
   "cr_ui:quests_journal_buttons", "collection:combat_achievements", "settings:close", "journalscroll:close", "ca_overview:ca_buttons_click",
   ...["orbs", "orbs_nomap", "orbs_osm", "orbs_osm_nomap"].flatMap((orbs) => ["healthbutton", "prayerbutton", "xp_drops"].map((name) => `${orbs}:${name}`)),
   "orbs:triggers"]; // the grid's orb on a Grid Master world
@@ -267,6 +278,7 @@ const floorProps = new WeakSet();
 
 function createQuestScenes(api, { onEnd, recoveryAttribute, ownHold = false, cutsceneVarbits = null } = {}) {
   init(api.core);
+  if (api.emitCustomEvent) emit = api.emitCustomEvent;
   const {
     ActionDialogue, Boundary, CountdownTask, DialogueChainBuilder, GameObject, Location, MultiChatboxPrompt,
     PrivateArea, StatementDialogue, TaskManager, TemplatedInstanceArea,

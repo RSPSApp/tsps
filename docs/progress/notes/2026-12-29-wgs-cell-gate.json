@@ -1,0 +1,30 @@
+{
+  "item": "Quests/While Guthix Sleeps",
+  "note": "2026-12-29, branch of PR #11356: Silif's cell gate no longer stays open. Open puts the invisible wall 38848 on the crossing with the open leaf beside it, the opener steps across, in either direction, and the gate is back two ticks later (public revision 226 recording 1698, normal members world 367, ticks 4649-4651 entering and 4697-4699 leaving). Silif crosses with a player he is following (ours). A lost teleorb is replaced by Akrisae and a lost enriched snapdragon seed by Betty before planting (OSRS Wiki item pages). Verified by server/tests/wgs-stuck-states.test.cjs; not played in a client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/wgs-stuck-states.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "1698",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": null,
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Silif's cell gate: the invisible wall 38848 holds the crossing, the opener steps across and the gate shuts two ticks after it opens, entering (ticks 4649-4651) and leaving (4697-4699)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1698"
+          }
+        ],
+        "notes": "The cell gate opens and shuts as recorded."
+      }
+    ]
+  }
+}

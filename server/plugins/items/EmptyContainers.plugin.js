@@ -48,6 +48,15 @@ const EMPTYABLE_CONTAINERS = [
   { name: "Pot of vinegar", empty: "pot_empty", message: POT_FLOOR_MESSAGE, sound: LIQUID_EMPTY_SOUND },
   { name: "Cup of water", empty: "cup_empty", message: "You empty the contents of the cup on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Bowl of water", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
+  { name: "Bowl of hot water", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
+  { name: "Nettle-water", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
+  { name: "Nettle tea", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
+  { name: "Cup of tea", emptyByItem: {
+    cup_of_nettletea: "cup_empty",
+    cup_of_nettletea_milky: "cup_empty",
+    chinacup_of_nettletea: "chinacup_empty",
+    chinacup_of_nettletea_milky: "chinacup_empty",
+  }, message: "You empty the contents of the cup on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Damiana water", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Damiana tea", empty: "bowl_empty", message: "You empty the contents of the bowl on the floor.", sound: LIQUID_EMPTY_SOUND },
   { name: "Plant cure", empty: "vial_empty", message: "You empty the contents of the vial on the floor.", sound: LIQUID_EMPTY_SOUND },
@@ -68,7 +77,8 @@ function emptyContainer(event) {
   const { player, itemId, slot } = event;
   const name = core.CacheDefinitions.getItem(itemId)?.name;
   const container = CONTAINERS_BY_NAME.get(name);
-  const emptyId = container ? core.CacheDefinitions.getObjId(container.empty) : -1;
+  const empty = container?.emptyByItem ? container.emptyByItem[core.CacheDefinitions.getObjNames().get(itemId)] : container?.empty;
+  const emptyId = empty ? core.CacheDefinitions.getObjId(empty) : -1;
   const inventory = player.getInventory();
   if (emptyId == null || emptyId < 0 || inventory.getItems()[slot]?.getId() !== itemId) return false;
   // The empty container keeps the full one's meta: a preset bucket (PvP presets) stays a preset copy.

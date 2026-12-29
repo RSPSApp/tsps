@@ -17,6 +17,10 @@ function createArena() {
       return "Trouble Brewing";
     }
 
+    hidesFollowers() {
+      return true;
+    }
+
     canTeleport() {
       return false;
     }
@@ -41,10 +45,17 @@ function enclosed(at) {
   return at.getX() >= ENCLOSED.minX && at.getX() <= ENCLOSED.maxX && at.getY() >= ENCLOSED.minY && at.getY() <= ENCLOSED.maxY && at.getZ() <= 2;
 }
 
-/** Saved mid-game and the game is over (the server stopped): its items go, and the player is back in the lobby. */
+/**
+ * Saved mid-game and the game is over (the server stopped): its items go, and the player is back in the lobby.
+ * One saved in a waiting room has lost their place in it, so they only go back.
+ */
 function recoverOnLogin({ player }) {
   if (Common.api.displacedAttribute(player, Common.IN_GAME_ATTRIBUTE)) Game.clearOwnItems(player);
-  if (Game.gameOf(player) || (!player.getAttribute(Common.IN_GAME_ATTRIBUTE) && !enclosed(player.getLocation()))) return;
+  if (Game.gameOf(player)) return;
+  if (!player.getAttribute(Common.IN_GAME_ATTRIBUTE) && !enclosed(player.getLocation())) {
+    if (Common.TEAMS.some((team) => Common.inWaiting(player.getLocation(), team))) player.moveTo(Common.toLocation(Common.LOBBY_RETURN));
+    return;
+  }
   player.setAttribute(Common.IN_GAME_ATTRIBUTE, null);
   Game.clearItems(player);
   player.moveTo(Common.toLocation(Common.LOBBY_RETURN));

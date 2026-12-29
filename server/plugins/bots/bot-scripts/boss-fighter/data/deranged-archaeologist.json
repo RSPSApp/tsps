@@ -1,0 +1,12 @@
+{
+  "id": "deranged-archaeologist",
+  "name": "the Deranged archaeologist",
+  "npc": "Deranged archaeologist",
+  "safeHitpoints": 60,
+  "alwaysLoot": [
+    "Unidentified small fossil",
+    "Unidentified medium fossil",
+    "Unidentified large fossil",
+    "Unidentified rare fossil"
+  ]
+}

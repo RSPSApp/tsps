@@ -1,6 +1,123 @@
 import { ObjType } from "../objtype/ObjType";
 import { PlayerAppearance } from "./PlayerAppearance";
 import { CustomItemRegistry } from "../../../custom/items/CustomItemRegistry";
+import {
+    CHAIR_READY_DIAGONAL_CHAIR1,
+    CHAIR_READY_DIAGONAL_CHAIR2,
+    CHAIR_READY_DIAGONAL_CHAIR3,
+    CHAIR_READY_DIAGONAL_CHAIR4,
+    CHAIR_READY_DIAGONAL_CHAIR5,
+    CHAIR_READY_DIAGONAL_CHAIR6,
+    CHAIR_READY_DIAGONAL_CHAIR7,
+    CHAIR_READY_DIAGONAL_ROCKING_CHAIR3,
+    CHAIR_SIT_READY_CHAIR1,
+    CHAIR_SIT_READY_CHAIR2,
+    CHAIR_SIT_READY_CHAIR3,
+    CHAIR_SIT_READY_CHAIR4,
+    CHAIR_SIT_READY_CHAIR5,
+    CHAIR_SIT_READY_CHAIR6,
+    CHAIR_SIT_READY_CHAIR7,
+    CHAIR_SIT_READY_DININGCHAIRS_1,
+    CHAIR_SIT_READY_DININGCHAIRS_2,
+    CHAIR_SIT_READY_DININGCHAIRS_3,
+    CHAIR_SIT_READY_DININGCHAIRS_4,
+    CHAIR_SIT_READY_DININGCHAIRS_5,
+    CHAIR_SIT_READY_DININGCHAIRS_6,
+    CHAIR_SIT_READY_DININGCHAIRS_7,
+    CHAIR_SIT_READY_GARDEN_BENCH_GNOME_LEFT,
+    CHAIR_SIT_READY_GARDEN_BENCH_GNOME_RIGHT,
+    CHAIR_SIT_READY_GARDEN_BENCH_MARBLE_LEFT,
+    CHAIR_SIT_READY_GARDEN_BENCH_MARBLE_RIGHT,
+    CHAIR_SIT_READY_GARDEN_BENCH_OBSIDIAN_LEFT,
+    CHAIR_SIT_READY_GARDEN_BENCH_OBSIDIAN_RIGHT,
+    CHAIR_SIT_READY_GARDEN_BENCH_TEAK_LEFT,
+    CHAIR_SIT_READY_GARDEN_BENCH_TEAK_RIGHT,
+    CHAIR_SIT_READY_ROCKING_CHAIR3,
+    CHAIR_SIT_READY_STOOL_1,
+    CHAIR_SIT_READY_STOOL_2,
+    CHAIR_SIT_READY_THRONE_1,
+    CHAIR_SIT_READY_THRONE_1B,
+    CHAIR_SIT_READY_THRONE_2,
+    CHAIR_SIT_READY_THRONE_2B,
+    CHAIR_SIT_READY_THRONE_3,
+    CHAIR_SIT_READY_THRONE_3B,
+    CHAIR_SIT_READY_THRONE_4,
+    CHAIR_SIT_READY_THRONE_4B,
+    CHAIR_SIT_READY_THRONE_5,
+    CHAIR_SIT_READY_THRONE_5B,
+    CHAIR_SIT_READY_THRONE_6,
+    CHAIR_SIT_READY_THRONE_6B,
+    CHAIR_SIT_READY_THRONE_7,
+    CHAIR_SIT_READY_THRONE_7B,
+    CHAIR_SIT_READY_THRONE_8,
+    CHAIR_SIT_READY_THRONE_B,
+    CLAN_MEDIEVAL_BARSTOOL_SITTING,
+    CLAN_MEDIEVAL_DININGCHAIR_SITTING,
+} from "../../../runelite/api/gameval/AnimationID";
+
+/**
+ * Ready poses a seat keeps after the sit action ends. The server sends each of
+ * these as the player's idle set, so the posed sequence is what still holds the
+ * seat model. Movement sequences such as 762 store 0 in both hands and are not
+ * in this set.
+ */
+const SEATED_READY_POSES = new Set<number>([
+    CHAIR_SIT_READY_CHAIR1,
+    CHAIR_SIT_READY_CHAIR2,
+    CHAIR_SIT_READY_CHAIR3,
+    CHAIR_SIT_READY_ROCKING_CHAIR3,
+    CHAIR_SIT_READY_CHAIR4,
+    CHAIR_SIT_READY_CHAIR5,
+    CHAIR_SIT_READY_CHAIR6,
+    CHAIR_SIT_READY_CHAIR7,
+    CHAIR_READY_DIAGONAL_CHAIR1,
+    CHAIR_READY_DIAGONAL_CHAIR2,
+    CHAIR_READY_DIAGONAL_CHAIR3,
+    CHAIR_READY_DIAGONAL_ROCKING_CHAIR3,
+    CHAIR_READY_DIAGONAL_CHAIR4,
+    CHAIR_READY_DIAGONAL_CHAIR5,
+    CHAIR_READY_DIAGONAL_CHAIR6,
+    CHAIR_READY_DIAGONAL_CHAIR7,
+    CHAIR_SIT_READY_DININGCHAIRS_1,
+    CHAIR_SIT_READY_DININGCHAIRS_2,
+    CHAIR_SIT_READY_DININGCHAIRS_3,
+    CHAIR_SIT_READY_DININGCHAIRS_4,
+    CHAIR_SIT_READY_DININGCHAIRS_5,
+    CHAIR_SIT_READY_DININGCHAIRS_6,
+    CHAIR_SIT_READY_DININGCHAIRS_7,
+    CHAIR_SIT_READY_STOOL_1,
+    CHAIR_SIT_READY_STOOL_2,
+    CHAIR_SIT_READY_THRONE_1,
+    CHAIR_SIT_READY_THRONE_2,
+    CHAIR_SIT_READY_THRONE_3,
+    CHAIR_SIT_READY_THRONE_4,
+    CHAIR_SIT_READY_THRONE_5,
+    CHAIR_SIT_READY_THRONE_6,
+    CHAIR_SIT_READY_THRONE_7,
+    CHAIR_SIT_READY_THRONE_8,
+    CHAIR_SIT_READY_THRONE_B,
+    CHAIR_SIT_READY_THRONE_1B,
+    CHAIR_SIT_READY_THRONE_2B,
+    CHAIR_SIT_READY_THRONE_3B,
+    CHAIR_SIT_READY_THRONE_4B,
+    CHAIR_SIT_READY_THRONE_5B,
+    CHAIR_SIT_READY_THRONE_6B,
+    CHAIR_SIT_READY_THRONE_7B,
+    CHAIR_SIT_READY_GARDEN_BENCH_TEAK_LEFT,
+    CHAIR_SIT_READY_GARDEN_BENCH_TEAK_RIGHT,
+    CHAIR_SIT_READY_GARDEN_BENCH_GNOME_LEFT,
+    CHAIR_SIT_READY_GARDEN_BENCH_GNOME_RIGHT,
+    CHAIR_SIT_READY_GARDEN_BENCH_MARBLE_LEFT,
+    CHAIR_SIT_READY_GARDEN_BENCH_MARBLE_RIGHT,
+    CHAIR_SIT_READY_GARDEN_BENCH_OBSIDIAN_LEFT,
+    CHAIR_SIT_READY_GARDEN_BENCH_OBSIDIAN_RIGHT,
+    CLAN_MEDIEVAL_DININGCHAIR_SITTING,
+    CLAN_MEDIEVAL_BARSTOOL_SITTING,
+]);
+
+export function isSeatedReadyPose(sequenceId: number): boolean {
+    return SEATED_READY_POSES.has(sequenceId | 0);
+}
 
 // Mirrors OSRS slot ordering used by PlayerComposition.equipment (12 slots)
 export enum EquipmentSlot {
@@ -177,4 +294,30 @@ export function withActionSeqHandItems(
 ): PlayerAppearance {
     if (forcedSequence || (actionSeqId | 0) < 0 || actionDelay !== 0) return app;
     return withSeqHandItems(app, seq, actionSeqId);
+}
+
+/**
+ * Hand items for the sequence the player is actually posed with. An active action
+ * sequence still supplies them only after its start delay, and a forced idle
+ * override leaves the worn hands alone. When no action sequence is active, only
+ * a seated ready pose supplies its own held items, so the chair stays after the
+ * action flag is gone, including after house re-entry. A walk, run, or other
+ * movement pose leaves the worn hands alone. A posed sequence with -1 in a hand
+ * leaves that hand as worn.
+ */
+export function withPosedSeqHandItems(
+    app: PlayerAppearance,
+    actionSeq: { leftHandItem: number; rightHandItem: number } | undefined,
+    actionSeqId: number,
+    actionDelay = 0,
+    forcedSequence = false,
+    posedSeq?: { leftHandItem: number; rightHandItem: number },
+    posedSeqId = -1,
+): PlayerAppearance {
+    if (forcedSequence) return app;
+    if ((actionSeqId | 0) >= 0 && actionDelay === 0) {
+        return withSeqHandItems(app, actionSeq, actionSeqId);
+    }
+    if (!isSeatedReadyPose(posedSeqId)) return app;
+    return withSeqHandItems(app, posedSeq, posedSeqId);
 }

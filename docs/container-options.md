@@ -28,6 +28,22 @@ its meta. Op6 on `inventory:items`, spam message, tick 0:
 | `burnt_pie` ("Empty Dish", op2) | `piedish` | You remove the burnt pie from the pie dish. | none | [`59b9a591` t432](https://rsprox.com/recordings/59b9a591b952437e98783e98c154aecb/?from=431&to=433#t432) |
 | `bucket_ultracompost` | `bucket_empty` | You empty the bucket of ultracompost. | none | 20261111T230428 t172 |
 
+Hot water and nettle drinks also empty through this plugin:
+
+| Items (gamevals) | Leaves |
+| --- | --- |
+| `bowl_hot_water`, `bowl_nettlewater`, `bowl_nettletea`, `bowl_nettletea_milky` | `bowl_empty` |
+| `cup_of_nettletea`, `cup_of_nettletea_milky` | `cup_empty` |
+| `chinacup_of_nettletea`, `chinacup_of_nettletea_milky` | `chinacup_empty` |
+
+The Wiki lists Empty on [hot-water bowls](https://oldschool.runescape.wiki/w/Bowl_of_hot_water),
+[nettle-water](https://oldschool.runescape.wiki/w/Nettle-water), [nettle tea](https://oldschool.runescape.wiki/w/Nettle_tea),
+[nettle cups](https://oldschool.runescape.wiki/w/Cup_of_tea_(nettle)) and
+[porcelain quest cups](https://oldschool.runescape.wiki/w/Cup_of_tea_(Ghosts_Ahoy)).
+The bowl/cup floor message and liquid sound 2401 follow the existing water vessels; their exact output on these
+variants is unverified. The four nettle cups share the display name "Cup of tea" with other teas, so only their
+canonical gamevals select an empty cup here. Other tea cups retain their existing behavior.
+
 Bonemeal pots empty in the Ectofuntus plugin ([ectofuntus.md](ectofuntus.md#emptying-bonemeal)).
 
 Pots of tea of all three sets leave their own empty teapot (`Tea.Construction.js`): ours, "You empty the contents of the teapot

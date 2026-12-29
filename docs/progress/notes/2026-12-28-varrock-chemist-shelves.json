@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-28, branch fix/varrock-chemist-shelves: searching the Varrock chemist's shelves (fai_varrock_chemisty_shelves2 2713 at 3198,3402; fai_varrock_chemisty_shelves1 2712 at 3198,3406) now sends the game message \"It's full of dangerous-looking substances.\" (rsprox-3219-rev232 ticks 4997 and 5042), beside the study desk fixed in #11240. Other Shelves locs fall through as before. Verified by server/tests/scenery-search-chemist-desk.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/ScenerySearch.plugin.js",
+    "server/tests/scenery-search-chemist-desk.test.cjs"
+  ]
+}

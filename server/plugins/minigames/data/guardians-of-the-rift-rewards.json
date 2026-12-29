@@ -32,7 +32,6 @@
       { "item": "abyssal_ashes", "weight": 1 },
       { "item": "needle", "weight": 1 }
     ],
-    "pouches": ["rcu_pouch_small", "rcu_pouch_medium", "rcu_pouch_large", "rcu_pouch_giant"],
     "talismans": {
       "total": 560,
       "entries": [

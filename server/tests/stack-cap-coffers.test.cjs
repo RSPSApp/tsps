@@ -65,8 +65,13 @@ function actor(t, at = HOME) {
   p.setLocation(new core.Location(at[0], at[1], 0));
   p.needsPlacement = false;
   const messages = [];
+  const typedMessages = [];
   t.mock.method(p.getPacketSender(), "sendMessage", (message) => {
     messages.push(message);
+    return p.getPacketSender();
+  });
+  t.mock.method(p.getPacketSender(), "sendTypedMessage", (type, message) => {
+    typedMessages.push(message);
     return p.getPacketSender();
   });
   const c = new ClientConnection(channel);
@@ -76,7 +81,7 @@ function actor(t, at = HOME) {
     p.setRegistered(false);
     core.TaskManager.cancelTasks(p.getIndex());
   });
-  return { p, c, inv: p.getInventory(), messages };
+  return { p, c, inv: p.getInventory(), messages, typedMessages };
 }
 
 async function send(f, packet) {
@@ -206,7 +211,7 @@ test("Bounty Hunter coffer: bank funding waits for the PIN and uses the balances
   await coffer(f, id, DEPOSIT, 250);
   assert.equal(f.p.getInterfaceId(), pin.ids.groups.keypad);
   await send(f, { type: "dialogue_amount", amount: 1357 });
-  assert.equal(f.messages.at(-1), pin.data.messages.wrong);
+  assert.equal(f.typedMessages.at(-1), pin.data.messages.wrong.replaceAll("<br>", " "), "wrong PIN answers with the red mesbox, as live does");
   assert.equal(f.p.getAttribute(BH_COFFER), 50);
   assert.equal(f.inv.getAmount(I.COINS), 100);
   assert.equal(bank.getAmount(I.COINS), 500);

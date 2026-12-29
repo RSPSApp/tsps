@@ -120,3 +120,102 @@ test("they step out in the recorded order, go back beaten and kneel there, and s
   const said = await h.converse(f, () => h.talk(f, itzla(f)));
   assert.ok(said.some((line) => /Great work there, .*I wonder what our next trial will be\./.test(line)), JSON.stringify(said));
 });
+
+/** The walk back's time-out in ticks. */
+const TIME_OUT = 12;
+const tileOf = (where) => where.split("@").at(-1).split(",").map(Number);
+
+/**
+ * A trial with every brawler's post, his steps since he was last beaten and where he knelt. `beat` beats one on a tile;
+ * `bringOut` beats everybody before one until he steps out.
+ */
+async function fight(t) {
+  const f = await inTrial(t);
+  const home = new Map(brawlers(f).map((npc) => [post(npc), npc])), steps = new Map(), knelt = new Map();
+  for (const npc of home.values()) {
+    const animate = npc.performAnimation.bind(npc);
+    npc.performAnimation = (animation) => {
+      if (animation.getId() === TAKE_KNEE) knelt.set(npc, at(npc));
+      return animate(animation);
+    };
+  }
+  await h.converse(f, () => (h.shown(f) ? null : h.talk(f, actors(f).find((npc) => npc.getId() === JANUS))), ["Yes! I'm ready."]);
+  /** One tick, noting each beaten brawler's step. */
+  const turn = () => {
+    tick(f);
+    for (const [npc, path] of steps) if (path.at(-1) !== at(npc)) path.push(at(npc));
+  };
+  const beat = (npc, where = at(npc)) => {
+    npc.setLocation(new h.core.Location(...tileOf(where), npc.getLocation().getZ()));
+    knelt.delete(npc);
+    steps.set(npc, [where]);
+    npc.setHitpoints(0);
+  };
+  const kneels = async (npc) => {
+    for (let i = 0; i < TIME_OUT + 6 && !knelt.has(npc); i++) turn();
+    return knelt.get(npc);
+  };
+  const bringOut = async (where) => {
+    const order = WAVES.flat();
+    for (const earlier of order.slice(0, order.indexOf(where) + 1)) {
+      const npc = home.get(earlier);
+      if (steps.has(npc)) continue;
+      assert.ok(await until(f, () => npc.getEnabledOps() === ATTACK), `${earlier} steps out`);
+      if (earlier !== where) beat(npc);
+    }
+    return home.get(where);
+  };
+  return { f, home, steps, knelt, turn, beat, kneels, bringOut };
+}
+
+// rsprox 226/1695 ticks 3510, 3591, 3612 and 3706; then three with an arena wall in the straight line.
+test("a beaten brawler takes the recorded way back, and goes round the walls", async (t) => {
+  const { steps, beat, kneels, bringOut } = await fight(t);
+  for (const [where, from, path] of [
+    ["13774@1642,3226", "1640,3222", ["1640,3223", "1640,3224", "1641,3225", "1642,3226"]],
+    ["13773@1646,3221", "1645,3225"],
+    ["13774@1645,3223", "1639,3222", ["1640,3222", "1641,3222", "1642,3222", "1643,3222", "1644,3222", "1645,3223"]],
+    ["13776@1641,3216", "1640,3222", ["1640,3221", "1640,3220", "1640,3219", "1640,3218", "1640,3217", "1641,3216"]],
+    ["13775@1637,3217", "1638,3223", ["1638,3222", "1638,3221", "1638,3220", "1638,3219", "1638,3218", "1637,3217"]],
+    ["13778@1636,3218", "1637,3224"],
+    ["13777@1636,3225", "1637,3219"],
+  ]) {
+    const npc = await bringOut(where);
+    beat(npc, from);
+    assert.equal(await kneels(npc), where.split("@")[1], `${where} beaten at ${from}: ${steps.get(npc).join(" ")}`);
+    if (path) assert.deepEqual(steps.get(npc).slice(1), path);
+  }
+});
+
+test("wherever in the arena they are beaten, they reach their posts; one who can't still kneels, and the trial goes on", async (t) => {
+  const { f, home, steps, knelt, turn, beat, bringOut } = await fight(t);
+  // The first of the last wave stays up, so the trial isn't won; the other fifteen are beaten over and over.
+  const standing = await bringOut(WAVES[3][0]), beaten = [...home.values()].filter((npc) => npc !== standing);
+  for (const where of WAVES[3].slice(1)) beat(home.get(where));
+  const { RegionManager } = require("../dist/game/collision/RegionManager");
+  const level = standing.getLocation().getZ(), arena = [[1640, 3221]], seen = new Set(["1640,3221"]);
+  for (const [x, y] of arena) for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) {
+    const key = `${x + dx},${y + dy}`;
+    if (seen.has(key) || !RegionManager.canMove(x, y, x + dx, y + dy, level, 1, 1, standing.getPrivateArea())) continue;
+    seen.add(key);
+    arena.push([x + dx, y + dy]);
+  }
+  assert.ok(arena.length > 80 && arena.length < 200, `${arena.length} tiles`);
+  const again = (npc, where) => { npc.__hodDefeated = false; npc.setHitpoints(10); beat(npc, where); };
+  for (let i = 0; i < TIME_OUT + 6; i++) turn();
+  const short = [];
+  for (const tile of arena) {
+    for (const npc of beaten) again(npc, tile.join(","));
+    for (let i = 0; i < TIME_OUT + 6 && beaten.some((npc) => !knelt.has(npc)); i++) turn();
+    for (const [where, npc] of home) if (npc !== standing && knelt.get(npc) !== where.split("@")[1]) short.push(`${where} from ${tile}: ${steps.get(npc).join(" ")}`);
+  }
+  assert.deepEqual(short, []);
+  // Far outside the arena's walls: no way back.
+  const lost = beaten[0];
+  again(lost, "1625,3221");
+  for (let i = 0; i < TIME_OUT + 6; i++) turn();
+  assert.ok(knelt.has(lost), "he kneels where he is after the time-out");
+  assert.notEqual(knelt.get(lost), WAVES[0][0].split("@")[1]);
+  beat(standing);
+  assert.ok(await until(f, () => h.stage(f) === SURVIVED), "the trial is won");
+});

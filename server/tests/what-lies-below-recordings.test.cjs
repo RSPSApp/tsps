@@ -888,3 +888,82 @@ test("the reward scroll shows the ring at live's size and place, with live's jin
   assert.deepEqual(positions.map(([, x, y]) => [x, y]), [[78, 128]]);
   assert.deepEqual(jingles.at(-1), [152, 6325]);
 });
+
+// Wiki: Hat of the Eye functions as its attuned tiara; Tunnel of Chaos accepts chaos and catalytic tiaras.
+const HAT_ATTUNEMENT = "hat-of-the-eye:tiara";
+function tunnelPortal() {
+  const { MapObjects, Location, ObjectIdentifiers } = h.core;
+  for (let x = 3136; x < 3200; x++) for (let y = 5184; y < 5248; y++) {
+    const object = MapObjects.get(ObjectIdentifiers.PORTAL_60, new Location(x, y, 0), null);
+    if (object) return [x, y];
+  }
+  assert.fail("the cache map contains the Tunnel of Chaos portal");
+}
+
+async function clickTunnelPortal(f) {
+  const [x, y] = tunnelPortal();
+  await h.clickObject(f, h.core.ObjectIdentifiers.PORTAL_60, [x, y]);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "the portal leaves no movement lock");
+}
+
+function tunnelActor(t) {
+  const [x, y] = tunnelPortal();
+  return enter(t, { stage: BRIEFED, at: [x + 1, y, 0] });
+}
+
+function attuneTunnelHat(f, hatId, tiaraId) {
+  const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacketListener");
+  const inventory = f.player.getInventory();
+  inventory.setItem(0, new h.core.Item(hatId, 1));
+  inventory.setItem(1, new h.core.Item(tiaraId, 1));
+  UseItemPacketListener.itemOnItem(f.player, 1, 0, tiaraId, hatId);
+  assert.equal(Number(f.player.getAttribute(HAT_ATTUNEMENT)), tiaraId, "the native item-use path attunes the hat");
+  assert.equal(inventory.getAmount(tiaraId), 1, "attunement keeps the tiara");
+  f.player.getPacketSender().sendInterfaceRemoval();
+  f.player.getDialogueManager().reset();
+  inventory.delete(tiaraId, 1);
+}
+
+test("Tunnel portal accepts every hat colour attuned to chaos or catalytic, carried or worn", async (t) => {
+  const I = h.core.ItemIdentifiers;
+  for (const hat of [I.HAT_OF_THE_EYE, I.HAT_OF_THE_EYE_RED_, I.HAT_OF_THE_EYE_GREEN_, I.HAT_OF_THE_EYE_BLUE_]) {
+    for (const tiara of [I.CHAOS_TIARA, I.CATALYTIC_TIARA]) for (const worn of [false, true]) {
+      const f = tunnelActor(t);
+      attuneTunnelHat(f, hat, tiara);
+      if (worn) {
+        f.player.getInventory().delete(hat, 1);
+        f.player.getEquipment().setItem(h.core.Equipment.HEAD_SLOT, new h.core.Item(hat, 1));
+      }
+      await clickTunnelPortal(f);
+      assert.deepEqual(tile(f), [2270, 4836, 1], `hat ${hat}, tiara ${tiara}, worn ${worn}`);
+      assert.ok(!f.messages.some(({ text }) => text.includes("to pass through this portal")));
+    }
+  }
+});
+
+test("Tunnel portal refuses unattuned, wrong-attuned, banked and absent hats", async (t) => {
+  const I = h.core.ItemIdentifiers;
+  for (const [tiara, where] of [[0, "worn"], [I.AIR_TIARA, "worn"], [I.ELEMENTAL_TIARA, "carried"],
+    [I.CHAOS_TIARA, "bank"], [I.CATALYTIC_TIARA, "bank"], [I.CHAOS_TIARA, "absent"], [99999, "worn"]]) {
+    const f = tunnelActor(t), start = tile(f);
+    if (tiara && tiara !== 99999) attuneTunnelHat(f, I.HAT_OF_THE_EYE, tiara);
+    else f.player.setAttribute(HAT_ATTUNEMENT, tiara);
+    f.player.getInventory().delete(I.HAT_OF_THE_EYE, 1);
+    if (where === "worn") f.player.getEquipment().setItem(h.core.Equipment.HEAD_SLOT, new h.core.Item(I.HAT_OF_THE_EYE, 1));
+    if (where === "carried") f.player.getInventory().add(new h.core.Item(I.HAT_OF_THE_EYE, 1), false);
+    if (where === "bank") f.player.getBank(0).add(new h.core.Item(I.HAT_OF_THE_EYE, 1), false);
+    await clickTunnelPortal(f);
+    assert.deepEqual(tile(f), start, `tiara ${tiara}, hat ${where}`);
+    assert.ok(f.messages.some(({ text }) => text === "You need a chaos talisman or a chaos tiara to pass through this portal."));
+  }
+});
+
+test("Tunnel portal retains the existing talisman, tiara and Runecraft cape passes", async (t) => {
+  const I = h.core.ItemIdentifiers;
+  for (const id of [I.CHAOS_TALISMAN, I.CHAOS_TIARA, I.CATALYTIC_TIARA, I.RUNECRAFT_CAPE]) {
+    const f = tunnelActor(t);
+    f.player.getInventory().add(new h.core.Item(id, 1), false);
+    await clickTunnelPortal(f);
+    assert.deepEqual(tile(f), [2270, 4836, 1], `existing pass ${id}`);
+  }
+});

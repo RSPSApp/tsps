@@ -380,6 +380,18 @@ function fossilTurnedOff(entry, player) {
   return request.blocked === true;
 }
 
+/** The abyssal creatures' pouch rows: each kill can only bring the smallest pouch the player does not have. */
+const POUCH_NOTE = /^Players will only get a pouch if they have all the smaller pouches\b/;
+
+/** The rows without the essence pouches other than the player's next one. An unanswered question keeps them. */
+function withoutOwnedPouches(entries, player) {
+  const isPouch = (entry) => (entry.notes || []).some((note) => POUCH_NOTE.test(note));
+  if (!player || !entries.some(isPouch)) return entries;
+  const request = { player, itemId: undefined };
+  pluginApi?.emitCustomEvent("runecrafting:missing-pouch", request);
+  return request.itemId === undefined ? entries : entries.filter((entry) => !isPouch(entry) || entry.item_id === request.itemId);
+}
+
 /** The table without the rows limited to a place the NPC is not in. */
 function withoutOtherLocations(table, npc) {
   const rows = (field) => (table[field] || []).filter((entry) => inRequiredLocation(entry, npc));
@@ -1347,7 +1359,7 @@ function rollTable(table, player, npc, context = killContext(player, npc), sourc
     (row) => rulesMultiplier(row, chance));
   const drops = [];
   // A pre-roll its quest refuses is not made at all, so it takes no main roll with it (the Suqah's special tiara).
-  const entries = (Array.isArray(table.entries) ? table.entries : [])
+  const entries = withoutOwnedPouches(Array.isArray(table.entries) ? table.entries : [], player)
     .filter((entry) => !(entry.pre_roll && questVerdicts.get(entry.item_id) === false));
   for (const entry of entries) {
     if (entry.always) {

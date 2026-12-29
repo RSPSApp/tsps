@@ -3669,7 +3669,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         return;
       }
       for (const book of chosen) inventory.adds(book.id, 1);
-      boxes.box(player, `You take ${chosen.map((book) => book.phrase ?? onShelf(book)).join(" and ")} from the shelf.`,
+      boxes.box(player, `You take ${chosen.map(inSentence).join(" and ")} from the shelf.`,
         chosen.map((book) => book.id));
     };
     if (books.length === 1) {
@@ -3687,6 +3687,11 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   /** How a shelf names a book. */
   function onShelf(book) {
     return book.shelfName ?? book.name;
+  }
+
+  /** How a sentence names a book. */
+  function inSentence(book) {
+    return book.phrase ?? onShelf(book);
   }
 
   function routePaterdomusWindows(event) {
@@ -3746,10 +3751,10 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
   /** A plinth with a book on it says which, then offers it: rsprox 4288 ticks 2359-2362 (Sarl's journal). */
   function inspectPlinthBook(player, plinth, book) {
     const { ActionDialogue } = api.core;
-    player.getDialogueManager().startDialogues(bookBox(player, book, `On the plinth is a book: ${book.name}.`)
+    player.getDialogueManager().startDialogues(bookBox(player, book, `On the plinth is a book: ${onShelf(book)}.`)
       .add(new ActionDialogue(1, { execute: () => api.sendMultiChatboxPrompt(player, "What would you like to do?",
-        `Take ${book.name}.`, () => takePlinthBook(player, plinth, book),
-        `Read ${book.name}.`, () => describePaterdomusBook(player, book),
+        `Take ${onShelf(book)}.`, () => takePlinthBook(player, plinth, book),
+        `Read ${onShelf(book)}.`, () => describePaterdomusBook(player, book),
         "Do nothing.", () => {}) })));
   }
 
@@ -3766,7 +3771,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.getPacketSender().sendVarbit(SLEPE_PLINTH_VARBITS[SLEPE_PLINTHS.indexOf(plinth)], 0);
     player.performAnimation(new api.core.Animation(PLINTH_ANIMATION));
     player.getPacketSender().sendSound(PLINTH_TAKE_SOUND, 1, 0);
-    player.getDialogueManager().startDialogues(bookBox(player, book, `You take ${book.name} from the plinth.`));
+    player.getDialogueManager().startDialogues(bookBox(player, book, `You take ${inSentence(book)} from the plinth.`));
   }
 
   function handlePaterdomusItemOnObject(event) {
@@ -3791,7 +3796,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.getInventory().deleteNumber(event.itemId, 1);
     if (placements[key]) {
       player.getInventory().adds(placements[key], 1);
-      player.sendMessage(`You take ${SLEPE_BOOKS.find(({ id }) => id === placements[key])?.name ?? "the misplaced book"} from the plinth.`);
+      const swapped = SLEPE_BOOKS.find(({ id }) => id === placements[key]);
+      player.sendMessage(`You take ${swapped ? inSentence(swapped) : "the misplaced book"} from the plinth.`);
     }
     placements[key] = book.id;
     const complete = SLEPE_PLINTHS.every((spot) =>
@@ -3801,7 +3807,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     player.performAnimation(new api.core.Animation(PLINTH_ANIMATION));
     player.getPacketSender().sendSound(PLINTH_PUT_SOUND, 1, 0);
     if (!complete) {
-      player.getDialogueManager().startDialogues(bookBox(player, book, `You put ${book.name} on the plinth.`));
+      player.getDialogueManager().startDialogues(bookBox(player, book, `You put ${inSentence(book)} on the plinth.`));
       return;
     }
     for (const varbit of SLEPE_PLINTH_VARBITS) player.getPacketSender().sendVarbit(varbit, 0);
@@ -4529,7 +4535,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) < 72 ||
       Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== CASTLE_ROOM.RANIS_PARLOUR ||
       !castleStory(player).ranisParlourEmblemPlaced || gibbous.caseItems?.includes("skull") ||
-      hasItem(player, ItemIdentifiers.ORNATE_SKULL)) return;
+      ownsAny(player, ItemIdentifiers.ORNATE_SKULL)) return;
     const manager = api.getItemOnGroundManager?.();
     if (!manager?.registerLocation) return;
     const tile = new Location(2471, 7384, 0);
@@ -8880,9 +8886,12 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
     }
     if (x === 2585 && y === 7861) {
       event.handled = true;
-      if (Number(state.crankTurns) < 10) { player.sendMessage("You should finish operating the nearby crank first."); return; }
       if (inventory.contains(HUNT_ITEMS.viturKey) || inventory.contains(HUNT_ITEMS.dustyBook)) {
         boxes.box(player, "There's nothing more to find here."); // rsprox 4288 tick 14901
+        return;
+      }
+      if (inventory.getFreeSlots() < 1) {
+        player.sendMessage(NO_ROOM);
         return;
       }
       inventory.adds(HUNT_ITEMS.dustyBook, 1);

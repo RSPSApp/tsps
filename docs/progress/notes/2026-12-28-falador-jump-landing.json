@@ -1,0 +1,11 @@
+{
+  "item": "World, NPCs & transport/Agility shortcuts",
+  "note": "2026-12-28, branch fix/falador-jump-landing: the two Falador jump downs (17051, 17052) now land two tiles out from where the player stands, on 3033,3391 and 3032,3387, as recorded in rsprox 349 and 4001; they landed one tile short, on the wall's own tile. The Shortest Path rows say the same. The Yanille jump downs already matched. Verified by server/tests/agility.test.cjs and server/tests/import-shortest-path.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/data/agility-shortcuts.json",
+    "server/scripts/shortest-path-corrections.json",
+    "server/plugins/agent/data/transports.json",
+    "server/tests/agility.test.cjs",
+    "server/tests/import-shortest-path.test.cjs"
+  ]
+}

@@ -9,7 +9,6 @@ class Fight {
     this.player = session.player;
     this.boss = boss;
     this.tick = 0;
-    this.sanityClock = 0;
     this.sanity = 100;
     this.shadow = false;
     this.perfectKill = true;
@@ -37,13 +36,20 @@ class Fight {
     this.pursuitCancelled = false;
     this.wakeMovementTask = null;
     this.deathRecorded = false;
+    // Where the player stood at the end of this tick's movement and of the last one, which the tentacles aim at.
+    this.standing = null;
+    this.stoodBefore = null;
+    boss.setHealthBar(Common.data.healthBar);
     Rewards.begin(this);
   }
   wake() {
     this.waking = true;
     this.entrance(Common.data.objects.escape);
-    this.nextAttack = this.tick + 7;
+    this.nextAttack = this.tick + 8;
     this.boss.setNpcTransformationId(Common.data.npcs.figure);
+    // She stops watching the player and can't be attacked until she has woken (enabled ops 0, then Attack at +4).
+    this.boss.setMobileInteraction(null);
+    this.boss.setEnabledOps(0);
     this.boss.performAnimation(new Common.core.Animation(Common.data.animations.spawn));
     const from = this.player.getLocation(), origin = this.boss.getLocation(), size = this.boss.getSize();
     const geometry = Common.data.wakeKnockback;
@@ -65,18 +71,19 @@ class Fight {
       })(this.player, geometry.ticks, movement);
       TaskManager.submit(this.wakeMovementTask);
     }
-    this.at(4, () => {
+    // The wake comes before this tick's area pass, which counts as the first tick: +4 is the 5th.
+    this.at(5, () => {
       this.waking = false;
       this.boss.setNpcTransformationId(this.npcs.boss);
+      this.boss.setEnabledOps(1 << (Common.data.attackOp - 1));
+      Common.faceAt(this.boss, this.player.getLocation());
       this.boss.performAnimation(Common.core.Animation.DEFAULT_RESET_ANIMATION);
     });
   }
   /** The nine entrance tentacles (2652-2660, 6384): 47584 from the wake, 47585 in the
    * Shadow Realm and 47586 again on the kill (capture 3281, 2611/2734/2761). */
   entrance(id, rotation = null) {
-    const offset = this.shadow ? Common.data.site.realmOffset : 0;
-    for (const [x, y, stored] of Common.data.objects.entrance)
-      this.player.getPacketSender().sendObject(new Common.core.GameObject(id, new Common.core.Location(x - offset, y, 0), 10, rotation ?? stored, this.session.area));
+    this.session.setEntrance(id, this.shadow, rotation);
   }
   alive() {
     return !this.over && !this.stopped && !this.session.ended && this.session.fight === this;
@@ -98,34 +105,91 @@ class Fight {
   at(delay, action, launched = false, binding = false) {
     this.events.push({ due: this.tick + delay, action, launched, binding });
   }
+  /** Sanity changes: 15069 records the map_clock tick of every loss (never a gain or reset), and the first
+   *  crossing to zero shows the darkness line on that tick and starts the ramp (ordinary-world run 326-335). */
   changeSanity(amount) {
-    this.sanity = Math.max(0, Math.min(100, this.sanity + amount));
+    const old = this.sanity, next = Math.max(0, Math.min(100, old + amount));
+    this.sanity = next;
+    if (next < old) {
+      const now = Common.core.World.getProcessCycle();
+      this.sanityLossTick = now;
+      this.player.getPacketSender().sendVarbit(Common.data.sanity.lastLossVarbit, now);
+    }
+    if (next === 0 && old > 0)
+      this.startInsanity();
     Common.sync(this);
   }
-  sanityTick() {
-    if (this.sanity <= 0) {
-      if (!this.insanity)
-        this.player.sendMessage(Common.data.messages.insanity);
-      // Provisional: captures establish the warning, not this damage ramp.
-      this.insanity = (this.insanity ?? 0) + 1;
-      Common.damage(this, Math.min(99, 5 * this.insanity));
+  /** Zero sanity: the line on the tick sanity reaches zero, then a hit at +3 and every 2 ticks after, each
+   *  ceil(k * max hitpoints / 10) (ordinary-world run 329 10, 331 20, 333 30, 335 40 capped at 26 with 99 HP),
+   *  until sanity recovers or the fight ends. Not one of `events`: a melee and the enrage drop those, and the
+   *  darkness goes on through both. Reaching zero again starts the one ramp over. */
+  startInsanity() {
+    this.player.sendMessage(Common.data.messages.insanity);
+    this.insanityHits = 0;
+    this.insanityAt = this.tick + Common.data.sanity.zeroDelayTicks;
+  }
+  insanityHit() {
+    this.insanityAt = null;
+    if (!this.alive() || this.sanity > 0 || this.player.getHitpoints() <= 0)
       return;
-    }
-    if (++this.sanityClock % 4 !== 0)
+    const step = this.insanityHits = (this.insanityHits ?? 0) + 1;
+    const max = this.player.getSkillManager().getMaxLevel(Common.core.Skill.HITPOINTS);
+    Common.damage(this, Math.min(99, Math.ceil(step * max / 10)));
+    Common.landNow(this);
+    this.insanityAt = this.tick + Common.data.sanity.zeroIntervalTicks;
+  }
+  sanityTick() {
+    const sanity = Common.data.sanity, now = Common.core.World.getProcessCycle();
+    const anchor = this.session.startedAt ?? this.startCycle;
+    if (((now - anchor) % sanity.gridTicks + sanity.gridTicks) % sanity.gridTicks !== 0)
       return;
     if (this.shadow) {
-      this.changeSanity(-(this.awakened?.shadowDrain ?? 3));
+      const drain = this.awakened?.shadowDrain ?? 3;
+      this.changeSanity(-drain);
       const { Skill } = Common.core;
       const skills = this.player.getSkillManager();
-      skills.setCurrentLevel(Skill.PRAYER, Math.max(0, skills.getCurrentLevel(Skill.PRAYER) - 3), true);
+      skills.setCurrentLevel(Skill.PRAYER, Math.max(0, skills.getCurrentLevel(Skill.PRAYER) - drain), true);
     }
-    else if (!this.awakened)
+    else if (!this.awakened && this.sanity < 100 && (this.sanityLossTick == null || now - this.sanityLossTick >= sanity.regenDelayTicks))
       this.changeSanity(1);
   }
   /** Whether the player stands in the fight's cathedral, in the realm it is in now. */
   playerInRealm() {
     const { arena: [minX, maxX, ...rest], realmOffset } = Common.data.site, offset = this.shadow ? realmOffset : 0;
     return Common.inBounds([minX - offset, maxX - offset, ...rest], this.player.getLocation());
+  }
+  /** Fade out at a realm jump (3281 2638/2669, 3285 21506). Entering the Shadow Realm also sets the visited
+   *  varbit; a manual switch back leaves it set until the special's exit (ordinary-world run 1008/1033, 1096/1103). */
+  beginRealmFade(shadow) {
+    if (this.shadow === shadow || !this.playerInRealm())
+      return false;
+    if (shadow)
+      Common.setVisited(this, true);
+    Common.realmFadeOut(this);
+    return true;
+  }
+  /** The teleport tick of a realm jump: move the world and fade back in (3281 2639, 2670). */
+  finishRealmFade(shadow) {
+    if (this.shadow === shadow || !this.playerInRealm())
+      return false;
+    this.setShadow(shadow);
+    Common.realmFadeIn(this);
+    return true;
+  }
+  /** A fragment click: fade out now, jump on the next tick (3281 2638 -> 2639). */
+  switchRealm(shadow) {
+    if (this.realmSwitch || !this.beginRealmFade(shadow))
+      return false;
+    this.realmSwitch = shadow;
+    Common.later(1, () => {
+      if (this.realmSwitch !== shadow)
+        return;
+      this.realmSwitch = null;
+      if (!this.alive() || this.player.isRegistered?.() === false)
+        return;
+      this.finishRealmFade(shadow);
+    });
+    return true;
   }
   setShadow(shadow) {
     // A player already moved elsewhere stays there; the session ends as they are processed.
@@ -150,14 +214,14 @@ class Fight {
       tentacle.targetX += offset;
     }
     this.shadow = shadow;
+    for (const tile of [this.standing, this.stoodBefore])
+      tile?.setX(tile.getX() + offset);
     // Capture 3281: the boss swaps slot 0 to 49220 in the Shadow Realm, tentacles add two slots.
     if (!this.over)
       Common.models(this.boss, shadow ? [Common.data.models.bossShadowSlot0] : null);
     for (const tentacle of this.tentacles)
       Common.models(tentacle.npc, shadow ? Common.data.models.tentacleShadow : null);
     this.entrance(shadow ? Common.data.objects.entranceShadow : Common.data.objects.escape);
-    if (shadow)
-      this.player.getPacketSender().sendVarbit(Common.data.sanity.visitedVarbit, 1);
     Specials.render(this);
     Common.sync(this);
   }
@@ -166,6 +230,8 @@ class Fight {
       return;
     Rewards.process(this);
     this.tick++;
+    this.stoodBefore = this.standing;
+    this.standing = this.player.getLocation().clone();
     this.sanityTick();
     const hp = this.boss.getHitpoints();
     if (this.shownHp !== hp) {
@@ -177,6 +243,8 @@ class Fight {
     for (const event of due)
       if (this.alive())
         event.action();
+    if (this.insanityAt != null && this.tick >= this.insanityAt)
+      this.insanityHit();
     this.processTentacles();
     if (this.waking || this.transitionUntil > this.tick)
       return;
@@ -184,7 +252,7 @@ class Fight {
       Specials.process(this);
       return;
     }
-    if (!this.enraged && this.startedSpecials < this.thresholds.length && this.tick >= this.nextAttack && this.boss.getHitpoints() <= this.thresholds[this.startedSpecials]) {
+    if (!this.enraged && this.startedSpecials < this.thresholds.length && this.tick >= (this.specialAt ?? this.nextAttack) && this.boss.getHitpoints() <= this.thresholds[this.startedSpecials]) {
       this.clearTentacles();
       Specials.start(this, this.rotation[this.startedSpecials++]);
       return;
@@ -197,7 +265,7 @@ class Fight {
     if (this.boss.getNpcTransformationId() === this.npcs.melee && this.tick >= this.bindingFormUntil)
       this.boss.setNpcTransformationId(this.npcs.boss);
     if (this.inMelee()) {
-      if (this.tick >= this.nextAttack)
+      if (this.tick >= this.nextAttack && this.tick >= (this.meleeReadyAt ?? 0))
         this.melee();
       return;
     }
@@ -207,7 +275,9 @@ class Fight {
       this.boss.getMovementQueue().addStep(p.getX(), p.getY());
       return;
     }
-    this.boss.getMovementQueue().reset();
+    // The step after a chase melee has to survive until she moves.
+    if (this.steppedAt !== this.tick)
+      this.boss.getMovementQueue().reset();
     if (this.tick >= this.nextAttack)
       this.volley();
   }
@@ -224,6 +294,7 @@ class Fight {
     const pattern = this.pattern(base);
     const hand = this.enraged ? this.attacks % 2 : 0;
     this.attacks++;
+    this.specialAt = null;
     pattern.forEach((style, index) => this.at(index + 1, () => {
       if (this.inMelee()) {
         this.melee();
@@ -234,13 +305,17 @@ class Fight {
       // This owner-only instance uses the captured fixed-lifetime tile projectile.
       this.player.getPacketSender().sendProjectile(Projectile.centreOf(this.boss), this.player.getLocation(), 0, geometry.arrivalCycles, Common.data.projectiles[style], geometry.startHeight, geometry.endHeight, this.player, geometry.launchDelay, geometry.angle, geometry.progress);
       this.at(geometry.impactTicks, () => this.impact(style), true);
+      // Once the last shot is out the tentacles come, even if she reaches 0 in between.
+      if (!this.enraged && index === pattern.length - 1)
+        this.events.push({ due: this.tick + 2, action: () => this.spawnTentacles(false), fired: true });
       // Awakened sends its two or three every other attack (Wiki).
       if (this.enraged && (!this.awakened || this.attacks % 2))
         this.spawnTentacles();
     }));
-    if (!this.enraged)
-      this.at(pattern.length + 2, () => this.spawnTentacles());
-    this.nextAttack = this.tick + (this.enraged ? this.quest?.enragedAttackTicks ?? 2 : 10);
+    const volleys = Common.data.volleys;
+    const lateAfter = this.awakened?.lateVolleysAfter ?? (this.quest ? Infinity : volleys.lateAfter);
+    const cycle = this.completed >= lateAfter ? volleys.lateTicks : volleys.ticks;
+    this.nextAttack = this.tick + (this.enraged ? this.quest?.enragedAttackTicks ?? 2 : cycle);
   }
   impact(style) {
     if (!this.alive())
@@ -273,7 +348,7 @@ class Fight {
       part.onApplied(taken => {
         this.pendingDamage.delete(part);
         if (taken > 0 && this.alive())
-          this.perfectKill = false;
+          Common.failPerfect(this);
       });
     }
     // Already at the scheduled projectile impact. Resolve now rather than adding
@@ -285,10 +360,15 @@ class Fight {
     this.player.getCombat()?.getHitQueue?.()?.landDueNow?.(Common.core.World.getProcessCycle());
   }
   melee() {
-    // Movement/attack recovery must not discard a bind that is already in
-    // flight. Its original deadline and a real counter still guard impact.
+    const chasing = !this.enraged && this.boss.getNpcTransformationId() === this.npcs.melee;
+    // Movement/attack recovery must not discard a bind that is already in flight.
     this.events = this.events.filter(event => event.launched);
-    this.nextAttack = this.tick + 5;
+    // Melees are five ticks apart, but the first shot after one is at its +5 (ordinary-world run 3972 -> 3977),
+    // so the next volley is scheduled a tick earlier. Enraged, the shot is at +3 (3281 2736, ordinary 4587).
+    this.meleeReadyAt = this.tick + (this.enraged ? 3 : 5);
+    this.nextAttack = this.tick + (this.enraged ? 2 : 4);
+    if (chasing)
+      this.endChase();
     this.boss.performAnimation(new Common.core.Animation(Common.data.animations.melee));
     Common.sounds(this.player, Common.data.sounds.meleeHit);
     // Provisional lower bound: the Wiki establishes max42, not this28 minimum.
@@ -302,14 +382,94 @@ class Fight {
     Common.meleeDamage(this, amount, !protectedMelee);
     this.at(1, () => Common.meleeDamage(this, amount, !protectedMelee));
   }
+  /** A chase melee lets the player go. While the hold still ran she changes back three ticks later, steps after
+   *  them once and a due special follows then; after it, at once, with the special a tick on (3285 21413, 21938,
+   *  22119, 22561, 22787, 23316, ordinary-world run 3972; 3281 2857). */
+  endChase() {
+    const holding = !this.landed || this.tick < this.holdUntil;
+    this.releaseHold();
+    this.boundUntil = 0;
+    // What is left of the chase's route would carry her on.
+    this.boss.getMovementQueue().reset();
+    this.bindingFormUntil = this.tick + (holding ? 3 : 0);
+    this.specialAt = this.tick + (holding ? 3 : 1);
+    if (holding)
+      this.at(1, () => this.stepAfter());
+    else
+      this.boss.setNpcTransformationId(this.npcs.boss);
+  }
+  stepAfter() {
+    if (this.enraged || this.special || this.inMelee())
+      return;
+    const from = this.boss.getLocation(), to = this.player.getLocation();
+    const toward = (low, target) => target < low ? low - 1 : target > low + 2 ? low + 1 : low;
+    this.steppedAt = this.tick;
+    this.boss.getMovementQueue().reset();
+    this.boss.getMovementQueue().addStep(toward(from.getX(), to.getX()), toward(from.getY(), to.getY()));
+  }
+  /** Ends the bind's hold on the player, or keeps a bind still in flight from holding. */
+  releaseHold() {
+    this.released = true;
+    if (this.holdUntil > this.tick)
+      this.player.getTimers().cancel(Common.core.TimerKey.FREEZE);
+    this.holdUntil = 0;
+  }
+  /**
+   * A freeze on her while she chases. Live's bind lands whatever is cast during its flight: a freeze cast in the
+   * first three ticks does nothing, a later one takes hold four ticks after its cast. Returns true when the fight
+   * handles the freeze itself. Casts come before this tick's area pass, so they read one tick ahead of `tick`.
+   */
+  freezeBoss(source) {
+    if (this.countering || source && source !== this.player || this.enraged || this.special || this.boundUntil <= this.tick)
+      return false;
+    // A grasp's bind names no caster and is applied as its hit lands, so its travel is over already.
+    if (!source) {
+      this.at(1, () => this.counter(4), true);
+      return true;
+    }
+    const geometry = Common.data.binding;
+    if (this.tick + 1 - this.boundAt < geometry.counterTicks || this.counterPending)
+      return true;
+    this.counterPending = true;
+    const spell = source.getCombat().getCastSpell(), { CombatSpells } = Common.core;
+    const ticks = Object.entries({ BIND: 8, SNARE: 16, ENTANGLE: 24, ICE_RUSH: 8, ICE_BURST: 16, ICE_BLITZ: 24 })
+      .find(([name]) => spell && CombatSpells[name] === spell)?.[1] ?? 32;
+    this.at(geometry.counterTicks + 1, () => this.counter(ticks), true);
+    return true;
+  }
+  counter(ticks) {
+    this.counterPending = false;
+    if (this.enraged)
+      return;
+    // The freeze itself holds even if her chase ended while the spell was on its way.
+    this.countering = true;
+    Common.core.CombatFactory.freezeTicks(this.boss, ticks, null, this.player, 'ice');
+    this.countering = false;
+    if (this.boundUntil <= this.tick || this.special)
+      return;
+    this.releaseHold();
+    this.boundUntil = 0;
+    this.boss.getMovementQueue().reset();
+    this.boss.setNpcTransformationId(this.npcs.boss);
+    // Live shoots again two ticks after the revert (ordinary-world run 257 -> 267, 956/965 -> 967).
+    this.nextAttack = this.tick + 1;
+  }
   bind() {
     this.pursuitCancelled = false;
+    this.counterPending = this.released = this.landed = false;
+    this.holdUntil = 0;
+    this.specialAt = null;
+    this.boundAt = this.tick;
+    // A freeze left from before does not stop the chase (all 49 recorded binds landed and were chased).
+    const { TimerKey } = Common.core;
+    this.boss.getTimers().cancel(TimerKey.FREEZE);
+    this.boss.getTimers().cancel(TimerKey.FREEZE_IMMUNITY);
     this.boundUntil = this.tick + 14;
     // A melee attack clears pursuit early; keep its visual form until a
     // real phase change or the existing provisional phase deadline.
     this.bindingFormUntil = this.boundUntil;
     const geometry = Common.data.binding;
-    this.pursuitAt = this.tick + geometry.pursuitTicks;
+    this.pursuitAt = this.tick + (this.awakened ? geometry.awakenedPursuitTicks : geometry.pursuitTicks);
     this.boss.getMovementQueue().reset();
     this.boss.setNpcTransformationId(this.npcs.melee);
     this.boss.performAnimation(new Common.core.Animation(Common.data.animations.binding));
@@ -317,29 +477,24 @@ class Fight {
     Common.sound(this.player, Common.data.sounds.bindCast);
     const start = Common.core.Projectile.centreOf(this.boss).clone(), target = this.player.getLocation().clone();
     const distance = Math.max(Math.abs(start.getX() - target.getX()), Math.abs(start.getY() - target.getY()));
-    // All 22 independently normal casts match these distance choices and
-    // their ceil(cycles/30) impacts. Distances below three remain unmeasured.
-    const arrival = geometry.nearArrivalCycles[distance] ?? geometry.arrivalCycles;
+    // Every recorded cast matches these distance choices and their ceil(cycles/30) impacts (normal casts:
+    // 2 -> 220, 3 -> 200, 4 -> 180, 5+ -> 170; awakened: 140 at every recorded distance, 5/5).
+    const arrival = this.awakened ? geometry.awakenedArrivalCycles
+      : geometry.nearArrivalCycles[distance] ?? geometry.arrivalCycles;
     this.player.getPacketSender().sendProjectile(start, target, 0, arrival, Common.data.projectiles.bind, geometry.startHeight, geometry.endHeight, this.player, geometry.launchDelay, geometry.angle, geometry.progress);
     this.at(Math.ceil(arrival / 30), () => {
-      if (this.boundUntil > this.tick) {
-        this.player.sendMessage(Common.data.messages.bind);
-        this.player.performGraphic(new Common.core.Graphic(Common.data.graphics.bindingImpact));
-        Common.sound(this.player, Common.data.sounds.bindImpact);
-        // Ordinary footage rules out twelve ticks. Eight remains
-        // provisional: attacks/clicks obscure the precise expiry tick.
-        Common.core.CombatFactory.freezeTicks(this.player, 8);
-      }
+      this.landed = true;
+      this.player.sendMessage(Common.data.messages.bind);
+      this.player.performGraphic(Common.core.Graphic.atHeight(Common.data.graphics.bindingImpact, Common.data.graphics.bindingImpactHeight));
+      Common.sound(this.player, Common.data.sounds.bindImpact);
+      if (this.released)
+        return;
+      // The player walks again on the seventh tick (3281 2897, 3285 22603).
+      this.holdUntil = this.tick + geometry.holdTicks;
+      Common.core.CombatFactory.freezeTicks(this.player, geometry.holdTicks, null);
     }, true, true);
   }
   pursueBound() {
-    const { TimerKey } = Common.core;
-    if (this.boss.getTimers().has(TimerKey.FREEZE)) {
-      this.player.getTimers().cancel(TimerKey.FREEZE);
-      this.boundUntil = 0;
-      this.boss.setNpcTransformationId(this.npcs.boss);
-      return;
-    }
     if (this.pursuitCancelled)
       return;
     if (this.completed >= 3 && this.boss.getHitpoints() < 100) {
@@ -365,19 +520,42 @@ class Fight {
     const p = this.player.getLocation();
     this.boss.getMovementQueue().addStep(p.getX(), p.getY());
   }
-  spawnTentacles() {
+  spawnTentacles(single = this.enraged) {
     if (!this.alive())
       return;
-    const p = this.player.getLocation();
+    // The tile of the tick before (ordinary-world runs: every wave fits it, the current tile only a third of the
+    // enraged ones).
+    const p = this.stoodBefore ?? this.player.getLocation();
     const x = p.getX(), y = p.getY();
     const plus = this.completed >= (this.awakened ? 4 : 2) && Common.random(0, 1);
     const directions = [[-4, -4], [0, -4], [4, -4], [4, 0], [4, 4], [0, 4], [-4, 4], [-4, 0]];
-    const enragedCount = this.awakened ? Common.random(2, 3) : 1, enragedFrom = this.enraged ? Common.random(0, 7) : 0;
-    const offsets = this.enraged ? Array.from({ length: enragedCount }, (_, i) => directions[(enragedFrom + i * 3) % 8]) : plus ? [[0, -4], [4, 0], [0, 4], [-4, 0]] : [[-4, -4], [4, -4], [4, 4], [-4, 4]];
+    const enragedCount = this.awakened ? Common.random(2, 3) : 1, enragedFrom = single ? Common.random(0, 7) : 0;
     const wave = { hit: false };
-    // Awakened: the X is seven tentacles around the player, the + six side by side (Wiki).
-    const waveOffsets = !this.awakened || this.enraged ? offsets : plus ? [-3, -2, -1, 0, 1, 2].map(dx => [dx, -4]) : directions.slice(0, 7);
-    for (const [dx, dy] of waveOffsets) {
+    let offsets;
+    if (single) {
+      // Every enraged shot brings its tentacles (137/137): a blocked direction passes to the next one.
+      offsets = [];
+      for (let i = 0; i < enragedCount; i++)
+        for (let turn = 0; turn < 8; turn++) {
+          const offset = directions[(enragedFrom + i * 3 + turn) % 8];
+          if (!offsets.includes(offset) && this.validTentacleTile(x + offset[0], y + offset[1])) {
+            offsets.push(offset);
+            break;
+          }
+        }
+    }
+    else if (this.awakened && plus)
+      // Two rows of three, north and south (3299 15959).
+      offsets = [-4, 4].flatMap(dy => [-1, 0, 1].map(dx => [dx, dy]));
+    else if (this.awakened) {
+      // Seven of the eight, whichever is left out (3299 15556, 15566, 15669; 3285 23252).
+      offsets = directions.filter(([dx, dy]) => this.validTentacleTile(x + dx, y + dy));
+      if (offsets.length === directions.length)
+        offsets.splice(Common.random(0, 7), 1);
+    }
+    else
+      offsets = plus ? [[0, -4], [4, 0], [0, 4], [-4, 0]] : [[-4, -4], [4, -4], [4, 4], [-4, 4]];
+    for (const [dx, dy] of offsets) {
       const sx = x + dx, sy = y + dy;
       if (!this.validTentacleTile(sx, sy))
         continue;
@@ -388,7 +566,10 @@ class Fight {
       npc.performGraphic(new Common.core.Graphic(2452));
       if (this.shadow)
         Common.models(npc, Common.data.models.tentacleShadow);
-      this.tentacles.push({ npc, x: sx, y: sy, targetX: this.awakened && plus && !this.enraged ? sx : x, targetY: y, spawned: this.tick, wave });
+      const targetX = this.awakened && plus && !single ? sx : x;
+      // Live turns each to the tile it strikes toward, as it appears (782/782).
+      npc.faceTile(new Common.core.Location(targetX, y, 0));
+      this.tentacles.push({ npc, x: sx, y: sy, targetX, targetY: y, spawned: this.tick, wave });
     }
     // One spawn sound per wave (41 waves, 108 tentacles in capture 3281).
     if (this.tentacles.some(t => t.wave === wave))
@@ -426,7 +607,10 @@ class Fight {
         for (let step = 1; step <= 4; step++) {
           if (p.getX() === t.x + dx * step && p.getY() === t.y + dy * step) {
             t.wave.hit = true;
-            Common.damage(this, this.variant?.tentacleDamage ?? 20, this.variant?.tentacleDamage ?? 20);
+            // Capture 1703 15857: the tentacle's hit and its 71 sanity splat land at spawn +3, with the wave.
+            Common.damage(this, this.variant?.tentacleDamage ?? 20, this.variant?.tentacleDamage ?? 20, true, 'tentacles');
+            Common.landNow(this);
+            Common.sound(this.player, Common.data.sounds.tentacleHit);
             break;
           }
         }
@@ -444,14 +628,14 @@ class Fight {
   }
   finish() {
     Rewards.observe(this);
+    // Fallback for callers without a death animation; the real kill freezes both at the animation tick
+    // (onDeathAnimation), as live does (ordinary-world run 830/1182; 3281 2755; 1703 16245).
     this.elapsedTicks = Common.core.World.getProcessCycle() - this.startCycle;
     this.over = true;
     this.events = [];
     Common.cancelDamage(this);
     this.clearTentacles();
     Specials.clear(this);
-    this.sanity = 100;
-    Common.sync(this);
   }
   fadeOutOfShadow() {
     if (this.session.ended || !this.player.isRegistered())
@@ -480,6 +664,11 @@ class Fight {
 function fightOf(npc) {
   return npc?.__whispererFight;
 }
+/** The cathedral's freeze rule: false when the fight times a freeze on her itself. */
+function canFreeze(character, source) {
+  const fight = fightOf(character);
+  return !(fight?.boss === character && fight.freezeBoss(source));
+}
 function beforeDeath(event) {
   const fight = fightOf(event.npc);
   if (!fight || !fight.alive())
@@ -491,34 +680,54 @@ function beforeDeath(event) {
   if (!fight.enraged) {
     event.preventDeath = true;
     fight.enraged = true;
-    fight.events = fight.events.filter(event => event.launched);
+    fight.events = fight.events.filter(event => event.launched || event.fired);
     fight.boundUntil = 0;
+    fight.specialAt = null;
+    // She is fought where she was beaten down: a move out of the Shadow Realm still on its way is dropped, and a
+    // screen already faded out for it, or for a special's exit, fades back in.
+    const leaving = fight.realmSwitch === false;
+    if (leaving)
+      fight.realmSwitch = null;
+    if (leaving || fight.exitFade) {
+      fight.exitFade = false;
+      Common.realmFadeIn(fight);
+    }
     if (fight.boss.getNpcTransformationId() === fight.npcs.melee)
       fight.boss.setNpcTransformationId(fight.npcs.boss);
     fight.boss.getMovementQueue().reset();
-    fight.clearTentacles();
+    // Tentacles already up live out their four ticks (3281 2729, 2947; 3285 21502).
     Specials.clear(fight);
     const restored = fight.variant?.enrageHitpoints ?? 140;
-    // The enrage's hitpoints are a phase, not her own pool, so she keeps the combat XP bonus of her
-    // full hitpoints (docs/combat-xp-bonus.md).
-    fight.boss.setCombatXpMultiplier(fight.boss.getCombatXpMultiplier());
-    fight.boss.setMaxHitpoints(restored);
+    // Her maximum stays: the HUD reads 140/900 (ordinary-world runs).
     fight.boss.setHitpoints(restored);
+    // She can't be attacked from here until the pull (ordinary-world runs: enabled ops 0, then Attack at +4).
+    fight.boss.setEnabledOps(0);
+    fight.boss.setUntargetable(true);
+    Common.stance(fight, null);
+    Common.sound(fight.player, Common.data.sounds.enrageHeal);
     // Capture 3281 (2729): the restoration shows as a 140 heal splat.
     fight.boss.showHitsplat?.(restored, { mine: Common.data.healSplat, others: Common.data.healSplat });
     fight.boss.setCombatOverride(fight.awakened ? { stats: Common.awakenedStats(fight.awakened) } : null);
     for (const skill of [Common.core.Skill.ATTACK, Common.core.Skill.STRENGTH, Common.core.Skill.DEFENCE, Common.core.Skill.MAGIC, Common.core.Skill.RANGED])
       fight.boss.setCurrentLevels(skill, fight.boss.getMaxLevel(skill));
     fight.attacks = 0;
-    // Normal capture: HP restore, appearance +4, realm +5, first shot +7.
-    fight.transitionUntil = fight.tick + 6;
+    // Normal capture (3281 2729 -> 2733/2734/2736; 3285 21502 -> 21506/21507/21509): HP restore K, appearance
+    // and the pull message/fade at K+4, the teleport and fade in at K+5, first shot at K+7. The lethal hit lands
+    // in the player's hit-queue pass, before this tick's area pass advances `tick`, so offsets are one higher.
+    fight.transitionUntil = fight.tick + 7;
     fight.nextAttack = fight.transitionUntil;
-    if (!fight.shadow) {
-      fight.at(4, () => fight.boss.performAnimation(new Common.core.Animation(Common.data.animations.appear)));
+    const pulled = !fight.shadow;
+    fight.at(5, () => {
+      fight.boss.setUntargetable(false);
+      fight.boss.setEnabledOps(1 << (Common.data.attackOp - 1));
+    });
+    if (pulled) {
       fight.at(5, () => {
-        fight.setShadow(true);
+        fight.boss.performAnimation(new Common.core.Animation(Common.data.animations.appear));
         fight.player.sendMessage(Common.data.messages.enrage);
+        fight.beginRealmFade(true);
       });
+      fight.at(6, () => fight.finishRealmFade(true));
     }
   }
   else
@@ -558,13 +767,19 @@ function bindingCounter(event) {
     event.forceAccurate = true;
 }
 /**
- * A kill in the Shadow Realm: the player is back in the cathedral the tick before the kill count and the loot
- * (3281, 5845-5851: death animation, +4 fade out, +5 back as it fades in, +6 the count). Desert Treasure II's kill
- * fades with the count instead (1703, 16245-16252), from onDeath.
+ * The death animation tick freezes the fight duration and resets sanity to 100, as live does (ordinary-world run
+ * 830/1182; 3281 2755; 1703 16245). A kill in the Shadow Realm also sends the player back to the cathedral the tick
+ * before the kill count and the loot (3281, 5845-5851: death animation, +4 fade out, +5 back as it fades in, +6 the
+ * count). Desert Treasure II's kill fades with the count instead (1703, 16245-16252), from onDeath.
  */
 function onDeathAnimation({ npc }) {
   const fight = fightOf(npc);
-  if (!fight || npc !== fight.boss || !fight.over || fight.session.quest || !fight.shadow)
+  if (!fight || npc !== fight.boss || !fight.over)
+    return;
+  fight.elapsedTicks = Common.core.World.getProcessCycle() - fight.startCycle;
+  fight.sanity = 100;
+  fight.player.getPacketSender().sendVarbit(Common.data.sanity.varbit, 100);
+  if (fight.session.quest || !fight.shadow)
     return;
   Common.later(npc.getCurrentDefinition().getDeathTicks() - Common.data.killFade.beforeCount, () => fight.fadeOutOfShadow());
 }
@@ -578,6 +793,10 @@ function lootLocation(event) {
   if (fight?.boss !== event.npc)
     return;
   event.location = materialTwin(event.location);
+  // The puff the loot lands in, on its tile with the kill count (7/7).
+  const { id, height } = Common.data.graphics.lootLanding;
+  if (!fight.session.ended)
+    fight.player.getPacketSender().sendGraphic(Common.core.Graphic.atHeight(id, height), event.location);
   const outside = fight.session.quest ? event.location : Common.location(Common.data.site.outside);
   if (!fight.session.ended) {
     event.exit = outside;
@@ -607,6 +826,9 @@ function onDeath({ npc }) {
     fight.fadeOutOfShadow();
   const player = fight.player;
   const ticks = fight.elapsedTicks;
+  // The boss's track stops with the kill count (ordinary-world runs; 1703 16251).
+  if (!fight.session.ended)
+    player.getPacketSender().sendSong(Common.data.entrySong, { fadeOutDelay: 0, fadeOutSpeed: 50, fadeInDelay: 0, fadeInSpeed: 0 });
   if (fight.awakened)
     return wonAwakened(fight);
   // Counted by event, not by the NPC's death: an awakened kill is not one of these.
@@ -677,7 +899,18 @@ function leaveArenaOpen(fight) {
   if (fight.session.ended)
     return;
   fight.entrance(Common.data.objects.exit, 0);
-  // Wiki: 30 ticks. Recorded kills (3281, 3299) show the Odd Figure again after 15; the Wiki wins.
+  // The sanity HUD goes away for a moment after the kill count (7/7; live reopens it at +2 to +5).
+  const { helper, interface: hud, afterKill } = Common.data.sanity;
+  const still = () => !fight.session.ended && fight.session.fight === fight;
+  // The fades use the same slot: the exit tentacle's, clicked just after the kill, is left to play.
+  const free = () => {
+    const mounted = fight.player.getPacketSender().getSubInterfaceAt?.(helper)?.groupId;
+    return still() && (mounted === undefined || mounted === hud);
+  };
+  Common.later(afterKill.close, () => free() && fight.player.getPacketSender().closeSubInterface(helper));
+  Common.later(afterKill.reopen, () => free() && fight.player.getPacketSender().sendSubInterface(helper, hud, 1));
+  // Recorded kills show her again 15 ticks after the kill count (3281, 3299, ordinary-world run 836 -> 851);
+  // the Wiki's 30 loses to the recordings.
   Common.later(Common.data.respawnTicks, () => {
     if (!fight.session.ended && fight.session.fight === fight)
       fight.session.respawn();
@@ -722,4 +955,4 @@ function attach(api) {
   api.onCustomEvent('npc-drops:context', dropContext);
   api.onCustomEvent('npc-drops:location', lootLocation);
 }
-module.exports = { Fight, beforeDeath, onDeathAnimation, onDeath, modifyHit, dropContext, bindingCounter, attach };
+module.exports = { Fight, canFreeze, beforeDeath, onDeathAnimation, onDeath, modifyHit, dropContext, bindingCounter, attach };

@@ -3,6 +3,7 @@
  * plugins/minigames/data/temple-trekking.json, tick timing, the captured fade, the saved
  * attributes and the dialogue helpers.
  */
+const { restoreSideTabs } = require("../../quests/QuestScenes");
 const fs = require("fs");
 const path = require("path");
 
@@ -100,14 +101,7 @@ function hideTabs(player) {
 }
 
 function restoreTabs(player) {
-  const sender = player.getPacketSender();
-  sender.sendTabInterface(0, 593);
-  // Live sends 593:5 "Category: <name>" after every combat-tab mount; a bare re-mount leaves it blank.
-  core.WeaponInterfaceManager.sendCategoryText(player);
-  sender.sendTabInterface(6, player.getSpellbook().getInterfaceId());
-  for (const [slot, group] of HIDDEN_TABS) sender.sendTabInterface(slot, group);
-  player.getInventory().refreshItems();
-  player.getEquipment().refreshItems();
+  restoreSideTabs(player, [COMBAT_TAB, MAGIC_TAB, ...HIDDEN_TABS.map(([slot]) => slot)], api);
 }
 
 function questComplete(player, key) {

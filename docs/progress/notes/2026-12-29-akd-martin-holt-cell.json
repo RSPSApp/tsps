@@ -1,0 +1,22 @@
+{
+  "item": "Quests/A Kingdom Divided",
+  "note": "2026-12-29, branch fix/martin-holt-cell: Martin Holt answers through the bars of his cell in the Shayzien prison, including when he wanders to the back of the cell. In rsprox.com 9405d6837b8244138374f753124a1f84, revision 243, the player clicks at tick 12584 and reaches 1437,9946 as Martin walks to x 1433 before the dialogue opens. After Fullore sends the player to the prison, Talk-to walks to the bars and Jorra only appears once Martin says the passphrase. Verified by server/tests/akd-martin-holt-cell.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "rsprox": [
+          {
+            "id": "rsprox.com:9405d6837b8244138374f753124a1f84",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 322",
+            "qualifiesForTargetMode": true,
+            "covered": ["The player clicks Martin Holt at tick 12584, reaches the bars at 1437,9946 at tick 12587 and starts the dialogue at tick 12589 after Martin walks to x 1433. Lovakengj progress advances when Martin says the passphrase at tick 12683."]
+          }
+        ]
+      }
+    ]
+  }
+}

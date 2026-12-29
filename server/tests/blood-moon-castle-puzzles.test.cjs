@@ -102,6 +102,29 @@ test("Ranis's cracked wall reads its crack while unbroken", async (t) => {
 
 const huntActor = (t, at, hunt = {}) => h.actor(t, { at, stage: 50, attributes: { [`${Q}blood-hunt`]: hunt } });
 
+test("the Sangvesti bookshelf needs one free slot and can be searched again after making room", async (t) => {
+  const f = huntActor(t, [2584, 7862, 0], { crankStarted: true, crankTurns: 4 });
+  const inventory = f.player.getInventory();
+  const { SPADE, DUSTY_BOOK } = h.core.ItemIdentifiers;
+  inventory.adds(SPADE, 28);
+  assert.equal(inventory.getFreeSlots(), 0);
+  const search = () => h.clickObject(f, 61818, [2585, 7861]);
+  await search();
+  assert.equal(inventory.getAmount(DUSTY_BOOK), 0);
+  assert.ok(!h.shown(f), "no book-taken dialogue when the pack is full");
+  assert.ok(f.messages.some((m) => m.text === "You don't have enough inventory space."));
+
+  inventory.deleteNumber(SPADE, 1);
+  assert.equal(inventory.getFreeSlots(), 1);
+  await search();
+  assert.equal(inventory.getAmount(DUSTY_BOOK), 1);
+  assert.match(h.shown(f)?.text ?? "", /You take the book from the shelf/);
+  await h.continueLine(f);
+  await search();
+  assert.equal(h.shown(f)?.text, "There's nothing more to find here.");
+  assert.equal(inventory.getAmount(DUSTY_BOOK), 1);
+});
+
 test("the Sangvesti door, bookshelf and chapel altar answer with the recorded lines", async (t) => {
   const door = huntActor(t, [2587, 7856, 0]);
   await h.dispatch(door, { type: "object_option", id: 61844, x: 2587, y: 7857, clickType: 1 });
@@ -109,8 +132,12 @@ test("the Sangvesti door, bookshelf and chapel altar answer with the recorded li
   assert.ok(door.messages.some((m) => m.text === "The door is securely locked, but perhaps you can find some way nearby to unlock it."),
     JSON.stringify(door.messages));
 
-  const shelf = huntActor(t, [2584, 7862, 0], { crankTurns: 10 });
+  // rsprox 239/4288: the book is taken at tick 14843, before the first click on the crank outside (tick 15065), so it does
+  // not wait for the crank. Here the crank is part turned.
+  const shelf = huntActor(t, [2584, 7862, 0], { crankStarted: true, crankTurns: 3 });
   await h.clickObject(shelf, 61818, [2585, 7861]);
+  assert.match(h.shown(shelf)?.text ?? "", /^The bookshelf contains a number of dusty looking books/);
+  assert.equal(shelf.player.getInventory().getAmount(h.core.ItemIdentifiers.DUSTY_BOOK), 1);
   await h.continueLine(shelf);
   await h.clickObject(shelf, 61818, [2585, 7861]);
   assert.equal(h.shown(shelf).text, "There's nothing more to find here.");

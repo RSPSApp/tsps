@@ -7,13 +7,13 @@
  * As RSProx 237/1098 tick 16910 shows: the face at the arrival, the line and the sit at +1, where
  * the league's "Admire some beautiful scenery" completes (`scenery:admired` { player, object }).
  *
- * The message is the Wiki's ("You stop and admire the scenery."); the recording's text is "You stop
- * to admire the scenery." (1098 tick 16911), the recorded difference.
+ * The message is the recording's (rsprox-1098-rev237 tick 16911, spam with the sit; also
+ * rsprox-1100): "You stop to admire the scenery."
  * Not here: admiring the piece a passing ent admires (20% run energy, the Wiki's other message),
  * which needs the ents' walks between the totem sites.
  */
 const NAMES = ["Beautiful tree stump", "Beautiful log", "Beautiful rock"];
-const MESSAGE = "You stop and admire the scenery.";
+const MESSAGE = "You stop to admire the scenery.";
 const SIT_TICKS = 1;
 
 let api = null;

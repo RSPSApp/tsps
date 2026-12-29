@@ -5254,6 +5254,8 @@ test('Blood Moon crossing preserves the captured native stages and starts the sh
   assert.equal(boss.flags['combat:no-retaliate'], true, 'early player hits cannot retarget Lowerniel from Vanescula');
   assert.equal(boss.scriptedMovement, undefined,
     'First Blood leaves Lowerniel on the normal NPC combat path instead of pausing scripted movement each tick');
+  const random = Math.random;
+  Math.random = () => 0; // every attack is the spear combo
   try {
     worldCycle = 102;
     area.process(boss);
@@ -5300,7 +5302,7 @@ test('Blood Moon crossing preserves the captured native stages and starts the sh
     for (let i = 0; i < 12; i++) { worldCycle++; area.process(boss); }
     assert.equal(graphics.length, graphicsBefore, 'safe sparkles disappear once Lowerniel passes 2,900 HP');
     assert.equal(messages.length, messagesBefore, 'the fight sends no game message');
-  } finally { api.core.World.getProcessCycle = originalCycle; }
+  } finally { api.core.World.getProcessCycle = originalCycle; Math.random = random; }
 });
 
 test('Blood Moon post-breach chapter restores actors and follows the captured native 124–136 handoff', () => {
@@ -12987,7 +12989,7 @@ test('Surok Fire Surge damage lands with its projectile, not at the cast', () =>
   const f=require('../plugins/quests/wgs/Surok.WhileGuthixSleeps')({api});
   const p={getHitpoints:()=>99,getSize:()=>1,getPrayerActive:()=>[],getLocation:()=>new api.core.Location(4145,4850+tiles,2),
    getCombat:()=>({getHitQueue:()=>({addPendingDamage:hits=>damage.push(...hits)})})};
-  const a=new f.SurokArea(p);a.boss={getHitpoints:()=>450,getSize:()=>1,performAnimation(){},getLocation:()=>new api.core.Location(4145,4850,2)};a.started=true;
+  const a=new f.SurokArea(p);a.boss={getHitpoints:()=>450,getSize:()=>1,performAnimation(){},forceChat(){},getLocation:()=>new api.core.Location(4145,4850,2)};a.started=true;
   for(let tick=1;tick<landsAt;tick++)a.process(p);
   assert.equal(sent.length,1,'cast on tick 5');assert.equal(damage.length,0,`${tiles} tiles: still in flight`);
   a.process(p);assert.equal(damage.length,1,`${tiles} tiles: queued on tick ${landsAt}, shown the tick after (46 + 10 a tile)`);
@@ -13004,7 +13006,7 @@ test('a Fire Surge still in flight when Surok falls, or the player leaves, never
   const p={getHitpoints:()=>20,getSize:()=>1,getPrayerActive:()=>[],getLocation:()=>new api.core.Location(4145,4855,2),sendMessage(){},setArea(){},
    getCombat:()=>({getHitQueue:()=>({addPendingDamage:hits=>damage.push(...hits)})})};
   const a=new f.SurokArea(p);a.enter=()=>{};
-  const boss={getOwner:()=>p,getHitpoints:()=>450,getSize:()=>1,performAnimation(){},getLocation:()=>new api.core.Location(4145,4850,2)};
+  const boss={getOwner:()=>p,getHitpoints:()=>450,getSize:()=>1,performAnimation(){},forceChat(){},getLocation:()=>new api.core.Location(4145,4850,2)};
   a.boss=boss;a.started=true;f.fights.set(p,a);
   for(let tick=1;tick<=5;tick++)a.process(p);
   assert.equal(a.incoming.length,1,'cast on tick 5 from 5 tiles: lands on tick 8');
@@ -13013,6 +13015,29 @@ test('a Fire Surge still in flight when Surok falls, or the player leaves, never
   for(let tick=6;tick<=10;tick++)a.process(p);
   assert.equal(damage.length,0,`after the ${ending}, the surge in flight deals nothing`);
  }
+});
+
+test('Surok says his wizard line on some Fire Surge casts, not on spawn (rsprox 1698 ticks 4800, 5767)', () => {
+  const {api}=mockApi(),shouted=[];
+  const surge={castAnimation:()=>null,castProjectile:()=>({sendProjectile(){}})};
+  api.core={...api.core,CombatSpells:Object.assign(Object.create(api.core.CombatSpells),{FIRE_SURGE:surge})};
+  api.spawnNpc=()=>{const n={setMaxHitpoints:()=>n,setHitpoints:()=>n,setScriptedMovement(){},getMovementQueue:()=>({setBlockMovement(){}}),forceChat:(text)=>shouted.push(text),getHitpoints:()=>450,getSize:()=>1,performAnimation(){},getLocation:()=>new api.core.Location(4145,4850,2),getCombat:()=>({getLastAttack:()=>({reset(){}})})};return n;};
+  const f=require('../plugins/quests/wgs/Surok.WhileGuthixSleeps')({api});
+  const p={getHitpoints:()=>99,getSize:()=>1,getPrayerActive:()=>[],getLocation:()=>new api.core.Location(4145,4855,2),getCombat:()=>({getHitQueue:()=>({addPendingDamage(){}})})};
+  const a=new f.SurokArea(p);a.enter=()=>{};f.fights.set(p,a);
+  const random=Math.random;
+  try {
+    Math.random=()=>0.99; // no taunt roll succeeds
+    const e={player:p,text:"You've been quite the problem for some time. I'll be glad to finally have rid of you..."};
+    f.line(e);assert.ok(typeof e.after==='function','the fight starts after that line');
+    e.after();
+    assert.deepEqual(shouted,[],'spawning says nothing (1698 tick 5761: his cast at 5762 is silent)');
+    for(let tick=1;tick<=5;tick++)a.process(p);
+    assert.deepEqual(shouted,[],'a cast whose roll fails says nothing');
+    Math.random=()=>0;
+    for(let tick=6;tick<=10;tick++)a.process(p);
+    assert.deepEqual(shouted,['You face the greatest wizard ever to live!'],'the next cast that carries the line shouts it (1698 ticks 4800, 5767)');
+  } finally { Math.random=random; }
 });
 
 test('Surok explosive can only be alchemised after telegrab at its actual position', () => {
@@ -13453,14 +13478,18 @@ test('Rescued Silif acknowledges the rescue before quest completion', () => {
 
 
 test('Silif’s unlocked cell visibly opens and leaves a walkable exit', () => {
- const {api,handlers,player}=movarioFixture(),changed=[];let progress=490;
- api.core={...api.core,ObjectManager:{deregister:(o)=>changed.push(['remove',o.getId()]),register:o=>changed.push(['add',o.getId(),o.getLocation().getX(),o.getLocation().getY(),o.getFace()])}};
+ const {api,handlers,player}=movarioFixture(),changed=[],tasks=[];let progress=490;
+ player.getLocation=()=>new api.core.Location(4131,4791,2);
+ let crossing=null;player.getForceMovement=()=>crossing;player.setForceMovement=move=>crossing=move;
+ player.getCombat=()=>({reset(){}});player.getMovementQueue=()=>({reset(){}});
+ api.core={...api.core,TaskManager:{submit:t=>tasks.push(t)},ObjectManager:{deregister:(o)=>changed.push(['remove',o.getId()]),register:o=>changed.push(['add',o.getId(),o.getLocation().getX(),o.getLocation().getY(),o.getFace()])}};
  require('../plugins/quests/wgs/DarkSquall.WhileGuthixSleeps')({...api.context,stage:()=>progress,advance:(p,n)=>progress=Math.max(progress,n)});
  const open=handlers.objects.find(h=>h.name==='Gate').options.Open;
  const object=new api.core.GameObject(53443,new api.core.Location(4132,4791,2),0,0,null);
  assert.equal(open({player,objectId:53443,object}),true);assert.equal(progress,520);
- assert.deepEqual(changed,[['remove',53443],['add',53444,4131,4791,1]]);
- assert.equal(player.position,null,'opening the gate leaves movement to the player');
+ assert.deepEqual(changed,[['remove',53443],['add',38848,4132,4791,0],['add',53444,4131,4791,1]]);
+ assert.equal(player.position,null,'the opener on the tile beside the gate is stepped across, not teleported');
+ assert.equal(crossing.getEnd().getX(),1,'one tile east, into the cell');assert.equal(tasks.length,2,'the step across and the close');
 });
 
 
@@ -16837,7 +16866,8 @@ test('Dragon Slayer II locator orb points on eight compass directions', () => {
 
   const digAction = { player, handled: false };
   actions.get('Spade').Dig(digAction);
-  assert.equal(digAction.handled, true, 'wrong dig spots are handled by the quest');
+  assert.equal(digAction.handled, false, 'a dig away from the target is left to other handlers');
+  assert.equal(messages.length, 1, 'the quest says nothing about it');
 });
 
 test('Dragon Slayer II locator orb still hurts after the key search', () => {

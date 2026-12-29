@@ -1,3 +1,4 @@
+const Banks = require("./Banks.Bosses");
 const { DragonfireProtectionTier, emitDragonfireBreath, getDragonfireProtectionTier, sendDragonfireMessages } = require("../combat/DragonfireProtection");
 
 let pluginApi;
@@ -47,16 +48,19 @@ const BREATH_SOURCE_OFFSET = 1;
 const LAIR_WEST_X = 2847;
 const LAIR_SOUTH_Y = 9628;
 const LAIR_NORTH_Y = 9646;
+const LAIR = { minX: LAIR_WEST_X, maxX: 2863, minY: LAIR_SOUTH_Y, maxY: LAIR_NORTH_Y, z: 0 };
+/** Where the player stands to climb the low wall. */
+const OUTSIDE_TILE = [2845, 9636, 0];
 /** Her footprint (cache size 4). */
 const ELVARG_SIZE = 4;
 
 function outsideWall() {
-  return new pluginApi.core.Location(2845, 9636, 0);
+  return new pluginApi.core.Location(...OUTSIDE_TILE);
 }
 
 function insideLair(player) {
   const at = player.getLocation();
-  return at.getZ() === 0 && at.getX() >= 2847 && at.getX() <= 2863 && at.getY() >= 9628 && at.getY() <= 9646;
+  return at.getZ() === LAIR.z && at.getX() >= LAIR.minX && at.getX() <= LAIR.maxX && at.getY() >= LAIR.minY && at.getY() <= LAIR.maxY;
 }
 
 /** Cycles from the breath until its first projectile lands on `target`. */
@@ -300,7 +304,19 @@ function describeEncounters({ npcIds }) {
   npcIds.add(ELVARG_BASE_ID);
 }
 
+/** The fight's facts as a player can learn them, exported to sdk.data.server.bossFight (scripts/player-sdk-data.cjs). */
+const bossFight = {
+  npc: "Elvarg",
+  restingStyle: "melee",
+  bank: Banks.DRAYNOR_VILLAGE,
+  lair: LAIR,
+  quest: "Dragon Slayer I",
+  entrance: { object: "Wall", tile: OUTSIDE_TILE, options: { public: "Climb-over" } },
+  exit: { object: "Wall", option: "Climb-over" },
+};
+
 module.exports = {
+  bossFight,
   name: "Elvarg",
   description: "Elvarg for Dragon Slayer: her lair, melee and dragonfire breath checked against antifire protection, and her kill state.",
   register(api) {

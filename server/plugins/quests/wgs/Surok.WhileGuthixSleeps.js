@@ -67,6 +67,8 @@ function releaseIntroCam(p){if(!introCam.delete(p))return;Scenes.cancel(p);try{S
    if(!this.started||!this.boss||this.boss.getHitpoints()<=0||this.ticks<this.nextAttack||this.player.getHitpoints()<=0)return;
    this.nextAttack=this.ticks+5;
    const b=this.boss,p=this.player;b.performAnimation(CombatSpells.FIRE_SURGE.castAnimation());
+   // Some casts carry his wizard taunt (1698: it lands on cast ticks 4800 and 5767, five of his 54 regular casts).
+   if (Math.random() < 0.09) b.forceChat('You face the greatest wizard ever to live!');
    CombatSpells.FIRE_SURGE.castProjectile(b,p)?.sendProjectile();
    // Lands with the surge (51 -> 46 + 10 a tile), not as it is cast; the prayer is still read at the cast.
    land(this,Projectile.ticksToLand(Projectile.arrivalCycles(b,p,Projectile.LEGACY_MAGIC_END_BASE)),p.getPrayerActive()[api.core.PrayerHandler.PROTECT_FROM_MAGIC]?random(0,10):random(0,42));

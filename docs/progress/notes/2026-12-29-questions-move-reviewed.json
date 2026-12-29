@@ -1,0 +1,79 @@
+{
+  "item": "Core engine/Networking & packets",
+  "note": "2026-12-29, branch fix/questions-move-reviewed. When the game moves a player, the server closes pending chatbox choices on the same tick and keeps ordinary dialogue lines available. Checked with server/tests/question-ends-on-a-move.test.cjs and server/tests/construction-trophy-heads.test.cjs. Make-X follows the same rule by design. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/model/dialogues/DialogueManager.ts",
+    "server/tests/question-ends-on-a-move.test.cjs",
+    "server/docs/dialogue-click-close.md"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "dialogue-choices-on-movement",
+        "name": "Dialogue choices on movement",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "235/03897",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The unanswered option menu closes on the movement tick (t78)."
+            ]
+          },
+          {
+            "id": "237/01149",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": null,
+            "worldActivity": "Leagues VI world 626",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The unanswered option menu closes on the movement tick (t10898)."
+            ]
+          },
+          {
+            "id": "234/03276",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": null,
+            "worldActivity": "Grid Master world 683",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The unanswered option menu closes on the movement tick (t6520)."
+            ]
+          },
+          {
+            "id": "237/04117",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": null,
+            "worldActivity": "Leagues VI world 626",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "After a choice, an NPC line with Continue opens at t219 (group 231). A knock-back closes that line at t220."
+            ]
+          },
+          {
+            "id": "238/04128",
+            "visibility": "public",
+            "revision": 238,
+            "captureDate": null,
+            "worldActivity": "Leagues VI world 738",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "After a choice, an NPC line with Continue opens at t4975 (group 231). A knock-back closes that line at t4976."
+            ]
+          }
+        ],
+        "notes": "The normal world example covers an unanswered option menu. The two seasonal knock-backs show NPC dialogue after an answer. They do not establish message box behavior (group 229). TSPS keeps ordinary dialogue lines available so scenes can continue.",
+        "uncovered": [
+          "No recording found of a move with Make-X open or of movement without a player click while options were open."
+        ]
+      }
+    ]
+  }
+}

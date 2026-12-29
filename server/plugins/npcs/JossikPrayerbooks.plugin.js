@@ -4,6 +4,7 @@
  * Page assembly is separate; owned completed books establish completion for future reclaims.
  */
 const QuestRuntime = require("../quests/QuestRuntime");
+const godBooks = require("../items/data/god-books.json");
 const INTERFACE = 302;
 const TARGET = "Jossik's salvaged prayerbooks";
 const UNLOCKED_ATTRIBUTE = "jossik:unlocked-books";
@@ -11,6 +12,9 @@ const COMPLETED_ATTRIBUTE = "jossik:completed-books";
 const PRICE = 5000;
 // Cache script1251 order: Saradomin, Guthix, Zamorak, Bandos, Armadyl, Ancient.
 const BOOKS = [[3839, 3840], [3843, 3844], [3841, 3842], [12607, 12608], [12609, 12610], [12611, 12612]];
+const COMPLETE_FORMS = new Map(Object.values(godBooks.gods).map(god => [god.complete,
+  [god.complete, ...(god.ornamented ?? []).map(form => form.id)],
+]));
 const BUTTONS = [3, 4, 5, 6, 7, 8].map(child => (INTERFACE << 16) | child);
 const pending = new WeakMap();
 const sessions = new WeakMap();
@@ -29,7 +33,7 @@ function learnOwnedBooks(player) {
   let completed = Number(player.getAttribute(COMPLETED_ATTRIBUTE) ?? 0) & 63;
   BOOKS.forEach(([damaged, full], index) => {
     const bit = 1 << index;
-    if (owns(player, full)) completed |= bit;
+    if (COMPLETE_FORMS.get(full).some(id => owns(player, id))) completed |= bit;
     if (owns(player, damaged) || (completed & bit)) unlocked |= bit;
   });
   player.setAttribute(UNLOCKED_ATTRIBUTE, unlocked);

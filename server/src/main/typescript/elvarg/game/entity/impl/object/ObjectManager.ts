@@ -100,6 +100,14 @@ export class ObjectManager {
         } else this.sendShown(player, standing);
     }
 
+    /** Whether this shared loc is gone from this player's client alone (hideMapObjectFor, suppressShared). */
+    public static isHiddenFrom(player: Player, object: GameObject): boolean {
+        if (this.suppressedFor(player, object)) return true;
+        const entries = this.hiddenFor.get(player);
+        return !!entries?.size && !object.getOwner() && !object.getPrivateArea()
+            && entries.get(this.shownKey(object))?.getId() === object.getId();
+    }
+
     /** Only subtract clipping for suppressed locs that actually stand in the world. */
     public static hiddenMapObjectsFor(player: Player): GameObject[] {
         const hidden = ObjectManager.hiddenFor.get(player);

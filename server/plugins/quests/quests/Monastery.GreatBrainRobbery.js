@@ -16,8 +16,8 @@ const INSTANCES_FROM_X = 8192;
 /**
  * The area class. `owner` is the player; `fighting()` says whether the Barrelchest is out: he then waits for a player
  * who steps out ("simply exit and then re-enter the monastery after the fight begins", Wiki). `ready()` says whether anybody
- * may attack yet: he stands there for some ticks while Mi-Gor still talks. `left()` runs whenever the
- * player is out of the copy, by a teleport or a death too, and `closed()` when it goes, with everything in it.
+ * may attack yet: he stands there for some ticks while Mi-Gor still talks. `left(logout)` runs whenever the
+ * player is out of the copy, by a teleport, a death or a logout too, and `closed()` when it goes, with everything in it.
  */
 function defineMonastery({ TemplatedInstanceArea, Location }) {
   return class GreatBrainRobberyMonastery extends TemplatedInstanceArea {
@@ -67,7 +67,7 @@ function defineMonastery({ TemplatedInstanceArea, Location }) {
     }
 
     postLeave(mobile, logout) {
-      if (mobile === this.owner) this.left();
+      if (mobile === this.owner) this.left(logout);
       if (mobile === this.owner && !logout && this.fighting()) this.remove(mobile);
       else super.postLeave(mobile, logout);
     }

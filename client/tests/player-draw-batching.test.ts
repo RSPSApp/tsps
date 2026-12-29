@@ -144,6 +144,26 @@ async function main(): Promise<void> {
     assert.equal(shouldUseUnanimatedIdlePlayer(201, true, false, false, 808, 808), true);
     assert.equal(shouldUseUnanimatedIdlePlayer(300, true, true, false, 808, 808), false);
     assert.equal(shouldUseUnanimatedIdlePlayer(300, true, false, true, 808, 808), false);
+    assert.equal(
+        shouldUseUnanimatedIdlePlayer(201, true, false, false, 4079, 4079),
+        false,
+        "seated ready pose 4079 stays animated at the ordinary idle crowd boundary",
+    );
+    assert.equal(
+        shouldUseUnanimatedIdlePlayer(201, true, false, false, 4077, 4077),
+        false,
+        "seated ready pose 4077 stays animated at the ordinary idle crowd boundary",
+    );
+    assert.equal(
+        shouldUseUnanimatedIdlePlayer(201, true, true, false, 762, 808),
+        false,
+        "walk sequence 762 stays animated above the crowd boundary",
+    );
+    assert.equal(
+        shouldUseUnanimatedIdlePlayer(201, true, false, false, 808, 808),
+        true,
+        "ordinary idle 808 still becomes unanimated above the crowd boundary",
+    );
 
     const { WebGLMapSquare } = await import("../render/WebGLMapSquare");
     let tileX = 0;

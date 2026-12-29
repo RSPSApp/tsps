@@ -160,10 +160,10 @@ function varbitLayout(id, cache = core?.CacheDefinitions) {
   try { return cache?.getVarbit?.(id) ?? null; } catch { return null; }
 }
 
-/** A varbit sent to the client also changes the varp it lives in, as on the client. False when its bits are too few for the value. */
+/** A varbit sent to the client also changes the varp it lives in, as on the client. False when the varp does not hold it: its bits are too few for the value, or the cache does not say where they are. */
 function foldVarbit(vars, id, value) {
   const layout = varbitLayout(id);
-  if (!layout) return true;
+  if (!layout) return false;
   const mask = (2 ** (layout.endBit - layout.startBit + 1)) - 1;
   const base = vars.varps[layout.baseVar] ?? 0;
   vars.varps[layout.baseVar] = (base & ~(mask << layout.startBit)) | ((value & mask) << layout.startBit);

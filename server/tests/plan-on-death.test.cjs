@@ -56,7 +56,7 @@ test("onDeath false is nothing at all, also where the script's default plan says
   assert.equal(saved.onDeath, false);
   assert.equal(Plans.normalize(saved).onDeath, false, "and it stays so once saved");
   start({ onDeath: ["return"], rows: [{ script: "fighter", count: 1, onDeath: false }] });
-  assert.equal(Plans.deathActions("crew 1"), null);
+  assert.equal(Plans.deathActions("Bot1"), null);
 });
 
 test("without onDeath a death changes nothing: no actions, no setup, the bot stays", () => {

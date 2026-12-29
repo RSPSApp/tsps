@@ -65,7 +65,8 @@ export class MapObjects {
     /** {@link getPrivateArea} without the developer notice, for checks that run every tick. */
     private static find(player: Player, id: number, location: Location): GameObject {
         const hash = this.getHash(location.getX(), location.getY(), location.getZ());
-        const owned = this.ownerObjects.get(player)?.get(hash)?.find((entry) => {
+        const personal = this.ownerObjects.get(player)?.get(hash);
+        const owned = personal?.find((entry) => {
             if (!entry.getLocation().equals(location)) return false;
             const definition = ObjectDefinition.forPlayer(entry.getId(), player);
             // Clients click the placed parent; tools may name its current child. Hidden forms stay absent.
@@ -87,7 +88,12 @@ export class MapObjects {
         if (!object && location.getZ() > 0) {
             object = this.get(id, new Location(location.getX(), location.getY(), location.getZ() - 1), player.getPrivateArea());
         }
-        if (object && (ObjectManager.suppressedFor(player, object) || !ObjectDefinition.forPlayer(object.getId(), player))) return null;
+        // A click queued before a personal replacement appeared can still name the old map loc.
+        // The client replaces that tile and shape even when the new loc has a different id.
+        if (object && personal && !object.getPrivateArea() && !ObjectManager.viewedArea(player)
+            && personal.some((entry) => !entry.getPrivateArea() && entry.getType() === object.getType()
+                && entry.getLocation().equals(object.getLocation()))) return null;
+        if (object && (ObjectManager.isHiddenFrom(player, object) || !ObjectDefinition.forPlayer(object.getId(), player))) return null;
         return object;
     }
 

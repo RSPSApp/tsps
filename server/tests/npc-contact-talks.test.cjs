@@ -520,7 +520,12 @@ test("Honest Jimmy counts the people waiting for Trouble Brewing", async (t) => 
   assert.equal(empty.at(-1), "Honest Jimmy: Then sling yer 'ook!");
   const [a, b, c] = [player(t), player(t), player(t)].map((other) => other.player);
   t.after(() => { queues.red.clear(); queues.blue.clear(); });
-  queues.red.add(a); queues.blue.add(b); queues.blue.add(c);
+  // Only a player in the waiting room keeps a place.
+  const { WAITING } = require("../plugins/minigames/troublebrewing/Common.TroubleBrewing");
+  for (const [other, team] of [[a, "red"], [b, "blue"], [c, "blue"]]) {
+    other.setLocation(new h.core.Location(...WAITING[team].spawn));
+    queues[team].add(other);
+  }
   const some = await talk(f, CONTACT.JIMMY, [JIMMY_COUNT]);
   assert.ok(some.includes("Honest Jimmy: There is one person on Dan's team..."), JSON.stringify(some));
   assert.ok(some.includes("Honest Jimmy: ... and there are 2 people on San's team. Anything else?"), JSON.stringify(some));

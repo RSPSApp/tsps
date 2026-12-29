@@ -17,6 +17,7 @@
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { Boundary } = require("../../src/main/typescript/elvarg/game/model/Boundary");
 const { Wilderness } = require("../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
+const { onTheWay } = require("../world/Landing");
 
 const COINS = 995;
 const COINS_ICON = 1004;
@@ -35,6 +36,8 @@ const WARNING_JUMP = 17;
 const WARNING_STAY = 18;
 const WARNING_DONT_ASK = 20;
 const MODAL_OPEN_SCRIPT = 2524;
+const FEE_BOX = 193;
+const FEE_MENU = 219;
 
 const SCROLL_ANIMATION = 3864;
 const SCROLL_GRAPHIC = 1039;
@@ -78,6 +81,8 @@ let scrollTeleportType = null;
 let wildernessRules = null;
 /** Player -> the tile they stood on when the crevice's warning opened. */
 const warnedAt = new WeakMap();
+/** Player -> the chatbox of the fee prompt they have up (the box, then the menu): closing it any way clears busy. */
+const feeAsked = new WeakMap();
 
 const tileKey = (location) => `${location.x},${location.y}`;
 const at = ([x, y]) => new Location(x, y, 0);
@@ -152,10 +157,11 @@ function enterCaves(player, entrance) {
 }
 
 /**
- * Paid: a message, and in a tick later. Not: the fee prompt, and in at once on paying. A world
- * without a fee lets everyone straight in.
+ * Paid: a message, and in a tick later (the warning's jump: at once). Not: the fee prompt, and in at once
+ * on paying, for a player nothing else has moved since. A world without a fee lets everyone straight in.
  */
-function feeThenEnter(player, entrance) {
+function feeThenEnter(player, entrance, atOnce = false) {
+  const onWay = onTheWay(player);
   const fee = entryFee(player);
   if (fee === 0) {
     enterCaves(player, entrance);
@@ -163,7 +169,8 @@ function feeThenEnter(player, entrance) {
   }
   if (feePaid(player)) {
     player.sendMessage("You've already paid the Revenant Entry Fee.");
-    later(player, 1, () => enterCaves(player, entrance));
+    if (atOnce) enterCaves(player, entrance);
+    else later(player, 1, () => onWay() && enterCaves(player, entrance));
     return;
   }
   if (player.getAttribute(FEE_AUTO_ATTRIBUTE) === true) {
@@ -173,16 +180,20 @@ function feeThenEnter(player, entrance) {
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
   itemBox(player, COINS_ICON,
     `You need to pay a ${coins(fee)} coins fee to enter the<br>Revenant Cave.<br>This can be taken from your inventory, bank or both.`,
-    () => api.sendMultiChatboxPrompt(player, `Pay ${coins(fee)} coins Entry Fee?`,
-      "Yes.", () => payAndEnter(player, entrance, false),
-      "Yes, don't ask again.", () => payAndEnter(player, entrance, true),
-      "No.", () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 0)));
+    () => {
+      feeAsked.set(player, FEE_MENU);
+      api.sendMultiChatboxPrompt(player, `Pay ${coins(fee)} coins Entry Fee?`,
+        "Yes.", () => payAndEnter(player, entrance, onWay, false),
+        "Yes, don't ask again.", () => payAndEnter(player, entrance, onWay, true),
+        "No.", () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 0));
+    });
+  feeAsked.set(player, FEE_BOX);
 }
 
 const coins = (amount) => amount.toLocaleString("en-US");
 
-function payAndEnter(player, entrance, dontAskAgain) {
-  if (!payFee(player)) {
+function payAndEnter(player, entrance, onWay, dontAskAgain) {
+  if (!onWay() || !payFee(player)) {
     player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
     return;
   }
@@ -236,15 +247,17 @@ function creviceWarning(event) {
     // The warning's button acts only at the entrance it was opened at.
     if (!warnedAt.get(player)?.equals(player.getLocation())) return;
     setCreviceWarned(player, true);
-    feeThenEnter(player, ENTRANCES.get("3067,3740"));
+    feeThenEnter(player, ENTRANCES.get("3067,3740"), true);
   } else if (childId === WARNING_STAY) {
     player.getPacketSender().sendInterfaceRemoval();
   }
 }
 
-/** Closing the warning, by any route, clears busy (a jump sets it again for the fee prompt). */
-function warningClosed({ player, interfaceId }) {
-  if (interfaceId === CREVICE_WARNING) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+/** Closing the warning or the fee prompt, by any route, clears busy (a jump sets it again for the fee prompt). */
+function promptClosed({ player, interfaceId }) {
+  const asked = feeAsked.get(player) === interfaceId;
+  if (asked) feeAsked.delete(player);
+  if (asked || interfaceId === CREVICE_WARNING) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
 }
 
 // ------------------------------------------------------------------ the teleport scroll
@@ -487,7 +500,7 @@ module.exports = {
   },
   members: true,
   _test: {
-    enter, exit, creviceWarning, teleportOption, configOption, readScroll, onDeath, payFee, inCaves, createCavesArea,
+    enter, exit, creviceWarning, promptClosed, teleportOption, configOption, readScroll, onDeath, payFee, inCaves, createCavesArea,
     ENTRANCES, EXITS, SCROLL_DESTINATIONS, FEE_PAID_ATTRIBUTE, FEE_AUTO_ATTRIBUTE,
     SCROLL_LOCATION_ATTRIBUTE, CREVICE_WARNED_ATTRIBUTE, attach: (pluginApi) => { api = pluginApi; core = pluginApi.core; },
   },
@@ -505,7 +518,7 @@ module.exports = {
     pluginApi.onCustomEvent("teleport-scroll:read", readStoredScroll);
     pluginApi.onCustomEvent("teleport-scroll:configure", configureStoredScroll);
     pluginApi.onInterfaceActionClick(creviceWarning);
-    pluginApi.onCustomEvent("interface:closed", warningClosed);
+    pluginApi.onCustomEvent("interface:closed", promptClosed);
     pluginApi.onPlayerDeath(onDeath);
     pluginApi.onCustomEvent("player:death-began", deathBegan);
     pluginApi.onCustomEvent("player:died", deathOver);

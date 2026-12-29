@@ -156,6 +156,13 @@ function createBoatArea() {
       super([new Boundary(minX, maxX, minY, maxY, 0), new Boundary(minX, maxX, minY, maxY, 1)]);
     }
 
+    /** Wiki (Fishing Trawler): most pets are hidden aboard; Chaos Elemental Jr. is not. */
+    hidesFollowers(player, petNpcId) {
+      return Shared.hidesPet(petNpcId);
+    }
+
+    followerRefusal = Shared.FOLLOWER_LINE;
+
     getName() {
       return "Fishing Trawler";
     }
@@ -188,6 +195,13 @@ function createWreckArea() {
     constructor() {
       super([new Boundary(minX, maxX, minY, maxY, 0)]);
     }
+
+    /** Wiki (Fishing Trawler): most pets are hidden aboard; Chaos Elemental Jr. is not. */
+    hidesFollowers(player, petNpcId) {
+      return Shared.hidesPet(petNpcId);
+    }
+
+    followerRefusal = Shared.FOLLOWER_LINE;
 
     getName() {
       return "Fishing Trawler (wreck)";

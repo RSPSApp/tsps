@@ -474,17 +474,18 @@ const OTHER_CHATS = {
   "a menu (219)": (f) => h.MultiChatboxPrompt.showPrompt("ikov-test", f.player, OTHER, ["Yes.", () => {}, "No.", () => {}]),
   "an item box (193)": (f) => core.ItemStatementDialogue.send(f.player, core.ItemIdentifiers.BUCKET, OTHER),
 };
-/** Opens another chat, at once after closing what is on screen or over it; answers whether that one is still up, untouched. */
+/** Opens another chat, at once after closing what is on screen or over it; answers whether that one is still up, untouched. A move ends a menu. */
 function replaceChat(f, open, close = true) {
   const sender = f.player.getPacketSender(), opened = [], show = sender.sendChatboxInterface.bind(sender), remove = sender.sendInterfaceRemoval.bind(sender);
   if (close) sender.sendInterfaceRemoval();
   open(f);
-  const was = [boxOf(f), manager(f).getCurrent()];
+  const was = [boxOf(f), manager(f).getCurrent()], serial = f.player.getTeleportSerial();
   assert.ok(was[0] >= 0, "it is open"); // over a scene's line, a lone box still has the scene's own dialogue behind it
   sender.sendChatboxInterface = (id, ...rest) => { opened.push(id); return show(id, ...rest); };
   return { check: (name) => {
     assert.deepEqual(opened, [], `${name}: nothing opened over the other chat`);
-    assert.equal(boxOf(f), was[0], `${name}: the other chat is still up`);
+    const ended = was[0] === 219 && f.player.getTeleportSerial() !== serial;
+    assert.equal(boxOf(f), ended ? -1 : was[0], `${name}: the other chat is still up`);
     assert.equal((!close && was[1]?.getText?.() !== OTHER) || manager(f).getCurrent() === was[1], true, `${name}: and the same`);
     remove();
   } };

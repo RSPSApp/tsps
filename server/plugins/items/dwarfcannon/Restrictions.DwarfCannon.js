@@ -1,6 +1,7 @@
 /**
  * Where a cannon can't be set up: the Wiki's prohibited areas, with their messages, in
- * plugins/items/data/cannon-restrictions.json. Instanced content is refused with the default.
+ * plugins/items/data/cannon-restrictions.json. Instanced content is refused with the default, but for the Ironmen's
+ * Kalphite Queen rooms (Ironman.KalphiteQueen.js), which go by the public chamber's rules.
  */
 const fs = require("fs");
 const path = require("path");
@@ -31,7 +32,7 @@ function inPolygon(points, x, y) {
 /** The message refusing a cannon at `location`, or null where one may be set up. */
 function restrictionAt(location, privateArea = null, player = null) {
   const data = load();
-  if (privateArea) return data.default;
+  if (privateArea && privateArea.isIronmanQueenRoom !== true) return data.default;
   const x = location.getX();
   const y = location.getY();
   const z = location.getZ();

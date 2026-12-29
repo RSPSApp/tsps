@@ -628,7 +628,9 @@ amulet's colour:
     the needle. Its 14-16 pearls go to the inventory like any other roll.
   - The rare table rolls apart: Atlax's diary (once), the catalytic talisman, the abyssal needle
     (once), the lantern and the dyes. The Abyssal protector is 1/4,000, through the pets plugin.
-  - The pouch is the next one the player lacks, else the table rolls again.
+  - The pouch is the next one the player lacks, else the table rolls again. A decayed pouch counts as had, and so does
+    one banked, in a grave or on the ground; with a colossal pouch none is missing (Wiki). The abyssal creatures ask the
+    same (`runecrafting:missing-pouch`).
   - The law and death talismans need their quests.
   - Runes past the player's level come at a third (ours; the Wiki doesn't give the reduction).
   - New pouches don't come prefilled with pure essence yet.

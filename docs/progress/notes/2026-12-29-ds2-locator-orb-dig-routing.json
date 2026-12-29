@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Dragon Slayer II",
+  "note": "2026-12-29, https://github.com/RSPSApp/tsps/pull/11341: With the Locator orb and spade carried at the key-piece stage, only a dig at the orb's target is claimed by the quest. Other dig handlers and the ordinary spade response can now run. The merged PR exercised the routing with the focused locator orb tests. The verification did not include a client playthrough. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/dragon-slayer-ii-orb-other-digs.test.cjs"
+  ]
+}

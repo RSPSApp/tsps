@@ -1240,6 +1240,10 @@ export class Player extends Mobile {
         // Equipment is restored from the save without going through the equip
         // packet path, so the weapon interface/fight-styles/attack animation
         // (all driven by player.weapon, set here) are never assigned on login.
+        // A saved spell the weapon can't autocast is dropped before its styles are assigned.
+        const savedSpell = this.getCombat().getAutocastSpell();
+        const refused = savedSpell != null && this.getEquipment().hasStaffEquipped() && !Autocasting.canAutocast(this, savedSpell);
+        if (refused) this.getCombat().setAutocastSpell(null);
         WeaponInterfaceManager.assign(this);
         CombatSpecial.ensureRestoreTask(this);
         const autocastSpell = this.getCombat().getAutocastSpell();

@@ -1,0 +1,40 @@
+{
+  "item": "Client & interfaces/Gameframe & tabs",
+  "note": "2026-12-29, branch fix/reopened-side-tabs-clean: Temple Trekking and magic-carpet landings restore inventory options; those paths, the Cold War suit and the Warriors' Guild catapult notify the tab owners when ordinary tabs return. Shared scene restoration also restores the selected journal page and PvP Set level labels. Settings slider setup and Vale Totems emote restoration already work and remain covered as controls. Verified with real Player, Inventory and MovementQueue objects, output packets and widget input in server/tests/quest-scene-emotes-after-tabs.test.cjs and server/tests/set-skill-level.test.cjs. Task statuses unchanged. Browser rendering and physical-device input were not verified.",
+  "implementedIn": [
+    "server/plugins/quests/QuestScenes.js",
+    "server/plugins/minigames/templetrekking/Common.TempleTrekking.js",
+    "server/plugins/world/MagicCarpets.plugin.js",
+    "server/plugins/quests/coldwar/Suit.ColdWar.js",
+    "server/plugins/areas/warriors-guild/Catapult.WarriorsGuild.js",
+    "server/tests/magic-carpets.test.cjs",
+    "server/tests/quest-scene-emotes-after-tabs.test.cjs",
+    "server/tests/set-skill-level.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-server-state",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "239/04283",
+            "visibility": "public",
+            "revision": 239,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "At tick 113, restored inventory 149:0 receives item events and the selected journal page mounts after its container.",
+              "At tick 113, emote 216:2 receives option events after remount."
+            ],
+            "captureDate": null
+          }
+        ],
+        "uncovered": [
+          "No browser rendering or physical-device verification for these restoration paths."
+        ],
+        "notes": "The server restoration reuses the login setup and notifies each tab's existing owner; PvP Set level labels are a server-specific feature, verified by tests."
+      }
+    ]
+  }
+}

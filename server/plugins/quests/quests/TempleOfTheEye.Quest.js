@@ -2143,7 +2143,9 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   }
 
   function handleTraibornBriefLine(player) {
-    if (stageOf(player) === STAGE_TRAIBORN) setStage(player, STAGE_RIDDLE);
+    // STAGE_SEDRIDOR: the player left Sedridor before his line about the apprentices.
+    const stage = stageOf(player);
+    if (stage === STAGE_SEDRIDOR || stage === STAGE_TRAIBORN) setStage(player, STAGE_RIDDLE);
   }
 
   function handleChoice(event) {

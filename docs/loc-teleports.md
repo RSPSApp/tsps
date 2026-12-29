@@ -164,7 +164,7 @@ Locs live OSRS turned some players away from need their requirement before they 
 - an item used on the loc once before, which stays (a rope tied to a crevice);
 - a skill level (`skill`, `atLeast`) or a Slayer task (`slayerTask`, any of the names; the Slayer plugin's `slayer:current-task` answers it);
 - a completed quest (`quest`) or a started quest (`questStarted`);
-- no pet: none `following`, or none in the `pack` (`noPet`; the Pets plugin's `pets:current` and `pets:definitions` answer it).
+- no pet: none `following`, no `cat or dog` following, or none in the `pack` (`noPet`; the Pets plugin's `pets:current` and `pets:definitions` answer it).
 
 **Refusal kinds:**
 - a game message;

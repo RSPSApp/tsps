@@ -1,7 +1,8 @@
 /**
  * The Sea Troll Queen's attacks (4315), from RSProx 20261226T164607-dc3eca5 (revision 243), ticks 4799-4942:
  *
- * - An attack every four ticks, from where she is; she never takes a step (the player was within nine tiles).
+ * - An attack every four ticks, from where she is; she takes no step while the player is within nine tiles, as recorded.
+ *   Past her reach she follows (Scenes.SwanSong.js).
  * - Beside her, 18 blows and 17 waves in no order, whatever the player prays against: here an even choice each time.
  * - Out of her reach, a wave (nine and three tiles away, no prayer on), or the prayer drain below.
  * - The wave flies from client cycle 25 to 46 + 10 a tile and lands on the tick that cycle falls in. What it does there is

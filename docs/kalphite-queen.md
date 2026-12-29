@@ -91,7 +91,28 @@ them again at login. Diary accounts log in with all three at 1 (rsprox 224/1510,
 the map's own locs then works for that player. Without the diary a rope is still the shared, timed
 loc swap the captures show (rsprox 227/95: `loc_add_change` to 3828 and 10230 after each rope).
 
-Not covered: the private Queen instance (40422, varbit `kalphite_chamber_entrance_rope`).
+### The Ironman rooms
+
+Source: Wiki, Kalphite Queen, change of 9 March 2022 (Ironmen have their own instance; it works as the regular lair, and
+starts over when they leave and come back), and rsprox 227/00095 and 227/01864, recorded by league Ironmen.
+
+- An Ironman of any kind has varbit `kalphite_chamber_entrance_rope` (11706) at 1. The tied rope (10230) then offers
+  "Climb-down (normal)", "Climb-down (private)" and "Look-inside" (40422). Their own diary rope sets
+  `kalphite_chamber_entrance` to 2 instead of 1 (227/01864 tick 1193).
+- **Normal** is one room all Ironmen share. **Private** is a new room each time (227/00095 ticks 5113, 7897, 8101), with
+  every NPC on its spawn and the five potato cacti out. It closes when its Ironman leaves.
+- **Braziers** at (3507, 9491, 2) and (3507, 9505, 2) are lit (43473) while the shared room is open and out (43471)
+  otherwise. Only Ironmen see them, by varbit `ironman` (1777); others see stalagmites. In 227/00095 they are out before the recorder's first normal
+  climb down (tick 5098) and lit once they are back up (tick 5110).
+- Look-inside counts the shared room for an Ironman and the public chamber for anyone else.
+- Her kill in either room counts for the Hard Desert Diary, which counts no other kill in a private area.
+- A dwarf multicannon can be set up in either room, as in the public chamber. One left standing when the room closes is lost
+  to Nulodion, with its balls ([dwarf-cannon.md](dwarf-cannon.md)). No recording shows a cannon in one of these rooms.
+- The Kalphite Queen row of `::teleports` takes an Ironman to the top of the tunnel, not into the public chamber (ours).
+
+Ours: the shared room closes and the braziers go out 500 ticks after the last Ironman leaves, the five minutes the Wiki
+gives for the Queen's reset. A grave from either room, and a login after a logout there, is at the top of the tunnel.
+Both rooms use the chamber's own map squares with their own NPCs and floor items; live copies the map.
 
 Look-inside on the tunnel, with or without the rope, counts the players in the Queen's chamber
 only (level 0 of map square 54,148) in a game message: "You peek down and see one adventurer

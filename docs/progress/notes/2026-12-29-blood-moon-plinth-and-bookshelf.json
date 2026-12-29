@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-29, fix/blood-moon-plinth-and-bookshelf: the plinth lines name the books as recorded (\"the scruffy notebook\", \"Pious proceedings\"; rsprox 239/4288 ticks 2423 and 2436); the Sangvesti bookshelf gives the dusty book with a free slot regardless of crank progress (taken at tick 14843, first crank click at 15065). Verification: see PR.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheBloodMoonRises.Quest.js",
+    "server/tests/blood-moon-plinth-books.test.cjs",
+    "server/tests/blood-moon-castle-puzzles.test.cjs"
+  ]
+}

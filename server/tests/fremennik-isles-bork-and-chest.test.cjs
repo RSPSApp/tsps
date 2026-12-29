@@ -193,43 +193,76 @@ test("a request with no inventory space still uses that supply request", (t) => 
   assert.equal(f.inv.getAmount(I.PRAYER_POTION_3_), 0, "the Wiki allows only one request, even when no items fit");
 });
 
-test("the jester chest needs room for all four pieces before it gives any", (t) => {
+/** Picks a jester piece from the chest's menu (rsprox 3027 t3775-3780). */
+function pickJesterPiece(f, label) {
+  const pending = core.MultiChatboxPrompt.getPending(f.p);
+  assert.ok(pending, "the chest menu is open");
+  const at = pending.options.indexOf(label);
+  assert.ok(at >= 0, `"${label}" in [${pending.options.join(" | ")}]`);
+  core.MultiChatboxPrompt.handleInterfaceActionClick({ player: f.p, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, slot: at + 1 });
+}
+
+/** Takes every missing piece: picks from the menu, continues each piece's box (rsprox 3027 t3780-3792). */
+function takeAllJesterPieces(f) {
+  for (let i = 0; i < 12; i++) {
+    const pending = core.MultiChatboxPrompt.getPending(f.p);
+    if (pending) {
+      pickJesterPiece(f, pending.options[0]);
+      continue;
+    }
+    if (f.p.getDialogueManager().getCurrent?.()) {
+      f.p.getDialogueManager().advance();
+      continue;
+    }
+    return;
+  }
+  assert.fail("the jester chest sequence did not end");
+}
+
+test("one free slot takes one piece, then the bag is full (rsprox 3027 t3780-3783)", (t) => {
   const f = actor(t, 4);
-  for (let slot = 0; slot < 26; slot++) f.inv.setItem(slot, new core.Item(I.LOGS, 1));
-  const chest = { getId: () => JESTER_CHEST_ID(), getLocation: () => f.p.getLocation() };
-  const open = () => PM.emitObjectInteraction({ player: f.p, object: chest, objectId: JESTER_CHEST_ID(), definition: { getActions: () => ["Open"], getInteractions: () => ["Open"], getName: () => "Chest" }, clickType: 1, location: f.p.getLocation(), handled: false });
-  open();
-  assert.equal(f.inv.getAmount(I.SILLY_JESTER_HAT), 0, "two free slots take nothing");
-  for (let slot = 22; slot < 26; slot++) f.inv.setItem(slot, new core.Item(-1, 0));
-  open();
-  assert.deepEqual([I.SILLY_JESTER_HAT, I.SILLY_JESTER_TOP, I.SILLY_JESTER_TIGHTS, I.SILLY_JESTER_BOOTS].map((id) => f.inv.getAmount(id)), [1, 1, 1, 1]);
+  for (let slot = 0; slot < 27; slot++) f.inv.setItem(slot, new core.Item(I.LOGS, 1));
+  jesterChest(f)();
+  pickJesterPiece(f, "Take the jester's hat.");
+  assert.equal(f.inv.getAmount(I.SILLY_JESTER_HAT), 1, "the hat is taken");
+  f.p.getDialogueManager().advance();
+  assert.ok(f.messages.includes("You have no space in your bag."), f.messages.join(" | "));
+  assert.deepEqual(jesterCounts(f), [1, 0, 0, 0], "no other piece fits");
 });
 
 // The chest also replaces a lost costume: it gives whichever of the four pieces the player lacks (Wiki: "If the jester
 // outfit is lost, a player can retrieve another one from the chest behind King Gjuki Sorvott IV's throne").
 function jesterChest(f) {
-  const chest = { getId: () => JESTER_CHEST_ID(), getLocation: () => f.p.getLocation() };
-  return () => PM.emitObjectInteraction({ player: f.p, object: chest, objectId: JESTER_CHEST_ID(), definition: { getActions: () => ["Open"], getInteractions: () => ["Open"], getName: () => "Chest" }, clickType: 1, location: f.p.getLocation(), handled: false });
+  const at = f.p.getLocation();
+  const tile = new core.Location(at.getX(), at.getY(), at.getZ());
+  const chest = { getId: () => JESTER_CHEST_ID(), getLocation: () => tile };
+  return () => PM.emitObjectInteraction({ player: f.p, object: chest, objectId: JESTER_CHEST_ID(), definition: { getActions: () => ["Open"], getInteractions: () => ["Open"], getName: () => "Chest" }, clickType: 1, location: tile, handled: false });
 }
 const jesterIds = () => [I.SILLY_JESTER_HAT, I.SILLY_JESTER_TOP, I.SILLY_JESTER_TIGHTS, I.SILLY_JESTER_BOOTS];
 const jesterCounts = (f) => jesterIds().map((id) => f.inv.getAmount(id));
 
-test("a reopened jester chest gives back only the lost piece", (t) => {
+test("a reopened jester chest gives back only the lost piece, straight to its box (rsprox 3027 t17643-17670)", (t) => {
   const f = actor(t, 4);
   const open = jesterChest(f);
   open();
+  takeAllJesterPieces(f);
   f.inv.delete(I.SILLY_JESTER_HAT, 1);
   open();
+  assert.equal(core.MultiChatboxPrompt.getPending(f.p), null, "one missing piece needs no menu");
+  assert.ok(f.p.getDialogueManager().getCurrent?.(), "the hat's box is up");
+  f.p.getDialogueManager().advance();
   assert.deepEqual(jesterCounts(f), [1, 1, 1, 1]);
-  assert.equal(f.messages.at(-1), "You take the silly jester costume from the chest.");
+  assert.equal(f.messages.at(-1), "I have the complete jester's costume.");
 });
 
 test("a reopened jester chest gives all four after the whole costume is lost", (t) => {
   const f = actor(t, 4);
   const open = jesterChest(f);
   open();
+  takeAllJesterPieces(f);
   for (const id of jesterIds()) f.inv.delete(id, 1);
   open();
+  takeAllJesterPieces(f);
   assert.deepEqual(jesterCounts(f), [1, 1, 1, 1]);
 });
 
@@ -237,36 +270,47 @@ test("a jester chest gives nothing while the whole costume is held", (t) => {
   const f = actor(t, 4);
   const open = jesterChest(f);
   open();
+  takeAllJesterPieces(f);
   open();
   assert.deepEqual(jesterCounts(f), [1, 1, 1, 1]);
-  assert.equal(f.messages.at(-1), "You have already taken the jester costume.");
+  assert.equal(core.MultiChatboxPrompt.getPending(f.p), null);
+  assert.equal(f.messages.at(-1), "I have the complete jester's costume.");
 });
 
 test("worn jester pieces count as owned", (t) => {
   const f = actor(t, 4);
   const open = jesterChest(f);
   open();
+  takeAllJesterPieces(f);
   f.inv.delete(I.SILLY_JESTER_HAT, 1);
   f.p.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(I.SILLY_JESTER_HAT, 1));
   open();
   assert.deepEqual(jesterCounts(f), [0, 1, 1, 1], "no second hat");
-  assert.equal(f.messages.at(-1), "You have already taken the jester costume.");
+  assert.equal(f.messages.at(-1), "I have the complete jester's costume.");
 });
 
-test("a reopened jester chest needs a slot for every missing piece", (t) => {
+test("a reopened jester chest with two pieces missing offers just those two, one slot at a time (rsprox 3027 t3780-3783)", (t) => {
   const f = actor(t, 4);
   const open = jesterChest(f);
   open();
+  takeAllJesterPieces(f);
   f.inv.delete(I.SILLY_JESTER_TOP, 1);
   f.inv.delete(I.SILLY_JESTER_TIGHTS, 1);
   for (let slot = 0; slot < 28; slot++) if (!(f.inv.get(slot)?.getId?.() > 0)) f.inv.setItem(slot, new core.Item(I.LOGS, 1));
   f.inv.setItem(27, new core.Item(-1, 0));
   open();
-  assert.deepEqual(jesterCounts(f), [1, 0, 0, 1], "one free slot takes neither missing piece");
-  assert.equal(f.messages.at(-1), "You need some free inventory space to take the costume.");
+  assert.deepEqual(core.MultiChatboxPrompt.getPending(f.p)?.options, ["Take the jester's top.", "Take the jester's tights."]);
+  pickJesterPiece(f, "Take the jester's top.");
+  assert.equal(f.inv.getAmount(I.SILLY_JESTER_TOP), 1, "the top takes the one free slot");
+  f.p.getDialogueManager().advance();
+  assert.ok(f.messages.includes("You have no space in your bag."), f.messages.join(" | "));
+  assert.equal(f.inv.getAmount(I.SILLY_JESTER_TIGHTS), 0, "the tights wait for a slot");
   f.inv.setItem(26, new core.Item(-1, 0));
   open();
-  assert.equal(f.inv.getAmount(I.SILLY_JESTER_TOP) + f.inv.getAmount(I.SILLY_JESTER_TIGHTS), 2);
+  assert.equal(core.MultiChatboxPrompt.getPending(f.p), null, "one missing piece needs no menu");
+  f.p.getDialogueManager().advance();
+  assert.equal(f.inv.getAmount(I.SILLY_JESTER_TIGHTS), 1);
+  assert.equal(f.messages.at(-1), "I have the complete jester's costume.");
 });
 
 function JESTER_CHEST_ID() {
@@ -483,15 +527,57 @@ test("a registered Neitiznot stump checks current Woodcutting before making a sh
   }
 });
 
+test("clicking the open chest searches it again (rsprox 3027 t4562-4564)", (t) => {
+  const f = actor(t, 4);
+  const open = jesterChest(f);
+  open();
+  takeAllJesterPieces(f);
+  f.inv.delete(I.SILLY_JESTER_HAT, 1);
+  f.inv.delete(I.SILLY_JESTER_TOP, 1);
+  const chest = { getId: () => 21300, getLocation: () => f.p.getLocation() };
+  PM.emitObjectInteraction({ player: f.p, object: chest, objectId: 21300, definition: { getActions: () => ["Search"], getInteractions: () => ["Search"], getName: () => "Chest" }, clickType: 1, location: f.p.getLocation(), handled: false });
+  assert.deepEqual(core.MultiChatboxPrompt.getPending(f.p)?.options, ["Take the jester's hat.", "Take the jester's top."], "the open chest offers its pieces again");
+});
+
+test("a pick made after being moved away from the chest gives nothing", (t) => {
+  const f = actor(t, 4);
+  jesterChest(f)();
+  assert.ok(core.MultiChatboxPrompt.getPending(f.p), "the menu is open");
+  f.p.moveTo(new core.Location(2500, 3800, 0));
+  assert.equal(core.MultiChatboxPrompt.getPending(f.p), null, "the move ended the menu");
+  core.MultiChatboxPrompt.handleInterfaceActionClick({ player: f.p, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, slot: 1 });
+  assert.equal(f.inv.getAmount(I.SILLY_JESTER_HAT), 0, "no piece from far away");
+  assert.equal(f.p.getDialogueManager().getCurrent?.(), undefined);
+});
+
+test("the open chest shuts nine ticks later even walked away from, menu still up (243/970784 t3022-3031)", (t) => {
+  const { RegionManager, ObjectManager, GameObject, Location } = core;
+  RegionManager.loadMapFiles(2500, 3800);
+  const f = actor(t, 4);
+  const tile = new Location(2500, 3800, 0);
+  const chest = new GameObject(JESTER_CHEST_ID(), tile, 10, 1, null);
+  ObjectManager.register(chest, true);
+  t.after(() => { for (const object of [...ObjectManager.objectsAt(tile)]) ObjectManager.deregister(object, true); });
+  const idsAt = () => [...ObjectManager.objectsAt(tile)].map((object) => object.getId());
+  f.p.setLocation(new Location(2500, 3802, 0));
+  PM.emitObjectInteraction({ player: f.p, object: chest, objectId: JESTER_CHEST_ID(), definition: { getActions: () => ["Open"], getInteractions: () => ["Open"], getName: () => "Chest" }, clickType: 1, location: tile, handled: false });
+  assert.ok(core.MultiChatboxPrompt.getPending(f.p), "the menu is open");
+  assert.ok(idsAt().includes(21300), `chest open: ${idsAt()}`);
+  f.p.moveTo(new Location(2600, 3800, 0));
+  for (let i = 0; i < 9; i++) core.TaskManager.process();
+  assert.ok(idsAt().includes(21299) && !idsAt().includes(21300), `chest shut again: ${idsAt()}`);
+});
+
 test("a banked costume is owned: the jester chest gives no second set", (t) => {
   const f = actor(t, 4);
   const open = jesterChest(f);
   open();
+  takeAllJesterPieces(f);
   for (const id of jesterIds()) {
     f.inv.delete(id, 1);
     f.p.getBank(0).add(new core.Item(id, 1), false);
   }
   open();
   assert.deepEqual(jesterCounts(f), [0, 0, 0, 0], "nothing from the chest");
-  assert.equal(f.messages.at(-1), "You have already taken the jester costume.");
+  assert.equal(f.messages.at(-1), "I have the complete jester's costume.");
 });

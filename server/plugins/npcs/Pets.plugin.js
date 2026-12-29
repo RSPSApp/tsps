@@ -22,6 +22,7 @@ const Acquisition = require("./pets/Acquisition.Pets");
 const Dust = require("./pets/Dust.Pets");
 const Call = require("./pets/Call.Pets");
 const CatchUp = require("./pets/CatchUp.Pets");
+const Hidden = require("./pets/Hidden.Pets");
 const Dialogue = require("./pets/Dialogue.Pets");
 const RiftGuardian = require("./pets/RiftGuardian.Pets");
 const TombsOfAmascut = require("./pets/TombsOfAmascut.Pets");
@@ -833,7 +834,9 @@ function holdsPetItem(player, itemId) {
  */
 function answerCurrentPet(request) {
   const pet = request?.player?.getAttribute?.(CURRENT_PET_ATTRIBUTE);
-  if (pet?.isRegistered?.()) request.pet = pet;
+  if (!pet?.isRegistered?.()) return;
+  request.pet = pet;
+  request.oneOff = getPetByNpcId(pet.getId())?.reclaimable !== false;
 }
 
 /** "pets:rat-pits-cat" { player, cat }: the following cat's stage and follower, if any. */
@@ -1866,10 +1869,11 @@ function chooseSpawnLocation(player) {
   return tiles[Misc.getRandom(tiles.length - 1)];
 }
 
-function canSummonPetHere(player, reward) {
+function canSummonPetHere(player, reward, petNpcId = -1) {
   if (reward) {
     return true;
   }
+  if (Hidden.hides(player, petNpcId)) return false;
   const area = player.getArea?.();
   if (!area || typeof area.allowSummonPet !== "function") {
     return true;
@@ -2007,7 +2011,7 @@ function drop(player, itemId, reward, { silent = false } = {}) {
   }
 
   if (!player.getAttribute(CURRENT_PET_ATTRIBUTE)) {
-    if (!canSummonPetHere(player, reward)) {
+    if (!canSummonPetHere(player, reward, pet.petId)) {
       log("drop_blocked_by_area", {
         username,
         itemId,
@@ -2015,7 +2019,7 @@ function drop(player, itemId, reward, { silent = false } = {}) {
         area: player.getArea?.()?.getName?.() ?? null,
         reward,
       });
-      return false;
+      return Hidden.refuseDrop(player);
     }
 
     const location = chooseSpawnLocation(player);
@@ -2669,6 +2673,7 @@ module.exports = {
     Acquisition.attach(api);
     Dust.attach(api, {getPetByNpcId, petFamily, getMorphUnlocks, unlockMorphFamily});
     Call.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, canSummonPetHere, replaceFollowerNpc, digOnCall});
+    Hidden.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, chooseSpawnLocation, catInfoOf});
     CatchUp.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, canSummonPetHere});
     Dialogue.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId});
     CatInteract.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId, getCatState, strokeCat, chaseVermin, shooCat, removing: isBeingRemoved, kittenGrowth: CAT_KITTEN_GROWTH});

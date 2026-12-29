@@ -541,3 +541,62 @@ for (const [name, world] of Object.entries(WORLDS)) test(`no side panel or orb t
   assert.deepEqual(over, []);
   if (world.page) assert.ok(seen.has(world.page), "its own page was up");
 });
+
+
+for (const scene of ["beers", "bake"]) test(`Rohak House Options packets: ${scene} hold drops repeated clicks and opens after release`, async (t) => {
+  const { CacheDefinitions, DialogueChainBuilder, StatementDialogue, World, ItemIdentifiers } = h.core;
+  h.key = "recipe_for_disaster";
+  h.core.RegionManager.loadMapFiles(2866, 9875);
+  const f = h.actor(t, { at: [2866, 9875, 0], stage: 4, attributes: {
+    "recipe-for-disaster:dwarf-state": 0x100 | 4,
+  } });
+  const sender = f.player.getPacketSender(), combat = f.player.getCombat();
+  const options = CacheDefinitions.getInterfaceId("poh_options");
+  const houseButton = CacheDefinitions.getComponentId("settings_side:houseoptions");
+  const packet = () => widget(houseButton >>> 16, houseButton & 0xffff, 1);
+  let resumed = false;
+  // Controlled scene entry only; the settings clicks below use the real connection and turn queue.
+  const setup = { player: f.player, npcId: h.core.NpcIdentifiers.ROHAK_2,
+    stepId: scene === "beers" ? "mP-U6j" : "90AKbB", kind: "message", handled: false,
+    pages: [{ page: scene === "beers" ? "Recipe for Disaster/Freeing the Mountain Dwarf" : "Rohak" }] };
+  if (scene === "beers") {
+    // The action event alone does not present its transcript box: use a real chatbox to detect interruption.
+    f.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, "Several beers later....")));
+  }
+  api.emitCustomEvent("npc-dialogue:action", setup);
+  if (scene === "bake") {
+    assert.equal(typeof setup.wait, "function", "the real bake supplies its completion task");
+    setup.wait(() => { resumed = true; });
+  }
+  assert.equal(combat.isHeldStall(), true, "scene entry really holds the player");
+  const line = f.player.getDialogueManager().getCurrent(), chat = sender.getChatboxGroupId();
+  if (scene === "beers") assert.ok(line && chat >= 0, "a real dialogue is showing");
+  const cakesBefore = new Set(World.getItems());
+  t.after(() => {
+    for (const item of [...World.getItems()]) if (!cakesBefore.has(item) && item.getOwner() === f.player.getUsername()) {
+      h.core.ItemOnGroundManager.deregister(item);
+    }
+  });
+  // Both clicks arrive on the same turn; do not use a helper that waits for busy() to clear.
+  await f.connection.dispatch([packet(), packet()]);
+  f.connection.processTurnPackets();
+  assert.equal(sender.isSubInterfaceOpen(options), false, "neither click opens House Options during the hold");
+  assert.ok(f.player.getDialogueManager().getCurrent() === line, "the current dialogue is preserved");
+  assert.equal(sender.getChatboxGroupId(), chat, "the chatbox is preserved");
+  h.ticks(f, (scene === "beers" ? 9 : 21) - 1);
+  assert.equal(combat.isHeldStall(), true, "still held before the final tick");
+  assert.equal(sender.isSubInterfaceOpen(options), false, "dropped clicks do not open a panel later");
+  h.tick(f);
+  assert.equal(combat.isHeldStall(), false, "the scene releases normally");
+  if (scene === "beers") {
+    assert.ok(f.messages.some(({ text }) => text === "Rohak the dwarf looks very drunk."), "beers reach their normal completion");
+    assert.equal(sender.getVarbit(1890), 2, "Rohak is seated drunk");
+  } else {
+    assert.equal(resumed, true, "the real bake completion resumes");
+    assert.equal(World.getItems().filter(item => !cakesBefore.has(item) && item.getOwner() === f.player.getUsername()
+      && item.getItem().getId() === ItemIdentifiers.DWARVEN_ROCK_CAKE).length, 1, "the bake places one cake");
+  }
+  assert.equal(sender.isSubInterfaceOpen(options), false, "old clicks are not replayed at release");
+  await send(f, packet());
+  assert.equal(sender.isSubInterfaceOpen(options), true, "a fresh click opens House Options after release");
+});

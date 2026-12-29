@@ -234,26 +234,27 @@ const WINDOWS = {
 const OPENED_OVER = [...STEPS.map((step) => [step[0], step, 0]),
   ["Avan's imbue box", STEPS.find(([name]) => name === "an imbue"), 1], ["Johnathon's sweat box", STEPS.find(([name]) => name === "Johnathon"), 2]];
 for (const [what, step, further] of OPENED_OVER) {
-  test(`a window opened over a talk ends it and stays: ${what}`, async (t) => {
+  test(`a window opened over a talk ends it and stays, but for a creation menu when they are moved: ${what}`, async (t) => {
     for (const [window, [open, isUp]] of Object.entries(WINDOWS)) {
       for (const [later, moved] of [[0, false], [1, false], [0, true]]) {
         const { f } = await reach(t, step);
         for (let i = 0; i < further; i++) await h.continueLine(f);
         const label = `${window}, ${later} ticks later${moved ? ", moved away" : ""}`, before = kept(f), answer = answerNow(f, further ? null : step[6]);
+        const stays = !(moved && window === "a creation menu");
         open(f);
         if (moved) f.player.moveTo(new h.core.Location(...FAR));
         h.ticks(f, later);
-        assert.ok(isUp(f), `${label}: it is up`);
+        assert.equal(isUp(f), stays, `${label}: it is up`);
         if (later) assert.deepEqual([h.shown(f), chatbox(f)], [null, -1], `${label}: the talk is over by itself`);
         clear(f);
         await answer(!later);
         assert.deepEqual(kept(f), { ...before, told: [] }, `${label}: nothing comes of the answer`);
-        assert.ok(isUp(f), `${label}: it is still up`);
+        assert.equal(isUp(f), stays, `${label}: it is still up`);
         assert.deepEqual([h.shown(f), chatbox(f)], [null, -1], `${label}: the talk is over`);
         assert.deepEqual(f.calls.filter((c) => c.name === "sendInterfaceRemoval"), [], label);
         if (window !== "a creation menu") continue;
         await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: 3 }], true);
-        assert.deepEqual(f.picked, [[I.BRONZE_DAGGER, 3]], `${label}: its own answer still counts`);
+        assert.deepEqual(f.picked, stays ? [[I.BRONZE_DAGGER, 3]] : [], `${label}: its own answer counts while it is up`);
       }
     }
   });

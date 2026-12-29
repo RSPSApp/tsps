@@ -1473,7 +1473,7 @@ test("Stepping stone (Mort Myre Swamp): the leap line lands on the far shore, bo
 });
 
 test("Pillar (Corsair Cove Dungeon): two spot jumps with the gap line on the first, both ways (rsprox 350 ticks 1363-1370)", () => {
-  for (const [from, to] of [[[1981, 8998, 1], [1981, 8994, 1]], [[1981, 8994, 1], [1981, 8998, 1]]]) {
+  for (const [from, to] of [[[1981, 8999, 1], [1981, 8994, 1]], [[1981, 8998, 1], [1981, 8994, 1]], [[1981, 8994, 1], [1981, 8998, 1]]]) {
     const player = createPlayer(...from, 99);
     const ticks = timeline(player, 31809, [1981, 8996, 1]);
     assert.deepEqual(tileOf(player), to, `from ${from}`);

@@ -1129,8 +1129,8 @@
           "quest": {"key":"dragon_slayer_i","message":"You need to complete Dragon Slayer I to use this shortcut."}
         }
       ],
-      "between": {"ends":[[1981,8994,1],[1981,8998,1]],"cross":[{"msg":{"spam":"You cross the gap."}},{"use":"stoneHop","args":["object"]},{"use":"stoneHop","args":["to"]}]},
-      "note": "rsprox 350 (rev 230) ticks 1363-1370 southbound and 1382-1388 return: Jump-to the pillar at 1981,8996,1, two spot jumps (human_spot_jump 741; animation and synth 2461 delayed 15 cycles, movement delays 30/45 cycles) two ticks apart, with the spam \"You cross the gap.\" on the first jump tick; landings 8994 and 8998."
+      "between": {"ends":[[1981,8994,1],[1981,8999,1]],"cross":{"forward":[{"msg":{"spam":"You cross the gap."}},{"use":"stoneHop","args":["object"]},{"use":"stoneHop","args":[[1981,8998,1]]}],"back":[{"msg":{"spam":"You cross the gap."}},{"use":"stoneHop","args":["object"]},{"use":"stoneHop","args":["to"]}]}},
+      "note": "rsprox 350 (rev 230) ticks 1363-1370 southbound and 1382-1388 return: Jump-to the pillar at 1981,8996,1, two spot jumps (human_spot_jump 741; animation and synth 2461 delayed 15 cycles, movement delays 30/45 cycles) two ticks apart, with the spam \"You cross the gap.\" on the first jump tick. The north approach tile stays 8999 (the transport table advertises Jump-to from there, and it works) while the recorded northbound landing is 8998; southbound landings are 8994 from either north tile."
     },
     {
       "name": "Pipe (Brimhaven Dungeon)",

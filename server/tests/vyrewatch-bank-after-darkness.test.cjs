@@ -11,11 +11,18 @@ const h = require("./quest-capture-harness.cjs");
 const VYREWATCH = 3717;
 const PLAYER_AT = [3598, 3193, 0], NPC_AT = [3597, 3193, 0];
 
+// The street stop (noticeRoll, 1 in 150 per tick) can preempt the talk at random; pin the roll.
+const random = Math.random;
+
 before(async () => {
+  Math.random = () => 0.99;
   h.key = "darkness_of_hallowvale";
   await h.setup([[3597, 3193]], { definitions: true });
 });
-after(() => h.teardown());
+after(() => {
+  Math.random = random;
+  h.teardown();
+});
 
 async function talk(t, done, picks) {
   // stage must be the completion value when done includes the key quest (the harness resets it to `stage` last).

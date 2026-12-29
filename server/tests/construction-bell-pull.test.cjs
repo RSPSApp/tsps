@@ -8,8 +8,8 @@ process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test, mock } = require("node:test");
-if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./helpers/isolated-plugin-runtime.cjs")("construction-bell-pull");
 require("../dist/Server").Server.installProductionPathResolver();
+require("./helpers/isolated-plugin-runtime.cjs")("construction-bell-pull");
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
@@ -48,21 +48,21 @@ function player(t) {
   return p;
 }
 
-function save(hired) {
+function save(hired, buildable = "BELL_PULL") {
   const state = Instance.createDefaultHouseSave();
   state.owned = true;
   state.location = 1;
   state.rooms[1][3][4] = { roomKey: "BEDROOM", rotation: 0, furniture: { BED: "WOODEN_BED" } };
   state.rooms[1][3][5] = { roomKey: "BEDROOM", rotation: 0, furniture: { BED: "WOODEN_BED" } };
-  state.rooms[1][5][4] = { roomKey: "DINING_ROOM", rotation: 0, furniture: { BELL_PULL: "BELL_PULL" } };
+  state.rooms[1][5][4] = { roomKey: "DINING_ROOM", rotation: 0, furniture: { BELL_PULL: buildable } };
   if (hired) state.servant = { id: Servants.SERVANTS[0].id, pay: 16 };
   return state;
 }
 
 /** An owner in their house, with the packets the ring sends recorded in order. */
-function bellHouse(t, hired) {
+function bellHouse(t, hired, buildable = "BELL_PULL", locName = "poh_bellpull_2") {
   const owner = player(t);
-  owner.setAttribute("construction:house", save(hired));
+  owner.setAttribute("construction:house", save(hired, buildable));
   t.after(() => House.releaseHouse(owner, true));
   t.mock.method(House, "saveHouse", () => {});
   owner.moveTo(new core.Location(2954, 3224, 0));
@@ -77,7 +77,7 @@ function bellHouse(t, hired) {
   t.mock.method(sender, "sendObjectAnimation", (object, animation) => { sent.push(["locSeq", animation.getId()]); return sender; });
   t.mock.method(owner, "sendMessage", (text) => sent.push(["message", text]));
   t.mock.method(owner, "performAnimation", (animation) => sent.push(["seq", animation.getId()]));
-  const pull = house.furnitureObjects.find(object => object.getId() === core.CacheDefinitions.getLocId("poh_bellpull_2"));
+  const pull = house.furnitureObjects.find(object => object.getId() === core.CacheDefinitions.getLocId(locName));
   assert.ok(pull, "the bell-pull stands in the dining room");
   return { owner, house, sent, pull };
 }
@@ -100,6 +100,18 @@ test("ringing the bell with a servant hired: spam, on-the-way line, posh anims a
     ["spam", "You ring the bell."],
     ["seq", core.CacheDefinitions.getSeqId("poh_bell_use_posh")],
     ["locSeq", core.CacheDefinitions.getSeqId("bell_pull_posh")],
+    ["sound", 2192],
+  ]);
+});
+
+test("ringing the crude rope pull with no servant hired plays the crude animations (rsprox-274 t4805)", (t) => {
+  const { owner, sent, pull } = bellHouse(t, false, "ROPE_BELL_PULL", "poh_bellpull_1");
+  assert.equal(ring(owner, pull).handled, true);
+  assert.deepEqual(sent.filter(([kind]) => kind === "message"), [["message", "You must hire a servant from the Servants' Guild in Ardougne first."]]);
+  assert.deepEqual(feedback(sent).slice(0, 4), [
+    ["spam", "You ring the bell."],
+    ["seq", core.CacheDefinitions.getSeqId("poh_bell_use_crude")],
+    ["locSeq", core.CacheDefinitions.getSeqId("bell_pull_crude")],
     ["sound", 2192],
   ]);
 });

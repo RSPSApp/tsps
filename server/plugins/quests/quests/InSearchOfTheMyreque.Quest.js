@@ -485,7 +485,13 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
       return null;
     }
     if (npcId === CYREG_NPC_ID) {
-      if (stage >= STAGE_COMPLETE && !questComplete(player, "sins_of_the_father")) {
+      if (stage >= STAGE_COMPLETE && questComplete(player, "the_blood_moon_rises")) {
+        return { page: "Cyreg Paddlehorn", variant: "standard-dialogue-after-completion-of-the-blood-moon-rises" };
+      }
+      if (stage >= STAGE_COMPLETE && questComplete(player, "sins_of_the_father")) {
+        return { page: "Cyreg Paddlehorn", variant: "standard-dialogue-after-completion-of-sins-of-the-father" };
+      }
+      if (stage >= STAGE_COMPLETE) {
         return { page: "Cyreg Paddlehorn", variant: "standard-dialogue-after-completion-of-in-search-of-the-myreque" };
       }
       if (stage < STAGE_STARTED) return null;

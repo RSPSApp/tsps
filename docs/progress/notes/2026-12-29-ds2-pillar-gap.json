@@ -1,0 +1,32 @@
+{
+  "item": "World, NPCs & transport/Agility shortcuts",
+  "note": "2026-12-29, branch fix/ds2-pillar-gap: the Corsair Cove Dungeon pillar shortcut (31809 at 1981,8996,1) now crosses as two recorded spot jumps (synth 2461 delay 15, delays 15/45 cycles, two ticks apart) with the spam \"You cross the gap.\" on the first jump tick, instead of the generic hops with no sound or line — base game recording rsprox 350 (rev 230) click t1363, first jump and spam t1368, second jump t1370. Verified by server/tests/agility.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/agility/shortcuts/Builders.Agility.js",
+    "server/plugins/skills/agility/shortcuts/ShortcutData.Agility.js",
+    "server/plugins/skills/data/agility-shortcuts.json",
+    "server/tests/agility.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "230/350",
+            "visibility": "local",
+            "revision": 230,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "ds2_ogre_corsair_dungeon_shortcut (31809) at 1981,8996,1: Open click t1363; first spot jump (human_spot_jump 741, exactmove delays 30/45) with spam \"You cross the gap.\" and synth 2461 delay 15 on t1368; second jump with synth 2461 on t1370."
+            ]
+          }
+        ],
+        "notes": "The pillar crosses as two sounding spot jumps with the gap line on the first."
+      }
+    ]
+  }
+}

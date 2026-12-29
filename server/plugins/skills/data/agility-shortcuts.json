@@ -1129,7 +1129,8 @@
           "quest": {"key":"dragon_slayer_i","message":"You need to complete Dragon Slayer I to use this shortcut."}
         }
       ],
-      "between": {"ends":[[1981,8994,1],[1981,8999,1]],"cross":[{"use":"hops","args":["object","to"]}]}
+      "between": {"ends":[[1981,8994,1],[1981,8999,1]],"cross":[{"msg":{"spam":"You cross the gap."}},{"use":"stoneHop","args":["object"]},{"use":"stoneHop","args":["to"]}]},
+      "note": "rsprox 350 (rev 230) ticks 1363-1370: click the pillar at 1981,8996,1, two spot jumps (human_spot_jump 741, delays 15/45 cycles, synth 2461 delay 15) two ticks apart, with the spam \"You cross the gap.\" on the first jump tick."
     },
     {
       "name": "Pipe (Brimhaven Dungeon)",

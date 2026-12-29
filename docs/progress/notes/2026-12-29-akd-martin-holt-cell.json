@@ -1,0 +1,22 @@
+{
+  "item": "Quests/A Kingdom Divided",
+  "note": "2026-12-29, branch fix/martin-holt-cell: Martin Holt answers through the bars of his cell in the Shayzien prison, clicked from the corridor (rsprox.com 9405d6837b8244138374f753124a1f84, revision 243, tick 12584, the player at 1437,9946). He could not be reached, so Lady Lovakengj's favour could not go on to Jorra. Verified by server/tests/akd-martin-holt-cell.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "rsprox": [
+          {
+            "id": "rsprox.com:9405d6837b8244138374f753124a1f84",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 322",
+            "qualifiesForTargetMode": true,
+            "covered": ["Martin Holt is talked to through his cell's bars, the player at 1437,9946 (tick 12584)."]
+          }
+        ]
+      }
+    ]
+  }
+}

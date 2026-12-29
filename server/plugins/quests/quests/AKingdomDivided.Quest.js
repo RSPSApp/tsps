@@ -557,6 +557,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     ["shayzien", VARBIT_SHAYZIEN_HELPED],
   ]);
   const HELPED_DONE = 14;
+  const MARTIN_CELL_CORRIDOR_X = 1437;
   /** What live's own varbit of each House reads once it has been helped (rsprox.com 9405d6837b8244138374f753124a1f84 ticks 14113-14496). */
   const HELPED_NATIVE_DONE = { piscarilius: 12, arceuus: 12, lovakengj: 16, hosidius: 10, shayzien: 8 };
   const HELPED_TASK_STARTED = {
@@ -1268,6 +1269,15 @@ module.exports = function registerAKingdomDividedQuest(api) {
       LADY_VULCANA_IDS.has(npcId) || LADY_SHAUNA_IDS.has(npcId) || LORD_SHIRO_IDS.has(npcId) ||
       ASTEROS_IDS.has(npcId)
     );
+  }
+
+  // Martin Holt's prison cell has no way in: he is talked to through its bars from the corridor east of them
+  // (rsprox 243/970867 tick 12584, the player at 1437,9946). Not from any other side, through the cell's walls.
+  function reachThroughCellBars(event) {
+    if (event.npc?.getContentId?.(event.player) !== NpcIdentifiers.MARTIN_HOLT_3) return;
+    if (event.player.getLocation().getX() < MARTIN_CELL_CORRIDOR_X) return;
+    event.range = 3;
+    event.ignoreProjectileClip = true;
   }
 
   /**
@@ -3761,6 +3771,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
   api.onCustomEvent("player:world-input", handleBasementClick);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onNpcRoute(reachThroughCellBars);
   api.onNpcInteraction(handleTalk);
   api.onNpcInteraction("Istoria", { Pickpocket: archive.pickpocket });
   api.onNpcInteraction(pickpocketIceChunks);

@@ -168,18 +168,20 @@ function trainingXp(level) {
     : Math.floor(5 / 4 * 25 * level);
 }
 
-/** Reading the manual offers one combat skill; the chosen one gains the table XP for its current level and the manual is used up. */
+/** Reading the manual offers one combat skill; the chosen one gains the table XP for its base level and the manual is used up. Base, not current: drained or boosted stats (and Hitpoints health left) must not change the reward. */
 function readManual({ player }) {
   const inventory = player.getInventory();
   if (inventory.getAmount(TRAINING_MANUAL) <= 0) return;
   player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
     new core.OptionDialogue(0, {
       executeOption(option) {
+        // Close the menu on any choice, so a repeated click cannot spend a second manual.
+        player.getPacketSender().sendInterfaceRemoval();
         const skill = core.Skill[MANUAL_SKILLS[Number(option) - 1]];
         if (!skill) return;
         if (player.getInventory().getAmount(TRAINING_MANUAL) <= 0) return;
         player.getInventory().deleteNumber(TRAINING_MANUAL, 1);
-        const level = player.getSkillManager().getCurrentLevel(skill);
+        const level = player.getSkillManager().getMaxLevel(skill);
         player.getSkillManager().addExperiences(skill, trainingXp(level));
       },
     }, ...MANUAL_LABELS),

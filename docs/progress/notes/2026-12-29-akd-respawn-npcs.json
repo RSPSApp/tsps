@@ -1,0 +1,9 @@
+{
+  "item": "Quests/A Kingdom Divided",
+  "note": "2026-12-29, branch fix/akd-respawn-npcs: the Kourend respawn no longer stops later death hooks, Asteros changes the respawn only when the choice is confirmed, and a dead story NPC is spawned again. Verified by server/tests/akd-asteros-respawn-choice.test.cjs, server/tests/akd-kourend-respawn-hook.test.cjs, server/tests/akd-replace-dead-npc.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/akd-asteros-respawn-choice.test.cjs",
+    "server/tests/akd-kourend-respawn-hook.test.cjs",
+    "server/tests/akd-replace-dead-npc.test.cjs"
+  ]
+}

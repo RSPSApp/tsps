@@ -531,7 +531,9 @@ module.exports = function registerFallenFromGraceQuest(api) {
         ? "the-way-under-ardeaglais-talking-to-mortimer-after-killing-the-trolls"
         : "the-way-under-ardeaglais-talking-to-mortimer-before-killing-the-trolls";
     }
-    return { page: "Mortimer", variant: "standard-dialogue" };
+    // Before the cavern and after the quest he is an ordinary Slayer master: fall
+    // through so generic selection (and the cape bypass selector) sees the talk.
+    return null;
   }
 
   // ==========================================================================

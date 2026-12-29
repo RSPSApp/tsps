@@ -1,0 +1,11 @@
+{
+  "item": "Skills/Slayer",
+  "note": "2026-12-29, branch fix/slayer-cape-bypass-line: a player wearing a Slayer cape (or max cape) whose combat level is below a Slayer master's requirement now hears the master's bypass line (\"Your cape attests that you are experienced enough to be taught by me. I will overlook your lack of experience in combat.\", Konar's own wording), Transcript:Vannaka/Duradel/Chaeldar/Konar/Mazchna/Achtryn/Kuradal/Mortimer/Nieve variant 'getting-a-task-bypassing-the-combat-level-requirement-with-a-slayer-cape', selected in Masters.Slayer dialogueVariant when the worn cape perk answers and the combat requirement is unmet with no task held. The variant's jump-above tail continues into that master's in-person standard menu (Konar's qualifying branch included; Steve unchanged), routed explicitly per page in NpcDialogues collectMenuBefore. Mortimer keeps Fallen From Grace's two quest conversations, then uses the cape branch before ordinary post-quest talk. Before this, the generic talk played and only the assignment itself was bypassed. Wiki transcript evidence only; no recording of this talk was found. Verified by server/tests/slayer-master-dialogue.test.cjs and server/tests/slayer-cape-mortimer.test.cjs (real dispatch talks: cape line, full standard menu, task set or Mortimer's choice opened). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/slayer/Masters.Slayer.js",
+    "server/plugins/npcs/NpcDialogues.plugin.js",
+    "server/plugins/quests/quests/FallenFromGrace.Quest.js",
+    "server/tests/slayer-master-dialogue.test.cjs",
+    "server/tests/slayer-cape-mortimer.test.cjs"
+  ]
+}

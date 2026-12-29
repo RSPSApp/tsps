@@ -1333,13 +1333,20 @@ module.exports = function registerDesertTreasureIQuest(api) {
   function handleAction(actionEvent) {
     const { player, npcId, stepId } = actionEvent;
     if (stepId === "ZyuH4y") {
-      // "Eblis gives you a little signet.": one signet, and only into a pack with room —
-      // a full pack is not told the hand-over happened.
-      if (player.getInventory().isFull?.() === true) {
+      // "Eblis gives you a little signet.": one signet, and only into a pack with room. Already
+      // carrying one, or a full pack: not told a hand-over happened — a short inferred line instead,
+      // so the option does not end silently.
+      if (has(player, ANCIENT_SIGNET)) {
         actionEvent.handled = true;
+        player.sendMessage("You already have an Ancient signet.");
         return;
       }
-      if (!has(player, ANCIENT_SIGNET)) give(player, ANCIENT_SIGNET);
+      if (player.getInventory().isFull?.() === true) {
+        actionEvent.handled = true;
+        player.sendMessage("You haven't got enough room for it.");
+        return;
+      }
+      give(player, ANCIENT_SIGNET);
       return;
     }
     if (stepId === "98G5-C") {

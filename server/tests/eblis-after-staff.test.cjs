@@ -35,18 +35,25 @@ test("with staff and icon Eblis combines them into an Ancient sceptre", async (t
   assert.equal(f.player.getInventory().getAmount(I.ANCIENT_ICON), 0, "the icon was consumed");
 });
 
-test("the symbols branch hands over one Ancient signet, unless the pack is full", async (t) => {
+test("the symbols branch hands over one Ancient signet, unless the pack is full or already carried", async (t) => {
   const I = h.core.ItemIdentifiers;
   const f = actor(t, [I.ANCIENT_STAFF]);
   await h.converse(f, () => h.talk(f, h.spawn(f, EBLIS, NPC_AT)), ["Have you got any symbols of your god?"]);
   assert.equal(f.player.getInventory().getAmount(I.ANCIENT_SIGNET), 1, "the signet is in the pack");
+
+  const held = actor(t, [I.ANCIENT_STAFF, I.ANCIENT_SIGNET]);
+  const heldSaid = await h.converse(held, () => h.talk(held, h.spawn(held, EBLIS, NPC_AT)), ["Have you got any symbols of your god?"]);
+  assert.equal(held.player.getInventory().getAmount(I.ANCIENT_SIGNET), 1, "still one signet");
+  assert.ok(!heldSaid.some((line) => line.includes("Eblis gives you a little signet")) && !held.messages.some((m) => m.text.includes("Eblis gives you a little signet")), heldSaid.join(" | "));
+  assert.ok(held.messages.some((m) => m.text.includes("You already have an Ancient signet.")), JSON.stringify(held.messages));
 
   const full = actor(t, [I.ANCIENT_STAFF]);
   for (let i = 0; i < 27; i++) full.player.getInventory().add(new h.core.Item(1511, 1), false);
   assert.ok(full.player.getInventory().isFull(), "pack is full");
   const said = await h.converse(full, () => h.talk(full, h.spawn(full, EBLIS, NPC_AT)), ["Have you got any symbols of your god?"]);
   assert.equal(full.player.getInventory().getAmount(I.ANCIENT_SIGNET), 0, "no signet claimed into a full pack");
-  assert.ok(!said.some((line) => line.includes("signet")) && !full.messages.some((m) => m.text.includes("signet")), said.join(" | "));
+  assert.ok(!said.some((line) => line.includes("Eblis gives you a little signet")) && !full.messages.some((m) => m.text.includes("Eblis gives you a little signet")), said.join(" | "));
+  assert.ok(full.messages.some((m) => m.text.includes("You haven't got enough room for it.")), JSON.stringify(full.messages));
 });
 
 test("without the icon the offer is not made", async (t) => {

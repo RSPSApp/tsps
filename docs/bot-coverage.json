@@ -388,8 +388,8 @@
         "server/tests/boss-fighter-bosses.test.cjs"
       ],
       "live": {
-        "date": "2026-12-25",
-        "result": "On a local server a plan bot walked from Edgeville to the Darkfrost, climbed the chain and killed the Hueycoatl alone three times, going back to the camp's bank for supplies twice in between, without dying."
+        "date": "2026-12-29",
+        "result": "Worktree server, expert: 3 kills, to the camp's bank and back between them"
       },
       "notes": "Solo is enough: expert 10 of 10 seeds (about 950 ticks a kill), average 5 of 5, learner 4 of 5; four average players together 5 of 5. Its setup has Taala's introduction already heard. It does not light the braziers, whose 30% takes all three protection prayers at once (three players), and it uses the public arena, not the paid private one."
     },

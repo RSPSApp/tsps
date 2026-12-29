@@ -1,0 +1,41 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-29, branch fix/membergate-placements: the members' gate (membergatel/r 1727/1728) at its other two placements is now a pass-through gate like the Edgeville Dungeon one. At 2935,3450-3451 (face 2) it opens eastward — base game submission 20261024T220030 (rev 241, normal world 351) click t1657 on 1728 at 2935,3450, swap and synth 71 t1661, and priest-in-peril scrubbed capture (rev 241, normal world 406) click t20395 on 1727 at 2935,3451, swap and synth 71 the same tick: inviswalls on both gate tiles, metalgateopenr (1572) face 3 at 2936,3450 and metalgateopenl (1571) face 1 at 2936,3451. At 2816,3182-3183 (face 0) it opens westward (20261024T220030 click t6319 on 1728 at 2816,3183, swap and synth 71 t6323): 1572 face 1 at 2815,3183 and 1571 face 3 at 2815,3182. Verified by server/tests/membergate-placements.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/Doors.plugin.js",
+    "server/tests/membergate-placements.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "241/20261024",
+            "visibility": "local",
+            "revision": 241,
+            "captureDate": "2026-10-24",
+            "worldActivity": "normal world 351",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "membergater (1728) at 2935,3450: Open click t1657, inviswalls on 2935,3450-3451, metalgateopenr (1572) face 3 at 2936,3450 and metalgateopenl (1571) face 1 at 2936,3451 with synth 71 on t1661. membergater (1728) at 2816,3183: Open click t6319, metalgateopenr face 1 at 2815,3183 and metalgateopenl face 3 at 2815,3182 with synth 71 on t6323."
+            ]
+          },
+          {
+            "id": "241/20261102",
+            "visibility": "local",
+            "revision": 241,
+            "captureDate": "2026-11-02",
+            "worldActivity": "normal world 406",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "membergatel (1727) at 2935,3451: Open click t20395, the same eastward opening (1572 face 3 at 2936,3450, 1571 face 1 at 2936,3451) with synth 71 on t20395."
+            ]
+          }
+        ],
+        "notes": "Both extra members' gate placements open pass-through style with synth 71, as at Edgeville."
+      }
+    ]
+  }
+}

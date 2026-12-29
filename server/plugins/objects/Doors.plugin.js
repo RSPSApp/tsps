@@ -1000,6 +1000,47 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 71,
     }),
+    // The members' gate's other placements (the same membergatel/r leaves): at 2935,3450-3451 (face 2),
+    // crossed eastward in base game submission 20261024T220030 (rev 241, click t1657 on 1728 at
+    // 2935,3450, swap and synth 71 t1661) and priest-in-peril scrubbed capture (rev 241, click t20395
+    // on 1727 at 2935,3451, swap and synth 71 the same tick): inviswalls on both gate tiles, the
+    // metalgateopen leaves (1571/1572) on the tiles east; and at 2816,3182-3183 (face 0), crossed
+    // westward in 20261024T220030 (click t6319 on 1728 at 2816,3183, swap and synth 71 t6323): the
+    // same leaves on the tiles west. Sound 71 either way, as at Edgeville.
+    Object.freeze({
+      closed: [
+        [core.CacheDefinitions.getLocId("membergatel"), 2935, 3451, 0, 2],
+        [core.CacheDefinitions.getLocId("membergater"), 2935, 3450, 0, 2],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2935, 3451, 0, 2],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2935, 3450, 0, 2],
+        [core.CacheDefinitions.getLocId("metalgateopenl"), 2936, 3451, 0, 1],
+        [core.CacheDefinitions.getLocId("metalgateopenr"), 2936, 3450, 0, 3],
+      ],
+      crossX: 2936,
+      walkOver: true,
+      operateBeforeMovement: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
+    Object.freeze({
+      closed: [
+        [core.CacheDefinitions.getLocId("membergatel"), 2816, 3182, 0, 0],
+        [core.CacheDefinitions.getLocId("membergater"), 2816, 3183, 0, 0],
+      ],
+      opened: [
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2816, 3182, 0, 0],
+        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2816, 3183, 0, 0],
+        [core.CacheDefinitions.getLocId("metalgateopenl"), 2815, 3182, 0, 3],
+        [core.CacheDefinitions.getLocId("metalgateopenr"), 2815, 3183, 0, 1],
+      ],
+      crossX: 2816,
+      walkOver: true,
+      operateBeforeMovement: true,
+      closeTicks: 2,
+      openSoundId: 71,
+    }),
     // Gu'Tanoth's city gates (Watchtower capture Watchtower.bin, rev 242): the east gate opens with
     // two invisible walls in the doorway and its leaves swung south (t2228), the north-west gate with
     // its leaves swung west (t2319); sound 46 and back two ticks later. Who may pass is Watchtower's

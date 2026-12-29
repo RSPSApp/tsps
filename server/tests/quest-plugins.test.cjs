@@ -5035,6 +5035,19 @@ test('Blood Moon solid key requires the symbol, shield assembly, and southern wa
   assert.equal(prompts.at(-1).title, 'Search the compartment?');
   prompts.at(-1).pairs[1]();
   assert.equal(inventory.contains(I.SOLID_KEY), true, 'searching the mounted shield yields the solid key');
+
+  // The bare ancient shield on the empty mount (Blood_moon_rises_p1 line 155123): live's
+  // near-fit mesbox, where TSPS used to fall through silently.
+  const bareShield = handlers.itemOnObject.find((handler) => handler.name === 'handleBareShieldOnMount');
+  assert.ok(bareShield, 'a bare-shield-on-mount handler is registered');
+  const bareEvent = { player, itemId: I.ANCIENT_SHIELD, location: { x: 2543, y: 7361, z: 0 }, handled: false };
+  bareShield(bareEvent);
+  assert.equal(bareEvent.handled, true);
+  assert.equal(boxes.at(-1),
+    "You try to place the shield on the mount. It almost fits, bit it doesn't quite sit in place properly.");
+  const awayEvent = { player, itemId: I.ANCIENT_SHIELD, location: { x: 2439, y: 7378, z: 0 }, handled: false };
+  bareShield(awayEvent);
+  assert.equal(awayEvent.handled, false, 'the bare shield on another object is unaffected');
 });
 
 test('Blood Moon Castle supplies the tinderbox, gated explosive barrel, and first emblem in their rooms', () => {

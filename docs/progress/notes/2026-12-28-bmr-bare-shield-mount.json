@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-28, branch fix/bmr-bare-shield-mount: putting the bare ancient shield on the empty castle mount now gets its recorded near-fit mesbox (\"You try to place the shield on the mount. It almost fits, bit it doesn't quite sit in place properly.\") instead of falling through; the shield stays in the bag. Verified by server/tests/quest-plugins.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/quest-plugins.test.cjs"
+  ]
+}

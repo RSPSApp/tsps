@@ -292,12 +292,13 @@ function turn(ctx, facts) {
   if (due(state, click)) start(ctx, cove, job, { me, npcs, fires, berthed, locs: read.getNearbyLocs({ radius: SCENE }), island: cove.islands[state.island], hud, spot });
 }
 
-/** The island to fish at: the one it is on, else the one with the fewest of the crew, either when they are alike. */
+/** The island to fish at: the one it is on, else the one with the fewest of the crew; when they are alike the crew takes turns, alone it is either. */
 function islandFor({ islands }, berthed, me, current, crewmates) {
   if (current !== null) return current;
   const crowd = islands.map(({ shrine }) => crewmates.filter((player) => apart(player, at(berthed, shrine)) <= 15).length);
   if (crowd[0] !== crowd[1]) return crowd[0] < crowd[1] ? 0 : 1;
-  return Math.floor(Math.random() * islands.length);
+  if (!crewmates.length) return Math.floor(Math.random() * islands.length);
+  return crewmates.filter(({ index }) => index < me.index).length % islands.length;
 }
 
 const owedOf = (sdk, { reward }) => sdk.client.read.getVarbit(reward.varbit);

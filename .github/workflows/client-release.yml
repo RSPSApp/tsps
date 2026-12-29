@@ -177,9 +177,10 @@ jobs:
                   latest=$(gh api "repos/$GH_REPO/releases/latest")
                   released=$(jq -r .target_commitish <<< "$latest")
                   status=$(gh api "repos/$GH_REPO/compare/$released...$GITHUB_SHA" --jq .status)
-                  if [ "$status" = identical ] && [ -z "$REQUESTED_VERSION" ]; then
+                  tag=$(jq -r .tag_name <<< "$latest")
+                  if [ "$status" = identical ] && { [ -z "$REQUESTED_VERSION" ] || [ "client-v$REQUESTED_VERSION" = "$tag" ]; }; then
                       # Already released: only refresh the protocol channel, in case that step failed.
-                      echo "CLIENT_TAG=$(jq -r .tag_name <<< "$latest")" >> "$GITHUB_ENV"
+                      echo "CLIENT_TAG=$tag" >> "$GITHUB_ENV"
                   elif [ "$status" = ahead ] || [ "$status" = identical ]; then
                       gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | .tag_name, .name' > "$RUNNER_TEMP/client-release-tags"
                       version=$(node .github/scripts/client-release/release-version.mjs < "$RUNNER_TEMP/client-release-tags")

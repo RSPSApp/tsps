@@ -43,7 +43,7 @@ The wrapper downloads the newest signed client for that protocol from the
 `client-protocol-<n>` release and keeps one installed client per protocol, so players
 can move between older and newer worlds. The bundle's `client-release.json` records the
 protocol it speaks. How the releases are published:
-[client-release README](../.github/scripts/client-release/README.md).
+[client-release README](https://github.com/RSPSApp/tsps/blob/main/.github/scripts/client-release/README.md).
 
 TSPS registers `DesktopPlugin` only in a Tauri window with a launch profile. It
 acknowledges startup on the next frame after initialization. Login still checks the

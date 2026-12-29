@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix, relative, resolve, sep } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -68,6 +68,50 @@ test("unrelated server-only changes do not build or publish a client release", (
             assert.equal(eventPaths(event).some((pattern) => posix.matchesGlob(input, pattern)), false,
                 `${event} unnecessarily releases for ${input}`);
         }
+    }
+});
+
+// Run the workflow's own shell step against a stand-in for gh.
+test("retrying a release refreshes its channel, and only newer code gets a new version", () => {
+    const block = workflow.match(/- name: Choose release version\r?\n[\s\S]*?run: \|\r?\n((?: {18}.*\r?\n|\r?\n)+)/)?.[1];
+    assert.ok(block, "find the version step");
+    const script = block.replace(/^ {18}/gm, "");
+    const temporary = mkdtempSync(join(tmpdir(), "client-release-version-"));
+    try {
+        mkdirSync(join(temporary, "client/build"), { recursive: true });
+        const versionScript = ".github/scripts/client-release/release-version.mjs";
+        cpSync(join(root, versionScript), join(temporary, versionScript));
+        writeFileSync(join(temporary, "client/build/client-release.json"), '{"protocolVersion":1}');
+        writeFileSync(join(temporary, "gh"), `#!/bin/sh
+case "$*" in
+    *releases/latest*) echo '{"tag_name":"client-v0.2.0","target_commitish":"released"}' ;;
+    *compare*) echo "$COMPARE_STATUS" ;;
+    *per_page*) printf 'client-v0.2.0\\nWeb client 0.2.0\\n' ;;
+    *) exit 1 ;;
+esac
+`, { mode: 0o755 });
+        const choose = (status, requested = "") => {
+            const output = join(temporary, "env");
+            writeFileSync(output, "");
+            const run = spawnSync("bash", ["-e", "-c", script], {
+                cwd: temporary, encoding: "utf8",
+                env: {
+                    ...process.env, PATH: `${temporary}:${process.env.PATH}`, COMPARE_STATUS: status, REQUESTED_VERSION: requested,
+                    GH_REPO: "owner/repo", GITHUB_SHA: "current", GITHUB_ENV: output, RUNNER_TEMP: temporary,
+                },
+            });
+            assert.ifError(run.error);
+            return run.status === 0 ? readFileSync(output, "utf8").trim().split("\n").slice(1) : run.stderr;
+        };
+        assert.deepEqual(choose("identical"), ["CLIENT_TAG=client-v0.2.0"], "automatic retry");
+        assert.deepEqual(choose("identical", "0.2.0"), ["CLIENT_TAG=client-v0.2.0"], "manual retry");
+        assert.deepEqual(choose("identical", "0.3.0"), ["CLIENT_VERSION=0.3.0", "CLIENT_TAG=client-v0.3.0"]);
+        assert.match(choose("identical", "0.1.9"), /Version must be newer than 0\.2\.0/);
+        assert.match(choose("ahead", "0.2.0"), /Version must be newer than 0\.2\.0/);
+        assert.deepEqual(choose("ahead"), ["CLIENT_VERSION=0.2.1", "CLIENT_TAG=client-v0.2.1"]);
+        assert.deepEqual(choose("behind"), []);
+    } finally {
+        rmSync(temporary, { recursive: true, force: true });
     }
 });
 

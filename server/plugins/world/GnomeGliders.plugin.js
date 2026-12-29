@@ -269,6 +269,17 @@ function openMap(event) {
   return true;
 }
 
+/** A transcript's "open_interface Gnome glider map" step (Bleemadge's post-Grand Tree menu) opens the same map as the direct Glider option. */
+function openMapFromDialogue(event) {
+  if (event.action !== "open_interface" || event.target !== "Gnome glider map") return;
+  const { player, npc, definition } = event;
+  if (!npc || !definition) return;
+  // The conversation closes its window as it ends; the map opens on the next tick, as the
+  // direct Glider option's map is not under a dialogue.
+  event.handled = true;
+  api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => openMap({ player, npc, definition })));
+}
+
 function quickGlide(event) {
   const { player, npc, definition } = event;
   const origin = originOf(npc, definition.getName());
@@ -331,6 +342,7 @@ module.exports = {
     api.persistAttribute(MULTINPC_ATTRIBUTE);
     for (const name of PILOT_NAMES) api.onNpcInteraction(name, PILOT_ACTIONS);
     api.onInterfaceActionClick(chooseDestination);
+    api.onCustomEvent("npc-dialogue:action", openMapFromDialogue);
     api.onCustomEvent("interface:closed", mapClosed);
     api.onPlayerLogin(restoreVarbits);
     api.onPlayerDisconnect(leave);

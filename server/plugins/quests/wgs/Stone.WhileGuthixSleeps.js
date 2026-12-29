@@ -64,6 +64,7 @@ const {attackWeaponName}=require('../../combat/effects/AttackWeapon');
  }
  function enter({player:p}){
   if(stage(p)<800||stage(p)>=900||sessions.has(p))return;const a=new StoneArea(p);sessions.set(p,a);a.enter(p);p.moveTo(loc(4134,4380));replace(p,STONE,[4139,4383,0]);
+  if(stage(p)>=880){spawn(a,IDRIA,4133,4381);return;}
   if(stage(p)>=850){startDemons(a);return;}
   if(stage(p)>=820){afterBalance(a);return;}
   a.boss=spawn(a,INTRO,4132,4382,750);balanceIntro(a);
@@ -198,6 +199,7 @@ function epilogueLine(e){
  function idria({player:p,npcId}){if(npcId!==IDRIA||stage(p)!==880||!sessions.has(p))return false;play(p,npcId,'into-the-chasm-talking-to-idria-after-killing-the-tormented-demons');return true;}
 function login({player:p}){
  release(p);epilogues.delete(p);const stale=epilogueByPlayer.get(p);if(stale)stale.cancelled=true;
+ if(stage(p)>=850&&stage(p)<900)for(const s of COMBAT_SKILLS)p.getSkillManager().setCurrentLevel(s,Math.min(p.getSkillManager().getCurrentLevel(s),p.getSkillManager().getMaxLevel(s)),true);
  const l=p.getLocation(),z=l.getZ(),inBox=([minX,maxX,minY,maxY])=>l.getX()>=minX&&l.getX()<=maxX&&l.getY()>=minY&&l.getY()<=maxY;
  if(stage(p)===880&&z===0&&inBox([1540,1585,5055,5110]))p.moveTo(loc(2989,3343));
  const marker=p.getAttribute?.(VISION_ATTRIBUTE);if(marker)try{p.setAttribute(VISION_ATTRIBUTE,null)}catch{}

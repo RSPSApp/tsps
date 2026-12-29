@@ -1,0 +1,9 @@
+{
+  "item": "Quests/While Guthix Sleeps",
+  "note": "2026-12-29, branch fix/wgs-scar: Akrisae's teleport works after the cutscene, defeated demons stay dead on return, and the fight's stat boost is cleared on login. Verified by server/tests/akrisae-teleport.test.cjs, server/tests/wgs-demon-reentry.test.cjs, server/tests/wgs-stats-login.test.cjs; no rendered client was checked. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/akrisae-teleport.test.cjs",
+    "server/tests/wgs-demon-reentry.test.cjs",
+    "server/tests/wgs-stats-login.test.cjs"
+  ]
+}

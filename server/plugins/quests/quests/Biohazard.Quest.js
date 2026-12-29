@@ -244,6 +244,18 @@ module.exports = function registerBiohazardQuest(api) {
    * the imported refusal and the gate stays locked until then.
    */
   const CAMP_GUARD_NPC_IDS = new Set([1111, 1112, 1113]);
+  /**
+   * Verses (Transcript:Guard (Combat Training Camp)): 1111 is the mace guard
+   * (human walk anims, a mace in hand), 1112 the three crossbow guards standing
+   * south of the ogre cage (every 1112 spawn faces it), and 1113 the other
+   * crossbow guards. 1112/1113 are otherwise identical cache definitions, so
+   * the kind is the id, not the model.
+   */
+  const CAMP_GUARD_TALKS = new Map([
+    [1111, "standard-dialogue-mace-guard"],
+    [1112, "standard-dialogue-crossbow-guard-three-guard-near-ogre-cage"],
+    [1113, "standard-dialogue-crossbow-guard-normal"],
+  ]);
   const CAMP_GATE_IDS = new Set([2039, 2041]);
   /** The only placements of those gate ids: the camp entrance at 2517/2518,3356. */
   const CAMP_GATE_TILES = new Set(["2517,3356", "2518,3356"]);
@@ -861,9 +873,11 @@ module.exports = function registerBiohazardQuest(api) {
     }
     if (CAMP_GUARD_NPC_IDS.has(npcId)) {
       // The camp is King Lathas' reward for exposing the plague hoax, so the
-      // guards use the imported refusal until Biohazard is complete.
+      // guards use the imported refusal until Biohazard is complete; after
+      // that each kind gives its own standard talk (falling through to the
+      // default would replay the refusal, which is listed first).
       if (!quest.isComplete(player)) return "standard-dialogue-attempting-to-enter-the-camp-before-biohazard";
-      return null;
+      return CAMP_GUARD_TALKS.get(npcId) ?? null;
     }
     return null;
   }

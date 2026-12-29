@@ -12,7 +12,7 @@ const LAPS = [100, 250, 500, 1000, 1500, 2000];
 let core, api, obj;
 
 before(async () => {
-  ({ core, api } = await World.start([[3222, 3222]]));
+  ({ core, api } = await World.start([[3222, 3222], [2757, 2733]], { questsDone: false }));
   obj = (name) => core.CacheDefinitions.getObjId(name);
 });
 after(() => World.stop());
@@ -20,6 +20,7 @@ after(() => World.stop());
 /** A player with these Ape Atoll laps and a monkey in the first slot, and what the client was sent. */
 function owner(t, laps, monkey = 'mm2_monkey') {
   const it = World.player(t, [3222, 3222, 0]);
+  require('../plugins/quests/QuestRuntime').questNamed('Monkey Madness II').setStage(it, 195);
   it.setAttribute('agility.laps', { 'ape-atoll': laps });
   it.getInventory().setItem(0, new core.Item(obj(monkey), 1));
   it.scripts = [];
@@ -84,4 +85,81 @@ test("Release asks with the Wiki's note, and Yes lets it go", async (t) => {
     World.tick();
     assert.equal(it.getInventory().getFreeSlots(), 28);
   }
+});
+
+// The final vine tree is the real course entry, using canonical quest progress and gameplay objects.
+function lapPlayer(t, completed = false, laps = 0) {
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const it = new Player(null);
+  it.setUsername('monkeylaps');
+  it.setRegistered(true);
+  const sender = new Proxy({}, { get: () => () => sender });
+  it.getPacketSender = () => sender;
+  it.setLocation(new core.Location(2757, 2733, 0));
+  it.getSkillManager().setMaxLevels(core.Skill.AGILITY, 99, false).setCurrentLevel(core.Skill.AGILITY, 99, false);
+  it.setAttribute('greegrees:form', 'small-ninja-monkey');
+  it.setAttribute('agility.laps', { 'ape-atoll': laps, gnome: 7 });
+  if (completed) require('../plugins/quests/QuestRuntime').questNamed('Monkey Madness II').setStage(it, 195);
+  t.after(() => { core.TaskManager.cancelTasks(it); it.setRegistered(false); });
+  return it;
+}
+
+function finishLap(it, progress = true) {
+  const course = require('../plugins/skills/agility/courses/Courses.Agility').COURSES.find(each => each.key === 'ape-atoll');
+  const obstacle = course.obstacles.find(each => each.index === course.finalIndex);
+  it.setLocation(new core.Location(...obstacle.route));
+  if (progress) it.setAttribute('agility.progress', { course: course.key, index: obstacle.index - 1 });
+  const object = core.MapObjects.getObjectsAt(new core.Location(2757, 2734, 0)).find(each => each.getId() === obstacle.object);
+  assert.ok(object, 'the cache-placed final vine tree');
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  assert.equal(PluginManager.emitObjectInteraction({ player: it, object, objectId: object.getId(), location: { x: 2757, y: 2734, z: 0 }, clickType: 1 }), true);
+  assert.equal(World.until(() => !it.getAttribute('agility.obstacle'), 25), true, 'the final obstacle lands');
+  assert.ok(it.getMovementQueue().constructor.name === 'MovementQueue', 'real movement queue');
+}
+
+test('Ape Atoll tracks laps after canonical Monkey Madness II completion', (t) => {
+  const it = lapPlayer(t);
+  const before = it.getSkillManager().getExperience(core.Skill.AGILITY);
+  finishLap(it);
+  assert.equal(it.getAttribute('agility.laps')['ape-atoll'], 0);
+  assert.equal(it.getAttribute('agility.laps').gnome, 7);
+  assert.ok(it.getSkillManager().getExperience(core.Skill.AGILITY) > before, 'course XP is still awarded');
+  const quest = require('../plugins/quests/QuestRuntime').questNamed('Monkey Madness II');
+  quest.setStage(it, 195);
+  finishLap(it);
+  assert.equal(it.getAttribute('agility.laps')['ape-atoll'], 1);
+  finishLap(it, false);
+  assert.equal(it.getAttribute('agility.laps')['ape-atoll'], 1, 'a repeated final obstacle is not a lap');
+});
+
+test('Ape Atoll preserves completed saved counters and owned monkey forms', (t) => {
+  const it = lapPlayer(t, true, 1500);
+  const monkey = obj('mm2_monkey_kruk');
+  it.getInventory().setItem(0, new core.Item(monkey, 1));
+  finishLap(it);
+  assert.equal(it.getAttribute('agility.laps')['ape-atoll'], 1501);
+  assert.equal(it.getInventory().getAmount(monkey), 1);
+  api.emitCustomEvent('quest:completed', { player: it, key: 'monkey_madness_ii' });
+  assert.equal(it.getAttribute('agility.laps')['ape-atoll'], 1501, 'completion notification does not reset history');
+});
+
+
+test('Ape Atoll counts after a canonical automatic quest completion', (t) => {
+  const it = lapPlayer(t);
+  const quest = require('../plugins/quests/QuestRuntime').questNamed('Monkey Madness II');
+  assert.equal(quest.complete(it, { experience: false, scroll: false, announce: false }), true);
+  assert.equal(quest.isComplete(it), true);
+  finishLap(it);
+  assert.equal(it.getAttribute('agility.laps')['ape-atoll'], 1);
+  assert.equal(quest.complete(it, { experience: false, scroll: false, announce: false }), false);
+  assert.equal(it.getAttribute('agility.laps')['ape-atoll'], 1);
+});
+
+test('Ape Atoll leaves existing totals and owned forms intact while the quest is unfinished', (t) => {
+  const it = lapPlayer(t, false, 250);
+  const monkey = obj('mm2_monkey_zombie');
+  it.getInventory().setItem(0, new core.Item(monkey, 1));
+  finishLap(it);
+  assert.deepEqual(it.getAttribute('agility.laps'), { 'ape-atoll': 250, gnome: 7 });
+  assert.equal(it.getInventory().getAmount(monkey), 1);
 });

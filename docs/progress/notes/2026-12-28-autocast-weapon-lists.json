@@ -1,0 +1,12 @@
+{
+  "item": "Combat, prayers & spellbooks/Magic combat",
+  "note": "2026-12-28, branch fix/autocast-lists, follow-up to #11350. The Corrupted Volatile Nightmare staff autocasts Ancient Magicks; the Ancient staff autocasts standard spells too; a skull sceptre (i) offers only Crumble Undead on the standard book and the plain one no standard spell (its refusal line is ours, none is recorded); Echo Ahrim's staff autocasts Arceuus spells. A weapon whose list lacks the chosen spell drops it at a switch and at login, except a god spell, which stays until its cast is refused. Verified by server/tests/autocast-god-staves.test.cjs through the selector clicks and the equip path; not tried in a live client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/content/combat/magic/Autocasting.ts",
+    "server/src/main/typescript/elvarg/game/content/combat/magic/Spell.ts",
+    "server/src/main/typescript/elvarg/net/packet/impl/EquipPacketListener.ts",
+    "server/src/main/typescript/elvarg/game/entity/impl/player/Player.ts",
+    "server/tests/autocast-god-staves.test.cjs",
+    "server/tests/clan-wars-game.test.cjs"
+  ]
+}

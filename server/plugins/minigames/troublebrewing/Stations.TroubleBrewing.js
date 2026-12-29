@@ -319,10 +319,7 @@ function waitingDoor({ player, location }) {
   const tile = Common.key(location);
   for (const team of Common.TEAMS) {
     if (Common.WAITING[team].door === tile) {
-      if (Lobby.inQueue(player)) {
-        Lobby.leaveWaiting(player);
-        return true;
-      }
+      if (Lobby.inQueue(player) || Common.inWaiting(player.getLocation(), team)) Lobby.leaveWaiting(player);
       return true;
     }
   }

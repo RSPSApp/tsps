@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Recipe for Disaster",
+  "note": "2026-12-29, fix/house-options-in-quest-scenes: House Options opens as a side modal and removes an open chat. Pressing it during a quest scene could remove the line the scene waits on. Scenes using the shared holdSceneClicks helper now ignore that button, as do Rohak's separate beer and baking holds. Outside those holds, House Options is unchanged. This scene policy is ours; its live behavior has not been established. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/QuestScenes.js",
+    "server/plugins/quests/quests/RecipeForDisaster.Quest.js",
+    "server/tests/quest-scene-clicks.test.cjs",
+    "server/tests/qh728-q094.test.cjs"
+  ]
+}

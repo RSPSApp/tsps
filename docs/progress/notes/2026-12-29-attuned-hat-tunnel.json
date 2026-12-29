@@ -1,0 +1,8 @@
+{
+  "item": "Quests/What Lies Below",
+  "note": "2026-12-29, branch fix/attuned-hat-tunnel: the Tunnel of Chaos portal accepts a carried or worn Hat of the Eye attuned to a chaos or catalytic tiara, using the existing hat attunement. Wiki: Hat of the Eye and Tunnel of Chaos; carrying follows the portal's existing tiara pass rule. Verified by native object clicks, real players and native item-use attunement in server/tests/what-lies-below-recordings.test.cjs. Existing task statuses retained; browser rendering and a recorded hat-portal interaction remain unverified.",
+  "implementedIn": [
+    "server/plugins/quests/quests/WhatLiesBelow.Quest.js",
+    "server/tests/what-lies-below-recordings.test.cjs"
+  ]
+}

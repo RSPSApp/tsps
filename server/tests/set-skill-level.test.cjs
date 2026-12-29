@@ -257,3 +257,16 @@ test("a pending skilling prompt cannot outlive developer permission, and an open
   regular.player.getEnteredAmountAction().execute(99);
   assert.deepEqual(regular.sent.messages, ["Setting skill levels requires enabled presets."]);
 });
+
+test("a scene remount restores the PvP Set level labels", async t => {
+  const f = actor(t);
+  await login(f);
+  f.sent.ops.clear();
+  const scenes = require("../plugins/quests/QuestScenes");
+  scenes.createQuestScenes(PluginManager.createApi("SceneSetLevelTest"));
+  scenes.hideSideTabs(f.player, [77]);
+  scenes.restoreSideTabs(f.player, [77]);
+  await settle();
+  assert.equal(f.sent.ops.size, COMBAT_STATS.length);
+  assert.match(opsOf(f, 1).join("|"), /Set .*Attack.* level/);
+});

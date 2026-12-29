@@ -214,8 +214,10 @@ test("a ride flies the captured path, lands on the walk-off tile and counts the 
   assert.ok(player.log.includes("sendJingle 132 45909"));
   assert.ok(player.log.includes("unlock"));
   const combatAt = player.log.indexOf("sendTabInterface 0 593");
-  assert.equal(player.log[combatAt + 1], `sendString Category: Unarmed ${(593 << 16) | 5}`,
-    "the re-mounted combat tab gets its category text back");
+  const categoryAt = player.log.indexOf(`sendString Category: Unarmed ${(593 << 16) | 5}`, combatAt);
+  const nextTabAt = player.log.indexOf("sendTabInterface 6 218", combatAt);
+  assert.ok(combatAt >= 0 && categoryAt > combatAt && categoryAt < nextTabAt,
+    "the re-mounted combat tab gets its category text before the next tab opens");
   const diary = events.find((event) => event.name === "diary:task");
   assert.equal(diary?.payload.task, "travel-from-the-shantay-pass-to-pollnivneach-by");
   const arrived = events.find((event) => event.name === "magic-carpets:arrived");

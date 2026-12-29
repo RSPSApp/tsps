@@ -570,9 +570,9 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
       custom(h, 'player:widget-action').forEach(handler => handler(click));
       return click.handled;
     };
-    assert.deepEqual([[387, 1], [218, 1], [149, 7], [399, 2], [76, 1], [149, 10], [160, 1], [593, 5], [182, 8], [116, 1, 32], [134, 1, 4]].map(clickTab),
-      [true, true, true, true, true, false, false, false, false, false, true],
-      'worn items stay on (tick 1017), no spell, Drop, quest list row or minigame; Examine, orbs, styles, logout and All Settings work, but its close waits');
+    assert.deepEqual([[387, 1], [218, 1], [149, 7], [399, 2], [76, 1], [149, 10], [160, 1], [593, 5], [182, 8], [116, 1, 32], [134, 1, 4], [116, 1, 31]].map(clickTab),
+      [true, true, true, true, true, false, false, false, false, false, true, true],
+      'worn items stay on (tick 1017), no spell, Drop, quest list row or minigame; Examine, orbs, styles, logout and All Settings work, but its close and House Options wait');
     const mayTeleport = () => {
       const teleport = { player: p, allow: null };
       custom(h, 'teleport:can-start').forEach(handler => handler(teleport));

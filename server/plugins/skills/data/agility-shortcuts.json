@@ -576,9 +576,9 @@
         {"sound":2462},
         {"wait":1},
         {"anim":"LAND"},
-        {"tele":[3033,3390,0]}
+        {"tele":[3033,3391,0]}
       ],
-      "note": "rsprox capture 349 (rev 230): leap 2586 with synth 2462, landing 2588 the tick after"
+      "note": "rsprox captures 349 (rev 230) and 4001 (rev 237): leap 2586 with synth 2462, landing 2588 the tick after, two tiles out from where the player stood"
     },
     {
       "name": "Falador (jump down)",
@@ -590,9 +590,9 @@
         {"sound":2462},
         {"wait":1},
         {"anim":"LAND"},
-        {"tele":[3032,3388,0]}
+        {"tele":[3032,3387,0]}
       ],
-      "note": "rsprox capture 349 (rev 230): leap 2586 with synth 2462, landing 2588 the tick after"
+      "note": "rsprox captures 349 (rev 230) and 4001 (rev 237): leap 2586 with synth 2462, landing 2588 the tick after, two tiles out from where the player stood"
     },
     {
       "name": "Yanille (jump down)",
@@ -640,10 +640,14 @@
       "steps": [
         {"anim":"LEDGE_STEP_OFF"},
         {"render":"LEDGE_WALK_BACK"},
-        {"walk":[[2928,3521],[2927,3522],[2926,3522]]},
+        {"walk":[[2928,3521]]},
+        {"sound":2451,"loops":3},
+        {"walk":[[2927,3522],[2926,3522]]},
+        {"wait":1},
         {"render":null},
         {"anim":"LEDGE_FINISH"}
-      ]
+      ],
+      "note": "rsprox capture 350 (rev 230): synth 2451 x3 on the middle sidestep tile (ticks 127-129)"
     },
     {
       "name": "Tight-gap (Goblin Village, from the west)",
@@ -663,10 +667,14 @@
       "steps": [
         {"anim":"LEDGE_TURN"},
         {"render":"LEDGE_WALK"},
-        {"walk":[[2927,3522],[2928,3521],[2928,3520]]},
+        {"walk":[[2927,3522]]},
+        {"sound":2451,"loops":3},
+        {"walk":[[2928,3521],[2928,3520]]},
+        {"wait":1},
         {"render":null},
         {"anim":"LEDGE_TURN_BACK"}
-      ]
+      ],
+      "note": "rsprox capture 350 (rev 230): synth 2451 x3 on the middle sidestep tile (ticks 357-359)"
     },
     {
       "name": "Rocks (Taverley Dungeon blue dragons)",
@@ -4961,7 +4969,7 @@
     },
     {
       "name": "Strong Tree (Karamja)",
-      "object": 17074,
+      "object": [17074,17075,17076],
       "at": [2873,3134,0],
       "option": "Grapple",
       "level": 53,
@@ -4988,7 +4996,7 @@
         }
       ],
       "unverified": "the barehanded crossing's animation and timing (no capture; the other barehanded river crossings' climb)",
-      "note": "OSRS Wiki: Strong Tree (Karamja) grapple, 53 Agility/21 Strength/42 Ranged, or barehanded at 78 Agility. Object 17074 at 2873,3134 (yarn dump:loc); the two channels' ends are the cache map's walkable shore/island tiles."
+      "note": "OSRS Wiki: Strong Tree (Karamja) grapple, 53 Agility/21 Strength/42 Ranged, or barehanded at 78 Agility. Object 17074 at 2873,3134 (yarn dump:loc); the two channels' ends are the cache map's walkable shore/island tiles. The grapple crossing is recorded in rsprox-361-rev230 (ticks 6187-6212) and rsprox-1858-rev227 (ticks 21216-21289, a Leagues V world): fire 4230 with synth 2928 and the side tabs closed, three ticks later the success line (the island-to-south-bank leg alone says the tree on the opposite shore), ropes 17034 across the channel and the trees tied/grappled for 14 ticks, and the swim (4464 north channel, 4465 south, 200 cycles) with watersplash and synth 2929. One click crosses both channels; from the island, one grapple."
     },
     {
       "name": "Grapple tree (Poison Waste)",

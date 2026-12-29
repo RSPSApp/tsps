@@ -165,7 +165,8 @@ test('the production planner charges four ticks for both generated GE crossings'
   }
 });
 
-const moveInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'newFrom' in c) };
+// The gangplanks and ferries; the Falador jump downs, moved rows of another table, have their own test below.
+const moveInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'newFrom' in c && c.table !== 'agility_shortcuts') };
 const gangplanks = moveInput.corrections.filter((c) => c.table === 'transports');
 const ferries = moveInput.corrections.filter((c) => c.table === 'ships');
 function moveRows() {
@@ -220,6 +221,14 @@ test('move corrections reject missing, ambiguous, already moved and invalid inpu
   const duplicate = clone(moveInput);
   duplicate.corrections.push(clone(duplicate.corrections[0]));
   assert.throws(() => applyCorrections(moveRows(), duplicate), /Duplicate/);
+});
+
+test('the Falador jump downs end two tiles out from where the player stands (rsprox 349, 4001)', () => {
+  const rows = require('../plugins/agent/data/transports.json').transports.agility_shortcuts.filter((row) => [17051, 17052].includes(row[3]) && row[2] === 'Jump Wall');
+  assert.deepEqual(rows.map((row) => [row[0], row[1], row[3]]), [
+    [[3033, 3389, 1], [3033, 3391, 0], 17051],
+    [[3032, 3389, 1], [3032, 3387, 0], 17052],
+  ]);
 });
 
 test('the production planner crosses the East Ardougne gangplanks from their map tiles', () => {

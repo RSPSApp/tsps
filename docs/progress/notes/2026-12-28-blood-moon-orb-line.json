@@ -1,0 +1,30 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-28, branch fix/refinery-orb-line: In the Refinery fight, a vyrewatch sentinel's blood orb pulsing on the player now says \"You're badly hurt by the exploding blood orb!\" in red with the hit, as recorded. Verified by server/tests/remaining-blood-moon-parity.test.cjs (59 pass, its refinery section including the orb pulse case; with the plugin put back to main that case fails). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/bmr/Refinery.TheBloodMoonRises.js",
+    "server/tests/remaining-blood-moon-parity.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "rsprox": [
+          {
+            "id": "4288",
+            "visibility": "public",
+            "revision": 239,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "In the Refinery fight (around 3178,7460, no Drakan in view): a sentinel blood orb bursting on the player sends \"<col=ff3045>You're badly hurt by the exploding blood orb!</col>\" (t2730, t2769). Lowerniel's own orb projectiles in his fights (t18695-19443, t24227-26114) send no message."
+            ],
+            "excerptRef": "https://rsprox.net/download/4288"
+          }
+        ],
+        "notes": "The sentinel orb burst line now plays as recorded in 4288; Lowerniel's orbs stay silent, as recorded."
+      }
+    ]
+  }
+}

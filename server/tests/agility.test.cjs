@@ -1685,7 +1685,7 @@ test("the Catherby grapple rocks (17042) no longer climb barehanded: that is the
 
 test("the Strong Tree crosses barehanded at 78 Agility, with no grapple fired (Wiki: Shortcuts)", () => {
   const tree = [2873, 3134, 0];
-  const fires = (player) => player.state.animations.includes(4455); // ShortcutAnim.FIRE_GRAPPLE
+  const fires = (player) => player.state.animations.includes(4230); // xbows_human_fire_and_reload
   const short = createPlayer(2874, 3142, 0, 77);
   operate(short, 17074, tree);
   assert.deepEqual(tileOf(short), [2874, 3142, 0], "refused: no crossbow, and short of the barehanded 78");
@@ -1693,10 +1693,44 @@ test("the Strong Tree crosses barehanded at 78 Agility, with no grapple fired (W
   operate(climber, 17074, tree);
   assert.deepEqual(tileOf(climber), [2874, 3136, 0], "barehanded across the north channel at 78");
   assert.ok(!fires(climber), "no grapple fired");
+});
+
+test("the Strong Tree grapple crosses both channels in one click, as recorded (rsprox-361)", () => {
+  const tree = [2873, 3134, 0];
+  hooks.events.length = 0;
   const geared = createPlayer(2874, 3142, 0, 53, { skills: { strength: 21, ranged: 42 }, worn: grappleGear() });
-  operate(geared, 17074, tree);
-  assert.deepEqual(tileOf(geared), [2874, 3136, 0], "the grapple still crosses at 53");
-  assert.ok(fires(geared), "fires the grapple");
+  const ticks = timeline(geared, 17074, tree);
+  assert.deepEqual(tileOf(geared), [2874, 3127, 0], "one click: island, then the south bank");
+  const walked = ticks.map((entry) => entry.tile);
+  assert.ok(walked.some((tile) => tile[0] === 2875 && tile[1] === 3135), "walks round the tree on its east side (rsprox-361 ticks 6191-6199)");
+  assert.ok(!walked.some((tile) => tile[0] === 2874 && (tile[1] === 3134 || tile[1] === 3135)), "never through the 2x2 tree");
+  const swimTick = ticks.findIndex((entry) => entry.animations.includes(4464));
+  const secondFire = ticks.findIndex((entry, index) => index > swimTick && entry.animations.includes(4230));
+  assert.ok(secondFire - swimTick >= 12, `the second shot follows the island walk and pause (swim ${swimTick}, fire ${secondFire})`);
+  const crossed = hooks.events.find((event) => event.name === "agility:obstacle" && event.payload.shortcut === "Strong Tree (Karamja)");
+  assert.equal(crossed?.payload.start?.y, 3142, "the finish event carries the bank tile the crossing started from");
+  assert.equal(geared.state.animations.filter((anim) => anim === 4230).length, 2, "fired at each tree");
+  assert.ok(geared.state.animations.includes(4464) && geared.state.animations.includes(4465), "the recorded swims");
+  assert.ok(geared.state.sounds.includes(2928) && geared.state.sounds.includes(2929), "fire and swim sounds");
+  assert.deepEqual(geared.state.spam.filter((line) => line.includes("successfully grapple")), [
+    "You successfully grapple the tree on the island.",
+    "You successfully grapple the tree on the opposite shore.",
+  ]);
+  const islander = createPlayer(2874, 3136, 0, 53, { skills: { strength: 21, ranged: 42 }, worn: grappleGear() });
+  operate(islander, 17074, tree);
+  assert.deepEqual(tileOf(islander), [2874, 3142, 0], "from the island, one grapple to the north bank");
+  assert.deepEqual(islander.state.spam.filter((line) => line.includes("successfully grapple")), [
+    "You successfully grapple the tree on the island.",
+  ]);
+});
+
+test("the Strong Tree stays grappleable while its ropes are out (17075/17076)", () => {
+  const tree = [2873, 3134, 0];
+  for (const treeId of [17075, 17076]) {
+    const islander = createPlayer(2874, 3136, 0, 53, { skills: { strength: 21, ranged: 42 }, worn: grappleGear() });
+    operate(islander, treeId, tree);
+    assert.deepEqual(tileOf(islander), [2874, 3142, 0], `tree ${treeId} (ropes out) still grapples to the north bank`);
+  }
 });
 
 test("as captured (rsprox 4001, rev 237): a grapple wall fades out 5 ticks into the climb, lands with the fade in, and clears BUSY 2 ticks later", () => {
@@ -2218,7 +2252,7 @@ test("shortcuts sharing an object id are told apart by their tile", () => {
   const dropTile = [3033, 3390, 1];
   const player = createPlayer(3033, 3389, 1);
   operate(player, ObjectIds.WALL_60, dropTile);
-  assert.deepEqual(tileOf(player), [3033, 3390, 0]);
+  assert.deepEqual(tileOf(player), [3033, 3391, 0]);
 });
 
 test("Shayzien: the shared start goes on into either course, and the beams need the grapple", () => {
@@ -3634,6 +3668,29 @@ test("Varrock's edge: a hop (741, sound 2461), the jump down and the landing wit
   assert.deepEqual(tileOf(player), [3236, 3417, 0]);
 });
 
+test("the Goblin Village tight-gap sidesteps with synth 2451 thrice on the middle tile (rsprox 350)", () => {
+  withDiaries({ complete: ["falador:easy"] }, () => {
+    // [loc tile, start tile, first sidestep anim, middle tile, far tile, finish anim]
+    for (const [at, taken, firstAnim, middle, far, finishAnim] of [
+      [[2928, 3521, 0], [2928, 3520, 0], 752, [2927, 3522, 0], [2926, 3522, 0], 758],
+      [[2927, 3522, 0], [2927, 3523, 0], 753, [2928, 3521, 0], [2928, 3520, 0], 759],
+    ]) {
+      const player = createPlayer(...taken, 14);
+      const ticks = timeline(player, 16468, at);
+      const animTick = ticks.findIndex((entry) => entry.animations.includes(firstAnim));
+      assert.ok(animTick >= 0, `${at}: the sidestep turn plays`);
+      const soundTick = ticks.findIndex((entry) => entry.sounds.includes(2451));
+      assert.equal(soundTick, animTick + 1, `${at}: synth 2451 one tick after the turn, with the middle step (rsprox-350 ticks 127-129, 357-359)`);
+      assert.deepEqual(ticks[soundTick].sounds, [2451], `${at}: only the sidestep sound that tick`);
+      assert.deepEqual(ticks[soundTick].tile, middle, `${at}: on the middle tile with the sound`);
+      assert.deepEqual(ticks[animTick + 2]?.tile, far, `${at}: on the far tile the tick after`);
+      const finishTick = ticks.findIndex((entry, index) => index > animTick && entry.animations.includes(finishAnim));
+      assert.equal(finishTick, animTick + 4, `${at}: the closing animation four ticks after the turn`);
+      assert.deepEqual(tileOf(player), far);
+    }
+  });
+});
+
 test("the ornate railings squeeze with synth 2490 (rsprox 362 ticks 5340, 6219)", () => {
   for (const [objectId, at, landing] of [
     [16552, [3424, 3476, 0], [3423, 3476, 0]],
@@ -3648,10 +3705,10 @@ test("the ornate railings squeeze with synth 2490 (rsprox 362 ticks 5340, 6219)"
   }
 });
 
-test("the castle-wall jump downs land with synth 2462 on the leap tick (rsprox 349, 358)", () => {
+test("the castle-wall jump downs land with synth 2462 on the leap tick (rsprox 349, 358, 4001)", () => {
   for (const [objectId, at, landing] of [
-    [17051, [3033, 3390, 1], [3033, 3390, 0]],
-    [17052, [3032, 3388, 1], [3032, 3388, 0]],
+    [17051, [3033, 3390, 1], [3033, 3391, 0]],
+    [17052, [3032, 3388, 1], [3032, 3387, 0]],
     [17048, [2556, 3074, 1], [2556, 3075, 0]],
     [17048, [2556, 3073, 1], [2556, 3072, 0]],
   ]) {

@@ -54,7 +54,7 @@ function markLost(player, kind, stage, steel = 0, granite = 0, wasBroken = false
 function canRepair(player, cannon) {
   if (cannon.gone || !cannon.broken || cannon.player !== player || player.isRegistered?.() === false) return false;
   if (player.isDyingReturn?.() || (typeof player.getHitpoints === "function" && player.getHitpoints() <= 0)) return false;
-  return player.getPrivateArea?.() == null && player.getLocation().isWithinDistance(cannon.centre, 2);
+  return (player.getPrivateArea?.() ?? null) === cannon.area && player.getLocation().isWithinDistance(cannon.centre, 2);
 }
 
 /**
@@ -141,6 +141,18 @@ function detach({ player }) {
   cannon.player = null;
 }
 
+/**
+ * Its private area closes (its Ironman left, died or logged out): it goes too, to Nulodion. An owner on the way out of the
+ * world is told at the next login.
+ */
+function areaClosing({ area }) {
+  for (const cannon of [...Cannon.cannons.values()]) {
+    if (cannon.area !== area) continue;
+    if (cannon.player?.isLeavingWorld()) cannon.player = null;
+    lose(cannon);
+  }
+}
+
 /** ::cannondecay - the next decay step for your cannon: broken, then gone (testing). */
 function fastForwardDecay({ player }) {
   const cannon = Cannon.cannonOf(player);
@@ -163,6 +175,7 @@ module.exports = function attachDecay(api) {
   api.onObjectInteraction("Cannon barrels", { "Pick-up": pickUp });
   api.onPlayerLogin(reattach);
   api.onPlayerLogout(detach);
+  api.onCustomEvent("private-area:closing", areaClosing);
   api.registerCommand("cannondecay", fastForwardDecay, api.core.PlayerRights.DEVELOPER, "Break your cannon, or make a broken one disappear");
 };
 

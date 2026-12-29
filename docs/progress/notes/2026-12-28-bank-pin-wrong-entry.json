@@ -1,0 +1,8 @@
+{
+  "item": "Economy, trading & banking/Bank PIN",
+  "note": "2026-12-28, branch fix/bank-pin-wrong-entry: a wrong PIN entry now answers as live (rsprox-2973-rev230 tick 22; also rsprox-1432, rsprox-1614): bankpin_anticracker (varbit 1011) set, the red message box \"That number was incorrect. Please try again.\" with synth 2277, instead of the plain game message \"That number is incorrect.\". Lockout counting is unchanged. Verified by server/tests/bank-pin.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/interface/bankpin/Keypad.BankPin.js",
+    "server/tests/bank-pin.test.cjs"
+  ]
+}

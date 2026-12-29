@@ -42,13 +42,13 @@ function footprint(sw) {
  * stopped counting wall tiles with the Castle Wars barricade fix, which let a cannon straddle a
  * wall; a wall along the footprint's outer edge still allows it.
  */
-function obstructed(sw) {
+function obstructed(sw, area) {
   return footprint(sw).some((tile) => {
     const dx = tile.getX() - sw.getX(), dy = tile.getY() - sw.getY();
     const n = dy < 2, e = dx < 2, s = dy > 0, w = dx > 0;
     const inner = Cannon.core.RegionManager.BLOCKED_MASK | (n ? WALL.N : 0) | (e ? WALL.E : 0) | (s ? WALL.S : 0) | (w ? WALL.W : 0)
       | (n && w ? WALL.NW : 0) | (n && e ? WALL.NE : 0) | (s && e ? WALL.SE : 0) | (s && w ? WALL.SW : 0);
-    return (Cannon.core.RegionManager.getClipping(tile.getX(), tile.getY(), tile.getZ(), null) & inner) !== 0;
+    return (Cannon.core.RegionManager.getClipping(tile.getX(), tile.getY(), tile.getZ(), area) & inner) !== 0;
   });
 }
 
@@ -61,10 +61,11 @@ function refusal(player, kind) {
   if (Cannon.cannonOf(player)) return MESSAGE.ONE_ONLY;
   if (!hasAllParts(player, kind)) return MESSAGE.PARTS;
   if (Cannon.core.BoatManager.getBoatAboard(player)) return Restrictions.load().default;
-  const restricted = Restrictions.restrictionAt(player.getLocation(), player.getPrivateArea?.() ?? null, player);
+  const area = player.getPrivateArea?.() ?? null;
+  const restricted = Restrictions.restrictionAt(player.getLocation(), area, player);
   if (restricted) return restricted;
   const sw = player.getLocation().transform(-1, -1);
-  if (obstructed(sw)) return MESSAGE.SPACE;
+  if (obstructed(sw, area)) return MESSAGE.SPACE;
   return null;
 }
 
@@ -84,12 +85,12 @@ function setUp({ player, itemId }) {
 }
 
 /** The player runs off the footprint: to the tile south of its south-west corner (captured). */
-function runOff(player, sw) {
+function runOff(player, { sw, area }) {
   const { Direction, Location } = Cannon.core;
   const exits = [[0, -1], [-1, 0], [2, -1], [3, 0], [-1, 2], [0, 3], [3, 2], [2, 3]];
   for (const [ex, ey] of exits) {
     const to = sw.transform(ex, ey);
-    if (Cannon.core.RegionManager.blocked(to, null)) continue;
+    if (Cannon.core.RegionManager.blocked(to, area)) continue;
     const from = player.getLocation();
     const via = new Location(Math.max(sw.getX(), Math.min(sw.getX() + 2, to.getX())), Math.max(sw.getY(), Math.min(sw.getY() + 2, to.getY())), sw.getZ());
     player.getMovementQueue().reset();
@@ -107,13 +108,13 @@ function placeBase(player, kind, centre) {
   const sw = centre.transform(-1, -1);
   const recovered = player.getAttribute(Cannon.RECOVERED_AMMO_ATTRIBUTE);
   const cannon = {
-    owner: player.getUsername(), player, kind, sw, centre, stage: 0, steel: recovered?.steel ?? 0, granite: recovered?.granite ?? 0,
+    owner: player.getUsername(), player, kind, sw, centre, area: player.getPrivateArea?.() ?? null, stage: 0, steel: recovered?.steel ?? 0, granite: recovered?.granite ?? 0,
     direction: 0, firing: false, firedAt: 0, age: 0, broken: false, gone: false, object: null, setupTime: 0,
   };
   player.setAttribute(Cannon.RECOVERED_AMMO_ATTRIBUTE, null);
   Cannon.cannons.set(cannon.owner, cannon);
   addPart(cannon);
-  runOff(player, sw);
+  runOff(player, cannon);
   Firing.start(cannon);
   scheduleNextPart(cannon);
 }
@@ -141,7 +142,7 @@ function addPart(cannon) {
   Cannon.setLoc(cannon, kind.locs[cannon.stage - 1]);
   player.setPositionToFace(cannon.centre);
   player.performAnimation(new Cannon.core.Animation(Data.SETUP_ANIMATION));
-  Cannon.areaSound(player.getLocation(), Data.SOUND.SETUP);
+  Cannon.areaSound(player.getLocation(), Data.SOUND.SETUP, cannon.area);
   Cannon.save(cannon);
   Cannon.sendVars(cannon);
   Cannon.startTimer(cannon, Data.TIMER.DECAY);
@@ -150,7 +151,7 @@ function addPart(cannon) {
 function nextPart(cannon) {
   const { player } = cannon;
   if (cannon.gone || cannon.stage >= 4 || !player || player.isRegistered?.() === false || Cannon.cannonOf(player) !== cannon) return;
-  if (!player.getLocation().isWithinDistance(cannon.centre, SETUP_RANGE)) return;
+  if ((player.getPrivateArea?.() ?? null) !== cannon.area || !player.getLocation().isWithinDistance(cannon.centre, SETUP_RANGE)) return;
   if (!player.getInventory().contains(Cannon.KINDS[cannon.kind].parts[cannon.stage])) return;
   addPart(cannon);
   if (cannon.stage < 4) {

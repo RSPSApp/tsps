@@ -66,11 +66,12 @@
     "delete": { "question": "Do you really wish to delete your PIN?" }
   },
   "messages": {
-    "_recorded": "correct and stillPending are recorded; the rest are calibrated (the Wiki paraphrases the lockout's advice).",
+    "_recorded": "correct, stillPending, wrong and lockoutWait are recorded (wrong: rsprox-2973-rev230 tick 22; the first lockout's countdown box ticks 31-51, varbit 1011 as the count at ticks 22/31/56); the rest are calibrated (the Wiki paraphrases the lockout's advice).",
     "correct": "You have correctly entered your PIN.",
     "stillPending": "Your PIN is still pending.",
     "enterFirst": "You need to enter your Bank PIN at a bank first.",
-    "wrong": "That number is incorrect.",
+    "wrong": "<col=7f0000>That number was incorrect.<br>Please try again.",
+    "lockoutWait": "If you've forgotten your PIN, please click the<br><col=7f0000>'I don't know it'</col> button on the keypad screen.<br><col=00007f>Meanwhile, please wait before continuing... [seconds]</col>",
     "lockedOut": "You have entered your PIN incorrectly too many times. If you made a mistake, use the 'cancel' option. Please wait [seconds] seconds before trying again.",
     "mismatch": "Those numbers did not match. Your PIN has not been set.",
     "set": "Your new PIN will be active in [days] days.",

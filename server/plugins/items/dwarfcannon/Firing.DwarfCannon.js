@@ -75,11 +75,11 @@ function tick(cannon) {
   const target = aimed && mayFire(owner, aimed) ? aimed : null;
   if (target) {
     Cannon.animate(cannon, kind.fire + cannon.direction);
-    Cannon.areaSound(cannon.sw, Data.SOUND.FIRE);
+    Cannon.areaSound(cannon.sw, Data.SOUND.FIRE, cannon.area);
     shoot(cannon, owner, target);
   }
   cannon.direction = (cannon.direction + 1) % Data.DIRECTIONS.length;
-  Cannon.areaSound(cannon.sw, Data.SOUND.TURN);
+  Cannon.areaSound(cannon.sw, Data.SOUND.TURN, cannon.area);
   Cannon.animate(cannon, kind.turn + cannon.direction);
   if (target) ammoNotification(owner, Cannon.balls(cannon));
   if (target && Cannon.balls(cannon) === 0) {
@@ -131,10 +131,14 @@ function canTarget(owner, npc) {
   return CombatFactory.canAttackByPolicy(owner, npc) === CanAttackResponse.CAN_ATTACK;
 }
 
-/** In the facing direction's zone, in sight of the cannon, and a fair target; what attacks the owner first. */
+/**
+ * In the facing direction's zone, in sight of the cannon, and a fair target; what attacks the owner first. None while
+ * the owner isn't in the cannon's private area (or the open world with it).
+ */
 function targetFor(cannon, owner) {
   const { RegionManager } = Cannon.core;
-  const centre = cannon.centre;
+  const { centre, area = null } = cannon;
+  if ((owner.getPrivateArea?.() ?? null) !== area) return null;
   let best = null;
   for (const npc of Cannon.core.World.getNpcs()) {
     if (!npc) continue;
@@ -143,7 +147,7 @@ function targetFor(cannon, owner) {
     if (!Data.inZone(cannon.direction, at.getX() - centre.getX(), at.getY() - centre.getY())) continue;
     if (!canTarget(owner, npc)) continue;
     const size = npc.getSize();
-    if (!RegionManager.canProjectileAttackBounds(cannon.sw, at, 3, 3, size, size, null)) continue;
+    if (!RegionManager.canProjectileAttackBounds(cannon.sw, at, 3, 3, size, size, area)) continue;
     if (owner.getCombat().getAttacker() === npc) return npc;
     if (!best || at.getDistance(centre) < best.getLocation().getDistance(centre)) best = npc;
   }
@@ -177,7 +181,7 @@ function shoot(cannon, owner, npc) {
   const distance = Math.max(Math.abs(at.getX() - cannon.centre.getX()), Math.abs(at.getY() - cannon.centre.getY()));
   const cycles = Data.PROJECTILE.baseCycles + distance * Data.PROJECTILE.cyclesPerTile;
   new Projectile(cannon.centre, Projectile.centreOf(npc), npc, granite ? Data.PROJECTILE.granite : Data.PROJECTILE.steel,
-    0, cycles, Data.PROJECTILE.startHeight, Data.PROJECTILE.endHeight, null)
+    0, cycles, Data.PROJECTILE.startHeight, Data.PROJECTILE.endHeight, cannon.area ?? null)
     .withAngle(Data.PROJECTILE.angle).withProgress(Data.PROJECTILE.progress).sendProjectile();
 
   const style = accuracyStyle(owner, npc);

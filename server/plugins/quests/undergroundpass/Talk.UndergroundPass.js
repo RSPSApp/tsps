@@ -92,6 +92,7 @@ const STEP = Object.freeze({
   LOST_BOOK: "mubow5", BOOK_FULL: "9PH4Zg", BOOK_ROOM: "2PGLSE", BOOK_REFUSED: "SIslEp", BOOK_GIVEN: "37Ws3c",
   KLANK_NO_GAUNTLETS: "E6hoLC", KLANK_NO_ROOM: "MM1W8P", KLANK_ROOM: "5a91_T", KLANK_REFUSED: "9fBj0Y",
   KLANK_GIVEN: "togqjv", KLANK_CONTINUES: "I9f5fO", KLANK_NO_COINS: "eLjI7-",
+  KLANK_PAGE_HAS_COINS: "TwL7qI", KLANK_PAGE_NO_COINS: "TeF8xg", KLANK_PAGE_SALE: "86A90e",
   SIP: ["AohvL6", "52VkCl"], BURNS: ["oXUJYQ", "1F36O4"],
   KAMEN_FREE_ROOM: ["Hk4An_", "SpKAkM"], KAMEN_FREE_NO_ROOM: ["RibTsL", "pQkckP"],
   KAMEN_FREE_MISSING: "QTjJcV", KAMEN_FREE_GIVEN: "Vj8ttE", KAMEN_FREE_REFUSED: ["1WL-Yx", "EcMgXd"],
@@ -256,8 +257,8 @@ function register(api, common) {
       return { variant: common.hasBit(player, BIT.PALADIN_FOOD) ? V.PALADIN_AGAIN : V.PALADIN };
     }
     // After the quest Klank talks from his own page (Transcript:Klank, after-completing
-    // variant), not the quest-page gauntlets sale talks.
-    if (spawn === NPC.KLANK && s >= STAGE.COMPLETE) {
+    // variant), not the quest-page gauntlets sale talks; Song of the Elves yields as below.
+    if (spawn === NPC.KLANK && s >= STAGE.COMPLETE && otherStage(player, "song_of_the_elves") === 0) {
       return { page: "Klank", variant: "standard-dialogue-after-completing-underground-pass" };
     }
     if (spawn === NPC.NILOOF || spawn === NPC.KLANK || spawn === NPC.KAMEN) {
@@ -316,6 +317,9 @@ function register(api, common) {
       case STEP.KLANK_NO_ROOM: return slots < 1;
       case STEP.KLANK_ROOM: return slots >= 1;
       case STEP.KLANK_NO_COINS: return coins(player) < KLANK_PRICE;
+      // His own page's after-completion sale branch (same price).
+      case STEP.KLANK_PAGE_HAS_COINS: return coins(player) >= KLANK_PRICE;
+      case STEP.KLANK_PAGE_NO_COINS: return coins(player) < KLANK_PRICE;
       case STEP.REGICIDE_NO_REQS: return !regicideReady(player);
       case STEP.REGICIDE_UNKNOWN: return false;
       case STEP.REGICIDE_REQS: return regicideReady(player);
@@ -330,7 +334,9 @@ function register(api, common) {
   }
   function answerCondition({ player, stepId, pages }) {
     if (player && KOFTIK_STAFF_STEPS.has(stepId)) return KOFTIK_STAFF_STEPS.get(stepId) === ownsStaff(player);
-    if (!player || !stepId || (pages && !pages.some((entry) => entry.page === PAGE))) return null;
+    if (!player || !stepId) return null;
+    if (pages && !pages.some((entry) => entry.page === PAGE)
+      && !(stepId === STEP.KLANK_PAGE_HAS_COINS || stepId === STEP.KLANK_PAGE_NO_COINS)) return null;
     const result = answer(player, stepId);
     return typeof result === "boolean" ? result : null;
   }
@@ -433,7 +439,7 @@ function register(api, common) {
 
   function handleLine(request) {
     const { player } = request;
-    if (!player || !ours(request)) return;
+    if (!player || !(ours(request) || request.playing?.page === "Klank")) return;
     const spawn = spawnOf(request);
     const who = group(spawn);
     if (!who) return;
@@ -463,7 +469,11 @@ function register(api, common) {
 
     const { SHOWN, AFTER } = table();
     const key = `${who}|${text}`;
+    // On Klank's own page the sale exchange runs on the sale message step (handleAction),
+    // after his affordability condition: charging here would flip that condition's answer.
+    const skipAfter = who === "klank" && request.playing?.page === "Klank";
     for (const [map, slot] of [[SHOWN, "before"], [AFTER, "after"]]) {
+      if (skipAfter && slot === "after") continue;
       const runs = map.get(key);
       if (!runs) continue;
       const earlier = request[slot];
@@ -562,6 +572,16 @@ function register(api, common) {
       event.end = true;
       // After the dialogue's own close, which takes open interfaces with it.
       queueMicrotask(() => openBook(player, DIARY.title, DIARY.pages));
+      return;
+    }
+    // Klank's own-page sale message: the guarded exchange (5000 coins, a free slot), reached
+    // only inside his has-enough-coins branch.
+    if (event.kind === "message" && event.stepId === STEP.KLANK_PAGE_SALE) {
+      if (coins(player) >= KLANK_PRICE && common.freeSlots(player) >= 1) {
+        take(player, ITEM.COINS, KLANK_PRICE);
+        give(player, ITEM.GAUNTLETS);
+      }
+      event.box = { items: [ITEM.GAUNTLETS] };
       return;
     }
     // Koftik's own page after the quest: "Koftik gives you a staff." The Wiki (Iban's staff, Reobtaining) says it

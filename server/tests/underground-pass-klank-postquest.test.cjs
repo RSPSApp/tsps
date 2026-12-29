@@ -27,6 +27,35 @@ test("post-quest Klank greets the player from his own page", async (t) => {
   assert.ok(!lines.some((line) => line.includes("Hello my good man.")), JSON.stringify(lines));
 });
 
+async function buyGauntlets(t, coins) {
+  const f = h.actor(t, { at: PLAYER_TILE, stage: h.quest().completionValue });
+  if (coins > 0) f.player.getInventory().add(new h.core.Item(995, coins));
+  const npc = h.spawn(f, KLANK, LAIR_TILE);
+  const lines = await h.converse(f, () => h.talk(f, npc), ["Have you anymore gauntlets?", "Okay then, I'll take a pair."]);
+  return { f, lines };
+}
+
+test("a returning buyer with 5,000 coins is charged and receives the gauntlets", async (t) => {
+  const { f, lines } = await buyGauntlets(t, 5000);
+  assert.ok(lines.some((line) => line.includes("Klank sells you some gauntlets.")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(995), 0);
+  assert.ok(f.player.getInventory().contains(1495), "Klank's gauntlets received");
+});
+
+test("a buyer without 5,000 coins is refused and keeps their coins", async (t) => {
+  const { f, lines } = await buyGauntlets(t, 100);
+  assert.ok(lines.some((line) => line.includes("Sorry, I can't sell them any cheaper than that.")), JSON.stringify(lines));
+  assert.equal(f.player.getInventory().getAmount(995), 100);
+  assert.ok(!f.player.getInventory().contains(1495));
+});
+
+test("with Song of the Elves started Klank yields to the generic talk", async (t) => {
+  const f = h.actor(t, { at: PLAYER_TILE, stage: h.quest().completionValue, attributes: { "quest.song_of_the_elves.stage": 1 } });
+  const npc = h.spawn(f, KLANK, LAIR_TILE);
+  const lines = await h.converse(f, () => h.talk(f, npc));
+  assert.ok(!lines.some((line) => line.includes("Hello again adventurer, so you're still around?")), JSON.stringify(lines));
+});
+
 test("control: mid-quest Klank still gives the gauntlets-sale greeting", async (t) => {
   const lines = await talk(t, 6); // STAGE.LAIR, before completion
   assert.ok(lines.some((line) => line.includes("Hello my good man.")), JSON.stringify(lines));

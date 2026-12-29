@@ -1,0 +1,30 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2026-12-29, branch fix/pyramid-entrance-door: the four-diamonds pyramid entrance (four_diamonds_door_mirror 6547 at 3232,2899) is now a pass-through gate: clicking it swaps the leaf in place to four_diamonds_dooropen_mirror (6548) on the doorway tile with synth 62 as the player steps through, and the closed door is back two ticks later, silent — instead of doing nothing (its name was not registered with the door handler). No inviswall: the shape-10 leaves never block the tile. Verified by server/tests/pyramid-entrance-door.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/Doors.plugin.js",
+    "server/tests/pyramid-entrance-door.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "231/3017",
+            "visibility": "local",
+            "revision": 231,
+            "captureDate": null,
+            "worldActivity": "normal world 395",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "four_diamonds_door_mirror (6547) at 3232,2899 (Blast Furnace activity): southbound click t1012, leaf swaps in place to four_diamonds_dooropen_mirror (6548) rotation 1 with synth 62 at t1014 as the player steps through, closed door back at t1016 silent; northbound click t1212, swap and synth 62 at t1212, closed back at t1214 silent. The crossing boundary is between y2899 and y2900."
+            ]
+          }
+        ],
+        "notes": "The pyramid entrance leaf swaps in place as the player steps through and shuts itself two ticks later."
+      }
+    ]
+  }
+}

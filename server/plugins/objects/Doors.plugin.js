@@ -48,6 +48,8 @@ const DOOR_NAMES = new Set([
   "Kitchen gate",
   // The vault in Zemouregal's Base (50517/50518, the only locs of the name with Open): a pass-through gate below.
   "Metal doors",
+  // The four-diamonds pyramid entrance (four_diamonds_door_mirror 6547 at 3232,2899): a pass-through gate below.
+  "Pyramid entrance",
 ]);
 
 // Always name locs by their core.ObjectIdentifiers property (O.DOOR_358), never a raw id: the
@@ -909,6 +911,20 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       operateBeforeMovement: true,
       closeTicks: 2,
       openSoundId: 81,
+    }),
+    // The four-diamonds pyramid entrance (four_diamonds_door_mirror 6547 at 3232,2899, face 1, shape 10):
+    // rsprox 3017 ticks 954-957, 1012-1016 and 1212-1214 (both directions): the leaf swaps in place
+    // to four_diamonds_dooropen_mirror (6548) on the doorway tile as the player steps through,
+    // synth 62, and the closed door is back two ticks later, silent. No inviswall: the shape-10
+    // leaves never block the tile. The crossing boundary is between y2899 and y2900.
+    Object.freeze({
+      closed: [[core.CacheDefinitions.getLocId("four_diamonds_door_mirror"), 3232, 2899, 0, 1]],
+      opened: [[core.CacheDefinitions.getLocId("four_diamonds_dooropen_mirror"), 3232, 2899, 0, 1]],
+      crossY: 2900,
+      walkOver: true,
+      operateBeforeMovement: true,
+      closeTicks: 2,
+      openSoundId: 62,
     }),
     // Underground Pass, Kardia's door (cavewitch_door 3270): the user's capture "Underground Pass" (rev 243.1)
     // ticks 4403-4408 (in) and 4448-4452 (out). Live swaps in inviswall on the doorway and witchdoor (3271)

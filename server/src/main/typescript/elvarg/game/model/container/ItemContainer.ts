@@ -350,6 +350,30 @@ export abstract class ItemContainer {
       }
     }
 
+    // Items held one to a slot each keep their own metadata, so several of them move one at a time.
+    if (!item.getDefinition().isStackable() && this.stackType() !== StackType.STACKS && item.getAmount() > 1) {
+      const id = item.getId();
+      for (let left = item.getAmount(), from = slot; left > 0 && from >= 0; left--, from = this.getSlotForItemId(id)) {
+        const one = this.items[from].clone().setAmount(1);
+        const arriving = to instanceof Bank
+          ? one.clone().setId(getItemDefinition().unnotedId(id)).toPlainForm()
+          : one;
+        if (!to.canTake(one) || to.getAddableAmount(arriving) < 1) {
+          to.full();
+          break;
+        }
+        this.switchItem(to, one, false, from, false);
+      }
+      if (sort && this.getAmount(id) <= 0) {
+        this.sortItems();
+      }
+      if (refresh) {
+        this.refreshItems();
+        to.refreshItems();
+      }
+      return this;
+    }
+
     this.deleteItemContainer(item, slot, refresh, to);
 
     // Noted items should not be in bank. Un-note if it's noted. The unnoted

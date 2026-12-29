@@ -162,3 +162,19 @@ test("a move from one slot takes no more than the matching stack has room for", 
   assert.equal(inventory.getAmount(COINS), 2147483647);
   assert.equal(bank.getAmount(COINS), 70);
 });
+
+const WHOLE_LOBSTER = 379;
+for (const first of [0, 1]) {
+  test(`individual items each keep their metadata, starting from slot ${first}`, () => {
+    for (const into of ["bank", "inventory"]) {
+      const { bank, inventory } = banker(new Item(-1, 0), new Item(-1, 0));
+      inventory.setItem(0, new Item(WHOLE_LOBSTER, 1, { charges: 1 }));
+      inventory.setItem(1, new Item(WHOLE_LOBSTER, 1, { charges: 2 }));
+      const to = into === "bank" ? bank : banker(new Item(-1, 0), new Item(-1, 0)).inventory;
+      inventory.switchItem(to, new Item(WHOLE_LOBSTER, 2), false, first, false);
+      assert.equal(inventory.getAmount(WHOLE_LOBSTER), 0, into);
+      const arrived = to.getItems().filter((held) => held.getId() === WHOLE_LOBSTER);
+      assert.deepEqual(arrived.map((held) => [held.getAmount(), held.getMeta().charges]).sort((a, b) => a[1] - b[1]), [[1, 1], [1, 2]], into);
+    }
+  });
+}

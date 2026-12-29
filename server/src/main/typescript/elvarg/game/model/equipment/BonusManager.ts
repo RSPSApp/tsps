@@ -41,8 +41,19 @@ export class BonusManager {
     private defenceBonus: number[] = new Array(5).fill(0);
     private otherBonus: number[] = new Array(4).fill(0);
 
+    /** The worn item id in each slot when the totals were last counted; null before the first count. */
+    private countedIds: number[] | null = null;
+
     public static update(player: Player) {
-        player.getBonusManager().store(BonusManager.workOut(player, null));
+        const manager = player.getBonusManager();
+        manager.store(BonusManager.workOut(player, null));
+        manager.countedIds = player.getEquipment().getItems().map((item) => item?.getId() ?? -1);
+    }
+
+    /** Whether a slot holds another item than at the last count. An amount or a charge spent is no change. */
+    public static wornChanged(player: Player): boolean {
+        const counted = player.getBonusManager().countedIds;
+        return !!counted && player.getEquipment().getItems().some((item, slot) => (item?.getId() ?? -1) !== counted[slot]);
     }
 
     /**

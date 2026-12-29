@@ -259,6 +259,24 @@ test("a castle door fades out with synth 56 delay 20, then lands (Blood_moon_ris
   assert.ok(f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 56 && args[2] === 20), JSON.stringify(f.calls.filter((c) => c.name === "sendSoundEffect")));
 });
 
+test("the refiner sounds 9499 on a place and 9499+2195 on a mixture (Blood_moon_rises_p1 t6085, t6092)", async (t) => {
+  const { PURE_ESSENCE_4, VIAL_OF_BLOOD_5, CHEMICAL_VIAL } = h.core.ItemIdentifiers;
+  const f = inCastle(t, { room: rooms.LABORATORY, floor: 1, tile: [2520, 7384, 0], items: [PURE_ESSENCE_4, VIAL_OF_BLOOD_5] });
+  const place = async (itemId) => {
+    const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === itemId);
+    await h.dispatch(f, { type: "item_on_object", itemId, slot, widgetId: 149 << 16, objectId: 61709, x: 2520, y: 7385 });
+    h.ticks(f, 2);
+  };
+  await place(PURE_ESSENCE_4);
+  assert.ok(f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 9499), JSON.stringify(f.calls.filter((c) => c.name === "sendSoundEffect")));
+  assert.ok(f.said.some(({ text }) => text === "You place a piece of pure essence into the refiner."), JSON.stringify(f.said));
+  await h.continueLine(f);
+  await place(VIAL_OF_BLOOD_5);
+  assert.equal(f.player.getInventory().getAmount(CHEMICAL_VIAL), 1);
+  assert.ok(f.calls.some(({ name, args }) => name === "sendSoundEffect" && args[0] === 2195 && args[2] === 20), JSON.stringify(f.calls.filter((c) => c.name === "sendSoundEffect")));
+  assert.ok(f.said.some(({ text }) => text.startsWith("You place a vial of blood into the refiner. After a moment")), JSON.stringify(f.said));
+});
+
 test("the prisoners' scene leaves the player where the gibbous key can be picked up", () => {
   const cells = reach([2570, 7395, 0]); // rsprox 4288 tick 6531; the key was picked up from 2573,7396
   assert.ok(cells.has("2573,7396,0"));

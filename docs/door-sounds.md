@@ -119,3 +119,14 @@ Closing the opened door (`fai_varrock_castle_door_open`, 11772) plays `big_woode
 once in that recording (tick 2236) and once elsewhere in rsprox. Both are the opener's private synth.
 `server/tests/double-door-sounds.test.cjs` checks the pair through the door plugin.
 [rsprox capture database](https://rsprox.net/database).
+
+## Dorgesh-Kaan posh inner door
+
+`dorgesh_inner_door_posh_closed` (22921) opens with synth 71 as the opener's private synth on
+the tick the leaf swaps, as the plain inner door does: rsprox 3191 (rev 232) click t3219 at
+2701,5354, swap to `dorgesh_inner_door_posh_open` (22920) at 2701,5355 rotation 2 and synth
+t3220; rsprox 3197 (rev 232) click t4184 at 2733,5363, swap to 22920 at 2733,5362 rotation 0
+and synth t4186. Its timed shuts carry no synth (3197 ticks 2356, 4685, 5205 and 6763), so the
+entry is `silentTimedClose`. No player Close of the open leaf is recorded in any capture
+searched, so a Close click keeps the generic door close (60).
+`server/tests/double-door-sounds.test.cjs` checks it through the door plugin.

@@ -5,6 +5,18 @@ module.exports=function registerFellowship({api,stage,advance,held,give,val,play
  const {Area,PrivateArea,Boundary,Location,HitDamage,HitMask,PrayerHandler,World,Animation,Graphic}=api.core;
  const Scenes=createQuestScenes(api,{onEnd:(p,scene)=>{if(scene.name==='wgs-interrogation')restoreInterrogation(p);}});
  const sender=p=>p.getPacketSender();
+ function itemBox(p,item,text){const {DialogueChainBuilder,ItemStatementDialogue,EndDialogue}=api.core;p.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,item,text)).add(new EndDialogue(1)));}
+ /** The receipt box `ticks` after the click (rsprox 1698): only for a player still on the spot, alive, whose
+  * chatbox no newer interaction has taken in the meantime (the item transfer itself already happened). */
+ function receiptLater(p,ticks,item,text){
+  const at=p.getLocation().clone();
+  Scenes.later(p,ticks,()=>{if(p.isRegistered()&&p.getHitpoints()>0&&p.getLocation().equals(at)&&!p.getDialogueManager().getCurrent?.())itemBox(p,item,text);});
+ }
+ /** A feedback sound `ticks` after the click, for a player still on the spot and alive. */
+ function soundLater(p,ticks,id,delay){
+  const at=p.getLocation().clone();
+  Scenes.later(p,ticks,()=>{if(p.isRegistered()&&p.getHitpoints()>0&&p.getLocation().equals(at))sender(p).sendSoundEffect(id,1,delay);});
+ }
  const woodIntro=new WeakSet();
 function releaseWoodIntro(p,resetCamera=false){if(!woodIntro.delete(p))return;Scenes.cancel(p);try{Scenes.closeFade(p)}catch{}Scenes.controls(p,false);if(resetCamera)sender(p).sendCameraReset();}
 /** The McGrubor pan (rsprox 1698 ticks 2017-2021, cam_reset ~2037): fade out, the battle already staging, camera over it, fade back and free the player. No cutscene_status (542 stays 0); only the minimap goes. */
@@ -275,6 +287,8 @@ function ambush(p){
   const recipe=pair(DYE,LENS)&&beforeHandLens(player)?[DYE,LENS,ROSE_LENS]:pair(ENRICHED_HERB,SERUM)?[ENRICHED_HERB,SERUM,SUPER_SERUM]:null;
   if(!recipe)return;e.handled=true;for(const id of recipe.slice(0,2))if(!held(player,id))return;
   for(const id of recipe.slice(0,2))player.getInventory().deleteNumber(id,1);player.getInventory().adds(recipe[2],1);
+  // Mixing the serum (rsprox 226/1698 ticks 3469-3471): seq 363 and synth 2608 on the click, its box two ticks on.
+  if(recipe[2]===SUPER_SERUM){player.performAnimation(new Animation(363));sender(player).sendSoundEffect(2608,1,0);receiptLater(player,2,SUPER_SERUM,'You mix the enriched snapdragon into the truth serum. It dissolves immediately and gives off a pleasant aroma.');}
  }
  // The lens works from Betty's open doorway, three tiles from the counter (rsprox 226/1698 tick 2811). Ours: used from anywhere
  // else, it walks there first, as in Hand in the Sand; live's player already stood there.
@@ -322,10 +336,11 @@ function ambush(p){
   const {DialogueChainBuilder,ItemStatementDialogue,EndDialogue}=api.core;
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0,ROSE_LENS,BEAM_TEXT)).add(new EndDialogue(1)));
  }
- function takeSeed({player,objectId,definition}){
+ function takeSeed({player,objectId,definition,object}){
   objectId=definition?.id??objectId;
   if(!COUNTERS.includes(objectId)||val(player,SEED_ATTRIBUTE)!==2)return false;
-  if(give(player,ENRICHED_SEED)){mark(player,SEED_ATTRIBUTE,3);player.getPacketSender().sendVarbit(1537,0);advance(player,270);}return true;
+  // rsprox 226/1698 tick 2828: varbit 1537 clears, synth 2582, the counter's loc anim 11159 and the seed's box.
+  if(give(player,ENRICHED_SEED)){mark(player,SEED_ATTRIBUTE,3);player.getPacketSender().sendVarbit(1537,0);advance(player,270);sender(player).sendSoundEffect(2582,1,0);if(object)sender(player).sendObjectAnimation(object,new Animation(11159));itemBox(player,ENRICHED_SEED,'You take the enriched snapdragon seed from the counter.');}return true;
  }
  function plant({player,itemId,objectId}){
   objectId=api.core.ObjectDefinition.forPlayer(objectId,player)?.id??objectId;
@@ -333,7 +348,9 @@ function ambush(p){
   // A dibber, unless Otto's planting lesson is finished (Wiki, While Guthix Sleeps); Farming's own check, required at use: it loads core classes.
   const {requireTool}=require('../../skills/farming/Patches.Farming.js');
   if(!requireTool(player,'Seed dibber','You need a seed dibber to plant this seed.'))return true;
-  player.getInventory().deleteNumber(ENRICHED_SEED,1);advance(player,280);sync(player);player.sendMessage('You plant the enriched snapdragon seed.');return true;
+  player.getInventory().deleteNumber(ENRICHED_SEED,1);advance(player,280);sync(player);
+  // rsprox 226/1698 ticks 3108-3111: seq 2291 and synth 2432 on the click, the seed's box three ticks on.
+  player.performAnimation(new Animation(2291));sender(player).sendSoundEffect(2432,1,0);receiptLater(player,3,ENRICHED_SEED,'You plant the enriched snapdragon seed in the specially prepared herb patch.');return true;
  }
  function harvest({ player, objectId, definition }) {
   objectId = definition?.id ?? objectId;
@@ -342,7 +359,12 @@ function ambush(p){
    player.sendMessage('The herb is still growing.');
    return true;
   }
+  // Feedback only when the herb is newly granted: a repeat pick while carrying it awards nothing (give is idempotent).
+  const alreadyHeld = held(player,ENRICHED_HERB);
   if (give(player, ENRICHED_HERB)) mark(player,HERB_PICKED_ATTRIBUTE, 1);
+  const granted = !alreadyHeld && held(player,ENRICHED_HERB);
+  // rsprox 226/1698 ticks 3427-3429: seq 10094 on the click, synth 2581 (delay 15) at +1, the herb's box at +2.
+  if (granted) {player.performAnimation(new Animation(10094));soundLater(player,1,2581,15);receiptLater(player,2,ENRICHED_HERB,'You harvest the enriched snapdragon.');}
   return true;
  }
  function inspect({player,objectId,definition}){objectId=definition?.id??objectId;if(!PATCHES.includes(objectId)||stage(player)<250)return false;player.sendMessage(stage(player)>=300?'The enriched snapdragon is ready to harvest.':stage(player)>=280?'The enriched snapdragon is growing.':'A specially prepared herb patch.');return true;}

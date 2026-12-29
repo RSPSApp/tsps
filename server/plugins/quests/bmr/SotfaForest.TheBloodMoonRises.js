@@ -33,6 +33,8 @@ const AXE_STUMP_TILE = Object.freeze({ x: 2960, y: 7890 }), AXE_STUMP_RESPAWN_TI
 const BRONZE_AXE = 1351, ROTTEN_DIARY = 33795, DIARY_VARBIT = 15606;
 const DIARY_TREE = Object.freeze({ x: 2982, y: 7915 });
 const CHOP_ANIMATION = 879, CLIMB_ANIMATION = 840, CHOP_TICKS = 3;
+// Blood_moon_rises_p2: the wedge cut sounds 11987 and the felling 11986 on the loc-change tick; climbing a stump sounds 2453 (delay 10).
+const WEDGE_SOUND = 11987, FELL_SOUND = 11986, CLIMB_SOUND = 2453;
 const NASTY_TREES = Object.freeze([[2977, 7902], [2992, 7898], [2984, 7913], [2964, 7892], [2988, 7923], [2960, 7922]]);
 const NASTY_TREE_ID = 16239;
 // The "odd trees" (sotfa_forest_nasty_tree, 2x2) swing at a player who ends a tick within a tile of them: the swing
@@ -269,11 +271,13 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
       if (fresh >= 0) {
         run.trees.set(mark, { side });
         swapLoc(scene, object, TREE_CHOPPED[index]);
+        sender(player)?.sendSoundEffect?.(WEDGE_SOUND, 1, 0);
         player.sendMessage(TREE_MESSAGES.wedge);
         giveTick(player);
         if (key.getX() === DIARY_TREE.x && key.getY() === DIARY_TREE.y && !state(player)?.diary) giveDiary(player);
       } else {
         swapLoc(scene, object, TREE_STUMP[index]);
+        sender(player)?.sendSoundEffect?.(FELL_SOUND, 1, 0);
         player.sendMessage(TREE_MESSAGES.felled);
         giveTick(player);
       }
@@ -296,6 +300,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     const clip = api.core.RegionManager.getClipping(target.getX(), target.getY(), target.getZ(), scene.area);
     if ((clip & api.core.RegionManager.BLOCKED_MASK) !== 0) { player.sendMessage(TREE_MESSAGES.blocked); return; }
     player.performAnimation(new api.core.Animation(CLIMB_ANIMATION));
+    sender(player)?.sendSoundEffect?.(CLIMB_SOUND, 1, 10);
     player.moveTo(target);
   }
 

@@ -95,7 +95,7 @@ function nativeActor(t, from) {
   return { player, connection, sounds, locAnims, merges };
 }
 
-async function cross(t, { from, dest, mergeBounds }) {
+async function cross(t, { from, dest, mergeBounds, atOpen }) {
   settle();
   const f = nativeActor(t, from);
   await f.connection.dispatch([{ type: "object_option", id: GATE, x: 2305, y: 3191, clickType: 1 }]);
@@ -118,7 +118,7 @@ async function cross(t, { from, dest, mergeBounds }) {
   assert.deepEqual(f.sounds.filter(([, id]) => id === 93).map(([c]) => c), [openCycle, openCycle],
     "synth 93 plays twice on the opening tick");
   assert.equal(landCycle, openCycle + 1, "the player glides across on the next tick");
-  assert.deepEqual(positions.get(openCycle), from, "the player has not crossed on the opening tick");
+  assert.deepEqual(positions.get(openCycle), atOpen ?? from, "the player has not crossed on the opening tick");
   assert.deepEqual(
     f.merges.filter(([c]) => c === landCycle).map(([, m]) => [m.locId, m.tile.x, m.tile.y, m.shape, m.rotation, m.start, m.end, m.minX, m.minZ, m.maxX, m.maxZ]),
     [[GATE, 2305, 3191, 10, 0, 30, 100, mergeBounds.minX, 0, mergeBounds.maxX, 3]],
@@ -134,6 +134,12 @@ async function cross(t, { from, dest, mergeBounds }) {
     "synth 92 plays once on the closing tick");
   for (let turns = 0; turns < 3; turns++) core.World.process();
   assert.deepEqual(at(f.player), dest, "the player stays across");
+  // The gate's forced movement must be released: an ordinary walk works after the close.
+  assert.equal(f.player.getForceMovement(), null, "forced movement cleared after the glide");
+  const walkTo = [dest[0] + Math.sign(dest[0] - from[0]), dest[1]];
+  await f.connection.dispatch([{ type: "move", worldX: walkTo[0], worldY: walkTo[1], modifierFlags: 0 }]);
+  for (let turns = 0; turns < 10 && at(f.player).join() !== walkTo.join(); turns++) core.World.process();
+  assert.deepEqual(at(f.player), walkTo, "the player can walk again after the gate closes");
 }
 
 test("from the east stand tile: gate opens westward glide (rsprox 2968 t26)", async (t) => {
@@ -142,4 +148,23 @@ test("from the east stand tile: gate opens westward glide (rsprox 2968 t26)", as
 
 test("from the west stand tile: gate opens eastward glide (rsprox 2972 t22083)", async (t) => {
   await cross(t, { from: [2304, 3194], dest: [2306, 3194], mergeBounds: { minX: -1, maxX: 1 } });
+});
+
+test("the west approach is routed to the stand tile before opening (rsprox 2972 t22083-22088)", async (t) => {
+  await cross(t, {
+    from: [2303, 3192], dest: [2306, 3194], mergeBounds: { minX: -1, maxX: 1 }, atOpen: [2304, 3194],
+  });
+});
+
+test("a teleport begun after opening cancels the glide (no merge, no landing)", async (t) => {
+  settle();
+  const f = nativeActor(t, [2306, 3194]);
+  await f.connection.dispatch([{ type: "object_option", id: GATE, x: 2305, y: 3191, clickType: 1 }]);
+  core.World.process();
+  assert.ok(f.locAnims.some(([, , , , , anim]) => anim === OPEN_ANIM), "the gate opened");
+  f.player.setTeleporting(true);
+  for (let turns = 0; turns < 6; turns++) core.World.process();
+  assert.deepEqual(at(f.player), [2306, 3194], "the player was not glided across");
+  assert.deepEqual(f.merges, [], "no loc_merge rode with a cancelled glide");
+  assert.ok(!f.player.getForceMovement(), "no forced movement left behind");
 });

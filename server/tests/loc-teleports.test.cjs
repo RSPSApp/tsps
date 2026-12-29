@@ -1570,24 +1570,16 @@ test("the cave between Ivandis' tomb and the Meiyerditch laboratories is passed 
   }
 });
 
-test("Lletya's two trees open as one gate: a player crosses straight over on the row they stand on", () => {
-  // Captured (1103, 1107): the south tree, clicked at 2304,3195, crosses to 2306,3195; the north
-  // tree, clicked at 2306,3192, was passed at 3194 and crossed to 2304,3194, both trees opening.
-  // The other rows of the opening (3192 to 3195) follow the same rule.
-  for (const [name, y] of [["lletya_tree_pass_west_north", 3191], ["lletya_tree_pass_west_south", 3195]]) {
-    const object = locAt(8742, 2305, y, 0);
-    for (const row of [3192, 3193, 3194, 3195]) {
-      for (const [x, far] of [[2306, 2304], [2304, 2306]]) {
-        const visit = explorer([x, row, 0]);
-        const event = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
-        hooks.object(event);
-        assert.equal(event.handled, true, `${name} claims Pass from ${x},${row}`);
-        runTicks(visit, 2);
-        const at = visit.player.getLocation();
-        assert.deepEqual([at.getX(), at.getY(), at.getZ()], [far, row, 0], `${name} from ${x},${row}`);
-      }
-    }
-  }
+test("Lletya's treegate is not a loc teleport: Doors plays its animated Pass itself", () => {
+  // The treegate (8742) animates both leaves, glides the player across on the stand row for the
+  // clicked leaf (3194 south, 3195 north) and closes four ticks later (rsprox 2968/2972/1103);
+  // a straight transport crossing on the clicked row would skip all of that, so no 8742 entry
+  // stays here and the sync decisions skip both placements. Covered end to end by
+  // elf-treegate.test.cjs.
+  assert.deepEqual(data.locs.filter((entry) => entry.id === 8742), [], "no treegate transport entries");
+  const skipped = (name, y) => decisions.skip.locs.find((loc) => loc.name === name && loc.x === 2305 && loc.y === y);
+  assert.ok(skipped("lletya_tree_pass_west_north", 3191), "the south-leaf placement is skipped");
+  assert.ok(skipped("lletya_tree_pass_west_south", 3195), "the north-leaf placement is skipped");
 });
 
 test("every Cam Torum squeeze door crosses straight to the opposite tile, from either side (#2449)", () => {

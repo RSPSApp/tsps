@@ -1,6 +1,6 @@
 "use strict";
 
-const { landing } = require("../world/Landing");
+const { landing, staying } = require("../world/Landing");
 
 let api;
 let core;
@@ -4025,11 +4025,13 @@ function isOpenLeaf(definition) {
 
 // Lletya's elf treegate (elf_village_treegate 8742, Pass): two scenery leaves at 2305,3191 (face 0)
 // and 2305,3195 (face 2) stay in place and animate. Live (rsprox 2968 rev 230 click t26 beside the
-// gate; rsprox 2972 rev 230 clicks t22083/t22769): on the click tick both leaves play
-// treegate_open (2315) and synth 93 plays twice; the next tick the player glides through to the
-// tile on the other side (exactmove start 30, end 100 cycles, with a loc_merge on the south leaf);
-// four ticks after the opening the north leaf plays treegate_close (2313) with synth 92. The player
-// crosses east-west at y=3194 from the stand tiles 2304,3194 / 2306,3194.
+// gate; rsprox 2972 rev 230 clicks t22083/t22769; rsprox 1103 rev 237 click t1382 on the north leaf):
+// the approach is routed to the stand tile on the clicked leaf's side — row 3194 for the south
+// leaf, row 3195 for the north leaf, on the player's side of the gate line. On the opening tick
+// both leaves play treegate_open (2315) and synth 93 plays twice; the next tick the player glides
+// straight across on that row to the opposite stand tile (exactmove start 30, end 100 cycles, with
+// a loc_merge on the clicked leaf); four ticks after opening the other leaf plays
+// treegate_close (2313) with synth 92.
 const TREEGATE_ID = 8742;
 const TREEGATE_LEAVES = Object.freeze([[2305, 3191, 0], [2305, 3195, 2]]);
 const TREEGATE_OPEN_ANIM = 2315;
@@ -4039,12 +4041,29 @@ const TREEGATE_CLOSE_SOUND = 92;
 const TREEGATE_CLOSE_TICKS = 4;
 const treegatesBusy = new WeakSet();
 
+/** The stand row for a clicked treegate leaf: the south leaf is used from row 3194, the north from 3195. */
+function treegateStandRow(leafY) {
+  return leafY === 3195 ? 3195 : 3194;
+}
+
+/** Pass clicks walk to the stand tile on the player's side before the gate opens (2972 t22083-22088). */
+function routeTreegate(event) {
+  if (event.objectId !== TREEGATE_ID || event.clickType !== 1) return;
+  const at = event.object?.getLocation?.();
+  if (!at || at.getZ() !== 0) return;
+  const here = event.player.getLocation();
+  if (here.getZ() !== 0) return;
+  event.destination = { x: here.getX() <= 2305 ? 2304 : 2306, y: treegateStandRow(at.getY()), z: 0 };
+}
+
 function passTreegate({ player, object, objectId }) {
-  if (objectId !== TREEGATE_ID || !player || treegatesBusy.has(player)) return false;
+  if (objectId !== TREEGATE_ID || !player || !object || treegatesBusy.has(player)) return false;
+  const clickedY = object.getLocation().getY();
+  const standRow = treegateStandRow(clickedY);
   const here = player.getLocation();
-  if (here.getZ() !== 0 || here.getY() !== 3194 || (here.getX() !== 2304 && here.getX() !== 2306)) return false;
+  if (here.getZ() !== 0 || here.getY() !== standRow || (here.getX() !== 2304 && here.getX() !== 2306)) return false;
   const eastward = here.getX() === 2304;
-  const destination = new core.Location(eastward ? 2306 : 2304, 3194, 0);
+  const destination = new core.Location(eastward ? 2306 : 2304, standRow, 0);
   treegatesBusy.add(player);
   const sender = player.getPacketSender();
   const leaves = TREEGATE_LEAVES
@@ -4055,12 +4074,11 @@ function passTreegate({ player, object, objectId }) {
   sender.sendSound(TREEGATE_OPEN_SOUND, 1, 0);
 
   const from = here.clone();
-  const serial = player.getTeleportSerial?.();
+  const there = staying(player);
   const glide = new core.Task(1, false);
   glide.execute = () => {
     glide.stop();
-    if (player.isRegistered?.() === false || player.getHitpoints?.() === 0
-      || player.getTeleportSerial?.() !== serial || !player.getLocation().equals(from)) {
+    if (player.isRegistered?.() === false || !there() || !player.getLocation().equals(from)) {
       treegatesBusy.delete(player);
       return;
     }
@@ -4068,22 +4086,27 @@ function passTreegate({ player, object, objectId }) {
       new core.Location(destination.getX() - from.getX(), 0, 0), 30, 100, eastward ? 1 : 3, -1);
     player.setForceMovement(fm);
     player.moveTo(destination.clone());
-    const southLeaf = leaves.find((leaf) => leaf.getLocation().getY() === 3191);
-    if (southLeaf) {
-      player.mergeObject(southLeaf, 30, 100, eastward
-        ? { minX: -1, minZ: 0, maxX: 1, maxZ: 3 }
-        : { minX: 1, minZ: 0, maxX: -1, maxZ: 3 });
-    }
+    player.mergeObject(object, 30, 100, eastward
+      ? { minX: -1, minZ: 0, maxX: 1, maxZ: 3 }
+      : { minX: 1, minZ: 0, maxX: -1, maxZ: 3 });
+    // Release the gate's own forced movement once its packet has gone out, so the player can
+    // walk again; another movement that has since taken over is left alone.
+    const release = new core.Task(1, false);
+    release.execute = () => {
+      release.stop();
+      if (player.getForceMovement?.() === fm) player.setForceMovement(null);
+    };
+    core.TaskManager.submit(release);
   };
   core.TaskManager.submit(glide);
 
-  const northLeaf = leaves.find((leaf) => leaf.getLocation().getY() === 3195) ?? null;
+  const otherLeaf = leaves.find((leaf) => leaf.getLocation().getY() !== clickedY) ?? null;
   const shut = new core.Task(TREEGATE_CLOSE_TICKS, false);
   shut.execute = () => {
     shut.stop();
     treegatesBusy.delete(player);
-    if (player.isRegistered?.() === false || !northLeaf) return;
-    sender.sendObjectAnimation(northLeaf, new core.Animation(TREEGATE_CLOSE_ANIM));
+    if (player.isRegistered?.() === false || !otherLeaf) return;
+    sender.sendObjectAnimation(otherLeaf, new core.Animation(TREEGATE_CLOSE_ANIM));
     sender.sendSound(TREEGATE_CLOSE_SOUND, 1, 0);
   };
   core.TaskManager.submit(shut);
@@ -4093,6 +4116,7 @@ function passTreegate({ player, object, objectId }) {
 function registerWallDoorRoutes() {
   // Explicit routes retain priority for objects whose usable tile differs from the wall edge.
   api.onObjectRoute(routeWallDoor);
+  api.onObjectRoute(routeTreegate);
 }
 
 module.exports = {

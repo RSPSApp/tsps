@@ -51,6 +51,8 @@ function checkParamSpec(name, spec) {
  * before it logs out). Who logs in is never a script's: a plan row says `persistent: true` for saved accounts
  * (normal player saving) and a setup `generate` for new ones; `traits` names the parameters that describe an
  * account (`["persona"]`), so a plan picks saved accounts by them.
+ * `answersPlayers: true` says the script answers what other players ask it (a board game challenge); without it
+ * nobody can ask a bot anything ("player:can-answer").
  */
 function defineBotScript(definition) {
   const { id, name, description = "", params = {}, tasks, run, tick, next } = definition ?? {};
@@ -60,6 +62,7 @@ function defineBotScript(definition) {
   if (styles.length !== 1) fail(`Script ${id} needs exactly one of tasks, run, tick or next`);
   if (definition.accounts !== undefined) fail(`Script ${id}: a script does not say who logs in; a plan row does (persistent saved accounts, a setup generate)`);
   if (definition.traits !== undefined && (!Array.isArray(definition.traits) || definition.traits.some((key) => !(key in params)))) fail(`Script ${id}: traits are names of its parameters`);
+  if (definition.answersPlayers !== undefined && typeof definition.answersPlayers !== "boolean") fail(`Script ${id}: answersPlayers is true or false`);
   for (const hook of ["next", "turn", "leave", "onParams"]) {
     if (definition[hook] !== undefined && typeof definition[hook] !== "function") fail(`Script ${id}: ${hook} must be a function`);
   }

@@ -122,9 +122,11 @@ function isScriptedBot(player) {
   return player?.isPlayerBot?.() === true && player.getAttribute?.(SCRIPT_BOT_ATTRIBUTE) === true;
 }
 
-/** "player:can-answer" { player, canAnswer }: a bot has nobody to answer what another player asks it. */
+/** "player:can-answer" { player, canAnswer }: a bot has nobody to answer what another player asks it, unless the script it runs says it does (`answersPlayers`). */
 function answerForBot(query) {
-  if (query.player?.isPlayerBot?.() === true) query.canAnswer = false;
+  if (query.player?.isPlayerBot?.() !== true) return;
+  const run = require("../player-sdk/runtime/Runner.PlayerSdk").current(query.player.getUsername?.());
+  if (run?.status !== "running" || run.live?.script.answersPlayers !== true) query.canAnswer = false;
 }
 
 /** "revenant-caves:counts-as-pvp" { player, pvp }. Ours: a bot's death to no player keeps its grave, so bots don't stock the floor. */
